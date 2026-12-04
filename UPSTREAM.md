@@ -87,6 +87,22 @@ the same commit. Format:
   re-attach them there. If upstream adds its own adjustment-style filter layers, ask Magnus which to
   keep.
 
+### Toolbar editor with icons (since 2026-12-04)
+- What: Edit > Keyboard Shortcuts and Menus > Toolbar is a visual editor. A live preview of the
+  toolbar sits on top (sections, dividers, flyout triangles; the slot of the tool under the
+  pointer is marked), then every flyout slot as a card of its tools (check box, icon, name, key
+  cap), grouped by section headings and laid out in as many columns as the dialog is wide. A
+  click shows or hides a tool and applies at once (the real toolbar follows); "Show All" replaces
+  Restore Defaults. The dialog is wider (980 instead of 720) on every tab.
+- Why: Magnus found the old narrow text checklist hard to use and wanted the icons and the whole
+  dialog used; settings should apply instantly like Preferences.
+- Files: `crates/ui-egui/src/prefs/prefs_ui/toolbar_editor.rs` (new), `// fork:` lines in
+  `prefs_ui.rs` (module), `prefs_ui/dialogs.rs` (`toolbar_tab` delegates, dialog width) and
+  `prefs_ui/shortcuts.rs` (passes `app`).
+- On sync: if upstream changes `TOOL_SECTIONS`, the editor follows (check the five section names
+  in `SECTION_NAMES`). If upstream reworks its Toolbar tab, keep ours and drop theirs, or adopt
+  theirs if it already shows icons and applies live.
+
 ### AI Object Selection and Select Subject (since 2026-12-04)
 - What: Object Selection (box, click and the hover Object Finder) uses SAM 2.1 Hiera-Small, and
   Select Subject / Remove Background use BiRefNet lite, both run locally on the CPU through ONNX

@@ -72,6 +72,7 @@ mod graphics;
 mod save;
 mod shortcuts;
 mod startup;
+mod toolbar_editor; // fork: UPSTREAM.md › Toolbar editor
 
 #[cfg(test)]
 use appearance::{DARK_THEME_OPTIONS, LIGHT_THEME_OPTIONS, display_scale, favorite_theme_groups, selected_theme};

@@ -206,7 +206,7 @@ pub(super) fn shortcuts_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut
     f.insert("tab".into(), json!(tab));
     ui.add_space(6.0);
     if tab == 2 {
-        toolbar_tab(ui, f);
+        toolbar_tab(app, ui, f);
         return;
     }
     // A malformed map (set over automation) is left as it is, so OK rejects it instead of

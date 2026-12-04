@@ -162,7 +162,7 @@ pub(super) fn settings_height(available: f32, item_spacing: f32, button_height: 
 pub fn width(fields: &Map<String, Value>, available: f32) -> Option<f32> {
     match fields.get("__prefsui").and_then(Value::as_str)? {
         "prefs" => Some(available.max(380.0)),
-        "shortcuts" => Some(720.0),
+        "shortcuts" => Some(980.0), // fork: room for the Toolbar tab's columns (was 720)
         _ => Some(460.0),
     }
 }
@@ -228,29 +228,9 @@ pub fn open_mismatch(app: &mut PhotocraftApp, message: &str, action: &str, missi
     open_kind(app, "mismatch", tl!("Embedded Profile Mismatch"), fields)
 }
 
-pub(super) fn toolbar_tab(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
-    let mut hidden: Vec<String> = f.get("toolbarHidden").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
-    egui::ScrollArea::vertical().max_height(380.0).id_salt("toolbar-scroll").show(ui, |ui| {
-        egui::Grid::new("toolbar-grid").num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
-            for tool in crate::state::Tool::ALL {
-                let name = format!("{tool:?}");
-                let mut on = !hidden.contains(&name);
-                crate::widgets::checkbox(ui, &mut on, tl!(tool.label()));
-                if on {
-                    hidden.retain(|h| *h != name);
-                } else if !hidden.contains(&name) {
-                    hidden.push(name);
-                }
-                let k = tool.key();
-                ui.label(if k == '\0' { String::new() } else { k.to_string() });
-                ui.end_row();
-            }
-        });
-    });
-    if ui.button(tl!("Restore Defaults")).clicked() {
-        hidden.clear();
-    }
-    f.insert("toolbarHidden".into(), json!(hidden));
+// fork: the Toolbar tab is a visual editor that applies live (UPSTREAM.md › Toolbar editor).
+pub(super) fn toolbar_tab(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) {
+    super::toolbar_editor::toolbar_editor(app, ui, f);
 }
 
 pub(super) fn presets_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) {
