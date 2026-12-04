@@ -195,6 +195,11 @@ pub(super) fn sync_tooltips(app: &PhotocraftApp, ctx: &egui::Context) {
 
 /// Resolve the saved appearance mode without changing it or either theme slot.
 pub(crate) fn sync_appearance(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    // fork: UI Brightness changes the one theme's colours live (UPSTREAM.md › One dark theme).
+    if crate::theme::set_studio_level(app.session.prefs().interface.ui_brightness) {
+        let kind = app.ui.theme;
+        app.apply_theme(ctx, kind);
+    }
     // A restored or embedding-supplied pin must not suppress native appearance events.
     ctx.set_theme(egui::ThemePreference::System);
     // The native service also covers Wayland sessions where winit has no system theme.
@@ -324,4 +329,19 @@ pub(super) fn appearance_rows(ui: &mut egui::Ui, obj: &mut Map<String, Value>, s
     obj.insert("lightTheme".into(), json!(light));
     obj.insert("darkTheme".into(), json!(dark));
     obj.insert("favoriteThemes".into(), json!(favorites));
+}
+
+/// fork: the UI Brightness slider row (1 darker to 10 lighter) for the Appearance grid
+/// (UPSTREAM.md › One dark theme).
+pub(super) fn brightness_row(ui: &mut egui::Ui, obj: &mut Map<String, Value>) {
+    let t = Tokens::get(ui.ctx());
+    ui.label(RichText::new(tl!("UI Brightness")).color(t.text_dim));
+    let mut level = obj.get("uiBrightness").and_then(Value::as_u64).unwrap_or(u64::from(crate::theme::STUDIO_DEFAULT_LEVEL)).clamp(1, 10) as u32;
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(tl!("Darker")).color(t.text_faint).small());
+        ui.add(egui::Slider::new(&mut level, 1..=10).step_by(1.0).show_value(true));
+        ui.label(RichText::new(tl!("Lighter")).color(t.text_faint).small());
+    });
+    ui.end_row();
+    obj.insert("uiBrightness".into(), json!(level));
 }

@@ -342,15 +342,20 @@ fn interface_groups(ui: &mut egui::Ui, obj: &mut Map<String, Value>, keys: &[Str
     let pick = |names: &[&str]| names.iter().filter(|n| shown(n)).map(|n| n.to_string()).collect::<Vec<_>>();
     let appearance = pick(&APPEARANCE);
     let presentation = pick(&PRESENTATION);
-    let rest = keys.iter().filter(|k| !APPEARANCE.contains(&k.as_str()) && !PRESENTATION.contains(&k.as_str()) && shown(k));
+    // fork: UI Brightness gets its own slider row in Appearance, not a generic field.
+    let brightness = keys.iter().any(|k| k == "uiBrightness") && (query.is_empty() || "ui brightness lighter darker theme".contains(query));
+    let rest = keys.iter().filter(|k| k.as_str() != "uiBrightness" && !APPEARANCE.contains(&k.as_str()) && !PRESENTATION.contains(&k.as_str()) && shown(k));
     // Checkboxes line up at the left edge, as in Photoshop; the other options keep a label column.
     let (checks, other): (Vec<String>, Vec<String>) = rest.cloned().partition(|k| obj.get(k).is_some_and(Value::is_boolean));
     let rows = AppearanceRows::matching(query);
     let grid = |id: &str| egui::Grid::new(("prefs-grid", id.to_string())).num_columns(2).spacing([14.0, 7.0]).min_col_width(150.0);
-    if rows.any() || !appearance.is_empty() {
+    if rows.any() || brightness || !appearance.is_empty() {
         pref_group(ui, "Appearance", |ui| {
             grid("interface-appearance").show(ui, |ui| {
                 appearance_rows(ui, obj, system, rows);
+                if brightness {
+                    super::appearance::brightness_row(ui, obj);
+                }
                 field_rows(ui, "interface", obj, appearance, lang);
             });
         });
