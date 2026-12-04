@@ -15,8 +15,14 @@
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.photocraft.png")),
     accent: Some([0x2f, 0x7b, 0xf5]),
+    // fork: releases (and their downloads) come only from our own repository.
+    repo: fork_updates::REPO,
     ..craft_update::suite::PHOTOCRAFT
 };
+
+// fork: our own update channels (FORK.md).
+#[cfg(not(target_arch = "wasm32"))]
+pub mod fork_updates;
 
 /// Translate a string literal into the current UI language: `tl!("Image Size…")`.
 macro_rules! tl {

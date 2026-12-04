@@ -45,7 +45,13 @@ onto a branch, and log it as "cherry-pick" with the PR number.
 
 Features that exist only here (keep this list current; an AI syncing must protect them):
 
-- Own update channels (main / experimental) from `highresno/photocraft` releases. See `FORK.md`.
+- Own update channels (main / experimental) from `highresno/photocraft` releases, with release
+  notes shown before installing. Files: `crates/ui-egui/src/fork_updates.rs`, the `// fork:` lines
+  in `crates/ui-egui/src/lib.rs` (UPDATE_APP) and `crates/ui-egui/src/updates_ui.rs`,
+  `apps/photocraft/src/updates.rs`. Upstream may rework its updater: re-plug ours into whatever
+  replaces it, and keep `UPDATE_APP.repo` = `highresno/photocraft`.
+- Fork tooling: `scripts/fork/` (dev.ps1, publish.ps1), `FORK.md`, this file, `CLAUDE.md`
+  (upstream has a `CLAUDE.md` that only says `@AGENTS.md`; keep ours, which includes both).
 
 ## Log
 
