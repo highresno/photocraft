@@ -89,21 +89,16 @@ the same commit. Format:
   match our dialog.
 
 ### Tidier Layers panel (since 2026-12-04)
-- What: the filter row (Kind dropdown and type icons) is hidden by default. The footer buttons
-  (link, fx, mask, adjustment, group, new, delete) are spread over the panel's full width instead
-  of packed in the right corner. The selected layer's thumbnail has no white border or white corner
+- What: the filter row (Kind dropdown and type icons) is hidden by default. The selected layer's thumbnail has no white border or white corner
   brackets; the targeted thumbnail (layer, mask or vector mask) always gets a purple outline round
   the whole box instead.
 - Why: Magnus never uses the filter row and wants the room for the layer list.
 - Files: `crates/ui-egui/src/state/panel_state.rs` (`// fork:` default `show_filters: false`,
   saved under the new key `showFilterRow` so the old saved `showFilters: true` is ignored),
-  test in `panels/layers_panel_ui.rs`. Filter Options › Show in the panel menu still turns it on.
-  Footer spacing: `// fork:` lines at the top of the `panel_footer` closure in `panels/layers.rs`
-  (assumes seven buttons). Outline: `paint_brackets` in `panels/mask_thumbs_ui.rs` and
+  test in `panels/layers_panel_ui.rs`. Filter Options › Show in the panel menu still turns it on. Outline: `paint_brackets` in `panels/mask_thumbs_ui.rs` and
   `paint_target_brackets` and the thumbnail border in `draw_layer_thumb`, `panels/layer_row.rs`
   (`// fork:`).
-- On sync: keep the default off; if upstream adds or removes footer buttons, update the count
-  of seven. If upstream renames or reworks the filter row, ask Magnus.
+- On sync: keep the default off. If upstream renames or reworks the filter row, ask Magnus.
 
 ### Deleting the last layer leaves an empty one (since 2026-12-04)
 - What: deleting the only layer (or a group holding every layer) no longer fails with "a document

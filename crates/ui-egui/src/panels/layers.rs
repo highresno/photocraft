@@ -391,10 +391,6 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         ctx.data_mut(|d| d.remove::<crate::smart_ui::FilterDrag>(crate::smart_ui::drag_key()));
     }
     widgets::panel_footer(ui, |ui| {
-        // fork: spread the seven footer buttons over the panel's width rather than pack them
-        // into the right-hand corner.
-        let gap = ((ui.available_width() - 7.0 * icons::FOOTER_SIZE) / 6.0).clamp(2.0, 48.0);
-        ui.spacing_mut().item_spacing.x = gap;
         let active_layer = active.and_then(|id| doc.layer(id));
         let (delete, label) = if app.ui.vector_mask_target && active_layer.is_some_and(|l| l.vector_mask.is_some()) {
             ("layer.vectorMask.delete", "Delete Vector Mask")
