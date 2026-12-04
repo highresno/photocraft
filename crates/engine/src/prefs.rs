@@ -312,6 +312,9 @@ pub struct General {
     pub auto_show_home_screen: bool,
     /// Desktop: check published stable releases once in the background at launch.
     pub automatically_check_updates: bool,
+    /// fork: Free Transform that scales, rotates or distorts a pixel layer first turns it into a
+    /// smart object, so no detail is lost (UPSTREAM.md › Keep quality when transforming).
+    pub keep_quality_when_transforming: bool,
 }
 
 impl Default for General {
@@ -330,6 +333,7 @@ impl Default for General {
             use_legacy_free_transform: false,
             auto_show_home_screen: true,
             automatically_check_updates: true,
+            keep_quality_when_transforming: true,
         }
     }
 }

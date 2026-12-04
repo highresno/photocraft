@@ -26,6 +26,7 @@ mod begin;
 mod commit;
 mod cylinder;
 mod drag_modes;
+mod hr_keep_quality; // fork: UPSTREAM.md › Keep quality when transforming
 mod draw;
 mod options_bar;
 mod pointer;

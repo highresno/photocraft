@@ -71,6 +71,8 @@ pub fn commit(app: &mut PhotocraftApp) {
         return;
     }
     let made = t.made;
+    let mut t = t;
+    let mut converted = false; // fork: Keep quality when transforming
     let r = if let Some(w) = &t.warp {
         // Type with a Warp Text can be warped back to None; the engine skips an unchanged style.
         if w.is_identity() && !type_layer {
@@ -81,6 +83,8 @@ pub fn commit(app: &mut PhotocraftApp) {
         if t.quad == corners(t.rect) {
             return; // untouched: nothing to do and no history step; a ⌥⌘T copy or a place stays
         }
+        // fork: Keep quality when transforming (UPSTREAM.md).
+        converted = super::hr_keep_quality::before(app, &mut t);
         let mut p = json!({"rect": t.rect, "quad": t.quad, "interpolation": t.interpolation});
         if t.layers.is_empty() {
             p["layer"] = json!(t.layer);
@@ -106,7 +110,10 @@ pub fn commit(app: &mut PhotocraftApp) {
         // Nothing changed (an untouched cylinder or Warp Text): no step to fold a copy into, so
         // it stays its own step, as for an untouched box.
         Ok(v) if v.get("changed") == Some(&json!(false)) => {}
-        Ok(_) => finish(app, document, LayerId(t.layer), made, true),
+        Ok(_) => {
+            super::hr_keep_quality::after(app, converted); // fork: one undo step
+            finish(app, document, LayerId(t.layer), made, true)
+        }
         Err(e) => keep_open(app, t, preview, e),
     }
 }
