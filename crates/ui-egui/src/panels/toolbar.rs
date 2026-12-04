@@ -474,7 +474,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             let cycle_enabled = crate::view_cmds::is_enabled(app, "view.screenMode.cycle").unwrap_or(true);
             let sm = ui
                 .add_enabled_ui(cycle_enabled, |ui| {
-                    icons::button_with_icon_size_tip(ui, "app-window", bx, (bx * 0.52).round(), false, tl!("Change Screen Mode  (F)"), tool_tips)
+                    icons::button_with_icon_size_tip(ui, "app-window", bx, (bx * 0.52).round(), false, tl!("Change Screen Mode  (Ctrl+F)"), tool_tips) // fork: UPSTREAM.md › F fits the canvas
                 })
                 .inner;
             paint_toolbar_flyout_indicator(ui, &t, &sm, side);

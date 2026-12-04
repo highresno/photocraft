@@ -107,7 +107,7 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
         &ctx,
         |ui| {
             frame(&t).show(ui, |ui| {
-                if icons::button(ui, "scan", CONTROL_H, false, "Fit on Screen (Ctrl+0)").clicked() {
+                if icons::button(ui, "scan", CONTROL_H, false, "Fit on Screen (F)").clicked() {
                     app.ui.views[i].fit_pending = true;
                 }
             });

@@ -857,7 +857,7 @@ fn fit_shortcut_records_and_f6_fits_the_resized_canvas() {
     h.state_mut().run("actions.stop", json!({})).unwrap();
     assert_eq!(h.state().session.actions.list[0].steps.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["image.canvasSize", "view.fitOnScreen"]);
     let item = crate::menus::menu_items(h.state()).into_iter().find(|i| i.id == "view.fitOnScreen").unwrap();
-    assert_eq!(item.shortcut.as_deref(), Some("Cmd+0"));
+    assert_eq!(item.shortcut.as_deref(), Some("F")); // fork: F fits the canvas; Ctrl+0 is its second key
     crate::actions::assign_shortcut(h.state_mut(), "Resize and fit", "F6").unwrap();
     h.state_mut().ui.views[0].zoom = 0.1;
     h.state_mut().ui.views[0].center = [0.0, 0.0];

@@ -140,6 +140,7 @@ pub const ALTERNATE_SHORTCUTS: &[(&str, &str)] = &[
     ("select.inverse", "Shift+F7"),
     ("view.zoomIn", "Cmd++"),
     ("view.actualPixels", "Cmd+Alt+0"),
+    ("view.fitOnScreen", "Cmd+0"), // fork: UPSTREAM.md › F fits the canvas (Ctrl+0 kept as second key)
     ("window.panel.actions", "F9"),
     #[cfg(not(target_os = "macos"))]
     ("file.close", "Cmd+F4"),

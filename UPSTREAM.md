@@ -416,6 +416,18 @@ the same commit. Format:
   palette work (`hold_keys.rs`, `palette.rs`), re-check that a tap searches and a hold zooms; ask
   Magnus only if upstream gives Ctrl+Space a new meaning.
 
+### F fits the canvas, Ctrl+F changes screen mode (since 2026-12-04)
+- What: F runs View › Fit on Screen (whole canvas in view, centred); Ctrl+0 still works as its
+  second key. Cycle Screen Mode moves from F to Ctrl+F (free since Search moved to Ctrl+Space).
+  Menu, toolbar tooltip and canvas Fit button show the new keys.
+- Why: Magnus wants one quick key to see the whole picture.
+- Files: `// fork:` lines in `crates/engine/src/shell_commands.rs` (default keys),
+  `crates/engine/src/prefs/shortcuts.rs` (`ALTERNATE_SHORTCUTS`: Ctrl+0), `menu_catalog.rs`,
+  `panels/toolbar.rs` (tooltip); labels in `canvas/canvas_overlay.rs`; test labels in
+  `panels.rs` and `input/shortcut_dispatch/tests.rs`.
+- On sync: keep `F` for `view.fitOnScreen` and `Cmd+F` for `view.screenMode.cycle`. If upstream
+  binds Ctrl+F or plain F to something new, keep ours and tell Magnus.
+
 ## Log
 
 Newest first.

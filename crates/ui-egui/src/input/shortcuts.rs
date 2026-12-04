@@ -792,7 +792,7 @@ fn handle_object_tool_keys(app: &mut PhotocraftApp, ctx: &egui::Context) -> bool
 /// when one consumed the key.
 fn handle_registry_and_tool_keys(app: &mut PhotocraftApp, ctx: &egui::Context, focus: crate::shortcut_dispatch::Focus) -> bool {
     // Space+F (⇧Space+F backwards) cycles the pasteboard colour, as in Photoshop: F while the
-    // Hand key is held, before F's own Cycle Screen Mode.
+    // Hand key is held, before F's own Fit on Screen.
     if !matches!(focus, crate::shortcut_dispatch::Focus::Text) && app.ui.text_edit.is_none() && crate::hold_keys::reposition_held(app, ctx) {
         let back = ctx.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::F));
         if back || ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F)) {

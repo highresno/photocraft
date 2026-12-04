@@ -1464,7 +1464,7 @@ mod toolbar_tests {
             );
             PhotocraftApp::setup_context(&h.ctx, kind);
             h.run_steps(2);
-            for label in ["Edit Toolbar…", "Edit in Quick Mask Mode  (Q)", "Change Screen Mode  (F)"] {
+            for label in ["Edit Toolbar…", "Edit in Quick Mask Mode  (Q)", "Change Screen Mode  (Ctrl+F)"] {
                 assert!(h.query_by_label(label).is_some(), "{kind:?}: no {label:?} button");
             }
         }
@@ -1487,7 +1487,7 @@ mod toolbar_tests {
             PhotocraftApp::setup_context(&h.ctx, theme);
             h.run_steps(2);
             let modes = |h: &egui_kittest::Harness<'_, PhotocraftApp>| {
-                (h.get_by_label("Edit in Quick Mask Mode  (Q)").rect(), h.get_by_label("Change Screen Mode  (F)").rect())
+                (h.get_by_label("Edit in Quick Mask Mode  (Q)").rect(), h.get_by_label("Change Screen Mode  (Ctrl+F)").rect())
             };
             let (quick, screen) = modes(&h);
             assert_eq!(quick.left(), screen.left(), "{theme:?}: one column stacks them");

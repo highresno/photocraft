@@ -47,7 +47,7 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("view.clearSelectedGuides", "Clear Selected Guides", &["View", "Guides"], None),
     ("view.extras", "Extras", &["View"], Some("Cmd+H")),
     ("view.show.targetPath", "Target Path", &["View", "Show"], Some("Cmd+Shift+H")),
-    ("view.screenMode.cycle", "Cycle Screen Mode", &[], Some("F")),
+    ("view.screenMode.cycle", "Cycle Screen Mode", &[], Some("Cmd+F")), // fork: UPSTREAM.md › F fits the canvas
     // Photoshop's interface brightness shortcuts: step through the four Pro themes.
     ("view.darkenInterface", "Darken Interface", &[], Some("Cmd+Shift+F1")),
     ("view.lightenInterface", "Lighten Interface", &[], Some("Cmd+Shift+F2")),
@@ -55,7 +55,7 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("type.editText", "Edit Type", &[], None),
     ("view.zoomIn", "Zoom In", &["View"], Some("Cmd+=")),
     ("view.zoomOut", "Zoom Out", &["View"], Some("Cmd+-")),
-    ("view.fitOnScreen", "Fit on Screen", &["View"], Some("Cmd+0")),
+    ("view.fitOnScreen", "Fit on Screen", &["View"], Some("F")), // fork: UPSTREAM.md › F fits the canvas
     ("view.actualPixels", "100%", &["View"], Some("Cmd+1")),
     ("view.rotateView", "Rotate View", &[], None),
     ("view.resetView", "Reset View", &["View"], None),
