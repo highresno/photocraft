@@ -1578,6 +1578,32 @@ fn panel_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, panel: &str) {
 }
 
 impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
+    /// fork: each panel's own icon in a column collapsed to icons, instead of its initial in a box
+    /// (UPSTREAM.md › Dockable panels, no icon rail).
+    fn icon(&self, panel: &String) -> Option<egui::ImageSource<'static>> {
+        let name = match panel.as_str() {
+            "color" => "palette",
+            "swatches" => "swatch-book",
+            "gradients" => "gradient",
+            "patterns" => "grid-2x2",
+            "properties" => "sliders-horizontal",
+            "adjustments" => "adjustment-layer",
+            "character" => "type",
+            "paragraph" => "align-left",
+            "navigator" => "navigation",
+            "histogram" => "gauge",
+            "info" => "info",
+            "history" => "clock",
+            "actions" => "play",
+            "layerComps" => "copy",
+            "layers" => "layers",
+            "channels" => "blend",
+            "paths" => "pen-tool",
+            "brushes" => "brush",
+            _ => return None,
+        };
+        crate::icons::exists(name).then(|| crate::icons::source(name))
+    }
     /// fork: the tab label in the colour the dock asks for (the theme's text override made every
     /// tab look the same), and the active tab underlined in the accent colour, so Magnus can see
     /// which panel tab is shown (UPSTREAM.md › One dark theme).

@@ -185,7 +185,9 @@ the same commit. Format:
   docks in the column instead of floating over the canvas. Default dock: Color, Properties,
   Layers on the right. The arrangement is remembered between launches (Remember Workspace
   Changes). A layout saved while the rail existed is reset once to this default (`hrDock` marker
-  in the saved `panelLayout`).
+  in the saved `panelLayout`). A column collapsed to icons shows each panel's own icon
+  (palette, layers, clock, brush...) with its name on hover, instead of its initial in a box
+  (upstream has no option for this; `icon()` in `panel_docking.rs`).
 - Why: Magnus found the rail, which switched one panel at a time, tiring and unreliable; he wants
   to pick panels from Window and place them himself.
 - Files: `// fork:` lines in `crates/ui-egui/src/prefs/prefs_ui/startup.rs` (`panels.rail =
