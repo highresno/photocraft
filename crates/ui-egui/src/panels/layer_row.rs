@@ -695,7 +695,8 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
                 // or the layer's bounds) fills.
                 let (tex, frame) = app.layer_thumb(ctx, doc, l);
                 let (fitted, uv) = layer_thumb_fit(rect, frame.width(), frame.height());
-                widgets::checker(p, fitted, 5.0);
+                // fork: the checkerboard fills the whole box, so the thumbnail never shows empty bands.
+                widgets::checker(p, rect, 5.0);
                 p.image(tex, fitted, uv, Color32::WHITE);
             }
         }

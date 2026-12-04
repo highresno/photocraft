@@ -7,6 +7,9 @@ use serde_json::json;
 use crate::PhotocraftApp;
 use crate::state::LayerThumbnailSize;
 
+/// fork: the clip choices are hidden; thumbnails always frame the layer's pixels.
+const SHOW_CLIP_CHOICES: bool = false;
+
 /// The four sizes, in menu order.
 pub(super) fn sizes() -> [(LayerThumbnailSize, &'static str); 4] {
     [
@@ -64,6 +67,10 @@ pub(super) fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             super::layers_panel_ui::persist_options(app);
             ui.close();
         }
+    }
+    // fork: thumbnails always frame the layer's pixels (app/thumbs.rs), so no clip choice.
+    if !SHOW_CLIP_CHOICES {
+        return;
     }
     ui.separator();
     let clip = app.session.prefs().interface.clip_thumbnails_to_layer_bounds;
