@@ -96,8 +96,8 @@ $env:PHOTOCRAFT_VERSION = $Version            # file names in packaging/windows/
 $env:PHOTOCRAFT_FORK_CHANNEL = $Channel       # which channel the build follows
 $env:PHOTOCRAFT_BUILD_SHA = $Sha
 $env:DIST = Join-Path $Root "dist\fork\$Version"
-$pkgArgs = @('-Arch', 'x64')
-if ($SkipBuild) { $pkgArgs += '-SkipBuild' }
+$pkgArgs = @{ Arch = 'x64' }   # a hashtable: array splatting passes '-Arch' as a value in Windows PowerShell
+if ($SkipBuild) { $pkgArgs.SkipBuild = $true }
 & (Join-Path $Root 'packaging\windows\package.ps1') @pkgArgs
 if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'packaging failed' }
 $Files = Get-ChildItem $env:DIST -File | Where-Object { $_.Name -notlike '*-symbols.zip' } | ForEach-Object { $_.FullName }
