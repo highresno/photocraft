@@ -436,7 +436,10 @@ fn paint_target_brackets(app: &PhotocraftApp, painter: &egui::Painter, t: &Token
         } else {
             Some(thumb)
         };
-        if let Some(r) = target {
+        // fork: the purple row already shows the selected layer; the outline only says which of
+        // layer / mask / vector mask is targeted, so a layer without masks gets none.
+        let has_masks = mask_rect.is_some() || vector_rect.is_some();
+        if let Some(r) = target.filter(|r| has_masks || *r != thumb) {
             crate::mask_thumbs_ui::paint_brackets(painter, r, t.text);
         }
     }

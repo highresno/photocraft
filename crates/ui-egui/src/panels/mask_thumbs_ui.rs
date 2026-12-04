@@ -243,13 +243,11 @@ pub fn has_vector_mask(st: &photocraft_engine::DocState) -> bool {
 
 /// Photoshop's target brackets: corner marks just outside thumbnail `r`.
 pub fn paint_brackets(painter: &Painter, r: Rect, color: Color32) {
+    // fork: a purple (accent) outline round the whole thumbnail instead of white corner brackets.
+    let _ = color;
+    let accent = crate::theme::Tokens::get(painter.ctx()).accent;
+    painter.rect_stroke(r.expand(2.0), 3.0, Stroke::new(2.0, accent), egui::StrokeKind::Middle);
     let r = r.expand(3.0);
-    let k = 6.0;
-    let st = Stroke::new(1.5, color);
-    for (c, dx, dy) in [(r.left_top(), 1.0, 1.0), (r.right_top(), -1.0, 1.0), (r.right_bottom(), -1.0, -1.0), (r.left_bottom(), 1.0, -1.0)] {
-        painter.line_segment([c, c + vec2(k * dx, 0.0)], st);
-        painter.line_segment([c, c + vec2(0.0, k * dy)], st);
-    }
     painter.ctx().data_mut(|d| d.insert_temp(bracket_id(), r));
 }
 
