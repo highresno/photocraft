@@ -436,10 +436,8 @@ fn paint_target_brackets(app: &PhotocraftApp, painter: &egui::Painter, t: &Token
         } else {
             Some(thumb)
         };
-        // fork: the purple row already shows the selected layer; the outline only says which of
-        // layer / mask / vector mask is targeted, so a layer without masks gets none.
-        let has_masks = mask_rect.is_some() || vector_rect.is_some();
-        if let Some(r) = target.filter(|r| has_masks || *r != thumb) {
+        // fork: the targeted thumbnail (layer, mask or vector mask) gets the purple outline.
+        if let Some(r) = target {
             crate::mask_thumbs_ui::paint_brackets(painter, r, t.text);
         }
     }
@@ -623,7 +621,7 @@ pub(super) fn layer_thumb_fit(cell: Rect, w: u32, h: u32) -> (Rect, Rect) {
     crate::channels_panel::fit_thumb(cell, w, h)
 }
 
-fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui, doc: &photocraft_doc::Document, l: &Layer, rect: Rect, selected: bool) {
+fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui, doc: &photocraft_doc::Document, l: &Layer, rect: Rect, _selected: bool) {
     let t = Tokens::get(ctx);
     let p = ui.painter();
     if let Some(f) = &l.frame {
@@ -674,9 +672,8 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
     }
     let stroke = if t.pro {
         Stroke::new(1.0, Color32::from_gray(20))
-    } else if selected {
-        Stroke::new(1.5, t.text)
     } else {
+        // fork: no white border on the selected thumbnail; the targeted one gets a purple outline.
         Stroke::new(1.0, t.field_border)
     };
     p.rect_stroke(rect, CornerRadius::same(if t.pro { 0 } else { 5 }), stroke, StrokeKind::Outside);
