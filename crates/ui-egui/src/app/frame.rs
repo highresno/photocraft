@@ -199,6 +199,9 @@ impl PhotocraftApp {
         crate::render_path::frame(self);
         // Every frame that started its stage record closes it, whichever way `ui_body` returns.
         let drawn = self.ui_body(ui);
+        if drawn {
+            crate::input::hr_tool_cycle::paint(self, &ctx); // fork: UPSTREAM.md › Cycle tools with mouse buttons
+        }
         let ui_ms = gpu_canvas::now_ms() - t0;
         // A GPU measurement lands a frame or two after the refresh it belongs to. Refreshes
         // carry them out, but the last refresh before the app settles has none following it, so

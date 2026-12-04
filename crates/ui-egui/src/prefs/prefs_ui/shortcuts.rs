@@ -6,8 +6,14 @@ use super::{BTreeMap, Map, PhotocraftApp, RichText, Tokens, Value, default_short
 pub fn shortcut_items(app: &PhotocraftApp) -> Vec<(String, String, Vec<String>, Option<String>)> {
     let mut out: Vec<(String, String, Vec<String>, Option<String>)> = Vec::new();
     let mut seen = std::collections::HashSet::new();
+    let mut tools = Vec::new();
     for it in crate::menus::menu_items(app) {
         if it.label == "---" || !seen.insert(it.id.clone()) {
+            continue;
+        }
+        // fork: Next / Previous Tool in Group sit under Tools (UPSTREAM.md › Cycle tools with mouse buttons).
+        if crate::input::hr_tool_cycle::handles(&it.id) {
+            tools.push((it.id.clone(), it.label, vec!["Tools".to_string()], default_shortcut(&it.id)));
             continue;
         }
         let default = default_shortcut(&it.id).or(it.shortcut.clone().filter(|_| !app.session.prefs().shortcuts.contains_key(&it.id)));
@@ -17,7 +23,6 @@ pub fn shortcut_items(app: &PhotocraftApp) -> Vec<(String, String, Vec<String>, 
     // Photoshop lists its colour keys in the Tools shortcut set, after the rest; then the held
     // temporary tools (#249).
     let tools_key = |id: &str| id.starts_with("tools.") || photocraft_engine::fill_key_cmds::IDS.contains(&id);
-    let mut tools = Vec::new();
     let mut layer = Vec::new();
     // The Mixer Brush's Load, Clean and switches have no default key but are listed together under
     // Tools, as in the reference (#11959).
@@ -265,6 +270,10 @@ pub(super) fn shortcuts_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut
     if capture && tab == 0 && !selected.is_empty() {
         let (next_mods, pressed) = ui.input(|i| capture_key_press(capture_mods, i));
         capture_mods = next_mods;
+        // fork: mouse buttons 4 and 5 are recorded too (UPSTREAM.md › Cycle tools with mouse
+        // buttons). `F35` only carries the press through the branches below to the binding text.
+        let button = ui.input(crate::input::hr_tool_cycle::pressed_button);
+        let pressed = pressed.or(button.as_ref().map(|_| (egui::Key::F35, egui::Modifiers::NONE)));
         if let Some((key, m)) = pressed {
             ui.input_mut(|i| {
                 i.consume_key(m, key);
@@ -285,7 +294,7 @@ pub(super) fn shortcuts_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut
                 message = crate::i18n::fmt(tl!("{shortcut} is reserved by the system and can't be assigned."), &[("shortcut", &crate::shortcuts::pretty(&sc))]);
                 message_warning = true;
                 capture = false;
-            } else if let Some(sc) = shortcut_text(key, m) {
+            } else if let Some(sc) = button.clone().or_else(|| shortcut_text(key, m)) {
                 let clash_ids: Vec<&str> = items
                     .iter()
                     .filter(|(id, _, _, def)| {

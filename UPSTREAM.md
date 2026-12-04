@@ -475,6 +475,24 @@ the same commit. Format:
 - On sync: keep `F` for `view.fitOnScreen` and `Cmd+F` for `view.screenMode.cycle`. If upstream
   binds Ctrl+F or plain F to something new, keep ours and tell Magnus.
 
+### Cycle tools with mouse buttons (since 2026-12-04)
+- What: two commands, Next Tool in Group and Previous Tool in Group (Keyboard Shortcuts › Tools,
+  no key by default), step the active tool through its toolbar slot (Lasso → Polygonal →
+  Magnetic), wrapping and skipping tools hidden in Edit › Toolbar. Mouse buttons 4 (Back) and 5
+  (Forward), with or without modifiers, can be recorded as a shortcut for any command; button 4 is
+  Next Tool in Group by default. Whenever a cycle changes the tool (these commands, Shift+letter,
+  or the mouse button), a small badge with the tool's icon and name follows the pointer for 2
+  seconds, or until the next click.
+- Why: Magnus has extra mouse buttons and wants one to cycle tools, and to see which tool he got.
+- Files: `crates/ui-egui/src/input/hr_tool_cycle.rs` (commands, mouse bindings and their default,
+  badge; all logic and tests), and `// fork:` lines in `input.rs`, `input/shortcuts.rs`
+  (`default_shortcut`, `pretty`, `handle_keys`, badge in `select_tool_by_key`), `menus/invoke.rs`,
+  `menus/state.rs`, `app/frame.rs` (paint), `prefs/prefs_ui/shortcuts.rs` (listed under Tools,
+  mouse capture) and `crates/engine/src/shell_commands.rs` (the two commands).
+- On sync: if upstream adds mouse-button shortcuts of its own, drop our binding code and keep
+  `Mouse4` = Next Tool in Group. If it changes `TOOL_SECTIONS` or the Shift-cycle code, re-check
+  the cycle order and the badge call.
+
 ## Log
 
 Newest first.

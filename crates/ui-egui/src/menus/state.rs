@@ -6,8 +6,8 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
     if id == "layer.selectUnderCursor" {
         return app.session.active().is_some() && app.drag.is_none() && app.brush_resize.is_none();
     }
-    if crate::tool_shortcuts::tool(id).is_some() {
-        return true;
+    if crate::tool_shortcuts::tool(id).is_some() || crate::input::hr_tool_cycle::handles(id) {
+        return true; // fork: hr_tool_cycle (UPSTREAM.md › Cycle tools with mouse buttons)
     }
     if id == "ui.symmetryTransform" {
         return crate::symmetry_ui::can_transform(app);

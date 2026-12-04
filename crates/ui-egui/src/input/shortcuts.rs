@@ -68,6 +68,10 @@ pub fn pretty(s: &str) -> String {
             ("Alt", true) => "⌥".to_string(),
             ("Enter", true) => "↩".to_string(),
             ("Delete", true) => "⌫".to_string(),
+            // fork: UPSTREAM.md › Cycle tools with mouse buttons
+            (button, _) if crate::input::hr_tool_cycle::pretty_button(button).is_some() => {
+                crate::input::hr_tool_cycle::pretty_button(button).unwrap_or(button).to_string()
+            }
             (other, _) => other.to_string(),
         })
         .collect::<Vec<_>>()
@@ -108,6 +112,9 @@ pub fn effective_alternates(app: &PhotocraftApp, id: &str) -> Vec<String> {
 
 /// Default (unmodified) shortcut of a command id.
 pub fn default_shortcut(id: &str) -> Option<String> {
+    if let Some(button) = crate::input::hr_tool_cycle::default(id) {
+        return Some(button.to_string()); // fork: UPSTREAM.md › Cycle tools with mouse buttons
+    }
     crate::menus::UI_COMMANDS
         .iter()
         .find(|c| c.0 == id)
@@ -680,6 +687,10 @@ fn handle_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     if handle_modal_canvas_keys(app, ctx, focus) || handle_pen_and_work_path_keys(app, ctx, focus) || handle_object_tool_keys(app, ctx) {
         return;
     }
+    // fork: mouse buttons 4 and 5 run their commands (UPSTREAM.md › Cycle tools with mouse buttons).
+    if focus != crate::shortcut_dispatch::Focus::Text && crate::input::hr_tool_cycle::dispatch_buttons(app, ctx) {
+        return;
+    }
     if handle_registry_and_tool_keys(app, ctx, focus) {
         return;
     }
@@ -1009,6 +1020,10 @@ fn select_tool_by_key(app: &mut PhotocraftApp, ctx: &egui::Context, pressed: &im
             };
             if before != next_tool {
                 crate::type_path_placement::cancel(app);
+                // fork: a cycle within the group shows the new tool by the pointer (UPSTREAM.md › Cycle tools with mouse buttons).
+                if group.contains(&before) {
+                    crate::input::hr_tool_cycle::show_badge(ctx, next_tool);
+                }
             }
             app.ui.tool = next_tool;
             crate::tool_memory::ended_by_tool(app);

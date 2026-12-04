@@ -12,6 +12,9 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     // Right-click the options bar's tool icon (#2825); `tool.resetAll` asks first.
     ("tool.reset", "Reset Tool", &[], None),
     ("tool.resetAll", "Reset All Tools", &[], None),
+    // fork: UPSTREAM.md › Cycle tools with mouse buttons (mouse button 4 is Next by default, in ui-egui).
+    ("tool.nextInGroup", "Next Tool in Group", &[], None),
+    ("tool.previousInGroup", "Previous Tool in Group", &[], None),
     ("window.panel.group", "Change Panel Group", &[], None),
     ("window.panel.layout", "Change Panel Layout", &[], None),
     ("window.panel.move", "Move Panel", &[], None),

@@ -108,6 +108,9 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
         crate::tool_memory::select(app, tool);
         return Some(Ok(json!({"tool": tool})));
     }
+    if crate::input::hr_tool_cycle::handles(id) {
+        return Some(crate::input::hr_tool_cycle::run(app, ctx, id)); // fork: UPSTREAM.md › Cycle tools with mouse buttons
+    }
     if id == "layer.frame.convert" && params.as_object().is_none_or(|o| o.is_empty()) {
         return Some(frame_convert_dialog(app, id));
     }
