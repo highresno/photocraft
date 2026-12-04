@@ -244,7 +244,7 @@ pub(super) fn layer_row(
     x += 28.0 + crate::layer_row_ui::indent(steps, rect.width(), fixed);
     let toggled = crate::layer_tree_ui::disclosure(ui, rect, &mut x, l, actions);
     if l.clipped {
-        paint_clipping_indicator(&painter, pos2(x, rect.center().y), t.text_faint);
+        paint_clipping_indicator(&painter, pos2(x, rect.center().y), t.text); // fork: full text colour
         x += 12.0;
     }
     let thumb = Rect::from_min_size(pos2(x, rect.center().y - ts / 2.0), vec2(ts, ts));
@@ -382,7 +382,9 @@ fn paint_row_background(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Re
     if let Some((_, background)) = t.layer_label_colors(l.label) {
         painter.rect_filled(eye_cell, 0.0, background);
     }
-    if t.pro {
+    // fork: every theme draws the dividers (a line under each row, one beside the eye column), so
+    // where one layer ends and the next begins reads at a glance, as in Photoshop.
+    {
         // Paint dividers over the label so the eye column stays distinct.
         painter.line_segment([pos2(rect.left() + 30.0, rect.top()), pos2(rect.left() + 30.0, rect.bottom())], Stroke::new(1.0, t.separator));
         painter.line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, t.separator));
@@ -443,6 +445,17 @@ fn paint_target_brackets(app: &PhotocraftApp, painter: &egui::Painter, t: &Token
     }
 }
 
+/// fork: whether `l` is the base of a clip group (the layer directly above it is clipped).
+fn is_clip_base(doc: &photocraft_doc::Document, l: &Layer) -> bool {
+    if l.clipped {
+        return false;
+    }
+    let Some(path) = doc.path_of(l.id) else { return false };
+    let Some((&idx, parent)) = path.split_last() else { return false };
+    let list = if parent.is_empty() { Some(&doc.layers[..]) } else { doc.layer_at(parent).and_then(|p| p.children()) };
+    list.and_then(|list| list.get(idx.saturating_add(1))).is_some_and(|above| above.clipped)
+}
+
 /// The layer name (and the kind sub-label of non-pixel rows); returns the name's rect.
 fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, name_right: f32) -> Option<Rect> {
     let (l, doc, rect, ts, selected) = (rc.l, rc.doc, rc.rect, rc.ts, rc.row.selected);
@@ -464,6 +477,11 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
         let text_pos = pos2(x, rect.center().y - galley.size().y / 2.0 - if is_pixel { 0.0 } else { 7.0 });
         let r = Rect::from_min_size(text_pos, galley.size());
         painter.galley(text_pos, galley, name_color);
+        // fork: a clip group's base has its name underlined, as in Photoshop.
+        if is_clip_base(doc, l) {
+            let y = r.bottom() - 1.0;
+            painter.line_segment([pos2(r.left(), y), pos2(r.right(), y)], Stroke::new(1.0, name_color));
+        }
         r
     });
     if !is_pixel {

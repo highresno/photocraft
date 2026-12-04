@@ -172,13 +172,17 @@ the same commit. Format:
 ### Tidier Layers panel (since 2026-12-04)
 - What: the filter row (Kind dropdown and type icons) is hidden by default. The selected layer's thumbnail has no white border or white corner
   brackets; the targeted thumbnail (layer, mask or vector mask) always gets a purple outline round
-  the whole box instead.
-- Why: Magnus never uses the filter row and wants the room for the layer list.
+  the whole box instead. Every row has Photoshop's dividers (a line under it and one beside the
+  eye column), the clip arrow is drawn in full text colour, and a clip group's base has its name
+  underlined.
+- Why: Magnus never uses the filter row and wants the room for the layer list; he finds
+  Photoshop's Layers panel clearer about where layers start and end and what clips to what.
 - Files: `crates/ui-egui/src/state/panel_state.rs` (`// fork:` default `show_filters: false`,
   saved under the new key `showFilterRow` so the old saved `showFilters: true` is ignored),
   test in `panels/layers_panel_ui.rs`. Filter Options › Show in the panel menu still turns it on. Outline: `paint_brackets` in `panels/mask_thumbs_ui.rs` and
   `paint_target_brackets` and the thumbnail border in `draw_layer_thumb`, `panels/layer_row.rs`
-  (`// fork:`).
+  (`// fork:`). Dividers: `paint_row_background`; underline: `is_clip_base` and
+  `paint_row_name`; arrow colour in `layer_row`, all in `panels/layer_row.rs`.
 - On sync: keep the default off. If upstream renames or reworks the filter row, ask Magnus.
 
 ### Deleting the last layer leaves an empty one (since 2026-12-04)
