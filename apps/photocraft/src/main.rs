@@ -380,6 +380,8 @@ fn main() -> eframe::Result {
     } = launch;
 
     attach_log_file(logger);
+    // fork: AI Object Selection / Select Subject; downloads the models once, in the background.
+    photocraft_ml::enable();
 
     // An adapter named in the environment is chosen at startup, which a forwarded launch never reaches.
     let rendering_mode = gpu_startup::read_rendering_prefs(services::prefs_file().as_deref()).1;

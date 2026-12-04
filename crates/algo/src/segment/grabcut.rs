@@ -92,6 +92,10 @@ pub fn object_select(sampler: &dyn Sampler, canvas: Rect, rect: Rect, work_px: u
     if rect.width() < 2 || rect.height() < 2 {
         return None;
     }
+    // fork: SAM 2.1 when its model is downloaded; the classical GrabCut below otherwise.
+    if let Some(found) = super::ai::object_in_rect(sampler, canvas, rect) {
+        return found;
+    }
     let margin = ((rect.width().max(rect.height()) as f32 * 0.15).ceil() as i32).max(8);
     let window = rect.inflate(margin).intersect(&canvas);
     let step = super::scale_for(window, work_px);
@@ -157,6 +161,10 @@ pub fn object_at(sampler: &dyn Sampler, canvas: Rect, x: f32, y: f32, work_px: u
     let (px, py) = (x.floor() as i32, y.floor() as i32);
     if !canvas.contains(px, py) {
         return None;
+    }
+    // fork: SAM 2.1 when its model is downloaded; the classical search below otherwise.
+    if let Some(found) = super::ai::object_at_point(sampler, canvas, x, y) {
+        return found;
     }
     let work_px = work_px.max(1024);
     let mut step = super::scale_for(canvas, work_px);

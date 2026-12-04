@@ -1,0 +1,16 @@
+[package]
+name = "photocraft-ml"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "fork: local AI models (SAM 2.1, BiRefNet) for Object Selection and Select Subject"
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ort = "=2.0.0-rc.12"
+ureq = "3"
+zip = { version = "9", default-features = false, features = ["deflate"] }

@@ -63,6 +63,25 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### AI Object Selection and Select Subject (since 2026-12-04)
+- What: Object Selection (box, click and the hover Object Finder) uses SAM 2.1 Hiera-Small, and
+  Select Subject / Remove Background use BiRefNet lite, both run locally on the CPU through ONNX
+  Runtime (`ort` crate, prebuilt runtime linked statically at build time). The weights (about
+  300 MB, SAM 2.1 Apache-2.0 from `vietanhdev/segment-anything-2.1-onnx-models`, BiRefNet MIT
+  from `onnx-community/BiRefNet_lite-ONNX`) are downloaded once at start-up in the background into
+  `%LOCALAPPDATA%\PhotoCraft\models`; until they are there, and in tests, CLI and web, the classical
+  algorithms run as before. SAM's coarse mask is edge-refined with upstream's GrabCut band re-cut;
+  BiRefNet's soft mask is used as is (hair). `PHOTOCRAFT_AI=0` turns it off,
+  `PHOTOCRAFT_MODELS_DIR` moves the models.
+- Why: Magnus found the classical Object Selection weak and wants the best open models.
+- Files: new crate `crates/ml` (no workspace deps; stubs on wasm), `crates/algo/src/segment/ai.rs`,
+  `// fork:` lines in `segment.rs`, `segment/subject.rs` (`select_subject_with`),
+  `segment/grabcut.rs` (`object_select`, `object_at`), `crates/algo/Cargo.toml`, root
+  `Cargo.toml`, `xtask/src/layers.rs`, `apps/photocraft/Cargo.toml` and `src/main.rs`
+  (`photocraft_ml::enable()`).
+- On sync: keep the three early-return hooks at the top of those functions; if upstream adds its
+  own learned segmenter, compare quality and ask Magnus which to keep.
+
 ### Canvas right-click layer actions (since 2026-12-04)
 - What: right-clicking the canvas with a selection tool and nothing selected shows the active
   layer's actions first (Blending Options, Duplicate/Delete Layer, Group from Layers, Convert to

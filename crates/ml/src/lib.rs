@@ -1,0 +1,163 @@
+//! fork: local AI segmentation models for Object Selection and Select Subject.
+//!
+//! Two open models run on the CPU through ONNX Runtime:
+//!
+//! - **SAM 2.1** (Meta, Hiera-Small, Apache-2.0): "select the thing I clicked or boxed". The
+//!   image encoder runs once per image (cached by pixel hash); each click or box then only runs
+//!   the small prompt decoder.
+//! - **BiRefNet lite** (ZhengPeng7, MIT): Select Subject / background removal, with soft edges
+//!   around hair and fur.
+//!
+//! Nothing here runs until the app calls [`enable`] (the desktop app does at start-up; tests,
+//! the CLI and the web build never do). The weights are not in the repository: [`enable`]
+//! downloads them once into the models folder in the background. Until they are there, every
+//! call answers [`Error::NotReady`] and the callers fall back to the classical algorithms.
+//!
+//! This crate depends on nothing in the workspace, so upstream syncs never touch it.
+
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+
+#[cfg(not(target_arch = "wasm32"))]
+mod native;
+#[cfg(not(target_arch = "wasm32"))]
+mod prep;
+
+/// Side of the square image both models take.
+pub const INPUT: usize = 1024;
+
+/// A straight RGB image (`0..=1`), row-major. Any size: it is stretched to the model's input.
+#[derive(Clone, Copy, Debug)]
+pub struct Image<'a> {
+    pub w: usize,
+    pub h: usize,
+    pub px: &'a [[f32; 3]],
+}
+
+/// A model's answer over the whole input image (stretched), `w × h` values row-major.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mask {
+    pub w: usize,
+    pub h: usize,
+    /// SAM: logits (inside where `> 0`). BiRefNet: probabilities `0..=1`.
+    pub v: Vec<f32>,
+}
+
+impl Mask {
+    /// Bilinear sample at normalised image position `(u, v)` (`0..=1` across the image).
+    pub fn sample(&self, u: f32, v: f32) -> f32 {
+        if self.w == 0 || self.h == 0 || self.v.len() < self.w * self.h {
+            return 0.0;
+        }
+        let (u, v) = (if u.is_finite() { u } else { 0.0 }, if v.is_finite() { v } else { 0.0 });
+        let fx = (u * self.w as f32 - 0.5).clamp(0.0, (self.w - 1) as f32);
+        let fy = (v * self.h as f32 - 0.5).clamp(0.0, (self.h - 1) as f32);
+        let (x0, y0) = (fx as usize, fy as usize);
+        let (x1, y1) = ((x0 + 1).min(self.w - 1), (y0 + 1).min(self.h - 1));
+        let (tx, ty) = (fx - x0 as f32, fy - y0 as f32);
+        let at = |x: usize, y: usize| self.v.get(y * self.w + x).copied().unwrap_or(0.0);
+        let top = at(x0, y0) * (1.0 - tx) + at(x1, y0) * tx;
+        let bottom = at(x0, y1) * (1.0 - tx) + at(x1, y1) * tx;
+        top * (1.0 - ty) + bottom * ty
+    }
+}
+
+/// What SAM should segment, in normalised image coordinates (`0..=1`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Prompt {
+    /// Clicks: `(u, v, positive)`. Negative clicks mark what is not part of the object.
+    pub points: Vec<(f32, f32, bool)>,
+    /// A box `[u0, v0, u1, v1]` around the object.
+    pub rect: Option<[f32; 4]>,
+}
+
+/// Why a model gave no answer. Callers fall back to the classical algorithms on any of these.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Error {
+    /// [`enable`] was never called (tests, CLI, web) or the user switched AI off.
+    Off,
+    /// The model is still downloading, or its download failed.
+    NotReady,
+    /// The model ran but failed (bad file, unexpected tensors). Carries the reason.
+    Failed(String),
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Error::Off => write!(f, "AI models are off"),
+            Error::NotReady => write!(f, "AI model not downloaded yet"),
+            Error::Failed(why) => write!(f, "AI model failed: {why}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// Switches the models on and starts downloading any that are missing, in the background.
+/// `PHOTOCRAFT_AI=0` keeps them off; `PHOTOCRAFT_MODELS_DIR` overrides the models folder.
+pub fn enable() {
+    #[cfg(not(target_arch = "wasm32"))]
+    native::enable();
+}
+
+/// Whether [`enable`] switched the models on.
+pub fn enabled() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    return native::enabled();
+    #[cfg(target_arch = "wasm32")]
+    false
+}
+
+/// One line per model: ready, downloading or failed (for logs and an About/status line).
+pub fn status() -> String {
+    #[cfg(not(target_arch = "wasm32"))]
+    return native::status();
+    #[cfg(target_arch = "wasm32")]
+    String::from("AI models are not available in the browser")
+}
+
+/// BiRefNet: how likely each pixel belongs to the image's main subject.
+pub fn subject(img: Image<'_>) -> Result<Mask, Error> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return native::subject(img);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = img;
+        Err(Error::Off)
+    }
+}
+
+/// SAM 2.1: the object the prompt points at, as logits (inside where `> 0`).
+pub fn segment(img: Image<'_>, prompt: &Prompt) -> Result<Mask, Error> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return native::segment(img, prompt);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (img, prompt);
+        Err(Error::Off)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mask_sample_is_bilinear_and_safe() {
+        let m = Mask { w: 2, h: 1, v: vec![0.0, 1.0] };
+        assert_eq!(m.sample(0.0, 0.5), 0.0);
+        assert_eq!(m.sample(1.0, 0.5), 1.0);
+        assert!((m.sample(0.5, 0.5) - 0.5).abs() < 1e-6);
+        assert_eq!(Mask { w: 0, h: 0, v: vec![] }.sample(0.5, 0.5), 0.0);
+        assert_eq!(Mask { w: 4, h: 4, v: vec![1.0] }.sample(0.5, 0.5), 0.0);
+        assert!(m.sample(f32::NAN, 0.5).is_finite());
+    }
+
+    #[test]
+    fn off_until_enabled() {
+        let px = vec![[0.5f32; 3]; 4];
+        let img = Image { w: 2, h: 2, px: &px };
+        assert_eq!(subject(img), Err(Error::Off));
+        assert_eq!(segment(img, &Prompt::default()), Err(Error::Off));
+    }
+}

@@ -60,6 +60,10 @@ pub fn select_subject_with(sampler: &dyn Sampler, canvas: Rect, ctl: &Interrupt)
     if canvas.width() < 4 || canvas.height() < 4 {
         return Ok(None);
     }
+    // fork: BiRefNet when its model is downloaded; the classical path below otherwise.
+    if let Some(found) = super::ai::subject(sampler, canvas) {
+        return Ok(found);
+    }
     let step = super::scale_for(canvas, WORK_PX);
     let img = sampler.rgb_scaled(canvas, step);
     let (w, h) = (img.w, img.h);
