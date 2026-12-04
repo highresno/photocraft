@@ -351,7 +351,9 @@ fn legacy_layout(app: &PhotocraftApp, all: bool) -> Layout<String> {
         }
         let selected = *group.tab_mut(&mut app.ui.dock_tabs.clone());
         let active = labels.get(selected).and_then(|label| normalize(label)).and_then(|id| panels.iter().position(|p| p == id)).unwrap_or(0);
-        if group == Group::Properties && !pro {
+        // fork: Properties docks in the column like every other panel instead of floating over the
+        // canvas (UPSTREAM.md › Dockable panels, no icon rail).
+        if group == Group::Properties && !pro && HR_FLOAT_PROPERTIES {
             floating.push(Floating::single(panels, active, studio_properties_rect(app)).with_id(PROPERTIES_WINDOW));
             continue;
         }
@@ -361,6 +363,9 @@ fn legacy_layout(app: &PhotocraftApp, all: bool) -> Layout<String> {
     let (columns, width) = if groups.is_empty() { (Vec::new(), 0.0) } else { (vec![Column::new(groups, default_width(pro))], default_width(pro)) };
     Layout { root: Some(with_canvas(Node::Dock { side: Side::End, columns }, width)), floating }
 }
+
+/// fork: Studio's floating Properties card is off; `true` brings upstream's card back.
+const HR_FLOAT_PROPERTIES: bool = false;
 
 /// Where the Studio themes' Properties card floats: inside the canvas's top right corner.
 fn studio_properties_rect(app: &PhotocraftApp) -> [f32; 4] {

@@ -104,6 +104,23 @@ the same commit. Format:
   picker, menu or toggle, hide it behind `FIXED_THEME` too. The update button stays where the
   theme toggle was (far right group of the title bar).
 
+### Dockable panels, no icon rail (since 2026-12-04)
+- What: the vertical icon rail beside the right dock is gone. Panels open from the Window menu and
+  are normal dockable panels: drag a tab to stack, regroup or float it, like Photoshop. Properties
+  docks in the column instead of floating over the canvas. Default dock: Color, Properties,
+  Layers on the right. The arrangement is remembered between launches (Remember Workspace
+  Changes). A layout saved while the rail existed is reset once to this default (`hrDock` marker
+  in the saved `panelLayout`).
+- Why: Magnus found the rail, which switched one panel at a time, tiring and unreliable; he wants
+  to pick panels from Window and place them himself.
+- Files: `// fork:` lines in `crates/ui-egui/src/prefs/prefs_ui/startup.rs` (`panels.rail =
+  false`), `crates/ui-egui/src/dock.rs` (`HR_DOCK_KEY`, `hr_default_dock`, marker in
+  `snapshot`, reset in `restore`), `crates/ui-egui/src/panels/panel_docking.rs`
+  (`HR_FLOAT_PROPERTIES`).
+- On sync: keep the rail off and Properties docked whatever upstream does to the rail or the
+  Studio layout. Bump `HR_DOCK_VERSION` only if a saved layout must be reset again. If upstream
+  removes the rail itself, drop the `rail = false` line.
+
 ### Brush shortcuts and popup (since 2026-12-04)
 - What: (1) **Ctrl+right-drag** with a painting tool changes the brush **hardness** only (left
   softer, right harder, the size stays), the way Alt+right-drag changes the size; a plain
