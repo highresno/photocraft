@@ -359,6 +359,23 @@ the same commit. Format:
 - Files: as listed. Upstream has a `CLAUDE.md` that only says `@AGENTS.md`.
 - On sync: keep ours (it includes both FORK.md and AGENTS.md). Never edit upstream's `AGENTS.md`.
 
+### App name "Photo" (since 2026-12-04)
+- What: the app calls itself "Photo" where Magnus sees it: window and taskbar title, the title
+  bar, Home screen header, About window, the exe's Windows name (ProductName, FileDescription), and
+  the Start menu and desktop shortcut "Photo" (the update system replaces the old "PhotoCraft
+  (Magnus)" shortcuts once, at the first start after the update). Other messages that mention
+  PhotoCraft in passing are unchanged.
+- Why: Magnus wants a short name; "Photo" is enough for his own app.
+- Files: `APP_NAME` in `crates/ui-egui/src/lib.rs`, `// fork: app name` lines in
+  `panels/title_bar.rs`, `canvas/start_screen.rs`, `dialogs.rs`, `apps/photocraft/src/main.rs`,
+  `apps/photocraft/build.rs`; tests in `crates/ui-egui/src/panels.rs`; `rename_shortcuts` in
+  `hr_update/engine.rs` (called from `hr_update/mod.rs`); shortcut name in `scripts/fork/setup.ps1`.
+  Crate, binary and folder names, the eframe app id and `%APPDATA%\Photocraft` stay "photocraft"
+  so syncs and settings keep working.
+- On sync: keep `crate::APP_NAME` where upstream writes "PhotoCraft" in those places. If upstream
+  adds a new spot that shows the app name prominently (a window title, splash, About), use
+  `APP_NAME` there too and ask Magnus only if unsure.
+
 ### Aperture app icon (since 2026-12-04)
 - What: our own app icon, six aperture blades on a lavender tile, in every size (`.ico` for the
   exe and installer, `.icns`, hicolor PNGs, the title-bar mark).

@@ -113,44 +113,39 @@ pub(super) fn toolbar_editor(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut
 
 /// One flyout slot: a card with a row per tool. Clicking a row shows or hides that tool.
 fn card(ui: &mut egui::Ui, t: &Tokens, slot: &[Tool], width: f32, hidden: &mut Vec<String>, hovered: &mut Option<Tool>) {
-    egui::Frame::new()
-        .fill(t.card)
-        .stroke(Stroke::new(1.0, t.card_border))
-        .corner_radius(t.radius)
-        .inner_margin(4)
-        .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            let inner = (width - 10.0).max(100.0);
-            for &tool in slot {
-                let off = is_hidden(hidden, tool);
-                let (rect, resp) = ui.allocate_exact_size(vec2(inner, ROW_H), Sense::click());
-                let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-                let p = ui.painter();
-                if resp.hovered() {
-                    p.rect_filled(rect, t.radius_sm, t.hover);
-                    *hovered = Some(tool);
-                }
-                let cy = rect.center().y;
-                let cb = Rect::from_min_size(pos2(rect.left() + 6.0, cy - 7.0), vec2(14.0, 14.0));
-                crate::widgets::check_box(p, cb, !off, resp.hovered(), resp.is_pointer_button_down_on(), t);
-                let icon = Rect::from_center_size(pos2(cb.right() + 18.0, cy), vec2(20.0, 20.0));
-                icons::paint(ui, icon, icons::tool_icon(tool), 18.0, if off { t.text_faint } else { t.icon });
-                let p = ui.painter();
-                let font = egui::TextStyle::Body.resolve(ui.style());
-                p.text(pos2(icon.right() + 8.0, cy), Align2::LEFT_CENTER, tl!(tool.label()), font.clone(), if off { t.text_faint } else { t.text });
-                let k = tool.key();
-                if k != '\0' {
-                    let cap = Rect::from_center_size(pos2(rect.right() - 16.0, cy), vec2(20.0, 18.0));
-                    p.rect_stroke(cap, t.radius_sm, Stroke::new(1.0, if off { t.separator } else { t.field_border }), StrokeKind::Inside);
-                    p.text(cap.center(), Align2::CENTER_CENTER, k.to_string(), egui::FontId::proportional(11.5), if off { t.text_faint } else { t.text_dim });
-                }
-                if resp.clicked() {
-                    set_shown(hidden, tool, off);
-                }
-                let label = tl!(tool.label());
-                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, !off, label));
+    egui::Frame::new().fill(t.card).stroke(Stroke::new(1.0, t.card_border)).corner_radius(t.radius).inner_margin(4).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let inner = (width - 10.0).max(100.0);
+        for &tool in slot {
+            let off = is_hidden(hidden, tool);
+            let (rect, resp) = ui.allocate_exact_size(vec2(inner, ROW_H), Sense::click());
+            let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+            let p = ui.painter();
+            if resp.hovered() {
+                p.rect_filled(rect, t.radius_sm, t.hover);
+                *hovered = Some(tool);
             }
-        });
+            let cy = rect.center().y;
+            let cb = Rect::from_min_size(pos2(rect.left() + 6.0, cy - 7.0), vec2(14.0, 14.0));
+            crate::widgets::check_box(p, cb, !off, resp.hovered(), resp.is_pointer_button_down_on(), t);
+            let icon = Rect::from_center_size(pos2(cb.right() + 18.0, cy), vec2(20.0, 20.0));
+            icons::paint(ui, icon, icons::tool_icon(tool), 18.0, if off { t.text_faint } else { t.icon });
+            let p = ui.painter();
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            p.text(pos2(icon.right() + 8.0, cy), Align2::LEFT_CENTER, tl!(tool.label()), font.clone(), if off { t.text_faint } else { t.text });
+            let k = tool.key();
+            if k != '\0' {
+                let cap = Rect::from_center_size(pos2(rect.right() - 16.0, cy), vec2(20.0, 18.0));
+                p.rect_stroke(cap, t.radius_sm, Stroke::new(1.0, if off { t.separator } else { t.field_border }), StrokeKind::Inside);
+                p.text(cap.center(), Align2::CENTER_CENTER, k.to_string(), egui::FontId::proportional(11.5), if off { t.text_faint } else { t.text_dim });
+            }
+            if resp.clicked() {
+                set_shown(hidden, tool, off);
+            }
+            let label = tl!(tool.label());
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, !off, label));
+        }
+    });
     ui.add_space(GAP);
 }
 
@@ -158,56 +153,51 @@ fn card(ui: &mut egui::Ui, t: &Tokens, slot: &[Tool], width: f32, hidden: &mut V
 /// small corner triangle when it has more, and dividers between sections. The slot of the tool
 /// under the pointer in the cards below is marked.
 fn preview(ui: &mut egui::Ui, t: &Tokens, hidden: &[String], hovered: Option<Tool>) {
-    egui::Frame::new()
-        .fill(t.dock)
-        .stroke(Stroke::new(1.0, t.card_border))
-        .corner_radius(t.radius)
-        .inner_margin(6)
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(2.0, 4.0);
-                let mut any = false;
-                for section in TOOL_SECTIONS {
-                    let slots: Vec<(&[Tool], Vec<Tool>)> = section
-                        .iter()
-                        .map(|slot| (*slot, slot.iter().copied().filter(|tool| !is_hidden(hidden, *tool)).collect::<Vec<_>>()))
-                        .filter(|(_, visible)| !visible.is_empty())
-                        .collect();
-                    if slots.is_empty() {
-                        continue;
-                    }
-                    if any {
-                        let (r, _) = ui.allocate_exact_size(vec2(9.0, CELL), Sense::hover());
-                        ui.painter().vline(r.center().x, (r.top() + 4.0)..=(r.bottom() - 4.0), Stroke::new(1.0, t.separator));
-                    }
-                    any = true;
-                    for (slot, visible) in slots {
-                        let Some(&first) = visible.first() else { continue };
-                        let (r, resp) = ui.allocate_exact_size(vec2(CELL, CELL), Sense::hover());
-                        let marked = hovered.is_some_and(|h| slot.contains(&h));
-                        let p = ui.painter();
-                        if marked {
-                            p.rect_filled(r, t.radius_sm, t.accent_soft);
-                            p.rect_stroke(r, t.radius_sm, Stroke::new(1.0, t.accent), StrokeKind::Inside);
-                        }
-                        let show = hovered.filter(|h| marked && visible.contains(h)).unwrap_or(first);
-                        icons::paint(ui, r, icons::tool_icon(show), 18.0, if marked { t.text } else { t.icon });
-                        if visible.len() > 1 {
-                            let br = r.right_bottom() - vec2(3.0, 3.0);
-                            let tri = vec![br, br - vec2(4.0, 0.0), br - vec2(0.0, 4.0)];
-                            ui.painter().add(Shape::convex_polygon(tri, t.text_faint, Stroke::NONE));
-                        }
-                        let names: Vec<&str> = visible.iter().map(|tool| tl!(tool.label())).collect();
-                        resp.on_hover_text(names.join("\n"));
-                    }
+    egui::Frame::new().fill(t.dock).stroke(Stroke::new(1.0, t.card_border)).corner_radius(t.radius).inner_margin(6).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(2.0, 4.0);
+            let mut any = false;
+            for section in TOOL_SECTIONS {
+                let slots: Vec<(&[Tool], Vec<Tool>)> = section
+                    .iter()
+                    .map(|slot| (*slot, slot.iter().copied().filter(|tool| !is_hidden(hidden, *tool)).collect::<Vec<_>>()))
+                    .filter(|(_, visible)| !visible.is_empty())
+                    .collect();
+                if slots.is_empty() {
+                    continue;
                 }
-                if !any {
-                    let (r, _) = ui.allocate_exact_size(vec2(1.0, CELL), Sense::hover());
-                    ui.painter().text(r.left_center(), Align2::LEFT_CENTER, tl!("No tools shown"), egui::FontId::proportional(12.0), t.text_faint);
+                if any {
+                    let (r, _) = ui.allocate_exact_size(vec2(9.0, CELL), Sense::hover());
+                    ui.painter().vline(r.center().x, (r.top() + 4.0)..=(r.bottom() - 4.0), Stroke::new(1.0, t.separator));
                 }
-            });
+                any = true;
+                for (slot, visible) in slots {
+                    let Some(&first) = visible.first() else { continue };
+                    let (r, resp) = ui.allocate_exact_size(vec2(CELL, CELL), Sense::hover());
+                    let marked = hovered.is_some_and(|h| slot.contains(&h));
+                    let p = ui.painter();
+                    if marked {
+                        p.rect_filled(r, t.radius_sm, t.accent_soft);
+                        p.rect_stroke(r, t.radius_sm, Stroke::new(1.0, t.accent), StrokeKind::Inside);
+                    }
+                    let show = hovered.filter(|h| marked && visible.contains(h)).unwrap_or(first);
+                    icons::paint(ui, r, icons::tool_icon(show), 18.0, if marked { t.text } else { t.icon });
+                    if visible.len() > 1 {
+                        let br = r.right_bottom() - vec2(3.0, 3.0);
+                        let tri = vec![br, br - vec2(4.0, 0.0), br - vec2(0.0, 4.0)];
+                        ui.painter().add(Shape::convex_polygon(tri, t.text_faint, Stroke::NONE));
+                    }
+                    let names: Vec<&str> = visible.iter().map(|tool| tl!(tool.label())).collect();
+                    resp.on_hover_text(names.join("\n"));
+                }
+            }
+            if !any {
+                let (r, _) = ui.allocate_exact_size(vec2(1.0, CELL), Sense::hover());
+                ui.painter().text(r.left_center(), Align2::LEFT_CENTER, tl!("No tools shown"), egui::FontId::proportional(12.0), t.text_faint);
+            }
         });
+    });
 }
 
 #[cfg(test)]

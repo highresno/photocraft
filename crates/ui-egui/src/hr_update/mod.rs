@@ -130,6 +130,11 @@ impl Hr {
             }
         };
         let running = photocraft_engine::build_info::git_sha().map(str::to_string).unwrap_or_else(|| state.installed.commit.clone());
+        // fork: the shortcuts are named "Photo" now; replace old ones once, off the UI thread.
+        let shortcut_home = home.clone();
+        if let Err(e) = std::thread::Builder::new().name("hr-shortcuts".into()).spawn(move || engine::rename_shortcuts(&shortcut_home)) {
+            log::warn!("Updates: {e}");
+        }
         let lock = std::fs::File::create(home.join("running.lock")).ok().filter(|f| f.try_lock().is_ok());
         let now = Instant::now();
         Some(Box::new(Self {

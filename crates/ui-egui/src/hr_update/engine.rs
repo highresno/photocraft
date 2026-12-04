@@ -165,6 +165,43 @@ pub fn hide_window(c: &mut Command) {
     let _ = c;
 }
 
+/// The Start menu and desktop shortcut name ("Photo"), set by `scripts/fork/setup.ps1`.
+pub const SHORTCUT: &str = "Photo";
+
+/// Shortcut names used before the rename to "Photo", replaced once by [`rename_shortcuts`].
+const OLD_SHORTCUTS: [&str; 1] = ["PhotoCraft (Magnus)"];
+
+/// Replace the old Start menu and desktop shortcuts with one named [`SHORTCUT`] (same target,
+/// icon and folder), once: a marker file in the update home records that it ran. Pinned
+/// taskbar shortcuts are left alone, since renaming one breaks the pin. Windows only; errors
+/// are logged and retried at the next start.
+pub fn rename_shortcuts(home: &Path) {
+    let marker = home.join("shortcut-renamed");
+    if !cfg!(windows) || marker.exists() {
+        return;
+    }
+    let olds = OLD_SHORTCUTS.iter().map(|n| format!("'{n}.lnk'")).collect::<Vec<_>>().join(",");
+    let script = format!(
+        "$ErrorActionPreference='Stop'; $sh = New-Object -ComObject WScript.Shell; \
+         foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {{ \
+           foreach ($old in @({olds})) {{ $p = Join-Path $dir $old; if (Test-Path -LiteralPath $p) {{ \
+             $o = $sh.CreateShortcut($p); $n = $sh.CreateShortcut((Join-Path $dir '{SHORTCUT}.lnk')); \
+             $n.TargetPath = $o.TargetPath; $n.WorkingDirectory = $o.WorkingDirectory; $n.IconLocation = $o.IconLocation; \
+             $n.Description = '{SHORTCUT}, with its own update channels'; $n.Save(); Remove-Item -LiteralPath $p }} }} }}"
+    );
+    let mut c = Command::new("powershell");
+    c.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script]).stdin(Stdio::null());
+    hide_window(&mut c);
+    match run(&mut c) {
+        Ok(_) => {
+            if let Err(e) = std::fs::write(&marker, b"") {
+                log::warn!("Updates: shortcut marker: {e}");
+            }
+        }
+        Err(e) => log::warn!("Updates: renaming shortcuts: {e}"),
+    }
+}
+
 fn run(c: &mut Command) -> Result<String, String> {
     let out = c.output().map_err(|e| format!("could not run git: {e}"))?;
     if out.status.success() {

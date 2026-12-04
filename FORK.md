@@ -69,7 +69,7 @@ swap helper), `[profile.hr]` in `Cargo.toml`, and the `// fork:` lines that plug
 
 `%LOCALAPPDATA%\PhotoCraftHR`: `src\` (the checkout the button builds; never edit it),
 `target\` (build cache), `app\current\`, `app\previous\`, `photocraft-hr.exe` (the Start
-menu shortcut "PhotoCraft (Magnus)" points here), `state.json`, `health\`, `logs\`.
+menu and desktop shortcut "Photo" points here), `state.json`, `health\`, `logs\`.
 
 One-time setup, or to refresh the launcher after it changed (PowerShell):
 

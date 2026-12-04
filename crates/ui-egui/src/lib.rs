@@ -9,6 +9,10 @@
 #![recursion_limit = "256"]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+/// fork: the name Magnus sees (window title, Home, About). Crates, binaries and ids keep
+/// `photocraft` so upstream syncs stay clean; see UPSTREAM.md "App name".
+pub const APP_NAME: &str = "Photo";
+
 /// PhotoCraft as craft-update knows it, with its 128 px icon and accent colour: the update
 /// prompt shows both, and an AppImage's menu entry gets the icon.
 #[cfg(not(target_arch = "wasm32"))]
