@@ -255,6 +255,9 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         .min_scrolled_height(if fill { rows_h } else { 0.0 })
         .auto_shrink([false, !fill])
         .show(ui, |ui| {
+            // fork: no gap between rows, so each row's divider meets the next row and the eye
+            // column's line runs on unbroken (the gap also put more room above a row than below).
+            ui.spacing_mut().item_spacing.y = 0.0;
             // The drag keys are set only by actual layer-row and fx drags, not clicks or
             // ordinary scrolling. The ScrollArea applies this to its own content.
             // An fx drag that never saw its release (the panel was hidden) must not outlive the button.

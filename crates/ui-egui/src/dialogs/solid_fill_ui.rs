@@ -4,7 +4,7 @@
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use egui::{Color32, Rect, Stroke, StrokeKind, pos2, vec2};
+use egui::{Color32, Rect, Stroke, pos2};
 use photocraft_color::Color;
 use photocraft_doc::{DocId, Document, Fill, LayerContent, LayerId};
 use photocraft_engine::solid_fill_cmds as cmds;
@@ -179,35 +179,36 @@ pub(crate) fn display_doc(app: &mut PhotocraftApp, idx: usize) -> Option<(Arc<Do
     Some((shown, key))
 }
 
-/// Clean-room drawing of Photoshop's Solid Color thumbnail: an inset colour sample with the
-/// small fill marker underneath, rather than a raster thumbnail covering the whole tile.
+/// Clean-room drawing of Photoshop's Solid Color thumbnail.
+/// fork: the colour fills the whole square, with the fill marker on a dark band along the bottom,
+/// so it lines up with the other thumbnails and still reads as a fill layer.
 pub(crate) fn paint_thumbnail(ui: &egui::Ui, color: Color, rect: Rect) {
     thumbnail_frame(ui, rect, |swatch| {
         let [r, g, b, a] = color.to_rgba8();
-        crate::widgets::checker(ui.painter(), swatch, 3.0);
+        if a < 255 {
+            crate::widgets::checker(ui.painter(), swatch, 3.0);
+        }
         ui.painter().rect_filled(swatch, 0.0, Color32::from_rgba_unmultiplied(r, g, b, a));
     });
 }
 
-/// Shared fill-layer thumbnail frame and marker, drawn around the inset contents.
+/// Shared fill-layer thumbnail: `contents` paints the whole square, then the fill marker (a
+/// line with a small triangle) goes on a dark band along the bottom.
+/// fork: edge to edge and square, instead of an inset sample on a rounded tile.
 pub(crate) fn thumbnail_frame(ui: &egui::Ui, rect: Rect, contents: impl FnOnce(Rect)) {
     let t = Tokens::get(ui.ctx());
     let p = ui.painter();
-    p.rect_filled(rect, if t.pro { 0.0 } else { t.radius_sm }, t.field);
-    let size = rect.size() * 0.7;
-    let sample = Rect::from_center_size(rect.center() - vec2(0.0, size.y * 0.08), size);
-    let bar_height = (size.y * 0.17).max(2.0);
-    let swatch = Rect::from_min_max(sample.min, pos2(sample.right(), sample.bottom() - bar_height));
-    contents(swatch);
-    p.rect_stroke(sample, 0.0, Stroke::new(1.0, t.text), StrokeKind::Outside);
-    let y = swatch.bottom();
-    p.line_segment([pos2(sample.left(), y), pos2(sample.right(), y)], Stroke::new(1.0, t.text));
-    let x = sample.center().x;
-    p.add(egui::Shape::convex_polygon(
-        vec![pos2(x, y + 1.0), pos2(x - bar_height * 0.6, sample.bottom()), pos2(x + bar_height * 0.6, sample.bottom())],
-        t.text,
-        Stroke::NONE,
-    ));
+    p.rect_filled(rect, 0.0, t.field);
+    contents(rect);
+    let bar_height = (rect.height() * 0.2).round().max(5.0);
+    let band = Rect::from_min_max(pos2(rect.left(), rect.bottom() - bar_height), rect.max);
+    p.rect_filled(band, 0.0, Color32::from_black_alpha(150));
+    let mark = Color32::from_gray(235);
+    p.line_segment([pos2(band.left(), band.top() + 0.5), pos2(band.right(), band.top() + 0.5)], Stroke::new(1.0, mark));
+    let x = band.center().x;
+    let h = (bar_height * 0.55).max(3.0);
+    let y = band.bottom() - (bar_height - h) / 2.0;
+    p.add(egui::Shape::convex_polygon(vec![pos2(x, y - h), pos2(x - h * 0.9, y), pos2(x + h * 0.9, y)], mark, Stroke::NONE));
 }
 
 #[cfg(test)]

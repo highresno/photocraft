@@ -153,15 +153,11 @@ pub fn paint(
         if app.ui.layers_panel_options.show_layer_mask_badges {
             // Distinguish pixel and vector masks without altering their thumbnails.
             let badge = Rect::from_min_size(pos2(r.right() - 9.0, r.bottom() - 9.0), vec2(9.0, 9.0));
-            painter.rect_filled(badge, 1.0, t.card);
+            painter.rect_filled(badge, 0.0, t.card); // fork: square
             crate::icons::paint(ui, badge, if kind == MaskKind::Vector { "pen-tool" } else { "circle-dot" }, 8.0, t.text);
         }
-        painter.rect_stroke(
-            r,
-            if t.pro { 0.0 } else { 4.0 },
-            Stroke::new(1.0, if t.pro { Color32::from_gray(20) } else { t.field_border }),
-            StrokeKind::Outside,
-        );
+        // fork: no border round a mask thumbnail either: square, edge to edge with the dividers,
+        // like the layer thumbnail.
         out.thumbs.push((kind, r));
         *x += ts + 6.0 + 2.0;
     }
@@ -243,10 +239,11 @@ pub fn has_vector_mask(st: &photocraft_engine::DocState) -> bool {
 
 /// Photoshop's target brackets: corner marks just outside thumbnail `r`.
 pub fn paint_brackets(painter: &Painter, r: Rect, color: Color32) {
-    // fork: a purple (accent) outline round the whole thumbnail instead of white corner brackets; nearly square corners like the thumbnails.
+    // fork: a purple (accent) outline round the whole thumbnail instead of white corner brackets,
+    // square and inside it, since the thumbnail reaches the row's dividers.
     let _ = color;
     let accent = crate::theme::Tokens::get(painter.ctx()).accent;
-    painter.rect_stroke(r.expand(1.0), 3.0, Stroke::new(2.0, accent), egui::StrokeKind::Outside);
+    painter.rect_stroke(r, 0.0, Stroke::new(2.0, accent), egui::StrokeKind::Inside);
     let r = r.expand(3.0);
     painter.ctx().data_mut(|d| d.insert_temp(bracket_id(), r));
 }
@@ -283,7 +280,8 @@ pub fn vector_fingerprint(m: &VectorMask) -> u64 {
 /// still show their shape (the row crosses them out).
 pub fn vector_thumb_image(doc: &Document, m: &VectorMask, side: usize) -> egui::ColorImage {
     let (w, h) = (f64::from(doc.size.width.max(1)), f64::from(doc.size.height.max(1)));
-    let s = side as f64 / w.max(h);
+    // fork: cover the square (crop the long side), like the layer and mask thumbnails.
+    let s = side as f64 / w.min(h);
     let (ox, oy) = ((side as f64 - w * s) / 2.0, (side as f64 - h * s) / 2.0);
     let shown = VectorMask { path: m.path.transform(&photocraft_geom::Affine { m: [s, 0.0, 0.0, s, ox, oy] }), enabled: true, ..m.clone() };
     let n = side as i32;
@@ -304,7 +302,7 @@ pub fn vector_thumb_image(doc: &Document, m: &VectorMask, side: usize) -> egui::
 impl PhotocraftApp {
     /// Cached thumbnail of `l`'s vector mask (see [`vector_thumb_image`]).
     pub fn vector_mask_thumb(&mut self, ctx: &egui::Context, doc: &Document, id: LayerId, m: &VectorMask) -> egui::TextureId {
-        let rev = vector_fingerprint(m) ^ (u64::from(doc.size.width) << 40) ^ (u64::from(doc.size.height) << 20);
+        let rev = vector_fingerprint(m) ^ (u64::from(doc.size.width) << 40) ^ (u64::from(doc.size.height) << 20) ^ 1 << 63; // fork: cover-cropped
         let key = (id, THUMB_VECTOR);
         if let Some((r, tex)) = self.thumbs.get(&key)
             && *r == rev

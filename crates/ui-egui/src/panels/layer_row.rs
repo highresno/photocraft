@@ -1,7 +1,7 @@
 use super::layer_drag::{MaskDrag, fx_drop, layer_drag_and_drop, mask_drag_key, mask_drop, start_fx_drag, starts_mask_drag};
 use super::layers::simple_lock_toggle;
 use super::{
-    Color32, CornerRadius, Layer, LayerContent, PhotocraftApp, Pos2, Rect, Sense, Stroke, StrokeKind, Tokens, Value, icons, json, pos2, theme, vec2,
+    Color32, Layer, LayerContent, PhotocraftApp, Pos2, Rect, Sense, Stroke, StrokeKind, Tokens, Value, icons, json, pos2, theme, vec2,
 };
 
 /// How a Layers panel row is selected: in the (multi-)selection, the primary/active layer, and
@@ -113,7 +113,7 @@ fn frame_content_thumb(
     ctx: &egui::Context,
     ui: &egui::Ui,
     painter: &egui::Painter,
-    (doc, l, rect): (&photocraft_doc::Document, &Layer, Rect),
+    (doc, l, _rect): (&photocraft_doc::Document, &Layer, Rect), // fork: placed by `thumb` now
     (thumb, x, ts, selected): (Rect, f32, f32, bool),
     resp: &egui::Response,
     actions: &mut Vec<(String, Value)>,
@@ -123,7 +123,7 @@ fn frame_content_thumb(
     if selected && target != crate::frame_tool::Target::Content {
         crate::mask_thumbs_ui::paint_brackets(painter, thumb, t.text);
     }
-    let content_thumb = Rect::from_min_size(pos2(x, rect.center().y - ts / 2.0), vec2(ts, ts));
+    let content_thumb = Rect::from_min_size(pos2(x, thumb.top()), vec2(ts, ts)); // fork: level with the frame thumbnail
     let child = l.children().and_then(|c| c.first());
     if let Some(child) = child {
         draw_layer_thumb(app, ctx, ui, doc, child, content_thumb, false);
@@ -188,6 +188,8 @@ pub(super) fn layer_row(
     let t = Tokens::get(ctx);
     // The Layers Panel Options thumbnail size controls rows and both layer/mask thumbnails.
     let (base, row_h) = crate::layers_panel_ui::thumbnail_geometry(app.ui.layers_panel_options.thumbnail_size, t.pro);
+    // fork: thumbnails fill the row's height, edge to edge with the dividers (UPSTREAM.md › Tidier Layers panel).
+    let (base, row_h) = edge_to_edge_geometry(app.ui.layers_panel_options.thumbnail_size, base, row_h);
     // A board's row is a compact heading with no thumbnail, never taller than a layer's (with
     // thumbnails off every row is already compact). A board with a mask keeps its usual row,
     // thumbnail and all: the thumbnail is what clicks go back to from the mask, what ends the mask
@@ -226,7 +228,8 @@ pub(super) fn layer_row(
         app.hover_layer = Some(l.id);
     }
     paint_row_background(&painter, &t, l, rect, selected, is_hovered);
-    let mut x = rect.left() + 6.0;
+    // fork: a top-level thumbnail starts right at the eye column's divider (it was 4 pt right of it).
+    let mut x = rect.left() + 6.0 - (EYE_GAP - 1.0);
     let eye_resp = eye_column(app, ui, l, row, rect, actions);
     // Everything but the thumbnails, the indentation and the name, so a narrow panel squeezes
     // the indentation first, then the thumbnails (a layer with two masks has three).
@@ -247,7 +250,8 @@ pub(super) fn layer_row(
         paint_clipping_indicator(&painter, pos2(x, rect.center().y), t.text); // fork: full text colour
         x += 12.0;
     }
-    let thumb = Rect::from_min_size(pos2(x, rect.center().y - ts / 2.0), vec2(ts, ts));
+    // fork: the thumbnail sits on the row's top edge and ends on the divider under it.
+    let thumb = Rect::from_min_size(pos2(x, thumb_top(rect, ts)), vec2(ts, ts));
     if ts > 0.0 {
         draw_layer_thumb(app, ctx, ui, doc, l, thumb, row.primary);
         x += ts + 6.0;
@@ -258,7 +262,9 @@ pub(super) fn layer_row(
         x += ts + 6.0;
     }
     // With thumbnails disabled the labels and disclosure controls remain interactive.
-    let masks = if ts > 0.0 { crate::mask_thumbs_ui::paint(app, ctx, ui, &painter, doc, l, &mut x, rect.center().y, ts, actions) } else { Default::default() };
+    let masks = if ts > 0.0 { crate::mask_thumbs_ui::paint(app, ctx, ui, &painter, doc, l, &mut x, thumb.center().y, ts, actions) } else { Default::default() };
+    // fork: the selected row's outline goes over the edge-to-edge thumbnails.
+    paint_selected_outline(&painter, &t, rect, selected);
     let rc = RowCtx { l, doc, row, rect, ts, thumb, resp: &resp, masks: &masks };
     paint_target_brackets(app, &painter, &t, &rc);
     // Right-hand indicators first; the name gets what is left and ends in "…" (#144).
@@ -365,18 +371,18 @@ fn paint_row_background(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Re
             painter.rect_filled(rect, 0.0, t.accent.gamma_multiply(0.12));
         }
     } else if selected {
-        painter.rect_filled(rect, t.radius, t.hover);
+        // fork: square corners, so the selection meets the dividers and the edge-to-edge thumbnails.
+        painter.rect_filled(rect, 0.0, t.hover);
         // fork: an accent tint and outline, so the selected layer is easy to see (UPSTREAM.md › One dark theme).
-        painter.rect_filled(rect, t.radius, t.row_selected);
-        painter.rect_stroke(rect, t.radius, Stroke::new(1.0, t.accent_border), StrokeKind::Inside);
+        painter.rect_filled(rect, 0.0, t.row_selected);
     } else if is_hovered {
-        painter.rect_filled(rect, t.radius, t.hover.gamma_multiply(0.5));
-        painter.rect_filled(rect, t.radius, t.accent.gamma_multiply(0.12));
+        painter.rect_filled(rect, 0.0, t.hover.gamma_multiply(0.5));
+        painter.rect_filled(rect, 0.0, t.accent.gamma_multiply(0.12));
     }
     if l.artboard().is_some() && !selected && !is_hovered {
         // A faint band behind a board's row, so where each board starts stands out in a long
         // list. Under the label colour and the dividers, which keep their look on every row.
-        painter.rect_filled(rect, if t.pro { 0.0 } else { t.radius }, t.hover.gamma_multiply(0.35));
+        painter.rect_filled(rect, 0.0, t.hover.gamma_multiply(0.35));
     }
     let eye_cell = eye_cell(rect);
     if let Some((_, background)) = t.layer_label_colors(l.label) {
@@ -386,8 +392,45 @@ fn paint_row_background(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Re
     // where one layer ends and the next begins reads at a glance, as in Photoshop.
     {
         // Paint dividers over the label so the eye column stays distinct.
-        painter.line_segment([pos2(rect.left() + 30.0, rect.top()), pos2(rect.left() + 30.0, rect.bottom())], Stroke::new(1.0, t.separator));
-        painter.line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, t.separator));
+        // fork: both on whole pixels inside the row (the last pixel row is the divider), so with no
+        // gap between rows the eye column's line runs on unbroken and meets every row's line.
+        paint_row_dividers(painter, t, rect);
+    }
+}
+
+/// fork: the eye column's divider and the line under the row, on whole pixels inside `rect`.
+pub(crate) fn paint_row_dividers(painter: &egui::Painter, t: &Tokens, rect: Rect) {
+    let stroke = Stroke::new(1.0, t.separator);
+    let x = painter.round_to_pixel_center(rect.left() + 30.0);
+    painter.line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], stroke);
+    let y = painter.round_to_pixel_center(rect.bottom() - 1.0);
+    painter.line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], stroke);
+}
+
+/// fork: gap between the eye column's divider and a top-level thumbnail in upstream's layout.
+const EYE_GAP: f32 = 4.0;
+
+/// fork: the row and thumbnail size: the thumbnail is as tall as the row above its divider, so
+/// it meets the line above and below. Small gets a compact one-line row so it still differs from
+/// Medium (whose row is 40 pt either way).
+fn edge_to_edge_geometry(size: crate::state::LayerThumbnailSize, base: f32, row_h: f32) -> (f32, f32) {
+    if base == 0.0 {
+        return (base, row_h);
+    }
+    let row_h = if size == crate::state::LayerThumbnailSize::Small { 28.0 } else { row_h };
+    (row_h - 1.0, row_h)
+}
+
+/// fork: the thumbnail's top: on the row's top edge when it fills the row, centred above the
+/// divider when it was shrunk for a narrow panel.
+fn thumb_top(rect: Rect, ts: f32) -> f32 {
+    rect.top() + ((rect.height() - 1.0 - ts) / 2.0).max(0.0)
+}
+
+/// fork: the selected row's accent outline, drawn after the thumbnails that reach its edges.
+fn paint_selected_outline(painter: &egui::Painter, t: &Tokens, rect: Rect, selected: bool) {
+    if selected && !t.pro {
+        painter.rect_stroke(rect, 0.0, Stroke::new(1.0, t.accent_border), StrokeKind::Inside);
     }
 }
 
@@ -472,7 +515,8 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
     // Photoshop before 2026 set the Background layer's name in italics; 2026 sets it upright.
     let italic = !t.pro && doc.is_background(l.id);
     // Photoshop rows show only the name; the kind sub-label is a Studio-theme addition.
-    let is_pixel = t.pro || ts == 0.0 || matches!(l.content, LayerContent::Raster(_));
+    // fork: a compact (Small) row has room for the name only.
+    let is_pixel = t.pro || ts == 0.0 || rect.height() < 34.0 || matches!(l.content, LayerContent::Raster(_));
     let name_rect = crate::layer_row_ui::truncated(painter, &l.name, font, name_color, italic, name_right - x).map(|galley| {
         let text_pos = pos2(x, rect.center().y - galley.size().y / 2.0 - if is_pixel { 0.0 } else { 7.0 });
         let r = Rect::from_min_size(text_pos, galley.size());
@@ -663,11 +707,11 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
     match &l.content {
         // fork: effect layers show their own icon, not the composite below (UPSTREAM.md › Effect layers).
         LayerContent::Smart(_) if photocraft_engine::fx_layer_cmds::is_effect_layer(l) => {
-            p.rect_filled(rect, 2.0, /* fork: 2 px corners */ t.field);
+            p.rect_filled(rect, 0.0, /* fork: square corners */ t.field);
             icons::paint(ui, rect, "sparkles", 18.0, t.icon);
         }
         LayerContent::Adjustment(_) | LayerContent::Group(_) => {
-            p.rect_filled(rect, 2.0, /* fork: 2 px corners */ t.field);
+            p.rect_filled(rect, 0.0, /* fork: square corners */ t.field);
             // fork: each adjustment has its own icon (UPSTREAM.md › Effect layers).
             let icon = match &l.content {
                 LayerContent::Adjustment(a) => adjustment_icon(a.label()),
@@ -677,7 +721,7 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
         }
         LayerContent::Text(_) => {
             // Photoshop: type layers show a "T" tile rather than a pixel thumbnail.
-            p.rect_filled(rect, if t.pro { 0.0 } else { 2.0 }, Color32::from_gray(if t.pro { 222 } else { 236 })); // fork: 2 px corners
+            p.rect_filled(rect, 0.0, Color32::from_gray(if t.pro { 222 } else { 236 })); // fork: square corners
             icons::paint(ui, rect, "type", 20.0, Color32::from_gray(40));
         }
         // Gradient fills show the gradient itself (Photoshop); solid ones their colour.
@@ -687,7 +731,7 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
         }
         LayerContent::Fill(_) => {
             let c = [128, 128, 128, 255];
-            p.rect_filled(rect, 2.0, /* fork: 2 px corners */ Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3]));
+            p.rect_filled(rect, 0.0, /* fork: square corners */ Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3]));
         }
         _ => {
             // Keep row layout and outside thumbnail decorations when the image is clipped.
@@ -695,20 +739,14 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
                 // The texture is a letterboxed square: draw only the part its frame (the document,
                 // or the layer's bounds) fills.
                 // fork: the texture already covers the whole square (cropped), so it fills the box;
-                // no checkerboard behind it, and nearly square corners.
+                // no checkerboard behind it, and square corners.
                 let (tex, _frame) = app.layer_thumb(ctx, doc, l);
-                p.add(egui::Shape::Rect(egui::epaint::RectShape::filled(rect, CornerRadius::same(2), Color32::WHITE).with_texture(tex, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)))));
+                p.image(tex, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             }
         }
     }
-    let stroke = if t.pro {
-        Stroke::new(1.0, Color32::from_gray(20))
-    } else {
-        // fork: no white border on the selected thumbnail; the targeted one gets a purple outline.
-        Stroke::new(1.0, t.field_border)
-    };
-    // fork: nearly square thumbnail corners (2 px).
-    p.rect_stroke(rect, CornerRadius::same(if t.pro { 0 } else { 2 }), stroke, StrokeKind::Outside);
+    // fork: no border: the thumbnail is square and fills the row up to the dividers, which frame
+    // it (an outside border ran over them). The targeted one gets a purple outline.
     crate::smart_ui::thumb_badge(ui, l, rect);
 }
 

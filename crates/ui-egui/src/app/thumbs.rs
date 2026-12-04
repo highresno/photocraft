@@ -109,7 +109,7 @@ impl PhotocraftApp {
         mask: &photocraft_doc::LayerMask,
         kind: u8,
     ) -> egui::TextureId {
-        let rev = surface_fingerprint(&mask.surface) ^ (doc.size.width as u64) << 40 ^ (doc.size.height as u64) << 16;
+        let rev = surface_fingerprint(&mask.surface) ^ (doc.size.width as u64) << 40 ^ (doc.size.height as u64) << 16 ^ 1 << 62; // fork: cover-cropped
         let key = (id, kind);
         if let Some((r, tex)) = self.thumbs.get(&key)
             && *r == rev
@@ -117,7 +117,8 @@ impl PhotocraftApp {
             return tex.id();
         }
         let mut v = [0.0f32; 1];
-        let img = thumb_image(doc.bounds(), 64, |x, y| {
+        // fork: mask thumbnails cover their box too (cropped, never letterboxed).
+        let img = thumb_image_cover(doc.bounds(), 64, |x, y| {
             mask.surface.read_pixel(x, y, &mut v);
             [v[0], v[0], v[0], 1.0]
         });
@@ -168,6 +169,7 @@ pub(crate) fn layer_thumb_frame(layer: &photocraft_doc::Layer, canvas: photocraf
 
 /// Square thumbnail of the document area `frame`, letterboxed, sampling `f(x, y)` in document
 /// space.
+#[allow(dead_code)] // fork: layer and mask thumbnails use `thumb_image_cover`.
 fn thumb_image(frame: photocraft_geom::Rect, side: usize, mut f: impl FnMut(i32, i32) -> [f32; 4]) -> egui::ColorImage {
     let (w, h) = (frame.width().max(1) as f32, frame.height().max(1) as f32);
     let scale = w.max(h) / side as f32;

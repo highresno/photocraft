@@ -401,10 +401,11 @@ fn vector_thumbnail_is_white_inside_grey_outside_at_the_document_aspect() {
     let vm = doc.layer(photocraft_doc::LayerId(masked)).unwrap().vector_mask.clone().unwrap();
     let img = vector_thumb_image(&doc, &vm, 64);
     let at = |x: usize, y: usize| img.pixels[y * 64 + x];
-    // 200×100 doc in 64 px: 0.32 scale, rows 16..48. The mask covers x 20..120, y 10..90.
+    // fork: the thumbnail covers the square: 200×100 doc at 0.64 scale, x offset -32, so doc
+    // x = (tx + 32) / 0.64 and y = ty / 0.64. The mask covers x 20..120, y 10..90.
     assert_eq!(at(20, 32), egui::Color32::from_gray(255), "inside reveals");
     assert_eq!(at(55, 32), egui::Color32::from_gray(128), "outside hides");
-    assert_eq!(at(20, 4), egui::Color32::TRANSPARENT, "letterbox");
+    assert_eq!(at(20, 4), egui::Color32::from_gray(128), "no letterbox: the top row is document, outside the mask");
 }
 
 #[test]

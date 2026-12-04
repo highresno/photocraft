@@ -202,8 +202,16 @@ the same commit. Format:
   Group, Adjustment Layer, adjustment and fill layers) with the thumbnail choices in a submenu. Smart objects get a bigger, high-contrast badge (white
   page with a folded corner on a dark tile, like Photoshop's). Layer thumbnails always frame the layer's own pixels (Photoshop's Clip
   Thumbnails to Layer Bounds, forced on), scaled to cover the whole box and cropped (never
-  letterboxed), with no checkerboard behind them and nearly square corners (2 px; the purple
-  outline 3 px); the two clip choices are hidden from the right-click menu.
+  letterboxed), with no checkerboard behind them; the two clip choices are hidden from the
+  right-click menu. Since the second pass (2026-12-04): every thumbnail (layer, layer mask,
+  vector mask, fill, adjustment, effect, type, smart object) is square with no border and as
+  tall as the row, so it meets the divider above and below; a top-level one starts at the eye
+  column's divider. Mask and vector mask thumbnails cover their box too. Solid Color and gradient
+  fills fill the whole box, with the fill marker (line and small triangle) on a dark band along
+  the bottom. The purple target outline is square and inside the thumbnail; badges sit inside it.
+  Rows have no gap between them, so the dividers meet and the eye column's line runs through
+  effect and Smart Filter rows too; the selected row is square, its outline drawn over the
+  thumbnails. Small thumbnails get a compact one-line 28 pt row (Medium keeps 40).
 - Why: Magnus never uses the filter row and wants the room for the layer list; he finds
   Photoshop's Layers panel clearer about where layers start and end and what clips to what.
 - Files: `crates/ui-egui/src/state/panel_state.rs` (`// fork:` default `show_filters: false`,
@@ -215,9 +223,16 @@ the same commit. Format:
   Right-click on the empty area under the layers: `show_empty` in `panels/layers_empty_menu.rs`
   (add layers first, thumbnail choices in a Thumbnails submenu), called from `panels/layers.rs`;
   `open_menu` in `layers_empty_area_menu_tests.rs` opens the submenu.
-  Thumbnails: `let clip = true` and `thumb_image_cover` in `app/thumbs.rs` (`layer_thumb`), the
-  full-box textured rect, 2 px corners and no checker in `draw_layer_thumb` (`panels/layer_row.rs`;
-  `layer_thumb_fit` is kept only for upstream's test), `SHOW_CLIP_CHOICES` in `panels/layers_empty_menu.rs`. The Panel
+  Thumbnails: `let clip = true` and `thumb_image_cover` in `app/thumbs.rs` (`layer_thumb`,
+  `mask_thumb_kind`), `draw_layer_thumb`, `edge_to_edge_geometry`, `thumb_top`,
+  `paint_row_dividers`, `paint_selected_outline` and `EYE_GAP` in `panels/layer_row.rs`
+  (`layer_thumb_fit` is kept only for upstream's test); `paint`, `paint_brackets` and
+  `vector_thumb_image` in `panels/mask_thumbs_ui.rs` (its vector test now expects the cover crop);
+  `paint_thumbnail`/`thumbnail_frame` in `dialogs/solid_fill_ui.rs`, the gradient one in
+  `tools/gradient_ui.rs`; badges in `panels/smart_ui.rs`; sub-row dividers in `smart_ui.rs`
+  (`filter_rows`) and `panels/layer_drag.rs` (`effect_rows`); `item_spacing.y = 0` in the rows'
+  scroll area in `panels/layers.rs`. Upstream UI tests that measure row or thumbnail positions
+  may need our numbers. `SHOW_CLIP_CHOICES` in `panels/layers_empty_menu.rs`. The Panel
   Options dialog's Thumbnail Contents setting has no effect while this holds.
   Smart object badge: `paint_smart_badge` in `panels/smart_ui.rs` (`// fork:` in `thumb_badge`).
 - On sync: keep the default off. If upstream renames or reworks the filter row, ask Magnus.

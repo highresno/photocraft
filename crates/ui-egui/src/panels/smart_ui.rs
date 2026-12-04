@@ -32,7 +32,8 @@ fn thumb_badge_kind(l: &Layer) -> Option<ThumbBadge> {
 
 /// Where the badge sits: over the bottom-right corner of the thumbnail.
 fn thumb_badge_rect(thumb: Rect) -> Rect {
-    Rect::from_min_size(pos2(thumb.right() - 9.0, thumb.bottom() - 9.0), vec2(11.0, 11.0))
+    // fork: inside the thumbnail (it reaches the row's dividers now).
+    Rect::from_min_size(pos2(thumb.right() - 11.0, thumb.bottom() - 11.0), vec2(11.0, 11.0))
 }
 
 /// The shape badge's path, inset from the badge so its corner anchors stay inside the frame.
@@ -55,8 +56,8 @@ pub fn thumb_badge(ui: &egui::Ui, l: &Layer, thumb: Rect) {
         return;
     }
     let r = thumb_badge_rect(thumb);
-    ui.painter().rect_filled(r, 2.0, t.field);
-    ui.painter().rect_stroke(r, 2.0, Stroke::new(1.0, t.field_border), egui::StrokeKind::Inside);
+    ui.painter().rect_filled(r, 0.0, t.field); // fork: square
+    ui.painter().rect_stroke(r, 0.0, Stroke::new(1.0, t.field_border), egui::StrokeKind::Inside);
     match kind {
         ThumbBadge::Smart => icons::paint(ui, r, "app-window", 9.0, t.icon),
         // Photoshop's shape mark: a path with an anchor point on each corner. Painted rather
@@ -73,9 +74,10 @@ pub fn thumb_badge(ui: &egui::Ui, l: &Layer, thumb: Rect) {
 
 /// fork: the smart object badge, over the thumbnail's bottom-right corner.
 fn paint_smart_badge(p: &egui::Painter, thumb: Rect) {
-    let tile = Rect::from_min_size(pos2(thumb.right() - 12.0, thumb.bottom() - 12.0), vec2(15.0, 15.0));
-    p.rect_filled(tile, 3.0, egui::Color32::from_gray(28));
-    p.rect_stroke(tile, 3.0, Stroke::new(1.0, egui::Color32::from_gray(200)), egui::StrokeKind::Inside);
+    // fork: inside the thumbnail and square, since the thumbnail now reaches the row's dividers.
+    let tile = Rect::from_min_size(pos2(thumb.right() - 15.0, thumb.bottom() - 15.0), vec2(15.0, 15.0));
+    p.rect_filled(tile, 0.0, egui::Color32::from_gray(28));
+    p.rect_stroke(tile, 0.0, Stroke::new(1.0, egui::Color32::from_gray(200)), egui::StrokeKind::Inside);
     // The page: 7 x 9 with its top-right corner folded.
     let o = tile.min + vec2(4.0, 3.0);
     let fold = 3.0;
@@ -172,8 +174,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         } else if resp.contains_pointer() {
             ui.painter().rect_filled(rect, 0.0, t.hover.gamma_multiply(0.35));
         }
-        if t.pro {
-            ui.painter().line_segment([pos2(rect.left() + 30.0, rect.top()), pos2(rect.left() + 30.0, rect.bottom())], Stroke::new(1.0, t.separator));
+        // fork: every theme continues the eye column's divider through the sub-rows.
+        {
+            let x = ui.painter().round_to_pixel_center(rect.left() + 30.0);
+            ui.painter().line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(1.0, t.separator));
         }
         let (name, on, shown) = filter_row_label(sm, index);
         let eye = Rect::from_center_size(pos2(rect.left() + indent + if index.is_none() { 9.0 } else { 41.0 }, rect.center().y), vec2(18.0, 18.0));
