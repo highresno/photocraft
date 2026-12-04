@@ -85,6 +85,16 @@ the same commit. Format:
 - Files: as listed. Upstream has a `CLAUDE.md` that only says `@AGENTS.md`.
 - On sync: keep ours (it includes both FORK.md and AGENTS.md). Never edit upstream's `AGENTS.md`.
 
+### Aperture app icon (since 2026-12-04)
+- What: our own app icon, six aperture blades on a lavender tile, in every size (`.ico` for the
+  exe and installer, `.icns`, hicolor PNGs, the title-bar mark).
+- Why: Magnus's own branding for his Photoshop-style app. It is the first of a family of matching
+  icons for his other apps, so it must not be replaced by upstream's icon.
+- Files: `assets/app-icon/` (all files, with a `fork:` note in its README), the app icon row in
+  `ATTRIBUTION.md`. No code changes.
+- On sync: keep our files in `assets/app-icon/` and our `ATTRIBUTION.md` row. If upstream adds new
+  icon sizes or files, render them from our `photocraft.svg` (`packaging/icons.sh`).
+
 ## Log
 
 Newest first.
