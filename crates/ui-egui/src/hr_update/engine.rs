@@ -298,6 +298,7 @@ fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBoo
     });
     let total = build_total.max(1);
     let mut done = 0usize;
+    let mut rebuilt = 0usize;
     let mut rendered = Vec::<String>::new();
     if let Some(stdout) = child.stdout.take() {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
@@ -309,8 +310,18 @@ fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBoo
             match v["reason"].as_str() {
                 Some("compiler-artifact") => {
                     done += 1;
+                    // Cargo lists every part, also the ones it reuses from the cache ("fresh"):
+                    // the detail names only what is really compiled.
+                    if !v["fresh"].as_bool().unwrap_or(false) {
+                        rebuilt += 1;
+                    }
                     let pct = 8.0 + 80.0 * (done as f32 / total.max(done) as f32);
-                    send(BUILD, 2, pct, format!("{done} of {} parts", total.max(done)));
+                    let detail = if rebuilt == 0 {
+                        "Checking what changed".to_string()
+                    } else {
+                        format!("{rebuilt} changed {}", if rebuilt == 1 { "part" } else { "parts" })
+                    };
+                    send(BUILD, 2, pct, detail);
                 }
                 Some("compiler-message") => {
                     if let Some(r) = v["message"]["rendered"].as_str() {
