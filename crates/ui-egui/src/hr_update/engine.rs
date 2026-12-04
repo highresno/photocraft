@@ -54,6 +54,27 @@ pub enum Event {
     Crashed { commit: String, back_to: String },
 }
 
+/// One installed update, as the history lists it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoryEntry {
+    /// Unix seconds.
+    pub time: i64,
+    pub channel: Channel,
+    pub commit: String,
+    /// The commits it brought, newest first (subjects only, at most 50).
+    #[serde(default)]
+    pub changes: Vec<HistoryChange>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoryChange {
+    pub commit: String,
+    pub message: String,
+}
+
+/// How many updates the history keeps.
+pub const HISTORY_MAX: usize = 50;
+
 /// `state.json` in the update home, shared with `photocraft-hr` (the launcher and swap helper).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct State {
@@ -69,6 +90,9 @@ pub struct State {
     pub flagged: Vec<String>,
     #[serde(default)]
     pub event: Option<Event>,
+    /// Every installed update, newest first, with its commit messages (the popover's history).
+    #[serde(default)]
+    pub history: Vec<HistoryEntry>,
     /// Fields the launcher writes that this build doesn't know.
     #[serde(flatten)]
     pub other: serde_json::Map<String, serde_json::Value>,
@@ -197,6 +221,18 @@ pub fn check(src: &Path, channel: Channel, installed: &str, known_head: Option<&
     let head_change = run(git(src).args(["log", "-n", "1", fmt]).arg(&head)).ok().and_then(|t| parse_log(&t).into_iter().next());
     let older = count == 0 && head != installed;
     CheckResult::Found(Pending { channel, head, changes, count, older, head_change })
+}
+
+/// The commits between `from` and `to` in the update checkout, newest first (just `to` when
+/// `from` is unknown or not an ancestor).
+pub fn changes_between(src: &Path, from: &str, to: &str) -> Vec<HistoryChange> {
+    let fmt = "--format=%H%x1f%s%x1f%ct";
+    let listed = if from.is_empty() { Err(String::new()) } else { run(git(src).args(["log", "-n", "50", fmt]).arg(format!("{from}..{to}"))) };
+    let mut changes = listed.map(|t| parse_log(&t)).unwrap_or_default();
+    if changes.is_empty() {
+        changes = run(git(src).args(["log", "-n", "1", fmt]).arg(to)).map(|t| parse_log(&t)).unwrap_or_default();
+    }
+    changes.into_iter().map(|c| HistoryChange { commit: c.commit, message: c.message }).collect()
 }
 
 /// A step of the update job.

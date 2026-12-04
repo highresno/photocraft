@@ -67,7 +67,8 @@ the same commit. Format:
 - What: the round update button left of the theme toggle with the Updates popover; Stable
   (`main`) and Experimental (`experimental`) channels; Experimental checks every 15 s; updates
   build only what changed on Magnus's PC and restart; a build that crashes on launch is rolled
-  back; each channel has its own settings folder.
+  back; each channel has its own settings folder; a folded "Update history" in the popover lists
+  every installed update with its commit messages (Magnus asked for it, 2026-12-04).
 - Why: Magnus iterates fast with AI and wants to see changes within seconds, never wait for
   GitHub builds, and never be "updated" back to the original. **Upstream's own updater must stay
   switched off**: it would offer storytold's releases and replace his version.
