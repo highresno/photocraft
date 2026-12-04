@@ -89,7 +89,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Edit", "Paste Special"], "Paste Outside", None, "edit.pasteSpecial.pasteOutside"),
     (&["Edit"], "Clear", None, "edit.clear"),
     (&["Edit"], "---", None, "---"),
-    (&["Edit"], "Search…", Some("Cmd+F"), "edit.search"),
+    (&["Edit"], "Search…", Some("Cmd+Space"), "edit.search"), // fork: UPSTREAM.md › Search on Ctrl+Space
     (&["Edit"], "---", None, "---"),
     (&["Edit"], "Check Spelling…", None, "edit.checkSpelling"),
     (&["Edit"], "Find and Replace Text…", None, "edit.findAndReplaceText"),

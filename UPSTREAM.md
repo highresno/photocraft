@@ -393,6 +393,22 @@ the same commit. Format:
 - On sync: keep our files in `assets/app-icon/` and our `ATTRIBUTION.md` row. If upstream adds new
   icon sizes or files, render them from our `photocraft.svg` (`packaging/icons.sh`).
 
+### Search on Ctrl+Space (since 2026-12-04)
+- What: Edit › Search (the command search box) opens with a tap of Ctrl+Space instead of Ctrl+F,
+  and appears at the mouse pointer (kept on screen) instead of top centre. Ctrl+Space held while
+  clicking or dragging is still the temporary Zoom In, as in Photoshop. A tap is press and release
+  within half a second with no click, scroll or other key in between. Ctrl+F is now unbound.
+- Why: Magnus wants the search one quick keypress away, right where he is working.
+- Files: `crates/ui-egui/src/input/hr_search_tap.rs` (tap detection and position, all logic), and
+  `// fork:` lines in `input.rs`, `input/shortcuts.rs` (`handle`), `input/shortcut_dispatch.rs`
+  (Search left out of normal dispatch when it shares a held key), `dialogs/palette.rs` (position),
+  `menu_catalog.rs` and `crates/engine/src/shell_commands.rs` (default key), and
+  `crates/engine/src/prefs/customize.rs` (not reported as a shortcut conflict); test labels in
+  `prefs/prefs_ui/shortcut_capture_tests.rs`.
+- On sync: keep `Cmd+Space` as Search's default. If upstream changes how temporary tools or the
+  palette work (`hold_keys.rs`, `palette.rs`), re-check that a tap searches and a hold zooms; ask
+  Magnus only if upstream gives Ctrl+Space a new meaning.
+
 ## Log
 
 Newest first.

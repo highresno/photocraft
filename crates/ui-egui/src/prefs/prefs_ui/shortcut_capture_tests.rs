@@ -135,7 +135,7 @@ fn toolbar_shortcut_overrides_remove_old_keys_and_skip_removed_group_members() {
 #[test]
 fn toolbar_shortcuts_participate_in_conflict_resolution() {
     let (mut h, id) = dialog(1.0, "edit.search", "search…");
-    capture(&mut h, &crate::shortcuts::pretty("Cmd+F"), Key::ControlLeft, Modifiers::COMMAND, Key::B);
+    capture(&mut h, &crate::shortcuts::pretty("Cmd+Space"), Key::ControlLeft, Modifiers::COMMAND, Key::B);
     // Remove Ctrl from the captured binding: a plain B belongs to the Brush group by default.
     h.state_mut().ui.dialog_mut(id).unwrap().fields["overrides"]["edit.search"] = json!("B");
     crate::dialogs::confirm(h.state_mut(), id).unwrap();
@@ -168,7 +168,7 @@ fn capture(h: &mut Harness<'_, PhotocraftApp>, button: &str, modifier: Key, held
 fn captured_ctrl_k(ppp: f32, gpu: bool) -> Harness<'static, PhotocraftApp> {
     let (mut h, id) = dialog_with_renderer(ppp, "edit.search", "search…", gpu);
     // Search's default is ⌘F (Photoshop); ⌘K is Preferences, so this also reports a conflict.
-    let current = crate::shortcuts::pretty("Cmd+F");
+    let current = crate::shortcuts::pretty("Cmd+Space");
     // On Windows and Linux the Ctrl key is the command modifier.
     capture(&mut h, &current, Key::ControlLeft, Modifiers::COMMAND, Key::K);
     assert_eq!(field(&h, id, "overrides")["edit.search"], json!("Cmd+K"), "@{ppp}x");
@@ -205,7 +205,7 @@ fn capture_key_press_records_shift_when_key_events_carry_no_modifier_bits() {
 fn shift_is_recorded_when_modifier_key_events_carry_no_bits() {
     // End-to-end: dialog capture → overrides JSON (shortcut_text → prefs::normalize_shortcut).
     let (mut h, id) = dialog(1.0, "edit.search", "search…");
-    h.get_by_label(&crate::shortcuts::pretty("Cmd+F")).click();
+    h.get_by_label(&crate::shortcuts::pretty("Cmd+Space")).click();
     h.run_steps(2);
     key(&mut h, Key::ShiftLeft, true, Modifiers::NONE);
     h.run_steps(1);
@@ -221,7 +221,7 @@ fn shift_is_recorded_when_modifier_key_events_carry_no_bits() {
 #[test]
 fn cmd_z_is_recorded_while_capturing_and_undoes_otherwise() {
     let (mut h, id) = dialog(1.0, "edit.search", "search…");
-    capture(&mut h, &crate::shortcuts::pretty("Cmd+F"), Key::ControlLeft, Modifiers::COMMAND, Key::Z);
+    capture(&mut h, &crate::shortcuts::pretty("Cmd+Space"), Key::ControlLeft, Modifiers::COMMAND, Key::Z);
     assert_eq!(field(&h, id, "overrides")["edit.search"], json!("Cmd+Z"));
     assert_eq!(field(&h, id, "capture"), json!(false));
     key(&mut h, Key::Z, true, Modifiers::COMMAND);
@@ -271,7 +271,7 @@ fn every_modifier_key_waits_for_the_real_key() {
         (Key::ShiftRight, Modifiers::COMMAND | Modifiers::SHIFT),
     ] {
         let (mut h, id) = dialog(1.0, "edit.search", "search…");
-        h.get_by_label(&crate::shortcuts::pretty("Cmd+F")).click();
+        h.get_by_label(&crate::shortcuts::pretty("Cmd+Space")).click();
         h.run_steps(2);
         key(&mut h, modifier, true, held);
         h.run_steps(2);
@@ -291,13 +291,13 @@ fn every_modifier_key_waits_for_the_real_key() {
 fn a_shortcut_in_use_is_reported_and_moved_on_ok() {
     // ⌘J is Layer › New › Layer via Copy: giving it to Search warns, and OK moves it.
     let (mut h, id) = dialog(1.0, "edit.search", "search…");
-    capture(&mut h, &crate::shortcuts::pretty("Cmd+F"), Key::ControlLeft, Modifiers::COMMAND, Key::J);
+    capture(&mut h, &crate::shortcuts::pretty("Cmd+Space"), Key::ControlLeft, Modifiers::COMMAND, Key::J);
     let message = field(&h, id, "message");
     assert!(message.as_str().unwrap().contains("already in use"), "{message}");
     crate::dialogs::confirm(h.state_mut(), id).unwrap();
     h.run_steps(2);
     let app = h.state();
-    assert_eq!(app.session.prefs().shortcut("edit.search", Some("Cmd+F")), Some("Cmd+J"));
+    assert_eq!(app.session.prefs().shortcut("edit.search", Some("Cmd+Space")), Some("Cmd+J"));
     let bound: Vec<String> =
         crate::shortcut_dispatch::bindings(app).into_iter().filter(|(_, sc)| *sc == crate::shortcuts::parse("Cmd+J").unwrap()).map(|(id, _)| id).collect();
     assert_eq!(bound, ["edit.search"], "one owner for ⌘J");
@@ -497,7 +497,7 @@ fn keys_the_app_uses_are_recorded_while_capturing_and_run_nothing() {
     ] {
         let (mut h, id) = dialog_over_document("edit.search", "search…");
         let before = document_state(&h);
-        capture(&mut h, &crate::shortcuts::pretty("Cmd+F"), Key::ControlLeft, m, k);
+        capture(&mut h, &crate::shortcuts::pretty("Cmd+Space"), Key::ControlLeft, m, k);
         let want = crate::prefs_ui::shortcut_text(k, m).unwrap();
         assert_eq!(field(&h, id, "overrides")["edit.search"], json!(want), "{want}");
         assert_eq!(field(&h, id, "capture"), json!(false), "{want}");
@@ -536,7 +536,7 @@ fn the_mac_menu_bar_hands_its_keys_to_a_waiting_shortcut_field() {
     let enabled = |id: &str| synced.borrow().last().and_then(|bar| bar.find(id).map(|it| it.enabled));
     h.run_steps(2);
     assert_eq!(enabled("edit.undo"), Some(false), "the rows are disabled under the dialog");
-    h.get_by_label(&crate::shortcuts::pretty("Cmd+F")).click();
+    h.get_by_label(&crate::shortcuts::pretty("Cmd+Space")).click();
     h.run_steps(2);
     assert_eq!(field(&h, id, "capture"), json!(true));
     for item in ["edit.undo", "edit.toggleLastState", "view.extras", "view.zoomIn"] {
@@ -591,7 +591,7 @@ fn closing_a_capturing_dialog_restores_the_normal_keys() {
     let (mut h, id) = dialog_over_document("edit.search", "search…");
     h.state_mut().services.native_menu = Some(crate::native_menu::NativeMenu::new(Box::new(Menu { synced: synced.clone(), events })));
     let enabled = |id: &str| synced.borrow().last().and_then(|bar| bar.find(id).map(|it| it.enabled));
-    h.get_by_label(&crate::shortcuts::pretty("Cmd+F")).click();
+    h.get_by_label(&crate::shortcuts::pretty("Cmd+Space")).click();
     h.run_steps(2);
     assert!(crate::prefs_ui::capturing_shortcut(h.state()));
     assert_eq!(enabled("image.imageRotation.90cw"), Some(false));
