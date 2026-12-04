@@ -161,15 +161,20 @@ the same commit. Format:
   its label assertion in `canvas_tool_menu/tests.rs`.
 - On sync: if upstream changes `NO_SELECTION_MENU`, keep our layer rows on top of theirs.
 
-### Alt as a modifier leaves the menu bar alone (since 2026-12-04)
-- What: holding Alt while zooming with the wheel, dragging or clicking no longer focuses File or
-  underlines the menu letters. Alt pressed and released alone still focuses the bar, and Alt held
-  alone (or Alt+letter) still shows the letters.
-- Why: Magnus zooms with Alt + wheel all the time; the menu bar lit up every time.
+### Alt never touches the menu bar (since 2026-12-04)
+- What: Alt alone, tapped or held, never focuses File or underlines the menu letters, and Alt as
+  a modifier (wheel zoom, drags, clicks) leaves the bar alone too. F10 still puts the keyboard on
+  the bar, and Alt+letter still opens that menu (with underlines).
+- Why: Magnus zooms with Alt + wheel all the time; the menu bar lit up every time. The first fix
+  only covered Alt used as a modifier; a plain Alt tap still focused File, which he doesn't want.
 - Cause: the bar reads raw key events, where a held Alt's auto-repeat says `repeat: false`, so it
   re-armed the tap after the wheel had cancelled it. Underlines also showed whenever Alt was down.
-- Files: `crates/ui-egui/src/menus/menu_keys.rs` (`fork:` lines in `show_underlines` and in the
-  Alt arms of `Keys::keys`), one test at the end of `menu_keys/harness_tests.rs`.
+- The highlight was upstream's own Photoshop-on-Windows imitation in `menu_keys.rs` (an Alt tap
+  focuses the bar), not a Windows system menu.
+- Files: `crates/ui-egui/src/menus/menu_keys.rs` (`fork:` field `alt_tap_focus`, default off;
+  `fork:` lines in `show_underlines` and in `Keys::keys`, which drops the tap unless it is on).
+  `menu_keys/harness_tests.rs`: upstream's tests turn it on with `Keys::allow_alt_tap_focus`
+  (test only) in their harness builders; `fork_alt_alone_leaves_the_menu_bar_alone` covers ours.
 - On sync: if upstream fixes the repeat themselves, take theirs; keep "letters only while Alt is
   held alone" in `show_underlines`.
 
@@ -196,8 +201,9 @@ the same commit. Format:
   underlined. Right-clicking the empty area under the layers opens an Add menu (New Layer, New
   Group, Adjustment Layer, adjustment and fill layers) with the thumbnail choices in a submenu. Smart objects get a bigger, high-contrast badge (white
   page with a folded corner on a dark tile, like Photoshop's). Layer thumbnails always frame the layer's own pixels (Photoshop's Clip
-  Thumbnails to Layer Bounds, forced on) so the content fills the box, with the checkerboard over
-  the whole box; the two clip choices are hidden from the right-click menu.
+  Thumbnails to Layer Bounds, forced on), scaled to cover the whole box and cropped (never
+  letterboxed), with no checkerboard behind them and nearly square corners (2 px; the purple
+  outline 3 px); the two clip choices are hidden from the right-click menu.
 - Why: Magnus never uses the filter row and wants the room for the layer list; he finds
   Photoshop's Layers panel clearer about where layers start and end and what clips to what.
 - Files: `crates/ui-egui/src/state/panel_state.rs` (`// fork:` default `show_filters: false`,
@@ -209,8 +215,9 @@ the same commit. Format:
   Right-click on the empty area under the layers: `show_empty` in `panels/layers_empty_menu.rs`
   (add layers first, thumbnail choices in a Thumbnails submenu), called from `panels/layers.rs`;
   `open_menu` in `layers_empty_area_menu_tests.rs` opens the submenu.
-  Thumbnails: `let clip = true` in `app/thumbs.rs` (`layer_thumb`), checker in `draw_layer_thumb`
-  (`panels/layer_row.rs`), `SHOW_CLIP_CHOICES` in `panels/layers_empty_menu.rs`. The Panel
+  Thumbnails: `let clip = true` and `thumb_image_cover` in `app/thumbs.rs` (`layer_thumb`), the
+  full-box textured rect, 2 px corners and no checker in `draw_layer_thumb` (`panels/layer_row.rs`;
+  `layer_thumb_fit` is kept only for upstream's test), `SHOW_CLIP_CHOICES` in `panels/layers_empty_menu.rs`. The Panel
   Options dialog's Thumbnail Contents setting has no effect while this holds.
   Smart object badge: `paint_smart_badge` in `panels/smart_ui.rs` (`// fork:` in `thumb_badge`).
 - On sync: keep the default off. If upstream renames or reworks the filter row, ask Magnus.

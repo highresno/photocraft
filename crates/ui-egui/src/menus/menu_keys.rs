@@ -48,6 +48,10 @@ pub struct Keys {
     buttons_held: u8,
     /// A menu was just opened from the keyboard: light its first row once it is drawn.
     first_row: bool,
+    /// fork: Alt alone never touches the menu bar (no focus on File, no underlined letters).
+    /// Upstream's Windows behaviour (an Alt tap focuses the bar) is kept only where this is set:
+    /// upstream's own tests, through [`Keys::allow_alt_tap_focus`]. F10 and Alt+letter still work.
+    alt_tap_focus: bool,
 }
 
 fn keys_id() -> Id {
@@ -348,6 +352,14 @@ impl Keys {
         Self::load(ctx)
     }
 
+    /// fork: let an Alt tap focus the bar as upstream does (upstream's menu-key tests only).
+    #[cfg(test)]
+    pub fn allow_alt_tap_focus(ctx: &egui::Context) {
+        let mut k = Self::load(ctx);
+        k.alt_tap_focus = true;
+        k.store(ctx);
+    }
+
     pub fn store(self, ctx: &egui::Context) {
         let pass = ctx.cumulative_pass_nr();
         ctx.data_mut(|d| {
@@ -364,7 +376,8 @@ impl Keys {
     pub fn show_underlines(&self, _ctx: &egui::Context) -> bool {
         // fork: Alt shows the letters only while it is held alone. Alt used as a modifier (wheel
         // zoom, brush drags, Alt+click) leaves the menu bar alone.
-        self.underline || self.focus.is_some() || (self.alt_down && self.alt_tap)
+        // fork: and Alt held alone shows nothing unless the upstream Alt tap is on.
+        self.underline || self.focus.is_some() || (self.alt_tap_focus && self.alt_down && self.alt_tap)
     }
 
     /// A menu just opened from the keyboard: light its first row (once, when it is drawn).
@@ -436,6 +449,10 @@ impl Keys {
         }
         // Typing a zoom: Alt only answers with the system alert. The menu bar stays off and the
         // field keeps its focus and its text.
+        // fork: Alt alone leaves the menu bar alone (see `alt_tap_focus`).
+        if !self.alt_tap_focus {
+            tap = false;
+        }
         if tap && crate::zoom_field::is_focused(ctx) {
             crate::zoom_field::request_alert(ctx);
             tap = false;

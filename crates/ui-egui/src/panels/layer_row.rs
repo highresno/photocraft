@@ -1,7 +1,7 @@
 use super::layer_drag::{MaskDrag, fx_drop, layer_drag_and_drop, mask_drag_key, mask_drop, start_fx_drag, starts_mask_drag};
 use super::layers::simple_lock_toggle;
 use super::{
-    Color32, CornerRadius, Layer, LayerContent, PhotocraftApp, Pos2, Rect, Sense, Stroke, StrokeKind, Tokens, Value, icons, json, pos2, theme, vec2, widgets,
+    Color32, CornerRadius, Layer, LayerContent, PhotocraftApp, Pos2, Rect, Sense, Stroke, StrokeKind, Tokens, Value, icons, json, pos2, theme, vec2,
 };
 
 /// How a Layers panel row is selected: in the (multi-)selection, the primary/active layer, and
@@ -638,6 +638,7 @@ fn row_context_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, rc: &RowCtx<'_>,
 
 /// Screen rect and UVs for a layer thumbnail: the document-shaped part of the square cell and of
 /// the letterboxed square texture, so tall and wide documents don't show empty bars.
+#[allow(dead_code)] // fork: the layer thumbnail now covers its box (app/thumbs.rs); kept for upstream tests.
 pub(super) fn layer_thumb_fit(cell: Rect, w: u32, h: u32) -> (Rect, Rect) {
     crate::channels_panel::fit_thumb(cell, w, h)
 }
@@ -662,11 +663,11 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
     match &l.content {
         // fork: effect layers show their own icon, not the composite below (UPSTREAM.md › Effect layers).
         LayerContent::Smart(_) if photocraft_engine::fx_layer_cmds::is_effect_layer(l) => {
-            p.rect_filled(rect, 6.0, t.field);
+            p.rect_filled(rect, 2.0, /* fork: 2 px corners */ t.field);
             icons::paint(ui, rect, "sparkles", 18.0, t.icon);
         }
         LayerContent::Adjustment(_) | LayerContent::Group(_) => {
-            p.rect_filled(rect, 6.0, t.field);
+            p.rect_filled(rect, 2.0, /* fork: 2 px corners */ t.field);
             // fork: each adjustment has its own icon (UPSTREAM.md › Effect layers).
             let icon = match &l.content {
                 LayerContent::Adjustment(a) => adjustment_icon(a.label()),
@@ -676,7 +677,7 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
         }
         LayerContent::Text(_) => {
             // Photoshop: type layers show a "T" tile rather than a pixel thumbnail.
-            p.rect_filled(rect, if t.pro { 0.0 } else { 6.0 }, Color32::from_gray(if t.pro { 222 } else { 236 }));
+            p.rect_filled(rect, if t.pro { 0.0 } else { 2.0 }, Color32::from_gray(if t.pro { 222 } else { 236 })); // fork: 2 px corners
             icons::paint(ui, rect, "type", 20.0, Color32::from_gray(40));
         }
         // Gradient fills show the gradient itself (Photoshop); solid ones their colour.
@@ -686,18 +687,17 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
         }
         LayerContent::Fill(_) => {
             let c = [128, 128, 128, 255];
-            p.rect_filled(rect, 6.0, Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3]));
+            p.rect_filled(rect, 2.0, /* fork: 2 px corners */ Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3]));
         }
         _ => {
             // Keep row layout and outside thumbnail decorations when the image is clipped.
             if ui.is_rect_visible(rect) {
                 // The texture is a letterboxed square: draw only the part its frame (the document,
                 // or the layer's bounds) fills.
-                let (tex, frame) = app.layer_thumb(ctx, doc, l);
-                let (fitted, uv) = layer_thumb_fit(rect, frame.width(), frame.height());
-                // fork: the checkerboard fills the whole box, so the thumbnail never shows empty bands.
-                widgets::checker(p, rect, 5.0);
-                p.image(tex, fitted, uv, Color32::WHITE);
+                // fork: the texture already covers the whole square (cropped), so it fills the box;
+                // no checkerboard behind it, and nearly square corners.
+                let (tex, _frame) = app.layer_thumb(ctx, doc, l);
+                p.add(egui::Shape::Rect(egui::epaint::RectShape::filled(rect, CornerRadius::same(2), Color32::WHITE).with_texture(tex, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)))));
             }
         }
     }
@@ -707,7 +707,8 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
         // fork: no white border on the selected thumbnail; the targeted one gets a purple outline.
         Stroke::new(1.0, t.field_border)
     };
-    p.rect_stroke(rect, CornerRadius::same(if t.pro { 0 } else { 5 }), stroke, StrokeKind::Outside);
+    // fork: nearly square thumbnail corners (2 px).
+    p.rect_stroke(rect, CornerRadius::same(if t.pro { 0 } else { 2 }), stroke, StrokeKind::Outside);
     crate::smart_ui::thumb_badge(ui, l, rect);
 }
 

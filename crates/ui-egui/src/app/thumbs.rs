@@ -43,7 +43,7 @@ impl PhotocraftApp {
         let clip = true;
         // Key by content, not document revision: COW tiles change pointer only when their pixels
         // change, so unrelated edits (e.g. painting another layer) don't rebuild this thumbnail.
-        let rev = layer.surface().map_or(0, surface_fingerprint) ^ (doc.size.width as u64) << 40 ^ u64::from(clip) << 63;
+        let rev = layer.surface().map_or(0, surface_fingerprint) ^ (doc.size.width as u64) << 40 ^ u64::from(clip) << 63 ^ 1 << 62;
         let key = (layer.id, mask_thumbs_ui::THUMB_LAYER);
         if let Some((r, tex)) = self.thumbs.get(&key)
             && *r == rev
@@ -54,7 +54,8 @@ impl PhotocraftApp {
         let canvas = doc.bounds();
         let frame = layer_thumb_frame(layer, canvas, clip);
         let mut px = [0.0f32; 8];
-        let img = thumb_image(frame, 64, |x, y| {
+        // fork: the layer thumbnail covers its whole box (cropped, never letterboxed).
+        let img = thumb_image_cover(frame, 64, |x, y| {
             let Some(s) = layer.surface() else { return [0.0; 4] };
             let n = s.channels();
             s.read_pixel(x, y, &mut px[..n]);
@@ -182,6 +183,30 @@ fn thumb_image(frame: photocraft_geom::Rect, side: usize, mut f: impl FnMut(i32,
             let c = f(frame.x0.saturating_add(dx as i32), frame.y0.saturating_add(dy as i32));
             let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
             px[ty * side + tx] = egui::Color32::from_rgba_unmultiplied(q(c[0]), q(c[1]), q(c[2]), q(c[3]));
+        }
+    }
+    egui::ColorImage::new([side, side], px)
+}
+
+/// fork: like `thumb_image`, but scales `frame` to cover the whole square and crops the
+/// overflow (centred), so the thumbnail has no empty bands.
+fn thumb_image_cover(frame: photocraft_geom::Rect, side: usize, mut f: impl FnMut(i32, i32) -> [f32; 4]) -> egui::ColorImage {
+    let (w, h) = (frame.width().max(1) as f32, frame.height().max(1) as f32);
+    let scale = w.min(h) / side as f32;
+    let (ox, oy) = ((w - side as f32 * scale) / 2.0, (h - side as f32 * scale) / 2.0);
+    let mut px = vec![egui::Color32::TRANSPARENT; side * side];
+    for ty in 0..side {
+        for tx in 0..side {
+            let dx = ox + (tx as f32 + 0.5) * scale;
+            let dy = oy + (ty as f32 + 0.5) * scale;
+            if dx < 0.0 || dy < 0.0 || dx >= w || dy >= h {
+                continue;
+            }
+            let c = f(frame.x0.saturating_add(dx as i32), frame.y0.saturating_add(dy as i32));
+            let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+            if let Some(out) = px.get_mut(ty * side + tx) {
+                *out = egui::Color32::from_rgba_unmultiplied(q(c[0]), q(c[1]), q(c[2]), q(c[3]));
+            }
         }
     }
     egui::ColorImage::new([side, side], px)

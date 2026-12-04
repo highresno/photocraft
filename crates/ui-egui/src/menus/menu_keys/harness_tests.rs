@@ -23,7 +23,43 @@ fn bar() -> Harness<'static, PhotocraftApp> {
     );
     PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::ALL[0]);
     h.run_steps(3);
+    // fork: these tests cover upstream's Alt tap; the app itself has it off.
+    Keys::allow_alt_tap_focus(&h.ctx);
     h
+}
+
+/// fork: the menu bar without upstream's Alt tap, as the app runs it.
+fn plain_bar() -> Harness<'static, PhotocraftApp> {
+    let mut h = Harness::builder().with_size(egui::vec2(1280.0, 720.0)).build_ui_state(
+        |ui, app| {
+            crate::menus::menu_bar(app, ui);
+        },
+        app(),
+    );
+    PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::ALL[0]);
+    h.run_steps(3);
+    h
+}
+
+/// fork: Alt alone, tapped or held, neither focuses File nor underlines the letters. F10 and
+/// Alt+letter still reach the menus.
+#[test]
+fn fork_alt_alone_leaves_the_menu_bar_alone() {
+    let mut h = plain_bar();
+    alt_tap(&mut h);
+    assert_eq!(Keys::current(&h.ctx).focus, None, "an Alt tap does not focus File");
+    assert!(!crate::menu_keys::is_focused(&h.ctx));
+    h.key_down(egui::Key::AltLeft);
+    h.run_steps(3);
+    assert!(!Nav::current(&h.ctx).underline, "Alt held alone shows no underlines");
+    h.key_up(egui::Key::AltLeft);
+    h.run_steps(3);
+    assert_eq!(Keys::current(&h.ctx).focus, None);
+    key(&mut h, egui::Key::F10);
+    assert_eq!(Keys::current(&h.ctx).focus, Some(0), "F10 still focuses the bar");
+    key(&mut h, egui::Key::Escape);
+    alt_key(&mut h, egui::Key::F);
+    assert!(is_open(&h.ctx), "Alt+F still opens File");
 }
 
 fn key(h: &mut Harness<'static, PhotocraftApp>, k: egui::Key) {
@@ -544,6 +580,7 @@ fn whole_app() -> Harness<'static, PhotocraftApp> {
         app()
     });
     h.run_steps(4);
+    Keys::allow_alt_tap_focus(&h.ctx); // fork: upstream's Alt tap, for these tests
     h
 }
 
@@ -657,6 +694,7 @@ fn alt_in_a_zoom_field_only_alerts() {
     );
     PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::ALL[0]);
     h.run_steps(3);
+    Keys::allow_alt_tap_focus(&h.ctx); // fork: upstream's Alt tap, for these tests
     h.get_by_role(egui::accesskit::Role::SpinButton).click();
     h.run_steps(2);
     for c in "200".chars() {
@@ -694,6 +732,7 @@ fn bar_and_zoom_field(beep: fn()) -> Harness<'static, (PhotocraftApp, f32)> {
     );
     PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::ALL[0]);
     h.run_steps(3);
+    Keys::allow_alt_tap_focus(&h.ctx); // fork: upstream's Alt tap, for these tests
     h.get_by_role(egui::accesskit::Role::SpinButton).click();
     h.run_steps(2);
     for c in "300".chars() {
