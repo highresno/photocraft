@@ -102,6 +102,9 @@ struct Hr {
     close_at: Option<Instant>,
     /// Heads a toast was already shown for.
     announced: Vec<String>,
+    /// Next look at `state.json` for the launcher's event: it writes "updated" only after this
+    /// build's health marker, so later than the read at start.
+    event_poll: Instant,
 }
 
 fn idx(c: Channel) -> usize {
@@ -151,6 +154,7 @@ impl Hr {
             countdown: None,
             close_at: None,
             announced: Vec::new(),
+            event_poll: now,
         }))
     }
 
@@ -248,12 +252,15 @@ impl Hr {
                 }
                 let new = c == self.installed_channel() && p.count > 0 && !self.announced.contains(&p.head);
                 let head = p.head.clone();
+                let flagged = self.state.flagged.contains(&head);
                 let message = p.changes.first().map(|ch| ch.message.clone()).unwrap_or_default();
                 self.pending[idx(c)] = Some(p);
                 if new {
                     self.announced.push(head);
                     self.dot = true;
-                    if c == Channel::Experimental && self.job.is_none() {
+                    // A head that crashed on launch is never installed again by itself (no loop);
+                    // the popover still offers it, marked "crashed last time".
+                    if c == Channel::Experimental && self.job.is_none() && !flagged {
                         if self.state.auto_update && self.state.selected == Channel::Experimental {
                             if unsaved {
                                 self.toast(ToastKind::Waiting, "A change is waiting", message);
@@ -431,6 +438,15 @@ impl Hr {
             let _ = std::fs::create_dir_all(&dir);
             if let Err(e) = std::fs::write(dir.join(&self.running), b"ok") {
                 log::warn!("Updates: could not write the health marker: {e}");
+            }
+        }
+        if now.duration_since(self.started) < HEALTH_AFTER + Duration::from_secs(10) && now >= self.event_poll {
+            self.event_poll = now + Duration::from_millis(500);
+            if let Ok(fresh) = State::load(&self.home)
+                && fresh.event.is_some()
+            {
+                self.state = fresh;
+                self.take_event();
             }
         }
         self.poll_check(unsaved);
