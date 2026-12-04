@@ -331,7 +331,9 @@ pub fn body(
             }
         });
     });
-    // fork: the Colors row and the folding library (UPSTREAM.md › Brush shortcuts and popup).
+    // fork: the active brush row, the Colors row and the folding library (UPSTREAM.md › Brush
+    // shortcuts and popup).
+    crate::hr_brush_popup::active_row(ui, b, presets, current, st);
     if let Some([fg, bg]) = colors {
         crate::hr_brush_popup::colors_row(ui, fg, bg, &mut picks);
     }

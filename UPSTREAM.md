@@ -400,7 +400,9 @@ the same commit. Format:
   under Size/Hardness: foreground and background chips (click opens the Color Picker),
   Switch Colors and Default Colors. (3) The picker's **preset library starts folded** each time
   it opens (only Size, Hardness and Colors show); a click on the "Brushes" row unfolds it, and
-  then every group and folder starts closed.
+  then every group and folder starts closed. (4) Between Hardness and Colors, an **active brush
+  row** shows the current brush's tip, a stroke preview and its preset name, live as Size and
+  Hardness change; a click unfolds the library with that preset's group open.
 - Why: Magnus paints a lot and wants the most used brush settings and colours one right-click
   away, with a small popup instead of a long preset list. Upstream follows Photoshop (Ctrl is the
   temporary Move tool, the picker always shows the full library); his choice wins here.
@@ -409,7 +411,7 @@ the same commit. Format:
   `Resize::hardness_only`), `tools/brush_picker.rs` (`Pick::Color`, `body`'s `colors` argument,
   the fold in `body` and `open`), `canvas/paint_mouse.rs` (`canvas_buttons`, `show_picker`),
   `input/hold_keys.rs` (`hr_right_with_brush`), `tools.rs`, `lib.rs`, `widgets/tests.rs`.
-- On sync: keep all three behaviours. If upstream reworks the brush picker, the right-button
+- On sync: keep all four behaviours. If upstream reworks the brush picker, the right-button
   gestures or Ctrl's temporary Move tool, re-apply them on top of the new code (ask Magnus only
   if upstream now offers its own version of the same thing). Test:
   `cargo test -p photocraft-ui-egui --lib hr_brush`.
