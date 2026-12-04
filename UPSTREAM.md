@@ -63,6 +63,18 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Alt as a modifier leaves the menu bar alone (since 2026-12-04)
+- What: holding Alt while zooming with the wheel, dragging or clicking no longer focuses File or
+  underlines the menu letters. Alt pressed and released alone still focuses the bar, and Alt held
+  alone (or Alt+letter) still shows the letters.
+- Why: Magnus zooms with Alt + wheel all the time; the menu bar lit up every time.
+- Cause: the bar reads raw key events, where a held Alt's auto-repeat says `repeat: false`, so it
+  re-armed the tap after the wheel had cancelled it. Underlines also showed whenever Alt was down.
+- Files: `crates/ui-egui/src/menus/menu_keys.rs` (`fork:` lines in `show_underlines` and in the
+  Alt arms of `Keys::keys`), one test at the end of `menu_keys/harness_tests.rs`.
+- On sync: if upstream fixes the repeat themselves, take theirs; keep "letters only while Alt is
+  held alone" in `show_underlines`.
+
 ### Short New Document dialog (since 2026-12-04)
 - What: File > New shows no category tabs and no Saved presets, only one list: Square
   (1024 x 1024), Full HD (1920 x 1080), then Clipboard (when an image is copied) and Last used

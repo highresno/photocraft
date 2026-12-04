@@ -752,3 +752,34 @@ fn help_letters_stay_typing_while_a_zoom_is_typed() {
     letter(&mut h, c);
     assert!(is_open(&h.ctx), "{c} ran no row: Help stays open");
 }
+
+// fork: Alt held through a wheel zoom, long enough to auto-repeat, is no tap. The platform's raw
+// repeats say `repeat: false`, which used to re-arm the tap: letting go focused File and
+// underlined every menu. The letters also go away as soon as the wheel turns.
+#[test]
+fn alt_held_through_wheel_zoom_leaves_the_menu_bar_alone() {
+    let mut h = bar();
+    alt_down(&mut h, egui::Modifiers::ALT);
+    assert!(Nav::current(&h.ctx).underline, "Alt alone shows the letters");
+    h.event_modifiers(
+        egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: egui::vec2(0.0, 1.0),
+            modifiers: egui::Modifiers::ALT,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+        },
+        egui::Modifiers::ALT,
+    );
+    h.run_steps(2);
+    alt_down(&mut h, egui::Modifiers::ALT); // the auto-repeat, as the platform reports it
+    h.run_steps(1);
+    assert!(!Nav::current(&h.ctx).underline, "no letters while Alt is a modifier");
+    alt_up(&mut h);
+    assert_eq!(Keys::current(&h.ctx).focus, None, "the bar did not take the keyboard");
+    assert!(!Nav::current(&h.ctx).underline);
+
+    alt_down(&mut h, egui::Modifiers::ALT);
+    alt_up(&mut h);
+    assert_eq!(Keys::current(&h.ctx).focus, Some(0), "a lone tap still focuses the bar");
+}
