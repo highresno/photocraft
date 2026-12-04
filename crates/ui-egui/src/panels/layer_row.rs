@@ -469,6 +469,8 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
     if !is_pixel {
         let sub = match &l.content {
             LayerContent::Adjustment(a) => tl!(a.label()).to_string(),
+            // fork: an effect layer is its own kind, not a smart object (UPSTREAM.md › Effect layers).
+            LayerContent::Smart(sm) if photocraft_engine::fx_layer_cmds::is_effect(sm) => "Effects".to_string(),
             LayerContent::Group(_) if l.frame.is_some() => tl!("Frame").to_string(),
             LayerContent::Group(g) => crate::i18n::trn(crate::i18n::current(), g.children.len() as u64, "Group · {n} layer", "Group · {n} layers"),
             other => tl!(other.kind_name()).to_string(),
@@ -559,7 +561,8 @@ fn handle_row_double_click(app: &mut PhotocraftApp, ctx: &egui::Context, rc: &Ro
         } else if pos.and_then(|p| masks.hit(p)).is_none() {
             let id = match &l.content {
                 LayerContent::Adjustment(_) | LayerContent::Fill(_) | LayerContent::Shape(_) if ts > 0.0 && on(thumb) => "layer.layerContentOptions",
-                LayerContent::Smart(_) if ts > 0.0 && on(thumb) => "layer.smartObjects.editContents",
+                // fork: an effect layer has no contents to edit (UPSTREAM.md › Effect layers).
+                LayerContent::Smart(_) if ts > 0.0 && on(thumb) && !photocraft_engine::fx_layer_cmds::is_effect_layer(l) => "layer.smartObjects.editContents",
                 LayerContent::Text(_) if ts > 0.0 && on(thumb) => "type.editText",
                 _ => "layer.layerStyle.blendingOptions",
             };
@@ -639,9 +642,18 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
         return;
     }
     match &l.content {
+        // fork: effect layers show their own icon, not the composite below (UPSTREAM.md › Effect layers).
+        LayerContent::Smart(_) if photocraft_engine::fx_layer_cmds::is_effect_layer(l) => {
+            p.rect_filled(rect, 6.0, t.field);
+            icons::paint(ui, rect, "sparkles", 18.0, t.icon);
+        }
         LayerContent::Adjustment(_) | LayerContent::Group(_) => {
             p.rect_filled(rect, 6.0, t.field);
-            let icon = if l.is_group() { "folder" } else { "contrast" };
+            // fork: each adjustment has its own icon (UPSTREAM.md › Effect layers).
+            let icon = match &l.content {
+                LayerContent::Adjustment(a) => adjustment_icon(a.label()),
+                _ => "folder",
+            };
             icons::paint(ui, rect, icon, 18.0, t.icon);
         }
         LayerContent::Text(_) => {
@@ -678,4 +690,27 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
     };
     p.rect_stroke(rect, CornerRadius::same(if t.pro { 0 } else { 5 }), stroke, StrokeKind::Outside);
     crate::smart_ui::thumb_badge(ui, l, rect);
+}
+
+/// fork: the icon of an adjustment, by its English label (Layers panel tile and Adjustments grid).
+pub(crate) fn adjustment_icon(label: &str) -> &'static str {
+    match label {
+        "Brightness/Contrast" => "sun",
+        "Levels" => "chart-no-axes-column",
+        "Curves" => "chart-spline",
+        "Exposure" => "aperture",
+        "Vibrance" => "droplets",
+        "Hue/Saturation" => "rainbow",
+        "Color Balance" => "scale",
+        "Black & White" => "contrast",
+        "Photo Filter" => "camera",
+        "Channel Mixer" => "blend",
+        "Color Lookup" => "table",
+        "Invert" => "arrow-down-up",
+        "Posterize" => "blocks",
+        "Threshold" => "threshold",
+        "Gradient Map" => "gradient",
+        "Selective Color" => "pipette",
+        _ => "contrast",
+    }
 }

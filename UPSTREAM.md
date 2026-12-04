@@ -74,6 +74,13 @@ the same commit. Format:
   and the stack rerun. The composite below is the first stage in the smart filter stage cache, so
   editing one effect reruns only it and those above. Marker: an embedded smart source named
   `photocraft-effect-layer` with no bytes. Position is locked; a move or transform is undone.
+  In the Layers panel it is its own kind, styled like an adjustment layer: a sparkles icon tile
+  instead of a thumbnail, a white layer mask from the start, the sub-label "Effects" (no "Smart
+  Object" or badge), an "Effects" header row over the stack (mask thumbnail only once it has a
+  filter mask), "Effect Layer" in Properties; double-clicking the icon doesn't open Edit Contents.
+  Each adjustment type also has its own Lucide icon (`adjustment_icon` in `layer_row.rs`, used by
+  the Adjustments grid in `properties.rs` too; new files in `assets/icons/`, listed in
+  `icon_data.rs` and `ATTRIBUTION.md`; `threshold.svg` is original).
   Known gaps: a brush stroke under it shows when the stroke ends, not while painting; Edit
   Contents and PSD export don't know the marker (PSD gets an empty placed layer).
 - Why: Magnus wants to go a step beyond Photoshop: effect layers like After Effects, where any
@@ -82,7 +89,9 @@ the same commit. Format:
   `session/execute.rs` (`edit_with` calls `fx_layer_cmds::refresh_all`),
   `cmd/smart_cmds/rendering.rs` (`render_in` takes its first stage from `fx_layer_cmds::source`),
   `cmd/layer_multi_cmds.rs` and `layer_multi_cmds/damage.rs` (`stack_pixels_equal`, `grow_hint`),
-  `crates/ui-egui/src/menu_catalog.rs`, `crates/ui-egui/src/panels/layers.rs`.
+  `crates/ui-egui/src/menu_catalog.rs`, `crates/ui-egui/src/panels/layers.rs`, `layer_row.rs`,
+  `smart_ui.rs`, `props_layout.rs`, `properties.rs`, `icon_data.rs`, `assets/icons/`,
+  `ATTRIBUTION.md`.
 - On sync: keep the three hooks; if upstream reshapes `render_in`'s placed stage or `edit_with`,
   re-attach them there. If upstream adds its own adjustment-style filter layers, ask Magnus which to
   keep.

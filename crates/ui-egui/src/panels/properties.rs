@@ -229,23 +229,24 @@ pub(super) fn adjustments_grid(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     ui.label(RichText::new(tl!("Add an adjustment")).color(t.text_dim));
     ui.add_space(4.0);
+    // fork: the same icons as the Layers panel (UPSTREAM.md › Effect layers).
     let items: [(&str, &str, &str); 16] = [
-        ("brightnessContrast", "sun", tl!("Brightness/Contrast")),
-        ("levels", "gauge", tl!("Levels")),
-        ("curves", "pen-tool", tl!("Curves")),
-        ("exposure", "scan", tl!("Exposure")),
-        ("vibrance", "sparkles", tl!("Vibrance")),
-        ("hueSaturation", "droplet", tl!("Hue/Saturation")),
-        ("colorBalance", "blend", tl!("Color Balance")),
-        ("blackWhite", "contrast", tl!("Black & White")),
-        ("photoFilter", "circle-dot", tl!("Photo Filter")),
-        ("channelMixer", "sliders-horizontal", tl!("Channel Mixer")),
-        ("invert", "squares-subtract", tl!("Invert")),
-        ("posterize", "layers", tl!("Posterize")),
-        ("threshold", "square", tl!("Threshold")),
-        ("gradientMap", "palette", tl!("Gradient Map")),
-        ("selectiveColor", "swatch-book", tl!("Selective Color")),
-        ("colorLookup", "grid-3x3", tl!("Color Lookup")),
+        ("brightnessContrast", super::layer_row::adjustment_icon("Brightness/Contrast"), tl!("Brightness/Contrast")),
+        ("levels", super::layer_row::adjustment_icon("Levels"), tl!("Levels")),
+        ("curves", super::layer_row::adjustment_icon("Curves"), tl!("Curves")),
+        ("exposure", super::layer_row::adjustment_icon("Exposure"), tl!("Exposure")),
+        ("vibrance", super::layer_row::adjustment_icon("Vibrance"), tl!("Vibrance")),
+        ("hueSaturation", super::layer_row::adjustment_icon("Hue/Saturation"), tl!("Hue/Saturation")),
+        ("colorBalance", super::layer_row::adjustment_icon("Color Balance"), tl!("Color Balance")),
+        ("blackWhite", super::layer_row::adjustment_icon("Black & White"), tl!("Black & White")),
+        ("photoFilter", super::layer_row::adjustment_icon("Photo Filter"), tl!("Photo Filter")),
+        ("channelMixer", super::layer_row::adjustment_icon("Channel Mixer"), tl!("Channel Mixer")),
+        ("invert", super::layer_row::adjustment_icon("Invert"), tl!("Invert")),
+        ("posterize", super::layer_row::adjustment_icon("Posterize"), tl!("Posterize")),
+        ("threshold", super::layer_row::adjustment_icon("Threshold"), tl!("Threshold")),
+        ("gradientMap", super::layer_row::adjustment_icon("Gradient Map"), tl!("Gradient Map")),
+        ("selectiveColor", super::layer_row::adjustment_icon("Selective Color"), tl!("Selective Color")),
+        ("colorLookup", super::layer_row::adjustment_icon("Color Lookup"), tl!("Color Lookup")),
     ];
     let mut run = None;
     ui.horizontal_wrapped(|ui| {

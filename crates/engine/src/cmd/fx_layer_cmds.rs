@@ -207,13 +207,20 @@ fn effect_layer(doc: &Document, name: &str) -> Layer {
 }
 
 fn new_effect_layer(s: &mut Session, p: &Value) -> Result<Value> {
-    let name = p.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).unwrap_or("Effect Layer").to_string();
-    if name.chars().count() > 255 {
+    let name = match p.get("name") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_str().ok_or_else(|| EngineError::BadParams { cmd: NEW.into(), msg: "`name` must be a string".into() })?.trim().to_string()),
+    };
+    if name.as_ref().is_some_and(|n| n.chars().count() > 255) {
         return Err(EngineError::BadParams { cmd: NEW.into(), msg: "`name` is longer than 255 characters".into() });
     }
+    // Made like an adjustment layer: the next free name, a mask (from the selection, else white),
+    // placed where New Adjustment Layer puts one.
     let id = s.edit("New Effect Layer", |doc, active| {
-        let layer = effect_layer(doc, &name);
-        let id = doc.insert_above(*active, layer);
+        let name = name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| doc.next_layer_name("Effect Layer"));
+        let mut layer = effect_layer(doc, &name);
+        crate::commands::mask_new_layer(doc, &mut layer, p, NEW, true)?;
+        let id = crate::layer_place::insert_new(doc, *active, layer, crate::layer_place::Place::Auto);
         crate::smart_cmds::refresh(doc, id)?;
         *active = Some(id);
         Ok(id)

@@ -1,6 +1,18 @@
 //! Icons embedded and tinted at runtime; sources and licences are listed in `ATTRIBUTION.md`.
 
 pub static ICONS: &[(&str, &[u8])] = &[
+    // fork: adjustment layer icons (UPSTREAM.md › Effect layers).
+    ("chart-no-axes-column", include_bytes!("../../../assets/icons/chart-no-axes-column.svg")),
+    ("chart-spline", include_bytes!("../../../assets/icons/chart-spline.svg")),
+    ("aperture", include_bytes!("../../../assets/icons/aperture.svg")),
+    ("droplets", include_bytes!("../../../assets/icons/droplets.svg")),
+    ("rainbow", include_bytes!("../../../assets/icons/rainbow.svg")),
+    ("scale", include_bytes!("../../../assets/icons/scale.svg")),
+    ("camera", include_bytes!("../../../assets/icons/camera.svg")),
+    ("table", include_bytes!("../../../assets/icons/table.svg")),
+    ("blocks", include_bytes!("../../../assets/icons/blocks.svg")),
+    ("arrow-down-up", include_bytes!("../../../assets/icons/arrow-down-up.svg")),
+    ("threshold", include_bytes!("../../../assets/icons/threshold.svg")),
     ("adjustment-layer", include_bytes!("../../../assets/icons/adjustment-layer.svg")),
     ("align-center", include_bytes!("../../../assets/icons/align-center.svg")),
     ("align-justify", include_bytes!("../../../assets/icons/align-justify.svg")),

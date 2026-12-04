@@ -49,6 +49,8 @@ pub fn kind_label(layer: &Layer) -> String {
     match &layer.content {
         LayerContent::Adjustment(a) => a.label().to_string(),
         LayerContent::Group(g) if g.artboard.is_some() => "Artboard".to_string(),
+        // fork: effect layers are their own kind (UPSTREAM.md › Effect layers).
+        LayerContent::Smart(sm) if photocraft_engine::fx_layer_cmds::is_effect(sm) => "Effect Layer".to_string(),
         other => format!("{} Layer", other.kind_name()),
     }
 }

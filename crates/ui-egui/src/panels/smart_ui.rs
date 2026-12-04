@@ -42,6 +42,10 @@ const SHAPE_ANCHOR: f32 = 3.0;
 
 /// Smart-object or shape-layer badge in the bottom-right corner of a layer thumbnail.
 pub fn thumb_badge(ui: &egui::Ui, l: &Layer, thumb: Rect) {
+    // fork: no smart object badge on an effect layer (UPSTREAM.md › Effect layers).
+    if photocraft_engine::fx_layer_cmds::is_effect_layer(l) {
+        return;
+    }
     let Some(kind) = thumb_badge_kind(l) else { return };
     let t = Tokens::get(ui.ctx());
     let r = thumb_badge_rect(thumb);
@@ -117,6 +121,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     }
     let t = Tokens::get(ui.ctx());
     let (header_height, mask_size) = smart_filters_header_geometry(app.ui.layers_panel_options.thumbnail_size, t.pro);
+    // fork: an effect layer's header is a plain "Effects" row; its mask thumbnail shows only once it
+    // has a filter mask (UPSTREAM.md › Effect layers).
+    let effect = photocraft_engine::fx_layer_cmds::is_effect(sm);
+    let (header_height, mask_size) = if effect && sm.filter_mask.is_none() { (SUB_ROW_H, 0.0) } else { (header_height, mask_size) };
     let indent = 30.0 + crate::layer_row_ui::indent(depth, ui.available_width(), 130.0);
     let Some(st) = app.session.active() else { return };
     let active = st.active_layer == Some(l.id);
@@ -241,6 +249,8 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
 
 fn filter_row_label(sm: &SmartObject, index: Option<usize>) -> (String, bool, bool) {
     match index {
+        // fork: effect layers call their stack "Effects".
+        None if photocraft_engine::fx_layer_cmds::is_effect(sm) => ("Effects".to_string(), sm.filters_enabled, sm.filters_enabled),
         None => (tl!("Smart Filters").to_string(), sm.filters_enabled, sm.filters_enabled),
         Some(i) => {
             let filter = &sm.smart_filters[i];
