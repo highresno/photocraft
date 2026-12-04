@@ -63,6 +63,20 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Preferences apply instantly (since 2026-12-04)
+- What: every change in Edit > Preferences applies and saves as soon as it is made (a text or
+  number field when it loses focus, a slider when it is let go). The OK / Cancel / Apply row is
+  replaced by one Close button; Esc and the close box keep changes too. Reset Section and the
+  "Applies at next launch." notes are upstream's and stay.
+- Why: Magnus found pressing Apply all the time tiring and old-fashioned; he wants settings to
+  behave like a modern app's, with no commit step.
+- Files: `crates/ui-egui/src/prefs/prefs_ui/dialogs.rs` (`apply_live`),
+  `crates/ui-egui/src/prefs/prefs_ui.rs` (re-export), `crates/ui-egui/src/dialogs.rs` (two
+  `// fork:` spots: the button row and the call after each frame).
+- On sync: if upstream reworks the Preferences dialog or its buttons, keep instant apply and a
+  single Close; if upstream adds its own live-apply, prefer theirs and drop ours. Upstream tests
+  that click OK / Apply / Cancel on Preferences may need adjusting.
+
 ### Own update system (since 2026-12-04)
 - What: the round update button left of the theme toggle with the Updates popover; Stable
   (`main`) and Experimental (`experimental`) channels; Experimental checks every 15 s; updates

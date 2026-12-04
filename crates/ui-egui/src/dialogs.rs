@@ -505,8 +505,9 @@ fn button_row(
         };
         let cancel = DialogButton::new(ButtonRole::Cancel, cancel_label, 84.0);
         let clicked = if d.kind == DialogKind::Command && crate::prefs_ui::is_preferences(fields) {
-            let changed = crate::prefs_ui::preferences_changed(app, fields);
-            dialog_buttons(ui, &[ok, cancel, DialogButton::new(ButtonRole::Apply, tl!("Apply"), 84.0).enabled(changed)])
+            // fork: settings apply as they change (prefs_ui::apply_live), so Preferences has one
+            // Close button instead of OK / Cancel / Apply. Close commits anything still pending.
+            dialog_buttons(ui, &[DialogButton::new(ButtonRole::Default, tl!("Close"), 84.0)])
         } else if crate::mask_trash_prompt::owns(fields) && !crate::mask_trash_prompt::is_vector(fields) {
             // Photoshop: Apply / Cancel / Delete. Delete answers with the choice set.
             let apply = DialogButton::new(ButtonRole::Default, tl!("Apply"), 84.0).enabled(crate::mask_trash_prompt::can_apply(fields));
@@ -798,6 +799,14 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         }
         if apply_requested && outcome.is_none() {
             let _ = crate::prefs_ui::apply(app, d.id);
+        }
+        // fork: Preferences apply every change at once, and Esc or the close box keeps them.
+        if d.kind == DialogKind::Command && crate::prefs_ui::is_preferences(&d.fields) {
+            if outcome.is_none() {
+                crate::prefs_ui::apply_live(app, ctx, d.id);
+            } else {
+                outcome = Some(true);
+            }
         }
         match outcome {
             Some(true) => {
