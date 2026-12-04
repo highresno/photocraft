@@ -16,7 +16,12 @@ use crate::theme::Tokens;
 
 fn white_icons() -> &'static SvgIconSet {
     static MAP: OnceLock<SvgIconSet> = OnceLock::new();
-    MAP.get_or_init(|| SvgIconSet::new(ICONS, SvgStyle { current_color: "#ffffff", stroke_width: Some("1.75") }, "bytes://icons/", "square"))
+    // fork: Tabler glyphs replace the Lucide ones by name (UPSTREAM.md › Tabler icons).
+    static ALL: OnceLock<Vec<(&'static str, &'static [u8])>> = OnceLock::new();
+    let all = ALL.get_or_init(|| {
+        ICONS.iter().map(|&(n, b)| (n, crate::icon_tabler::TABLER.iter().find(|(t, _)| *t == n).map_or(b, |(_, tb)| *tb))).collect()
+    });
+    MAP.get_or_init(|| SvgIconSet::new(all.as_slice(), SvgStyle { current_color: "#ffffff", stroke_width: Some("1.75") }, "bytes://icons/", "square"))
 }
 
 pub fn exists(name: &str) -> bool {

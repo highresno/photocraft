@@ -63,6 +63,25 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Tabler icons (since 2026-12-04)
+- What: the app draws Tabler Icons (MIT) instead of upstream's Lucide icons: 150 of the 196 in
+  `assets/icons/`, including the Threshold adjustment (Tabler `square-half` replaces our own
+  `threshold.svg`). Call sites keep upstream's Lucide names; `icon_tabler.rs` maps a name to the
+  Tabler SVG in `assets/icons/tabler/`, and `icons::white_icons` swaps the bytes when it builds the
+  icon set. Same 24 px grid, round caps, stroke 1.75 as before. 46 stay as they were, because
+  Tabler has nothing close: upstream's own Photoshop glyphs (path ops merge, clip, distribute
+  edges, symmetry, crop overlays diagonal/triangle, marquee row/column, type mask, text warp,
+  vertical align, slice, sampler, gradient, spirit level, font similar/variable) and the
+  Lucide-derived tool variants (pen family, eraser variants, brush replace, history brush, quick
+  selection, magnetic lasso, Patch `lasso-select`, Remove `bandage-sparkle`, painting symmetry).
+- Why: Tabler has far more icons than Lucide and is Magnus's standard in his other apps.
+- Files: `crates/ui-egui/src/icon_tabler.rs` (generated), `assets/icons/tabler/` (SVGs and
+  licence), `scripts/fork/tabler_icons.py` (the name map; rerun to regenerate), `// fork:` lines in
+  `icons.rs` (`white_icons`) and `lib.rs`, a row in `ATTRIBUTION.md`.
+- On sync: nothing to merge by hand. An icon upstream adds keeps its Lucide look until it gets a
+  line in the script's `RENAME` map (or has a Tabler twin of the same name) and the script is
+  rerun. If upstream renames an icon, its old name's line in the map just stops matching.
+
 ### Effect layers (since 2026-12-04)
 - What: Layer › New Adjustment Layer › Adjustment Layer (first in that submenu and in the Layers
   panel's fill/adjustment button; called "Adjustment Layer" in the UI as in After Effects, "effect

@@ -38,6 +38,7 @@ pub mod gpu_status;
 pub mod home_recent_ui;
 pub mod i18n;
 mod icon_data;
+mod icon_tabler; // fork: UPSTREAM.md › Tabler icons
 pub mod icons;
 pub mod jobs_ui;
 pub(crate) mod last_brush;
