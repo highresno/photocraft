@@ -82,17 +82,18 @@ the same commit. Format:
 
 ### One dark theme (since 2026-12-04)
 - What: the app has exactly one look: upstream's **Studio (Dark)** theme (the restyled UI that
-  came with v0.23), lightened a notch (surfaces about +8 to +14 levels, dim text up). No light
+  came with v0.23), lightened to a mid-dark grey (surfaces about +30 levels over upstream's near-black, e.g.
+  panels #36363A; text and icons a bit brighter). No light
   mode, no other dark themes, no theme toggle in the title bar, no Window › Theme menu, no theme
   rows in Preferences › Interface, Darken/Lighten Interface do nothing. Saved theme prefs are
   ignored. Selected states are made visible: the active dock panel tab is bright, underlined in
   the accent colour and joins its panel over a darker strip; selected list rows (layers,
   channels, presets, actions, paths, Preferences sections...) get an accent tint.
-- Why: Magnus only uses this dark theme and sees the others as clutter; the original was a bit too
-  dark, and in it he could not tell which tab or row was selected. **Do not bring back upstream's
+- Why: Magnus only uses this dark theme and sees the others as clutter; the original was too
+  dark (a first small step was still too dark), and in it he could not tell which tab or row was selected. **Do not bring back upstream's
   other themes, light mode or theme pickers, and drop new themes or light-mode work from upstream.**
-  If upstream restyles Studio, take the restyle but keep it about this much lighter than
-  upstream's and keep the selected-state markers.
+  If upstream restyles Studio, take the restyle but keep it at this mid-dark grey, not
+  near-black and keep the selected-state markers.
 - Files: `crates/ui-egui/src/theme.rs` (`FIXED_THEME` and the Studio tokens), and the `// fork:`
   lines in `prefs/prefs_ui/appearance.rs`, `app/prefs.rs`, `panels/title_bar.rs`,
   `menus/items.rs`, `panels/panel_docking.rs`, `panels/layer_row.rs`, `panels/channels_panel.rs`.
