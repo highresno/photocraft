@@ -81,7 +81,8 @@ the same commit. Format:
 - What: the canvas has no scrollbars (and so no frame/gutter along its right and bottom edges),
   and the full-width status bar is gone. Its contents (zoom %, colour mode and depth, size,
   layer count, status messages, background jobs) float in a small pill at the canvas's
-  bottom-left, which collapses to a single info icon (remembered). Fit on Screen is a single
+  bottom-left. It hides itself down to just the zoom % and shows the rest while the pointer is
+  over it (and for 2 s after a new status message). Fit on Screen is a single
   floating icon at the bottom-right. Window > Status Bar still shows/hides both.
 - Why: Magnus navigates with mouse and keyboard only; scrollbars, the frame and the bottom row
   just took usable canvas space.

@@ -2,8 +2,8 @@
 //!
 //! The status bar's contents (zoom field, colour mode and depth, size, layer count, status
 //! messages, background jobs) float in a small pill at the canvas's bottom-left corner, and it
-//! collapses to a single info icon. Fit is a single icon at the bottom-right corner. Neither takes
-//! a row away from the canvas. Window › Status Bar still shows or hides them.
+//! shrinks to just the zoom % by itself, showing the rest while the pointer is over it. Fit is
+//! a single icon at the bottom-right corner. Neither takes a row away from the canvas. Window › Status Bar still shows or hides them.
 
 use egui::{Align2, Color32, CornerRadius, Id, Margin, Rect, RichText, Stroke, vec2};
 
@@ -15,9 +15,8 @@ use crate::{icons, widgets};
 const INSET: f32 = 8.0;
 const CONTROL_H: f32 = 20.0;
 
-fn collapsed_id() -> Id {
-    Id::unique("fork-canvas-info-collapsed")
-}
+/// How long the info stays open after a new status message, in seconds.
+const SHOW_AFTER_CHANGE: f64 = 2.0;
 
 fn frame(t: &Tokens) -> egui::Frame {
     egui::Frame::NONE
@@ -34,11 +33,28 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
     }
     let ctx = ui.ctx().clone();
     let t = Tokens::get(&ctx);
-    let mut collapsed = ctx.data_mut(|d| *d.get_persisted_mut_or(collapsed_id(), false));
     let active = app.session.active_index().filter(|&i| i < app.ui.views.len());
-    let before = collapsed;
+    let area_id = Id::unique("fork-canvas-info");
+    let now = ctx.input(|i| i.time);
+    // All of it while the pointer is over it (or the zoom field is being edited), and for a moment
+    // after a new status message; otherwise only the zoom %.
+    let hovered = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| ctx.memory(|m| m.area_rect(area_id)).is_some_and(|r| r.expand(4.0).contains(p)));
+    let watch = app.ui.status.clone();
+    let watch_id = Id::unique("fork-canvas-info-watch");
+    let (last, mut until) = ctx.data_mut(|d| d.get_temp::<(String, f64)>(watch_id)).unwrap_or((watch.clone(), 0.0));
+    if last != watch {
+        until = now + SHOW_AFTER_CHANGE;
+    }
+    ctx.data_mut(|d| d.insert_temp(watch_id, (watch, until)));
+    let focus_id = Id::unique("fork-canvas-info-focus");
+    let editing = ctx.data(|d| d.get_temp::<bool>(focus_id)).unwrap_or(false);
+    let collapsed = !(hovered || editing || now < until);
+    if now < until {
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64((until - now).max(0.0)));
+    }
+    let mut field_focus = false;
 
-    egui::Area::new(Id::unique("fork-canvas-info"))
+    egui::Area::new(area_id)
         .pivot(Align2::LEFT_BOTTOM)
         .fixed_pos(rect.left_bottom() + vec2(INSET, -INSET))
         .constrain_to(rect)
@@ -46,19 +62,6 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
             frame(&t).show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    if collapsed {
-                        if icons::button(ui, "info", CONTROL_H, false, "Show document info").clicked() {
-                            collapsed = false;
-                        }
-                        // Background work stays visible while collapsed.
-                        if app.session.has_jobs() {
-                            crate::jobs_ui::status_progress(app, ui);
-                        }
-                        return;
-                    }
-                    if icons::button(ui, "chevron-left", CONTROL_H, false, "Hide document info").clicked() {
-                        collapsed = true;
-                    }
                     if let Some(i) = active
                         && let Some(st) = app.session.active()
                     {
@@ -73,9 +76,17 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
                             vec2(64.0, CONTROL_H),
                         )
                         .accessible_name(tl!("Zoom"));
+                        field_focus = field.has_focus();
                         if field.changed() {
                             let animated = app.session.prefs().general.animated_zoom;
                             crate::zoom_levels::set_from_field(&mut app.ui.views[i], field.dragged() || field.drag_started(), pct, animated);
+                        }
+                        if collapsed {
+                            // Only the zoom (and background work) until the pointer comes over it.
+                            if app.session.has_jobs() {
+                                crate::jobs_ui::status_progress(app, ui);
+                            }
+                            return;
                         }
                         let dim = |s: String| RichText::new(s).color(t.text_dim).size(12.0);
                         widgets::vline(ui, 14.0);
@@ -98,9 +109,7 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
                 });
             });
         });
-    if collapsed != before {
-        ctx.data_mut(|d| d.insert_persisted(collapsed_id(), collapsed));
-    }
+    ctx.data_mut(|d| d.insert_temp(focus_id, field_focus));
 
     let Some(i) = active else { return };
     egui::Area::new(Id::unique("fork-canvas-fit"))
