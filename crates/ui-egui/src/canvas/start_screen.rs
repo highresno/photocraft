@@ -221,6 +221,10 @@ fn render_start_content(app: &mut PhotocraftApp, ui: &mut egui::Ui, recent: &[St
 
     ui.add_space(24.0);
 
+    // fork: Magnus's New Document presets, one click to create.
+    crate::new_doc_ui::home_presets(app, ui, content_w);
+    ui.add_space(32.0);
+
     if recent.is_empty() {
         render_first_run_content(app, ui, content_w);
     } else {

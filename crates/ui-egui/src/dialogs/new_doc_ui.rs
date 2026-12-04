@@ -555,15 +555,34 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
             recent => recent,
         })
         .collect();
+    // fork: opens on Clipboard when an image is copied (`set_clipboard`), else on Last used.
+    if !f.contains_key("__forkPicked") {
+        f.insert("__forkPicked".into(), json!(true));
+        if clipboard_preset(f).is_none() {
+            if let Some(last) = app.session.presets.recent_documents.first() {
+                apply_settings(f, last);
+            }
+        }
+    }
     let chosen = get_s(f, "__preset", "");
-    ui.vertical(|ui| {
-        // Preset cards, two to a row.
+    // fork: cards on the left, two by two, as tall as the Preset Details column beside them
+    // (measured last frame).
+    const GAP: f32 = 16.0;
+    let details_h_id = ui.scope_id().with("nd-details-height");
+    let details_h = ui.ctx().data(|d| d.get_temp::<f32>(details_h_id)).unwrap_or(560.0).clamp(300.0, 900.0);
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
         ui.vertical(|ui| {
-            let card = vec2(((ui.available_width() - 8.0) / 2.0).floor().max(140.0), 112.0);
+            ui.set_width(560.0);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let card = vec2((560.0 - GAP) / 2.0, ((details_h - GAP) / 2.0).floor());
             {
-                for row in presets.chunks(2) {
+                for (i, row) in presets.chunks(2).enumerate() {
+                    if i > 0 {
+                        ui.add_space(GAP);
+                    }
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
+                        ui.spacing_mut().item_spacing.x = GAP;
                         for c in row {
                             let (r, resp) = ui.allocate_exact_size(card, Sense::click());
                             let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -586,14 +605,15 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                             if on {
                                 ui.painter().rect_stroke(r, t.radius, Stroke::new(1.5, t.accent), StrokeKind::Inside);
                             }
-                            page_icon(ui, Rect::from_center_size(pos2(r.center().x, r.top() + 34.0), vec2(40.0, 40.0)), w, h, &t);
+                            let mid = r.center().y;
+                            page_icon(ui, Rect::from_center_size(pos2(r.center().x, mid - 30.0), vec2(40.0, 40.0)), w, h, &t);
                             // fork: the last document created is "Last used", whatever its size.
                             let shown_title = if matches!(c, Card::Recent(_)) { tl!("Last used") } else { tl!(c.title()) };
                             let title = card_title(ui.painter(), shown_title, card.x - 12.0, t.text);
                             let elided = title.elided;
-                            ui.painter().galley(pos2(r.center().x, r.top() + 70.0 - title.size().y / 2.0), title, t.text);
+                            ui.painter().galley(pos2(r.center().x, mid + 18.0 - title.size().y / 2.0), title, t.text);
                             let size = c.size_line(&units, f);
-                            ui.painter().text(pos2(r.center().x, r.top() + 97.0), Align2::CENTER_CENTER, &size, egui::FontId::proportional(10.5), t.text_faint);
+                            ui.painter().text(pos2(r.center().x, mid + 44.0), Align2::CENTER_CENTER, &size, egui::FontId::proportional(11.0), t.text_faint);
                             let resp = match c {
                                 // A recent document's tooltip names everything it restores.
                                 Card::Recent(s) => {
@@ -619,219 +639,273 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                             }
                         }
                     });
-                    ui.add_space(8.0);
                 }
             }
         });
-        ui.add_space(2.0);
-        // fork: Preset Details folds away, closed each time the dialog opens.
-        let open = f.get("__detailsOpen").and_then(Value::as_bool).unwrap_or(false);
-        let details = egui::CollapsingHeader::new(RichText::new(tl!("Preset Details")).size(12.0).color(t.text_dim))
-            .id_salt("nd-details")
-            .open(Some(open))
-            .show(ui, |ui| {
-                // Keep the canonical English default in state; only the TextEdit shows a translation.
-                let raw = get_s(f, "name", "Untitled-1");
-                let mut name = if raw == "Untitled-1" { tl!("Untitled-1").to_string() } else { raw };
-                let r = ui.add(egui::TextEdit::singleline(&mut name).desired_width(250.0).font(egui::FontId::proportional(15.0))).accessible_name(tl!("Name"));
-                if r.changed() {
-                    f.insert("name".into(), json!(name));
-                }
-                crate::field_tab::register(ui.ctx(), r.id);
-                // Photoshop opens the dialog with the name selected, so typing replaces it and Tab goes
-                // straight on to Width. (`__focused` marks that this instance has had its turn.)
-                if !f.contains_key("__focused") {
-                    f.insert("__focused".into(), json!(true));
-                    crate::field_tab::focus(ui.ctx(), r.id);
-                }
-                if r.gained_focus() {
-                    crate::field_tab::select_all(ui.ctx(), r.id, &name);
-                }
-                ui.add_space(8.0);
-                let ppi = get_f(f, "resolution", 72.0);
-                let mut unit = get_s(f, "__unit", "px");
-                // A typed unit (`210mm` while in pixels) converts at the new document's resolution.
-                let units = widgets::FieldUnits { unit: widgets::unit_of_key(&unit), dpi: f64::from(ppi), ppi: 72.0 };
-                small_label(ui, tl!("Width"));
-                ui.horizontal(|ui| {
-                    let mut w = shown_size(f, "width", 1920.0, &unit, ppi);
-                    if widgets::value_field_units(ui, &mut w, 0.0..=300_000.0, 110.0, widgets::unit_decimals(&unit), units)
-                        .accessible_name(tl!("Width"))
-                        .changed()
-                    {
-                        set_size(f, "width", w, &unit, ppi);
-                    }
-                    let opts: Vec<(String, &str)> = UNITS.iter().map(|u| (u.0.to_string(), u.1)).collect();
-                    if widgets::dropdown(ui, "nd-unit", tl!("Units"), &mut unit, &opts, 120.0) {
-                        f.insert("__unit".into(), json!(unit));
-                        f.remove("__savedPreset");
-                    }
-                });
-                small_label(ui, tl!("Height"));
-                ui.horizontal(|ui| {
-                    let mut h = shown_size(f, "height", 1080.0, &unit, ppi);
-                    if widgets::value_field_units(ui, &mut h, 0.0..=300_000.0, 110.0, widgets::unit_decimals(&unit), units)
-                        .accessible_name(tl!("Height"))
-                        .changed()
-                    {
-                        set_size(f, "height", h, &unit, ppi);
-                    }
-                    ui.add_space(6.0);
-                    // Page orientation (≠ Type › Orientation → Hướng chữ).
-                    small_label(ui, crate::i18n::tr_ctx(crate::i18n::current(), "document", "Orientation"));
-                    let (w, h) = (get_f(f, "width", 1920.0), get_f(f, "height", 1080.0));
-                    for (icon, portrait) in [("rectangle-vertical", true), ("rectangle-horizontal", false)] {
-                        // Tooltip strings are looked up via `icons::button` → `tl!`; enum/state is aspect swap only.
-                        if icons::button(ui, icon, 24.0, (h > w) == portrait, if portrait { "Portrait" } else { "Landscape" }).clicked() {
-                            // The pick also turns the presets (`oriented`), even when the size already has it.
-                            f.insert("__orientation".into(), json!(if portrait { "portrait" } else { "landscape" }));
-                            if (h > w) != portrait {
-                                swap_size(f);
-                            }
-                        }
-                    }
-                });
-                // Under Orientation, as in Photoshop: the document starts as one artboard (#9086).
-                let mut artboard = f.get("artboard").and_then(Value::as_bool).unwrap_or(false);
-                if widgets::checkbox(ui, &mut artboard, tl!("Artboards")).changed() {
-                    f.insert("artboard".into(), json!(artboard));
-                }
-                ui.add_space(4.0);
-                small_label(ui, tl!("Resolution"));
-                ui.horizontal(|ui| {
-                    let per_cm = get_s(f, "__resUnit", "in") == "cm";
-                    let mut r = if per_cm { ppi / 2.54 } else { ppi };
-                    if widgets::value_field(ui, &mut r, 1.0..=30_000.0, "", 110.0).accessible_name(tl!("Resolution")).changed() {
-                        set_resolution(f, if per_cm { r * 2.54 } else { r });
-                    }
-                    let mut ru = get_s(f, "__resUnit", "in");
-                    if widgets::dropdown(
-                        ui,
-                        "nd-resunit",
-                        tl!("Resolution"),
-                        &mut ru,
-                        &[("in".to_string(), tl!("Pixels/Inch")), ("cm".to_string(), tl!("Pixels/Centimeter"))],
-                        120.0,
-                    ) {
-                        f.insert("__resUnit".into(), json!(ru));
-                        f.remove("__savedPreset");
-                    }
-                });
-                ui.add_space(4.0);
-                small_label(ui, tl!("Color Mode"));
-                ui.horizontal(|ui| {
-                    let mut mode = get_s(f, "mode", "rgb");
-                    if widgets::dropdown(
-                        ui,
-                        "nd-mode",
-                        tl!("Color Mode"),
-                        &mut mode,
-                        &[
-                            ("gray".to_string(), tl!("Grayscale")),
-                            ("rgb".to_string(), tl!("RGB Color")),
-                            ("cmyk".to_string(), tl!("CMYK Color")),
-                            ("lab".to_string(), tl!("Lab Color")),
-                        ],
-                        110.0,
-                    ) {
-                        f.insert("mode".into(), json!(mode));
-                        // A profile of the old mode's colour space doesn't suit the new one.
-                        f.remove("profile");
-                        f.remove("__savedPreset");
-                    }
-                    let mut depth = f.get("depth").and_then(Value::as_u64).unwrap_or(8);
-                    let depth_options: Vec<(u64, &str, &str)> = DEPTH_OPTIONS.iter().map(|(bits, label, tooltip)| (*bits, *label, *tooltip)).collect();
-                    if widgets::dropdown_with_tooltips(ui, "nd-depth", tl!("Depth"), &mut depth, &depth_options, 120.0) {
-                        f.insert("depth".into(), json!(depth));
-                        f.remove("__savedPreset");
-                    }
-                });
-                ui.add_space(4.0);
-                // Photoshop's Advanced Options › Color Profile (#321): the working space by default,
-                // or another profile of the mode's colour space, built in or installed in the system.
-                small_label(ui, tl!("Color Profile"));
+        ui.add_space(24.0);
+        // Right: Preset Details, always shown in full.
+        ui.vertical(|ui| {
+            ui.set_width(270.0);
+            ui.spacing_mut().item_spacing = egui::vec2(8.0, 4.0);
+            let top = ui.min_rect().top();
+            ui.label(RichText::new(tl!("PRESET DETAILS")).size(11.0).color(t.text_faint));
+            ui.add_space(4.0);
+            // Keep the canonical English default in state; only the TextEdit shows a translation.
+            let raw = get_s(f, "name", "Untitled-1");
+            let mut name = if raw == "Untitled-1" { tl!("Untitled-1").to_string() } else { raw };
+            let r = ui.add(egui::TextEdit::singleline(&mut name).desired_width(250.0).font(egui::FontId::proportional(15.0))).accessible_name(tl!("Name"));
+            if r.changed() {
+                f.insert("name".into(), json!(name));
+            }
+            crate::field_tab::register(ui.ctx(), r.id);
+            // Photoshop opens the dialog with the name selected, so typing replaces it and Tab goes
+            // straight on to Width. (`__focused` marks that this instance has had its turn.)
+            if !f.contains_key("__focused") {
+                f.insert("__focused".into(), json!(true));
+                crate::field_tab::focus(ui.ctx(), r.id);
+            }
+            if r.gained_focus() {
+                crate::field_tab::select_all(ui.ctx(), r.id, &name);
+            }
+            ui.add_space(8.0);
+            let ppi = get_f(f, "resolution", 72.0);
+            let mut unit = get_s(f, "__unit", "px");
+            // A typed unit (`210mm` while in pixels) converts at the new document's resolution.
+            let units = widgets::FieldUnits { unit: widgets::unit_of_key(&unit), dpi: f64::from(ppi), ppi: 72.0 };
+            small_label(ui, tl!("Width"));
+            ui.horizontal(|ui| {
+                let mut w = shown_size(f, "width", 1920.0, &unit, ppi);
+                if widgets::value_field_units(ui, &mut w, 0.0..=300_000.0, 110.0, widgets::unit_decimals(&unit), units).accessible_name(tl!("Width")).changed()
                 {
-                    let mode = get_s(f, "mode", "rgb");
-                    let space = color_mode_of(&mode).map(photocraft_engine::color_cmds::mode_space);
-                    let working = color_mode_of(&mode).map(|m| app.session.color.working(m).description.clone()).unwrap_or_default();
-                    let installed = photocraft_engine::installed_profiles::installed();
-                    let opts = profile_options(space, &working, &installed);
-                    let mut profile = get_s(f, "profile", "working");
-                    if !opts.iter().any(|(v, _)| *v == profile) {
-                        // Not a profile of this mode (or no longer installed): Create must not send it.
-                        profile = "working".into();
-                        f.remove("profile");
-                    }
-                    let shown: Vec<(String, &str)> = opts.iter().map(|(v, l)| (v.clone(), l.as_str())).collect();
-                    if widgets::dropdown(ui, "nd-profile", tl!("Color Profile"), &mut profile, &shown, 240.0) {
-                        if profile == "working" {
-                            f.remove("profile");
-                        } else {
-                            f.insert("profile".into(), json!(profile));
-                        }
-                        f.remove("__savedPreset");
-                    }
+                    set_size(f, "width", w, &unit, ppi);
                 }
-                ui.add_space(4.0);
-                small_label(ui, tl!("Background Contents"));
-                // A custom colour is kept as its "#rrggbb", which `file.new` takes as is (#4789).
-                let current = get_s(f, "background", "white");
-                let mut bg = if crate::color_picker_ui::parse_hex(&current).is_some() { CUSTOM.to_string() } else { current.clone() };
-                let opts = [
-                    ("white".to_string(), tl!("White")),
-                    ("black".to_string(), tl!("Black")),
-                    ("backgroundColor".to_string(), tl!("Background Color")),
-                    ("transparent".to_string(), tl!("Transparent")),
-                    (CUSTOM.to_string(), tl!("Custom…")),
-                ];
-                let shown = background_rgb(app, f);
-                let mut pick = false;
-                ui.horizontal(|ui| {
-                    if widgets::dropdown(ui, "nd-bg", tl!("Background"), &mut bg, &opts, 240.0 - SWATCH - 6.0) {
-                        if bg == CUSTOM {
-                            // Custom… opens the Color Picker on the colour shown so far.
-                            pick = true;
-                        } else {
-                            f.insert("background".into(), json!(bg));
-                        }
-                        f.remove("__savedPreset");
-                        // A fresh choice of Background Color uses today's toolbox colour. Selecting a
-                        // saved preset instead restores the colour captured when it was saved.
-                        f.remove("backgroundColor");
-                    }
-                    // Photoshop's swatch beside the menu: the colour the canvas starts with; a click
-                    // opens the Color Picker, as Custom… does.
-                    let (r, resp) = ui.allocate_exact_size(vec2(SWATCH, SWATCH), Sense::click());
-                    match shown {
-                        Some(c) => {
-                            ui.painter().rect_filled(
-                                r,
-                                2.0,
-                                egui::Color32::from_rgb((c[0] * 255.0).round() as u8, (c[1] * 255.0).round() as u8, (c[2] * 255.0).round() as u8),
-                            );
-                        }
-                        None => widgets::checker(ui.painter(), r, 4.0),
-                    }
-                    ui.painter().rect_stroke(r, 2.0, Stroke::new(1.0, Tokens::get(ui.ctx()).field_border), StrokeKind::Inside);
-                    let resp = resp.on_hover_text(tl!("Custom background color")).on_hover_cursor(egui::CursorIcon::PointingHand);
-                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Custom background color")));
-                    if resp.clicked() {
-                        pick = true;
-                        f.remove("__savedPreset");
-                    }
-                });
-                if pick {
-                    let start = shown.unwrap_or([1.0; 3]);
-                    f.insert("background".into(), json!(crate::color_picker_ui::hex(start)));
-                    f.remove("backgroundColor");
-                    crate::color_picker_ui::request_field(f, "background", &crate::color_picker_ui::title_for(tl!("Background Contents")));
+                let opts: Vec<(String, &str)> = UNITS.iter().map(|u| (u.0.to_string(), u.1)).collect();
+                if widgets::dropdown(ui, "nd-unit", tl!("Units"), &mut unit, &opts, 120.0) {
+                    f.insert("__unit".into(), json!(unit));
+                    f.remove("__savedPreset");
                 }
             });
-        if details.header_response.clicked() {
-            f.insert("__detailsOpen".into(), json!(!open));
-        }
+            small_label(ui, tl!("Height"));
+            ui.horizontal(|ui| {
+                let mut h = shown_size(f, "height", 1080.0, &unit, ppi);
+                if widgets::value_field_units(ui, &mut h, 0.0..=300_000.0, 110.0, widgets::unit_decimals(&unit), units).accessible_name(tl!("Height")).changed()
+                {
+                    set_size(f, "height", h, &unit, ppi);
+                }
+                ui.add_space(6.0);
+                // Page orientation (≠ Type › Orientation → Hướng chữ).
+                small_label(ui, crate::i18n::tr_ctx(crate::i18n::current(), "document", "Orientation"));
+                let (w, h) = (get_f(f, "width", 1920.0), get_f(f, "height", 1080.0));
+                for (icon, portrait) in [("rectangle-vertical", true), ("rectangle-horizontal", false)] {
+                    // Tooltip strings are looked up via `icons::button` → `tl!`; enum/state is aspect swap only.
+                    if icons::button(ui, icon, 24.0, (h > w) == portrait, if portrait { "Portrait" } else { "Landscape" }).clicked() {
+                        // The pick also turns the presets (`oriented`), even when the size already has it.
+                        f.insert("__orientation".into(), json!(if portrait { "portrait" } else { "landscape" }));
+                        if (h > w) != portrait {
+                            swap_size(f);
+                        }
+                    }
+                }
+            });
+            // Under Orientation, as in Photoshop: the document starts as one artboard (#9086).
+            let mut artboard = f.get("artboard").and_then(Value::as_bool).unwrap_or(false);
+            if widgets::checkbox(ui, &mut artboard, tl!("Artboards")).changed() {
+                f.insert("artboard".into(), json!(artboard));
+            }
+            ui.add_space(4.0);
+            small_label(ui, tl!("Resolution"));
+            ui.horizontal(|ui| {
+                let per_cm = get_s(f, "__resUnit", "in") == "cm";
+                let mut r = if per_cm { ppi / 2.54 } else { ppi };
+                if widgets::value_field(ui, &mut r, 1.0..=30_000.0, "", 110.0).accessible_name(tl!("Resolution")).changed() {
+                    set_resolution(f, if per_cm { r * 2.54 } else { r });
+                }
+                let mut ru = get_s(f, "__resUnit", "in");
+                if widgets::dropdown(
+                    ui,
+                    "nd-resunit",
+                    tl!("Resolution"),
+                    &mut ru,
+                    &[("in".to_string(), tl!("Pixels/Inch")), ("cm".to_string(), tl!("Pixels/Centimeter"))],
+                    120.0,
+                ) {
+                    f.insert("__resUnit".into(), json!(ru));
+                    f.remove("__savedPreset");
+                }
+            });
+            ui.add_space(4.0);
+            small_label(ui, tl!("Color Mode"));
+            ui.horizontal(|ui| {
+                let mut mode = get_s(f, "mode", "rgb");
+                if widgets::dropdown(
+                    ui,
+                    "nd-mode",
+                    tl!("Color Mode"),
+                    &mut mode,
+                    &[
+                        ("gray".to_string(), tl!("Grayscale")),
+                        ("rgb".to_string(), tl!("RGB Color")),
+                        ("cmyk".to_string(), tl!("CMYK Color")),
+                        ("lab".to_string(), tl!("Lab Color")),
+                    ],
+                    110.0,
+                ) {
+                    f.insert("mode".into(), json!(mode));
+                    // A profile of the old mode's colour space doesn't suit the new one.
+                    f.remove("profile");
+                    f.remove("__savedPreset");
+                }
+                let mut depth = f.get("depth").and_then(Value::as_u64).unwrap_or(8);
+                let depth_options: Vec<(u64, &str, &str)> = DEPTH_OPTIONS.iter().map(|(bits, label, tooltip)| (*bits, *label, *tooltip)).collect();
+                if widgets::dropdown_with_tooltips(ui, "nd-depth", tl!("Depth"), &mut depth, &depth_options, 120.0) {
+                    f.insert("depth".into(), json!(depth));
+                    f.remove("__savedPreset");
+                }
+            });
+            ui.add_space(4.0);
+            // Photoshop's Advanced Options › Color Profile (#321): the working space by default,
+            // or another profile of the mode's colour space, built in or installed in the system.
+            small_label(ui, tl!("Color Profile"));
+            {
+                let mode = get_s(f, "mode", "rgb");
+                let space = color_mode_of(&mode).map(photocraft_engine::color_cmds::mode_space);
+                let working = color_mode_of(&mode).map(|m| app.session.color.working(m).description.clone()).unwrap_or_default();
+                let installed = photocraft_engine::installed_profiles::installed();
+                let opts = profile_options(space, &working, &installed);
+                let mut profile = get_s(f, "profile", "working");
+                if !opts.iter().any(|(v, _)| *v == profile) {
+                    // Not a profile of this mode (or no longer installed): Create must not send it.
+                    profile = "working".into();
+                    f.remove("profile");
+                }
+                let shown: Vec<(String, &str)> = opts.iter().map(|(v, l)| (v.clone(), l.as_str())).collect();
+                if widgets::dropdown(ui, "nd-profile", tl!("Color Profile"), &mut profile, &shown, 240.0) {
+                    if profile == "working" {
+                        f.remove("profile");
+                    } else {
+                        f.insert("profile".into(), json!(profile));
+                    }
+                    f.remove("__savedPreset");
+                }
+            }
+            ui.add_space(4.0);
+            small_label(ui, tl!("Background Contents"));
+            // A custom colour is kept as its "#rrggbb", which `file.new` takes as is (#4789).
+            let current = get_s(f, "background", "white");
+            let mut bg = if crate::color_picker_ui::parse_hex(&current).is_some() { CUSTOM.to_string() } else { current.clone() };
+            let opts = [
+                ("white".to_string(), tl!("White")),
+                ("black".to_string(), tl!("Black")),
+                ("backgroundColor".to_string(), tl!("Background Color")),
+                ("transparent".to_string(), tl!("Transparent")),
+                (CUSTOM.to_string(), tl!("Custom…")),
+            ];
+            let shown = background_rgb(app, f);
+            let mut pick = false;
+            ui.horizontal(|ui| {
+                if widgets::dropdown(ui, "nd-bg", tl!("Background"), &mut bg, &opts, 240.0 - SWATCH - 6.0) {
+                    if bg == CUSTOM {
+                        // Custom… opens the Color Picker on the colour shown so far.
+                        pick = true;
+                    } else {
+                        f.insert("background".into(), json!(bg));
+                    }
+                    f.remove("__savedPreset");
+                    // A fresh choice of Background Color uses today's toolbox colour. Selecting a
+                    // saved preset instead restores the colour captured when it was saved.
+                    f.remove("backgroundColor");
+                }
+                // Photoshop's swatch beside the menu: the colour the canvas starts with; a click
+                // opens the Color Picker, as Custom… does.
+                let (r, resp) = ui.allocate_exact_size(vec2(SWATCH, SWATCH), Sense::click());
+                match shown {
+                    Some(c) => {
+                        ui.painter().rect_filled(
+                            r,
+                            2.0,
+                            egui::Color32::from_rgb((c[0] * 255.0).round() as u8, (c[1] * 255.0).round() as u8, (c[2] * 255.0).round() as u8),
+                        );
+                    }
+                    None => widgets::checker(ui.painter(), r, 4.0),
+                }
+                ui.painter().rect_stroke(r, 2.0, Stroke::new(1.0, Tokens::get(ui.ctx()).field_border), StrokeKind::Inside);
+                let resp = resp.on_hover_text(tl!("Custom background color")).on_hover_cursor(egui::CursorIcon::PointingHand);
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Custom background color")));
+                if resp.clicked() {
+                    pick = true;
+                    f.remove("__savedPreset");
+                }
+            });
+            if pick {
+                let start = shown.unwrap_or([1.0; 3]);
+                f.insert("background".into(), json!(crate::color_picker_ui::hex(start)));
+                f.remove("backgroundColor");
+                crate::color_picker_ui::request_field(f, "background", &crate::color_picker_ui::title_for(tl!("Background Contents")));
+            }
+            let h = ui.min_rect().bottom() - top;
+            if (h - details_h).abs() > 0.5 {
+                ui.ctx().data_mut(|d| d.insert_temp(details_h_id, h));
+                ui.ctx().request_repaint();
+            }
+        });
     });
     create
+}
+
+/// fork: the New Document presets ([`FORK_PRESETS`], Clipboard, Last used) as a row of cards on
+/// the Home screen. One click creates the document with the dialog's remembered settings.
+pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f32) {
+    let t = Tokens::get(ui.ctx());
+    let units = app.session.prefs().units_and_rulers.clone();
+    // The clipboard the app already holds (reading the OS clipboard every frame is too slow).
+    let mut base = crate::state::UiState::new_document_fields();
+    if let Some(c) = app.session.clipboard.as_ref().filter(|c| !c.bounds.is_empty()) {
+        set_clipboard(&mut base, c.bounds.width(), c.bounds.height());
+    }
+    let cards = fork_cards(&base, &app.session.presets.recent_documents);
+    ui.label(RichText::new(tl!("NEW DOCUMENT")).size(11.0).color(t.text_faint));
+    ui.add_space(8.0);
+    const GAP: f32 = 16.0;
+    let card = vec2(((width - 3.0 * GAP) / 4.0).clamp(140.0, 240.0), 150.0);
+    let mut picked: Option<usize> = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(GAP, GAP);
+        for (i, c) in cards.iter().enumerate() {
+            let (r, resp) = ui.allocate_exact_size(card, Sense::click());
+            let (w, h, _) = c.size(&units);
+            let title = if matches!(c, Card::Recent(_)) { tl!("Last used") } else { tl!(c.title()) };
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
+            let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+            ui.painter().rect_filled(r, t.radius, if resp.hovered() { t.hover } else { t.field });
+            let mid = r.center().y;
+            page_icon(ui, Rect::from_center_size(pos2(r.center().x, mid - 28.0), vec2(40.0, 40.0)), w, h, &t);
+            let galley = card_title(ui.painter(), title, card.x - 12.0, t.text);
+            ui.painter().galley(pos2(r.center().x, mid + 16.0 - galley.size().y / 2.0), galley, t.text);
+            let size = c.size_line(&units, &base);
+            ui.painter().text(pos2(r.center().x, mid + 42.0), Align2::CENTER_CENTER, &size, egui::FontId::proportional(11.0), t.text_faint);
+            if resp.clicked() {
+                picked = Some(i);
+            }
+        }
+    });
+    let Some(card) = picked.and_then(|i| cards.get(i)) else { return };
+    let mut f = app.new_document_fields();
+    match card {
+        Card::Builtin(p) => apply_preset(&mut f, p, &units),
+        Card::Recent(settings) => apply_settings(&mut f, settings),
+    }
+    // As the dialog's Create does (`dialogs.rs`).
+    let r = app.run("file.new", command_params(&f));
+    if let Some(i) = app.session.active_index() {
+        if let Some(v) = app.ui.views.get_mut(i) {
+            v.fit_pending = true;
+        }
+    }
+    if r.is_ok() {
+        crate::remember_new_document(app, &f);
+        let _ = app.run("document.recent.add", json!({"settings": document_settings(&f)}));
+        app.ui.chrome.home = None;
+    }
 }
 
 #[cfg(test)]
