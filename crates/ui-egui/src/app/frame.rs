@@ -310,9 +310,8 @@ impl PhotocraftApp {
             // Its Fill help modal is gone with the bar: do not let a stale flag hold the crop's keys.
             panels::options_bar::close_fill_help(ui.ctx());
         }
-        if chrome && self.ui.panels.status_bar && !home {
-            panels::status_bar(self, ui);
-        }
+        // fork: no status bar row; its contents float over the canvas (canvas/canvas_overlay.rs).
+        // (was: `if chrome && self.ui.panels.status_bar && !home { panels::status_bar(self, ui); }`)
         let toolbar_shown = ((chrome && self.ui.panels.toolbar) || tabbed_in) && !home;
         // craft-ui's layout holds the canvas as its protected `canvas` panel.
         let docking = ((chrome && self.ui.panels.dock) || tabbed_in) && !home;

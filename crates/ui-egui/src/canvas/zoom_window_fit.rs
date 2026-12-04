@@ -281,8 +281,9 @@ mod tests {
         assert_eq!(frame(&app, ViewportClass::Immediate, &at(2.0)), None);
         app.run("prefs.set", json!({"path": "general.zoomResizesWindows", "value": true})).unwrap();
         // The scrollbars are drawn over the canvas: the window makes room for them.
-        assert!(app.ui.view.shows_scrollbars());
-        let bars = Vec2::splat(crate::scrollbars::THICKNESS);
+        // fork: no canvas scrollbars, so no room is made for them.
+        assert!(!app.ui.view.shows_scrollbars());
+        let bars = Vec2::ZERO;
         assert_eq!(frame(&app, ViewportClass::Immediate, &at(1.0)), Some(vec2(400.0, 300.0) + bars));
         // Drawn inside the main window, a resize command would resize the main window: skipped.
         assert_eq!(frame(&app, ViewportClass::EmbeddedWindow, &at(2.0)), None);

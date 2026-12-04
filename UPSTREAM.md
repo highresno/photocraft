@@ -77,6 +77,21 @@ the same commit. Format:
   single Close; if upstream adds its own live-apply, prefer theirs and drop ours. Upstream tests
   that click OK / Apply / Cancel on Preferences may need adjusting.
 
+### Canvas fills the window: no scrollbars, floating info (since 2026-12-04)
+- What: the canvas has no scrollbars (and so no frame/gutter along its right and bottom edges),
+  and the full-width status bar is gone. Its contents (zoom %, colour mode and depth, size,
+  layer count, status messages, background jobs) float in a small pill at the canvas's
+  bottom-left, which collapses to a single info icon (remembered). Fit on Screen is a single
+  floating icon at the bottom-right. Window > Status Bar still shows/hides both.
+- Why: Magnus navigates with mouse and keyboard only; scrollbars, the frame and the bottom row
+  just took usable canvas space.
+- Files: `crates/ui-egui/src/canvas/canvas_overlay.rs` (new), `// fork:` lines in
+  `canvas.rs` (mod), `canvas/tabs.rs` (calls the overlay), `app/frame.rs` (status bar not drawn),
+  `menus/view_cmds.rs` (`shows_scrollbars` returns false); tests adjusted in
+  `canvas/zoom_window_fit.rs` and `tools/crop_ui/tests.rs` (scrollbar drag test ignored).
+- On sync: keep scrollbars off and the status bar row hidden. If upstream adds new status bar
+  content in `panels/status_bar.rs` / `chrome_ui.rs::status_bar_pro`, add it to the overlay.
+
 ### Own update system (since 2026-12-04)
 - What: the round update button left of the theme toggle with the Updates popover; Stable
   (`main`) and Experimental (`experimental`) channels; Experimental checks every 15 s; updates
