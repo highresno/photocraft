@@ -25,9 +25,7 @@ impl Default for Runtime {
             startup_checked: false,
             notified_version: None,
             #[cfg(not(target_arch = "wasm32"))]
-            // fork: Check for Updates asks our own channels (fork_updates), not the built-in check.
-            updater: craft_update::updater::Updater::new(&crate::UPDATE_APP, photocraft_engine::build_info::VERSION)
-                .with_source(std::sync::Arc::new(|| crate::fork_updates::check(photocraft_engine::build_info::VERSION))),
+            updater: craft_update::updater::Updater::new(&crate::UPDATE_APP, photocraft_engine::build_info::VERSION),
             #[cfg(not(target_arch = "wasm32"))]
             last_update: craft_update::updater::Status::Idle,
             #[cfg(not(target_arch = "wasm32"))]
@@ -39,10 +37,6 @@ impl Default for Runtime {
 /// The release the engine found, as `craft-update` knows it.
 #[cfg(not(target_arch = "wasm32"))]
 fn release_of(found: &photocraft_engine::updates_cmds::Release) -> craft_update::Release {
-    // fork: the full release (assets, notes) when our check found it, so experimental installs too.
-    if let Some(full) = crate::fork_updates::found(&found.version) {
-        return full;
-    }
     craft_update::Release {
         tag: format!("v{}", found.version),
         version: craft_update::parse_version(&found.version),
@@ -53,6 +47,11 @@ fn release_of(found: &photocraft_engine::updates_cmds::Release) -> craft_update:
 }
 
 pub(crate) fn check(app: &mut PhotocraftApp, _ctx: &egui::Context, params: Value) -> Result<Value, String> {
+    // fork: Help ▸ Check for Updates opens our update popover (FORK.md).
+    #[cfg(not(target_arch = "wasm32"))]
+    if crate::hr_update::open_and_check(app, _ctx) {
+        return Ok(serde_json::json!({"status": "checking"}));
+    }
     let before = app.session.updates.status.clone();
     let result = app.run("help.checkForUpdates", params);
     // A check that fails to start still shows its failure and Check Again; the command error
@@ -157,7 +156,6 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         crate::links::open(app, ctx, &url);
     }
     if app.updates_rt.updater.prompt_open() {
-        show_notes(app, ctx); // fork
         return;
     }
     let status = shown_status(app);
@@ -174,26 +172,6 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         }
         craft_update::CheckResultResponse::RestartToUpdate => app.updates_rt.updater.restart_to_update(),
     }
-}
-
-/// fork: the offered release's notes, beside the update prompt, so they are read before installing.
-#[cfg(not(target_arch = "wasm32"))]
-fn show_notes(app: &PhotocraftApp, ctx: &egui::Context) {
-    let Status::Available { release } = &app.session.updates.status else { return };
-    let Some(full) = crate::fork_updates::found(&release.version) else { return };
-    let notes = if full.notes.trim().is_empty() { "(No release notes.)" } else { full.notes.as_str() };
-    let title = format!("{} {} ({})", tl!("Release Notes"), full.version_label(), crate::fork_updates::Channel::current().name());
-    egui::Window::new(title)
-        .id(egui::Id::unique("fork-release-notes"))
-        .default_width(420.0)
-        .default_height(360.0)
-        .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-16.0, 48.0))
-        .collapsible(false)
-        .show(ctx, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.label(notes);
-            });
-        });
 }
 
 /// What the open result window shows: the updater's answer to a manual check (an update installing

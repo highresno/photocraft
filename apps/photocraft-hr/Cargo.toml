@@ -1,0 +1,12 @@
+[package]
+name = "photocraft-hr"
+description = "fork: launcher and update swap helper for Magnus's PhotoCraft (FORK.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json = { workspace = true }

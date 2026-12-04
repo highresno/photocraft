@@ -15,14 +15,8 @@
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.photocraft.png")),
     accent: Some([0x2f, 0x7b, 0xf5]),
-    // fork: releases (and their downloads) come only from our own repository.
-    repo: fork_updates::REPO,
     ..craft_update::suite::PHOTOCRAFT
 };
-
-// fork: our own update channels (FORK.md).
-#[cfg(not(target_arch = "wasm32"))]
-pub mod fork_updates;
 
 /// Translate a string literal into the current UI language: `tl!("Image Size…")`.
 macro_rules! tl {
@@ -66,6 +60,9 @@ pub mod theme;
 pub use titlebar::{Caption, CaptionFamily, CaptionIcon, CaptionIcons, CaptionStyle, MIN_WINDOW_SIZE, RenderIconFn};
 pub(crate) mod tool_memory;
 pub mod updates_ui;
+// fork: Magnus's standard update system (FORK.md).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod hr_update;
 pub mod widgets;
 pub mod work_area;
 
@@ -731,6 +728,9 @@ pub struct PhotocraftApp {
     /// Preferences, autosave and snapping runtime state (see `prefs_ui`, `snap_ui`).
     pub(crate) prefs_rt: prefs_ui::Runtime,
     pub(crate) updates_rt: updates_ui::Runtime,
+    /// fork: the update button's runtime (`hr_update`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) hr_rt: hr_update::Runtime,
     /// Close, Revert or Exit parked behind the unsaved-changes prompt (see `discard_ui`).
     pub(crate) discard: Option<discard_ui::Prompt>,
     /// The Open or Save dialog in progress, and the action waiting on it (see `file_dialog`).

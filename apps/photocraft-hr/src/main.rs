@@ -1,0 +1,217 @@
+//! fork: the launcher and update swap helper for Magnus's PhotoCraft (see FORK.md).
+//!
+//! It lives in the update home (`%LOCALAPPDATA%\PhotoCraftHR`) beside `state.json`:
+//!
+//! - `photocraft-hr [files…]` starts the installed build (`app/current`) with the channel's data
+//!   folder. The Start menu shortcut points here.
+//! - `photocraft-hr --swap` is started by the app after it staged a new build (`app/staged`). It
+//!   waits for the app to exit, swaps the builds (keeping one previous), starts the new one and
+//!   waits for its health marker. Without one in time it restores the previous build, flags the
+//!   commit and starts the previous build again.
+#![windows_subsystem = "windows"]
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+
+use std::fs::{self, File};
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+
+const WAIT_FOR_EXIT: Duration = Duration::from_secs(15 * 60);
+const WAIT_FOR_HEALTH: Duration = Duration::from_secs(30);
+
+fn main() {
+    let Some(home) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) else { return };
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = if args.first().map(String::as_str) == Some("--swap") { swap(&home) } else { launch(&home, &args).map(|_| ()) };
+    if let Err(e) = result {
+        log(&home, &format!("error: {e}"));
+        std::process::exit(1);
+    }
+}
+
+fn log(home: &Path, line: &str) {
+    let dir = home.join("logs");
+    let _ = fs::create_dir_all(&dir);
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(dir.join("hr.log")) {
+        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let _ = writeln!(f, "[{secs}] {line}");
+    }
+}
+
+fn exe(stem: &str) -> String {
+    format!("{stem}{}", std::env::consts::EXE_SUFFIX)
+}
+
+fn read_state(home: &Path) -> Result<Value, String> {
+    let bytes = fs::read(home.join("state.json")).map_err(|e| format!("state.json: {e}"))?;
+    serde_json::from_slice(&bytes).map_err(|e| format!("state.json: {e}"))
+}
+
+fn write_state(home: &Path, state: &Value) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(state).map_err(|e| e.to_string())?;
+    let tmp = home.join("state.json.tmp");
+    fs::write(&tmp, text).map_err(|e| format!("state.json: {e}"))?;
+    fs::rename(&tmp, home.join("state.json")).map_err(|e| format!("state.json: {e}"))
+}
+
+/// The settings folder the original app uses (Stable keeps it).
+fn stable_data() -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("Photocraft"))
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let lower = name.to_string_lossy().to_ascii_lowercase();
+        if lower == "logs" || lower.starts_with("instance.") || lower.ends_with(".lock") {
+            continue;
+        }
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            copy_dir(&path, &to.join(&name))?;
+        } else {
+            fs::copy(&path, to.join(&name))?;
+        }
+    }
+    Ok(())
+}
+
+/// Starts `app/current` for `channel`.
+fn start(home: &Path, channel: &str, args: &[String], new_instance: bool) -> Result<Child, String> {
+    let app = home.join("app").join("current").join(exe("photocraft"));
+    let mut c = Command::new(&app);
+    c.args(args).env("PHOTOCRAFT_HR_HOME", home).stdin(Stdio::null());
+    if new_instance {
+        c.arg("--new-instance");
+    }
+    if channel == "experimental" {
+        // Experimental never writes to Stable's settings: its own copy, made at its first start.
+        let data = home.join("data").join("experimental");
+        if !data.exists()
+            && let Some(stable) = stable_data().filter(|p| p.exists())
+            && let Err(e) = copy_dir(&stable, &data)
+        {
+            log(home, &format!("could not copy Stable's settings: {e}"));
+        }
+        let _ = fs::create_dir_all(&data);
+        c.env("PHOTOCRAFT_CONFIG_DIR", &data);
+    } else {
+        c.env_remove("PHOTOCRAFT_CONFIG_DIR");
+    }
+    c.spawn().map_err(|e| format!("could not start {}: {e}", app.display()))
+}
+
+fn launch(home: &Path, args: &[String]) -> Result<Child, String> {
+    let state = read_state(home)?;
+    let channel = state["installed"]["channel"].as_str().unwrap_or("stable").to_string();
+    start(home, &channel, args, false)
+}
+
+/// Retries a file operation for a few seconds: Windows keeps an exited program's files locked
+/// for a moment.
+fn retry(mut op: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    let mut last = Ok(());
+    for _ in 0..40 {
+        last = op();
+        if last.is_ok() {
+            return last;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    last
+}
+
+fn remove_dir(path: &Path) -> std::io::Result<()> {
+    if !path.exists() {
+        return Ok(());
+    }
+    retry(|| fs::remove_dir_all(path))
+}
+
+fn swap(home: &Path) -> Result<(), String> {
+    let apps = home.join("app");
+    let (current, previous, staged) = (apps.join("current"), apps.join("previous"), apps.join("staged"));
+    let stage: Value =
+        serde_json::from_slice(&fs::read(staged.join("stage.json")).map_err(|e| format!("stage.json: {e}"))?).map_err(|e| format!("stage.json: {e}"))?;
+    let commit = stage["commit"].as_str().unwrap_or_default().to_string();
+    let channel = stage["channel"].as_str().unwrap_or("experimental").to_string();
+    let message = stage["message"].as_str().unwrap_or_default().to_string();
+    log(home, &format!("swap to {channel} {commit}: waiting for the app to close"));
+
+    // The running app holds this lock until it exits.
+    let lock = File::create(home.join("running.lock")).map_err(|e| e.to_string())?;
+    let deadline = Instant::now() + WAIT_FOR_EXIT;
+    loop {
+        if lock.try_lock().is_ok() {
+            break;
+        }
+        if Instant::now() > deadline {
+            log(home, "the app did not close; the staged build waits for the next update");
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    let _ = lock.unlock();
+    drop(lock);
+
+    // Swap: one previous build is kept for the rollback.
+    remove_dir(&previous).map_err(|e| format!("could not remove the old previous build: {e}"))?;
+    retry(|| fs::rename(&current, &previous)).map_err(|e| format!("could not move the current build aside: {e}"))?;
+    if let Err(e) = retry(|| fs::rename(&staged, &current)) {
+        let _ = retry(|| fs::rename(&previous, &current));
+        return Err(format!("could not install the new build: {e}"));
+    }
+    let mut state = read_state(home)?;
+    let before = state["installed"].clone();
+    state["previous"] = before.clone();
+    state["installed"] = json!({ "channel": channel, "commit": commit });
+    write_state(home, &state)?;
+
+    let health = home.join("health").join(&commit);
+    let _ = fs::remove_file(&health);
+    let mut child = start(home, &channel, &[], true)?;
+    let deadline = Instant::now() + WAIT_FOR_HEALTH;
+    let healthy = loop {
+        if health.exists() {
+            break true;
+        }
+        if matches!(child.try_wait(), Ok(Some(_))) || Instant::now() > deadline {
+            break false;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    };
+    if healthy {
+        state["event"] = json!({ "kind": "updated", "commit": commit, "message": message });
+        write_state(home, &state)?;
+        log(home, &format!("updated to {commit}"));
+        return Ok(());
+    }
+
+    // Crashed on launch: back to the previous build.
+    log(home, &format!("{commit} crashed on launch; rolling back"));
+    let _ = child.kill();
+    let _ = child.wait();
+    let failed = apps.join("failed");
+    remove_dir(&failed).map_err(|e| e.to_string())?;
+    retry(|| fs::rename(&current, &failed)).map_err(|e| format!("could not move the crashed build aside: {e}"))?;
+    retry(|| fs::rename(&previous, &current)).map_err(|e| format!("could not restore the previous build: {e}"))?;
+    let back_to = before["commit"].as_str().unwrap_or_default().to_string();
+    let back_channel = before["channel"].as_str().unwrap_or("stable").to_string();
+    state["installed"] = before;
+    state["previous"] = Value::Null;
+    if let Some(list) = state["flagged"].as_array_mut() {
+        list.push(json!(commit));
+    } else {
+        state["flagged"] = json!([commit]);
+    }
+    state["event"] = json!({ "kind": "crashed", "commit": commit, "back_to": back_to });
+    write_state(home, &state)?;
+    start(home, &back_channel, &[], true)?;
+    let _ = remove_dir(&failed);
+    Ok(())
+}

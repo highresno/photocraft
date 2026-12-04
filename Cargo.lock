@@ -5624,6 +5624,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "photocraft-hr"
+version = "0.23.1"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "photocraft-io"
 version = "0.23.1"
 dependencies = [

@@ -1,0 +1,441 @@
+//! fork: the update engine (no UI): the state file shared with the launcher, git checks, and the
+//! update job that fetches, builds, smoke-tests and stages a new build. See FORK.md.
+
+use std::io::{BufRead, BufReader, Write as _};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+
+use serde::{Deserialize, Serialize};
+
+/// The GitHub repository failures are reported to (as issues, which the AI reads).
+pub const REPO: &str = "highresno/photocraft";
+
+/// An update channel and the branch it follows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Channel {
+    Stable,
+    #[default]
+    Experimental,
+}
+
+impl Channel {
+    pub fn branch(self) -> String {
+        // Test hook: point a channel at another branch (end-to-end tests on a scratch branch).
+        let (var, default) = match self {
+            Self::Stable => ("PHOTOCRAFT_HR_STABLE_BRANCH", "main"),
+            Self::Experimental => ("PHOTOCRAFT_HR_EXPERIMENTAL_BRANCH", "experimental"),
+        };
+        std::env::var(var).ok().filter(|b| !b.trim().is_empty()).unwrap_or_else(|| default.to_string())
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Stable => "Stable",
+            Self::Experimental => "Experimental",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Installed {
+    pub channel: Channel,
+    pub commit: String,
+}
+
+/// What the launcher did last, for the app to report once at its next start.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Event {
+    Updated { commit: String, message: String },
+    Crashed { commit: String, back_to: String },
+}
+
+/// `state.json` in the update home, shared with `photocraft-hr` (the launcher and swap helper).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct State {
+    #[serde(default)]
+    pub installed: Installed,
+    #[serde(default)]
+    pub previous: Option<Installed>,
+    #[serde(default)]
+    pub selected: Channel,
+    #[serde(default)]
+    pub auto_update: bool,
+    #[serde(default)]
+    pub flagged: Vec<String>,
+    #[serde(default)]
+    pub event: Option<Event>,
+    /// Fields the launcher writes that this build doesn't know.
+    #[serde(flatten)]
+    pub other: serde_json::Map<String, serde_json::Value>,
+}
+
+impl State {
+    pub fn load(home: &Path) -> Result<Self, String> {
+        let bytes = std::fs::read(home.join("state.json")).map_err(|e| format!("could not read state.json: {e}"))?;
+        serde_json::from_slice(&bytes).map_err(|e| format!("state.json is not valid: {e}"))
+    }
+
+    pub fn save(&self, home: &Path) -> Result<(), String> {
+        let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+        let tmp = home.join("state.json.tmp");
+        std::fs::write(&tmp, text).map_err(|e| format!("could not write state: {e}"))?;
+        std::fs::rename(&tmp, home.join("state.json")).map_err(|e| format!("could not write state: {e}"))
+    }
+}
+
+/// One commit as the popover lists it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    pub commit: String,
+    pub message: String,
+    /// Unix seconds.
+    pub time: i64,
+}
+
+/// What a check found for one channel.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pending {
+    pub channel: Channel,
+    pub head: String,
+    /// Commits on the channel newer than the installed one, newest first (at most three).
+    pub changes: Vec<Change>,
+    /// All of them.
+    pub count: usize,
+    /// The head is not newer than the installed commit (a switch to an older Stable).
+    pub older: bool,
+    /// The head commit itself, for "You're up to date" and for a switch to an older head.
+    pub head_change: Option<Change>,
+}
+
+/// A check's answer.
+#[derive(Debug)]
+pub enum CheckResult {
+    Found(Pending),
+    /// The remote head is the one already known.
+    Unchanged,
+    Offline,
+    Failed(String),
+}
+
+/// A git command in the update checkout, without a console window on Windows.
+pub fn git(src: &Path) -> Command {
+    let mut c = Command::new("git");
+    c.arg("-C").arg(src).stdin(Stdio::null());
+    hide_window(&mut c);
+    c
+}
+
+pub fn hide_window(c: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        c.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = c;
+}
+
+fn run(c: &mut Command) -> Result<String, String> {
+    let out = c.output().map_err(|e| format!("could not run git: {e}"))?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
+fn looks_offline(error: &str) -> bool {
+    let e = error.to_ascii_lowercase();
+    ["could not resolve host", "unable to access", "failed to connect", "timed out", "network", "connection"].iter().any(|w| e.contains(w))
+}
+
+/// Parses `git log --format=%H%x1f%s%x1f%ct` output.
+pub fn parse_log(text: &str) -> Vec<Change> {
+    text.lines()
+        .filter_map(|line| {
+            let mut parts = line.split('\u{1f}');
+            let commit = parts.next()?.trim().to_string();
+            let message = parts.next()?.to_string();
+            let time = parts.next()?.trim().parse().ok()?;
+            (!commit.is_empty()).then_some(Change { commit, message, time })
+        })
+        .collect()
+}
+
+/// The remote head of `channel` (cheap: `git ls-remote`, no API quota).
+fn remote_head(src: &Path, channel: Channel) -> Result<String, String> {
+    let branch = channel.branch();
+    let out = run(git(src).args(["ls-remote", "origin"]).arg(format!("refs/heads/{branch}")))?;
+    out.split_whitespace().next().map(str::to_string).ok_or_else(|| format!("the branch {branch} was not found"))
+}
+
+/// Asks the remote for `channel`'s head and, when it differs from what is known, fetches it and
+/// works out what is new compared with `installed` (blocking; runs on a worker thread).
+pub fn check(src: &Path, channel: Channel, installed: &str, known_head: Option<&str>) -> CheckResult {
+    let head = match remote_head(src, channel) {
+        Ok(h) => h,
+        Err(e) if looks_offline(&e) => return CheckResult::Offline,
+        Err(e) => return CheckResult::Failed(e),
+    };
+    if known_head == Some(head.as_str()) {
+        return CheckResult::Unchanged;
+    }
+    let branch = channel.branch();
+    if let Err(e) = run(git(src).args(["fetch", "--quiet", "origin"]).arg(&branch)) {
+        return if looks_offline(&e) { CheckResult::Offline } else { CheckResult::Failed(e) };
+    }
+    let fmt = "--format=%H%x1f%s%x1f%ct";
+    let range = format!("{installed}..{head}");
+    let count = run(git(src).args(["rev-list", "--count"]).arg(&range)).ok().and_then(|n| n.parse().ok()).unwrap_or(0);
+    let changes = run(git(src).args(["log", "-n", "3", fmt]).arg(&range)).map(|t| parse_log(&t)).unwrap_or_default();
+    let head_change = run(git(src).args(["log", "-n", "1", fmt]).arg(&head)).ok().and_then(|t| parse_log(&t).into_iter().next());
+    let older = count == 0 && head != installed;
+    CheckResult::Found(Pending { channel, head, changes, count, older, head_change })
+}
+
+/// A step of the update job.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Progress {
+    pub step: &'static str,
+    pub index: usize,
+    pub of: usize,
+    pub percent: f32,
+    pub detail: String,
+}
+
+#[derive(Debug)]
+pub enum JobMsg {
+    Progress(Progress),
+    /// Staged in `app/staged`; the swap helper takes it from here.
+    Ready {
+        commit: String,
+        message: String,
+    },
+    Cancelled,
+    Offline,
+    BuildFailed {
+        log: String,
+        log_path: PathBuf,
+    },
+    Failed(String),
+}
+
+pub const STEPS: usize = 4;
+pub const FETCH: &str = "Fetching changes";
+pub const BUILD: &str = "Building what changed";
+pub const TEST: &str = "Running quick tests";
+pub const RESTART: &str = "Restarting";
+
+pub fn exe_name(stem: &str) -> String {
+    format!("{stem}{}", std::env::consts::EXE_SUFFIX)
+}
+
+/// Fetches `channel`'s head into the update checkout, builds it with the incremental `hr` profile,
+/// runs the built app's `--version`, and stages the build. Sends progress on `tx`.
+pub fn run_job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBool>, tx: &Sender<JobMsg>) {
+    let msg = match job(home, channel, build_total, cancel, tx) {
+        Ok(m) | Err(m) => m,
+    };
+    let _ = tx.send(msg);
+}
+
+fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBool>, tx: &Sender<JobMsg>) -> Result<JobMsg, JobMsg> {
+    let src = home.join("src");
+    let send = |step, index, percent: f32, detail: String| {
+        let _ = tx.send(JobMsg::Progress(Progress { step, index, of: STEPS, percent, detail }));
+    };
+    let stop = || cancel.load(Ordering::Relaxed);
+
+    send(FETCH, 1, 2.0, String::new());
+    let branch = channel.branch();
+    run(git(&src).args(["fetch", "--quiet", "origin"]).arg(&branch)).map_err(|e| if looks_offline(&e) { JobMsg::Offline } else { JobMsg::Failed(e) })?;
+    let commit = run(git(&src).args(["rev-parse"]).arg(format!("origin/{branch}"))).map_err(JobMsg::Failed)?;
+    run(git(&src).args(["checkout", "--quiet", "--force"]).arg(&commit)).map_err(JobMsg::Failed)?;
+    let message = run(git(&src).args(["log", "-n", "1", "--format=%s"]).arg(&commit)).unwrap_or_default();
+    if stop() {
+        return Err(JobMsg::Cancelled);
+    }
+
+    send(BUILD, 2, 8.0, String::new());
+    let logs = home.join("logs");
+    let _ = std::fs::create_dir_all(&logs);
+    let log_path = logs.join(format!("build-{}.log", short(&commit)));
+    let target = home.join("target");
+    let mut cmd = Command::new("cargo");
+    cmd.current_dir(&src)
+        .args(["build", "--profile", "hr", "-p", "photocraft", "--message-format=json-render-diagnostics"])
+        .env("CARGO_TARGET_DIR", &target)
+        .env("PHOTOCRAFT_BUILD_SHA", &commit)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    hide_window(&mut cmd);
+    let mut child = cmd.spawn().map_err(|e| JobMsg::Failed(format!("could not start cargo: {e}")))?;
+    let stderr = child.stderr.take();
+    let err_path = log_path.clone();
+    // The compiler's own output goes to the log, in full.
+    let err_thread = std::thread::spawn(move || {
+        let mut file = std::fs::File::create(&err_path).ok();
+        let mut tail = Vec::<String>::new();
+        if let Some(stderr) = stderr {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                if let Some(f) = file.as_mut() {
+                    let _ = writeln!(f, "{line}");
+                }
+                tail.push(line);
+                if tail.len() > 400 {
+                    tail.remove(0);
+                }
+            }
+        }
+        tail
+    });
+    let total = build_total.max(1);
+    let mut done = 0usize;
+    let mut rendered = Vec::<String>::new();
+    if let Some(stdout) = child.stdout.take() {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if stop() {
+                let _ = child.kill();
+                break;
+            }
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+            match v["reason"].as_str() {
+                Some("compiler-artifact") => {
+                    done += 1;
+                    let pct = 8.0 + 80.0 * (done as f32 / total.max(done) as f32);
+                    send(BUILD, 2, pct, format!("{done} of {} parts", total.max(done)));
+                }
+                Some("compiler-message") => {
+                    if let Some(r) = v["message"]["rendered"].as_str() {
+                        rendered.push(r.to_string());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let status = child.wait().map_err(|e| JobMsg::Failed(e.to_string()))?;
+    let tail = err_thread.join().unwrap_or_default();
+    if stop() {
+        return Err(JobMsg::Cancelled);
+    }
+    if !status.success() {
+        let mut log = rendered.join("\n");
+        log.push('\n');
+        log.push_str(&tail.join("\n"));
+        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(&log_path) {
+            let _ = writeln!(f, "\n---- compiler messages ----\n{}", rendered.join("\n"));
+        }
+        return Err(JobMsg::BuildFailed { log, log_path });
+    }
+    let total_file = home.join("build_total");
+    let _ = std::fs::write(total_file, done.to_string());
+
+    send(TEST, 3, 92.0, String::new());
+    let built = target.join("hr").join(exe_name("photocraft"));
+    let mut smoke = Command::new(&built);
+    smoke.arg("--version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    hide_window(&mut smoke);
+    let ok = smoke.status().map(|s| s.success()).unwrap_or(false);
+    if !ok {
+        return Err(JobMsg::BuildFailed { log: format!("The new build did not start: {} --version failed.", built.display()), log_path });
+    }
+    if stop() {
+        return Err(JobMsg::Cancelled);
+    }
+
+    let staged = home.join("app").join("staged");
+    let _ = std::fs::remove_dir_all(&staged);
+    std::fs::create_dir_all(&staged).map_err(|e| JobMsg::Failed(e.to_string()))?;
+    std::fs::copy(&built, staged.join(exe_name("photocraft"))).map_err(|e| JobMsg::Failed(format!("could not stage the build: {e}")))?;
+    let stage = serde_json::json!({ "channel": channel, "commit": commit, "message": message });
+    std::fs::write(staged.join("stage.json"), stage.to_string()).map_err(|e| JobMsg::Failed(e.to_string()))?;
+    send(TEST, 3, 98.0, String::new());
+    Ok(JobMsg::Ready { commit, message })
+}
+
+/// Files a GitHub issue in [`REPO`] (the AI reads them) with `body`; best effort, on its own thread.
+pub fn report(title: String, body: String) {
+    let _ = std::thread::Builder::new().name("report".into()).spawn(move || {
+        let path = std::env::temp_dir().join(format!("photocraft-report-{}.md", std::process::id()));
+        // GitHub caps an issue body at 65536 characters: keep the end, where the error is.
+        let body: String = if body.chars().count() > 60_000 { body.chars().rev().take(60_000).collect::<Vec<_>>().into_iter().rev().collect() } else { body };
+        if std::fs::write(&path, body).is_err() {
+            return;
+        }
+        let mut c = Command::new("gh");
+        c.args(["issue", "create", "--repo", REPO, "--title"])
+            .arg(&title)
+            .arg("--body-file")
+            .arg(&path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        hide_window(&mut c);
+        if c.status().map(|s| !s.success()).unwrap_or(true) {
+            log::warn!("Could not report to GitHub: {title}");
+        }
+        let _ = std::fs::remove_file(&path);
+    });
+}
+
+/// The swap helper beside the update home's state file.
+pub fn helper(home: &Path) -> PathBuf {
+    home.join(exe_name("photocraft-hr"))
+}
+
+/// The first seven characters of a commit.
+pub fn short(commit: &str) -> &str {
+    commit.get(..7).unwrap_or(commit)
+}
+
+/// "just now", "26 min ago", "3 h ago", "2 d ago".
+pub fn ago(time: i64, now: i64) -> String {
+    let d = (now - time).max(0);
+    if d < 45 {
+        "just now".into()
+    } else if d < 3600 {
+        format!("{} min ago", (d / 60).max(1))
+    } else if d < 86_400 {
+        format!("{} h ago", d / 3600)
+    } else {
+        format!("{} d ago", d / 86_400)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn log_lines_parse_and_junk_is_skipped() {
+        let text = "abc1234def\u{1f}Fix crop\u{1f}1700000000\nnot a line\n\u{1f}x\u{1f}1\n";
+        let changes = parse_log(text);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].message, "Fix crop");
+    }
+
+    #[test]
+    fn relative_times_grow_with_age() {
+        assert_eq!(ago(100, 110), "just now");
+        assert_eq!(ago(0, 26 * 60), "26 min ago");
+        assert_eq!(ago(0, 3 * 3600), "3 h ago");
+        assert_eq!(ago(0, 2 * 86_400), "2 d ago");
+    }
+
+    #[test]
+    fn state_keeps_fields_it_does_not_know() {
+        let json = r#"{"installed":{"channel":"stable","commit":"abc"},"selected":"experimental","future":42}"#;
+        let state: State = serde_json::from_str(json).unwrap();
+        assert_eq!(state.installed.channel, Channel::Stable);
+        let back = serde_json::to_string(&state).unwrap();
+        assert!(back.contains("\"future\":42"));
+    }
+}

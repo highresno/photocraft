@@ -125,6 +125,9 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         }
                         button.context_menu(|ui| crate::prefs_ui::appearance_context_menu(app, ui));
                     }
+                    // fork: the update button, left of the theme toggle (FORK.md).
+                    #[cfg(not(target_arch = "wasm32"))]
+                    crate::hr_update::button(app, ui);
                     if rtl { ui.min_rect().right() } else { ui.min_rect().left() }
                 };
                 free = if rtl { (controls_end, menus_end) } else { (menus_end, controls_end) };
