@@ -61,6 +61,15 @@ pub fn run(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "layer": id.0 }))
 }
 
+/// fork: deleting the last layer leaves an empty transparent layer in its place (one undo step
+/// with the delete) instead of refusing with "a document must keep at least one layer".
+pub(crate) fn refill_if_empty(doc: &mut photocraft_doc::Document, active: &mut Option<photocraft_doc::LayerId>) {
+    if doc.layers.is_empty() {
+        let layer = Layer::raster(doc.next_layer_name("Layer"), doc.pixel_format());
+        *active = Some(doc.insert_above(None, layer));
+    }
+}
+
 /// Check a New Layer call's params without running it (Free Transform applies its box before a
 /// new layer only when the new layer can be made).
 pub(crate) fn parse(p: &Value) -> Result<NewLayer> {

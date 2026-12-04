@@ -622,9 +622,7 @@ fn build() -> Vec<CommandSpec> {
                 let before = crate::clip_group::Before::read(doc, &[id]);
                 doc.remove(id).ok_or(EngineError::NoLayer(id))?;
                 crate::clip_group::settle(doc, &[], &before, false);
-                if doc.layers.is_empty() {
-                    return Err(EngineError::Other("a document must keep at least one layer".into()));
-                }
+                crate::new_layer::refill_if_empty(doc, active); // fork
                 if active.is_some_and(|current| doc.layer(current).is_none()) {
                     *active = neighbours.into_iter().find(|candidate| doc.layer(*candidate).is_some());
                 }

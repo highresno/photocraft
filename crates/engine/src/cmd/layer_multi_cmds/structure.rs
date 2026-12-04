@@ -255,10 +255,8 @@ pub fn delete_selected(s: &mut Session) -> Result<Value> {
             doc.remove(*id).ok_or(EngineError::NoLayer(*id))?;
         }
         crate::clip_group::settle(doc, &[], &before, false);
-        if doc.layers.is_empty() {
-            return Err(EngineError::Other("a document must keep at least one layer".into()));
-        }
         *active = neighbours.into_iter().find(|candidate| doc.layer(*candidate).is_some());
+        crate::new_layer::refill_if_empty(doc, active); // fork
         Ok(())
     })?;
     Ok(json!({"deleted": sel.len()}))

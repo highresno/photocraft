@@ -79,6 +79,18 @@ the same commit. Format:
 - On sync: keep the default off; if upstream adds or removes footer buttons, update the count
   of seven. If upstream renames or reworks the filter row, ask Magnus.
 
+### Deleting the last layer leaves an empty one (since 2026-12-04)
+- What: deleting the only layer (or a group holding every layer) no longer fails with "a document
+  must keep at least one layer"; it is deleted and a fresh empty transparent layer takes its
+  place, in the same undo step.
+- Why: Magnus found the warning annoying; he just wants the layer gone.
+- Files: `crates/engine/src/new_layer.rs` (`refill_if_empty`), `// fork` calls in
+  `crates/engine/src/cmd.rs` (`layer.delete`) and `cmd/layer_multi_cmds/structure.rs`
+  (`delete_selected`); tests in `crates/engine/tests/it/layer_delete_last.rs` and
+  `crates/engine/src/tests.rs`. Other commands that delete layers (Delete Hidden Layers etc.)
+  still refuse as upstream does.
+- On sync: keep the two calls after upstream's delete; if upstream changes the guard, keep ours.
+
 ### Preferences apply instantly (since 2026-12-04)
 - What: every change in Edit > Preferences applies and saves as soon as it is made (a text or
   number field when it loses focus, a slider when it is let go). The OK / Cancel / Apply row is

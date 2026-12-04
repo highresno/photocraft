@@ -1,5 +1,5 @@
-//! Delete Layer never leaves a document without layers (#1107): the single-layer path refuses
-//! like the multi-select path does, and changes nothing.
+//! Delete Layer never leaves a document without layers (#1107). fork: deleting the last layer
+//! leaves a fresh empty layer in its place, one undo step, instead of refusing.
 
 use photocraft_engine::Session;
 use serde_json::json;
@@ -11,33 +11,35 @@ fn one_layer_doc() -> Session {
 }
 
 #[test]
-fn deleting_the_only_layer_is_refused() {
+fn deleting_the_only_layer_leaves_an_empty_one() {
     let mut s = one_layer_doc();
     let id = s.active().unwrap().doc.layers[0].id;
-    let undo_before = s.active().unwrap().history.can_undo();
-    let r = s.execute("layer.delete", json!({"layer": id.0}));
-    assert!(r.is_err(), "deleted the last layer ({r:?})");
+    s.execute("layer.delete", json!({"layer": id.0})).unwrap();
     let st = s.active().unwrap();
     assert_eq!(st.doc.layers.len(), 1);
-    assert_eq!(st.active_layer, Some(id));
-    assert_eq!(st.history.can_undo(), undo_before, "a refused delete left a history step");
+    let fresh = st.doc.layers[0].id;
+    assert_ne!(fresh, id);
+    assert_eq!(st.active_layer, Some(fresh));
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.active().unwrap().doc.layers[0].id, id, "one undo brings the old layer back");
 }
 
 #[test]
-fn deleting_the_only_layer_without_a_param_is_refused() {
+fn deleting_the_only_layer_without_a_param_works() {
     let mut s = one_layer_doc();
-    assert!(s.execute("layer.delete", json!({})).is_err());
+    s.execute("layer.delete", json!({})).unwrap();
     assert_eq!(s.active().unwrap().doc.layers.len(), 1);
 }
 
 #[test]
-fn deleting_a_group_that_holds_every_layer_is_refused() {
+fn deleting_a_group_that_holds_every_layer_leaves_an_empty_layer() {
     let mut s = one_layer_doc();
     let r = s.execute("layer.groupLayers", json!({})).unwrap();
     let group = r["layer"].as_u64().unwrap_or_else(|| s.active().unwrap().active_layer.unwrap().0);
     assert_eq!(s.active().unwrap().doc.layers.len(), 1, "the group should be the only top-level layer");
-    assert!(s.execute("layer.delete", json!({"layer": group})).is_err());
+    s.execute("layer.delete", json!({"layer": group})).unwrap();
     assert_eq!(s.active().unwrap().doc.layers.len(), 1);
+    assert!(!s.active().unwrap().doc.layers[0].is_group());
 }
 
 #[test]

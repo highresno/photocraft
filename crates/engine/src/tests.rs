@@ -1880,11 +1880,10 @@ fn delete_layer_preserves_an_unaffected_active_layer_and_last_layer_guard() {
     let other = LayerId(s.execute("layer.new.layer", json!({"name":"Other"})).unwrap()["layer"].as_u64().unwrap());
     s.execute("layer.delete", json!({"layer":background.0})).unwrap();
     assert_eq!(s.active().unwrap().active_layer, Some(other));
-    let before = s.active().unwrap().history.past_len();
-    assert!(s.execute("layer.delete", json!({})).is_err());
+    // fork: the last layer is replaced by an empty one rather than kept.
+    s.execute("layer.delete", json!({})).unwrap();
     assert_eq!(s.active().unwrap().doc.layer_count(), 1);
-    assert_eq!(s.active().unwrap().active_layer, Some(other));
-    assert_eq!(s.active().unwrap().history.past_len(), before);
+    assert_ne!(s.active().unwrap().active_layer, Some(other));
 }
 
 #[test]
