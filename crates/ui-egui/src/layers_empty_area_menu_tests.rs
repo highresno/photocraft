@@ -44,6 +44,11 @@ fn click(h: &mut Harness<'static, PhotocraftApp>, p: Pos2, button: PointerButton
 fn open_menu(h: &mut Harness<'static, PhotocraftApp>) {
     let p = empty_point(h);
     click(h, p, PointerButton::Secondary);
+    // fork: the thumbnail choices sit in the menu's Thumbnails submenu.
+    if h.query_by_label("Thumbnails").is_some() {
+        h.get_by_label("Thumbnails").click();
+        h.run_steps(4);
+    }
 }
 
 fn pick(h: &mut Harness<'static, PhotocraftApp>, label: &str) {
