@@ -303,6 +303,7 @@ pub use tools::eraser_ui;
 pub use tools::eyedropper_ui;
 pub use tools::frame_tool;
 pub use tools::gradient_ui;
+pub use tools::hr_brush_popup; // fork: brush popup additions (UPSTREAM.md).
 pub use tools::lasso_ui;
 pub use tools::magnetic_lasso_ui;
 pub use tools::move_box;
@@ -814,6 +815,8 @@ mod brush_picker_escape_tests;
 mod cam_no_pixels_alert_tests;
 #[cfg(test)]
 mod eyedropper_context_menu_tests;
+#[cfg(test)]
+mod hr_brush_tests; // fork: brush shortcuts and popup (UPSTREAM.md).
 #[cfg(test)]
 mod patch_shift_constrain_tests;
 #[cfg(test)]

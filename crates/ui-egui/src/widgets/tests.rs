@@ -1975,7 +1975,8 @@ fn brush_picker_footer_slider_stays_inside_the_dragged_height() {
         |ui, height: &mut f32| {
             let mut brush = photocraft_engine::BrushSettings::default();
             let mut list = crate::brush_picker::list_state();
-            *height = ui.scope(|ui| crate::brush_picker::body(ui, &mut brush, &[], None, &mut list, size)).response.rect.height();
+            crate::hr_brush_popup::set_library_open(ui.ctx(), true); // fork: the library unfolded.
+            *height = ui.scope(|ui| crate::brush_picker::body(ui, &mut brush, &[], None, &mut list, size, None)).response.rect.height();
         },
         0.0,
     );

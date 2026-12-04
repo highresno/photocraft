@@ -102,6 +102,29 @@ the same commit. Format:
   picker, menu or toggle, hide it behind `FIXED_THEME` too. The update button stays where the
   theme toggle was (far right group of the title bar).
 
+### Brush shortcuts and popup (since 2026-12-04)
+- What: (1) **Ctrl+right-drag** with a painting tool changes the brush **hardness** only (left
+  softer, right harder, the size stays), the way Alt+right-drag changes the size; a plain
+  Ctrl+right-click without dragging still lists the layers under the pointer, and while the right
+  button is down Ctrl no longer turns the brush into the temporary Move tool. (2) The **Brush
+  Preset picker** (right-click with a brush, or the options-bar brush chip) has a **Colors** row
+  under Size/Hardness: foreground and background chips (click opens the Color Picker),
+  Switch Colors and Default Colors. (3) The picker's **preset library starts folded** each time
+  it opens (only Size, Hardness and Colors show); a click on the "Brushes" row unfolds it, and
+  then every group and folder starts closed.
+- Why: Magnus paints a lot and wants the most used brush settings and colours one right-click
+  away, with a small popup instead of a long preset list. Upstream follows Photoshop (Ctrl is the
+  temporary Move tool, the picker always shows the full library); his choice wins here.
+- Files: `crates/ui-egui/src/tools/hr_brush_popup.rs`, `crates/ui-egui/src/hr_brush_tests.rs`, and
+  the `// fork:` lines in `tools/brush_resize.rs` (`is_hardness_gesture`, `hardened`,
+  `Resize::hardness_only`), `tools/brush_picker.rs` (`Pick::Color`, `body`'s `colors` argument,
+  the fold in `body` and `open`), `canvas/paint_mouse.rs` (`canvas_buttons`, `show_picker`),
+  `input/hold_keys.rs` (`hr_right_with_brush`), `tools.rs`, `lib.rs`, `widgets/tests.rs`.
+- On sync: keep all three behaviours. If upstream reworks the brush picker, the right-button
+  gestures or Ctrl's temporary Move tool, re-apply them on top of the new code (ask Magnus only
+  if upstream now offers its own version of the same thing). Test:
+  `cargo test -p photocraft-ui-egui --lib hr_brush`.
+
 ### Fork tooling and rules (since 2026-12-04)
 - What: `FORK.md` (rules for AI here), this file, `CLAUDE.md`, `scripts/fork/dev.ps1`.
 - Why: so any AI knows this is Magnus's version, works on `experimental`, and syncs safely.

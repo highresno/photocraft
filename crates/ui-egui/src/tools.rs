@@ -7,6 +7,7 @@ pub(crate) mod brush_cursor;
 pub mod brush_picker;
 pub mod brush_refusal;
 pub mod brush_resize;
+// fork: Magnus's brush popup additions (UPSTREAM.md › Brush shortcuts and popup).
 pub(super) mod cam_transform;
 pub mod cas_transform;
 pub mod corner_radius;
@@ -23,6 +24,7 @@ pub mod eraser_ui;
 pub mod eyedropper_ui;
 pub mod frame_tool;
 pub mod gradient_ui;
+pub mod hr_brush_popup;
 pub mod lasso_ui;
 pub mod magnetic_lasso_ui;
 pub mod move_box;

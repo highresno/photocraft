@@ -117,7 +117,15 @@ pub fn cmd_nudges(app: &PhotocraftApp) -> bool {
 
 /// Is ⌘ alone (no other temporary key) making the Move tool now?
 fn cmd_move_held(app: &PhotocraftApp, i: &InputState) -> bool {
-    i.modifiers.command && cmd_moves(app.ui.tool) && app.ui.transform.is_none() && app.ui.text_edit.is_none()
+    i.modifiers.command && cmd_moves(app.ui.tool) && app.ui.transform.is_none() && app.ui.text_edit.is_none() && !hr_right_with_brush(app, i)
+}
+
+// fork: Ctrl+right-drag changes the brush hardness (UPSTREAM.md › Brush shortcuts and popup), so
+// while the right button is down (or a brush drag is under way) Ctrl leaves the brush in effect
+// instead of turning it into the Move tool.
+fn hr_right_with_brush(app: &PhotocraftApp, i: &InputState) -> bool {
+    let right = i.pointer.secondary_down() || i.pointer.button_released(egui::PointerButton::Secondary);
+    crate::brush_resize::applies(app.ui.tool) && (right || app.brush_resize.is_some())
 }
 
 /// The Hand tool's own modifiers (#6434): ⌘ (Ctrl off the Mac) held is Zoom In, ⌥ (with or

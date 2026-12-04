@@ -40,6 +40,9 @@ pub struct Resize {
     key: u64,
     /// Begun by an Alt+right-drag (#297): it ends when the right button is up.
     pub secondary: bool,
+    // fork: Ctrl+right-drag changes only the hardness (UPSTREAM.md › Brush shortcuts and popup).
+    /// Begun by a Ctrl+right-drag: left and right change the hardness only, the size stays.
+    pub hardness_only: bool,
 }
 
 /// Tools the gesture resizes: every painting tool, and Quick Selection (it has a brush too).
@@ -57,6 +60,23 @@ pub fn is_gesture(mods: egui::Modifiers) -> bool {
 /// Picker (#6098), so Shift disqualifies the resize gesture.
 pub fn is_right_gesture(mods: egui::Modifiers) -> bool {
     mods.alt && !mods.shift
+}
+
+// fork: Ctrl+right-drag changes the hardness (UPSTREAM.md › Brush shortcuts and popup).
+/// Ctrl (Control) with the right button and no other modifier: a drag changes the brush's
+/// hardness only, left softer and right harder, as Alt+right-drag changes its size. A plain
+/// Ctrl+right-click (no drag) still lists the layers under the pointer.
+pub fn is_hardness_gesture(mods: egui::Modifiers) -> bool {
+    mods.ctrl && !mods.alt && !mods.shift
+}
+
+// fork: Ctrl+right-drag changes the hardness (UPSTREAM.md › Brush shortcuts and popup).
+/// The hardness a Ctrl+right-drag from `start` gives after `dx` screen points to the right, at
+/// the HUD's vertical rate ([`HARDNESS_TRAVEL`] points for 0–100 %), in whole percent.
+pub fn hardened(start: f32, dx: f32) -> f32 {
+    let dx = if dx.is_finite() { dx } else { 0.0 };
+    let start = if start.is_finite() { start } else { 1.0 };
+    ((start + dx / HARDNESS_TRAVEL).clamp(0.0, 1.0) * 100.0).round() / 100.0
 }
 
 /// The diameter and hardness a drag from `start` by (`dx`, `dy`) document pixels gives at `zoom`.
@@ -83,11 +103,13 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers, ar
                 return false;
             }
             let vary = app.session.prefs().tools.vary_round_brush_hardness_on_hud;
+            // fork: Ctrl+right-drag (UPSTREAM.md › Brush shortcuts and popup).
+            let hardness_only = armed && is_hardness_gesture(mods);
             let (size, v) = {
                 let b = &app.session.tools.brush;
-                (b.size, if vary { b.hardness } else { b.opacity })
+                (b.size, if vary || hardness_only { b.hardness } else { b.opacity })
             };
-            app.brush_resize = Some(Resize { anchor: [x, y], start: (size, v), key: KEY.fetch_add(1, Ordering::Relaxed), secondary: armed });
+            app.brush_resize = Some(Resize { anchor: [x, y], start: (size, v), key: KEY.fetch_add(1, Ordering::Relaxed), secondary: armed, hardness_only });
             true
         }
         ToolEvent::Move { x, y, .. } => match app.brush_resize {
@@ -126,6 +148,18 @@ fn update(app: &mut PhotocraftApp, r: Resize, x: f64, y: f64) {
         // No view: document axes, mirrored by View › Flip Horizontal.
         _ => ((x - r.anchor[0]) * if app.ui.view.flip_horizontal { -1.0 } else { 1.0 }, y - r.anchor[1], app.point_zoom()),
     };
+    // fork: Ctrl+right-drag: the horizontal screen movement sets the hardness, nothing else.
+    if r.hardness_only {
+        let hardness = hardened(r.start.1, (dx * f64::from(zoom)) as f32);
+        if app.session.tools.brush.hardness == hardness {
+            return;
+        }
+        let p = json!({ "brush": { "hardness": hardness }, "coalesce": format!("brush-resize:{}", r.key) });
+        if let Err(e) = app.run("tools.setBrush", p) {
+            app.ui.status = e;
+        }
+        return;
+    }
     // "Vary Round Brush Hardness on HUD" (Preferences ▸ Tools, on by default): off, the vertical
     // movement takes the opacity instead of the hardness, as in Photoshop, at its own rate.
     let vary = app.session.prefs().tools.vary_round_brush_hardness_on_hud;

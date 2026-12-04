@@ -371,9 +371,11 @@ pub fn canvas_buttons(app: &mut PhotocraftApp, response: &Response, tool: Tool) 
     // Alt+right-drag resizes the brush (brush_resize.rs); its events reach `tool_event` like a
     // left drag's, and nothing paints. A resize whose release was missed ends here.
     crate::brush_resize::release_stale(app, right_down || response.drag_stopped_by(PointerButton::Secondary) || response.drag_stopped());
+    // fork: Ctrl+right-drag changes the hardness (UPSTREAM.md › Brush shortcuts and popup).
+    let right_mods = crate::workspace_ui::sticky_mods(app, mods);
     let resize_start = crate::brush_resize::applies(tool)
         && app.drag.is_none()
-        && crate::brush_resize::is_right_gesture(crate::workspace_ui::sticky_mods(app, mods))
+        && (crate::brush_resize::is_right_gesture(right_mods) || crate::brush_resize::is_hardness_gesture(right_mods))
         && (right_started || (physical_right && response.dragged() && app.brush_resize.is_none()));
     let resizing = app.brush_resize.is_some_and(|r| r.secondary);
     app.brush_resize_armed = resize_start || (physical_right && resizing);
@@ -509,6 +511,12 @@ pub fn show_picker(app: &mut PhotocraftApp, ctx: &egui::Context) {
     ctx.data_mut(|d| d.insert_persisted(size_id, [content.x, content.y]));
     let style = ctx.global_style();
     let size = content + style.spacing.menu_margin.sum() + egui::Vec2::splat(2.0 * style.visuals.window_stroke().width);
+    // fork: folded, the picker is only its compact height, so it isn't lifted for the full one.
+    let size = if crate::hr_brush_popup::library_open(ctx) || app.ui.tool == Tool::BackgroundEraser {
+        size
+    } else {
+        egui::vec2(size.x, size.y.min(crate::hr_brush_popup::FOLDED_H))
+    };
     let pos = egui::pos2(x.min(screen.right() - size.x).max(screen.left()), y.min(screen.bottom() - size.y).max(screen.top()));
     let area = egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
         let before = app.session.tools.brush.clone();
@@ -520,12 +528,16 @@ pub fn show_picker(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 crate::bg_eraser_popup::body(ui, &mut b, &mut app.ui.tool_options.bg_tolerance_control);
                 Vec::new()
             } else {
-                crate::brush_picker::body(ui, &mut b, &app.session.tools.presets, app.session.tools.current_preset.as_deref(), list, content)
+                // fork: the Colors row gets the foreground and background colours.
+                let colors = Some([app.session.tools.foreground, app.session.tools.background]);
+                crate::brush_picker::body(ui, &mut b, &app.session.tools.presets, app.session.tools.current_preset.as_deref(), list, content, colors)
             }
         });
         let picks = frame.inner;
         // The corner grip resizes the picker, and the size is remembered across opens.
-        if let Some(new) = crate::brush_picker::resize_grip(ui, frame.response.rect, content) {
+        // fork: no grip while the library is folded (the picker is then its compact size).
+        let library = crate::hr_brush_popup::library_open(ui.ctx()) || app.ui.tool == Tool::BackgroundEraser;
+        if let Some(new) = crate::brush_picker::resize_grip(ui, frame.response.rect, content).filter(|_| library) {
             app.ui.brush_picker_size = Some([new.x, new.y]);
         }
         crate::brush_panel::commit_gesture(app, ui.ctx(), &before, &b);
