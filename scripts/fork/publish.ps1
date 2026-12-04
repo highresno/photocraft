@@ -34,16 +34,12 @@ function Need([string] $Cmd, [string] $Hint) {
   if (-not (Get-Command $Cmd -ErrorAction SilentlyContinue)) { throw "$Cmd is missing. $Hint" }
 }
 Need 'cargo' 'Install Rust from https://rustup.rs'
-Need 'gh' 'Install the GitHub CLI (winget install GitHub.cli) and run: gh auth login'
-Need 'wix' 'Run: dotnet tool install --global wix --version 5.0.2 ; wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2'
 
 # ---- the right branch, committed and pushed ---------------------------------------------------
 $Branch = (git rev-parse --abbrev-ref HEAD).Trim()
 if ($Branch -ne $Channel) { throw "Channel $Channel is published from the '$Channel' branch; you are on '$Branch'." }
 if (git status --porcelain --untracked-files=no) { throw 'Commit your changes first (git status shows uncommitted work).' }
 git fetch origin --tags --quiet
-git push origin $Branch
-if ($LASTEXITCODE -ne 0) { throw "git push failed" }
 $Sha = (git rev-parse HEAD).Trim()
 
 # ---- version --------------------------------------------------------------------------------
@@ -84,7 +80,15 @@ $Body -join "`n" | Set-Content -Encoding utf8 $NotesFile
 Write-Output '---- release notes ----'
 Get-Content $NotesFile
 Write-Output '-----------------------'
-if ($DryRun) { Write-Output 'Dry run: nothing built or published.'; return }
+if ($DryRun) { Write-Output 'Dry run: nothing pushed, built or published.'; return }
+
+# The .NET tools folder (wix) is often missing from PATH in a fresh shell.
+$dotnetTools = Join-Path $env:USERPROFILE '.dotnet\tools'
+if ((Test-Path $dotnetTools) -and ($env:PATH -notlike "*$dotnetTools*")) { $env:PATH = "$env:PATH;$dotnetTools" }
+Need 'gh' 'Install the GitHub CLI (winget install --id GitHub.cli) and run: gh auth login'
+Need 'wix' 'Run: dotnet tool install --global wix --version 5.0.2 ; wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2'
+git push origin $Branch
+if ($LASTEXITCODE -ne 0) { throw "git push failed" }
 
 # ---- build and package ----------------------------------------------------------------------
 $env:PHOTOCRAFT_OVERRIDE_VERSION = $Version   # what the app reports and compares
