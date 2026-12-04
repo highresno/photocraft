@@ -16,7 +16,9 @@ are for the storytold project, not for this repository. Here:
 - GitHub Actions are switched off for this repository. Builds happen on Magnus's own computer.
 - Our changes should live in as few, clearly marked places as possible (`// fork:` comments), so
   upstream syncs stay easy.
-- Every sync with upstream is logged in `UPSTREAM.md`.
+- Every feature or change Magnus asks for gets an entry under "Local changes" in `UPSTREAM.md`
+  (what, why, files, what to do on sync), in the same commit. Every sync with upstream is logged
+  there too.
 
 ## Running from source (fastest way to see a change)
 
