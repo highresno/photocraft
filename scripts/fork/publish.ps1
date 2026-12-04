@@ -76,7 +76,7 @@ $Body += ''
 $Body += if ($Prev) { "Changes since ${Prev}:" } else { 'Recent changes:' }
 $Body += $Log
 $NotesFile = Join-Path $env:TEMP "photocraft-$Version-notes.md"
-$Body -join "`n" | Set-Content -Encoding utf8 $NotesFile
+[IO.File]::WriteAllText($NotesFile, ($Body -join "`n"), (New-Object Text.UTF8Encoding $false))   # no BOM: Windows PowerShell's utf8 adds one, and it shows in the notes
 Write-Output '---- release notes ----'
 Get-Content $NotesFile
 Write-Output '-----------------------'
