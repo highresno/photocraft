@@ -472,7 +472,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         crate::press_menu::show(&adj, |ui, menu| {
             ui.set_min_width(190.0);
             // fork: After Effects-style effect layer (UPSTREAM.md › Effect layers).
-            if menu.item(ui, "Effect Layer") {
+            if menu.item(ui, "Adjustment Layer") {
                 actions.push((photocraft_engine::fx_layer_cmds::NEW.into(), json!({})));
             }
             ui.separator();

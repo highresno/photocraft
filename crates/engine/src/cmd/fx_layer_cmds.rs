@@ -216,8 +216,8 @@ fn new_effect_layer(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // Made like an adjustment layer: the next free name, a mask (from the selection, else white),
     // placed where New Adjustment Layer puts one.
-    let id = s.edit("New Effect Layer", |doc, active| {
-        let name = name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| doc.next_layer_name("Effect Layer"));
+    let id = s.edit("New Adjustment Layer", |doc, active| {
+        let name = name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| doc.next_layer_name("Adjustment Layer"));
         let mut layer = effect_layer(doc, &name);
         crate::commands::mask_new_layer(doc, &mut layer, p, NEW, true)?;
         let id = crate::layer_place::insert_new(doc, *active, layer, crate::layer_place::Place::Auto);
@@ -236,8 +236,8 @@ fn enabled(s: &Session) -> std::result::Result<(), String> {
 pub fn specs() -> Vec<CommandSpec> {
     vec![CommandSpec {
         id: NEW,
-        label: "Effect Layer",
-        menu: &["Layer", "New"],
+        label: "Adjustment Layer",
+        menu: &["Layer", "New Adjustment Layer"],
         shortcut: None,
         params: r#"{"name":str?} (a layer whose contents are the live composite of the layers below it, in its group when it is in one; the Filter menu adds effects to it as smart filters, which re-run whenever a layer below changes)"#,
         enabled,

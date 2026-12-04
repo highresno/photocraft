@@ -251,8 +251,6 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Layer", "New"], "Background from Layer", None, "layer.new.backgroundFromLayer"),
     (&["Layer", "New"], "Group…", None, "layer.new.group"),
     (&["Layer", "New"], "Group from Layers…", None, "layer.new.groupFromLayers"),
-    // fork: After Effects-style effect layer (UPSTREAM.md › Effect layers).
-    (&["Layer", "New"], "Effect Layer", None, "layer.new.effectLayer"),
     (&["Layer", "New"], "---", None, "---"),
     (&["Layer", "New"], "Artboard…", None, "layer.new.artboard"),
     (&["Layer", "New"], "Artboard from Group…", None, "layer.new.artboardFromGroup"),
@@ -301,6 +299,9 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Layer", "New Fill Layer"], "Solid Color…", None, "layer.newFillLayer.solidColor"),
     (&["Layer", "New Fill Layer"], "Gradient…", None, "layer.newFillLayer.gradient"),
     (&["Layer", "New Fill Layer"], "Pattern…", None, "layer.newFillLayer.pattern"),
+    // fork: After Effects-style Adjustment Layer (UPSTREAM.md › Effect layers).
+    (&["Layer", "New Adjustment Layer"], "Adjustment Layer", None, "layer.new.effectLayer"),
+    (&["Layer", "New Adjustment Layer"], "---", None, "---"),
     (&["Layer", "New Adjustment Layer"], "Brightness/Contrast…", None, "layer.newAdjustmentLayer.brightnessContrast"),
     (&["Layer", "New Adjustment Layer"], "Levels…", None, "layer.newAdjustmentLayer.levels"),
     (&["Layer", "New Adjustment Layer"], "Curves…", None, "layer.newAdjustmentLayer.curves"),

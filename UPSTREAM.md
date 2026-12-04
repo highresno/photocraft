@@ -64,8 +64,9 @@ the same commit. Format:
 ```
 
 ### Effect layers (since 2026-12-04)
-- What: Layer › New › Effect Layer (also first in the Layers panel's fill/adjustment button) makes
-  an After Effects-style adjustment layer: a smart object whose contents are the live composite of
+- What: Layer › New Adjustment Layer › Adjustment Layer (first in that submenu and in the Layers
+  panel's fill/adjustment button; called "Adjustment Layer" in the UI as in After Effects, "effect
+  layer" in code, command `layer.new.effectLayer`) makes an After Effects-style adjustment layer: a smart object whose contents are the live composite of
   the layers below it (its siblings, so inside a group only the group's layers). Effects are smart
   filters: anything from the Filter menu (and the adjustments that can be smart filters) stacks
   on it, with the usual per-filter on/off, order, settings, blending and filter mask. Opacity,
@@ -77,7 +78,7 @@ the same commit. Format:
   In the Layers panel it is its own kind, styled like an adjustment layer: a sparkles icon tile
   instead of a thumbnail, a white layer mask from the start, the sub-label "Effects" (no "Smart
   Object" or badge), an "Effects" header row over the stack (mask thumbnail only once it has a
-  filter mask), "Effect Layer" in Properties; double-clicking the icon doesn't open Edit Contents.
+  filter mask), "Adjustment Layer" in Properties; double-clicking the icon doesn't open Edit Contents.
   Each adjustment type also has its own Lucide icon (`adjustment_icon` in `layer_row.rs`, used by
   the Adjustments grid in `properties.rs` too; new files in `assets/icons/`, listed in
   `icon_data.rs` and `ATTRIBUTION.md`; `threshold.svg` is original).
