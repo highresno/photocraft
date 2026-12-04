@@ -175,10 +175,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
             ui.painter().rect_filled(rect, 0.0, t.hover.gamma_multiply(0.35));
         }
         // fork: every theme continues the eye column's divider through the sub-rows.
-        {
-            let x = ui.painter().round_to_pixel_center(rect.left() + 30.0);
-            ui.painter().line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(1.0, t.separator));
-        }
+        crate::panels::paint_eye_divider(ui.painter(), &t, rect);
         let (name, on, shown) = filter_row_label(sm, index);
         let eye = Rect::from_center_size(pos2(rect.left() + indent + if index.is_none() { 9.0 } else { 41.0 }, rect.center().y), vec2(18.0, 18.0));
         let eye_resp = ui.interact(eye, ui.scope_id().with(("sf-eye", l.id.0, index)), Sense::click());
@@ -197,7 +194,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         let mask_left = rect.left() + indent + 28.0;
         let x = filter_label_x(rect.left(), indent, mask_size, index);
         if index.is_none() && mask_size > 0.0 {
-            let sw = Rect::from_min_size(pos2(mask_left, rect.center().y - mask_size / 2.0), vec2(mask_size, mask_size));
+            let sw = crate::mask_thumbs_ui::snap(ui.ctx(), Rect::from_min_size(pos2(mask_left, rect.center().y - mask_size / 2.0), vec2(mask_size, mask_size))); // fork: whole pixels
             if let Some(mask) = &sm.filter_mask {
                 let tex = app.mask_thumb_kind(ui.ctx(), doc, l.id, mask, crate::mask_thumbs_ui::THUMB_SMART_MASK);
                 ui.painter().image(tex, sw, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);

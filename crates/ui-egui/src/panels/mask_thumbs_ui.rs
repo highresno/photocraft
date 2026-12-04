@@ -133,7 +133,7 @@ pub fn paint(
         }
         out.chains.push((kind, chain));
         *x += CHAIN_W - 2.0;
-        let r = Rect::from_min_size(pos2(*x, cy - ts / 2.0), vec2(ts, ts));
+        let r = snap(ctx, Rect::from_min_size(pos2(*x, cy - ts / 2.0), vec2(ts, ts))); // fork: whole pixels
         if ui.is_rect_visible(r) {
             let tex = match kind {
                 MaskKind::Pixel => l.mask.as_ref().map(|m| app.mask_thumb(ctx, doc, l.id, m)),
@@ -237,13 +237,32 @@ pub fn has_vector_mask(st: &photocraft_engine::DocState) -> bool {
     st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| l.vector_mask.is_some() && !matches!(l.content, photocraft_doc::LayerContent::Shape(_)))
 }
 
+/// fork: `r` on whole physical pixels, so thumbnails and their outline line up exactly.
+pub fn snap(ctx: &egui::Context, r: Rect) -> Rect {
+    use egui::emath::GuiRounding as _;
+    r.round_to_pixels(ctx.pixels_per_point())
+}
+
 /// Photoshop's target brackets: corner marks just outside thumbnail `r`.
 pub fn paint_brackets(painter: &Painter, r: Rect, color: Color32) {
-    // fork: a purple (accent) outline round the whole thumbnail instead of white corner brackets,
-    // square and inside it, since the thumbnail reaches the row's dividers.
+    // fork: a purple (accent) outline round the whole thumbnail instead of white corner brackets.
+    // One drawing for every kind, from the thumbnail's own rect: snapped to whole pixels, four
+    // solid bars of the same whole-pixel width just inside the edges, clipped to the rect, so it
+    // never spills over the dividers or comes out uneven at fractional UI scales.
     let _ = color;
     let accent = crate::theme::Tokens::get(painter.ctx()).accent;
-    painter.rect_stroke(r, 0.0, Stroke::new(2.0, accent), egui::StrokeKind::Inside);
+    let ppp = painter.pixels_per_point();
+    let r = snap(painter.ctx(), r);
+    let w = (2.0 * ppp).round().max(1.0) / ppp;
+    let p = painter.with_clip_rect(r.intersect(painter.clip_rect()));
+    for bar in [
+        Rect::from_min_max(r.min, pos2(r.max.x, r.min.y + w)),
+        Rect::from_min_max(pos2(r.min.x, r.max.y - w), r.max),
+        Rect::from_min_max(r.min, pos2(r.min.x + w, r.max.y)),
+        Rect::from_min_max(pos2(r.max.x - w, r.min.y), r.max),
+    ] {
+        p.rect_filled(bar, 0.0, accent);
+    }
     let r = r.expand(3.0);
     painter.ctx().data_mut(|d| d.insert_temp(bracket_id(), r));
 }

@@ -123,7 +123,7 @@ fn frame_content_thumb(
     if selected && target != crate::frame_tool::Target::Content {
         crate::mask_thumbs_ui::paint_brackets(painter, thumb, t.text);
     }
-    let content_thumb = Rect::from_min_size(pos2(x, thumb.top()), vec2(ts, ts)); // fork: level with the frame thumbnail
+    let content_thumb = crate::mask_thumbs_ui::snap(ctx, Rect::from_min_size(pos2(x, thumb.top()), thumb.size())); // fork: level with, and as big as, the frame thumbnail
     let child = l.children().and_then(|c| c.first());
     if let Some(child) = child {
         draw_layer_thumb(app, ctx, ui, doc, child, content_thumb, false);
@@ -229,7 +229,7 @@ pub(super) fn layer_row(
     }
     paint_row_background(&painter, &t, l, rect, selected, is_hovered);
     // fork: a top-level thumbnail starts right at the eye column's divider (it was 4 pt right of it).
-    let mut x = rect.left() + 6.0 - (EYE_GAP - 1.0);
+    let mut x = rect.left() + 6.0 - EYE_GAP;
     let eye_resp = eye_column(app, ui, l, row, rect, actions);
     // Everything but the thumbnails, the indentation and the name, so a narrow panel squeezes
     // the indentation first, then the thumbnails (a layer with two masks has three).
@@ -251,7 +251,7 @@ pub(super) fn layer_row(
         x += 12.0;
     }
     // fork: the thumbnail sits on the row's top edge and ends on the divider under it.
-    let thumb = Rect::from_min_size(pos2(x, thumb_top(rect, ts)), vec2(ts, ts));
+    let thumb = thumb_rect(ctx, rect, x, ts);
     if ts > 0.0 {
         draw_layer_thumb(app, ctx, ui, doc, l, thumb, row.primary);
         x += ts + 6.0;
@@ -262,7 +262,14 @@ pub(super) fn layer_row(
         x += ts + 6.0;
     }
     // With thumbnails disabled the labels and disclosure controls remain interactive.
-    let masks = if ts > 0.0 { crate::mask_thumbs_ui::paint(app, ctx, ui, &painter, doc, l, &mut x, thumb.center().y, ts, actions) } else { Default::default() };
+    let masks = if ts > 0.0 { crate::mask_thumbs_ui::paint(app, ctx, ui, &painter, doc, l, &mut x, thumb.center().y, thumb.height(), actions) } else { Default::default() };
+    // fork: a hidden layer's thumbnails are greyed out, like its name.
+    if !l.visible && ts > 0.0 {
+        let veil = t.dock.gamma_multiply(0.65);
+        for r in std::iter::once(thumb).chain(masks.thumbs.iter().map(|(_, r)| *r)) {
+            painter.rect_filled(r, 0.0, veil);
+        }
+    }
     // fork: the selected row's outline goes over the edge-to-edge thumbnails.
     paint_selected_outline(&painter, &t, rect, selected);
     let rc = RowCtx { l, doc, row, rect, ts, thumb, resp: &resp, masks: &masks };
@@ -279,10 +286,13 @@ pub(super) fn layer_row(
     }
     // Clicking the lock icon unlocks the layer, and makes the Background a normal one (Photoshop,
     // #4723). It takes the click from the row, so the row isn't selected.
-    if let Some(&(_, lock)) = indicators.iter().find(|(k, _)| *k == crate::layer_row_ui::Indicator::Lock)
-        && ui.interact(lock, ui.scope_id().with(("row-lock", l.id.0)), Sense::click()).clicked()
-    {
-        actions.push(simple_lock_toggle(doc.is_background(l.id), l, &json!({"layer": l.id.0})));
+    if let Some(&(_, lock)) = indicators.iter().find(|(k, _)| *k == crate::layer_row_ui::Indicator::Lock) {
+        let lock_resp = ui.interact(lock, ui.scope_id().with(("row-lock", l.id.0)), Sense::click());
+        if lock_resp.clicked() {
+            actions.push(simple_lock_toggle(doc.is_background(l.id), l, &json!({"layer": l.id.0})));
+        }
+        // fork: the partial locks the header's Lock row had, on a right-click of the row's lock.
+        lock_resp.context_menu(|ui| lock_menu(ui, l, actions));
     }
     let name_rect = paint_row_name(&painter, &t, &rc, x, name_right);
     crate::layer_row_ui::record(
@@ -400,11 +410,47 @@ fn paint_row_background(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Re
 
 /// fork: the eye column's divider and the line under the row, on whole pixels inside `rect`.
 pub(crate) fn paint_row_dividers(painter: &egui::Painter, t: &Tokens, rect: Rect) {
-    let stroke = Stroke::new(1.0, t.separator);
-    let x = painter.round_to_pixel_center(rect.left() + 30.0);
-    painter.line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], stroke);
-    let y = painter.round_to_pixel_center(rect.bottom() - 1.0);
-    painter.line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], stroke);
+    paint_eye_divider(painter, t, rect);
+    let g = RowPixels::of(painter.ctx(), rect);
+    painter.rect_filled(Rect::from_min_max(pos2(rect.left(), g.bottom - g.line), pos2(rect.right(), g.bottom)), 0.0, t.separator);
+}
+
+/// fork: the eye column's divider down `rect` (layer, effect and Smart Filter rows alike).
+pub(crate) fn paint_eye_divider(painter: &egui::Painter, t: &Tokens, rect: Rect) {
+    let g = RowPixels::of(painter.ctx(), rect);
+    painter.rect_filled(Rect::from_min_max(pos2(g.eye_x, g.top), pos2(g.eye_x + g.line, g.bottom)), 0.0, t.separator);
+}
+
+/// fork: a row's edges on whole physical pixels: one geometry for the dividers and the
+/// thumbnails, so a thumbnail ends exactly where the divider under it starts at any UI scale.
+#[derive(Clone, Copy)]
+struct RowPixels {
+    top: f32,
+    bottom: f32,
+    /// Left edge of the eye column's divider (it ends at 30 pt, where a top-level thumbnail starts).
+    eye_x: f32,
+    /// Width of a divider: one physical pixel per whole step of UI scale.
+    line: f32,
+}
+
+impl RowPixels {
+    fn of(ctx: &egui::Context, rect: Rect) -> Self {
+        let ppp = ctx.pixels_per_point();
+        let px = |v: f32| (v * ppp).round() / ppp;
+        Self { top: px(rect.top()), bottom: px(rect.bottom()), eye_x: px(rect.left() + 30.0) - ppp.round().max(1.0) / ppp, line: ppp.round().max(1.0) / ppp }
+    }
+}
+
+/// fork: the thumbnail's rect at layout `x`: as tall as the row above its divider (centred there
+/// when it was shrunk for a narrow panel), never over the eye column's divider, on whole pixels.
+fn thumb_rect(ctx: &egui::Context, rect: Rect, x: f32, ts: f32) -> Rect {
+    let g = RowPixels::of(ctx, rect);
+    let room = g.bottom - g.line - g.top;
+    let side = if ts >= room - 1.0 { room } else { ts };
+    let top = g.top + ((room - side) / 2.0).max(0.0);
+    let r = crate::mask_thumbs_ui::snap(ctx, Rect::from_min_size(pos2(x.max(g.eye_x + g.line), top), vec2(side, side)));
+    // Rounding may not move it onto a divider.
+    Rect::from_min_max(pos2(r.left().max(g.eye_x + g.line), r.top().max(g.top)), pos2(r.right(), r.bottom().min(g.bottom - g.line)))
 }
 
 /// fork: gap between the eye column's divider and a top-level thumbnail in upstream's layout.
@@ -421,11 +467,6 @@ fn edge_to_edge_geometry(size: crate::state::LayerThumbnailSize, base: f32, row_
     (row_h - 1.0, row_h)
 }
 
-/// fork: the thumbnail's top: on the row's top edge when it fills the row, centred above the
-/// divider when it was shrunk for a narrow panel.
-fn thumb_top(rect: Rect, ts: f32) -> f32 {
-    rect.top() + ((rect.height() - 1.0 - ts) / 2.0).max(0.0)
-}
 
 /// fork: the selected row's accent outline, drawn after the thumbnails that reach its edges.
 fn paint_selected_outline(painter: &egui::Painter, t: &Tokens, rect: Rect, selected: bool) {
@@ -770,5 +811,26 @@ pub(crate) fn adjustment_icon(label: &str) -> &'static str {
         "Gradient Map" => "gradient",
         "Selective Color" => "pipette",
         _ => "contrast",
+    }
+}
+
+/// fork: the row lock's right-click menu: each of Photoshop's locks, checked when on.
+fn lock_menu(ui: &mut egui::Ui, l: &Layer, actions: &mut Vec<(String, Value)>) {
+    crate::widgets::style_spectrum_popup_menu(ui);
+    let lk = l.locks;
+    for (key, label, on) in [
+        ("transparency", tl!("Lock transparent pixels"), lk.transparency),
+        ("pixels", tl!("Lock image pixels"), lk.pixels),
+        ("position", tl!("Lock position"), lk.position),
+        ("artboard", tl!("Prevent auto-nesting in and out of Artboards and Frames"), lk.artboard),
+        ("all", tl!("Lock all"), lk.all),
+    ] {
+        // Lock Image Pixels includes Lock Transparent Pixels, which waits for it (#4892).
+        let enabled = key != "transparency" || !lk.pixels;
+        let text = crate::menu_keys::menu_row_text(ui, on, label, None);
+        if ui.add_enabled(enabled, egui::Button::new(text)).clicked() {
+            actions.push(("layer.setProps".into(), json!({"layer": l.id.0, "locks": { key: !on }})));
+            ui.close();
+        }
     }
 }

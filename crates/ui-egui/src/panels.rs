@@ -81,6 +81,7 @@ pub use dock::{dock_area, dock_panel, request_dock_width};
 use history::history;
 #[cfg(test)]
 pub(crate) use history::select_snapshot;
+pub(crate) use layer_row::paint_eye_divider; // fork
 pub(crate) use history::selected_snapshot;
 #[cfg(test)]
 pub(crate) use history::step_icon as history_step_icon;

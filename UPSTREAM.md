@@ -212,6 +212,12 @@ the same commit. Format:
   Rows have no gap between them, so the dividers meet and the eye column's line runs through
   effect and Smart Filter rows too; the selected row is square, its outline drawn over the
   thumbnails. Small thumbnails get a compact one-line 28 pt row (Medium keeps 40).
+  Third pass: the purple target outline is one drawing for every kind (`paint_brackets`): the
+  thumbnail's rect snapped to whole physical pixels, four solid bars of one whole-pixel width
+  inside it, clipped to it. Thumbnails, dividers and the eye column's line share one pixel
+  geometry (`RowPixels`, `thumb_rect`, `paint_eye_divider` in `panels/layer_row.rs`; `snap` in
+  `mask_thumbs_ui.rs`), so a thumbnail ends exactly on the divider at any UI scale. A hidden
+  layer's thumbnails (layer and masks) are greyed out like its name.
 - Why: Magnus never uses the filter row and wants the room for the layer list; he finds
   Photoshop's Layers panel clearer about where layers start and end and what clips to what.
 - Files: `crates/ui-egui/src/state/panel_state.rs` (`// fork:` default `show_filters: false`,
@@ -245,10 +251,23 @@ the same commit. Format:
   upstream). Tooltip "Lock layer" / "Unlock layer".
 - Why: Magnus found the lock too small next to the eye, wanted it always there, and the locked
   state clearly visible.
+  Right-click on it: the partial locks (transparent pixels, image pixels, position, artboard
+  nesting, all), checked when on, since the header's Lock row is gone.
 - Files: `panels/layer_row_ui.rs` (`LOCK_W`, `paint_lock`, `paint_filled_lock`, the always-added
-  `Indicator::Lock` in `indicators` and `reserved_width`). The click is upstream's
-  (`simple_lock_toggle` in `panels/layers.rs`).
+  `Indicator::Lock` in `indicators` and `reserved_width`); `lock_menu` in `panels/layer_row.rs`.
+  The click is upstream's (`simple_lock_toggle` in `panels/layers.rs`).
 - On sync: if upstream changes the indicators, keep the lock always present.
+
+### Layers panel header: blend mode, then Opacity and Fill (since 2026-12-04)
+- What: in the Studio theme the header is two rows: the blend mode dropdown across the panel,
+  then Opacity (left) and Fill (right) on one line. The Lock row is gone (every layer row has its
+  own lock; the partial locks are on its right-click menu). The same layout greyed out with no
+  layer selected. The Photoshop (pro) theme keeps upstream's rows.
+- Why: Magnus wanted Opacity and Fill on one line and no second lock at the top.
+- Files: `fork_header`, `fork_inactive_header` and `fork_pct_row` at the end of
+  `panels/layers.rs`, called from `layers` (`// fork:` lines). Upstream UI tests that look for the
+  header's "Lock layer" button in the Studio theme no longer find it.
+- On sync: if upstream changes its header rows, port the change into `fork_header`.
 
 ### Deleting the last layer leaves an empty one (since 2026-12-04)
 - What: deleting the only layer (or a group holding every layer) no longer fails with "a document

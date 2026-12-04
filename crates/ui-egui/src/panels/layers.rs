@@ -146,6 +146,11 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         let bg = crate::doc_props_ui::is_background(&doc, l);
         // Pass Through is a group's mode: offered only when every target is a group.
         let all_groups = ids.iter().all(|id| doc.layer(*id).is_some_and(|x| x.is_group()));
+        // fork: blend mode on its own row, Opacity and Fill side by side under it, no Lock row
+        // (every layer row has its lock; UPSTREAM.md › Layers panel header).
+        if !t.pro {
+            fork_header(app, ui, (l, &ids, &targets), (bg, all_groups), &mut actions);
+        } else {
         ui.horizontal(|ui| {
             ui.add_enabled_ui(!bg, |ui| {
                 let mut m = l.blend;
@@ -238,6 +243,9 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             });
         });
         ui.add_space(2.0);
+        }
+    } else if !t.pro {
+        fork_inactive_header(ui); // fork
     } else {
         inactive_blend_rows(ui, t.pro);
     }
@@ -628,4 +636,95 @@ pub(crate) fn fx_button(ui: &mut egui::Ui, size: f32, tip: &str) -> egui::Respon
 
 pub(super) fn channels(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     crate::channels_panel::show(app, ui);
+}
+
+/// fork: the header's Opacity and Fill row: Opacity on the left half, Fill right-aligned on the
+/// right half. Each closure draws one scrubby label and field and returns their responses.
+fn fork_pct_row<A, B>(ui: &mut egui::Ui, opacity: impl FnOnce(&mut egui::Ui) -> A, fill: impl FnOnce(&mut egui::Ui) -> B) -> (A, B) {
+    ui.horizontal(|ui| {
+        let half = (ui.available_width() / 2.0).max(0.0);
+        let h = ui.spacing().interact_size.y;
+        let a = ui.allocate_ui_with_layout(vec2(half, h), egui::Layout::left_to_right(egui::Align::Center), opacity).inner;
+        let b = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), fill).inner;
+        (a, b)
+    })
+    .inner
+}
+
+/// fork: Studio-theme header for the active layer: blend mode across the panel, then Opacity and
+/// Fill on one line. Same commands and targets as upstream's rows.
+fn fork_header(
+    app: &mut PhotocraftApp,
+    ui: &mut egui::Ui,
+    (l, ids, targets): (&photocraft_doc::Layer, &[LayerId], &Value),
+    (bg, all_groups): (bool, bool),
+    actions: &mut Vec<(String, Value)>,
+) {
+    ui.add_enabled_ui(!bg, |ui| {
+        let mut m = l.blend;
+        let width = ui.available_width();
+        let (chosen, hovered) =
+            widgets::dropdown_wheel_grouped(ui, "blend", tl!("Blend Mode"), &mut m, &blend_options(all_groups, l.blend), width, |m| starts_blend_group(*m));
+        for m in &chosen {
+            let mut p = targets.clone();
+            p["blend"] = json!(m.label());
+            actions.push(("layer.setProps".into(), p));
+        }
+        crate::blend_preview::hover(app, ids, hovered.filter(|_| chosen.is_empty()));
+    });
+    ui.add_space((theme::ROW_GAP - ui.spacing().item_spacing.y).max(0.0));
+    let opacity_label = tl!("Opacity");
+    let fill_label = crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill");
+    let (o, f) = ui
+        .add_enabled_ui(!bg, |ui| {
+        fork_pct_row(
+            ui,
+            |ui| {
+                let mut o = l.opacity * 100.0;
+                let room = (ui.available_width() - LAYER_PCT_W - ui.spacing().item_spacing.x).max(0.0);
+                let scrub = scrub_pct_label(ui, opacity_label, &mut o, room);
+                let field = widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
+                (field.changed || scrub.changed).then(|| pct_action(targets, "opacity", o, scrub.drag.or(field.drag)))
+            },
+            |ui| {
+                let mut f = l.fill_opacity * 100.0;
+                let field = widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
+                let scrub = scrub_pct_label(ui, fill_label, &mut f, ui.available_width());
+                (field.changed || scrub.changed).then(|| pct_action(targets, "fill", f, scrub.drag.or(field.drag)))
+            },
+        )
+        })
+        .inner;
+    actions.extend(o.into_iter().chain(f));
+    ui.add_space(2.0);
+}
+
+/// fork: the same two rows greyed out at Normal and 100% with no layer selected.
+fn fork_inactive_header(ui: &mut egui::Ui) {
+    ui.add_enabled_ui(false, |ui| {
+        let mut m = BlendMode::Normal;
+        let options = blend_options(false, m);
+        let width = ui.available_width();
+        widgets::dropdown_wheel_grouped(ui, "blend", tl!("Blend Mode"), &mut m, &options, width, |m| starts_blend_group(*m));
+    });
+    ui.add_space((theme::ROW_GAP - ui.spacing().item_spacing.y).max(0.0));
+    let opacity_label = tl!("Opacity");
+    let fill_label = crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill");
+    ui.add_enabled_ui(false, |ui| {
+        fork_pct_row(
+            ui,
+            |ui| {
+                let mut o = 100.0;
+                let room = (ui.available_width() - LAYER_PCT_W - ui.spacing().item_spacing.x).max(0.0);
+                scrub_pct_label(ui, opacity_label, &mut o, room);
+                widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
+            },
+            |ui| {
+                let mut f = 100.0;
+                widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
+                scrub_pct_label(ui, fill_label, &mut f, ui.available_width());
+            },
+        );
+    });
+    ui.add_space(2.0);
 }

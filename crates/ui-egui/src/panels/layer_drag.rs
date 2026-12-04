@@ -356,10 +356,7 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
             ui.painter().rect_filled(rect, 0.0, t.hover.gamma_multiply(0.35));
         }
         // fork: every theme continues the eye column's divider through the effect rows.
-        {
-            let x = ui.painter().round_to_pixel_center(rect.left() + 30.0);
-            ui.painter().line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(1.0, t.separator));
-        }
+        crate::panels::paint_eye_divider(ui.painter(), &t, rect);
         // Nested under the layer's eye column so an effect does not read as its own layer (#4572).
         let eye = Rect::from_min_size(pos2(rect.left() + 36.0, rect.center().y - 9.0), vec2(18.0, 18.0));
         // A hidden effect's eye box is left empty (still clickable), like a hidden layer's.
