@@ -373,6 +373,11 @@ impl Hr {
                     let target = job.target.clone();
                     self.job = None;
                     let tail: Vec<&str> = log.lines().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect();
+                    // An automatic update fails out of sight: say so outside the popover too.
+                    self.dot = true;
+                    if !self.open {
+                        self.toast(ToastKind::Info, "The update failed to build", format!("You're still on {}. Open Updates for the log.", short(&self.running)));
+                    }
                     self.notice = Some(Notice {
                         kind: NoticeKind::BuildFailed,
                         title: "The build failed".into(),
