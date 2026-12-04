@@ -376,7 +376,11 @@ impl Hr {
                     // An automatic update fails out of sight: say so outside the popover too.
                     self.dot = true;
                     if !self.open {
-                        self.toast(ToastKind::Info, "The update failed to build", format!("You're still on {}. Open Updates for the log.", short(&self.running)));
+                        self.toast(
+                            ToastKind::Info,
+                            "The update failed to build",
+                            format!("You're still on {}. Open Updates for the log.", short(&self.running)),
+                        );
                     }
                     self.notice = Some(Notice {
                         kind: NoticeKind::BuildFailed,

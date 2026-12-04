@@ -333,7 +333,6 @@ pub fn body(
     });
     // fork: the Colors row and the folding library (UPSTREAM.md › Brush shortcuts and popup).
     if let Some([fg, bg]) = colors {
-        ui.add_space(6.0);
         crate::hr_brush_popup::colors_row(ui, fg, bg, &mut picks);
     }
     ui.add_space(6.0);

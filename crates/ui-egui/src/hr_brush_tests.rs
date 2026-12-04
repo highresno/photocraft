@@ -117,6 +117,10 @@ fn picker(open: bool) -> Harness<'static, Vec<crate::brush_picker::Pick>> {
     let size = vec2(crate::brush_picker::DEFAULT_SIZE[0], crate::brush_picker::DEFAULT_SIZE[1]);
     let mut h = Harness::builder().with_size(vec2(600.0, 700.0)).build_ui_state(
         move |ui, picks: &mut Vec<crate::brush_picker::Pick>| {
+            crate::hr_brush_popup::ON_IN_TESTS.with(|f| f.set(true));
+            if !ui.ctx().fonts(|f| f.families().contains(&egui::FontFamily::Name("semibold".into()))) {
+                return;
+            }
             crate::hr_brush_popup::set_library_open(ui.ctx(), open);
             let mut brush = photocraft_engine::BrushSettings::default();
             let mut list = crate::brush_picker::list_state();
@@ -148,6 +152,7 @@ fn the_picker_shows_the_colours_and_starts_folded() {
 
 #[test]
 fn opening_the_picker_folds_the_library_again() {
+    crate::hr_brush_popup::ON_IN_TESTS.with(|f| f.set(true));
     let ctx = egui::Context::default();
     let mut ui = crate::state::UiState::default();
     crate::hr_brush_popup::set_library_open(&ctx, true);

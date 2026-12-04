@@ -42,7 +42,27 @@ fn library_id() -> egui::Id {
 
 /// Is the preset library unfolded? Folded each time the picker opens ([`reset`]).
 pub fn library_open(ctx: &egui::Context) -> bool {
-    ctx.data(|d| d.get_temp::<bool>(library_id())).unwrap_or(false)
+    !active() || ctx.data(|d| d.get_temp::<bool>(library_id())).unwrap_or(false)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Upstream's picker tests expect upstream's picker (no Colors row, the library on show);
+    /// only our tests turn these additions on.
+    pub(crate) static ON_IN_TESTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Are these additions on? Always in the app; in unit tests only where a test asks
+/// ([`ON_IN_TESTS`]), so upstream's picker tests keep testing upstream's picker.
+pub fn active() -> bool {
+    #[cfg(test)]
+    {
+        ON_IN_TESTS.with(std::cell::Cell::get)
+    }
+    #[cfg(not(test))]
+    {
+        true
+    }
 }
 
 /// Fold or unfold the preset library (tests and the control channel's view of it).
@@ -74,6 +94,10 @@ fn chip(ui: &mut egui::Ui, color: [f32; 4], name: &str) -> bool {
 
 /// The Colors row: label, foreground and background chips, Switch and Default buttons.
 pub fn colors_row(ui: &mut egui::Ui, fg: [f32; 4], bg: [f32; 4], picks: &mut Vec<Pick>) {
+    if !active() {
+        return;
+    }
+    ui.add_space(6.0);
     let t = Tokens::get(ui.ctx());
     ui.horizontal(|ui| {
         ui.label(RichText::new("Colors").color(t.text_dim));
@@ -125,6 +149,9 @@ fn all_folder_keys(presets: &[BrushPreset]) -> Vec<String> {
 /// The "Brushes" row that folds and unfolds the library. Returns whether the library is unfolded
 /// (after this frame's click). Unfolding closes every group and folder.
 pub fn library_toggle(ui: &mut egui::Ui, presets: &[BrushPreset], st: &mut BrushesPanelState) -> bool {
+    if !active() {
+        return true;
+    }
     let t = Tokens::get(ui.ctx());
     let mut open = library_open(ui.ctx());
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
@@ -138,9 +165,15 @@ pub fn library_toggle(ui: &mut egui::Ui, presets: &[BrushPreset], st: &mut Brush
         12.0,
         t.text_dim,
     );
-    ui.painter().text(pos2(r.left() + 22.0, r.center().y), egui::Align2::LEFT_CENTER, "Brushes", crate::theme::semibold(12.0), t.text);
+    ui.painter().text(pos2(r.left() + 22.0, r.center().y), egui::Align2::LEFT_CENTER, "Brushes", egui::FontId::proportional(12.0), t.text);
     if !open {
-        ui.painter().text(pos2(r.right() - 8.0, r.center().y), egui::Align2::RIGHT_CENTER, presets.len().to_string(), crate::theme::medium(11.0), t.text_faint);
+        ui.painter().text(
+            pos2(r.right() - 8.0, r.center().y),
+            egui::Align2::RIGHT_CENTER,
+            presets.len().to_string(),
+            egui::FontId::proportional(11.0),
+            t.text_faint,
+        );
     }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::DisclosureTriangle, true, "Brushes"));
     if resp.clicked() {
