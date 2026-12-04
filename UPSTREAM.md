@@ -237,6 +237,19 @@ the same commit. Format:
   Smart object badge: `paint_smart_badge` in `panels/smart_ui.rs` (`// fork:` in `thumb_badge`).
 - On sync: keep the default off. If upstream renames or reworks the filter row, ask Magnus.
 
+### Lock icon on every layer row (since 2026-12-04)
+- What: each layer row has a lock as big as the eye (15 pt). Unlocked: a faint open lock that
+  brightens under the pointer; a click locks the layer (Lock All). Fully locked: a filled lock in
+  the accent colour; partly locked (transparency, pixels, position): the outline lock in the
+  accent colour. A click on a locked one unlocks it (the Background becomes a normal layer, as
+  upstream). Tooltip "Lock layer" / "Unlock layer".
+- Why: Magnus found the lock too small next to the eye, wanted it always there, and the locked
+  state clearly visible.
+- Files: `panels/layer_row_ui.rs` (`LOCK_W`, `paint_lock`, `paint_filled_lock`, the always-added
+  `Indicator::Lock` in `indicators` and `reserved_width`). The click is upstream's
+  (`simple_lock_toggle` in `panels/layers.rs`).
+- On sync: if upstream changes the indicators, keep the lock always present.
+
 ### Deleting the last layer leaves an empty one (since 2026-12-04)
 - What: deleting the only layer (or a group holding every layer) no longer fails with "a document
   must keep at least one layer"; it is deleted and a fresh empty transparent layer takes its

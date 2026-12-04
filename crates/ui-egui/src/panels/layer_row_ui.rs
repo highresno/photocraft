@@ -22,6 +22,41 @@ pub const RIGHT_PAD: f32 = 10.0;
 const GAP: f32 = 4.0;
 /// Width of an icon indicator (lock, link).
 const ICON_W: f32 = 14.0;
+/// fork: the lock's slot, sized like the eye (15 pt icon) rather than the 12 pt indicators.
+const LOCK_W: f32 = 18.0;
+
+/// fork: the row's lock. Fully locked: a filled lock in the accent colour. Partly locked
+/// (transparency, pixels, position or artboard only): the outline lock in the accent colour.
+/// Unlocked: a faint open lock that brightens under the pointer; a click locks all.
+fn paint_lock(ui: &egui::Ui, painter: &Painter, r: Rect, l: &Layer) {
+    let t = Tokens::get(ui.ctx());
+    let icon = Rect::from_center_size(r.center(), vec2(LOCK_W, LOCK_W));
+    let hovered = ui.rect_contains_pointer(r);
+    if l.locks.all {
+        paint_filled_lock(painter, r.center(), 15.0, t.accent);
+    } else if l.locks.any() {
+        icons::paint(ui, icon, "lock", 15.0, t.accent);
+    } else {
+        icons::paint(ui, icon, "lock-open", 15.0, if hovered { t.text_dim } else { t.text_faint.gamma_multiply(0.5) });
+    }
+    let tip = if l.locks.any() { tl!("Unlock layer") } else { tl!("Lock layer") };
+    ui.interact(r, ui.scope_id().with(("row-lock-tip", l.id.0)), Sense::hover()).on_hover_text(tip);
+}
+
+/// fork: a solid padlock `size` pt tall centred on `c`: a filled body and a thick shackle.
+fn paint_filled_lock(painter: &Painter, c: egui::Pos2, size: f32, color: egui::Color32) {
+    let body = Rect::from_min_size(pos2(c.x - size * 0.36, c.y - size * 0.05), vec2(size * 0.72, size * 0.5));
+    painter.rect_filled(body, 2.0, color);
+    let (rx, top, foot) = (size * 0.22, c.y - size * 0.45, body.top() + 1.0);
+    let cy = top + rx;
+    let mut pts = vec![pos2(c.x - rx, foot)];
+    for i in 0..=12 {
+        let a = std::f32::consts::PI * (1.0 + i as f32 / 12.0);
+        pts.push(pos2(c.x + rx * a.cos(), cy + rx * a.sin()));
+    }
+    pts.push(pos2(c.x + rx, foot));
+    painter.add(Shape::line(pts, Stroke::new(size * 0.13, color)));
+}
 /// Width of the effects triangle beside the fx badge.
 const TRIANGLE_W: f32 = 10.0;
 /// The blend-mode label is shown only while the name keeps at least this much room.
@@ -88,9 +123,8 @@ pub fn reserved_width(l: &Layer) -> f32 {
     if unsupported_key(l).is_some() {
         w += ICON_W + GAP;
     }
-    if l.locks.any() {
-        w += ICON_W + GAP;
-    }
+    // fork: the lock slot is always there (faint open lock when unlocked), as wide as the eye.
+    w += LOCK_W + GAP;
     let smart = crate::smart_ui::has_filters(l);
     if !l.effects.items.is_empty() || smart {
         w += TRIANGLE_W + GAP;
@@ -150,7 +184,6 @@ pub fn indicators(
     actions: &mut Vec<(String, Value)>,
 ) -> (f32, Vec<(Indicator, Rect)>, bool) {
     let t = Tokens::get(ui.ctx());
-    let locked = l.locks.any();
     let fx_font = theme::semibold(11.0);
     let blend_font = FontId::proportional(10.5);
     let has_fx = !l.effects.items.is_empty();
@@ -163,9 +196,8 @@ pub fn indicators(
     if unsupported.is_some() {
         items.push((Indicator::Unsupported, ICON_W));
     }
-    if locked {
-        items.push((Indicator::Lock, ICON_W));
-    }
+    // fork: every row has its lock, so a layer can be locked from the row (UPSTREAM.md › Lock icon).
+    items.push((Indicator::Lock, LOCK_W));
     if has_fx || has_smart {
         items.push((Indicator::FxTriangle, TRIANGLE_W));
     }
@@ -192,7 +224,7 @@ pub fn indicators(
                 let tip = crate::i18n::fmt(tl!("Not rendered: this adjustment ({key}) is kept as imported."), &[("key", key)]);
                 ui.interact(r, ui.scope_id().with(("row-unsupported", l.id.0)), Sense::hover()).on_hover_text(tip);
             }
-            Indicator::Lock => icons::paint(ui, Rect::from_center_size(r.center(), vec2(ICON_W, ICON_W)), "lock", 12.0, t.text_faint),
+            Indicator::Lock => paint_lock(ui, painter, r, l),
             Indicator::Link => icons::paint(ui, Rect::from_center_size(r.center(), vec2(ICON_W, ICON_W)), "link-2", 12.0, t.text_faint),
             Indicator::Fx => {
                 if let Some(g) = fx_galley.clone() {
