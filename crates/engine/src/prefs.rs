@@ -386,6 +386,9 @@ pub struct Interface {
     pub notification_auto_hide: bool,
     /// Seconds a notice stays on screen before it hides itself (Auto Hide Notifications).
     pub notification_duration_seconds: u32,
+    /// fork: Magnus's UI Brightness for the one theme, 1 (darker) to 10 (lighter); see
+    /// UPSTREAM.md › One dark theme.
+    pub ui_brightness: u32,
 }
 
 impl Default for Interface {
@@ -414,6 +417,7 @@ impl Default for Interface {
             show_file_name_in_title: true,
             notification_auto_hide: true,
             notification_duration_seconds: 6,
+            ui_brightness: 5,
         }
     }
 }

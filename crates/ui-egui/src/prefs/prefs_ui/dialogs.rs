@@ -130,6 +130,22 @@ pub fn apply(app: &mut PhotocraftApp, id: u64) -> Result<Value, String> {
     Ok(result)
 }
 
+/// fork: apply Preferences as they change, without an Apply button. Waits while a text or number
+/// field is being typed in (it applies when the field loses focus) and while the mouse button is
+/// held (a slider applies when it is let go), so a half-typed value is never normalised under the
+/// cursor. A failure (say, a colour picker still open) leaves the draft to try again next frame.
+pub fn apply_live(app: &mut PhotocraftApp, ctx: &egui::Context, id: u64) {
+    if ctx.egui_wants_keyboard_input() || ctx.input(|i| i.pointer.any_down()) {
+        return;
+    }
+    let Some(d) = app.ui.dialogs.iter().find(|d| d.id == id) else { return };
+    if !preferences_changed(app, &d.fields) {
+        return;
+    }
+    // Quietly: it is tried again every frame until it goes through.
+    let _ = apply(app, id);
+}
+
 /// The size Preferences opens at: room for the widest section and about 30 settings rows. The
 /// dialog's resize grip changes it, and its contents follow (#7420).
 pub const PREFERENCES_SIZE: egui::Vec2 = egui::vec2(1040.0, 800.0);

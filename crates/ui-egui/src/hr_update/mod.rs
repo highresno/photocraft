@@ -102,6 +102,7 @@ struct Hr {
     close_at: Option<Instant>,
     /// Heads a toast was already shown for.
     announced: Vec<String>,
+    history_open: bool,
     /// Next look at `state.json` for the launcher's event: it writes "updated" only after this
     /// build's health marker, so later than the read at start.
     event_poll: Instant,
@@ -154,6 +155,7 @@ impl Hr {
             countdown: None,
             close_at: None,
             announced: Vec::new(),
+            history_open: false,
             event_poll: now,
         }))
     }
@@ -177,7 +179,15 @@ impl Hr {
         let Some(event) = self.state.event.take() else { return };
         self.save();
         match event {
-            Event::Updated { commit, message } => self.toast(ToastKind::Info, format!("Updated to {}", short(&commit)), message),
+            Event::Updated { commit, message } => {
+                let from = self.state.previous.as_ref().map(|p| p.commit.clone()).unwrap_or_default();
+                let changes = engine::changes_between(&self.src(), &from, &commit);
+                let entry = engine::HistoryEntry { time: now_unix(), channel: self.state.installed.channel, commit: commit.clone(), changes };
+                self.state.history.insert(0, entry);
+                self.state.history.truncate(engine::HISTORY_MAX);
+                self.save();
+                self.toast(ToastKind::Info, format!("Updated to {}", short(&commit)), message);
+            }
             Event::Crashed { commit, back_to } => {
                 self.overlay = Some(Overlay {
                     title: "Crashed on launch".into(),
@@ -859,6 +869,40 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens, unsaved: bool) {
                     });
                     if secondary(ui, t, "Check for updates", w) {
                         act = Act::Check;
+                    }
+                }
+                // Installed updates, newest first: read-only, folded by default.
+                if !h.state.history.is_empty() {
+                    ui.separator();
+                    let (row, resp) = ui.allocate_exact_size(vec2(w, 22.0), Sense::click());
+                    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, h.history_open, "Update history"));
+                    let tint = if resp.hovered() { t.text } else { t.text_dim };
+                    ui.painter().text(row.left_center(), Align2::LEFT_CENTER, "Update history", crate::theme::medium(13.0), tint);
+                    let chevron = Rect::from_center_size(pos2(row.right() - 8.0, row.center().y), Vec2::splat(16.0));
+                    crate::icons::paint(ui, chevron, if h.history_open { "chevron-up" } else { "chevron-down" }, 14.0, tint);
+                    if resp.clicked() {
+                        h.history_open = !h.history_open;
+                    }
+                    if h.history_open {
+                        egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            for (i, e) in h.state.history.iter().enumerate() {
+                                if i > 0 {
+                                    ui.add_space(8.0);
+                                }
+                                ui.label(
+                                    RichText::new(format!("{} · {} · {}", engine::ago(e.time, now), e.channel.label(), short(&e.commit)))
+                                        .color(t.text_dim)
+                                        .size(12.0),
+                                );
+                                for ch in e.changes.iter().take(5) {
+                                    ui.label(RichText::new(&ch.message).color(t.text).size(13.0));
+                                }
+                                if e.changes.len() > 5 {
+                                    ui.label(RichText::new(format!("and {} more", e.changes.len() - 5)).color(t.text_dim).size(12.0));
+                                }
+                            }
+                        });
                     }
                 }
                 // Footer: Experimental only.

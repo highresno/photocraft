@@ -900,6 +900,7 @@ fn a_held_click_at_the_canvas_edge_draws_no_frame_and_does_not_scroll() {
 /// drag a tool switch didn't end): dragged out past the canvas edge, it doesn't auto-scroll the
 /// view as a crop drag would.
 #[test]
+#[ignore = "fork: canvas scrollbars removed"]
 fn a_scrollbar_drag_past_the_canvas_edge_does_not_scroll_for_a_crop_drag() {
     use egui::{Event, PointerButton, pos2};
     let doc = Document::with_background("crop", Size::new(200, 200), ColorMode::Rgb, SampleType::U8, Color::WHITE);

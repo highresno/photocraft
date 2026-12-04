@@ -249,7 +249,8 @@ fn eye_action(row: Row, visible: bool, gray_view: bool, layer_id: Option<u64>) -
 fn paint_row_background(painter: &egui::Painter, t: &Tokens, rect: Rect, selected: bool, hovered: bool) {
     let radius = if t.pro { 0.0 } else { t.radius };
     if selected {
-        painter.rect_filled(rect, radius, if t.pro { t.row_selected } else { t.hover });
+        // fork: the accent tint for a selected channel, as for layers (UPSTREAM.md › One dark theme).
+        painter.rect_filled(rect, radius, t.row_selected);
     } else if hovered {
         painter.rect_filled(rect, radius, t.hover.gamma_multiply(0.5));
     }

@@ -63,11 +63,41 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Preferences apply instantly (since 2026-12-04)
+- What: every change in Edit > Preferences applies and saves as soon as it is made (a text or
+  number field when it loses focus, a slider when it is let go). The OK / Cancel / Apply row is
+  replaced by one Close button; Esc and the close box keep changes too. Reset Section and the
+  "Applies at next launch." notes are upstream's and stay.
+- Why: Magnus found pressing Apply all the time tiring and old-fashioned; he wants settings to
+  behave like a modern app's, with no commit step.
+- Files: `crates/ui-egui/src/prefs/prefs_ui/dialogs.rs` (`apply_live`),
+  `crates/ui-egui/src/prefs/prefs_ui.rs` (re-export), `crates/ui-egui/src/dialogs.rs` (two
+  `// fork:` spots: the button row and the call after each frame).
+- On sync: if upstream reworks the Preferences dialog or its buttons, keep instant apply and a
+  single Close; if upstream adds its own live-apply, prefer theirs and drop ours. Upstream tests
+  that click OK / Apply / Cancel on Preferences may need adjusting.
+
+### Canvas fills the window: no scrollbars, floating info (since 2026-12-04)
+- What: the canvas has no scrollbars (and so no frame/gutter along its right and bottom edges),
+  and the full-width status bar is gone. Its contents (zoom %, colour mode and depth, size,
+  layer count, status messages, background jobs) float in a small pill at the canvas's
+  bottom-left, which collapses to a single info icon (remembered). Fit on Screen is a single
+  floating icon at the bottom-right. Window > Status Bar still shows/hides both.
+- Why: Magnus navigates with mouse and keyboard only; scrollbars, the frame and the bottom row
+  just took usable canvas space.
+- Files: `crates/ui-egui/src/canvas/canvas_overlay.rs` (new), `// fork:` lines in
+  `canvas.rs` (mod), `canvas/tabs.rs` (calls the overlay), `app/frame.rs` (status bar not drawn),
+  `menus/view_cmds.rs` (`shows_scrollbars` returns false); tests adjusted in
+  `canvas/zoom_window_fit.rs` and `tools/crop_ui/tests.rs` (scrollbar drag test ignored).
+- On sync: keep scrollbars off and the status bar row hidden. If upstream adds new status bar
+  content in `panels/status_bar.rs` / `chrome_ui.rs::status_bar_pro`, add it to the overlay.
+
 ### Own update system (since 2026-12-04)
 - What: the round update button left of the theme toggle with the Updates popover; Stable
   (`main`) and Experimental (`experimental`) channels; Experimental checks every 15 s; updates
   build only what changed on Magnus's PC and restart; a build that crashes on launch is rolled
-  back; each channel has its own settings folder.
+  back; each channel has its own settings folder; a folded "Update history" in the popover lists
+  every installed update with its commit messages (Magnus asked for it, 2026-12-04).
 - Why: Magnus iterates fast with AI and wants to see changes within seconds, never wait for
   GitHub builds, and never be "updated" back to the original. **Upstream's own updater must stay
   switched off**: it would offer storytold's releases and replace his version.
@@ -78,6 +108,51 @@ the same commit. Format:
 - On sync: keep upstream's updater off, whatever it becomes, and keep ours plugged into the
   title bar and the frame loop. If upstream moves the theme toggle or rebuilds the title bar,
   put the button back left of the theme toggle. Test: `cargo test -p photocraft-ui-egui --lib hr_update`.
+
+### One dark theme (since 2026-12-04)
+- What: the app has exactly one look: upstream's **Studio (Dark)** theme (the restyled UI that
+  came with v0.23), lightened, with a **UI Brightness** slider (1 to 10, default 5) in Preferences ›
+  Interface › Appearance that moves every surface and text colour together between a darker
+  grey (step 1, panels #232326) and a mid-dark grey (step 10, panels #36363A); upstream's
+  near-black is darker than step 1. No light
+  mode, no other dark themes, no theme toggle in the title bar, no Window › Theme menu, no theme
+  rows in Preferences › Interface, Darken/Lighten Interface do nothing. Saved theme prefs are
+  ignored. Selected states are made visible: the active dock panel tab is bright, underlined in
+  the accent colour and joins its panel over a darker strip; selected list rows (layers,
+  channels, presets, actions, paths, Preferences sections...) get an accent tint.
+- Why: Magnus only uses this dark theme and sees the others as clutter; the original was too
+  dark (a first small step was still too dark), and in it he could not tell which tab or row was selected. **Do not bring back upstream's
+  other themes, light mode or theme pickers, and drop new themes or light-mode work from upstream.**
+  If upstream restyles Studio, take the restyle but keep the UI Brightness slider and
+  its range, not near-black and keep the selected-state markers.
+- Files: `crates/ui-egui/src/theme.rs` (`FIXED_THEME`, `studio_tokens`, `studio_lightest`,
+  `set_studio_level`), `interface.uiBrightness` in `crates/engine/src/prefs.rs` and
+  `prefs/validate.rs`, and the `// fork:`
+  lines in `prefs/prefs_ui/appearance.rs` (`brightness_row`, `sync_appearance`), `prefs/prefs_ui/fields.rs`, `app/prefs.rs`, `panels/title_bar.rs`,
+  `menus/items.rs`, `panels/panel_docking.rs`, `panels/layer_row.rs`, `panels/channels_panel.rs`.
+  The other themes' code and the engine's theme prefs stay as upstream has them (unused), so
+  syncs merge cleanly; `FIXED_THEME = None` would bring the pickers back.
+- On sync: keep `FIXED_THEME` and the guards. If upstream renames or replaces Studio, point
+  `FIXED_THEME` at its successor and re-apply the lightening. If upstream adds a new theme
+  picker, menu or toggle, hide it behind `FIXED_THEME` too. The update button stays where the
+  theme toggle was (far right group of the title bar).
+
+### Dockable panels, no icon rail (since 2026-12-04)
+- What: the vertical icon rail beside the right dock is gone. Panels open from the Window menu and
+  are normal dockable panels: drag a tab to stack, regroup or float it, like Photoshop. Properties
+  docks in the column instead of floating over the canvas. Default dock: Color, Properties,
+  Layers on the right. The arrangement is remembered between launches (Remember Workspace
+  Changes). A layout saved while the rail existed is reset once to this default (`hrDock` marker
+  in the saved `panelLayout`).
+- Why: Magnus found the rail, which switched one panel at a time, tiring and unreliable; he wants
+  to pick panels from Window and place them himself.
+- Files: `// fork:` lines in `crates/ui-egui/src/prefs/prefs_ui/startup.rs` (`panels.rail =
+  false`), `crates/ui-egui/src/dock.rs` (`HR_DOCK_KEY`, `hr_default_dock`, marker in
+  `snapshot`, reset in `restore`), `crates/ui-egui/src/panels/panel_docking.rs`
+  (`HR_FLOAT_PROPERTIES`).
+- On sync: keep the rail off and Properties docked whatever upstream does to the rail or the
+  Studio layout. Bump `HR_DOCK_VERSION` only if a saved layout must be reset again. If upstream
+  removes the rail itself, drop the `rail = false` line.
 
 ### Brush shortcuts and popup (since 2026-12-04)
 - What: (1) **Ctrl+right-drag** with a painting tool changes the brush **hardness** only (left

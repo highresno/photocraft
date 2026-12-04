@@ -54,6 +54,27 @@ pub enum Event {
     Crashed { commit: String, back_to: String },
 }
 
+/// One installed update, as the history lists it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoryEntry {
+    /// Unix seconds.
+    pub time: i64,
+    pub channel: Channel,
+    pub commit: String,
+    /// The commits it brought, newest first (subjects only, at most 50).
+    #[serde(default)]
+    pub changes: Vec<HistoryChange>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoryChange {
+    pub commit: String,
+    pub message: String,
+}
+
+/// How many updates the history keeps.
+pub const HISTORY_MAX: usize = 50;
+
 /// `state.json` in the update home, shared with `photocraft-hr` (the launcher and swap helper).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct State {
@@ -69,6 +90,9 @@ pub struct State {
     pub flagged: Vec<String>,
     #[serde(default)]
     pub event: Option<Event>,
+    /// Every installed update, newest first, with its commit messages (the popover's history).
+    #[serde(default)]
+    pub history: Vec<HistoryEntry>,
     /// Fields the launcher writes that this build doesn't know.
     #[serde(flatten)]
     pub other: serde_json::Map<String, serde_json::Value>,
@@ -155,13 +179,40 @@ fn looks_offline(error: &str) -> bool {
     ["could not resolve host", "unable to access", "failed to connect", "timed out", "network", "connection"].iter().any(|w| e.contains(w))
 }
 
+/// A commit subject as Magnus reads it: without CI tags (`[skip ci]`) and without a code-area
+/// prefix (`hr_update: `, `publish.ps1: `), first letter capitalised.
+pub fn readable(subject: &str) -> String {
+    let mut s = subject.trim().to_string();
+    // Trailing bracket tags.
+    while s.ends_with(']') {
+        let Some(open) = s.rfind('[') else { break };
+        s.truncate(open);
+        s = s.trim_end().to_string();
+    }
+    // A leading area prefix: one lowercase token with code characters, then ": ".
+    if let Some((prefix, rest)) = s.split_once(": ") {
+        let code_like = !prefix.contains(' ')
+            && prefix.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+            && prefix.chars().any(|c| matches!(c, '_' | '/' | '.' | '-' | ':'))
+            || prefix.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+        if code_like && !rest.trim().is_empty() {
+            s = rest.trim().to_string();
+        }
+    }
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => s,
+    }
+}
+
 /// Parses `git log --format=%H%x1f%s%x1f%ct` output.
 pub fn parse_log(text: &str) -> Vec<Change> {
     text.lines()
         .filter_map(|line| {
             let mut parts = line.split('\u{1f}');
             let commit = parts.next()?.trim().to_string();
-            let message = parts.next()?.to_string();
+            let message = readable(parts.next()?);
             let time = parts.next()?.trim().parse().ok()?;
             (!commit.is_empty()).then_some(Change { commit, message, time })
         })
@@ -192,11 +243,23 @@ pub fn check(src: &Path, channel: Channel, installed: &str, known_head: Option<&
     }
     let fmt = "--format=%H%x1f%s%x1f%ct";
     let range = format!("{installed}..{head}");
-    let count = run(git(src).args(["rev-list", "--count"]).arg(&range)).ok().and_then(|n| n.parse().ok()).unwrap_or(0);
-    let changes = run(git(src).args(["log", "-n", "3", fmt]).arg(&range)).map(|t| parse_log(&t)).unwrap_or_default();
-    let head_change = run(git(src).args(["log", "-n", "1", fmt]).arg(&head)).ok().and_then(|t| parse_log(&t).into_iter().next());
+    let count = run(git(src).args(["rev-list", "--count", "--no-merges"]).arg(&range)).ok().and_then(|n| n.parse().ok()).unwrap_or(0);
+    let changes = run(git(src).args(["log", "--no-merges", "-n", "3", fmt]).arg(&range)).map(|t| parse_log(&t)).unwrap_or_default();
+    let head_change = run(git(src).args(["log", "--no-merges", "-n", "1", fmt]).arg(&head)).ok().and_then(|t| parse_log(&t).into_iter().next());
     let older = count == 0 && head != installed;
     CheckResult::Found(Pending { channel, head, changes, count, older, head_change })
+}
+
+/// The commits between `from` and `to` in the update checkout, newest first (just `to` when
+/// `from` is unknown or not an ancestor).
+pub fn changes_between(src: &Path, from: &str, to: &str) -> Vec<HistoryChange> {
+    let fmt = "--format=%H%x1f%s%x1f%ct";
+    let listed = if from.is_empty() { Err(String::new()) } else { run(git(src).args(["log", "--no-merges", "-n", "50", fmt]).arg(format!("{from}..{to}"))) };
+    let mut changes = listed.map(|t| parse_log(&t)).unwrap_or_default();
+    if changes.is_empty() {
+        changes = run(git(src).args(["log", "--no-merges", "-n", "1", fmt]).arg(to)).map(|t| parse_log(&t)).unwrap_or_default();
+    }
+    changes.into_iter().map(|c| HistoryChange { commit: c.commit, message: c.message }).collect()
 }
 
 /// A step of the update job.
@@ -257,7 +320,7 @@ fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBoo
     run(git(&src).args(["fetch", "--quiet", "origin"]).arg(&branch)).map_err(|e| if looks_offline(&e) { JobMsg::Offline } else { JobMsg::Failed(e) })?;
     let commit = run(git(&src).args(["rev-parse"]).arg(format!("origin/{branch}"))).map_err(JobMsg::Failed)?;
     run(git(&src).args(["checkout", "--quiet", "--force"]).arg(&commit)).map_err(JobMsg::Failed)?;
-    let message = run(git(&src).args(["log", "-n", "1", "--format=%s"]).arg(&commit)).unwrap_or_default();
+    let message = run(git(&src).args(["log", "--no-merges", "-n", "1", "--format=%s"]).arg(&commit)).map(|m| readable(&m)).unwrap_or_default();
     if stop() {
         return Err(JobMsg::Cancelled);
     }
@@ -298,6 +361,7 @@ fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBoo
     });
     let total = build_total.max(1);
     let mut done = 0usize;
+    let mut rebuilt = 0usize;
     let mut rendered = Vec::<String>::new();
     if let Some(stdout) = child.stdout.take() {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
@@ -309,8 +373,18 @@ fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBoo
             match v["reason"].as_str() {
                 Some("compiler-artifact") => {
                     done += 1;
+                    // Cargo lists every part, also the ones it reuses from the cache ("fresh"):
+                    // the detail names only what is really compiled.
+                    if !v["fresh"].as_bool().unwrap_or(false) {
+                        rebuilt += 1;
+                    }
                     let pct = 8.0 + 80.0 * (done as f32 / total.max(done) as f32);
-                    send(BUILD, 2, pct, format!("{done} of {} parts", total.max(done)));
+                    let detail = if rebuilt == 0 {
+                        "Checking what changed".to_string()
+                    } else {
+                        format!("{rebuilt} changed {}", if rebuilt == 1 { "part" } else { "parts" })
+                    };
+                    send(BUILD, 2, pct, detail);
                 }
                 Some("compiler-message") => {
                     if let Some(r) = v["message"]["rendered"].as_str() {
@@ -429,6 +503,14 @@ mod tests {
         let changes = parse_log(text);
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].message, "Fix crop");
+    }
+
+    #[test]
+    fn subjects_lose_ci_tags_and_code_prefixes() {
+        assert_eq!(readable("hr_update: a failed build shows a toast [skip ci]"), "A failed build shows a toast");
+        assert_eq!(readable("Brush: Ctrl+right-drag sets hardness [skip ci]"), "Brush: Ctrl+right-drag sets hardness");
+        assert_eq!(readable("fix: crop handles"), "Crop handles");
+        assert_eq!(readable("Use our own app icon"), "Use our own app icon");
     }
 
     #[test]

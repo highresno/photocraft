@@ -171,7 +171,8 @@ impl ViewOptions {
     }
     /// Photoshop's full screen modes show no scroll bars.
     pub fn shows_scrollbars(&self) -> bool {
-        self.screen_mode == "standard"
+        // fork: no canvas scrollbars; Magnus pans and zooms with the mouse and keyboard.
+        false
     }
 }
 

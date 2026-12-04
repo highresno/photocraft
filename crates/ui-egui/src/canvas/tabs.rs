@@ -11,6 +11,10 @@ pub fn document_area(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     crate::distort_ui::drop_foreign(app);
     crate::layer_transfer::prepare(app, ui.ctx());
     documents(app, ui);
+    // fork: the status bar's contents float over the canvas instead of taking a row.
+    if app.session.active().is_some() {
+        super::canvas_overlay::show(app, ui, ui.max_rect());
+    }
     crate::layer_transfer::finish(app, ui.ctx());
     // Once a frame, not per document view: the right-click or options-bar Brush Preset picker.
     crate::paint_mouse::show_picker(app, ui.ctx());

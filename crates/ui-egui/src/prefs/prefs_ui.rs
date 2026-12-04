@@ -5,7 +5,8 @@
 //!
 //! The values live in the engine ([`photocraft_engine::prefs::Preferences`], so agents read and
 //! change them with `prefs.get` / `prefs.set`); this module only edits a working copy in a dialog
-//! and commits it with those commands on Apply or OK.
+//! and commits it with those commands on Apply or OK. fork: Preferences commits each change at
+//! once (`apply_live`) and has only a Close button.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
@@ -77,7 +78,7 @@ use appearance::{DARK_THEME_OPTIONS, LIGHT_THEME_OPTIONS, display_scale, favorit
 pub(crate) use appearance::{appearance_context_menu, cycle_appearance, step_brightness, sync_appearance};
 pub use appearance::{canvas_style, pasteboard_color};
 pub use dialogs::{
-    PREFERENCES_SIZE, apply, confirm, invoke, is_preferences, open_mismatch, open_preferences, open_shortcuts, owns, preferences_changed, width,
+    PREFERENCES_SIZE, apply, apply_live, confirm, invoke, is_preferences, open_mismatch, open_preferences, open_shortcuts, owns, preferences_changed, width,
 };
 #[cfg(test)]
 use dialogs::{preference_values, presets_io_body, settings_height};

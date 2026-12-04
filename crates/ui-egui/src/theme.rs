@@ -155,6 +155,10 @@ impl ThemeKind {
     }
 }
 
+// fork: Magnus's version has one theme, Studio (dark), lightened a notch; every theme choice in
+// the UI resolves to it (UPSTREAM.md › One dark theme). `None` would restore upstream's pickers.
+pub const FIXED_THEME: Option<ThemeKind> = Some(ThemeKind::Studio);
+
 /// Colour and shape tokens.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tokens {
@@ -211,6 +215,119 @@ pub struct Tokens {
     pub caption_close_text: Color32,
     /// Dims the main window behind a modal that takes all input (Camera Raw).
     pub scrim: Color32,
+}
+
+// fork: the Studio theme at UI Brightness `level` (1 to 10): step 1 is the darker grey, step 10 the
+// mid-dark grey, and every surface, border and text colour moves between the two together so
+// contrast holds (UPSTREAM.md › One dark theme).
+static STUDIO_LEVEL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(STUDIO_DEFAULT_LEVEL);
+
+/// fork: UI Brightness when nothing is saved.
+pub const STUDIO_DEFAULT_LEVEL: u32 = 5;
+
+/// fork: the UI Brightness the Studio tokens are built at.
+pub fn studio_level() -> u32 {
+    STUDIO_LEVEL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// fork: set the UI Brightness (clamped to 1..=10); true when it changed. Re-apply the theme after.
+pub fn set_studio_level(level: u32) -> bool {
+    let level = level.clamp(1, 10);
+    STUDIO_LEVEL.swap(level, std::sync::atomic::Ordering::Relaxed) != level
+}
+
+fn studio_tokens(kind: ThemeKind, level: u32) -> Tokens {
+    let light = studio_lightest(kind);
+    let dark = Tokens {
+        chrome: Color32::from_rgb(28, 28, 30),
+        canvas: Color32::from_rgb(22, 22, 24),
+        canvas_dot: Color32::from_rgb(56, 56, 61),
+        dock: Color32::from_rgb(25, 25, 27),
+        card: Color32::from_rgb(35, 35, 38),
+        card_border: Color32::from_rgb(52, 52, 57),
+        field: Color32::from_rgb(45, 45, 49),
+        field_border: Color32::from_rgb(66, 66, 72),
+        hover: Color32::from_rgb(58, 58, 63),
+        pressed: Color32::from_rgb(70, 70, 77),
+        text: Color32::from_rgb(236, 236, 240),
+        text_dim: Color32::from_rgb(165, 165, 173),
+        text_faint: Color32::from_rgb(112, 112, 120),
+        icon: Color32::from_rgb(196, 196, 204),
+        separator: Color32::from_rgb(50, 50, 55),
+        histogram_bg: Color32::from_rgb(22, 22, 24),
+        ..light
+    };
+    let f = (level.clamp(1, 10) - 1) as f32 / 9.0;
+    let mix = |a: Color32, b: Color32| {
+        let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * f).round().clamp(0.0, 255.0) as u8;
+        Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
+    };
+    Tokens {
+        chrome: mix(dark.chrome, light.chrome),
+        canvas: mix(dark.canvas, light.canvas),
+        canvas_dot: mix(dark.canvas_dot, light.canvas_dot),
+        dock: mix(dark.dock, light.dock),
+        card: mix(dark.card, light.card),
+        card_border: mix(dark.card_border, light.card_border),
+        field: mix(dark.field, light.field),
+        field_border: mix(dark.field_border, light.field_border),
+        hover: mix(dark.hover, light.hover),
+        pressed: mix(dark.pressed, light.pressed),
+        text: mix(dark.text, light.text),
+        text_dim: mix(dark.text_dim, light.text_dim),
+        text_faint: mix(dark.text_faint, light.text_faint),
+        icon: mix(dark.icon, light.icon),
+        separator: mix(dark.separator, light.separator),
+        histogram_bg: mix(dark.histogram_bg, light.histogram_bg),
+        ..light
+    }
+}
+
+/// fork: Studio at UI Brightness 10.
+fn studio_lightest(kind: ThemeKind) -> Tokens {
+    Tokens {
+        kind,
+        chrome: Color32::from_rgb(46, 46, 49),
+        canvas: Color32::from_rgb(38, 38, 41),
+        canvas_dot: Color32::from_rgb(72, 72, 78),
+        dock: Color32::from_rgb(40, 40, 43),
+        card: Color32::from_rgb(54, 54, 58),
+        card_border: Color32::from_rgb(70, 70, 76),
+        field: Color32::from_rgb(64, 64, 69),
+        field_border: Color32::from_rgb(86, 86, 93),
+        hover: Color32::from_rgb(78, 78, 84),
+        pressed: Color32::from_rgb(92, 92, 99),
+        text: Color32::from_rgb(242, 242, 245),
+        text_dim: Color32::from_rgb(190, 190, 198),
+        text_faint: Color32::from_rgb(140, 140, 148),
+        icon: Color32::from_rgb(214, 214, 222),
+        accent: Color32::from_rgb(139, 124, 246),
+        accent_soft: Color32::from_rgba_unmultiplied(139, 124, 246, 46),
+        accent_border: Color32::from_rgba_unmultiplied(160, 148, 255, 110),
+        accent_text: Color32::from_rgb(214, 208, 255),
+        separator: Color32::from_rgb(68, 68, 74),
+        shadow: Color32::from_black_alpha(140),
+        primary_bg: Color32::from_rgb(246, 246, 248),
+        primary_text: Color32::from_rgb(12, 12, 14),
+        danger: Color32::from_rgb(240, 96, 96),
+        warning: Color32::from_rgb(240, 190, 90),
+        radius_sm: 6.0,
+        radius: 8.0,
+        radius_lg: 12.0,
+        bevel: false,
+        pro: false,
+        // Studio Dark uses the compact overlapping square foreground/background
+        // chips rather than the large stacked circles (#3494).
+        round_chips: false,
+        tab_strip: Color32::TRANSPARENT,
+        // fork: selected list rows were invisible (transparent); a clear accent tint instead.
+        row_selected: Color32::from_rgba_unmultiplied(139, 124, 246, 72),
+        histogram_bg: Color32::from_rgb(38, 38, 41),
+        histogram_level: 225,
+        caption_close: Color32::from_rgb(196, 43, 28),
+        caption_close_text: Color32::WHITE,
+        scrim: Color32::from_black_alpha(110),
+    }
 }
 
 impl Tokens {
@@ -332,48 +449,9 @@ impl Tokens {
                 caption_close_text: Color32::WHITE,
                 scrim: Color32::from_black_alpha(110),
             },
-            ThemeKind::Studio => Tokens {
-                kind,
-                chrome: Color32::from_rgb(20, 20, 21),
-                canvas: Color32::from_rgb(14, 14, 15),
-                canvas_dot: Color32::from_rgb(46, 46, 50),
-                dock: Color32::from_rgb(17, 17, 18),
-                card: Color32::from_rgb(26, 26, 28),
-                card_border: Color32::from_rgb(40, 40, 44),
-                field: Color32::from_rgb(35, 35, 38),
-                field_border: Color32::from_rgb(52, 52, 57),
-                hover: Color32::from_rgb(44, 44, 48),
-                pressed: Color32::from_rgb(56, 56, 62),
-                text: Color32::from_rgb(236, 236, 240),
-                text_dim: Color32::from_rgb(150, 150, 158),
-                text_faint: Color32::from_rgb(96, 96, 104),
-                icon: Color32::from_rgb(196, 196, 204),
-                accent: Color32::from_rgb(139, 124, 246),
-                accent_soft: Color32::from_rgba_unmultiplied(139, 124, 246, 46),
-                accent_border: Color32::from_rgba_unmultiplied(160, 148, 255, 110),
-                accent_text: Color32::from_rgb(214, 208, 255),
-                separator: Color32::from_rgb(38, 38, 42),
-                shadow: Color32::from_black_alpha(140),
-                primary_bg: Color32::from_rgb(246, 246, 248),
-                primary_text: Color32::from_rgb(12, 12, 14),
-                danger: Color32::from_rgb(240, 96, 96),
-                warning: Color32::from_rgb(240, 190, 90),
-                radius_sm: 6.0,
-                radius: 8.0,
-                radius_lg: 12.0,
-                bevel: false,
-                pro: false,
-                // Studio Dark uses the compact overlapping square foreground/background
-                // chips rather than the large stacked circles (#3494).
-                round_chips: false,
-                tab_strip: Color32::TRANSPARENT,
-                row_selected: Color32::TRANSPARENT,
-                histogram_bg: Color32::from_rgb(14, 14, 15),
-                histogram_level: 225,
-                caption_close: Color32::from_rgb(196, 43, 28),
-                caption_close_text: Color32::WHITE,
-                scrim: Color32::from_black_alpha(110),
-            },
+            // fork: Magnus's one theme, its brightness set by Preferences › Interface › UI
+            // Brightness (UPSTREAM.md › One dark theme).
+            ThemeKind::Studio => studio_tokens(kind, studio_level()),
             ThemeKind::StudioLight => Tokens {
                 kind,
                 chrome: Color32::from_rgb(246, 246, 248),

@@ -12,6 +12,13 @@ are for the storytold project, not for this repository. Here:
 - Magnus is the operator and decides. Iterate fast; small direct commits are fine.
 - AI work always goes to `experimental` (direct commits or pull requests against it). Never push
   to `main` unless Magnus asks; see "Merging to Stable" below.
+- Commit messages are Magnus's release notes: the update popover shows each commit's first line.
+  Write it as one short plain-English sentence about what he will notice in the app ("Ctrl +
+  right-drag changes brush hardness"), not about code ("hr_update: refactor poll"). Split work so
+  each commit is one noticeable change; put technical detail in the commit body.
+- Keep `experimental` linear: rebase on `origin/experimental` before pushing (`git pull
+  --rebase`), never merge it into your branch, so no merge commits reach the history. (The
+  popover hides merge commits and `[skip ci]`-style tags anyway.)
 - Do not open issues or pull requests on `storytold/*` unless Magnus asks.
 - GitHub Actions are switched off for this repository. Builds happen on Magnus's own computer.
 - Our changes should live in as few, clearly marked places as possible (`// fork:` comments), so

@@ -351,7 +351,9 @@ fn legacy_layout(app: &PhotocraftApp, all: bool) -> Layout<String> {
         }
         let selected = *group.tab_mut(&mut app.ui.dock_tabs.clone());
         let active = labels.get(selected).and_then(|label| normalize(label)).and_then(|id| panels.iter().position(|p| p == id)).unwrap_or(0);
-        if group == Group::Properties && !pro {
+        // fork: Properties docks in the column like every other panel instead of floating over the
+        // canvas (UPSTREAM.md › Dockable panels, no icon rail).
+        if group == Group::Properties && !pro && HR_FLOAT_PROPERTIES {
             floating.push(Floating::single(panels, active, studio_properties_rect(app)).with_id(PROPERTIES_WINDOW));
             continue;
         }
@@ -361,6 +363,9 @@ fn legacy_layout(app: &PhotocraftApp, all: bool) -> Layout<String> {
     let (columns, width) = if groups.is_empty() { (Vec::new(), 0.0) } else { (vec![Column::new(groups, default_width(pro))], default_width(pro)) };
     Layout { root: Some(with_canvas(Node::Dock { side: Side::End, columns }, width)), floating }
 }
+
+/// fork: Studio's floating Properties card is off; `true` brings upstream's card back.
+const HR_FLOAT_PROPERTIES: bool = false;
 
 /// Where the Studio themes' Properties card floats: inside the canvas's top right corner.
 fn studio_properties_rect(app: &PhotocraftApp) -> [f32; 4] {
@@ -811,6 +816,11 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
     // Studio themes leave the strip transparent over the dock's card; a floating group has no
     // card behind it, so the canvas showed through its titles (#4509).
     style.tab_background = if t.tab_strip.a() == 0 { t.card } else { t.tab_strip };
+    // fork: in the fixed Studio theme the active tab joins its panel (card) over a darker strip,
+    // so the shown tab stands out (UPSTREAM.md › One dark theme).
+    if crate::theme::FIXED_THEME.is_some() && t.tab_strip.a() == 0 {
+        style.tab_background = t.dock;
+    }
     style.active_background = t.card;
     style.text = t.text;
     style.inactive_text = t.text_dim;
@@ -1568,6 +1578,20 @@ fn panel_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, panel: &str) {
 }
 
 impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
+    /// fork: the tab label in the colour the dock asks for (the theme's text override made every
+    /// tab look the same), and the active tab underlined in the accent colour, so Magnus can see
+    /// which panel tab is shown (UPSTREAM.md › One dark theme).
+    fn label(&mut self, ui: &egui::Ui, _panel: &String, logical: &str, font: &egui::FontId, color: egui::Color32) -> egui::WidgetText {
+        let t = crate::theme::Tokens::get(ui.ctx());
+        let active = color == t.text;
+        let format = egui::TextFormat {
+            font_id: font.clone(),
+            color,
+            underline: if active { egui::Stroke::new(2.0, t.accent) } else { egui::Stroke::NONE },
+            ..Default::default()
+        };
+        egui::text::LayoutJob::single_section(logical.to_owned(), format).into()
+    }
     /// Draws panel `id`'s body in `ui`: the canvas, or an expanded panel's contents when the
     /// column leaves it at least 200 points.
     fn body(&mut self, ui: &mut egui::Ui, id: &String) {
