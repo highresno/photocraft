@@ -12,9 +12,9 @@ GitHub fork: it carries the full history of the original, and the original is a 
 
 ## Branches
 
-- `main`: the version Magnus uses every day. Releases from here are the **main** update channel.
-- `experimental`: try-outs. Releases from here are the **experimental** update channel
-  (GitHub prereleases). Good changes are merged into `main`.
+- `main`: **Stable**, the version Magnus uses every day.
+- `experimental`: **Experimental**, where all AI work lands first. Merged into `main` only when
+  Magnus asks (FORK.md › Merging to Stable).
 - `upstream-sync/<tag>`: a temporary branch for one sync (see below).
 
 ## How to sync with the original (procedure for an AI)
@@ -26,32 +26,64 @@ PRs**, unless Magnus asks for one specific upstream PR.
    `git fetch upstream --tags`.
 2. Pick the target: the newest stable tag (`vX.Y.Z`, no `-rc`, no `-nightly`) newer than
    "Currently synced to", unless Magnus names another tag.
-3. `git switch -c upstream-sync/<tag> main` and `git merge <tag>`.
-4. Resolve conflicts. Rules:
-   - Our own features (listed under "Our changes" below) must keep working.
-   - Our update mechanism must keep pointing at `highresno/photocraft`, never at storytold's
-     releases or the ArtCraft catalog (see `FORK.md`).
-   - Otherwise prefer upstream's version.
-5. Build and test: `cargo build -p photocraft` and `cargo test -p photocraft-ui-egui updates`
-   at least; run the app and check it starts.
-6. Append an entry to the log below: tag, commit, date, what was taken, what was skipped or
-   reverted and why, conflicts and how they were resolved. Update "Currently synced to".
-7. Merge the sync branch into `experimental` first. After Magnus has tried it, into `main`.
+3. **Read "Local changes" below first.** For each entry, look at what upstream changed between
+   "Currently synced to" and the target in that entry's files and area
+   (`git diff <synced>..<tag> -- <paths>`, `git log --oneline <synced>..<tag> -- <paths>`).
+4. `git switch -c upstream-sync/<tag> experimental` and `git merge <tag>`.
+5. Resolve conflicts. Rules:
+   - Every local change keeps doing what its **Why** says. Follow its **On sync** note.
+   - **When upstream touched the same area as a local change** (conflict or not: e.g. upstream
+     reworked the same feature, or now offers its own version of it), do not guess. Finish what
+     is clear, then ask Magnus in plain Norwegian, one short question per case: what upstream
+     changed, what his version does, and the options (keep mine / take theirs / combine), with
+     your recommendation. Leave those spots on his version until he answers.
+   - Everything else: take upstream's version.
+6. Build and test: `cargo build --profile hr -p photocraft`, plus the tests named in the local
+   changes you touched; start the app and check it opens.
+7. Append an entry to the log below: tag, commit, date, what was taken, what was skipped or
+   kept local and why, conflicts and how they were resolved, what Magnus decided. Update
+   "Currently synced to".
+8. Push the sync branch merged into `experimental` (Magnus gets it through the update button).
+   Into `main` only when he says so.
 
 To take a single upstream PR instead: `git cherry-pick -m 1 <merge-commit>` (or the PR's commits)
-onto a branch, and log it as "cherry-pick" with the PR number.
+onto `experimental`, and log it as "cherry-pick" with the PR number.
 
-## Our changes
+## Local changes
 
-Features that exist only here (keep this list current; an AI syncing must protect them):
+Everything Magnus has that the original does not, so a sync can tell **his choices** from
+**upstream's defaults**. Whoever adds or changes a local feature adds or updates its entry here in
+the same commit. Format:
 
-- The update button and channels (Stable = `main`, Experimental = `experimental`), local
-  incremental builds, crash rollback. See FORK.md › Updates. Files: `crates/ui-egui/src/hr_update/`,
-  `apps/photocraft-hr/`, `[profile.hr]` in `Cargo.toml`, and every `// fork:` line. The original
-  updater stays switched off (`check_updates: None` in `apps/photocraft/src/services.rs`); if
-  upstream reworks its updater, keep it off and keep ours plugged in.
-- Fork tooling: `scripts/fork/` (setup.ps1, dev.ps1), `FORK.md`, this file, `CLAUDE.md`
-  (upstream has a `CLAUDE.md` that only says `@AGENTS.md`; keep ours, which includes both).
+```
+### <short name> (since <date>)
+- What: what it does, in a sentence or two.
+- Why: what Magnus wants from it (the intent to protect).
+- Files: paths, and "// fork:" lines.
+- On sync: what to do when upstream changes this area.
+```
+
+### Own update system (since 2026-12-04)
+- What: the round update button left of the theme toggle with the Updates popover; Stable
+  (`main`) and Experimental (`experimental`) channels; Experimental checks every 15 s; updates
+  build only what changed on Magnus's PC and restart; a build that crashes on launch is rolled
+  back; each channel has its own settings folder.
+- Why: Magnus iterates fast with AI and wants to see changes within seconds, never wait for
+  GitHub builds, and never be "updated" back to the original. **Upstream's own updater must stay
+  switched off**: it would offer storytold's releases and replace his version.
+- Files: `crates/ui-egui/src/hr_update/`, `apps/photocraft-hr/`, `[profile.hr]` in `Cargo.toml`,
+  `scripts/fork/setup.ps1`, and the `// fork:` lines in `crates/ui-egui/src/lib.rs`, `app.rs`,
+  `app/frame.rs`, `panels/title_bar.rs`, `updates_ui.rs`, `apps/photocraft/src/services.rs`
+  (`check_updates: None`, `last_update: None`), `apps/photocraft/src/main.rs`.
+- On sync: keep upstream's updater off, whatever it becomes, and keep ours plugged into the
+  title bar and the frame loop. If upstream moves the theme toggle or rebuilds the title bar,
+  put the button back left of the theme toggle. Test: `cargo test -p photocraft-ui-egui --lib hr_update`.
+
+### Fork tooling and rules (since 2026-12-04)
+- What: `FORK.md` (rules for AI here), this file, `CLAUDE.md`, `scripts/fork/dev.ps1`.
+- Why: so any AI knows this is Magnus's version, works on `experimental`, and syncs safely.
+- Files: as listed. Upstream has a `CLAUDE.md` that only says `@AGENTS.md`.
+- On sync: keep ours (it includes both FORK.md and AGENTS.md). Never edit upstream's `AGENTS.md`.
 
 ## Log
 
