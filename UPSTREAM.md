@@ -63,6 +63,14 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Tidier Layers panel (since 2026-12-04)
+- What: the filter row (Kind dropdown and type icons) is hidden by default.
+- Why: Magnus never uses the filter row and wants the room for the layer list.
+- Files: `crates/ui-egui/src/state/panel_state.rs` (`// fork:` default `show_filters: false`,
+  saved under the new key `showFilterRow` so the old saved `showFilters: true` is ignored),
+  test in `panels/layers_panel_ui.rs`. Filter Options › Show in the panel menu still turns it on.
+- On sync: keep the default off. If upstream renames or reworks the filter row, ask Magnus.
+
 ### Preferences apply instantly (since 2026-12-04)
 - What: every change in Edit > Preferences applies and saves as soon as it is made (a text or
   number field when it loses focus, a slider when it is let go). The OK / Cancel / Apply row is

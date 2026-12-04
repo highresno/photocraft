@@ -28,6 +28,9 @@ pub struct LayersPanelOptions {
     /// which the panel menu's Clip Thumbnails to Layer Bounds toggles too.
     #[serde(skip)]
     pub thumbnail_contents: LayerThumbnailContents,
+    // fork: hidden by default (Magnus never uses the filter row); a new key so the old saved
+    // `showFilters: true` doesn't bring it back. The panel menu's Filter Options › Show still works.
+    #[serde(rename = "showFilterRow")]
     pub show_filters: bool,
     pub use_default_masks_on_fill_layers: bool,
     pub expand_new_effects: bool,
@@ -42,7 +45,7 @@ impl LayersPanelOptions {
         Self {
             thumbnail_size: LayerThumbnailSize::Medium,
             thumbnail_contents: LayerThumbnailContents::EntireDocument,
-            show_filters: true,
+            show_filters: false, // fork
             use_default_masks_on_fill_layers: true,
             expand_new_effects: true,
             add_copy_to_copied_layers_and_groups: true,

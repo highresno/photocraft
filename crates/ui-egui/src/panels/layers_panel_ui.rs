@@ -357,7 +357,7 @@ mod tests {
         let options = LayersPanelOptions::default();
         assert_eq!(options.thumbnail_size, LayerThumbnailSize::Medium);
         assert_eq!(options.thumbnail_contents, LayerThumbnailContents::EntireDocument);
-        assert!(options.show_filters);
+        assert!(!options.show_filters); // fork: filter row hidden by default
         assert!(options.use_default_masks_on_fill_layers);
         assert!(options.expand_new_effects);
         assert!(options.add_copy_to_copied_layers_and_groups);
