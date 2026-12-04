@@ -251,6 +251,8 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Layer", "New"], "Background from Layer", None, "layer.new.backgroundFromLayer"),
     (&["Layer", "New"], "Group…", None, "layer.new.group"),
     (&["Layer", "New"], "Group from Layers…", None, "layer.new.groupFromLayers"),
+    // fork: After Effects-style effect layer (UPSTREAM.md › Effect layers).
+    (&["Layer", "New"], "Effect Layer", None, "layer.new.effectLayer"),
     (&["Layer", "New"], "---", None, "---"),
     (&["Layer", "New"], "Artboard…", None, "layer.new.artboard"),
     (&["Layer", "New"], "Artboard from Group…", None, "layer.new.artboardFromGroup"),

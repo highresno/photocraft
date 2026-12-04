@@ -323,7 +323,9 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     let Some((name, bytes)) = source_bytes(&doc.metadata, &sm.source) else { return Ok(None) };
     let bytes = display_source(sm, &bytes);
     let (fmt, canvas) = (doc.pixel_format(), doc.bounds());
-    let mut placed_key = stack_cache::placed_key(&bytes, fmt, sm, canvas);
+    // fork: an effect layer starts from the composite of the layers below it (fx_layer_cmds).
+    let fx = crate::fx_layer_cmds::source(doc, sm);
+    let mut placed_key = fx.as_ref().map_or_else(|| stack_cache::placed_key(&bytes, fmt, sm, canvas), |f| f.key);
     if photocraft_io::svg::is_svg(&bytes) {
         let mut h = blake3::Hasher::new();
         h.update(&placed_key);
@@ -334,7 +336,10 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         if let Some(stage) = stack_cache::get(&placed_key) {
             return Ok(stage);
         }
-        let surface = place(&name, &bytes, doc, sm)?;
+        let surface = match &fx {
+            Some(f) => f.render(doc), // fork: effect layers
+            None => place(&name, &bytes, doc, sm)?,
+        };
         // Edge pixels repeat at the canvas ∪ placed-content edge, as for layer filters.
         let stage = Stage { extent: canvas.union(&surface.content_bounds()), surface };
         stack_cache::put(placed_key, &stage);

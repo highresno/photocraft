@@ -471,6 +471,11 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         // Opens on the press like Photoshop's: drag onto an item and release to choose it (#2071).
         crate::press_menu::show(&adj, |ui, menu| {
             ui.set_min_width(190.0);
+            // fork: After Effects-style effect layer (UPSTREAM.md › Effect layers).
+            if menu.item(ui, "Effect Layer") {
+                actions.push((photocraft_engine::fx_layer_cmds::NEW.into(), json!({})));
+            }
+            ui.separator();
             for c in photocraft_engine::command_specs().iter().filter(|c| c.id.starts_with("layer.newAdjustmentLayer.")) {
                 if menu.item(ui, tl!(c.label).trim_end_matches('…')) {
                     actions.push((c.id.into(), json!({})));

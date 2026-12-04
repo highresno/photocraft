@@ -280,6 +280,8 @@ impl Session {
         if let Some(id) = filter_mask_layer {
             smart_cmds::refresh_after_filter_mask_edit(&mut doc, id)?;
         }
+        // fork: effect layers follow the layers below them (fx_layer_cmds).
+        crate::fx_layer_cmds::refresh_all(&mut doc);
         if let Err(error) = photocraft_raster::spill::check_since(scratch_generation).and_then(|()| before.scratch_health()).and_then(|()| doc.scratch_health())
         {
             st.active_layer = previous_active_layer;

@@ -63,6 +63,30 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Effect layers (since 2026-12-04)
+- What: Layer › New › Effect Layer (also first in the Layers panel's fill/adjustment button) makes
+  an After Effects-style adjustment layer: a smart object whose contents are the live composite of
+  the layers below it (its siblings, so inside a group only the group's layers). Effects are smart
+  filters: anything from the Filter menu (and the adjustments that can be smart filters) stacks
+  on it, with the usual per-filter on/off, order, settings, blending and filter mask. Opacity,
+  blend mode and layer mask work as on any layer. After every edit the layers below are compared
+  by tile pointers (no pixel reads); only when they changed is the composite below rendered again
+  and the stack rerun. The composite below is the first stage in the smart filter stage cache, so
+  editing one effect reruns only it and those above. Marker: an embedded smart source named
+  `photocraft-effect-layer` with no bytes. Position is locked; a move or transform is undone.
+  Known gaps: a brush stroke under it shows when the stroke ends, not while painting; Edit
+  Contents and PSD export don't know the marker (PSD gets an empty placed layer).
+- Why: Magnus wants to go a step beyond Photoshop: effect layers like After Effects, where any
+  effect hits everything below.
+- Files: `crates/engine/src/cmd/fx_layer_cmds.rs` (new), `// fork:` lines in `cmd.rs`, `lib.rs`,
+  `session/execute.rs` (`edit_with` calls `fx_layer_cmds::refresh_all`),
+  `cmd/smart_cmds/rendering.rs` (`render_in` takes its first stage from `fx_layer_cmds::source`),
+  `cmd/layer_multi_cmds.rs` and `layer_multi_cmds/damage.rs` (`stack_pixels_equal`, `grow_hint`),
+  `crates/ui-egui/src/menu_catalog.rs`, `crates/ui-egui/src/panels/layers.rs`.
+- On sync: keep the three hooks; if upstream reshapes `render_in`'s placed stage or `edit_with`,
+  re-attach them there. If upstream adds its own adjustment-style filter layers, ask Magnus which to
+  keep.
+
 ### AI Object Selection and Select Subject (since 2026-12-04)
 - What: Object Selection (box, click and the hover Object Finder) uses SAM 2.1 Hiera-Small, and
   Select Subject / Remove Background use BiRefNet lite, both run locally on the CPU through ONNX

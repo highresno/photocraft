@@ -54,73 +54,63 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
     }
     let mut field_focus = false;
 
-    egui::Area::new(area_id)
-        .pivot(Align2::LEFT_BOTTOM)
-        .fixed_pos(rect.left_bottom() + vec2(INSET, -INSET))
-        .constrain_to(rect)
-        .show(&ctx, |ui| {
-            frame(&t).show(ui, |ui| {
-                ui.horizontal_centered(|ui| {
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    if let Some(i) = active
-                        && let Some(st) = app.session.active()
-                    {
-                        let (w, h, mode, bits, layers) =
-                            (st.doc.size.width, st.doc.size.height, crate::canvas::mode_label(&st.doc), st.doc.depth.bits(), st.doc.layer_count());
-                        let mut pct = app.ui.views[i].zoom * 100.0;
-                        let field = widgets::compact_wrapping_value_field(
-                            ui,
-                            &mut pct,
-                            crate::zoom_levels::percent_range(&app.ui.views[i]),
-                            "%",
-                            vec2(64.0, CONTROL_H),
-                        )
-                        .accessible_name(tl!("Zoom"));
-                        field_focus = field.has_focus();
-                        if field.changed() {
-                            let animated = app.session.prefs().general.animated_zoom;
-                            crate::zoom_levels::set_from_field(&mut app.ui.views[i], field.dragged() || field.drag_started(), pct, animated);
+    egui::Area::new(area_id).pivot(Align2::LEFT_BOTTOM).fixed_pos(rect.left_bottom() + vec2(INSET, -INSET)).constrain_to(rect).show(&ctx, |ui| {
+        frame(&t).show(ui, |ui| {
+            ui.horizontal_centered(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                if let Some(i) = active
+                    && let Some(st) = app.session.active()
+                {
+                    let (w, h, mode, bits, layers) =
+                        (st.doc.size.width, st.doc.size.height, crate::canvas::mode_label(&st.doc), st.doc.depth.bits(), st.doc.layer_count());
+                    let mut pct = app.ui.views[i].zoom * 100.0;
+                    let field =
+                        widgets::compact_wrapping_value_field(ui, &mut pct, crate::zoom_levels::percent_range(&app.ui.views[i]), "%", vec2(64.0, CONTROL_H))
+                            .accessible_name(tl!("Zoom"));
+                    field_focus = field.has_focus();
+                    if field.changed() {
+                        let animated = app.session.prefs().general.animated_zoom;
+                        crate::zoom_levels::set_from_field(&mut app.ui.views[i], field.dragged() || field.drag_started(), pct, animated);
+                    }
+                    if collapsed {
+                        // Only the zoom (and background work) until the pointer comes over it.
+                        if app.session.has_jobs() {
+                            crate::jobs_ui::status_progress(app, ui);
                         }
-                        if collapsed {
-                            // Only the zoom (and background work) until the pointer comes over it.
-                            if app.session.has_jobs() {
-                                crate::jobs_ui::status_progress(app, ui);
-                            }
-                            return;
-                        }
-                        let dim = |s: String| RichText::new(s).color(t.text_dim).size(12.0);
-                        widgets::vline(ui, 14.0);
-                        ui.label(dim(format!("{mode} · {bits} bit")));
-                        widgets::vline(ui, 14.0);
-                        ui.label(dim(format!("{w} × {h} px")));
-                        widgets::vline(ui, 14.0);
-                        ui.label(dim(crate::i18n::trn(crate::i18n::current(), layers as u64, "{n} layer", "{n} layers")));
+                        return;
                     }
-                    if !app.ui.status.is_empty() {
-                        widgets::vline(ui, 14.0);
-                        let is_err = app.ui.status_error || app.ui.status.starts_with("Couldn");
-                        ui.label(RichText::new(&app.ui.status).color(if is_err { t.warning } else { t.text_dim }).size(12.0));
-                    }
-                    if app.session.has_jobs() {
-                        crate::jobs_ui::status_progress(app, ui);
-                    }
-                    crate::background_redraw::status(app, ui);
-                    crate::chrome_ui::render_path_status(app, ui);
-                });
+                    let dim = |s: String| RichText::new(s).color(t.text_dim).size(12.0);
+                    widgets::vline(ui, 14.0);
+                    ui.label(dim(format!("{mode} · {bits} bit")));
+                    widgets::vline(ui, 14.0);
+                    ui.label(dim(format!("{w} × {h} px")));
+                    widgets::vline(ui, 14.0);
+                    ui.label(dim(crate::i18n::trn(crate::i18n::current(), layers as u64, "{n} layer", "{n} layers")));
+                }
+                if !app.ui.status.is_empty() {
+                    widgets::vline(ui, 14.0);
+                    let is_err = app.ui.status_error || app.ui.status.starts_with("Couldn");
+                    ui.label(RichText::new(&app.ui.status).color(if is_err { t.warning } else { t.text_dim }).size(12.0));
+                }
+                if app.session.has_jobs() {
+                    crate::jobs_ui::status_progress(app, ui);
+                }
+                crate::background_redraw::status(app, ui);
+                crate::chrome_ui::render_path_status(app, ui);
             });
         });
+    });
     ctx.data_mut(|d| d.insert_temp(focus_id, field_focus));
 
     let Some(i) = active else { return };
-    egui::Area::new(Id::unique("fork-canvas-fit"))
-        .pivot(Align2::RIGHT_BOTTOM)
-        .fixed_pos(rect.right_bottom() + vec2(-INSET, -INSET))
-        .constrain_to(rect)
-        .show(&ctx, |ui| {
+    egui::Area::new(Id::unique("fork-canvas-fit")).pivot(Align2::RIGHT_BOTTOM).fixed_pos(rect.right_bottom() + vec2(-INSET, -INSET)).constrain_to(rect).show(
+        &ctx,
+        |ui| {
             frame(&t).show(ui, |ui| {
                 if icons::button(ui, "scan", CONTROL_H, false, "Fit on Screen (Ctrl+0)").clicked() {
                     app.ui.views[i].fit_pending = true;
                 }
             });
-        });
+        },
+    );
 }
