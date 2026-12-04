@@ -48,6 +48,12 @@ pub fn thumb_badge(ui: &egui::Ui, l: &Layer, thumb: Rect) {
     }
     let Some(kind) = thumb_badge_kind(l) else { return };
     let t = Tokens::get(ui.ctx());
+    // fork: a bigger, high-contrast smart object badge: a white page with a folded corner on a
+    // dark tile, like Photoshop's, instead of the small grey icon.
+    if kind == ThumbBadge::Smart {
+        paint_smart_badge(ui.painter(), thumb);
+        return;
+    }
     let r = thumb_badge_rect(thumb);
     ui.painter().rect_filled(r, 2.0, t.field);
     ui.painter().rect_stroke(r, 2.0, Stroke::new(1.0, t.field_border), egui::StrokeKind::Inside);
@@ -63,6 +69,25 @@ pub fn thumb_badge(ui: &egui::Ui, l: &Layer, thumb: Rect) {
             }
         }
     }
+}
+
+/// fork: the smart object badge, over the thumbnail's bottom-right corner.
+fn paint_smart_badge(p: &egui::Painter, thumb: Rect) {
+    let tile = Rect::from_min_size(pos2(thumb.right() - 12.0, thumb.bottom() - 12.0), vec2(15.0, 15.0));
+    p.rect_filled(tile, 3.0, egui::Color32::from_gray(28));
+    p.rect_stroke(tile, 3.0, Stroke::new(1.0, egui::Color32::from_gray(200)), egui::StrokeKind::Inside);
+    // The page: 7 x 9 with its top-right corner folded.
+    let o = tile.min + vec2(4.0, 3.0);
+    let fold = 3.0;
+    let page = vec![o, o + vec2(7.0 - fold, 0.0), o + vec2(7.0, fold), o + vec2(7.0, 9.0), o + vec2(0.0, 9.0)];
+    p.add(egui::Shape::convex_polygon(page, egui::Color32::from_gray(240), Stroke::NONE));
+    p.add(egui::Shape::convex_polygon(
+        vec![o + vec2(7.0 - fold, 0.0), o + vec2(7.0 - fold, fold), o + vec2(7.0, fold)],
+        egui::Color32::from_gray(150),
+        Stroke::NONE,
+    ));
+    // A small square on the page, the "embedded" mark.
+    p.rect_filled(Rect::from_min_size(o + vec2(2.0, 4.0), vec2(3.0, 3.0)), 0.0, egui::Color32::from_gray(28));
 }
 
 /// The display name of a smart filter (its command's label without the ellipsis). A Photoshop

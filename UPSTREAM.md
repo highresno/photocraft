@@ -194,7 +194,8 @@ the same commit. Format:
   the whole box instead. Every row has Photoshop's dividers (a line under it and one beside the
   eye column), the clip arrow is drawn in full text colour, and a clip group's base has its name
   underlined. Right-clicking the empty area under the layers opens an Add menu (New Layer, New
-  Group, Adjustment Layer, adjustment and fill layers) with the thumbnail choices in a submenu.
+  Group, Adjustment Layer, adjustment and fill layers) with the thumbnail choices in a submenu. Smart objects get a bigger, high-contrast badge (white
+  page with a folded corner on a dark tile, like Photoshop's).
 - Why: Magnus never uses the filter row and wants the room for the layer list; he finds
   Photoshop's Layers panel clearer about where layers start and end and what clips to what.
 - Files: `crates/ui-egui/src/state/panel_state.rs` (`// fork:` default `show_filters: false`,
@@ -206,6 +207,7 @@ the same commit. Format:
   Right-click on the empty area under the layers: `show_empty` in `panels/layers_empty_menu.rs`
   (add layers first, thumbnail choices in a Thumbnails submenu), called from `panels/layers.rs`;
   `open_menu` in `layers_empty_area_menu_tests.rs` opens the submenu.
+  Smart object badge: `paint_smart_badge` in `panels/smart_ui.rs` (`// fork:` in `thumb_badge`).
 - On sync: keep the default off. If upstream renames or reworks the filter row, ask Magnus.
 
 ### Deleting the last layer leaves an empty one (since 2026-12-04)
