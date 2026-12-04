@@ -499,8 +499,24 @@ pub const SELECTION_MENU: &[Row] = selection_menu![
     Some(("Content-Aware Fill…", "edit.contentAwareFill")),
 ];
 
-/// The selection tools' context menu with nothing selected: making a selection.
+/// The selection tools' context menu with nothing selected: the active layer's actions, then
+/// making a selection. Each layer row greys out like its Layer menu twin.
+// fork: layer actions on the canvas right-click (UPSTREAM.md › Canvas right-click layer actions).
 pub const NO_SELECTION_MENU: &[Row] = &[
+    Some(("Blending Options…", "layer.layerStyle.blendingOptions")),
+    None,
+    Some(("Duplicate Layer…", "layer.duplicate")),
+    Some(("Delete Layer", "layer.delete")),
+    Some(("Group from Layers…", "layer.new.groupFromLayers")),
+    None,
+    Some(("Convert to Smart Object", "layer.smartObjects.convertToSmartObject")),
+    Some(("Convert to Layers", "layer.smartObjects.convertToLayers")),
+    None,
+    Some(("Rasterize Layer", "layer.rasterize.layer")),
+    Some(("Rasterize Layer Style", "layer.rasterize.layerStyle")),
+    None,
+    Some(("Free Transform", "edit.freeTransform")),
+    None,
     Some(("Select All", "select.all")),
     Some(("Reselect", "select.reselect")),
     Some(("Color Range…", "select.colorRange")),

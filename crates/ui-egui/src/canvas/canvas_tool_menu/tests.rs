@@ -423,7 +423,7 @@ fn selection_menus_follow_photoshop_order() {
             Some("Fade…"),
         ]
     );
-    assert_eq!(labels(NO_SELECTION_MENU), vec![Some("Select All"), Some("Reselect"), Some("Color Range…"), None, Some("Load Selection…")]);
+    assert_eq!(labels(NO_SELECTION_MENU)[14..], [Some("Select All"), Some("Reselect"), Some("Color Range…"), None, Some("Load Selection…")]);
     // Every row runs a real command: one the menu bar has, or an engine command.
     let app = app();
     let items = crate::menus::menu_items(&app);

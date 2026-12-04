@@ -63,6 +63,16 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Canvas right-click layer actions (since 2026-12-04)
+- What: right-clicking the canvas with a selection tool and nothing selected shows the active
+  layer's actions first (Blending Options, Duplicate/Delete Layer, Group from Layers, Convert to
+  Smart Object / to Layers, Rasterize Layer / Layer Style, Free Transform), then Select All,
+  Reselect, Color Range and Load Selection. Rows grey out like their Layer menu twins.
+- Why: Magnus wants Free Transform and Smart Object one right-click away, as in Photoshop.
+- Files: `NO_SELECTION_MENU` in `crates/ui-egui/src/canvas/canvas_tool_menu.rs` (`fork:` line),
+  its label assertion in `canvas_tool_menu/tests.rs`.
+- On sync: if upstream changes `NO_SELECTION_MENU`, keep our layer rows on top of theirs.
+
 ### Alt as a modifier leaves the menu bar alone (since 2026-12-04)
 - What: holding Alt while zooming with the wheel, dragging or clicking no longer focuses File or
   underlines the menu letters. Alt pressed and released alone still focuses the bar, and Alt held
