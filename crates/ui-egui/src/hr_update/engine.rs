@@ -367,6 +367,15 @@ pub fn report(title: String, body: String) {
         let path = std::env::temp_dir().join(format!("photocraft-report-{}.md", std::process::id()));
         // GitHub caps an issue body at 65536 characters: keep the end, where the error is.
         let body: String = if body.chars().count() > 60_000 { body.chars().rev().take(60_000).collect::<Vec<_>>().into_iter().rev().collect() } else { body };
+        // Once per failure: each start rebuilds a broken head again, so skip a title already open.
+        let mut list = Command::new("gh");
+        list.args(["issue", "list", "--repo", REPO, "--state", "open", "--limit", "100", "--json", "title", "--jq", ".[].title"]).stdin(Stdio::null());
+        hide_window(&mut list);
+        if let Ok(out) = list.output()
+            && String::from_utf8_lossy(&out.stdout).lines().any(|t| t.trim() == title)
+        {
+            return;
+        }
         if std::fs::write(&path, body).is_err() {
             return;
         }

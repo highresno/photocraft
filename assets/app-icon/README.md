@@ -1,34 +1,37 @@
 # PhotoCraft app icon
 
-A **nine-tailed kitsune with a brow diamond**: an engraving portrait, seated, looking back at the
-viewer, in the Crafting Apps' owl-template framing (full-bleed field, head and body filling the
-tile, tails running off the edges).
+<!-- fork: Magnus's own branding. Keep this icon when syncing with upstream, even if upstream
+changes its icon. -->
+
+**Aperture**: six camera-aperture blades around an open centre, on a soft lavender tile. It is
+the first of a family of icons in the same style for Magnus's apps (photo, vector, motion,
+video, audio): a round mark, three shades of one colour, thin tile-coloured cuts between the
+parts.
 
 ## Palette
 
-Exactly three colours:
-
 | Colour | Hex | Used for |
 |---|---|---|
-| Ink | `#0b0b0c` | line work and contours |
-| Paper | `#efe9dc` | the figure |
-| PhotoCraft blue (app colour) | `#2f7bf5` | the full-bleed field |
+| Tile | `#F4F2FF` | background and the cuts between blades |
+| Blade dark | `#4B3FD6` | blades 1 and 4 |
+| Blade mid | `#6457E8` | blades 2 and 5 |
+| Blade light | `#7D72F0` | blades 3 and 6 |
 
 ## Geometry
 
-A 512-unit tile (`viewBox="0 0 512 512"`), rounded square with `rx=112`, no border. The macOS
-renders pad it onto Apple's 824/1024 icon grid; the Windows and Linux renders use the whole tile,
-as the other Crafting Apps do.
+A 512-unit tile (`viewBox="0 0 512 512"`), rounded square with `rx=112`, no border. The blades
+are clipped to a circle of radius 160 at the centre. The macOS renders pad it onto Apple's
+824/1024 icon grid; the Windows and Linux renders use the whole tile.
 
 ## Provenance
 
-The owner's original drawing, made in ArtCraft (2880 px, engraving style, keyed to the palette),
-vectorised. License: see `LICENSE.txt`.
+Original artwork drawn for this project as code-generated SVG (2026-12-04). No third-party
+material. License: see `LICENSE.txt`.
 
 ## Files
 
-- `photocraft.svg`: canonical master (traced at 2048 px).
-- `photocraft-small.svg`: lighter trace (traced at 1024 px); also the hicolor scalable icon.
+- `photocraft.svg`: canonical master.
+- `photocraft-small.svg`: same artwork (the master is already small); also the hicolor scalable icon.
 - `photocraft-1024.png`: 1024 px render on the macOS grid.
 - `photocraft.icns`: macOS bundle icon (`CFBundleIconFile`).
 - `photocraft.ico`: Windows icon, 16–256 px, embedded in the `.exe` by `apps/photocraft/build.rs`.
