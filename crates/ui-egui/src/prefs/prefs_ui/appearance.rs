@@ -32,6 +32,10 @@ pub fn pasteboard_color(app: &PhotocraftApp) -> Option<Color32> {
 }
 
 pub(super) fn selected_theme(interface: &prefs::Interface, system: Option<egui::Theme>) -> ThemeKind {
+    // fork: Magnus uses one theme only (UPSTREAM.md › One dark theme). Saved theme prefs are ignored.
+    if let Some(kind) = crate::theme::FIXED_THEME {
+        return kind;
+    }
     let light = match interface.appearance_mode {
         AppearanceMode::Light => true,
         AppearanceMode::Dark => false,
@@ -84,6 +88,10 @@ const BRIGHTNESSES: [ThemeKind; 4] = [ThemeKind::Pro, ThemeKind::ProMedium, Them
 /// Photoshop. Another theme steps from the nearest brightness: Medium Gray for a dark one, Light
 /// Gray for a light one. The choice is saved like picking it in Preferences › Interface.
 pub(crate) fn step_brightness(app: &mut PhotocraftApp, ctx: &egui::Context, lighter: bool) -> Result<(), String> {
+    // fork: one fixed theme, nothing to step through (UPSTREAM.md › One dark theme).
+    if crate::theme::FIXED_THEME.is_some() {
+        return Ok(());
+    }
     let current = app.ui.theme;
     let at = BRIGHTNESSES.iter().position(|k| *k == current).unwrap_or(if crate::theme::Tokens::for_kind(current).dark() { 1 } else { 2 });
     let next = if lighter { (at + 1).min(BRIGHTNESSES.len() - 1) } else { at.saturating_sub(1) };
@@ -278,6 +286,10 @@ pub(super) struct AppearanceRows {
 impl AppearanceRows {
     /// `query` is lowercased; empty shows every row.
     pub(super) fn matching(query: &str) -> Self {
+        // fork: no theme or appearance choices in Preferences (UPSTREAM.md › One dark theme).
+        if crate::theme::FIXED_THEME.is_some() {
+            return Self { mode: false, light: false, dark: false };
+        }
         let shown = |key: &str| query.is_empty() || preference_matches("interface", key, query);
         Self { mode: shown("appearanceMode"), light: shown("lightTheme"), dark: shown("darkTheme") }
     }

@@ -79,6 +79,29 @@ the same commit. Format:
   title bar and the frame loop. If upstream moves the theme toggle or rebuilds the title bar,
   put the button back left of the theme toggle. Test: `cargo test -p photocraft-ui-egui --lib hr_update`.
 
+### One dark theme (since 2026-12-04)
+- What: the app has exactly one look: upstream's **Studio (Dark)** theme (the restyled UI that
+  came with v0.23), lightened a notch (surfaces about +8 to +14 levels, dim text up). No light
+  mode, no other dark themes, no theme toggle in the title bar, no Window › Theme menu, no theme
+  rows in Preferences › Interface, Darken/Lighten Interface do nothing. Saved theme prefs are
+  ignored. Selected states are made visible: the active dock panel tab is bright, underlined in
+  the accent colour and joins its panel over a darker strip; selected list rows (layers,
+  channels, presets, actions, paths, Preferences sections...) get an accent tint.
+- Why: Magnus only uses this dark theme and sees the others as clutter; the original was a bit too
+  dark, and in it he could not tell which tab or row was selected. **Do not bring back upstream's
+  other themes, light mode or theme pickers, and drop new themes or light-mode work from upstream.**
+  If upstream restyles Studio, take the restyle but keep it about this much lighter than
+  upstream's and keep the selected-state markers.
+- Files: `crates/ui-egui/src/theme.rs` (`FIXED_THEME` and the Studio tokens), and the `// fork:`
+  lines in `prefs/prefs_ui/appearance.rs`, `app/prefs.rs`, `panels/title_bar.rs`,
+  `menus/items.rs`, `panels/panel_docking.rs`, `panels/layer_row.rs`, `panels/channels_panel.rs`.
+  The other themes' code and the engine's theme prefs stay as upstream has them (unused), so
+  syncs merge cleanly; `FIXED_THEME = None` would bring the pickers back.
+- On sync: keep `FIXED_THEME` and the guards. If upstream renames or replaces Studio, point
+  `FIXED_THEME` at its successor and re-apply the lightening. If upstream adds a new theme
+  picker, menu or toggle, hide it behind `FIXED_THEME` too. The update button stays where the
+  theme toggle was (far right group of the title bar).
+
 ### Fork tooling and rules (since 2026-12-04)
 - What: `FORK.md` (rules for AI here), this file, `CLAUDE.md`, `scripts/fork/dev.ps1`.
 - Why: so any AI knows this is Magnus's version, works on `experimental`, and syncs safely.

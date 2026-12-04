@@ -366,7 +366,9 @@ fn paint_row_background(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Re
         }
     } else if selected {
         painter.rect_filled(rect, t.radius, t.hover);
-        painter.rect_stroke(rect, t.radius, Stroke::new(1.0, t.field_border), StrokeKind::Inside);
+        // fork: an accent tint and outline, so the selected layer is easy to see (UPSTREAM.md › One dark theme).
+        painter.rect_filled(rect, t.radius, t.row_selected);
+        painter.rect_stroke(rect, t.radius, Stroke::new(1.0, t.accent_border), StrokeKind::Inside);
     } else if is_hovered {
         painter.rect_filled(rect, t.radius, t.hover.gamma_multiply(0.5));
         painter.rect_filled(rect, t.radius, t.accent.gamma_multiply(0.12));

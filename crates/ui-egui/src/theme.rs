@@ -155,6 +155,10 @@ impl ThemeKind {
     }
 }
 
+// fork: Magnus's version has one theme, Studio (dark), lightened a notch; every theme choice in
+// the UI resolves to it (UPSTREAM.md › One dark theme). `None` would restore upstream's pickers.
+pub const FIXED_THEME: Option<ThemeKind> = Some(ThemeKind::Studio);
+
 /// Colour and shape tokens.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tokens {
@@ -332,27 +336,28 @@ impl Tokens {
                 caption_close_text: Color32::WHITE,
                 scrim: Color32::from_black_alpha(110),
             },
+            // fork: lightened a notch for Magnus (surfaces +8 to +14 levels, dim text up).
             ThemeKind::Studio => Tokens {
                 kind,
-                chrome: Color32::from_rgb(20, 20, 21),
-                canvas: Color32::from_rgb(14, 14, 15),
-                canvas_dot: Color32::from_rgb(46, 46, 50),
-                dock: Color32::from_rgb(17, 17, 18),
-                card: Color32::from_rgb(26, 26, 28),
-                card_border: Color32::from_rgb(40, 40, 44),
-                field: Color32::from_rgb(35, 35, 38),
-                field_border: Color32::from_rgb(52, 52, 57),
-                hover: Color32::from_rgb(44, 44, 48),
-                pressed: Color32::from_rgb(56, 56, 62),
+                chrome: Color32::from_rgb(28, 28, 30),
+                canvas: Color32::from_rgb(22, 22, 24),
+                canvas_dot: Color32::from_rgb(56, 56, 61),
+                dock: Color32::from_rgb(25, 25, 27),
+                card: Color32::from_rgb(35, 35, 38),
+                card_border: Color32::from_rgb(52, 52, 57),
+                field: Color32::from_rgb(45, 45, 49),
+                field_border: Color32::from_rgb(66, 66, 72),
+                hover: Color32::from_rgb(58, 58, 63),
+                pressed: Color32::from_rgb(70, 70, 77),
                 text: Color32::from_rgb(236, 236, 240),
-                text_dim: Color32::from_rgb(150, 150, 158),
-                text_faint: Color32::from_rgb(96, 96, 104),
+                text_dim: Color32::from_rgb(165, 165, 173),
+                text_faint: Color32::from_rgb(112, 112, 120),
                 icon: Color32::from_rgb(196, 196, 204),
                 accent: Color32::from_rgb(139, 124, 246),
                 accent_soft: Color32::from_rgba_unmultiplied(139, 124, 246, 46),
                 accent_border: Color32::from_rgba_unmultiplied(160, 148, 255, 110),
                 accent_text: Color32::from_rgb(214, 208, 255),
-                separator: Color32::from_rgb(38, 38, 42),
+                separator: Color32::from_rgb(50, 50, 55),
                 shadow: Color32::from_black_alpha(140),
                 primary_bg: Color32::from_rgb(246, 246, 248),
                 primary_text: Color32::from_rgb(12, 12, 14),
@@ -367,8 +372,9 @@ impl Tokens {
                 // chips rather than the large stacked circles (#3494).
                 round_chips: false,
                 tab_strip: Color32::TRANSPARENT,
-                row_selected: Color32::TRANSPARENT,
-                histogram_bg: Color32::from_rgb(14, 14, 15),
+                // fork: selected list rows were invisible (transparent); a clear accent tint instead.
+                row_selected: Color32::from_rgba_unmultiplied(139, 124, 246, 72),
+                histogram_bg: Color32::from_rgb(22, 22, 24),
                 histogram_level: 225,
                 caption_close: Color32::from_rgb(196, 43, 28),
                 caption_close_text: Color32::WHITE,

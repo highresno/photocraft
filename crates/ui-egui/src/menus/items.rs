@@ -65,6 +65,10 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
     // 2) Our commands that Photoshop's tree doesn't list (or lists under another id).
     let mut extra: Vec<MenuItem> = Vec::new();
     for &(id, label, path, sc) in UI_COMMANDS {
+        // fork: no Window › Theme menu; Magnus has one fixed theme (UPSTREAM.md › One dark theme).
+        if crate::theme::FIXED_THEME.is_some() && id.starts_with("window.theme.") {
+            continue;
+        }
         extra.push(MenuItem {
             id: id.into(),
             label: label.into(),
