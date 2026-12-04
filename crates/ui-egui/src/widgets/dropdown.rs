@@ -8,6 +8,21 @@ pub fn dropdown<T: PartialEq + Clone>(ui: &mut Ui, id: &str, name: &str, current
     dropdown_hovered(ui, id, name, current, options, width).0
 }
 
+/// fork: [`dropdown`] with lines between groups and no mouse-wheel stepping (the layout switcher,
+/// whose last entries are actions: UPSTREAM.md › Layouts). Labels are shown as given.
+pub fn dropdown_grouped<T: PartialEq + Clone>(
+    ui: &mut Ui,
+    id: &str,
+    name: &str,
+    current: &mut T,
+    options: &[(T, &str)],
+    width: f32,
+    starts_group: impl Fn(&T) -> bool,
+) -> bool {
+    let (chosen, _) = dropdown_with(ui, id, name, current, options, width, false, false, &starts_group, &|_| true);
+    !chosen.is_empty()
+}
+
 /// [`dropdown`] whose option labels are shown exactly as given: names the user typed (a channel
 /// or layer name) must not be translated, unlike the built-in labels [`dropdown`] translates (#5335).
 pub fn dropdown_literal<T: PartialEq + Clone>(ui: &mut Ui, id: &str, name: &str, current: &mut T, options: &[(T, &str)], width: f32) -> bool {

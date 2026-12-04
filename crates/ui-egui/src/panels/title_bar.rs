@@ -103,7 +103,14 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         0
                     };
                     let ws_width = (room - f32::from(icons_shown) * ICON_SLOT - 6.0).clamp(WORKSPACE_MIN, 130.0);
-                    if room >= WORKSPACE_MIN && widgets::dropdown(ui, "workspace", tl!("Workspace"), &mut ws, &opts, ws_width) {
+                    // fork: Default, Magnus's layouts and the layout actions (UPSTREAM.md › Layouts).
+                    if crate::workspace_ui::HR_LAYOUTS {
+                        let starts: Vec<bool> = options.iter().map(|(k, _)| crate::workspace_ui::hr_starts_group(app, k)).collect();
+                        let starts_group = |k: &String| options.iter().position(|(o, _)| o == k).and_then(|i| starts.get(i).copied()).unwrap_or(false);
+                        if room >= WORKSPACE_MIN && widgets::dropdown_grouped(ui, "workspace", tl!("Layout"), &mut ws, &opts, ws_width, starts_group) {
+                            crate::workspace_ui::hr_pick(app, ws);
+                        }
+                    } else if room >= WORKSPACE_MIN && widgets::dropdown(ui, "workspace", tl!("Workspace"), &mut ws, &opts, ws_width) {
                         app.ui.workspace = ws;
                         crate::menus::apply_workspace(app);
                     }

@@ -155,6 +155,22 @@ the same commit. Format:
   Studio layout. Bump `HR_DOCK_VERSION` only if a saved layout must be reset again. If upstream
   removes the rail itself, drop the `rail = false` line.
 
+### Layouts: one Default plus my own (since 2026-12-04)
+- What: the workspace switcher in the title bar (was "Essentials") is a layout switcher: one
+  **Default** layout (upstream's Essentials preset: Color, Properties, Layers), Magnus's saved
+  layouts, then Save Layout…, Rename Layout…, Delete Layout… and Reset to Default. Upstream's
+  other presets (Photography, Painting, Pixel Art, Graphic and Web, Motion) are hidden there and
+  in Window › Workspace, which has the same items. Deleting the current layout goes back to
+  Default; Reset to Default always goes to Default. Saving under an existing name replaces it.
+- Why: Magnus wants one default and his own layouts, not a list of presets he never chose.
+- Files: `crates/ui-egui/src/menus/workspace_ui.rs` (`HR_LAYOUTS`, `hr_*`, rename command
+  `window.workspace.renameWorkspace`), `// fork:` lines in `panels/title_bar.rs`,
+  `menus/items.rs`, `menus/invoke.rs`, `dock.rs` (`hr_known_workspace` in `restore`),
+  `widgets/dropdown.rs` + `widgets.rs` (`dropdown_grouped`).
+- On sync: keep the switcher to Default + saved layouts + actions. If upstream adds presets,
+  hide them too. `HR_LAYOUTS = false` brings upstream's switcher back. Saved layouts live in
+  upstream's `Preferences::workspaces`; if upstream changes that storage, migrate his layouts.
+
 ### Brush shortcuts and popup (since 2026-12-04)
 - What: (1) **Ctrl+right-drag** with a painting tool changes the brush **hardness** only (left
   softer, right harder, the size stays), the way Alt+right-drag changes the size; a plain

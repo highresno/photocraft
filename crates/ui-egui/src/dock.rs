@@ -497,6 +497,8 @@ pub fn restore(app: &mut PhotocraftApp) {
     if let Some(ws) = saved.get("workspace").and_then(Value::as_str) {
         app.ui.workspace = ws.to_string();
     }
+    // fork: a workspace from upstream's hidden presets reads as Default (UPSTREAM.md › Layouts).
+    crate::workspace_ui::hr_known_workspace(app);
 }
 
 /// fork: key and version that mark a layout saved with dockable panels and no icon rail.

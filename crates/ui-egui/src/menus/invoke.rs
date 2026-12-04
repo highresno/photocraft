@@ -232,6 +232,8 @@ fn invoke_shell_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
     if let Some(ws) = workspace_name(id) {
         // Reset re-applies the current workspace; Essentials is the default layout.
         match (ws, id) {
+            // fork: Reset to Default always goes back to the Default layout (UPSTREAM.md › Layouts).
+            (_, "window.workspace.resetWorkspace") if crate::workspace_ui::HR_LAYOUTS => app.ui.workspace = "Essentials".into(),
             (_, "window.workspace.resetWorkspace") => {}
             ("", _) => app.ui.workspace = "Essentials".into(),
             (name, _) => app.ui.workspace = name.into(),
