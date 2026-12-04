@@ -64,12 +64,17 @@ the same commit. Format:
 ```
 
 ### Tidier Layers panel (since 2026-12-04)
-- What: the filter row (Kind dropdown and type icons) is hidden by default.
+- What: the filter row (Kind dropdown and type icons) is hidden by default. The footer buttons
+  (link, fx, mask, adjustment, group, new, delete) are spread over the panel's full width instead
+  of packed in the right corner.
 - Why: Magnus never uses the filter row and wants the room for the layer list.
 - Files: `crates/ui-egui/src/state/panel_state.rs` (`// fork:` default `show_filters: false`,
   saved under the new key `showFilterRow` so the old saved `showFilters: true` is ignored),
   test in `panels/layers_panel_ui.rs`. Filter Options › Show in the panel menu still turns it on.
-- On sync: keep the default off. If upstream renames or reworks the filter row, ask Magnus.
+  Footer spacing: `// fork:` lines at the top of the `panel_footer` closure in `panels/layers.rs`
+  (assumes seven buttons).
+- On sync: keep the default off; if upstream adds or removes footer buttons, update the count
+  of seven. If upstream renames or reworks the filter row, ask Magnus.
 
 ### Preferences apply instantly (since 2026-12-04)
 - What: every change in Edit > Preferences applies and saves as soon as it is made (a text or
