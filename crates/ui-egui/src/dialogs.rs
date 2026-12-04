@@ -584,7 +584,7 @@ fn ok_label(d: &Dialog) -> &'static str {
 /// The widest a dialog grows when its body names no width of its own.
 fn default_max_width(d: &Dialog, compact: bool, curves: bool, about_tabs: bool, available: f32) -> f32 {
     if d.kind == DialogKind::NewDocument {
-        800.0
+        380.0 // fork: one narrow column (new_doc_ui `FORK_PRESETS`)
     } else if about_tabs {
         700.0
     } else if d.kind == DialogKind::LayerStyle || d.fields.contains_key("__export") || crate::color_picker_ui::owns(&d.fields) {
@@ -682,7 +682,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 ui.set_min_width(w.min(460.0));
             }
             if d.kind == DialogKind::NewDocument {
-                ui.set_min_width(800.0);
+                ui.set_min_width(380.0); // fork: one narrow column
             }
             // The About window: room for the contributor table, the same width on every tab.
             let about_tabs = d.kind == DialogKind::About && d.fields.get("systemInfo").and_then(Value::as_bool) != Some(true);

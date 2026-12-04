@@ -63,6 +63,19 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Short New Document dialog (since 2026-12-04)
+- What: File > New shows no category tabs and no Saved presets, only one list: Square
+  (1024 x 1024), Full HD (1920 x 1080), then Clipboard (when an image is copied) and Last used
+  (the last document created). Preset Details is folded away (closed each time) and holds all
+  settings; Save Preset is gone. The dialog is one narrow column (380 px).
+- Why: Magnus only ever uses these sizes and doesn't want the details in his face.
+- Files: `crates/ui-egui/src/dialogs/new_doc_ui.rs` (`FORK_PRESETS`, `fork_cards`, `body`),
+  `crates/ui-egui/src/dialogs.rs` (two `fork:` width lines).
+- On sync: if upstream changes `body`, take theirs and re-apply: replace the tabs and grid with
+  `fork_cards` in two columns, and wrap the details column in the `__detailsOpen` collapsing
+  header. Upstream's UI tests in `new_doc_ui/tests.rs` that click tabs or Save Preset no longer
+  match our dialog.
+
 ### Tidier Layers panel (since 2026-12-04)
 - What: the filter row (Kind dropdown and type icons) is hidden by default. The footer buttons
   (link, fx, mask, adjustment, group, new, delete) are spread over the panel's full width instead
