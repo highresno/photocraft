@@ -1402,7 +1402,8 @@ the same commit. Format:
   colour (as OK); Esc cancels. Top: foreground and background chips when it edits a tool colour
   (click one to edit it; both changes apply on OK), swap, black and white. Tabs: Square (the
   radio-chosen component, H by default, as a horizontal track, and with H also S and B tracks)
-  and Values (all of Photoshop's numbers and radios, Only Web Colors, print gamut warning). The
+  and Values (a compact HSB wheel over all of Photoshop's numbers and radios, Only Web Colors,
+  print gamut warning; no value row or swatches there). The
   image is the eyedropper only after the pipette icon is clicked (one sample, then off). A value
   field cycles HEX, RGB, HSL and OKLCH with Copy; the Swatches panel's open folder as tiles (same
   open folder as the panel; Alt-click sets the background; + adds to that folder); Cancel / OK.

@@ -7,7 +7,7 @@
 //!
 //! No title. Top to bottom: the foreground/background chips (only when the picker edits a tool
 //! colour; click one to edit it, swap, black and white); tabs Square (field, H, S and B tracks)
-//! and Values (every number), and the eyedropper icon (the image samples only while it is on);
+//! and Values (a wheel over every number, without the value row and swatches), and the eyedropper icon (the image samples only while it is on);
 //! a value field that cycles HEX, RGB, HSL and OKLCH with a copy button; the Swatches panel's
 //! folders (the same open folder as the panel) with a + that adds the colour to that folder;
 //! Cancel / OK. A press outside closes it and keeps the colour (`dialogs.rs`).
@@ -83,13 +83,14 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Valu
     top_row(app, ui, f, &t);
     let tab = mode_row(ui, f);
     if tab == "values" {
-        values(ui, f)
+        // A wheel on top and every number under it; no value row or swatches (the grid has #).
+        values(ui, f);
     } else {
-        square(ui, f)
+        square(ui, f);
+        value_row(ui, f);
+        crate::widgets::hairline(ui);
+        swatch_folder(app, ui, f, &t);
     }
-    value_row(ui, f);
-    crate::widgets::hairline(ui);
-    swatch_folder(app, ui, f, &t);
     let mut outcome = None;
     ui.add_space(2.0);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
@@ -349,6 +350,10 @@ fn values(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     // The dialog's own fields focus the hex box the first time they show; in a popover that
     // would steal the keyboard every time this tab opens.
     f.insert("__focused".into(), json!(true));
+    let hsv = current(f).hsv;
+    if let Some(n) = wheel_hsv(ui, ui.scope_id().with("hr-values-wheel"), hsv, 140.0, WIDTH) {
+        set_rgb(f, hsb_to_rgb(n), Keep::Hsv(n));
+    }
     let now = current(f);
     super::fields(ui, f, &mode, &now);
     ui.horizontal(|ui| {
