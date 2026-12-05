@@ -61,16 +61,18 @@ struct Action {
     on: bool,
     /// Drawn as its icon alone even with labels on.
     icon_only: bool,
+    /// Runs in place of `cmd` (an action that is not a menu command), with whether it can run.
+    special: Option<(fn(&mut PhotocraftApp) -> Result<(), String>, fn(&PhotocraftApp) -> bool)>,
 }
 
 const fn btn(key: &'static str, label: &'static str, icon: &'static str, cmd: &'static str) -> Action {
-    Action { key, label, icon, cmd, menu: &[], on: true, icon_only: false }
+    Action { key, label, icon, cmd, menu: &[], on: true, icon_only: false, special: None }
 }
 const fn ico(key: &'static str, label: &'static str, icon: &'static str, cmd: &'static str) -> Action {
-    Action { key, label, icon, cmd, menu: &[], on: true, icon_only: true }
+    Action { key, label, icon, cmd, menu: &[], on: true, icon_only: true, special: None }
 }
 const fn drop(key: &'static str, label: &'static str, icon: &'static str, menu: &'static [(&'static str, &'static str)]) -> Action {
-    Action { key, label, icon, cmd: "", menu, on: true, icon_only: false }
+    Action { key, label, icon, cmd: "", menu, on: true, icon_only: false, special: None }
 }
 const fn off(a: Action) -> Action {
     Action { on: false, ..a }
@@ -141,12 +143,15 @@ const MASK: &[Action] = &[
     ico("delete", "Delete Mask", "trash", "layer.layerMask.delete"),
 ];
 const PATH: &[Action] = &[
+    btn("simplify", "Simplify…", "spline", "vector.simplify"),
+    btn("smoothPath", "Smooth…", "brush-cleaning", "vector.smooth"),
     ico("corner", "Make Corner", "convert-point", crate::hr_anchor_edit::MAKE_CORNER),
-    ico("smooth", "Make Smooth", "spline", crate::hr_anchor_edit::MAKE_SMOOTH),
+    ico("smooth", "Make Smooth", "chart-spline", crate::hr_anchor_edit::MAKE_SMOOTH),
+    Action { special: Some((remove_anchors, can_remove_anchors)), ..ico("removeAnchors", "Remove Anchor Points", "pen-delete-anchor", "") },
     btn("toShape", "Path to Shape", "vector-shape", "path.toShape"),
-    btn("toSelection", "Make Selection", "lasso", "path.toSelection"),
-    ico("transform", "Free Transform Path", "scale", "path.transform"),
+    ico("toSelection", "Make Selection", "lasso", "path.toSelection"),
     drop("combine", "Combine", "path-op-combine", COMBINE),
+    off(ico("transform", "Free Transform Path", "scaling", "path.transform")),
     off(ico("fillPath", "Fill Path…", "paint-bucket", "path.fill")),
     off(ico("strokePath", "Stroke Path…", "circle-dashed", "path.stroke")),
     off(ico("vectorMask", "Create Vector Mask", "layer-mask", "layer.vectorMask.fromPath")),
@@ -164,31 +169,33 @@ const PIXEL: &[Action] = &[
     btn("removeBackground", "Remove Background", "eraser-background", "layer.removeBackground"),
     drop("adjust", "Adjustment Layer", "adjustment-layer", ADJUST),
     ico("addMask", "Add Mask", "layer-mask", "layer.layerMask.revealAll"),
-    ico("transform", "Free Transform", "scale", "edit.freeTransform"),
+    ico("transform", "Free Transform", "scaling", "edit.freeTransform"),
     off(ico("duplicate", "Duplicate Layer…", "copy", "layer.duplicate")),
     off(ico("smart", "Convert to Smart Object", "square-dashed", "layer.smartObjects.convertToSmartObject")),
 ];
 const VECTOR: &[Action] = &[
     btn("editAnchors", "Edit Anchors", "direct-select", EDIT_ANCHORS),
     drop("combine", "Combine", "path-op-combine", COMBINE),
+    ico("simplify", "Simplify…", "spline", "vector.simplify"),
     ico("toPath", "Shape to Path", "pen-tool", crate::hr_anchor_edit::SHAPE_TO_PATH),
-    ico("transform", "Free Transform", "scale", "edit.freeTransform"),
-    ico("duplicate", "Duplicate Layer…", "copy", "layer.duplicate"),
+    ico("transform", "Free Transform", "scaling", "edit.freeTransform"),
+    off(ico("duplicate", "Duplicate Layer…", "copy", "layer.duplicate")),
     off(ico("rasterize", "Rasterize", "grid-3x3", "layer.rasterize.layer")),
     off(ico("addMask", "Add Mask", "layer-mask", "layer.layerMask.revealAll")),
 ];
 const TYPE: &[Action] = &[
-    btn("warp", "Warp Text", "font-variable", "type.warpText"),
+    ico("warp", "Warp Text", "text-warp", "type.warpText"),
     btn("toShape", "Convert to Shape", "vector-shape", "type.convertToShape"),
-    ico("transform", "Free Transform", "scale", "edit.freeTransform"),
-    ico("duplicate", "Duplicate Layer…", "copy", "layer.duplicate"),
+    ico("transform", "Free Transform", "scaling", "edit.freeTransform"),
+    ico("character", "Character and Paragraph panels", "panels-top-left", "window.panel.character"),
+    off(ico("duplicate", "Duplicate Layer…", "copy", "layer.duplicate")),
     off(ico("rasterize", "Rasterize Type", "grid-3x3", "type.rasterizeTypeLayer")),
 ];
 const SMART: &[Action] = &[
     btn("edit", "Edit Contents", "maximize-2", "layer.smartObjects.editContents"),
     ico("replace", "Replace Contents…", "image", "layer.smartObjects.replaceContents"),
     ico("toLayers", "Convert to Layers", "layers", "layer.smartObjects.convertToLayers"),
-    ico("transform", "Free Transform", "scale", "edit.freeTransform"),
+    ico("transform", "Free Transform", "scaling", "edit.freeTransform"),
     off(ico("rasterize", "Rasterize", "grid-3x3", "layer.smartObjects.rasterize")),
 ];
 
@@ -247,6 +254,9 @@ fn shown(app: &PhotocraftApp, s: Situation, a: &Action) -> bool {
 
 /// Whether `a` can run now: its command, or any of its dropdown's rows, is enabled.
 fn enabled(app: &PhotocraftApp, a: &Action) -> bool {
+    if let Some((_, ok)) = a.special {
+        return ok(app);
+    }
     if a.cmd == EDIT_ANCHORS {
         return true;
     }
@@ -294,22 +304,27 @@ pub fn draw(app: &mut PhotocraftApp, ui: &mut egui::Ui, xf: &ViewXform) {
     }
     rows.push(task_bar::HrRow { key: "resetActions".into(), label: tl!("Reset bar actions").into(), checked: None, in_actions: false });
 
-    let mut run: Option<&'static str> = None;
+    let mut run: Option<&'static Action> = None;
+    let mut menu_pick: Option<&'static str> = None;
     let mut place = app.ui.panels.task_bar;
     let shown_bar = task_bar::show(&ctx, &mut place, xf.rect, xf.rect, |ui, more| {
         more.hr_rows = rows;
+        // The live controls of the situation first (the options bar's own), then its actions.
+        if lead(app, ui, sit) && !list.is_empty() {
+            crate::widgets::vline(ui, 20.0);
+        }
         for a in &list {
             if a.menu.is_empty() {
                 if button(ui, a, icons_only).clicked() {
-                    run = Some(a.cmd);
+                    run = Some(a);
                 }
             } else {
                 let r = button(ui, a, icons_only);
                 egui::Popup::menu(&r).show(|ui| {
                     ui.set_min_width(170.0);
                     for (label, cmd) in a.menu {
-                        if ui.add_enabled(crate::menus::is_enabled(app, cmd), egui::Button::new(*label)).clicked() {
-                            run = Some(cmd);
+                        if ui.add_enabled(crate::menus::is_enabled(app, cmd), egui::Button::new(tl_dyn(*label))).clicked() {
+                            menu_pick = Some(*cmd);
                             ui.close();
                         }
                     }
@@ -330,13 +345,47 @@ pub fn draw(app: &mut PhotocraftApp, ui: &mut egui::Ui, xf: &ViewXform) {
     if let Some(key) = shown_bar.hr_picked {
         pick(app, sit, &key);
     }
-    if let Some(cmd) = run {
-        let res = crate::menus::invoke(app, &ctx, cmd, json!({}));
+    let res = match (run, menu_pick) {
+        (Some(Action { special: Some((f, _)), .. }), _) => f(app),
+        (Some(a), _) => crate::menus::invoke(app, &ctx, a.cmd, json!({})).map(|_| ()),
+        (None, Some(cmd)) => crate::menus::invoke(app, &ctx, cmd, json!({})).map(|_| ()),
+        (None, None) => Ok(()),
+    };
+    {
         if let Err(e) = res {
             app.ui.status = e;
             app.ui.status_error = true;
         }
     }
+}
+
+/// The situation's live controls before its actions; whether it drew any.
+fn lead(app: &mut PhotocraftApp, ui: &mut egui::Ui, sit: Situation) -> bool {
+    match sit {
+        Situation::Type => {
+            ui.push_id("hr-bar-type", |ui| crate::type_tool::hr_compact_bar(app, ui));
+            true
+        }
+        Situation::Vector => {
+            ui.push_id("hr-bar-shape", |ui| crate::shape_options::options_bar(app, ui, Tool::PathSelection, true));
+            true
+        }
+        Situation::Path => {
+            // The Corner radius field while corners are selected (it draws its own divider).
+            ui.push_id("hr-bar-corners", |ui| crate::hr_live_corners::options_field(app, ui));
+            false
+        }
+        _ => false,
+    }
+}
+
+/// Remove Anchor Points: what Delete removes with anchors selected.
+fn remove_anchors(app: &mut PhotocraftApp) -> Result<(), String> {
+    crate::hr_anchor_edit::delete(app)
+}
+
+fn can_remove_anchors(app: &PhotocraftApp) -> bool {
+    crate::hr_anchor_edit::delete_applies(app)
 }
 
 /// A ⋯ menu row of ours was picked.

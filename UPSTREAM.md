@@ -94,6 +94,10 @@ the same commit. Format:
   kept per situation) and Reset bar actions. It steps aside while the pointer is pressed on the
   canvas. The Crop tool keeps its own contents in the same bar and place; the Frame tool keeps
   its own bar.
+  Type shows font, style, size, colour and alignment (the Type options bar's controls); a vector
+  shape shows Fill, swap, Stroke colour, width and dashes, and Radius (the shape options bar);
+  paths show Simplify…, Smooth… (`vector.simplify`/`vector.smooth`), Make Corner/Smooth, Remove
+  Anchor Points and the Corner field while corners are selected.
 - Why: Magnus wants a best-in-class context-aware bar he can place where he likes, and found a
   bar that jumps from object to object distracting. He did not want a "suggested next step"
   button. Prototype: https://claude.ai/artifact/Pkrs5SJfgDqU76tX5DEYri
@@ -102,7 +106,8 @@ the same commit. Format:
   (`position` home instead of following the anchor, no Pin row, `MoreMenu::hr_rows` extra menu
   rows, `Shown::hr_picked`, unit test), `state.rs` (`Panels::hr_task_bar_icons_only`,
   `hr_task_bar_actions`), `control/inspect.rs` (reports this bar too),
-  `tests/it/crop_task_bar.rs` (three follow/pin tests ignored). All `// fork:`.
+  `tests/it/crop_task_bar.rs` (three follow/pin tests ignored), `tools/type_tool/hr_bar.rs`
+  (new, child of `options_bar.rs`, re-exported as `type_tool::hr_compact_bar`). All `// fork:`.
 - On sync: if upstream adds contexts to its bar (#2815, #2708…), move their contents into
   `hr_context_bar` situations; keep `position` ignoring the anchor and the Pin row out.
 
