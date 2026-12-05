@@ -31,6 +31,7 @@ pub(crate) const CHEVRON_W: f32 = 14.0;
 /// Draws the chevron after the tool icon and runs the group menu. A click on the icon or the
 /// chevron opens it; picking a row selects that tool. Groups of one tool keep the space, so the bar
 /// doesn't shift between tools, but draw nothing.
+#[allow(dead_code)] // fork: unused since the options bar dropped the tool icon
 pub(crate) fn chevron_and_menu(app: &mut PhotocraftApp, ui: &mut Ui, icon: &egui::Response, enabled: bool) {
     let t = Tokens::get(ui.ctx());
     let group = super::hr_vector_toolbar::visible_slot(app, app.ui.tool).unwrap_or_default();

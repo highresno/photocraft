@@ -94,37 +94,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                             crate::chrome_ui::home_button(app, ui);
                             widgets::vline(ui, 22.0);
                         }
-                        // The tool preset picker is greyed while warping, as in the reference (#12503).
-                        let warping = app.ui.transform.as_ref().is_some_and(|s| s.warp.is_some());
-                        let tool_icon = ui
-                            .add_enabled_ui(!warping, |ui| {
-                                {
-                                    // fork: evened-out toolbar glyph (UPSTREAM.md › Even toolbar icons).
-                                    let b = if t.pro { 26.0 } else { 28.0 };
-                                    icons::tool_button_tip(ui, icons::tool_icon(app.ui.tool), b, (b * 0.52).round(), !t.pro, tl!(app.ui.tool.label()), true)
-                                }
-                            })
-                            .inner;
-                        // Photoshop: right-click the tool icon for Reset Tool / Reset All Tools (#2825).
-                        let mut reset = None;
-                        tool_icon.context_menu(|ui| {
-                            if ui.button(tl!("Reset Tool")).clicked() {
-                                reset = Some("tool.reset");
-                                ui.close();
-                            }
-                            if ui.button(tl!("Reset All Tools")).clicked() {
-                                reset = Some("tool.resetAll");
-                                ui.close();
-                            }
-                        });
-                        if let Some(id) = reset
-                            && let Err(e) = crate::menus::invoke(app, ui.ctx(), id, json!({}))
-                        {
-                            app.ui.status = e;
-                        }
-                        // fork: a chevron and menu of the active tool's group (UPSTREAM.md › Toolbar shows each group's standard icon).
-                        super::hr_tool_group_menu::chevron_and_menu(app, ui, &tool_icon, !warping);
-                        widgets::vline(ui, 22.0);
+                        // fork: no tool icon or group chevron at the start; Magnus never used them (UPSTREAM.md › Options bar without tool icon).
                         // fork: a Move tool box drag keeps the Move bar (UPSTREAM.md › Move tool transform box).
                         if app.ui.transform.is_some() && !crate::transform_tool::hr_move_live::live(app) {
                             crate::transform_tool::options_bar(app, ui);
