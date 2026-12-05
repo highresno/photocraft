@@ -675,6 +675,19 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
         // fork: a press inside a vector shape (off its path) takes all its anchors and drags the
         // whole shape, as Vector's Direct Selection does (UPSTREAM.md › Move tool like Vector's
         // Selection tool).
+        // On an image (not vector) layer a press just selects that layer.
+        if !mods.shift
+            && !mods.alt
+            && let Some(id) = app.session.active().and_then(|st| {
+                let tol = 4.0 / f64::from(app.point_zoom().max(0.01));
+                photocraft_engine::pick_cmds::hr_move_auto_select_target(&st.doc, p, false, tol)
+                    .filter(|id| st.doc.layer(*id).is_some_and(|l| !matches!(l.content, photocraft_doc::LayerContent::Shape(_))) && !st.doc.is_background(*id))
+            })
+        {
+            app.ui.direct_selection = DirectSelection::default();
+            let _ = app.run("layer.select", json!({"layer": id.0}));
+            return true;
+        }
         if !mods.shift
             && !mods.alt
             && let Some((target, base)) = fill_hit(app, p)

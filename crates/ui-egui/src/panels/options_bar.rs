@@ -778,16 +778,8 @@ fn tool_specific_options(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: Tokens, 
     match app.ui.tool {
         Tool::Move => {
             let o = &mut app.ui.tool_options;
-            widgets::checkbox(ui, &mut o.move_auto_select, tl!("Auto-Select:"));
-            widgets::dropdown(
-                ui,
-                "move-target",
-                tl!("Auto-Select:"),
-                &mut o.move_target,
-                &[("group".to_string(), tl!("Group")), ("layer".to_string(), tl!("Layer"))],
-                76.0,
-            );
-            widgets::vline(ui, 22.0);
+            // fork: no Auto-Select options: the Move tool always picks objects, as Vector's
+            // Selection tool does (UPSTREAM.md › Move tool like Vector's Selection tool).
             widgets::checkbox(ui, &mut o.move_show_transform, tl!("Show Transform Controls"));
             widgets::vline(ui, 22.0);
             crate::align_bar::options(app, ui);

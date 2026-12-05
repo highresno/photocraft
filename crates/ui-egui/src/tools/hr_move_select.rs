@@ -5,12 +5,13 @@
 //! the whole group. A double-click on a layer inside a group then selects that layer by itself,
 //! the way a double-click enters the group there.
 //!
-//! With the Vector toolbar shown, or a vector shape or Vector layer active, the Move tool is
-//! Vector's Selection tool outright: a click always picks what is under it (Auto-Select and its
-//! target are not asked; ⌘/Ctrl does not turn it off), objects inside a Vector layer are picked one
-//! by one (a group in it as a whole), a thin stroke is hit a few pixels around its path, hovering
-//! outlines a shape's own path, and selected pixels never float. Pixel mode on raster layers keeps
-//! the Move tool as it was.
+//! The Move tool is Vector's Selection tool on every layer and in both toolbar modes (Magnus,
+//! 2026-12-05, like Affinity): a click always picks what is under it, as a whole object (a group
+//! as a whole; Auto-Select and its target are gone from the options bar, ⌘/Ctrl does not turn
+//! picking off), objects inside a Vector layer are picked one by one, a thin stroke is hit a few
+//! pixels around its path, and hovering outlines a shape's own path. Selected pixels still float
+//! and move on a raster layer in Pixel mode; with the Vector toolbar or a vector active they never
+//! do.
 
 use photocraft_doc::{LayerContent, LayerId};
 use serde_json::json;
@@ -34,8 +35,8 @@ pub(crate) fn double_click(app: &mut PhotocraftApp, d: [f64; 2]) -> bool {
     app.run("layer.pickAt", json!({"x": d[0], "y": d[1], "target": "layer", "mode": "replace", "moveAutoSelect": true, "tolerance": tol})).is_ok()
 }
 
-/// Is the Move tool Vector's Selection tool now: the Vector toolbar is shown, or the active layer
-/// is a vector shape, a Vector layer or inside one.
+/// Is the work vector now (selected pixels never float): the Vector toolbar is shown, or the active
+/// layer is a vector shape, a Vector layer or inside one.
 pub(crate) fn vector_like(app: &PhotocraftApp) -> bool {
     if app.ui.tool_options.hr_vector_toolbar {
         return true;
@@ -46,15 +47,16 @@ pub(crate) fn vector_like(app: &PhotocraftApp) -> bool {
     })
 }
 
-/// Does a Move-tool press pick the layer under it (`command`: ⌘/Ctrl held)? Always when
-/// [`vector_like`]; else Auto-Select, which ⌘ reverses.
-pub(crate) fn auto_selects(app: &PhotocraftApp, command: bool) -> bool {
-    vector_like(app) || app.ui.tool_options.move_auto_select != command
+/// Does a Move-tool press pick the layer under it (`command`: ⌘/Ctrl held)? Always, as Vector's
+/// Selection tool does; upstream's Auto-Select option is not asked.
+pub(crate) fn auto_selects(_app: &PhotocraftApp, _command: bool) -> bool {
+    true
 }
 
-/// What a pick selects: "group" (the object) when [`vector_like`], else the Auto-Select target.
-pub(crate) fn target(app: &PhotocraftApp) -> String {
-    if vector_like(app) { "group".into() } else { app.ui.tool_options.move_target.clone() }
+/// What a pick selects: always the object ("group": a group as a whole, a shape in a Vector
+/// layer by itself), as in Vector.
+pub(crate) fn target(_app: &PhotocraftApp) -> String {
+    "group".into()
 }
 
 /// How near (document px) a shape's path a press still picks it: 4 screen points, as Vector.
