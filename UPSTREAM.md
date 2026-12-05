@@ -1256,6 +1256,22 @@ the same commit. Format:
 - On sync: if upstream changes the Layers panel's row listing (`panel_rows`) or the Navigator tabs,
   re-apply the two hooks; if upstream adds its own artboard filter, prefer theirs for the rows and
   keep the panel.
+### Smart Objects unpack on vector export (since 2026-12-05)
+- What: File › Export › Export Vector writes a Smart Object whose contents are vectors (SVG,
+  Illustrator/PDF through its SVG preview or editable PDF import, nested Photo/PSD documents of
+  shapes, also Smart Objects inside them) as real vector paths, placed with the Smart Object's
+  size, position and rotation (strokes scale with it). The same Smart Object in several places or
+  artboards unpacks at each. Skipped (stays an image) with warp, perspective, stack mode, visible
+  smart filters, or contents with pixels, type, pixel masks or effects. Artboards now export as
+  vectors too: a clipped group with the artboard background (SVG `clipPath`, PDF `re W n`).
+- Why: Magnus works with the same vector Smart Object in several artboards and wants it to come
+  out as vectors together with the rest.
+- Files: `crates/engine/src/hr_smart_unpack.rs` (new; registered in `engine/src/lib.rs`),
+  `// fork:` re-export of `display_source` in `engine/src/cmd/smart_cmds.rs` (and `pub(crate)` in
+  `smart_cmds/rendering.rs`), `ui-egui/src/hr_vector_export_ui.rs` (uses the unpacked copy),
+  `io/src/hr_vector_export.rs` (artboard clip + background).
+- On sync: if upstream changes how Smart Object sources map to the canvas (`source_box`,
+  `place`), check the mapping in `hr_smart_unpack::contents`.
 
 ## Log
 

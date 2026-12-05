@@ -86,10 +86,8 @@ fn not_vector(layer: &Layer, format: Format) -> Option<&'static str> {
     }
     match &layer.content {
         LayerContent::Group(g) => {
-            if g.artboard.is_some() {
-                return Some("artboard");
-            }
-            let mut any = false;
+            // fork: artboards export as a clipped group with their background (Smart Object unpack)
+            let mut any = g.artboard.is_some();
             for c in g.children.iter().filter(|c| c.visible) {
                 not_vector(c, format)?;
                 any = true;
@@ -471,7 +469,25 @@ impl Svg<'_> {
         let op = if opacity < 1.0 { format!(r#" opacity="{opacity}""#) } else { String::new() };
         match &l.content {
             LayerContent::Group(g) => {
-                let _ = writeln!(self.body, r#"{pad}<g id="{}"{op}>"#, escape(&l.name));
+                // fork: an artboard clips its contents and paints its background
+                let mut clip = String::new();
+                let mut back = None;
+                if let Some(ab) = &g.artboard {
+                    let r = ab.rect;
+                    let (w, h) = (r.width().max(0), r.height().max(0));
+                    self.next += 1;
+                    let id = format!("c{}", self.next);
+                    let _ = writeln!(self.defs, r#"    <clipPath id="{id}"><rect x="{}" y="{}" width="{w}" height="{h}"/></clipPath>"#, r.x0, r.y0);
+                    clip = format!(r#" clip-path="url(#{id})""#);
+                    back = ab.background.rgba().map(|[cr, cg, cb, ca]| {
+                        let a = if ca < 1.0 { format!(r#" fill-opacity="{}""#, ca.clamp(0.0, 1.0)) } else { String::new() };
+                        format!(r#"<rect x="{}" y="{}" width="{w}" height="{h}" fill="{}"{a}/>"#, r.x0, r.y0, hex_rgb([cr, cg, cb]))
+                    });
+                }
+                let _ = writeln!(self.body, r#"{pad}<g id="{}"{op}{clip}>"#, escape(&l.name));
+                if let Some(b) = back {
+                    let _ = writeln!(self.body, "{pad}  {b}");
+                }
                 for c in &g.children {
                     self.layer(c, depth + 1);
                 }
@@ -604,6 +620,21 @@ fn pdf_layers(layers: &[Layer], out: &mut String, faded: &mut bool) {
             *faded = true;
         }
         match &l.content {
+            // fork: an artboard clips its contents and paints its background
+            LayerContent::Group(g) if g.artboard.is_some() => {
+                let Some(ab) = &g.artboard else { continue };
+                let r = ab.rect;
+                let (w, h) = (r.width().max(0), r.height().max(0));
+                let _ = writeln!(out, "q\n{} {} {w} {h} re W n", r.x0, r.y0);
+                if let Some([cr, cg, cb, ca]) = ab.background.rgba() {
+                    if ca < 1.0 {
+                        *faded = true;
+                    }
+                    let _ = writeln!(out, "{cr} {cg} {cb} rg\n{} {} {w} {h} re f", r.x0, r.y0);
+                }
+                pdf_layers(&g.children, out, faded);
+                out.push_str("Q\n");
+            }
             LayerContent::Group(g) => pdf_layers(&g.children, out, faded),
             LayerContent::Shape(sh) => {
                 let mut path = String::new();

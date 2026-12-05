@@ -271,7 +271,7 @@ fn native_digest(bytes: &Arc<Vec<u8>>) -> [u8; 32] {
 
 /// Preview data is untrusted after reload. Keep it on the bounded SVG path and
 /// never reuse it after a source replacement, even if a command retained the field.
-pub(super) fn display_source(sm: &SmartObject, bytes: &Arc<Vec<u8>>) -> Arc<Vec<u8>> {
+pub(crate) fn display_source(sm: &SmartObject, bytes: &Arc<Vec<u8>>) -> Arc<Vec<u8>> {
     sm.vector_preview
         .as_ref()
         .filter(|preview| {

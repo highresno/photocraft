@@ -25,6 +25,7 @@ pub mod guide_layout;
 pub mod hidden_target;
 pub mod hr_vector_layer; // fork: Vector layers (UPSTREAM.md › Vector layers)
 pub mod hr_sharp_view; // fork: sharp type and shapes when zoomed in
+pub mod hr_smart_unpack; // fork: vector export unpacks vector Smart Objects
 pub mod inspect;
 pub mod installed_profiles;
 pub mod jobs;

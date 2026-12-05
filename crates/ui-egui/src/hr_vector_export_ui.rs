@@ -79,6 +79,25 @@ pub(crate) fn open(app: &mut PhotocraftApp) -> Result<Value, String> {
     Ok(json!({ "open": true }))
 }
 
+/// The document with its vector Smart Objects unpacked into vectors (engine
+/// `hr_smart_unpack`), remembered per document revision.
+fn unpacked(doc: &photocraft_doc::Document, revision: u64) -> std::sync::Arc<photocraft_doc::Document> {
+    static CACHE: Mutex<Option<(String, std::sync::Arc<photocraft_doc::Document>)>> = Mutex::new(None);
+    if !photocraft_engine::hr_smart_unpack::has_smart_objects(doc) {
+        return std::sync::Arc::new(doc.clone());
+    }
+    let key = format!("{:?}/{revision}", doc.id);
+    let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((k, d)) = cache.as_ref()
+        && *k == key
+    {
+        return d.clone();
+    }
+    let d = std::sync::Arc::new(photocraft_engine::hr_smart_unpack::unpack(doc));
+    *cache = Some((key, d.clone()));
+    d
+}
+
 fn refresh(app: &PhotocraftApp, ctx: &egui::Context, st: &mut State) {
     let Some(d) = app.session.active() else { return };
     let choices = st.choices.clone().unwrap_or_default();
@@ -88,8 +107,9 @@ fn refresh(app: &PhotocraftApp, ctx: &egui::Context, st: &mut State) {
     if st.key == key {
         return;
     }
-    st.rows = vx::rows(&d.doc, st.format.io(), &choices);
-    let shown = vx::preview(&d.doc, st.format.io(), &choices, st.show_vector, st.show_image);
+    let doc = unpacked(&d.doc, d.revision); // fork: vector Smart Objects export as vectors
+    st.rows = vx::rows(&doc, st.format.io(), &choices);
+    let shown = vx::preview(&doc, st.format.io(), &choices, st.show_vector, st.show_image);
     let img = photocraft_compose::thumbnail(&shown, 640);
     let size = [img.width as usize, img.height as usize];
     if img.pixels.len() == size[0] * size[1] * 4 {
@@ -101,7 +121,7 @@ fn refresh(app: &PhotocraftApp, ctx: &egui::Context, st: &mut State) {
 
 fn export(app: &mut PhotocraftApp, format: Format, choices: HashMap<LayerId, Choice>) -> Result<Value, String> {
     let d = app.session.active().ok_or("no document open")?;
-    let doc = d.doc.clone();
+    let doc = (*unpacked(&d.doc, d.revision)).clone();
     let stem = doc.name.rsplit_once('.').map_or(doc.name.as_str(), |(a, _)| a).to_string();
     let suggested = format!("{stem}.{}", format.ext());
     app.pick_export(&suggested, move |app, path| {
