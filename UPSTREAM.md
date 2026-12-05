@@ -208,7 +208,11 @@ the same commit. Format:
   two): Square (1024 x 1024), Full HD (1920 x 1080), Clipboard (when an image is copied) and
   Last used (the last document created). It opens on Clipboard if there is one, else Last used.
   Preset Details stays on the right, always in full, and the cards are as tall as it. Save Preset
-  is gone. The Home screen shows the same cards in a row; one click creates the document.
+  is gone; instead an Add button beside the name field (2026-12-05) saves the settings as a preset
+  with that name (same name replaces it). Saved presets come after the four cards (three rows,
+  then scrolling), on Home too; right-click > Delete removes one. They are upstream's saved
+  document presets (`document.presets.*`, kept in preferences). The Home screen shows the same
+  cards in a row; one click creates the document.
 - Why: Magnus only ever uses these sizes and wants them one click away.
 - Files: `crates/ui-egui/src/dialogs/new_doc_ui.rs` (`FORK_PRESETS`, `fork_cards`,
   `home_presets`, `body`), `crates/ui-egui/src/dialogs.rs` (two `fork:` width lines),
@@ -267,6 +271,17 @@ the same commit. Format:
   Options dialog's Thumbnail Contents setting has no effect while this holds.
   Smart object badge: `paint_smart_badge` in `panels/smart_ui.rs` (`// fork:` in `thumb_badge`).
 - On sync: keep the default off. If upstream renames or reworks the filter row, ask Magnus.
+
+### Centred Home screen (since 2026-12-05)
+- What: Home has no left rail (New/Open buttons, Home, Learn, Website/Discord/GitHub) and no
+  heading row. The app icon and name sit centred on top, with the New Document cards and Recent
+  in a centred column (four cards wide) under them.
+- Why: Magnus wanted Home less cluttered and clearly branded as Photo.
+- Files: `crates/ui-egui/src/canvas/start_screen.rs` (`start_screen`, `render_start_content`,
+  `HOME_COLUMN`, `allow(dead_code)` on the unused rail and buttons),
+  `crates/ui-egui/src/panels/brand.rs` (`paint_icon`).
+- On sync: if upstream changes `start_screen`, take theirs and lay it out again as one centred
+  column calling `render_start_content`; keep the icon block in place of the heading row.
 
 ### Lock icon on every layer row (since 2026-12-04)
 - What: each layer row has a lock as big as the eye (15 pt). Unlocked: a faint open lock that
