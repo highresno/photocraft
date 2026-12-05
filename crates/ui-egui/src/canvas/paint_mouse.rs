@@ -509,6 +509,12 @@ pub fn show_picker(app: &mut PhotocraftApp, ctx: &egui::Context) {
     );
     // Remember it for the picker's next open, and — egui's memory being saved — the next run.
     ctx.data_mut(|d| d.insert_persisted(size_id, [content.x, content.y]));
+    // fork: folded, the picker has its own compact width (the dragged size is the library's).
+    let content = if crate::hr_brush_popup::library_open(ctx) || app.ui.tool == Tool::BackgroundEraser {
+        content
+    } else {
+        egui::vec2(crate::hr_brush_popup::FOLDED_W, content.y)
+    };
     let style = ctx.global_style();
     let size = content + style.spacing.menu_margin.sum() + egui::Vec2::splat(2.0 * style.visuals.window_stroke().width);
     // fork: folded, the picker is only its compact height, so it isn't lifted for the full one.

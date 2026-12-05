@@ -34,7 +34,11 @@ pub enum ColorPick {
 }
 
 /// About the folded picker's height with its frame, for placing it on screen.
-pub const FOLDED_H: f32 = 236.0;
+pub const FOLDED_H: f32 = 310.0;
+
+/// The folded picker's content width: compact and about square with [`FOLDED_H`], whatever size
+/// the unfolded library was dragged to.
+pub const FOLDED_W: f32 = 290.0;
 
 /// Side of a colour chip.
 const CHIP: f32 = 22.0;
@@ -227,13 +231,13 @@ pub fn active_row(ui: &mut egui::Ui, b: &photocraft_engine::BrushSettings, prese
     let tr = Rect::from_center_size(cell.center(), cell.size() * crate::brush_sections::thumb_scale(b.size));
     ui.painter().image(tip.id(), tr, full_uv(), Color32::WHITE);
     // The stroke, then the name in what is left.
-    let w = ((r.width() - cell.width() - 120.0).clamp(40.0, 150.0)).round();
+    let w = ((r.width() - cell.width() - 140.0).clamp(40.0, 100.0)).round();
     let stroke = brush_preview::stroke_texture(ui.ctx(), &format!("hr-active-stroke-{w}"), b, w as u32, 32, t.text);
     let sr = Rect::from_min_size(pos2(cell.right() + 8.0, r.center().y - 16.0), vec2(w, 32.0));
     ui.painter().image(stroke.id(), sr, full_uv(), Color32::WHITE);
     crate::layer_row_ui::label(ui.painter(), sr.right() + 10.0, r.center().y, r.right() - 6.0, name, egui::FontId::proportional(12.0), t.text);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Active brush: {name}")));
-    if resp.on_hover_text("Show this brush in the library").clicked() {
+    if resp.clicked() {
         let open = path_keys(presets, current);
         st.collapsed = all_folder_keys(presets).into_iter().filter(|k| !open.contains(k)).collect();
         set_library_open(ui.ctx(), true);

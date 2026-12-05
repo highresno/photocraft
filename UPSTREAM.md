@@ -402,7 +402,8 @@ the same commit. Format:
   it opens (only Size, Hardness and Colors show); a click on the "Brushes" row unfolds it, and
   then every group and folder starts closed. (4) Between Hardness and Colors, an **active brush
   row** shows the current brush's tip, a stroke preview and its preset name, live as Size and
-  Hardness change; a click unfolds the library with that preset's group open.
+  Hardness change; a click unfolds the library with that preset's group open. Folded, the picker has its own compact,
+  roughly square size; the size dragged with the grip applies to the unfolded library.
 - Why: Magnus paints a lot and wants the most used brush settings and colours one right-click
   away, with a small popup instead of a long preset list. Upstream follows Photoshop (Ctrl is the
   temporary Move tool, the picker always shows the full library); his choice wins here.
