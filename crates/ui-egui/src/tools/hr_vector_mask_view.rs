@@ -1,0 +1,80 @@
+//! fork: while a path tool edits a vector mask, the part of the layer the mask hides shows
+//! tinted (white by default, red, or off: Preferences › General). Display only: the canvas shows
+//! a copy of the document with a tinted, unmasked duplicate of the layer under it; the document,
+//! export and the composite never see it (UPSTREAM.md › Vector-style path tools).
+
+use photocraft_color::{BlendMode, Color};
+use photocraft_doc::{Document, Effect, Effects, FxCommon, LayerContent, LayerId};
+use photocraft_engine::prefs::VectorMaskEditOverlay;
+
+use crate::PhotocraftApp;
+use crate::state::Tool;
+
+/// Key bit of this preview in the canvas display chain (others use bits 37–50 and 63).
+const KEY: u64 = 1 << 52;
+
+/// What to show: the layer whose vector mask is edited and the tint over its hidden part.
+pub(crate) struct Ghost {
+    pub key: u64,
+    layer: LayerId,
+    tint: Color,
+    strength: f32,
+}
+
+/// The ghost to show, when the active document's targeted vector mask is being edited with a
+/// path tool.
+pub(crate) fn ghost(app: &PhotocraftApp, idx: usize, doc: &Document, revision: u64) -> Option<Ghost> {
+    if app.session.active_index() != Some(idx) {
+        return None;
+    }
+    let path_tool = matches!(
+        app.ui.tool,
+        Tool::Pen
+            | Tool::FreeformPen
+            | Tool::CurvaturePen
+            | Tool::PathSelection
+            | Tool::DirectSelection
+            | Tool::AddAnchorPoint
+            | Tool::DeleteAnchorPoint
+            | Tool::ConvertPoint
+    );
+    let overlay = app.session.prefs().general.vector_mask_edit_overlay;
+    let (tint, strength) = match overlay {
+        VectorMaskEditOverlay::Off => return None,
+        VectorMaskEditOverlay::White => (Color::rgba(1.0, 1.0, 1.0, 1.0), 0.65),
+        VectorMaskEditOverlay::Red => (Color::rgba(1.0, 0.0, 0.0, 1.0), 0.5),
+    };
+    if !path_tool {
+        return None;
+    }
+    let (id, _) = crate::vector_ui::targeted_vector_mask(app)?;
+    let layer = doc.layer(LayerId(id))?;
+    // A clipped layer's hidden part is clipped again by the base, and a group's copy would
+    // duplicate its whole subtree: show those as they are.
+    if layer.clipped || matches!(layer.content, LayerContent::Group(_)) || !layer.visible {
+        return None;
+    }
+    let mix = revision.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ id.wrapping_mul(0xff51_afd7_ed55_8ccd) ^ overlay as u64;
+    Some(Ghost { key: KEY | (mix & (KEY - 1)), layer: LayerId(id), tint, strength })
+}
+
+impl Ghost {
+    /// A copy of `doc` with a tinted, unmasked duplicate of the layer under it.
+    pub(crate) fn build(&self, doc: &Document) -> Option<Document> {
+        let mut ghost = doc.layer(self.layer)?.duplicate();
+        ghost.vector_mask = None;
+        ghost.clipped = false;
+        ghost.blend = BlendMode::Normal;
+        ghost.fill_opacity = 1.0;
+        ghost.link_group = None;
+        ghost.effects = Effects {
+            enabled: true,
+            items: vec![Effect::ColorOverlay { common: FxCommon::new(BlendMode::Normal, self.strength), color: self.tint }],
+            psd_raw: None,
+            reference: None,
+        };
+        let mut shown = doc.clone();
+        shown.insert_below(Some(self.layer), ghost);
+        Some(shown)
+    }
+}

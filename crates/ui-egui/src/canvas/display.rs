@@ -242,6 +242,12 @@ pub(crate) fn display_doc(app: &mut PhotocraftApp, idx: usize) -> (std::sync::Ar
             return (doc, key);
         }
     }
+    // fork: a vector mask being edited shows the part it hides, tinted (UPSTREAM.md › Vector-style path tools).
+    if let Some(ghost) = crate::hr_vector_mask_view::ghost(app, idx, &snapshot, revision)
+        && let Some(shown) = memo_display(app, &snapshot, ghost.key, || ghost.build(&snapshot))
+    {
+        return (shown, ghost.key);
+    }
     // Duotone documents display through their inks.
     if let Some(shown) = memo_display(app, &snapshot, 1 << 41, || photocraft_engine::mode_cmds::display_document(&snapshot)) {
         return (shown, 1 << 41);

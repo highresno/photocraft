@@ -105,6 +105,11 @@ choice!(
     /// Windows Ink turned off in the tablet driver's utility and a restart.
     TabletInput { WindowsInk = "windowsInk", WinTab = "winTab" } default WindowsInk
 );
+choice!(
+    /// fork: how a vector mask's hidden part shows while a path tool edits it (UPSTREAM.md ›
+    /// Vector-style path tools).
+    VectorMaskEditOverlay { White = "white", Red = "red", Off = "off" } default White
+);
 choice!(OtherCursor { Standard = "standard", Precise = "precise" } default Standard);
 choice!(CheckerSize { None = "none", Small = "small", Medium = "medium", Large = "large" } default Medium);
 choice!(CheckerColors { Light = "light", Medium = "medium", Dark = "dark", Red = "red", Orange = "orange", Green = "green", Blue = "blue", Purple = "purple", Custom = "custom" } default Light);
@@ -315,6 +320,9 @@ pub struct General {
     /// fork: Free Transform that scales, rotates or distorts a pixel layer first turns it into a
     /// smart object, so no detail is lost (UPSTREAM.md › Keep quality when transforming).
     pub keep_quality_when_transforming: bool,
+    /// fork: while a path tool edits a vector mask, the part it hides shows tinted white or red
+    /// (display only; UPSTREAM.md › Vector-style path tools).
+    pub vector_mask_edit_overlay: VectorMaskEditOverlay,
 }
 
 impl Default for General {
@@ -334,6 +342,7 @@ impl Default for General {
             auto_show_home_screen: true,
             automatically_check_updates: true,
             keep_quality_when_transforming: true,
+            vector_mask_edit_overlay: VectorMaskEditOverlay::default(),
         }
     }
 }
