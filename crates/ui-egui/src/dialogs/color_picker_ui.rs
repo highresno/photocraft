@@ -1042,16 +1042,19 @@ fn confirm_target(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Val
     if let Some(cmyk) = parse_hex(color).and_then(|rgb| kept::<4>(f, "__cmyk", rgb, photocraft_color::convert::cmyk_to_rgb)) {
         params[format!("{target}Cmyk")] = json!(cmyk);
     }
+    let also = hr_popover::other_param(app, f, &mut params); // fork: UPSTREAM.md › Compact color picker
     let r = app.run("tools.setColors", params)?;
-    if target == "foreground" {
+    if target == "foreground" || also == Some("foreground") {
         crate::apply_color::foreground_changed(app, None);
-    } else if target == "background" {
+    }
+    if target == "background" || also == Some("background") {
         crate::apply_color::background_changed(app, None); // fork: UPSTREAM.md › Fill and stroke chips
     }
     Ok(r)
 }
 
 pub(crate) mod live_preview;
+pub(crate) mod hr_popover; // fork: UPSTREAM.md › Compact color picker
 
 #[cfg(test)]
 mod tests;

@@ -350,7 +350,7 @@ fn command_body_more(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fie
         _ if merge_channels_ui::owns(fields) => merge_channels_ui::body(ui, fields),
         _ if crate::file_ui::owns(fields) => crate::file_ui::body(app, ui, fields, d.id),
         _ if crate::color_picker_ui::owns(fields) => {
-            outcome = crate::color_picker_ui::body(ui, fields);
+            outcome = crate::color_picker_ui::hr_popover::body(app, ui, fields); // fork: UPSTREAM.md › Compact color picker
             crate::color_picker_ui::take_add_swatch(app, fields);
             if let Some(web) = fields.get("__webOnly").and_then(Value::as_bool) {
                 app.ui.color_panel.web_only = web;
@@ -645,6 +645,13 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         let mut drag = egui::Vec2::ZERO;
         let mut close_clicked = false;
         let mut sizing = false;
+        // fork: the compact Color Picker opens beside the pointer (the chip or swatch that was
+        // clicked), not where it was last left (UPSTREAM.md › Compact color picker).
+        let start = if pinned.is_none() && crate::color_picker_ui::owns(&d.fields) {
+            ctx.input(|i| i.pointer.latest_pos()).map(|p| (p - ctx.content_rect().min) + egui::vec2(14.0, 14.0)).or(start)
+        } else {
+            start
+        };
         let area = match start {
             Some(offset) => egui::Modal::default_area(id).anchor(egui::Align2::LEFT_TOP, offset),
             None => egui::Modal::default_area(id),
@@ -660,7 +667,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         let color_picker = crate::color_picker_ui::owns(&fields);
         let mut modal = egui::Modal::new(id).area(area).backdrop_color(egui::Color32::TRANSPARENT);
         if color_picker {
-            modal = modal.frame(egui::Frame::popup(&ctx.global_style()).inner_margin(16));
+            modal = modal.frame(egui::Frame::popup(&ctx.global_style()).inner_margin(12)); // fork: compact popover
         }
         // Tab / ⇧Tab walk the topmost dialog's text fields, not every widget (field_tab.rs).
         let tab = if top == Some(d.id) && !egui::Popup::is_any_open(ctx) { crate::field_tab::take_step(ctx) } else { 0 };
@@ -718,7 +725,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 ui.set_max_width(360.0);
             }
             if color_picker {
-                ui.set_width(crate::color_picker_ui::content_width(ui));
+                ui.set_width(crate::color_picker_ui::hr_popover::WIDTH); // fork: UPSTREAM.md › Compact color picker
             }
             let label = egui::Label::new(egui::RichText::new(&title).font(crate::theme::semibold(15.0))).selectable(false);
             let t = if crate::color_picker_ui::owns(&fields) { ui.add_sized(egui::vec2(ui.available_width(), 22.0), label).rect } else { ui.add(label).rect };

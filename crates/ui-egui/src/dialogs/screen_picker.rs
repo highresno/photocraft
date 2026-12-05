@@ -137,6 +137,20 @@ pub fn button(ui: &mut egui::Ui, id: Id) -> Option<[f32; 3]> {
     }
     result
 }
+/// fork: [`button`] as an eyedropper icon, for the compact Color Picker (UPSTREAM.md › Compact color picker).
+pub fn hr_icon_button(ui: &mut egui::Ui, id: Id) -> Option<[f32; 3]> {
+    let r = runtime(ui.ctx());
+    let available = ui.ctx().data(|d| d.get_temp::<bool>(Id::unique("screen-color-picker-available"))).unwrap_or(false);
+    let mut state = lock(&r);
+    let result = if state.completed.as_ref().is_some_and(|(owner, _)| *owner == id) { state.completed.take().map(|(_, rgb)| rgb) } else { None };
+    let busy = state.owner.is_some() || state.request.is_some();
+    let clicked = ui.add_enabled_ui(available && !busy, |ui| crate::icons::button(ui, "pipette", 26.0, false, tl!("Pick screen color"))).inner.clicked();
+    if clicked {
+        state.request = Some(id);
+        ui.ctx().request_repaint();
+    }
+    result
+}
 fn target(app: &PhotocraftApp) -> Target {
     (app.session.active().map(|s| s.doc.id), app.session.active().and_then(|s| s.active_layer), app.ui.dialogs.last().map(|d| d.id))
 }

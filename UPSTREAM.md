@@ -1349,6 +1349,28 @@ the same commit. Format:
 - On sync: if upstream changes `layer.pickAt`, `top_group` or how the Move press reads
   `move_auto_select`/`move_target`, keep the calls to `hr_move_select`.
 
+### Compact color picker (since 2026-12-05)
+- What: every Color Picker (foreground/background, type, layer styles, fills, strokes, gradient
+  stops, other dialogs' colour fields) is a compact popover instead of Photoshop's big dialog. It
+  opens beside the pointer. Top: foreground and background chips when it edits a tool colour
+  (click one to edit it; both changes apply on OK), swap, black and white, and a new | current
+  chip (click current to go back). Tabs: Square (the radio-chosen component, H by default, with
+  a horizontal track), Wheel (HSB disc + brightness), Sliders (H, S, B), Values (all of
+  Photoshop's numbers and radios, Only Web Colors, print gamut warning). A value field cycles
+  HEX, RGB, HSL and OKLCH with Copy; screen eyedropper icon; the Swatches panel's open folder as
+  tiles (same open folder as the panel; Alt-click sets the background; + adds to that folder);
+  Cancel / OK. Add to Swatches is the + tile now.
+- Why: Magnus picked it from the color picker comparison (artifact "Color picker options") and
+  wants one picker everywhere, changed in one place.
+- Files: `crates/ui-egui/src/dialogs/color_picker_ui/hr_popover.rs` (the whole face), `// fork:`
+  lines in `dialogs/color_picker_ui.rs` (module, `confirm_target` applies the other tool colour),
+  `dialogs.rs` (body call, width, margin, opens at the pointer), `dialogs/screen_picker.rs`
+  (`hr_icon_button`).
+- On sync: upstream's `color_picker_ui::body` is no longer called; keep the host calling
+  `hr_popover::body`. If upstream changes the picker's fields (`color`, `__hsv`, `__lab`, `__cmyk`,
+  `__mode`, `__orig`), update `hr_popover.rs`. Upstream tests that click the old dialog's
+  buttons (Add to Swatches, Pick screen color text button) may fail.
+
 ## Log
 
 Newest first.
