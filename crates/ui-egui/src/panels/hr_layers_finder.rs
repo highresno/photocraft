@@ -31,6 +31,41 @@ const BARS: [Color32; 7] = [
 /// Width of the colour bar at the row's left edge.
 const BAR_W: f32 = 3.0;
 
+/// Where a Finder row's slot (group triangle or clip arrow) starts, from the row's left edge.
+pub(crate) const SLOT_X: f32 = 40.0;
+/// Where the colour bar starts, from the row's left edge (right of the eye).
+const BAR_X: f32 = 32.0;
+
+fn compact_id() -> egui::Id {
+    egui::Id::unique("hr-layers-finder-compact")
+}
+
+/// Whether this frame's rows use the Finder's compact layout (Small thumbnails, not the Pro theme).
+pub(crate) fn compact(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(compact_id())).unwrap_or(false)
+}
+
+/// A Finder thumbnail's soft corners and hairline frame, drawn over the square thumbnail in the
+/// row's own background colour.
+pub(crate) fn round_thumb(painter: &egui::Painter, t: &Tokens, r: Rect, selected: bool, hovered: bool) {
+    let bg = if selected {
+        blend(t.dock, t.row_selected)
+    } else if hovered {
+        blend(blend(t.dock, t.hover.gamma_multiply(0.5)), t.accent.gamma_multiply(0.12))
+    } else {
+        t.dock
+    };
+    painter.rect_stroke(r.expand(1.0), 5.0, Stroke::new(2.0, bg), StrokeKind::Inside);
+    painter.rect_stroke(r, 4.0, Stroke::new(1.0, t.field_border.gamma_multiply(0.6)), StrokeKind::Inside);
+}
+
+/// `top` painted over `base` (both premultiplied), as the row background does.
+fn blend(base: Color32, top: Color32) -> Color32 {
+    let a = top.a() as u32;
+    let mix = |b: u8, f: u8| (f as u32 + b as u32 * (255 - a) / 255).min(255) as u8;
+    Color32::from_rgb(mix(base.r(), top.r()), mix(base.g(), top.g()), mix(base.b(), top.b()))
+}
+
 fn query_id() -> egui::Id {
     egui::Id::unique("hr-layers-finder-query")
 }
@@ -101,24 +136,42 @@ pub(crate) fn rows<'a>(app: &PhotocraftApp, doc: &'a Document, rows: Vec<(usize,
     crate::layer_tree_ui::display_rows(doc, true).into_iter().filter(|(_, l)| Some(l.id.0) != working && keeps(app, l, 0)).collect()
 }
 
-/// Each layer's top-level ancestor's bar colour.
-pub(crate) fn bar_colors(doc: &Document) -> HashMap<LayerId, Color32> {
-    fn rec(layers: &[Layer], c: Color32, depth: usize, out: &mut HashMap<LayerId, Color32>) {
+/// The colour bar for each row that gets one. It marks what belongs together, so a plain stack of
+/// single layers stays calm: a layer with a colour label (Layers › colour menu) gets that colour,
+/// and so does everything inside it unless it has its own; otherwise a top-level group or Vector
+/// layer with contents gets the next colour of the palette, shared by everything inside it. Other
+/// layers get no bar.
+pub(crate) fn bar_colors(doc: &Document, t: &Tokens) -> HashMap<LayerId, Color32> {
+    fn rec(layers: &[Layer], inherited: Option<Color32>, t: &Tokens, depth: usize, out: &mut HashMap<LayerId, Color32>) {
         for l in layers {
-            out.insert(l.id, c);
+            let c = t.layer_label_colors(l.label).map(|(swatch, _)| swatch).or(inherited);
+            if let Some(c) = c {
+                out.insert(l.id, c);
+            }
             if depth < 64
                 && let Some(kids) = l.children()
             {
-                rec(kids, c, depth + 1, out);
+                rec(kids, c, t, depth + 1, out);
             }
         }
     }
     let mut out = HashMap::new();
-    for (i, l) in doc.layers.iter().rev().enumerate() {
-        let c = BARS.get(i % BARS.len()).copied().unwrap_or(BARS[0]);
-        out.insert(l.id, c);
+    let mut next = 0usize;
+    for l in doc.layers.iter().rev() {
+        let label = t.layer_label_colors(l.label).map(|(swatch, _)| swatch);
+        let container = l.children().is_some_and(|k| !k.is_empty()) && l.artboard().is_none();
+        let c = label.or_else(|| {
+            container.then(|| {
+                let c = BARS.get(next % BARS.len()).copied().unwrap_or(BARS[0]);
+                next += 1;
+                c
+            })
+        });
+        if let Some(c) = c {
+            out.insert(l.id, c);
+        }
         if let Some(kids) = l.children() {
-            rec(kids, c, 1, &mut out);
+            rec(kids, c, t, 1, &mut out);
         }
     }
     out
@@ -127,7 +180,10 @@ pub(crate) fn bar_colors(doc: &Document) -> HashMap<LayerId, Color32> {
 /// The colour bar at the left edge of a drawn row.
 pub(crate) fn paint_bar(ui: &egui::Ui, colors: &HashMap<LayerId, Color32>, l: &Layer, rect: Rect) {
     let Some(&c) = colors.get(&l.id) else { return };
-    let bar = Rect::from_min_max(pos2(rect.left() + 2.0, rect.top() + 4.0), pos2(rect.left() + 2.0 + BAR_W, rect.bottom() - 5.0));
+    if !compact(ui.ctx()) {
+        return;
+    }
+    let bar = Rect::from_min_max(pos2(rect.left() + BAR_X, rect.top() + 7.0), pos2(rect.left() + BAR_X + BAR_W, rect.bottom() - 7.0));
     let c = if l.visible { c } else { c.gamma_multiply(0.45) };
     ui.painter().rect_filled(bar, 1.5, c);
 }
@@ -135,7 +191,7 @@ pub(crate) fn paint_bar(ui: &egui::Ui, colors: &HashMap<LayerId, Color32>, l: &L
 /// The row's kind on its right, ending at `right`, in compact rows with room to spare. Returns
 /// where the name must now end.
 pub(crate) fn kind_label(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Rect, name_left: f32, right: f32) -> f32 {
-    if t.pro || rect.height() >= 34.0 || l.artboard().is_some() {
+    if !compact(painter.ctx()) || l.artboard().is_some() {
         return right;
     }
     let text = kind_label_text(l);
@@ -231,7 +287,11 @@ fn first_group(layers: &[Layer]) -> Option<LayerId> {
 /// Draw the Finder: the search field, the type chips, then the count with Expand all / Collapse all.
 pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
     let t = Tokens::get(ui.ctx());
-    ui.ctx().data_mut(|d| d.insert_temp(query_id(), app.ui.layers_panel_options.hr_find_text.clone()));
+    let small = app.ui.layers_panel_options.thumbnail_size == crate::state::LayerThumbnailSize::Small && !t.pro;
+    ui.ctx().data_mut(|d| {
+        d.insert_temp(query_id(), app.ui.layers_panel_options.hr_find_text.clone());
+        d.insert_temp(compact_id(), small);
+    });
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.add_space(6.0);

@@ -249,20 +249,46 @@ pub(super) fn layer_row(
     // A layer inside a group (or an artboard) indents one step more than its depth, past the
     // triangle's column, so it sits right of its parent: with only its depth its thumbnail lined
     // up under the group's, hiding the hierarchy. Top-level rows don't move.
-    let steps = if !l.is_group() && depth > 0 { depth + 1 } else { depth };
-    x += 28.0 + crate::layer_row_ui::indent(steps, rect.width(), fixed);
-    let toggled = crate::layer_tree_ui::disclosure(ui, rect, &mut x, l, actions);
-    // fork: a clipped layer doesn't move right; with thumbnails its arrow sits on the thumbnail's
-    // lower-left corner (UPSTREAM.md › Finder Layers panel).
-    if l.clipped && ts == 0.0 {
-        paint_clipping_indicator(&painter, pos2(x, rect.center().y), t.text); // fork: full text colour
-        x += 12.0;
+    // fork: Finder rows (UPSTREAM.md › Finder Layers panel): eye, colour bar, a slot for the group
+    // triangle or the clip arrow on every row, faint lines for the nesting, then the thumbnail.
+    let finder = super::hr_layers_finder::compact(ctx);
+    let toggled = if finder {
+        x = rect.left() + super::hr_layers_finder::SLOT_X;
+        let step = crate::layer_row_ui::indent(1, rect.width(), fixed).min(14.0);
+        for d in 0..depth {
+            let lx = (x + d as f32 * step + crate::layer_tree_ui::TRIANGLE_W / 2.0 - 1.0).round() + 0.5;
+            painter.line_segment([pos2(lx, rect.top()), pos2(lx, rect.bottom())], Stroke::new(1.0, t.separator));
+        }
+        x += depth as f32 * step;
+        if l.is_group() {
+            crate::layer_tree_ui::disclosure(ui, rect, &mut x, l, actions)
+        } else {
+            if l.clipped {
+                paint_clipping_indicator(&painter, pos2(x + 1.0, rect.center().y), t.accent);
+            }
+            x += crate::layer_tree_ui::TRIANGLE_W;
+            false
+        }
+    } else {
+        let steps = if !l.is_group() && depth > 0 { depth + 1 } else { depth };
+        x += 28.0 + crate::layer_row_ui::indent(steps, rect.width(), fixed);
+        let toggled = crate::layer_tree_ui::disclosure(ui, rect, &mut x, l, actions);
+        if l.clipped && ts == 0.0 {
+            paint_clipping_indicator(&painter, pos2(x, rect.center().y), t.text); // fork: full text colour
+            x += 12.0;
+        }
+        toggled
+    };
+    if finder {
+        x += 4.0;
     }
     // fork: the thumbnail sits on the row's top edge and ends on the divider under it.
     let thumb = thumb_rect(ctx, rect, x, ts);
     if ts > 0.0 {
         draw_layer_thumb(app, ctx, ui, doc, l, thumb, row.primary);
-        if l.clipped {
+        if finder {
+            super::hr_layers_finder::round_thumb(&painter, &t, thumb, selected, is_hovered); // fork
+        } else if l.clipped {
             paint_clip_badge(&painter, &t, thumb); // fork: UPSTREAM.md › Finder Layers panel
         }
         x += ts + 6.0;
@@ -286,7 +312,9 @@ pub(super) fn layer_row(
         }
     }
     // fork: the selected row's outline goes over the edge-to-edge thumbnails.
-    paint_selected_outline(&painter, &t, rect, selected);
+    if !finder {
+        paint_selected_outline(&painter, &t, rect, selected); // fork: Finder rows show only the tint
+    }
     let rc = RowCtx { l, doc, row, rect, ts, thumb, resp: &resp, masks: &masks };
     paint_target_brackets(app, &painter, &t, &rc);
     // Right-hand indicators first; the name gets what is left and ends in "…" (#144).
@@ -418,7 +446,8 @@ fn paint_row_background(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Re
         painter.rect_filled(rect, 0.0, t.hover.gamma_multiply(0.35));
     }
     let eye_cell = eye_cell(rect);
-    if let Some((_, background)) = t.layer_label_colors(l.label) {
+    // fork: Finder rows show the label as their colour bar instead (UPSTREAM.md › Finder Layers panel).
+    if let Some((_, background)) = t.layer_label_colors(l.label).filter(|_| !super::hr_layers_finder::compact(painter.ctx())) {
         painter.rect_filled(eye_cell, 0.0, background);
     }
     // fork: every theme draws the dividers (a line under each row, one beside the eye column), so
@@ -427,7 +456,9 @@ fn paint_row_background(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Re
         // Paint dividers over the label so the eye column stays distinct.
         // fork: both on whole pixels inside the row (the last pixel row is the divider), so with no
         // gap between rows the eye column's line runs on unbroken and meets every row's line.
-        paint_row_dividers(painter, t, rect);
+        if !super::hr_layers_finder::compact(painter.ctx()) {
+            paint_row_dividers(painter, t, rect); // fork: Finder rows have no dividers
+        }
     }
 }
 
@@ -486,7 +517,9 @@ fn edge_to_edge_geometry(size: crate::state::LayerThumbnailSize, base: f32, row_
     if base == 0.0 {
         return (base, row_h);
     }
-    let row_h = if size == crate::state::LayerThumbnailSize::Small { 28.0 } else { row_h };
+    if size == crate::state::LayerThumbnailSize::Small {
+        return (24.0, 34.0); // fork: Finder rows (UPSTREAM.md › Finder Layers panel)
+    }
     (row_h - 1.0, row_h)
 }
 
@@ -585,7 +618,7 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
     let italic = !t.pro && doc.is_background(l.id);
     // Photoshop rows show only the name; the kind sub-label is a Studio-theme addition.
     // fork: a compact (Small) row has room for the name only.
-    let is_pixel = t.pro || ts == 0.0 || rect.height() < 34.0 || matches!(l.content, LayerContent::Raster(_));
+    let is_pixel = t.pro || ts == 0.0 || rect.height() < 34.0 || matches!(l.content, LayerContent::Raster(_)) || super::hr_layers_finder::compact(painter.ctx());
     let name_rect = crate::layer_row_ui::truncated(painter, &l.name, font, name_color, italic, name_right - x).map(|galley| {
         let text_pos = pos2(x, rect.center().y - galley.size().y / 2.0 - if is_pixel { 0.0 } else { 7.0 });
         let r = Rect::from_min_size(text_pos, galley.size());
@@ -832,6 +865,9 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
                 // fork: the texture already covers the whole square (cropped), so it fills the box;
                 // no checkerboard behind it, and square corners.
                 let (tex, _frame) = app.layer_thumb(ctx, doc, l);
+                if super::hr_layers_finder::compact(ctx) {
+                    crate::widgets::checker(p, rect, (rect.width() / 6.0).clamp(3.0, 6.0)); // fork: Finder
+                }
                 p.image(tex, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             }
         }

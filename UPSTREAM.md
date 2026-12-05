@@ -64,25 +64,30 @@ the same commit. Format:
 ```
 
 ### Finder Layers panel (since 2026-12-05)
-- What: the Layers panel opens with a Finder: a "Find a layer" search field (Esc or the x clears
-  it), type chips All / Pixel / Vector / Type / Adjust / Smart, and a line with the count
-  ("12 layers", "3 of 12 layers" while finding) plus Expand all / Collapse all. While searching or
-  filtering, a row shows when it matches or holds a match, with every group open, and the matched
-  part of each name is highlighted. Every row has a colour bar at its left edge, one colour per
-  top-level layer (its contents share it), and compact rows show the layer's kind on the right
-  ("Pixel", "Vector layer", "Smart Object", "· clipped"). Rows switch once to Small (compact)
-  thumbnails; Panel Options can change that afterwards. A clipped layer no longer moves right: its
-  arrow sits on a small tab on the thumbnail's lower-left corner (without thumbnails it keeps the
-  old marker). State: `layersPanelOptions.hrFindText` (not saved), `hrFindKind`, `hrFinderMigrated`.
+- What: right above the layer list (under blend mode, Opacity and Fill) the Layers panel has a
+  Finder: a "Find a layer" search field (Esc or the x clears it), type chips All / Pixel / Vector /
+  Type / Adjust / Smart, and a line with the count ("12 layers", "3 of 12 layers" while finding)
+  plus Expand all / Collapse all. While searching or filtering, a row shows when it matches or
+  holds a match, with every group open, and the matched part of each name is highlighted. With
+  Small thumbnails (switched on once; Panel Options can change it) rows use the Finder layout:
+  34 pt, no dividers, eye, colour bar, a slot for the group triangle or the clip arrow, faint
+  nesting lines, a 24 pt thumbnail with soft corners and a checkerboard (empty layers too), the
+  name, the kind on the right ("Vector layer", "Smart Object", "· clipped"), the lock; the selected
+  row is tinted, without an outline. The colour bar only marks what belongs together: a layer's
+  colour label (inherited by its contents), else one palette colour per top-level group or Vector
+  layer with contents; other layers have none (the label no longer fills the eye cell there).
+  Clipped layers stay in line: only the arrow shows the clip. State:
+  `layersPanelOptions.hrFindText` (not saved), `hrFindKind`, `hrFinderMigrated`.
 - Why: Magnus picked the "Finder" design out of six clickable prototypes
-  (https://claude.ai/artifact/5xaRVoLKasDiCqgrc6C6vN); he wanted clipped layers to stay in line,
-  with only the arrow showing the clip.
+  (https://claude.ai/artifact/5xaRVoLKasDiCqgrc6C6vN) and wants the app to look like it; clipped
+  layers must not move; the colour bar should only appear where it means something.
 - Files: `crates/ui-egui/src/panels/hr_layers_finder.rs` (new), `// fork:` lines in
-  `panels/layers.rs` (bar, rows, colour bar), `panels/layer_row.rs` (kind label, match highlight,
-  clip badge, no clip indent), `panels.rs`, `state/panel_state.rs`.
+  `panels/layers.rs` (bar, rows, colour bar), `panels/layer_row.rs` (Finder row layout, kind label,
+  match highlight, rounded thumbnail, no dividers/outline in Finder rows, Small = 34 pt rows),
+  `panels.rs`, `state/panel_state.rs`.
 - On sync: if upstream reworks `layers()` or `layer_row()`, re-add the hook lines; upstream's own
-  filter row (Filter Options › Show) still works and filters on top of the Finder. If upstream
-  changes the clipping marker's indent, keep ours (no indent with thumbnails).
+  filter row (Filter Options › Show) still works and filters on top of the Finder. Medium and Large
+  thumbnails keep the old (edge-to-edge) rows.
 
 ### Contextual task bar (since 2026-12-05)
 - What: the floating Contextual Task Bar shows for much more than the Crop tool: a selection, a
