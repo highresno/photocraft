@@ -38,7 +38,9 @@ pub fn open(app: &mut PhotocraftApp, rgb: Option<[f32; 3]>) {
     };
     let color = hex(rgb);
     let groups = &app.session.presets.swatches;
-    let last = &app.ui.tool_options.hr_swatch_folder;
+    // The folder open in the Swatches panel first (the client being worked on), else the last one used.
+    let open = &app.ui.presets_ui.hr_swatch_open;
+    let last = if groups.iter().any(|g| &g.name == open) { open } else { &app.ui.tool_options.hr_swatch_folder };
     let folder = if groups.iter().any(|g| &g.name == last) { last.clone() } else { groups.first().map_or_else(String::new, |g| g.name.clone()) };
     let new_folder = if folder.is_empty() && !last.is_empty() { last.clone() } else { "Swatches".to_string() };
     let fields = json!({
@@ -123,6 +125,10 @@ pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value,
     let added = r["name"].as_str().unwrap_or_default().to_string();
     let group = r["group"].as_str().unwrap_or_default().to_string();
     app.ui.tool_options.hr_swatch_folder = group.clone();
+    // The Swatches panel shows the folder the swatch went to when it has one open.
+    if !app.ui.presets_ui.hr_swatch_open.is_empty() {
+        app.ui.presets_ui.hr_swatch_open = group.clone();
+    }
     app.ui.presets_ui.selected.insert(crate::panels::swatches_ui::PANEL.into(), added.clone());
     app.ui.status_error = false;
     let template = "Added swatch {name} to {folder}";

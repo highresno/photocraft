@@ -74,6 +74,24 @@ the same commit. Format:
 - On sync: if upstream changes the guide double-click or `GUIDE_MENU`, keep double-click →
   `view.editSelectedGuides` and the Guide Preferences… row.
 
+### Swatches by folder (since 2026-12-05)
+- What: the Swatches panel lists folders (name, colour count, a strip of its colours); a click
+  opens one, and it fills the panel with a "Folders" back row and its colours as rounded tiles
+  that stretch to the panel width (Small, Medium, Large with names; tooltip with name and hex;
+  accent ring on the selected one). Right-click: Rename, Copy Hex, Move to, Delete; on folders
+  Open, Rename Folder, Delete Folder. Footer: tile size, New Folder (created, opened and named
+  in place), Add the foreground colour (into the open folder), Delete. The open folder is saved
+  (`PresetUi::hr_swatch_open`). The Swatch Picker suggests the open folder first and the panel
+  follows the folder chosen there. Replaces the old flat list with the size slider.
+- Why: Magnus keeps one folder per client and only wants to see that client's colours, laid out
+  so they are easy to pick, in a more modern panel.
+- Files: `ui-egui/src/panels/swatches_ui/hr_view.rs` (new), `panels/swatches_ui.rs` (mod +
+  `hr_panel`), `panels/dock.rs` (calls `hr_panel`), `panels/preset_panels.rs`
+  (`hr_swatch_open`), `dialogs/hr_swatch_pick.rs`.
+- On sync: upstream's `swatches_ui::panel` (shared preset browser) stays untouched and its tests
+  still use it; if upstream adds Swatches features there, port them to `hr_view.rs`. Folder
+  drag-reordering is not in the new view (the stored order is still honoured).
+
 ### Swatch Picker tool (since 2026-12-05)
 - What: a new tool in the Eyedropper group (key I, own row in Keyboard Shortcuts). Each click
   on the canvas samples the colour like the Eyedropper (same Sample Size and Sample settings)

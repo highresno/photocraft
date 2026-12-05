@@ -19,6 +19,10 @@ use serde_json::{Value, json};
 use crate::PhotocraftApp;
 use crate::preset_panels::{Ev, GroupView, ItemView, Place, browser, run};
 
+// fork: the panel as folders opened one at a time (UPSTREAM.md › Swatches by folder).
+mod hr_view;
+pub use hr_view::panel as hr_panel;
+
 /// The browser's panel key (selection, folder state and thumbnail size live under it).
 pub const PANEL: &str = "swatches";
 /// Default cell size: Photoshop's small swatches.

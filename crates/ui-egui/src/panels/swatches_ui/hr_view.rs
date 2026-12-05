@@ -1,0 +1,360 @@
+//! fork: the Swatches panel as folders you open one at a time (UPSTREAM.md › Swatches by folder).
+//!
+//! With no folder open the panel lists the folders, each with its name, count and a strip of its
+//! colours; a click opens it. An open folder fills the panel: a back row ("Folders" and the
+//! folder's name) and its colours as a grid of rounded tiles that stretch to the panel's width.
+//! The open folder is saved with the UI state (`PresetUi::hr_swatch_open`). The footer picks the
+//! tile size (small, medium, large with names) and has New Folder, New Swatch and Delete.
+//!
+//! Every change still goes through the `swatches.*` commands, through the parent module's
+//! `handle` (clicks set the foreground, Alt/Ctrl-click the background, double-click renames).
+
+use egui::{Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
+use serde_json::json;
+
+use super::{PANEL, colors, handle};
+use crate::PhotocraftApp;
+use crate::preset_panels::{Ev, run};
+use crate::theme::Tokens;
+
+/// Tile sizes (points) for the footer's Small, Medium and Large.
+const SIZES: [(f32, &str, &str); 3] =
+    [(26.0, "grid-3x3", "Small swatches"), (40.0, "grid-2x2", "Medium swatches"), (64.0, "square", "Large swatches with names")];
+const GAP: f32 = 6.0;
+const INSET: f32 = 8.0;
+const ROW_H: f32 = 44.0;
+const FOOTER_H: f32 = 36.0;
+/// Most colours a folder row previews.
+const PREVIEW: usize = 10;
+
+fn hex(c: Color32) -> String {
+    format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b())
+}
+
+/// The tile size: the stored size snapped to the nearest of [`SIZES`] (older UI states stored
+/// any slider value).
+fn tile_size(app: &PhotocraftApp) -> f32 {
+    let s = app.ui.presets_ui.sizes.get(PANEL).copied().unwrap_or(SIZES[1].0);
+    SIZES.iter().map(|x| x.0).min_by(|a, b| (a - s).abs().total_cmp(&(b - s).abs())).unwrap_or(SIZES[1].0)
+}
+
+/// The Swatches panel body.
+pub fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    let table = colors(app, ui.ctx());
+    let names: Vec<String> = app.session.presets.swatches.iter().map(|g| g.name.clone()).collect();
+    let open = app.ui.presets_ui.hr_swatch_open.clone();
+    let gi = if open.is_empty() { None } else { names.iter().position(|n| *n == open) };
+    if gi.is_none() && !open.is_empty() {
+        app.ui.presets_ui.hr_swatch_open.clear();
+    }
+    let mut ev: Vec<Ev> = Vec::new();
+    rename_row(app, ui, &mut ev);
+    let body_h = (ui.available_height() - FOOTER_H).max(48.0);
+    match gi {
+        None => overview(app, ui, &names, &table, body_h),
+        Some(gi) => folder(app, ui, gi, &names, &table, body_h, &mut ev),
+    }
+    footer(app, ui, gi.and_then(|i| names.get(i).cloned()), &mut ev);
+    let mods = ui.input(|i| i.modifiers);
+    for e in ev {
+        handle(app, e, mods.alt || mods.command || mods.ctrl);
+    }
+}
+
+/// The inline rename field (a swatch, or a folder as "group:<name>").
+fn rename_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, ev: &mut Vec<Ev>) {
+    let Some((p, key, mut text)) = app.ui.presets_ui.renaming.clone().filter(|r| r.0 == PANEL) else { return };
+    let t = Tokens::get(ui.ctx());
+    let mut done = None;
+    ui.horizontal(|ui| {
+        ui.add_space(INSET);
+        let label = ui.label(egui::RichText::new(tl!("Name:")).color(t.text_dim).size(11.5));
+        let r = ui.add(egui::TextEdit::singleline(&mut text).desired_width(ui.available_width() - INSET)).labelled_by(label.id);
+        if !r.has_focus() && !r.lost_focus() {
+            r.request_focus();
+        }
+        if r.lost_focus() {
+            done = Some(ui.input(|i| i.key_pressed(egui::Key::Enter)));
+        }
+    });
+    ui.add_space(4.0);
+    app.ui.presets_ui.renaming = Some((p, key.clone(), text.clone()));
+    if let Some(ok) = done {
+        app.ui.presets_ui.renaming = None;
+        let text = text.trim().to_string();
+        if ok && !text.is_empty() {
+            match key.strip_prefix("group:") {
+                Some(g) => {
+                    // An open folder stays open under its new name.
+                    if app.ui.presets_ui.hr_swatch_open == g {
+                        app.ui.presets_ui.hr_swatch_open = text.clone();
+                    }
+                    ev.push(Ev::RenameGroup(g.to_string(), text));
+                }
+                None => ev.push(Ev::Rename(key, text)),
+            }
+        }
+    }
+}
+
+/// No folder open: one row per folder (name, count, colour strip, chevron).
+fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table: &[Vec<Color32>], body_h: f32) {
+    let t = Tokens::get(ui.ctx());
+    let order = app.ui.presets_ui.display_order(PANEL, names);
+    let mut open_now: Option<String> = None;
+    let mut delete: Option<String> = None;
+    egui::ScrollArea::vertical().id_salt("hr-swatch-folders").max_height(body_h).min_scrolled_height(body_h).auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
+        if names.is_empty() {
+            ui.add_space(12.0);
+            ui.vertical_centered(|ui| {
+                ui.label(egui::RichText::new(tl!("No swatches yet")).color(t.text).size(12.5));
+                ui.label(egui::RichText::new(tl!("Add colours with the Swatch Picker tool (I) or the + button.")).color(t.text_dim).size(11.0));
+            });
+        }
+        for gi in order {
+            let (Some(name), Some(colors)) = (names.get(gi), table.get(gi)) else { continue };
+            let w = ui.available_width();
+            let (r, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
+            let row = r.shrink2(vec2(4.0, 0.0));
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+            if resp.hovered() {
+                ui.painter().rect_filled(row, t.radius, t.hover);
+            }
+            let p = ui.painter();
+            let x0 = row.left() + 10.0;
+            let count = crate::i18n::fmt(
+                &crate::i18n::trn(crate::i18n::current(), colors.len() as u64, "{n} colour", "{n} colours"),
+                &[("n", &colors.len().to_string())],
+            );
+            // Name and count on the left; the strip uses the room left between them and the chevron.
+            let chev = Rect::from_center_size(pos2(row.right() - 14.0, row.center().y), vec2(16.0, 16.0));
+            let strip_right = chev.left() - 8.0;
+            let chip = 14.0;
+            let fits = (((strip_right - (x0 + 110.0)) + 3.0) / (chip + 3.0)).floor().max(0.0) as usize;
+            let shown = colors.len().min(PREVIEW).min(fits);
+            let text_right = if shown > 0 { strip_right - shown as f32 * (chip + 3.0) - 8.0 } else { strip_right };
+            let clip = Rect::from_min_max(pos2(x0, row.top()), pos2(text_right, row.bottom()));
+            let pc = p.with_clip_rect(clip.intersect(ui.clip_rect()));
+            pc.text(pos2(x0, row.center().y - 7.0), Align2::LEFT_CENTER, name, crate::theme::semibold(12.5), t.text);
+            pc.text(pos2(x0, row.center().y + 8.0), Align2::LEFT_CENTER, count, FontId::proportional(11.0), t.text_dim);
+            for (i, c) in colors.iter().take(shown).enumerate() {
+                let cr = Rect::from_min_size(pos2(strip_right - (shown - i) as f32 * (chip + 3.0) + 3.0, row.center().y - chip / 2.0), vec2(chip, chip));
+                p.rect_filled(cr, 4.0, *c);
+                p.rect_stroke(cr, 4.0, Stroke::new(1.0, Color32::from_white_alpha(22)), StrokeKind::Inside);
+            }
+            crate::icons::paint(ui, chev, "chevron-right", 14.0, if resp.hovered() { t.text } else { t.text_faint });
+            let resp = resp.on_hover_text(tl!("Open folder"));
+            if resp.clicked() {
+                open_now = Some(name.clone());
+            }
+            resp.context_menu(|ui| {
+                if ui.button(tl!("Open")).clicked() {
+                    open_now = Some(name.clone());
+                    ui.close();
+                }
+                if ui.button(tl!("Rename Folder…")).clicked() {
+                    app.ui.presets_ui.renaming = Some((PANEL.into(), format!("group:{name}"), name.clone()));
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button(tl!("Delete Folder")).clicked() {
+                    delete = Some(name.clone());
+                    ui.close();
+                }
+            });
+        }
+    });
+    if let Some(n) = open_now {
+        app.ui.presets_ui.hr_swatch_open = n;
+    }
+    if let Some(g) = delete {
+        drop(run(app, "swatches.deleteGroup", json!({"group": g})));
+    }
+}
+
+/// An open folder: the back row, then its colours as a grid that fills the width.
+fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String], table: &[Vec<Color32>], body_h: f32, ev: &mut Vec<Ev>) {
+    let t = Tokens::get(ui.ctx());
+    let Some(name) = names.get(gi).cloned() else { return };
+    let colors = table.get(gi).cloned().unwrap_or_default();
+    let items: Vec<String> = app.session.presets.swatches.get(gi).map(|g| g.items.iter().map(|s| s.name.clone()).collect()).unwrap_or_default();
+    // Back row.
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
+    let back_text = tl!("Folders");
+    let back_w = 22.0 + ui.painter().layout_no_wrap(back_text.to_string(), FontId::proportional(11.5), t.text).size().x + 8.0;
+    let back = Rect::from_min_size(pos2(r.left() + 4.0, r.top() + 3.0), vec2(back_w, 24.0));
+    let br = ui.interact(back, ui.scope_id().with("hr-swatch-back"), Sense::click());
+    br.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, back_text));
+    if br.hovered() {
+        ui.painter().rect_filled(back, t.radius_sm, t.hover);
+    }
+    let tint = if br.hovered() { t.text } else { t.text_dim };
+    crate::icons::paint(ui, Rect::from_center_size(pos2(back.left() + 11.0, back.center().y), vec2(14.0, 14.0)), "chevron-left", 13.0, tint);
+    ui.painter().text(pos2(back.left() + 22.0, back.center().y), Align2::LEFT_CENTER, back_text, FontId::proportional(11.5), tint);
+    if br.on_hover_text(tl!("Back to all folders")).clicked() {
+        app.ui.presets_ui.hr_swatch_open.clear();
+    }
+    let count = colors.len().to_string();
+    let right = r.right() - INSET;
+    ui.painter().text(pos2(right, r.center().y), Align2::RIGHT_CENTER, &count, FontId::proportional(11.0), t.text_faint);
+    let title = Rect::from_min_max(pos2(back.right() + 8.0, r.top()), pos2(right - 24.0, r.bottom()));
+    ui.painter().with_clip_rect(title.intersect(ui.clip_rect())).text(
+        pos2(title.left(), r.center().y),
+        Align2::LEFT_CENTER,
+        &name,
+        crate::theme::semibold(12.5),
+        t.text,
+    );
+    ui.painter().hline(r.left() + INSET..=r.right() - INSET, r.bottom(), Stroke::new(1.0, t.separator));
+    ui.add_space(6.0);
+
+    let size = tile_size(app);
+    let named = size >= SIZES[2].0;
+    let selected = app.ui.presets_ui.selected.get(PANEL).cloned();
+    let others: Vec<&String> = names.iter().filter(|n| **n != name).collect();
+    let body_h = (body_h - 36.0).max(32.0);
+    egui::ScrollArea::vertical().id_salt(("hr-swatch-grid", &name)).max_height(body_h).min_scrolled_height(body_h).auto_shrink([false, false]).show(ui, |ui| {
+        if items.is_empty() {
+            ui.add_space(12.0);
+            ui.vertical_centered(|ui| {
+                ui.label(egui::RichText::new(tl!("This folder is empty")).color(t.text).size(12.5));
+                ui.label(egui::RichText::new(tl!("Pick colours with the Swatch Picker tool (I).")).color(t.text_dim).size(11.0));
+            });
+            return;
+        }
+        let w = (ui.available_width() - 2.0 * INSET).max(size);
+        // As many columns as fit, then the tiles stretch so the row ends flush with the panel.
+        let cols = ((w + GAP) / (size + GAP)).floor().max(1.0) as usize;
+        let side = (w - GAP * (cols as f32 - 1.0)) / cols as f32;
+        let label_h = if named { 18.0 } else { 0.0 };
+        let rows = items.len().div_ceil(cols);
+        let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), rows as f32 * (side + label_h + GAP) + 4.0), Sense::hover());
+        let radius = (side * 0.16).clamp(4.0, 9.0);
+        for (ii, key) in items.iter().enumerate() {
+            let c = colors.get(ii).copied().unwrap_or(Color32::GRAY);
+            let (cx, cy) = ((ii % cols) as f32, (ii / cols) as f32);
+            let tile = Rect::from_min_size(area.min + vec2(INSET + cx * (side + GAP), 2.0 + cy * (side + label_h + GAP)), vec2(side, side));
+            let hit = Rect::from_min_size(tile.min, vec2(side, side + label_h));
+            let resp = ui.interact(hit, ui.scope_id().with(("hr-swatch", gi, ii)), Sense::click());
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, key));
+            let is_sel = selected.as_deref() == Some(key.as_str());
+            let p = ui.painter();
+            if is_sel {
+                p.rect_stroke(tile.expand(3.0), CornerRadius::same((radius + 3.0) as u8), Stroke::new(2.0, t.accent), StrokeKind::Inside);
+            } else if resp.hovered() {
+                p.rect_stroke(tile.expand(2.0), CornerRadius::same((radius + 2.0) as u8), Stroke::new(1.0, t.text_dim), StrokeKind::Inside);
+            }
+            p.rect_filled(tile, radius, c);
+            // A faint inner edge so dark colours keep their shape on the dark panel.
+            p.rect_stroke(tile, radius, Stroke::new(1.0, Color32::from_white_alpha(20)), StrokeKind::Inside);
+            if named {
+                let lr = Rect::from_min_size(pos2(tile.left(), tile.bottom() + 2.0), vec2(side, 14.0));
+                p.with_clip_rect(lr.intersect(ui.clip_rect())).text(
+                    pos2(lr.left(), lr.center().y),
+                    Align2::LEFT_CENTER,
+                    key,
+                    FontId::proportional(10.5),
+                    if is_sel { t.text } else { t.text_dim },
+                );
+            }
+            let code = hex(c);
+            let resp = resp.on_hover_ui(|ui| {
+                ui.label(egui::RichText::new(key).color(t.text).size(12.0));
+                ui.label(egui::RichText::new(&code).font(crate::theme::mono(11.0)).color(t.text_dim));
+            });
+            if resp.double_clicked() {
+                ev.push(Ev::Activate(key.clone()));
+            } else if resp.clicked() {
+                ev.push(Ev::Select(key.clone()));
+            }
+            resp.context_menu(|ui| {
+                if ui.button(tl!("Rename…")).clicked() {
+                    app.ui.presets_ui.renaming = Some((PANEL.into(), key.clone(), key.clone()));
+                    ui.close();
+                }
+                if ui.button(tl!("Copy Hex")).clicked() {
+                    ui.ctx().copy_text(code.clone());
+                    ui.close();
+                }
+                if !others.is_empty() {
+                    ui.menu_button(tl!("Move to"), |ui| {
+                        for g in &others {
+                            if ui.button(g.as_str()).clicked() {
+                                ev.push(Ev::Move(key.clone(), (*g).clone()));
+                                ui.close();
+                            }
+                        }
+                    });
+                }
+                ui.separator();
+                if ui.button(tl!("Delete")).clicked() {
+                    ev.push(Ev::Delete(key.clone()));
+                    ui.close();
+                }
+            });
+        }
+    });
+}
+
+/// Tile size on the left; New Folder, New Swatch and Delete on the right.
+fn footer(app: &mut PhotocraftApp, ui: &mut egui::Ui, open: Option<String>, ev: &mut Vec<Ev>) {
+    let t = Tokens::get(ui.ctx());
+    let top = ui.cursor().top();
+    ui.painter().hline(ui.max_rect().left()..=ui.max_rect().right(), top, Stroke::new(1.0, t.separator));
+    ui.add_space(4.0);
+    let current = tile_size(app);
+    let size = crate::icons::FOOTER_SIZE;
+    ui.horizontal(|ui| {
+        ui.add_space(4.0);
+        ui.spacing_mut().item_spacing.x = 2.0;
+        ui.add_enabled_ui(open.is_some(), |ui| {
+            for (s, icon, tip) in SIZES {
+                if crate::icons::button(ui, icon, size, (current - s).abs() < 0.5, tip).clicked() {
+                    app.ui.presets_ui.sizes.insert(PANEL.to_string(), s);
+                }
+            }
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_space(4.0);
+            let selected = app.ui.presets_ui.selected.get(PANEL).cloned();
+            let can_delete = open.is_some()
+                && selected
+                    .as_ref()
+                    .is_some_and(|k| app.session.presets.swatches.iter().any(|g| Some(&g.name) == open.as_ref() && g.items.iter().any(|s| &s.name == k)));
+            if ui.add_enabled_ui(can_delete, |ui| crate::icons::button(ui, crate::icons::FOOTER_DELETE, size, false, tl!("Delete swatch"))).inner.clicked()
+                && let Some(k) = selected
+            {
+                ev.push(Ev::Delete(k));
+            }
+            if crate::icons::button(ui, "plus", size, false, tl!("Add the foreground colour")).clicked() {
+                new_swatch(app, open.as_deref());
+            }
+            if crate::icons::button(ui, "folder-plus", size, false, tl!("New folder")).clicked() {
+                new_folder(app);
+            }
+        });
+    });
+}
+
+/// New Swatch: the foreground colour into the open folder (else the first), then renamed in place.
+fn new_swatch(app: &mut PhotocraftApp, open: Option<&str>) {
+    let p = open.map_or_else(|| json!({}), |g| json!({"group": g}));
+    if let Some(r) = run(app, "swatches.add", p) {
+        let name = r["name"].as_str().unwrap_or_default().to_string();
+        if let Some(g) = r["group"].as_str() {
+            app.ui.presets_ui.hr_swatch_open = g.to_string();
+        }
+        app.ui.presets_ui.selected.insert(PANEL.into(), name.clone());
+        app.ui.presets_ui.renaming = Some((PANEL.into(), name.clone(), name));
+    }
+}
+
+/// New Folder: created, opened and named in place (a client's new colour set).
+fn new_folder(app: &mut PhotocraftApp) {
+    if let Some(r) = run(app, "swatches.newGroup", json!({"name": "Folder"})) {
+        let g = r["group"].as_str().unwrap_or_default().to_string();
+        app.ui.presets_ui.hr_swatch_open = g.clone();
+        app.ui.presets_ui.renaming = Some((PANEL.into(), format!("group:{g}"), g));
+    }
+}
