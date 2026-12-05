@@ -74,11 +74,17 @@ pub(crate) fn toolbar_position(tool: Tool) -> usize {
 /// slot keeps only its visible tools, so its flyout lists just those; a slot with none left is
 /// dropped, and so is a section with no slots. Each slot carries its index in `TOOL_SECTIONS`,
 /// so its flyout stays put when other slots are hidden.
+#[cfg(test)]
 pub(super) fn visible_sections(hidden: &[String]) -> Vec<Vec<(usize, Vec<Tool>)>> {
+    visible_sections_in(TOOL_SECTIONS, hidden)
+}
+
+/// fork: [`visible_sections`] of `all`, the Pixel or Vector toolbar (`hr_vector_toolbar.rs`).
+pub(super) fn visible_sections_in(all: &[&[&[Tool]]], hidden: &[String]) -> Vec<Vec<(usize, Vec<Tool>)>> {
     let hidden: Vec<Tool> = hidden.iter().map(String::as_str).filter_map(Tool::from_name).collect();
     let mut index = 0usize;
     let mut sections = Vec::new();
-    for section in TOOL_SECTIONS {
+    for section in all {
         let mut slots = Vec::new();
         for slot in section.iter() {
             let tools: Vec<Tool> = slot.iter().copied().filter(|tool| !hidden.contains(tool)).collect();
@@ -168,7 +174,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     let (_, bx) = toolbar_columns(t.pro);
     let m = if t.pro { 5i8 } else { 7i8 };
-    let sections = visible_sections(&app.session.prefs().toolbar.hidden);
+    let sections = visible_sections_in(super::hr_vector_toolbar::sections(app), &app.session.prefs().toolbar.hidden); // fork: Pixel / Vector
     // Two columns when the header chevron asks for them; a column that doesn't fit scrolls.
     let double = app.ui.panels.toolbar_double;
     let w = toolbar_width(t.pro, double);

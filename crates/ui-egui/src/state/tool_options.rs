@@ -140,6 +140,14 @@ pub struct ToolOptions {
     /// puts the Pen back in Path mode once (UPSTREAM.md › Vector-style path tools).
     #[serde(default)]
     pub hr_pen_path_migrated: bool,
+    /// fork: the toolbar shows the Vector tools instead of the Pixel ones, and the tool each side
+    /// had last (UPSTREAM.md › Pixel / Vector toolbar switch).
+    #[serde(default)]
+    pub hr_vector_toolbar: bool,
+    #[serde(default)]
+    pub hr_pixel_tool: Option<Tool>,
+    #[serde(default)]
+    pub hr_vector_tool: Option<Tool>,
     /// Marquee options bar: "normal" | "fixedRatio" | "fixedSize", with the ratio or size.
     #[serde(default = "default_marquee_style")]
     pub marquee_style: String,
@@ -529,6 +537,9 @@ impl Default for ToolOptions {
             pen_auto_add_delete: true,
             pen_rubber_band: true,      // fork: on, as in Vector (UPSTREAM.md › Vector-style path tools)
             hr_pen_path_migrated: true, // fork
+            hr_vector_toolbar: false,
+            hr_pixel_tool: None,
+            hr_vector_tool: None,
             marquee_style: default_marquee_style(),
             marquee_width: 1.0,
             marquee_height: 1.0,

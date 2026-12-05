@@ -108,8 +108,15 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         button.context_menu(|ui| crate::prefs_ui::appearance_context_menu(app, ui));
                     }
                     if crate::workspace_ui::HR_LAYOUTS {
-                        let room = ui.available_width() - 6.0;
+                        // fork: the Pixel / Vector switch sits left of the layout switcher when
+                        // both fit (UPSTREAM.md › Pixel / Vector toolbar switch).
+                        let switch_room = crate::panels::hr_vector_toolbar::W + 6.0;
+                        let both = ui.available_width() - 6.0 - switch_room >= crate::panels::hr_layout_switcher::MIN_W;
+                        let room = ui.available_width() - 6.0 - if both { switch_room } else { 0.0 };
                         crate::panels::hr_layout_switcher::switcher(app, ui, room);
+                        if both {
+                            crate::panels::hr_vector_toolbar::switch(app, ui);
+                        }
                     } else {
                         let mut ws = app.ui.workspace.clone();
                         let options = crate::workspace_ui::switcher_options(app);

@@ -1054,6 +1054,23 @@ the same commit. Format:
 - On sync: if upstream reworks the slot button or the options bar tool icon, keep `shown`
   (first tool of the slot) for the slot icon and the `chevron_and_menu` call after the tool icon.
 
+### Pixel / Vector toolbar switch (since 2026-12-05)
+- What: a two-part switch (Pixel | Vector) in the title bar, left of the layout switcher. Vector
+  swaps the whole toolbar for a fixed vector-focused set (selection, pen, type, shapes, line,
+  eyedropper, artboard, view tools); Pixel is upstream's toolbar. Only the tools change: panels,
+  workspace and layout stay. Each side remembers its last tool. Kept in the tool options
+  (`hr_vector_toolbar`, `hr_pixel_tool`, `hr_vector_tool`). The options-bar group menu and Next/
+  Previous Tool in Group follow the shown toolbar. No user regrouping (Magnus's call).
+- Why: Magnus wants Photo more vector-based, like Affinity's Pixel/Vector personas, with Vector's
+  tools brought in over time (plan: project memory "vector-in-photo-plan").
+- Files: `crates/ui-egui/src/panels/hr_vector_toolbar.rs` (new: `VECTOR_SECTIONS`, switch),
+  `// fork:` lines in `panels/toolbar.rs` (`visible_sections_in`), `panels/hr_tool_group_menu.rs`
+  (`group_in`), `input/hr_tool_cycle.rs`, `panels/title_bar.rs`, `state/tool_options.rs`,
+  `panels.rs` (mod).
+- On sync: if upstream changes `TOOL_SECTIONS` or how the toolbar reads it, keep the toolbar
+  reading `hr_vector_toolbar::sections(app)`. New upstream vector tools may belong in
+  `VECTOR_SECTIONS` too.
+
 ## Log
 
 Newest first.
