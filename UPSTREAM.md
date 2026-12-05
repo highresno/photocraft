@@ -1232,6 +1232,28 @@ the same commit. Format:
   `lib.rs`; `apps/photocraft/src/services.rs` (`windows_add_clipboard`).
 - On sync: if upstream writes SVG on Copy itself, drop ours.
 
+### Artboards panel (since 2026-12-05)
+- What: Window › Artboards, a dockable panel (tab 4 of the Navigator group) listing the artboards
+  top first (shape in its background colour, name, size, layer count) and "Outside Artboards" when
+  top-level layers are on no board. Click = that artboard is active (its top layer selected);
+  double-click = zoom to it; right-click = Zoom to Artboard, Rename, Duplicate, Add Artboard Beside,
+  Delete; + and trash at the bottom. In a document with artboards the Layers panel shows only the
+  active artboard's layers, under a line naming it (click selects the artboard itself); the All
+  button at the end of the Opacity/Fill row shows every artboard (saved as
+  `layersPanelOptions.hrAllArtboards`). The active artboard follows the active layer (canvas click,
+  new layer, undo, ⌥[ ]); a press with any tool but Move, Artboard, Hand, Zoom, Rotate View and the
+  samplers inside another artboard first selects that artboard's top layer. Zoom/pan never change
+  it. View state only: nothing new in the document or PSD.
+- Why: Magnus finds one shared layer stack for all artboards (Illustrator) messy; he wants Layers
+  to show the artboard he works in.
+- Files: `crates/ui-egui/src/panels/hr_artboards.rs` (new), `// fork:` lines in `panels.rs` (mod),
+  `dock.rs` (Navigator tabs), `panels/dock.rs` (body), `panels/panel_docking.rs` (PANELS, icon),
+  `menu_catalog.rs` (Window row), `state/panel_state.rs` (`hr_all_artboards`), `panels/layers.rs`
+  (header, scoped rows, All button via `hr_with_all_button`), `canvas.rs` (`handle_primary_canvas_input` press hook).
+- On sync: if upstream changes the Layers panel's row listing (`panel_rows`) or the Navigator tabs,
+  re-apply the two hooks; if upstream adds its own artboard filter, prefer theirs for the rows and
+  keep the panel.
+
 ## Log
 
 Newest first.

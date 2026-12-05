@@ -109,6 +109,7 @@ fn inactive_blend_rows(ui: &mut egui::Ui, pro: bool) {
 pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // A new active layer opens its parent groups and is scrolled into view (#152).
     let reveal = crate::layer_reveal::track(app, ui.ctx());
+    super::hr_artboards::prepare_layers(app, ui.ctx()); // fork: UPSTREAM.md › Artboards panel
     let Some(st) = app.session.active() else {
         empty(ui, tl!("No document"));
         return;
@@ -245,13 +246,16 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             ui.add_space(2.0);
         }
     } else if !t.pro {
-        fork_inactive_header(ui); // fork
+        fork_inactive_header(app, ui); // fork
     } else {
         inactive_blend_rows(ui, t.pro);
     }
 
     // Top of the stack first, groups above their contents, closed groups' contents hidden (#126).
     let rows = crate::layer_tree_ui::panel_rows(app, &doc);
+    // fork: only the active artboard's layers, under a line naming it (UPSTREAM.md › Artboards panel).
+    let rows = super::hr_artboards::scope_rows(app, ui.ctx(), rows);
+    super::hr_artboards::layers_header(app, ui);
     let ctx = ui.ctx().clone();
     let footer = widgets::footer_height(ui) + ui.spacing().item_spacing.y;
     let fill = ui.available_height() > footer + 60.0;
@@ -675,8 +679,10 @@ fn fork_header(
     ui.add_space((theme::ROW_GAP - ui.spacing().item_spacing.y).max(0.0));
     let opacity_label = tl!("Opacity");
     let fill_label = crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill");
-    let (o, f) = ui
-        .add_enabled_ui(!bg, |ui| {
+    // fork: the All Artboards button at the row's end (UPSTREAM.md › Artboards panel).
+    let all_w = super::hr_artboards::all_button_width(app);
+    let (o, f) = hr_with_all_button(app, ui, all_w, |ui| {
+        ui.add_enabled_ui(!bg, |ui| {
             fork_pct_row(
                 ui,
                 |ui| {
@@ -694,13 +700,14 @@ fn fork_header(
                 },
             )
         })
-        .inner;
+        .inner
+    });
     actions.extend(o.into_iter().chain(f));
     ui.add_space(2.0);
 }
 
 /// fork: the same two rows greyed out at Normal and 100% with no layer selected.
-fn fork_inactive_header(ui: &mut egui::Ui) {
+fn fork_inactive_header(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     ui.add_enabled_ui(false, |ui| {
         let mut m = BlendMode::Normal;
         let options = blend_options(false, m);
@@ -710,7 +717,8 @@ fn fork_inactive_header(ui: &mut egui::Ui) {
     ui.add_space((theme::ROW_GAP - ui.spacing().item_spacing.y).max(0.0));
     let opacity_label = tl!("Opacity");
     let fill_label = crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill");
-    ui.add_enabled_ui(false, |ui| {
+    let all_w = super::hr_artboards::all_button_width(app); // fork: UPSTREAM.md › Artboards panel
+    hr_with_all_button(app, ui, all_w, |ui| ui.add_enabled_ui(false, |ui| {
         fork_pct_row(
             ui,
             |ui| {
@@ -725,6 +733,22 @@ fn fork_inactive_header(ui: &mut egui::Ui) {
                 scrub_pct_label(ui, fill_label, &mut f, ui.available_width());
             },
         );
-    });
+    }));
     ui.add_space(2.0);
+}
+
+/// fork: draw `row` in all but the last `all_w` points of a line, and the All Artboards button
+/// in those (UPSTREAM.md › Artboards panel). With `all_w` 0 the row takes the whole line.
+fn hr_with_all_button<R>(app: &mut PhotocraftApp, ui: &mut egui::Ui, all_w: f32, row: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    if all_w <= 0.0 {
+        return row(ui);
+    }
+    ui.horizontal(|ui| {
+        let w = (ui.available_width() - all_w).max(0.0);
+        let h = ui.spacing().interact_size.y;
+        let r = ui.allocate_ui_with_layout(vec2(w, h), egui::Layout::left_to_right(egui::Align::Center), row).inner;
+        super::hr_artboards::all_button(app, ui);
+        r
+    })
+    .inner
 }

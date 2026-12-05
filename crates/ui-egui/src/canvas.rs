@@ -1027,6 +1027,10 @@ fn handle_primary_canvas_input(app: &mut PhotocraftApp, ui: &mut egui::Ui, view:
     let idx = input.idx;
     let under_dialog = input.under_dialog;
     let mods = ui.input(|i| i.modifiers);
+    // fork: a press inside another artboard works there (UPSTREAM.md › Artboards panel).
+    if !under_dialog && !input.menu_dismiss_press && !input.space_hand && !input.hand_pan && !input.transform_owns_pointer {
+        crate::panels::hr_artboards::canvas_press(app, ctx, response, xf, rect, tool);
+    }
     // An ⌥-click the window manager took never arrives; say so (alt_grab.rs).
     crate::alt_grab::watch(app, ctx, egui::Id::unique(("pc-alt-grab", idx)), rect, tool, !under_dialog);
     // Tools follow the left button; the right one opens the Brush Preset picker or erases

@@ -37,6 +37,9 @@ pub struct LayersPanelOptions {
     pub add_copy_to_copied_layers_and_groups: bool,
     pub preview_on_canvas_when_reordering_layers: bool,
     pub show_layer_mask_badges: bool,
+    /// fork: the Layers panel lists every artboard's layers, not only the active artboard's
+    /// (UPSTREAM.md › Artboards panel).
+    pub hr_all_artboards: bool,
 }
 
 impl LayersPanelOptions {
@@ -51,6 +54,7 @@ impl LayersPanelOptions {
             add_copy_to_copied_layers_and_groups: true,
             preview_on_canvas_when_reordering_layers: true,
             show_layer_mask_badges: false,
+            hr_all_artboards: false, // fork
         }
     }
 }

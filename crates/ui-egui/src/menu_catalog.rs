@@ -782,6 +782,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Window"], "Actions", Some("Alt+F9"), "window.panel.actions"),
     (&["Window"], "Adjustments", None, "window.panel.adjustments"),
     (&["Window"], "Align", None, "window.panel.align"), // fork: UPSTREAM.md › Merge Shapes panel
+    (&["Window"], "Artboards", None, "window.panel.artboards"), // fork: UPSTREAM.md › Artboards panel
     (&["Window"], "Brush Settings", Some("F5"), "window.panel.brushSettings"),
     (&["Window"], "Brushes", None, "window.panel.brushes"),
     (&["Window"], "Channels", None, "window.panel.channels"),
