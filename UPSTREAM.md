@@ -63,6 +63,22 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Math in every number field (since 2026-12-05)
+- What: every number field takes arithmetic (`+ - * / ^`, brackets, units), and an unfinished
+  entry reads as what was typed so far (`1024-` is 1024, `(2+3` is 5) instead of an error. The
+  guide dialog's Position is worked out in the UI with the same parser (brackets and powers
+  too), so "1024-" no longer turns into "1024 px-" and an error. The few plain egui DragValues
+  that had no parser (RAM limit, JPEG quality, web preview zoom, arrowhead sizes, a prefs
+  percent) now use the shared one.
+- Why: Magnus wants to type sums in any box, like Illustrator/Figma, without errors mid-typing.
+- Files: `ui-egui/src/widgets/numeric_expression.rs` (`completed`, `strict`),
+  `widgets/tests.rs`, `dialogs/new_guide_ui.rs` (`evaluated`, `engine_text`), and
+  `.custom_parser(crate::widgets::parse_num)` on DragValues in `prefs/prefs_ui/graphics.rs`,
+  `prefs/prefs_ui/fields.rs`, `dialogs/jpeg_options_ui.rs`, `dialogs/file_ui/web_preview.rs`,
+  `tools/vector_ui/options.rs`.
+- On sync: if upstream changes the expression parser, keep the "try as typed, then completed"
+  fallback. New upstream DragValues should get `custom_parser(parse_num)`.
+
 ### Hugeicons (since 2026-12-05)
 - What: the app draws Hugeicons Free (stroke rounded, MIT) instead of Tabler: 175 of the 196 icons
   in `assets/icons/`. Call sites keep upstream's Lucide names; `icon_huge.rs` maps a name to the

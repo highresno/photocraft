@@ -470,7 +470,7 @@ fn field_rows(ui: &mut egui::Ui, section: &str, obj: &mut Map<String, Value>, ke
             let mut percent = v.as_u64().and_then(|p| u32::try_from(p).ok()).unwrap_or(70);
             ui.horizontal(|ui| {
                 crate::widgets::checkbox(ui, &mut enabled, "");
-                ui.add_enabled(enabled, egui::DragValue::new(&mut percent).range(1..=95).suffix("%"));
+                ui.add_enabled(enabled, egui::DragValue::new(&mut percent).range(1..=95).suffix("%").custom_parser(crate::widgets::parse_num));
             });
             obj.insert(k, if enabled { json!(percent) } else { Value::Null });
             ui.end_row();

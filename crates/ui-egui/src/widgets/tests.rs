@@ -1091,8 +1091,12 @@ fn typed_arithmetic_evaluates() {
         assert_eq!(parse_num(text), Some(want), "{text}");
     }
     // A comma beside a point, or two decimal separators, is not guessed at.
-    for text in ["", "abc", "5+", "*2", "4/0", "0/0", "1+*2", "(2+3", "1e400", "1.234,5", "1,2,3"] {
+    for text in ["", "abc", "*2", "4/0", "0/0", "1+*2", "1e400", "1.234,5", "1,2,3", "-", "(("] {
         assert_eq!(parse_num(text), None, "{text}");
+    }
+    // fork: an unfinished entry reads as what was typed so far.
+    for (text, want) in [("5+", 5.0), ("1024 -", 1024.0), ("(2+3", 5.0), ("(2+3)*(4", 20.0), ("8/", 8.0), ("2*(", 2.0)] {
+        assert_eq!(parse_num(text), Some(want), "{text}");
     }
 }
 

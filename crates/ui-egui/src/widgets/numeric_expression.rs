@@ -46,10 +46,32 @@ pub(crate) fn parse_with_units(text: &str, units: Option<Units>) -> Option<f64> 
         return None;
     }
     let normalized = text.replace('−', "-");
-    let mut parser = Parser { rest: &normalized, units };
+    // fork: an unfinished entry (`1024-`, `(2+3`) reads as what was typed so far, so a field
+    // never refuses a value because of a stray operator at the end.
+    strict(&normalized, units).or_else(|| strict(&completed(&normalized, units.is_some())?, units))
+}
+
+/// Parses `text` exactly as typed.
+fn strict(text: &str, units: Option<Units>) -> Option<f64> {
+    let mut parser = Parser { rest: text, units };
     let value = parser.expression(0, 0)?;
     parser.space();
     (parser.rest.is_empty() && value.is_finite()).then_some(value)
+}
+
+/// fork: `text` with trailing operators and open brackets dropped and unclosed brackets closed
+/// (`1024 -` is `1024`, `(2+3` is `(2+3)`), or `None` when that changes nothing. In a field with
+/// units a trailing `%` is a percentage, not an operator, so it stays.
+fn completed(text: &str, units: bool) -> Option<String> {
+    let mut t = text.trim_end();
+    while let Some(rest) = t.strip_suffix(['+', '-', '*', '/', '^', '(']).or_else(|| t.strip_suffix('%').filter(|_| !units)) {
+        t = rest.trim_end();
+    }
+    let open = t.chars().filter(|c| *c == '(').count();
+    let close = t.chars().filter(|c| *c == ')').count();
+    let missing = open.checked_sub(close).filter(|m| *m <= 32)?;
+    let out = format!("{t}{}", ")".repeat(missing));
+    (!t.is_empty() && out != text).then_some(out)
 }
 
 struct Parser<'a> {
@@ -208,7 +230,7 @@ mod tests {
     }
     #[test]
     fn rejects_invalid_and_hostile_input() {
-        for text in ["", "1/0", "0/0", "1%0", "NaN", "inf", "1e999", "2+", "(2*3", "2 3", "pi junk", "sqrt(4)", "2^(1e300)", "你好"] {
+        for text in ["", "1/0", "0/0", "1%0", "NaN", "inf", "1e999", "2 3", "pi junk", "sqrt(4)", "2^(1e300)", "你好"] {
             assert_eq!(parse(text), None, "{text}");
         }
         assert_eq!(parse(&"(".repeat(1000)), None);

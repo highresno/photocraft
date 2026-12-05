@@ -236,18 +236,43 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     f.insert("color".into(), json!(color));
 }
 
+/// fork: the typed position worked out in the ruler unit ("1024-" → "1024 px", "(300+20)/2" →
+/// "160 px", "1in + 10" in cm rulers → its centimetres), percent taken of the document's width
+/// for a vertical guide and its height for a horizontal one. `None` when it doesn't read.
+fn evaluated(app: &PhotocraftApp, typed: &str, vertical: bool) -> Option<String> {
+    let rulers = &app.session.prefs().units_and_rulers;
+    let (dpi, extent) = app.session.active().map_or((72.0, 1.0), |st| {
+        let d = &st.doc;
+        (f64::from(d.resolution_dpi.max(1.0)), f64::from(if vertical { d.size.width } else { d.size.height }))
+    });
+    let unit = rulers.rulers;
+    let units = crate::numeric_expression::Units { unit: Some(unit), suffix: "", dpi, ppi: rulers.point_size.per_inch(), extent: Some(extent) };
+    let v = crate::numeric_expression::parse_with_units(typed, Some(units))?;
+    Some(with_unit(&v.to_string(), unit))
+}
+
+/// The typed position as text for the engine: a bare number gets the ruler unit.
+fn engine_text(app: &PhotocraftApp, typed: String) -> String {
+    match Unit::parse_length(&typed) {
+        Some((_, None)) => with_unit(&typed, ruler_unit(app)),
+        Some(_) => typed,
+        // Arithmetic (#10440): a first number without a unit is in the ruler unit, as in
+        // Photoshop ("300 / 2" is 150 px with pixel rulers); the engine evaluates the rest.
+        None => unit_on_first_number(&typed, ruler_unit(app)),
+    }
+}
+
 /// The command's parameters: a bare number gets the ruler unit; anything else goes as typed, for
 /// the engine to read (or refuse, keeping the dialog open). Custom… sends its "#rrggbb".
 pub fn params(app: &PhotocraftApp, f: &Map<String, Value>) -> Value {
     let orientation = f.get("orientation").and_then(Value::as_str).unwrap_or("horizontal");
     // A Unicode minus (U+2212) is a minus, as the engine reads it.
     let typed = f.get("position").and_then(Value::as_str).unwrap_or_default().trim().replace('−', "-");
-    let position = match Unit::parse_length(&typed) {
-        Some((_, None)) => with_unit(&typed, ruler_unit(app)),
-        Some(_) => typed,
-        // Arithmetic (#10440): a first number without a unit is in the ruler unit, as in
-        // Photoshop ("300 / 2" is 150 px with pixel rulers); the engine evaluates the rest.
-        None => unit_on_first_number(&typed, ruler_unit(app)),
+    // fork: evaluate the field here first, with brackets, powers, units and an unfinished
+    // operator (`1024-`) as every number field takes them; the engine path below is the fallback.
+    let position = match evaluated(app, &typed, orientation == "vertical") {
+        Some(position) => position,
+        None => engine_text(app, typed),
     };
     let color = f.get("color").and_then(Value::as_str).filter(|c| is_color_name(c)).unwrap_or(DEFAULT_COLOR);
     let color = if color == CUSTOM { custom_color(f) } else { color.to_string() };
