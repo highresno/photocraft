@@ -650,6 +650,29 @@ the same commit. Format:
   `paste_as.rs`. Keep Edit Contents opening the editor directly. If upstream changes the
   editor-choice flow (`confirm`, `Pending`) or the clipboard services, re-apply the hooks.
 
+### Move tool transform box (since 2026-12-05)
+- What: the Move tool works like Vector's (Illustrator's) Selection tool. The selected layers
+  always show a box with handles (Show Transform Controls, now on by default and stored under a
+  new key so an old saved "off" is ignored; the options bar checkbox still turns it off). Dragging
+  a corner or edge scales, just outside the box turns; the drag is applied on release as one undo
+  step, with no commit/cancel and the Move bar kept. Corners scale freely, Shift keeps
+  proportions, Alt scales from the centre (as Use Legacy Free Transform). Keep Quality When
+  Transforming still applies (same commit). Several layers, groups, shapes and smart objects
+  work as upstream's Free Transform does. Auto-Select picks the outermost group by default; a
+  double-click on a layer inside a group selects that layer alone (type layers outside groups
+  still edit on double-click). A click on any empty spot deselects layers, on the canvas too.
+- Why: Magnus wants the Move tool to feel like Illustrator's Selection tool and Vector's.
+- Files: `crates/ui-egui/src/tools/transform_tool/hr_move_live.rs` (new),
+  `crates/ui-egui/src/tools/hr_move_select.rs` (new), `// fork:` lines in `transform_tool.rs`
+  (mod), `transform_tool/drag_modes.rs` (`drag_mods`), `canvas/transform_controls.rs`
+  (`begin_transform_controls_at`), `panels/options_bar.rs`, `canvas.rs` (Move double-click),
+  `tools.rs` (mod), `tools/move_box.rs` (empty click), `state/tool_options.rs` (defaults), and
+  the tests that pinned upstream defaults (`move_target_default_tests.rs`, `move_box.rs` tests).
+- On sync: the live session reuses the frame tool's commit-on-release flag
+  (`frame_tool.auto_transform`, checked in `canvas/tool_input.rs`); if upstream renames or drops
+  it, give `hr_move_live` its own flag. Upstream tests that expect a closed box, Layer target or
+  no deselect on empty canvas will fail: update them to our behaviour.
+
 ### Title bar: layout menu and update button (since 2026-12-05)
 
 - What: the right end of the title bar reads, from the window controls inwards: the **update

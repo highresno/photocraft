@@ -154,7 +154,10 @@ pub(super) fn begin_transform_controls_at(app: &mut PhotocraftApp, ctx: &egui::C
         return ControlsPress::Refused;
     }
     match crate::transform_tool::begin(app, ctx) {
-        Ok(()) => ControlsPress::Started,
+        Ok(()) => {
+            crate::transform_tool::hr_move_live::started(app); // fork: Move tool transform box
+            ControlsPress::Started
+        }
         Err(e) => {
             app.ui.status = e;
             ControlsPress::Missed

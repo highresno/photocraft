@@ -162,7 +162,9 @@ pub struct ToolOptions {
     pub move_auto_select: bool,
     #[serde(default = "default_move_target")]
     pub move_target: String,
-    #[serde(default)]
+    /// fork: Move tool transform box (UPSTREAM.md). On by default; stored under a new key so the
+    /// old saved "off" doesn't keep it hidden.
+    #[serde(default = "yes", rename = "hr_move_show_transform")]
     pub move_show_transform: bool,
     /// Move tool options bar, gear menu (#11381), all on by default: outline the layer under the
     /// pointer, open the closed groups of a layer picked by a canvas click, and outline the layer
@@ -528,7 +530,7 @@ impl Default for ToolOptions {
             slice_height: 1.0,
             move_auto_select: true,
             move_target: default_move_target(),
-            move_show_transform: false,
+            move_show_transform: true, // fork: Move tool transform box
             move_show_hover_bounds: true,
             move_expand_group_on_click: true,
             move_show_layers_hover_bounds: true,

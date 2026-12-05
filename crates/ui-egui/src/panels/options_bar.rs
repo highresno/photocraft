@@ -123,7 +123,8 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                             icons::paint(ui, r, "chevron-down", 10.0, t.text_faint);
                         }
                         widgets::vline(ui, 22.0);
-                        if app.ui.transform.is_some() {
+                        // fork: a Move tool box drag keeps the Move bar (UPSTREAM.md › Move tool transform box).
+                        if app.ui.transform.is_some() && !crate::transform_tool::hr_move_live::live(app) {
                             crate::transform_tool::options_bar(app, ui);
                             return;
                         }

@@ -6,7 +6,8 @@ use super::{Homography, LayerContent, PhotocraftApp, TransformMode, TransformSes
 /// gesture rather than the ordinary snap override. Keep type and Content-Aware Scale refusals.
 pub(super) fn drag_mods(app: &PhotocraftApp, t: &TransformSession, hit: Hit, mods: egui::Modifiers) -> (TransformMode, egui::Modifiers) {
     let (mode, mods) = if distort_refused(app, t) { scale_not_distort(t.mode, hit, mods) } else { (t.mode, mods) };
-    let legacy = app.session.prefs().general.use_legacy_free_transform;
+    // fork: Move tool transform box: corners scale freely, Shift keeps proportions (UPSTREAM.md).
+    let legacy = app.session.prefs().general.use_legacy_free_transform || super::hr_move_live::live(app);
     (mode, legacy_mods(legacy, hit, unlinked_mods(app.ui.transform_unlinked, legacy, hit, mods)))
 }
 
