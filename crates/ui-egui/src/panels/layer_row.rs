@@ -233,7 +233,9 @@ pub(super) fn layer_row(
     if resp.hovered() {
         app.hover_layer = Some(l.id);
     }
-    paint_row_background(&painter, &t, l, rect, selected, is_hovered);
+    // fork: a group's colour label also tints its contents' eye cells (UPSTREAM.md › Finder Layers panel).
+    let label = super::hr_layers_finder::effective_label(doc, l);
+    paint_row_background(&painter, &t, (l, label), rect, selected, is_hovered);
     // fork: a top-level thumbnail starts right at the eye column's divider (it was 4 pt right of it).
     let mut x = rect.left() + 6.0 - EYE_GAP;
     let eye_resp = eye_column(app, ui, l, row, rect, actions);
@@ -421,7 +423,7 @@ fn eye_cell(rect: Rect) -> Rect {
 }
 
 /// The row's fill (selection / hover), the label colour behind the eye column and the pro dividers.
-fn paint_row_background(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Rect, selected: bool, is_hovered: bool) {
+fn paint_row_background(painter: &egui::Painter, t: &Tokens, (l, label): (&Layer, photocraft_doc::LabelColor), rect: Rect, selected: bool, is_hovered: bool) {
     if t.pro {
         if selected {
             painter.rect_filled(rect, 0.0, t.row_selected);
@@ -444,8 +446,7 @@ fn paint_row_background(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Re
         painter.rect_filled(rect, 0.0, t.hover.gamma_multiply(0.35));
     }
     let eye_cell = eye_cell(rect);
-    // fork: Finder rows show the label as their colour bar instead (UPSTREAM.md › Finder Layers panel).
-    if let Some((_, background)) = t.layer_label_colors(l.label).filter(|_| !super::hr_layers_finder::compact(painter.ctx())) {
+    if let Some((_, background)) = t.layer_label_colors(label) {
         painter.rect_filled(eye_cell, 0.0, background);
     }
     // fork: every theme draws the dividers (a line under each row, one beside the eye column), so

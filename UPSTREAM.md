@@ -75,7 +75,7 @@ the same commit. Format:
   clip arrow, faint nesting lines, a square thumbnail with a checkerboard (empty layers too), the
   name, the kind on the right as three letters in its kind's colour (PIX blue, VEC orange, TXT
   green, ADJ yellow (adjustments and effect layers), SMO violet, FIL teal, GRP/FRM/ART grey), the lock; the selected row is tinted, without an outline. No colour bar; a colour
-  label no longer fills the eye cell in these rows. Clipped layers stay in line: only the arrow
+  label tints the eye cell, and a labelled group tints its contents' eye cells too. Clipped layers stay in line: only the arrow
   shows the clip. State: `layersPanelOptions.hrFindText` (not saved), `hrFindKind`,
   `hrFinderMigrated`.
 - Why: Magnus picked the "Finder" design out of six clickable prototypes

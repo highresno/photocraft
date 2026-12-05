@@ -79,6 +79,31 @@ fn kind_label_text(l: &Layer, t: &Tokens) -> (String, Color32) {
     (text.to_string(), kind_color(kind, t))
 }
 
+/// `l`'s colour label, or else the nearest enclosing group's, so a labelled group's contents show
+/// its colour too.
+pub(crate) fn effective_label(doc: &Document, l: &Layer) -> photocraft_doc::LabelColor {
+    use photocraft_doc::LabelColor;
+    fn rec(layers: &[Layer], id: LayerId, inherited: LabelColor, depth: usize) -> Option<LabelColor> {
+        for x in layers {
+            let own = if x.label == LabelColor::None { inherited } else { x.label };
+            if x.id == id {
+                return Some(own);
+            }
+            if depth < 64
+                && let Some(kids) = x.children()
+                && let Some(found) = rec(kids, id, own, depth + 1)
+            {
+                return Some(found);
+            }
+        }
+        None
+    }
+    if l.label != LabelColor::None {
+        return l.label;
+    }
+    rec(&doc.layers, l.id, LabelColor::None, 0).unwrap_or(LabelColor::None)
+}
+
 /// Whether the panel is searching or filtering by type.
 pub(crate) fn active(app: &PhotocraftApp) -> bool {
     let o = &app.ui.layers_panel_options;
