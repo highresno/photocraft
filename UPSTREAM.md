@@ -558,13 +558,17 @@ the same commit. Format:
   its label ("anchor", "path", "align", "intersect"), and the rubber band (now on by default) ends
   there. Shift slides the anchor along its 45° step into line. Enter leaves the finished path
   selected and shown, so the next path joins it instead of replacing it. Alt on an anchor of the
-  path being drawn (not the last) works as Convert Point.
+  path being drawn (not the last) works as Convert Point. Direct Selection: the anchor pressed on
+  snaps to the same targets while a drag moves the selected anchors, a dragged handle snaps too
+  and Shift keeps it at 45° round its anchor, a selected anchor also shows the neighbouring
+  handles that shape its two segments (and they can be dragged), and Shift-marquee toggles the
+  anchors inside instead of only adding them.
 - Why: Magnus finds Vector's path tools much better than the Photoshop-style ones upstream
   cloned, and wants Photo's to feel the same.
 - Files: `crates/ui-egui/src/tools/hr_path_guides.rs` (all the snapping and its drawing), and
   `// fork:` lines in `tools.rs`, `lib.rs`, `tools/vector_ui/pen.rs` (`pen_down`, `pen_enter`),
   `tools/vector_ui/overlay.rs` (rubber band end, hover guides), `tools/direct_select.rs`
-  (`pointer`), `state/tool_options.rs` (`pen_rubber_band` default), and the tests that pinned the
+  (`pointer`, `shown_handles`, `marquee`, `draw_overlay`), `state/tool_options.rs` (`pen_rubber_band` default), and the tests that pinned the
   Photoshop behaviour (`pen_rubber_band_tests.rs`, `pen_enter_deselects_tests.rs`).
 - On sync: big divergence from upstream in the path tools. Upstream edits these files often:
   keep our hooks (they are one or two lines each) and re-apply them where upstream moved the

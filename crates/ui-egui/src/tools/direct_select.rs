@@ -525,10 +525,23 @@ fn retracted(k: &photocraft_doc::Knot, h: Handle) -> bool {
 }
 
 /// The handles shown on `path`: both of every selected anchor and the two of a clicked segment
-/// (retracted handles sit on their anchor and don't show).
+/// (retracted handles sit on their anchor and don't show). fork: also the handles of the
+/// neighbouring anchors that shape the segments at a selected anchor, as in Vector
+/// (UPSTREAM.md › Vector-style path tools).
 fn shown_handles(ds: &DirectSelection, path: &Path) -> Vec<([usize; 2], Handle)> {
     let knot = |r: [usize; 2]| path.subpaths.get(r[0]).and_then(|s| s.knots.get(r[1]));
     let mut out: Vec<([usize; 2], Handle)> = ds.anchors.iter().flat_map(|&r| [(r, Handle::In), (r, Handle::Out)]).collect();
+    for &[s, k] in &ds.anchors {
+        let Some(sp) = path.subpaths.get(s) else { continue };
+        let n = sp.knots.len();
+        if let Some(prev) = k.checked_sub(1).or((sp.closed && n > 1).then(|| n - 1)) {
+            out.push(([s, prev], Handle::Out));
+        }
+        if let Some(next) = Some(k + 1).filter(|j| *j < n).or((sp.closed && n > 1).then_some(0)) {
+            out.push(([s, next], Handle::In));
+        }
+    }
+    out.dedup();
     if let Some([s, k]) = ds.segment
         && let Some(sp) = path.subpaths.get(s)
     {
@@ -589,10 +602,17 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
             press(app, [x, y], mods, convert)
         }
         ToolEvent::Move { x, y, .. } => {
+            // fork: Smart Guides snap the anchor or handle dragged (UPSTREAM.md › Vector-style path tools).
+            let guided = match &app.ui.direct_selection.drag {
+                Some(Drag::Edit { target, base, edit, start, .. }) => {
+                    Some(crate::hr_path_guides::snap_drag(app, *target, base, edit, *start, edit.constrain(*start, [x, y], mods.shift), mods.shift).0)
+                }
+                _ => None,
+            };
             let ds = &mut app.ui.direct_selection;
             match &mut ds.drag {
                 Some(Drag::Edit { base, edit, start, end, preview, .. }) => {
-                    *end = edit.constrain(*start, [x, y], mods.shift);
+                    *end = guided.unwrap_or_else(|| edit.constrain(*start, [x, y], mods.shift));
                     *preview = edit.preview(base, *start, *end);
                 }
                 Some(Drag::Marquee { end, .. }) => *end = [x, y],
@@ -603,6 +623,8 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
         ToolEvent::Up { x, y } => match app.ui.direct_selection.drag.take() {
             Some(Drag::Edit { target, base, edit, start, .. }) => {
                 let end = edit.constrain(start, [x, y], mods.shift);
+                // fork: UPSTREAM.md › Vector-style path tools.
+                let end = crate::hr_path_guides::snap_drag(app, target, &base, &edit, start, end, mods.shift).0;
                 release(app, target, &base, &edit, start, end, mods);
                 app.ui.direct_selection.coalesce = None;
                 true
@@ -875,8 +897,11 @@ fn marquee(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2], add: bool) {
     let ds = &mut app.ui.direct_selection;
     match hits {
         Some((r, anchors)) if add && ds.target.as_ref() == Some(&r) => {
+            // fork: ⇧ toggles the anchors inside, as in Vector (UPSTREAM.md › Vector-style path tools).
             for a in anchors {
-                if !ds.anchors.contains(&a) {
+                if let Some(i) = ds.anchors.iter().position(|x| *x == a) {
+                    ds.anchors.remove(i);
+                } else {
                     ds.anchors.push(a);
                 }
             }
@@ -968,6 +993,12 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn F
                 crate::vector_ui::draw_anchor(painter, to_scr([kn.anchor.x, kn.anchor.y]), ours && ds.anchors.contains(&[s, k]), accent);
             }
         }
+    }
+    // fork: the Smart Guides of the drag (UPSTREAM.md › Vector-style path tools).
+    if paths && let Some(Drag::Edit { target, base, edit, start, end, .. }) = &ds.drag {
+        let shift = painter.ctx().input(|i| i.modifiers.shift);
+        let (_, marks) = crate::hr_path_guides::snap_drag(app, *target, base, edit, *start, *end, shift);
+        crate::hr_path_guides::draw(app, painter, to_scr, &marks);
     }
     if let Some(Drag::Marquee { start, end, .. }) = &ds.drag {
         let pts = [*start, [end[0], start[1]], *end, [start[0], end[1]]].map(to_scr);
