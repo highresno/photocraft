@@ -1403,7 +1403,8 @@ fn pointer_eyedropper_took(app: &mut PhotocraftApp, ctx: &egui::Context, g: &Poi
     let (x, y) = (s.x, s.y);
     let down = matches!(s.ev, ToolEvent::Down { .. });
     // With the Color Picker on top the image is its eyedropper, as for the mouse.
-    if crate::color_picker_ui::top(app).is_some() {
+    if crate::color_picker_ui::eyedrop_top(app).is_some() {
+        // fork: eyedrop_top
         if !matches!(s.ev, ToolEvent::Up { .. }) {
             crate::color_picker_ui::sample_at(app, x, y);
         }

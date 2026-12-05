@@ -5,17 +5,19 @@
 //! large dialog. The state and OK/Cancel plumbing are the parent module's (`color` plus the kept
 //! HSB/Lab/CMYK values), so every caller keeps working; only the face changes, in this one file.
 //!
-//! Layout, top to bottom: the foreground/background chips (only when the picker edits a tool
-//! colour; click one to edit it, swap, black and white) with a new/current chip; mode tabs
-//! (square, wheel, sliders, values) and the screen eyedropper; the editor for the mode; a value
-//! field that cycles HEX, RGB, HSL and OKLCH with a copy button; the Swatches panel's folders
-//! (the same open folder as the panel) with a + that adds the colour to that folder; Cancel / OK.
+//! No title. Top to bottom: the foreground/background chips (only when the picker edits a tool
+//! colour; click one to edit it, swap, black and white); tabs Square (field, H, S and B tracks)
+//! and Values (every number), and the eyedropper icon (the image samples only while it is on);
+//! a value field that cycles HEX, RGB, HSL and OKLCH with a copy button; the Swatches panel's
+//! folders (the same open folder as the panel) with a + that adds the colour to that folder;
+//! Cancel / OK. A press outside closes it and keeps the colour (`dialogs.rs`).
+//! [`wheel_hsv`] is also the small wheel beside the brush picker (`hr_brush_wheel`).
 
-use egui::{Color32, CornerRadius, Mesh, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
+use egui::{Color32, Mesh, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use photocraft_color::convert::{hsb_to_rgb, linear_to_srgb, srgb_to_linear};
 use serde_json::{Map, Value, json};
 
-use super::{Keep, c32, current, field_color, grid_mesh, hex, locate, parse_hex, restore_original, set_rgb, slider_color};
+use super::{Keep, c32, current, field_color, grid_mesh, hex, locate, parse_hex, set_rgb, slider_color};
 use crate::PhotocraftApp;
 use crate::theme::Tokens;
 use crate::widgets;
@@ -27,7 +29,7 @@ const TRACK_H: f32 = 14.0;
 const TILE: f32 = 22.0;
 const GAP: f32 = 5.0;
 
-const TABS: [(&str, &str); 4] = [("square", "Square"), ("wheel", "Wheel"), ("sliders", "Sliders"), ("values", "Values")];
+const TABS: [(&str, &str); 2] = [("square", "Square"), ("values", "Values")];
 const FORMATS: [&str; 4] = ["HEX", "RGB", "HSL", "OKLCH"];
 
 fn tab_id() -> egui::Id {
@@ -80,11 +82,10 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Valu
     let t = Tokens::get(ui.ctx());
     top_row(app, ui, f, &t);
     let tab = mode_row(ui, f);
-    match tab.as_str() {
-        "wheel" => wheel(ui, f),
-        "sliders" => sliders(ui, f),
-        "values" => values(ui, f),
-        _ => square(ui, f),
+    if tab == "values" {
+        values(ui, f)
+    } else {
+        square(ui, f)
     }
     value_row(ui, f);
     crate::widgets::hairline(ui);
@@ -106,7 +107,6 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Valu
 /// Foreground/background chips (tool colours only), the editing label and the new/current chip.
 fn top_row(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, t: &Tokens) {
     let rgb = current(f).rgb;
-    let orig = f.get("__orig").and_then(Value::as_str).and_then(parse_hex).unwrap_or(rgb);
     let target = tool_target(f).map(str::to_string);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
@@ -143,18 +143,6 @@ fn top_row(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, t
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            // New | current: a click on the right half puts the colour back as it was.
-            let (r, _) = ui.allocate_exact_size(vec2(44.0, 20.0), Sense::hover());
-            let (new_r, cur_r) = (Rect::from_min_max(r.min, pos2(r.center().x, r.bottom())), Rect::from_min_max(pos2(r.center().x, r.top()), r.max));
-            let p = ui.painter();
-            p.rect_filled(new_r, CornerRadius { nw: 10, sw: 10, ne: 0, se: 0 }, c32(rgb));
-            p.rect_filled(cur_r, CornerRadius { nw: 0, sw: 0, ne: 10, se: 10 }, c32(orig));
-            p.rect_stroke(r, 10.0, Stroke::new(1.0, t.field_border), StrokeKind::Outside);
-            let back = ui.interact(cur_r, ui.scope_id().with("hr-current"), Sense::click());
-            back.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Click to restore the current color")));
-            if back.on_hover_text(tl!("New | current: click to restore the current color")).clicked() {
-                restore_original(f);
-            }
             if let Some(target) = target.clone() {
                 if crate::icons::button(ui, "arrow-left-right", 26.0, false, tl!("Swap foreground and background")).clicked() {
                     let now = current(f).rgb;
@@ -194,7 +182,7 @@ fn mode_row(ui: &mut egui::Ui, f: &mut Map<String, Value>) -> String {
     let t = Tokens::get(ui.ctx());
     let mut tab: String = ui.ctx().data_mut(|d| d.get_persisted::<String>(tab_id())).unwrap_or_else(|| "square".into());
     ui.horizontal(|ui| {
-        let (bar, _) = ui.allocate_exact_size(vec2(4.0 * 32.0 + 4.0, 28.0), Sense::hover());
+        let (bar, _) = ui.allocate_exact_size(vec2(TABS.len() as f32 * 32.0 + 4.0, 28.0), Sense::hover());
         ui.painter().rect_filled(bar, 14.0, t.field);
         for (i, (key, label)) in TABS.iter().enumerate() {
             let r = Rect::from_min_size(bar.min + vec2(2.0 + i as f32 * 32.0, 2.0), vec2(32.0, 24.0));
@@ -208,8 +196,6 @@ fn mode_row(ui: &mut egui::Ui, f: &mut Map<String, Value>) -> String {
             let ink = if on { t.text } else { t.text_dim };
             match *key {
                 "square" => crate::icons::paint(ui, r, "square", 15.0, ink),
-                "wheel" => crate::icons::paint(ui, r, "circle-dot", 15.0, ink),
-                "sliders" => crate::icons::paint(ui, r, "sliders-horizontal", 15.0, ink),
                 _ => {
                     ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "#", egui::FontId::monospace(14.0), ink);
                 }
@@ -221,8 +207,10 @@ fn mode_row(ui: &mut egui::Ui, f: &mut Map<String, Value>) -> String {
             }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if let Some(rgb) = crate::screen_picker::hr_icon_button(ui, ui.scope_id().with("hr-screen-color")) {
-                set_rgb(f, rgb, Keep::Nothing);
+            // The image is the eyedropper only after this is clicked (one sample, then off).
+            let armed = eyedrop_armed(f);
+            if crate::icons::button(ui, "pipette", 26.0, armed, tl!("Pick a color from the image")).clicked() {
+                f.insert("__hrEyedrop".into(), json!(!armed));
             }
         });
     });
@@ -290,26 +278,46 @@ fn square(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             (None, None) => set_rgb(f, slider_color(&mode, z, hsv, rgb, lab), Keep::Nothing),
         }
     }
+    // With hue on the track, saturation and brightness get their own tracks below it.
+    if mode == "h" {
+        let hsv = current(f).hsv;
+        for i in 1..3 {
+            let with = |z: f32| {
+                let mut h = hsv;
+                if let Some(c) = h.get_mut(i) {
+                    *c = z;
+                }
+                h
+            };
+            let v = hsv.get(i).copied().unwrap_or(0.0);
+            if let Some(z) = track(ui, ui.scope_id().with(("hr-square-sb", i)), WIDTH, v, |z| hsb_to_rgb(with(z))) {
+                let h = with(z);
+                set_rgb(f, hsb_to_rgb(h), Keep::Hsv(h));
+            }
+        }
+    }
 }
 
-/// HSB disc: hue around, saturation outwards, with brightness as the track below.
-fn wheel(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
-    let hsv = current(f).hsv;
-    let side = FIELD_H + 20.0;
-    let (row, _) = ui.allocate_exact_size(vec2(WIDTH, side), Sense::hover());
+/// The picker's eyedropper icon is on: a press on the image samples it.
+pub fn eyedrop_armed(f: &Map<String, Value>) -> bool {
+    f.get("__hrEyedrop").and_then(Value::as_bool) == Some(true)
+}
+
+/// An HSB disc (hue around, saturation outwards) `side` points wide with brightness as a track
+/// below, `width` wide. Returns the new HSB while pressed or dragged.
+pub fn wheel_hsv(ui: &mut egui::Ui, id: egui::Id, hsv: [f32; 3], side: f32, width: f32) -> Option<[f32; 3]> {
+    let (row, _) = ui.allocate_exact_size(vec2(width, side), Sense::hover());
     let disc = Rect::from_center_size(row.center(), vec2(side, side));
-    let resp = ui.interact(disc, ui.scope_id().with("hr-wheel"), Sense::click_and_drag());
+    let resp = ui.interact(disc, id.with("disc"), Sense::click_and_drag());
     let (c, rad) = (disc.center(), side / 2.0);
     let mut m = Mesh::default();
     const SEG: usize = 72;
     const RINGS: usize = 8;
-    let v = hsv[2];
     for k in 0..=RINGS {
         let s = k as f32 / RINGS as f32;
         for i in 0..=SEG {
             let a = i as f32 / SEG as f32 * std::f32::consts::TAU;
-            let col = c32(hsb_to_rgb([a.to_degrees(), s, v]));
-            m.colored_vertex(c + vec2(a.sin(), -a.cos()) * rad * s, col);
+            m.colored_vertex(c + vec2(a.sin(), -a.cos()) * rad * s, c32(hsb_to_rgb([a.to_degrees(), s, hsv[2]])));
         }
     }
     let w = (SEG + 1) as u32;
@@ -323,47 +331,15 @@ fn wheel(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     ui.painter().add(m);
     let ang = hsv[0].to_radians();
     marker(ui.painter(), c + vec2(ang.sin(), -ang.cos()) * rad * hsv[1].clamp(0.0, 1.0), hsb_to_rgb(hsv));
+    let mut out = None;
     if let Some(p) = widgets::pick_pos(&resp) {
         let d = p - c;
-        let h = d.x.atan2(-d.y).to_degrees().rem_euclid(360.0);
-        let s = (d.length() / rad).clamp(0.0, 1.0);
-        let n = [h, s, hsv[2]];
-        set_rgb(f, hsb_to_rgb(n), Keep::Hsv(n));
+        out = Some([d.x.atan2(-d.y).to_degrees().rem_euclid(360.0), (d.length() / rad).clamp(0.0, 1.0), hsv[2]]);
     }
-    if let Some(z) = track(ui, ui.scope_id().with("hr-wheel-v"), WIDTH, hsv[2], |z| hsb_to_rgb([hsv[0], hsv[1], z])) {
-        let n = [hsv[0], hsv[1], z];
-        set_rgb(f, hsb_to_rgb(n), Keep::Hsv(n));
+    if let Some(z) = track(ui, id.with("v"), width, hsv[2], |z| hsb_to_rgb([hsv[0], hsv[1], z])) {
+        out = Some([hsv[0], hsv[1], z]);
     }
-}
-
-/// H, S and B as tracks, each with its number.
-fn sliders(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
-    let t = Tokens::get(ui.ctx());
-    let hsv = current(f).hsv;
-    let rows: [(&str, f32, f32, &str); 3] = [("H", hsv[0] / 360.0, 360.0, "°"), ("S", hsv[1], 100.0, "%"), ("B", hsv[2], 100.0, "%")];
-    for (i, (name, value, scale, unit)) in rows.into_iter().enumerate() {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            ui.add_sized(vec2(12.0, 18.0), egui::Label::new(egui::RichText::new(name).size(12.0).color(t.text_dim)));
-            let with = |z: f32| {
-                let mut h = hsv;
-                if i == 0 {
-                    h[0] = z * 360.0;
-                } else if let Some(c) = h.get_mut(i) {
-                    *c = z;
-                }
-                h
-            };
-            let picked = track(ui, ui.scope_id().with(("hr-slider", i)), WIDTH - 12.0 - 64.0 - 12.0, value, |z| hsb_to_rgb(with(z)));
-            let mut v = (value * scale).round();
-            let typed = widgets::value_field(ui, &mut v, 0.0..=scale, unit, 64.0).accessible_name(name).changed();
-            let z = if typed { Some(v / scale) } else { picked };
-            if let Some(z) = z {
-                let h = with(z.clamp(0.0, 1.0));
-                set_rgb(f, hsb_to_rgb(h), Keep::Hsv(h));
-            }
-        });
-    }
+    out
 }
 
 /// Every number at once (HSB, RGB, Lab, CMYK, hex), as in Photoshop's dialog; the radio picks

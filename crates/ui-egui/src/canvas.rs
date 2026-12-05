@@ -827,7 +827,7 @@ fn handle_dialog_canvas_input(app: &mut PhotocraftApp, input: DialogCanvasInput<
     // or Curves/Levels' targeted gray plane), never the reduced adjustment preview.
     let curves_picking = crate::adjust_dialog::picker_armed(app);
     let replace_picking = crate::filter_dialog::color_eyedropper_armed(app);
-    let picking = input.primary && (crate::color_picker_ui::top(app).is_some() || curves_picking || replace_picking);
+    let picking = input.primary && (crate::color_picker_ui::eyedrop_top(app).is_some() || curves_picking || replace_picking); // fork: eyedrop_top
     let range_picking =
         input.primary && app.ui.dialogs.last().is_some_and(|d| crate::color_range_ui::owns(&d.fields) && crate::color_range_ui::controls(&d.fields).sampling);
     // Select and Mask's Refine Edge Brush paints on the image.
@@ -1740,7 +1740,7 @@ fn paint_primary_overlays(app: &mut PhotocraftApp, ui: &mut egui::Ui, view: &mut
 fn eyedropper_owns_image(app: &PhotocraftApp) -> bool {
     crate::adjust_dialog::picker_armed(app)
         || crate::filter_dialog::color_eyedropper_armed(app)
-        || crate::color_picker_ui::top(app).is_some()
+        || crate::color_picker_ui::eyedrop_top(app).is_some() // fork: eyedrop_top
         || crate::layer_picker::armed(app).is_some()
 }
 

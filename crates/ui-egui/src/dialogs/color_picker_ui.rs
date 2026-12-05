@@ -326,6 +326,12 @@ pub fn top(app: &PhotocraftApp) -> Option<u64> {
     app.ui.dialogs.last().filter(|d| owns(&d.fields)).map(|d| d.id)
 }
 
+/// fork: the top Color Picker, when its eyedropper icon is on: only then is the image its
+/// eyedropper (UPSTREAM.md › Compact color picker).
+pub fn eyedrop_top(app: &PhotocraftApp) -> Option<u64> {
+    app.ui.dialogs.last().filter(|d| owns(&d.fields) && hr_popover::eyedrop_armed(&d.fields)).map(|d| d.id)
+}
+
 /// Eyedropper: the top Color Picker's new colour becomes the image's composite colour at document
 /// point (x, y). Off the image or over transparency nothing changes.
 pub fn sample_at(app: &mut PhotocraftApp, x: f64, y: f64) {
@@ -333,6 +339,7 @@ pub fn sample_at(app: &mut PhotocraftApp, x: f64, y: f64) {
     let Some(rgb) = crate::canvas::composite_color(app, x, y) else { return };
     if let Some(d) = app.ui.dialog_mut(id) {
         set_rgb(&mut d.fields, rgb, Keep::Nothing);
+        d.fields.remove("__hrEyedrop"); // fork: one sample, then the icon is off
     }
 }
 

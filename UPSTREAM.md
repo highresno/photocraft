@@ -1351,25 +1351,32 @@ the same commit. Format:
 
 ### Compact color picker (since 2026-12-05)
 - What: every Color Picker (foreground/background, type, layer styles, fills, strokes, gradient
-  stops, other dialogs' colour fields) is a compact popover instead of Photoshop's big dialog. It
-  opens beside the pointer. Top: foreground and background chips when it edits a tool colour
-  (click one to edit it; both changes apply on OK), swap, black and white, and a new | current
-  chip (click current to go back). Tabs: Square (the radio-chosen component, H by default, with
-  a horizontal track), Wheel (HSB disc + brightness), Sliders (H, S, B), Values (all of
-  Photoshop's numbers and radios, Only Web Colors, print gamut warning). A value field cycles
-  HEX, RGB, HSL and OKLCH with Copy; screen eyedropper icon; the Swatches panel's open folder as
-  tiles (same open folder as the panel; Alt-click sets the background; + adds to that folder);
-  Cancel / OK. Add to Swatches is the + tile now.
+  stops, other dialogs' colour fields) is a compact popover instead of Photoshop's big dialog,
+  with no title band. It opens beside the pointer and closes on a press outside it, keeping the
+  colour (as OK); Esc cancels. Top: foreground and background chips when it edits a tool colour
+  (click one to edit it; both changes apply on OK), swap, black and white. Tabs: Square (the
+  radio-chosen component, H by default, as a horizontal track, and with H also S and B tracks)
+  and Values (all of Photoshop's numbers and radios, Only Web Colors, print gamut warning). The
+  image is the eyedropper only after the pipette icon is clicked (one sample, then off). A value
+  field cycles HEX, RGB, HSL and OKLCH with Copy; the Swatches panel's open folder as tiles (same
+  open folder as the panel; Alt-click sets the background; + adds to that folder); Cancel / OK.
+  A small HSB wheel sits beside the brush picker (right-click with a painting tool) and edits the
+  foreground live.
 - Why: Magnus picked it from the color picker comparison (artifact "Color picker options") and
-  wants one picker everywhere, changed in one place.
-- Files: `crates/ui-egui/src/dialogs/color_picker_ui/hr_popover.rs` (the whole face), `// fork:`
-  lines in `dialogs/color_picker_ui.rs` (module, `confirm_target` applies the other tool colour),
-  `dialogs.rs` (body call, width, margin, opens at the pointer), `dialogs/screen_picker.rs`
-  (`hr_icon_button`).
+  wants one picker everywhere, changed in one place; he then asked for it narrower, without the
+  title, with S/B tracks instead of Wheel/Sliders tabs, closing on an outside click, no automatic
+  eyedropper, and the wheel next to the brush popup.
+- Files: `crates/ui-egui/src/dialogs/color_picker_ui/hr_popover.rs` (the whole face, `wheel_hsv`),
+  `tools/hr_brush_wheel.rs`; `// fork:` lines in `dialogs/color_picker_ui.rs` (module,
+  `eyedrop_top`, `sample_at` disarms, `confirm_target` applies the other tool colour),
+  `dialogs.rs` (body call, width, no min width, no title band, margin, opens at the pointer,
+  outside press confirms), `canvas.rs` and `control/dispatch.rs` (`eyedrop_top` instead of `top`
+  for the image eyedropper), `canvas/paint_mouse.rs` (wheel beside the brush picker),
+  `dialogs/screen_picker.rs` (`hr_icon_button`, unused now), `tools.rs`, `lib.rs`.
 - On sync: upstream's `color_picker_ui::body` is no longer called; keep the host calling
   `hr_popover::body`. If upstream changes the picker's fields (`color`, `__hsv`, `__lab`, `__cmyk`,
   `__mode`, `__orig`), update `hr_popover.rs`. Upstream tests that click the old dialog's
-  buttons (Add to Swatches, Pick screen color text button) may fail.
+  buttons or sample the image with the picker open may fail.
 
 ## Log
 

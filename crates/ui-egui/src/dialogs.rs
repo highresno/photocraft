@@ -693,7 +693,8 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             let compact = d.fields.contains_key("__compact");
             // The curve editor's graph is as wide as the dialog lets it be (#5113, #8984).
             let curves = is_curves(&fields);
-            if !compact {
+            if !compact && !color_picker {
+                // fork: `!color_picker`: the compact picker is its own width
                 ui.set_min_width(if curves { 300.0 } else { 380.0 });
             }
             // A resizable dialog's contents fill its resizable area (#7420), the others the window.
@@ -727,22 +728,25 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             if color_picker {
                 ui.set_width(crate::color_picker_ui::hr_popover::WIDTH); // fork: UPSTREAM.md › Compact color picker
             }
-            let label = egui::Label::new(egui::RichText::new(&title).font(crate::theme::semibold(15.0))).selectable(false);
-            let t = if crate::color_picker_ui::owns(&fields) { ui.add_sized(egui::vec2(ui.available_width(), 22.0), label).rect } else { ui.add(label).rect };
-            // The whole title band drags (#1921): the full width plus a little of the popup's
-            // padding around it and the gap above the hairline, but none of the controls below.
-            // The close box (#5496) sits at the band's right end and is left out of the drag area:
-            // egui would let a drag that starts on a button move the dialog.
-            let close_rect = CLOSE_BOX.then(|| close_box_rect(ui.max_rect().right(), t.center().y));
-            let bar_right = close_rect.map_or(ui.max_rect().right() + 7.0, |r| r.left());
-            let bar = egui::Rect::from_min_max(t.min - egui::vec2(7.0, 7.0), egui::pos2(bar_right, t.bottom() + 4.0));
-            drag = ui.interact(bar, id.with("title"), egui::Sense::drag()).drag_delta();
-            if let Some(r) = close_rect {
-                close_clicked = close_box(ui, r);
+            // fork: the compact Color Picker has no title band (UPSTREAM.md › Compact color picker).
+            if !color_picker {
+                let label = egui::Label::new(egui::RichText::new(&title).font(crate::theme::semibold(15.0))).selectable(false);
+                let t = if crate::color_picker_ui::owns(&fields) { ui.add_sized(egui::vec2(ui.available_width(), 22.0), label).rect } else { ui.add(label).rect };
+                // The whole title band drags (#1921): the full width plus a little of the popup's
+                // padding around it and the gap above the hairline, but none of the controls below.
+                // The close box (#5496) sits at the band's right end and is left out of the drag area:
+                // egui would let a drag that starts on a button move the dialog.
+                let close_rect = CLOSE_BOX.then(|| close_box_rect(ui.max_rect().right(), t.center().y));
+                let bar_right = close_rect.map_or(ui.max_rect().right() + 7.0, |r| r.left());
+                let bar = egui::Rect::from_min_max(t.min - egui::vec2(7.0, 7.0), egui::pos2(bar_right, t.bottom() + 4.0));
+                drag = ui.interact(bar, id.with("title"), egui::Sense::drag()).drag_delta();
+                if let Some(r) = close_rect {
+                    close_clicked = close_box(ui, r);
+                }
+                ui.add_space(4.0);
+                crate::widgets::hairline(ui);
+                ui.add_space(8.0);
             }
-            ui.add_space(4.0);
-            crate::widgets::hairline(ui);
-            ui.add_space(8.0);
             crate::field_tab::begin(ui.ctx());
             if let Some(done) = dialog_body(app, ui, &d, &mut fields, id, interactive) {
                 outcome = Some(done);
@@ -810,6 +814,18 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 || (modal.is_top_modal && !modal.any_popup_open && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))))
         {
             outcome = Some(false);
+        }
+        // fork: the compact Color Picker closes on a press outside it and keeps the colour (as OK),
+        // unless its eyedropper is on (UPSTREAM.md › Compact color picker).
+        if color_picker
+            && interactive
+            && outcome.is_none()
+            && !sizing
+            && !modal.any_popup_open
+            && !crate::color_picker_ui::hr_popover::eyedrop_armed(&fields)
+            && ctx.input(|i| i.pointer.primary_pressed() && i.pointer.interact_pos().is_some_and(|p| !modal.response.rect.contains(p)))
+        {
+            outcome = Some(true);
         }
         if let Some(dm) = app.ui.dialog_mut(d.id) {
             dm.fields = fields;
