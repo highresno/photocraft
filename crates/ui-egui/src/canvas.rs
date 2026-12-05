@@ -57,6 +57,8 @@ pub(super) mod tile_overlay;
 pub mod tool_cursor;
 pub mod tool_feedback;
 mod tool_input;
+// fork: tool icon beside the pointer (UPSTREAM.md › Tool icon cursors).
+mod hr_tool_badge;
 mod transform_controls;
 mod view_xform;
 pub(crate) mod viewport_pages;
@@ -1809,12 +1811,15 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
         crate::type_transform::cursor(app, ctx, xf, p, mods)
     }) {
         ui.ctx().set_cursor_icon(c);
-    } else if let Some(c) = response.hover_pos().filter(|_| tool == Tool::Frame).and_then(|p| crate::frame_tool::cursor(app, xf.to_doc(p))) {
+    } else if let Some((p, c)) = response.hover_pos().filter(|_| tool == Tool::Frame).and_then(|p| Some((p, crate::frame_tool::cursor(app, xf.to_doc(p))?))) {
         ui.ctx().set_cursor_icon(c);
-    } else if let Some(c) = response.hover_pos().filter(|_| tool == Tool::Artboard).and_then(|p| crate::artboard_tool::cursor(app, xf, xf.to_doc(p))) {
+        hr_tool_badge::draw(ctx, tool, p, c, false); // fork: UPSTREAM.md › Tool icon cursors
+    } else if let Some((p, c)) = response.hover_pos().filter(|_| tool == Tool::Artboard).and_then(|p| Some((p, crate::artboard_tool::cursor(app, xf, xf.to_doc(p))?))) {
         ui.ctx().set_cursor_icon(c);
+        hr_tool_badge::draw(ctx, tool, p, c, false); // fork: UPSTREAM.md › Tool icon cursors
     } else if let Some((p, c)) = response.hover_pos().filter(|_| tool == Tool::Crop).and_then(|p| Some((p, crate::crop_ui::cursor(app, xf.to_doc(p))?))) {
         ui.ctx().set_cursor_icon(c);
+        hr_tool_badge::draw(ctx, tool, p, c, false); // fork: UPSTREAM.md › Tool icon cursors
         let d = xf.to_doc(p);
         if let Some(k) = crate::crop_ui::turn_cursor_dir(app, d) {
             let toward = xf.to_screen((d[0] + k[0] * 16.0) as f32, (d[1] + k[1] * 16.0) as f32) - p;
@@ -2021,6 +2026,8 @@ fn draw_default_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &
         // Photoshop's Move tool keeps the standard arrow pointer (#5646): the movable
         // layer under it is marked by the hover outline, not by a different cursor.
         Tool::Move => egui::CursorIcon::Default,
+        // fork: the path tools point with the arrow, as in Vector (UPSTREAM.md › Tool icon cursors).
+        Tool::PathSelection | Tool::DirectSelection if !precise_other_cursor(app) => egui::CursorIcon::Default,
         // Dragging is handled with the pan itself, above.
         Tool::Hand => crate::tool_cursor::hand(ui.ctx(), false),
         Tool::RotateView => crate::rotate_view::cursor(response.dragged()),
@@ -2045,6 +2052,10 @@ fn draw_default_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &
         }
         _ => egui::CursorIcon::Crosshair,
     };
+    // fork: the tool's own icon beside a plain pointer (UPSTREAM.md › Tool icon cursors).
+    if !(resizing && crate::brush_resize::applies(tool)) && !(tool.is_brushlike() && (alt || app.alt_sampling || app.ui.shell.sticky_alt)) {
+        hr_tool_badge::draw(ui.ctx(), tool, p, icon, tool == Tool::RedEye);
+    }
     let icon = visible_crosshair(icon, painter, p, cfg!(not(target_arch = "wasm32")));
     ui.ctx().set_cursor_icon(icon);
     // Selection tools: + / − / × badge for the effective mode (#170). A gesture keeps the

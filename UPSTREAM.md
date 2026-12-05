@@ -670,6 +670,22 @@ the same commit. Format:
   out. The pictures read craft-ui's docking `Layout`/`Node`; if those change shape, adapt
   `paint_thumb` (a match arm per node kind, `_` draws a plain panel).
 
+### Tool icon cursors (since 2026-12-05)
+
+- What: on the canvas every tool whose pointer is a plain arrow, crosshair or move cursor shows its
+  own toolbar icon as a small badge below-right of the pointer (white with a dark outline, sharp
+  at any display scaling), so the active tool is clear. Path Selection and Direct Selection now
+  point with the arrow (as in Vector) instead of the crosshair. Brush outlines, the pens' nibs,
+  the eyedropper, hand, zoom, type I-beam and resize cursors are unchanged, and so are the
+  modifier badges (+ / − / convert point), which sit above the icon. Crop, Frame and Artboard get
+  it too; Red Eye gets it beside its ring.
+- Why: Magnus could not tell which tool was active; several tools shared the same pointer.
+- Files: `crates/ui-egui/src/canvas/hr_tool_badge.rs` (new), `// fork:` lines in `canvas.rs`
+  (module, the Frame/Artboard/Crop branches, the PathSelection/DirectSelection arm and the call in
+  `draw_default_tool_cursor`).
+- On sync: if upstream reworks `draw_default_tool_cursor` or gives tools their own cursors, keep
+  the call after the `icon` match; a tool with a distinctive cursor needs no badge.
+
 ## Log
 
 Newest first.
