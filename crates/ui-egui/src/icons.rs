@@ -22,12 +22,6 @@ fn white_icons_raw() -> &'static [(&'static str, &'static [u8])] {
     ALL.get_or_init(|| ICONS.iter().map(|&(n, b)| (n, find(crate::icon_huge::HUGE, n).or_else(|| find(crate::icon_tabler::TABLER, n)).unwrap_or(b))).collect())
 }
 
-/// fork: an icon's own SVG bytes (Hugeicons, Tabler or upstream's), unstyled, for pointers that
-/// compose it with other shapes (UPSTREAM.md › Tool icon cursors).
-pub(crate) fn raw_svg(name: &str) -> Option<&'static [u8]> {
-    white_icons_raw().iter().find(|(n, _)| *n == name).map(|(_, b)| *b)
-}
-
 fn white_icons() -> &'static SvgIconSet {
     static MAP: OnceLock<SvgIconSet> = OnceLock::new();
     let all = white_icons_raw();

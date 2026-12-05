@@ -3,13 +3,15 @@
 //! and to the right of it (UPSTREAM.md › Tool icon cursors). The click lands on the arrow's tip
 //! (the crosshair's centre), whatever the tool. Picked by Magnus in the cursor lab
 //! (https://claude.ai/artifact/66kDWhyLmTi6qFqsR5kvWC): light arrow, box 28, distance 6, no shadow.
-//! Drawn as an OS cursor bitmap so it tracks the hardware pointer and stays sharp at any display
-//! scaling; painted where bitmaps can't be uploaded.
+//! The arrow (or crosshair) is an OS cursor bitmap, so it tracks the hardware pointer and stays
+//! sharp at any display scaling. The icon box (and the pickers' colour chip) is painted by the app
+//! beside it, so it can fade out while a mouse button is held (a pen drag, a marquee, a move) and
+//! fade back in on release. Where bitmaps can't be uploaded the arrow is painted too.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
-use egui::{Color32, CursorIcon, CustomCursorImage, Pos2, Rect, Stroke, Vec2, pos2, vec2};
+use egui::{pos2, vec2, Color32, CursorIcon, CustomCursorImage, Pos2, Rect, Stroke, Vec2};
 
 use crate::state::Tool;
 
@@ -46,7 +48,11 @@ fn crosshair() -> bool {
 
 /// The click point and the box's top-left corner, in points from the bitmap's origin.
 fn layout(cross: bool) -> (Vec2, Vec2) {
-    if cross { (CROSS_CENTRE, CROSS_CENTRE + Vec2::splat(8.0 + BOX_DISTANCE)) } else { (ARROW_TIP, ARROW_TIP + vec2(10.0, 12.0) + Vec2::splat(BOX_DISTANCE)) }
+    if cross {
+        (CROSS_CENTRE, CROSS_CENTRE + Vec2::splat(8.0 + BOX_DISTANCE))
+    } else {
+        (ARROW_TIP, ARROW_TIP + vec2(10.0, 12.0) + Vec2::splat(BOX_DISTANCE))
+    }
 }
 
 /// The colour chip's top-left corner for a box at `corner`.
@@ -136,156 +142,104 @@ fn show_with(ctx: &egui::Context, tool: Tool, at: Pos2, chip: Option<Color32>) -
         return None;
     }
     let cross = crosshair();
-    if super::native(ctx) {
-        let scale = super::native_scale(ctx);
-        let image = match chip {
-            None => cached(ctx, name, cross, false, scale),
-            Some(color) => cached(ctx, name, cross, true, scale).map(|base| with_chip(ctx, &base, cross, scale, color)),
-        };
-        if let Some(image) = image {
-            ctx.set_cursor_image(Some(image));
-            return Some(CursorIcon::None);
+    let os = super::native(ctx) && {
+        match cached(ctx, cross, super::native_scale(ctx)) {
+            Some(image) => {
+                ctx.set_cursor_image(Some(image));
+                true
+            }
+            None => false,
         }
-    }
-    // Where bitmaps can't be uploaded: the same pointer painted at `at`.
-    paint(ctx, name, cross, at, chip);
+    };
+    paint(ctx, name, cross, at, chip, !os);
     Some(CursorIcon::None)
 }
 
-/// The base bitmap with its empty chip filled with `color`, antialiased on the chip's rounded
-/// corners. The last result is kept so a still pointer over one colour reuses the same image.
-fn with_chip(ctx: &egui::Context, base: &CustomCursorImage, cross: bool, scale: f32, color: Color32) -> CustomCursorImage {
-    #[derive(Clone)]
-    struct Last(CustomCursorImage, Color32, CustomCursorImage);
-    let id = egui::Id::unique("hr-tool-pointer-chip");
-    if let Some(Last(b, c, image)) = ctx.data(|d| d.get_temp::<Last>(id))
-        && c == color
-        && b.rgba.as_ptr() == base.rgba.as_ptr()
-    {
-        return image;
-    }
-    let (_, corner) = layout(cross);
-    let inner = Rect::from_min_size((chip_corner(corner) + Vec2::splat(CHIP_MAT)).to_pos2(), Vec2::splat(CHIP - 2.0 * CHIP_MAT));
-    let radius = (CHIP_RADIUS - CHIP_MAT).max(1.0);
-    let [w, h] = [usize::from(base.size[0]), usize::from(base.size[1])];
-    let mut rgba = base.rgba.to_vec();
-    let (x0, y0) = ((inner.min.x * scale).floor().max(0.0) as usize, (inner.min.y * scale).floor().max(0.0) as usize);
-    let (x1, y1) = (((inner.max.x * scale).ceil() as usize).min(w), ((inner.max.y * scale).ceil() as usize).min(h));
-    let half = inner.size() / 2.0 - Vec2::splat(radius);
-    for py in y0..y1 {
-        for px in x0..x1 {
-            // Signed distance to the rounded square, in points, at the pixel's centre.
-            let q = (pos2((px as f32 + 0.5) / scale, (py as f32 + 0.5) / scale) - inner.center()).abs() - half;
-            let d = q.max(Vec2::ZERO).length() + q.x.max(q.y).min(0.0) - radius;
-            let cover = (0.5 - d * scale).clamp(0.0, 1.0);
-            if cover <= 0.0 {
-                continue;
-            }
-            let Some(px) = rgba.get_mut((py * w + px) * 4..(py * w + px) * 4 + 4) else { continue };
-            let mix = |a: u8, b: u8| (f32::from(a) * (1.0 - cover) + f32::from(b) * cover).round() as u8;
-            px[0] = mix(px[0], color.r());
-            px[1] = mix(px[1], color.g());
-            px[2] = mix(px[2], color.b());
-            px[3] = px[3].max((cover * 255.0).round() as u8);
-        }
-    }
-    let image = CustomCursorImage { rgba: Arc::from(rgba), size: base.size, hotspot: base.hotspot };
-    ctx.data_mut(|d| d.insert_temp(id, Last(base.clone(), color, image.clone())));
-    image
-}
+/// How long the icon box takes to fade out on a press and back in on release, in seconds.
+const FADE: f32 = 0.12;
 
-/// The arrow (or crosshair) and icon box painted above everything with the click point on `at`,
-/// and the colour chip when `chip` has a colour.
-fn paint(ctx: &egui::Context, name: &str, cross: bool, at: Pos2, chip: Option<Color32>) {
+/// The icon box, and the colour chip when `chip` has a colour, painted above everything beside
+/// the click point `at`; also the arrow (or crosshair) when `lead` (no OS bitmap). The box fades
+/// out while any mouse button is down.
+fn paint(ctx: &egui::Context, name: &str, cross: bool, at: Pos2, chip: Option<Color32>, lead: bool) {
+    let shown = ctx.animate_bool_with_time(egui::Id::unique("hr-tool-pointer-box"), !ctx.input(|i| i.pointer.any_down()), FADE);
+    if shown <= 0.0 && !lead {
+        return;
+    }
     let (hot, corner) = layout(cross);
     let origin = at - hot;
     let area = egui::Area::new(egui::Id::unique("hr-tool-pointer")).order(egui::Order::Tooltip).fixed_pos(origin).constrain(false).interactable(false);
     area.show(ctx, |ui| {
-        let painter = ui.painter();
         let ink = Color32::from_rgb(0x11, 0x11, 0x11);
-        if cross {
-            let c = origin + CROSS_CENTRE;
-            for (a, b) in
-                [(vec2(0.0, -6.2), vec2(0.0, -2.0)), (vec2(0.0, 2.0), vec2(0.0, 6.2)), (vec2(-6.2, 0.0), vec2(-2.0, 0.0)), (vec2(2.0, 0.0), vec2(6.2, 0.0))]
-            {
-                painter.line_segment([c + a, c + b], Stroke::new(3.0, Color32::WHITE));
-                painter.line_segment([c + a, c + b], Stroke::new(1.2, ink));
+        if lead {
+            let painter = ui.painter();
+            if cross {
+                let c = origin + CROSS_CENTRE;
+                for (a, b) in
+                    [(vec2(0.0, -6.2), vec2(0.0, -2.0)), (vec2(0.0, 2.0), vec2(0.0, 6.2)), (vec2(-6.2, 0.0), vec2(-2.0, 0.0)), (vec2(2.0, 0.0), vec2(6.2, 0.0))]
+                {
+                    painter.line_segment([c + a, c + b], Stroke::new(3.0, Color32::WHITE));
+                    painter.line_segment([c + a, c + b], Stroke::new(1.2, ink));
+                }
+            } else {
+                let pts = [pos2(2.4, 2.4), pos2(9.0, 18.0), pos2(11.6, 11.6), pos2(18.2, 8.8)].map(|p| origin + p.to_vec2());
+                painter.add(egui::Shape::convex_polygon(pts.to_vec(), Color32::WHITE, Stroke::new(1.5, ink)));
             }
-        } else {
-            let pts = [pos2(2.4, 2.4), pos2(9.0, 18.0), pos2(11.6, 11.6), pos2(18.2, 8.8)].map(|p| origin + p.to_vec2());
-            painter.add(egui::Shape::convex_polygon(pts.to_vec(), Color32::WHITE, Stroke::new(1.5, ink)));
         }
+        if shown <= 0.0 {
+            return;
+        }
+        ui.multiply_opacity(shown);
+        let painter = ui.painter();
+        let tile = |r: Rect, radius: f32| {
+            painter.rect_stroke(r.expand(0.5), radius + 0.5, Stroke::new(1.0, Color32::from_white_alpha(150)), egui::StrokeKind::Outside);
+            painter.rect(r, radius, Color32::WHITE, Stroke::new(1.0, Color32::from_black_alpha(140)), egui::StrokeKind::Inside);
+        };
         let r = Rect::from_min_size(origin + corner, Vec2::splat(BOX));
-        painter.rect(r, BOX_RADIUS, Color32::WHITE, Stroke::new(1.0, Color32::from_black_alpha(140)), egui::StrokeKind::Inside);
+        tile(r, BOX_RADIUS);
         crate::icons::image(name, BOX_ICON, ink).paint_at(ui, Rect::from_center_size(r.center(), Vec2::splat(BOX_ICON)));
         if let Some(color) = chip {
             let c = Rect::from_min_size(origin + chip_corner(corner), Vec2::splat(CHIP));
-            painter.rect(c, CHIP_RADIUS, Color32::WHITE, Stroke::new(1.0, Color32::from_black_alpha(140)), egui::StrokeKind::Inside);
+            tile(c, CHIP_RADIUS);
             painter.rect_filled(c.shrink(CHIP_MAT), CHIP_RADIUS - CHIP_MAT, color);
         }
     });
 }
 
 #[derive(Clone, Default)]
-struct Cache(Vec<(&'static str, bool, bool, u32, Option<CustomCursorImage>)>);
+struct Cache(Vec<(bool, u32, Option<CustomCursorImage>)>);
 
-/// One bitmap per icon, style and density, failures included so a broken SVG isn't retried every frame.
-fn cached(ctx: &egui::Context, name: &'static str, cross: bool, chip: bool, scale: f32) -> Option<CustomCursorImage> {
+/// One arrow (or crosshair) bitmap per style and density, failures included so a broken SVG
+/// isn't retried every frame.
+fn cached(ctx: &egui::Context, cross: bool, scale: f32) -> Option<CustomCursorImage> {
     let id = egui::Id::unique("hr-tool-pointer-cache");
     let key = scale.to_bits();
-    if let Some(hit) = ctx.data_mut(|d| {
-        d.get_temp_mut_or_default::<Cache>(id).0.iter().find(|(n, c, ch, k, _)| *n == name && *c == cross && *ch == chip && *k == key).map(|(.., i)| i.clone())
-    }) {
+    if let Some(hit) = ctx.data_mut(|d| d.get_temp_mut_or_default::<Cache>(id).0.iter().find(|(c, k, _)| *c == cross && *k == key).map(|(.., i)| i.clone())) {
         return hit;
     }
-    let image = rasterize_with(name, cross, chip, scale);
+    let image = rasterize(cross, scale);
     ctx.data_mut(|d| {
         let cache = d.get_temp_mut_or_default::<Cache>(id);
-        if cache.0.len() >= 128 {
+        if cache.0.len() >= 16 {
             cache.0.clear();
         }
-        cache.0.push((name, cross, chip, key, image.clone()));
+        cache.0.push((cross, key, image.clone()));
     });
     image
 }
 
-/// The tool icon's SVG as a nested, positioned element: black strokes at the app's 1.75 weight.
-fn nested_icon(name: &str, x: f32, y: f32, side: f32) -> Option<String> {
-    let svg = std::str::from_utf8(crate::icons::raw_svg(name)?).ok()?;
-    let start = svg.find("<svg")?;
-    let svg = svg.get(start..)?;
-    let end = svg.find('>')?;
-    let (root, rest) = svg.split_at(end);
-    // The root's own size goes; ours places it.
-    let mut root = root.to_string();
-    for attr in ["width=\"24\"", "height=\"24\""] {
-        root = root.replacen(attr, "", 1);
-    }
-    let root = root.replacen("<svg", &format!("<svg x=\"{x:.3}\" y=\"{y:.3}\" width=\"{side:.3}\" height=\"{side:.3}\""), 1);
-    Some(format!("{root}{rest}").replace("currentColor", INK).replace("stroke-width=\"2\"", "stroke-width=\"1.75\""))
-}
-
-/// The pointer as a cursor bitmap at `scale` pixels per point, hotspot on the click point.
-#[cfg(test)]
-fn rasterize(name: &str, cross: bool, scale: f32) -> Option<CustomCursorImage> {
-    rasterize_with(name, cross, false, scale)
-}
-
-/// The pointer bitmap, with an empty colour chip (white mat, dark edge) beside the box when `chip`.
-fn rasterize_with(name: &str, cross: bool, chip: bool, scale: f32) -> Option<CustomCursorImage> {
+/// The arrow (or crosshair) as a cursor bitmap at `scale` pixels per point, hotspot on its tip
+/// (centre).
+fn rasterize(cross: bool, scale: f32) -> Option<CustomCursorImage> {
     if !scale.is_finite() || scale <= 0.0 || scale > 16.0 {
         return None;
     }
-    let (hot, corner) = layout(cross);
-    let chip_at = chip_corner(corner);
-    let w_extra = if chip { CHIP_GAP + CHIP } else { 0.0 };
-    let (w_pt, h_pt) = (corner.x + BOX + w_extra + 2.0, corner.y + BOX + 2.0);
-    let (w, h) = ((w_pt * scale).ceil(), (h_pt * scale).ceil());
-    if w < 1.0 || h < 1.0 || w > f32::from(super::MAX_SIDE) || h > f32::from(super::MAX_SIDE) {
+    let (hot, _) = layout(cross);
+    let side_pt = if cross { 14.0 } else { 20.0 };
+    let side = (side_pt * scale).ceil();
+    if side < 1.0 || side > f32::from(super::MAX_SIDE) {
         return None;
     }
-    let inset = (BOX - BOX_ICON) / 2.0;
-    let icon = nested_icon(name, corner.x + inset, corner.y + inset, BOX_ICON)?;
     let lead = if cross {
         format!(
             "<path d=\"{CROSS}\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"{CROSS}\" stroke=\"{INK}\" stroke-width=\"1.2\" stroke-linecap=\"round\" fill=\"none\"/><circle cx=\"7\" cy=\"7\" r=\"0.9\" fill=\"{INK}\"/>"
@@ -293,45 +247,11 @@ fn rasterize_with(name: &str, cross: bool, chip: bool, scale: f32) -> Option<Cus
     } else {
         format!("<path d=\"{ARROW}\" fill=\"#ffffff\" stroke=\"{INK}\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>")
     };
-    let (bx, by) = (corner.x, corner.y);
-    let chip_svg = if chip {
-        let (cx, cy) = (chip_at.x, chip_at.y);
-        format!(
-            "<rect x=\"{:.3}\" y=\"{:.3}\" width=\"{:.3}\" height=\"{:.3}\" rx=\"{:.3}\" fill=\"none\" stroke=\"#ffffff\" stroke-opacity=\"0.6\" stroke-width=\"1\"/>\
-             <rect x=\"{:.3}\" y=\"{:.3}\" width=\"{:.3}\" height=\"{:.3}\" rx=\"{:.3}\" fill=\"#ffffff\" stroke=\"#000000\" stroke-opacity=\"0.55\" stroke-width=\"1\"/>",
-            cx - 0.5,
-            cy - 0.5,
-            CHIP + 1.0,
-            CHIP + 1.0,
-            CHIP_RADIUS + 0.5,
-            cx + 0.5,
-            cy + 0.5,
-            CHIP - 1.0,
-            CHIP - 1.0,
-            CHIP_RADIUS - 0.5,
-        )
-    } else {
-        String::new()
-    };
-    let svg = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w_pt:.3} {h_pt:.3}\">{lead}\
-         <rect x=\"{:.3}\" y=\"{:.3}\" width=\"{:.3}\" height=\"{:.3}\" rx=\"{:.3}\" fill=\"none\" stroke=\"#ffffff\" stroke-opacity=\"0.6\" stroke-width=\"1\"/>\
-         <rect x=\"{:.3}\" y=\"{:.3}\" width=\"{:.3}\" height=\"{:.3}\" rx=\"{:.3}\" fill=\"#ffffff\" stroke=\"#000000\" stroke-opacity=\"0.55\" stroke-width=\"1\"/>{icon}{chip_svg}</svg>",
-        bx - 0.5,
-        by - 0.5,
-        BOX + 1.0,
-        BOX + 1.0,
-        BOX_RADIUS + 0.5,
-        bx + 0.5,
-        by + 0.5,
-        BOX - 1.0,
-        BOX - 1.0,
-        BOX_RADIUS - 0.5,
-    );
-    let (wp, hp) = (w as u32, h as u32);
+    let svg = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{side}\" height=\"{side}\" viewBox=\"0 0 {side_pt} {side_pt}\">{lead}</svg>");
+    let px = side as u32;
     let image = egui_extras::image::load_svg_bytes_with_size(
         svg.as_bytes(),
-        egui::load::SizeHint::Size { width: wp, height: hp, maintain_aspect_ratio: false },
+        egui::load::SizeHint::Size { width: px, height: px, maintain_aspect_ratio: false },
         &Default::default(),
     )
     .ok()?;
@@ -346,38 +266,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_boxed_tool_pointer_rasterizes_with_its_hotspot_on_the_pointer() {
-        for tool in Tool::ALL {
-            if !has_box(tool) {
-                continue;
+    fn arrow_and_crosshair_bitmaps_put_the_hotspot_on_the_pointer() {
+        for cross in [false, true] {
+            for scale in [1.0, 1.5, 2.0] {
+                let img = rasterize(cross, scale).unwrap_or_else(|| panic!("cross {cross} at {scale}"));
+                let [hx, hy] = img.hotspot;
+                let i = (usize::from(hy) * usize::from(img.size[0]) + usize::from(hx)) * 4;
+                assert!(hx < img.size[0] && hy < img.size[1]);
+                // The tip (centre) is drawn: ink or its white edge right at the hotspot.
+                assert!(img.rgba.get(i + 3).is_some_and(|a| *a > 0), "cross {cross} at {scale}");
             }
-            let name = crate::icons::tool_icon(tool);
-            for cross in [false, true] {
-                for scale in [1.0, 1.5, 2.0] {
-                    let img = rasterize(name, cross, scale).unwrap_or_else(|| panic!("{tool:?} at {scale}"));
-                    let [hx, hy] = img.hotspot;
-                    assert!(hx < img.size[0] && hy < img.size[1], "{tool:?}");
-                    // The click point is near the top-left, away from the box.
-                    assert!(hx < img.size[0] / 3 && hy < img.size[1] / 3, "{tool:?}");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn picker_chip_shows_the_colour_beside_the_box_and_keeps_the_hotspot() {
-        let ctx = egui::Context::default();
-        let name = crate::icons::tool_icon(Tool::Eyedropper);
-        for scale in [1.0, 2.0] {
-            let plain = rasterize(name, false, scale).expect("plain");
-            let base = rasterize_with(name, false, true, scale).expect("with chip");
-            assert!(base.size[0] > plain.size[0], "the chip widens the pointer");
-            assert_eq!(base.hotspot, plain.hotspot, "the click point does not move");
-            let red = with_chip(&ctx, &base, false, scale, Color32::RED);
-            let (_, corner) = layout(false);
-            let c = chip_corner(corner) + Vec2::splat(CHIP / 2.0);
-            let i = (((c.y * scale) as usize) * usize::from(red.size[0]) + (c.x * scale) as usize) * 4;
-            assert_eq!(red.rgba.get(i..i + 4), Some(&[255, 0, 0, 255][..]), "chip centre at {scale}");
         }
     }
 }

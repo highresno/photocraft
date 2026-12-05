@@ -865,8 +865,12 @@ the same commit. Format:
   and to the right of it (box 28 pt, 6 pt further out than the arrow's corner, icon 19 pt in black
   strokes, no shadow). The click lands on the arrow's tip for every tool. Preferences › Cursors ›
   Crosshair Pointer with Tool Icon (`cursors.crosshairToolPointer`, off by default) swaps the arrow
-  for a small crosshair, the click on its centre. Drawn as one OS cursor bitmap (follows the mouse
-  without lag, sharp at any display scaling), painted where bitmaps can't be uploaded. The Pen
+  for a small crosshair, the click on its centre. The arrow (crosshair) is the OS cursor bitmap
+  (follows the mouse without lag, sharp at any display scaling); the icon box is painted by the
+  app beside it (egui Area at Tooltip order) so it can fade: while any mouse button is held (pen
+  click-drag, painting, a marquee, a move) the box fades out in 0.12 s and fades back in on
+  release; the arrow always stays. No hiding when idle. Where bitmaps can't be uploaded the arrow
+  is painted too. The Pen
   tools get it too. Tools that have their own pointer keep it (brush outlines, eyedropper, sampler,
   bucket, hand, zoom, rotate, count, type I-beam, red eye), and so do the modifier badges
   (+ / − / convert) and Move's copy arrow. Other Cursors = Precise still gives the crosshair alone.
@@ -876,7 +880,7 @@ the same commit. Format:
 - Why: Magnus could not tell which tool was active; several tools shared the same pointer. The
   arrow keeps one familiar click point for every tool.
 - Files: `crates/ui-egui/src/canvas/tool_cursor/hr_icon.rs` (which tools, the composed SVG bitmap,
-  painted fallback, `set_crosshair`), `icons::raw_svg`, the `crosshairToolPointer` field in
+  box overlay and fade, painted fallback, `set_crosshair`), the `crosshairToolPointer` field in
   `crates/engine/src/prefs.rs` (`Cursors`) and its label in `prefs/prefs_ui/fields.rs`,
   `set_crosshair` in `app/frame.rs`, `pen_cursor` in `canvas/cursors.rs`, `// fork:` lines in
   `canvas/tool_cursor.rs` (module) and `canvas.rs` (`hr_tool_icon`, called in the
@@ -890,11 +894,11 @@ the same commit. Format:
   Tool icon cursors) instead of upstream's pipette, and a small rounded colour chip (20 pt, white
   mat, dark edge) sits right of the icon box, filled live with the colour a click would pick
   (Sample Size and Sample respected; the Eyedropper also the targeted mask and grey when painting
-  into a mask). No chip off the image or over transparency. The chip is part of the same OS
-  cursor bitmap (base cached, colour filled in per frame), so it never lags the mouse. The
+  into a mask). No chip off the image or over transparency. The chip is painted with the icon box
+  and fades with it while a mouse button is held. The
   sampling ring while dragging and Other Cursors = Precise behave as before.
 - Why: Magnus wanted to see which colour he gets before clicking, and still see the tool icon.
-- Files: `canvas/tool_cursor/hr_icon.rs` (`picker`, `with_chip`, `CHIP*`), `hr_pick_preview` and
+- Files: `canvas/tool_cursor/hr_icon.rs` (`picker`, `paint`, `CHIP*`), `hr_pick_preview` and
   `eyedropper_pick` (split out of `sample_eyedropper`) in `canvas/cursors.rs`, `hr_picker_cursor`
   and the Eyedropper/Swatch Picker arms in `canvas.rs` (`draw_default_tool_cursor`).
 - On sync: if upstream changes the Eyedropper cursor branch or `sample_eyedropper`, keep our
