@@ -46,15 +46,6 @@ pub fn options(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     opt(ui, tl!("Sample:"));
     widgets::dropdown(ui, "eyedropper-sample", tl!("Source"), &mut o.eyedropper_sample, &layer_options(), 190.0);
     widgets::checkbox(ui, &mut o.eyedropper_ring, tl!("Show Sampling Ring"));
-    widgets::vline(ui, 22.0);
-    let t = Tokens::get(ui.ctx());
-    ui.label(
-        egui::RichText::new(crate::i18n::fmt(
-            tl!("Click to sample the foreground color  ·  {key}-click for background"),
-            &[("key", &crate::shortcuts::pretty("Alt"))],
-        ))
-        .color(t.text_faint),
-    );
 }
 
 #[cfg(test)]

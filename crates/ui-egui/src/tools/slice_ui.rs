@@ -412,7 +412,6 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
     }
     let has_doc = app.session.active().is_some();
     let locked = app.session.file_menu.slices_locked;
-    let t = crate::theme::Tokens::get(ui.ctx());
     if tool == Tool::Slice {
         // Style, Width and Height, as the marquee's (#8360).
         let o = &mut app.ui.tool_options;
@@ -468,9 +467,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
             let _ = open_options(app);
         }
     }
-    if locked {
-        ui.label(egui::RichText::new(tl!("Slices are locked (View › Lock Slices)")).color(t.text_dim).size(11.0));
-    }
+    // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
     true
 }
 

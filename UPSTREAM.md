@@ -1678,7 +1678,11 @@ the same commit. Format:
   the separate options bar row is gone while the title bar shows (it comes back when the menu bar
   is hidden). They scroll sideways with the wheel when they do not fit; empty space still drags
   the window. No centred document title (the tab names the file). The help texts at the end of
-  the tool options ("Hold Alt while drawing...", Color Sampler's "Click to place...") are gone.
+  the tool options are gone everywhere (`hint` draws nothing; removed at the call sites in
+  `tools/vector_ui/options.rs` (Path/Direct Selection, Pen, Freeform, Curvature, Add/Delete Anchor
+  "No options"), `tools/retouch_ui.rs` (Patch, Content-Aware Move, Clone/Healing source, Art
+  History, Quick/Object Selection, Red Eye), `tools/eyedropper_ui.rs`, `tools/slice_ui.rs` (locked
+  note), `tools/analysis_ui.rs` (Color Sampler)). A thin divider separates Help from the options.
   Window › Options still shows or hides them.
 - Why: Magnus wanted the room: one row less, no repeated file name, no hint texts.
 - Files: `panels/options_bar.rs` (`contents` split out of `options_bar`, `in_title_bar`, `hint`

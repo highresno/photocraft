@@ -40,30 +40,19 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
     }
     let o = &mut app.ui.tool_options;
     if tool == Tool::PathSelection && target.is_none() {
-        lbl(ui, if app.ui.vector_mask_target { "Drag to move the targeted vector mask" } else { tl!("Drag to move the selected path") });
+        // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
         return true;
     }
     if tool == Tool::DirectSelection && target.is_none() {
-        let (shift, alt) = (crate::shortcuts::pretty("Shift"), crate::shortcuts::pretty("Alt"));
-        lbl(
-            ui,
-            &crate::i18n::fmt(
-                tl!("Click: select anchor · Drag: move anchor, handle or segment · {shift}-click: add · {alt}-click: whole subpath"),
-                &[("shift", &shift), ("alt", &alt)],
-            ),
-        );
+        // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
         return true;
     }
     if tool == Tool::AddAnchorPoint {
-        // Photoshop centres this in the rest of the bar after the preset picker (#12731).
-        let text = egui::RichText::new(tl!("No options for the Add Anchor Point Tool.")).color(t.text_dim).size(12.0);
-        ui.add_sized([ui.available_width(), ui.available_height()], egui::Label::new(text));
+        // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
         return true;
     }
     if tool == Tool::DeleteAnchorPoint {
-        // Photoshop centres this in the rest of the bar after the preset picker (#12827).
-        let text = egui::RichText::new(tl!("No options for the Delete Anchor Point Tool.")).color(t.text_dim).size(12.0);
-        ui.add_sized([ui.available_width(), ui.available_height()], egui::Label::new(text));
+        // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
         return true;
     }
     if matches!(tool, Tool::Pen | Tool::FreeformPen | Tool::CurvaturePen) {
@@ -88,29 +77,14 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
             pen_gear(o, ui);
             crate::widgets::checkbox(ui, &mut o.pen_auto_add_delete, tl!("Auto Add/Delete"));
         }
-        let enter = crate::shortcuts::pretty("Enter");
         match tool {
             Tool::FreeformPen => {
                 crate::widgets::vline(ui, 22.0);
                 lbl(ui, tl!("Curve Fit:"));
                 crate::widgets::value_field(ui, &mut o.curve_fit, 0.5..=10.0, "px", 58.0);
-                let alt = crate::shortcuts::pretty("Alt");
-                lbl(ui, &crate::i18n::fmt(tl!("Drag: draw freehand · {alt}-click: straight segment · Release on the start point: close"), &[("alt", &alt)]));
             }
-            Tool::CurvaturePen => lbl(
-                ui,
-                &crate::i18n::fmt(
-                    tl!("Click: smooth point · Double-click: corner · Drag a point: move · Click first point: close · {key} finish"),
-                    &[("key", &enter)],
-                ),
-            ),
-            _ => lbl(
-                ui,
-                &crate::i18n::fmt(
-                    tl!("Click: corner · Drag: smooth · {alt}-drag: break handle · Click or drag first point: close · {key} finish · Esc cancel"),
-                    &[("alt", &crate::shortcuts::pretty("Alt")), ("key", &enter)],
-                ),
-            ),
+            // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
+            _ => {}
         }
         if app.ui.tool_options.vector_mode == "path" {
             crate::widgets::vline(ui, 22.0);
