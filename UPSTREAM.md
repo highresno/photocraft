@@ -63,6 +63,27 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Finder Layers panel (since 2026-12-05)
+- What: the Layers panel opens with a Finder: a "Find a layer" search field (Esc or the x clears
+  it), type chips All / Pixel / Vector / Type / Adjust / Smart, and a line with the count
+  ("12 layers", "3 of 12 layers" while finding) plus Expand all / Collapse all. While searching or
+  filtering, a row shows when it matches or holds a match, with every group open, and the matched
+  part of each name is highlighted. Every row has a colour bar at its left edge, one colour per
+  top-level layer (its contents share it), and compact rows show the layer's kind on the right
+  ("Pixel", "Vector layer", "Smart Object", "· clipped"). Rows switch once to Small (compact)
+  thumbnails; Panel Options can change that afterwards. A clipped layer no longer moves right: its
+  arrow sits on a small tab on the thumbnail's lower-left corner (without thumbnails it keeps the
+  old marker). State: `layersPanelOptions.hrFindText` (not saved), `hrFindKind`, `hrFinderMigrated`.
+- Why: Magnus picked the "Finder" design out of six clickable prototypes
+  (https://claude.ai/artifact/5xaRVoLKasDiCqgrc6C6vN); he wanted clipped layers to stay in line,
+  with only the arrow showing the clip.
+- Files: `crates/ui-egui/src/panels/hr_layers_finder.rs` (new), `// fork:` lines in
+  `panels/layers.rs` (bar, rows, colour bar), `panels/layer_row.rs` (kind label, match highlight,
+  clip badge, no clip indent), `panels.rs`, `state/panel_state.rs`.
+- On sync: if upstream reworks `layers()` or `layer_row()`, re-add the hook lines; upstream's own
+  filter row (Filter Options › Show) still works and filters on top of the Finder. If upstream
+  changes the clipping marker's indent, keep ours (no indent with thumbnails).
+
 ### Contextual task bar (since 2026-12-05)
 - What: the floating Contextual Task Bar shows for much more than the Crop tool: a selection, a
   layer mask, path editing (pen and path tools), several layers, and pixel, vector, type and smart

@@ -127,6 +127,9 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     if !ui.input(|i| i.pointer.primary_down()) || !app.ui.layers_panel_options.preview_on_canvas_when_reordering_layers {
         app.reorder_preview = None;
     }
+    // fork: the Finder's search, type chips and count (UPSTREAM.md › Finder Layers panel).
+    super::hr_layers_finder::migrate(app);
+    super::hr_layers_finder::bar(app, ui, &doc);
     // Every theme draws the filter row: Filter Options › Show is in every theme's panel menu.
     if app.ui.layers_panel_options.show_filters {
         crate::layer_filter_ui::bar(app, ui);
@@ -254,6 +257,8 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 
     // Top of the stack first, groups above their contents, closed groups' contents hidden (#126).
     let rows = crate::layer_tree_ui::panel_rows(app, &doc);
+    let rows = super::hr_layers_finder::rows(app, &doc, rows); // fork: UPSTREAM.md › Finder Layers panel
+    let bar_colors = super::hr_layers_finder::bar_colors(&doc); // fork
     // fork: only the active artboard's layers, under a line naming it (UPSTREAM.md › Artboards panel).
     let rows = super::hr_artboards::scope_rows(app, ui.ctx(), rows);
     super::hr_artboards::layers_header(app, ui);
@@ -308,7 +313,9 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 }
                 let row = RowSel { selected: selection.contains(&l.id), primary: active == Some(l.id), multi: selection.len() > 1 };
                 let top = ui.cursor().top();
-                drawn.push((l.id, layer_row(app, &ctx, ui, &doc, l, depth, row, &mut actions)));
+                let row_rect = layer_row(app, &ctx, ui, &doc, l, depth, row, &mut actions);
+                super::hr_layers_finder::paint_bar(ui, &bar_colors, l, row_rect); // fork: UPSTREAM.md › Finder Layers panel
+                drawn.push((l.id, row_rect));
                 if reveal == Some(l.id) {
                     crate::layer_reveal::scroll_to_row(ui, top);
                 }

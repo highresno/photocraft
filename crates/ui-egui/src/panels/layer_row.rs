@@ -163,6 +163,14 @@ pub(super) fn paint_clipping_indicator(painter: &egui::Painter, at: Pos2, color:
     painter.add(egui::Shape::line(vec![at + vec2(2.0, 0.0), tip, at + vec2(8.0, 0.0)], stroke));
 }
 
+/// fork: a clipped layer's arrow on a dark tab at its thumbnail's lower-left corner, so the row
+/// stays in line with the layers around it (UPSTREAM.md › Finder Layers panel).
+fn paint_clip_badge(painter: &egui::Painter, t: &Tokens, thumb: Rect) {
+    let tab = Rect::from_min_size(pos2(thumb.left(), thumb.bottom() - 11.0), vec2(13.0, 11.0));
+    painter.rect_filled(tab, egui::CornerRadius { nw: 0, ne: 3, sw: 0, se: 0 }, t.dock);
+    paint_clipping_indicator(painter, pos2(tab.left() + 1.5, tab.center().y + 0.5), t.accent);
+}
+
 /// Height of an artboard's row. Photoshop sets artboards apart from layers and groups in the
 /// Layers panel: a shorter row with the name in bold and no thumbnail (a board is a canvas, not a
 /// folder), so the boards read as headings over their layers (#10218).
@@ -244,7 +252,9 @@ pub(super) fn layer_row(
     let steps = if !l.is_group() && depth > 0 { depth + 1 } else { depth };
     x += 28.0 + crate::layer_row_ui::indent(steps, rect.width(), fixed);
     let toggled = crate::layer_tree_ui::disclosure(ui, rect, &mut x, l, actions);
-    if l.clipped {
+    // fork: a clipped layer doesn't move right; with thumbnails its arrow sits on the thumbnail's
+    // lower-left corner (UPSTREAM.md › Finder Layers panel).
+    if l.clipped && ts == 0.0 {
         paint_clipping_indicator(&painter, pos2(x, rect.center().y), t.text); // fork: full text colour
         x += 12.0;
     }
@@ -252,6 +262,9 @@ pub(super) fn layer_row(
     let thumb = thumb_rect(ctx, rect, x, ts);
     if ts > 0.0 {
         draw_layer_thumb(app, ctx, ui, doc, l, thumb, row.primary);
+        if l.clipped {
+            paint_clip_badge(&painter, &t, thumb); // fork: UPSTREAM.md › Finder Layers panel
+        }
         x += ts + 6.0;
     }
     let mut frame_clicked = false;
@@ -296,6 +309,8 @@ pub(super) fn layer_row(
         // fork: the partial locks the header's Lock row had, on a right-click of the row's lock.
         lock_resp.context_menu(|ui| lock_menu(ui, l, actions));
     }
+    // fork: the row's kind on its right (UPSTREAM.md › Finder Layers panel).
+    let name_right = super::hr_layers_finder::kind_label(&painter, &t, l, rect, x, name_right);
     let name_rect = paint_row_name(&painter, &t, &rc, x, name_right);
     crate::layer_row_ui::record(
         ctx,
@@ -578,6 +593,7 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
         // (UPSTREAM.md › Rename layers in place).
         let editing = crate::layer_row_ui::renaming(painter.ctx()) == Some(l.id.0);
         if !editing {
+            super::hr_layers_finder::paint_match(painter, &l.name, row_name_font(t, l, selected), text_pos, r.height()); // fork
             painter.galley(text_pos, galley, name_color);
         }
         // fork: a clip group's base has its name underlined, as in Photoshop.

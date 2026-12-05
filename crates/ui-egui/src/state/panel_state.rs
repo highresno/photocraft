@@ -40,6 +40,12 @@ pub struct LayersPanelOptions {
     /// fork: the Layers panel lists every artboard's layers, not only the active artboard's
     /// (UPSTREAM.md › Artboards panel).
     pub hr_all_artboards: bool,
+    /// fork: the Finder's search text (not saved) and type chip ("" = All) (UPSTREAM.md › Finder Layers panel).
+    #[serde(skip)]
+    pub hr_find_text: String,
+    pub hr_find_kind: String,
+    /// fork: the one-time switch to compact rows for the Finder has run.
+    pub hr_finder_migrated: bool,
 }
 
 impl LayersPanelOptions {
@@ -55,6 +61,9 @@ impl LayersPanelOptions {
             preview_on_canvas_when_reordering_layers: true,
             show_layer_mask_badges: false,
             hr_all_artboards: false, // fork
+            hr_find_text: String::new(), // fork
+            hr_find_kind: String::new(), // fork
+            hr_finder_migrated: false,   // fork
         }
     }
 }
