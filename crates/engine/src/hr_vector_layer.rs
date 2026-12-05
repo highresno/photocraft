@@ -60,12 +60,6 @@ pub fn object_of(doc: &Document, id: LayerId) -> Option<LayerId> {
     path.get(..=n).and_then(|p| doc.layer_at(p)).map(|l| l.id)
 }
 
-/// Whether a layer that holds `id` (a group or Vector layer around it) is selected.
-pub fn ancestor_selected(st: &crate::DocState, id: LayerId) -> bool {
-    let Some(path) = st.doc.path_of(id) else { return false };
-    (1..path.len()).any(|n| path.get(..n).and_then(|p| st.doc.layer_at(p)).is_some_and(|l| st.is_layer_selected(l.id)))
-}
-
 /// Whether `layer` is a vector shape whose outline passes within `tol` of document point `p`, so a
 /// click near a thin stroke still picks it, as in Vector.
 pub fn outline_near(layer: &Layer, p: [f64; 2], tol: f64) -> bool {

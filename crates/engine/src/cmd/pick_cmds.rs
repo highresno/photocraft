@@ -154,9 +154,6 @@ fn pick(s: &mut Session, p: &Value) -> Result<Value> {
         // Like Photoshop, a plain click on one of several selected layers keeps them all
         // selected, so the drag that follows moves the whole selection.
         let keeps = mode == "replace" && s.active().is_some_and(|st| st.is_layer_selected(target) && st.selected_layers().len() > 1);
-        // fork: a click on an object of a selected layer (a whole Vector layer, say) keeps it, so
-        // the drag moves the selection, as in Vector (UPSTREAM.md › Move tool like Vector's Selection tool).
-        let keeps = keeps || (mode == "replace" && s.active().is_some_and(|st| crate::hr_vector_layer::ancestor_selected(st, target)));
         if !keeps {
             s.execute("layer.select", json!({"layer": target.0, "mode": mode}))?;
         }
