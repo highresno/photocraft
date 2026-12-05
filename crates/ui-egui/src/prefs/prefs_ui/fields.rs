@@ -35,6 +35,7 @@ pub(super) fn humanize(key: &str) -> String {
         "lightTheme" => return "Light Theme".into(),
         "automaticallyCheckUpdates" => return "Automatically Check for Updates".into(),
         "vectorMaskEditOverlay" => return "Show Hidden Part While Editing a Vector Mask".into(), // fork
+        "clickPointDot" => return "Show Click Point Dot on Tool Pointers".into(), // fork
         // Units & Rulers › Column Size (in points), as translated for New Guide Layout.
         "columnWidth" => return "Column width".into(),
         _ => {}

@@ -739,16 +739,24 @@ the same commit. Format:
   already were: a white glyph with a dark outline, as an OS cursor bitmap (follows the mouse
   without lag, sharp at any display scaling). Each icon's natural point is the click point: the
   arrow tips (Path Selection, Direct Selection, Slice Select), the Magic Wand's tip, the crop
-  marks' corner, a lasso's rope end, the Line's end, the knife's tip, a box tool's top-left corner.
-  On every icon pointer, the Pen's and the Eyedropper's too, a small dot in the accent purple
-  (thin white and dark rings) sits exactly on the click point, so it is always clear where a click
-  lands, also where the icon has nothing there (Move's centre, a circle's bounding corner). Tools that already had their own pointer keep it (brush outlines,
-  pens, eyedropper, sampler, bucket, hand, zoom, rotate, count, type I-beam, red eye), and so do
+  marks' corner, a lasso's rope end, the Line's end, the knife's tip, a box tool's top-left corner
+  (a round shape's bounding corner, where the icon has no ink).
+  On every icon pointer, the Pen's and the Eyedropper's too, a click point mark in the accent
+  purple (a ring around a dot, each with thin white and dark edges) sits just off the icon's
+  point, away from the icon, and the click lands in the middle of the dot (since 2026-12-05;
+  before, a small dot sat on the point itself). The icon's ink centre decides the side, so the
+  mark lands on the hotspot itself for icons whose point is their middle (Move, Perspective Crop,
+  Convert Point). Preferences › Cursors › Show Click Point Dot on Tool Pointers (`cursors.clickPointDot`,
+  on by default) turns it off; then the icon's point is the click point and no mark shows. Tools that
+  already had their own pointer keep it (brush outlines, pens, eyedropper, sampler, bucket, hand, zoom, rotate, count, type I-beam, red eye), and so do
   the modifier badges (+ / − / convert) and Move's copy arrow. Preferences › Cursors › Other
   Cursors = Precise still gives the crosshair.
 - Why: Magnus could not tell which tool was active; several tools shared the same pointer.
 - Files: `crates/ui-egui/src/canvas/tool_cursor/hr_icon.rs` (new: hotspot table, bitmap,
-  dot, painted fallback), `// fork:` lines in `canvas/tool_cursor.rs` (module; `with_dot` in `pen`
+  click point mark `with_dot`/`dot`, painted fallback `paint_icon_with_dot`, `set_dot`), the
+  `clickPointDot` field in `crates/engine/src/prefs.rs` (`Cursors`), its label in
+  `prefs/prefs_ui/fields.rs`, `set_dot` in `app/frame.rs`, the Pen's painted fallback in
+  `canvas/cursors.rs` (`pen_cursor`), `// fork:` lines in `canvas/tool_cursor.rs` (module; `with_dot` in `pen`
   and in `show` for the pipette) and `canvas.rs`
   (`hr_tool_icon`, called in the Frame/Artboard/Crop branches and after the `icon` match in
   `draw_default_tool_cursor`).

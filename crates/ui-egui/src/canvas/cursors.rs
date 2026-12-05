@@ -133,14 +133,10 @@ pub fn pen_cursor(ctx: &egui::Context, tool: Tool, p: Pos2) -> egui::CursorIcon 
     if let Some(icon) = crate::tool_cursor::pen(ctx, tool) {
         return icon;
     }
-    // Where each icon's point is in its 24-unit box: the full-size pen's nib at (2.3, 2.3); the
-    // Freeform and Curvature pens draw it at 0.68 × from (7, 7); Convert Point's apex anchor.
-    let hot = match tool {
-        Tool::FreeformPen | Tool::CurvaturePen => vec2(8.56, 8.56),
-        Tool::ConvertPoint => vec2(12.0, 7.0),
-        _ => vec2(2.3, 2.3),
-    };
-    crate::icons::cursor(ctx, crate::icons::tool_icon(tool), p, hot / 24.0, 22.0);
+    // fork: the nib from the Pen's own table, the icon set off it and the click point dot on `p`
+    // (UPSTREAM.md › Tool icon cursors).
+    let hot = crate::tool_cursor::PenVariant::from_tool(tool).map_or(vec2(12.0, 12.0), crate::tool_cursor::PenVariant::hotspot_in_box);
+    crate::tool_cursor::hr_icon::paint_icon_with_dot(ctx, crate::icons::tool_icon(tool), p, hot);
     egui::CursorIcon::None
 }
 

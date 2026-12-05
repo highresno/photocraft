@@ -1,8 +1,9 @@
 //! fork: every tool's own toolbar icon is its pointer, the way the Pen and Eyedropper already are
 //! (UPSTREAM.md › Tool icon cursors). Each icon's natural point (the arrow's tip, the wand's tip,
-//! the crop marks' corner, a lasso's rope end) is the hotspot, and on every tool's pointer (the
-//! Pen's and the Eyedropper's too) a small purple dot in the accent colour sits exactly on the
-//! hotspot, so the click point is always the dot.
+//! the crop marks' corner, a lasso's rope end) is its point. On every tool's pointer (the Pen's
+//! and the Eyedropper's too) a ring with a dot in the accent colour sits just off that point, away
+//! from the icon, and the click lands in the middle of the dot (Preferences › Cursors › Show Click
+//! Point Dot on Tool Pointers; off, the icon's point is the click point and no dot shows).
 //! Drawn as an OS cursor bitmap (white glyph, dark outline) so it tracks the hardware pointer and
 //! stays sharp at any display scaling; painted where bitmaps can't be uploaded.
 
@@ -17,10 +18,26 @@ const LOGICAL_SIZE: f32 = 22.0;
 /// Dark outline alpha, as the Pen's cursor.
 const OUTLINE_ALPHA: f32 = 200.0 / 255.0;
 const OUTLINE_OFFSETS: [(i32, i32); 8] = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)];
-/// The hotspot dot: accent-coloured radius, then a thin white ring and a thin dark ring, in points.
-const DOT_RADIUS: f32 = 1.5;
-const DOT_WHITE: f32 = 0.7;
-const DOT_DARK: f32 = 0.8;
+/// The click point mark, in points: an accent ring (`RING_IN`..`RING_OUT`) around an accent dot
+/// (`CORE`), each edged with a thin white and a thin dark line so it reads on any image.
+const RING_OUT: f32 = 3.6;
+const RING_IN: f32 = 2.6;
+const CORE: f32 = 1.1;
+const EDGE_WHITE: f32 = 0.6;
+const EDGE_DARK: f32 = 0.5;
+/// How far the mark's centre sits from the icon's point, away from the icon, in points.
+const GAP: f32 = RING_OUT + EDGE_WHITE + EDGE_DARK + 1.2;
+
+static DOT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Preferences › Cursors › Show Click Point Dot on Tool Pointers, set by the app every frame.
+pub(crate) fn set_dot(on: bool) {
+    DOT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn dot_on() -> bool {
+    DOT.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 /// A tool's icon cursor: its icon name and the hotspot in the icon's 24-unit box.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -99,17 +116,34 @@ pub(crate) fn apply(painter: &egui::Painter, tool: Tool, at: Pos2, icon: CursorI
     if !crate::icons::exists(spec.name) {
         return icon;
     }
-    crate::icons::cursor(ctx, spec.name, at, spec.hot / 24.0, LOGICAL_SIZE);
-    paint_dot(ctx, at);
+    paint_icon_with_dot(ctx, spec.name, at, spec.hot);
     CursorIcon::None
 }
 
-/// The hotspot dot painted above everything at `at` (where cursor bitmaps can't be uploaded).
+/// Paint `name` as the pointer with the click point mark on `at` and the icon's point `hot` (in
+/// its 24-unit box) just off it, away from the icon; with the mark off, the icon's point on `at`.
+pub(crate) fn paint_icon_with_dot(ctx: &egui::Context, name: &str, at: Pos2, hot: Vec2) {
+    if !dot_on() {
+        crate::icons::cursor(ctx, name, at, hot / 24.0, LOGICAL_SIZE);
+        return;
+    }
+    let away = hot - Vec2::splat(12.0);
+    let shift = if away.length() > 2.0 { away.normalized() * GAP } else { Vec2::ZERO };
+    crate::icons::cursor(ctx, name, at - shift, hot / 24.0, LOGICAL_SIZE);
+    paint_dot(ctx, at);
+}
+
+/// The click point mark painted above everything at `at` (where cursor bitmaps can't be uploaded).
 pub(crate) fn paint_dot(ctx: &egui::Context, at: Pos2) {
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("hr-cursor-dot")));
-    painter.circle_filled(at, DOT_RADIUS + DOT_WHITE + DOT_DARK, Color32::from_black_alpha(200));
-    painter.circle_filled(at, DOT_RADIUS + DOT_WHITE, Color32::WHITE);
-    painter.circle_filled(at, DOT_RADIUS, accent(ctx));
+    let (mid, half) = ((RING_OUT + RING_IN) / 2.0, (RING_OUT - RING_IN) / 2.0);
+    let dark = Color32::from_black_alpha(200);
+    painter.circle_stroke(at, mid, egui::Stroke::new(2.0 * (half + EDGE_WHITE + EDGE_DARK), dark));
+    painter.circle_stroke(at, mid, egui::Stroke::new(2.0 * (half + EDGE_WHITE), Color32::WHITE));
+    painter.circle_stroke(at, mid, egui::Stroke::new(2.0 * half, accent(ctx)));
+    painter.circle_filled(at, CORE + EDGE_WHITE + EDGE_DARK, dark);
+    painter.circle_filled(at, CORE + EDGE_WHITE, Color32::WHITE);
+    painter.circle_filled(at, CORE, accent(ctx));
 }
 
 fn accent(ctx: &egui::Context) -> Color32 {
@@ -119,9 +153,14 @@ fn accent(ctx: &egui::Context) -> Color32 {
 #[derive(Clone, Default)]
 struct DotCache(Vec<(usize, Color32, u32, CustomCursorImage)>);
 
-/// `image` (a pointer bitmap) with the purple hotspot dot composited on its hotspot. Cached per
-/// source bitmap, colour and density, so it is drawn once, not every frame.
+/// `image` (a pointer bitmap with its hotspot on the icon's point) with the click point mark
+/// added just off that point, away from the icon, and the hotspot moved to the mark's centre.
+/// Unchanged when the mark is switched off. Cached per source bitmap, colour and density, so it
+/// is drawn once, not every frame.
 pub(crate) fn with_dot(ctx: &egui::Context, image: CustomCursorImage) -> CustomCursorImage {
+    if !dot_on() {
+        return image;
+    }
     let color = accent(ctx);
     let scale = super::native_scale(ctx);
     let src = Arc::as_ptr(&image.rgba).cast::<u8>() as usize;
@@ -143,24 +182,54 @@ pub(crate) fn with_dot(ctx: &egui::Context, image: CustomCursorImage) -> CustomC
     dotted
 }
 
-/// Composite the dot onto straight-alpha RGBA, centred on the hotspot pixel.
+/// Straight-alpha RGBA with the mark composited `GAP` points from the hotspot, away from the
+/// glyph's ink centre (on the hotspot when that is the icon's middle), on a canvas grown to fit.
 fn dot(image: &CustomCursorImage, color: Color32, scale: f32) -> Option<CustomCursorImage> {
     if !scale.is_finite() || scale <= 0.0 {
         return None;
     }
     let [w, h] = [usize::from(image.size[0]), usize::from(image.size[1])];
-    let mut rgba = image.rgba.to_vec();
-    if rgba.len() != w.checked_mul(h)?.checked_mul(4)? {
+    let src = image.rgba.as_ref();
+    if src.len() != w.checked_mul(h)?.checked_mul(4)? {
         return None;
     }
-    let (cx, cy) = (f32::from(image.hotspot[0]) + 0.5, f32::from(image.hotspot[1]) + 0.5);
-    let reach = ((DOT_RADIUS + DOT_WHITE + DOT_DARK + 1.0) * scale).ceil() as i64;
+    let hot = vec2(f32::from(image.hotspot[0]) + 0.5, f32::from(image.hotspot[1]) + 0.5);
+    // The ink's centre: the mark goes on the far side of the point from it.
+    let (mut sum, mut sx, mut sy) = (0.0f32, 0.0f32, 0.0f32);
+    for (i, px) in src.chunks_exact(4).enumerate() {
+        let a = f32::from(px[3]) / 255.0;
+        sum += a;
+        sx += a * ((i % w) as f32 + 0.5);
+        sy += a * ((i / w) as f32 + 0.5);
+    }
+    let away = if sum > 0.0 { hot - vec2(sx / sum, sy / sum) } else { Vec2::ZERO };
+    let shift = if away.length() > 3.0 * scale { away.normalized() * GAP * scale } else { Vec2::ZERO };
+    let centre = hot + shift;
+    let reach = (RING_OUT + EDGE_WHITE + EDGE_DARK + 1.0) * scale;
+    // Grow the canvas so both the glyph and the mark fit; `ox`/`oy` move the glyph into it.
+    let ox = (reach - centre.x).ceil().max(0.0) as usize;
+    let oy = (reach - centre.y).ceil().max(0.0) as usize;
+    let nw = w.max((centre.x + reach).ceil().max(0.0) as usize) + ox;
+    let nh = h.max((centre.y + reach).ceil().max(0.0) as usize) + oy;
+    if nw > usize::from(super::MAX_SIDE) || nh > usize::from(super::MAX_SIDE) {
+        return None;
+    }
+    let mut rgba = vec![0u8; nw.checked_mul(nh)?.checked_mul(4)?];
+    for y in 0..h {
+        let from = y.checked_mul(w)?.checked_mul(4)?;
+        let to = (y + oy).checked_mul(nw)?.checked_add(ox)?.checked_mul(4)?;
+        rgba.get_mut(to..to + w * 4)?.copy_from_slice(src.get(from..from + w * 4)?);
+    }
+    // The hotspot pixel holds the mark's centre.
+    let hx = (centre.x + ox as f32).floor().clamp(0.0, (nw - 1) as f32);
+    let hy = (centre.y + oy as f32).floor().clamp(0.0, (nh - 1) as f32);
+    let (cx, cy) = (hx + 0.5, hy + 0.5);
     let over = |px: &mut [u8], c: [f32; 3], a: f32| {
-        let da = f32::from(px[3]) / 255.0;
-        let oa = a + da * (1.0 - a);
-        if oa <= 0.0 {
+        if a <= 0.0 {
             return;
         }
+        let da = f32::from(px[3]) / 255.0;
+        let oa = a + da * (1.0 - a);
         for i in 0..3 {
             let d = f32::from(px[i]) / 255.0;
             px[i] = (((c[i] * a + d * da * (1.0 - a)) / oa) * 255.0).round().clamp(0.0, 255.0) as u8;
@@ -168,18 +237,21 @@ fn dot(image: &CustomCursorImage, color: Color32, scale: f32) -> Option<CustomCu
         px[3] = (oa * 255.0).round().clamp(0.0, 255.0) as u8;
     };
     let accent = [f32::from(color.r()) / 255.0, f32::from(color.g()) / 255.0, f32::from(color.b()) / 255.0];
-    for y in (cy as i64 - reach).max(0)..(cy as i64 + reach + 1).min(h as i64) {
-        for x in (cx as i64 - reach).max(0)..(cx as i64 + reach + 1).min(w as i64) {
+    let r = reach.ceil() as i64;
+    for y in (cy as i64 - r).max(0)..(cy as i64 + r + 1).min(nh as i64) {
+        for x in (cx as i64 - r).max(0)..(cx as i64 + r + 1).min(nw as i64) {
             let d = vec2(x as f32 + 0.5 - cx, y as f32 + 0.5 - cy).length() / scale;
-            let cover = |r: f32| ((r - d) * scale + 0.5).clamp(0.0, 1.0);
-            let i = (y as usize * w + x as usize) * 4;
+            let disc = |r: f32| ((r - d) * scale + 0.5).clamp(0.0, 1.0);
+            let ring = |a: f32, b: f32| (disc(b) - disc(a)).max(0.0);
+            let i = (y as usize * nw + x as usize) * 4;
             let Some(px) = rgba.get_mut(i..i + 4) else { continue };
-            over(px, [0.0; 3], cover(DOT_RADIUS + DOT_WHITE + DOT_DARK) * OUTLINE_ALPHA);
-            over(px, [1.0; 3], cover(DOT_RADIUS + DOT_WHITE));
-            over(px, accent, cover(DOT_RADIUS));
+            let (e1, e2) = (EDGE_WHITE, EDGE_WHITE + EDGE_DARK);
+            over(px, [0.0; 3], ring(RING_IN - e2, RING_OUT + e2).max(disc(CORE + e2)) * OUTLINE_ALPHA);
+            over(px, [1.0; 3], ring(RING_IN - e1, RING_OUT + e1).max(disc(CORE + e1)));
+            over(px, accent, ring(RING_IN, RING_OUT).max(disc(CORE)));
         }
     }
-    Some(CustomCursorImage { rgba: Arc::from(rgba), size: image.size, hotspot: image.hotspot })
+    Some(CustomCursorImage { rgba: Arc::from(rgba), size: [nw as u16, nh as u16], hotspot: [hx as u16, hy as u16] })
 }
 
 #[derive(Clone, Default)]
@@ -204,7 +276,7 @@ fn cached(ctx: &egui::Context, spec: Spec, scale: f32) -> Option<CustomCursorIma
 }
 
 /// The icon as a cursor bitmap at `scale` pixels per point: white glyph, dark outline, hotspot
-/// on the icon's point (the dot is added by [`with_dot`]).
+/// on the icon's point (the click point mark is added by [`with_dot`]).
 pub(crate) fn rasterize(spec: Spec, scale: f32) -> Option<CustomCursorImage> {
     if !scale.is_finite() || scale <= 0.0 || scale > 16.0 {
         return None;
@@ -220,8 +292,8 @@ pub(crate) fn rasterize(spec: Spec, scale: f32) -> Option<CustomCursorImage> {
         return None;
     }
     let offset = scale.round().max(1.0) as usize;
-    // Room for the outline, and for the dot around a hotspot on the icon's edge.
-    let pad = ((DOT_RADIUS + DOT_WHITE + DOT_DARK + 1.0) * scale).ceil() as usize + offset;
+    // Room for the outline (the click point mark grows the bitmap itself, in [`with_dot`]).
+    let pad = scale.ceil() as usize + offset;
     let width = iw.checked_add(pad.checked_mul(2)?)?;
     let height = ih.checked_add(pad.checked_mul(2)?)?;
     if width > usize::from(super::MAX_SIDE) || height > usize::from(super::MAX_SIDE) {

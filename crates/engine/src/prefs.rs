@@ -870,6 +870,9 @@ pub struct Cursors {
     pub other: OtherCursor,
     /// Brush preview (HUD) colour.
     pub brush_preview_color: String,
+    /// fork: a ring with a dot just off each tool pointer's tip marks exactly where a click lands
+    /// (UPSTREAM.md › Tool icon cursors).
+    pub click_point_dot: bool,
 }
 
 impl Default for Cursors {
@@ -880,6 +883,7 @@ impl Default for Cursors {
             show_only_crosshair_while_painting: false,
             other: OtherCursor::Standard,
             brush_preview_color: "#ff0000".into(),
+            click_point_dot: true,
         }
     }
 }
