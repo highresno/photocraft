@@ -176,38 +176,14 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let m = if t.pro { 5i8 } else { 7i8 };
     let sections = super::hr_vector_toolbar::visible(app); // fork: Pixel / Vector, own tools per mode
     // Two columns when the header chevron asks for them; a column that doesn't fit scrolls.
-    let double = app.ui.panels.toolbar_double;
+    // fork: one column always, now that the header button that switched it is gone.
+    app.ui.panels.toolbar_double = false;
+    let double = false;
     let w = toolbar_width(t.pro, double);
     let side = app.ui.panels.toolbar_side.resolve();
     let panel = if side == ToolbarSide::Right { egui::Panel::right("toolbar") } else { egui::Panel::left("toolbar") };
     panel.resizable(false).exact_size(w).frame(egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin::symmetric(m, 8))).show(ui, |ui| {
-        // Toolbar width is a user preference, not a Pro-only feature. The two header buttons share
-        // the narrow toolbar column (14-point targets in every theme, including RTL layouts), so
-        // their tooltips carry the full names.
-        ui.allocate_ui_with_layout(vec2(bx, 14.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            let (cr, resp) = ui.allocate_exact_size(vec2(bx.min(14.0), 14.0), Sense::click());
-            let (shrink, grow) = if side == ToolbarSide::Right { ("chevrons-right", "chevrons-left") } else { ("chevrons-left", "chevrons-right") };
-            icons::paint(ui, cr, if double { shrink } else { grow }, 11.0, if resp.hovered() { t.text } else { t.text_faint });
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Toolbar")));
-            if resp.clicked() {
-                app.ui.panels.toolbar_double = !double;
-            }
-            let other = side.other();
-            let (dock_tip, dock_icon) = match other {
-                ToolbarSide::Right => (tl!("Move Toolbar to the Right"), "panel-right"),
-                _ => (tl!("Move Toolbar to the Left"), "panel-left"),
-            };
-            let (dr, dock) = ui.allocate_exact_size(vec2((bx - 16.0).max(14.0), 14.0), Sense::click());
-            icons::paint(ui, dr, dock_icon, 11.0, if dock.hovered() { t.text } else { t.text_faint });
-            dock.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, dock_tip));
-            if dock.on_hover_text(dock_tip).clicked() {
-                app.ui.panels.toolbar_side = other;
-                // Persist the side as a discrete change; the dock may not be drawn this frame.
-                crate::dock::persist_panels(app, ui.ctx());
-            }
-        });
-        ui.add_space(4.0);
+        // fork: no header row (two-column and move-to-other-side buttons); the colour chips come first (UPSTREAM.md › Toolbar colour chips on top).
         // Subtle violet wash at the bottom of the toolbar.
         let full = ui.max_rect();
         if !t.bevel && !t.pro && t.dark() {

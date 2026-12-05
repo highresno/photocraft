@@ -1449,7 +1449,9 @@ the same commit. Format:
 ### Toolbar colour chips on top (since 2026-12-05)
 - What: the colour chips (foreground/background, or fill/stroke) sit at the top of the toolbar,
   under its header, in both modes. The Quick Mask and Screen Mode buttons are gone from the
-  toolbar; Q, F and the Select / View menus still run them.
+  toolbar; Q, F and the Select / View menus still run them. Later the same day: the header row
+  (two-column and move-to-other-side buttons) is gone too, so the chips are at the very top; the
+  toolbar is always one column (`toolbar_double` forced off).
 - Why: Magnus wants the colours in the same place in both modes and found the two buttons
   unnecessary.
 - Files: `crates/ui-egui/src/panels/toolbar.rs` (`toolbar`: chips moved up, footer, the bottom
@@ -1502,6 +1504,15 @@ the same commit. Format:
   `crates/ui-egui/src/panels/hr_vector_panels.rs`.
 - On sync: nothing upstream to merge unless its align code moves; `hr_align` reuses
   `align_bounds`, `move_layers`, `with_links`, `top_level` from `layer_multi_cmds`.
+
+### Options bar without tool icon (since 2026-12-05)
+- What: the tool options bar no longer starts with the active tool's icon, its group chevron
+  menu and the right-click Reset Tool / Reset All Tools menu.
+- Why: Magnus never used them ("bloat").
+- Files: `crates/ui-egui/src/panels/options_bar.rs` (block removed), `panels/hr_tool_group_menu.rs`
+  (`chevron_and_menu` kept but unused).
+- On sync: drop upstream changes to that icon block; upstream tests that use the options bar's
+  tool icon fail here.
 
 ## Log
 
