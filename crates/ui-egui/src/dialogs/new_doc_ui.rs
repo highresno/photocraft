@@ -932,55 +932,55 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
     create
 }
 
-/// fork: the New Document presets ([`FORK_PRESETS`], Clipboard, Last used) as a row of cards on
-/// the Home screen. One click creates the document with the dialog's remembered settings.
+/// fork: the New Document dialog's contents on the Home screen: the preset cards and Preset
+/// Details (with Add), and Create under them. A card click fills the details, a double-click or
+/// Create makes the document. The fields live in egui memory while Home is shown.
 pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f32) {
     let t = Tokens::get(ui.ctx());
-    let units = app.session.prefs().units_and_rulers.clone();
-    // The clipboard the app already holds (reading the OS clipboard every frame is too slow).
-    let mut base = crate::state::UiState::new_document_fields();
-    if let Some(c) = app.session.clipboard.as_ref().filter(|c| !c.bounds.is_empty()) {
-        set_clipboard(&mut base, c.bounds.width(), c.bounds.height());
-    }
-    let cards = fork_cards(&base, &app.session.presets.recent_documents, &app.session.presets.documents);
-    let mut delete: Option<String> = None;
-    ui.label(RichText::new(tl!("NEW DOCUMENT")).size(11.0).color(t.text_faint));
-    ui.add_space(8.0);
-    const GAP: f32 = 16.0;
-    let card = vec2(((width - 3.0 * GAP) / 4.0).clamp(140.0, 240.0), 150.0);
-    let mut picked: Option<usize> = None;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(GAP, GAP);
-        for (i, c) in cards.iter().enumerate() {
-            let (r, resp) = ui.allocate_exact_size(card, Sense::click());
-            let (w, h, _) = c.size(&units);
-            let title = c.label();
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &title));
-            let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-            ui.painter().rect_filled(r, t.radius, if resp.hovered() { t.hover } else { t.field });
-            let mid = r.center().y;
-            page_icon(ui, Rect::from_center_size(pos2(r.center().x, mid - 28.0), vec2(40.0, 40.0)), w, h, &t);
-            let galley = card_title(ui.painter(), &title, card.x - 12.0, t.text);
-            ui.painter().galley(pos2(r.center().x, mid + 16.0 - galley.size().y / 2.0), galley, t.text);
-            let size = c.size_line(&units, &base);
-            ui.painter().text(pos2(r.center().x, mid + 42.0), Align2::CENTER_CENTER, &size, egui::FontId::proportional(11.0), t.text_faint);
-            if let Card::Saved(p) = c {
-                delete_menu(&resp, &p.name, &mut delete);
-            }
-            if resp.clicked() {
-                picked = Some(i);
-            }
+    let id = egui::Id::unique("fork-home-new-document");
+    let mut f = match ui.ctx().data(|d| d.get_temp::<Map<String, Value>>(id)) {
+        Some(f) => f,
+        None => {
+            let mut f = app.new_document_fields();
+            // Don't pull keyboard focus into the name field on Home.
+            f.insert("__focused".into(), json!(true));
+            f
         }
-    });
-    if let Some(name) = delete {
-        let _ = app.run("document.presets.delete", json!({"name": name}));
+    };
+    // Keep the Clipboard card in step with what the app holds (without reading the OS clipboard).
+    match app.session.clipboard.as_ref().filter(|c| !c.bounds.is_empty()) {
+        Some(c) => {
+            f.insert("__clipboard".into(), json!([c.bounds.width(), c.bounds.height()]));
+        }
+        None => {
+            f.remove("__clipboard");
+        }
     }
-    let Some(card) = picked.and_then(|i| cards.get(i)) else { return };
-    let mut f = app.new_document_fields();
-    match card {
-        Card::Builtin(p) => apply_preset(&mut f, p, &units),
-        Card::Recent(settings) => apply_settings(&mut f, settings),
-        Card::Saved(p) => apply_saved_preset(&mut f, p),
+    const BODY_W: f32 = 560.0 + 24.0 + 270.0;
+    let indent = ((width - BODY_W) / 2.0).max(0.0);
+    let mut create = false;
+    ui.horizontal(|ui| {
+        ui.add_space(indent);
+        ui.vertical(|ui| {
+            ui.set_width(BODY_W);
+            ui.label(RichText::new(tl!("NEW DOCUMENT")).size(11.0).color(t.text_faint));
+            ui.add_space(8.0);
+            create |= body(app, ui, &mut f);
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                ui.add_space(BODY_W - 120.0);
+                create |= widgets::primary_button(ui, tl!("Create"), 120.0).clicked();
+            });
+        });
+    });
+    // Custom background colour: the Color Picker belongs to the dialog, so continue there.
+    if f.contains_key("__pickColor") {
+        app.ui.open_dialog(crate::state::DialogKind::NewDocument, f.clone());
+        f.remove("__pickColor");
+    }
+    if !create {
+        ui.ctx().data_mut(|d| d.insert_temp(id, f));
+        return;
     }
     // As the dialog's Create does (`dialogs.rs`).
     let r = app.run("file.new", command_params(&f));
@@ -993,6 +993,10 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
         crate::remember_new_document(app, &f);
         let _ = app.run("document.recent.add", json!({"settings": document_settings(&f)}));
         app.ui.chrome.home = None;
+        // Start fresh (Last used, Clipboard) the next time Home shows.
+        ui.ctx().data_mut(|d| d.remove::<Map<String, Value>>(id));
+    } else {
+        ui.ctx().data_mut(|d| d.insert_temp(id, f));
     }
 }
 
