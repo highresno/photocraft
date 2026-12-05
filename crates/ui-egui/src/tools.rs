@@ -25,6 +25,7 @@ pub mod eyedropper_ui;
 pub mod frame_tool;
 pub mod gradient_ui;
 pub(crate) mod hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path tools
+pub mod hr_context_bar; // fork: UPSTREAM.md › Contextual task bar
 pub mod hr_brush_popup;
 pub mod hr_brush_wheel; // fork: UPSTREAM.md › Compact color picker
 pub(crate) mod hr_live_corners; // fork: UPSTREAM.md › Live corners on paths

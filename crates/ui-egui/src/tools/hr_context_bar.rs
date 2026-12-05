@@ -1,0 +1,392 @@
+//! fork: the contextual task bar for everything, not only the Crop tool (UPSTREAM.md › Contextual
+//! task bar). It reuses upstream's bar (`widgets::task_bar`: grip, ⋯ menu, place) and fills it
+//! with the next steps for what is being worked on: a selection, a layer mask, a path, a pixel,
+//! vector, type or smart object layer, or several layers.
+//!
+//! - It stands in one place (the bottom centre of the canvas until it is dragged), the same for
+//!   every situation, so it never jumps from object to object.
+//! - Each action is a menu command run through `menus::invoke`; an action whose command is not
+//!   enabled right now is left out, not greyed.
+//! - ⋯ › Bar actions turns each action of the current situation on or off (kept per situation in
+//!   `Panels::hr_task_bar_actions`), and Icons only drops the labels.
+//! - It steps aside while the pointer is pressed on the canvas (painting, dragging), and does not
+//!   show with the Crop tool (its own bar) or the Frame tool (its own bar), during a transform or
+//!   under a dialog.
+
+use photocraft_doc::LayerContent;
+use serde_json::json;
+
+use crate::PhotocraftApp;
+use crate::canvas::ViewXform;
+use crate::state::Tool;
+use crate::widgets::task_bar;
+
+/// What is being worked on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Situation {
+    Selection,
+    Mask,
+    Path,
+    Several,
+    Pixel,
+    Vector,
+    Type,
+    Smart,
+}
+
+impl Situation {
+    /// The key its Bar actions choices are kept under.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Selection => "selection",
+            Self::Mask => "mask",
+            Self::Path => "path",
+            Self::Several => "several",
+            Self::Pixel => "pixel",
+            Self::Vector => "vector",
+            Self::Type => "type",
+            Self::Smart => "smart",
+        }
+    }
+}
+
+/// One action: a button running `cmd`, or a dropdown of `menu` rows (label, command).
+struct Action {
+    key: &'static str,
+    label: &'static str,
+    icon: &'static str,
+    cmd: &'static str,
+    menu: &'static [(&'static str, &'static str)],
+    /// Shown until Bar actions turns it off; `false`: offered in Bar actions, off at first.
+    on: bool,
+    /// Drawn as its icon alone even with labels on.
+    icon_only: bool,
+}
+
+const fn btn(key: &'static str, label: &'static str, icon: &'static str, cmd: &'static str) -> Action {
+    Action { key, label, icon, cmd, menu: &[], on: true, icon_only: false }
+}
+const fn ico(key: &'static str, label: &'static str, icon: &'static str, cmd: &'static str) -> Action {
+    Action { key, label, icon, cmd, menu: &[], on: true, icon_only: true }
+}
+const fn drop(key: &'static str, label: &'static str, icon: &'static str, menu: &'static [(&'static str, &'static str)]) -> Action {
+    Action { key, label, icon, cmd: "", menu, on: true, icon_only: false }
+}
+const fn off(a: Action) -> Action {
+    Action { on: false, ..a }
+}
+
+const MODIFY: &[(&str, &str)] = &[
+    ("Feather…", "select.modify.feather"),
+    ("Expand…", "select.modify.expand"),
+    ("Contract…", "select.modify.contract"),
+    ("Smooth…", "select.modify.smooth"),
+    ("Border…", "select.modify.border"),
+];
+const ADJUST: &[(&str, &str)] = &[
+    ("Levels", "layer.newAdjustmentLayer.levels"),
+    ("Curves", "layer.newAdjustmentLayer.curves"),
+    ("Exposure", "layer.newAdjustmentLayer.exposure"),
+    ("Brightness/Contrast", "layer.newAdjustmentLayer.brightnessContrast"),
+    ("Hue/Saturation", "layer.newAdjustmentLayer.hueSaturation"),
+    ("Vibrance", "layer.newAdjustmentLayer.vibrance"),
+    ("Color Balance", "layer.newAdjustmentLayer.colorBalance"),
+    ("Black & White", "layer.newAdjustmentLayer.blackWhite"),
+    ("Photo Filter", "layer.newAdjustmentLayer.photoFilter"),
+    ("Gradient Map", "layer.newAdjustmentLayer.gradientMap"),
+];
+const COMBINE: &[(&str, &str)] = &[
+    ("Unite Shapes", "layer.combineShapes.unite"),
+    ("Subtract Front Shape", "layer.combineShapes.subtractFrontShape"),
+    ("Unite Shapes at Overlap", "layer.combineShapes.intersectShapeAreas"),
+    ("Subtract Shapes at Overlap", "layer.combineShapes.excludeOverlappingShapes"),
+];
+const ALIGN: &[(&str, &str)] = &[
+    ("Left Edges", "layer.align.leftEdges"),
+    ("Horizontal Centers", "layer.align.horizontalCenters"),
+    ("Right Edges", "layer.align.rightEdges"),
+    ("Top Edges", "layer.align.topEdges"),
+    ("Vertical Centers", "layer.align.verticalCenters"),
+    ("Bottom Edges", "layer.align.bottomEdges"),
+];
+const DISTRIBUTE: &[(&str, &str)] = &[
+    ("Horizontally", "layer.distribute.horizontally"),
+    ("Vertically", "layer.distribute.vertically"),
+    ("Left Edges", "layer.distribute.leftEdges"),
+    ("Horizontal Centers", "layer.distribute.horizontalCenters"),
+    ("Top Edges", "layer.distribute.topEdges"),
+    ("Vertical Centers", "layer.distribute.verticalCenters"),
+];
+
+/// The Direct Selection tool's command, for Edit Anchors.
+const EDIT_ANCHORS: &str = "tools.select.directSelection";
+
+const SELECTION: &[Action] = &[
+    btn("fill", "Fill", "paint-bucket", "edit.fill"),
+    btn("contentAware", "Content-Aware Fill", "wand-sparkles", "edit.contentAwareFill"),
+    drop("modify", "Modify", "sliders-horizontal", MODIFY),
+    ico("invert", "Invert Selection", "arrow-left-right", "select.inverse"),
+    btn("mask", "Mask", "layer-mask", "layer.layerMask.revealSelection"),
+    ico("viaCopy", "Layer via Copy", "copy", "layer.new.layerViaCopy"),
+    btn("selectAndMask", "Select and Mask", "lasso-select", "select.selectAndMask"),
+    ico("deselect", "Deselect", "x", "select.deselect"),
+    off(ico("viaCut", "Layer via Cut", "scissors", "layer.new.layerViaCut")),
+    off(ico("stroke", "Stroke…", "circle-dashed", "edit.stroke")),
+];
+const MASK: &[Action] = &[
+    ico("invert", "Invert Mask", "arrow-left-right", "image.adjustments.invert"),
+    btn("selectAndMask", "Select and Mask", "lasso-select", "select.selectAndMask"),
+    ico("enabled", "Disable or Enable Mask", "eye-off", "layer.layerMask.enabled"),
+    ico("apply", "Apply Mask", "check", "layer.layerMask.apply"),
+    ico("delete", "Delete Mask", "trash", "layer.layerMask.delete"),
+];
+const PATH: &[Action] = &[
+    ico("corner", "Make Corner", "convert-point", crate::hr_anchor_edit::MAKE_CORNER),
+    ico("smooth", "Make Smooth", "spline", crate::hr_anchor_edit::MAKE_SMOOTH),
+    btn("toShape", "Path to Shape", "vector-shape", "path.toShape"),
+    btn("toSelection", "Make Selection", "lasso", "path.toSelection"),
+    ico("transform", "Free Transform Path", "scale", "path.transform"),
+    drop("combine", "Combine", "path-op-combine", COMBINE),
+    off(ico("fillPath", "Fill Path…", "paint-bucket", "path.fill")),
+    off(ico("strokePath", "Stroke Path…", "circle-dashed", "path.stroke")),
+    off(ico("vectorMask", "Create Vector Mask", "layer-mask", "layer.vectorMask.fromPath")),
+];
+const SEVERAL: &[Action] = &[
+    drop("align", "Align", "align-edge-left", ALIGN),
+    drop("distribute", "Distribute", "distribute-horizontal", DISTRIBUTE),
+    btn("group", "Group", "folder-plus", "layer.groupLayers"),
+    ico("merge", "Merge Layers", "layers", "layer.mergeLayers"),
+    ico("smart", "Convert to Smart Object", "square-dashed", "layer.smartObjects.convertToSmartObject"),
+    off(ico("link", "Link Layers", "link", "layer.linkLayers")),
+];
+const PIXEL: &[Action] = &[
+    btn("subject", "Select Subject", "scan", "select.subject"),
+    btn("removeBackground", "Remove Background", "eraser-background", "layer.removeBackground"),
+    drop("adjust", "Adjustment Layer", "adjustment-layer", ADJUST),
+    ico("addMask", "Add Mask", "layer-mask", "layer.layerMask.revealAll"),
+    ico("transform", "Free Transform", "scale", "edit.freeTransform"),
+    off(ico("duplicate", "Duplicate Layer…", "copy", "layer.duplicate")),
+    off(ico("smart", "Convert to Smart Object", "square-dashed", "layer.smartObjects.convertToSmartObject")),
+];
+const VECTOR: &[Action] = &[
+    btn("editAnchors", "Edit Anchors", "direct-select", EDIT_ANCHORS),
+    drop("combine", "Combine", "path-op-combine", COMBINE),
+    ico("toPath", "Shape to Path", "pen-tool", crate::hr_anchor_edit::SHAPE_TO_PATH),
+    ico("transform", "Free Transform", "scale", "edit.freeTransform"),
+    ico("duplicate", "Duplicate Layer…", "copy", "layer.duplicate"),
+    off(ico("rasterize", "Rasterize", "grid-3x3", "layer.rasterize.layer")),
+    off(ico("addMask", "Add Mask", "layer-mask", "layer.layerMask.revealAll")),
+];
+const TYPE: &[Action] = &[
+    btn("warp", "Warp Text", "font-variable", "type.warpText"),
+    btn("toShape", "Convert to Shape", "vector-shape", "type.convertToShape"),
+    ico("transform", "Free Transform", "scale", "edit.freeTransform"),
+    ico("duplicate", "Duplicate Layer…", "copy", "layer.duplicate"),
+    off(ico("rasterize", "Rasterize Type", "grid-3x3", "type.rasterizeTypeLayer")),
+];
+const SMART: &[Action] = &[
+    btn("edit", "Edit Contents", "maximize-2", "layer.smartObjects.editContents"),
+    ico("replace", "Replace Contents…", "image", "layer.smartObjects.replaceContents"),
+    ico("toLayers", "Convert to Layers", "layers", "layer.smartObjects.convertToLayers"),
+    ico("transform", "Free Transform", "scale", "edit.freeTransform"),
+    off(ico("rasterize", "Rasterize", "grid-3x3", "layer.smartObjects.rasterize")),
+];
+
+fn actions(s: Situation) -> &'static [Action] {
+    match s {
+        Situation::Selection => SELECTION,
+        Situation::Mask => MASK,
+        Situation::Path => PATH,
+        Situation::Several => SEVERAL,
+        Situation::Pixel => PIXEL,
+        Situation::Vector => VECTOR,
+        Situation::Type => TYPE,
+        Situation::Smart => SMART,
+    }
+}
+
+/// What is being worked on now, or `None` where this bar shows nothing.
+pub fn situation(app: &PhotocraftApp) -> Option<Situation> {
+    let st = app.session.active()?;
+    if st.doc.selection.is_some() {
+        return Some(Situation::Selection);
+    }
+    if matches!(app.ui.tool, Tool::Pen | Tool::FreeformPen | Tool::CurvaturePen | Tool::PathSelection | Tool::DirectSelection) {
+        return Some(Situation::Path);
+    }
+    if st.selected_layers().len() > 1 {
+        return Some(Situation::Several);
+    }
+    let layer = st.doc.layer(st.active_layer?)?;
+    if app.session.tools.mask_targeted && layer.mask.is_some() {
+        return Some(Situation::Mask);
+    }
+    Some(match &layer.content {
+        LayerContent::Raster(_) => Situation::Pixel,
+        LayerContent::Shape(_) => Situation::Vector,
+        LayerContent::Group(_) if photocraft_engine::hr_vector_layer::is_vector_layer(layer) => Situation::Vector,
+        LayerContent::Text(_) => Situation::Type,
+        LayerContent::Smart(_) => Situation::Smart,
+        _ => return None,
+    })
+}
+
+/// Whether the bar may show at all now (before looking at the situation).
+fn wanted(app: &PhotocraftApp) -> bool {
+    app.ui.panels.context_task_bar
+        && app.ui.dialogs.is_empty()
+        && app.ui.transform.is_none()
+        && !matches!(app.ui.tool, Tool::Crop | Tool::Frame)
+        && app.session.active().is_some()
+}
+
+/// Whether `a` shows: its default, or what Bar actions set for it in this situation.
+fn shown(app: &PhotocraftApp, s: Situation, a: &Action) -> bool {
+    app.ui.panels.hr_task_bar_actions.get(s.key()).and_then(|m| m.get(a.key)).copied().unwrap_or(a.on)
+}
+
+/// Whether `a` can run now: its command, or any of its dropdown's rows, is enabled.
+fn enabled(app: &PhotocraftApp, a: &Action) -> bool {
+    if a.cmd == EDIT_ANCHORS {
+        return true;
+    }
+    if a.menu.is_empty() { crate::menus::is_enabled(app, a.cmd) } else { a.menu.iter().any(|(_, c)| crate::menus::is_enabled(app, c)) }
+}
+
+/// The id the last drawn bar's rect is kept under, to tell a press on it from one on the canvas.
+fn rect_id() -> egui::Id {
+    egui::Id::unique("hr-context-bar-rect")
+}
+
+/// Draws the bar on the active document's tile (the canvas's overlay pass calls it).
+pub fn draw(app: &mut PhotocraftApp, ui: &mut egui::Ui, xf: &ViewXform) {
+    if !wanted(app) {
+        return;
+    }
+    let Some(sit) = situation(app) else { return };
+    let ctx = ui.ctx().clone();
+    // Step aside while the pointer is pressed on the canvas (painting, dragging, marquee).
+    let last: Option<egui::Rect> = ctx.data(|d| d.get_temp(rect_id()));
+    let working = ctx
+        .input(|i| i.pointer.any_down() && i.pointer.press_origin().is_some_and(|p| xf.rect.contains(p) && !last.is_some_and(|r| r.expand(4.0).contains(p))));
+    if working {
+        return;
+    }
+    let list: Vec<&'static Action> = actions(sit).iter().filter(|a| shown(app, sit, a) && enabled(app, a)).collect();
+    let icons_only = app.ui.panels.hr_task_bar_icons_only;
+    let mut rows = vec![task_bar::HrRow { key: "iconsOnly".into(), label: tl!("Icons only").into(), checked: Some(icons_only), in_actions: false }];
+    for a in actions(sit) {
+        rows.push(task_bar::HrRow { key: format!("action:{}", a.key), label: a.label.to_owned(), checked: Some(shown(app, sit, a)), in_actions: true });
+    }
+    rows.push(task_bar::HrRow { key: "resetActions".into(), label: tl!("Reset bar actions").into(), checked: None, in_actions: false });
+
+    let mut run: Option<&'static str> = None;
+    let mut place = app.ui.panels.task_bar;
+    let shown_bar = task_bar::show(&ctx, &mut place, xf.rect, xf.rect, |ui, more| {
+        more.hr_rows = rows;
+        for a in &list {
+            if a.menu.is_empty() {
+                if button(ui, a, icons_only).clicked() {
+                    run = Some(a.cmd);
+                }
+            } else {
+                let r = button(ui, a, icons_only);
+                egui::Popup::menu(&r).show(|ui| {
+                    ui.set_min_width(170.0);
+                    for (label, cmd) in a.menu {
+                        if ui.add_enabled(crate::menus::is_enabled(app, cmd), egui::Button::new(*label)).clicked() {
+                            run = Some(cmd);
+                            ui.close();
+                        }
+                    }
+                });
+            }
+        }
+        more.show(ui);
+    });
+    app.ui.panels.task_bar = place;
+    let Some(shown_bar) = shown_bar else { return };
+    ctx.data_mut(|d| d.insert_temp(rect_id(), shown_bar.rect));
+    if shown_bar.hide {
+        app.ui.panels.context_task_bar = false;
+        return;
+    }
+    let r = shown_bar.rect;
+    app.ui.task_bar_shown = Some([r.min.x, r.min.y, r.max.x, r.max.y]);
+    if let Some(key) = shown_bar.hr_picked {
+        pick(app, sit, &key);
+    }
+    if let Some(cmd) = run {
+        let res = crate::menus::invoke(app, &ctx, cmd, json!({}));
+        if let Err(e) = res {
+            app.ui.status = e;
+            app.ui.status_error = true;
+        }
+    }
+}
+
+/// A ⋯ menu row of ours was picked.
+fn pick(app: &mut PhotocraftApp, sit: Situation, key: &str) {
+    let p = &mut app.ui.panels;
+    if key == "iconsOnly" {
+        p.hr_task_bar_icons_only = !p.hr_task_bar_icons_only;
+    } else if key == "resetActions" {
+        p.hr_task_bar_actions.remove(sit.key());
+    } else if let Some(k) = key.strip_prefix("action:")
+        && let Some(a) = actions(sit).iter().find(|a| a.key == k)
+    {
+        let now = p.hr_task_bar_actions.get(sit.key()).and_then(|m| m.get(a.key)).copied().unwrap_or(a.on);
+        let m = p.hr_task_bar_actions.entry(sit.key().to_owned()).or_default();
+        if !now == a.on {
+            m.remove(a.key);
+        } else {
+            m.insert(a.key.to_owned(), !now);
+        }
+        if m.is_empty() {
+            p.hr_task_bar_actions.remove(sit.key());
+        }
+    }
+}
+
+/// One action's button: icon and label, or the icon alone (with its label as tooltip); a dropdown
+/// gets a chevron.
+fn button(ui: &mut egui::Ui, a: &Action, icons_only: bool) -> egui::Response {
+    let t = crate::theme::Tokens::get(ui.ctx());
+    if (icons_only || a.icon_only) && a.menu.is_empty() {
+        return crate::icons::button_with_icon_size_tip(ui, a.icon, task_bar::BUTTON, 16.0, false, tl_dyn(a.label), true);
+    }
+    let mut atoms = egui::Atoms::default();
+    atoms.push_right(crate::icons::image(a.icon, 16.0, t.icon));
+    if !icons_only {
+        atoms.push_right(tl_dyn(a.label).to_owned());
+    }
+    if !a.menu.is_empty() {
+        atoms.push_right(crate::icons::image("chevron-down", 12.0, t.icon));
+    }
+    let r = ui.add(egui::Button::new(atoms).min_size(egui::vec2(0.0, task_bar::BUTTON)));
+    if icons_only { r.on_hover_text(tl_dyn(a.label)) } else { r }
+}
+
+/// The label in the UI language (English is the key).
+fn tl_dyn(s: &'static str) -> &'static str {
+    crate::i18n::t(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn action_keys_are_unique_per_situation() {
+        for s in
+            [Situation::Selection, Situation::Mask, Situation::Path, Situation::Several, Situation::Pixel, Situation::Vector, Situation::Type, Situation::Smart]
+        {
+            let keys: Vec<_> = actions(s).iter().map(|a| a.key).collect();
+            let mut sorted = keys.clone();
+            sorted.sort_unstable();
+            sorted.dedup();
+            assert_eq!(sorted.len(), keys.len(), "{s:?}: {keys:?}");
+            assert!(actions(s).iter().all(|a| a.cmd.is_empty() != a.menu.is_empty()), "{s:?}: a button or a dropdown");
+        }
+    }
+}

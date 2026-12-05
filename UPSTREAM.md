@@ -63,6 +63,28 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Contextual task bar (since 2026-12-05)
+- What: the floating Contextual Task Bar shows for much more than the Crop tool: a selection, a
+  layer mask, path editing (pen and path tools), several layers, and pixel, vector, type and smart
+  object layers, each with its own few next steps (menu commands; ones that can't run now are
+  left out, not greyed). It always stands in one place: the bottom centre of the canvas until it
+  is dragged by its grip, then where it was dropped, for every situation (no following the
+  object, no Pin). ⋯ has Icons only, Bar actions (turn each action of this situation on or off,
+  kept per situation) and Reset bar actions. It steps aside while the pointer is pressed on the
+  canvas. The Crop tool keeps its own contents in the same bar and place; the Frame tool keeps
+  its own bar.
+- Why: Magnus wants a best-in-class context-aware bar he can place where he likes, and found a
+  bar that jumps from object to object distracting. He did not want a "suggested next step"
+  button. Prototype: https://claude.ai/artifact/Pkrs5SJfgDqU76tX5DEYri
+- Files: `ui-egui/src/tools/hr_context_bar.rs` (new: situations, actions, drawing),
+  `tools.rs` (module), `canvas.rs` (draw call after the Crop bar), `widgets/task_bar.rs`
+  (`position` home instead of following the anchor, no Pin row, `MoreMenu::hr_rows` extra menu
+  rows, `Shown::hr_picked`, unit test), `state.rs` (`Panels::hr_task_bar_icons_only`,
+  `hr_task_bar_actions`), `control/inspect.rs` (reports this bar too),
+  `tests/it/crop_task_bar.rs` (three follow/pin tests ignored). All `// fork:`.
+- On sync: if upstream adds contexts to its bar (#2815, #2708…), move their contents into
+  `hr_context_bar` situations; keep `position` ignoring the anchor and the Pin row out.
+
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"
   prompt (Undo brings them back). After a click in the Layers panel, Delete or Backspace deletes
