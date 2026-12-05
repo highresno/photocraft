@@ -63,6 +63,25 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Swatch Picker tool (since 2026-12-05)
+- What: a new tool in the Eyedropper group (key I, own row in Keyboard Shortcuts). Each click
+  on the canvas samples the colour like the Eyedropper (same Sample Size and Sample settings)
+  and opens a small "New Swatch" dialog: Name (the hex to start with) and Folder (the Swatches
+  groups, plus "New Folder…" with a name field). The last folder is remembered
+  (`hr_swatch_folder` in tool options), so Enter alone adds the next colour to the same set.
+  OK runs `swatches.add`, which creates a missing folder. Icon: Hugeicons "swatch"; pointer:
+  the standard arrow with icon box.
+- Why: Magnus builds swatch sets straight from images and wants it fast: click, Enter, click.
+- Files: `ui-egui/src/dialogs/hr_swatch_pick.rs` (new), `state/tool.rs` (`Tool::SwatchPicker`,
+  label, key), `state/tool_options.rs`, `panels/toolbar.rs`, `icons.rs`, `icon_data.rs`,
+  `icon_huge.rs`, `assets/icons/swatch-picker.svg`, `assets/icons/hugeicons/swatch.svg`,
+  `scripts/fork/hugeicons.py` (RENAME), `canvas/tool_input.rs`,
+  `canvas/tool_cursor/hr_icon.rs`, `dialogs.rs` (body, route, confirm, module), `lib.rs`,
+  `engine/src/shell_commands.rs` (`tools.select.swatchPicker`), plus `Tool::SwatchPicker` arms
+  in exhaustive matches (search `SwatchPicker`).
+- On sync: new upstream exhaustive `match tool` blocks need a `Tool::SwatchPicker` arm (usually
+  next to `Tool::ColorSampler`). Keep `Tool::ALL` and `shell_commands::TOOLS` in the same order.
+
 ### Math in every number field (since 2026-12-05)
 - What: every number field takes arithmetic (`+ - * / ^`, brackets, units), and an unfinished
   entry reads as what was typed so far (`1024-` is 1024, `(2+3` is 5) instead of an error. The

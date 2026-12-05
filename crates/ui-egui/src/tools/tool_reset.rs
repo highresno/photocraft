@@ -269,6 +269,7 @@ pub fn option_keys(tool: Tool) -> &'static [&'static str] {
         }
         Tool::MixerBrush => reset!(mixer_combination),
         Tool::ColorSampler
+        | Tool::SwatchPicker // fork
         | Tool::Ruler
         | Tool::Note
         | Tool::Count

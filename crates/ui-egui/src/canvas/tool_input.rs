@@ -516,6 +516,14 @@ pub(super) fn tool_event_with_view(app: &mut PhotocraftApp, ev: ToolEvent, mods:
     if handle_eyedropper_event(app, tool, ev, mods) {
         return;
     }
+    // fork: the Swatch Picker samples like the Eyedropper and asks for the swatch's name and folder.
+    if tool == Tool::SwatchPicker {
+        if let ToolEvent::Down { x, y, .. } = ev {
+            let rgb = super::cursors::eyedropper_color(app, x, y);
+            crate::hr_swatch_pick::open(app, rgb);
+        }
+        return;
+    }
     // A locked layer (the Background without a selection, say): no drag, and Photoshop's message
     // once the pointer moves (a click says nothing). ⌘ with a selection tool here (#896); the Move
     // tool below, once Auto-Select has picked the layer.

@@ -156,6 +156,7 @@ pub static HUGE: &[(&str, &[u8])] = &[
     ("star-filled", include_bytes!("../../../assets/icons/hugeicons/star-filled.svg")),
     ("sun", include_bytes!("../../../assets/icons/hugeicons/sun-01.svg")),
     ("swatch-book", include_bytes!("../../../assets/icons/hugeicons/swatch-book.svg")),
+    ("swatch-picker", include_bytes!("../../../assets/icons/hugeicons/swatch.svg")),
     ("symmetry-horizontal", include_bytes!("../../../assets/icons/hugeicons/flip-horizontal.svg")),
     ("symmetry-vertical", include_bytes!("../../../assets/icons/hugeicons/flip-vertical.svg")),
     ("table", include_bytes!("../../../assets/icons/hugeicons/table.svg")),

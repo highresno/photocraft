@@ -1,6 +1,8 @@
 //! Icons embedded and tinted at runtime; sources and licences are listed in `ATTRIBUTION.md`.
 
 pub static ICONS: &[(&str, &[u8])] = &[
+    // fork: Swatch Picker tool (UPSTREAM.md › Swatch Picker tool).
+    ("swatch-picker", include_bytes!("../../../assets/icons/swatch-picker.svg")),
     // fork: adjustment layer icons (UPSTREAM.md › Effect layers).
     ("chart-no-axes-column", include_bytes!("../../../assets/icons/chart-no-axes-column.svg")),
     ("chart-spline", include_bytes!("../../../assets/icons/chart-spline.svg")),

@@ -309,6 +309,9 @@ pub struct ToolOptions {
     /// Eyedropper › Show Sampling Ring.
     #[serde(default = "yes")]
     pub eyedropper_ring: bool,
+    /// fork: Swatch Picker › the Swatches folder its last swatch went to, chosen again next time
+    /// (UPSTREAM.md › Swatch Picker tool). Empty: the first folder.
+    pub hr_swatch_folder: String,
     /// Art History Brush: dab layout, Area (0–100), Tolerance (0–100).
     #[serde(default = "default_art_history_style")]
     pub art_history_style: String,
@@ -585,6 +588,7 @@ impl Default for ToolOptions {
             eyedropper_size: 1,
             eyedropper_sample: default_eyedropper_sample(),
             eyedropper_ring: true,
+            hr_swatch_folder: String::new(), // fork
             art_history_style: default_art_history_style(),
             art_history_area: 50.0,
             art_history_tolerance: 0.0,

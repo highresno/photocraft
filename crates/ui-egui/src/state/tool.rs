@@ -19,6 +19,9 @@ pub enum Tool {
     PerspectiveCrop,
     Eyedropper,
     ColorSampler,
+    /// fork: samples a colour like the Eyedropper and asks for a swatch name and folder
+    /// (UPSTREAM.md › Swatch Picker tool).
+    SwatchPicker,
     Ruler,
     Note,
     Count,
@@ -81,7 +84,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 69] = [
+    pub const ALL: [Tool; 70] = [
         Tool::Move,
         Tool::Artboard,
         Tool::RectMarquee,
@@ -96,6 +99,7 @@ impl Tool {
         Tool::PerspectiveCrop,
         Tool::Eyedropper,
         Tool::ColorSampler,
+        Tool::SwatchPicker, // fork
         Tool::Ruler,
         Tool::Note,
         Tool::Count,
@@ -170,6 +174,7 @@ impl Tool {
             Tool::MagicEraser => "Magic Eraser Tool",
             Tool::Eyedropper => "Eyedropper Tool",
             Tool::ColorSampler => "Color Sampler Tool",
+            Tool::SwatchPicker => "Swatch Picker Tool", // fork
             Tool::Ruler => "Ruler Tool",
             Tool::Note => "Note Tool",
             Tool::Count => "Count Tool",
@@ -270,7 +275,7 @@ impl Tool {
             Tool::RectMarquee | Tool::EllipseMarquee => 'M',
             Tool::Brush | Tool::Pencil | Tool::MixerBrush | Tool::ColorReplacement => 'B',
             Tool::Eraser | Tool::BackgroundEraser | Tool::MagicEraser => 'E',
-            Tool::Eyedropper | Tool::ColorSampler | Tool::Ruler | Tool::Note | Tool::Count => 'I',
+            Tool::Eyedropper | Tool::ColorSampler | Tool::SwatchPicker | Tool::Ruler | Tool::Note | Tool::Count => 'I', // fork: + Swatch Picker
             Tool::Lasso | Tool::PolygonLasso | Tool::MagneticLasso => 'L',
             Tool::MagicWand => 'W',
             Tool::Crop | Tool::PerspectiveCrop | Tool::Slice | Tool::SliceSelect => 'C',

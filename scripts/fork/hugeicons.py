@@ -43,6 +43,7 @@ RENAME = {
     'sampler': 'crosshair', 'slice-knife': 'slice', 'slice-select': None, 'spirit-level': None,
     'star-filled': 'star*', 'text-cursor': 'input-cursor-text', 'text-warp': None, 'threshold': None,
     'type-mask': 'type-outline', 'type-mask-vertical': None, 'vector-shape': 'shapes-01',
+    'swatch-picker': 'swatch',  # fork tool: Swatch Picker
     'moon': 'moon-02', 'house': 'home-01', 'lock': 'square-lock-02', 'lock-open': 'square-unlock-02',
 }
 

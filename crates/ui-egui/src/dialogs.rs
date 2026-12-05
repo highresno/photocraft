@@ -315,6 +315,7 @@ fn command_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: 
         _ if crate::pattern_fill_ui::owns(fields) => crate::pattern_fill_ui::body(app, ui, fields),
         _ if crate::stroke_ui::owns(fields) => crate::stroke_ui::body(ui, fields),
         _ if crate::new_group_ui::owns(fields) => crate::new_group_ui::body(ui, fields),
+        _ if crate::hr_swatch_pick::owns(fields) => crate::hr_swatch_pick::body(app, ui, fields), // fork
         _ if crate::snapshot_dialog::owns(fields) => crate::snapshot_dialog::body(ui, fields),
         _ if crate::channel_options_ui::owns(fields) => crate::channel_options_ui::body(ui, fields),
         _ if crate::channel_options_ui::owns_new_spot(fields) => crate::channel_options_ui::new_spot_body(ui, fields),
@@ -924,6 +925,7 @@ const ROUTES: &[fn(&Fields) -> bool] = &[
     crate::actions::playback::owns,
     crate::new_layer_ui::owns,
     crate::new_group_ui::owns,
+    crate::hr_swatch_pick::owns, // fork
     crate::mask_trash_prompt::owns,
     crate::rasterize_prompt::owns,
     crate::duplicate_layer_ui::owns,
@@ -1132,6 +1134,7 @@ fn confirm_command(app: &mut PhotocraftApp, d: Dialog) -> Result<Value, String> 
         _ if crate::pattern_fill_ui::owns(&d.fields) => crate::pattern_fill_ui::confirm(app, &d.fields),
         _ if crate::stroke_ui::owns(&d.fields) => crate::stroke_ui::confirm(app, &d.fields),
         _ if crate::new_group_ui::owns(&d.fields) => crate::new_group_ui::confirm(app, &d.fields),
+        _ if crate::hr_swatch_pick::owns(&d.fields) => crate::hr_swatch_pick::confirm(app, &d.fields), // fork
         _ if crate::snapshot_dialog::owns(&d.fields) => crate::snapshot_dialog::confirm(app, &d.fields),
         _ if crate::channel_options_ui::owns(&d.fields) => crate::channel_options_ui::confirm(app, &d.fields),
         _ if crate::channel_options_ui::owns_new_spot(&d.fields) => crate::channel_options_ui::confirm_new_spot(app, &d.fields),
@@ -1330,6 +1333,8 @@ pub mod gallery_ui;
 pub(crate) mod guide_edit;
 pub mod guide_layout_ui;
 pub mod history_options_ui;
+pub mod hr_palette; // fork: UPSTREAM.md › Command search with favorites
+pub mod hr_swatch_pick; // fork: UPSTREAM.md › Swatch Picker tool
 pub mod jpeg_options_ui;
 #[cfg(test)]
 mod label_column_tests;
@@ -1345,7 +1350,6 @@ pub mod new_guide_ui;
 pub mod new_layer_ui;
 pub mod open_prompt;
 pub mod palette;
-pub mod hr_palette; // fork: UPSTREAM.md › Command search with favorites
 pub(crate) mod pattern_fill_ui;
 pub mod preset_group_prompt;
 pub mod rasterize_prompt;

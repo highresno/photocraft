@@ -83,6 +83,7 @@ pub(crate) fn has_box(tool: Tool) -> bool {
             | Tool::MagicEraser
             | Tool::Gradient
             | Tool::Note
+            | Tool::SwatchPicker
     ) || is_pen(tool)
 }
 
