@@ -1408,7 +1408,8 @@ the same commit. Format:
   field cycles HEX, RGB, HSL and OKLCH with Copy; the Swatches panel's open folder as tiles (same
   open folder as the panel; Alt-click sets the background; + adds to that folder); Cancel / OK.
   A small HSB wheel sits beside the brush picker (right-click with a painting tool) and edits the
-  foreground live.
+  foreground live. Opened from the brush picker's FG/BG chips, the picker lies centred over where
+  the brush picker was (`__hrOverBrush`, `hr_brush_popup::picker_rect_id`).
 - Why: Magnus picked it from the color picker comparison (artifact "Color picker options") and
   wants one picker everywhere, changed in one place; he then asked for it narrower, without the
   title, with S/B tracks instead of Wheel/Sliders tabs, closing on an outside click, no automatic

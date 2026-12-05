@@ -562,6 +562,7 @@ pub fn show_picker(app: &mut PhotocraftApp, ctx: &egui::Context) {
     });
     if app.ui.tool != Tool::BackgroundEraser {
         crate::hr_brush_wheel::show(app, ctx, area.response.rect); // fork: wheel beside the picker
+        ctx.data_mut(|d| d.insert_temp(crate::hr_brush_popup::picker_rect_id(), area.response.rect)); // fork: picker over it
     }
     ctx.data_mut(|d| d.insert_temp(opened_id, opened.clone()));
     if escape {

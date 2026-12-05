@@ -244,6 +244,19 @@ pub fn active_row(ui: &mut egui::Ui, b: &photocraft_engine::BrushSettings, prese
     }
 }
 
+/// fork: the Color Picker opened from the brush picker's chips lies centred over where the brush
+/// picker was (UPSTREAM.md › Compact color picker; `dialogs.rs` reads `__hrOverBrush`).
+fn over_picker(app: &mut crate::PhotocraftApp, dialog: u64) {
+    if let Some(d) = app.ui.dialog_mut(dialog) {
+        d.fields.insert("__hrOverBrush".into(), serde_json::json!(true));
+    }
+}
+
+/// The brush picker's rect on screen, kept each frame it shows (for [`over_picker`]).
+pub fn picker_rect_id() -> egui::Id {
+    egui::Id::unique("hr-brush-picker-rect")
+}
+
 /// Run a Colors row pick. Opening the Color Picker closes the brush picker, as any other dialog
 /// it opens does.
 pub fn apply(app: &mut crate::PhotocraftApp, pick: ColorPick) {
@@ -255,11 +268,13 @@ pub fn apply(app: &mut crate::PhotocraftApp, pick: ColorPick) {
     match pick {
         ColorPick::Foreground => {
             crate::brush_picker::close(&mut app.ui);
-            crate::color_picker_ui::open(app, "foreground");
+            let id = crate::color_picker_ui::open(app, "foreground");
+            over_picker(app, id);
         }
         ColorPick::Background => {
             crate::brush_picker::close(&mut app.ui);
-            crate::color_picker_ui::open(app, "background");
+            let id = crate::color_picker_ui::open(app, "background");
+            over_picker(app, id);
         }
         ColorPick::Swap => swap(app, "tools.swapColors"),
         ColorPick::Defaults => swap(app, "tools.defaultColors"),
