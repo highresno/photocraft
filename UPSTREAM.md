@@ -85,6 +85,24 @@ the same commit. Format:
 - On sync: if upstream adds contexts to its bar (#2815, #2708…), move their contents into
   `hr_context_bar` situations; keep `position` ignoring the anchor and the Pin row out.
 
+### Live Effects (since 2026-12-05)
+- What: Layer Styles are called Effects (Layer › Effects, Copy/Paste/Clear Effects, dialog title).
+  Effects are added one at a time: the Layers footer fx button, a plus on a layer's "Effects" row
+  and Layer › Effects › <effect>… each add a NEW instance and open a small one-effect editor (only
+  that effect's page, Preview, Cancel, OK; `layer_style::open_single`, field `single`). Double-click
+  an effect's row edits just that one; double-click "Effects" opens the full dialog. Every kind can
+  be added several times; kinds Photoshop takes once keep their extra copies in PSD under Photo's
+  own `photoMulti<key>` list inside `lfx2` (Photoshop shows the first).
+- Why: Magnus wants live, non-destructive effects he adds one by one (several Bevels allowed),
+  listed under the layer, and later blur/noise etc. as live effects without Smart Objects, ending
+  with free (After Effects-style) order. Plan + prototype: project memory `live-effects-plan`.
+- Files: `crates/ui-egui/src/dialogs/layer_style.rs` (`multi`, `Single`, `open_single`,
+  `add_effect_menu`, `single_body`), `dialogs.rs` (title, size), `panels/layers.rs` (fx menu),
+  `panels/layer_drag.rs` (row double-click, plus), `menus/invoke.rs`, `menu_catalog.rs`,
+  `panels/layer_menu_ui.rs`, `crates/io/src/effects_map.rs` (`PHOTO_MULTI`). All `// fork:`.
+- On sync: keep the labels and the one-effect editor; if upstream reworks the Layer Style dialog,
+  re-attach `single_body`. Command ids (`layer.layerStyle.*`) are unchanged.
+
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"
   prompt (Undo brings them back). After a click in the Layers panel, Delete or Backspace deletes

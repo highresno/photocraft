@@ -387,8 +387,30 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
             if on { t.text_dim } else { t.text_faint },
         );
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
+        // fork: an effect's row opens only that effect's settings; "Effects" opens them all
+        // (UPSTREAM.md › Live Effects).
         if resp.double_clicked() {
-            crate::layer_style::open_for_layer(app, l.id, kind);
+            match i.checked_sub(1) {
+                Some(index) => {
+                    crate::layer_style::open_single(app, Some(l.id), crate::layer_style::Single::Instance(index));
+                }
+                None => {
+                    crate::layer_style::open_for_layer(app, l.id, kind);
+                }
+            }
+        }
+        // fork: a plus at the end of the "Effects" row adds another effect.
+        if i == 0 {
+            let plus = Rect::from_center_size(pos2(right - 8.0, rect.center().y), vec2(18.0, 18.0));
+            let plus_resp = ui.interact(plus, ui.scope_id().with(("fx-add", l.id.0)), Sense::click());
+            if plus_resp.hovered() {
+                ui.painter().rect_filled(plus, t.radius_sm, t.hover);
+            }
+            icons::paint(ui, plus, "plus", 12.0, if plus_resp.hovered() { t.icon } else { t.text_dim });
+            let plus_resp = plus_resp.on_hover_text(tl!("Add an effect"));
+            plus_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Add an effect")));
+            let id = l.id;
+            crate::press_menu::show(&plus_resp, |ui, menu| crate::layer_style::add_effect_menu(app, ui, menu, Some(id)));
         }
         // #2846: right-click opens the layer style menu (Create Layer, Copy Layer Style…), as in Photoshop.
         resp.context_menu(|ui| {

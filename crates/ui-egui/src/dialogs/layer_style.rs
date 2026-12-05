@@ -72,7 +72,9 @@ const MULTI: &[&str] = &["stroke", "dropShadow", "innerShadow", "colorOverlay", 
 const USER_DEFAULTS: &str = "userDefaults";
 
 fn multi(kind: &str) -> bool {
-    MULTI.contains(&kind)
+    // fork: every effect can be added several times (UPSTREAM.md › Live Effects). Kinds Photoshop
+    // takes only once keep their extra copies in Photo's own PSD key.
+    MULTI.contains(&kind) || KINDS.iter().any(|(k, _)| *k == kind)
 }
 
 fn kind_of(e: &Effect) -> &'static str {
@@ -662,7 +664,98 @@ pub fn initial_fields_with(layer: &Layer, select: Option<&str>, light: f32, user
     f
 }
 
+/// fork: which effect a one-effect editor ([`open_single`]) shows (UPSTREAM.md › Live Effects).
+pub enum Single<'a> {
+    /// The layer's effect at this index of `Layer::effects.items`.
+    Instance(usize),
+    /// A new instance of this kind (one of [`KINDS`]), added even when the layer has one.
+    New(&'a str),
+}
+
+/// fork: the field that turns Layer Style into a one-effect editor: only that effect's settings,
+/// OK, Cancel and Preview (UPSTREAM.md › Live Effects).
+pub const SINGLE: &str = "single";
+
+/// fork: whether these dialog fields are a one-effect editor.
+pub fn is_single(f: &Map<String, Value>) -> bool {
+    f.get(SINGLE).and_then(Value::as_bool) == Some(true)
+}
+
+/// fork: the one-effect editor's title: the effect's name ("Drop Shadow").
+pub fn single_title(f: &Map<String, Value>) -> Option<&'static str> {
+    let selected = f.get("selected").and_then(Value::as_str)?;
+    let kind = entry(f, selected).and_then(|e| e.get("kind").and_then(Value::as_str))?;
+    KINDS.iter().find(|(k, _)| *k == kind).map(|(_, label)| *label)
+}
+
+/// fork: open the settings of one effect of `layer` (selected first when it isn't the active
+/// layer), or of a new one, instead of the whole Layer Style dialog (UPSTREAM.md › Live Effects).
+pub fn open_single(app: &mut PhotocraftApp, layer: Option<photocraft_doc::LayerId>, which: Single<'_>) -> Option<u64> {
+    if let Some(layer) = layer {
+        let active = app.session.active().is_some_and(|s| s.active_layer == Some(layer));
+        if !active {
+            app.run("layer.select", json!({"layer": layer.0})).ok()?;
+        }
+    }
+    let mut f = open_fields(app, None)?;
+    match which {
+        Single::New(kind) => {
+            if !KINDS.iter().any(|(k, _)| *k == kind) {
+                return None;
+            }
+            add_instance(&mut f, kind);
+        }
+        Single::Instance(i) => {
+            let id = format!("fx{}", i.checked_add(1)?);
+            entry(&f, &id)?;
+            f.insert("selected".into(), json!(id));
+        }
+    }
+    f.insert(SINGLE.into(), json!(true));
+    Some(app.ui.open_dialog(crate::state::DialogKind::LayerStyle, f))
+}
+
+/// fork: the Add Effect menu (Layers footer fx button, the "Effects" row's plus): every effect,
+/// each item adding a new one to `layer` (the active layer when `None`) and opening only its
+/// settings; Blending Options… last (UPSTREAM.md › Live Effects).
+pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<photocraft_doc::LayerId>) {
+    ui.set_min_width(180.0);
+    for &(kind, label) in ADD_ORDER {
+        if menu.item(ui, format!("{}…", tl!(label))) {
+            open_single(app, layer, Single::New(kind));
+        }
+    }
+    ui.separator();
+    if menu.item(ui, tl!("Blending Options…")) {
+        if let Some(l) = layer {
+            open_for_layer(app, l, Some(BLENDING));
+        } else {
+            open(app, Some(BLENDING));
+        }
+    }
+}
+
+/// fork: the Add Effect menu's order: the effects people add most first.
+const ADD_ORDER: &[(&str, &str)] = &[
+    ("dropShadow", "Drop Shadow"),
+    ("stroke", "Stroke"),
+    ("outerGlow", "Outer Glow"),
+    ("innerShadow", "Inner Shadow"),
+    ("innerGlow", "Inner Glow"),
+    ("bevelEmboss", "Bevel & Emboss"),
+    ("satin", "Satin"),
+    ("colorOverlay", "Color Overlay"),
+    ("gradientOverlay", "Gradient Overlay"),
+    ("patternOverlay", "Pattern Overlay"),
+];
+
 pub fn open(app: &mut PhotocraftApp, select: Option<&str>) -> Option<u64> {
+    let f = open_fields(app, select)?;
+    Some(app.ui.open_dialog(crate::state::DialogKind::LayerStyle, f))
+}
+
+/// The dialog's fields for the active layer (fork: split out of [`open`] for [`open_single`]).
+fn open_fields(app: &mut PhotocraftApp, select: Option<&str>) -> Option<Map<String, Value>> {
     // An open Free Transform box is applied first, as in Photoshop (#4821): the canvas shows the
     // box's preview while it is open, so the dialog's preview would not show until Enter.
     if app.ui.transform.is_some() {
@@ -681,7 +774,7 @@ pub fn open(app: &mut PhotocraftApp, select: Option<&str>) -> Option<u64> {
     set_blending_fields(&mut f, &layer, mode);
     f.insert("__document".into(), json!(st.doc.id));
     f.insert("patternList".into(), pattern_list(app));
-    Some(app.ui.open_dialog(crate::state::DialogKind::LayerStyle, f))
+    Some(f)
 }
 
 /// Double-click on an effect row of the Layers panel: open Layer Style for that row's layer. A
@@ -929,6 +1022,9 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Valu
 /// swatch. Returns OK (true) or Cancel (false) once chosen; Enter is OK.
 pub fn body_with_response(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, interactive: bool) -> Option<bool> {
     let selected = f.get("selected").and_then(Value::as_str).unwrap_or("dropShadow").to_string();
+    if is_single(f) {
+        return single_body(app, ui, f, &selected, interactive); // fork: one-effect editor
+    }
     let mut style_click: Option<String> = None;
     let mut new_style = false;
     let mut outcome = None;
@@ -962,6 +1058,41 @@ pub fn body_with_response(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Ma
     if new_style {
         save_new_style(app, f);
     }
+    contour::editor(app, ui, f);
+    if outcome.is_none() && interactive && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+        outcome = Some(true);
+    }
+    outcome
+}
+
+/// fork: the one-effect editor's body: the effect's page, then Preview, Cancel and OK on one row
+/// (UPSTREAM.md › Live Effects). Enter is OK.
+fn single_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, selected: &str, interactive: bool) -> Option<bool> {
+    let invalid = validate_params(f).err();
+    let mut style_click: Option<String> = None;
+    let mut outcome = None;
+    let row_h = 40.0;
+    let height = (ui.available_height() - row_h).max(120.0);
+    egui::ScrollArea::vertical()
+        .id_salt("effect-single-page")
+        .max_height(height)
+        .auto_shrink(false)
+        .show(ui, |ui| page(app, ui, f, selected, invalid.as_deref(), &mut style_click));
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        let mut preview = f.get("preview").and_then(Value::as_bool).unwrap_or(true);
+        if widgets::checkbox(ui, &mut preview, tl!("Preview")).changed() {
+            f.insert("preview".into(), json!(preview));
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if widgets::primary_button(ui, tl!("OK"), 84.0).clicked() {
+                outcome = Some(true);
+            }
+            if widgets::secondary_button(ui, tl!("Cancel"), 84.0).clicked() {
+                outcome = Some(false);
+            }
+        });
+    });
     contour::editor(app, ui, f);
     if outcome.is_none() && interactive && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
         outcome = Some(true);
@@ -1521,7 +1652,7 @@ fn list_bar(ui: &mut egui::Ui, f: &mut Map<String, Value>, selected: &str) {
     let siblings = kind.as_deref().map(|k| ids_of(f, k)).unwrap_or_default();
     let at = siblings.iter().position(|id| id == selected);
     ui.horizontal(|ui| {
-        let fx = crate::panels::fx_button(ui, 24.0, tl!("Add a layer style"));
+        let fx = crate::panels::fx_button(ui, 24.0, tl!("Add an effect"));
         crate::press_menu::show(&fx, |ui, menu| {
             ui.set_min_width(160.0);
             for &(kind, label) in KINDS {

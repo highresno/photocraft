@@ -527,19 +527,9 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 None => actions.push((cmd.into(), json!({}))),
             }
         }
-        let fx = fx_button(ui, 26.0, tl!("Add a layer style"));
-        crate::press_menu::show(&fx, |ui, menu| {
-            ui.set_min_width(180.0);
-            if menu.item(ui, tl!("Blending Options…")) {
-                crate::layer_style::open(app, None);
-            }
-            ui.separator();
-            for &(kind, label) in crate::layer_style::KINDS {
-                if menu.item(ui, format!("{}…", tl!(label))) {
-                    crate::layer_style::open(app, Some(kind));
-                }
-            }
-        });
+        let fx = fx_button(ui, 26.0, tl!("Add an effect"));
+        // fork: each item adds a new effect and opens only its settings (UPSTREAM.md › Live Effects).
+        crate::press_menu::show(&fx, |ui, menu| crate::layer_style::add_effect_menu(app, ui, menu, None));
         // Photoshop's footer starts with Link Layers (enabled with two or more layers selected).
         let can_link = app.session.is_enabled("layer.linkLayers");
         if ui.add_enabled_ui(can_link, |ui| icons::button(ui, "link-2", 26.0, false, tl!("Link layers"))).inner.clicked() {

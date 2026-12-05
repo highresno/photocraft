@@ -115,9 +115,9 @@ pub fn entries(l: &Layer, multi: bool, has_selection: bool) -> Vec<Entry> {
     v.push(Some((tl!("Link Layers"), "layer.linkLayers")));
     v.push(Some((tl!("Select Linked Layers"), "layer.selectLinkedLayers")));
     v.push(None);
-    v.push(Some((tl!("Copy Layer Style"), "layer.layerStyle.copyLayerStyle")));
-    v.push(Some((tl!("Paste Layer Style"), "layer.layerStyle.pasteLayerStyle")));
-    v.push(Some((tl!("Clear Layer Style"), "layer.layerStyle.clear")));
+    v.push(Some((tl!("Copy Effects"), "layer.layerStyle.copyLayerStyle")));
+    v.push(Some((tl!("Paste Effects"), "layer.layerStyle.pasteLayerStyle")));
+    v.push(Some((tl!("Clear Effects"), "layer.layerStyle.clear")));
     v.push(None);
     if multi {
         v.push(Some((tl!("Merge Layers"), "layer.mergeLayers")));
@@ -138,9 +138,9 @@ pub fn effects_entries() -> Vec<Entry> {
     vec![
         Some((tl!("Blending Options…"), "layer.layerStyle.blendingOptions")),
         None,
-        Some((tl!("Copy Layer Style"), "layer.layerStyle.copyLayerStyle")),
-        Some((tl!("Paste Layer Style"), "layer.layerStyle.pasteLayerStyle")),
-        Some((tl!("Clear Layer Style"), "layer.layerStyle.clear")),
+        Some((tl!("Copy Effects"), "layer.layerStyle.copyLayerStyle")),
+        Some((tl!("Paste Effects"), "layer.layerStyle.pasteLayerStyle")),
+        Some((tl!("Clear Effects"), "layer.layerStyle.clear")),
         None,
         Some((tl!("Global Light…"), "layer.layerStyle.globalLight")),
         Some((tl!("Create Layer"), "layer.layerStyle.createLayer")),

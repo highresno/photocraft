@@ -586,7 +586,8 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
             && ls.strip_prefix("layer.layerStyle.").is_some_and(|k| crate::layer_style::KINDS.iter().any(|(kind, _)| *kind == k)) =>
         {
             let kind = &ls["layer.layerStyle.".len()..];
-            crate::layer_style::open(app, Some(kind)).map(|d| json!({"dialog": d})).ok_or_else(|| "no active layer".to_string())
+            // fork: adds a new effect and opens only its settings (UPSTREAM.md › Live Effects).
+            crate::layer_style::open_single(app, None, crate::layer_style::Single::New(kind)).map(|d| json!({"dialog": d})).ok_or_else(|| "no active layer".to_string())
         }
         "layer.videoLayers.reloadFrame" => {
             let r = app.run(id, params)?;

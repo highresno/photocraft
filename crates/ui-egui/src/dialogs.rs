@@ -682,8 +682,9 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             (remembered.unwrap_or(size), min, resizable_max(ctx, &fields, min))
         });
         let mut given = None;
-        let fixed = (d.kind == DialogKind::LayerStyle)
-            .then(|| egui::vec2(800.0, 550.0).min((ctx.content_rect().size() - egui::vec2(40.0, 40.0)).max(egui::vec2(640.0, 360.0))));
+        // fork: a one-effect editor is narrower (UPSTREAM.md › Live Effects).
+        let (full, floor) = if crate::layer_style::is_single(&fields) { (egui::vec2(470.0, 540.0), egui::vec2(360.0, 360.0)) } else { (egui::vec2(800.0, 550.0), egui::vec2(640.0, 360.0)) };
+        let fixed = (d.kind == DialogKind::LayerStyle).then(|| full.min((ctx.content_rect().size() - egui::vec2(40.0, 40.0)).max(floor)));
         let modal = show_modal(modal, ctx, id, resize, fixed, interactive, |ui| {
             sizing = ui.is_sizing_pass();
             let available = ui.available_size();
@@ -933,7 +934,8 @@ pub fn title(d: &Dialog) -> String {
         DialogKind::NewDocument => "New Document".into(),
         DialogKind::About if d.fields.get("systemInfo").and_then(Value::as_bool) == Some(true) => "System Info".into(),
         DialogKind::About => format!("About {}", crate::APP_NAME), // fork: app name
-        DialogKind::LayerStyle => "Layer Style".into(),
+        // fork: called Effects; a one-effect editor is titled by its effect (UPSTREAM.md › Live Effects).
+        DialogKind::LayerStyle => crate::layer_style::single_title(&d.fields).filter(|_| crate::layer_style::is_single(&d.fields)).unwrap_or("Effects").into(),
         DialogKind::Command => d.fields.get("__label").and_then(Value::as_str).unwrap_or("Command").trim_end_matches('…').to_string(),
         DialogKind::Error => "Error".into(),
     }
