@@ -35,8 +35,7 @@ pub(super) fn humanize(key: &str) -> String {
         "lightTheme" => return "Light Theme".into(),
         "automaticallyCheckUpdates" => return "Automatically Check for Updates".into(),
         "vectorMaskEditOverlay" => return "Show Hidden Part While Editing a Vector Mask".into(), // fork
-        "clickPointDot" => return "Show Click Point Dot on Tool Pointers".into(), // fork
-        "clickPointDotSize" => return "Click Point Dot Size".into(), // fork
+        "crosshairToolPointer" => return "Crosshair Pointer with Tool Icon".into(), // fork
         "vectorMaskOverlayColor" => return "Vector Mask Overlay Color".into(), // fork
         "vectorMaskOverlayOpacity" => return "Vector Mask Overlay Strength (%)".into(), // fork
         // Units & Rulers › Column Size (in points), as translated for New Guide Layout.
@@ -465,20 +464,6 @@ fn field_rows(ui: &mut egui::Ui, section: &str, obj: &mut Map<String, Value>, ke
         let v = obj.get(&k).cloned().unwrap_or(Value::Null);
         let human = humanize(&k);
         let label = tl!(&human).to_string();
-        // fork: the click point mark's size as a 10-step slider, like UI Brightness (UPSTREAM.md ›
-        // Tool icon cursors).
-        if path == "cursors.clickPointDotSize" {
-            ui.label(RichText::new(&label).color(t.text_dim));
-            let mut level = v.as_u64().unwrap_or(5).clamp(1, 10) as u32;
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(tl!("Smaller")).color(t.text_faint).small());
-                ui.add(egui::Slider::new(&mut level, 1..=10).step_by(1.0).show_value(true));
-                ui.label(RichText::new(tl!("Larger")).color(t.text_faint).small());
-            });
-            obj.insert(k, json!(level));
-            ui.end_row();
-            continue;
-        }
         if path == "performance.memoryUsagePercent" {
             ui.label(RichText::new(&label).color(t.text_dim));
             let mut enabled = v.is_number();

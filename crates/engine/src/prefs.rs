@@ -876,11 +876,9 @@ pub struct Cursors {
     pub other: OtherCursor,
     /// Brush preview (HUD) colour.
     pub brush_preview_color: String,
-    /// fork: a ring with a dot just off each tool pointer's tip marks exactly where a click lands
-    /// (UPSTREAM.md › Tool icon cursors).
-    pub click_point_dot: bool,
-    /// fork: size of that click point mark, 1 (smallest) to 10 (largest); 5 is the default.
-    pub click_point_dot_size: u32,
+    /// fork: tool pointers on the canvas are a small crosshair instead of the arrow, beside the
+    /// tool's icon in a box (UPSTREAM.md › Tool icon cursors).
+    pub crosshair_tool_pointer: bool,
 }
 
 impl Default for Cursors {
@@ -891,8 +889,7 @@ impl Default for Cursors {
             show_only_crosshair_while_painting: false,
             other: OtherCursor::Standard,
             brush_preview_color: "#ff0000".into(),
-            click_point_dot: true,
-            click_point_dot_size: 5,
+            crosshair_tool_pointer: false,
         }
     }
 }

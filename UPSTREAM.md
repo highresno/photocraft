@@ -735,36 +735,29 @@ the same commit. Format:
 
 ### Tool icon cursors (since 2026-12-05)
 
-- What: on the canvas a tool's own toolbar icon is its pointer, the way the Pen and Eyedropper
-  already were: a white glyph with a dark outline, as an OS cursor bitmap (follows the mouse
-  without lag, sharp at any display scaling). Each icon's natural point is the click point: the
-  arrow tips (Path Selection, Direct Selection, Slice Select), the Magic Wand's tip, the crop
-  marks' corner, a lasso's rope end, the Line's end, the knife's tip, a box tool's top-left corner
-  (a round shape's bounding corner, where the icon has no ink).
-  On every icon pointer, the Pen's and the Eyedropper's too, a click point mark in the accent
-  purple (a ring around a dot, each with thin white and dark edges) sits just off the icon's
-  point, away from the icon, and the click lands in the middle of the dot (since 2026-12-05;
-  before, a small dot sat on the point itself). The icon's ink centre decides the side, so the
-  mark lands on the hotspot itself for icons whose point is their middle (Move, Perspective Crop,
-  Convert Point). Preferences › Cursors › Show Click Point Dot on Tool Pointers (`cursors.clickPointDot`,
-  on by default) turns it off; then the icon's point is the click point and no mark shows.
-  Click Point Dot Size (`cursors.clickPointDotSize`, a 10-step slider like UI Brightness, default
-  5) scales the ring, dot and gap by 12% per step; the thin edges keep their width. Tools that
-  already had their own pointer keep it (brush outlines, pens, eyedropper, sampler, bucket, hand, zoom, rotate, count, type I-beam, red eye), and so do
-  the modifier badges (+ / − / convert) and Move's copy arrow. Preferences › Cursors › Other
-  Cursors = Precise still gives the crosshair.
-- Why: Magnus could not tell which tool was active; several tools shared the same pointer.
-- Files: `crates/ui-egui/src/canvas/tool_cursor/hr_icon.rs` (new: hotspot table, bitmap,
-  click point mark `with_dot`/`dot`, painted fallback `paint_icon_with_dot`, `set_dot`), the
-  `clickPointDot` and `clickPointDotSize` fields in `crates/engine/src/prefs.rs` (`Cursors`),
-  the size's range in `prefs/validate.rs`, their labels and the size slider in
-  `prefs/prefs_ui/fields.rs`, `set_dot` in `app/frame.rs`, the Pen's painted fallback in
-  `canvas/cursors.rs` (`pen_cursor`), `// fork:` lines in `canvas/tool_cursor.rs` (module; `with_dot` in `pen`
-  and in `show` for the pipette) and `canvas.rs`
-  (`hr_tool_icon`, called in the Frame/Artboard/Crop branches and after the `icon` match in
-  `draw_default_tool_cursor`).
-- On sync: if upstream gives a tool its own cursor, drop it from `hr_icon::spec`. If it changes an
-  icon in `icons::tool_icon`, re-check that tool's hotspot in `spec` (24-unit box coordinates).
+- What: on the canvas every tool without its own pointer shows a small modern arrow (rounded
+  arrowhead, no tail, white with a dark edge) with the tool's toolbar icon in a white box below
+  and to the right of it (box 28 pt, 6 pt further out than the arrow's corner, icon 19 pt in black
+  strokes, no shadow). The click lands on the arrow's tip for every tool. Preferences › Cursors ›
+  Crosshair Pointer with Tool Icon (`cursors.crosshairToolPointer`, off by default) swaps the arrow
+  for a small crosshair, the click on its centre. Drawn as one OS cursor bitmap (follows the mouse
+  without lag, sharp at any display scaling), painted where bitmaps can't be uploaded. The Pen
+  tools get it too. Tools that have their own pointer keep it (brush outlines, eyedropper, sampler,
+  bucket, hand, zoom, rotate, count, type I-beam, red eye), and so do the modifier badges
+  (+ / − / convert) and Move's copy arrow. Other Cursors = Precise still gives the crosshair alone.
+  History: first the tool's icon itself was the pointer with a purple dot on its point (morning of
+  2026-12-05); Magnus replaced that with this style, picked in the cursor lab
+  (https://claude.ai/artifact/66kDWhyLmTi6qFqsR5kvWC).
+- Why: Magnus could not tell which tool was active; several tools shared the same pointer. The
+  arrow keeps one familiar click point for every tool.
+- Files: `crates/ui-egui/src/canvas/tool_cursor/hr_icon.rs` (which tools, the composed SVG bitmap,
+  painted fallback, `set_crosshair`), `icons::raw_svg`, the `crosshairToolPointer` field in
+  `crates/engine/src/prefs.rs` (`Cursors`) and its label in `prefs/prefs_ui/fields.rs`,
+  `set_crosshair` in `app/frame.rs`, `pen_cursor` in `canvas/cursors.rs`, `// fork:` lines in
+  `canvas/tool_cursor.rs` (module) and `canvas.rs` (`hr_tool_icon`, called in the
+  Frame/Artboard/Crop branches and after the `icon` match in `draw_default_tool_cursor`).
+- On sync: if upstream gives a tool its own cursor, drop it from `hr_icon::has_box`. Upstream's Pen
+  cursor code (`tool_cursor::pen`, `pen.rs`) stays as the fallback and is otherwise unused.
 
 ### Even toolbar icons (since 2026-12-05)
 - What: every icon in the toolbar (tools, their flyouts, the "…" button, Quick Mask and Screen

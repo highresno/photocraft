@@ -130,13 +130,15 @@ pub(crate) fn precise_other_cursor(app: &PhotocraftApp) -> bool {
 /// anchor) on `p`. Uses an OS cursor bitmap where supported so its movement tracks hardware
 /// pointer input without waiting for canvas frames (#9122); falls back to drawing the tooltip icon.
 pub fn pen_cursor(ctx: &egui::Context, tool: Tool, p: Pos2) -> egui::CursorIcon {
+    // fork: the arrow with the pen's icon in a box, like every tool (UPSTREAM.md › Tool icon cursors).
+    if let Some(icon) = crate::tool_cursor::hr_icon::pen(ctx, tool, p) {
+        return icon;
+    }
     if let Some(icon) = crate::tool_cursor::pen(ctx, tool) {
         return icon;
     }
-    // fork: the nib from the Pen's own table, the icon set off it and the click point dot on `p`
-    // (UPSTREAM.md › Tool icon cursors).
     let hot = crate::tool_cursor::PenVariant::from_tool(tool).map_or(vec2(12.0, 12.0), crate::tool_cursor::PenVariant::hotspot_in_box);
-    crate::tool_cursor::hr_icon::paint_icon_with_dot(ctx, crate::icons::tool_icon(tool), p, hot);
+    crate::icons::cursor(ctx, crate::icons::tool_icon(tool), p, hot / 24.0, 22.0);
     egui::CursorIcon::None
 }
 
