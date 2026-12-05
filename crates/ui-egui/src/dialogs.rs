@@ -316,6 +316,7 @@ fn command_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: 
         _ if crate::stroke_ui::owns(fields) => crate::stroke_ui::body(ui, fields),
         _ if crate::new_group_ui::owns(fields) => crate::new_group_ui::body(ui, fields),
         _ if crate::hr_swatch_pick::owns(fields) => crate::hr_swatch_pick::body(app, ui, fields), // fork
+        _ if crate::hr_bleed_guide::owns(fields) => crate::hr_bleed_guide::body(ui, fields),      // fork
         _ if crate::snapshot_dialog::owns(fields) => crate::snapshot_dialog::body(ui, fields),
         _ if crate::channel_options_ui::owns(fields) => crate::channel_options_ui::body(ui, fields),
         _ if crate::channel_options_ui::owns_new_spot(fields) => crate::channel_options_ui::new_spot_body(ui, fields),
@@ -926,6 +927,7 @@ const ROUTES: &[fn(&Fields) -> bool] = &[
     crate::new_layer_ui::owns,
     crate::new_group_ui::owns,
     crate::hr_swatch_pick::owns, // fork
+    crate::hr_bleed_guide::owns, // fork
     crate::mask_trash_prompt::owns,
     crate::rasterize_prompt::owns,
     crate::duplicate_layer_ui::owns,
@@ -1135,6 +1137,7 @@ fn confirm_command(app: &mut PhotocraftApp, d: Dialog) -> Result<Value, String> 
         _ if crate::stroke_ui::owns(&d.fields) => crate::stroke_ui::confirm(app, &d.fields),
         _ if crate::new_group_ui::owns(&d.fields) => crate::new_group_ui::confirm(app, &d.fields),
         _ if crate::hr_swatch_pick::owns(&d.fields) => crate::hr_swatch_pick::confirm(app, &d.fields), // fork
+        _ if crate::hr_bleed_guide::owns(&d.fields) => crate::hr_bleed_guide::confirm(app, &d.fields), // fork
         _ if crate::snapshot_dialog::owns(&d.fields) => crate::snapshot_dialog::confirm(app, &d.fields),
         _ if crate::channel_options_ui::owns(&d.fields) => crate::channel_options_ui::confirm(app, &d.fields),
         _ if crate::channel_options_ui::owns_new_spot(&d.fields) => crate::channel_options_ui::confirm_new_spot(app, &d.fields),
@@ -1265,6 +1268,9 @@ pub fn open_command_dialog(app: &mut PhotocraftApp, command: &str, label: &str) 
     if command == "view.newGuideLayout" {
         return crate::guide_layout_ui::open(app);
     }
+    if command == crate::hr_bleed_guide::COMMAND {
+        return crate::hr_bleed_guide::open(app); // fork
+    }
     if command == crate::stroke_ui::COMMAND {
         return crate::stroke_ui::open(app);
     }
@@ -1333,6 +1339,7 @@ pub mod gallery_ui;
 pub(crate) mod guide_edit;
 pub mod guide_layout_ui;
 pub mod history_options_ui;
+pub mod hr_bleed_guide; // fork: UPSTREAM.md › New Bleed Guide
 pub mod hr_palette; // fork: UPSTREAM.md › Command search with favorites
 pub mod hr_swatch_pick; // fork: UPSTREAM.md › Swatch Picker tool
 pub mod jpeg_options_ui;

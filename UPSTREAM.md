@@ -63,6 +63,21 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### New Bleed Guide (since 2026-12-05)
+- What: View › Guides › New Bleed Guide… asks for the bleed in mm (default 3 mm; a bare number
+  is mm, other units and arithmetic work) and a colour (the guide colour boxes, magenta by
+  default), then adds four guides that far in from each canvas edge in one undo step
+  ("New Bleed Guides"). The canvas edge is the outer bleed edge; the guides mark the trim. The
+  last values are remembered while the app runs. Command: `view.newBleedGuide`
+  `{"bleed", "color"}`.
+- Why: Magnus prepares print files and wants trim lines for a given bleed in one go.
+- Files: `engine/src/cmd/edit_cmds.rs` (`new_bleed_guides`, spec next to `view.newGuide`),
+  `ui-egui/src/dialogs/hr_bleed_guide.rs` (new), `dialogs.rs` (body, route, confirm, module,
+  `open_command_dialog`), `lib.rs`, `menu_catalog.rs`, `menus/view_cmds/dispatch.rs`,
+  `menus/view_cmds/dialogs.rs`. All `// fork:`.
+- On sync: keep the catalog row after New Guide Layout…; if upstream reshapes guide colours or
+  command dialogs, move the arms along.
+
 ### Guide colours as clickable boxes (since 2026-12-05)
 - What: New Guide / Edit Selected Guides and New Guide Layout show Color as a row of boxes
   (the nine guide colours, then a "+" box for Custom… that opens the Color Picker) instead of

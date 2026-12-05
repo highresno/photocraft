@@ -251,6 +251,7 @@ fn wraps(id: &str) -> bool {
             | "layer.new.artboard"
             | "file.export.colorLookupTables"
             | "view.newGuideLayout"
+            | "view.newBleedGuide" // fork: UPSTREAM.md › New Bleed Guide
             | "type.warpText"
             | "type.pasteLoremIpsum"
             | "image.applyImage"

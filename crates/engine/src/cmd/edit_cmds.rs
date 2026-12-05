@@ -1072,6 +1072,45 @@ fn edit_guide(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
+/// fork: View › Guides › New Bleed Guide… (UPSTREAM.md › New Bleed Guide). Four guides `bleed`
+/// in from each canvas edge, marking where the print is trimmed: the canvas edge is the outer
+/// edge of the bleed. `bleed` is millimetres (a number, or text with a unit or arithmetic, bare
+/// numbers in mm), converted at the document's resolution. One history step.
+fn new_bleed_guides(s: &mut Session, p: &Value) -> Result<Value> {
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let (w, h, dpi) = (f64::from(d.doc.size.width), f64::from(d.doc.size.height), d.doc.resolution_dpi as f64);
+    let per_inch = s.prefs().units_and_rulers.point_size.per_inch();
+    let bad = || EngineError::Other("`bleed` must be a length in mm (a number, or text such as \"3 mm\" or \"0.125in\")".into());
+    let bleed = match p.get("bleed") {
+        None | Some(Value::Null) => crate::prefs::Unit::Millimeters.to_px(3.0, dpi, w, per_inch),
+        Some(v) => match (v.as_f64(), v.as_str()) {
+            (Some(n), _) => crate::prefs::Unit::Millimeters.to_px(n, dpi, w, per_inch),
+            (None, Some(text)) => {
+                crate::prefs::Unit::eval_length(text, crate::prefs::Unit::Millimeters, |n, unit| unit.to_px(n, dpi, w, per_inch)).ok_or_else(bad)?
+            }
+            _ => return Err(bad()),
+        },
+    };
+    if !bleed.is_finite() || bleed <= 0.0 || bleed * 2.0 >= w.min(h) {
+        return Err(EngineError::Other("the bleed must be more than 0 and leave room inside the canvas".into()));
+    }
+    let color = guide_color(p)?;
+    s.edit("New Bleed Guides", |doc, _| {
+        let guides = &mut doc.guides;
+        for (vertical, at) in [(true, bleed), (true, w - bleed), (false, bleed), (false, h - bleed)] {
+            let list = if vertical { &mut guides.vertical } else { &mut guides.horizontal };
+            if !list.iter().any(|g| (*g - at).abs() < 1e-6) {
+                list.push(at);
+            }
+            if color.is_some() {
+                guides.set_color(vertical, at, color);
+            }
+        }
+        Ok(())
+    })?;
+    Ok(json!({"bleedPx": bleed}))
+}
+
 /// View › New Guide / guide moves (undoable, like Photoshop's "New Guide"/"Move Guide" states).
 fn guide_cmd(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
     let vertical = p.get("orientation").and_then(Value::as_str).unwrap_or("horizontal") == "vertical";
@@ -1292,6 +1331,16 @@ pub fn specs() -> Vec<CommandSpec> {
             r##"{"orientation":"horizontal|vertical","position":px or "<number><unit>","color":"lightBlue|lightRed|green|mediumBlue|yellow|magenta|cyan|lightGray|black" or "#rrggbb"?} (units px, in, cm, mm, pt, pc or %; % is of the width for a vertical guide, the height for a horizontal one; without a color the guide uses the guide colour in Preferences)"##,
             has_doc,
             |s, p| guide_cmd(s, p, "new")
+        ),
+        // fork: UPSTREAM.md › New Bleed Guide.
+        spec!(
+            "view.newBleedGuide",
+            "New Bleed Guide…",
+            &["View"],
+            None,
+            r##"{"bleed":mm or "<number><unit>"=3,"color":"lightBlue|lightRed|green|mediumBlue|yellow|magenta|cyan|lightGray|black" or "#rrggbb"?} (four guides the bleed in from each canvas edge, marking the trim; a bare number is millimetres, converted at the document's resolution)"##,
+            has_doc,
+            new_bleed_guides
         ),
         spec!(
             "view.moveGuide",
