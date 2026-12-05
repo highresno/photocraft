@@ -11,40 +11,22 @@ pub(super) fn start_screen(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let recent: Vec<String> =
         if cfg!(target_arch = "wasm32") || !show_recent { Vec::new() } else { app.ui.recent_files.iter().take(HOME_RECENT).cloned().collect() };
 
-    let is_narrow = area.width() < 640.0;
-    let pad_x = if is_narrow { 16.0 } else { 36.0 };
-    let pad_y = if is_narrow { 24.0 } else { 54.0 };
-    let rail_w = 170.0;
-
-    if is_narrow {
-        let card_w = (area.width() - 32.0).clamp(0.0, 520.0);
-        let card = Rect::from_center_size(area.center(), egui::vec2(card_w, (area.height() - 40.0).max(0.0)));
-        ui.scope_builder(egui::UiBuilder::new().max_rect(card), |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                render_start_actions_row(app, ui, card.width());
-                ui.add_space(16.0);
-                render_start_content(app, ui, &recent, card.width());
-            });
+    // fork: Magnus's Home is one centred column (app icon, New Document presets, Recent): no
+    // side rail (New/Open, Home, Learn, links) and no heading row.
+    let pad_x = if area.width() < 640.0 { 16.0 } else { 36.0 };
+    let column_w = (area.width() - pad_x * 2.0).clamp(0.0, HOME_COLUMN);
+    let column = Rect::from_min_max(egui::pos2(area.center().x - column_w / 2.0, area.top() + 40.0), egui::pos2(area.center().x + column_w / 2.0, area.bottom() - 16.0));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(column), |ui| {
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            render_start_content(app, ui, &recent, column_w);
         });
-    } else {
-        let rail_rect = Rect::from_min_size(egui::pos2(area.left() + pad_x, area.top() + pad_y), egui::vec2(rail_w, area.height() - pad_y * 2.0));
-        let content_x = rail_rect.right() + 36.0;
-        let content_rect = Rect::from_min_max(egui::pos2(content_x, area.top() + pad_y), egui::pos2(area.right() - pad_x, area.bottom() - 16.0));
-
-        // 1. Left Navigation Rail
-        ui.scope_builder(egui::UiBuilder::new().max_rect(rail_rect), |ui| {
-            render_start_rail(app, ui, rail_rect.width());
-        });
-
-        // 2. Right Content Area (scrollable)
-        ui.scope_builder(egui::UiBuilder::new().max_rect(content_rect), |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                render_start_content(app, ui, &recent, content_rect.width());
-            });
-        });
-    }
+    });
 }
 
+/// fork: width of the Home column: four New Document cards (240) with their gaps (16).
+const HOME_COLUMN: f32 = 4.0 * 240.0 + 3.0 * 16.0;
+
+#[allow(dead_code)] // fork: no New/Open buttons on Home
 fn render_start_actions_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, avail_w: f32) {
     let t = crate::theme::Tokens::get(ui.ctx());
     let btn_w = ((avail_w - 12.0) / 2.0).clamp(0.0, 150.0);
@@ -81,6 +63,7 @@ fn render_start_actions_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, avail_w:
     });
 }
 
+#[allow(dead_code)] // fork: no side rail on Home
 fn render_start_rail(app: &mut PhotocraftApp, ui: &mut egui::Ui, rail_w: f32) {
     let t = crate::theme::Tokens::get(ui.ctx());
 
@@ -199,26 +182,13 @@ fn render_start_content(app: &mut PhotocraftApp, ui: &mut egui::Ui, recent: &[St
     let t = crate::theme::Tokens::get(ui.ctx());
     ui.add_space(8.0);
 
-    // Top Row: [01] PhotoCraft
-    ui.horizontal(|ui| {
-        let badge_size = egui::vec2(24.0, 19.0);
-        let (badge_rect, _) = ui.allocate_exact_size(badge_size, Sense::hover());
-        ui.painter().rect_filled(badge_rect, 3.0, egui::Color32::from_rgb(26, 115, 232));
-        ui.painter().text(badge_rect.center(), egui::Align2::CENTER_CENTER, "01", crate::theme::semibold(10.5), egui::Color32::WHITE);
-
+    // fork: the app icon and name, centred, instead of upstream's heading row and rule.
+    ui.vertical_centered(|ui| {
+        let (icon_r, _) = ui.allocate_exact_size(egui::vec2(72.0, 72.0), Sense::hover());
+        crate::brand::paint_icon(ui, icon_r);
         ui.add_space(10.0);
-
-        let title_galley = ui.painter().layout_no_wrap(crate::APP_NAME.into(), /* fork: app name */ crate::theme::semibold(20.0), t.text);
-        let (title_r, _) = ui.allocate_exact_size(title_galley.size(), Sense::hover());
-        ui.painter().galley(title_r.min, title_galley, t.text);
+        ui.label(egui::RichText::new(crate::APP_NAME).font(crate::theme::semibold(22.0)).color(t.text));
     });
-
-    ui.add_space(18.0);
-
-    // Hairline separator under header
-    let (sep_r, _) = ui.allocate_exact_size(egui::vec2(content_w, 1.0), Sense::hover());
-    ui.painter().line_segment([sep_r.min, egui::pos2(sep_r.max.x, sep_r.min.y)], egui::Stroke::new(1.0, t.separator));
-
     ui.add_space(24.0);
 
     // fork: Magnus's New Document presets, one click to create.
