@@ -399,3 +399,126 @@ fn apply_stage(app: &mut PhotocraftApp, layer: u64, index: usize, fields: &Map<S
     }
     Ok(r)
 }
+
+// ---- The overlay: an effect's settings in the middle of the screen (double-click) ----
+
+fn overlay_id() -> egui::Id {
+    egui::Id::unique("hr-fx-overlay")
+}
+
+#[derive(Clone)]
+struct Overlay {
+    layer: u64,
+    index: usize,
+    /// The stage as it was when the overlay opened, for Cancel.
+    original: photocraft_doc::SmartFilter,
+    /// Frame it opened in: the double-click that opened it is not a click outside.
+    opened: u64,
+}
+
+/// Whether live stage `index` of `sm` has its settings form here (not its own big window).
+pub(crate) fn overlay_fits(sm: &photocraft_doc::SmartObject, index: usize) -> bool {
+    sm.smart_filters.get(index).is_some_and(|f| photocraft_engine::fx_layer_cmds::stage_effect(f).is_some() || has_form(&f.command))
+}
+
+/// Open live stage `index` of `layer` in the overlay (it is selected first).
+pub(crate) fn open_overlay(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerId, index: usize) {
+    let Some(original) = app
+        .session
+        .active()
+        .and_then(|s| s.doc.layer(layer))
+        .and_then(|l| l.filter_stack())
+        .and_then(|sm| sm.smart_filters.get(index))
+        .cloned()
+    else {
+        return;
+    };
+    let opened = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| d.insert_temp(overlay_id(), Overlay { layer: layer.0, index, original, opened }));
+}
+
+fn close_overlay(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<Overlay>(overlay_id()));
+}
+
+/// Draw the overlay, if open. Changes apply at once; a click outside or OK closes it and keeps
+/// them, Cancel puts the effect back as it was.
+pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    let Some(ov) = ctx.data(|d| d.get_temp::<Overlay>(overlay_id())) else { return };
+    let selected = ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id()));
+    let active = app.session.active().and_then(|s| s.active_layer).map(|l| l.0);
+    if selected != Some((ov.layer, ov.index)) || active != Some(ov.layer) {
+        close_overlay(ctx);
+        return;
+    }
+    let t = Tokens::get(ctx);
+    let mut outcome: Option<bool> = None;
+    let resp = egui::Window::new(crate::smart_ui::filter_label(&ov.original))
+        .id(egui::Id::unique("hr-fx-overlay-window"))
+        .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .collapsible(false)
+        .resizable(false)
+        .title_bar(false)
+        .frame(egui::Frame::new().fill(t.card).stroke(egui::Stroke::new(1.0, t.card_border)).corner_radius(t.radius_lg).inner_margin(12.0))
+        .show(ctx, |ui| {
+            ui.set_width(340.0);
+            egui::ScrollArea::vertical().max_height(ctx.content_rect().height() * 0.7).show(ui, |ui| {
+                if !show_filter(app, ui) {
+                    outcome = Some(true);
+                }
+            });
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if crate::widgets::primary_button(ui, tl!("OK"), 72.0).clicked() {
+                        outcome = Some(true);
+                    }
+                    if crate::widgets::secondary_button(ui, tl!("Cancel"), 72.0).clicked() {
+                        outcome = Some(false);
+                    }
+                });
+            });
+        });
+    // A click outside (not on a menu or picker it opened) keeps the changes and closes it.
+    if outcome.is_none() && ctx.cumulative_frame_nr() > ov.opened.saturating_add(1) {
+        let window_layer = resp.as_ref().map(|r| r.response.layer_id);
+        let outside = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten()).is_some_and(|pos| {
+            match ctx.layer_id_at(pos) {
+                Some(l) if Some(l) == window_layer => false,
+                Some(l) => !matches!(l.order, egui::Order::Foreground | egui::Order::Tooltip | egui::Order::Debug),
+                None => true,
+            }
+        });
+        if outside {
+            outcome = Some(true);
+        }
+    }
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        outcome = Some(false);
+    }
+    if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+        outcome = Some(true);
+    }
+    match outcome {
+        Some(true) => close_overlay(ctx),
+        Some(false) => {
+            close_overlay(ctx);
+            let o = &ov.original;
+            let r = app
+                .run("layer.smartFilter.setParams", json!({"layer": ov.layer, "index": ov.index, "params": o.params, "replace": true}))
+                .and_then(|_| {
+                    app.run(
+                        "layer.smartFilter.blendingOptions",
+                        json!({"layer": ov.layer, "index": ov.index, "blend": o.blend.label(), "opacity": o.opacity}),
+                    )
+                })
+                .and_then(|_| app.run("layer.smartFilter.setVisible", json!({"layer": ov.layer, "index": ov.index, "visible": o.visible})));
+            if let Err(e) = r {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+            ctx.data_mut(|d| d.remove::<FilterState>(filter_state_id()));
+        }
+        None => {}
+    }
+}

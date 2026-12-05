@@ -303,6 +303,11 @@ fn live_m(e: &Effects, sink: &mut dyn Sink) -> Option<LiveM> {
         enabled: sm.filters_enabled,
         cache: sm.cache.as_ref().map(|c| surface_m(c, sink)),
         mask: sm.filter_mask.as_ref().map(|m| MaskM { surface: surface_m(&m.surface, sink), enabled: m.enabled, linked: m.linked, density: m.density, feather: m.feather }),
+        stage_masks: e
+            .stage_masks
+            .iter()
+            .map(|(id, m)| (*id, MaskM { surface: surface_m(&m.surface, sink), enabled: m.enabled, linked: m.linked, density: m.density, feather: m.feather }))
+            .collect(),
     })
 }
 
@@ -419,6 +424,15 @@ impl Loader<'_> {
         Ok(Some(Box::new(sm)))
     }
 
+    /// fork: the live stages' own masks (UPSTREAM.md › Live Effects).
+    fn stage_masks(&mut self, m: &Option<LiveM>) -> Result<Vec<(u64, LayerMask)>> {
+        let Some(m) = m else { return Ok(Vec::new()) };
+        m.stage_masks
+            .iter()
+            .map(|(id, mm)| Ok((*id, LayerMask { surface: self.surface(&mm.surface)?, enabled: mm.enabled, linked: mm.linked, density: mm.density, feather: mm.feather })))
+            .collect()
+    }
+
     fn opt_blob(&mut self, h: &Option<Hash>) -> Result<Option<Arc<Vec<u8>>>> {
         h.as_ref().map(|h| self.fetch.blob(h)).transpose()
     }
@@ -457,6 +471,7 @@ impl Loader<'_> {
                         psd_raw: self.opt_blob(&a.effects.psd_raw)?,
                         reference: a.effects.reference,
                         live: self.live(&a.effects.live)?, // fork: UPSTREAM.md › Live Effects
+                        stage_masks: self.stage_masks(&a.effects.live)?,
                     },
                 }),
                 None => None,
@@ -612,6 +627,7 @@ impl Loader<'_> {
                 psd_raw: self.opt_blob(&m.effects.psd_raw)?,
                 reference: m.effects.reference,
                 live: self.live(&m.effects.live)?, // fork: UPSTREAM.md › Live Effects
+                stage_masks: self.stage_masks(&m.effects.live)?,
             },
             label: m.label,
             content,

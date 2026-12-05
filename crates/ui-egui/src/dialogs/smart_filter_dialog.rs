@@ -45,7 +45,7 @@ fn snapshot(app: &PhotocraftApp, layer: LayerId, index: usize) -> Result<Value, 
         return Err(tl!("Wait for the current job to finish.").into());
     }
     // fork: a layer's live filters are edited the same way (UPSTREAM.md › Live Effects).
-    let sm = st.doc.layer(layer).ok_or("Smart Object no longer exists")?.filter_stack().ok_or("the layer is not a Smart Object")?;
+    let sm = st.doc.layer(layer).ok_or("the layer no longer exists")?.filter_stack().ok_or("the layer has no effects")?;
     let filter = sm.smart_filters.get(index).ok_or("Smart Filter no longer exists")?;
     Ok(json!({"doc": st.doc.id.0, "revision": st.revision, "layer": layer.0, "index": index, "filter": filter}))
 }
@@ -82,7 +82,7 @@ pub(crate) fn validate_target(app: &PhotocraftApp, target: &Value) -> Result<(La
 pub fn open(app: &mut PhotocraftApp, layer: LayerId, index: usize) -> Result<u64, String> {
     let target = self::target(app, layer, index)?;
     let st = app.session.active().ok_or("no document open")?;
-    let Some(sm) = st.doc.layer(layer).and_then(|l| l.filter_stack()) else { return Err("the layer is not a Smart Object".into()) }; // fork: live filters
+    let Some(sm) = st.doc.layer(layer).and_then(|l| l.filter_stack()) else { return Err("the layer has no effects".into()) }; // fork: live filters
     let filter = sm.smart_filters.get(index).ok_or("Smart Filter no longer exists")?;
     let mut fields = Map::new();
     fields.insert("__command".into(), json!(COMMAND));

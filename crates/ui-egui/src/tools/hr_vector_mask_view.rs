@@ -86,6 +86,7 @@ impl Ghost {
             psd_raw: None,
             reference: None,
             live: None,
+            stage_masks: Vec::new(),
         };
         let mut shown = doc.clone();
         shown.insert_below(Some(self.layer), ghost);

@@ -542,10 +542,41 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
     fn any(layers: &[photocraft_doc::Layer]) -> bool {
         layers.iter().any(|l| l.live_view().is_some() || l.children().is_some_and(any))
     }
+    /// A stack of only layer effects (no filters, no painted masks) goes to Photoshop as its
+    /// ordinary, editable layer effects (in Photoshop's own order).
+    fn styles_only(l: &photocraft_doc::Layer) -> Option<Vec<photocraft_doc::Effect>> {
+        let sm = l.effects.live.as_deref()?;
+        if sm.filter_mask.is_some() || !sm.filters_enabled {
+            return None;
+        }
+        let white = |m: &photocraft_doc::LayerMask| {
+            !m.enabled || (m.surface.tile_count() == 0 && m.surface.default_pixel().first().is_some_and(|v| *v >= 1.0))
+        };
+        if !l.effects.stage_masks.iter().all(|(_, m)| white(m)) {
+            return None;
+        }
+        sm.smart_filters
+            .iter()
+            .filter(|f| f.visible)
+            .map(|f| {
+                if f.command != "layer.liveEffects.style" || f.opacity < 1.0 || f.blend != photocraft_color::BlendMode::Normal {
+                    return None;
+                }
+                serde_json::from_value(f.params.get("fx")?.clone()).ok()
+            })
+            .collect()
+    }
     fn bake(layers: &mut [photocraft_doc::Layer]) {
         for l in layers {
             if let Some(ch) = l.children_mut() {
                 bake(ch);
+            }
+            if let Some(fx) = styles_only(l) {
+                l.effects.items.extend(fx);
+                l.effects.live = None;
+                l.effects.stage_masks.clear();
+                l.effects.psd_raw = None;
+                continue;
             }
             if let Some(shown) = l.live_view().cloned() {
                 l.content = photocraft_doc::LayerContent::Raster(shown);

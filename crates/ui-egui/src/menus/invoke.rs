@@ -448,12 +448,12 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
         "layer.smartFilter.blendingOptions" if params.get("blend").is_none() && params.get("opacity").is_none() => {
             let st = app.session.active().ok_or("no document open")?;
             let layer = params.get("layer").and_then(Value::as_u64).map(photocraft_doc::LayerId).or(st.active_layer).ok_or("no layer selected")?;
-            let Some(photocraft_doc::LayerContent::Smart(sm)) = st.doc.layer(layer).map(|l| &l.content) else {
-                return Err("the layer is not a Smart Object".into());
+            let Some(sm) = st.doc.layer(layer).and_then(|l| l.filter_stack()) else {
+                return Err("the layer has no effects".into()); // fork: live effects
             };
             let index = match params.get("index") {
                 Some(v) => v.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or("invalid Smart Filter index")?,
-                None => sm.smart_filters.len().checked_sub(1).ok_or("the Smart Object has no Smart Filters")?,
+                None => sm.smart_filters.len().checked_sub(1).ok_or("the layer has no effects")?,
             };
             crate::smart_filter_dialog::open(app, layer, index).map(|id| json!({"dialog": id}))
         }

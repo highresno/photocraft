@@ -196,6 +196,28 @@ the same commit. Format:
   `smart_cmds/rendering.rs`, `ui-egui` `panels/hr_fx_props.rs`, `panels/smart_ui.rs` (labels),
   `dialogs/layer_style.rs` (`first_entry`, `add_effect`). On sync: if upstream changes
   `replace_effects`, keep the per-entry code in `build_entry`.
+- One Effects list (same feature, Magnus 2026-12-06: "effects and filters are the same thing"):
+  on pixel, type and shape layers every effect lives in the live stack from the start (free order
+  always). An opened file's effects move in (`fx_layer_cmds::adopt_styles`, called from
+  `Session::add_document`), so do effects added from the menus or confirmed in the full Effects
+  dialog. The layer never becomes a Smart Object. Layers shows one "Effects" row with a plus, then
+  the effects; each has its own mask thumbnail (white from the start, `Effects::stage_masks` by the
+  stage id `"__hrId"` kept in the stage params; `fx_layer_cmds::tidy_stages`). A click on the mask
+  targets it (`set_stage_mask_target`; `filter_mask_surface` paints into it); a click on the name
+  goes back to the pixels. Double-click opens the effect's settings in an overlay in the middle of
+  the screen (`hr_fx_props::show_overlay`): changes apply at once, a click outside or OK keeps them,
+  Cancel/Esc restores the effect. Smart-object-only checks for filter commands, the filter mask and
+  Blending Options now take any layer's effects (`smart_cmds.rs` `active_stack`, `targets.rs`,
+  `menus/invoke.rs`). PSD export: a stack of only layer effects (no filters, no painted masks) is
+  written as normal Photoshop layer effects; anything else is baked as before. `.pcraft` saves the
+  masks (`LiveM::stage_masks`). Known gaps: Copy/Paste Layer Style doesn't see effects in the stack;
+  groups and Vector layers can't take live filters yet. Files: `crates/doc/src/lib.rs`
+  (`Effects::stage_masks`), `crates/format/src/{manifest,convert}.rs`, `crates/io/src/psd_import.rs`,
+  `crates/io/src/psd_export/document.rs`, `crates/engine/src/cmd/fx_layer_cmds.rs`,
+  `smart_cmds{.rs,/filters.rs,/rendering.rs}`, `session/documents.rs`, `layer_menu_cmds.rs`,
+  `ui-egui` `panels/{smart_ui,layers,hr_fx_props}.rs`, `app/{frame,targets}.rs`,
+  `dialogs/{layer_style,smart_filter_dialog}.rs`, `menus/invoke.rs`, `tools/hr_vector_mask_view.rs`.
+  On sync: a new `Effects { .. }` literal upstream needs `stage_masks: Vec::new()`.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

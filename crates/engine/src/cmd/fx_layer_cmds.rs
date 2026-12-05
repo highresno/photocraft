@@ -388,8 +388,20 @@ pub(crate) fn refresh_live(doc: &mut Document) {
         // An empty stack shows the layer as it is.
         if sm.smart_filters.is_empty() {
             l.effects.live = None;
+            l.effects.stage_masks.clear();
             continue;
         }
+        // fork: ids and masks for stages made elsewhere (smart filter commands, old files).
+        let ids_ok = {
+            let ids: Vec<u64> = sm.smart_filters.iter().filter_map(stage_id).collect();
+            let unique: std::collections::HashSet<_> = ids.iter().collect();
+            ids.len() == sm.smart_filters.len() && unique.len() == ids.len() && l.effects.stage_masks.len() == ids.len()
+        };
+        if !ids_ok {
+            tidy_stages(l);
+            fresh = true;
+        }
+        let Some(sm) = l.effects.live.as_deref_mut() else { continue };
         let (contents, missing) = (sm.contents_id, sm.cache.is_none());
         let stale = match l.source_surface() {
             Some(raw) => live_stale(contents, fmt, raw),
@@ -437,6 +449,7 @@ pub(crate) fn add_live_filter_in(
         sm.filter_mask = Some(photocraft_doc::LayerMask { surface: sel.clone(), enabled: true, linked: true, density: 1.0, feather: 0.0 });
     }
     sm.smart_filters.push(sf);
+    tidy_stages(l);
     // Effects shown: the new filter is seen.
     l.effects.enabled = true;
     if !refresh_live_layer_in(doc, id, ctx)? {
@@ -446,7 +459,7 @@ pub(crate) fn add_live_filter_in(
 }
 
 /// Whether filters on layer `l` become live filters: pixel, type and shape layers.
-pub(crate) fn takes_live_filters(l: &Layer) -> bool {
+pub fn takes_live_filters(l: &Layer) -> bool {
     matches!(l.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_))
 }
 
@@ -516,6 +529,7 @@ pub(crate) fn stack_styles(l: &mut Layer, index: Option<usize>) {
     l.effects.psd_raw = None;
     let sm = l.effects.live.get_or_insert_with(|| Box::new(SmartObject::live()));
     sm.smart_filters.extend(moved.iter().map(style_stage));
+    tidy_stages(l);
 }
 
 /// Render stage `f` (an effect) on `cur`: the effect drawn by the compositor around and on the
@@ -597,7 +611,11 @@ fn set_style_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         let fx = fx.in_mode(doc.mode);
         let sm = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()).ok_or(EngineError::NoLayer(id))?;
         let f = sm.smart_filters.get_mut(index).ok_or_else(|| EngineError::Other("no live effect at this index".into()))?;
+        let keep = stage_id(f);
         f.params = json!({"fx": serde_json::to_value(&fx).unwrap_or(Value::Null)});
+        if let Some(k) = keep {
+            set_stage_id(f, k);
+        }
         refresh_live_layer(doc, id)?;
         Ok(())
     })?;
@@ -615,8 +633,141 @@ fn duplicate_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         let sm = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()).ok_or(EngineError::NoLayer(id))?;
         let f = sm.smart_filters.get(index).cloned().ok_or_else(|| EngineError::Other("no live effect at this index".into()))?;
         sm.smart_filters.insert(index + 1, f);
+        if let Some(l) = doc.layer_mut(id) {
+            tidy_stages(l);
+        }
         refresh_live_layer(doc, id)?;
         Ok(())
     })?;
     Ok(json!({"layer": id.0, "index": index + 1}))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stage ids and masks (UPSTREAM.md › Live Effects)
+//
+// Every live stage carries an id (`"__hrId"` in its params, so it travels with the stage through
+// moves, deletes and copies) and has its own mask in `Effects::stage_masks`, white (Reveal All)
+// from the start. A stage's result shows where its mask is white, over the stack's pixels before it.
+
+/// The params key of a live stage's id.
+pub const STAGE_ID: &str = "__hrId";
+
+/// A live stage's id.
+pub fn stage_id(f: &photocraft_doc::SmartFilter) -> Option<u64> {
+    f.params.get(STAGE_ID).and_then(Value::as_u64)
+}
+
+/// `params` without the fork's private keys, for running the filter itself.
+pub(crate) fn run_params(params: &Value) -> std::borrow::Cow<'_, Value> {
+    match params {
+        Value::Object(o) if o.keys().any(|k| k.starts_with("__hr")) => {
+            std::borrow::Cow::Owned(Value::Object(o.iter().filter(|(k, _)| !k.starts_with("__hr")).map(|(k, v)| (k.clone(), v.clone())).collect()))
+        }
+        _ => std::borrow::Cow::Borrowed(params),
+    }
+}
+
+fn set_stage_id(f: &mut photocraft_doc::SmartFilter, id: u64) {
+    if !f.params.is_object() {
+        f.params = json!({});
+    }
+    if let Some(o) = f.params.as_object_mut() {
+        o.insert(STAGE_ID.into(), json!(id));
+    }
+}
+
+/// Give every stage of `l`'s live stack an id and a mask (white), give a copied stage (an id
+/// seen before) a new id with a copy of the mask, and drop masks of stages that are gone.
+pub(crate) fn tidy_stages(l: &mut Layer) {
+    let Some(sm) = l.effects.live.as_deref_mut() else {
+        l.effects.stage_masks.clear();
+        return;
+    };
+    let mut next = sm.smart_filters.iter().filter_map(stage_id).max().unwrap_or(0).max(l.effects.stage_masks.iter().map(|(id, _)| *id).max().unwrap_or(0));
+    let mut seen = std::collections::HashSet::new();
+    for f in &mut sm.smart_filters {
+        match stage_id(f) {
+            Some(id) if seen.insert(id) => {
+                if !l.effects.stage_masks.iter().any(|(m, _)| *m == id) {
+                    l.effects.stage_masks.push((id, photocraft_doc::LayerMask::reveal_all()));
+                }
+            }
+            old => {
+                next += 1;
+                let mask = old.and_then(|o| l.effects.stage_masks.iter().find(|(m, _)| *m == o).map(|(_, m)| m.clone()));
+                set_stage_id(f, next);
+                seen.insert(next);
+                l.effects.stage_masks.push((next, mask.unwrap_or_else(photocraft_doc::LayerMask::reveal_all)));
+            }
+        }
+    }
+    l.effects.stage_masks.retain(|(id, _)| seen.contains(id));
+}
+
+/// The mask of stage `f` of the live stack `sm` in `doc`, unless it shows everything.
+pub(crate) fn stage_mask<'a>(doc: &'a Document, sm: &SmartObject, f: &photocraft_doc::SmartFilter) -> Option<&'a photocraft_doc::LayerMask> {
+    if !sm.is_live() {
+        return None;
+    }
+    let id = stage_id(f)?;
+    let l = live_owner(&doc.layers, sm.contents_id)?;
+    let m = l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m)?;
+    let white = m.surface.tile_count() == 0 && m.surface.default_pixel().first().is_some_and(|v| *v >= 1.0);
+    (m.enabled && !(white && m.density >= 1.0)).then_some(m)
+}
+
+/// Fingerprint of a mask for the stage cache: changes whenever a tile is painted.
+pub(crate) fn mask_fingerprint(m: &photocraft_doc::LayerMask) -> [u8; 32] {
+    let mut h = blake3::Hasher::new();
+    h.update(m.surface.default_bytes());
+    for (c, t) in m.surface.tiles() {
+        h.update(format!("{c:?}").as_bytes());
+        h.update(&(std::sync::Arc::as_ptr(t) as usize).to_le_bytes());
+    }
+    h.update(&[u8::from(m.enabled)]);
+    h.update(&m.density.to_bits().to_le_bytes());
+    h.update(&m.feather.to_bits().to_le_bytes());
+    *h.finalize().as_bytes()
+}
+
+static MASK_TARGET: Mutex<Option<(u64, u64)>> = Mutex::new(None);
+
+/// Paint into stage `stage`'s mask on layer `layer` (with the filter mask targeted), or into the
+/// stack's shared filter mask with `None`.
+pub fn set_stage_mask_target(layer: LayerId, stage: Option<u64>) {
+    *MASK_TARGET.lock().unwrap_or_else(PoisonError::into_inner) = stage.map(|s| (layer.0, s));
+}
+
+/// The stage whose mask is painted on `layer`, if any.
+pub fn stage_mask_target(layer: LayerId) -> Option<u64> {
+    MASK_TARGET.lock().unwrap_or_else(PoisonError::into_inner).filter(|(l, _)| *l == layer.0).map(|(_, s)| s)
+}
+
+/// The targeted stage mask's surface on layer `l`, for painting.
+pub(crate) fn stage_mask_surface(l: &mut Layer) -> Option<&mut Surface> {
+    let id = stage_mask_target(l.id)?;
+    l.effects.stage_masks.iter_mut().find(|(m, _)| *m == id).map(|(_, m)| &mut m.surface)
+}
+
+/// Free order from the start: move the effects of every pixel, type and shape layer of `doc` (an
+/// opened file, a pasted style) into its live stack, and render it.
+pub fn adopt_styles(doc: &mut Document) {
+    fn collect(layers: &[Layer], out: &mut Vec<LayerId>) {
+        for l in layers {
+            if let Some(ch) = l.children() {
+                collect(ch, out);
+            }
+            if takes_live_filters(l) && !l.effects.items.is_empty() {
+                out.push(l.id);
+            }
+        }
+    }
+    let mut ids = Vec::new();
+    collect(&doc.layers, &mut ids);
+    for id in ids {
+        if let Some(l) = doc.layer_mut(id) {
+            stack_styles(l, None);
+        }
+        let _ = refresh_live_layer(doc, id);
+    }
 }

@@ -584,10 +584,29 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             crate::panels::hr_fx_props::reveal(app, &ctx, LayerId(layer), index as usize);
             continue;
         }
-        if id == "ui.hrFilterSelect" {
+        if matches!(id.as_str(), "ui.hrFilterSelect" | "ui.hrStageMask" | "ui.hrFilterOverlay") {
             let (Some(layer), Some(index)) = (p.get("layer").and_then(Value::as_u64), p.get("index").and_then(Value::as_u64)) else { continue };
+            let active = app.session.active().is_some_and(|s| s.active_layer == Some(LayerId(layer)));
+            if !active {
+                let _ = app.run("layer.select", json!({"layer": layer}));
+            }
             let ctx = ui.ctx().clone();
             crate::panels::hr_fx_props::reveal_filter(app, &ctx, LayerId(layer), index as usize);
+            match id.as_str() {
+                // The effect's own mask: painting goes there.
+                "ui.hrStageMask" => {
+                    photocraft_engine::fx_layer_cmds::set_stage_mask_target(LayerId(layer), p.get("stage").and_then(Value::as_u64));
+                    app.select_filter_mask_target(Some(layer));
+                }
+                "ui.hrFilterOverlay" => crate::panels::hr_fx_props::open_overlay(app, &ctx, LayerId(layer), index as usize),
+                // The effect's name: painting goes back to the layer's pixels.
+                _ => {
+                    if photocraft_engine::fx_layer_cmds::stage_mask_target(LayerId(layer)).is_some() {
+                        photocraft_engine::fx_layer_cmds::set_stage_mask_target(LayerId(layer), None);
+                        app.select_filter_mask_target(None);
+                    }
+                }
+            }
             continue;
         }
         // Double-clicking a mask thumbnail opens its settings: show Properties.

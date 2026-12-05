@@ -146,15 +146,22 @@ fn embed_all_linked(s: &mut Session, _p: &Value) -> Result<Value> {
 fn has_doc(s: &Session) -> std::result::Result<(), String> {
     s.active().map(|_| ()).ok_or_else(|| "no document open".into())
 }
+/// fork: the active layer's filter stack: a smart object's, or any layer's live effects
+/// (UPSTREAM.md › Live Effects).
+fn active_stack(s: &Session) -> std::result::Result<&SmartObject, String> {
+    let d = s.active().ok_or("no document open")?;
+    let id = d.active_layer.ok_or("no active layer")?;
+    d.doc.layer(id).ok_or("no active layer")?.filter_stack().ok_or_else(|| "the layer has no effects".into())
+}
 fn has_smart_filters(s: &Session) -> std::result::Result<(), String> {
-    if active_smart(s)?.smart_filters.is_empty() { Err("the smart object has no smart filters".into()) } else { Ok(()) }
+    if active_stack(s)?.smart_filters.is_empty() { Err("the layer has no effects".into()) } else { Ok(()) } // fork
 }
 /// Delete Filter Mask with `ifPresent` needs only a smart object.
 pub(crate) fn smart_layer_active(s: &Session) -> std::result::Result<(), String> {
-    active_smart(s).map(|_| ())
+    active_stack(s).map(|_| ()) // fork
 }
 fn has_filter_mask(s: &Session) -> std::result::Result<(), String> {
-    active_smart(s)?.filter_mask.as_ref().map(|_| ()).ok_or_else(|| "the smart object has no filter mask".into())
+    active_stack(s)?.filter_mask.as_ref().map(|_| ()).ok_or_else(|| "the layer has no effects mask".into()) // fork
 }
 fn convertible(s: &Session) -> std::result::Result<(), String> {
     let d = s.active().ok_or("no document open")?;
@@ -352,7 +359,7 @@ pub fn specs() -> Vec<CommandSpec> {
             |s, p| {
                 if p.get("ifPresent").and_then(Value::as_bool) == Some(true) {
                     let id = layer_param(s, p)?;
-                    if smart(&s.active().ok_or(EngineError::NoDocument)?.doc, id)?.filter_mask.is_none() {
+                    if filters::stack(&s.active().ok_or(EngineError::NoDocument)?.doc, id)?.filter_mask.is_none() {
                         return Ok(Value::Null);
                     }
                 }

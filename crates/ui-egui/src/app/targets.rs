@@ -47,7 +47,7 @@ impl PhotocraftApp {
             || (matches!(st.channel_view.target, photocraft_engine::channel_cmds::ChannelTarget::Color(_))
                 && photocraft_engine::mask_view_cmds::current(st).is_some_and(|v| v.filter)))
             && st.doc.quick_mask.is_none();
-        composite && st.doc.layer(id).is_some_and(|l| matches!(&l.content, photocraft_doc::LayerContent::Smart(sm) if !sm.smart_filters.is_empty()))
+        composite && st.doc.layer(id).and_then(|l| l.filter_stack()).is_some_and(|sm| !sm.smart_filters.is_empty()) // fork: live effects' masks too
     }
 
     /// The active layer's vector mask is the Layers panel's target, and no alpha channel or Quick

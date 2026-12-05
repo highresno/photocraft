@@ -15,12 +15,12 @@ pub(super) fn smart(doc: &Document, id: LayerId) -> Result<&SmartObject> {
 /// fork: the smart filter stack of layer `id`: a smart object's, else its live filters
 /// (UPSTREAM.md › Live Effects).
 pub(super) fn stack(doc: &Document, id: LayerId) -> Result<&SmartObject> {
-    doc.layer(id).ok_or(EngineError::NoLayer(id))?.filter_stack().ok_or_else(|| other("the layer is not a smart object and has no live filters"))
+    doc.layer(id).ok_or(EngineError::NoLayer(id))?.filter_stack().ok_or_else(|| other("the layer has no effects"))
 }
 
 /// fork: [`stack`], for editing.
 pub(super) fn stack_mut(doc: &mut Document, id: LayerId) -> Result<&mut SmartObject> {
-    doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.filter_stack_mut().ok_or_else(|| other("the layer is not a smart object and has no live filters"))
+    doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.filter_stack_mut().ok_or_else(|| other("the layer has no effects"))
 }
 
 pub(super) fn smart_mut(doc: &mut Document, id: LayerId) -> Result<&mut SmartObject> {
@@ -49,6 +49,10 @@ pub(crate) fn filter_mask_paintable(l: &Layer) -> std::result::Result<(), String
 pub(crate) fn filter_mask_surface(doc: &mut Document, id: LayerId) -> Result<&mut Surface> {
     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
     filter_mask_paintable(l).map_err(EngineError::Other)?;
+    // fork: the targeted live stage's own mask (UPSTREAM.md › Live Effects).
+    if crate::fx_layer_cmds::stage_mask_target(id).is_some() && !matches!(l.content, LayerContent::Smart(_)) {
+        return crate::fx_layer_cmds::stage_mask_surface(l).ok_or_else(|| other("that effect has no mask"));
+    }
     let sm = smart_mut_of(l)?;
     Ok(&mut sm.filter_mask.get_or_insert_with(LayerMask::reveal_all).surface)
 }
@@ -230,7 +234,11 @@ pub(super) fn set_filter_params(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(params) = shape_params {
             f.params = params;
         } else if replace {
+            let keep = crate::fx_layer_cmds::stage_id(f); // fork: live stage ids survive
             f.params = new;
+            if let (Some(k), Some(o)) = (keep, f.params.as_object_mut()) {
+                o.insert(crate::fx_layer_cmds::STAGE_ID.into(), json!(k));
+            }
         } else {
             match (&mut f.params, new) {
                 (Value::Object(old), Value::Object(n)) => old.extend(n),

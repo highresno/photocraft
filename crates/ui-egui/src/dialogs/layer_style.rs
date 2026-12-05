@@ -804,7 +804,7 @@ pub fn add_effect(app: &mut PhotocraftApp, ctx: &egui::Context, layer: Option<ph
     let key = format!("hr-fx-add:{}", ADDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     apply_coalesced(app, &f, &key)?;
     // Free order: on a layer with live effects, the new effect goes on top of that stack.
-    let stacked = app.session.active().and_then(|s| s.doc.layer(id)).is_some_and(|l| l.effects.live.is_some());
+    let stacked = app.session.active().and_then(|s| s.doc.layer(id)).is_some_and(photocraft_engine::fx_layer_cmds::takes_live_filters);
     if stacked {
         let r = app.run("layer.liveEffects.stackStyle", json!({"layer": id.0, "index": index, "coalesce": key}))?;
         let at = r.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
@@ -868,7 +868,14 @@ pub fn pattern_list(app: &PhotocraftApp) -> Value {
 
 /// Apply the dialog: replace the layer's effects with the dialog's instances.
 pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value, String> {
-    apply(f, |id, p| app.run(id, p))
+    let r = apply(f, |id, p| app.run(id, p))?;
+    // fork: free order from the start: on a pixel, type or shape layer the effects join its one
+    // Effects list (UPSTREAM.md › Live Effects).
+    let stack = app.session.active().and_then(|s| s.active_layer.and_then(|id| s.doc.layer(id))).filter(|l| photocraft_engine::fx_layer_cmds::takes_live_filters(l) && !l.effects.items.is_empty()).map(|l| l.id.0);
+    if let Some(layer) = stack {
+        app.run("layer.liveEffects.stackStyle", json!({"layer": layer}))?;
+    }
+    Ok(r)
 }
 
 /// Every parameter group is edited as an object. Validate before preview or confirmation so

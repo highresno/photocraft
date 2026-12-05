@@ -155,7 +155,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     let (header_height, mask_size) = smart_filters_header_geometry(app.ui.layers_panel_options.thumbnail_size, t.pro);
     // fork: an effect layer's header is a plain "Effects" row; its mask thumbnail shows only once it
     // has a filter mask (UPSTREAM.md › Effect layers).
-    let effect = photocraft_engine::fx_layer_cmds::is_effect(sm);
+    let effect = photocraft_engine::fx_layer_cmds::is_effect(sm) || sm.is_live(); // fork: live effects too
     let (header_height, mask_size) = if effect && sm.filter_mask.is_none() { (SUB_ROW_H, 0.0) } else { (header_height, mask_size) };
     let indent = 30.0 + crate::layer_row_ui::indent(depth, ui.available_width(), 130.0);
     let Some(st) = app.session.active() else { return };
@@ -216,11 +216,41 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
             }
             let sw_resp = ui.interact(sw.expand(2.0), ui.scope_id().with(("sf-mask", l.id.0)), Sense::click());
             if sw_resp.clicked() {
+                photocraft_engine::fx_layer_cmds::set_stage_mask_target(l.id, None); // fork: the shared mask
                 actions.extend(filter_mask_click(l, sm, ui.input(|i| i.modifiers)));
             }
         }
         let blend = index.map(|_| Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0)));
         let right = blend.map_or(rect.right() - crate::layer_row_ui::RIGHT_PAD, |r| r.left() - 4.0);
+        // fork: a live effect's own mask, left of its name; a click paints into it
+        // (UPSTREAM.md › Live Effects).
+        let x = match index {
+            Some(i) if sm.is_live() => {
+                let stage = sm.smart_filters.get(i).and_then(photocraft_engine::fx_layer_cmds::stage_id);
+                let mask = stage.and_then(|id| l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m));
+                let thumb = crate::mask_thumbs_ui::snap(ui.ctx(), Rect::from_min_size(pos2(x, rect.center().y - 8.0), vec2(16.0, 16.0)));
+                if let (Some(stage), Some(mask)) = (stage, mask) {
+                    let tex = app.mask_thumb_kind(ui.ctx(), doc, l.id, mask, 100u8.saturating_add((i % 150) as u8));
+                    ui.painter().image(tex, thumb, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+                    ui.painter().rect_stroke(thumb, 1.0, Stroke::new(1.0, t.field_border), egui::StrokeKind::Inside);
+                    if app.ui.filter_mask_target == Some(l.id.0)
+                        && app.filter_mask_targeted()
+                        && photocraft_engine::fx_layer_cmds::stage_mask_target(l.id) == Some(stage)
+                    {
+                        crate::mask_thumbs_ui::paint_brackets(ui.painter(), thumb, t.text);
+                    }
+                    let thumb_resp = ui.interact(thumb.expand(2.0), ui.scope_id().with(("fx-stage-mask", l.id.0, i)), Sense::click());
+                    let thumb_resp = thumb_resp.on_hover_text(tl!("Effect mask: click, then paint black on the canvas to hide the effect there"));
+                    thumb_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Effect mask")));
+                    if thumb_resp.clicked() {
+                        ui.ctx().data_mut(|d| d.insert_temp::<FilterDrag>(selected_key(doc.id), (l.id.0, index)));
+                        actions.push(("ui.hrStageMask".into(), json!({"layer": l.id.0, "index": i, "stage": stage})));
+                    }
+                }
+                thumb.right() + 6.0
+            }
+            _ => x,
+        };
         crate::layer_row_ui::label(
             ui.painter(),
             x,
@@ -261,7 +291,25 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
             && hit(egui::Response::double_clicked)
             && (active || select_before_editor(app, l.id.0, actions))
         {
-            open_editor(app, ui.ctx(), l.id.0, sm, i);
+            // fork: a live effect's settings open in the overlay (UPSTREAM.md › Live Effects).
+            if sm.is_live() && crate::panels::hr_fx_props::overlay_fits(sm, i) {
+                actions.push(("ui.hrFilterOverlay".into(), json!({"layer": l.id.0, "index": i})));
+            } else {
+                open_editor(app, ui.ctx(), l.id.0, sm, i);
+            }
+        }
+        // fork: the "Effects" row of live effects has a plus that adds another one.
+        if index.is_none() && sm.is_live() {
+            let plus = Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0));
+            let plus_resp = ui.interact(plus, ui.scope_id().with(("fx-live-add", l.id.0)), Sense::click());
+            if plus_resp.hovered() {
+                ui.painter().rect_filled(plus, t.radius_sm, t.hover);
+            }
+            icons::paint(ui, plus, "plus", 12.0, if plus_resp.hovered() { t.icon } else { t.text_dim });
+            let plus_resp = plus_resp.on_hover_text(tl!("Add an effect"));
+            plus_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Add an effect")));
+            let id = l.id;
+            crate::press_menu::show(&plus_resp, |ui, menu| crate::layer_style::add_effect_menu(app, ui, menu, Some(id)));
         }
         if let (Some(i), Some(r)) = (index, blend) {
             let blend_resp = ui.interact(r, ui.scope_id().with(("sf-blend", l.id.0, i)), Sense::click());
@@ -288,8 +336,8 @@ fn filter_row_label(sm: &SmartObject, index: Option<usize>) -> (String, bool, bo
     match index {
         // fork: effect layers call their stack "Effects".
         None if photocraft_engine::fx_layer_cmds::is_effect(sm) => ("Effects".to_string(), sm.filters_enabled, sm.filters_enabled),
-        // fork: a layer's live filters are "Live Effects" (UPSTREAM.md › Live Effects).
-        None if sm.is_live() => (tl!("Live Effects").to_string(), sm.filters_enabled, sm.filters_enabled),
+        // fork: a layer's live effects are just "Effects" (UPSTREAM.md › Live Effects).
+        None if sm.is_live() => (tl!("Effects").to_string(), sm.filters_enabled, sm.filters_enabled),
         None => (tl!("Smart Filters").to_string(), sm.filters_enabled, sm.filters_enabled),
         Some(i) => {
             let filter = &sm.smart_filters[i];

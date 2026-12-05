@@ -309,6 +309,9 @@ pub struct Effects {
     /// [`LIVE_SOURCE`], no bytes) whose smart filters run on the layer's own pixels
     /// ([`Layer::source_surface`]); its `cache` is what the layer shows ([`Layer::surface`]).
     pub live: Option<Box<SmartObject>>,
+    /// fork: each live stage's own mask, by the stage's id (the `"__hrId"` key in its params), so
+    /// it moves with the stage (UPSTREAM.md › Live Effects).
+    pub stage_masks: Vec<(u64, LayerMask)>,
 }
 
 /// fork: the embedded "file name" of a layer's live filter stack ([`Effects::live`]).

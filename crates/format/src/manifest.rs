@@ -195,6 +195,9 @@ pub struct LiveM {
     pub cache: Option<SurfaceM>,
     #[serde(default)]
     pub mask: Option<MaskM>,
+    /// fork: each stage's own mask, by stage id.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stage_masks: Vec<(u64, MaskM)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
