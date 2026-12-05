@@ -57,6 +57,11 @@ fn tolerance(app: &PhotocraftApp) -> f64 {
     SNAP_PX / f64::from(app.point_zoom().max(0.01))
 }
 
+/// Has the pointer moved a screen pixel or more from `start`?
+fn moved_px(app: &PhotocraftApp, start: [f64; 2], end: [f64; 2]) -> bool {
+    dist(start, end) * f64::from(app.point_zoom()) >= 1.0
+}
+
 fn sub(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
     [a[0] - b[0], a[1] - b[1]]
 }
@@ -307,6 +312,10 @@ pub(crate) fn snap_drag(app: &PhotocraftApp, target: PathRef, base: &Path, edit:
     let at = |k: &photocraft_doc::Knot| [k.anchor.x, k.anchor.y];
     let d = sub(end, start);
     let tol = tolerance(app);
+    // A click (no move yet) stays a click: the guides never nudge what it pressed.
+    if !moved_px(app, start, end) {
+        return (end, Vec::new());
+    }
     match edit {
         Edit::Anchors(list) | Edit::Curvature(list) if on(app) => {
             // The anchor pressed on: the selected one nearest the press.
@@ -349,6 +358,33 @@ pub(crate) fn snap_drag(app: &PhotocraftApp, target: PathRef, base: &Path, edit:
         }
         _ => (end, Vec::new()),
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Path Selection
+
+/// Where a Path Selection drag from `start` to `end` goes with the guides: the moving anchor
+/// nearest the press lands on the targets, the rest of the path follows.
+pub(crate) fn snap_path_move(app: &PhotocraftApp, start: [f64; 2], end: [f64; 2]) -> ([f64; 2], Vec<Mark>) {
+    // A click (no move yet) stays a click: the guides never nudge what it pressed.
+    if !on(app) || !moved_px(app, start, end) {
+        return (end, Vec::new());
+    }
+    let Some((target, path, moving)) = crate::vector_ui::hr_moving_path(app) else { return (end, Vec::new()) };
+    let at = |[s, k]: [usize; 2]| path.subpaths.get(s).and_then(|sp| sp.knots.get(k)).map(|kn| [kn.anchor.x, kn.anchor.y]);
+    let Some(held) = moving.iter().filter_map(|r| at(*r)).min_by(|a, b| dist(*a, start).total_cmp(&dist(*b, start))) else { return (end, Vec::new()) };
+    let t = Targets::of_app(app, Some((target, &moving)));
+    let d = sub(end, start);
+    let (q, marks) = t.snap([held[0] + d[0], held[1] + d[1]], tolerance(app));
+    ([start[0] + q[0] - held[0], start[1] + q[1] - held[1]], marks)
+}
+
+/// The guides of a Path Selection drag in progress.
+pub(crate) fn draw_path_move(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn([f64; 2]) -> Pos2) {
+    let Some(d) = app.drag.as_ref().filter(|d| d.tool == Tool::PathSelection) else { return };
+    let end = d.points.last().map_or(d.start, |p| [p[0], p[1]]);
+    let (_, marks) = snap_path_move(app, d.start, end);
+    draw(app, painter, to_scr, &marks);
 }
 
 // ---------------------------------------------------------------------------------------------

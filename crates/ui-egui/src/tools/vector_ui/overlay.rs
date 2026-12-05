@@ -295,5 +295,6 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
     // fork: the Smart Guides where the next Pen click goes (UPSTREAM.md › Vector-style path tools).
     if app.session.active().is_some_and(|st| st.doc.id == doc.id) && app.ui.pen_doc.is_none_or(|d| d == doc.id) {
         crate::hr_path_guides::draw_pen_hover(app, painter, &to_scr);
+        crate::hr_path_guides::draw_path_move(app, painter, &to_scr);
     }
 }

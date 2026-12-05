@@ -391,6 +391,8 @@ pub(crate) fn path_selection_preview(app: &PhotocraftApp, doc: &Document) -> Opt
         return None;
     }
     let end = d.points.last().map_or(d.start, |p| [p[0], p[1]]);
+    // fork: Smart Guides snap the move (UPSTREAM.md › Vector-style path tools).
+    let end = crate::hr_path_guides::snap_path_move(app, d.start, end).0;
     let [dx, dy] = path_selection_offset(d.start, end).filter(|o| o.iter().all(|v| v.is_finite()))?;
     if let Some((r, path)) = crate::path_components::moved_selected(app, [dx, dy]) {
         return match r {
@@ -409,6 +411,8 @@ pub(crate) fn path_selection_preview(app: &PhotocraftApp, doc: &Document) -> Opt
 }
 
 pub fn path_selection_finish(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2]) {
+    // fork: Smart Guides snap the move (UPSTREAM.md › Vector-style path tools).
+    let end = crate::hr_path_guides::snap_path_move(app, start, end).0;
     let tol = 6.0 / f64::from(app.point_zoom().max(0.01));
     let Some([dx, dy]) = path_selection_offset(start, end) else {
         let Some(st) = app.session.active() else { return };
@@ -447,4 +451,22 @@ pub fn path_selection_finish(app: &mut PhotocraftApp, start: [f64; 2], end: [f64
             app.run("path.set", json!({"name": name, "path": photocraft_engine::vector_cmds::path_json(&moved)}))
         }
     };
+}
+
+/// fork: what a Path Selection drag moves, for its Smart Guides (UPSTREAM.md › Vector-style path
+/// tools): the path, as Direct Selection names it, and the anchors that move (the selected
+/// components', else all of them).
+pub(crate) fn hr_moving_path(app: &PhotocraftApp) -> Option<(crate::direct_select::PathRef, Path, Vec<[usize; 2]>)> {
+    use crate::direct_select::PathRef;
+    if let Some((r, path, _)) = crate::path_components::selected(app) {
+        return Some((r, path, app.ui.direct_selection.anchors.clone()));
+    }
+    let (target, path) = target_path(app)?;
+    let r = match target {
+        PathTarget::Work => PathRef::Work,
+        PathTarget::Shape(id) | PathTarget::VectorMask(id) => PathRef::Layer(id),
+        PathTarget::Saved(name) => PathRef::Saved(app.session.active()?.doc.paths.iter().position(|p| p.name == name)?),
+    };
+    let all = path.subpaths.iter().enumerate().flat_map(|(s, sp)| (0..sp.knots.len()).map(move |k| [s, k])).collect();
+    Some((r, path, all))
 }
