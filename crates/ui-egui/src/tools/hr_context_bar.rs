@@ -258,6 +258,11 @@ fn rect_id() -> egui::Id {
     egui::Id::unique("hr-context-bar-rect")
 }
 
+/// The id under which whether the current press started on the bar is kept.
+fn press_id() -> egui::Id {
+    egui::Id::unique("hr-context-bar-press")
+}
+
 /// Draws the bar on the active document's tile (the canvas's overlay pass calls it).
 pub fn draw(app: &mut PhotocraftApp, ui: &mut egui::Ui, xf: &ViewXform) {
     if !wanted(app) {
@@ -265,10 +270,19 @@ pub fn draw(app: &mut PhotocraftApp, ui: &mut egui::Ui, xf: &ViewXform) {
     }
     let Some(sit) = situation(app) else { return };
     let ctx = ui.ctx().clone();
-    // Step aside while the pointer is pressed on the canvas (painting, dragging, marquee).
+    // Step aside while the pointer is pressed on the canvas (painting, dragging, marquee). Where
+    // a press started is decided once, when it starts: a press on the bar (its grip being
+    // dragged) or on its menus keeps it shown however far it moves.
     let last: Option<egui::Rect> = ctx.data(|d| d.get_temp(rect_id()));
-    let working = ctx
-        .input(|i| i.pointer.any_down() && i.pointer.press_origin().is_some_and(|p| xf.rect.contains(p) && !last.is_some_and(|r| r.expand(4.0).contains(p))));
+    let (pressed, down, origin) = ctx.input(|i| (i.pointer.any_pressed(), i.pointer.any_down(), i.pointer.press_origin()));
+    if pressed {
+        // On the bar, or on anything floating over the canvas (its dropdowns and ⋯ menu).
+        let on_bar =
+            origin.is_some_and(|p| last.is_some_and(|r| r.expand(4.0).contains(p)) || ctx.layer_id_at(p).is_some_and(|l| l.order != egui::Order::Background));
+        ctx.data_mut(|d| d.insert_temp(press_id(), on_bar));
+    }
+    let on_bar: bool = ctx.data(|d| d.get_temp(press_id())).unwrap_or(false);
+    let working = down && !on_bar && origin.is_some_and(|p| xf.rect.contains(p));
     if working {
         return;
     }
