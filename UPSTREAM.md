@@ -604,6 +604,26 @@ the same commit. Format:
 - On sync: if upstream reworks `commit()` in the transform tool, re-hook `before`/`after` around
   the `edit.transform` call. If upstream adds its own "smart transform" option, ask Magnus.
 
+### Sharp type and shapes when zoomed in (since 2026-12-05)
+- What: past 100 % zoom, when the part in view holds type, shape layers or vector masks, Photo
+  composites that part again in the background at the zoom's scale (pixel layers as they are,
+  Nearest Neighbor; type, shapes, smart objects and layer styles re-rendered from their vector
+  data, as Image Size does) and draws it over the canvas. Edges stay crisp at any zoom. Any edit
+  or live preview hides it until the new render is ready (about 0.1 s after the view settles).
+  The document and exports are unchanged. Off for turned, flipped or pixel-aspect views, live
+  previews, 32-bit HDR preview, and documents with effect layers or smart filters (those keep
+  sizes in pixels, so they would look different scaled up). Capped at 6 MP per render, scale
+  2 to 16.
+- Why: Magnus felt type and shapes looked rasterized, not vector. They already re-render from
+  vector after every transform; only the zoomed-in display showed document pixels.
+- Files: `crates/engine/src/hr_sharp_view.rs` (new: builds and composites the scaled region),
+  `crates/ui-egui/src/canvas/hr_sharp_zoom.rs` (new: background render and overlay), `// fork:`
+  lines in `crates/engine/src/lib.rs` (mod) and `crates/ui-egui/src/canvas.rs` (mod, the
+  `sharp_plain` flag in `paint_canvas` and the call before the channel overlays).
+- On sync: if upstream changes `crop_doc`, `resample_doc` or `for_each_surface` in
+  `image_cmds.rs`, adjust `sharp_view`. If upstream adds its own vector display at high zoom,
+  drop this and ask Magnus.
+
 ### Options bar metrics (since 2026-12-05)
 
 - What: every control in the tool options bar under the menu has the same size, for every tool:

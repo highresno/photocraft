@@ -27,6 +27,7 @@ mod filter_preview;
 mod gesture;
 pub mod gpu_canvas;
 pub mod guide_select;
+mod hr_sharp_zoom; // fork: sharp type and shapes when zoomed in
 pub mod layer_pick_ui;
 pub mod move_ui;
 mod navigator;
@@ -402,6 +403,8 @@ fn paint_canvas(
     // Live adjustment previews on big documents use a downsampled proxy (see proxy.rs), unless
     // Preferences › Performance › Low Resolution Previews is off.
     let mut on_gpu = false;
+    // fork: the document as it is, for the sharp zoom overlay (UPSTREAM.md › Sharp type and shapes).
+    let mut sharp_plain = !beyond && !app.ui.view.pattern_preview;
     // A flipped or pixel-aspect-corrected view draws through the CPU path (the GPU canvas shader
     // has no mirroring or non-square pixels). Rotation stays on the GPU: it is a view uniform.
     let gpu_ok = crate::gpu_canvas::gpu_view_ok(flip, view.rotation, aspect);
@@ -418,6 +421,7 @@ fn paint_canvas(
             ensure_adjust_proxy(app, idx, render_zoom).or_else(|| ensure_filter_preview(app, idx, ctx)).or_else(|| ensure_proxy_preview(app, idx, render_zoom))
     {
         on_gpu = true;
+        sharp_plain = false; // fork
         app.navigator_gpu.remove(&doc.id);
         let original_size = [doc.size.width.div_ceil(k), doc.size.height.div_ceil(k)];
         let shown = filter_preview_display_doc(app, doc, key);
@@ -504,6 +508,7 @@ fn paint_canvas(
         // The area the image covers: a size-changing preview's own (Image › Rotation).
         let area = textures.as_ref().map_or(doc.bounds(), |t| t.bounds);
         shown_area = area;
+        sharp_plain &= area == doc.bounds(); // fork
         if area != doc.bounds() {
             edge_rect = xf.doc_rect(area);
         }
@@ -532,6 +537,10 @@ fn paint_canvas(
             paint_cpu_document(painter, &pattern_xf(&xf, c, tile), area, rotated, checkerboard, tex, opaque);
         }
     }
+    // fork: type and shapes re-rendered at the zoom's scale (UPSTREAM.md › Sharp type and shapes).
+    let sharp_key = egui::Id::unique(("hr-sharp", ctx.viewport_id(), idx, primary)).value();
+    let sharp = hr_sharp_zoom::SharpInput { ctx, painter, xf: &xf, idx, output, zoom: view.zoom, key: sharp_key };
+    hr_sharp_zoom::paint(app, sharp, sharp_plain);
     // Channels panel: alpha / Quick Mask overlays and single-channel views (channel_view.rs).
     if let Some(tex) = crate::channel_view::ensure(app, ctx, idx, output) {
         // Rendered from the live preview, so over the area the preview is shown in.
