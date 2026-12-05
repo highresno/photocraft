@@ -7,7 +7,6 @@ use crate::PhotocraftApp;
 use crate::shape_gradient_ui::GradientChoices;
 use crate::shape_paint_ui::{PaintChange, paint_param, swatch};
 use crate::state::Tool;
-use crate::theme::Tokens;
 use crate::vector_ui::{enabled_stroke_width, paint_gesture};
 
 fn solid(color: [f32; 4]) -> photocraft_doc::Fill {
@@ -35,12 +34,9 @@ fn selected_shape(session: &photocraft_engine::Session) -> Option<SelectedShape>
 /// The Shape tools' options. `paint` shows Fill and Stroke: off in Path mode, where a drag draws
 /// only an outline, but the tool's geometry (radius, sides, weight, custom shape) stays.
 pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool, paint: bool) {
-    let t = Tokens::get(ui.ctx());
-    let lbl = |ui: &mut egui::Ui, s: &str| {
-        let label = ui.label(egui::RichText::new(s).color(t.text_dim).size(12.0));
-        // The caption scrubs and names the control drawn right after it.
-        crate::widgets::scrub_option_label(ui, &label);
-    };
+    // fork: the options bar's one label style and label-to-field gap (UPSTREAM.md › Options bar metrics).
+    // The caption scrubs and names the control drawn right after it.
+    let lbl = |ui: &mut egui::Ui, s: &str| crate::panels::opt_label(ui, s);
     let o = &mut app.ui.tool_options;
     // Path mode edits only the next outline: an active shape layer is not the target.
     let target = if paint { selected_shape(&app.session) } else { None };

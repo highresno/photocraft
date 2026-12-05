@@ -477,8 +477,15 @@ fn combo_button(ui: &mut Ui, id: egui::Id, text: &egui::WidgetText, width: f32, 
     let response = ui.interact(outer, id, Sense::click());
     if ui.is_rect_visible(outer) {
         let visuals = if open { &ui.visuals().widgets.open } else { ui.style().interact(&response) };
-        let shape =
-            egui::epaint::RectShape::new(outer.expand(visuals.expansion), visuals.corner_radius, visuals.weak_bg_fill, visuals.bg_stroke, StrokeKind::Inside);
+        // fork: in the options bar a dropdown looks like the number fields beside it.
+        let (fill, stroke, radius) = if super::bar::active(ui) {
+            let t = Tokens::get(ui.ctx());
+            let fill = if open || response.hovered() { t.hover } else { t.field };
+            (fill, Stroke::new(1.0, t.field_border), egui::CornerRadius::same(t.radius_sm as u8))
+        } else {
+            (visuals.weak_bg_fill, visuals.bg_stroke, visuals.corner_radius)
+        };
+        let shape = egui::epaint::RectShape::new(outer.expand(visuals.expansion), radius, fill, stroke, StrokeKind::Inside);
         ui.painter().set(background, shape);
         let icon_rect = Align2::RIGHT_CENTER.align_size_within_rect(icon_size, rect);
         chevron_icon(ui, icon_rect.expand(visuals.expansion), visuals, open);

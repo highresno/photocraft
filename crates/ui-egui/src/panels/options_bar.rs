@@ -88,6 +88,8 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 // Include its gutter in the container layout, including right-aligned actions.
                 egui::Frame::NONE.inner_margin(egui::Margin { right: 2, ..Default::default() }).show(ui, |ui| {
                     crate::direction::horizontal_centered(ui, |ui| {
+                        // fork: every control in the bar takes the standard metrics (UPSTREAM.md › Options bar metrics).
+                        widgets::bar::begin(ui);
                         if t.pro {
                             crate::chrome_ui::home_button(app, ui);
                             widgets::vline(ui, 22.0);
@@ -195,6 +197,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 });
             });
         });
+    widgets::bar::end(ui.ctx());
 }
 
 /// The per-tool options of the bar: the brush, mixer, marquee, pencil and view controls.
@@ -385,7 +388,7 @@ fn brush_specific_options(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: Tokens,
 
 /// Marquee tools: selection mode, feather, anti-alias, style and fixed size.
 fn marquee_options(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
-    ui.spacing_mut().item_spacing.x = 2.0;
+    ui.spacing_mut().item_spacing.x = widgets::bar::SEGMENT_GAP;
     for (i, (icon, tip)) in [
         ("square", tl!("New selection").to_string()),
         ("plus", crate::i18n::fmt(tl!("Add to selection  ({key})"), &[("key", &crate::shortcuts::pretty("Shift"))])),
@@ -399,7 +402,7 @@ fn marquee_options(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             app.ui.selection_mode = i as u8;
         }
     }
-    ui.spacing_mut().item_spacing.x = 8.0;
+    ui.spacing_mut().item_spacing.x = widgets::bar::ITEM_GAP;
     widgets::vline(ui, 22.0);
     let (units, size) = fixed_size_units(app);
     let o = &mut app.ui.tool_options;
@@ -556,7 +559,7 @@ fn selection_specific_options(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: 
                 app.ui.panels.gradient_editor = true;
             }
             widgets::vline(ui, 22.0);
-            ui.spacing_mut().item_spacing.x = 2.0;
+            ui.spacing_mut().item_spacing.x = widgets::bar::SEGMENT_GAP;
             let before = app.ui.tool_options.clone();
             for (style, icon, tip) in [
                 ("linear", "gradient", tl!("Linear Gradient")),
@@ -569,7 +572,7 @@ fn selection_specific_options(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: 
                     app.ui.tool_options.gradient_style = style.into();
                 }
             }
-            ui.spacing_mut().item_spacing.x = 8.0;
+            ui.spacing_mut().item_spacing.x = widgets::bar::ITEM_GAP;
             // Only the Classic gradient paints pixels with a blend Mode and Opacity; the live
             // Gradient makes a Normal, 100 % fill layer, changed in the Layers panel (#12007).
             if classic {
@@ -946,6 +949,10 @@ pub(crate) fn opt_label(ui: &mut egui::Ui, s: &str) {
     let text = if t.pro && !s.ends_with(':') { format!("{s}:") } else { s.to_string() };
     let label = ui.add(egui::Label::new(RichText::new(tl!(&text)).color(t.text_dim)).selectable(false));
     widgets::scrub_option_label(ui, &label);
+    // fork: a label sits closer to its field than two controls sit to each other.
+    if widgets::bar::active(ui) {
+        ui.add_space(widgets::bar::LABEL_GAP - ui.spacing().item_spacing.x);
+    }
 }
 
 /// The largest Fixed Size side, in pixels.

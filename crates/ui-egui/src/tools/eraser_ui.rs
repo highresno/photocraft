@@ -92,10 +92,9 @@ pub fn mode_dropdown(ui: &mut egui::Ui, mode: &mut String) -> bool {
     widgets::dropdown(ui, "eraser-mode", tl!("Mode"), mode, &modes, 96.0)
 }
 
+// fork: the options bar's one label style and label-to-field gap (UPSTREAM.md › Options bar metrics).
 fn opt(ui: &mut egui::Ui, text: &str) {
-    let t = Tokens::get(ui.ctx());
-    let label = ui.label(egui::RichText::new(tl!(&text)).color(t.text_dim).size(12.0));
-    crate::widgets::scrub_option_label(ui, &label);
+    crate::panels::opt_label(ui, text);
 }
 
 /// The reference application's alert for a Background Eraser Angle typed outside −180…180.

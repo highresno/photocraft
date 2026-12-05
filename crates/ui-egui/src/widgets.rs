@@ -13,6 +13,8 @@ mod type_ahead;
 pub use type_ahead::close_list as close_dropdown_list;
 pub use type_ahead::list_open as dropdown_list_open;
 
+// fork: options bar metrics (UPSTREAM.md › Options bar metrics).
+pub mod bar;
 mod buttons;
 mod color;
 mod dropdown;

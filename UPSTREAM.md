@@ -511,6 +511,23 @@ the same commit. Format:
 - On sync: if upstream reworks `commit()` in the transform tool, re-hook `before`/`after` around
   the `edit.transform` call. If upstream adds its own "smart transform" option, ask Magnus.
 
+### Options bar metrics (since 2026-12-05)
+
+- What: every control in the tool options bar under the menu has the same size, for every tool:
+  26 pt tall (number fields, dropdowns, buttons, icon buttons), the theme's small radius, number
+  fields 60 or 80 pt wide (a tool's own width is snapped to the nearer), icon buttons 26 pt with a
+  16 pt glyph, 8 pt between controls, 5 pt from a label to its field, 2 pt inside a segmented icon
+  group, and 18 pt group separators. Dropdowns there are drawn like the number fields.
+- Why: Magnus found the bar's mixed heights, widths and paddings untidy.
+- Files: `crates/ui-egui/src/widgets/bar.rs` (all metrics), and `// fork:` lines in `widgets.rs`,
+  `widgets/fields.rs` (`value_field_in`), `widgets/buttons.rs` (`button_layout`),
+  `widgets/panel.rs` (`vline`), `widgets/dropdown.rs` (`combo_button`), `icons.rs`
+  (`button_with_icon_size_tip`), `panels/options_bar.rs` (`bar::begin`/`end`, `opt_label`),
+  `tools/eraser_ui.rs` and `tools/shape_options.rs` (their labels use `opt_label`). The widgets
+  only change while `bar::active(ui)`, so panels, dialogs and popups keep upstream's sizes.
+- On sync: keep the `bar::active` checks in those widgets. A new options-bar control that draws
+  itself (not through these widgets) should read `widgets::bar` too.
+
 ## Log
 
 Newest first.

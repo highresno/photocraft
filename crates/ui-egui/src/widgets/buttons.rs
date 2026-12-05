@@ -152,7 +152,8 @@ pub fn button_height(ctx: &egui::Context) -> f32 {
 
 fn button_layout(ui: &Ui, label: &str, min_width: f32, height: Option<f32>, fg: Color32) -> (std::sync::Arc<egui::Galley>, Vec2) {
     let galley = ui.painter().layout_no_wrap(tl!(label).to_owned(), theme::medium(13.0), fg);
-    let h = height.unwrap_or(button_height(ui.ctx()));
+    // fork: buttons in the options bar are as tall as its other controls.
+    let h = height.unwrap_or(if super::bar::active(ui) { super::bar::CONTROL_H } else { button_height(ui.ctx()) });
     let size = vec2((galley.size().x + 28.0).max(min_width), h);
     (galley, size)
 }

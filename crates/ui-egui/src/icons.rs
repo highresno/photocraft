@@ -18,9 +18,7 @@ fn white_icons() -> &'static SvgIconSet {
     static MAP: OnceLock<SvgIconSet> = OnceLock::new();
     // fork: Tabler glyphs replace the Lucide ones by name (UPSTREAM.md › Tabler icons).
     static ALL: OnceLock<Vec<(&'static str, &'static [u8])>> = OnceLock::new();
-    let all = ALL.get_or_init(|| {
-        ICONS.iter().map(|&(n, b)| (n, crate::icon_tabler::TABLER.iter().find(|(t, _)| *t == n).map_or(b, |(_, tb)| *tb))).collect()
-    });
+    let all = ALL.get_or_init(|| ICONS.iter().map(|&(n, b)| (n, crate::icon_tabler::TABLER.iter().find(|(t, _)| *t == n).map_or(b, |(_, tb)| *tb))).collect());
     MAP.get_or_init(|| SvgIconSet::new(all.as_slice(), SvgStyle { current_color: "#ffffff", stroke_width: Some("1.75") }, "bytes://icons/", "square"))
 }
 
@@ -228,6 +226,8 @@ pub fn button_with_icon_size(ui: &mut egui::Ui, name: &str, box_size: f32, icon_
 /// names the button (for screen readers and tests) when it is hidden.
 pub fn button_with_icon_size_tip(ui: &mut egui::Ui, name: &str, box_size: f32, icon_size: f32, selected: bool, tooltip: &str, show_tip: bool) -> Response {
     let t = Tokens::get(ui.ctx());
+    // fork: icon buttons in the options bar share one size and glyph (UPSTREAM.md › Options bar metrics).
+    let (box_size, icon_size) = if crate::widgets::bar::active(ui) { crate::widgets::bar::icon_button(box_size, icon_size) } else { (box_size, icon_size) };
     let style = IconButtonStyle {
         normal: ButtonVisuals { fill: Color32::TRANSPARENT, stroke: egui::Stroke::NONE, icon: t.icon },
         hovered: ButtonVisuals { fill: t.hover, stroke: egui::Stroke::NONE, icon: t.text },
