@@ -1,9 +1,9 @@
 //! fork: Photoshop-style Paste dialog for vector art copied in another app (Vector, Illustrator).
 //!
 //! When Edit › Paste finds vector art from another app on the clipboard (SVG, or PDF as
-//! Illustrator puts it there), a small dialog asks how to paste it: Smart Object, Pixels, Path or
-//! Shape Layer. A Smart Object keeps the vector source embedded, renders sharp at any size, and
-//! Edit Contents (double-click its thumbnail) opens it in Vector or Illustrator, where each save
+//! Illustrator puts it there), a small dialog asks how to paste it with two big buttons: Smart
+//! Object or Vector (editable shapes in one Vector layer; Vector to Path makes a path of them).
+//! A Smart Object keeps the vector source embedded, renders sharp at any size, and Edit Contents (double-click its thumbnail) opens it in Vector or Illustrator, where each save
 //! updates the layer (`smart_svg_ui`). `edit.paste {"as":"smartObject"}` does the same for
 //! automation, without the dialog.
 
@@ -20,9 +20,8 @@ const MAX_BYTES: usize = 16 * 1024 * 1024;
 pub(crate) enum Mode {
     #[default]
     Smart,
-    Pixels,
-    Path,
-    Shape,
+    /// Every shape as its own object in one Vector layer (`edit.paste {"as":"vector"}`).
+    Vector,
 }
 
 /// The vector art waiting for the dialog's answer.
@@ -58,7 +57,7 @@ pub(crate) fn offer(app: &mut PhotocraftApp) -> Option<Value> {
     if svg.is_none() && pdf.is_none() {
         return None;
     }
-    let mode = if svg.is_none() && matches!(app.smart_svg.paste_mode, Mode::Path | Mode::Shape) { Mode::Smart } else { app.smart_svg.paste_mode };
+    let mode = if svg.is_none() { Mode::Smart } else { app.smart_svg.paste_mode };
     app.smart_svg.paste = Some(Pending { svg: svg.map(Arc::new), pdf: pdf.map(Arc::new), mode });
     Some(json!({"dialog": "pasteAs"}))
 }
@@ -86,69 +85,90 @@ fn apply(app: &mut PhotocraftApp, pending: Pending) -> Result<Value, String> {
     app.smart_svg.paste_mode = pending.mode;
     match (pending.mode, pending.svg.is_some()) {
         (Mode::Smart, _) => place_smart(app, pending.svg, pending.pdf),
-        (mode, true) => {
-            let mode = match mode {
-                Mode::Pixels => "pixels",
-                Mode::Path => "path",
-                _ => "shape",
-            };
+        (Mode::Vector, true) => {
             app.clip_read_for_paste = true;
-            app.run("edit.paste", json!({"as": mode}))
+            app.run("edit.paste", json!({"as": "vector"}))
         }
-        // Only PDF (Illustrator): pixels are the PDF placed as a plain layer.
-        (Mode::Pixels, false) => match pending.pdf {
-            Some(pdf) => app.place_bytes_with("Vector Smart Object.pdf", pdf.as_ref().clone(), None, &json!({"smartObject": false, "frame": false})),
-            None => Err(tl!("The clipboard holds no vector art").into()),
-        },
-        (_, false) => Err(tl!("Path and Shape Layer need SVG on the clipboard").into()),
+        (Mode::Vector, false) => Err(tl!("Vector needs SVG on the clipboard; paste this as a Smart Object").into()),
     }
 }
 
-/// Draw the Paste dialog while it is pending.
+/// One of the dialog's two big choice buttons: icon, title and a line on what it does.
+fn choice(ui: &mut egui::Ui, icon: &str, title: &str, detail: &str, enabled: bool, default: bool) -> egui::Response {
+    let t = crate::theme::Tokens::get(ui.ctx());
+    let size = egui::vec2(168.0, 132.0);
+    let sense = if enabled { egui::Sense::click() } else { egui::Sense::hover() };
+    let (rect, response) = ui.allocate_exact_size(size, sense);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, format!("{title}. {detail}")));
+    let hovered = enabled && (response.hovered() || response.has_focus());
+    let (fill, border) = match (hovered, default && enabled) {
+        (true, _) => (t.hover, t.accent),
+        (false, true) => (t.field, t.accent_border),
+        (false, false) => (t.field, t.field_border),
+    };
+    let painter = ui.painter_at(rect.expand(2.0));
+    painter.rect(rect, t.radius_lg, fill, egui::Stroke::new(if hovered { 1.5 } else { 1.0 }, border), egui::StrokeKind::Inside);
+    let ink = if enabled { t.text } else { t.text_faint };
+    let icon_rect = egui::Rect::from_center_size(egui::pos2(rect.center().x, rect.top() + 36.0), egui::Vec2::splat(30.0));
+    crate::icons::paint(ui, icon_rect, icon, 30.0, if enabled { t.icon } else { t.text_faint });
+    painter.text(egui::pos2(rect.center().x, rect.top() + 70.0), egui::Align2::CENTER_CENTER, title, crate::theme::semibold(14.0), ink);
+    let galley = painter.layout(detail.to_string(), egui::FontId::proportional(11.5), if enabled { t.text_dim } else { t.text_faint }, size.x - 24.0);
+    let pos = egui::pos2(rect.center().x - galley.size().x / 2.0, rect.top() + 84.0);
+    painter.galley(pos, galley, t.text_dim);
+    if hovered {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    response
+}
+
+/// Draw the Paste dialog while it is pending: two big buttons, Smart Object and Vector.
 pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     if app.session.active().is_none() {
         app.smart_svg.paste = None;
     }
     let Some(pending) = app.smart_svg.paste.as_mut() else { return };
-    let mut ok = false;
+    let mut chosen: Option<Mode> = None;
     let mut cancel = false;
     let has_svg = pending.svg.is_some();
+    let default = pending.mode;
     let modal = egui::Modal::new(egui::Id::unique("fork-paste-as")).show(ctx, |ui| {
-        ui.set_min_width(260.0);
-        ui.label(egui::RichText::new(tr("Paste")).font(crate::theme::semibold(15.0)));
+        ui.label(egui::RichText::new(tr("Paste Vector Art")).font(crate::theme::semibold(15.0)));
         ui.add_space(4.0);
         crate::widgets::hairline(ui);
-        ui.add_space(8.0);
-        ui.label(tr("Paste As:"));
-        ui.add_space(2.0);
-        for (mode, label, available) in
-            [(Mode::Smart, "Smart Object", true), (Mode::Pixels, "Pixels", true), (Mode::Path, "Path", has_svg), (Mode::Shape, "Shape Layer", has_svg)]
-        {
-            let response = ui.add_enabled_ui(available, |ui| ui.radio_value(&mut pending.mode, mode, tr(label))).inner;
-            if response.double_clicked() {
-                ok = true;
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            if choice(ui, "file", tr("Smart Object"), tr("Stays sharp at any size. Double-click to edit in Vector."), true, default == Mode::Smart).clicked() {
+                chosen = Some(Mode::Smart);
             }
-        }
+            let detail = if has_svg { tr("Editable shapes in one Vector layer.") } else { tr("Needs SVG on the clipboard.") };
+            if choice(ui, "vector-shape", tr("Vector"), detail, has_svg, default == Mode::Vector).clicked() {
+                chosen = Some(Mode::Vector);
+            }
+        });
         ui.add_space(12.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ok |= crate::widgets::primary_button(ui, "OK", 84.0).clicked();
-            cancel = crate::widgets::secondary_button(ui, "Cancel", 84.0).clicked();
+            cancel = crate::widgets::secondary_button(ui, tr("Cancel"), 84.0).clicked();
         });
     });
     let owns_keys = modal.is_top_modal || ctx.memory(|memory| memory.top_modal_layer().is_none());
     cancel |= modal.should_close() || (owns_keys && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)));
-    ok |= owns_keys && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
+    // Enter with no button focused takes the highlighted (last used) choice.
+    let focused = ctx.memory(|memory| memory.focused().is_some());
+    if chosen.is_none() && owns_keys && !focused && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Enter)) {
+        chosen = Some(if default == Mode::Vector && !has_svg { Mode::Smart } else { default });
+    }
     if cancel {
         app.smart_svg.paste = None;
         return;
     }
-    if ok && let Some(pending) = app.smart_svg.paste.take() {
-        match apply(app, pending) {
-            Ok(_) => {}
-            Err(error) => {
-                app.ui.status = error;
-                app.ui.status_error = true;
-            }
+    if let Some(mode) = chosen
+        && let Some(mut pending) = app.smart_svg.paste.take()
+    {
+        pending.mode = mode;
+        if let Err(error) = apply(app, pending) {
+            app.ui.status = error;
+            app.ui.status_error = true;
         }
     }
 }

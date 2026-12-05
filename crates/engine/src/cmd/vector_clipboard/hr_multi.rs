@@ -261,3 +261,54 @@ pub(super) fn path(doc: &Document, warnings: &mut Vec<String>) -> Result<Path> {
     }
     Ok(result)
 }
+
+/// Vector mode: every shape as its own object in a Vector layer (`hr_vector_layer`), the way
+/// Illustrator keeps them. Pixel parts land beside it, all in a group when there are any.
+pub(super) fn vector_layer(doc: &Document) -> Result<Layer> {
+    let mut items = Vec::new();
+    collect(&doc.layers, 1.0, BlendMode::Normal, &[], 0, &mut items)?;
+    if !items.iter().any(|i| matches!(i, Item::Shape(_))) {
+        return Err(bad("the copied art has no vector shapes to make a Vector layer from; paste it as a Smart Object"));
+    }
+    let mut layers: Vec<Layer> = Vec::new();
+    let mut shapes: Vec<Layer> = Vec::new();
+    let flush = |shapes: &mut Vec<Layer>, layers: &mut Vec<Layer>| {
+        if !shapes.is_empty() {
+            let mut vector = crate::hr_vector_layer::new_layer("Pasted Vector");
+            if let Some(children) = vector.children_mut() {
+                children.append(shapes);
+            }
+            layers.push(vector);
+        }
+    };
+    for item in items {
+        match item {
+            Item::Shape(piece) => shapes.push(Run::new(*piece).into_layer()),
+            Item::Other(layer) => {
+                flush(&mut shapes, &mut layers);
+                layers.push(*layer);
+            }
+        }
+    }
+    flush(&mut shapes, &mut layers);
+    if layers.len() == 1
+        && let Some(layer) = layers.pop()
+    {
+        return Ok(layer);
+    }
+    Ok(Layer::new("Pasted SVG", LayerContent::Group(Group { children: layers, expanded: true, artboard: None, frame_stroke: None })))
+}
+
+/// The shape layers in `layer`, at any depth.
+pub(super) fn shapes_in(layer: &Layer) -> Vec<&Layer> {
+    let mut out = Vec::new();
+    let mut stack = vec![(layer, 0usize)];
+    while let Some((l, depth)) = stack.pop() {
+        match &l.content {
+            LayerContent::Shape(_) => out.push(l),
+            LayerContent::Group(g) if depth < MAX_DEPTH => stack.extend(g.children.iter().map(|c| (c, depth + 1))),
+            _ => {}
+        }
+    }
+    out
+}

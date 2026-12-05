@@ -809,8 +809,10 @@ the same commit. Format:
 
 ### Vector art into Photo as a Smart Object (since 2026-12-05)
 - What: Edit › Paste (Ctrl+V) of vector art copied in Vector or Illustrator opens a Paste
-  dialog like Photoshop's: Smart Object, Pixels, Path or Shape Layer (Path and Shape need SVG;
-  Illustrator-only PDF offers Smart Object and Pixels). Smart Object places the SVG (or PDF) as an
+  dialog with two big buttons (since 2026-12-05, Magnus's wish; was a Photoshop-like radio list
+  with Pixels/Path/Shape): Smart Object, or Vector (`edit.paste {"as":"vector"}`: every shape as
+  its own object in one Vector layer; needs SVG, Illustrator-only PDF offers Smart Object). Path
+  is reached with Vector to Path. Smart Object places the SVG (or PDF) as an
   embedded "Vector Smart Object". Edit Contents (double-click its thumbnail) now opens the editor
   straight away instead of the editor-choice dialog: SVG in Vector, AI/PDF/EPS in Illustrator
   when it is installed, else Vector; the dialog appears only when neither is found. Saving in the
@@ -850,6 +852,9 @@ the same commit. Format:
   `crates/engine/src/cmd/vector_clipboard.rs` (the old `shape`/`paths`/`neutral_group` checks
   removed, calls to `hr_multi`); tests in `crates/engine/tests/vector_paste_options.rs` (old
   refusals changed to the new results, plus `grouped_logo_with_clip_pastes_as_shapes_and_path`).
+- Also: `edit.paste {"as":"vector"}` (fork mode, `hr_multi::vector_layer`) puts every shape as its
+  own object in one Vector layer (`hr_vector_layer`), with pixel parts beside it in a group; the
+  Paste dialog's Vector button uses it.
 - On sync: if upstream starts accepting several shapes itself, prefer theirs and drop `hr_multi`.
   Otherwise keep the two calls in `paste()` and drop upstream's one-shape checks again.
 

@@ -393,3 +393,17 @@ fn grouped_logo_with_clip_pastes_as_shapes_and_path() {
     s.execute("edit.paste", json!({"as":"shape"})).unwrap();
     assert!(matches!(output(&s).content, LayerContent::Shape(_)) && output(&s).vector_mask.is_some(), "a real clip becomes the vector mask");
 }
+
+/// fork: Paste as Vector puts every shape, each as its own object, in one Vector layer.
+#[test]
+fn logo_pastes_as_one_vector_layer() {
+    let logo = br##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><g id="logo"><path d="M2 2 L8 2 L5 12 Z" fill="#000"/><path d="M10 2 L18 2 L18 12 L10 12 Z" fill="#000"/><circle cx="30" cy="8" r="5" fill="#f00"/></g></svg>"##;
+    let mut s = scene(8);
+    s.clipboard = Some(Clip::from_svg(logo).unwrap());
+    s.execute("edit.paste", json!({"as":"vector"})).unwrap();
+    let pasted = output(&s);
+    assert!(photocraft_engine::hr_vector_layer::is_vector_layer(pasted), "one Vector layer");
+    let children = pasted.children().unwrap();
+    assert_eq!(children.len(), 3, "each shape stays its own object");
+    assert!(children.iter().all(|l| matches!(l.content, LayerContent::Shape(_))));
+}

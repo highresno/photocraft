@@ -21,6 +21,8 @@ pub(super) enum Mode {
     Pixels,
     Path,
     Shape,
+    /// fork: every shape as its own object in one Vector layer (`hr_multi::vector_layer`).
+    Vector,
 }
 
 fn bad(message: &str) -> EngineError {
@@ -35,9 +37,10 @@ pub(super) fn mode(p: &Value) -> Result<Option<Mode>> {
             "pixels" => Ok(Some(Mode::Pixels)),
             "path" => Ok(Some(Mode::Path)),
             "shape" => Ok(Some(Mode::Shape)),
-            _ => Err(bad("`as` must be pixels, path or shape")),
+            "vector" => Ok(Some(Mode::Vector)), // fork
+            _ => Err(bad("`as` must be pixels, path, shape or vector")),
         },
-        Some(_) => Err(bad("`as` must be pixels, path or shape")),
+        Some(_) => Err(bad("`as` must be pixels, path, shape or vector")),
     }
 }
 
@@ -172,14 +175,11 @@ pub(super) fn paste(s: &mut Session, p: &Value, mode: Mode) -> Result<Value> {
         return Ok(json!({"as":"path","path":name,"offset":[dx,dy],"warnings":warnings}));
     }
     layer_target(s)?;
-    copies.layers = if mode == Mode::Shape {
-        // fork: several shapes become one shape layer per look (in a group when more than one).
-        let layer = hr_multi::shape_layer(&copies)?;
-        let parts = match &layer.content {
-            LayerContent::Group(group) => group.children.iter().collect(),
-            _ => vec![&layer],
-        };
-        for part in parts.into_iter().filter(|l| matches!(l.content, LayerContent::Shape(_))) {
+    copies.layers = if matches!(mode, Mode::Shape | Mode::Vector) {
+        // fork: several shapes become one shape layer per look (in a group when more than one),
+        // or, as Vector, one Vector layer holding every shape.
+        let layer = if mode == Mode::Vector { hr_multi::vector_layer(&copies)? } else { hr_multi::shape_layer(&copies)? };
+        for part in hr_multi::shapes_in(&layer) {
             shape_budget(part, &destination, dx, dy)?;
         }
         vec![layer]
@@ -192,12 +192,14 @@ pub(super) fn paste(s: &mut Session, p: &Value, mode: Mode) -> Result<Value> {
     crate::layer_copy_cmds::translate_copies(&mut copies, &destination, dx, dy);
     let layer = copies.layers.pop().ok_or_else(|| bad("the SVG contains no paste output"))?;
     let id = s.edit("Paste", |doc, active| {
-        let id = crate::layer_place::insert_new(doc, *active, layer, crate::layer_place::Place::AutoEditable);
+        // fork: a pasted Vector layer goes beside the Vector layer being worked in, not inside it.
+        let anchor = if mode == Mode::Vector { active.map(|a| crate::hr_vector_layer::owner(doc, a).unwrap_or(a)) } else { *active };
+        let id = crate::layer_place::insert_new(doc, anchor, layer, crate::layer_place::Place::AutoEditable);
         *active = Some(id);
         if mode == Mode::Pixels {
             doc.selection = None;
         }
         Ok(id)
     })?;
-    Ok(json!({"as":if mode==Mode::Shape{"shape"}else{"pixels"},"layer":id.0,"offset":[dx,dy],"warnings":warnings}))
+    Ok(json!({"as":match mode{Mode::Shape=>"shape",Mode::Vector=>"vector",_=>"pixels"},"layer":id.0,"offset":[dx,dy],"warnings":warnings}))
 }
