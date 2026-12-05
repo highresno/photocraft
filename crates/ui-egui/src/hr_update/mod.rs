@@ -568,11 +568,13 @@ pub(crate) fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
 
 // ------------------------------------------------------------------------------------- the button
 
-/// The round button in the title bar, beside the theme toggle.
+/// The round button in the title bar, next to the window controls.
 pub(crate) fn button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let Some(h) = hr(app) else { return };
     let t = Tokens::get(ui.ctx());
-    let side = 28.0;
+    // fork: the options bar's control height, with the progress ring on the button's own edge so
+    // nothing reaches outside it (UPSTREAM.md › Title bar: layout menu and update button).
+    let side = crate::widgets::bar::CONTROL_H;
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
     let busy = h.job.is_some();
     let name = if busy {
@@ -587,23 +589,33 @@ pub(crate) fn button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let p = ui.painter();
     let c = rect.center();
     let r = side / 2.0 - 0.5;
-    let fill = if resp.hovered() { t.hover } else { t.field };
-    p.circle(c, r, fill, Stroke::new(1.0, if h.open { t.accent } else { t.field_border }));
-    crate::icons::paint(ui, rect, "rotate-cw", 15.0, t.icon);
+    let fill = if h.open {
+        t.pressed
+    } else if resp.hovered() {
+        t.hover
+    } else {
+        t.field
+    };
+    let edge = if h.open || resp.has_focus() { t.accent_border } else { t.field_border };
+    p.circle(c, r, fill, Stroke::new(1.0, edge));
+    crate::icons::paint(ui, rect, "rotate-cw", 14.0, if busy || h.open { t.accent } else { t.icon });
     if let Some(job) = &h.job {
+        // The ring runs on the button's edge, inside its 26 pt.
         let frac = (job.progress.percent / 100.0).clamp(0.02, 1.0);
+        let ring = r - 0.75;
+        p.circle_stroke(c, ring, Stroke::new(1.5, t.accent_soft));
         let n = 48;
         let pts: Vec<egui::Pos2> = (0..=n)
             .map(|i| {
                 let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * frac * i as f32 / n as f32;
-                c + vec2(a.cos(), a.sin()) * (r + 2.5)
+                c + vec2(a.cos(), a.sin()) * ring
             })
             .collect();
         p.add(egui::Shape::line(pts, Stroke::new(2.0, t.accent)));
     } else if h.dot {
-        let d = c + vec2(r * 0.72, -r * 0.72);
-        p.circle_filled(d, 5.5, t.chrome);
-        p.circle_filled(d, 4.0, t.accent);
+        let d = c + vec2(r * 0.68, -r * 0.68);
+        p.circle_filled(d, 4.5, t.chrome);
+        p.circle_filled(d, 3.25, t.accent);
     }
     if resp.clicked() {
         h.open = !h.open;
