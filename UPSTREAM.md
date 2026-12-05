@@ -1071,6 +1071,18 @@ the same commit. Format:
   reading `hr_vector_toolbar::sections(app)`. New upstream vector tools may belong in
   `VECTOR_SECTIONS` too.
 
+### Shape is called Vector (since 2026-12-05)
+- What: in the English UI, shape layers are "Vector" layers: Path to Vector, Vector to Path,
+  Convert to Vector, Rasterize Vector, New Vector Layer, the Pen's Vector mode, the Properties
+  kind "Vector Layer" and so on. Geometry names (Custom Shape, Rectangle, Shape Blur, brush tip
+  shape, Combine Shapes) keep "Shape". Ids, commands, files and other languages are unchanged.
+- Why: Magnus wants Photo vector-first; "Shape" was Photoshop's word.
+- Files: `crates/ui-egui/src/hr_vector_names.rs` (new: the list), `// fork:` lines in
+  `i18n.rs` (`tr`, `tr_ctx`, `tr_id` look the list up first for English), `lib.rs` (mod),
+  `panels/props_layout.rs` (`kind_label`).
+- On sync: new upstream strings about shape layers can be added to the list. Strings the engine
+  makes (history names, default layer names) are not renamed.
+
 ## Log
 
 Newest first.

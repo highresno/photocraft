@@ -428,17 +428,35 @@ pub fn t(s: &str) -> &str {
 
 /// Translate an English UI string; unknown strings come back unchanged.
 pub fn tr(lang: Lang, s: &str) -> &str {
+    // fork: "Shape" layers are called Vector (UPSTREAM.md › Shape is called Vector).
+    if lang == Lang::EN
+        && let Some(v) = crate::hr_vector_names::english(s)
+    {
+        return v;
+    }
     lang.i18n().t(lang.lang, s)
 }
 
 /// Like [`tr`], for an English string that needs a disambiguating `context`.
 pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
+    // fork: UPSTREAM.md › Shape is called Vector.
+    if lang == Lang::EN
+        && let Some(v) = crate::hr_vector_names::english(s)
+    {
+        return v;
+    }
     lang.i18n().tc(lang.lang, context, s)
 }
 
 /// A string keyed by its command id, falling back to the translation of the English `label`. Only
 /// PhotoCraft's own `@id` rows count ([`own_id`]).
 pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
+    // fork: UPSTREAM.md › Shape is called Vector.
+    if lang == Lang::EN
+        && let Some(v) = crate::hr_vector_names::english(label)
+    {
+        return v;
+    }
     if own_id(lang, id, label) { lang.i18n().tid(lang.lang, id, label) } else { tr(lang, label) }
 }
 
