@@ -275,6 +275,9 @@ pub const GUIDE_MENU: &[Row] = &[
     Some(("Clear Canvas Guides", "view.clearCanvasGuides")),
     Some(("Clear Selected Guides", GUIDE_CLEAR)),
     Some(("Clear Selected Artboard Guides", "view.clearSelectedArtboardGuides")),
+    // fork: double-click now edits the guide, so its preferences move here.
+    None,
+    Some(("Guide Preferences…", "edit.preferences.guidesGridAndSlices")),
 ];
 
 /// The crop menu's row ids. A ratio row is `crop.ratio.<key>`, the options bar's preset dropdown

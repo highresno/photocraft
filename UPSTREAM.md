@@ -63,6 +63,17 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Double-click a guide to edit it (since 2026-12-05)
+- What: double-clicking a guide with the Move tool selects it and opens Edit Selected Guides
+  (position, orientation, colour) instead of Preferences › Guides, Grid & Slices. The guide's
+  right-click menu keeps Edit Selected Guides and gains "Guide Preferences…" at the bottom.
+- Why: Magnus edits single guides far more often than their preferences, and right-click was
+  the only quick way in.
+- Files: `ui-egui/src/canvas.rs` (the `Tool::Move ... double_clicked()` arm, `// fork:`),
+  `canvas/canvas_tool_menu.rs` (`GUIDE_MENU`, `// fork:`), `canvas/guide_select/tests.rs`.
+- On sync: if upstream changes the guide double-click or `GUIDE_MENU`, keep double-click →
+  `view.editSelectedGuides` and the Guide Preferences… row.
+
 ### Swatch Picker tool (since 2026-12-05)
 - What: a new tool in the Eyedropper group (key I, own row in Keyboard Shortcuts). Each click
   on the canvas samples the colour like the Eyedropper (same Sample Size and Sample settings)

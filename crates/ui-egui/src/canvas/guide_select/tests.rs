@@ -175,6 +175,8 @@ fn right_click_on_a_guide_selects_it_and_opens_photoshops_guide_menu() {
             Some("Clear Canvas Guides"),
             Some("Clear Selected Guides"),
             Some("Clear Selected Artboard Guides"),
+            None,
+            Some("Guide Preferences…"),
         ]
     );
     let app = h.state();
@@ -311,9 +313,9 @@ fn alt_click_turns_a_guide_through_the_point_clicked() {
     assert_eq!(guides(&app), (vec![50.0], vec![30.0]), "locked guides stay put");
 }
 
-/// Double-clicking a guide opens Preferences › Guides, Grid & Slices, as in Photoshop.
+/// fork: double-clicking a guide opens Edit Selected Guides on it.
 #[test]
-fn double_click_on_a_guide_opens_the_guide_preferences() {
+fn double_click_on_a_guide_opens_edit_selected_guides() {
     let mut h = harness(centred_guide_app());
     let at = guide_on_screen(&h);
     h.hover_at(at);
@@ -328,6 +330,7 @@ fn double_click_on_a_guide_opens_the_guide_preferences() {
     }
     h.run_steps(3);
     let dialog = h.state().ui.dialogs.last().map(|d| serde_json::to_string(&d.fields).unwrap_or_default()).unwrap_or_default();
-    assert!(dialog.contains("guidesGridAndSlices"), "{dialog}");
+    assert!(dialog.contains("Edit Selected Guides"), "{dialog}");
+    assert_eq!(selected(h.state()), Some((true, 0)));
     assert_eq!(guides(h.state()).0, vec![100.0], "the guide didn't move");
 }
