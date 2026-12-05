@@ -292,6 +292,7 @@ pub(crate) use tools::hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path
 pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_mask_view; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) use tools::hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
 pub use tools::artboard_tool;
 pub use tools::bg_eraser_popup;
 pub(crate) use tools::brush_cursor;

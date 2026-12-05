@@ -264,13 +264,25 @@ pub(crate) fn free_transform_path(app: &PhotocraftApp) -> Option<(Value, Path)> 
     if !matches!(app.ui.tool, Tool::PathSelection | Tool::DirectSelection) {
         return None;
     }
+    free_transform_path_any_tool(app)
+}
+
+/// [`free_transform_path`] whichever tool is active (the canvas menu's Free Transform Path).
+// fork: UPSTREAM.md › Free Transform Path box on selected anchors (selected anchors only)
+pub(crate) fn free_transform_path_any_tool(app: &PhotocraftApp) -> Option<(Value, Path)> {
     let (target, path) = target_path(app)?;
     path.control_bounds()?;
-    let params = match target {
-        PathTarget::Shape(id) | PathTarget::VectorMask(id) => json!({"name": "layer", "layer": id}),
-        PathTarget::Saved(name) => json!({"name": name}),
-        PathTarget::Work => json!({"name": "work"}),
+    let (mut params, path_ref) = match target {
+        PathTarget::Shape(id) | PathTarget::VectorMask(id) => (json!({"name": "layer", "layer": id}), Some(crate::direct_select::PathRef::Layer(id))),
+        PathTarget::Saved(name) => {
+            let index = app.session.active().and_then(|st| st.doc.paths.iter().position(|p| p.name == name));
+            (json!({"name": name}), index.map(crate::direct_select::PathRef::Saved))
+        }
+        PathTarget::Work => (json!({"name": "work"}), Some(crate::direct_select::PathRef::Work)),
     };
+    if let Some(anchors) = path_ref.and_then(|r| crate::hr_path_transform::selected_subset(app, r, &path)) {
+        params["anchors"] = json!(anchors);
+    }
     Some((params, path))
 }
 

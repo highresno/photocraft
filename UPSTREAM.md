@@ -809,6 +809,23 @@ the same commit. Format:
 - On sync: if upstream rewrites the Properties mask sections, call `overlay_controls` again
   from the vector-mask section.
 
+### Free Transform Path box on selected anchors (since 2026-12-05)
+- What: Free Transform Path in the path right-click menu (Pen, Path Selection, Direct Selection)
+  opens the on-canvas box instead of the Translate/Scale/Angle dialog. When only some anchors
+  are selected, the box frames those anchors and scaling, turning and moving move just them,
+  each with its handles (Vector/Illustrator style); with nothing or everything selected the whole
+  path transforms as before. Ctrl+T with Path/Direct Selection does the same. Enter/OK commits as
+  one undo step, Esc cancels. Warp on selected anchors is refused (whole path only).
+- Why: Magnus wants path transforms to work like Vector's (Illustrator's).
+- Files: `crates/ui-egui/src/tools/hr_path_transform.rs` (new); new engine command
+  `path.transformAnchors` in `crates/engine/src/cmd/path_edit_cmds.rs`; `// fork:` lines in
+  `tools/vector_ui/path_ops.rs` (`free_transform_path_any_tool`), `tools/vector_ui.rs`,
+  `tools/direct_select.rs` (`still_valid_for_transform`), `tools/transform_tool.rs`,
+  `transform_tool/begin.rs` (`begin_path_any_tool`, box bounds), `transform_tool/commit.rs`,
+  `transform_tool/draw.rs`, `canvas/canvas_tool_menu.rs` (`choose_pen`), `tools.rs`, `lib.rs`.
+- On sync: if upstream changes `path.transform`, `begin_path` or the Pen menu's dispatch, keep the
+  box route and the `anchors` param; upstream's numeric dialog stays reachable through MCP.
+
 ## Log
 
 Newest first.

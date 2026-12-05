@@ -660,10 +660,25 @@ fn begin_lone(
     Ok(())
 }
 
+// fork: UPSTREAM.md › Free Transform Path box on selected anchors
+/// The canvas menu's Free Transform Path: the box, from any path tool (the Pen too).
+pub(crate) fn begin_path_any_tool(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String> {
+    if app.transform_preparing.is_some() {
+        return Err("Free Transform is still preparing the layer".into());
+    }
+    let (params, path) = crate::vector_ui::free_transform_path_any_tool(app).ok_or("No path is available for this action")?;
+    begin_path(app, ctx, params, path)
+}
+
 /// Edit › Free Transform Path: the box frames the path's anchors and handles and draws the
 /// path through it; OK commits one `path.transform` step.
 fn begin_path(app: &mut PhotocraftApp, ctx: &egui::Context, params: serde_json::Value, path: photocraft_doc::vector::Path) -> Result<(), String> {
-    let (x0, y0, x1, y1) = path.control_bounds().ok_or("the path has no points to transform")?;
+    // fork: UPSTREAM.md › Free Transform Path box on selected anchors (the box frames them)
+    let bounds = match crate::hr_path_transform::anchors_of(&params) {
+        Some(anchors) => crate::hr_path_transform::anchor_bounds(&path, &anchors),
+        None => path.control_bounds(),
+    };
+    let (x0, y0, x1, y1) = bounds.ok_or("the path has no points to transform")?;
     let st = app.session.active().ok_or("no document")?;
     let doc = st.doc.clone();
     let layer = st.active_layer.or_else(|| doc.layers.first().map(|l| l.id)).ok_or("no layer")?;

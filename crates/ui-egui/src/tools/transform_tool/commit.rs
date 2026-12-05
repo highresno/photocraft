@@ -65,6 +65,19 @@ pub fn commit(app: &mut PhotocraftApp) {
                 }
             },
         }
+        // fork: UPSTREAM.md › Free Transform Path box on selected anchors
+        if p.get("anchors").is_some() {
+            if p.get("warp").is_some() {
+                keep_open(app, t, preview, "Warp works on the whole path: deselect the anchors first".into());
+                return;
+            }
+            let selection = app.ui.direct_selection.clone();
+            match app.run("path.transformAnchors", p) {
+                Ok(_) => crate::direct_select::keep_after_command(app, selection),
+                Err(e) => keep_open(app, t, preview, e),
+            }
+            return;
+        }
         if let Err(e) = app.run("path.transform", p) {
             keep_open(app, t, preview, e);
         }

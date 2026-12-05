@@ -197,7 +197,21 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
         return;
     }
     let accent = crate::theme::Tokens::get(painter.ctx()).accent;
-    if let (Some(path), Some(h)) = (&pv.path, Homography::rect_to_quad(t.rect, t.quad)) {
+    // fork: UPSTREAM.md › Free Transform Path box on selected anchors (only they move)
+    let subset = t.path.as_ref().and_then(crate::hr_path_transform::anchors_of);
+    if let (Some(path), Some(h), Some(anchors)) = (&pv.path, Homography::rect_to_quad(t.rect, t.quad), &subset) {
+        let moved = crate::hr_path_transform::map_anchors(path, anchors, |q| {
+            let (x, y) = h.apply(q.x, q.y);
+            photocraft_geom::Point::new(x, y)
+        });
+        crate::vector_ui::draw_outline(painter, &moved, &|q| xf.to_screen(q[0] as f32, q[1] as f32), accent);
+        for [s, k] in anchors {
+            if let Some(knot) = moved.subpaths.get(*s).and_then(|sp| sp.knots.get(*k)) {
+                let r = egui::Rect::from_center_size(xf.to_screen(knot.anchor.x as f32, knot.anchor.y as f32), vec2(5.0, 5.0));
+                painter.rect_filled(r, 0.0, accent);
+            }
+        }
+    } else if let (Some(path), Some(h)) = (&pv.path, Homography::rect_to_quad(t.rect, t.quad)) {
         crate::vector_ui::draw_outline(
             painter,
             path,

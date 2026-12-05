@@ -35,6 +35,7 @@ mod preview;
 mod warp;
 
 pub(crate) use begin::begin_content_aware;
+pub(crate) use begin::begin_path_any_tool; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
 pub(crate) use begin::moving_layers;
 #[cfg(test)]
 pub(crate) use begin::moving_texel;

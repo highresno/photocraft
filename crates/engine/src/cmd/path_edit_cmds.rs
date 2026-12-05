@@ -271,6 +271,59 @@ fn set_operation(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
+// fork: UPSTREAM.md › Free Transform Path box on selected anchors
+/// Free Transform Path on selected anchors (Vector/Illustrator style): only the listed knots
+/// move, each with both handles, through `matrix` (affine) or the box `rect` → `quad`.
+fn transform_anchors(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "path.transformAnchors";
+    let anchors: Vec<[usize; 2]> = p
+        .get("anchors")
+        .and_then(Value::as_array)
+        .filter(|a| !a.is_empty() && a.len() <= 1_000_000)
+        .ok_or_else(|| bad(CMD, "`anchors` must list [subpath, knot] pairs"))?
+        .iter()
+        .map(|a| {
+            let n = |i: usize| a.get(i).and_then(Value::as_u64).and_then(|v| usize::try_from(v).ok());
+            n(0).zip(n(1)).map(|(s, k)| [s, k]).ok_or_else(|| bad(CMD, "each anchor is [subpath, knot]"))
+        })
+        .collect::<Result<_>>()?;
+    let map: Box<dyn Fn(Point) -> Point> = if let Some(m) = nums::<6>(p, "matrix") {
+        if !m.iter().all(|v| v.is_finite() && v.abs() <= MAX) {
+            return Err(bad(CMD, "matrix entries must be finite numbers with magnitude at most 1000000"));
+        }
+        let a = photocraft_geom::Affine { m };
+        Box::new(move |q| a.apply(q))
+    } else {
+        let r = nums::<4>(p, "rect").filter(|r| r.iter().all(|v| v.is_finite() && v.abs() <= MAX) && r[2] > r[0] && r[3] > r[1]);
+        let q: Option<Vec<f64>> = p
+            .get("quad")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().flat_map(|v| v.as_array().cloned().unwrap_or_default()).filter_map(|v| v.as_f64()).collect());
+        let (Some(r), Some(q)) = (r, q.filter(|q| q.len() == 8 && q.iter().all(|v| v.is_finite() && v.abs() <= MAX))) else {
+            return Err(bad(CMD, "pass `matrix` [6 numbers], or `rect` [x0,y0,x1,y1] with `quad` [[x,y]×4]"));
+        };
+        let quad = [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]];
+        let h = photocraft_algo::transform::Homography::rect_to_quad(r, quad)
+            .filter(|h| h.0.iter().all(|v| v.is_finite()) && h.inverse().is_some())
+            .ok_or_else(|| bad(CMD, "degenerate quad"))?;
+        Box::new(move |pt: Point| {
+            let (x, y) = h.apply(pt.x, pt.y);
+            Point::new(x, y)
+        })
+    };
+    edit_path(s, CMD, p, "Transform Path", |path| {
+        for [si, ki] in &anchors {
+            let k = path.subpaths.get_mut(*si).and_then(|sp| sp.knots.get_mut(*ki)).ok_or_else(|| format!("no anchor [{si}, {ki}] on the path"))?;
+            let (a, i, o) = (map(k.anchor), map(k.in_ctrl), map(k.out_ctrl));
+            if ![a, i, o].iter().all(|q| finite([q.x, q.y])) {
+                return Err("the transform sends part of the path out of bounds".into());
+            }
+            (k.anchor, k.in_ctrl, k.out_ctrl) = (a, i, o);
+        }
+        Ok(())
+    })
+}
+
 pub fn specs() -> Vec<CommandSpec> {
     const TARGET: &str = r#""name":str|"work"|"layer"="work","layer":id? (with "layer": a shape layer's path, a vector mask, or else type on a path's Type Path),"typePath":bool=false (with "layer": the Type Path even when the type layer has a vector mask)"#;
     let spec = |id: &'static str, label: &'static str, params: String, run: fn(&mut Session, &Value) -> Result<Value>| CommandSpec {
@@ -284,6 +337,8 @@ pub fn specs() -> Vec<CommandSpec> {
         journal: true,
     };
     vec![
+        // fork: UPSTREAM.md › Free Transform Path box on selected anchors
+        spec("path.transformAnchors", "Transform Path", r#""anchors":[[subpath,knot],…],"matrix":[a,b,c,d,e,f]? | "rect":[x0,y0,x1,y1]+"quad":[[x,y]×4] (only these knots move, each with its handles; Free Transform Path's box on selected anchors)"#.into(), transform_anchors),
         spec("path.moveAnchors", "Drag Anchor Points", r#""anchors":[[subpath,knot],…],"move":[dx,dy],"curvature":bool=false (anchors move with their handles; Direct Selection drag. curvature = the Curvature Pen's drag: every smooth knot of the touched subpaths gets its handles recomputed so the curve flows through the anchors),"stepName":"Drag Path"? (History step name; the Convert Point tool sends it when it drags a whole path; default "Drag Anchor Points"; any other value is refused)"#.into(), move_anchors),
         spec(
             "path.moveHandle",

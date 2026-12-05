@@ -183,6 +183,13 @@ pub(crate) fn still_valid(app: &PhotocraftApp, ds: &DirectSelection) -> bool {
         || component_selection_matches(app, ds)
 }
 
+// fork: UPSTREAM.md › Free Transform Path box on selected anchors
+/// Is `ds` still about the active path, from any path tool (the Pen's canvas menu included)? The
+/// Free Transform Path box then frames only its anchors.
+pub(crate) fn still_valid_for_transform(app: &PhotocraftApp, ds: &DirectSelection) -> bool {
+    still_valid(app, ds) || ds.owner.as_ref().is_some_and(|owner| owner.valid_path(app))
+}
+
 /// The live path `target` addresses on the active document, if it still exists. Existing paths
 /// are borrowed; only a Type Path is generated, and the revision cache limits how often.
 pub(crate) fn path_of<'a>(app: &'a PhotocraftApp, target: &PathRef) -> Option<std::borrow::Cow<'a, Path>> {
