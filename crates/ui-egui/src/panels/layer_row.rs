@@ -349,8 +349,14 @@ pub(super) fn layer_row(
     // anywhere else on the row opens Layer Style (#350, #537).
     // The first click already made this the active layer.
     handle_row_double_click(app, ui.ctx(), &rc, name_rect, actions);
-    let edit_rect = Rect::from_min_max(pos2(x - 3.0, rect.center().y - 11.0), pos2(name_right.max(x + 40.0), rect.center().y + 11.0));
-    if let Some(done) = crate::layer_row_ui::rename_field(ui, l.id.0, edit_rect) {
+    // fork: the rename edits the name where it stands, in its own font (UPSTREAM.md › Rename
+    // layers in place).
+    let edit_rect = match name_rect {
+        Some(n) => Rect::from_min_max(n.min, pos2(name_right.max(n.left() + 40.0), n.max.y)),
+        None => Rect::from_min_max(pos2(x, rect.center().y - 9.0), pos2(name_right.max(x + 40.0), rect.center().y + 9.0)),
+    };
+    let name_font = row_name_font(&t, l, rc.row.selected);
+    if let Some(done) = crate::layer_row_ui::rename_field(ui, l.id.0, edit_rect, name_font) {
         actions.push(done);
     }
     row_context_menu(app, ui, &rc, &eye_resp, actions);
@@ -541,19 +547,25 @@ fn is_clip_base(doc: &photocraft_doc::Document, l: &Layer) -> bool {
     list.and_then(|list| list.get(idx.saturating_add(1))).is_some_and(|above| above.clipped)
 }
 
-/// The layer name (and the kind sub-label of non-pixel rows); returns the name's rect.
-fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, name_right: f32) -> Option<Rect> {
-    let (l, doc, rect, ts, selected) = (rc.l, rc.doc, rc.rect, rc.ts, rc.row.selected);
-    let name_color = if l.visible { t.text } else { t.text_faint };
+/// The font of a row's name. fork: shared with the in-place rename, so the edited text keeps the
+/// name's look (UPSTREAM.md › Rename layers in place).
+fn row_name_font(t: &Tokens, l: &Layer, selected: bool) -> egui::FontId {
     let size = if t.pro { 12.0 } else { 13.0 };
-    let font = if l.artboard().is_some() {
+    if l.artboard().is_some() {
         // Artboards are named in bold, as in Photoshop.
         theme::semibold(size)
     } else if selected && !t.pro {
         theme::medium(13.0)
     } else {
         egui::FontId::proportional(size)
-    };
+    }
+}
+
+/// The layer name (and the kind sub-label of non-pixel rows); returns the name's rect.
+fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, name_right: f32) -> Option<Rect> {
+    let (l, doc, rect, ts, selected) = (rc.l, rc.doc, rc.rect, rc.ts, rc.row.selected);
+    let name_color = if l.visible { t.text } else { t.text_faint };
+    let font = row_name_font(t, l, selected);
     // Photoshop before 2026 set the Background layer's name in italics; 2026 sets it upright.
     let italic = !t.pro && doc.is_background(l.id);
     // Photoshop rows show only the name; the kind sub-label is a Studio-theme addition.
@@ -562,9 +574,14 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
     let name_rect = crate::layer_row_ui::truncated(painter, &l.name, font, name_color, italic, name_right - x).map(|galley| {
         let text_pos = pos2(x, rect.center().y - galley.size().y / 2.0 - if is_pixel { 0.0 } else { 7.0 });
         let r = Rect::from_min_size(text_pos, galley.size());
-        painter.galley(text_pos, galley, name_color);
+        // fork: while the name is being renamed, the edit field draws it in the same place instead
+        // (UPSTREAM.md › Rename layers in place).
+        let editing = crate::layer_row_ui::renaming(painter.ctx()) == Some(l.id.0);
+        if !editing {
+            painter.galley(text_pos, galley, name_color);
+        }
         // fork: a clip group's base has its name underlined, as in Photoshop.
-        if is_clip_base(doc, l) {
+        if !editing && is_clip_base(doc, l) {
             let y = r.bottom() - 1.0;
             painter.line_segment([pos2(r.left(), y), pos2(r.right(), y)], Stroke::new(1.0, name_color));
         }

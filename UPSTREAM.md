@@ -1082,6 +1082,18 @@ the same commit. Format:
   reading `hr_vector_toolbar::sections(app)`. New upstream vector tools may belong in
   `VECTOR_SECTIONS` too.
 
+### Rename layers in place (since 2026-12-05)
+- What: renaming a layer in the Layers panel edits the name text where it stands, in the row's
+  own font and position, with no box: only a thin accent line under it. The name is no longer
+  drawn behind the field, and the field no longer covers the kind label under it. Keys are
+  unchanged (Enter, Tab or a click elsewhere commits, Esc cancels, the whole name is selected).
+- Why: Magnus found the boxed field odd-looking and misplaced; he wanted modern inline editing.
+- Files: `crates/ui-egui/src/panels/layer_row.rs` (`row_name_font`, `paint_row_name`, the
+  rename rect), `panels/layer_row_ui.rs` (`rename_field` takes the font, frameless field);
+  `// fork:` comments.
+- On sync: if upstream changes `rename_field` or the row's name painting, keep the field
+  frameless at the name's rect and font, and skip painting the name while it is edited.
+
 ### Compact window buttons (since 2026-12-05)
 - What: the Windows minimize / maximize / close buttons are 34 pt slots instead of the native
   46 pt, with a rounded 28 x 26 pt hover face (close turns red) and thinner 9 pt glyphs. The whole

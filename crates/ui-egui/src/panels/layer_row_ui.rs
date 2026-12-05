@@ -474,11 +474,23 @@ pub fn take_next_rename(ctx: &egui::Context) -> Option<(u64, bool)> {
 /// Draw the rename field of `layer` in `rect` when it is the one being renamed, and handle its
 /// keys and focus. Returns the rename command when it was committed this frame. Tab and ⇧Tab
 /// commit too and ask for the next rename ([`take_next_rename`]).
-pub fn rename_field(ui: &mut egui::Ui, layer: u64, rect: Rect) -> Option<(String, Value)> {
+/// fork: the field has no box: the name's own text, in its own `font`, turns editable where it
+/// stands, with a thin accent line under it (UPSTREAM.md › Rename layers in place).
+pub fn rename_field(ui: &mut egui::Ui, layer: u64, rect: Rect, font: FontId) -> Option<(String, Value)> {
     let ctx = ui.ctx().clone();
     let mut r = rename(&ctx).filter(|r| r.layer == layer)?;
     let id = egui::Id::unique(("layer-rename-field", layer));
-    let te = ui.put(rect, egui::TextEdit::singleline(&mut r.text).id(id).font(FontId::proportional(12.5))).accessible_name(tl!("Name"));
+    let t = crate::theme::Tokens::get(&ctx);
+    let edit = egui::TextEdit::singleline(&mut r.text)
+        .id(id)
+        .font(font)
+        .text_color(t.text)
+        .frame(egui::Frame::NONE)
+        .margin(egui::Margin::ZERO)
+        .desired_width(rect.width());
+    let te = ui.put(rect, edit).accessible_name(tl!("Name"));
+    let y = (rect.bottom() + 1.0).round() + 0.5;
+    ui.painter().line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], egui::Stroke::new(1.0, t.accent));
     r.pass = ctx.cumulative_pass_nr();
     if !r.focused {
         te.request_focus();
