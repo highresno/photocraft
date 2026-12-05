@@ -85,6 +85,7 @@ impl Ghost {
             items: vec![Effect::ColorOverlay { common: FxCommon::new(BlendMode::Normal, self.strength), color: self.tint }],
             psd_raw: None,
             reference: None,
+            live: None,
         };
         let mut shown = doc.clone();
         shown.insert_below(Some(self.layer), ghost);

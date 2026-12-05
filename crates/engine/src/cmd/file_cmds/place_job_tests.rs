@@ -48,7 +48,7 @@ fn wait_event(s: &mut Session, id: JobId) -> JobEvent {
 /// The active layer's pixels over the canvas and its content.
 fn layer_pixels(s: &Session) -> Vec<f32> {
     let d = s.active().unwrap();
-    let surface = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surface = d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap();
     surface.read_region(d.doc.bounds().union(&surface.content_bounds()))
 }
 

@@ -66,7 +66,7 @@ fn mask_apply_from_transparency_hide_selection() {
         assert_eq!((m.value(5, 5), m.value(30, 5)), (0.0, 1.0));
         s.execute("layer.layerMask.apply", json!({})).unwrap();
         assert!(active(&s).mask.is_none());
-        let surf = active(&s).surface().unwrap();
+        let surf = active(&s).source_surface().unwrap();
         assert_eq!(surf.rgba(5, 5)[3], 0.0);
         assert_eq!(surf.rgba(30, 5)[3], 1.0);
         // From Transparency: alpha moves into the mask, pixels become opaque.
@@ -74,7 +74,7 @@ fn mask_apply_from_transparency_hide_selection() {
         let l = active(&s);
         assert_eq!(l.mask.as_ref().unwrap().value(5, 5), 0.0);
         assert_eq!(l.mask.as_ref().unwrap().value(30, 5), 1.0);
-        assert_eq!(l.surface().unwrap().rgba(30, 5)[3], 1.0);
+        assert_eq!(l.source_surface().unwrap().rgba(30, 5)[3], 1.0);
         // The composite looks the same.
         let px = photocraft_compose::render(doc(&s), Rect::from_xywh(5, 5, 1, 1)).px[0];
         assert_eq!(px[3], 0.0);
@@ -89,22 +89,22 @@ fn matting_commands_fix_dark_fringes() {
         let mut s = session(depth, "rgb");
         paint(&mut s, disc);
         let edge = (0..40).find(|&x| {
-            let a = active(&s).surface().unwrap().rgba(x, 17)[3];
+            let a = active(&s).source_surface().unwrap().rgba(x, 17)[3];
             a > 0.05 && a < 0.95
         });
         let ex = edge.expect("an antialiased edge pixel");
-        let before = active(&s).surface().unwrap().rgba(ex, 17);
+        let before = active(&s).source_surface().unwrap().rgba(ex, 17);
         s.execute("layer.matting.removeBlackMatte", json!({})).unwrap();
-        let after = active(&s).surface().unwrap().rgba(ex, 17);
+        let after = active(&s).source_surface().unwrap().rgba(ex, 17);
         assert!(after[0] > before[0] + 0.05, "{depth}: {before:?} → {after:?}");
         assert!((after[3] - before[3]).abs() < 1e-2, "alpha kept");
         s.execute("edit.undo", json!({})).unwrap();
         s.execute("layer.matting.defringe", json!({"width": 2})).unwrap();
-        let d = active(&s).surface().unwrap().rgba(ex, 17);
+        let d = active(&s).source_surface().unwrap().rgba(ex, 17);
         assert!(d[0] > 0.8, "{depth}: defringed edge takes the core red: {d:?}");
         s.execute("edit.undo", json!({})).unwrap();
         s.execute("layer.matting.colorDecontaminate", json!({"amount": 100})).unwrap();
-        let c = active(&s).surface().unwrap().rgba(ex, 17);
+        let c = active(&s).source_surface().unwrap().rgba(ex, 17);
         assert!(c[0] > before[0], "{depth}: {before:?} → {c:?}");
         s.execute("edit.undo", json!({})).unwrap();
         s.execute("layer.matting.removeWhiteMatte", json!({})).unwrap();
@@ -483,7 +483,7 @@ fn export_layer_trims_to_its_pixels() {
     paint(&mut s, |x, y| if (5..15).contains(&x) && (4..10).contains(&y) { [1.0, 0.0, 0.0, 1.0] } else { [0.0; 4] });
     let d = layer_document(doc(&s), active(&s).id).unwrap();
     assert_eq!((d.size.width, d.size.height), (10, 6));
-    assert_eq!(d.layers[0].surface().unwrap().rgba(0, 0), [1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(d.layers[0].source_surface().unwrap().rgba(0, 0), [1.0, 0.0, 0.0, 1.0]);
     let dir = std::env::temp_dir().join(format!("pc-layer-export-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("layer.png");
@@ -514,7 +514,7 @@ fn export_layer_resamples_with_the_chosen_method() {
         let r = s.execute("layer.exportAs", json!({"path": path, "scale": 200, "resample": "nearest"})).unwrap();
         assert_eq!((r["width"].as_u64(), r["height"].as_u64()), (Some(80), Some(60)));
         let out = photocraft_io::import("x.png", &std::fs::read(&*path).unwrap()).unwrap().document;
-        let surf = out.layers[0].surface().unwrap();
+        let surf = out.layers[0].source_surface().unwrap();
         for y in 0..60 {
             for x in 0..80 {
                 let want = if (x / 2 + y / 2) % 2 == 0 { [1.0, 0.0, 0.0, 1.0] } else { [0.0, 0.0, 1.0, 1.0] };
@@ -773,7 +773,7 @@ fn layer_masks_in_gray_cmyk_lab() {
         s.execute("layer.layerMask.apply", json!({})).unwrap();
         s.execute("layer.matting.defringe", json!({"width": 1})).unwrap();
         s.execute("layer.matting.removeBlackMatte", json!({})).unwrap();
-        assert!(active(&s).surface().unwrap().rgba(20, 15)[3] > 0.99, "{mode}");
+        assert!(active(&s).source_surface().unwrap().rgba(20, 15)[3] > 0.99, "{mode}");
     }
 }
 
@@ -896,7 +896,7 @@ fn applying_a_disabled_feathered_mask_does_not_hide_pixels() {
     })
     .unwrap();
     s.execute("layer.layerMask.apply", json!({})).unwrap();
-    assert_eq!(active(&s).surface().unwrap().rgba(20, 15)[3], 1.0);
+    assert_eq!(active(&s).source_surface().unwrap().rgba(20, 15)[3], 1.0);
 }
 
 #[test]
@@ -932,7 +932,7 @@ fn applying_a_feathered_mask_keeps_off_canvas_pixels_it_reveals() {
     })
     .unwrap();
     s.execute("layer.layerMask.apply", json!({})).unwrap();
-    assert_eq!(active(&s).surface().unwrap().rgba(52, 15)[3], 1.0, "off-canvas pixel stays visible");
+    assert_eq!(active(&s).source_surface().unwrap().rgba(52, 15)[3], 1.0, "off-canvas pixel stays visible");
 }
 
 #[test]

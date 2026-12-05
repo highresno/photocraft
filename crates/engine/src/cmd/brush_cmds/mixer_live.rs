@@ -415,7 +415,7 @@ pub(super) fn sample(s: &mut Session, p: &Value) -> Result<Value> {
             surface
         } else if crate::channel_cmds::target_of(p) == crate::channel_cmds::Target::Pixels {
             id.and_then(|id| doc.layer(id))
-                .and_then(|layer| layer.surface())
+                .and_then(|layer| layer.source_surface())
                 .cloned()
                 .ok_or_else(|| bad("brush.mixer.sample", "current layer has no raster pixels to sample"))?
         } else {

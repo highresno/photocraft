@@ -32,7 +32,7 @@ fn session(depth: u32, mode: &str) -> Session {
 
 fn pixels(s: &Session) -> Vec<f32> {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(Rect::new(0, 0, W, H))
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(Rect::new(0, 0, W, H))
 }
 
 #[test]
@@ -68,7 +68,7 @@ fn gallery_filters_run_in_other_colour_models() {
 fn results_do_not_depend_on_tiling() {
     let s = session(32, "rgb");
     let d = s.active().unwrap();
-    let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().clone();
+    let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().clone();
     let b = Rect::new(0, 0, W, H);
     for f in GalleryFilter::ALL {
         let fp = params_for(f.command_id(), &json!({})).unwrap();

@@ -856,7 +856,7 @@ mod tests {
             let (_, want_damage, _) = run_move(&mut want, d.doc.selection.as_ref().unwrap(), &plan, &p, &JobCtx::new(), "test").unwrap();
             let b = want.bounds();
             assert_eq!(damage, want_damage);
-            assert!(got.layers[0].surface().unwrap().read_region(b) == want.layers[0].surface().unwrap().read_region(b), "{p}");
+            assert!(got.layers[0].source_surface().unwrap().read_region(b) == want.layers[0].source_surface().unwrap().read_region(b), "{p}");
         }
         // 256 × 256 is the largest selection solved at full resolution.
         s.execute("select.rect", json!({"x": 0, "y": 0, "width": 256, "height": 256})).unwrap();
@@ -889,8 +889,8 @@ mod tests {
         let (got, damage) = job.run(&JobCtx::new()).unwrap();
         assert!(!damage.is_empty());
         let b = got.bounds();
-        let before = s.active().unwrap().doc.layers[0].surface().unwrap().read_region(b);
-        assert!(got.layers[0].surface().unwrap().read_region(b) != before, "the preview moves something");
+        let before = s.active().unwrap().doc.layers[0].source_surface().unwrap().read_region(b);
+        assert!(got.layers[0].source_surface().unwrap().read_region(b) != before, "the preview moves something");
         s.execute("paint.contentAwareMove", p).unwrap();
     }
 }

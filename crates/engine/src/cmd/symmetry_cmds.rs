@@ -333,10 +333,10 @@ mod tests {
         s.execute("paint.stroke", params).unwrap();
         let committed = &s.active().unwrap().doc;
         let id = s.active().unwrap().active_layer.unwrap();
-        let surface = committed.layer(id).unwrap().surface().unwrap();
+        let surface = committed.layer(id).unwrap().source_surface().unwrap();
         assert!(surface.rgba(20, 20)[1] < 0.2);
         assert!(surface.rgba(60, 20)[1] < 0.2);
-        let preview = live.doc.layer(id).unwrap().surface().unwrap();
+        let preview = live.doc.layer(id).unwrap().source_surface().unwrap();
         for (x, y) in [(20, 20), (60, 20), (30, 30), (50, 30), (40, 20)] {
             let expected = surface.rgba(x, y);
             let actual = preview.rgba(x, y);
@@ -344,7 +344,7 @@ mod tests {
         }
         s.execute("paint.symmetryDisable", json!({})).unwrap();
         s.execute("paint.stroke", json!({"points": [[15, 35]], "size": 5, "hardness": 1.0, "color": "#0000ff"})).unwrap();
-        assert!(s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().rgba(65, 35)[0] > 0.8, "white remains without a mirrored blue stroke");
+        assert!(s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().rgba(65, 35)[0] > 0.8, "white remains without a mirrored blue stroke");
     }
 
     #[test]
@@ -366,13 +366,13 @@ mod tests {
         symmetric.execute("paint.stroke", params).unwrap();
         let pixels = |session: &Session| {
             let st = session.active().unwrap();
-            st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().rgba(40, 28)
+            st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(40, 28)
         };
         let expected = pixels(&plain);
         let actual = pixels(&symmetric);
         let preview_pixel = {
             let st = symmetric.active().unwrap();
-            preview.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().rgba(40, 28)
+            preview.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(40, 28)
         };
         assert!(expected[0] > 0.2 && expected[0] < 0.8, "half opacity should produce a gray stroke: {expected:?}");
         assert!((0..4).all(|i| (actual[i] - expected[i]).abs() < 0.02), "symmetry must not darken on-axis paint: {actual:?} vs {expected:?}");
@@ -393,7 +393,7 @@ mod tests {
         symmetric.execute("paint.stroke", params).unwrap();
         let pixel = |session: &Session, x, y| {
             let st = session.active().unwrap();
-            st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().rgba(x, y)
+            st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(x, y)
         };
         let axis_plain = pixel(&plain, 40, 18);
         let axis_symmetric = pixel(&symmetric, 40, 18);
@@ -403,7 +403,7 @@ mod tests {
         );
         assert!(pixel(&symmetric, 50, 40)[0] < 0.9, "the off-axis part must be mirrored");
         let st = symmetric.active().unwrap();
-        let preview_surface = preview.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+        let preview_surface = preview.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
         for (x, y) in [(40, 18), (30, 40), (50, 40)] {
             let expected = pixel(&symmetric, x, y);
             let actual = preview_surface.rgba(x, y);

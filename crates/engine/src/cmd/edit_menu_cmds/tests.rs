@@ -11,11 +11,11 @@ fn session(depth: u32) -> Session {
 
 fn px(s: &Session, x: i32, y: i32) -> Vec<f32> {
     let st = s.active().unwrap();
-    st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().pixel(x, y)
+    st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().pixel(x, y)
 }
 
 fn px_rgba(s: &Session, x: i32, y: i32) -> [f32; 4] {
-    active(s).surface().unwrap().rgba(x, y)
+    active(s).source_surface().unwrap().rgba(x, y)
 }
 
 fn active(s: &Session) -> &Layer {
@@ -38,7 +38,7 @@ fn fade_preview_matches_fade_without_a_step() {
             assert_eq!((s.active().unwrap().history.past_len(), s.active().unwrap().revision), (steps, revision), "depth {depth} {p}: no step");
             assert_eq!(px(&s, 5, 5)[0], 0.0, "depth {depth} {p}: the layer is untouched");
             let id = s.active().unwrap().active_layer.unwrap();
-            let shown = preview.layer(id).unwrap().surface().unwrap().pixel(5, 5);
+            let shown = preview.layer(id).unwrap().source_surface().unwrap().pixel(5, 5);
             s.execute("edit.fade", p.clone()).unwrap();
             assert_eq!(shown, px(&s, 5, 5), "depth {depth} {p}: the preview is what OK applies");
         }
@@ -540,7 +540,7 @@ fn content_aware_fill_outputs_and_sampling() {
     assert_ne!(nid, base);
     // The new layer holds only the fill.
     let l = s.active().unwrap().doc.layer(nid).unwrap();
-    let b = l.surface().unwrap().content_bounds();
+    let b = l.source_surface().unwrap().content_bounds();
     assert!(Rect::new(26, 16, 38, 30).contains_rect(&b), "{b:?}");
     s.undo();
     let r = s.execute("edit.contentAwareFill", json!({"output": "duplicate", "sampling": "custom", "area": [0, 0, 20, 48], "mirror": true})).unwrap();
@@ -568,7 +568,7 @@ fn content_aware_scale_keeps_subject() {
         .unwrap();
         let r = s.execute("edit.contentAwareScale", json!({"width": 40})).unwrap();
         assert_eq!(r["to"], json!([40, 48]));
-        let surf = active(&s).surface().unwrap();
+        let surf = active(&s).source_surface().unwrap();
         assert_eq!(surf.content_bounds(), Rect::new(0, 0, 40, 48), "depth {depth}");
         let striped = (0..40).filter(|x| {
             let p = surf.pixel(*x, 10);
@@ -576,7 +576,7 @@ fn content_aware_scale_keeps_subject() {
         });
         assert_eq!(striped.count(), 6, "depth {depth}: the striped subject survives");
         s.undo();
-        assert_eq!(active(&s).surface().unwrap().content_bounds().width(), 64);
+        assert_eq!(active(&s).source_surface().unwrap().content_bounds().width(), 64);
     }
 }
 
@@ -594,7 +594,7 @@ fn content_aware_scale_on_the_background_vacates_to_the_background_colour() {
         assert_eq!(r["bounds"], json!([10, 10, 10, 10]), "{depth}-bit");
         let st = s.active().unwrap();
         assert!(st.doc.is_background(id), "{depth}-bit: still the Background");
-        let px = |x, y| st.doc.layer(id).unwrap().surface().unwrap().rgba(x, y);
+        let px = |x, y| st.doc.layer(id).unwrap().source_surface().unwrap().rgba(x, y);
         for (x, y) in [(20, 10), (25, 15), (29, 19)] {
             assert_eq!(px(x, y), [0.0, 0.0, 1.0, 1.0], "{depth}-bit: ({x}, {y}) is vacated");
         }
@@ -646,7 +646,7 @@ fn content_aware_scale_places_the_result_and_previews_it_reduced() {
         let past = s.active().unwrap().history.past_len();
         let r = s.execute("edit.contentAwareScale", p).unwrap();
         assert_eq!(r["bounds"], json!([10, 2, 16, 40]));
-        assert_eq!(active(&s).surface().unwrap().content_bounds(), Rect::from_xywh(10, 2, 16, 40), "depth {depth}");
+        assert_eq!(active(&s).source_surface().unwrap().content_bounds(), Rect::from_xywh(10, 2, 16, 40), "depth {depth}");
         assert_eq!(s.active().unwrap().history.past_len(), past + 1, "depth {depth}: one step");
         for bad in [json!({"x": "left"}), json!({"y": 1e9})] {
             assert!(s.execute("edit.contentAwareScale", bad.clone()).is_err(), "{bad}");
@@ -674,7 +674,7 @@ fn content_aware_scale_enlarges_a_one_pixel_line() {
         .unwrap();
         let r = s.execute("edit.contentAwareScale", params.clone()).unwrap();
         assert_eq!(r["to"], json!(to), "{params}");
-        let b = active(&s).surface().unwrap().content_bounds();
+        let b = active(&s).source_surface().unwrap().content_bounds();
         assert_eq!([b.width(), b.height()], to, "{params}");
         assert_eq!(px(&s, b.x0 + b.width() as i32 - 1, b.y0 + b.height() as i32 - 1), vec![1.0, 0.0, 0.0, 1.0], "{params}");
     }

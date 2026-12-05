@@ -184,7 +184,7 @@ mod tests {
 
     fn rgb(s: &Session) -> [f32; 3] {
         let st = s.active().unwrap();
-        let px = st.doc.layers[0].surface().unwrap().rgba(4, 4);
+        let px = st.doc.layers[0].source_surface().unwrap().rgba(4, 4);
         [px[0], px[1], px[2]]
     }
 

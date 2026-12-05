@@ -32,7 +32,7 @@ pub(super) fn held_back_session(depth: u64) -> Session {
 
 pub(super) fn pixels(s: &Session) -> Vec<f32> {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(d.doc.bounds())
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(d.doc.bounds())
 }
 
 pub(super) fn steps(s: &Session) -> usize {

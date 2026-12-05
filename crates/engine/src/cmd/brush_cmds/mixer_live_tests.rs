@@ -29,7 +29,7 @@ fn fixture(fmt: PixelFormat) -> Session {
 /// Snapshot the active raster target for exact pixel comparisons without borrowing the session.
 fn target(s: &Session) -> Surface {
     let st = s.active().unwrap();
-    st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().clone()
+    st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().clone()
 }
 
 /// All-layer previews match replay and Undo exactly across supported depths without editing source layers.
@@ -42,7 +42,7 @@ fn mixer_live_empty_layer_exact_commit_undo_source_preservation_and_chunking() {
         let params = json!({"points":[[40,48]],"seed":47,"size":24,"wet":100,"mix":100,"cleanAfterStroke":false});
         let mut live = LiveMixer::begin(&s, &params).unwrap();
         let id = s.active().unwrap().active_layer.unwrap();
-        assert!(live.doc.layer(id).unwrap().surface().unwrap().rgba(40, 48)[3] > 0.0);
+        assert!(live.doc.layer(id).unwrap().source_surface().unwrap().rgba(40, 48)[3] > 0.0);
         assert_eq!(target(&s).rgba(40, 48)[3], 0.0, "preview must not edit the session");
         let mut points = vec![StrokePoint::new(40.0, 48.0, 1.0)];
         for x in [56.0, 72.0, 88.0, 104.0, 120.0, 136.0, 152.0] {
@@ -50,7 +50,7 @@ fn mixer_live_empty_layer_exact_commit_undo_source_preservation_and_chunking() {
             live.push(&[p]).unwrap();
             points.push(p);
         }
-        let preview = live.doc.layer(id).unwrap().surface().unwrap().clone();
+        let preview = live.doc.layer(id).unwrap().source_surface().unwrap().clone();
         let mut full = params.clone();
         full["points"] = json!(points);
         s.execute("paint.mixerBrush", full).unwrap();
@@ -58,13 +58,13 @@ fn mixer_live_empty_layer_exact_commit_undo_source_preservation_and_chunking() {
         for old in &before.layers {
             if old.id != id {
                 assert_eq!(
-                    old.surface().unwrap().read_region(before.bounds()),
-                    s.active().unwrap().doc.layer(old.id).unwrap().surface().unwrap().read_region(before.bounds())
+                    old.source_surface().unwrap().read_region(before.bounds()),
+                    s.active().unwrap().doc.layer(old.id).unwrap().source_surface().unwrap().read_region(before.bounds())
                 );
             }
         }
         s.execute("edit.undo", json!({})).unwrap();
-        assert_eq!(target(&s).read_region(before.bounds()), before.layer(id).unwrap().surface().unwrap().read_region(before.bounds()));
+        assert_eq!(target(&s).read_region(before.bounds()), before.layer(id).unwrap().source_surface().unwrap().read_region(before.bounds()));
         s.execute("edit.redo", json!({})).unwrap();
         assert_eq!(target(&s).read_region(before.bounds()), preview.read_region(before.bounds()));
     }
@@ -82,7 +82,7 @@ fn dry_mixer_live_matches_commit_with_and_without_all_layer_sampling() {
             let live = LiveMixer::begin(&s, &p).unwrap();
             let id = s.active().unwrap().active_layer.unwrap();
             let bounds = s.active().unwrap().doc.bounds();
-            let preview = live.doc.layer(id).unwrap().surface().unwrap().read_region(bounds);
+            let preview = live.doc.layer(id).unwrap().source_surface().unwrap().read_region(bounds);
             s.execute("paint.mixerBrush", p).unwrap();
             assert_eq!(preview, target(&s).read_region(bounds));
             s.execute("edit.undo", json!({})).unwrap();
@@ -114,7 +114,7 @@ fn mixer_live_current_layer_matches_reference_and_cancels() {
     .unwrap();
     let live = LiveMixer::begin(&s, &p).unwrap();
     let id = s.active().unwrap().active_layer.unwrap();
-    let actual = live.doc.layer(id).unwrap().surface().unwrap().read_region(s.active().unwrap().doc.bounds());
+    let actual = live.doc.layer(id).unwrap().source_surface().unwrap().read_region(s.active().unwrap().doc.bounds());
     let expected = expected.read_region(s.active().unwrap().doc.bounds());
     let max = actual.iter().zip(expected).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
     assert!(max <= 1e-6, "reference error {max}");
@@ -158,7 +158,7 @@ fn mixer_live_smoothing_tail_and_invalid_input() {
     s.execute("paint.mixerBrush", commit).unwrap();
     let id = s.active().unwrap().active_layer.unwrap();
     assert_eq!(
-        live.doc.layer(id).unwrap().surface().unwrap().read_region(s.active().unwrap().doc.bounds()),
+        live.doc.layer(id).unwrap().source_surface().unwrap().read_region(s.active().unwrap().doc.bounds()),
         target(&s).read_region(s.active().unwrap().doc.bounds())
     );
     assert!(s.execute("paint.mixerBrush", json!({"points":[[0,0]],"size":5001})).is_err());
@@ -200,7 +200,7 @@ fn mixer_overlapping_dabs_resample_the_evolving_composite() {
     let mut live = LiveMixer::begin(&s, &params).unwrap();
     live.push(&[StrokePoint::new(54.0, 48.0, 1.0), StrokePoint::new(50.0, 48.0, 1.0)]).unwrap();
     let id = s.active().unwrap().active_layer.unwrap();
-    let pixel = live.doc.layer(id).unwrap().surface().unwrap().rgba(50, 48);
+    let pixel = live.doc.layer(id).unwrap().source_surface().unwrap().rgba(50, 48);
     assert!(pixel[2] > 0.5, "deposited blue feeds back into later pickups: {pixel:?}");
 }
 
@@ -219,10 +219,10 @@ fn mixer_prepared_commit_uses_displayed_pixels_and_rejects_stale_documents() {
     s.execute("paint.mixerBrush", commit.clone()).unwrap();
     assert!(s.live_commit.is_none());
     assert_eq!(s.active().unwrap().history.past_len(), steps + 1);
-    assert_eq!(target(&s).read_region(shown.bounds()), shown.layer(id).unwrap().surface().unwrap().read_region(shown.bounds()));
+    assert_eq!(target(&s).read_region(shown.bounds()), shown.layer(id).unwrap().source_surface().unwrap().read_region(shown.bounds()));
     s.execute("edit.undo", json!({})).unwrap();
     s.execute("paint.mixerBrush", commit).unwrap();
-    assert_eq!(target(&s).read_region(shown.bounds()), shown.layer(id).unwrap().surface().unwrap().read_region(shown.bounds()));
+    assert_eq!(target(&s).read_region(shown.bounds()), shown.layer(id).unwrap().source_surface().unwrap().read_region(shown.bounds()));
     let stale = LiveMixer::begin(&s, &p).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     assert!(stale.prepare_commit(&mut s).is_err());
@@ -270,7 +270,7 @@ fn mixer_large_tip_retains_off_canvas_paint_and_commits_the_live_result() {
     let params = json!({"points":[[96,48]],"size":1024,"wet":0,"mix":0,"color":"#1122ee","brush":{"pressureSize":false}});
     let live = LiveMixer::begin(&s, &params).unwrap();
     let id = s.active().unwrap().active_layer.unwrap();
-    let shown = live.doc.layer(id).unwrap().surface().unwrap().clone();
+    let shown = live.doc.layer(id).unwrap().source_surface().unwrap().clone();
     assert!(shown.rgba(-100, 48)[3] > 0.99, "off-canvas layer pixels remain paintable");
     let params = live.prepare_commit(&mut s).unwrap();
     s.execute("paint.mixerBrush", params).unwrap();
@@ -286,7 +286,7 @@ fn mixer_long_segments_are_interpolated_and_replay_matches_live() {
     let p = json!({"points":[[20,48],[5020,48]],"seed":71,"size":2,"sampleAllLayers":false,"wet":0,"mix":0,"load":100,"color":"#ff0000","brush":{"smoothing":{"catchUpOnEnd":true}}});
     let live = LiveMixer::begin(&s, &p).unwrap();
     let id = s.active().unwrap().active_layer.unwrap();
-    let expected = live.doc.layer(id).unwrap().surface().unwrap().clone();
+    let expected = live.doc.layer(id).unwrap().source_surface().unwrap().clone();
     s.execute("paint.mixerBrush", p).unwrap();
     for x in [20, 1020, 2068, 4090, 5019] {
         assert_eq!(target(&s).rgba(x, 48), expected.rgba(x, 48));
@@ -388,7 +388,7 @@ fn mixer_shared_live_commit_keeps_the_journal_compact() {
         let p = json!({"points":[[x,48]],"size":12,"seed":7,"wet":0,"mix":0});
         let live = LiveMixer::begin(&s, &p).unwrap();
         let id = s.active().unwrap().active_layer.unwrap();
-        let shown = live.doc.layer(id).unwrap().surface().unwrap().clone();
+        let shown = live.doc.layer(id).unwrap().source_surface().unwrap().clone();
         let params = live.prepare_commit(&mut s).unwrap();
         assert!(s.live_commit.is_some());
         let result = s.execute("paint.mixerBrush", params).unwrap();

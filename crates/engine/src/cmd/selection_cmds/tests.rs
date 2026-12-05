@@ -274,9 +274,9 @@ fn color_range_prepared_query_samples_visible_layers_not_the_active_layer() {
     use photocraft_doc::{Layer, LayerContent};
     let mut s = session_colours();
     let doc = s.active().unwrap().doc.clone();
-    let mut top = Layer::new("blue foreground", LayerContent::Raster(doc.layers[0].surface().unwrap().clone()));
+    let mut top = Layer::new("blue foreground", LayerContent::Raster(doc.layers[0].source_surface().unwrap().clone()));
     top.surface_mut().unwrap().fill_rect(Rect::new(0, 0, 40, 30), &[0.0, 0.0, 1.0, 1.0]);
-    let mut hidden = Layer::new("hidden green", LayerContent::Raster(top.surface().unwrap().clone()));
+    let mut hidden = Layer::new("hidden green", LayerContent::Raster(top.source_surface().unwrap().clone()));
     hidden.surface_mut().unwrap().fill_rect(Rect::new(0, 0, 40, 30), &[0.0, 1.0, 0.0, 1.0]);
     hidden.visible = false;
     s.edit("layers", |doc, _| {

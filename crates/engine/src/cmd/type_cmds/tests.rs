@@ -615,7 +615,7 @@ fn rasterize_and_fonts() {
     s.execute("type.rasterize", json!({"layer": id})).unwrap();
     let l = s.active().unwrap().doc.layer(LayerId(id)).unwrap();
     assert!(matches!(l.content, LayerContent::Raster(_)));
-    assert!(l.surface().unwrap().content_bounds().width() > 10);
+    assert!(l.source_surface().unwrap().content_bounds().width() > 10);
     assert!(s.execute("type.edit", json!({"layer": id, "text": "x"})).is_err());
     let fonts = s.execute("type.fonts", json!({})).unwrap();
     assert!(fonts["families"].as_array().unwrap().iter().any(|f| f == "Inter"));

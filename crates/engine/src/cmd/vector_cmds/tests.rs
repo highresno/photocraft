@@ -339,7 +339,7 @@ fn shape_rasterize_keeps_pixels() {
     s.execute("layer.rasterize.shape", json!({"layer": id})).unwrap();
     let l = doc(&s).layer(LayerId(id)).unwrap();
     assert!(matches!(l.content, LayerContent::Raster(_)));
-    assert_eq!(l.surface().unwrap(), &before);
+    assert_eq!(l.source_surface().unwrap(), &before);
     assert_eq!(photocraft_compose::flatten(doc(&s)).px, flat.px);
     assert!(s.execute("shape.rasterize", json!({"layer": id})).is_err());
 }
@@ -650,13 +650,13 @@ fn fill_and_stroke_path_on_pixel_layer() {
     s.execute("path.fill", json!({"color": "#ff0000", "opacity": 50})).unwrap();
     let d = doc(&s);
     let l = d.layer(s.active().unwrap().active_layer.unwrap()).unwrap();
-    let px = l.surface().unwrap().rgba(30, 30);
+    let px = l.source_surface().unwrap().rgba(30, 30);
     assert!((px[0] - 1.0).abs() < 1e-3 && (px[3] - 0.5).abs() < 0.01, "{px:?}");
-    assert_eq!(l.surface().unwrap().rgba(80, 80)[3], 0.0);
+    assert_eq!(l.source_surface().unwrap().rgba(80, 80)[3], 0.0);
     // Stroke with a hard 4 px pencil along the square outline.
     s.execute("path.stroke", json!({"tool": "pencil", "size": 4, "color": "#0000ff", "opacity": 100})).unwrap();
     let d = doc(&s);
-    let surf = d.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().clone();
+    let surf = d.layer(s.active().unwrap().active_layer.unwrap()).unwrap().source_surface().unwrap().clone();
     assert!(surf.rgba(10, 35)[2] > 0.9);
     assert!(surf.rgba(60, 35)[2] > 0.9);
     assert!(surf.rgba(35, 35)[2] < 0.1);
@@ -680,7 +680,7 @@ fn stroke_path_simulate_pressure_tapers_both_ends() {
         let p = json!({"tool": "brush", "size": 20, "hardness": 1.0, "color": "#000000", "opacity": 100, "simulatePressure": simulate});
         s.execute("path.stroke", p).unwrap();
         let d = doc(&s);
-        let surf = d.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap();
+        let surf = d.layer(s.active().unwrap().active_layer.unwrap()).unwrap().source_surface().unwrap();
         (0..60).filter(|&y| surf.rgba(x, y)[3] > 0.5).count()
     };
     let (end, middle) = (coverage(true, 26), coverage(true, 100));
@@ -700,7 +700,7 @@ fn stroke_path_with_the_blur_tool_is_one_step() {
     s.execute("path.fill", json!({"color": "#ffffff"})).unwrap();
     s.execute("path.set", json!({"path": {"subpaths": [{"knots": [[0, 0], [50, 0], [50, 60], [0, 60]]}]}})).unwrap();
     s.execute("path.fill", json!({"color": "#000000"})).unwrap();
-    let px = |s: &Session, x: i32| doc(s).layer(id).unwrap().surface().unwrap().rgba(x, 30)[0];
+    let px = |s: &Session, x: i32| doc(s).layer(id).unwrap().source_surface().unwrap().rgba(x, 30)[0];
     assert!(px(&s, 49) < 0.01 && px(&s, 50) > 0.99);
     // Two subpaths along the edge: still one step.
     let edge = json!({"subpaths": [{"closed": false, "knots": [[50, 5], [50, 28]]}, {"closed": false, "knots": [[50, 28], [50, 55]]}]});
@@ -722,7 +722,7 @@ fn stroke_path_with_the_blur_tool_is_one_step() {
 fn fill_path_stays_inside_the_selection() {
     let alpha = |s: &Session, x, y| {
         let st = s.active().unwrap();
-        st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().rgba(x, y)[3]
+        st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(x, y)[3]
     };
     for depth in [8, 16, 32] {
         // A hard rectangle, an ellipse and a feathered rectangle, all over the left half.
@@ -872,7 +872,7 @@ fn path_fill_handles_extreme_coordinates_and_feather() {
     s.execute("path.fill", json!({"name": "P", "color": "#ff0000", "feather": 1_073_741_824.0})).unwrap();
 
     let layer = doc(&s).layer(s.active().unwrap().active_layer.unwrap()).unwrap();
-    assert_eq!(layer.surface().unwrap().tile_count(), 1);
+    assert_eq!(layer.source_surface().unwrap().tile_count(), 1);
 }
 
 #[test]

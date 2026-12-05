@@ -109,7 +109,7 @@ pub(crate) fn after_command(s: &mut Session, id: &str, params: &Value) {
             // The mask changed and the pixels didn't: the command painted the mask.
             let now = st.doc.layer(layer);
             let was = prev.layer(layer);
-            surf_eq(now.and_then(|l| l.surface()), was.and_then(|l| l.surface()))
+            surf_eq(now.and_then(|l| l.source_surface()), was.and_then(|l| l.source_surface()))
                 && !surf_eq(now.and_then(|l| l.mask.as_ref().map(|m| &m.surface)), was.and_then(|l| l.mask.as_ref().map(|m| &m.surface)))
         });
     let target = if mask { FadeTarget::Mask(layer) } else { FadeTarget::Pixels(layer) };
@@ -176,7 +176,7 @@ fn writable_surface(doc: &mut Document, id: LayerId) -> Result<&mut Surface> {
 
 fn surface_of(doc: &Document, target: FadeTarget) -> Option<&Surface> {
     match target {
-        FadeTarget::Pixels(id) => doc.layer(id)?.surface(),
+        FadeTarget::Pixels(id) => doc.layer(id)?.source_surface(),
         FadeTarget::Mask(id) => doc.layer(id)?.mask.as_ref().map(|m| &m.surface),
         FadeTarget::Channel(i) => doc.channels.get(i).map(|c| &c.surface),
         FadeTarget::QuickMask => doc.quick_mask.as_ref().map(|c| &c.surface),

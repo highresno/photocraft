@@ -428,7 +428,7 @@ fn paste_into(s: &mut Session, p: &Value, outside: bool) -> Result<Value> {
 /// tool shows while a frame is edited.
 pub fn reveal_all_bounds(doc: &Document) -> Rect {
     let canvas = doc.bounds();
-    doc.walk().into_iter().filter_map(|(_, _, l)| l.surface().map(|s| visible_bounds(s, canvas))).fold(canvas, |a, b| a.union(&b))
+    doc.walk().into_iter().filter_map(|(_, _, l)| l.source_surface().map(|s| visible_bounds(s, canvas))).fold(canvas, |a, b| a.union(&b))
 }
 
 /// Bounds of `s`'s pixels outside `canvas` with alpha > 0, as Photoshop's layer bounds (#9379):

@@ -22,7 +22,7 @@ fn session(depth: u64) -> Session {
 
 fn active_surface(s: &Session) -> Surface {
     let st = s.active().unwrap();
-    st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().clone()
+    st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().clone()
 }
 
 fn worst(a: &Surface, b: &Surface, r: Rect) -> f32 {
@@ -158,7 +158,7 @@ fn puppet_moves_a_linked_mask_with_the_pixels() {
         }
         assert!(mask_at(&s, 27, 12) > 0.99, "{depth}: and down by 4");
         // Pixels and mask still line up: the same layer pixel is hidden as before the warp.
-        let was = before.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().pixel(21, 26);
+        let was = before.layer(s.active().unwrap().active_layer.unwrap()).unwrap().source_surface().unwrap().pixel(21, 26);
         assert!(worst_px(&active_surface(&s).pixel(27, 30), &was) <= 1.0 / 255.0, "{depth}");
         s.undo();
         assert!(mask_at(&s, 21, 30) < 0.01 && mask_at(&s, 27, 30) > 0.99, "{depth}: undo puts the mask back");
@@ -397,8 +397,8 @@ fn background_layer_is_floated_by_geometric_warps() {
     let st = s.active().unwrap();
     let l = st.doc.layer(st.active_layer.unwrap()).unwrap();
     assert_eq!(l.name, "Layer 0");
-    assert!(l.surface().unwrap().format().alpha);
-    assert!(l.surface().unwrap().pixel(2, 15)[3] < 0.01, "exposed area is transparent");
+    assert!(l.source_surface().unwrap().format().alpha);
+    assert!(l.source_surface().unwrap().pixel(2, 15)[3] < 0.01, "exposed area is transparent");
 }
 
 #[test]
@@ -449,7 +449,7 @@ fn locked_smart_objects_refuse_distortions() {
                 let st = s.active().unwrap();
                 let LayerContent::Smart(sm) = &st.doc.layer(layer).unwrap().content else { panic!("not smart") };
                 assert!(sm.smart_filters.is_empty(), "{cmd} {lock} group: {on_group}");
-                assert_eq!(st.doc.layer(layer).unwrap().surface(), before.surface(), "{cmd} {lock} group: {on_group}");
+                assert_eq!(st.doc.layer(layer).unwrap().source_surface(), before.source_surface(), "{cmd} {lock} group: {on_group}");
                 assert_eq!(st.history.past_len(), steps, "{cmd} {lock} group: {on_group}: no history step");
             }
         }

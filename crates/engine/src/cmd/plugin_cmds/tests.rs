@@ -67,7 +67,7 @@ fn doc(depth: u32) -> Session {
 
 fn pixels(s: &Session) -> Vec<f32> {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 40, 28))
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(Rect::new(0, 0, 40, 28))
 }
 
 fn select_partial(s: &mut Session) {

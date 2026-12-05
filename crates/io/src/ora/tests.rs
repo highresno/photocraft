@@ -323,7 +323,7 @@ fn reads_other_applications_stacks() {
     let get = |n: &str| d.layers.iter().find(|l| l.name == n).unwrap();
     let plus = get("Plus");
     assert_eq!((plus.blend, plus.opacity), (BlendMode::LinearDodge, 0.5));
-    assert_eq!(plus.surface().unwrap().content_bounds(), Rect::from_xywh(2, 1, 3, 2));
+    assert_eq!(plus.source_surface().unwrap().content_bounds(), Rect::from_xywh(2, 1, 3, 2));
     let folder = get("Folder");
     assert_eq!(folder.blend, BlendMode::DarkerColor, "a blend mode isolates an auto group");
     let inside = folder.children().unwrap().first().unwrap();
@@ -333,9 +333,9 @@ fn reads_other_applications_stacks() {
     let gray = get("Gray16");
     assert!(gray.locks.all);
     assert_eq!(gray.blend, BlendMode::SoftLight);
-    assert_eq!(gray.surface().unwrap().format(), PixelFormat::RGBA16);
+    assert_eq!(gray.source_surface().unwrap().format(), PixelFormat::RGBA16);
     assert_eq!(get("Strange").blend, BlendMode::Normal);
-    assert!(get("Lost").surface().unwrap().content_bounds().is_empty());
+    assert!(get("Lost").source_surface().unwrap().content_bounds().is_empty());
     let all = r.warnings.join("\n");
     for needle in ["svg:dst-in", "<text>", "missing from the archive", "krita:hard mix"] {
         assert!(all.contains(needle), "{needle} not in {all}");

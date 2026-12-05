@@ -8,7 +8,7 @@ fn session(w: u32, h: u32) -> Session {
 
 fn surface(s: &Session) -> Surface {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().clone()
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().clone()
 }
 
 fn rgba(s: &Session, x: i32, y: i32) -> [f32; 4] {
@@ -103,7 +103,7 @@ fn fill_paints_a_cmyk_pick_with_the_picked_inks() {
     s.execute("tools.setColors", json!({"foreground": rgb, "foregroundCmyk": cyan})).unwrap();
     s.execute("paint.stroke", json!({"points": [[2, 2], [14, 2], [14, 14], [2, 14]], "fill": true, "hardness": 1.0})).unwrap();
     let st = s.active().unwrap();
-    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
     let got: Vec<f32> = surf.read_region(Rect::new(8, 8, 9, 9)).into_iter().take(4).collect();
     assert!(got.iter().zip(cyan).all(|(a, b)| (a - b).abs() < 0.02), "{got:?}");
 }
@@ -269,7 +269,7 @@ fn live_color_replacement_matches_the_commit() {
             let shown = live.doc.clone();
             s.execute("paint.colorReplacement", opts(&all)).unwrap();
             let id = s.active().unwrap().active_layer.unwrap();
-            let (a, b) = (shown.layer(id).unwrap().surface().unwrap(), s.active().unwrap().doc.layer(id).unwrap().surface().unwrap());
+            let (a, b) = (shown.layer(id).unwrap().source_surface().unwrap(), s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap());
             let mut worst = 0.0f32;
             // Everywhere, the stroke's finishing dab included (the live stroke previews it).
             for y in 0..40 {
@@ -684,10 +684,10 @@ fn eraser_on_background_layer_paints_the_background_colour() {
     s.execute("tools.setColors", json!({"background": "#ff0000"})).unwrap();
     s.execute("paint.stroke", json!({"points": [[2, 10], [18, 10]], "size": 8, "erase": true, "brush": {"hardness": 1.0}})).unwrap();
     let st = s.active().unwrap();
-    let c = st.doc.layers[0].surface().unwrap().rgba(10, 10);
+    let c = st.doc.layers[0].source_surface().unwrap().rgba(10, 10);
     assert!(c[0] > 0.9 && c[1] < 0.1 && c[2] < 0.1 && c[3] > 0.99, "erased to opaque background red: {c:?}");
     // A corner the stroke didn't touch stays white.
-    let w = st.doc.layers[0].surface().unwrap().rgba(10, 2);
+    let w = st.doc.layers[0].source_surface().unwrap().rgba(10, 2);
     assert!(w[0] > 0.9 && w[1] > 0.9 && w[2] > 0.9, "untouched stays white: {w:?}");
 }
 
@@ -707,7 +707,7 @@ fn live_stroke_matches_the_committed_stroke() {
     commit["points"] = json!(pts);
     commit["seed"] = json!(live.seed);
     s.execute("paint.stroke", commit).unwrap();
-    let shown = live.doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().clone();
+    let shown = live.doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().source_surface().unwrap().clone();
     assert!(same_pixels(&shown, &surface(&s), Rect::new(0, 0, 200, 100)));
     assert!((0..100).any(|y| (0..200).any(|x| (0.05..0.95).contains(&shown.rgba(x, y)[3]))), "soft edge previewed");
     // Bad input is an error, not a panic.
@@ -757,7 +757,7 @@ fn live_brush_and_pencil_reject_invalid_batches_without_changing_the_preview() {
             let next = [StrokePoint::new(-4.0, 16.0, 1.0), StrokePoint::new(24.0, 16.0, 1.0)];
             assert_eq!(live.push(&next).unwrap(), control.push(&next).unwrap());
             assert_eq!(live.bounds(), control.bounds());
-            let (got, want) = (live.doc.layer(id).unwrap().surface().unwrap(), control.doc.layer(id).unwrap().surface().unwrap());
+            let (got, want) = (live.doc.layer(id).unwrap().source_surface().unwrap(), control.doc.layer(id).unwrap().source_surface().unwrap());
             assert!(same_pixels(got, want, live.bounds()));
             assert_eq!(got.content_bounds(), want.content_bounds());
         }
@@ -785,7 +785,7 @@ fn live_pencil_matches_the_committed_pencil_and_auto_erases() {
         commit["points"] = json!(all);
         commit["seed"] = json!(live.seed);
         s.execute("paint.pencil", commit).unwrap();
-        let shown = live.doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().clone();
+        let shown = live.doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().source_surface().unwrap().clone();
         assert!(same_pixels(&shown, &surface(&s), Rect::new(0, 0, 80, 40)), "auto erase {auto}");
         for y in 0..40 {
             for x in 0..80 {
@@ -867,7 +867,7 @@ fn live_stroke_equals_the_commit_at_every_zoom_with_smoothing() {
                 commit["points"] = json!(pts);
                 commit["seed"] = json!(live.seed);
                 s.execute("paint.stroke", commit).unwrap();
-                let shown = live.doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().clone();
+                let shown = live.doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().source_surface().unwrap().clone();
                 let done = surface(&s);
                 let worst = (0..120).flat_map(|y| (0..200).map(move |x| (x, y))).map(|(x, y)| {
                     let (a, b) = (shown.rgba(x, y), done.rgba(x, y));
@@ -1205,7 +1205,7 @@ fn strokes_convert_through_the_documents_cmyk_profile() {
     let mut commit = params.clone();
     commit["seed"] = json!(live.seed);
     s.execute("paint.stroke", commit).unwrap();
-    let shown = live.doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().clone();
+    let shown = live.doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().source_surface().unwrap().clone();
     assert!(same_pixels(&shown, &surface(&s), Rect::new(0, 0, 32, 32)), "the preview commits the pixels it shows");
     // The stroke's ink differs from the same stroke without the embedded profile.
     let ink = |surf: &Surface| surf.read_region(Rect::new(15, 16, 17, 18));
@@ -1457,7 +1457,7 @@ fn brush_and_pencil_paint_a_cmyk_pick_with_the_picked_inks() {
         s.execute("tools.setColors", json!({"foreground": rgb, "foregroundCmyk": cyan})).unwrap();
         s.execute(cmd, json!({"points": [[8.0, 8.0]], "size": 6.0, "hardness": 1.0})).unwrap();
         let st = s.active().unwrap();
-        let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+        let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
         let got: Vec<f32> = surf.read_region(Rect::new(8, 8, 9, 9)).into_iter().take(4).collect();
         assert!(got.iter().zip(cyan).all(|(a, b)| (a - b).abs() < 0.02), "{cmd}: {got:?}");
     }

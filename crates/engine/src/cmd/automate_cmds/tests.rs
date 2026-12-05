@@ -643,7 +643,7 @@ fn contact_sheet_places_thumbnails_with_captions() {
         let texts = d.layers.iter().filter(|l| matches!(l.content, LayerContent::Text(_))).count();
         assert_eq!(texts, 4, "a caption per image");
         let thumb = d.layers.iter().find(|l| l.name == "img0" && matches!(l.content, LayerContent::Raster(_))).unwrap();
-        let b = thumb.surface().unwrap().content_bounds();
+        let b = thumb.source_surface().unwrap().content_bounds();
         assert!(b.width() <= 200 && b.height() < 150, "fits its cell: {b:?}");
         // Flattened variant.
         let r = s

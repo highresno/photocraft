@@ -23,7 +23,7 @@ fn a_background_is_written_without_a_transparency_channel() {
     let back = crate::import("bg.psd", &file.to_bytes().unwrap()).unwrap().document;
     let bg = &back.layers[0];
     assert!(bg.locks.transparency && bg.locks.position, "{:?}", bg.locks);
-    assert_eq!(bg.surface().unwrap().read_region(back.bounds()), doc.layers[0].surface().unwrap().read_region(doc.bounds()));
+    assert_eq!(bg.source_surface().unwrap().read_region(back.bounds()), doc.layers[0].source_surface().unwrap().read_region(doc.bounds()));
     // A bottom layer with transparency (or unlocked) is not a Background.
     let mut holey = doc.clone();
     holey.layers[0].surface_mut().unwrap().write_pixel(2, 2, &[0.0, 0.0, 0.0, 0.0]);
@@ -398,7 +398,7 @@ fn a_file_that_fits_after_compression_stays_psd() {
     let bytes = file.to_bytes().unwrap();
     assert!(bytes.len() as u64 + PSD_SAVE_HEADROOM <= SIZED_LIMIT, "{} bytes", bytes.len());
     let (back, _) = crate::psd_to_document(&PsdFile::from_bytes(&bytes).unwrap());
-    assert_eq!(back.layers[0].surface().unwrap().pixel(700, 300), doc.layers[0].surface().unwrap().pixel(700, 300));
+    assert_eq!(back.layers[0].source_surface().unwrap().pixel(700, 300), doc.layers[0].source_surface().unwrap().pixel(700, 300));
 }
 
 /// #5285: a document whose encoded file is over the limit becomes a PSB, byte for byte the
@@ -419,10 +419,10 @@ fn a_file_over_the_limit_after_compression_is_psb() {
         assert_eq!(PsdFile::from_bytes(&bytes).unwrap(), PsdFile::from_bytes(&forced).unwrap(), "{depth:?}");
         // The promoted model itself stays a consistent PSD for every reader.
         assert_eq!(file.header.version, Version::Psd);
-        assert_eq!(crate::psd_to_document(&file).0.layers[0].surface().unwrap().pixel(511, 777), doc.layers[0].surface().unwrap().pixel(511, 777));
+        assert_eq!(crate::psd_to_document(&file).0.layers[0].source_surface().unwrap().pixel(511, 777), doc.layers[0].source_surface().unwrap().pixel(511, 777));
         let (back, _) = crate::psd_to_document(&PsdFile::from_bytes(&bytes).unwrap());
         for (x, y) in [(0, 0), (1023, 0), (511, 777), (1023, 1023)] {
-            assert_eq!(back.layers[0].surface().unwrap().pixel(x, y), doc.layers[0].surface().unwrap().pixel(x, y), "{depth:?} ({x}, {y})");
+            assert_eq!(back.layers[0].source_surface().unwrap().pixel(x, y), doc.layers[0].source_surface().unwrap().pixel(x, y), "{depth:?} ({x}, {y})");
         }
     }
 }
@@ -791,8 +791,8 @@ fn banded_layers_round_trip() {
             let back = PsdFile::from_bytes(&w.into_inner()).unwrap();
             let (read, _) = crate::psd_import::psd_to_document(&back);
             let full = photocraft_geom::Rect::new(0, 0, doc.size.width as i32, doc.size.height as i32);
-            let want = doc.layers[0].surface().unwrap().read_region(full);
-            let got = read.layers[0].surface().unwrap().read_region(full);
+            let want = doc.layers[0].source_surface().unwrap().read_region(full);
+            let got = read.layers[0].source_surface().unwrap().read_region(full);
             assert!(got == want, "{depth:?}, staged {staged}: pixels differ after the round trip");
         }
     }
@@ -826,7 +826,7 @@ fn a_cancelled_save_stops_between_the_bands_of_a_layer() {
                 stage::DIR_FOR_TESTS.with(|d| *d.borrow_mut() = staged.then(|| dir.clone()));
                 let options = PsdExportOptions { force_psb, stage_on_scratch_from: staged.then_some(0), ..Default::default() };
                 let export = |ctl: &Interrupt| drop(document_to_psd_sized(&doc, &options, 0, ctl, PSD_MAX_FILE_SIZE));
-                let rows = doc.layers[0].surface().unwrap().content_bounds().height() as usize;
+                let rows = doc.layers[0].source_surface().unwrap().content_bounds().height() as usize;
                 assert_eq!(bands(&Interrupt::NONE, &export), rows, "{what}: one band a row");
                 assert_eq!(bands(&ctl, &export), 2, "{what}: stops at the band after the cancel");
             }

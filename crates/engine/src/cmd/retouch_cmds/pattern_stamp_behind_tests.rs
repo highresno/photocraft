@@ -43,7 +43,7 @@ fn empty(_: i32, _: i32) -> [f32; 4] {
 
 /// The active layer's pixels, row by row.
 fn pixels(doc: &photocraft_doc::Document, s: &Session) -> Vec<[f32; 4]> {
-    let surf = doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().source_surface().unwrap();
     (0..H).flat_map(|y| (0..W).map(move |x| (x, y))).map(|(x, y)| surf.rgba(x, y)).collect()
 }
 

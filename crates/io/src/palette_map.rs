@@ -191,7 +191,7 @@ mod tests {
                 assert_eq!([file.color_mode_data[i], file.color_mode_data[256 + i], file.color_mode_data[512 + i]], *c);
             }
             assert_eq!(back.color_table, doc.color_table);
-            let surface = back.layers[0].surface().unwrap();
+            let surface = back.layers[0].source_surface().unwrap();
             assert_eq!(surface.pixel(0, 0), vec![rgb[0], rgb[1], rgb[2], 1.0]);
             assert_eq!(surface.pixel(1, 0)[3], 0.0);
         }
@@ -204,7 +204,7 @@ mod tests {
             doc.color_table = Some(ColorTable { colors: vec![[0, 0, 0], [255, 255, 255]], transparent: Some(1) });
             let (file, back) = round_trip(&doc);
             assert_eq!(file.decode_merged().unwrap(), [1, 0, 0], "{depth:?}");
-            let surface = back.layers[0].surface().unwrap();
+            let surface = back.layers[0].source_surface().unwrap();
             assert_eq!((0..3).map(|x| surface.pixel(x, 0)[3]).collect::<Vec<_>>(), [0.0, 1.0, 1.0]);
         }
     }
@@ -240,7 +240,7 @@ mod tests {
             let table = back.color_table.unwrap();
             assert_eq!(table.colors.len(), expected);
             assert_eq!(table.transparent, None);
-            assert_eq!(back.layers[0].surface().unwrap().pixel(0, 0)[3], 1.0);
+            assert_eq!(back.layers[0].source_surface().unwrap().pixel(0, 0)[3], 1.0);
         }
     }
 
@@ -277,7 +277,7 @@ mod tests {
                 assert!(file.color_mode_data.is_empty());
                 assert_eq!(back.mode, ColorMode::Bitmap);
                 let gray_alpha: Vec<_> = pixels.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[3]]).collect();
-                assert_eq!(back.layers[0].surface().unwrap().read_region(back.bounds()), gray_alpha);
+                assert_eq!(back.layers[0].source_surface().unwrap().read_region(back.bounds()), gray_alpha);
             }
         }
     }
@@ -288,7 +288,7 @@ mod tests {
             let doc = document(3, 1, depth, ColorMode::Bitmap, &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.49, 0.0, 0.0, 0.0, 0.51]);
             let (file, back) = round_trip(&doc);
             assert_eq!(file.decode_merged().unwrap(), [0x20], "{depth:?}");
-            assert_eq!(back.layers[0].surface().unwrap().read_region(back.bounds()), [1.0, 1.0, 1.0, 1.0, 0.0, 1.0]);
+            assert_eq!(back.layers[0].source_surface().unwrap().read_region(back.bounds()), [1.0, 1.0, 1.0, 1.0, 0.0, 1.0]);
         }
     }
 }

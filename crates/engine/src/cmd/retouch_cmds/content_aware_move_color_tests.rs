@@ -30,7 +30,7 @@ fn paint(s: &mut Session, f: impl Fn(i32, i32) -> [u8; 3]) {
 
 fn levels(s: &Session, x: i32, y: i32) -> [i32; 3] {
     let d = s.active().unwrap();
-    let px = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().rgba(x, y);
+    let px = d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(x, y);
     [0, 1, 2].map(|c| (px[c] * 255.0).round() as i32)
 }
 

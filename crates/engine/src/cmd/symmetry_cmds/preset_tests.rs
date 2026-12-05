@@ -60,7 +60,7 @@ fn presets_validate_atomically_and_leave_document_paths_and_history_untouched() 
 }
 fn pixel(s: &Session, x: i32, y: i32) -> [f32; 4] {
     let st = s.active().unwrap();
-    st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().rgba(x, y)
+    st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(x, y)
 }
 #[test]
 fn every_preset_live_preview_matches_committed_pixels_and_undo_at_every_depth() {
@@ -78,8 +78,8 @@ fn every_preset_live_preview_matches_committed_pixels_and_undo_at_every_depth() 
                     let st = s.active().unwrap();
                     assert_eq!(st.history.past_len(), past + 1);
                     let id = st.active_layer.unwrap();
-                    let actual = st.doc.layer(id).unwrap().surface().unwrap();
-                    let preview = live.doc.layer(id).unwrap().surface().unwrap();
+                    let actual = st.doc.layer(id).unwrap().source_surface().unwrap();
+                    let preview = live.doc.layer(id).unwrap().source_surface().unwrap();
                     let original = StrokePoint::new(20.0, 10.0, 1.0);
                     let p = st.symmetry.as_ref().unwrap().preset().unwrap();
                     let positions = std::iter::once(original).chain(p.reflected_passes(&[original]).into_iter().map(|p| p[0]));
@@ -125,7 +125,7 @@ fn dual_centre_overlap_has_one_opacity_ceiling_and_eraser_uses_the_same_copies()
         let id = st.active_layer.unwrap();
         for (x, y) in [(20, 10), (60, 10), (20, 50), (60, 50)] {
             let a = pixel(&symmetric, x, y);
-            let b = live.doc.layer(id).unwrap().surface().unwrap().rgba(x, y);
+            let b = live.doc.layer(id).unwrap().source_surface().unwrap().rgba(x, y);
             assert!(a[3] < 0.2);
             assert!((0..4).all(|i| (a[i] - b[i]).abs() < 0.02));
         }
@@ -155,9 +155,9 @@ fn selection_transparency_lock_and_mask_targets_apply_to_all_passes() {
     for (x, y) in [(20, 10), (60, 10), (20, 50), (60, 50)] {
         assert!(l.mask.as_ref().unwrap().surface.rgba(x, y)[0] < 0.8);
     }
-    assert!(l.surface().unwrap().content_bounds().is_empty());
+    assert!(l.source_surface().unwrap().content_bounds().is_empty());
     s.execute("paint.stroke", json!({"points":[[20,10]],"size":5,"color":"#ff0000"})).unwrap();
-    assert!(s.active().unwrap().doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().content_bounds().is_empty());
+    assert!(s.active().unwrap().doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().source_surface().unwrap().content_bounds().is_empty());
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn streaming_across_dual_axes_keeps_one_opacity_and_matches_commit() {
         for y in 0..61 {
             for x in 0..81 {
                 let a = pixel(&s, x, y);
-                let b = live.doc.layer(id).unwrap().surface().unwrap().rgba(x, y);
+                let b = live.doc.layer(id).unwrap().source_surface().unwrap().rgba(x, y);
                 assert!(a[0] >= 0.49, "opacity applied more than once at {x},{y}");
                 assert!((0..4).all(|i| (a[i] - b[i]).abs() < 0.02), "preview differs at {x},{y}");
             }

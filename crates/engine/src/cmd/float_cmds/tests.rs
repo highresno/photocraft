@@ -18,7 +18,7 @@ fn session() -> (Session, LayerId) {
 }
 
 fn alpha(d: &Document, id: LayerId, x: i32, y: i32) -> f32 {
-    d.layer(id).unwrap().surface().unwrap().rgba(x, y)[3]
+    d.layer(id).unwrap().source_surface().unwrap().rgba(x, y)[3]
 }
 
 #[test]
@@ -125,7 +125,7 @@ fn on_the_background_the_hole_takes_the_background_colour() {
     s.execute("select.rect", json!({"x": 10, "y": 10, "width": 10, "height": 10})).unwrap();
     s.execute("select.float", json!({"dx": 15, "dy": 0})).unwrap();
     s.execute("select.drop", json!({})).unwrap();
-    let px = |x, y| s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().rgba(x, y);
+    let px = |x, y| s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().rgba(x, y);
     assert_eq!(px(12, 12), [0.0, 0.0, 1.0, 1.0], "the hole");
     assert_eq!(px(27, 12), [1.0, 1.0, 1.0, 1.0], "the moved pixels");
     assert_eq!(px(5, 5), [1.0, 1.0, 1.0, 1.0], "the rest");
@@ -298,7 +298,7 @@ fn float_shares_interior_tiles_on_cut_and_place() {
     s.execute("select.rect", json!({"x": 100, "y": 100, "width": 800, "height": 800})).unwrap();
     s.execute("select.float", json!({})).unwrap();
     let st = s.active().unwrap();
-    let orig = st.doc.layer(id).unwrap().surface().unwrap();
+    let orig = st.doc.layer(id).unwrap().source_surface().unwrap();
     let parts = &floating(st).unwrap().parts;
     let tc1 = photocraft_geom::TileCoord { tx: 1, ty: 1 };
     let tc2 = photocraft_geom::TileCoord { tx: 2, ty: 2 };
@@ -309,7 +309,7 @@ fn float_shares_interior_tiles_on_cut_and_place() {
     assert!(Arc::ptr_eq(parts.rest.tile(tc1).unwrap(), parts.rest.tile(tc2).unwrap()));
     // Moving by a whole tile (256, 0) shares the interior tile directly in the preview document.
     let shown = displayed(st, (256, 0)).unwrap();
-    let shown_surf = shown.layer(id).unwrap().surface().unwrap();
+    let shown_surf = shown.layer(id).unwrap().source_surface().unwrap();
     let moved_tc = photocraft_geom::TileCoord { tx: 2, ty: 1 };
     assert!(Arc::ptr_eq(orig.tile(tc1).unwrap(), shown_surf.tile(moved_tc).unwrap()));
 }
@@ -328,7 +328,7 @@ fn float_feathered_selection_preserves_partial_alpha_across_depths() {
         s.execute("select.rect", json!({"x": 20, "y": 20, "width": 30, "height": 30, "feather": 4.0})).unwrap();
         s.execute("select.float", json!({"dx": 40, "dy": 0})).unwrap();
         s.execute("select.drop", json!({})).unwrap();
-        let surf = s.active().unwrap().doc.layer(id).unwrap().surface().unwrap();
+        let surf = s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap();
         // Center of moved piece is opaque red; center of hole is transparent; feathered edge has partial alpha.
         assert!(surf.rgba(75, 35)[3] > 0.95, "{depth}-bit moved center");
         assert!(surf.rgba(35, 35)[3] < 0.05, "{depth}-bit hole center");

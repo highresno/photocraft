@@ -39,14 +39,14 @@ fn crop_rejects_origins_that_cannot_move_to_zero() {
         let st = s.active().unwrap();
         assert!(std::sync::Arc::ptr_eq(&st.doc, &before), "{p}: document changed");
         assert_eq!(st.doc.size, Size::new(40, 20), "{p}");
-        assert_eq!(st.doc.layers[1].surface().unwrap().content_bounds(), Rect::new(10, 5, 20, 15), "{p}");
+        assert_eq!(st.doc.layers[1].source_surface().unwrap().content_bounds(), Rect::new(10, 5, 20, 15), "{p}");
         assert_eq!((st.revision, st.history.entries().len()), (rev, steps), "{p}: history step recorded");
     }
     // Control: a legal negative origin past the canvas still crops (and extends) the canvas.
     let mut s = session();
     s.execute("image.crop", json!({"x": -10, "y": -5, "width": 60, "height": 30})).unwrap();
     assert_eq!(doc(&s).size, Size::new(60, 30));
-    assert_eq!(doc(&s).layers[1].surface().unwrap().pixel(20, 10), vec![1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(doc(&s).layers[1].source_surface().unwrap().pixel(20, 10), vec![1.0, 0.0, 0.0, 1.0]);
     // A far-off crop that deletes the (non-overlapping) pixels has nothing left to move.
     let mut s = session();
     s.execute("image.crop", json!({"x": MIN + 1, "y": 0, "width": 1, "height": 1})).unwrap();
@@ -78,7 +78,7 @@ fn crop_moves_stored_video_frames() {
     let mut s = session();
     s.edit("video", |doc, active| {
         let l = doc.layer_mut(active.unwrap()).unwrap();
-        let frame = l.surface().unwrap().clone();
+        let frame = l.source_surface().unwrap().clone();
         let mut v = photocraft_doc::VideoData::new(vec![frame.clone(), frame.clone()], 24.0);
         v.original_frames = Some(vec![frame.clone(), frame]);
         l.video = Some(v);
@@ -101,7 +101,7 @@ fn delete_cropped_pixels_crops_stored_video_frames() {
     let mut s = session();
     s.edit("video", |doc, active| {
         let l = doc.layer_mut(active.unwrap()).unwrap();
-        let red = l.surface().unwrap().clone();
+        let red = l.source_surface().unwrap().clone();
         let mut blue = red.clone();
         blue.fill_rect(Rect::new(0, 0, 40, 20), &[0.0, 0.0, 1.0, 1.0]);
         let mut v = photocraft_doc::VideoData::new(vec![red.clone(), blue.clone()], 24.0);
@@ -148,7 +148,7 @@ fn image_size_scales_everything() {
         let d = doc(&s);
         assert_eq!(d.size, Size::new(80, 40), "{resample}");
         let l = &d.layers[1];
-        let b = l.surface().unwrap().content_bounds();
+        let b = l.source_surface().unwrap().content_bounds();
         assert!((b.x0 - 20).abs() <= 1 && (b.x1 - 40).abs() <= 1, "{resample} {b:?}");
         let Effect::DropShadow(sh) = &l.effects.items[0] else { panic!() };
         assert_eq!(sh.distance, 10.0);
@@ -169,7 +169,7 @@ fn image_size_resamples_indexed_color_with_nearest_neighbor() {
     for resample in ["bicubic", "automatic", "bilinear", "lanczos", "preserveDetails"] {
         s.execute("image.imageSize", json!({"width": 8, "resample": resample})).unwrap();
         let st = s.active().unwrap();
-        let surf = st.doc.layers[0].surface().unwrap();
+        let surf = st.doc.layers[0].source_surface().unwrap();
         for x in 0..8 {
             let px = surf.pixel(x, 0);
             assert!(px[..3] == [1.0, 0.0, 0.0] || px[..3] == [0.0, 0.0, 1.0], "{resample}: no blended colour at x {x}: {px:?}");
@@ -284,7 +284,7 @@ fn image_size_with_a_new_resolution_scales_type_with_the_pixels_only() {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 100, "height": 100})).unwrap();
         s.execute("type.create", json!({"x": 10, "y": 50, "text": "Hi", "size": 12})).unwrap();
-        let height = |s: &Session| doc(s).layers.last().unwrap().surface().unwrap().content_bounds().height();
+        let height = |s: &Session| doc(s).layers.last().unwrap().source_surface().unwrap().content_bounds().height();
         let h0 = height(&s);
         assert!(h0 > 4, "{h0}");
         s.execute("image.imageSize", params.clone()).unwrap();
@@ -367,11 +367,11 @@ fn nearest_neighbor_reduction_keeps_source_values() {
     }
     s.execute("select.deselect", json!({})).unwrap();
     let st = s.active().unwrap();
-    let before = st.doc.layers[0].surface().unwrap().rgba(0, 0);
+    let before = st.doc.layers[0].source_surface().unwrap().rgba(0, 0);
     assert!(before[0] < 0.01, "setup: (0,0) should be black, got {before:?}");
     s.execute("image.imageSize", json!({"width": 4, "height": 4, "resample": "nearest"})).unwrap();
     let st = s.active().unwrap();
-    let surf = st.doc.layers[0].surface().unwrap();
+    let surf = st.doc.layers[0].source_surface().unwrap();
     for (x, y) in [(0, 0), (1, 1), (2, 3)] {
         let v = surf.rgba(x, y)[0];
         assert!(v.is_finite() && !(0.01..=0.99).contains(&v), "nearest produced an averaged value {v} at ({x},{y})");
@@ -384,13 +384,13 @@ fn canvas_size_anchors_and_extends_background() {
     s.execute("image.canvasSize", json!({"width": 60, "height": 30, "anchor": "topLeft", "extensionColor": "#00ff00"})).unwrap();
     let d = doc(&s);
     assert_eq!(d.size, Size::new(60, 30));
-    assert_eq!(d.layers[1].surface().unwrap().content_bounds(), Rect::new(10, 5, 20, 15));
-    let bg = d.layers[0].surface().unwrap();
+    assert_eq!(d.layers[1].source_surface().unwrap().content_bounds(), Rect::new(10, 5, 20, 15));
+    let bg = d.layers[0].source_surface().unwrap();
     assert_eq!(bg.pixel(50, 25), vec![0.0, 1.0, 0.0, 1.0]);
     assert_eq!(bg.pixel(5, 5), vec![1.0, 1.0, 1.0, 1.0]);
     let mut s = session();
     s.execute("image.canvasSize", json!({"width": 20, "height": 10, "relative": true, "anchor": "center"})).unwrap();
-    assert_eq!(doc(&s).layers[1].surface().unwrap().content_bounds(), Rect::new(20, 10, 30, 20));
+    assert_eq!(doc(&s).layers[1].source_surface().unwrap().content_bounds(), Rect::new(20, 10, 30, 20));
 }
 
 #[test]
@@ -438,7 +438,7 @@ fn crop_to_selection_and_trim() {
     let d = doc(&s);
     assert_eq!(d.size, Size::new(20, 10));
     assert!(d.selection.is_none());
-    assert_eq!(d.layers[1].surface().unwrap().content_bounds(), Rect::new(5, 3, 15, 10));
+    assert_eq!(d.layers[1].source_surface().unwrap().content_bounds(), Rect::new(5, 3, 15, 10));
     // Trim transparent: hide the background, trim to the red square.
     let mut s = session();
     s.execute("layer.setProps", json!({"layer": doc(&s).layers[0].id.0, "visible": false})).unwrap();
@@ -453,11 +453,11 @@ fn crop_to_explicit_rect_can_extend_canvas() {
     let mut s = session();
     s.execute("image.crop", json!({"x": 10, "y": 5, "width": 10, "height": 10})).unwrap();
     assert_eq!(doc(&s).size, Size::new(10, 10));
-    assert_eq!(doc(&s).layers[1].surface().unwrap().pixel(0, 0), vec![1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(doc(&s).layers[1].source_surface().unwrap().pixel(0, 0), vec![1.0, 0.0, 0.0, 1.0]);
     let mut s = session();
     s.execute("image.crop", json!({"x": -10, "y": 0, "width": 60, "height": 20})).unwrap();
     assert_eq!(doc(&s).size, Size::new(60, 20));
-    assert_eq!(doc(&s).layers[1].surface().unwrap().pixel(20, 5), vec![1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(doc(&s).layers[1].source_surface().unwrap().pixel(20, 5), vec![1.0, 0.0, 0.0, 1.0]);
 }
 
 /// A rectangle that is passed but invalid is refused, not replaced by the selection (#9279).
@@ -525,7 +525,7 @@ fn crop_rect_edge_cases_never_fall_back_to_the_selection() {
     let mut s = with_selection();
     s.execute("image.crop", json!({"x": 0, "y": 0, "width": 15, "height": 10})).unwrap();
     assert_eq!(doc(&s).size, Size::new(15, 10));
-    assert_eq!(doc(&s).layers[1].surface().unwrap().content_bounds(), Rect::new(10, 5, 15, 10));
+    assert_eq!(doc(&s).layers[1].source_surface().unwrap().content_bounds(), Rect::new(10, 5, 15, 10));
     // Numeric strings are refused on every side, with or without a selection.
     for p in [
         json!({"x": "0", "y": "0", "width": "15", "height": "10"}),
@@ -543,7 +543,7 @@ fn crop_rect_edge_cases_never_fall_back_to_the_selection() {
     let mut s = with_selection();
     s.execute("image.crop", json!({"x": -10, "y": -5, "width": 30, "height": 40})).unwrap();
     assert_eq!(doc(&s).size, Size::new(30, 40));
-    assert_eq!(doc(&s).layers[1].surface().unwrap().pixel(20, 10), vec![1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(doc(&s).layers[1].source_surface().unwrap().pixel(20, 10), vec![1.0, 0.0, 0.0, 1.0]);
     // Reveal All passes all four sides through the same check (here x = y = 0: the hidden pixels
     // are past the right and bottom edges), so a selection doesn't change what it reveals.
     let mut s = with_selection();
@@ -552,7 +552,7 @@ fn crop_rect_edge_cases_never_fall_back_to_the_selection() {
     assert_eq!(s.execute("image.revealAll", json!({})).unwrap()["changed"], true);
     let size = doc(&s).size;
     assert!(size.width >= 20 && size.height >= 15, "{size:?}: the red square is revealed");
-    assert_eq!(doc(&s).layers[1].surface().unwrap().pixel(19, 14), vec![1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(doc(&s).layers[1].source_surface().unwrap().pixel(19, 14), vec![1.0, 0.0, 0.0, 1.0]);
 }
 
 #[test]
@@ -571,27 +571,27 @@ fn crop_extension_fills_the_background_with_the_background_colour() {
     let layer = &doc(&s).layers[0];
     assert_eq!(layer.name, "Background", "an extending crop keeps the Background (#3081)");
     assert!(layer.locks.transparency && layer.locks.position);
-    assert_eq!(layer.surface().unwrap().rgba(1, 8), [0.0, 1.0, 0.0, 1.0], "the added border takes the background colour");
-    assert_eq!(layer.surface().unwrap().rgba(8, 8), [1.0, 0.0, 0.0, 1.0], "the original pixels stay");
+    assert_eq!(layer.source_surface().unwrap().rgba(1, 8), [0.0, 1.0, 0.0, 1.0], "the added border takes the background colour");
+    assert_eq!(layer.source_surface().unwrap().rgba(8, 8), [1.0, 0.0, 0.0, 1.0], "the original pixels stay");
 
     s.execute("edit.fill", json!({"color": "#0000ff"})).unwrap();
     let layer = &doc(&s).layers[0];
-    assert_eq!(layer.surface().unwrap().rgba(1, 8), [0.0, 0.0, 1.0, 1.0], "Fill paints the extended border");
-    assert_eq!(layer.surface().unwrap().rgba(8, 8), [0.0, 0.0, 1.0, 1.0]);
+    assert_eq!(layer.source_surface().unwrap().rgba(1, 8), [0.0, 0.0, 1.0, 1.0], "Fill paints the extended border");
+    assert_eq!(layer.source_surface().unwrap().rgba(8, 8), [0.0, 0.0, 1.0, 1.0]);
 
     s.execute("edit.undo", json!({})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     let layer = &doc(&s).layers[0];
     assert_eq!(doc(&s).size, Size::new(16, 16));
-    assert_eq!(layer.surface().unwrap().rgba(8, 8), [1.0, 0.0, 0.0, 1.0]);
-    assert_eq!(layer.surface().unwrap().content_bounds(), Rect::new(0, 0, 16, 16), "undo removes the filled border");
+    assert_eq!(layer.source_surface().unwrap().rgba(8, 8), [1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(layer.source_surface().unwrap().content_bounds(), Rect::new(0, 0, 16, 16), "undo removes the filled border");
 
     // A normal layer gets transparent pixels in the added area.
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 16, "height": 16, "background": "#ff0000"})).unwrap();
     s.execute("layer.new.layerFromBackground", json!({})).unwrap();
     s.execute("image.crop", json!({"x": -4, "y": 0, "width": 20, "height": 16})).unwrap();
-    assert_eq!(doc(&s).layers[0].surface().unwrap().rgba(1, 8), [0.0; 4]);
+    assert_eq!(doc(&s).layers[0].source_surface().unwrap().rgba(1, 8), [0.0; 4]);
 }
 
 /// Delete Cropped Pixels deletes pixel-layer data only: type and smart objects keep what lies
@@ -601,7 +601,7 @@ fn delete_cropped_pixels_keeps_type_and_smart_objects_whole() {
     let mut s = session();
     s.execute("layer.smartObjects.convertToSmartObject", json!({})).unwrap();
     s.execute("type.create", json!({"x": 10, "y": 15, "text": "Hi", "size": 12})).unwrap();
-    let bounds = |s: &Session| -> Vec<Rect> { doc(s).layers[1..].iter().map(|l| l.surface().unwrap().content_bounds()).collect() };
+    let bounds = |s: &Session| -> Vec<Rect> { doc(s).layers[1..].iter().map(|l| l.source_surface().unwrap().content_bounds()).collect() };
     let before = bounds(&s);
     assert!(before.iter().all(|b| b.x0 < 15 && b.x1 > 15), "both cross the crop edge: {before:?}");
     s.execute("image.crop", json!({"x": 15, "y": 0, "width": 25, "height": 20})).unwrap();
@@ -631,7 +631,7 @@ fn turned_crop_deleting_pixels_keeps_type_and_smart_objects_whole() {
     let (a, b) = (doc(&deleted), doc(&kept));
     assert!(matches!(a.layers[1].content, LayerContent::Smart(_)) && matches!(a.layers[2].content, LayerContent::Text(_)));
     for i in [1, 2] {
-        let (sa, sb) = (a.layers[i].surface().unwrap(), b.layers[i].surface().unwrap());
+        let (sa, sb) = (a.layers[i].source_surface().unwrap(), b.layers[i].source_surface().unwrap());
         let r = sb.content_bounds();
         assert!(r.x0 < 0, "layer {i} reaches past the crop's left edge: {r:?}");
         assert_eq!(sa.content_bounds(), r, "layer {i}");
@@ -670,7 +670,7 @@ fn extending_the_canvas_keeps_the_backgrounds_hidden_pixels() {
         let mut s = Session::new();
         hidden(&mut s);
         s.execute("image.revealAll", json!({})).unwrap();
-        let surf = doc(&s).background().unwrap().surface().unwrap();
+        let surf = doc(&s).background().unwrap().source_surface().unwrap();
         assert_eq!(doc(&s).size, Size::new(100, 100), "{depth}-bit");
         assert_eq!(surf.rgba(10, 50), [1.0, 0.0, 0.0, 1.0], "{depth}-bit: Reveal All shows the hidden red half");
         assert_eq!(surf.rgba(80, 50), [1.0, 1.0, 1.0, 1.0], "{depth}-bit");
@@ -679,7 +679,7 @@ fn extending_the_canvas_keeps_the_backgrounds_hidden_pixels() {
         let mut s = Session::new();
         hidden(&mut s);
         s.execute("image.canvasSize", json!({"width": 120, "height": 100, "anchor": "right"})).unwrap();
-        let surf = doc(&s).background().unwrap().surface().unwrap();
+        let surf = doc(&s).background().unwrap().source_surface().unwrap();
         assert_eq!(surf.rgba(5, 50), [0.0, 0.0, 0.0, 1.0], "{depth}-bit: past the hidden pixels the background colour");
         assert_eq!(surf.rgba(30, 50), [1.0, 0.0, 0.0, 1.0], "{depth}-bit: Canvas Size shows the hidden red half");
         assert_eq!(surf.rgba(100, 50), [1.0, 1.0, 1.0, 1.0], "{depth}-bit");
@@ -714,7 +714,7 @@ fn marked(mode: &str, depth: u32) -> Session {
 }
 
 fn layer_rgba(s: &Session, layer: usize, x: i32, y: i32) -> [f32; 4] {
-    doc(s).layers[layer].surface().unwrap().rgba(x, y)
+    doc(s).layers[layer].source_surface().unwrap().rgba(x, y)
 }
 
 /// #1792: a frame turned 90° clockwise crops what Image Rotation › Arbitrary 90° CCW and a
@@ -754,7 +754,7 @@ fn crop_at_90_degrees_is_rotate_then_crop_in_one_step() {
         assert_eq!(d.depth, before.depth);
         for y in 0..20 {
             for x in 0..40 {
-                assert_eq!(layer_rgba(&s, 1, x, y), before.layers[1].surface().unwrap().rgba(x, y), "{depth} undo at ({x}, {y})");
+                assert_eq!(layer_rgba(&s, 1, x, y), before.layers[1].source_surface().unwrap().rgba(x, y), "{depth} undo at ({x}, {y})");
             }
         }
     }
@@ -826,7 +826,7 @@ fn turned_crop_deleting_pixels_matches_turning_the_whole_canvas() {
             assert_eq!(a.size, b.size, "{depth} {angle}");
             let canvas = a.bounds();
             for (la, lb) in a.layers.iter().zip(&b.layers) {
-                let (sa, sb) = (la.surface().unwrap(), lb.surface().unwrap());
+                let (sa, sb) = (la.source_surface().unwrap(), lb.source_surface().unwrap());
                 assert!(sa.to_interleaved(canvas) == sb.to_interleaved(canvas), "{depth} {angle}: layer {}", la.name);
                 if let (Some(ma), Some(mb)) = (&la.mask, &lb.mask) {
                     assert!(ma.surface.to_interleaved(canvas) == mb.surface.to_interleaved(canvas), "{depth} {angle}: mask of {}", la.name);
@@ -834,7 +834,7 @@ fn turned_crop_deleting_pixels_matches_turning_the_whole_canvas() {
             }
             assert!(a.channels[0].surface.to_interleaved(canvas) == b.channels[0].surface.to_interleaved(canvas), "{depth} {angle}: alpha channel");
             // Deleting keeps nothing past the canvas.
-            let layer = a.layers[1].surface().unwrap();
+            let layer = a.layers[1].source_surface().unwrap();
             assert!(canvas.contains_rect(&layer.content_bounds()), "{depth} {angle}: {:?}", layer.content_bounds());
         }
     }
@@ -934,9 +934,9 @@ fn crop_to_a_target_size_and_resolution_is_one_step() {
         let d = doc(&s);
         assert_eq!(d.size, Size::new(1200, 1500), "{depth}");
         assert_eq!(d.resolution_dpi, 300.0, "{depth}");
-        assert_eq!(d.layers[0].surface().unwrap().format().sample, if depth == 8 { SampleType::U8 } else { SampleType::U16 });
+        assert_eq!(d.layers[0].source_surface().unwrap().format().sample, if depth == 8 { SampleType::U8 } else { SampleType::U16 });
         // The red frame filled the crop; it fills the result.
-        let red = d.layers[1].surface().unwrap();
+        let red = d.layers[1].source_surface().unwrap();
         for (x, y) in [(0, 0), (600, 750), (1199, 1499)] {
             assert_eq!(red.pixel(x, y), vec![1.0, 0.0, 0.0, 1.0], "{depth}: ({x}, {y})");
         }
@@ -976,7 +976,7 @@ fn crop_target_resamples_indexed_color_with_nearest_neighbor() {
             p["resample"] = json!(r);
         }
         s.execute("image.crop", p).unwrap();
-        let surf = doc(&s).layers[0].surface().unwrap();
+        let surf = doc(&s).layers[0].source_surface().unwrap();
         for x in 0..8 {
             let px = surf.pixel(x, 0);
             assert!(px[..3] == [1.0, 0.0, 0.0] || px[..3] == [0.0, 0.0, 1.0], "{resample:?}: no blended colour at x {x}: {px:?}");
@@ -1150,12 +1150,12 @@ fn thirty_two_bit_holds_linear_light() {
     })
     .unwrap();
     s.execute("image.mode.bits32", json!({})).unwrap();
-    let px = doc(&s).layers[1].surface().unwrap().pixel(0, 0);
+    let px = doc(&s).layers[1].source_surface().unwrap().pixel(0, 0);
     for (got, want) in px.iter().zip([0.2159, 0.0144, 1.0, 128.0 / 255.0]) {
         assert!((got - want).abs() < 2e-4, "{px:?}");
     }
     s.execute("image.mode.bits8", json!({})).unwrap();
-    let px = doc(&s).layers[1].surface().unwrap().pixel(0, 0);
+    let px = doc(&s).layers[1].source_surface().unwrap().pixel(0, 0);
     for (got, want) in px.iter().zip([128.0 / 255.0, 32.0 / 255.0, 1.0, 128.0 / 255.0]) {
         assert!((got - want).abs() < 0.6 / 255.0, "{px:?}");
     }
@@ -1177,7 +1177,7 @@ fn grayscale_conversion_matches_photoshop() {
     })
     .unwrap();
     s.execute("image.mode.grayscale", json!({})).unwrap();
-    let surf = doc(&s).layers[0].surface().unwrap();
+    let surf = doc(&s).layers[0].source_surface().unwrap();
     for (x, want) in [46.0, 105.0, 177.0, 107.0].iter().enumerate() {
         let got = surf.pixel(x as i32, 0)[0] * 255.0;
         assert!((got - want).abs() <= 1.5, "pixel {x}: {got} vs {want}");
@@ -1189,10 +1189,10 @@ fn mode_and_depth_conversions() {
     let mut s = session();
     s.execute("image.mode.grayscale", json!({})).unwrap();
     assert_eq!(doc(&s).mode, ColorMode::Grayscale);
-    assert_eq!(doc(&s).layers[1].surface().unwrap().format().mode, ColorMode::Grayscale);
+    assert_eq!(doc(&s).layers[1].source_surface().unwrap().format().mode, ColorMode::Grayscale);
     s.execute("image.mode.bits16", json!({})).unwrap();
     assert_eq!(doc(&s).depth, SampleType::U16);
-    assert_eq!(doc(&s).layers[1].surface().unwrap().format().sample, SampleType::U16);
+    assert_eq!(doc(&s).layers[1].source_surface().unwrap().format().sample, SampleType::U16);
     assert_eq!(doc(&s).layers[1].mask.as_ref().unwrap().surface.format().sample, SampleType::U16);
     s.execute("image.mode.cmyk", json!({})).unwrap();
     s.execute("image.mode.bits32", json!({})).unwrap();

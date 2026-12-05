@@ -445,7 +445,7 @@ fn unclipped_adjustment_in_pass_through_clip_base_damages_its_group() {
 fn duplicate_shares_tiles_and_damages_only_the_copy() {
     let render = |s: &Session| photocraft_compose::render(doc(s), doc(s).bounds());
     let tiles =
-        |s: &Session, id: LayerId| doc(s).layer(id).unwrap().surface().unwrap().tiles().map(|(c, t)| (*c, std::sync::Arc::as_ptr(t))).collect::<Vec<_>>();
+        |s: &Session, id: LayerId| doc(s).layer(id).unwrap().source_surface().unwrap().tiles().map(|(c, t)| (*c, std::sync::Arc::as_ptr(t))).collect::<Vec<_>>();
     for depth in [8, 16, 32] {
         let mut s = session(depth);
         let a = rect_layer(&mut s, Rect::new(10, 10, 20, 20));
@@ -688,7 +688,7 @@ fn align_each_edge() {
             assert_eq!([bounds(&s, a), bounds(&s, b)], want, "{kind} at {depth}-bit");
             // Pixels moved, not just bounds.
             let r = want[0];
-            assert_eq!(doc(&s).layer(a).unwrap().surface().unwrap().pixel(r.x0, r.y0)[..4], [1.0, 0.0, 0.0, 1.0]);
+            assert_eq!(doc(&s).layer(a).unwrap().source_surface().unwrap().pixel(r.x0, r.y0)[..4], [1.0, 0.0, 0.0, 1.0]);
             // One undo restores the original positions.
             s.undo();
             assert_eq!(bounds(&s, a), Rect::new(10, 5, 20, 15));
@@ -877,8 +877,8 @@ fn merge_keeps_pixels_outside_the_canvas() {
     let m = LayerId(s.execute("layer.mergeLayers", json!({})).unwrap()["layer"].as_u64().unwrap());
     let ml = doc(&s).layer(m).unwrap();
     assert_eq!(layer_bounds(ml).unwrap(), Rect::new(-30, -20, 140, 120));
-    assert_eq!(ml.surface().unwrap().pixel(-10, -5)[3], 1.0);
-    assert_eq!(ml.surface().unwrap().pixel(130, 110)[3], 1.0);
+    assert_eq!(ml.source_surface().unwrap().pixel(-10, -5)[3], 1.0);
+    assert_eq!(ml.source_surface().unwrap().pixel(130, 110)[3], 1.0);
 }
 
 #[test]
@@ -914,8 +914,8 @@ fn merge_selected_into_top_most() {
         let ml = d.layer(m).unwrap();
         assert_eq!(ml.name, "Top");
         assert_eq!(layer_bounds(ml).unwrap(), Rect::new(0, 0, 50, 10));
-        assert_eq!(ml.surface().unwrap().pixel(5, 5)[..4], [1.0, 0.0, 0.0, 1.0]);
-        assert_eq!(ml.surface().unwrap().pixel(25, 5)[3], 0.0, "b was not merged");
+        assert_eq!(ml.source_surface().unwrap().pixel(5, 5)[..4], [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(ml.source_surface().unwrap().pixel(25, 5)[3], 0.0, "b was not merged");
         assert!(d.layer(b).is_some() && d.layer(a).is_none());
         assert_eq!(d.layers.last().unwrap().id, m, "merged layer sits where the top-most was");
         assert_eq!(sel(&s), vec![m]);
@@ -1391,7 +1391,7 @@ fn bring_forward_on_a_group_holding_a_video_layer_is_unbounded() {
     let v = rect_layer(&mut s, Rect::new(10, 10, 30, 30));
     s.edit("video", |doc, _| {
         let l = doc.layer_mut(v).unwrap();
-        let frame = l.surface().unwrap().clone();
+        let frame = l.source_surface().unwrap().clone();
         l.video = Some(photocraft_doc::VideoData::new(vec![frame.clone(), frame], 24.0));
         Ok(())
     })
@@ -1916,7 +1916,7 @@ fn translate_can_carry_the_selection_in_the_same_step() {
     s.execute("layer.select", json!({"layer": a.0, "mode": "add"})).unwrap();
     s.execute("select.rect", json!({"x": 5, "y": 5, "width": 70, "height": 30})).unwrap();
     let sel = |s: &Session| s.active().unwrap().doc.selection.as_ref().map(|m| m.content_bounds());
-    let bounds = |s: &Session, id: LayerId| s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().content_bounds();
+    let bounds = |s: &Session, id: LayerId| s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().content_bounds();
     let steps = s.active().unwrap().history.past_len();
     s.execute("layer.translate", json!({"dx": 7, "dy": 20, "selection": true})).unwrap();
     assert_eq!((bounds(&s, a), bounds(&s, b)), (Rect::new(17, 30, 37, 50), Rect::new(57, 30, 77, 50)));
@@ -1946,7 +1946,7 @@ fn translate_wrap_folds_pixels_back_into_the_canvas() {
         Ok(())
     })
     .unwrap();
-    let px = |s: &Session, x, y| doc(s).layer(id).unwrap().surface().unwrap().pixel(x, y);
+    let px = |s: &Session, x, y| doc(s).layer(id).unwrap().source_surface().unwrap().pixel(x, y);
     s.execute("layer.translate", json!({"dx": 2, "dy": 0})).unwrap();
     assert!(px(&s, 9, 1)[2] > 0.9, "without wrap the blue column leaves the canvas");
     s.undo();
@@ -1992,7 +1992,7 @@ fn translate_wrap_moves_a_shape_by_the_raw_delta() {
     let steps = s.active().unwrap().history.past_len();
     s.execute("layer.translate", json!({"dx": 8, "dy": -4, "wrap": true})).unwrap();
     assert_eq!(s.active().unwrap().history.past_len(), steps, "raster samples fold back onto themselves");
-    assert!(doc(&s).layer(id).unwrap().surface().unwrap().pixel(0, 0)[0] > 0.9);
+    assert!(doc(&s).layer(id).unwrap().source_surface().unwrap().pixel(0, 0)[0] > 0.9);
     s.execute("layer.groupLayers", json!({})).unwrap();
     let steps = s.active().unwrap().history.past_len();
     s.execute("layer.translate", json!({"dx": 8, "dy": 0, "wrap": true})).unwrap();
@@ -2026,7 +2026,7 @@ fn translate_wrap_leaves_off_canvas_samples_in_place() {
     })
     .unwrap();
     s.execute("layer.translate", json!({"dx": 1, "dy": 0, "wrap": true})).unwrap();
-    let px = |x, y| doc(&s).layer(id).unwrap().surface().unwrap().pixel(x, y);
+    let px = |x, y| doc(&s).layer(id).unwrap().source_surface().unwrap().pixel(x, y);
     assert!(px(3, 1)[0] > 0.9, "in-canvas red moved right");
     assert!(px(-1, 1)[1] > 0.9, "off-canvas green stayed");
     assert!(px(0, 1)[3] < 0.1, "the off-canvas sample did not enter the canvas");
@@ -2044,7 +2044,7 @@ fn translate_wrap_folds_sparse_tiles_on_opposite_edges() {
     })
     .unwrap();
     s.execute("layer.translate", json!({"dx": 1, "dy": 1, "wrap": true})).unwrap();
-    let surf = doc(&s).layer(id).unwrap().surface().unwrap();
+    let surf = doc(&s).layer(id).unwrap().source_surface().unwrap();
     assert!(surf.pixel(1, 1)[0] > 0.9, "red wrapped from the top-left");
     assert!(surf.pixel(0, 0)[2] > 0.9, "blue wrapped from the bottom-right");
     assert!(surf.pixel(0, 0)[0] < 0.1 && surf.pixel(511, 255)[3] < 0.1, "the old corners are empty");
@@ -2062,7 +2062,7 @@ fn translate_wrap_clips_a_tile_aligned_piece_to_its_destination() {
     })
     .unwrap();
     s.execute("layer.translate", json!({"dx": 256, "dy": 0, "wrap": true})).unwrap();
-    let px = |x, y| doc(&s).layer(id).unwrap().surface().unwrap().pixel(x, y);
+    let px = |x, y| doc(&s).layer(id).unwrap().source_surface().unwrap().pixel(x, y);
     assert!(px(256, 0)[0] > 0.9, "red stayed on-canvas at x+256");
     assert!(px(6, 0)[2] > 0.9, "blue wrapped from x=50 to x=6");
     assert!(px(306, 0)[3] < 0.1, "the tile clone did not leak past the canvas");
@@ -2082,7 +2082,7 @@ fn translate_wrap_folds_a_linked_vector_mask_with_raster() {
     .unwrap();
     s.execute("layer.translate", json!({"dx": 1, "dy": 0, "wrap": true})).unwrap();
     let l = doc(&s).layer(id).unwrap();
-    assert!(l.surface().unwrap().pixel(0, 1)[0] > 0.9, "the sample wrapped");
+    assert!(l.source_surface().unwrap().pixel(0, 1)[0] > 0.9, "the sample wrapped");
     let vm = l.vector_mask.as_ref().unwrap();
     let left = photocraft_vector::vector_mask_values(vm, Rect::new(0, 1, 1, 2));
     let right = photocraft_vector::vector_mask_values(vm, Rect::new(7, 1, 8, 2));

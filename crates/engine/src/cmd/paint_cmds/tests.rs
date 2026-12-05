@@ -9,7 +9,7 @@ fn session() -> Session {
 
 fn px(s: &Session, x: i32, y: i32) -> Vec<f32> {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().pixel(x, y)
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().pixel(x, y)
 }
 
 /// A visible wall on the Background with an empty, active layer above it.
@@ -210,7 +210,7 @@ fn bucket_and_stroke_write_a_cmyk_pick_as_its_inks() {
     s.execute("tools.setColors", json!({"foreground": rgb, "foregroundCmyk": cyan})).unwrap();
     let inks_at = |s: &Session, x: i32, y: i32| -> Vec<f32> {
         let st = s.active().unwrap();
-        let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+        let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
         surf.read_region(Rect::new(x, y, x + 1, y + 1)).into_iter().take(4).collect()
     };
     let is_cyan = |got: &[f32]| got.iter().zip(cyan).all(|(a, b)| (a - b).abs() < 0.02);

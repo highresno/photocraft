@@ -725,6 +725,20 @@ pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate:
             open_single(app, layer, Single::New(kind));
         }
     }
+    // Live filters: the filter's own dialog, then a live filter on the layer.
+    ui.separator();
+    for &(id, label) in LIVE_FILTERS {
+        if menu.item(ui, tl!(label)) {
+            if let Some(l) = layer {
+                let _ = app.run("layer.select", json!({"layer": l.0}));
+            }
+            let ctx = ui.ctx().clone();
+            if let Err(e) = crate::menus::invoke(app, &ctx, id, Value::Null) {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+        }
+    }
     ui.separator();
     if menu.item(ui, tl!("Blending Options…")) {
         if let Some(l) = layer {
@@ -734,6 +748,22 @@ pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate:
         }
     }
 }
+
+/// fork: filters offered in the Add Effect menu, added as live filters (UPSTREAM.md › Live
+/// Effects). The Filter menu adds every other filter the same way.
+const LIVE_FILTERS: &[(&str, &str)] = &[
+    ("filter.blur.gaussianBlur", "Gaussian Blur…"),
+    ("filter.blur.motionBlur", "Motion Blur…"),
+    ("filter.blur.surfaceBlur", "Surface Blur…"),
+    ("filter.noise.addNoise", "Add Noise…"),
+    ("filter.noise.median", "Median…"),
+    ("filter.sharpen.unsharpMask", "Unsharp Mask…"),
+    ("filter.other.highPass", "High Pass…"),
+    ("filter.pixelate.mosaic", "Mosaic…"),
+    ("filter.distort.ripple", "Ripple…"),
+    ("filter.distort.twirl", "Twirl…"),
+    ("filter.stylize.emboss", "Emboss…"),
+];
 
 /// fork: the Add Effect menu's order: the effects people add most first.
 const ADD_ORDER: &[(&str, &str)] = &[

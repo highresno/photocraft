@@ -225,7 +225,7 @@ fn caf_params<'a>(doc: &'a Document, id: LayerId, p: &Value, cmd: &str) -> Resul
     if !matches!(output.as_str(), "current" | "new" | "duplicate") {
         return Err(bad(cmd, "`output` must be current|new|duplicate"));
     }
-    let surf = doc.layer(id).and_then(|l| l.surface()).ok_or(EngineError::NoLayer(id))?;
+    let surf = doc.layer(id).and_then(|l| l.source_surface()).ok_or(EngineError::NoLayer(id))?;
     Ok(CafParams { sel, sb, edits, strokes, sampling, custom_mask, custom_rect, opts, output, surf })
 }
 
@@ -493,7 +493,7 @@ fn apply_content_aware_fill(s: &mut Session, label: &str, id: LayerId, output: &
             "new" => {
                 let mut l = Layer::raster(doc.next_layer_name("Content-Aware Fill"), PixelFormat { alpha: true, ..fmt });
                 let mut px = vec![0.0f32; w * h * n.max(1)];
-                let lf = l.surface().map(|s| s.format()).unwrap_or(fmt);
+                let lf = l.source_surface().map(|s| s.format()).unwrap_or(fmt);
                 let ln = lf.channels();
                 px.resize(w * h * ln, 0.0);
                 each_selected(w, bounds, &cover, |i, _, c| {

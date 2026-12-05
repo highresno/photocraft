@@ -71,7 +71,7 @@ fn capture_apply_visibility_position_appearance_independently() {
         let lb = doc(&s).layer(b).unwrap();
         assert_eq!((lb.blend, lb.opacity, lb.visible), (BlendMode::Normal, 1.0, false));
         // Pixels really moved (not just bounds bookkeeping).
-        let surf = doc(&s).layer(a).unwrap().surface().unwrap();
+        let surf = doc(&s).layer(a).unwrap().source_surface().unwrap();
         assert!(surf.pixel(5, 5)[3] > 0.9 && surf.pixel(16, 11)[3] < 0.1);
     }
 }

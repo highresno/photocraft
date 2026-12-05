@@ -30,7 +30,7 @@ fn doc(s: &Session) -> &Document {
 
 fn pixels(s: &Session) -> Vec<f32> {
     let d = doc(s);
-    d.layers[0].surface().unwrap().read_region(d.bounds())
+    d.layers[0].source_surface().unwrap().read_region(d.bounds())
 }
 
 fn tol(depth: u64) -> f32 {
@@ -116,7 +116,7 @@ fn flattens_layers_and_keeps_alpha_channels() {
     // Back to RGB: the alpha channel survives, the inks become colour channels.
     s.execute("image.mode.rgb", json!({})).unwrap();
     assert_eq!(doc(&s).channels.len(), 1);
-    assert!(doc(&s).layers[0].surface().unwrap().pixel(1, 1)[0] < 0.01);
+    assert!(doc(&s).layers[0].source_surface().unwrap().pixel(1, 1)[0] < 0.01);
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn mismatched_channel_count_converts_the_printed_look() {
     let shown = photocraft_compose::flatten(doc(&s));
     let r = s.execute("image.mode.rgb", json!({})).unwrap();
     assert_eq!(r["converted"], "appearance");
-    let px = doc(&s).layers[0].surface().unwrap().pixel(5, 2);
+    let px = doc(&s).layers[0].source_surface().unwrap().pixel(5, 2);
     let want = shown.get(5, 2);
     for c in 0..3 {
         assert!((px[c] - want[c]).abs() < 1.0 / 255.0 + 1e-4);

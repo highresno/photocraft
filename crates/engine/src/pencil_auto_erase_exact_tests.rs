@@ -25,13 +25,13 @@ fn pencil(fg: &str) -> Value {
 
 fn active_pixel(s: &Session) -> [f32; 4] {
     let st = s.active().unwrap();
-    st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().rgba(12, 12)
+    st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(12, 12)
 }
 
 fn preview_pixel(s: &Session, p: &Value) -> [f32; 4] {
     let preview = LiveStroke::begin_with(s, "paint.pencil", p).unwrap();
     let id = s.active().unwrap().active_layer.unwrap();
-    preview.doc.layer(id).unwrap().surface().unwrap().rgba(12, 12)
+    preview.doc.layer(id).unwrap().source_surface().unwrap().rgba(12, 12)
 }
 
 fn level(v: f32) -> u8 {

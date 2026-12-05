@@ -84,7 +84,7 @@ fn injected_clear_buffer_failure_leaves_the_document_unchanged() {
     let mut s = session();
     let st = s.active().unwrap();
     let id = st.active_layer.unwrap();
-    let before = st.doc.layer(id).unwrap().surface().unwrap().clone();
+    let before = st.doc.layer(id).unwrap().source_surface().unwrap().clone();
     let revision = st.revision;
 
     crate::allocation::fail_next_for_test();
@@ -92,7 +92,7 @@ fn injected_clear_buffer_failure_leaves_the_document_unchanged() {
 
     assert!(result.as_ref().is_err_and(|e| e.to_string().contains("not enough memory for erasing pixels")));
     let st = s.active().unwrap();
-    assert_eq!(st.doc.layer(id).unwrap().surface(), Some(&before));
+    assert_eq!(st.doc.layer(id).unwrap().source_surface(), Some(&before));
     assert_eq!(st.revision, revision);
 }
 
@@ -101,7 +101,7 @@ fn injected_copy_buffer_failure_does_not_change_document_or_clipboard() {
     let mut s = session();
     let st = s.active().unwrap();
     let id = st.active_layer.unwrap();
-    let before = st.doc.layer(id).unwrap().surface().unwrap().clone();
+    let before = st.doc.layer(id).unwrap().source_surface().unwrap().clone();
     let revision = st.revision;
 
     crate::allocation::fail_next_for_test();
@@ -109,7 +109,7 @@ fn injected_copy_buffer_failure_does_not_change_document_or_clipboard() {
 
     assert!(result.as_ref().is_err_and(|e| e.to_string().contains("not enough memory for copying pixels")));
     let st = s.active().unwrap();
-    assert_eq!(st.doc.layer(id).unwrap().surface(), Some(&before));
+    assert_eq!(st.doc.layer(id).unwrap().source_surface(), Some(&before));
     assert_eq!(st.revision, revision);
     assert!(s.clipboard.is_none());
 }
@@ -119,7 +119,7 @@ fn injected_fill_result_reservation_failure_keeps_pixels_and_history() {
     let mut s = session();
     let st = s.active().unwrap();
     let id = st.active_layer.unwrap();
-    let before = st.doc.layer(id).unwrap().surface().unwrap().clone();
+    let before = st.doc.layer(id).unwrap().source_surface().unwrap().clone();
     let revision = st.revision;
     let history_len = st.history.past_len();
 
@@ -128,7 +128,7 @@ fn injected_fill_result_reservation_failure_keeps_pixels_and_history() {
 
     assert!(result.as_ref().is_err_and(|e| e.to_string().contains("not enough memory for blending pixels")));
     let st = s.active().unwrap();
-    assert_eq!(st.doc.layer(id).unwrap().surface(), Some(&before));
+    assert_eq!(st.doc.layer(id).unwrap().source_surface(), Some(&before));
     assert_eq!(st.revision, revision);
     assert_eq!(st.history.past_len(), history_len);
 }
@@ -163,7 +163,7 @@ fn injected_transform_failure_keeps_pixels_and_history() {
     let mut s = session();
     let st = s.active().unwrap();
     let id = st.active_layer.unwrap();
-    let before = st.doc.layer(id).unwrap().surface().unwrap().clone();
+    let before = st.doc.layer(id).unwrap().source_surface().unwrap().clone();
     let revision = st.revision;
     let history_len = st.history.past_len();
 
@@ -172,14 +172,14 @@ fn injected_transform_failure_keeps_pixels_and_history() {
 
     assert!(result.as_ref().is_err_and(|e| e.to_string().contains("not enough memory for transforming pixels")));
     let st = s.active().unwrap();
-    assert_eq!(st.doc.layer(id).unwrap().surface(), Some(&before));
+    assert_eq!(st.doc.layer(id).unwrap().source_surface(), Some(&before));
     assert_eq!(st.revision, revision);
     assert_eq!(st.history.past_len(), history_len);
 }
 
 fn active_bounds(s: &Session) -> Rect {
     let st = s.active().unwrap();
-    st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().content_bounds()
+    st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().content_bounds()
 }
 
 /// New from Clipboard takes the copied document's resolution (Photoshop's Clipboard preset),
@@ -216,7 +216,7 @@ fn new_from_clipboard_and_paste_with_no_document() {
         assert_eq!((d.size.width, d.size.height, d.layers.len()), (30, 15, 1));
         assert_eq!(d.pixel_format().sample, s.documents()[0].doc.pixel_format().sample, "{depth}-bit kept");
         assert_eq!(active_bounds(&s), Rect::new(0, 0, 30, 15));
-        let px = d.layers[0].surface().unwrap().rgba(0, 0);
+        let px = d.layers[0].source_surface().unwrap().rgba(0, 0);
         assert!(px[0] > 0.99 && px[1] < 0.01 && px[3] > 0.99, "{px:?}");
         // With nothing open, Paste makes the document too.
         while s.active().is_some() {
@@ -347,7 +347,7 @@ fn copy_paste_between_documents() {
     assert_eq!(s.active_index().unwrap(), 1, "paste stays in the second tab");
     let d = &s.active().unwrap().doc;
     assert_eq!(d.layers.len(), before + 1, "pasted layer added to the second document");
-    let pasted = d.layers.last().unwrap().surface().unwrap();
+    let pasted = d.layers.last().unwrap().source_surface().unwrap();
     let cb = pasted.content_bounds();
     let (cx, cy) = (cb.x0 + cb.width() as i32 / 2, cb.y0 + cb.height() as i32 / 2);
     let mut px = [[0.0f32; 4]; 1];
@@ -379,7 +379,7 @@ fn paste_damages_only_the_pasted_layer() {
             let shown = render(&s);
             s.execute(id, p).unwrap();
             let st = s.active().unwrap();
-            let area = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().content_bounds();
+            let area = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().content_bounds();
             let damage = st.last_damage.unwrap_or_else(|| panic!("{depth}-bit {id}: bounded damage"));
             assert!(!damage.is_empty() && damage.intersect(&area) == damage, "{depth}-bit {id}: {damage:?} within {area:?}");
             let now = render(&s);
@@ -413,7 +413,7 @@ fn mask_target_session(depth: u32) -> (Session, LayerId, LayerId) {
 
 /// The luminosity of `src`'s pixel at (`x`, `y`): what a paste into a mask writes there.
 fn luminosity(s: &Session, src: LayerId, x: i32, y: i32) -> f32 {
-    let p = s.active().unwrap().doc.layer(src).unwrap().surface().unwrap().rgba(x, y);
+    let p = s.active().unwrap().doc.layer(src).unwrap().source_surface().unwrap().rgba(x, y);
     photocraft_color::convert::rgb_to_gray([p[0], p[1], p[2]])
 }
 
@@ -435,7 +435,7 @@ fn paste_into_a_targeted_mask_writes_the_luminosity_in_one_step() {
         assert_eq!(st.active_layer, Some(m));
         assert!((mask_at(&s, m, 10, 10) - lum).abs() < 2.0 / 255.0, "{depth}-bit: {} vs {lum}", mask_at(&s, m, 10, 10));
         assert_eq!(mask_at(&s, m, 20, 20), 0.0, "{depth}-bit: the mask outside the paste is unchanged");
-        assert!(st.doc.layer(m).unwrap().surface().unwrap().content_bounds().is_empty(), "{depth}-bit: the pixels are untouched");
+        assert!(st.doc.layer(m).unwrap().source_surface().unwrap().content_bounds().is_empty(), "{depth}-bit: the pixels are untouched");
         s.execute("edit.undo", json!({})).unwrap();
         assert_eq!(mask_at(&s, m, 10, 10), 0.0, "{depth}-bit: undo restores the mask");
     }
@@ -600,7 +600,7 @@ fn paste_between_different_color_modes() {
     s.execute("edit.paste", json!({})).unwrap();
     let d = &s.active().unwrap().doc;
     assert_eq!(d.mode, photocraft_doc::ColorMode::Grayscale);
-    let pasted = d.layers.last().unwrap().surface().unwrap();
+    let pasted = d.layers.last().unwrap().source_surface().unwrap();
     assert_eq!(pasted.format().mode, photocraft_color::ColorMode::Grayscale, "pasted layer is grayscale");
     assert!(!pasted.content_bounds().is_empty(), "pasted content exists");
 }
@@ -610,7 +610,7 @@ fn transform_scale_grows_content() {
     let mut s = session(); // red rect (10,10)-(50,30): 40x20
     s.execute("edit.transform", json!({"matrix": [2, 0, 0, 2, 0, 0]})).unwrap();
     let d = &s.active().unwrap().doc;
-    let cb = d.layers.last().unwrap().surface().unwrap().content_bounds();
+    let cb = d.layers.last().unwrap().source_surface().unwrap().content_bounds();
     // Scaled ~2x about the origin (≈ 80x40 at ≈ (20,20)); allow ~1px bilinear edge bleed.
     assert!((cb.x0 - 20).abs() <= 2 && (cb.y0 - 20).abs() <= 2, "origin ~ (20,20): {cb:?}");
     assert!((cb.width() as i32 - 80).abs() <= 3 && (cb.height() as i32 - 40).abs() <= 3, "size ~ 80x40: {cb:?}");
@@ -626,7 +626,7 @@ fn cut_and_clear_on_the_background_fill_with_the_background_colour() {
         s.execute("select.rect", json!({"x": 5, "y": 5, "width": 10, "height": 10})).unwrap();
         s
     };
-    let px = |s: &Session, i: usize, x: i32, y: i32| s.active().unwrap().doc.layers[i].surface().unwrap().pixel(x, y);
+    let px = |s: &Session, i: usize, x: i32, y: i32| s.active().unwrap().doc.layers[i].source_surface().unwrap().pixel(x, y);
     for cmd in ["edit.cut", "edit.clear", "layer.new.layerViaCut"] {
         let mut s = fresh();
         s.execute(cmd, json!({})).unwrap();
@@ -663,7 +663,7 @@ fn layer_via_copy_of_a_background_keeps_colour_and_partial_selection() {
         .unwrap();
         let id = s.execute("layer.new.layerViaCopy", json!({})).unwrap()["layer"].as_u64().unwrap();
         let d = s.active().unwrap();
-        let surf = d.doc.layer(LayerId(id)).unwrap().surface().unwrap();
+        let surf = d.doc.layer(LayerId(id)).unwrap().source_surface().unwrap();
         assert!(surf.format().alpha, "@{depth}");
         let full = surf.read_region(Rect::new(6, 6, 7, 7));
         let half = surf.read_region(Rect::new(16, 6, 17, 7));
@@ -686,7 +686,7 @@ fn cut_clears_and_layer_via_copy_cut() {
     s.execute("layer.new.layerViaCut", json!({})).unwrap();
     assert_eq!(active_bounds(&s), Rect::new(10, 10, 20, 30));
     let d = &s.active().unwrap().doc;
-    assert_eq!(d.layers[1].surface().unwrap().content_bounds(), Rect::new(20, 10, 50, 30));
+    assert_eq!(d.layers[1].source_surface().unwrap().content_bounds(), Rect::new(20, 10, 50, 30));
     // Without a selection ⌘J duplicates the layer.
     let mut s = session();
     s.execute("layer.new.layerViaCopy", json!({})).unwrap();
@@ -809,7 +809,7 @@ fn copy_and_paste_several_selected_layers() {
     assert_eq!(st.doc.layers.len(), before + 2, "every selected layer is pasted");
     assert_eq!(st.history.past_len(), steps + 1, "one undo step");
     let n = st.doc.layers.len();
-    let (pa, pb) = (st.doc.layers[n - 2].surface().unwrap(), st.doc.layers[n - 1].surface().unwrap());
+    let (pa, pb) = (st.doc.layers[n - 2].source_surface().unwrap(), st.doc.layers[n - 1].source_surface().unwrap());
     assert_eq!(pa.content_bounds(), Rect::new(10, 10, 50, 30), "the lower layer first");
     assert_eq!(pb.content_bounds(), Rect::new(60, 60, 80, 90));
     assert!(s.undo());
@@ -848,7 +848,7 @@ fn paste_several_layers_into_another_document() {
         assert_eq!(st.doc.layers.len(), before + 2, "{depth}-bit: both layers arrive");
         assert_eq!(st.history.past_len(), steps + 1, "{depth}-bit: one undo step");
         let n = st.doc.layers.len();
-        let (pa, pb) = (st.doc.layers[n - 2].surface().unwrap(), st.doc.layers[n - 1].surface().unwrap());
+        let (pa, pb) = (st.doc.layers[n - 2].source_surface().unwrap(), st.doc.layers[n - 1].source_surface().unwrap());
         assert_eq!(pa.format().sample, st.doc.depth, "{depth}-bit: converted to the target depth");
         assert_eq!(pb.format().sample, st.doc.depth, "{depth}-bit: converted to the target depth");
         assert_eq!(pa.content_bounds(), Rect::new(10, 10, 50, 30), "{depth}-bit: the lower layer first");
@@ -962,7 +962,7 @@ fn copy_paste_keeps_type_shape_and_group_layers() {
     let [shape] = g.children.as_slice() else { panic!("one child") };
     assert!(matches!(shape.content, LayerContent::Shape(_)), "the shape stays a shape");
     assert_ne!(shape.id, src.children[0].id, "fresh ids");
-    assert_eq!(shape.surface().map(|c| c.format().sample), Some(s.active().unwrap().doc.depth), "converted to 16 bits");
+    assert_eq!(shape.source_surface().map(|c| c.format().sample), Some(s.active().unwrap().doc.depth), "converted to 16 bits");
 }
 
 #[test]
@@ -1034,7 +1034,7 @@ fn paste_repairs_uncached_shapes_before_transform_and_effect_rendering() {
     assert!(s.undo());
     assert!(s.redo());
     let st = s.active().unwrap();
-    assert!(st.doc.layer(st.active_layer.unwrap()).unwrap().surface().is_some());
+    assert!(st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().is_some());
 }
 
 /// #2344: fill and adjustment layers have no pixels of their own, so with no selection Copy
@@ -1098,7 +1098,7 @@ fn merge_visible_keeps_hidden_layers() {
     assert_eq!(d.layers.len(), 2);
     assert_eq!(d.layers[0].name, "Background");
     assert_eq!(d.layers[1].id, hidden);
-    assert_eq!(d.layers[0].surface().unwrap().pixel(20, 20)[..3], [1.0, 0.0, 0.0]);
+    assert_eq!(d.layers[0].source_surface().unwrap().pixel(20, 20)[..3], [1.0, 0.0, 0.0]);
 }
 
 #[test]
@@ -1117,7 +1117,7 @@ fn auto_tone_stretches_a_low_contrast_layer() {
     for cmd in ["image.autoTone", "image.autoContrast", "image.autoColor"] {
         s.execute(cmd, json!({})).unwrap();
         let d = &s.active().unwrap().doc;
-        let (a, b) = (d.layers[0].surface().unwrap().pixel(0, 0), d.layers[0].surface().unwrap().pixel(63, 0));
+        let (a, b) = (d.layers[0].source_surface().unwrap().pixel(0, 0), d.layers[0].source_surface().unwrap().pixel(63, 0));
         // Auto Contrast keeps colour (shared points): only the extreme channels reach 0 and 1.
         let (lo, hi) = if cmd == "image.autoContrast" { (a[2], b[0]) } else { (a[0], b[0]) };
         assert!(lo < 0.05 && hi > 0.95, "{cmd}: {a:?} {b:?}");
@@ -1144,7 +1144,7 @@ fn transform_again_on_a_copy_steps_and_repeats() {
     assert_eq!(s.active().unwrap().history.undo_label(), Some("Transform Again"));
     // The original and the first copy stay where they were.
     let d = &s.active().unwrap().doc;
-    let b = |i: usize| d.layers[i].surface().unwrap().content_bounds();
+    let b = |i: usize| d.layers[i].source_surface().unwrap().content_bounds();
     assert_eq!((b(1), b(2)), (Rect::new(20, 10, 60, 30), Rect::new(30, 10, 70, 30)));
     // Undo removes the copy and its move together.
     s.undo();
@@ -1688,7 +1688,7 @@ fn a_whole_layer_pasted_into_another_artboard_keeps_its_place() {
     let st = s.active().unwrap();
     let pasted = st.active_layer.unwrap();
     assert_eq!(st.doc.artboard_of(pasted), Some(b));
-    let inner = st.doc.layer(pasted).unwrap().children().unwrap()[0].surface().unwrap().content_bounds();
+    let inner = st.doc.layer(pasted).unwrap().children().unwrap()[0].source_surface().unwrap().content_bounds();
     assert_eq!(inner, Rect::new(200, 20, 220, 40));
 }
 

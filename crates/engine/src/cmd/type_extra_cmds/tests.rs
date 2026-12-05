@@ -19,7 +19,7 @@ fn text(s: &Session, id: LayerId) -> &TextLayer {
 }
 
 fn ink(s: &Session, id: LayerId) -> photocraft_geom::Rect {
-    s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().content_bounds()
+    s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().content_bounds()
 }
 
 #[test]
@@ -37,7 +37,7 @@ fn anti_alias_and_orientation_are_one_step_each() {
         assert_eq!(text(&s, id).antialias, aa);
     }
     // No anti-aliasing: only fully covered or empty pixels.
-    let surf = s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().clone();
+    let surf = s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().clone();
     let r = surf.content_bounds();
     let n = surf.channels();
     assert!(surf.read_region(r).chunks_exact(n).all(|p| p[n - 1] == 0.0 || p[n - 1] == 1.0));

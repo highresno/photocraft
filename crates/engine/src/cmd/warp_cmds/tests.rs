@@ -6,7 +6,7 @@ fn a_warp_box_holding_the_whole_layer_gives_what_compositing_over_the_cleared_la
         let s = session(depth);
         let st = s.active().unwrap();
         let l = st.doc.layer(st.active_layer.unwrap()).unwrap().clone();
-        let surf = l.surface().unwrap().clone();
+        let surf = l.source_surface().unwrap().clone();
         let rect = surf.content_bounds();
         let w = Warp::preset(WarpStyle::Flag, 35.0, rect_f(rect));
         // What the warp built before the shortcut: the warp composited over the cleared layer.
@@ -18,7 +18,7 @@ fn a_warp_box_holding_the_whole_layer_gives_what_compositing_over_the_cleared_la
         want.prune();
         let mut got = l.clone();
         warp_layer(None, Locks::default(), &mut got, &w, rect, Interp::Bicubic, None, &Interrupt::NONE).unwrap();
-        let got = got.surface().unwrap();
+        let got = got.source_surface().unwrap();
         let b = want.content_bounds();
         assert_eq!(got.content_bounds(), b, "depth {depth}");
         let (g, wv) = (got.read_region(b), want.read_region(b));
@@ -51,7 +51,7 @@ fn session(depth: u64) -> Session {
 
 fn active_surface(s: &Session) -> Surface {
     let st = s.active().unwrap();
-    st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().clone()
+    st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().clone()
 }
 
 /// Warp on type sets its Warp Text (#3004): the layer stays type, one step; a custom mesh is
@@ -454,7 +454,7 @@ fn linked_mask_with_a_selection_warps_only_the_selected_region() {
     };
     let alpha_at = |s: &Session, x, y| {
         let st = s.active().unwrap();
-        st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().pixel(x, y)[3]
+        st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().pixel(x, y)[3]
     };
     s.execute("select.rect", json!({"x": 10, "y": 10, "width": 10, "height": 10})).unwrap();
     // A mesh that translates the selected box 50 px down.

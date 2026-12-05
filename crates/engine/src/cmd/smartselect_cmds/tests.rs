@@ -385,7 +385,7 @@ fn refine_edge_outputs_and_undo() {
     assert_eq!(d.active_layer, Some(nid));
     assert_eq!(d.doc.layer_count(), layers_before + 1);
     let nl = d.doc.layer(nid).unwrap();
-    let surf = nl.surface().unwrap();
+    let surf = nl.source_surface().unwrap();
     assert!(surf.format().alpha);
     let a = |x: i32| surf.pixel(x, 20)[3];
     assert!(a(5) > 0.99 && a(75) == 0.0 && a(40) > 0.05 && a(40) < 0.95);
@@ -400,8 +400,8 @@ fn refine_edge_outputs_and_undo() {
     let d = s.active().unwrap();
     let nl = d.doc.layer(photocraft_doc::LayerId(r["layer"].as_u64().unwrap())).unwrap();
     assert!(nl.mask.is_some());
-    let px = nl.surface().unwrap().pixel(41, 20);
-    let orig = d.doc.layers[0].surface().unwrap().pixel(41, 20);
+    let px = nl.source_surface().unwrap().pixel(41, 20);
+    let orig = d.doc.layers[0].source_surface().unwrap().pixel(41, 20);
     // The fringe colour moved towards the warm foreground (more red, less blue).
     assert!(px[0] > orig[0] + 0.05 && px[2] < orig[2] - 0.05, "{px:?} vs {orig:?}");
     s.execute("edit.undo", json!({})).unwrap();
@@ -429,7 +429,7 @@ fn refine_edge_outputs_to_a_new_document() {
         assert_eq!((nd.size, nd.mode, nd.depth, nd.resolution_dpi), (before.size, before.mode, before.depth, 300.0));
         assert_eq!(nd.layers.len(), 1);
         assert!(nd.selection.is_none() && nd.layers[0].mask.is_none());
-        let surf = nd.layers[0].surface().unwrap();
+        let surf = nd.layers[0].source_surface().unwrap();
         let a = |x: i32| surf.pixel(x, 20)[3];
         assert!(a(5) > 0.99 && a(75) == 0.0 && a(40) > 0.05 && a(40) < 0.95, "depth {depth}: {} {} {}", a(5), a(40), a(75));
         // The source is untouched: same layers, still visible, selection kept, no history step.
@@ -444,7 +444,7 @@ fn refine_edge_outputs_to_a_new_document() {
         assert_eq!(r["output"], "newDocumentWithMask");
         let nd = &s.active().unwrap().doc;
         let l = &nd.layers[0];
-        assert_eq!(l.surface().unwrap().pixel(75, 20), before.layers[0].surface().unwrap().pixel(75, 20), "depth {depth}");
+        assert_eq!(l.source_surface().unwrap().pixel(75, 20), before.layers[0].source_surface().unwrap().pixel(75, 20), "depth {depth}");
         let m = l.mask.as_ref().unwrap();
         assert!(soft_count(&m.surface, 20) >= 4, "depth {depth}");
         assert!(m.value(5, 20) > 0.99 && m.value(75, 20) < 0.01, "depth {depth}");

@@ -102,7 +102,7 @@ pub(super) fn apply(s: &mut Session, p: &Value) -> Result<Option<Value>> {
     let id = crate::commands::layer_param(s, p)?;
     let st = s.active().ok_or(EngineError::NoDocument)?;
     super::super::enabled::check_pixels_unlocked(&st.doc, id)?;
-    let surface = st.doc.layer(id).and_then(|l| l.surface()).ok_or_else(|| bad(CMD, "Lab bounds require a pixel layer"))?;
+    let surface = st.doc.layer(id).and_then(|l| l.source_surface()).ok_or_else(|| bad(CMD, "Lab bounds require a pixel layer"))?;
     let format = surface.format();
     if format.mode != st.doc.mode {
         return Err(bad(CMD, "pixel layout does not match the document profile"));

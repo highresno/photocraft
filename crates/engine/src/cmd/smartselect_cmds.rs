@@ -496,7 +496,7 @@ fn refine_edge(s: &mut Session, p: &Value) -> Result<Value> {
         _ => {
             let id = active.ok_or_else(|| EngineError::Other("no active layer".into()))?;
             let src_layer = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-            let src = src_layer.surface().ok_or_else(|| {
+            let src = src_layer.source_surface().ok_or_else(|| {
                 EngineError::Other(format!("the active layer is {} {} layer without pixels", src_layer.content.article(), src_layer.content.kind_name()))
             })?;
             let name = d.doc.copy_name(&src_layer.name);

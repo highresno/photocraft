@@ -110,7 +110,7 @@ fn layer_sel(
     meta: Option<&photocraft_doc::Metadata>,
     detail: bool,
 ) -> Value {
-    let bounds = l.surface().map(|s| {
+    let bounds = l.source_surface().map(|s| {
         let r = s.content_bounds();
         [r.x0, r.y0, r.width() as i32, r.height() as i32]
     });

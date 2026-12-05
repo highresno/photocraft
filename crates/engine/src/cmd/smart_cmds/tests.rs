@@ -1277,7 +1277,7 @@ fn automation_smart_contents_refuses_disk_sources_before_changes() {
             assert_eq!(smart(parent, sibling).unwrap().cache.as_ref().unwrap().rgba(1, 1), [0.0, 0.0, 1.0, 1.0]);
             s.close(child).unwrap();
         } else {
-            assert_eq!(s.active().unwrap().doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap().surface().unwrap().rgba(-5, 6), [1.0, 0.0, 0.0, 1.0]);
+            assert_eq!(s.active().unwrap().doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap().source_surface().unwrap().rgba(-5, 6), [1.0, 0.0, 0.0, 1.0]);
         }
     }
     assert_eq!(std::fs::read(&path).unwrap(), source_bytes, "committing contents does not overwrite the linked file");

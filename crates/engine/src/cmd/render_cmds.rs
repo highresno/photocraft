@@ -249,7 +249,7 @@ mod tests {
 
     fn pixels(s: &Session) -> Vec<f32> {
         let d = s.active().unwrap();
-        d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 160, 120))
+        d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(Rect::new(0, 0, 160, 120))
     }
 
     fn opaque(s: &Session) -> usize {

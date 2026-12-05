@@ -3160,7 +3160,7 @@ mod bilevel_tiff_tests {
         let gray = import_flat("gray.tif", &tiff(8, 1)).unwrap();
         assert_eq!(gray.document.mode, ColorMode::Grayscale);
         // The same black and white pixels either way.
-        let px = |r: &ImportResult, x: i32| r.document.layers[0].surface().unwrap().pixel(x, 3)[0];
+        let px = |r: &ImportResult, x: i32| r.document.layers[0].source_surface().unwrap().pixel(x, 3)[0];
         for x in 0..8 {
             assert_eq!(px(&r, x), px(&gray, x), "x={x}");
         }
@@ -3173,7 +3173,7 @@ mod bilevel_tiff_tests {
         let miw = import_flat("min-is-white.tif", &tiff(1, 0)).unwrap();
         assert_eq!(miw.document.mode, ColorMode::Bitmap);
         let mib = import_flat("min-is-black.tif", &tiff(1, 1)).unwrap();
-        let px = |r: &ImportResult, x: i32| r.document.layers[0].surface().unwrap().pixel(x, 3)[0];
+        let px = |r: &ImportResult, x: i32| r.document.layers[0].source_surface().unwrap().pixel(x, 3)[0];
         // Row bits 1010_1010 1111_0000: a 1 bit at even x in the first byte, then four 1s, four 0s.
         for x in 0..16 {
             let bit = if x < 8 { x % 2 == 0 } else { x < 12 };

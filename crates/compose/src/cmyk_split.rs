@@ -231,6 +231,10 @@ fn stand_in_layer(l: &mut Layer, planes: Planes, depth: SampleType, canvas: Rect
             *s = stand_in_surface(s, planes);
         }
     };
+    // fork: live filters' render, which the layer shows (UPSTREAM.md › Live Effects).
+    if let Some(live) = &mut l.effects.live {
+        cache(&mut live.cache);
+    }
     let frame = crate::fill_frame(l, canvas);
     // A fill covers the canvas and beyond, where effects near its edges reach.
     let reach = canvas.inflate(crate::effects::margin(l).saturating_add(1));

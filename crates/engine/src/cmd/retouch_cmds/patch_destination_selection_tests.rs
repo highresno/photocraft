@@ -30,7 +30,7 @@ fn bounds(s: &mut Session) -> Value {
 
 fn px(s: &Session, x: i32, y: i32) -> [f32; 4] {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().rgba(x, y)
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(x, y)
 }
 
 fn history_len(s: &Session) -> usize {

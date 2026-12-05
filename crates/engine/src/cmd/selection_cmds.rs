@@ -64,7 +64,7 @@ fn sample_pixels(s: &Session, all_layers: bool, window: Option<Rect>) -> Result<
     if area.is_empty() {
         return Ok((area, Vec::new()));
     }
-    let layer = d.active_layer.and_then(|id| d.doc.layer(id)).and_then(|l| l.surface());
+    let layer = d.active_layer.and_then(|id| d.doc.layer(id)).and_then(|l| l.source_surface());
     match (all_layers, layer) {
         (false, Some(surf)) => {
             let len = usize::try_from(len).map_err(|_| EngineError::Other("the canvas is too large to sample for a selection".into()))?;
@@ -125,7 +125,7 @@ fn shown_gray(s: &Session) -> Option<(Rect, Vec<[u8; 4]>)> {
 pub(crate) fn sample_rgba8(s: &Session, all_layers: bool) -> Result<(Rect, Vec<[u8; 4]>)> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let area = d.doc.bounds();
-    let layer = d.active_layer.and_then(|id| d.doc.layer(id)).and_then(|l| l.surface());
+    let layer = d.active_layer.and_then(|id| d.doc.layer(id)).and_then(|l| l.source_surface());
     match (all_layers, layer) {
         (false, Some(surf)) => Ok((area, sel::rgba8_image(surf, area))),
         _ => {
@@ -236,7 +236,7 @@ impl ColorRangeSamples {
                 }
                 let r = Rect::from_xywh(x, y, 1, 1);
                 let pixel = if !b(p, "sampleAllLayers", true) {
-                    s.active().and_then(|d| d.active_layer.and_then(|id| d.doc.layer(id))).and_then(|l| l.surface()).map(|surf| {
+                    s.active().and_then(|d| d.active_layer.and_then(|id| d.doc.layer(id))).and_then(|l| l.source_surface()).map(|surf| {
                         let mut px = [[0.0; 4]];
                         surf.read_rgba_into(r, &mut px);
                         px[0]

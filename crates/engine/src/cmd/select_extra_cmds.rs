@@ -52,7 +52,7 @@ fn select_sky(s: &mut Session, p: &Value) -> Result<Value> {
     let canvas = doc.bounds();
     let params = SkyParams { threshold: f(p, "threshold", 50.0) as f32, softness: f(p, "softness", 50.0) as f32 };
     let all = p.get("sampleAllLayers").and_then(Value::as_bool).unwrap_or(true);
-    let layer = d.active_layer.and_then(|id| doc.layer(id)).and_then(|l| l.surface());
+    let layer = d.active_layer.and_then(|id| doc.layer(id)).and_then(|l| l.source_surface());
     let region = match (all, layer) {
         (false, Some(surf)) => sky::select_sky(&SurfaceSampler(surf), canvas, params),
         _ => sky::select_sky(&CompositeSampler(&doc), canvas, params),
@@ -311,7 +311,7 @@ mod tests {
             s.execute("select.rect", json!({"x": 20, "y": 10, "width": 60, "height": 40, "feather": 3})).unwrap();
             s.execute(id, json!({"scaleX": 137, "scaleY": 81, "rotate": 7, "interpolation": interpolation})).unwrap();
             let st = s.active().unwrap();
-            (st.doc.selection.clone(), st.doc.layers.iter().map(|l| l.surface().cloned()).collect::<Vec<_>>())
+            (st.doc.selection.clone(), st.doc.layers.iter().map(|l| l.source_surface().cloned()).collect::<Vec<_>>())
         };
         for id in ["select.transformSelection", "edit.transform"] {
             let bicubic = run(id, "bicubic");
@@ -379,12 +379,12 @@ mod tests {
     fn transform_selection_scales_rotates_and_moves() {
         let mut s = rect_sel();
         assert_eq!(sel_bounds(&s), Some(Rect::new(20, 30, 40, 40)));
-        let px0 = s.active().unwrap().doc.layers[0].surface().unwrap().read_region(Rect::new(0, 0, 100, 100));
+        let px0 = s.active().unwrap().doc.layers[0].source_surface().unwrap().read_region(Rect::new(0, 0, 100, 100));
         s.execute("select.transformSelection", json!({"scaleX": 200, "scaleY": 200})).unwrap();
         let b = sel_bounds(&s).unwrap();
         assert!((b.x0 - 10).abs() <= 1 && (b.x1 - 50).abs() <= 1 && (b.y0 - 25).abs() <= 1 && (b.y1 - 45).abs() <= 1, "{b:?}");
         // Pixels untouched.
-        assert_eq!(s.active().unwrap().doc.layers[0].surface().unwrap().read_region(Rect::new(0, 0, 100, 100)), px0);
+        assert_eq!(s.active().unwrap().doc.layers[0].source_surface().unwrap().read_region(Rect::new(0, 0, 100, 100)), px0);
         s.undo();
         assert_eq!(sel_bounds(&s), Some(Rect::new(20, 30, 40, 40)));
         s.execute("select.transformSelection", json!({"rotate": 90})).unwrap();

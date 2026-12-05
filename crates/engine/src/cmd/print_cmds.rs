@@ -825,7 +825,7 @@ fn print_image(doc: &Document, p: &Value, cmd: &str) -> Result<(PrintImage, Valu
     let fmt = d.pixel_format();
     let k = fmt.mode.color_channels();
     let n = fmt.channels();
-    let surf = d.layers.first().and_then(|l| l.surface()).ok_or_else(|| other("nothing to print"))?;
+    let surf = d.layers.first().and_then(|l| l.source_surface()).ok_or_else(|| other("nothing to print"))?;
     let vals = surf.read_region(d.bounds());
     let mut data = Vec::with_capacity(vals.len() / n * k);
     for px in vals.chunks_exact(n) {

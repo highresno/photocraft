@@ -65,7 +65,7 @@ fn layers_hit_near(doc: &Document, x: i32, y: i32, type_bounds: bool, near: Opti
             LayerContent::Fill(_) => 1.0,
             // The text's pixel bounds (in document space, so they follow the layer's transform).
             LayerContent::Text(t) if type_bounds && t.cache.as_ref().is_some_and(|c| c.content_bounds().contains(x, y)) => 1.0,
-            _ => match l.surface() {
+            _ => match l.source_surface() {
                 Some(s) => {
                     let mut px = [[0.0f32; 4]; 1];
                     s.read_rgba_into(Rect::from_xywh(x, y, 1, 1), &mut px);

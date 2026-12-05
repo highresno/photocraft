@@ -163,7 +163,7 @@ fn video_frames_to_layers_takes_every_tiff_page() {
     let doc = &s.active().unwrap().doc;
     for (name, (w, h), level) in [("Frame 1", (6, 4), 51.0), ("Frame 2", (3, 5), 204.0)] {
         let l = doc.layers.iter().find(|l| l.name == name).unwrap_or_else(|| panic!("{name}"));
-        let surf = l.surface().unwrap();
+        let surf = l.source_surface().unwrap();
         let b = surf.content_bounds();
         assert_eq!((b.width(), b.height()), (w, h), "{name}");
         let px = surf.read_region(photocraft_geom::Rect::new(b.x0, b.y0, b.x0 + 1, b.y0 + 1));

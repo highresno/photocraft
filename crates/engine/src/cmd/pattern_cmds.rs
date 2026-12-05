@@ -862,7 +862,7 @@ mod tests {
             s.execute("select.rect", json!({"x": 0, "y": 0, "width": 8, "height": 8})).unwrap();
             s.execute("edit.fill", json!({"contents": "pattern", "pattern": "Diagonal Lines"})).unwrap();
             let st = s.active().unwrap();
-            let surf = st.doc.layers[0].surface().unwrap();
+            let surf = st.doc.layers[0].source_surface().unwrap();
             assert!(surf.pixel(0, 0)[0] < 0.3, "{depth}: line pixel");
             assert!(surf.pixel(4, 0)[0] > 0.9);
             assert!(surf.pixel(20, 20)[0] > 0.99, "outside the selection untouched");

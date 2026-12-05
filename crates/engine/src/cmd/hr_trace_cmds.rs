@@ -207,7 +207,7 @@ fn image_trace(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let source = d.active_layer.ok_or_else(|| bad(TRACE, "select the layer to trace"))?;
     let layer = d.doc.layer(source).ok_or(EngineError::NoLayer(source))?;
-    let surf = layer.surface().ok_or_else(|| bad(TRACE, "Image Trace needs a layer with pixels: select a pixel layer, Smart Object, shape or type layer"))?;
+    let surf = layer.source_surface().ok_or_else(|| bad(TRACE, "Image Trace needs a layer with pixels: select a pixel layer, Smart Object, shape or type layer"))?;
     let area = surf.content_bounds().intersect(&d.doc.bounds());
     if area.is_empty() {
         return Err(bad(TRACE, "the layer is empty"));

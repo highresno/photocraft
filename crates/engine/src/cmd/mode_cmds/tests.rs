@@ -30,7 +30,7 @@ fn doc(s: &Session) -> &Document {
 }
 
 fn colours(d: &Document) -> std::collections::HashSet<[u8; 3]> {
-    let surf = d.layers[0].surface().unwrap();
+    let surf = d.layers[0].source_surface().unwrap();
     let mut set = std::collections::HashSet::new();
     for y in 0..d.size.height as i32 {
         for x in 0..d.size.width as i32 {
@@ -55,14 +55,14 @@ fn rotate_arbitrary_grows_canvas_and_keeps_background() {
         let d = doc(&s);
         assert_eq!(d.layers[0].name, "Background");
         // The red square stays centred.
-        assert!(d.layers[1].surface().unwrap().rgba(10, 20)[0] > 0.9, "{depth}");
+        assert!(d.layers[1].source_surface().unwrap().rgba(10, 20)[0] > 0.9, "{depth}");
         s.execute("edit.undo", json!({})).unwrap();
         s.execute("image.rotation.arbitrary", json!({"angle": 30, "direction": "ccw"})).unwrap();
         let d = doc(&s);
         assert_eq!(d.size, rotated_size(Size::new(40, 20), 30.0));
         assert!(d.size.width > 40 && d.size.height > 20);
         // Exposed corners take the background colour on the Background layer.
-        let corner = d.layers[0].surface().unwrap().rgba(0, 0);
+        let corner = d.layers[0].source_surface().unwrap().rgba(0, 0);
         assert!(corner[1] > 0.9 && corner[0] < 0.1, "{corner:?}");
     }
     let mut s = session(10, 10, 8, "rgb");
@@ -86,7 +86,7 @@ fn rotate_arbitrary_keeps_the_background_opaque_with_a_translucent_background_co
     let mut s = session(40, 20, 8, "rgb");
     s.execute("tools.setColors", json!({"background": "#00ff0080"})).unwrap();
     s.execute("image.rotation.arbitrary", json!({"angle": 30})).unwrap();
-    let corner = doc(&s).layers[0].surface().unwrap().rgba(0, 0);
+    let corner = doc(&s).layers[0].source_surface().unwrap().rgba(0, 0);
     assert_eq!(corner, [0.0, 1.0, 0.0, 1.0], "the uncovered corner is opaque background colour");
 }
 
@@ -246,7 +246,7 @@ fn flattened_mode_pixels_match_the_allocating_conversion_at_every_channel_count(
         let mut expected = Surface::new(fmt);
         let converted: Vec<f32> = px.iter().flat_map(|q| photocraft_raster::from_rgba(&fmt, *q)).collect();
         expected.write_region(document.bounds(), &converted);
-        let actual = document.layers[0].surface().unwrap();
+        let actual = document.layers[0].source_surface().unwrap();
         assert_eq!(actual.to_interleaved(document.bounds()), expected.to_interleaved(document.bounds()), "{mode:?}");
         assert_eq!(document.depth, SampleType::U8);
         assert_eq!(active, Some(document.layers[0].id));
@@ -297,11 +297,11 @@ fn indexed_exact_preserves_profile_and_samples_through_default_rgb() {
             s.execute("image.mode.indexedColor", json!({"palette": "exact", "forced": "none", "dither": "none", "transparency": false})).unwrap();
             assert_eq!(doc(&s).icc_profile, source_profile, "{profile} at {depth}-bit: Indexed profile");
             assert_eq!(doc(&s).color_table.as_ref().unwrap().colors, vec![[100, 150, 200]]);
-            let indexed_pixel = doc(&s).layers[0].surface().unwrap().rgba(0, 0);
+            let indexed_pixel = doc(&s).layers[0].source_surface().unwrap().rgba(0, 0);
             s.execute("image.mode.rgb", json!({})).unwrap();
             assert_eq!(doc(&s).mode, ColorMode::Rgb);
             assert_eq!(doc(&s).icc_profile, source_profile, "{profile} at {depth}-bit: RGB profile");
-            assert_eq!(doc(&s).layers[0].surface().unwrap().rgba(0, 0), indexed_pixel);
+            assert_eq!(doc(&s).layers[0].source_surface().unwrap().rgba(0, 0), indexed_pixel);
             assert!(doc(&s).color_table.is_none());
             s.execute("edit.undo", json!({})).unwrap();
             assert_eq!(doc(&s).mode, ColorMode::Indexed);
@@ -313,7 +313,7 @@ fn indexed_exact_preserves_profile_and_samples_through_default_rgb() {
             s.execute("image.mode.rgb", json!({"profile": "srgb"})).unwrap();
             assert_eq!(doc(&s).icc_profile, Some(photocraft_cms::Builtin::Srgb.profile().to_bytes()), "an explicit target still converts");
             if profile != "none" {
-                assert_ne!(doc(&s).layers[0].surface().unwrap().rgba(0, 0), indexed_pixel);
+                assert_ne!(doc(&s).layers[0].source_surface().unwrap().rgba(0, 0), indexed_pixel);
             }
         }
     }
@@ -338,10 +338,10 @@ fn indexed_matte_blends_edges_without_replacing_clear_pixels() {
                 2 => [1.0, 0.0, 0.0, 0.25],
                 _ => [0.0; 4],
             });
-            let source = [1, 2].map(|x| doc(&s).layers[0].surface().unwrap().rgba(x, 0));
+            let source = [1, 2].map(|x| doc(&s).layers[0].source_surface().unwrap().rgba(x, 0));
             let expected = source.map(|pixel| [0, 1, 2].map(|i| pixel[i] * pixel[3] + color[i] * (1.0 - pixel[3])));
             s.execute("image.mode.indexedColor", json!({"palette": "exact", "forced": "none", "dither": "none", "matte": matte})).unwrap();
-            let surface = doc(&s).layers[0].surface().unwrap();
+            let surface = doc(&s).layers[0].source_surface().unwrap();
             let edges = [1, 2].map(|x| surface.rgba(x, 0));
             for (edge, expected) in edges.iter().zip(expected) {
                 for i in 0..3 {
@@ -352,9 +352,9 @@ fn indexed_matte_blends_edges_without_replacing_clear_pixels() {
             assert_eq!(surface.rgba(3, 0)[3], 0.0, "{matte}: fully transparent pixels stay clear");
             assert_eq!(surface.rgba(0, 0), [0.0, 1.0, 0.0, 1.0]);
             s.execute("edit.undo", json!({})).unwrap();
-            assert_eq!([1, 2].map(|x| doc(&s).layers[0].surface().unwrap().rgba(x, 0)), source);
+            assert_eq!([1, 2].map(|x| doc(&s).layers[0].source_surface().unwrap().rgba(x, 0)), source);
             s.execute("edit.redo", json!({})).unwrap();
-            assert_eq!([1, 2].map(|x| doc(&s).layers[0].surface().unwrap().rgba(x, 0)), edges);
+            assert_eq!([1, 2].map(|x| doc(&s).layers[0].source_surface().unwrap().rgba(x, 0)), edges);
         }
     }
 }
@@ -372,7 +372,7 @@ fn indexed_matte_converts_working_rgb_to_document_profile_at_every_depth() {
                 s.execute("edit.assignProfile", json!({"profile": "adobe-rgb-compat"})).unwrap();
                 s.execute("tools.setColors", json!({"foreground": "#00ff00", "background": "#ff0000"})).unwrap();
                 paint(&mut s, |x, _| if x == 0 { [1.0, 0.0, 0.0, 0.5] } else { [0.0; 4] });
-                let pixel = doc(&s).layers[0].surface().unwrap().rgba(0, 0);
+                let pixel = doc(&s).layers[0].source_surface().unwrap().rgba(0, 0);
                 let profile = doc(&s).icc_profile.clone();
                 let source = s.color.working(ColorMode::Rgb);
                 let destination = crate::color_cmds::document_profile(doc(&s));
@@ -381,11 +381,11 @@ fn indexed_matte_converts_working_rgb_to_document_profile_at_every_depth() {
                 transform.eval(&color, &mut converted);
                 let expected = [0, 1, 2].map(|i| ((pixel[i] * pixel[3] + converted[i].clamp(0.0, 1.0) * (1.0 - pixel[3])) * 255.0).round() as u8);
                 s.execute("image.mode.indexedColor", json!({"palette": "exact", "forced": "none", "dither": "none", "matte": matte})).unwrap();
-                let edge = doc(&s).layers[0].surface().unwrap().rgba(0, 0);
+                let edge = doc(&s).layers[0].source_surface().unwrap().rgba(0, 0);
                 assert_eq!([edge[0], edge[1], edge[2]].map(|v| (v * 255.0).round() as u8), expected, "{depth}-bit {matte} {intent}, bpc={bpc}");
                 assert_eq!(edge[3], 1.0);
                 assert_eq!(doc(&s).icc_profile, profile);
-                assert_eq!(doc(&s).layers[0].surface().unwrap().rgba(1, 0)[3], 0.0);
+                assert_eq!(doc(&s).layers[0].source_surface().unwrap().rgba(1, 0)[3], 0.0);
             }
         }
     }
@@ -399,7 +399,7 @@ fn indexed_matte_hex_stays_in_document_rgb_coordinates() {
         s.execute("edit.assignProfile", json!({"profile": "adobe-rgb-compat"})).unwrap();
         paint(&mut s, |_, _| [1.0, 0.0, 0.0, 0.5]);
         s.execute("image.mode.indexedColor", json!({"palette": "exact", "forced": "none", "dither": "none", "matte": "#3366cc"})).unwrap();
-        let edge = doc(&s).layers[0].surface().unwrap().rgba(0, 0);
+        let edge = doc(&s).layers[0].source_surface().unwrap().rgba(0, 0);
         let expected = [0.5 + 0.5 * 0.2, 0.5 * 0.4, 0.5 * 0.8];
         for (got, want) in edge[..3].iter().zip(expected) {
             assert!((got - want).abs() <= 2.0 / 255.0, "{depth}-bit: {edge:?} vs {expected:?}");
@@ -415,7 +415,7 @@ fn indexed_matte_named_gray_choices_use_their_document_samples() {
         s.execute("file.new", json!({"width": 1, "height": 1, "depth": 32, "background": "transparent"})).unwrap();
         paint(&mut s, |_, _| [1.0, 0.0, 0.0, 0.5]);
         s.execute("image.mode.indexedColor", json!({"palette": "exact", "forced": "none", "dither": "none", "matte": matte})).unwrap();
-        let edge = doc(&s).layers[0].surface().unwrap().rgba(0, 0);
+        let edge = doc(&s).layers[0].source_surface().unwrap().rgba(0, 0);
         assert!((edge[0] - (0.5 + channel * 0.5)).abs() <= 1.0 / 255.0, "{matte}: {edge:?}");
         for value in edge[1..3].iter() {
             assert!((*value - channel * 0.5).abs() <= 2.0 / 255.0, "{matte}: {edge:?}");
@@ -435,7 +435,7 @@ fn indexed_matte_without_transparency_fills_clear_pixels_and_rejects_bad_input_a
         assert_eq!(doc(&s).mode, ColorMode::Rgb);
     }
     s.execute("image.mode.indexedColor", json!({"palette": "exact", "forced": "none", "dither": "none", "transparency": false, "matte": "#0000ff"})).unwrap();
-    assert_eq!(doc(&s).layers[0].surface().unwrap().rgba(0, 0), [0.0, 0.0, 1.0, 1.0]);
+    assert_eq!(doc(&s).layers[0].source_surface().unwrap().rgba(0, 0), [0.0, 0.0, 1.0, 1.0]);
     assert_eq!(doc(&s).color_table.as_ref().unwrap().transparent, None);
 }
 
@@ -459,7 +459,7 @@ fn indexed_exact_transparency_and_sources() {
     assert_eq!(t.colors.len(), 3);
     assert_eq!(t.transparent, Some(2));
     assert_eq!(d.layers[0].name, "Index");
-    assert_eq!(d.layers[0].surface().unwrap().rgba(7, 0)[3], 0.0);
+    assert_eq!(d.layers[0].source_surface().unwrap().rgba(7, 0)[3], 0.0);
     // Exact fails on a gradient.
     let mut s = session(64, 64, 8, "rgb");
     assert!(s.execute("image.mode.indexedColor", json!({"palette": "exact"})).is_err());
@@ -489,10 +489,10 @@ fn color_table_presets_and_entries() {
     assert_eq!(r["colors"].as_array().unwrap().len(), before.colors.len());
     assert_eq!(s.active().unwrap().history.past_len(), n);
     // Replace entry 0: pixels of index 0 change colour.
-    let px0 = doc(&s).layers[0].surface().unwrap().rgba(0, 0);
+    let px0 = doc(&s).layers[0].source_surface().unwrap().rgba(0, 0);
     let i0 = before.nearest([px0[0], px0[1], px0[2]]);
     s.execute("image.mode.colorTable", json!({"entries": {i0.to_string(): "#ff00ff"}})).unwrap();
-    assert_eq!(doc(&s).layers[0].surface().unwrap().rgba(0, 0), [1.0, 0.0, 1.0, 1.0]);
+    assert_eq!(doc(&s).layers[0].source_surface().unwrap().rgba(0, 0), [1.0, 0.0, 1.0, 1.0]);
     s.execute("image.mode.colorTable", json!({"table": "blackBody"})).unwrap();
     assert_eq!(doc(&s).color_table.as_ref().unwrap().colors.len(), 256);
     s.execute("image.mode.colorTable", json!({"transparent": 0})).unwrap();
@@ -512,7 +512,7 @@ fn clearing_color_table_transparency_restores_indexed_pixels() {
     s.execute("image.mode.colorTable", json!({"transparent": 0})).unwrap();
     assert_eq!(pixel(&mut s), [0.0; 4]);
     s.execute("image.mode.colorTable", json!({"transparent": null})).unwrap();
-    assert_eq!(doc(&s).layers[0].surface().unwrap().rgba(5, 8), [1.0, 0.0, 0.0, 1.0], "clearing the transparent palette entry should restore the stored pixel");
+    assert_eq!(doc(&s).layers[0].source_surface().unwrap().rgba(5, 8), [1.0, 0.0, 0.0, 1.0], "clearing the transparent palette entry should restore the stored pixel");
     assert_eq!(pixel(&mut s), [1.0, 0.0, 0.0, 1.0]);
     s.execute("image.mode.rgb", json!({})).unwrap();
     assert_eq!(pixel(&mut s), [1.0, 0.0, 0.0, 1.0]);
@@ -538,7 +538,7 @@ fn bitmap_methods_need_grayscale() {
         s.execute("image.mode.bitmap", json!({"method": method, "frequency": 12, "shape": "diamond"})).unwrap();
         let d = doc(&s);
         assert_eq!((d.mode, d.depth), (ColorMode::Bitmap, SampleType::U8), "{method}");
-        let surf = d.layers[0].surface().unwrap();
+        let surf = d.layers[0].source_surface().unwrap();
         for y in 0..32 {
             for x in 0..32 {
                 let v = surf.pixel(x, y)[0];
@@ -603,7 +603,7 @@ fn ramp(w: u32, h: u32, depth: u64, dpi: f32) -> Session {
 
 /// The first column of row `y` whose pixel is white among columns `x % m == k`.
 fn first_white(d: &Document, y: i32, m: i32, k: i32) -> Option<i32> {
-    let surf = d.layers[0].surface().unwrap();
+    let surf = d.layers[0].source_surface().unwrap();
     (0..d.size.width as i32).filter(|x| x % m == k).find(|x| surf.pixel(*x, y)[0] > 0.5)
 }
 
@@ -729,7 +729,7 @@ fn bitmap_halftone_screen_is_laid_out_at_the_output_resolution() {
     b.execute("image.mode.bitmap", json!({"method": "halftone", "frequency": 10, "angle": 0})).unwrap();
     let (da, db) = (doc(&a), doc(&b));
     assert_eq!(da.size, db.size);
-    let (sa, sb) = (da.layers[0].surface().unwrap(), db.layers[0].surface().unwrap());
+    let (sa, sb) = (da.layers[0].source_surface().unwrap(), db.layers[0].source_surface().unwrap());
     let r = da.bounds();
     assert_eq!(sa.read_region(r), sb.read_region(r));
 }
@@ -846,7 +846,7 @@ fn bitmap_oracle(d: &Document, method: Option<BitmapMethod>, custom: Option<(&[f
 }
 
 fn bitmap_pixels(d: &Document) -> Vec<f32> {
-    let surf = d.layers[0].surface().unwrap();
+    let surf = d.layers[0].source_surface().unwrap();
     let mut out = Vec::new();
     for y in 0..d.size.height as i32 {
         for x in 0..d.size.width as i32 {
@@ -995,12 +995,12 @@ fn duotone_to_colour_modes_keeps_the_ink_colours() {
                 });
                 s.execute("image.mode.duotone", cfg.clone()).unwrap();
                 let before = s.active().unwrap().doc.clone();
-                let gray: Vec<f32> = (0..16).map(|x| before.layers[0].surface().unwrap().pixel(x, 1)[0]).collect();
+                let gray: Vec<f32> = (0..16).map(|x| before.layers[0].source_surface().unwrap().pixel(x, 1)[0]).collect();
                 let shown = photocraft_compose::render(&display_document(&before).unwrap(), Rect::from_xywh(0, 1, 16, 1)).into_px();
                 s.execute(&format!("image.mode.{mode}"), json!({})).unwrap();
                 let d = doc(&s);
                 assert!(d.duotone.is_none(), "{ctx}");
-                let surf = d.layers[0].surface().unwrap();
+                let surf = d.layers[0].source_surface().unwrap();
                 let target = match mode {
                     "rgb" => ColorMode::Rgb,
                     "cmyk" => ColorMode::Cmyk,
@@ -1031,7 +1031,7 @@ fn duotone_to_colour_modes_keeps_the_ink_colours() {
                 s.execute("edit.undo", json!({})).unwrap();
                 let back = doc(&s);
                 assert_eq!((back.mode, &back.duotone), (ColorMode::Duotone, &before.duotone), "{ctx}");
-                assert_eq!(back.layers[0].surface().unwrap().pixel(7, 1), before.layers[0].surface().unwrap().pixel(7, 1), "{ctx}");
+                assert_eq!(back.layers[0].source_surface().unwrap().pixel(7, 1), before.layers[0].source_surface().unwrap().pixel(7, 1), "{ctx}");
             }
         }
     }
@@ -1085,7 +1085,7 @@ fn shrinking_the_color_table_drops_a_transparent_index_past_its_end() {
     let mut cleared = indexed_with_transparency();
     cleared.execute("image.mode.colorTable", json!({"colors": ["#000000", "#ffffff"], "transparent": null})).unwrap();
     assert_eq!(doc(&cleared).color_table.as_ref(), Some(t));
-    let (a, b) = (d.layers[0].surface().unwrap(), doc(&cleared).layers[0].surface().unwrap());
+    let (a, b) = (d.layers[0].source_surface().unwrap(), doc(&cleared).layers[0].source_surface().unwrap());
     for y in 0..8 {
         for x in 0..8 {
             assert_eq!(a.rgba(x, y), b.rgba(x, y), "({x},{y})");
@@ -1140,7 +1140,7 @@ fn brush_stroke_stays_in_indexed_color_table() {
     assert_eq!(doc(&s).color_table.as_ref().unwrap().colors, vec![[0, 0, 0], [255, 255, 255]]);
     s.execute("paint.stroke", json!({"points": [[8, 8, 1]], "size": 8, "color": "#ff0000", "opacity": 1, "flow": 1})).unwrap();
     // Red's nearest entry is black.
-    assert_eq!(doc(&s).layers[0].surface().unwrap().rgba(8, 8), [0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(doc(&s).layers[0].source_surface().unwrap().rgba(8, 8), [0.0, 0.0, 0.0, 1.0]);
     // Soft edges and partial opacity blend, and the blends map back onto the table too.
     s.execute("paint.stroke", json!({"points": [[4, 12], [14, 12]], "size": 6, "hardness": 0.0, "color": "#808080", "opacity": 0.5})).unwrap();
     let table = doc(&s).color_table.clone().unwrap();
@@ -1155,7 +1155,7 @@ fn brush_stroke_keeps_indexed_transparency_binary() {
     assert!(table.transparent.is_some());
     s.execute("paint.stroke", json!({"points": [[0, 8], [15, 8]], "size": 8, "hardness": 0.0, "color": "#ff0000", "opacity": 0.7})).unwrap();
     let d = doc(&s);
-    let surf = d.layers[0].surface().unwrap();
+    let surf = d.layers[0].source_surface().unwrap();
     for (x, y) in (0..16).flat_map(|y| (0..16).map(move |x| (x, y))) {
         let a = surf.rgba(x, y)[3];
         assert!(a == 0.0 || a == 1.0, "alpha {a} at ({x},{y})");
@@ -1171,7 +1171,7 @@ fn live_brush_preview_matches_indexed_commit() {
     let table = doc(&s).color_table.clone().unwrap();
     assert!(colours(&preview.doc).iter().all(|c| table.colors.contains(c)), "preview off the table: {:?}", colours(&preview.doc));
     s.execute("paint.stroke", params).unwrap();
-    let (live, committed) = (preview.doc.layers[0].surface().unwrap(), doc(&s).layers[0].surface().unwrap());
+    let (live, committed) = (preview.doc.layers[0].source_surface().unwrap(), doc(&s).layers[0].source_surface().unwrap());
     for (x, y) in (0..16).flat_map(|y| (0..16).map(move |x| (x, y))) {
         assert_eq!(live.rgba(x, y), committed.rgba(x, y), "preview/commit at ({x},{y})");
     }
@@ -1190,7 +1190,7 @@ fn indexed_brush_stroke_leaves_pixels_it_did_not_paint() {
     })
     .unwrap();
     s.execute("paint.stroke", json!({"points": [[2, 2], [14, 14]], "size": 2, "hardness": 1.0, "color": "#ff0000", "smoothing": 0.0})).unwrap();
-    let surf = doc(&s).layers[0].surface().unwrap();
+    let surf = doc(&s).layers[0].source_surface().unwrap();
     assert_eq!(surf.rgba(13, 2), [1.0, 0.0, 0.0, 1.0]);
     assert_eq!(surf.rgba(8, 8), [0.0, 0.0, 0.0, 1.0]);
 }
@@ -1200,10 +1200,10 @@ fn pencil_auto_erase_knows_the_indexed_foreground() {
     let mut s = black_white_indexed(false);
     let pencil = json!({"points": [[8, 8]], "size": 3, "color": "#ff0000", "autoErase": true});
     s.execute("paint.pencil", pencil.clone()).unwrap();
-    assert_eq!(doc(&s).layers[0].surface().unwrap().rgba(8, 8), [0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(doc(&s).layers[0].source_surface().unwrap().rgba(8, 8), [0.0, 0.0, 0.0, 1.0]);
     // Red painted as black, so a stroke starting there auto-erases to the (white) background.
     let preview = crate::brush_cmds::LiveStroke::begin_with(&s, "paint.pencil", &pencil).unwrap();
-    assert_eq!(preview.doc.layers[0].surface().unwrap().rgba(8, 8), [1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(preview.doc.layers[0].source_surface().unwrap().rgba(8, 8), [1.0, 1.0, 1.0, 1.0]);
     s.execute("paint.pencil", pencil).unwrap();
-    assert_eq!(doc(&s).layers[0].surface().unwrap().rgba(8, 8), [1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(doc(&s).layers[0].source_surface().unwrap().rgba(8, 8), [1.0, 1.0, 1.0, 1.0]);
 }

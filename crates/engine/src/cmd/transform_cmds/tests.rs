@@ -20,7 +20,7 @@ fn session_depth(depth: u32) -> Session {
 /// The content bounds of the active layer's pixels.
 fn active_bounds(s: &Session) -> Rect {
     let st = s.active().unwrap();
-    st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().content_bounds()
+    st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().content_bounds()
 }
 
 // ---- Memory budget (#3773, #7807). Tests run with a 20 MB budget (2²⁰ px of 32-bit CMYK with
@@ -238,8 +238,8 @@ fn background_becomes_layer_0() {
     let st = s.active().unwrap();
     let l = &st.doc.layers[0];
     assert_eq!(l.name, "Layer 0");
-    assert!(l.surface().unwrap().format().alpha);
-    assert_eq!(l.surface().unwrap().pixel(30, 30)[3], 0.0, "revealed area is transparent");
+    assert!(l.source_surface().unwrap().format().alpha);
+    assert_eq!(l.source_surface().unwrap().pixel(30, 30)[3], 0.0, "revealed area is transparent");
 }
 
 /// `locked_for_transform` (what Free Transform asks before its box opens, #2585) agrees with
@@ -276,7 +276,7 @@ fn with_selection_only_selected_pixels_move() {
     s.execute("select.rect", json!({"x": 10, "y": 10, "width": 10, "height": 10})).unwrap();
     s.execute("edit.transform", json!({"matrix": [1, 0, 0, 1, 0, 50]})).unwrap();
     let st = s.active().unwrap();
-    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
     assert_eq!(surf.pixel(15, 15)[3], 0.0, "lifted area is cleared");
     assert_eq!(surf.pixel(25, 15)[3], 1.0, "unselected part stays");
     assert_eq!(surf.pixel(15, 65)[3], 1.0, "moved pixels land");
@@ -428,7 +428,7 @@ fn mask_at(s: &Session, x: i32, y: i32) -> f32 {
 
 fn alpha_at(s: &Session, x: i32, y: i32) -> f32 {
     let st = s.active().unwrap();
-    st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().pixel(x, y)[3]
+    st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().pixel(x, y)[3]
 }
 
 #[test]
@@ -536,7 +536,7 @@ fn transforms_follow_the_targeted_alpha_channel() {
     })
     .unwrap();
     s.execute("channel.target", json!({"channel": 0})).unwrap();
-    let layer = |s: &Session| crate::active_layer_of(s).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 100, 100));
+    let layer = |s: &Session| crate::active_layer_of(s).unwrap().source_surface().unwrap().read_region(Rect::new(0, 0, 100, 100));
     let (pixels, past) = (layer(&s), s.active().unwrap().history.past_len());
     s.execute("edit.transform.flipHorizontal", json!({})).unwrap();
     // 8-bit channel: 0.5 is stored as 128/255.
@@ -651,7 +651,7 @@ fn group_transform_presets_rotate_about_the_whole_group() {
             s.execute("select.rect", json!({"x": x, "y": 10, "width": 5, "height": 5})).unwrap();
             s.execute("edit.transform.rotate180", json!({})).unwrap();
             let layer = s.active().unwrap().doc.layer(child).unwrap();
-            assert_eq!(layer.surface().unwrap().content_bounds(), Rect::new(10, 10, 30, 20), "rotate about the group's centre, not the selection's");
+            assert_eq!(layer.source_surface().unwrap().content_bounds(), Rect::new(10, 10, 30, 20), "rotate about the group's centre, not the selection's");
             let mask = &layer.mask.as_ref().unwrap().surface;
             assert_eq!(mask.sample_channel(27, 15, 0), 0.0);
             assert_eq!(mask.sample_channel(12, 15, 0), 1.0);
@@ -674,7 +674,7 @@ fn group_transform_with_selection(selection: Rect) {
             assert_eq!(result["rect"], json!([10.0, 10.0, 30.0, 20.0]), "frame must include the whole group (nested={nested})");
             let st = s.active().unwrap();
             let layer = st.doc.layer(child).unwrap();
-            assert_eq!(layer.surface().unwrap().content_bounds(), Rect::new(10, 10, 50, 30));
+            assert_eq!(layer.source_surface().unwrap().content_bounds(), Rect::new(10, 10, 50, 30));
             let mask = &layer.mask.as_ref().unwrap().surface;
             assert_eq!(mask.sample_channel(19, 20, 0), 0.0, "the linked mask scales with its complete layer");
             assert_eq!(mask.sample_channel(21, 20, 0), 1.0);
@@ -682,11 +682,11 @@ fn group_transform_with_selection(selection: Rect) {
             assert!(s.undo());
             let st = s.active().unwrap();
             let layer = st.doc.layer(child).unwrap();
-            assert_eq!(layer.surface().unwrap().content_bounds(), Rect::new(10, 10, 30, 20));
+            assert_eq!(layer.source_surface().unwrap().content_bounds(), Rect::new(10, 10, 30, 20));
             assert_eq!(layer.mask.as_ref().unwrap().surface.sample_channel(19, 15, 0), 1.0);
             assert_eq!(st.doc.selection.as_ref().unwrap().content_bounds(), selection);
             assert!(s.redo());
-            assert_eq!(s.active().unwrap().doc.layer(child).unwrap().surface().unwrap().content_bounds(), Rect::new(10, 10, 50, 30));
+            assert_eq!(s.active().unwrap().doc.layer(child).unwrap().source_surface().unwrap().content_bounds(), Rect::new(10, 10, 50, 30));
         }
     }
 }
@@ -745,7 +745,7 @@ fn column_session() -> Session {
 
 fn opaque_green(s: &Session, x: i32, y: i32) -> bool {
     let st = s.active().unwrap();
-    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
     (surf.sample_channel(x, y, 1) - 1.0).abs() < 1e-3 && (surf.sample_channel(x, y, 3) - 1.0).abs() < 1e-3
 }
 
@@ -782,7 +782,7 @@ fn a_selected_column_stretches_solid_over_the_image() {
         assert!(opaque_green(&s, x, 128), "x = {x}");
     }
     let st = s.active().unwrap();
-    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
     assert!(surf.sample_channel(250, 128, 0) > 0.999 && surf.sample_channel(9, 128, 0) > 0.999, "the image either side is untouched");
 }
 
@@ -805,7 +805,7 @@ fn a_layer_moved_far_off_the_canvas_and_back_keeps_its_pixels() {
     .unwrap();
     let pixels = |s: &Session| {
         let st = s.active().unwrap();
-        let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+        let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
         (0..8 * 8 * 4).map(|i| surf.sample_channel(20 + i / 4 % 8, 20 + i / 32, (i % 4) as usize)).collect::<Vec<_>>()
     };
     let before = pixels(&s);
@@ -920,7 +920,7 @@ fn transforming_a_layers_own_transparency_leaves_no_ghost() {
     s.execute("select.loadSelection", json!({"channel": "transparency"})).unwrap();
     let alpha_sum = |s: &Session, area: Rect| -> f32 {
         let st = s.active().unwrap();
-        let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+        let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
         surf.read_region(area).as_chunks::<4>().0.iter().map(|p| p[3]).sum()
     };
     let (old, new) = (Rect::new(0, 0, 110, 120), Rect::new(110, 0, 300, 120));
@@ -929,7 +929,7 @@ fn transforming_a_layers_own_transparency_leaves_no_ghost() {
     s.execute("edit.transform", json!({"dx": 150, "dy": 0})).unwrap();
     s.execute("select.deselect", json!({})).unwrap();
     let st = s.active().unwrap();
-    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
     let left = surf.read_region(old).as_chunks::<4>().0.iter().filter(|p| p[3] > 0.0).count();
     assert_eq!(left, 0, "pixels left behind at the old spot");
     let moved = alpha_sum(&s, new);
@@ -945,7 +945,7 @@ fn transforming_a_layers_own_transparency_leaves_no_ghost() {
     .unwrap();
     s.execute("edit.transform", json!({"dx": 40, "dy": 0})).unwrap();
     let st = s.active().unwrap();
-    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
     let rest = surf.read_region(Rect::new(15, 15, 16, 16));
     assert!((rest[3] - 0.5).abs() < 0.01, "half the opaque pixel stays: {rest:?}");
 }

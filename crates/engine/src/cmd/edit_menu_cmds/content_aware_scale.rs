@@ -27,7 +27,7 @@ fn cas_plan(s: &Session, p: &Value) -> Result<CasPlan> {
     let id = pixel_layer(s).map_err(EngineError::Other)?;
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let doc = st.doc.clone();
-    let surf = doc.layer(id).and_then(|l| l.surface()).ok_or(EngineError::NoLayer(id))?;
+    let surf = doc.layer(id).and_then(|l| l.source_surface()).ok_or(EngineError::NoLayer(id))?;
     let region = match &doc.selection {
         Some(sel) => sel.content_bounds().intersect(&doc.bounds()),
         None => surf.content_bounds(),
@@ -121,7 +121,7 @@ pub(super) fn content_aware_scale(s: &mut Session, p: &Value) -> Result<Value> {
         true,
         move |ctx| {
             ctx.progress(0.0, label);
-            let surf = doc.layer(id).and_then(|l| l.surface()).ok_or(EngineError::NoLayer(id))?;
+            let surf = doc.layer(id).and_then(|l| l.source_surface()).ok_or(EngineError::NoLayer(id))?;
             let img = surf.read_region(region);
             let protect: Option<Vec<f32>> =
                 protect_mask.map(|m| (0..w * h).map(|i| m.sample_channel(region.x0 + (i % w) as i32, region.y0 + (i / w) as i32, 0)).collect());
@@ -182,7 +182,7 @@ impl ContentAwareScalePreview {
     /// surface with its corner at the origin. Checks `ctx` for cancellation before every seam.
     pub fn run(&self, ctx: &crate::jobs::JobCtx) -> Result<Surface> {
         let CasPlan { doc, layer, region, dst: _, amount, protect, skin_tones } = &self.plan;
-        let surf = doc.layer(*layer).and_then(|l| l.surface()).ok_or(EngineError::NoLayer(*layer))?;
+        let surf = doc.layer(*layer).and_then(|l| l.source_surface()).ok_or(EngineError::NoLayer(*layer))?;
         let fmt = surf.format();
         let n = fmt.channels();
         let (w, h) = (region.width(), region.height());

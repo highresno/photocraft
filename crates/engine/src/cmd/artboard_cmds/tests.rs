@@ -63,12 +63,12 @@ fn from_layers_and_group_then_compose_clips() {
         s.execute("layer.artboard.set", json!({"x": 50, "y": 20})).unwrap();
         let a = doc(&s).layer(gid).unwrap().artboard().unwrap().clone();
         assert_eq!(a.rect, Rect::from_xywh(50, 20, 40, 40));
-        let surf = doc(&s).layer(red).unwrap().surface().unwrap();
+        let surf = doc(&s).layer(red).unwrap().source_surface().unwrap();
         assert_eq!(surf.content_bounds(), Rect::new(50, 20, 70, 40));
         // layer.translate on the board does the same.
         s.execute("layer.translate", json!({"layer": gid.0, "dx": -5, "dy": 0})).unwrap();
         assert_eq!(doc(&s).layer(gid).unwrap().artboard().unwrap().rect.x0, 45);
-        assert_eq!(doc(&s).layer(red).unwrap().surface().unwrap().content_bounds().x0, 45);
+        assert_eq!(doc(&s).layer(red).unwrap().source_surface().unwrap().content_bounds().x0, 45);
         // Background and name.
         s.execute("layer.artboard.set", json!({"background": "custom", "color": "#00ff00", "name": "Green"})).unwrap();
         let l = doc(&s).layer(gid).unwrap();
@@ -333,7 +333,7 @@ fn artboards_at_ordinary_coordinates_still_place_and_edit() {
     .unwrap();
     let r = s.execute("layer.artboard.set", json!({"layer": first, "x": 200})).unwrap();
     assert_eq!(r["rect"], json!([200, 0, 50, 50]));
-    assert_eq!(doc(&s).layer(red).unwrap().surface().unwrap().content_bounds(), Rect::new(210, 10, 220, 20));
+    assert_eq!(doc(&s).layer(red).unwrap().source_surface().unwrap().content_bounds(), Rect::new(210, 10, 220, 20));
     let r = s.execute("layer.artboard.set", json!({"layer": first, "width": 70, "height": 40})).unwrap();
     assert_eq!(r["rect"], json!([200, 0, 70, 40]));
 }
@@ -401,7 +401,7 @@ fn red_at(s: &Session, x: i32, y: i32) -> bool {
 }
 
 fn content(s: &Session, id: LayerId) -> Rect {
-    doc(s).layer(id).unwrap().surface().unwrap().content_bounds()
+    doc(s).layer(id).unwrap().source_surface().unwrap().content_bounds()
 }
 
 /// Board "A" at (10, 10, 50, 50) holding a red square at (10..30)², and an empty board "B" at
@@ -1130,7 +1130,7 @@ fn a_clipping_group_with_a_locked_layer_stays_whole() {
 
 /// Where `id`'s pixels are. Its own name: main's tests (#10489) already have a `content`.
 fn pixel_bounds(s: &Session, id: LayerId) -> Rect {
-    doc(s).layer(id).unwrap().surface().unwrap().content_bounds()
+    doc(s).layer(id).unwrap().source_surface().unwrap().content_bounds()
 }
 
 /// The board a dragged layer joins is the one under the true middle of its bounds (#10512

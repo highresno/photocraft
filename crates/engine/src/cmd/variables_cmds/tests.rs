@@ -277,7 +277,7 @@ fn csv_multiline_values_apply_persist_and_export_as_two_data_sets() {
             })
             .collect();
         assert!(images.iter().all(|image| image.size == doc(&reopened).size));
-        assert_ne!(images[0].layers[0].surface(), images[1].layers[0].surface(), "the exported rows have different content");
+        assert_ne!(images[0].layers[0].source_surface(), images[1].layers[0].source_surface(), "the exported rows have different content");
         assert_eq!(*doc(&reopened), before_export, "export keeps the live document unchanged");
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -317,7 +317,7 @@ fn csv_import_preserves_unicode_pixel_paths() {
     let rows = s.execute("variables.list", json!({})).unwrap();
     assert_eq!(rows["dataSets"][0]["values"][0]["value"], png);
     s.execute("image.applyDataSet", json!({"name": "синий"})).unwrap();
-    let pixel = doc(&s).layer(photo).unwrap().surface().unwrap().pixel(32, 24);
+    let pixel = doc(&s).layer(photo).unwrap().source_surface().unwrap().pixel(32, 24);
     assert_eq!(pixel, vec![0.0, 0.0, 1.0, 1.0]);
     std::fs::remove_dir_all(dir).unwrap();
 }

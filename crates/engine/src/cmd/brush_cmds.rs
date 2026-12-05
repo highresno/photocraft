@@ -1071,7 +1071,7 @@ fn define_from_selection(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let sel = d.doc.selection.as_ref().ok_or_else(|| bad(cmd, "no selection"))?;
     let id = d.active_layer.ok_or(EngineError::Other("no active layer".into()))?;
-    let surf = d.doc.layer(id).and_then(|l| l.surface()).ok_or_else(|| bad(cmd, "not a pixel layer"))?;
+    let surf = d.doc.layer(id).and_then(|l| l.source_surface()).ok_or_else(|| bad(cmd, "not a pixel layer"))?;
     let area = sel.content_bounds().intersect(&d.doc.bounds());
     if area.is_empty() {
         return Err(bad(cmd, "the selection is empty"));

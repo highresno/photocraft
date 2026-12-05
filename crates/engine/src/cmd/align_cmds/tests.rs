@@ -48,10 +48,10 @@ fn auto_align_repositions_at_all_depths() {
         assert!(s.is_enabled("edit.autoAlignLayers"));
         let r = s.execute("edit.autoAlignLayers", json!({"projection": "reposition"})).unwrap();
         assert_eq!(r["reference"], a.0);
-        let bb = s.active().unwrap().doc.layer(b).unwrap().surface().unwrap().content_bounds();
+        let bb = s.active().unwrap().doc.layer(b).unwrap().source_surface().unwrap().content_bounds();
         assert!((bb.x0 - 20).abs() <= 1 && (bb.y0 - 20).abs() <= 1, "depth {depth}: {bb:?} {r}");
         s.undo();
-        let bb = s.active().unwrap().doc.layer(b).unwrap().surface().unwrap().content_bounds();
+        let bb = s.active().unwrap().doc.layer(b).unwrap().source_surface().unwrap().content_bounds();
         assert_eq!((bb.x0, bb.y0), (31, 13));
     }
 }
@@ -88,9 +88,9 @@ fn auto_align_keeps_a_locked_layer_as_the_reference() {
         let r = s.execute("edit.autoAlignLayers", json!({"projection": "reposition"})).unwrap();
         assert_eq!(r["reference"], b.0, "{lock}: {r}");
         let doc = &s.active().unwrap().doc;
-        let bb = doc.layer(b).unwrap().surface().unwrap().content_bounds();
+        let bb = doc.layer(b).unwrap().source_surface().unwrap().content_bounds();
         assert_eq!((bb.x0, bb.y0), (31, 13), "{lock}: the locked layer stays put");
-        let ab = doc.layer(a).unwrap().surface().unwrap().content_bounds();
+        let ab = doc.layer(a).unwrap().source_surface().unwrap().content_bounds();
         assert!((ab.x0 - 31).abs() <= 1 && (ab.y0 - 13).abs() <= 1, "{lock}: {ab:?} {r}");
         // An explicit reference that would move the locked layer is refused.
         s.undo();
@@ -102,7 +102,7 @@ fn auto_align_keeps_a_locked_layer_as_the_reference() {
         })
         .unwrap();
         assert!(s.execute("edit.autoAlignLayers", json!({"projection": "reposition"})).is_err());
-        let bb = s.active().unwrap().doc.layer(a).unwrap().surface().unwrap().content_bounds();
+        let bb = s.active().unwrap().doc.layer(a).unwrap().source_surface().unwrap().content_bounds();
         assert_eq!((bb.x0, bb.y0), (20, 20));
     }
 }
@@ -146,7 +146,7 @@ fn auto_align_moves_the_background_as_a_normal_layer() {
     assert_eq!(r["reference"], bg.0, "{r}");
     let doc = &s.active().unwrap().doc;
     assert!(doc.is_background(bg));
-    let bb = doc.layer(b).unwrap().surface().unwrap().content_bounds();
+    let bb = doc.layer(b).unwrap().source_surface().unwrap().content_bounds();
     assert!((bb.x0 - 20).abs() <= 1 && (bb.y0 - 20).abs() <= 1, "{bb:?} {r}");
 }
 
@@ -208,7 +208,7 @@ fn auto_blend_panorama_masks_and_seamless_layer() {
         assert_eq!((ml.value(10, 30), mr.value(10, 30)), (1.0, 0.0), "depth {depth}");
         assert_eq!((ml.value(190, 30), mr.value(190, 30)), (0.0, 1.0));
         let blended = LayerId(r["blended"].as_u64().unwrap());
-        let px = doc.layer(blended).unwrap().surface().unwrap().pixel(5, 30);
+        let px = doc.layer(blended).unwrap().source_surface().unwrap().pixel(5, 30);
         assert!((px[2] - 0.8).abs() < 0.02, "{px:?}");
         s.undo();
         assert!(s.active().unwrap().doc.layer(left).unwrap().mask.is_none());
@@ -255,7 +255,7 @@ fn auto_blend_panorama_seamless_matches_exposure() {
     select(&mut s, &ids);
     let r = s.execute("edit.autoBlendLayers", json!({"method": "panorama"})).unwrap();
     let doc = &s.active().unwrap().doc;
-    let blended = doc.layer(LayerId(r["blended"].as_u64().unwrap())).unwrap().surface().unwrap();
+    let blended = doc.layer(LayerId(r["blended"].as_u64().unwrap())).unwrap().source_surface().unwrap();
     let (a, b) = (blended.pixel(10, 30), blended.pixel(190, 30));
     // 0.5 vs 0.55 without gain compensation.
     assert!((a[2] - b[2]).abs() < 0.015, "{a:?} {b:?}");
@@ -320,7 +320,7 @@ fn auto_blend_panorama_masks_past_the_canvas() {
     let mr = doc.layer(right).unwrap().mask.as_ref().unwrap();
     assert_eq!((ml.value(10, 30), mr.value(10, 30)), (1.0, 0.0));
     assert_eq!((ml.value(300, 30), mr.value(300, 30)), (0.0, 1.0), "off the canvas");
-    let blended = doc.layer(LayerId(r["blended"].as_u64().unwrap())).unwrap().surface().unwrap();
+    let blended = doc.layer(LayerId(r["blended"].as_u64().unwrap())).unwrap().source_surface().unwrap();
     assert_eq!(blended.pixel(300, 30)[3], 1.0, "the merged layer covers the off-canvas part");
 }
 
@@ -349,7 +349,7 @@ fn auto_blend_sparse_huge_bounds_keep_to_the_canvas() {
     select(&mut s, &[a, b]);
     let r = s.execute("edit.autoBlendLayers", json!({"method": "panorama"})).unwrap();
     let doc = &s.active().unwrap().doc;
-    let bb = doc.layer(LayerId(r["blended"].as_u64().unwrap())).unwrap().surface().unwrap().content_bounds();
+    let bb = doc.layer(LayerId(r["blended"].as_u64().unwrap())).unwrap().source_surface().unwrap().content_bounds();
     assert!(bb.x1 <= 200 && bb.y1 <= 200, "{bb:?}");
 }
 
@@ -448,7 +448,7 @@ fn auto_align_registers_a_smooth_bracket_by_intensity() {
             assert!((m[2] + 4.0).abs() < 0.25 && (m[5] + 3.0).abs() < 0.25, "depth {depth} {model}: {r}");
             // B now shows A's picture.
             let doc = &s.active().unwrap().doc;
-            let (pa, pb) = (doc.layer(a).unwrap().surface().unwrap().pixel(90, 70), doc.layer(b).unwrap().surface().unwrap().pixel(90, 70));
+            let (pa, pb) = (doc.layer(a).unwrap().source_surface().unwrap().pixel(90, 70), doc.layer(b).unwrap().source_surface().unwrap().pixel(90, 70));
             assert!((pa[0] - pb[0]).abs() < 0.02, "depth {depth} {model}: {pa:?} vs {pb:?}");
             s.undo();
         }
@@ -520,7 +520,7 @@ fn auto_blend_stack_fuses_the_sharp_halves() {
         for halo in [0.0, 2.0] {
             let r = s.execute("edit.autoBlendLayers", json!({"method": "stack", "haloControl": halo})).unwrap();
             let doc = &s.active().unwrap().doc;
-            let blended = doc.layer(LayerId(r["blended"].as_u64().unwrap())).unwrap().surface().unwrap();
+            let blended = doc.layer(LayerId(r["blended"].as_u64().unwrap())).unwrap().source_surface().unwrap();
             for (x, y) in [(10, 20), (20, 40), (76, 20), (85, 40)] {
                 let px = blended.pixel(x, y);
                 assert!((px[0] - checker(x, y)).abs() < 0.08, "depth {depth} halo {halo} ({x},{y}): {px:?}");
@@ -574,7 +574,7 @@ fn auto_blend_stack_depth_map() {
             let doc = &s.active().unwrap().doc;
             let d = doc.layer(LayerId(r["depth"].as_u64().unwrap())).unwrap();
             assert!(!d.visible && d.name.starts_with("Depth"), "depth {depth}: {} visible {} {r}", d.name, d.visible);
-            let surf = d.surface().unwrap();
+            let surf = d.source_surface().unwrap();
             for (x, want) in [(8, 0.0), (48, 0.5), (88, 1.0)] {
                 let px = surf.pixel(x, 24);
                 assert!((px[0] - want).abs() < 0.2 && (px[3] - 1.0).abs() < 1e-3, "depth {depth} seamless {seamless} x {x}: {px:?}");

@@ -42,7 +42,7 @@ fn pixel_layer(d: &DocState) -> Option<LayerId> {
     if d.doc.mode == ColorMode::Rgb {
         return None;
     }
-    d.active_layer.filter(|id| d.doc.layer(*id).is_some_and(|l| l.surface().is_some()))
+    d.active_layer.filter(|id| d.doc.layer(*id).is_some_and(|l| l.source_surface().is_some()))
 }
 
 impl EdgeSource {
@@ -85,7 +85,7 @@ impl EdgeSource {
 
 /// Straight RGBA8 pixels of `r` from the layer, or the visible composite without one.
 fn read(doc: &Document, layer: Option<LayerId>, r: Rect) -> Vec<[u8; 4]> {
-    match layer.and_then(|id| doc.layer(id)).and_then(|l| l.surface()) {
+    match layer.and_then(|id| doc.layer(id)).and_then(|l| l.source_surface()) {
         Some(surface) => sel::rgba8_image(surface, r),
         None => {
             let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;

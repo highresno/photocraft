@@ -178,7 +178,7 @@ fn has_pixels(s: &Session) -> std::result::Result<(), String> {
 /// Copy only reads: any layer that shows pixels will do, so a smart object, type or shape layer
 /// copies what it shows (Photoshop).
 fn has_layer_pixels(s: &Session) -> std::result::Result<(), String> {
-    active_layer(s)?.surface().map(|_| ()).ok_or_else(|| "the active layer has no pixels".into())
+    active_layer(s)?.source_surface().map(|_| ()).ok_or_else(|| "the active layer has no pixels".into())
 }
 
 /// Copy: a targeted alpha channel (#2307), a layer with pixels, or one taken whole (a group with

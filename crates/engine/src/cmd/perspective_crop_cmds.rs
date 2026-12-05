@@ -311,7 +311,7 @@ mod tests {
             assert_eq!((r["width"].as_u64(), r["height"].as_u64()), (Some(100), Some(80)));
             let doc = &s.active().unwrap().doc;
             assert_eq!((doc.size.width, doc.size.height), (100, 80));
-            let surf = doc.layers[0].surface().unwrap();
+            let surf = doc.layers[0].source_surface().unwrap();
             let (fmt, n) = (surf.format(), surf.channels());
             let out = surf.read_region(Rect::from_xywh(0, 0, 100, 80));
             for y in (2..78).step_by(5) {
@@ -343,7 +343,7 @@ mod tests {
         for (p, old) in st.color_samplers.iter().zip([[70.0, 60.0], [120.0, 40.0]]) {
             let (u, v) = to_out.apply(old[0] + 0.5, old[1] + 0.5);
             assert!((p[0] + 0.5 - u).abs() < 1e-6 && (p[1] + 0.5 - v).abs() < 1e-6, "{old:?} -> {p:?}, want ({u:.2}, {v:.2})");
-            let px = st.doc.layers[0].surface().unwrap().rgba(p[0].round() as i32, p[1].round() as i32);
+            let px = st.doc.layers[0].source_surface().unwrap().rgba(p[0].round() as i32, p[1].round() as i32);
             assert!((f64::from(px[0]) * w - u).abs() < 1.5 && (f64::from(px[1]) * h - v).abs() < 1.5, "{old:?} reads {px:?}");
         }
         assert_eq!(s.take_samplers_removed(), 1);
@@ -357,7 +357,7 @@ mod tests {
         let mut s = skewed_ramp(SampleType::U8, &q, 100.0, 80.0);
         s.execute("tools.setColors", json!({"background": "#00ff0080"})).unwrap();
         s.execute(CMD, json!({"corners": q, "width": 100, "height": 80})).unwrap();
-        let corner = s.active().unwrap().doc.layers[0].surface().unwrap().rgba(0, 0);
+        let corner = s.active().unwrap().doc.layers[0].source_surface().unwrap().rgba(0, 0);
         assert_eq!(corner, [0.0, 1.0, 0.0, 1.0]);
     }
 
@@ -370,7 +370,7 @@ mod tests {
         let mut s = Session::new();
         s.add_document(doc, None);
         s.execute(CMD, json!({"corners": [[40, 70], [60, 70], [90, 95], [10, 95]], "width": 50, "height": 39})).unwrap();
-        let px = s.active().unwrap().doc.layers[0].surface().unwrap().rgba(25, 20);
+        let px = s.active().unwrap().doc.layers[0].source_surface().unwrap().rgba(25, 20);
         assert_eq!(px, [1.0, 0.0, 0.0, 1.0]);
     }
 

@@ -309,7 +309,7 @@ mod tests {
 
     fn rgba(s: &Session, x: i32, y: i32) -> [f32; 4] {
         let d = s.active().unwrap();
-        d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().rgba(x, y)
+        d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(x, y)
     }
 
     fn paint_layer(s: &mut Session, f: impl Fn(i32, i32) -> [f32; 4]) {
@@ -454,7 +454,7 @@ mod tests {
         .unwrap();
         let raw = |s: &Session, x: i32, y: i32| {
             let d = s.active().unwrap();
-            let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap();
+            let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap();
             surf.read_region(Rect::new(x, y, x + 1, y + 1))
         };
         let probes = [(32, 26), (32, 18), (2, 2), (50, 40)];

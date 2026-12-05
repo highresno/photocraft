@@ -40,7 +40,7 @@ pub fn estimate_export_bytes(doc: &Document, name_or_ext: &str) -> u64 {
     let mut seen = HashSet::new();
     let mut total = 0u64;
     for (_, _, layer) in doc.walk() {
-        let tiles = layer.surface().map_or(0, |s| s.tile_count()) + layer.mask.as_ref().map_or(0, |m| m.surface.tile_count());
+        let tiles = layer.source_surface().map_or(0, |s| s.tile_count()) + layer.mask.as_ref().map_or(0, |m| m.surface.tile_count());
         total = total.saturating_add((tiles as u64).saturating_mul(tile_bytes));
         if let LayerContent::Smart(so) = &layer.content
             && let SmartSource::Embedded { bytes, .. } = &so.source

@@ -68,7 +68,7 @@ fn ramp(brush: Value) -> (Vec<f32>, photocraft_geom::Rect) {
     s.execute("paint.stroke", json!({"points": [[20.0, 20.0, 0.3], [40.0, 20.0, 0.65], [60.0, 20.0, 1.0]], "size": 24.0, "color": "#ff0000", "brush": brush}))
         .unwrap();
     let st = s.active().unwrap();
-    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
     (surf.read_region(st.doc.bounds()), surf.content_bounds())
 }
 

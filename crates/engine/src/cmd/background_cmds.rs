@@ -131,7 +131,7 @@ mod tests {
     }
 
     fn pixel(s: &Session, x: i32, y: i32) -> Vec<f32> {
-        doc(s).layers[0].surface().unwrap().read_region(Rect::new(x, y, x + 1, y + 1))
+        doc(s).layers[0].source_surface().unwrap().read_region(Rect::new(x, y, x + 1, y + 1))
     }
 
     /// A Background (the white one `file.new` makes) with A and B above it.

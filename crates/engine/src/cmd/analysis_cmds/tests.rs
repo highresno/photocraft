@@ -365,7 +365,7 @@ fn place_scale_marker_builds_one_group_in_one_step() {
     let kids = g.children().unwrap();
     assert_eq!(kids.len(), 2, "bar + text");
     let bar = kids.iter().find(|l| l.name == "Scale Bar").unwrap();
-    let b = bar.surface().unwrap().content_bounds();
+    let b = bar.source_surface().unwrap().content_bounds();
     assert_eq!(b.width(), 50);
     assert!(b.y1 < 300);
     // Without text, white, on top.
@@ -434,7 +434,7 @@ fn place_scale_marker_on_a_short_document_errors_without_panicking() {
         assert_eq!(s.active().unwrap().history.past_len(), 1);
         let doc = d(&s);
         let bar = doc.layers.last().unwrap().children().unwrap().iter().find(|l| l.name == "Scale Bar").unwrap();
-        assert_eq!(f64::from(bar.surface().unwrap().content_bounds().width()), r["pixels"].as_f64().unwrap(), "{w}x{h}");
+        assert_eq!(f64::from(bar.source_surface().unwrap().content_bounds().width()), r["pixels"].as_f64().unwrap(), "{w}x{h}");
     }
 }
 

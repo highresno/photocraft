@@ -2,7 +2,7 @@ use super::*;
 use serde_json::json;
 
 fn pixel(s: &Session, layer: usize, x: i32, y: i32) -> Vec<f32> {
-    s.active().unwrap().doc.layers[layer].surface().unwrap().pixel(x, y)
+    s.active().unwrap().doc.layers[layer].source_surface().unwrap().pixel(x, y)
 }
 
 /// CopyCat's shape: Edit Contents, change the contents, Save. The Save step has no file to
@@ -551,7 +551,7 @@ fn record_command_that_runs_commands_replays_it_once() {
         let replayed = s.active().unwrap().doc.clone();
         assert_eq!(replayed.size, direct.size, "depth {depth}: rotated and cropped once");
         let r = photocraft_geom::Rect::new(0, 0, direct.size.width as i32, direct.size.height as i32);
-        let px = |d: &photocraft_doc::Document| d.layers[0].surface().unwrap().read_region(r);
+        let px = |d: &photocraft_doc::Document| d.layers[0].source_surface().unwrap().read_region(r);
         assert_eq!(px(&replayed), px(&direct), "depth {depth}: same pixels as the direct run");
     }
 }

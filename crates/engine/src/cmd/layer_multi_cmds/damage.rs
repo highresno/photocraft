@@ -52,6 +52,11 @@ fn surfaces_equal(a: &photocraft_raster::Surface, b: &photocraft_raster::Surface
     surface_damage(a, b) == Some(Rect::EMPTY)
 }
 
+/// fork: [`surfaces_equal`] for live filters (`fx_layer_cmds`, UPSTREAM.md › Live Effects).
+pub(crate) fn surfaces_same(a: &photocraft_raster::Surface, b: &photocraft_raster::Surface) -> bool {
+    surfaces_equal(a, b)
+}
+
 /// How [`layer_pixels_cmp`] compares a pair of surfaces a layer draws from, given the feather (in
 /// pixels) the compositor blurs it by: `true` when the pair counts as equal for the caller.
 type SurfaceCmp<'f> = &'f mut dyn FnMut(&photocraft_raster::Surface, &photocraft_raster::Surface, f32) -> bool;
@@ -824,7 +829,7 @@ pub(crate) fn small_change_pct(a: &Document, b: &Document) -> Option<u64> {
 pub fn layer_bounds(l: &Layer) -> Option<Rect> {
     let r = match &l.content {
         LayerContent::Group(g) => g.children.iter().filter_map(layer_bounds).fold(Rect::EMPTY, |a, b| a.union(&b)),
-        _ => l.surface().map(|s| s.content_bounds()).unwrap_or(Rect::EMPTY),
+        _ => l.source_surface().map(|s| s.content_bounds()).unwrap_or(Rect::EMPTY),
     };
     (!r.is_empty()).then_some(r)
 }
@@ -839,7 +844,7 @@ pub(crate) fn align_bounds(l: &Layer, canvas: Rect, sample: SampleType) -> Optio
     let r = match &l.content {
         LayerContent::Group(g) => g.children.iter().filter_map(|c| align_bounds(c, canvas, sample)).fold(Rect::EMPTY, |a, b| a.union(&b)),
         LayerContent::Shape(sh) => shape_pixel_bounds(sh, canvas, sample).unwrap_or_else(|| {
-            let cached = l.surface().map(|s| s.content_bounds()).unwrap_or(Rect::EMPTY);
+            let cached = l.source_surface().map(|s| s.content_bounds()).unwrap_or(Rect::EMPTY);
             // A fill that shows everywhere covers the canvas, rendered yet or not.
             if cached.is_empty() && unbounded_fill(sh) { canvas } else { cached }
         }),

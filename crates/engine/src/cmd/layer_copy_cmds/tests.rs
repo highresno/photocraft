@@ -40,7 +40,7 @@ fn selection_only_copy_preserves_source_and_soft_coverage_across_documents() {
         let id = copied(&r);
         assert_eq!(bounds(&s, 1, id), Rect::new(17, 13, 20, 17));
         assert_eq!(*doc(&s, 0), before);
-        let pixel = doc(&s, 1).layer(id).unwrap().surface().unwrap().rgba(17, 13);
+        let pixel = doc(&s, 1).layer(id).unwrap().source_surface().unwrap().rgba(17, 13);
         assert!((doc(&s, 1).layer(id).unwrap().opacity - 0.4).abs() < 1e-6);
         assert_eq!(&pixel[..3], &[1.0, 0.0, 0.0]);
         assert!((pixel[3] - 0.5).abs() <= 1.0 / 255.0, "soft selection coverage survives depth conversion");
@@ -94,7 +94,7 @@ fn copies_the_selected_layers_above_the_destinations_active_layer_in_one_step() 
     assert_eq!(d.layers[1].name, "paint");
     assert_eq!(s.active().unwrap().active_layer, Some(id));
     assert_eq!(bounds(&s, 1, id), Rect::new(4, 6, 14, 16), "same canvas position by default");
-    assert_eq!(d.layers[1].surface().unwrap().read_region(Rect::new(5, 7, 6, 8)), vec![1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(d.layers[1].source_surface().unwrap().read_region(Rect::new(5, 7, 6, 8)), vec![1.0, 0.0, 0.0, 1.0]);
     assert_eq!(*doc(&s, 0), source_before, "the source is untouched");
     // One history step in the destination.
     assert!(s.undo());
@@ -111,7 +111,7 @@ fn converts_to_the_destinations_depth_and_colour_mode() {
         s.set_active(0);
         let r = s.execute("layer.copyToDocument", json!({"document": 1})).unwrap();
         let id = copied(&r);
-        let surf = doc(&s, 1).layer(id).unwrap().surface().unwrap();
+        let surf = doc(&s, 1).layer(id).unwrap().source_surface().unwrap();
         assert_eq!(surf.format(), PixelFormat::new(ColorMode::Grayscale, SampleType::U16, true), "from {depth}-bit RGB");
         let px = surf.read_region(Rect::new(5, 7, 6, 8));
         assert!(px[0] > 0.1 && px[0] < 0.9 && px[1] == 1.0, "red as a mid grey, opaque: {px:?}");
@@ -298,8 +298,8 @@ fn duplicate_to_a_new_document_keeps_size_pixels_and_place_at_every_depth() {
         assert_eq!(dst.layers[0].name, "paint");
         assert_eq!(bounds(&s, 1, id), Rect::new(4, 6, 14, 16), "same canvas position");
         assert_eq!(
-            dst.layers[0].surface().unwrap().read_region(Rect::new(4, 6, 14, 16)),
-            src.layer(paint).unwrap().surface().unwrap().read_region(Rect::new(4, 6, 14, 16)),
+            dst.layers[0].source_surface().unwrap().read_region(Rect::new(4, 6, 14, 16)),
+            src.layer(paint).unwrap().source_surface().unwrap().read_region(Rect::new(4, 6, 14, 16)),
             "depth {depth}: identical pixels"
         );
         assert_eq!(s.active().unwrap().selected_layers(), vec![id]);
@@ -427,7 +427,7 @@ fn text(s: &Session, i: usize, id: LayerId) -> &photocraft_doc::TextLayer {
 
 /// Bounds and summed alpha of a layer's rendered pixels.
 fn ink(s: &Session, i: usize, id: LayerId) -> (Rect, f64) {
-    let surf = doc(s, i).layer(id).unwrap().surface().unwrap();
+    let surf = doc(s, i).layer(id).unwrap().source_surface().unwrap();
     let b = surf.content_bounds();
     let a = surf.read_region(b).chunks(surf.channels()).map(|px| f64::from(*px.last().unwrap())).sum();
     (b, a)

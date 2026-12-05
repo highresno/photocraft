@@ -253,6 +253,8 @@ pub(crate) fn has_filterable_layer(s: &Session) -> std::result::Result<(), Strin
     match &l.content {
         LayerContent::Raster(_) => Ok(()),
         LayerContent::Smart(sm) if sm.cache.is_some() => Ok(()),
+        // fork: filters on type and shape layers are live filters (UPSTREAM.md › Live Effects).
+        LayerContent::Text(_) | LayerContent::Shape(_) => Ok(()),
         other => Err(format!("filters need a pixel layer (active layer is {} {} layer)", other.article(), other.kind_name())),
     }
 }
@@ -263,7 +265,7 @@ fn edits_transparency(filter: &FilterParams, layer: &Layer) -> bool {
         && (!matches!(
             filter,
             FilterParams::ChannelNoise(_) | FilterParams::Convolution(_) | FilterParams::Percentile(_) | FilterParams::FillHoles { alpha_only: false, .. }
-        ) || layer.surface().is_none_or(|surface| surface.format().alpha))
+        ) || layer.source_surface().is_none_or(|surface| surface.format().alpha))
 }
 
 pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> {
@@ -333,6 +335,30 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
             }
             let mut fp = fp.clone();
             crate::filters_ext::resolve_in_layer(&mut fp, l, bounds);
+            // fork: on a pixel, type or shape layer a filter is live: kept as a live filter on the
+            // layer and re-run from its own pixels, so its settings can change at any time; params
+            // `"destructive": true` apply it to the pixels instead (UPSTREAM.md › Live Effects).
+            let live = crate::fx_layer_cmds::takes_live_filters(l) && colors.is_none() && p.get("destructive").and_then(Value::as_bool) != Some(true);
+            if live {
+                if matches!(fp, FilterParams::LensBlur { depth: algo::DepthSource::Channel, .. }) {
+                    return Err(EngineError::Other("Lens Blur can't read an alpha channel as depth in a live filter: choose Apply to Pixels first".into()));
+                }
+                let params = match &fp {
+                    FilterParams::Displace { map: Some(map), .. }
+                        if photocraft_io::smart_map::displace_embedded_map(&params).is_none() && crate::filters_ext::map_path(&params).is_none() =>
+                    {
+                        photocraft_io::smart_map::displace_embed_map(&params, map)
+                            .ok_or_else(|| EngineError::Other("Displace: the displacement map is too large to keep in a live filter".into()))?
+                    }
+                    _ => params.clone(),
+                };
+                let mut params = params;
+                if let Some(o) = params.as_object_mut() {
+                    o.remove("destructive");
+                }
+                let sf = SmartFilter { command: id.clone(), params, blend: photocraft_color::BlendMode::Normal, opacity: 1.0, visible: true };
+                return crate::fx_layer_cmds::add_live_filter_in(doc, layer, sf, selection.as_ref(), ctx).map(|()| fp);
+            }
             let surf = match &mut l.content {
                 LayerContent::Raster(surf) => surf,
                 LayerContent::Smart(_) => {

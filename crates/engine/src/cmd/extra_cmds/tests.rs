@@ -61,7 +61,7 @@ fn equalize_average_and_clouds_edit_the_targeted_channel() {
                         "alpha" => d.channels[0].surface.read_region(full),
                         _ => layer.mask.as_ref().unwrap().surface.read_region(full),
                     };
-                    (layer.surface().unwrap().read_region(full), t)
+                    (layer.source_surface().unwrap().read_region(full), t)
                 };
                 let ((layer0, target0), past) = (read(&s), s.active().unwrap().history.past_len());
                 s.execute(cmd, p).unwrap();
@@ -95,7 +95,7 @@ fn active(s: &Session) -> &Layer {
 }
 
 fn pixel(s: &Session, x: i32, y: i32) -> Vec<f32> {
-    active(s).surface().unwrap().pixel(x, y)
+    active(s).source_surface().unwrap().pixel(x, y)
 }
 
 fn paint_square(s: &mut Session, r: Rect, c: [f32; 4]) {
@@ -406,19 +406,19 @@ fn transform_presets_are_exact() {
     paint_square(&mut s, Rect::new(10, 10, 20, 14), [1.0, 0.0, 0.0, 1.0]);
     paint_square(&mut s, Rect::new(10, 10, 11, 11), [0.0, 1.0, 0.0, 1.0]);
     s.execute("edit.transform.flipHorizontal", json!({})).unwrap();
-    assert_eq!(active(&s).surface().unwrap().content_bounds(), Rect::new(10, 10, 20, 14));
+    assert_eq!(active(&s).source_surface().unwrap().content_bounds(), Rect::new(10, 10, 20, 14));
     assert_eq!(pixel(&s, 19, 10), vec![0.0, 1.0, 0.0, 1.0]);
     s.execute("edit.transform.flipVertical", json!({})).unwrap();
     assert_eq!(pixel(&s, 19, 13), vec![0.0, 1.0, 0.0, 1.0]);
     s.execute("edit.transform.rotate180", json!({})).unwrap();
     assert_eq!(pixel(&s, 10, 10), vec![0.0, 1.0, 0.0, 1.0]);
     s.execute("edit.transform.rotate90Cw", json!({})).unwrap();
-    let b = active(&s).surface().unwrap().content_bounds();
+    let b = active(&s).source_surface().unwrap().content_bounds();
     assert_eq!((b.width(), b.height()), (4, 10));
     // Top-left corner goes to the top-right after a clockwise turn.
     assert_eq!(pixel(&s, b.x1 - 1, b.y0), vec![0.0, 1.0, 0.0, 1.0]);
     s.execute("edit.transform.rotate90Ccw", json!({})).unwrap();
-    assert_eq!(active(&s).surface().unwrap().content_bounds(), Rect::new(10, 10, 20, 14));
+    assert_eq!(active(&s).source_surface().unwrap().content_bounds(), Rect::new(10, 10, 20, 14));
     assert_eq!(pixel(&s, 10, 10), vec![0.0, 1.0, 0.0, 1.0]);
 }
 
@@ -435,23 +435,23 @@ fn transform_presets_turn_about_the_selection() {
     s.execute("select.all", json!({})).unwrap();
     let past = s.active().unwrap().history.past_len();
     s.execute("edit.transform.flipHorizontal", json!({})).unwrap();
-    assert_eq!(active(&s).surface().unwrap().content_bounds(), Rect::new(20, 10, 30, 14));
+    assert_eq!(active(&s).source_surface().unwrap().content_bounds(), Rect::new(20, 10, 30, 14));
     assert_eq!(pixel(&s, 29, 10), green);
     assert_eq!(s.active().unwrap().history.past_len(), past + 1, "one undo step");
     s.execute("edit.transform.flipVertical", json!({})).unwrap();
-    assert_eq!(active(&s).surface().unwrap().content_bounds(), Rect::new(20, 16, 30, 20));
+    assert_eq!(active(&s).source_surface().unwrap().content_bounds(), Rect::new(20, 16, 30, 20));
     assert_eq!(pixel(&s, 29, 19), green);
     s.execute("edit.transform.rotate180", json!({})).unwrap();
-    assert_eq!(active(&s).surface().unwrap().content_bounds(), Rect::new(10, 10, 20, 14));
+    assert_eq!(active(&s).source_surface().unwrap().content_bounds(), Rect::new(10, 10, 20, 14));
     assert_eq!(pixel(&s, 10, 10), green);
     // A marquee (0, 0)–(24, 30) holding the whole square: across x = 12.
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 24, "height": 30})).unwrap();
     s.execute("edit.transform.flipHorizontal", json!({})).unwrap();
-    assert_eq!(active(&s).surface().unwrap().content_bounds(), Rect::new(4, 10, 14, 14));
+    assert_eq!(active(&s).source_surface().unwrap().content_bounds(), Rect::new(4, 10, 14, 14));
     assert_eq!(pixel(&s, 13, 10), green);
     // Undo puts it back where it was.
     s.undo();
-    assert_eq!(active(&s).surface().unwrap().content_bounds(), Rect::new(10, 10, 20, 14));
+    assert_eq!(active(&s).source_surface().unwrap().content_bounds(), Rect::new(10, 10, 20, 14));
     // A targeted alpha channel turns about the selection's bounds too.
     s.execute("channel.new", json!({})).unwrap();
     s.edit("paint channel", |doc, _| {
@@ -516,7 +516,7 @@ fn transform_presets_flip_a_targeted_vector_mask_about_its_control_bounds() {
         assert_eq!(xy(k[1].anchor), (12.0, 30.0));
         assert_eq!(xy(k[1].in_ctrl), (14.0, 28.0));
         assert_eq!(xy(k[1].out_ctrl), (8.0, 34.0));
-        assert!(s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().content_bounds().is_empty(), "the empty pixel layer stays empty");
+        assert!(s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().content_bounds().is_empty(), "the empty pixel layer stays empty");
         // Undo restores the path exactly, redo puts the flip back.
         s.undo();
         assert_eq!(mask_path(&s, id), before, "undo");
@@ -667,9 +667,9 @@ fn a_targeted_vector_mask_flip_leaves_layer_pixels_alone() {
         Ok(())
     })
     .unwrap();
-    let before = active(&s).surface().unwrap().read_region(Rect::new(0, 0, 40, 30));
+    let before = active(&s).source_surface().unwrap().read_region(Rect::new(0, 0, 40, 30));
     s.execute("edit.transform.flipHorizontal", json!({"target": "vectorMask"})).unwrap();
-    let after = active(&s).surface().unwrap().read_region(Rect::new(0, 0, 40, 30));
+    let after = active(&s).source_surface().unwrap().read_region(Rect::new(0, 0, 40, 30));
     assert_eq!(after, before, "the pixels are untouched");
     assert_eq!(pixel(&s, 2, 2), vec![1.0, 0.0, 0.0, 1.0]);
 }
@@ -778,7 +778,7 @@ fn equalize_entire_image_without_a_selection_is_plain_equalize() {
         paint_square(&mut s, Rect::new(0, 0, 40, 15), [0.4, 0.4, 0.4, 1.0]);
         paint_square(&mut s, Rect::new(0, 15, 40, 30), [0.5, 0.5, 0.5, 1.0]);
         s.execute("image.adjustments.equalize", params).unwrap();
-        active(&s).surface().unwrap().read_region(Rect::new(0, 0, 40, 30))
+        active(&s).source_surface().unwrap().read_region(Rect::new(0, 0, 40, 30))
     };
     assert_eq!(run(json!({"selectedAreaOnly": false})), run(json!({})));
 }
@@ -826,19 +826,19 @@ fn average_preserves_transparency_and_averages_hidden_colours() {
         paint_square(&mut s, Rect::new(0, 0, 20, 30), [1.0, 0.0, 0.0, 1.0]);
         paint_square(&mut s, Rect::new(20, 0, 40, 30), [0.0, 0.0, 1.0, 0.0]);
         let bounds = Rect::new(0, 0, 40, 30);
-        let before = active(&s).surface().unwrap().read_region(bounds);
+        let before = active(&s).source_surface().unwrap().read_region(bounds);
         let steps = s.active().unwrap().history.past_len();
         s.execute("filter.blur.average", json!({})).unwrap();
-        let after = active(&s).surface().unwrap().read_region(bounds);
+        let after = active(&s).source_surface().unwrap().read_region(bounds);
         for (old, new) in before.as_chunks::<4>().0.iter().zip(after.as_chunks::<4>().0) {
             assert_eq!(new[3], old[3], "depth {depth}: Average must preserve alpha");
             assert!((new[0] - 0.5).abs() < 0.003 && new[1] == 0.0 && (new[2] - 0.5).abs() < 0.003, "{depth}: {new:?}");
         }
         assert_eq!(s.active().unwrap().history.past_len(), steps + 1);
         s.undo();
-        assert_eq!(active(&s).surface().unwrap().read_region(bounds), before);
+        assert_eq!(active(&s).source_surface().unwrap().read_region(bounds), before);
         s.redo();
-        assert_eq!(active(&s).surface().unwrap().read_region(bounds), after);
+        assert_eq!(active(&s).source_surface().unwrap().read_region(bounds), after);
     }
 }
 

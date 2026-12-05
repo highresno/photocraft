@@ -29,7 +29,7 @@ fn select_left_half_of_eye_b(s: &mut Session) {
 /// History length, and the Background's pixels as one value per channel.
 fn snapshot(s: &Session) -> (usize, Vec<f32>) {
     let d = s.active().unwrap();
-    let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap();
     (d.history.past_len(), surf.read_region(d.doc.bounds()))
 }
 

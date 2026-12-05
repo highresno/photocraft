@@ -1282,7 +1282,7 @@ fn bucket_keeps_an_explicit_color_through_atn() {
         s.execute("file.new", json!({"width": 8, "height": 8, "background": "#ffffff"})).unwrap();
         s.execute("paint.bucket", params.clone()).unwrap();
         let d = s.active().unwrap();
-        d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().pixel(2, 2)
+        d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().pixel(2, 2)
     };
     let red = json!({"x": 2, "y": 2, "antiAlias": false, "color": "#ff0000"});
     let back = bucket_round_trip(red.clone()).unwrap();
@@ -2192,7 +2192,7 @@ fn distressing_and_remove_white_shapes_import_and_play() {
     assert_eq!(d.mode, photocraft_color::ColorMode::Grayscale);
     let l = d.layers.last().unwrap();
     assert!(!d.is_background(l.id), "Layer From Background");
-    let surf = l.surface().unwrap();
+    let surf = l.source_surface().unwrap();
     assert!(surf.sample_channel(2, 2, 1) < 0.01, "white is cleared");
     // #202020 is about 22 in the default (Dot Gain 20 %-compatible) working gray.
     let ink = surf.sample_channel(20, 15, 1);
@@ -2204,7 +2204,7 @@ fn distressing_and_remove_white_shapes_import_and_play() {
     s.execute("actions.load", json!({"data": data})).unwrap();
     let r = s.execute("actions.play", json!({"action": "Remove White"})).unwrap();
     assert!(r.get("failed").is_none(), "{r}");
-    let surf = s.active().unwrap().doc.layers.last().unwrap().surface().unwrap().clone();
+    let surf = s.active().unwrap().doc.layers.last().unwrap().source_surface().unwrap().clone();
     assert!(surf.sample_channel(2, 2, 1) < 0.01, "white is cleared without a Background");
 
     let mut s = Session::new();
@@ -2216,7 +2216,7 @@ fn distressing_and_remove_white_shapes_import_and_play() {
     s.execute("select.deselect", json!({})).unwrap();
     assert!(s.execute("actions.play", json!({"action": "Nudge"})).unwrap().get("failed").is_none());
     let st = s.active().unwrap();
-    let b = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().content_bounds();
+    let b = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().content_bounds();
     assert_eq!((b.x0, b.y0), (11, 9), "0.36 pt is 1 px at 200 ppi");
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 5, "height": 5})).unwrap();
     let before = s.active().unwrap().doc.selection.clone();
@@ -2254,12 +2254,12 @@ fn remove_white_clears_the_targeted_layer_not_the_converted_background() {
     assert!(r.get("failed").is_none(), "{r}");
     let st = s.active().unwrap();
     assert_eq!(st.active_layer.map(|l| l.0), Some(art), "the art layer stays targeted");
-    let art = st.doc.layer(photocraft_doc::LayerId(art)).unwrap().surface().unwrap();
+    let art = st.doc.layer(photocraft_doc::LayerId(art)).unwrap().source_surface().unwrap();
     assert!(art.sample_channel(2, 2, 1) < 0.01, "the art's white is cleared");
     assert!(art.sample_channel(20, 15, 1) > 0.99, "the black stays");
     let bottom = st.doc.layers.first().unwrap();
     assert!(!st.doc.is_background(bottom.id), "the Background became a normal layer");
-    assert!(bottom.surface().unwrap().sample_channel(2, 2, 1) > 0.99, "and kept its pixels");
+    assert!(bottom.source_surface().unwrap().sample_channel(2, 2, 1) > 0.99, "and kept its pixels");
 }
 
 /// Measured in Photoshop: `executeAction` fails for the codes `BoxB`, `SrfB`, `Fltn`, `BlnW`
@@ -2382,7 +2382,7 @@ fn photo_filter_saves_under_the_name_photoshop_runs() {
     for depth in [8, 16] {
         let pixel = |s: &Session| {
             let st = s.active().unwrap();
-            let surface = st.doc.layers.first().unwrap().surface().unwrap();
+            let surface = st.doc.layers.first().unwrap().source_surface().unwrap();
             [0, 1, 2].map(|c| surface.sample_channel(3, 3, c))
         };
         let new_doc = |t: &mut Session| {

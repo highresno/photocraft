@@ -144,7 +144,7 @@ fn all_pdn_blend_modes_and_layer_properties_import_and_save_natively() {
                 assert_eq!(layer.visible, i != 1);
                 assert_eq!(layer.opacity, if i == 0 { 1.0 } else { 128.0 / 255.0 });
                 assert!(!layer.locks.all && !layer.locks.pixels && !layer.locks.position);
-                let surface = layer.surface().unwrap();
+                let surface = layer.source_surface().unwrap();
                 for (x, y, expected) in [(0, 0, [10, 20, 30, 255]), (1, 0, [40, 50, 60, 128]), (0, 1, [70, 80, 90, 64]), (1, 1, [100, 110, 120, 0])] {
                     let pixel = surface.pixel(x, y);
                     assert_eq!(pixel.iter().map(|v| (v * 255.0).round() as u8).collect::<Vec<_>>(), expected);

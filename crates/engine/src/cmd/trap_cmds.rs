@@ -133,11 +133,11 @@ mod tests {
                 let locks = s.active().unwrap().doc.effective_locks(layer);
                 assert!(locks.all || locks.pixels, "the lock reaches the layer ({lock}, group: {on_group})");
                 let steps = s.active().unwrap().history.past_len();
-                let before = s.active().unwrap().doc.layer(layer).unwrap().surface().cloned();
+                let before = s.active().unwrap().doc.layer(layer).unwrap().source_surface().cloned();
                 let r = s.execute("image.trap", json!({"width": 1}));
                 assert!(r.is_err(), "trapped a layer locked with {lock} (group: {on_group}): {r:?}");
                 let st = s.active().unwrap();
-                assert_eq!(st.doc.layer(layer).unwrap().surface().cloned(), before, "{lock} group: {on_group}");
+                assert_eq!(st.doc.layer(layer).unwrap().source_surface().cloned(), before, "{lock} group: {on_group}");
                 assert_eq!(st.history.past_len(), steps, "{lock} group: {on_group}: no history step");
             }
         }

@@ -324,7 +324,7 @@ mod tests {
 
     fn red(s: &Session, id: u64) -> bool {
         let st = s.active().unwrap();
-        st.doc.layer(photocraft_doc::LayerId(id)).unwrap().surface().unwrap().pixel(1, 1)[0] > 0.5
+        st.doc.layer(photocraft_doc::LayerId(id)).unwrap().source_surface().unwrap().pixel(1, 1)[0] > 0.5
     }
 
     /// Off, showing or hiding a layer is not a state, so stepping through history (Undo, Redo, a
@@ -518,7 +518,7 @@ mod tests {
         let second = snapshot_on_save(&mut s).unwrap();
         assert_eq!(snapshot_names(&s).len(), 3);
         s.execute("history.selectSnapshot", json!({"snapshot": id})).unwrap();
-        assert_eq!(s.active().unwrap().doc.layers[0].surface().unwrap().rgba(1, 1), [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(s.active().unwrap().doc.layers[0].source_surface().unwrap().rgba(1, 1), [1.0, 0.0, 0.0, 1.0]);
         assert!(second > id);
         // No document: nothing to do, no panic.
         let mut empty = Session::new();
@@ -568,7 +568,7 @@ mod tests {
         s.execute("file.new", json!({"width": 16, "height": 16})).unwrap();
         let id = s.active().unwrap().active_layer.unwrap().0;
         // Red, not the white document as opened (`red` only reads the red channel).
-        let red = |s: &Session| s.active().unwrap().doc.layer(photocraft_doc::LayerId(id)).unwrap().surface().unwrap().pixel(1, 1)[1] < 0.5;
+        let red = |s: &Session| s.active().unwrap().doc.layer(photocraft_doc::LayerId(id)).unwrap().source_surface().unwrap().pixel(1, 1)[1] < 0.5;
         s.execute(CMD, json!({"makeLayerVisibilityChangesUndoable": false, "automaticallyCreateNewSnapshotWhenSaving": true})).unwrap();
         s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
         s.active_mut().unwrap().saved_to("saved.psd".into());
@@ -688,7 +688,7 @@ mod tests {
         s.execute("edit.redo", json!({})).unwrap();
         expected.push(redo[0].clone());
         assert_eq!(entries(&s), expected);
-        let px = s.active().unwrap().doc.layers[0].surface().unwrap().pixel(1, 1);
+        let px = s.active().unwrap().doc.layers[0].source_surface().unwrap().pixel(1, 1);
         assert!(px[2] > 0.5 && px[1] < 0.5, "redo reaches the blue fill: {px:?}");
     }
 

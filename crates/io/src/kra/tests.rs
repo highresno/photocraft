@@ -103,7 +103,7 @@ fn reads_layers_groups_masks_and_properties() {
     assert_eq!((inner.blend, inner.locks.all), (BlendMode::Screen, true));
     assert!((inner.opacity - 128.0 / 255.0).abs() < 1e-6);
     // The layer's offset (1, 0) moves its tiles; the group's (2, 1) does not, as in Krita.
-    let s = inner.surface().unwrap();
+    let s = inner.source_surface().unwrap();
     assert_eq!(s.content_bounds(), Rect::from_xywh(1, 0, 8, 4));
     let px = s.to_interleaved(Rect::from_xywh(1, 0, 2, 1));
     assert_eq!(px, [255, 0, 0, 0, 255, 0, 0, 16]);
@@ -132,13 +132,13 @@ fn sixteen_bit_and_gray_spaces_convert_exactly() {
         crate::import("a.kra", &archive(&doc, &[("img/layers/l", tile_file(8, &[(0, 0, px16)])), ("img/layers/g", tile_file(2, &[(0, 0, gray)]))])).unwrap();
     let d = &r.document;
     assert_eq!(d.depth, SampleType::U16);
-    let s = layer(d, "L").surface().unwrap();
+    let s = layer(d, "L").source_surface().unwrap();
     assert_eq!(s.format(), PixelFormat::RGBA16);
     let got: Vec<u16> = s.to_interleaved(Rect::from_xywh(1, 0, 1, 1)).as_chunks::<2>().0.iter().map(|b| u16::from_ne_bytes(*b)).collect();
     // Krita's B, G, R, A becomes R, G, B, A.
     assert_eq!(got, [3000, 2000, 1001, 65535]);
     // A gray layer in an RGB document is converted.
-    let g = layer(d, "G").surface().unwrap();
+    let g = layer(d, "G").source_surface().unwrap();
     assert_eq!(g.format(), PixelFormat::RGBA16);
     let v: Vec<u16> = g.to_interleaved(Rect::from_xywh(2, 0, 1, 1)).as_chunks::<2>().0.iter().map(|b| u16::from_ne_bytes(*b)).collect();
     assert_eq!(v, [20 * 257, 20 * 257, 20 * 257, 65535]);
@@ -147,7 +147,7 @@ fn sixteen_bit_and_gray_spaces_convert_exactly() {
     let g16: Vec<u8> = (0..T * T).flat_map(|p| [(p as u16 * 4000).to_le_bytes(), 40000u16.to_le_bytes()].concat()).collect();
     let r = crate::import("g.kra", &archive(&doc, &[("img/layers/g", tile_file(4, &[(0, 0, g16)]))])).unwrap();
     assert_eq!((r.document.mode, r.document.depth), (ColorMode::Grayscale, SampleType::U16));
-    let s = layer(&r.document, "G16").surface().unwrap();
+    let s = layer(&r.document, "G16").source_surface().unwrap();
     let v: Vec<u16> = s.to_interleaved(Rect::from_xywh(3, 0, 1, 1)).as_chunks::<2>().0.iter().map(|b| u16::from_ne_bytes(*b)).collect();
     assert_eq!(v, [12000, 40000]);
 }
@@ -157,7 +157,7 @@ fn a_nonzero_default_pixel_fills_untouched_areas() {
     let doc = maindoc("RGBA", r#"<layer nodetype="paintlayer" name="L" colorspacename="RGBA" filename="l"/>"#);
     let files = [("img/layers/l", tile_file(4, &[])), ("img/layers/l.defaultpixel", vec![255, 0, 0, 255])];
     let r = crate::import("a.kra", &archive(&doc, &files)).unwrap();
-    let s = layer(&r.document, "L").surface().unwrap();
+    let s = layer(&r.document, "L").source_surface().unwrap();
     assert_eq!(s.to_interleaved(Rect::from_xywh(100, 100, 1, 1)), [0, 0, 255, 255]);
 }
 
@@ -171,7 +171,7 @@ fn raw_tiles_hold_interleaved_pixels() {
     file.extend(body);
     let doc = maindoc("RGBA", r#"<layer nodetype="paintlayer" name="L" colorspacename="RGBA" filename="l"/>"#);
     let r = crate::import("a.kra", &archive(&doc, &[("img/layers/l", file)])).unwrap();
-    let s = layer(&r.document, "L").surface().unwrap();
+    let s = layer(&r.document, "L").source_surface().unwrap();
     for (x, y) in [(0, 0), (1, 0), (3, 3)] {
         assert_eq!(s.to_interleaved(Rect::from_xywh(x, y, 1, 1)), [30, 20, 10, 255], "pixel {x},{y}");
     }

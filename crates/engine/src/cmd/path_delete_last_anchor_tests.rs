@@ -89,7 +89,7 @@ fn an_empty_saved_path_selects_fills_and_strokes_nothing() {
     let mut s = emptied();
     s.execute("layer.new.layer", json!({})).unwrap();
     let id = s.active().unwrap().active_layer.unwrap();
-    let pixels = |s: &Session| doc(s).layer(id).unwrap().surface().unwrap().clone();
+    let pixels = |s: &Session| doc(s).layer(id).unwrap().source_surface().unwrap().clone();
     let before = pixels(&s);
     assert_eq!(s.execute("path.toSelection", json!({"name": "Path 1"})).unwrap(), json!({"selected": false}));
     assert!(doc(&s).selection.is_none());

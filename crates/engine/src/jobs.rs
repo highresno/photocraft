@@ -938,7 +938,7 @@ pub fn warm_layer_bounds(doc: &Document, mut check: impl FnMut() -> Result<()>) 
         if let Some(children) = layer.children() {
             pending.extend(children);
         }
-        if let Some(surface) = layer.surface() {
+        if let Some(surface) = layer.source_surface() {
             photocraft_compose::bounds::content_bounds(surface);
         }
     }

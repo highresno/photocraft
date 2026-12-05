@@ -36,10 +36,10 @@ fn assert_refused(s: &mut Session, p: Value, case: &str) {
 /// Runs `p`, expecting it to erase as one History step.
 fn assert_erases(s: &mut Session, p: Value, case: &str) {
     let id = s.active().unwrap().active_layer.unwrap();
-    let (before, steps) = (s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().clone(), s.active().unwrap().history.past_len());
+    let (before, steps) = (s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().clone(), s.active().unwrap().history.past_len());
     s.execute("paint.backgroundEraser", p).unwrap_or_else(|e| panic!("{case}: {e}"));
     let st = s.active().unwrap();
-    assert!(*st.doc.layer(id).unwrap().surface().unwrap() != before, "{case}: erased");
+    assert!(*st.doc.layer(id).unwrap().source_surface().unwrap() != before, "{case}: erased");
     assert_eq!(st.history.past_len(), steps + 1, "{case}: one History step");
 }
 
@@ -87,7 +87,7 @@ fn the_composite_erases_as_before() {
         s.execute("channel.target", json!({"channel": "red"})).unwrap();
         s.execute("channel.target", json!({"channel": "composite"})).unwrap();
         assert_erases(&mut s, stroke(&CLICK, json!({})), &format!("{depth}-bit composite"));
-        assert_eq!(target(&s).surface().unwrap().rgba(32, 20)[3], 0.0, "{depth}-bit: erased to transparency");
+        assert_eq!(target(&s).source_surface().unwrap().rgba(32, 20)[3], 0.0, "{depth}-bit: erased to transparency");
         let mut s = session(depth);
         assert_erases(&mut s, stroke(&DRAG, json!({"target": {"colors": [0, 1, 2]}})), &format!("{depth}-bit, all three colour channels"));
     }

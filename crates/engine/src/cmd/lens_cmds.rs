@@ -523,7 +523,7 @@ mod tests {
 
     fn active_px(s: &Session, x: i32, y: i32) -> [f32; 4] {
         let d = s.active().unwrap();
-        d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().rgba(x, y)
+        d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(x, y)
     }
 
     #[test]
@@ -584,7 +584,7 @@ mod tests {
             })
             .unwrap();
             let d = s.active().unwrap();
-            let src = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().clone();
+            let src = d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().clone();
             let (frame, info) = (d.doc.bounds(), camera_info(&d.doc));
             s.execute("layer.smartObjects.convertToSmartObject", json!({})).unwrap();
             let r = s.execute(LENS, p.clone()).unwrap();
@@ -667,7 +667,7 @@ mod tests {
         let legacy_curve = json!([[0, 0], [60, 40], [60, 200], [255, 255]]);
         assert!(s.execute(RAW, json!({"pointCurve": legacy_curve})).is_err(), "new curves are validated");
         // A curve an older editor saved must still re-apply as a Smart Filter.
-        let surf = s.active().unwrap().doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().clone();
+        let surf = s.active().unwrap().doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().source_surface().unwrap().clone();
         let stored = apply_to_surface(RAW, &json!({"pointCurve": legacy_curve, "exposure": 1.0}), &surf, Rect::new(0, 0, 120, 80));
         assert!(stored.is_some(), "a stored legacy curve must not drop the whole filter");
         // Smart filter.
@@ -716,7 +716,7 @@ mod tests {
         assert!(err.to_string().contains("too large"), "{err}");
         // The surface function itself never overflows either: an oversized area is left alone.
         let d = s.active().unwrap();
-        let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap();
+        let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap();
         let cr = raw_params(RAW, &json!({"exposure": 1})).unwrap();
         let out = camera_raw_surface(surf, Rect::from_xywh(0, 0, 65536, 65536), &cr);
         assert_eq!(out.content_bounds(), surf.content_bounds());

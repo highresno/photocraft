@@ -62,7 +62,7 @@ fn session() -> Session {
 fn active_pixels(s: &Session) -> Vec<f32> {
     let d = s.active().unwrap();
     let l = d.doc.layer(d.active_layer.unwrap()).unwrap();
-    l.surface().unwrap().read_region(photocraft_geom::Rect::new(0, 0, 48, 32))
+    l.source_surface().unwrap().read_region(photocraft_geom::Rect::new(0, 0, 48, 32))
 }
 
 fn mask_session(reveal_selection: bool) -> Session {
@@ -85,7 +85,7 @@ fn mask_pixels(s: &Session) -> Vec<f32> {
 
 fn canvas_pixels(s: &Session) -> Vec<f32> {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(d.doc.bounds())
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(d.doc.bounds())
 }
 
 fn paint_pattern(s: &mut Session) {
@@ -366,7 +366,7 @@ fn last_filter_applies_to_the_active_layer() {
     assert_ne!(active_pixels(&s), before, "the active layer is filtered");
     let d = s.active().unwrap();
     let l = d.doc.layer(first).unwrap();
-    assert_eq!(l.surface().unwrap().read_region(photocraft_geom::Rect::new(0, 0, 48, 32)), first_once, "the first layer is left alone");
+    assert_eq!(l.source_surface().unwrap().read_region(photocraft_geom::Rect::new(0, 0, 48, 32)), first_once, "the first layer is left alone");
 }
 
 #[test]

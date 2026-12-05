@@ -32,7 +32,7 @@ pub fn faces_in(doc: &Document, active: Option<LayerId>, all_layers: bool, min_s
     // refuse a canvas past the working budget before allocating it.
     crate::allocation::check_dense(area, 16, "face detection")?;
     let (w, h) = (area.width() as usize, area.height() as usize);
-    let surface = active.and_then(|id| doc.layer(id)).and_then(|l| l.surface()).filter(|_| !all_layers);
+    let surface = active.and_then(|id| doc.layer(id)).and_then(|l| l.source_surface()).filter(|_| !all_layers);
     let px = match surface {
         Some(surf) => {
             let mut px = vec![[0.0f32; 4]; w * h];

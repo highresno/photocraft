@@ -95,7 +95,7 @@ fn new_frame_takes_a_type_layer() {
     let (mut s, a, _) = session();
     let tid = s
         .edit("setup", |doc, _| {
-            let cache = doc.layer(a).and_then(|l| l.surface()).cloned();
+            let cache = doc.layer(a).and_then(|l| l.source_surface()).cloned();
             let t = Layer::new("T", LayerContent::Text(photocraft_doc::TextLayer { cache, ..Default::default() }));
             let id = t.id;
             doc.layers.push(t);

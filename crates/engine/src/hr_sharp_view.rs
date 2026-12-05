@@ -119,6 +119,14 @@ pub fn sharp_view(doc: &Document, r: Rect, scale: u32) -> Result<photocraft_comp
     d.channels.clear();
     d.quick_mask = None;
     d.selection = None;
+    // Live filters' render stands in for its layer, scaled up like pixels (UPSTREAM.md › Live
+    // Effects); its vectors would otherwise show unfiltered.
+    for_each_layer(&mut d.layers, &mut |l| {
+        if let Some(shown) = l.live_view().cloned() {
+            l.content = LayerContent::Raster(shown);
+        }
+        l.effects.live = None;
+    });
     // Vector layers that can't reach the region are left out (an empty pixel layer keeps the
     // layer order, clipping and groups as they were), so they aren't re-rendered at the scale.
     let keep = r.inflate(REACH);

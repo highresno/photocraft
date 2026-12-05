@@ -426,7 +426,7 @@ mod tests {
 
     /// The top layer's pixel at (1, 1).
     fn top_pixel(s: &Session) -> [f32; 4] {
-        s.active().unwrap().doc.layers.last().unwrap().surface().unwrap().rgba(1, 1)
+        s.active().unwrap().doc.layers.last().unwrap().source_surface().unwrap().rgba(1, 1)
     }
 
     fn snapshots(s: &Session) -> Value {
@@ -501,7 +501,7 @@ mod tests {
         s.execute("history.selectSnapshot", json!({"snapshot": 1})).unwrap();
         let doc = s.active().unwrap().doc.clone();
         assert_eq!(doc.layers.len(), 1, "merged into one layer");
-        assert_eq!(doc.layers[0].surface().unwrap().rgba(1, 1), [0.0, 1.0, 0.0, 1.0], "the visible result");
+        assert_eq!(doc.layers[0].source_surface().unwrap().rgba(1, 1), [0.0, 1.0, 0.0, 1.0], "the visible result");
         s.execute("history.selectSnapshot", json!({"snapshot": 2})).unwrap();
         assert_eq!(s.active().unwrap().doc.layers.len(), 1, "only the active layer");
         s.execute("history.selectSnapshot", json!({"snapshot": 3})).unwrap();
@@ -509,7 +509,7 @@ mod tests {
     }
 
     fn tile_bytes(doc: &Document) -> usize {
-        doc.layers.iter().filter_map(|l| l.surface()).flat_map(|s| s.tiles().map(|(_, t)| t.len())).sum()
+        doc.layers.iter().filter_map(|l| l.source_surface()).flat_map(|s| s.tiles().map(|(_, t)| t.len())).sum()
     }
 
     /// A Merged Layers snapshot is a flattened copy only it holds (#4530): it counts in the

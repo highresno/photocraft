@@ -20,7 +20,7 @@ fn layer(s: &Session) -> &Layer {
 }
 
 fn surface(s: &Session) -> &Surface {
-    layer(s).surface().unwrap()
+    layer(s).source_surface().unwrap()
 }
 
 fn alpha(s: &Session, x: i32, y: i32) -> f32 {
@@ -344,7 +344,7 @@ fn live_background_eraser_matches_the_commit() {
             let st = s.active().unwrap();
             assert!(std::sync::Arc::ptr_eq(&doc, &st.doc) && history_len(&s) == h, "the preview leaves the document alone");
             let id = st.active_layer.unwrap();
-            let shown = live.doc.layer(id).unwrap().surface().unwrap().clone();
+            let shown = live.doc.layer(id).unwrap().source_surface().unwrap().clone();
             s.execute("paint.backgroundEraser", opts(&all)).unwrap();
             assert_eq!(history_len(&s), h + 1, "one History step");
             let mut erased = false;

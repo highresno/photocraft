@@ -206,7 +206,7 @@ pub(crate) fn image_size_need(doc: &Document, nw: u32, nh: u32) -> u64 {
     let mut need = 0u64;
     let mut seen = std::collections::HashSet::new();
     for (_, _, layer) in doc.walk() {
-        if let Some(s) = layer.surface() {
+        if let Some(s) = layer.source_surface() {
             need = need.saturating_add(resized(s.tile_count()));
         }
         if let Some(m) = &layer.mask {

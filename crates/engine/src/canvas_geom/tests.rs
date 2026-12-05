@@ -392,7 +392,7 @@ fn turns_move_stored_video_frames() {
     paint(&mut s, |x, y| if (x, y) == (1, 2) { [1.0, 0.0, 0.0, 1.0] } else { [0.0; 4] });
     s.edit("video", |doc, active| {
         let l = doc.layer_mut(active.unwrap()).unwrap();
-        let frame = l.surface().unwrap().clone();
+        let frame = l.source_surface().unwrap().clone();
         let mut v = photocraft_doc::VideoData::new(vec![frame.clone(), frame.clone()], 24.0);
         v.original_frames = Some(vec![frame.clone(), frame]);
         l.video = Some(v);

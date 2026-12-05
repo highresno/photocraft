@@ -58,19 +58,19 @@ fn painting_in_mask_view_paints_the_mask() {
     let (mut s, masked, _) = session();
     s.execute(ID, json!({"mode": "gray"})).unwrap();
     let id = photocraft_doc::LayerId(masked);
-    let pixels_before = s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().clone();
+    let pixels_before = s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().clone();
     s.execute("paint.stroke", json!({"points": [[30, 10]], "size": 6, "hardness": 1.0, "color": "#000000"})).unwrap();
     let l = s.active().unwrap().doc.layer(id).unwrap().clone();
     assert!(l.mask.as_ref().unwrap().value(30, 10) < 0.01, "the stroke went into the mask");
     let mut a = Vec::new();
     let mut b = Vec::new();
     pixels_before.read_region_into(Rect::new(0, 0, 40, 20), &mut a);
-    l.surface().unwrap().read_region_into(Rect::new(0, 0, 40, 20), &mut b);
+    l.source_surface().unwrap().read_region_into(Rect::new(0, 0, 40, 20), &mut b);
     assert_eq!(a, b, "the layer's pixels are untouched");
     // An explicit target still wins.
     s.execute("paint.stroke", json!({"points": [[5, 5]], "size": 4, "color": "#00ff00", "target": "pixels"})).unwrap();
     let l = s.active().unwrap().doc.layer(id).unwrap();
-    assert!(l.surface().unwrap().sample_channel(5, 5, 1) > 0.9);
+    assert!(l.source_surface().unwrap().sample_channel(5, 5, 1) > 0.9);
 }
 
 #[test]

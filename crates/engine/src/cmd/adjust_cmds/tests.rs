@@ -29,7 +29,7 @@ fn paint(s: &mut Session, f: impl Fn(i32, i32) -> [f32; 4]) {
 
 fn rgba(s: &Session, x: i32, y: i32) -> [f32; 4] {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().rgba(x, y)
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(x, y)
 }
 
 fn changed(a: [f32; 4], b: [f32; 4]) -> f32 {

@@ -76,7 +76,7 @@ fn auto_align(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let ref_idx = ids.iter().position(|i| *i == reference).unwrap_or(0);
     let area = doc.bounds();
-    let surfs: Vec<&Surface> = ids.iter().map(|id| doc.layer(*id).and_then(|l| l.surface()).ok_or(EngineError::NoLayer(*id))).collect::<Result<_>>()?;
+    let surfs: Vec<&Surface> = ids.iter().map(|id| doc.layer(*id).and_then(|l| l.source_surface()).ok_or(EngineError::NoLayer(*id))).collect::<Result<_>>()?;
     let images: Vec<(&Surface, Rect)> = surfs.iter().map(|s| (*s, area)).collect();
     let focal35 = doc.metadata.exif.as_ref().and_then(|e| photocraft_algo::exif::read(e).focal_length_35mm);
     let geometric = p.get("geometricCorrection").and_then(Value::as_bool).unwrap_or(false);
@@ -117,7 +117,7 @@ fn auto_align(s: &mut Session, p: &Value) -> Result<Value> {
         .map(|&i| {
             let pl = al.placements[i].as_ref().ok_or_else(|| EngineError::Other("Auto-Align lost a layer's placement".into()))?;
             let l = doc.layer(ids[i]).ok_or(EngineError::NoLayer(ids[i]))?;
-            let surf = l.surface().ok_or(EngineError::NoLayer(ids[i]))?;
+            let surf = l.source_surface().ok_or(EngineError::NoLayer(ids[i]))?;
             let b = surf.content_bounds();
             let px = if b.is_empty() { surf.clone() } else { warp_placed(surf, b, (0.0, 0.0), pl, (0.0, 0.0), interp)? };
             // Masks warp as masks: one grey channel whose outside keeps its default (reveal-all
@@ -210,7 +210,7 @@ fn auto_blend(s: &mut Session, p: &Value) -> Result<Value> {
     let mut content_px = 0u64;
     let px_of = |r: &Rect| u64::from(r.width()) * u64::from(r.height());
     for id in &ids {
-        if let Some(b) = doc.layer(*id).and_then(|l| l.surface()).map(|s| s.content_bounds()) {
+        if let Some(b) = doc.layer(*id).and_then(|l| l.source_surface()).map(|s| s.content_bounds()) {
             union = union.union(&b);
             content_px = content_px.saturating_add(px_of(&b));
         }
@@ -220,7 +220,7 @@ fn auto_blend(s: &mut Session, p: &Value) -> Result<Value> {
     // shows the whole panorama. Layers so far apart that their bounds are mostly empty, or
     // whose buffers would exceed `MAX_BLEND_BYTES`, keep to the canvas.
     let canvas = doc.bounds();
-    let channels = ids.iter().filter_map(|id| doc.layer(*id).and_then(|l| l.surface()).map(|s| s.channels() as u64)).max().unwrap_or(4);
+    let channels = ids.iter().filter_map(|id| doc.layer(*id).and_then(|l| l.source_surface()).map(|s| s.channels() as u64)).max().unwrap_or(4);
     let per_px = blend_bytes_per_pixel(ids.len() as u64, channels, method == "stack" && seamless);
     let fits = px_of(&union).saturating_mul(per_px) <= MAX_BLEND_BYTES && px_of(&union) <= content_px.max(px_of(&canvas)).saturating_mul(2);
     let area = if fits { union } else { union.intersect(&canvas) };
@@ -245,7 +245,7 @@ fn auto_blend(s: &mut Session, p: &Value) -> Result<Value> {
     let mut fmt = None;
     for id in &ids {
         let l = doc.layer(*id).ok_or(EngineError::NoLayer(*id))?;
-        let surf = l.surface().ok_or(EngineError::NoLayer(*id))?;
+        let surf = l.source_surface().ok_or(EngineError::NoLayer(*id))?;
         let (px, f) = (crate::allocation::read_region(surf, area, BLEND_BUFFERS)?, surf.format());
         let n = f.channels();
         let (mut lv, mut av) = (crate::allocation::filled(w * h, 0.0f32, BLEND_BUFFERS)?, crate::allocation::filled(w * h, 0.0f32, BLEND_BUFFERS)?);
@@ -274,7 +274,7 @@ fn auto_blend(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         // Panorama: seams routed through agreement, multi-band blended (photo_cmds).
         let surfs: Vec<Surface> =
-            ids.iter().map(|id| doc.layer(*id).and_then(|l| l.surface()).cloned().ok_or(EngineError::NoLayer(*id))).collect::<Result<_>>()?;
+            ids.iter().map(|id| doc.layer(*id).and_then(|l| l.source_surface()).cloned().ok_or(EngineError::NoLayer(*id))).collect::<Result<_>>()?;
         let order = seam_order(&surfs, 0);
         // Seamless Tones and Colors also evens out exposure and colour between the layers (gain
         // compensation over their overlaps), as in Photomerge.

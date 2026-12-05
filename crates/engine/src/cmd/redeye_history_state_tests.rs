@@ -25,7 +25,7 @@ fn last(s: &Session) -> (usize, Option<String>) {
 /// The active layer's pixels, if it has any (a Multichannel document may not).
 fn pixels(s: &Session) -> Option<Vec<f32>> {
     let d = s.active().unwrap();
-    let surf = d.doc.layer(d.active_layer?)?.surface()?;
+    let surf = d.doc.layer(d.active_layer?)?.source_surface()?;
     Some(surf.read_region(d.doc.bounds()))
 }
 

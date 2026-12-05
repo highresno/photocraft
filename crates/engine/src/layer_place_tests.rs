@@ -257,7 +257,7 @@ fn locked_groups_take_new_layers_but_not_the_ones_edited_at_once() {
             assert_eq!(top(&s).iter().position(|x| *x == l), top(&s).iter().position(|x| *x == g).map(|i| i + 1), "{cmd} directly above the group");
             assert!(!doc(&s).effective_locks(l).any(), "{cmd}: the new layer is not locked");
             if cmd == "filter.render.tree" {
-                assert!(doc(&s).layer(l).unwrap().surface().unwrap().tile_count() > 0, "Render drew the tree with {locks}");
+                assert!(doc(&s).layer(l).unwrap().source_surface().unwrap().tile_count() > 0, "Render drew the tree with {locks}");
             }
         }
     }

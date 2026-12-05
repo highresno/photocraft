@@ -138,7 +138,7 @@ pub fn fill(s: &mut Session, p: &Value) -> Result<Value> {
             let mirror = flag(p, "mirror", false)?;
             let rotate = flag(p, "rotationAdaptation", false)?;
             let lid = id.ok_or_else(|| EngineError::Other("no active layer".into()))?;
-            let surf = st.doc.layer(lid).and_then(|l| l.surface()).ok_or_else(|| EngineError::Other("Content-Aware fill needs a pixel layer".into()))?;
+            let surf = st.doc.layer(lid).and_then(|l| l.source_surface()).ok_or_else(|| EngineError::Other("Content-Aware fill needs a pixel layer".into()))?;
             let seed = p.get("seed").and_then(Value::as_u64).unwrap_or(1);
             // The native Boolean enables quarter-turn candidates, within the existing mosaic cap.
             let rotations = if rotate { photocraft_algo::content_aware::rotation_level("full") } else { Vec::new() };

@@ -177,7 +177,7 @@ mod tests {
     fn px(s: &Session, x: i32, y: i32) -> [f32; 4] {
         let st = s.active().unwrap();
         let l = st.doc.layers.last().unwrap();
-        let surf = l.surface().unwrap();
+        let surf = l.source_surface().unwrap();
         let fmt = surf.format();
         let v = surf.read_region(photocraft_geom::Rect::new(x, y, x + 1, y + 1));
         photocraft_raster::to_rgba(&fmt, &v)
@@ -303,7 +303,7 @@ mod tests {
     /// The inks of the active layer's pixel at (0, 0), exactly as stored.
     fn inks(s: &Session) -> Vec<f32> {
         let st = s.active().unwrap();
-        let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+        let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
         surf.read_region(photocraft_geom::Rect::new(0, 0, 1, 1)).into_iter().take(4).collect()
     }
 

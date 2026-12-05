@@ -48,7 +48,7 @@ fn stroke(mode: Option<&str>) -> Value {
 /// The 8-bit RGB of the active layer at a pixel.
 fn rgb(s: &Session, x: i32, y: i32) -> [i32; 3] {
     let d = s.active().unwrap();
-    let c = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().rgba(x, y);
+    let c = d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(x, y);
     [0, 1, 2].map(|i| (c[i] * 255.0).round() as i32)
 }
 
@@ -200,7 +200,7 @@ fn a_transparent_pixel_takes_the_smudged_colour() {
     // Nothing to blend with where the layer was empty: the smudge lands there as in Normal.
     let alpha = |s: &Session, x: i32| {
         let d = s.active().unwrap();
-        d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().rgba(x, 30)[3]
+        d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(x, 30)[3]
     };
     let run = |mode: &str| {
         let mut s = Session::new();

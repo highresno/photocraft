@@ -202,6 +202,12 @@ pub(crate) use rendering::source_box;
 pub(crate) use rendering::display_source; // fork: Smart Object unpack on vector export
 #[cfg(test)]
 use rendering::{NativeDigests, blend_surfaces, place, render_in};
+
+/// fork: render a smart filter stack (a layer's live filters) under a job's context
+/// (UPSTREAM.md › Live Effects).
+pub(crate) fn render_in_ctx(doc: &Document, sm: &SmartObject, ctx: &crate::jobs::JobCtx) -> Result<Option<Surface>> {
+    rendering::render_in(doc, sm, ctx)
+}
 pub use rendering::{apply_smart_filters, purge_stack_cache, refresh, refresh_layer, render, render_below_filter, stack_cache_bytes, stack_image};
 #[cfg(test)]
 use source::svg_source_image_in;

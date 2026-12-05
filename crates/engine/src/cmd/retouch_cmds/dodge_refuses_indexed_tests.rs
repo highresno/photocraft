@@ -28,7 +28,7 @@ pub(super) fn steps(s: &Session) -> usize {
 
 pub(super) fn pixels(s: &Session) -> Vec<f32> {
     let st = s.active().unwrap();
-    let surf = st.doc.layers[0].surface().unwrap();
+    let surf = st.doc.layers[0].source_surface().unwrap();
     (0..64).flat_map(|y| (0..64).flat_map(move |x| surf.pixel(x, y))).collect()
 }
 

@@ -1409,7 +1409,7 @@ mod tests {
         s.execute("file.new", json!({"width": 2048, "height": 1024, "background": "white"})).unwrap();
         let distinct = |s: &Session| {
             let doc = &s.active().unwrap().doc;
-            let surf = doc.layers[0].surface().unwrap();
+            let surf = doc.layers[0].source_surface().unwrap();
             let mut seen: Vec<_> = surf.tiles().map(|(_, t)| std::sync::Arc::as_ptr(t)).collect();
             seen.sort();
             seen.dedup();
@@ -1420,7 +1420,7 @@ mod tests {
         let (after, count_after) = distinct(&s);
         assert_eq!((after, count_after), (before, count), "{before} distinct of {count} before");
         let doc = &s.active().unwrap().doc;
-        let surf = doc.layers[0].surface().unwrap();
+        let surf = doc.layers[0].source_surface().unwrap();
         assert_eq!(surf.pixel(5, 5), surf.pixel(2000, 1000), "the same converted white everywhere");
     }
 
@@ -1453,35 +1453,35 @@ mod tests {
         for depth in [8, 16, 32] {
             let mut s = session("rgb", depth);
             paint_rgb(&mut s);
-            let before = doc(&s).layers[1].surface().unwrap().pixel(40, 8);
+            let before = doc(&s).layers[1].source_surface().unwrap().pixel(40, 8);
             s.execute("image.mode.cmyk", json!({})).unwrap();
             let d = doc(&s);
             assert_eq!(d.mode, ColorMode::Cmyk);
             assert_eq!(d.icc_profile.as_deref(), Some(&*Builtin::CoatedCmyk.profile().to_bytes()), "tagged with the destination");
             let l = &d.layers[1];
-            assert_eq!(l.surface().unwrap().format().mode, ColorMode::Cmyk);
+            assert_eq!(l.source_surface().unwrap().format().mode, ColorMode::Cmyk);
             assert_eq!(l.mask.as_ref().unwrap().surface.format().mode, ColorMode::Grayscale, "masks untouched");
-            let gray = l.surface().unwrap().pixel(40, 8);
+            let gray = l.source_surface().unwrap().pixel(40, 8);
             assert!((gray[4] - 0.5).abs() < 1e-2, "alpha kept: {gray:?}");
             assert!(gray[..4].iter().all(|v| (0.0..=1.0).contains(v)));
             // Red goes to M+Y heavy separation.
-            let red = l.surface().unwrap().pixel(8, 8);
+            let red = l.source_surface().unwrap().pixel(8, 8);
             assert!(red[1] > 0.7 && red[2] > 0.7 && red[0] < 0.2, "{depth}: {red:?}");
             // Background white → no ink.
-            let bg = d.layers[0].surface().unwrap().pixel(60, 30);
+            let bg = d.layers[0].source_surface().unwrap().pixel(60, 30);
             assert!(bg[..4].iter().all(|v| *v < 0.01), "{bg:?}");
             s.execute("image.mode.lab", json!({})).unwrap();
-            let lab = doc(&s).layers[1].surface().unwrap().pixel(40, 8);
+            let lab = doc(&s).layers[1].source_surface().unwrap().pixel(40, 8);
             assert!((lab[1] - 128.0 / 255.0).abs() < 0.03 && (lab[2] - 128.0 / 255.0).abs() < 0.03, "{lab:?}");
             s.execute("image.mode.grayscale", json!({"intent": "perceptual"})).unwrap();
             s.execute("image.mode.rgb", json!({})).unwrap();
-            let after = doc(&s).layers[1].surface().unwrap().pixel(40, 8);
+            let after = doc(&s).layers[1].source_surface().unwrap().pixel(40, 8);
             assert!((after[0] - before[0]).abs() < 0.04 && (after[0] - after[2]).abs() < 0.01, "{depth}: {before:?} -> {after:?}");
             for _ in 0..4 {
                 s.execute("edit.undo", json!({})).unwrap();
             }
             assert_eq!(doc(&s).mode, ColorMode::Rgb);
-            assert_eq!(doc(&s).layers[1].surface().unwrap().pixel(40, 8), before);
+            assert_eq!(doc(&s).layers[1].source_surface().unwrap().pixel(40, 8), before);
         }
     }
 
@@ -1489,10 +1489,10 @@ mod tests {
     fn rgb_lab_rgb_roundtrip_16bit() {
         let mut s = session("rgb", 16);
         paint_rgb(&mut s);
-        let before = doc(&s).layers[1].surface().unwrap().pixel(8, 8);
+        let before = doc(&s).layers[1].source_surface().unwrap().pixel(8, 8);
         s.execute("image.mode.lab", json!({})).unwrap();
         s.execute("image.mode.rgb", json!({})).unwrap();
-        let after = doc(&s).layers[1].surface().unwrap().pixel(8, 8);
+        let after = doc(&s).layers[1].source_surface().unwrap().pixel(8, 8);
         for k in 0..3 {
             assert!((before[k] - after[k]).abs() < 1.0 / 255.0, "{before:?} -> {after:?}");
         }
@@ -1504,11 +1504,11 @@ mod tests {
         paint_rgb(&mut s);
         s.execute("edit.assignProfile", json!({"profile": "display-p3"})).unwrap();
         assert_eq!(document_profile(doc(&s)).description, "Display P3");
-        let px = doc(&s).layers[1].surface().unwrap().pixel(8, 8);
+        let px = doc(&s).layers[1].source_surface().unwrap().pixel(8, 8);
         assert_eq!(px, vec![1.0, 0.0, 0.0, 1.0], "assign does not change pixels");
         assert!(s.execute("edit.assignProfile", json!({"profile": "coated-cmyk"})).is_err(), "wrong colour space");
         s.execute("edit.convertToProfile", json!({"profile": "srgb", "intent": "relative"})).unwrap();
-        let px = doc(&s).layers[1].surface().unwrap().pixel(8, 8);
+        let px = doc(&s).layers[1].source_surface().unwrap().pixel(8, 8);
         assert!(px[0] > 0.99 && px[1] < 0.01, "P3 red clips to sRGB red: {px:?}");
         s.execute("edit.convertToProfile", json!({"profile": "coated-cmyk", "intent": "perceptual"})).unwrap();
         assert_eq!(doc(&s).mode, ColorMode::Cmyk);
@@ -1764,7 +1764,7 @@ mod settings_tests {
         assert_eq!(r["action"], "converted");
         let d = &s.active().unwrap().doc;
         assert!(desc(d).unwrap().starts_with("sRGB"));
-        assert!((d.layers[0].surface().unwrap().pixel(1, 1)[0] - 0.2).abs() > 0.01, "values changed by the conversion");
+        assert!((d.layers[0].source_surface().unwrap().pixel(1, 1)[0] - 0.2).abs() > 0.01, "values changed by the conversion");
         // Off: the embedded profile is discarded.
         s.execute("edit.colorSettings", json!({"policyRgb": "off"})).unwrap();
         let (_, r) = s.open_document(tagged("display-p3"), None);
@@ -1817,7 +1817,7 @@ mod settings_tests {
         let doc = &s.active().unwrap().doc;
         assert!(desc(doc).unwrap().starts_with("sRGB"));
         // Converted from P3, not reinterpreted as sRGB.
-        assert!((doc.layers[0].surface().unwrap().pixel(1, 1)[0] - 0.2).abs() > 0.01);
+        assert!((doc.layers[0].source_surface().unwrap().pixel(1, 1)[0] - 0.2).abs() > 0.01);
         let (other, _) = s.open_document(tagged("srgb"), None);
         s.execute("layer.copyToDocument", json!({"document": photo, "source": other})).unwrap();
         // Off still discards the profile, and profiles that can be a destination are still kept.
@@ -1886,7 +1886,7 @@ mod settings_tests {
         assert_eq!(r["action"], "converted");
         let d = &s.active().unwrap().doc;
         assert_eq!(desc(d).as_deref(), Some("Display P3"));
-        assert!((d.layers[0].surface().unwrap().pixel(1, 1)[0] - 0.2).abs() > 0.01);
+        assert!((d.layers[0].source_surface().unwrap().pixel(1, 1)[0] - 0.2).abs() > 0.01);
         // Uncalibrated, no EXIF, or Ignore EXIF Profile Tag on: untagged, so the working space.
         s.execute("edit.colorSettings", json!({"policyRgb": "preserve"})).unwrap();
         for (space, ignore) in [(Some(0xFFFF), false), (None, false), (Some(1), true)] {

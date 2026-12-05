@@ -34,7 +34,7 @@ fn stamp(s: &mut Session, id: &str, points: &[(i32, i32)], size: u32, extra: Val
 /// Read a patch spanning tile seams and all four quadrants, rather than only its origin.
 fn assert_patch(s: &Session, center: (i32, i32), size: (i32, i32), origin: (i32, i32)) {
     let d = s.active().unwrap();
-    let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap();
     for dy in (-15..=15).step_by(5) {
         for dx in (-15..=15).step_by(5) {
             let (x, y) = (center.0 + dx, center.1 + dy);

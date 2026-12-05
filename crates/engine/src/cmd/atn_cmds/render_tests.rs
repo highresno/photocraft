@@ -290,7 +290,7 @@ fn render_actions_match_direct_filters_and_undo() {
                     direct.execute(id, params.clone()).unwrap();
                     let surface = |s: &Session| {
                         let st = s.active().unwrap();
-                        st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().read_region(st.doc.bounds())
+                        st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(st.doc.bounds())
                     };
                     assert_eq!(surface(&action), surface(&direct), "{mode}/{depth}/{id}");
                     let after_doc = action.active().unwrap().doc.clone();

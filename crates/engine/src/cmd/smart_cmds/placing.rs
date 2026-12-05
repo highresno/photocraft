@@ -177,7 +177,7 @@ fn subtree_bounds(l: &Layer, canvas: Rect) -> Rect {
     match &l.content {
         LayerContent::Group(g) => g.children.iter().map(|c| subtree_bounds(c, canvas)).fold(Rect::EMPTY, |a, b| a.union(&b)),
         LayerContent::Adjustment(_) | LayerContent::Fill(_) => canvas,
-        _ => l.surface().map_or(Rect::EMPTY, Surface::content_bounds),
+        _ => l.source_surface().map_or(Rect::EMPTY, Surface::content_bounds),
     }
 }
 

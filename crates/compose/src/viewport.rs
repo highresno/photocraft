@@ -58,6 +58,10 @@ pub fn preview_page(doc: &Document, source: Rect, factor: u32, interrupt: Interr
         if let Some(c) = &mut l.fill_cache {
             c.surface = shrink(&c.surface, r, k, last, i)?;
         }
+        // fork: live filters' render, which the layer shows (UPSTREAM.md › Live Effects).
+        if let Some(c) = l.effects.live.as_mut().and_then(|sm| sm.cache.as_mut()) {
+            *c = shrink(c, r, k, last, i)?;
+        }
         use photocraft_doc::LayerContent;
         match &mut l.content {
             LayerContent::Raster(s) => *s = shrink(s, r, k, last, i)?,

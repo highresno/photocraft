@@ -12,6 +12,17 @@ pub(super) fn smart(doc: &Document, id: LayerId) -> Result<&SmartObject> {
     }
 }
 
+/// fork: the smart filter stack of layer `id`: a smart object's, else its live filters
+/// (UPSTREAM.md › Live Effects).
+pub(super) fn stack(doc: &Document, id: LayerId) -> Result<&SmartObject> {
+    doc.layer(id).ok_or(EngineError::NoLayer(id))?.filter_stack().ok_or_else(|| other("the layer is not a smart object and has no live filters"))
+}
+
+/// fork: [`stack`], for editing.
+pub(super) fn stack_mut(doc: &mut Document, id: LayerId) -> Result<&mut SmartObject> {
+    doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.filter_stack_mut().ok_or_else(|| other("the layer is not a smart object and has no live filters"))
+}
+
 pub(super) fn smart_mut(doc: &mut Document, id: LayerId) -> Result<&mut SmartObject> {
     match &mut doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.content {
         LayerContent::Smart(sm) => Ok(sm),
@@ -24,6 +35,8 @@ pub(super) fn smart_mut(doc: &mut Document, id: LayerId) -> Result<&mut SmartObj
 /// Photoshop adds with the first smart filter.
 pub(crate) fn filter_mask_paintable(l: &Layer) -> std::result::Result<(), String> {
     match &l.content {
+        // fork: live filters have a filter mask too (UPSTREAM.md › Live Effects).
+        _ if !matches!(l.content, LayerContent::Smart(_)) && l.effects.live.as_ref().is_some_and(|sm| !sm.smart_filters.is_empty()) => Ok(()),
         LayerContent::Smart(sm) if !sm.smart_filters.is_empty() => Ok(()),
         LayerContent::Smart(_) => Err(format!("smart object \"{}\" has no smart filters, so no filter mask", l.name)),
         other => Err(format!("the active layer is {} {} layer, not a smart object", other.article(), other.kind_name())),
@@ -43,14 +56,17 @@ pub(crate) fn filter_mask_surface(doc: &mut Document, id: LayerId) -> Result<&mu
 /// Re-renders smart object `id` after its filter mask was painted, filled or filtered, so the
 /// stroke shows (where the mask is black the smart filters don't). Part of the same history step.
 pub(crate) fn refresh_after_filter_mask_edit(doc: &mut Document, id: LayerId) -> Result<()> {
-    if matches!(doc.layer(id).map(|l| &l.content), Some(LayerContent::Smart(_))) { refresh_or_fail(doc, id) } else { Ok(()) }
+    // fork: and live filters (UPSTREAM.md › Live Effects).
+    if matches!(doc.layer(id).map(|l| &l.content), Some(LayerContent::Smart(_))) || doc.layer(id).is_some_and(|l| l.effects.live.is_some()) {
+        refresh_or_fail(doc, id)
+    } else {
+        Ok(())
+    }
 }
 
 fn smart_mut_of(l: &mut Layer) -> Result<&mut SmartObject> {
-    match &mut l.content {
-        LayerContent::Smart(sm) => Ok(sm),
-        _ => Err(other("the layer is not a smart object")),
-    }
+    // fork: live filters' mask too (UPSTREAM.md › Live Effects).
+    l.filter_stack_mut().ok_or_else(|| other("the layer is not a smart object"))
 }
 
 fn mask_from_selection(sel: &Surface) -> LayerMask {
@@ -102,13 +118,13 @@ pub(crate) fn add_smart_filter_in(
 /// a long filter stack recomputes.
 pub(super) fn edit_filters(s: &mut Session, p: &Value, label: &str, f: impl FnOnce(&mut SmartObject) -> Result<()>) -> Result<Value> {
     let id = layer_param(s, p)?;
-    let mut edited = smart(&s.active().ok_or(EngineError::NoDocument)?.doc, id)?.clone();
+    let mut edited = stack(&s.active().ok_or(EngineError::NoDocument)?.doc, id)?.clone(); // fork: live filters
     f(&mut edited)?;
     crate::jobs::edit_job(
         s,
         label,
         move |doc, _, ctx| {
-            *smart_mut(doc, id)? = edited;
+            *stack_mut(doc, id)? = edited; // fork: live filters
             refresh_or_fail_in(doc, id, ctx)
         },
         move |()| json!({"layer": id.0}),
@@ -183,7 +199,7 @@ pub(super) fn set_filter_params(s: &mut Session, p: &Value) -> Result<Value> {
     let new_path = crate::filters_ext::map_path(&new).is_some();
     let (displace, shape_params) = {
         let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
-        let sm = smart(doc, layer_param(s, p)?)?;
+        let sm = stack(doc, layer_param(s, p)?)?; // fork: live filters
         let f = sm.smart_filters.get(filter_index(CMD, p, sm)?).ok_or_else(|| bad(CMD, "no smart filter at this index"))?;
         let nothing = json!({});
         let previous = if replace { &nothing } else { &f.params };

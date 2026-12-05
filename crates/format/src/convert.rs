@@ -12,6 +12,7 @@ use photocraft_geom::{TILE_SIZE, TileCoord};
 use photocraft_raster::{Surface, Tile, decode_pixel, encode_pixel};
 
 use crate::manifest::{
+    LiveM,
     ChannelM, CompAppearanceM, CompStateM, ContentM, DocM, EffectsM, FillCacheM, Hash, LayerCompM, LayerM, MaskM, MetadataM, NamedPathM, PatternM,
     SmartSourceM, SurfaceM, TileRef, VectorPreviewM,
 };
@@ -217,6 +218,7 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
             items: l.effects.items.clone(),
             psd_raw: opt_blob(&l.effects.psd_raw, sink),
             reference: l.effects.reference,
+            live: live_m(&l.effects, sink), // fork: UPSTREAM.md › Live Effects
         },
         label: l.label,
         content,
@@ -290,7 +292,18 @@ pub(crate) fn doc_m(d: &Document, sink: &mut dyn Sink) -> Result<DocM> {
 }
 
 fn effects_m(e: &Effects, sink: &mut dyn Sink) -> EffectsM {
-    EffectsM { enabled: e.enabled, items: e.items.clone(), psd_raw: opt_blob(&e.psd_raw, sink), reference: e.reference }
+    EffectsM { enabled: e.enabled, items: e.items.clone(), psd_raw: opt_blob(&e.psd_raw, sink), reference: e.reference, live: live_m(e, sink) }
+}
+
+/// fork: a layer's live filters (UPSTREAM.md › Live Effects).
+fn live_m(e: &Effects, sink: &mut dyn Sink) -> Option<LiveM> {
+    let sm = e.live.as_deref()?;
+    Some(LiveM {
+        filters: sm.smart_filters.clone(),
+        enabled: sm.filters_enabled,
+        cache: sm.cache.as_ref().map(|c| surface_m(c, sink)),
+        mask: sm.filter_mask.as_ref().map(|m| MaskM { surface: surface_m(&m.surface, sink), enabled: m.enabled, linked: m.linked, density: m.density, feather: m.feather }),
+    })
 }
 
 fn comp_m(c: &LayerComp, sink: &mut dyn Sink) -> LayerCompM {
@@ -392,6 +405,20 @@ impl Loader<'_> {
         m.as_ref().map(|s| self.surface(s)).transpose()
     }
 
+    /// fork: a layer's live filters (UPSTREAM.md › Live Effects).
+    fn live(&mut self, m: &Option<LiveM>) -> Result<Option<Box<SmartObject>>> {
+        let Some(m) = m else { return Ok(None) };
+        let mut sm = SmartObject::live();
+        sm.smart_filters = m.filters.clone();
+        sm.filters_enabled = m.enabled;
+        sm.cache = self.opt_surface(&m.cache)?;
+        sm.filter_mask = match &m.mask {
+            Some(mm) => Some(LayerMask { surface: self.surface(&mm.surface)?, enabled: mm.enabled, linked: mm.linked, density: mm.density, feather: mm.feather }),
+            None => None,
+        };
+        Ok(Some(Box::new(sm)))
+    }
+
     fn opt_blob(&mut self, h: &Option<Hash>) -> Result<Option<Arc<Vec<u8>>>> {
         h.as_ref().map(|h| self.fetch.blob(h)).transpose()
     }
@@ -429,6 +456,7 @@ impl Loader<'_> {
                         items: a.effects.items.clone(),
                         psd_raw: self.opt_blob(&a.effects.psd_raw)?,
                         reference: a.effects.reference,
+                        live: self.live(&a.effects.live)?, // fork: UPSTREAM.md › Live Effects
                     },
                 }),
                 None => None,
@@ -583,6 +611,7 @@ impl Loader<'_> {
                 items: m.effects.items.clone(),
                 psd_raw: self.opt_blob(&m.effects.psd_raw)?,
                 reference: m.effects.reference,
+                live: self.live(&m.effects.live)?, // fork: UPSTREAM.md › Live Effects
             },
             label: m.label,
             content,

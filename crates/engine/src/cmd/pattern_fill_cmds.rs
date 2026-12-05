@@ -246,7 +246,7 @@ mod tests {
         let opaque = LayerId(s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap());
         let doc = Arc::make_mut(&mut s.active_mut().unwrap().doc);
         let l = doc.layer_mut(opaque).unwrap();
-        let fmt = l.surface().unwrap().format();
+        let fmt = l.source_surface().unwrap().format();
         l.content = LayerContent::Raster(photocraft_raster::Surface::with_default(fmt, &[0.2, 0.4, 0.6, 1.0]));
         let video = LayerId(s.execute("layer.videoLayers.newBlankVideoLayer", json!({})).unwrap()["layer"].as_u64().unwrap());
         for old in [opaque, video] {

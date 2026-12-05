@@ -50,7 +50,7 @@ fn lens_flare_extreme_centers_do_not_panic_or_corrupt_pixels() {
 
 fn pixels(s: &Session) -> Vec<f32> {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 48, 32))
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(Rect::new(0, 0, 48, 32))
 }
 
 const IDS: [&str; 34] = [
@@ -210,7 +210,7 @@ fn fibers_fill_an_empty_layer() {
     s.execute("select.rect", json!({"x": 4, "y": 4, "width": 10, "height": 6})).unwrap();
     s.execute("filter.render.fibers", json!({"seed": 3})).unwrap();
     let d = s.active().unwrap();
-    let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap();
     assert_eq!(surf.content_bounds(), Rect::new(4, 4, 14, 10));
 }
 
@@ -378,20 +378,20 @@ fn relight_defaults_change_a_shaded_disc_and_undo() {
     let mut s = relight_session(48, 48);
     let before = {
         let d = s.active().unwrap();
-        d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 48, 48))
+        d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(Rect::new(0, 0, 48, 48))
     };
     let depth = s.active().unwrap().history.past_len();
     s.execute("filter.render.relight", json!({})).unwrap();
     let after = {
         let d = s.active().unwrap();
-        d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 48, 48))
+        d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(Rect::new(0, 0, 48, 48))
     };
     assert_ne!(after, before);
     assert_eq!(s.active().unwrap().history.past_len(), depth + 1);
     s.execute("edit.undo", json!({})).unwrap();
     let undone = {
         let d = s.active().unwrap();
-        d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 48, 48))
+        d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(Rect::new(0, 0, 48, 48))
     };
     assert_eq!(undone, before);
 }
@@ -401,7 +401,7 @@ fn relight_records_a_smart_filter_and_can_be_hidden() {
     let mut s = relight_session(32, 32);
     let before = {
         let d = s.active().unwrap();
-        d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 32, 32))
+        d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(Rect::new(0, 0, 32, 32))
     };
     s.execute("filter.convertForSmartFilters", json!({})).unwrap();
     s.execute("filter.render.relight", json!({"angle": 180, "intensity": 70})).unwrap();
@@ -410,14 +410,14 @@ fn relight_records_a_smart_filter_and_can_be_hidden() {
         let layer = d.doc.layer(d.active_layer.unwrap()).unwrap();
         let photocraft_doc::LayerContent::Smart(sm) = &layer.content else { panic!("expected a smart object") };
         let ok = sm.smart_filters.iter().any(|f| f.command == "filter.render.relight");
-        (ok, layer.surface().unwrap().read_region(Rect::new(0, 0, 32, 32)))
+        (ok, layer.source_surface().unwrap().read_region(Rect::new(0, 0, 32, 32)))
     };
     assert!(is_relight);
     assert_ne!(lit, before);
     s.execute("layer.smartFilter.setVisible", json!({"index": 0, "visible": false})).unwrap();
     let restored = {
         let d = s.active().unwrap();
-        d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 32, 32))
+        d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(Rect::new(0, 0, 32, 32))
     };
     assert_eq!(restored, before);
 }

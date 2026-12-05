@@ -62,7 +62,7 @@ impl Coverage {
                 .ok()
                 .into_iter()
                 .chain(additional_target(doc, active))
-                .filter_map(|id| doc.layer(id).and_then(|l| l.surface()).map(|surface| (id, surface.clone())))
+                .filter_map(|id| doc.layer(id).and_then(|l| l.source_surface()).map(|surface| (id, surface.clone())))
                 .collect(),
         );
         self
@@ -157,7 +157,7 @@ fn fill_layer(doc: &mut Document, id: Result<LayerId>, cov: &Coverage, own_pixel
     }
     // Resolve an absent target only after the no-fill/sample checks, preserving the legacy path.
     let id = id?;
-    let surf = doc.layer(id).and_then(|l| l.surface()).ok_or_else(|| EngineError::Other("Content-Aware fill needs a pixel layer".into()))?;
+    let surf = doc.layer(id).and_then(|l| l.source_surface()).ok_or_else(|| EngineError::Other("Content-Aware fill needs a pixel layer".into()))?;
     let n = surf.format().channels().max(1);
     let has_alpha = surf.format().alpha;
     let has_pixel = |x, y| !has_alpha || surf.sample_channel(x, y, n - 1) > 0.0;

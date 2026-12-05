@@ -134,7 +134,7 @@ fn apply_mask(s: &mut Session, p: &Value) -> Result<Value> {
             // The pixels are read over their content bounds (distant tiles span the gaps between
             // them) as native samples, straight RGBA, the mask's coverage and the re-encoded
             // output; a feathered mask is also rendered over the canvas and those bounds.
-            if let Some(surf) = layer.surface() {
+            if let Some(surf) = layer.source_surface() {
                 let r = surf.content_bounds();
                 let n = surf.channels() as u64;
                 crate::allocation::check_dense(r, n.saturating_mul(8).saturating_add(20), "applying the layer mask")?;
@@ -148,7 +148,7 @@ fn apply_mask(s: &mut Session, p: &Value) -> Result<Value> {
                 mask_only.vector_mask = None;
                 // Cover off-canvas pixels too: outside its area the combined mask is only the
                 // mask's default value, which would hide moved-off content (#3043).
-                let area = layer.surface().map_or(doc.bounds(), |surf| doc.bounds().union(&surf.content_bounds()));
+                let area = layer.source_surface().map_or(doc.bounds(), |surf| doc.bounds().union(&surf.content_bounds()));
                 photocraft_compose::masks::combined_mask(&mask_only, area)
             } else {
                 None
@@ -233,7 +233,7 @@ fn mask_all_objects(s: &mut Session, p: &Value) -> Result<Value> {
     let doc = d.doc.clone();
     crate::commands::check_all_unlocked(&doc, id)?;
     let layer = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-    let region: Option<Region> = match layer.surface() {
+    let region: Option<Region> = match layer.source_surface() {
         Some(surf) if matches!(layer.content, LayerContent::Raster(_)) => {
             photocraft_algo::segment::subject::select_subject(&photocraft_algo::segment::SurfaceSampler(surf), doc.bounds())
         }
@@ -769,7 +769,7 @@ fn transfer_effects(s: &mut Session, p: &Value) -> Result<Value> {
     let payload = match index {
         Some(i) => {
             let e = src.effects.items.get(i).cloned().ok_or_else(|| bad(CMD, format!("the layer has no effect {i}")))?;
-            Effects { enabled: true, items: vec![e], psd_raw: None, reference: None }
+            Effects { enabled: true, items: vec![e], psd_raw: None, reference: None, live: None }
         }
         None => Effects { psd_raw: None, ..src.effects.clone() },
     };
@@ -845,7 +845,7 @@ fn create_layer(s: &mut Session, p: &Value) -> Result<Value> {
         if effects.is_empty() || !l.effects.enabled {
             return Err(other("the layer has no layer effects"));
         }
-        let area = l.surface().map_or(canvas, |s| s.content_bounds().union(&canvas)).inflate(256);
+        let area = l.source_surface().map_or(canvas, |s| s.content_bounds().union(&canvas)).inflate(256);
         let light = doc.global_light;
         let mut below = Vec::new();
         let mut above = Vec::new();

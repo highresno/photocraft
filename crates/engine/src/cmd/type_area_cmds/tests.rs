@@ -44,7 +44,7 @@ fn fill_path_wraps_text_inside_the_work_path_in_one_step() {
         assert_eq!(s.active().unwrap().history.entries().len(), steps + 1, "one history step");
         assert!(matches!(text(&s, id).shape, TextShape::Area { .. }));
         // The ink stays inside the path, in document space.
-        let ink = s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().content_bounds();
+        let ink = s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().content_bounds();
         assert!(ink.x0 >= 49 && ink.x1 <= 251 && ink.y0 >= 49 && ink.y1 <= 201, "depth {depth}: {ink:?}");
         assert!(ink.height() > 30, "several lines");
         assert!(s.undo());

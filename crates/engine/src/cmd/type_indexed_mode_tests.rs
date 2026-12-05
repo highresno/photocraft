@@ -103,7 +103,7 @@ fn pixels(s: &Session) -> Vec<u8> {
     let b = d.bounds();
     let mut out = Vec::new();
     for (_, _, l) in d.walk() {
-        let Some(surface) = l.surface() else { continue };
+        let Some(surface) = l.source_surface() else { continue };
         for y in b.y0..b.y1 {
             for x in b.x0..b.x1 {
                 out.extend(surface.rgba(x, y).map(|v| (v * 255.0).round() as u8));

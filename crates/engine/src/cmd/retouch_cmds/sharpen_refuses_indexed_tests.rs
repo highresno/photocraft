@@ -26,7 +26,7 @@ fn stroke() -> Value {
 
 /// How far apart the two pixels across the edge are, summed over the native channels.
 fn edge_contrast(s: &Session) -> f32 {
-    let surf = s.active().unwrap().doc.layers[0].surface().unwrap();
+    let surf = s.active().unwrap().doc.layers[0].source_surface().unwrap();
     surf.pixel(31, 32).iter().zip(surf.pixel(32, 32)).map(|(a, b)| (a - b).abs()).sum()
 }
 

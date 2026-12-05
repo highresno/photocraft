@@ -103,7 +103,7 @@ fn the_background_among_a_selection_of_several_refuses_as_locked() {
     let st = s.active().unwrap();
     assert!(st.doc == before && st.revision == revision, "nothing moved, not even {paint:?} or {text:?}");
     assert!(st.doc.is_background(bg), "still the Background");
-    assert_eq!(st.doc.layer(bg).unwrap().surface().unwrap().content_bounds(), Rect::new(0, 0, 200, 200));
+    assert_eq!(st.doc.layer(bg).unwrap().source_surface().unwrap().content_bounds(), Rect::new(0, 0, 200, 200));
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn a_selection_limits_the_pixels_of_every_selected_layer() {
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 30, "height": 200})).unwrap();
     s.execute("edit.transform", json!({"matrix": [1, 0, 0, 1, 0, 100]})).unwrap();
     let st = s.active().unwrap();
-    let surf = st.doc.layer(paint).unwrap().surface().unwrap();
+    let surf = st.doc.layer(paint).unwrap().source_surface().unwrap();
     assert_eq!(surf.content_bounds(), Rect::new(10, 10, 50, 130));
     assert_eq!(surf.sample_channel(20, 15, 3), 0.0, "the selected part left");
     assert_eq!(surf.sample_channel(40, 15, 3), 1.0, "the rest stayed");
@@ -413,7 +413,7 @@ fn a_linked_background_stays_out_of_a_transform_of_its_partner() {
         assert_eq!(moved_layers(&r), [a.0], "{p}");
         let st = s.active().unwrap();
         assert!(st.doc.is_background(bg), "{p}: still the Background");
-        assert_eq!(st.doc.layer(bg).unwrap().surface().unwrap().content_bounds(), Rect::new(0, 0, 200, 200), "{p}: and where it was");
+        assert_eq!(st.doc.layer(bg).unwrap().source_surface().unwrap().content_bounds(), Rect::new(0, 0, 200, 200), "{p}: and where it was");
     }
     assert_eq!(bounds(&s, a), Rect::new(20, 10, 40, 30), "A moved both times");
 }

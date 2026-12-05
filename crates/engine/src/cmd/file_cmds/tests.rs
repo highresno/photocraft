@@ -2429,7 +2429,7 @@ fn flatten_all_layer_effects_and_masks() {
         assert_eq!(r["flattened"], 1);
         let l = doc(&s).layer(id).unwrap();
         assert!(l.mask.is_none());
-        assert!(l.surface().unwrap().content_bounds().x0 >= 20);
+        assert!(l.source_surface().unwrap().content_bounds().x0 >= 20);
         assert!(composite(&s, 25, 15)[1] > 0.99 && composite(&s, 25, 15)[0] < 0.01);
         // Each script is a single history step.
         assert!(s.undo());

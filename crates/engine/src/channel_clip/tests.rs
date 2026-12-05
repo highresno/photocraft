@@ -17,7 +17,7 @@ fn session(depth: u32) -> Session {
 
 fn px(s: &Session, x: i32, y: i32) -> Vec<f32> {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().pixel(x, y)
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().pixel(x, y)
 }
 
 fn layers(s: &Session) -> usize {

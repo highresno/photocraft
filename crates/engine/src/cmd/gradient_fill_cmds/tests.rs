@@ -243,7 +243,7 @@ fn classic_gradient_still_paints_pixels() {
     s.execute("paint.gradient", json!({"from": [0, 0], "to": [48, 0], "colors": ["#000000", "#ffffff"], "dither": false})).unwrap();
     assert_eq!(layer_count(&s), 1, "no fill layer");
     let d = s.active().unwrap();
-    let px = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().pixel(1, 5);
+    let px = d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().pixel(1, 5);
     assert!(px[0] < 0.1);
 }
 

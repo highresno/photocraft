@@ -83,7 +83,7 @@ fn edges_come_from_the_visible_composite() {
     // on black but its edge where it was.
     s.execute("layer.newAdjustmentLayer.invert", json!({})).unwrap();
     let st = s.active().unwrap();
-    assert!(st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| l.surface().is_none()));
+    assert!(st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| l.source_surface().is_none()));
     let mut src = EdgeSource::new(&s).unwrap();
     let p = src.snap([44.0, 50.0], settings).unwrap();
     assert!((p[0] - 40.0).abs() < 0.01, "{p:?}");

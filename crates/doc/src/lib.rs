@@ -305,6 +305,25 @@ pub struct Effects {
     /// strokes and glows) anchor their tiling. It moves with the layer. `None` = the layer's
     /// top-left.
     pub reference: Option<(f64, f64)>,
+    /// fork: live filters (UPSTREAM.md › Live Effects): a stand-in smart object (source
+    /// [`LIVE_SOURCE`], no bytes) whose smart filters run on the layer's own pixels
+    /// ([`Layer::source_surface`]); its `cache` is what the layer shows ([`Layer::surface`]).
+    pub live: Option<Box<SmartObject>>,
+}
+
+/// fork: the embedded "file name" of a layer's live filter stack ([`Effects::live`]).
+pub const LIVE_SOURCE: &str = "photocraft-live-filters";
+
+impl SmartObject {
+    /// fork: an empty live filter stack for [`Effects::live`].
+    pub fn live() -> SmartObject {
+        SmartObject::new(SmartSource::Embedded { file_name: LIVE_SOURCE.into(), bytes: Arc::new(Vec::new()) }, Affine::IDENTITY, None)
+    }
+
+    /// fork: whether this is a layer's live filter stack.
+    pub fn is_live(&self) -> bool {
+        matches!(&self.source, SmartSource::Embedded { file_name, bytes } if file_name == LIVE_SOURCE && bytes.is_empty())
+    }
 }
 
 /// Deepest group nesting a document may hold: a layer inside this many nested groups is the
@@ -750,7 +769,47 @@ impl Layer {
             _ => None,
         }
     }
+    /// What the layer shows: its live filters' result when it has any (fork: UPSTREAM.md › Live
+    /// Effects), else [`Layer::source_surface`]. Renderers read this; edits read the source.
     pub fn surface(&self) -> Option<&Surface> {
+        self.live_view().or_else(|| self.source_surface())
+    }
+
+    /// fork: the live filter stack (on and with a visible filter) and its rendered pixels.
+    pub fn live_view(&self) -> Option<&Surface> {
+        if !self.live_active() {
+            return None;
+        }
+        self.effects.live.as_ref()?.cache.as_ref()
+    }
+
+    /// fork: whether the layer's live filters change what it shows.
+    pub fn live_active(&self) -> bool {
+        matches!(self.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Smart(_))
+            && self.effects.enabled
+            && self.effects.live.as_ref().is_some_and(|sm| sm.filters_enabled && sm.smart_filters.iter().any(|f| f.visible))
+    }
+
+    /// fork: the smart filter stack the Layers panel and the smart filter commands edit: a smart
+    /// object's own, else the layer's live filters.
+    pub fn filter_stack(&self) -> Option<&SmartObject> {
+        match &self.content {
+            LayerContent::Smart(sm) => Some(sm),
+            _ => self.effects.live.as_deref(),
+        }
+    }
+
+    /// fork: [`Layer::filter_stack`], for editing.
+    pub fn filter_stack_mut(&mut self) -> Option<&mut SmartObject> {
+        match &mut self.content {
+            LayerContent::Smart(sm) => Some(sm),
+            _ => self.effects.live.as_deref_mut(),
+        }
+    }
+
+    /// The layer's own pixels (its raster, or the type, shape or smart object render), before
+    /// live filters.
+    pub fn source_surface(&self) -> Option<&Surface> {
         match &self.content {
             LayerContent::Raster(s) => Some(s),
             LayerContent::Text(t) => t.cache.as_ref(),

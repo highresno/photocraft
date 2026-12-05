@@ -25,12 +25,12 @@ fn last(s: &Session) -> (usize, Option<String>) {
 
 fn pixels(s: &Session) -> Vec<f32> {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(d.doc.bounds())
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(d.doc.bounds())
 }
 
 fn px(s: &Session, x: i32, y: i32) -> Vec<f32> {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().pixel(x, y)
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().pixel(x, y)
 }
 
 /// Runs a click that must fill nothing: `filled: false`, no error, no state, no pixel change.

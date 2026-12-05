@@ -92,11 +92,17 @@ fn below_of(doc: &Document, contents: SmartContentsId) -> Option<&[Layer]> {
 pub(crate) struct FxSource {
     pub key: [u8; 32],
     below: Vec<Layer>,
+    /// A live filter stack's source: its layer's own pixels (UPSTREAM.md › Live Effects).
+    raw: Option<Surface>,
 }
 
 impl FxSource {
-    /// The composite of the layers below, over the canvas, in the document's pixel format.
+    /// The composite of the layers below, over the canvas, in the document's pixel format (a live
+    /// filter stack: its layer's own pixels).
     pub(crate) fn render(&self, doc: &Document) -> Surface {
+        if let Some(raw) = &self.raw {
+            return raw.clone();
+        }
         let mut d = doc.clone();
         d.layers = self.below.clone();
         photocraft_compose::composite_to_surface(&d, doc.bounds(), doc.pixel_format(), None)
@@ -106,6 +112,9 @@ impl FxSource {
 /// `Some` for an effect layer of `doc`: the key its composite below is cached under. The same
 /// layers below give the same key; anything changed below gives a new one.
 pub(crate) fn source(doc: &Document, sm: &SmartObject) -> Option<FxSource> {
+    if sm.is_live() {
+        return Some(live_source(doc, sm));
+    }
     if !is_effect(sm) {
         return None;
     }
@@ -117,7 +126,7 @@ pub(crate) fn source(doc: &Document, sm: &SmartObject) -> Option<FxSource> {
         if crate::layer_multi_cmds::stack_pixels_equal(&m.below, below) {
             let key = m.key;
             memos.push(m);
-            return Some(FxSource { key, below: below.to_vec() });
+            return Some(FxSource { key, below: below.to_vec(), raw: None });
         }
     }
     let mut h = blake3::Hasher::new();
@@ -130,7 +139,7 @@ pub(crate) fn source(doc: &Document, sm: &SmartObject) -> Option<FxSource> {
     while memos.len() > MEMO_ENTRIES {
         memos.remove(0);
     }
-    Some(FxSource { key, below: below.to_vec() })
+    Some(FxSource { key, below: below.to_vec(), raw: None })
 }
 
 /// Whether the effect layer with `contents` was last rendered from other layers than the ones
@@ -147,6 +156,8 @@ fn stale(doc: &Document, contents: SmartContentsId) -> bool {
 /// its own first, so each one follows its own layers below. Never fails the edit it follows: an
 /// effect that can't render keeps the layer's previous pixels.
 pub(crate) fn refresh_all(doc: &mut Document) {
+    // Live filters first: an effect layer above sees what they show.
+    refresh_live(doc);
     if !any(doc) {
         return;
     }
@@ -244,4 +255,161 @@ pub fn specs() -> Vec<CommandSpec> {
         run: new_effect_layer,
         journal: true,
     }]
+}
+
+// ---------------------------------------------------------------------------------------------
+// Live filters (UPSTREAM.md › Live Effects)
+//
+// A pixel, type, shape or smart object layer can carry live filters: `Effects::live`, a stand-in
+// smart object whose smart filters run on the layer's own pixels (`Layer::source_surface`). Its
+// cache is what the layer shows (`Layer::surface`), so the compositor needs no change. The smart
+// filter commands, dialogs and Layers panel rows work on it as on a smart object's filters
+// (`smart_cmds::filters::smart`). After every edit [`refresh_live`] compares each layer's pixels
+// with what its filters last ran on (tile pointers, no pixel reads) and reruns the stack when they
+// changed; the stage cache keeps a settings change to the edited filter and the ones above it.
+
+struct LiveMemo {
+    contents: SmartContentsId,
+    fmt: PixelFormat,
+    raw: Surface,
+    key: [u8; 32],
+}
+
+static LIVE_MEMOS: Mutex<Vec<LiveMemo>> = Mutex::new(Vec::new());
+const LIVE_MEMO_ENTRIES: usize = 32;
+
+/// The layer whose live filter stack has `contents`.
+fn live_owner(layers: &[Layer], contents: SmartContentsId) -> Option<&Layer> {
+    for l in layers {
+        if l.effects.live.as_ref().is_some_and(|sm| sm.contents_id == contents) {
+            return Some(l);
+        }
+        if let Some(found) = l.children().and_then(|ch| live_owner(ch, contents)) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
+    let fmt = doc.pixel_format();
+    let raw = live_owner(&doc.layers, sm.contents_id).and_then(Layer::source_surface).cloned().unwrap_or_else(|| Surface::new(fmt));
+    let mut memos = LIVE_MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(i) = memos.iter().position(|m| m.contents == sm.contents_id && m.fmt == fmt) {
+        let m = memos.remove(i);
+        if crate::layer_multi_cmds::surfaces_same(&m.raw, &raw) {
+            let key = m.key;
+            memos.push(m);
+            return FxSource { key, below: Vec::new(), raw: Some(raw) };
+        }
+    }
+    let mut h = blake3::Hasher::new();
+    h.update(photocraft_doc::LIVE_SOURCE.as_bytes());
+    h.update(&sm.contents_id.0.to_le_bytes());
+    h.update(&GENERATION.fetch_add(1, Ordering::Relaxed).to_le_bytes());
+    h.update(format!("{fmt:?}").as_bytes());
+    let key = *h.finalize().as_bytes();
+    memos.push(LiveMemo { contents: sm.contents_id, fmt, raw: raw.clone(), key });
+    while memos.len() > LIVE_MEMO_ENTRIES {
+        memos.remove(0);
+    }
+    FxSource { key, below: Vec::new(), raw: Some(raw) }
+}
+
+/// Whether the live filters with `contents` last ran on other pixels than `raw`.
+fn live_stale(contents: SmartContentsId, fmt: PixelFormat, raw: &Surface) -> bool {
+    let memos = LIVE_MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
+    !memos.iter().any(|m| m.contents == contents && m.fmt == fmt && crate::layer_multi_cmds::surfaces_same(&m.raw, raw))
+}
+
+/// Re-render the live filters of every layer whose pixels changed (or that has no render yet).
+/// A duplicated layer gets a stack of its own first. Never fails the edit it follows: a stack
+/// that can't render keeps its previous pixels.
+pub(crate) fn refresh_live(doc: &mut Document) {
+    fn collect(layers: &[Layer], out: &mut Vec<LayerId>) {
+        for l in layers {
+            if let Some(ch) = l.children() {
+                collect(ch, out);
+            }
+            if l.effects.live.is_some() {
+                out.push(l.id);
+            }
+        }
+    }
+    let mut ids = Vec::new();
+    collect(&doc.layers, &mut ids);
+    if ids.is_empty() {
+        return;
+    }
+    let fmt = doc.pixel_format();
+    let mut seen = std::collections::HashSet::new();
+    for id in ids {
+        let mut fresh = false;
+        let Some(l) = doc.layer_mut(id) else { continue };
+        let Some(sm) = l.effects.live.as_deref_mut() else { continue };
+        if !seen.insert(sm.contents_id) {
+            sm.contents_id = SmartContentsId::fresh();
+            seen.insert(sm.contents_id);
+            fresh = true;
+        }
+        // An empty stack shows the layer as it is.
+        if sm.smart_filters.is_empty() {
+            l.effects.live = None;
+            continue;
+        }
+        let (contents, missing) = (sm.contents_id, sm.cache.is_none());
+        let stale = match l.source_surface() {
+            Some(raw) => live_stale(contents, fmt, raw),
+            None => false,
+        };
+        if l.visible && (fresh || missing || stale) {
+            let _ = refresh_live_layer(doc, id);
+        }
+    }
+}
+
+/// Re-render layer `id`'s live filters now. `Ok(false)` when it has none.
+pub(crate) fn refresh_live_layer(doc: &mut Document, id: LayerId) -> Result<bool> {
+    refresh_live_layer_in(doc, id, &crate::jobs::JobCtx::new())
+}
+
+/// [`refresh_live_layer`] under a job's cancellation context.
+pub(crate) fn refresh_live_layer_in(doc: &mut Document, id: LayerId, ctx: &crate::jobs::JobCtx) -> Result<bool> {
+    let Some(sm) = doc.layer(id).and_then(|l| l.effects.live.as_deref()).cloned() else { return Ok(false) };
+    let Some(px) = crate::smart_cmds::render_in_ctx(doc, &sm, ctx)? else { return Ok(false) };
+    if let Some(live) = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()) {
+        live.cache = Some(px);
+    }
+    Ok(true)
+}
+
+/// Add live filter `sf` to layer `id` (a pixel, type, shape or smart object layer) and render it.
+/// A selection becomes the filter mask, as for a smart filter.
+pub(crate) fn add_live_filter_in(
+    doc: &mut Document,
+    id: LayerId,
+    sf: photocraft_doc::SmartFilter,
+    selection: Option<&Surface>,
+    ctx: &crate::jobs::JobCtx,
+) -> Result<()> {
+    ctx.check()?;
+    let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
+    let sm = l.effects.live.get_or_insert_with(|| Box::new(SmartObject::live()));
+    if let Some(sel) = selection
+        && sm.filter_mask.is_none()
+    {
+        sm.filter_mask = Some(photocraft_doc::LayerMask { surface: sel.clone(), enabled: true, linked: true, density: 1.0, feather: 0.0 });
+    }
+    sm.smart_filters.push(sf);
+    // Effects shown: the new filter is seen.
+    l.effects.enabled = true;
+    if !refresh_live_layer_in(doc, id, ctx)? {
+        return Err(EngineError::Other("the live filter could not be rendered".into()));
+    }
+    Ok(())
+}
+
+/// Whether filters on layer `l` become live filters: pixel, type and shape layers.
+pub(crate) fn takes_live_filters(l: &Layer) -> bool {
+    matches!(l.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_))
 }

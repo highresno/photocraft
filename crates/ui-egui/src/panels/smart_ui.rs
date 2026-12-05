@@ -118,7 +118,8 @@ pub(crate) fn smart_filters_header_geometry(size: LayerThumbnailSize, pro: bool)
 /// Smart Filters header + one row per filter (top filter first, as in Photoshop) under a smart
 /// layer. Edits are queued in `actions` as engine commands.
 pub fn has_filters(l: &Layer) -> bool {
-    matches!(&l.content, LayerContent::Smart(sm) if !sm.smart_filters.is_empty())
+    // fork: live filters too (UPSTREAM.md › Live Effects).
+    l.filter_stack().is_some_and(|sm| !sm.smart_filters.is_empty())
 }
 
 /// The two rings in the layer row indicate an attached Smart Filters stack.
@@ -142,7 +143,7 @@ fn select_before_editor(app: &mut PhotocraftApp, layer: u64, actions: &mut Vec<(
 
 /// Paint the Smart Filters header and one row per filter of Smart Object `l` (top filter first), with their drag, drop and click handling; actions go to `actions`.
 pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l: &Layer, depth: usize, actions: &mut Vec<(String, Value)>) {
-    let LayerContent::Smart(sm) = &l.content else { return };
+    let Some(sm) = l.filter_stack() else { return }; // fork: live filters
     if sm.smart_filters.is_empty() {
         return;
     }
@@ -277,6 +278,8 @@ fn filter_row_label(sm: &SmartObject, index: Option<usize>) -> (String, bool, bo
     match index {
         // fork: effect layers call their stack "Effects".
         None if photocraft_engine::fx_layer_cmds::is_effect(sm) => ("Effects".to_string(), sm.filters_enabled, sm.filters_enabled),
+        // fork: a layer's live filters are "Live Filters" (UPSTREAM.md › Live Effects).
+        None if sm.is_live() => (tl!("Live Filters").to_string(), sm.filters_enabled, sm.filters_enabled),
         None => (tl!("Smart Filters").to_string(), sm.filters_enabled, sm.filters_enabled),
         Some(i) => {
             let filter = &sm.smart_filters[i];
@@ -347,7 +350,7 @@ pub(crate) fn selected(ctx: &egui::Context, doc: &Document, active: Option<Layer
     if drawn + 1 < ctx.cumulative_pass_nr() {
         return None;
     }
-    let LayerContent::Smart(sm) = &doc.layer(LayerId(layer))?.content else { return None };
+    let sm = doc.layer(LayerId(layer))?.filter_stack()?; // fork: live filters
     let exists = match filter {
         Some(i) => i < sm.smart_filters.len(),
         None => !sm.smart_filters.is_empty(),
@@ -376,8 +379,8 @@ pub(crate) fn forget_hidden(ctx: &egui::Context, doc: photocraft_doc::DocId) {
 pub(crate) fn drag_feedback(ctx: &egui::Context, doc: &Document) {
     let Some((from, filter)) = ctx.data(|d| d.get_temp::<FilterDrag>(drag_key())) else { return };
     let Some(p) = ctx.input(|i| i.pointer.interact_pos()) else { return };
-    let label = match (filter, doc.layer(LayerId(from)).map(|l| &l.content)) {
-        (Some(i), Some(LayerContent::Smart(sm))) => sm.smart_filters.get(i).map_or_else(String::new, filter_label),
+    let label = match (filter, doc.layer(LayerId(from)).and_then(|l| l.filter_stack())) {
+        (Some(i), Some(sm)) => sm.smart_filters.get(i).map_or_else(String::new, filter_label),
         _ => "Smart Filters".to_string(),
     };
     crate::layer_transfer::ghost(ctx, p, &label);

@@ -32,7 +32,7 @@ fn session(w: u32, h: u32) -> Session {
 fn pixels(s: &Session) -> Vec<f32> {
     let d = s.active().unwrap();
     let l = d.doc.layer(d.active_layer.unwrap()).unwrap();
-    l.surface().unwrap().read_region(d.doc.bounds())
+    l.source_surface().unwrap().read_region(d.doc.bounds())
 }
 
 /// Poll until job `id` ends (or 60 s pass); returns its event.
@@ -385,7 +385,7 @@ fn background_filter_on_a_channel_fades_that_channel_after_a_tab_switch() {
         };
         let layer = |s: &Session| {
             let st = &s.documents()[0];
-            st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().pixel(5, 5)
+            st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().pixel(5, 5)
         };
         let (pattern, pixels) = (channel(&s, 0), layer(&s));
         let id = job(s.start("filter.blur.gaussianBlur", json!({"radius": 2})).unwrap());
@@ -706,7 +706,7 @@ fn content_aware_move_runs_as_a_job() {
     assert!(s.cancel_job(id));
     s.join_cancelled_jobs();
     assert_eq!(wait_event(&mut s, id).outcome, JobOutcome::Cancelled);
-    assert_eq!(pixels(&s), before.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().read_region(before.bounds()));
+    assert_eq!(pixels(&s), before.layer(s.active().unwrap().active_layer.unwrap()).unwrap().source_surface().unwrap().read_region(before.bounds()));
 }
 
 #[test]

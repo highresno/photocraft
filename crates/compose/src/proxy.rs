@@ -68,6 +68,10 @@ fn shrink_layer(l: &mut Layer, k: u32) {
     if let Some(fc) = &mut l.fill_cache {
         fc.surface = downsample(&fc.surface, k);
     }
+    // fork: live filters' render, which the layer shows (UPSTREAM.md › Live Effects).
+    if let Some(live) = &mut l.effects.live {
+        live.cache = live.cache.as_ref().map(|s| downsample(s, k));
+    }
     match &mut l.content {
         LayerContent::Raster(s) => *s = downsample(s, k),
         LayerContent::Group(g) => {

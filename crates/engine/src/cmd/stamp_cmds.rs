@@ -226,7 +226,7 @@ mod tests {
     }
 
     fn rgba(s: &Session, id: LayerId, x: i32, y: i32) -> [f32; 4] {
-        s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().rgba(x, y)
+        s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().rgba(x, y)
     }
 
     fn ids(s: &Session) -> Vec<LayerId> {
@@ -252,7 +252,7 @@ mod tests {
             let l = st.doc.layer(id).unwrap();
             assert!(l.visible && matches!(l.content, LayerContent::Raster(_)));
             assert!(l.name.starts_with("Layer "), "{}", l.name);
-            assert!(l.surface().unwrap().format().alpha);
+            assert!(l.source_surface().unwrap().format().alpha);
             // The visible composite: blue square on red; the hidden green layer is left out.
             assert!(close(rgba(&s, id, 30, 30), [0.0, 0.0, 1.0, 1.0]), "{depth}: {:?}", rgba(&s, id, 30, 30));
             assert!(close(rgba(&s, id, 2, 2), [1.0, 0.0, 0.0, 1.0]));
@@ -290,7 +290,7 @@ mod tests {
         s.execute("layer.new.layer", json!({"name": "Opaque"})).unwrap();
         let opaque = s.active().unwrap().active_layer.unwrap();
         let l = std::sync::Arc::make_mut(&mut s.active_mut().unwrap().doc).layer_mut(opaque).unwrap();
-        let fmt = l.surface().unwrap().format();
+        let fmt = l.source_surface().unwrap().format();
         l.content = LayerContent::Raster(photocraft_raster::Surface::with_default(fmt, &[0.0, 1.0, 0.0, 1.0]));
         let video = LayerId(s.execute("layer.videoLayers.newBlankVideoLayer", json!({})).unwrap()["layer"].as_u64().unwrap());
         for old in [opaque, video] {

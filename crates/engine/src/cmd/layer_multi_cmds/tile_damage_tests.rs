@@ -397,7 +397,7 @@ fn painting_command_hints_cover_their_changed_tiles() {
             s.execute("select.deselect", json!({})).unwrap();
         }
         if cmd != "type.setStyle" {
-            let layer = doc(&s).layers.iter().find(|l| l.surface().is_some() && !doc(&s).is_background(l.id)).unwrap().id;
+            let layer = doc(&s).layers.iter().find(|l| l.source_surface().is_some() && !doc(&s).is_background(l.id)).unwrap().id;
             s.select_layer(layer).unwrap();
         }
         let before = doc(&s);

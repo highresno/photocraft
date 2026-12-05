@@ -139,6 +139,28 @@ the same commit. Format:
   `panels/layer_menu_ui.rs`, `crates/io/src/effects_map.rs` (`PHOTO_MULTI`). All `// fork:`.
 - On sync: keep the labels and the one-effect editor; if upstream reworks the Layer Style dialog,
   re-attach `single_body`. Command ids (`layer.layerStyle.*`) are unchanged.
+- Live filters (same feature): a filter on a pixel, type or shape layer is no longer destructive.
+  It becomes a live filter: `Effects::live` (doc) is a stand-in smart object (`LIVE_SOURCE`) whose
+  smart filters run on the layer's own pixels; its cache is what the layer shows. `Layer::surface()`
+  now returns what the layer shows; the old meaning is `Layer::source_surface()` (engine and io use
+  it everywhere, by a bulk rename). The smart filter commands, dialogs and Layers rows ("Live
+  Filters") edit it through `Layer::filter_stack`. `fx_layer_cmds::refresh_live` (after every edit)
+  reruns a stack when the layer's tiles changed; the smart filter stage cache keeps a settings
+  change cheap. Params `"destructive": true` apply a filter to the pixels as before. The Add Effect
+  menu lists common filters too. Type/shape layers take filters without the rasterize prompt.
+  `.pcraft` saves the stack (`EffectsM::live`); PSD export bakes such layers into pixels of what
+  they show (`psd_export/document.rs` `bake_live_filters`), so Photoshop sees the same picture but
+  not the live filters. Compose fast paths skip such layers (`native*.rs`, `uniform.rs`), and the
+  proxy, viewport, CMYK stand-in and sharp zoom paths scale the live render too.
+  Known gaps: a brush stroke on such a layer shows filtered when the stroke ends; filters can't be
+  dragged between layers onto a layer without a stack.
+  Files (all `// fork:`): `crates/doc/src/lib.rs`, `crates/format/src/{manifest,convert}.rs`,
+  `crates/engine/src/cmd/fx_layer_cmds.rs` (live section), `filters.rs`, `smart_cmds.rs`,
+  `smart_cmds/{filters,rendering}.rs`, `layer_multi_cmds{.rs,/damage.rs}`, `hr_sharp_view.rs`,
+  `crates/compose/src/{viewport,proxy,native,native_lab,uniform,cmyk_split}.rs`,
+  `crates/io/src/psd_export/document.rs`, `crates/ui-egui/src/panels/smart_ui.rs`.
+  On sync: upstream code that calls `Layer::surface()` to EDIT pixels must use `source_surface()`;
+  run `grep -rn "\.surface()" crates/engine crates/io` after a sync and rename new hits.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

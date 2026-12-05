@@ -501,7 +501,7 @@ fn colourful(mode: &str, depth: u32) -> crate::Session {
 
 fn pixels(s: &crate::Session) -> Vec<Vec<f32>> {
     let d = s.active().unwrap();
-    let bg = d.doc.layers[0].surface().unwrap();
+    let bg = d.doc.layers[0].source_surface().unwrap();
     [(2, 2), (10, 2), (2, 10), (10, 10)].iter().map(|&(x, y)| bg.pixel(x, y)).collect()
 }
 

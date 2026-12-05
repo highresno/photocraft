@@ -10,7 +10,7 @@ fn session() -> Session {
 fn px(s: &Session, x: i32, y: i32) -> [f32; 4] {
     let st = s.active().unwrap();
     let l = st.doc.layer(st.active_layer.unwrap()).unwrap();
-    l.surface().unwrap().rgba(x, y)
+    l.source_surface().unwrap().rgba(x, y)
 }
 
 fn close(a: [f32; 4], b: [f32; 4]) -> bool {
@@ -75,7 +75,7 @@ fn opacity_mode_and_preserve_transparency() {
     // Dissolve paints whole pixels only.
     s.execute(CMD, json!({"contents": "black", "mode": "dissolve", "opacity": 50})).unwrap();
     let st = s.active().unwrap();
-    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
+    let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap();
     let blacks = (0..40).flat_map(|x| (0..30).map(move |y| (x, y))).filter(|&(x, y)| surf.rgba(x, y)[0] < 0.01).count();
     assert!(blacks > 300 && blacks < 900, "{blacks}");
     assert!((0..40).all(|x| {
@@ -185,7 +185,7 @@ fn timing_24mp() {
     s.execute("select.deselect", json!({})).unwrap();
     // The old per-pixel f32 path, for comparison.
     let st = s.active().unwrap();
-    let mut surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().clone();
+    let mut surf = st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().clone();
     let t = std::time::Instant::now();
     crate::pixels::try_fill_surface(&mut surf, Rect::new(0, 0, 6000, 4000), [0.2, 0.4, 0.6, 1.0], None, false).unwrap();
     println!("{:<48} {:>8.1} ms", "fallible fill_surface, no selection", t.elapsed().as_secs_f64() * 1000.0);
@@ -287,7 +287,7 @@ fn unselected_tiles_stay_shared() {
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("edit.fill", json!({"color": "#336699"})).unwrap();
     let id = s.active().unwrap().active_layer.unwrap();
-    let surf = |s: &Session| s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().clone();
+    let surf = |s: &Session| s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().clone();
     for (cmd, params) in
         [("edit.fill", json!({"color": "#ff0000"})), ("edit.stroke", json!({"width": 4, "color": "#00ff00", "location": "inside"})), ("edit.clear", json!({}))]
     {

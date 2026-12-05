@@ -438,6 +438,10 @@ pub fn refresh(doc: &mut Document, id: LayerId) -> Result<bool> {
 
 fn refresh_in(doc: &mut Document, id: LayerId, ctx: &JobCtx) -> Result<bool> {
     let mut l = doc.layer(id).cloned().ok_or(EngineError::NoLayer(id))?;
+    // fork: a layer's live filters re-render from its own pixels (UPSTREAM.md › Live Effects).
+    if !matches!(l.content, LayerContent::Smart(_)) && l.effects.live.is_some() {
+        return crate::fx_layer_cmds::refresh_live_layer_in(doc, id, ctx);
+    }
     if !matches!(l.content, LayerContent::Smart(_)) {
         return Err(other("the layer is not a smart object"));
     }

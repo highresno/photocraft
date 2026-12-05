@@ -100,7 +100,7 @@ pub(super) fn native_pixels(doc: &Document, layer: Option<LayerId>) -> Result<(V
     match layer {
         Some(id) => {
             let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-            let s = match l.surface() {
+            let s = match l.source_surface() {
                 Some(s) => s,
                 None => {
                     if let LayerContent::Shape(shape) = &l.content {
@@ -187,7 +187,7 @@ fn ref_planes(doc: &Document, layer: Option<LayerId>, active: Option<LayerId>, r
         ChanRef::Transparency => {
             let id = layer.or(active).ok_or_else(|| EngineError::Other("transparency needs a layer".into()))?;
             let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-            match l.surface() {
+            match l.source_surface() {
                 Some(s) => {
                     let mut px = vec![[0.0f32; 4]; area.width() as usize * area.height() as usize];
                     s.read_rgba_into(area, &mut px);

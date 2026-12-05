@@ -22,7 +22,7 @@ pub(super) fn target(s: &Session) -> &Layer {
 }
 
 fn alphas(s: &Session) -> Vec<f32> {
-    let surf = target(s).surface().unwrap();
+    let surf = target(s).source_surface().unwrap();
     (0..40).flat_map(|y| (0..64).map(move |x| (x, y))).map(|(x, y)| surf.rgba(x, y)[3]).collect()
 }
 
@@ -42,7 +42,7 @@ fn a_click_on_a_transparency_locked_layer_erases_as_on_an_unlocked_one() {
         let h = s.active().unwrap().history.past_len();
         s.execute("paint.backgroundEraser", click()).unwrap();
         assert_eq!(s.active().unwrap().history.past_len(), h + 1, "{depth}-bit: one History step");
-        assert_eq!(target(&s).surface().unwrap().rgba(32, 20)[3], 0.0, "{depth}-bit: erased to transparency");
+        assert_eq!(target(&s).source_surface().unwrap().rgba(32, 20)[3], 0.0, "{depth}-bit: erased to transparency");
         assert_eq!(alphas(&s), want, "{depth}-bit: the same alpha as on an unlocked layer");
         assert!(target(&s).locks.transparency, "{depth}-bit: the lock stays on");
         assert_eq!(target(&s).name, "Target", "{depth}-bit: the same layer");
@@ -60,9 +60,9 @@ fn a_drag_and_the_live_preview_erase_a_transparency_locked_layer_too() {
         live.push(&[photocraft_paint::StrokePoint::new(q[0], q[1], 1.0)]).unwrap();
     }
     let id = s.active().unwrap().active_layer.unwrap();
-    let shown = live.doc.layer(id).unwrap().surface().unwrap().clone();
+    let shown = live.doc.layer(id).unwrap().source_surface().unwrap().clone();
     s.execute("paint.backgroundEraser", opts(&all)).unwrap();
-    let surf = target(&s).surface().unwrap();
+    let surf = target(&s).source_surface().unwrap();
     for x in [8, 32, 56] {
         assert_eq!(surf.rgba(x, 20)[3], 0.0, "({x}, 20) erased");
         assert_eq!(shown.rgba(x, 20)[3], 0.0, "the preview shows ({x}, 20) erased");
@@ -90,10 +90,10 @@ fn with_a_colour_channel_target_the_preview_matches_the_commit_on_a_locked_layer
             live.push(&[photocraft_paint::StrokePoint::new(q[0], q[1], 1.0)]).unwrap();
         }
         let id = s.active().unwrap().active_layer.unwrap();
-        let shown = live.doc.layer(id).unwrap().surface().unwrap().clone();
+        let shown = live.doc.layer(id).unwrap().source_surface().unwrap().clone();
         let before = alphas(&s);
         s.execute("paint.backgroundEraser", opts(&all)).unwrap();
-        let surf = target(&s).surface().unwrap();
+        let surf = target(&s).source_surface().unwrap();
         assert!(surf.rgba(32, 12)[1] > 0.0, "{depth}-bit: the green channel moved towards the white background");
         for (x, y) in (0..40).flat_map(|y| (0..64).map(move |x| (x, y))) {
             assert_eq!(shown.rgba(x, y), surf.rgba(x, y), "{depth}-bit ({x}, {y}): preview = commit");
@@ -123,10 +123,10 @@ fn the_eraser_and_the_magic_eraser_keep_painting_the_background_colour() {
     let mut s = session(8);
     s.execute("layer.setProps", json!({"locks": {"transparency": true}})).unwrap();
     s.execute("paint.magicEraser", json!({"x": 32, "y": 20})).unwrap();
-    assert_eq!(target(&s).surface().unwrap().rgba(32, 20), [1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(target(&s).source_surface().unwrap().rgba(32, 20), [1.0, 1.0, 1.0, 1.0]);
     // Eraser: the same.
     let mut s = session(8);
     s.execute("layer.setProps", json!({"locks": {"transparency": true}})).unwrap();
     s.execute("paint.stroke", json!({"erase": true, "points": [[8, 20], [56, 20]], "size": 8, "hardness": 1.0})).unwrap();
-    assert_eq!(target(&s).surface().unwrap().rgba(32, 20), [1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(target(&s).source_surface().unwrap().rgba(32, 20), [1.0, 1.0, 1.0, 1.0]);
 }

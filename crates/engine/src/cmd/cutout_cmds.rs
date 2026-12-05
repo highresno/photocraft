@@ -41,7 +41,7 @@ fn enabled(s: &Session) -> std::result::Result<(), String> {
 /// empty canvas around it as the subject, and the mask would reveal its whole rectangle, which a
 /// Stroke then outlines (#8235). The whole canvas when sampling all layers.
 fn subject_area(l: &Layer, canvas: Rect, sample_all: bool) -> Rect {
-    let Some(s) = l.surface().filter(|_| !sample_all) else { return canvas };
+    let Some(s) = l.source_surface().filter(|_| !sample_all) else { return canvas };
     let empty_around = s.format().alpha && s.default_pixel().last().is_some_and(|a| *a <= 0.0);
     let b = s.content_bounds().intersect(&canvas);
     if empty_around && !b.is_empty() { b } else { canvas }
@@ -182,7 +182,7 @@ mod tests {
             let (mut s, inside) = disc(depth);
             assert!(s.is_enabled(CMD));
             let id = active_id(&s);
-            let pixels = layer(&s, id).surface().unwrap().read_region(Rect::new(0, 0, 200, 160));
+            let pixels = layer(&s, id).source_surface().unwrap().read_region(Rect::new(0, 0, 200, 160));
             let steps = s.active().unwrap().history.past_len();
             let r = s.execute(CMD, json!({})).unwrap();
             assert_eq!(r["layer"], id.0);
@@ -193,7 +193,7 @@ mod tests {
             assert!(mask_cov(&s, 0, 0) < 0.2, "depth {depth}: background corner still revealed");
             assert!(mask_cov(&s, 100, 80) >= 0.8, "depth {depth}: disc centre hidden");
             // Non-destructive: the pixels are untouched, only masked.
-            assert_eq!(layer(&s, id).surface().unwrap().read_region(Rect::new(0, 0, 200, 160)), pixels, "depth {depth}");
+            assert_eq!(layer(&s, id).source_surface().unwrap().read_region(Rect::new(0, 0, 200, 160)), pixels, "depth {depth}");
             let corner = photocraft_compose::render(&s.active().unwrap().doc, Rect::new(0, 0, 1, 1)).px[0][3];
             assert!(corner < 0.2, "depth {depth}: composite corner alpha {corner}");
             assert!(s.active().unwrap().doc.selection.is_none());

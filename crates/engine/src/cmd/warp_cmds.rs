@@ -593,7 +593,7 @@ fn split(s: &mut Session, p: &Value, cmd: &str, how: Split) -> Result<Value> {
         return Err(bad(cmd, "pass the warp being edited (`warp`), or select a warped smart object"));
     };
     let w = sm.warp.clone().unwrap_or_else(|| {
-        let b = layer.surface().map_or(Rect::EMPTY, Surface::content_bounds);
+        let b = layer.source_surface().map_or(Rect::EMPTY, Surface::content_bounds);
         let inv = crate::smart_cmds::placement(sm).inverse().unwrap_or(Homography::IDENTITY);
         let c = [hom_apply(&inv, [f64::from(b.x0), f64::from(b.y0)]), hom_apply(&inv, [f64::from(b.x1), f64::from(b.y1)])];
         Warp::none([c[0][0].min(c[1][0]), c[0][1].min(c[1][1]), c[0][0].max(c[1][0]), c[0][1].max(c[1][1])])
@@ -656,7 +656,7 @@ fn grid(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(CMD, "pass the warp being edited (`warp`), or select a smart object"));
     };
     let w = sm.warp.clone().unwrap_or_else(|| {
-        let b = layer.surface().map_or(Rect::EMPTY, Surface::content_bounds);
+        let b = layer.source_surface().map_or(Rect::EMPTY, Surface::content_bounds);
         // The layer's pixels back in source space, through the full placement (affine, or
         // Distort / Perspective).
         let r = rect_f(b);

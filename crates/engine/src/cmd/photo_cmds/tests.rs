@@ -78,7 +78,7 @@ fn photomerge_open_documents_reposition_and_perspective() {
         assert!(d.layers.iter().all(|l| l.mask.is_some()));
         // Masks partition the panorama: every covered pixel is shown by exactly one layer.
         for &(x, y) in &[(20, 100), (200, 50), (380, 150), (470, 120)] {
-            let shown: f32 = d.layers.iter().map(|l| l.mask.as_ref().unwrap().value(x, y) * l.surface().unwrap().rgba(x, y)[3]).sum();
+            let shown: f32 = d.layers.iter().map(|l| l.mask.as_ref().unwrap().value(x, y) * l.source_surface().unwrap().rgba(x, y)[3]).sum();
             assert!((shown - 1.0).abs() < 0.01, "({x},{y}) {shown}");
         }
         // The composite matches the scene up to the global gain.
@@ -132,7 +132,7 @@ fn photomerge_cylindrical_with_fill() {
     assert_eq!(top.name, "Content-Aware Fill");
     // The fill layer is opaque everywhere (the bow-tie corners are filled).
     let b = d.bounds();
-    assert!(top.surface().unwrap().rgba(1, 1)[3] > 0.99 && top.surface().unwrap().rgba(b.x1 - 2, b.y1 - 2)[3] > 0.99);
+    assert!(top.source_surface().unwrap().rgba(1, 1)[3] > 0.99 && top.source_surface().unwrap().rgba(b.x1 - 2, b.y1 - 2)[3] > 0.99);
 }
 
 #[test]
@@ -172,7 +172,7 @@ fn hdr_merge_from_synthetic_exposures() {
     let d = &s.active().unwrap().doc;
     assert_eq!(d.depth, SampleType::F32);
     assert!(d.is_background(d.layers[0].id), "the merged layer is a real (locked) Background");
-    let l = d.layers[0].surface().unwrap();
+    let l = d.layers[0].source_surface().unwrap();
     // Linear output: ratios across the ramp follow the radiance.
     let (a, b) = (l.rgba(20, 30)[1] as f64, l.rgba(80, 30)[1] as f64);
     let expect = radiance[30 * w + 80][1] as f64 / radiance[30 * w + 20][1] as f64;
@@ -266,7 +266,7 @@ fn crop_and_straighten_only_processes_the_selection() {
     assert!((c[0].as_f64().unwrap() - 365.0).abs() < 3.0 && (c[1].as_f64().unwrap() - 240.0).abs() < 3.0, "{c}");
     let d = &s.documents()[1].doc;
     assert!((d.size.width as i64 - 150).abs() <= 4 && (d.size.height as i64 - 120).abs() <= 4, "{:?}", d.size);
-    let q = d.layers[0].surface().unwrap().rgba(d.size.width as i32 / 2, d.size.height as i32 / 2);
+    let q = d.layers[0].source_surface().unwrap().rgba(d.size.width as i32 / 2, d.size.height as i32 / 2);
     assert!(q[2] > 0.5 && q[0] < 0.2, "{q:?}");
     // Without a selection both photos are found.
     s.set_active(0);
@@ -353,7 +353,7 @@ fn crop_and_straighten_makes_documents() {
     assert!((d.size.width as i64 - 158).abs() <= 4 && (d.size.height as i64 - 108).abs() <= 4, "{:?}", d.size);
     assert_eq!(d.depth, SampleType::U16);
     // Upright: the photo's horizontal gradient runs along x.
-    let l = d.layers[0].surface().unwrap();
+    let l = d.layers[0].source_surface().unwrap();
     let (a, b) = (l.rgba(10, d.size.height as i32 / 2)[0], l.rgba(d.size.width as i32 - 10, d.size.height as i32 / 2)[0]);
     assert!(b > a + 0.15, "{a} {b}");
     let (c, e) = (l.rgba(d.size.width as i32 / 2, 6)[0], l.rgba(d.size.width as i32 / 2, d.size.height as i32 - 6)[0]);

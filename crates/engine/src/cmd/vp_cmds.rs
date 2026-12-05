@@ -333,7 +333,7 @@ mod tests {
         let r = s.execute(VP, json!({"planes": planes, "paste": [{"plane": 0, "layer": sticker.0, "at": [0.3, 0.4], "width": 0.4}]})).unwrap();
         assert_eq!(r["planes"].as_array().unwrap().len(), 2);
         assert!(r["focal"].as_f64().unwrap() > 50.0, "{r}");
-        let l = s.active().unwrap().doc.layer(floor).unwrap().surface().unwrap().clone();
+        let l = s.active().unwrap().doc.layer(floor).unwrap().source_surface().unwrap().clone();
         // The paste covers the plane's middle and not its far corner.
         let h = VpPlane { corners: [[120.0, 120.0], [280.0, 120.0], [360.0, 280.0], [40.0, 280.0]] }.homography().unwrap();
         let (x, y) = h.apply(0.5, 0.41);
@@ -351,7 +351,7 @@ mod tests {
             .execute(VP, json!({"planes": planes, "clone": [{"source": [200, 257], "points": [[200, 160], [205, 160]], "size": 12, "hardness": 80}]}))
             .unwrap();
         assert!(r["dabs"].as_u64().unwrap() >= 1, "{r}");
-        let l = s.active().unwrap().doc.layer(floor).unwrap().surface().unwrap();
+        let l = s.active().unwrap().doc.layer(floor).unwrap().source_surface().unwrap();
         assert!(l.rgba(200, 160)[1] > 0.8, "{:?}", l.rgba(200, 160));
         assert!(s.execute(VP, json!({})).is_err());
         assert!(s.execute(VP, json!({"planes": [{"corners": [[0, 0], [1, 1]]}]})).is_err());
@@ -430,7 +430,7 @@ mod tests {
         // third is far off it (its box joined with the first's once asked for petabytes).
         for points in [json!([[100, 100], [-30, 100]]), json!([[100, 100], [-30, 100], [9_000_000, 9_000_000]])] {
             let r = s.execute(VP, json!({"planes": planes, "newLayer": true, "clone": [{"source": [150, 100], "points": points, "size": 20}]})).unwrap();
-            let l = s.active().unwrap().doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap().surface().unwrap();
+            let l = s.active().unwrap().doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap().source_surface().unwrap();
             let b = l.content_bounds();
             assert!(!b.is_empty() && Rect::new(0, 0, 200, 200).contains_rect(&b), "{b:?}");
             assert!(l.rgba(100, 100)[0] > 0.9, "{:?}", l.rgba(100, 100));
@@ -454,7 +454,7 @@ mod tests {
         let points = json!([[100, 100], [-30, 100], [9_000_000, 9_000_000]]);
         let r = s.execute(VP, json!({"planes": planes, "clone": [{"source": [150, 100], "points": points, "size": 20}]})).unwrap();
         assert_eq!(r["dabs"].as_u64(), Some(1), "{r}");
-        let b = s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().content_bounds();
+        let b = s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().content_bounds();
         assert!(Rect::new(0, 0, 200, 200).contains_rect(&b), "{b:?}");
     }
 
@@ -474,7 +474,7 @@ mod tests {
         let other = s.active().unwrap().active_layer.unwrap();
         let planes = json!([{"corners": [[0, 0], [200, 0], [200, 200], [0, 200]]}]);
         let clone = json!([{"source": [150, 100], "points": [[100, 100]], "size": 20}]);
-        let surf = |s: &Session, id| s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().clone();
+        let surf = |s: &Session, id| s.active().unwrap().doc.layer(id).unwrap().source_surface().unwrap().clone();
         let r = s.execute(VP, json!({"planes": planes, "clone": clone, "layer": floor.0})).unwrap();
         assert_eq!(r["layer"].as_u64(), Some(floor.0));
         assert!(surf(&s, floor).rgba(100, 100)[0] > 0.9, "{:?}", surf(&s, floor).rgba(100, 100));

@@ -526,9 +526,9 @@ fn undo_and_redo_restore_the_targeted_layers() {
     // So Fill paints the new layer, not the background.
     s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
     let doc = &s.active().unwrap().doc;
-    assert!(!doc.layer(new).unwrap().surface().unwrap().content_bounds().is_empty());
+    assert!(!doc.layer(new).unwrap().source_surface().unwrap().content_bounds().is_empty());
     let mut v = [0.0f32; 4];
-    doc.layer(bg).unwrap().surface().unwrap().read_pixel(5, 5, &mut v);
+    doc.layer(bg).unwrap().source_surface().unwrap().read_pixel(5, 5, &mut v);
     assert_eq!(v, [1.0; 4], "the background is untouched");
     // Selecting another layer doesn't change what a state targets: undo returns to New Layer's
     // target and redo to Fill's.
@@ -732,11 +732,11 @@ fn image_rotation_rotates_every_layer_not_just_the_active_one() {
 
     // The non-active layer's content rotated too: (2,2)..(4,4) in 20x10 → (16,6)..(18,8).
     let st = s.active().unwrap();
-    let surf = st.doc.layer(dotted).unwrap().surface().unwrap();
+    let surf = st.doc.layer(dotted).unwrap().source_surface().unwrap();
     assert_eq!(surf.rgba(17, 6), [1.0, 0.0, 0.0, 1.0], "dot moved to the opposite corner");
     assert_eq!(surf.rgba(3, 3)[3], 0.0, "original spot is now empty");
     // The Background layer rotated as well (still fully opaque white everywhere).
-    assert_eq!(st.doc.layers[0].surface().unwrap().rgba(1, 1), [1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(st.doc.layers[0].source_surface().unwrap().rgba(1, 1), [1.0, 1.0, 1.0, 1.0]);
 }
 
 #[test]
@@ -1416,7 +1416,7 @@ fn translate_and_transform_selection_coalesce_into_one_step() {
     let steps = |s: &Session| s.active().unwrap().history.past_len();
     let left = |s: &Session| {
         let st = s.active().unwrap();
-        st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().content_bounds().x0
+        st.doc.layer(st.active_layer.unwrap()).unwrap().source_surface().unwrap().content_bounds().x0
     };
     let sel = |s: &Session| s.active().unwrap().doc.selection.as_ref().unwrap().content_bounds().x0;
 
@@ -1453,7 +1453,7 @@ fn type_edit_rerenders_cache_to_new_text() {
     let id = r["layer"].as_u64().unwrap();
     let width = |s: &Session| {
         let st = s.active().unwrap();
-        st.doc.layer(photocraft_doc::LayerId(id)).unwrap().surface().unwrap().content_bounds().width()
+        st.doc.layer(photocraft_doc::LayerId(id)).unwrap().source_surface().unwrap().content_bounds().width()
     };
     let w0 = width(&s);
     s.execute("type.edit", json!({"layer": id, "replace": {"start": 0, "end": 11, "text": "Photocraft"}, "coalesce": "k"})).unwrap();
@@ -1613,7 +1613,7 @@ fn file_new_fill_background_is_an_unlocked_fill_layer() {
     assert!(p[0] > 0.99 && p[1] < 0.01, "{p:?}");
     // Transparent stays an empty pixel layer.
     s.execute("file.new", json!({"width": 8, "height": 8, "background": "transparent", "backgroundLayer": "fill"})).unwrap();
-    assert!(s.active().unwrap().doc.layers[0].surface().is_some());
+    assert!(s.active().unwrap().doc.layers[0].source_surface().is_some());
     assert!(s.execute("file.new", json!({"backgroundLayer": "bogus"})).is_err());
 }
 

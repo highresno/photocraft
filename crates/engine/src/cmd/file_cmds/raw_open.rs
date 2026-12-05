@@ -79,7 +79,7 @@ pub(super) fn prepare(s: &Session, name: &str, path: Option<&str>, bytes: &[u8])
         return Err(EngineError::Other(format!("{name}: complete RAW development is required")));
     }
     if prior.is_none() && defaults.apply_auto_tone {
-        let surface = imported.document.layers.iter().find_map(|layer| layer.surface()).ok_or(EngineError::NoDocument)?;
+        let surface = imported.document.layers.iter().find_map(|layer| layer.source_surface()).ok_or(EngineError::NoDocument)?;
         photocraft_algo::camera_raw::auto_tone(&auto_sample(surface), &mut settings);
     }
     let tuning = RawTuning {

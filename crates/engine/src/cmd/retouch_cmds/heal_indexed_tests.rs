@@ -27,7 +27,7 @@ fn stroke() -> Value {
 /// The Background's native samples and the History length.
 fn state(s: &Session) -> (Vec<f32>, usize) {
     let st = s.active().unwrap();
-    let surf = st.doc.layers[0].surface().unwrap();
+    let surf = st.doc.layers[0].source_surface().unwrap();
     ((0..64).flat_map(|y| (0..64).flat_map(move |x| surf.pixel(x, y))).collect(), st.history.past_len())
 }
 

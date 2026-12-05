@@ -25,7 +25,7 @@ fn sel_at(s: &Session, x: i32, y: i32) -> f32 {
 
 fn px(s: &Session, x: i32, y: i32) -> Vec<f32> {
     let d = s.active().unwrap();
-    d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().pixel(x, y)
+    d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().pixel(x, y)
 }
 
 fn rect(s: &mut Session, x: i32, y: i32, w: u32, h: u32, mode: &str) {
@@ -868,7 +868,7 @@ fn calculations_results() {
     assert_eq!(r["document"], 1);
     let d = doc(&s);
     assert_eq!(d.mode, ColorMode::Grayscale);
-    let v = d.layers[0].surface().unwrap().pixel(5, 5)[0];
+    let v = d.layers[0].source_surface().unwrap().pixel(5, 5)[0];
     assert!((v - 0.5).abs() < 0.01, "{v}");
     s.set_active(0);
     assert!(s.execute("image.calculations", json!({"source1": {"channel": 0}, "source2": {"channel": 1}, "result": "x"})).is_err());
@@ -884,7 +884,7 @@ fn split_and_merge_channels() {
     assert_eq!(s.documents().len(), 4, "original closed");
     let names: Vec<_> = s.documents().iter().map(|d| d.doc.name.clone()).collect();
     assert_eq!(names, ["Untitled_R", "Untitled_G", "Untitled_B", "Untitled_A"]);
-    let v = |s: &Session, i: usize| s.documents()[i].doc.layers[0].surface().unwrap().pixel(1, 1)[0];
+    let v = |s: &Session, i: usize| s.documents()[i].doc.layers[0].source_surface().unwrap().pixel(1, 1)[0];
     assert_eq!(v(&s, 0), 1.0);
     assert!((v(&s, 1) - 128.0 / 255.0).abs() < 0.003);
     assert_eq!(v(&s, 2), 0.0);
@@ -915,7 +915,7 @@ fn split_and_merge_cmyk_keep_ink_dark() {
     s.execute("channel.split", json!({})).unwrap();
     assert_eq!(s.documents().len(), 4);
     for (i, ink) in ink[..4].iter().enumerate() {
-        let at = |x| s.documents()[i].doc.layers[0].surface().unwrap().pixel(x, 1)[0];
+        let at = |x| s.documents()[i].doc.layers[0].source_surface().unwrap().pixel(x, 1)[0];
         assert!((at(1) - (1.0 - ink)).abs() < 0.003, "channel {i}: {} for ink {ink}", at(1));
         assert!((at(30) - 1.0).abs() < 0.003, "channel {i}: paper is white, got {}", at(30));
     }
@@ -934,7 +934,7 @@ fn cmyk_split_and_merge_use_tone() {
         let (left, right) = (px(&s, 5, 5), px(&s, 30, 5));
         s.execute("channel.split", json!({})).unwrap();
         assert_eq!(s.documents().len(), 4);
-        let v = |s: &Session, i: usize, x: i32| s.documents()[i].doc.layers[0].surface().unwrap().pixel(x, 5)[0];
+        let v = |s: &Session, i: usize, x: i32| s.documents()[i].doc.layers[0].source_surface().unwrap().pixel(x, 5)[0];
         for i in 0..4 {
             assert!((v(&s, i, 30) - 1.0).abs() < 1e-3, "depth {depth}: channel {i} of white is white");
         }

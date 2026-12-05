@@ -289,7 +289,7 @@ mod tests {
 
     fn rgba(s: &Session, x: i32, y: i32) -> [f32; 4] {
         let d = s.active().unwrap();
-        d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().rgba(x, y)
+        d.doc.layer(d.active_layer.unwrap()).unwrap().source_surface().unwrap().rgba(x, y)
     }
 
     fn paint_layer(s: &mut Session, f: impl Fn(i32, i32) -> [f32; 4]) {

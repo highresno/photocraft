@@ -55,7 +55,7 @@ fn rename(s: &mut Session, id: LayerId, to: &str) {
 fn successive_strokes_name_remove_tool_edits_then_1_then_2_each_above_the_active_layer() {
     let mut s = square_session();
     let source = s.active().unwrap().active_layer.unwrap();
-    let before = s.active().unwrap().doc.layer(source).unwrap().surface().unwrap().rgba(46, 30);
+    let before = s.active().unwrap().doc.layer(source).unwrap().source_surface().unwrap().rgba(46, 30);
     let mut stack = vec![source];
     for want in ["Remove tool edits", "Remove tool edits 1", "Remove tool edits 2"] {
         let nid = remove_to_new_layer(&mut s);
@@ -65,7 +65,7 @@ fn successive_strokes_name_remove_tool_edits_then_1_then_2_each_above_the_active
         assert_eq!(order(&s), stack, "{want}: a new layer directly above the then active one");
     }
     let d = s.active().unwrap();
-    assert_eq!(d.doc.layer(source).unwrap().surface().unwrap().rgba(46, 30), before, "the source layer is unchanged");
+    assert_eq!(d.doc.layer(source).unwrap().source_surface().unwrap().rgba(46, 30), before, "the source layer is unchanged");
 }
 
 #[test]
@@ -128,6 +128,6 @@ fn without_create_new_layer_the_fill_goes_into_the_active_layer() {
     assert_eq!(order(&s), vec![source], "no new layer");
     let d = s.active().unwrap();
     assert_eq!(d.active_layer, Some(source));
-    let px = d.doc.layer(source).unwrap().surface().unwrap().rgba(46, 30);
+    let px = d.doc.layer(source).unwrap().source_surface().unwrap().rgba(46, 30);
     assert!((px[0] - 0.5).abs() < 0.03, "the square is removed in place: {px:?}");
 }

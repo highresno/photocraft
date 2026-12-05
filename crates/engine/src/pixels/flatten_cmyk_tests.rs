@@ -60,19 +60,19 @@ fn session(doc: Document) -> Session {
 
 /// The bottom layer's ink values (C, M, Y, K per pixel, without any alpha channel).
 fn pixels(s: &Session) -> Vec<f32> {
-    let surf = s.active().unwrap().doc.layers[0].surface().unwrap();
+    let surf = s.active().unwrap().doc.layers[0].source_surface().unwrap();
     let n = surf.channels();
     surf.read_region(canvas()).chunks_exact(n).flat_map(|p| p[..4].to_vec()).collect()
 }
 
 fn bottom_format(s: &Session) -> PixelFormat {
-    s.active().unwrap().doc.layers[0].surface().unwrap().format()
+    s.active().unwrap().doc.layers[0].source_surface().unwrap().format()
 }
 
 #[test]
 fn flattening_a_lone_cmyk_background_keeps_its_pixels() {
     let doc = cmyk_doc();
-    let before = doc.layers[0].surface().unwrap().read_region(canvas());
+    let before = doc.layers[0].source_surface().unwrap().read_region(canvas());
     let mut s = session(doc);
     s.execute("layer.flattenImage", json!({})).unwrap();
     let fmt = bottom_format(&s);
@@ -148,7 +148,7 @@ fn compositor_flatten_separates_through_the_documents_profile() {
             bg.write_pixel(x, y, &ink(x, y).map(|v| v * 0.4));
         }
     }
-    let before = doc.layers[0].surface().unwrap().read_region(canvas());
+    let before = doc.layers[0].source_surface().unwrap().read_region(canvas());
     let mut empty = Layer::new("Layer 1", LayerContent::Raster(Surface::new(PixelFormat::new(ColorMode::Cmyk, SampleType::U16, true))));
     empty.blend = photocraft_color::blend::BlendMode::Multiply;
     doc.layers.push(empty);

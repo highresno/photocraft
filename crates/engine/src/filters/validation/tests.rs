@@ -321,7 +321,7 @@ fn valid_filters_keep_defaults_explicit_targets_and_undo_redo() {
     for depth in [8, 16, 32] {
         let mut s = session(depth);
         let layer = s.active().unwrap().active_layer.unwrap();
-        let pixels = |s: &Session| s.active().unwrap().doc.layer(layer).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 16, 12));
+        let pixels = |s: &Session| s.active().unwrap().doc.layer(layer).unwrap().source_surface().unwrap().read_region(Rect::new(0, 0, 16, 12));
         let before = pixels(&s);
         for params in [Value::Null, json!({})] {
             let result = s.execute("filter.blur.gaussianBlur", params).unwrap();
@@ -336,7 +336,7 @@ fn valid_filters_keep_defaults_explicit_targets_and_undo_redo() {
         assert_eq!(result["filter"]["radius"], json!(3.0));
         let after = pixels(&s);
         assert_ne!(after, before);
-        assert_eq!(s.active().unwrap().doc.layer(other).unwrap().surface().unwrap().tile_count(), 0);
+        assert_eq!(s.active().unwrap().doc.layer(other).unwrap().source_surface().unwrap().tile_count(), 0);
         s.undo();
         assert_eq!(pixels(&s), before);
         s.redo();

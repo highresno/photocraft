@@ -53,6 +53,9 @@ fn document_to_psd_sized_with_patterns(
     size_limit: u64,
     patterns: Option<&[photocraft_doc::PsdGlobalBlock]>,
 ) -> (PsdFile, Vec<String>) {
+    // fork: layers with live filters are written as they look (UPSTREAM.md › Live Effects).
+    let baked = bake_live_filters(doc);
+    let doc = baked.as_ref().unwrap_or(doc);
     let layerless_limit = opts.size_limit_psb.then_some(size_limit);
     if doc.mode == ColorMode::Multichannel {
         return crate::multichannel_map::document_to_psd(doc, opts.force_psb, layerless_limit, patterns);
@@ -531,4 +534,30 @@ mod pattern_failure_tests {
             assert!(!warnings.iter().any(|warning| warning.contains("omitted from PSD/PSB")), "{mode:?}: {warnings:?}");
         }
     }
+}
+
+/// fork: `doc` with every layer whose live filters show baked into a pixel layer of what it shows,
+/// so Photoshop sees the same picture; `None` when no layer has any (UPSTREAM.md › Live Effects).
+fn bake_live_filters(doc: &Document) -> Option<Document> {
+    fn any(layers: &[photocraft_doc::Layer]) -> bool {
+        layers.iter().any(|l| l.live_view().is_some() || l.children().is_some_and(any))
+    }
+    fn bake(layers: &mut [photocraft_doc::Layer]) {
+        for l in layers {
+            if let Some(ch) = l.children_mut() {
+                bake(ch);
+            }
+            if let Some(shown) = l.live_view().cloned() {
+                l.content = photocraft_doc::LayerContent::Raster(shown);
+                l.psd_blocks.retain(|(k, _)| !matches!(k, b"TySh" | b"vscg" | b"vstk" | b"vogk" | b"SoCo" | b"GdFl" | b"PtFl"));
+            }
+            l.effects.live = None;
+        }
+    }
+    if !any(&doc.layers) {
+        return None;
+    }
+    let mut d = doc.clone();
+    bake(&mut d.layers);
+    Some(d)
 }

@@ -157,7 +157,7 @@ mod tests {
                 let doc = &s.active().unwrap().doc;
                 let top = doc.layers.last().unwrap();
                 assert_eq!(top.blend, m);
-                assert!(top.surface().unwrap().tile_count() > 0, "{m:?} filled");
+                assert!(top.source_surface().unwrap().tile_count() > 0, "{m:?} filled");
                 let d = max_diff(&photocraft_compose::render(doc, doc.bounds()), &shown);
                 // 8-bit stores 50% gray as 128 (0.502), which can move a pixel by one level.
                 let tolerance = if depth == 8 { 1.0 / 255.0 + 1e-6 } else { 1e-3 };
@@ -192,7 +192,7 @@ mod tests {
         let st = s.active().unwrap();
         let l = st.doc.layers.last().unwrap();
         assert_eq!((l.blend, l.opacity, l.label, l.clipped), (BlendMode::Normal, 1.0, LabelColor::None, false));
-        assert_eq!(l.surface().unwrap().tile_count(), 0);
+        assert_eq!(l.source_surface().unwrap().tile_count(), 0);
     }
 
     /// `position: below` (⌘/Ctrl-click on the panel button) lands under the active layer; the

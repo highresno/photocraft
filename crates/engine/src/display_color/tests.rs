@@ -184,7 +184,7 @@ fn exr_round_trip_is_linear() {
     let back = photocraft_io::import("x.exr", &r.bytes).unwrap().document;
     let icc = back.icc_profile.clone().expect("tagged");
     assert_eq!(Profile::parse(&icc).unwrap().content_hash(), Builtin::LinearSrgb.profile().content_hash());
-    let v = back.layers[0].surface().unwrap().pixel(1, 1);
+    let v = back.layers[0].source_surface().unwrap().pixel(1, 1);
     assert!((v[0] - 0.214).abs() < 2e-3, "stored linear: {v:?}");
     assert!(close(shown(&s, &back), shown(&s, &d), 1.0));
     // Opening keeps it linear without a mismatch prompt.
@@ -204,7 +204,7 @@ fn gray_exr_round_trip_is_linear() {
     let back = photocraft_io::import("x.exr", &r.bytes).unwrap().document;
     let icc = back.icc_profile.clone().expect("tagged");
     assert_eq!(Profile::parse(&icc).unwrap().content_hash(), photocraft_cms::builtin::linear_gray().content_hash());
-    let v = back.layers[0].surface().unwrap().pixel(1, 1);
+    let v = back.layers[0].source_surface().unwrap().pixel(1, 1);
     assert!((v[0] - 0.2159).abs() < 1e-3, "stored linear: {v:?}");
     assert!(close(shown(&s, &back), shown(&s, &d), 1.0), "{:?} vs {:?}", shown(&s, &back), shown(&s, &d));
     // Opening keeps it linear without a mismatch prompt.
