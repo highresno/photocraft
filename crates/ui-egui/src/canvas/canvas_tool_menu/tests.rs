@@ -964,6 +964,9 @@ fn pen_menu_has_all_reference_rows_in_order_and_guards_unavailable_actions() {
             // fork: UPSTREAM.md › Vector-style path tools.
             Some("Path to Shape"),
             None,
+            Some("Make Smooth"),
+            Some("Make Corner"),
+            None,
             Some("Create Vector Mask"),
             Some("Delete Path"),
             None,

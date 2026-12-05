@@ -1,0 +1,217 @@
+//! fork: anchor edits the way Vector does them (UPSTREAM.md › Vector-style path tools).
+//!
+//! * ⌫ / Delete with selected anchors (Direct Selection, the anchor tools, the idle Pen, or Path
+//!   Selection's selected components) deletes them with their segments, as one History step; what
+//!   is left stays selected, so a second press deletes it. With every anchor of a path selected,
+//!   the whole path goes: the Work Path or a saved path, a shape layer, or a vector mask. Path
+//!   Selection with nothing selected deletes the active shape layer.
+//! * A double-click on an anchor with Direct Selection turns a corner into a smooth point (handles
+//!   in line with its neighbours) and a smooth point into a corner.
+//! * Make Smooth / Make Corner in the path right-click menu do that for every selected anchor.
+
+use std::sync::{Mutex, PoisonError};
+
+use photocraft_doc::{LayerContent, LayerId};
+use photocraft_doc::vector::Path;
+use serde_json::{Value, json};
+
+use crate::PhotocraftApp;
+use crate::direct_select::{DirectSelection, PathRef};
+use crate::state::Tool;
+
+/// The right-click menu's rows (`canvas_tool_menu::PEN_MENU`).
+pub(crate) const MAKE_SMOOTH: &str = "hr.anchors.smooth";
+pub(crate) const MAKE_CORNER: &str = "hr.anchors.corner";
+
+/// Seconds between two presses on one anchor that make a double-click.
+const DOUBLE_CLICK_S: f64 = 0.4;
+
+/// The last press on an anchor: when, on which path, which anchor.
+static LAST_PRESS: Mutex<Option<(f64, PathRef, [usize; 2])>> = Mutex::new(None);
+
+fn path_of(app: &PhotocraftApp, target: PathRef) -> Option<Path> {
+    crate::direct_select::candidates(app).into_iter().find(|(r, _)| *r == target).map(|(_, p)| p)
+}
+
+fn all_anchors(path: &Path) -> Vec<[usize; 2]> {
+    path.subpaths.iter().enumerate().flat_map(|(s, sp)| (0..sp.knots.len()).map(move |k| [s, k])).collect()
+}
+
+fn with_target(app: &PhotocraftApp, target: PathRef, mut params: Value) -> Value {
+    if let (Some(p), Some(t)) = (params.as_object_mut(), target.params(app).as_object()) {
+        p.extend(t.clone());
+    }
+    params
+}
+
+/// A key for one History step made of several commands.
+fn step_key(app: &PhotocraftApp, what: &str) -> String {
+    format!("hr-{what}-{}", app.last_frame_time.to_bits())
+}
+
+/// The selected anchors Delete and the menu rows act on, with their path; `None` without any.
+fn selected(app: &PhotocraftApp) -> Option<(PathRef, Path, Vec<[usize; 2]>)> {
+    let tool = app.ui.tool;
+    let usable = matches!(tool, Tool::DirectSelection | Tool::PathSelection | Tool::Pen | Tool::AddAnchorPoint | Tool::DeleteAnchorPoint | Tool::ConvertPoint)
+        && app.ui.pen.is_none()
+        && app.ui.transform.is_none()
+        && app.ui.view.shows(app.ui.view.show.target_path);
+    let ds = &app.ui.direct_selection;
+    let target = ds.target.filter(|_| usable && ds.drag.is_none() && !ds.anchors.is_empty())?;
+    if target == PathRef::Pen || !crate::direct_select::still_valid(app, ds) || !crate::direct_select::writable(app, &target) {
+        return None;
+    }
+    let path = path_of(app, target)?;
+    let anchors: Vec<[usize; 2]> = ds.anchors.iter().copied().filter(|[s, k]| path.subpaths.get(*s).is_some_and(|sp| *k < sp.knots.len())).collect();
+    (!anchors.is_empty()).then_some((target, path, anchors))
+}
+
+/// ⌫ / Delete: true when it was ours (the key is then consumed by the caller).
+pub(crate) fn delete_applies(app: &PhotocraftApp) -> bool {
+    selected(app).is_some() || shape_layer_to_delete(app).is_some()
+}
+
+/// Path Selection with nothing selected on the active shape layer: that layer.
+fn shape_layer_to_delete(app: &PhotocraftApp) -> Option<LayerId> {
+    if app.ui.tool != Tool::PathSelection || app.ui.pen.is_some() || app.ui.transform.is_some() || !app.ui.direct_selection.anchors.is_empty() {
+        return None;
+    }
+    let st = app.session.active()?;
+    let id = st.active_layer?;
+    matches!(st.doc.layer(id)?.content, LayerContent::Shape(_)).then_some(id)
+}
+
+/// Delete what ⌫ / Delete deletes ([`delete_applies`]).
+pub(crate) fn delete(app: &mut PhotocraftApp) -> Result<(), String> {
+    if let Some(id) = shape_layer_to_delete(app) {
+        app.run("layer.delete", json!({"layer": id.0}))?;
+        return Ok(());
+    }
+    let Some((target, path, anchors)) = selected(app) else { return Ok(()) };
+    let owner = app.ui.direct_selection.owner.clone();
+    if anchors.len() >= all_anchors(&path).len() {
+        app.ui.direct_selection = DirectSelection::default();
+        return delete_whole(app, target).map(|_| ());
+    }
+    // By position, not index: each deletion renumbers the anchors after it (a closed subpath
+    // opens there, an open one splits).
+    let at = |p: &Path, [s, k]: [usize; 2]| p.subpaths.get(s).and_then(|sp| sp.knots.get(k)).map(|kn| [kn.anchor.x, kn.anchor.y]);
+    let points: Vec<[f64; 2]> = anchors.iter().filter_map(|r| at(&path, *r)).collect();
+    let key = step_key(app, "delete");
+    let mut current = path;
+    for q in points {
+        let Some(r) = all_anchors(&current).into_iter().find(|r| at(&current, *r) == Some(q)) else { continue };
+        let params = with_target(app, target, json!({"subpath": r[0], "knot": r[1], "segments": true, "coalesce": key}));
+        app.run("path.deleteAnchor", params)?;
+        match path_of(app, target) {
+            Some(p) => current = p,
+            None => break,
+        }
+    }
+    // What is left stays selected, so a second Delete removes it, as in Vector.
+    let left = all_anchors(&current);
+    app.ui.direct_selection = DirectSelection::default();
+    if !left.is_empty() {
+        crate::direct_select::keep_after_command(app, DirectSelection { target: Some(target), anchors: left, owner, ..Default::default() });
+    }
+    Ok(())
+}
+
+/// The whole path goes: the Work Path or a saved path, a shape layer, or a vector mask.
+fn delete_whole(app: &mut PhotocraftApp, target: PathRef) -> Result<Value, String> {
+    match target {
+        PathRef::Work => app.run("path.delete", json!({"name": "work"})),
+        PathRef::Saved(_) => {
+            let name = target.params(app).get("name").cloned().unwrap_or(Value::Null);
+            app.run("path.delete", json!({"name": name}))
+        }
+        PathRef::Layer(id) => {
+            let shape = app.session.active().and_then(|st| st.doc.layer(LayerId(id))).is_some_and(|l| matches!(l.content, LayerContent::Shape(_)));
+            if shape { app.run("layer.delete", json!({"layer": id})) } else { app.run("layer.vectorMask.delete", json!({"layer": id})) }
+        }
+        PathRef::TypePath(_) | PathRef::Pen => Err(tl!("This path can't be deleted here").to_string()),
+    }
+}
+
+/// Is knot `k` of `path` smooth now: does it have a handle out?
+fn has_handles(path: &Path, [s, k]: [usize; 2]) -> bool {
+    path.subpaths.get(s).and_then(|sp| sp.knots.get(k)).is_some_and(|kn| {
+        let off = |c: photocraft_geom::Point| (c.x - kn.anchor.x).hypot(c.y - kn.anchor.y) > 1e-9;
+        off(kn.in_ctrl) || off(kn.out_ctrl)
+    })
+}
+
+/// The out handle a smooth point at `[s, k]` gets: in line with its neighbours, a third of the
+/// way to the next one. `None` for a lone anchor.
+fn smooth_out(path: &Path, [s, k]: [usize; 2]) -> Option<[f64; 2]> {
+    let sp = path.subpaths.get(s)?;
+    let n = sp.knots.len();
+    let a = sp.knots.get(k)?.anchor;
+    let prev = k.checked_sub(1).or((sp.closed && n > 1).then(|| n - 1)).and_then(|j| sp.knots.get(j)).map(|kn| kn.anchor);
+    let next = Some(k + 1).filter(|j| *j < n).or((sp.closed && n > 1).then_some(0)).and_then(|j| sp.knots.get(j)).map(|kn| kn.anchor);
+    let (dir, len) = match (prev, next) {
+        (Some(p), Some(q)) => ([q.x - p.x, q.y - p.y], (q.x - a.x).hypot(q.y - a.y) / 3.0),
+        (None, Some(q)) => ([q.x - a.x, q.y - a.y], (q.x - a.x).hypot(q.y - a.y) / 3.0),
+        (Some(p), None) => ([a.x - p.x, a.y - p.y], (a.x - p.x).hypot(a.y - p.y) / 3.0),
+        (None, None) => return None,
+    };
+    let d = dir[0].hypot(dir[1]);
+    (d > 1e-9 && len > 1e-9).then(|| [a.x + dir[0] / d * len, a.y + dir[1] / d * len])
+}
+
+/// Make `anchors` of `target` smooth or corner, as one History step.
+fn convert(app: &mut PhotocraftApp, target: PathRef, path: &Path, anchors: &[[usize; 2]], smooth: bool) -> Result<(), String> {
+    let key = step_key(app, "convert");
+    for &[s, k] in anchors {
+        let mut params = json!({"subpath": s, "knot": k, "coalesce": key});
+        if smooth {
+            if has_handles(path, [s, k]) {
+                continue;
+            }
+            let Some(out) = smooth_out(path, [s, k]) else { continue };
+            params["out"] = json!(out);
+        } else if !has_handles(path, [s, k]) {
+            continue;
+        }
+        app.run("path.convertPoint", with_target(app, target, params))?;
+    }
+    Ok(())
+}
+
+/// Is a Make Smooth / Make Corner row enabled: are anchors selected that it would change?
+pub(crate) fn convert_enabled(app: &PhotocraftApp, smooth: bool) -> bool {
+    selected(app).is_some_and(|(_, path, anchors)| anchors.iter().any(|r| has_handles(&path, *r) != smooth))
+}
+
+/// Make Smooth / Make Corner: every selected anchor, keeping the selection.
+pub(crate) fn convert_selected(app: &mut PhotocraftApp, smooth: bool) -> Result<(), String> {
+    let Some((target, path, anchors)) = selected(app) else { return Ok(()) };
+    let selection = app.ui.direct_selection.clone();
+    convert(app, target, &path, &anchors, smooth)?;
+    app.ui.direct_selection = DirectSelection::default();
+    crate::direct_select::keep_after_command(app, selection);
+    Ok(())
+}
+
+/// A plain press on anchor `k` of `target` with Direct Selection: the second of a double-click
+/// turns it from corner to smooth or back. True when it did (the press then does nothing more).
+pub(crate) fn press_anchor(app: &mut PhotocraftApp, target: PathRef, k: [usize; 2]) -> bool {
+    let now = app.last_frame_time;
+    let mut last = LAST_PRESS.lock().unwrap_or_else(PoisonError::into_inner);
+    let double = last.is_some_and(|(t, r, a)| r == target && a == k && (now - t).abs() <= DOUBLE_CLICK_S && now != t);
+    *last = if double { None } else { Some((now, target, k)) };
+    drop(last);
+    if !double || target == PathRef::Pen || app.ui.tool != Tool::DirectSelection {
+        return false;
+    }
+    let Some(path) = path_of(app, target) else { return false };
+    let smooth = !has_handles(&path, k);
+    let selection = DirectSelection { target: Some(target), anchors: vec![k], owner: app.ui.direct_selection.owner.clone(), ..Default::default() };
+    if let Err(e) = convert(app, target, &path, &[k], smooth) {
+        app.ui.status = e;
+        app.ui.status_error = true;
+    }
+    app.ui.direct_selection = DirectSelection::default();
+    crate::direct_select::keep_after_command(app, selection);
+    true
+}

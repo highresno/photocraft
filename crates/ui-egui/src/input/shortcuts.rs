@@ -737,6 +737,19 @@ fn handle_pen_and_work_path_keys(app: &mut PhotocraftApp, ctx: &egui::Context, f
         crate::shape_bounds_box::cancel(app);
         return true;
     }
+    // fork: selected anchors, or a path or shape selected whole, go as in Vector (UPSTREAM.md ›
+    // Vector-style path tools).
+    if focus != crate::shortcut_dispatch::Focus::DeletingWidget && crate::hr_anchor_edit::delete_applies(app) {
+        let mods = ctx.input(|i| i.modifiers);
+        if !mods.command && !mods.ctrl && !mods.shift && !mods.alt && ctx.input_mut(|i| i.consume_key(mods, Key::Backspace) || i.consume_key(mods, Key::Delete))
+        {
+            if let Err(e) = crate::hr_anchor_edit::delete(app) {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+            return true;
+        }
+    }
     // An anchor selected with the Add Anchor Point tool: ⌫/Delete removes it and its two segments,
     // as in Photoshop (#12703), never the active layer.
     if focus != crate::shortcut_dispatch::Focus::DeletingWidget

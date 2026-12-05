@@ -664,6 +664,15 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
     {
         let _ = app.run("layer.select", json!({"layer": id}));
     }
+    // fork: a double-click on an anchor toggles corner / smooth (UPSTREAM.md › Vector-style path tools).
+    if let Hit::Anchor(k) = hit
+        && !convert
+        && !mods.alt
+        && !mods.shift
+        && crate::hr_anchor_edit::press_anchor(app, target, k)
+    {
+        return true;
+    }
     let owner = Owner::current(app);
     let ds = &mut app.ui.direct_selection;
     if ds.target.as_ref() != Some(&target) {
