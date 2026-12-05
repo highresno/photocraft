@@ -5481,6 +5481,7 @@ dependencies = [
  "blake3",
  "chrono",
  "clap",
+ "clipboard-win",
  "core-graphics2",
  "craft-update",
  "dispatch2",

@@ -25,3 +25,8 @@ pub(crate) fn poll(_app: &mut PhotocraftApp, _ctx: &egui::Context) {}
 
 /// No dialog to draw.
 pub(crate) fn show(_app: &mut PhotocraftApp, _ctx: &egui::Context) {}
+
+/// fork: no Paste dialog in the browser (no external vector apps there).
+pub(crate) fn offer_paste_as(_app: &mut PhotocraftApp) -> Option<Value> {
+    None
+}

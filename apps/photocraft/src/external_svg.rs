@@ -418,6 +418,10 @@ mod native {
             ExternalSvgEditor::Program(path) => validate_executable(Path::new(&path)),
             ExternalSvgEditor::VectorCraft => {
                 let mut candidates = vec![];
+                // fork: Magnus's own Vector (its launcher starts the installed channel's build).
+                if let Some(root) = std::env::var_os("LOCALAPPDATA") {
+                    candidates.push(PathBuf::from(root).join("VectorCraftHR/vectorcraft-hr.exe"));
+                }
                 for variable in ["ProgramFiles", "ProgramFiles(x86)"] {
                     if let Some(root) = std::env::var_os(variable) {
                         candidates.push(PathBuf::from(root).join("VectorCraft/vectorcraft.exe"));
@@ -464,7 +468,14 @@ mod native {
     /// The known VectorCraft executable, if one is installed.
     #[cfg(windows)]
     fn vectorcraft_programs() -> Vec<PathBuf> {
-        resolve_editor(ExternalSvgEditor::VectorCraft).ok().into_iter().collect()
+        let mut programs: Vec<PathBuf> = resolve_editor(ExternalSvgEditor::VectorCraft).ok().into_iter().collect();
+        // fork: Magnus's Vector keeps `vectorcraft-cli` beside its installed build, not its launcher.
+        if let Some(root) = std::env::var_os("LOCALAPPDATA")
+            && let Ok(build) = validate_executable(&PathBuf::from(root).join("VectorCraftHR/app/current/vectorcraft.exe"))
+        {
+            programs.push(build);
+        }
+        programs
     }
 
     /// Require an absolute `.exe` that is a regular file, not a link or reparse point, and

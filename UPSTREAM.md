@@ -575,6 +575,34 @@ the same commit. Format:
   code. If upstream adds its own path Smart Guides, ask Magnus which to keep. Upstream tests that
   assert Photoshop's Enter-deselects or Rubber Band-off behaviour stay changed to ours.
 
+### Vector art into Photo as a Smart Object (since 2026-12-05)
+- What: Edit › Paste (Ctrl+V) of vector art copied in Vector or Illustrator opens a Paste
+  dialog like Photoshop's: Smart Object, Pixels, Path or Shape Layer (Path and Shape need SVG;
+  Illustrator-only PDF offers Smart Object and Pixels). Smart Object places the SVG (or PDF) as an
+  embedded "Vector Smart Object". Edit Contents (double-click its thumbnail) now opens the editor
+  straight away instead of the editor-choice dialog: SVG in Vector, AI/PDF/EPS in Illustrator
+  when it is installed, else Vector; the dialog appears only when neither is found. Saving in the
+  editor updates the layer (upstream's external SVG sync). On Windows the clipboard is now also
+  read under the registered formats `image/svg+xml` and `Portable Document Format` /
+  `application/pdf` / `PDF` (upstream read SVG only as text). Vector is found through its
+  launcher `%LOCALAPPDATA%\VectorCraftHR\vectorcraft-hr.exe`, and its CLI (for AI/PDF previews)
+  beside `app\current\vectorcraft.exe`. `edit.paste {"as":"smartObject"}` does the Smart Object
+  paste for automation.
+- Why: Magnus wants the Illustrator → Photoshop workflow between Vector and Photo (and with real
+  Illustrator): paste as a linked, sharp Smart Object, double-click to edit in the vector app,
+  save, and see the change in Photo.
+- Files: `crates/ui-egui/src/smart_svg_ui/paste_as.rs` (new: dialog and Smart Object paste);
+  `// fork:` lines in `crates/ui-egui/src/smart_svg_ui.rs` (`paste` state, `open_preferred`,
+  intercept and show hooks), `smart_svg_ui/browser.rs` (`offer_paste_as` stub),
+  `menus/invoke.rs` (`edit.paste` offers the dialog), `file_open.rs` (`place_bytes_with`
+  crate-visible), `services.rs` (`clipboard_get_pdf`); `apps/photocraft/src/services.rs`
+  (`windows_registered_clipboard`, SVG and PDF readers), `apps/photocraft/src/external_svg.rs`
+  (Vector HR paths), `clipboard-win` in `apps/photocraft/Cargo.toml`. Vector's side: its
+  UPSTREAM.md entry of the same name (builds `vectorcraft-cli`).
+- On sync: if upstream adds its own Paste dialog or Smart Object paste, prefer theirs and drop
+  `paste_as.rs`. Keep Edit Contents opening the editor directly. If upstream changes the
+  editor-choice flow (`confirm`, `Pending`) or the clipboard services, re-apply the hooks.
+
 ## Log
 
 Newest first.

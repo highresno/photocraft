@@ -554,6 +554,10 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
             // Photoshop: paste in place when the copied area is visible, else centred in the view;
             // images from other apps are always centred.
             app.import_os_clipboard()?;
+            // fork: vector art from Vector or Illustrator asks how to paste it, like Photoshop.
+            if let Some(dialog) = crate::smart_svg_ui::offer_paste_as(app) {
+                return Ok(dialog);
+            }
             app.clip_read_for_paste = true;
             let external = app.clip_external;
             let visible = !external

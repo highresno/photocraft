@@ -9,6 +9,10 @@ use serde_json::{Value, json};
 
 use crate::{ExternalSvgEditor, ExternalSvgSession, PhotocraftApp};
 
+// fork: Photoshop-style Paste dialog for vector art from Vector or Illustrator.
+mod paste_as;
+pub(crate) use paste_as::offer as offer_paste_as;
+
 const MAX_SESSIONS: usize = 8;
 const MAX_SVG_BYTES: usize = 16 * 1024 * 1024;
 
@@ -20,6 +24,7 @@ enum Editor {
     Internal,
 }
 
+#[derive(Clone)]
 struct Target {
     doc: DocId,
     layer: LayerId,
@@ -30,6 +35,7 @@ struct Target {
     size: Option<(f64, f64)>,
 }
 
+#[derive(Clone)]
 struct Pending {
     target: Target,
     editor: Editor,
@@ -47,12 +53,15 @@ pub(crate) struct State {
     pending: Option<Pending>,
     editing: Vec<Editing>,
     internal_once: bool,
+    // fork: the Paste dialog's pending art and the last way it was pasted.
+    paste: Option<paste_as::Pending>,
+    paste_mode: paste_as::Mode,
 }
 
 impl State {
     /// True while the editor-choice dialog awaits OK or Cancel.
     pub(crate) fn modal_open(&self) -> bool {
-        self.pending.is_some()
+        self.pending.is_some() || self.paste.is_some() // fork: or the Paste dialog
     }
 }
 
@@ -69,6 +78,10 @@ fn report(app: &mut PhotocraftApp, error: String) {
 
 /// Automation retains the engine's internal Edit Contents path; it never launches a program.
 pub(crate) fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> Option<Result<Value, String>> {
+    // fork: `edit.paste {"as":"smartObject"}` places the clipboard's vector art as a smart object.
+    if let Some(result) = paste_as::intercept(app, id, params) {
+        return Some(result);
+    }
     if id != "layer.smartObjects.editContents" {
         return None;
     }
@@ -127,12 +140,40 @@ pub(crate) fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> Op
             editor: Editor::VectorCraft,
             program: None,
         });
+        // fork: open the editor straight away, like Photoshop: SVG in Vector; AI/PDF/EPS in
+        // Illustrator when it is installed, else Vector. The choice dialog shows only when none is found.
+        if let Some(opened) = open_preferred(app) {
+            return opened;
+        }
         Ok(json!({"deferred": true}))
     })();
     if let Err(error) = &result {
         report(app, error.clone());
     }
     Some(result)
+}
+
+/// fork: start the preferred editor for the pending choice without asking. `None` when no
+/// preferred editor is installed: the choice dialog stays open then.
+fn open_preferred(app: &mut PhotocraftApp) -> Option<Result<Value, String>> {
+    let pending = app.smart_svg.pending.clone()?;
+    let order: &[Editor] =
+        if pending.target.extension == "svg" { &[Editor::VectorCraft] } else { &[Editor::Illustrator, Editor::VectorCraft] };
+    for editor in order {
+        let mut choice = pending.clone();
+        choice.editor = *editor;
+        app.smart_svg.pending = Some(choice);
+        match confirm(app) {
+            Ok(value) => return Some(Ok(value)),
+            Err(error) if error.contains("was not found") => continue,
+            Err(error) => {
+                app.smart_svg.pending = None;
+                return Some(Err(error));
+            }
+        }
+    }
+    app.smart_svg.pending = Some(pending);
+    None
 }
 
 /// Saves apply only while the target's document is active, never by switching documents.
@@ -252,6 +293,7 @@ fn choose_program(app: &mut PhotocraftApp) -> Result<Value, String> {
 /// Draw the editor-choice dialog while a choice is pending. The internal editor is offered
 /// only for SVG; "Stop syncing" ends a running session for the same contents.
 pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    paste_as::show(app, ctx); // fork
     let file_dialog_open = app.file_dialog_open();
     let can_pick = app.services.file_dialog.is_some() && !file_dialog_open;
     let Some(pending) = app.smart_svg.pending.as_mut() else { return };

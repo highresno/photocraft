@@ -690,6 +690,29 @@ fn clipboard_text(read: Result<String, arboard::Error>) -> Result<Option<String>
     }
 }
 
+/// fork: the first of the registered Windows clipboard formats `names` that holds data of at
+/// most 16 MiB, read with the clipboard open only that long. `Err` when the clipboard is busy.
+#[cfg(windows)]
+fn windows_registered_clipboard(names: &[&str]) -> Result<Option<Vec<u8>>, String> {
+    use clipboard_win::raw;
+    let ids: Vec<u32> = names.iter().filter_map(|name| raw::register_format(name)).map(std::num::NonZeroU32::get).collect();
+    if !ids.iter().any(|id| raw::is_format_avail(*id)) {
+        return Ok(None);
+    }
+    let _open = clipboard_win::Clipboard::new_attempts(10).map_err(|e| e.to_string())?;
+    for id in ids {
+        let size = raw::size(id).map_or(0, std::num::NonZeroUsize::get);
+        if size == 0 || size > 16 << 20 {
+            continue;
+        }
+        let mut data = Vec::new();
+        if raw::get_vec(id, &mut data).is_ok() && !data.is_empty() {
+            return Ok(Some(data));
+        }
+    }
+    Ok(None)
+}
+
 /// Keep SVG source for Paste As without accepting an unbounded clipboard string as a new copy.
 fn svg_clipboard_source(text: Option<String>) -> Result<Option<Vec<u8>>, String> {
     let Some(text) = text else { return Ok(None) };
@@ -844,9 +867,25 @@ pub fn native(automation: Option<photocraft_automation::AuthorizedWorkspace>) ->
                     Some(c) => c,
                     None => slot.insert(arboard::Clipboard::new().map_err(|e| e.to_string())?),
                 };
+                // fork: Vector (and other Windows apps) put SVG under the registered format
+                // "image/svg+xml", not as text.
+                #[cfg(windows)]
+                if let Some(svg) = windows_registered_clipboard(&["image/svg+xml"])? {
+                    let end = svg.iter().rposition(|b| *b != 0).map_or(0, |i| i + 1);
+                    if let Ok(text) = String::from_utf8(svg[..end].to_vec())
+                        && let Some(svg) = svg_clipboard_source(Some(text))?
+                    {
+                        return Ok(Some(svg));
+                    }
+                }
                 svg_clipboard_source(clipboard_text(cb.get_text())?)
             })
         }),
+        // fork: PDF vector art (Illustrator's and Vector's Copy), for the Paste dialog.
+        #[cfg(windows)]
+        clipboard_get_pdf: Some(guarded_clipboard_svg(|| {
+            Ok(windows_registered_clipboard(&["Portable Document Format", "application/pdf", "PDF"])?.filter(|pdf| pdf.starts_with(b"%PDF-")))
+        })),
         clipboard_unreadable: Some(Box::new(move || clip_unreadable.get())),
         load_prefs: Some(Box::new(|| std::fs::read_to_string(prefs_file()?).ok())),
         photoshop_shortcuts: Some(Box::new(|| crate::photoshop_settings::live_keyboard_shortcuts(&|k| std::env::var_os(k)))),
