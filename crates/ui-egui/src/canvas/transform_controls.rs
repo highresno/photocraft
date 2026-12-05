@@ -153,7 +153,8 @@ pub(super) fn begin_transform_controls_at(app: &mut PhotocraftApp, ctx: &egui::C
         app.ui.open_dialog(crate::state::DialogKind::Error, message.as_object().cloned().unwrap_or_default());
         return ControlsPress::Refused;
     }
-    match crate::transform_tool::begin(app, ctx) {
+    // fork: a quick preview, so a large layer's box opens under the press (UPSTREAM.md › Move tool transform box).
+    match crate::transform_tool::hr_move_live::quick(|| crate::transform_tool::begin(app, ctx)) {
         Ok(()) => {
             crate::transform_tool::hr_move_live::started(app); // fork: Move tool transform box
             ControlsPress::Started

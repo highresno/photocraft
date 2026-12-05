@@ -75,6 +75,12 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
     let max_side = ctx.input(|i| i.max_texture_side).max(app.gpu.as_ref().map_or(1, |g| g.max_texture_side()));
     // The layers covering the moving pixels draw over them instead of under them.
     let plan = AbovePlan::new(&doc, id);
+    // fork: a Move-tool handle press on a large layer opens at once with a quick preview: the
+    // covering layers stay under the moving ones while it drags, and its own pixels are read at a
+    // capped size (UPSTREAM.md › Move tool transform box).
+    let quick = super::hr_move_live::is_quick() && plan_pixels(&plan).saturating_add(b.size().area()) >= PREPARE_IN_BACKGROUND_PX / 4;
+    let plan = if quick { AbovePlan::hr_none(&doc) } else { plan };
+    let max_side = if quick { max_side.min(super::hr_move_live::QUICK_SIDE) } else { max_side };
     plan.hide_in(&mut pd.layers);
     // What the preview document changes: the moving layer and the covering layers it leaves
     // out, so the canvas redraws only there (`transform_tool::damage`), not the whole document.
@@ -101,7 +107,7 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
     // of megapixels on a large canvas. Done on the UI thread, the window stopped answering for
     // long enough that a Wayland compositor dropped it, so a large layer prepares as a job
     // (with the jobs window's progress) and the box opens when it lands (`on_prepared`).
-    let big = plan_pixels(&plan).saturating_add(b.size().area()) >= PREPARE_IN_BACKGROUND_PX;
+    let big = !quick && plan_pixels(&plan).saturating_add(b.size().area()) >= PREPARE_IN_BACKGROUND_PX;
     let source = doc.clone();
     let doc_id = doc.id;
     let finish_ctx = ctx.clone();
@@ -169,7 +175,13 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
         if canceled() {
             return None;
         }
-        Some(Prepared { above, image: preview_image(&source, id, lifted.as_ref(), b, max_side, styled), plan })
+        // fork: the quick preview reads the layer's own rendered pixels (type, shape, smart object).
+        let own = source.layer(id).filter(|l| quick && lifted.is_none() && !styled && !matches!(l.content, LayerContent::Raster(_))).and_then(|l| l.source_surface());
+        let image = match own {
+            Some(s) => crate::transform_tex::read_surface(s, None, b, max_side),
+            None => preview_image(&source, id, lifted.as_ref(), b, max_side, styled),
+        };
+        Some(Prepared { above, image, plan })
     };
     if !(big && app.background_jobs) {
         let prepared = prepare(&|| false).ok_or("Free Transform: nothing was prepared")?;

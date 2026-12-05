@@ -1009,6 +1009,12 @@ the same commit. Format:
   (`begin_transform_controls_at`), `panels/options_bar.rs`, `canvas.rs` (Move double-click),
   `tools.rs` (mod), `tools/move_box.rs` (empty click), `state/tool_options.rs` (defaults), and
   the tests that pinned upstream defaults (`move_target_default_tests.rs`, `move_box.rs` tests).
+- Large layers (Magnus, 2026-12-05 23:20: big type was hard to scale): a handle press opens the
+  box at once with a quick preview (`hr_move_live::quick`, `is_quick` in `begin.rs`, 
+  `AbovePlan::hr_none` in `preview.rs`): from 4 MP up the layer's own rendered pixels are read at
+  most 2048 texels long and covering layers are not composited over it while dragging; upstream
+  instead prepared layers over 16 MP in a background job, and the drag made meanwhile was lost.
+  The release renders at full quality as before.
 - On sync: the live session reuses the frame tool's commit-on-release flag
   (`frame_tool.auto_transform`, checked in `canvas/tool_input.rs`); if upstream renames or drops
   it, give `hr_move_live` its own flag. Upstream tests that expect a closed box, Layer target or
