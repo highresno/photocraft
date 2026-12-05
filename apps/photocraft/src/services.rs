@@ -713,6 +713,19 @@ fn windows_registered_clipboard(names: &[&str]) -> Result<Option<Vec<u8>>, Strin
     Ok(None)
 }
 
+/// fork: add `items` (registered format name, bytes) to the Windows clipboard without emptying
+/// it, so they join the image arboard just put there.
+#[cfg(windows)]
+fn windows_add_clipboard(items: &[(&str, &[u8])]) -> Result<(), String> {
+    use clipboard_win::raw;
+    let _open = clipboard_win::Clipboard::new_attempts(10).map_err(|e| e.to_string())?;
+    for (name, data) in items {
+        let id = raw::register_format(name).ok_or_else(|| format!("the clipboard format {name} could not be registered"))?;
+        raw::set_without_clear(id.get(), data).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Keep SVG source for Paste As without accepting an unbounded clipboard string as a new copy.
 fn svg_clipboard_source(text: Option<String>) -> Result<Option<Vec<u8>>, String> {
     let Some(text) = text else { return Ok(None) };
@@ -885,6 +898,12 @@ pub fn native(automation: Option<photocraft_automation::AuthorizedWorkspace>) ->
         #[cfg(windows)]
         clipboard_get_pdf: Some(guarded_clipboard_svg(|| {
             Ok(windows_registered_clipboard(&["Portable Document Format", "application/pdf", "PDF"])?.filter(|pdf| pdf.starts_with(b"%PDF-")))
+        })),
+        // fork: Copy of vector shapes adds SVG and PDF next to the image (UPSTREAM.md › Copy
+        // vector art), under the names Vector and Illustrator read.
+        #[cfg(windows)]
+        clipboard_add_vector: Some(Box::new(|svg: &[u8], pdf: &[u8]| {
+            crate::crash_guard::guard("Copy", || windows_add_clipboard(&[("image/svg+xml", svg), ("Portable Document Format", pdf)]))
         })),
         clipboard_unreadable: Some(Box::new(move || clip_unreadable.get())),
         load_prefs: Some(Box::new(|| std::fs::read_to_string(prefs_file()?).ok())),

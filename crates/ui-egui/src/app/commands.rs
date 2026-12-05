@@ -342,6 +342,10 @@ impl PhotocraftApp {
         if result.is_ok() && matches!(id, "edit.copy" | "edit.cut" | "edit.copyMerged") {
             self.clip_external = false;
             self.export_os_clipboard();
+            // fork: copied vector shapes go out as SVG and PDF too (UPSTREAM.md › Copy vector art).
+            if id == "edit.copy" {
+                crate::hr_vector_copy::after_copy(self);
+            }
         }
     }
 

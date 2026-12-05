@@ -1,0 +1,75 @@
+//! fork: Edit › Copy of vector shapes puts them on the OS clipboard as vector art too (UPSTREAM.md
+//! › Copy vector art).
+//!
+//! When the copied layers (no pixel selection) are all vector shapes, Vector layers or groups of
+//! shapes, the image Copy put on the clipboard gets their SVG and PDF next to it, the formats
+//! Vector and Illustrator put there themselves. Pasting in Vector or Illustrator then gives
+//! editable shapes; Photo's own Paste keeps pasting its internal copy.
+
+use std::sync::Arc;
+
+use photocraft_doc::{Document, Layer, LayerContent};
+
+use crate::PhotocraftApp;
+
+/// Deepest group nesting looked into.
+const MAX_DEPTH: usize = 32;
+
+/// Is `l` a vector shape, or a group (a Vector layer too) holding only vector shapes?
+fn is_vector(l: &Layer, depth: usize) -> bool {
+    match &l.content {
+        LayerContent::Shape(_) => true,
+        LayerContent::Group(g) => depth < MAX_DEPTH && !g.children.is_empty() && g.children.iter().all(|c| is_vector(c, depth + 1)),
+        _ => false,
+    }
+}
+
+/// A document with only the copied vector layers, in their stacking order, or `None` when the
+/// copy is not all vector.
+fn vector_document(app: &PhotocraftApp) -> Option<Document> {
+    let st = app.session.active()?;
+    if st.doc.selection.is_some() {
+        return None;
+    }
+    let mut ids = photocraft_engine::layer_multi_cmds::selected(&app.session);
+    if ids.is_empty() {
+        ids.extend(st.active_layer);
+    }
+    let mut picked: Vec<Vec<usize>> = Vec::new();
+    let mut layers = Vec::new();
+    for (path, _, l) in st.doc.walk() {
+        if !ids.contains(&l.id) || picked.iter().any(|p| path.starts_with(p)) {
+            continue;
+        }
+        if !is_vector(l, 0) {
+            return None;
+        }
+        let mut l = l.clone();
+        l.visible = true;
+        l.clipped = false;
+        layers.push(l);
+        picked.push(path);
+    }
+    if layers.is_empty() {
+        return None;
+    }
+    let mut doc = (*st.doc).clone();
+    doc.layers = layers;
+    doc.selection = None;
+    Some(doc)
+}
+
+/// After an Edit › Copy that reached the OS clipboard: add the SVG and PDF of copied vectors.
+pub(crate) fn after_copy(app: &mut PhotocraftApp) {
+    if app.clip_unmirrored || app.services.clipboard_add_vector.is_none() {
+        return;
+    }
+    let Some(doc) = vector_document(app) else { return };
+    let Ok(svg) = photocraft_io::hr_vector_export::export_svg(&doc) else { return };
+    let Ok(pdf) = photocraft_io::hr_vector_export::export_ai(&doc, &photocraft_raster::Interrupt::NONE) else { return };
+    let Some(add) = app.services.clipboard_add_vector.as_mut() else { return };
+    if add(&svg.bytes, &pdf.bytes).is_ok() {
+        // Ours: Photo's next Paste keeps its internal copy instead of offering this SVG back.
+        app.os_clip_svg = Some(Arc::new(svg.bytes));
+    }
+}
