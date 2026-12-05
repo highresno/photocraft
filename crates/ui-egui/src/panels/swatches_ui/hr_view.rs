@@ -38,6 +38,23 @@ fn tile_size(app: &PhotocraftApp) -> f32 {
     SIZES.iter().map(|x| x.0).min_by(|a, b| (a - s).abs().total_cmp(&(b - s).abs())).unwrap_or(SIZES[1].0)
 }
 
+/// While the Color Picker is open its modal layer keeps the panel's widgets from seeing the
+/// pointer, so a click there is read from the raw input, as the canvas's eyedropper is: true
+/// when this frame's primary click landed in `hit` (and in the visible part of `ui`, not on a
+/// dialog or popup). Only while `picking`.
+fn picker_click(ui: &egui::Ui, hit: Rect, picking: bool) -> bool {
+    if !picking {
+        return false;
+    }
+    let Some(p) = ui.input(|i| i.pointer.primary_clicked().then(|| i.pointer.interact_pos()).flatten()) else { return false };
+    ui.clip_rect().contains(p) && crate::dialogs::free_pointer_at(ui.ctx(), hit, p).is_some()
+}
+
+/// The pointer is over `hit` while the Color Picker is open (see [`picker_click`]).
+fn picker_hover(ui: &egui::Ui, hit: Rect, picking: bool) -> bool {
+    picking && ui.ctx().pointer_hover_pos().is_some_and(|p| ui.clip_rect().contains(p) && crate::dialogs::free_pointer_at(ui.ctx(), hit, p).is_some())
+}
+
 /// The Swatches panel body.
 pub fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let table = colors(app, ui.ctx());
@@ -114,6 +131,7 @@ fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table:
     let order = app.ui.presets_ui.display_order(PANEL, names);
     let mut open_now: Option<String> = None;
     let mut delete: Option<String> = None;
+    let picking = crate::color_picker_ui::top(app).is_some();
     egui::ScrollArea::vertical().id_salt("hr-swatch-folders").max_height(body_h).min_scrolled_height(body_h).auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
         if names.is_empty() {
@@ -129,7 +147,12 @@ fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table:
             let (r, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
             let row = r.shrink2(vec2(4.0, 0.0));
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
-            if resp.hovered() {
+            // fork: folders open while the Color Picker is open too, to pick a swatch from them.
+            let hovered = resp.hovered() || picker_hover(ui, r, picking);
+            if picker_click(ui, r, picking) {
+                open_now = Some(name.clone());
+            }
+            if hovered {
                 ui.painter().rect_filled(row, t.radius, t.hover);
             }
             let p = ui.painter();
@@ -154,7 +177,7 @@ fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table:
                 p.rect_filled(cr, 4.0, *c);
                 p.rect_stroke(cr, 4.0, Stroke::new(1.0, Color32::from_white_alpha(22)), StrokeKind::Inside);
             }
-            crate::icons::paint(ui, chev, "chevron-right", 14.0, if resp.hovered() { t.text } else { t.text_faint });
+            crate::icons::paint(ui, chev, "chevron-right", 14.0, if hovered { t.text } else { t.text_faint });
             let resp = resp.on_hover_text(tl!("Open folder"));
             if resp.clicked() {
                 open_now = Some(name.clone());
@@ -197,10 +220,16 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
     let back = Rect::from_min_size(pos2(r.left() + 4.0, r.top() + 3.0), vec2(back_w, 24.0));
     let br = ui.interact(back, ui.scope_id().with("hr-swatch-back"), Sense::click());
     br.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, back_text));
-    if br.hovered() {
+    // fork: while the Color Picker is open a swatch click sets its new colour (see [`picker_click`]).
+    let picking = crate::color_picker_ui::top(app).is_some();
+    let back_hovered = br.hovered() || picker_hover(ui, back, picking);
+    if picker_click(ui, back, picking) {
+        app.ui.presets_ui.hr_swatch_open.clear();
+    }
+    if back_hovered {
         ui.painter().rect_filled(back, t.radius_sm, t.hover);
     }
-    let tint = if br.hovered() { t.text } else { t.text_dim };
+    let tint = if back_hovered { t.text } else { t.text_dim };
     crate::icons::paint(ui, Rect::from_center_size(pos2(back.left() + 11.0, back.center().y), vec2(14.0, 14.0)), "chevron-left", 13.0, tint);
     ui.painter().text(pos2(back.left() + 22.0, back.center().y), Align2::LEFT_CENTER, back_text, FontId::proportional(11.5), tint);
     if br.on_hover_text(tl!("Back to all folders")).clicked() {
@@ -226,6 +255,7 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
     let others: Vec<&String> = names.iter().filter(|n| **n != name).collect();
     let body_h = ui.available_height().max(32.0);
     let mut edit: Option<String> = None;
+    let mut picked: Option<String> = None;
     egui::ScrollArea::vertical().id_salt(("hr-swatch-grid", &name)).max_height(body_h).min_scrolled_height(body_h).auto_shrink([false, false]).show(ui, |ui| {
         if items.is_empty() {
             ui.add_space(12.0);
@@ -254,7 +284,7 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
             let p = ui.painter();
             if is_sel {
                 p.rect_stroke(tile.expand(3.0), CornerRadius::same((radius + 3.0) as u8), Stroke::new(2.0, t.accent), StrokeKind::Inside);
-            } else if resp.hovered() {
+            } else if resp.hovered() || picker_hover(ui, hit, picking) {
                 p.rect_stroke(tile.expand(2.0), CornerRadius::same((radius + 2.0) as u8), Stroke::new(1.0, t.text_dim), StrokeKind::Inside);
             }
             p.rect_filled(tile, radius, c);
@@ -279,6 +309,8 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
                 edit = Some(key.clone());
             } else if resp.clicked() {
                 ev.push(Ev::Select(key.clone()));
+            } else if picker_click(ui, hit, picking) {
+                picked = Some(key.clone());
             }
             resp.context_menu(|ui| {
                 if ui.button(tl!("Edit…")).clicked() {
@@ -313,6 +345,10 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
     });
     if let Some(k) = edit {
         crate::hr_swatch_pick::open_edit(app, &k);
+    }
+    if let Some(k) = picked {
+        app.ui.presets_ui.selected.insert(PANEL.into(), k.clone());
+        super::use_swatch_in_picker(app, &k);
     }
 }
 

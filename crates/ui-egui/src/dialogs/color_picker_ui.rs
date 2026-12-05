@@ -336,6 +336,15 @@ pub fn sample_at(app: &mut PhotocraftApp, x: f64, y: f64) {
     }
 }
 
+/// fork: the top Color Picker's new colour becomes `rgb`, keeping `inks` when the colour was
+/// picked as CMYK (a swatch clicked in the Swatches panel while the picker is open).
+pub fn set_new_color(app: &mut PhotocraftApp, rgb: [f32; 3], inks: Option<[f32; 4]>) {
+    let Some(id) = top(app) else { return };
+    if let Some(d) = app.ui.dialog_mut(id) {
+        set_rgb(&mut d.fields, rgb, inks.map_or(Keep::Nothing, Keep::Cmyk));
+    }
+}
+
 /// The colour in every model the dialog shows.
 pub struct Components {
     pub rgb: [f32; 3],

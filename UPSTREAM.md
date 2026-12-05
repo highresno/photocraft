@@ -122,6 +122,18 @@ the same commit. Format:
   still use it; if upstream adds Swatches features there, port them to `hr_view.rs`. Folder
   drag-reordering is not in the new view (the stored order is still honoured).
 
+### Swatches feed the open Color Picker (since 2026-12-05)
+- What: while a Color Picker is open (Solid Color, foreground, any colour swatch), clicking a
+  swatch in the Swatches panel sets the picker's new colour (a CMYK swatch with its inks); the
+  foreground stays. Folders and the "Folders" back row also work then, so any folder can be
+  browsed. Before, the picker's modal layer swallowed panel clicks and only the canvas sampled.
+- Why: Magnus picks his client colours from the Swatches panel into fills, as in Photoshop.
+- Files: `crates/ui-egui/src/panels/swatches_ui/hr_view.rs` (`picker_click`/`picker_hover` read
+  the raw click like the canvas eyedropper does), `panels/swatches_ui.rs`
+  (`use_swatch_in_picker`), `dialogs/color_picker_ui.rs` (`set_new_color`); `// fork:` lines.
+- On sync: if upstream lets panels take input under its dialogs, or adds its own swatch-to-
+  picker path, drop ours and keep the behaviour.
+
 ### Swatch Picker tool (since 2026-12-05)
 - What: a new tool in the Eyedropper group (key I, own row in Keyboard Shortcuts). Each click
   on the canvas samples the colour like the Eyedropper (same Sample Size and Sample settings)

@@ -63,6 +63,18 @@ pub fn use_swatch(app: &mut PhotocraftApp, name: &str, background: bool) {
     }
 }
 
+/// fork: a swatch clicked while the Color Picker is open becomes the picker's new colour (a CMYK
+/// swatch with its inks), as in Photoshop; the foreground stays as it is.
+pub fn use_swatch_in_picker(app: &mut PhotocraftApp, name: &str) {
+    let Some(sw) = app.session.presets.swatches.iter().flat_map(|g| g.items.iter()).find(|s| s.name == name) else { return };
+    let rgb = photocraft_engine::presets::swatches::SwatchConv::new(&app.session).rgb(&sw.color);
+    let inks = match sw.color {
+        photocraft_engine::presets::swatches::SwatchColor::Cmyk(k) if k.iter().all(|v| v.is_finite()) => Some(k.map(|v| v.clamp(0.0, 1.0))),
+        _ => None,
+    };
+    crate::color_picker_ui::set_new_color(app, rgb, inks);
+}
+
 /// The Swatches panel body.
 pub fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let lib = &app.session.presets.swatches;
