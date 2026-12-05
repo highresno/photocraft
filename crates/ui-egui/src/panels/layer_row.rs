@@ -286,9 +286,7 @@ pub(super) fn layer_row(
     let thumb = thumb_rect(ctx, rect, x, ts);
     if ts > 0.0 {
         draw_layer_thumb(app, ctx, ui, doc, l, thumb, row.primary);
-        if finder {
-            super::hr_layers_finder::round_thumb(&painter, &t, thumb, selected, is_hovered); // fork
-        } else if l.clipped {
+        if !finder && l.clipped {
             paint_clip_badge(&painter, &t, thumb); // fork: UPSTREAM.md › Finder Layers panel
         }
         x += ts + 6.0;
@@ -517,8 +515,13 @@ fn edge_to_edge_geometry(size: crate::state::LayerThumbnailSize, base: f32, row_
     if base == 0.0 {
         return (base, row_h);
     }
-    if size == crate::state::LayerThumbnailSize::Small {
-        return (24.0, 34.0); // fork: Finder rows (UPSTREAM.md › Finder Layers panel)
+    // fork: Finder rows (UPSTREAM.md › Finder Layers panel): one layout at every size, the
+    // thumbnail with 5 pt above and below it.
+    match size {
+        crate::state::LayerThumbnailSize::Small => return (24.0, 34.0),
+        crate::state::LayerThumbnailSize::Medium => return (34.0, 44.0),
+        crate::state::LayerThumbnailSize::Large => return (48.0, 58.0),
+        crate::state::LayerThumbnailSize::None => {}
     }
     (row_h - 1.0, row_h)
 }

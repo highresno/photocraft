@@ -1,11 +1,9 @@
 //! fork: the Layers panel's Finder (UPSTREAM.md › Finder Layers panel). A search field and type
 //! chips (All, Pixel, Vector, Type, Adjust, Smart) above the list, a count with Expand all and
-//! Collapse all, compact rows with a colour bar per top-level layer, each row's kind on its right,
-//! and the matched part of a name highlighted. While searching or filtering, a row shows when it
+//! Collapse all, one row layout at every thumbnail size with each row's kind on its right in its
+//! kind's colour, and the matched part of a name highlighted. While searching or filtering, a row shows when it
 //! matches or holds a match, with every group open. The criteria live in `LayersPanelOptions`
 //! (`hrFindText` is not saved, `hrFindKind` is), so the control channel can read and set them.
-
-use std::collections::HashMap;
 
 use egui::{Color32, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use photocraft_doc::{Document, Fill, Layer, LayerContent, LayerId};
@@ -17,53 +15,16 @@ use crate::theme::Tokens;
 /// The type chips: (kind id, label). "" is All.
 pub(crate) const KINDS: [(&str, &str); 6] = [("", "All"), ("pixel", "Pixel"), ("vector", "Vector"), ("type", "Type"), ("adjust", "Adjust"), ("smart", "Smart")];
 
-/// One colour per top-level layer, repeating, so the layers that belong together read at a glance.
-const BARS: [Color32; 7] = [
-    Color32::from_rgb(0xB5, 0x7C, 0xFF),
-    Color32::from_rgb(0x6C, 0xB8, 0xF0),
-    Color32::from_rgb(0x45, 0xD4, 0x8A),
-    Color32::from_rgb(0xF2, 0xB8, 0x4B),
-    Color32::from_rgb(0xFF, 0x8F, 0x66),
-    Color32::from_rgb(0x7A, 0xA2, 0xFF),
-    Color32::from_rgb(0xE8, 0x79, 0xC6),
-];
-
-/// Width of the colour bar at the row's left edge.
-const BAR_W: f32 = 3.0;
-
 /// Where a Finder row's slot (group triangle or clip arrow) starts, from the row's left edge.
-pub(crate) const SLOT_X: f32 = 40.0;
-/// Where the colour bar starts, from the row's left edge (right of the eye).
-const BAR_X: f32 = 32.0;
+pub(crate) const SLOT_X: f32 = 32.0;
 
 fn compact_id() -> egui::Id {
     egui::Id::unique("hr-layers-finder-compact")
 }
 
-/// Whether this frame's rows use the Finder's compact layout (Small thumbnails, not the Pro theme).
+/// Whether this frame's rows use the Finder layout (every theme but Pro, at every thumbnail size).
 pub(crate) fn compact(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp::<bool>(compact_id())).unwrap_or(false)
-}
-
-/// A Finder thumbnail's soft corners and hairline frame, drawn over the square thumbnail in the
-/// row's own background colour.
-pub(crate) fn round_thumb(painter: &egui::Painter, t: &Tokens, r: Rect, selected: bool, hovered: bool) {
-    let bg = if selected {
-        blend(t.dock, t.row_selected)
-    } else if hovered {
-        blend(blend(t.dock, t.hover.gamma_multiply(0.5)), t.accent.gamma_multiply(0.12))
-    } else {
-        t.dock
-    };
-    painter.rect_stroke(r.expand(1.0), 5.0, Stroke::new(2.0, bg), StrokeKind::Inside);
-    painter.rect_stroke(r, 4.0, Stroke::new(1.0, t.field_border.gamma_multiply(0.6)), StrokeKind::Inside);
-}
-
-/// `top` painted over `base` (both premultiplied), as the row background does.
-fn blend(base: Color32, top: Color32) -> Color32 {
-    let a = top.a() as u32;
-    let mix = |b: u8, f: u8| (f as u32 + b as u32 * (255 - a) / 255).min(255) as u8;
-    Color32::from_rgb(mix(base.r(), top.r()), mix(base.g(), top.g()), mix(base.b(), top.b()))
 }
 
 fn query_id() -> egui::Id {
@@ -86,23 +47,30 @@ pub(crate) fn kind_of(l: &Layer) -> &'static str {
     }
 }
 
-/// The short kind label on the row's right.
-fn kind_label_text(l: &Layer) -> String {
-    let kind = match &l.content {
-        LayerContent::Raster(_) => tl!("Pixel"),
-        LayerContent::Fill(Fill::Solid(_)) if l.vector_mask.is_some() => tl!("Vector"),
-        LayerContent::Fill(_) => tl!("Fill"),
-        LayerContent::Shape(_) => tl!("Vector"),
-        LayerContent::Group(_) if photocraft_engine::hr_vector_layer::is_vector_layer(l) => tl!("Vector layer"),
-        LayerContent::Group(_) if l.frame.is_some() => tl!("Frame"),
-        LayerContent::Group(_) if l.artboard().is_some() => tl!("Artboard"),
-        LayerContent::Group(_) => tl!("Group"),
-        LayerContent::Text(_) => tl!("Type"),
-        LayerContent::Adjustment(_) => tl!("Adjustment"),
-        LayerContent::Smart(sm) if photocraft_engine::fx_layer_cmds::is_effect(sm) => tl!("Effects"),
-        LayerContent::Smart(_) => tl!("Smart Object"),
+/// The short kind label on the row's right, and its colour: one colour per kind of layer, so
+/// pixels, vectors, type, adjustments and smart objects tell apart at a glance.
+fn kind_label_text(l: &Layer, t: &Tokens) -> (String, Color32) {
+    const PIXEL: Color32 = Color32::from_rgb(0x6C, 0xB8, 0xF0);
+    const VECTOR: Color32 = Color32::from_rgb(0xF7, 0x97, 0x4A);
+    const TYPE: Color32 = Color32::from_rgb(0x45, 0xD4, 0x8A);
+    const ADJUST: Color32 = Color32::from_rgb(0xF2, 0xC9, 0x4B);
+    const SMART: Color32 = Color32::from_rgb(0xC0, 0x8C, 0xFF);
+    const FILL: Color32 = Color32::from_rgb(0x3F, 0xD0, 0xC9);
+    let (kind, color) = match &l.content {
+        LayerContent::Raster(_) => (tl!("Pixel"), PIXEL),
+        LayerContent::Fill(Fill::Solid(_)) if l.vector_mask.is_some() => (tl!("Vector"), VECTOR),
+        LayerContent::Fill(_) => (tl!("Fill"), FILL),
+        LayerContent::Shape(_) => (tl!("Vector"), VECTOR),
+        LayerContent::Group(_) if photocraft_engine::hr_vector_layer::is_vector_layer(l) => (tl!("Vector layer"), VECTOR),
+        LayerContent::Group(_) if l.frame.is_some() => (tl!("Frame"), t.text_faint),
+        LayerContent::Group(_) if l.artboard().is_some() => (tl!("Artboard"), t.text_faint),
+        LayerContent::Group(_) => (tl!("Group"), t.text_faint),
+        LayerContent::Text(_) => (tl!("Type"), TYPE),
+        LayerContent::Adjustment(_) => (tl!("Adjustment"), ADJUST),
+        LayerContent::Smart(sm) if photocraft_engine::fx_layer_cmds::is_effect(sm) => (tl!("Effects"), ADJUST),
+        LayerContent::Smart(_) => (tl!("Smart Object"), SMART),
     };
-    if l.clipped { format!("{kind} · {}", tl!("clipped")) } else { kind.to_string() }
+    (if l.clipped { format!("{kind} · {}", tl!("clipped")) } else { kind.to_string() }, color)
 }
 
 /// Whether the panel is searching or filtering by type.
@@ -136,72 +104,20 @@ pub(crate) fn rows<'a>(app: &PhotocraftApp, doc: &'a Document, rows: Vec<(usize,
     crate::layer_tree_ui::display_rows(doc, true).into_iter().filter(|(_, l)| Some(l.id.0) != working && keeps(app, l, 0)).collect()
 }
 
-/// The colour bar for each row that gets one. It marks what belongs together, so a plain stack of
-/// single layers stays calm: a layer with a colour label (Layers › colour menu) gets that colour,
-/// and so does everything inside it unless it has its own; otherwise a top-level group or Vector
-/// layer with contents gets the next colour of the palette, shared by everything inside it. Other
-/// layers get no bar.
-pub(crate) fn bar_colors(doc: &Document, t: &Tokens) -> HashMap<LayerId, Color32> {
-    fn rec(layers: &[Layer], inherited: Option<Color32>, t: &Tokens, depth: usize, out: &mut HashMap<LayerId, Color32>) {
-        for l in layers {
-            let c = t.layer_label_colors(l.label).map(|(swatch, _)| swatch).or(inherited);
-            if let Some(c) = c {
-                out.insert(l.id, c);
-            }
-            if depth < 64
-                && let Some(kids) = l.children()
-            {
-                rec(kids, c, t, depth + 1, out);
-            }
-        }
-    }
-    let mut out = HashMap::new();
-    let mut next = 0usize;
-    for l in doc.layers.iter().rev() {
-        let label = t.layer_label_colors(l.label).map(|(swatch, _)| swatch);
-        let container = l.children().is_some_and(|k| !k.is_empty()) && l.artboard().is_none();
-        let c = label.or_else(|| {
-            container.then(|| {
-                let c = BARS.get(next % BARS.len()).copied().unwrap_or(BARS[0]);
-                next += 1;
-                c
-            })
-        });
-        if let Some(c) = c {
-            out.insert(l.id, c);
-        }
-        if let Some(kids) = l.children() {
-            rec(kids, c, t, 1, &mut out);
-        }
-    }
-    out
-}
-
-/// The colour bar at the left edge of a drawn row.
-pub(crate) fn paint_bar(ui: &egui::Ui, colors: &HashMap<LayerId, Color32>, l: &Layer, rect: Rect) {
-    let Some(&c) = colors.get(&l.id) else { return };
-    if !compact(ui.ctx()) {
-        return;
-    }
-    let bar = Rect::from_min_max(pos2(rect.left() + BAR_X, rect.top() + 7.0), pos2(rect.left() + BAR_X + BAR_W, rect.bottom() - 7.0));
-    let c = if l.visible { c } else { c.gamma_multiply(0.45) };
-    ui.painter().rect_filled(bar, 1.5, c);
-}
-
 /// The row's kind on its right, ending at `right`, in compact rows with room to spare. Returns
 /// where the name must now end.
 pub(crate) fn kind_label(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Rect, name_left: f32, right: f32) -> f32 {
     if !compact(painter.ctx()) || l.artboard().is_some() {
         return right;
     }
-    let text = kind_label_text(l);
-    let galley = painter.layout_no_wrap(text, egui::FontId::proportional(11.0), t.text_faint);
+    let (text, kind_color) = kind_label_text(l, t);
+    let galley = painter.layout_no_wrap(text, egui::FontId::proportional(11.0), kind_color);
     let w = galley.size().x;
     if right - w - 8.0 - name_left < 70.0 {
         return right;
     }
     let pos = pos2(right - w - 4.0, rect.center().y - galley.size().y / 2.0);
-    let color = if l.visible { t.text_faint } else { t.text_faint.gamma_multiply(0.6) };
+    let color = if l.visible { kind_color } else { kind_color.gamma_multiply(0.5) };
     painter.galley(pos, galley, color);
     right - w - 10.0
 }
@@ -287,7 +203,7 @@ fn first_group(layers: &[Layer]) -> Option<LayerId> {
 /// Draw the Finder: the search field, the type chips, then the count with Expand all / Collapse all.
 pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
     let t = Tokens::get(ui.ctx());
-    let small = app.ui.layers_panel_options.thumbnail_size == crate::state::LayerThumbnailSize::Small && !t.pro;
+    let small = !t.pro;
     ui.ctx().data_mut(|d| {
         d.insert_temp(query_id(), app.ui.layers_panel_options.hr_find_text.clone());
         d.insert_temp(compact_id(), small);
