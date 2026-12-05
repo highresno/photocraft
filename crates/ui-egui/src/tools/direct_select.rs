@@ -100,6 +100,10 @@ pub struct DirectSelection {
     /// the anchor's subpath (`anchor_tools`).
     #[serde(skip)]
     pub(crate) subpath_press: Option<[f64; 2]>,
+    /// fork: anchors selected on other paths too (a marquee over several shapes, as in Vector):
+    /// they show and move with `target`'s (UPSTREAM.md › Move tool like Vector's Selection tool).
+    #[serde(skip)]
+    pub hr_more: Vec<(PathRef, Vec<[usize; 2]>)>,
 }
 
 /// The cached structural check for one document revision. Type Paths are generated only when
@@ -428,8 +432,12 @@ pub(crate) fn candidates(app: &PhotocraftApp) -> Vec<(PathRef, Path)> {
 /// Selection tool).
 pub(crate) fn hr_shown(app: &PhotocraftApp) -> Vec<(PathRef, Path)> {
     let active: Vec<PathRef> = active_paths(app).into_iter().map(|(r, _)| r).collect();
-    let target = app.ui.direct_selection.target;
-    candidates(app).into_iter().filter(|(r, _)| !matches!(r, PathRef::Layer(_)) || active.contains(r) || target == Some(*r)).collect()
+    let ds = &app.ui.direct_selection;
+    let target = ds.target;
+    candidates(app)
+        .into_iter()
+        .filter(|(r, _)| !matches!(r, PathRef::Layer(_)) || active.contains(r) || target == Some(*r) || ds.hr_more.iter().any(|(m, _)| m == r))
+        .collect()
 }
 
 /// Can `target` be edited: a layer's path only while the layer is not locked.
@@ -675,19 +683,6 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
         // fork: a press inside a vector shape (off its path) takes all its anchors and drags the
         // whole shape, as Vector's Direct Selection does (UPSTREAM.md › Move tool like Vector's
         // Selection tool).
-        // On an image (not vector) layer a press just selects that layer.
-        if !mods.shift
-            && !mods.alt
-            && let Some(id) = app.session.active().and_then(|st| {
-                let tol = 4.0 / f64::from(app.point_zoom().max(0.01));
-                photocraft_engine::pick_cmds::hr_move_auto_select_target(&st.doc, p, false, tol)
-                    .filter(|id| st.doc.layer(*id).is_some_and(|l| !matches!(l.content, photocraft_doc::LayerContent::Shape(_))) && !st.doc.is_background(*id))
-            })
-        {
-            app.ui.direct_selection = DirectSelection::default();
-            let _ = app.run("layer.select", json!({"layer": id.0}));
-            return true;
-        }
         if !mods.shift
             && !mods.alt
             && let Some((target, base)) = fill_hit(app, p)
@@ -727,6 +722,20 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
     }
     let owner = Owner::current(app);
     let ds = &mut app.ui.direct_selection;
+    // fork: a press on a selected anchor of another selected path makes that path the one dragged,
+    // keeping the rest selected (UPSTREAM.md › Move tool like Vector's Selection tool).
+    if ds.target.as_ref() != Some(&target)
+        && let Hit::Anchor(k) = hit
+        && let Some(i) = ds.hr_more.iter().position(|(r, a)| *r == target && a.contains(&k))
+    {
+        let (r, a) = ds.hr_more.remove(i);
+        if let Some(old) = ds.target.replace(r) {
+            ds.hr_more.push((old, std::mem::replace(&mut ds.anchors, a)));
+        } else {
+            ds.anchors = a;
+        }
+        ds.segment = None;
+    }
     if ds.target.as_ref() != Some(&target) {
         *ds = DirectSelection { target: Some(target), ..Default::default() };
     }
@@ -774,6 +783,7 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
                 ds.anchors.push(k);
             } else if !ds.anchors.contains(&k) {
                 ds.anchors = vec![k];
+                ds.hr_more.clear(); // fork
             }
             Edit::Anchors(ds.anchors.clone())
         }
@@ -784,6 +794,7 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
         }
         Hit::Segment(k, t) => {
             ds.anchors.clear();
+            ds.hr_more.clear(); // fork
             ds.segment = Some(k);
             Edit::Segment(k, t)
         }
@@ -942,6 +953,33 @@ fn release(app: &mut PhotocraftApp, target: PathRef, base: &Path, edit: &Edit, s
     if let (Some(p), Some(t)) = (params.as_object_mut(), target.params(app).as_object()) {
         p.extend(t.clone());
     }
+    // fork: anchors selected on other paths move by the same amount, in the same History step
+    // (UPSTREAM.md › Move tool like Vector's Selection tool).
+    let more = if matches!(edit, Edit::Anchors(_)) { app.ui.direct_selection.hr_more.clone() } else { Vec::new() };
+    if !more.is_empty() && app.ui.direct_selection.coalesce.is_none() {
+        app.ui.direct_selection.coalesce = Some(format!("hr-ds-multi-{}", app.session.active().map_or(0, |st| st.revision)));
+    }
+    let key = app.ui.direct_selection.coalesce.clone();
+    let saved = (!more.is_empty()).then(|| app.ui.direct_selection.clone());
+    for (r, anchors) in more {
+        let (_, mut extra) = Edit::Anchors(anchors).command(start, end);
+        if let (Some(p), Some(t)) = (extra.as_object_mut(), r.params(app).as_object()) {
+            p.extend(t.clone());
+            if let Some(k) = &key {
+                p.insert("coalesce".into(), json!(k));
+            }
+        }
+        if let Err(e) = app.run("path.moveAnchors", extra) {
+            app.ui.status = e;
+            app.ui.status_error = true;
+        }
+    }
+    if let Some(mut saved) = saved {
+        // The other paths' commands moved the revision on: rebind the selection to it.
+        saved.owner = Owner::current(app);
+        saved.coalesce = key;
+        app.ui.direct_selection = saved;
+    }
     if let (Some(p), Some(key)) = (params.as_object_mut(), app.ui.direct_selection.coalesce.take()) {
         p.insert("coalesce".into(), json!(key));
     }
@@ -964,8 +1002,45 @@ fn release(app: &mut PhotocraftApp, target: PathRef, base: &Path, edit: &Edit, s
 /// A click on empty canvas deselects.
 fn marquee(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2], add: bool) {
     let rect = [start[0], start[1], end[0], end[1]];
-    let hits = candidates(app).into_iter().map(|(r, path)| (r, edit::anchors_in(&path, rect))).find(|(_, a)| !a.is_empty());
+    // fork: the shown (selected) shape's anchors first, then any path's (UPSTREAM.md › Move tool
+    // like Vector's Selection tool).
+    let mut all: Vec<(PathRef, Vec<[usize; 2]>)> = Vec::new();
+    for (r, path) in hr_shown(app).into_iter().chain(candidates(app)) {
+        let a = edit::anchors_in(&path, rect);
+        if !a.is_empty() && !all.iter().any(|(have, _)| *have == r) {
+            all.push((r, a));
+        }
+    }
     let owner = Owner::current(app);
+    // fork: a marquee over several paths selects the anchors inside on every one of them, as in
+    // Vector (UPSTREAM.md › Move tool like Vector's Selection tool).
+    if all.len() > 1 || (add && !app.ui.direct_selection.hr_more.is_empty() && !all.is_empty()) {
+        let ds = &mut app.ui.direct_selection;
+        let mut sel: Vec<(PathRef, Vec<[usize; 2]>)> = if add { ds.target.map(|t| (t, ds.anchors.clone())).into_iter().chain(ds.hr_more.clone()).collect() } else { Vec::new() };
+        for (r, anchors) in all {
+            match sel.iter_mut().find(|(have, _)| *have == r) {
+                Some((_, have)) => {
+                    for a in anchors {
+                        if let Some(i) = have.iter().position(|x| *x == a) {
+                            have.remove(i);
+                        } else {
+                            have.push(a);
+                        }
+                    }
+                }
+                None => sel.push((r, anchors)),
+            }
+        }
+        sel.retain(|(_, a)| !a.is_empty());
+        let mut sel = sel.into_iter();
+        *ds = match sel.next() {
+            Some((r, anchors)) => DirectSelection { target: Some(r), anchors, hr_more: sel.collect(), ..Default::default() },
+            None => DirectSelection::default(),
+        };
+        ds.owner = owner;
+        return;
+    }
+    let hits = all.into_iter().next();
     let ds = &mut app.ui.direct_selection;
     match hits {
         Some((r, anchors)) if add && ds.target.as_ref() == Some(&r) => {
@@ -991,8 +1066,18 @@ fn marquee(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2], add: bool) {
             }
             ds.owner = owner;
             let shape_active = app.session.active().and_then(|st| st.active_layer.and_then(|id| st.doc.layer(id))).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Shape(_)));
-            if shape_active && start == end {
-                let _ = app.run("select.deselectLayers", json!({}));
+            // A click on an image layer selects it; elsewhere it deselects a shape.
+            let image = app.session.active().and_then(|st| {
+                let tol = 4.0 / f64::from(app.point_zoom().max(0.01));
+                photocraft_engine::pick_cmds::hr_move_auto_select_target(&st.doc, start, false, tol)
+                    .filter(|id| st.doc.layer(*id).is_some_and(|l| !matches!(l.content, photocraft_doc::LayerContent::Shape(_))) && !st.doc.is_background(*id))
+            });
+            if start == end {
+                if let Some(id) = image {
+                    let _ = app.run("layer.select", json!({"layer": id.0}));
+                } else if shape_active {
+                    let _ = app.run("select.deselectLayers", json!({}));
+                }
             }
             return;
         }
@@ -1059,12 +1144,24 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn F
         hr_shown(app) // fork: UPSTREAM.md › Move tool like Vector's Selection tool
     };
     for (r, path) in shown {
+        let more = ds.hr_more.iter().find(|(m, _)| *m == r).map(|(_, a)| a); // fork: UPSTREAM.md › Move tool like Vector's Selection tool
         let path = match &ds.drag {
             Some(Drag::Edit { target, preview: Some(p), .. }) if *target == r => p.clone(),
+            Some(Drag::Edit { edit: Edit::Anchors(_), start, end, .. }) if more.is_some() => {
+                more.and_then(|a| Edit::Anchors(a.clone()).preview(&path, *start, *end)).unwrap_or(path)
+            }
             _ => path,
         };
         crate::vector_ui::draw_outline(painter, &path, to_scr, accent);
         let ours = ds.target.as_ref() == Some(&r);
+        if let Some(a) = more {
+            for (s, sp) in path.subpaths.iter().enumerate() {
+                for (k, kn) in sp.knots.iter().enumerate() {
+                    crate::vector_ui::draw_anchor(painter, to_scr([kn.anchor.x, kn.anchor.y]), a.contains(&[s, k]), accent);
+                }
+            }
+            continue;
+        }
         for &(k, h) in if ours { shown_handles(ds, &path) } else { Vec::new() }.iter() {
             if let Some(kn) = path.subpaths.get(k[0]).and_then(|s| s.knots.get(k[1])) {
                 let c = if h == Handle::In { kn.in_ctrl } else { kn.out_ctrl };
