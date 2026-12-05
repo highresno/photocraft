@@ -1684,7 +1684,11 @@ impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
     fn paint_icon(&mut self, painter: &egui::Painter, rect: egui::Rect, panel: &String, _color: egui::Color32) -> bool {
         if craft_ui::docking::flyout::<String>(painter.ctx(), area_id()).as_ref() == Some(panel) {
             let t = crate::theme::Tokens::get(painter.ctx());
-            let tile = rect.expand(6.0);
+            // The painter is clipped to the icon's row: a square tile around the icon, one point
+            // clear of the row's top and bottom, like the toolbar's active tool.
+            let cell = painter.clip_rect();
+            let side = (cell.height() - 2.0).min(cell.width() - 4.0).max(rect.width());
+            let tile = egui::Rect::from_center_size(rect.center(), egui::vec2(side, side));
             painter.rect_filled(tile, t.radius_sm, t.accent_soft);
             painter.rect_stroke(tile, t.radius_sm, egui::Stroke::new(1.0, t.accent_border), egui::StrokeKind::Inside);
         }
