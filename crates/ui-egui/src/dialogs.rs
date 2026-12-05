@@ -521,6 +521,18 @@ fn button_row(
                 fields.insert("choice".into(), json!("apply"));
             }
             hit
+        } else if crate::rasterize_prompt::is_filter(fields) && crate::rasterize_prompt::vector_first(fields) && crate::rasterize_prompt::offers_smart_object(fields) {
+            // fork: on a vector shape or Vector layer, Convert to Smart Object is the default
+            // (UPSTREAM.md › Filters on vector layers).
+            let convert = DialogButton::new(ButtonRole::Default, tl!("Convert to Smart Object"), 160.0);
+            let rasterize = DialogButton::new(ButtonRole::Alternate, tl!("Rasterize"), 84.0);
+            let hit = dialog_buttons(ui, &[convert, cancel, rasterize]);
+            if hit == Some(ButtonRole::Alternate) {
+                fields.insert("choice".into(), json!("rasterize"));
+            } else if hit == Some(ButtonRole::Default) {
+                fields.insert("choice".into(), json!("smartObject"));
+            }
+            hit
         } else if crate::rasterize_prompt::is_filter(fields) {
             // Photoshop: Convert to Smart Object / Rasterize / Cancel (#4303).
             let rasterize = DialogButton::new(ButtonRole::Default, tl!("Rasterize"), 84.0);

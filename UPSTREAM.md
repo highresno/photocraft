@@ -1161,6 +1161,18 @@ the same commit. Format:
   `panels/hr_vector_toolbar.rs`. Uses the existing `scissors` icon.
 - On sync: as for the Shape Builder tool (keep `Tool::ALL` and `TOOLS` in the same order).
 
+### Filters on vector layers (since 2026-12-05)
+- What: a filter chosen on a vector shape or a Vector layer no longer sits greyed out: it asks
+  "Convert to Smart Object / Rasterize / Cancel" like a type layer, with Convert to Smart Object
+  as the default button (the vector stays editable through Edit Contents, the filter becomes a
+  smart filter). Rasterize turns a shape into pixels, and a Vector layer into one pixel layer
+  (through a Smart Object, then Rasterize).
+- Why: Magnus asked how filters work on vector layers; vector-first means the editable choice.
+- Files: `// fork:` blocks in `crates/ui-egui/src/dialogs/rasterize_prompt.rs` (`filter_needs`,
+  `vector_kind`, `vector_first`, `intercept_filter`, `confirm_filter`) and `dialogs.rs` (buttons).
+- On sync: if upstream adds its own shape/group filter prompt, drop ours for theirs but keep Smart
+  Object as the default for vector layers.
+
 ## Log
 
 Newest first.

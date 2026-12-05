@@ -141,7 +141,10 @@ pub fn filter_needs(app: &PhotocraftApp, id: &str) -> Option<(photocraft_doc::La
     }
     let st = app.session.active()?;
     let layer = st.active_layer?;
-    if !matches!(st.doc.layer(layer)?.content, photocraft_doc::LayerContent::Text(_)) {
+    // fork: vector shapes and Vector layers ask too, Smart Object first (UPSTREAM.md › Filters on
+    // vector layers).
+    let vector = vector_kind(app).is_some();
+    if !vector && !matches!(st.doc.layer(layer)?.content, photocraft_doc::LayerContent::Text(_)) {
         return None;
     }
     let locks = st.doc.effective_locks(layer);
@@ -157,7 +160,25 @@ pub fn filter_needs(app: &PhotocraftApp, id: &str) -> Option<(photocraft_doc::La
     // wording ("Vanishing Point needs a pixel layer (…)", "active layer is a Type layer, not a pixel
     // layer"). Any other reason (a job running) keeps the item grey.
     let reason = app.session.disabled_reason(id)?;
-    (reason.contains("active layer is a Type layer") && reason.contains("pixel layer")).then(|| (layer, reason.starts_with("filters need a pixel layer")))
+    let kind = if vector { ["active layer is a Shape layer", "active layer is a Group layer"] } else { ["active layer is a Type layer"; 2] };
+    (kind.iter().any(|k| reason.contains(k)) && reason.contains("pixel layer")).then(|| (layer, reason.starts_with("filters need a pixel layer")))
+}
+
+/// fork: the active layer as a vector shape (`Some(false)`) or a Vector layer (`Some(true)`).
+fn vector_kind(app: &PhotocraftApp) -> Option<bool> {
+    let st = app.session.active()?;
+    let l = st.doc.layer(st.active_layer?)?;
+    match &l.content {
+        photocraft_doc::LayerContent::Shape(_) => Some(false),
+        _ if photocraft_engine::hr_vector_layer::is_vector_layer(l) => Some(true),
+        _ => None,
+    }
+}
+
+/// fork: is this the filter prompt for a vector shape or Vector layer (Convert to Smart Object
+/// is the default button)?
+pub fn vector_first(fields: &Map<String, Value>) -> bool {
+    fields.get("hrVector").is_some_and(|v| !v.is_null())
 }
 
 /// A filter chosen on a type layer: open the prompt instead and return its answer to the caller.
@@ -175,6 +196,21 @@ pub fn intercept_filter(app: &mut PhotocraftApp, id: &str, params: &Value) -> Op
     f.insert("params".into(), params.clone());
     f.insert("choice".into(), json!("rasterize"));
     f.insert("smartObject".into(), json!(smart));
+    // fork: a vector shape or Vector layer becomes a Smart Object by default (UPSTREAM.md › Filters
+    // on vector layers), so it stays editable and the filter stays adjustable.
+    if let Some(group) = vector_kind(app) {
+        f.insert(MARK.into(), json!(Kind::Shape.key()));
+        f.insert(
+            "message".into(),
+            json!(
+                "This vector layer must be converted to a Smart Object or rasterized before proceeding. As a Smart Object it stays editable and the filter can be changed later."
+            ),
+        );
+        f.insert("hrVector".into(), json!(if group { "layer" } else { "shape" }));
+        if smart {
+            f.insert("choice".into(), json!("smartObject"));
+        }
+    }
     Some(Ok(json!({"dialog": app.ui.open_dialog(DialogKind::Command, f)})))
 }
 
@@ -234,8 +270,18 @@ fn confirm_filter(app: &mut PhotocraftApp, f: &Map<String, Value>, filter: &str,
     if smart && !offers_smart_object(f) {
         return Err(format!("{filter} can't run as a smart filter"));
     }
-    let command = if smart { "layer.smartObjects.convertToSmartObject" } else { Kind::Type.command() };
-    let r = app.run(command, json!({ "layer": layer }))?;
+    // fork: a vector shape rasterizes as a shape; a Vector layer (a group) through a Smart Object.
+    let r = match f.get("hrVector").and_then(Value::as_str) {
+        Some("layer") if !smart => {
+            app.run("layer.smartObjects.convertToSmartObject", json!({ "layer": layer }))?;
+            app.run(Kind::SmartObject.command(), json!({}))?
+        }
+        Some("shape") if !smart => app.run(Kind::Shape.command(), json!({ "layer": layer }))?,
+        _ => {
+            let command = if smart { "layer.smartObjects.convertToSmartObject" } else { Kind::Type.command() };
+            app.run(command, json!({ "layer": layer }))?
+        }
+    };
     let params = f.get("params").cloned().unwrap_or(Value::Null);
     app.pending_after_prompt = Some((filter.to_string(), params));
     Ok(json!({ "converted": r, "filter": filter }))
