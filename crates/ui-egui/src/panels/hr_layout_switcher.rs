@@ -114,7 +114,9 @@ pub(crate) fn switcher(app: &mut PhotocraftApp, ui: &mut Ui, room: f32) {
         if open { t.accent } else { t.icon },
     );
     x += 16.0 + 6.0;
-    p.galley(pos2(x, rect.center().y - galley.size().y / 2.0), galley.clone(), t.text);
+    // fork: capitals centred, level with the Pixel / Vector switch's labels.
+    let name_y = super::hr_vector_toolbar::cap_centred_y(p, crate::theme::medium(12.5), rect.center().y);
+    p.galley(pos2(x, name_y), galley.clone(), t.text);
     x += galley.size().x;
     if is_edited {
         p.circle_filled(pos2(x + 7.0, rect.center().y), 2.5, t.accent);

@@ -131,7 +131,8 @@ pub(crate) fn switch(app: &mut PhotocraftApp, ui: &mut Ui) {
     let font = crate::theme::medium(12.5);
     let parts = [("Pixel", "image", false), ("Vector", "spline", true)];
     let galleys = parts.map(|(label, _, _)| ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.text));
-    let widths = galleys.clone().map(|g| (PAD + ICON + GAP + g.size().x + PAD).round());
+    // Sized by the label's ink, not its advance box, so the padding looks even on both sides.
+    let widths = galleys.clone().map(|g| (PAD + ICON + GAP + ink_w(&g) + PAD).round());
     let total = (widths[0] + widths[1] + 2.0 * INSET).min(W);
     let (rect, _) = ui.allocate_exact_size(vec2(total, h), Sense::hover());
     let outer = CornerRadius::same(t.radius_sm as u8);
@@ -175,14 +176,15 @@ pub(crate) fn switch(app: &mut PhotocraftApp, ui: &mut Ui) {
             t.text_dim
         };
         let half = halves[i];
-        let cy = half.center().y;
-        let x = half.left() + PAD;
-        crate::icons::paint(ui, Rect::from_center_size(pos2(x + ICON / 2.0, cy), vec2(ICON, ICON)), icon, ICON, ink);
         let g = &galleys[i];
-        // Centre the text on its glyphs' visual middle (cap height), not the line box, so it sits
-        // level with the icon.
-        let ty = (cy - g.size().y / 2.0 + 0.5).round();
-        ui.painter().galley_with_override_text_color(pos2(x + ICON + GAP, ty), g.clone(), ink);
+        // Icon and label as one group, centred in the half by their ink.
+        let group = ICON + GAP + ink_w(g);
+        let x = (half.center().x - group / 2.0).round();
+        let cy = half.center().y;
+        crate::icons::paint(ui, Rect::from_center_size(pos2(x + ICON / 2.0, cy), vec2(ICON, ICON)), icon, ICON, ink);
+        let gx = (x + ICON + GAP - if g.mesh_bounds.is_positive() { g.mesh_bounds.left() } else { 0.0 }).round();
+        let gy = cap_centred_y(ui.painter(), font.clone(), cy);
+        ui.painter().galley_with_override_text_color(pos2(gx, gy), g.clone(), ink);
         if resps[i].has_focus() {
             ui.painter().rect_stroke(half, inner, Stroke::new(1.0, t.accent_border), StrokeKind::Inside);
         }
@@ -190,6 +192,20 @@ pub(crate) fn switch(app: &mut PhotocraftApp, ui: &mut Ui) {
             set_mode(app, is_vector);
         }
     }
+}
+
+/// The width of a one-line label's glyphs (its ink), without the side bearings.
+fn ink_w(g: &egui::Galley) -> f32 {
+    if g.mesh_bounds.is_positive() { g.mesh_bounds.width() } else { g.size().x }
+}
+
+/// The y at which to paint a one-line galley in `font` so its capitals are centred on `cy`.
+/// Centring the line box instead puts the text low, because the box holds descender room; using
+/// a capital as reference keeps every label on one baseline whatever letters it has.
+pub(crate) fn cap_centred_y(painter: &egui::Painter, font: egui::FontId, cy: f32) -> f32 {
+    let h = painter.layout_no_wrap("H".to_string(), font, egui::Color32::WHITE);
+    let b = h.mesh_bounds;
+    if b.is_positive() { (cy - b.center().y).round() } else { (cy - h.size().y / 2.0).round() }
 }
 
 #[cfg(test)]
