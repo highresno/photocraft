@@ -108,6 +108,7 @@ pub mod layer_label_cmds;
 pub mod fx_layer_cmds;
 // fork: Pathfinder on vector shapes (UPSTREAM.md › Merge Shapes panel).
 pub mod hr_pathfinder_cmds;
+pub mod hr_shape_builder_cmds; // fork: Shape Builder
 pub mod layer_list_cmds;
 pub mod layer_mask_props_cmds;
 pub mod layer_menu_cmds;
@@ -1421,6 +1422,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::layer_label_cmds::specs());
     v.extend(crate::fx_layer_cmds::specs()); // fork: effect layers
     v.extend(crate::cmd::hr_pathfinder_cmds::specs()); // fork: Pathfinder
+    v.extend(crate::cmd::hr_shape_builder_cmds::specs()); // fork: Shape Builder
     v.extend(crate::layer_css_cmds::specs());
     v.extend(crate::layer_xmp_cmds::specs());
     v.extend(crate::mode_cmds::specs());

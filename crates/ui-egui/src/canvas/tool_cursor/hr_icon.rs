@@ -98,6 +98,7 @@ pub(crate) fn has_box(tool: Tool) -> bool {
             | Tool::Gradient
             | Tool::Note
             | Tool::SwatchPicker
+            | Tool::ShapeBuilder // fork: Shape Builder tool
     ) || is_pen(tool)
 }
 

@@ -1126,6 +1126,23 @@ the same commit. Format:
 - On sync: if upstream gives Character its own tabs or panels a new registry, move the two panels
   with them.
 
+### Shape Builder tool (since 2026-12-05)
+- What: a Shape Builder tool in the Vector toolbar (own slot after Line; no key). It works on the
+  selected vector shapes and every shape of a Vector layer that is selected or holds a selected
+  shape. Hover highlights the region under the pointer (filled areas cut where they overlap);
+  dragging across regions merges them into one new shape on release (look of the shape on top where
+  the drag started, placed just above it); Alt + drag deletes the regions. One History step.
+- Why: Magnus wants Vector's (Illustrator's) Shape Builder in Photo's Vector mode.
+- Files: engine `cmd/hr_shape_builder_cmds.rs` (new: `vector.shapeBuilder {points, erase}`,
+  `vector.shapeBuilderRegions`), `cmd/hr_pathfinder_cmds.rs` (helpers made `pub(super)`),
+  `// fork:` lines in `engine/src/cmd.rs` and `shell_commands.rs` (`tools.select.shapeBuilder`);
+  ui-egui `tools/hr_shape_builder.rs` (new), `Tool::ShapeBuilder` in `state/tool.rs`, `// fork:`
+  lines in `tools.rs`, `lib.rs`, `canvas.rs` (region refresh), `canvas/tool_input.rs` (events),
+  `tools/vector_ui/overlay.rs` (drawing), `icons.rs`, `tools/tool_reset.rs`,
+  `canvas/tool_cursor/hr_icon.rs`, `panels/hr_vector_toolbar.rs`. Icon `shape-builder`
+  (`assets/icons/shape-builder.svg`, Hugeicons `union-circle`, `icon_optical.rs`).
+- On sync: if upstream adds tools, keep `Tool::ALL` and `shell_commands::TOOLS` in the same order.
+
 ## Log
 
 Newest first.

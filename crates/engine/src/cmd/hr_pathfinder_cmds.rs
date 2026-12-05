@@ -64,7 +64,7 @@ fn rule(r: FillRule) -> vectorcraft_geom::FillRule {
 
 /// The area a shape's path fills: its components folded in order with their operations, as
 /// Photo draws it (`Path::components`, `Path::effective_op`).
-fn filled_area(path: &Path) -> Result<PathData> {
+pub(super) fn filled_area(path: &Path) -> Result<PathData> {
     let r = rule(path.fill_rule);
     let mut acc: Option<PathData> = None;
     for range in path.components() {
@@ -94,7 +94,7 @@ fn filled_area(path: &Path) -> Result<PathData> {
 
 /// Vector's result as one of Photo's paths: the first subpath combines and the rest join it,
 /// filled even-odd, so holes stay holes whatever their winding. Open results (Outline) stay open.
-fn to_photo(pd: &PathData) -> Path {
+pub(super) fn to_photo(pd: &PathData) -> Path {
     let subpaths = pd
         .subpaths
         .iter()
@@ -107,6 +107,11 @@ fn to_photo(pd: &PathData) -> Path {
 
 /// The selected vector shapes, bottom to top: a selected Vector layer gives the shapes in it.
 fn targets(s: &Session) -> Result<Vec<LayerId>> {
+    targets_for(s, CMD)
+}
+
+/// [`targets`], its errors named for `cmd`.
+pub(super) fn targets_for(s: &Session, cmd: &str) -> Result<Vec<LayerId>> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let sel = d.selected_layers();
     let mut out = Vec::new();
@@ -117,18 +122,18 @@ fn targets(s: &Session) -> Result<Vec<LayerId>> {
         }
     }
     if out.len() > MAX_SHAPES {
-        return Err(bad(CMD, format!("select at most {MAX_SHAPES} shapes")));
+        return Err(bad(cmd, format!("select at most {MAX_SHAPES} shapes")));
     }
     for id in &out {
         let locks = d.doc.effective_locks(*id);
         if locks.all || locks.pixels {
-            return Err(bad(CMD, "a selected shape is locked"));
+            return Err(bad(cmd, "a selected shape is locked"));
         }
     }
     Ok(out)
 }
 
-fn shape_of(doc: &Document, id: LayerId) -> Result<(String, ShapeLayer)> {
+pub(super) fn shape_of(doc: &Document, id: LayerId) -> Result<(String, ShapeLayer)> {
     let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     match &l.content {
         LayerContent::Shape(sh) => Ok((l.name.clone(), sh.clone())),

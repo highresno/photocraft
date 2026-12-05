@@ -70,6 +70,9 @@ pub enum Tool {
     ConvertPoint,
     PathSelection,
     DirectSelection,
+    /// fork: merges and deletes the areas where vector shapes overlap, by dragging across them
+    /// (Vector's / Illustrator's Shape Builder; UPSTREAM.md › Shape Builder tool).
+    ShapeBuilder,
     Rectangle,
     EllipseShape,
     Triangle,
@@ -84,7 +87,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 70] = [
+    pub const ALL: [Tool; 71] = [
         Tool::Move,
         Tool::Artboard,
         Tool::RectMarquee,
@@ -145,6 +148,7 @@ impl Tool {
         Tool::ConvertPoint,
         Tool::PathSelection,
         Tool::DirectSelection,
+        Tool::ShapeBuilder, // fork
         Tool::Rectangle,
         Tool::EllipseShape,
         Tool::Triangle,
@@ -222,6 +226,7 @@ impl Tool {
             Tool::ConvertPoint => "Convert Point Tool",
             Tool::PathSelection => "Path Selection Tool",
             Tool::DirectSelection => "Direct Selection Tool",
+            Tool::ShapeBuilder => "Shape Builder Tool", // fork
             Tool::Rectangle => "Rectangle Tool",
             Tool::EllipseShape => "Ellipse Tool",
             Tool::Triangle => "Triangle Tool",
@@ -289,6 +294,7 @@ impl Tool {
             Tool::CloneStamp | Tool::PatternStamp => 'S',
             Tool::HistoryBrush | Tool::ArtHistoryBrush => 'Y',
             Tool::Blur | Tool::Sharpen | Tool::Smudge => '\0',
+            Tool::ShapeBuilder => '\0', // fork: no key of its own
             // In the Marquee flyout, but M cycles only the Rectangular and Elliptical Marquee.
             Tool::SingleRowMarquee | Tool::SingleColumnMarquee => '\0',
             Tool::Dodge | Tool::Burn | Tool::Sponge => 'O',

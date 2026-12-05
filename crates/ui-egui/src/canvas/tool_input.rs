@@ -524,6 +524,11 @@ pub(super) fn tool_event_with_view(app: &mut PhotocraftApp, ev: ToolEvent, mods:
         }
         return;
     }
+    // fork: Shape Builder tool (UPSTREAM.md › Shape Builder tool).
+    if tool == Tool::ShapeBuilder {
+        crate::hr_shape_builder::pointer(app, ev, mods);
+        return;
+    }
     // A locked layer (the Background without a selection, say): no drag, and Photoshop's message
     // once the pointer moves (a click says nothing). ⌘ with a selection tool here (#896); the Move
     // tool below, once Auto-Select has picked the layer.

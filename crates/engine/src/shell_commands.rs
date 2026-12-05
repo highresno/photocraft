@@ -169,6 +169,7 @@ pub const TOOLS: &[(&str, &str, Option<&str>)] = &[
     ("tools.select.convertPoint", "Convert Point Tool", None),
     ("tools.select.pathSelection", "Path Selection Tool", Some("A")),
     ("tools.select.directSelection", "Direct Selection Tool", Some("A")),
+    ("tools.select.shapeBuilder", "Shape Builder Tool", None), // fork: Shape Builder tool
     ("tools.select.rectangle", "Rectangle Tool", Some("U")),
     ("tools.select.ellipseShape", "Ellipse Tool", Some("U")),
     ("tools.select.triangle", "Triangle Tool", Some("U")),

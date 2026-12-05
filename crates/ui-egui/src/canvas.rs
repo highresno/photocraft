@@ -2176,6 +2176,9 @@ fn finish_canvas_view(app: &mut PhotocraftApp, ui: &mut egui::Ui, view: &mut Vie
     if primary {
         app.perf.span("scrollbars", crate::gpu_canvas::now_ms() - t0);
         app.hover_doc = response.hover_pos().map(|p| xf.to_doc(p));
+        if app.active_tool() == Tool::ShapeBuilder {
+            crate::hr_shape_builder::refresh(app); // fork: UPSTREAM.md › Shape Builder tool
+        }
     }
     if primary && app.ui.extras.rulers {
         let before = app.guide_drag;
