@@ -325,15 +325,28 @@ mod brush_shift_alt_sampler_tests;
 /// Sample the image or targeted raster mask at (x, y) using the configured Sample Size.
 /// Write a valid sample to the foreground swatch, or to the background swatch with Alt.
 pub(super) fn sample_eyedropper(app: &mut PhotocraftApp, x: f64, y: f64, mods: egui::Modifiers) {
-    let rgb = if let Some((surface, canvas)) = eyedropper_mask_source(app) {
-        sample_layer_mask(surface, canvas, x, y, app.ui.tool_options.eyedropper_size)
-    } else {
-        eyedropper_color(app, x, y).map(|rgb| if super::paint_target(app) == json!("pixels") { rgb } else { [photocraft_color::convert::rgb_to_gray(rgb); 3] })
-    };
-    if let Some(rgb) = rgb {
+    if let Some(rgb) = eyedropper_pick(app, x, y) {
         let key = if mods.alt { "background" } else { "foreground" };
         let _ = app.run("tools.setColors", json!({ key: [rgb[0],rgb[1],rgb[2],1.0] }));
     }
+}
+
+/// What an Eyedropper click at document point (x, y) writes to the swatch: the targeted mask's
+/// grey, or the image colour (grey when painting into a mask or channel).
+fn eyedropper_pick(app: &mut PhotocraftApp, x: f64, y: f64) -> Option<[f32; 3]> {
+    if let Some((surface, canvas)) = eyedropper_mask_source(app) {
+        sample_layer_mask(surface, canvas, x, y, app.ui.tool_options.eyedropper_size)
+    } else {
+        eyedropper_color(app, x, y).map(|rgb| if super::paint_target(app) == json!("pixels") { rgb } else { [photocraft_color::convert::rgb_to_gray(rgb); 3] })
+    }
+}
+
+/// fork: the colour a click with the Eyedropper or the Swatch Picker would pick at document point
+/// (x, y), shown live in the pointer's colour chip (UPSTREAM.md › Eyedropper colour preview).
+/// `None` off the image or over transparency.
+pub(crate) fn hr_pick_preview(app: &mut PhotocraftApp, tool: Tool, x: f64, y: f64) -> Option<Color32> {
+    let rgb = if tool == Tool::Eyedropper { eyedropper_pick(app, x, y) } else { eyedropper_color(app, x, y) };
+    rgb.map(display_color)
 }
 
 /// Only the Eyedropper's Current Layer and Current & Below modes pick the targeted raster mask.

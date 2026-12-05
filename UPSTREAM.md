@@ -869,6 +869,22 @@ the same commit. Format:
 - On sync: if upstream gives a tool its own cursor, drop it from `hr_icon::has_box`. Upstream's Pen
   cursor code (`tool_cursor::pen`, `pen.rs`) stays as the fallback and is otherwise unused.
 
+### Eyedropper colour preview (since 2026-12-05)
+
+- What: the Eyedropper and the Swatch Picker use the standard tool pointer (arrow + icon box, see
+  Tool icon cursors) instead of upstream's pipette, and a small rounded colour chip (20 pt, white
+  mat, dark edge) sits right of the icon box, filled live with the colour a click would pick
+  (Sample Size and Sample respected; the Eyedropper also the targeted mask and grey when painting
+  into a mask). No chip off the image or over transparency. The chip is part of the same OS
+  cursor bitmap (base cached, colour filled in per frame), so it never lags the mouse. The
+  sampling ring while dragging and Other Cursors = Precise behave as before.
+- Why: Magnus wanted to see which colour he gets before clicking, and still see the tool icon.
+- Files: `canvas/tool_cursor/hr_icon.rs` (`picker`, `with_chip`, `CHIP*`), `hr_pick_preview` and
+  `eyedropper_pick` (split out of `sample_eyedropper`) in `canvas/cursors.rs`, `hr_picker_cursor`
+  and the Eyedropper/Swatch Picker arms in `canvas.rs` (`draw_default_tool_cursor`).
+- On sync: if upstream changes the Eyedropper cursor branch or `sample_eyedropper`, keep our
+  `hr_picker_cursor` call before its pipette fallback and re-split `eyedropper_pick`.
+
 ### Even toolbar icons (since 2026-12-05)
 - What: every icon in the toolbar (tools, their flyouts, the "…" button, Quick Mask and Screen
   Mode), the toolbar editor and the options bar's tool icon reads the same size, centred, with

@@ -1907,6 +1907,15 @@ fn hr_tool_icon(app: &PhotocraftApp, painter: &egui::Painter, tool: Tool, p: Pos
     if precise_other_cursor(app) || tool.is_brushlike() { icon } else { crate::tool_cursor::hr_icon::apply(painter, tool, p, icon) }
 }
 
+/// fork: the Eyedropper's and Swatch Picker's pointer: the arrow with the tool's icon box and,
+/// beside it, a chip filled with the colour a click would pick (UPSTREAM.md › Eyedropper colour
+/// preview).
+fn hr_picker_cursor(app: &mut PhotocraftApp, ctx: &egui::Context, xf: &ViewXform, p: Pos2, tool: Tool) -> Option<egui::CursorIcon> {
+    let [x, y] = xf.to_doc(p);
+    let color = cursors::hr_pick_preview(app, tool, x, y);
+    crate::tool_cursor::hr_icon::picker(ctx, tool, p, color)
+}
+
 fn draw_default_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &CanvasOverlayInput<'_>, resizing: bool, p: Pos2) {
     let painter = input.painter;
     let xf = input.xf;
@@ -1987,9 +1996,11 @@ fn draw_default_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &
             } else if precise_other_cursor(app) {
                 egui::CursorIcon::Crosshair
             } else {
-                pipette_cursor(ui.ctx(), p)
+                hr_picker_cursor(app, ui.ctx(), xf, p, tool).unwrap_or_else(|| pipette_cursor(ui.ctx(), p))
             }
         }
+        // fork: the Swatch Picker too: the arrow with its icon box and the live colour chip.
+        Tool::SwatchPicker if !precise_other_cursor(app) => hr_picker_cursor(app, ui.ctx(), xf, p, tool).unwrap_or(egui::CursorIcon::Crosshair),
         // The Count tool (#11773): an arrow with "1+", "1" over a marker (the click's own hit
         // test) or "1−" with ⌥ there. Precise Other Cursors keeps today's crosshair.
         Tool::Count if !precise_other_cursor(app) => {
