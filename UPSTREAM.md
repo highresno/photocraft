@@ -1074,7 +1074,7 @@ the same commit. Format:
 ### Shape is called Vector (since 2026-12-05)
 - What: in the English UI, shape layers are "Vector" layers: Path to Vector, Vector to Path,
   Convert to Vector, Rasterize Vector, New Vector Layer, the Pen's Vector mode, the Properties
-  kind "Vector Layer" and so on. Geometry names (Custom Shape, Rectangle, Shape Blur, brush tip
+  kind "Vector Shape" and so on. Geometry names (Custom Shape, Rectangle, Shape Blur, brush tip
   shape, Combine Shapes) keep "Shape". Ids, commands, files and other languages are unchanged.
 - Why: Magnus wants Photo vector-first; "Shape" was Photoshop's word.
 - Files: `crates/ui-egui/src/hr_vector_names.rs` (new: the list), `// fork:` lines in
@@ -1082,6 +1082,22 @@ the same commit. Format:
   `panels/props_layout.rs` (`kind_label`).
 - On sync: new upstream strings about shape layers can be added to the list. Strings the engine
   makes (history names, default layer names) are not renamed.
+
+### Vector layers (since 2026-12-05)
+- What: a Vector layer is a layer group marked in its own XMP packet
+  (`hrphoto:layerType="vector"`), shown in the Layers panel with the spline icon and the kind
+  "Vector Layer", collapsed. In the app, every new shape (shape tools, Pen in Vector mode, Path to
+  Vector) goes into a Vector layer in the same History step: into the active Vector layer, into
+  the one the active layer is in, else into a new "Vector N" made around it. PSD, PSB and
+  `.pcraft` keep it as a group of shape layers plus the marker, so Photoshop opens a group.
+- Why: Magnus wants a Vector layer type, like Smart Object, that holds several shapes.
+- Files: `crates/engine/src/hr_vector_layer.rs` (new: marker, `insert_shape`, `owner`), `// fork:`
+  lines in `engine/src/lib.rs` (mod), `engine/src/cmd/vector_cmds/shape.rs` (`shape_create` and
+  `path_to_shape` call `insert_shape`), `apps/photocraft/src/main.rs` (`set_enabled(true)`; tests
+  and the CLI keep upstream's placement), `ui-egui/src/panels/layer_row.rs` (icon),
+  `panels/props_layout.rs` (kind).
+- On sync: if upstream changes how `shape.create` / `path.toShape` insert the layer, keep the
+  `insert_shape` call. Next steps: merge shapes inside a Vector layer, Align and Shape Builder.
 
 ## Log
 

@@ -757,6 +757,7 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
             // fork: each adjustment has its own icon (UPSTREAM.md › Effect layers).
             let icon = match &l.content {
                 LayerContent::Adjustment(a) => adjustment_icon(a.label()),
+                _ if photocraft_engine::hr_vector_layer::is_vector_layer(l) => "spline", // fork: Vector layers
                 _ => "folder",
             };
             icons::paint(ui, rect, icon, 18.0, t.icon);
