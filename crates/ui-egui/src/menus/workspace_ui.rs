@@ -885,6 +885,16 @@ pub fn hr_pick(app: &mut PhotocraftApp, key: String) {
     let custom = app.session.prefs().workspaces.contains_key(&app.ui.workspace).then(|| app.ui.workspace.clone());
     let result = match action {
         "save" => open(app, "newWorkspace", json!({"name": custom.unwrap_or_default(), "keyboardShortcuts": false, "menus": false, "toolbar": false})),
+        // fork: the title-bar layout menu (UPSTREAM.md › Title bar: layout menu and update button).
+        "new" => open(app, "newWorkspace", json!({"name": "", "keyboardShortcuts": false, "menus": false, "toolbar": false})),
+        "update" => match custom {
+            Some(name) => hr_update_layout(app, &name),
+            None => Err("Default can't be changed; save the panels as a new layout instead".into()),
+        },
+        "revert" => {
+            crate::menus::apply_workspace(app);
+            Ok(Value::Null)
+        }
         "rename" => {
             let name = hr_current_or_first(app);
             open(app, "renameWorkspace", json!({"name": name, "newName": name}))
@@ -942,4 +952,22 @@ fn hr_rename(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
         app.ui.workspace = new_name.clone();
     }
     Ok(json!({"renamed": name, "to": new_name}))
+}
+
+/// fork: a switcher key for a layout action (`new`, `update`, `revert`, `rename`, `delete`,
+/// `reset`), for [`hr_pick`].
+pub fn hr_action_key(action: &str) -> String {
+    format!("{HR_ACTION}{action}")
+}
+
+/// fork: the Default layout's key and label.
+pub const HR_DEFAULT_KEY: &str = "Essentials";
+pub const HR_DEFAULT_NAME: &str = HR_DEFAULT_LABEL;
+
+/// fork: Save Changes to the current saved layout: the panels as they are now, keeping the
+/// keyboard shortcuts, menus and toolbar the layout already carried.
+fn hr_update_layout(app: &mut PhotocraftApp, name: &str) -> Result<Value, String> {
+    let saved = app.session.prefs().workspaces.get(name).cloned().unwrap_or_default();
+    let has = |k: &str| saved.get(k).is_some();
+    new_workspace(app, &json!({"name": name, "keyboardShortcuts": has("shortcuts"), "menus": has("menus"), "toolbar": has("toolbar")}))
 }

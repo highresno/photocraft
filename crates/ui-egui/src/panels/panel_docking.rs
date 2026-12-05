@@ -1727,3 +1727,9 @@ fn panel_active(layout: &Layout<String>, panel: &str) -> bool {
         .find(|group| group.panels.iter().any(|id| id == panel))
         .is_some_and(|group| group.panels.get(group.active).is_some_and(|id| id == panel))
 }
+
+/// fork: a panel's display name, for the title-bar layout menu (UPSTREAM.md › Title bar: layout
+/// menu and update button).
+pub(crate) fn hr_label(id: &str) -> Option<&'static str> {
+    PANELS.iter().find(|p| p.0 == id).map(|p| p.1)
+}

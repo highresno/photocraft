@@ -40,7 +40,7 @@ our crates built quickly), and its own settings folder so it never touches the i
 
 ## Updates: the round button (Stable and Experimental)
 
-Magnus's standard update system. The round button left of the theme toggle in the title bar
+Magnus's standard update system. The round button at the right end of the title bar, next to the window controls,
 opens the Updates popover. Two channels:
 
 - **Stable** follows `main`. **Experimental** follows `experimental`, where all AI work lands.

@@ -60,6 +60,7 @@ mod status_bar;
 pub mod swatches_ui;
 pub(super) mod timeline_ui;
 pub(crate) mod title_bar;
+pub(crate) mod hr_layout_switcher; // fork: UPSTREAM.md › Title bar: layout menu and update button
 pub(super) mod titlebar;
 pub(crate) mod toolbar;
 pub mod type_panels_ui;

@@ -88,54 +88,39 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 let controls_end = {
                     let ui = &mut group_ui;
                     ui.spacing_mut().item_spacing.x = 6.0;
-                    let mut ws = app.ui.workspace.clone();
-                    let options = crate::workspace_ui::switcher_options(app);
-                    let opts: Vec<(String, &str)> = options.iter().map(|(k, l)| (k.clone(), l.as_str())).collect();
-                    // A narrow bar drops what is also in a menu, the theme toggle first
-                    // (Preferences), then search (Edit › Search), and narrows the switcher
-                    // (Window › Workspace) before anything runs over.
-                    let room = ui.available_width();
-                    let icons_shown: u8 = if room >= WORKSPACE_MIN + 2.0 * ICON_SLOT {
-                        2
-                    } else if room >= WORKSPACE_MIN + ICON_SLOT {
-                        1
-                    } else {
-                        0
-                    };
-                    let ws_width = (room - f32::from(icons_shown) * ICON_SLOT - 6.0).clamp(WORKSPACE_MIN, 130.0);
-                    // fork: Default, Magnus's layouts and the layout actions (UPSTREAM.md › Layouts).
-                    if crate::workspace_ui::HR_LAYOUTS {
-                        let starts: Vec<bool> = options.iter().map(|(k, _)| crate::workspace_ui::hr_starts_group(app, k)).collect();
-                        let starts_group = |k: &String| options.iter().position(|(o, _)| o == k).and_then(|i| starts.get(i).copied()).unwrap_or(false);
-                        if room >= WORKSPACE_MIN && widgets::dropdown_grouped(ui, "workspace", tl!("Layout"), &mut ws, &opts, ws_width, starts_group) {
-                            crate::workspace_ui::hr_pick(app, ws);
-                        }
-                    } else if room >= WORKSPACE_MIN && widgets::dropdown(ui, "workspace", tl!("Workspace"), &mut ws, &opts, ws_width) {
-                        app.ui.workspace = ws;
-                        crate::menus::apply_workspace(app);
-                    }
-                    if icons_shown >= 1
-                        && icons::button(ui, "search", 28.0, app.ui.palette_open, &crate::shortcuts::tip_label(app, "Search commands", "edit.search")).clicked()
-                    {
-                        app.ui.palette_open = !app.ui.palette_open;
-                    }
+                    // fork: Magnus's order, from the window controls inwards: the update button,
+                    // then the layout switcher. No search button (Ctrl+Space opens Search) and no
+                    // theme toggle (one fixed theme). UPSTREAM.md › Title bar: layout menu and
+                    // update button.
+                    #[cfg(not(target_arch = "wasm32"))]
+                    crate::hr_update::button(app, ui);
                     let (theme_icon, appearance_label) = match app.session.prefs().interface.appearance_mode {
                         photocraft_engine::prefs::AppearanceMode::Auto => ("monitor", tl!("Auto")),
                         photocraft_engine::prefs::AppearanceMode::Dark => ("moon", tl!("Dark")),
                         photocraft_engine::prefs::AppearanceMode::Light => ("sun", tl!("Light")),
                     };
-                    let appearance_tip = format!("{}: {}", tl!("Appearance Mode"), appearance_label);
-                    // fork: no theme toggle; Magnus has one fixed theme (UPSTREAM.md › One dark theme).
-                    if icons_shown >= 2 && crate::theme::FIXED_THEME.is_none() {
+                    if crate::theme::FIXED_THEME.is_none() {
+                        let appearance_tip = format!("{}: {}", tl!("Appearance Mode"), appearance_label);
                         let button = icons::button(ui, theme_icon, 28.0, false, &appearance_tip);
                         if button.clicked() {
                             crate::prefs_ui::cycle_appearance(app, ui.ctx());
                         }
                         button.context_menu(|ui| crate::prefs_ui::appearance_context_menu(app, ui));
                     }
-                    // fork: the update button, left of the theme toggle (FORK.md).
-                    #[cfg(not(target_arch = "wasm32"))]
-                    crate::hr_update::button(app, ui);
+                    if crate::workspace_ui::HR_LAYOUTS {
+                        let room = ui.available_width() - 6.0;
+                        crate::panels::hr_layout_switcher::switcher(app, ui, room);
+                    } else {
+                        let mut ws = app.ui.workspace.clone();
+                        let options = crate::workspace_ui::switcher_options(app);
+                        let opts: Vec<(String, &str)> = options.iter().map(|(k, l)| (k.clone(), l.as_str())).collect();
+                        let room = ui.available_width();
+                        let ws_width = (room - 6.0).clamp(WORKSPACE_MIN, 130.0);
+                        if room >= WORKSPACE_MIN && widgets::dropdown(ui, "workspace", tl!("Workspace"), &mut ws, &opts, ws_width) {
+                            app.ui.workspace = ws;
+                            crate::menus::apply_workspace(app);
+                        }
+                    }
                     if rtl { ui.min_rect().right() } else { ui.min_rect().left() }
                 };
                 free = if rtl { (controls_end, menus_end) } else { (menus_end, controls_end) };
@@ -211,10 +196,8 @@ pub(crate) fn title_job(title: &str, font: egui::FontId, color: egui::Color32) -
 /// Minimum space kept between the window title and the menus or controls beside it.
 const TITLE_GAP: f32 = 16.0;
 
-/// The workspace switcher's narrowest width, and one 28 pt title-bar icon with its spacing.
+/// The workspace switcher's narrowest width.
 const WORKSPACE_MIN: f32 = 90.0;
-
-const ICON_SLOT: f32 = 34.0;
 
 /// Left edge for a title `width` wide: centred on `center` when it fits in the free gap from
 /// `left` to `right` (the menus' and the controls' facing edges, whichever side each is on),

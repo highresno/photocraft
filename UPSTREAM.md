@@ -614,6 +614,26 @@ the same commit. Format:
   `paste_as.rs`. Keep Edit Contents opening the editor directly. If upstream changes the
   editor-choice flow (`confirm`, `Pending`) or the clipboard services, re-apply the hooks.
 
+### Title bar: layout menu and update button (since 2026-12-05)
+
+- What: the right end of the title bar reads, from the window controls inwards: the **update
+  button**, then the **layout switcher**. Both are 26 pt tall like the options bar (the update
+  button's progress ring now runs on its own edge, inside the 26 pt). The **search button is
+  gone** (Ctrl+Space opens Search; Edit › Search still lists it). The layout switcher is a compact
+  control (layout icon, name, chevron, an accent dot when the panels moved since the layout was
+  saved) whose menu lists Default and each saved layout with a small picture of its panels, which
+  panels it holds, a check on the active one and an "Edited" mark, then Save Changes to "name",
+  Revert to Saved (or Reset Default), Save as New Layout…, Rename… and Delete….
+- Why: Magnus found the update button too big, the search button redundant, and the plain
+  layout dropdown unloved.
+- Files: `crates/ui-egui/src/panels/hr_layout_switcher.rs` (new), `// fork:` lines in
+  `panels/title_bar.rs` (order, no search), `panels.rs` (module), `hr_update/mod.rs` (`button`),
+  `menus/workspace_ui.rs` (`hr_pick` actions `new`/`update`/`revert`, `hr_action_key`,
+  `HR_DEFAULT_*`, `hr_update_layout`), `panels/panel_docking.rs` (`hr_label`).
+- On sync: if upstream changes the title bar's control group, keep our order and leave search
+  out. The pictures read craft-ui's docking `Layout`/`Node`; if those change shape, adapt
+  `paint_thumb` (a match arm per node kind, `_` draws a plain panel).
+
 ## Log
 
 Newest first.
