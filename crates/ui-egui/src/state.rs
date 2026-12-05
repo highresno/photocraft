@@ -89,6 +89,10 @@ pub struct Panels {
     /// or malformed value reads as `Start`, so it never discards the other panel flags.
     #[serde(default, deserialize_with = "toolbar_side_or_default")]
     pub toolbar_side: ToolbarSide,
+    /// fork: each panel's width when it flies out of a column collapsed to icons (UPSTREAM.md ›
+    /// Icon panel flyouts).
+    #[serde(default)]
+    pub hr_flyout_widths: std::collections::BTreeMap<String, f32>,
     /// The right-hand panel dock. ⇧Tab hides and shows it, as in Photoshop (#1313).
     #[serde(default = "yes")]
     pub dock: bool,
@@ -149,6 +153,7 @@ impl Default for Panels {
             character: false,
             toolbar_double: false,
             toolbar_side: ToolbarSide::Start,
+            hr_flyout_widths: Default::default(),
             dock: true,
             hidden_by_tab: None,
             full_screen_chrome: false,

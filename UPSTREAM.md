@@ -1443,6 +1443,18 @@ the same commit. Format:
   dropped. Upstream tests that click those buttons (`panels.rs` around "Edit in Quick Mask Mode",
   `panels/type_flyout_tests.rs` screen mode tests) fail here; skip or adapt them.
 
+### Icon panel flyouts (since 2026-12-05)
+- What: a panel that flies out of a column collapsed to icons fills the dock's height, top to
+  bottom; its width is remembered per panel (`Panels::hr_flyout_widths`); its icon gets the
+  active tool's accent tile.
+- Why: Magnus wanted the flyouts to use the whole height, keep the width he gave each one, and
+  show clearly which icon is open.
+- Files: `crates/ui-egui/src/panels/panel_docking.rs` (`show_layout` draws a copy of the layout
+  with the flyout's group at full height and its saved width, drops height drags and stores width
+  drags; `in_iconic_column`, `hr_flyout_layout`; `PanelContent::paint_icon`), `state.rs` (field).
+- On sync: craft-ui places the flyout (`render/iconic.rs`); if it changes how `group.height` or
+  `flyout_width` are used, adapt `hr_flyout_layout`.
+
 ## Log
 
 Newest first.

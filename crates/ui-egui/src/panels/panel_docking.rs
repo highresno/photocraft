@@ -809,6 +809,12 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
     let layout = if dock_only { without_canvas(layout) } else { layout };
     let collapsed = collapsed_members(app, &layout);
     let layout = presented(layout, &collapsed);
+    // fork: an icon's flyout fills the dock's height and opens at that panel's own width (UPSTREAM.md › Icon panel flyouts).
+    let flyout = craft_ui::docking::flyout::<String>(ui.ctx(), area).filter(|panel| in_iconic_column(&layout, panel));
+    let layout = match &flyout {
+        Some(panel) => hr_flyout_layout(layout, panel, app.ui.panels.hr_flyout_widths.get(panel).copied()),
+        None => layout,
+    };
     let fillers = fillers(&layout);
     let reveal = app.ui.docking_reveal.take();
     let t = crate::theme::Tokens::get(ui.ctx());
@@ -879,6 +885,23 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
     let forwarded = std::mem::take(&mut output.forwarded_events);
     crate::shortcuts::handle_forwarded(app, ui.ctx(), forwarded, output.forwarded_modifiers.unwrap_or_default());
     let mut actions = output.actions;
+    // fork: the flyout's height is the dock's, so a height drag on it is not kept; its width is
+    // remembered for that panel (UPSTREAM.md › Icon panel flyouts).
+    if let Some(open) = &flyout {
+        actions.retain(|action| !matches!(action, Action::ResizeGroup { panel, .. } if panel == open));
+        let mut saved = false;
+        for action in &actions {
+            if let Action::ResizeFlyoutWidth { panel, width: Some(width) } = action
+                && width.is_finite()
+            {
+                app.ui.panels.hr_flyout_widths.insert(panel.clone(), *width);
+                saved = true;
+            }
+        }
+        if saved {
+            crate::dock::persist_panels(app, ui.ctx());
+        }
+    }
     pin_group_heights(ui.ctx(), &layout, &mut actions);
     for action in actions {
         let result = match action {
@@ -898,6 +921,49 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
             app.ui.status = error;
         }
     }
+}
+
+/// fork: whether `panel` is drawn as an icon (its column is collapsed to icons).
+fn in_iconic_column(layout: &Layout<String>, panel: &str) -> bool {
+    let mut pending: Vec<&Node<String>> = layout.root.iter().collect();
+    while let Some(node) = pending.pop() {
+        match node {
+            Node::Split { first, second, .. } => pending.extend([first.as_ref(), second.as_ref()]),
+            Node::Dock { columns, .. } => {
+                if columns.iter().any(|c| c.iconic && c.groups.iter().any(|g| g.panels.iter().any(|p| p == panel))) {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// fork: the layout as drawn while `panel` flies out of its icon: its group as tall as the dock
+/// (craft-ui clamps it to the room and then starts it at the top) and at `width` when the panel
+/// has one (UPSTREAM.md › Icon panel flyouts). Only the drawn copy changes, never the saved one.
+fn hr_flyout_layout(mut layout: Layout<String>, panel: &str, width: Option<f32>) -> Layout<String> {
+    /// Taller than any screen; craft-ui accepts heights up to 1,000,000.
+    const FULL: f32 = 100_000.0;
+    let mut pending: Vec<&mut Node<String>> = layout.root.iter_mut().collect();
+    while let Some(node) = pending.pop() {
+        match node {
+            Node::Split { first, second, .. } => pending.extend([first.as_mut(), second.as_mut()]),
+            Node::Dock { columns, .. } => {
+                for group in columns.iter_mut().filter(|c| c.iconic).flat_map(|c| c.groups.iter_mut()) {
+                    if group.panels.iter().any(|p| p == panel) {
+                        group.height = Some(FULL);
+                        if let Some(width) = width.filter(|w| w.is_finite() && *w > 0.0) {
+                            group.flyout_width = Some(width);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    layout
 }
 
 /// A modal dialog or workspace is open. egui's `Modal` blocks input only in the window it shows
@@ -1610,6 +1676,17 @@ impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
             _ => return None,
         };
         crate::icons::exists(name).then(|| crate::icons::source(name))
+    }
+    /// fork: the icon whose panel is flying out gets the accent tile of the active tool in the
+    /// toolbar (UPSTREAM.md › Icon panel flyouts). craft-ui then paints the icon over it.
+    fn paint_icon(&mut self, painter: &egui::Painter, rect: egui::Rect, panel: &String, _color: egui::Color32) -> bool {
+        if craft_ui::docking::flyout::<String>(painter.ctx(), area_id()).as_ref() == Some(panel) {
+            let t = crate::theme::Tokens::get(painter.ctx());
+            let tile = rect.expand(6.0);
+            painter.rect_filled(tile, t.radius_sm, t.accent_soft);
+            painter.rect_stroke(tile, t.radius_sm, egui::Stroke::new(1.0, t.accent_border), egui::StrokeKind::Inside);
+        }
+        false
     }
     /// fork: the tab label in the colour the dock asks for (the theme's text override made every
     /// tab look the same), and the active tab underlined in the accent colour, so Magnus can see
