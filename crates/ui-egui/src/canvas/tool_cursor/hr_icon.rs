@@ -37,43 +37,46 @@ const fn s(name: &'static str, x: f32, y: f32) -> Spec {
 /// pens, eyedropper, sampler, bucket, hand, zoom, rotate, count, type I-beam, red eye).
 pub(crate) fn spec(tool: Tool) -> Option<Spec> {
     let name = crate::icons::tool_icon(tool);
+    // fork: points measured on the Hugeicons glyphs (UPSTREAM.md › Hugeicons) by eye and by
+    // their ink's extreme in the tool's direction.
     Some(match tool {
         // The arrows: their tips.
-        Tool::PathSelection => s(name, 4.4, 4.4),
-        Tool::DirectSelection => s(name, 3.6, 3.6),
-        Tool::SliceSelect => s(name, 4.0, 12.0),
-        // The Move cross: its centre, which the arrows leave empty.
-        Tool::Move => s(name, 12.0, 12.0),
-        Tool::ContentAwareMove => s(name, 12.0, 14.0),
+        Tool::PathSelection => s(name, 5.9, 2.6),
+        Tool::DirectSelection => s(name, 3.3, 3.3),
+        Tool::SliceSelect => s(name, 3.9, 21.1),
+        // The Move cross and the swap arrows: their centre.
+        Tool::Move | Tool::ContentAwareMove => s(name, 12.0, 12.0),
         // Tools that drag out a box from a corner: the icon's top-left corner.
-        Tool::RectMarquee => s(name, 3.6, 3.6),
-        Tool::ObjectSelection => s(name, 4.3, 4.3),
-        Tool::Frame => s(name, 3.6, 3.6),
-        Tool::Rectangle => s(name, 3.6, 5.6),
-        Tool::Artboard => s(name, 8.3, 8.3),
-        Tool::Crop => s(name, 8.0, 8.0),
-        Tool::PerspectiveCrop => s(name, 5.3, 4.3),
-        Tool::Ruler => s(name, 4.3, 4.3),
-        // Round or pointed shapes have nothing at their bounding corner: a dot there.
-        Tool::EllipseMarquee | Tool::EllipseShape => s(name, 3.0, 3.0),
-        Tool::Triangle => s(name, 2.0, 3.0),
-        Tool::Polygon => s(name, 2.0, 2.0),
-        Tool::Star => s(name, 2.0, 2.0),
-        Tool::CustomShape => s(name, 2.0, 5.0),
-        Tool::Line => s(name, 7.0, 19.0),
+        Tool::RectMarquee => s(name, 1.6, 1.7),
+        Tool::ObjectSelection => s(name, 1.1, 1.2),
+        Tool::Frame => s(name, 2.1, 2.1),
+        Tool::Rectangle => s(name, 1.1, 3.2),
+        Tool::Artboard => s(name, 8.0, 8.0),
+        Tool::Crop => s(name, 4.0, 4.0),
+        // The Perspective Crop's cross: its centre.
+        Tool::PerspectiveCrop => s(name, 12.0, 12.0),
+        Tool::Ruler => s(name, 1.8, 14.9),
+        // Round or pointed shapes have nothing at their bounding corner: the dot goes there.
+        Tool::EllipseMarquee => s(name, 1.5, 1.2),
+        Tool::EllipseShape => s(name, 1.1, 1.2),
+        Tool::Triangle => s(name, 1.1, 2.1),
+        Tool::Polygon => s(name, 1.2, 1.2),
+        Tool::Star => s(name, 1.1, 1.7),
+        Tool::CustomShape => s(name, 1.1, 3.2),
+        Tool::Line => s(name, 3.9, 20.1),
         // Single row / column: where the dashed line crosses the middle.
         Tool::SingleRowMarquee | Tool::SingleColumnMarquee => s(name, 12.0, 12.0),
         // The lassos: the end of the rope (the Polygonal Lasso's top corner).
-        Tool::Lasso => s(name, 6.0, 21.0),
-        Tool::Patch => s(name, 7.0, 22.0),
-        Tool::MagneticLasso => s(name, 7.7, 21.7),
-        Tool::PolygonLasso => s(name, 12.0, 2.4),
+        Tool::Lasso => s(name, 5.7, 20.8),
+        Tool::Patch => s(name, 5.9, 19.4),
+        Tool::MagneticLasso => s(name, 6.9, 22.1),
+        Tool::PolygonLasso => s(name, 12.0, 1.8),
         // Pointed tools: their tip.
-        Tool::MagicWand => s(name, 19.5, 4.5),
-        Tool::Slice => s(name, 4.0, 20.0),
-        Tool::MagicEraser => s(name, 3.5, 14.5),
+        Tool::MagicWand => s(name, 19.4, 5.6),
+        Tool::Slice => s(name, 3.1, 20.2),
+        Tool::MagicEraser => s(name, 4.3, 20.6),
         Tool::Gradient => s(name, 3.0, 12.0),
-        Tool::Note => s(name, 8.0, 21.0),
+        Tool::Note => s(name, 8.7, 21.7),
         _ => return None,
     })
 }

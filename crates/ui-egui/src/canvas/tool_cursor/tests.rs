@@ -861,11 +861,12 @@ fn the_pointer_belongs_to_another_window_from_its_report_until_this_one_hears_it
 /// Check glyph bounds, contrast and the fixed Convert Point apex across display scales.
 #[test]
 fn pen_bitmaps_render_all_six_variants_with_exact_outline_and_hotspots_at_each_scale() {
-    let anchor = convert_point_anchor_centre();
-    assert_eq!(super::PenVariant::Standard.hotspot_in_box(), vec2(2.3, 2.3), "the full-size pen nib is at (2.3, 2.3)");
-    assert_eq!(super::PenVariant::ConvertPoint.hotspot_in_box(), vec2(12.0, 7.0), "match the painted Convert Point apex");
-    assert_eq!(anchor, vec2(12.0, 7.0), "convert-point.svg anchor square centre");
-    assert_eq!(super::PenVariant::ConvertPoint.hotspot_in_box(), anchor, "the Convert Point hotspot is the SVG anchor square centre");
+    // fork: the Hugeicons pens have their nib at the lower left and Convert Point its anchor in
+    // the middle (UPSTREAM.md › Hugeicons); upstream's glyph and its <rect> anchor are not drawn.
+    let anchor = super::PenVariant::ConvertPoint.hotspot_in_box();
+    let nib = super::PenVariant::Standard.hotspot_in_box();
+    assert!(nib.x < 6.0 && nib.y > 18.0, "the full-size pen nib is at the lower left");
+    assert_eq!(anchor, vec2(12.0, 12.0), "Convert Point's anchor is the middle one");
     for scale in [1.0f32, 1.25, 1.5, 2.0] {
         for variant in super::PenVariant::all() {
             let image = super::pen::rasterize(variant, scale).expect("pen variant rasterizes");
@@ -932,25 +933,8 @@ fn pen_variants_have_distinct_hotspots_and_geometry() {
     }
 }
 
-/// The Convert Point glyph's anchor-square centre, read from the SVG's `<rect>` so a moved square
-/// fails the hotspot tests instead of passing against a stale literal.
-fn convert_point_anchor_centre() -> Vec2 {
-    const SVG: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/icons/convert-point.svg"));
-    let rect = SVG
-        .split_once("<rect")
-        .and_then(|(_, rest)| rest.split_once('>'))
-        .map(|(attrs, _)| attrs)
-        .expect("convert-point.svg contains one <rect> anchor square");
-    let attr = |name: &str| -> f32 {
-        rect.split_whitespace()
-            .find_map(|a| a.strip_prefix(name)?.strip_prefix("=\"")?.strip_suffix('"')?.parse::<f32>().ok())
-            .unwrap_or_else(|| panic!("convert-point.svg <rect> is missing numeric {name}"))
-    };
-    vec2(attr("x") + attr("width") / 2.0, attr("y") + attr("height") / 2.0)
-}
-
-/// The point each glyph's hotspot is built from: the SVG anchor-square centre for Convert Point,
-/// the icon's own point for every other variant.
+/// The point each glyph's hotspot is built from (fork: Convert Point's middle anchor, the icon's
+/// own point for every other variant; UPSTREAM.md › Hugeicons).
 fn expected_hot_box(variant: super::PenVariant, anchor: Vec2) -> Vec2 {
     if variant == super::PenVariant::ConvertPoint { anchor } else { variant.hotspot_in_box() }
 }
@@ -1018,7 +1002,7 @@ fn pen_cursor_lifecycle_and_fallback_marks_visible_cursor() {
 /// Guard padding, integer hotspot rounding and unclipped cursor ink.
 #[test]
 fn pen_bitmaps_geometric_bounds_and_hotspot_quantization_limits() {
-    let anchor = convert_point_anchor_centre();
+    let anchor = super::PenVariant::ConvertPoint.hotspot_in_box();
     for scale in [1.0f32, 1.25, 1.5, 2.0] {
         let offset_px = scale;
         let pad = (offset_px + 2.0).ceil() as usize;

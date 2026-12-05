@@ -63,6 +63,31 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Hugeicons (since 2026-12-05)
+- What: the app draws Hugeicons Free (stroke rounded, MIT) instead of Tabler: 175 of the 196 icons
+  in `assets/icons/`. Call sites keep upstream's Lucide names; `icon_huge.rs` maps a name to the
+  SVG in `assets/icons/hugeicons/`, and `icons::white_icons_raw` takes Hugeicons first, then Tabler,
+  then the original. The 21 with no good Hugeicons match keep their Tabler or upstream glyph:
+  Remove (bandage-sparkle), clip below/release, crop overlays diagonal/golden ratio/golden
+  spiral/triangle, font similar, gradient, history brush, marquee row/column, painting symmetry,
+  Freeform Pen, slice select, spirit level, symmetry diagonal/dual, text warp, threshold, vertical
+  type mask. The SVGs are written with the app's 1.75 stroke (Hugeicons draws 1.5) so they match
+  the fallbacks; `star-filled` is Hugeicons' star filled. The toolbar's optical sizes, the
+  pointers' points and the Pen nibs are re-measured on the new glyphs.
+- Why: Magnus prefers Hugeicons' look, and its families of tool variants (pen, pen add, pen
+  minus; pointer add/subtract selection) for modes. Every pick was shown to him first in an icon
+  atlas (https://claude.ai/artifact/25rDmR8pJmnZ2kHkD8AorC), where he can pick another icon.
+- Files: `crates/ui-egui/src/icon_huge.rs` (generated), `assets/icons/hugeicons/` (SVGs and
+  licence), `scripts/fork/hugeicons.py` (the name map; converts the npm package's JS arrays to
+  SVG; rerun to regenerate), `// fork:` lines in `icons.rs` (`white_icons_raw`) and `lib.rs`,
+  `scripts/fork/icon_optical.py` and `icon_optical.rs` (regenerated), the hotspots in
+  `canvas/tool_cursor/hr_icon.rs` and `pen.rs` (`hotspot_in_box`) and the Pen hotspot tests in
+  `canvas/tool_cursor/tests.rs`, a row in `ATTRIBUTION.md`. Tabler stays as the fallback set.
+- On sync: nothing to merge by hand. An icon upstream adds shows its Tabler twin or Lucide glyph
+  until it gets a line in the script's `RENAME` map (or has a Hugeicons twin of the same name)
+  and the script is rerun; then rerun `icon_optical.py` if it is a tool icon. If upstream changes
+  the Pen cursor tests, keep our nib positions.
+
 ### Tabler icons (since 2026-12-04)
 - What: the app draws Tabler Icons (MIT) instead of upstream's Lucide icons: 150 of the 196 in
   `assets/icons/`, including the Threshold adjustment (Tabler `square-half` replaces our own

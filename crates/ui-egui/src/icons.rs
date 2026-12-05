@@ -14,10 +14,12 @@ use crate::icon_data::ICONS;
 use crate::state::Tool;
 use crate::theme::Tokens;
 
-// fork: Tabler glyphs replace the Lucide ones by name (UPSTREAM.md › Tabler icons).
+// fork: Hugeicons glyphs replace the Lucide ones by name, Tabler where Hugeicons has no match
+// (UPSTREAM.md › Hugeicons, › Tabler icons).
 fn white_icons_raw() -> &'static [(&'static str, &'static [u8])] {
     static ALL: OnceLock<Vec<(&'static str, &'static [u8])>> = OnceLock::new();
-    ALL.get_or_init(|| ICONS.iter().map(|&(n, b)| (n, crate::icon_tabler::TABLER.iter().find(|(t, _)| *t == n).map_or(b, |(_, tb)| *tb))).collect())
+    let find = |set: &'static [(&'static str, &'static [u8])], n: &str| set.iter().find(|(t, _)| *t == n).map(|(_, b)| *b);
+    ALL.get_or_init(|| ICONS.iter().map(|&(n, b)| (n, find(crate::icon_huge::HUGE, n).or_else(|| find(crate::icon_tabler::TABLER, n)).unwrap_or(b))).collect())
 }
 
 fn white_icons() -> &'static SvgIconSet {

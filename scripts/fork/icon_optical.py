@@ -30,9 +30,10 @@ def table(path):
 
 BASE = table(os.path.join(SRC, 'icon_data.rs'))
 TABLER = table(os.path.join(SRC, 'icon_tabler.rs'))
+HUGE = table(os.path.join(SRC, 'icon_huge.rs'))
 
 def raw(name):
-    rel = TABLER.get(name) or BASE.get(name)
+    rel = HUGE.get(name) or TABLER.get(name) or BASE.get(name)
     if rel is None:
         return None
     return open(os.path.normpath(os.path.join(SRC, rel))).read()

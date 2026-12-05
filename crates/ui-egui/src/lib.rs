@@ -42,6 +42,7 @@ pub mod gpu_status;
 pub mod home_recent_ui;
 pub mod i18n;
 mod icon_data;
+mod icon_huge; // fork: UPSTREAM.md › Hugeicons
 mod icon_tabler; // fork: UPSTREAM.md › Tabler icons
 mod icon_optical; // fork: UPSTREAM.md › Even toolbar icons
 pub mod icons;

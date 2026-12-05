@@ -61,13 +61,17 @@ impl PenVariant {
         }
     }
 
-    /// Where each icon's point is in its 24-unit box: the full-size pen's nib at (2.3, 2.3); the
-    /// Freeform and Curvature pens draw it at 0.68 × from (7, 7); Convert Point's apex anchor at (12, 7).
+    /// fork: where each icon's point is in its 24-unit box, on the Hugeicons pens (UPSTREAM.md ›
+    /// Hugeicons): their nibs at the lower left; the Freeform pen (still upstream's glyph) draws its
+    /// nib at 0.68 × from (7, 7); Convert Point's middle anchor.
     pub fn hotspot_in_box(self) -> Vec2 {
         match self {
-            Self::Freeform | Self::Curvature => vec2(8.56, 8.56),
-            Self::ConvertPoint => vec2(12.0, 7.0),
-            _ => vec2(2.3, 2.3),
+            Self::Standard => vec2(2.6, 21.4),
+            Self::AddAnchor => vec2(4.9, 21.5),
+            Self::DeleteAnchor => vec2(4.9, 20.6),
+            Self::Freeform => vec2(8.56, 8.56),
+            Self::Curvature => vec2(2.9, 20.1),
+            Self::ConvertPoint => vec2(12.0, 12.0),
         }
     }
 
