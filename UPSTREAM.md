@@ -177,6 +177,24 @@ the same commit. Format:
   (`ui.hrFilterSelect`), `panels/layers.rs`, `dialogs/filter_dialog.rs` (`open` split into
   `fields_for`), `dialogs/smart_filter_dialog.rs`. On sync: if upstream changes `filter_dialog::open`,
   keep the `fields_for` split.
+- Free order (same feature, Magnus chose it over Photoshop's fixed order): on a layer with live
+  filters, effects (shadow, stroke, bevel...) live in the same stack as the filters, as stages with
+  command `layer.liveEffects.style` and params `{"fx": <Effect>}`, and everything runs in list order
+  like After Effects (a blur above a stroke blurs the stroke). The stage is drawn by the compositor
+  alone on the stack's pixels so far (`fx_layer_cmds::style_stage_in`, called from
+  `smart_cmds/rendering.rs` `render_in`). Adding the first filter moves the layer's effects into the
+  stack under it (interior effects, stroke, then shadow/glow); adding an effect to such a layer puts
+  it on top of the stack. The header row is "Live Effects"; drag, eye, delete and Blending Options
+  work as for filters; Properties shows the effect's page (`layer.liveEffects.setStyle`) with a
+  duplicate button (`layer.liveEffects.duplicate`). Effects still in `Effects::items` (old files,
+  or added in the full Effects dialog) draw on top in Photoshop's order as before. PSD: such layers
+  are baked as before. Known gap: a stage's cache key ignores the document's global light, so
+  changing it alone does not redraw stacked bevels/shadows until the stack is edited.
+  Files: `crates/engine/src/cmd/fx_layer_cmds.rs` (free order section, 3 commands),
+  `crates/engine/src/layer_style.rs` (`build_entry` split out of `replace_effects`),
+  `smart_cmds/rendering.rs`, `ui-egui` `panels/hr_fx_props.rs`, `panels/smart_ui.rs` (labels),
+  `dialogs/layer_style.rs` (`first_entry`, `add_effect`). On sync: if upstream changes
+  `replace_effects`, keep the per-entry code in `build_entry`.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

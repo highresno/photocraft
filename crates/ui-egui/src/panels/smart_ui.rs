@@ -96,6 +96,10 @@ fn paint_smart_badge(p: &egui::Painter, thumb: Rect) {
 /// filter PhotoCraft doesn't implement shows its own name and is marked as kept as is.
 pub(crate) fn filter_label(f: &photocraft_doc::SmartFilter) -> String {
     let command = f.command.as_str();
+    // fork: a layer effect in a live stack shows its own name (UPSTREAM.md › Live Effects).
+    if let Some(fx) = photocraft_engine::fx_layer_cmds::stage_effect(f) {
+        return tl!(fx.label()).to_string();
+    }
     if command == photocraft_engine::smart_cmds::UNSUPPORTED_FILTER {
         let name = f.params.get("name").and_then(Value::as_str).unwrap_or("Smart filter");
         return format!("{} (kept, not editable)", name.trim_end_matches("...").trim_end_matches('…'));
@@ -284,8 +288,8 @@ fn filter_row_label(sm: &SmartObject, index: Option<usize>) -> (String, bool, bo
     match index {
         // fork: effect layers call their stack "Effects".
         None if photocraft_engine::fx_layer_cmds::is_effect(sm) => ("Effects".to_string(), sm.filters_enabled, sm.filters_enabled),
-        // fork: a layer's live filters are "Live Filters" (UPSTREAM.md › Live Effects).
-        None if sm.is_live() => (tl!("Live Filters").to_string(), sm.filters_enabled, sm.filters_enabled),
+        // fork: a layer's live filters are "Live Effects" (UPSTREAM.md › Live Effects).
+        None if sm.is_live() => (tl!("Live Effects").to_string(), sm.filters_enabled, sm.filters_enabled),
         None => (tl!("Smart Filters").to_string(), sm.filters_enabled, sm.filters_enabled),
         Some(i) => {
             let filter = &sm.smart_filters[i];
@@ -510,6 +514,10 @@ pub(crate) fn keys(app: &mut PhotocraftApp, ctx: &egui::Context) -> bool {
 /// `layer.smartFilter.setParams` instead of adding another filter (see `dialogs::confirm`).
 pub fn open_editor(app: &mut PhotocraftApp, ctx: &egui::Context, layer: u64, sm: &SmartObject, index: usize) {
     let Some(f) = sm.smart_filters.get(index) else { return };
+    // fork: a layer effect stage is edited in Properties (UPSTREAM.md › Live Effects).
+    if f.command == photocraft_engine::fx_layer_cmds::STYLE_STAGE {
+        return;
+    }
     // Camera Raw has its own full-window dialog rather than a generic parameter form.
     if f.command == photocraft_engine::lens_cmds::RAW {
         if let Err(e) = crate::camera_raw_ui::open_smart_filter(app, ctx, photocraft_doc::LayerId(layer), index) {

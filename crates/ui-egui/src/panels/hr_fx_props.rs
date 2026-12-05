@@ -248,7 +248,8 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         clear_filter(&ctx);
         return false;
     };
-    if !has_form(&filter.command) {
+    let stage = photocraft_engine::fx_layer_cmds::stage_effect(&filter);
+    if stage.is_none() && !has_form(&filter.command) {
         return false;
     }
     let mut new = false;
@@ -256,20 +257,38 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         Some(s) if s.layer == layer_id && s.index == index && s.synced == filter.params => s,
         prev => {
             new = true;
-            let Some(mut fields) = crate::filter_dialog::fields_for(app, &filter.command) else { return false };
-            // As the filter's own editor: schema defaults, then the recorded settings.
-            crate::filter_dialog::reset_fields(app, &mut fields);
-            if let Value::Object(p) = &filter.params {
-                fields.extend(p.iter().filter(|(key, _)| !key.starts_with("__")).map(|(key, value)| (key.clone(), value.clone())));
-            }
-            fields.remove("__preview");
-            let applied = crate::filter_dialog::params_of(&fields);
+            let fields = match &stage {
+                // A layer effect: the Effects page, made from a stand-in layer holding just it.
+                Some(fx) => {
+                    let Some(st) = app.session.active() else { return false };
+                    let Some(mut alone) = st.doc.layer(LayerId(layer_id)).cloned() else { return false };
+                    alone.effects.items = vec![fx.clone()];
+                    let light = st.doc.global_light.angle;
+                    let user = app.session.presets.layer_defaults.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+                    let mut fields = crate::layer_style::initial_fields_with(&alone, None, light, user);
+                    fields.insert("selected".into(), json!("fx1"));
+                    fields.insert("patternList".into(), crate::layer_style::pattern_list(app));
+                    fields
+                }
+                None => {
+                    let Some(mut fields) = crate::filter_dialog::fields_for(app, &filter.command) else { return false };
+                    // As the filter's own editor: schema defaults, then the recorded settings.
+                    crate::filter_dialog::reset_fields(app, &mut fields);
+                    if let Value::Object(p) = &filter.params {
+                        fields.extend(p.iter().filter(|(key, _)| !key.starts_with("__")).map(|(key, value)| (key.clone(), value.clone())));
+                    }
+                    fields.remove("__preview");
+                    fields
+                }
+            };
+            let applied = form_value(stage.is_some(), &fields);
             let step = prev.map_or(0, |p| p.step);
             FilterState { layer: layer_id, index, synced: filter.params.clone(), fields, applied, step, fresh: true }
         }
     };
     let t = Tokens::get(&ctx);
     let label = crate::smart_ui::filter_label(&filter);
+    let is_stage = stage.is_some();
     let on = filter.visible;
     let mut action: Option<&str> = None;
     ui.horizontal(|ui| {
@@ -279,6 +298,9 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if crate::icons::button(ui, "trash", 24.0, false, tl!("Delete effect")).clicked() {
                 action = Some("delete");
+            }
+            if crate::icons::button(ui, "copy", 24.0, false, tl!("Duplicate effect")).clicked() {
+                action = Some("duplicate");
             }
             if crate::icons::button(ui, "sliders-horizontal", 24.0, false, tl!("Blending Options")).clicked() {
                 action = Some("blend");
@@ -296,6 +318,13 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         let r = match what {
             "visible" => app.run("layer.smartFilter.setVisible", json!({"layer": layer_id, "index": index})),
             "blend" => crate::smart_filter_dialog::open(app, LayerId(layer_id), index).map(|_| Value::Null),
+            "duplicate" => {
+                let r = app.run("layer.liveEffects.duplicate", json!({"layer": layer_id, "index": index}));
+                if r.is_ok() {
+                    ctx.data_mut(|d| d.insert_temp(filter_sel_id(), (layer_id, index + 1)));
+                }
+                r
+            }
             _ => {
                 clear_filter(&ctx);
                 app.run("layer.smartFilter.delete", json!({"layer": layer_id, "index": index}))
@@ -308,10 +337,14 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         ctx.data_mut(|d| d.remove::<FilterState>(filter_state_id()));
         return true;
     }
-    egui::ScrollArea::vertical().id_salt("hr-fx-props-filter").auto_shrink([false, true]).show(ui, |ui| {
-        crate::filter_dialog::body(ui, &mut state.fields);
-    });
-    let now = crate::filter_dialog::params_of(&state.fields);
+    if is_stage {
+        crate::layer_style::properties_page(app, ui, &mut state.fields, "fx1");
+    } else {
+        egui::ScrollArea::vertical().id_salt("hr-fx-props-filter").auto_shrink([false, true]).show(ui, |ui| {
+            crate::filter_dialog::body(ui, &mut state.fields);
+        });
+    }
+    let now = form_value(is_stage, &state.fields);
     // The form may fill in a value on its first frame: that is not an edit.
     if new {
         state.applied = now.clone();
@@ -322,7 +355,10 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
             state.fresh = false;
         }
         let key = format!("hr-fx-props-filter:{layer_id}:{index}:{}", state.step);
-        match app.run("layer.smartFilter.setParams", json!({"layer": layer_id, "index": index, "params": now, "coalesce": key})) {
+        let r = if is_stage { apply_stage(app, layer_id, index, &state.fields, &key) } else {
+            app.run("layer.smartFilter.setParams", json!({"layer": layer_id, "index": index, "params": now, "coalesce": key}))
+        };
+        match r {
             Ok(_) => {
                 state.synced = app
                     .session
@@ -344,4 +380,22 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     }
     ctx.data_mut(|d| d.insert_temp(filter_state_id(), state));
     true
+}
+
+/// What the form holds, compared between frames to see an edit.
+fn form_value(stage: bool, fields: &Map<String, Value>) -> Value {
+    if stage { json!(crate::layer_style::preview_hash(fields)) } else { crate::filter_dialog::params_of(fields) }
+}
+
+/// Write the edited layer effect back into its live stack stage.
+fn apply_stage(app: &mut PhotocraftApp, layer: u64, index: usize, fields: &Map<String, Value>, key: &str) -> Result<Value, String> {
+    let (entry, light) = crate::layer_style::first_entry(fields)?;
+    let r = app.run("layer.liveEffects.setStyle", json!({"layer": layer, "index": index, "effect": entry, "coalesce": key}))?;
+    if let Some(mut light) = light {
+        if let Some(o) = light.as_object_mut() {
+            o.insert("coalesce".into(), json!(key));
+        }
+        app.run("layer.layerStyle.globalLight", light)?;
+    }
+    Ok(r)
 }

@@ -803,6 +803,14 @@ pub fn add_effect(app: &mut PhotocraftApp, ctx: &egui::Context, layer: Option<ph
     static ADDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let key = format!("hr-fx-add:{}", ADDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     apply_coalesced(app, &f, &key)?;
+    // Free order: on a layer with live effects, the new effect goes on top of that stack.
+    let stacked = app.session.active().and_then(|s| s.doc.layer(id)).is_some_and(|l| l.effects.live.is_some());
+    if stacked {
+        let r = app.run("layer.liveEffects.stackStyle", json!({"layer": id.0, "index": index, "coalesce": key}))?;
+        let at = r.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+        crate::panels::hr_fx_props::reveal_filter(app, ctx, id, at);
+        return Ok(json!({"layer": id.0, "index": at, "stacked": true}));
+    }
     crate::panels::hr_fx_props::reveal(app, ctx, id, index);
     Ok(json!({"layer": id.0, "index": index}))
 }
@@ -1141,6 +1149,22 @@ pub(crate) fn apply_coalesced(app: &mut PhotocraftApp, f: &Map<String, Value>, k
         }
         app.run(id, p)
     })
+}
+
+/// fork: the first effect of `f` as a `layer.layerStyle.replace` entry, plus the global light
+/// angle to set when the page changed it (a live effect stage's editor, UPSTREAM.md › Live Effects).
+pub(crate) fn first_entry(f: &Map<String, Value>) -> Result<(Value, Option<Value>), String> {
+    let mut entry = None;
+    let mut light = None;
+    apply(f, |id, p| {
+        match id {
+            "layer.layerStyle.replace" => entry = p.get("effects").and_then(|e| e.get(0)).cloned(),
+            "layer.layerStyle.globalLight" => light = Some(p),
+            _ => {}
+        }
+        Ok(Value::Null)
+    })?;
+    Ok((entry.ok_or("no effect")?, light))
 }
 
 /// fork: the one-effect editor's body: the effect's page, then Preview, Cancel and OK on one row

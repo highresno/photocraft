@@ -373,6 +373,14 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             Some(b) => b,
             None => *object_bounds.insert(filter_bounds(f, &placed()?.surface, canvas)),
         };
+        // fork: a layer effect stage in a live stack (UPSTREAM.md › Live Effects).
+        if let Some(out) = crate::fx_layer_cmds::style_stage_in(doc, f, &cur.surface)? {
+            let out = if f.blend == BlendMode::Normal && f.opacity >= 1.0 { out } else { blend_surfaces(&cur.surface, &out, f.blend, f.opacity.clamp(0.0, 1.0)) };
+            let extent = cur.extent.union(&out.content_bounds());
+            cur = Stage { surface: out, extent };
+            stack_cache::put(*key, &cur);
+            continue;
+        }
         cur = Stage { surface: apply_smart_filter(f, sm, &cur.surface, bounds, cur.extent, ctx)?, extent: cur.extent };
         stack_cache::put(*key, &cur);
     }

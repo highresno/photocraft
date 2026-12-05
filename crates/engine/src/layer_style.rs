@@ -974,6 +974,46 @@ pub fn kind_of(e: &Effect) -> &'static str {
     }
 }
 
+/// One `layer.layerStyle.replace` entry (`{kind, params, fx?}`) as an effect, with the pattern it
+/// needs added to the document (fork: also builds live effect stages, UPSTREAM.md › Live Effects).
+pub(crate) fn build_entry(s: &Session, e: &Value, cmd: &str) -> Result<(Effect, Option<photocraft_doc::Pattern>)> {
+    let kind = e.get("kind").and_then(Value::as_str).ok_or_else(|| bad(cmd, "each effect needs a `kind` string"))?;
+    let mut params = match e.get("params") {
+        None | Some(Value::Null) => json!({}),
+        Some(Value::Object(_)) => e.get("params").cloned().unwrap_or_default(),
+        Some(_) => return Err(bad(cmd, "`params` must be an object")),
+    };
+    let fx = match e.get("fx") {
+        Some(fx_json) => {
+            let mut fx: Effect = serde_json::from_value(fx_json.clone()).map_err(|err| bad(cmd, format!("bad effect snapshot: {err}")))?;
+            if kind_of(&fx) != kind {
+                return Err(bad(cmd, format!("effect snapshot is a {}, not `{kind}`", kind_of(&fx))));
+            }
+            if let Effect::GradientOverlay { gradient, interpolation, .. } = &fx {
+                let stops = interpolation.as_ref().map_or(&gradient.stops, |s| &s.stops);
+                if exact_stops(&params).as_ref() == Some(stops)
+                    && let Some(o) = params.as_object_mut()
+                {
+                    o.remove("stops");
+                }
+                if opacity_stops_param(&params, cmd).ok().flatten().as_ref() == Some(&gradient.opacity_stops)
+                    && let Some(o) = params.as_object_mut()
+                {
+                    o.remove("opacityStops");
+                }
+            }
+            check_gradient_params(&params, cmd)?;
+            overlay_effect(&mut fx, &params);
+            fx
+        }
+        None => {
+            check_gradient_params(&params, cmd)?;
+            effect_from_params(kind, &params).ok_or_else(|| bad(cmd, format!("unknown effect {kind}")))?
+        }
+    };
+    crate::pattern_cmds::resolve_effect(s, fx)
+}
+
 fn same_kind(a: &Effect, b: &Effect) -> bool {
     std::mem::discriminant(a) == std::mem::discriminant(b)
 }
@@ -997,41 +1037,7 @@ fn replace_effects(s: &mut Session, p: &Value) -> Result<Value> {
     let mut list = Vec::with_capacity(entries.len());
     let mut pats = Vec::new();
     for e in entries {
-        let kind = e.get("kind").and_then(Value::as_str).ok_or_else(|| bad(CMD, "each effect needs a `kind` string"))?;
-        let mut params = match e.get("params") {
-            None | Some(Value::Null) => json!({}),
-            Some(Value::Object(_)) => e.get("params").cloned().unwrap_or_default(),
-            Some(_) => return Err(bad(CMD, "`params` must be an object")),
-        };
-        let fx = match e.get("fx") {
-            Some(fx_json) => {
-                let mut fx: Effect = serde_json::from_value(fx_json.clone()).map_err(|err| bad(CMD, format!("bad effect snapshot: {err}")))?;
-                if kind_of(&fx) != kind {
-                    return Err(bad(CMD, format!("effect snapshot is a {}, not `{kind}`", kind_of(&fx))));
-                }
-                if let Effect::GradientOverlay { gradient, interpolation, .. } = &fx {
-                    let stops = interpolation.as_ref().map_or(&gradient.stops, |s| &s.stops);
-                    if exact_stops(&params).as_ref() == Some(stops)
-                        && let Some(o) = params.as_object_mut()
-                    {
-                        o.remove("stops");
-                    }
-                    if opacity_stops_param(&params, CMD).ok().flatten().as_ref() == Some(&gradient.opacity_stops)
-                        && let Some(o) = params.as_object_mut()
-                    {
-                        o.remove("opacityStops");
-                    }
-                }
-                check_gradient_params(&params, CMD)?;
-                overlay_effect(&mut fx, &params);
-                fx
-            }
-            None => {
-                check_gradient_params(&params, CMD)?;
-                effect_from_params(kind, &params).ok_or_else(|| bad(CMD, format!("unknown effect {kind}")))?
-            }
-        };
-        let (fx, pat) = crate::pattern_cmds::resolve_effect(s, fx)?;
+        let (fx, pat) = build_entry(s, e, CMD)?; // fork: shared with live effect stages
         if let Some(pat) = pat {
             pats.push(pat);
         }

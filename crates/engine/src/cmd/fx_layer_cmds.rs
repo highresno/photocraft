@@ -245,7 +245,39 @@ fn enabled(s: &Session) -> std::result::Result<(), String> {
 
 /// Register the effect layer command.
 pub fn specs() -> Vec<CommandSpec> {
-    vec![CommandSpec {
+    vec![
+        // fork: free order (UPSTREAM.md › Live Effects).
+        CommandSpec {
+            id: STACK_STYLE,
+            label: "Move Effect Into Live Stack",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"layer":id?,"index":u32? (default: every effect)} (moves layer effects into the layer's live effect stack, on top, where they run in list order with its filters)"#,
+            enabled: has_live_stack,
+            run: stack_style_cmd,
+            journal: true,
+        },
+        CommandSpec {
+            id: DUPLICATE,
+            label: "Duplicate Live Effect",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"layer":id?,"index":u32} (a copy of a live effect or filter, right above it)"#,
+            enabled: has_live_stack,
+            run: duplicate_cmd,
+            journal: true,
+        },
+        CommandSpec {
+            id: SET_STYLE,
+            label: "Edit Live Effect",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"layer":id?,"index":u32,"effect":{"kind":str,"params":{},"fx":{}?}} (sets the effect of a live effect stage, as one entry of layer.layerStyle.replace)"#,
+            enabled: has_live_stack,
+            run: set_style_cmd,
+            journal: true,
+        },
+        CommandSpec {
         id: NEW,
         label: "Adjustment Layer",
         menu: &["Layer", "New Adjustment Layer"],
@@ -254,7 +286,8 @@ pub fn specs() -> Vec<CommandSpec> {
         enabled,
         run: new_effect_layer,
         journal: true,
-    }]
+    },
+    ]
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -394,6 +427,9 @@ pub(crate) fn add_live_filter_in(
 ) -> Result<()> {
     ctx.check()?;
     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
+    // fork: free order: the layer's effects join the stack under the new filter, so it applies
+    // to them too, in list order (UPSTREAM.md › Live Effects).
+    stack_styles(l, None);
     let sm = l.effects.live.get_or_insert_with(|| Box::new(SmartObject::live()));
     if let Some(sel) = selection
         && sm.filter_mask.is_none()
@@ -412,4 +448,175 @@ pub(crate) fn add_live_filter_in(
 /// Whether filters on layer `l` become live filters: pixel, type and shape layers.
 pub(crate) fn takes_live_filters(l: &Layer) -> bool {
     matches!(l.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Free order (UPSTREAM.md › Live Effects)
+//
+// A layer effect (shadow, stroke, bevel...) can sit in the live stack between filters, as a stage
+// with command [`STYLE_STAGE`] and params `{"fx": <Effect JSON>}`. It renders on the stack's
+// result so far, like an After Effects effect: a blur above a stroke blurs the stroke too. The
+// compositor draws it alone on the current pixels (`style_stage_in`). Effects still in
+// `Effects::items` draw on top in Photoshop's fixed order, as before.
+
+/// The command id of a layer effect stage in a live stack.
+pub const STYLE_STAGE: &str = "layer.liveEffects.style";
+const STACK_STYLE: &str = "layer.liveEffects.stackStyle";
+const SET_STYLE: &str = "layer.liveEffects.setStyle";
+const DUPLICATE: &str = "layer.liveEffects.duplicate";
+
+/// The effect of a stage, if it is one.
+pub fn stage_effect(f: &photocraft_doc::SmartFilter) -> Option<photocraft_doc::Effect> {
+    if f.command != STYLE_STAGE {
+        return None;
+    }
+    serde_json::from_value(f.params.get("fx")?.clone()).ok()
+}
+
+fn style_stage(fx: &photocraft_doc::Effect) -> photocraft_doc::SmartFilter {
+    photocraft_doc::SmartFilter {
+        command: STYLE_STAGE.into(),
+        params: json!({"fx": serde_json::to_value(fx).unwrap_or(Value::Null)}),
+        blend: photocraft_color::BlendMode::Normal,
+        opacity: 1.0,
+        visible: true,
+    }
+}
+
+/// Stack position for effects moved in together: interior effects first, then the stroke, then
+/// what is drawn outside (so a shadow includes the stroke), close to Photoshop's look.
+fn stage_rank(fx: &photocraft_doc::Effect) -> u8 {
+    use photocraft_doc::Effect;
+    match fx {
+        Effect::ColorOverlay { .. } => 0,
+        Effect::GradientOverlay { .. } => 1,
+        Effect::PatternOverlay { .. } => 2,
+        Effect::Satin(_) => 3,
+        Effect::InnerGlow(_) => 4,
+        Effect::InnerShadow(_) => 5,
+        Effect::BevelEmboss(_) => 6,
+        Effect::Stroke(_) => 7,
+        Effect::OuterGlow(_) => 8,
+        Effect::DropShadow(_) => 9,
+    }
+}
+
+/// Move layer `l`'s effects (`index`, or all) to the top of its live stack, creating the stack.
+pub(crate) fn stack_styles(l: &mut Layer, index: Option<usize>) {
+    let mut moved: Vec<photocraft_doc::Effect> = match index {
+        Some(i) if i < l.effects.items.len() => vec![l.effects.items.remove(i)],
+        Some(_) => Vec::new(),
+        None => std::mem::take(&mut l.effects.items),
+    };
+    if moved.is_empty() {
+        return;
+    }
+    moved.sort_by_key(stage_rank);
+    // Photoshop's raw block describes effects that are no longer in the list.
+    l.effects.psd_raw = None;
+    let sm = l.effects.live.get_or_insert_with(|| Box::new(SmartObject::live()));
+    sm.smart_filters.extend(moved.iter().map(style_stage));
+}
+
+/// Render stage `f` (an effect) on `cur`: the effect drawn by the compositor around and on the
+/// pixels, with the document's mode, depth, light and patterns.
+pub(crate) fn style_stage_in(doc: &Document, f: &photocraft_doc::SmartFilter, cur: &Surface) -> Result<Option<Surface>> {
+    let Some(fx) = stage_effect(f) else { return Ok(None) };
+    if !fx.enabled() {
+        return Ok(Some(cur.clone()));
+    }
+    let fmt = doc.pixel_format();
+    let mut alone = Layer::new("live effect", LayerContent::Raster(cur.clone()));
+    alone.effects.items = vec![fx];
+    let area = cur.content_bounds().inflate(photocraft_compose::effects::margin(&alone).max(0));
+    let mut out = Surface::new(fmt);
+    if area.is_empty() {
+        return Ok(Some(out));
+    }
+    let mut scratch = doc.clone();
+    scratch.layers = vec![alone];
+    let buf = photocraft_compose::render(&scratch, area);
+    let n = fmt.channels();
+    let mut data = vec![0.0f32; buf.px.len().saturating_mul(n)];
+    photocraft_color::convert::with_cmyk_space(photocraft_compose::cmyk_space(doc).as_ref(), || {
+        for (p, o) in buf.px.iter().zip(data.chunks_exact_mut(n)) {
+            photocraft_raster::from_rgba_into(&fmt, *p, o);
+        }
+    });
+    out.write_region(area, &data);
+    out.prune();
+    Ok(Some(out))
+}
+
+fn has_live_stack(s: &Session) -> std::result::Result<(), String> {
+    let d = s.active().ok_or("no document open")?;
+    let l = d.active_layer.and_then(|id| d.doc.layer(id)).ok_or("no active layer")?;
+    if takes_live_filters(l) { Ok(()) } else { Err("the layer can't take live effects".into()) }
+}
+
+fn stack_style_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = crate::commands::layer_param(s, p)?;
+    let index = p.get("index").and_then(Value::as_u64).map(|i| i as usize);
+    {
+        let l = s.active().and_then(|d| d.doc.layer(id)).ok_or(EngineError::NoLayer(id))?;
+        if !takes_live_filters(l) {
+            return Err(EngineError::Other("the layer can't take live effects".into()));
+        }
+        match index {
+            Some(i) if i >= l.effects.items.len() => return Err(EngineError::Other("no effect at this index".into())),
+            None if l.effects.items.is_empty() => return Err(EngineError::Other("the layer has no effects".into())),
+            _ => {}
+        }
+    }
+    s.edit("Move Effect", |doc, _| {
+        let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
+        stack_styles(l, index);
+        refresh_live_layer(doc, id)?;
+        Ok(())
+    })?;
+    let n = s.active().and_then(|d| d.doc.layer(id)).and_then(|l| l.effects.live.as_ref()).map_or(0, |sm| sm.smart_filters.len());
+    Ok(json!({"layer": id.0, "index": n.saturating_sub(1)}))
+}
+
+fn set_style_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    crate::commands::check_f32_values(SET_STYLE, p)?;
+    let id = crate::commands::layer_param(s, p)?;
+    let index = p.get("index").and_then(Value::as_u64).map(|i| i as usize).ok_or_else(|| EngineError::Other("pass `index`".into()))?;
+    let entry = p.get("effect").ok_or_else(|| EngineError::Other("pass `effect`".into()))?;
+    let (fx, pat) = crate::layer_style::build_entry(s, entry, SET_STYLE)?;
+    {
+        let sm = s.active().and_then(|d| d.doc.layer(id)).and_then(|l| l.effects.live.as_deref()).ok_or_else(|| EngineError::Other("the layer has no live effects".into()))?;
+        if sm.smart_filters.get(index).is_none_or(|f| f.command != STYLE_STAGE) {
+            return Err(EngineError::Other("no live effect at this index".into()));
+        }
+    }
+    s.edit("Edit Live Effect", |doc, _| {
+        if let Some(pat) = &pat {
+            crate::pattern_cmds::ensure_in_doc(doc, pat);
+        }
+        let fx = fx.in_mode(doc.mode);
+        let sm = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()).ok_or(EngineError::NoLayer(id))?;
+        let f = sm.smart_filters.get_mut(index).ok_or_else(|| EngineError::Other("no live effect at this index".into()))?;
+        f.params = json!({"fx": serde_json::to_value(&fx).unwrap_or(Value::Null)});
+        refresh_live_layer(doc, id)?;
+        Ok(())
+    })?;
+    Ok(json!({"layer": id.0, "index": index}))
+}
+
+fn duplicate_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = crate::commands::layer_param(s, p)?;
+    let index = p.get("index").and_then(Value::as_u64).map(|i| i as usize).ok_or_else(|| EngineError::Other("pass `index`".into()))?;
+    let ok = s.active().and_then(|d| d.doc.layer(id)).and_then(|l| l.effects.live.as_deref()).is_some_and(|sm| index < sm.smart_filters.len());
+    if !ok {
+        return Err(EngineError::Other("no live effect at this index".into()));
+    }
+    s.edit("Duplicate Live Effect", |doc, _| {
+        let sm = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()).ok_or(EngineError::NoLayer(id))?;
+        let f = sm.smart_filters.get(index).cloned().ok_or_else(|| EngineError::Other("no live effect at this index".into()))?;
+        sm.smart_filters.insert(index + 1, f);
+        refresh_live_layer(doc, id)?;
+        Ok(())
+    })?;
+    Ok(json!({"layer": id.0, "index": index + 1}))
 }
