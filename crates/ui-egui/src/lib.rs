@@ -317,6 +317,7 @@ pub(crate) use tools::hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path
 pub use tools::hr_brush_popup; // fork: brush popup additions (UPSTREAM.md).
 pub(crate) use tools::hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
 pub(crate) use tools::hr_scissors; // fork: UPSTREAM.md › Scissors tool
+mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export
 pub(crate) use tools::hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
 pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors

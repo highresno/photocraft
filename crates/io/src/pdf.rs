@@ -802,3 +802,23 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
 
 #[cfg(test)]
 mod tests;
+
+/// fork: one vector-only page (no image) for the Illustrator export (UPSTREAM.md › Vector
+/// export): `ops` are path operators in document pixels, y down.
+pub(crate) fn hr_vector_page(doc: &Document, ops: &str, ctl: &photocraft_raster::Interrupt) -> std::result::Result<Vec<u8>, IoError> {
+    let dpi = f64::from(doc.resolution_dpi.max(1.0));
+    let scale = 72.0 / dpi;
+    let (pw, ph) = (f64::from(doc.size.width) * scale, f64::from(doc.size.height) * scale);
+    let page = PrintPage {
+        paper: (pw, ph),
+        image: None,
+        rect: (0.0, 0.0, pw, ph),
+        marks: Marks::default(),
+        description: None,
+        label: None,
+        page_label: None,
+        plates: Vec::new(),
+    };
+    let vectors = format!("q {scale} 0 0 -{scale} 0 {ph} cm\n{ops}Q\n");
+    print_pdf_pages(&[page], &[vectors], &selection::SelectionFont::default(), None, ctl)
+}

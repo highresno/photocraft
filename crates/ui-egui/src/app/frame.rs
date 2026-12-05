@@ -371,6 +371,7 @@ impl PhotocraftApp {
         dialogs::show(self, &ctx);
         layers_panel_ui::show_dialog(self, &ctx);
         rasterize_prompt::run_pending(self, &ctx);
+        crate::hr_vector_export_ui::show(self, &ctx); // fork: UPSTREAM.md › Vector export
         jobs_ui::dialog(self, &ctx);
         discard_ui::show(self, &ctx);
         tiff_options_ui::show(self, &ctx);

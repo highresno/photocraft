@@ -65,6 +65,7 @@ pub use ora::losses as ora_losses;
 pub mod pattern_map;
 mod pcraft_cache;
 pub mod pdf;
+pub mod hr_vector_export; // fork: UPSTREAM.md › Vector export
 #[cfg(all(feature = "pdf-editable", not(target_arch = "wasm32")))]
 mod pdf_editable;
 mod pdf_import;
@@ -1211,6 +1212,13 @@ fn export_stages_with_renderer(
             res.warnings.extend(r.drain_diagnostics());
         }
         return Ok(res.into());
+    }
+    // fork: SVG and Illustrator export of the vector layers (UPSTREAM.md › Vector export).
+    if ext == "svg" {
+        return Ok(hr_vector_export::export_svg(doc)?.into());
+    }
+    if ext == "ai" {
+        return Ok(hr_vector_export::export_ai(doc, ctl)?.into());
     }
     if ext == "pdf" {
         let xmp = if opts.xmp == XmpEmbed::All { doc.metadata.xmp.as_deref() } else { None };

@@ -125,6 +125,10 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
             }
         }));
     }
+    // fork: File › Export › Export Vector (UPSTREAM.md › Vector export).
+    if id == crate::hr_vector_export_ui::ID {
+        return Some(crate::hr_vector_export_ui::open(app));
+    }
     if id == "ui.symmetryTransform" {
         return Some(crate::symmetry_ui::begin(app).map(|_| Value::Null));
     }
