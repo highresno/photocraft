@@ -10,7 +10,7 @@ use photocraft_engine::prefs::UnitsAndRulers;
 
 use crate::theme::Tokens;
 use crate::{icons, widgets};
-use photocraft_engine::document_preset_cmds::DocumentSettings;
+use photocraft_engine::document_preset_cmds::{DocumentPreset, DocumentSettings};
 
 /// A blank-document preset: (name, width px, height px, ppi).
 pub type Preset = (&'static str, u32, u32, f32);
@@ -384,6 +384,8 @@ fn holds(f: &Map<String, Value>, settings: &DocumentSettings) -> bool {
 enum Card {
     Builtin(Preset),
     Recent(DocumentSettings),
+    /// fork: a preset Magnus saved with Add in Preset Details.
+    Saved(DocumentPreset),
 }
 
 impl Card {
@@ -394,7 +396,16 @@ impl Card {
                 let p = at_pref_resolutions(listed, units);
                 (p.1, p.2, p.3)
             }
-            Card::Recent(s) => (s.width, s.height, s.resolution),
+            Card::Recent(s) | Card::Saved(DocumentPreset { settings: s, .. }) => (s.width, s.height, s.resolution),
+        }
+    }
+
+    /// fork: the name shown on the card ("Last used" for the last document, a saved preset's own name).
+    fn label(&self) -> String {
+        match self {
+            Card::Builtin(_) => tl!(self.title()).to_string(),
+            Card::Recent(_) => tl!("Last used").to_string(),
+            Card::Saved(p) => p.name.clone(),
         }
     }
 
@@ -402,6 +413,7 @@ impl Card {
     fn title(&self) -> &'static str {
         match self {
             Card::Builtin(p) => p.0,
+            Card::Saved(_) => "Custom",
             Card::Recent(s) => {
                 CATEGORIES.iter().flat_map(|c| c.1.iter()).find(|p| (p.1, p.2, p.3) == (s.width, s.height, s.resolution)).map_or("Custom", |p| p.0)
             }
@@ -413,7 +425,7 @@ impl Card {
         let (w, h, ppi) = self.size(units);
         let unit = match self {
             Card::Builtin(p) => preset_unit(p, f),
-            Card::Recent(s) => s.unit.clone(),
+            Card::Recent(s) | Card::Saved(DocumentPreset { settings: s, .. }) => s.unit.clone(),
         };
         if unit == "px" {
             format!("{w} x {h} px @ {} ppi", widgets::fmt_num(f64::from(ppi)))
@@ -428,12 +440,49 @@ impl Card {
 // sizes, then the Clipboard preset (when an image is copied) and the last document created.
 pub const FORK_PRESETS: &[Preset] = &[("Square", 1024, 1024, 72.0), ("Full HD", 1920, 1080, 72.0)];
 
-/// fork: the cards of the single preset list (see [`FORK_PRESETS`]).
-fn fork_cards(f: &Map<String, Value>, recent: &[DocumentSettings]) -> Vec<Card> {
+/// fork: the cards of the single preset list (see [`FORK_PRESETS`]), then the presets saved with Add.
+fn fork_cards(f: &Map<String, Value>, recent: &[DocumentSettings], saved: &[DocumentPreset]) -> Vec<Card> {
     let mut cards: Vec<Card> = FORK_PRESETS.iter().copied().map(Card::Builtin).collect();
     cards.extend(clipboard_preset(f).map(Card::Builtin));
     cards.extend(recent.first().cloned().map(Card::Recent));
+    cards.extend(saved.iter().cloned().map(Card::Saved));
     cards
+}
+
+/// fork: Preset Details › Add: save the dialog's settings as a preset named after the Name field.
+/// A preset of the same name is replaced.
+fn add_preset(app: &mut crate::PhotocraftApp, f: &mut Map<String, Value>) {
+    let name = get_s(f, "name", "Untitled-1").trim().to_string();
+    let settings = document_settings(f);
+    let existing = app.session.presets.documents.iter().find(|p| p.name.eq_ignore_ascii_case(&name)).cloned();
+    if let Some(old) = &existing {
+        let _ = app.run("document.presets.delete", json!({"name": old.name}));
+    }
+    match app.run("document.presets.save", json!({"name": name, "settings": settings})) {
+        Ok(_) => {
+            f.remove("__presetError");
+            if let Some(preset) = app.session.presets.documents.last().cloned() {
+                apply_saved_preset(f, &preset);
+            }
+        }
+        Err(e) => {
+            // Put the replaced preset back rather than lose it.
+            if let Some(old) = existing {
+                let _ = app.run("document.presets.save", json!({"name": old.name, "settings": old.settings}));
+            }
+            f.insert("__presetError".into(), json!(e.to_string()));
+        }
+    }
+}
+
+/// fork: right-click › Delete on a saved preset's card.
+fn delete_menu(resp: &egui::Response, name: &str, delete: &mut Option<String>) {
+    resp.context_menu(|ui| {
+        if ui.button(tl!("Delete")).clicked() {
+            *delete = Some(name.to_string());
+            ui.close();
+        }
+    });
 }
 
 /// The Recent category: the Clipboard preset, the documents recently created here (newest
@@ -548,13 +597,14 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
     let mut create = false;
     // fork: no category tabs and no Saved presets: one list (see `FORK_PRESETS`).
     let units = app.session.prefs().units_and_rulers.clone();
-    let presets: Vec<Card> = fork_cards(f, &app.session.presets.recent_documents)
+    let presets: Vec<Card> = fork_cards(f, &app.session.presets.recent_documents, &app.session.presets.documents)
         .into_iter()
         .map(|c| match c {
             Card::Builtin(p) => Card::Builtin(oriented(&p, f)),
-            recent => recent,
+            other => other,
         })
         .collect();
+    let mut delete: Option<String> = None;
     // fork: opens on Clipboard when an image is copied (`set_clipboard`), else on Last used.
     if !f.contains_key("__forkPicked") {
         f.insert("__forkPicked".into(), json!(true));
@@ -575,8 +625,10 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
         ui.vertical(|ui| {
             ui.set_width(560.0);
             ui.spacing_mut().item_spacing.y = 0.0;
-            let card = vec2((560.0 - GAP) / 2.0, ((details_h - GAP) / 2.0).floor());
-            {
+            // fork: two rows of cards, three once saved presets are added; more scroll.
+            let rows = presets.len().div_ceil(2).clamp(2, 3) as f32;
+            let card = vec2((560.0 - GAP) / 2.0, ((details_h - GAP * (rows - 1.0)) / rows).floor());
+            egui::ScrollArea::vertical().id_salt("nd-cards").max_height(details_h).auto_shrink([false, true]).show(ui, |ui| {
                 for (i, row) in presets.chunks(2).enumerate() {
                     if i > 0 {
                         ui.add_space(GAP);
@@ -590,6 +642,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                             let on = match c {
                                 Card::Builtin(p) => chosen == p.0,
                                 Card::Recent(settings) => holds(f, settings),
+                                Card::Saved(p) => get_s(f, "__savedPreset", "") == p.name,
                             };
                             ui.painter().rect_filled(
                                 r,
@@ -608,15 +661,15 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                             let mid = r.center().y;
                             page_icon(ui, Rect::from_center_size(pos2(r.center().x, mid - 30.0), vec2(40.0, 40.0)), w, h, &t);
                             // fork: the last document created is "Last used", whatever its size.
-                            let shown_title = if matches!(c, Card::Recent(_)) { tl!("Last used") } else { tl!(c.title()) };
-                            let title = card_title(ui.painter(), shown_title, card.x - 12.0, t.text);
+                            let shown_title = c.label();
+                            let title = card_title(ui.painter(), &shown_title, card.x - 12.0, t.text);
                             let elided = title.elided;
                             ui.painter().galley(pos2(r.center().x, mid + 18.0 - title.size().y / 2.0), title, t.text);
                             let size = c.size_line(&units, f);
                             ui.painter().text(pos2(r.center().x, mid + 44.0), Align2::CENTER_CENTER, &size, egui::FontId::proportional(11.0), t.text_faint);
                             let resp = match c {
                                 // A recent document's tooltip names everything it restores.
-                                Card::Recent(s) => {
+                                Card::Recent(s) | Card::Saved(DocumentPreset { settings: s, .. }) => {
                                     let background = match s.background.as_str() {
                                         "white" => tl!("White"),
                                         "black" => tl!("Black"),
@@ -629,10 +682,14 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                                 Card::Builtin(_) if elided => resp.on_hover_text(tl!(c.title())),
                                 Card::Builtin(_) => resp,
                             };
+                            if let Card::Saved(p) = c {
+                                delete_menu(&resp, &p.name, &mut delete);
+                            }
                             if resp.clicked() {
                                 match c {
                                     Card::Builtin(p) => apply_preset(f, p, &units),
                                     Card::Recent(settings) => apply_settings(f, settings),
+                                    Card::Saved(p) => apply_saved_preset(f, p),
                                 }
                                 // Touch-tolerant double-tap (finger jitter > egui's 6 px); see `widgets::second_click`.
                                 create |= widgets::second_click(ui, &resp);
@@ -640,7 +697,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                         }
                     });
                 }
-            }
+            });
         });
         ui.add_space(24.0);
         // Right: Preset Details, always shown in full.
@@ -653,9 +710,23 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
             // Keep the canonical English default in state; only the TextEdit shows a translation.
             let raw = get_s(f, "name", "Untitled-1");
             let mut name = if raw == "Untitled-1" { tl!("Untitled-1").to_string() } else { raw };
-            let r = ui.add(egui::TextEdit::singleline(&mut name).desired_width(250.0).font(egui::FontId::proportional(15.0))).accessible_name(tl!("Name"));
+            // fork: Add beside the name saves these settings as a preset with that name.
+            let (r, add) = ui
+                .horizontal(|ui| {
+                    let r = ui.add(egui::TextEdit::singleline(&mut name).desired_width(190.0).font(egui::FontId::proportional(15.0))).accessible_name(tl!("Name"));
+                    let add = widgets::secondary_button(ui, tl!("Add"), 52.0).on_hover_text(tl!("Save these settings as a preset with this name")).clicked();
+                    (r, add)
+                })
+                .inner;
             if r.changed() {
                 f.insert("name".into(), json!(name));
+                f.remove("__presetError");
+            }
+            if add {
+                add_preset(app, f);
+            }
+            if let Some(error) = f.get("__presetError").and_then(Value::as_str) {
+                ui.add(egui::Label::new(RichText::new(error).size(11.0).color(t.text_dim)).wrap().selectable(true));
             }
             crate::field_tab::register(ui.ctx(), r.id);
             // Photoshop opens the dialog with the name selected, so typing replaces it and Tab goes
@@ -849,6 +920,11 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
             }
         });
     });
+    if let Some(name) = delete {
+        if app.run("document.presets.delete", json!({"name": name})).is_ok() && get_s(f, "__savedPreset", "") == name {
+            f.remove("__savedPreset");
+        }
+    }
     create
 }
 
@@ -862,7 +938,8 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
     if let Some(c) = app.session.clipboard.as_ref().filter(|c| !c.bounds.is_empty()) {
         set_clipboard(&mut base, c.bounds.width(), c.bounds.height());
     }
-    let cards = fork_cards(&base, &app.session.presets.recent_documents);
+    let cards = fork_cards(&base, &app.session.presets.recent_documents, &app.session.presets.documents);
+    let mut delete: Option<String> = None;
     ui.label(RichText::new(tl!("NEW DOCUMENT")).size(11.0).color(t.text_faint));
     ui.add_space(8.0);
     const GAP: f32 = 16.0;
@@ -873,26 +950,33 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
         for (i, c) in cards.iter().enumerate() {
             let (r, resp) = ui.allocate_exact_size(card, Sense::click());
             let (w, h, _) = c.size(&units);
-            let title = if matches!(c, Card::Recent(_)) { tl!("Last used") } else { tl!(c.title()) };
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
+            let title = c.label();
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &title));
             let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
             ui.painter().rect_filled(r, t.radius, if resp.hovered() { t.hover } else { t.field });
             let mid = r.center().y;
             page_icon(ui, Rect::from_center_size(pos2(r.center().x, mid - 28.0), vec2(40.0, 40.0)), w, h, &t);
-            let galley = card_title(ui.painter(), title, card.x - 12.0, t.text);
+            let galley = card_title(ui.painter(), &title, card.x - 12.0, t.text);
             ui.painter().galley(pos2(r.center().x, mid + 16.0 - galley.size().y / 2.0), galley, t.text);
             let size = c.size_line(&units, &base);
             ui.painter().text(pos2(r.center().x, mid + 42.0), Align2::CENTER_CENTER, &size, egui::FontId::proportional(11.0), t.text_faint);
+            if let Card::Saved(p) = c {
+                delete_menu(&resp, &p.name, &mut delete);
+            }
             if resp.clicked() {
                 picked = Some(i);
             }
         }
     });
+    if let Some(name) = delete {
+        let _ = app.run("document.presets.delete", json!({"name": name}));
+    }
     let Some(card) = picked.and_then(|i| cards.get(i)) else { return };
     let mut f = app.new_document_fields();
     match card {
         Card::Builtin(p) => apply_preset(&mut f, p, &units),
         Card::Recent(settings) => apply_settings(&mut f, settings),
+        Card::Saved(p) => apply_saved_preset(&mut f, p),
     }
     // As the dialog's Create does (`dialogs.rs`).
     let r = app.run("file.new", command_params(&f));
