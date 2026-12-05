@@ -1732,6 +1732,15 @@ the same commit. Format:
 - On sync: upstream edits to `options_bar`'s inner block go into `contents`. Upstream tests that
   look for the title text or the options bar row fail here.
 
+### Slimmer toolbar (since 2026-12-05)
+- What: the toolbar column is 40 pt wide (was 50) with 32 pt tool slots, 4 pt side margins,
+  18 pt glyphs and slightly smaller colour chips (19 pt, 11 pt offset) in the non-Pro themes.
+- Why: Magnus wants it closer to Photoshop's width and more room for the canvas.
+- Files: `crates/ui-egui/src/panels/toolbar.rs` (`toolbar_columns`, margin `m`, `chip_metrics`,
+  `toolbar_icon_size`).
+- On sync: keep our numbers; upstream tests on the old sizes (`type_flyout_tests.rs`
+  `toolbar_icon_size`) fail here.
+
 ## Log
 
 Newest first.

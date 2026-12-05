@@ -6,7 +6,7 @@ use crate::state::ToolbarSide;
 
 /// The toolbar's single-column width and its second column's button width, in points.
 pub(crate) fn toolbar_columns(pro: bool) -> (f32, f32) {
-    if pro { (40.0, 30.0) } else { (50.0, 36.0) }
+    if pro { (40.0, 30.0) } else { (40.0, 32.0) } // fork: slimmer, near Photoshop's (UPSTREAM.md › Slimmer toolbar)
 }
 
 /// The toolbar panel's width in points: one column, or two when the header chevron asks for them.
@@ -173,7 +173,7 @@ fn more_slot_flyout(app: &mut PhotocraftApp, ui: &mut egui::Ui, button: &egui::R
 pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     let (_, bx) = toolbar_columns(t.pro);
-    let m = if t.pro { 5i8 } else { 7i8 };
+    let m = if t.pro { 5i8 } else { 4i8 }; // fork: (40 - 32) / 2, UPSTREAM.md › Slimmer toolbar
     let sections = super::hr_vector_toolbar::visible(app); // fork: Pixel / Vector, own tools per mode
     // Two columns when the header chevron asks for them; a column that doesn't fit scrolls.
     // fork: one column always, now that the header button that switched it is gone.
@@ -437,7 +437,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 /// Glyph size of a toolbar tool button. Pro fills two thirds of the button, close to Photoshop's
 /// toolbar glyphs (#2665); the other themes keep the general icon-button proportion.
 pub(super) fn toolbar_icon_size(box_size: f32, pro: bool) -> f32 {
-    (box_size * if pro { 2.0 / 3.0 } else { 0.52 }).round()
+    (box_size * if pro { 2.0 / 3.0 } else { 0.56 }).round() // fork: 18 pt glyphs in the 32 pt slots
 }
 
 /// Paints a triangle on the bottom corner of an icon button that faces the canvas (bottom right,
@@ -455,7 +455,7 @@ pub fn paint_toolbar_flyout_indicator(ui: &mut egui::Ui, tokens: &Tokens, resp: 
 
 /// Colour chips: chip size and the background chip's offset (points).
 fn chip_metrics(pro: bool) -> (f32, f32) {
-    if pro { (18.0, 10.0) } else { (21.0, 12.0) }
+    if pro { (18.0, 10.0) } else { (19.0, 11.0) } // fork: fits the slimmer column
 }
 
 /// Height of the default-colours and swap icons over the chips.
