@@ -1562,6 +1562,15 @@ the same commit. Format:
 - On sync: if upstream renames `filter_dialog::body`/`PREVIEWED` or adds its own Image Trace,
   move the hooks or drop ours. Refresh `crates/hr-trace` by copying Vector's folder again.
 
+### Toolbar up to the title bar (since 2026-12-05)
+- What: the toolbar column starts right under the title bar; the options bar starts to its right
+  (the toolbar is drawn before the options bar). The dock-edge layout (toolbar beside the dock)
+  keeps the old order.
+- Why: Magnus wants the toolbar to reach up to the Photo icon.
+- Files: `crates/ui-egui/src/app/frame.rs` (`toolbar_first`, the toolbar/dock flags computed
+  before the options bar).
+- On sync: if upstream reorders the panels in `frame.rs`, keep the toolbar before the options bar.
+
 ## Log
 
 Newest first.
