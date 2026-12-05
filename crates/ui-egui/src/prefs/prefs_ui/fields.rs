@@ -35,9 +35,9 @@ pub(super) fn humanize(key: &str) -> String {
         "lightTheme" => return "Light Theme".into(),
         "automaticallyCheckUpdates" => return "Automatically Check for Updates".into(),
         "vectorMaskEditOverlay" => return "Show Hidden Part While Editing a Vector Mask".into(), // fork
-        "crosshairToolPointer" => return "Crosshair Pointer with Tool Icon".into(), // fork
-        "vectorMaskOverlayColor" => return "Vector Mask Overlay Color".into(), // fork
-        "vectorMaskOverlayOpacity" => return "Vector Mask Overlay Strength (%)".into(), // fork
+        "crosshairToolPointer" => return "Crosshair Pointer with Tool Icon".into(),              // fork
+        "vectorMaskOverlayColor" => return "Vector Mask Overlay Color".into(),                   // fork
+        "vectorMaskOverlayOpacity" => return "Vector Mask Overlay Strength (%)".into(),          // fork
         // Units & Rulers › Column Size (in points), as translated for New Guide Layout.
         "columnWidth" => return "Column width".into(),
         _ => {}

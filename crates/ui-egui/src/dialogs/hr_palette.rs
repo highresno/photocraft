@@ -201,7 +201,9 @@ fn score_entry(lang: Lang, query: &str, e: &Entry) -> Option<Match> {
     let on_en = if lang == Lang::EN {
         None
     } else {
-        fuzzy(Lang::EN, query, &e.name_en).or_else(|| fuzzy(Lang::EN, query, &format!("{} {}", e.path_en, e.name_en))).map(|m| Match { score: m.score - 6, marks: Vec::new() })
+        fuzzy(Lang::EN, query, &e.name_en)
+            .or_else(|| fuzzy(Lang::EN, query, &format!("{} {}", e.path_en, e.name_en)))
+            .map(|m| Match { score: m.score - 6, marks: Vec::new() })
     };
     let mut best = [on_name, on_path, on_en].into_iter().flatten().max_by_key(|m| m.score)?;
     let q = lang.lowercase(query.trim());
@@ -395,7 +397,8 @@ fn key_caps(raw: &str) -> Vec<String> {
 fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
     let menus = crate::menus::menu_items(app);
     let mut seen = std::collections::HashSet::new();
-    let items: Vec<_> = menus.into_iter().filter(|m| m.label != "---" && m.id != "edit.search" && crate::menus::is_live(&m.id) && seen.insert(m.id.clone())).collect();
+    let items: Vec<_> =
+        menus.into_iter().filter(|m| m.label != "---" && m.id != "edit.search" && crate::menus::is_live(&m.id) && seen.insert(m.id.clone())).collect();
     // A label used by more than one command needs its submenu to tell them apart.
     let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for m in &items {
@@ -453,14 +456,15 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
 fn rows(entries: Vec<Entry>, lang: Lang, query: &str, favorites: &[String], recent: &[String]) -> Vec<Row> {
     let find = |id: &String| entries.iter().find(|e| &e.id == id).cloned();
     if query.trim().is_empty() {
-        let mut out: Vec<Row> = favorites.iter().filter_map(find).map(|entry| Row { entry, group: Group::Favorites, score: 0, marks: Vec::new(), favorite: true }).collect();
-        out.extend(
-            recent
-                .iter()
-                .filter(|id| !favorites.contains(id))
-                .filter_map(find)
-                .map(|entry| Row { entry, group: Group::Recent, score: 0, marks: Vec::new(), favorite: false }),
-        );
+        let mut out: Vec<Row> =
+            favorites.iter().filter_map(find).map(|entry| Row { entry, group: Group::Favorites, score: 0, marks: Vec::new(), favorite: true }).collect();
+        out.extend(recent.iter().filter(|id| !favorites.contains(id)).filter_map(find).map(|entry| Row {
+            entry,
+            group: Group::Recent,
+            score: 0,
+            marks: Vec::new(),
+            favorite: false,
+        }));
         return out;
     }
     let mut out: Vec<Row> = entries
@@ -516,7 +520,14 @@ fn rows(entries: Vec<Entry>, lang: Lang, query: &str, favorites: &[String], rece
 // Saved favorites and recent commands
 
 fn saved(app: &PhotocraftApp, key: &str) -> Vec<String> {
-    app.session.prefs().dialogs.get(PREF_KEY).and_then(|v| v.get(key)).and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default()
+    app.session
+        .prefs()
+        .dialogs
+        .get(PREF_KEY)
+        .and_then(|v| v.get(key))
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .unwrap_or_default()
 }
 
 fn save(app: &mut PhotocraftApp, key: &str, list: &[String]) {
@@ -625,7 +636,8 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let recent: Vec<String> = ctx.data(|d| d.get_temp(egui::Id::unique("palette-recent")).unwrap_or_default());
     let mut list = rows(entries(app, lang), lang, &q, &favs, &recent);
 
-    let (down, up, enter, esc) = ctx.input(|i| (i.key_pressed(Key::ArrowDown), i.key_pressed(Key::ArrowUp), i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
+    let (down, up, enter, esc) =
+        ctx.input(|i| (i.key_pressed(Key::ArrowDown), i.key_pressed(Key::ArrowUp), i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
     let mut keyboard_moved = false;
     if down && !list.is_empty() {
         sel = (sel + 1) % list.len();
@@ -703,7 +715,10 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     if let Some(id) = toggle {
         toggle_favorite(app, &id);
     }
-    if enter && run.is_none() && let Some(r) = list.get(sel).filter(|r| r.entry.enabled) {
+    if enter
+        && run.is_none()
+        && let Some(r) = list.get(sel).filter(|r| r.entry.enabled)
+    {
         run = Some(r.entry.id.clone());
         // dialogs::show runs later in the same frame and would read this Enter as its OK button,
         // instantly closing the dialog we are about to open (#536).

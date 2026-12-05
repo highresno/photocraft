@@ -716,7 +716,8 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
             // fork: Add beside the name saves these settings as a preset with that name.
             let (r, add) = ui
                 .horizontal(|ui| {
-                    let r = ui.add(egui::TextEdit::singleline(&mut name).desired_width(190.0).font(egui::FontId::proportional(15.0))).accessible_name(tl!("Name"));
+                    let r =
+                        ui.add(egui::TextEdit::singleline(&mut name).desired_width(190.0).font(egui::FontId::proportional(15.0))).accessible_name(tl!("Name"));
                     let add = widgets::secondary_button(ui, tl!("Add"), 52.0).on_hover_text(tl!("Save these settings as a preset with this name")).clicked();
                     (r, add)
                 })

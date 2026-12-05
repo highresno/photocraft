@@ -74,7 +74,9 @@ pub fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 _ => {}
             }
         }
-        if i.pointer.primary_down() && let Some(a) = armed.as_mut() {
+        if i.pointer.primary_down()
+            && let Some(a) = armed.as_mut()
+        {
             a.used = true;
         }
     });

@@ -146,7 +146,8 @@ impl Targets {
         let mut best: Option<(f64, [f64; 2])> = None;
         for s in &self.segments {
             // Skip segments whose control box is out of reach.
-            let (lo, hi) = s.iter().fold(([f64::MAX; 2], [f64::MIN; 2]), |(lo, hi), q| ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])]));
+            let (lo, hi) =
+                s.iter().fold(([f64::MAX; 2], [f64::MIN; 2]), |(lo, hi), q| ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])]));
             if p[0] < lo[0] - tol || p[0] > hi[0] + tol || p[1] < lo[1] - tol || p[1] > hi[1] + tol {
                 continue;
             }
@@ -229,7 +230,13 @@ impl Targets {
             return (q, Vec::new());
         }
         let ray = Guide { at: origin, dir: [(q[0] - origin[0]) / len, (q[1] - origin[1]) / len] };
-        if let Some(a) = self.anchors.iter().copied().filter(|a| dist(*a, origin) > tol && ray.distance(*a) <= tol * 0.25 && dist(ray.project(*a), q) <= tol).min_by(|a, b| dist(*a, q).total_cmp(&dist(*b, q))) {
+        if let Some(a) = self
+            .anchors
+            .iter()
+            .copied()
+            .filter(|a| dist(*a, origin) > tol && ray.distance(*a) <= tol * 0.25 && dist(ray.project(*a), q) <= tol)
+            .min_by(|a, b| dist(*a, q).total_cmp(&dist(*b, q)))
+        {
             let x = ray.project(a);
             return (x, vec![Mark::Label(x, "anchor")]);
         }
@@ -327,7 +334,10 @@ pub(crate) fn snap_drag(app: &PhotocraftApp, target: PathRef, base: &Path, edit:
             // Its neighbours' diagonals: the 45° lines a reshaped corner lines up on.
             if let Some(sp) = base.subpaths.get(pressed[0]) {
                 let n = sp.knots.len();
-                let around = [pressed[1].checked_sub(1).or((sp.closed && n > 1).then(|| n - 1)), Some(pressed[1] + 1).filter(|j| *j < n).or((sp.closed && n > 1).then_some(0))];
+                let around = [
+                    pressed[1].checked_sub(1).or((sp.closed && n > 1).then(|| n - 1)),
+                    Some(pressed[1] + 1).filter(|j| *j < n).or((sp.closed && n > 1).then_some(0)),
+                ];
                 t.origins.extend(around.into_iter().flatten().filter(|j| !list.contains(&[pressed[0], *j])).filter_map(|j| sp.knots.get(j)).map(at));
             }
             let moved = [a[0] + d[0], a[1] + d[1]];

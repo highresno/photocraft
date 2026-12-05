@@ -192,7 +192,9 @@ impl PhotocraftApp {
         };
         let creates_adjustment_or_fill = id.starts_with("layer.newAdjustmentLayer.") || id.starts_with("layer.newFillLayer.");
         self.sync_command_side_effects(id, &r, creates_active_mask, creates_active_vector_mask, creates_adjustment_or_fill, path_mask);
-        if r.is_ok() && let Some(key) = hr_used_path {
+        if r.is_ok()
+            && let Some(key) = hr_used_path
+        {
             crate::hr_anchor_edit::drop_work_path(self, &key); // fork
         }
         self.perf.last_command = id.to_string();

@@ -11,8 +11,8 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use photocraft_doc::{LayerContent, LayerId};
 use photocraft_doc::vector::Path;
+use photocraft_doc::{LayerContent, LayerId};
 use serde_json::{Value, json};
 
 use crate::PhotocraftApp;

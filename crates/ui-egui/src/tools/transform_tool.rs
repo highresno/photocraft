@@ -26,9 +26,9 @@ mod begin;
 mod commit;
 mod cylinder;
 mod drag_modes;
+mod draw;
 mod hr_keep_quality; // fork: UPSTREAM.md › Keep quality when transforming
 pub(crate) mod hr_move_live; // fork: UPSTREAM.md › Move tool transform box
-mod draw;
 mod options_bar;
 mod pointer;
 mod preview;

@@ -15,7 +15,8 @@ pub(super) fn start_screen(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // side rail (New/Open, Home, Learn, links) and no heading row.
     let pad_x = if area.width() < 640.0 { 16.0 } else { 36.0 };
     let column_w = (area.width() - pad_x * 2.0).clamp(0.0, HOME_COLUMN);
-    let column = Rect::from_min_max(egui::pos2(area.center().x - column_w / 2.0, area.top() + 40.0), egui::pos2(area.center().x + column_w / 2.0, area.bottom() - 16.0));
+    let column =
+        Rect::from_min_max(egui::pos2(area.center().x - column_w / 2.0, area.top() + 40.0), egui::pos2(area.center().x + column_w / 2.0, area.bottom() - 16.0));
     ui.scope_builder(egui::UiBuilder::new().max_rect(column), |ui| {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             render_start_content(app, ui, &recent, column_w);

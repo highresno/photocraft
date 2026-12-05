@@ -53,6 +53,52 @@ pub(crate) fn color_label(name: &str) -> &'static str {
     }
 }
 
+/// fork: what a click in the guide colour row picked.
+pub(crate) enum SwatchPick {
+    Preset(&'static str),
+    Custom,
+}
+
+/// fork: the guide colours as a row of boxes (one per preset, then Custom…), the chosen one
+/// ringed: one click instead of a dropdown. `selected` is a preset name, or `None` for Custom…,
+/// whose box shows `custom`.
+pub(crate) fn color_swatch_row(ui: &mut egui::Ui, selected: Option<&str>, custom: [u8; 3]) -> Option<SwatchPick> {
+    let t = crate::theme::Tokens::get(ui.ctx());
+    let ring = ui.visuals().strong_text_color();
+    let side = ui.spacing().interact_size.y.max(18.0);
+    let mut picked = None;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let boxed = |ui: &mut egui::Ui, rgb: [u8; 3], label: &str, on: bool, custom_box: bool| {
+            let (rect, response) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::click());
+            response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, ui.is_enabled(), on, label));
+            let p = ui.painter();
+            let fill = egui::Rect::from_center_size(rect.center(), egui::vec2(side - 6.0, side - 6.0));
+            p.rect_filled(fill, t.radius_sm, egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2]));
+            p.rect_stroke(fill, t.radius_sm, egui::Stroke::new(1.0, t.field_border), egui::StrokeKind::Outside);
+            if custom_box {
+                let lum = 0.299 * f32::from(rgb[0]) + 0.587 * f32::from(rgb[1]) + 0.114 * f32::from(rgb[2]);
+                let ink = if lum > 140.0 { egui::Color32::BLACK } else { egui::Color32::WHITE };
+                p.text(fill.center(), egui::Align2::CENTER_CENTER, "+", egui::FontId::proportional(side * 0.6), ink);
+            }
+            if on || response.hovered() || response.has_focus() {
+                let stroke = if on { egui::Stroke::new(2.0, ring) } else { egui::Stroke::new(1.0, t.field_border) };
+                p.rect_stroke(rect, t.radius_sm, stroke, egui::StrokeKind::Inside);
+            }
+            response.on_hover_text(label).clicked()
+        };
+        for (name, rgb) in GUIDE_COLORS.iter() {
+            if boxed(ui, *rgb, color_label(name), selected == Some(*name), false) {
+                picked = Some(SwatchPick::Preset(name));
+            }
+        }
+        if boxed(ui, custom, tl!("Custom…"), selected.is_none(), true) {
+            picked = Some(SwatchPick::Custom);
+        }
+    });
+    picked
+}
+
 /// Accept the named guide colours and the explicit custom-colour choice.
 fn is_color_name(name: &str) -> bool {
     name == CUSTOM || GUIDE_COLORS.iter().any(|(n, ..)| *n == name)
@@ -215,17 +261,20 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         ui.end_row();
         ui.label(tl!("Color"));
         ui.horizontal(|ui| {
-            // Custom… first, then Photoshop's colours.
-            let options: Vec<(String, &str)> =
-                std::iter::once(CUSTOM).chain(GUIDE_COLORS.iter().map(|(n, ..)| *n)).map(|n| (n.to_string(), color_label(n))).collect();
-            crate::widgets::dropdown(ui, "new-guide-color", tl!("Color"), &mut color, &options, 140.0);
-            if color == CUSTOM {
-                let hex = custom_color(f);
-                let rgb = photocraft_engine::prefs::parse_hex(&hex).unwrap_or([0x4a, 0xff, 0xff]);
-                if crate::widgets::color_swatch_button(ui, egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2]), tl!("Custom…")).clicked() {
+            // fork: clickable colour boxes instead of the dropdown.
+            let hex = custom_color(f);
+            let rgb = photocraft_engine::prefs::parse_hex(&hex).unwrap_or([0x4a, 0xff, 0xff]);
+            let selected = (color != CUSTOM).then_some(color.as_str());
+            match color_swatch_row(ui, selected, rgb) {
+                Some(SwatchPick::Preset(name)) => color = name.to_string(),
+                Some(SwatchPick::Custom) => {
+                    color = CUSTOM.to_string();
                     f.insert("customColor".into(), json!(hex));
                     crate::color_picker_ui::request_field(f, "customColor", &crate::color_picker_ui::title_for(tl!("Guides")));
                 }
+                None => {}
+            }
+            if color == CUSTOM {
                 ui.label(egui::RichText::new(hex).monospace());
             }
         });

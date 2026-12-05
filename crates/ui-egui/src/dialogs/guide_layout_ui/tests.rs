@@ -130,14 +130,13 @@ fn disabled_number_fields_do_not_turn_their_axis_on() {
     assert!(!on(f, "__columnsEnabled", positive(f, "columns")), "Columns stays off");
 }
 
-/// New Guide Layout offers New Guide's colours, by value, and keeps another one as Custom.
+/// fork: New Guide Layout's colour boxes are New Guide's colours, matched by value in any case;
+/// another value is Custom….
 #[test]
-fn color_list_is_new_guides() {
-    let hexes: Vec<String> = color_options("#4affff").into_iter().map(|(hex, _)| hex).collect();
-    assert_eq!(hexes, ["#3366ff", "#ff3333", "#33ff33", "#3333ff", "#ffcc00", "#ff00ff", "#4affff", "#e7e7e7", "#000000"]);
-    assert_eq!(color_options("#4affff")[6].1, "Cyan", "the default guide colour reads as Cyan");
-    let custom = color_options("#123456");
-    assert_eq!((custom.len(), custom[9].0.as_str(), custom[9].1), (10, "#123456", "Custom"));
+fn color_boxes_match_new_guides_colours() {
+    assert_eq!(preset_for("#4affff"), Some("cyan"), "the default guide colour is Cyan's box");
+    assert_eq!(preset_for("#FF3333"), Some("lightRed"));
+    assert_eq!(preset_for("#123456"), None, "another colour is Custom…");
 }
 
 fn harness(app: PhotocraftApp) -> egui_kittest::Harness<'static, PhotocraftApp> {

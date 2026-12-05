@@ -15,17 +15,11 @@ fn rgb(hex: &str) -> Option<Color32> {
     photocraft_engine::prefs::parse_hex(hex).map(|[r, g, b]| Color32::from_rgb(r, g, b))
 }
 
-/// The Color list: New Guide's colours (`GUIDE_COLORS`) by their `"#rrggbb"`, then `current` as
-/// Custom when it's none of them.
-fn color_options(current: &str) -> Vec<(String, &'static str)> {
-    let mut colors: Vec<(String, &'static str)> = photocraft_engine::edit_cmds::GUIDE_COLORS
-        .iter()
-        .map(|(name, [r, g, b])| (format!("#{r:02x}{g:02x}{b:02x}"), crate::new_guide_ui::color_label(name)))
-        .collect();
-    if !colors.iter().any(|(v, _)| v == current) {
-        colors.push((current.to_string(), "Custom"));
-    }
-    colors
+/// fork: the New Guide colour a `"#rrggbb"` value is (its box in the colour row), else `None`
+/// (Custom…).
+fn preset_for(hex: &str) -> Option<&'static str> {
+    let hex = hex.to_ascii_lowercase();
+    photocraft_engine::edit_cmds::GUIDE_COLORS.iter().find(|(_, [r, g, b])| format!("#{r:02x}{g:02x}{b:02x}") == hex).map(|(name, _)| *name)
 }
 
 pub fn owns(f: &Map<String, Value>) -> bool {
@@ -570,14 +564,18 @@ fn main_fields(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value
         ui.label(tl!("Color"));
         ui.horizontal(|ui| {
             ui.label(tl!("Color:"));
-            let mut color = f.get("color").and_then(Value::as_str).unwrap_or("#4affff").to_string();
-            let colors = color_options(&color);
-            if widgets::dropdown(ui, "guide-color", tl!("Color"), &mut color, &colors, 174.0) {
-                f.insert("color".into(), json!(color));
-            }
-            let shown = rgb(&color).unwrap_or(Tokens::get(ui.ctx()).accent);
-            if widgets::color_swatch_button(ui, shown, tl!("Guide color")).clicked() {
-                crate::color_picker_ui::request(f, tl!("Guide color"));
+            let color = f.get("color").and_then(Value::as_str).unwrap_or("#4affff").to_string();
+            // fork: clickable colour boxes instead of the dropdown.
+            let preset = preset_for(&color);
+            let shown = photocraft_engine::prefs::parse_hex(&color).unwrap_or([0x4a, 0xff, 0xff]);
+            match crate::new_guide_ui::color_swatch_row(ui, preset, shown) {
+                Some(crate::new_guide_ui::SwatchPick::Preset(name)) => {
+                    if let Some((_, [r, g, b])) = photocraft_engine::edit_cmds::GUIDE_COLORS.iter().find(|(n, _)| *n == name) {
+                        f.insert("color".into(), json!(format!("#{r:02x}{g:02x}{b:02x}")));
+                    }
+                }
+                Some(crate::new_guide_ui::SwatchPick::Custom) => crate::color_picker_ui::request(f, tl!("Guide color")),
+                None => {}
             }
         });
     });

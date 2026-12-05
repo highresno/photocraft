@@ -194,7 +194,8 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
     }
     if let Some(rgb) = recent {
         crate::paint_picker::remember(app, rgb);
-    }    if swap_clicked && let Err(e) = crate::hr_shape_paint::swap(app) {
+    }
+    if swap_clicked && let Err(e) = crate::hr_shape_paint::swap(app) {
         app.ui.status = e;
         app.ui.status_error = true;
     }

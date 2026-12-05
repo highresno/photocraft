@@ -43,8 +43,8 @@ pub mod home_recent_ui;
 pub mod i18n;
 mod icon_data;
 mod icon_huge; // fork: UPSTREAM.md › Hugeicons
-mod icon_tabler; // fork: UPSTREAM.md › Tabler icons
 mod icon_optical; // fork: UPSTREAM.md › Even toolbar icons
+mod icon_tabler; // fork: UPSTREAM.md › Tabler icons
 pub mod icons;
 pub mod jobs_ui;
 pub(crate) mod last_brush;
@@ -289,12 +289,6 @@ pub use text::served_fonts;
 use tools::align_bar;
 pub use tools::analysis_ui;
 pub use tools::anchor_tools;
-pub(crate) use tools::hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path tools
-pub(crate) use tools::hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
-pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
-pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
-pub(crate) use tools::hr_vector_mask_view; // fork: UPSTREAM.md › Vector-style path tools
-pub(crate) use tools::hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
 pub use tools::artboard_tool;
 pub use tools::bg_eraser_popup;
 pub(crate) use tools::brush_cursor;
@@ -317,7 +311,13 @@ pub use tools::eraser_ui;
 pub use tools::eyedropper_ui;
 pub use tools::frame_tool;
 pub use tools::gradient_ui;
+pub(crate) use tools::hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path tools
 pub use tools::hr_brush_popup; // fork: brush popup additions (UPSTREAM.md).
+pub(crate) use tools::hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
+pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) use tools::hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
+pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) use tools::hr_vector_mask_view; // fork: UPSTREAM.md › Vector-style path tools
 pub use tools::lasso_ui;
 pub use tools::magnetic_lasso_ui;
 pub use tools::move_box;

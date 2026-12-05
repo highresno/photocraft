@@ -63,6 +63,17 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Guide colours as clickable boxes (since 2026-12-05)
+- What: New Guide / Edit Selected Guides and New Guide Layout show Color as a row of boxes
+  (the nine guide colours, then a "+" box for Custom… that opens the Color Picker) instead of
+  a dropdown. The chosen box is ringed.
+- Why: Magnus finds one click on a box much faster than opening a list.
+- Files: `ui-egui/src/dialogs/new_guide_ui.rs` (`color_swatch_row`, `SwatchPick`, body),
+  `dialogs/guide_layout_ui.rs` (`preset_for`, colour group; `color_options` removed),
+  `dialogs/guide_layout_ui/tests.rs`. All `// fork:`.
+- On sync: if upstream changes these dialogs' Color rows, keep the box row; new guide colours in
+  `GUIDE_COLORS` appear as boxes automatically.
+
 ### Double-click a guide to edit it (since 2026-12-05)
 - What: double-clicking a guide with the Move tool selects it and opens Edit Selected Guides
   (position, orientation, colour) instead of Preferences › Guides, Grid & Slices. The guide's

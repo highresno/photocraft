@@ -269,7 +269,15 @@ pub fn tool_button_tip(ui: &mut egui::Ui, name: &str, box_size: f32, icon_size: 
     icon_button(ui, name, (box_size, icon_size), selected, tooltip, show_tip, paint_tool)
 }
 
-fn icon_button(ui: &mut egui::Ui, name: &str, (box_size, icon_size): (f32, f32), selected: bool, tooltip: &str, show_tip: bool, draw: fn(&egui::Ui, Rect, &str, f32, Color32)) -> Response {
+fn icon_button(
+    ui: &mut egui::Ui,
+    name: &str,
+    (box_size, icon_size): (f32, f32),
+    selected: bool,
+    tooltip: &str,
+    show_tip: bool,
+    draw: fn(&egui::Ui, Rect, &str, f32, Color32),
+) -> Response {
     let t = Tokens::get(ui.ctx());
     // fork: icon buttons in the options bar share one size and glyph (UPSTREAM.md › Options bar metrics).
     let (box_size, icon_size) = if crate::widgets::bar::active(ui) { crate::widgets::bar::icon_button(box_size, icon_size) } else { (box_size, icon_size) };

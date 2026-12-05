@@ -33,6 +33,7 @@ mod dock;
 pub mod histogram_panel;
 mod history;
 pub mod history_menu_ui;
+pub(crate) mod hr_layout_switcher; // fork: UPSTREAM.md › Title bar: layout menu and update button
 pub(crate) mod info;
 mod layer_drag;
 pub mod layer_filter_ui;
@@ -60,7 +61,6 @@ mod status_bar;
 pub mod swatches_ui;
 pub(super) mod timeline_ui;
 pub(crate) mod title_bar;
-pub(crate) mod hr_layout_switcher; // fork: UPSTREAM.md › Title bar: layout menu and update button
 pub(super) mod titlebar;
 pub(crate) mod toolbar;
 pub mod type_panels_ui;
@@ -82,7 +82,6 @@ pub use dock::{dock_area, dock_panel, request_dock_width};
 use history::history;
 #[cfg(test)]
 pub(crate) use history::select_snapshot;
-pub(crate) use layer_row::paint_eye_divider; // fork
 pub(crate) use history::selected_snapshot;
 #[cfg(test)]
 pub(crate) use history::step_icon as history_step_icon;
@@ -92,6 +91,7 @@ pub(crate) use info::{SamplerReadouts, sampler_readouts};
 #[cfg(test)]
 use layer_drag::{background_drop_refused, layer_drop_payload};
 pub(crate) use layer_drag::{dropped_on, layer_drag_edge_scroll};
+pub(crate) use layer_row::paint_eye_divider; // fork
 #[cfg(test)]
 pub(crate) use layer_row::thumb_load_badge;
 #[cfg(test)]

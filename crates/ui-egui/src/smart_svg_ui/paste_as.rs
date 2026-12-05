@@ -39,12 +39,7 @@ fn tr(source: &str) -> &str {
 /// The SVG and PDF on the OS clipboard right now (read errors count as none).
 fn clipboard_vectors(app: &mut PhotocraftApp) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
     let svg = app.services.clipboard_get_svg.as_mut().and_then(|get| get().ok().flatten()).filter(|b| !b.is_empty() && b.len() <= MAX_BYTES);
-    let pdf = app
-        .services
-        .clipboard_get_pdf
-        .as_mut()
-        .and_then(|get| get().ok().flatten())
-        .filter(|b| b.starts_with(b"%PDF-") && b.len() <= MAX_BYTES);
+    let pdf = app.services.clipboard_get_pdf.as_mut().and_then(|get| get().ok().flatten()).filter(|b| b.starts_with(b"%PDF-") && b.len() <= MAX_BYTES);
     (svg, pdf)
 }
 

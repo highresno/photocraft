@@ -15,7 +15,8 @@ use crate::state::Tool;
 
 /// The lead pointer, in points: a rounded arrowhead (no tail) with its tip at `ARROW_TIP`, or a
 /// crosshair centred on `CROSS_CENTRE`.
-const ARROW: &str = "M3.1 2.3C2.5 2 1.9 2.6 2.2 3.2L8.3 17.6C8.6 18.3 9.6 18.2 9.8 17.5L11.4 11.9C11.5 11.5 11.8 11.2 12.2 11.1L17.8 9.5C18.5 9.3 18.6 8.3 17.9 8Z";
+const ARROW: &str =
+    "M3.1 2.3C2.5 2 1.9 2.6 2.2 3.2L8.3 17.6C8.6 18.3 9.6 18.2 9.8 17.5L11.4 11.9C11.5 11.5 11.8 11.2 12.2 11.1L17.8 9.5C18.5 9.3 18.6 8.3 17.9 8Z";
 const ARROW_TIP: Vec2 = vec2(2.4, 2.4);
 const CROSS: &str = "M7 0.8V5M7 9V13.2M0.8 7H5M9 7H13.2";
 const CROSS_CENTRE: Vec2 = vec2(7.0, 7.0);
@@ -39,11 +40,7 @@ fn crosshair() -> bool {
 
 /// The click point and the box's top-left corner, in points from the bitmap's origin.
 fn layout(cross: bool) -> (Vec2, Vec2) {
-    if cross {
-        (CROSS_CENTRE, CROSS_CENTRE + Vec2::splat(8.0 + BOX_DISTANCE))
-    } else {
-        (ARROW_TIP, ARROW_TIP + vec2(10.0, 12.0) + Vec2::splat(BOX_DISTANCE))
-    }
+    if cross { (CROSS_CENTRE, CROSS_CENTRE + Vec2::splat(8.0 + BOX_DISTANCE)) } else { (ARROW_TIP, ARROW_TIP + vec2(10.0, 12.0) + Vec2::splat(BOX_DISTANCE)) }
 }
 
 /// The tools that get the arrow and icon box (the pens too, through [`pen`]). Tools with their
@@ -136,7 +133,9 @@ fn paint(ctx: &egui::Context, name: &str, cross: bool, at: Pos2) {
         let ink = Color32::from_rgb(0x11, 0x11, 0x11);
         if cross {
             let c = origin + CROSS_CENTRE;
-            for (a, b) in [(vec2(0.0, -6.2), vec2(0.0, -2.0)), (vec2(0.0, 2.0), vec2(0.0, 6.2)), (vec2(-6.2, 0.0), vec2(-2.0, 0.0)), (vec2(2.0, 0.0), vec2(6.2, 0.0))] {
+            for (a, b) in
+                [(vec2(0.0, -6.2), vec2(0.0, -2.0)), (vec2(0.0, 2.0), vec2(0.0, 6.2)), (vec2(-6.2, 0.0), vec2(-2.0, 0.0)), (vec2(2.0, 0.0), vec2(6.2, 0.0))]
+            {
                 painter.line_segment([c + a, c + b], Stroke::new(3.0, Color32::WHITE));
                 painter.line_segment([c + a, c + b], Stroke::new(1.2, ink));
             }
@@ -157,7 +156,9 @@ struct Cache(Vec<(&'static str, bool, u32, Option<CustomCursorImage>)>);
 fn cached(ctx: &egui::Context, name: &'static str, cross: bool, scale: f32) -> Option<CustomCursorImage> {
     let id = egui::Id::unique("hr-tool-pointer-cache");
     let key = scale.to_bits();
-    if let Some(hit) = ctx.data_mut(|d| d.get_temp_mut_or_default::<Cache>(id).0.iter().find(|(n, c, k, _)| *n == name && *c == cross && *k == key).map(|(.., i)| i.clone())) {
+    if let Some(hit) =
+        ctx.data_mut(|d| d.get_temp_mut_or_default::<Cache>(id).0.iter().find(|(n, c, k, _)| *n == name && *c == cross && *k == key).map(|(.., i)| i.clone()))
+    {
         return hit;
     }
     let image = rasterize(name, cross, scale);
@@ -201,7 +202,9 @@ pub(crate) fn rasterize(name: &str, cross: bool, scale: f32) -> Option<CustomCur
     let inset = (BOX - BOX_ICON) / 2.0;
     let icon = nested_icon(name, corner.x + inset, corner.y + inset, BOX_ICON)?;
     let lead = if cross {
-        format!("<path d=\"{CROSS}\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"{CROSS}\" stroke=\"{INK}\" stroke-width=\"1.2\" stroke-linecap=\"round\" fill=\"none\"/><circle cx=\"7\" cy=\"7\" r=\"0.9\" fill=\"{INK}\"/>")
+        format!(
+            "<path d=\"{CROSS}\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"{CROSS}\" stroke=\"{INK}\" stroke-width=\"1.2\" stroke-linecap=\"round\" fill=\"none\"/><circle cx=\"7\" cy=\"7\" r=\"0.9\" fill=\"{INK}\"/>"
+        )
     } else {
         format!("<path d=\"{ARROW}\" fill=\"#ffffff\" stroke=\"{INK}\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>")
     };
@@ -222,7 +225,12 @@ pub(crate) fn rasterize(name: &str, cross: bool, scale: f32) -> Option<CustomCur
         BOX_RADIUS - 0.5,
     );
     let (wp, hp) = (w as u32, h as u32);
-    let image = egui_extras::image::load_svg_bytes_with_size(svg.as_bytes(), egui::load::SizeHint::Size { width: wp, height: hp, maintain_aspect_ratio: false }, &Default::default()).ok()?;
+    let image = egui_extras::image::load_svg_bytes_with_size(
+        svg.as_bytes(),
+        egui::load::SizeHint::Size { width: wp, height: hp, maintain_aspect_ratio: false },
+        &Default::default(),
+    )
+    .ok()?;
     let [iw, ih] = image.size;
     let rgba: Vec<u8> = image.pixels.iter().flat_map(|p| p.to_srgba_unmultiplied()).collect();
     let hotspot = [((hot.x * scale).round() as u16).min(iw as u16 - 1), ((hot.y * scale).round() as u16).min(ih as u16 - 1)];

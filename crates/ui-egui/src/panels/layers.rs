@@ -151,98 +151,98 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         if !t.pro {
             fork_header(app, ui, (l, &ids, &targets), (bg, all_groups), &mut actions);
         } else {
-        ui.horizontal(|ui| {
-            ui.add_enabled_ui(!bg, |ui| {
-                let mut m = l.blend;
-                // Reserve space for the numeric field first. On a narrow dock, hide the
-                // redundant visible Opacity label rather than force the dropdown beyond
-                // the panel's right edge (#2309). The numeric field keeps its name.
-                let opacity_label = if t.pro { tl!("Opacity:") } else { tl!("Opacity") };
-                let (blend_width, show_opacity_label) =
-                    opacity_row_layout(ui.available_width(), body_text_width(ui, opacity_label), ui.spacing().item_spacing.x);
-                let (chosen, hovered) =
-                    widgets::dropdown_wheel_grouped(ui, "blend", tl!("Blend Mode"), &mut m, &blend_options(all_groups, l.blend), blend_width, |m| {
-                        starts_blend_group(*m)
-                    });
-                // One step per choice: a click, an arrow key or each wheel notch (#1747).
-                for m in &chosen {
-                    let mut p = targets.clone();
-                    p["blend"] = json!(m.label());
-                    actions.push(("layer.setProps".into(), p));
-                }
-                // Hovering a mode previews it on the canvas (#970).
-                crate::blend_preview::hover(app, &ids, hovered.filter(|_| chosen.is_empty()));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let mut o = l.opacity * 100.0;
-                    let field = widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
-                    // On a narrow dock the (scrubby) label yields its room to the controls (#2309).
-                    let scrub = if show_opacity_label {
-                        scrub_pct_label(ui, opacity_label, &mut o, ui.available_width())
-                    } else {
-                        widgets::PopupFieldResponse::default()
-                    };
-                    if field.changed || scrub.changed {
-                        actions.push(pct_action(&targets, "opacity", o, scrub.drag.or(field.drag)));
+            ui.horizontal(|ui| {
+                ui.add_enabled_ui(!bg, |ui| {
+                    let mut m = l.blend;
+                    // Reserve space for the numeric field first. On a narrow dock, hide the
+                    // redundant visible Opacity label rather than force the dropdown beyond
+                    // the panel's right edge (#2309). The numeric field keeps its name.
+                    let opacity_label = if t.pro { tl!("Opacity:") } else { tl!("Opacity") };
+                    let (blend_width, show_opacity_label) =
+                        opacity_row_layout(ui.available_width(), body_text_width(ui, opacity_label), ui.spacing().item_spacing.x);
+                    let (chosen, hovered) =
+                        widgets::dropdown_wheel_grouped(ui, "blend", tl!("Blend Mode"), &mut m, &blend_options(all_groups, l.blend), blend_width, |m| {
+                            starts_blend_group(*m)
+                        });
+                    // One step per choice: a click, an arrow key or each wheel notch (#1747).
+                    for m in &chosen {
+                        let mut p = targets.clone();
+                        p["blend"] = json!(m.label());
+                        actions.push(("layer.setProps".into(), p));
                     }
-                });
-            });
-        });
-        // Docks zero the item spacing: keep the Opacity and Fill fields apart (#155).
-        ui.add_space((theme::ROW_GAP - ui.spacing().item_spacing.y).max(0.0));
-        ui.horizontal(|ui| {
-            let lock_label = if t.pro { tl!("Lock:") } else { tl!("Lock") };
-            // Layer fill opacity (≠ Edit › Fill / path fill → Tô).
-            let lang = crate::i18n::current();
-            let fill_label = if t.pro { crate::i18n::tr_ctx(lang, "layers", "Fill:") } else { crate::i18n::tr_ctx(lang, "layers", "Fill") };
-            // In a narrow panel with long translated labels, drop the "Lock:" text (the icons keep
-            // their tooltips) rather than let the Fill label run over the lock icons.
-            let gap = ui.spacing().item_spacing.x;
-            let icons_w = if t.pro { 5.0 * 20.0 + gap } else { 22.0 + gap };
-            let fits = body_text_width(ui, lock_label) + icons_w + body_text_width(ui, fill_label) + LAYER_PCT_W + 2.0 * gap <= ui.available_width();
-            if fits {
-                label(ui, lock_label);
-            }
-            if t.pro {
-                // The lock icons touch, but only they: the Fill label keeps the same gap before its
-                // field as Opacity's, so both stack in one right-aligned column (#2085).
-                ui.scope(|ui| {
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    let lk = l.locks;
-                    for (key, icon, tip, on) in [
-                        ("transparency", "grid-3x3", tl!("Lock transparent pixels"), lk.transparency),
-                        ("pixels", "brush", tl!("Lock image pixels"), lk.pixels),
-                        ("position", "move", tl!("Lock position"), lk.position),
-                        ("artboard", "scan", tl!("Prevent auto-nesting in and out of Artboards and Frames"), lk.artboard),
-                        ("all", "lock", tl!("Lock all"), lk.all),
-                    ] {
-                        // Lock Image Pixels includes Lock Transparent Pixels, which waits for it (#4892).
-                        let enabled = key != "transparency" || !lk.pixels;
-                        if ui.add_enabled_ui(enabled, |ui| icons::button(ui, icon, 20.0, on, tip)).inner.clicked() {
-                            let mut p = targets.clone();
-                            p["locks"] = json!({ key: !on });
-                            actions.push(("layer.setProps".into(), p));
+                    // Hovering a mode previews it on the canvas (#970).
+                    crate::blend_preview::hover(app, &ids, hovered.filter(|_| chosen.is_empty()));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let mut o = l.opacity * 100.0;
+                        let field = widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
+                        // On a narrow dock the (scrubby) label yields its room to the controls (#2309).
+                        let scrub = if show_opacity_label {
+                            scrub_pct_label(ui, opacity_label, &mut o, ui.available_width())
+                        } else {
+                            widgets::PopupFieldResponse::default()
+                        };
+                        if field.changed || scrub.changed {
+                            actions.push(pct_action(&targets, "opacity", o, scrub.drag.or(field.drag)));
                         }
-                    }
+                    });
                 });
-            }
-            if !t.pro {
-                let locked = l.locks.any();
-                if icons::button(ui, if locked { "lock" } else { "lock-open" }, 22.0, locked, tl!("Lock layer")).clicked() {
-                    actions.push(simple_lock_toggle(crate::doc_props_ui::is_background(&doc, l), l, &targets));
-                }
-            }
-            ui.add_enabled_ui(!bg, |ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let mut f = l.fill_opacity * 100.0;
-                    let field = widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
-                    let scrub = scrub_pct_label(ui, fill_label, &mut f, ui.available_width());
-                    if field.changed || scrub.changed {
-                        actions.push(pct_action(&targets, "fill", f, scrub.drag.or(field.drag)));
-                    }
-                })
             });
-        });
-        ui.add_space(2.0);
+            // Docks zero the item spacing: keep the Opacity and Fill fields apart (#155).
+            ui.add_space((theme::ROW_GAP - ui.spacing().item_spacing.y).max(0.0));
+            ui.horizontal(|ui| {
+                let lock_label = if t.pro { tl!("Lock:") } else { tl!("Lock") };
+                // Layer fill opacity (≠ Edit › Fill / path fill → Tô).
+                let lang = crate::i18n::current();
+                let fill_label = if t.pro { crate::i18n::tr_ctx(lang, "layers", "Fill:") } else { crate::i18n::tr_ctx(lang, "layers", "Fill") };
+                // In a narrow panel with long translated labels, drop the "Lock:" text (the icons keep
+                // their tooltips) rather than let the Fill label run over the lock icons.
+                let gap = ui.spacing().item_spacing.x;
+                let icons_w = if t.pro { 5.0 * 20.0 + gap } else { 22.0 + gap };
+                let fits = body_text_width(ui, lock_label) + icons_w + body_text_width(ui, fill_label) + LAYER_PCT_W + 2.0 * gap <= ui.available_width();
+                if fits {
+                    label(ui, lock_label);
+                }
+                if t.pro {
+                    // The lock icons touch, but only they: the Fill label keeps the same gap before its
+                    // field as Opacity's, so both stack in one right-aligned column (#2085).
+                    ui.scope(|ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        let lk = l.locks;
+                        for (key, icon, tip, on) in [
+                            ("transparency", "grid-3x3", tl!("Lock transparent pixels"), lk.transparency),
+                            ("pixels", "brush", tl!("Lock image pixels"), lk.pixels),
+                            ("position", "move", tl!("Lock position"), lk.position),
+                            ("artboard", "scan", tl!("Prevent auto-nesting in and out of Artboards and Frames"), lk.artboard),
+                            ("all", "lock", tl!("Lock all"), lk.all),
+                        ] {
+                            // Lock Image Pixels includes Lock Transparent Pixels, which waits for it (#4892).
+                            let enabled = key != "transparency" || !lk.pixels;
+                            if ui.add_enabled_ui(enabled, |ui| icons::button(ui, icon, 20.0, on, tip)).inner.clicked() {
+                                let mut p = targets.clone();
+                                p["locks"] = json!({ key: !on });
+                                actions.push(("layer.setProps".into(), p));
+                            }
+                        }
+                    });
+                }
+                if !t.pro {
+                    let locked = l.locks.any();
+                    if icons::button(ui, if locked { "lock" } else { "lock-open" }, 22.0, locked, tl!("Lock layer")).clicked() {
+                        actions.push(simple_lock_toggle(crate::doc_props_ui::is_background(&doc, l), l, &targets));
+                    }
+                }
+                ui.add_enabled_ui(!bg, |ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let mut f = l.fill_opacity * 100.0;
+                        let field = widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
+                        let scrub = scrub_pct_label(ui, fill_label, &mut f, ui.available_width());
+                        if field.changed || scrub.changed {
+                            actions.push(pct_action(&targets, "fill", f, scrub.drag.or(field.drag)));
+                        }
+                    })
+                });
+            });
+            ui.add_space(2.0);
         }
     } else if !t.pro {
         fork_inactive_header(ui); // fork
@@ -677,22 +677,22 @@ fn fork_header(
     let fill_label = crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill");
     let (o, f) = ui
         .add_enabled_ui(!bg, |ui| {
-        fork_pct_row(
-            ui,
-            |ui| {
-                let mut o = l.opacity * 100.0;
-                let room = (ui.available_width() - LAYER_PCT_W - ui.spacing().item_spacing.x).max(0.0);
-                let scrub = scrub_pct_label(ui, opacity_label, &mut o, room);
-                let field = widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
-                (field.changed || scrub.changed).then(|| pct_action(targets, "opacity", o, scrub.drag.or(field.drag)))
-            },
-            |ui| {
-                let mut f = l.fill_opacity * 100.0;
-                let field = widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
-                let scrub = scrub_pct_label(ui, fill_label, &mut f, ui.available_width());
-                (field.changed || scrub.changed).then(|| pct_action(targets, "fill", f, scrub.drag.or(field.drag)))
-            },
-        )
+            fork_pct_row(
+                ui,
+                |ui| {
+                    let mut o = l.opacity * 100.0;
+                    let room = (ui.available_width() - LAYER_PCT_W - ui.spacing().item_spacing.x).max(0.0);
+                    let scrub = scrub_pct_label(ui, opacity_label, &mut o, room);
+                    let field = widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
+                    (field.changed || scrub.changed).then(|| pct_action(targets, "opacity", o, scrub.drag.or(field.drag)))
+                },
+                |ui| {
+                    let mut f = l.fill_opacity * 100.0;
+                    let field = widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
+                    let scrub = scrub_pct_label(ui, fill_label, &mut f, ui.available_width());
+                    (field.changed || scrub.changed).then(|| pct_action(targets, "fill", f, scrub.drag.or(field.drag)))
+                },
+            )
         })
         .inner;
     actions.extend(o.into_iter().chain(f));

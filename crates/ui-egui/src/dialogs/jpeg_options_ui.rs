@@ -252,7 +252,8 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         crate::widgets::section_label(ui, tl!("Image Options"));
         ui.horizontal(|ui| {
             let quality_caption = ui.label(tl!("Quality"));
-            ui.add(egui::DragValue::new(&mut quality).range(0..=MAX_QUALITY).speed(0.1).custom_parser(crate::widgets::parse_num)).labelled_by(quality_caption.id);
+            ui.add(egui::DragValue::new(&mut quality).range(0..=MAX_QUALITY).speed(0.1).custom_parser(crate::widgets::parse_num))
+                .labelled_by(quality_caption.id);
             // Photoshop's presets: picking one sets the quality it starts at.
             let preset = craft_ui::ComboBox::from_id_salt("jpeg-quality-preset").selected_text(quality_label(quality)).show_ui(ui, |ui| {
                 for q in [3, 5, 8, 10] {

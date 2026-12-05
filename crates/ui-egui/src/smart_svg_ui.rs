@@ -157,8 +157,7 @@ pub(crate) fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> Op
 /// preferred editor is installed: the choice dialog stays open then.
 fn open_preferred(app: &mut PhotocraftApp) -> Option<Result<Value, String>> {
     let pending = app.smart_svg.pending.clone()?;
-    let order: &[Editor] =
-        if pending.target.extension == "svg" { &[Editor::VectorCraft] } else { &[Editor::Illustrator, Editor::VectorCraft] };
+    let order: &[Editor] = if pending.target.extension == "svg" { &[Editor::VectorCraft] } else { &[Editor::Illustrator, Editor::VectorCraft] };
     for editor in order {
         let mut choice = pending.clone();
         choice.editor = *editor;

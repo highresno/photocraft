@@ -1,8 +1,6 @@
 use super::layer_drag::{MaskDrag, fx_drop, layer_drag_and_drop, mask_drag_key, mask_drop, start_fx_drag, starts_mask_drag};
 use super::layers::simple_lock_toggle;
-use super::{
-    Color32, Layer, LayerContent, PhotocraftApp, Pos2, Rect, Sense, Stroke, StrokeKind, Tokens, Value, icons, json, pos2, theme, vec2,
-};
+use super::{Color32, Layer, LayerContent, PhotocraftApp, Pos2, Rect, Sense, Stroke, StrokeKind, Tokens, Value, icons, json, pos2, theme, vec2};
 
 /// How a Layers panel row is selected: in the (multi-)selection, the primary/active layer, and
 /// whether several layers are selected.
@@ -262,7 +260,11 @@ pub(super) fn layer_row(
         x += ts + 6.0;
     }
     // With thumbnails disabled the labels and disclosure controls remain interactive.
-    let masks = if ts > 0.0 { crate::mask_thumbs_ui::paint(app, ctx, ui, &painter, doc, l, &mut x, thumb.center().y, thumb.height(), actions) } else { Default::default() };
+    let masks = if ts > 0.0 {
+        crate::mask_thumbs_ui::paint(app, ctx, ui, &painter, doc, l, &mut x, thumb.center().y, thumb.height(), actions)
+    } else {
+        Default::default()
+    };
     // fork: a hidden layer's thumbnails are greyed out, like its name.
     if !l.visible && ts > 0.0 {
         let veil = t.dock.gamma_multiply(0.65);
@@ -466,7 +468,6 @@ fn edge_to_edge_geometry(size: crate::state::LayerThumbnailSize, base: f32, row_
     let row_h = if size == crate::state::LayerThumbnailSize::Small { 28.0 } else { row_h };
     (row_h - 1.0, row_h)
 }
-
 
 /// fork: the selected row's accent outline, drawn after the thumbnails that reach its edges.
 fn paint_selected_outline(painter: &egui::Painter, t: &Tokens, rect: Rect, selected: bool) {

@@ -1799,7 +1799,9 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
         ui.ctx().set_cursor_icon(egui::CursorIcon::None);
         crate::type_path_placement::draw_cursor(ctx, p, grab);
     // fork: Live Corners widgets on paths too (UPSTREAM.md › Live corners on paths).
-    } else if let Some(p) = response.hover_pos().filter(|p| crate::corner_radius::hovers(app, xf.to_doc(*p)) || crate::hr_live_corners::hovers(app, xf.to_doc(*p))) {
+    } else if let Some(p) =
+        response.hover_pos().filter(|p| crate::corner_radius::hovers(app, xf.to_doc(*p)) || crate::hr_live_corners::hovers(app, xf.to_doc(*p)))
+    {
         // Over a live rectangle's corner widget (or dragging one): the arrow with a rounded
         // corner badge, as Photoshop's corner radius cursor.
         ui.ctx().set_cursor_icon(egui::CursorIcon::Default);
@@ -1831,7 +1833,9 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
         // fork: the tool's icon as its pointer (UPSTREAM.md › Tool icon cursors).
         let c = hr_tool_icon(app, input.painter, tool, p, c);
         ui.ctx().set_cursor_icon(c);
-    } else if let Some((p, c)) = response.hover_pos().filter(|_| tool == Tool::Artboard).and_then(|p| Some((p, crate::artboard_tool::cursor(app, xf, xf.to_doc(p))?))) {
+    } else if let Some((p, c)) =
+        response.hover_pos().filter(|_| tool == Tool::Artboard).and_then(|p| Some((p, crate::artboard_tool::cursor(app, xf, xf.to_doc(p))?)))
+    {
         // fork: the tool's icon as its pointer (UPSTREAM.md › Tool icon cursors).
         let c = hr_tool_icon(app, input.painter, tool, p, c);
         ui.ctx().set_cursor_icon(c);

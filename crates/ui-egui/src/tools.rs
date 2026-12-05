@@ -24,17 +24,17 @@ pub mod eraser_ui;
 pub mod eyedropper_ui;
 pub mod frame_tool;
 pub mod gradient_ui;
-pub mod hr_brush_popup;
 pub(crate) mod hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path tools
+pub mod hr_brush_popup;
 pub(crate) mod hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
+pub(crate) mod hr_move_select; // fork: UPSTREAM.md › Move tool transform box
 pub(crate) mod hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) mod hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
 pub(crate) mod hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) mod hr_vector_mask_view; // fork: UPSTREAM.md › Vector-style path tools
-pub(crate) mod hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
 pub mod lasso_ui;
 pub mod magnetic_lasso_ui;
 pub mod move_box;
-pub(crate) mod hr_move_select; // fork: UPSTREAM.md › Move tool transform box
 pub mod move_distance;
 pub mod move_hover;
 pub mod move_lock;

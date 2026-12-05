@@ -15,9 +15,7 @@ pub(crate) fn double_click(app: &mut PhotocraftApp, d: [f64; 2]) -> bool {
         return false;
     }
     let probe = |app: &mut PhotocraftApp, target: &str| {
-        app.run("layer.pickAt", json!({"x": d[0], "y": d[1], "target": target, "select": false, "moveAutoSelect": true}))
-            .ok()
-            .and_then(|v| v["layer"].as_u64())
+        app.run("layer.pickAt", json!({"x": d[0], "y": d[1], "target": target, "select": false, "moveAutoSelect": true})).ok().and_then(|v| v["layer"].as_u64())
     };
     let (Some(layer), Some(group)) = (probe(app, "layer"), probe(app, "group")) else { return false };
     if layer == group {
