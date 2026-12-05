@@ -1,5 +1,5 @@
 //! fork: the Layers panel's Finder (UPSTREAM.md › Finder Layers panel). A search field and type
-//! chips (All, Pixel, Vector, Type, Adjust, Smart) above the list, a count with Expand all and
+//! chips (All, PIX, VEC, TXT, ADJ, SMO, FIL) above the list, a count with Expand all and
 //! Collapse all, one row layout at every thumbnail size with each row's kind on its right in its
 //! kind's colour, and the matched part of a name highlighted. While searching or filtering, a row shows when it
 //! matches or holds a match, with every group open. The criteria live in `LayersPanelOptions`
@@ -13,7 +13,8 @@ use crate::PhotocraftApp;
 use crate::theme::Tokens;
 
 /// The type chips: (kind id, label). "" is All.
-pub(crate) const KINDS: [(&str, &str); 6] = [("", "All"), ("pixel", "Pixel"), ("vector", "Vector"), ("type", "Type"), ("adjust", "Adjust"), ("smart", "Smart")];
+pub(crate) const KINDS: [(&str, &str); 7] =
+    [("", "All"), ("pixel", "PIX"), ("vector", "VEC"), ("type", "TXT"), ("adjust", "ADJ"), ("smart", "SMO"), ("fill", "FIL")];
 
 /// Where a Finder row's slot (group triangle or clip arrow) starts, from the row's left edge.
 pub(crate) const SLOT_X: f32 = 32.0;
@@ -36,7 +37,7 @@ pub(crate) fn kind_of(l: &Layer) -> &'static str {
     match &l.content {
         LayerContent::Raster(_) => "pixel",
         LayerContent::Fill(Fill::Solid(_)) if l.vector_mask.is_some() => "vector",
-        LayerContent::Fill(_) => "pixel",
+        LayerContent::Fill(_) => "fill",
         LayerContent::Shape(_) => "vector",
         LayerContent::Group(_) if photocraft_engine::hr_vector_layer::is_vector_layer(l) => "vector",
         LayerContent::Group(_) => "group",
@@ -47,30 +48,35 @@ pub(crate) fn kind_of(l: &Layer) -> &'static str {
     }
 }
 
-/// The short kind label on the row's right, and its colour: one colour per kind of layer, so
-/// pixels, vectors, type, adjustments and smart objects tell apart at a glance.
+/// The colour of a kind (an id from [`kind_of`]), so pixels, vectors, type, adjustments, smart
+/// objects and fills tell apart at a glance, in the rows and on the chips.
+pub(crate) fn kind_color(kind: &str, t: &Tokens) -> Color32 {
+    match kind {
+        "pixel" => Color32::from_rgb(0x6C, 0xB8, 0xF0),
+        "vector" => Color32::from_rgb(0xF7, 0x97, 0x4A),
+        "type" => Color32::from_rgb(0x45, 0xD4, 0x8A),
+        "adjust" => Color32::from_rgb(0xF2, 0xC9, 0x4B),
+        "smart" => Color32::from_rgb(0xC0, 0x8C, 0xFF),
+        "fill" => Color32::from_rgb(0x3F, 0xD0, 0xC9),
+        _ => t.text_faint,
+    }
+}
+
+/// The three-letter kind on the row's right, and its colour. A clip shows by its arrow, not here.
 fn kind_label_text(l: &Layer, t: &Tokens) -> (String, Color32) {
-    const PIXEL: Color32 = Color32::from_rgb(0x6C, 0xB8, 0xF0);
-    const VECTOR: Color32 = Color32::from_rgb(0xF7, 0x97, 0x4A);
-    const TYPE: Color32 = Color32::from_rgb(0x45, 0xD4, 0x8A);
-    const ADJUST: Color32 = Color32::from_rgb(0xF2, 0xC9, 0x4B);
-    const SMART: Color32 = Color32::from_rgb(0xC0, 0x8C, 0xFF);
-    const FILL: Color32 = Color32::from_rgb(0x3F, 0xD0, 0xC9);
-    let (kind, color) = match &l.content {
-        LayerContent::Raster(_) => (tl!("Pixel"), PIXEL),
-        LayerContent::Fill(Fill::Solid(_)) if l.vector_mask.is_some() => (tl!("Vector"), VECTOR),
-        LayerContent::Fill(_) => (tl!("Fill"), FILL),
-        LayerContent::Shape(_) => (tl!("Vector"), VECTOR),
-        LayerContent::Group(_) if photocraft_engine::hr_vector_layer::is_vector_layer(l) => (tl!("Vector layer"), VECTOR),
-        LayerContent::Group(_) if l.frame.is_some() => (tl!("Frame"), t.text_faint),
-        LayerContent::Group(_) if l.artboard().is_some() => (tl!("Artboard"), t.text_faint),
-        LayerContent::Group(_) => (tl!("Group"), t.text_faint),
-        LayerContent::Text(_) => (tl!("Type"), TYPE),
-        LayerContent::Adjustment(_) => (tl!("Adjustment"), ADJUST),
-        LayerContent::Smart(sm) if photocraft_engine::fx_layer_cmds::is_effect(sm) => (tl!("Effects"), ADJUST),
-        LayerContent::Smart(_) => (tl!("Smart Object"), SMART),
+    let kind = kind_of(l);
+    let text = match kind {
+        "pixel" => "PIX",
+        "vector" => "VEC",
+        "type" => "TXT",
+        "adjust" => "ADJ",
+        "smart" => "SMO",
+        "fill" => "FIL",
+        _ if l.frame.is_some() => "FRM",
+        _ if l.artboard().is_some() => "ART",
+        _ => "GRP",
     };
-    (if l.clipped { format!("{kind} · {}", tl!("clipped")) } else { kind.to_string() }, color)
+    (text.to_string(), kind_color(kind, t))
 }
 
 /// Whether the panel is searching or filtering by type.
@@ -111,7 +117,7 @@ pub(crate) fn kind_label(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: R
         return right;
     }
     let (text, kind_color) = kind_label_text(l, t);
-    let galley = painter.layout_no_wrap(text, egui::FontId::proportional(11.0), kind_color);
+    let galley = painter.layout_no_wrap(text, crate::theme::medium(11.0), kind_color);
     let w = galley.size().x;
     if right - w - 8.0 - name_left < 70.0 {
         return right;
@@ -147,14 +153,21 @@ pub(crate) fn paint_match(painter: &egui::Painter, name: &str, font: egui::FontI
     painter.rect_filled(r, 2.0, Color32::from_rgba_unmultiplied(242, 184, 75, 80));
 }
 
-/// One chip; returns whether it was clicked.
-fn chip(ui: &mut egui::Ui, t: &Tokens, label: &str, on: bool) -> bool {
-    let font = egui::FontId::proportional(12.0);
-    let color = if on { Color32::WHITE } else { t.text_dim };
-    let galley = ui.painter().layout_no_wrap(label.to_string(), font, color);
-    let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 18.0, 22.0), Sense::click());
+/// One chip in its kind's colour (`kind` "" is All, in the accent); returns whether it was clicked.
+fn chip(ui: &mut egui::Ui, t: &Tokens, kind: &str, label: &str, on: bool) -> bool {
+    let own = if kind.is_empty() { t.text_dim } else { kind_color(kind, t) };
+    let fill_on = if kind.is_empty() { t.accent } else { own };
+    let color = if !on {
+        own
+    } else if kind.is_empty() {
+        Color32::WHITE
+    } else {
+        Color32::from_rgb(0x1B, 0x1B, 0x1F)
+    };
+    let galley = ui.painter().layout_no_wrap(label.to_string(), crate::theme::medium(11.5), color);
+    let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 16.0, 22.0), Sense::click());
     let fill = if on {
-        t.accent
+        fill_on
     } else if resp.hovered() {
         t.hover
     } else {
@@ -228,7 +241,7 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
         for (k, label) in KINDS {
             let on = app.ui.layers_panel_options.hr_find_kind == k;
-            if chip(ui, &t, tl!(label), on) {
+            if chip(ui, &t, k, label, on) {
                 app.ui.layers_panel_options.hr_find_kind = k.to_string();
             }
         }
@@ -261,8 +274,6 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
         });
     });
     ui.add_space(4.0);
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter().rect_filled(r, 0.0, t.separator);
 }
 
 /// One-time switch to compact (Small) rows, which the Finder layout is designed around. Later

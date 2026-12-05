@@ -128,6 +128,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         app.reorder_preview = None;
     }
     super::hr_layers_finder::migrate(app); // fork: UPSTREAM.md › Finder Layers panel
+    super::hr_layers_finder::bar(app, ui, &doc); // fork: search, type chips and count, above blend/Opacity/Fill
     // Every theme draws the filter row: Filter Options › Show is in every theme's panel menu.
     if app.ui.layers_panel_options.show_filters {
         crate::layer_filter_ui::bar(app, ui);
@@ -259,7 +260,6 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // fork: only the active artboard's layers, under a line naming it (UPSTREAM.md › Artboards panel).
     let rows = super::hr_artboards::scope_rows(app, ui.ctx(), rows);
     super::hr_artboards::layers_header(app, ui);
-    super::hr_layers_finder::bar(app, ui, &doc); // fork: search, type chips and count over the list
     let ctx = ui.ctx().clone();
     let footer = widgets::footer_height(ui) + ui.spacing().item_spacing.y;
     let fill = ui.available_height() > footer + 60.0;
@@ -656,21 +656,6 @@ pub(super) fn channels(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     crate::channels_panel::show(app, ui);
 }
 
-/// fork: the header's Opacity and Fill row: Opacity on the left half, Fill right-aligned on the
-/// right half. Each closure draws one scrubby label and field and returns their responses.
-fn fork_pct_row<A, B>(ui: &mut egui::Ui, opacity: impl FnOnce(&mut egui::Ui) -> A, fill: impl FnOnce(&mut egui::Ui) -> B) -> (A, B) {
-    ui.horizontal(|ui| {
-        let half = (ui.available_width() / 2.0).max(0.0);
-        let h = ui.spacing().interact_size.y;
-        let a = ui.allocate_ui_with_layout(vec2(half, h), egui::Layout::left_to_right(egui::Align::Center), opacity).inner;
-        let b = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), fill).inner;
-        (a, b)
-    })
-    .inner
-}
-
-/// fork: Studio-theme header for the active layer: blend mode across the panel, then Opacity and
-/// Fill on one line. Same commands and targets as upstream's rows.
 fn fork_header(
     app: &mut PhotocraftApp,
     ui: &mut egui::Ui,
@@ -678,77 +663,69 @@ fn fork_header(
     (bg, all_groups): (bool, bool),
     actions: &mut Vec<(String, Value)>,
 ) {
-    ui.add_enabled_ui(!bg, |ui| {
-        let mut m = l.blend;
-        let width = ui.available_width();
-        let (chosen, hovered) =
-            widgets::dropdown_wheel_grouped(ui, "blend", tl!("Blend Mode"), &mut m, &blend_options(all_groups, l.blend), width, |m| starts_blend_group(*m));
-        for m in &chosen {
-            let mut p = targets.clone();
-            p["blend"] = json!(m.label());
-            actions.push(("layer.setProps".into(), p));
-        }
-        crate::blend_preview::hover(app, ids, hovered.filter(|_| chosen.is_empty()));
-    });
-    ui.add_space((theme::ROW_GAP - ui.spacing().item_spacing.y).max(0.0));
-    let opacity_label = tl!("Opacity");
-    let fill_label = crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill");
     // fork: the All Artboards button at the row's end (UPSTREAM.md › Artboards panel).
     let all_w = super::hr_artboards::all_button_width(app);
-    let (o, f) = hr_with_all_button(app, ui, all_w, |ui| {
-        ui.add_enabled_ui(!bg, |ui| {
-            fork_pct_row(
-                ui,
-                |ui| {
-                    let mut o = l.opacity * 100.0;
-                    let room = (ui.available_width() - LAYER_PCT_W - ui.spacing().item_spacing.x).max(0.0);
-                    let scrub = scrub_pct_label(ui, opacity_label, &mut o, room);
-                    let field = widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
-                    (field.changed || scrub.changed).then(|| pct_action(targets, "opacity", o, scrub.drag.or(field.drag)))
-                },
-                |ui| {
-                    let mut f = l.fill_opacity * 100.0;
-                    let field = widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
-                    let scrub = scrub_pct_label(ui, fill_label, &mut f, ui.available_width());
-                    (field.changed || scrub.changed).then(|| pct_action(targets, "fill", f, scrub.drag.or(field.drag)))
-                },
-            )
-        })
-        .inner
+    let hovered = hr_with_all_button(app, ui, all_w, |ui| {
+        fork_one_row(ui, !bg, (l.blend, all_groups), (l.opacity * 100.0, l.fill_opacity * 100.0), Some(targets), actions)
     });
-    actions.extend(o.into_iter().chain(f));
+    crate::blend_preview::hover(app, ids, hovered);
+    ui.add_space(2.0);
+}
+fn fork_inactive_header(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    let all_w = super::hr_artboards::all_button_width(app); // fork: UPSTREAM.md › Artboards panel
+    hr_with_all_button(app, ui, all_w, |ui| fork_one_row(ui, false, (BlendMode::Normal, false), (100.0, 100.0), None, &mut Vec::new()));
     ui.add_space(2.0);
 }
 
-/// fork: the same two rows greyed out at Normal and 100% with no layer selected.
-fn fork_inactive_header(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
-    ui.add_enabled_ui(false, |ui| {
-        let mut m = BlendMode::Normal;
-        let options = blend_options(false, m);
-        let width = ui.available_width();
-        widgets::dropdown_wheel_grouped(ui, "blend", tl!("Blend Mode"), &mut m, &options, width, |m| starts_blend_group(*m));
-    });
-    ui.add_space((theme::ROW_GAP - ui.spacing().item_spacing.y).max(0.0));
+/// fork: blend mode, Opacity and Fill on one line (UPSTREAM.md › Finder Layers panel). The labels
+/// give way first on a narrow panel. Queues the changes for `targets` and returns the blend mode
+/// hovered in the open menu, for the canvas preview.
+fn fork_one_row(
+    ui: &mut egui::Ui,
+    enabled: bool,
+    (mode, groups): (BlendMode, bool),
+    (opacity, fill): (f32, f32),
+    targets: Option<&Value>,
+    actions: &mut Vec<(String, Value)>,
+) -> Option<BlendMode> {
     let opacity_label = tl!("Opacity");
     let fill_label = crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill");
-    let all_w = super::hr_artboards::all_button_width(app); // fork: UPSTREAM.md › Artboards panel
-    hr_with_all_button(app, ui, all_w, |ui| ui.add_enabled_ui(false, |ui| {
-        fork_pct_row(
-            ui,
-            |ui| {
-                let mut o = 100.0;
-                let room = (ui.available_width() - LAYER_PCT_W - ui.spacing().item_spacing.x).max(0.0);
-                scrub_pct_label(ui, opacity_label, &mut o, room);
-                widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
-            },
-            |ui| {
-                let mut f = 100.0;
-                widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
-                scrub_pct_label(ui, fill_label, &mut f, ui.available_width());
-            },
-        );
-    }));
-    ui.add_space(2.0);
+    ui.add_enabled_ui(enabled, |ui| {
+        ui.horizontal(|ui| {
+            let gap = ui.spacing().item_spacing.x;
+            let (ow, fw) = (body_text_width(ui, opacity_label), body_text_width(ui, fill_label));
+            let fixed = 2.0 * LAYER_PCT_W + 4.0 * gap + 8.0;
+            let avail = ui.available_width();
+            let show_labels = avail - fixed - ow - fw >= 90.0;
+            let blend_w = (avail - fixed - if show_labels { ow + fw } else { 0.0 }).max(56.0);
+            let mut m = mode;
+            let (chosen, hovered) =
+                widgets::dropdown_wheel_grouped(ui, "blend", tl!("Blend Mode"), &mut m, &blend_options(groups, mode), blend_w, |m| starts_blend_group(*m));
+            ui.add_space(8.0);
+            let mut o = opacity;
+            let so = if show_labels { scrub_pct_label(ui, opacity_label, &mut o, ow + 2.0) } else { widgets::PopupFieldResponse::default() };
+            let fo = widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
+            let mut f = fill;
+            let sf = if show_labels { scrub_pct_label(ui, fill_label, &mut f, fw + 2.0) } else { widgets::PopupFieldResponse::default() };
+            let ff = widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
+            if let Some(tg) = targets {
+                for c in &chosen {
+                    let mut p = tg.clone();
+                    p["blend"] = json!(c.label());
+                    actions.push(("layer.setProps".into(), p));
+                }
+                if fo.changed || so.changed {
+                    actions.push(pct_action(tg, "opacity", o, so.drag.or(fo.drag)));
+                }
+                if ff.changed || sf.changed {
+                    actions.push(pct_action(tg, "fill", f, sf.drag.or(ff.drag)));
+                }
+            }
+            hovered.filter(|_| chosen.is_empty())
+        })
+        .inner
+    })
+    .inner
 }
 
 /// fork: draw `row` in all but the last `all_w` points of a line, and the All Artboards button

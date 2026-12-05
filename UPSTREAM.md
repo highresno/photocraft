@@ -64,17 +64,17 @@ the same commit. Format:
 ```
 
 ### Finder Layers panel (since 2026-12-05)
-- What: right above the layer list (under blend mode, Opacity and Fill) the Layers panel has a
-  Finder: a "Find a layer" search field (Esc or the x clears it), type chips All / Pixel / Vector /
-  Type / Adjust / Smart, and a line with the count ("12 layers", "3 of 12 layers" while finding)
-  plus Expand all / Collapse all. While searching or filtering, a row shows when it matches or
+- What: the Layers panel opens with a Finder: a "Find a layer" search field (Esc or the x clears
+  it), type chips All / PIX / VEC / TXT / ADJ / SMO / FIL in their kinds' colours, and a line with
+  the count ("12 layers", "3 of 12 layers" while finding) plus Expand all / Collapse all; under
+  that blend mode, Opacity and Fill share one line (labels give way on a narrow panel), then the
+  list. While searching or filtering, a row shows when it matches or
   holds a match, with every group open, and the matched part of each name is highlighted. Rows
   use one Finder layout at every thumbnail size (Small 34 pt, Medium 44, Large 58, None without
   thumbnails; Small is switched on once): no dividers, eye, a slot for the group triangle or the
   clip arrow, faint nesting lines, a square thumbnail with a checkerboard (empty layers too), the
-  name, the kind on the right in its kind's colour (Pixel blue, Vector orange, Type green,
-  Adjustment/Effects yellow, Smart Object violet, Fill teal, groups grey; "· clipped" when
-  clipped), the lock; the selected row is tinted, without an outline. No colour bar; a colour
+  name, the kind on the right as three letters in its kind's colour (PIX blue, VEC orange, TXT
+  green, ADJ yellow (adjustments and effect layers), SMO violet, FIL teal, GRP/FRM/ART grey), the lock; the selected row is tinted, without an outline. No colour bar; a colour
   label no longer fills the eye cell in these rows. Clipped layers stay in line: only the arrow
   shows the clip. State: `layersPanelOptions.hrFindText` (not saved), `hrFindKind`,
   `hrFinderMigrated`.
