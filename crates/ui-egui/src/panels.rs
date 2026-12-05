@@ -33,6 +33,7 @@ mod dock;
 pub mod histogram_panel;
 mod history;
 pub mod history_menu_ui;
+pub(crate) mod hr_tool_group_menu; // fork: UPSTREAM.md › Toolbar shows each group's standard icon
 pub(crate) mod hr_layout_switcher; // fork: UPSTREAM.md › Title bar: layout menu and update button
 pub(crate) mod info;
 mod layer_drag;

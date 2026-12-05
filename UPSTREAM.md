@@ -986,6 +986,19 @@ the same commit. Format:
 - On sync: if upstream changes how `file.new` builds the Background or adds params to it, keep
   the fill branch before `Document::with_background` and the param in `validate_new_params`.
 
+### Toolbar shows each group's standard icon (since 2026-12-05)
+- What: a toolbar slot always shows its group's standard (first) icon, highlighted while any tool
+  of the group is active; picking a variant (Healing Brush, Pencil...) no longer swaps the icon.
+  A click still selects the group's last-used tool (tooltip names it). The options bar's tool
+  icon at the top shows the actual active tool and gets a chevron; clicking the icon or chevron
+  opens a menu of the other (visible) tools in that group to switch between.
+- Why: Magnus found it confusing that the toolbar showed a variant instead of the usual icon.
+- Files: `crates/ui-egui/src/panels/hr_tool_group_menu.rs` (new), `// fork:` lines in
+  `panels/toolbar.rs` (slot icon), `panels/options_bar.rs` (replaces upstream's Pro-only painted
+  chevron), `panels.rs` (mod).
+- On sync: if upstream reworks the slot button or the options bar tool icon, keep `shown`
+  (first tool of the slot) for the slot icon and the `chevron_and_menu` call after the tool icon.
+
 ## Log
 
 Newest first.

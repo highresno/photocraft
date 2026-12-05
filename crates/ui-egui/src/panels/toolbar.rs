@@ -262,7 +262,9 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                                     Some(sc) => format!("{}  ({})", tl!(tool.label()), crate::shortcuts::pretty(&sc)),
                                     None => tl!(tool.label()).to_string(),
                                 };
-                                let resp = icons::tool_button_tip(ui, icons::tool_icon(tool), bx, toolbar_icon_size(bx, t.pro), sel, &tip, tool_tips); // fork: UPSTREAM.md › Even toolbar icons
+                                // fork: the slot always shows its group's standard icon; the options bar's tool icon names the active one (UPSTREAM.md › Toolbar shows each group's standard icon).
+                                let shown = slot.first().copied().unwrap_or(tool);
+                                let resp = icons::tool_button_tip(ui, icons::tool_icon(shown), bx, toolbar_icon_size(bx, t.pro), sel, &tip, tool_tips); // fork: UPSTREAM.md › Even toolbar icons
                                 if slot.len() > 1 {
                                     paint_toolbar_flyout_indicator(ui, &t, &resp, side);
                                 }

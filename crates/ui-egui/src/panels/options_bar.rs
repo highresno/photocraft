@@ -2,7 +2,7 @@ use super::brush_controls::{
     brush_preset_chip, mixer_combination_dropdown, mixer_load_swatch, paint_mode_dropdown, smoothing_field, smoothing_options, tool_mode_dropdown,
 };
 use super::properties::{select_and_mask_button, selection_mode_buttons};
-use super::{BlendMode, Color32, PhotocraftApp, RichText, Sense, Tokens, Tool, Value, icons, json, starts_blend_group, vec2, widgets};
+use super::{BlendMode, Color32, PhotocraftApp, RichText, Sense, Tokens, Tool, Value, icons, json, starts_blend_group, widgets};
 use photocraft_paint::BrushSettings;
 
 /// The "Fill options" modal's open flag (temporary UI data, per context).
@@ -122,10 +122,8 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         {
                             app.ui.status = e;
                         }
-                        if t.pro {
-                            let (r, _) = ui.allocate_exact_size(vec2(10.0, 20.0), Sense::hover());
-                            icons::paint(ui, r, "chevron-down", 10.0, t.text_faint);
-                        }
+                        // fork: a chevron and menu of the active tool's group (UPSTREAM.md › Toolbar shows each group's standard icon).
+                        super::hr_tool_group_menu::chevron_and_menu(app, ui, &tool_icon, !warping);
                         widgets::vline(ui, 22.0);
                         // fork: a Move tool box drag keeps the Move bar (UPSTREAM.md › Move tool transform box).
                         if app.ui.transform.is_some() && !crate::transform_tool::hr_move_live::live(app) {
