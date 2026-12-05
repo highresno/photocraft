@@ -539,8 +539,8 @@ impl Default for ToolOptions {
             arrow_concavity: 0.0,
             curve_fit: default_curve_fit(),
             pen_auto_add_delete: true,
-            pen_rubber_band: true,        // fork: on, as in Vector (UPSTREAM.md › Vector-style path tools)
-            hr_pen_path_migrated: true,   // fork
+            pen_rubber_band: true,      // fork: on, as in Vector (UPSTREAM.md › Vector-style path tools)
+            hr_pen_path_migrated: true, // fork
             hr_pen_vector_migrated: true, // fork
             hr_vector_toolbar: false,
             hr_pixel_tool: None,

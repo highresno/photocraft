@@ -718,24 +718,22 @@ fn fork_inactive_header(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let opacity_label = tl!("Opacity");
     let fill_label = crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill");
     let all_w = super::hr_artboards::all_button_width(app); // fork: UPSTREAM.md › Artboards panel
-    hr_with_all_button(app, ui, all_w, |ui| {
-        ui.add_enabled_ui(false, |ui| {
-            fork_pct_row(
-                ui,
-                |ui| {
-                    let mut o = 100.0;
-                    let room = (ui.available_width() - LAYER_PCT_W - ui.spacing().item_spacing.x).max(0.0);
-                    scrub_pct_label(ui, opacity_label, &mut o, room);
-                    widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
-                },
-                |ui| {
-                    let mut f = 100.0;
-                    widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
-                    scrub_pct_label(ui, fill_label, &mut f, ui.available_width());
-                },
-            );
-        })
-    });
+    hr_with_all_button(app, ui, all_w, |ui| ui.add_enabled_ui(false, |ui| {
+        fork_pct_row(
+            ui,
+            |ui| {
+                let mut o = 100.0;
+                let room = (ui.available_width() - LAYER_PCT_W - ui.spacing().item_spacing.x).max(0.0);
+                scrub_pct_label(ui, opacity_label, &mut o, room);
+                widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
+            },
+            |ui| {
+                let mut f = 100.0;
+                widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
+                scrub_pct_label(ui, fill_label, &mut f, ui.available_width());
+            },
+        );
+    }));
     ui.add_space(2.0);
 }
 

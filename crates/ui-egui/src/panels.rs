@@ -33,11 +33,11 @@ mod dock;
 pub mod histogram_panel;
 mod history;
 pub mod history_menu_ui;
-pub(crate) mod hr_artboards; // fork: UPSTREAM.md › Artboards panel
-pub(crate) mod hr_layout_switcher; // fork: UPSTREAM.md › Title bar: layout menu and update button
-pub(crate) mod hr_tool_group_menu; // fork: UPSTREAM.md › Toolbar shows each group's standard icon
 pub(crate) mod hr_vector_panels; // fork: UPSTREAM.md › Merge Shapes panel
+pub(crate) mod hr_artboards; // fork: UPSTREAM.md › Artboards panel
 pub(crate) mod hr_vector_toolbar; // fork: UPSTREAM.md › Pixel / Vector toolbar switch
+pub(crate) mod hr_tool_group_menu; // fork: UPSTREAM.md › Toolbar shows each group's standard icon
+pub(crate) mod hr_layout_switcher; // fork: UPSTREAM.md › Title bar: layout menu and update button
 pub(crate) mod info;
 mod layer_drag;
 pub mod layer_filter_ui;

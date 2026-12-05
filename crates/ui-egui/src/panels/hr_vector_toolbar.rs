@@ -19,12 +19,7 @@ pub(crate) const VECTOR_SECTIONS: &[&[&[Tool]]] = &[
         &[Tool::FreeformPen],
         &[Tool::Type, Tool::VerticalType],
     ],
-    &[
-        &[Tool::Rectangle, Tool::EllipseShape, Tool::Triangle, Tool::Polygon, Tool::Star, Tool::CustomShape],
-        &[Tool::Line],
-        &[Tool::ShapeBuilder],
-        &[Tool::Scissors],
-    ],
+    &[&[Tool::Rectangle, Tool::EllipseShape, Tool::Triangle, Tool::Polygon, Tool::Star, Tool::CustomShape], &[Tool::Line], &[Tool::ShapeBuilder], &[Tool::Scissors]],
     &[&[Tool::Eyedropper, Tool::SwatchPicker, Tool::Ruler]],
     &[&[Tool::Artboard, Tool::Slice, Tool::SliceSelect], &[Tool::Hand, Tool::RotateView], &[Tool::Zoom]],
 ];

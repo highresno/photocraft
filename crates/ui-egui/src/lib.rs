@@ -29,6 +29,7 @@ macro_rules! tl {
     };
 }
 mod brush_mode_menu;
+pub(crate) mod hr_vector_names; // fork: UPSTREAM.md › Shape is called Vector
 pub mod canvas;
 pub mod control;
 pub mod dialogs;
@@ -40,7 +41,6 @@ pub mod frame_stages;
 pub mod gpu_memo;
 pub mod gpu_status;
 pub mod home_recent_ui;
-pub(crate) mod hr_vector_names; // fork: UPSTREAM.md › Shape is called Vector
 pub mod i18n;
 mod icon_data;
 mod icon_huge; // fork: UPSTREAM.md › Hugeicons
@@ -317,11 +317,11 @@ pub(crate) use tools::hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path
 pub use tools::hr_brush_popup; // fork: brush popup additions (UPSTREAM.md).
 pub(crate) use tools::hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
 pub(crate) use tools::hr_scissors; // fork: UPSTREAM.md › Scissors tool
-mod hr_vector_copy;
-mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export // fork: UPSTREAM.md › Copy vector art
+mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export
+mod hr_vector_copy; // fork: UPSTREAM.md › Copy vector art
+pub(crate) use tools::hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
 pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
-pub(crate) use tools::hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
 pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_mask_view; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_paint; // fork: UPSTREAM.md › Pixel tools on vectors
