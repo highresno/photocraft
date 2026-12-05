@@ -31,6 +31,7 @@ pub(crate) mod hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub mod lasso_ui;
 pub mod magnetic_lasso_ui;
 pub mod move_box;
+pub(crate) mod hr_move_select; // fork: UPSTREAM.md › Move tool transform box
 pub mod move_distance;
 pub mod move_hover;
 pub mod move_lock;

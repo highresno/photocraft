@@ -1552,7 +1552,10 @@ fn handle_canvas_tool_clicks(
             && let Some(p) = response.interact_pointer_pos()
         {
             let d = xf.to_doc(p);
-            crate::type_tool::edit_at(app, d[0], d[1]);
+            // fork: inside a group, a double-click selects the layer itself, as in Vector (UPSTREAM.md).
+            if !crate::tools::hr_move_select::double_click(app, d) {
+                crate::type_tool::edit_at(app, d[0], d[1]);
+            }
         }
     }
 

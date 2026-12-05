@@ -57,18 +57,9 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent) -> bool {
             app.layer_box = None;
             let (w, h) = (b.end[0] - b.start[0], b.end[1] - b.start[1]);
             if w == 0.0 && h == 0.0 && !b.add {
-                // A click on the pasteboard clears the layer target; a drag from there still
-                // uses the marquee, and a click on transparent pixels inside the canvas does not.
-                if let Some(st) = app.session.active() {
-                    let rect = st.doc.bounds();
-                    let outside = b.start[0] < f64::from(rect.x0)
-                        || b.start[1] < f64::from(rect.y0)
-                        || b.start[0] >= f64::from(rect.x1)
-                        || b.start[1] >= f64::from(rect.y1);
-                    if outside {
-                        let _ = app.run("select.deselectLayers", json!({}));
-                    }
-                }
+                // fork: a click on any empty spot clears the layer target, on the canvas too, as in
+                // Vector (UPSTREAM.md › Move tool transform box); upstream only did it on the pasteboard.
+                let _ = app.run("select.deselectLayers", json!({}));
             }
             if w == 0.0 || h == 0.0 {
                 return true;
@@ -137,8 +128,9 @@ mod tests {
         assert_eq!(sel, ids);
     }
 
-    /// #4923: clicking the pasteboard, but not empty canvas pixels, clears layer targets.
-    /// A Shift-click preserves the selection, and a pasteboard drag remains a marquee.
+    /// #4923: clicking the pasteboard clears layer targets; fork: so does a click on empty canvas
+    /// pixels, as in Vector. A Shift-click preserves the selection, and a pasteboard drag remains
+    /// a marquee.
     #[test]
     fn pasteboard_click_deselects_layers_without_affecting_empty_canvas_clicks() {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
@@ -152,14 +144,16 @@ mod tests {
             tool_event(app, ToolEvent::Down { x: p[0], y: p[1], pressure: 1.0 }, mods);
             tool_event(app, ToolEvent::Up { x: p[0], y: p[1] }, mods);
         };
-        click(&mut app, [30.0, 30.0], egui::Modifiers::NONE);
-        assert_eq!(app.session.active().unwrap().selected_layers(), vec![layer], "empty pixels are still in the canvas");
         click(&mut app, [-10.0, 30.0], egui::Modifiers::SHIFT);
         assert_eq!(app.session.active().unwrap().selected_layers(), vec![layer], "Shift adds, not clears");
         click(&mut app, [-10.0, 30.0], egui::Modifiers::NONE);
         let st = app.session.active().unwrap();
         assert!(st.selected_layers().is_empty() && st.active_layer.is_none());
         assert!(app.layer_box.is_none());
+        // fork: an empty spot inside the canvas clears them too.
+        app.run("layer.select", json!({"layer": layer.0})).unwrap();
+        click(&mut app, [30.0, 30.0], egui::Modifiers::NONE);
+        assert!(app.session.active().unwrap().selected_layers().is_empty(), "empty canvas pixels deselect, as in Vector");
     }
 
     /// #10665: a fill layer, or pixels hanging past the canvas edge, aren't drawn on the

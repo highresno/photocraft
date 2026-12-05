@@ -327,7 +327,7 @@ fn default_crop_resolution_unit() -> String {
 }
 
 fn default_move_target() -> String {
-    "layer".into()
+    "group".into() // fork: picks whole groups, like Vector's Selection tool (UPSTREAM.md › Move tool transform box)
 }
 
 fn default_pen_path_op() -> String {

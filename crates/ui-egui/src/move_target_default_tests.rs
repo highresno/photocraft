@@ -23,24 +23,24 @@ fn app() -> PhotocraftApp {
 fn fresh_options_and_reset_tool_give_auto_select_on_with_the_layer_target() {
     let o = ToolOptions::default();
     assert!(o.move_auto_select);
-    assert_eq!(o.move_target, "layer");
+    assert_eq!(o.move_target, "group"); // fork: whole groups, like Vector
     let mut app = app();
-    app.ui.tool_options.move_target = "group".into();
+    app.ui.tool_options.move_target = "layer".into();
     app.ui.tool_options.move_auto_select = false;
     crate::menus::invoke(&mut app, &egui::Context::default(), crate::tools::tool_reset::RESET, json!({})).unwrap();
     assert!(app.ui.tool_options.move_auto_select);
-    assert_eq!(app.ui.tool_options.move_target, "layer", "Reset Tool gives Layer");
+    assert_eq!(app.ui.tool_options.move_target, "group", "Reset Tool gives Group (fork)");
 }
 
 #[test]
 fn a_saved_choice_is_kept_and_only_a_missing_key_gets_layer() {
     let mut v = serde_json::to_value(ToolOptions::default()).unwrap();
-    v["move_target"] = json!("group");
+    v["move_target"] = json!("layer");
     let back: ToolOptions = serde_json::from_value(v.clone()).unwrap();
-    assert_eq!(back.move_target, "group", "a saved Group stays Group");
+    assert_eq!(back.move_target, "layer", "a saved Layer stays Layer");
     v.as_object_mut().unwrap().remove("move_target");
     let back: ToolOptions = serde_json::from_value(v).unwrap();
-    assert_eq!(back.move_target, "layer");
+    assert_eq!(back.move_target, "group"); // fork
 }
 
 #[test]
