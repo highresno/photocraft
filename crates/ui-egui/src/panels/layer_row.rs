@@ -751,6 +751,16 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
         }
         return;
     }
+    // fork: shape and Vector layers show their whole shape(s), fitted over a checkerboard
+    // (UPSTREAM.md › Vector layer thumbnails).
+    if crate::app::hr_vector_thumbs::wants(l)
+        && let Some(tex) = app.hr_vector_thumb(ctx, l)
+    {
+        crate::widgets::checker(p, rect, (rect.width() / 8.0).clamp(3.0, 6.0));
+        p.image(tex, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        crate::smart_ui::thumb_badge(ui, l, rect);
+        return;
+    }
     match &l.content {
         // fork: effect layers show their own icon, not the composite below (UPSTREAM.md › Effect layers).
         LayerContent::Smart(_) if photocraft_engine::fx_layer_cmds::is_effect_layer(l) => {

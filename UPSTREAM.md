@@ -1273,6 +1273,17 @@ the same commit. Format:
 - On sync: if upstream changes how Smart Object sources map to the canvas (`source_box`,
   `place`), check the mapping in `hr_smart_unpack::contents`.
 
+### Vector layer thumbnails (since 2026-12-05)
+- What: in the Layers panel a shape layer's thumbnail shows its whole shape (fill and stroke),
+  fitted into the square with a small margin over a checkerboard, instead of a cover-cropped crop
+  of its bounds (a rectangle filled the box). A Vector layer shows all its visible shapes together
+  the same way, instead of the spline icon (kept for an empty Vector layer).
+- Why: Magnus wants the thumbnails of his Vector app (fitted, whole shape).
+- Files: `crates/ui-egui/src/app/hr_vector_thumbs.rs` (new; `pub(crate) mod` in `app.rs`), and a
+  `// fork:` early branch at the top of `draw_layer_thumb` in `ui-egui/src/panels/layer_row.rs`.
+- On sync: if upstream changes `draw_layer_thumb` or the thumbnail cache (`thumbs`,
+  `store_thumb`), keep the early branch before its `match`.
+
 ## Log
 
 Newest first.
