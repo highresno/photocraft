@@ -1455,6 +1455,39 @@ the same commit. Format:
 - On sync: craft-ui places the flyout (`render/iconic.rs`); if it changes how `group.height` or
   `flyout_width` are used, adapt `hr_flyout_layout`.
 
+### Stroke panel (since 2026-12-05)
+- What: Window › Stroke, a dockable panel (tab 5 of the Character group) laid out like Vector's
+  Stroke panel: Weight with Vector's preset list, Cap, Corner + Limit, Align Stroke, Dashed Line
+  with three dash/gap pairs (in px; stored in widths as Photo does), and for line shapes
+  arrowheads on/off, swap and width/length scale. Edits every selected vector shape (and the
+  shapes of a selected Vector layer) through `shape.edit`, one History step per gesture. No width
+  profiles or arrowhead library (Photo's shape model has neither).
+- Why: Magnus wanted Vector's Stroke panel in Photo.
+- Files: `crates/ui-egui/src/panels/hr_stroke_panel.rs` (new), `// fork:` lines in `panels.rs`,
+  `panels/dock.rs`, `panels/panel_docking.rs` (PANELS, icon), `dock.rs` (Character tabs),
+  `menu_catalog.rs` (Window row). Icons `assets/icons/dc-*.svg` copied from Vector
+  (`icon_data.rs`, ATTRIBUTION.md).
+- On sync: if upstream adds its own stroke panel or changes `ShapeStroke`, map the panel to it.
+
+### Align panel like Vector's (since 2026-12-05)
+- What: Window › Align now matches Vector's Align panel: Align Objects (with Horizontal &
+  Vertical Align Center), Distribute Objects, Distribute Spacing with a spacing value, and Align
+  To Selection / Key Object / Artboard. The key object is the active layer (last clicked) and
+  stays put; with a key, Distribute uses the exact spacing. One layer aligns to its artboard.
+  Engine: `align.objects`, `align.distribute`, `align.distributeSpacing`
+  (`cmd/layer_multi_cmds/hr_align.rs`); upstream's `layer.align.*` are unchanged. Window ›
+  Merge Shapes is renamed Pathfinder (panel id `mergeShapes` kept so saved layouts still work)
+  and gains Vector's Expand button, Alt-click compound shapes (`layer.combineShapes.*`), a panel
+  menu (Repeat, Pathfinder Options, Make/Expand Compound Shape); `vector.pathfinder` takes
+  Divide/Outline on one shape, drops strokes for Trim/Merge/Crop, lets Merge join same-paint
+  shapes, and takes `precision`, `removeRedundantPoints`, `removeUnpainted`.
+- Why: Magnus wanted Photo's Align and Pathfinder panels to be Vector's.
+- Files: `crates/engine/src/cmd/layer_multi_cmds/hr_align.rs` (new), `// fork:` lines in
+  `layer_multi_cmds.rs` (mod) and `cmd.rs` (specs); `cmd/hr_pathfinder_cmds.rs`;
+  `crates/ui-egui/src/panels/hr_vector_panels.rs`.
+- On sync: nothing upstream to merge unless its align code moves; `hr_align` reuses
+  `align_bounds`, `move_layers`, `with_links`, `top_level` from `layer_multi_cmds`.
+
 ## Log
 
 Newest first.

@@ -1424,6 +1424,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::layer_label_cmds::specs());
     v.extend(crate::fx_layer_cmds::specs()); // fork: effect layers
     v.extend(crate::cmd::hr_pathfinder_cmds::specs()); // fork: Pathfinder
+    v.extend(crate::cmd::layer_multi_cmds::hr_align::specs()); // fork: Align panel like Vector's
     v.extend(crate::cmd::hr_shape_builder_cmds::specs()); // fork: Shape Builder
     v.extend(crate::cmd::hr_vector_paint_cmds::specs()); // fork: Pixel tools on vectors
     v.extend(crate::layer_css_cmds::specs());

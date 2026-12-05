@@ -320,6 +320,7 @@ pub(crate) fn dock_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, group: crate
         // fork: Align and Merge Shapes (UPSTREAM.md › Merge Shapes panel).
         (Group::Character, 2) => super::hr_vector_panels::align_panel(app, ui),
         (Group::Character, 3) => super::hr_vector_panels::merge_shapes_panel(app, ui),
+        (Group::Character, 4) => super::hr_stroke_panel::stroke_panel(app, ui), // fork: UPSTREAM.md › Stroke panel
         (Group::Character, tab) => crate::type_tool::character_panel(app, ui, tab == 1),
         (Group::Navigator, 0) => navigator(app, ui),
         (Group::Navigator, 1) => crate::histogram_panel::show(app, ui),

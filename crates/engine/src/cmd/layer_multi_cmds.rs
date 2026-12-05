@@ -15,6 +15,7 @@ use crate::{DocState, EngineError, Result, Session};
 
 mod align;
 mod damage;
+pub mod hr_align; // fork: UPSTREAM.md › Align panel like Vector's
 mod moves;
 mod selection;
 mod structure;

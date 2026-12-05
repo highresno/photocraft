@@ -133,10 +133,26 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("path-op-intersect", include_bytes!("../../../assets/icons/path-op-intersect.svg")),
     ("path-op-merge", include_bytes!("../../../assets/icons/path-op-merge.svg")),
     ("path-op-divide", include_bytes!("../../../assets/icons/path-op-divide.svg")), // fork: Merge Shapes panel
-    ("path-op-trim", include_bytes!("../../../assets/icons/path-op-trim.svg")), // fork: Merge Shapes panel
-    ("path-op-crop", include_bytes!("../../../assets/icons/path-op-crop.svg")), // fork: Merge Shapes panel
+    ("path-op-trim", include_bytes!("../../../assets/icons/path-op-trim.svg")),     // fork: Merge Shapes panel
+    ("path-op-crop", include_bytes!("../../../assets/icons/path-op-crop.svg")),     // fork: Merge Shapes panel
     ("path-op-outline", include_bytes!("../../../assets/icons/path-op-outline.svg")), // fork: Merge Shapes panel
     ("path-op-minus-back", include_bytes!("../../../assets/icons/path-op-minus-back.svg")), // fork: Merge Shapes panel
+    ("dc-stroke", include_bytes!("../../../assets/icons/dc-stroke.svg")),           // fork: from Vector (Stroke/Align panels)
+    ("dc-cap-butt", include_bytes!("../../../assets/icons/dc-cap-butt.svg")),       // fork: from Vector (Stroke/Align panels)
+    ("dc-cap-round", include_bytes!("../../../assets/icons/dc-cap-round.svg")),     // fork: from Vector (Stroke/Align panels)
+    ("dc-cap-square", include_bytes!("../../../assets/icons/dc-cap-square.svg")),   // fork: from Vector (Stroke/Align panels)
+    ("dc-join-miter", include_bytes!("../../../assets/icons/dc-join-miter.svg")),   // fork: from Vector (Stroke/Align panels)
+    ("dc-join-round", include_bytes!("../../../assets/icons/dc-join-round.svg")),   // fork: from Vector (Stroke/Align panels)
+    ("dc-join-bevel", include_bytes!("../../../assets/icons/dc-join-bevel.svg")),   // fork: from Vector (Stroke/Align panels)
+    ("dc-stroke-inside", include_bytes!("../../../assets/icons/dc-stroke-inside.svg")), // fork: from Vector (Stroke/Align panels)
+    ("dc-stroke-center", include_bytes!("../../../assets/icons/dc-stroke-center.svg")), // fork: from Vector (Stroke/Align panels)
+    ("dc-stroke-outside", include_bytes!("../../../assets/icons/dc-stroke-outside.svg")), // fork: from Vector (Stroke/Align panels)
+    ("dc-alignto-selection", include_bytes!("../../../assets/icons/dc-alignto-selection.svg")), // fork: from Vector (Stroke/Align panels)
+    ("dc-alignto-key", include_bytes!("../../../assets/icons/dc-alignto-key.svg")), // fork: from Vector (Stroke/Align panels)
+    ("dc-alignto-artboard", include_bytes!("../../../assets/icons/dc-alignto-artboard.svg")), // fork: from Vector (Stroke/Align panels)
+    ("dc-dist-hspace", include_bytes!("../../../assets/icons/dc-dist-hspace.svg")), // fork: from Vector (Stroke/Align panels)
+    ("dc-dist-vspace", include_bytes!("../../../assets/icons/dc-dist-vspace.svg")), // fork: from Vector (Stroke/Align panels)
+    ("dc-al-center", include_bytes!("../../../assets/icons/dc-al-center.svg")),     // fork: from Vector (Stroke/Align panels)
     ("path-op-new-layer", include_bytes!("../../../assets/icons/path-op-new-layer.svg")),
     ("path-op-subtract", include_bytes!("../../../assets/icons/path-op-subtract.svg")),
     ("pen-curvature", include_bytes!("../../../assets/icons/pen-curvature.svg")),

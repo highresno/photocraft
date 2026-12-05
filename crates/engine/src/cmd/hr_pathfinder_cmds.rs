@@ -141,22 +141,63 @@ pub(super) fn shape_of(doc: &Document, id: LayerId) -> Result<(String, ShapeLaye
     }
 }
 
+/// How many shapes an operation needs: Divide and Outline work on one shape too (Vector).
+pub fn minimum_operands(op: &str) -> usize {
+    if matches!(op, "outline" | "divide") { 1 } else { 2 }
+}
+
+/// Pathfinder Options (Vector's panel menu): `precision` (pt, 0.001 to 100), `removeRedundantPoints`,
+/// `removeUnpainted` (Divide and Outline leave out the pieces of shapes with no fill).
+fn options(p: &Value) -> Result<(f64, bool, bool)> {
+    let precision = match p.get("precision") {
+        None | Some(Value::Null) => po::DEFAULT_PRECISION,
+        Some(v) => v.as_f64().filter(|v| v.is_finite() && (0.001..=100.0).contains(v)).ok_or_else(|| bad(CMD, "`precision` must be between 0.001 and 100"))?,
+    };
+    let flag = |k: &str| -> Result<bool> {
+        match p.get(k) {
+            None | Some(Value::Null) => Ok(false),
+            Some(v) => v.as_bool().ok_or_else(|| bad(CMD, format!("`{k}` must be true or false"))),
+        }
+    };
+    Ok((precision, flag("removeRedundantPoints")?, flag("removeUnpainted")?))
+}
+
 fn pathfinder(s: &mut Session, p: &Value) -> Result<Value> {
     let name = p.get("op").and_then(Value::as_str).ok_or_else(|| bad(CMD, "missing `op`"))?;
     let &(_, op, label) = OPS.iter().find(|(n, _, _)| *n == name).ok_or_else(|| bad(CMD, format!("unknown `op` \"{name}\"")))?;
+    let (precision, remove_redundant, remove_unpainted) = options(p)?;
     let ids = targets(s)?;
-    if ids.len() < 2 {
+    if ids.len() < minimum_operands(name) {
         return Err(bad(CMD, "select two or more vector shapes, or a Vector layer holding them"));
     }
+    // Trim, Merge and Crop remove strokes (Vector, as Illustrator documents it).
+    let drop_strokes = matches!(op, po::PathfinderOp::Trim | po::PathfinderOp::Merge | po::PathfinderOp::Crop);
     let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
-    let mut sources = Vec::with_capacity(ids.len());
+    let mut sources: Vec<(String, ShapeLayer)> = Vec::with_capacity(ids.len());
     let mut shapes = Vec::with_capacity(ids.len());
-    for (i, id) in ids.iter().enumerate() {
-        let (layer_name, sh) = shape_of(doc, *id)?;
-        shapes.push(po::Shape::new(filled_area(&sh.path)?, vectorcraft_geom::FillRule::NonZero, i as u64));
+    for id in &ids {
+        let (layer_name, mut sh) = shape_of(doc, *id)?;
+        if drop_strokes {
+            sh.stroke = None;
+        }
+        // Shapes with the same paint share a key, so Merge joins touching shapes of one colour
+        // (Vector keys its operands by style).
+        let key = match sources.iter().position(|(_, o)| o.fill == sh.fill && o.stroke == sh.stroke) {
+            Some(k) => k,
+            None => sources.len(),
+        };
+        shapes.push(po::Shape::new(filled_area(&sh.path)?, vectorcraft_geom::FillRule::NonZero, key as u64));
         sources.push((layer_name, sh));
     }
-    let results = po::try_pathfinder_with(op, &shapes, po::DEFAULT_PRECISION).map_err(|e| bad(CMD, e.to_string()))?;
+    let mut results = po::try_pathfinder_with(op, &shapes, precision).map_err(|e| bad(CMD, e.to_string()))?;
+    if remove_unpainted && matches!(op, po::PathfinderOp::Divide | po::PathfinderOp::Outline) {
+        results.retain(|r| usize::try_from(r.key).ok().and_then(|k| sources.get(k)).is_some_and(|(_, sh)| sh.fill.is_some()));
+    }
+    if remove_redundant {
+        for r in &mut results {
+            r.path = po::remove_redundant_points(&r.path, precision);
+        }
+    }
     let outline = op == po::PathfinderOp::Outline;
     let mut made: Vec<(String, ShapeLayer)> = Vec::new();
     for r in &results {
@@ -214,7 +255,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Pathfinder",
         menu: &[],
         shortcut: None,
-        params: r#"{"op":"unite"|"minusFront"|"intersect"|"exclude"|"divide"|"trim"|"merge"|"crop"|"outline"|"minusBack"} (the selected vector shapes, or the shapes in a selected Vector layer; two or more) → {op,layers:[ids of the resulting shapes]}"#,
+        params: r#"{"op":"unite"|"minusFront"|"intersect"|"exclude"|"divide"|"trim"|"merge"|"crop"|"outline"|"minusBack","precision":num?,"removeRedundantPoints":bool?,"removeUnpainted":bool?} (the selected vector shapes, or the shapes in a selected Vector layer; two or more, one for divide/outline; Trim, Merge and Crop drop strokes) → {op,layers:[ids of the resulting shapes]}"#,
         enabled: has_doc,
         run: pathfinder,
         journal: true,

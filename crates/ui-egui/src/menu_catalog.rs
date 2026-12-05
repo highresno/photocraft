@@ -781,7 +781,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Window"], "---", None, "---"),
     (&["Window"], "Actions", Some("Alt+F9"), "window.panel.actions"),
     (&["Window"], "Adjustments", None, "window.panel.adjustments"),
-    (&["Window"], "Align", None, "window.panel.align"), // fork: UPSTREAM.md › Merge Shapes panel
+    (&["Window"], "Align", None, "window.panel.align"),         // fork: UPSTREAM.md › Merge Shapes panel
     (&["Window"], "Artboards", None, "window.panel.artboards"), // fork: UPSTREAM.md › Artboards panel
     (&["Window"], "Brush Settings", Some("F5"), "window.panel.brushSettings"),
     (&["Window"], "Brushes", None, "window.panel.brushes"),
@@ -798,16 +798,17 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Window"], "Layer Comps", None, "window.panel.layerComps"),
     (&["Window"], "Layers", Some("F7"), "window.panel.layers"),
     (&["Window"], "Measurement Log", None, "window.panel.measurementLog"),
-    (&["Window"], "Merge Shapes", None, "window.panel.mergeShapes"), // fork: UPSTREAM.md › Merge Shapes panel
     (&["Window"], "Modifier Keys", None, "window.panel.modifierKeys"),
     (&["Window"], "Navigator", None, "window.panel.navigator"),
     (&["Window"], "Notes", None, "window.panel.notes"),
     (&["Window"], "Paragraph", None, "window.panel.paragraph"),
     (&["Window"], "Paragraph Styles", None, "window.panel.paragraphStyles"),
+    (&["Window"], "Pathfinder", None, "window.panel.mergeShapes"), // fork: UPSTREAM.md › Merge Shapes panel
     (&["Window"], "Paths", None, "window.panel.paths"),
     (&["Window"], "Patterns", None, "window.panel.patterns"),
     (&["Window"], "Properties", None, "window.panel.properties"),
     (&["Window"], "Shapes", None, "window.panel.shapes"),
+    (&["Window"], "Stroke", None, "window.panel.stroke"), // fork: UPSTREAM.md › Stroke panel
     (&["Window"], "Styles", None, "window.panel.styles"),
     (&["Window"], "Swatches", None, "window.panel.swatches"),
     (&["Window"], "Timeline", None, "window.panel.timeline"),
