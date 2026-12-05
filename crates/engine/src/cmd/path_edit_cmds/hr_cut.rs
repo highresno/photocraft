@@ -15,7 +15,7 @@ use crate::{Result, Session};
 const CMD: &str = "path.cut";
 
 /// Cut `path` at anchor `[s, k]`.
-fn cut(path: &mut Path, [s, k]: [usize; 2]) -> std::result::Result<(), String> {
+pub(super) fn cut(path: &mut Path, [s, k]: [usize; 2]) -> std::result::Result<(), String> {
     let sp = path.subpaths.get(s).ok_or("no such subpath")?.clone();
     let n = sp.knots.len();
     if k >= n || n < 2 {

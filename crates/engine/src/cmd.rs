@@ -1372,6 +1372,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::path_edit_cmds::specs());
     v.extend(crate::path_edit_cmds::hr_round_corners_specs()); // fork: live corners
     v.extend(crate::path_edit_cmds::hr_cut_specs()); // fork: Scissors
+    v.extend(crate::path_edit_cmds::hr_join_specs()); // fork: Join, Cut at Selected Anchor Points
     v.extend(crate::smartselect_cmds::specs());
     v.extend(crate::cutout_cmds::specs());
     v.extend(crate::symmetry_cmds::specs());

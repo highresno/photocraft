@@ -409,6 +409,9 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Layer"], "Image Trace…", None, "image.trace"),
     (&["Layer", "Vector"], "Simplify…", None, "vector.simplify"),
     (&["Layer", "Vector"], "Smooth…", None, "vector.smooth"),
+    // fork: Join and Cut Path (UPSTREAM.md › Contextual task bar).
+    (&["Layer", "Vector"], "Join", None, "hr.path.join"),
+    (&["Layer", "Vector"], "Cut Path at Selected Anchor Points", None, "hr.path.cutAtAnchors"),
     (&["Layer"], "---", None, "---"),
     (&["Layer"], "New Layer Based Slice", None, "layer.newLayerBasedSlice"),
     (&["Layer"], "---", None, "---"),

@@ -104,6 +104,11 @@ the same commit. Format:
   paths show Simplify…, Smooth… (`vector.simplify`/`vector.smooth`), Make Corner/Smooth, Remove
   Anchor Points and the Corner field while corners are selected; a layer mask shows Density and
   Feather fields (`layer.layerMask.edit`).
+  Join and Cut Path at Selected Anchor Points (Vector's): engine `path.join` / `path.cutAtAnchors`
+  (`engine/src/cmd/path_edit_cmds/hr_join.rs`), UI commands `hr.path.join` / `hr.path.cutAtAnchors`
+  in `tools/hr_anchor_edit.rs`, in Layer › Vector and the bar (Path; Join also for shapes). The
+  anchor commands (Make Smooth/Corner, Shape to Path, Join, Cut) now also run through
+  `menus::invoke`/`is_enabled` (`menus/invoke.rs`, `menus/state.rs`), so the bar can show them.
 - Why: Magnus wants a best-in-class context-aware bar he can place where he likes, and found a
   bar that jumps from object to object distracting. He did not want a "suggested next step"
   button. Prototype: https://claude.ai/artifact/Pkrs5SJfgDqU76tX5DEYri

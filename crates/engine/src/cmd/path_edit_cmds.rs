@@ -25,6 +25,9 @@ pub(crate) use hr_round_corners::specs as hr_round_corners_specs;
 // fork: Scissors tool (UPSTREAM.md).
 mod hr_cut;
 pub(crate) use hr_cut::specs as hr_cut_specs;
+// fork: Join and Cut at Selected Anchor Points (UPSTREAM.md › Contextual task bar).
+mod hr_join;
+pub(crate) use hr_join::specs as hr_join_specs;
 
 /// Coordinates and offsets beyond this are mistakes (the same bound as `path.transform`).
 const MAX: f64 = 1_000_000.0;

@@ -111,6 +111,11 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
     if crate::input::hr_tool_cycle::handles(id) {
         return Some(crate::input::hr_tool_cycle::run(app, ctx, id)); // fork: UPSTREAM.md › Cycle tools with mouse buttons
     }
+    // fork: anchor commands (Make Smooth/Corner, Shape to Path, Join, Cut) from menus and the
+    // task bar (UPSTREAM.md › Contextual task bar).
+    if let Some(r) = crate::hr_anchor_edit::invoke(app, id) {
+        return Some(r);
+    }
     if id == "layer.frame.convert" && params.as_object().is_none_or(|o| o.is_empty()) {
         return Some(frame_convert_dialog(app, id));
     }

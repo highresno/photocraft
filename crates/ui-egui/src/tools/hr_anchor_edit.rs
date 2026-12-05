@@ -269,3 +269,82 @@ pub(crate) fn drop_work_path(app: &mut PhotocraftApp, key: &str) {
     }
     app.ui.selected_path = Some("layer".into());
 }
+
+// fork: Join and Cut at Selected Anchor Points (UPSTREAM.md › Contextual task bar).
+
+/// Layer › Vector › Join: two selected end points connect, else the selected open paths close.
+pub(crate) const JOIN: &str = "hr.path.join";
+/// Layer › Vector › Cut Path at Selected Anchor Points.
+pub(crate) const CUT: &str = "hr.path.cutAtAnchors";
+
+/// What Join acts on: the selected anchors and their path, or the active shape layer's whole path.
+fn join_target(app: &PhotocraftApp) -> Option<(PathRef, Option<Vec<[usize; 2]>>)> {
+    if let Some((target, _, anchors)) = selected(app) {
+        return Some((target, Some(anchors)));
+    }
+    let (id, _) = active_shape(app)?;
+    let open = app.session.active()?.doc.layer(id).is_some_and(|l| match &l.content {
+        LayerContent::Shape(sh) => sh.path.subpaths.iter().any(|sp| !sp.closed && sp.knots.len() >= 2),
+        _ => false,
+    });
+    open.then_some((PathRef::Layer(id.0), None))
+}
+
+fn join_enabled(app: &PhotocraftApp) -> bool {
+    match join_target(app) {
+        Some((_, None)) => true,
+        Some((target, Some(anchors))) => path_of(app, target).is_some_and(|p| {
+            anchors.iter().any(|[s, _]| p.subpaths.get(*s).is_some_and(|sp| !sp.closed && sp.knots.len() >= 2))
+        }),
+        None => false,
+    }
+}
+
+fn join(app: &mut PhotocraftApp) -> Result<(), String> {
+    let Some((target, anchors)) = join_target(app) else { return Ok(()) };
+    let mut params = json!({});
+    if let Some(a) = &anchors {
+        params["anchors"] = json!(a);
+    }
+    app.run("path.join", with_target(app, target, params))?;
+    app.ui.direct_selection = DirectSelection::default();
+    Ok(())
+}
+
+fn cut_enabled(app: &PhotocraftApp) -> bool {
+    selected(app).is_some_and(|(_, path, anchors)| {
+        anchors.iter().any(|[s, k]| path.subpaths.get(*s).is_some_and(|sp| sp.closed || (*k > 0 && *k + 1 < sp.knots.len())))
+    })
+}
+
+fn cut(app: &mut PhotocraftApp) -> Result<(), String> {
+    let Some((target, _, anchors)) = selected(app) else { return Ok(()) };
+    app.run("path.cutAtAnchors", with_target(app, target, json!({"anchors": anchors})))?;
+    app.ui.direct_selection = DirectSelection::default();
+    Ok(())
+}
+
+/// Whether one of this module's commands can run now; `None` for other commands.
+pub(crate) fn enabled(app: &PhotocraftApp, id: &str) -> Option<bool> {
+    Some(match id {
+        MAKE_SMOOTH => convert_enabled(app, true),
+        MAKE_CORNER => convert_enabled(app, false),
+        SHAPE_TO_PATH => shape_to_path_enabled(app),
+        JOIN => join_enabled(app),
+        CUT => cut_enabled(app),
+        _ => return None,
+    })
+}
+
+/// Runs one of this module's commands from a menu or the task bar; `None` for other commands.
+pub(crate) fn invoke(app: &mut PhotocraftApp, id: &str) -> Option<Result<Value, String>> {
+    let r = match id {
+        MAKE_SMOOTH => convert_selected(app, true),
+        MAKE_CORNER => convert_selected(app, false),
+        SHAPE_TO_PATH => shape_to_path(app),
+        JOIN => join(app),
+        CUT => cut(app),
+        _ => return None,
+    };
+    Some(r.map(|_| Value::Null))
+}

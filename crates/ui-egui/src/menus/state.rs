@@ -6,6 +6,10 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
     if id == "layer.selectUnderCursor" {
         return app.session.active().is_some() && app.drag.is_none() && app.brush_resize.is_none();
     }
+    // fork: anchor commands (UPSTREAM.md › Contextual task bar).
+    if let Some(on) = crate::hr_anchor_edit::enabled(app, id) {
+        return on;
+    }
     if crate::tool_shortcuts::tool(id).is_some() || crate::input::hr_tool_cycle::handles(id) {
         return true; // fork: hr_tool_cycle (UPSTREAM.md › Cycle tools with mouse buttons)
     }
