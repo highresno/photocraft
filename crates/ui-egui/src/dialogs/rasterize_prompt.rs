@@ -184,6 +184,19 @@ pub fn vector_first(fields: &Map<String, Value>) -> bool {
 /// A filter chosen on a type layer: open the prompt instead and return its answer to the caller.
 pub fn intercept_filter(app: &mut PhotocraftApp, id: &str, params: &Value) -> Option<Result<Value, String>> {
     let (layer, smart) = filter_needs(app, id)?;
+    // fork: a filter on a vector shape or Vector layer needs no question: the layer becomes a
+    // Smart Object and the filter a smart filter on it, one Undo away (UPSTREAM.md › Pixel tools
+    // on vectors).
+    if smart && vector_kind(app).is_some() {
+        let converted = match app.run("layer.smartObjects.convertToSmartObject", json!({ "layer": layer.0 })) {
+            Ok(v) => v,
+            Err(e) => return Some(Err(e)),
+        };
+        app.pending_after_prompt = Some((id.to_string(), params.clone()));
+        app.ui.status = tl!("Converted to a Smart Object so the filter stays editable. Double-click its thumbnail to edit the shapes.").to_string();
+        app.ui.status_error = false;
+        return Some(Ok(json!({ "converted": converted, "filter": id })));
+    }
     if let Some(d) = app.ui.dialogs.iter().find(|d| owns(&d.fields)) {
         return Some(Ok(json!({"dialog": d.id})));
     }
