@@ -317,6 +317,11 @@ the same commit. Format:
   build only what changed on Magnus's PC and restart; a build that crashes on launch is rolled
   back; each channel has its own settings folder; a folded "Update history" in the popover lists
   every installed update with its commit messages (Magnus asked for it, 2026-12-04).
+  Since 2026-12-05 the swap helper runs one at a time (`swap.lock`), reads `stage.json` only
+  after the app has closed, never rolls back without a previous build to go back to, and the
+  launcher puts `previous` or `failed` back when `app/current` is missing. Two helpers once ran
+  at once (the app staged a newer build while the first waited), moved both builds away and
+  left Magnus with no app and a blank Start menu icon.
 - Why: Magnus iterates fast with AI and wants to see changes within seconds, never wait for
   GitHub builds, and never be "updated" back to the original. **Upstream's own updater must stay
   switched off**: it would offer storytold's releases and replace his version.

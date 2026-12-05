@@ -107,6 +107,7 @@ fn start(home: &Path, channel: &str, args: &[String], new_instance: bool) -> Res
 }
 
 fn launch(home: &Path, args: &[String]) -> Result<Child, String> {
+    heal(home);
     let state = read_state(home)?;
     let channel = state["installed"]["channel"].as_str().unwrap_or("stable").to_string();
     start(home, &channel, args, false)
@@ -133,15 +134,46 @@ fn remove_dir(path: &Path) -> std::io::Result<()> {
     retry(|| fs::remove_dir_all(path))
 }
 
+/// Puts a build back in `app/current` when it is missing, so the shortcut always starts
+/// something: the previous build first, then one that was set aside as crashed.
+fn heal(home: &Path) {
+    let apps = home.join("app");
+    let current = apps.join("current");
+    if current.join(exe("photocraft")).exists() {
+        return;
+    }
+    for spare in ["previous", "failed", "staged"] {
+        let from = apps.join(spare);
+        if !from.join(exe("photocraft")).exists() {
+            continue;
+        }
+        let _ = remove_dir(&current);
+        if retry(|| fs::rename(&from, &current)).is_ok() {
+            log(home, &format!("no installed build: put app/{spare} back as the current build"));
+            return;
+        }
+    }
+}
+
 fn swap(home: &Path) -> Result<(), String> {
+    // One swap at a time. Two helpers racing each other once moved both builds away and left
+    // no app at all; a second helper leaves the work to the first, which installs whatever is
+    // staged when the app has closed.
+    let swap_lock = File::create(home.join("swap.lock")).map_err(|e| e.to_string())?;
+    if swap_lock.try_lock().is_err() {
+        log(home, "another update is already being installed");
+        return Ok(());
+    }
+    let result = swap_locked(home);
+    heal(home);
+    drop(swap_lock);
+    result
+}
+
+fn swap_locked(home: &Path) -> Result<(), String> {
     let apps = home.join("app");
     let (current, previous, staged) = (apps.join("current"), apps.join("previous"), apps.join("staged"));
-    let stage: Value =
-        serde_json::from_slice(&fs::read(staged.join("stage.json")).map_err(|e| format!("stage.json: {e}"))?).map_err(|e| format!("stage.json: {e}"))?;
-    let commit = stage["commit"].as_str().unwrap_or_default().to_string();
-    let channel = stage["channel"].as_str().unwrap_or("experimental").to_string();
-    let message = stage["message"].as_str().unwrap_or_default().to_string();
-    log(home, &format!("swap to {channel} {commit}: waiting for the app to close"));
+    log(home, "swap: waiting for the app to close");
 
     // The running app holds this lock until it exits.
     let lock = File::create(home.join("running.lock")).map_err(|e| e.to_string())?;
@@ -158,6 +190,17 @@ fn swap(home: &Path) -> Result<(), String> {
     }
     let _ = lock.unlock();
     drop(lock);
+
+    // Read what is staged only now: the app may have staged a newer build while we waited.
+    let stage: Value =
+        serde_json::from_slice(&fs::read(staged.join("stage.json")).map_err(|e| format!("stage.json: {e}"))?).map_err(|e| format!("stage.json: {e}"))?;
+    let commit = stage["commit"].as_str().unwrap_or_default().to_string();
+    let channel = stage["channel"].as_str().unwrap_or("experimental").to_string();
+    let message = stage["message"].as_str().unwrap_or_default().to_string();
+    if !staged.join(exe("photocraft")).exists() {
+        return Err(format!("the staged build of {commit} is missing; keeping the current one"));
+    }
+    log(home, &format!("swap to {channel} {commit}"));
 
     // Swap: one previous build is kept for the rollback.
     remove_dir(&previous).map_err(|e| format!("could not remove the old previous build: {e}"))?;
@@ -196,10 +239,17 @@ fn swap(home: &Path) -> Result<(), String> {
     log(home, &format!("{commit} crashed on launch; rolling back"));
     let _ = child.kill();
     let _ = child.wait();
+    if !previous.join(exe("photocraft")).exists() {
+        // Nothing to go back to: keep the new build rather than leave no app.
+        return Err(format!("{commit} did not report healthy, but there is no previous build; keeping it"));
+    }
     let failed = apps.join("failed");
     remove_dir(&failed).map_err(|e| e.to_string())?;
     retry(|| fs::rename(&current, &failed)).map_err(|e| format!("could not move the crashed build aside: {e}"))?;
-    retry(|| fs::rename(&previous, &current)).map_err(|e| format!("could not restore the previous build: {e}"))?;
+    if let Err(e) = retry(|| fs::rename(&previous, &current)) {
+        let _ = retry(|| fs::rename(&failed, &current));
+        return Err(format!("could not restore the previous build: {e}"));
+    }
     let back_to = before["commit"].as_str().unwrap_or_default().to_string();
     let back_channel = before["channel"].as_str().unwrap_or("stable").to_string();
     state["installed"] = before;
