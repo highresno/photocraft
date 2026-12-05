@@ -328,7 +328,9 @@ impl PhotocraftApp {
         if toolbar_first {
             panels::toolbar(self, ui);
         }
-        if ((chrome && self.ui.panels.options_bar) || tabbed_in) && !home {
+        // fork: with the title bar shown the tool options live in it (UPSTREAM.md › Tool options in the title bar).
+        let options_in_title = (chrome || tabbed_in) && self.ui.panels.menu_bar;
+        if ((chrome && self.ui.panels.options_bar) || tabbed_in) && !home && !options_in_title {
             panels::options_bar(self, ui);
         } else {
             // Its Fill help modal is gone with the bar: do not let a stale flag hold the crop's keys.

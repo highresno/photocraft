@@ -750,8 +750,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
             if ui.add_enabled_ui(n > 0, |ui| crate::widgets::secondary_button(ui, tl!("Clear All"), 0.0)).inner.clicked() {
                 let _ = app.run("view.colorSamplers.clear", json!({}));
             }
-            crate::widgets::vline(ui, 22.0);
-            ui.label(RichText::new(tl!("Click to place · Alt-click or drag off-canvas to remove")).color(t.text_dim).size(11.0));
+            // fork: no help text in the options (UPSTREAM.md › Tool options in the title bar).
             true
         }
         _ => false,

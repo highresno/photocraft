@@ -1,4 +1,4 @@
-use super::{PhotocraftApp, Sense, Tokens, icons, theme, vec2, widgets};
+use super::{PhotocraftApp, Sense, Tokens, icons, vec2, widgets};
 
 // ----------------------------------------------------------------------------- title bar
 
@@ -42,14 +42,7 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 let max = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
             }
-            // Preferences › Interface › Show File Name In Title: with it off the bar keeps the
-            // app name and the unsaved dot, since the tabs already name the file (#5037).
-            let show_name = app.session.prefs().interface.show_file_name_in_title;
-            let title = app
-                .session
-                .active()
-                .map(|d| format!("{}{}", if show_name { d.doc.name.as_str() } else { crate::APP_NAME }, if d.is_dirty() { "  •" } else { "" }))
-                .unwrap_or_else(|| crate::APP_NAME.into()); // fork: app name
+            // fork: no centred document title; the tab names the file (UPSTREAM.md › Tool options in the title bar).
             // The menus and the far-end controls are laid out first; the title is centred in
             // whatever room is left between them (`free`, left to right: menus then controls, or
             // controls then menus in a right-to-left UI), shortened or dropped rather than drawn
@@ -133,22 +126,15 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 free = if rtl { (controls_end, menus_end) } else { (menus_end, controls_end) };
             });
             ui.ctx().data_mut(|d| d.insert_temp(span_id, free));
-            if system {
-                return;
-            }
-            let font = theme::medium(13.0);
-            let galley = ui.painter().layout_job(title_job(&title, font.clone(), t.text_dim));
-            if let Some(x) = title_x(full.center().x, free.0, free.1, galley.size().x) {
-                ui.painter().galley(egui::pos2(x, full.center().y - galley.size().y / 2.0), galley, t.text_dim);
-            } else if free.1 - free.0 > 80.0 {
-                // Too narrow for the whole name: show the start of it, elided, in the free gap
-                // next to the menus.
-                let avail = free.1 - free.0 - 2.0 * TITLE_GAP;
-                let mut job = title_job(&title, font, t.text_dim);
-                job.wrap = egui::text::TextWrapping::truncate_at_width(avail);
-                let g = ui.painter().layout_job(job);
-                let x = if rtl { free.1 - TITLE_GAP - g.size().x } else { free.0 + TITLE_GAP };
-                ui.painter().galley(egui::pos2(x, full.center().y - g.size().y / 2.0), g, t.text_dim);
+            // fork: the tool options fill the room between the menus and the far-end controls,
+            // where the document title was (the tab names the file). UPSTREAM.md › Tool options in
+            // the title bar.
+            if app.ui.panels.options_bar && !app.home_screen_up() {
+                let (l, r) = (free.0 + TITLE_GAP, free.1 - TITLE_GAP);
+                if r - l > 40.0 {
+                    let rect = egui::Rect::from_x_y_ranges(l..=r, full.y_range());
+                    crate::panels::options_bar::in_title_bar(app, ui, rect);
+                }
             }
         });
     // A click anywhere on the bar keeps a zoom being typed (zoom_field.rs).
@@ -194,6 +180,7 @@ pub fn sync_window_title(app: &mut PhotocraftApp, ctx: &egui::Context) {
 
 /// The in-app title line. It reads left to right as a whole, so a right-to-left document name keeps
 /// "— PhotoCraft" after it, at the right; egui orders the name's own words.
+#[allow(dead_code)] // fork: the title is no longer drawn
 pub(crate) fn title_job(title: &str, font: egui::FontId, color: egui::Color32) -> egui::text::LayoutJob {
     let mut job = egui::text::LayoutJob::simple_singleline(title.to_owned(), font, color);
     job.direction = egui::epaint::text::TextDirection::LeftToRight;
@@ -209,6 +196,7 @@ const WORKSPACE_MIN: f32 = 90.0;
 /// Left edge for a title `width` wide: centred on `center` when it fits in the free gap from
 /// `left` to `right` (the menus' and the controls' facing edges, whichever side each is on),
 /// else slid into that gap; None when the gap is too small for the whole title.
+#[allow(dead_code)] // fork: the title is no longer drawn
 pub(super) fn title_x(center: f32, left: f32, right: f32, width: f32) -> Option<f32> {
     let (lo, hi) = (left + TITLE_GAP, right - TITLE_GAP - width);
     if !(lo.is_finite() && hi.is_finite() && width.is_finite()) || hi < lo {

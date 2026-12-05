@@ -1658,6 +1658,20 @@ the same commit. Format:
   before the options bar).
 - On sync: if upstream reorders the panels in `frame.rs`, keep the toolbar before the options bar.
 
+### Tool options in the title bar (since 2026-12-05)
+- What: the tool options sit in the title bar, after the Help menu, up to the Pixel/Vector switch;
+  the separate options bar row is gone while the title bar shows (it comes back when the menu bar
+  is hidden). They scroll sideways with the wheel when they do not fit; empty space still drags
+  the window. No centred document title (the tab names the file). The help texts at the end of
+  the tool options ("Hold Alt while drawing...", Color Sampler's "Click to place...") are gone.
+  Window › Options still shows or hides them.
+- Why: Magnus wanted the room: one row less, no repeated file name, no hint texts.
+- Files: `panels/options_bar.rs` (`contents` split out of `options_bar`, `in_title_bar`, `hint`
+  draws nothing), `panels/title_bar.rs` (title replaced by the options; `title_job`/`title_x`
+  unused), `app/frame.rs` (`options_in_title`), `tools/analysis_ui.rs` (one hint).
+- On sync: upstream edits to `options_bar`'s inner block go into `contents`. Upstream tests that
+  look for the title text or the options bar row fail here.
+
 ## Log
 
 Newest first.
