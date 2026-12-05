@@ -786,7 +786,10 @@ the same commit. Format:
   anchors inside instead of only adding them. The box round selected shape layers (Path
   Selection and the shape tools): a corner scales each way on its own (Shift keeps proportions,
   Alt scales from the centre), and with Path Selection a press just outside a corner turns the
-  shapes round the box's centre (Shift: 45° steps), with the turn cursor. Path to Shape, first in
+  shapes round the box's centre (Shift: 45° steps), with the turn cursor. Since 2026-12-05 22:41 (Magnus) Path
+  Selection shows no box at all, as Illustrator's Direct Selection: only path, anchors and
+  handles; the Move tool transforms whole shapes (`shows` in `tools/shape_bounds_box.rs`; the
+  shape tools keep the box). Path to Shape, first in
   the canvas path menu (Pen, Path Selection, Direct Selection) and in a Paths panel row's menu,
   makes a shape layer of the path (engine `path.toShape`: foreground fill, no stroke; the Work
   Path goes into it), one undo step. Path Selection: moving a path or its selected components
