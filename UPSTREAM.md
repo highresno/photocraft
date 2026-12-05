@@ -585,8 +585,10 @@ the same commit. Format:
   the canvas path menu (Pen, Path Selection, Direct Selection) and in a Paths panel row's menu,
   makes a shape layer of the path (engine `path.toShape`: foreground fill, no stroke; the Work
   Path goes into it), one undo step. Path Selection: moving a path or its selected components
-  snaps the anchor nearest the press to the same Smart Guides. The Pen starts in Shape mode (it
-  draws shape layers; Path is still in the Mode menu), and in Shape mode its options bar has the
+  snaps the anchor nearest the press to the same Smart Guides. The Pen starts in Path mode (Magnus
+  draws paths and turns them into shapes with Path to Shape; prefs saved while it briefly
+  started in Shape mode are put back once through `hr_pen_path_migrated` in
+  `state/tool_options.rs` and `tool_memory.rs`), and in Shape mode its bar has the
   shape tools' Fill, Stroke colour, width and dash controls. A swap button between the Fill and
   Stroke swatches (every tool that shows them) swaps the selected shape's fill and stroke and the
   next shape's (foreground/background colours, gradients, on/off). Delete/Backspace with
@@ -612,7 +614,7 @@ the same commit. Format:
   `path_context_actions` and the action result in `tools/vector_ui/paths_panel.rs`. Path
   Selection: `// fork:` lines in `path_selection_preview` and `path_selection_finish`, and
   `hr_moving_path`, in `tools/vector_ui/path_ops.rs` (re-exported in `tools/vector_ui.rs`). Pen
-  Shape mode and swap: `vector_mode` default in `state/tool_options.rs`, the Pen bar in
+  Shape mode and swap: the Pen bar in
   `tools/vector_ui/options.rs`, the swap button in `tools/shape_options.rs` (`options_bar`), and
   `tools/hr_shape_paint.rs`. Delete and corner/smooth: `tools/hr_anchor_edit.rs`, with
   `// fork:` hooks in `input/shortcuts.rs` (Delete key), `tools/direct_select.rs` (`press`) and

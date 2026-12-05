@@ -315,6 +315,10 @@ pub fn restore(app: &mut PhotocraftApp) {
     if let Some(saved) = saved.as_object()
         && let Ok(Value::Object(mut cur)) = serde_json::to_value(&app.ui.tool_options)
     {
+        // fork: prefs from before the flag existed get the one-time Pen mode reset in `sanitize`.
+        if !saved.contains_key("hr_pen_path_migrated") {
+            cur.insert("hr_pen_path_migrated".into(), Value::Bool(false));
+        }
         for (k, v) in saved {
             let Some(old) = cur.get(k).cloned() else { continue };
             cur.insert(k.clone(), v.clone());
@@ -347,6 +351,11 @@ pub(crate) fn style_range(style: &str) -> std::ops::RangeInclusive<f32> {
 /// takes the default.
 pub(crate) fn sanitize(o: &mut ToolOptions) {
     let d = ToolOptions::default();
+    // fork: the Pen starts in Path mode again, once, for prefs saved while it defaulted to Shape.
+    if !o.hr_pen_path_migrated {
+        o.vector_mode = d.vector_mode.clone();
+        o.hr_pen_path_migrated = true;
+    }
     let fit = |v: &mut f32, lo: f32, hi: f32, def: f32| *v = if v.is_nan() { def } else { v.clamp(lo, hi) };
     fit(&mut o.tolerance, 0.0, 255.0, d.tolerance);
     fit(&mut o.feather, 0.0, 1000.0, d.feather);

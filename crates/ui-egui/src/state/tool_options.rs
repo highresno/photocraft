@@ -136,6 +136,10 @@ pub struct ToolOptions {
     /// the pointer. fork: on by default, as in Vector (UPSTREAM.md › Vector-style path tools).
     #[serde(default = "yes")]
     pub pen_rubber_band: bool,
+    /// fork: false in prefs saved while the Pen briefly defaulted to Shape mode; restoring them
+    /// puts the Pen back in Path mode once (UPSTREAM.md › Vector-style path tools).
+    #[serde(default)]
+    pub hr_pen_path_migrated: bool,
     /// Marquee options bar: "normal" | "fixedRatio" | "fixedSize", with the ratio or size.
     #[serde(default = "default_marquee_style")]
     pub marquee_style: String,
@@ -502,7 +506,7 @@ impl Default for ToolOptions {
             finger_painting: false,
             smudge_mode: photocraft_color::BlendMode::Normal,
             enhance_edge: false,
-            vector_mode: "shape".into(), // fork: the Pen draws shapes, as in Vector (UPSTREAM.md › Vector-style path tools)
+            vector_mode: "path".into(),
             pen_path_op: default_pen_path_op(),
             shape_mode: "shape".into(),
             shape_fill: true,
@@ -521,6 +525,7 @@ impl Default for ToolOptions {
             curve_fit: default_curve_fit(),
             pen_auto_add_delete: true,
             pen_rubber_band: true, // fork: on, as in Vector (UPSTREAM.md › Vector-style path tools)
+            hr_pen_path_migrated: true, // fork
             marquee_style: default_marquee_style(),
             marquee_width: 1.0,
             marquee_height: 1.0,
