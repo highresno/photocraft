@@ -8,10 +8,10 @@
 //! beside it, so it can fade out while a mouse button is held (a pen drag, a marquee, a move) and
 //! fade back in on release. Where bitmaps can't be uploaded the arrow is painted too.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use egui::{pos2, vec2, Color32, CursorIcon, CustomCursorImage, Pos2, Rect, Stroke, Vec2};
+use egui::{Color32, CursorIcon, CustomCursorImage, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 
 use crate::state::Tool;
 
@@ -48,11 +48,7 @@ fn crosshair() -> bool {
 
 /// The click point and the box's top-left corner, in points from the bitmap's origin.
 fn layout(cross: bool) -> (Vec2, Vec2) {
-    if cross {
-        (CROSS_CENTRE, CROSS_CENTRE + Vec2::splat(8.0 + BOX_DISTANCE))
-    } else {
-        (ARROW_TIP, ARROW_TIP + vec2(10.0, 12.0) + Vec2::splat(BOX_DISTANCE))
-    }
+    if cross { (CROSS_CENTRE, CROSS_CENTRE + Vec2::splat(8.0 + BOX_DISTANCE)) } else { (ARROW_TIP, ARROW_TIP + vec2(10.0, 12.0) + Vec2::splat(BOX_DISTANCE)) }
 }
 
 /// The colour chip's top-left corner for a box at `corner`.

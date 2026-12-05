@@ -589,6 +589,9 @@ pub(super) fn chips_height(pro: bool, studio: bool, wide: bool) -> f32 {
 /// column and kept inside it.
 pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_columns: bool, column: f32) {
     let t = Tokens::get(ui.ctx());
+    // fork: in Vector mode or with a vector tool the chips are Fill and Stroke (UPSTREAM.md › Fill and stroke chips).
+    crate::hr_shape_paint::sync(app, ui.ctx());
+    let hr = crate::hr_shape_paint::vector_context(app);
     // Studio themes: round chips stacked vertically, the controls below them.
     let studio = t.round_chips;
     let (chip, step) = if studio { STUDIO_CHIP } else { chip_metrics(t.pro) };
@@ -618,9 +621,15 @@ pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_column
             p.circle_stroke(r.center(), r.width() / 2.0 + 0.5, Stroke::new(1.0, t.field_border));
         };
         dot(bg, c32(app.session.tools.background));
+        if hr {
+            hr_chip(p, &t, bg, radius, true, crate::hr_shape_paint::shown(app, true), true);
+        }
         // The foreground chip sits on the background one, a toolbar-coloured gap between them.
         p.circle_filled(fg.center(), fg.width() / 2.0 + 2.0, t.chrome);
         dot(fg, c32(app.session.tools.foreground));
+        if hr {
+            hr_chip(p, &t, fg, radius, true, crate::hr_shape_paint::shown(app, false), false);
+        }
     } else {
         let frame = |r: Rect| {
             // A light line inside a dark one, so any colour reads against the toolbar.
@@ -628,18 +637,52 @@ pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_column
             p.rect_stroke(r, radius, Stroke::new(1.0, t.field_border), StrokeKind::Outside);
         };
         p.rect_filled(bg, radius, c32(app.session.tools.background));
+        if hr {
+            hr_chip(p, &t, bg, radius, false, crate::hr_shape_paint::shown(app, true), true);
+        }
         frame(bg);
         p.rect_filled(fg.expand(2.0), radius + 2.0, t.chrome);
         p.rect_filled(fg, radius, c32(app.session.tools.foreground));
+        if hr {
+            hr_chip(p, &t, fg, radius, false, crate::hr_shape_paint::shown(app, false), false);
+        }
         frame(fg);
     }
     // Photoshop: clicking a chip opens the Color Picker for that colour.
     let bg_resp = ui.interact(bg, ui.scope_id().with("bgchip"), Sense::click());
     let fg_resp = ui.interact(fg, ui.scope_id().with("fgchip"), Sense::click());
-    if fg_resp.on_hover_text(tl!("Set foreground color")).clicked() {
+    // fork: Fill and Stroke tips and a None context menu in a vector context.
+    let (fg_tip, bg_tip) =
+        if hr { (tl!("Fill (foreground color)"), tl!("Stroke (background color)")) } else { (tl!("Set foreground color"), tl!("Set background color")) };
+    if hr {
+        for (resp, stroke) in [(&fg_resp, false), (&bg_resp, true)] {
+            resp.context_menu(|ui| {
+                if ui.button(tl!("None")).clicked() {
+                    crate::hr_shape_paint::set_none(app, stroke);
+                    ui.close();
+                }
+            });
+        }
+    }
+    if fg_resp.on_hover_text(fg_tip).clicked() {
         crate::color_picker_ui::open(app, "foreground");
-    } else if bg_resp.on_hover_text(tl!("Set background color")).clicked() {
+    } else if bg_resp.on_hover_text(bg_tip).clicked() {
         crate::color_picker_ui::open(app, "background");
+    }
+    // fork: None for the fill (Alt: the stroke) in the free corner under the fill chip.
+    if hr && !studio {
+        let n = Rect::from_min_size(pos2(fg.left(), fg.bottom() + 2.5), vec2(step - 2.5, step - 2.5));
+        let nr = ui.interact(n, ui.scope_id().with("hr-none"), Sense::click());
+        let ink = if nr.hovered() { t.text } else { t.icon };
+        let p = ui.painter();
+        p.rect_filled(n, 1.0, Color32::WHITE);
+        p.rect_stroke(n, 1.0, Stroke::new(1.0, ink), StrokeKind::Inside);
+        p.line_segment([n.shrink(1.5).left_bottom(), n.shrink(1.5).right_top()], Stroke::new(1.2, t.danger));
+        nr.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("None (Alt: stroke)")));
+        if nr.on_hover_text(tl!("None: no fill (Alt-click: no stroke)")).clicked() {
+            let alt = ui.input(|i| i.modifiers.alt);
+            crate::hr_shape_paint::set_none(app, alt);
+        }
     }
     // Default Colors at the left, Switch Colors at the right, over the chips.
     let (dr, sr) = if studio {
@@ -715,11 +758,44 @@ pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_column
         d.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Default Foreground and Background Colors (D)")));
     }
     s.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Switch Foreground and Background Colors (X)")));
-    if s.on_hover_text(tl!("Switch Foreground and Background Colors (X)")).clicked() {
-        chip_command(app, "tools.swapColors");
+    // fork: in a vector context Swap and Default act on fill and stroke, as in Vector.
+    let (swap_tip, default_tip) = if hr {
+        (tl!("Swap Fill and Stroke"), tl!("Default Fill and Stroke (white fill, black stroke)"))
+    } else {
+        (tl!("Switch Foreground and Background Colors (X)"), tl!("Default Foreground and Background Colors (D)"))
+    };
+    if s.on_hover_text(swap_tip).clicked() {
+        if hr {
+            if let Err(e) = crate::hr_shape_paint::swap(app) {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+        } else {
+            chip_command(app, "tools.swapColors");
+        }
     }
-    if d.is_some_and(|d| d.on_hover_text(tl!("Default Foreground and Background Colors (D)")).clicked()) {
-        chip_command(app, "tools.defaultColors");
+    if d.is_some_and(|d| d.on_hover_text(default_tip).clicked()) {
+        if hr {
+            crate::hr_shape_paint::defaults(app);
+        } else {
+            chip_command(app, "tools.defaultColors");
+        }
+    }
+}
+
+/// fork: a Fill or Stroke chip's paint over the plain colour chip (UPSTREAM.md › Fill and stroke
+/// chips): the paint or None, and for the stroke a ring, its middle the toolbar colour.
+fn hr_chip(p: &egui::Painter, t: &Tokens, r: Rect, radius: f32, round: bool, shown: crate::hr_shape_paint::Shown, ring: bool) {
+    crate::hr_shape_paint::paint_chip(p, r, radius, round, &shown, t.danger);
+    if ring {
+        let hole = r.shrink((r.width() * 0.3).round());
+        if round {
+            p.circle_filled(hole.center(), hole.width() / 2.0, t.chrome);
+            p.circle_stroke(hole.center(), hole.width() / 2.0 + 0.5, Stroke::new(1.0, t.field_border));
+        } else {
+            p.rect_filled(hole, (radius - 1.0).max(0.0), t.chrome);
+            p.rect_stroke(hole, (radius - 1.0).max(0.0), Stroke::new(1.0, t.field_border), StrokeKind::Outside);
+        }
     }
 }
 

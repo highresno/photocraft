@@ -1,32 +1,232 @@
-//! fork: the Fill/Stroke swap button in the options bar, as in Vector (UPSTREAM.md › Vector-style
-//! path tools). It swaps the selected shape layer's fill and stroke paint, and the next shape's:
-//! the foreground and background colours (the next fill and stroke colours), their gradients, and
-//! whether each is on.
+//! fork: fill and stroke from the colour chips, as in Vector (UPSTREAM.md › Vector-style path tools
+//! and › Fill and stroke chips). While the toolbar is in Vector mode, or a shape tool, a Pen or a
+//! path selection tool is in hand ([`vector_context`]), the toolbar's two chips are Vector's Fill
+//! and Stroke proxy:
+//!
+//! - the front chip (the foreground colour) is the fill, the back one (the background colour) the
+//!   stroke, drawn as a ring; a fill or stroke that is off shows as None (a red slash);
+//! - they show the selected shape's fill and stroke ([`sync`] copies them into the foreground,
+//!   background and the next shape's options when the selection or the document changes);
+//! - a new foreground or background colour (the chips' Color Picker, the Color and Swatches
+//!   panels) recolours the fill or stroke of every selected shape ([`paint_changed`]), and the
+//!   next shape takes them too;
+//! - Swap swaps fill and stroke, Default makes them white and black, and None turns one off.
+//!
+//! "Selected shapes" are the selected shape layers and every shape in a selected Vector layer.
 
-use photocraft_doc::LayerContent;
+use photocraft_doc::{Fill, LayerContent, LayerId};
 use serde_json::{Value, json};
 
 use crate::PhotocraftApp;
 use crate::shape_paint_ui::paint_param;
 use crate::vector_ui::enabled_stroke_width;
 
-/// Swap fill and stroke: on the selected shape layer (one History step), and for the next shape.
-pub(crate) fn swap(app: &mut PhotocraftApp) -> Result<(), String> {
-    let selected = app.session.active().and_then(|st| {
-        let id = st.active_layer?;
-        match &st.doc.layer(id)?.content {
-            LayerContent::Shape(sh) => Some((id, sh.fill.clone(), sh.stroke.clone())),
-            _ => None,
+fn solid(c: [f32; 4]) -> Fill {
+    Fill::Solid(photocraft_doc::Color::rgba(c[0], c[1], c[2], c[3]))
+}
+
+/// Whether the colour chips are Fill and Stroke (see the module docs).
+pub(crate) fn vector_context(app: &PhotocraftApp) -> bool {
+    app.ui.tool_options.hr_vector_toolbar || crate::apply_color::recolours_shapes(app.ui.tool)
+}
+
+/// The selected shapes (see the module docs) that can be edited, top first, with their paint.
+pub(crate) fn targets(app: &PhotocraftApp) -> Vec<(LayerId, Option<Fill>, Option<photocraft_doc::ShapeStroke>)> {
+    let Some(st) = app.session.active() else { return Vec::new() };
+    let sel = st.selected_layers();
+    if sel.is_empty() {
+        return Vec::new();
+    }
+    let doc = &st.doc;
+    let mut out = Vec::new();
+    for (_, _, l) in doc.walk() {
+        let LayerContent::Shape(sh) = &l.content else { continue };
+        let picked = sel.contains(&l.id) || photocraft_engine::hr_vector_layer::owner(doc, l.id).is_some_and(|v| v != l.id && sel.contains(&v));
+        let locks = doc.effective_locks(l.id);
+        if picked && !(locks.all || locks.pixels) {
+            out.push((l.id, sh.fill.clone(), sh.stroke.clone()));
         }
-    });
-    if let Some((id, fill, stroke)) = selected {
-        let width = stroke.as_ref().map_or(0.0, |s| s.width);
-        let new_fill = stroke.as_ref().map_or(Value::Null, |s| paint_param(&s.paint));
-        let new_stroke = match &fill {
-            Some(f) => json!({"color": paint_param(f), "width": if width > 0.0 { width } else { enabled_stroke_width(0.0) }}),
-            None => Value::Null,
+    }
+    // `walk` goes bottom to top; the chips show the top one.
+    out.reverse();
+    out
+}
+
+fn key_of(app: &PhotocraftApp) -> Option<(u64, u64, Vec<u64>)> {
+    let st = app.session.active()?;
+    Some((st.doc.id.0, st.revision, st.selected_layers().iter().map(|l| l.0).collect()))
+}
+
+/// Copy the selected shape's fill and stroke into the chips and the next shape's options when the
+/// selection or the document changed (not when only the tool did: a colour picked for the next
+/// shape stays). Called every frame from the toolbar.
+pub(crate) fn sync(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    let id = egui::Id::unique("hr-shape-paint-sync");
+    let key = key_of(app);
+    let last = ctx.data(|d| d.get_temp::<Option<(u64, u64, Vec<u64>)>>(id));
+    if last.as_ref() == Some(&key) {
+        return;
+    }
+    ctx.data_mut(|d| d.insert_temp(id, key));
+    // The first frame only remembers where things are.
+    if last.is_none() || !vector_context(app) || app.ui.text_edit.is_some() {
+        return;
+    }
+    let Some((_, fill, stroke)) = targets(app).into_iter().next() else { return };
+    let o = &mut app.ui.tool_options;
+    o.shape_fill = fill.is_some();
+    match &fill {
+        Some(Fill::Solid(c)) => {
+            app.session.tools.foreground = crate::shape_paint_ui::rgba_of(c);
+            app.ui.tool_options.shape_fill_gradient = None;
+        }
+        Some(g @ Fill::Gradient { .. }) => app.ui.tool_options.shape_fill_gradient = Some(g.clone()),
+        _ => {}
+    }
+    let o = &mut app.ui.tool_options;
+    match stroke.as_ref().filter(|s| s.width > 0.0) {
+        Some(s) => {
+            o.stroke_width = s.width;
+            o.shape_stroke = crate::shape_stroke_ui::StrokeOptions::from(s);
+            match &s.paint {
+                Fill::Solid(c) => {
+                    o.shape_stroke_gradient = None;
+                    app.session.tools.background = crate::shape_paint_ui::rgba_of(c);
+                }
+                g @ Fill::Gradient { .. } => o.shape_stroke_gradient = Some(g.clone()),
+                _ => {}
+            }
+        }
+        None => o.stroke_width = 0.0,
+    }
+}
+
+/// A history key: the picks of one gesture (a Color panel drag) share a step.
+fn step_key(app: &mut PhotocraftApp, gesture: Option<String>) -> String {
+    match gesture {
+        Some(g) => format!("hr-shape-paint-{g}"),
+        None => format!("hr-shape-paint-{}", app.ui.alloc_id()),
+    }
+}
+
+fn report(app: &mut PhotocraftApp, r: Result<(), String>) {
+    if let Err(e) = r {
+        app.ui.status = e;
+        app.ui.status_error = true;
+    }
+}
+
+/// The foreground (`stroke` false) or background colour just changed: in a vector context, it
+/// becomes the fill or stroke of the selected shapes and of the next shape. Returns whether it
+/// was a vector context (then the caller leaves shapes alone).
+pub(crate) fn paint_changed(app: &mut PhotocraftApp, stroke: bool, gesture: Option<String>) -> bool {
+    if !vector_context(app) || app.ui.text_edit.is_some() {
+        return false;
+    }
+    let c = if stroke { app.session.tools.background } else { app.session.tools.foreground };
+    let o = &mut app.ui.tool_options;
+    if stroke {
+        o.shape_stroke_gradient = None;
+        o.stroke_width = enabled_stroke_width(o.stroke_width);
+    } else {
+        o.shape_fill_gradient = None;
+        o.shape_fill = true;
+    }
+    let shapes = targets(app);
+    if shapes.is_empty() {
+        return true;
+    }
+    let key = step_key(app, gesture);
+    let r = shapes.iter().try_for_each(|(id, fill, st)| {
+        // A paint keeps its own opacity; one that already has the colour is left alone.
+        let p = if stroke {
+            let alpha = match st.as_ref().map(|s| &s.paint) {
+                Some(Fill::Solid(k)) => k.alpha,
+                _ => 1.0,
+            };
+            let color = [c[0], c[1], c[2], alpha];
+            let width = st.as_ref().map_or(0.0, |s| s.width);
+            if width > 0.0 && st.as_ref().is_some_and(|s| s.paint == solid(color)) {
+                return Ok(());
+            }
+            json!({"layer": id.0, "stroke": {"color": color, "width": enabled_stroke_width(width)}, "coalesce": key})
+        } else {
+            let alpha = match fill {
+                Some(Fill::Solid(k)) => k.alpha,
+                _ => 1.0,
+            };
+            let color = [c[0], c[1], c[2], alpha];
+            if fill.as_ref() == Some(&solid(color)) {
+                return Ok(());
+            }
+            json!({"layer": id.0, "fill": color, "coalesce": key})
         };
-        app.run("shape.edit", json!({"layer": id.0, "fill": new_fill, "stroke": new_stroke}))?;
+        app.run("shape.edit", p).map(|_| ())
+    });
+    report(app, r);
+    true
+}
+
+/// None: turn the fill (or the stroke) off, on the selected shapes and for the next shape.
+pub(crate) fn set_none(app: &mut PhotocraftApp, stroke: bool) {
+    if stroke {
+        app.ui.tool_options.stroke_width = 0.0;
+    } else {
+        app.ui.tool_options.shape_fill = false;
+    }
+    let key = step_key(app, None);
+    let shapes = targets(app);
+    let r = shapes.iter().try_for_each(|(id, fill, st)| {
+        let off = if stroke { st.as_ref().is_none_or(|s| s.width <= 0.0) } else { fill.is_none() };
+        if off {
+            return Ok(());
+        }
+        let mut p = json!({"layer": id.0, "coalesce": key});
+        p[if stroke { "stroke" } else { "fill" }] = Value::Null;
+        app.run("shape.edit", p).map(|_| ())
+    });
+    report(app, r);
+}
+
+/// Default Fill and Stroke, as in Vector: a white fill and a black stroke, on the selected shapes
+/// and for the next shape.
+pub(crate) fn defaults(app: &mut PhotocraftApp) {
+    let (white, black) = ([1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0]);
+    if let Err(e) = app.run("tools.setColors", json!({"foreground": white, "background": black})) {
+        return report(app, Err(e));
+    }
+    let o = &mut app.ui.tool_options;
+    o.shape_fill = true;
+    o.shape_fill_gradient = None;
+    o.shape_stroke_gradient = None;
+    o.stroke_width = enabled_stroke_width(o.stroke_width);
+    let key = step_key(app, None);
+    let shapes = targets(app);
+    let r = shapes.iter().try_for_each(|(id, _, st)| {
+        let width = enabled_stroke_width(st.as_ref().map_or(0.0, |s| s.width));
+        app.run("shape.edit", json!({"layer": id.0, "fill": white, "stroke": {"color": black, "width": width}, "coalesce": key})).map(|_| ())
+    });
+    report(app, r);
+}
+
+fn swap_shape(id: LayerId, sh: (&Option<Fill>, &Option<photocraft_doc::ShapeStroke>), key: &str) -> Value {
+    let (fill, stroke) = sh;
+    let stroke = stroke.as_ref().filter(|s| s.width > 0.0);
+    let width = stroke.map_or(0.0, |s| s.width);
+    let new_fill = stroke.map_or(Value::Null, |s| paint_param(&s.paint));
+    let new_stroke = match fill {
+        Some(f) => json!({"color": paint_param(f), "width": enabled_stroke_width(width)}),
+        None => Value::Null,
+    };
+    json!({"layer": id.0, "fill": new_fill, "stroke": new_stroke, "coalesce": key})
+}
+
+/// Swap fill and stroke: on the selected shapes (one History step), and for the next shape.
+pub(crate) fn swap(app: &mut PhotocraftApp) -> Result<(), String> {
+    let key = step_key(app, None);
+    let shapes = targets(app);
+    for (id, fill, stroke) in &shapes {
+        app.run("shape.edit", swap_shape(*id, (fill, stroke), &key))?;
     }
     let (fg, bg) = (app.session.tools.foreground, app.session.tools.background);
     app.run("tools.setColors", json!({"foreground": bg, "background": fg}))?;
@@ -36,4 +236,127 @@ pub(crate) fn swap(app: &mut PhotocraftApp) -> Result<(), String> {
     o.shape_fill = had_stroke;
     o.stroke_width = if had_fill { enabled_stroke_width(o.stroke_width) } else { 0.0 };
     Ok(())
+}
+
+/// What a chip shows: the paint, or None (off).
+pub(crate) enum Shown {
+    Color([f32; 4]),
+    Gradient(Fill),
+    None,
+}
+
+/// The fill (`stroke` false) or stroke the chips show: the next shape's, which [`sync`] keeps
+/// equal to the selected shape's.
+pub(crate) fn shown(app: &PhotocraftApp, stroke: bool) -> Shown {
+    let o = &app.ui.tool_options;
+    let (on, gradient, color) = if stroke {
+        (o.stroke_width > 0.0, &o.shape_stroke_gradient, app.session.tools.background)
+    } else {
+        (o.shape_fill, &o.shape_fill_gradient, app.session.tools.foreground)
+    };
+    match (on, gradient) {
+        (false, _) => Shown::None,
+        (true, Some(g)) => Shown::Gradient(g.clone()),
+        (true, None) => Shown::Color(color),
+    }
+}
+
+/// Paint a chip's content into `r` (`round`: a circle): its colour or gradient, or None's white
+/// with a red slash.
+pub(crate) fn paint_chip(p: &egui::Painter, r: egui::Rect, radius: f32, round: bool, shown: &Shown, danger: egui::Color32) {
+    use egui::{Color32, Stroke};
+    let fill = |c: Color32| {
+        if round {
+            p.circle_filled(r.center(), r.width() / 2.0, c);
+        } else {
+            p.rect_filled(r, radius, c);
+        }
+    };
+    match shown {
+        Shown::Color(c) => fill(crate::shape_paint_ui::rgba32(*c)),
+        Shown::Gradient(Fill::Gradient { stops, .. }) if !stops.is_empty() => {
+            // A left-to-right ramp through the stops, as the options bar's swatch.
+            let rgb = |c: &photocraft_doc::Color| {
+                let v = c.to_rgba8();
+                Color32::from_rgba_unmultiplied(v[0], v[1], v[2], v[3])
+            };
+            let mut ramp: Vec<(f32, Color32)> = stops.iter().map(|(t, c)| (t.clamp(0.0, 1.0), rgb(c))).collect();
+            let (first, last) = (ramp[0].1, ramp[ramp.len() - 1].1);
+            ramp.insert(0, (0.0, first));
+            ramp.push((1.0, last));
+            let mut mesh = egui::Mesh::default();
+            let inner = if round { r.shrink(r.width() * 0.15) } else { r };
+            for (i, (t, c)) in ramp.iter().enumerate() {
+                let x = inner.left() + inner.width() * t;
+                mesh.colored_vertex(egui::pos2(x, inner.top()), *c);
+                mesh.colored_vertex(egui::pos2(x, inner.bottom()), *c);
+                if i > 0 {
+                    let k = (i as u32) * 2;
+                    mesh.add_triangle(k - 2, k - 1, k);
+                    mesh.add_triangle(k - 1, k, k + 1);
+                }
+            }
+            p.add(mesh);
+        }
+        Shown::Gradient(_) => fill(Color32::GRAY),
+        Shown::None => {
+            fill(Color32::WHITE);
+            let s = r.shrink(r.width() * 0.12);
+            p.line_segment([s.left_bottom(), s.right_top()], Stroke::new(1.5, danger));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use photocraft_doc::ShapeLayer;
+
+    fn app_with_shape() -> (PhotocraftApp, LayerId) {
+        let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
+        app.session.execute("file.new", json!({"width": 64, "height": 48})).unwrap();
+        let id = LayerId(app.run("shape.create", json!({"rect": [8, 8, 40, 30], "fill": "#ff0000"})).unwrap()["layer"].as_u64().unwrap());
+        app.ui.tool_options.hr_vector_toolbar = true;
+        (app, id)
+    }
+
+    fn shape(app: &PhotocraftApp, id: LayerId) -> ShapeLayer {
+        match &app.session.active().unwrap().doc.layer(id).unwrap().content {
+            LayerContent::Shape(sh) => sh.clone(),
+            _ => panic!("not a shape"),
+        }
+    }
+
+    /// In Vector mode the background colour becomes the selected shape's stroke, adding one.
+    #[test]
+    fn background_strokes_the_selected_shape() {
+        let (mut app, id) = app_with_shape();
+        app.session.tools.background = [0.0, 0.0, 1.0, 1.0];
+        assert!(paint_changed(&mut app, true, None));
+        let st = shape(&app, id).stroke.expect("a stroke");
+        assert!(st.width > 0.0);
+        assert_eq!(st.paint, solid([0.0, 0.0, 1.0, 1.0]));
+        assert!(app.ui.tool_options.stroke_width > 0.0, "the next shape is stroked too");
+    }
+
+    /// Swap gives the shape its stroke as fill and its fill as stroke.
+    #[test]
+    fn swap_swaps_the_shape() {
+        let (mut app, id) = app_with_shape();
+        swap(&mut app).unwrap();
+        let sh = shape(&app, id);
+        assert!(sh.fill.is_none(), "it had no stroke, so no fill now");
+        assert!(sh.stroke.is_some_and(|s| s.width > 0.0));
+    }
+
+    /// Outside a vector context nothing changes on the shape.
+    #[test]
+    fn pixel_mode_leaves_shapes() {
+        let (mut app, id) = app_with_shape();
+        app.ui.tool_options.hr_vector_toolbar = false;
+        app.ui.tool = crate::state::Tool::Brush;
+        app.session.tools.background = [0.0, 0.0, 1.0, 1.0];
+        assert!(!paint_changed(&mut app, true, None));
+        assert!(shape(&app, id).stroke.is_none());
+    }
 }

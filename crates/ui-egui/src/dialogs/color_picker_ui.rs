@@ -1045,6 +1045,8 @@ fn confirm_target(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Val
     let r = app.run("tools.setColors", params)?;
     if target == "foreground" {
         crate::apply_color::foreground_changed(app, None);
+    } else if target == "background" {
+        crate::apply_color::background_changed(app, None); // fork: UPSTREAM.md › Fill and stroke chips
     }
     Ok(r)
 }

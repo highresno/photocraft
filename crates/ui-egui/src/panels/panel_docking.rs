@@ -1594,7 +1594,7 @@ impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
             "adjustments" => "adjustment-layer",
             "character" => "type",
             "paragraph" => "align-left",
-            "align" => "align-edge-left",           // fork
+            "align" => "align-edge-left",       // fork
             "mergeShapes" => "path-op-combine", // fork
             "navigator" => "navigation",
             "histogram" => "gauge",

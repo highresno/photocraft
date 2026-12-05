@@ -56,10 +56,13 @@ fn colors(app: &PhotocraftApp, ctx: &egui::Context) -> Arc<Vec<Vec<Color32>>> {
 /// Set the foreground (or background) colour from a swatch.
 pub fn use_swatch(app: &mut PhotocraftApp, name: &str, background: bool) {
     let target = if background { "background" } else { "foreground" };
-    if run(app, "swatches.use", json!({"swatch": name, "target": target})).is_some() && !background {
+    let used = run(app, "swatches.use", json!({"swatch": name, "target": target})).is_some(); // fork: `used`
+    if used && !background {
         // Clicking a swatch recolours the selected characters (#364), or the selected type and
         // shape layers whatever the tool, as in Photoshop (#9238).
         crate::apply_color::swatch_picked(app);
+    } else if used {
+        crate::apply_color::background_changed(app, None); // fork: Fill and stroke chips
     }
 }
 

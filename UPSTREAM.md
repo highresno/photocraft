@@ -1078,6 +1078,24 @@ the same commit. Format:
   reading `hr_vector_toolbar::sections(app)`. New upstream vector tools may belong in
   `VECTOR_SECTIONS` too.
 
+### Fill and stroke chips (since 2026-12-05)
+- What: in Vector mode, or with a shape tool, a Pen or a path selection tool, the toolbar's
+  foreground / background chips are Vector's Fill and Stroke: the front chip is the fill, the back
+  one the stroke (drawn as a ring), None shows as a red slash. They show the selected shape's fill
+  and stroke (copied into the colours when the selection or document changes). A new foreground
+  or background (chip Color Picker, Color panel, Swatches, Alt-click) recolours the fill or
+  stroke of every selected shape, Vector layers' shapes included, one History step, and the next
+  shape uses it. Swap swaps fill and stroke, Default gives white fill / black stroke, a small None
+  button under the fill chip (Alt: stroke) and the chips' right-click menu turn one off. Pixel
+  mode with other tools is unchanged.
+- Why: Magnus wants the colour chips to drive vector shapes like in Vector/Illustrator.
+- Files: `crates/ui-egui/src/tools/hr_shape_paint.rs` (logic, drawing, tests), `// fork:` lines in
+  `panels/toolbar.rs` (`color_chips`, `hr_chip`), `panels/apply_color.rs` (`recolour`,
+  `background_changed`), `dialogs/color_picker_ui.rs`, `panels/color.rs`,
+  `panels/color_panel_ui.rs`, `panels/swatches_ui.rs`.
+- On sync: if upstream reworks the chips or `apply_color`, keep the `hr_shape_paint` calls
+  (sync, chip drawing, swap/default/none in a vector context, background → stroke).
+
 ### Shape is called Vector (since 2026-12-05)
 - What: in the English UI, shape layers are "Vector" layers: Path to Vector, Vector to Path,
   Convert to Vector, Rasterize Vector, New Vector Layer, the Pen's Vector mode, the Properties
