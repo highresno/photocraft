@@ -110,6 +110,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // A new active layer opens its parent groups and is scrolled into view (#152).
     let reveal = crate::layer_reveal::track(app, ui.ctx());
     super::hr_artboards::prepare_layers(app, ui.ctx()); // fork: UPSTREAM.md › Artboards panel
+    crate::input::hr_layers_delete::note_panel(ui); // fork: UPSTREAM.md › Delete layers without asking
     let Some(st) = app.session.active() else {
         empty(ui, tl!("No document"));
         return;
@@ -423,10 +424,8 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             actions.push(crate::smart_ui::trash_action(picked));
             crate::smart_ui::deselect(&ctx, doc.id);
         } else if trash.clicked() {
-            // Like Photoshop, ⌥/Alt-click deletes without asking.
-            let confirm = delete == "layer.delete" && !ui.input(|i| i.modifiers.alt);
-            let params = if confirm { json!({"__trash": true}) } else { json!({}) };
-            actions.push((delete.into(), params));
+            // fork: never asks; Undo brings the layer back (UPSTREAM.md › Delete layers without asking).
+            actions.push((delete.into(), json!({})));
         }
         actions.extend(footer_drop(ui, &trash, footer_drag, "layer.delete"));
         actions.extend(fx_trash_drop(ui, &trash, fx_footer_drag));

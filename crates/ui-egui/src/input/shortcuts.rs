@@ -685,7 +685,12 @@ fn handle_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
         return;
     }
     let focus = crate::shortcut_dispatch::Focus::of(ctx);
-    if handle_modal_canvas_keys(app, ctx, focus) || handle_pen_and_work_path_keys(app, ctx, focus) || handle_object_tool_keys(app, ctx) {
+    // fork: ⌫ / Delete after a click in Layers deletes layers (UPSTREAM.md › Delete layers without asking).
+    if handle_modal_canvas_keys(app, ctx, focus)
+        || crate::input::hr_layers_delete::keys(app, ctx, focus)
+        || handle_pen_and_work_path_keys(app, ctx, focus)
+        || handle_object_tool_keys(app, ctx)
+    {
         return;
     }
     // fork: mouse buttons 4 and 5 run their commands (UPSTREAM.md › Cycle tools with mouse buttons).

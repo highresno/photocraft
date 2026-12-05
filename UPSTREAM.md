@@ -63,6 +63,21 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Delete layers without asking (since 2026-12-05)
+- What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"
+  prompt (Undo brings them back). After a click in the Layers panel, Delete or Backspace deletes
+  the selected layers in one History step, even while a path tool has anchors or a work path
+  selected on the canvas. A pixel selection keeps Edit › Clear (clears the pixels), and a
+  targeted layer mask is deleted first, as the key does elsewhere. Typing in a field is untouched.
+- Why: Magnus finds the confirmation redundant (Undo is enough) and wants to delete layers from
+  the keyboard after picking them in Layers.
+- Files: `ui-egui/src/input/hr_layers_delete.rs` (new), `input.rs` (module), `input/shortcuts.rs`
+  (`handle_keys`), `panels/layers.rs` (`note_panel` call; trash sends no `__trash`),
+  `panels/mask_thumbs_ui/tests.rs` (trash test expects no prompt). All `// fork:`.
+  `dialogs/delete_layer_prompt.rs` is left as upstream; nothing opens it any more.
+- On sync: if upstream changes the trash click, keep it sending plain `layer.delete`; keep the
+  `hr_layers_delete::keys` call before the pen/work-path key handlers.
+
 ### New Bleed Guide (since 2026-12-05)
 - What: View › Guides › New Bleed Guide… asks for the bleed in mm (default 3 mm; a bare number
   is mm, other units and arithmetic work) and a colour (the guide colour boxes, magenta by
