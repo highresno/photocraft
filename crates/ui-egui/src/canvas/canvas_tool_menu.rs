@@ -603,6 +603,7 @@ pub const PEN_MENU: &[Row] = &[
     // fork: a shape layer from the path, filled with the foreground colour (UPSTREAM.md ›
     // Vector-style path tools).
     Some(("Path to Shape", "path.toShape")),
+    Some(("Shape to Path", crate::hr_anchor_edit::SHAPE_TO_PATH)),
     None,
     Some(("Make Smooth", crate::hr_anchor_edit::MAKE_SMOOTH)),
     Some(("Make Corner", crate::hr_anchor_edit::MAKE_CORNER)),
@@ -1214,6 +1215,7 @@ pub fn entry_enabled(app: &PhotocraftApp, menu: &CanvasToolMenu, command: &str) 
     match command {
         // fork: not a layer's own path, which is a shape or a mask already.
         "path.toShape" => has_path && !pending_layer && (pending || menu.path_name.as_deref() != Some("layer")),
+        crate::hr_anchor_edit::SHAPE_TO_PATH => crate::hr_anchor_edit::shape_to_path_enabled(app),
         crate::hr_anchor_edit::MAKE_SMOOTH => crate::hr_anchor_edit::convert_enabled(app, true),
         crate::hr_anchor_edit::MAKE_CORNER => crate::hr_anchor_edit::convert_enabled(app, false),
         "layer.vectorMask.fromPath" => has_path && can_mask && !pending_layer,
@@ -1623,6 +1625,9 @@ pub(crate) fn make_selection(app: &mut PhotocraftApp) -> Result<(), String> {
 
 fn choose_pen(app: &mut PhotocraftApp, ctx: &Context, menu: &CanvasToolMenu, command: &str) -> Result<(), String> {
     // fork: UPSTREAM.md › Vector-style path tools.
+    if command == crate::hr_anchor_edit::SHAPE_TO_PATH {
+        return crate::hr_anchor_edit::shape_to_path(app);
+    }
     if command == crate::hr_anchor_edit::MAKE_SMOOTH || command == crate::hr_anchor_edit::MAKE_CORNER {
         return crate::hr_anchor_edit::convert_selected(app, command == crate::hr_anchor_edit::MAKE_SMOOTH);
     }

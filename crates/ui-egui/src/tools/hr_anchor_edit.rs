@@ -22,6 +22,7 @@ use crate::state::Tool;
 /// The right-click menu's rows (`canvas_tool_menu::PEN_MENU`).
 pub(crate) const MAKE_SMOOTH: &str = "hr.anchors.smooth";
 pub(crate) const MAKE_CORNER: &str = "hr.anchors.corner";
+pub(crate) const SHAPE_TO_PATH: &str = "hr.shapeToPath";
 
 /// Seconds between two presses on one anchor that make a double-click.
 const DOUBLE_CLICK_S: f64 = 0.4;
@@ -214,4 +215,33 @@ pub(crate) fn press_anchor(app: &mut PhotocraftApp, target: PathRef, k: [usize; 
     app.ui.direct_selection = DirectSelection::default();
     crate::direct_select::keep_after_command(app, selection);
     true
+}
+
+/// Shape to Path: the active shape layer's path becomes the Work Path (replacing it) and the
+/// layer goes, as one History step. The path stays selected in the Paths panel.
+pub(crate) fn shape_to_path_enabled(app: &PhotocraftApp) -> bool {
+    app.ui.pen.as_ref().is_none_or(|p| p.knots.len() < 2) && active_shape(app).is_some()
+}
+
+fn active_shape(app: &PhotocraftApp) -> Option<(LayerId, Value)> {
+    let st = app.session.active()?;
+    let id = st.active_layer?;
+    let l = st.doc.layer(id)?;
+    if st.doc.effective_locks(id).all {
+        return None;
+    }
+    match &l.content {
+        LayerContent::Shape(sh) => Some((id, photocraft_engine::vector_cmds::path_json(&sh.path))),
+        _ => None,
+    }
+}
+
+pub(crate) fn shape_to_path(app: &mut PhotocraftApp) -> Result<(), String> {
+    let Some((id, path)) = active_shape(app) else { return Ok(()) };
+    let key = step_key(app, "shape-to-path");
+    app.run("path.set", json!({"name": "work", "path": path, "coalesce": key}))?;
+    app.run("layer.delete", json!({"layer": id.0, "coalesce": key}))?;
+    app.ui.selected_path = Some("work".into());
+    app.ui.direct_selection = DirectSelection::default();
+    Ok(())
 }

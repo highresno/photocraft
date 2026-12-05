@@ -596,7 +596,8 @@ the same commit. Format:
   vector mask); Path Selection with nothing selected deletes the active shape layer. A
   double-click on an anchor with Direct Selection toggles corner/smooth (smooth handles in line
   with the neighbours), and the path right-click menu has Make Smooth / Make Corner for the
-  selected anchors.
+  selected anchors. Shape to Path (path right-click menu, under Path to Shape) turns the active
+  shape layer into the Work Path and removes the layer.
 - Why: Magnus finds Vector's path tools much better than the Photoshop-style ones upstream
   cloned, and wants Photo's to feel the same.
 - Files: `crates/ui-egui/src/tools/hr_path_guides.rs` (all the snapping and its drawing), and
@@ -615,7 +616,7 @@ the same commit. Format:
   `tools/vector_ui/options.rs`, the swap button in `tools/shape_options.rs` (`options_bar`), and
   `tools/hr_shape_paint.rs`. Delete and corner/smooth: `tools/hr_anchor_edit.rs`, with
   `// fork:` hooks in `input/shortcuts.rs` (Delete key), `tools/direct_select.rs` (`press`) and
-  `canvas/canvas_tool_menu.rs` (two `PEN_MENU` rows, `entry_enabled`, `choose_pen`).
+  `canvas/canvas_tool_menu.rs` (Make Smooth / Make Corner / Shape to Path `PEN_MENU` rows, `entry_enabled`, `choose_pen`).
 - On sync: big divergence from upstream in the path tools. Upstream edits these files often:
   keep our hooks (they are one or two lines each) and re-apply them where upstream moved the
   code. If upstream adds its own path Smart Guides, ask Magnus which to keep. Upstream tests that
