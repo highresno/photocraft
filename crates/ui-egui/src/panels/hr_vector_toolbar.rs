@@ -24,9 +24,48 @@ pub(crate) const VECTOR_SECTIONS: &[&[&[Tool]]] = &[
     &[&[Tool::Artboard, Tool::Slice, Tool::SliceSelect], &[Tool::Hand, Tool::RotateView], &[Tool::Zoom]],
 ];
 
-/// The sections the toolbar shows now: the Vector set or the Pixel set.
-pub(crate) fn sections(app: &PhotocraftApp) -> &'static [&'static [&'static [Tool]]] {
-    if app.ui.tool_options.hr_vector_toolbar { VECTOR_SECTIONS } else { super::toolbar::TOOL_SECTIONS }
+/// Headings of [`VECTOR_SECTIONS`] in Edit › Toolbar.
+pub(crate) const VECTOR_SECTION_NAMES: [&str; 5] = ["Select", "Draw and Type", "Shapes and Paths", "Sample and Measure", "Navigate"];
+
+/// Slot indexes of tools added to the Vector toolbar start here, after the Vector set's own.
+const EXTRA_INDEX: usize = 1000;
+
+/// Whether `tool` is one of the Vector toolbar's own tools.
+pub(crate) fn in_vector_set(tool: Tool) -> bool {
+    contains(VECTOR_SECTIONS, tool)
+}
+
+/// The Pixel toolbar's slots holding tools added to the Vector toolbar in Edit › Toolbar, each
+/// with only those tools, as one more section at the end (`extra` holds tool names).
+pub(crate) fn extra_slots(extra: &[String]) -> Vec<(usize, Vec<Tool>)> {
+    let extra: Vec<Tool> = extra.iter().filter_map(|n| Tool::from_name(n)).filter(|t| !in_vector_set(*t)).collect();
+    super::toolbar::TOOL_SECTIONS
+        .iter()
+        .flat_map(|s| s.iter())
+        .enumerate()
+        .map(|(i, slot)| (EXTRA_INDEX + i, slot.iter().copied().filter(|t| extra.contains(t)).collect::<Vec<_>>()))
+        .filter(|(_, tools)| !tools.is_empty())
+        .collect()
+}
+
+/// The toolbar as shown now: sections of (slot index, visible tools). Pixel mode hides what
+/// `prefs.toolbar.hidden` names; Vector mode has its own hidden list and added tools.
+pub(crate) fn visible(app: &PhotocraftApp) -> Vec<Vec<(usize, Vec<Tool>)>> {
+    let o = &app.ui.tool_options;
+    if !o.hr_vector_toolbar {
+        return super::toolbar::visible_sections_in(super::toolbar::TOOL_SECTIONS, &app.session.prefs().toolbar.hidden);
+    }
+    let mut sections = super::toolbar::visible_sections_in(VECTOR_SECTIONS, &o.hr_vector_hidden);
+    let extra = extra_slots(&o.hr_vector_extra);
+    if !extra.is_empty() {
+        sections.push(extra);
+    }
+    sections
+}
+
+/// The visible tools of the toolbar slot holding `tool`, or none when it isn't shown.
+pub(crate) fn visible_slot(app: &PhotocraftApp, tool: Tool) -> Option<Vec<Tool>> {
+    visible(app).into_iter().flatten().map(|(_, slot)| slot).find(|slot| slot.contains(&tool))
 }
 
 fn first_tool(sections: &[&[&[Tool]]]) -> Tool {
@@ -53,9 +92,10 @@ pub(crate) fn set_mode(app: &mut PhotocraftApp, vector: bool) {
     o.hr_vector_toolbar = vector;
     follow_mode(o);
     let (sections, remembered) = if vector { (VECTOR_SECTIONS, o.hr_vector_tool) } else { (super::toolbar::TOOL_SECTIONS, o.hr_pixel_tool) };
+    let added = |t: Tool| vector && o.hr_vector_extra.iter().any(|n| Tool::from_name(n) == Some(t));
     let next = match remembered {
-        Some(t) if contains(sections, t) => t,
-        _ if contains(sections, current) => current,
+        Some(t) if contains(sections, t) || added(t) => t,
+        _ if contains(sections, current) || added(current) => current,
         _ => first_tool(sections),
     };
     crate::tool_memory::select(app, next);

@@ -174,7 +174,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     let (_, bx) = toolbar_columns(t.pro);
     let m = if t.pro { 5i8 } else { 7i8 };
-    let sections = visible_sections_in(super::hr_vector_toolbar::sections(app), &app.session.prefs().toolbar.hidden); // fork: Pixel / Vector
+    let sections = super::hr_vector_toolbar::visible(app); // fork: Pixel / Vector, own tools per mode
     // Two columns when the header chevron asks for them; a column that doesn't fit scrolls.
     let double = app.ui.panels.toolbar_double;
     let w = toolbar_width(t.pro, double);

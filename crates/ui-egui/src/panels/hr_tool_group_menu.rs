@@ -20,6 +20,7 @@ pub(crate) fn group_of(tool: Tool, hidden: &[String]) -> Vec<Tool> {
 }
 
 /// [`group_of`] in the Pixel or Vector toolbar (`hr_vector_toolbar.rs`).
+#[cfg(test)]
 pub(crate) fn group_in(all: &[&[&[Tool]]], tool: Tool, hidden: &[String]) -> Vec<Tool> {
     super::toolbar::visible_sections_in(all, hidden).into_iter().flatten().map(|(_, slot)| slot).find(|slot| slot.contains(&tool)).unwrap_or_default()
 }
@@ -32,7 +33,7 @@ pub(crate) const CHEVRON_W: f32 = 14.0;
 /// doesn't shift between tools, but draw nothing.
 pub(crate) fn chevron_and_menu(app: &mut PhotocraftApp, ui: &mut Ui, icon: &egui::Response, enabled: bool) {
     let t = Tokens::get(ui.ctx());
-    let group = group_in(super::hr_vector_toolbar::sections(app), app.ui.tool, &app.session.prefs().toolbar.hidden);
+    let group = super::hr_vector_toolbar::visible_slot(app, app.ui.tool).unwrap_or_default();
     let many = group.len() > 1 && enabled;
     let (r, chev) = ui.allocate_exact_size(vec2(CHEVRON_W, crate::widgets::bar::CONTROL_H), if many { Sense::click() } else { Sense::hover() });
     if !many {

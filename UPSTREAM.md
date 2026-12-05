@@ -1418,6 +1418,19 @@ the same commit. Format:
 - On sync: if upstream rewrites `is_enabled`, keep a rule that enables `window.panel.<registered
   panel>`.
 
+### Toolbar editor per mode (since 2026-12-05)
+- What: Edit › Keyboard Shortcuts and Menus › Toolbar has Pixel and Vector tabs (opens on the
+  current mode). Each mode has its own shown tools: Pixel keeps `prefs.toolbar.hidden`, Vector
+  uses `ToolOptions::hr_vector_hidden`, and its "More Tools" section adds any Pixel tool to the
+  Vector toolbar (`hr_vector_extra`, shown as one extra section at the end).
+- Why: Magnus wants to choose himself which tools each mode offers; the editor only listed the
+  Pixel tools.
+- Files: `prefs/prefs_ui/toolbar_editor.rs` (tabs, sections, card/preview take (tool, shown)),
+  `panels/hr_vector_toolbar.rs` (`visible`, `visible_slot`, `extra_slots`, section names),
+  `state/tool_options.rs` (two fields), `// fork:` lines in `panels/toolbar.rs`,
+  `panels/hr_tool_group_menu.rs`, `input/hr_tool_cycle.rs`.
+- On sync: if upstream changes `TOOL_SECTIONS` or the toolbar editor, keep both tabs.
+
 ## Log
 
 Newest first.

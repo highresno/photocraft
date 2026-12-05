@@ -115,12 +115,7 @@ pub fn dispatch_buttons(app: &mut PhotocraftApp, ctx: &egui::Context) -> bool {
 
 /// The visible tools of the toolbar slot holding `tool`, in flyout order.
 fn slot_of(app: &PhotocraftApp, tool: Tool) -> Option<Vec<Tool>> {
-    let hidden: Vec<Tool> = app.session.prefs().toolbar.hidden.iter().filter_map(|n| Tool::from_name(n)).collect();
-    crate::panels::hr_vector_toolbar::sections(app)
-        .iter()
-        .flat_map(|section| section.iter())
-        .find(|slot| slot.contains(&tool))
-        .map(|slot| slot.iter().copied().filter(|t| *t == tool || !hidden.contains(t)).collect())
+    crate::panels::hr_vector_toolbar::visible_slot(app, tool)
 }
 
 /// The tool after (or before) `from` in its toolbar slot, wrapping; `from` itself when the slot

@@ -152,6 +152,13 @@ pub struct ToolOptions {
     pub hr_pixel_tool: Option<Tool>,
     #[serde(default)]
     pub hr_vector_tool: Option<Tool>,
+    /// fork: Edit › Toolbar's Vector tab: Vector-set tools hidden, and other tools added to the
+    /// Vector toolbar (UPSTREAM.md › Toolbar editor per mode). The Pixel toolbar keeps
+    /// `prefs.toolbar.hidden`.
+    #[serde(default)]
+    pub hr_vector_hidden: Vec<String>,
+    #[serde(default)]
+    pub hr_vector_extra: Vec<String>,
     /// Marquee options bar: "normal" | "fixedRatio" | "fixedSize", with the ratio or size.
     #[serde(default = "default_marquee_style")]
     pub marquee_style: String,
@@ -545,6 +552,8 @@ impl Default for ToolOptions {
             hr_vector_toolbar: false,
             hr_pixel_tool: None,
             hr_vector_tool: None,
+            hr_vector_hidden: Vec::new(),
+            hr_vector_extra: Vec::new(),
             marquee_style: default_marquee_style(),
             marquee_width: 1.0,
             marquee_height: 1.0,
