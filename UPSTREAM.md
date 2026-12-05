@@ -1409,6 +1409,15 @@ the same commit. Format:
   `__mode`, `__orig`), update `hr_popover.rs`. Upstream tests that click the old dialog's
   buttons or sample the image with the picker open may fail.
 
+### Window menu opens fork panels (since 2026-12-05)
+- What: Window › Align, Artboards and Merge Shapes are no longer greyed out; any panel in the
+  docking registry (`PANELS`) is enabled in the Window menu and opens in its group (or floating).
+- Why: they were greyed out in Pixel and Vector mode because the enabled check fell through to the
+  engine, which does not know our panels.
+- Files: one `// fork:` arm in `crates/ui-egui/src/menus/state.rs` (`is_enabled`).
+- On sync: if upstream rewrites `is_enabled`, keep a rule that enables `window.panel.<registered
+  panel>`.
+
 ## Log
 
 Newest first.
