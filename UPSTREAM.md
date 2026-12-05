@@ -97,7 +97,8 @@ the same commit. Format:
   Type shows font, style, size, colour and alignment (the Type options bar's controls); a vector
   shape shows Fill, swap, Stroke colour, width and dashes, and Radius (the shape options bar);
   paths show Simplify…, Smooth… (`vector.simplify`/`vector.smooth`), Make Corner/Smooth, Remove
-  Anchor Points and the Corner field while corners are selected.
+  Anchor Points and the Corner field while corners are selected; a layer mask shows Density and
+  Feather fields (`layer.layerMask.edit`).
 - Why: Magnus wants a best-in-class context-aware bar he can place where he likes, and found a
   bar that jumps from object to object distracting. He did not want a "suggested next step"
   button. Prototype: https://claude.ai/artifact/Pkrs5SJfgDqU76tX5DEYri

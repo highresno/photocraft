@@ -375,8 +375,44 @@ fn lead(app: &mut PhotocraftApp, ui: &mut egui::Ui, sit: Situation) -> bool {
             ui.push_id("hr-bar-corners", |ui| crate::hr_live_corners::options_field(app, ui));
             false
         }
+        Situation::Mask => mask_fields(app, ui),
         _ => false,
     }
+}
+
+/// The targeted layer mask's Density and Feather, as the Properties panel edits them (one undo
+/// step per drag or typed value).
+fn mask_fields(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
+    let Some((document, layer, density, feather)) = app.session.active().and_then(|st| {
+        let l = st.doc.layer(st.active_layer?)?;
+        let m = l.mask.as_ref()?;
+        Some((st.doc.id.0, l.id.0, m.density, m.feather))
+    }) else {
+        return false;
+    };
+    // A new history step per press: values typed or dragged in one gesture coalesce.
+    let key = ui.scope_id().with("hr-bar-mask-gesture");
+    let pressed = ui.input(|i| i.pointer.any_pressed());
+    let gesture = ui.data_mut(|d| {
+        let g = d.get_temp_mut_or_default::<u64>(key);
+        if pressed {
+            *g = g.wrapping_add(1);
+        }
+        *g
+    });
+    for (field, label, mut value, max, unit) in [("density", tl!("Density:"), density * 100.0, 100.0, "%"), ("feather", tl!("Feather:"), feather, 1000.0, "px")]
+    {
+        crate::panels::opt_label(ui, label);
+        if crate::widgets::value_field(ui, &mut value, 0.0..=max, unit, 58.0).accessible_name(label).changed() {
+            let mut params = json!({"document": document, "layer": layer, "coalesce": format!("hr-bar-mask:{document}:{layer}:{field}:{gesture}")});
+            params[field] = json!(value);
+            if let Err(e) = app.run("layer.layerMask.edit", params) {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+        }
+    }
+    true
 }
 
 /// Remove Anchor Points: what Delete removes with anchors selected.
