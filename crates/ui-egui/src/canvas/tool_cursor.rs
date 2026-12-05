@@ -417,7 +417,8 @@ pub fn pen(ctx: &egui::Context, tool: Tool) -> Option<CursorIcon> {
     }
     let scale = native_scale(ctx);
     let image = cached_pen_image(ctx, variant, scale)?;
-    ctx.set_cursor_image(Some(image));
+    // fork: the purple click-point dot (UPSTREAM.md › Tool icon cursors).
+    ctx.set_cursor_image(Some(hr_icon::with_dot(ctx, image)));
     Some(CursorIcon::None)
 }
 
@@ -451,6 +452,8 @@ fn show(painter: &Painter, at: Pos2, shape: Shape) -> CursorIcon {
     if native(ctx) {
         let scale = native_scale(ctx);
         if let Some(image) = cached_image(ctx, &shape, scale) {
+            // fork: the purple click-point dot on the pipette (UPSTREAM.md › Tool icon cursors).
+            let image = if matches!(shape, Shape::Pipette) { hr_icon::with_dot(ctx, image) } else { image };
             ctx.set_cursor_image(Some(image));
             return CursorIcon::None;
         }
