@@ -61,6 +61,7 @@ pub(crate) static OPTICAL: &[(&str, f32, f32, f32)] = &[
     ("rectangle-horizontal", 0.882, 0.00, 0.00),
     ("ruler", 0.921, 0.00, 0.00),
     ("sampler", 0.872, 0.00, 0.00),
+    ("scissors", 0.923, 0.00, 0.00),
     ("shape-builder", 0.899, 0.00, 0.00),
     ("slash", 1.180, 0.00, 0.00),
     ("slice-knife", 1.061, 0.00, 0.00),

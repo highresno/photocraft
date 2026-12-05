@@ -27,6 +27,7 @@ pub mod gradient_ui;
 pub(crate) mod hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path tools
 pub mod hr_brush_popup;
 pub(crate) mod hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
+pub(crate) mod hr_scissors; // fork: UPSTREAM.md › Scissors tool
 pub(crate) mod hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
 pub(crate) mod hr_move_select; // fork: UPSTREAM.md › Move tool transform box
 pub(crate) mod hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools

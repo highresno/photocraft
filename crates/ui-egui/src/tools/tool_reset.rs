@@ -271,6 +271,7 @@ pub fn option_keys(tool: Tool) -> &'static [&'static str] {
         Tool::ColorSampler
         | Tool::SwatchPicker // fork
         | Tool::ShapeBuilder // fork
+        | Tool::Scissors // fork
         | Tool::Ruler
         | Tool::Note
         | Tool::Count

@@ -1145,6 +1145,22 @@ the same commit. Format:
   (`assets/icons/shape-builder.svg`, Hugeicons `union-circle`, `icon_optical.rs`).
 - On sync: if upstream adds tools, keep `Tool::ALL` and `shell_commands::TOOLS` in the same order.
 
+### Scissors tool (since 2026-12-05)
+- What: a Scissors tool in the Vector toolbar (own slot after Shape Builder; no key). A click on a
+  segment or anchor of the active path (selected vector shape, vector mask, Work Path or selected
+  saved path) cuts it there: a closed path opens, an open path splits in two (the second part
+  stays in the same component). Hover highlights the segment and where the cut goes. One History
+  step ("Scissors").
+- Why: Magnus wants Vector's (Illustrator's) vector tools in Photo's Vector mode.
+- Files: engine `cmd/path_edit_cmds/hr_cut.rs` (new, `path.cut`), `// fork:` lines in
+  `path_edit_cmds.rs`, `cmd.rs`, `shell_commands.rs` (`tools.select.scissors`); ui-egui
+  `tools/hr_scissors.rs` (new), `Tool::Scissors` in `state/tool.rs`, `// fork:` lines in
+  `tools.rs`, `lib.rs`, `canvas/tool_input.rs`, `tools/vector_ui/overlay.rs`,
+  `tools/direct_select.rs` (`shows`), `tools/anchor_tools.rs` (`draw_hit` made `pub(crate)`),
+  `icons.rs`, `tools/tool_reset.rs`, `canvas/tool_cursor/hr_icon.rs`, `icon_optical.rs`,
+  `panels/hr_vector_toolbar.rs`. Uses the existing `scissors` icon.
+- On sync: as for the Shape Builder tool (keep `Tool::ALL` and `TOOLS` in the same order).
+
 ## Log
 
 Newest first.

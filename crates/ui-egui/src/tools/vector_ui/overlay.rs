@@ -140,6 +140,7 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
     let accent = Tokens::get(painter.ctx()).accent;
     let to_scr = |q: [f64; 2]| xf.to_screen(q[0] as f32, q[1] as f32);
     crate::hr_shape_builder::draw(app, painter, &to_scr, accent); // fork: UPSTREAM.md › Shape Builder tool
+    crate::hr_scissors::draw(app, painter, &to_scr, accent); // fork: UPSTREAM.md › Scissors tool
     let draw_path = |p: &Path, anchors: bool| {
         draw_outline(painter, p, &to_scr, accent);
         if anchors {

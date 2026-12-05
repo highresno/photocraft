@@ -529,6 +529,11 @@ pub(super) fn tool_event_with_view(app: &mut PhotocraftApp, ev: ToolEvent, mods:
         crate::hr_shape_builder::pointer(app, ev, mods);
         return;
     }
+    // fork: Scissors tool (UPSTREAM.md › Scissors tool).
+    if tool == Tool::Scissors {
+        crate::hr_scissors::pointer(app, ev);
+        return;
+    }
     // A locked layer (the Background without a selection, say): no drag, and Photoshop's message
     // once the pointer moves (a click says nothing). ⌘ with a selection tool here (#896); the Move
     // tool below, once Auto-Select has picked the layer.

@@ -170,6 +170,7 @@ pub fn tool_icon(t: Tool) -> &'static str {
         Tool::ColorSampler => "sampler",
         Tool::SwatchPicker => "swatch-picker", // fork
         Tool::ShapeBuilder => "shape-builder", // fork
+        Tool::Scissors => "scissors",          // fork
         Tool::Ruler => "ruler",
         Tool::Note => "message-square",
         Tool::Count => "circle-dot",

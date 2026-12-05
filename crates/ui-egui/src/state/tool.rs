@@ -73,6 +73,9 @@ pub enum Tool {
     /// fork: merges and deletes the areas where vector shapes overlap, by dragging across them
     /// (Vector's / Illustrator's Shape Builder; UPSTREAM.md › Shape Builder tool).
     ShapeBuilder,
+    /// fork: cuts a path at the clicked point (Vector's / Illustrator's Scissors;
+    /// UPSTREAM.md › Scissors tool).
+    Scissors,
     Rectangle,
     EllipseShape,
     Triangle,
@@ -87,7 +90,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 71] = [
+    pub const ALL: [Tool; 72] = [
         Tool::Move,
         Tool::Artboard,
         Tool::RectMarquee,
@@ -149,6 +152,7 @@ impl Tool {
         Tool::PathSelection,
         Tool::DirectSelection,
         Tool::ShapeBuilder, // fork
+        Tool::Scissors,     // fork
         Tool::Rectangle,
         Tool::EllipseShape,
         Tool::Triangle,
@@ -227,6 +231,7 @@ impl Tool {
             Tool::PathSelection => "Path Selection Tool",
             Tool::DirectSelection => "Direct Selection Tool",
             Tool::ShapeBuilder => "Shape Builder Tool", // fork
+            Tool::Scissors => "Scissors Tool",          // fork
             Tool::Rectangle => "Rectangle Tool",
             Tool::EllipseShape => "Ellipse Tool",
             Tool::Triangle => "Triangle Tool",
@@ -294,7 +299,7 @@ impl Tool {
             Tool::CloneStamp | Tool::PatternStamp => 'S',
             Tool::HistoryBrush | Tool::ArtHistoryBrush => 'Y',
             Tool::Blur | Tool::Sharpen | Tool::Smudge => '\0',
-            Tool::ShapeBuilder => '\0', // fork: no key of its own
+            Tool::ShapeBuilder | Tool::Scissors => '\0', // fork: no key of their own
             // In the Marquee flyout, but M cycles only the Rectangular and Elliptical Marquee.
             Tool::SingleRowMarquee | Tool::SingleColumnMarquee => '\0',
             Tool::Dodge | Tool::Burn | Tool::Sponge => 'O',
