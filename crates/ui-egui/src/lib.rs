@@ -315,6 +315,7 @@ pub use tools::frame_tool;
 pub use tools::gradient_ui;
 pub(crate) use tools::hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path tools
 pub use tools::hr_brush_popup; // fork: brush popup additions (UPSTREAM.md).
+pub use tools::hr_brush_wheel; // fork: UPSTREAM.md › Compact color picker
 pub(crate) use tools::hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
 pub(crate) use tools::hr_scissors; // fork: UPSTREAM.md › Scissors tool
 mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export
