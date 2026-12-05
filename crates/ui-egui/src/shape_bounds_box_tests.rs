@@ -55,11 +55,15 @@ fn near(got: (f64, f64, f64, f64), want: [f64; 4]) {
 }
 
 fn drag(app: &mut PhotocraftApp, from: [f64; 2], to: [f64; 2]) {
-    tool_event(app, ToolEvent::Down { x: from[0], y: from[1], pressure: 1.0 }, NONE);
+    drag_with(app, from, to, NONE);
+}
+
+fn drag_with(app: &mut PhotocraftApp, from: [f64; 2], to: [f64; 2], mods: Modifiers) {
+    tool_event(app, ToolEvent::Down { x: from[0], y: from[1], pressure: 1.0 }, mods);
     let mid = [(from[0] + to[0]) / 2.0, (from[1] + to[1]) / 2.0];
-    tool_event(app, ToolEvent::Move { x: mid[0], y: mid[1], pressure: 1.0 }, NONE);
-    tool_event(app, ToolEvent::Move { x: to[0], y: to[1], pressure: 1.0 }, NONE);
-    tool_event(app, ToolEvent::Up { x: to[0], y: to[1] }, NONE);
+    tool_event(app, ToolEvent::Move { x: mid[0], y: mid[1], pressure: 1.0 }, mods);
+    tool_event(app, ToolEvent::Move { x: to[0], y: to[1], pressure: 1.0 }, mods);
+    tool_event(app, ToolEvent::Up { x: to[0], y: to[1] }, mods);
 }
 
 #[test]
@@ -67,7 +71,8 @@ fn the_measured_drag_gives_the_reference_bounds_with_every_tool() {
     for tool in [Tool::Rectangle, Tool::PathSelection, Tool::EllipseShape, Tool::Triangle, Tool::Polygon, Tool::Line] {
         let (mut app, a, b) = app_with_two_shapes(tool);
         let steps = app.session.active().unwrap().history.past_len();
-        drag(&mut app, [723.0, 451.0], [623.0, 391.0]);
+        // fork: Shift keeps the proportions, as in Vector (UPSTREAM.md › Vector-style path tools).
+        drag_with(&mut app, [723.0, 451.0], [623.0, 391.0], Modifiers::SHIFT);
         near(bounds(&app, a), [100.0, 98.0, 354.0, 268.0]);
         near(bounds(&app, b), [368.0, 282.0, 621.0, 394.0]);
         let st = app.session.active().unwrap();
@@ -484,4 +489,22 @@ fn the_pick_still_finds_shapes_just_past_their_path_bounds() {
     assert_eq!(pick([550.0, 381.5], 1.0), Some(r));
     assert_eq!(pick([625.0, 450.0], 1.0), None);
     assert_eq!(pick([550.0, 378.5], 1.0), None);
+}
+
+/// fork: Vector's box (UPSTREAM.md › Vector-style path tools): a corner scales each way on its
+/// own, Alt from the centre, and a press just outside a corner turns the shapes.
+#[test]
+fn a_corner_scales_freely_and_just_outside_it_turns_the_shapes() {
+    let (mut app, a, _) = app_with_two_shapes(Tool::PathSelection);
+    let before = bounds(&app, a);
+    drag(&mut app, [723.0, 451.0], [623.0, 451.0]);
+    let after = bounds(&app, a);
+    assert!(after.2 - after.0 < before.2 - before.0, "narrower");
+    assert!(((after.3 - after.1) - (before.3 - before.1)).abs() < 1e-6, "same height: no proportions without Shift");
+
+    let (mut app, a, _) = app_with_two_shapes(Tool::PathSelection);
+    let before = bounds(&app, a);
+    drag(&mut app, [735.0, 463.0], [600.0, 600.0]);
+    assert_ne!(bounds(&app, a), before, "the shapes turned");
+    assert_eq!(app.session.active().unwrap().history.entries().last().map(String::as_str), Some("Transform Path"));
 }

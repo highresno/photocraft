@@ -562,14 +562,20 @@ the same commit. Format:
   snaps to the same targets while a drag moves the selected anchors, a dragged handle snaps too
   and Shift keeps it at 45° round its anchor, a selected anchor also shows the neighbouring
   handles that shape its two segments (and they can be dragged), and Shift-marquee toggles the
-  anchors inside instead of only adding them.
+  anchors inside instead of only adding them. The box round selected shape layers (Path
+  Selection and the shape tools): a corner scales each way on its own (Shift keeps proportions,
+  Alt scales from the centre), and with Path Selection a press just outside a corner turns the
+  shapes round the box's centre (Shift: 45° steps), with the turn cursor.
 - Why: Magnus finds Vector's path tools much better than the Photoshop-style ones upstream
   cloned, and wants Photo's to feel the same.
 - Files: `crates/ui-egui/src/tools/hr_path_guides.rs` (all the snapping and its drawing), and
   `// fork:` lines in `tools.rs`, `lib.rs`, `tools/vector_ui/pen.rs` (`pen_down`, `pen_enter`),
   `tools/vector_ui/overlay.rs` (rubber band end, hover guides), `tools/direct_select.rs`
   (`pointer`, `shown_handles`, `marquee`, `draw_overlay`), `state/tool_options.rs` (`pen_rubber_band` default), and the tests that pinned the
-  Photoshop behaviour (`pen_rubber_band_tests.rs`, `pen_enter_deselects_tests.rs`).
+  Photoshop behaviour (`pen_rubber_band_tests.rs`, `pen_enter_deselects_tests.rs`,
+  `shape_bounds_box_tests.rs`); the box's `// fork:` code in `tools/shape_bounds_box.rs` (`Drag`
+  fields `rotate` and `from_center`, `scale_vector`, `rotate_hit`, `rotate_dir`, `turn`, and
+  their hooks in `pointer` and `draw`) and the turn cursor in `canvas.rs`.
 - On sync: big divergence from upstream in the path tools. Upstream edits these files often:
   keep our hooks (they are one or two lines each) and re-apply them where upstream moved the
   code. If upstream adds its own path Smart Guides, ask Magnus which to keep. Upstream tests that

@@ -55,6 +55,93 @@ pub struct Drag {
     start: [f64; 2],
     /// The scale so far, per axis.
     scale: [f64; 2],
+    /// fork: the Vector-style box (UPSTREAM.md › Vector-style path tools): the turn so far in
+    /// degrees while the press was just outside a corner, and whether Alt scales from the centre.
+    rotate: Option<f64>,
+    from_center: bool,
+}
+
+// fork: the Vector-style box (UPSTREAM.md › Vector-style path tools). A corner scales freely
+// (Shift keeps the proportions, Alt scales from the centre), and a press just outside a corner
+// turns the shapes round the box's centre (Shift: 45° steps), as Vector's Selection tool does.
+
+/// How far outside a corner (screen points) a press turns the shapes.
+const ROTATE_PX: f64 = 22.0;
+
+fn center(r: [f64; 4]) -> [f64; 2] {
+    [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0]
+}
+
+/// The point a drag scales about: the box's centre with Alt, else the opposite handle.
+fn anchor_of(d: &Drag) -> [f64; 2] {
+    if d.from_center { center(d.rect) } else { fixed_point(d.rect, d.handle) }
+}
+
+/// The scale a drag of `handle` by `d` gives the box `r`: a corner scales each axis on its own
+/// unless `proportional` (Shift), an edge one axis (both with Shift); `from_center` (Alt) doubles
+/// the pull, as the opposite side moves out too.
+fn scale_vector(r: [f64; 4], handle: [i8; 2], d: [f64; 2], proportional: bool, from_center: bool) -> [f64; 2] {
+    let k = if from_center { 2.0 } else { 1.0 };
+    let (w, h) = (r[2] - r[0], r[3] - r[1]);
+    let clamp = |s: f64| if s.is_finite() { s.clamp(MIN_SCALE, MAX_SCALE) } else { 1.0 };
+    match handle {
+        [0, 0] => [1.0, 1.0],
+        [hx, 0] => {
+            let s = clamp(1.0 + k * d[0] * f64::from(hx) / w);
+            if proportional { [s, s] } else { [s, 1.0] }
+        }
+        [0, hy] => {
+            let s = clamp(1.0 + k * d[1] * f64::from(hy) / h);
+            if proportional { [s, s] } else { [1.0, s] }
+        }
+        _ if proportional => scale_for(r, handle, [k * d[0], k * d[1]]),
+        [hx, hy] => [clamp(1.0 + k * d[0] * f64::from(hx) / w), clamp(1.0 + k * d[1] * f64::from(hy) / h)],
+    }
+}
+
+/// Is document point `p` in the turn zone: just outside a corner of the box?
+fn rotate_hit(app: &PhotocraftApp, p: [f64; 2]) -> Option<[f64; 2]> {
+    // Only Path Selection: just outside a corner the shape tools still draw.
+    if !shows(app) || app.ui.shape_box.is_some() || app.ui.tool != Tool::PathSelection {
+        return None;
+    }
+    let (layers, r) = selection(app)?;
+    let zoom = zoom(app);
+    let inside = p[0] >= r[0] && p[0] <= r[2] && p[1] >= r[1] && p[1] <= r[3];
+    if inside || hit(app, p).is_some() || on_other_shape(app, &layers, p, PICK_PX / zoom) {
+        return None;
+    }
+    let near = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].into_iter().any(|c| (c[0] - p[0]).hypot(c[1] - p[1]) <= ROTATE_PX / zoom);
+    let c = center(r);
+    let len = (p[0] - c[0]).hypot(p[1] - c[1]);
+    (near && len > 1e-9).then(|| [(p[0] - c[0]) / len, (p[1] - c[1]) / len])
+}
+
+/// Where the turn cursor points (outwards from the box's centre) over the turn zone or while
+/// turning; `None` elsewhere.
+pub fn rotate_dir(app: &PhotocraftApp, p: [f64; 2]) -> Option<[f64; 2]> {
+    if let Some(d) = app.ui.shape_box.as_ref() {
+        let c = center(d.rect);
+        let len = (p[0] - c[0]).hypot(p[1] - c[1]);
+        return d.rotate.filter(|_| len > 1e-9).map(|_| [(p[0] - c[0]) / len, (p[1] - c[1]) / len]);
+    }
+    rotate_hit(app, p)
+}
+
+/// The turn in degrees from the press to `p` round the box's centre; 45° steps with `shift`.
+fn turn(d: &Drag, p: [f64; 2], shift: bool) -> f64 {
+    let c = center(d.rect);
+    let a = (p[1] - c[1]).atan2(p[0] - c[0]) - (d.start[1] - c[1]).atan2(d.start[0] - c[0]);
+    let deg = a.to_degrees();
+    let deg = (deg + 180.0).rem_euclid(360.0) - 180.0;
+    if shift { (deg / 45.0).round() * 45.0 } else { deg }
+}
+
+/// The rotation by `deg` round `c`, as `edit.transform` applies it.
+fn rotation(deg: f64, c: [f64; 2]) -> Affine {
+    let (sin, cos) = deg.to_radians().sin_cos();
+    let (a, b, cc, d) = (cos, sin, -sin, cos);
+    Affine { m: [a, b, cc, d, c[0] - a * c[0] - cc * c[1], c[1] - b * c[0] - d * c[1]] }
 }
 
 /// The tools that show the box, while View › Extras and View › Show › Target Path show paths
@@ -230,10 +317,14 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
             if mods.command {
                 return false;
             }
-            let Some(handle) = hit(app, [x, y]) else { return false };
+            // fork: just outside a corner the press turns the shapes (UPSTREAM.md › Vector-style path tools).
+            let turning = rotate_hit(app, [x, y]).is_some();
+            let Some(handle) = hit(app, [x, y]).or(turning.then_some([0, 0])) else { return false };
             let Some((layers, rect)) = selection(app) else { return false };
             let Some((doc, revision)) = app.session.active().map(|st| (st.doc.id, st.revision)) else { return false };
-            app.ui.shape_box = Some(Drag { doc, revision, tool: app.ui.tool, layers, rect, handle, start: [x, y], scale: [1.0, 1.0] });
+            let rotate = turning.then_some(0.0);
+            app.ui.shape_box =
+                Some(Drag { doc, revision, tool: app.ui.tool, layers, rect, handle, start: [x, y], scale: [1.0, 1.0], rotate, from_center: mods.alt });
             // The press may have started the Move tool's snapping, which a box drag has none of.
             app.prefs_rt.snap = None;
             app.prefs_rt.snap_lines.clear();
@@ -242,7 +333,13 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
         }
         ToolEvent::Move { x, y, .. } => {
             let Some(d) = app.ui.shape_box.as_mut() else { return false };
-            d.scale = scale_for(d.rect, d.handle, [x - d.start[0], y - d.start[1]]);
+            // fork: UPSTREAM.md › Vector-style path tools.
+            if d.rotate.is_some() {
+                d.rotate = Some(turn(d, [x, y], mods.shift));
+            } else {
+                d.from_center = mods.alt;
+                d.scale = scale_vector(d.rect, d.handle, [x - d.start[0], y - d.start[1]], mods.shift, mods.alt);
+            }
             true
         }
         ToolEvent::Up { x, y } => {
@@ -256,15 +353,17 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
             pointer(app, ToolEvent::Move { x, y, pressure: 1.0 }, mods);
             let Some(d) = app.ui.shape_box.take() else { return true };
             // A click without movement changes nothing.
-            if d.scale == [1.0, 1.0] {
+            if d.scale == [1.0, 1.0] && d.rotate.is_none_or(|a| a == 0.0) {
                 return true;
             }
-            let fixed = fixed_point(d.rect, d.handle);
+            // fork: a turn, or a scale about the centre with Alt (UPSTREAM.md › Vector-style path tools).
+            let fixed = if d.rotate.is_some() { center(d.rect) } else { anchor_of(&d) };
             let params = json!({
                 "layers": d.layers,
                 "rect": d.rect,
                 "scaleX": d.scale[0] * 100.0,
                 "scaleY": d.scale[1] * 100.0,
+                "rotate": d.rotate.unwrap_or(0.0),
                 "reference": fixed,
                 // Named by the command: with background jobs on, the step lands after `run`
                 // returns, so a rename here would rename the step before it.
@@ -286,8 +385,29 @@ pub fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn([f64; 
     }
     let Some((_, rect)) = selection(app) else { return };
     let mut shown = rect;
+    // fork: a turn shows the shapes and the box turned (UPSTREAM.md › Vector-style path tools).
+    if let Some(d) = app.ui.shape_box.as_ref()
+        && let Some(deg) = d.rotate
+    {
+        let map = rotation(deg, center(d.rect));
+        if let Some(st) = app.session.active() {
+            for id in &d.layers {
+                if let Some(LayerContent::Shape(sh)) = st.doc.layer(photocraft_doc::LayerId(*id)).map(|l| &l.content) {
+                    crate::vector_ui::draw_outline(painter, &sh.path.transform(&map), to_scr, accent);
+                }
+            }
+        }
+        let [x0, y0, x1, y1] = d.rect;
+        let corners: Vec<Pos2> = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+            .into_iter()
+            .map(|q| map.apply(photocraft_geom::Point::new(q[0], q[1])))
+            .map(|q| to_scr([q.x, q.y]))
+            .collect();
+        painter.add(egui::Shape::closed_line(corners, Stroke::new(1.0, accent)));
+        return;
+    }
     if let Some(d) = app.ui.shape_box.as_ref() {
-        let fixed = fixed_point(d.rect, d.handle);
+        let fixed = anchor_of(d);
         shown = scaled_rect(d.rect, fixed, d.scale);
         let map = Affine { m: [d.scale[0], 0.0, 0.0, d.scale[1], fixed[0] * (1.0 - d.scale[0]), fixed[1] * (1.0 - d.scale[1])] };
         if let Some(st) = app.session.active() {

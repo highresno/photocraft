@@ -1786,6 +1786,12 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
         // corner badge, as Photoshop's corner radius cursor.
         ui.ctx().set_cursor_icon(egui::CursorIcon::Default);
         crate::icons::cursor_badge(ctx, "scan", p);
+    } else if let Some((p, k)) = response.hover_pos().and_then(|p| crate::shape_bounds_box::rotate_dir(app, xf.to_doc(p)).map(|k| (p, k))) {
+        // fork: the turn cursor just outside a corner of the shapes' box (UPSTREAM.md › Vector-style path tools).
+        ui.ctx().set_cursor_icon(egui::CursorIcon::None);
+        let d = xf.to_doc(p);
+        let toward = xf.to_screen((d[0] + k[0] * 16.0) as f32, (d[1] + k[1] * 16.0) as f32) - p;
+        crate::crop_ui::draw_turn_cursor(ctx, p, toward);
     } else if let Some(c) = response.hover_pos().and_then(|p| crate::shape_bounds_box::cursor(app, xf, xf.to_doc(p))) {
         // Over a handle of the box round several selected shapes: its scale cursor.
         ui.ctx().set_cursor_icon(c);
