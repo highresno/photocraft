@@ -992,6 +992,16 @@ fn handle_escape_and_view_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     // A held tool letter is a spring-loaded tool (#2672), not a burst of presses: its key
     // repeats are dropped rather than cycling the group.
     ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key { key, pressed: true, repeat: true, .. } if crate::spring_tools::is_tool_key(*key))));
+    // fork: ⇧M is the Shape Builder, as in Illustrator and Vector, on the objects already selected
+    // (Photoshop's ⇧M marquee cycling gives way; M still picks the marquees) (UPSTREAM.md › Shape
+    // Builder tool).
+    if crate::tool_shortcuts::uses_default(app, Tool::ShapeBuilder) && ctx.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::M)) {
+        crate::panels::hr_vector_toolbar::set_mode(app, true);
+        crate::tool_memory::select(app, Tool::ShapeBuilder);
+        app.ui.remember_group_tool(Tool::ShapeBuilder);
+        crate::input::hr_tool_cycle::show_badge(ctx, Tool::ShapeBuilder);
+        return;
+    }
     if select_tool_by_key(app, ctx, &pressed) {
         return;
     }
