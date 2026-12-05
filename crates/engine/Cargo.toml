@@ -29,6 +29,9 @@ photocraft-paint = { workspace = true }
 photocraft-algo = { workspace = true }
 photocraft-text = { workspace = true }
 photocraft-vector = { workspace = true }
+# fork: Vector's path engine (UPSTREAM.md › Vector path engine).
+vectorcraft-geom = { path = "../hr-vgeom" }
+vectorcraft-pathops = { path = "../hr-pathops" }
 photocraft-io = { workspace = true }
 photocraft-psd = { workspace = true }
 photocraft-format = { workspace = true }

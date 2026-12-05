@@ -780,6 +780,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Window"], "---", None, "---"),
     (&["Window"], "Actions", Some("Alt+F9"), "window.panel.actions"),
     (&["Window"], "Adjustments", None, "window.panel.adjustments"),
+    (&["Window"], "Align", None, "window.panel.align"), // fork: UPSTREAM.md › Merge Shapes panel
     (&["Window"], "Brush Settings", Some("F5"), "window.panel.brushSettings"),
     (&["Window"], "Brushes", None, "window.panel.brushes"),
     (&["Window"], "Channels", None, "window.panel.channels"),
@@ -795,6 +796,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Window"], "Layer Comps", None, "window.panel.layerComps"),
     (&["Window"], "Layers", Some("F7"), "window.panel.layers"),
     (&["Window"], "Measurement Log", None, "window.panel.measurementLog"),
+    (&["Window"], "Merge Shapes", None, "window.panel.mergeShapes"), // fork: UPSTREAM.md › Merge Shapes panel
     (&["Window"], "Modifier Keys", None, "window.panel.modifierKeys"),
     (&["Window"], "Navigator", None, "window.panel.navigator"),
     (&["Window"], "Notes", None, "window.panel.notes"),

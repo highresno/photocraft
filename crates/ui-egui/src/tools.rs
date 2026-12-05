@@ -1,4 +1,4 @@
-pub(super) mod align_bar;
+pub(crate) mod align_bar; // fork: crate-wide for the Align panel
 pub mod analysis_ui;
 pub mod anchor_tools;
 pub mod artboard_tool;

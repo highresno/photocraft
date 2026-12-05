@@ -1099,6 +1099,33 @@ the same commit. Format:
 - On sync: if upstream changes how `shape.create` / `path.toShape` insert the layer, keep the
   `insert_shape` call. Next steps: merge shapes inside a Vector layer, Align and Shape Builder.
 
+### Vector path engine (since 2026-12-05)
+- What: Vector's geometry and path-operation crates, copied from highresno/vector
+  (`crates/geom`, `crates/pathops`) into `crates/hr-vgeom` and `crates/hr-pathops`, package names
+  kept (`vectorcraft-geom`, `vectorcraft-pathops`) so the code is unchanged. Their property tests
+  that need Vector's testkit were left out. Workspace deps `kurbo` (0.13, serde) and `linesweeper`
+  (craft-libs git rev, as in Vector).
+- Why: booleans, Pathfinder, Shape Builder regions, offset and outline stroke for Photo's vector
+  shapes, the same as in Vector.
+- On sync: nothing upstream touches these. To refresh, copy the two folders from Vector again
+  (keep the fork Cargo.toml files).
+
+### Merge Shapes panel (since 2026-12-05)
+- What: `vector.pathfinder {op}` (engine, `cmd/hr_pathfinder_cmds.rs`): Unite, Minus Front,
+  Intersect, Exclude, Divide, Trim, Merge, Crop, Outline, Minus Back on the selected vector shapes
+  (or the shapes in a selected Vector layer), replaced by the results, each keeping its source's
+  fill and stroke, one History step. Window › Merge Shapes and Window › Align are dockable panels
+  (tabs 2 and 3 of the Character group), usable in Pixel and Vector mode.
+- Why: Magnus wants Merge Shapes / Shape Builder and Align as normal panels.
+- Files: `crates/engine/src/cmd/hr_pathfinder_cmds.rs` (new), `// fork:` lines in `engine/src/cmd.rs`,
+  `engine/Cargo.toml`; `crates/ui-egui/src/panels/hr_vector_panels.rs` (new), `// fork:` lines in
+  `panels/panel_docking.rs` (PANELS, icons), `dock.rs` (Character tabs), `panels/dock.rs` (bodies),
+  `menu_catalog.rs` (Window rows), `panels.rs` (mod), `tools.rs` + `tools/align_bar.rs` (shared
+  consts). Icons `path-op-{divide,trim,crop,outline,minus-back}` (`assets/icons`, `icon_data.rs`,
+  Hugeicons RENAME in `scripts/fork/hugeicons.py`, `icon_huge.rs`, ATTRIBUTION.md).
+- On sync: if upstream gives Character its own tabs or panels a new registry, move the two panels
+  with them.
+
 ## Log
 
 Newest first.

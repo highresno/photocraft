@@ -31,6 +31,9 @@ const PANELS: &[(&str, &str, Group)] = &[
     ("adjustments", "Adjustments", Group::Properties),
     ("character", "Character", Group::Character),
     ("paragraph", "Paragraph", Group::Character),
+    // fork: Vector panels, tabs of the Character group (UPSTREAM.md › Merge Shapes panel).
+    ("align", "Align", Group::Character),
+    ("mergeShapes", "Merge Shapes", Group::Character),
     ("navigator", "Navigator", Group::Navigator),
     ("histogram", "Histogram", Group::Navigator),
     ("info", "Info", Group::Navigator),
@@ -1590,6 +1593,8 @@ impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
             "adjustments" => "adjustment-layer",
             "character" => "type",
             "paragraph" => "align-left",
+            "align" => "align-edge-left",           // fork
+            "mergeShapes" => "path-op-combine", // fork
             "navigator" => "navigation",
             "histogram" => "gauge",
             "info" => "info",

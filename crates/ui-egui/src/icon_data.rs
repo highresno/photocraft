@@ -131,6 +131,11 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("path-op-exclude", include_bytes!("../../../assets/icons/path-op-exclude.svg")),
     ("path-op-intersect", include_bytes!("../../../assets/icons/path-op-intersect.svg")),
     ("path-op-merge", include_bytes!("../../../assets/icons/path-op-merge.svg")),
+    ("path-op-divide", include_bytes!("../../../assets/icons/path-op-divide.svg")), // fork: Merge Shapes panel
+    ("path-op-trim", include_bytes!("../../../assets/icons/path-op-trim.svg")), // fork: Merge Shapes panel
+    ("path-op-crop", include_bytes!("../../../assets/icons/path-op-crop.svg")), // fork: Merge Shapes panel
+    ("path-op-outline", include_bytes!("../../../assets/icons/path-op-outline.svg")), // fork: Merge Shapes panel
+    ("path-op-minus-back", include_bytes!("../../../assets/icons/path-op-minus-back.svg")), // fork: Merge Shapes panel
     ("path-op-new-layer", include_bytes!("../../../assets/icons/path-op-new-layer.svg")),
     ("path-op-subtract", include_bytes!("../../../assets/icons/path-op-subtract.svg")),
     ("pen-curvature", include_bytes!("../../../assets/icons/pen-curvature.svg")),

@@ -38,6 +38,8 @@ RENAME = {
     'path-op-combine': 'pathfinder-unite', 'path-op-exclude': 'pathfinder-exclude',
     'path-op-intersect': 'pathfinder-intersect', 'path-op-merge': 'pathfinder-merge',
     'path-op-subtract': 'pathfinder-minus-front', 'path-op-new-layer': 'layer-add',
+    'path-op-divide': 'pathfinder-divide', 'path-op-trim': 'pathfinder-trim', 'path-op-crop': 'pathfinder-crop',
+    'path-op-outline': 'pathfinder-outline', 'path-op-minus-back': 'pathfinder-minus-back',  # fork: Merge Shapes panel
     'perspective-crop': 'perspective', 'quick-selection': 'cursor-magic-selection-02',
     'redo-2': 'redo-01', 'undo-2': 'undo-03', 'rotate-cw': 'redo', 'rotate-ccw': 'undo',
     'sampler': 'crosshair', 'slice-knife': 'slice', 'slice-select': None, 'spirit-level': None,

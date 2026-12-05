@@ -23,7 +23,7 @@ pub(crate) const ALIGN: [(&str, &str, &str); 6] = [
 ];
 
 /// The panel's Distribute group: top, vertical centres, bottom, left, horizontal centres, right.
-const DISTRIBUTE: [(&str, &str, &str); 6] = [
+pub(crate) const DISTRIBUTE: [(&str, &str, &str); 6] = [
     ("layer.distribute.topEdges", "distribute-top", "Top Edges"),
     ("layer.distribute.verticalCenters", "distribute-vcenter", "Vertical Centers"),
     ("layer.distribute.bottomEdges", "distribute-bottom", "Bottom Edges"),

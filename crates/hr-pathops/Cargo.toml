@@ -1,0 +1,20 @@
+# fork: VectorCraft's path operations (booleans, Shape Builder regions, offset, outline stroke,
+# simplify), copied from highresno/vector (crates/pathops, 76f7cd8) (UPSTREAM.md › Vector path engine).
+[package]
+name = "vectorcraft-pathops"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "VectorCraft path operations (copied from Vector)"
+
+[lints]
+workspace = true
+
+[dependencies]
+vectorcraft-geom = { path = "../hr-vgeom" }
+kurbo = { workspace = true }
+thiserror = { workspace = true }
+linesweeper = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }

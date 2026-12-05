@@ -57,6 +57,9 @@ craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
+# fork: Vector's path engine (crates/hr-vgeom, crates/hr-pathops; UPSTREAM.md › Vector path engine).
+kurbo = { version = "0.13", features = ["serde"] }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "052344f6f86bbcbf44d97259a5720bf7049b2637" }
 clap = { version = "4", features = ["derive", "env"] }
 clap_complete = "4.6.11"
 clap_mangen = { version = "0.3.3", features = ["env"] }
