@@ -48,13 +48,23 @@ pub fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         app.ui.presets_ui.hr_swatch_open.clear();
     }
     let mut ev: Vec<Ev> = Vec::new();
-    rename_row(app, ui, &mut ev);
-    let body_h = (ui.available_height() - FOOTER_H).max(48.0);
+    // The panel's whole height is laid out at once: the footer pinned to the bottom edge and the
+    // list or grid scrolling in the room above it, so nothing is pushed past the panel.
+    let avail = ui.available_rect_before_wrap();
+    let h = if avail.height().is_finite() { avail.height() } else { 400.0 };
+    let full = Rect::from_min_size(avail.min, vec2(avail.width(), h.max(FOOTER_H + 80.0)));
+    ui.allocate_rect(full, Sense::hover());
+    let foot = Rect::from_min_max(pos2(full.left(), full.bottom() - FOOTER_H), full.max);
+    let body = Rect::from_min_max(full.min, pos2(full.right(), foot.top()));
+    let mut b = ui.new_child(egui::UiBuilder::new().id_salt("hr-swatch-body").max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
+    b.set_clip_rect(body.intersect(ui.clip_rect()));
+    rename_row(app, &mut b, &mut ev);
     match gi {
-        None => overview(app, ui, &names, &table, body_h),
-        Some(gi) => folder(app, ui, gi, &names, &table, body_h, &mut ev),
+        None => overview(app, &mut b, &names, &table),
+        Some(gi) => folder(app, &mut b, gi, &names, &table, &mut ev),
     }
-    footer(app, ui, gi.and_then(|i| names.get(i).cloned()), &mut ev);
+    let mut f = ui.new_child(egui::UiBuilder::new().id_salt("hr-swatch-footer").max_rect(foot).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    footer(app, &mut f, foot, gi.and_then(|i| names.get(i).cloned()), &mut ev);
     let mods = ui.input(|i| i.modifiers);
     for e in ev {
         handle(app, e, mods.alt || mods.command || mods.ctrl);
@@ -98,7 +108,8 @@ fn rename_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, ev: &mut Vec<Ev>) {
 }
 
 /// No folder open: one row per folder (name, count, colour strip, chevron).
-fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table: &[Vec<Color32>], body_h: f32) {
+fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table: &[Vec<Color32>]) {
+    let body_h = ui.available_height().max(32.0);
     let t = Tokens::get(ui.ctx());
     let order = app.ui.presets_ui.display_order(PANEL, names);
     let mut open_now: Option<String> = None;
@@ -174,7 +185,7 @@ fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table:
 }
 
 /// An open folder: the back row, then its colours as a grid that fills the width.
-fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String], table: &[Vec<Color32>], body_h: f32, ev: &mut Vec<Ev>) {
+fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String], table: &[Vec<Color32>], ev: &mut Vec<Ev>) {
     let t = Tokens::get(ui.ctx());
     let Some(name) = names.get(gi).cloned() else { return };
     let colors = table.get(gi).cloned().unwrap_or_default();
@@ -213,7 +224,8 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
     let named = size >= SIZES[2].0;
     let selected = app.ui.presets_ui.selected.get(PANEL).cloned();
     let others: Vec<&String> = names.iter().filter(|n| **n != name).collect();
-    let body_h = (body_h - 36.0).max(32.0);
+    let body_h = ui.available_height().max(32.0);
+    let mut edit: Option<String> = None;
     egui::ScrollArea::vertical().id_salt(("hr-swatch-grid", &name)).max_height(body_h).min_scrolled_height(body_h).auto_shrink([false, false]).show(ui, |ui| {
         if items.is_empty() {
             ui.add_space(12.0);
@@ -264,11 +276,15 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
                 ui.label(egui::RichText::new(&code).font(crate::theme::mono(11.0)).color(t.text_dim));
             });
             if resp.double_clicked() {
-                ev.push(Ev::Activate(key.clone()));
+                edit = Some(key.clone());
             } else if resp.clicked() {
                 ev.push(Ev::Select(key.clone()));
             }
             resp.context_menu(|ui| {
+                if ui.button(tl!("Edit…")).clicked() {
+                    edit = Some(key.clone());
+                    ui.close();
+                }
                 if ui.button(tl!("Rename…")).clicked() {
                     app.ui.presets_ui.renaming = Some((PANEL.into(), key.clone(), key.clone()));
                     ui.close();
@@ -295,46 +311,85 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
             });
         }
     });
+    if let Some(k) = edit {
+        crate::hr_swatch_pick::open_edit(app, &k);
+    }
 }
 
-/// Tile size on the left; New Folder, New Swatch and Delete on the right.
-fn footer(app: &mut PhotocraftApp, ui: &mut egui::Ui, open: Option<String>, ev: &mut Vec<Ev>) {
+/// Tile size (in an open folder) on the left; New Folder, New Swatch and Delete on the right,
+/// all centred in the footer's fixed height.
+fn footer(app: &mut PhotocraftApp, ui: &mut egui::Ui, rect: Rect, open: Option<String>, ev: &mut Vec<Ev>) {
     let t = Tokens::get(ui.ctx());
-    let top = ui.cursor().top();
-    ui.painter().hline(ui.max_rect().left()..=ui.max_rect().right(), top, Stroke::new(1.0, t.separator));
-    ui.add_space(4.0);
-    let current = tile_size(app);
+    ui.painter().hline(rect.left()..=rect.right(), rect.top() + 0.5, Stroke::new(1.0, t.separator));
     let size = crate::icons::FOOTER_SIZE;
-    ui.horizontal(|ui| {
+    ui.spacing_mut().item_spacing.x = 2.0;
+    ui.add_space(INSET);
+    if open.is_some() {
+        size_switch(app, ui);
+    }
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         ui.add_space(4.0);
-        ui.spacing_mut().item_spacing.x = 2.0;
-        ui.add_enabled_ui(open.is_some(), |ui| {
-            for (s, icon, tip) in SIZES {
-                if crate::icons::button(ui, icon, size, (current - s).abs() < 0.5, tip).clicked() {
-                    app.ui.presets_ui.sizes.insert(PANEL.to_string(), s);
-                }
-            }
-        });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_space(4.0);
-            let selected = app.ui.presets_ui.selected.get(PANEL).cloned();
-            let can_delete = open.is_some()
-                && selected
-                    .as_ref()
-                    .is_some_and(|k| app.session.presets.swatches.iter().any(|g| Some(&g.name) == open.as_ref() && g.items.iter().any(|s| &s.name == k)));
-            if ui.add_enabled_ui(can_delete, |ui| crate::icons::button(ui, crate::icons::FOOTER_DELETE, size, false, tl!("Delete swatch"))).inner.clicked()
-                && let Some(k) = selected
-            {
-                ev.push(Ev::Delete(k));
-            }
-            if crate::icons::button(ui, "plus", size, false, tl!("Add the foreground colour")).clicked() {
-                new_swatch(app, open.as_deref());
-            }
-            if crate::icons::button(ui, "folder-plus", size, false, tl!("New folder")).clicked() {
-                new_folder(app);
-            }
-        });
+        let selected = app.ui.presets_ui.selected.get(PANEL).cloned();
+        let can_delete = open.is_some()
+            && selected
+                .as_ref()
+                .is_some_and(|k| app.session.presets.swatches.iter().any(|g| Some(&g.name) == open.as_ref() && g.items.iter().any(|s| &s.name == k)));
+        if ui.add_enabled_ui(can_delete, |ui| crate::icons::button(ui, crate::icons::FOOTER_DELETE, size, false, tl!("Delete swatch"))).inner.clicked()
+            && let Some(k) = selected
+        {
+            ev.push(Ev::Delete(k));
+        }
+        if crate::icons::button(ui, "plus", size, false, tl!("Add the foreground colour")).clicked() {
+            new_swatch(app, open.as_deref());
+        }
+        if crate::icons::button(ui, "folder-plus", size, false, tl!("New folder")).clicked() {
+            new_folder(app);
+        }
     });
+}
+
+/// The tile size as one segmented control: three cells with drawn grid glyphs (nine, four and one
+/// square), so they read as one even set.
+fn size_switch(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    let t = Tokens::get(ui.ctx());
+    let current = tile_size(app);
+    let cell = vec2(26.0, 22.0);
+    let (whole, _) = ui.allocate_exact_size(vec2(cell.x * SIZES.len() as f32 + 4.0, cell.y + 4.0), Sense::hover());
+    ui.painter().rect(whole, t.radius_sm, t.field, Stroke::new(1.0, t.field_border), StrokeKind::Inside);
+    for (i, (s, _, tip)) in SIZES.iter().enumerate() {
+        let r = Rect::from_min_size(whole.min + vec2(2.0 + i as f32 * cell.x, 2.0), cell);
+        let resp = ui.interact(r, ui.scope_id().with(("hr-swatch-size", i)), Sense::click());
+        let on = (current - s).abs() < 0.5;
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, tl!(tip)));
+        let ink = if on {
+            ui.painter().rect_filled(r, (t.radius_sm - 2.0).max(2.0), t.accent_soft);
+            t.accent_text
+        } else if resp.hovered() {
+            ui.painter().rect_filled(r, (t.radius_sm - 2.0).max(2.0), t.hover);
+            t.text
+        } else {
+            t.icon
+        };
+        glyph(ui.painter(), r.center(), i, ink);
+        if resp.on_hover_text(tl!(tip)).clicked() {
+            app.ui.presets_ui.sizes.insert(PANEL.to_string(), *s);
+        }
+    }
+}
+
+/// A 12-point grid of `3 - kind` by `3 - kind` filled squares (kind 2: one square).
+fn glyph(p: &egui::Painter, centre: egui::Pos2, kind: usize, ink: Color32) {
+    let n = 3usize.saturating_sub(kind).max(1);
+    let gap = 1.5;
+    let side = 12.0;
+    let cell = (side - gap * (n as f32 - 1.0)) / n as f32;
+    let origin = centre - vec2(side / 2.0, side / 2.0);
+    for y in 0..n {
+        for x in 0..n {
+            let r = Rect::from_min_size(origin + vec2(x as f32 * (cell + gap), y as f32 * (cell + gap)), vec2(cell, cell));
+            p.rect_filled(r, if n == 1 { 2.5 } else { 1.0 }, ink);
+        }
+    }
 }
 
 /// New Swatch: the foreground colour into the open folder (else the first), then renamed in place.

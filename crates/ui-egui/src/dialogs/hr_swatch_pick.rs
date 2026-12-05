@@ -13,11 +13,43 @@ use crate::PhotocraftApp;
 use crate::theme::Tokens;
 
 const MARK: &str = "__hrSwatchPick";
+/// Edit Swatch (the Swatches panel's Edit… and double-click): same fields plus `swatch`, the
+/// swatch being edited.
+const EDIT: &str = "__hrSwatchEdit";
 /// The folder menu's "New Folder…" entry (no real folder has an empty name).
 const NEW: &str = "";
 
 pub fn owns(fields: &Map<String, Value>) -> bool {
-    fields.contains_key(MARK)
+    fields.contains_key(MARK) || fields.contains_key(EDIT)
+}
+
+/// Edit Swatch for the swatch called `name`: its colour (the Color Picker on a click), name and
+/// folder.
+pub fn open_edit(app: &mut PhotocraftApp, name: &str) {
+    if app.ui.dialogs.iter().any(|d| owns(&d.fields)) {
+        return;
+    }
+    let Some(group) = app.session.presets.swatches.iter().find(|g| g.items.iter().any(|s| s.name == name)) else { return };
+    let Some(sw) = group.items.iter().find(|s| s.name == name) else { return };
+    let conv = photocraft_engine::presets::swatches::SwatchConv::new(&app.session);
+    let color = hex(conv.rgb(&sw.color));
+    let fields = json!({
+        EDIT: true,
+        "__command": "swatches.edit",
+        "__label": "Edit Swatch",
+        "swatch": name,
+        "color": color,
+        "name": name,
+        "folder": group.name,
+        "newFolder": "Swatches",
+    });
+    app.ui.open_dialog(crate::state::DialogKind::Command, fields.as_object().cloned().unwrap_or_default());
+}
+
+/// `"#rrggbb"` from a typed hex value (with or without `#`, 6 digits).
+fn parse_hex(s: &str) -> Option<String> {
+    let h = s.trim().trim_start_matches('#');
+    (h.len() == 6 && h.chars().all(|c| c.is_ascii_hexdigit())).then(|| format!("#{}", h.to_ascii_lowercase()))
 }
 
 fn hex(rgb: [f32; 3]) -> String {
@@ -83,11 +115,28 @@ pub fn body(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) 
     let color = f.get("color").and_then(Value::as_str).unwrap_or("#000000").to_string();
     ui.horizontal(|ui| {
         label(ui, tl!("Color:"));
-        let (r, _) = ui.allocate_exact_size(egui::vec2(40.0, 22.0), egui::Sense::hover());
+        // A click opens the Color Picker on this colour; OK there writes it back to `color`.
+        let (r, resp) = ui.allocate_exact_size(egui::vec2(40.0, 22.0), egui::Sense::click());
         let c = egui::Color32::from_hex(&color).unwrap_or(egui::Color32::BLACK);
         ui.painter().rect_filled(r, t.radius_sm, c);
-        ui.painter().rect_stroke(r, t.radius_sm, egui::Stroke::new(1.0, t.field_border), egui::StrokeKind::Inside);
-        ui.label(egui::RichText::new(color.to_uppercase()).size(12.0).color(t.text_dim));
+        let edge = if resp.hovered() { t.accent } else { t.field_border };
+        ui.painter().rect_stroke(r, t.radius_sm, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Choose colour")));
+        if resp.on_hover_text(tl!("Choose colour")).clicked() {
+            crate::color_picker_ui::request(f, &crate::color_picker_ui::title_for("Swatch"));
+        }
+        // The hex as text: a valid value replaces the colour; the picker's choice shows here.
+        let mut text = f.get("hex").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| color.to_uppercase());
+        let te = ui.add(egui::TextEdit::singleline(&mut text).desired_width(76.0).font(crate::theme::mono(12.0)));
+        crate::field_tab::register(ui.ctx(), te.id);
+        if te.changed() {
+            if let Some(h) = parse_hex(&text) {
+                f.insert("color".into(), json!(h));
+            }
+        } else if !te.has_focus() && parse_hex(&text).as_deref() != Some(color.as_str()) {
+            text = color.to_uppercase();
+        }
+        f.insert("hex".into(), json!(text));
     });
     ui.horizontal(|ui| {
         label(ui, tl!("Name:"));
@@ -114,8 +163,11 @@ pub fn body(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) 
     }
 }
 
-/// OK: add the swatch and remember its folder for the next click.
+/// OK: add the swatch (or save the edited one) and remember its folder for the next click.
 pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value, String> {
+    if f.contains_key(EDIT) {
+        return confirm_edit(app, f);
+    }
     let s = |k: &str| f.get(k).and_then(Value::as_str).map(str::trim).unwrap_or_default().to_string();
     let color = s("color");
     let name = Some(s("name")).filter(|n| !n.is_empty()).unwrap_or_else(|| color.to_uppercase());
@@ -133,5 +185,33 @@ pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value,
     app.ui.status_error = false;
     let template = "Added swatch {name} to {folder}";
     app.ui.status = crate::i18n::fmt(tl!(template), &[("name", &added), ("folder", &group)]);
+    Ok(r)
+}
+
+/// Edit Swatch's OK: colour and name in place (`swatches.edit`), then the folder (`swatches.move`,
+/// creating a new folder first when asked).
+fn confirm_edit(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value, String> {
+    let s = |k: &str| f.get(k).and_then(Value::as_str).map(str::trim).unwrap_or_default().to_string();
+    let swatch = s("swatch");
+    let color = parse_hex(&s("color")).ok_or_else(|| tl!("Type a colour as six hex digits, like #3366FF").to_string())?;
+    let name = Some(s("name")).filter(|n| !n.is_empty()).unwrap_or_else(|| swatch.clone());
+    let r = app.run("swatches.edit", json!({"swatch": swatch, "color": color, "name": name}))?;
+    let name = r["name"].as_str().unwrap_or_default().to_string();
+    let folder = s("folder");
+    let to = if folder.is_empty() {
+        let wanted = Some(s("newFolder")).filter(|n| !n.is_empty()).unwrap_or_else(|| "Swatches".into());
+        let made = app.run("swatches.newGroup", json!({"name": wanted}))?;
+        made["group"].as_str().unwrap_or_default().to_string()
+    } else {
+        folder
+    };
+    let current = app.session.presets.swatches.iter().find(|g| g.items.iter().any(|x| x.name == name)).map(|g| g.name.clone());
+    if current.as_deref() != Some(to.as_str()) && !to.is_empty() {
+        app.run("swatches.move", json!({"swatch": name, "to": to}))?;
+        if !app.ui.presets_ui.hr_swatch_open.is_empty() {
+            app.ui.presets_ui.hr_swatch_open = to;
+        }
+    }
+    app.ui.presets_ui.selected.insert(crate::panels::swatches_ui::PANEL.into(), name);
     Ok(r)
 }

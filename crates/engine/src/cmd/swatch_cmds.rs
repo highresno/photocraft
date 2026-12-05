@@ -226,6 +226,34 @@ fn rename(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"name": to}))
 }
 
+/// fork: change a swatch's colour and/or name in place (UPSTREAM.md › Swatches by folder).
+fn edit(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "swatches.edit";
+    let (gi, ii) = locate(s, p, CMD)?;
+    let color = match p.get("color") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(SwatchColor::from_param(v).map_err(|e| bad(CMD, e))?),
+    };
+    let to = name_param(p, "name", CMD)?;
+    let groups = &mut s.presets.swatches;
+    if let Some(to) = &to
+        && groups[gi].items[ii].name != *to
+        && find(groups, to, None).is_some()
+    {
+        return Err(bad(CMD, format!("a swatch named \"{to}\" already exists")));
+    }
+    let item = &mut groups[gi].items[ii];
+    if let Some(c) = color {
+        item.color = c;
+    }
+    if let Some(to) = to {
+        item.name = to;
+    }
+    let name = item.name.clone();
+    s.presets_changed();
+    Ok(json!({"name": name}))
+}
+
 fn move_swatch(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "swatches.move";
     let (gi, ii) = locate(s, p, CMD)?;
@@ -791,6 +819,17 @@ pub fn specs() -> Vec<CommandSpec> {
             params: leak(format!(r##"{{{target},"name":str}} → {{name}}"##)),
             enabled: has_swatches,
             run: rename,
+            journal: true,
+        },
+        // fork: UPSTREAM.md › Swatches by folder
+        CommandSpec {
+            id: "swatches.edit",
+            label: "Edit Swatch…",
+            menu: &[],
+            shortcut: None,
+            params: leak(format!(r##"{{{target},"color":{COLOR}?,"name":str?}} → {{name}}"##)),
+            enabled: has_swatches,
+            run: edit,
             journal: true,
         },
         CommandSpec {
