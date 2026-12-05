@@ -289,6 +289,7 @@ use tools::align_bar;
 pub use tools::analysis_ui;
 pub use tools::anchor_tools;
 pub(crate) use tools::hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) use tools::hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
 pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_mask_view; // fork: UPSTREAM.md › Vector-style path tools

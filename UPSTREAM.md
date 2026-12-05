@@ -841,6 +841,26 @@ the same commit. Format:
 - On sync: if upstream changes `path.transform`, `begin_path` or the Pen menu's dispatch, keep the
   box route and the `anchors` param; upstream's numeric dialog stays reachable through MCP.
 
+### Live corners on paths (since 2026-12-05)
+- What: Direct Selection shows a small round widget just inside every selected corner anchor
+  of any path (Work Path, saved paths, shape layers, vector masks, pen-drawn or not), as in
+  Vector / Illustrator. Dragging it rounds all selected corners together with one radius (each
+  capped at what its segments allow), with a live preview and an "R:" readout, committed on
+  release as one History step ("Round Corners"). The arc's two new anchors stay selected and
+  remember the sharp path they came from, so the widget can be dragged again (smaller, back to
+  sharp, or larger) while that path is unchanged. The options bar shows "Corner:" with the radius
+  as a field for the same corners. Smooth points and open ends get no widget.
+- Why: Magnus missed Illustrator's round-corner widget on hard corners of shapes.
+- Files: `crates/vector/src/hr_round.rs` (geometry: trim both segments, cubic arc),
+  `crates/engine/src/cmd/path_edit_cmds/hr_round_corners.rs` (`path.roundCorners`, optional
+  `from` path), `crates/ui-egui/src/tools/hr_live_corners.rs` (widgets, drag, field), and
+  `// fork:` lines in `vector/src/lib.rs`, `engine/src/cmd.rs`, `cmd/path_edit_cmds.rs`,
+  `ui-egui/src/tools.rs`, `lib.rs`, `canvas/tool_input.rs`, `canvas.rs` (cursor),
+  `tools/vector_ui/overlay.rs`, `tools/vector_ui/options.rs`.
+- On sync: upstream's live-shape corner widgets (`tools/corner_radius.rs`) stay as they are and
+  still handle live rectangles/polygons with Path Selection. If upstream adds its own corner
+  rounding for paths, compare and keep one.
+
 ## Log
 
 Newest first.

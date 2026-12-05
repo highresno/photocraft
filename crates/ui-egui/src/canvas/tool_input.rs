@@ -214,6 +214,10 @@ fn filter_event_before_tool(
     {
         return None;
     }
+    // fork: Live Corners widgets on selected corner anchors (UPSTREAM.md › Live corners on paths).
+    if crate::hr_live_corners::pointer(app, raw, mods) {
+        return None;
+    }
     if crate::direct_select::pointer(app, ev, mods) {
         return None;
     }

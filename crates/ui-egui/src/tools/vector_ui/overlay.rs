@@ -158,6 +158,7 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
         crate::direct_select::draw_overlay(app, painter, &to_scr, accent, paths);
         if paths {
             crate::anchor_tools::draw_hover(app, painter, &to_scr, accent, painter.ctx().input(|i| i.modifiers));
+            crate::hr_live_corners::draw(app, painter, &to_scr, accent); // fork: UPSTREAM.md › Live corners on paths
         }
     } else if paths {
         // The shape's or vector mask's path stays visible as an outline with any tool. Path
