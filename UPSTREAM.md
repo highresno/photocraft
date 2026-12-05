@@ -1174,21 +1174,27 @@ the same commit. Format:
   Object as the default for vector layers.
 
 ### Vector export (SVG, Illustrator) (since 2026-12-05)
-- What: File › Export › Export Vector (SVG, Illustrator)… opens a window with a preview of the
-  canvas as the file will look, the format (SVG or Illustrator .ai, a vector-only PDF that
-  Illustrator opens), the list of layers left out and why, and Export…. Only what the formats
-  hold is written: visible vector shapes (solid fill/stroke, centre stroke, Combine/Join paths) and
-  groups of them (Vector layers), with opacity in SVG. Pixel, Smart Object, type, adjustment and
-  fill layers, masks, effects, blend modes and gradients are left out (type is planned).
-  RGB and Grayscale documents only. Saving a copy with a .svg or .ai name writes the same.
-- Why: Magnus wants SVG/Illustrator export that keeps vectors and only takes what can be saved,
-  with a preview.
-- Files: `crates/io/src/hr_vector_export.rs` (new: `vector_document`, `export_svg`, `export_ai`),
-  `hr_vector_page` appended to `crates/io/src/pdf.rs`, `// fork:` lines in `io/src/lib.rs` (mod,
-  svg/ai in `export_stages_with_renderer`); `crates/ui-egui/src/hr_vector_export_ui.rs` (new),
-  `// fork:` lines in `ui-egui/src/lib.rs`, `app/frame.rs`, `menu_catalog.rs`,
-  `menus/invoke.rs`, `menus/state.rs`, `engine/src/shell_commands.rs` (`file.export.hrVector`).
-- On sync: if upstream adds its own SVG export, compare and keep the better one; keep the preview.
+- What: File › Export › Export Vector (SVG, Illustrator)… opens a window: format (SVG, or
+  Illustrator .ai = a PDF page Illustrator opens), a preview of the file with two toggles (Show
+  Vector / Show Images), and every visible top-level layer with Vector / Image / Omit (Vector
+  greyed with the reason when it can't be one). Nothing is lost by default: vector shapes and
+  Vector layers stay real vectors (solid paint; linear/radial gradients as SVG gradients), the
+  rest goes in as images placed where they are (consecutive image layers rendered together,
+  cropped). A layer that depends on what is under it (adjustment or effect layer, blend mode,
+  clipping mask) turns everything under it into the same image, so the file looks like the
+  canvas. In .ai the images are one picture under the vectors (vectors under an image join it),
+  shapes at full opacity, solid paint only. Type goes in as an image for now (real text later).
+  RGB and Grayscale documents. Saving a copy with a .svg or .ai name writes the defaults.
+- Why: Magnus wants SVG/Illustrator export that keeps vectors as vectors, loses nothing, and
+  shows before export what stays vector and what is rasterized.
+- Files: `crates/io/src/hr_vector_export.rs` (new: `rows`, `preview`, `export_svg_with`,
+  `export_ai_with`), `hr_vector_page` appended to `crates/io/src/pdf.rs`, `// fork:` lines in
+  `io/src/lib.rs` (mod, svg/ai in `export_stages_with_renderer`);
+  `crates/ui-egui/src/hr_vector_export_ui.rs` (new), `// fork:` lines in `ui-egui/src/lib.rs`,
+  `app/frame.rs`, `menu_catalog.rs`, `menus/invoke.rs`, `menus/state.rs`,
+  `engine/src/shell_commands.rs` (`file.export.hrVector`).
+- On sync: if upstream adds its own SVG export, compare and keep the better one; keep the preview
+  and the per-layer choice.
 
 ## Log
 
