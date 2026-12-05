@@ -466,6 +466,27 @@ the same commit. Format:
   palette work (`hold_keys.rs`, `palette.rs`), re-check that a tap searches and a hold zooms; ask
   Magnus only if upstream gives Ctrl+Space a new meaning.
 
+### Command search with favorites (since 2026-12-05)
+- What: the Ctrl+Space search is redesigned. A proper search field (centred icon and text,
+  accent border while typing, Esc key cap). Each row has an icon, the command's real name
+  ("Delete Layer", not "Layer"), its menu path as a muted breadcrumb, and its shortcut as key
+  caps. One highlight (the selected row; the pointer moves it). Empty search lists Favorites,
+  then Recent, or a short hint when both are empty. Typing does fuzzy matching with the matched
+  letters marked, ranked by word starts, favorites and recent use, under group headers (Favorites,
+  Recent, Tools, Commands, Panels). The star on a row (or Ctrl+D) adds or removes a favorite;
+  Alt+Up/Down reorders favorites. Favorites and recent commands are saved across restarts.
+  Unimplemented Photoshop menu items are no longer listed.
+- Why: Magnus found the old list ugly and hard to read and wanted a favorites section.
+- Files: `crates/ui-egui/src/dialogs/hr_palette.rs` (everything), and `// fork:` lines in
+  `dialogs.rs` (module), `dialogs/palette.rs` (`show` hands over), `input/shortcuts.rs`
+  (`handle`: Ctrl+D and Alt+arrows go to the search while it is open), `panels.rs`
+  (`layer_row` visible for the adjustment icons). Saved in `Preferences::dialogs["hr.search"]`
+  (`favorites`, `recent`).
+- On sync: upstream's `palette.rs` stays as it is; if upstream improves its palette, compare and
+  keep ours (or set `hr_palette::ENABLED = false` to go back). If upstream renames menu ids,
+  saved favorites with old ids are simply skipped. Keep `note_recent`'s egui id
+  (`palette-recent`) in step with `sync_recent`.
+
 ### F fits the canvas, Ctrl+F changes screen mode (since 2026-12-04)
 - What: F runs View › Fit on Screen (whole canvas in view, centred); Ctrl+0 still works as its
   second key. Cycle Screen Mode moves from F to Ctrl+F (free since Search moved to Ctrl+Space).
