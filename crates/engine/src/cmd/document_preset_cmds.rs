@@ -79,6 +79,8 @@ pub(crate) fn validate_new_params(s: &Session, p: &Value) -> Result<()> {
             }
             "name" => (value.is_string(), "a string".into()),
             "artboard" => (value.is_boolean(), "true or false".into()),
+            // fork: an unlocked Solid Color fill layer as the Background (UPSTREAM.md).
+            "backgroundLayer" => (matches!(value.as_str(), Some("pixel" | "fill")), "pixel or fill".into()),
             "profile" => (value.as_str().is_some_and(|v| !v.is_empty()), "working, a built-in profile id or an .icc path".into()),
             _ => return Err(bad(cmd, format!("unknown parameter `{key}`"))),
         };

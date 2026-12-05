@@ -260,7 +260,10 @@ fn profile_options(
 
 /// Fields `file.new` takes (drops the dialog's `__` UI keys).
 pub fn command_params(f: &Map<String, Value>) -> Value {
-    Value::Object(f.iter().filter(|(k, _)| !k.starts_with("__")).map(|(k, v)| (k.clone(), v.clone())).collect())
+    let mut p: Map<String, Value> = f.iter().filter(|(k, _)| !k.starts_with("__")).map(|(k, v)| (k.clone(), v.clone())).collect();
+    // fork: the background is an unlocked Solid Color fill layer (UPSTREAM.md › Fill background).
+    p.entry("backgroundLayer").or_insert_with(|| json!("fill"));
+    Value::Object(p)
 }
 
 /// Set the resolution (pixels/inch) the way Photoshop's New Document does (#758): with Width/Height

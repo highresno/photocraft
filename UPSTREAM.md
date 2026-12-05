@@ -916,6 +916,20 @@ the same commit. Format:
   still handle live rectangles/polygons with Path Selection. If upstream adds its own corner
   rounding for paths, compare and keep one.
 
+### Fill background in new documents (since 2026-12-05)
+- What: New Document (dialog and Home presets) makes the bottom layer a Solid Color fill layer
+  named "Background" in the chosen Background Contents colour (white by default), unlocked and
+  shown as a normal layer, instead of upstream's locked pixel Background. Transparent still gives
+  an empty "Layer 1"; artboard documents are unchanged.
+- Why: Magnus wants the background editable as a colour and never locked.
+- Files: `file.new` takes `"backgroundLayer":"pixel"|"fill"` (default `pixel`, so actions,
+  scripts, CLI and tests keep upstream's Background) in `crates/engine/src/cmd.rs`, validated in
+  `cmd/document_preset_cmds.rs`; the dialog passes `fill` in `new_doc_ui::command_params`
+  (`crates/ui-egui/src/dialogs/new_doc_ui.rs`). Test in `crates/engine/src/tests.rs`. All
+  `// fork:` lines.
+- On sync: if upstream changes how `file.new` builds the Background or adds params to it, keep
+  the fill branch before `Document::with_background` and the param in `validate_new_params`.
+
 ## Log
 
 Newest first.

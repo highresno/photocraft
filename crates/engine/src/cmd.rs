@@ -271,7 +271,7 @@ fn build() -> Vec<CommandSpec> {
             "New…",
             ["File"],
             Some("Cmd+N"),
-            r##"{"width":1..300000=1920,"height":1..300000=1080 (pixel counts are rounded),"mode":"rgb|gray|grayscale|cmyk|lab"="rgb","depth":8|16|32=8,"background":"white|black|backgroundColor|transparent|#rrggbb"="white","backgroundColor":[r,g,b]? (0..1; defaults to toolbox colour),"resolution":1..30000=72 (ppi),"name":str,"artboard":bool=false (one artboard over the canvas, its background the chosen one, holding an empty Layer 1; no Background layer),"profile":"working"|built-in id|path to an .icc file="working" (the colour profile it is tagged with; it must suit the mode)}"##,
+            r##"{"width":1..300000=1920,"height":1..300000=1080 (pixel counts are rounded),"mode":"rgb|gray|grayscale|cmyk|lab"="rgb","depth":8|16|32=8,"background":"white|black|backgroundColor|transparent|#rrggbb"="white","backgroundColor":[r,g,b]? (0..1; defaults to toolbox colour),"resolution":1..30000=72 (ppi),"name":str,"artboard":bool=false (one artboard over the canvas, its background the chosen one, holding an empty Layer 1; no Background layer),"profile":"working"|built-in id|path to an .icc file="working" (the colour profile it is tagged with; it must suit the mode),"backgroundLayer":"pixel"|"fill"="pixel" (fill: the bottom layer is an unlocked Solid Color fill layer named Background)}"##,
             always,
             |s, p| {
                 use crate::document_preset_cmds::{MAX_DIMENSION, MAX_RESOLUTION, background_color, color_mode, sample_type};
@@ -305,6 +305,12 @@ fn build() -> Vec<CommandSpec> {
                 };
                 let mut doc = if p.get("artboard").and_then(Value::as_bool).unwrap_or(false) {
                     crate::artboard_cmds::new_artboard_document(name, Size::new(w, h), mode, depth, background)
+                } else if let Some(c) = background.filter(|_| p.get("backgroundLayer").and_then(Value::as_str) == Some("fill")) {
+                    // fork: Magnus's New Document makes the bottom layer an unlocked Solid Color
+                    // fill layer named "Background" instead of a locked pixel Background.
+                    let mut d = Document::new(name, Size::new(w, h), mode, depth);
+                    d.layers.push(Layer::new("Background", LayerContent::Fill(Fill::Solid(c))));
+                    d
                 } else if let Some(c) = background {
                     Document::with_background(name, Size::new(w, h), mode, depth, c)
                 } else {

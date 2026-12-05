@@ -1597,6 +1597,26 @@ fn file_new_resolution_and_background_color() {
     assert!(p[0] > 0.99 && p[1] < 0.01, "{p:?}");
 }
 
+// fork: New Document's background as an unlocked Solid Color fill layer.
+#[test]
+fn file_new_fill_background_is_an_unlocked_fill_layer() {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 8, "height": 8, "background": "#ff0000", "backgroundLayer": "fill"})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    assert_eq!(doc.layers.len(), 1);
+    let bg = &doc.layers[0];
+    assert_eq!(bg.name, "Background");
+    assert!(matches!(bg.content, LayerContent::Fill(photocraft_doc::Fill::Solid(_))));
+    assert_eq!(bg.locks, photocraft_doc::Locks::default());
+    assert!(doc.background().is_none());
+    let p = px(&mut s, 2, 2);
+    assert!(p[0] > 0.99 && p[1] < 0.01, "{p:?}");
+    // Transparent stays an empty pixel layer.
+    s.execute("file.new", json!({"width": 8, "height": 8, "background": "transparent", "backgroundLayer": "fill"})).unwrap();
+    assert!(s.active().unwrap().doc.layers[0].surface().is_some());
+    assert!(s.execute("file.new", json!({"backgroundLayer": "bogus"})).is_err());
+}
+
 #[test]
 fn duplicating_the_background_unlocks_the_copy() {
     let mut s = session_with_doc();
