@@ -421,6 +421,17 @@ pub(crate) fn candidates(app: &PhotocraftApp) -> Vec<(PathRef, Path)> {
     out
 }
 
+/// fork: the paths that show their anchors and can be hit, as in Vector, where a shape shows its
+/// anchors only once it is selected: the Pen path being drawn, the active paths (the active shape
+/// layer's among them), the path being edited and the work path and saved paths. Other shapes are
+/// picked first by a press inside or on them (`fill_hit`) (UPSTREAM.md › Move tool like Vector's
+/// Selection tool).
+pub(crate) fn hr_shown(app: &PhotocraftApp) -> Vec<(PathRef, Path)> {
+    let active: Vec<PathRef> = active_paths(app).into_iter().map(|(r, _)| r).collect();
+    let target = app.ui.direct_selection.target;
+    candidates(app).into_iter().filter(|(r, _)| !matches!(r, PathRef::Layer(_)) || active.contains(r) || target == Some(*r)).collect()
+}
+
 /// Can `target` be edited: a layer's path only while the layer is not locked.
 pub(crate) fn writable(app: &PhotocraftApp, target: &PathRef) -> bool {
     match target {
@@ -439,7 +450,8 @@ pub(crate) fn hit_target(app: &PhotocraftApp, p: [f64; 2], handles: bool) -> Opt
     let tol = 6.0 / f64::from(app.point_zoom().max(0.01));
     let ds = &app.ui.direct_selection;
     let valid = handles && still_valid(app, ds);
-    candidates(app).into_iter().filter(|(r, _)| writable(app, r)).find_map(|(r, path)| {
+    // fork: only the paths that show their anchors (UPSTREAM.md › Move tool like Vector's Selection tool).
+    hr_shown(app).into_iter().filter(|(r, _)| writable(app, r)).find_map(|(r, path)| {
         let shown = if valid && ds.target.as_ref() == Some(&r) { shown_handles(ds, &path) } else { Vec::new() };
         edit::hit(&path, Point::new(p[0], p[1]), tol, &shown).map(|h| (r, path, h))
     })
@@ -771,7 +783,8 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
 /// with its path (UPSTREAM.md › Move tool like Vector's Selection tool).
 fn fill_hit(app: &PhotocraftApp, p: [f64; 2]) -> Option<(PathRef, Path)> {
     let st = app.session.active()?;
-    let id = photocraft_engine::pick_cmds::hr_move_auto_select_target(&st.doc, p, false, 0.0)?;
+    let tol = 4.0 / f64::from(app.point_zoom().max(0.01));
+    let id = photocraft_engine::pick_cmds::hr_move_auto_select_target(&st.doc, p, false, tol)?;
     let photocraft_doc::LayerContent::Shape(sh) = &st.doc.layer(id)?.content else { return None };
     let target = PathRef::Layer(id.0);
     (writable(app, &target) && !sh.path.subpaths.is_empty()).then(|| (target, sh.path.clone()))
@@ -958,6 +971,17 @@ fn marquee(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2], add: bool) {
         None => {
             ds.anchors.clear();
             ds.segment = None;
+            // fork: a click on empty canvas deselects the shape, so its anchors go, as in Vector
+            // (UPSTREAM.md › Move tool like Vector's Selection tool).
+            if matches!(ds.target, Some(PathRef::Layer(_))) {
+                ds.target = None;
+            }
+            ds.owner = owner;
+            let shape_active = app.session.active().and_then(|st| st.active_layer.and_then(|id| st.doc.layer(id))).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Shape(_)));
+            if shape_active && start == end {
+                let _ = app.run("select.deselectLayers", json!({}));
+            }
+            return;
         }
     }
     ds.owner = owner;
@@ -1019,7 +1043,7 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn F
     } else if curvature_idle(app, painter.ctx().input(|i| i.modifiers)) {
         active_paths(app)
     } else {
-        candidates(app)
+        hr_shown(app) // fork: UPSTREAM.md › Move tool like Vector's Selection tool
     };
     for (r, path) in shown {
         let path = match &ds.drag {

@@ -1311,7 +1311,10 @@ the same commit. Format:
   layer; a click on a shape of an already selected layer keeps that selection, so the drag moves
   it all. Thin strokes are hit within 4 screen points of their path. Hovering outlines a shape
   along its own path instead of a box. Direct Selection: a press inside a shape (off its path)
-  takes all its anchors and drags the whole shape. Pixel mode on raster layers is unchanged.
+  takes all its anchors and drags the whole shape. Only the selected shape (the active shape
+  layer, or the path being edited) shows its anchors and can be hit there; other shapes are
+  picked first by a press inside or on them, and a click on empty canvas deselects the shape so
+  its anchors go (`hr_shown`, `fill_hit`, `marquee` fork block). Pixel mode on raster layers is unchanged.
 - Why: Magnus wants the Move tool to work exactly like Vector's Selection tool when working with
   vectors, and Direct Selection like Vector's.
 - Files: `crates/engine/src/hr_vector_layer.rs` (`object_of`, `ancestor_selected`,
