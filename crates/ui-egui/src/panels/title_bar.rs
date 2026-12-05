@@ -132,6 +132,11 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             if app.ui.panels.options_bar && !app.home_screen_up() {
                 let (l, r) = (free.0 + TITLE_GAP, free.1 - TITLE_GAP);
                 if r - l > 40.0 {
+                    // A thin divider between Help and the tool options.
+                    let x = (free.0 + TITLE_GAP * 0.5).round() + 0.5;
+                    let cy = full.center().y;
+                    ui.painter().vline(x, (cy - 10.0)..=(cy + 10.0), egui::Stroke::new(1.0, t.separator));
+                    let l = l + 2.0;
                     let rect = egui::Rect::from_x_y_ranges(l..=r, full.y_range());
                     crate::panels::options_bar::in_title_bar(app, ui, rect);
                 }
