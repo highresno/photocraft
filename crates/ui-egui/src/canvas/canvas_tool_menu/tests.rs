@@ -1020,6 +1020,9 @@ fn pen_menu_creates_mask_deletes_path_and_opens_named_path_dialogs() {
     assert!(st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| l.vector_mask.is_some()));
     // The new vector mask's path becomes the active one (#4728); pick the Work Path again.
     assert_eq!(app.ui.selected_path.as_deref(), Some("layer"));
+    // fork: the mask uses the Work Path up, in the same undo step (UPSTREAM.md › Vector-style path tools).
+    assert!(app.session.active().unwrap().doc.work_path.is_none());
+    work_path(&mut app);
     app.ui.selected_path = Some("work".into());
     choose_open(&mut app, "edit.defineCustomShape");
     let id = app.ui.dialogs.last().map(|d| d.id).unwrap();

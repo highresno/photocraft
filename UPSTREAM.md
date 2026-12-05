@@ -603,7 +603,9 @@ the same commit. Format:
   vector mask, the part of the layer the mask hides shows tinted white (or red; Preferences ›
   General › Show Hidden Part While Editing a Vector Mask: white, red, off). Display only: the
   canvas shows a copy of the document with a tinted, unmasked duplicate of the layer under it;
-  saving, export and the composite never see it.
+  saving, export and the composite never see it. A vector mask made from the Work Path (canvas
+  menu Create Vector Mask, Paths panel, Layer › Vector Mask › Current Path) uses the path up: the
+  Work Path is deleted in the same undo step, so only the mask's outline is left to edit.
 - Why: Magnus finds Vector's path tools much better than the Photoshop-style ones upstream
   cloned, and wants Photo's to feel the same.
 - Files: `crates/ui-egui/src/tools/hr_path_guides.rs` (all the snapping and its drawing), and
@@ -626,7 +628,10 @@ the same commit. Format:
   Vector mask view: `tools/hr_vector_mask_view.rs`, a `// fork:` branch before Duotone in
   `canvas/display.rs` (`display_doc`), the `VectorMaskEditOverlay` choice and
   `general.vector_mask_edit_overlay` in `engine/src/prefs.rs` (+ `prefs/validate.rs` choices),
-  and its label in `prefs/prefs_ui/fields.rs`.
+  and its label in `prefs/prefs_ui/fields.rs`. Mask uses the path: `mask_uses_work_path` /
+  `drop_work_path` in `tools/hr_anchor_edit.rs`, two `// fork:` lines in `app/commands.rs`
+  (`run`), and `pen_menu_creates_mask_deletes_path_and_opens_named_path_dialogs` in
+  `canvas/canvas_tool_menu/tests.rs` (redraws the Work Path after the mask).
 - On sync: big divergence from upstream in the path tools. Upstream edits these files often:
   keep our hooks (they are one or two lines each) and re-apply them where upstream moved the
   code. If upstream adds its own path Smart Guides, ask Magnus which to keep. Upstream tests that

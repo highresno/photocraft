@@ -245,3 +245,27 @@ pub(crate) fn shape_to_path(app: &mut PhotocraftApp) -> Result<(), String> {
     app.ui.direct_selection = DirectSelection::default();
     Ok(())
 }
+
+/// Vector Mask from the Work Path: the path becomes the mask, as Path to Shape makes it the
+/// shape, so it is not left on the canvas as a second outline. Returns the params with a shared
+/// undo key and that key, for [`drop_work_path`] after the command.
+pub(crate) fn mask_uses_work_path(app: &PhotocraftApp, id: &str, params: Value) -> (Value, Option<String>) {
+    let from_path = matches!(id, "layer.vectorMask.fromPath" | "layer.vectorMask.currentPath");
+    let is_work = params.get("name").and_then(Value::as_str).unwrap_or("work") == "work";
+    let has_work = app.session.active().is_some_and(|st| st.doc.work_path.is_some());
+    let Value::Object(mut m) = params else { return (params, None) };
+    if !from_path || !is_work || m.contains_key("path") || !has_work || app.run_depth > 1 {
+        return (Value::Object(m), None);
+    }
+    let key = step_key(app, "mask-from-path");
+    m.insert("coalesce".into(), json!(key));
+    (Value::Object(m), Some(key))
+}
+
+/// Removes the Work Path a vector mask was just made from, in the mask's undo step.
+pub(crate) fn drop_work_path(app: &mut PhotocraftApp, key: &str) {
+    if let Err(error) = app.run("path.delete", json!({"name": "work", "coalesce": key})) {
+        log::warn!("Vector mask from path: the Work Path stays: {error}");
+    }
+    app.ui.selected_path = Some("layer".into());
+}

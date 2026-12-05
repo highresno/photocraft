@@ -169,6 +169,8 @@ impl PhotocraftApp {
         // Long commands become background jobs when enabled (`jobs_ui`); the rest run inline.
         let params = self.with_mask_target(id, params);
         let params = vector_ui::with_active_path(self, id, params);
+        // fork: a vector mask made from the Work Path uses it up (UPSTREAM.md › Vector-style path tools).
+        let (params, hr_used_path) = crate::hr_anchor_edit::mask_uses_work_path(self, id, params);
         let path_mask = vector_ui::takes_path_mask(id) && params.get("path").is_some_and(|v| !v.is_null());
         let on_active_layer = self
             .session
@@ -190,6 +192,9 @@ impl PhotocraftApp {
         };
         let creates_adjustment_or_fill = id.starts_with("layer.newAdjustmentLayer.") || id.starts_with("layer.newFillLayer.");
         self.sync_command_side_effects(id, &r, creates_active_mask, creates_active_vector_mask, creates_adjustment_or_fill, path_mask);
+        if r.is_ok() && let Some(key) = hr_used_path {
+            crate::hr_anchor_edit::drop_work_path(self, &key); // fork
+        }
         self.perf.last_command = id.to_string();
         self.perf.command_ms = gpu_canvas::now_ms() - t0;
         if self.run_depth == 1 {
