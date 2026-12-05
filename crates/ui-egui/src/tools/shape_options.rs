@@ -61,6 +61,7 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
     let key = |k: &str| target.as_ref().map(|s| format!("shape-options-{:?}-{}-{k}:{}:{gesture}", s.doc, s.layer.0, gesture_key.value()));
     let mut edit: Option<Value> = None;
     let (mut fill_color, mut stroke_color) = (None, None);
+    let mut swap_clicked = false;
     if paint {
         lbl(ui, tl!("Fill:"));
         if crate::widgets::checkbox(ui, &mut has_fill, tl!("Fill")).changed() {
@@ -68,6 +69,8 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
             edit = Some(json!({"fill": if has_fill { o.shape_fill_gradient.as_ref().map_or_else(|| json!(fg), paint_param) } else { Value::Null }}));
         }
         fill_color = swatch(ui, &lib, fill.as_ref(), fg, tl!("Fill color"), &mut gradients);
+        // fork: swap fill and stroke, as in Vector (UPSTREAM.md › Vector-style path tools).
+        swap_clicked = crate::icons::button(ui, "arrow-left-right", 22.0, false, tl!("Swap fill and stroke")).clicked();
         lbl(ui, tl!("Stroke:"));
         stroke_color = swatch(ui, &lib, stroke.as_ref().map(|s| &s.paint), bg, tl!("Stroke color"), &mut gradients);
         if crate::widgets::value_field(ui, &mut width, 0.0..=288.0, "px", 58.0).accessible_name(tl!("Stroke:")).changed() {
@@ -191,6 +194,9 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
     }
     if let Some(rgb) = recent {
         crate::paint_picker::remember(app, rgb);
+    }    if swap_clicked && let Err(e) = crate::hr_shape_paint::swap(app) {
+        app.ui.status = e;
+        app.ui.status_error = true;
     }
 }
 

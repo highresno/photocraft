@@ -26,6 +26,7 @@ pub mod frame_tool;
 pub mod gradient_ui;
 pub mod hr_brush_popup;
 pub(crate) mod hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) mod hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub mod lasso_ui;
 pub mod magnetic_lasso_ui;
 pub mod move_box;

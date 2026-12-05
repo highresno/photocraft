@@ -585,7 +585,11 @@ the same commit. Format:
   the canvas path menu (Pen, Path Selection, Direct Selection) and in a Paths panel row's menu,
   makes a shape layer of the path (engine `path.toShape`: foreground fill, no stroke; the Work
   Path goes into it), one undo step. Path Selection: moving a path or its selected components
-  snaps the anchor nearest the press to the same Smart Guides.
+  snaps the anchor nearest the press to the same Smart Guides. The Pen starts in Shape mode (it
+  draws shape layers; Path is still in the Mode menu), and in Shape mode its options bar has the
+  shape tools' Fill, Stroke colour, width and dash controls. A swap button between the Fill and
+  Stroke swatches (every tool that shows them) swaps the selected shape's fill and stroke and the
+  next shape's (foreground/background colours, gradients, on/off).
 - Why: Magnus finds Vector's path tools much better than the Photoshop-style ones upstream
   cloned, and wants Photo's to feel the same.
 - Files: `crates/ui-egui/src/tools/hr_path_guides.rs` (all the snapping and its drawing), and
@@ -599,7 +603,10 @@ the same commit. Format:
   `PEN_MENU` row, its `entry_enabled` and `choose_pen` arms in `canvas/canvas_tool_menu.rs`,
   `path_context_actions` and the action result in `tools/vector_ui/paths_panel.rs`. Path
   Selection: `// fork:` lines in `path_selection_preview` and `path_selection_finish`, and
-  `hr_moving_path`, in `tools/vector_ui/path_ops.rs` (re-exported in `tools/vector_ui.rs`).
+  `hr_moving_path`, in `tools/vector_ui/path_ops.rs` (re-exported in `tools/vector_ui.rs`). Pen
+  Shape mode and swap: `vector_mode` default in `state/tool_options.rs`, the Pen bar in
+  `tools/vector_ui/options.rs`, the swap button in `tools/shape_options.rs` (`options_bar`), and
+  `tools/hr_shape_paint.rs`.
 - On sync: big divergence from upstream in the path tools. Upstream edits these files often:
   keep our hooks (they are one or two lines each) and re-apply them where upstream moved the
   code. If upstream adds its own path Smart Guides, ask Magnus which to keep. Upstream tests that

@@ -500,7 +500,7 @@ impl Default for ToolOptions {
             finger_painting: false,
             smudge_mode: photocraft_color::BlendMode::Normal,
             enhance_edge: false,
-            vector_mode: "path".into(),
+            vector_mode: "shape".into(), // fork: the Pen draws shapes, as in Vector (UPSTREAM.md › Vector-style path tools)
             pen_path_op: default_pen_path_op(),
             shape_mode: "shape".into(),
             shape_fill: true,

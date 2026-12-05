@@ -287,6 +287,7 @@ use tools::align_bar;
 pub use tools::analysis_ui;
 pub use tools::anchor_tools;
 pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub use tools::artboard_tool;
 pub use tools::bg_eraser_popup;
 pub(crate) use tools::brush_cursor;

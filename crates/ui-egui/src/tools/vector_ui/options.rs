@@ -75,14 +75,10 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
         };
         crate::widgets::dropdown_enabled(ui, "pen-mode", tl!("Mode"), &mut o.vector_mode, &opts, 80.0, |m| m != "pixels");
         crate::widgets::vline(ui, 22.0);
+        // fork: Shape mode shows the shape tools' Fill, swap, Stroke colour, width and dashes, as
+        // Vector's Pen does (UPSTREAM.md › Vector-style path tools).
         if o.vector_mode == "shape" {
-            crate::widgets::value_field(ui, &mut o.stroke_width, 0.0..=288.0, "px", 58.0).accessible_name(tl!("Stroke:"));
-            if let Some(change) =
-                crate::shape_stroke_ui::button(ui, "pen-stroke", &o.shape_stroke, &mut app.ui.stroke_editor, false, true, None, o.stroke_width > 0.0)
-            {
-                o.shape_stroke = change.options;
-                o.stroke_width = enabled_stroke_width(o.stroke_width);
-            }
+            crate::shape_options::options_bar(app, ui, tool, true);
         }
         crate::widgets::vline(ui, 22.0);
         path_operations_menu(app, ui);
