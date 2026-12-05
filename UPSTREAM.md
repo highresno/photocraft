@@ -1074,6 +1074,10 @@ the same commit. Format:
   `// fork:` lines in `panels/toolbar.rs` (`visible_sections_in`), `panels/hr_tool_group_menu.rs`
   (`group_in`), `input/hr_tool_cycle.rs`, `panels/title_bar.rs`, `state/tool_options.rs`,
   `panels.rs` (mod).
+- Also (Magnus, 2026-12-05 19:19): the Pen and the shape tools draw paths in Pixel mode and
+  vector shapes in Vector mode (`follow_mode`, applied on each switch and at start in
+  `tool_memory.rs`); the options bar can still change it until the next switch or restart. This
+  replaces the always vector-first Pen default.
 - On sync: if upstream changes `TOOL_SECTIONS` or how the toolbar reads it, keep the toolbar
   reading `hr_vector_toolbar::sections(app)`. New upstream vector tools may belong in
   `VECTOR_SECTIONS` too.
@@ -1329,7 +1333,10 @@ the same commit. Format:
   takes all its anchors and drags the whole shape. Only the selected shape (the active shape
   layer, or the path being edited) shows its anchors and can be hit there; other shapes are
   picked first by a press inside or on them, and a click on empty canvas deselects the shape so
-  its anchors go (`hr_shown`, `fill_hit`, `marquee` fork block).
+  its anchors go (`hr_shown`, `fill_hit`, `marquee` fork block). A Direct Selection marquee over several
+  shapes (selected or not) selects the anchors inside on all of them (`hr_more`); dragging one
+  moves them all in one History step (extra `path.moveAnchors` with a shared `coalesce` key).
+  A click on an image layer selects that layer.
 - Why: Magnus wants the Move tool to work exactly like Vector's Selection tool when working with
   vectors, and Direct Selection like Vector's.
 - Files: `crates/engine/src/hr_vector_layer.rs` (`object_of`, `outline_near`), `// fork:` lines in `engine/src/cmd/pick_cmds.rs` (`top_group`,

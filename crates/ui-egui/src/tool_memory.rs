@@ -334,6 +334,9 @@ pub fn restore(app: &mut PhotocraftApp) {
     } else if !saved.is_null() {
         log::warn!("Preferences: the remembered tool options are not an object; using the defaults");
     }
+    // fork: Pen and shape tools start in the mode of the Pixel / Vector switch (UPSTREAM.md ›
+    // Pixel / Vector toolbar switch).
+    crate::panels::hr_vector_toolbar::follow_mode(&mut app.ui.tool_options);
     app.prefs_rt.tool_options = Some(app.ui.tool_options.clone());
     restore_colors(app);
     restore_brushes(app);

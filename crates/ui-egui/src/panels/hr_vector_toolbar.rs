@@ -51,6 +51,7 @@ pub(crate) fn set_mode(app: &mut PhotocraftApp, vector: bool) {
         o.hr_pixel_tool = Some(current);
     }
     o.hr_vector_toolbar = vector;
+    follow_mode(o);
     let (sections, remembered) = if vector { (VECTOR_SECTIONS, o.hr_vector_tool) } else { (super::toolbar::TOOL_SECTIONS, o.hr_pixel_tool) };
     let next = match remembered {
         Some(t) if contains(sections, t) => t,
@@ -59,6 +60,15 @@ pub(crate) fn set_mode(app: &mut PhotocraftApp, vector: bool) {
     };
     crate::tool_memory::select(app, next);
     app.ui.remember_group_tool(next);
+}
+
+/// The Pen and shape tools draw what the switch says (Magnus, 2026-12-05): paths in Pixel mode,
+/// vector shapes in Vector mode; the options bar still changes it, and Path to Vector / Vector
+/// to Path convert afterwards. Applied on each switch and when the app starts.
+pub(crate) fn follow_mode(o: &mut crate::state::ToolOptions) {
+    let mode = if o.hr_vector_toolbar { "shape" } else { "path" };
+    o.vector_mode = mode.into();
+    o.shape_mode = mode.into();
 }
 
 /// The most the switch can be wide, for the title bar to leave room for it.
