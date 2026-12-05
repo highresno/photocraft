@@ -14,6 +14,8 @@ use crate::state::Tool;
 
 mod bucket;
 mod hand;
+// fork: tool icons as pointers (UPSTREAM.md › Tool icon cursors).
+pub(crate) mod hr_icon;
 mod pen;
 mod zoom;
 

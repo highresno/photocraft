@@ -697,19 +697,24 @@ the same commit. Format:
 
 ### Tool icon cursors (since 2026-12-05)
 
-- What: on the canvas every tool whose pointer is a plain arrow, crosshair or move cursor shows its
-  own toolbar icon as a small badge below-right of the pointer (white with a dark outline, sharp
-  at any display scaling), so the active tool is clear. Path Selection and Direct Selection now
-  point with the arrow (as in Vector) instead of the crosshair. Brush outlines, the pens' nibs,
-  the eyedropper, hand, zoom, type I-beam and resize cursors are unchanged, and so are the
-  modifier badges (+ / − / convert point), which sit above the icon. Crop, Frame and Artboard get
-  it too; Red Eye gets it beside its ring.
+- What: on the canvas a tool's own toolbar icon is its pointer, the way the Pen and Eyedropper
+  already were: a white glyph with a dark outline, as an OS cursor bitmap (follows the mouse
+  without lag, sharp at any display scaling). Each icon's natural point is the click point: the
+  arrow tips (Path Selection, Direct Selection, Slice Select), the Magic Wand's tip, the crop
+  marks' corner, a lasso's rope end, the Line's end, the knife's tip, a box tool's top-left corner.
+  Where the icon has nothing at that point (Move's centre, the ellipse, triangle, polygon, star
+  and custom shape's bounding corner, the single row/column, Gradient's start) a small white dot
+  with a dark ring marks it. Tools that already had their own pointer keep it (brush outlines,
+  pens, eyedropper, sampler, bucket, hand, zoom, rotate, count, type I-beam, red eye), and so do
+  the modifier badges (+ / − / convert) and Move's copy arrow. Preferences › Cursors › Other
+  Cursors = Precise still gives the crosshair.
 - Why: Magnus could not tell which tool was active; several tools shared the same pointer.
-- Files: `crates/ui-egui/src/canvas/hr_tool_badge.rs` (new), `// fork:` lines in `canvas.rs`
-  (module, the Frame/Artboard/Crop branches, the PathSelection/DirectSelection arm and the call in
+- Files: `crates/ui-egui/src/canvas/tool_cursor/hr_icon.rs` (new: hotspot table, bitmap,
+  painted fallback), `// fork:` lines in `canvas/tool_cursor.rs` (module) and `canvas.rs`
+  (`hr_tool_icon`, called in the Frame/Artboard/Crop branches and after the `icon` match in
   `draw_default_tool_cursor`).
-- On sync: if upstream reworks `draw_default_tool_cursor` or gives tools their own cursors, keep
-  the call after the `icon` match; a tool with a distinctive cursor needs no badge.
+- On sync: if upstream gives a tool its own cursor, drop it from `hr_icon::spec`. If it changes an
+  icon in `icons::tool_icon`, re-check that tool's hotspot in `spec` (24-unit box coordinates).
 
 ## Log
 
