@@ -325,6 +325,11 @@ fn finish(app: &mut PhotocraftApp) {
             let _ = match redraw {
                 Some(id) => app.run(cmds::SET, json!({"layer": id.0, "from": from, "to": to})),
                 None => {
+                    // fork: on a vector shape the drag sets its gradient fill (UPSTREAM.md › Pixel
+                    // tools on vectors).
+                    if crate::hr_vector_paint::gradient(app, from, to) {
+                        return;
+                    }
                     let p = create_params(app, from, to);
                     app.run(cmds::CREATE, p)
                 }

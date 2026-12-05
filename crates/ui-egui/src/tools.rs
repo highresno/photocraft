@@ -34,6 +34,7 @@ pub(crate) mod hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) mod hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
 pub(crate) mod hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) mod hr_vector_mask_view; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) mod hr_vector_paint; // fork: UPSTREAM.md › Pixel tools on vectors
 pub mod lasso_ui;
 pub mod magnetic_lasso_ui;
 pub mod move_box;

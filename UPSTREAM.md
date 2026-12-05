@@ -1201,6 +1201,26 @@ the same commit. Format:
 - On sync: if upstream adds its own SVG export, compare and keep the better one; keep the preview
   and the per-layer choice.
 
+### Pixel tools on vectors (since 2026-12-05)
+- What: pixel tools on a vector shape or Vector layer no longer ask "Rasterize?". Brush, Pencil,
+  Mixer Brush, Clone/Pattern Stamp, Healing, Spot Healing, Remove, Blur, Sharpen and Smudge paint
+  on a new pixel layer right above, clipped to the shape (`vector.paintInside`); the sampling
+  tools switch to sampling the layers below. Dodge and Burn get a clipped 50 % grey Overlay
+  layer (RGB/Grayscale). The Eraser adds a layer mask (or uses it) and hides with it, whatever
+  the background colour. The Paint Bucket sets the clicked shape's fill to the foreground colour
+  (`vector.fillAt`); the live Gradient tool's drag sets the shape's gradient fill, laid out in
+  its bounds (`vector.gradientFill`). On a Vector layer the shape under the click is used.
+  Other pixel tools (Color Replacement, Background/Magic Eraser, History Brushes, Sponge, Red
+  Eye, classic Gradient) still ask to rasterize.
+- Why: Magnus approved phase 1 of the vector + pixel plan (Affinity-style: never rasterize
+  silently, paint inside shapes on clipped layers).
+- Files: `crates/engine/src/cmd/hr_vector_paint_cmds.rs` (new), `// fork:` lines in
+  `engine/src/cmd.rs` and `engine/src/cmd/brush_cmds.rs` (`stroke_target`, `hr_vector_mask`);
+  `crates/ui-egui/src/tools/hr_vector_paint.rs` (new), `// fork:` lines in `tools.rs`, `lib.rs`,
+  `canvas/tool_input.rs` (press), `tools/gradient_ui.rs` (`finish`).
+- On sync: if upstream changes the press order in `tool_input.rs`, keep our call before the
+  rasterize prompt.
+
 ## Log
 
 Newest first.

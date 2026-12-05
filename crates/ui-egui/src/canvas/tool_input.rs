@@ -566,6 +566,11 @@ pub(super) fn tool_event_with_view(app: &mut PhotocraftApp, ev: ToolEvent, mods:
             if !sets_source && press_refused(app, tool) {
                 return;
             }
+            // fork: pixel tools on a vector shape or Vector layer paint on a clipped layer, mask or
+            // fill instead of asking to rasterize (UPSTREAM.md › Pixel tools on vectors).
+            if !sets_source && crate::hr_vector_paint::press(app, tool, [x, y]) == Some(true) {
+                return;
+            }
             // The Clone Stamp's no-source alert opens at the press, after any rasterize prompt.
             if !sets_source
                 && (crate::rasterize_prompt::intercept(app, tool, x, y, pressure)
