@@ -108,8 +108,15 @@ pub fn tip_sig(tip: &TipShape, hardness: f32, angle: f32, roundness: f32, flip: 
 pub fn preview_pixels(b: &BrushSettings, w: u32, h: u32, color: [f32; 4]) -> Vec<u8> {
     use photocraft_color::{ColorMode, PixelFormat, SampleType};
     let mut brush = b.clone();
-    let k = ((h as f32 * 0.55) / brush.size.max(1.0)).min(1.0);
+    // fork: a soft round tip reaches well past its radius (UPSTREAM.md › Brush previews): size the
+    // stroke and its wave so that whole falloff fits the preview, not just the nominal radius.
+    let reach_k = if matches!(brush.tip, TipShape::Round) { paint::tip_reach(100.0, brush.hardness) / 100.0 } else { 1.0 };
+    let reach_k = if reach_k.is_finite() { reach_k.max(1.0) } else { 1.0 };
+    let amp = h as f64 * 0.17;
+    let max_size = ((h as f32 * 0.5 - amp as f32 - 1.0) * 2.0 / reach_k).min(h as f32 * 0.55).max(1.0);
+    let k = (max_size / brush.size.max(1.0)).min(1.0);
     brush.size = (brush.size * k).max(1.0);
+    let margin = (f64::from(brush.size) * 0.5 * f64::from(reach_k) + 2.0).max(10.0).min(w as f64 / 4.0);
     brush.dual_brush.size = (brush.dual_brush.size * k).max(1.0);
     brush.color = color;
     brush.erase = false;
@@ -120,8 +127,8 @@ pub fn preview_pixels(b: &BrushSettings, w: u32, h: u32, color: [f32; 4]) -> Vec
     let points: Vec<StrokePoint> = (0..=n)
         .map(|i| {
             let s = i as f64 / n as f64;
-            let x = 10.0 + s * (w as f64 - 20.0);
-            let y = h as f64 / 2.0 - (s * std::f64::consts::TAU).sin() * h as f64 * 0.22;
+            let x = margin + s * (w as f64 - 2.0 * margin);
+            let y = h as f64 / 2.0 - (s * std::f64::consts::TAU).sin() * amp;
             StrokePoint::new(x, y, (s * std::f64::consts::PI).sin().max(0.05) as f32)
         })
         .collect();
@@ -162,6 +169,9 @@ pub fn tip_alpha(tip: &TipShape, hardness: f32, angle: f32, roundness: f32, flip
     let n = n.clamp(2, 512);
     let c = n as f32 / 2.0;
     let r = c - 1.0;
+    // fork: a soft round tip's falloff fits the cell instead of being cut flat at its edge
+    // (UPSTREAM.md › Brush previews).
+    let r = if tip.bitmap().is_none() { r * r / paint::tip_reach(r, hardness).max(r) } else { r };
     let (sin, cos) = angle.to_radians().sin_cos();
     let round = roundness.clamp(0.01, 1.0);
     // A stored tip draws from its saved preview unless loaded (#1843).

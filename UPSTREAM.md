@@ -422,6 +422,17 @@ the same commit. Format:
   if upstream now offers its own version of the same thing). Test:
   `cargo test -p photocraft-ui-egui --lib hr_brush`.
 
+### Brush previews show the whole soft edge (since 2026-12-05)
+- What: brush tip thumbnails and stroke previews (Brushes panel, brush popup, Brush Tip Shape)
+  fit a soft round tip's whole falloff, which reaches up to ~1.7 times its radius, instead of
+  cutting it flat at the preview's edges. The stroke's wave is a little lower and its ends are
+  inset by the tip's reach.
+- Why: Magnus saw soft brushes clipped flat at the edges and wanted correct previews.
+- Files: the `// fork:` lines in `crates/ui-egui/src/panels/brush_preview.rs` (`preview_pixels`,
+  `tip_alpha`).
+- On sync: if upstream changes how previews are sized, keep upstream's code if soft tips are no
+  longer clipped; otherwise re-apply the reach-based sizing.
+
 ### Fork tooling and rules (since 2026-12-04)
 - What: `FORK.md` (rules for AI here), this file, `CLAUDE.md`, `scripts/fork/dev.ps1`.
 - Why: so any AI knows this is Magnus's version, works on `experimental`, and syncs safely.
