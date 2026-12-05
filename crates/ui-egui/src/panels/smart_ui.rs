@@ -246,6 +246,12 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
             if !active {
                 actions.push(("layer.select".into(), json!({"layer": l.id.0})));
             }
+            // fork: a live filter's settings show in Properties (UPSTREAM.md › Live Effects).
+            if let Some(i) = index
+                && sm.is_live()
+            {
+                actions.push(("ui.hrFilterSelect".into(), json!({"layer": l.id.0, "index": i})));
+            }
         }
         if let Some(i) = index
             && hit(egui::Response::double_clicked)

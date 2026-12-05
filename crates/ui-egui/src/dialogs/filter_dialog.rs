@@ -579,6 +579,13 @@ pub fn reset_fields(app: &PhotocraftApp, fields: &mut Map<String, Value>) {
 
 /// Open the command's schema dialog using current settings and editing target.
 pub fn open(app: &mut PhotocraftApp, command: &str) -> Option<u64> {
+    let fields = fields_for(app, command)?; // fork: split out for the Properties panel (UPSTREAM.md › Live Effects)
+    let id = app.ui.open_dialog(crate::state::DialogKind::Command, fields);
+    Some(id)
+}
+
+/// fork: the fields [`open`] starts the command's dialog with, without opening it.
+pub(crate) fn fields_for(app: &mut PhotocraftApp, command: &str) -> Option<Map<String, Value>> {
     let spec = photocraft_engine::commands::find(command)?;
     let mut fields = Map::new();
     fields.insert("__command".into(), json!(command));
@@ -620,8 +627,7 @@ pub fn open(app: &mut PhotocraftApp, command: &str) -> Option<u64> {
         fields.insert(MATCH_COLOR_DESTINATION.into(), json!(destination));
         refresh_match_color_sources(&app.session, &mut fields);
     }
-    let id = app.ui.open_dialog(crate::state::DialogKind::Command, fields);
-    Some(id)
+    Some(fields)
 }
 
 /// Match Color preview and OK may only edit the document and layer that opened the dialog.

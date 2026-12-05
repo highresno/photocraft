@@ -168,6 +168,15 @@ the same commit. Format:
   `crates/io/src/psd_export/document.rs`, `crates/ui-egui/src/panels/smart_ui.rs`.
   On sync: upstream code that calls `Layer::surface()` to EDIT pixels must use `source_surface()`;
   run `grep -rn "\.surface()" crates/engine crates/io` after a sync and rename new hits.
+- Live filter settings in Properties (same feature): a click on a live filter's row shows its
+  settings (the filter dialog's form, `filter_dialog::body`) in Properties, applied at once with
+  `layer.smartFilter.setParams` (a drag = one History step); header has on/off, Blending Options
+  and delete. Camera Raw, Liquify and the Filter Gallery keep their own windows. Double-click still
+  opens the dialog, which now works on live filters too (`smart_filter_dialog.rs` snapshot/open use
+  `Layer::filter_stack`). Files: `panels/hr_fx_props.rs` (filter section), `panels/smart_ui.rs`
+  (`ui.hrFilterSelect`), `panels/layers.rs`, `dialogs/filter_dialog.rs` (`open` split into
+  `fields_for`), `dialogs/smart_filter_dialog.rs`. On sync: if upstream changes `filter_dialog::open`,
+  keep the `fields_for` split.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

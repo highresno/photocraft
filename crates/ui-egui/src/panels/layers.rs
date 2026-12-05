@@ -586,6 +586,12 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             crate::panels::hr_fx_props::reveal(app, &ctx, LayerId(layer), index as usize);
             continue;
         }
+        if id == "ui.hrFilterSelect" {
+            let (Some(layer), Some(index)) = (p.get("layer").and_then(Value::as_u64), p.get("index").and_then(Value::as_u64)) else { continue };
+            let ctx = ui.ctx().clone();
+            crate::panels::hr_fx_props::reveal_filter(app, &ctx, LayerId(layer), index as usize);
+            continue;
+        }
         // Double-clicking a mask thumbnail opens its settings: show Properties.
         if id == "ui.properties" {
             app.ui.panels.properties = true;

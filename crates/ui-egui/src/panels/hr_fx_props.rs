@@ -38,6 +38,7 @@ struct State {
 
 /// Select effect `index` of `layer`: Properties shows it.
 pub(crate) fn select(ctx: &egui::Context, layer: LayerId, index: usize) {
+    clear_filter(ctx);
     ctx.data_mut(|d| d.insert_temp(sel_id(), (layer.0, index)));
 }
 
@@ -51,6 +52,7 @@ pub(crate) fn reveal(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerI
 
 /// Back to the layer's own properties.
 pub(crate) fn clear(ctx: &egui::Context) {
+    clear_filter(ctx);
     ctx.data_mut(|d| {
         d.remove::<(u64, usize)>(sel_id());
         d.remove::<State>(state_id());
@@ -70,6 +72,9 @@ fn effects_hash(l: &Layer) -> u64 {
 /// Draw the selected effect's settings when the active layer has it. Returns false (drawing
 /// nothing) otherwise, so Properties shows the layer as usual.
 pub(crate) fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
+    if show_filter(app, ui) {
+        return true;
+    }
     let ctx = ui.ctx().clone();
     let Some((layer_id, index)) = selected(&ctx) else { return false };
     let Some(st) = app.session.active() else { return false };
@@ -178,4 +183,165 @@ fn replace(app: &mut PhotocraftApp, layer: u64, items: &[photocraft_doc::Effect]
         .map(|e| json!({"kind": photocraft_engine::layer_style::kind_of(e), "fx": serde_json::to_value(e).unwrap_or(Value::Null), "params": {}}))
         .collect();
     app.run("layer.layerStyle.replace", json!({"layer": layer, "effects": entries}))
+}
+
+// ---- Live filters (blur, noise, ...) ----
+
+/// The selected live filter: (layer, index in the layer's live filter stack).
+fn filter_sel_id() -> egui::Id {
+    egui::Id::unique("hr-fx-props-filter")
+}
+
+fn filter_state_id() -> egui::Id {
+    egui::Id::unique("hr-fx-props-filter-state")
+}
+
+#[derive(Clone)]
+struct FilterState {
+    layer: u64,
+    index: usize,
+    /// The recorded params these fields were made from (or last applied).
+    synced: Value,
+    fields: Map<String, Value>,
+    applied: Value,
+    step: u64,
+    fresh: bool,
+}
+
+/// Select live filter `index` of `layer` and bring the Properties panel up to show it.
+pub(crate) fn reveal_filter(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerId, index: usize) {
+    clear(ctx);
+    ctx.data_mut(|d| d.insert_temp(filter_sel_id(), (layer.0, index)));
+    app.ui.panels.properties = true;
+    app.ui.dock_tabs.properties = 0;
+    app.ui.dock.collapsed.retain(|g| *g != crate::dock::Group::Properties);
+}
+
+fn clear_filter(ctx: &egui::Context) {
+    ctx.data_mut(|d| {
+        d.remove::<(u64, usize)>(filter_sel_id());
+        d.remove::<FilterState>(filter_state_id());
+    });
+}
+
+/// Filters with their own full window (Camera Raw, Filter Gallery, Liquify) or no parameter form
+/// keep opening their dialog on a double-click; Properties shows nothing special for them.
+fn has_form(command: &str) -> bool {
+    command != photocraft_engine::lens_cmds::RAW
+        && command != photocraft_engine::distort_cmds::LIQUIFY
+        && crate::filter_dialog::has_dialog(command)
+}
+
+fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
+    let ctx = ui.ctx().clone();
+    let Some((layer_id, index)) = ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id())) else { return false };
+    let Some(st) = app.session.active() else { return false };
+    let filter = st
+        .doc
+        .layer(LayerId(layer_id))
+        .filter(|_| st.active_layer.map(|l| l.0) == Some(layer_id))
+        .and_then(|l| l.filter_stack())
+        .filter(|sm| sm.is_live())
+        .and_then(|sm| sm.smart_filters.get(index))
+        .cloned();
+    let Some(filter) = filter else {
+        clear_filter(&ctx);
+        return false;
+    };
+    if !has_form(&filter.command) {
+        return false;
+    }
+    let mut new = false;
+    let mut state = match ctx.data(|d| d.get_temp::<FilterState>(filter_state_id())) {
+        Some(s) if s.layer == layer_id && s.index == index && s.synced == filter.params => s,
+        prev => {
+            new = true;
+            let Some(mut fields) = crate::filter_dialog::fields_for(app, &filter.command) else { return false };
+            // As the filter's own editor: schema defaults, then the recorded settings.
+            crate::filter_dialog::reset_fields(app, &mut fields);
+            if let Value::Object(p) = &filter.params {
+                fields.extend(p.iter().filter(|(key, _)| !key.starts_with("__")).map(|(key, value)| (key.clone(), value.clone())));
+            }
+            fields.remove("__preview");
+            let applied = crate::filter_dialog::params_of(&fields);
+            let step = prev.map_or(0, |p| p.step);
+            FilterState { layer: layer_id, index, synced: filter.params.clone(), fields, applied, step, fresh: true }
+        }
+    };
+    let t = Tokens::get(&ctx);
+    let label = crate::smart_ui::filter_label(&filter);
+    let on = filter.visible;
+    let mut action: Option<&str> = None;
+    ui.horizontal(|ui| {
+        let (icon, _) = ui.allocate_exact_size(vec2(18.0, 18.0), egui::Sense::hover());
+        crate::icons::paint(ui, icon, "sparkles", 14.0, t.icon);
+        ui.label(RichText::new(&label).strong().color(t.text));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if crate::icons::button(ui, "trash", 24.0, false, tl!("Delete effect")).clicked() {
+                action = Some("delete");
+            }
+            if crate::icons::button(ui, "sliders-horizontal", 24.0, false, tl!("Blending Options")).clicked() {
+                action = Some("blend");
+            }
+            let eye = if on { "eye" } else { "eye-off" };
+            if crate::icons::button(ui, eye, 24.0, false, tl!("Show or hide this effect")).clicked() {
+                action = Some("visible");
+            }
+        });
+    });
+    ui.add_space(4.0);
+    crate::widgets::hairline(ui);
+    ui.add_space(6.0);
+    if let Some(what) = action {
+        let r = match what {
+            "visible" => app.run("layer.smartFilter.setVisible", json!({"layer": layer_id, "index": index})),
+            "blend" => crate::smart_filter_dialog::open(app, LayerId(layer_id), index).map(|_| Value::Null),
+            _ => {
+                clear_filter(&ctx);
+                app.run("layer.smartFilter.delete", json!({"layer": layer_id, "index": index}))
+            }
+        };
+        if let Err(e) = r {
+            app.ui.status = e;
+            app.ui.status_error = true;
+        }
+        ctx.data_mut(|d| d.remove::<FilterState>(filter_state_id()));
+        return true;
+    }
+    egui::ScrollArea::vertical().id_salt("hr-fx-props-filter").auto_shrink([false, true]).show(ui, |ui| {
+        crate::filter_dialog::body(ui, &mut state.fields);
+    });
+    let now = crate::filter_dialog::params_of(&state.fields);
+    // The form may fill in a value on its first frame: that is not an edit.
+    if new {
+        state.applied = now.clone();
+    }
+    if now != state.applied {
+        if state.fresh {
+            state.step = state.step.wrapping_add(1);
+            state.fresh = false;
+        }
+        let key = format!("hr-fx-props-filter:{layer_id}:{index}:{}", state.step);
+        match app.run("layer.smartFilter.setParams", json!({"layer": layer_id, "index": index, "params": now, "coalesce": key})) {
+            Ok(_) => {
+                state.synced = app
+                    .session
+                    .active()
+                    .and_then(|s| s.doc.layer(LayerId(layer_id)))
+                    .and_then(|l| l.filter_stack())
+                    .and_then(|sm| sm.smart_filters.get(index))
+                    .map_or(Value::Null, |f| f.params.clone());
+            }
+            Err(e) => {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+        }
+        state.applied = now;
+    }
+    if !ctx.input(|i| i.pointer.any_down()) {
+        state.fresh = true;
+    }
+    ctx.data_mut(|d| d.insert_temp(filter_state_id(), state));
+    true
 }
