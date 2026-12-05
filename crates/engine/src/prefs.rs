@@ -873,6 +873,8 @@ pub struct Cursors {
     /// fork: a ring with a dot just off each tool pointer's tip marks exactly where a click lands
     /// (UPSTREAM.md › Tool icon cursors).
     pub click_point_dot: bool,
+    /// fork: size of that click point mark, 1 (smallest) to 10 (largest); 5 is the default.
+    pub click_point_dot_size: u32,
 }
 
 impl Default for Cursors {
@@ -884,6 +886,7 @@ impl Default for Cursors {
             other: OtherCursor::Standard,
             brush_preview_color: "#ff0000".into(),
             click_point_dot: true,
+            click_point_dot_size: 5,
         }
     }
 }

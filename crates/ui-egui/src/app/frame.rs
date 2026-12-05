@@ -83,7 +83,7 @@ impl PhotocraftApp {
         updates_ui::tick(self, ctx);
         #[cfg(not(target_arch = "wasm32"))]
         crate::hr_update::tick(self, ctx); // fork
-        crate::tool_cursor::hr_icon::set_dot(self.session.prefs().cursors.click_point_dot); // fork
+        crate::tool_cursor::hr_icon::set_dot(self.session.prefs().cursors.click_point_dot, self.session.prefs().cursors.click_point_dot_size); // fork
         monitor_status::poll_frame(self, ctx, frame);
         // Control requests and persisted preferences can change the language in this frame.
         i18n::sync_context(ctx, &self.session.prefs().interface.language);

@@ -18,25 +18,45 @@ const LOGICAL_SIZE: f32 = 22.0;
 /// Dark outline alpha, as the Pen's cursor.
 const OUTLINE_ALPHA: f32 = 200.0 / 255.0;
 const OUTLINE_OFFSETS: [(i32, i32); 8] = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)];
-/// The click point mark, in points: an accent ring (`RING_IN`..`RING_OUT`) around an accent dot
-/// (`CORE`), each edged with a thin white and a thin dark line so it reads on any image.
+/// The click point mark at size 5, in points: an accent ring (`RING_IN`..`RING_OUT`) around an
+/// accent dot (`CORE`), each edged with a thin white and a thin dark line so it reads on any image.
 const RING_OUT: f32 = 3.6;
 const RING_IN: f32 = 2.6;
 const CORE: f32 = 1.1;
 const EDGE_WHITE: f32 = 0.6;
 const EDGE_DARK: f32 = 0.5;
-/// How far the mark's centre sits from the icon's point, away from the icon, in points.
-const GAP: f32 = RING_OUT + EDGE_WHITE + EDGE_DARK + 1.2;
 
 static DOT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static DOT_SIZE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(5);
 
-/// Preferences › Cursors › Show Click Point Dot on Tool Pointers, set by the app every frame.
-pub(crate) fn set_dot(on: bool) {
+/// Preferences › Cursors › Show Click Point Dot on Tool Pointers and Click Point Dot Size (1 to
+/// 10), set by the app every frame.
+pub(crate) fn set_dot(on: bool, size: u32) {
     DOT.store(on, std::sync::atomic::Ordering::Relaxed);
+    DOT_SIZE.store(size.clamp(1, 10), std::sync::atomic::Ordering::Relaxed);
 }
 
 fn dot_on() -> bool {
     DOT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The mark's radii in points at the current size: ring outer and inner edge, core, and how far
+/// its centre sits from the icon's point. Size 5 is the base; each step is 12% of it. The thin
+/// white and dark edges keep their width.
+#[derive(Clone, Copy)]
+struct Mark {
+    ring_out: f32,
+    ring_in: f32,
+    core: f32,
+    gap: f32,
+    level: u32,
+}
+
+fn mark() -> Mark {
+    let level = DOT_SIZE.load(std::sync::atomic::Ordering::Relaxed).clamp(1, 10);
+    let k = 1.0 + (level as f32 - 5.0) * 0.12;
+    let ring_out = RING_OUT * k;
+    Mark { ring_out, ring_in: RING_IN * k, core: CORE * k, gap: ring_out + EDGE_WHITE + EDGE_DARK + 1.2, level }
 }
 
 /// A tool's icon cursor: its icon name and the hotspot in the icon's 24-unit box.
@@ -128,7 +148,7 @@ pub(crate) fn paint_icon_with_dot(ctx: &egui::Context, name: &str, at: Pos2, hot
         return;
     }
     let away = hot - Vec2::splat(12.0);
-    let shift = if away.length() > 2.0 { away.normalized() * GAP } else { Vec2::ZERO };
+    let shift = if away.length() > 2.0 { away.normalized() * mark().gap } else { Vec2::ZERO };
     crate::icons::cursor(ctx, name, at - shift, hot / 24.0, LOGICAL_SIZE);
     paint_dot(ctx, at);
 }
@@ -136,14 +156,15 @@ pub(crate) fn paint_icon_with_dot(ctx: &egui::Context, name: &str, at: Pos2, hot
 /// The click point mark painted above everything at `at` (where cursor bitmaps can't be uploaded).
 pub(crate) fn paint_dot(ctx: &egui::Context, at: Pos2) {
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("hr-cursor-dot")));
-    let (mid, half) = ((RING_OUT + RING_IN) / 2.0, (RING_OUT - RING_IN) / 2.0);
+    let m = mark();
+    let (mid, half) = ((m.ring_out + m.ring_in) / 2.0, (m.ring_out - m.ring_in) / 2.0);
     let dark = Color32::from_black_alpha(200);
     painter.circle_stroke(at, mid, egui::Stroke::new(2.0 * (half + EDGE_WHITE + EDGE_DARK), dark));
     painter.circle_stroke(at, mid, egui::Stroke::new(2.0 * (half + EDGE_WHITE), Color32::WHITE));
     painter.circle_stroke(at, mid, egui::Stroke::new(2.0 * half, accent(ctx)));
-    painter.circle_filled(at, CORE + EDGE_WHITE + EDGE_DARK, dark);
-    painter.circle_filled(at, CORE + EDGE_WHITE, Color32::WHITE);
-    painter.circle_filled(at, CORE, accent(ctx));
+    painter.circle_filled(at, m.core + EDGE_WHITE + EDGE_DARK, dark);
+    painter.circle_filled(at, m.core + EDGE_WHITE, Color32::WHITE);
+    painter.circle_filled(at, m.core, accent(ctx));
 }
 
 fn accent(ctx: &egui::Context) -> Color32 {
@@ -151,7 +172,7 @@ fn accent(ctx: &egui::Context) -> Color32 {
 }
 
 #[derive(Clone, Default)]
-struct DotCache(Vec<(usize, Color32, u32, CustomCursorImage)>);
+struct DotCache(Vec<(usize, Color32, u64, CustomCursorImage)>);
 
 /// `image` (a pointer bitmap with its hotspot on the icon's point) with the click point mark
 /// added just off that point, away from the icon, and the hotspot moved to the mark's centre.
@@ -165,11 +186,12 @@ pub(crate) fn with_dot(ctx: &egui::Context, image: CustomCursorImage) -> CustomC
     let scale = super::native_scale(ctx);
     let src = Arc::as_ptr(&image.rgba).cast::<u8>() as usize;
     let id = egui::Id::unique("hr-cursor-dot-cache");
-    let key = scale.to_bits();
+    let m = mark();
+    let key = (u64::from(scale.to_bits()) << 8) | u64::from(m.level);
     if let Some(hit) = ctx.data_mut(|d| d.get_temp_mut_or_default::<DotCache>(id).0.iter().find(|(p, c, k, _)| *p == src && *c == color && *k == key).map(|e| e.3.clone())) {
         return hit;
     }
-    let Some(dotted) = dot(&image, color, scale) else { return image };
+    let Some(dotted) = dot(&image, color, scale, m) else { return image };
     ctx.data_mut(|d| {
         let cache = d.get_temp_mut_or_default::<DotCache>(id);
         if cache.0.len() >= 32 {
@@ -182,9 +204,9 @@ pub(crate) fn with_dot(ctx: &egui::Context, image: CustomCursorImage) -> CustomC
     dotted
 }
 
-/// Straight-alpha RGBA with the mark composited `GAP` points from the hotspot, away from the
+/// Straight-alpha RGBA with the mark `m` composited its gap from the hotspot, away from the
 /// glyph's ink centre (on the hotspot when that is the icon's middle), on a canvas grown to fit.
-fn dot(image: &CustomCursorImage, color: Color32, scale: f32) -> Option<CustomCursorImage> {
+fn dot(image: &CustomCursorImage, color: Color32, scale: f32, m: Mark) -> Option<CustomCursorImage> {
     if !scale.is_finite() || scale <= 0.0 {
         return None;
     }
@@ -203,9 +225,9 @@ fn dot(image: &CustomCursorImage, color: Color32, scale: f32) -> Option<CustomCu
         sy += a * ((i / w) as f32 + 0.5);
     }
     let away = if sum > 0.0 { hot - vec2(sx / sum, sy / sum) } else { Vec2::ZERO };
-    let shift = if away.length() > 3.0 * scale { away.normalized() * GAP * scale } else { Vec2::ZERO };
+    let shift = if away.length() > 3.0 * scale { away.normalized() * m.gap * scale } else { Vec2::ZERO };
     let centre = hot + shift;
-    let reach = (RING_OUT + EDGE_WHITE + EDGE_DARK + 1.0) * scale;
+    let reach = (m.ring_out + EDGE_WHITE + EDGE_DARK + 1.0) * scale;
     // Grow the canvas so both the glyph and the mark fit; `ox`/`oy` move the glyph into it.
     let ox = (reach - centre.x).ceil().max(0.0) as usize;
     let oy = (reach - centre.y).ceil().max(0.0) as usize;
@@ -246,9 +268,9 @@ fn dot(image: &CustomCursorImage, color: Color32, scale: f32) -> Option<CustomCu
             let i = (y as usize * nw + x as usize) * 4;
             let Some(px) = rgba.get_mut(i..i + 4) else { continue };
             let (e1, e2) = (EDGE_WHITE, EDGE_WHITE + EDGE_DARK);
-            over(px, [0.0; 3], ring(RING_IN - e2, RING_OUT + e2).max(disc(CORE + e2)) * OUTLINE_ALPHA);
-            over(px, [1.0; 3], ring(RING_IN - e1, RING_OUT + e1).max(disc(CORE + e1)));
-            over(px, accent, ring(RING_IN, RING_OUT).max(disc(CORE)));
+            over(px, [0.0; 3], ring(m.ring_in - e2, m.ring_out + e2).max(disc(m.core + e2)) * OUTLINE_ALPHA);
+            over(px, [1.0; 3], ring(m.ring_in - e1, m.ring_out + e1).max(disc(m.core + e1)));
+            over(px, accent, ring(m.ring_in, m.ring_out).max(disc(m.core)));
         }
     }
     Some(CustomCursorImage { rgba: Arc::from(rgba), size: [nw as u16, nh as u16], hotspot: [hx as u16, hy as u16] })

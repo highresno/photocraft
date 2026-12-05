@@ -747,14 +747,17 @@ the same commit. Format:
   before, a small dot sat on the point itself). The icon's ink centre decides the side, so the
   mark lands on the hotspot itself for icons whose point is their middle (Move, Perspective Crop,
   Convert Point). Preferences › Cursors › Show Click Point Dot on Tool Pointers (`cursors.clickPointDot`,
-  on by default) turns it off; then the icon's point is the click point and no mark shows. Tools that
+  on by default) turns it off; then the icon's point is the click point and no mark shows.
+  Click Point Dot Size (`cursors.clickPointDotSize`, a 10-step slider like UI Brightness, default
+  5) scales the ring, dot and gap by 12% per step; the thin edges keep their width. Tools that
   already had their own pointer keep it (brush outlines, pens, eyedropper, sampler, bucket, hand, zoom, rotate, count, type I-beam, red eye), and so do
   the modifier badges (+ / − / convert) and Move's copy arrow. Preferences › Cursors › Other
   Cursors = Precise still gives the crosshair.
 - Why: Magnus could not tell which tool was active; several tools shared the same pointer.
 - Files: `crates/ui-egui/src/canvas/tool_cursor/hr_icon.rs` (new: hotspot table, bitmap,
   click point mark `with_dot`/`dot`, painted fallback `paint_icon_with_dot`, `set_dot`), the
-  `clickPointDot` field in `crates/engine/src/prefs.rs` (`Cursors`), its label in
+  `clickPointDot` and `clickPointDotSize` fields in `crates/engine/src/prefs.rs` (`Cursors`),
+  the size's range in `prefs/validate.rs`, their labels and the size slider in
   `prefs/prefs_ui/fields.rs`, `set_dot` in `app/frame.rs`, the Pen's painted fallback in
   `canvas/cursors.rs` (`pen_cursor`), `// fork:` lines in `canvas/tool_cursor.rs` (module; `with_dot` in `pen`
   and in `show` for the pipette) and `canvas.rs`
