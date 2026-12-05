@@ -724,6 +724,25 @@ the same commit. Format:
 - On sync: if upstream gives a tool its own cursor, drop it from `hr_icon::spec`. If it changes an
   icon in `icons::tool_icon`, re-check that tool's hotspot in `spec` (24-unit box coordinates).
 
+### Even toolbar icons (since 2026-12-05)
+- What: every icon in the toolbar (tools, their flyouts, the "…" button, Quick Mask and Screen
+  Mode), the toolbar editor and the options bar's tool icon reads the same size, centred, with
+  the same 1.75 stroke. Icons from different sets fill their 24-unit box differently (Tabler
+  leaves 2 units of margin, our own and Lucide's reach the edge, a square looks bigger than a
+  circle), so the ink box ranged from 15.8 (Crop) to 22.8 (Color Replacement) units. Each
+  toolbar icon now gets a scale and centre offset (viewBox change, stroke divided by the scale);
+  measured ink is 18 to 21 units, centred. Quick Mask, Screen Mode and "…" use the tools' glyph
+  size (they were smaller in the Pro themes). Cursors and other icons are untouched.
+- Why: Magnus saw some toolbar icons look bigger than others.
+- Files: `crates/ui-egui/src/icon_optical.rs` (generated table, `apply`, tests),
+  `scripts/fork/icon_optical.py` (measures with resvg, regenerates the table, `--check` checks
+  every toolbar icon, `--sheet DIR` draws before/after sheets), `// fork:` lines in `icons.rs`
+  (`toolbar_icons`, `paint_tool`, `tool_button_tip`), `lib.rs`, `panels/toolbar.rs`,
+  `panels/options_bar.rs`, and `paint_tool` in `prefs/prefs_ui/toolbar_editor.rs`.
+- On sync: if upstream adds a tool or changes a tool's icon, rerun the script (the Rust test
+  `every_toolbar_icon_is_corrected_and_resolves` fails until then). If upstream changes the
+  toolbar's button calls, keep them on `tool_button_tip` / `paint_tool`.
+
 ## Log
 
 Newest first.

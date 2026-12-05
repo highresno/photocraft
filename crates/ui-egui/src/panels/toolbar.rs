@@ -262,7 +262,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                                     Some(sc) => format!("{}  ({})", tl!(tool.label()), crate::shortcuts::pretty(&sc)),
                                     None => tl!(tool.label()).to_string(),
                                 };
-                                let resp = icons::button_with_icon_size_tip(ui, icons::tool_icon(tool), bx, toolbar_icon_size(bx, t.pro), sel, &tip, tool_tips);
+                                let resp = icons::tool_button_tip(ui, icons::tool_icon(tool), bx, toolbar_icon_size(bx, t.pro), sel, &tip, tool_tips); // fork: UPSTREAM.md › Even toolbar icons
                                 if slot.len() > 1 {
                                     paint_toolbar_flyout_indicator(ui, &t, &resp, side);
                                 }
@@ -386,7 +386,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                                                             t.text,
                                                         );
                                                     }
-                                                    icons::paint(
+                                                    icons::paint_tool(
                                                         ui,
                                                         Rect::from_center_size(pos2(r.left() + 26.0, r.center().y), vec2(18.0, 18.0)),
                                                         icons::tool_icon(item),
@@ -436,7 +436,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         });
                     }
                 }
-                let more = icons::button(ui, "ellipsis", bx, false, tl!("Edit Toolbar…"));
+                let more = icons::tool_button_tip(ui, "ellipsis", bx, toolbar_icon_size(bx, t.pro), false, tl!("Edit Toolbar…"), true); // fork: UPSTREAM.md › Even toolbar icons
                 if more.clicked()
                     && let Err(e) = crate::menus::invoke(app, &ctx, "edit.toolbar", json!({}))
                 {
@@ -456,11 +456,12 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 
         ui.with_layout(layout, |ui| {
             let quick_mask = app.session.active().is_some_and(|s| s.doc.quick_mask.is_some());
-            if icons::button_with_icon_size_tip(
+            // fork: the same glyph size and evened-out set as the tools (UPSTREAM.md › Even toolbar icons).
+            if icons::tool_button_tip(
                 ui,
                 "square-dashed",
                 bx,
-                (bx * 0.52).round(),
+                toolbar_icon_size(bx, t.pro),
                 quick_mask,
                 if quick_mask { tl!("Edit in Standard Mode  (Q)") } else { tl!("Edit in Quick Mask Mode  (Q)") },
                 tool_tips,
@@ -474,7 +475,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             let cycle_enabled = crate::view_cmds::is_enabled(app, "view.screenMode.cycle").unwrap_or(true);
             let sm = ui
                 .add_enabled_ui(cycle_enabled, |ui| {
-                    icons::button_with_icon_size_tip(ui, "app-window", bx, (bx * 0.52).round(), false, tl!("Change Screen Mode  (Ctrl+F)"), tool_tips) // fork: UPSTREAM.md › F fits the canvas
+                    icons::tool_button_tip(ui, "app-window", bx, toolbar_icon_size(bx, t.pro), false, tl!("Change Screen Mode  (Ctrl+F)"), tool_tips) // fork: UPSTREAM.md › F fits the canvas
                 })
                 .inner;
             paint_toolbar_flyout_indicator(ui, &t, &sm, side);

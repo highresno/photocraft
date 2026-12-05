@@ -14,12 +14,39 @@ use crate::icon_data::ICONS;
 use crate::state::Tool;
 use crate::theme::Tokens;
 
+// fork: Tabler glyphs replace the Lucide ones by name (UPSTREAM.md › Tabler icons).
+fn white_icons_raw() -> &'static [(&'static str, &'static [u8])] {
+    static ALL: OnceLock<Vec<(&'static str, &'static [u8])>> = OnceLock::new();
+    ALL.get_or_init(|| ICONS.iter().map(|&(n, b)| (n, crate::icon_tabler::TABLER.iter().find(|(t, _)| *t == n).map_or(b, |(_, tb)| *tb))).collect())
+}
+
 fn white_icons() -> &'static SvgIconSet {
     static MAP: OnceLock<SvgIconSet> = OnceLock::new();
-    // fork: Tabler glyphs replace the Lucide ones by name (UPSTREAM.md › Tabler icons).
+    let all = white_icons_raw();
+    MAP.get_or_init(|| SvgIconSet::new(all, SvgStyle { current_color: "#ffffff", stroke_width: Some("1.75") }, "bytes://icons/", "square"))
+}
+
+/// fork: the toolbar's icons, each scaled and centred so they all read the same size
+/// (UPSTREAM.md › Even toolbar icons). Same names and style as [`white_icons`].
+fn toolbar_icons() -> &'static SvgIconSet {
+    static MAP: OnceLock<SvgIconSet> = OnceLock::new();
+    static OWNED: OnceLock<Vec<Option<Vec<u8>>>> = OnceLock::new();
     static ALL: OnceLock<Vec<(&'static str, &'static [u8])>> = OnceLock::new();
-    let all = ALL.get_or_init(|| ICONS.iter().map(|&(n, b)| (n, crate::icon_tabler::TABLER.iter().find(|(t, _)| *t == n).map_or(b, |(_, tb)| *tb))).collect());
-    MAP.get_or_init(|| SvgIconSet::new(all.as_slice(), SvgStyle { current_color: "#ffffff", stroke_width: Some("1.75") }, "bytes://icons/", "square"))
+    let plain = white_icons_raw();
+    let owned = OWNED.get_or_init(|| plain.iter().map(|&(n, b)| crate::icon_optical::apply(n, b)).collect());
+    let all = ALL.get_or_init(|| plain.iter().zip(owned).map(|(&(n, b), o)| (n, o.as_deref().unwrap_or(b))).collect());
+    MAP.get_or_init(|| SvgIconSet::new(all.as_slice(), SvgStyle { current_color: "#ffffff", stroke_width: Some("1.75") }, "bytes://icons-toolbar/", "square"))
+}
+
+/// fork: a toolbar icon's image source, untinted (UPSTREAM.md › Even toolbar icons).
+pub(crate) fn toolbar_source(name: &str) -> egui::ImageSource<'static> {
+    toolbar_icons().source(name)
+}
+
+/// fork: paint a toolbar icon centred in `rect` (UPSTREAM.md › Even toolbar icons).
+pub fn paint_tool(ui: &egui::Ui, rect: Rect, name: &str, size: f32, tint: Color32) {
+    let r = Rect::from_center_size(rect.center(), Vec2::splat(size));
+    egui::Image::new(toolbar_source(name)).fit_to_exact_size(Vec2::splat(size)).tint(tint).paint_at(ui, r);
 }
 
 pub fn exists(name: &str) -> bool {
@@ -225,6 +252,15 @@ pub fn button_with_icon_size(ui: &mut egui::Ui, name: &str, box_size: f32, icon_
 /// [`button_with_icon_size`] whose tooltip shows only when `show_tip`; the tooltip text still
 /// names the button (for screen readers and tests) when it is hidden.
 pub fn button_with_icon_size_tip(ui: &mut egui::Ui, name: &str, box_size: f32, icon_size: f32, selected: bool, tooltip: &str, show_tip: bool) -> Response {
+    icon_button(ui, name, (box_size, icon_size), selected, tooltip, show_tip, paint)
+}
+
+/// fork: [`button_with_icon_size_tip`] drawn with the evened-out toolbar glyphs (UPSTREAM.md › Even toolbar icons).
+pub fn tool_button_tip(ui: &mut egui::Ui, name: &str, box_size: f32, icon_size: f32, selected: bool, tooltip: &str, show_tip: bool) -> Response {
+    icon_button(ui, name, (box_size, icon_size), selected, tooltip, show_tip, paint_tool)
+}
+
+fn icon_button(ui: &mut egui::Ui, name: &str, (box_size, icon_size): (f32, f32), selected: bool, tooltip: &str, show_tip: bool, draw: fn(&egui::Ui, Rect, &str, f32, Color32)) -> Response {
     let t = Tokens::get(ui.ctx());
     // fork: icon buttons in the options bar share one size and glyph (UPSTREAM.md › Options bar metrics).
     let (box_size, icon_size) = if crate::widgets::bar::active(ui) { crate::widgets::bar::icon_button(box_size, icon_size) } else { (box_size, icon_size) };
@@ -238,7 +274,7 @@ pub fn button_with_icon_size_tip(ui: &mut egui::Ui, name: &str, box_size: f32, i
     };
     let label = if tooltip.is_empty() { name } else { tl!(tooltip) };
     let resp = IconButton::new(label, Vec2::splat(box_size), &style).selected(selected).show(ui, |ui, rect, tint| {
-        paint(ui, rect, name, icon_size, tint);
+        draw(ui, rect, name, icon_size, tint);
     });
     if tooltip.is_empty() || !show_tip { resp } else { resp.on_hover_text(label) }
 }

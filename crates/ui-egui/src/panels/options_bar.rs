@@ -98,7 +98,11 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         let warping = app.ui.transform.as_ref().is_some_and(|s| s.warp.is_some());
                         let tool_icon = ui
                             .add_enabled_ui(!warping, |ui| {
-                                icons::button(ui, icons::tool_icon(app.ui.tool), if t.pro { 26.0 } else { 28.0 }, !t.pro, tl!(app.ui.tool.label()))
+                                {
+                                    // fork: evened-out toolbar glyph (UPSTREAM.md › Even toolbar icons).
+                                    let b = if t.pro { 26.0 } else { 28.0 };
+                                    icons::tool_button_tip(ui, icons::tool_icon(app.ui.tool), b, (b * 0.52).round(), !t.pro, tl!(app.ui.tool.label()), true)
+                                }
                             })
                             .inner;
                         // Photoshop: right-click the tool icon for Reset Tool / Reset All Tools (#2825).

@@ -129,7 +129,7 @@ fn card(ui: &mut egui::Ui, t: &Tokens, slot: &[Tool], width: f32, hidden: &mut V
             let cb = Rect::from_min_size(pos2(rect.left() + 6.0, cy - 7.0), vec2(14.0, 14.0));
             crate::widgets::check_box(p, cb, !off, resp.hovered(), resp.is_pointer_button_down_on(), t);
             let icon = Rect::from_center_size(pos2(cb.right() + 18.0, cy), vec2(20.0, 20.0));
-            icons::paint(ui, icon, icons::tool_icon(tool), 18.0, if off { t.text_faint } else { t.icon });
+            icons::paint_tool(ui, icon, icons::tool_icon(tool), 18.0, if off { t.text_faint } else { t.icon });
             let p = ui.painter();
             let font = egui::TextStyle::Body.resolve(ui.style());
             p.text(pos2(icon.right() + 8.0, cy), Align2::LEFT_CENTER, tl!(tool.label()), font.clone(), if off { t.text_faint } else { t.text });
@@ -182,7 +182,7 @@ fn preview(ui: &mut egui::Ui, t: &Tokens, hidden: &[String], hovered: Option<Too
                         p.rect_stroke(r, t.radius_sm, Stroke::new(1.0, t.accent), StrokeKind::Inside);
                     }
                     let show = hovered.filter(|h| marked && visible.contains(h)).unwrap_or(first);
-                    icons::paint(ui, r, icons::tool_icon(show), 18.0, if marked { t.text } else { t.icon });
+                    icons::paint_tool(ui, r, icons::tool_icon(show), 18.0, if marked { t.text } else { t.icon });
                     if visible.len() > 1 {
                         let br = r.right_bottom() - vec2(3.0, 3.0);
                         let tri = vec![br, br - vec2(4.0, 0.0), br - vec2(0.0, 4.0)];
