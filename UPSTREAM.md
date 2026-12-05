@@ -1078,6 +1078,19 @@ the same commit. Format:
   reading `hr_vector_toolbar::sections(app)`. New upstream vector tools may belong in
   `VECTOR_SECTIONS` too.
 
+### Compact window buttons (since 2026-12-05)
+- What: the Windows minimize / maximize / close buttons are 34 pt slots instead of the native
+  46 pt, with a rounded 28 x 26 pt hover face (close turns red) and thinner 9 pt glyphs. The whole
+  slot, full bar height, still takes the click, so the maximized corner still hits Close. The
+  Pixel / Vector switch got a polish at the same time: each half sized to its icon and label,
+  icon and text level, one accent pill that slides between the halves, hover lifts the label.
+- Why: Magnus found the native-sized buttons too big and old-fashioned, and the switch not
+  quite finished.
+- Files: `crates/ui-egui/src/panels/titlebar.rs` (`BUTTON_WIDTH`, `FACE`, the Windows branch of
+  `caption_buttons`, `paint_windows_glyph`; `// fork:` comments), `panels/hr_vector_toolbar.rs`.
+- On sync: if upstream changes the Windows caption painting, keep the rounded face and the
+  smaller slot; Linux (round) buttons are upstream's.
+
 ### Fill and stroke chips (since 2026-12-05)
 - What: in Vector mode, or with a shape tool, a Pen or a path selection tool, the toolbar's
   foreground / background chips are Vector's Fill and Stroke: the front chip is the fill, the back

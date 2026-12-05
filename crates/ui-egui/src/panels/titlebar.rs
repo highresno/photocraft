@@ -16,8 +16,12 @@ use serde_json::json;
 use crate::PhotocraftApp;
 use crate::theme::Tokens;
 
-/// One Windows caption button: as wide as the native ones.
-pub const BUTTON_WIDTH: f32 = 46.0;
+/// One Windows caption button's slot. fork: narrower than the native 46 pt, with a rounded face
+/// inside (UPSTREAM.md › Compact window buttons).
+pub const BUTTON_WIDTH: f32 = 34.0;
+/// fork: the rounded face drawn inside each Windows caption slot, as tall as the title bar's
+/// other controls. The whole slot (full bar height) still takes the click.
+const FACE: Vec2 = vec2(28.0, crate::widgets::bar::CONTROL_H);
 /// Resize zone thickness along an edge, and the side of a corner zone. 5 pt was hard to find
 /// (#1581); 8 pt is about a native resize border, and only trims the toolbar buttons' outer 3 pt.
 const EDGE: f32 = 8.0;
@@ -281,9 +285,11 @@ pub fn caption_buttons(app: &mut PhotocraftApp, ui: &mut Ui, bar: Rect) {
                 (_, true) => t.hover,
                 _ => Color32::TRANSPARENT,
             };
-            ui.painter().rect_filled(r, 0.0, fill);
+            // fork: a rounded face instead of the full-height block (Compact window buttons).
+            let face = Rect::from_center_size(r.center(), FACE);
+            ui.painter().rect_filled(face, egui::CornerRadius::same(t.radius_sm as u8), fill);
             let ink = if close && resp.hovered() { t.caption_close_text } else { t.icon };
-            paint_windows_glyph(ui, c, max, r.center(), Stroke::new(1.0, ink));
+            paint_windows_glyph(ui, c, max, r.center(), Stroke::new(1.25, ink));
         } else {
             paint_round(ui, &t, &s, c, max, centre, resp.hovered(), pressed);
         }
@@ -309,24 +315,27 @@ pub fn caption_buttons(app: &mut PhotocraftApp, ui: &mut Ui, bar: Rect) {
     }
 }
 
-/// The 10 pt line glyphs of the Windows caption buttons.
+/// The Windows caption glyphs. fork: 9 pt, with a softly rounded square (Compact window buttons).
 fn paint_windows_glyph(ui: &Ui, c: Caption, maximized: bool, at: egui::Pos2, s: Stroke) {
     let p = ui.painter();
-    let g = Rect::from_center_size(at, vec2(10.0, 10.0));
+    let at = pos2(at.x.round() + 0.5, at.y.round() + 0.5);
+    let g = Rect::from_center_size(at, vec2(9.0, 9.0));
+    let round = egui::CornerRadius::same(2);
     match c {
         Caption::Minimize => {
             p.line_segment([g.left_center(), g.right_center()], s);
         }
         // Restore: a front square with the corner of the one behind it.
         Caption::Maximize if maximized => {
-            let front = Rect::from_min_max(g.min + vec2(0.0, 2.0), g.max - vec2(2.0, 0.0));
-            p.rect_stroke(front, 0.0, s, egui::StrokeKind::Middle);
-            p.line(vec![g.min + vec2(2.0, 2.0), g.min + vec2(2.0, 0.0), g.right_top(), g.max - vec2(0.0, 2.0), g.max - vec2(2.0, 2.0)], s);
+            let front = Rect::from_min_max(g.min + vec2(0.0, 2.5), g.max - vec2(2.5, 0.0));
+            p.rect_stroke(front, round, s, egui::StrokeKind::Middle);
+            p.line(vec![g.min + vec2(2.5, 2.5), g.min + vec2(2.5, 0.0), g.right_top(), g.max - vec2(0.0, 2.5), g.max - vec2(2.5, 2.5)], s);
         }
         Caption::Maximize => {
-            p.rect_stroke(g, 0.0, s, egui::StrokeKind::Middle);
+            p.rect_stroke(g, round, s, egui::StrokeKind::Middle);
         }
         Caption::Close => {
+            let g = g.shrink(0.5);
             p.line_segment([g.left_top(), g.right_bottom()], s);
             p.line_segment([g.right_top(), g.left_bottom()], s);
         }
