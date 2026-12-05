@@ -1243,13 +1243,16 @@ the same commit. Format:
   `layersPanelOptions.hrAllArtboards`). The active artboard follows the active layer (canvas click,
   new layer, undo, ⌥[ ]); a press with any tool but Move, Artboard, Hand, Zoom, Rotate View and the
   samplers inside another artboard first selects that artboard's top layer. Zoom/pan never change
-  it. View state only: nothing new in the document or PSD.
+  it. Smart Object rows say "linked ×N" when N layers share the contents; the layer menu has
+  Duplicate to Artboard › <board> (copy into that board, same spot, Smart Objects stay linked).
+  View state only: nothing new in the document or PSD.
 - Why: Magnus finds one shared layer stack for all artboards (Illustrator) messy; he wants Layers
-  to show the artboard he works in.
+  to show the artboard he works in, and Smart Objects reused across artboards.
 - Files: `crates/ui-egui/src/panels/hr_artboards.rs` (new), `// fork:` lines in `panels.rs` (mod),
   `dock.rs` (Navigator tabs), `panels/dock.rs` (body), `panels/panel_docking.rs` (PANELS, icon),
   `menu_catalog.rs` (Window row), `state/panel_state.rs` (`hr_all_artboards`), `panels/layers.rs`
-  (header, scoped rows, All button via `hr_with_all_button`), `canvas.rs` (`handle_primary_canvas_input` press hook).
+  (header, scoped rows, All button via `hr_with_all_button`), `panels/layer_row.rs` (linked label,
+  Duplicate to Artboard), `canvas.rs` (`handle_primary_canvas_input` press hook).
 - On sync: if upstream changes the Layers panel's row listing (`panel_rows`) or the Navigator tabs,
   re-apply the two hooks; if upstream adds its own artboard filter, prefer theirs for the rows and
   keep the panel.

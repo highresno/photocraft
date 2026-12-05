@@ -453,3 +453,43 @@ fn footer_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, current: Option<Scope>
         }
     });
 }
+
+/// How many Smart Object layers in `doc` share `sm`'s contents (editing one changes them all).
+pub(crate) fn linked_count(doc: &Document, sm: &photocraft_doc::SmartObject) -> usize {
+    doc.walk().into_iter().filter(|(_, _, l)| matches!(&l.content, LayerContent::Smart(o) if o.contents_id == sm.contents_id)).count()
+}
+
+/// The layer menu's Duplicate to Artboard submenu: a copy of the layer (or the selected layers)
+/// in another artboard, at the same place on that board. Smart Object copies stay linked.
+pub(crate) fn duplicate_to_menu(ui: &mut egui::Ui, doc: &Document, l: &Layer, on_set: bool, actions: &mut Vec<(String, Value)>) {
+    let boards = doc.artboards();
+    if boards.len() < 2 || l.artboard().is_some() {
+        return;
+    }
+    let from = doc.artboard_of(l.id);
+    let origin = from.and_then(|id| doc.layer(id)).and_then(Layer::artboard).map(|a| (a.rect.x0, a.rect.y0));
+    ui.separator();
+    ui.menu_button(tl!("Duplicate to Artboard"), |ui| {
+        for (id, name, a) in boards.iter().rev() {
+            if Some(*id) == from {
+                continue;
+            }
+            if ui.button(*name).clicked() {
+                let mut p = if on_set { json!({}) } else { json!({"layer": l.id.0}) };
+                p["target"] = json!(id.0);
+                p["position"] = json!("into");
+                p["copy"] = json!(true);
+                actions.push(("layer.moveTo".into(), p));
+                // The copies are the selection now: move them onto the new board's same spot.
+                if let Some((x0, y0)) = origin {
+                    let dx = i64::from(a.rect.x0) - i64::from(x0);
+                    let dy = i64::from(a.rect.y0) - i64::from(y0);
+                    if (dx != 0 || dy != 0) && i32::try_from(dx).is_ok() && i32::try_from(dy).is_ok() {
+                        actions.push(("layer.translate".into(), json!({"dx": dx, "dy": dy})));
+                    }
+                }
+                ui.close();
+            }
+        }
+    });
+}

@@ -575,6 +575,10 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
             LayerContent::Adjustment(a) => tl!(a.label()).to_string(),
             // fork: an effect layer is its own kind, not a smart object (UPSTREAM.md › Effect layers).
             LayerContent::Smart(sm) if photocraft_engine::fx_layer_cmds::is_effect(sm) => "Effects".to_string(),
+            // fork: a Smart Object whose contents other layers share (UPSTREAM.md › Artboards panel).
+            LayerContent::Smart(sm) if super::hr_artboards::linked_count(rc.doc, sm) > 1 => {
+                format!("{} · {} ×{}", tl!("Smart Object"), tl!("linked"), super::hr_artboards::linked_count(rc.doc, sm))
+            }
             LayerContent::Group(_) if l.frame.is_some() => tl!("Frame").to_string(),
             LayerContent::Group(g) => crate::i18n::trn(crate::i18n::current(), g.children.len() as u64, "Group · {n} layer", "Group · {n} layers"),
             other => tl!(other.kind_name()).to_string(),
@@ -718,6 +722,7 @@ fn row_context_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, rc: &RowCtx<'_>,
             {
                 actions.push(done);
             }
+            super::hr_artboards::duplicate_to_menu(ui, rc.doc, l, on_set, actions); // fork: UPSTREAM.md › Artboards panel
         });
     }
 }
