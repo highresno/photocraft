@@ -571,6 +571,21 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             app.select_filter_mask_target(p.as_u64());
             continue;
         }
+        // fork: a layer row's click goes back to the layer's properties; an effect row's click
+        // selects its layer and shows that effect in Properties (UPSTREAM.md › Live Effects).
+        if id == "layer.select" {
+            crate::panels::hr_fx_props::clear(ui.ctx());
+        }
+        if id == "ui.hrFxSelect" {
+            let (Some(layer), Some(index)) = (p.get("layer").and_then(Value::as_u64), p.get("index").and_then(Value::as_u64)) else { continue };
+            let active = app.session.active().is_some_and(|s| s.active_layer == Some(LayerId(layer)));
+            if !active {
+                let _ = app.run("layer.select", json!({"layer": layer}));
+            }
+            let ctx = ui.ctx().clone();
+            crate::panels::hr_fx_props::reveal(app, &ctx, LayerId(layer), index as usize);
+            continue;
+        }
         // Double-clicking a mask thumbnail opens its settings: show Properties.
         if id == "ui.properties" {
             app.ui.panels.properties = true;

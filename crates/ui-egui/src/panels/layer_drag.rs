@@ -352,8 +352,18 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
         if !ui.is_rect_visible(rect) {
             continue;
         }
-        if resp.hovered() {
+        // fork: the effect shown in Properties is highlighted; a click shows it there
+        // (UPSTREAM.md › Live Effects).
+        let picked = i.checked_sub(1).is_some_and(|index| crate::panels::hr_fx_props::selected(ui.ctx()) == Some((l.id.0, index)));
+        if picked {
+            ui.painter().rect_filled(rect, t.radius_sm, t.accent.gamma_multiply(0.18));
+        } else if resp.hovered() {
             ui.painter().rect_filled(rect, 0.0, t.hover.gamma_multiply(0.35));
+        }
+        if resp.clicked()
+            && let Some(index) = i.checked_sub(1)
+        {
+            actions.push(("ui.hrFxSelect".into(), json!({"layer": l.id.0, "index": index})));
         }
         // fork: every theme continues the eye column's divider through the effect rows.
         crate::panels::paint_eye_divider(ui.painter(), &t, rect);

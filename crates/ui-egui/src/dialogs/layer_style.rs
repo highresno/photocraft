@@ -721,8 +721,12 @@ pub fn open_single(app: &mut PhotocraftApp, layer: Option<photocraft_doc::LayerI
 pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<photocraft_doc::LayerId>) {
     ui.set_min_width(180.0);
     for &(kind, label) in ADD_ORDER {
-        if menu.item(ui, format!("{}…", tl!(label))) {
-            open_single(app, layer, Single::New(kind));
+        if menu.item(ui, tl!(label)) {
+            let ctx = ui.ctx().clone();
+            if let Err(e) = add_effect(app, &ctx, layer, kind) {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
         }
     }
     // Live filters: the filter's own dialog, then a live filter on the layer.
@@ -778,6 +782,30 @@ const ADD_ORDER: &[(&str, &str)] = &[
     ("gradientOverlay", "Gradient Overlay"),
     ("patternOverlay", "Pattern Overlay"),
 ];
+
+/// fork: add a new `kind` effect to `layer` (the active layer when `None`) in one History step and
+/// show its settings in the Properties panel (UPSTREAM.md › Live Effects).
+pub fn add_effect(app: &mut PhotocraftApp, ctx: &egui::Context, layer: Option<photocraft_doc::LayerId>, kind: &str) -> Result<Value, String> {
+    if !KINDS.iter().any(|(k, _)| *k == kind) {
+        return Err(format!("unknown effect {kind}"));
+    }
+    if let Some(layer) = layer {
+        let active = app.session.active().is_some_and(|s| s.active_layer == Some(layer));
+        if !active {
+            app.run("layer.select", json!({"layer": layer.0}))?;
+        }
+    }
+    let id = app.session.active().and_then(|s| s.active_layer).ok_or("no active layer")?;
+    let mut f = open_fields(app, None).ok_or("no active layer")?;
+    add_instance(&mut f, kind);
+    let selected = f.get("selected").and_then(Value::as_str).unwrap_or_default().to_string();
+    let index = effects_of(&f).iter().position(|e| e.get("id").and_then(Value::as_str) == Some(selected.as_str())).ok_or("the effect was not added")?;
+    static ADDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let key = format!("hr-fx-add:{}", ADDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    apply_coalesced(app, &f, &key)?;
+    crate::panels::hr_fx_props::reveal(app, ctx, id, index);
+    Ok(json!({"layer": id.0, "index": index}))
+}
 
 pub fn open(app: &mut PhotocraftApp, select: Option<&str>) -> Option<u64> {
     let f = open_fields(app, select)?;
@@ -1093,6 +1121,26 @@ pub fn body_with_response(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Ma
         outcome = Some(true);
     }
     outcome
+}
+
+/// fork: one effect's page for the Properties panel (`panels/hr_fx_props.rs`, UPSTREAM.md › Live
+/// Effects).
+pub(crate) fn properties_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, selected: &str) {
+    let invalid = validate_params(f).err();
+    let mut style_click: Option<String> = None;
+    page(app, ui, f, selected, invalid.as_deref(), &mut style_click);
+    contour::editor(app, ui, f);
+}
+
+/// fork: apply the fields at once, every command coalesced under `key` into one History step
+/// (UPSTREAM.md › Live Effects).
+pub(crate) fn apply_coalesced(app: &mut PhotocraftApp, f: &Map<String, Value>, key: &str) -> Result<Value, String> {
+    apply(f, |id, mut p| {
+        if let Some(o) = p.as_object_mut() {
+            o.insert("coalesce".into(), json!(key));
+        }
+        app.run(id, p)
+    })
 }
 
 /// fork: the one-effect editor's body: the effect's page, then Preview, Cancel and OK on one row

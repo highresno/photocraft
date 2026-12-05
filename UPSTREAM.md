@@ -139,6 +139,13 @@ the same commit. Format:
   `panels/layer_menu_ui.rs`, `crates/io/src/effects_map.rs` (`PHOTO_MULTI`). All `// fork:`.
 - On sync: keep the labels and the one-effect editor; if upstream reworks the Layer Style dialog,
   re-attach `single_body`. Command ids (`layer.layerStyle.*`) are unchanged.
+- Properties (same feature): a click on an effect's row selects it (highlighted) and Properties
+  shows only that effect's settings (the dialog's page, applied at once, a drag = one History
+  step; on/off, duplicate, delete in its header). Adding an effect (fx button, the row's plus,
+  Layer › Effects) adds it in one step and shows it there; double-click still opens the small
+  one-effect window. A layer row click goes back to the layer. Files: `panels/hr_fx_props.rs`
+  (new), `panels/properties.rs`, `panels/layers.rs` (`ui.hrFxSelect`), `panels/layer_drag.rs`,
+  `layer_style.rs` (`add_effect`, `properties_page`, `apply_coalesced`), `panels.rs`.
 - Live filters (same feature): a filter on a pixel, type or shape layer is no longer destructive.
   It becomes a live filter: `Effects::live` (doc) is a stand-in smart object (`LIVE_SOURCE`) whose
   smart filters run on the layer's own pixels; its cache is what the layer shows. `Layer::surface()`

@@ -188,7 +188,12 @@ fn properties_body_inner(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         crate::doc_props_ui::properties(app, ui);
         return;
     }
-    let Some(id) = st.active_layer else { return };
+    let active = st.active_layer;
+    // fork: a clicked effect shows its own settings (UPSTREAM.md › Live Effects).
+    if crate::panels::hr_fx_props::show(app, ui) {
+        return;
+    }
+    let Some(id) = active else { return };
     // Borrowed from the document snapshot: cloning the layer every frame copied whole groups.
     let Some(layer) = doc.layer(id) else { return };
     // Header: kind icon, layer name and kind (#155); sections below draw their own separators.
