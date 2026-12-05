@@ -137,7 +137,8 @@ fn secondary_taps_keep_selection_menus_open() {
 
 #[test]
 fn secondary_taps_keep_canvas_layer_menus_open() {
-    check_reopening(Tool::Move, Modifiers::NONE, Popup::Layers);
+    check_reopening(Tool::Move, Modifiers::NONE, Popup::Tool);
+    check_reopening(Tool::Move, Modifiers::COMMAND, Popup::Layers);
     check_reopening(Tool::RectMarquee, Modifiers::COMMAND, Popup::Layers);
 }
 
@@ -145,7 +146,7 @@ fn secondary_taps_keep_canvas_layer_menus_open() {
 /// Control: it opens the same menu as a plain right-click and paints nothing.
 #[test]
 fn control_clicks_open_the_right_click_menus() {
-    for (tool, popup) in [(Tool::RectMarquee, Popup::Tool), (Tool::Pen, Popup::Tool), (Tool::Move, Popup::Layers), (Tool::Brush, Popup::Brush)] {
+    for (tool, popup) in [(Tool::RectMarquee, Popup::Tool), (Tool::Pen, Popup::Tool), (Tool::Move, Popup::Tool), (Tool::Brush, Popup::Brush)] {
         let mut h = harness(tool, true, 1.0);
         let at = fractional_point(&h, 1.0);
         let before = document_state(&h);
@@ -180,10 +181,10 @@ fn reopened_canvas_menus_still_choose_their_actions() {
     assert!(h.state().session.active().unwrap().doc.selection.is_none());
     h.state_mut().ui.tool = Tool::Move;
     h.run_steps(2);
-    tap(&mut h, at, Modifiers::NONE, true);
+    tap(&mut h, at, Modifiers::COMMAND, true);
     assert!(is_open(&h, Popup::Layers));
     dismiss_outside(&mut h, Popup::Layers);
-    tap(&mut h, at, Modifiers::NONE, true);
+    tap(&mut h, at, Modifiers::COMMAND, true);
     assert!(is_open(&h, Popup::Layers));
     let menu_rect = h.ctx.memory(|m| m.area_rect(egui::Id::unique("canvas-layer-menu"))).unwrap();
     h.query_all_by_label("Background").find(|node| menu_rect.contains(node.rect().center())).expect("Background in the layer menu").click();
@@ -260,7 +261,7 @@ fn control_tap(h: &mut Harness<'_, PhotocraftApp>, at: Pos2, popup: Popup) {
 fn control_channel_opening_uses_the_same_dismissal_guard() {
     for (tool, popup, pasteboard) in [
         (Tool::RectMarquee, Popup::Tool, false),
-        (Tool::Move, Popup::Layers, false),
+        (Tool::Move, Popup::Tool, false),
         (Tool::RectMarquee, Popup::Tool, true),
         (Tool::Brush, Popup::Brush, false),
         (Tool::Eraser, Popup::Brush, false),

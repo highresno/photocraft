@@ -782,6 +782,22 @@ the same commit. Format:
   `every_toolbar_icon_is_corrected_and_resolves` fails until then). If upstream changes the
   toolbar's button calls, keep them on `tool_button_tip` / `paint_tool`.
 
+### Move tool right-click menu (since 2026-12-05)
+- What: a plain right-click on the canvas with the Move tool opens the same layer menu as the
+  selection tools (Blending Options … Load Selection, always these rows, with or without a
+  selection). A "Layers" row at the top opens a submenu (on hover) listing the layers under the
+  pointer, topmost first; picking one selects it. Without layers under the pointer the row is
+  left out; on the pasteboard the pasteboard colour menu opens as before. Ctrl+right-click with
+  any tool (Move included) still opens upstream's plain layer list.
+- Why: Magnus wanted the full layer menu on the Move tool, with the layer picker kept inside it.
+- Files: `crates/ui-egui/src/canvas/canvas_tool_menu.rs` (`layers` field, `Tool::Move` in
+  `applies` and `rows`, `LAYER_PICK`, `show_layers_flyout`, the Layers row in `show`,
+  `menu_rect_if_open`), `is_gesture` in `canvas/layer_pick_ui.rs`, comments in `canvas.rs` and
+  `control/dispatch.rs`; tests in `layer_pick_ui.rs`, `canvas_menu_tests.rs`, `control/tests.rs`.
+- On sync: if upstream changes `is_gesture` or the Move tool's right-click, keep the plain
+  right-click going to `canvas_tool_menu::open_at`. New `CanvasToolMenu` literals need
+  `layers: Vec::new()`.
+
 ## Log
 
 Newest first.

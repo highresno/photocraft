@@ -70,6 +70,10 @@ pub struct CanvasToolMenu {
     /// Opened with the Content-Aware Move tool inside the active selection (#12194).
     #[serde(default)]
     pub inside_selection: bool,
+    /// fork: the Move tool's menu (UPSTREAM.md › Move tool right-click menu): the layers under
+    /// the pointer, topmost first, as (layer id, name). They fill the "Layers" submenu at the top.
+    #[serde(default)]
+    pub layers: Vec<(u64, String)>,
 }
 
 /// A misspelled word in the type layer being edited (`edit.checkSpelling`'s `list` entry).
@@ -382,6 +386,7 @@ pub fn open_crop(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 
         sampler_at: None,
         color: None,
         inside_selection: false,
+        layers: Vec::new(),
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -766,6 +771,8 @@ pub fn applies(tool: Tool) -> bool {
             | Tool::ContentAwareMove
             // The layer or selection menu, where measured (#12577).
             | Tool::RedEye
+            // fork: the layer menu with a Layers submenu (UPSTREAM.md › Move tool right-click menu).
+            | Tool::Move
     ) || path_menu(tool)
 }
 
@@ -819,6 +826,9 @@ pub fn rows(menu: &CanvasToolMenu) -> &'static [Row] {
         SAMPLER_MENU
     } else if menu.tool == Tool::Count {
         COUNT_MENU
+    } else if menu.tool == Tool::Move {
+        // fork: always the layer menu, selection or not.
+        NO_SELECTION_MENU
     } else if menu.tool == Tool::RedEye {
         if menu.has_selection { MEASURED_SELECTION_MENU } else { COUNT_MENU }
     } else if menu.tool == Tool::Eyedropper {
@@ -832,6 +842,9 @@ pub fn rows(menu: &CanvasToolMenu) -> &'static [Row] {
 
 /// Is `command` one of the open menu's rows, and enabled?
 pub fn available(app: &PhotocraftApp, menu: &CanvasToolMenu, command: &str) -> bool {
+    if let Some(layer) = layer_pick(menu, command) {
+        return menu.layers.iter().any(|(id, _)| *id == layer);
+    }
     (rows(menu).iter().flatten().any(|(_, id)| *id == command) || is_spelling(menu, command) || is_crop(menu, command)) && entry_enabled(app, menu, command)
 }
 
@@ -1001,6 +1014,7 @@ pub fn open_transform(app: &mut PhotocraftApp, ctx: &Context, pos: [f32; 2]) -> 
         sampler_at: None,
         color: None,
         inside_selection: false,
+        layers: Vec::new(),
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1088,6 +1102,7 @@ pub fn open_pasteboard(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: 
         sampler_at: None,
         color: None,
         inside_selection: false,
+        layers: Vec::new(),
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1125,6 +1140,7 @@ pub fn open_guide(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, mods: egui
         sampler_at: None,
         color: None,
         inside_selection: false,
+        layers: Vec::new(),
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1238,6 +1254,77 @@ pub fn entry_enabled(app: &PhotocraftApp, menu: &CanvasToolMenu, command: &str) 
     }
 }
 
+// fork: the Move tool's Layers submenu (UPSTREAM.md › Move tool right-click menu).
+/// A Layers submenu row's id: `layer.pick.<layer id>` selects that layer.
+pub const LAYER_PICK: &str = "layer.pick.";
+
+/// The layer a Layers submenu row of `menu` picks, if `command` is one.
+fn layer_pick(menu: &CanvasToolMenu, command: &str) -> Option<u64> {
+    if menu.layers.is_empty() {
+        return None;
+    }
+    command.strip_prefix(LAYER_PICK)?.parse().ok()
+}
+
+fn layers_flyout_id() -> egui::Id {
+    menu_id().with("layers-flyout")
+}
+
+/// The Layers submenu's rect while it is open (from the last frame it was drawn).
+fn layers_flyout_rect(ctx: &Context) -> Option<egui::Rect> {
+    ctx.data(|d| d.get_temp::<Option<egui::Rect>>(layers_flyout_id())).flatten()
+}
+
+/// Draw the Layers submenu beside its row at `row`. Returns the row id of a picked layer.
+fn show_layers_flyout(app: &PhotocraftApp, ctx: &Context, menu: &CanvasToolMenu, row: egui::Rect) -> Option<String> {
+    let id = layers_flyout_id();
+    let screen = ctx.content_rect();
+    let active = app.session.active().and_then(|st| st.active_layer).map(|l| l.0);
+    let size = ctx.memory(|m| m.area_rect(id)).map_or(egui::vec2(200.0, 22.0 * menu.layers.len() as f32 + 12.0), |r| r.size());
+    let margin = 6.0;
+    let mut x = row.right() + margin;
+    if x + size.x > screen.right() {
+        x = row.left() - margin - size.x;
+    }
+    let pos = egui::pos2(x.max(screen.left()), (row.top() - margin).min(screen.bottom() - size.y).max(screen.top()));
+    let mut picked = None;
+    let area = egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
+        egui::Frame::menu(ui.style()).show(ui, |ui| {
+            style_rows(ui);
+            let font = egui::TextStyle::Button.resolve(ui.style());
+            let widest =
+                menu.layers.iter().map(|(_, n)| ui.painter().layout_no_wrap(n.clone(), font.clone(), egui::Color32::WHITE).size().x).fold(0.0, f32::max);
+            let w = (widest + 2.0 * ui.spacing().button_padding.x + 8.0).clamp(140.0, 360.0);
+            ui.set_width(w);
+            egui::ScrollArea::vertical().max_height((screen.height() - 24.0).max(48.0)).show(ui, |ui| {
+                ui.set_width(w);
+                for (layer, name) in &menu.layers {
+                    let b = egui::Button::selectable(Some(*layer) == active, name.as_str()).truncate().min_size(egui::vec2(w, 20.0));
+                    if ui.add(b).clicked() {
+                        picked = Some(format!("{LAYER_PICK}{layer}"));
+                    }
+                }
+            });
+        });
+    });
+    ctx.data_mut(|d| d.insert_temp(id, Some(area.response.rect)));
+    picked
+}
+
+/// The canvas menus' row look: no fill until hovered, then the accent.
+fn style_rows(ui: &mut egui::Ui) {
+    let t = crate::theme::Tokens::get(ui.ctx());
+    let v = &mut ui.style_mut().visuals;
+    v.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+    v.widgets.inactive.bg_stroke = egui::Stroke::NONE;
+    v.widgets.hovered.weak_bg_fill = t.accent;
+    v.widgets.hovered.bg_fill = t.accent;
+    v.widgets.hovered.bg_stroke = egui::Stroke::NONE;
+    v.widgets.hovered.fg_stroke = egui::Stroke::new(1.0, egui::Color32::WHITE);
+    v.widgets.hovered.corner_radius = egui::CornerRadius::same(3);
+    ui.spacing_mut().item_spacing.y = 0.0;
+}
+
 pub fn open(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 2]) -> bool {
     open_at(app, ctx, tool, pos, None)
 }
@@ -1283,6 +1370,10 @@ pub fn open_at(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 2]
     let sampler_at = sampler.and_then(|i| Some((app.session.active_index()?, *app.session.active()?.color_samplers.get(i)?)));
     // The Eyedropper reads the colour now, under the right-click: all layers, with the Sample
     // Size, whatever its Sample setting (#11747). Picking a row later copies this colour.
+    // fork: the Move tool's Layers submenu lists the layers under the pointer.
+    ctx.data_mut(|d| d.insert_temp::<Option<egui::Rect>>(layers_flyout_id(), None));
+    let layers =
+        if tool == Tool::Move && !text && !type_layer { doc.map(|d| crate::layer_pick_ui::layers_at(app, d[0], d[1])).unwrap_or_default() } else { Vec::new() };
     let color = if tool == Tool::Eyedropper && !text && !type_layer { doc.and_then(|d| crate::canvas::composite_color(app, d[0], d[1])) } else { None };
     app.ui.canvas_tool_menu = Some(CanvasToolMenu {
         pos,
@@ -1304,6 +1395,7 @@ pub fn open_at(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 2]
         sampler_at,
         color,
         inside_selection,
+        layers,
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1338,6 +1430,7 @@ pub fn open_view(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 
         sampler_at: None,
         color: None,
         inside_selection: false,
+        layers: Vec::new(),
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1378,6 +1471,10 @@ fn choose_view(app: &mut PhotocraftApp, ctx: &Context, menu: &CanvasToolMenu, co
 pub fn choose(app: &mut PhotocraftApp, ctx: &Context, command: &str) {
     let Some(menu) = app.ui.canvas_tool_menu.take() else { return };
     if !available(app, &menu, command) {
+        return;
+    }
+    if let Some(layer) = layer_pick(&menu, command) {
+        crate::layer_pick_ui::choose(app, layer);
         return;
     }
     let result = if menu.crop.is_some() {
@@ -1700,6 +1797,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &Context) {
     let size = ctx.memory(|m| m.area_rect(id)).map_or(egui::vec2(210.0, 140.0), |r| r.size());
     let pos = egui::pos2(menu.pos[0].min(screen.right() - size.x).max(screen.left()), menu.pos[1].min(screen.bottom() - size.y).max(screen.top()));
     let mut selected = None;
+    let mut layers_row: Option<(egui::Rect, bool)> = None;
     let area = egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
         egui::Frame::menu(ui.style()).show(ui, |ui| {
             let t = crate::theme::Tokens::get(ui.ctx());
@@ -1714,6 +1812,19 @@ pub fn show(app: &mut PhotocraftApp, ctx: &Context) {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.set_width(200.0);
             crate::widgets::menu_scroll(ui, |ui| {
+                // fork: the Move tool's Layers submenu, opened by hovering its row.
+                if !menu.layers.is_empty() {
+                    let open = layers_flyout_rect(ui.ctx()).is_some();
+                    let inactive = ui.style().visuals.widgets.inactive;
+                    if open {
+                        ui.style_mut().visuals.widgets.inactive = ui.style().visuals.widgets.open;
+                    }
+                    let arrow = egui::containers::menu::SubMenuButton::arrow_atom(None);
+                    let row = ui.add(egui::Button::new(tl!("Layers")).right_text(arrow).min_size(egui::vec2(200.0, 20.0)));
+                    ui.style_mut().visuals.widgets.inactive = inactive;
+                    layers_row = Some((row.rect, row.hovered() || row.clicked()));
+                    ui.separator();
+                }
                 let spelling = spelling_rows(&menu);
                 for (label, command) in &spelling {
                     let text = if spelling_label_is_ui(command) { tl!(label).to_string() } else { label.clone() };
@@ -1760,9 +1871,27 @@ pub fn show(app: &mut PhotocraftApp, ctx: &Context) {
             });
         });
     });
+    // fork: the Layers submenu stays open while the pointer is on its row or inside it, and
+    // closes when the pointer moves to another row of the menu.
+    let flyout = layers_flyout_rect(ctx);
+    let pointer = ctx.pointer_hover_pos();
+    let keep = layers_row.is_some_and(|(_, hovered)| hovered)
+        || (flyout.is_some() && pointer.is_some_and(|p| flyout.is_some_and(|r| r.contains(p)) || !area.response.rect.contains(p)));
+    if let (Some((row, _)), true) = (layers_row, keep) {
+        if let Some(pick) = show_layers_flyout(app, ctx, &menu, row) {
+            selected = Some(pick);
+        }
+    } else {
+        ctx.data_mut(|d| d.insert_temp::<Option<egui::Rect>>(layers_flyout_id(), None));
+    }
+    let in_flyout = layers_flyout_rect(ctx).is_some_and(|r| ctx.input(|i| i.pointer.interact_pos().is_some_and(|p| r.contains(p))));
+    if selected.is_some() || app.ui.canvas_tool_menu.is_none() {
+        ctx.data_mut(|d| d.insert_temp::<Option<egui::Rect>>(layers_flyout_id(), None));
+    }
     if let Some(command) = selected {
         choose(app, ctx, &command);
-    } else if crate::canvas_popup::outside_pressed(ctx, id, area.response.rect) {
+    } else if !in_flyout && crate::canvas_popup::outside_pressed(ctx, id, area.response.rect) {
+        ctx.data_mut(|d| d.insert_temp::<Option<egui::Rect>>(layers_flyout_id(), None));
         app.ui.canvas_tool_menu = None;
         // A fast click can press and release in one frame: the canvas input above already
         // suppressed its action through the open-menu hit test, and the deferred release clear
@@ -1780,7 +1909,9 @@ pub fn menu_rect_if_open(app: &PhotocraftApp, ctx: &Context) -> Option<egui::Rec
     let screen = ctx.content_rect();
     let size = ctx.memory(|m| m.area_rect(id)).map_or(egui::vec2(210.0, 140.0), |r| r.size());
     let pos = egui::pos2(menu.pos[0].min(screen.right() - size.x).max(screen.left()), menu.pos[1].min(screen.bottom() - size.y).max(screen.top()));
-    Some(egui::Rect::from_min_size(pos, size))
+    let rect = egui::Rect::from_min_size(pos, size);
+    // fork: an open Layers submenu counts as part of the menu.
+    Some(if menu.layers.is_empty() { rect } else { layers_flyout_rect(ctx).map_or(rect, |r| rect.union(r)) })
 }
 
 #[cfg(test)]

@@ -1128,7 +1128,8 @@ fn handle_canvas_tool_menus(app: &mut PhotocraftApp, input: &CanvasToolInput<'_>
         && !lasso_retracted
         && !transforming
         && right_at.is_some_and(|p| crate::canvas_tool_menu::open_guide(app, ctx, tool, mods, [p.x, p.y], xf.to_doc(p)));
-    // Right-click with the Move tool, or ⌘/Ctrl+right-click: the layers under the pointer.
+    // ⌘/Ctrl+right-click: the layers under the pointer. fork: the Move tool's plain right-click
+    // opens the layer menu below (UPSTREAM.md › Move tool right-click menu).
     if right_click
         && !lasso_retracted
         && !transforming

@@ -1,11 +1,13 @@
-//! The canvas layer context menu (#307): right-click with the Move tool, or ⌘/Ctrl+right-click
-//! with any tool, lists the layers with visible pixels under the pointer, topmost first, as
+//! The canvas layer context menu (#307): ⌘/Ctrl+right-click with any tool lists the layers with visible pixels under the pointer, topmost first, as
 //! Photoshop does. Choosing one selects it.
 //!
 //! The hit test is `layer.pickAt` with `"list": true` (non-transparent pixels, text bounds,
 //! layer masks, hidden layers and hidden groups), and choosing runs `layer.select`, so the menu is the same
 //! two commands an agent would run. Painting tools keep their plain right-click (the Brush
 //! Preset picker, #268); the ⌘/Ctrl variant reaches the layer list from them too.
+//!
+//! fork: a plain right-click with the Move tool opens the full layer menu instead, with these
+//! layers in its "Layers" submenu (`canvas_tool_menu`, UPSTREAM.md › Move tool right-click menu).
 
 use egui::{Color32, Context, Modifiers};
 use serde::{Deserialize, Serialize};
@@ -23,8 +25,9 @@ pub struct LayerMenu {
 }
 
 /// Does a right-click with `tool` and `mods` open the layer menu (rather than the tool's own)?
-pub fn is_gesture(tool: Tool, mods: Modifiers) -> bool {
-    tool == Tool::Move || mods.command
+pub fn is_gesture(_tool: Tool, mods: Modifiers) -> bool {
+    // fork: not the Move tool's plain right-click any more (UPSTREAM.md › Move tool right-click menu).
+    mods.command
 }
 
 /// The layers at document point (x, y), topmost first, including text between glyphs.
@@ -111,7 +114,6 @@ pub fn show(app: &mut PhotocraftApp, ctx: &Context) {
 mod tests {
     use egui::{Modifiers, PointerButton, Pos2, vec2};
     use egui_kittest::Harness;
-    use egui_kittest::kittest::Queryable;
     use serde_json::json;
 
     use super::*;
@@ -196,27 +198,25 @@ mod tests {
         h.run_steps(2);
     }
 
+    /// fork: the Move tool's plain right-click opens the layer menu, with the layers under the
+    /// pointer in its Layers submenu; ⌘/Ctrl+right-click still opens the plain list.
     #[test]
-    fn move_tool_right_click_lists_and_selects() {
-        let (mut a, bg, _, _) = app();
+    fn move_tool_right_click_opens_the_layer_menu_with_a_layers_submenu() {
+        let (mut a, bg, red, _) = app();
         a.ui.tool = Tool::Move;
         let mut h = harness(a);
         let c = h.state().last_canvas_rect.center();
         right_click(&mut h, c, Modifiers::NONE);
+        assert!(h.state().ui.layer_menu.is_none(), "not the plain layer list");
+        let menu = h.state().ui.canvas_tool_menu.clone().expect("the layer menu");
+        assert_eq!(menu.layers.iter().map(|l| l.0).collect::<Vec<_>>(), [red, bg]);
+        assert!(crate::canvas_tool_menu::rows(&menu) == crate::canvas_tool_menu::NO_SELECTION_MENU);
+        let ctx = h.ctx.clone();
+        crate::canvas_tool_menu::choose(h.state_mut(), &ctx, &format!("{}{bg}", crate::canvas_tool_menu::LAYER_PICK));
+        assert_eq!(h.state().session.active().unwrap().active_layer.unwrap().0, bg);
+        assert!(h.state().ui.canvas_tool_menu.is_none(), "choosing closes the menu");
+        right_click(&mut h, c, Modifiers::COMMAND);
         assert_eq!(names(h.state()), ["Red", "Background"]);
-        let j0 = h.state().session.journal.len();
-        h.get_by_label("Background").click();
-        h.run_steps(3);
-        assert_eq!(h.state().session.active().unwrap().active_layer.unwrap().0, bg);
-        assert!(h.state().ui.layer_menu.is_none(), "choosing closes the menu");
-        assert!(h.state().session.journal[j0..].iter().any(|(id, _)| id == "layer.select"));
-        // Escape closes it without choosing.
-        right_click(&mut h, c, Modifiers::NONE);
-        assert!(h.state().ui.layer_menu.is_some());
-        h.key_press(egui::Key::Escape);
-        h.run_steps(2);
-        assert!(h.state().ui.layer_menu.is_none());
-        assert_eq!(h.state().session.active().unwrap().active_layer.unwrap().0, bg);
     }
 
     #[test]
@@ -252,7 +252,7 @@ mod tests {
         let (mut a, _, red, _) = app();
         let ctx = egui::Context::default();
         let events = json!([{"kind": "down", "x": 100, "y": 100}, {"kind": "up", "x": 100, "y": 100}]);
-        let (req, _rx) = crate::control::ControlRequest::new("ui.pointer", json!({"tool": "move", "button": "right", "events": events}));
+        let (req, _rx) = crate::control::ControlRequest::new("ui.pointer", json!({"tool": "move", "button": "right", "command": true, "events": events}));
         let _ = crate::control::handle(&mut a, &ctx, &req);
         assert_eq!(a.ui.layer_menu.as_ref().map(|m| m.layers[0].0), Some(red));
         let (req, _rx) = crate::control::ControlRequest::new("ui.inspect", Value::Null);
@@ -270,7 +270,8 @@ mod tests {
         let ctx = h.ctx.clone();
         let pointer = |h: &mut Harness<'static, PhotocraftApp>, tool: &str, x: f64, y: f64| {
             let events = json!([{"kind": "down", "x": x, "y": y}, {"kind": "up", "x": x, "y": y}]);
-            let (req, _rx) = crate::control::ControlRequest::new("ui.pointer", json!({"tool": tool, "button": "right", "events": events}));
+            let (req, _rx) =
+                crate::control::ControlRequest::new("ui.pointer", json!({"tool": tool, "button": "right", "command": tool == "move", "events": events}));
             let _ = crate::control::handle(h.state_mut(), &ctx, &req);
             crate::canvas::ViewXform::active(h.state()).unwrap().to_screen(x as f32, y as f32)
         };
@@ -282,7 +283,7 @@ mod tests {
             assert!(near(pos, at), "({x}, {y}): menu at {pos:?}, point on screen {at:?}");
             assert_eq!(names(h.state()), listed);
             h.state_mut().ui.layer_menu = None;
-            right_click(&mut h, at, Modifiers::NONE);
+            right_click(&mut h, at, Modifiers::COMMAND);
             assert!(near(h.state().ui.layer_menu.as_ref().map(|m| m.pos), at), "the mouse opens it there too");
             assert_eq!(names(h.state()), listed);
             h.key_press(egui::Key::Escape);

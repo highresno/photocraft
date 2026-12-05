@@ -726,7 +726,7 @@ fn agent_space_right_click_with_a_text_field_focused_keeps_the_tool() {
     let click = json!({"space": true, "button": "secondary", "events": [{"kind":"down","x":8,"y":8},{"kind":"up","x":8,"y":8}]});
     assert_eq!(call(&mut app, &ctx, "ui.pointer", click)["ok"], true);
     assert!(app.ui.canvas_tool_menu.as_ref().is_none_or(|m| m.anchor.is_none()), "no view menu while a field has focus");
-    assert!(app.ui.layer_menu.is_some(), "the Move tool's layer list");
+    assert!(app.ui.canvas_tool_menu.as_ref().is_some_and(|m| m.tool == crate::state::Tool::Move), "the Move tool's layer menu");
 }
 
 /// #6561: an agent's right-click on a pending crop opens the crop menu, as on the canvas.
@@ -2368,7 +2368,7 @@ fn ui_pointer_rejects_bad_params_before_acting() {
         );
         assert_eq!(r["ok"], true, "{button}: {r}");
     }
-    assert!(app.ui.layer_menu.is_some(), "a right click with Move still opens the layer menu");
+    assert!(app.ui.canvas_tool_menu.as_ref().is_some_and(|m| m.tool == Tool::Move), "a right click with Move still opens the layer menu");
 }
 
 #[test]
