@@ -319,7 +319,7 @@ the same commit. Format:
   then scrolling), on Home too; right-click > Delete removes one. They are upstream's saved
   document presets (`document.presets.*`, kept in preferences). The Home screen shows the
   dialog's whole contents (cards and Preset Details, from `body`) with a Create button under
-  them (2026-12-05): a click picks a card, a double-click or Create makes the document. Custom
+  them (2026-12-05), in a column as wide as that (`HOME_COLUMN`): a click picks a card, a double-click or Create makes the document. Custom
   background colour on Home opens the dialog, where the Color Picker lives.
 - Why: Magnus only ever uses these sizes and wants them one click away.
 - Files: `crates/ui-egui/src/dialogs/new_doc_ui.rs` (`FORK_PRESETS`, `fork_cards`,

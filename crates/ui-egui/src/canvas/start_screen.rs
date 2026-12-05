@@ -24,8 +24,9 @@ pub(super) fn start_screen(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     });
 }
 
-/// fork: width of the Home column: four New Document cards (240) with their gaps (16).
-const HOME_COLUMN: f32 = 4.0 * 240.0 + 3.0 * 16.0;
+/// fork: width of the Home column: the New Document cards (560), gap (24) and Preset Details
+/// (270), so the cards, details and Recent line up.
+const HOME_COLUMN: f32 = 560.0 + 24.0 + 270.0;
 
 #[allow(dead_code)] // fork: no New/Open buttons on Home
 fn render_start_actions_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, avail_w: f32) {

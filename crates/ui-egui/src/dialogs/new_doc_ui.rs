@@ -628,10 +628,11 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
         ui.vertical(|ui| {
             ui.set_width(560.0);
             ui.spacing_mut().item_spacing.y = 0.0;
-            // fork: two rows of cards, three once saved presets are added; more scroll.
+            // fork: two rows of cards, three once saved presets are added (more rows grow taller).
+            // No scroll area: inside Home's own scroll area a nested one collapsed to a sliver.
             let rows = presets.len().div_ceil(2).clamp(2, 3) as f32;
             let card = vec2((560.0 - GAP) / 2.0, ((details_h - GAP * (rows - 1.0)) / rows).floor());
-            egui::ScrollArea::vertical().id_salt("nd-cards").max_height(details_h).auto_shrink([false, true]).show(ui, |ui| {
+            {
                 for (i, row) in presets.chunks(2).enumerate() {
                     if i > 0 {
                         ui.add_space(GAP);
@@ -700,7 +701,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                         }
                     });
                 }
-            });
+            }
         });
         ui.add_space(24.0);
         // Right: Preset Details, always shown in full.
