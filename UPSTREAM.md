@@ -1431,6 +1431,18 @@ the same commit. Format:
   `panels/hr_tool_group_menu.rs`, `input/hr_tool_cycle.rs`.
 - On sync: if upstream changes `TOOL_SECTIONS` or the toolbar editor, keep both tabs.
 
+### Toolbar colour chips on top (since 2026-12-05)
+- What: the colour chips (foreground/background, or fill/stroke) sit at the top of the toolbar,
+  under its header, in both modes. The Quick Mask and Screen Mode buttons are gone from the
+  toolbar; Q, F and the Select / View menus still run them.
+- Why: Magnus wants the colours in the same place in both modes and found the two buttons
+  unnecessary.
+- Files: `crates/ui-egui/src/panels/toolbar.rs` (`toolbar`: chips moved up, footer, the bottom
+  block removed).
+- On sync: upstream's changes to the bottom block (quick mask / screen mode buttons) can be
+  dropped. Upstream tests that click those buttons (`panels.rs` around "Edit in Quick Mask Mode",
+  `panels/type_flyout_tests.rs` screen mode tests) fail here; skip or adapt them.
+
 ## Log
 
 Newest first.

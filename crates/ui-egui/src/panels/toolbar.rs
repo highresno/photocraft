@@ -223,6 +223,9 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             mesh.add_triangle(0, 2, 3);
             ui.painter().add(mesh);
         }
+        // fork: colour chips on top, in the same place in Pixel and Vector mode (UPSTREAM.md › Toolbar colour chips on top).
+        color_chips(app, ui, double, full.width());
+        ui.add_space(8.0);
         ui.spacing_mut().item_spacing = vec2(2.0, 3.0);
         let flyout_id = egui::Id::unique("tool-flyout");
         let held_id = flyout_id.with("held");
@@ -234,13 +237,9 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         // doesn't hide them.)
         let tool_tips = ui.data(|d| d.get_temp::<(egui::Id, Rect)>(flyout_id)).is_none() && !ui.input(|i| i.pointer.primary_down());
         let ctx = ui.ctx().clone();
-        let footer = (if t.pro { 8.0 } else { 14.0 })
-            + chips_height(t.pro, t.round_chips, t.round_chips && double)
-            + 8.0
-            + if double { bx } else { bx * 2.0 + 3.0 }
-            + 6.0;
-        // As tall as the tools, so the colour chips sit right under them (Photoshop); a column
-        // taller than the window scrolls and keeps the chips at the bottom.
+        // fork: the chips are at the top now, so the tools take the rest of the column and scroll
+        // when it is too short.
+        let footer = 6.0;
         egui::ScrollArea::vertical()
             .id_salt("toolbar-columns")
             .auto_shrink([false, true])
@@ -454,85 +453,8 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 more_slot_flyout(app, ui, &more, &t, side);
                 reveal_focused_control(ui);
             });
-        ui.add_space(if t.pro { 8.0 } else { 14.0 });
-        // Centred in the tool column as it is before the tools scroll: a scroll bar widens the
-        // UI it is in, and the chips moved over by its width (#7316).
-        color_chips(app, ui, double, full.width());
-        ui.add_space(8.0);
-
-        let layout = if double { egui::Layout::left_to_right(egui::Align::Min) } else { egui::Layout::top_down(egui::Align::Min) };
-
-        ui.with_layout(layout, |ui| {
-            let quick_mask = app.session.active().is_some_and(|s| s.doc.quick_mask.is_some());
-            // fork: the same glyph size and evened-out set as the tools (UPSTREAM.md › Even toolbar icons).
-            if icons::tool_button_tip(
-                ui,
-                "square-dashed",
-                bx,
-                toolbar_icon_size(bx, t.pro),
-                quick_mask,
-                if quick_mask { tl!("Edit in Standard Mode  (Q)") } else { tl!("Edit in Quick Mask Mode  (Q)") },
-                tool_tips,
-            )
-            .clicked()
-            {
-                let _ = crate::menus::invoke(app, &ctx, "select.editInQuickMaskMode", json!({}));
-            }
-            // Greyed out while Cycle is unavailable (no document in Standard, #9349): its
-            // list would offer nothing else either.
-            let cycle_enabled = crate::view_cmds::is_enabled(app, "view.screenMode.cycle").unwrap_or(true);
-            let sm = ui
-                .add_enabled_ui(cycle_enabled, |ui| {
-                    icons::tool_button_tip(ui, "app-window", bx, toolbar_icon_size(bx, t.pro), false, tl!("Change Screen Mode  (Ctrl+F)"), tool_tips) // fork: UPSTREAM.md › F fits the canvas
-                })
-                .inner;
-            paint_toolbar_flyout_indicator(ui, &t, &sm, side);
-
-            // Right-click, or click and hold like the tool flyouts (#4444), lists the modes,
-            // like Photoshop's flyout. The release that ends a hold doesn't cycle the mode.
-            let held_id = sm.id.with("held");
-            let was_held = ui.data(|d| d.get_temp::<bool>(held_id)).unwrap_or(false);
-            let held_for = sm.is_pointer_button_down_on().then(|| ui.input(|i| i.pointer.press_start_time().map(|t0| i.time - t0))).flatten();
-            if let Some(seconds) = held_for
-                && seconds < 0.35
-            {
-                ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(0.35 - seconds));
-            }
-            let long_press = !was_held && held_for.is_some_and(|seconds| seconds >= 0.35);
-            if long_press {
-                ui.data_mut(|d| d.insert_temp(held_id, true));
-            } else if was_held && !sm.is_pointer_button_down_on() {
-                ui.data_mut(|d| d.remove::<bool>(held_id));
-            }
-            let cycle = sm.clicked() && !was_held;
-            if cycle {
-                let _ = crate::menus::invoke(app, &ctx, "view.screenMode.cycle", json!({}));
-            }
-            let open = if sm.secondary_clicked() || long_press {
-                Some(egui::SetOpenCommand::Bool(true))
-            } else if cycle {
-                Some(egui::SetOpenCommand::Bool(false))
-            } else {
-                None
-            };
-            // The release ending the hold counts as a click; it mustn't close the list it opened.
-            let close = if was_held || long_press { egui::PopupCloseBehavior::IgnoreClicks } else { egui::PopupCloseBehavior::CloseOnClick };
-            egui::Popup::menu(&sm).open_memory(open).close_behavior(close).at_pointer_fixed().show(|ui| {
-                ui.set_min_width(220.0);
-                for (id, label) in [
-                    ("view.screenMode.standard", tl!("Standard Screen Mode")),
-                    ("view.screenMode.fullScreenWithMenuBar", tl!("Full Screen Mode With Menu Bar")),
-                    ("view.screenMode.fullScreen", tl!("Full Screen Mode")),
-                ] {
-                    let on = crate::view_cmds::checked(app, id).unwrap_or(false);
-                    let enabled = crate::view_cmds::is_enabled(app, id).unwrap_or(true);
-                    if ui.add_enabled(enabled, egui::Button::selectable(on, label)).clicked() {
-                        let _ = crate::menus::invoke(app, &ctx, id, json!({}));
-                        ui.close();
-                    }
-                }
-            });
-        });
+        // fork: the colour chips sit at the top (above); no Quick Mask or Screen Mode buttons, Q and
+        // F and the Select / View menus still run them (UPSTREAM.md › Toolbar colour chips on top).
     });
 }
 
