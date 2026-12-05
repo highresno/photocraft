@@ -125,11 +125,16 @@ pub(super) fn path_context_actions(entry: &PathEntry, doc: &Document, layer: Opt
         PathRow::Layer => "layer".to_string(),
         PathRow::Saved => entry.name.clone(),
     };
-    let mut actions = vec![
+    let mut actions = vec![];
+    // fork: Path to Shape makes a shape layer of the path (UPSTREAM.md › Vector-style path tools).
+    if entry.kind != PathRow::Layer {
+        actions.push(("Path to Shape", "path.toShape", json!({"name": key})));
+    }
+    actions.extend([
         ("Make Selection", "path.toSelection", json!({"name": key})),
         ("Fill Path", "path.fill", json!({"name": key})),
         ("Stroke Path…", "path.stroke", json!({"name": key})),
-    ];
+    ]);
     if entry.kind == PathRow::Work {
         actions.push(("Save Path", "path.rename", json!({"name": "work", "to": free_path_name(doc)})));
     } else {
@@ -389,6 +394,10 @@ pub fn paths_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             Ok(_) => {
                 if renamed.is_some() {
                     app.ui.selected_path = renamed;
+                }
+                // fork: Path to Shape took the Work Path into the shape (UPSTREAM.md › Vector-style path tools).
+                if cmd == "path.toShape" && app.ui.selected_path.as_deref() == Some("work") {
+                    app.ui.selected_path = None;
                 }
             }
             Err(e) => {

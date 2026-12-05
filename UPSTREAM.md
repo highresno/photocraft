@@ -565,7 +565,10 @@ the same commit. Format:
   anchors inside instead of only adding them. The box round selected shape layers (Path
   Selection and the shape tools): a corner scales each way on its own (Shift keeps proportions,
   Alt scales from the centre), and with Path Selection a press just outside a corner turns the
-  shapes round the box's centre (Shift: 45° steps), with the turn cursor.
+  shapes round the box's centre (Shift: 45° steps), with the turn cursor. Path to Shape, first in
+  the canvas path menu (Pen, Path Selection, Direct Selection) and in a Paths panel row's menu,
+  makes a shape layer of the path (engine `path.toShape`: foreground fill, no stroke; the Work
+  Path goes into it), one undo step.
 - Why: Magnus finds Vector's path tools much better than the Photoshop-style ones upstream
   cloned, and wants Photo's to feel the same.
 - Files: `crates/ui-egui/src/tools/hr_path_guides.rs` (all the snapping and its drawing), and
@@ -575,7 +578,9 @@ the same commit. Format:
   Photoshop behaviour (`pen_rubber_band_tests.rs`, `pen_enter_deselects_tests.rs`,
   `shape_bounds_box_tests.rs`); the box's `// fork:` code in `tools/shape_bounds_box.rs` (`Drag`
   fields `rotate` and `from_center`, `scale_vector`, `rotate_hit`, `rotate_dir`, `turn`, and
-  their hooks in `pointer` and `draw`) and the turn cursor in `canvas.rs`.
+  their hooks in `pointer` and `draw`) and the turn cursor in `canvas.rs`. Path to Shape: the
+  `PEN_MENU` row, its `entry_enabled` and `choose_pen` arms in `canvas/canvas_tool_menu.rs`,
+  `path_context_actions` and the action result in `tools/vector_ui/paths_panel.rs`.
 - On sync: big divergence from upstream in the path tools. Upstream edits these files often:
   keep our hooks (they are one or two lines each) and re-apply them where upstream moved the
   code. If upstream adds its own path Smart Guides, ask Magnus which to keep. Upstream tests that

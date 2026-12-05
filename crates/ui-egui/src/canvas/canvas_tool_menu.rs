@@ -600,6 +600,10 @@ fn is_eyedropper(menu: &CanvasToolMenu) -> bool {
 /// Photoshop's Pen context menu order. Rows whose operation is not applicable to the current
 /// path or layer stay visible and disabled.
 pub const PEN_MENU: &[Row] = &[
+    // fork: a shape layer from the path, filled with the foreground colour (UPSTREAM.md ›
+    // Vector-style path tools).
+    Some(("Path to Shape", "path.toShape")),
+    None,
     Some(("Create Vector Mask", "layer.vectorMask.fromPath")),
     Some(("Delete Path", "path.delete")),
     None,
@@ -1205,6 +1209,8 @@ pub fn entry_enabled(app: &PhotocraftApp, menu: &CanvasToolMenu, command: &str) 
     let pending = app.ui.pen.as_ref().is_some_and(|p| p.knots.len() >= 2);
     let pending_layer = pending && (app.ui.tool_options.vector_mode == "shape" || app.ui.vector_mask_target);
     match command {
+        // fork: not a layer's own path, which is a shape or a mask already.
+        "path.toShape" => has_path && !pending_layer && (pending || menu.path_name.as_deref() != Some("layer")),
         "layer.vectorMask.fromPath" => has_path && can_mask && !pending_layer,
         "path.delete" => has_path && !pending_layer && (pending || menu.path_name.as_deref() != Some("layer")),
         "edit.defineCustomShape" | "path.toSelection" | "path.transform" | "paint.symmetryFromPath" => has_path,
@@ -1630,6 +1636,13 @@ fn choose_pen(app: &mut PhotocraftApp, ctx: &Context, menu: &CanvasToolMenu, com
         "edit.defineCustomShape" | "path.toSelection" | "path.fill" | "path.stroke" | "path.clippingPath.set" | "path.transform" => {
             let label = PEN_MENU.iter().flatten().find(|(_, id)| *id == command).map_or(command, |(label, _)| *label);
             pen_dialog(app, command, label, &name);
+        }
+        "path.toShape" => {
+            // fork: the Work Path goes into the shape, so it is no longer the selected path.
+            app.run(command, json!({"name": name}))?;
+            if name == "work" && app.ui.selected_path.as_deref() == Some("work") {
+                app.ui.selected_path = None;
+            }
         }
         _ => {
             app.run(command, json!({"name": name}))?;

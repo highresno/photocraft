@@ -144,8 +144,10 @@ fn paths_context_menu_uses_the_clicked_row_and_dispatches_commands() {
     let doc = &app.session.active().unwrap().doc;
     let first = path_rows(doc, None).into_iter().find(|r| r.name == "First").unwrap();
     let entries = path_context_actions(&first, doc, None);
-    assert_eq!(entries[0].1, "path.toSelection");
-    assert_eq!(entries[0].2["name"], "First");
+    // fork: Path to Shape comes first (UPSTREAM.md › Vector-style path tools).
+    assert_eq!(entries[0].1, "path.toShape");
+    assert_eq!(entries[1].1, "path.toSelection");
+    assert_eq!(entries[1].2["name"], "First");
     assert!(entries.iter().all(|(_, id, _)| photocraft_engine::commands::find(id).is_some()));
     let (_, id, params) = entries.into_iter().find(|(_, id, _)| *id == "path.toSelection").unwrap();
     app.run(id, params).unwrap();
