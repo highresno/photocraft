@@ -404,6 +404,10 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Layer", "Rasterize"], "---", None, "---"),
     (&["Layer", "Rasterize"], "Layer", None, "layer.rasterize.layer"),
     (&["Layer", "Rasterize"], "All Layers", None, "layer.rasterize.allLayers"),
+    // fork: Image Trace, Simplify and Smooth (UPSTREAM.md › Image Trace, Simplify and Smooth).
+    (&["Layer"], "Image Trace…", None, "image.trace"),
+    (&["Layer", "Vector"], "Simplify…", None, "vector.simplify"),
+    (&["Layer", "Vector"], "Smooth…", None, "vector.smooth"),
     (&["Layer"], "---", None, "---"),
     (&["Layer"], "New Layer Based Slice", None, "layer.newLayerBasedSlice"),
     (&["Layer"], "---", None, "---"),

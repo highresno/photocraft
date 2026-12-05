@@ -1,0 +1,23 @@
+# fork: VectorCraft's Image Trace crate, copied from highresno/vector (crates/trace, 76f7cd8) so Photo
+# has Vector's tracer (UPSTREAM.md › Image Trace). Keep the package name, so the copied code
+# compiles unchanged; refresh by copying the folder again.
+[package]
+name = "vectorcraft-trace"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "VectorCraft Image Trace (copied from Vector)"
+
+[lints]
+workspace = true
+
+[dependencies]
+vectorcraft-geom = { path = "../hr-vgeom" }
+kurbo = { workspace = true }
+craft-image-codecs = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+image = { workspace = true, features = ["png", "jpeg"] }

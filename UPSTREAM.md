@@ -1514,6 +1514,30 @@ the same commit. Format:
 - On sync: drop upstream changes to that icon block; upstream tests that use the options bar's
   tool icon fail here.
 
+### Image Trace, Simplify and Smooth (since 2026-12-05)
+- What: Layer › Image Trace… (`image.trace`) traces the active layer (pixel layer, Smart Object,
+  shape or type layer; only the selected part when there is a selection) with Vector's tracer and
+  puts the result in a new Vector layer "Image Trace N" above it, one shape per colour (or one per
+  traced shape with Separate Shapes, up to 3,000), and hides the source, in one History step.
+  Presets (Default, Auto Color, High/Low Fidelity Photo, 3/6/16 Colors, Shades of Gray, Black and
+  White Logo, Sketched Art, Silhouettes, Line Art, Technical Drawing, Outline, Flat Logo) fill the
+  fields; changing a field makes the preset Custom; fields the mode doesn't use are hidden. Layer ›
+  Vector › Simplify… (`vector.simplify {level|auto, cornerAngle, straightLines}`, opens at
+  Auto-Simplify's level) and Smooth… (`vector.smooth {level}`) refit the selected vector shapes (or
+  the shapes of a selected Vector layer). All three dialogs preview live on the canvas at full
+  resolution. Gradients and Auto Grouping of the tracer are not used yet.
+- Why: Magnus calls Image Trace the most important feature to get right, and wants Simplify and
+  Smooth with it; Photo becomes his one app (Vector will be retired), so Vector's tracer and path
+  refits move here.
+- Files: `crates/hr-trace` (new: Vector's `crates/trace` at 76f7cd8, package name kept),
+  workspace `craft-image-codecs` dep in `Cargo.toml`; `crates/engine/src/cmd/hr_trace_cmds.rs`
+  (new), `// fork:` lines in `engine/src/cmd.rs`, `engine/Cargo.toml`;
+  `crates/ui-egui/src/hr_trace_ui.rs` (new), `// fork:` lines in `dialogs/filter_dialog.rs`
+  (PREVIEWED, FULL_RESOLUTION_PREVIEW, `apply_command_defaults`, `body`), `menu_catalog.rs`
+  (Layer rows), `lib.rs` (mod).
+- On sync: if upstream renames `filter_dialog::body`/`PREVIEWED` or adds its own Image Trace,
+  move the hooks or drop ours. Refresh `crates/hr-trace` by copying Vector's folder again.
+
 ## Log
 
 Newest first.

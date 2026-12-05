@@ -109,6 +109,7 @@ pub mod fx_layer_cmds;
 // fork: Pathfinder on vector shapes (UPSTREAM.md › Merge Shapes panel).
 pub mod hr_pathfinder_cmds;
 pub mod hr_shape_builder_cmds; // fork: Shape Builder
+pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
 pub mod hr_vector_paint_cmds; // fork: Pixel tools on vectors
 pub mod layer_list_cmds;
 pub mod layer_mask_props_cmds;
@@ -1426,6 +1427,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::cmd::hr_pathfinder_cmds::specs()); // fork: Pathfinder
     v.extend(crate::cmd::layer_multi_cmds::hr_align::specs()); // fork: Align panel like Vector's
     v.extend(crate::cmd::hr_shape_builder_cmds::specs()); // fork: Shape Builder
+    v.extend(crate::cmd::hr_trace_cmds::specs()); // fork: Image Trace, Simplify, Smooth
     v.extend(crate::cmd::hr_vector_paint_cmds::specs()); // fork: Pixel tools on vectors
     v.extend(crate::layer_css_cmds::specs());
     v.extend(crate::layer_xmp_cmds::specs());
