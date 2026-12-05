@@ -133,8 +133,8 @@ pub struct ToolOptions {
     #[serde(default = "yes")]
     pub pen_auto_add_delete: bool,
     /// Pen › gear › Rubber Band: while drawing, preview the next segment from the last anchor to
-    /// the pointer. Off by default, as in Photoshop (#12900).
-    #[serde(default)]
+    /// the pointer. fork: on by default, as in Vector (UPSTREAM.md › Vector-style path tools).
+    #[serde(default = "yes")]
     pub pen_rubber_band: bool,
     /// Marquee options bar: "normal" | "fixedRatio" | "fixedSize", with the ratio or size.
     #[serde(default = "default_marquee_style")]
@@ -518,7 +518,7 @@ impl Default for ToolOptions {
             arrow_concavity: 0.0,
             curve_fit: default_curve_fit(),
             pen_auto_add_delete: true,
-            pen_rubber_band: false,
+            pen_rubber_band: true, // fork: on, as in Vector (UPSTREAM.md › Vector-style path tools)
             marquee_style: default_marquee_style(),
             marquee_width: 1.0,
             marquee_height: 1.0,

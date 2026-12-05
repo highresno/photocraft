@@ -563,8 +563,9 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
                 return curvature_press(app, [x, y]);
             }
             let pen_idle = app.ui.pen.is_none();
-            // Pen + ⌥ is Convert Point only while no path is being drawn.
-            let convert = converting(tool, mods, pen_idle);
+            // Pen + ⌥ is Convert Point only while no path is being drawn. fork: or on an anchor of
+            // the path being drawn, as in Vector (UPSTREAM.md › Vector-style path tools).
+            let convert = converting(tool, mods, pen_idle) || crate::hr_path_guides::pen_alt_converts(app, tool, mods, [x, y]);
             if !(direct(tool, mods) || convert) {
                 return false;
             }

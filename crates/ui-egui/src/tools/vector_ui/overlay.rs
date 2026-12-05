@@ -257,7 +257,9 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
             } else {
                 // The rubber band ends where a ⇧-click would put the next anchor.
                 let shift = painter.ctx().input(|i| i.modifiers.shift);
-                let h = if pen.curvature { h } else { shift_45(last[0], h, shift) };
+                // fork: it ends where Smart Guides put the anchor (UPSTREAM.md › Vector-style path tools).
+                let guided = if pen.curvature { None } else { crate::hr_path_guides::pen_point(app, h, shift).map(|(p, _)| p) };
+                let h = guided.unwrap_or_else(|| if pen.curvature { h } else { shift_45(last[0], h, shift) });
                 painter.add(egui::Shape::dashed_line(&[to_scr(last[0]), to_scr(h)], Stroke::new(1.0, accent), 4.0, 3.0));
             }
         }
@@ -289,5 +291,9 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
     // over the path being drawn. While drawing, the other paths can be hidden: it edits none of them.
     if paths || app.ui.pen.is_some() {
         crate::anchor_tools::draw_pen_hover(app, painter, &to_scr, accent, painter.ctx().input(|i| i.modifiers));
+    }
+    // fork: the Smart Guides where the next Pen click goes (UPSTREAM.md › Vector-style path tools).
+    if app.session.active().is_some_and(|st| st.doc.id == doc.id) && app.ui.pen_doc.is_none_or(|d| d == doc.id) {
+        crate::hr_path_guides::draw_pen_hover(app, painter, &to_scr);
     }
 }

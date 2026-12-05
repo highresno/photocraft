@@ -55,14 +55,13 @@ fn dashes(app: &PhotocraftApp) -> usize {
 }
 
 #[test]
-fn off_by_default_the_pen_draws_no_line_to_the_pointer() {
+fn on_by_default_the_pen_draws_a_line_to_the_pointer() {
+    // fork: on by default, as in Vector (UPSTREAM.md › Vector-style path tools).
     let mut app = drawing(Tool::Pen);
-    assert!(!app.ui.tool_options.pen_rubber_band, "off by default, as in Photoshop");
-    assert_eq!(dashes(&app), 0, "no preview line");
-    app.ui.tool_options.pen_rubber_band = true;
+    assert!(app.ui.tool_options.pen_rubber_band, "on by default, as in Vector");
     assert!(dashes(&app) > 5, "Rubber Band on: the dashed preview line");
     app.ui.tool_options.pen_rubber_band = false;
-    assert_eq!(dashes(&app), 0);
+    assert_eq!(dashes(&app), 0, "off: no preview line");
 }
 
 #[test]
@@ -88,10 +87,10 @@ fn gear_popup_has_the_rubber_band_check_item() {
     h.run_steps(4);
     h.get_by_label(RUBBER_BAND).click();
     h.run_steps(4);
-    assert!(h.state().ui.tool_options.pen_rubber_band, "the check item turns the option on");
+    assert!(!h.state().ui.tool_options.pen_rubber_band, "the check item turns the option off");
     h.get_by_label(RUBBER_BAND).click();
     h.run_steps(4);
-    assert!(!h.state().ui.tool_options.pen_rubber_band, "and off again");
+    assert!(h.state().ui.tool_options.pen_rubber_band, "and on again");
 }
 
 #[test]
@@ -103,15 +102,15 @@ fn only_the_pen_has_the_gear() {
 
 #[test]
 fn the_setting_is_saved_inspected_and_reset() {
-    // Saved with the tool options; a save from before the option reads as off.
+    // Saved with the tool options; a save from before the option reads as on (fork: as in Vector).
     let mut v = serde_json::to_value(ToolOptions::default()).unwrap();
-    assert_eq!(v["pen_rubber_band"], json!(false));
-    v["pen_rubber_band"] = json!(true);
-    let on: ToolOptions = serde_json::from_value(v.clone()).unwrap();
-    assert!(on.pen_rubber_band);
+    assert_eq!(v["pen_rubber_band"], json!(true));
+    v["pen_rubber_band"] = json!(false);
+    let off: ToolOptions = serde_json::from_value(v.clone()).unwrap();
+    assert!(!off.pen_rubber_band);
     v.as_object_mut().unwrap().remove("pen_rubber_band");
     let old: ToolOptions = serde_json::from_value(v).unwrap();
-    assert!(!old.pen_rubber_band);
+    assert!(old.pen_rubber_band);
 
     let mut app = drawing(Tool::Pen);
     let ctx = egui::Context::default();
@@ -122,14 +121,14 @@ fn the_setting_is_saved_inspected_and_reset() {
             _ => panic!("ui.inspect: expected an immediate reply"),
         }
     };
-    assert_eq!(inspect(&mut app), json!(false));
-    app.ui.tool_options.pen_rubber_band = true;
-    app.ui.tool_options.feather = 12.0;
     assert_eq!(inspect(&mut app), json!(true));
-
-    // Reset Tool turns it off and leaves another tool's option alone.
-    crate::menus::invoke(&mut app, &ctx, "tool.reset", json!({})).unwrap();
-    assert!(!app.ui.tool_options.pen_rubber_band);
-    assert_eq!(app.ui.tool_options.feather, 12.0);
+    app.ui.tool_options.pen_rubber_band = false;
+    app.ui.tool_options.feather = 12.0;
     assert_eq!(inspect(&mut app), json!(false));
+
+    // Reset Tool turns it back on and leaves another tool's option alone.
+    crate::menus::invoke(&mut app, &ctx, "tool.reset", json!({})).unwrap();
+    assert!(app.ui.tool_options.pen_rubber_band);
+    assert_eq!(app.ui.tool_options.feather, 12.0);
+    assert_eq!(inspect(&mut app), json!(true));
 }
