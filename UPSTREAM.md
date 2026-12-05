@@ -801,6 +801,21 @@ the same commit. Format:
   right-click going to `canvas_tool_menu::open_at`. New `CanvasToolMenu` literals need
   `layers: Vec::new()`.
 
+### Vector mask overlay controls (since 2026-12-05)
+- What: Properties › Vector Mask (when a layer's vector mask is targeted) has an Overlay Strength
+  slider (0–100 %) and an Overlay Color swatch (opens the Color Picker) under Density and
+  Feather. They set the tint over the part the mask hides while a path tool edits it (see
+  Vector-style path tools). Both are preferences (`general.vectorMaskOverlayColor`, default
+  `#ffffff`, and `general.vectorMaskOverlayOpacity`, default 65), so they apply to every vector
+  mask and are kept between sessions; they also show in Preferences › General. Changing either
+  sets `general.vectorMaskEditOverlay` back to "white" (the custom tint); "red" and "off" stay.
+- Why: Magnus wanted to adjust how strong the helper tint is and pick its colour.
+- Files: `crates/engine/src/prefs.rs` (two fields in `General`), `prefs/validate.rs` (range,
+  colour), `crates/ui-egui/src/tools/hr_vector_mask_view.rs` (`overlay_color`, preview key),
+  `panels/mask_props_ui.rs` (`overlay_controls`), labels in `prefs/prefs_ui/fields.rs`.
+- On sync: if upstream rewrites the Properties mask sections, call `overlay_controls` again
+  from the vector-mask section.
+
 ## Log
 
 Newest first.

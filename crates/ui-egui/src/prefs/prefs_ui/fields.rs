@@ -37,6 +37,8 @@ pub(super) fn humanize(key: &str) -> String {
         "vectorMaskEditOverlay" => return "Show Hidden Part While Editing a Vector Mask".into(), // fork
         "clickPointDot" => return "Show Click Point Dot on Tool Pointers".into(), // fork
         "clickPointDotSize" => return "Click Point Dot Size".into(), // fork
+        "vectorMaskOverlayColor" => return "Vector Mask Overlay Color".into(), // fork
+        "vectorMaskOverlayOpacity" => return "Vector Mask Overlay Strength (%)".into(), // fork
         // Units & Rulers › Column Size (in points), as translated for New Guide Layout.
         "columnWidth" => return "Column width".into(),
         _ => {}

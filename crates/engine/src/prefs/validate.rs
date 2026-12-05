@@ -134,6 +134,7 @@ pub fn range(path: &str) -> Option<(f64, f64)> {
         "guidesGridAndSlices.gridlineEvery" => (0.001, 10_000.0),
         "guidesGridAndSlices.subdivisions" => (1.0, 100.0),
         "layerMaskOverlay.opacity" => (0.0, 100.0),
+        "general.vectorMaskOverlayOpacity" => (0.0, 100.0), // fork
         "type.recentFonts" => (0.0, 50.0),
         "integrations.controlPort" => (0.0, 65535.0),
         _ => return None,
@@ -145,7 +146,7 @@ pub fn is_color(path: &str) -> bool {
     if choices(path).is_some() || path.starts_with("shortcuts.") || path.starts_with("alternateShortcuts.") || path.starts_with("menus.") {
         return false;
     }
-    if path == "layerMaskOverlay.color" {
+    if path == "layerMaskOverlay.color" || path == "general.vectorMaskOverlayColor" {
         return true;
     }
     let leaf = path.rsplit('.').next().unwrap_or(path);

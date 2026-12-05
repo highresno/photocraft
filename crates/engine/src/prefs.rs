@@ -323,6 +323,10 @@ pub struct General {
     /// fork: while a path tool edits a vector mask, the part it hides shows tinted white or red
     /// (display only; UPSTREAM.md › Vector-style path tools).
     pub vector_mask_edit_overlay: VectorMaskEditOverlay,
+    /// fork: that tint's colour (`#rrggbb`) and strength (percent), set from Properties ›
+    /// Vector Mask and used for every vector mask (UPSTREAM.md › Vector mask overlay controls).
+    pub vector_mask_overlay_color: String,
+    pub vector_mask_overlay_opacity: f32,
 }
 
 impl Default for General {
@@ -343,6 +347,8 @@ impl Default for General {
             automatically_check_updates: true,
             keep_quality_when_transforming: true,
             vector_mask_edit_overlay: VectorMaskEditOverlay::default(),
+            vector_mask_overlay_color: "#ffffff".into(),
+            vector_mask_overlay_opacity: 65.0,
         }
     }
 }

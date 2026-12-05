@@ -46,7 +46,42 @@ pub fn vector_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Lay
         }
         let (density, feather) = (vm.density, vm.feather);
         sliders(app, ui, layer.id.0, document, "layer.vectorMask.edit", "vector-mask", density, feather);
+        overlay_controls(app, ui); // fork: UPSTREAM.md › Vector mask overlay controls
     });
+}
+
+/// fork: the tint over the part a vector mask hides while a path tool edits it: its strength
+/// and colour, kept in the preferences and used for every vector mask (UPSTREAM.md › Vector
+/// mask overlay controls). A change also turns a Red or Off overlay back to the custom one.
+fn overlay_controls(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    let general = &app.session.prefs().general;
+    let (rgb, strength) = crate::hr_vector_mask_view::overlay_color(general);
+    let mut percent = (strength * 100.0).round();
+    let mut srgb = rgb.map(|v| (v * 255.0).round().clamp(0.0, 255.0) as u8);
+    let mut values = serde_json::Map::new();
+    let label = tl!("Overlay Strength");
+    let response = widgets::slider_row_with(ui, label, &mut percent, 0.0..=100.0, "%", None, widgets::RowGestures::default());
+    response.widget_info(|| egui::WidgetInfo::slider(ui.is_enabled(), f64::from(percent), label));
+    if response.changed() {
+        values.insert("general.vectorMaskOverlayOpacity".into(), json!(percent.clamp(0.0, 100.0).round()));
+    }
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(tl!("Overlay Color")).color(Tokens::get(ui.ctx()).text_dim));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let title = crate::color_picker_ui::title_for(tl!("Overlay Color"));
+            if widgets::color_edit_button_srgb(ui, &mut srgb, &title).changed() {
+                values.insert("general.vectorMaskOverlayColor".into(), json!(format!("#{:02x}{:02x}{:02x}", srgb[0], srgb[1], srgb[2])));
+            }
+        });
+    });
+    if values.is_empty() {
+        return;
+    }
+    values.insert("general.vectorMaskEditOverlay".into(), json!("white"));
+    if let Err(error) = app.run("prefs.set", json!({ "values": values })) {
+        app.ui.status = error;
+        app.ui.status_error = true;
+    }
 }
 
 /// A shape layer's path is its vector mask (Photoshop's Properties › Masks): its Density and

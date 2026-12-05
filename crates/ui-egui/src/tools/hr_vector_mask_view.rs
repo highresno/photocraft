@@ -1,5 +1,5 @@
 //! fork: while a path tool edits a vector mask, the part of the layer the mask hides shows
-//! tinted (white by default, red, or off: Preferences › General). Display only: the canvas shows
+//! tinted (white at 65 % by default; colour and strength in Properties › Vector Mask, red or off in Preferences › General). Display only: the canvas shows
 //! a copy of the document with a tinted, unmasked duplicate of the layer under it; the document,
 //! export and the composite never see it (UPSTREAM.md › Vector-style path tools).
 
@@ -41,7 +41,10 @@ pub(crate) fn ghost(app: &PhotocraftApp, idx: usize, doc: &Document, revision: u
     let overlay = app.session.prefs().general.vector_mask_edit_overlay;
     let (tint, strength) = match overlay {
         VectorMaskEditOverlay::Off => return None,
-        VectorMaskEditOverlay::White => (Color::rgba(1.0, 1.0, 1.0, 1.0), 0.65),
+        VectorMaskEditOverlay::White => {
+            let ([r, g, b], strength) = overlay_color(&app.session.prefs().general);
+            (Color::rgba(r, g, b, 1.0), strength)
+        }
         VectorMaskEditOverlay::Red => (Color::rgba(1.0, 0.0, 0.0, 1.0), 0.5),
     };
     if !path_tool {
@@ -54,8 +57,18 @@ pub(crate) fn ghost(app: &PhotocraftApp, idx: usize, doc: &Document, revision: u
     if layer.clipped || matches!(layer.content, LayerContent::Group(_)) || !layer.visible {
         return None;
     }
-    let mix = revision.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ id.wrapping_mul(0xff51_afd7_ed55_8ccd) ^ overlay as u64;
+    // The tint is part of the key, so a colour or strength change rebuilds the preview.
+    let look = tint.to_rgba8().iter().fold(u64::from(strength.to_bits()), |h, &c| h.rotate_left(8) ^ u64::from(c));
+    let mix = revision.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ id.wrapping_mul(0xff51_afd7_ed55_8ccd) ^ overlay as u64 ^ look.wrapping_mul(0xc4ce_b9fe_1a85_ec53);
     Some(Ghost { key: KEY | (mix & (KEY - 1)), layer: LayerId(id), tint, strength })
+}
+
+/// The tint's colour (0..1 RGB) and strength (0..1) from Preferences › General, which
+/// Properties › Vector Mask edits; white at 65 % for a value that isn't one.
+pub(crate) fn overlay_color(g: &photocraft_engine::prefs::General) -> ([f32; 3], f32) {
+    let rgb = photocraft_engine::prefs::parse_hex(&g.vector_mask_overlay_color).unwrap_or([255, 255, 255]).map(|v| f32::from(v) / 255.0);
+    let o = g.vector_mask_overlay_opacity;
+    (rgb, if o.is_finite() { o.clamp(0.0, 100.0) / 100.0 } else { 0.65 })
 }
 
 impl Ghost {
