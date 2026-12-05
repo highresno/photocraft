@@ -1284,6 +1284,28 @@ the same commit. Format:
 - On sync: if upstream changes `draw_layer_thumb` or the thumbnail cache (`thumbs`,
   `store_thumb`), keep the early branch before its `match`.
 
+### Move tool like Vector's Selection tool (since 2026-12-05)
+- What: with the Vector toolbar shown, or a vector shape or Vector layer active, the Move tool is
+  Vector's Selection tool: a click always picks what is under it (Auto-Select and its target are
+  ignored, Ctrl does not turn picking off), and selected pixels never float. Everywhere, a Vector
+  layer works like a Vector/Illustrator layer: a click or marquee picks the objects in it (a shape,
+  or a group in it as a whole; double-click a group's shape to get the shape), not the whole
+  layer; a click on a shape of an already selected layer keeps that selection, so the drag moves
+  it all. Thin strokes are hit within 4 screen points of their path. Hovering outlines a shape
+  along its own path instead of a box. Direct Selection: a press inside a shape (off its path)
+  takes all its anchors and drags the whole shape. Pixel mode on raster layers is unchanged.
+- Why: Magnus wants the Move tool to work exactly like Vector's Selection tool when working with
+  vectors, and Direct Selection like Vector's.
+- Files: `crates/engine/src/hr_vector_layer.rs` (`object_of`, `ancestor_selected`,
+  `outline_near`), `// fork:` lines in `engine/src/cmd/pick_cmds.rs` (`top_group`,
+  `layers_hit_near`, `hr_move_auto_select_target`, `layer.pickAt` `tolerance`), and in ui-egui
+  `tools/hr_move_select.rs` (`vector_like`, `auto_selects`, `target`, `tolerance`,
+  `draw_hover_paths`) with `// fork:` lines in `canvas/tool_input.rs`, `canvas/move_ui.rs`
+  (`moves_selected_pixels_with`), `tools/move_hover.rs`, `tools/move_box.rs`,
+  `tools/move_distance.rs`, `tools/direct_select.rs` (`fill_hit`).
+- On sync: if upstream changes `layer.pickAt`, `top_group` or how the Move press reads
+  `move_auto_select`/`move_target`, keep the calls to `hr_move_select`.
+
 ## Log
 
 Newest first.

@@ -660,6 +660,26 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
         if convert {
             return own_tool;
         }
+        // fork: a press inside a vector shape (off its path) takes all its anchors and drags the
+        // whole shape, as Vector's Direct Selection does (UPSTREAM.md › Move tool like Vector's
+        // Selection tool).
+        if !mods.shift
+            && !mods.alt
+            && let Some((target, base)) = fill_hit(app, p)
+        {
+            if let PathRef::Layer(id) = target
+                && app.session.active().and_then(|st| st.active_layer).map(|l| l.0) != Some(id)
+            {
+                let _ = app.run("layer.select", json!({"layer": id}));
+            }
+            let anchors: Vec<[usize; 2]> = (0..base.subpaths.len()).flat_map(|s| edit::subpath_anchors(&base, s)).collect();
+            let owner = Owner::current(app);
+            let ds = &mut app.ui.direct_selection;
+            *ds = DirectSelection { target: Some(target), anchors: anchors.clone(), ..Default::default() };
+            ds.owner = owner;
+            ds.drag = Some(Drag::Edit { target, base, edit: Edit::Anchors(anchors), start: p, end: p, preview: None });
+            return true;
+        }
         let owner = Owner::current(app);
         let ds = &mut app.ui.direct_selection;
         ds.drag = Some(Drag::Marquee { start: p, end: p, add: mods.shift });
@@ -745,6 +765,16 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
     };
     ds.drag = Some(Drag::Edit { target, base, edit, start: p, end: p, preview: None });
     true
+}
+
+/// fork: the vector shape whose pixels are under `p` (the topmost visible, unlocked layer there),
+/// with its path (UPSTREAM.md › Move tool like Vector's Selection tool).
+fn fill_hit(app: &PhotocraftApp, p: [f64; 2]) -> Option<(PathRef, Path)> {
+    let st = app.session.active()?;
+    let id = photocraft_engine::pick_cmds::hr_move_auto_select_target(&st.doc, p, false, 0.0)?;
+    let photocraft_doc::LayerContent::Shape(sh) = &st.doc.layer(id)?.content else { return None };
+    let target = PathRef::Layer(id.0);
+    (writable(app, &target) && !sh.path.subpaths.is_empty()).then(|| (target, sh.path.clone()))
 }
 
 /// Is the segment leaving knot `k` straight: both of its handles retracted? The distance test is

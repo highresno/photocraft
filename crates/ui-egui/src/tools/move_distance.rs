@@ -107,7 +107,7 @@ fn boxes(app: &mut PhotocraftApp, at: [f64; 2]) -> Option<([f64; 4], [f64; 4])> 
         return None;
     }
     let at = [at[0].floor() as i32, at[1].floor() as i32];
-    let group = app.ui.tool_options.move_target == "group";
+    let group = crate::tools::hr_move_select::target(app) == "group"; // fork: UPSTREAM.md › Move tool like Vector's Selection tool
     let st = app.session.active()?;
     let selected = st.selected_layers();
     let (doc, revision) = (st.doc.id, st.revision);

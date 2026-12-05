@@ -22,6 +22,13 @@ pub fn layers_at(doc: &Document, x: i32, y: i32) -> Vec<LayerId> {
 /// [`layers_at`], but with `type_bounds` a type layer is hit anywhere inside the bounds of its
 /// rendered text (the gaps between glyphs included), as Photoshop's Auto-Select does.
 fn layers_hit(doc: &Document, x: i32, y: i32, type_bounds: bool) -> Vec<LayerId> {
+    layers_hit_near(doc, x, y, type_bounds, None)
+}
+
+/// [`layers_hit`], also hitting a vector shape whose outline passes within `near` (a document
+/// point and a distance), as Vector's Selection tool does (fork: UPSTREAM.md › Move tool like
+/// Vector's Selection tool).
+fn layers_hit_near(doc: &Document, x: i32, y: i32, type_bounds: bool, near: Option<([f64; 2], f64)>) -> Vec<LayerId> {
     // A 1×1 read at i32::MAX would be an empty rect (huge `x` params saturate there).
     if x.checked_add(1).is_none() || y.checked_add(1).is_none() {
         return Vec::new();
@@ -69,7 +76,7 @@ fn layers_hit(doc: &Document, x: i32, y: i32, type_bounds: bool) -> Vec<LayerId>
         };
         // As the compositor sees it: density applied, all ones when the mask is disabled.
         let mask = l.mask.as_ref().map_or(1.0, |m| m.value(x, y));
-        if alpha * mask > 0.0 {
+        if alpha * mask > 0.0 || near.is_some_and(|(p, tol)| crate::hr_vector_layer::outline_near(l, p, tol)) {
             out.push(l.id);
         }
     }
@@ -79,6 +86,11 @@ fn layers_hit(doc: &Document, x: i32, y: i32, type_bounds: bool) -> Vec<LayerId>
 /// The outermost group containing `id` (the layer itself when it isn't in a group). An artboard
 /// is not a group here: Group mode stops at the outermost group on the board.
 fn top_group(doc: &Document, id: LayerId) -> LayerId {
+    // fork: inside a Vector layer the objects are what a click picks, as in Vector, where a layer
+    // holds objects (UPSTREAM.md › Move tool like Vector's Selection tool).
+    if let Some(object) = crate::hr_vector_layer::object_of(doc, id) {
+        return object;
+    }
     let Some((path, _, _)) = doc.walk().into_iter().find(|(_, _, l)| l.id == id) else { return id };
     let depth = if path.get(..1).and_then(|p| doc.layer_at(p)).is_some_and(|t| t.artboard().is_some()) { 2 } else { 1 };
     path.get(..depth).and_then(|p| doc.layer_at(p)).map_or(id, |l| l.id)
@@ -87,19 +99,29 @@ fn top_group(doc: &Document, id: LayerId) -> LayerId {
 /// The topmost selectable layer at (x, y), or its outermost group if `group` is set.
 /// Type layers hit across their text bounds. Effective Lock All is skipped. Position-locked layers remain selectable.
 pub fn auto_select_target(doc: &Document, x: i32, y: i32, group: bool) -> Option<LayerId> {
-    pick_target(doc, x, y, group, false)
+    pick_target(doc, x, y, group, false, None)
 }
 
 /// The Move tool's Auto-Select target, matching `layer.pickAt` with `moveAutoSelect` enabled.
 /// Both effective Position and All locks are skipped before resolving the group.
 pub fn move_auto_select_target(doc: &Document, x: i32, y: i32, group: bool) -> Option<LayerId> {
-    pick_target(doc, x, y, group, true)
+    pick_target(doc, x, y, group, true, None)
+}
+
+/// fork: [`move_auto_select_target`] that also hits a vector shape whose outline passes within
+/// `tol` document px of `p` (UPSTREAM.md › Move tool like Vector's Selection tool).
+pub fn hr_move_auto_select_target(doc: &Document, p: [f64; 2], group: bool, tol: f64) -> Option<LayerId> {
+    if !p[0].is_finite() || !p[1].is_finite() {
+        return None;
+    }
+    let (x, y) = (p[0].floor().clamp(f64::from(i32::MIN / 2), f64::from(i32::MAX / 2)) as i32, p[1].floor().clamp(f64::from(i32::MIN / 2), f64::from(i32::MAX / 2)) as i32);
+    pick_target(doc, x, y, group, true, (tol > 0.0 && tol.is_finite()).then_some((p, tol)))
 }
 
 /// Choose the topmost hit eligible for selection before resolving its group. An effective Lock
 /// All excludes a layer from selection here. Move Auto-Select also skips effective Position locks.
-fn pick_target(doc: &Document, x: i32, y: i32, group: bool, move_auto_select: bool) -> Option<LayerId> {
-    let hit = layers_hit(doc, x, y, true).into_iter().find(|id| {
+fn pick_target(doc: &Document, x: i32, y: i32, group: bool, move_auto_select: bool, near: Option<([f64; 2], f64)>) -> Option<LayerId> {
+    let hit = layers_hit_near(doc, x, y, true, near).into_iter().find(|id| {
         let locks = doc.effective_locks(*id);
         !locks.all && (!move_auto_select || !locks.position)
     })?;
@@ -120,12 +142,21 @@ fn pick(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let group = p.get("target").and_then(Value::as_str) == Some("group");
     let move_auto_select = p.get("moveAutoSelect").and_then(Value::as_bool).unwrap_or(false);
-    let Some(target) = pick_target(&doc, x, y, group, move_auto_select) else { return Ok(json!({ "layer": null })) };
+    // fork: `tolerance` (document px) also hits vector shapes near their outline (UPSTREAM.md ›
+    // Move tool like Vector's Selection tool).
+    let near = p.get("tolerance").and_then(Value::as_f64).filter(|t| t.is_finite() && *t > 0.0).map(|t| {
+        let at = [p.get("x").and_then(Value::as_f64).unwrap_or(0.0), p.get("y").and_then(Value::as_f64).unwrap_or(0.0)];
+        (at, t.min(1000.0))
+    });
+    let Some(target) = pick_target(&doc, x, y, group, move_auto_select, near) else { return Ok(json!({ "layer": null })) };
     if p.get("select").and_then(Value::as_bool).unwrap_or(true) {
         let mode = p.get("mode").and_then(Value::as_str).unwrap_or("replace");
         // Like Photoshop, a plain click on one of several selected layers keeps them all
         // selected, so the drag that follows moves the whole selection.
         let keeps = mode == "replace" && s.active().is_some_and(|st| st.is_layer_selected(target) && st.selected_layers().len() > 1);
+        // fork: a click on an object of a selected layer (a whole Vector layer, say) keeps it, so
+        // the drag moves the selection, as in Vector (UPSTREAM.md › Move tool like Vector's Selection tool).
+        let keeps = keeps || (mode == "replace" && s.active().is_some_and(|st| crate::hr_vector_layer::ancestor_selected(st, target)));
         if !keeps {
             s.execute("layer.select", json!({"layer": target.0, "mode": mode}))?;
         }
@@ -221,7 +252,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Auto-Select Layer",
             menu: &[],
             shortcut: None,
-            params: r##"{"x":px,"y":px,"target":"layer|group"="layer","select":bool=true,"mode":"replace|toggle|add"="replace","moveAutoSelect":bool=false (also skip Position locks),"list":bool=false (return visible layers at the point, including text bounds, topmost first)} → {layer} | {layers}"##,
+            params: r##"{"x":px,"y":px,"target":"layer|group"="layer","select":bool=true,"mode":"replace|toggle|add"="replace","moveAutoSelect":bool=false (also skip Position locks),"tolerance":px=0 (also hit vector shapes this near their outline),"list":bool=false (return visible layers at the point, including text bounds, topmost first)} → {layer} | {layers}"##,
             enabled: has_doc,
             journal: false,
             run: pick,

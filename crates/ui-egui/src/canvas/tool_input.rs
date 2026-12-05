@@ -302,8 +302,11 @@ fn handle_move_pointer(app: &mut PhotocraftApp, raw: ToolEvent, ev: ToolEvent, t
             }
             // Auto-Select (or ⌘-click while it is off) picks the layer under the pointer first
             // (not when the selected pixels move: those are the active layer's).
-            if !crate::move_ui::moves_selected_pixels_with(app, tool) && app.ui.tool_options.move_auto_select != mods.command {
-                let target = app.ui.tool_options.move_target.clone();
+            // fork: always, with objects, when the Move tool is Vector's Selection tool (UPSTREAM.md ›
+            // Move tool like Vector's Selection tool).
+            if !crate::move_ui::moves_selected_pixels_with(app, tool) && crate::tools::hr_move_select::auto_selects(app, mods.command) {
+                let target = crate::tools::hr_move_select::target(app);
+                let tol = crate::tools::hr_move_select::tolerance(app);
                 // A held temporary Move tool keeps the ordinary point-pick behavior.
                 let move_auto_select = app.ui.tool == Tool::Move;
                 let mode = if !mods.shift {
@@ -313,7 +316,7 @@ fn handle_move_pointer(app: &mut PhotocraftApp, raw: ToolEvent, ev: ToolEvent, t
                 } else {
                     "add"
                 };
-                let probe = app.run("layer.pickAt", json!({"x": x, "y": y, "target": target, "select": false, "moveAutoSelect": move_auto_select}));
+                let probe = app.run("layer.pickAt", json!({"x": x, "y": y, "target": target, "select": false, "moveAutoSelect": move_auto_select, "tolerance": tol}));
                 if probe.as_ref().is_ok_and(|v| v["layer"].is_null()) {
                     let empty = crate::move_box::empty_at(app, [x, y]);
                     if empty || move_auto_select {
@@ -343,7 +346,7 @@ fn handle_move_pointer(app: &mut PhotocraftApp, raw: ToolEvent, ev: ToolEvent, t
                         });
                     let before = app.session.active().map(|st| st.selected_layers());
                     let active_before = app.session.active().and_then(|st| st.active_layer);
-                    let _ = app.run("layer.pickAt", json!({"x": x, "y": y, "target": target, "mode": mode, "moveAutoSelect": move_auto_select}));
+                    let _ = app.run("layer.pickAt", json!({"x": x, "y": y, "target": target, "mode": mode, "moveAutoSelect": move_auto_select, "tolerance": tol}));
                     note_move_pick(app, active_before);
                     if locked_hit {
                         crate::move_box::begin(app, [x, y], mods.shift, false, false);

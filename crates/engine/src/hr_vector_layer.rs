@@ -50,6 +50,42 @@ pub fn owner(doc: &Document, id: LayerId) -> Option<LayerId> {
     (1..=path.len()).rev().filter_map(|n| path.get(..n).and_then(|p| doc.layer_at(p))).find(|l| is_vector_layer(l)).map(|l| l.id)
 }
 
+/// The object `id` belongs to when it sits inside a Vector layer: the child of the innermost
+/// Vector layer that holds it (a shape, or a group of shapes as a whole), the way a click in
+/// Vector picks an object, never the layer. `None` outside Vector layers, and for a Vector layer
+/// itself.
+pub fn object_of(doc: &Document, id: LayerId) -> Option<LayerId> {
+    let path = doc.path_of(id)?;
+    let n = (1..path.len()).rev().find(|n| path.get(..*n).and_then(|p| doc.layer_at(p)).is_some_and(is_vector_layer))?;
+    path.get(..=n).and_then(|p| doc.layer_at(p)).map(|l| l.id)
+}
+
+/// Whether a layer that holds `id` (a group or Vector layer around it) is selected.
+pub fn ancestor_selected(st: &crate::DocState, id: LayerId) -> bool {
+    let Some(path) = st.doc.path_of(id) else { return false };
+    (1..path.len()).any(|n| path.get(..n).and_then(|p| st.doc.layer_at(p)).is_some_and(|l| st.is_layer_selected(l.id)))
+}
+
+/// Whether `layer` is a vector shape whose outline passes within `tol` of document point `p`, so a
+/// click near a thin stroke still picks it, as in Vector.
+pub fn outline_near(layer: &Layer, p: [f64; 2], tol: f64) -> bool {
+    let LayerContent::Shape(sh) = &layer.content else { return false };
+    if tol.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) || !p[0].is_finite() || !p[1].is_finite() {
+        return false;
+    }
+    let seg = |a: (f64, f64), b: (f64, f64)| {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let len = dx * dx + dy * dy;
+        let t = if len > 0.0 { (((p[0] - a.0) * dx + (p[1] - a.1) * dy) / len).clamp(0.0, 1.0) } else { 0.0 };
+        (a.0 + t * dx - p[0]).hypot(a.1 + t * dy - p[1])
+    };
+    photocraft_vector::flatten::flatten_path(&sh.path, 0.25).iter().any(|pl| {
+        let pts = &pl.pts;
+        let closing = if pl.closed { pts.last().zip(pts.first()).map(|(a, b)| (*a, *b)) } else { None };
+        pts.windows(2).filter_map(|w| Some((*w.first()?, *w.get(1)?))).chain(closing).any(|(a, b)| seg(a, b) <= tol) || (pts.len() == 1 && pts.first().is_some_and(|a| seg(*a, *a) <= tol))
+    })
+}
+
 /// Insert a new shape layer: into a Vector layer while the rule is on (see the module docs),
 /// else where upstream puts it. Returns the shape layer's id.
 pub(crate) fn insert_shape(doc: &mut Document, anchor: Option<LayerId>, layer: Layer) -> LayerId {
@@ -105,5 +141,22 @@ mod tests {
         let c = insert_shape_with(&mut doc, Some(v), shape(), true);
         assert_eq!(owner(&doc, c), Some(v), "drawn with the Vector layer active: inside it");
         assert_eq!(doc.layer(v).and_then(Layer::children).map(<[Layer]>::len), Some(3));
+    }
+
+    #[test]
+    fn a_click_inside_a_vector_layer_picks_the_object() {
+        let mut doc = Document::new("v", photocraft_doc::Size::new(100, 100), photocraft_color::ColorMode::Rgb, photocraft_color::SampleType::U8);
+        let a = insert_shape_with(&mut doc, None, shape(), true);
+        let v = owner(&doc, a).expect("in a Vector layer");
+        assert_eq!(object_of(&doc, a), Some(a), "a shape right in the layer is the object");
+        assert_eq!(object_of(&doc, v), None, "the Vector layer itself is no object");
+        let mut inner = shape();
+        let leaf = inner.id;
+        inner = Layer::group("G", vec![inner]);
+        let g = inner.id;
+        if let Some(children) = doc.layer_mut(v).and_then(Layer::children_mut) {
+            children.push(inner);
+        }
+        assert_eq!(object_of(&doc, leaf), Some(g), "a shape in a group in the layer: the group");
     }
 }
