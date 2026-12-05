@@ -233,6 +233,26 @@ pub fn round(path: &Path, anchors: &[[usize; 2]], r: f64) -> Result<(Path, Vec<[
     if !r.is_finite() || !(0.0..=MAX).contains(&r) {
         return Err("the radius must be a number from 0 to 1000000".into());
     }
+    let radii: Vec<([usize; 2], f64)> = anchors.iter().map(|a| (*a, r)).collect();
+    round_with(path, anchors, &radii).map(|(p, picked, _)| (p, picked))
+}
+
+/// Each corner in `radii` rounded with its own radius (Live Corners kept per anchor). Also returns,
+/// for every knot of `path` (by subpath, then knot), the knots it became in the result: one, or the
+/// two ends of its arc.
+#[allow(clippy::type_complexity)]
+pub fn round_each(path: &Path, radii: &[([usize; 2], f64)]) -> Result<(Path, Vec<Vec<Vec<usize>>>), String> {
+    if radii.iter().any(|(_, r)| !r.is_finite() || !(0.0..=MAX).contains(r)) {
+        return Err("the radius must be a number from 0 to 1000000".into());
+    }
+    let anchors: Vec<[usize; 2]> = radii.iter().filter(|(_, r)| *r > 0.0).map(|(a, _)| *a).collect();
+    round_with(path, &anchors, radii).map(|(p, _, map)| (p, map))
+}
+
+#[allow(clippy::type_complexity)]
+fn round_with(path: &Path, anchors: &[[usize; 2]], radii: &[([usize; 2], f64)]) -> Result<(Path, Vec<[usize; 2]>, Vec<Vec<Vec<usize>>>), String> {
+    let radius_of = |a: [usize; 2]| radii.iter().find(|(x, _)| *x == a).map_or(0.0, |(_, r)| *r);
+    let mut map: Vec<Vec<Vec<usize>>> = path.subpaths.iter().map(|sp| (0..sp.knots.len()).map(|k| vec![k]).collect()).collect();
     for &[s, k] in anchors {
         if path.subpaths.get(s).is_none_or(|sp| k >= sp.knots.len()) {
             return Err(format!("there is no anchor [{s}, {k}]"));
@@ -246,12 +266,14 @@ pub fn round(path: &Path, anchors: &[[usize; 2]], r: f64) -> Result<(Path, Vec<[
         if in_set.is_empty() {
             continue;
         }
+        let mut sub_map: Vec<Vec<usize>> = Vec::with_capacity(n);
         // Each knot's cut length along its segments (0 when it isn't rounded).
         let mut cut = vec![0.0; n];
         let mut arc_rounded = vec![false; n];
         for &k in &in_set {
+            let r = radius_of([s, k]);
             if r <= 0.0 {
-                break;
+                continue;
             }
             let Some(c) = corner(path, [s, k], anchors) else { continue };
             let rr = c.radius(r);
@@ -290,6 +312,7 @@ pub fn round(path: &Path, anchors: &[[usize; 2]], r: f64) -> Result<(Path, Vec<[
                 if selected {
                     picked.push([s, knots.len()]);
                 }
+                sub_map.push(vec![knots.len()]);
                 knots.push(kn);
                 continue;
             };
@@ -307,14 +330,18 @@ pub fn round(path: &Path, anchors: &[[usize; 2]], r: f64) -> Result<(Path, Vec<[
                 picked.push([s, knots.len()]);
                 picked.push([s, knots.len() + 1]);
             }
+            sub_map.push(vec![knots.len(), knots.len() + 1]);
             knots.push(Knot { anchor: pt(a), in_ctrl: pt(si[2]), out_ctrl: pt(add(a, mul(ta, h))), smooth: true });
             knots.push(Knot { anchor: pt(b), in_ctrl: pt(sub(b, mul(tb, h))), out_ctrl: pt(so[1]), smooth: true });
         }
         if let Some(t) = out.subpaths.get_mut(s) {
             t.knots = knots;
         }
+        if let Some(m) = map.get_mut(s) {
+            *m = sub_map;
+        }
     }
-    Ok((out, picked))
+    Ok((out, picked, map))
 }
 
 #[cfg(test)]

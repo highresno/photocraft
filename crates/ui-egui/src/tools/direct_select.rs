@@ -200,7 +200,10 @@ pub(crate) fn path_of<'a>(app: &'a PhotocraftApp, target: &PathRef) -> Option<st
     let st = app.session.active()?;
     match target {
         PathRef::Layer(id) => st.doc.layer(photocraft_doc::LayerId(*id)).and_then(|l| match &l.content {
-            photocraft_doc::LayerContent::Shape(sh) => Some(std::borrow::Cow::Borrowed(&sh.path)),
+            // fork: a shape with Live Corners is edited by its sharp path (UPSTREAM.md › Live corners on paths).
+            photocraft_doc::LayerContent::Shape(sh) => {
+                Some(photocraft_engine::hr_live_corners::source(l).map_or(std::borrow::Cow::Borrowed(&sh.path), |(p, _)| std::borrow::Cow::Owned(p)))
+            }
             _ => l.vector_mask.as_ref().map(|m| std::borrow::Cow::Borrowed(&m.path)),
         }),
         PathRef::Work => st.doc.work_path.as_ref().map(std::borrow::Cow::Borrowed),
@@ -415,7 +418,8 @@ pub(crate) fn candidates(app: &PhotocraftApp) -> Vec<(PathRef, Path)> {
             if let photocraft_doc::LayerContent::Shape(sh) = &l.content
                 && !out.iter().any(|(r, _)| *r == PathRef::Layer(l.id.0))
             {
-                out.push((PathRef::Layer(l.id.0), sh.path.clone()));
+                // fork: the sharp path of a shape with Live Corners (UPSTREAM.md › Live corners on paths).
+                out.push((PathRef::Layer(l.id.0), photocraft_engine::hr_live_corners::source(l).map_or_else(|| sh.path.clone(), |(p, _)| p)));
             }
         }
         if !out.iter().any(|(r, _)| *r == PathRef::Work) {
@@ -1152,7 +1156,13 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn F
             }
             _ => path,
         };
-        crate::vector_ui::draw_outline(painter, &path, to_scr, accent);
+        // fork: a shape with Live Corners shows its rounded outline round the sharp anchors
+        // (UPSTREAM.md › Live corners on paths).
+        let outline = match r {
+            PathRef::Layer(id) => app.session.active().and_then(|st| st.doc.layer(photocraft_doc::LayerId(id))).and_then(|l| photocraft_engine::hr_live_corners::rounded_like(l, &path)),
+            _ => None,
+        };
+        crate::vector_ui::draw_outline(painter, outline.as_ref().unwrap_or(&path), to_scr, accent);
         let ours = ds.target.as_ref() == Some(&r);
         if let Some(a) = more {
             for (s, sp) in path.subpaths.iter().enumerate() {

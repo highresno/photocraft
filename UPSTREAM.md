@@ -1038,8 +1038,23 @@ the same commit. Format:
   remember the sharp path they came from, so the widget can be dragged again (smaller, back to
   sharp, or larger) while that path is unchanged. The options bar shows "Corner:" with the radius
   as a field for the same corners. Smooth points and open ends get no widget.
+- Lasting corners on shape layers (Magnus, 2026-12-05 22:12: they disappeared too easily,
+  non-destructive is best): a shape layer keeps its sharp path and each corner's own radius in a
+  fork XMP packet on the layer (`hrphoto:liveCorners`, saved in .pcraft and PSD; the drawn path,
+  and so PSD's shape and every other reader, is the rounded one). Direct Selection shows and edits
+  the sharp anchors (rounded outline drawn round them); every path command (`edit_path`) edits
+  the sharp path and rounds again, so moving other anchors, handles, the whole path, colours and
+  undo keep the corners, and their widgets stay draggable. A change made without the path
+  commands (Free Transform, a move) is matched back: a move, scale or turn of the whole shape
+  keeps all corners (radius scaled with it); a corner whose two arc ends were pulled apart, a
+  corner's own anchor deleted or made smooth, or radius 0 loses only that corner; a different
+  anchor count from elsewhere bakes the corners. Vector to Path and exports take the rounded path.
 - Why: Magnus missed Illustrator's round-corner widget on hard corners of shapes.
-- Files: `crates/vector/src/hr_round.rs` (geometry: trim both segments, cubic arc),
+- Files: `crates/vector/src/hr_round.rs` (geometry: trim both segments, cubic arc; `round_each`
+  per-anchor radii), `crates/engine/src/hr_live_corners.rs` (lasting corners: packet, `source`,
+  `edit`, `set_radius`, matching foreign changes), `// fork:` in `engine/src/lib.rs`,
+  `cmd/path_edit_cmds.rs` (`edit_path`), `ui-egui/src/tools/direct_select.rs` (`path_of`,
+  `candidates`, outline), `tools/vector_ui/path_ops.rs` (`active_shape_path`),
   `crates/engine/src/cmd/path_edit_cmds/hr_round_corners.rs` (`path.roundCorners`, optional
   `from` path), `crates/ui-egui/src/tools/hr_live_corners.rs` (widgets, drag, field), and
   `// fork:` lines in `vector/src/lib.rs`, `engine/src/cmd.rs`, `cmd/path_edit_cmds.rs`,

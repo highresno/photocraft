@@ -94,11 +94,13 @@ fn edit_path(s: &mut Session, cmd: &str, p: &Value, label: &str, f: impl FnOnce(
     }
     let shape = layer.filter(|id| s.active().and_then(|d| d.doc.layer(*id)).is_some_and(|l| matches!(l.content, LayerContent::Shape(_))));
     let path = match shape {
-        Some(id) => with_shape(s, id, label, |sh, _| {
-            f(&mut sh.path).map_err(|e| bad(cmd, e))?;
+        Some(id) => with_shape(s, id, label, |sh, l| {
+            // fork: with Live Corners the sharp path is edited and rounded again (UPSTREAM.md ›
+            // Live corners on paths).
+            let edited = crate::hr_live_corners::edit(sh, l, f).map_err(|e| bad(cmd, e))?;
             sh.live = None;
             sh.psd_raw = None;
-            Ok(path_json(&sh.path))
+            Ok(path_json(&edited))
         })?,
         None => s.edit(label, |doc, _| {
             let path = path_mut(doc, &name, layer)?;

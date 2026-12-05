@@ -28,6 +28,21 @@ fn round_corners(s: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => None,
         Some(v) => Some(parse_path(v).map_err(|e| bad(CMD, e))?),
     };
+    // A shape layer keeps its corners live: radii per anchor of its sharp path, which stays what
+    // Direct Selection edits, so the same anchors stay selected.
+    let shape = (p.get("name").and_then(Value::as_str) == Some("layer") && !p.get("typePath").and_then(Value::as_bool).unwrap_or(false))
+        .then(|| crate::vector_cmds::layer_id(s, p).ok())
+        .flatten()
+        .filter(|id| s.active().and_then(|d| d.doc.layer(*id)).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Shape(_))));
+    if let Some(id) = shape {
+        let sharp = crate::vector_cmds::with_shape(s, id, "Round Corners", |sh, l| {
+            let sharp = crate::hr_live_corners::set_radius(sh, l, &anchors, r).map_err(|e| bad(CMD, e))?;
+            sh.live = None;
+            sh.psd_raw = None;
+            Ok(sharp)
+        })?;
+        return Ok(json!({"name": "layer", "path": crate::vector_cmds::path_json(&sharp), "anchors": anchors}));
+    }
     let mut picked = Vec::new();
     let mut out = edit_path(s, CMD, p, "Round Corners", |path| {
         let base = from.as_ref().unwrap_or(path);

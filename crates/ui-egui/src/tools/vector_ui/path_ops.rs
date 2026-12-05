@@ -198,7 +198,8 @@ pub(crate) fn active_shape_path(app: &PhotocraftApp) -> Option<(u64, Path)> {
     let st = app.session.active()?;
     let l = st.active_layer.and_then(|id| st.doc.layer(id))?;
     match &l.content {
-        LayerContent::Shape(sh) => Some((l.id.0, sh.path.clone())),
+        // fork: the sharp path of a shape with Live Corners (UPSTREAM.md › Live corners on paths).
+        LayerContent::Shape(sh) => Some((l.id.0, photocraft_engine::hr_live_corners::source(l).map_or_else(|| sh.path.clone(), |(p, _)| p))),
         _ => None,
     }
 }

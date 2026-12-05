@@ -6,6 +6,10 @@
 //! `path.roundCorners` (one History step). The arc's new anchors stay selected and remember the
 //! sharp path they came from, so the widget can be dragged again (smaller, back to sharp, or larger)
 //! for as long as that path is unchanged. The options bar shows the same radius as a field.
+//!
+//! On a shape layer the corners are kept for good (engine `hr_live_corners`): Direct Selection
+//! edits the sharp path, each corner keeps its own radius through later edits, moves and
+//! transforms, and the widgets stay at the sharp corners, draggable at any time.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -49,11 +53,32 @@ struct Active {
     radius: f64,
     /// Rounded before ([`Record`]): `base` is not the current path.
     live: bool,
+    /// A shape layer's lasting corners: each corner's radius now (`radius` is unused), and the
+    /// other corners' radii, for the preview.
+    shape: Option<(Vec<f64>, photocraft_engine::hr_live_corners::Radii)>,
 }
 
 impl Active {
     fn corner(&self, i: usize) -> Option<hr_round::Corner> {
         hr_round::corner(&self.base, *self.corners.get(i)?, &self.corners)
+    }
+    /// Corner `i`'s radius before any drag.
+    fn radius_of(&self, i: usize) -> f64 {
+        match &self.shape {
+            Some((r, _)) => r.get(i).copied().unwrap_or(0.0),
+            None => self.radius,
+        }
+    }
+    /// The outline with every corner at radius `r`.
+    fn preview(&self, r: f64) -> Option<Path> {
+        match &self.shape {
+            Some((_, others)) => {
+                let mut radii: Vec<([usize; 2], f64)> = others.iter().filter(|(a, _)| !self.corners.contains(a)).copied().collect();
+                radii.extend(self.corners.iter().map(|a| (*a, r)));
+                hr_round::round_each(&self.base, &radii).ok().map(|(p, _)| p)
+            }
+            None => hr_round::round(&self.base, &self.corners, r).ok().map(|(p, _)| p),
+        }
     }
     /// Where corner `i`'s widget is for radius `r`.
     fn widget(&self, i: usize, r: f64, zoom: f64) -> Option<[f64; 2]> {
@@ -107,21 +132,31 @@ fn active(app: &PhotocraftApp) -> Option<Active> {
         return None;
     }
     let path = crate::direct_select::path_of(app, &target)?;
+    // A shape layer: its sharp path and lasting radii.
+    if let PathRef::Layer(id) = target
+        && let Some(l) = app.session.active().and_then(|st| st.doc.layer(photocraft_doc::LayerId(id)))
+        && matches!(l.content, photocraft_doc::LayerContent::Shape(_))
+    {
+        let radii = photocraft_engine::hr_live_corners::source(l).map(|(_, r)| r).unwrap_or_default();
+        let corners: Vec<[usize; 2]> = ds.anchors.iter().copied().filter(|k| hr_round::corner(&path, *k, &ds.anchors).is_some()).collect();
+        let now = corners.iter().map(|a| radii.iter().find(|(x, _)| x == a).map_or(0.0, |(_, r)| *r)).collect();
+        return (!corners.is_empty()).then(|| Active { target, base: path.into_owned(), corners, radius: 0.0, live: false, shape: Some((now, radii)) });
+    }
     if let Some(r) = state().record.as_ref()
         && r.target == target
         && r.result == *path
         && ds.anchors.iter().any(|a| r.result_anchors.contains(a))
     {
-        return Some(Active { target, base: r.original.clone(), corners: r.corners.clone(), radius: r.radius, live: true });
+        return Some(Active { target, base: r.original.clone(), corners: r.corners.clone(), radius: r.radius, live: true, shape: None });
     }
     let corners: Vec<[usize; 2]> = ds.anchors.iter().copied().filter(|k| hr_round::corner(&path, *k, &ds.anchors).is_some()).collect();
-    (!corners.is_empty()).then(|| Active { target, base: path.into_owned(), corners, radius: 0.0, live: false })
+    (!corners.is_empty()).then(|| Active { target, base: path.into_owned(), corners, radius: 0.0, live: false, shape: None })
 }
 
 fn hit(app: &PhotocraftApp, a: &Active, p: [f64; 2]) -> Option<usize> {
     let z = zoom(app);
     (0..a.corners.len())
-        .filter_map(|i| a.widget(i, a.radius, z).map(|w| (i, (w[0] - p[0]).hypot(w[1] - p[1]))))
+        .filter_map(|i| a.widget(i, a.radius_of(i), z).map(|w| (i, (w[0] - p[0]).hypot(w[1] - p[1]))))
         .filter(|(_, d)| *d <= GRAB / z)
         .min_by(|x, y| x.1.total_cmp(&y.1))
         .map(|(i, _)| i)
@@ -156,6 +191,10 @@ fn commit(app: &mut PhotocraftApp, a: &Active, r: f64, key: Option<String>) -> R
     };
     let anchors: Vec<[usize; 2]> = serde_json::from_value(out.get("anchors").cloned().unwrap_or(Value::Null)).unwrap_or_default();
     crate::direct_select::keep_after_command(app, DirectSelection { target: Some(a.target), anchors: anchors.clone(), owner, ..Default::default() });
+    if a.shape.is_some() {
+        // The shape keeps the corners itself.
+        return Ok(());
+    }
     let result = crate::direct_select::path_of(app, &a.target).map(|p| p.into_owned());
     let mut st = state();
     let key = key.unwrap_or_else(|| format!("hr-live-corners-{}", app.ui.alloc_id()));
@@ -173,7 +212,7 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -
             }
             let Some(a) = active(app) else { return false };
             let Some(grabbed) = hit(app, &a, [x, y]) else { return false };
-            let now = a.corner(grabbed).map_or(0.0, |c| c.radius(a.radius));
+            let now = a.corner(grabbed).map_or(0.0, |c| c.radius(a.radius_of(grabbed)));
             state().drag = Some(Drag { active: a, grabbed, start: [x, y], now });
             true
         }
@@ -183,7 +222,7 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -
             let Some(c) = d.active.corner(d.grabbed) else { return true };
             // The radius at the press plus the move along the bisector, at the rate the arc's
             // centre moves: relative, so a click changes nothing.
-            let from = c.radius(d.active.radius);
+            let from = c.radius(d.active.radius_of(d.grabbed));
             let along = (x - d.start[0]) * c.bisector[0] + (y - d.start[1]) * c.bisector[1];
             let r = from + along / c.centre_step();
             let most = (0..d.active.corners.len()).filter_map(|i| d.active.corner(i)).map(|c| c.max_radius).fold(0.0, f64::max);
@@ -198,7 +237,7 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -
             let Some(d) = state().drag.take() else { return true };
             let moved = (x - d.start[0]).hypot(y - d.start[1]) * zoom(app) >= 1.0;
             if moved
-                && (d.now - d.active.radius).abs() > 1e-9
+                && (d.now - d.active.radius_of(d.grabbed)).abs() > 1e-9
                 && let Err(e) = commit(app, &d.active, d.now, None)
             {
                 app.ui.status = e;
@@ -213,17 +252,14 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -
 pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn([f64; 2]) -> Pos2, accent: Color32) {
     let dragging = state().drag.clone();
     let (a, r) = match &dragging {
-        Some(d) => (d.active.clone(), d.now),
+        Some(d) => (d.active.clone(), Some(d.now)),
         None => match active(app) {
-            Some(a) => {
-                let r = a.radius;
-                (a, r)
-            }
+            Some(a) => (a, None),
             None => return,
         },
     };
-    if dragging.is_some() {
-        if let Ok((p, _)) = hr_round::round(&a.base, &a.corners, r) {
+    if let Some(r) = r {
+        if let Some(p) = a.preview(r) {
             crate::vector_ui::draw_outline(painter, &p, to_scr, accent);
         }
         if let Some(at) = painter.ctx().input(|i| i.pointer.hover_pos()) {
@@ -232,7 +268,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
     }
     let z = zoom(app);
     for i in 0..a.corners.len() {
-        if let Some(w) = a.widget(i, r, z) {
+        if let Some(w) = a.widget(i, r.unwrap_or_else(|| a.radius_of(i)), z) {
             let p = to_scr(w);
             painter.circle(p, 4.5, Color32::WHITE, Stroke::new(1.5, accent));
             painter.circle_filled(p, 1.8, accent);
@@ -245,10 +281,10 @@ pub(crate) fn options_field(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let Some(a) = active(app) else { return };
     crate::widgets::vline(ui, 22.0);
     crate::panels::opt_label(ui, tl!("Corner:"));
-    let shown = (0..a.corners.len()).filter_map(|i| a.corner(i)).map(|c| c.radius(a.radius)).fold(0.0, f64::max);
+    let shown = (0..a.corners.len()).filter_map(|i| a.corner(i).map(|c| c.radius(a.radius_of(i)))).fold(0.0, f64::max);
     let mut v = shown as f32;
     if crate::widgets::value_field(ui, &mut v, 0.0..=10000.0, "px", 62.0).accessible_name(tl!("Corner radius")).changed() {
-        let key = state().record.as_ref().filter(|_| a.live).map(|r| r.key.clone());
+        let key = state().record.as_ref().filter(|_| a.live).map(|r| r.key.clone()).or_else(|| a.shape.as_ref().map(|_| format!("hr-live-corners-field-{:?}", a.target)));
         if let Err(e) = commit(app, &a, f64::from(v).max(0.0), key) {
             app.ui.status = e;
             app.ui.status_error = true;
