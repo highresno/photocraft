@@ -753,10 +753,12 @@ the same commit. Format:
   the canvas path menu (Pen, Path Selection, Direct Selection) and in a Paths panel row's menu,
   makes a shape layer of the path (engine `path.toShape`: foreground fill, no stroke; the Work
   Path goes into it), one undo step. Path Selection: moving a path or its selected components
-  snaps the anchor nearest the press to the same Smart Guides. The Pen starts in Path mode (Magnus
-  draws paths and turns them into shapes with Path to Shape; prefs saved while it briefly
-  started in Shape mode are put back once through `hr_pen_path_migrated` in
-  `state/tool_options.rs` and `tool_memory.rs`), and in Shape mode its bar has the
+  snaps the anchor nearest the press to the same Smart Guides. The Pen is vector-first (Magnus,
+  2026-12-05, after a day of Path first): it starts in Shape (shown as Vector) mode, so drawing
+  makes a vector shape in the selected Vector layer (or a new one), and Vector to Path turns it
+  into a path afterwards. Prefs saved before are put in Shape mode once through
+  `hr_pen_vector_migrated` (the older `hr_pen_path_migrated` is kept only so old prefs read) in
+  `state/tool_options.rs` and `tool_memory.rs`, and in Shape mode its bar has the
   shape tools' Fill, Stroke colour, width and dash controls. A swap button between the Fill and
   Stroke swatches (every tool that shows them) swaps the selected shape's fill and stroke and the
   next shape's (foreground/background colours, gradients, on/off). Delete/Backspace with

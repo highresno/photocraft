@@ -140,6 +140,10 @@ pub struct ToolOptions {
     /// puts the Pen back in Path mode once (UPSTREAM.md › Vector-style path tools).
     #[serde(default)]
     pub hr_pen_path_migrated: bool,
+    /// fork: false in prefs saved before the Pen became vector-first; restoring them puts the Pen
+    /// in Shape (Vector) mode once (UPSTREAM.md › Vector-style path tools).
+    #[serde(default)]
+    pub hr_pen_vector_migrated: bool,
     /// fork: the toolbar shows the Vector tools instead of the Pixel ones, and the tool each side
     /// had last (UPSTREAM.md › Pixel / Vector toolbar switch).
     #[serde(default)]
@@ -517,7 +521,7 @@ impl Default for ToolOptions {
             finger_painting: false,
             smudge_mode: photocraft_color::BlendMode::Normal,
             enhance_edge: false,
-            vector_mode: "path".into(),
+            vector_mode: "shape".into(), // fork: vector-first Pen (UPSTREAM.md › Vector-style path tools)
             pen_path_op: default_pen_path_op(),
             shape_mode: "shape".into(),
             shape_fill: true,
@@ -537,6 +541,7 @@ impl Default for ToolOptions {
             pen_auto_add_delete: true,
             pen_rubber_band: true,      // fork: on, as in Vector (UPSTREAM.md › Vector-style path tools)
             hr_pen_path_migrated: true, // fork
+            hr_pen_vector_migrated: true, // fork
             hr_vector_toolbar: false,
             hr_pixel_tool: None,
             hr_vector_tool: None,
