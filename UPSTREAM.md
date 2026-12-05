@@ -833,6 +833,24 @@ the same commit. Format:
   `paste_as.rs`. Keep Edit Contents opening the editor directly. If upstream changes the
   editor-choice flow (`confirm`, `Pending`) or the clipboard services, re-apply the hooks.
 
+### Paste vector logos as Shape or Path (since 2026-12-05)
+- What: Paste › Shape Layer and Path accept copied art with several shapes, groups and clip
+  paths (a logo of several letters). Shape: neighbouring shapes with the same solid fill, stroke
+  and opacity join into one shape layer with compound subpaths; different looks become separate
+  shape layers in a "Pasted Shapes" group; a rectangular clip around everything (artboard/page
+  clip) is dropped; a clip that really cuts becomes the layer's vector mask; group opacity and
+  blending move onto the layers; images or rasterised parts come along as pixel layers. Path: all
+  outlines in one path (clips and pixel parts are left out with a warning). Upstream refused
+  anything but one ungrouped shape ("Shape requires one editable shape without clipping or group
+  blending").
+- Why: Magnus pasted a two-letter logo from Vector/Illustrator as Shape and Path and got that error.
+- Files: `crates/engine/src/cmd/vector_clipboard/hr_multi.rs` (new); `// fork:` lines in
+  `crates/engine/src/cmd/vector_clipboard.rs` (the old `shape`/`paths`/`neutral_group` checks
+  removed, calls to `hr_multi`); tests in `crates/engine/tests/vector_paste_options.rs` (old
+  refusals changed to the new results, plus `grouped_logo_with_clip_pastes_as_shapes_and_path`).
+- On sync: if upstream starts accepting several shapes itself, prefer theirs and drop `hr_multi`.
+  Otherwise keep the two calls in `paste()` and drop upstream's one-shape checks again.
+
 ### Move tool transform box (since 2026-12-05)
 - What: the Move tool works like Vector's (Illustrator's) Selection tool. The selected layers
   always show a box with handles (Show Transform Controls, now on by default and stored under a

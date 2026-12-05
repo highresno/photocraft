@@ -190,14 +190,17 @@ fn invalid_modes_targets_and_capabilities_preserve_source_and_history() {
     }
     let multi = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="8"><rect width="3" height="3"/><rect x="5" width="3" height="3"/></svg>"##;
     s.clipboard = Some(Clip::from_svg(multi).unwrap());
-    rejected(&mut s, json!({"as":"shape"}));
+    // fork: several shapes paste as one compound shape layer (hr_multi), no longer refused.
+    s.execute("edit.paste", json!({"as":"shape"})).unwrap();
+    let LayerContent::Shape(merged) = &output(&s).content else { panic!("one shape layer") };
+    assert_eq!(merged.path.subpaths.len(), 2);
     s.execute("edit.paste", json!({"as":"path"})).unwrap();
     assert_eq!(s.active().unwrap().doc.paths.last().unwrap().path.subpaths.len(), 2);
-    let opacity = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="8"><g opacity=".5"><rect width="3" height="3"/></g></svg>"##;
+    let opacity = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="8"><g opacity=".5"><rect width="3" height="3"/><rect x="5" width="3" height="3"/></g></svg>"##;
     s.clipboard = Some(Clip::from_svg(opacity).unwrap());
-    for mode in ["path", "shape"] {
-        rejected(&mut s, json!({"as":mode}));
-    }
+    s.execute("edit.paste", json!({"as":"shape"})).unwrap();
+    assert!((output(&s).opacity - 0.5).abs() < 1e-6, "group opacity moves onto the shape layer");
+    s.execute("edit.paste", json!({"as":"path"})).unwrap();
     let mut empty = Session::new();
     empty.clipboard = Some(Clip::from_svg(SVG).unwrap());
     assert!(empty.execute("edit.paste", json!({"as":"pixels"})).is_err());
@@ -369,4 +372,24 @@ fn recorded_pixels_paste_in_place_maps() {
     let mut s = Session::new();
     assert_eq!(load(&mut s, &recorded(recorded_pixels_paste(true)))["unsupported"], json!([]));
     assert_eq!(s.actions.list[0].steps, vec![("edit.pasteSpecial.pasteInPlace".into(), json!({}))]);
+}
+
+/// fork: a copied logo (letters in a group under an artboard clip, two colours) pastes as Shape
+/// and Path; a clip that really cuts becomes the layer's vector mask.
+#[test]
+fn grouped_logo_with_clip_pastes_as_shapes_and_path() {
+    let logo = br##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><defs><clipPath id="a"><rect width="40" height="20"/></clipPath></defs><g id="logo" clip-path="url(#a)"><path d="M2 2 L8 2 L5 12 Z" fill="#000"/><path d="M10 2 L18 2 L18 12 L10 12 Z M12 4 L12 10 L16 10 L16 4 Z" fill="#000"/><circle cx="30" cy="8" r="5" fill="#f00"/></g></svg>"##;
+    let mut s = scene(8);
+    s.clipboard = Some(Clip::from_svg(logo).unwrap());
+    s.execute("edit.paste", json!({"as":"shape"})).unwrap();
+    let LayerContent::Group(group) = &output(&s).content else { panic!("two looks paste as a group") };
+    assert_eq!(group.children.len(), 2, "the two black letters join, the red circle stays apart");
+    assert!(group.children.iter().all(|l| matches!(l.content, LayerContent::Shape(_)) && l.vector_mask.is_none()), "the artboard clip cuts nothing");
+    s.execute("edit.paste", json!({"as":"path"})).unwrap();
+    assert!(s.active().unwrap().doc.paths.last().unwrap().path.subpaths.len() >= 4);
+
+    let cut = br##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><defs><clipPath id="a"><circle cx="10" cy="10" r="6"/></clipPath></defs><g clip-path="url(#a)"><rect width="20" height="20"/><rect x="22" width="5" height="5"/></g></svg>"##;
+    s.clipboard = Some(Clip::from_svg(cut).unwrap());
+    s.execute("edit.paste", json!({"as":"shape"})).unwrap();
+    assert!(matches!(output(&s).content, LayerContent::Shape(_)) && output(&s).vector_mask.is_some(), "a real clip becomes the vector mask");
 }

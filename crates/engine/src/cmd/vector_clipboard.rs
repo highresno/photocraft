@@ -3,13 +3,15 @@
 
 use std::sync::Arc;
 
-use photocraft_color::{BlendMode, ColorMode, PixelFormat, SampleType};
-use photocraft_doc::{Document, Layer, LayerContent, NamedPath, Path};
+use photocraft_color::{ColorMode, PixelFormat, SampleType}; // fork: BlendMode moved to hr_multi
+use photocraft_doc::{Document, Layer, LayerContent, NamedPath}; // fork: Path moved to hr_multi
 use photocraft_geom::Affine;
 use serde_json::{Value, json};
 
 use super::edit_cmds::Clip;
 use crate::{EngineError, Result, Session};
+
+mod hr_multi; // fork: several shapes, groups and clip paths paste as Shape or Path
 
 const MAX_SOURCE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_CACHE_PIXELS: u64 = 24_000_000;
@@ -105,52 +107,8 @@ pub(super) fn validate(s: &Session, p: &Value, in_place: bool) -> Result<[f64; 2
     }
 }
 
-/// Extracting a child must not discard a clipping mask or a group's nonneutral composition.
-fn neutral_group(layer: &Layer) -> bool {
-    layer.opacity == 1.0
-        && layer.fill_opacity == 1.0
-        && layer.mask.is_none()
-        && layer.vector_mask.is_none()
-        && layer.effects.items.is_empty()
-        && !layer.clipped
-        && layer.advanced.is_default()
-        && layer.blend_if.is_default()
-        && layer.excluded_channels == 0
-        && matches!(layer.blend, BlendMode::Normal | BlendMode::PassThrough)
-}
-
-fn paths(doc: &Document) -> Result<Path> {
-    let mut result: Option<Path> = None;
-    for (_, _, layer) in doc.walk() {
-        match &layer.content {
-            LayerContent::Group(_) if neutral_group(layer) => {}
-            LayerContent::Shape(shape) if layer.mask.is_none() && layer.vector_mask.is_none() && !layer.clipped => {
-                if let Some(path) = &mut result {
-                    if path.fill_rule != shape.path.fill_rule || path.inverted != shape.path.inverted {
-                        return Err(bad("the SVG paths have incompatible fill rules"));
-                    }
-                    path.subpaths.extend(shape.path.subpaths.clone());
-                } else {
-                    result = Some(shape.path.clone());
-                }
-            }
-            _ => return Err(bad("the SVG contains rasterized or clipped objects without a supported editable path")),
-        }
-    }
-    result.filter(|p| !p.is_empty()).ok_or_else(|| bad("the SVG contains no editable path"))
-}
-
-fn shape(doc: &Document) -> Result<&Layer> {
-    let mut found = None;
-    for (_, _, layer) in doc.walk() {
-        match &layer.content {
-            LayerContent::Group(_) if neutral_group(layer) => {}
-            LayerContent::Shape(_) if found.is_none() && layer.mask.is_none() && layer.vector_mask.is_none() && !layer.clipped => found = Some(layer),
-            _ => return Err(bad("Shape requires one editable shape without clipping or group blending")),
-        }
-    }
-    found.ok_or_else(|| bad("the SVG contains no editable shape"))
-}
+// fork: the one-shape `shape` and same-fill-rule `paths` checks moved to `hr_multi`, which
+// accepts several shapes, groups and clip paths.
 
 /// Preflight only the destination caches that adaptation/translation will actually render.
 fn shape_budget(layer: &Layer, destination: &Document, dx: i32, dy: i32) -> Result<()> {
@@ -192,7 +150,7 @@ pub(super) fn layer_target(s: &Session) -> Result<()> {
 pub(super) fn paste(s: &mut Session, p: &Value, mode: Mode) -> Result<Value> {
     let center = validate(s, p, false)?;
     let bytes = s.clipboard.as_ref().and_then(|clip| clip.svg.clone()).ok_or_else(|| bad("this Paste mode requires original vector clipboard source"))?;
-    let (mut copies, warnings) = prepare(&bytes)?;
+    let (mut copies, mut warnings) = prepare(&bytes)?;
     let state = s.active().ok_or(EngineError::NoDocument)?;
     let destination = state.doc.clone();
     let (dx, dy) = ((center[0] - f64::from(copies.size.width) / 2.0).round(), (center[1] - f64::from(copies.size.height) / 2.0).round());
@@ -201,7 +159,7 @@ pub(super) fn paste(s: &mut Session, p: &Value, mode: Mode) -> Result<Value> {
     }
     let (dx, dy) = (dx as i32, dy as i32);
     if mode == Mode::Path {
-        let path = paths(&copies)?.transform(&Affine::translate(f64::from(dx), f64::from(dy)));
+        let path = hr_multi::path(&copies, &mut warnings)?.transform(&Affine::translate(f64::from(dx), f64::from(dy))); // fork: was paths(&copies)
         photocraft_vector::flatten::validate_path(&path).map_err(bad)?;
         let name = (1..=destination.paths.len().saturating_add(1))
             .map(|i| format!("Pasted Path {i}"))
@@ -215,9 +173,16 @@ pub(super) fn paste(s: &mut Session, p: &Value, mode: Mode) -> Result<Value> {
     }
     layer_target(s)?;
     copies.layers = if mode == Mode::Shape {
-        let layer = shape(&copies)?;
-        shape_budget(layer, &destination, dx, dy)?;
-        vec![layer.duplicate()]
+        // fork: several shapes become one shape layer per look (in a group when more than one).
+        let layer = hr_multi::shape_layer(&copies)?;
+        let parts = match &layer.content {
+            LayerContent::Group(group) => group.children.iter().collect(),
+            _ => vec![&layer],
+        };
+        for part in parts.into_iter().filter(|l| matches!(l.content, LayerContent::Shape(_))) {
+            shape_budget(part, &destination, dx, dy)?;
+        }
+        vec![layer]
     } else {
         let image = crate::smart_cmds::svg_source_image(&bytes, PixelFormat::new(ColorMode::Rgb, SampleType::F32, true), 1.0)?;
         copies.depth = SampleType::F32;

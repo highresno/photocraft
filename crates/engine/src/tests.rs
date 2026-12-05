@@ -1606,7 +1606,7 @@ fn file_new_fill_background_is_an_unlocked_fill_layer() {
     assert_eq!(doc.layers.len(), 1);
     let bg = &doc.layers[0];
     assert_eq!(bg.name, "Background");
-    assert!(matches!(bg.content, LayerContent::Fill(photocraft_doc::Fill::Solid(_))));
+    assert!(matches!(bg.content, photocraft_doc::LayerContent::Fill(photocraft_doc::Fill::Solid(_))));
     assert_eq!(bg.locks, photocraft_doc::Locks::default());
     assert!(doc.background().is_none());
     let p = px(&mut s, 2, 2);
