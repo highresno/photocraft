@@ -36,6 +36,21 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
     });
 }
 
+/// fork: an effect's own mask: Density and Feather, applied when the effect is mixed
+/// (UPSTREAM.md › Live Effects).
+pub fn effect_mask_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, stage: u64) {
+    let Some((_, mask)) = layer.effects.stage_masks.iter().find(|(id, _)| *id == stage) else { return };
+    let Some(document) = app.session.active().map(|s| s.doc.id.0) else { return };
+    ui.push_id((document, layer.id, stage, "effect-mask-properties"), |ui| {
+        if !crate::props_layout::section(ui, "effect-mask", "Effect Mask") {
+            return;
+        }
+        let (density, feather) = (mask.density, mask.feather);
+        let extra = json!({"stage": stage, "action": "options"});
+        sliders_with(app, ui, layer.id.0, document, "layer.liveEffects.stageMask", "effect-mask", density, feather, &extra);
+    });
+}
+
 /// The vector-mask section: Density and Feather, likewise non-destructive.
 pub fn vector_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
     let Some(vm) = &layer.vector_mask else { return };
@@ -105,6 +120,22 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Laye
 /// mask, not in its pixels. `command` is the mask's edit command and `prefix` keys its coalescing.
 #[allow(clippy::too_many_arguments)]
 fn sliders(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64, document: u64, command: &str, prefix: &str, density: f32, feather: f32) {
+    sliders_with(app, ui, layer, document, command, prefix, density, feather, &serde_json::Value::Null);
+}
+
+/// [`sliders`] with `extra` params merged into each command (fork: effect masks).
+#[allow(clippy::too_many_arguments)]
+fn sliders_with(
+    app: &mut PhotocraftApp,
+    ui: &mut egui::Ui,
+    layer: u64,
+    document: u64,
+    command: &str,
+    prefix: &str,
+    density: f32,
+    feather: f32,
+    extra: &serde_json::Value,
+) {
     // Like brush settings, track pointer presses even on frames without a value change.
     // slider_row also merges numeric scrubbing, whose drag flags are not in its Response.
     let key = ui.scope_id().with("gesture");
@@ -129,6 +160,9 @@ fn sliders(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64, document: u64
             let mut params = json!({"document": document, "layer": layer,
                 "coalesce": format!("{prefix}:{document}:{layer}:{field}:{gesture}")});
             params[field] = json!(value);
+            if let (Some(p), Some(x)) = (params.as_object_mut(), extra.as_object()) {
+                p.extend(x.iter().map(|(k, v)| (k.clone(), v.clone())));
+            }
             if let Err(error) = app.run(command, params) {
                 app.ui.status = error;
                 app.ui.status_error = true;

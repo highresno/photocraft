@@ -440,7 +440,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
                 if let Some(k) = raw_key.filter(|_| !hit) {
                     stack_cache::put(k, &Stage { surface: out.clone(), extent });
                 }
-                photocraft_compose::filter_mask::mix(&cur.surface, &out, m)
+                photocraft_compose::filter_mask::mix(&cur.surface, &out, &crate::fx_layer_cmds::effective_stage_mask(m, canvas))
             }
             None => out,
         };

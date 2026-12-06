@@ -277,7 +277,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Effect Mask",
             menu: &[],
             shortcut: None,
-            params: r#"{"layer":id?,"stage":u64 (the effect's id, "__hrId"),"action":"enable"|"disable"|"toggle"|"delete" (white again)|"invert"|"fromSelection"|"toSelection","operation":"new|add|subtract|intersect"="new" (toSelection)} (one effect's own mask, as a layer mask's menu does it)"#,
+            params: r#"{"layer":id?,"stage":u64 (the effect's id, "__hrId"),"action":"enable"|"disable"|"toggle"|"delete" (white again)|"invert"|"fromSelection"|"toSelection"|"options","density":0..100? (options),"feather":0..1000 px? (options),"operation":"new|add|subtract|intersect"="new" (toSelection)} (one effect's own mask, as a layer mask's menu does it)"#,
             enabled: has_live_stack,
             run: stage_mask_cmd,
             journal: true,
@@ -964,6 +964,27 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         })?;
         return Ok(json!({"selected": selected}));
     }
+    // fork: Mask Options for an effect's mask: Density (percent) and Feather (px), applied when
+    // the effect is mixed, the pixels stay as painted.
+    if action == "options" {
+        let num = |k: &str, max: f64| -> Result<Option<f32>> {
+            p.get(k)
+                .map(|v| v.as_f64().filter(|n| n.is_finite() && (0.0..=max).contains(n)).map(|n| n as f32).ok_or_else(|| EngineError::Other(format!("`{k}` must be a number within 0..{max}"))))
+                .transpose()
+        };
+        let density = num("density", 100.0)?.map(|d| d / 100.0).unwrap_or(mask.density);
+        let feather = num("feather", 1000.0)?.unwrap_or(mask.feather);
+        if (density, feather) != (mask.density, mask.feather) {
+            s.edit("Effect Mask Options", |doc, _| {
+                let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
+                let m = l.effects.stage_masks.iter_mut().find(|(m, _)| *m == stage).map(|(_, m)| m).ok_or_else(|| EngineError::Other("that effect has no mask".into()))?;
+                (m.density, m.feather) = (density, feather);
+                refresh_stack(doc, id)?;
+                Ok(())
+            })?;
+        }
+        return Ok(json!({"layer": id.0, "stage": stage, "density": density * 100.0, "feather": feather}));
+    }
     let selection = d.doc.selection.clone();
     let label = match action.as_str() {
         "enable" => "Enable Effect Mask",
@@ -1106,6 +1127,20 @@ pub(crate) fn stage_mask<'a>(doc: &'a Document, sm: &SmartObject, f: &photocraft
     let m = l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m)?;
     let white = m.surface.tile_count() == 0 && m.surface.default_pixel().first().is_some_and(|v| *v >= 1.0);
     (m.enabled && !(white && m.density >= 1.0)).then_some(m)
+}
+
+/// fork: an effect mask as the mix uses it: its Feather blurred in (Density is read by
+/// `LayerMask::values_into` itself).
+pub(crate) fn effective_stage_mask<'a>(m: &'a photocraft_doc::LayerMask, canvas: Rect) -> std::borrow::Cow<'a, photocraft_doc::LayerMask> {
+    if m.feather <= 0.0 {
+        return std::borrow::Cow::Borrowed(m);
+    }
+    let mut probe = Layer::raster("effect mask", PixelFormat::GRAY8);
+    probe.mask = Some(m.clone());
+    match photocraft_compose::masks::layer_masks(&probe, canvas) {
+        Some(surface) => std::borrow::Cow::Owned(photocraft_doc::LayerMask { surface, enabled: true, linked: true, density: 1.0, feather: 0.0 }),
+        None => std::borrow::Cow::Borrowed(m),
+    }
 }
 
 /// Fingerprint of a mask for the stage cache: changes whenever a tile is painted. It hashes the

@@ -127,3 +127,24 @@ fn moving_a_layer_moves_its_effect_masks() {
     assert!(m.surface.pixel(12, 12)[0] < 0.5, "the painted corner moved with the layer");
     assert!(m.surface.pixel(1, 1)[0] > 0.5, "and left its old place");
 }
+
+#[test]
+fn effect_mask_options_soften_and_thin_the_mask() {
+    let (mut s, id) = filled([0.8, 0.8, 0.8, 1.0]);
+    s.execute("filter.stylize.solarize", json!({})).unwrap();
+    let stage = s.active().unwrap().doc.layer(id).unwrap().effects.stage_masks[0].0;
+    // Show the effect on the right half only.
+    s.execute("select.rect", json!({"x": 16, "y": 0, "width": 16, "height": 32})).unwrap();
+    s.execute("layer.liveEffects.stageMask", json!({"stage": stage, "action": "fromSelection"})).unwrap();
+    s.execute("selection.deselect", json!({})).ok();
+    let red = |s: &Session, x| photocraft_compose::flatten(&s.active().unwrap().doc).get(x, 16)[0];
+    let hard = red(&s, 15);
+    assert!(hard > 0.7, "left of the edge the effect is hidden: {hard}");
+    s.execute("layer.liveEffects.stageMask", json!({"stage": stage, "action": "options", "feather": 6})).unwrap();
+    let soft = red(&s, 15);
+    assert!(soft < hard - 0.05, "a feathered edge lets some effect in: {soft} vs {hard}");
+    s.execute("layer.liveEffects.stageMask", json!({"stage": stage, "action": "options", "feather": 0, "density": 50})).unwrap();
+    let thin = red(&s, 4);
+    assert!(thin < 0.7 && thin > 0.3, "half density shows the effect half: {thin}");
+    assert!(s.execute("layer.liveEffects.stageMask", json!({"stage": stage, "action": "options", "density": 400})).is_err());
+}

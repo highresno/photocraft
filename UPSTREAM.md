@@ -432,6 +432,11 @@ the same commit. Format:
   - A filter on some colour channels (Channels panel) is live too: the channels go in the stage's
     params (`STAGE_CHANNELS`, `__hrChannels`) and `smart_cmds/rendering.rs` keeps the other
     channels. Lens Blur with an alpha-channel depth is still refused as a live filter.
+  - Mask Options for an effect's mask: Properties shows Density and Feather while an effect mask
+    is targeted (`mask_props_ui.rs` `effect_mask_properties`, `properties.rs`), through
+    `layer.liveEffects.stageMask` action `options`; the mix blurs the feather in
+    (`fx_layer_cmds::effective_stage_mask`, `smart_cmds/rendering.rs`). No Select and Mask for
+    effect masks yet (load the mask as a selection, refine it, then Effect Mask from Selection).
   - Tests: `fx_layer_cmds/hr_group_fx_tests.rs`.
   - On sync: upstream changes to group compositing (pass-through, group effects) must keep the
     `live_group()` guards; new group recursions in compose/gpu need one too.
