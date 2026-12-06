@@ -22,6 +22,8 @@ const SLIDE: f32 = 0.28;
 const TOOLBAR: &str = "toolbar";
 /// Room between a window and the canvas edge it starts against.
 const EDGE: f32 = 24.0;
+/// The floating windows' header height.
+const HEADER: f32 = 20.0;
 
 /// One window of a profile's Focus mode: a dock panel id (or [`TOOLBAR`]) and, once it has been
 /// shown, its place and content size (`[x, y, width, height]`).
@@ -100,15 +102,24 @@ pub fn menu_click(app: &mut PhotocraftApp, ctx: &egui::Context, menu: &str) -> b
     true
 }
 
-/// The small mark on a Window menu row whose panel shows in Focus mode.
-pub fn menu_marker(ui: &egui::Ui, menu: &str, row: &egui::Response) {
+/// A Ctrl-click on a row [`menu_click`] takes: the menu stays open so several can be picked.
+pub fn keeps_menu_open(ctx: &egui::Context, menu: &str) -> bool {
+    ctx.input(|i| i.modifiers.command) && from_menu(menu).is_some()
+}
+
+/// The small mark on a Window menu row whose panel shows in Focus mode: at the row's right end,
+/// before its shortcut, clear of the checkmark column.
+pub fn menu_marker(ui: &egui::Ui, menu: &str, shortcut: Option<&str>, row: &egui::Response) {
     if !menu.starts_with("window.panel.") {
         return;
     }
     let marked = ui.ctx().data(|d| d.get_temp::<Vec<String>>(anim_id().with("menu-marks"))).unwrap_or_default();
     if marked.iter().any(|m| m == menu) {
         let tk = Tokens::get(ui.ctx());
-        ui.painter().circle_filled(pos2(row.rect.left() + 4.0, row.rect.center().y), 2.5, tk.accent);
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let keys = shortcut.map_or(0.0, |sc| ui.painter().layout_no_wrap(crate::shortcuts::pretty(sc), font, tk.text).size().x + 10.0);
+        let x = row.rect.right() - ui.spacing().button_padding.x - keys - 3.0;
+        ui.painter().circle_filled(pos2(x, row.rect.center().y), 3.0, tk.accent);
         row.clone().on_hover_text(tl!("Shown in Focus Mode (Ctrl-click to remove)"));
     }
 }
@@ -231,7 +242,8 @@ fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, c
     let frame = egui::Frame::window(&ctx.global_style())
         .fill(tk.card)
         .stroke(egui::Stroke::new(1.0, tk.card_border))
-        .corner_radius(egui::CornerRadius::same(tk.radius_lg as u8));
+        .corner_radius(egui::CornerRadius::same(tk.radius_lg as u8))
+        .inner_margin(egui::Margin { left: 8, right: 4, top: 2, bottom: 6 });
     let mut updates: Vec<(String, [f32; 4])> = Vec::new();
     let mut closed: Vec<String> = Vec::new();
     for (index, win) in chosen.iter().enumerate() {
@@ -244,6 +256,7 @@ fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, c
             |[x, y, w, h]| Rect::from_min_size(pos2(x, y), vec2(w, h)),
         );
         let mut open = true;
+        let mut close = false;
         let mut content = start.size();
         let shown = egui::Window::new(tl!(name))
             .id(egui::Id::unique(("hr-focus-window", ws.as_str(), win.id.as_str())))
@@ -254,13 +267,25 @@ fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, c
             .collapsible(false)
             .constrain(true)
             .frame(frame)
+            .title_bar(false)
             .open(&mut open)
             .show(ctx, |ui| {
                 content = ui.available_size();
-                ui.set_min_size(content);
+                // A slim header: small title, small close button; the empty part drags the window.
+                ui.horizontal(|ui| {
+                    ui.set_height(HEADER);
+                    ui.label(egui::RichText::new(tl!(name)).size(11.5).strong().color(tk.text_dim));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if crate::icons::button(ui, "x", 18.0, false, tl!("Close")).clicked() {
+                            close = true;
+                        }
+                    });
+                });
+                ui.add_space(2.0);
+                ui.set_min_size(ui.available_size());
                 crate::panel_docking::hr_panel_body(app, ui, &win.id);
             });
-        if !open {
+        if !open || close {
             closed.push(win.id.clone());
         } else if let Some(shown) = shown {
             let at = shown.response.rect.min;

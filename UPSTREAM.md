@@ -88,8 +88,9 @@ the same commit. Format:
   the profile's chosen panels as floating windows (default: Layers on the right, Properties on
   the left, centred on the height, against the edge). The windows move and resize, and their
   place and size are kept per layout profile (`Panels::hr_focus_windows`, keyed by workspace
-  name). Ctrl-click a panel in the Window menu adds or removes it for the current profile (a dot
-  marks it); closing a window removes it. Tools comes from the Q wheel unless Window › Tools is
+  name), with a slim 20pt header. Ctrl-click a panel in the Window menu adds or removes it for
+  the current profile and keeps the menu open (a dot before the shortcut marks it); closing a
+  window removes it. Tools comes from the Q wheel unless Window › Tools is
   chosen, then the toolbar stays. The title bar shows a small mark at the top; hovering the top
   edge brings it down over the canvas (stays while a menu is open). In Full Screen Mode Tab still
   shows the chrome as upstream. Upstream's Tab (Show/Hide All Panels) has no key now.
