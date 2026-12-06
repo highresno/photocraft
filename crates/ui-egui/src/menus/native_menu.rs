@@ -30,7 +30,7 @@ use crate::PhotocraftApp;
 use crate::i18n::{Lang, tr, tr_id};
 use crate::menus::MenuItem;
 
-pub const APP_NAME: &str = "PhotoCraft";
+pub const APP_NAME: &str = crate::APP_NAME; // fork: UPSTREAM.md › No PhotoCraft branding
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MenuBar {

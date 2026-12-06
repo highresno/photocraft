@@ -223,6 +223,9 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
             items.insert(at, rename);
         }
     }
+    // fork: no links to the original PhotoCraft's website, Discord, GitHub or issue tracker
+    // (UPSTREAM.md › No PhotoCraft branding).
+    items.retain(|i| !matches!(i.id.as_str(), "help.discord" | "help.website" | "help.artcraftWebsite" | "help.github" | "help.reportIssue"));
     // Keep the update command with the links, ahead of System Info and About.
     if let Some(at) = items.iter().position(|i| i.id == "help.checkForUpdates") {
         let update = items.remove(at);

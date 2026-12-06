@@ -242,7 +242,7 @@ fn status_message(app: &PhotocraftApp, ui: &mut egui::Ui, t: &Tokens) {
     let (r, _) = ui.allocate_exact_size(vec2(17.0, 16.0), Sense::hover());
     ui.painter().line_segment([r.center_top(), r.center_bottom()], Stroke::new(1.0, t.separator));
     let is_err = app.ui.status_error || app.ui.status.starts_with("Couldn");
-    ui.label(RichText::new(&app.ui.status).color(if is_err { t.warning } else { t.text_faint }));
+    ui.label(RichText::new(crate::hr_app_name::display(&app.ui.status)).color(if is_err { t.warning } else { t.text_faint })); // fork: UPSTREAM.md › No PhotoCraft branding
 }
 
 /// Home button at the very start of Photoshop 2026's options bar: toggles the Home (start)

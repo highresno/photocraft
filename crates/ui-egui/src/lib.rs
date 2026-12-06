@@ -29,6 +29,7 @@ macro_rules! tl {
     };
 }
 mod brush_mode_menu;
+pub(crate) mod hr_app_name; // fork: UPSTREAM.md › No PhotoCraft branding
 pub(crate) mod hr_vector_names; // fork: UPSTREAM.md › Shape is called Vector
 pub mod canvas;
 pub mod control;

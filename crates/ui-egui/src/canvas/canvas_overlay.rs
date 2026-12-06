@@ -90,7 +90,7 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
                 if !app.ui.status.is_empty() {
                     widgets::vline(ui, 14.0);
                     let is_err = app.ui.status_error || app.ui.status.starts_with("Couldn");
-                    ui.label(RichText::new(&app.ui.status).color(if is_err { t.warning } else { t.text_dim }).size(12.0));
+                    ui.label(RichText::new(crate::hr_app_name::display(&app.ui.status)).color(if is_err { t.warning } else { t.text_dim }).size(12.0)); // fork: UPSTREAM.md › No PhotoCraft branding
                 }
                 if app.session.has_jobs() {
                     crate::jobs_ui::status_progress(app, ui);

@@ -892,17 +892,11 @@ fn about_tab_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, tab: &str) {
         "contributors" => crate::credits::contributors_ui(app, ui),
         "models" => crate::credits::models_ui(ui),
         _ => {
-            // fork: app name; based on the open-source PhotoCraft
-            ui.label(format!("{} — {}", crate::APP_NAME, "a personal build of PhotoCraft, an open-source, native image editor written in Rust."));
+            // fork: app name, no upstream branding or links (UPSTREAM.md › No PhotoCraft branding)
+            ui.label(format!("{} — {}", crate::APP_NAME, "a personal native image editor written in Rust."));
             ui.label(crate::i18n::fmt(tl!("Version {version}"), &[("version", &photocraft_engine::build_info::long_version())]));
-            ui.add_space(12.0);
-            ui.vertical_centered(|ui| {
-                crate::links::discord_button(app, ui, 220.0);
-                ui.add_space(8.0);
-                crate::links::link_row(app, ui);
-            });
             ui.add_space(10.0);
-            ui.weak("egui · wgpu · photocraft-engine");
+            ui.weak("egui · wgpu");
         }
     }
 }

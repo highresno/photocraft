@@ -831,6 +831,22 @@ the same commit. Format:
   adds a new spot that shows the app name prominently (a window title, splash, About), use
   `APP_NAME` there too and ask Magnus only if unsure.
 
+### No PhotoCraft branding (since 2026-12-06)
+- What: no text in the app says "PhotoCraft" any more: every UI string (menus such as About,
+  dialog titles, messages, the status bar, notices, Save/Open file type) shows "Photo" instead.
+  The Help menu no longer links to the original's website, Discord, GitHub or issue tracker, and
+  the About window has no upstream blurb or links.
+- Why: Magnus asked to remove all PhotoCraft branding (2026-12-06).
+- Files: `crates/ui-egui/src/hr_app_name.rs` (replacement, interned for `&str` lookups), hooked in
+  `i18n.rs` (`tr`, `tr_ctx`, `tr_id`, `trn`), the status line in `panels/chrome_ui.rs` and
+  `canvas/canvas_overlay.rs`; `menus/items.rs` (Help links removed), `menus/native_menu.rs`,
+  `dialogs.rs` (About), `gpu_status.rs`; `apps/photocraft/src/{main.rs,startup_report.rs,services.rs}`
+  (+ `services/tests.rs`). Ids, crate names, settings folders, file markers, logs and saved names
+  (shortcut set, action set) are unchanged; only the shown text changes.
+- On sync: new upstream strings with "PhotoCraft" are renamed automatically when they go through
+  translation. Upstream tests that assert English text containing "PhotoCraft" may need "Photo".
+  Keep the hooks in `i18n.rs` if upstream reshapes those functions.
+
 ### Aperture app icon (since 2026-12-04)
 - What: our own app icon, six aperture blades on a lavender tile, in every size (`.ico` for the
   exe and installer, `.icns`, hicolor PNGs, the title-bar mark).
