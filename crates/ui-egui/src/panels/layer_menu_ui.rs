@@ -176,6 +176,7 @@ pub fn show_mask(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, actio
         let edits = vec![
             Some((tl!(mask_toggle_label(mask.enabled)), "layer.layerMask.enabled")),
             Some((tl!("Delete Layer Mask"), "layer.layerMask.delete")),
+            Some((tl!("Clear Layer Mask"), "layer.layerMask.clear")), // fork: all white
             Some((tl!("Apply Layer Mask"), "layer.layerMask.apply")),
         ];
         items(app, ui, l, false, edits, actions);

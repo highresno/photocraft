@@ -79,7 +79,9 @@ the same commit. Format:
   shows the clip. A layer with effects (live effects or Smart Filters) has its triangle in the
   same slot as a group's (no longer at the row's right), and Expand all / Collapse all open and
   close groups and effects lists alike; `layer.setEffectsExpanded` now also accepts layers whose
-  list is live effects (`engine/src/cmd/fx_view_cmds.rs`, fork line). State: `layersPanelOptions.hrFindText` (not saved), `hrFindKind`,
+  list is live effects (`engine/src/cmd/fx_view_cmds.rs`, fork line). The layer mask's
+  right-click menu has Clear Layer Mask (mask all white, one undo step; engine
+  `layer.layerMask.clear` in `cmd/ops.rs` + `cmd.rs`, menu in `panels/layer_menu_ui.rs`). State: `layersPanelOptions.hrFindText` (not saved), `hrFindKind`,
   `hrFinderMigrated`.
 - Why: Magnus picked the "Finder" design out of six clickable prototypes
   (https://claude.ai/artifact/5xaRVoLKasDiCqgrc6C6vN) and wants the app to look like it; clipped

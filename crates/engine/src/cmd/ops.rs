@@ -73,6 +73,21 @@ pub(super) fn set_mask(s: &mut Session, p: &Value, label: &str, mask: Option<Lay
     set_mask_with(s, p, label, mask, false)
 }
 
+/// fork: `layer.layerMask.clear`: the layer's mask turns all white (shows everything), keeping
+/// its other settings, in one history step (UPSTREAM.md › Finder Layers panel).
+pub(super) fn clear_mask(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = layer_param(s, p)?;
+    s.edit("Clear Layer Mask", |doc, _| {
+        check_all_unlocked(doc, id)?;
+        let white = mask_at_depth(LayerMask::reveal_all(), doc.depth)?;
+        let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
+        let m = l.mask.as_mut().ok_or_else(|| EngineError::Other("the layer has no layer mask".into()))?;
+        m.surface = white.surface;
+        Ok(())
+    })?;
+    Ok(Value::Null)
+}
+
 /// [`set_mask`] that also drops the selection the mask was made from, in the same history step.
 pub(super) fn set_mask_and_deselect(s: &mut Session, p: &Value, label: &str, mask: LayerMask) -> Result<Value> {
     set_mask_with(s, p, label, Some(mask), true)
