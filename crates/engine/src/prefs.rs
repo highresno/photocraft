@@ -318,7 +318,9 @@ pub struct General {
     /// Desktop: check published stable releases once in the background at launch.
     pub automatically_check_updates: bool,
     /// fork: Free Transform that scales, rotates or distorts a pixel layer first turns it into a
-    /// smart object, so no detail is lost (UPSTREAM.md › Keep quality when transforming).
+    /// smart object, so no detail is lost (UPSTREAM.md › Keep quality when transforming). Off by
+    /// default since 2026-12-06, saved under a new key so the old saved "on" doesn't carry over.
+    #[serde(rename = "keepQualityTransforming")]
     pub keep_quality_when_transforming: bool,
     /// fork: while a path tool edits a vector mask, the part it hides shows tinted white or red
     /// (display only; UPSTREAM.md › Vector-style path tools).
@@ -345,7 +347,7 @@ impl Default for General {
             use_legacy_free_transform: false,
             auto_show_home_screen: true,
             automatically_check_updates: true,
-            keep_quality_when_transforming: true,
+            keep_quality_when_transforming: false,
             vector_mask_edit_overlay: VectorMaskEditOverlay::default(),
             vector_mask_overlay_color: "#ffffff".into(),
             vector_mask_overlay_opacity: 65.0,
