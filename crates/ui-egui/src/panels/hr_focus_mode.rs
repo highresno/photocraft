@@ -244,6 +244,7 @@ fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, c
     let opacity = if opacity.is_finite() { (opacity / 100.0).clamp(0.4, 1.0) } else { 1.0 };
     let frame = egui::Frame::window(&ctx.global_style())
         .fill(tk.card.gamma_multiply(opacity))
+        .shadow(egui::Shadow::NONE)
         .stroke(egui::Stroke::new(1.0, tk.card_border))
         .corner_radius(egui::CornerRadius::same(tk.radius_lg as u8))
         .inner_margin(egui::Margin { left: 8, right: 4, top: 2, bottom: 6 });
