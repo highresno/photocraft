@@ -71,6 +71,21 @@ pub(crate) fn active_pixels(app: &PhotocraftApp) -> Result<(LayerId, Surface, bo
     }
 }
 
+/// fork: what the active layer shows (its pixels after its live Effects), where a full-window
+/// filter becomes a live Effect on top of them; otherwise [`active_pixels`] (UPSTREAM.md › Live Effects).
+pub(crate) fn active_shown_pixels(app: &PhotocraftApp) -> Result<(LayerId, Surface, bool), String> {
+    if let Some(st) = app.session.active()
+        && let Some(id) = st.active_layer
+        && let Some(l) = st.doc.layer(id)
+        && !matches!(l.content, LayerContent::Smart(_))
+        && photocraft_engine::fx_layer_cmds::takes_live_filters(l)
+        && let Some(shown) = l.surface()
+    {
+        return Ok((id, shown.clone(), false));
+    }
+    active_pixels(app)
+}
+
 /// The colour set full-window filters capture, or Null when none is targeted: the command then
 /// routes a targeted mask, filter mask, alpha channel or Quick Mask itself, as without colour sets.
 pub(crate) fn colour_set_target(app: &PhotocraftApp) -> Value {
@@ -102,7 +117,7 @@ pub(crate) fn active_filter_target(app: &PhotocraftApp) -> Result<(LayerId, Surf
         {
             return Err("Rasterize the layer before editing its colour channels".into());
         }
-        let (layer, surface, _) = active_pixels(app)?;
+        let (layer, surface, _) = active_shown_pixels(app)?;
         return Ok((layer, surface, Value::Null));
     }
     let st = app.session.active().ok_or("no document")?;

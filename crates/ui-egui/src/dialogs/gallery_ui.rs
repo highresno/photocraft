@@ -329,8 +329,9 @@ pub fn open(app: &mut PhotocraftApp) -> Result<(), String> {
 /// previewing on the pixels below it; OK updates that filter (`layer.smartFilter.setParams`).
 pub fn open_smart_filter(app: &mut PhotocraftApp, layer: LayerId, index: usize) -> Result<(), String> {
     let st = app.session.active().ok_or("no document")?;
-    let Some(photocraft_doc::LayerContent::Smart(sm)) = st.doc.layer(layer).map(|l| &l.content) else {
-        return Err("the layer is not a smart object".into());
+    // fork: a layer's live Effects too (UPSTREAM.md › Live Effects).
+    let Some(sm) = st.doc.layer(layer).and_then(|l| l.filter_stack()) else {
+        return Err("the layer has no effects".into());
     };
     let filter = sm.smart_filters.get(index).ok_or("no such smart filter")?;
     if filter.command != "filter.filterGallery" {

@@ -294,7 +294,8 @@ type LayerFn<'a> = &'a dyn Fn(&Surface, Option<&Surface>, Rect) -> Result<Surfac
 
 fn run_on_layer(s: &mut Session, cmd: &str, label: &str, p: &Value, moves: bool, f: LayerFn, mask: MaskFn) -> Result<Value> {
     let id = target(s, p)?;
-    let colors = crate::color_channels::target(s, p)?.is_some();
+    let channels = crate::color_channels::target(s, p)?;
+    let colors = channels.is_some();
     let mut params = p.clone();
     if let Value::Object(m) = &mut params {
         m.remove("layer");
@@ -303,6 +304,18 @@ fn run_on_layer(s: &mut Session, cmd: &str, label: &str, p: &Value, moves: bool,
         let canvas = doc.bounds();
         let selection = doc.selection.clone();
         let group = crate::transform_cmds::group_locks(doc, id);
+        // fork: Liquify on a pixel, type, shape, fill or group layer is a live Effect, re-run from
+        // the layer's pixels and re-editable (UPSTREAM.md › Live Effects). Puppet and Perspective
+        // Warp are transforms and stay as before.
+        if cmd == LIQUIFY
+            && let Some(l) = doc.layer(id)
+            && crate::fx_layer_cmds::goes_live(l, p)
+        {
+            check_locks(l, group, false)?;
+            let params = crate::fx_layer_cmds::live_params(&params, channels);
+            let sf = SmartFilter { command: cmd.to_string(), params, blend: photocraft_color::BlendMode::Normal, opacity: 1.0, visible: true };
+            return crate::fx_layer_cmds::add_live_filter(doc, id, sf, selection.as_ref());
+        }
         // A Background gains transparency when the distortion moves pixels (as in Photoshop).
         if moves && !colors {
             crate::extra_cmds::background_to_layer(doc, id);

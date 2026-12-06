@@ -815,6 +815,33 @@ fn upstream_test() -> bool {
     false
 }
 
+/// [`add_live_filter_in`] outside a job.
+pub(crate) fn add_live_filter(doc: &mut Document, id: LayerId, sf: photocraft_doc::SmartFilter, selection: Option<&Surface>) -> Result<()> {
+    add_live_filter_in(doc, id, sf, selection, &crate::jobs::JobCtx::new())
+}
+
+/// Whether a filter command with params `p` on layer `l` goes into its live Effects list: a layer
+/// that takes them (not a smart object, which has its own list) and no `"destructive": true`.
+/// Used by the filters outside `filters::run_filter` (RAW Develop, Lens Correction, Adaptive Wide
+/// Angle, Liquify, plug-ins).
+pub(crate) fn goes_live(l: &Layer, p: &serde_json::Value) -> bool {
+    !matches!(l.content, LayerContent::Smart(_)) && takes_live_filters(l) && p.get("destructive").and_then(serde_json::Value::as_bool) != Some(true)
+}
+
+/// `params` ready to keep as a live filter: without the target layer or `"destructive"`, with the
+/// colour channels it is limited to (if any) under [`STAGE_CHANNELS`].
+pub(crate) fn live_params(params: &serde_json::Value, colors: Option<crate::color_channels::ColorChannels>) -> serde_json::Value {
+    let mut params = params.clone();
+    if let Some(o) = params.as_object_mut() {
+        o.remove("layer");
+        o.remove("destructive");
+        if let Some(c) = colors {
+            o.insert(STAGE_CHANNELS.into(), serde_json::json!(c.bits()));
+        }
+    }
+    params
+}
+
 /// Whether filters on layer `l` become live filters: pixel, type, shape and fill layers, groups.
 pub fn takes_live_filters(l: &Layer) -> bool {
     !upstream_test()

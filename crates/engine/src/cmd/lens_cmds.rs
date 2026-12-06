@@ -267,6 +267,8 @@ fn filterable(s: &Session) -> std::result::Result<(), String> {
     match &d.doc.layer(id).ok_or("no active layer")?.content {
         LayerContent::Raster(_) => Ok(()),
         LayerContent::Smart(sm) if sm.cache.is_some() => Ok(()),
+        // fork: type, shape, fill and group layers take it as a live Effect (UPSTREAM.md › Live Effects).
+        _ if d.doc.layer(id).is_some_and(crate::fx_layer_cmds::takes_live_filters) => Ok(()),
         other => Err(format!("filters need a pixel layer (active layer is {} {} layer)", other.article(), other.kind_name())),
     }
 }
@@ -286,7 +288,8 @@ fn run_filter(s: &mut Session, cmd: &str, label: &str, p: &Value, stored: Value,
     let state = s.active().ok_or(EngineError::NoDocument)?;
     let _working = photocraft_raster::memory::try_reserve_operation(state.doc.size.area().saturating_mul(64)).map_err(EngineError::Other)?;
     let id = target(s, p)?;
-    let colors = crate::color_channels::target(s, p)?.is_some();
+    let channels = crate::color_channels::target(s, p)?;
+    let colors = channels.is_some();
     let mut stored = stored;
     if let Value::Object(m) = &mut stored {
         m.remove("layer");
@@ -304,6 +307,13 @@ fn run_filter(s: &mut Session, cmd: &str, label: &str, p: &Value, stored: Value,
         if let LayerContent::Smart(_) = l.content {
             let sf = SmartFilter { command: cmd.to_string(), params: stored.clone(), blend: photocraft_color::BlendMode::Normal, opacity: 1.0, visible: true };
             return crate::smart_cmds::add_smart_filter(doc, id, sf, selection.as_ref());
+        }
+        // fork: on a pixel, type, shape, fill or group layer the filter is a live Effect, re-run
+        // from the layer's pixels and re-editable (UPSTREAM.md › Live Effects).
+        if crate::fx_layer_cmds::goes_live(l, p) {
+            let params = crate::fx_layer_cmds::live_params(&stored, channels);
+            let sf = SmartFilter { command: cmd.to_string(), params, blend: photocraft_color::BlendMode::Normal, opacity: 1.0, visible: true };
+            return crate::fx_layer_cmds::add_live_filter(doc, id, sf, selection.as_ref());
         }
         // A Background layer gains transparency when the edge mode exposes it (as in Photoshop).
         if float_bg && background && !colors {
@@ -496,6 +506,7 @@ mod tests {
 
     #[test]
     fn raw_develop_filter_keeps_its_automation_id() {
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
         let command = super::specs().into_iter().find(|command| command.id == "filter.cameraRaw").expect("existing RAW command");
         assert_eq!(command.label, "RAW Develop Filter…");
     }
@@ -528,6 +539,7 @@ mod tests {
 
     #[test]
     fn lens_correction_runs_undoes_and_resolves_profiles() {
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
         for depth in [8, 16, 32] {
             let mut s = session(depth);
             assert!(s.is_enabled(LENS));
@@ -559,6 +571,7 @@ mod tests {
 
     #[test]
     fn lens_correction_as_smart_filter() {
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
         let mut s = session(8);
         s.execute("layer.smartObjects.convertToSmartObject", json!({})).unwrap();
         let r = s.execute(LENS, json!({"vignetteAmount": 80, "edge": "edgeExtension"})).unwrap();
@@ -573,6 +586,7 @@ mod tests {
 
     #[test]
     fn lens_smart_filter_keeps_the_exact_focal_length() {
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
         // A generic profile at a fractional focal length, and the auto profile from EXIF.
         let generic = json!({"profile": "generic", "focalLength": 27.4, "edge": "edgeExtension"});
         let auto = json!({"profile": "auto", "edge": "edgeExtension"});
@@ -600,6 +614,7 @@ mod tests {
 
     #[test]
     fn locked_smart_objects_refuse_lens_filters() {
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
         // As other filters do: a pixel or full lock (the layer's own or its group's) refuses the
         // smart filter, leaving the layer and the history as they were.
         let filters = [(LENS, json!({"distortion": 10})), (WIDE, json!({"model": "perspective", "scale": 90})), (RAW, json!({"saturation": -100}))];
@@ -630,6 +645,7 @@ mod tests {
 
     #[test]
     fn adaptive_wide_angle_straightens() {
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
         let mut s = session(8);
         let r = s
             .execute(WIDE, json!({"model": "fisheye", "focalLength": 10, "constraints": [{"a": [10, 15], "b": [110, 15], "orientation": "horizontal"}]}))
@@ -646,6 +662,7 @@ mod tests {
 
     #[test]
     fn camera_raw_filter_on_layers_selection_and_smart_objects() {
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
         for depth in [8, 16, 32] {
             let mut s = session(depth);
             assert!(s.is_enabled(RAW));
@@ -680,6 +697,7 @@ mod tests {
 
     #[test]
     fn camera_raw_decodes_light_with_the_documents_curve() {
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
         // A raw opens in ProPhoto (gamma 1.8): the filter keeps that with its settings, so Whites,
         // Blacks, Shadows and Highlights work on the same light as when it was applied.
         let mut s = session(16);
@@ -706,6 +724,7 @@ mod tests {
 
     #[test]
     fn camera_raw_rejects_an_area_too_large_to_develop() {
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
         // #962: `area.width() * area.height()` overflowed u32 on a legal 65536×65536 canvas,
         // so `run` panicked and dispatch reported an internal error.
         let mut s = Session::new();
@@ -728,6 +747,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn lens_correction_batch_over_files() {
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
         let dir = std::env::temp_dir().join(format!("pc-lens-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("in")).unwrap();
@@ -747,5 +767,24 @@ mod tests {
         assert!(r["errors"].as_array().unwrap().is_empty());
         assert!(dir.join("out").join("shot0.png").is_file());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // fork: RAW Develop on a pixel layer is a live Effect: the pixels stay, the layer shows the
+    // developed image, and changing the stored settings re-develops it (UPSTREAM.md › Live Effects).
+    #[test]
+    fn camera_raw_on_a_pixel_layer_is_a_live_effect() {
+        let mut s = session(8);
+        let id = s.active().unwrap().active_layer.unwrap();
+        let before = active_px(&s, 60, 40);
+        s.execute(RAW, json!({"exposure": 1.0})).unwrap();
+        let shown = |s: &Session| s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().rgba(60, 40);
+        let layer = s.active().unwrap().doc.layer(id).unwrap();
+        assert_eq!(layer.filter_stack().map(|sm| sm.smart_filters.iter().filter(|f| f.command == RAW).count()), Some(1));
+        assert_eq!(active_px(&s, 60, 40), before, "the layer's own pixels are untouched");
+        let bright = shown(&s);
+        assert!(bright[1] > before[1] + 0.05, "{before:?} → {bright:?}");
+        let index = layer.filter_stack().unwrap().smart_filters.iter().position(|f| f.command == RAW).unwrap();
+        s.execute("layer.smartFilter.setParams", json!({"layer": id.0, "index": index, "params": {"exposure": -1.0}})).unwrap();
+        assert!(shown(&s)[1] < before[1], "new settings re-develop the layer");
     }
 }

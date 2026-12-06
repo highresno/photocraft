@@ -1203,8 +1203,9 @@ fn selections_with_a_selected_default_and_stored_holes_edit_the_remaining_compon
 #[test]
 fn geometric_filters_on_colour_sets_preserve_background_identity_and_linked_masks() {
     for (command, params) in [
-        ("filter.lensCorrection", json!({"distortion":20})),
-        ("filter.liquify", json!({"strokes":[{"tool":"forwardWarp","size":12,"points":[[10,10],[15,13]]}]})),
+        // fork: destructive, as these check the pixel edit; by default they are live Effects.
+        ("filter.lensCorrection", json!({"distortion":20,"destructive":true})),
+        ("filter.liquify", json!({"strokes":[{"tool":"forwardWarp","size":12,"points":[[10,10],[15,13]]}],"destructive":true})),
     ] {
         let mut s = Session::new();
         s.execute("file.new", json!({"width":32,"height":24})).unwrap();

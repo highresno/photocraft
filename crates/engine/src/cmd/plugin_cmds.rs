@@ -118,6 +118,18 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
             return Ok(());
         }
         crate::commands::check_pixels_unlocked(doc, layer)?;
+        // fork: on a pixel, type, shape, fill or group layer a plug-in filter is a live Effect
+        // (UPSTREAM.md › Live Effects).
+        if doc.layer(layer).is_some_and(|l| crate::fx_layer_cmds::goes_live(l, p)) {
+            let sf = SmartFilter {
+                command: RUN.into(),
+                params: json!({"id": id, "params": resolved}),
+                blend: photocraft_color::BlendMode::Normal,
+                opacity: 1.0,
+                visible: true,
+            };
+            return crate::fx_layer_cmds::add_live_filter(doc, layer, sf, selection.as_ref());
+        }
         let keep_alpha = doc.effective_locks(layer).transparency;
         let l = doc.layer_mut(layer).ok_or(EngineError::NoLayer(layer))?;
         match &mut l.content {
