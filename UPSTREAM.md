@@ -1818,6 +1818,20 @@ the same commit. Format:
 - On sync: reuses `filter_dialog::{fields_for, body, params_of, remember, open}`; follow their
   renames.
 
+### Paint on a new layer above (since 2026-12-06)
+- What: painting a Smart Object, type layer or fill layer no longer asks "must be rasterized".
+  Brush, Pencil, Mixer Brush, Clone/Pattern Stamp, Healing, Spot Healing, Remove, Blur, Sharpen,
+  Smudge, Paint Bucket and classic Gradient add an empty pixel layer right above
+  (`layer.new.layer`), select it and paint there in the same press; the sampling tools switch to
+  sampling the layers below. Tools that only change existing pixels (Eraser, Dodge, Burn, Sponge,
+  Color Replacement, History Brushes, Magic Eraser, Red Eye) still ask to rasterize.
+- Why: Magnus asked for a new empty layer instead of the rasterize message.
+- Files: `press_new_layer` in `crates/ui-egui/src/tools/hr_vector_paint.rs`; `// fork:` call in
+  `canvas/tool_input.rs` (`ToolEvent::Down`, after `hr_vector_paint::press`).
+- On sync: upstream's tests in `dialogs/rasterize_prompt/tests.rs` and
+  `tools/remove_type_layer_tests.rs` that expect the prompt for these tools on Smart Object, type
+  and fill layers now see a new layer instead; adapt them if upstream changes the prompt.
+
 Newest first.
 
 ### 2026-12-04: base v0.23.1

@@ -69,6 +69,7 @@ fn sample_below(app: &mut PhotocraftApp, tool: Tool) {
         Tool::Blur => o.sample_all.blur = true,
         Tool::Sharpen => o.sample_all.sharpen = true,
         Tool::Smudge => o.sample_all.smudge = true,
+        Tool::PaintBucket => o.sample_all.paint_bucket = true,
         _ => {}
     }
 }
@@ -129,4 +130,41 @@ pub(crate) fn gradient(app: &mut PhotocraftApp, from: [f32; 2], to: [f32; 2]) ->
         report(app, e);
     }
     true
+}
+
+/// fork: painting a Smart Object, type layer or fill layer adds an empty pixel layer right above
+/// it and paints there, instead of asking to rasterize (UPSTREAM.md › Paint on a new layer above).
+/// Tools that only change existing pixels (Eraser, Dodge, Burn, Sponge, Color Replacement, the
+/// History Brushes, Magic Eraser, Red Eye) would do nothing on an empty layer and still ask.
+/// `None`: not handled here (the usual prompt follows). `Some(true)`: refused, the tool must not
+/// see the press. `Some(false)`: the new layer is active, the tool paints as usual.
+pub(crate) fn press_new_layer(app: &mut PhotocraftApp, tool: Tool) -> Option<bool> {
+    let adds_paint = matches!(
+        tool,
+        Tool::Brush
+            | Tool::Pencil
+            | Tool::MixerBrush
+            | Tool::CloneStamp
+            | Tool::PatternStamp
+            | Tool::Healing
+            | Tool::SpotHealing
+            | Tool::Remove
+            | Tool::Blur
+            | Tool::Sharpen
+            | Tool::Smudge
+            | Tool::PaintBucket
+    ) || (tool == Tool::Gradient && app.ui.tool_options.gradient_classic);
+    if !adds_paint {
+        return None;
+    }
+    let (kind, _) = crate::rasterize_prompt::needed(app)?;
+    if !matches!(kind, crate::rasterize_prompt::Kind::SmartObject | crate::rasterize_prompt::Kind::Type | crate::rasterize_prompt::Kind::Fill) {
+        return None;
+    }
+    if let Err(e) = app.run("layer.new.layer", json!({})) {
+        report(app, e);
+        return Some(true);
+    }
+    sample_below(app, tool);
+    Some(false)
 }

@@ -574,6 +574,11 @@ pub(super) fn tool_event_with_view(app: &mut PhotocraftApp, ev: ToolEvent, mods:
             if !sets_source && crate::hr_vector_paint::press(app, tool, [x, y]) == Some(true) {
                 return;
             }
+            // fork: painting a Smart Object, type or fill layer paints on a new empty layer above it
+            // (UPSTREAM.md › Paint on a new layer above).
+            if !sets_source && crate::hr_vector_paint::press_new_layer(app, tool) == Some(true) {
+                return;
+            }
             // The Clone Stamp's no-source alert opens at the press, after any rasterize prompt.
             if !sets_source
                 && (crate::rasterize_prompt::intercept(app, tool, x, y, pressure)
