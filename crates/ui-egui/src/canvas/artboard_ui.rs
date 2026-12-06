@@ -29,6 +29,10 @@ pub fn pasteboard_quads(xf: &ViewXform, doc: &Document) -> Vec<[Pos2; 4]> {
         .filter(|b| !b.is_empty() && !b.contains_rect(&canvas))
         .collect();
     let boards: Vec<photocraft_geom::Rect> = doc.artboards().iter().map(|b| b.2.rect.intersect(&canvas)).filter(|r| !r.is_empty()).collect();
+    // fork: the pasteboard reaches a few screen pixels past the canvas edge, so no seam of the
+    // canvas (a thin light line) shows along it (UPSTREAM.md › Illustrator-style artboards).
+    let m = (4.0 / xf.zoom.max(0.001)).ceil().clamp(1.0, 1_000_000.0) as i32;
+    let canvas = photocraft_geom::Rect::new(canvas.x0.saturating_sub(m), canvas.y0.saturating_sub(m), canvas.x1.saturating_add(m), canvas.y1.saturating_add(m));
     let mut xs: Vec<i32> = vec![canvas.x0, canvas.x1];
     for b in &boards {
         xs.extend([b.x0, b.x1]);

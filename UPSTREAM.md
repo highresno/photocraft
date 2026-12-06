@@ -2007,6 +2007,9 @@ the same commit. Format:
   did nothing until a click closed the box.
   Layers on no board render on the pasteboard: `fit_canvas` also grows the canvas to their bounds
   (`hr_model::loose_bounds`), after settling and when a document opens.
+  No canvas edge in an artboard document: the pasteboard reaches a few screen pixels past the canvas
+  (`artboard_ui::pasteboard_quads`, no light seam) and the canvas Line border and drop shadow are
+  off (`canvas.rs`).
 - Why: Magnus (2026-12-06) finds canvas vs artboard confusing and wants Illustrator's model.
 - How: an artboard is still upstream's top-level artboard group inside (so PSD, Artboards to
   Files and every artboard command keep working); the Layers panel already hides it (Artboards

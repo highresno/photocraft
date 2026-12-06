@@ -381,7 +381,8 @@ fn paint_canvas(
     let pixel_grid = input.pixel_grid;
 
     let point_zoom = view.zoom / ppp;
-    let drop_shadow = border == photocraft_engine::prefs::CanvasBorder::DropShadow;
+    // fork: no canvas shadow in an artboard document (UPSTREAM.md › Illustrator-style artboards).
+    let drop_shadow = border == photocraft_engine::prefs::CanvasBorder::DropShadow && !(photocraft_engine::artboard_cmds::hr_model::enabled() && doc.has_artboards());
     // Drop shadow, checkerboard, document image.
     let img_rect = xf.doc_rect(doc.bounds());
     // The canvas edge the Line border outlines: a size-changing preview's own (CPU canvas).
@@ -1695,7 +1696,9 @@ fn paint_primary_overlays(app: &mut PhotocraftApp, ui: &mut egui::Ui, view: &mut
     crate::move_distance::draw(app, painter, xf, idx, response.hover_pos());
     // The canvas edge isn't outlined while the pixels past it show (Photoshop's crop preview),
     // nor while the Crop tool hides everything outside its box (Show Cropped Area off).
-    if border == photocraft_engine::prefs::CanvasBorder::Line && !beyond && !crate::crop_shield::hides_outside(app) {
+    // fork: no canvas edge in an artboard document; only the boards show (UPSTREAM.md › Illustrator-style artboards).
+    let board_doc = photocraft_engine::artboard_cmds::hr_model::enabled() && app.session.documents().get(idx).is_some_and(|st| st.doc.has_artboards());
+    if border == photocraft_engine::prefs::CanvasBorder::Line && !beyond && !board_doc && !crate::crop_shield::hides_outside(app) {
         painter.rect_stroke(edge_rect, 0.0, Stroke::new(1.0, Color32::from_gray(20)), egui::StrokeKind::Outside);
     }
     crate::type_tool::draw_overlay(app, painter, xf);
