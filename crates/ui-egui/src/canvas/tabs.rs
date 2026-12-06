@@ -1,4 +1,6 @@
 use super::start_screen::start_screen;
+// fork: Ctrl+N opens a New Document tab (UPSTREAM.md › New Document tab).
+pub(crate) mod hr_new_tab;
 use super::textures::retain_gpu_documents;
 use super::{Color32, PhotocraftApp, Pos2, Rect, Sense, Stroke, TextureOptions, canvas_view, fmt_zoom, json, mode_label, pos2};
 
@@ -71,6 +73,9 @@ fn documents(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // Files opening in the background (#210) have tabs before they have documents.
     let opening = !app.jobs.opens.is_empty();
     if app.home_screen_up() {
+        if n > 0 && !app.ui.view.hides_tabs() {
+            hr_new_tab::strip(app, ui); // fork: the New Document tab beside the open documents
+        }
         start_screen(app, ui);
         return;
     }

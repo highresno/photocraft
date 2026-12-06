@@ -574,6 +574,18 @@ the same commit. Format:
   Smart object badge: `paint_smart_badge` in `panels/smart_ui.rs` (`// fork:` in `thumb_badge`).
 - On sync: keep the default off. If upstream renames or reworks the filter row, ask Magnus.
 
+### New Document tab on Ctrl+N (since 2026-12-06)
+- What: File > New (Ctrl+N) no longer opens the New Document dialog. It opens a "New Document"
+  tab at once: the Home screen (cards, Preset Details, Create) with, when documents are open, a
+  tab strip showing their tabs and the selected New Document tab. Creating a document replaces
+  the tab; clicking another tab or the New Document tab's x closes it. The dialog still opens for
+  a custom background colour, and `file.new` with params still creates directly.
+- Why: Magnus wants Ctrl+N to give a new tab right away, with Home in it.
+- Files: `crates/ui-egui/src/canvas/tabs/hr_new_tab.rs` (new), `canvas/tabs.rs` (`mod` line and
+  one call before `start_screen`), `menus/invoke.rs` (`file.new` without params).
+- On sync: keep our `file.new` arm in `invoke.rs`. Upstream tests that expect Ctrl+N or an empty
+  `file.new` to open the dialog no longer match.
+
 ### Centred Home screen (since 2026-12-05)
 - What: Home has no left rail (New/Open buttons, Home, Learn, Website/Discord/GitHub) and no
   heading row. The app icon and name sit centred on top, with the New Document cards and Recent
