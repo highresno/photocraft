@@ -79,6 +79,7 @@ the same commit. Format:
   - #10038 (Finn Newick): Save for Web fits in small windows. Upstream title: "fix(ui): Save for Web fits windows smaller than its minimum size (#9965)".
   - #10123 (athulsreekumar): The Levels histogram stretches with the dialog. Upstream title: "fix(ui): stretch the Levels histogram with the panel".
   - #10181 (Hugobert): Rasterizing a pattern or fill layer keeps the document's colours. Upstream title: "test: add pixel assertions for pattern fill layer test".
+  - #10244 (Max Mittelstädt): PFM images with out-of-range values open without broken pixels. Upstream title: "fix: clamp overflowing PFM samples".
 <!-- community-fixes-end -->
 
 ### Finder Layers panel (since 2026-12-05)
