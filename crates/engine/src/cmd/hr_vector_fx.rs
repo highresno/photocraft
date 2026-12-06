@@ -34,6 +34,8 @@ const CMD: &str = "vector.effects";
 const FX: &str = "hrphoto:vectorFx";
 const KEY: &str = "hrphoto:fxKey";
 const OF: &str = "hrphoto:fxOf";
+/// On a generated shape: its source's own Fill opacity, given back when the effect goes.
+const FILL: &str = "hrphoto:fxFill";
 
 /// The Fill opacity a source shape is drawn at while an effect shows its result instead: an exact
 /// value no one types, so a shape that leaves the Vector layer gets its Fill back.
@@ -139,11 +141,30 @@ pub fn effects_of(l: &Layer) -> Option<VectorFx> {
     serde_json::from_str(&attr(l.xmp.as_deref()?, FX)?).ok()
 }
 
-fn generated_marker(source: LayerId) -> Arc<str> {
+fn generated_marker(source: LayerId, fill: f32) -> Arc<str> {
     Arc::from(format!(
-        "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" xmlns:hrphoto=\"https://github.com/highresno/photocraft/ns/1.0/\" {OF}=\"{}\"/></rdf:RDF></x:xmpmeta>",
+        "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" xmlns:hrphoto=\"https://github.com/highresno/photocraft/ns/1.0/\" {OF}=\"{}\" {FILL}=\"{fill}\"/></rdf:RDF></x:xmpmeta>",
         source.0
     ))
+}
+
+/// The own Fill opacity of every source, as its generated shapes remember it.
+fn remembered_fills(doc: &Document) -> std::collections::HashMap<u64, f32> {
+    doc.walk()
+        .into_iter()
+        .filter_map(|(_, _, l)| {
+            let x = l.xmp.as_deref()?;
+            let src: u64 = attr(x, OF)?.parse().ok()?;
+            let fill: f32 = attr(x, FILL)?.parse().ok()?;
+            fill.is_finite().then_some((src, fill.clamp(0.0, 1.0)))
+        })
+        .collect()
+}
+
+/// Source `l`'s own Fill opacity: what it has now unless the effect hid it, else what its
+/// generated shapes remember, else full.
+fn own_fill(l: &Layer, remembered: &std::collections::HashMap<u64, f32>) -> f32 {
+    if l.fill_opacity == HIDDEN { remembered.get(&l.id.0).copied().unwrap_or(1.0) } else { l.fill_opacity }
 }
 
 /// Whether `l` is a shape an effect generated.
@@ -340,13 +361,13 @@ fn sources(v: &Layer) -> Vec<&Layer> {
     out
 }
 
-fn key_of(fx: &VectorFx, srcs: &[&Layer]) -> String {
+fn key_of(fx: &VectorFx, srcs: &[&Layer], remembered: &std::collections::HashMap<u64, f32>) -> String {
     let mut h = DefaultHasher::new();
     format!("{fx:?}").hash(&mut h);
     for l in srcs {
         if let LayerContent::Shape(sh) = &l.content {
             l.id.0.hash(&mut h);
-            format!("{:?}{:?}{:?}{}{}{:?}", sh.path, sh.fill, sh.stroke, l.visible, l.opacity, l.blend).hash(&mut h);
+            format!("{:?}{:?}{:?}{}{}{:?}{}", sh.path, sh.fill, sh.stroke, l.visible, l.opacity, l.blend, own_fill(l, remembered)).hash(&mut h);
         }
     }
     format!("{:016x}", h.finish())
@@ -365,14 +386,16 @@ pub fn refresh(doc: &mut Document) {
     let vectors: Vec<(LayerId, VectorFx)> = rows.iter().filter_map(|(_, _, l)| Some((l.id, effects_of(l)?))).filter(|(_, fx)| fx.active()).collect();
     drop(rows);
     let snapshot = doc.clone();
+    let remembered = remembered_fills(&snapshot);
     let mut live_sources: Vec<LayerId> = Vec::new();
     let mut keep_generated: Vec<LayerId> = Vec::new();
     for (vid, fx) in &vectors {
         let Some(v) = snapshot.layer(*vid) else { continue };
         let srcs = sources(v);
         live_sources.extend(srcs.iter().map(|l| l.id));
-        let key = key_of(fx, &srcs);
-        let fresh = v.xmp.as_deref().and_then(|x| attr(x, KEY)).is_some_and(|k| k == key);
+        let key = key_of(fx, &srcs, &remembered);
+        // A source whose Fill was changed by hand shows again: regenerate (with that Fill).
+        let fresh = v.xmp.as_deref().and_then(|x| attr(x, KEY)).is_some_and(|k| k == key) && srcs.iter().all(|l| l.fill_opacity == HIDDEN);
         if fresh {
             fn gen_ids(layers: &[Layer], out: &mut Vec<LayerId>) {
                 for l in layers {
@@ -411,8 +434,9 @@ pub fn refresh(doc: &mut Document) {
                 refresh_shape(&snapshot, &mut shape);
                 let mut g = src.duplicate();
                 g.content = LayerContent::Shape(shape);
-                g.xmp = Some(generated_marker(src.id));
-                g.fill_opacity = 1.0;
+                let fill = own_fill(src, &remembered);
+                g.xmp = Some(generated_marker(src.id, fill));
+                g.fill_opacity = fill;
                 g.name = format!("{} ({})", src.name, if i == 0 { "Effect" } else { "Copy" });
                 g.mask = None;
                 below = doc.insert_above(Some(below), g.clone());
@@ -431,6 +455,7 @@ pub fn refresh(doc: &mut Document) {
         }
     }
     // Outside a layer with an active effect: shapes get their Fill back, stray results go.
+    let remembered = remembered_fills(doc);
     let rows: Vec<(LayerId, bool, f32)> = doc.walk().into_iter().map(|(_, _, l)| (l.id, is_generated(l), l.fill_opacity)).collect();
     for (id, generated, fill) in rows {
         if generated && !keep_generated.contains(&id) {
@@ -438,7 +463,7 @@ pub fn refresh(doc: &mut Document) {
         } else if !generated && fill == HIDDEN && !live_sources.contains(&id)
             && let Some(l) = doc.layer_mut(id)
         {
-            l.fill_opacity = 1.0;
+            l.fill_opacity = remembered.get(&id.0).copied().unwrap_or(1.0);
         }
     }
 }

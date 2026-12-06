@@ -106,3 +106,26 @@ fn bad_params_are_errors() {
         assert!(s.execute("vector.effects", p.clone()).is_err(), "{p}");
     }
 }
+
+/// A source's own Fill opacity goes to its results, a Fill set by hand later is taken up (the
+/// source does not show twice), and removing the effect gives the source that Fill back.
+#[test]
+fn a_sources_own_fill_is_kept() {
+    let (mut s, v, id) = setup();
+    let set_fill = |s: &mut Session, f: f32| {
+        s.edit("fill", |doc, _| {
+            doc.layer_mut(id).unwrap().fill_opacity = f;
+            Ok(())
+        })
+        .unwrap();
+    };
+    set_fill(&mut s, 0.5);
+    s.execute("vector.effects", json!({"symmetry": {"mode": "vertical", "center": [100, 100]}})).unwrap();
+    let fills = |s: &Session| -> Vec<f32> { s.active().unwrap().doc.walk().into_iter().filter(|(_, _, l)| is_generated(l)).map(|(_, _, l)| l.fill_opacity).collect() };
+    assert!(fills(&s).iter().all(|f| (*f - 0.5).abs() < 1e-6), "{:?}", fills(&s));
+    set_fill(&mut s, 0.25);
+    assert_eq!(s.active().unwrap().doc.layer(id).unwrap().fill_opacity, HIDDEN, "hidden again");
+    assert!(fills(&s).iter().all(|f| (*f - 0.25).abs() < 1e-6), "{:?}", fills(&s));
+    s.execute("vector.effects", json!({"layer": v.0, "symmetry": null})).unwrap();
+    assert!((s.active().unwrap().doc.layer(id).unwrap().fill_opacity - 0.25).abs() < 1e-6);
+}

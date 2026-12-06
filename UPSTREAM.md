@@ -2175,6 +2175,8 @@ the same commit. Format:
   `to_photo_like` pub(super)). UI `crates/ui-egui/src/panels/hr_vector_fx_ui.rs`; `// fork:`
   lines in `panels.rs`, `panels/layer_props_ui.rs`, `tools/vector_ui/overlay.rs`,
   `canvas/tool_input.rs` (`fork_tool_event`).
+- Fill: a source's own Fill opacity goes to its results and comes back when the effect is removed
+  (remembered as `hrphoto:fxFill` on the results); a Fill changed by hand regenerates them.
 - On sync: nothing upstream knows about it; generated shapes are ordinary shape layers.
 
 ### Select behind and isolation mode (since 2026-12-06)
