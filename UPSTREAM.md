@@ -1688,6 +1688,10 @@ the same commit. Format:
   `hr_popover::body`. If upstream changes the picker's fields (`color`, `__hsv`, `__lab`, `__cmyk`,
   `__mode`, `__orig`), update `hr_popover.rs`. Upstream tests that click the old dialog's
   buttons or sample the image with the picker open may fail.
+- The last two egui pickers are gone (2026-12-06 audit): the Frame tool's Stroke colour uses
+  `widgets::color_edit_button_srgba`, and a shape gradient's colour stop opens the picker through
+  `request_for_widget` instead of an inline egui colour field (`tools/frame_tool.rs`,
+  `tools/shape_gradient_ui.rs` `stop_picker_id`; `shape_paint_ui.rs` lost `picker_color`/`picker_rgba`).
 
 ### Window menu opens fork panels (since 2026-12-05)
 - What: Window › Align, Artboards and Merge Shapes are no longer greyed out; any panel in the

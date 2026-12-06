@@ -50,18 +50,6 @@ pub(crate) fn rgba32(c: [f32; 4]) -> Color32 {
     Color32::from_rgba_unmultiplied(b(c[0]), b(c[1]), b(c[2]), b(c[3]))
 }
 
-pub(crate) fn picker_color(c: [f32; 4]) -> egui::ecolor::Hsva {
-    let linear = egui::ecolor::linear_from_gamma;
-    let display = c.map(|v| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 });
-    egui::ecolor::Hsva::from_rgba_unmultiplied(linear(display[0]), linear(display[1]), linear(display[2]), display[3])
-}
-
-pub(crate) fn picker_rgba(hsva: egui::ecolor::Hsva) -> [f32; 4] {
-    let [r, g, b, a] = hsva.to_rgba_unmultiplied();
-    let gamma = egui::ecolor::gamma_from_linear;
-    [gamma(r), gamma(g), gamma(b), a]
-}
-
 /// A shape paint swatch (Fill or Stroke) opening Photoshop's paint popover
 /// ([`crate::paint_picker`]). The swatch shows the float paint as it is: opening the popover never
 /// quantizes a high-depth colour or enables paint.

@@ -615,10 +615,13 @@ fn stroke_controls(ui: &mut egui::Ui, value: &mut Option<photocraft_doc::ShapeSt
             photocraft_doc::Fill::Solid(c) => c,
             _ => photocraft_doc::Color::BLACK,
         };
+        // fork: the compact Color Picker, as every other colour (UPSTREAM.md › Compact color picker).
         let [r, g, b] = c.to_rgb();
-        let mut rgba = [r, g, b, c.alpha];
-        if ui.color_edit_button_rgba_unmultiplied(&mut rgba).changed() {
-            s.paint = photocraft_doc::Fill::Solid(photocraft_doc::Color::rgba(rgba[0], rgba[1], rgba[2], rgba[3]));
+        let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+        let mut swatch = egui::Color32::from_rgba_unmultiplied(byte(r), byte(g), byte(b), byte(c.alpha));
+        if crate::widgets::color_edit_button_srgba(ui, &mut swatch, tl!("Color Picker (Stroke Color)")).changed() {
+            let [r, g, b, _] = swatch.to_srgba_unmultiplied().map(|v| f32::from(v) / 255.0);
+            s.paint = photocraft_doc::Fill::Solid(photocraft_doc::Color::rgba(r, g, b, c.alpha));
         }
         crate::widgets::value_field_named(ui, tl!("Stroke:"), &mut s.width, 0.0..=1000.0, "px", 58.0);
         craft_ui::ComboBox::from_id_salt("frame-stroke-align")

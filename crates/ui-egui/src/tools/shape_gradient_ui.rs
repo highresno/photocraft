@@ -13,7 +13,7 @@ use photocraft_engine::presets::Group;
 use photocraft_engine::presets::gradients::GradientPreset;
 use serde_json::{Value, json};
 
-use crate::shape_paint_ui::{picker_color, picker_rgba, rgba_of, rgba32};
+use crate::shape_paint_ui::{rgba_of, rgba32};
 use crate::theme::Tokens;
 
 /// Width of the tab's rows (the strip, the swatch grids).
@@ -251,9 +251,14 @@ fn selection_key(id: egui::Id) -> egui::Id {
     id.with("stops-selected")
 }
 
-/// Where swatch `id` keeps whether the selected colour stop's inline picker is open.
+/// Where swatch `id` keeps that the selected colour stop asked for the Color Picker.
 fn picker_key(id: egui::Id) -> egui::Id {
     id.with("stop-picker-open")
+}
+
+/// fork: the swatch-widget id colour stop `i`'s Color Picker reports to.
+fn stop_picker_id(id: egui::Id, i: usize) -> egui::Id {
+    id.with(("stop-picker", i))
 }
 
 /// The selected marker, when it still names a stop of `fill`; else the first colour stop. The
@@ -444,10 +449,11 @@ fn stop_fields(ui: &mut egui::Ui, fill: &Fill, id: egui::Id, fg: [f32; 4], bg: [
             let (r, resp) = ui.allocate_exact_size(vec2(40.0, 20.0), Sense::click());
             let [cr, cg, cb, _] = rgba_of(c);
             ui.painter().rect_filled(r.shrink(1.0), t.radius_sm, rgba32([cr, cg, cb, 1.0]));
-            ui.painter().rect_stroke(r, t.radius_sm, Stroke::new(1.0, if picker_open { t.accent } else { t.field_border }), StrokeKind::Inside);
+            let open = crate::color_picker_ui::widget_picker_open(ui.ctx(), stop_picker_id(id, i));
+            ui.painter().rect_stroke(r, t.radius_sm, Stroke::new(1.0, if open { t.accent } else { t.field_border }), StrokeKind::Inside);
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ColorWell, true, tl!("Color")));
             if resp.on_hover_text(tl!("Color")).clicked() {
-                picker_open = !picker_open;
+                picker_open = true;
             }
         }
         Marker::Opacity(i) => {
@@ -492,25 +498,30 @@ fn stop_fields(ui: &mut egui::Ui, fill: &Fill, id: egui::Id, fg: [f32; 4], bg: [
             }
         });
     }
-    if let (Marker::Color(i), true) = (selected, picker_open)
+    // fork: a colour stop opens the compact Color Picker, as every other colour does
+    // (UPSTREAM.md › Compact color picker); it previews on the stop while open.
+    if let Marker::Color(i) = selected
         && let Some((_, c)) = cs.get(i)
     {
+        use crate::color_picker_ui::{WidgetEvent, request_for_widget, take_widget_color, take_widget_event};
         // The stop's colour keeps its own alpha; transparency belongs to the opacity stops.
         let rgba = rgba_of(c);
-        let cache = id.with(("stop-hsva", i));
-        let mut hsva = ui
-            .data(|d| d.get_temp::<([f32; 4], egui::ecolor::Hsva)>(cache))
-            .filter(|(previous, _)| *previous == rgba)
-            .map_or_else(|| picker_color(rgba), |(_, h)| h);
-        if egui::color_picker::color_picker_hsva_2d(ui, &mut hsva, egui::color_picker::Alpha::Opaque) {
-            let [r, g, b, _] = picker_rgba(hsva);
-            if [r, g, b].iter().zip(rgba).any(|(a, b)| (a - b).abs() > 0.000001) {
-                let color = [r, g, b, rgba[3]];
-                edit = Some(json!({"action": "color", "index": i, "color": color}));
-                ui.data_mut(|d| d.insert_temp(cache, (color, hsva)));
-            }
-        } else {
-            ui.data_mut(|d| d.insert_temp(cache, (rgba, hsva)));
+        let wid = stop_picker_id(id, i);
+        let ctx = ui.ctx().clone();
+        if picker_open {
+            picker_open = false;
+            ctx.data_mut(|d| d.insert_temp(wid.with("orig"), rgba));
+            request_for_widget(&ctx, wid, tl!("Color Picker (Stop Color)"), [rgba[0], rgba[1], rgba[2]]);
+        }
+        let picked = take_widget_color(&ctx, wid).or_else(|| match take_widget_event(&ctx, wid) {
+            Some(WidgetEvent::Preview(rgb)) => Some(rgb),
+            Some(WidgetEvent::Restore) => ctx.data(|d| d.get_temp::<[f32; 4]>(wid.with("orig"))).map(|o| [o[0], o[1], o[2]]),
+            None => None,
+        });
+        if let Some([r, g, b]) = picked
+            && [r, g, b].iter().zip(rgba).any(|(a, b)| (a - b).abs() > 0.000001)
+        {
+            edit = Some(json!({"action": "color", "index": i, "color": [r, g, b, rgba[3]]}));
         }
     }
     ui.data_mut(|d| d.insert_temp(picker_key, picker_open));
