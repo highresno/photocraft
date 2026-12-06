@@ -95,6 +95,7 @@ the same commit. Format:
   - #13837 (NaufalDzz): Pressing OK in File Info without changes adds no undo step. Upstream title: "File Info: OK without changes adds no history step (#13820)".
   - #15475 (crastinator): Exposure's darkest tones match Photoshop. Upstream title: "fix(compose): Exposure's darkest results follow the reference's linear toe (#14635)".
   - #15823 (hnoerenberg): Quick Selection no longer cuts off the edge of the object you click. Upstream title: "fix(segment): a Quick Selection click reads the ring outside its footprint".
+  - #17935 (KEEP_DARK [-อาร์ต-]): Word jumps in Thai text keep vowels and tone marks with their word. Upstream title: "fix(text): keep Thai vowels and tone marks in their word".
 <!-- community-fixes-end -->
 
 ### Finder Layers panel (since 2026-12-05)
