@@ -152,9 +152,9 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
         return Err(bad(CMD, "the stroke is outside the canvas"));
     }
     let mode = parse_mode(p)?; // fork
-    // fork: cloud models are not connected yet; say so instead of quietly using another fill.
-    if mode == Mode::Cloud {
-        return Err(bad(CMD, "Cloud AI isn't set up yet. Choose Local AI or Native in the options bar"));
+    // fork: Cloud AI needs a cloud model with an API key; say so instead of quietly using another fill.
+    if mode == Mode::Cloud && !photocraft_algo::remove_ai::cloud_ready() {
+        return Err(bad(CMD, "Cloud AI needs an API key: add one in the Generative Fill bar's model menu, or choose Local AI or Native"));
     }
     // fork: the AI fill understands more of the scene with more around the hole.
     let margin = if mode == Mode::Local && photocraft_algo::remove_ai::ready() {
@@ -225,13 +225,20 @@ fn run_remove(doc: &mut Document, plan: &Plan, p: &Value, ctx: &crate::jobs::Job
     }
     let (w, h) = (win.width() as usize, win.height() as usize);
     // fork: LaMa (local AI) first on RGB pixels, the classical fill when it's off or can't help.
-    let rgb = plan.mode == Mode::Local
+    let rgb = plan.mode != Mode::Native
         && matches!(fmt.mode, photocraft_color::ColorMode::Rgb | photocraft_color::ColorMode::Indexed)
         && (img.ch == 3 || (img.ch == 4 && fmt.alpha));
     let mut data = ctx
-        .stage(0.0, 1.0, label, |ctl| match if rgb { photocraft_algo::remove_ai::ai_fill(w, h, img.ch, &img.data, &hole, SEED, ctl)? } else { None } {
-            Some(out) => Ok(out),
-            None => photocraft_algo::remove::remove_with(w, h, img.ch, &img.data, &hole, SEED, ctl),
+        .stage(0.0, 1.0, label, |ctl| {
+            let ai = match (rgb, plan.mode) {
+                (true, Mode::Cloud) => photocraft_algo::remove_ai::cloud_fill(w, h, img.ch, &img.data, &hole, SEED, ctl)?,
+                (true, _) => photocraft_algo::remove_ai::ai_fill(w, h, img.ch, &img.data, &hole, SEED, ctl)?,
+                _ => None,
+            };
+            match ai {
+                Some(out) => Ok(out),
+                None => photocraft_algo::remove::remove_with(w, h, img.ch, &img.data, &hole, SEED, ctl),
+            }
         })
         .map_err(|_| EngineError::Cancelled)?;
     // The fill's seam blending can step slightly past the storable range.

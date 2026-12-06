@@ -27,6 +27,8 @@ mod native;
 mod prep;
 #[cfg(not(target_arch = "wasm32"))]
 mod upscale;
+#[cfg(not(target_arch = "wasm32"))]
+mod cloud;
 
 /// Side of the square image both models take.
 pub const INPUT: usize = 1024;
@@ -181,6 +183,61 @@ pub fn upscale(img: Image<'_>) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = img;
+        Err(Error::Off)
+    }
+}
+
+/// fork: the cloud models (id, name) Generative Fill and the Remove tool can use with an API key.
+pub const CLOUD_PROVIDERS: &[(&str, &str)] = &[("flux-fill", "FLUX Fill (Black Forest Labs)"), ("nano-banana", "Nano Banana (Google Gemini)")];
+
+/// fork: whether cloud model `provider` has an API key (saved, or `BFL_API_KEY` / `GEMINI_API_KEY`).
+pub fn cloud_has_key(provider: &str) -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    return cloud::has_key(provider);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = provider;
+        false
+    }
+}
+
+/// fork: saves (empty: forgets) the API key of cloud model `provider`, on this computer only.
+pub fn cloud_set_key(provider: &str, key: &str) -> Result<(), String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return cloud::set_key(provider, key);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (provider, key);
+        Err("not available in the browser".into())
+    }
+}
+
+/// fork: Generative Fill with cloud model `provider` (see [`generate`]).
+pub fn cloud_generate(provider: &str, req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn Fn(f32)) -> Result<Vec<Vec<[f32; 3]>>, Error> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return cloud::generate(provider, req, cancel, progress);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (provider, req, cancel, progress);
+        Err(Error::Off)
+    }
+}
+
+/// fork: whether the Remove tool's Cloud AI can run (AI on and a cloud model with a key).
+pub fn cloud_inpaint_ready() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    return enabled() && cloud::default_provider().is_some();
+    #[cfg(target_arch = "wasm32")]
+    false
+}
+
+/// fork: the Remove tool's Cloud AI: `img` with `hole` filled by a cloud model (see [`inpaint`]).
+pub fn cloud_inpaint(img: Image<'_>, hole: &[bool]) -> Result<Vec<[f32; 3]>, Error> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return cloud::inpaint(img, hole);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (img, hole);
         Err(Error::Off)
     }
 }

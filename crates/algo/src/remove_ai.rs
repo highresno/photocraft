@@ -37,6 +37,27 @@ pub const CONTEXT: i32 = 192;
 /// (unchanged outside the hole). Call it only on RGB pixels; a fourth channel is alpha.
 /// `None` when the model can't be used here; `Err` only when cancelled.
 pub fn ai_fill(w: usize, h: usize, ch: usize, img: &[f32], hole: &[bool], seed: u64, ctl: &Interrupt) -> Result<Option<Vec<f32>>, Cancelled> {
+    fill_with((w, h, ch), img, hole, seed, ctl, Model::Local)
+}
+
+/// fork: [`ai_fill`] with a cloud model (the Remove tool's Cloud AI; the user's own API key).
+/// `None` when it can't run or the model fails.
+pub fn cloud_fill(w: usize, h: usize, ch: usize, img: &[f32], hole: &[bool], seed: u64, ctl: &Interrupt) -> Result<Option<Vec<f32>>, Cancelled> {
+    fill_with((w, h, ch), img, hole, seed, ctl, Model::Cloud)
+}
+
+/// Whether the Remove tool's Cloud AI can run (AI on, a cloud model with a key).
+pub fn cloud_ready() -> bool {
+    ml::cloud_inpaint_ready()
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Model {
+    Local,
+    Cloud,
+}
+
+fn fill_with((w, h, ch): (usize, usize, usize), img: &[f32], hole: &[bool], seed: u64, ctl: &Interrupt, model: Model) -> Result<Option<Vec<f32>>, Cancelled> {
     let n = w.saturating_mul(h);
     if !ml::enabled() || !(ch == 3 || ch == 4) || hole.len() != n || img.len() != n.saturating_mul(ch) || n == 0 {
         return Ok(None);
@@ -55,7 +76,11 @@ pub fn ai_fill(w: usize, h: usize, ch: usize, img: &[f32], hole: &[bool], seed: 
         .collect();
     let sub_hole: Vec<bool> = (cy0..cy0 + chh).flat_map(|y| (cx0..cx0 + cw).map(move |x| hole.get(y * w + x).copied().unwrap_or(false))).collect();
     ctl.progress(0.1);
-    let Ok(mut fill) = ml::inpaint(ml::Image { w: cw, h: chh, px: &px }, &sub_hole) else { return Ok(None) };
+    let made = match model {
+        Model::Local => ml::inpaint(ml::Image { w: cw, h: chh, px: &px }, &sub_hole),
+        Model::Cloud => ml::cloud_inpaint(ml::Image { w: cw, h: chh, px: &px }, &sub_hole),
+    };
+    let Ok(mut fill) = made else { return Ok(None) };
     if fill.len() != cw * chh {
         return Ok(None);
     }
@@ -65,7 +90,8 @@ pub fn ai_fill(w: usize, h: usize, ch: usize, img: &[f32], hole: &[bool], seed: 
     correct_shift(cw, chh, &px, &sub_hole, &mut fill);
 
     // The AI result was made at 512 px: on a much larger crop add the classical fill's grain.
-    if cw.max(chh) as f32 > DETAIL_RATIO * SIDE as f32 {
+    let side = if model == Model::Cloud { 1024 } else { SIDE };
+    if cw.max(chh) as f32 > DETAIL_RATIO * side as f32 {
         let flat: Vec<f32> = px.iter().flatten().copied().collect();
         let cancel = || ctl.cancelled();
         let progress = |f: f32| ctl.progress(0.5 + 0.5 * f);

@@ -24,6 +24,8 @@ pub struct ToolOptions {
     pub hr_gen_prompt: String,
     pub hr_gen_quality: String,
     pub hr_gen_refs: Vec<u64>,
+    /// fork: Generative Fill's model: "local" (this PC) or a cloud model id ("flux-fill", "nano-banana").
+    pub hr_gen_model: String,
     pub feather: f32,
     /// linear | radial | angle | reflected | diamond
     pub gradient_style: String,
@@ -493,6 +495,7 @@ impl Default for ToolOptions {
             hr_gen_prompt: String::new(), // fork: Generative Fill
             hr_gen_quality: "fast".into(),
             hr_gen_refs: Vec::new(),
+            hr_gen_model: "local".into(),
             feather: 0.0,
             gradient_style: "linear".into(),
             gradient_reverse: false,

@@ -108,6 +108,23 @@ the same commit. Format:
   keep. If upstream changes Layer `xmp` handling, keep `hrgen:data` round-tripping.
 - Unverified (cloud can't run it): sd-cli flags for FLUX 3 Klein with `-i`/`--mask` (falls back
   to a reference-only edit if sd-cli exits with an error), output naming with `-b`, release asset names.
+- Cloud models and Generative Expand (2026-12-06, phase 2): a Model menu in the bar and
+  Properties: This PC, **FLUX Fill** (BFL `flux-pro-1.0-fill`, real mask inpainting, polled job) or
+  **Nano Banana** (Gemini `gemini-3.1-flash-image` via `generateContent`; image + mask image +
+  instruction; only the selected area is kept). Keys: "Add API key" in the bar
+  (`image.generativeCloudKey`, not journaled) saved in `<models>/../cloud-keys.json`, or
+  `BFL_API_KEY` / `GEMINI_API_KEY`; `geminiModel` overrides the Gemini model id. The layer
+  remembers its model. `image.generativeExpand {left,top,right,bottom,overlap,…}` (Image ›
+  Generative Expand…, and Expand… in the bar on a Generative layer) grows the canvas (two
+  `image.canvasSize` steps), selects the new area plus a feathered 16 px band inside the old edge
+  and runs Generative Fill there. The Remove tool's Cloud AI mode now uses the cloud model with a
+  key (FLUX Fill first) through `remove_ai::cloud_fill`; without a key it says how to add one; a
+  failing cloud call falls back to the classical fill. Files: `crates/ml/src/cloud.rs` (new; deps
+  `base64`, `image`), fork lines in `ml/src/lib.rs`, `algo/src/remove_ai.rs`,
+  `engine/src/cmd/retouch_cmds/remove.rs`, `ui-egui/src/hr_genfill_ui.rs`,
+  `state/tool_options.rs` (`hr_gen_model`), `dialogs/filter_dialog.rs` (has_dialog),
+  `menu_catalog.rs` (Image row), `tools/retouch_ui.rs` (tooltip). Unverified: the live cloud
+  APIs (no keys in the cloud session).
 
 ### AI Remove tool with LaMa (since 2026-12-06)
 - What: the Remove tool fills with LaMa (big-lama, Apache-2.0, ONNX export `Carve/LaMa-ONNX`

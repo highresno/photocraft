@@ -18,6 +18,9 @@ use crate::PhotocraftApp;
 
 const FILL: &str = "image.generativeFill";
 const VARIANT: &str = "image.generativeVariant";
+const EXPAND: &str = "image.generativeExpand";
+const CLOUD_KEY: &str = "image.generativeCloudKey";
+const LOCAL: &str = "local";
 
 fn report(app: &mut PhotocraftApp, r: Result<Value, String>) {
     if let Err(e) = r {
@@ -37,9 +40,54 @@ fn gb(bytes: u64) -> String {
     format!("{:.1} GB", bytes as f64 / 1e9)
 }
 
+/// The model menu: this PC or a cloud model with the user's own API key.
+fn model_picker(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    let mut options = vec![(LOCAL.to_string(), tl!("This PC").to_string(), tl!("FLUX 3 Image Klein on this computer: free and private").to_string())];
+    for (id, name) in photocraft_ml::CLOUD_PROVIDERS {
+        let tip = if photocraft_ml::cloud_has_key(id) { tl!("Cloud model with your API key (paid per image by the provider)") } else { tl!("Cloud model: needs your API key") };
+        options.push(((*id).to_string(), (*name).to_string(), tip.to_string()));
+    }
+    let opts: Vec<(String, &str, &str)> = options.iter().map(|(a, b, c)| (a.clone(), b.as_str(), c.as_str())).collect();
+    crate::widgets::dropdown_with_tooltips(ui, "hr-gen-model", "", &mut app.ui.tool_options.hr_gen_model, &opts, 120.0);
+}
+
+/// A cloud model without a key: a button that opens a small form to paste one.
+fn key_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, provider: &str) {
+    let r = crate::widgets::secondary_button(ui, tl!("Add API key"), 0.0)
+        .on_hover_text(tl!("Paste your API key for this cloud model. It is saved on this computer only."));
+    let field = egui::Id::unique("hr-gen-key").with(provider);
+    egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        ui.set_min_width(280.0);
+        ui.label(tl!("API key"));
+        let mut text: String = ui.ctx().data(|d| d.get_temp(field)).unwrap_or_default();
+        ui.add(egui::TextEdit::singleline(&mut text).password(true).desired_width(260.0));
+        ui.ctx().data_mut(|d| d.insert_temp(field, text.clone()));
+        let hint = match provider {
+            "flux-fill" => tl!("From your Black Forest Labs account (api.bfl.ai)."),
+            _ => tl!("From Google AI Studio (Gemini API)."),
+        };
+        ui.label(egui::RichText::new(hint).small().weak());
+        if crate::widgets::primary_button(ui, tl!("Save"), 0.0).clicked() && !text.trim().is_empty() {
+            let r = app.run(CLOUD_KEY, json!({"provider": provider, "key": text.trim()}));
+            ui.ctx().data_mut(|d| d.remove::<String>(field));
+            report(app, r);
+            ui.close();
+        }
+    });
+}
+
 /// Generate / Download / progress, depending on the model's state. Returns whether Generate was
 /// pressed.
 fn go_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, label: &str) -> bool {
+    // fork: a cloud model needs only its key.
+    let model = app.ui.tool_options.hr_gen_model.clone();
+    if model != LOCAL {
+        if photocraft_ml::cloud_has_key(&model) {
+            return crate::widgets::primary_button(ui, label, 0.0).clicked();
+        }
+        key_button(app, ui, &model);
+        return false;
+    }
     match photocraft_ml::gen_setup() {
         GenSetup::Ready => crate::widgets::primary_button(ui, label, 0.0).clicked(),
         GenSetup::Missing { bytes } => {
@@ -120,7 +168,7 @@ fn quality(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 
 fn params(app: &PhotocraftApp, layer: Option<u64>) -> Value {
     let o = &app.ui.tool_options;
-    let mut p = json!({"prompt": o.hr_gen_prompt, "quality": o.hr_gen_quality, "variants": 4, "references": o.hr_gen_refs});
+    let mut p = json!({"prompt": o.hr_gen_prompt, "quality": o.hr_gen_quality, "variants": 4, "references": o.hr_gen_refs, "model": o.hr_gen_model});
     if let Some(id) = layer {
         p["layer"] = json!(id);
     }
@@ -137,6 +185,9 @@ fn sync_prompt(app: &mut PhotocraftApp, ui: &egui::Ui, layer: u64, info: &Value)
         }
         if let Some(q) = info.get("quality").and_then(Value::as_str) {
             app.ui.tool_options.hr_gen_quality = q.to_string();
+        }
+        if let Some(m) = info.get("model").and_then(Value::as_str) {
+            app.ui.tool_options.hr_gen_model = m.to_string();
         }
         ui.ctx().data_mut(|d| d.insert_temp(key, layer));
     }
@@ -166,15 +217,20 @@ pub fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, selection: bool) -> bool 
         variant_stepper(app, ui, *id, info);
         crate::widgets::vline(ui, 20.0);
         let enter = prompt_field(app, ui, 220.0);
+        model_picker(app, ui);
         quality(app, ui);
         if go_button(app, ui, tl!("Regenerate")) || enter {
             let r = app.run(FILL, params(app, Some(*id)));
             report(app, r);
         }
+        if crate::widgets::secondary_button(ui, tl!("Expand…"), 0.0).on_hover_text(tl!("Generative Expand: grow the canvas and paint the new area")).clicked() {
+            crate::dialogs::open_command_dialog(app, EXPAND, "Generative Expand…");
+        }
         return true;
     }
     let enter = prompt_field(app, ui, 260.0);
     reference_button(app, ui);
+    model_picker(app, ui);
     quality(app, ui);
     if go_button(app, ui, tl!("Generate")) || enter {
         let r = app.run(FILL, params(app, None));
@@ -241,6 +297,10 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) -> 
         ui.label(egui::RichText::new(tl!("Kept until the app closes. Regenerate to make new ones.")).small().weak());
     }
     ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(tl!("Model")).small().weak());
+        model_picker(app, ui);
+    });
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new(tl!("Quality")).small().weak());
         quality(app, ui);

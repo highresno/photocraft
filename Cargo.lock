@@ -3604,6 +3604,7 @@ dependencies = [
  "byteorder-lite",
  "color_quant",
  "gif 0.14.2",
+ "image-webp",
  "moxcms",
  "num-traits",
  "png 0.18.1",
@@ -5955,6 +5956,8 @@ version = "0.23.1"
 name = "photocraft-ml"
 version = "0.23.1"
 dependencies = [
+ "base64 0.22.1",
+ "image",
  "ort",
  "png 0.18.1",
  "serde_json",

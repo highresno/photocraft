@@ -26,6 +26,10 @@ use crate::{EngineError, Result, Session};
 const FILL: &str = "image.generativeFill";
 const VARIANT: &str = "image.generativeVariant";
 const SETUP: &str = "image.generativeSetup";
+const EXPAND: &str = "image.generativeExpand";
+const CLOUD_KEY: &str = "image.generativeCloudKey";
+/// The model ids: this PC, or a cloud model (`photocraft_ml::CLOUD_PROVIDERS`).
+const LOCAL: &str = "local";
 const HISTORY: &str = "Generative Fill";
 
 /// Pixels the model works at: Fast and Best.
@@ -61,12 +65,14 @@ struct Meta {
     best: bool,
     crop: Rect,
     pick: usize,
+    /// fork: "local" or a cloud model id.
+    model: String,
 }
 
 impl Meta {
     fn to_json(&self) -> Value {
         json!({"v": 1, "prompt": self.prompt, "seed": self.seed, "count": self.count, "quality": if self.best { "best" } else { "fast" },
-               "crop": [self.crop.x0, self.crop.y0, self.crop.x1, self.crop.y1], "pick": self.pick})
+               "crop": [self.crop.x0, self.crop.y0, self.crop.x1, self.crop.y1], "pick": self.pick, "model": self.model})
     }
 
     fn from_json(v: &Value) -> Option<Self> {
@@ -79,6 +85,7 @@ impl Meta {
             best: v.get("quality").and_then(Value::as_str) == Some("best"),
             crop: Rect::new(x0, y0, x1, y1),
             pick: v.get("pick").and_then(Value::as_u64).map_or(0, |p| p as usize),
+            model: v.get("model").and_then(Value::as_str).filter(|m| valid_model(m)).unwrap_or(LOCAL).to_string(),
         })
     }
 }
@@ -266,6 +273,18 @@ struct Plan {
     anchor: Option<LayerId>,
 }
 
+fn valid_model(m: &str) -> bool {
+    m == LOCAL || photocraft_ml::CLOUD_PROVIDERS.iter().any(|(id, _)| *id == m)
+}
+
+fn model_param(cmd: &str, p: &Value) -> Result<Option<String>> {
+    match p.get("model") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(m)) if valid_model(m.trim()) => Ok(Some(m.trim().to_string())),
+        Some(_) => Err(bad(cmd, "`model` must be \"local\", \"flux-fill\" or \"nano-banana\"")),
+    }
+}
+
 fn seed_from(p: &Value) -> u64 {
     p.get("seed")
         .and_then(Value::as_u64)
@@ -298,6 +317,7 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
         Some(Value::Array(a)) => a.iter().map(|v| v.as_u64().map(LayerId).ok_or_else(|| bad(FILL, "`references` must be layer ids"))).collect::<Result<_>>()?,
         Some(_) => return Err(bad(FILL, "`references` must be a list of layer ids")),
     };
+    let model = model_param(FILL, p)?;
     if refs.len() > 9 {
         return Err(bad(FILL, "at most 9 reference images"));
     }
@@ -327,6 +347,7 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
             best: best.unwrap_or(old.best),
             crop,
             pick: 0,
+            model: model.unwrap_or(old.model),
         };
         return Ok(Plan { doc, crop, coverage, meta, refs, replace: Some(id), anchor: Some(id) });
     }
@@ -345,7 +366,15 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
     if !coverage.iter().any(|c| *c > 0.02) {
         return Err(bad(FILL, "the selection is empty"));
     }
-    let meta = Meta { prompt: prompt.unwrap_or_default(), seed: seed_from(p), count: count.unwrap_or(4), best: best.unwrap_or(false), crop, pick: 0 };
+    let meta = Meta {
+        prompt: prompt.unwrap_or_default(),
+        seed: seed_from(p),
+        count: count.unwrap_or(4),
+        best: best.unwrap_or(false),
+        crop,
+        pick: 0,
+        model: model.unwrap_or_else(|| LOCAL.to_string()),
+    };
     Ok(Plan { doc, crop, coverage, meta, refs, replace: None, anchor: d.active_layer })
 }
 
@@ -419,7 +448,13 @@ fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx) -> Result<Made> {
     };
     let cancel = || ctx.cancelled();
     let progress = |f: f32| ctx.progress(0.05 + 0.9 * f, "");
-    let mut imgs = photocraft_ml::generate(&req, &cancel, &progress).map_err(|e| match e {
+    // fork: a cloud model with the user's own API key, or the local model.
+    let made = if plan.meta.model == LOCAL {
+        photocraft_ml::generate(&req, &cancel, &progress)
+    } else {
+        photocraft_ml::cloud_generate(&plan.meta.model, &req, &cancel, &progress)
+    };
+    let mut imgs = made.map_err(|e| match e {
         photocraft_ml::Error::Off => EngineError::Other("Generative Fill is not available here (AI models are off)".into()),
         photocraft_ml::Error::NotReady => EngineError::Other("the Generative Fill model is not downloaded yet: download it first (about 9 GB)".into()),
         photocraft_ml::Error::Failed(why) if why == "cancelled" => EngineError::Cancelled,
@@ -537,12 +572,94 @@ fn generative_setup(_s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("download").and_then(Value::as_bool) == Some(true) {
         photocraft_ml::gen_download();
     }
-    Ok(match photocraft_ml::gen_setup() {
+    let mut v = match photocraft_ml::gen_setup() {
         photocraft_ml::GenSetup::Missing { bytes } => json!({"state": "missing", "bytes": bytes}),
         photocraft_ml::GenSetup::Downloading { done, total, file } => json!({"state": "downloading", "done": done, "total": total, "file": file}),
         photocraft_ml::GenSetup::Ready => json!({"state": "ready"}),
         photocraft_ml::GenSetup::Failed(why) => json!({"state": "failed", "error": why}),
-    })
+    };
+    v["cloud"] = cloud_models();
+    Ok(v)
+}
+
+/// fork: the cloud models and whether each has a key (never the key itself).
+fn cloud_models() -> Value {
+    Value::Array(photocraft_ml::CLOUD_PROVIDERS.iter().map(|(id, name)| json!({"id": id, "name": name, "hasKey": photocraft_ml::cloud_has_key(id)})).collect())
+}
+
+/// fork: saves or forgets a cloud model's API key (on this computer only; not journaled).
+fn generative_cloud_key(_s: &mut Session, p: &Value) -> Result<Value> {
+    let provider = p.get("provider").and_then(Value::as_str).ok_or_else(|| bad(CLOUD_KEY, "`provider` is required"))?;
+    let key = match p.get("key") {
+        None | Some(Value::Null) => "",
+        Some(Value::String(k)) => k.as_str(),
+        Some(_) => return Err(bad(CLOUD_KEY, "`key` must be a string")),
+    };
+    if provider != "geminiModel" && !photocraft_ml::CLOUD_PROVIDERS.iter().any(|(id, _)| *id == provider) {
+        return Err(bad(CLOUD_KEY, format!("unknown cloud model \"{provider}\"")));
+    }
+    photocraft_ml::cloud_set_key(provider, key).map_err(|e| bad(CLOUD_KEY, e))?;
+    Ok(json!({"provider": provider, "hasKey": photocraft_ml::cloud_has_key(provider), "cloud": cloud_models()}))
+}
+
+/// fork: Generative Expand: the canvas grows by `left`/`top`/`right`/`bottom` pixels and
+/// Generative Fill paints the new area (and a soft band just inside the old edge, so no seam
+/// shows) into a Generative layer. The canvas change is its own History step.
+fn generative_expand(s: &mut Session, p: &Value) -> Result<Value> {
+    let side = |k: &str| -> Result<u32> {
+        match p.get(k) {
+            None | Some(Value::Null) => Ok(0),
+            Some(v) => v.as_u64().filter(|n| *n <= 8192).map(|n| n as u32).ok_or_else(|| bad(EXPAND, format!("`{k}` must be 0 to 8192 pixels"))),
+        }
+    };
+    let (l, t, r, b) = (side("left")?, side("top")?, side("right")?, side("bottom")?);
+    if l + t + r + b == 0 {
+        return Err(bad(EXPAND, "give how far to expand: left, top, right and/or bottom (pixels)"));
+    }
+    let overlap = match p.get("overlap") {
+        None | Some(Value::Null) => 16,
+        Some(v) => v.as_u64().filter(|n| *n <= 256).ok_or_else(|| bad(EXPAND, "`overlap` must be 0 to 256 pixels"))? as i32,
+    };
+    // Check the fill's own params before anything changes.
+    model_param(EXPAND, p)?;
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    if d.doc.pixel_format().mode != ColorMode::Rgb {
+        return Err(bad(EXPAND, "Generative Expand needs an RGB document (Image › Mode › RGB Color)"));
+    }
+    let old = d.doc.bounds();
+    let (nw, nh) = (u64::from(old.width()) + u64::from(l + r), u64::from(old.height()) + u64::from(t + b));
+    if nw > 30_000 || nh > 30_000 {
+        return Err(bad(EXPAND, "the expanded canvas would be too large"));
+    }
+    if r + b > 0 {
+        s.execute("image.canvasSize", json!({"width": r, "height": b, "relative": true, "anchor": "topLeft", "extensionColor": "transparent"}))?;
+    }
+    if l + t > 0 {
+        s.execute("image.canvasSize", json!({"width": l, "height": t, "relative": true, "anchor": "bottomRight", "extensionColor": "transparent"}))?;
+    }
+    let canvas = s.active().ok_or(EngineError::NoDocument)?.doc.bounds();
+    // The old image now starts at (l, t). Keep a band `overlap` wide inside its new edges only.
+    let inset = |grew: u32| if grew > 0 { overlap } else { 0 };
+    let keep = Rect::new(
+        i32::try_from(l).unwrap_or(0) + inset(l),
+        i32::try_from(t).unwrap_or(0) + inset(t),
+        i32::try_from(l).unwrap_or(0) + i32::try_from(old.width()).unwrap_or(0) - inset(r),
+        i32::try_from(t).unwrap_or(0) + i32::try_from(old.height()).unwrap_or(0) - inset(b),
+    );
+    s.execute("select.rect", json!({"x": canvas.x0, "y": canvas.y0, "width": canvas.width(), "height": canvas.height()}))?;
+    if keep.width() > 0 && keep.height() > 0 {
+        let feather = (overlap / 2).max(0);
+        s.execute("select.rect", json!({"x": keep.x0, "y": keep.y0, "width": keep.width(), "height": keep.height(), "mode": "subtract", "feather": feather}))?;
+    }
+    let mut fill = p.clone();
+    if let Some(o) = fill.as_object_mut() {
+        for k in ["left", "top", "right", "bottom", "overlap"] {
+            o.remove(k);
+        }
+    }
+    let mut out = generative_fill(s, &fill)?;
+    out["canvas"] = json!([canvas.width(), canvas.height()]);
+    Ok(out)
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -552,7 +669,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Generative Fill…",
             menu: &[],
             shortcut: None,
-            params: r#"{"prompt":string="" (empty = remove what is selected),"variants":1..8=4,"quality":"fast"|"best"="fast","seed":int?,"references":[layerId]? (up to 9 layers whose look guides the result),"layer":layerId? (regenerate that Generative layer; prompt, quality and variants default to its own, a new seed unless "seed" is given)} → {layer,variants,seed,damage} (a background job; needs the model: image.generativeSetup)"#,
+            params: r#"{"prompt":string="" (empty = remove what is selected),"variants":1..8=4,"quality":"fast"|"best"="fast","model":"local"|"flux-fill"|"nano-banana"="local" (fork: cloud models need an API key, image.generativeCloudKey),"seed":int?,"references":[layerId]? (up to 9 layers whose look guides the result),"layer":layerId? (regenerate that Generative layer; prompt, quality and variants default to its own, a new seed unless "seed" is given)} → {layer,variants,seed,damage} (a background job; needs the model: image.generativeSetup)"#,
             enabled: has_doc,
             run: generative_fill,
             journal: true,
@@ -566,6 +683,26 @@ pub fn specs() -> Vec<CommandSpec> {
             enabled: has_doc,
             run: generative_variant,
             journal: true,
+        },
+        CommandSpec {
+            id: EXPAND,
+            label: "Generative Expand…",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"left":0..8192=0,"top":0..8192=0,"right":0..8192=0,"bottom":0..8192=256 (pixels to add on each side),"prompt":string="" (empty = continue the picture),"variants":1..8=4,"quality":"fast"|"best"="fast","model":"local"|"flux-fill"|"nano-banana"="local","overlap":0..256=16 (a soft band inside the old edge that is repainted too, so no seam shows)} → {layer,variants,seed,damage,canvas} (the canvas grows, then a Generative Fill job)"#,
+            enabled: has_doc,
+            run: generative_expand,
+            journal: true,
+        },
+        CommandSpec {
+            id: CLOUD_KEY,
+            label: "Cloud Model API Key",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"provider":"flux-fill"|"nano-banana"|"geminiModel" (the Gemini image model id to use),"key":string (empty forgets it)} → {provider,hasKey,cloud} (saved on this computer only)"#,
+            enabled: |_| Ok(()),
+            run: generative_cloud_key,
+            journal: false,
         },
         CommandSpec {
             id: SETUP,
@@ -586,7 +723,15 @@ mod tests {
 
     #[test]
     fn meta_survives_the_xmp_packet() {
-        let m = Meta { prompt: "a \"red\" <bike> & a\nlamp".into(), seed: 42, count: 4, best: true, crop: Rect::new(1, 2, 300, 400), pick: 2 };
+        let m = Meta {
+            prompt: "a \"red\" <bike> & a\nlamp".into(),
+            seed: 42,
+            count: 4,
+            best: true,
+            crop: Rect::new(1, 2, 300, 400),
+            pick: 2,
+            model: "flux-fill".into(),
+        };
         let mut l = Layer::raster("g", PixelFormat::RGBA8);
         l.xmp = Some(Arc::from(meta_xmp(&m)));
         assert_eq!(meta_of(&l), Some(m));
@@ -642,5 +787,26 @@ mod tests {
         assert!(s.execute(VARIANT, json!({"index": 0})).is_err(), "not a Generative layer");
         assert!(s.execute(VARIANT, json!({})).is_err());
         assert!(s.execute(SETUP, json!({})).is_ok());
+        assert!(s.execute(FILL, json!({"model": "dall-e"})).is_err());
+        assert!(s.execute(CLOUD_KEY, json!({"provider": "nope", "key": "x"})).is_err());
+        assert!(s.execute(CLOUD_KEY, json!({})).is_err());
+    }
+
+    #[test]
+    fn expand_grows_the_canvas_and_selects_the_new_area() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 100, "height": 80, "background": "white"})).unwrap();
+        assert!(s.execute(EXPAND, json!({})).is_err(), "nothing to expand");
+        assert!(s.execute(EXPAND, json!({"left": -5})).is_err());
+        assert!(s.execute(EXPAND, json!({"right": 99999})).is_err());
+        // Tests never switch the AI models on: the fill fails, but the canvas and selection are set.
+        let _ = s.execute(EXPAND, json!({"left": 20, "bottom": 30, "prompt": "sky"}));
+        let d = s.active().unwrap();
+        assert_eq!((d.doc.bounds().width(), d.doc.bounds().height()), (120, 110));
+        let sel = d.doc.selection.as_ref().expect("the new area is selected");
+        let at = |x: i32, y: i32| sel.read_region(Rect::new(x, y, x + 1, y + 1)).first().copied().unwrap_or(0.0);
+        assert!(at(5, 40) > 0.9, "new left strip");
+        assert!(at(60, 100) > 0.9, "new bottom strip");
+        assert!(at(70, 30) < 0.1, "the old middle stays");
     }
 }
