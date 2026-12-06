@@ -74,6 +74,7 @@ the same commit. Format:
 - Ported:
   - #9060 (David Huu Pham): CMYK values typed in the Color panel stay as typed. Upstream title: "fix(engine): protect both target colour pairs from CMYK eviction".
   - #9214 (DuBearte): Color Lookup no longer adds grain to 16- and 32-bit images. Upstream title: "fix(compose, gpu): Color Lookup dithers only 8-bit documents (#9115)".
+  - #9873 (NetterSilver): Progress bars no longer get stuck at 0%. Upstream title: "Fix job progress getting stuck at 0% after a -0.0 report".
 <!-- community-fixes-end -->
 
 ### Finder Layers panel (since 2026-12-05)
