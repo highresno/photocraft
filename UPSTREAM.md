@@ -85,6 +85,7 @@ the same commit. Format:
   - #10650 (Martinus): Placed JPEGs with broken headers are refused instead of read wrongly. Upstream title: "fix(io): reject incomplete JPEG frame component records".
   - #11139 (Dylan M. Taylor): The Camera Raw window fits short screens. Upstream title: "Updates: take craft-update from craft-libs main at 6e03f65bf".
   - #11610 (Dylan M. Taylor): Select All then Copy gives File > New the right clipboard size. Upstream title: "deps: bump tar, zip, roxmltree, rustls-webpki and symphonia to their latest versions (#15209)".
+  - #11625 (FredApps): Replace Contents fits new contents into the Smart Object's frame. Upstream title: "Cover Move selection and transform clicks before the UI split (#15970)".
 <!-- community-fixes-end -->
 
 ### Finder Layers panel (since 2026-12-05)
