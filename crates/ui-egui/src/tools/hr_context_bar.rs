@@ -83,7 +83,7 @@ const fn off(a: Action) -> Action {
     Action { on: false, ..a }
 }
 
-const MODIFY: &[(&str, &str)] = &[
+pub(crate) const MODIFY: &[(&str, &str)] = &[
     ("Feather…", "select.modify.feather"),
     ("Expand…", "select.modify.expand"),
     ("Contract…", "select.modify.contract"),
@@ -128,18 +128,10 @@ const DISTRIBUTE: &[(&str, &str)] = &[
 /// The Direct Selection tool's command, for Edit Anchors.
 const EDIT_ANCHORS: &str = "tools.select.directSelection";
 
-const SELECTION: &[Action] = &[
-    btn("fill", "Fill", "paint-bucket", "edit.fill"),
-    btn("contentAware", "Content-Aware Fill", "wand-sparkles", "edit.contentAwareFill"),
-    drop("modify", "Modify", "sliders-horizontal", MODIFY),
-    ico("invert", "Invert Selection", "arrow-left-right", "select.inverse"),
-    btn("mask", "Mask", "layer-mask", "layer.layerMask.revealSelection"),
-    ico("viaCopy", "Layer via Copy", "copy", "layer.new.layerViaCopy"),
-    btn("selectAndMask", "Select and Mask", "lasso-select", "select.selectAndMask"),
-    ico("deselect", "Deselect", "x", "select.deselect"),
-    off(ico("viaCut", "Layer via Cut", "scissors", "layer.new.layerViaCut")),
-    off(ico("stroke", "Stroke…", "circle-dashed", "edit.stroke")),
-];
+// fork: with a selection the bar holds only Generative Fill's prompt (its lead) and Deselect;
+// Fill, Content-Aware Fill, Modify, Invert, Mask, Layer via Copy and the AI settings sit in the
+// selection tools' options at the top (`hr_selection_options`, UPSTREAM.md › Slim selection bar).
+const SELECTION: &[Action] = &[ico("deselect", "Deselect", "x", "select.deselect")];
 const MASK: &[Action] = &[
     ico("invert", "Invert Mask", "arrow-left-right", "image.adjustments.invert"),
     btn("selectAndMask", "Select and Mask", "lasso-select", "select.selectAndMask"),

@@ -1158,6 +1158,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
                 let r = app.run("select.subject", json!({}));
                 report_smart_result(app, r, tl!("No subject found — try Object Selection or the Lasso"));
             }
+            crate::panels::select_and_mask_button(app, ui); // fork: UPSTREAM.md › Slim selection bar
         }
         Tool::ObjectSelection => {
             crate::widgets::checkbox(ui, &mut o.object_finder, tl!("Object Finder"));
@@ -1167,6 +1168,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
                 let r = app.run("select.subject", json!({}));
                 report_smart_result(app, r, tl!("No subject found — try a rectangle around the object"));
             }
+            crate::panels::select_and_mask_button(app, ui); // fork: UPSTREAM.md › Slim selection bar
         }
         Tool::RedEye => {
             opt(ui, tl!("Pupil Size"));

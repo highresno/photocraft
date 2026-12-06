@@ -64,6 +64,7 @@ pub(super) mod panel_docking;
 mod panel_state;
 pub mod preset_panels;
 mod properties;
+pub(crate) use properties::select_and_mask_button; // fork: UPSTREAM.md › Slim selection bar
 pub mod props_layout;
 pub mod smart_ui;
 mod status_bar;

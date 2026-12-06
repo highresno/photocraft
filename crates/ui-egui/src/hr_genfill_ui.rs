@@ -41,7 +41,7 @@ fn gb(bytes: u64) -> String {
 }
 
 /// The model menu: this PC or a cloud model with the user's own API key.
-fn model_picker(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+pub(crate) fn model_picker(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let mut options = vec![(LOCAL.to_string(), tl!("This PC").to_string(), tl!("FLUX 3 Image Klein on this computer: free and private").to_string())];
     for (id, name) in photocraft_ml::CLOUD_PROVIDERS {
         let tip = if photocraft_ml::cloud_has_key(id) { tl!("Cloud model with your API key (paid per image by the provider)") } else { tl!("Cloud model: needs your API key") };
@@ -119,7 +119,7 @@ fn go_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, label: &str) -> bool {
 }
 
 /// The Reference button and its list of layers to guide the result.
-fn reference_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+pub(crate) fn reference_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let count = app.ui.tool_options.hr_gen_refs.len();
     let label = if count == 0 { tl!("Reference").to_string() } else { format!("{} ({count})", tl!("Reference")) };
     let t = crate::theme::Tokens::get(ui.ctx());
@@ -152,7 +152,7 @@ fn reference_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     app.ui.tool_options.hr_gen_refs.retain(|id| layers.iter().any(|(l, _)| l == id));
 }
 
-fn quality(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+pub(crate) fn quality(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     crate::widgets::dropdown_with_tooltips(
         ui,
         "hr-gen-quality",
@@ -210,9 +210,9 @@ pub fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, selection: bool) -> bool 
     if !selection && generative.is_none() {
         return false;
     }
-    let t = crate::theme::Tokens::get(ui.ctx());
-    ui.add(crate::icons::image("sparkles", 16.0, t.accent));
     if let Some((id, info)) = generative.as_ref().filter(|_| !selection) {
+        let t = crate::theme::Tokens::get(ui.ctx());
+        ui.add(crate::icons::image("sparkles", 16.0, t.accent));
         sync_prompt(app, ui, *id, info);
         variant_stepper(app, ui, *id, info);
         crate::widgets::vline(ui, 20.0);
@@ -228,15 +228,38 @@ pub fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, selection: bool) -> bool 
         }
         return true;
     }
-    let enter = prompt_field(app, ui, 260.0);
-    reference_button(app, ui);
-    model_picker(app, ui);
-    quality(app, ui);
-    if go_button(app, ui, tl!("Generate")) || enter {
-        let r = app.run(FILL, params(app, None));
-        report(app, r);
+    // fork: with a selection the bar keeps only the prompt; Reference, model, quality and the
+    // model's setup sit in the selection tools' options (`hr_selection_options`). The sparkle (before
+    // the field) and Enter generate.
+    let go = crate::icons::button_with_icon_size_tip(ui, "sparkles", crate::widgets::task_bar::BUTTON, 16.0, false, tl!("Generate (Enter)"), true).clicked();
+    let enter = prompt_field(app, ui, 320.0);
+    if go || enter {
+        if ready(app) {
+            let r = app.run(FILL, params(app, None));
+            report(app, r);
+        } else {
+            app.ui.status = tl!("Set up the Generative Fill model first: its button is in the tool options at the top").to_string();
+            app.ui.status_error = true;
+        }
     }
     true
+}
+
+/// Whether Generate can run now with the chosen model (downloaded, or a cloud key saved).
+fn ready(app: &PhotocraftApp) -> bool {
+    let model = &app.ui.tool_options.hr_gen_model;
+    if model != LOCAL {
+        return photocraft_ml::cloud_has_key(model);
+    }
+    matches!(photocraft_ml::gen_setup(), GenSetup::Ready)
+}
+
+/// fork: the model's setup in the selection tools' options: Add API key, Download model, its
+/// progress or Retry; nothing once Generate can run (the task bar's sparkle generates).
+pub(crate) fn setup_controls(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    if !ready(app) {
+        let _ = go_button(app, ui, tl!("Generate"));
+    }
 }
 
 /// ‹ n / N › over a Generative layer's variants.

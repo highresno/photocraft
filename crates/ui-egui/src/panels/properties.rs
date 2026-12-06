@@ -282,12 +282,13 @@ pub(super) fn adjustments_grid(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 
 /// The options bar's Select and Mask… button: greyed out, as the menu item is, until there is a
 /// selection (or a layer mask) to refine (#7520).
-pub(super) fn select_and_mask_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+pub(crate) fn select_and_mask_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let enabled = crate::menus::is_enabled(app, "select.selectAndMask");
     let clicked = ui.add_enabled_ui(enabled, |ui| widgets::secondary_button(ui, tl!("Select and Mask…"), 0.0).clicked()).inner;
     if clicked {
         let _ = crate::menus::invoke(app, ui.ctx(), "select.selectAndMask", json!({}));
     }
+    crate::hr_selection_options::draw(app, ui); // fork: UPSTREAM.md › Slim selection bar
 }
 
 /// New / add / subtract / intersect selection buttons (shared by selection tools, and the Patch

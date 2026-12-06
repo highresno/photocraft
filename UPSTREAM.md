@@ -131,6 +131,21 @@ the same commit. Format:
   - #6167 (Harrison O'Connor-Hoover): Olympus raw files with compact packing now open. Upstream title: "raw: update ORF compatibility and provenance notes".
 <!-- camera-raw-fixes-end -->
 
+### Slim selection bar (since 2026-12-06)
+- What: with a selection, the floating task bar holds only Generative Fill's prompt (a sparkle
+  button before it generates, as does Enter) and Deselect. Fill, Content-Aware Fill, Modify ▾,
+  Invert, Mask, Layer via Copy (icon buttons) and Generative Fill's Reference, model, Fast/Best
+  and the model's setup (Add API key / Download / progress) moved into the selection tools'
+  options at the top, after Select and Mask…, shown only while something is selected. Quick
+  Selection and Object Selection got the Select and Mask… button too, so the group appears there.
+- Why: Magnus (2026-12-06) found the floating bar far too wide; only the prompt belongs there.
+- Files: `crates/ui-egui/src/hr_selection_options.rs` (new), `tools/hr_context_bar.rs` (SELECTION
+  list, MODIFY made pub(crate)), `hr_genfill_ui.rs` (bar() with a selection, `setup_controls`,
+  helpers pub(crate)), `panels/properties.rs` (`select_and_mask_button` calls the group),
+  `panels.rs` (re-export), `tools/retouch_ui.rs` (Quick/Object Selection), `lib.rs` (mod).
+- On sync: if upstream changes the selection tools' options or `select_and_mask_button`, keep
+  the one `hr_selection_options::draw` call after the button.
+
 ### Generative Fill (since 2026-12-06)
 - What: with a selection, the contextual task bar has a prompt field, Reference (layers that guide
   the look), Fast/Best and Generate. FLUX 3 Image Klein runs locally through stable-diffusion.cpp
