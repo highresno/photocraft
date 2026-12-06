@@ -79,11 +79,15 @@ fn color_value(fields: &Map<String, Value>, effect: &str, field: &str, stop: Opt
 /// The value the picker's colour becomes for the target: the colour itself, or the effect's
 /// `stops` with stop `i` recoloured.
 fn picked_value(fields: &Map<String, Value>, t: &Target, color: &str) -> Result<Value, String> {
-    let Some(i) = t.stop else { return Ok(json!(color)) };
-    let e = effects_of(fields).iter().find(|e| e.get("id").and_then(Value::as_str) == Some(t.effect.as_str())).ok_or("Layer Style effect no longer exists")?;
+    picked_value_for(fields, &t.effect, &t.field, t.stop, color)
+}
+
+fn picked_value_for(fields: &Map<String, Value>, effect: &str, field: &str, stop: Option<usize>, color: &str) -> Result<Value, String> {
+    let Some(i) = stop else { return Ok(json!(color)) };
+    let e = effects_of(fields).iter().find(|e| e.get("id").and_then(Value::as_str) == Some(effect)).ok_or("Layer Style effect no longer exists")?;
     let kind = e.get("kind").and_then(Value::as_str).ok_or("invalid effect kind")?;
     let base = defaults(kind);
-    let current = e.get("params").and_then(|p| p.get(&t.field)).or_else(|| base.get(&t.field));
+    let current = e.get("params").and_then(|p| p.get(field)).or_else(|| base.get(field));
     let mut stops = super::gradient_field::stops_of(current).ok_or("invalid effect gradient")?;
     let [r, g, b] = color_picker_ui::parse_hex(color).ok_or("invalid picker color")?;
     stops.get_mut(i).ok_or("no such gradient stop")?.1 = photocraft_color::Color::rgb(r, g, b);
@@ -137,6 +141,34 @@ pub(crate) fn take_request(app: &mut PhotocraftApp, parent: u64) -> Result<(), S
         };
         open(app, parent, effect, field, stop)?;
     }
+    Ok(())
+}
+
+/// fork: an effect colour asked for outside the Layer Style dialog (the Properties panel's effect
+/// page, UPSTREAM.md › Live Effects): what to open the picker on.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PanelColor {
+    pub effect: String,
+    pub field: String,
+    pub stop: Option<usize>,
+    pub original: [f32; 3],
+}
+
+/// fork: take a swatch click's request from panel `fields`, with the colour it shows now.
+pub(crate) fn take_panel_request(fields: &mut Map<String, Value>) -> Option<PanelColor> {
+    let r = fields.remove(REQUEST)?;
+    let effect = r.get("effect").and_then(Value::as_str)?.to_string();
+    let field = r.get("field").and_then(Value::as_str)?.to_string();
+    let stop = r.get("stop").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok());
+    let ColorField { color, .. } = color_value(fields, &effect, &field, stop).ok()?;
+    let original = color_picker_ui::parse_hex(&color)?;
+    Some(PanelColor { effect, field, stop, original })
+}
+
+/// fork: set the colour a [`PanelColor`] request is for in panel `fields`.
+pub(crate) fn set_panel_color(fields: &mut Map<String, Value>, req: &PanelColor, rgb: [f32; 3]) -> Result<(), String> {
+    let value = picked_value_for(fields, &req.effect, &req.field, req.stop, &color_picker_ui::hex(rgb))?;
+    set_param(fields, &req.effect, &req.field, value);
     Ok(())
 }
 

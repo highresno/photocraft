@@ -274,6 +274,10 @@ the same commit. Format:
   - Lock Transparency: a pixel layer's live filters keep its alpha, stage by stage
     (`smart_cmds/rendering.rs` `lock_alpha`); the lock is part of `masks_fingerprint`, so
     toggling it re-renders. Layer effects in the stack still draw outside, as in Photoshop.
+  - An effect's colour swatch or gradient stop in Properties (and the effect overlay) opens the
+    compact Color Picker through the swatch-widget route (`layer_style.rs` `panel_color`,
+    `layer_style/color_picker.rs` `take_panel_request`/`set_panel_color`); before, only the
+    dialog took the request, so nothing opened.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

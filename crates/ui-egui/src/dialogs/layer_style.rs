@@ -1157,7 +1157,39 @@ pub(crate) fn properties_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mu
     COMPACT.with(|c| c.set(true));
     page(app, ui, f, selected, invalid.as_deref(), &mut style_click);
     COMPACT.with(|c| c.set(false));
+    panel_color(ui.ctx(), f, selected);
     contour::editor(app, ui, f);
+}
+
+/// fork: an effect's colour swatch (or gradient stop) on a page outside the Layer Style dialog
+/// opens the compact Color Picker through the swatch-widget route; its colour previews on the
+/// page while it is open, and Cancel puts the old one back (UPSTREAM.md › Live Effects).
+fn panel_color(ctx: &egui::Context, f: &mut Map<String, Value>, selected: &str) {
+    use crate::color_picker_ui::{self as picker, WidgetEvent};
+    let wid = egui::Id::unique("hr-fx-panel-color");
+    if let Some(req) = color_picker::take_panel_request(f) {
+        picker::request_for_widget(ctx, wid, tl!("Color Picker (Effect Color)"), req.original);
+        ctx.data_mut(|d| d.insert_temp(wid, (selected.to_string(), req)));
+    }
+    let Some((sel, req)) = ctx.data(|d| d.get_temp::<(String, color_picker::PanelColor)>(wid)) else { return };
+    if sel != selected {
+        return;
+    }
+    let done = picker::take_widget_color(ctx, wid);
+    let shown = match picker::take_widget_event(ctx, wid) {
+        Some(WidgetEvent::Preview(rgb)) => Some(rgb),
+        Some(WidgetEvent::Restore) => {
+            ctx.data_mut(|d| d.remove::<(String, color_picker::PanelColor)>(wid));
+            Some(req.original)
+        }
+        None => None,
+    };
+    if done.is_some() {
+        ctx.data_mut(|d| d.remove::<(String, color_picker::PanelColor)>(wid));
+    }
+    if let Some(rgb) = done.or(shown) {
+        let _ = color_picker::set_panel_color(f, &req, rgb);
+    }
 }
 
 /// fork: apply the fields at once, every command coalesced under `key` into one History step
