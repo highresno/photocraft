@@ -84,6 +84,7 @@ the same commit. Format:
   - #10634 (geneing): Auto-Align no longer bends layers that were already lined up. Upstream title: "fix(align): stop bending aligned brackets".
   - #10650 (Martinus): Placed JPEGs with broken headers are refused instead of read wrongly. Upstream title: "fix(io): reject incomplete JPEG frame component records".
   - #11139 (Dylan M. Taylor): The Camera Raw window fits short screens. Upstream title: "Updates: take craft-update from craft-libs main at 6e03f65bf".
+  - #11610 (Dylan M. Taylor): Select All then Copy gives File > New the right clipboard size. Upstream title: "deps: bump tar, zip, roxmltree, rustls-webpki and symphonia to their latest versions (#15209)".
 <!-- community-fixes-end -->
 
 ### Finder Layers panel (since 2026-12-05)
