@@ -18,6 +18,8 @@ pub struct ToolOptions {
     /// Remove tool: each stroke is filled when released (Photoshop's default). Off, the strokes
     /// collect as a tint on the canvas and ↩ applies them together (Esc drops them).
     pub remove_after_each_stroke: bool,
+    /// fork: Remove tool fill: "local" (AI model on this PC), "cloud" or "native" (patch fill).
+    pub remove_mode: String,
     pub feather: f32,
     /// linear | radial | angle | reflected | diamond
     pub gradient_style: String,
@@ -483,6 +485,7 @@ impl Default for ToolOptions {
             object_finder: true,
             remove_new_layer: false,
             remove_after_each_stroke: true,
+            remove_mode: "local".into(), // fork
             feather: 0.0,
             gradient_style: "linear".into(),
             gradient_reverse: false,

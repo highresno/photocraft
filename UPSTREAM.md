@@ -90,14 +90,18 @@ the same commit. Format:
   model at 512 × 512; the colour drift is corrected on a ring outside the hole; on crops much
   larger than 512 px the classical fill's fine grain is added to the soft AI result. Otherwise
   (model off/missing, CMYK/Lab/Gray, transparency around the hole, model error) the classical
-  patch fill runs as before. Param `"ai": false` forces the classical fill. With the model ready
-  the sampling window has at least 192 px of context.
+  patch fill runs as before. Options bar **Mode: Local AI / Cloud AI / Native** (state
+  `remove_mode`, param `"mode"`; old `"ai": false` = native); Cloud gives a clear "not set up yet"
+  error until a cloud model is connected; with Local chosen and the model not downloaded, a note
+  says Native is used. With the model ready the sampling window has at least 192 px of context.
 - Why: Magnus wants a local Generative Fill; phase 1 is an AI Remove that continues structure the
   patch fill can't (lines, edges, things behind people). Decided 2026-12-06: local first, cloud
   models only as a later option.
 - Files: `crates/ml` (`inpaint`, `inpaint_ready`, `prep::resize_*`, third download slot),
   `crates/algo/src/remove_ai.rs` (new), `// fork:` lines in `crates/algo/src/lib.rs`,
-  `crates/engine/src/cmd/retouch_cmds/remove.rs` and the params doc in `retouch_cmds.rs`.
+  `crates/engine/src/cmd/retouch_cmds/remove.rs` and the params doc in `retouch_cmds.rs`;
+  `// fork:` lines in `ui-egui/src/tools/retouch_ui.rs` (Mode dropdown), `state/tool_options.rs`
+  (`remove_mode`), `tools/tool_reset.rs`.
 - On sync: if upstream changes `remove.rs`'s `run_remove`/`plan`, keep the AI call in front of
   `remove_with` and the wider window when `remove_ai::ready()`.
 

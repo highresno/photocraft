@@ -304,7 +304,7 @@ pub(crate) fn finish_stroke_with(app: &mut PhotocraftApp, tool: Tool, points: &[
 
 /// `paint.remove` params from the options bar (without the strokes).
 fn remove_params(o: &crate::state::ToolOptions, composite: bool) -> Value {
-    json!({"sampleAllLayers": o.sample_all.remove, "newLayer": o.remove_new_layer && composite})
+    json!({"sampleAllLayers": o.sample_all.remove, "newLayer": o.remove_new_layer && composite, "mode": o.remove_mode}) // fork: mode
 }
 
 /// The selection a queued Remove stroke was drawn against. A later selection must not
@@ -914,6 +914,23 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
         Tool::Remove => {
             // Photoshop's options bar: Sample All Layers, Create a new layer, Remove after each
             // stroke; with strokes waiting, ✓ applies them and ⊘ drops them.
+            // fork: which fill: Local AI (LaMa on this PC), Cloud AI or Native (the patch fill).
+            crate::widgets::dropdown_with_tooltips(
+                ui,
+                "hr-remove-mode",
+                tl!("Mode:"),
+                &mut o.remove_mode,
+                &[
+                    ("local".to_string(), tl!("Local AI"), tl!("An AI model on this computer. Rebuilds lines, edges and what was behind the object.")),
+                    ("cloud".to_string(), tl!("Cloud AI"), tl!("A cloud AI model. Not set up yet.")),
+                    ("native".to_string(), tl!("Native"), tl!("The classic fill: copies texture from around the stroke. No AI.")),
+                ],
+                110.0,
+            );
+            if o.remove_mode == "local" && !photocraft_algo::remove_ai::ready() {
+                ui.label(egui::RichText::new(tl!("AI model not ready: using Native")).small().weak());
+            }
+            crate::widgets::vline(ui, 22.0);
             crate::widgets::checkbox(ui, &mut o.sample_all.remove, tl!("Sample All Layers"));
             ui.add_enabled_ui(composite, |ui| crate::widgets::checkbox(ui, &mut o.remove_new_layer, tl!("Create a new layer")));
             crate::widgets::checkbox(ui, &mut o.remove_after_each_stroke, tl!("Remove after each stroke"));

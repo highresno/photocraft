@@ -60,8 +60,28 @@ struct Plan {
     all_layers: bool,
     /// The fill goes to a new layer above the target instead of into it.
     new_layer: bool,
-    /// fork: try the local AI model (LaMa) before the classical fill.
-    ai: bool,
+    /// fork: which fill: the local AI model (LaMa), a cloud model, or the classical patch fill.
+    mode: Mode,
+}
+
+/// fork: the Remove tool's fill method (options bar: Local AI / Cloud AI / Native).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mode {
+    Local,
+    Cloud,
+    Native,
+}
+
+/// fork: `"mode"` (`"local"` default, `"cloud"`, `"native"`); the older `"ai": false` means native.
+fn parse_mode(p: &Value) -> Result<Mode> {
+    match p.get("mode").and_then(Value::as_str) {
+        Some("local") => Ok(Mode::Local),
+        Some("cloud") => Ok(Mode::Cloud),
+        Some("native") => Ok(Mode::Native),
+        Some(other) => Err(bad(CMD, format!("`mode` must be local, cloud or native, not {other:?}"))),
+        None if p.get("mode").is_some() => Err(bad(CMD, "`mode` must be a string: local, cloud or native")),
+        None => Ok(if flag(p, "ai", true) { Mode::Local } else { Mode::Native }),
+    }
 }
 
 /// The stroke's bounding box (points ± the brush radius), before any coverage is rendered.
@@ -131,15 +151,19 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
     if area.is_empty() {
         return Err(bad(CMD, "the stroke is outside the canvas"));
     }
-    let ai = flag(p, "ai", true); // fork
+    let mode = parse_mode(p)?; // fork
+    // fork: cloud models are not connected yet; say so instead of quietly using another fill.
+    if mode == Mode::Cloud {
+        return Err(bad(CMD, "Cloud AI isn't set up yet. Choose Local AI or Native in the options bar"));
+    }
     // fork: the AI fill understands more of the scene with more around the hole.
-    let margin = if ai && photocraft_algo::remove_ai::ready() { sampling_margin(area).max(photocraft_algo::remove_ai::CONTEXT) } else { sampling_margin(area) };
+    let margin = if mode == Mode::Local && photocraft_algo::remove_ai::ready() { sampling_margin(area).max(photocraft_algo::remove_ai::CONTEXT) } else { sampling_margin(area) };
     let window = area.inflate(margin.min(MAX_MARGIN)).intersect(&canvas);
     let close_loops = flag(p, "closeLoops", true);
     let all_layers = flag(p, "sampleAllLayers", false) && targets_pixels(p);
     // A mask or channel has no "above": the fill goes where the stroke went.
     let new_layer = flag(p, "newLayer", false) && targets_pixels(p);
-    Ok(Plan { id, strokes, window, close_loops, all_layers, new_layer, ai })
+    Ok(Plan { id, strokes, window, close_loops, all_layers, new_layer, mode })
 }
 
 /// The hole over the plan's window: the strokes' footprints, their enclosed areas and a margin,
@@ -197,7 +221,7 @@ fn run_remove(doc: &mut Document, plan: &Plan, p: &Value, ctx: &crate::jobs::Job
     }
     let (w, h) = (win.width() as usize, win.height() as usize);
     // fork: LaMa (local AI) first on RGB pixels, the classical fill when it's off or can't help.
-    let rgb = plan.ai && matches!(fmt.mode, photocraft_color::ColorMode::Rgb | photocraft_color::ColorMode::Indexed) && (img.ch == 3 || (img.ch == 4 && fmt.alpha));
+    let rgb = plan.mode == Mode::Local && matches!(fmt.mode, photocraft_color::ColorMode::Rgb | photocraft_color::ColorMode::Indexed) && (img.ch == 3 || (img.ch == 4 && fmt.alpha));
     let mut data = ctx
         .stage(0.0, 1.0, label, |ctl| match if rgb { photocraft_algo::remove_ai::ai_fill(w, h, img.ch, &img.data, &hole, SEED, ctl)? } else { None } {
             Some(out) => Ok(out),
@@ -286,3 +310,19 @@ pub(super) fn remove(s: &mut Session, p: &Value) -> Result<Value> {
 #[cfg(test)]
 #[path = "remove_new_layer_name_tests.rs"]
 mod remove_new_layer_name_tests;
+
+// fork: the Remove tool's mode parameter.
+#[cfg(test)]
+mod hr_mode_tests {
+    use super::*;
+
+    #[test]
+    fn mode_defaults_to_local_and_rejects_nonsense() {
+        assert_eq!(parse_mode(&json!({})).unwrap(), Mode::Local);
+        assert_eq!(parse_mode(&json!({"ai": false})).unwrap(), Mode::Native);
+        assert_eq!(parse_mode(&json!({"mode": "cloud"})).unwrap(), Mode::Cloud);
+        assert_eq!(parse_mode(&json!({"mode": "native", "ai": true})).unwrap(), Mode::Native);
+        assert!(parse_mode(&json!({"mode": "magic"})).is_err());
+        assert!(parse_mode(&json!({"mode": 3})).is_err());
+    }
+}
