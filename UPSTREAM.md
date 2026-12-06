@@ -2198,19 +2198,18 @@ the same commit. Format:
   apart, Alt straight), Vector Eraser (round brush that erases area from shapes and parts of
   stroked paths), Rotate, Reflect, Scale and Shear (click sets the reference point, drag
   transforms with outline preview, Shift snaps/uniform, Alt copies; options bar has exact values
-  with Apply / Copy). In Vector mode only Illustrator letters that don't clash with
-  Photoshop pick tools: V A P T (same kind of tool) and N \ + - (free in Photoshop). Since
-  2026-12-06 evening R O S M L C and Shift+C/E/O keep their Photoshop meaning in both modes
-  (Magnus: different keys per mode is confusing).
+  with Apply / Copy). Tool keys are the same in Pixel and Vector mode (Photoshop's); Vector mode
+  had Illustrator's letters for a day; first the clashing ones, then all were removed on
+  2026-12-06 (Magnus: no different keys per mode; he will review all shortcuts later).
 - Why: Magnus's improvement phase 4: vector tools must work like Illustrator (15 years of muscle
   memory).
 - Files: engine `crates/engine/src/cmd/hr_vector_tools_cmds.rs` (+ `hr_vector_tools_tests.rs`;
   `vector.pencil`, `vector.smoothAlong`, `vector.knife`, `vector.erase`, `vector.transformTool`),
   registered in `cmd.rs`; `kurbo` added to `crates/engine/Cargo.toml`; tool ids in
   `shell_commands.rs`. UI `crates/ui-egui/src/tools/hr_vector_tools.rs`,
-  `input/hr_vector_keys.rs`; `// fork:` lines in `state/tool.rs`, `state/tool_options.rs`,
-  `icons.rs`, `icon_data.rs`, `icon_optical.rs` (regenerated), `tools.rs`, `lib.rs`, `input.rs`,
-  `input/shortcuts.rs`, `canvas/tool_input.rs`, `canvas/tool_cursor/hr_icon.rs`,
+  `// fork:` lines in `state/tool.rs`, `state/tool_options.rs`,
+  `icons.rs`, `icon_data.rs`, `icon_optical.rs` (regenerated), `tools.rs`, `lib.rs`,
+  `canvas/tool_input.rs`, `canvas/tool_cursor/hr_icon.rs`,
   `tools/vector_ui/overlay.rs`, `tools/vector_ui.rs` and `shapes.rs` (fill/stroke params
   pub(crate)), `tools/tool_reset.rs`, `panels/options_bar.rs`, `panels/hr_vector_toolbar.rs`.
   Icons `assets/icons/{vector-pencil,smooth-tool,knife,vector-eraser,reflect,shear}.svg` (own

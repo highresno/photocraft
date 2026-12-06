@@ -1008,10 +1008,6 @@ fn handle_escape_and_view_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
         crate::tools::hr_move_select::isolation::exit(app);
         return;
     }
-    // fork: Illustrator's tool letters in Vector mode (UPSTREAM.md › Illustrator-style vector tools).
-    if crate::input::hr_vector_keys::handle(app, ctx) {
-        return;
-    }
     let marquee = matches!(app.active_tool(), Tool::RectMarquee | Tool::EllipseMarquee | Tool::SingleRowMarquee | Tool::SingleColumnMarquee);
     if !marquee && crate::tool_shortcuts::uses_default(app, Tool::ShapeBuilder) && ctx.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::M)) {
         crate::panels::hr_vector_toolbar::set_mode(app, true);
