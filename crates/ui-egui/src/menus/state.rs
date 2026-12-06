@@ -212,7 +212,7 @@ pub(super) fn checked(app: &PhotocraftApp, id: &str) -> Option<bool> {
         "window.toggle.properties" => p.properties,
         "window.toggle.color" => p.color,
         "window.toggle.navigator" => p.navigator,
-        "window.toggle.toolbar" => p.toolbar && app.session.prefs().tools.show_toolbar, // fork: UPSTREAM.md › Tool wheel
+        "window.toggle.toolbar" => p.toolbar && crate::tools::hr_tool_wheel::show_toolbar(app), // fork: UPSTREAM.md › Tool wheel
         "window.toggle.dock" => p.dock,
         "window.togglePanels" => p.toolbar || p.options_bar || p.dock,
         crate::panels::hr_focus_mode::ID => p.hr_focus, // fork

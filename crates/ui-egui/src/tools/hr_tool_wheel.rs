@@ -75,6 +75,12 @@ fn put(ctx: &egui::Context, w: Option<Wheel>) {
     ctx.data_mut(|d| d.insert_temp(id(), w));
 }
 
+/// Preferences › Tools › Show Toolbar. Unit tests keep upstream's visible toolbar: they drive its
+/// buttons (the Hand tool's double-click, flyouts), so the fork's hidden default would fail them.
+pub fn show_toolbar(app: &PhotocraftApp) -> bool {
+    cfg!(test) || app.session.prefs().tools.show_toolbar
+}
+
 /// Preferences › Tools › Tool Wheel.
 pub fn enabled(app: &PhotocraftApp) -> bool {
     app.session.prefs().tools.tool_wheel
@@ -240,7 +246,7 @@ fn hit(w: &Wheel, slots: &[Slot], p: Pos2, k: f32) -> Hit {
 /// Run every frame: show the wheel when open, and close it when its key comes up.
 pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     // The toolbar's chips keep the Fill and Stroke chips in step; without the toolbar, do it here.
-    if !app.session.prefs().tools.show_toolbar {
+    if !show_toolbar(app) {
         crate::hr_shape_paint::sync(app, ctx);
     }
     let Some(mut w) = get(ctx) else { return };

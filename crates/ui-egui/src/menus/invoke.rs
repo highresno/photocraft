@@ -911,7 +911,7 @@ fn toggle_panel(app: &mut PhotocraftApp, id: &str) -> Result<Value, String> {
         return Ok(Value::Null);
     }
     // fork: with Preferences › Tools › Show Toolbar off, Window › Tools turns it on (UPSTREAM.md › Tool wheel).
-    if key == "toolbar" && !app.session.prefs().tools.show_toolbar {
+    if key == "toolbar" && !crate::tools::hr_tool_wheel::show_toolbar(app) {
         app.run("prefs.set", json!({"values": {"tools.showToolbar": true}}))?;
         app.ui.panels.toolbar = true;
         return Ok(Value::Null);
