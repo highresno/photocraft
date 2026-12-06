@@ -73,7 +73,7 @@ pub(crate) fn validate_target(app: &PhotocraftApp, target: &Value) -> Result<(La
         fields.remove("guard");
     }
     if current != captured || !app.smart_filter_targets.matches(token, doc) {
-        return Err(tl!("The document or Smart Filter changed. Reopen its dialog.").into());
+        return Err(tl!("The document or effect changed. Reopen its settings.") /* fork */.into());
     }
     Ok((layer, index))
 }

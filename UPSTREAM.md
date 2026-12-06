@@ -246,6 +246,13 @@ the same commit. Format:
   showed stale, tile-shaped renders), and a smart object's effect mask takes the paint too
   (`smart_cmds/filters.rs` `filter_mask_surface`). Engine test `fx_layer_cmds/hr_stage_mask_tests.rs`
   checks every pixel = mix(unfiltered, filtered, mask) after direct, live, white strokes and undo.
+- Names say Effects (same feature, Magnus 2026-12-06): the Layer › Smart Filter menu joined Layer ›
+  Effects (Turn Off Layer's Effects, Delete/Disable Effects Mask, Effect Blending Options…); Clear
+  Effects also clears a smart object's filters (`layer_style.rs`), so Clear Smart Filters left the
+  menu. Row badge and drag tips, Rasterize Effects, Effect Color picker titles say Effects
+  (`menu_catalog.rs`, `layer_row_ui.rs`, `smart_ui.rs`, `canvas_tool_menu.rs`, `layer_menu_ui.rs`,
+  `comps_ui.rs`, `dialogs/layer_style*`, `smart_filter_dialog.rs`). The Effects rings sit at the row's far right, past the lock
+  (`layer_row_ui.rs` `indicators`). On sync: keep these labels.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

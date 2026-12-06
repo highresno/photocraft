@@ -208,7 +208,7 @@ macro_rules! type_layer_menu {
             None,
             Some(("Warp Text…", "type.warpText")),
             None,
-            Some(("Layer Style…", LAYER_STYLE)),
+            Some(("Blending Options…", LAYER_STYLE)) /* fork: Effects */,
         ]
     };
 }
@@ -521,7 +521,7 @@ pub const NO_SELECTION_MENU: &[Row] = &[
     Some(("Convert to Layers", "layer.smartObjects.convertToLayers")),
     None,
     Some(("Rasterize Layer", "layer.rasterize.layer")),
-    Some(("Rasterize Layer Style", "layer.rasterize.layerStyle")),
+    Some(("Rasterize Effects", "layer.rasterize.layerStyle")), // fork: Effects
     None,
     Some(("Free Transform", "edit.freeTransform")),
     None,
@@ -546,7 +546,7 @@ pub const COUNT_MENU: &[Row] = &[
     Some(("Convert to Layers", "layer.smartObjects.convertToLayers")),
     None,
     Some(("Rasterize Layer", "layer.rasterize.layer")),
-    Some(("Rasterize Layer Style", "layer.rasterize.layerStyle")),
+    Some(("Rasterize Effects", "layer.rasterize.layerStyle")), // fork: Effects
     None,
     Some(("Free Transform", "edit.freeTransform")),
     None,

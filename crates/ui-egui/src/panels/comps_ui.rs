@@ -168,7 +168,7 @@ pub fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             let toggles = [
                 ("eye", tl!("Visibility"), c.apply_visibility, "visibility"),
                 ("move", tl!("Position"), c.apply_position, "position"),
-                ("sparkles", tl!("Appearance (Layer Style)"), c.apply_appearance, "appearance"),
+                ("sparkles", tl!("Appearance (Effects)") /* fork */, c.apply_appearance, "appearance"),
             ];
             let mut x = rect.right() - 14.0;
             let mut toggle_hit = false;

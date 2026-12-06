@@ -440,7 +440,7 @@ pub(crate) fn drag_feedback(ctx: &egui::Context, doc: &Document) {
     let Some(p) = ctx.input(|i| i.pointer.interact_pos()) else { return };
     let label = match (filter, doc.layer(LayerId(from)).and_then(|l| l.filter_stack())) {
         (Some(i), Some(sm)) => sm.smart_filters.get(i).map_or_else(String::new, filter_label),
-        _ => "Smart Filters".to_string(),
+        _ => "Effects".to_string(), // fork: one Effects list
     };
     crate::layer_transfer::ghost(ctx, p, &label);
     if ctx.input(|i| i.modifiers.alt) {

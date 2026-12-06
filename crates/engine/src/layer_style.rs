@@ -1223,7 +1223,7 @@ pub fn specs() -> Vec<CommandSpec> {
         },
         CommandSpec {
             id: "layer.layerStyle.clear",
-            label: "Clear Layer Style",
+            label: "Clear Effects",
             menu: &["Layer", "Layer Style"],
             shortcut: None,
             params: r##"{"layer":id? (no layer: every selected layer that has a style),"effect":index? (only that effect of "layer", as an effect row dropped on the Layers panel's Delete button)}"##,
@@ -1232,11 +1232,24 @@ pub fn specs() -> Vec<CommandSpec> {
                 if let Some(effect) = p.get("effect").filter(|v| !v.is_null()) {
                     return delete_effect(s, p, effect);
                 }
-                let ids = crate::extra_cmds::style_targets(s, p, |l| !l.effects.items.is_empty())?;
-                s.edit("Clear Layer Style", |doc, _| {
+                // fork: one Effects list: live effects and a smart object's filters clear too
+                // (UPSTREAM.md › Live Effects).
+                let ids = crate::extra_cmds::style_targets(s, p, |l| !l.effects.items.is_empty() || l.filter_stack().is_some_and(|sm| !sm.smart_filters.is_empty()))?;
+                s.edit("Clear Effects", |doc, _| {
                     for id in ids {
                         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
                         l.effects = photocraft_doc::Effects { enabled: true, ..Default::default() };
+                        let filtered = match &mut l.content {
+                            photocraft_doc::LayerContent::Smart(sm) if !sm.smart_filters.is_empty() => {
+                                sm.smart_filters.clear();
+                                sm.filter_mask = None;
+                                true
+                            }
+                            _ => false,
+                        };
+                        if filtered {
+                            crate::smart_cmds::refresh(doc, id)?;
+                        }
                     }
                     Ok(())
                 })?;

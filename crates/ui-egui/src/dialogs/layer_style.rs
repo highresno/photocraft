@@ -1932,7 +1932,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
                 ui.horizontal(|ui| {
                     widgets::row_label(ui, label, label_w());
                     let color = disp.get(key).and_then(Value::as_str).unwrap_or("#000000");
-                    let response = widgets::color_swatch(ui, parse_hex(color)).on_hover_text(tl!("Color Picker (Layer Style Color)"));
+                    let response = widgets::color_swatch(ui, parse_hex(color)).on_hover_text(tl!("Color Picker (Effect Color)") /* fork */);
                     if response.clicked() {
                         f.insert(color_picker::REQUEST.into(), json!({"effect": selected, "field": key}));
                     }

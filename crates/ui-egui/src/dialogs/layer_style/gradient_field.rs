@@ -308,7 +308,7 @@ pub(super) fn row(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String
     ui.horizontal(|ui| {
         ui.label(RichText::new(tl!("Color")).color(t.text_dim));
         let [r, g, b] = color.to_rgb().map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8);
-        let swatch = widgets::color_swatch(ui, Color32::from_rgb(r, g, b)).on_hover_text(tl!("Color Picker (Layer Style Color)"));
+        let swatch = widgets::color_swatch(ui, Color32::from_rgb(r, g, b)).on_hover_text(tl!("Color Picker (Effect Color)") /* fork */);
         if swatch.clicked() {
             f.insert(color_picker::REQUEST.into(), json!({"effect": effect, "field": KEY, "stop": selected}));
         }
