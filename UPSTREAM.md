@@ -2146,6 +2146,18 @@ the same commit. Format:
   `tools/remove_type_layer_tests.rs` that expect the prompt for these tools on Smart Object, type
   and fill layers now see a new layer instead; adapt them if upstream changes the prompt.
 
+### Select behind and isolation mode (since 2026-12-06)
+- What: with the Move tool, Ctrl-click (Cmd on macOS) selects the next object below the selected
+  one at that point, cycling, as Illustrator does. A double-click on a group isolates it: picks
+  and marquees reach only inside it, everything outside its bounds dims, the options bar shows
+  "Isolation: name" with Exit Isolation; Esc or a double-click on nothing leaves.
+- Why: Magnus's improvement phase 4 (Illustrator habits).
+- Files: engine `pick_cmds.rs` (`pick_targets`, `behind` param, `set_isolation`/`isolated`,
+  marquee filter; test in `hr_vector_tools_tests.rs`); UI `tools/hr_move_select.rs`
+  (`double_click`, `mod isolation`), `// fork:` lines in `canvas/tool_input.rs` (behind on the
+  pick), `tools/vector_ui/overlay.rs`, `panels/options_bar.rs` (Move), `input/shortcuts.rs` (Esc).
+- On sync: upstream's double-click-into-group behaviour is replaced by isolation for groups.
+
 ### Illustrator-style vector tools (since 2026-12-06)
 - What: new tools on the Vector toolbar: Vector Pencil (smooth shapes from a freehand drag,
   Fidelity, continues the selected open path from its end, closes near the start or with Alt),

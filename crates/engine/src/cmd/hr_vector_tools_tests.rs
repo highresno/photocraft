@@ -147,3 +147,27 @@ fn hostile_params_are_errors() {
     }
 }
 
+#[test]
+fn select_behind_cycles_down_and_isolation_picks_only_inside_the_group() {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 200, "height": 200, "background": "white"})).unwrap();
+    let low = s.execute("shape.create", json!({"rect": [20, 20, 100, 100], "fill": "#000000"})).unwrap()["layer"].as_u64().unwrap();
+    let high = s.execute("shape.create", json!({"rect": [60, 60, 100, 100], "fill": "#ff0000"})).unwrap()["layer"].as_u64().unwrap();
+    let pick = |s: &mut Session, behind: bool| s.execute("layer.pickAt", json!({"x": 80, "y": 80, "behind": behind})).unwrap()["layer"].as_u64();
+    assert_eq!(pick(&mut s, false), Some(high));
+    assert_eq!(pick(&mut s, true), Some(low), "behind the selected top shape");
+    // Further down (the Background, here) and round to the top again.
+    let next = pick(&mut s, true);
+    assert!(next == Some(high) || pick(&mut s, true) == Some(high), "round again");
+    // Isolate a group around the lower shape: the upper one can't be picked.
+    s.execute("layer.select", json!({"layer": low})).unwrap();
+    s.execute("layer.groupLayers", json!({})).unwrap();
+    let group = s.active().unwrap().active_layer.unwrap();
+    let doc_id = s.active().unwrap().doc.id;
+    crate::pick_cmds::set_isolation(doc_id, Some(group));
+    let got = s.execute("layer.pickAt", json!({"x": 80, "y": 80, "target": "group"})).unwrap()["layer"].as_u64();
+    crate::pick_cmds::set_isolation(doc_id, None);
+    assert_eq!(got, Some(low), "inside the isolated group only, as its own object");
+    let got = s.execute("layer.pickAt", json!({"x": 80, "y": 80, "target": "group"})).unwrap()["layer"].as_u64();
+    assert_eq!(got, Some(high), "out of isolation the top shape again");
+}

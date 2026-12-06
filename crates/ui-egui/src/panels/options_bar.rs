@@ -675,6 +675,14 @@ fn tool_specific_options(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: Tokens, 
             // fork: no Auto-Select options: the Move tool always picks objects, as Vector's
             // Selection tool does (UPSTREAM.md › Move tool like Vector's Selection tool).
             widgets::checkbox(ui, &mut o.move_show_transform, tl!("Show Transform Controls"));
+            // fork: isolation mode (UPSTREAM.md › Select behind and isolation mode).
+            if let Some(name) = crate::tools::hr_move_select::isolation::name(app) {
+                widgets::vline(ui, 22.0);
+                ui.label(crate::i18n::fmt(tl!("Isolation: {name}"), &[("name", &name)]));
+                if widgets::secondary_button(ui, tl!("Exit Isolation"), 0.0).on_hover_text(tl!("Esc, or double-click outside")).clicked() {
+                    crate::tools::hr_move_select::isolation::exit(app);
+                }
+            }
             widgets::vline(ui, 22.0);
             crate::align_bar::options(app, ui);
             crate::align_bar::gear(app, ui);

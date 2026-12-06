@@ -86,6 +86,11 @@ fn layers_hit_near(doc: &Document, x: i32, y: i32, type_bounds: bool, near: Opti
 /// The outermost group containing `id` (the layer itself when it isn't in a group). An artboard
 /// is not a group here: Group mode stops at the outermost group on the board.
 fn top_group(doc: &Document, id: LayerId) -> LayerId {
+    // fork: in isolation mode a click picks the isolated group's own children (UPSTREAM.md ›
+    // Select behind and isolation mode).
+    if let Some(child) = isolated(doc).and_then(|g| child_within(doc, g, id)) {
+        return child;
+    }
     // fork: inside a Vector layer the objects are what a click picks, as in Vector, where a layer
     // holds objects (UPSTREAM.md › Move tool like Vector's Selection tool).
     if let Some(object) = crate::hr_vector_layer::object_of(doc, id) {
@@ -124,11 +129,50 @@ pub fn hr_move_auto_select_target(doc: &Document, p: [f64; 2], group: bool, tol:
 /// Choose the topmost hit eligible for selection before resolving its group. An effective Lock
 /// All excludes a layer from selection here. Move Auto-Select also skips effective Position locks.
 fn pick_target(doc: &Document, x: i32, y: i32, group: bool, move_auto_select: bool, near: Option<([f64; 2], f64)>) -> Option<LayerId> {
-    let hit = layers_hit_near(doc, x, y, true, near).into_iter().find(|id| {
-        let locks = doc.effective_locks(*id);
-        !locks.all && (!move_auto_select || !locks.position)
-    })?;
-    Some(if group { top_group(doc, hit) } else { hit })
+    pick_targets(doc, x, y, group, move_auto_select, near).into_iter().next()
+}
+
+/// Every eligible pick at (x, y), topmost first, each resolved to its group once (fork: for
+/// Select Behind; in isolation mode only what is inside the isolated group).
+fn pick_targets(doc: &Document, x: i32, y: i32, group: bool, move_auto_select: bool, near: Option<([f64; 2], f64)>) -> Vec<LayerId> {
+    let iso = isolated(doc);
+    let mut out = Vec::new();
+    for hit in layers_hit_near(doc, x, y, true, near) {
+        let locks = doc.effective_locks(hit);
+        if locks.all || (move_auto_select && locks.position) || iso.is_some_and(|g| child_within(doc, g, hit).is_none()) {
+            continue;
+        }
+        let id = if group { top_group(doc, hit) } else { hit };
+        if !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    out
+}
+
+// fork: isolation mode (UPSTREAM.md › Select behind and isolation mode): while a group is
+// isolated, picks and marquees reach only inside it, as in Illustrator. The shell sets it.
+static ISOLATED: std::sync::Mutex<Option<(photocraft_doc::DocId, LayerId)>> = std::sync::Mutex::new(None);
+
+/// Isolate group `group` of document `doc` (`None` ends isolation mode).
+pub fn set_isolation(doc: photocraft_doc::DocId, group: Option<LayerId>) {
+    *ISOLATED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = group.map(|g| (doc, g));
+}
+
+/// The group isolated in `doc`, while it is still there and a group.
+pub fn isolated(doc: &Document) -> Option<LayerId> {
+    let (d, g) = (*ISOLATED.lock().unwrap_or_else(std::sync::PoisonError::into_inner))?;
+    (d == doc.id && doc.layer(g).is_some_and(|l| l.is_group())).then_some(g)
+}
+
+/// The child of group `g` that holds `id` (or is it), when `id` is inside `g`.
+fn child_within(doc: &Document, g: LayerId, id: LayerId) -> Option<LayerId> {
+    let path = doc.path_of(id)?;
+    let gpath = doc.path_of(g)?;
+    if path.len() <= gpath.len() || path.get(..gpath.len()) != Some(gpath.as_slice()) {
+        return None;
+    }
+    path.get(..=gpath.len()).and_then(|p| doc.layer_at(p)).map(|l| l.id)
 }
 
 /// List the hits for a context menu or pick one layer or group. A probe leaves the selection
@@ -151,7 +195,20 @@ fn pick(s: &mut Session, p: &Value) -> Result<Value> {
         let at = [p.get("x").and_then(Value::as_f64).unwrap_or(0.0), p.get("y").and_then(Value::as_f64).unwrap_or(0.0)];
         (at, t.min(1000.0))
     });
-    let Some(target) = pick_target(&doc, x, y, group, move_auto_select, near) else { return Ok(json!({ "layer": null })) };
+    // fork: `behind` picks the next object below the selected one there, as Illustrator's
+    // ⌘/Ctrl-click (UPSTREAM.md › Select behind and isolation mode).
+    let behind = p.get("behind").and_then(Value::as_bool).unwrap_or(false);
+    let target = if behind {
+        let all = pick_targets(&doc, x, y, group, move_auto_select, near);
+        let selected = s.active().map(|st| st.selected_layers()).unwrap_or_default();
+        match all.iter().position(|id| selected.contains(id)) {
+            Some(i) => all.get(i + 1).or(all.first()).copied(),
+            None => all.first().copied(),
+        }
+    } else {
+        pick_target(&doc, x, y, group, move_auto_select, near)
+    };
+    let Some(target) = target else { return Ok(json!({ "layer": null })) };
     if p.get("select").and_then(Value::as_bool).unwrap_or(true) {
         let mode = p.get("mode").and_then(Value::as_str).unwrap_or("replace");
         // Like Photoshop, a plain click on one of several selected layers keeps them all
@@ -196,6 +253,9 @@ fn layers_in_rect_with_locks(doc: &Document, r: Rect, group: bool, skip_position
         }
         if b.is_empty() || b.intersect(&r).is_empty() {
             continue;
+        }
+        if isolated(doc).is_some_and(|g| child_within(doc, g, l.id).is_none()) {
+            continue; // fork: isolation mode
         }
         let id = if group { top_group(doc, l.id) } else { l.id };
         if !out.contains(&id) {
@@ -252,7 +312,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Auto-Select Layer",
             menu: &[],
             shortcut: None,
-            params: r##"{"x":px,"y":px,"target":"layer|group"="layer","select":bool=true,"mode":"replace|toggle|add"="replace","moveAutoSelect":bool=false (also skip Position locks),"tolerance":px=0 (also hit vector shapes this near their outline),"list":bool=false (return visible layers at the point, including text bounds, topmost first)} → {layer} | {layers}"##,
+            params: r##"{"x":px,"y":px,"target":"layer|group"="layer","select":bool=true,"mode":"replace|toggle|add"="replace","moveAutoSelect":bool=false (also skip Position locks),"tolerance":px=0 (also hit vector shapes this near their outline),"behind":bool=false (fork: the next layer below the selected one at the point, cycling),"list":bool=false (return visible layers at the point, including text bounds, topmost first)} → {layer} | {layers}"##,
             enabled: has_doc,
             journal: false,
             run: pick,

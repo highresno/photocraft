@@ -28,11 +28,80 @@ pub(crate) fn double_click(app: &mut PhotocraftApp, d: [f64; 2]) -> bool {
     let probe = |app: &mut PhotocraftApp, target: &str| {
         app.run("layer.pickAt", json!({"x": d[0], "y": d[1], "target": target, "select": false, "moveAutoSelect": true, "tolerance": tol})).ok().and_then(|v| v["layer"].as_u64())
     };
-    let (Some(layer), Some(group)) = (probe(app, "layer"), probe(app, "group")) else { return false };
+    // fork: Illustrator's isolation mode (UPSTREAM.md › Select behind and isolation mode): a
+    // double-click on a group isolates it (everything else dims and can't be picked) and picks
+    // the object clicked inside; a double-click on nothing leaves isolation.
+    let Some(group) = probe(app, "group") else {
+        return isolation::exit(app);
+    };
+    let is_group = app.session.active().and_then(|st| st.doc.layer(LayerId(group))).is_some_and(|l| l.is_group());
+    if is_group {
+        isolation::enter(app, LayerId(group));
+        return app.run("layer.pickAt", json!({"x": d[0], "y": d[1], "target": "group", "mode": "replace", "moveAutoSelect": true, "tolerance": tol})).is_ok();
+    }
+    let Some(layer) = probe(app, "layer") else { return false };
     if layer == group {
         return false;
     }
     app.run("layer.pickAt", json!({"x": d[0], "y": d[1], "target": "layer", "mode": "replace", "moveAutoSelect": true, "tolerance": tol})).is_ok()
+}
+
+/// fork: isolation mode (UPSTREAM.md › Select behind and isolation mode). The isolated group is
+/// kept by the engine (`pick_cmds::set_isolation`), so picks and marquees stay inside it.
+pub(crate) mod isolation {
+    use egui::{Color32, Pos2, Rect, Stroke};
+    use photocraft_doc::{Document, LayerId};
+
+    use crate::PhotocraftApp;
+
+    pub(crate) fn enter(app: &mut PhotocraftApp, group: LayerId) {
+        if let Some(st) = app.session.active() {
+            photocraft_engine::pick_cmds::set_isolation(st.doc.id, Some(group));
+        }
+    }
+
+    /// Leaves isolation mode. True when it was on.
+    pub(crate) fn exit(app: &mut PhotocraftApp) -> bool {
+        let Some(st) = app.session.active() else { return false };
+        let on = photocraft_engine::pick_cmds::isolated(&st.doc).is_some();
+        photocraft_engine::pick_cmds::set_isolation(st.doc.id, None);
+        on
+    }
+
+    /// The isolated group's name, while isolation mode is on in the active document.
+    pub(crate) fn name(app: &PhotocraftApp) -> Option<String> {
+        let st = app.session.active()?;
+        let g = photocraft_engine::pick_cmds::isolated(&st.doc)?;
+        st.doc.layer(g).map(|l| l.name.clone())
+    }
+
+    /// Dims everything outside the isolated group's bounds, as Illustrator dims what is not
+    /// isolated, and frames the group.
+    pub(crate) fn draw(painter: &egui::Painter, to_scr: &dyn Fn([f64; 2]) -> Pos2, doc: &Document, accent: Color32) {
+        let Some(g) = photocraft_engine::pick_cmds::isolated(doc).and_then(|g| doc.layer(g)) else { return };
+        let canvas = doc.bounds();
+        let r = photocraft_compose::layer_bounds(g, canvas);
+        let scr = |x: i32, y: i32| to_scr([f64::from(x), f64::from(y)]);
+        let page = Rect::from_two_pos(scr(canvas.x0, canvas.y0), scr(canvas.x1, canvas.y1));
+        let veil = Color32::from_rgba_unmultiplied(255, 255, 255, 140);
+        if r.is_empty() {
+            painter.rect_filled(page, 0.0, veil);
+            return;
+        }
+        let inner = Rect::from_two_pos(scr(r.x0, r.y0), scr(r.x1, r.y1));
+        for part in [
+            Rect::from_min_max(page.min, Pos2::new(page.max.x, inner.min.y)),
+            Rect::from_min_max(Pos2::new(page.min.x, inner.max.y), page.max),
+            Rect::from_min_max(Pos2::new(page.min.x, inner.min.y), Pos2::new(inner.min.x, inner.max.y)),
+            Rect::from_min_max(Pos2::new(inner.max.x, inner.min.y), Pos2::new(page.max.x, inner.max.y)),
+        ] {
+            let part = part.intersect(page);
+            if part.is_positive() {
+                painter.rect_filled(part, 0.0, veil);
+            }
+        }
+        painter.rect_stroke(inner, 0.0, Stroke::new(1.0, accent.gamma_multiply(0.7)), egui::StrokeKind::Outside);
+    }
 }
 
 /// Is the work vector now (selected pixels never float): the Vector toolbar is shown, or the active

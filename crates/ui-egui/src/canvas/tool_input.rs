@@ -346,7 +346,10 @@ fn handle_move_pointer(app: &mut PhotocraftApp, raw: ToolEvent, ev: ToolEvent, t
                         });
                     let before = app.session.active().map(|st| st.selected_layers());
                     let active_before = app.session.active().and_then(|st| st.active_layer);
-                    let _ = app.run("layer.pickAt", json!({"x": x, "y": y, "target": target, "mode": mode, "moveAutoSelect": move_auto_select, "tolerance": tol}));
+                    // fork: ⌘/Ctrl-click with the Move tool selects the object behind (UPSTREAM.md ›
+                    // Select behind and isolation mode).
+                    let behind = move_auto_select && mods.command && !mods.shift;
+                    let _ = app.run("layer.pickAt", json!({"x": x, "y": y, "target": target, "mode": mode, "moveAutoSelect": move_auto_select, "tolerance": tol, "behind": behind}));
                     note_move_pick(app, active_before);
                     if locked_hit {
                         crate::move_box::begin(app, [x, y], mods.shift, false, false);
