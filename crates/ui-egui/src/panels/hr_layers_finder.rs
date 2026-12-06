@@ -1,6 +1,6 @@
-//! fork: the Layers panel's Finder (UPSTREAM.md › Finder Layers panel). A search field and type
-//! chips (All, PIX, VEC, TXT, ADJ, SMO, FIL) above the list, a count with Expand all and
-//! Collapse all, one row layout at every thumbnail size with each row's kind on its right in its
+//! fork: the Layers panel's Finder (UPSTREAM.md › Finder Layers panel). One line above
+//! blend/Opacity/Fill: a search field, a type menu (All, PIX, VEC, TXT, ADJ, SMO, FIL), the count
+//! and Expand all / Collapse all icon buttons; one row layout at every thumbnail size with each row's kind on its right in its
 //! kind's colour, and the matched part of a name highlighted. While searching or filtering, a row shows when it
 //! matches or holds a match, with every group open. The criteria live in `LayersPanelOptions`
 //! (`hrFindText` is not saved, `hrFindKind` is), so the control channel can read and set them.
@@ -174,20 +174,21 @@ pub(crate) fn kind_label(painter: &egui::Painter, t: &Tokens, (doc, l): (&Docume
     }
     let (text, kind_color) = kind_label_text(l, t);
     let color = if l.visible { kind_color } else { kind_color.gamma_multiply(0.5) };
-    // A shape inside a Vector layer gets a small dot in the vector colour instead of repeating
-    // "VEC" on every row; the Vector layer's own row keeps the label.
-    if kind_of(l) == "vector" && photocraft_engine::hr_vector_layer::object_of(doc, l.id).is_some() {
-        painter.circle_filled(pos2(right - 8.0, rect.center().y), 3.0, color);
-        return right - 16.0;
-    }
-    let galley = painter.layout_no_wrap(text, crate::theme::medium(11.0), kind_color);
-    let w = galley.size().x;
-    if right - w - 8.0 - name_left < 70.0 {
+    // Monospaced and right-aligned in a fixed column, so every code is as wide and the dots and
+    // locks beside them line up.
+    let galley = painter.layout_no_wrap(text, crate::theme::mono(11.0), kind_color);
+    let col = galley.size().x;
+    if right - col - 8.0 - name_left < 70.0 {
         return right;
     }
-    let pos = pos2(right - w - 4.0, rect.center().y - galley.size().y / 2.0);
-    painter.galley(pos, galley, color);
-    right - w - 10.0
+    // A shape inside a Vector layer gets a small dot in the vector colour instead of repeating
+    // "VEC" on every row (centred in the column); the Vector layer's own row keeps the label.
+    if kind_of(l) == "vector" && photocraft_engine::hr_vector_layer::object_of(doc, l.id).is_some() {
+        painter.circle_filled(pos2(right - 4.0 - col / 2.0, rect.center().y), 3.0, color);
+    } else {
+        painter.galley(pos2(right - col - 4.0, rect.center().y - galley.size().y / 2.0), galley, color);
+    }
+    right - col - 10.0
 }
 
 /// The search text the rows highlight this frame (set by [`bar`]).
@@ -215,45 +216,100 @@ pub(crate) fn paint_match(painter: &egui::Painter, name: &str, font: egui::FontI
     painter.rect_filled(r, 2.0, Color32::from_rgba_unmultiplied(242, 184, 75, 80));
 }
 
-/// One chip in its kind's colour (`kind` "" is All, in the accent); returns whether it was clicked.
-fn chip(ui: &mut egui::Ui, t: &Tokens, kind: &str, label: &str, on: bool) -> bool {
-    let own = if kind.is_empty() { t.text_dim } else { kind_color(kind, t) };
-    let fill_on = if kind.is_empty() { t.accent } else { own };
-    let color = if !on {
-        own
-    } else if kind.is_empty() {
-        Color32::WHITE
-    } else {
-        Color32::from_rgb(0x1B, 0x1B, 0x1F)
-    };
-    let galley = ui.painter().layout_no_wrap(label.to_string(), crate::theme::medium(11.5), color);
-    let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 16.0, 22.0), Sense::click());
-    let fill = if on {
-        fill_on
-    } else if resp.hovered() {
-        t.hover
-    } else {
-        t.field
-    };
-    ui.painter().rect_filled(rect, 11.0, fill);
-    if !on {
-        ui.painter().rect_stroke(rect, 11.0, Stroke::new(1.0, t.field_border), StrokeKind::Inside);
+/// The full name of a type filter, shown beside its code in the type menu.
+fn kind_name(kind: &str) -> &'static str {
+    match kind {
+        "pixel" => "Pixel",
+        "vector" => "Vector",
+        "type" => "Type",
+        "adjust" => "Adjustment",
+        "smart" => "Smart Object",
+        "fill" => "Fill",
+        _ => "All layers",
     }
-    ui.painter().galley(rect.center() - galley.size() / 2.0, galley, color);
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, label));
-    resp.clicked()
 }
 
-/// A small text button (Expand all, Collapse all).
-fn text_button(ui: &mut egui::Ui, t: &Tokens, label: &str) -> bool {
-    let galley = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(11.5), t.text_dim);
-    let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 10.0, 20.0), Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(rect, 4.0, t.hover);
+/// The colour a type filter's code is written in ("" is All, in the normal text colour).
+fn kind_text(kind: &str, t: &Tokens) -> Color32 {
+    if kind.is_empty() { t.text } else { kind_color(kind, t) }
+}
+
+/// The box every control on the Finder line is drawn in, like the search field's.
+fn field_box(ui: &egui::Ui, t: &Tokens, rect: Rect, hovered: bool) {
+    let fill = if hovered { t.hover } else { t.field };
+    crate::widgets::surface(ui, rect, fill, false);
+    if !t.bevel {
+        ui.painter().rect_stroke(rect, t.radius_sm, Stroke::new(1.0, t.field_border), StrokeKind::Inside);
     }
+}
+
+/// Width of the type menu's button for `kind`.
+fn kind_button_width(ui: &egui::Ui, kind: &str) -> f32 {
+    let label = KINDS.iter().find(|(k, _)| *k == kind).map_or("All", |(_, l)| l);
+    ui.painter().layout_no_wrap(label.to_string(), crate::theme::mono(12.0), Color32::WHITE).size().x + 34.0
+}
+
+/// The type filter as a dropdown: "All ⌄", its items the type codes in their colours.
+fn kind_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: &Tokens, w: f32, h: f32) {
+    let current = app.ui.layers_panel_options.hr_find_kind.clone();
+    let label = KINDS.iter().find(|(k, _)| *k == current).map_or("All", |(_, l)| l);
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
+    field_box(ui, t, rect, resp.hovered());
+    let galley = ui.painter().layout_no_wrap(label.to_string(), crate::theme::mono(12.0), kind_text(&current, t));
+    ui.painter().galley(pos2(rect.left() + 10.0, rect.center().y - galley.size().y / 2.0), galley, kind_text(&current, t));
+    let chev = Rect::from_center_size(pos2(rect.right() - 13.0, rect.center().y), vec2(12.0, 12.0));
+    crate::icons::paint(ui, chev, "chevron-down", 12.0, t.text_dim);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, format!("Layer type: {}", kind_name(&current))));
+    let parent = ui.layer_id();
+    let mut picked: Option<&str> = None;
+    egui::Popup::menu(&resp).align(egui::RectAlign::BOTTOM_START).gap(4.0).close_behavior(egui::PopupCloseBehavior::CloseOnClick).show(|ui| {
+        crate::press_menu::above_parent_ui(parent, ui);
+        ui.set_min_width(150.0);
+        ui.spacing_mut().item_spacing.y = 1.0;
+        for (k, code) in KINDS {
+            let (r, item) = ui.allocate_exact_size(vec2(ui.available_width().max(150.0), 24.0), Sense::click());
+            let on = k == current;
+            if item.hovered() {
+                ui.painter().rect_filled(r, 4.0, t.hover);
+            } else if on {
+                ui.painter().rect_filled(r, 4.0, t.accent.gamma_multiply(0.25));
+            }
+            let g = ui.painter().layout_no_wrap(code.to_string(), crate::theme::mono(12.0), kind_text(k, t));
+            ui.painter().galley(pos2(r.left() + 10.0, r.center().y - g.size().y / 2.0), g, kind_text(k, t));
+            let name = ui.painter().layout_no_wrap(kind_name(k).to_string(), egui::FontId::proportional(12.0), t.text_dim);
+            ui.painter().galley(pos2(r.left() + 48.0, r.center().y - name.size().y / 2.0), name, t.text_dim);
+            item.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, kind_name(k)));
+            if item.clicked() {
+                picked = Some(k);
+            }
+        }
+    });
+    if let Some(k) = picked {
+        app.ui.layers_panel_options.hr_find_kind = k.to_string();
+    }
+}
+
+/// Expand all / Collapse all as a small icon button: two stacked squares with a plus or a minus.
+fn stack_button(ui: &mut egui::Ui, t: &Tokens, open: bool, side: f32) -> bool {
+    let tip = if open { tl!("Expand all") } else { tl!("Collapse all") };
+    let (rect, resp) = ui.allocate_exact_size(vec2(side, side), Sense::click());
+    field_box(ui, t, rect, resp.hovered());
     let color = if resp.hovered() { t.text } else { t.text_dim };
-    ui.painter().galley_with_override_text_color(rect.center() - galley.size() / 2.0, galley, color);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    let stroke = Stroke::new(1.3, color);
+    let p = ui.painter();
+    let g = Rect::from_center_size(rect.center(), vec2(14.0, 14.0));
+    // Front square top right, the back one peeking out bottom left as an L.
+    let front = Rect::from_min_max(pos2(g.left() + 4.0, g.top()), pos2(g.right(), g.bottom() - 4.0));
+    p.rect_stroke(front, 2.0, stroke, StrokeKind::Middle);
+    p.line_segment([pos2(g.left(), g.top() + 5.0), pos2(g.left(), g.bottom() - 1.5)], stroke);
+    p.line_segment([pos2(g.left() + 1.5, g.bottom()), pos2(g.right() - 5.0, g.bottom())], stroke);
+    let c = front.center();
+    p.line_segment([pos2(c.x - 2.8, c.y), pos2(c.x + 2.8, c.y)], stroke);
+    if open {
+        p.line_segment([pos2(c.x, c.y - 2.8), pos2(c.x, c.y + 2.8)], stroke);
+    }
+    let resp = resp.on_hover_text(tip);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
     resp.clicked()
 }
 
@@ -279,7 +335,8 @@ fn first_group(layers: &[Layer]) -> Option<LayerId> {
     layers.iter().find_map(|l| if l.is_group() && l.frame.is_none() { Some(l.id) } else { l.children().and_then(first_group) })
 }
 
-/// Draw the Finder: the search field, the type chips, then the count with Expand all / Collapse all.
+/// Draw the Finder on one line: the search field, the type menu, a divider, the count, and
+/// Expand all / Collapse all as icon buttons. Blend mode, Opacity and Fill follow on the next line.
 pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
     let t = Tokens::get(ui.ctx());
     let small = !t.pro;
@@ -287,32 +344,6 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
         d.insert_temp(query_id(), app.ui.layers_panel_options.hr_find_text.clone());
         d.insert_temp(compact_id(), small);
     });
-    ui.add_space(6.0);
-    ui.horizontal(|ui| {
-        ui.add_space(6.0);
-        let id = ui.scope_id().with("hr-layers-find");
-        let has = !app.ui.layers_panel_options.hr_find_text.is_empty();
-        let width = (ui.available_width() - 6.0 - if has { 26.0 } else { 0.0 }).max(60.0);
-        let resp = crate::widgets::text_field(ui, id, &mut app.ui.layers_panel_options.hr_find_text, tl!("Find a layer"), width, false);
-        if resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-            app.ui.layers_panel_options.hr_find_text.clear();
-        }
-        if has && crate::icons::button(ui, "x", 22.0, false, tl!("Clear search")).clicked() {
-            app.ui.layers_panel_options.hr_find_text.clear();
-        }
-    });
-    ui.add_space(6.0);
-    ui.horizontal_wrapped(|ui| {
-        ui.add_space(6.0);
-        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-        for (k, label) in KINDS {
-            let on = app.ui.layers_panel_options.hr_find_kind == k;
-            if chip(ui, &t, k, label, on) {
-                app.ui.layers_panel_options.hr_find_kind = k.to_string();
-            }
-        }
-    });
-    ui.add_space(4.0);
     let (mut all, mut hits) = (0, 0);
     count(app, &doc.layers, 0, &mut all, &mut hits);
     let lang = crate::i18n::current();
@@ -321,33 +352,78 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
     } else {
         crate::i18n::trn(lang, all as u64, "{n} layer", "{n} layers")
     };
+    let h = crate::widgets::TEXT_FIELD_H;
+    ui.add_space(6.0);
     ui.horizontal(|ui| {
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new(text).size(11.5).color(t.text_faint));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_space(4.0);
-            ui.spacing_mut().item_spacing.x = 0.0;
-            let group = first_group(&doc.layers);
-            let any_fx = any_effects(&doc.layers, 0);
-            for (label, open) in [(tl!("Collapse all"), false), (tl!("Expand all"), true)] {
-                if !text_button(ui, &t, label) {
-                    continue;
-                }
-                // Groups and effects lists alike.
-                if let Some(g) = group
-                    && let Err(e) = app.run("layer.setExpanded", json!({"layer": g.0, "expanded": open, "all": true}))
-                {
-                    app.ui.status = e;
-                    app.ui.status_error = true;
-                }
-                if any_fx && let Err(e) = app.run("layer.setEffectsExpanded", json!({"expanded": open, "all": true})) {
-                    app.ui.status = e;
-                    app.ui.status_error = true;
-                }
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.add_space(6.0);
+        let gap = 6.0;
+        let kind_w = kind_button_width(ui, &app.ui.layers_panel_options.hr_find_kind);
+        let count_g = ui.painter().layout_no_wrap(text.clone(), egui::FontId::proportional(12.0), t.text_faint);
+        // Search, gap, type menu, gap, divider, gap, count, gap, two buttons, right margin.
+        let fixed = gap + kind_w + 2.0 * gap + 1.0 + 2.0 * gap + 2.0 * h + 4.0 + 6.0;
+        let avail = ui.available_width();
+        // On a narrow panel the count gives way first; the search keeps at least 90 points.
+        let show_count = avail - fixed - count_g.size().x - gap >= 90.0;
+        let search_w = (avail - fixed - if show_count { count_g.size().x + gap } else { 0.0 }).max(60.0);
+
+        let id = ui.scope_id().with("hr-layers-find");
+        let has = !app.ui.layers_panel_options.hr_find_text.is_empty();
+        let (resp, field) = crate::widgets::text_field_with_trailing(
+            ui,
+            id,
+            &mut app.ui.layers_panel_options.hr_find_text,
+            tl!("Find a layer"),
+            search_w,
+            if has { 18.0 } else { 0.0 },
+        );
+        if resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            app.ui.layers_panel_options.hr_find_text.clear();
+        }
+        if has {
+            let x = Rect::from_center_size(pos2(field.right() - 12.0, field.center().y), vec2(16.0, 16.0));
+            let xr = ui.interact(x, id.with("clear"), Sense::click());
+            crate::icons::paint(ui, x, "x", 12.0, if xr.hovered() { t.text } else { t.text_dim });
+            if xr.on_hover_text(tl!("Clear search")).clicked() {
+                app.ui.layers_panel_options.hr_find_text.clear();
             }
-        });
+        }
+        ui.add_space(gap);
+        kind_menu(app, ui, &t, kind_w, h);
+        ui.add_space(2.0 * gap);
+        let (div, _) = ui.allocate_exact_size(vec2(1.0, h), Sense::hover());
+        ui.painter().line_segment([pos2(div.center().x, div.top() + 3.0), pos2(div.center().x, div.bottom() - 3.0)], Stroke::new(1.0, t.field_border));
+        ui.add_space(2.0 * gap);
+        if show_count {
+            let (r, _) = ui.allocate_exact_size(vec2(count_g.size().x, h), Sense::hover());
+            ui.painter().galley(pos2(r.left(), r.center().y - count_g.size().y / 2.0), count_g, t.text_faint);
+            ui.add_space(gap);
+        }
+        let group = first_group(&doc.layers);
+        let any_fx = any_effects(&doc.layers, 0);
+        let mut clicked = None;
+        if stack_button(ui, &t, true, h) {
+            clicked = Some(true);
+        }
+        ui.add_space(4.0);
+        if stack_button(ui, &t, false, h) {
+            clicked = Some(false);
+        }
+        if let Some(open) = clicked {
+            // Groups and effects lists alike.
+            if let Some(g) = group
+                && let Err(e) = app.run("layer.setExpanded", json!({"layer": g.0, "expanded": open, "all": true}))
+            {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+            if any_fx && let Err(e) = app.run("layer.setEffectsExpanded", json!({"expanded": open, "all": true})) {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+        }
     });
-    ui.add_space(4.0);
+    ui.add_space(6.0);
 }
 
 /// One-time switch to compact (Small) rows, which the Finder layout is designed around. Later

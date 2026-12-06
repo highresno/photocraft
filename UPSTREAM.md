@@ -230,15 +230,17 @@ the same commit. Format:
 
 ### Finder Layers panel (since 2026-12-05)
 - What: the Layers panel opens with a Finder: a "Find a layer" search field (Esc or the x clears
-  it), type chips All / PIX / VEC / TXT / ADJ / SMO / FIL in their kinds' colours, and a line with
-  the count ("12 layers", "3 of 12 layers" while finding) plus Expand all / Collapse all; under
+  it), a type menu "All ⌄" (items All / PIX / VEC / TXT / ADJ / SMO / FIL in their kinds' colours),
+  a divider, the count ("12 layers", "3 of 12 layers" while finding; hidden first on a narrow
+  panel) and Expand all / Collapse all as two icon buttons, all on ONE line (2026-12-06, was four
+  lines of search, chips, count; Magnus wanted more room for layers); under
   that blend mode, Opacity and Fill share one line (labels give way on a narrow panel), then the
   list. While searching or filtering, a row shows when it matches or
   holds a match, with every group open, and the matched part of each name is highlighted. Rows
   use one Finder layout at every thumbnail size (Small 34 pt, Medium 44, Large 58, None without
   thumbnails; Small is switched on once): no dividers, eye, a slot for the group triangle or the
   clip arrow, faint nesting lines, a square thumbnail with a checkerboard (empty layers too), the
-  name, the kind on the right as three letters in its kind's colour (PIX blue, VEC orange, TXT
+  name, the kind on the right as three letters in a monospaced font, right-aligned in a fixed column so the dots and locks line up, in its kind's colour (PIX blue, VEC orange, TXT
   green, ADJ yellow (adjustments and effect layers), SMO violet, FIL teal, GRP/FRM/ART grey; a shape inside a Vector layer shows a small orange dot instead of VEC), the lock; the selected row is tinted, without an outline. No colour bar; a colour
   label tints the eye cell, and a labelled group tints its contents' eye cells too. Clipped layers stay in line: only the arrow
   shows the clip. A layer with effects (live effects or Smart Filters) has its triangle in the
