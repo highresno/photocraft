@@ -540,7 +540,7 @@ mod pattern_failure_tests {
 /// so Photoshop sees the same picture; `None` when no layer has any (UPSTREAM.md › Live Effects).
 fn bake_live_filters(doc: &Document) -> Option<Document> {
     fn any(layers: &[photocraft_doc::Layer]) -> bool {
-        layers.iter().any(|l| l.live_view().is_some() || smart_with_styles(l) || l.children().is_some_and(any))
+        layers.iter().any(|l| l.live_view().is_some() || smart_with_styles(l) || smart_stage_masks(l) || l.effects.live.is_some() || l.children().is_some_and(any))
     }
     /// A smart object whose filter stack holds a layer effect: Photoshop can't show that, so it
     /// gets the pixels the stack shows.
@@ -554,9 +554,6 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
         if sm.filter_mask.is_some() || !sm.filters_enabled {
             return None;
         }
-        let white = |m: &photocraft_doc::LayerMask| {
-            !m.enabled || (m.surface.tile_count() == 0 && m.surface.default_pixel().first().is_some_and(|v| *v >= 1.0))
-        };
         if !l.effects.stage_masks.iter().all(|(_, m)| white(m)) {
             return None;
         }
@@ -571,22 +568,50 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
             })
             .collect()
     }
-    fn bake(layers: &mut [photocraft_doc::Layer]) {
+    /// A smart object with an effect mask painted: Photoshop shows its filters without it.
+    fn smart_stage_masks(l: &photocraft_doc::Layer) -> bool {
+        matches!(l.content, photocraft_doc::LayerContent::Smart(_)) && l.effects.stage_masks.iter().any(|(_, m)| !white(m))
+    }
+    fn white(m: &photocraft_doc::LayerMask) -> bool {
+        !m.enabled || (m.surface.tile_count() == 0 && m.surface.default_pixel().first().is_some_and(|v| *v >= 1.0))
+    }
+    /// The same effects, in any order.
+    fn same_effects(a: &[photocraft_doc::Effect], b: &[photocraft_doc::Effect]) -> bool {
+        let mut rest: Vec<&photocraft_doc::Effect> = b.iter().collect();
+        a.len() == b.len()
+            && a.iter().all(|e| match rest.iter().position(|r| *r == e) {
+                Some(i) => {
+                    rest.remove(i);
+                    true
+                }
+                None => false,
+            })
+    }
+    fn bake(doc: &Document, layers: &mut [photocraft_doc::Layer]) {
         for l in layers {
             if let Some(ch) = l.children_mut() {
-                bake(ch);
+                bake(doc, ch);
             }
             if let Some(fx) = styles_only(l) {
-                l.effects.items.extend(fx);
+                // An opened file's effects, unchanged: its own block goes back verbatim, in
+                // Photoshop's order, with whatever Photo doesn't read in it.
+                let raw = l.effects.psd_raw.as_ref().and_then(|r| crate::effects_map::parse_lfx2(r)).map(|(_, items)| items);
+                match raw {
+                    Some(items) if l.effects.items.is_empty() && same_effects(&items, &fx) => l.effects.items = items,
+                    _ => {
+                        l.effects.items.extend(fx);
+                        l.effects.psd_raw = None;
+                    }
+                }
                 l.effects.live = None;
                 l.effects.stage_masks.clear();
-                l.effects.psd_raw = None;
                 continue;
             }
             if smart_with_styles(l)
                 && let photocraft_doc::LayerContent::Smart(sm) = &l.content
                 && let Some(shown) = sm.cache.clone()
             {
+                let original = l.clone();
                 let masked = l.masks_in_stack();
                 l.content = photocraft_doc::LayerContent::Raster(shown);
                 l.psd_blocks.retain(|(k, _)| !matches!(k, b"SoLd" | b"PlLd" | b"SoLE"));
@@ -595,9 +620,18 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
                     l.vector_mask = None;
                 }
                 l.effects.stage_masks.clear();
+                keep_original(doc, &original, l);
+                continue;
+            }
+            if smart_stage_masks(l) {
+                let original = l.clone();
+                // Written as the smart object it is; Photo keeps the effect masks for itself.
+                l.effects.stage_masks.clear();
+                keep_original(doc, &original, l);
                 continue;
             }
             if let Some(shown) = l.live_view().cloned() {
+                let original = l.clone();
                 // The masks are in what the layer shows (they cut it before its effects).
                 if l.masks_in_stack() {
                     l.mask = None;
@@ -605,14 +639,32 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
                 }
                 l.content = photocraft_doc::LayerContent::Raster(shown);
                 l.psd_blocks.retain(|(k, _)| !matches!(k, b"TySh" | b"vscg" | b"vstk" | b"vogk" | b"SoCo" | b"GdFl" | b"PtFl"));
+                l.effects.live = None;
+                l.effects.stage_masks.clear();
+                keep_original(doc, &original, l);
+                continue;
             }
-            l.effects.live = None;
+            if l.effects.live.is_some() {
+                // A hidden stack: the layer shows as it is, and Photo keeps the stack.
+                let original = l.clone();
+                l.effects.live = None;
+                l.effects.stage_masks.clear();
+                keep_original(doc, &original, l);
+            }
+        }
+    }
+    /// Photo's own layer goes along in a private block, so reopening the PSD in Photo gets it back
+    /// (`hr_psd_layers`).
+    fn keep_original(doc: &Document, original: &photocraft_doc::Layer, written: &mut photocraft_doc::Layer) {
+        if let Some(block) = crate::hr_psd_layers::embed(doc, original, written) {
+            written.psd_blocks.retain(|(k, _)| *k != crate::hr_psd_layers::KEY);
+            written.psd_blocks.push(block);
         }
     }
     if !any(&doc.layers) {
         return None;
     }
     let mut d = doc.clone();
-    bake(&mut d.layers);
+    bake(doc, &mut d.layers);
     Some(d)
 }

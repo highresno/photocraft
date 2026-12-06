@@ -74,6 +74,7 @@ pub use pcraft_cache::PcraftExportCache;
 pub mod pixels;
 pub mod psd_budget;
 mod psd_export;
+mod hr_psd_layers; // fork: UPSTREAM.md › Live Effects
 mod psd_gate;
 mod psd_import;
 pub use psd_budget::{DEFAULT_PSD_IMPORT_PIXEL_BYTES, PsdMemoryEstimate, estimate as estimate_psd_memory};

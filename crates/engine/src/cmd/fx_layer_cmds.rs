@@ -601,8 +601,8 @@ pub(crate) fn stack_styles(l: &mut Layer, index: Option<usize>) {
         return;
     }
     moved.sort_by_key(stage_rank);
-    // Photoshop's raw block describes effects that are no longer in the list.
-    l.effects.psd_raw = None;
+    // fork: Photoshop's raw block stays: PSD export writes it back verbatim while the stack still
+    // holds exactly its effects (`psd_export/document.rs` `bake_live_filters`).
     // A smart object's own filter stack holds them too: one Effects list for every layer.
     let sm = match &mut l.content {
         LayerContent::Smart(sm) => sm,

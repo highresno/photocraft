@@ -163,7 +163,7 @@ the same commit. Format:
   menu lists common filters too. Type/shape layers take filters without the rasterize prompt.
   `.pcraft` saves the stack (`EffectsM::live`); PSD export bakes such layers into pixels of what
   they show (`psd_export/document.rs` `bake_live_filters`), so Photoshop sees the same picture but
-  not the live filters. Compose fast paths skip such layers (`native*.rs`, `uniform.rs`), and the
+  not the live filters (Photo keeps its own copy in the file, see Audit fixes below). Compose fast paths skip such layers (`native*.rs`, `uniform.rs`), and the
   proxy, viewport, CMYK stand-in and sharp zoom paths scale the live render too.
   Known gaps: a brush stroke on such a layer shows filtered when the stroke ends; filters can't be
   dragged between layers onto a layer without a stack.
@@ -286,6 +286,15 @@ the same commit. Format:
     `set_all_effects`, `layer_menu_cmds.rs`, `image_cmds.rs`). On a smart object the Effects eye
     and Hide All switch its stack (`filters_enabled`). On sync: keep these calls if upstream
     rewrites those commands.
+  - PSD keeps Photo's layers: a layer PSD export bakes (live filters, a smart object with stacked
+    effects, a hidden stack) or a smart object with painted effect masks also carries the layer
+    as Photo has it, a one-layer `.pcraft` in private block `phLy` (`crates/io/src/hr_psd_layers.rs`,
+    `psd_export/document.rs` `keep_original`). Opening the PSD in Photo restores it
+    (`psd_import.rs` `finish_import`) unless the record's pixels or effects changed elsewhere (a
+    fingerprint; then a warning). Photoshop still sees the baked pixels. An opened PSD's effects keep
+    their `lfx2` block (`stack_styles` no longer clears `psd_raw`), written back verbatim while the
+    stack holds exactly those effects. `Session::add_document` renders live stacks at once.
+    On sync: if upstream starts using key `phLy`, rename ours.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"
