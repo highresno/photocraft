@@ -76,6 +76,23 @@ pub enum Tool {
     /// fork: cuts a path at the clicked point (Vector's / Illustrator's Scissors;
     /// UPSTREAM.md › Scissors tool).
     Scissors,
+    /// fork: Illustrator-style vector tools (UPSTREAM.md › Illustrator-style vector tools): a
+    /// freehand Pencil that makes smooth vector shapes and continues open ones.
+    VectorPencil,
+    /// fork: smooths the part of the selected shapes it is dragged over.
+    Smooth,
+    /// fork: cuts filled shapes apart along a freehand drag (⌥ straight).
+    Knife,
+    /// fork: erases the area under a round brush from vector shapes.
+    VectorEraser,
+    /// fork: rotates the selection about a reference point (click to set it, drag to rotate).
+    Rotate,
+    /// fork: mirrors the selection across an axis through a reference point.
+    Reflect,
+    /// fork: scales the selection about a reference point.
+    Scale,
+    /// fork: shears (skews) the selection about a reference point.
+    Shear,
     Rectangle,
     EllipseShape,
     Triangle,
@@ -90,7 +107,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 72] = [
+    pub const ALL: [Tool; 80] = [
         Tool::Move,
         Tool::Artboard,
         Tool::RectMarquee,
@@ -153,6 +170,14 @@ impl Tool {
         Tool::DirectSelection,
         Tool::ShapeBuilder, // fork
         Tool::Scissors,     // fork
+        Tool::VectorPencil, // fork: Illustrator-style vector tools
+        Tool::Smooth,       // fork
+        Tool::Knife,        // fork
+        Tool::VectorEraser, // fork
+        Tool::Rotate,       // fork
+        Tool::Reflect,      // fork
+        Tool::Scale,        // fork
+        Tool::Shear,        // fork
         Tool::Rectangle,
         Tool::EllipseShape,
         Tool::Triangle,
@@ -232,6 +257,14 @@ impl Tool {
             Tool::DirectSelection => "Direct Selection Tool",
             Tool::ShapeBuilder => "Shape Builder Tool", // fork
             Tool::Scissors => "Scissors Tool",          // fork
+            Tool::VectorPencil => "Vector Pencil Tool", // fork: Illustrator-style vector tools
+            Tool::Smooth => "Smooth Tool",
+            Tool::Knife => "Knife Tool",
+            Tool::VectorEraser => "Vector Eraser Tool",
+            Tool::Rotate => "Rotate Tool",
+            Tool::Reflect => "Reflect Tool",
+            Tool::Scale => "Scale Tool",
+            Tool::Shear => "Shear Tool",
             Tool::Rectangle => "Rectangle Tool",
             Tool::EllipseShape => "Ellipse Tool",
             Tool::Triangle => "Triangle Tool",
@@ -300,6 +333,8 @@ impl Tool {
             Tool::HistoryBrush | Tool::ArtHistoryBrush => 'Y',
             Tool::Blur | Tool::Sharpen | Tool::Smudge => '\0',
             Tool::ShapeBuilder | Tool::Scissors => '\0', // fork: no key of their own
+            // fork: Illustrator's keys in Vector mode only (input/hr_vector_keys.rs).
+            Tool::VectorPencil | Tool::Smooth | Tool::Knife | Tool::VectorEraser | Tool::Rotate | Tool::Reflect | Tool::Scale | Tool::Shear => '\0',
             // In the Marquee flyout, but M cycles only the Rectangular and Elliptical Marquee.
             Tool::SingleRowMarquee | Tool::SingleColumnMarquee => '\0',
             Tool::Dodge | Tool::Burn | Tool::Sponge => 'O',

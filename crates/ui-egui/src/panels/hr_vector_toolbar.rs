@@ -16,10 +16,17 @@ pub(crate) const VECTOR_SECTIONS: &[&[&[Tool]]] = &[
     &[&[Tool::Move], &[Tool::DirectSelection, Tool::PathSelection]],
     &[
         &[Tool::Pen, Tool::CurvaturePen, Tool::AddAnchorPoint, Tool::DeleteAnchorPoint, Tool::ConvertPoint],
-        &[Tool::FreeformPen],
+        &[Tool::VectorPencil, Tool::Smooth, Tool::FreeformPen], // fork: Illustrator-style vector tools
         &[Tool::Type, Tool::VerticalType],
     ],
-    &[&[Tool::Rectangle, Tool::EllipseShape, Tool::Triangle, Tool::Polygon, Tool::Star, Tool::CustomShape], &[Tool::Line], &[Tool::ShapeBuilder], &[Tool::Scissors]],
+    &[
+        &[Tool::Rectangle, Tool::EllipseShape, Tool::Triangle, Tool::Polygon, Tool::Star, Tool::CustomShape],
+        &[Tool::Line],
+        &[Tool::ShapeBuilder],
+        &[Tool::VectorEraser, Tool::Scissors, Tool::Knife],
+        &[Tool::Rotate, Tool::Reflect],
+        &[Tool::Scale, Tool::Shear],
+    ],
     &[&[Tool::Eyedropper, Tool::SwatchPicker, Tool::Ruler]],
     &[&[Tool::Artboard, Tool::Slice, Tool::SliceSelect], &[Tool::Hand, Tool::RotateView], &[Tool::Zoom]],
 ];

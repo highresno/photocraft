@@ -680,6 +680,7 @@ fn tool_specific_options(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: Tokens, 
             crate::align_bar::gear(app, ui);
         }
         Tool::Eyedropper | Tool::SwatchPicker => crate::eyedropper_ui::options(app, ui), // fork: + Swatch Picker samples the same way
+        t if crate::hr_vector_tools::is_tool(t) => crate::hr_vector_tools::options(app, ui), // fork: Illustrator-style vector tools
         Tool::Zoom => {
             // Zoom In / Zoom Out: a pair, exactly one pressed; Zoom Out makes a click step out.
             for (zoom_in, icon, tip) in [(true, "zoom-in", tl!("Zoom In")), (false, "zoom-out", tl!("Zoom Out"))] {

@@ -26,6 +26,12 @@ pub struct ToolOptions {
     pub hr_gen_refs: Vec<u64>,
     /// fork: Generative Fill's model: "local" (this PC) or a cloud model id ("flux-fill", "nano-banana").
     pub hr_gen_model: String,
+    /// fork: Illustrator-style vector tools: the Vector Pencil's Fidelity (0 accurate … 100
+    /// smooth), the Smooth tool's strength, and the Vector Eraser's / Smooth tool's size (px).
+    pub hr_pencil_fidelity: f32,
+    pub hr_smooth_strength: f32,
+    pub hr_vtool_size: f32,
+    pub hr_pencil_fill: bool,
     pub feather: f32,
     /// linear | radial | angle | reflected | diamond
     pub gradient_style: String,
@@ -496,6 +502,10 @@ impl Default for ToolOptions {
             hr_gen_quality: "fast".into(),
             hr_gen_refs: Vec::new(),
             hr_gen_model: "local".into(),
+            hr_pencil_fidelity: 50.0, // fork: Illustrator-style vector tools
+            hr_smooth_strength: 50.0,
+            hr_vtool_size: 20.0,
+            hr_pencil_fill: false,
             feather: 0.0,
             gradient_style: "linear".into(),
             gradient_reverse: false,

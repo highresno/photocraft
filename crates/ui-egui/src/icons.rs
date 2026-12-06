@@ -171,6 +171,15 @@ pub fn tool_icon(t: Tool) -> &'static str {
         Tool::SwatchPicker => "swatch-picker", // fork
         Tool::ShapeBuilder => "shape-builder", // fork
         Tool::Scissors => "scissors",          // fork
+        // fork: Illustrator-style vector tools
+        Tool::VectorPencil => "vector-pencil",
+        Tool::Smooth => "smooth-tool",
+        Tool::Knife => "knife",
+        Tool::VectorEraser => "vector-eraser",
+        Tool::Rotate => "rotate-ccw",
+        Tool::Reflect => "reflect",
+        Tool::Scale => "scaling",
+        Tool::Shear => "shear",
         Tool::Ruler => "ruler",
         Tool::Note => "message-square",
         Tool::Count => "circle-dot",

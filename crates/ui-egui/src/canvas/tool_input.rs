@@ -503,6 +503,28 @@ fn clear_off_on_background(app: &mut PhotocraftApp, tool: Tool) {
     }
 }
 
+/// fork: the fork's own tools and canvas handles take their events here. True when one did.
+fn fork_tool_event(app: &mut PhotocraftApp, tool: Tool, ev: ToolEvent, mods: egui::Modifiers) -> bool {
+    // The Swatch Picker samples like the Eyedropper and asks for the swatch's name and folder.
+    if tool == Tool::SwatchPicker {
+        if let ToolEvent::Down { x, y, .. } = ev {
+            let rgb = super::cursors::eyedropper_color(app, x, y);
+            crate::hr_swatch_pick::open(app, rgb);
+        }
+        return true;
+    }
+    match tool {
+        // UPSTREAM.md › Shape Builder tool.
+        Tool::ShapeBuilder => crate::hr_shape_builder::pointer(app, ev, mods),
+        // UPSTREAM.md › Scissors tool.
+        Tool::Scissors => crate::hr_scissors::pointer(app, ev),
+        // UPSTREAM.md › Illustrator-style vector tools.
+        t if crate::hr_vector_tools::is_tool(t) => crate::hr_vector_tools::pointer(app, ev, mods),
+        _ => return false,
+    }
+    true
+}
+
 /// Tool state machine. Shared by mouse input and automation.
 pub fn tool_event(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) {
     tool_event_with_view(app, ev, mods, None);
@@ -519,22 +541,7 @@ pub(super) fn tool_event_with_view(app: &mut PhotocraftApp, ev: ToolEvent, mods:
     if handle_eyedropper_event(app, tool, ev, mods) {
         return;
     }
-    // fork: the Swatch Picker samples like the Eyedropper and asks for the swatch's name and folder.
-    if tool == Tool::SwatchPicker {
-        if let ToolEvent::Down { x, y, .. } = ev {
-            let rgb = super::cursors::eyedropper_color(app, x, y);
-            crate::hr_swatch_pick::open(app, rgb);
-        }
-        return;
-    }
-    // fork: Shape Builder tool (UPSTREAM.md › Shape Builder tool).
-    if tool == Tool::ShapeBuilder {
-        crate::hr_shape_builder::pointer(app, ev, mods);
-        return;
-    }
-    // fork: Scissors tool (UPSTREAM.md › Scissors tool).
-    if tool == Tool::Scissors {
-        crate::hr_scissors::pointer(app, ev);
+    if fork_tool_event(app, tool, ev, mods) {
         return;
     }
     // A locked layer (the Background without a selection, say): no drag, and Photoshop's message

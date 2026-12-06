@@ -4,6 +4,13 @@ pub static ICONS: &[(&str, &[u8])] = &[
     // fork: Swatch Picker tool (UPSTREAM.md › Swatch Picker tool).
     ("swatch-picker", include_bytes!("../../../assets/icons/swatch-picker.svg")),
     ("shape-builder", include_bytes!("../../../assets/icons/shape-builder.svg")), // fork: Shape Builder tool
+    // fork: Illustrator-style vector tools (UPSTREAM.md).
+    ("vector-pencil", include_bytes!("../../../assets/icons/vector-pencil.svg")),
+    ("smooth-tool", include_bytes!("../../../assets/icons/smooth-tool.svg")),
+    ("knife", include_bytes!("../../../assets/icons/knife.svg")),
+    ("vector-eraser", include_bytes!("../../../assets/icons/vector-eraser.svg")),
+    ("reflect", include_bytes!("../../../assets/icons/reflect.svg")),
+    ("shear", include_bytes!("../../../assets/icons/shear.svg")),
     // fork: adjustment layer icons (UPSTREAM.md › Effect layers).
     ("chart-no-axes-column", include_bytes!("../../../assets/icons/chart-no-axes-column.svg")),
     ("chart-spline", include_bytes!("../../../assets/icons/chart-spline.svg")),

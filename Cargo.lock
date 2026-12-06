@@ -5803,6 +5803,7 @@ dependencies = [
  "craft-print",
  "exr",
  "flate2",
+ "kurbo 0.13.1",
  "photocraft-affinity",
  "photocraft-algo",
  "photocraft-cms",

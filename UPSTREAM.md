@@ -2146,6 +2146,30 @@ the same commit. Format:
   `tools/remove_type_layer_tests.rs` that expect the prompt for these tools on Smart Object, type
   and fill layers now see a new layer instead; adapt them if upstream changes the prompt.
 
+### Illustrator-style vector tools (since 2026-12-06)
+- What: new tools on the Vector toolbar: Vector Pencil (smooth shapes from a freehand drag,
+  Fidelity, continues the selected open path from its end, closes near the start or with Alt),
+  Smooth (refits the part of the selected shapes it is dragged over), Knife (cuts filled shapes
+  apart, Alt straight), Vector Eraser (round brush that erases area from shapes and parts of
+  stroked paths), Rotate, Reflect, Scale and Shear (click sets the reference point, drag
+  transforms with outline preview, Shift snaps/uniform, Alt copies; options bar has exact values
+  with Apply / Copy). In Vector mode Illustrator's letters pick tools: V A P N C Shift+C R O S M L
+  \ + - T Shift+E Shift+O; every other key keeps its Photoshop meaning, Pixel mode is unchanged.
+- Why: Magnus's improvement phase 4: vector tools must work like Illustrator (15 years of muscle
+  memory).
+- Files: engine `crates/engine/src/cmd/hr_vector_tools_cmds.rs` (+ `hr_vector_tools_tests.rs`;
+  `vector.pencil`, `vector.smoothAlong`, `vector.knife`, `vector.erase`, `vector.transformTool`),
+  registered in `cmd.rs`; `kurbo` added to `crates/engine/Cargo.toml`; tool ids in
+  `shell_commands.rs`. UI `crates/ui-egui/src/tools/hr_vector_tools.rs`,
+  `input/hr_vector_keys.rs`; `// fork:` lines in `state/tool.rs`, `state/tool_options.rs`,
+  `icons.rs`, `icon_data.rs`, `icon_optical.rs` (regenerated), `tools.rs`, `lib.rs`, `input.rs`,
+  `input/shortcuts.rs`, `canvas/tool_input.rs`, `canvas/tool_cursor/hr_icon.rs`,
+  `tools/vector_ui/overlay.rs`, `tools/vector_ui.rs` and `shapes.rs` (fill/stroke params
+  pub(crate)), `tools/tool_reset.rs`, `panels/options_bar.rs`, `panels/hr_vector_toolbar.rs`.
+  Icons `assets/icons/{vector-pencil,smooth-tool,knife,vector-eraser,reflect,shear}.svg` (own
+  drawings, in ATTRIBUTION.md).
+- On sync: if upstream adds tools to `Tool`, keep ours in `Tool::ALL` and bump its length.
+
 ### Select and Mask on effect masks (since 2026-12-06)
 - What: an effect's own mask has "Select and Mask…" in its right-click menu. The workspace opens
   on that mask (its pixels are the starting selection) and OK writes the refined edge back into

@@ -321,7 +321,7 @@ use std::sync::{Arc, Weak};
 
 use path_ops::{selected_document_geometry, targeted_vector_mask_id};
 pub(crate) use pen::{finish_pen_if_left, freeform_finish_owned};
-use shapes::{fill_param, stroke_param};
+pub(crate) use shapes::{fill_param, stroke_param}; // fork: pub(crate) for Illustrator-style vector tools
 
 /// Commit a valid source-owned draft on a tab switch; otherwise cancel with an actionable diagnostic.
 pub(crate) fn cancel_stale_pen(app: &mut PhotocraftApp) -> bool {

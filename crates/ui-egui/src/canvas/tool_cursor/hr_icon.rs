@@ -100,6 +100,13 @@ pub(crate) fn has_box(tool: Tool) -> bool {
             | Tool::SwatchPicker
             | Tool::ShapeBuilder // fork: Shape Builder tool
             | Tool::Scissors // fork: Scissors tool
+            | Tool::VectorPencil // fork: Illustrator-style vector tools
+            | Tool::Smooth
+            | Tool::Knife
+            | Tool::Rotate
+            | Tool::Reflect
+            | Tool::Scale
+            | Tool::Shear
     ) || is_pen(tool)
 }
 
