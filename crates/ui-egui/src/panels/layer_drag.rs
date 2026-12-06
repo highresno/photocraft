@@ -402,10 +402,21 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
         if resp.double_clicked() {
             match i.checked_sub(1) {
                 Some(index) => {
-                    crate::layer_style::open_single(app, Some(l.id), crate::layer_style::Single::Instance(index));
+                    // fork: the effect's settings in the overlay (UPSTREAM.md › Live Effects).
+                    if app.session.active().is_some_and(|s| s.active_layer != Some(l.id)) {
+                        let _ = app.run("layer.select", json!({"layer": l.id.0}));
+                    }
+                    let ctx = ui.ctx().clone();
+                    crate::panels::hr_fx_props::open_item_overlay(app, &ctx, l.id, index);
                 }
                 None => {
-                    crate::layer_style::open_for_layer(app, l.id, kind);
+                    // fork: no old Effects window: the layer's blending overlay.
+                    let _ = kind;
+                    if app.session.active().is_some_and(|s| s.active_layer != Some(l.id)) {
+                        let _ = app.run("layer.select", json!({"layer": l.id.0}));
+                    }
+                    let ctx = ui.ctx().clone();
+                    crate::panels::hr_fx_props::open_blending(app, &ctx);
                 }
             }
         }

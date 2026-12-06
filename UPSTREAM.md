@@ -228,6 +228,16 @@ the same commit. Format:
   compose `masks::layer_masks` builds them). Smart objects use the same one Effects list with masks
   (`takes_effect_stack`, `stack_owner`); PSD bakes a smart object whose stack holds an effect.
   On sync: new compose/gpu paths that apply `layer.mask` directly must skip `masks_in_stack` layers.
+- Old Effects window retired (same feature, Magnus 2026-12-06 "clean up after yourself"): no menu,
+  button or double-click opens the big Layer Style dialog any more. `layer.layerStyle.blendingOptions`
+  without params (menus, right-click, double-click on a layer row, the fx menu) opens a small
+  Blending Options overlay (`hr_fx_props::open_blending`/`show_blending`: the dialog's blending page,
+  applied at once as one History step, outside click/OK keeps, Cancel/Esc undoes). A group's effect
+  row double-click opens that effect in the effect overlay (`open_item_overlay`). The full dialog
+  stays only for automation (`ui.dialog` "layerStyle"). Effect pages in Properties and overlays are
+  compact (`layer_style.rs` `COMPACT`, `label_w()`: narrower labels, no second heading); check box
+  labels wrap (`widgets/buttons.rs`). Files: `panels/hr_fx_props.rs`, `menus/invoke.rs`,
+  `panels/layer_drag.rs`, `dialogs/layer_style{.rs,/contour.rs}`, `widgets/buttons.rs`, `app/frame.rs`.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

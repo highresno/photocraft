@@ -380,6 +380,7 @@ impl PhotocraftApp {
         rasterize_prompt::run_pending(self, &ctx);
         crate::hr_vector_export_ui::show(self, &ctx); // fork: UPSTREAM.md › Vector export
         crate::panels::hr_fx_props::show_overlay(self, &ctx); // fork: UPSTREAM.md › Live Effects
+        crate::panels::hr_fx_props::show_blending(self, &ctx); // fork: UPSTREAM.md › Live Effects
         jobs_ui::dialog(self, &ctx);
         discard_ui::show(self, &ctx);
         tiff_options_ui::show(self, &ctx);

@@ -745,11 +745,12 @@ pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate:
     }
     ui.separator();
     if menu.item(ui, tl!("Blending Options…")) {
+        // fork: the layer's blending in the small overlay (UPSTREAM.md › Live Effects).
         if let Some(l) = layer {
-            open_for_layer(app, l, Some(BLENDING));
-        } else {
-            open(app, Some(BLENDING));
+            let _ = app.run("layer.select", json!({"layer": l.0}));
         }
+        let ctx = ui.ctx().clone();
+        crate::panels::hr_fx_props::open_blending(app, &ctx);
     }
 }
 
@@ -823,6 +824,11 @@ pub fn add_effect(app: &mut PhotocraftApp, ctx: &egui::Context, layer: Option<ph
 pub fn open(app: &mut PhotocraftApp, select: Option<&str>) -> Option<u64> {
     let f = open_fields(app, select)?;
     Some(app.ui.open_dialog(crate::state::DialogKind::LayerStyle, f))
+}
+
+/// fork: the Blending Options fields for the active layer (the blending overlay).
+pub(crate) fn blending_fields(app: &mut PhotocraftApp) -> Option<Map<String, Value>> {
+    open_fields(app, Some(BLENDING))
 }
 
 /// The dialog's fields for the active layer (fork: split out of [`open`] for [`open_single`]).
@@ -1148,7 +1154,9 @@ pub fn body_with_response(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Ma
 pub(crate) fn properties_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, selected: &str) {
     let invalid = validate_params(f).err();
     let mut style_click: Option<String> = None;
+    COMPACT.with(|c| c.set(true));
     page(app, ui, f, selected, invalid.as_deref(), &mut style_click);
+    COMPACT.with(|c| c.set(false));
     contour::editor(app, ui, f);
 }
 
@@ -1285,7 +1293,7 @@ fn blending_page(ui: &mut egui::Ui, p: &mut Value, names: &[String]) {
     let num = |p: &Value, k: &str, d: f64| p.get(k).and_then(Value::as_f64).unwrap_or(d) as f32;
     widgets::section_label(ui, "General Blending");
     ui.horizontal(|ui| {
-        widgets::row_label(ui, "Blend Mode", LABEL_W);
+        widgets::row_label(ui, "Blend Mode", label_w());
         let mut cur = p.get("blend").and_then(Value::as_str).unwrap_or("Normal").to_string();
         // Photoshop's modes, plus the layer's own Paint.NET mode when it has one (an imported .pdn).
         let own = photocraft_color::BlendMode::PAINT_NET_MODES.into_iter().find(|m| m.label() == cur);
@@ -1295,18 +1303,18 @@ fn blending_page(ui: &mut egui::Ui, p: &mut Value, names: &[String]) {
         }
     });
     let mut v = num(p, "opacity", 100.0);
-    if widgets::slider_line(ui, "Opacity", LABEL_W, &mut v, 0.0..=100.0, "%").changed() {
+    if widgets::slider_line(ui, "Opacity", label_w(), &mut v, 0.0..=100.0, "%").changed() {
         p["opacity"] = json!(v.round());
     }
     widgets::hairline(ui);
     widgets::section_label(ui, "Advanced Blending");
     let mut v = num(p, "fillOpacity", 100.0);
-    if widgets::slider_line(ui, "Fill Opacity", LABEL_W, &mut v, 0.0..=100.0, "%").changed() {
+    if widgets::slider_line(ui, "Fill Opacity", label_w(), &mut v, 0.0..=100.0, "%").changed() {
         p["fillOpacity"] = json!(v.round());
     }
     // Channels: one check box per colour channel (checked = blends).
     ui.horizontal(|ui| {
-        widgets::row_label(ui, "Channels:", LABEL_W);
+        widgets::row_label(ui, "Channels:", label_w());
         let mut ch: Vec<bool> =
             p.get("channels").and_then(Value::as_array).map(|a| a.iter().map(|v| v.as_bool().unwrap_or(true)).collect()).unwrap_or_default();
         ch.resize(names.len(), true);
@@ -1321,7 +1329,7 @@ fn blending_page(ui: &mut egui::Ui, p: &mut Value, names: &[String]) {
         }
     });
     ui.horizontal(|ui| {
-        widgets::row_label(ui, "Knockout", LABEL_W);
+        widgets::row_label(ui, "Knockout", label_w());
         let mut cur = p.get("knockout").and_then(Value::as_str).unwrap_or("none").to_string();
         let opts: Vec<(String, &str)> = KNOCKOUT.iter().map(|(v, l)| (v.to_string(), *l)).collect();
         if widgets::dropdown(ui, "fx-blendingOptions-knockout", tl!("Knockout"), &mut cur, &opts, 150.0) {
@@ -1343,7 +1351,7 @@ fn blending_page(ui: &mut egui::Ui, p: &mut Value, names: &[String]) {
     }
     let sel = p.get("blendIfChannel").and_then(Value::as_u64).map_or(0, |v| v as usize).min(entries - 1);
     ui.horizontal(|ui| {
-        widgets::row_label(ui, "Blend If:", LABEL_W);
+        widgets::row_label(ui, "Blend If:", label_w());
         // A colour document lists Gray first; a one-channel document only its channel (Gray).
         let label = |i: usize| -> String {
             if entries == names.len() {
@@ -1611,6 +1619,17 @@ const SIDE_W: f32 = 112.0;
 
 const LABEL_W: f32 = 104.0;
 
+thread_local! {
+    /// fork: the page is drawn narrow, in the Properties panel or the overlay (UPSTREAM.md › Live
+    /// Effects): shorter label column, no page heading.
+    static COMPACT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The label column's width (narrower in [`COMPACT`] pages).
+fn label_w() -> f32 {
+    if COMPACT.with(std::cell::Cell::get) { 84.0 } else { LABEL_W }
+}
+
 /// The bar under the effect list (fx, move up, move down, delete).
 const BAR_H: f32 = 30.0;
 
@@ -1808,7 +1827,7 @@ fn pick_from_fx_menu(f: &mut Map<String, Value>, kind: &str) {
 /// A check box in a page's control column, under the controls rather than the labels.
 fn checkbox_line(ui: &mut egui::Ui, on: &mut bool, label: &str) -> bool {
     ui.horizontal(|ui| {
-        ui.add_space(LABEL_W + ui.spacing().item_spacing.x);
+        ui.add_space(label_w() + ui.spacing().item_spacing.x);
         widgets::checkbox(ui, on, label).changed()
     })
     .inner
@@ -1856,8 +1875,11 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
         entry(f, selected).and_then(|e| e.get("kind").and_then(Value::as_str)).unwrap_or("").to_string()
     };
     let label = KINDS.iter().find(|k| k.0 == sel_kind).map(|k| k.1).unwrap_or(if selected == BLENDING { "Blending Options" } else { "" });
-    ui.label(RichText::new(tl!(&label)).font(crate::theme::semibold(14.0)).color(t.text));
-    ui.add_space(6.0);
+    // fork: the compact page's header row already names the effect.
+    if !COMPACT.with(std::cell::Cell::get) {
+        ui.label(RichText::new(tl!(&label)).font(crate::theme::semibold(14.0)).color(t.text));
+        ui.add_space(6.0);
+    }
     // Only reachable through `ui.dialog.set`: say what is wrong once, keep the bad value.
     if let Some(error) = invalid {
         ui.colored_label(t.danger, error);
@@ -1892,7 +1914,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
         match kind_p {
             P::Angle => {
                 let mut v = disp.get(key).and_then(Value::as_f64).unwrap_or(0.0) as f32;
-                if widgets::angle_dial_line(ui, label, Some(LABEL_W), &mut v, -180.0..=180.0).changed() {
+                if widgets::angle_dial_line(ui, label, Some(label_w()), &mut v, -180.0..=180.0).changed() {
                     let value = json!(v);
                     disp[key] = value.clone();
                     set_param(f, selected, key, value);
@@ -1900,7 +1922,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
             }
             P::Slider(min, max, unit) => {
                 let mut v = disp.get(key).and_then(Value::as_f64).unwrap_or(min as f64) as f32;
-                if widgets::slider_line(ui, label, LABEL_W, &mut v, min..=max, unit).changed() {
+                if widgets::slider_line(ui, label, label_w(), &mut v, min..=max, unit).changed() {
                     let value = json!(v.round());
                     disp[key] = value.clone();
                     set_param(f, selected, key, value);
@@ -1908,7 +1930,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
             }
             P::Color => {
                 ui.horizontal(|ui| {
-                    widgets::row_label(ui, label, LABEL_W);
+                    widgets::row_label(ui, label, label_w());
                     let color = disp.get(key).and_then(Value::as_str).unwrap_or("#000000");
                     let response = widgets::color_swatch(ui, parse_hex(color)).on_hover_text(tl!("Color Picker (Layer Style Color)"));
                     if response.clicked() {
@@ -1918,7 +1940,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
             }
             P::Blend => {
                 ui.horizontal(|ui| {
-                    widgets::row_label(ui, label, LABEL_W);
+                    widgets::row_label(ui, label, label_w());
                     let mut cur = disp.get(key).and_then(Value::as_str).unwrap_or("Normal").to_string();
                     let opts: Vec<(String, &str)> = photocraft_color::BlendMode::LAYER_MODES.iter().map(|m| (m.label().to_string(), m.label())).collect();
                     if widgets::dropdown(ui, &format!("fx-blend-{selected}-{key}"), tl!(&label), &mut cur, &opts, 150.0) {
@@ -1930,7 +1952,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
             }
             P::GradientMethod => {
                 ui.horizontal(|ui| {
-                    widgets::row_label(ui, label, LABEL_W);
+                    widgets::row_label(ui, label, label_w());
                     let mut current = disp.get(key).and_then(Value::as_str).unwrap_or("custom").to_string();
                     let mut options = vec![
                         ("smooth".to_string(), "Smooth"),
@@ -1966,7 +1988,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
             }
             P::Choice(options) => {
                 ui.horizontal(|ui| {
-                    widgets::row_label(ui, label, LABEL_W);
+                    widgets::row_label(ui, label, label_w());
                     let mut cur = disp.get(key).and_then(Value::as_str).unwrap_or(options[0].0).to_string();
                     let opts: Vec<(String, &str)> = options.iter().map(|(v, l)| (v.to_string(), *l)).collect();
                     if widgets::dropdown(ui, &format!("fx-{sel_kind}-{key}"), tl!(&label), &mut cur, &opts, 150.0) {
@@ -1983,7 +2005,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
                     .map(|a| a.iter().filter_map(|e| Some((e.get(0)?.as_str()?.to_string(), e.get(1)?.as_str()?.to_string()))).collect())
                     .unwrap_or_default();
                 ui.horizontal(|ui| {
-                    widgets::row_label(ui, label, LABEL_W);
+                    widgets::row_label(ui, label, label_w());
                     let mut cur = disp
                         .get(key)
                         .and_then(Value::as_str)
@@ -2020,13 +2042,14 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
     // Wrap: translated labels (ru, de) can be wider than the page column.
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Min).with_main_wrap(true), |ui| {
         ui.add_enabled_ui(page_kind, |ui| {
-            if crate::widgets::secondary_button(ui, tl!("Reset to Default"), 130.0).clicked()
+            let compact = COMPACT.with(std::cell::Cell::get); // fork: narrow pages
+            if crate::widgets::secondary_button(ui, tl!("Reset to Default"), if compact { 0.0 } else { 130.0 }).clicked()
                 && let Ok(v) = app.run("layer.layerStyle.defaultFor", json!({"kind": sel_kind}))
                 && let Some(e) = entry_mut(f, selected)
             {
                 e["params"] = v["params"].clone();
             }
-            if crate::widgets::secondary_button(ui, tl!("Make Default"), 110.0).clicked()
+            if crate::widgets::secondary_button(ui, tl!("Make Default"), if compact { 0.0 } else { 110.0 }).clicked()
                 && app.run("layer.layerStyle.makeDefault", json!({"kind": sel_kind, "params": disp})).is_ok()
                 && let Some(d) = f.get_mut(USER_DEFAULTS).and_then(Value::as_object_mut)
             {

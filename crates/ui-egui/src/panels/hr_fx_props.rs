@@ -411,6 +411,8 @@ struct Overlay {
     index: usize,
     /// The stage as it was when the overlay opened, for Cancel.
     original: photocraft_doc::SmartFilter,
+    /// An effect of the layer's own list (a group's): the list as it was, for Cancel.
+    items: Option<Vec<photocraft_doc::Effect>>,
     /// Frame it opened in: the double-click that opened it is not a click outside.
     opened: u64,
 }
@@ -433,7 +435,25 @@ pub(crate) fn open_overlay(app: &mut PhotocraftApp, ctx: &egui::Context, layer: 
         return;
     };
     let opened = ctx.cumulative_frame_nr();
-    ctx.data_mut(|d| d.insert_temp(overlay_id(), Overlay { layer: layer.0, index, original, opened }));
+    ctx.data_mut(|d| d.insert_temp(overlay_id(), Overlay { layer: layer.0, index, original, items: None, opened }));
+}
+
+/// Open effect `index` of `layer`'s own effect list (layers without a filter stack, like groups)
+/// in the overlay.
+pub(crate) fn open_item_overlay(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerId, index: usize) {
+    let Some(l) = app.session.active().and_then(|s| s.doc.layer(layer)) else { return };
+    let Some(fx) = l.effects.items.get(index) else { return };
+    let original = photocraft_doc::SmartFilter {
+        command: photocraft_doc::STYLE_STAGE.into(),
+        params: json!({"fx": serde_json::to_value(fx).unwrap_or(Value::Null)}),
+        blend: photocraft_color::BlendMode::Normal,
+        opacity: 1.0,
+        visible: true,
+    };
+    let items = Some(l.effects.items.clone());
+    reveal(app, ctx, layer, index);
+    let opened = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| d.insert_temp(overlay_id(), Overlay { layer: layer.0, index, original, items, opened }));
 }
 
 fn close_overlay(ctx: &egui::Context) {
@@ -444,7 +464,7 @@ fn close_overlay(ctx: &egui::Context) {
 /// them, Cancel puts the effect back as it was.
 pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let Some(ov) = ctx.data(|d| d.get_temp::<Overlay>(overlay_id())) else { return };
-    let selected = ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id()));
+    let selected = if ov.items.is_some() { selected(ctx) } else { ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id())) };
     let active = app.session.active().and_then(|s| s.active_layer).map(|l| l.0);
     if selected != Some((ov.layer, ov.index)) || active != Some(ov.layer) {
         close_overlay(ctx);
@@ -462,7 +482,8 @@ pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
         .show(ctx, |ui| {
             ui.set_width(340.0);
             egui::ScrollArea::vertical().max_height(ctx.content_rect().height() * 0.7).show(ui, |ui| {
-                if !show_filter(app, ui) {
+                let shown = if ov.items.is_some() { show(app, ui) } else { show_filter(app, ui) };
+                if !shown {
                     outcome = Some(true);
                 }
             });
@@ -479,18 +500,8 @@ pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
             });
         });
     // A click outside (not on a menu or picker it opened) keeps the changes and closes it.
-    if outcome.is_none() && ctx.cumulative_frame_nr() > ov.opened.saturating_add(1) {
-        let window_layer = resp.as_ref().map(|r| r.response.layer_id);
-        let outside = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten()).is_some_and(|pos| {
-            match ctx.layer_id_at(pos) {
-                Some(l) if Some(l) == window_layer => false,
-                Some(l) => !matches!(l.order, egui::Order::Foreground | egui::Order::Tooltip | egui::Order::Debug),
-                None => true,
-            }
-        });
-        if outside {
-            outcome = Some(true);
-        }
+    if outcome.is_none() && clicked_outside(ctx, resp.as_ref().map(|r| r.response.layer_id), ov.opened) {
+        outcome = Some(true);
     }
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         outcome = Some(false);
@@ -500,6 +511,16 @@ pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
     match outcome {
         Some(true) => close_overlay(ctx),
+        Some(false) if ov.items.is_some() => {
+            close_overlay(ctx);
+            if let Some(items) = &ov.items
+                && let Err(e) = replace(app, ov.layer, items)
+            {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+            ctx.data_mut(|d| d.remove::<State>(state_id()));
+        }
         Some(false) => {
             close_overlay(ctx);
             let o = &ov.original;
@@ -519,5 +540,117 @@ pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
             ctx.data_mut(|d| d.remove::<FilterState>(filter_state_id()));
         }
         None => {}
+    }
+}
+
+/// A press outside the overlay window (not on a menu or picker it opened), after its first frames.
+fn clicked_outside(ctx: &egui::Context, window: Option<egui::LayerId>, opened: u64) -> bool {
+    if ctx.cumulative_frame_nr() <= opened.saturating_add(1) {
+        return false;
+    }
+    ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten()).is_some_and(|pos| match ctx.layer_id_at(pos) {
+        Some(l) if Some(l) == window => false,
+        Some(l) => !matches!(l.order, egui::Order::Foreground | egui::Order::Tooltip | egui::Order::Debug),
+        None => true,
+    })
+}
+
+// ---- The layer's Blending Options overlay (replaces the old Effects window's page) ----
+
+fn blending_id() -> egui::Id {
+    egui::Id::unique("hr-blending-overlay")
+}
+
+#[derive(Clone)]
+struct Blending {
+    layer: u64,
+    fields: Map<String, Value>,
+    applied: u64,
+    key: String,
+    changed: bool,
+    opened: u64,
+}
+
+/// Open the active layer's Blending Options (blend mode, opacity, fill, knockout, Blend If...) in
+/// a small overlay in the middle of the screen.
+pub(crate) fn open_blending(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    let Some(layer) = app.session.active().and_then(|s| s.active_layer) else { return };
+    let Some(fields) = crate::layer_style::blending_fields(app) else { return };
+    static OPENS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let key = format!("hr-blending:{}", OPENS.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    let applied = crate::layer_style::preview_hash(&fields);
+    let opened = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| d.insert_temp(blending_id(), Blending { layer: layer.0, fields, applied, key, changed: false, opened }));
+}
+
+/// Draw the Blending Options overlay, if open. Changes apply at once (one History step); a click
+/// outside or OK keeps them, Cancel or Esc undoes them.
+pub(crate) fn show_blending(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    let Some(mut b) = ctx.data(|d| d.get_temp::<Blending>(blending_id())) else { return };
+    if app.session.active().and_then(|s| s.active_layer).map(|l| l.0) != Some(b.layer) {
+        ctx.data_mut(|d| d.remove::<Blending>(blending_id()));
+        return;
+    }
+    let t = Tokens::get(ctx);
+    let mut outcome: Option<bool> = None;
+    let resp = egui::Window::new(tl!("Blending Options"))
+        .id(egui::Id::unique("hr-blending-overlay-window"))
+        .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .collapsible(false)
+        .resizable(false)
+        .title_bar(false)
+        .frame(egui::Frame::new().fill(t.card).stroke(egui::Stroke::new(1.0, t.card_border)).corner_radius(t.radius_lg).inner_margin(12.0))
+        .show(ctx, |ui| {
+            ui.set_width(380.0);
+            ui.horizontal(|ui| {
+                let (icon, _) = ui.allocate_exact_size(vec2(18.0, 18.0), egui::Sense::hover());
+                crate::icons::paint(ui, icon, "sliders-horizontal", 14.0, t.icon);
+                ui.label(RichText::new(tl!("Blending Options")).strong().color(t.text));
+            });
+            ui.add_space(4.0);
+            crate::widgets::hairline(ui);
+            ui.add_space(6.0);
+            egui::ScrollArea::vertical().max_height(ctx.content_rect().height() * 0.7).show(ui, |ui| {
+                crate::layer_style::properties_page(app, ui, &mut b.fields, crate::layer_style::BLENDING);
+            });
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if crate::widgets::primary_button(ui, tl!("OK"), 72.0).clicked() {
+                        outcome = Some(true);
+                    }
+                    if crate::widgets::secondary_button(ui, tl!("Cancel"), 72.0).clicked() {
+                        outcome = Some(false);
+                    }
+                });
+            });
+        });
+    let now = crate::layer_style::preview_hash(&b.fields);
+    if now != b.applied {
+        match crate::layer_style::apply_coalesced(app, &b.fields, &b.key) {
+            Ok(_) => b.changed = true,
+            Err(e) => {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+        }
+        b.applied = now;
+    }
+    if outcome.is_none() && clicked_outside(ctx, resp.as_ref().map(|r| r.response.layer_id), b.opened) {
+        outcome = Some(true);
+    }
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        outcome = Some(false);
+    }
+    match outcome {
+        Some(keep) => {
+            ctx.data_mut(|d| d.remove::<Blending>(blending_id()));
+            if !keep && b.changed {
+                let _ = app.run("edit.undo", json!({}));
+            }
+        }
+        None => {
+            ctx.data_mut(|d| d.insert_temp(blending_id(), b));
+        }
     }
 }

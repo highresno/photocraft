@@ -104,9 +104,9 @@ pub(super) fn row(
     ui.horizontal(|ui| {
         // In the page's label column, empty for Bevel & Emboss's Contour (its check box is above).
         if label.is_empty() {
-            ui.allocate_exact_size(vec2(super::LABEL_W, 1.0), Sense::hover());
+            ui.allocate_exact_size(vec2(super::label_w(), 1.0), Sense::hover());
         } else {
-            crate::widgets::row_label(ui, label, super::LABEL_W);
+            crate::widgets::row_label(ui, label, super::label_w());
         }
         let c = contour_of(disp.get(key));
         let (r, thumb) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::click());

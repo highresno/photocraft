@@ -458,7 +458,11 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
             crate::smart_filter_dialog::open(app, layer, index).map(|id| json!({"dialog": id}))
         }
         "layer.layerStyle.blendingOptions" if params.as_object().is_none_or(|o| o.is_empty()) => {
-            crate::layer_style::open(app, Some(crate::layer_style::BLENDING)).map(|d| json!({"dialog": d})).ok_or_else(|| "no active layer".to_string())
+            // fork: the small Blending Options overlay, not the old Effects window (UPSTREAM.md ›
+            // Live Effects).
+            app.session.active().and_then(|s| s.active_layer).ok_or("no active layer")?;
+            crate::panels::hr_fx_props::open_blending(app, ctx);
+            Ok(json!({"overlay": "blendingOptions"}))
         }
         // Only interactive creation opens the Color Picker; it creates the layer on OK,
         // so Cancel leaves neither an orphan layer nor an undo/redo history entry.
