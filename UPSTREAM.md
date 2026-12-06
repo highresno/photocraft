@@ -96,6 +96,7 @@ the same commit. Format:
   - #15475 (crastinator): Exposure's darkest tones match Photoshop. Upstream title: "fix(compose): Exposure's darkest results follow the reference's linear toe (#14635)".
   - #15823 (hnoerenberg): Quick Selection no longer cuts off the edge of the object you click. Upstream title: "fix(segment): a Quick Selection click reads the ring outside its footprint".
   - #17935 (KEEP_DARK [-อาร์ต-]): Word jumps in Thai text keep vowels and tone marks with their word. Upstream title: "fix(text): keep Thai vowels and tone marks in their word".
+  - #18750 (Sandip Patel): The Layer menu has a separator between Combine Shapes and Align. Upstream title: "Fix #18448: add separator between Combine Shapes and Align in Layer menu".
 <!-- community-fixes-end -->
 
 ### Finder Layers panel (since 2026-12-05)
