@@ -4,7 +4,7 @@
 //! export and the composite never see it (UPSTREAM.md › Vector-style path tools).
 
 use photocraft_color::{BlendMode, Color};
-use photocraft_doc::{Document, Effect, Effects, FxCommon, LayerContent, LayerId};
+use photocraft_doc::{Document, Effect, Effects, Fill, FxCommon, Layer, LayerContent, LayerId};
 use photocraft_engine::prefs::VectorMaskEditOverlay;
 
 use crate::PhotocraftApp;
@@ -52,9 +52,10 @@ pub(crate) fn ghost(app: &PhotocraftApp, idx: usize, doc: &Document, revision: u
     }
     let (id, _) = crate::vector_ui::targeted_vector_mask(app)?;
     let layer = doc.layer(LayerId(id))?;
-    // A clipped layer's hidden part is clipped again by the base, and a group's copy would
-    // duplicate its whole subtree: show those as they are.
-    if layer.clipped || matches!(layer.content, LayerContent::Group(_)) || !layer.visible {
+    // A clipped pixel layer's hidden part is clipped again by the base: show it as it is.
+    // Layers without pixels of their own (adjustment, group, Vector layer) get a canvas-wide
+    // tint instead, which follows the clip like the layer does.
+    if (layer.clipped && !covers_canvas(&layer.content)) || !layer.visible {
         return None;
     }
     // The tint is part of the key, so a colour or strength change rebuilds the preview.
@@ -71,10 +72,32 @@ pub(crate) fn overlay_color(g: &photocraft_engine::prefs::General) -> ([f32; 3],
     (rgb, if o.is_finite() { o.clamp(0.0, 100.0) / 100.0 } else { 0.65 })
 }
 
+/// Layers whose effect reaches the whole canvas (or artboard) rather than pixels of their own:
+/// their hidden part is everything outside the mask.
+fn covers_canvas(content: &LayerContent) -> bool {
+    matches!(content, LayerContent::Adjustment(_) | LayerContent::Group(_))
+}
+
 impl Ghost {
-    /// A copy of `doc` with a tinted, unmasked duplicate of the layer under it.
+    /// A copy of `doc` with the hidden part of the layer tinted: a tinted, unmasked duplicate of
+    /// the layer under it, or, for a layer without pixels of its own, a tint layer above it
+    /// masked by the inverse of its vector mask.
     pub(crate) fn build(&self, doc: &Document) -> Option<Document> {
-        let mut ghost = doc.layer(self.layer)?.duplicate();
+        let layer = doc.layer(self.layer)?;
+        if covers_canvas(&layer.content) {
+            let mut mask = layer.vector_mask.clone()?;
+            mask.path.inverted = !mask.path.inverted;
+            mask.density = 1.0;
+            mask.enabled = true;
+            let mut tint = Layer::new("Vector mask overlay", LayerContent::Fill(Fill::Solid(self.tint)));
+            tint.opacity = self.strength;
+            tint.vector_mask = Some(mask);
+            tint.clipped = layer.clipped;
+            let mut shown = doc.clone();
+            shown.insert_above(Some(self.layer), tint);
+            return Some(shown);
+        }
+        let mut ghost = layer.duplicate();
         ghost.vector_mask = None;
         ghost.clipped = false;
         ghost.blend = BlendMode::Normal;

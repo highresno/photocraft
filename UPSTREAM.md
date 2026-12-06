@@ -2563,6 +2563,16 @@ the same commit. Format:
 - On sync: if upstream changes `PEN_MENU` or Direct Selection's ⇧-click, keep these rows and the
   `// fork:` block in `press`.
 
+### Vector mask overlay on adjustment layers and groups (since 2026-12-07)
+- What: the tint over the part a vector mask hides (while a path tool edits it) now also shows on
+  adjustment layers (Curves, Levels…), groups and Vector layers, and on clipped adjustment
+  layers. Those layers have no pixels of their own, so the whole canvas (artboard) outside the
+  mask is tinted with the chosen colour and strength, as on a pixel layer. Display only.
+- Why: Magnus saw no tint on a Curves layer; it should work as on a pixel layer.
+- Files: `crates/ui-egui/src/tools/hr_vector_mask_view.rs` (`covers_canvas`, the tint layer in
+  `Ghost::build`: a solid fill above the layer with the inverted vector mask).
+- On sync: nothing upstream; the file is ours.
+
 ### Save prompt at the pointer (since 2026-12-06)
 - What: closing an unsaved document with the × on its tab, or a middle click on the tab, opens the
   "save changes?" prompt right under the mouse pointer (kept on screen). Ctrl+W, the menus and
