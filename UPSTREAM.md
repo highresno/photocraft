@@ -1768,6 +1768,8 @@ the same commit. Format:
   canvas. In .ai the images are one picture under the vectors (vectors under an image join it),
   shapes at full opacity, solid paint only. Type goes in as an image for now (real text later).
   RGB and Grayscale documents. Saving a copy with a .svg or .ai name writes the defaults.
+  A layer with anything in its Effects list (filters or effects) goes in as an image too, with
+  its effects (2026-12-06; before, the effects were silently left out).
 - Why: Magnus wants SVG/Illustrator export that keeps vectors as vectors, loses nothing, and
   shows before export what stays vector and what is rasterized.
 - Files: `crates/io/src/hr_vector_export.rs` (new: `rows`, `preview`, `export_svg_with`,

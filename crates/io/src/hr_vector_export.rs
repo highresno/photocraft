@@ -67,6 +67,12 @@ fn is_effect_layer(l: &Layer) -> bool {
     matches!(&l.content, LayerContent::Smart(sm) if matches!(&sm.source, SmartSource::Embedded { file_name, bytes } if file_name == "photocraft-effect-layer" && bytes.is_empty()))
 }
 
+/// Why `layer` will be written as an image by Export Vector (SVG, the more capable format), or
+/// `None` when it can stay vectors. The Layers panel marks such Vector layers with this reason.
+pub fn image_reason(layer: &Layer) -> Option<&'static str> {
+    not_vector(layer, Format::Svg)
+}
+
 /// Why `layer` can't be written as vectors (a group's visible children all must be).
 fn not_vector(layer: &Layer, format: Format) -> Option<&'static str> {
     if layer.blend != BlendMode::Normal && !(layer.is_group() && layer.blend == BlendMode::PassThrough) {
@@ -83,6 +89,10 @@ fn not_vector(layer: &Layer, format: Format) -> Option<&'static str> {
     }
     if layer.effects.enabled && !layer.effects.items.is_empty() {
         return Some("layer effects");
+    }
+    // The Effects list (filters and effects in free order) draws pixels too.
+    if layer.effects.live.as_ref().is_some_and(|sm| sm.smart_filters.iter().any(|f| f.visible)) {
+        return Some("effects");
     }
     match &layer.content {
         LayerContent::Group(g) => {
@@ -741,6 +751,22 @@ pub fn export_ai(doc: &Document, ctl: &photocraft_raster::Interrupt) -> Result<E
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_shape_with_a_live_effect_exports_as_an_image() {
+        let mut l = photocraft_doc::Layer::new("s", photocraft_doc::LayerContent::Shape(photocraft_doc::ShapeLayer::default()));
+        assert!(super::image_reason(&l).is_none(), "{:?}", super::image_reason(&l));
+        let mut live = photocraft_doc::SmartObject::live();
+        live.smart_filters.push(photocraft_doc::SmartFilter {
+            command: "filter.blur.gaussianBlur".into(),
+            params: serde_json::json!({"radius": 4.0}),
+            blend: photocraft_color::BlendMode::Normal,
+            opacity: 1.0,
+            visible: true,
+        });
+        l.effects.live = Some(Box::new(live));
+        assert!(super::image_reason(&l).is_some());
+    }
+
     #[test]
     fn base64_matches_the_standard() {
         assert_eq!(super::base64(b"Man"), "TWFu");
