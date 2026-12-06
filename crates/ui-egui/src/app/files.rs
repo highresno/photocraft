@@ -243,10 +243,11 @@ impl PhotocraftApp {
             Some(p) if writable => p.clone(),
             p => {
                 let source = p.as_deref().unwrap_or(&st.doc.name);
+                // fork: Photo's own file is the default (Magnus 2026-12-06); PSD is for handing
+                // work on (UPSTREAM.md › Photo files by default).
                 let ext = match photocraft_engine::file_cmds::extension(source).as_deref() {
-                    Some("pdn") => "pcraft",
                     Some("kra" | "krz") => "ora",
-                    _ => "psd",
+                    _ => "pcraft",
                 };
                 std::path::Path::new(source).with_extension(ext).to_string_lossy().into_owned()
             }

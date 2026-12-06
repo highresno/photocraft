@@ -1885,6 +1885,16 @@ the same commit. Format:
   `CanvasToolMenu` literals of the `transform_*_tests.rs` files.
 - On sync: keep `NO_SELECTION_MENU_SMART` equal to `NO_SELECTION_MENU` plus the Reset Transform row.
 
+### Photo files by default (since 2026-12-06)
+- What: Save / Save As on a new document, or on a file whose format can't keep everything
+  (JPEG with layers, etc.), suggests Photo's own `.pcraft` instead of PSD; the "Photo" type is
+  first in the Save As list. A document opened from a PSD still saves back to its PSD.
+- Why: Magnus works in Photo from now on; PSD is only for print shops, clients and After Effects.
+- Files: `crates/ui-egui/src/app/files.rs` (suggested extension), `apps/photocraft/src/services.rs`
+  (`SAVE_FILTERS` order). Both `// fork:`.
+- On sync: keep `pcraft` as the fallback extension and Photo first in `SAVE_FILTERS`; upstream UI
+  tests that expect a `.psd` suggestion will differ.
+
 ### Image Trace panel (since 2026-12-06)
 - What: Window › Image Trace, a dockable panel (tab 6 of the Character group) with the same fields
   as Layer › Image Trace… (preset, mode, only the fields the mode uses), Trace (runs `image.trace`
