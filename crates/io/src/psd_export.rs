@@ -1049,6 +1049,11 @@ impl Ex<'_> {
                 // Emit this prepared group directly, retaining its typed frame for content_blocks.
                 expanded = outer;
                 &expanded
+            } else if let Some(single) = hr_single_shape(l) {
+                // fork: a Vector layer holding one shape is written as that shape layer
+                // (UPSTREAM.md › One vector layer type); Photo wraps it again on open.
+                expanded = single;
+                &expanded
             } else {
                 l
             };
@@ -1116,3 +1121,34 @@ mod tests;
 
 #[cfg(test)]
 pub(crate) use smart::EMBED_HASHED_SOURCE_BYTES;
+
+/// fork: a Vector layer (UPSTREAM.md › One vector layer type) whose only child is a shape and
+/// whose own properties change nothing, as the shape layer Photoshop would show for it: the
+/// shape under the Vector layer's name, with its clipping and visibility. `None` otherwise, so
+/// a Vector layer with effects, a mask, opacity or several objects stays a group.
+fn hr_single_shape(l: &Layer) -> Option<Layer> {
+    let [child] = l.children()? else { return None };
+    let vector = l.xmp.as_deref().is_some_and(|x| x.contains("hrphoto:layerType=\"vector\""));
+    let neutral = matches!(l.blend, photocraft_color::BlendMode::PassThrough | photocraft_color::BlendMode::Normal)
+        && l.opacity >= 1.0
+        && l.fill_opacity >= 1.0
+        && l.mask.is_none()
+        && l.vector_mask.is_none()
+        && l.frame.is_none()
+        && matches!(&l.content, LayerContent::Group(g) if g.artboard.is_none())
+        && l.effects.items.is_empty()
+        && l.effects.live.is_none()
+        && l.link_group.is_none()
+        && l.excluded_channels == 0
+        && l.blend_if == Default::default()
+        && l.advanced == Default::default()
+        && l.locks == Default::default();
+    if !vector || !neutral || !matches!(child.content, LayerContent::Shape(_)) || (l.clipped && child.clipped) {
+        return None;
+    }
+    let mut shape = child.clone();
+    shape.name = l.name.clone();
+    shape.clipped |= l.clipped;
+    shape.visible &= l.visible;
+    Some(shape)
+}

@@ -842,3 +842,22 @@ fn a_cancelled_save_stops_between_the_bands_of_a_layer() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// fork: a one-shape Vector layer is written as a plain shape layer (UPSTREAM.md › One vector layer type).
+#[test]
+fn hr_one_shape_vector_layer_is_a_shape_layer() {
+    let packet = "<x:xmpmeta><rdf:Description hrphoto:layerType=\"vector\"/></x:xmpmeta>";
+    let shape = photocraft_doc::Layer::new("Rectangle 1", photocraft_doc::LayerContent::Shape(Default::default()));
+    let mut vector = photocraft_doc::Layer::group("Logo", vec![shape.clone()]);
+    vector.xmp = Some(std::sync::Arc::from(packet));
+    vector.clipped = true;
+    let single = super::hr_single_shape(&vector).expect("written as the shape");
+    assert!(single.name == "Logo" && single.clipped && matches!(single.content, photocraft_doc::LayerContent::Shape(_)));
+    vector.opacity = 0.5;
+    assert!(super::hr_single_shape(&vector).is_none(), "the group's own opacity keeps it a group");
+    vector.opacity = 1.0;
+    if let Some(c) = vector.children_mut() {
+        c.push(shape);
+    }
+    assert!(super::hr_single_shape(&vector).is_none(), "two objects stay a group");
+}

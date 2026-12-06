@@ -1580,6 +1580,26 @@ the same commit. Format:
 - On sync: new upstream strings about shape layers can be added to the list. Strings the engine
   makes (history names, default layer names) are not renamed.
 
+### One vector layer type (since 2026-12-06)
+- What: in the app every shape layer lives in a Vector layer. A shape layer outside one (from an
+  opened PSD/SVG/PDF/Affinity file, dragged out of a group, Ungroup, Type to Shape, Pathfinder on
+  loose shapes...) is wrapped in its own Vector layer named after it, in the same History step
+  (or as the file opens). Its effects, mask, blending and opacity stay on the shape; clipping and
+  visibility move to the Vector layer. PSD export writes a Vector layer that holds one shape and
+  has neutral properties as that plain shape layer, so Photoshop shows an editable shape layer.
+  Shape to Path works on a selected Vector layer or several shapes at once (one Work Path, the
+  shapes and the emptied Vector layers removed, one step). Pixel mode: Pen and shape tools draw
+  paths; Vector mode: vector shapes (unchanged, see Vector-style path tools).
+- Why: Magnus wants one layer type for vectors (2026-12-06), not Photoshop shape layers beside
+  Vector layers; paths in Pixel mode and shapes in Vector mode, each convertible to the other.
+- Files: `crates/engine/src/hr_vector_layer.rs` (`adopt_loose`), `// fork:` lines in
+  `engine/src/session/execute.rs` (`edit_with`, after `fx_layer_cmds::refresh_all`) and
+  `session/documents.rs` (`add_document`); `crates/io/src/psd_export.rs` (`hr_single_shape`, used
+  in `emit`; test in `psd_export/tests.rs`); `ui-egui/src/tools/hr_anchor_edit.rs`
+  (`selected_shapes`, `shape_to_path`).
+- On sync: keep the `adopt_loose_if_enabled` calls if upstream reworks `edit_with` or
+  `add_document`; tests and the CLI leave it off (only the app calls `set_enabled`).
+
 ### Vector layers (since 2026-12-05)
 - What: a Vector layer is a layer group marked in its own XMP packet
   (`hrphoto:layerType="vector"`), shown in the Layers panel with the spline icon and the kind

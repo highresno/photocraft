@@ -282,6 +282,7 @@ impl Session {
         }
         // fork: effect layers follow the layers below them (fx_layer_cmds).
         crate::fx_layer_cmds::refresh_all(&mut doc);
+        crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork: one vector layer type
         if let Err(error) = photocraft_raster::spill::check_since(scratch_generation).and_then(|()| before.scratch_health()).and_then(|()| doc.scratch_health())
         {
             st.active_layer = previous_active_layer;

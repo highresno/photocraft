@@ -80,6 +80,55 @@ pub fn outline_near(layer: &Layer, p: [f64; 2], tol: f64) -> bool {
     })
 }
 
+/// One layer type for vectors (UPSTREAM.md › One vector layer type): every shape layer lives in
+/// a Vector layer. Wraps each shape layer that is not inside one into its own Vector layer, in its
+/// place: named after the shape, with the shape's clipping and visibility (its effects, mask,
+/// blending and opacity stay on the shape, so it looks the same). A shape that is a clipping base
+/// keeps its clipped layers: they clip to the Vector layer, whose pixels are the shape's.
+/// Whether anything changed. The app runs it on opened documents and after every edit while
+/// [`set_enabled`] is on ([`adopt_loose_if_enabled`]).
+pub fn adopt_loose(doc: &mut Document) -> bool {
+    if !has_loose(&doc.layers, false) {
+        return false;
+    }
+    adopt_in(&mut doc.layers, false);
+    true
+}
+
+/// [`adopt_loose`] while the app has turned Vector layers on.
+pub(crate) fn adopt_loose_if_enabled(doc: &mut Document) {
+    if ENABLED.load(Ordering::Relaxed) {
+        adopt_loose(doc);
+    }
+}
+
+fn has_loose(layers: &[Layer], inside: bool) -> bool {
+    layers.iter().any(|l| match l.children() {
+        Some(c) => has_loose(c, inside || is_vector_layer(l)),
+        None => !inside && matches!(l.content, LayerContent::Shape(_)),
+    })
+}
+
+fn adopt_in(layers: &mut [Layer], inside: bool) {
+    for slot in layers.iter_mut() {
+        let vector = is_vector_layer(slot);
+        if let Some(children) = slot.children_mut() {
+            adopt_in(children, inside || vector);
+            continue;
+        }
+        if inside || !matches!(slot.content, LayerContent::Shape(_)) {
+            continue;
+        }
+        let mut group = new_layer(slot.name.clone());
+        group.clipped = std::mem::take(&mut slot.clipped);
+        group.visible = std::mem::replace(&mut slot.visible, true);
+        let shape = std::mem::replace(slot, group);
+        if let Some(children) = slot.children_mut() {
+            children.push(shape);
+        }
+    }
+}
+
 /// Insert a new shape layer: into a Vector layer while the rule is on (see the module docs),
 /// else where upstream puts it. Returns the shape layer's id.
 pub(crate) fn insert_shape(doc: &mut Document, anchor: Option<LayerId>, layer: Layer) -> LayerId {
@@ -135,6 +184,29 @@ mod tests {
         let c = insert_shape_with(&mut doc, Some(v), shape(), true);
         assert_eq!(owner(&doc, c), Some(v), "drawn with the Vector layer active: inside it");
         assert_eq!(doc.layer(v).and_then(Layer::children).map(<[Layer]>::len), Some(3));
+    }
+
+    #[test]
+    fn loose_shapes_get_their_own_vector_layer() {
+        let mut doc = Document::new("v", photocraft_doc::Size::new(100, 100), photocraft_color::ColorMode::Rgb, photocraft_color::SampleType::U8);
+        let mut loose = shape();
+        loose.clipped = true;
+        loose.visible = false;
+        let a = loose.id;
+        let inside = insert_shape_with(&mut doc, None, shape(), true);
+        doc.layers.push(loose);
+        let mut nested = shape();
+        let b = nested.id;
+        nested = Layer::group("G", vec![nested]);
+        doc.layers.push(nested);
+        assert!(adopt_loose(&mut doc), "two loose shapes");
+        let v = owner(&doc, a).expect("wrapped");
+        assert_ne!(Some(v), owner(&doc, inside), "a Vector layer of its own");
+        assert!(owner(&doc, b).is_some(), "a shape inside an ordinary group too");
+        let group = doc.layer(v).expect("Vector layer");
+        assert!(group.clipped && !group.visible, "clipping and visibility move to the Vector layer");
+        assert!(doc.layer(a).is_some_and(|l| !l.clipped && l.visible));
+        assert!(!adopt_loose(&mut doc), "nothing left to wrap");
     }
 
     #[test]

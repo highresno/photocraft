@@ -220,27 +220,49 @@ pub(crate) fn press_anchor(app: &mut PhotocraftApp, target: PathRef, k: [usize; 
 /// Shape to Path: the active shape layer's path becomes the Work Path (replacing it) and the
 /// layer goes, as one History step. The path stays selected in the Paths panel.
 pub(crate) fn shape_to_path_enabled(app: &PhotocraftApp) -> bool {
-    app.ui.pen.as_ref().is_none_or(|p| p.knots.len() < 2) && active_shape(app).is_some()
+    app.ui.pen.as_ref().is_none_or(|p| p.knots.len() < 2) && selected_shapes(app).is_some()
 }
 
-fn active_shape(app: &PhotocraftApp) -> Option<(LayerId, Value)> {
+/// The shapes Shape to Path turns into the Work Path: the selected shape layers and every shape
+/// inside a selected Vector layer or group (UPSTREAM.md › One vector layer type), bottom to top,
+/// with their outlines as one path. Locked shapes are left out. `None` without any.
+fn selected_shapes(app: &PhotocraftApp) -> Option<(Vec<LayerId>, Value)> {
     let st = app.session.active()?;
-    let id = st.active_layer?;
-    let l = st.doc.layer(id)?;
-    if st.doc.effective_locks(id).all {
-        return None;
+    let picked = st.selected_layers();
+    let mut ids = Vec::new();
+    let mut path: Option<Path> = None;
+    for (_, _, l) in st.doc.walk() {
+        let LayerContent::Shape(sh) = &l.content else { continue };
+        let chosen = picked.contains(&l.id) || st.doc.path_of(l.id).is_some_and(|p| (1..p.len()).any(|n| p.get(..n).and_then(|q| st.doc.layer_at(q)).is_some_and(|g| picked.contains(&g.id))));
+        if !chosen || st.doc.effective_locks(l.id).all {
+            continue;
+        }
+        ids.push(l.id);
+        match &mut path {
+            Some(p) => p.subpaths.extend(sh.path.subpaths.iter().cloned()),
+            None => path = Some(sh.path.clone()),
+        }
     }
-    match &l.content {
-        LayerContent::Shape(sh) => Some((id, photocraft_engine::vector_cmds::path_json(&sh.path))),
-        _ => None,
-    }
+    Some((ids, photocraft_engine::vector_cmds::path_json(&path?)))
 }
 
 pub(crate) fn shape_to_path(app: &mut PhotocraftApp) -> Result<(), String> {
-    let Some((id, path)) = active_shape(app) else { return Ok(()) };
+    let Some((ids, path)) = selected_shapes(app) else { return Ok(()) };
+    let owners: Vec<LayerId> = app.session.active().map(|st| ids.iter().filter_map(|id| photocraft_engine::hr_vector_layer::owner(&st.doc, *id)).collect()).unwrap_or_default();
     let key = step_key(app, "shape-to-path");
     app.run("path.set", json!({"name": "work", "path": path, "coalesce": key}))?;
-    app.run("layer.delete", json!({"layer": id.0, "coalesce": key}))?;
+    for id in ids {
+        if app.session.active().is_some_and(|st| st.doc.layer(id).is_some()) {
+            app.run("layer.delete", json!({"layer": id.0, "coalesce": key}))?;
+        }
+    }
+    // A Vector layer left empty goes too: the outlines are the Work Path now.
+    for id in owners {
+        let empty = app.session.active().and_then(|st| st.doc.layer(id)).and_then(|l| l.children()).is_some_and(<[_]>::is_empty);
+        if empty {
+            app.run("layer.delete", json!({"layer": id.0, "coalesce": key}))?;
+        }
+    }
     app.ui.selected_path = Some("work".into());
     app.ui.direct_selection = DirectSelection::default();
     Ok(())
@@ -276,6 +298,13 @@ pub(crate) fn drop_work_path(app: &mut PhotocraftApp, key: &str) {
 pub(crate) const JOIN: &str = "hr.path.join";
 /// Layer › Vector › Cut Path at Selected Anchor Points.
 pub(crate) const CUT: &str = "hr.path.cutAtAnchors";
+
+/// The active layer when it is an unlocked shape.
+fn active_shape(app: &PhotocraftApp) -> Option<(LayerId, ())> {
+    let st = app.session.active()?;
+    let id = st.active_layer?;
+    (matches!(st.doc.layer(id)?.content, LayerContent::Shape(_)) && !st.doc.effective_locks(id).all).then_some((id, ()))
+}
 
 /// What Join acts on: the selected anchors and their path, or the active shape layer's whole path.
 fn join_target(app: &PhotocraftApp) -> Option<(PathRef, Option<Vec<[usize; 2]>>)> {
