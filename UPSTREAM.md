@@ -63,6 +63,16 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Brush resize keeps the brush in place (since 2026-12-06)
+- What: after an Alt+right-drag (size) or Ctrl+right-drag (hardness) brush resize, the mouse
+  pointer jumps back to where the drag began, as in Photoshop. The brush circle already stayed
+  there during the drag; before, the pointer ended wherever the drag let go, so the brush
+  "moved" on release.
+- Why: Magnus resizes the brush right where he is about to paint.
+- Files: `crates/ui-egui/src/tools/brush_resize.rs` (`warp_back`, called on release and from
+  `release_stale`; `// fork:` comment).
+- On sync: if upstream adds its own pointer return or pointer lock to brush_resize, drop ours.
+
 ### Tool wheel (since 2026-12-06)
 - What: holding Q opens a pie of the toolbar's tools (Pixel or Vector, as the switch says) around
   the pointer; move toward a tool and let go of Q to pick it, a group opens its tools as an outer

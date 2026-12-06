@@ -122,6 +122,7 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers, ar
         ToolEvent::Up { x, y } => match app.brush_resize.take() {
             Some(r) => {
                 update(app, r, x, y);
+                warp_back(app, r);
                 true
             }
             None => false,
@@ -132,8 +133,22 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers, ar
 /// End an Alt+right-drag resize whose button is no longer down (its release went elsewhere, e.g.
 /// outside the window), so it can't swallow the next stroke.
 pub fn release_stale(app: &mut PhotocraftApp, secondary_down: bool) {
-    if !secondary_down && app.brush_resize.is_some_and(|r| r.secondary) {
+    if !secondary_down && let Some(r) = app.brush_resize.filter(|r| r.secondary) {
         app.brush_resize = None;
+        warp_back(app, r);
+    }
+}
+
+// fork: the pointer returns to where the resize began (UPSTREAM.md › Brush resize keeps the brush in place).
+/// Put the system pointer back on the drag's anchor, as Photoshop does, so the brush is where it
+/// was before the resize and the next stroke starts there. The pointer moved during the drag
+/// only to measure it (the circle stayed at the anchor, the cursor hidden).
+fn warp_back(app: &PhotocraftApp, r: Resize) {
+    let (Some(xf), Some(ctx)) = (ViewXform::active(app), app.frame_tool_ctx.as_ref()) else { return };
+    let to = xf.to_screen(r.anchor[0] as f32, r.anchor[1] as f32);
+    if to.x.is_finite() && to.y.is_finite() {
+        ctx.send_viewport_cmd(egui::ViewportCommand::CursorPosition(to));
+        ctx.request_repaint();
     }
 }
 
