@@ -282,6 +282,9 @@ the same commit. Format:
   in `tools/hr_anchor_edit.rs`, in Layer › Vector and the bar (Path; Join also for shapes). The
   anchor commands (Make Smooth/Corner, Shape to Path, Join, Cut) now also run through
   `menus::invoke`/`is_enabled` (`menus/invoke.rs`, `menus/state.rs`), so the bar can show them.
+  2026-12-06: with a path tool on a vector shape the Path actions offer Vector to Path, not Path
+  to Vector (that one only for a work or saved path or a path being drawn); Fill/Stroke Path and
+  Create Vector Mask follow the canvas right-click menu's rules (`path_rule` in the bar).
 - Why: Magnus wants a best-in-class context-aware bar he can place where he likes, and found a
   bar that jumps from object to object distracting. He did not want a "suggested next step"
   button. Prototype: https://claude.ai/artifact/Pkrs5SJfgDqU76tX5DEYri

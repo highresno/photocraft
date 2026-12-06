@@ -156,6 +156,7 @@ const PATH: &[Action] = &[
     ico("cut", "Cut Path at Selected Anchor Points", "scissors", crate::hr_anchor_edit::CUT),
     ico("join", "Join", "link", crate::hr_anchor_edit::JOIN),
     btn("toShape", "Path to Shape", "vector-shape", "path.toShape"),
+    btn("toPath", "Shape to Path", "pen-tool", crate::hr_anchor_edit::SHAPE_TO_PATH),
     ico("toSelection", "Make Selection", "lasso", "path.toSelection"),
     drop("combine", "Combine", "path-op-combine", COMBINE),
     off(ico("transform", "Free Transform Path", "scaling", "path.transform")),
@@ -268,7 +269,36 @@ fn enabled(app: &PhotocraftApp, a: &Action) -> bool {
     if a.cmd == EDIT_ANCHORS {
         return true;
     }
+    if let Some(ok) = path_rule(app, a.cmd) {
+        return ok;
+    }
     if a.menu.is_empty() { crate::menus::is_enabled(app, a.cmd) } else { a.menu.iter().any(|(_, c)| crate::menus::is_enabled(app, c)) }
+}
+
+/// The path actions that depend on what the path tools are working on, as the canvas right-click
+/// menu decides them: Path to Vector only for a work or saved path (or a path being drawn), never
+/// for a vector shape's own path, which gets Vector to Path instead; Fill/Stroke Path and Create
+/// Vector Mask only where they can act. `None` for every other command.
+fn path_rule(app: &PhotocraftApp, cmd: &str) -> Option<bool> {
+    let st = app.session.active()?;
+    let name = crate::vector_ui::active_path_name(app);
+    let pending = app.ui.pen.as_ref().is_some_and(|p| p.knots.len() >= 2);
+    let pending_layer = pending && (app.ui.tool_options.vector_mode == "shape" || app.ui.vector_mask_target);
+    let has_path = pending || name.is_some();
+    // A work or saved path (shown or selected in the Paths panel) is what path commands act on.
+    let document_path = name.as_deref().is_some_and(|n| n != "layer");
+    let layer = st.active_layer.and_then(|id| st.doc.layer(id));
+    let locked = layer.is_some_and(|l| st.doc.effective_locks(l.id).all);
+    Some(match cmd {
+        "path.toShape" => has_path && !pending_layer && (pending || document_path),
+        // With a path tool on a work or saved path, that path is the target, not the shapes.
+        crate::hr_anchor_edit::SHAPE_TO_PATH => !(document_path && situation(app) == Some(Situation::Path)) && crate::hr_anchor_edit::shape_to_path_enabled(app),
+        "layer.vectorMask.fromPath" => {
+            has_path && !pending_layer && !locked && layer.is_some_and(|l| !matches!(l.content, LayerContent::Shape(_)) && !photocraft_engine::hr_vector_layer::is_vector_layer(l))
+        }
+        "path.fill" | "path.stroke" => has_path && !pending_layer && !locked && layer.is_some_and(|l| matches!(l.content, LayerContent::Raster(_))),
+        _ => return None,
+    })
 }
 
 /// The id the last drawn bar's rect is kept under, to tell a press on it from one on the canvas.
