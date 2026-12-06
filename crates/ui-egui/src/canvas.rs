@@ -2503,7 +2503,11 @@ pub fn canvas_view(app: &mut PhotocraftApp, ui: &mut egui::Ui, idx: usize, rect:
     // owns the pointer, so the tool behind it cannot steal the resize drag (#2302). The held Hand
     // (Space) and a middle-button drag still pan, and a secondary window's Hand never stops, as the
     // box is only drawn and driven on the primary canvas.
-    let transform_owns_pointer = primary && app.ui.transform.is_some() && temporary.is_none() && !middle;
+    let transform_owns_pointer = primary
+        && app.ui.transform.is_some()
+        && temporary.is_none()
+        && !middle
+        && !crate::transform_tool::hr_move_live::hand_press_off_box(app, &ctx, &xf); // fork: UPSTREAM.md › Illustrator-style artboards
     let hand_pan = tool == Tool::Hand && !transform_owns_pointer;
     // A press outside an open canvas tool menu dismisses it (`canvas_tool_menu::show`, after this
     // input pass) and the whole gesture is consumed until its release, as in Photoshop: no tool

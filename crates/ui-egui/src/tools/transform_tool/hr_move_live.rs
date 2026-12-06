@@ -42,3 +42,19 @@ pub(super) const QUICK_SIDE: usize = 2048;
 pub(crate) fn live(app: &PhotocraftApp) -> bool {
     app.ui.tool == Tool::Move && app.ui.frame_tool.auto_transform && app.ui.transform.is_some()
 }
+
+/// fork: the selected Hand pans with a box open when the press is off the box (UPSTREAM.md ›
+/// Illustrator-style artboards). Upstream's Hand yields to an open box everywhere, so after a
+/// paste (which opens one) the Hand did nothing until a click elsewhere closed it.
+pub(crate) fn hand_press_off_box(app: &PhotocraftApp, ctx: &egui::Context, xf: &crate::canvas::ViewXform) -> bool {
+    if app.ui.tool != Tool::Hand {
+        return false;
+    }
+    let Some(t) = app.ui.transform.as_ref() else { return false };
+    let Some(p) = ctx.input(|i| i.pointer.press_origin().or(i.pointer.hover_pos())) else { return false };
+    let [x, y] = xf.to_doc(p);
+    if !x.is_finite() || !y.is_finite() {
+        return false;
+    }
+    super::hit(t, [x, y], super::handle_tolerance(app)) == super::Hit::Outside
+}
