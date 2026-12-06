@@ -158,7 +158,9 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     let effect = photocraft_engine::fx_layer_cmds::is_effect(sm) || sm.is_live(); // fork: live effects too
     // fork: one Effects list on every layer, smart objects included (UPSTREAM.md › Live Effects).
     let one_list = sm.is_live() || matches!(l.content, LayerContent::Smart(_));
-    let (header_height, mask_size) = if effect && sm.filter_mask.is_none() { (SUB_ROW_H, 0.0) } else { (header_height, mask_size) };
+    // fork: every effect has its own mask, so the Effects row shows no shared one unless a layer
+    // already has it (UPSTREAM.md › Live Effects).
+    let (header_height, mask_size) = if (effect || one_list) && sm.filter_mask.is_none() { (SUB_ROW_H, 0.0) } else { (header_height, mask_size) };
     let indent = 30.0 + crate::layer_row_ui::indent(depth, ui.available_width(), 130.0);
     let Some(st) = app.session.active() else { return };
     let active = st.active_layer == Some(l.id);
@@ -235,6 +237,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
                     let tex = app.mask_thumb_kind(ui.ctx(), doc, l.id, mask, 100u8.saturating_add((i % 150) as u8));
                     ui.painter().image(tex, thumb, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
                     ui.painter().rect_stroke(thumb, 1.0, Stroke::new(1.0, t.field_border), egui::StrokeKind::Inside);
+                    if !mask.enabled {
+                        ui.painter().line_segment([thumb.left_top(), thumb.right_bottom()], Stroke::new(1.0, t.danger));
+                        ui.painter().line_segment([thumb.right_top(), thumb.left_bottom()], Stroke::new(1.0, t.danger));
+                    }
                     if app.ui.filter_mask_target == Some(l.id.0)
                         && app.filter_mask_targeted()
                         && photocraft_engine::fx_layer_cmds::stage_mask_target(l.id) == Some(stage)
@@ -248,6 +254,8 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
                         ui.ctx().data_mut(|d| d.insert_temp::<FilterDrag>(selected_key(doc.id), (l.id.0, index)));
                         actions.push(("ui.hrStageMask".into(), json!({"layer": l.id.0, "index": i, "stage": stage})));
                     }
+                    let has_selection = app.session.active().is_some_and(|s| s.doc.selection.is_some());
+                    thumb_resp.context_menu(|ui| stage_mask_menu(ui, l.id.0, stage, mask.enabled, has_selection, actions));
                 }
                 thumb.right() + 6.0
             }
@@ -332,6 +340,32 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         let pass = ui.ctx().cumulative_pass_nr();
         ui.ctx().data_mut(|d| d.insert_temp(drawn_key(doc.id), pass));
     }
+}
+
+/// fork: the right-click menu of one effect's own mask, like a layer mask's (UPSTREAM.md › Live
+/// Effects).
+fn stage_mask_menu(ui: &mut egui::Ui, layer: u64, stage: u64, enabled: bool, has_selection: bool, actions: &mut Vec<(String, Value)>) {
+    ui.set_min_width(220.0);
+    let mut item = |ui: &mut egui::Ui, on: bool, label: &str, action: &str, operation: Option<&str>| {
+        if ui.add_enabled(on, egui::Button::new(tl!(label))).clicked() {
+            let mut p = json!({"layer": layer, "stage": stage, "action": action});
+            if let Some(op) = operation {
+                p["operation"] = json!(op);
+            }
+            actions.push(("layer.select".into(), json!({"layer": layer})));
+            actions.push(("layer.liveEffects.stageMask".into(), p));
+            ui.close();
+        }
+    };
+    item(ui, true, if enabled { "Disable Effect Mask" } else { "Enable Effect Mask" }, "toggle", None);
+    item(ui, true, "Delete Effect Mask", "delete", None);
+    item(ui, true, "Invert Effect Mask", "invert", None);
+    ui.separator();
+    item(ui, true, "Add Mask to Selection", "toSelection", Some("add"));
+    item(ui, true, "Subtract Mask from Selection", "toSelection", Some("subtract"));
+    item(ui, true, "Intersect Mask with Selection", "toSelection", Some("intersect"));
+    ui.separator();
+    item(ui, has_selection, "Mask from Selection", "fromSelection", None);
 }
 
 fn filter_row_label(sm: &SmartObject, index: Option<usize>) -> (String, bool, bool) {

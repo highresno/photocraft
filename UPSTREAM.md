@@ -246,6 +246,12 @@ the same commit. Format:
   showed stale, tile-shaped renders), and a smart object's effect mask takes the paint too
   (`smart_cmds/filters.rs` `filter_mask_surface`). Engine test `fx_layer_cmds/hr_stage_mask_tests.rs`
   checks every pixel = mix(unfiltered, filtered, mask) after direct, live, white strokes and undo.
+- Effect mask menu (same feature, Magnus 2026-12-06 "same right-click menu as other masks"):
+  right-click on an effect's mask thumbnail: Disable/Enable, Delete (white again), Invert, Add/
+  Subtract/Intersect Mask with Selection, Mask from Selection (engine `layer.liveEffects.stageMask`
+  in `fx_layer_cmds.rs`, menu `smart_ui.rs` `stage_mask_menu`; a disabled one is crossed red).
+  The Effects row shows no shared mask any more unless the layer already has one. Select and Mask
+  and Mask Options are not in it yet.
 - Names say Effects (same feature, Magnus 2026-12-06): the Layer › Smart Filter menu joined Layer ›
   Effects (Turn Off Layer's Effects, Delete/Disable Effects Mask, Effect Blending Options…); Clear
   Effects also clears a smart object's filters (`layer_style.rs`), so Clear Smart Filters left the

@@ -273,6 +273,16 @@ pub fn specs() -> Vec<CommandSpec> {
             journal: true,
         },
         CommandSpec {
+            id: STAGE_MASK,
+            label: "Edit Effect Mask",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"layer":id?,"stage":u64 (the effect's id, "__hrId"),"action":"enable"|"disable"|"toggle"|"delete" (white again)|"invert"|"fromSelection"|"toSelection","operation":"new|add|subtract|intersect"="new" (toSelection)} (one effect's own mask, as a layer mask's menu does it)"#,
+            enabled: has_live_stack,
+            run: stage_mask_cmd,
+            journal: true,
+        },
+        CommandSpec {
             id: SET_STYLE,
             label: "Edit Live Effect",
             menu: &[],
@@ -537,6 +547,7 @@ pub const STYLE_STAGE: &str = photocraft_doc::STYLE_STAGE;
 const STACK_STYLE: &str = "layer.liveEffects.stackStyle";
 const SET_STYLE: &str = "layer.liveEffects.setStyle";
 const DUPLICATE: &str = "layer.liveEffects.duplicate";
+const STAGE_MASK: &str = "layer.liveEffects.stageMask";
 
 /// The effect of a stage, if it is one.
 pub fn stage_effect(f: &photocraft_doc::SmartFilter) -> Option<photocraft_doc::Effect> {
@@ -715,6 +726,94 @@ fn duplicate_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(())
     })?;
     Ok(json!({"layer": id.0, "index": index + 1}))
+}
+
+/// `layer.liveEffects.stageMask`: one effect's own mask, as a layer mask's right-click menu edits it.
+fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = crate::commands::layer_param(s, p)?;
+    let stage = p.get("stage").and_then(Value::as_u64).ok_or_else(|| EngineError::Other("pass the effect's `stage` id".into()))?;
+    let action = p.get("action").and_then(Value::as_str).ok_or_else(|| EngineError::Other("pass `action`".into()))?.to_string();
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
+    let mask = l.effects.stage_masks.iter().find(|(m, _)| *m == stage).map(|(_, m)| m.clone()).ok_or_else(|| EngineError::Other("that effect has no mask".into()))?;
+    if action == "toSelection" {
+        let mode = match p.get("operation").and_then(Value::as_str).unwrap_or("new") {
+            "new" | "replace" => photocraft_algo::selection::SelectionMode::Replace,
+            "add" => photocraft_algo::selection::SelectionMode::Add,
+            "subtract" => photocraft_algo::selection::SelectionMode::Subtract,
+            "intersect" => photocraft_algo::selection::SelectionMode::Intersect,
+            other => return Err(EngineError::Other(format!("unknown operation `{other}`"))),
+        };
+        let mut vals = Vec::new();
+        let area = d.doc.bounds();
+        let on = photocraft_doc::LayerMask { enabled: true, ..mask };
+        on.values_into(area, &mut vals);
+        let selected = s.edit("Load Effect Mask", |doc, _| {
+            doc.selection = photocraft_algo::selection::combine(doc.selection.as_ref(), &vals, doc.bounds(), mode);
+            Ok(doc.selection.is_some())
+        })?;
+        return Ok(json!({"selected": selected}));
+    }
+    let selection = d.doc.selection.clone();
+    let label = match action.as_str() {
+        "enable" => "Enable Effect Mask",
+        "disable" => "Disable Effect Mask",
+        "toggle" if mask.enabled => "Disable Effect Mask",
+        "toggle" => "Enable Effect Mask",
+        "delete" => "Delete Effect Mask",
+        "invert" => "Invert Effect Mask",
+        "fromSelection" if selection.is_some() => "Effect Mask from Selection",
+        "fromSelection" => return Err(EngineError::Other("there is no selection".into())),
+        other => return Err(EngineError::Other(format!("unknown action `{other}`"))),
+    };
+    s.edit(label, |doc, _| {
+        let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
+        let m = l.effects.stage_masks.iter_mut().find(|(m, _)| *m == stage).map(|(_, m)| m).ok_or_else(|| EngineError::Other("that effect has no mask".into()))?;
+        match action.as_str() {
+            "enable" => m.enabled = true,
+            "disable" => m.enabled = false,
+            "toggle" => m.enabled = !m.enabled,
+            "delete" => *m = photocraft_doc::LayerMask::reveal_all(),
+            "invert" => {
+                let area = doc_bounds_hint(&m.surface);
+                let mut inv = photocraft_doc::LayerMask::hide_all();
+                inv.enabled = m.enabled;
+                let mut v = Vec::new();
+                m.surface.read_region_into(area, &mut v);
+                let ch = m.surface.channels().max(1);
+                let vals: Vec<f32> = v.chunks_exact(ch).map(|px| 1.0 - px[0]).collect();
+                let default = 1.0 - m.surface.default_pixel().first().copied().unwrap_or(1.0);
+                inv.surface = Surface::with_default(PixelFormat::GRAY8, &[default]);
+                if !area.is_empty() {
+                    inv.surface.write_region(area, &vals);
+                }
+                inv.surface.prune();
+                *m = inv;
+            }
+            _ => {
+                if let Some(sel) = &selection {
+                    let area = sel.content_bounds();
+                    let mut v = Vec::new();
+                    sel.read_region_into(area, &mut v);
+                    let ch = sel.channels().max(1);
+                    let vals: Vec<f32> = v.chunks_exact(ch).map(|px| px[0]).collect();
+                    let mut out = photocraft_doc::LayerMask::hide_all();
+                    if !area.is_empty() {
+                        out.surface.write_region(area, &vals);
+                    }
+                    *m = out;
+                }
+            }
+        }
+        refresh_stack(doc, id)?;
+        Ok(())
+    })?;
+    Ok(Value::Null)
+}
+
+/// The area a mask surface holds pixels in (its tiles); empty for a plain white or black mask.
+fn doc_bounds_hint(s: &Surface) -> Rect {
+    s.tiles().fold(Rect::EMPTY, |r, (c, _)| if r.is_empty() { c.rect() } else { r.union(&c.rect()) })
 }
 
 // ---------------------------------------------------------------------------------------------

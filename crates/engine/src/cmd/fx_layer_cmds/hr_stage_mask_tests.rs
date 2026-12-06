@@ -113,3 +113,49 @@ fn a_painted_effect_mask_mixes_every_pixel() {
     run(false);
     run(true);
 }
+
+/// The effect mask's right-click menu: disable, delete, invert, selection in and out.
+#[test]
+fn the_effect_mask_menu_edits_only_that_mask() {
+    let (mut s, id, original, blurred) = setup(false);
+    let sid = stage_id(&s.active().unwrap().doc.layer(id).unwrap().filter_stack().unwrap().smart_filters[0]).unwrap();
+    let at = |v: &Vec<[f32; 4]>, x: i32, y: i32| v[(y * W + x) as usize];
+    let near = |a: [f32; 4], b: [f32; 4]| (0..3).all(|c| (a[c] - b[c]).abs() < 3.0 / 255.0);
+    let mask = |s: &mut Session, action: &str, extra: Value| {
+        let mut p = json!({"layer": id.0, "stage": sid, "action": action});
+        if let (Some(o), Some(e)) = (p.as_object_mut(), extra.as_object()) {
+            o.extend(e.clone());
+        }
+        s.execute("layer.liveEffects.stageMask", p)
+    };
+    // Mask from a selection on the left half: the blur shows only there.
+    s.execute("select.all", json!({})).unwrap();
+    s.edit("half", |doc, _| {
+        let mut sel = Surface::new(PixelFormat::GRAY8);
+        sel.fill_rect(Rect::new(0, 0, W / 2, H), &[1.0]);
+        doc.selection = Some(sel);
+        Ok(())
+    })
+    .unwrap();
+    mask(&mut s, "fromSelection", json!({})).unwrap();
+    let px = flat(&s);
+    assert!(near(at(&px, 50, 50), at(&blurred, 50, 50)) && near(at(&px, 500, 50), at(&original, 500, 50)), "selected half only");
+    // Invert: the other half.
+    mask(&mut s, "invert", json!({})).unwrap();
+    let px = flat(&s);
+    assert!(near(at(&px, 50, 50), at(&original, 50, 50)) && near(at(&px, 500, 50), at(&blurred, 500, 50)), "inverted");
+    // Disabled: the effect everywhere, the mask kept.
+    mask(&mut s, "toggle", json!({})).unwrap();
+    assert!(near(at(&flat(&s), 50, 50), at(&blurred, 50, 50)), "disabled shows the effect");
+    assert!(!stage_mask_of(&s, id).enabled);
+    mask(&mut s, "toggle", json!({})).unwrap();
+    // To selection: the mask's white half.
+    mask(&mut s, "toSelection", json!({"operation": "new"})).unwrap();
+    let sel = s.active().unwrap().doc.selection.clone().unwrap();
+    assert!(sel.pixel(500, 50)[0] > 0.9 && sel.pixel(50, 50)[0] < 0.1);
+    // Delete: white again, the blur everywhere.
+    mask(&mut s, "delete", json!({})).unwrap();
+    assert!(near(at(&flat(&s), 500, 50), at(&blurred, 500, 50)) && near(at(&flat(&s), 50, 50), at(&blurred, 50, 50)));
+    assert!(mask(&mut s, "nonsense", json!({})).is_err());
+    assert!(s.execute("layer.liveEffects.stageMask", json!({"layer": id.0, "stage": 999, "action": "invert"})).is_err());
+}
