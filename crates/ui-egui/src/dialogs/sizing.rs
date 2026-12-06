@@ -126,6 +126,11 @@ pub fn open(app: &mut PhotocraftApp, command: &str) -> Option<u64> {
     let column_gutter = app.session.prefs().units_and_rulers.gutter;
     let d = &app.session.active()?.doc;
     let (w, h, res) = (d.size.width as f64, d.size.height as f64, d.resolution_dpi as f64);
+    // fork: Artboard Size starts from the active artboard (UPSTREAM.md › Illustrator-style artboards).
+    let (w, h) = match photocraft_engine::artboard_cmds::hr_model::active_board(&app.session) {
+        Some((_, r)) if command == "image.canvasSize" && photocraft_engine::artboard_cmds::hr_model::enabled() => (f64::from(r.width()), f64::from(r.height())),
+        _ => (w, h),
+    };
     let label = photocraft_engine::commands::find(command).map(|c| c.label).unwrap_or("Image Size…");
     let mut f = Map::new();
     f.insert("__command".into(), json!(command));

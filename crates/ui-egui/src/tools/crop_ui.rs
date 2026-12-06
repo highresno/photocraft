@@ -420,6 +420,8 @@ pub fn ensure_frame(app: &mut PhotocraftApp) {
 fn default_rect(app: &PhotocraftApp) -> Option<([f64; 4], bool)> {
     let st = app.session.active()?;
     let canvas = st.doc.bounds();
+    // fork: the Crop tool frames the active artboard (UPSTREAM.md › Illustrator-style artboards).
+    let canvas = photocraft_engine::artboard_cmds::hr_model::active_board(&app.session).map_or(canvas, |(_, r)| r);
     // Computed once per new frame, not per frame drawn.
     let selection = st.doc.selection.as_ref().map(|s| s.content_bounds().intersect(&canvas)).filter(|b| !b.is_empty());
     let from_selection = selection.is_some();

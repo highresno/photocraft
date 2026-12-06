@@ -334,7 +334,12 @@ fn open(app: &mut PhotocraftApp, held: Held, action: Option<&str>) -> Result<Val
             app.open_failed(&name, &e.to_string());
             return Err(e.to_string());
         }
-        if smart_object { photocraft_engine::file_cmds::admit_as_smart_object(&mut app.session, doc) } else { app.session.add_document(doc, None) }
+        if smart_object {
+            photocraft_engine::file_cmds::admit_as_smart_object(&mut app.session, doc)
+        } else {
+            photocraft_engine::artboard_cmds::hr_model::ensure_if_enabled(&mut doc); // fork: UPSTREAM.md › Illustrator-style artboards
+            app.session.add_document(doc, None)
+        }
     } else if smart_object {
         // A damage-only hold has no colour question: apply the policy as the engine's open does,
         // then admit it as the smart object document it is (name, history label, snapshot).

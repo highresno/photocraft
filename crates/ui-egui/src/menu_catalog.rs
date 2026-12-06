@@ -216,7 +216,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Image"], "Auto Color", Some("Cmd+Shift+B"), "image.autoColor"),
     (&["Image"], "---", None, "---"),
     (&["Image"], "Image Size…", Some("Cmd+Alt+I"), "image.imageSize"),
-    (&["Image"], "Canvas Size…", Some("Cmd+Alt+C"), "image.canvasSize"),
+    (&["Image"], "Artboard Size…", Some("Cmd+Alt+C"), "image.canvasSize"), // fork: UPSTREAM.md › Illustrator-style artboards
     (&["Image"], "Generative Expand…", None, "image.generativeExpand"), // fork: UPSTREAM.md › Generative Fill
     (&["Image", "Image Rotation"], "180°", None, "image.imageRotation.180"),
     (&["Image", "Image Rotation"], "90° Clockwise", None, "image.imageRotation.90cw"),

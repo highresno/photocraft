@@ -176,6 +176,7 @@ impl PhotocraftApp {
         let (mut doc, warnings) = import(name, bytes, &opts)?;
         photocraft_engine::file_cmds::raw_defaults(&self.session, &warnings, &mut doc);
         // The caller records the path it read from.
+        photocraft_engine::artboard_cmds::hr_model::ensure_if_enabled(&mut doc); // fork: UPSTREAM.md › Illustrator-style artboards
         self.session.add_document(doc, None);
         if let Some(st) = self.session.active_mut() {
             st.source_read_only = photocraft_io::affinity::is_affinity(bytes);

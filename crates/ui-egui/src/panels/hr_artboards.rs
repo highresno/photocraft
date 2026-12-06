@@ -408,7 +408,7 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                     }
                     ui.separator();
                     if ui.button(tl!("Delete")).clicked() {
-                        command = Some(("layer.delete", json!({"layer": id.0})));
+                        command = Some(("layer.artboard.delete", json!({"layer": id.0})));
                         ui.close();
                     }
                 });
@@ -435,11 +435,12 @@ fn footer_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, current: Option<Scope>
         _ => None,
     };
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        let can_delete = board.is_some();
+        // fork: the last artboard stays (UPSTREAM.md › Illustrator-style artboards).
+        let can_delete = board.is_some() && app.session.active().is_some_and(|st| st.doc.artboards().len() > 1);
         if ui.add_enabled_ui(can_delete, |ui| icons::button(ui, "trash", 24.0, false, tl!("Delete Artboard"))).inner.clicked()
             && let Some(id) = board
         {
-            let r = app.run("layer.delete", json!({"layer": id.0}));
+            let r = app.run("layer.artboard.delete", json!({"layer": id.0}));
             report(app, r);
         }
         if icons::button(ui, "plus", 24.0, false, tl!("New Artboard beside the active one")).clicked() {

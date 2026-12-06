@@ -1908,6 +1908,33 @@ the same commit. Format:
   `lib.rs`; `apps/photocraft/src/services.rs` (`windows_add_clipboard`).
 - On sync: if upstream writes SVG on Copy itself, drop ours.
 
+### Illustrator-style artboards (since 2026-12-06)
+- What: no Photoshop canvas any more; the work is always on an artboard. File › New always makes
+  "Artboard 1" (the Artboards checkbox is gone), and a file that opens without artboards (JPG, PNG,
+  plain PSD, older .pcraft, New from Clipboard) is wrapped in "Artboard 1" the size of the image
+  (a Background becomes a normal layer; the board is white behind it, else transparent). Image ›
+  Canvas Size is called **Artboard Size** and resizes the active artboard around the anchor
+  (layers stay put); the Crop tool's frame starts on the active artboard, and with several boards
+  (or a board that no longer fills the canvas) the crop resizes that board instead of the canvas.
+  Pixels past a board are kept, only hidden. A flat export (Save As/Export As PNG, JPG, …) of a
+  one-board document is the board: the pasteboard and loose layers stay out. Delete Artboard in the
+  Artboards panel keeps the layers (new `layer.artboard.delete`), and the last board can't be
+  deleted. The Move tool's hover outline ends at the board, so a full-canvas layer no longer draws a
+  big frame around everything. Image Size already scales boards with their content; the Move tool's
+  auto-nesting already moves a layer to the board it lands on; PSD keeps Photoshop artboards.
+- Why: Magnus (2026-12-06) finds canvas vs artboard confusing and wants Illustrator's model.
+- How: an artboard is still upstream's top-level artboard group inside (so PSD, Artboards to
+  Files and every artboard command keep working); the Layers panel already hides it (Artboards
+  panel scope). The model is on only in the desktop app (`hr_model::set_enabled(true)` in
+  `apps/photocraft/src/main.rs`), so tests and the CLI keep upstream's behaviour.
+- Files: `crates/engine/src/cmd/artboard_cmds/hr_model.rs` (new), `// fork:` lines in
+  `artboard_cmds.rs` (mod, `layer.artboard.delete` spec), `cmd.rs` (file.new), `color_cmds.rs`
+  (`open_document`), `edit_cmds.rs` (New from Clipboard), `image_cmds.rs` (canvas size, crop, label),
+  `file_cmds/save.rs` (`encode`), `ui-egui`: `menu_catalog.rs`, `dialogs/sizing.rs`,
+  `dialogs/new_doc_ui.rs`, `dialogs/open_prompt.rs`, `dialogs/export_dialog.rs`, `app/files.rs`,
+  `tools/crop_ui.rs`, `tools/move_hover.rs`, `panels/hr_artboards.rs`.
+- On sync: if upstream changes `canvas_size`, `crop`, `encode` or `open_document`, re-apply the
+  one-line hooks. If upstream ever stores artboards outside layer groups, move `hr_model` onto it.
 ### Artboards panel (since 2026-12-05)
 - What: Window › Artboards, a dockable panel (tab 4 of the Navigator group) listing the artboards
   top first (shape in its background colour, name, size, layer count) and "Outside Artboards" when

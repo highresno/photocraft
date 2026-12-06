@@ -17,6 +17,9 @@ use crate::commands::{CommandSpec, color_param, int, int_i32};
 use crate::file_cmds::{SaveOpts, encode, f64_param, join, native_doc, sanitize, save_doc, stem, str_param, write_file};
 use crate::{EngineError, Result, Session};
 
+// fork: Illustrator-style artboards (UPSTREAM.md › Illustrator-style artboards).
+pub mod hr_model;
+
 /// Artboard size presets (name, width, height) in pixels, Photoshop's common devices and pages.
 pub const PRESETS: &[(&str, u32, u32)] = &[
     ("iPhone 8/7/6", 750, 1334),
@@ -808,6 +811,15 @@ pub fn specs() -> Vec<CommandSpec> {
             r##"{"layer":id? (default: the active artboard),"x","y","width","height"?|"rect":[x,y,w,h]?,"preset":str?,"background":"white|black|transparent|custom"?,"color":…?,"name":str?,"moveContents":bool=true} → {layer, rect}"##,
             has_active_artboard,
             set_props
+        ),
+        // fork: Illustrator-style Delete Artboard keeps the layers (UPSTREAM.md › Illustrator-style artboards).
+        spec!(
+            "layer.artboard.delete",
+            "Delete Artboard",
+            &[],
+            r##"{"layer":id? (default: the active artboard)} → {deleted, layersKept} (the board goes, its layers stay where they are; the last board can't be deleted while the artboard model is on)"##,
+            has_active_artboard,
+            hr_model::delete_keep_layers
         ),
         spec!(
             "view.clearSelectedArtboardGuides",

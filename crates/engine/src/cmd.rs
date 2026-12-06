@@ -313,7 +313,8 @@ fn build() -> Vec<CommandSpec> {
                         Some(Color::rgba(c[0], c[1], c[2], c[3]))
                     }
                 };
-                let mut doc = if p.get("artboard").and_then(Value::as_bool).unwrap_or(false) {
+                // fork: every new document is an artboard (UPSTREAM.md › Illustrator-style artboards).
+                let mut doc = if crate::artboard_cmds::hr_model::enabled() || p.get("artboard").and_then(Value::as_bool).unwrap_or(false) {
                     crate::artboard_cmds::new_artboard_document(name, Size::new(w, h), mode, depth, background)
                 } else if let Some(c) = background.filter(|_| p.get("backgroundLayer").and_then(Value::as_str) == Some("fill")) {
                     // fork: Magnus's New Document makes the bottom layer an unlocked Solid Color

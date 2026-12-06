@@ -792,11 +792,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                     }
                 }
             });
-            // Under Orientation, as in Photoshop: the document starts as one artboard (#9086).
-            let mut artboard = f.get("artboard").and_then(Value::as_bool).unwrap_or(false);
-            if widgets::checkbox(ui, &mut artboard, tl!("Artboards")).changed() {
-                f.insert("artboard".into(), json!(artboard));
-            }
+            // fork: no Artboards checkbox; every document is an artboard (UPSTREAM.md › Illustrator-style artboards).
             ui.add_space(4.0);
             small_label(ui, tl!("Resolution"));
             ui.horizontal(|ui| {
