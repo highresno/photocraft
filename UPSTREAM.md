@@ -81,6 +81,7 @@ the same commit. Format:
   - #10181 (Hugobert): Rasterizing a pattern or fill layer keeps the document's colours. Upstream title: "test: add pixel assertions for pattern fill layer test".
   - #10244 (Max Mittelstädt): PFM images with out-of-range values open without broken pixels. Upstream title: "fix: clamp overflowing PFM samples".
   - #10374 (DuBearte): Gradients and Patterns lists fill their panel. Upstream title: "fix(ui): Gradients and Patterns lists fill the panel (#10339)".
+  - #10634 (geneing): Auto-Align no longer bends layers that were already lined up. Upstream title: "fix(align): stop bending aligned brackets".
 <!-- community-fixes-end -->
 
 ### Finder Layers panel (since 2026-12-05)
