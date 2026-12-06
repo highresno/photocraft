@@ -39,10 +39,8 @@ pub(crate) fn trace_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         preview = ui.add_enabled_ui(doc, |ui| crate::widgets::secondary_button(ui, tl!("Preview…"), 0.0)).inner.clicked();
         reset = crate::widgets::secondary_button(ui, tl!("Reset"), 0.0).clicked();
     });
-    if reset {
-        if let Some(f) = filter_dialog::fields_for(app, TRACE) {
-            fields = f;
-        }
+    if reset && let Some(f) = filter_dialog::fields_for(app, TRACE) {
+        fields = f;
     }
     // Remembered as soon as they change (once a drag ends), so a restart keeps them (2026-12-06
     // audit; before, only Trace and Preview… saved them).

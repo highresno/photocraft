@@ -43,7 +43,7 @@ fn anchors(cmd: &str, p: &Value) -> Result<Option<Vec<[usize; 2]>>> {
 }
 
 fn reversed(knots: &[Knot]) -> Vec<Knot> {
-    knots.iter().rev().map(|k| Knot { in_ctrl: k.out_ctrl, out_ctrl: k.in_ctrl, ..k.clone() }).collect()
+    knots.iter().rev().map(|k| Knot { in_ctrl: k.out_ctrl, out_ctrl: k.in_ctrl, ..*k }).collect()
 }
 
 fn near(a: &Knot, b: &Knot) -> bool {

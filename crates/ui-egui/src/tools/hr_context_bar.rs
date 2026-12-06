@@ -62,8 +62,13 @@ struct Action {
     /// Drawn as its icon alone even with labels on.
     icon_only: bool,
     /// Runs in place of `cmd` (an action that is not a menu command), with whether it can run.
-    special: Option<(fn(&mut PhotocraftApp) -> Result<(), String>, fn(&PhotocraftApp) -> bool)>,
+    special: Option<(Run, CanRun)>,
 }
+
+/// A special action: runs it.
+type Run = fn(&mut PhotocraftApp) -> Result<(), String>;
+/// A special action: whether it can run.
+type CanRun = fn(&PhotocraftApp) -> bool;
 
 const fn btn(key: &'static str, label: &'static str, icon: &'static str, cmd: &'static str) -> Action {
     Action { key, label, icon, cmd, menu: &[], on: true, icon_only: false, special: None }
@@ -326,7 +331,7 @@ pub fn draw(app: &mut PhotocraftApp, ui: &mut egui::Ui, xf: &ViewXform) {
                 egui::Popup::menu(&r).show(|ui| {
                     ui.set_min_width(170.0);
                     for (label, cmd) in a.menu {
-                        if ui.add_enabled(crate::menus::is_enabled(app, cmd), egui::Button::new(tl_dyn(*label))).clicked() {
+                        if ui.add_enabled(crate::menus::is_enabled(app, cmd), egui::Button::new(tl_dyn(label))).clicked() {
                             menu_pick = Some(*cmd);
                             ui.close();
                         }

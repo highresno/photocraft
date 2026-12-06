@@ -328,8 +328,8 @@ fn lerp_at<const N: usize>(pts: &[(f32, [f32; N])], t: f32) -> [f32; N] {
         if t <= b.0 {
             let k = if b.0 > a.0 { (t - a.0) / (b.0 - a.0) } else { 1.0 };
             let mut o = [0.0; N];
-            for i in 0..N {
-                o[i] = a.1[i] + (b.1[i] - a.1[i]) * k;
+            for ((o, x), y) in o.iter_mut().zip(a.1).zip(b.1) {
+                *o = x + (y - x) * k;
             }
             return o;
         }
@@ -360,9 +360,9 @@ fn svg_gradient(f: &Fill, frame: (f64, f64, f64, f64), id: &str, defs: &mut Stri
             let m = midpoints.get(i).copied().unwrap_or(0.5).clamp(0.05, 0.95);
             if (m - 0.5).abs() > 1e-3 {
                 let mut mid = [0.0; 4];
-                for j in 0..4 {
-                    let (x, y) = (if j < 3 { st.1[j] } else { st.2 }, if j < 3 { next.1[j] } else { next.2 });
-                    mid[j] = (x + y) / 2.0;
+                let (from, to) = ([st.1[0], st.1[1], st.1[2], st.2], [next.1[0], next.1[1], next.1[2], next.2]);
+                for ((m, x), y) in mid.iter_mut().zip(from).zip(to) {
+                    *m = (x + y) / 2.0;
                 }
                 col.push((st.0 + (next.0 - st.0) * m, mid));
             }
@@ -474,7 +474,7 @@ impl Svg<'_> {
                 let mut back = None;
                 if let Some(ab) = &g.artboard {
                     let r = ab.rect;
-                    let (w, h) = (r.width().max(0), r.height().max(0));
+                    let (w, h) = (r.width(), r.height());
                     self.next += 1;
                     let id = format!("c{}", self.next);
                     let _ = writeln!(self.defs, r#"    <clipPath id="{id}"><rect x="{}" y="{}" width="{w}" height="{h}"/></clipPath>"#, r.x0, r.y0);
@@ -624,7 +624,7 @@ fn pdf_layers(layers: &[Layer], out: &mut String, faded: &mut bool) {
             LayerContent::Group(g) if g.artboard.is_some() => {
                 let Some(ab) = &g.artboard else { continue };
                 let r = ab.rect;
-                let (w, h) = (r.width().max(0), r.height().max(0));
+                let (w, h) = (r.width(), r.height());
                 let _ = writeln!(out, "q\n{} {} {w} {h} re W n", r.x0, r.y0);
                 if let Some([cr, cg, cb, ca]) = ab.background.rgba() {
                     if ca < 1.0 {

@@ -931,10 +931,8 @@ fn in_iconic_column(layout: &Layout<String>, panel: &str) -> bool {
     while let Some(node) = pending.pop() {
         match node {
             Node::Split { first, second, .. } => pending.extend([first.as_ref(), second.as_ref()]),
-            Node::Dock { columns, .. } => {
-                if columns.iter().any(|c| c.iconic && c.groups.iter().any(|g| g.panels.iter().any(|p| p == panel))) {
-                    return true;
-                }
+            Node::Dock { columns, .. } if columns.iter().any(|c| c.iconic && c.groups.iter().any(|g| g.panels.iter().any(|p| p == panel))) => {
+                return true;
             }
             _ => {}
         }

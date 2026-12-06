@@ -109,11 +109,12 @@ fn activate(app: &mut PhotocraftApp, ctx: &egui::Context, s: Scope) {
     let already = st.active_layer.is_some_and(|a| scope_of(&st.doc, a) == s);
     let target = top_layer(&st.doc, s);
     ctx.data_mut(|d| d.insert_temp(scope_id(key), s));
-    if !already && let Some(id) = target {
-        if let Err(e) = app.run("layer.select", json!({"layer": id.0})) {
-            app.ui.status = e;
-            app.ui.status_error = true;
-        }
+    if !already
+        && let Some(id) = target
+        && let Err(e) = app.run("layer.select", json!({"layer": id.0}))
+    {
+        app.ui.status = e;
+        app.ui.status_error = true;
     }
 }
 

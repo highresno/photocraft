@@ -612,10 +612,10 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
     // fork: opens on Clipboard when an image is copied (`set_clipboard`), else on Last used.
     if !f.contains_key("__forkPicked") {
         f.insert("__forkPicked".into(), json!(true));
-        if clipboard_preset(f).is_none() {
-            if let Some(last) = app.session.presets.recent_documents.first() {
-                apply_settings(f, last);
-            }
+        if clipboard_preset(f).is_none()
+            && let Some(last) = app.session.presets.recent_documents.first()
+        {
+            apply_settings(f, last);
         }
     }
     let chosen = get_s(f, "__preset", "");
@@ -934,10 +934,11 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
             }
         });
     });
-    if let Some(name) = delete {
-        if app.run("document.presets.delete", json!({"name": name})).is_ok() && get_s(f, "__savedPreset", "") == name {
-            f.remove("__savedPreset");
-        }
+    if let Some(name) = delete
+        && app.run("document.presets.delete", json!({"name": name})).is_ok()
+        && get_s(f, "__savedPreset", "") == name
+    {
+        f.remove("__savedPreset");
     }
     create
 }
@@ -1010,10 +1011,10 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
     }
     // As the dialog's Create does (`dialogs.rs`).
     let r = app.run("file.new", command_params(&f));
-    if let Some(i) = app.session.active_index() {
-        if let Some(v) = app.ui.views.get_mut(i) {
-            v.fit_pending = true;
-        }
+    if let Some(i) = app.session.active_index()
+        && let Some(v) = app.ui.views.get_mut(i)
+    {
+        v.fit_pending = true;
     }
     if r.is_ok() {
         crate::remember_new_document(app, &f);

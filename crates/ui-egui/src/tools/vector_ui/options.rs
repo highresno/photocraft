@@ -77,14 +77,11 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
             pen_gear(o, ui);
             crate::widgets::checkbox(ui, &mut o.pen_auto_add_delete, tl!("Auto Add/Delete"));
         }
-        match tool {
-            Tool::FreeformPen => {
-                crate::widgets::vline(ui, 22.0);
-                lbl(ui, tl!("Curve Fit:"));
-                crate::widgets::value_field(ui, &mut o.curve_fit, 0.5..=10.0, "px", 58.0);
-            }
-            // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
-            _ => {}
+        // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
+        if tool == Tool::FreeformPen {
+            crate::widgets::vline(ui, 22.0);
+            lbl(ui, tl!("Curve Fit:"));
+            crate::widgets::value_field(ui, &mut o.curve_fit, 0.5..=10.0, "px", 58.0);
         }
         if app.ui.tool_options.vector_mode == "path" {
             crate::widgets::vline(ui, 22.0);

@@ -216,7 +216,7 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 ui.painter().rect_filled(rect, 4.0, t.canvas);
                 if let Some(tex) = &st.preview {
                     let s = tex.size_vec2();
-                    let k = (box_size.x / s.x).min(box_size.y / s.y).min(1.0).max(0.01);
+                    let k = (box_size.x / s.x).min(box_size.y / s.y).clamp(0.01, 1.0);
                     let r = egui::Rect::from_center_size(rect.center(), s * k);
                     crate::widgets::checker(ui.painter(), r, 8.0);
                     ui.painter().image(tex.id(), r, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
