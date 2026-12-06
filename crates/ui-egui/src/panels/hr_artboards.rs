@@ -327,7 +327,8 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let mut clicked: Option<Scope> = None;
     let mut zoom: Option<LayerId> = None;
     let mut command: Option<(&'static str, Value)> = None;
-    egui::ScrollArea::vertical().id_salt("hr-artboards").max_height(list_h).auto_shrink([false, true]).show(ui, |ui| {
+    // fork: the list fills the panel so + and trash sit at its bottom.
+    egui::ScrollArea::vertical().id_salt("hr-artboards").max_height(list_h).min_scrolled_height(list_h).auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         for r in &rows {
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
