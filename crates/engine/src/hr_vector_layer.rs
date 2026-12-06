@@ -103,6 +103,63 @@ pub(crate) fn adopt_loose_if_enabled(doc: &mut Document) {
     }
 }
 
+/// Whether a Vector layer holds no shapes (or anything else) any more: nothing but empty groups.
+fn is_empty(layer: &Layer) -> bool {
+    layer.children().is_some_and(|c| c.iter().all(is_empty))
+}
+
+/// Remove Vector layers that `before` had something in and that are now empty (their last shape
+/// deleted, cut or moved out), in the same History step. A Vector layer that was already empty
+/// (or is new) stays. If the active layer went with it, the layer below it (or above, or its
+/// parent) becomes active. Whether anything changed.
+pub fn drop_emptied(before: &Document, doc: &mut Document, active: &mut Option<LayerId>) -> bool {
+    let had: std::collections::HashSet<LayerId> =
+        before.walk().into_iter().map(|(_, _, l)| l).filter(|l| is_vector_layer(l) && !is_empty(l)).map(|l| l.id).collect();
+    if had.is_empty() {
+        return false;
+    }
+    let mut changed = false;
+    // Innermost first, so a Vector layer left empty by an inner one going is caught too.
+    for _ in 0..64 {
+        let Some((path, id)) = doc
+            .walk()
+            .into_iter()
+            .filter(|(_, _, l)| had.contains(&l.id) && is_vector_layer(l) && is_empty(l))
+            .max_by_key(|(p, _, _)| p.len())
+            .map(|(p, _, l)| (p, l.id))
+        else {
+            break;
+        };
+        if doc.remove(id).is_none() {
+            break;
+        }
+        changed = true;
+        if active.is_some_and(|a| doc.layer(a).is_none()) {
+            *active = neighbour(doc, &path);
+        }
+    }
+    changed
+}
+
+/// The layer at or next to `path`'s old place: the one below, else above, else the parent.
+fn neighbour(doc: &Document, path: &[usize]) -> Option<LayerId> {
+    let (idx, parent) = path.split_last()?;
+    let siblings: &[Layer] = if parent.is_empty() { &doc.layers } else { doc.layer_at(parent)?.children()? };
+    let pick = idx.checked_sub(1).and_then(|i| siblings.get(i)).or_else(|| siblings.get(*idx));
+    match pick {
+        Some(l) => Some(l.id),
+        None if parent.is_empty() => doc.layers.last().map(|l| l.id),
+        None => doc.layer_at(parent).map(|l| l.id),
+    }
+}
+
+/// [`drop_emptied`] while the app has turned Vector layers on.
+pub(crate) fn drop_emptied_if_enabled(before: &Document, doc: &mut Document, active: &mut Option<LayerId>) {
+    if ENABLED.load(Ordering::Relaxed) {
+        drop_emptied(before, doc, active);
+    }
+}
+
 fn has_loose(layers: &[Layer], inside: bool) -> bool {
     layers.iter().any(|l| match l.children() {
         Some(c) => has_loose(c, inside || is_vector_layer(l)),
@@ -225,5 +282,20 @@ mod tests {
             children.push(inner);
         }
         assert_eq!(object_of(&doc, leaf), Some(g), "a shape in a group in the layer: the group");
+    }
+
+    #[test]
+    fn an_emptied_vector_layer_goes_away() {
+        let mut doc = Document::new("v", photocraft_doc::Size::new(100, 100), photocraft_color::ColorMode::Rgb, photocraft_color::SampleType::U8);
+        let a = insert_shape_with(&mut doc, None, shape(), true);
+        let v = owner(&doc, a).expect("in a Vector layer");
+        doc.layers.push(new_layer("Fresh"));
+        let before = doc.clone();
+        doc.remove(a);
+        let mut active = Some(v);
+        assert!(drop_emptied(&before, &mut doc, &mut active), "its last shape is gone");
+        assert!(doc.layer(v).is_none(), "the emptied Vector layer is removed");
+        assert_eq!(doc.layers.len(), 1, "an already empty Vector layer stays");
+        assert!(active.is_some_and(|id| doc.layer(id).is_some()), "something live is active");
     }
 }

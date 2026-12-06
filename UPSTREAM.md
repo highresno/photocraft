@@ -1733,6 +1733,16 @@ the same commit. Format:
 - On sync: keep the `adopt_loose_if_enabled` calls if upstream reworks `edit_with` or
   `add_document`; tests and the CLI leave it off (only the app calls `set_enabled`).
 
+### Emptied Vector layers go away (since 2026-12-06)
+- What: in the app, a Vector layer whose last shape is deleted, cut or moved out is removed in
+  the same History step (Undo brings both back). If it was the active layer, the layer below it
+  (else above, else its parent) becomes active. A Vector layer that was already empty stays.
+- Why: Magnus (2026-12-06): an empty Vector layer should not be left behind.
+- Files: `crates/engine/src/hr_vector_layer.rs` (`drop_emptied`, test
+  `an_emptied_vector_layer_goes_away`), one `// fork:` line in `engine/src/session/execute.rs`
+  (`edit_with`, right after `adopt_loose_if_enabled`).
+- On sync: keep the call next to `adopt_loose_if_enabled` if upstream reworks `edit_with`.
+
 ### Vector layers (since 2026-12-05)
 - What: a Vector layer is a layer group marked in its own XMP packet
   (`hrphoto:layerType="vector"`), shown in the Layers panel with the spline icon and the kind
