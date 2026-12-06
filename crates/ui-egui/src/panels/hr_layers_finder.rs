@@ -168,18 +168,24 @@ pub(crate) fn rows<'a>(app: &PhotocraftApp, doc: &'a Document, rows: Vec<(usize,
 
 /// The row's kind on its right, ending at `right`, in compact rows with room to spare. Returns
 /// where the name must now end.
-pub(crate) fn kind_label(painter: &egui::Painter, t: &Tokens, l: &Layer, rect: Rect, name_left: f32, right: f32) -> f32 {
+pub(crate) fn kind_label(painter: &egui::Painter, t: &Tokens, (doc, l): (&Document, &Layer), rect: Rect, name_left: f32, right: f32) -> f32 {
     if !compact(painter.ctx()) || l.artboard().is_some() {
         return right;
     }
     let (text, kind_color) = kind_label_text(l, t);
+    let color = if l.visible { kind_color } else { kind_color.gamma_multiply(0.5) };
+    // A shape inside a Vector layer gets a small dot in the vector colour instead of repeating
+    // "VEC" on every row; the Vector layer's own row keeps the label.
+    if kind_of(l) == "vector" && photocraft_engine::hr_vector_layer::object_of(doc, l.id).is_some() {
+        painter.circle_filled(pos2(right - 8.0, rect.center().y), 3.0, color);
+        return right - 16.0;
+    }
     let galley = painter.layout_no_wrap(text, crate::theme::medium(11.0), kind_color);
     let w = galley.size().x;
     if right - w - 8.0 - name_left < 70.0 {
         return right;
     }
     let pos = pos2(right - w - 4.0, rect.center().y - galley.size().y / 2.0);
-    let color = if l.visible { kind_color } else { kind_color.gamma_multiply(0.5) };
     painter.galley(pos, galley, color);
     right - w - 10.0
 }

@@ -74,7 +74,7 @@ the same commit. Format:
   thumbnails; Small is switched on once): no dividers, eye, a slot for the group triangle or the
   clip arrow, faint nesting lines, a square thumbnail with a checkerboard (empty layers too), the
   name, the kind on the right as three letters in its kind's colour (PIX blue, VEC orange, TXT
-  green, ADJ yellow (adjustments and effect layers), SMO violet, FIL teal, GRP/FRM/ART grey), the lock; the selected row is tinted, without an outline. No colour bar; a colour
+  green, ADJ yellow (adjustments and effect layers), SMO violet, FIL teal, GRP/FRM/ART grey; a shape inside a Vector layer shows a small orange dot instead of VEC), the lock; the selected row is tinted, without an outline. No colour bar; a colour
   label tints the eye cell, and a labelled group tints its contents' eye cells too. Clipped layers stay in line: only the arrow
   shows the clip. A layer with effects (live effects or Smart Filters) has its triangle in the
   same slot as a group's (no longer at the row's right), and Expand all / Collapse all open and
