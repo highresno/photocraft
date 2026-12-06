@@ -241,7 +241,6 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         .layer(LayerId(layer_id))
         .filter(|_| st.active_layer.map(|l| l.0) == Some(layer_id))
         .and_then(|l| l.filter_stack())
-        .filter(|sm| sm.is_live())
         .and_then(|sm| sm.smart_filters.get(index))
         .cloned();
     let Some(filter) = filter else {

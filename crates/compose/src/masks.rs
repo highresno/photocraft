@@ -201,6 +201,13 @@ pub fn combined_mask(layer: &Layer, canvas: Rect) -> Option<Surface> {
     Some(cached_mask(cache(), key(layer, canvas), || (build_mask(layer, canvas), layer.mask.as_ref().map(|m| m.surface.clone()))))
 }
 
+/// fork: `layer`'s pixel and vector masks as one gray surface, or `None` without an enabled one
+/// (live effects run on the masked pixels, UPSTREAM.md › Live Effects).
+pub fn layer_masks(layer: &Layer, canvas: Rect) -> Option<Surface> {
+    let any = layer.mask.as_ref().is_some_and(|m| m.enabled) || layer.vector_mask.as_ref().is_some_and(|v| v.enabled);
+    any.then(|| build_mask(layer, canvas))
+}
+
 fn build_mask(layer: &Layer, canvas: Rect) -> Surface {
     let vm = layer.vector_mask.as_ref().filter(|v| v.enabled);
     let pixel = layer.mask.as_ref().filter(|m| m.enabled);

@@ -221,6 +221,13 @@ the same commit. Format:
   `ui-egui` `panels/{smart_ui,layers,hr_fx_props}.rs`, `app/{frame,targets}.rs`,
   `dialogs/{layer_style,smart_filter_dialog}.rs`, `menus/invoke.rs`, `tools/hr_vector_mask_view.rs`.
   On sync: a new `Effects { .. }` literal upstream needs `stage_masks: Vec::new()`.
+- Masks before effects (same feature): a layer's pixel and vector masks cut its pixels before its
+  effects run (`fx_layer_cmds::masked_source`, also for a smart object whose stack holds an effect),
+  so a Drop Shadow falls from the cut-out, as in Photoshop. The compositor then skips those masks
+  for such layers (`Layer::masks_in_stack`; compose `extents::mask_vals`, gpu `planner::mask_use`;
+  compose `masks::layer_masks` builds them). Smart objects use the same one Effects list with masks
+  (`takes_effect_stack`, `stack_owner`); PSD bakes a smart object whose stack holds an effect.
+  On sync: new compose/gpu paths that apply `layer.mask` directly must skip `masks_in_stack` layers.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

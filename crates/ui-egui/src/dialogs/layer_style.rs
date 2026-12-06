@@ -796,15 +796,20 @@ pub fn add_effect(app: &mut PhotocraftApp, ctx: &egui::Context, layer: Option<ph
         }
     }
     let id = app.session.active().and_then(|s| s.active_layer).ok_or("no active layer")?;
+    static ADDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let key = format!("hr-fx-add:{}", ADDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    // Effects left in the old list (from before) join the one Effects list first.
+    let old = app.session.active().and_then(|s| s.doc.layer(id)).is_some_and(|l| photocraft_engine::fx_layer_cmds::takes_effect_stack(l) && !l.effects.items.is_empty());
+    if old {
+        app.run("layer.liveEffects.stackStyle", json!({"layer": id.0, "coalesce": key}))?;
+    }
     let mut f = open_fields(app, None).ok_or("no active layer")?;
     add_instance(&mut f, kind);
     let selected = f.get("selected").and_then(Value::as_str).unwrap_or_default().to_string();
     let index = effects_of(&f).iter().position(|e| e.get("id").and_then(Value::as_str) == Some(selected.as_str())).ok_or("the effect was not added")?;
-    static ADDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let key = format!("hr-fx-add:{}", ADDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     apply_coalesced(app, &f, &key)?;
     // Free order: on a layer with live effects, the new effect goes on top of that stack.
-    let stacked = app.session.active().and_then(|s| s.doc.layer(id)).is_some_and(photocraft_engine::fx_layer_cmds::takes_live_filters);
+    let stacked = app.session.active().and_then(|s| s.doc.layer(id)).is_some_and(photocraft_engine::fx_layer_cmds::takes_effect_stack);
     if stacked {
         let r = app.run("layer.liveEffects.stackStyle", json!({"layer": id.0, "index": index, "coalesce": key}))?;
         let at = r.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
@@ -871,7 +876,7 @@ pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value,
     let r = apply(f, |id, p| app.run(id, p))?;
     // fork: free order from the start: on a pixel, type or shape layer the effects join its one
     // Effects list (UPSTREAM.md › Live Effects).
-    let stack = app.session.active().and_then(|s| s.active_layer.and_then(|id| s.doc.layer(id))).filter(|l| photocraft_engine::fx_layer_cmds::takes_live_filters(l) && !l.effects.items.is_empty()).map(|l| l.id.0);
+    let stack = app.session.active().and_then(|s| s.active_layer.and_then(|id| s.doc.layer(id))).filter(|l| photocraft_engine::fx_layer_cmds::takes_effect_stack(l) && !l.effects.items.is_empty()).map(|l| l.id.0);
     if let Some(layer) = stack {
         app.run("layer.liveEffects.stackStyle", json!({"layer": layer}))?;
     }

@@ -540,7 +540,12 @@ mod pattern_failure_tests {
 /// so Photoshop sees the same picture; `None` when no layer has any (UPSTREAM.md › Live Effects).
 fn bake_live_filters(doc: &Document) -> Option<Document> {
     fn any(layers: &[photocraft_doc::Layer]) -> bool {
-        layers.iter().any(|l| l.live_view().is_some() || l.children().is_some_and(any))
+        layers.iter().any(|l| l.live_view().is_some() || smart_with_styles(l) || l.children().is_some_and(any))
+    }
+    /// A smart object whose filter stack holds a layer effect: Photoshop can't show that, so it
+    /// gets the pixels the stack shows.
+    fn smart_with_styles(l: &photocraft_doc::Layer) -> bool {
+        matches!(&l.content, photocraft_doc::LayerContent::Smart(sm) if sm.cache.is_some() && sm.smart_filters.iter().any(|f| f.command == photocraft_doc::STYLE_STAGE))
     }
     /// A stack of only layer effects (no filters, no painted masks) goes to Photoshop as its
     /// ordinary, editable layer effects (in Photoshop's own order).
@@ -578,7 +583,26 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
                 l.effects.psd_raw = None;
                 continue;
             }
+            if smart_with_styles(l)
+                && let photocraft_doc::LayerContent::Smart(sm) = &l.content
+                && let Some(shown) = sm.cache.clone()
+            {
+                let masked = l.masks_in_stack();
+                l.content = photocraft_doc::LayerContent::Raster(shown);
+                l.psd_blocks.retain(|(k, _)| !matches!(k, b"SoLd" | b"PlLd" | b"SoLE"));
+                if masked {
+                    l.mask = None;
+                    l.vector_mask = None;
+                }
+                l.effects.stage_masks.clear();
+                continue;
+            }
             if let Some(shown) = l.live_view().cloned() {
+                // The masks are in what the layer shows (they cut it before its effects).
+                if l.masks_in_stack() {
+                    l.mask = None;
+                    l.vector_mask = None;
+                }
                 l.content = photocraft_doc::LayerContent::Raster(shown);
                 l.psd_blocks.retain(|(k, _)| !matches!(k, b"TySh" | b"vscg" | b"vstk" | b"vogk" | b"SoCo" | b"GdFl" | b"PtFl"));
             }

@@ -317,6 +317,9 @@ pub struct Effects {
 /// fork: the embedded "file name" of a layer's live filter stack ([`Effects::live`]).
 pub const LIVE_SOURCE: &str = "photocraft-live-filters";
 
+/// fork: the command id of a layer effect (shadow, stroke...) inside a filter stack.
+pub const STYLE_STAGE: &str = "layer.liveEffects.style";
+
 impl SmartObject {
     /// fork: an empty live filter stack for [`Effects::live`].
     pub fn live() -> SmartObject {
@@ -787,6 +790,14 @@ impl Layer {
     }
 
     /// fork: whether the layer's live filters change what it shows.
+    /// fork: whether the layer's masks cut its pixels before its effects run, inside its filter
+    /// stack (so the compositor must not apply them again): live effects, or a smart object whose
+    /// stack holds a layer effect (UPSTREAM.md › Live Effects).
+    pub fn masks_in_stack(&self) -> bool {
+        self.live_active()
+            || matches!(&self.content, LayerContent::Smart(sm) if sm.filters_enabled && sm.smart_filters.iter().any(|f| f.visible && f.command == STYLE_STAGE))
+    }
+
     pub fn live_active(&self) -> bool {
         matches!(self.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Smart(_))
             && self.effects.enabled

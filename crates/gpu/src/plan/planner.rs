@@ -284,6 +284,10 @@ impl<'a> Planner<'a> {
     }
 
     fn mask_use(&self, layer: &'a Layer) -> Option<MaskUse<'a>> {
+        // fork: a layer with live effects shows its masks already (UPSTREAM.md › Live Effects).
+        if layer.masks_in_stack() {
+            return None;
+        }
         if let Some(c) = photocraft_compose::masks::combined_mask(layer, self.cx.canvas) {
             let default = c.default_pixel().first().copied().unwrap_or(1.0);
             return Some(MaskUse { layer: layer.id, surface: SurfaceRef::Derived(std::sync::Arc::new(c)), density: 1.0, default });

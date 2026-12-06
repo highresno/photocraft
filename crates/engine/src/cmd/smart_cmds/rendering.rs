@@ -327,6 +327,15 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     // fork: an effect layer starts from the composite of the layers below it (fx_layer_cmds).
     let fx = crate::fx_layer_cmds::source(doc, sm);
     let mut placed_key = fx.as_ref().map_or_else(|| stack_cache::placed_key(&bytes, fmt, sm, canvas), |f| f.key);
+    // fork: a smart object whose stack holds a layer effect starts from its masked pixels, as live
+    // effects do (UPSTREAM.md › Live Effects).
+    let mask_owner = if fx.is_none() { crate::fx_layer_cmds::stack_owner(&doc.layers, sm).filter(|l| l.masks_in_stack()) } else { None };
+    if let Some(l) = mask_owner {
+        let mut h = blake3::Hasher::new();
+        h.update(&placed_key);
+        h.update(&crate::fx_layer_cmds::masks_fingerprint(Some(l)));
+        placed_key = *h.finalize().as_bytes();
+    }
     if photocraft_io::svg::is_svg(&bytes) {
         let mut h = blake3::Hasher::new();
         h.update(&placed_key);
@@ -339,7 +348,10 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         }
         let surface = match &fx {
             Some(f) => f.render(doc), // fork: effect layers
-            None => place(&name, &bytes, doc, sm)?,
+            None => match mask_owner {
+                Some(l) => crate::fx_layer_cmds::masked_source(doc, l, place(&name, &bytes, doc, sm)?),
+                None => place(&name, &bytes, doc, sm)?,
+            },
         };
         // Edge pixels repeat at the canvas ∪ placed-content edge, as for layer filters.
         let stage = Stage { extent: canvas.union(&surface.content_bounds()), surface };

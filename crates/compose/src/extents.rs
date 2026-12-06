@@ -293,6 +293,11 @@ pub fn shape_bounds(sh: &photocraft_doc::ShapeLayer) -> Option<Rect> {
 /// The layer's effective mask over `rect` (row-major), read once per tile: the pixel mask
 /// times the rasterized vector mask.
 pub(crate) fn mask_vals(layer: &Layer, rect: Rect, cx: &Ctx) -> Option<Vec<f32>> {
+    // fork: a layer with live effects shows its masks already: they cut its pixels before the
+    // effects, so a shadow falls outside them (UPSTREAM.md › Live Effects).
+    if layer.masks_in_stack() {
+        return None;
+    }
     // Feathers blur across tiles: read the cached, canvas-wide combined mask.
     if masks::has_feather(layer)
         && let Some(s) = masks::combined_mask(layer, cx.canvas)
