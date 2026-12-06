@@ -73,6 +73,8 @@ the same commit. Format:
   Quick Mask lost its Q key (Select › Edit in Quick Mask Mode, no default key).
   A Pixel | Vector switch sits centred above the wheel (the tool name is below it); it is the
   same switch as the title bar's and works while the wheel is open.
+  Double-clicking the wheel's foreground or background chip opens the colour picker for it at
+  the pointer and closes the wheel.
 - Why: Magnus picked version B of the pie toolbar prototype
   (https://claude.ai/artifact/UJiVBE6LXCy4sk5ianwmwu) as the new standard way to pick tools.
 - Files: `crates/ui-egui/src/tools/hr_tool_wheel.rs`; `// fork:` lines in `tools.rs`,

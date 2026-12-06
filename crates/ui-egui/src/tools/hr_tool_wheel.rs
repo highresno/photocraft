@@ -343,6 +343,13 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 close = true;
             }
         }
+        // A double-click on a chip opens the colour picker for it (at the pointer) and closes the wheel.
+        let double = ctx.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary));
+        if double && let Some(pp) = pointer.filter(|pp| chips.0.contains(*pp) || chips.1.contains(*pp)) {
+            let bg_chip = chips.1.contains(pp) && !chips.0.contains(pp);
+            crate::color_picker_ui::open(app, if bg_chip { "background" } else { "foreground" });
+            close = true;
+        }
         if let (Some(drag), true, Some(pp)) = (w.drag, down, pointer) {
             let d = (pp - c) / k;
             let a = d.y.atan2(d.x).to_degrees().rem_euclid(360.0);
