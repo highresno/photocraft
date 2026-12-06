@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use ort::session::{Session, SessionInputValue};
 
-use crate::native::{UPSCALE_DIR, f32_input, fail, lock, open, ready, run};
+use crate::native::{UPSCALE_DIR, f32_input, fail, lock, open, run};
 use crate::{Error, Image};
 
 pub(crate) const FILE: &str = "realesr-general-x4v3.onnx";
@@ -41,7 +41,7 @@ fn crop(img: Image<'_>, x0: usize, y0: usize, x1: usize, y1: usize) -> Vec<f32> 
 }
 
 pub(crate) fn upscale(img: Image<'_>) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
-    let dir = ready(3)?;
+    let dir = crate::native::wanted(3)?;
     let n = img.w.checked_mul(img.h).ok_or_else(|| fail("image too large"))?;
     if n == 0 || img.px.len() < n {
         return Err(fail("empty image"));

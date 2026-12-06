@@ -722,6 +722,10 @@ the same commit. Format:
   (`photocraft_ml::enable()`).
 - On sync: keep the three early-return hooks at the top of those functions; if upstream adds its
   own learned segmenter, compare quality and ask Magnus which to keep.
+- 2026-12-06: when a model is wanted but can't run (still downloading, download failed, model
+  error), the status bar says so and that the classic method was used (`photocraft_ml::take_notice`,
+  polled in `ui-egui/src/app/frame.rs`); a failed download is retried in the background when the
+  model is wanted, at most once a minute (`native.rs` `wanted`, `fetch_slot`).
 
 ### Canvas right-click layer actions (since 2026-12-04)
 - What: right-clicking the canvas with a selection tool and nothing selected shows the active

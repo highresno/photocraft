@@ -77,14 +77,82 @@ pub fn enable() {
     };
     *lock(&DIR) = Some(dir.clone());
     let spawned = std::thread::Builder::new().name("photocraft-ml-download".into()).spawn(move || {
-        fetch(0, &dir.join(SUBJECT_DIR), || subject_file(&dir), |d| download(SUBJECT_URL, &d.join("model.onnx")));
-        fetch(1, &dir.join(SAM_DIR), || sam_files(&dir), |d| download_zip(SAM_URL, d));
-        fetch(2, &dir.join(LAMA_DIR), || lama_file(&dir), |d| download(LAMA_URL, &d.join("lama_fp32.onnx")));
-        fetch(3, &dir.join(UPSCALE_DIR), || crate::upscale::file(&dir), |d| download(UPSCALE_URL, &d.join(crate::upscale::FILE)));
+        for slot in 0..SLOTS {
+            fetch_slot(slot, &dir);
+        }
     });
     if let Err(e) = spawned {
         *lock(&STATUS) = std::array::from_fn(|_| Status::Failed(e.to_string()));
     }
+}
+
+/// Number of model slots (see [`SLOT_NAMES`]).
+const SLOTS: usize = 4;
+/// fork: what each slot's model is for, as the user knows it.
+const SLOT_NAMES: [&str; SLOTS] = ["Select Subject", "Object Selection", "Remove", "Image Trace clean-up"];
+/// A failed download is tried again when the model is wanted, at most this often.
+const RETRY_AFTER: std::time::Duration = std::time::Duration::from_secs(60);
+static LAST_TRY: Mutex<[Option<std::time::Instant>; SLOTS]> = Mutex::new([None; SLOTS]);
+/// fork: the latest "the AI model wasn't used" message, for the app's status bar.
+static NOTICE: Mutex<Option<String>> = Mutex::new(None);
+
+/// Downloads model `slot` into `dir` unless it is already there.
+fn fetch_slot(slot: usize, dir: &Path) {
+    if let Some(t) = lock(&LAST_TRY).get_mut(slot) {
+        *t = Some(std::time::Instant::now());
+    }
+    match slot {
+        0 => fetch(0, &dir.join(SUBJECT_DIR), || subject_file(dir), |d| download(SUBJECT_URL, &d.join("model.onnx"))),
+        1 => fetch(1, &dir.join(SAM_DIR), || sam_files(dir), |d| download_zip(SAM_URL, d)),
+        2 => fetch(2, &dir.join(LAMA_DIR), || lama_file(dir), |d| download(LAMA_URL, &d.join("lama_fp32.onnx"))),
+        3 => fetch(3, &dir.join(UPSCALE_DIR), || crate::upscale::file(dir), |d| download(UPSCALE_URL, &d.join(crate::upscale::FILE))),
+        _ => {}
+    }
+}
+
+/// fork: tell the user (through [`take_notice`]) that the model for `slot` was not used.
+pub(crate) fn note(slot: usize, why: &str) {
+    let name = SLOT_NAMES.get(slot).copied().unwrap_or("AI");
+    *lock(&NOTICE) = Some(format!("{name}: {why} The classic method was used this time."));
+}
+
+/// fork: `res`, noting a model that ran but failed (see [`note`]).
+pub(crate) fn noted<T>(slot: usize, res: Result<T, Error>) -> Result<T, Error> {
+    if let Err(Error::Failed(why)) = &res
+        && why != "empty prompt"
+    {
+        note(slot, &format!("the AI model failed ({why})."));
+    }
+    res
+}
+
+/// fork: the latest message about an AI model that couldn't be used, once.
+pub fn take_notice() -> Option<String> {
+    lock(&NOTICE).take()
+}
+
+/// [`ready`] for a model the user is waiting for: when it can't run, say why (see [`note`]) and
+/// try a failed download again in the background.
+pub(crate) fn wanted(slot: usize) -> Result<PathBuf, Error> {
+    let res = ready(slot);
+    if res.is_err() && enabled() {
+        let st = lock(&STATUS).get(slot).cloned();
+        match st {
+            Some(Status::Failed(e)) => {
+                let due = lock(&LAST_TRY).get(slot).copied().flatten().is_none_or(|t| t.elapsed() >= RETRY_AFTER);
+                let dir = lock(&DIR).clone();
+                if let (true, Some(dir)) = (due, dir) {
+                    if let Some(t) = lock(&LAST_TRY).get_mut(slot) {
+                        *t = Some(std::time::Instant::now());
+                    }
+                    let _ = std::thread::Builder::new().name("photocraft-ml-retry".into()).spawn(move || fetch_slot(slot, &dir));
+                }
+                note(slot, &format!("the AI model could not be downloaded ({e}); trying again in the background."));
+            }
+            _ => note(slot, "the AI model is still downloading."),
+        }
+    }
+    res
 }
 
 /// Downloads model `slot` into `dir` unless `present` already finds it.
@@ -301,7 +369,7 @@ fn mask_dims(shape: &[i64]) -> Option<(usize, usize, usize)> {
 }
 
 pub fn subject(img: Image<'_>) -> Result<Mask, Error> {
-    let dir = ready(0)?;
+    let dir = wanted(0)?;
     let mut guard = lock(&SUBJECT);
     if guard.is_none() {
         let path = subject_file(&dir).ok_or(Error::NotReady)?;
@@ -333,7 +401,7 @@ struct Sam {
 }
 
 pub fn segment(img: Image<'_>, prompt: &Prompt) -> Result<Mask, Error> {
-    let dir = ready(1)?;
+    let dir = wanted(1)?;
     if prompt.points.is_empty() && prompt.rect.is_none() {
         return Err(fail("empty prompt"));
     }
@@ -421,7 +489,7 @@ pub fn segment(img: Image<'_>, prompt: &Prompt) -> Result<Mask, Error> {
 }
 
 pub fn inpaint(img: Image<'_>, hole: &[bool]) -> Result<Vec<[f32; 3]>, Error> {
-    let dir = ready(2)?;
+    let dir = wanted(2)?;
     let n = img.w.checked_mul(img.h).ok_or_else(|| fail("image too large"))?;
     if n == 0 || img.px.len() < n || hole.len() < n {
         return Err(fail("image and hole sizes don't match"));

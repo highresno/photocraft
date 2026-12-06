@@ -84,6 +84,12 @@ impl PhotocraftApp {
         #[cfg(not(target_arch = "wasm32"))]
         crate::hr_update::tick(self, ctx); // fork
         crate::tool_cursor::hr_icon::set_crosshair(self.session.prefs().cursors.crosshair_tool_pointer); // fork
+        // fork: an AI model that couldn't be used says so instead of falling back silently
+        // (UPSTREAM.md › AI Object Selection and Select Subject).
+        if let Some(msg) = photocraft_ml::take_notice() {
+            self.ui.status = msg;
+            self.ui.status_error = false;
+        }
         monitor_status::poll_frame(self, ctx, frame);
         // Control requests and persisted preferences can change the language in this frame.
         i18n::sync_context(ctx, &self.session.prefs().interface.language);

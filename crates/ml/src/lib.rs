@@ -108,6 +108,15 @@ pub fn enable() {
     native::enable();
 }
 
+/// fork: the latest message about an AI model that could not be used (still downloading, failed),
+/// once, for the status bar. The caller fell back to the classic method.
+pub fn take_notice() -> Option<String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return native::take_notice();
+    #[cfg(target_arch = "wasm32")]
+    None
+}
+
 /// Whether [`enable`] switched the models on.
 pub fn enabled() -> bool {
     #[cfg(not(target_arch = "wasm32"))]
@@ -127,7 +136,7 @@ pub fn status() -> String {
 /// BiRefNet: how likely each pixel belongs to the image's main subject.
 pub fn subject(img: Image<'_>) -> Result<Mask, Error> {
     #[cfg(not(target_arch = "wasm32"))]
-    return native::subject(img);
+    return native::noted(0, native::subject(img));
     #[cfg(target_arch = "wasm32")]
     {
         let _ = img;
@@ -138,7 +147,7 @@ pub fn subject(img: Image<'_>) -> Result<Mask, Error> {
 /// SAM 2.1: the object the prompt points at, as logits (inside where `> 0`).
 pub fn segment(img: Image<'_>, prompt: &Prompt) -> Result<Mask, Error> {
     #[cfg(not(target_arch = "wasm32"))]
-    return native::segment(img, prompt);
+    return native::noted(1, native::segment(img, prompt));
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (img, prompt);
@@ -158,7 +167,7 @@ pub fn inpaint_ready() -> bool {
 /// works at 512 × 512, so callers hand it a window around the hole and keep only the hole.
 pub fn inpaint(img: Image<'_>, hole: &[bool]) -> Result<Vec<[f32; 3]>, Error> {
     #[cfg(not(target_arch = "wasm32"))]
-    return native::inpaint(img, hole);
+    return native::noted(2, native::inpaint(img, hole));
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (img, hole);
@@ -179,7 +188,7 @@ pub fn upscale_ready() -> bool {
 /// works; callers keep the input to about a megapixel (the output is sixteen times that).
 pub fn upscale(img: Image<'_>) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
     #[cfg(not(target_arch = "wasm32"))]
-    return upscale::upscale(img);
+    return native::noted(3, upscale::upscale(img));
     #[cfg(target_arch = "wasm32")]
     {
         let _ = img;
