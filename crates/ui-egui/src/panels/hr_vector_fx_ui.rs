@@ -52,7 +52,12 @@ pub(crate) fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             let before = s.clone();
             ui.horizontal(|ui| {
                 widgets::checkbox(ui, &mut s.enabled, tl!("Symmetry"));
-                let modes = [("vertical".to_string(), tl!("Vertical")), ("horizontal".to_string(), tl!("Horizontal")), ("both".to_string(), tl!("Both")), ("radial".to_string(), tl!("Radial"))];
+                let modes = [
+                    ("vertical".to_string(), tl!("Vertical")),
+                    ("horizontal".to_string(), tl!("Horizontal")),
+                    ("both".to_string(), tl!("Both")),
+                    ("radial".to_string(), tl!("Radial")),
+                ];
                 widgets::dropdown(ui, "hr-sym-mode", tl!("Symmetry"), &mut s.mode, &modes, 100.0);
                 if widgets::secondary_button(ui, tl!("Remove"), 0.0).clicked() {
                     change = Some(json!({"symmetry": null}));
@@ -97,7 +102,11 @@ pub(crate) fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // Offset Path.
     match fx.offset.clone() {
         None => {
-            if change.is_none() && widgets::secondary_button(ui, tl!("Add Offset Path"), 0.0).on_hover_text(tl!("Grow or shrink the shapes in this Vector layer, live")).clicked() {
+            if change.is_none()
+                && widgets::secondary_button(ui, tl!("Add Offset Path"), 0.0)
+                    .on_hover_text(tl!("Grow or shrink the shapes in this Vector layer, live"))
+                    .clicked()
+            {
                 change = Some(json!({"offset": {}}));
             }
         }

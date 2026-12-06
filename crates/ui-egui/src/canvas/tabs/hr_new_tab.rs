@@ -62,7 +62,7 @@ pub(super) fn strip(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         open_tab_clicks(app, activate, None, None);
     }
     if let Some(i) = close {
-        let _ = crate::menus::invoke(app, ui.ctx(), "file.close", serde_json::json!({"document": i}));
+        super::close_at_pointer(app, ui.ctx(), i); // fork: save prompt at the pointer
         // Closing another document keeps the New Document tab open.
         open(app);
     }

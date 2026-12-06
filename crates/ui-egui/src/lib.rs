@@ -29,8 +29,6 @@ macro_rules! tl {
     };
 }
 mod brush_mode_menu;
-pub(crate) mod hr_app_name; // fork: UPSTREAM.md › No PhotoCraft branding
-pub(crate) mod hr_vector_names; // fork: UPSTREAM.md › Shape is called Vector
 pub mod canvas;
 pub mod control;
 pub mod dialogs;
@@ -42,6 +40,8 @@ pub mod frame_stages;
 pub mod gpu_memo;
 pub mod gpu_status;
 pub mod home_recent_ui;
+pub(crate) mod hr_app_name; // fork: UPSTREAM.md › No PhotoCraft branding
+pub(crate) mod hr_vector_names; // fork: UPSTREAM.md › Shape is called Vector
 pub mod i18n;
 mod icon_data;
 mod icon_huge; // fork: UPSTREAM.md › Hugeicons
@@ -320,13 +320,13 @@ pub use tools::hr_brush_wheel; // fork: UPSTREAM.md › Compact color picker
 pub(crate) use tools::hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
 pub(crate) use tools::hr_scissors; // fork: UPSTREAM.md › Scissors tool
 pub(crate) use tools::hr_vector_tools; // fork: UPSTREAM.md › Illustrator-style vector tools
-mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export
-mod hr_trace_ui; // fork: UPSTREAM.md › Image Trace, Simplify and Smooth
 mod hr_genfill_ui; // fork: UPSTREAM.md › Generative Fill
-mod hr_vector_copy; // fork: UPSTREAM.md › Copy vector art
-pub(crate) use tools::hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
+mod hr_trace_ui; // fork: UPSTREAM.md › Image Trace, Simplify and Smooth
+mod hr_vector_copy;
+mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export // fork: UPSTREAM.md › Copy vector art
 pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
+pub(crate) use tools::hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
 pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_mask_view; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_paint; // fork: UPSTREAM.md › Pixel tools on vectors
@@ -760,6 +760,9 @@ pub struct PhotocraftApp {
     pub(crate) hr_rt: hr_update::Runtime,
     /// Close, Revert or Exit parked behind the unsaved-changes prompt (see `discard_ui`).
     pub(crate) discard: Option<discard_ui::Prompt>,
+    /// fork: where a document tab's × or middle click was, so its save prompt opens there
+    /// (UPSTREAM.md › Save prompt at the pointer). Taken by `discard_ui::intercept`.
+    pub(crate) discard_at: Option<egui::Pos2>,
     /// The Open or Save dialog in progress, and the action waiting on it (see `file_dialog`).
     pub(crate) file_dialog: Option<file_dialog::Pending>,
     /// A Save As or Save a Copy to a TIFF parked behind the TIFF Options prompt (see `tiff_options_ui`).

@@ -227,9 +227,7 @@ fn clear_filter(ctx: &egui::Context) {
 /// Filters with their own full window (Camera Raw, Filter Gallery, Liquify) or no parameter form
 /// keep opening their dialog on a double-click; Properties shows nothing special for them.
 fn has_form(command: &str) -> bool {
-    command != photocraft_engine::lens_cmds::RAW
-        && command != photocraft_engine::distort_cmds::LIQUIFY
-        && crate::filter_dialog::has_dialog(command)
+    command != photocraft_engine::lens_cmds::RAW && command != photocraft_engine::distort_cmds::LIQUIFY && crate::filter_dialog::has_dialog(command)
 }
 
 fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
@@ -354,7 +352,9 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
             state.fresh = false;
         }
         let key = format!("hr-fx-props-filter:{layer_id}:{index}:{}", state.step);
-        let r = if is_stage { apply_stage(app, layer_id, index, &state.fields, &key) } else {
+        let r = if is_stage {
+            apply_stage(app, layer_id, index, &state.fields, &key)
+        } else {
             app.run("layer.smartFilter.setParams", json!({"layer": layer_id, "index": index, "params": now, "coalesce": key}))
         };
         match r {
@@ -424,13 +424,8 @@ pub(crate) fn overlay_fits(sm: &photocraft_doc::SmartObject, index: usize) -> bo
 
 /// Open live stage `index` of `layer` in the overlay (it is selected first).
 pub(crate) fn open_overlay(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerId, index: usize) {
-    let Some(original) = app
-        .session
-        .active()
-        .and_then(|s| s.doc.layer(layer))
-        .and_then(|l| l.filter_stack())
-        .and_then(|sm| sm.smart_filters.get(index))
-        .cloned()
+    let Some(original) =
+        app.session.active().and_then(|s| s.doc.layer(layer)).and_then(|l| l.filter_stack()).and_then(|sm| sm.smart_filters.get(index)).cloned()
     else {
         return;
     };
@@ -527,10 +522,7 @@ pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
             let r = app
                 .run("layer.smartFilter.setParams", json!({"layer": ov.layer, "index": ov.index, "params": o.params, "replace": true}))
                 .and_then(|_| {
-                    app.run(
-                        "layer.smartFilter.blendingOptions",
-                        json!({"layer": ov.layer, "index": ov.index, "blend": o.blend.label(), "opacity": o.opacity}),
-                    )
+                    app.run("layer.smartFilter.blendingOptions", json!({"layer": ov.layer, "index": ov.index, "blend": o.blend.label(), "opacity": o.opacity}))
                 })
                 .and_then(|_| app.run("layer.smartFilter.setVisible", json!({"layer": ov.layer, "index": ov.index, "visible": o.visible})));
             if let Err(e) = r {

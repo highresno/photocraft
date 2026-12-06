@@ -289,7 +289,12 @@ pub(crate) fn options_field(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let shown = (0..a.corners.len()).filter_map(|i| a.corner(i).map(|c| c.radius(a.radius_of(i)))).fold(0.0, f64::max);
     let mut v = shown as f32;
     if crate::widgets::value_field(ui, &mut v, 0.0..=10000.0, "px", 62.0).accessible_name(tl!("Corner radius")).changed() {
-        let key = state().record.as_ref().filter(|_| a.live).map(|r| r.key.clone()).or_else(|| a.shape.as_ref().map(|_| format!("hr-live-corners-field-{:?}", a.target)));
+        let key = state()
+            .record
+            .as_ref()
+            .filter(|_| a.live)
+            .map(|r| r.key.clone())
+            .or_else(|| a.shape.as_ref().map(|_| format!("hr-live-corners-field-{:?}", a.target)));
         if let Err(e) = commit(app, &a, f64::from(v).max(0.0), key) {
             app.ui.status = e;
             app.ui.status_error = true;

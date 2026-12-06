@@ -60,7 +60,7 @@ impl LayersPanelOptions {
             add_copy_to_copied_layers_and_groups: true,
             preview_on_canvas_when_reordering_layers: true,
             show_layer_mask_badges: false,
-            hr_all_artboards: false, // fork
+            hr_all_artboards: false,     // fork
             hr_find_text: String::new(), // fork
             hr_find_kind: String::new(), // fork
             hr_finder_migrated: false,   // fork

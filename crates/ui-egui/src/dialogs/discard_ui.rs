@@ -31,6 +31,8 @@ pub struct Prompt {
     auto_answered: Option<DocId>,
     /// `auto` came from a control client (`saveAll`): its Saves are judged as automation.
     auto_control: bool,
+    /// fork: open at this point (a tab's × or middle click) instead of centred.
+    at: Option<egui::Pos2>,
 }
 
 fn index_of(app: &PhotocraftApp, id: DocId) -> Option<usize> {
@@ -75,6 +77,7 @@ fn discarded(app: &PhotocraftApp, id: &str, params: &Value) -> (Option<DocId>, V
 
 /// Park `id` behind a prompt if it would discard unsaved work. Returns whether it did.
 pub fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> bool {
+    let at = app.discard_at.take(); // fork: save prompt at the pointer
     let (target, docs) = discarded(app, id, params);
     if docs.is_empty() {
         return false;
@@ -97,6 +100,7 @@ pub fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> bool {
         auto: None,
         auto_answered: None,
         auto_control: false,
+        at,
     };
     match &app.discard {
         None => ask(app, prompt),
@@ -291,6 +295,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let Some(p) = &app.discard else { return };
     let Some(&doc) = p.docs.first() else { return };
     let (exits, reverts) = (p.id == EXIT, p.id == "file.revert");
+    let at = p.at; // fork: save prompt at the pointer
     let (focus, offer_all) = (p.focused != Some(doc), p.docs.len() > 1 && !reverts);
     let Some(name) = index_of(app, doc).map(|i| app.session.documents()[i].doc.name.clone()) else {
         // Closed by something else while the prompt was up: nothing left to ask about.
@@ -367,7 +372,23 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let labels = button_labels(mac, &buttons.iter().map(|b| (b.1, b.2)).collect::<Vec<_>>());
     let row: Vec<DialogButton> =
         buttons.iter().zip(&labels).map(|(b, label)| DialogButton::new(b.0, label, b.3).focus(focus && b.0 == ButtonRole::Default)).collect();
-    let modal = egui::Modal::new(egui::Id::unique("discard-prompt")).show(ctx, |ui| {
+    let modal_id = egui::Id::unique("discard-prompt");
+    // fork: closed from a tab's × or middle click: the prompt's top centre sits just below the
+    // pointer, kept on screen (UPSTREAM.md › Save prompt at the pointer).
+    let modal = match at {
+        Some(pos) => egui::Modal::new(modal_id).area(
+            egui::Area::new(modal_id)
+                .kind(egui::UiKind::Modal)
+                .sense(egui::Sense::hover())
+                .order(egui::Order::Foreground)
+                .interactable(true)
+                .pivot(egui::Align2::CENTER_TOP)
+                .fixed_pos(pos + egui::vec2(0.0, 12.0))
+                .constrain(true),
+        ),
+        None => egui::Modal::new(modal_id),
+    };
+    let modal = modal.show(ctx, |ui| {
         ui.set_max_width(420.0);
         ui.label(egui::RichText::new(tl!(&title)).font(crate::theme::semibold(15.0)));
         ui.add_space(4.0);

@@ -497,7 +497,7 @@ impl Default for ToolOptions {
             object_finder: true,
             remove_new_layer: false,
             remove_after_each_stroke: true,
-            remove_mode: "local".into(), // fork
+            remove_mode: "local".into(),  // fork
             hr_gen_prompt: String::new(), // fork: Generative Fill
             hr_gen_quality: "fast".into(),
             hr_gen_refs: Vec::new(),
@@ -567,7 +567,7 @@ impl Default for ToolOptions {
             arrow_concavity: 0.0,
             curve_fit: default_curve_fit(),
             pen_auto_add_delete: true,
-            pen_rubber_band: true,      // fork: on, as in Vector (UPSTREAM.md › Vector-style path tools)
+            pen_rubber_band: true, // fork: on, as in Vector (UPSTREAM.md › Vector-style path tools)
             hr_vector_toolbar: false,
             hr_pixel_tool: None,
             hr_vector_tool: None,

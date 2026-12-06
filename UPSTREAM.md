@@ -2374,6 +2374,17 @@ the same commit. Format:
   (`render_in`) and `fx_layer_cmds.rs` (live cache keys mix in the depth).
 - On sync: if upstream makes Lens Blur depth live itself, drop `hr_live_depth.rs` and these lines.
 
+### Save prompt at the pointer (since 2026-12-06)
+- What: closing an unsaved document with the × on its tab, or a middle click on the tab, opens the
+  "save changes?" prompt right under the mouse pointer (kept on screen). Ctrl+W, the menus and
+  quitting keep it centred.
+- Why: Magnus asked; the answer buttons are then next to where he clicked.
+- Files: `canvas/tabs.rs` (`close_at_pointer`, used by both tab strips), `canvas/tabs/hr_new_tab.rs`,
+  `dialogs/discard_ui.rs` (`Prompt::at`, the modal's area), `lib.rs` (`discard_at`), `app.rs`; all
+  marked `// fork:` in `crates/ui-egui/src`.
+- On sync: if upstream changes how tabs close or how the prompt is drawn, keep `close_at_pointer`
+  and the `at` branch around `egui::Modal`.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)

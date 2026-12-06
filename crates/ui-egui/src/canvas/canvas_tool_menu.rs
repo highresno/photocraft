@@ -1413,9 +1413,10 @@ pub fn open_at(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 2]
     let layers =
         if tool == Tool::Move && !text && !type_layer { doc.map(|d| crate::layer_pick_ui::layers_at(app, d[0], d[1])).unwrap_or_default() } else { Vec::new() };
     // fork: UPSTREAM.md › Reset Transform on the canvas menu.
-    let smart_layer = app.session.active().is_some_and(|s| {
-        s.active_layer.and_then(|id| s.doc.layer(id)).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Smart(_)))
-    });
+    let smart_layer = app
+        .session
+        .active()
+        .is_some_and(|s| s.active_layer.and_then(|id| s.doc.layer(id)).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Smart(_))));
     let color = if tool == Tool::Eyedropper && !text && !type_layer { doc.and_then(|d| crate::canvas::composite_color(app, d[0], d[1])) } else { None };
     app.ui.canvas_tool_menu = Some(CanvasToolMenu {
         pos,

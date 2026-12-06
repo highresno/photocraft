@@ -356,7 +356,7 @@ pub(super) fn tabs(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> TabStrip {
         crate::layer_transfer::over_tab(app, ui.ctx(), i);
     }
     if let Some(i) = close {
-        let _ = crate::menus::invoke(app, ui.ctx(), "file.close", json!({"document": i}));
+        close_at_pointer(app, ui.ctx(), i); // fork: save prompt at the pointer
     }
     if let Some((from, to)) = tab_move
         && let Err(e) = crate::menus::invoke(app, ui.ctx(), "document.move", json!({"document": from, "to": to}))
@@ -372,6 +372,14 @@ pub(super) fn tabs(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> TabStrip {
         app.ui.status_error = true;
     }
     TabStrip { rect: frame.response.rect, tabs: doc_tabs }
+}
+
+/// fork: closes document `i` from its tab (× or middle click). If it asks to save, the prompt
+/// opens at the pointer instead of centred (UPSTREAM.md › Save prompt at the pointer).
+pub(crate) fn close_at_pointer(app: &mut PhotocraftApp, ctx: &egui::Context, i: usize) {
+    app.discard_at = ctx.input(|inp| inp.pointer.interact_pos().or(inp.pointer.latest_pos()));
+    let _ = crate::menus::invoke(app, ctx, "file.close", json!({"document": i}));
+    app.discard_at = None;
 }
 
 /// Whether a document tab was asked to close: its × was clicked (#619), or the tab was clicked
@@ -708,7 +716,7 @@ fn pro_tabs(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> TabStrip {
         crate::layer_transfer::over_tab(app, ui.ctx(), i);
     }
     if let Some(i) = close {
-        let _ = crate::menus::invoke(app, ui.ctx(), "file.close", json!({"document": i}));
+        close_at_pointer(app, ui.ctx(), i); // fork: save prompt at the pointer
     }
     if let Some((from, to)) = tab_move
         && let Err(e) = crate::menus::invoke(app, ui.ctx(), "document.move", json!({"document": from, "to": to}))

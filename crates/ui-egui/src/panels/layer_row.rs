@@ -415,7 +415,13 @@ fn finder_slot(
 
 /// fork: a hidden layer's thumbnails are greyed out, like its name; the selected row's outline
 /// goes over the edge-to-edge thumbnails (`outline`: Finder rows show only the tint).
-fn fork_thumb_overlays(painter: &egui::Painter, t: &Tokens, (l, ts, thumb, masks): (&Layer, f32, Rect, &crate::mask_thumbs_ui::MaskRects), rect: Rect, outline: bool) {
+fn fork_thumb_overlays(
+    painter: &egui::Painter,
+    t: &Tokens,
+    (l, ts, thumb, masks): (&Layer, f32, Rect, &crate::mask_thumbs_ui::MaskRects),
+    rect: Rect,
+    outline: bool,
+) {
     if !l.visible && ts > 0.0 {
         let veil = t.dock.gamma_multiply(0.65);
         for r in std::iter::once(thumb).chain(masks.thumbs.iter().map(|(_, r)| *r)) {
@@ -657,7 +663,8 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
     let italic = !t.pro && doc.is_background(l.id);
     // Photoshop rows show only the name; the kind sub-label is a Studio-theme addition.
     // fork: a compact (Small) row has room for the name only.
-    let is_pixel = t.pro || ts == 0.0 || rect.height() < 34.0 || matches!(l.content, LayerContent::Raster(_)) || super::hr_layers_finder::compact(painter.ctx());
+    let is_pixel =
+        t.pro || ts == 0.0 || rect.height() < 34.0 || matches!(l.content, LayerContent::Raster(_)) || super::hr_layers_finder::compact(painter.ctx());
     let name_rect = crate::layer_row_ui::truncated(painter, &l.name, font, name_color, italic, name_right - x).map(|galley| {
         let text_pos = pos2(x, rect.center().y - galley.size().y / 2.0 - if is_pixel { 0.0 } else { 7.0 });
         let r = Rect::from_min_size(text_pos, galley.size());

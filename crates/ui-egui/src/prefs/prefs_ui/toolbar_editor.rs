@@ -255,7 +255,9 @@ fn preview(ui: &mut egui::Ui, t: &Tokens, sections: &[Section], hovered: Option<
             for (_, section) in sections {
                 let slots: Vec<(Vec<Tool>, Vec<Tool>)> = section
                     .iter()
-                    .map(|slot| (slot.iter().map(|(tool, _)| *tool).collect::<Vec<_>>(), slot.iter().filter(|(_, on)| *on).map(|(tool, _)| *tool).collect::<Vec<_>>()))
+                    .map(|slot| {
+                        (slot.iter().map(|(tool, _)| *tool).collect::<Vec<_>>(), slot.iter().filter(|(_, on)| *on).map(|(tool, _)| *tool).collect::<Vec<_>>())
+                    })
                     .filter(|(_, visible)| !visible.is_empty())
                     .collect();
                 if slots.is_empty() {

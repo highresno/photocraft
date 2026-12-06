@@ -1002,9 +1002,7 @@ fn handle_escape_and_view_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     // Builder tool).
     // With a marquee tool active, ⇧M still cycles the marquees, as in Photoshop (2026-12-06 audit).
     // fork: Esc leaves isolation mode (UPSTREAM.md › Select behind and isolation mode).
-    if crate::tools::hr_move_select::isolation::name(app).is_some()
-        && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
-    {
+    if crate::tools::hr_move_select::isolation::name(app).is_some() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
         crate::tools::hr_move_select::isolation::exit(app);
         return;
     }

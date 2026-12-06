@@ -212,6 +212,7 @@ impl PhotocraftApp {
             #[cfg(not(target_arch = "wasm32"))]
             hr_rt: Default::default(),
             discard: None,
+            discard_at: None, // fork: save prompt at the pointer
             file_dialog: None,
             tiff_options: None,
             tiff_remembered: Default::default(),

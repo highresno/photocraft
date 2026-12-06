@@ -223,10 +223,7 @@ fn cmyk_sliders_fill_a_cmyk_document_with_the_typed_inks() {
     h.state_mut().run("edit.fill", json!({"contents": "foreground"})).unwrap();
     let st = h.state().session.active().unwrap();
     let inks = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().pixel(5, 5);
-    assert!(
-        inks[..3].iter().all(|v| *v < 0.01) && (inks[3] - 1.0).abs() < 0.01,
-        "the typed 0/0/0/100 inks must fill as such: {inks:?}"
-    );
+    assert!(inks[..3].iter().all(|v| *v < 0.01) && (inks[3] - 1.0).abs() < 0.01, "the typed 0/0/0/100 inks must fill as such: {inks:?}");
 }
 
 #[test]
