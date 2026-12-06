@@ -130,6 +130,10 @@ pub struct Panels {
     /// More options › Bar actions, against their default.
     #[serde(default)]
     pub hr_task_bar_actions: std::collections::BTreeMap<String, std::collections::BTreeMap<String, bool>>,
+    /// fork: focus mode (N): only the canvas and a floating Layers card (UPSTREAM.md › Focus mode).
+    /// A view of the moment, not saved.
+    #[serde(skip)]
+    pub hr_focus: bool,
 }
 
 /// Where the contextual task bar sits (#10890). Part of [`Panels`], so it is kept with the panel
@@ -172,6 +176,7 @@ impl Default for Panels {
             task_bar: TaskBarPlace::default(),
             hr_task_bar_icons_only: false,           // fork
             hr_task_bar_actions: Default::default(), // fork
+            hr_focus: false,                         // fork
         }
     }
 }

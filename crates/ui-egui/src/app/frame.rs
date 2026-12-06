@@ -338,20 +338,29 @@ impl PhotocraftApp {
         // layout so it stays visible and dockable. The layout must not change once a drag starts:
         // craft-ui records the areas on the press, and swapping the shape cancels the drag.
         let dock_edge_layout = toolbar_shown && docking && toolbar_at_dock_edge && crate::panel_docking::canvas_alone(self);
+        // fork: N slides the toolbar and the dock out, leaving the canvas and a floating Layers
+        // card; while it does, it draws this area itself (UPSTREAM.md › Focus mode (N)).
+        let focus = if chrome && !home { panels::hr_focus_mode::progress(self, &ctx) } else { 0.0 };
+        let focus_layout = focus > 0.0;
+        if focus_layout {
+            let backdrop = prefs_ui::pasteboard_color(self).unwrap_or(theme::Tokens::get(&ctx).canvas);
+            panels::hr_focus_mode::show(self, ui, focus, toolbar_shown, docking, backdrop);
+        }
         // fork: the toolbar runs from the title bar down, beside the options bar (UPSTREAM.md › Toolbar up to the title bar).
         let toolbar_first = toolbar_shown && !dock_edge_layout;
-        if toolbar_first {
+        if toolbar_first && !focus_layout {
             panels::toolbar(self, ui);
         }
         // fork: with the title bar shown the tool options live in it (UPSTREAM.md › Tool options in the title bar).
         let options_in_title = (chrome || tabbed_in) && self.ui.panels.menu_bar;
-        if ((chrome && self.ui.panels.options_bar) || tabbed_in) && !home && !options_in_title {
+        if ((chrome && self.ui.panels.options_bar) || tabbed_in) && !home && !options_in_title && !focus_layout {
             panels::options_bar(self, ui);
         } else {
             // Its Fill help modal is gone with the bar: do not let a stale flag hold the crop's keys.
             panels::options_bar::close_fill_help(ui.ctx());
         }
-        if dock_edge_layout {
+        if focus_layout {
+        } else if dock_edge_layout {
             // Dock outermost, then its rail, then the toolbox, then the canvas: the toolbox sits
             // between the canvas and the dock, not outside the dock at the window edge.
             panels::dock_panel(self, ui);

@@ -858,6 +858,7 @@ fn invoke_window_command(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str)
             }
         }
         "window.togglePanels" => Some(toggle_panels(app)),
+        crate::panels::hr_focus_mode::ID => Some(Ok(crate::panels::hr_focus_mode::toggle(app))), // fork: UPSTREAM.md › Focus mode (N)
         "window.nextDocument" | "window.previousDocument" => Some((|| {
             let count = app.session.documents().len();
             let active = app.session.active_index().ok_or("no document open")?;

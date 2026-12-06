@@ -82,6 +82,21 @@ the same commit. Format:
   Quick Mask or a visible toolbar need our defaults. If upstream changes the toolbar sections,
   the wheel follows them (it reads `hr_vector_toolbar::visible`).
 
+### Focus mode (N) (since 2026-12-06)
+- What: N (`window.hrFocusMode`, rebindable in Keyboard Shortcuts) slides the toolbar out to its
+  side and the dock (with its rail and floating dock windows) out to its side, the options row
+  goes, and a floating Layers card slides in at the canvas's right edge; the canvas grows with the
+  slide. N again slides everything back. The title bar (menus and tool options) stays. Not saved
+  across restarts.
+- Why: Magnus uses N like Blender's sidebar key: one key between "everything" and "just the image
+  plus Layers", animated so each part goes to its own side.
+- Files: `crates/ui-egui/src/panels/hr_focus_mode.rs` (new); `// fork:` lines in
+  `crates/engine/src/shell_commands.rs` (command, key N), `panels.rs` (module), `state.rs`
+  (`Panels::hr_focus`, serde skip), `menus/invoke.rs`, `menus/state.rs`, and `app/frame.rs`
+  (`focus_layout` guards around the toolbar, options bar and dock/canvas layout).
+- On sync: if upstream changes the frame layout in `app/frame.rs`, keep the three `focus_layout`
+  guards; if upstream binds N, keep ours on N and move theirs.
+
 ### Camera Raw fixes from upstream community pull requests (since 2026-12-06)
 - What: Camera Raw and raw-decoding fixes from unmerged community pull requests on
   storytold/photocraft, ported as-is, one commit each (list below).
