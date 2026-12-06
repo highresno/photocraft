@@ -1823,3 +1823,21 @@ fn panel_active(layout: &Layout<String>, panel: &str) -> bool {
 pub(crate) fn hr_label(id: &str) -> Option<&'static str> {
     PANELS.iter().find(|p| p.0 == id).map(|p| p.1)
 }
+
+/// fork: every registered panel can be opened from Window, our own included. Twice a fork panel
+/// came out greyed (UPSTREAM.md › Window menu opens fork panels): the menu treats an id the engine
+/// and the shell don't know as not live.
+#[cfg(test)]
+mod hr_window_menu_tests {
+    #[test]
+    fn every_panel_is_live_and_enabled_in_the_window_menu() {
+        let app = crate::PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
+        let items = crate::menus::menu_items(&app);
+        for (id, label, _) in super::PANELS {
+            let cmd = format!("window.panel.{id}");
+            assert!(crate::menus::is_live(&cmd), "{cmd} is not live");
+            let item = items.iter().find(|i| i.id == cmd);
+            assert!(item.is_some_and(|i| i.enabled), "Window › {label} ({cmd}) is missing or greyed");
+        }
+    }
+}

@@ -33,6 +33,8 @@ pub fn is_live(id: &str) -> bool {
         || crate::preset_panels::handles(id)
         || crate::type_panels_ui::handles(id)
         || crate::timeline_ui::handles(id)
+        // fork: every docked panel's Window item, our own included (UPSTREAM.md › Window menu opens fork panels).
+        || id.strip_prefix("window.panel.").and_then(crate::panel_docking::normalize).is_some()
 }
 
 /// Commands outside the catalogue that belong right after a catalogue item: `(id, after)`.
