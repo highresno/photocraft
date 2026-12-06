@@ -191,6 +191,7 @@ fn reset_under_an_output_size_leaves_nothing_to_reset() {
 /// #9730: the Crop tool's options bar has a Reset button beside Cancel and Commit, live once
 /// the frame was changed.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_options_bar_reset_button_resets_a_changed_frame() {
     use egui_kittest::kittest::{NodeT, Queryable};
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());

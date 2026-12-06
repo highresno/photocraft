@@ -910,6 +910,7 @@ fn open_smart_filter_rejects_other_filters_and_layers() {
 /// OK on a smart filter that is gone: the workspace closes, the status bar shows the error and
 /// the control channel returns it.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn smart_filter_edit_that_cannot_be_applied_reports_the_error() {
     let ctx = egui::Context::default();
     let (mut app, layer) = smart_liquify_app();

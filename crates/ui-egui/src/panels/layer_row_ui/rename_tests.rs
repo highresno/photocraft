@@ -236,6 +236,7 @@ fn double_click_above_or_below_the_name_renames() {
 /// #350: a double-click on the row outside the name opens Layer Style for that layer; on the
 /// name it still renames; on a Smart Object's thumbnail it opens the contents.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn double_click_beside_the_name_opens_layer_style() {
     let (mut h, [a, b, c]) = harness(1.0);
     let styles = |h: &Harness<'_, PhotocraftApp>| h.state().ui.dialogs.iter().filter(|d| d.kind == crate::state::DialogKind::LayerStyle).count();

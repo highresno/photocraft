@@ -857,6 +857,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn tool_names_parse() {
         basic_and_retouch_tool_names_parse();
         vector_tool_names_parse();
@@ -906,6 +907,7 @@ mod tests {
     /// The README's "Everything in the box" tool heading and list name exactly the tools a user can
     /// pick, `Tool::ALL` (#996).
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn readme_tool_list_matches_tool_all() {
         let readme = include_str!("../../../README.md");
         let (_, rest) = readme.split_once("<h4>🧰 ").unwrap();

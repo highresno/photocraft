@@ -87,6 +87,7 @@ fn command_alt_backspace_fills_from_history() {
 
 /// ⌥-click a layer's thumbnail: select it and fit its content on screen.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn alt_click_on_a_layer_thumbnail_fits_the_layer() {
     use egui::{Event, PointerButton, pos2, vec2};
     let mut s = photocraft_engine::Session::new();
@@ -127,6 +128,7 @@ fn alt_click_on_a_layer_thumbnail_fits_the_layer() {
 /// selected layer; on the Background, which has no transparency, it is a plain click, and a hidden
 /// layer still loads (measured on Photoshop 25.4, 2026-10-17).
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn command_click_on_a_thumbnail_loads_transparency_except_on_the_background() {
     use egui::{Event, PointerButton, pos2, vec2};
     let mut s = photocraft_engine::Session::new();
@@ -252,6 +254,7 @@ fn a_click_below_the_layers_deselects_them() {
 /// none for a new selection, + with ⇧, − with ⌥, × with ⇧⌥ (#7824). Without ⌘, and over the
 /// Background (which has nothing to load), it stays the plain pointer.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn command_over_a_thumbnail_shows_the_load_cursor() {
     use egui::{CursorIcon, Event, pos2, vec2};
 

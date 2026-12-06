@@ -1112,6 +1112,7 @@ fn begin_and_commit_through_the_engine() {
 /// refused the same way) shows the reason and keeps the box open, unchanged; picking another
 /// tool then ends it.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_refused_commit_keeps_the_box_open() {
     let ctx = egui::Context::default();
     let mut app = app_with_square(64, photocraft_geom::Rect::new(8, 8, 24, 24));
@@ -3435,6 +3436,7 @@ fn targeted_unlinked_mask_transforms_alone_through_the_box() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn mask_view_keeps_move_and_transform_available_behind_a_colour_set() {
     for view in ["gray", "overlay"] {
         let mut app = masked_app(false);

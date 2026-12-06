@@ -185,6 +185,7 @@ fn font_tweaks_ignore_bytes_without_metrics_or_weight_axes() {
 static DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn changing_language_resets_the_loader_once_and_reorders_scripts() {
     crate::i18n::with_language(crate::i18n::Lang::EN, || {
         let ctx = egui::Context::default();

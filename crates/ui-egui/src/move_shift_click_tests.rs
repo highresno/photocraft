@@ -78,6 +78,7 @@ impl Fixture {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn point_clicks_toggle_members_but_keep_the_singleton_and_plain_multi_selection() {
     let mut f = Fixture::new();
     let [a, b, c] = f.layers;
@@ -203,6 +204,7 @@ fn locked_top_layer_is_clicked_through_while_the_context_menu_still_lists_it() {
 
 /// A Shift marquee adds either the touched child or its enclosing group.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn grouped_marquee_respects_explicit_layer_and_group_targets() {
     for target in ["layer", "group"] {
         let mut f = Fixture::new();

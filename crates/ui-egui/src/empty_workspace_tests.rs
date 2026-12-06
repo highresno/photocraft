@@ -75,6 +75,7 @@ fn double_clicking_the_empty_workspace_shows_file_open() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_home_screens_own_widgets_keep_their_double_clicks() {
     let (mut h, requests) = harness(true);
     // The Home rail button: a double-click there stays on Home, not File › Open.

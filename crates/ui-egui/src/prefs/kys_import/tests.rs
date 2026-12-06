@@ -119,6 +119,7 @@ fn an_unreadable_shortcut_is_reported_not_imported() {
 /// equal to the default clears its override), reports what it did, and OK applies the set like
 /// hand-made changes, taking a moved key from its old owner.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn import_button_fills_the_dialog_and_ok_applies_the_set() {
     let answers = vec![Some(FileDialogAnswer::Contents("/sets/texcuts.kys".into(), SAMPLE.as_bytes().to_vec()))];
     let services = crate::Services { file_dialog: Some(crate::file_dialog::fake(answers).0), ..Default::default() };
@@ -236,6 +237,7 @@ fn with_photoshop(set: &'static str, saved_prefs: Option<&'static str>) -> (Phot
 /// First launch beside Photoshop: its live set is offered, not applied. Import applies it,
 /// a notice says so, and the preference remembers it so the next launch does not ask again.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn first_launch_offers_photoshops_live_set_and_import_applies_it() {
     let (mut app, store) = with_photoshop(SAMPLE, None);
     assert!(app.session.prefs().shortcuts.is_empty(), "nothing applied unasked");

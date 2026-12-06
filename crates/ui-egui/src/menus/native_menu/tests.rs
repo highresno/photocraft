@@ -27,6 +27,7 @@ fn ids(nodes: &[Node]) -> Vec<String> {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn photocraft_gets_a_mac_app_menu() {
     let l = layout(true);
     let app = &l.bar.menus[0];
@@ -41,6 +42,7 @@ fn photocraft_gets_a_mac_app_menu() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn moved_items_leave_their_old_menus() {
     let l = layout(true);
     let by = |t: &str| l.bar.menus.iter().find(|m| m.title == t).unwrap();
@@ -207,6 +209,7 @@ fn an_imported_kys_set_owns_the_system_keys_it_binds() {
 
 /// Themes and the appearance-mode cycle move from Window to the app menu's Appearance.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn themes_move_to_the_app_menus_appearance() {
     let mut a = app(false);
     a.ui.theme = crate::theme::ThemeKind::Classic;

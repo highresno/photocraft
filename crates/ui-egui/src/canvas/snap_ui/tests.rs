@@ -261,6 +261,7 @@ fn view_snap_off_blocks_smart_guide_snapping() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn ctrl_or_snap_off_disables_snapping() {
     let mut app = app_with_box();
     app.ui.tool = Tool::Move;
@@ -715,6 +716,7 @@ fn free_transform_drags_and_handles_snap() {
 /// edges stay on whole pixels: the grab offset and a proportional scale used to leave them at
 /// 20.6 and 1040.4. Off, the box follows the pointer exactly.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn free_transform_of_a_shape_keeps_whole_pixels() {
     for grid in [true, false] {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());

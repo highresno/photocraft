@@ -37,6 +37,7 @@ fn has_menu(h: &Harness<'_, PhotocraftApp>) -> bool {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn overflowing_tabs_stay_on_the_strip_and_the_rest_move_to_the_menu() {
     let h = harness(14, ThemeKind::Pro);
     assert_eq!(h.state().session.documents().len(), 14);
@@ -53,6 +54,7 @@ fn overflowing_tabs_stay_on_the_strip_and_the_rest_move_to_the_menu() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_active_document_brings_its_tab_onto_the_strip() {
     let mut h = harness(14, ThemeKind::Pro);
     for pick in [0, 13, 7] {
@@ -64,6 +66,7 @@ fn the_active_document_brings_its_tab_onto_the_strip() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn tabs_that_fit_keep_their_natural_widths_and_no_menu() {
     let h = harness(3, ThemeKind::Pro);
     let s = strip(&h);

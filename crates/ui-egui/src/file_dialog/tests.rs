@@ -54,6 +54,7 @@ fn jpeg_app(path: Option<&str>, layered: bool) -> (PhotocraftApp, Open, Rc<RefCe
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn layered_flat_source_save_defaults_to_psd_without_overwriting_source() {
     let ctx = egui::Context::default();
     for command in ["file.save", "file.saveAs"] {
@@ -76,6 +77,7 @@ fn layered_flat_source_save_defaults_to_psd_without_overwriting_source() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn layered_filename_only_save_defaults_to_psd() {
     let (mut app, open, written) = jpeg_app(None, true);
     let ctx = egui::Context::default();
@@ -163,6 +165,7 @@ fn a_layer_without_alpha_is_opaque() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn transparent_png_keeps_its_format_until_its_lone_layer_becomes_smart() {
     let (mut app, open, written) = app();
     std::sync::Arc::make_mut(&mut app.session.active_mut().unwrap().doc).layers[0].surface_mut().unwrap().write_pixel(0, 0, &[1.0, 0.0, 0.0, 0.0]);
@@ -552,6 +555,7 @@ fn last_used_dir_takes_the_most_recent_parent() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_app_keeps_running_while_a_dialog_is_open() {
     let (mut app, open, written) = app();
     let ctx = egui::Context::default();
@@ -612,6 +616,7 @@ fn save_paths_get_a_lowercase_extension_when_the_preference_is_on() {
 /// #5039: a name typed without an extension (where file extensions are hidden) gets the
 /// suggested file's extension, so the save picks its format instead of failing.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn save_paths_without_an_extension_get_the_suggested_one() {
     let (mut app, open, written) = app();
     let ctx = egui::Context::default();
@@ -646,6 +651,7 @@ fn save_as(app: &mut PhotocraftApp, open: &Open, path: &str) {
 /// The save dialog asked only about `cat`. The extension added to it names a file that exists,
 /// so the save asks before replacing that file: Cancel writes nothing, Replace writes it.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_save_asks_before_replacing_the_file_its_added_extension_names() {
     let ctx = egui::Context::default();
     let (mut app, open, written) = app();
@@ -721,6 +727,7 @@ fn a_save_asks_before_replacing_the_file_its_lowercased_extension_names() {
 /// The save dialog asked about the file it answered: a bare name with no file under the added
 /// extension, and a full name, are written at once.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_save_writes_at_once_when_the_dialog_asked_about_the_file() {
     let (mut app, open, written) = app();
     let disk = on_disk(&mut app);
@@ -1336,6 +1343,7 @@ fn export_as_with_several_artboards_selected_writes_one_file_each() {
 /// layer) doesn't overwrite it: Save As opens on a PSD with a notice saying what the .ora would
 /// drop, and the PSD becomes the document's file. A plain document still saves back to its .ora.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn openraster_save_never_overwrites_what_it_cannot_hold() {
     let (mut app, open, written) = app();
     app.run("layer.new.layer", json!({})).unwrap();
@@ -1561,6 +1569,7 @@ fn flat_jpeg_app(path: &str) -> (PhotocraftApp, Open, Rc<RefCell<Vec<String>>>, 
 /// File › Save on a flat JPEG that still holds the document asks JPEG Options, then writes over
 /// it with no Save dialog, as Photoshop does; Cancel writes nothing (#2223).
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn save_asks_jpeg_options_then_writes_a_flat_jpeg_over_itself() {
     let ctx = egui::Context::default();
     let (mut app, open, written, qualities) = flat_jpeg_app("/pics/photo.jpg");

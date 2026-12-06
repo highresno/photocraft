@@ -51,6 +51,7 @@ fn drag(app: &mut PhotocraftApp, from: [f64; 2], by: [f64; 2], mods: egui::Modif
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn auto_select_is_on_by_default_with_the_layer_target() {
     let o = ToolOptions::default();
     assert!(o.move_auto_select, "Photoshop ships with Auto-Select checked");
@@ -73,6 +74,7 @@ fn a_press_picks_the_layer_under_the_pointer_and_drags_it() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn command_click_suspends_auto_select_for_that_drag() {
     let (mut app, a, b) = app();
     drag(&mut app, [16.0, 16.0], [-10.0, 0.0], egui::Modifiers::COMMAND);
@@ -82,6 +84,7 @@ fn command_click_suspends_auto_select_for_that_drag() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn command_click_picks_when_auto_select_is_off() {
     let (mut app, a, b) = app();
     app.ui.tool_options.move_auto_select = false;
@@ -127,6 +130,7 @@ fn shift_click_adds_the_layer_under_the_pointer() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn every_theme_shows_the_auto_select_toggle() {
     // #1275: the Studio themes' options bar had only a hint for the Move tool, so Auto-Select
     // could not be turned off there.
@@ -283,6 +287,7 @@ fn click(app: &mut PhotocraftApp, p: [f64; 2]) {
 /// another layer's pixels commits the resize as one Free Transform step and keeps the transformed
 /// layer selected; the second click on that layer is the one that picks it.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_click_on_another_layer_accepts_a_resized_box_and_the_next_one_picks_it() {
     let (mut app, a, b) = resized_box();
     click(&mut app, [16.0, 16.0]);

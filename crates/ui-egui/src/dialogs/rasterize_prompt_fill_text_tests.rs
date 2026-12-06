@@ -46,6 +46,7 @@ fn past(app: &PhotocraftApp) -> usize {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_paint_bucket_on_a_fill_layer_shows_the_reference_question() {
     let mut h = harness(fill_layer_app());
     let before = past(h.state());

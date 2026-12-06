@@ -82,6 +82,7 @@ fn a_sharp_corner_keeps_a_grabbable_widget_and_a_click_changes_nothing() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn only_live_rectangles_with_the_right_tools_take_the_press() {
     for tool in [Tool::Move, Tool::DirectSelection, Tool::Brush] {
         let mut a = app(tool);
@@ -160,6 +161,7 @@ fn alt_changes_that_corner_on_each_and_each_stays_within_its_own_size() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_move_tool_shows_and_drags_the_widgets_with_its_transform_controls() {
     let (mut app, ids) = three(Tool::Move);
     assert!(!super::pointer(&mut app, ToolEvent::Down { x: 120.0, y: 30.0, pressure: 1.0 }, Modifiers::NONE), "not without the controls");

@@ -1081,6 +1081,7 @@ fn harness_request(h: &egui_kittest::Harness<'_, ResetHarness>) -> egui::ImeRese
 }
 
 #[test]
+#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn actual_font_search_owns_stock_input_without_a_speculative_custom_request() {
     let mut h = reset_harness(app());
     h.event(preedit("P"));
@@ -1151,6 +1152,7 @@ fn record_immediate_viewports() -> Arc<std::sync::Mutex<Vec<ImmediateViewportRec
 }
 
 #[test]
+#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn actual_screen_picker_modal_retires_the_type_fence_and_return_rearms_it() {
     use egui_kittest::kittest::Queryable as _;
     let mut app = app();

@@ -570,6 +570,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn saved_workspaces_preserve_host_chrome_on_select_and_reset() {
         for (menu_bar, rail) in [(false, false), (false, true), (true, false), (true, true)] {
             for legacy_flags in [false, true] {
@@ -614,6 +615,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn saved_workspace_keeps_host_menu_and_rail_hidden_in_the_rendered_ui() {
         let mut failures = Vec::new();
         for theme in crate::theme::ThemeKind::ALL {
@@ -651,6 +653,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn new_select_delete_workspaces() {
         let (mut app, ctx) = app();
         let inv = |app: &mut PhotocraftApp, id: &str, p: Value| crate::menus::invoke(app, &ctx, id, p);
@@ -693,6 +696,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn saved_workspaces_are_listed_checked_and_selectable() {
         let (mut app, ctx) = app();
         let ws_items =

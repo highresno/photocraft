@@ -121,6 +121,7 @@ fn caps_lock_forces_the_precise_crosshair_for_painting_tools_whatever_the_prefer
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn caps_lock_leaves_non_painting_tools_cursors_alone() {
     for tool in [Tool::Move, Tool::RectMarquee, Tool::EllipseMarquee, Tool::Crop, Tool::Zoom, Tool::Hand] {
         let mut h = capslock_harness();
@@ -143,6 +144,7 @@ fn other(h: &mut Harness<'_, PhotocraftApp>, value: &str) {
 /// under Precise, and caps lock swaps one for the other either way, as in Photoshop. The
 /// Eyedropper, Color Sampler and Paint Bucket, which already followed the preference, swap too.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn caps_lock_swaps_the_other_cursors_between_their_icon_and_the_crosshair() {
     for tool in [
         Tool::Pen,
@@ -252,6 +254,7 @@ fn caps_lock_gives_the_properties_eyedroppers_the_precise_crosshair() {
 /// #9836 review: the Color Picker's own eyedropper is the third dialog state that owns the image,
 /// beside Levels/Curves and Properties, and it answers caps lock the same way.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn caps_lock_gives_the_color_pickers_eyedropper_the_precise_crosshair() {
     let mut h = capslock_harness();
     // A tool whose own cursor ignores caps lock, so only the eyedropper can answer it.
@@ -279,6 +282,7 @@ fn caps_lock_gives_the_color_pickers_eyedropper_the_precise_crosshair() {
 /// CodeRabbit on #10406: the middle button lends the Hand, and its cursor shows over an
 /// eyedropper that owns the image even when the Hand is the selected tool as well.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_lent_hand_shows_its_cursor_over_an_eyedropper_when_it_is_also_selected() {
     let mut h = capslock_harness();
     h.state_mut().ui.tool = Tool::Hand;

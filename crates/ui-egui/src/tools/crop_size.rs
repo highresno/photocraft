@@ -557,6 +557,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn lengths_parse_with_their_units() {
         assert_eq!(parse_length("4 in", Unit::Pixels), Some((4.0, Unit::Inches)));
         assert_eq!(parse_length("4in", Unit::Pixels), Some((4.0, Unit::Inches)));

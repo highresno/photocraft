@@ -171,6 +171,7 @@ fn full_bar(warping: bool) -> Harness {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_tool_preset_picker_is_greyed_only_while_warping() {
     for warping in [false, true] {
         let mut h = full_bar(warping);

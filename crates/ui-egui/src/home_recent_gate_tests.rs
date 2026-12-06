@@ -56,6 +56,7 @@ fn click(h: &mut Harness<'static, (PhotocraftApp, bool)>, automation: bool) {
 /// A synthetic click on a Home recent row outside the automation roots is refused and reported
 /// as `file.openRecent.0`, like the menu item; the user's own click opens the file.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn synthetic_click_on_a_home_recent_row_is_judged_as_open_recent() {
     let dir = std::env::temp_dir().join(format!("pc-home-recent-gate-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

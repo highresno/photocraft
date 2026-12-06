@@ -866,6 +866,7 @@ fn curves_channel_popup_keeps_custom_names_verbatim_in_italian() {
 
 /// Levels translates built-in channel labels while preserving a user-defined identical name verbatim.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn levels_channel_popup_keeps_custom_names_verbatim_in_italian() {
     let it = crate::i18n::Lang::from_code("it").expect("it registered");
     let green = crate::i18n::tr(it, "Green");

@@ -159,6 +159,7 @@ fn dragging_a_dialog_title_does_not_pan_the_canvas() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn color_picker_has_inset_content_and_actions_at_the_right_edge() {
     use egui_kittest::{Harness, kittest::Queryable};
 
@@ -189,6 +190,7 @@ fn color_picker_has_inset_content_and_actions_at_the_right_edge() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn layer_style_title_gutters_can_start_drags() {
     use egui_kittest::{Harness, kittest::Queryable};
 
@@ -241,6 +243,7 @@ fn layer_style_buttons_stay_on_a_short_window() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn dragging_the_title_bar_moves_the_dialog() {
     use egui_kittest::{Harness, kittest::Queryable};
 
@@ -325,6 +328,7 @@ fn layer_style_bin_deletes_the_selected_effect() {
 
 /// The right-hand column's OK applies the style and Cancel drops it; Enter is OK.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn layer_style_ok_cancel_and_enter() {
     let bevels = |h: &egui_kittest::Harness<'_, PhotocraftApp>| {
         let st = h.state().session.active().unwrap();
@@ -363,6 +367,7 @@ fn layer_style_fits_a_short_screen() {
 /// Layer Style is laid out like Photoshop's: wide and short, the effect list on the left, the
 /// page in the middle and OK, Cancel, New Style…, Preview in a column on the right.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn layer_style_is_laid_out_like_photoshops() {
     use egui_kittest::kittest::Queryable;
 

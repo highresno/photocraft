@@ -48,6 +48,7 @@ fn click_home(h: &mut Harness<'static, PhotocraftApp>) {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn no_documents_with_auto_show_draws_only_the_home_content() {
     let h = app(ThemeKind::Pro, false, true);
     assert!(h.query_by_label("New file").is_some(), "Home content");
@@ -57,6 +58,7 @@ fn no_documents_with_auto_show_draws_only_the_home_content() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn toggling_home_swaps_the_chrome_and_keeps_the_panel_prefs() {
     for theme in ThemeKind::ALL {
         let mut h = app(theme, true, true);
@@ -78,6 +80,7 @@ fn toggling_home_swaps_the_chrome_and_keeps_the_panel_prefs() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn tab_in_full_screen_does_not_bring_the_chrome_back_over_home() {
     let mut h = app(ThemeKind::Pro, true, true);
     click_home(&mut h);

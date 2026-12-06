@@ -82,6 +82,7 @@ fn a_release_commits_the_offset_the_readout_caps_at() {
 /// A shape reaching past the canvas edge renders cut at the canvas, but its path goes on: a
 /// drag frame must redraw where the rest of it was, or the cut edge stays behind (#3946).
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn dragging_a_shape_past_the_canvas_edge_leaves_no_trail() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     app.session.execute("file.new", json!({"width": 64, "height": 64, "background": "transparent"})).unwrap();
@@ -114,6 +115,7 @@ fn dragging_a_shape_past_the_canvas_edge_leaves_no_trail() {
 /// pixels away from where its bound in place sits. Every pixel that differs between two drag
 /// frames' full composites must be inside the preview's damage (`None` redraws everything).
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn dragging_a_masked_adjustment_redraws_the_layers_its_mask_slides_over() {
     for depth in [8, 32] {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());

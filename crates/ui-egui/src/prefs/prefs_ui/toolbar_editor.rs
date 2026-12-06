@@ -322,6 +322,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn clicking_a_tool_hides_it_at_once() {
         use egui_kittest::kittest::Queryable;
         let mut h = harness(false);

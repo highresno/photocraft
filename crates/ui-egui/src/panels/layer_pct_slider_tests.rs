@@ -56,6 +56,7 @@ fn drag(h: &mut Harness<'_, PhotocraftApp>, from: Pos2, to: Pos2) {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn opacity_and_fill_sliders_pop_up_and_drag_in_one_step() {
     for (name, value) in [("Opacity", (|l: &photocraft_doc::Layer| l.opacity) as fn(&photocraft_doc::Layer) -> f32), ("Fill", |l| l.fill_opacity)] {
         let mut h = harness();
@@ -83,6 +84,7 @@ fn opacity_and_fill_sliders_pop_up_and_drag_in_one_step() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn pressing_the_arrow_and_dragging_sets_the_value_and_closes_on_release() {
     for (name, value) in [("Opacity", (|l: &photocraft_doc::Layer| l.opacity) as fn(&photocraft_doc::Layer) -> f32), ("Fill", |l| l.fill_opacity)] {
         let mut h = harness();
@@ -137,6 +139,7 @@ fn the_background_layer_has_no_pop_up_slider() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn dragging_opacity_and_fill_labels_scrubs_percentages_in_one_history_step() {
     for (name, value) in [("Opacity", (|l: &photocraft_doc::Layer| l.opacity) as fn(&photocraft_doc::Layer) -> f32), ("Fill", |l| l.fill_opacity)] {
         let mut h = harness();

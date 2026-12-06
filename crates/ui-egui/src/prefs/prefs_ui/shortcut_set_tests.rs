@@ -51,6 +51,7 @@ fn click(h: &mut Harness<'_, PhotocraftApp>, label: &str) {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_new_set_saves_the_dialogs_bindings_and_ok_keeps_it() {
     let (mut h, id, _) = dialog(vec![]);
     // An edit in the dialog, then New Set… with a name.
@@ -103,6 +104,7 @@ fn choosing_a_set_loads_it_and_save_and_delete_wait_for_ok() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn export_and_summarize_write_the_dialogs_bindings() {
     let (mut h, id, written) = dialog(vec!["Mine.kys", "Mine.html"]);
     set_field(&mut h, id, "overrides", json!({"edit.copy": "F9", "tools.select.pencil": "F6"}));
@@ -169,6 +171,7 @@ fn pick_set(h: &mut Harness<'_, PhotocraftApp>, label: &str) {
 /// #7004: an action's F-key belongs to the action, so picking another set in the dialog keeps
 /// it (as `useSet` does) and assigning one doesn't mark the set "(modified)".
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_set_dropdown_keeps_action_function_keys_like_use_set() {
     let (mut h, first, _) = dialog(vec![]);
     h.state_mut().ui.dialogs.retain(|d| d.id != first);
@@ -211,6 +214,7 @@ fn the_set_dropdown_keeps_action_function_keys_like_use_set() {
 /// A real edit still marks the set "(modified)"; Save and New Set… store it without the actions'
 /// F-keys.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn an_edit_still_marks_the_set_modified_and_sets_save_no_action_keys() {
     let (mut h, first, _) = dialog(vec![]);
     h.state_mut().ui.dialogs.retain(|d| d.id != first);

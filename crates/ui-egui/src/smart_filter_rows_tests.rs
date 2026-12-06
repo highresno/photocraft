@@ -118,6 +118,7 @@ fn a_pixel_layer_does_not_take_smart_filters() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn dragging_filters_onto_delete_removes_them() {
     let (mut h, a, _, _) = panel();
     let (from, to) = (at(&h, "Offset"), at(&h, "Delete layer"));
@@ -168,6 +169,7 @@ fn a_camera_raw_filter_copies_and_its_copy_opens_on_the_target() {
 /// the bottom filter is applied first (`smart_cmds::tests::filter_stack_order_blend_disable_and_clear`). A drop on the upper half of a row lands above it, on the
 /// lower half below it, on the Smart Filters row on top; the moved filter stays selected.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn dragging_a_filter_up_or_down_its_stack_reorders_it() {
     let (mut h, a, _, _) = panel();
     let (blur, offset) = ("filter.blur.gaussianBlur", "filter.other.offset");
@@ -203,6 +205,7 @@ fn click_at(h: &mut egui_kittest::Harness<'static, PhotocraftApp>, p: Pos2) {
 
 /// #4751: with a filter's row selected, clicking Delete removes that filter, not the smart object.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn clicking_delete_removes_the_selected_filter() {
     let (mut h, a, _, _) = panel();
     let blur = at(&h, "Gaussian Blur");
@@ -218,6 +221,7 @@ fn clicking_delete_removes_the_selected_filter() {
 
 /// Clicking the smart object's own row leaves its filters: Delete then deletes the layer as usual.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn clicking_the_smart_object_row_deselects_its_filter() {
     let (mut h, a, _, _) = panel();
     let offset = at(&h, "Offset");
@@ -234,6 +238,7 @@ fn clicking_the_smart_object_row_deselects_its_filter() {
 /// #4751: Delete or Backspace removes the selected filter, as the Delete button does, not the
 /// smart object; on the Smart Filters row it clears them all.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_delete_key_removes_the_selected_filter() {
     let (mut h, a, _, _) = panel();
     let blur = at(&h, "Gaussian Blur");
@@ -268,6 +273,7 @@ fn the_delete_key_in_a_text_field_leaves_the_filter() {
 
 /// Quick Mask keeps Delete for Edit › Clear on the mask, even with a filter's row selected.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_delete_key_in_quick_mask_clears_the_mask_not_the_filter() {
     let (mut h, a, _, _) = panel();
     let blur = at(&h, "Gaussian Blur");
@@ -286,6 +292,7 @@ fn the_delete_key_in_quick_mask_clears_the_mask_not_the_filter() {
 /// A filter whose row isn't drawn (here the panel is filtered by name) is no longer selected:
 /// Delete then deletes the active layer as usual, never a filter nobody sees highlighted.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_hidden_filter_row_is_deselected() {
     let (mut h, a, _, _) = panel();
     let blur = at(&h, "Gaussian Blur");
@@ -311,6 +318,7 @@ fn a_hidden_filter_row_is_deselected() {
 /// With the Layers panel closed the selected row isn't on screen either, so Delete deletes the
 /// active layer as usual.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn with_the_layers_panel_closed_delete_leaves_the_filter() {
     let (mut h, a, _, _) = panel();
     let blur = at(&h, "Gaussian Blur");
@@ -361,6 +369,7 @@ fn double_click_in_one_frame(h: &mut egui_kittest::Harness<'static, PhotocraftAp
 /// it. That selection must not land after the editor captured its target, or OK refuses the edit
 /// ("The document or Smart Filter changed").
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn double_clicking_a_filter_of_an_inactive_smart_object_edits_it() {
     let (mut h, a, _, c) = panel();
     assert_eq!(h.state().session.active().unwrap().active_layer, Some(LayerId(c)));

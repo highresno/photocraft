@@ -112,6 +112,7 @@ fn dropping_effects_on_the_trash_deletes_them() {
 /// #2846: right-clicking an effect row opens Photoshop's layer style menu for that layer; Create
 /// Layer turns its effects into layers of their own.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn right_clicking_an_effect_row_offers_create_layer_for_that_layer() {
     let (mut h, a, b) = harness();
     assert_eq!(h.state().session.active().unwrap().active_layer, Some(b), "`b` is active, not the clicked layer");

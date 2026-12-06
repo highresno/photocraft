@@ -150,6 +150,7 @@ fn the_bar_has_the_reference_tooltips() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_live_transform_box_greys_the_bar_and_puts_cancel_then_commit_at_the_right() {
     let h = app_harness(false);
     assert!(h.query_by_label("Commit transform").is_none());

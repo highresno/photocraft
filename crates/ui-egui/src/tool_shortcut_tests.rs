@@ -14,6 +14,7 @@ fn app() -> PhotocraftApp {
 /// Space+F steps the pasteboard colour forward and ⇧Space+F back, round and round; F alone is
 /// still Cycle Screen Mode.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn space_f_cycles_the_canvas_colour() {
     use photocraft_engine::prefs::CanvasColor;
     let mut app = app();

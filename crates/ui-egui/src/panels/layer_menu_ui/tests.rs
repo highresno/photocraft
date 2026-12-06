@@ -423,6 +423,7 @@ fn group_from_layers_groups_every_selected_layer() {
 /// whichever layer happened to be active, not the one right-clicked); the ones that act on the
 /// whole selection, including adding a mask, stay available.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn multi_selection_menu_greys_what_acts_on_one_layer() {
     use egui_kittest::kittest::{NodeT, Queryable};
     let (h, _) = open_multi_selection_menu();
@@ -612,6 +613,7 @@ fn every_entry_is_a_known_command() {
 /// loads the clicked layer's transparency, as a ⌘-click on the thumbnail does. The Background's
 /// thumbnail, with no transparency to load, keeps the layer menu.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn layer_thumbnail_context_menu_selects_the_clicked_layers_pixels() {
     use crate::PhotocraftApp;
     use egui::{Event, Modifiers, PointerButton, Pos2, vec2};

@@ -276,6 +276,7 @@ fn preset_sets_size_resolution_and_create_params_drop_ui_keys() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_selection_restores_all_settings_but_keeps_the_document_name() {
     let mut session = photocraft_engine::Session::new();
     session
@@ -393,6 +394,7 @@ mod dialog {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn save_restart_select_create_and_delete_through_the_dialog() {
         let store = Arc::new(Mutex::new(None));
         let mut h = harness_with_store(&store);
@@ -439,6 +441,7 @@ mod dialog {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn enter_saves_the_preset_and_bad_names_leave_the_form_open() {
         let mut h = harness();
         name_preset(&mut h, "Enter test");
@@ -567,6 +570,7 @@ mod dialog {
 
     /// #8331: headings and field labels keep the arrow; only the text fields show the I-beam.
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn labels_show_the_arrow_and_only_text_fields_the_text_cursor() {
         use egui_kittest::kittest::NodeT;
         let mut h = harness();
@@ -591,6 +595,7 @@ mod dialog {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn double_click_builtin_preset_creates_its_size_and_current_details() {
         let mut h = harness();
         let mut f = fields(&h);
@@ -616,6 +621,7 @@ mod dialog {
 
     /// Framework-style touch: the second tap lands ~48 px off (past egui's 6 px and the old 32 px touch slop) and still creates.
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn touch_double_tap_with_jitter_creates_from_builtin_preset() {
         let mut h = harness();
         h.get_by_label("Photo").click();
@@ -630,6 +636,7 @@ mod dialog {
 
     /// Mouse keeps egui's tight distance: 20 px between clicks is two singles, not a create.
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn mouse_double_click_with_large_jitter_does_not_create() {
         let mut h = harness();
         h.get_by_label("Photo").click();
@@ -642,6 +649,7 @@ mod dialog {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn double_click_clipboard_preset_creates_its_size_and_current_details() {
         let mut h = harness();
         let mut f = fields(&h);
@@ -665,6 +673,7 @@ mod dialog {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn double_click_saved_preset_restores_all_settings_and_captured_background() {
         let mut h = harness();
         h.state_mut()
@@ -696,6 +705,7 @@ mod dialog {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn preset_cards_use_the_preset_resolution_preferences() {
         let mut h = harness();
         h.state_mut().run("prefs.set", serde_json::json!({"path": "unitsAndRulers.printResolution", "value": 150.0})).unwrap();
@@ -764,6 +774,7 @@ mod dialog {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn the_clipboard_card_is_first_and_creates_the_clipboard_size() {
         let mut h = harness();
         let mut f = fields(&h);
@@ -782,6 +793,7 @@ mod dialog {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn clicking_a_preset_card_after_typing_sets_its_size() {
         let mut h = harness();
         type_into(&mut h, 0, "512");
@@ -851,6 +863,7 @@ mod dialog {
 
     /// #4668: once an orientation is picked, the presets turn to it, on the cards and when applied.
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn picked_orientation_turns_the_presets() {
         let mut h = harness();
         h.get_by_label("Print").click();
@@ -869,6 +882,7 @@ mod dialog {
 
     /// #4668: a physical unit picked for Width/Height is the one print presets show and keep.
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn picked_physical_unit_is_the_print_presets_unit() {
         let mut h = harness();
         let mut f = fields(&h);
@@ -889,6 +903,7 @@ mod dialog {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn hovering_preset_tabs_shows_pointing_hand_not_text_cursor() {
         let mut h = harness();
         for tab in ["Recent", "Saved", "Photo", "Print", "Art & Illustration", "Web", "Mobile", "Film & Video"] {

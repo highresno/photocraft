@@ -168,6 +168,7 @@ fn commit(h: &mut Harness<'_, Probe>, method: &str) {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn selected_fonts_commit_pattern_0() {
     selected_fonts_commit_cases(0);
 }
@@ -178,11 +179,13 @@ fn selected_fonts_commit_pattern_1() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn selected_fonts_commit_pattern_2() {
     selected_fonts_commit_cases(2);
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn selected_fonts_commit_pattern_3() {
     selected_fonts_commit_cases(3);
 }

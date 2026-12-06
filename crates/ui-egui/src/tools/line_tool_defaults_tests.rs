@@ -34,6 +34,7 @@ fn reset_tool_gives_the_reference_line_defaults() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_default_drag_with_end_on_makes_a_1_px_shaft_and_a_10_by_5_px_head() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({"width": 800, "height": 600})).unwrap();

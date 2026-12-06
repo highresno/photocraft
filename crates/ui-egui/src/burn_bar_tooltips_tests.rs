@@ -86,6 +86,7 @@ fn both_tools_show_exact_tooltips_on_the_controls_and_hide_them_on_leave() {
 
 /// Exercise translated and English-fallback tooltips in Latin, Japanese and RTL locales.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn hover_uses_the_active_catalog_or_english_fallback() {
     for code in ["en", "de", "fr", "ja", "ar"] {
         let lang = Lang::from_code(code).unwrap();
@@ -241,6 +242,7 @@ fn tooltip_descriptions_do_not_create_anonymous_accessibility_nodes() {
 
 /// Check that English and German tooltip text fits the narrow 3x viewport at every interface font size.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn tooltip_text_fits_with_every_ui_font_size_in_a_narrow_scaled_bar() {
     use photocraft_engine::prefs::UiFontSize;
     for size in [UiFontSize::Tiny, UiFontSize::Small, UiFontSize::Medium, UiFontSize::Large] {

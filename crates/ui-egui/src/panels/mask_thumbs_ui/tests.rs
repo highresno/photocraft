@@ -871,6 +871,7 @@ fn a_new_adjustment_or_fill_layer_shows_its_settings_until_the_mask_thumbnail_is
 // #4028: with Adjustments showing in a collapsed Properties group, a new adjustment layer brings
 // Properties to the front and expands it, as in Photoshop, so its settings can be edited at once.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_new_adjustment_layer_brings_properties_to_the_front() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 200, "height": 100})).unwrap();
@@ -1052,6 +1053,7 @@ fn dragging_a_mask_to_the_list_edge_scrolls_to_rows_out_of_view() {
 /// #10485: a layer mask dropped outside the Layers list, over the panel's header, doesn't land on
 /// the row scrolled out of view underneath it. The rows take drops only where the list shows them.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn dropping_a_mask_over_the_panel_header_skips_rows_scrolled_out_of_view() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 64, "height": 64})).unwrap();

@@ -133,6 +133,7 @@ fn plus_and_minus_pick_combine_and_subtract() {
 /// ⇧-click adds and removes components, a click off them deselects, and a drag moves only the
 /// selected ones.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn path_selection_selects_and_moves_components() {
     let mut app = app();
     square(&mut app, 10.0, 10.0, 40.0);
@@ -391,6 +392,7 @@ fn the_selection_survives_the_layer_activation_of_the_click() {
 /// The clicked component's anchors render filled — and the unselected component's stay hollow —
 /// right after the press, no drag needed (#10854).
 #[test]
+#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn a_pressed_component_marks_itself_on_the_canvas() {
     let mut app = app();
     square(&mut app, 20.0, 20.0, 120.0);

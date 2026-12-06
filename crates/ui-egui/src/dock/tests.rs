@@ -459,6 +459,7 @@ fn is_pro(theme: ThemeKind) -> bool {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn theme_switch_keeps_the_selected_color_group_panel() {
     use egui_kittest::kittest::Queryable;
 
@@ -516,6 +517,7 @@ fn rows_in_view(h: &Harness<'static, PhotocraftApp>, n: usize) -> usize {
 /// #147: the default workspace gives Layers the column's spare height: at least ten rows on a
 /// 900 pt window, and a usable list on a 720 pt one.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn default_layout_shows_ten_layer_rows_at_900pt() {
     for (size, want) in [(vec2(1440.0, 900.0), 10), (vec2(1280.0, 720.0), 4)] {
         let h = app_harness_rows(size, ThemeKind::ProMedium, 40);

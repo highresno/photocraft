@@ -307,6 +307,7 @@ mod tests {
     /// #5031: a paste that can't reach the clipboard (a Flatpak on Wayland) says why and how to
     /// paste anyway, once while shown; a clipboard that simply holds no image stays a quiet no-op.
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn unreadable_clipboard_paste_explains_the_sandbox() {
         let command = "flatpak run --nosocket=wayland --socket=x11 ai.storyteller.photocraft";
         let services = |unreadable: bool| Services {

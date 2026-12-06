@@ -39,6 +39,7 @@ fn texture_area(h: &Harness<'_, PhotocraftApp>, id: u64) -> usize {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn layer_thumbnails_frame_the_canvas_by_default() {
     let (h, id) = harness();
     assert!(!h.state().session.prefs().interface.clip_thumbnails_to_layer_bounds);
@@ -46,6 +47,7 @@ fn layer_thumbnails_frame_the_canvas_by_default() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn clipped_layer_thumbnails_frame_the_layer_pixels() {
     let (mut h, id) = harness();
     let before = h.state().thumbs.get(&(LayerId(id), THUMB_LAYER)).map(|(r, _)| *r).unwrap();

@@ -162,6 +162,7 @@ fn double_click(h: &mut Harness<'_, PhotocraftApp>, at: Pos2) {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn double_clicking_the_thumbnail_opens_the_dialog_and_a_picked_pattern_is_applied() {
     let (mut h, id) = harness();
     let r = crate::layer_row_ui::recorded(&h.ctx).into_iter().find(|r| r.layer == id.0).unwrap().row;

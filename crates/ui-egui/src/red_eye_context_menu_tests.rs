@@ -98,6 +98,7 @@ fn select(app: &mut PhotocraftApp) {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn without_a_selection_the_layer_menu_opens_in_order_with_the_reference_greys() {
     let (mut app, ctx) = app();
     right_click(&mut app, &ctx, 40.0, 30.0);
@@ -158,6 +159,7 @@ fn the_right_click_corrects_no_red_eye_and_adds_no_history_state() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_mouse_right_click_on_the_canvas_opens_the_layer_menu() {
     let (app, _) = app();
     let mut h = crate::canvas_tool_menu::tests::harness(app);

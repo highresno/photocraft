@@ -190,6 +190,7 @@ fn consolidate_all_to_here_brings_floating_windows_back() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn new_document_opens_the_new_document_dialog() {
     let ctx = egui::Context::default();
     let (mut h, _) = probe(1, 0, false);

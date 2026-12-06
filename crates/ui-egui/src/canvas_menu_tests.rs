@@ -118,6 +118,7 @@ fn check_reopening(tool: Tool, modifiers: Modifiers, popup: Popup) {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn secondary_taps_keep_selection_menus_open() {
     // Quick Selection too, though it has a brush: Photoshop's right-click there is the selection
     // menu (#7268), the brush is set from the options bar.
@@ -136,6 +137,7 @@ fn secondary_taps_keep_selection_menus_open() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn secondary_taps_keep_canvas_layer_menus_open() {
     check_reopening(Tool::Move, Modifiers::NONE, Popup::Tool);
     check_reopening(Tool::Move, Modifiers::COMMAND, Popup::Layers);
@@ -167,6 +169,7 @@ fn control_clicks_open_the_right_click_menus() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn reopened_canvas_menus_still_choose_their_actions() {
     let mut h = harness(Tool::RectMarquee, true, 1.0);
     let at = fractional_point(&h, 1.0);
@@ -195,6 +198,7 @@ fn reopened_canvas_menus_still_choose_their_actions() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn secondary_taps_keep_other_canvas_tool_menus_open() {
     for scale in [1.0, 2.0] {
         for tool in [Tool::Pen, Tool::RectMarquee, Tool::Move] {
@@ -258,6 +262,7 @@ fn control_tap(h: &mut Harness<'_, PhotocraftApp>, at: Pos2, popup: Popup) {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn control_channel_opening_uses_the_same_dismissal_guard() {
     for (tool, popup, pasteboard) in [
         (Tool::RectMarquee, Popup::Tool, false),
@@ -302,6 +307,7 @@ fn control_channel_right_click_on_committed_type_opens_the_type_layer_menu() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn brush_picker_taps_preserve_pixels_selection_and_history_after_reopening() {
     for tool in [Tool::Brush, Tool::Eraser] {
         check_reopening(tool, Modifiers::NONE, Popup::Brush);
@@ -309,6 +315,7 @@ fn brush_picker_taps_preserve_pixels_selection_and_history_after_reopening() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn brush_chip_toggles_after_canvas_and_control_opening() {
     for tool in [Tool::Brush, Tool::Eraser] {
         for scale in [1.0, 2.0] {
@@ -358,6 +365,7 @@ fn quick_selection_chip_toggles_the_picker_and_right_click_opens_the_selection_m
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn brush_preset_menu_action_outside_the_picker_keeps_it_open() {
     let mut h = harness(Tool::Brush, true, 1.0);
     let before = document_state(&h);

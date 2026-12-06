@@ -53,6 +53,7 @@ fn auto_select_skips_hidden_layers() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn moving_a_hidden_target_layer_is_refused() {
     let (mut app, id) = app(Tool::Move);
     app.ui.tool_options.move_auto_select = false;

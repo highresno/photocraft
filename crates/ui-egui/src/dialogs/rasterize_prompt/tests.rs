@@ -49,6 +49,7 @@ pub(super) fn prompt(app: &PhotocraftApp) -> Option<&crate::state::Dialog> {
 /// #8806: OK on the prompt rasterizes and adds one history state; the held click is not
 /// replayed, and the next click paints with no prompt.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn ok_rasterizes_without_replaying_the_click() {
     for kind in Kind::ALL {
         for tool in [Tool::Brush, Tool::Pencil] {
@@ -90,6 +91,7 @@ fn kind_name(k: Kind) -> &'static str {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn cancel_does_nothing() {
     let mut app = app_with(Kind::Type);
     app.ui.tool = Tool::Brush;
@@ -106,6 +108,7 @@ fn cancel_does_nothing() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn only_pixel_painting_asks() {
     let mut app = app_with(Kind::Type);
     for tool in [Tool::Move, Tool::RectMarquee, Tool::Eyedropper, Tool::Hand, Tool::Type] {
@@ -136,6 +139,7 @@ fn only_pixel_painting_asks() {
 /// A prompt with missing, stale or malformed fields returns an error instead of panicking; a
 /// bad tool or point still just rasterizes.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_stale_or_bad_prompt_fails_gracefully() {
     let mut app = app_with(Kind::Type);
     app.ui.tool = Tool::Brush;
@@ -160,6 +164,7 @@ fn a_stale_or_bad_prompt_fails_gracefully() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_control_channel_sees_and_confirms_the_prompt() {
     let mut app = app_with(Kind::Shape);
     let ctx = egui::Context::default();
@@ -196,6 +201,7 @@ fn filter_dialog(app: &PhotocraftApp) -> Option<u64> {
 
 /// #4303: Filter › Gaussian Blur… on a type layer is live and asks to rasterize first.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_filter_on_a_type_layer_asks_then_opens_on_the_rasterized_layer() {
     let mut app = app_with(Kind::Type);
     assert!(!app.session.is_enabled(BLUR), "the engine itself still needs pixels");
@@ -217,6 +223,7 @@ fn a_filter_on_a_type_layer_asks_then_opens_on_the_rasterized_layer() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn cancelling_the_filter_prompt_keeps_the_type_layer() {
     let mut app = app_with(Kind::Type);
     let before = (past(&app), app.session.active().unwrap().doc.clone());
@@ -234,6 +241,7 @@ fn cancelling_the_filter_prompt_keeps_the_type_layer() {
 
 /// Convert to Smart Object keeps the text editable and applies the filter as a smart filter.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn convert_to_smart_object_applies_a_smart_filter() {
     let mut app = app_with(Kind::Type);
     menu(&mut app, BLUR).unwrap();
@@ -250,6 +258,7 @@ fn convert_to_smart_object_applies_a_smart_filter() {
 
 /// A filter without a dialog runs straight after rasterizing.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_filter_without_a_dialog_runs_after_rasterizing() {
     let mut app = app_with(Kind::Type);
     let before = past(&app);
@@ -262,6 +271,7 @@ fn a_filter_without_a_dialog_runs_after_rasterizing() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn filters_stay_grey_where_rasterizing_would_not_help() {
     // A locked type layer can't be rasterized either.
     let mut app = app_with(Kind::Type);
@@ -290,6 +300,7 @@ pub(super) fn harness(app: PhotocraftApp) -> egui_kittest::Harness<'static, Phot
 
 /// The prompt's buttons, clicked: Rasterize, then the filter.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_filter_prompt_offers_convert_rasterize_and_cancel() {
     use egui_kittest::kittest::Queryable;
     let app = app_with(Kind::Type);
@@ -305,6 +316,7 @@ fn the_filter_prompt_offers_convert_rasterize_and_cancel() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_convert_button_converts_to_a_smart_object() {
     use egui_kittest::kittest::Queryable;
     let app = app_with(Kind::Type);
@@ -319,6 +331,7 @@ fn the_convert_button_converts_to_a_smart_object() {
 
 /// The filters with their own window or mode open on the rasterized layer, or on the Smart Object.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn filters_with_their_own_window_open_after_the_prompt() {
     type IsOpen = fn(&PhotocraftApp) -> bool;
     let open: [(&str, IsOpen); 4] = [
@@ -345,6 +358,7 @@ fn filters_with_their_own_window_open_after_the_prompt() {
 
 /// Last Filter asks only when there is a filter to repeat, then repeats it on the rasterized layer.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn last_filter_on_a_type_layer_needs_a_filter_to_repeat() {
     let mut app = app_with(Kind::Type);
     assert!(!crate::menus::is_enabled(&app, "filter.lastFilter"), "nothing to repeat yet");
@@ -368,6 +382,7 @@ fn last_filter_on_a_type_layer_needs_a_filter_to_repeat() {
 /// Every Filter menu item live on a pixel layer is live on a type layer and gets there through the
 /// prompt (Flame, Tree, Picture Frame already run on a type layer: they render on a new layer).
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn every_filter_live_on_pixels_asks_on_a_type_layer() {
     let ids: Vec<&str> = crate::menu_catalog::CATALOG.iter().filter(|e| e.3.starts_with("filter.")).map(|e| e.3).collect();
     let mut pixels = app_with(Kind::Type);

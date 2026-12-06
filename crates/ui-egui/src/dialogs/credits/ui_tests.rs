@@ -226,6 +226,7 @@ fn about_window(tab: &str, table: bool) -> (f32, f32, f32) {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn about_and_models_end_where_their_content_does() {
     for tab in ["about", "models"] {
         let (_, ok, lowest) = about_window(tab, false);
@@ -235,6 +236,7 @@ fn about_and_models_end_where_their_content_does() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn switching_the_contributors_view_keeps_the_window_size() {
     // A new window is placed by its first frame, so compare the height, title to OK.
     let height = |table| {

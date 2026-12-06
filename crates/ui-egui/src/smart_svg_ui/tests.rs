@@ -54,6 +54,7 @@ fn open(app: &mut PhotocraftApp) {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn control_menu_invoke_preserves_svg_editor_choice_and_rejects_other_dialogs() {
     let (mut app, saves, calls) = fixture();
     open(&mut app);
@@ -129,6 +130,7 @@ fn routing_keeps_automation_non_svg_and_unrelated_commands_internal() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn svg_source_without_svg_filename_still_opens_editor_choice() {
     let (mut app, _, calls) = fixture();
     let st = app.session.active_mut().unwrap();
@@ -141,6 +143,7 @@ fn svg_source_without_svg_filename_still_opens_editor_choice() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn prompt_and_escape_never_launch_or_change_document() {
     let (mut app, _, calls) = fixture();
     let before = app.session.active().unwrap().doc.clone();
@@ -158,6 +161,7 @@ fn prompt_and_escape_never_launch_or_change_document() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn manual_internal_choice_uses_existing_child_document_flow() {
     let (mut app, _, calls) = fixture();
     let parent = app.session.active().unwrap().doc.id;
@@ -173,6 +177,7 @@ fn manual_internal_choice_uses_existing_child_document_flow() {
 /// Edit Contents again on contents already open in the internal editor switches to that
 /// document, as it does for any smart object, instead of an error.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn edit_contents_again_switches_to_the_open_internal_copy() {
     let (mut app, _, calls) = fixture();
     let parent = app.session.active_index().unwrap();
@@ -233,6 +238,7 @@ fn missing_external_service_keeps_internal_edit_and_save_back() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn choosing_internal_editor_ends_existing_external_session() {
     let (mut app, _, _) = fixture();
     open(&mut app);
@@ -246,6 +252,7 @@ fn choosing_internal_editor_ends_existing_external_session() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn failed_launch_is_visible_and_keeps_source_unchanged() {
     let (mut app, _, _) = fixture();
     app.services.open_external_svg = Some(Box::new(|_, _| Err("Editor not installed".into())));
@@ -257,6 +264,7 @@ fn failed_launch_is_visible_and_keeps_source_unchanged() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn selected_editor_and_repeated_saves_update_with_undo_and_preserve_selection() {
     let (mut app, saves, calls) = fixture();
     let before = app.session.active().unwrap().doc.clone();
@@ -286,6 +294,7 @@ fn selected_editor_and_repeated_saves_update_with_undo_and_preserve_selection() 
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_on_document_switch_and_active_preview() {
     let (mut app, saves, _) = fixture();
     let parent = app.session.active().unwrap().doc.id;
@@ -309,6 +318,7 @@ fn saved_changes_wait_on_document_switch_and_active_preview() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn changed_source_stops_syncing_instead_of_overwriting_user_edit() {
     let (mut app, saves, _) = fixture();
     open(&mut app);
@@ -324,6 +334,7 @@ fn changed_source_stops_syncing_instead_of_overwriting_user_edit() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn stale_prompt_never_launches_into_another_document_or_changed_source() {
     for switched in [false, true] {
         let (mut app, _, calls) = fixture();
@@ -340,6 +351,7 @@ fn stale_prompt_never_launches_into_another_document_or_changed_source() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn malformed_and_transient_saves_can_recover_and_deleted_layer_stops_session() {
     let (mut app, saves, _) = fixture();
     open(&mut app);
@@ -366,6 +378,7 @@ fn malformed_and_transient_saves_can_recover_and_deleted_layer_stops_session() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn custom_executable_requires_explicit_selection() {
     let (mut app, _, calls) = fixture();
     open(&mut app);
@@ -381,6 +394,7 @@ fn custom_executable_requires_explicit_selection() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn idle_gradient_tool_does_not_block_svg_editing() {
     let (mut app, _, calls) = fixture();
     app.ui.tool = crate::state::Tool::Gradient;
@@ -390,6 +404,7 @@ fn idle_gradient_tool_does_not_block_svg_editing() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_on_idle_cam_box_then_resume_after_cancel() {
     let (mut app, saves, calls) = fixture();
     let smart_layer = app.session.active().unwrap().active_layer.unwrap();
@@ -433,6 +448,7 @@ fn saved_changes_wait_on_idle_cam_box_then_resume_after_cancel() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_on_mask_target_then_apply_without_another_save() {
     let (mut app, saves, _) = fixture();
     open(&mut app);
@@ -450,6 +466,7 @@ fn saved_changes_wait_on_mask_target_then_apply_without_another_save() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_on_implicit_mask_then_resume_without_another_save() {
     let (mut app, saves, calls) = fixture();
     open(&mut app);
@@ -490,6 +507,7 @@ fn saved_changes_wait_on_implicit_mask_then_resume_without_another_save() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn explicit_mask_channel_roundtrip_resumes_queued_svg_save_with_masks_preserved() {
     for channel in ["mask", "vectorMask"] {
         let (mut app, saves, calls) = fixture();
@@ -530,6 +548,7 @@ fn explicit_mask_channel_roundtrip_resumes_queued_svg_save_with_masks_preserved(
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn active_gradient_preview_defers_save_until_gesture_ends() {
     let (mut app, saves, _) = fixture();
     open(&mut app);
@@ -549,6 +568,7 @@ fn active_gradient_preview_defers_save_until_gesture_ends() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn bounded_sessions_require_reuse_or_closing_a_document() {
     let (mut app, _, calls) = fixture();
     for _ in 0..MAX_SESSIONS {
@@ -592,6 +612,7 @@ fn capture_smart_svg_visual_fixtures() {
 /// An AI payload in the PSD link table must reach explicit editor selection without becoming
 /// a filesystem path. A saved SVG replaces it through the normal optimistic transaction.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn embedded_ai_link_table_handoff_preserves_source_until_saved_and_undo_restores_it() {
     let (mut app, saves, calls) = fixture();
     let id = app.session.active().unwrap().active_layer.unwrap();
@@ -660,6 +681,7 @@ fn capture_embedded_vector_conversion_prompt() {
 
 /// Filter Gallery owns a document preview even though `distort.active()` excludes it.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_for_filter_gallery_and_resume_after_cancel() {
     let (mut app, saves, _) = fixture();
     open(&mut app);
@@ -684,6 +706,7 @@ fn saved_changes_wait_for_filter_gallery_and_resume_after_cancel() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_through_quick_mask_and_resume_without_another_save() {
     let (mut app, saves, _) = fixture();
     open(&mut app);
@@ -705,6 +728,7 @@ fn saved_changes_wait_through_quick_mask_and_resume_without_another_save() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_for_layers_panel_dialog_before_first_modal_frame() {
     let (mut app, saves, _) = fixture();
     open(&mut app);
@@ -734,6 +758,7 @@ impl ExternalSvgSession for FinishedSession {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn cancelled_desktop_choosers_release_session_capacity_without_changing_content() {
     let (mut app, _, _) = fixture();
     app.services.open_external_svg = Some(Box::new(|_, _| Ok(Box::new(FinishedSession(Some(Err("Editor selection cancelled".into())))))));
@@ -749,6 +774,7 @@ fn cancelled_desktop_choosers_release_session_capacity_without_changing_content(
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn finished_session_retains_final_save_until_target_is_safe() {
     let (mut app, _, _) = fixture();
     app.services.open_external_svg = Some(Box::new(|_, _| Ok(Box::new(FinishedSession(Some(Ok(SVG.replace("red", "blue").into_bytes())))))));

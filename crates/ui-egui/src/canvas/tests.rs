@@ -1665,6 +1665,7 @@ fn wayland_start_screen_hint_offers_file_drop() {
 /// A tiling window manager can hand PhotoCraft a canvas narrower than the Home card (460
 /// points): the two buttons must stay inside the window instead of being clipped at its edges.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn start_screen_buttons_stay_inside_a_narrow_canvas() {
     use egui_kittest::kittest::Queryable;
     for width in [390.0, 420.0, 520.0] {
@@ -1716,6 +1717,7 @@ fn home_recent_list_hides_when_the_preference_is_off() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn start_screen_narrow_window_renders_actions_row() {
     use egui_kittest::kittest::Queryable;
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
@@ -1739,6 +1741,7 @@ fn start_screen_narrow_window_renders_actions_row() {
 /// The Home screen's × takes a file off Recent without opening it, and its right-click menu
 /// removes one entry or clears the list; the preferences keep the change (#2691).
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn home_recent_entries_can_be_removed() {
     use egui_kittest::kittest::Queryable;
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
@@ -2413,6 +2416,7 @@ fn mixer_drag_above_the_preview_size_paints_on_release() {
 
 /// ⌥ with a held temporary tool (macOS ⌘ = Move) is that tool's, not a Mixer Brush paint load.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn mixer_alt_with_a_held_temporary_tool_does_not_load_paint() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width":120,"height":60,"background":"#00ff00"})).unwrap();
@@ -3595,6 +3599,7 @@ fn a_tiled_document_follows_navigator_and_status_bar_zoom() {
 /// copy of the view. Only the typed zoom fields are driven here, not the Navigator's slider or
 /// zoom buttons.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_floating_document_follows_navigator_and_status_bar_zoom() {
     use egui_kittest::kittest::{NodeT, Queryable};
     let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_max_steps(64).build_eframe(|cc| {

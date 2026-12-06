@@ -29,6 +29,7 @@ fn showing_grid_restores_hidden_extras() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn sync_with_system_menu_keeps_saved_slots_and_its_checkmark_across_palettes() {
     use photocraft_engine::prefs::{AppearanceMode, DarkTheme, LightTheme};
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
@@ -335,6 +336,7 @@ fn azerbaijani_help_search_uses_the_language_of_each_alias() {
 /// and clicking into the field and typing keeps the menu open. Whole app, real clicks (press
 /// and release in separate frames), with the custom title bar (Windows, Linux) and without.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn help_search_takes_typing_and_clicks_without_closing_the_menu() {
     use egui::{Event, Modifiers, PointerButton};
     use egui_kittest::{Harness, kittest::Queryable};
@@ -389,6 +391,7 @@ fn help_search_takes_typing_and_clicks_without_closing_the_menu() {
 /// #5996: a real key press comes as a key and its text. A letter typed into Help › Search is
 /// text for the field, not a mnemonic: "S" ran System Info and "A" the ArtCraft website.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn help_search_letters_are_not_mnemonics() {
     use egui::{Event, Key, Modifiers, PointerButton};
     use egui_kittest::{Harness, kittest::Queryable};

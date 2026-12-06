@@ -340,6 +340,7 @@ fn click_outside_closes_the_picker() {
 /// keeps the picker open, a double-click picks one and closes it, and Enter applies a typed
 /// size before it closes the picker.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn picker_click_picks_a_preset_and_double_click_closes_it() {
     use egui_kittest::kittest::Queryable;
     let mut h = harness(None);

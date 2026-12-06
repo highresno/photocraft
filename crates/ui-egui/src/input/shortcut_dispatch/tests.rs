@@ -15,6 +15,7 @@ use crate::shortcuts::parse;
 use crate::state::Tool;
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn svg_editor_prompt_owns_later_shortcuts_in_same_frame() {
     let launched = std::rc::Rc::new(std::cell::Cell::new(false));
     let launch_flag = launched.clone();
@@ -240,6 +241,7 @@ fn every_displayed_shortcut_is_bound_to_its_item() {
 /// or the menu shows it disabled and the press reports why. (Dry run: File › Exit, Open, Help
 /// links… resolve and check enablement without running.)
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn every_displayed_shortcut_dispatches_from_where_focus_usually_is() {
     let mut failures = Vec::new();
     for place in [Place::Canvas, Place::LayersRow, Place::FocusedWidget, Place::OpacityField] {
@@ -571,6 +573,7 @@ fn names(h: &Harness<'_, PhotocraftApp>) -> Vec<String> {
 /// kind, from the canvas or the Layers panel, in one undo step; it used to say Clear needs a
 /// pixel layer on an adjustment layer.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn delete_without_a_selection_deletes_the_selected_layer() {
     for place in [Place::Canvas, Place::LayersRow, Place::FocusedWidget] {
         for key in ["Delete", "Backspace"] {

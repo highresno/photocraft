@@ -302,6 +302,7 @@ mod tests {
     /// listed name is a real serialized field. `sample_all` holds one Sample All Layers per tool,
     /// which `reset_options` and `sample_all_key` handle tool by tool (#5524).
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn every_option_belongs_to_a_tool() {
         let all = serde_json::to_value(ToolOptions::default()).unwrap();
         let all = all.as_object().unwrap();

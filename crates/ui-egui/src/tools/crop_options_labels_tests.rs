@@ -48,6 +48,7 @@ fn the_fill_label_follows_delete_cropped_pixels() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_options_bar_shows_the_fill_label_for_the_checkbox() {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1400.0, 300.0))

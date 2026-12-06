@@ -50,6 +50,7 @@ fn mode(h: &Harness<'static, PhotocraftApp>) -> String {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_pens_list_is_shape_path_and_a_greyed_pixels() {
     let mut h = harness(Tool::Pen);
     open(&mut h);
@@ -58,6 +59,7 @@ fn the_pens_list_is_shape_path_and_a_greyed_pixels() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_default_mode_is_path_and_reset_tool_sets_it_again() {
     assert_eq!(ToolOptions::default().vector_mode, "path");
     let mut h = harness(Tool::Pen);
@@ -100,6 +102,7 @@ fn the_keys_never_land_on_pixels() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_freeform_and_curvature_pens_keep_path_and_shape() {
     for tool in [Tool::FreeformPen, Tool::CurvaturePen] {
         let mut h = harness(tool);

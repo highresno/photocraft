@@ -26,6 +26,7 @@ pub(super) fn harness(tool: Tool) -> Harness<'static, PhotocraftApp> {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn add_anchor_point_bar_says_it_has_no_options() {
     let h = harness(Tool::AddAnchorPoint);
     assert!(h.query_by_label_contains("Click a segment to add an anchor point").is_none(), "the Alt hint is gone");

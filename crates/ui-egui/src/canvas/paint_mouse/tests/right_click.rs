@@ -43,6 +43,7 @@ fn a_right_press_on_a_popup_over_the_canvas_is_no_canvas_click() {
 /// The scrollbars are drawn over the canvas edges and take the pointer there: a right-click on
 /// one, still or moved, opens neither the Brush Preset picker nor a canvas menu.
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_right_click_on_a_canvas_scrollbar_opens_no_menu() {
     for tool in [Tool::Brush, Tool::Pen] {
         let mut h = harness(None);

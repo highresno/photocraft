@@ -73,6 +73,7 @@ fn clip(h: &Harness<'static, PhotocraftApp>) -> bool {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_menu_lists_the_six_entries_in_order_with_a_separator() {
     let mut h = panel(true);
     open_menu(&mut h);
@@ -84,6 +85,7 @@ fn the_menu_lists_the_six_entries_in_order_with_a_separator() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_current_size_and_clip_choice_are_the_ones_checked() {
     let mut h = panel(true);
     h.state_mut().ui.layers_panel_options.thumbnail_size = LayerThumbnailSize::Large;
@@ -168,6 +170,7 @@ fn picking_the_checked_size_restores_a_missing_saved_entry() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn each_clip_pick_sets_the_preference() {
     let mut h = panel(true);
     h.state_mut().run("prefs.set", json!({"path": "interface.clipThumbnailsToLayerBounds", "value": false})).unwrap();

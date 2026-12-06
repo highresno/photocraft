@@ -1072,6 +1072,7 @@ mod screen_integration_tests {
     use crate::screen_picker::{Capture, Pending};
     use egui_kittest::{Harness, kittest::Queryable};
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn text_swatch_opens_full_dialog_and_screen_pick_waits_for_ok() {
         let mut session = photocraft_engine::Session::new();
         session.execute("file.new", json!({"width":160,"height":120})).unwrap();

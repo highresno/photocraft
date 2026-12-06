@@ -35,6 +35,7 @@ fn answer_prompt(kind: Kind, tool: Tool, button: &str) -> (PhotocraftApp, usize)
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn ok_from_a_painting_tool_adds_one_rasterize_layer_state() {
     for tool in [Tool::PatternStamp, Tool::Brush, Tool::HistoryBrush] {
         let (app, before) = answer_prompt(Kind::Type, tool, "OK");
@@ -53,6 +54,7 @@ fn ok_from_a_painting_tool_adds_one_rasterize_layer_state() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn cancel_adds_no_state() {
     for tool in [Tool::PatternStamp, Tool::Brush, Tool::HistoryBrush] {
         let (app, before) = answer_prompt(Kind::Type, tool, "Cancel");
@@ -79,6 +81,7 @@ fn layer_rasterize_type_keeps_its_step_name() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_other_prompts_keep_their_step_names() {
     for kind in [Kind::Shape, Kind::SmartObject, Kind::Fill] {
         let mut direct = app_with(kind);
@@ -92,6 +95,7 @@ fn the_other_prompts_keep_their_step_names() {
 
 /// The filter prompt's Rasterize (#4303) is not measured: its step keeps "Rasterize Type".
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_filter_prompt_keeps_rasterize_type() {
     let mut app = app_with(Kind::Type);
     let before = past(&app);

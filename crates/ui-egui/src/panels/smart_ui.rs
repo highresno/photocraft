@@ -682,6 +682,7 @@ mod layer_thumbnail_scaling_tests {
     use egui_kittest::{Harness, kittest::Queryable};
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn sub_rows_stay_compact_while_the_smart_filter_mask_follows_thumbnail_setting() {
         for setting in [LayerThumbnailSize::None, LayerThumbnailSize::Small, LayerThumbnailSize::Medium, LayerThumbnailSize::Large] {
             let mut session = photocraft_engine::Session::new();
@@ -852,6 +853,7 @@ mod tests {
 
     /// #4584: a shape layer's thumbnail shows a path with four anchor points in its corner.
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn shape_badge_paints_a_path_with_an_anchor_on_each_corner() {
         let [pixel, shape, smart] = layers();
         let thumb = Rect::from_min_size(pos2(20.0, 20.0), vec2(34.0, 34.0));

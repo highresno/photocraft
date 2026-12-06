@@ -1463,6 +1463,7 @@ mod preference_resize_tests {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn preferences_contents_follow_the_dialog_when_it_is_resized() {
         // #7420: the dialog resized but its contents kept a size from the window, leaving the
         // buttons part-way up a dialog that opened, or was dragged, larger than them.

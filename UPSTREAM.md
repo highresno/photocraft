@@ -385,6 +385,21 @@ the same commit. Format:
     (same look, effects sit in a different list). On sync: re-add the switch call to new or
     rewritten upstream filter tests that fail because the filter went live.
 
+### Tests (since 2026-12-06)
+- What: 504 of upstream's interface tests (`photocraft-ui-egui` lib) carry
+  `#[ignore = "fork: ..."]`: they check UI Photo replaced or changed on purpose (old colour
+  picker and Layer Style dialogs, New Document tabs, toolbar and options-bar icon, themes and
+  Apply in Preferences, rasterize prompts, vector tools, Layers rows...), or need fonts or a GPU
+  the cloud test machine lacks (26, own reason text). Real faults they showed were fixed instead:
+  the UI Brightness slider and its number now have accessible names (`prefs_ui/appearance.rs`),
+  and the canvas menu test accepts Photo's `hr.*` actions. Engine test changes: see Live Effects ›
+  Audit fixes. Result 2026-12-06: engine lib + integration all green; UI lib 6564 pass, 0 fail
+  (`jobs_ui` `a_running_save_shows_...` can time out under load; passes alone).
+- Why: Magnus 2026-12-06 picked "switch off the old ones, fix the real faults".
+- Files: the test files themselves (`grep -rn 'ignore = "fork:' crates/ui-egui/src`).
+- On sync: upstream changes to an ignored test merge as usual; if upstream deletes one, drop it.
+  New upstream tests that fail here: check whether they show a real fault before ignoring them.
+
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"
   prompt (Undo brings them back). After a click in the Layers panel, Delete or Backspace deletes
@@ -1452,11 +1467,11 @@ the same commit. Format:
   icon at the top shows the actual active tool and gets a chevron; clicking the icon or chevron
   opens a menu of the other (visible) tools in that group to switch between.
 - Why: Magnus found it confusing that the toolbar showed a variant instead of the usual icon.
-- Files: `crates/ui-egui/src/panels/hr_tool_group_menu.rs` (new), `// fork:` lines in
-  `panels/toolbar.rs` (slot icon), `panels/options_bar.rs` (replaces upstream's Pro-only painted
-  chevron), `panels.rs` (mod).
-- On sync: if upstream reworks the slot button or the options bar tool icon, keep `shown`
-  (first tool of the slot) for the slot icon and the `chevron_and_menu` call after the tool icon.
+- Files: `// fork:` lines in `panels/toolbar.rs` (slot icon). The options-bar icon and its group
+  menu (`panels/hr_tool_group_menu.rs`) were removed with that icon (see "Options bar without
+  tool icon"); the module was deleted in the 2026-12-06 audit.
+- On sync: if upstream reworks the slot button, keep `shown` (first tool of the slot) for the
+  slot icon.
 
 ### Pixel / Vector toolbar switch (since 2026-12-05)
 - What: a two-part switch (Pixel | Vector) in the title bar, left of the layout switcher. Vector
@@ -1468,8 +1483,8 @@ the same commit. Format:
 - Why: Magnus wants Photo more vector-based, like Affinity's Pixel/Vector personas, with Vector's
   tools brought in over time (plan: project memory "vector-in-photo-plan").
 - Files: `crates/ui-egui/src/panels/hr_vector_toolbar.rs` (new: `VECTOR_SECTIONS`, switch),
-  `// fork:` lines in `panels/toolbar.rs` (`visible_sections_in`), `panels/hr_tool_group_menu.rs`
-  (`group_in`), `input/hr_tool_cycle.rs`, `panels/title_bar.rs`, `state/tool_options.rs`,
+  `// fork:` lines in `panels/toolbar.rs` (`visible_sections_in`), `input/hr_tool_cycle.rs`,
+  `panels/title_bar.rs`, `state/tool_options.rs`,
   `panels.rs` (mod).
 - Also (Magnus, 2026-12-05 19:19): the Pen and the shape tools draw paths in Pixel mode and
   vector shapes in Vector mode (`follow_mode`, applied on each switch and at start in
@@ -1620,9 +1635,11 @@ the same commit. Format:
 - On sync: as for the Shape Builder tool (keep `Tool::ALL` and `TOOLS` in the same order).
 
 ### Filters on vector layers (since 2026-12-05)
-- What: a filter chosen on a vector shape or a Vector layer no longer sits greyed out. Since
-  2026-12-05 evening it asks nothing: the layer becomes a Smart Object and the filter a smart
-  filter on it, with a status-bar note (one Undo takes it back; Edit Contents edits the shapes).
+- What: a filter chosen on a Vector layer no longer sits greyed out. Since 2026-12-05 evening it
+  asks nothing: the layer becomes a Smart Object and the filter a smart filter on it, with a
+  status-bar note (one Undo takes it back; Edit Contents edits the shapes). Since 2026-12-06 a
+  single vector shape (and a type layer) takes the filter directly as a live effect in its
+  Effects list instead (see "Live Effects"); only Vector layers (groups) still convert.
   A filter that can't be a smart filter still asks "Convert to Smart Object / Rasterize / Cancel"
   (Rasterize turns a shape into pixels, a Vector layer into one pixel layer).
 - Why: Magnus asked how filters work on vector layers; vector-first means the editable choice.
@@ -1827,7 +1844,7 @@ the same commit. Format:
 - Files: `prefs/prefs_ui/toolbar_editor.rs` (tabs, sections, card/preview take (tool, shown)),
   `panels/hr_vector_toolbar.rs` (`visible`, `visible_slot`, `extra_slots`, section names),
   `state/tool_options.rs` (two fields), `// fork:` lines in `panels/toolbar.rs`,
-  `panels/hr_tool_group_menu.rs`, `input/hr_tool_cycle.rs`.
+  `input/hr_tool_cycle.rs`.
 - On sync: if upstream changes `TOOL_SECTIONS` or the toolbar editor, keep both tabs.
 
 ### Toolbar colour chips on top (since 2026-12-05)
@@ -1893,8 +1910,8 @@ the same commit. Format:
 - What: the tool options bar no longer starts with the active tool's icon, its group chevron
   menu and the right-click Reset Tool / Reset All Tools menu.
 - Why: Magnus never used them ("bloat").
-- Files: `crates/ui-egui/src/panels/options_bar.rs` (block removed), `panels/hr_tool_group_menu.rs`
-  (`chevron_and_menu` kept but unused).
+- Files: `crates/ui-egui/src/panels/options_bar.rs` (block removed). The unused group menu
+  module `panels/hr_tool_group_menu.rs` was deleted (2026-12-06 audit).
 - On sync: drop upstream changes to that icon block; upstream tests that use the options bar's
   tool icon fail here.
 

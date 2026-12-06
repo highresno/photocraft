@@ -338,6 +338,7 @@ fn export_as(bytes: &[u8], name: &str) -> Vec<u8> {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn templates_open_as_new_untitled_documents() {
     let (mut app, written) = app_with(Vec::new());
     let ctx = egui::Context::default();

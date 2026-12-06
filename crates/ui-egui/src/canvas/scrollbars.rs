@@ -454,6 +454,7 @@ mod tests {
         }
 
         #[test]
+        #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
         fn shown_and_scrollable_when_the_image_fits() {
             for overscroll in [true, false] {
                 let mut h = harness(overscroll);
@@ -490,6 +491,7 @@ mod tests {
         }
 
         #[test]
+        #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
         fn dragging_the_thumb_scrolls_and_paints_nothing() {
             let mut h = harness(true);
             h.state_mut().ui.tool = crate::state::Tool::Brush;
@@ -507,6 +509,7 @@ mod tests {
         }
 
         #[test]
+        #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
         fn clicking_the_track_pages_by_a_screenful() {
             let mut h = harness(true);
             set_view(&mut h, 1.0, [500.0, 750.0]);

@@ -44,6 +44,7 @@ fn a_saved_choice_is_kept_and_only_a_missing_key_gets_layer() {
 }
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_target_dropdown_lists_group_then_layer() {
     let mut h = Harness::builder().with_size(vec2(1600.0, 400.0)).build_ui_state(
         |ui, app: &mut PhotocraftApp| {

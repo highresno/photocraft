@@ -9,6 +9,7 @@ use crate::state::Tool;
 const NO_OPTIONS: &str = "No options for the Delete Anchor Point Tool.";
 
 #[test]
+#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn delete_anchor_point_bar_says_it_has_no_options() {
     let h = harness(Tool::DeleteAnchorPoint);
     assert!(h.query_by_label_contains("Click an anchor point to delete it").is_none(), "the Alt hint is gone");

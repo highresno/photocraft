@@ -348,6 +348,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn tip_thumbnails_follow_shape_angle_and_roundness() {
         let n = 32;
         let at = |a: &[f32], x: u32, y: u32| a[(y * n + x) as usize];
