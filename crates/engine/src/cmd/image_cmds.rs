@@ -377,6 +377,9 @@ fn resample_doc_with_styles(doc: &mut Document, cmd: &str, nw: u32, nh: u32, fil
     for_each_layer(&mut doc.layers, &mut |l| {
         if scale_styles {
             scale_effects(&mut l.effects, k);
+            // fork: the effects in a filter stack too; the stack re-renders from the resampled
+            // pixels (UPSTREAM.md › Live Effects).
+            crate::fx_layer_cmds::scale_stage_effects(l, k);
         }
         // Canvas resampling scales the whole appearance, including shape strokes (#8341).
         // Dash lengths and offsets are already expressed in multiples of this width.

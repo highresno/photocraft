@@ -72,7 +72,12 @@ fn has_linked_smart(s: &Session) -> Enabled {
 
 fn has_effects(s: &Session) -> Enabled {
     let l = active_layer(s)?;
-    if l.effects.items.iter().any(Effect::enabled) { Ok(()) } else { Err("the layer has no layer effects".into()) }
+    // fork: effects in the layer's filter stack count too (UPSTREAM.md › Live Effects).
+    if l.effects.items.iter().any(Effect::enabled) || !crate::fx_layer_cmds::stage_effects(l).is_empty() {
+        Ok(())
+    } else {
+        Err("the layer has no layer effects".into())
+    }
 }
 
 fn has_content_options(s: &Session) -> Enabled {
@@ -741,6 +746,10 @@ fn scale_effects(s: &mut Session, p: &Value) -> Result<Value> {
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
         crate::image_cmds::scale_effects(&mut l.effects, k);
         l.effects.psd_raw = None;
+        // fork: and the effects in its filter stack (UPSTREAM.md › Live Effects).
+        if crate::fx_layer_cmds::scale_stage_effects(l, k) {
+            crate::smart_cmds::refresh(doc, id)?;
+        }
         Ok(())
     })?;
     Ok(Value::Null)
@@ -841,9 +850,22 @@ fn create_layer(s: &mut Session, p: &Value) -> Result<Value> {
         let canvas = doc.bounds();
         let fmt = doc.pixel_format();
         let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?.clone();
-        let effects: Vec<Effect> = l.effects.items.iter().filter(|e| e.enabled()).cloned().collect();
-        if effects.is_empty() || !l.effects.enabled {
+        let mut effects: Vec<Effect> = if l.effects.enabled { l.effects.items.iter().filter(|e| e.enabled()).cloned().collect() } else { Vec::new() };
+        // fork: the effects in the layer's filter stack become layers too, and leave the stack
+        // (UPSTREAM.md › Live Effects).
+        let staged = crate::fx_layer_cmds::stage_effects(&l);
+        effects.extend(staged.iter().cloned());
+        if effects.is_empty() {
             return Err(other("the layer has no layer effects"));
+        }
+        // The layer as it is without the stack's effects: what each effect is drawn around.
+        let mut l = l;
+        let had_stages = !staged.is_empty();
+        if had_stages {
+            crate::fx_layer_cmds::remove_style_stages(&mut l);
+            if matches!(l.content, LayerContent::Smart(_)) {
+                crate::smart_cmds::refresh_layer(doc, &mut l)?;
+            }
         }
         let area = l.source_surface().map_or(canvas, |s| s.content_bounds().union(&canvas)).inflate(256);
         let light = doc.global_light;
@@ -870,6 +892,9 @@ fn create_layer(s: &mut Session, p: &Value) -> Result<Value> {
             };
             alone.effects.items = vec![e1];
             alone.effects.psd_raw = None;
+            // fork: the live filters stay on the source layer (UPSTREAM.md › Live Effects).
+            alone.effects.live = None;
+            alone.effects.stage_masks.clear();
             let mut tmp = Document::new("fx", doc.size, doc.mode, doc.depth);
             tmp.global_light = light;
             tmp.patterns = doc.patterns.clone();
@@ -898,11 +923,20 @@ fn create_layer(s: &mut Session, p: &Value) -> Result<Value> {
         let src = &mut sib[at];
         src.effects.items.clear();
         src.effects.psd_raw = None;
+        // fork: the stack's effects left too (UPSTREAM.md › Live Effects).
+        if had_stages {
+            *src = l;
+            src.effects.items.clear();
+            src.effects.psd_raw = None;
+        }
         for (k, nl) in above.into_iter().enumerate() {
             sib.insert(at + 1 + k, nl);
         }
         for nl in below.into_iter().rev() {
             sib.insert(at, nl);
+        }
+        if had_stages && !matches!(doc.layer(id).map(|l| &l.content), Some(LayerContent::Smart(_))) {
+            let _ = crate::smart_cmds::refresh(doc, id);
         }
         *active = Some(id);
         Ok(n)

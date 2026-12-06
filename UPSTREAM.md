@@ -280,6 +280,12 @@ the same commit. Format:
     dialog took the request, so nothing opened.
   - The live render memo holds up to 1024 layers (`LIVE_MEMO_ENTRIES`, was 32), so a file with
     many effect layers no longer re-renders them all after each edit.
+  - Hide/Show All Effects, the Effects eye, Scale Effects, Create Layer and Image Size › Scale
+    Styles see effects in the filter stack too (`fx_layer_cmds::{has_any_effects, stage_effects,
+    scale_stage_effects, remove_style_stages}`; `fx_visibility_cmds.rs`, `extra_cmds.rs`
+    `set_all_effects`, `layer_menu_cmds.rs`, `image_cmds.rs`). On a smart object the Effects eye
+    and Hide All switch its stack (`filters_enabled`). On sync: keep these calls if upstream
+    rewrites those commands.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

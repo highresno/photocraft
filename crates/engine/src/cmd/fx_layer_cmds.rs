@@ -936,6 +936,46 @@ pub(crate) fn stage_mask_surface(l: &mut Layer) -> Option<&mut Surface> {
     l.effects.stage_masks.iter_mut().find(|(m, _)| *m == id).map(|(_, m)| &mut m.surface)
 }
 
+/// fork: the layer effects shown from `l`'s filter stack (visible stages, effect on), in order.
+pub fn stage_effects(l: &Layer) -> Vec<photocraft_doc::Effect> {
+    let Some(sm) = l.filter_stack() else { return Vec::new() };
+    if !sm.filters_enabled {
+        return Vec::new();
+    }
+    sm.smart_filters.iter().filter(|f| f.visible).filter_map(stage_effect).filter(photocraft_doc::Effect::enabled).collect()
+}
+
+/// fork: whether `l` has layer effects anywhere: its own list or its filter stack (Hide All
+/// Effects, Scale Effects and Create Layer see both).
+pub fn has_any_effects(l: &Layer) -> bool {
+    !l.effects.items.is_empty() || l.filter_stack().is_some_and(|sm| sm.smart_filters.iter().any(|f| f.command == STYLE_STAGE))
+}
+
+/// fork: take the layer effects out of `l`'s filter stack (their masks go with them).
+pub(crate) fn remove_style_stages(l: &mut Layer) {
+    let Some(sm) = l.filter_stack_mut() else { return };
+    let gone: Vec<u64> = sm.smart_filters.iter().filter(|f| f.command == STYLE_STAGE).filter_map(stage_id).collect();
+    sm.smart_filters.retain(|f| f.command != STYLE_STAGE);
+    l.effects.stage_masks.retain(|(id, _)| !gone.contains(id));
+}
+
+/// fork: scale the layer effects in `l`'s filter stack by `k`, as Scale Effects and Image Size
+/// scale the layer's own list. True when there was one (the stack then needs a re-render).
+pub(crate) fn scale_stage_effects(l: &mut Layer, k: f32) -> bool {
+    let Some(sm) = l.filter_stack_mut() else { return false };
+    let mut any = false;
+    for f in sm.smart_filters.iter_mut() {
+        let Some(fx) = stage_effect(f) else { continue };
+        let mut one = photocraft_doc::Effects { items: vec![fx], ..Default::default() };
+        crate::image_cmds::scale_effects(&mut one, k);
+        if let (Some(fx), Some(o)) = (one.items.pop(), f.params.as_object_mut()) {
+            o.insert("fx".into(), serde_json::to_value(&fx).unwrap_or(Value::Null));
+            any = true;
+        }
+    }
+    any
+}
+
 /// Free order from the start: move the effects of every pixel, type and shape layer of `doc` (an
 /// opened file, a pasted style) into its live stack, and render it.
 pub fn adopt_styles(doc: &mut Document) {

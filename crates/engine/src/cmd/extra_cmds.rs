@@ -517,17 +517,20 @@ fn toggle_mask(s: &mut Session, p: &Value, key: &str) -> Result<Value> {
 
 fn set_all_effects(s: &mut Session, enabled: bool) -> Result<Value> {
     s.edit(if enabled { "Show All Effects" } else { "Hide All Effects" }, |doc, _| {
-        fn rec(ls: &mut [Layer], on: bool) {
-            for l in ls {
-                if !l.effects.items.is_empty() {
-                    l.effects.enabled = on;
-                }
-                if let Some(ch) = l.children_mut() {
-                    rec(ch, on);
-                }
+        // fork: effects in a layer's filter stack count too; a smart object's stack is switched
+        // with them (UPSTREAM.md › Live Effects).
+        let ids: Vec<LayerId> = doc.walk().into_iter().filter(|(_, _, l)| crate::fx_layer_cmds::has_any_effects(l)).map(|(_, _, l)| l.id).collect();
+        for id in ids {
+            let Some(l) = doc.layer_mut(id) else { continue };
+            l.effects.enabled = enabled;
+            if let LayerContent::Smart(sm) = &mut l.content
+                && sm.smart_filters.iter().any(|f| f.command == crate::fx_layer_cmds::STYLE_STAGE)
+                && sm.filters_enabled != enabled
+            {
+                sm.filters_enabled = enabled;
+                crate::smart_cmds::refresh(doc, id)?;
             }
         }
-        rec(&mut doc.layers, enabled);
         Ok(())
     })?;
     Ok(Value::Null)
