@@ -49,7 +49,11 @@ pub const TABLE: &[(&str, Class)] = &[
     ("tablet", Class::Standalone),
     // fork: local AI segmentation models (ONNX Runtime; stubs on wasm).
     ("ml", Class::Standalone),
+    // fork: vector geometry, path operations and Image Trace from Vector (crates/hr-*).
+    ("vectorcraft-geom", Class::Layer(0)),
     ("doc", Class::Layer(1)),
+    ("vectorcraft-pathops", Class::Layer(1)),
+    ("vectorcraft-trace", Class::Layer(1)),
     ("ops", Class::Layer(2)),
     ("paint", Class::Layer(2)),
     ("algo", Class::Layer(2)),
@@ -74,6 +78,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("web", Class::Exempt),
     ("web-boot", Class::Exempt),
     ("xtask", Class::Exempt),
+    ("hr", Class::Exempt), // fork: the update launcher (apps/photocraft-hr)
 ];
 
 /// Explicit orderings *within* a layer (earlier may be used by later).

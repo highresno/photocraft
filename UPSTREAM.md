@@ -1476,6 +1476,9 @@ the same commit. Format:
   shapes, the same as in Vector.
 - On sync: nothing upstream touches these. To refresh, copy the two folders from Vector again
   (keep the fork Cargo.toml files).
+- Layer check (2026-12-06 audit): `cargo xtask layers` knows `vectorcraft-geom` (L0),
+  `vectorcraft-pathops` and `vectorcraft-trace` (L1) and the `photocraft-hr` launcher (exempt)
+  (`xtask/src/layers.rs`, `// fork:` rows). On sync: keep those rows in `TABLE`.
 
 ### Merge Shapes panel (since 2026-12-05)
 - What: `vector.pathfinder {op}` (engine, `cmd/hr_pathfinder_cmds.rs`): Unite, Minus Front,
