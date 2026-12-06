@@ -63,6 +63,18 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Community bug fixes from upstream pull requests (since 2026-12-06)
+- What: bug fixes from community pull requests on storytold/photocraft that were not merged
+  upstream (open or closed), ported as-is, one commit each (list below).
+- Why: Magnus asked to take in real bug fixes others already found, so we do not hit them later.
+- Files: as each pull request (code plus its tests); no `// fork:` lines, the code is upstream-style.
+- On sync: if upstream merges the same PR or fixes the same bug its own way, take upstream's
+  version and drop ours. Upstream has since split `crates/engine` into `engine-core` etc., so
+  expect these to conflict by path, not by meaning.
+- Ported:
+  - #9060 (David Huu Pham): CMYK values typed in the Color panel stay as typed. Upstream title: "fix(engine): protect both target colour pairs from CMYK eviction".
+<!-- community-fixes-end -->
+
 ### Finder Layers panel (since 2026-12-05)
 - What: the Layers panel opens with a Finder: a "Find a layer" search field (Esc or the x clears
   it), type chips All / PIX / VEC / TXT / ADJ / SMO / FIL in their kinds' colours, and a line with
@@ -1922,6 +1934,12 @@ the same commit. Format:
   and fill layers now see a new layer instead; adapt them if upstream changes the prompt.
 
 Newest first.
+
+### 2026-12-06: community bug fixes (cherry-pick)
+
+- Went through the ~6,200 unmerged pull requests on storytold/photocraft; ported the bug fixes that
+  apply to our code and that upstream `main` does not have. See "Community bug fixes" under
+  Local changes for the list.
 
 ### 2026-12-04: base v0.23.1
 
