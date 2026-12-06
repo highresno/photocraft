@@ -1000,7 +1000,9 @@ fn handle_escape_and_view_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     // fork: ⇧M is the Shape Builder, as in Illustrator and Vector, on the objects already selected
     // (Photoshop's ⇧M marquee cycling gives way; M still picks the marquees) (UPSTREAM.md › Shape
     // Builder tool).
-    if crate::tool_shortcuts::uses_default(app, Tool::ShapeBuilder) && ctx.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::M)) {
+    // With a marquee tool active, ⇧M still cycles the marquees, as in Photoshop (2026-12-06 audit).
+    let marquee = matches!(app.active_tool(), Tool::RectMarquee | Tool::EllipseMarquee | Tool::SingleRowMarquee | Tool::SingleColumnMarquee);
+    if !marquee && crate::tool_shortcuts::uses_default(app, Tool::ShapeBuilder) && ctx.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::M)) {
         crate::panels::hr_vector_toolbar::set_mode(app, true);
         crate::tool_memory::select(app, Tool::ShapeBuilder);
         app.ui.remember_group_tool(Tool::ShapeBuilder);

@@ -1505,7 +1505,8 @@ the same commit. Format:
   (`assets/icons/shape-builder.svg`, Hugeicons `union-circle`, `icon_optical.rs`).
 - Shift+M (Magnus, 2026-12-05) picks the Shape Builder, as in Illustrator, switching to the
   Vector toolbar and keeping the selected objects (`// fork:` block before `select_tool_by_key` in
-  `input/shortcuts.rs`). Photoshop's Shift+M marquee cycling gives way; M still picks the marquees.
+  `input/shortcuts.rs`). Photoshop's Shift+M marquee cycling gives way, except while a marquee tool is active
+  (then Shift+M cycles the marquees, 2026-12-06 audit); M still picks the marquees.
   Not when the Shape Builder has its own shortcut in Edit › Keyboard Shortcuts.
 - On sync: if upstream adds tools, keep `Tool::ALL` and `shell_commands::TOOLS` in the same order.
 
