@@ -1156,6 +1156,9 @@ mod fx_drag_tests;
 mod unsupported_marker_tests;
 
 #[cfg(test)]
+mod hr_vector_image_marker_tests; // fork: UPSTREAM.md › Vector export
+
+#[cfg(test)]
 mod lock_tests {
     use super::*;
     use crate::canvas::{ToolEvent, tool_event};

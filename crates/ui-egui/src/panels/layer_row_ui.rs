@@ -73,6 +73,8 @@ pub enum Indicator {
     SmartFilters,
     Link,
     Blend,
+    /// fork: a vector shape or Vector layer that Export Vector will write as an image.
+    VectorAsImage,
 }
 
 /// Where one row's name and indicators went this frame (screen points).
@@ -171,6 +173,14 @@ pub fn truncated(painter: &Painter, text: &str, font: FontId, color: egui::Color
     Some(layout(text, true))
 }
 
+/// fork: why vector shape or Vector layer `l` would be an image in Export Vector, if it would.
+fn vector_as_image(l: &Layer) -> Option<&'static str> {
+    if !(matches!(l.content, photocraft_doc::LayerContent::Shape(_)) || photocraft_engine::hr_vector_layer::is_vector_layer(l)) {
+        return None;
+    }
+    photocraft_io::hr_vector_export::image_reason(l)
+}
+
 /// Paint `l`'s right-hand indicators in `row` and handle the effects triangle. Returns the
 /// name's right limit, the indicator rects, and whether the triangle was clicked this frame (so
 /// the row doesn't also treat the click as a selection).
@@ -195,6 +205,12 @@ pub fn indicators(
     let unsupported = unsupported_key(l);
     if unsupported.is_some() {
         items.push((Indicator::Unsupported, ICON_W));
+    }
+    // fork: a vector that SVG/Illustrator export would write as an image says so (UPSTREAM.md ›
+    // Vector export).
+    let as_image = vector_as_image(l);
+    if as_image.is_some() {
+        items.push((Indicator::VectorAsImage, ICON_W));
     }
     // fork: the Effects rings sit at the row's far right, past the lock (Magnus 2026-12-06).
     if has_smart {
@@ -225,6 +241,14 @@ pub fn indicators(
                 let key = unsupported.unwrap_or_default();
                 let tip = crate::i18n::fmt(tl!("Not rendered: this adjustment ({key}) is kept as imported."), &[("key", key)]);
                 ui.interact(r, ui.scope_id().with(("row-unsupported", l.id.0)), Sense::hover()).on_hover_text(tip);
+            }
+            Indicator::VectorAsImage => {
+                icons::paint(ui, Rect::from_center_size(r.center(), vec2(ICON_W, ICON_W)), "image", 12.0, t.text_faint);
+                let why = tl!(as_image.unwrap_or_default());
+                let tip = crate::i18n::fmt(tl!("Exported as an image in SVG and Illustrator files: {why}"), &[("why", &why)]);
+                let resp = ui.interact(r, ui.scope_id().with(("row-vector-as-image", l.id.0)), Sense::hover());
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, tip.clone()));
+                resp.on_hover_text(tip);
             }
             Indicator::Lock => paint_lock(ui, painter, r, l),
             Indicator::Link => icons::paint(ui, Rect::from_center_size(r.center(), vec2(ICON_W, ICON_W)), "link-2", 12.0, t.text_faint),

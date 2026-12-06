@@ -1776,6 +1776,9 @@ the same commit. Format:
   RGB and Grayscale documents. Saving a copy with a .svg or .ai name writes the defaults.
   A layer with anything in its Effects list (filters or effects) goes in as an image too, with
   its effects (2026-12-06; before, the effects were silently left out).
+  The Layers panel marks a vector shape or Vector layer that this export would write as an image
+  with a small picture icon; hovering it gives the reason (`panels/layer_row_ui.rs`
+  `Indicator::VectorAsImage`, from `hr_vector_export::image_reason`; Magnus 2026-12-06).
 - Why: Magnus wants SVG/Illustrator export that keeps vectors as vectors, loses nothing, and
   shows before export what stays vector and what is rasterized.
 - Files: `crates/io/src/hr_vector_export.rs` (new: `rows`, `preview`, `export_svg_with`,
