@@ -1062,7 +1062,9 @@ the same commit. Format:
   came with v0.23), lightened, with a **UI Brightness** slider (1 to 10, default 5) in Preferences ›
   Interface › Appearance that moves every surface and text colour together between a darker
   grey (step 1, panels #232326) and a mid-dark grey (step 10, panels #36363A); upstream's
-  near-black is darker than step 1. No light
+  near-black is darker than step 1. Since 2026-12-06 step 5 is unchanged but every other step
+  moves twice as far from it (step 1 panels about #1B1B1D, step 10 about #414145), clamped off
+  pure black and white; Magnus wanted a much bigger range. No light
   mode, no other dark themes, no theme toggle in the title bar, no Window › Theme menu, no theme
   rows in Preferences › Interface, Darken/Lighten Interface do nothing. Saved theme prefs are
   ignored. Selected states are made visible: the active dock panel tab is bright, underlined in

@@ -217,8 +217,8 @@ pub struct Tokens {
     pub scrim: Color32,
 }
 
-// fork: the Studio theme at UI Brightness `level` (1 to 10): step 1 is the darker grey, step 10 the
-// mid-dark grey, and every surface, border and text colour moves between the two together so
+// fork: the Studio theme at UI Brightness `level` (1 to 10): step 5 sits between the darker and the
+// mid-dark grey, each step moves twice as far as a plain blend would, and every surface, border and text colour moves between the two together so
 // contrast holds (UPSTREAM.md › One dark theme).
 static STUDIO_LEVEL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(STUDIO_DEFAULT_LEVEL);
 
@@ -257,9 +257,12 @@ fn studio_tokens(kind: ThemeKind, level: u32) -> Tokens {
         histogram_bg: Color32::from_rgb(22, 22, 24),
         ..light
     };
-    let f = (level.clamp(1, 10) - 1) as f32 / 9.0;
+    // fork: step 5 stays where it was (f = 4/9); every other step moves twice as far from it, so
+    // 1 extrapolates past the darker grey and 10 past the old lightest. Clamped off pure black/white.
+    let d = STUDIO_DEFAULT_LEVEL as f32;
+    let f = ((d - 1.0) + 2.0 * (level.clamp(1, 10) as f32 - d)) / 9.0;
     let mix = |a: Color32, b: Color32| {
-        let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * f).round().clamp(0.0, 255.0) as u8;
+        let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * f).round().clamp(10.0, 248.0) as u8;
         Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
     };
     Tokens {
