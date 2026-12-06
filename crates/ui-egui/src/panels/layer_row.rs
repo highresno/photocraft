@@ -814,6 +814,7 @@ fn row_context_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, rc: &RowCtx<'_>,
     if resp.secondary_clicked() {
         let pos = resp.interact_pointer_pos();
         let on_mask = pos.and_then(|p| masks.hit(p)) == Some(crate::mask_thumbs_ui::MaskKind::Pixel);
+        let on_vmask = pos.and_then(|p| masks.hit(p)) == Some(crate::mask_thumbs_ui::MaskKind::Vector); // fork: vector mask menu
         // A pixel layer's thumbnail; not the Background's, which has no transparency to load.
         // Type, shape, smart object, fill, adjustment and group thumbnails keep the layer menu
         // with their own items (Rasterize, Edit Contents…).
@@ -822,6 +823,7 @@ fn row_context_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, rc: &RowCtx<'_>,
         ctx.data_mut(|d| {
             d.insert_temp(on_mask_id, on_mask);
             d.insert_temp(on_thumb_id, on_thumb);
+            d.insert_temp(on_mask_id.with("vector"), on_vmask); // fork: vector mask menu
         });
     }
     if !eye_resp.secondary_clicked() && !eye_resp.context_menu_opened() {
@@ -829,6 +831,11 @@ fn row_context_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, rc: &RowCtx<'_>,
             crate::widgets::style_spectrum_popup_menu(ui);
             if ui.ctx().data(|d| d.get_temp::<bool>(on_mask_id)).unwrap_or(false) {
                 crate::layer_menu_ui::show_mask(app, ui, l, actions);
+                return;
+            }
+            // fork: the vector-mask thumbnail gets its own mask menu (UPSTREAM.md › Vector mask menu).
+            if ui.ctx().data(|d| d.get_temp::<bool>(on_mask_id.with("vector"))).unwrap_or(false) {
+                crate::layer_menu_ui::show_vector_mask(app, ui, l, actions);
                 return;
             }
             if ui.ctx().data(|d| d.get_temp::<bool>(on_thumb_id)).unwrap_or(false) {

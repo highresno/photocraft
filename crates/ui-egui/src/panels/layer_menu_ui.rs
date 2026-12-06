@@ -209,6 +209,34 @@ pub fn show_mask(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, actio
     });
 }
 
+/// fork: the menu of `l`'s vector-mask thumbnail, shaped like the layer-mask menu (UPSTREAM.md ›
+/// Vector mask menu). Select and Mask… and Mask Options… refine pixels, so they are left out.
+pub fn show_vector_mask(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, actions: &mut Vec<(String, Value)>) {
+    let Some(vm) = &l.vector_mask else { return };
+    let id = l.id.0;
+    crate::widgets::menu_scroll(ui, |ui| {
+        ui.set_min_width(220.0);
+        let toggle = if vm.enabled { tl!("Disable Vector Mask") } else { tl!("Enable Vector Mask") };
+        items(app, ui, l, false, vec![Some((toggle, "layer.vectorMask.enabled")), Some((tl!("Delete Vector Mask"), "layer.vectorMask.delete"))], actions);
+        if ui.button(tl!("Invert Vector Mask")).clicked() {
+            actions.push(("layer.select".into(), json!({"layer": id})));
+            actions.push(("layer.vectorMask.edit".into(), json!({"layer": id, "invert": true})));
+            ui.close();
+        }
+        items(app, ui, l, false, vec![Some((tl!("Rasterize Vector Mask"), "layer.rasterize.vectorMask"))], actions);
+        ui.separator();
+        let loads =
+            [(tl!("Add Mask to Selection"), "add"), (tl!("Subtract Mask from Selection"), "subtract"), (tl!("Intersect Mask with Selection"), "intersect")];
+        for (label, operation) in loads {
+            if ui.button(label).clicked() {
+                actions.push(("layer.select".into(), json!({"layer": id})));
+                actions.push(("select.loadSelection".into(), json!({"channel": "vectorMask", "layer": id, "operation": operation})));
+                ui.close();
+            }
+        }
+    });
+}
+
 /// Render the layer style menu of `l`'s effect rows ([`effects_entries`]); the actions select `l`
 /// first when it isn't the active layer.
 pub fn show_effects(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, actions: &mut Vec<(String, Value)>) {

@@ -2446,6 +2446,17 @@ the same commit. Format:
 - On sync: if upstream changes `refine_edge`'s output list or the workspace's OUTPUTS, keep
   `effectMask` last.
 
+### Vector mask menu (since 2026-12-06)
+- What: right-clicking a vector-mask thumbnail in the Layers panel opens a mask menu like the
+  layer mask's: Disable/Enable Vector Mask, Delete Vector Mask, Invert Vector Mask, Rasterize
+  Vector Mask, and Add/Subtract/Intersect Mask with Selection. (Select and Mask… and Mask
+  Options… refine pixels, so they are only on the layer-mask menu.) It used to open the full
+  layer menu.
+- Why: Magnus asked: vector masks should get the same kind of menu as layer masks.
+- Files: `show_vector_mask` in `crates/ui-egui/src/panels/layer_menu_ui.rs`; three `// fork:`
+  lines in `row_context_menu` in `panels/layer_row.rs`.
+- On sync: if upstream gives the vector mask its own thumbnail menu, drop ours.
+
 ### Live Lens Blur depth (since 2026-12-06)
 - What: Lens Blur stays a live effect when its depth comes from an alpha channel or the layer
   mask (it used to refuse to be live). The depth is read from the document at render time and the
