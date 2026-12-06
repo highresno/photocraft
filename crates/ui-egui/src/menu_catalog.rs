@@ -293,8 +293,8 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     // fork: the Smart Filter menu joined Effects; Clear Effects clears filters too (UPSTREAM.md › Live Effects).
     (&["Layer", "Effects"], "---", None, "---"),
     (&["Layer", "Effects"], "Turn Off Layer's Effects", None, "layer.smartFilter.disableSmartFilters"),
-    (&["Layer", "Effects"], "Delete Effects Mask", None, "layer.smartFilter.deleteFilterMask"),
-    (&["Layer", "Effects"], "Disable Effects Mask", None, "layer.smartFilter.disableFilterMask"),
+    (&["Layer", "Effects"], "Delete Shared Effects Mask", None, "layer.smartFilter.deleteFilterMask"),
+    (&["Layer", "Effects"], "Disable Shared Effects Mask", None, "layer.smartFilter.disableFilterMask"),
     (&["Layer", "Effects"], "Effect Blending Options…", None, "layer.smartFilter.blendingOptions"),
     (&["Layer"], "---", None, "---"),
     (&["Layer", "New Fill Layer"], "Solid Color…", None, "layer.newFillLayer.solidColor"),
@@ -579,7 +579,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Select"], "Save Selection…", None, "select.saveSelection"),
     (&["Filter"], "Last Filter", Some("Cmd+Alt+F"), "filter.lastFilter"),
     (&["Filter"], "---", None, "---"),
-    (&["Filter"], "Convert for Smart Filters", None, "filter.convertForSmartFilters"),
+    (&["Filter"], "Convert to Smart Object", None, "filter.convertForSmartFilters"), // fork: filters are live everywhere
     (&["Filter"], "---", None, "---"),
     (&["Filter"], "Filter Gallery…", None, "filter.filterGallery"),
     (&["Filter"], "RAW Develop Filter…", Some("Cmd+Shift+A"), "filter.cameraRaw"),

@@ -267,6 +267,10 @@ the same commit. Format:
   (`menu_catalog.rs`, `layer_row_ui.rs`, `smart_ui.rs`, `canvas_tool_menu.rs`, `layer_menu_ui.rs`,
   `comps_ui.rs`, `dialogs/layer_style*`, `smart_filter_dialog.rs`). The Effects rings sit at the row's far right, past the lock
   (`layer_row_ui.rs` `indicators`). On sync: keep these labels.
+  Since the 2026-12-06 audit: engine commands that add their own menu items or search entries say
+  Effects instead of Layer Style / Smart Filter (`menus/items.rs`, one rename for all), Filter ›
+  Convert for Smart Filters reads Convert to Smart Object, and the old shared mask's items read
+  Delete/Disable Shared Effects Mask (each effect's own mask has its right-click menu).
 - Audit fixes (same feature, Magnus 2026-12-06 "fix every hole in the report"):
   - A live or smart filter reserves its working memory like a destructive one
     (`filters.rs` `apply_filter_to_surface_in`), and a stacked effect refuses a huge area
