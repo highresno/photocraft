@@ -4,6 +4,9 @@
 use super::*;
 use crate::Session;
 
+/// The painted effect mask is process-wide UI state: these tests take turns.
+static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 const W: i32 = 600;
 const H: i32 = 420;
 
@@ -86,6 +89,9 @@ fn run(smart: bool) {
     s.execute("paint.stroke", json!({"points": [[40, 60], [300, 250], [560, 380]], "size": 70, "hardness": 0, "color": "#000000", "target": "filterMask"}))
         .unwrap();
     check(&s, id, &original, &blurred, &format!("{what}, first stroke"));
+    // Far from the stroke, in a tile it touched, the mask stays white.
+    let m = stage_mask_of(&s, id);
+    assert!(m.value(250, 10) > 0.99 && m.value(20, 250) > 0.99, "{what}: untouched pixels stay white: {} {}", m.value(250, 10), m.value(20, 250));
     // A second stroke the way the Brush tool draws it: live, then committed with its pixels.
     let p = json!({"points": [[250, 30], [260, 200], [240, 400]], "size": 90, "hardness": 0, "color": "#000000", "target": "filterMask"});
     // (A smart object has no pixels to paint live; the Brush commits its stroke directly there.)
@@ -110,6 +116,7 @@ fn run(smart: bool) {
 
 #[test]
 fn a_painted_effect_mask_mixes_every_pixel() {
+    let _turn = TURN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     run(false);
     run(true);
 }
@@ -117,6 +124,7 @@ fn a_painted_effect_mask_mixes_every_pixel() {
 /// The effect mask's right-click menu: disable, delete, invert, selection in and out.
 #[test]
 fn the_effect_mask_menu_edits_only_that_mask() {
+    let _turn = TURN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let (mut s, id, original, blurred) = setup(false);
     let sid = stage_id(&s.active().unwrap().doc.layer(id).unwrap().filter_stack().unwrap().smart_filters[0]).unwrap();
     let at = |v: &Vec<[f32; 4]>, x: i32, y: i32| v[(y * W + x) as usize];
@@ -158,4 +166,49 @@ fn the_effect_mask_menu_edits_only_that_mask() {
     assert!(near(at(&flat(&s), 500, 50), at(&blurred, 500, 50)) && near(at(&flat(&s), 50, 50), at(&blurred, 50, 50)));
     assert!(mask(&mut s, "nonsense", json!({})).is_err());
     assert!(s.execute("layer.liveEffects.stageMask", json!({"layer": id.0, "stage": 999, "action": "invert"})).is_err());
+}
+
+/// As the canvas draws it: the live preview under the stroke equals a full re-render, and the
+/// commit's redraw area covers every pixel that changed (a narrower one left stale tiles).
+#[test]
+fn the_canvas_preview_and_redraw_match_a_full_render() {
+    let _turn = TURN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    for top in [true, false] {
+        let (mut s, id, _, _) = setup(false);
+        s.execute("filter.noise.addNoise", json!({"amount": 40, "monochromatic": true, "seed": 7})).unwrap();
+        let filters = s.active().unwrap().doc.layer(id).unwrap().filter_stack().unwrap().smart_filters.clone();
+        assert_eq!(filters.len(), 2);
+        // The noise (top) or the blur (under the noise).
+        let sid = stage_id(&filters[if top { 1 } else { 0 }]).unwrap();
+        set_stage_mask_target(id, Some(sid));
+        let what = if top { "top effect" } else { "lower effect" };
+        for (n, pts) in [json!([[40, 60], [300, 250], [560, 380]]), json!([[250, 30], [260, 200], [240, 400]])].into_iter().enumerate() {
+            let before = flat(&s);
+            let p = json!({"points": pts, "size": 80, "hardness": 0, "color": "#000000", "target": "filterMask"});
+            let live = crate::brush_cmds::LiveStroke::begin(&s, &p).unwrap();
+            // The preview: its document, re-rendered from scratch, looks the same.
+            let shown = photocraft_compose::flatten(&live.doc).into_px();
+            let mut fresh = (*live.doc).clone();
+            crate::smart_cmds::purge_stack_cache();
+            refresh_live_layer(&mut fresh, id).unwrap();
+            let full = photocraft_compose::flatten(&fresh).into_px();
+            assert!(max_diff(&shown, &full) < 2.0 / 255.0, "{what} stroke {n}: preview differs from a full render by {}", max_diff(&shown, &full));
+            let mut p = p;
+            p["seed"] = json!(live.seed);
+            s.offer_live_stroke(live).unwrap();
+            s.execute("paint.stroke", p).unwrap();
+            let after = flat(&s);
+            assert!(max_diff(&after, &full) < 2.0 / 255.0, "{what} stroke {n}: commit differs from the preview");
+            let dmg = s.active().unwrap().last_damage;
+            for y in 0..H {
+                for x in 0..W {
+                    let i = (y * W + x) as usize;
+                    if max_diff(&[before[i]], &[after[i]]) > 1e-6 {
+                        assert!(dmg.is_none_or(|r| r.contains(x, y)), "{what} stroke {n}: ({x}, {y}) changed outside the redraw {dmg:?}");
+                    }
+                }
+            }
+        }
+        set_stage_mask_target(id, None);
+    }
 }

@@ -246,6 +246,14 @@ the same commit. Format:
   showed stale, tile-shaped renders), and a smart object's effect mask takes the paint too
   (`smart_cmds/filters.rs` `filter_mask_surface`). Engine test `fx_layer_cmds/hr_stage_mask_tests.rs`
   checks every pixel = mix(unfiltered, filtered, mask) after direct, live, white strokes and undo.
+- Effect masks while painting (same feature, Magnus 2026-12-06 "big pixel blocks"): the canvas
+  redraws only what a stroke's live preview showed, and that preview never re-rendered the live
+  effects, so tiles kept the old effect. Now `LiveStroke::refresh_live_effects` (brush_cmds.rs)
+  re-renders the layer's live stack under the stroke (every step for an effect mask, every 4th for
+  pixels); `strokes.rs` skips the "already shown" commit shortcut and `Session::hint_damage`
+  (session/execute.rs) keeps the full damage for live-effect layers; `render_in` caches a stage's
+  output before its mask (`unmasked` keys), so painting a mask only mixes again. Test
+  `the_canvas_preview_and_redraw_match_a_full_render`. On sync: re-check those three spots.
 - Effect mask menu (same feature, Magnus 2026-12-06 "same right-click menu as other masks"):
   right-click on an effect's mask thumbnail: Disable/Enable, Delete (white again), Invert, Add/
   Subtract/Intersect Mask with Selection, Mask from Selection (engine `layer.liveEffects.stageMask`

@@ -362,6 +362,9 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     if filters.is_empty() {
         return Ok(Some(placed()?.surface));
     }
+    // fork: `unmasked[i]` keys stage i's own output before its mask, so painting the mask only
+    // mixes again (UPSTREAM.md › Live Effects).
+    let mut unmasked: Vec<StageKey> = Vec::with_capacity(filters.len());
     let keys: Vec<StageKey> = filters
         .iter()
         .scan(placed_key, |key, f| {
@@ -370,8 +373,14 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             if let Some(m) = crate::fx_layer_cmds::stage_mask(doc, sm, f) {
                 let mut h = blake3::Hasher::new();
                 h.update(key);
+                h.update(b"unmasked");
+                unmasked.push(*h.finalize().as_bytes());
+                let mut h = blake3::Hasher::new();
+                h.update(key);
                 h.update(&crate::fx_layer_cmds::mask_fingerprint(m));
                 *key = *h.finalize().as_bytes();
+            } else {
+                unmasked.push(*key);
             }
             Some(*key)
         })
@@ -395,23 +404,33 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         };
         // fork: a layer effect stage in a live stack (UPSTREAM.md › Live Effects).
         let mask = crate::fx_layer_cmds::stage_mask(doc, sm, f);
-        if let Some(out) = crate::fx_layer_cmds::style_stage_in(doc, f, &cur.surface)? {
-            let out = if f.blend == BlendMode::Normal && f.opacity >= 1.0 { out } else { blend_surfaces(&cur.surface, &out, f.blend, f.opacity.clamp(0.0, 1.0)) };
-            let out = match mask {
-                Some(m) => photocraft_compose::filter_mask::mix(&cur.surface, &out, m),
-                None => out,
-            };
-            let extent = cur.extent.union(&out.content_bounds());
-            cur = Stage { surface: out, extent };
-            stack_cache::put(*key, &cur);
-            continue;
-        }
-        let out = apply_smart_filter(f, sm, &cur.surface, bounds, cur.extent, ctx)?;
+        let raw_key = unmasked.get(i).copied().filter(|_| mask.is_some());
+        let cached = raw_key.and_then(|k| stack_cache::get(&k));
+        let hit = cached.is_some();
+        let style = crate::fx_layer_cmds::stage_effect(f).is_some();
+        let (out, extent) = match cached {
+            Some(st) => (st.surface, st.extent),
+            None if style => match crate::fx_layer_cmds::style_stage_in(doc, f, &cur.surface)? {
+                Some(out) => {
+                    let out = if f.blend == BlendMode::Normal && f.opacity >= 1.0 { out } else { blend_surfaces(&cur.surface, &out, f.blend, f.opacity.clamp(0.0, 1.0)) };
+                    let extent = cur.extent.union(&out.content_bounds());
+                    (out, extent)
+                }
+                None => (cur.surface.clone(), cur.extent),
+            },
+            None => (apply_smart_filter(f, sm, &cur.surface, bounds, cur.extent, ctx)?, cur.extent),
+        };
         let out = match mask {
-            Some(m) => photocraft_compose::filter_mask::mix(&cur.surface, &out, m),
+            Some(m) => {
+                if let Some(k) = raw_key.filter(|_| !hit) {
+                    stack_cache::put(k, &Stage { surface: out.clone(), extent });
+                }
+                photocraft_compose::filter_mask::mix(&cur.surface, &out, m)
+            }
             None => out,
         };
-        cur = Stage { surface: out, extent: cur.extent };
+        let extent = if style { cur.extent.union(&out.content_bounds()).union(&extent) } else { cur.extent };
+        cur = Stage { surface: out, extent };
         stack_cache::put(*key, &cur);
     }
     ctx.progress(1.0, "");

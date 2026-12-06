@@ -379,6 +379,11 @@ impl Session {
             }
         }
         let Some(st) = self.active_mut() else { return };
+        // fork: live effects (a blur's reach, an effect mask's whole stage) change pixels past a
+        // dab's rect; their edit keeps its own damage (UPSTREAM.md › Live Effects).
+        if st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| l.effects.live.is_some()) {
+            return;
+        }
         let rect = layer_multi_cmds::grow_hint(&st.doc, rect);
         st.last_damage = Some(st.last_damage.map_or(rect, |d| d.intersect(&rect)));
     }

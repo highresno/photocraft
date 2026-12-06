@@ -744,6 +744,14 @@ pub(super) fn commit_brush_stroke(app: &mut PhotocraftApp, d: &Drag) {
     app.session.clear_live_stroke();
     let Ok(r) = result else { return };
     let after = app.session.documents().iter().find(|st| st.doc.id == doc).map(|st| (st.revision, st.doc.clone()));
+    // fork: a layer with live effects re-renders them on commit (UPSTREAM.md › Live Effects): its
+    // pixels change beyond what the live preview showed, so the commit's whole damage redraws.
+    let live_fx = app.session.documents().iter().find(|st| st.doc.id == doc).is_some_and(|st| {
+        st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| l.effects.live.is_some())
+    });
+    if live_fx {
+        return;
+    }
     if r.get("fromLive").and_then(serde_json::Value::as_bool) == Some(true)
         && let Some((revision, after)) = after
     {

@@ -569,6 +569,8 @@ pub struct LiveStroke {
     points: Vec<StrokePoint>,
     /// The document and revision the stroke started on.
     base: (photocraft_doc::DocId, u64),
+    /// fork: pushes so far, for re-rendering a layer's live effects under the stroke.
+    live_pushes: u32,
 }
 
 /// A finished live stroke offered to its own commit ([`Session::offer_live_stroke`],
@@ -666,6 +668,7 @@ impl LiveStroke {
             cmyk: doc_cmyk_space(s),
             points: Vec::new(),
             base,
+            live_pushes: 0,
         };
         live.push(&pts)?;
         Ok(live)
@@ -762,7 +765,35 @@ impl LiveStroke {
             let (surf, _) = crate::channel_cmds::target_surface(std::sync::Arc::make_mut(&mut self.doc), self.layer, &self.params)?;
             crate::mode_cmds::keep_in_color_table(&table, &self.pre, surf, dmg);
         }
-        Ok(dmg)
+        Ok(self.refresh_live_effects(dmg))
+    }
+
+    /// fork: a layer with live effects shows them under the stroke (UPSTREAM.md › Live Effects):
+    /// painting an effect's mask mixes that effect again at every step (its own output is cached),
+    /// painting pixels runs the stack every few steps. Returns the area to redraw.
+    fn refresh_live_effects(&mut self, dmg: Rect) -> Rect {
+        let Some(id) = self.layer else { return dmg };
+        let Some(l) = self.doc.layer(id) else { return dmg };
+        let Some(sm) = l.effects.live.as_deref().filter(|_| l.visible) else { return dmg };
+        let mask = crate::channel_cmds::target_of(&self.params) == crate::channel_cmds::Target::FilterMask;
+        let stage = crate::fx_layer_cmds::stage_mask_target(id);
+        // The targeted effect is the top one shown: only the painted area changes.
+        let top = sm.smart_filters.iter().rev().find(|f| f.visible).and_then(crate::fx_layer_cmds::stage_id);
+        let local = mask && stage.is_some() && stage == top;
+        self.live_pushes = self.live_pushes.saturating_add(1);
+        if !mask && self.live_pushes % 4 != 1 {
+            return dmg;
+        }
+        let before = l.surface().map_or(Rect::EMPTY, |s| s.content_bounds());
+        let doc = std::sync::Arc::make_mut(&mut self.doc);
+        if !matches!(crate::fx_layer_cmds::refresh_live_layer(doc, id), Ok(true)) {
+            return dmg;
+        }
+        if local {
+            return dmg;
+        }
+        let after = doc.layer(id).and_then(|l| l.surface()).map_or(Rect::EMPTY, |s| s.content_bounds());
+        [before, after].into_iter().filter(|r| !r.is_empty()).fold(dmg, |a, r| if a.is_empty() { r } else { a.union(&r) }).intersect(&doc.bounds())
     }
 }
 
