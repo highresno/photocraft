@@ -220,6 +220,12 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
                 photocraft_engine::fx_layer_cmds::set_stage_mask_target(l.id, None); // fork: the shared mask
                 actions.extend(filter_mask_click(l, sm, ui.input(|i| i.modifiers)));
             }
+            // fork: the overall Effects mask's right-click menu (UPSTREAM.md › Live Effects).
+            if one_list {
+                let sw_resp = sw_resp.on_hover_text(tl!("Effects mask: hides all the effects where it is black. Click, then paint on the canvas"));
+                sw_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Effects mask")));
+                sw_resp.context_menu(|ui| fork_effects_mask_menu(ui, l, sm, actions));
+            }
         }
         let blend = index.map(|_| Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0)));
         let right = blend.map_or(rect.right() - crate::layer_row_ui::RIGHT_PAD, |r| r.left() - 4.0);
@@ -330,6 +336,11 @@ fn fork_stage_mask_thumb(
 /// own mask, so it shows no shared one unless the layer already has it (UPSTREAM.md › Live Effects).
 fn fork_header_geometry(sm: &SmartObject, one_list: bool, (header_height, mask_size): (f32, f32)) -> (f32, f32) {
     let effect = photocraft_engine::fx_layer_cmds::is_effect(sm) || sm.is_live();
+    // fork: one Effects list always shows its overall Effects mask, as small as an effect's own
+    // mask (UPSTREAM.md › Live Effects).
+    if one_list && mask_size > 0.0 {
+        return (SUB_ROW_H, 16.0);
+    }
     if (effect || one_list) && sm.filter_mask.is_none() { (SUB_ROW_H, 0.0) } else { (header_height, mask_size) }
 }
 
@@ -394,7 +405,8 @@ fn stage_mask_menu(ui: &mut egui::Ui, (layer, index): (u64, usize), stage: u64, 
         }
     };
     item(ui, true, if enabled { "Disable Effect Mask" } else { "Enable Effect Mask" }, "toggle", None);
-    item(ui, true, "Delete Effect Mask", "delete", None);
+    // An effect always has its mask, so clearing it (all white) is what deleting would do.
+    item(ui, true, "Clear Effect Mask", "clear", None);
     item(ui, true, "Invert Effect Mask", "invert", None);
     ui.separator();
     item(ui, true, "Add Mask to Selection", "toSelection", Some("add"));
@@ -402,6 +414,70 @@ fn stage_mask_menu(ui: &mut egui::Ui, (layer, index): (u64, usize), stage: u64, 
     item(ui, true, "Intersect Mask with Selection", "toSelection", Some("intersect"));
     ui.separator();
     item(ui, has_selection, "Mask from Selection", "fromSelection", None);
+    ui.separator();
+    if let Some(filter) = fork_mask_filter_menu(ui) {
+        actions.push(("ui.hrStageMask".into(), json!({"layer": layer, "index": index, "stage": stage})));
+        actions.push(("ui.hrMaskFilter".into(), json!({"command": filter})));
+    }
+}
+
+/// fork: filters offered by "Apply Filter to Mask", which filter the mask itself (UPSTREAM.md ›
+/// Live Effects). Any other way of adding a filter adds a new effect.
+const MASK_FILTERS: &[(&str, &str)] = &[
+    ("filter.blur.gaussianBlur", "Gaussian Blur…"),
+    ("filter.blur.motionBlur", "Motion Blur…"),
+    ("filter.noise.median", "Median…"),
+    ("filter.noise.addNoise", "Add Noise…"),
+    ("filter.other.minimum", "Minimum…"),
+    ("filter.other.maximum", "Maximum…"),
+];
+
+/// fork: the "Apply Filter to Mask" submenu: the filter picked, which then opens on the mask.
+fn fork_mask_filter_menu(ui: &mut egui::Ui) -> Option<&'static str> {
+    let mut picked = None;
+    ui.menu_button(tl!("Apply Filter to Mask"), |ui| {
+        for &(id, label) in MASK_FILTERS {
+            if ui.button(tl!(label)).clicked() {
+                picked = Some(id);
+                ui.close();
+            }
+        }
+    });
+    picked
+}
+
+/// fork: the right-click menu of the overall Effects mask (the header's), which masks the whole
+/// stack's result on top of each effect's own mask (UPSTREAM.md › Live Effects).
+fn fork_effects_mask_menu(ui: &mut egui::Ui, l: &Layer, sm: &SmartObject, actions: &mut Vec<(String, Value)>) {
+    ui.set_min_width(220.0);
+    let layer = l.id.0;
+    let has = sm.filter_mask.is_some();
+    let enabled = sm.filter_mask.as_ref().is_none_or(|m| m.enabled);
+    actions.push(("layer.select".into(), json!({"layer": layer})));
+    let start = actions.len();
+    if ui.add_enabled(has, egui::Button::new(tl!(if enabled { "Disable Effects Mask" } else { "Enable Effects Mask" }))).clicked() {
+        actions.push(("layer.smartFilter.disableFilterMask".into(), json!({"layer": layer, "enabled": !enabled})));
+        ui.close();
+    }
+    if ui.add_enabled(has, egui::Button::new(tl!("Clear Effects Mask"))).clicked() {
+        actions.push(("layer.smartFilter.deleteFilterMask".into(), json!({"layer": layer})));
+        ui.close();
+    }
+    if ui.button(tl!("Invert Effects Mask")).clicked() {
+        photocraft_engine::fx_layer_cmds::set_stage_mask_target(l.id, None);
+        actions.push(("image.adjustments.invert".into(), json!({"target": "filterMask"})));
+        ui.close();
+    }
+    ui.separator();
+    if let Some(filter) = fork_mask_filter_menu(ui) {
+        photocraft_engine::fx_layer_cmds::set_stage_mask_target(l.id, None);
+        actions.push(("ui.filterMaskTarget".into(), json!(layer)));
+        actions.push(("ui.hrMaskFilter".into(), json!({"command": filter})));
+    }
+    // Nothing picked: no selection either.
+    if actions.len() == start {
+        actions.pop();
+    }
 }
 
 fn filter_row_label(sm: &SmartObject, index: Option<usize>) -> (String, bool, bool) {
@@ -787,7 +863,8 @@ mod tests {
         app.sync_views();
         assert!(app.filter_mask_targeted());
         assert_eq!(crate::canvas::paint_target(&app), json!("filterMask"));
-        assert_eq!(app.with_mask_target("filter.blur.gaussianBlur", json!({}))["target"], "filterMask");
+        // fork: a filter adds a new effect, it doesn't filter the mask (UPSTREAM.md › Live Effects).
+        assert!(app.with_mask_target("filter.blur.gaussianBlur", json!({})).get("target").is_none());
         assert!(crate::rasterize_prompt::needed(&app).is_none(), "painting the filter mask needs no rasterizing");
         app.run(
             "paint.stroke",
@@ -1071,18 +1148,13 @@ mod tests {
             "filter.lastFilter",
             "image.adjustments.desaturate",
             "filter.render.flame",
+            // fork: filters add a new effect instead (UPSTREAM.md › Live Effects).
+            "filter.blur.gaussianBlur",
+            "filter.blur.average",
         ] {
             assert!(app.with_mask_target(cmd, json!({"dx": 1})).get("target").is_none(), "{cmd}");
         }
-        for cmd in [
-            "paint.stroke",
-            "filter.blur.gaussianBlur",
-            "edit.fill",
-            "edit.paste",
-            "image.adjustments.invert",
-            "image.adjustments.equalize",
-            "filter.blur.average",
-        ] {
+        for cmd in ["paint.stroke", "edit.fill", "edit.paste", "image.adjustments.invert", "image.adjustments.equalize"] {
             assert_eq!(app.with_mask_target(cmd, json!({}))["target"], "filterMask", "{cmd}");
         }
     }

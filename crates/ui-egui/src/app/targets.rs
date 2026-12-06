@@ -7,6 +7,20 @@ pub(crate) fn adjustment_layer_active(st: &photocraft_engine::DocState) -> bool 
     st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Adjustment(_)))
 }
 
+thread_local! {
+    /// fork: set while "Apply Filter to Mask" opens its filter (UPSTREAM.md › Live Effects).
+    static FILTER_ON_MASK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// fork: run `f` (opening or running a filter) so the filter edits the targeted effect mask
+/// instead of adding a new effect: the effect mask's "Apply Filter to Mask" menu.
+pub(crate) fn filter_on_mask<R>(f: impl FnOnce() -> R) -> R {
+    FILTER_ON_MASK.with(|c| c.set(true));
+    let out = f();
+    FILTER_ON_MASK.with(|c| c.set(false));
+    out
+}
+
 impl PhotocraftApp {
     /// `params` aimed at the active layer's mask (`"target":"mask"`) when the Layers panel targets
     /// it and command `id` edits the target (adjustments, filters, fills) without naming one:
@@ -18,7 +32,7 @@ impl PhotocraftApp {
         }
         // A filter mask is painted, filled and filtered in place; it doesn't float or move, and
         // Edit › Transform, Apply Image and the dialog filters act on the smart object.
-        let target = if self.filter_mask_targeted() && photocraft_engine::channel_cmds::follows_filter_mask(id) {
+        let target = if self.filter_mask_targeted() && self.follows_effect_mask(id) {
             "filterMask"
         } else if self.vector_mask_targeted() && photocraft_engine::channel_cmds::follows_vector_mask_target(id) {
             // The Layers panel targets a vector mask: the Rotate/Flip presets turn its path
@@ -36,6 +50,15 @@ impl PhotocraftApp {
             }
             _ => serde_json::json!({ "target": target }),
         }
+    }
+
+    /// fork: whether command `id` edits the targeted effect mask. A filter (Filter menu, Effects
+    /// menu, the Effects +) always adds a new live effect to the stack instead, unless the mask is
+    /// shown on its own (⌥-click); painting, fills and adjustments still edit the mask
+    /// (UPSTREAM.md › Live Effects).
+    pub fn follows_effect_mask(&self, id: &str) -> bool {
+        let viewed = self.session.active().is_some_and(|st| photocraft_engine::mask_view_cmds::current(st).is_some_and(|v| v.filter));
+        photocraft_engine::channel_cmds::follows_filter_mask(id) && (viewed || FILTER_ON_MASK.with(std::cell::Cell::get) || !id.starts_with("filter."))
     }
 
     /// The Layers panel targets the active smart object's filter mask (FILE-215-3), and no alpha

@@ -555,6 +555,17 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             app.select_filter_mask_target(p.as_u64());
             continue;
         }
+        // fork: an effect mask's "Apply Filter to Mask": the filter edits the targeted mask
+        // (UPSTREAM.md › Live Effects).
+        if id == "ui.hrMaskFilter" {
+            let Some(cmd) = p.get("command").and_then(Value::as_str) else { continue };
+            let ctx = ui.ctx().clone();
+            if let Err(e) = crate::app::targets::filter_on_mask(|| crate::menus::invoke(app, &ctx, cmd, Value::Null)) {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+            continue;
+        }
         // fork: a layer row's click goes back to the layer's properties; an effect row's click
         // selects its layer and shows that effect in Properties (UPSTREAM.md › Live Effects).
         if id == "layer.select" {

@@ -604,7 +604,8 @@ pub(crate) fn fields_for(app: &mut PhotocraftApp, command: &str) -> Option<Map<S
     restore_remembered(app, command, spec.params, &mut fields);
     apply_command_defaults(app, command, &mut fields);
     if photocraft_engine::channel_cmds::follows_target(command) {
-        if app.filter_mask_targeted() && photocraft_engine::channel_cmds::follows_filter_mask(command) {
+        if app.filter_mask_targeted() && app.follows_effect_mask(command) {
+            // fork: filters add an effect
             fields.insert("target".into(), json!("filterMask"));
         } else if app.layer_mask_targeted() {
             fields.insert("target".into(), json!("mask"));
@@ -779,7 +780,8 @@ pub fn open_with_spec(app: &mut PhotocraftApp, command: &str, label: &str, spec:
         fields.insert(p.key, v);
     }
     if !fields.contains_key("target") && !fields.contains_key("__smartFilter") {
-        if photocraft_engine::channel_cmds::follows_filter_mask(command) && app.filter_mask_targeted() {
+        if app.follows_effect_mask(command) && app.filter_mask_targeted() {
+            // fork: filters add an effect
             fields.insert("target".into(), json!("filterMask"));
         } else if photocraft_engine::channel_cmds::follows_target(command) && app.layer_mask_targeted() {
             fields.insert("target".into(), json!("mask"));

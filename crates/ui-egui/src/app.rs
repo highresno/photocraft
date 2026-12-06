@@ -21,7 +21,7 @@ mod ime;
 mod input;
 mod prefs;
 mod screenshot;
-mod targets;
+pub(crate) mod targets; // fork: filter_on_mask
 mod thumbs;
 mod view;
 mod window;

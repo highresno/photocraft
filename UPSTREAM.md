@@ -527,6 +527,23 @@ the same commit. Format:
   - Tests: `fx_layer_cmds/hr_group_fx_tests.rs`.
   - On sync: upstream changes to group compositing (pass-through, group effects) must keep the
     `live_group()` guards; new group recursions in compose/gpu need one too.
+- 2026-12-06: a filter never lands on a targeted effect mask. With an effect's mask selected,
+  adding a filter (Filter menu, Layer › Effects, the Effects plus) adds a new live effect to the
+  stack, as Magnus expected; painting, fills and Image › Adjustments (⌘I) still edit the mask, and
+  so do filters while the mask is shown on its own (⌥-click). Photoshop instead filters the
+  targeted smart-filter mask. Files: `ui-egui/src/app/targets.rs` (`follows_effect_mask`, used in
+  `with_mask_target`), `dialogs/filter_dialog.rs` (two call sites), tests in
+  `panels/smart_ui.rs`. On sync: new places that call `follows_filter_mask` in the shell should
+  call `follows_effect_mask` instead.
+- 2026-12-06: effect mask menus. Right-click an effect's mask: "Clear Effect Mask" (all white;
+  replaces Delete, which did the same, since every effect keeps a mask; engine action `clear`) and
+  "Apply Filter to Mask" (Gaussian Blur, Motion Blur, Median, Add Noise, Minimum, Maximum), the
+  deliberate way to filter a mask (`app/targets.rs` `filter_on_mask`, action `ui.hrMaskFilter` in
+  `panels/layers.rs`). The "Effects" row now always shows the overall Effects mask (the stack's
+  shared filter mask, saved as before), as small as an effect's own mask; it masks the whole
+  stack's result, and each effect's own mask still applies inside it. Its right-click menu:
+  Disable/Enable, Clear, Invert, Apply Filter to Mask (`smart_ui.rs` `fork_header_geometry`,
+  `fork_effects_mask_menu`, `fork_mask_filter_menu`).
 
 ### Tests (since 2026-12-06)
 - What: 504 of upstream's interface tests (`photocraft-ui-egui` lib) carry

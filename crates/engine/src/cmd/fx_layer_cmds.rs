@@ -280,7 +280,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Effect Mask",
             menu: &[],
             shortcut: None,
-            params: r#"{"layer":id?,"stage":u64 (the effect's id, "__hrId"),"action":"enable"|"disable"|"toggle"|"delete" (white again)|"invert"|"fromSelection"|"toSelection"|"options","density":0..100? (options),"feather":0..1000 px? (options),"operation":"new|add|subtract|intersect"="new" (toSelection)} (one effect's own mask, as a layer mask's menu does it)"#,
+            params: r#"{"layer":id?,"stage":u64 (the effect's id, "__hrId"),"action":"enable"|"disable"|"toggle"|"delete"|"clear" (white again)|"invert"|"fromSelection"|"toSelection"|"options","density":0..100? (options),"feather":0..1000 px? (options),"operation":"new|add|subtract|intersect"="new" (toSelection)} (one effect's own mask, as a layer mask's menu does it)"#,
             enabled: has_live_stack,
             run: stage_mask_cmd,
             journal: true,
@@ -1092,6 +1092,7 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         "toggle" if mask.enabled => "Disable Effect Mask",
         "toggle" => "Enable Effect Mask",
         "delete" => "Delete Effect Mask",
+        "clear" => "Clear Effect Mask", // fork: all white, as for a layer mask
         "invert" => "Invert Effect Mask",
         "fromSelection" if selection.is_some() => "Effect Mask from Selection",
         "fromSelection" => return Err(EngineError::Other("there is no selection".into())),
@@ -1105,7 +1106,7 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
             "enable" => m.enabled = true,
             "disable" => m.enabled = false,
             "toggle" => m.enabled = !m.enabled,
-            "delete" => *m = photocraft_doc::LayerMask::reveal_all(),
+            "delete" | "clear" => *m = photocraft_doc::LayerMask::reveal_all(),
             "invert" => {
                 let area = doc_bounds_hint(&m.surface);
                 let mut inv = photocraft_doc::LayerMask::hide_all();
