@@ -1251,6 +1251,10 @@ the same commit. Format:
   keeps all corners (radius scaled with it); a corner whose two arc ends were pulled apart, a
   corner's own anchor deleted or made smooth, or radius 0 loses only that corner; a different
   anchor count from elsewhere bakes the corners. Vector to Path and exports take the rounded path.
+- No pinching (Magnus, 2026-12-06: dragging past the max folded the shape): two rounded corners
+  that share a segment never take more than its length together (their cuts are scaled down in
+  proportion in `round_with`), and the widget's cap counts the shape's other rounded corners, so
+  dragging further just stops at the largest round.
 - Why: Magnus missed Illustrator's round-corner widget on hard corners of shapes.
 - Files: `crates/vector/src/hr_round.rs` (geometry: trim both segments, cubic arc; `round_each`
   per-anchor radii), `crates/engine/src/hr_live_corners.rs` (lasting corners: packet, `source`,

@@ -288,6 +288,23 @@ fn round_with(path: &Path, anchors: &[[usize; 2]], radii: &[([usize; 2], f64)]) 
             }
         }
         let count = if sp.closed { n } else { n.saturating_sub(1) };
+        // Two rounded corners never take more of a segment between them than it has: their cuts
+        // shrink together, so the arcs meet instead of crossing (Magnus saw a pinched, folded
+        // shape when one corner's cap did not know its neighbour was rounded too).
+        for i in 0..count {
+            let j = (i + 1) % n;
+            let (Some(&ci), Some(&cj)) = (cut.get(i), cut.get(j)) else { continue };
+            let Some(l) = seg_of(sp, i).map(|s4| seg_len(&s4)) else { continue };
+            if ci + cj > l && ci + cj > 0.0 {
+                let k = (l / (ci + cj)).max(0.0);
+                if let Some(x) = cut.get_mut(i) {
+                    *x = ci * k;
+                }
+                if let Some(x) = cut.get_mut(j) {
+                    *x = cj * k;
+                }
+            }
+        }
         let segs: Vec<[V; 4]> = (0..count)
             .filter_map(|i| {
                 let s4 = seg_of(sp, i)?;
@@ -350,6 +367,17 @@ mod tests {
 
     fn square() -> Path {
         Path { subpaths: vec![Subpath::polygon(&[(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)])], ..Default::default() }
+    }
+
+    #[test]
+    fn neighbouring_corners_never_fold_past_each_other() {
+        let p = Path { subpaths: vec![Subpath::polygon(&[(0.0, 0.0), (100.0, 0.0), (100.0, 300.0), (0.0, 300.0)])], ..Default::default() };
+        for radii in [vec![([0, 0], 1000.0), ([0, 1], 1000.0)], vec![([0, 0], 90.0), ([0, 1], 40.0)]] {
+            let (out, _) = round_each(&p, &radii).unwrap();
+            let k = &out.subpaths[0].knots;
+            // The first arc ends no further right than the second one starts.
+            assert!(k[1].anchor.x <= k[2].anchor.x + 1e-9, "{:?}", k.iter().map(|k| k.anchor).collect::<Vec<_>>());
+        }
     }
 
     #[test]

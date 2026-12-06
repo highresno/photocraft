@@ -60,7 +60,12 @@ struct Active {
 
 impl Active {
     fn corner(&self, i: usize) -> Option<hr_round::Corner> {
-        hr_round::corner(&self.base, *self.corners.get(i)?, &self.corners)
+        // A shape's other rounded corners share their segments too, so the cap knows them.
+        let set: Vec<[usize; 2]> = match &self.shape {
+            Some((_, others)) => self.corners.iter().copied().chain(others.iter().filter(|(_, r)| *r > 0.0).map(|(a, _)| *a)).collect(),
+            None => self.corners.clone(),
+        };
+        hr_round::corner(&self.base, *self.corners.get(i)?, &set)
     }
     /// Corner `i`'s radius before any drag.
     fn radius_of(&self, i: usize) -> f64 {
