@@ -802,6 +802,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Window"], "Gradients", None, "window.panel.gradients"),
     (&["Window"], "Histogram", None, "window.panel.histogram"),
     (&["Window"], "History", None, "window.panel.history"),
+    (&["Window"], "Image Trace", None, "window.panel.imageTrace"), // fork: UPSTREAM.md › Image Trace panel
     (&["Window"], "Info", Some("F8"), "window.panel.info"),
     (&["Window"], "Layer Comps", None, "window.panel.layerComps"),
     (&["Window"], "Layers", Some("F7"), "window.panel.layers"),

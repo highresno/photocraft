@@ -1619,8 +1619,11 @@ the same commit. Format:
   docking registry (`PANELS`) is enabled in the Window menu and opens in its group (or floating).
 - Why: they were greyed out in Pixel and Vector mode because the enabled check fell through to the
   engine, which does not know our panels.
-- Files: one `// fork:` arm in `crates/ui-egui/src/menus/state.rs` (`is_enabled`).
-- On sync: if upstream rewrites `is_enabled`, keep a rule that enables `window.panel.<registered
+- Files: one `// fork:` arm in `crates/ui-egui/src/menus/state.rs` (`is_enabled`) and one line in
+  `menus/items.rs` (`is_live`: a catalogue item that is not live is always greyed; the first fix
+  missed this). Guard test `hr_window_menu_tests` in `panels/panel_docking.rs` checks every
+  `PANELS` entry is live and enabled.
+- On sync: if upstream rewrites `is_enabled` or `is_live`, keep both rules for `window.panel.<registered
   panel>`.
 
 ### Toolbar editor per mode (since 2026-12-05)
@@ -1764,7 +1767,16 @@ the same commit. Format:
 - On sync: keep our numbers; upstream tests on the old sizes (`type_flyout_tests.rs`
   `toolbar_icon_size`) fail here.
 
-## Log
+### Image Trace panel (since 2026-12-06)
+- What: Window › Image Trace, a dockable panel (tab 6 of the Character group) with the same fields
+  as Layer › Image Trace… (preset, mode, only the fields the mode uses), Trace (runs `image.trace`
+  on the active layer), Preview… (opens the dialog with live preview from these settings) and Reset.
+- Why: Magnus asked where the Image Trace panel was (Vector/Illustrator have one).
+- Files: `crates/ui-egui/src/panels/hr_trace_panel.rs` (new); `// fork:` lines in `panels.rs`,
+  `panels/dock.rs` (body), `dock.rs` (Character tabs), `panels/panel_docking.rs` (PANELS, icon),
+  `menu_catalog.rs` (Window row).
+- On sync: reuses `filter_dialog::{fields_for, body, params_of, remember, open}`; follow their
+  renames.
 
 Newest first.
 

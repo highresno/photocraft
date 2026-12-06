@@ -108,7 +108,7 @@ impl Group {
             Group::Color if pro => &["Color", "Swatches", "Gradients", "Patterns"],
             Group::Color => &["Swatches", "Color", "Gradients", "Patterns"],
             Group::Properties => &["Properties", "Adjustments"],
-            Group::Character => &["Character", "Paragraph", "Align", "Pathfinder", "Stroke"], // fork: + Vector panels
+            Group::Character => &["Character", "Paragraph", "Align", "Pathfinder", "Stroke", "Image Trace"], // fork: + Vector panels
             Group::Navigator => &["Navigator", "Histogram", "Info", "Artboards"],             // fork: + Artboards panel
             Group::History => &["History", "Actions", "Layer Comps"],
             Group::Layers => &["Layers", "Channels", "Paths"],

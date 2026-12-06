@@ -38,6 +38,7 @@ pub(crate) mod hr_fx_props; // fork: UPSTREAM.md › Live Effects
 pub(crate) mod hr_layers_finder; // fork: UPSTREAM.md › Finder Layers panel
 pub(crate) mod hr_layout_switcher; // fork: UPSTREAM.md › Title bar: layout menu and update button
 pub(crate) mod hr_stroke_panel; // fork: UPSTREAM.md › Stroke panel
+pub(crate) mod hr_trace_panel; // fork: UPSTREAM.md › Image Trace panel
 pub(crate) mod hr_tool_group_menu; // fork: UPSTREAM.md › Toolbar shows each group's standard icon
 pub(crate) mod hr_vector_panels; // fork: UPSTREAM.md › Merge Shapes panel
 pub(crate) mod hr_vector_toolbar; // fork: UPSTREAM.md › Pixel / Vector toolbar switch
