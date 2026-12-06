@@ -213,7 +213,10 @@ pub(crate) fn recorded_duplicate(s: &Session, mut p: Value) -> Value {
 #[must_use = "pass the shift to `follow_shift`, or the Color Samplers and symmetry stay behind (#9302)"]
 pub(crate) fn fit_canvas(doc: &mut Document) -> (i32, i32) {
     let max = i64::from(crate::document_preset_cmds::MAX_DIMENSION);
-    let boards: Vec<Rect> = doc.artboards().iter().map(|b| b.2.rect).collect();
+    let mut boards: Vec<Rect> = doc.artboards().iter().map(|b| b.2.rect).collect();
+    // fork: layers off every board show on the pasteboard, so the canvas grows to them too
+    // (UPSTREAM.md › Illustrator-style artboards).
+    boards.extend(hr_model::loose_bounds(doc));
     // The canvas and every board, per axis (`lo` ≤ 0 is the canvas origin or a board past it).
     let span = |edges: &dyn Fn(&Rect) -> (i32, i32), len: u32| {
         boards.iter().map(edges).fold((0, i64::from(len)), |(lo, hi), (a, b)| (lo.min(i64::from(a)), hi.max(i64::from(b))))

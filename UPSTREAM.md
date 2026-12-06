@@ -2005,6 +2005,8 @@ the same commit. Format:
   with a transform box open when the press is off the box (`hr_move_live::hand_press_off_box`,
   hooked in `canvas.rs`); upstream's Hand yielded to an open box everywhere, so after a paste it
   did nothing until a click closed the box.
+  Layers on no board render on the pasteboard: `fit_canvas` also grows the canvas to their bounds
+  (`hr_model::loose_bounds`), after settling and when a document opens.
 - Why: Magnus (2026-12-06) finds canvas vs artboard confusing and wants Illustrator's model.
 - How: an artboard is still upstream's top-level artboard group inside (so PSD, Artboards to
   Files and every artboard command keep working); the Layers panel already hides it (Artboards

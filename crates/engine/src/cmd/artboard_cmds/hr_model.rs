@@ -40,7 +40,12 @@ pub fn enabled() -> bool {
 /// the board is white behind an opaque Background, else transparent, so a transparent PNG stays
 /// transparent.
 pub fn ensure(doc: &mut Document) {
-    if doc.has_artboards() || doc.size.width == 0 || doc.size.height == 0 {
+    if doc.has_artboards() {
+        // Pasteboard work past the canvas shows at once.
+        let _ = super::fit_canvas(doc);
+        return;
+    }
+    if doc.size.width == 0 || doc.size.height == 0 {
         return;
     }
     let background = if doc.background().is_some() { ArtboardBackground::White } else { ArtboardBackground::Transparent };
@@ -147,6 +152,22 @@ pub(super) fn delete_keep_layers(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"deleted": id.0, "layersKept": kept}))
 }
 
+/// The bounds of the layers on no board (the pasteboard work), while the model is on and the
+/// document has boards. Shapes are measured over everything they draw, past the canvas too.
+pub(crate) fn loose_bounds(doc: &Document) -> Vec<Rect> {
+    if !enabled() || !doc.has_artboards() {
+        return Vec::new();
+    }
+    let canvas = doc.bounds();
+    let sample = doc.pixel_format().sample;
+    doc.layers
+        .iter()
+        .filter(|l| l.visible && l.artboard().is_none() && !doc.is_background(l.id))
+        .filter_map(|l| crate::layer_multi_cmds::align_bounds(l, canvas, sample))
+        .filter(|r| !r.is_empty())
+        .collect()
+}
+
 thread_local! {
     static PASTE_IN_PLACE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -234,6 +255,8 @@ pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &s
             }
         }
     }
+    // The canvas grows to show pasteboard work (shapes re-render uncut).
+    let _ = super::fit_canvas(doc);
     if let Some(a) = *active
         && doc.layer(a).is_none()
     {

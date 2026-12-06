@@ -22,6 +22,7 @@ mod structure;
 
 use align::{align, distribute};
 pub(crate) use damage::grow_hint;
+pub(crate) use damage::align_bounds; // fork: UPSTREAM.md › Illustrator-style artboards
 #[cfg(any(test, debug_assertions))]
 pub(crate) use damage::{hint_misses, small_change_pct};
 pub use damage::{layer_bounds, same_pixels, selection_only_change, step_damage};
