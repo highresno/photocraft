@@ -908,6 +908,9 @@ the same commit. Format:
   one call before `start_screen`), `menus/invoke.rs` (`file.new` without params).
 - On sync: keep our `file.new` arm in `invoke.rs`. Upstream tests that expect Ctrl+N or an empty
   `file.new` to open the dialog no longer match.
+- Enter (2026-12-06): Enter on the Home/New Document page creates the selected preset, like
+  Create (a text field being edited commits first). Skipped while a dropdown or dialog is open.
+  File: `dialogs/new_doc_ui.rs` (`home_presets`, `fork:` lines).
 
 ### Centred Home screen (since 2026-12-05)
 - What: Home has no left rail (New/Open buttons, Home, Learn, Website/Discord/GitHub) and no

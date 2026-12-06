@@ -970,6 +970,9 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
     const BODY_W: f32 = 560.0 + 24.0 + 270.0;
     let indent = ((width - BODY_W) / 2.0).max(0.0);
     let mut create = false;
+    // fork: Enter creates the selected preset, as Create does (UPSTREAM.md › New Document tab).
+    // Not while a dropdown or a dialog (colour picker, preferences) has the keyboard.
+    let popup_before = egui::Popup::is_any_open(ui.ctx());
     ui.horizontal(|ui| {
         ui.add_space(indent);
         ui.vertical(|ui| {
@@ -1004,6 +1007,9 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
         if let Some(v) = picked {
             f.insert("background".into(), v);
         }
+    }
+    if !create && !popup_before && !egui::Popup::is_any_open(ui.ctx()) && app.ui.dialogs.is_empty() {
+        create = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
     }
     if !create {
         ui.ctx().data_mut(|d| d.insert_temp(id, f));
