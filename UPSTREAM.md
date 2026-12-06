@@ -240,6 +240,12 @@ the same commit. Format:
   compact (`layer_style.rs` `COMPACT`, `label_w()`: narrower labels, no second heading); check box
   labels wrap (`widgets/buttons.rs`). Files: `panels/hr_fx_props.rs`, `menus/invoke.rs`,
   `panels/layer_drag.rs`, `dialogs/layer_style{.rs,/contour.rs}`, `widgets/buttons.rs`, `app/frame.rs`.
+- Effect masks that work (same feature, Magnus 2026-12-06 "masking on effects didn't work"): the
+  stage cache knows a stage mask by its pixels (`fx_layer_cmds::mask_fingerprint` hashes tile bytes;
+  tile addresses stay the same when painted in place and get reused after a free, so an address key
+  showed stale, tile-shaped renders), and a smart object's effect mask takes the paint too
+  (`smart_cmds/filters.rs` `filter_mask_surface`). Engine test `fx_layer_cmds/hr_stage_mask_tests.rs`
+  checks every pixel = mix(unfiltered, filtered, mask) after direct, live, white strokes and undo.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

@@ -792,13 +792,18 @@ pub(crate) fn stage_mask<'a>(doc: &'a Document, sm: &SmartObject, f: &photocraft
     (m.enabled && !(white && m.density >= 1.0)).then_some(m)
 }
 
-/// Fingerprint of a mask for the stage cache: changes whenever a tile is painted.
+/// Fingerprint of a mask for the stage cache: changes whenever a tile is painted. It hashes the
+/// pixels, not tile addresses: a tile painted in place keeps its address, and a freed tile's
+/// address is reused by the next one, so an address key could show a stale render.
 pub(crate) fn mask_fingerprint(m: &photocraft_doc::LayerMask) -> [u8; 32] {
     let mut h = blake3::Hasher::new();
     h.update(m.surface.default_bytes());
-    for (c, t) in m.surface.tiles() {
-        h.update(format!("{c:?}").as_bytes());
-        h.update(&(std::sync::Arc::as_ptr(t) as usize).to_le_bytes());
+    let mut tiles: Vec<_> = m.surface.tiles().collect();
+    tiles.sort_by_key(|(c, _)| (c.ty, c.tx));
+    for (c, t) in tiles {
+        h.update(&c.tx.to_le_bytes());
+        h.update(&c.ty.to_le_bytes());
+        h.update(&t.bytes());
     }
     h.update(&[u8::from(m.enabled)]);
     h.update(&m.density.to_bits().to_le_bytes());
@@ -864,3 +869,6 @@ pub(crate) fn stack_owner<'a>(layers: &'a [Layer], sm: &SmartObject) -> Option<&
     }
     None
 }
+
+#[cfg(test)]
+mod hr_stage_mask_tests;

@@ -50,7 +50,7 @@ pub(crate) fn filter_mask_surface(doc: &mut Document, id: LayerId) -> Result<&mu
     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
     filter_mask_paintable(l).map_err(EngineError::Other)?;
     // fork: the targeted live stage's own mask (UPSTREAM.md › Live Effects).
-    if crate::fx_layer_cmds::stage_mask_target(id).is_some() && !matches!(l.content, LayerContent::Smart(_)) {
+    if crate::fx_layer_cmds::stage_mask_target(id).is_some() {
         return crate::fx_layer_cmds::stage_mask_surface(l).ok_or_else(|| other("that effect has no mask"));
     }
     let sm = smart_mut_of(l)?;
