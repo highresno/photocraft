@@ -106,14 +106,16 @@ impl Vignette {
         let feather = p.vignette_feather.clamp(0.0, 100.0) / 100.0;
         let round = p.vignette_roundness.clamp(-100.0, 100.0) / 100.0;
         let (cx, cy) = (w as f32 / 2.0, h as f32 / 2.0);
-        // Roundness: 0 follows the frame's aspect, +1 a circle, −1 a rounded rectangle.
+        // Roundness: 0 follows the frame's aspect, +1 a circle (frame inside the circle, corners at r≈1),
+        // −1 a rounded rectangle.
         let (ax, ay) = if round >= 0.0 {
-            let r = cx.min(cy) + (cx.max(cy) - cx.min(cy)) * (1.0 - round);
-            (if cx >= cy { r } else { cx }, if cy > cx { r } else { cy })
+            let circ = (cx - 0.5).hypot(cy - 0.5);
+            (cx + (circ - cx) * round, cy + (circ - cy) * round)
         } else {
             (cx, cy)
         };
-        let inner = 1.0 - mid * 0.8;
+        // Midpoint 0: falloff circle larger than the frame (corners only); 100: tight to the centre.
+        let inner = 1.4 - mid * 1.2;
         Vignette {
             amount: p.vignette_amount / 100.0,
             highlights: p.vignette_highlights.clamp(0.0, 100.0) / 100.0,

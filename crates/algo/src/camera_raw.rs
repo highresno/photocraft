@@ -1429,6 +1429,29 @@ mod tests {
     }
 
 
+    #[test]
+    fn vignette_full_roundness_still_darkens_corners() {
+        let (w, h) = (200usize, 100usize);
+        let flat = vec![[0.5f32, 0.5, 0.5, 1.0]; w * h];
+        let mut out = flat.clone();
+        develop(&mut out, w, h, &CameraRaw { vignette_amount: -80.0, vignette_roundness: 100.0, vignette_feather: 50.0, ..Default::default() }, false);
+        assert!(out[0][0] < 0.35, "corner should darken with roundness 100");
+        assert!((out[(h / 2) * w + w / 2][0] - 0.5).abs() < 0.01, "centre should stay neutral");
+    }
+
+    #[test]
+    fn vignette_midpoint_zero_targets_corners_not_frame_edges() {
+        let (w, h) = (200usize, 100usize);
+        let flat = vec![[0.5f32, 0.5, 0.5, 1.0]; w * h];
+        let mut out = flat.clone();
+        develop(&mut out, w, h, &CameraRaw { vignette_amount: -80.0, vignette_midpoint: 0.0, vignette_feather: 50.0, ..Default::default() }, false);
+        let corner = out[0][0];
+        let top_mid = out[w / 2][0];
+        assert!(corner < top_mid - 0.05, "corner {corner} should be darker than top edge {top_mid}");
+        assert!((out[(h / 2) * w + w / 2][0] - 0.5).abs() < 0.01, "centre should stay neutral");
+    }
+
+
     /// #9273: Dehaze clears the haze evenly over a sky, right up to a dark building, instead of
     /// leaving a bright halo of uncorrected haze around it. Synthetic scene: a clear sky and a
     /// dark tower, hazed with `I = J·t + A·(1 − t)`.

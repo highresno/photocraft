@@ -78,6 +78,7 @@ the same commit. Format:
   - #13334 (rgoza1996): Camera Raw noise reduction keeps bright HDR highlights, and its filters run faster. Upstream title: "fix(algo): preserve HDR highlights in Camera Raw noise reduction".
   - #13868 (Dominic Anaeto): Raw files with broken sensor sizes are refused safely. Upstream title: "Stop per-occurrence scans of shared Affinity arrays; check raw sensor-area arithmetic".
   - #20663 (logikacl): Canon EOS 800D raw files get measured colours. Upstream title: "Raw: measured Canon EOS 800D colour profile (ForwardMatrix + tone curve)".
+  - #7237 (nrq6993-a11y): The Camera Raw vignette fits the frame like Photoshop at midpoint 0 and roundness 100. Upstream title: "Fix rustfmt on vignette roundness regression test.".
 <!-- camera-raw-fixes-end -->
 
 ### Community bug fixes from upstream pull requests (since 2026-12-06)
