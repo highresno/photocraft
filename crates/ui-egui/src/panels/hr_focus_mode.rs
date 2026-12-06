@@ -191,16 +191,8 @@ pub fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: f32, toolbar_shown: b
     let (mut left, mut right) = (0.0_f32, 0.0_f32);
     let toolbar_gap = if sliding && !keep_toolbar { toolbar_w * keep } else { 0.0 };
     let dock_gap = dock_w * keep;
-    if toolbar_right {
-        right += toolbar_gap
-    } else {
-        left += toolbar_gap
-    }
-    if dock_right {
-        right += dock_gap
-    } else {
-        left += dock_gap
-    }
+    if toolbar_right { right += toolbar_gap } else { left += toolbar_gap }
+    if dock_right { right += dock_gap } else { left += dock_gap }
     for (id, size, is_left) in [("hr-focus-gap-left", left, true), ("hr-focus-gap-right", right, false)] {
         if size >= 0.5 {
             let panel = if is_left { egui::Panel::left(id) } else { egui::Panel::right(id) };
@@ -259,10 +251,10 @@ fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, c
             continue;
         }
         let Some(name) = title(&win.id) else { continue };
-        let start = win
-            .rect
-            .filter(|r| r.iter().all(|v| v.is_finite()) && r[2] > 40.0 && r[3] > 40.0)
-            .map_or_else(|| default_rect(&win.id, canvas, index), |[x, y, w, h]| Rect::from_min_size(pos2(x, y), vec2(w, h)));
+        let start = win.rect.filter(|r| r.iter().all(|v| v.is_finite()) && r[2] > 40.0 && r[3] > 40.0).map_or_else(
+            || default_rect(&win.id, canvas, index),
+            |[x, y, w, h]| Rect::from_min_size(pos2(x, y), vec2(w, h)),
+        );
         let mut open = true;
         let mut close = false;
         let mut content = start.size();

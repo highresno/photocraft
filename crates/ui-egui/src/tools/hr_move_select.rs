@@ -26,9 +26,7 @@ pub(crate) fn double_click(app: &mut PhotocraftApp, d: [f64; 2]) -> bool {
     }
     let tol = tolerance(app);
     let probe = |app: &mut PhotocraftApp, target: &str| {
-        app.run("layer.pickAt", json!({"x": d[0], "y": d[1], "target": target, "select": false, "moveAutoSelect": true, "tolerance": tol}))
-            .ok()
-            .and_then(|v| v["layer"].as_u64())
+        app.run("layer.pickAt", json!({"x": d[0], "y": d[1], "target": target, "select": false, "moveAutoSelect": true, "tolerance": tol})).ok().and_then(|v| v["layer"].as_u64())
     };
     // fork: Illustrator's isolation mode (UPSTREAM.md › Select behind and isolation mode): a
     // double-click on a group isolates it (everything else dims and can't be picked) and picks
@@ -113,9 +111,9 @@ pub(crate) fn vector_like(app: &PhotocraftApp) -> bool {
         return true;
     }
     let Some(st) = app.session.active() else { return false };
-    st.active_layer
-        .and_then(|id| st.doc.layer(id).map(|l| (id, l)))
-        .is_some_and(|(id, l)| matches!(l.content, LayerContent::Shape(_)) || photocraft_engine::hr_vector_layer::owner(&st.doc, id).is_some())
+    st.active_layer.and_then(|id| st.doc.layer(id).map(|l| (id, l))).is_some_and(|(id, l)| {
+        matches!(l.content, LayerContent::Shape(_)) || photocraft_engine::hr_vector_layer::owner(&st.doc, id).is_some()
+    })
 }
 
 /// Does a Move-tool press pick the layer under it (`command`: ⌘/Ctrl held)? Always, as Vector's

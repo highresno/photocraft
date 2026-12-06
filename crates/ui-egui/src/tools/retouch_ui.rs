@@ -922,11 +922,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
                 &mut o.remove_mode,
                 &[
                     ("local".to_string(), tl!("Local AI"), tl!("An AI model on this computer. Rebuilds lines, edges and what was behind the object.")),
-                    (
-                        "cloud".to_string(),
-                        tl!("Cloud AI"),
-                        tl!("A cloud model with your API key (FLUX Fill or Nano Banana; add the key in the Generative Fill bar)."),
-                    ),
+                    ("cloud".to_string(), tl!("Cloud AI"), tl!("A cloud model with your API key (FLUX Fill or Nano Banana; add the key in the Generative Fill bar).")),
                     ("native".to_string(), tl!("Native"), tl!("The classic fill: copies texture from around the stroke. No AI.")),
                 ],
                 110.0,

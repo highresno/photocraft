@@ -78,8 +78,7 @@ fn selected_outlines(app: &PhotocraftApp) -> Vec<Vec<[f64; 2]>> {
     let canvas = st.doc.bounds();
     let mut out = Vec::new();
     for (_, _, l) in st.doc.walk() {
-        let inside = sel.contains(&l.id)
-            || st.doc.path_of(l.id).is_some_and(|p| (1..p.len()).any(|n| p.get(..n).and_then(|q| st.doc.layer_at(q)).is_some_and(|a| sel.contains(&a.id))));
+        let inside = sel.contains(&l.id) || st.doc.path_of(l.id).is_some_and(|p| (1..p.len()).any(|n| p.get(..n).and_then(|q| st.doc.layer_at(q)).is_some_and(|a| sel.contains(&a.id))));
         if !inside || l.is_group() {
             continue;
         }
@@ -315,10 +314,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
             }
             if tool == Tool::Reflect {
                 let d = [b[0] - o[0], b[1] - o[1]];
-                painter.line_segment(
-                    [to_scr([o[0] - d[0] * 50.0, o[1] - d[1] * 50.0]), to_scr([o[0] + d[0] * 50.0, o[1] + d[1] * 50.0])],
-                    Stroke::new(1.0, accent.gamma_multiply(0.6)),
-                );
+                painter.line_segment([to_scr([o[0] - d[0] * 50.0, o[1] - d[1] * 50.0]), to_scr([o[0] + d[0] * 50.0, o[1] + d[1] * 50.0])], Stroke::new(1.0, accent.gamma_multiply(0.6)));
             }
             if alt {
                 painter.text(to_scr(b) + egui::vec2(12.0, 12.0), egui::Align2::LEFT_TOP, "+", egui::FontId::proportional(14.0), accent);

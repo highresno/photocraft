@@ -16,8 +16,7 @@ pub(super) fn hex(c: [f32; 4]) -> String {
     format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
 }
 
-pub(crate) fn stroke_param(app: &PhotocraftApp) -> Value {
-    // fork: pub(crate) for hr_vector_tools
+pub(crate) fn stroke_param(app: &PhotocraftApp) -> Value { // fork: pub(crate) for hr_vector_tools
     let o = &app.ui.tool_options;
     if o.stroke_width <= 0.0 {
         return Value::Null;
@@ -186,8 +185,7 @@ fn line_history_name(tool: Tool) -> Option<&'static str> {
     (tool == Tool::Line).then_some("Line Tool")
 }
 
-pub(crate) fn fill_param(app: &PhotocraftApp) -> Value {
-    // fork: pub(crate) for hr_vector_tools
+pub(crate) fn fill_param(app: &PhotocraftApp) -> Value { // fork: pub(crate) for hr_vector_tools
     if app.ui.tool_options.shape_fill { tool_paint_param(app, false) } else { Value::Null }
 }
 

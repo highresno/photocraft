@@ -62,10 +62,10 @@ pub(crate) use keys::flow_key;
 pub use keys::handle_keys;
 pub use layout::layout;
 pub(crate) use layout::{hit_layer, offset_at, shows_own_layout};
-pub use options_bar::hr_compact_bar; // fork: UPSTREAM.md › Contextual task bar
 #[cfg(test)]
 use options_bar::num_field;
 pub use options_bar::options_bar;
+pub use options_bar::hr_compact_bar; // fork: UPSTREAM.md › Contextual task bar
 pub(crate) use options_bar::styles_at;
 #[cfg(test)]
 pub(crate) use options_bar::{kerning_label, parse_kerning};

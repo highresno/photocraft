@@ -176,8 +176,7 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
             return None;
         }
         // fork: the quick preview reads the layer's own rendered pixels (type, shape, smart object).
-        let own =
-            source.layer(id).filter(|l| quick && lifted.is_none() && !styled && !matches!(l.content, LayerContent::Raster(_))).and_then(|l| l.source_surface());
+        let own = source.layer(id).filter(|l| quick && lifted.is_none() && !styled && !matches!(l.content, LayerContent::Raster(_))).and_then(|l| l.source_surface());
         let image = match own {
             Some(s) => crate::transform_tex::read_surface(s, None, b, max_side),
             None => preview_image(&source, id, lifted.as_ref(), b, max_side, styled),
