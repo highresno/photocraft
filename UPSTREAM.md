@@ -82,6 +82,7 @@ the same commit. Format:
   - #10244 (Max Mittelstädt): PFM images with out-of-range values open without broken pixels. Upstream title: "fix: clamp overflowing PFM samples".
   - #10374 (DuBearte): Gradients and Patterns lists fill their panel. Upstream title: "fix(ui): Gradients and Patterns lists fill the panel (#10339)".
   - #10634 (geneing): Auto-Align no longer bends layers that were already lined up. Upstream title: "fix(align): stop bending aligned brackets".
+  - #10650 (Martinus): Placed JPEGs with broken headers are refused instead of read wrongly. Upstream title: "fix(io): reject incomplete JPEG frame component records".
 <!-- community-fixes-end -->
 
 ### Finder Layers panel (since 2026-12-05)
