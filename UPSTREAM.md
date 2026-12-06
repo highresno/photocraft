@@ -503,7 +503,8 @@ the same commit. Format:
 ### Short New Document dialog and Home presets (since 2026-12-04)
 - What: File > New shows no category tabs and no Saved presets, only four big cards (two by
   two): Square (1024 x 1024), Full HD (1920 x 1080), Clipboard (when an image is copied) and
-  Last used (the last document created). It opens on Clipboard if there is one, else Last used.
+  Last used (the last document created). Since 2026-12-06 Clipboard and Last used come first, and only
+  the card clicked shows selected (Last used no longer lights up beside a same-size Clipboard). It opens on Clipboard if there is one, else Last used.
   Preset Details stays on the right, always in full, and the cards are as tall as it. Save Preset
   is gone; instead an Add button beside the name field (2026-12-05) saves the settings as a preset
   with that name (same name replaces it). Saved presets come after the four cards (three rows,

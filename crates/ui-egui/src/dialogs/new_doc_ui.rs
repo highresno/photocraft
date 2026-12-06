@@ -445,9 +445,10 @@ pub const FORK_PRESETS: &[Preset] = &[("Square", 1024, 1024, 72.0), ("Full HD", 
 
 /// fork: the cards of the single preset list (see [`FORK_PRESETS`]), then the presets saved with Add.
 fn fork_cards(f: &Map<String, Value>, recent: &[DocumentSettings], saved: &[DocumentPreset]) -> Vec<Card> {
-    let mut cards: Vec<Card> = FORK_PRESETS.iter().copied().map(Card::Builtin).collect();
-    cards.extend(clipboard_preset(f).map(Card::Builtin));
+    // Clipboard and Last used first (Magnus, 2026-12-06), then the fixed sizes and his own.
+    let mut cards: Vec<Card> = clipboard_preset(f).map(Card::Builtin).into_iter().collect();
     cards.extend(recent.first().cloned().map(Card::Recent));
+    cards.extend(FORK_PRESETS.iter().copied().map(Card::Builtin));
     cards.extend(saved.iter().cloned().map(Card::Saved));
     cards
 }
@@ -645,7 +646,9 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                             let (w, h, _) = c.size(&units);
                             let on = match c {
                                 Card::Builtin(p) => chosen == p.0,
-                                Card::Recent(settings) => holds(f, settings),
+                                // fork: only the card clicked shows selected, not Clipboard and
+                                // Last used both when they have the same size.
+                                Card::Recent(settings) => holds(f, settings) && !f.contains_key("__preset") && !f.contains_key("__savedPreset"),
                                 Card::Saved(p) => get_s(f, "__savedPreset", "") == p.name,
                             };
                             ui.painter().rect_filled(
