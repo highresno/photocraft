@@ -277,6 +277,12 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
                         fields.extend(p.iter().filter(|(key, _)| !key.starts_with("__")).map(|(key, value)| (key.clone(), value.clone())));
                     }
                     fields.remove("__preview");
+                    // Points placed on the image (Blur Gallery pins, centres) are fractions of
+                    // the filter's bounds: the canvas, or the layer's pixels for Lens Flare.
+                    if let Some(b) = filter_bounds(app, LayerId(layer_id), &filter.command) {
+                        fields.insert("__bounds".into(), json!(b));
+                        crate::blur_pins::adopt_live(&mut fields, b);
+                    }
                     fields
                 }
             };
@@ -340,7 +346,20 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         crate::layer_style::properties_page(app, ui, &mut state.fields, "fx1");
     } else {
         egui::ScrollArea::vertical().id_salt("hr-fx-props-filter").auto_shrink([false, true]).show(ui, |ui| {
-            crate::filter_dialog::body(ui, &mut state.fields);
+            if crate::blur_pins::owns(&state.fields) {
+                crate::blur_pins::body(ui, &mut state.fields);
+            } else {
+                crate::filter_dialog::body(ui, &mut state.fields);
+                if crate::panels::hr_fx_handles::owns(&state.fields) {
+                    ui.add_space(4.0);
+                    let hint = if overlay_open(&ctx) {
+                        tl!("Drag the handle on the image to move the point.")
+                    } else {
+                        tl!("Double-click the effect to place its point on the image.")
+                    };
+                    ui.add(egui::Label::new(RichText::new(hint).color(t.text_dim).size(11.5)).wrap());
+                }
+            }
         });
     }
     let now = form_value(is_stage, &state.fields);
@@ -397,6 +416,97 @@ fn apply_stage(app: &mut PhotocraftApp, layer: u64, index: usize, fields: &Map<S
         app.run("layer.layerStyle.globalLight", light)?;
     }
     Ok(r)
+}
+
+/// The reference bounds of live filter `command` on `layer` (as the engine renders the stack):
+/// the layer's own pixels for Lens Flare and the render filters, else the canvas.
+fn filter_bounds(app: &PhotocraftApp, layer: LayerId, command: &str) -> Option<[f64; 4]> {
+    let st = app.session.active()?;
+    let canvas = st.doc.bounds();
+    let in_object = matches!(command, "filter.render.clouds" | "filter.render.differenceClouds" | "filter.render.fibers" | "filter.render.lensFlare");
+    let own = match st.doc.layer(layer).map(|l| &l.content) {
+        Some(photocraft_doc::LayerContent::Raster(s)) if in_object => Some(s.content_bounds()),
+        _ => None,
+    };
+    let b = own.filter(|b| !b.is_empty()).unwrap_or(canvas);
+    Some([f64::from(b.x0), f64::from(b.y0), f64::from(b.x1), f64::from(b.y1)])
+}
+
+fn overlay_open(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<Overlay>(overlay_id())).is_some()
+}
+
+/// The open settings window's filter fields, when they place something on the image.
+pub(crate) fn canvas_fields(ctx: &egui::Context) -> Option<Map<String, Value>> {
+    let ov = ctx.data(|d| d.get_temp::<Overlay>(overlay_id()))?;
+    let st = ctx.data(|d| d.get_temp::<FilterState>(filter_state_id()))?;
+    (ov.items.is_none() && st.layer == ov.layer && st.index == ov.index).then_some(st.fields)
+}
+
+/// Edit the open settings window's filter fields from the image; the window applies the change.
+pub(crate) fn with_canvas_fields<R>(ctx: &egui::Context, edit: impl FnOnce(&mut Map<String, Value>) -> R) -> Option<R> {
+    let mut fields = canvas_fields(ctx)?;
+    let r = edit(&mut fields);
+    let mut st = ctx.data(|d| d.get_temp::<FilterState>(filter_state_id()))?;
+    st.fields = fields;
+    ctx.data_mut(|d| d.insert_temp(filter_state_id(), st));
+    Some(r)
+}
+
+/// Whether the open settings window has handles on the image (the image then takes the pointer
+/// for them, as under a dialog; pan and zoom still work).
+pub(crate) fn canvas_handles_active(ctx: &egui::Context) -> bool {
+    canvas_fields(ctx).is_some_and(|f| crate::blur_pins::owns(&f) || crate::panels::hr_fx_handles::owns(&f))
+}
+
+/// The pointer on the free image while the window's handles own it (Blur Gallery pins go through
+/// `blur_pins::canvas`).
+pub(crate) fn handles_canvas(ctx: &egui::Context, xf: &crate::canvas::ViewXform, over: egui::Pos2, press: Option<egui::Pos2>) -> bool {
+    with_canvas_fields(ctx, |f| crate::panels::hr_fx_handles::canvas_on(f, ctx, xf, over, press)).unwrap_or(false)
+}
+
+/// Draw the window's handles (not Blur Gallery pins: `blur_pins::draw`).
+pub(crate) fn draw_handles(painter: &egui::Painter, xf: &crate::canvas::ViewXform) {
+    if let Some(f) = canvas_fields(painter.ctx()).filter(crate::panels::hr_fx_handles::owns) {
+        crate::panels::hr_fx_handles::draw(&f, painter, xf);
+    }
+}
+
+/// ⌫ / Delete with a Blur Gallery effect's window open removes the selected pin, not the effect
+/// or the layer.
+pub(crate) fn pin_delete_key(ctx: &egui::Context, focus: crate::shortcut_dispatch::Focus) -> bool {
+    if focus == crate::shortcut_dispatch::Focus::Text || !canvas_fields(ctx).is_some_and(|f| crate::blur_pins::owns(&f)) {
+        return false;
+    }
+    let pressed = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete) || i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace));
+    if pressed {
+        with_canvas_fields(ctx, crate::blur_pins::remove_selected);
+        ctx.request_repaint();
+    }
+    pressed
+}
+
+/// The canvas areas this frame (a press there never closes the settings window).
+fn canvas_rects_id() -> egui::Id {
+    egui::Id::unique("hr-fx-overlay-canvas-rects")
+}
+
+/// Called by each canvas as it is drawn.
+pub(crate) fn note_canvas(ctx: &egui::Context, rect: egui::Rect) {
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| {
+        let entry = d.get_temp_mut_or_insert_with(canvas_rects_id(), || (frame, Vec::<egui::Rect>::new()));
+        if entry.0 != frame {
+            *entry = (frame, Vec::new());
+        }
+        entry.1.push(rect);
+    });
+}
+
+fn on_canvas(ctx: &egui::Context, p: egui::Pos2) -> bool {
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data(|d| d.get_temp::<(u64, Vec<egui::Rect>)>(canvas_rects_id()))
+        .is_some_and(|(f, rects)| f.saturating_add(1) >= frame && rects.iter().any(|r| r.contains(p)))
 }
 
 // ---- The overlay: an effect's settings in the middle of the screen (double-click) ----
@@ -472,9 +582,21 @@ pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
     let t = Tokens::get(ctx);
     let mut outcome: Option<bool> = None;
+    // Movable (drag it by its title or background) and opened where it was last left. One with
+    // handles on the image first opens at the right, beside the image, so they stay in view.
+    let handles = crate::blur_pins::handles(&ov.original.command) || canvas_handles_active(ctx);
+    let screen = ctx.content_rect();
+    let (window_id, start, pivot) = if handles {
+        (egui::Id::unique("hr-fx-overlay-window-canvas"), egui::pos2(screen.right() - 420.0, screen.top() + 96.0), egui::Align2::LEFT_TOP)
+    } else {
+        (egui::Id::unique("hr-fx-overlay-window"), screen.center(), egui::Align2::CENTER_CENTER)
+    };
     let resp = egui::Window::new(crate::smart_ui::filter_label(&ov.original))
-        .id(egui::Id::unique("hr-fx-overlay-window"))
-        .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .id(window_id)
+        .pivot(pivot)
+        .default_pos(start)
+        .movable(true)
+        .constrain(true)
         .collapsible(false)
         .resizable(false)
         .title_bar(false)
@@ -499,7 +621,12 @@ pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 });
             });
         });
-    // A click outside (not on a menu or picker it opened) keeps the changes and closes it.
+    // The image under it stays free: its handles, pan and zoom (`dialogs::free_press`).
+    if let Some(r) = &resp {
+        crate::dialogs::add_free_rect(ctx, r.response.rect);
+    }
+    // A click outside (not on a menu or picker it opened, nor on the image) keeps the changes and
+    // closes it.
     if outcome.is_none() && clicked_outside(ctx, resp.as_ref().map(|r| r.response.layer_id), ov.opened) {
         outcome = Some(true);
     }
@@ -548,7 +675,7 @@ fn clicked_outside(ctx: &egui::Context, window: Option<egui::LayerId>, opened: u
     if ctx.cumulative_frame_nr() <= opened.saturating_add(1) {
         return false;
     }
-    ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten()).is_some_and(|pos| match ctx.layer_id_at(pos) {
+    ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten()).is_some_and(|pos| !on_canvas(ctx, pos) && match ctx.layer_id_at(pos) {
         Some(l) if Some(l) == window => false,
         Some(l) => !matches!(l.order, egui::Order::Foreground | egui::Order::Tooltip | egui::Order::Debug),
         None => true,

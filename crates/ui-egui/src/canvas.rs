@@ -835,7 +835,9 @@ fn handle_dialog_canvas_input(app: &mut PhotocraftApp, input: DialogCanvasInput<
     let refine_brushing =
         input.primary && app.ui.dialogs.last().is_some_and(|d| crate::select_mask_view::owns(&d.fields) && crate::select_mask_view::brush_on(&d.fields));
     // Field Blur's pins are placed and dragged on the image (`blur_pins`).
-    let pinning = input.primary && app.ui.dialogs.last().is_some_and(|d| crate::blur_pins::owns(&d.fields));
+    let pinning = input.primary
+        && (app.ui.dialogs.last().is_some_and(|d| crate::blur_pins::owns(&d.fields))
+            || (app.ui.dialogs.is_empty() && crate::panels::hr_fx_props::canvas_handles_active(input.ctx))); // fork: live effects
     // A filter dialog with a preview window (Smart Sharpen, Unsharp Mask, Reduce Noise…): the image
     // is its locator, and a click centres the window there (#9648), whatever the tool. Only the
     // press counts: as in the reference application, dragging on afterwards leaves the window be.
@@ -963,7 +965,9 @@ fn handle_dialog_canvas_input(app: &mut PhotocraftApp, input: DialogCanvasInput<
         && let Some(p) = crate::dialogs::free_pointer_over(input.ctx, input.rect)
     {
         let press = crate::dialogs::free_press(input.ctx, input.rect);
-        crate::blur_pins::canvas(app, input.ctx, input.xf, p, press);
+        if !crate::blur_pins::canvas(app, input.ctx, input.xf, p, press) {
+            crate::panels::hr_fx_props::handles_canvas(input.ctx, input.xf, p, press); // fork: live effects
+        }
     } else if locating
         && !input.middle
         && let Some(p) = crate::dialogs::free_pointer_over(input.ctx, input.rect)
@@ -2406,7 +2410,9 @@ pub fn canvas_view(app: &mut PhotocraftApp, ui: &mut egui::Ui, idx: usize, rect:
     let img_rect = xf.doc_rect(doc.bounds());
 
     // Under an open dialog the canvas widget is inert, but the image still pans and zooms.
-    let under_dialog = !app.ui.dialogs.is_empty();
+    // fork: a live effect's settings window with handles on the image (UPSTREAM.md › Live Effects).
+    crate::panels::hr_fx_props::note_canvas(&ctx, rect);
+    let under_dialog = !app.ui.dialogs.is_empty() || crate::panels::hr_fx_props::canvas_handles_active(&ctx);
     let free_hover = under_dialog && crate::dialogs::free_pointer_over(&ctx, rect).is_some();
     // A press on the canvas while a tool letter is held makes that tool temporary (#2672).
     if !under_dialog && ctx.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| rect.contains(p))) {

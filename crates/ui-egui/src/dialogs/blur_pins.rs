@@ -206,6 +206,27 @@ pub fn reset(fields: &mut Map<String, Value>) {
     select(fields, Some(0));
 }
 
+/// fork: a live effect's recorded settings as the workspace edits them (UPSTREAM.md › Live
+/// Effects). Bounds are the filter's own (the canvas, for a live stack); flat single-shape params
+/// (`centerX`, `centerY`, …) become the one pin, and a pin is selected.
+pub(crate) fn adopt_live(fields: &mut Map<String, Value>, b: [f64; 4]) {
+    let Some(k) = kind(fields) else { return };
+    fields.insert("__bounds".into(), json!(b));
+    if k != Kind::Tilt && !fields.get("pins").is_some_and(Value::is_array) {
+        let num = |key: &str| fields.get(key).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(0.5).clamp(0.0, 1.0);
+        let (x, y) = (num("centerX"), num("centerY"));
+        reset(fields);
+        let mut list = pins(fields);
+        if let Some(p) = list.first_mut() {
+            (p.x, p.y) = (x, y);
+        }
+        set_pins(fields, &list);
+    }
+    if selected(fields).is_none() {
+        select(fields, (!pins(fields).is_empty()).then_some(0));
+    }
+}
+
 /// Where the dialog first opens (offset from the window's top-left): at the right edge, beside the
 /// image, as Photoshop docks its Blur Tools panel, so the pins under it stay in view. Moved, it
 /// reopens where it was left, like any dialog.
@@ -531,8 +552,15 @@ fn grab(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> Grab {
 /// primary button is held (`dialogs::free_press`), both in screen points. Returns whether the
 /// workspace took it.
 pub fn canvas(app: &mut PhotocraftApp, ctx: &egui::Context, xf: &ViewXform, over: Pos2, press: Option<Pos2>) -> bool {
-    let Some(d) = app.ui.dialogs.last_mut().filter(|d| owns(&d.fields)) else { return false };
-    let f = &mut d.fields;
+    if let Some(d) = app.ui.dialogs.last_mut().filter(|d| owns(&d.fields)) {
+        return canvas_on(&mut d.fields, ctx, xf, over, press);
+    }
+    // fork: a live effect's settings window edits the same pins (UPSTREAM.md › Live Effects).
+    crate::panels::hr_fx_props::with_canvas_fields(ctx, |f| owns(f) && canvas_on(f, ctx, xf, over, press)).unwrap_or(false)
+}
+
+/// [`canvas`] on the given fields.
+pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &ViewXform, over: Pos2, press: Option<Pos2>) -> bool {
     let Some(b) = bounds(f) else { return false };
     let Some(k) = kind(f) else { return false };
     let (start, down) = ctx.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down()));
@@ -687,14 +715,23 @@ fn draw_line(painter: &egui::Painter, a: Pos2, b: Pos2, dash: bool) {
 /// selected) and, round the selected one, its ring with the amount as an arc from the top, and
 /// its outline and handles or Tilt-Shift's lines.
 pub fn draw(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) {
-    let Some(d) = app.ui.dialogs.last().filter(|d| owns(&d.fields)) else { return };
-    let Some(b) = bounds(&d.fields) else { return };
-    let Some(k) = kind(&d.fields) else { return };
-    let sel = selected(&d.fields);
+    if let Some(d) = app.ui.dialogs.last().filter(|d| owns(&d.fields)) {
+        draw_fields(&d.fields, painter, xf);
+    } else if let Some(f) = crate::panels::hr_fx_props::canvas_fields(painter.ctx()).filter(owns) {
+        // fork: a live effect's settings window (UPSTREAM.md › Live Effects).
+        draw_fields(&f, painter, xf);
+    }
+}
+
+/// [`draw`] for the given fields.
+fn draw_fields(fields: &Map<String, Value>, painter: &egui::Painter, xf: &ViewXform) {
+    let Some(b) = bounds(fields) else { return };
+    let Some(k) = kind(fields) else { return };
+    let sel = selected(fields);
     let (dark, light) = (Stroke::new(3.0, Color32::from_black_alpha(150)), Stroke::new(1.5, Color32::from_white_alpha(235)));
     let screen = |p: [f64; 2]| xf.to_screen(p[0] as f32, p[1] as f32);
     let handle_stroke = Stroke::new(1.0, Color32::from_black_alpha(180));
-    for (i, p) in pins(&d.fields).into_iter().enumerate() {
+    for (i, p) in pins(fields).into_iter().enumerate() {
         let c = screen(to_doc(b, p));
         if sel != Some(i) {
             painter.circle_stroke(c, DOT, dark);

@@ -52,6 +52,12 @@ fn rects(ctx: &egui::Context) -> Vec<egui::Rect> {
     ctx.data(|m| m.get_temp(egui::Id::unique(RECTS))).unwrap_or_default()
 }
 
+/// fork: a window that is not a dialog (a live effect's settings) but sits over the image like one
+/// this frame, so a press on it is not a press on the image (UPSTREAM.md › Live Effects).
+pub(crate) fn add_free_rect(ctx: &egui::Context, rect: egui::Rect) {
+    ctx.data_mut(|m| m.get_temp_mut_or_default::<Vec<egui::Rect>>(egui::Id::unique(RECTS)).push(rect));
+}
+
 /// The window drag target must not cover a dialog which has been moved into the title bar.
 pub(crate) fn titlebar_drag_area_is_clear(ctx: &egui::Context, area: egui::Rect) -> bool {
     rects(ctx).iter().all(|dialog| !dialog.intersects(area))

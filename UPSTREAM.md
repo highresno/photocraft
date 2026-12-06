@@ -582,6 +582,22 @@ the same commit. Format:
   stack's result, and each effect's own mask still applies inside it. Its right-click menu:
   Disable/Enable, Clear, Invert, Apply Filter to Mask (`smart_ui.rs` `fork_header_geometry`,
   `fork_effects_mask_menu`, `fork_mask_filter_menu`).
+- 2026-12-06: an effect's settings window (double-click) is movable and no longer locks the
+  image. Drag it by its title or background; it reopens where it was left (one place for plain
+  effects, opening in the middle, and one for effects with handles, opening at the right). A
+  click on the image no longer closes it; pan and zoom work under it. Effects that place things on
+  the image get their handles while the window is open, as in Filter › Blur Gallery: Field, Iris,
+  Spin Blur and Tilt-Shift use upstream's pins (`blur_pins`: click to add a pin, drag pins, rings
+  and shape handles, ⌫ removes the selected pin; flat `centerX`/`centerY` params become the first
+  pin, `blur_pins::adopt_live`); Radial Blur's and Lens Flare's centre, Lighting Effects' light
+  and target, and Path Blur's start and end get draggable points (`panels/hr_fx_handles.rs`), the
+  numeric fields stay. Why: Magnus found the centred, locked window useless for Field Blur. Files:
+  `panels/hr_fx_props.rs` (window, `canvas_fields`, `with_canvas_fields`, `canvas_handles_active`,
+  `pin_delete_key`, `note_canvas`), `panels/hr_fx_handles.rs`, `// fork:` lines in
+  `dialogs/blur_pins.rs` (`canvas`/`draw` split into `canvas_on`/`draw_fields`, `adopt_live`),
+  `dialogs.rs` (`add_free_rect`), `canvas.rs` (`under_dialog`, `pinning`), `canvas/paint.rs`,
+  `input/shortcuts.rs`. On sync: if upstream changes `blur_pins::canvas`/`draw`, keep the split;
+  new on-image point params (`*X`/`*Y` pairs) can be added to `hr_fx_handles::PAIRS`.
 
 ### Tests (since 2026-12-06)
 - What: 504 of upstream's interface tests (`photocraft-ui-egui` lib) carry
