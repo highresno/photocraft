@@ -570,7 +570,8 @@ the same commit. Format:
   document presets (`document.presets.*`, kept in preferences). The Home screen shows the
   dialog's whole contents (cards and Preset Details, from `body`) with a Create button under
   them (2026-12-05), in a column as wide as that (`HOME_COLUMN`): a click picks a card, a double-click or Create makes the document. Custom
-  background colour on Home opens the dialog, where the Color Picker lives.
+  background colour on Home opens the compact Color Picker right there (2026-12-06 audit; it used
+  to open the whole New Document dialog over Home).
   The Clipboard card shows a clipboard icon and Last used a history icon (Hugeicons, base copies
   `assets/icons/{clipboard,history}.svg` with lines in `icon_data.rs`) instead of a page shape.
 - Why: Magnus only ever uses these sizes and wants them one click away.
@@ -1036,12 +1037,11 @@ the same commit. Format:
   the canvas path menu (Pen, Path Selection, Direct Selection) and in a Paths panel row's menu,
   makes a shape layer of the path (engine `path.toShape`: foreground fill, no stroke; the Work
   Path goes into it), one undo step. Path Selection: moving a path or its selected components
-  snaps the anchor nearest the press to the same Smart Guides. The Pen is vector-first (Magnus,
-  2026-12-05, after a day of Path first): it starts in Shape (shown as Vector) mode, so drawing
-  makes a vector shape in the selected Vector layer (or a new one), and Vector to Path turns it
-  into a path afterwards. Prefs saved before are put in Shape mode once through
-  `hr_pen_vector_migrated` (the older `hr_pen_path_migrated` is kept only so old prefs read) in
-  `state/tool_options.rs` and `tool_memory.rs`, and in Shape mode its bar has the
+  snaps the anchor nearest the press to the same Smart Guides. The Pen's mode follows the Pixel /
+  Vector switch (see "Pixel / Vector toolbar switch"; the earlier vector-first default and its
+  one-time prefs migration are gone, 2026-12-06): in Shape (shown as Vector) mode drawing makes a
+  vector shape in the selected Vector layer (or a new one), and Vector to Path turns it into a path
+  afterwards. In Shape mode its bar has the
   shape tools' Fill, Stroke colour, width and dash controls. A swap button between the Fill and
   Stroke swatches (every tool that shows them) swaps the selected shape's fill and stroke and the
   next shape's (foreground/background colours, gradients, on/off). Delete/Backspace with
@@ -1384,8 +1384,9 @@ the same commit. Format:
   `panels.rs` (mod).
 - Also (Magnus, 2026-12-05 19:19): the Pen and the shape tools draw paths in Pixel mode and
   vector shapes in Vector mode (`follow_mode`, applied on each switch and at start in
-  `tool_memory.rs`); the options bar can still change it until the next switch or restart. This
-  replaces the always vector-first Pen default.
+  `tool_memory.rs`). A Path/Vector choice made in the options bar is kept for that side, across
+  switches and restarts (`hr_pixel_modes`, `hr_vector_modes`, 2026-12-06 audit). This replaces the
+  always vector-first Pen default.
 - On sync: if upstream changes `TOOL_SECTIONS` or how the toolbar reads it, keep the toolbar
   reading `hr_vector_toolbar::sections(app)`. New upstream vector tools may belong in
   `VECTOR_SECTIONS` too.

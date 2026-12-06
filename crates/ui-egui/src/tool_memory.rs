@@ -315,10 +315,6 @@ pub fn restore(app: &mut PhotocraftApp) {
     if let Some(saved) = saved.as_object()
         && let Ok(Value::Object(mut cur)) = serde_json::to_value(&app.ui.tool_options)
     {
-        // fork: prefs from before the flag existed get the one-time Pen mode reset in `sanitize`.
-        if !saved.contains_key("hr_pen_vector_migrated") {
-            cur.insert("hr_pen_vector_migrated".into(), Value::Bool(false));
-        }
         for (k, v) in saved {
             let Some(old) = cur.get(k).cloned() else { continue };
             cur.insert(k.clone(), v.clone());
@@ -334,8 +330,19 @@ pub fn restore(app: &mut PhotocraftApp) {
     } else if !saved.is_null() {
         log::warn!("Preferences: the remembered tool options are not an object; using the defaults");
     }
-    // fork: Pen and shape tools start in the mode of the Pixel / Vector switch (UPSTREAM.md ›
-    // Pixel / Vector toolbar switch).
+    // fork: Pen and shape tools start in the mode of the Pixel / Vector switch, or the one chosen
+    // on that side before (UPSTREAM.md › Pixel / Vector toolbar switch).
+    {
+        let o = &mut app.ui.tool_options;
+        let current = Some((o.vector_mode.clone(), o.shape_mode.clone()));
+        if saved.is_object() {
+            if o.hr_vector_toolbar {
+                o.hr_vector_modes = current;
+            } else {
+                o.hr_pixel_modes = current;
+            }
+        }
+    }
     crate::panels::hr_vector_toolbar::follow_mode(&mut app.ui.tool_options);
     app.prefs_rt.tool_options = Some(app.ui.tool_options.clone());
     restore_colors(app);
@@ -354,12 +361,6 @@ pub(crate) fn style_range(style: &str) -> std::ops::RangeInclusive<f32> {
 /// takes the default.
 pub(crate) fn sanitize(o: &mut ToolOptions) {
     let d = ToolOptions::default();
-    // fork: the Pen is vector-first: prefs saved before that start it in Shape (Vector) mode once.
-    if !o.hr_pen_vector_migrated {
-        o.vector_mode = d.vector_mode.clone();
-        o.hr_pen_vector_migrated = true;
-        o.hr_pen_path_migrated = true;
-    }
     let fit = |v: &mut f32, lo: f32, hi: f32, def: f32| *v = if v.is_nan() { def } else { v.clamp(lo, hi) };
     fit(&mut o.tolerance, 0.0, 255.0, d.tolerance);
     fit(&mut o.feather, 0.0, 1000.0, d.feather);

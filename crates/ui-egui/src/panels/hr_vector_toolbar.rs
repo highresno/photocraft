@@ -89,6 +89,13 @@ pub(crate) fn set_mode(app: &mut PhotocraftApp, vector: bool) {
     } else {
         o.hr_pixel_tool = Some(current);
     }
+    // The side being left keeps the Pen and shape modes chosen on it.
+    let chosen = Some((o.vector_mode.clone(), o.shape_mode.clone()));
+    if o.hr_vector_toolbar {
+        o.hr_vector_modes = chosen;
+    } else {
+        o.hr_pixel_modes = chosen;
+    }
     o.hr_vector_toolbar = vector;
     follow_mode(o);
     let (sections, remembered) = if vector { (VECTOR_SECTIONS, o.hr_vector_tool) } else { (super::toolbar::TOOL_SECTIONS, o.hr_pixel_tool) };
@@ -104,11 +111,14 @@ pub(crate) fn set_mode(app: &mut PhotocraftApp, vector: bool) {
 
 /// The Pen and shape tools draw what the switch says (Magnus, 2026-12-05): paths in Pixel mode,
 /// vector shapes in Vector mode; the options bar still changes it, and Path to Vector / Vector
-/// to Path convert afterwards. Applied on each switch and when the app starts.
+/// to Path convert afterwards. Applied on each switch and when the app starts; a choice made in
+/// the options bar on a side is kept for that side (2026-12-06 audit).
 pub(crate) fn follow_mode(o: &mut crate::state::ToolOptions) {
+    let kept = if o.hr_vector_toolbar { o.hr_vector_modes.clone() } else { o.hr_pixel_modes.clone() };
     let mode = if o.hr_vector_toolbar { "shape" } else { "path" };
-    o.vector_mode = mode.into();
-    o.shape_mode = mode.into();
+    let (pen, shape) = kept.unwrap_or_else(|| (mode.into(), mode.into()));
+    o.vector_mode = pen;
+    o.shape_mode = shape;
 }
 
 /// The most the switch can be wide, for the title bar to leave room for it.
