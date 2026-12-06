@@ -68,6 +68,7 @@ mod saturation;
 mod sensor;
 mod sony;
 mod sony_metadata;
+pub mod spectral;
 mod sraw;
 mod tiff;
 mod tiffep;
