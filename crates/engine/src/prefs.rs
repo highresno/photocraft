@@ -410,6 +410,9 @@ pub struct Interface {
     /// fork: Magnus's UI Brightness for the one theme, 1 (darker) to 10 (lighter); see
     /// UPSTREAM.md › One dark theme.
     pub ui_brightness: u32,
+    /// fork: the background opacity (40–100 %) of Focus mode's floating windows; their content
+    /// stays opaque (UPSTREAM.md › Focus mode).
+    pub focus_window_opacity: f32,
 }
 
 impl Default for Interface {
@@ -439,6 +442,7 @@ impl Default for Interface {
             notification_auto_hide: true,
             notification_duration_seconds: 6,
             ui_brightness: 5,
+            focus_window_opacity: 100.0, // fork
         }
     }
 }

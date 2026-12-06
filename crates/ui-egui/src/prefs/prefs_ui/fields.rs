@@ -39,6 +39,7 @@ pub(super) fn humanize(key: &str) -> String {
         "keepQualityTransforming" => return "Keep Quality When Transforming".into(),             // fork
         "vectorMaskOverlayColor" => return "Vector Mask Overlay Color".into(),                   // fork
         "vectorMaskOverlayOpacity" => return "Vector Mask Overlay Strength (%)".into(),          // fork
+        "focusWindowOpacity" => return "Focus Mode Window Background Opacity (%)".into(),     // fork
         // Units & Rulers › Column Size (in points), as translated for New Guide Layout.
         "columnWidth" => return "Column width".into(),
         _ => {}
