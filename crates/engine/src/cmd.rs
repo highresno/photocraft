@@ -108,6 +108,7 @@ pub mod layer_label_cmds;
 pub mod fx_layer_cmds;
 // fork: Pathfinder on vector shapes (UPSTREAM.md › Merge Shapes panel).
 pub mod hr_genfill_cmds; // fork: Generative Fill
+pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
 pub mod hr_pathfinder_cmds;
 pub mod hr_shape_builder_cmds; // fork: Shape Builder
 pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth

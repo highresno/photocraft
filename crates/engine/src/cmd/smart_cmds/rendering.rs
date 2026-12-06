@@ -426,6 +426,8 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
                 None => (cur.surface.clone(), cur.extent),
             },
             None => {
+                // fork: a live Lens Blur's depth channel or mask (hr_live_depth).
+                let _depth = crate::cmd::hr_live_depth::scope(crate::cmd::hr_live_depth::depth_for(doc, crate::fx_layer_cmds::stack_owner(&doc.layers, sm), f));
                 let mut out = apply_smart_filter(f, sm, &cur.surface, bounds, cur.extent, ctx)?;
                 // fork: Lock Transparency keeps a live filter's alpha, as for a destructive filter.
                 if lock_alpha {

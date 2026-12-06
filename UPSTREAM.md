@@ -2146,6 +2146,17 @@ the same commit. Format:
   `tools/remove_type_layer_tests.rs` that expect the prompt for these tools on Smart Object, type
   and fill layers now see a new layer instead; adapt them if upstream changes the prompt.
 
+### Live Lens Blur depth (since 2026-12-06)
+- What: Lens Blur stays a live effect when its depth comes from an alpha channel or the layer
+  mask (it used to refuse to be live). The depth is read from the document at render time and the
+  effect re-renders when that channel or mask changes.
+- Why: Magnus's improvement phase 3 (effects gaps): no destructive Lens Blur needed for depth.
+- Files: `crates/engine/src/cmd/hr_live_depth.rs` (new: thread-local depth during a live render,
+  `depth_for`, `scope`, `fill`, `stack_key`); `// fork:` lines in `cmd.rs` (module),
+  `filters.rs` (`apply_filter_to_surface_in`, the old refusal removed), `smart_cmds/rendering.rs`
+  (`render_in`) and `fx_layer_cmds.rs` (live cache keys mix in the depth).
+- On sync: if upstream makes Lens Blur depth live itself, drop `hr_live_depth.rs` and these lines.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)

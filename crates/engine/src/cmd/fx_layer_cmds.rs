@@ -531,7 +531,8 @@ fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
         Some(l) if l.is_group() => group_source(doc, l).unwrap_or_else(|| Surface::new(fmt)),
         _ => owner.and_then(Layer::source_surface).cloned().unwrap_or_else(|| Surface::new(fmt)),
     };
-    let masks = masks_fingerprint(owner);
+    // fork: a live Lens Blur's depth is part of what the stack shows (hr_live_depth).
+    let masks = crate::cmd::hr_live_depth::mix(masks_fingerprint(owner), owner.map_or([0; 32], |l| crate::cmd::hr_live_depth::stack_key(doc, l.id)));
     let shown = |raw: Surface| (Some(raw), owner.map(|l| Box::new(l.clone())));
     let mut memos = LIVE_MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(i) = memos.iter().position(|m| m.contents == sm.contents_id && m.fmt == fmt) {
@@ -627,6 +628,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
     let mut seen = std::collections::HashSet::new();
     for id in ids {
         let mut fresh = false;
+        let depth = crate::cmd::hr_live_depth::stack_key(doc, id); // fork: live Lens Blur depth
         let Some(l) = doc.layer_mut(id) else { continue };
         let Some(sm) = l.effects.live.as_deref_mut() else { continue };
         if !seen.insert(sm.contents_id) {
@@ -652,7 +654,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
         }
         let Some(sm) = l.effects.live.as_deref_mut() else { continue };
         let (contents, missing) = (sm.contents_id, sm.cache.is_none());
-        let masks = masks_fingerprint(Some(l));
+        let masks = crate::cmd::hr_live_depth::mix(masks_fingerprint(Some(l)), depth);
         let stale = match l.source_surface() {
             Some(raw) => live_stale(contents, fmt, raw, masks),
             None if l.is_group() => group_stale(contents, fmt, group_fingerprint(l).0, masks),

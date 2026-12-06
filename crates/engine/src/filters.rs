@@ -220,6 +220,7 @@ pub(crate) fn apply_filter_to_surface_in(
         return Ok(crate::plugin_cmds::apply_to_surface(id, params, surf, selection, canvas));
     }
     let Some(mut fp) = params_for(id, params) else { return Ok(None) };
+    crate::cmd::hr_live_depth::fill(&mut fp); // fork: live Lens Blur depth
     // A map that can no longer be read (moved or deleted since) leaves the pixels alone, like an
     // unknown filter; the command itself already refused an unreadable map when it was added.
     // The stack owns progress across filters; this operation only inherits cancellation.
@@ -349,9 +350,7 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
                 && (colors.is_none() || !changes_alpha)
                 && p.get("destructive").and_then(Value::as_bool) != Some(true);
             if live {
-                if matches!(fp, FilterParams::LensBlur { depth: algo::DepthSource::Channel, .. }) {
-                    return Err(EngineError::Other("Lens Blur can't read an alpha channel as depth in a live filter: choose Apply to Pixels first".into()));
-                }
+                // fork: a live Lens Blur reads its alpha-channel depth at every render (hr_live_depth).
                 let params = match &fp {
                     FilterParams::Displace { map: Some(map), .. }
                         if photocraft_io::smart_map::displace_embedded_map(&params).is_none() && crate::filters_ext::map_path(&params).is_none() =>
