@@ -663,7 +663,13 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                                 ui.painter().rect_stroke(r, t.radius, Stroke::new(1.5, t.accent), StrokeKind::Inside);
                             }
                             let mid = r.center().y;
-                            page_icon(ui, Rect::from_center_size(pos2(r.center().x, mid - 30.0), vec2(40.0, 40.0)), w, h, &t);
+                            let icon_r = Rect::from_center_size(pos2(r.center().x, mid - 30.0), vec2(40.0, 40.0));
+                            // fork: Clipboard and Last used show what they are, not a page shape.
+                            match c {
+                                Card::Builtin(p) if p.0 == CLIPBOARD => icons::paint(ui, icon_r, "clipboard", 32.0, t.text_dim),
+                                Card::Recent(_) => icons::paint(ui, icon_r, "history", 32.0, t.text_dim),
+                                _ => page_icon(ui, icon_r, w, h, &t),
+                            }
                             // fork: the last document created is "Last used", whatever its size.
                             let shown_title = c.label();
                             let title = card_title(ui.painter(), &shown_title, card.x - 12.0, t.text);

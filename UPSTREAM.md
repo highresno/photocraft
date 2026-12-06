@@ -512,6 +512,8 @@ the same commit. Format:
   dialog's whole contents (cards and Preset Details, from `body`) with a Create button under
   them (2026-12-05), in a column as wide as that (`HOME_COLUMN`): a click picks a card, a double-click or Create makes the document. Custom
   background colour on Home opens the dialog, where the Color Picker lives.
+  The Clipboard card shows a clipboard icon and Last used a history icon (Hugeicons, base copies
+  `assets/icons/{clipboard,history}.svg` with lines in `icon_data.rs`) instead of a page shape.
 - Why: Magnus only ever uses these sizes and wants them one click away.
 - Files: `crates/ui-egui/src/dialogs/new_doc_ui.rs` (`FORK_PRESETS`, `fork_cards`,
   `home_presets`, `body`), `crates/ui-egui/src/dialogs.rs` (two `fork:` width lines),

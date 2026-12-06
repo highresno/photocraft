@@ -55,9 +55,11 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("circle", include_bytes!("../../../assets/icons/circle.svg")),
     ("circle-dashed", include_bytes!("../../../assets/icons/circle-dashed.svg")),
     ("circle-dot", include_bytes!("../../../assets/icons/circle-dot.svg")),
+    ("clipboard", include_bytes!("../../../assets/icons/clipboard.svg")), // fork: New Document Clipboard card
     ("clip-below", include_bytes!("../../../assets/icons/clip-below.svg")),
     ("clip-release", include_bytes!("../../../assets/icons/clip-release.svg")),
     ("clock", include_bytes!("../../../assets/icons/clock.svg")),
+    ("history", include_bytes!("../../../assets/icons/history.svg")), // fork: New Document Last used card
     ("cloud", include_bytes!("../../../assets/icons/cloud.svg")),
     ("compass", include_bytes!("../../../assets/icons/compass.svg")),
     ("contrast", include_bytes!("../../../assets/icons/contrast.svg")),
