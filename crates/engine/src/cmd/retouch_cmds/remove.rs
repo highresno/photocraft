@@ -60,6 +60,8 @@ struct Plan {
     all_layers: bool,
     /// The fill goes to a new layer above the target instead of into it.
     new_layer: bool,
+    /// fork: try the local AI model (LaMa) before the classical fill.
+    ai: bool,
 }
 
 /// The stroke's bounding box (points ± the brush radius), before any coverage is rendered.
@@ -129,12 +131,15 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
     if area.is_empty() {
         return Err(bad(CMD, "the stroke is outside the canvas"));
     }
-    let window = area.inflate(sampling_margin(area).min(MAX_MARGIN)).intersect(&canvas);
+    let ai = flag(p, "ai", true); // fork
+    // fork: the AI fill understands more of the scene with more around the hole.
+    let margin = if ai && photocraft_algo::remove_ai::ready() { sampling_margin(area).max(photocraft_algo::remove_ai::CONTEXT) } else { sampling_margin(area) };
+    let window = area.inflate(margin.min(MAX_MARGIN)).intersect(&canvas);
     let close_loops = flag(p, "closeLoops", true);
     let all_layers = flag(p, "sampleAllLayers", false) && targets_pixels(p);
     // A mask or channel has no "above": the fill goes where the stroke went.
     let new_layer = flag(p, "newLayer", false) && targets_pixels(p);
-    Ok(Plan { id, strokes, window, close_loops, all_layers, new_layer })
+    Ok(Plan { id, strokes, window, close_loops, all_layers, new_layer, ai })
 }
 
 /// The hole over the plan's window: the strokes' footprints, their enclosed areas and a margin,
@@ -191,8 +196,13 @@ fn run_remove(doc: &mut Document, plan: &Plan, p: &Value, ctx: &crate::jobs::Job
         return Ok(None);
     }
     let (w, h) = (win.width() as usize, win.height() as usize);
+    // fork: LaMa (local AI) first on RGB pixels, the classical fill when it's off or can't help.
+    let rgb = plan.ai && matches!(fmt.mode, photocraft_color::ColorMode::Rgb | photocraft_color::ColorMode::Indexed) && (img.ch == 3 || (img.ch == 4 && fmt.alpha));
     let mut data = ctx
-        .stage(0.0, 1.0, label, |ctl| photocraft_algo::remove::remove_with(w, h, img.ch, &img.data, &hole, SEED, ctl))
+        .stage(0.0, 1.0, label, |ctl| match if rgb { photocraft_algo::remove_ai::ai_fill(w, h, img.ch, &img.data, &hole, SEED, ctl)? } else { None } {
+            Some(out) => Ok(out),
+            None => photocraft_algo::remove::remove_with(w, h, img.ch, &img.data, &hole, SEED, ctl),
+        })
         .map_err(|_| EngineError::Cancelled)?;
     // The fill's seam blending can step slightly past the storable range.
     clamp_samples(&fmt, &mut data);

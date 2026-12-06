@@ -3,7 +3,7 @@ name = "photocraft-ml"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "fork: local AI models (SAM 2.1, BiRefNet) for Object Selection and Select Subject"
+description = "fork: local AI models (SAM 2.1, BiRefNet, LaMa) for Object Selection, Select Subject and Remove"
 
 [lints]
 workspace = true

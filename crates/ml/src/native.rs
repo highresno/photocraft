@@ -18,14 +18,20 @@ const SAM_DIR: &str = "sam2.1-hiera-small";
 /// BiRefNet lite (1024 × 1024), ONNX export by onnx-community.
 const SUBJECT_URL: &str = "https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/main/onnx/model.onnx";
 const SUBJECT_DIR: &str = "birefnet-lite";
+/// LaMa (big-lama, Apache-2.0) inpainting at 512 × 512, ONNX export by Carve (opset 17).
+const LAMA_URL: &str = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx";
+const LAMA_DIR: &str = "lama";
+/// LaMa's fixed input side.
+const LAMA_INPUT: usize = 512;
 /// Refuse absurd downloads (the real files are a few hundred MB).
 const MAX_DOWNLOAD: u64 = 4 << 30;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
-static STATUS: Mutex<[Status; 2]> = Mutex::new([Status::Missing, Status::Missing]);
+static STATUS: Mutex<[Status; 3]> = Mutex::new([Status::Missing, Status::Missing, Status::Missing]);
 static SAM: Mutex<Option<Sam>> = Mutex::new(None);
 static SUBJECT: Mutex<Option<Session>> = Mutex::new(None);
+static LAMA: Mutex<Option<Session>> = Mutex::new(None);
 
 #[derive(Clone, Debug, PartialEq)]
 enum Status {
@@ -62,16 +68,17 @@ pub fn enable() {
         return;
     }
     let Some(dir) = models_dir() else {
-        *lock(&STATUS) = [Status::Failed("no models folder".into()), Status::Failed("no models folder".into())];
+        *lock(&STATUS) = std::array::from_fn(|_| Status::Failed("no models folder".into()));
         return;
     };
     *lock(&DIR) = Some(dir.clone());
     let spawned = std::thread::Builder::new().name("photocraft-ml-download".into()).spawn(move || {
         fetch(0, &dir.join(SUBJECT_DIR), || subject_file(&dir), |d| download(SUBJECT_URL, &d.join("model.onnx")));
         fetch(1, &dir.join(SAM_DIR), || sam_files(&dir), |d| download_zip(SAM_URL, d));
+        fetch(2, &dir.join(LAMA_DIR), || lama_file(&dir), |d| download(LAMA_URL, &d.join("lama_fp32.onnx")));
     });
     if let Err(e) = spawned {
-        *lock(&STATUS) = [Status::Failed(e.to_string()), Status::Failed(e.to_string())];
+        *lock(&STATUS) = std::array::from_fn(|_| Status::Failed(e.to_string()));
     }
 }
 
@@ -102,7 +109,7 @@ pub fn status() -> String {
         return "AI models: off".into();
     }
     let st = lock(&STATUS).clone();
-    let name = ["Select Subject (BiRefNet lite)", "Object Selection (SAM 2.1 small)"];
+    let name = ["Select Subject (BiRefNet lite)", "Object Selection (SAM 2.1 small)", "Remove (LaMa)"];
     name.iter()
         .zip(st.iter())
         .map(|(n, s)| match s {
@@ -115,7 +122,7 @@ pub fn status() -> String {
         .join("\n")
 }
 
-fn ready(slot: usize) -> Result<PathBuf, Error> {
+pub fn ready(slot: usize) -> Result<PathBuf, Error> {
     if !enabled() {
         return Err(Error::Off);
     }
@@ -178,6 +185,11 @@ fn download_zip(url: &str, dir: &Path) -> Result<(), String> {
 
 fn subject_file(dir: &Path) -> Option<PathBuf> {
     let p = dir.join(SUBJECT_DIR).join("model.onnx");
+    p.is_file().then_some(p)
+}
+
+fn lama_file(dir: &Path) -> Option<PathBuf> {
+    let p = dir.join(LAMA_DIR).join("lama_fp32.onnx");
     p.is_file().then_some(p)
 }
 
@@ -387,6 +399,49 @@ pub fn segment(img: Image<'_>, prompt: &Prompt) -> Result<Mask, Error> {
     let start = pick.checked_mul(w * h).ok_or_else(|| fail("mask too large"))?;
     let v = data.get(start..start + w * h).ok_or_else(|| fail("mask output too short"))?.to_vec();
     Ok(Mask { w, h, v })
+}
+
+pub fn inpaint(img: Image<'_>, hole: &[bool]) -> Result<Vec<[f32; 3]>, Error> {
+    let dir = ready(2)?;
+    let n = img.w.checked_mul(img.h).ok_or_else(|| fail("image too large"))?;
+    if n == 0 || img.px.len() < n || hole.len() < n {
+        return Err(fail("image and hole sizes don't match"));
+    }
+    let mut guard = lock(&LAMA);
+    if guard.is_none() {
+        let path = lama_file(&dir).ok_or(Error::NotReady)?;
+        *guard = Some(open(&path)?);
+    }
+    let session = guard.as_mut().ok_or(Error::NotReady)?;
+    let s = LAMA_INPUT;
+    let image = prep::resize_planar(img, s);
+    let mask = prep::resize_mask(img.w, img.h, hole, s);
+    let mut inputs: Vec<(String, SessionInputValue<'static>)> = Vec::new();
+    for i in session.inputs() {
+        let name = i.name().to_string();
+        let value = if name.to_lowercase().contains("mask") {
+            f32_input(vec![1, 1, s as i64, s as i64], mask.clone())?
+        } else {
+            f32_input(vec![1, 3, s as i64, s as i64], image.clone())?
+        };
+        inputs.push((name, value));
+    }
+    let outs = run(session, inputs)?;
+    let (_, shape, data) = outs.into_iter().find(|(_, sh, _)| sh.len() == 4 && sh.get(1) == Some(&3)).ok_or_else(|| fail("no image output"))?;
+    let (_, oh, ow) = mask_dims(&shape).ok_or_else(|| fail("bad output shape"))?;
+    let plane = oh * ow;
+    if data.len() < 3 * plane {
+        return Err(fail("output too short"));
+    }
+    // Some exports end in `* 255`, others in `0..=1`.
+    let scale = if data.iter().take(3 * plane).any(|v| *v > 1.5) { 1.0 / 255.0 } else { 1.0 };
+    let out: Vec<[f32; 3]> = (0..plane)
+        .map(|i| {
+            let c = |k: usize| (data.get(k * plane + i).copied().unwrap_or(0.0) * scale).clamp(0.0, 1.0);
+            [c(0), c(1), c(2)]
+        })
+        .collect();
+    Ok(prep::resize_rgb(&out, ow, oh, img.w, img.h))
 }
 
 #[cfg(test)]

@@ -7,6 +7,8 @@
 //!   the small prompt decoder.
 //! - **BiRefNet lite** (ZhengPeng7, MIT): Select Subject / background removal, with soft edges
 //!   around hair and fur.
+//! - **LaMa** (big-lama, Samsung AI, Apache-2.0): the Remove tool's fill. It understands
+//!   structure (lines, edges, repeating shapes) that the classical patch fill can't continue.
 //!
 //! Nothing here runs until the app calls [`enable`] (the desktop app does at start-up; tests,
 //! the CLI and the web build never do). The weights are not in the repository: [`enable`]
@@ -138,6 +140,26 @@ pub fn segment(img: Image<'_>, prompt: &Prompt) -> Result<Mask, Error> {
     }
 }
 
+/// Whether LaMa is downloaded and switched on (so callers can give it more context).
+pub fn inpaint_ready() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    return native::ready(2).is_ok();
+    #[cfg(target_arch = "wasm32")]
+    false
+}
+
+/// LaMa: `img` with the `hole` (`w × h`, true = remove) filled in, at `img`'s size. The model
+/// works at 512 × 512, so callers hand it a window around the hole and keep only the hole.
+pub fn inpaint(img: Image<'_>, hole: &[bool]) -> Result<Vec<[f32; 3]>, Error> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return native::inpaint(img, hole);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (img, hole);
+        Err(Error::Off)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,5 +181,6 @@ mod tests {
         let img = Image { w: 2, h: 2, px: &px };
         assert_eq!(subject(img), Err(Error::Off));
         assert_eq!(segment(img, &Prompt::default()), Err(Error::Off));
+        assert_eq!(inpaint(img, &[true; 4]), Err(Error::Off));
     }
 }

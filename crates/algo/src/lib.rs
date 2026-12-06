@@ -71,6 +71,7 @@ pub mod rank;
 pub mod redeye;
 mod relight;
 pub mod remove;
+pub mod remove_ai; // fork: LaMa in front of the Remove tool
 mod render;
 pub mod render2;
 pub mod resample;

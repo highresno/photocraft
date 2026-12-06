@@ -83,6 +83,24 @@ the same commit. Format:
   - #6167 (Harrison O'Connor-Hoover): Olympus raw files with compact packing now open. Upstream title: "raw: update ORF compatibility and provenance notes".
 <!-- camera-raw-fixes-end -->
 
+### AI Remove tool with LaMa (since 2026-12-06)
+- What: the Remove tool fills with LaMa (big-lama, Apache-2.0, ONNX export `Carve/LaMa-ONNX`
+  `lama_fp32.onnx`, ~200 MB, downloaded at start-up next to SAM/BiRefNet) when the model is
+  ready and the pixels are RGB. A square crop around the hole (2× its size, ≥ 512 px) goes to the
+  model at 512 × 512; the colour drift is corrected on a ring outside the hole; on crops much
+  larger than 512 px the classical fill's fine grain is added to the soft AI result. Otherwise
+  (model off/missing, CMYK/Lab/Gray, transparency around the hole, model error) the classical
+  patch fill runs as before. Param `"ai": false` forces the classical fill. With the model ready
+  the sampling window has at least 192 px of context.
+- Why: Magnus wants a local Generative Fill; phase 1 is an AI Remove that continues structure the
+  patch fill can't (lines, edges, things behind people). Decided 2026-12-06: local first, cloud
+  models only as a later option.
+- Files: `crates/ml` (`inpaint`, `inpaint_ready`, `prep::resize_*`, third download slot),
+  `crates/algo/src/remove_ai.rs` (new), `// fork:` lines in `crates/algo/src/lib.rs`,
+  `crates/engine/src/cmd/retouch_cmds/remove.rs` and the params doc in `retouch_cmds.rs`.
+- On sync: if upstream changes `remove.rs`'s `run_remove`/`plan`, keep the AI call in front of
+  `remove_with` and the wider window when `remove_ai::ready()`.
+
 ### Community bug fixes from upstream pull requests (since 2026-12-06)
 - What: bug fixes from community pull requests on storytold/photocraft that were not merged
   upstream (open or closed), ported as-is, one commit each (list below).
