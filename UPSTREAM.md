@@ -71,6 +71,8 @@ the same commit. Format:
   › Tools: Show Toolbar (off by default, so the classic toolbar is hidden) and Tool Wheel (on).
   The key is Edit › Keyboard Shortcuts › Tool Wheel (hold). Window › Tools turns Show Toolbar on.
   Quick Mask lost its Q key (Select › Edit in Quick Mask Mode, no default key).
+  A Pixel | Vector switch sits centred above the wheel (the tool name is below it); it is the
+  same switch as the title bar's and works while the wheel is open.
 - Why: Magnus picked version B of the pie toolbar prototype
   (https://claude.ai/artifact/UJiVBE6LXCy4sk5ianwmwu) as the new standard way to pick tools.
 - Files: `crates/ui-egui/src/tools/hr_tool_wheel.rs`; `// fork:` lines in `tools.rs`,

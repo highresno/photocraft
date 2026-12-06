@@ -263,10 +263,16 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let ease = 1.0 - (1.0 - open).powi(3);
     let k = 0.9 + 0.1 * ease;
     let pointer = ctx.input(|i| i.pointer.latest_pos());
+    let modes = mode_rects(w.center, k);
+    let on_modes = pointer.is_some_and(|p| modes.0.union(modes.1).expand(2.0).contains(p));
     let mut here = pointer.map_or(Hit::None, |p| hit(&w, &slots, p, k));
     if let Hit::Slot(i) = here {
         w.sub_for = slots.get(i).filter(|s| s.tools.len() > 1).map(|_| i);
         here = pointer.map_or(here, |p| hit(&w, &slots, p, k));
+    }
+    // The Pixel | Vector switch above the wheel is no tool.
+    if on_modes {
+        here = Hit::None;
     }
     // Esc closes without picking.
     if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
@@ -310,7 +316,13 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         if pressed && let Some(pp) = pointer {
             let r = (pp - c).length() / k;
             let a = (pp - c).y.atan2((pp - c).x).to_degrees();
-            if chips.2.contains(pp) {
+            if on_modes {
+                // Pixel | Vector above the wheel: the same switch as the title bar's.
+                let vector = modes.1.contains(pp) || (!modes.0.contains(pp) && pp.x > w.center.x);
+                crate::panels::hr_vector_toolbar::set_mode(app, vector);
+                w.sub_for = None;
+                ctx.request_repaint();
+            } else if chips.2.contains(pp) {
                 swap(app);
                 let rgb = colour(app, w.edit_bg);
                 w.hsb = rgb_to_hsb(rgb);
@@ -363,8 +375,38 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             w.made = now_rgb;
         }
         paint_hub(app, &p, &t, &w, k, ease, chips);
+        paint_modes(app, &p, &t, modes, pointer, ease);
     });
     put(ctx, if close { None } else { Some(w) });
+}
+
+/// The Pixel and Vector halves of the switch centred above the wheel (as the name is below it).
+fn mode_rects(c: Pos2, k: f32) -> (Rect, Rect) {
+    let size = vec2(64.0, 24.0);
+    let mid = c - vec2(0.0, (R4 + 22.0) * k);
+    (Rect::from_min_size(mid - vec2(size.x, size.y / 2.0), size), Rect::from_min_size(mid - vec2(0.0, size.y / 2.0), size))
+}
+
+fn paint_modes(app: &PhotocraftApp, p: &egui::Painter, t: &Tokens, (pixel, vector): (Rect, Rect), pointer: Option<Pos2>, ease: f32) {
+    let all = pixel.union(vector).expand(3.0);
+    p.rect(all, all.height() / 2.0, alpha(t.chrome, 0.94 * ease), Stroke::new(1.0, alpha(t.card_border, ease)), egui::StrokeKind::Inside);
+    let on_vector = app.ui.tool_options.hr_vector_toolbar;
+    for (r, label, on) in [(pixel, "Pixel", !on_vector), (vector, "Vector", on_vector)] {
+        let hot = pointer.is_some_and(|q| r.contains(q));
+        if on {
+            p.rect_filled(r, r.height() / 2.0, alpha(t.accent, ease));
+        } else if hot {
+            p.rect_filled(r, r.height() / 2.0, alpha(t.hover, ease));
+        }
+        let ink = if on {
+            Color32::WHITE
+        } else if hot {
+            t.text
+        } else {
+            t.text_dim
+        };
+        p.text(r.center(), egui::Align2::CENTER_CENTER, tl!(label), egui::FontId::proportional(13.0), alpha(ink, ease));
+    }
 }
 
 /// Foreground chip, background chip and swap button, in the brightness ring's gap.
