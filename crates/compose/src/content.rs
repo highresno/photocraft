@@ -30,6 +30,11 @@ fn scratch_reuse_preserves_pixels() {
 /// Returns None for layers that operate on the backdrop (adjustments, pass-through groups).
 pub(crate) fn render_content(layer: &Layer, rect: Rect, cx: &Ctx) -> Option<Buffer> {
     let mut buf = match &layer.content {
+        // fork: a group with Effects shows their rendered pixels (UPSTREAM.md › Live Effects).
+        LayerContent::Group(_) if layer.live_group() => match layer.live_view() {
+            Some(s) => surface_to_scratch(s, rect),
+            None => Buffer::transparent(rect),
+        },
         LayerContent::Group(g) => {
             let mut b = Buffer::transparent(rect);
             composite_stack(&g.children, &mut b, cx);

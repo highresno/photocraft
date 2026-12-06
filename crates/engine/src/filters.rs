@@ -258,6 +258,8 @@ pub(crate) fn has_filterable_layer(s: &Session) -> std::result::Result<(), Strin
         LayerContent::Smart(sm) if sm.cache.is_some() => Ok(()),
         // fork: filters on type and shape layers are live filters (UPSTREAM.md › Live Effects).
         LayerContent::Text(_) | LayerContent::Shape(_) if crate::fx_layer_cmds::takes_live_filters(l) => Ok(()),
+        // fork: a group or Vector layer takes the filter as an Effect on its composite.
+        LayerContent::Group(_) if crate::fx_layer_cmds::takes_live_filters(l) => Ok(()),
         other => Err(format!("filters need a pixel layer (active layer is {} {} layer)", other.article(), other.kind_name())),
     }
 }
@@ -341,7 +343,10 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
             // fork: on a pixel, type or shape layer a filter is live: kept as a live filter on the
             // layer and re-run from its own pixels, so its settings can change at any time; params
             // `"destructive": true` apply it to the pixels instead (UPSTREAM.md › Live Effects).
-            let live = crate::fx_layer_cmds::takes_live_filters(l) && colors.is_none() && p.get("destructive").and_then(Value::as_bool) != Some(true);
+            // fork: a filter on some colour channels is live too; the channels go in its params.
+            let live = crate::fx_layer_cmds::takes_live_filters(l)
+                && (colors.is_none() || !changes_alpha)
+                && p.get("destructive").and_then(Value::as_bool) != Some(true);
             if live {
                 if matches!(fp, FilterParams::LensBlur { depth: algo::DepthSource::Channel, .. }) {
                     return Err(EngineError::Other("Lens Blur can't read an alpha channel as depth in a live filter: choose Apply to Pixels first".into()));
@@ -358,6 +363,9 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
                 let mut params = params;
                 if let Some(o) = params.as_object_mut() {
                     o.remove("destructive");
+                    if let Some(c) = colors {
+                        o.insert(crate::fx_layer_cmds::STAGE_CHANNELS.into(), json!(c.bits()));
+                    }
                 }
                 let sf = SmartFilter { command: id.clone(), params, blend: photocraft_color::BlendMode::Normal, opacity: 1.0, visible: true };
                 return crate::fx_layer_cmds::add_live_filter_in(doc, layer, sf, selection.as_ref(), ctx).map(|()| fp);

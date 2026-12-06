@@ -128,6 +128,7 @@ fn collect<'a>(layers: &'a [Layer], depth: SampleType, adjustments: bool, items:
                 && !layer.clipped
                 && layer.vector_mask.as_ref().is_none_or(|v| !v.enabled)
                 && !crate::effects::has_effects(layer)
+                && !layer.live_active() // fork: Effects on the group (UPSTREAM.md › Live Effects)
                 && layer.excluded_channels == 0
                 && layer.blend_if.is_default()
                 && layer.advanced.is_default();

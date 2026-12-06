@@ -427,6 +427,11 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
                 if lock_alpha {
                     crate::filters::keep_alpha(&cur.surface, &mut out, &|| ctx.cancelled())?;
                 }
+                // fork: a filter run on some colour channels leaves the others as they were.
+                if let Some(bits) = f.params.get(crate::fx_layer_cmds::STAGE_CHANNELS).and_then(Value::as_u64) {
+                    let extent = canvas.union(&cur.surface.content_bounds());
+                    crate::color_channels::restrict_surface_in(&cur.surface, &mut out, crate::color_channels::ColorChannels::from_bits(bits), extent)?;
+                }
                 (out, cur.extent)
             }
         };

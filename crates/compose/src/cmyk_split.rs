@@ -44,7 +44,8 @@ fn layer_supported(l: &Layer, depth: u32) -> bool {
     let effects = !crate::effects::has_effects(l)
         || (!matches!(l.content, LayerContent::Adjustment(_)) && l.effects.items.iter().filter(|e| e.enabled()).all(effect_supported));
     let content = match &l.content {
-        LayerContent::Group(g) => g.artboard.is_none() && (separable(l.blend) || l.blend == BlendMode::PassThrough) && stack_supported(&g.children, depth + 1),
+        // fork: a group with Effects stays on the RGB compositor (UPSTREAM.md › Live Effects).
+        LayerContent::Group(g) => g.artboard.is_none() && !l.live_group() && (separable(l.blend) || l.blend == BlendMode::PassThrough) && stack_supported(&g.children, depth + 1),
         LayerContent::Adjustment(a) => ink_adjustment(a) && separable(l.blend),
         // A stroked shape can draw its stroke from the vector, in its own colour.
         LayerContent::Shape(sh) if sh.stroke.is_some() => false,

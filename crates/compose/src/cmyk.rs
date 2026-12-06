@@ -121,6 +121,7 @@ fn layer_supported(l: &Layer, clipped: &[Layer], depth: u32) -> bool {
         }
         LayerContent::Group(g) => {
             g.artboard.is_none()
+                && !l.live_group() // fork: Effects on the group stay on the RGB compositor
                 && (separable(l.blend) || l.blend == BlendMode::PassThrough)
                 // A pass-through group with clipped layers mixes them through its isolated rendering.
                 && !(passes_through(l) && clipped.iter().any(|c| c.visible))
@@ -147,7 +148,7 @@ fn adjusts_inks(l: &Layer) -> bool {
 
 /// A group whose children composite straight into the backdrop (the compositor's rule).
 fn passes_through(l: &Layer) -> bool {
-    matches!(l.content, LayerContent::Group(_)) && l.blend == BlendMode::PassThrough && l.fill_opacity >= 1.0 && !super::effects::has_effects(l)
+    matches!(l.content, LayerContent::Group(_)) && l.blend == BlendMode::PassThrough && l.fill_opacity >= 1.0 && !super::effects::has_effects(l) && !l.live_group()
 }
 
 /// Normal compositing of straight-alpha `source` (alpha times `opacity`) over `backdrop`: the

@@ -440,6 +440,7 @@ impl<'a> Planner<'a> {
             && layer.fill_opacity >= 1.0
             && !has_effects(layer)
             && !clip_base_adjusts
+            && !layer.live_group() // fork: Effects render the group isolated
             && !photocraft_compose::blend_if_active(layer, self.cx.mode)
         {
             let before = self.retain(backdrop);
@@ -639,6 +640,11 @@ impl<'a> Planner<'a> {
     /// render_content for non-adjustment layers.
     fn content(&mut self, layer: &'a Layer) -> Result<Slot, Unsupported> {
         match &layer.content {
+            // fork: a group with Effects shows their rendered pixels (UPSTREAM.md › Live Effects).
+            LayerContent::Group(_) if layer.live_group() => {
+                let p = self.content_pass(layer)?;
+                Ok(self.emit(p))
+            }
             LayerContent::Group(g) => {
                 let empty = self.clear();
                 let mut s = self.stack(&g.children, empty)?;

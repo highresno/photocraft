@@ -554,7 +554,7 @@ pub(crate) fn group_key(layer: &Layer, light: &GlobalLight, pin: &mut dyn FnMut(
         l.id.0.hash(h);
         (l.visible, l.clipped, l.opacity.to_bits(), l.fill_opacity.to_bits(), format!("{:?}", l.blend)).hash(h);
         match &l.content {
-            LayerContent::Group(g) => {
+            LayerContent::Group(g) if !l.live_group() => {
                 for c in &g.children {
                     walk(c, h, pin);
                 }

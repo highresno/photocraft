@@ -320,6 +320,12 @@ struct LiveMemo {
     contents: SmartContentsId,
     fmt: PixelFormat,
     raw: Surface,
+    /// fork: a group's children, by [`group_fingerprint`] (`raw` is then not compared).
+    group: Option<[u8; 32]>,
+    /// The tiles the group fingerprint identifies by address: held weakly, so no other tile can
+    /// take that address and match it while the entry lives.
+    #[allow(dead_code)] // held, never read: see above
+    pins: Vec<std::sync::Weak<photocraft_raster::Tile>>,
     /// fork: the layer's masks the pixels were cut with.
     masks: [u8; 32],
     key: [u8; 32],
@@ -356,6 +362,153 @@ static LIVE_MEMOS: Mutex<Vec<LiveMemo>> = Mutex::new(Vec::new());
 /// file with more such layers re-rendered them all after every edit.
 const LIVE_MEMO_ENTRIES: usize = 1024;
 
+// ---------------------------------------------------------------------------------------------
+// Effects on groups (UPSTREAM.md › Live Effects)
+//
+// A group's Effects run on its children's composite, rendered isolated (the group's own masks,
+// opacity and blend mode are left to the compositor and the stack). Its source is not kept on
+// the layer: [`refresh_live`] compares the children's fingerprint (tile addresses, settings) with
+// the one its Effects last ran on, and renders the composite only when it changed.
+
+/// Fingerprint of everything group `l`'s children show (their pixels by tile address, settings,
+/// masks, effects and live renders), with the tiles it identifies.
+pub(crate) fn group_fingerprint(l: &Layer) -> ([u8; 32], Vec<std::sync::Weak<photocraft_raster::Tile>>) {
+    fn surface(s: &Surface, h: &mut blake3::Hasher, pins: &mut Vec<std::sync::Weak<photocraft_raster::Tile>>) {
+        h.update(format!("{:?}", s.format()).as_bytes());
+        for v in s.default_pixel() {
+            h.update(&v.to_bits().to_le_bytes());
+        }
+        let mut tiles: Vec<_> = s.tiles().collect();
+        tiles.sort_by_key(|(c, _)| (c.ty, c.tx));
+        for (c, t) in tiles {
+            h.update(&c.tx.to_le_bytes());
+            h.update(&c.ty.to_le_bytes());
+            h.update(&(std::sync::Arc::as_ptr(t) as usize as u64).to_le_bytes());
+            pins.push(std::sync::Arc::downgrade(t));
+        }
+        h.update(b";");
+    }
+    fn walk(l: &Layer, h: &mut blake3::Hasher, pins: &mut Vec<std::sync::Weak<photocraft_raster::Tile>>, depth: usize) {
+        h.update(&l.id.0.to_le_bytes());
+        h.update(&[u8::from(l.visible), u8::from(l.clipped)]);
+        h.update(&l.opacity.to_bits().to_le_bytes());
+        h.update(&l.fill_opacity.to_bits().to_le_bytes());
+        h.update(format!("{:?}{:?}{:?}{:?}", l.blend, l.blend_if, l.advanced, l.excluded_channels).as_bytes());
+        match &l.content {
+            LayerContent::Group(g) if !l.live_group() && depth < 64 => {
+                h.update(format!("{:?}", g.artboard).as_bytes());
+                for c in &g.children {
+                    walk(c, h, pins, depth + 1);
+                }
+            }
+            LayerContent::Fill(f) => {
+                h.update(format!("{f:?}").as_bytes());
+                if let Some(c) = &l.fill_cache {
+                    surface(&c.surface, h, pins);
+                }
+            }
+            LayerContent::Adjustment(a) => {
+                h.update(format!("{a:?}").as_bytes());
+            }
+            _ => {
+                if let Some(px) = l.surface() {
+                    surface(px, h, pins);
+                }
+            }
+        }
+        if let Some(m) = &l.mask {
+            h.update(&[u8::from(m.enabled)]);
+            h.update(&m.density.to_bits().to_le_bytes());
+            h.update(&m.feather.to_bits().to_le_bytes());
+            surface(&m.surface, h, pins);
+        }
+        h.update(format!("{:?}", l.vector_mask).as_bytes());
+        h.update(&[u8::from(l.effects.enabled)]);
+        h.update(format!("{:?}", l.effects.items).as_bytes());
+        h.update(b"|");
+    }
+    let mut h = blake3::Hasher::new();
+    let mut pins = Vec::new();
+    if let LayerContent::Group(g) = &l.content {
+        for c in &g.children {
+            walk(c, &mut h, &mut pins, 0);
+        }
+    }
+    (*h.finalize().as_bytes(), pins)
+}
+
+/// The groups with Effects that hold layer `id`, innermost first.
+pub fn live_group_ancestors(layers: &[Layer], id: LayerId) -> Vec<LayerId> {
+    fn find(layers: &[Layer], id: LayerId, path: &mut Vec<LayerId>, depth: usize) -> bool {
+        if depth > 256 {
+            return false;
+        }
+        for l in layers {
+            if l.id == id {
+                return true;
+            }
+            if let Some(ch) = l.children() {
+                path.push(l.id);
+                if find(ch, id, path, depth + 1) {
+                    return true;
+                }
+                path.pop();
+            }
+        }
+        false
+    }
+    let mut path = Vec::new();
+    if !find(layers, id, &mut path, 0) {
+        return Vec::new();
+    }
+    let mut out: Vec<LayerId> = Vec::new();
+    for gid in path.into_iter().rev() {
+        if let Some(g) = find_layer(layers, gid)
+            && g.visible
+            && g.effects.live.is_some()
+        {
+            out.push(gid);
+        }
+    }
+    out
+}
+
+fn find_layer(layers: &[Layer], id: LayerId) -> Option<&Layer> {
+    for l in layers {
+        if l.id == id {
+            return Some(l);
+        }
+        if let Some(found) = l.children().and_then(|ch| find_layer(ch, id)) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// Group `l`'s children composited on their own (transparent beneath), in the document's format:
+/// what the group's Effects run on.
+pub(crate) fn group_source(doc: &Document, l: &Layer) -> Option<Surface> {
+    let children = l.children()?;
+    let canvas = doc.bounds();
+    let mut rect = Rect::EMPTY;
+    for c in children.iter().filter(|c| c.visible) {
+        let b = photocraft_compose::composite_bounds(c, canvas).unwrap_or(canvas);
+        if !b.is_empty() {
+            rect = if rect.is_empty() { b } else { rect.union(&b) };
+        }
+    }
+    let fmt = doc.pixel_format();
+    if rect.is_empty() {
+        return Some(Surface::new(fmt));
+    }
+    let mut solo = Document::new(doc.name.clone(), doc.size, doc.mode, doc.depth);
+    solo.icc_profile = doc.icc_profile.clone();
+    solo.global_light = doc.global_light;
+    solo.patterns = doc.patterns.clone();
+    solo.layers = children.to_vec();
+    Some(photocraft_compose::composite_to_surface(&solo, rect, fmt, None))
+}
+
 /// The layer whose live filter stack has `contents`.
 fn live_owner(layers: &[Layer], contents: SmartContentsId) -> Option<&Layer> {
     for l in layers {
@@ -372,13 +525,24 @@ fn live_owner(layers: &[Layer], contents: SmartContentsId) -> Option<&Layer> {
 fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
     let fmt = doc.pixel_format();
     let owner = live_owner(&doc.layers, sm.contents_id);
-    let raw = owner.and_then(Layer::source_surface).cloned().unwrap_or_else(|| Surface::new(fmt));
+    // fork: a group's source is its children's composite, rendered only when they changed.
+    let group = owner.filter(|l| l.is_group()).map(group_fingerprint);
+    let fresh_raw = || match owner {
+        Some(l) if l.is_group() => group_source(doc, l).unwrap_or_else(|| Surface::new(fmt)),
+        _ => owner.and_then(Layer::source_surface).cloned().unwrap_or_else(|| Surface::new(fmt)),
+    };
     let masks = masks_fingerprint(owner);
     let shown = |raw: Surface| (Some(raw), owner.map(|l| Box::new(l.clone())));
     let mut memos = LIVE_MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(i) = memos.iter().position(|m| m.contents == sm.contents_id && m.fmt == fmt) {
         let m = memos.remove(i);
-        if crate::layer_multi_cmds::surfaces_same(&m.raw, &raw) && m.masks == masks {
+        let same = match (&group, &m.group) {
+            (Some((fp, _)), Some(old)) => fp == old,
+            (None, None) => owner.and_then(Layer::source_surface).is_some_and(|raw| crate::layer_multi_cmds::surfaces_same(&m.raw, raw)),
+            _ => false,
+        };
+        if same && m.masks == masks {
+            let raw = m.raw.clone();
             let key = m.key;
             memos.push(m);
             drop(memos);
@@ -386,13 +550,18 @@ fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
             return FxSource { key, below: Vec::new(), raw, owner };
         }
     }
+    drop(memos);
+    let raw = fresh_raw();
+    let mut memos = LIVE_MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
     let mut h = blake3::Hasher::new();
     h.update(photocraft_doc::LIVE_SOURCE.as_bytes());
     h.update(&sm.contents_id.0.to_le_bytes());
     h.update(&GENERATION.fetch_add(1, Ordering::Relaxed).to_le_bytes());
     h.update(format!("{fmt:?}").as_bytes());
     let key = *h.finalize().as_bytes();
-    memos.push(LiveMemo { contents: sm.contents_id, fmt, raw: raw.clone(), masks, key });
+    let (group, pins) = group.map_or((None, Vec::new()), |(fp, pins)| (Some(fp), pins));
+    memos.retain(|m| !(m.contents == sm.contents_id && m.fmt == fmt));
+    memos.push(LiveMemo { contents: sm.contents_id, fmt, raw: raw.clone(), group, pins, masks, key });
     while memos.len() > LIVE_MEMO_ENTRIES {
         memos.remove(0);
     }
@@ -405,6 +574,12 @@ fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
 fn live_stale(contents: SmartContentsId, fmt: PixelFormat, raw: &Surface, masks: [u8; 32]) -> bool {
     let memos = LIVE_MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
     !memos.iter().any(|m| m.contents == contents && m.fmt == fmt && m.masks == masks && crate::layer_multi_cmds::surfaces_same(&m.raw, raw))
+}
+
+/// [`live_stale`] for a group: its children changed (by [`group_fingerprint`]).
+fn group_stale(contents: SmartContentsId, fmt: PixelFormat, fp: [u8; 32], masks: [u8; 32]) -> bool {
+    let memos = LIVE_MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
+    !memos.iter().any(|m| m.contents == contents && m.fmt == fmt && m.masks == masks && m.group == Some(fp))
 }
 
 /// Re-render the live filters of every layer whose pixels changed (or that has no render yet).
@@ -480,6 +655,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
         let masks = masks_fingerprint(Some(l));
         let stale = match l.source_surface() {
             Some(raw) => live_stale(contents, fmt, raw, masks),
+            None if l.is_group() => group_stale(contents, fmt, group_fingerprint(l).0, masks),
             None => false,
         };
         if l.visible && (fresh || missing || stale) {
@@ -559,7 +735,10 @@ fn upstream_test() -> bool {
 
 /// Whether filters on layer `l` become live filters: pixel, type and shape layers.
 pub fn takes_live_filters(l: &Layer) -> bool {
-    !upstream_test() && matches!(l.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_))
+    !upstream_test()
+        && (matches!(l.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_))
+            // fork: a group (a Vector layer too) takes Effects on its children's composite.
+            || matches!(&l.content, LayerContent::Group(g) if g.artboard.is_none()))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -857,6 +1036,10 @@ fn doc_bounds_hint(s: &Surface) -> Rect {
 /// The params key of a live stage's id.
 pub const STAGE_ID: &str = "__hrId";
 
+/// The params key of the colour channels a live filter is limited to (bits of
+/// `color_channels::ColorChannels`); absent means every channel.
+pub const STAGE_CHANNELS: &str = "__hrChannels";
+
 /// A live stage's id.
 pub fn stage_id(f: &photocraft_doc::SmartFilter) -> Option<u64> {
     f.params.get(STAGE_ID).and_then(Value::as_u64)
@@ -1055,3 +1238,5 @@ pub(crate) fn stack_owner<'a>(layers: &'a [Layer], sm: &SmartObject) -> Option<&
 mod hr_stage_mask_tests;
 #[cfg(test)]
 mod hr_audit_tests;
+#[cfg(test)]
+mod hr_group_fx_tests;

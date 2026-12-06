@@ -415,6 +415,27 @@ the same commit. Format:
     (same look, effects sit in a different list). On sync: re-add the switch call to new or
     rewritten upstream filter tests that fail because the filter went live.
 
+- Effects on groups and Vector layers (Magnus 2026-12-06: filters straight on a layer, a mask per
+  effect, never destructive, as good on vector as on pixels):
+  - What: a filter or effect on a group (a Vector layer is one) goes in the group's own Effects
+    list, live, like on a pixel layer; it no longer becomes a Smart Object. The stack runs on the
+    group's children composited on their own (`fx_layer_cmds::group_source`), re-rendered when a
+    child changes (`group_fingerprint`, tile addresses held weakly in the memo) and during a brush
+    stroke inside it (`brush_cmds` `refresh_group_effects`). The compositor draws such a group's
+    render instead of its children (`Layer::live_group`; CPU `content.rs`, `composite.rs`,
+    `extents.rs`, `fx_cache.rs`, native/CMYK fast paths fall back; GPU `planner.rs` `content`,
+    `lower.rs`, `fx.rs`). A group with Effects renders isolated (no pass-through). PSD: written as
+    one pixel layer of the render (Photoshop), Photo keeps the group in `phLy`.
+  - Effect masks (each effect's own and a live filter mask) move, transform and resize with the
+    layer: `ops.rs` `translate_layer_wrapped`, `transform_cmds.rs` `apply_transform`,
+    `image_cmds.rs` `for_each_surface` (also moves the live render).
+  - A filter on some colour channels (Channels panel) is live too: the channels go in the stage's
+    params (`STAGE_CHANNELS`, `__hrChannels`) and `smart_cmds/rendering.rs` keeps the other
+    channels. Lens Blur with an alpha-channel depth is still refused as a live filter.
+  - Tests: `fx_layer_cmds/hr_group_fx_tests.rs`.
+  - On sync: upstream changes to group compositing (pass-through, group effects) must keep the
+    `live_group()` guards; new group recursions in compose/gpu need one too.
+
 ### Tests (since 2026-12-06)
 - What: 504 of upstream's interface tests (`photocraft-ui-egui` lib) carry
   `#[ignore = "fork: ..."]`: they check UI Photo replaced or changed on purpose (old colour
@@ -1689,7 +1710,9 @@ the same commit. Format:
   asks nothing: the layer becomes a Smart Object and the filter a smart filter on it, with a
   status-bar note (one Undo takes it back; Edit Contents edits the shapes). Since 2026-12-06 a
   single vector shape (and a type layer) takes the filter directly as a live effect in its
-  Effects list instead (see "Live Effects"); only Vector layers (groups) still convert.
+  Effects list instead (see "Live Effects"). Since 2026-12-06 (later) Vector layers and every
+  other group do too ("Effects on groups" under Live Effects): nothing converts any more; the
+  prompt below only shows for filters the engine refuses on such a layer.
   A filter that can't be a smart filter still asks "Convert to Smart Object / Rasterize / Cancel"
   (Rasterize turns a shape into pixels, a Vector layer into one pixel layer).
 - Why: Magnus asked how filters work on vector layers; vector-first means the editable choice.

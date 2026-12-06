@@ -36,7 +36,7 @@ pub(crate) fn layer_identity(layer: &Layer, h: &mut std::collections::hash_map::
     // `fx::shape_key` keeps them out for the same reason).
     layer.fill_opacity.to_bits().hash(h);
     match &layer.content {
-        LayerContent::Group(g) => {
+        LayerContent::Group(g) if !layer.live_group() => {
             for c in &g.children {
                 // A styled group's maps come from its children's composite, so how each child
                 // composites (unlike the group's own visibility and opacity) shapes them.

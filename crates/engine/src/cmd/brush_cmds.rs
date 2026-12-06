@@ -772,9 +772,39 @@ impl LiveStroke {
     /// painting an effect's mask mixes that effect again at every step (its own output is cached),
     /// painting pixels runs the stack every few steps. Returns the area to redraw.
     fn refresh_live_effects(&mut self, dmg: Rect) -> Rect {
+        let own = self.refresh_own_live_effects(dmg);
+        self.refresh_group_effects(own)
+    }
+
+    /// fork: groups with Effects around the painted layer show the stroke through them too,
+    /// every few steps (UPSTREAM.md › Live Effects).
+    fn refresh_group_effects(&mut self, dmg: Rect) -> Rect {
+        let Some(id) = self.layer else { return dmg };
+        let groups = crate::fx_layer_cmds::live_group_ancestors(&self.doc.layers, id);
+        if groups.is_empty() || self.live_pushes % 4 != 1 {
+            return dmg;
+        }
+        let doc = std::sync::Arc::make_mut(&mut self.doc);
+        let mut out = dmg;
+        for g in groups {
+            let before = doc.layer(g).and_then(|l| l.surface()).map_or(Rect::EMPTY, |s| s.content_bounds());
+            if !matches!(crate::fx_layer_cmds::refresh_live_layer(doc, g), Ok(true)) {
+                continue;
+            }
+            let after = doc.layer(g).and_then(|l| l.surface()).map_or(Rect::EMPTY, |s| s.content_bounds());
+            out = [before, after].into_iter().filter(|r| !r.is_empty()).fold(out, |a, r| if a.is_empty() { r } else { a.union(&r) });
+        }
+        out.intersect(&doc.bounds())
+    }
+
+    fn refresh_own_live_effects(&mut self, dmg: Rect) -> Rect {
         let Some(id) = self.layer else { return dmg };
         let Some(l) = self.doc.layer(id) else { return dmg };
-        let Some(sm) = l.effects.live.as_deref().filter(|_| l.visible) else { return dmg };
+        let Some(sm) = l.effects.live.as_deref().filter(|_| l.visible) else {
+            // fork: still count the step for the groups around it.
+            self.live_pushes = self.live_pushes.saturating_add(1);
+            return dmg;
+        };
         let mask = crate::channel_cmds::target_of(&self.params) == crate::channel_cmds::Target::FilterMask;
         let stage = crate::fx_layer_cmds::stage_mask_target(id);
         // The targeted effect is the top one shown: only the painted area changes.

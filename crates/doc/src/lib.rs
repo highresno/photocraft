@@ -799,9 +799,17 @@ impl Layer {
     }
 
     pub fn live_active(&self) -> bool {
-        matches!(self.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Smart(_))
+        // fork: a group (a Vector layer too) takes Effects on its children's composite.
+        let group = matches!(&self.content, LayerContent::Group(g) if g.artboard.is_none());
+        (group || matches!(self.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Smart(_)))
             && self.effects.enabled
             && self.effects.live.as_ref().is_some_and(|sm| sm.filters_enabled && sm.smart_filters.iter().any(|f| f.visible))
+    }
+
+    /// fork: a group whose Effects list renders: the compositor draws its rendered pixels
+    /// ([`Layer::live_view`]) instead of compositing its children (UPSTREAM.md › Live Effects).
+    pub fn live_group(&self) -> bool {
+        self.is_group() && self.live_view().is_some()
     }
 
     /// fork: the smart filter stack the Layers panel and the smart filter commands edit: a smart

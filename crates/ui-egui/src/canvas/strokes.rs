@@ -748,6 +748,8 @@ pub(super) fn commit_brush_stroke(app: &mut PhotocraftApp, d: &Drag) {
     // pixels change beyond what the live preview showed, so the commit's whole damage redraws.
     let live_fx = app.session.documents().iter().find(|st| st.doc.id == doc).is_some_and(|st| {
         st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| l.effects.live.is_some())
+            // A group with Effects around the layer re-renders too.
+            || st.active_layer.is_some_and(|id| !photocraft_engine::fx_layer_cmds::live_group_ancestors(&st.doc.layers, id).is_empty())
     });
     if live_fx {
         return;

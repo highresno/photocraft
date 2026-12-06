@@ -21,6 +21,14 @@ pub(crate) struct Restriction {
 }
 
 impl ColorChannels {
+    /// fork: the set as bits, kept in a live filter's params (UPSTREAM.md › Live Effects).
+    pub(crate) fn bits(self) -> u64 {
+        self.0
+    }
+    /// fork: a set read back from [`ColorChannels::bits`].
+    pub(crate) fn from_bits(bits: u64) -> Self {
+        Self(bits)
+    }
     pub fn contains(self, index: usize) -> bool {
         index < 64 && self.0 & (1u64.checked_shl(index as u32).unwrap_or(0)) != 0
     }

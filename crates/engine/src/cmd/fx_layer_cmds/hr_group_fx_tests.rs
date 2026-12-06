@@ -1,0 +1,129 @@
+//! fork: Effects on a group run on its children's composite (UPSTREAM.md › Live Effects).
+
+use super::*;
+use crate::Session;
+
+fn alpha_at(s: &Session, x: i32, y: i32) -> f32 {
+    let doc = &s.active().unwrap().doc;
+    let buf = photocraft_compose::flatten(doc);
+    buf.get(x, y)[3]
+}
+
+/// A red square on a layer inside a group, the group active.
+fn grouped() -> (Session, LayerId, LayerId) {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 64, "height": 64, "background": "transparent"})).unwrap();
+    s.execute("layer.new.layer", json!({})).unwrap();
+    let child = s.active().unwrap().active_layer.unwrap();
+    s.edit("square", |doc, _| {
+        let surf = doc.layer_mut(child).unwrap().surface_mut().unwrap();
+        let fmt = surf.format();
+        let r = Rect::new(20, 20, 40, 40);
+        let px: Vec<f32> = (0..r.width() * r.height()).flat_map(|_| photocraft_raster::from_rgba(&fmt, [1.0, 0.0, 0.0, 1.0])).collect();
+        surf.write_region(r, &px);
+        Ok(())
+    })
+    .unwrap();
+    s.execute("layer.groupLayers", json!({})).unwrap();
+    let group = s.active().unwrap().active_layer.unwrap();
+    assert!(s.active().unwrap().doc.layer(group).unwrap().is_group());
+    (s, group, child)
+}
+
+#[test]
+fn a_filter_on_a_group_is_a_live_effect_on_its_composite() {
+    let (mut s, group, child) = grouped();
+    assert_eq!(alpha_at(&s, 17, 30), 0.0, "nothing outside the square before");
+    s.execute("filter.blur.gaussianBlur", json!({"radius": 4})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    let g = doc.layer(group).unwrap();
+    assert!(g.is_group(), "the group stays a group");
+    assert!(g.live_group(), "the group shows its Effects");
+    assert!(doc.layer(child).unwrap().effects.live.is_none(), "the child is untouched");
+    assert!(alpha_at(&s, 17, 30) > 0.0, "the blur spreads past the square");
+}
+
+#[test]
+fn editing_a_child_re_renders_the_group_effects() {
+    let (mut s, _group, child) = grouped();
+    s.execute("filter.blur.gaussianBlur", json!({"radius": 4})).unwrap();
+    assert_eq!(alpha_at(&s, 4, 4), 0.0);
+    s.edit("corner", |doc, _| {
+        let surf = doc.layer_mut(child).unwrap().surface_mut().unwrap();
+        let fmt = surf.format();
+        let r = Rect::new(0, 0, 8, 8);
+        let px: Vec<f32> = (0..r.width() * r.height()).flat_map(|_| photocraft_raster::from_rgba(&fmt, [0.0, 0.0, 1.0, 1.0])).collect();
+        surf.write_region(r, &px);
+        Ok(())
+    })
+    .unwrap();
+    let a = alpha_at(&s, 4, 4);
+    assert!(a > 0.0, "the new corner shows through the group's blur");
+    assert!(alpha_at(&s, 10, 4) > 0.0, "and is blurred past its edge");
+}
+
+#[test]
+fn hiding_the_effects_shows_the_children_again() {
+    let (mut s, group, _child) = grouped();
+    s.execute("filter.blur.gaussianBlur", json!({"radius": 4})).unwrap();
+    s.edit("hide", |doc, _| {
+        doc.layer_mut(group).unwrap().effects.enabled = false;
+        Ok(())
+    })
+    .unwrap();
+    assert!(!s.active().unwrap().doc.layer(group).unwrap().live_group());
+    assert_eq!(alpha_at(&s, 17, 30), 0.0, "no blur without the Effects");
+    assert_eq!(alpha_at(&s, 30, 30), 1.0, "the square still shows");
+}
+
+/// A layer filled with one colour, made active.
+fn filled(rgba: [f32; 4]) -> (Session, LayerId) {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 32, "height": 32, "background": "transparent"})).unwrap();
+    s.execute("layer.new.layer", json!({})).unwrap();
+    let id = s.active().unwrap().active_layer.unwrap();
+    s.edit("fill", |doc, _| {
+        let surf = doc.layer_mut(id).unwrap().surface_mut().unwrap();
+        let fmt = surf.format();
+        let r = Rect::new(0, 0, 32, 32);
+        let px: Vec<f32> = (0..r.width() * r.height()).flat_map(|_| photocraft_raster::from_rgba(&fmt, rgba)).collect();
+        surf.write_region(r, &px);
+        Ok(())
+    })
+    .unwrap();
+    (s, id)
+}
+
+#[test]
+fn a_filter_on_one_colour_channel_is_live_and_leaves_the_others() {
+    let (mut s, id) = filled([0.8, 0.8, 0.8, 1.0]);
+    // Solarize turns values above half into their inverse: 0.8 becomes 0.2.
+    s.execute("filter.stylize.solarize", json!({"target": {"colors": [0]}})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    let l = doc.layer(id).unwrap();
+    assert!(l.effects.live.is_some(), "the filter is live");
+    let src = l.source_surface().unwrap().rgba(5, 5);
+    assert!((src[0] - 0.8).abs() < 0.01, "the pixels themselves are untouched");
+    let shown = photocraft_compose::flatten(doc).get(5, 5);
+    assert!(shown[0] < 0.3, "red is solarized: {shown:?}");
+    assert!((shown[1] - 0.8).abs() < 0.02 && (shown[2] - 0.8).abs() < 0.02, "green and blue stay: {shown:?}");
+}
+
+#[test]
+fn moving_a_layer_moves_its_effect_masks() {
+    let (mut s, id) = filled([1.0, 0.0, 0.0, 1.0]);
+    s.execute("filter.stylize.solarize", json!({})).unwrap();
+    // Paint the effect's mask black in one corner.
+    s.edit("mask", |doc, _| {
+        let l = doc.layer_mut(id).unwrap();
+        let (_, m) = l.effects.stage_masks.first_mut().unwrap();
+        m.surface.fill_rect(Rect::new(0, 0, 4, 4), &[0.0]);
+        Ok(())
+    })
+    .unwrap();
+    s.execute("layer.translate", json!({"dx": 10, "dy": 10})).unwrap();
+    let l = s.active().unwrap().doc.layer(id).unwrap();
+    let (_, m) = l.effects.stage_masks.first().unwrap();
+    assert!(m.surface.pixel(12, 12)[0] < 0.5, "the painted corner moved with the layer");
+    assert!(m.surface.pixel(1, 1)[0] > 0.5, "and left its old place");
+}

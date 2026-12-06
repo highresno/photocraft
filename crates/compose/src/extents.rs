@@ -21,6 +21,8 @@ pub fn layer_bounds(layer: &Layer, canvas: Rect) -> Rect {
     }
     match &layer.content {
         LayerContent::Group(g) if g.artboard.is_some() => g.artboard.as_ref().map_or(Rect::EMPTY, |a| a.rect),
+        // fork: a group with Effects draws their render (UPSTREAM.md › Live Effects).
+        LayerContent::Group(_) if layer.live_group() => layer.surface().map_or(Rect::EMPTY, bounds::content_bounds),
         LayerContent::Group(g) => g.children.iter().filter(|c| c.visible).fold(frame_stroke_bounds(layer, canvas), |acc, c| {
             let b = layer_bounds(c, canvas);
             if b.is_empty() {
@@ -76,7 +78,7 @@ pub fn effect_source_bounds(layer: &Layer, canvas: Rect) -> Rect {
     }
     match &layer.content {
         // A Frame's stroke is part of the group's content its effects are built from.
-        LayerContent::Group(g) if g.artboard.is_none() && !advanced::shapeless(layer) => {
+        LayerContent::Group(g) if g.artboard.is_none() && !advanced::shapeless(layer) && !layer.live_group() => {
             g.children.iter().filter(|c| c.visible).fold(frame_stroke_bounds(layer, canvas), |acc, c| {
                 let m = if effects::has_effects(c) { effects::margin(c) } else { 0 };
                 let b = effect_source_bounds(c, canvas);
@@ -387,7 +389,7 @@ pub fn composite_bounds(layer: &Layer, canvas: Rect) -> Option<Rect> {
     let m = if effects::has_effects(layer) { effects::margin(layer) } else { 0 };
     let own = match &layer.content {
         // A shapeless group's effects cover the whole layer: `layer_bounds` gives the canvas.
-        LayerContent::Group(g) if g.artboard.is_none() && !advanced::shapeless(layer) => {
+        LayerContent::Group(g) if g.artboard.is_none() && !advanced::shapeless(layer) && !layer.live_group() => {
             // Children up to its effects' reach off the canvas still cast them onto it (group
             // effects are built past the canvas).
             let near = canvas.inflate(m);
@@ -419,7 +421,7 @@ pub fn change_bounds(layer: &Layer, canvas: Rect) -> Option<Rect> {
             LayerContent::Adjustment(_) => !l.clipped,
             // Clipped to a base, an adjustment changes only the base's pixels; one with no base
             // beneath it in its list composites as an ordinary adjustment (#6535).
-            LayerContent::Group(g) if l.blend == BlendMode::PassThrough => g.children.iter().enumerate().any(|(k, c)| {
+            LayerContent::Group(g) if l.blend == BlendMode::PassThrough && !l.live_group() => g.children.iter().enumerate().any(|(k, c)| {
                 let orphan =
                     c.clipped && matches!(c.content, LayerContent::Adjustment(_)) && g.children.get(..k).is_none_or(|below| below.iter().all(|b| b.clipped));
                 orphan || reaches_below(c)
@@ -485,7 +487,7 @@ pub fn change_bounds_in(layers: &[Layer], k: usize, ancestors: &Ancestors, depth
     }
     match &layer.content {
         LayerContent::Adjustment(_) => adjustment_reach(layers, k, ancestors, depth, canvas),
-        LayerContent::Group(g) if layer.blend == BlendMode::PassThrough && !layer.clipped && change_bounds(layer, canvas).is_none() => {
+        LayerContent::Group(g) if layer.blend == BlendMode::PassThrough && !layer.live_group() && !layer.clipped && change_bounds(layer, canvas).is_none() => {
             // Its own pixels, plus where each adjustment inside reaches.
             let mut acc = composite_bounds(layer, canvas)?;
             let mut inner = ancestors.to_vec();
@@ -622,7 +624,7 @@ pub fn layer_change_bounds(doc: &Document, id: photocraft_doc::LayerId) -> Optio
 /// by their reach.
 pub fn transparent_outside(layer: &Layer) -> bool {
     match &layer.content {
-        LayerContent::Group(g) => g.children.iter().filter(|c| c.visible).all(transparent_outside),
+        LayerContent::Group(g) if !layer.live_group() => g.children.iter().filter(|c| c.visible).all(transparent_outside),
         // Fill layers cover the canvas (their bounds); adjustments draw nothing of their own.
         LayerContent::Fill(_) | LayerContent::Adjustment(_) => true,
         _ => layer.surface().is_none_or(|s| s.format().alpha && s.default_pixel().last().is_some_and(|a| *a <= 0.0)),

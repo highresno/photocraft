@@ -589,6 +589,9 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
     }
     fn bake(doc: &Document, layers: &mut [photocraft_doc::Layer]) {
         for l in layers {
+            // fork: a group with Effects is written as their pixels; Photo keeps the group as it
+            // is, children unbaked (UPSTREAM.md › Live Effects).
+            let pristine = (l.is_group() && l.live_view().is_some() && styles_only(l).is_none()).then(|| l.clone());
             if let Some(ch) = l.children_mut() {
                 bake(doc, ch);
             }
@@ -631,14 +634,18 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
                 continue;
             }
             if let Some(shown) = l.live_view().cloned() {
-                let original = l.clone();
+                let original = pristine.unwrap_or_else(|| l.clone());
                 // The masks are in what the layer shows (they cut it before its effects).
                 if l.masks_in_stack() {
                     l.mask = None;
                     l.vector_mask = None;
                 }
                 l.content = photocraft_doc::LayerContent::Raster(shown);
-                l.psd_blocks.retain(|(k, _)| !matches!(k, b"TySh" | b"vscg" | b"vstk" | b"vogk" | b"SoCo" | b"GdFl" | b"PtFl"));
+                // A pixel layer has no pass-through (the group's Effects render it isolated).
+                if l.blend == photocraft_color::BlendMode::PassThrough {
+                    l.blend = photocraft_color::BlendMode::Normal;
+                }
+                l.psd_blocks.retain(|(k, _)| !matches!(k, b"TySh" | b"lsct" | b"lsdk" | b"artb" | b"artd" | b"abdd" | b"vscg" | b"vstk" | b"vogk" | b"SoCo" | b"GdFl" | b"PtFl"));
                 l.effects.live = None;
                 l.effects.stage_masks.clear();
                 keep_original(doc, &original, l);
