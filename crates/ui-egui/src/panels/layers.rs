@@ -255,6 +255,9 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // Top of the stack first, groups above their contents, closed groups' contents hidden (#126).
     let rows = crate::layer_tree_ui::panel_rows(app, &doc);
     let rows = super::hr_layers_finder::rows(app, &doc, rows); // fork: UPSTREAM.md › Finder Layers panel
+    // fork: shapes a live Symmetry or Offset Path draws are the effect's output, not layers of
+    // their own: only the shapes drawn by hand show (UPSTREAM.md › Live Symmetry and Offset Path).
+    let rows: Vec<_> = rows.into_iter().filter(|(_, l)| !photocraft_engine::cmd::hr_vector_fx::is_generated(l)).collect();
     // fork: only the active artboard's layers, under a line naming it (UPSTREAM.md › Artboards panel).
     let rows = super::hr_artboards::scope_rows(app, ui.ctx(), rows);
     super::hr_artboards::layers_header(app, ui);

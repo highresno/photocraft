@@ -2234,6 +2234,8 @@ the same commit. Format:
   `canvas/tool_input.rs` (`fork_tool_event`).
 - Fill: a source's own Fill opacity goes to its results and comes back when the effect is removed
   (remembered as `hrphoto:fxFill` on the results); a Fill changed by hand regenerates them.
+- Layers panel (2026-12-06): the generated shapes are not listed; only the shapes drawn by hand
+  show (`// fork:` filter in `panels/layers.rs`).
 - On sync: nothing upstream knows about it; generated shapes are ordinary shape layers.
 
 ### Select behind and isolation mode (since 2026-12-06)
