@@ -278,6 +278,8 @@ the same commit. Format:
     compact Color Picker through the swatch-widget route (`layer_style.rs` `panel_color`,
     `layer_style/color_picker.rs` `take_panel_request`/`set_panel_color`); before, only the
     dialog took the request, so nothing opened.
+  - The live render memo holds up to 1024 layers (`LIVE_MEMO_ENTRIES`, was 32), so a file with
+    many effect layers no longer re-renders them all after each edit.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

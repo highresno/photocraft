@@ -351,7 +351,10 @@ pub(crate) fn masked_source(doc: &Document, l: &Layer, raw: Surface) -> Surface 
 }
 
 static LIVE_MEMOS: Mutex<Vec<LiveMemo>> = Mutex::new(Vec::new());
-const LIVE_MEMO_ENTRIES: usize = 32;
+/// fork: one entry per layer with live effects in every open document. An entry holds no pixels
+/// of its own (the tiles are shared with the layer), so a large cap is cheap; with too few, a
+/// file with more such layers re-rendered them all after every edit.
+const LIVE_MEMO_ENTRIES: usize = 1024;
 
 /// The layer whose live filter stack has `contents`.
 fn live_owner(layers: &[Layer], contents: SmartContentsId) -> Option<&Layer> {
