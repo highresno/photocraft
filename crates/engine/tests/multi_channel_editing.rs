@@ -851,7 +851,8 @@ fn small_filter_selections_preserve_shared_tiles_outside_the_selection() {
     subset(&mut s);
     s.execute("select.rect", json!({"x":0,"y":0,"width":16,"height":16})).unwrap();
     let before = surface(&s);
-    s.execute("filter.noise.addNoise", json!({"amount":50,"seed":42})).unwrap();
+    // fork: Photo keeps filters live; this checks the pixel-changing path (UPSTREAM.md › Live Effects).
+    s.execute("filter.noise.addNoise", json!({"amount":50,"seed":42,"destructive":true})).unwrap();
     let after = surface(&s);
     let distant = photocraft_geom::TileCoord { tx: 1, ty: 1 };
     assert_eq!(before.pixel(300, 300), after.pixel(300, 300));

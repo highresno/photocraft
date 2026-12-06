@@ -702,14 +702,15 @@ fn select_and_mask_remembers_settings_only_when_asked() {
     assert_eq!(opened(&mut app)["smooth"], json!(0.0));
 }
 
-/// Select and Mask's Output To lists all six output targets.
+/// Select and Mask's Output To lists all six output targets, plus Photo's Effect Mask (fork:
+/// UPSTREAM.md › Select and Mask on effect masks).
 #[test]
 fn select_and_mask_output_lists_all_six_targets() {
     let spec = photocraft_engine::commands::find("select.refineEdge").unwrap().params;
     let p = parse_spec(spec).into_iter().find(|p| p.key == "output").unwrap();
     let Kind::Choice { options: choices, .. } = p.kind else { panic!("output is not a choice") };
     let labels: Vec<String> = choices.iter().map(|c| source_label(c)).collect();
-    assert_eq!(labels, ["Selection", "Layer Mask", "New Layer", "New Layer With Mask", "New Document", "New Document With Mask"]);
+    assert_eq!(labels, ["Selection", "Layer Mask", "New Layer", "New Layer With Mask", "New Document", "New Document With Mask", "Effect Mask"]);
 }
 
 #[test]

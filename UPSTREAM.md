@@ -475,6 +475,12 @@ the same commit. Format:
   and the canvas menu test accepts Photo's `hr.*` actions. Engine test changes: see Live Effects ›
   Audit fixes. Result 2026-12-06: engine lib + integration all green; UI lib 6564 pass, 0 fail
   (`jobs_ui` `a_running_save_shows_...` can time out under load; passes alone).
+- Bug hunt 2026-12-06 (phase 5): filters accept `"destructive": true` again (the strict param
+  check rejected it, so "apply to pixels" never worked; `filters/validation.rs`);
+  `multi_channel_editing` small-selection test uses it (channel filters are live now); the Select
+  and Mask outputs test lists Effect Mask; the save-progress tab test finds any of the tab's
+  accessibility nodes (Photo lists it twice). Engine lib + integration + panic_hunt green, UI lib
+  green.
 - Why: Magnus 2026-12-06 picked "switch off the old ones, fix the real faults".
 - Files: the test files themselves (`grep -rn 'ignore = "fork:' crates/ui-egui/src`).
 - On sync: upstream changes to an ignored test merge as usual; if upstream deletes one, drop it.
