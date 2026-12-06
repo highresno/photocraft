@@ -622,6 +622,8 @@ pub(crate) fn style_stage_in(doc: &Document, f: &photocraft_doc::SmartFilter, cu
     if area.is_empty() {
         return Ok(Some(out));
     }
+    // fork: the effect is drawn into dense buffers over its area: refuse a huge one up front.
+    crate::allocation::check_dense(area, 16u64.saturating_add(4u64.saturating_mul(fmt.channels() as u64)), "the live effect")?;
     let mut scratch = doc.clone();
     scratch.layers = vec![alone];
     let buf = photocraft_compose::render(&scratch, area);

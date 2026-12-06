@@ -267,6 +267,10 @@ the same commit. Format:
   (`menu_catalog.rs`, `layer_row_ui.rs`, `smart_ui.rs`, `canvas_tool_menu.rs`, `layer_menu_ui.rs`,
   `comps_ui.rs`, `dialogs/layer_style*`, `smart_filter_dialog.rs`). The Effects rings sit at the row's far right, past the lock
   (`layer_row_ui.rs` `indicators`). On sync: keep these labels.
+- Audit fixes (same feature, Magnus 2026-12-06 "fix every hole in the report"):
+  - A live or smart filter reserves its working memory like a destructive one
+    (`filters.rs` `apply_filter_to_surface_in`), and a stacked effect refuses a huge area
+    (`fx_layer_cmds::style_stage_in`), so a filter on a huge layer is an error, not an abort.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

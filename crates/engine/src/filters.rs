@@ -234,6 +234,9 @@ pub(crate) fn apply_filter_to_surface_in(
     let sel_bounds = selection.map(photocraft_raster::Surface::content_bounds);
     let content = surf.content_bounds();
     let area = algo::output_area(&fp, content, bounds, sel_bounds);
+    // fork: live and smart filters are admitted like a destructive filter, so a filter on a huge
+    // layer is refused with an error instead of running out of memory (UPSTREAM.md › Live Effects).
+    let _working = photocraft_raster::memory::try_reserve_operation(algo::working_bytes(&fp, area, bounds, surf.format().channels())).map_err(EngineError::Other)?;
     algo::try_apply_in_with(surf, &fp, area, bounds, selection, canvas.union(&content), &ctl).map(Some).map_err(filter_error)
 }
 
