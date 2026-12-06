@@ -638,10 +638,14 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
             // fork: filters Photoshop knows go to it as a Smart Object with Smart Filters, its
             // contents the layer (or the group's layers) as they are: still editable there.
             if let Some(shown) = l.live_view().cloned()
-                && let Some(sm) = as_smart_object(doc, pristine.as_ref().unwrap_or(l), shown)
+                && let Some((sm, after)) = as_smart_object(doc, pristine.as_ref().unwrap_or(l), shown)
             {
                 let original = pristine.clone().unwrap_or_else(|| l.clone());
                 l.content = photocraft_doc::LayerContent::Smart(sm);
+                if !after.is_empty() {
+                    l.effects.items.extend(after);
+                    l.effects.psd_raw = None;
+                }
                 if l.blend == photocraft_color::BlendMode::PassThrough {
                     l.blend = photocraft_color::BlendMode::Normal;
                 }
@@ -686,14 +690,45 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
     /// channel limits) as a Smart Object whose contents are the layer itself (a group: its
     /// layers), the filters its Smart Filters and `shown` its pixels. `None` when Photoshop
     /// couldn't show the same stack.
-    fn as_smart_object(doc: &Document, l: &photocraft_doc::Layer, shown: photocraft_raster::Surface) -> Option<photocraft_doc::SmartObject> {
+    ///
+    /// fork: layer effects before the first filter go on the layer inside (Photoshop draws them
+    /// before the Smart Filters), effects after the last one are returned for the Smart Object
+    /// layer itself (drawn after them), so a type layer with a shadow and a blur stays editable
+    /// text in Photoshop. Effects between filters can't be written that way: `None`.
+    fn as_smart_object(
+        doc: &Document,
+        l: &photocraft_doc::Layer,
+        shown: photocraft_raster::Surface,
+    ) -> Option<(photocraft_doc::SmartObject, Vec<photocraft_doc::Effect>)> {
         let live = l.effects.live.as_deref()?;
         if !live.filters_enabled || !l.effects.stage_masks.iter().all(|(_, m)| white(m)) || matches!(l.content, photocraft_doc::LayerContent::Smart(_)) {
             return None;
         }
+        let style = |f: &photocraft_doc::SmartFilter| -> Option<Option<photocraft_doc::Effect>> {
+            if f.command != "layer.liveEffects.style" {
+                return Some(None);
+            }
+            if f.opacity < 1.0 || f.blend != photocraft_color::BlendMode::Normal {
+                return None;
+            }
+            serde_json::from_value(f.params.get("fx")?.clone()).ok().map(Some)
+        };
+        let (mut before, mut after) = (Vec::new(), Vec::new());
         let mut filters = Vec::new();
         for f in &live.smart_filters {
-            if f.command == "layer.liveEffects.style" || f.params.as_object().is_some_and(|o| o.contains_key("__hrChannels")) {
+            if let Some(fx) = style(f)? {
+                // A hidden effect shows nothing; Photoshop's list has no place for it here.
+                if !f.visible {
+                    continue;
+                }
+                if filters.is_empty() {
+                    before.push(fx);
+                } else {
+                    after.push(fx);
+                }
+                continue;
+            }
+            if !after.is_empty() || f.params.as_object().is_some_and(|o| o.contains_key("__hrChannels")) {
                 return None;
             }
             let mut f = f.clone();
@@ -703,8 +738,11 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
             crate::smart_map::item_for_filter(&f).ok()?;
             filters.push(f);
         }
+        if filters.is_empty() || (!before.is_empty() && l.is_group()) {
+            return None;
+        }
         let mut inner = l.clone();
-        inner.effects = photocraft_doc::Effects { enabled: true, ..Default::default() };
+        inner.effects = photocraft_doc::Effects { enabled: true, items: before, ..Default::default() };
         inner.mask = None;
         inner.vector_mask = None;
         inner.opacity = 1.0;
@@ -734,7 +772,7 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
         let mut sm = photocraft_doc::SmartObject::new(source, photocraft_doc::Affine::IDENTITY, Some(shown));
         sm.smart_filters = filters;
         sm.filter_mask = live.filter_mask.clone();
-        Some(sm)
+        Some((sm, after))
     }
     /// Photo's own layer goes along in a private block, so reopening the PSD in Photo gets it back
     /// (`hr_psd_layers`).

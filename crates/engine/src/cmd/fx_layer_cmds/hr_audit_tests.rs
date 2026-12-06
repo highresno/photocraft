@@ -67,3 +67,22 @@ fn create_layer_takes_stacked_effects_out() {
     assert!(d.doc.layers.len() > n, "a layer for the shadow");
     assert!(stage_effects(d.doc.layer(id).unwrap()).is_empty(), "the shadow left the stack");
 }
+
+/// fork: a type layer with a shadow first and a blur after goes to PSD as a Smart Object holding
+/// the text (shadow on it) with the blur as a Smart Filter, so the text stays editable in
+/// Photoshop instead of becoming pixels (UPSTREAM.md › Live Effects).
+#[test]
+fn type_with_a_shadow_then_a_blur_stays_text_inside_a_smart_object_in_psd() {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 160, "height": 80})).unwrap();
+    s.execute("type.create", json!({"x": 8, "y": 50, "text": "Hello", "size": 36})).unwrap();
+    s.execute("layer.layerStyle.dropShadow", json!({"distance": 4, "size": 3})).unwrap();
+    s.execute(STACK_STYLE, json!({})).unwrap();
+    s.execute("filter.blur.gaussianBlur", json!({"radius": 2})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    let bytes = photocraft_io::export(doc, "psd", &Default::default()).unwrap().bytes;
+    let count = |needle: &[u8]| bytes.windows(needle.len()).filter(|w| *w == needle).count();
+    assert!(count(b"SoLd") > 0, "written as a Smart Object");
+    assert!(count(b"filterFX") > 0, "with the blur as a Smart Filter");
+    assert!(count(b"TySh") > 0, "and real text inside it");
+}

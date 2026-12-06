@@ -467,6 +467,11 @@ the same commit. Format:
     (`Layer::live_active` takes Fill; CPU `content.rs`, `composite.rs` `occludes_below`,
     `fx_cache.rs`, `cmyk.rs`; GPU `planner.rs` `content_pass`/`content`, `lower.rs`). The layer
     stays a fill layer (its colour stays editable).
+  - PSD (2026-12-06): a stack of effects, then filters, then effects (no effect between two
+    filters) goes to PSD as a Smart Object too: the effects before the filters on the layer inside
+    it, the ones after on the Smart Object layer, so a type layer with a shadow and a blur stays
+    editable text in Photoshop (`psd_export/document.rs` `as_smart_object`). Only effects between
+    filters, painted effect masks or channel limits still turn the layer into pixels.
   - Background renders (2026-12-06): a stack whose last render took 120 ms or more no longer
     holds up the edit. The layer keeps its last render while a worker renders the new one
     (`cmd/hr_live_async.rs`: `schedule`, `install` from `Session::poll_jobs`, no history step,
