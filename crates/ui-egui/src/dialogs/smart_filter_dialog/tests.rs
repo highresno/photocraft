@@ -1,5 +1,5 @@
 use super::*;
-use photocraft_doc::{SmartFilter, SmartObject};
+use photocraft_doc::{LayerContent, SmartFilter, SmartObject};
 
 /// A document reopened with the same id is a different allocation, so a dialog opened on the old one cannot edit it.
 #[test]

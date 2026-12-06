@@ -25,7 +25,6 @@ fn session(deg: f64) -> TransformSession {
         content_aware: None,
         skew_v: 0.0,
         layers: Vec::new(),
-        smart_layer: false,
     }
 }
 
