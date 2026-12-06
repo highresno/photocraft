@@ -91,6 +91,7 @@ the same commit. Format:
   - #13394 (Dylan M. Taylor): Large point text from PSD files opens in the right place. Upstream title: "deps: bump tar, zip, roxmltree, rustls-webpki and symphonia to their latest versions (#15209)".
   - #13483 (Dylan M. Taylor): Combining selections no longer drops a whole-canvas selection. Upstream title: "ci(release): forward ARTCRAFT_SERVICES_DISPATCH_TOKEN secret (#16535)".
   - #13539 (Daniel Alejandro Coll Tejeda): Levels and Curves histograms show only the selected area. Upstream title: "fix(ui-egui): apply selection masking to HistSource::Colors".
+  - #13556 (Finn Newick): Gradients no longer band on NVIDIA graphics cards. Upstream title: "fix(gpu): gradient fills and overlays take the CPU's sine and cosine (#13555)".
 <!-- community-fixes-end -->
 
 ### Finder Layers panel (since 2026-12-05)
