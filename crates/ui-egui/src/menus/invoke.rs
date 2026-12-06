@@ -140,6 +140,10 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
     if let Some(r) = crate::tool_reset::invoke(app, id, params) {
         return Some(r);
     }
+    // fork: Convert to Smart Object asks where the effects go (UPSTREAM.md › Effects on Convert to Smart Object).
+    if let Some(r) = crate::hr_smart_fx_prompt::intercept(app, ctx, id, params) {
+        return Some(r);
+    }
     // A filter on a type layer asks to rasterize it first (#4303).
     if let Some(r) = crate::rasterize_prompt::intercept_filter(app, id, params) {
         return Some(r);

@@ -63,6 +63,27 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Effects on Convert to Smart Object (since 2026-12-06)
+- What: converting a layer (or several) with live effects to a Smart Object asks where the
+  effects go: "Keep on Smart Object" (the effects, their masks and the Effects mask move to the
+  Smart Object's own Effects list and apply outside) or "Move Inside" (as before: the layer keeps
+  them inside the contents). One undo step. The prompt opens at the pointer from the Layers
+  panel's right-click menu, else in the middle; Enter = Keep, Esc/click outside = cancel.
+  "Don't ask again" saves the answer to Preferences › General › Effects When Converting to Smart
+  Object (`general.smartObjectEffects`: askEachTime / keepOnSmartObject / moveInside). Layers
+  without effects, automation and explicit params never ask. Engine param
+  `layer.smartObjects.convertToSmartObject {"effects":"outside"|"inside"}` (default inside).
+  Several layers: their effects stack bottom to top on the Smart Object; a Smart Object among
+  them keeps its own effects inside.
+- Why: Magnus wants to choose, as in his After Effects-style workflow (live Effects).
+- Files: `crates/engine/src/cmd/smart_cmds/hr_fx_outside.rs` (new), `smart_cmds/placing.rs`
+  (`convert`, fork lines), `smart_cmds.rs` (mod/pub use), `prefs.rs` (`SmartObjectEffects`,
+  `General::smart_object_effects`), `prefs/validate.rs`; `crates/ui-egui/src/dialogs/hr_smart_fx_prompt.rs`
+  (new), hooks in `dialogs.rs`, `lib.rs`, `menus/invoke.rs` (`invoke_early_commands`),
+  `smart_svg_ui.rs` (`show`), `panels/layers.rs` (pointer anchor), `prefs/prefs_ui/fields.rs` (labels).
+- On sync: if upstream changes `convert`/`layer_to_smart`, keep the strip-before/put-after
+  steps around them; if upstream adds its own prompt for this, drop ours.
+
 ### Brush resize keeps the brush in place (since 2026-12-06)
 - What: after an Alt+right-drag (size) or Ctrl+right-drag (hardness) brush resize, the mouse
   pointer jumps back to where the drag began, as in Photoshop. The brush circle already stayed

@@ -110,6 +110,12 @@ choice!(
     /// Vector-style path tools).
     VectorMaskEditOverlay { White = "white", Red = "red", Off = "off" } default White
 );
+choice!(
+    /// fork: where a layer's effects go when it is converted to a Smart Object: ask each time,
+    /// keep them on the Smart Object (applied outside) or move them inside its contents
+    /// (UPSTREAM.md › Effects on Convert to Smart Object).
+    SmartObjectEffects { Ask = "askEachTime", Outside = "keepOnSmartObject", Inside = "moveInside" } default Ask
+);
 choice!(OtherCursor { Standard = "standard", Precise = "precise" } default Standard);
 choice!(CheckerSize { None = "none", Small = "small", Medium = "medium", Large = "large" } default Medium);
 choice!(CheckerColors { Light = "light", Medium = "medium", Dark = "dark", Red = "red", Orange = "orange", Green = "green", Blue = "blue", Purple = "purple", Custom = "custom" } default Light);
@@ -329,6 +335,8 @@ pub struct General {
     /// Vector Mask and used for every vector mask (UPSTREAM.md › Vector mask overlay controls).
     pub vector_mask_overlay_color: String,
     pub vector_mask_overlay_opacity: f32,
+    /// fork: [`SmartObjectEffects`] (UPSTREAM.md › Effects on Convert to Smart Object).
+    pub smart_object_effects: SmartObjectEffects,
 }
 
 impl Default for General {
@@ -351,6 +359,7 @@ impl Default for General {
             vector_mask_edit_overlay: VectorMaskEditOverlay::default(),
             vector_mask_overlay_color: "#ffffff".into(),
             vector_mask_overlay_opacity: 65.0,
+            smart_object_effects: SmartObjectEffects::default(), // fork
         }
     }
 }

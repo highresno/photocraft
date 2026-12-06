@@ -270,16 +270,39 @@ pub(super) fn convert(s: &mut Session, p: &Value) -> Result<Value> {
         Some(id) => vec![id],
         None => crate::layer_multi_cmds::selected(s),
     };
+    // fork: where the converted layers' live effects go (UPSTREAM.md › Effects on Convert to
+    // Smart Object): "inside" (default, as before) keeps them in the contents, "outside" moves
+    // them, with their masks, to the Smart Object's own effect list.
+    let outside = match p.get("effects") {
+        None | Some(Value::Null) => false,
+        Some(v) => match v.as_str() {
+            Some("inside") => false,
+            Some("outside") => true,
+            _ => return Err(super::bad("layer.smartObjects.convertToSmartObject", "`effects` must be \"inside\" or \"outside\"")),
+        },
+    };
     let new_id = s.edit("Convert to Smart Object", |doc, active| {
         let ids = crate::layer_multi_cmds::top_level(doc, &ids);
         let top = *ids.last().ok_or_else(|| other("no layer selected"))?;
         let l = doc.layer(top).ok_or(EngineError::NoLayer(top))?;
+        let mut taken = Vec::new();
         let so = if ids.len() == 1 {
-            layer_to_smart(doc, l)?
+            if outside {
+                let mut l = l.clone();
+                taken.extend(super::hr_fx_outside::take(&mut l));
+                layer_to_smart(doc, &l)?
+            } else {
+                layer_to_smart(doc, l)?
+            }
         } else {
-            let children = ids.iter().map(|id| doc.layer(*id).cloned().ok_or(EngineError::NoLayer(*id))).collect::<Result<Vec<_>>>()?;
+            let mut children = ids.iter().map(|id| doc.layer(*id).cloned().ok_or(EngineError::NoLayer(*id))).collect::<Result<Vec<_>>>()?;
+            if outside {
+                taken.extend(children.iter_mut().filter_map(super::hr_fx_outside::take));
+            }
             layers_to_smart(doc, &l.name, children)?
         };
+        let mut so = so;
+        let moved = super::hr_fx_outside::put(&mut so, taken);
         let new_id = so.id;
         // As with Group Layers, place the result in the top selected root's parent. Insert
         // before removal so paths shifting in other parents cannot discard unselected content.
@@ -289,6 +312,9 @@ pub(super) fn convert(s: &mut Session, p: &Value) -> Result<Value> {
         }
         if let [only] = ids[..] {
             retarget_layer_refs(doc, only, new_id);
+        }
+        if moved {
+            refresh_or_fail(doc, new_id)?; // fork: render the moved effects on the Smart Object
         }
         *active = Some(new_id);
         Ok(new_id)

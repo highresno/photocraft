@@ -293,6 +293,7 @@ fn choose_program(app: &mut PhotocraftApp) -> Result<Value, String> {
 /// only for SVG; "Stop syncing" ends a running session for the same contents.
 pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     paste_as::show(app, ctx); // fork
+    crate::hr_smart_fx_prompt::show(app, ctx); // fork: UPSTREAM.md › Effects on Convert to Smart Object
     let file_dialog_open = app.file_dialog_open();
     let can_pick = app.services.file_dialog.is_some() && !file_dialog_open;
     let Some(pending) = app.smart_svg.pending.as_mut() else { return };

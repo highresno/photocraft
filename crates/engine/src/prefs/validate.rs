@@ -3,7 +3,7 @@ use super::{
     AppearanceMode, Ask, CanvasBorder, CanvasColor, CheckerColors, CheckerSize, ColorPicker, DarkTheme, ExportLocation, ExportMetadata, FontPreview,
     GpuBackend, Interpolation, LightTheme, LineStyle, LinuxDisplayServer, LogDestination, LogDetail, OtherCursor, PaintingCursor, PlaybackPerformance,
     PointSize, PressureCurve, QuickExportFormat, RawColorSpace, RawDemosaic, RawDepth, RawSharpen, RenderingMode, RightClickPaint, TabletInput, TextEngine,
-    Theme, TypeUnit, UiFontSize, UiScale, Unit, Value, VectorMaskEditOverlay,
+    SmartObjectEffects, Theme, TypeUnit, UiFontSize, UiScale, Unit, Value, VectorMaskEditOverlay,
 };
 
 /// Preferences dialog sections in Photoshop's order: (id, title).
@@ -70,6 +70,7 @@ pub fn choices(path: &str) -> Option<&'static [&'static str]> {
         "general.colorPicker" => ColorPicker::NAMES,
         "general.imageInterpolation" => Interpolation::NAMES,
         "general.vectorMaskEditOverlay" => VectorMaskEditOverlay::NAMES, // fork
+        "general.smartObjectEffects" => SmartObjectEffects::NAMES,       // fork
         "interface.theme" => Theme::NAMES,
         "interface.appearanceMode" => AppearanceMode::NAMES,
         "interface.darkTheme" => DarkTheme::NAMES,

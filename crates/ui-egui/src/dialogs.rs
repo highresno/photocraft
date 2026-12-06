@@ -1423,6 +1423,7 @@ pub mod palette;
 pub(crate) mod pattern_fill_ui;
 pub mod preset_group_prompt;
 pub mod rasterize_prompt;
+pub mod hr_smart_fx_prompt; // fork: UPSTREAM.md › Effects on Convert to Smart Object
 pub mod replace_prompt;
 pub(super) mod rgb_histogram;
 pub mod screen_picker;
