@@ -63,6 +63,19 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Camera Raw fixes from upstream community pull requests (since 2026-12-06)
+- What: Camera Raw and raw-decoding fixes from unmerged community pull requests on
+  storytold/photocraft, ported as-is, one commit each (list below).
+- Why: Magnus asked to bring Camera Raw as close to Photoshop as the community has found.
+- Files: as each pull request (`crates/raw`, `crates/algo/src/camera_raw*`,
+  `crates/ui-egui/src/dialogs/camera_raw*`), no `// fork:` lines.
+- On sync: upstream has moved Camera Raw to craft-libs (`craft_develop`, `craft-raw`) since
+  v0.23.1. When syncing, take upstream's Camera Raw and drop these; check that each listed fix
+  exists there (or ask Magnus before losing one).
+- Ported:
+  - #10413 (marshiyar): Broken lossless DNG files are refused instead of misread. Upstream title: "raw: bound lossless-JPEG DNG decoding by its data and reject shared tile bytes".
+<!-- camera-raw-fixes-end -->
+
 ### Community bug fixes from upstream pull requests (since 2026-12-06)
 - What: bug fixes from community pull requests on storytold/photocraft that were not merged
   upstream (open or closed), ported as-is, one commit each (list below).
@@ -1958,6 +1971,11 @@ the same commit. Format:
   and fill layers now see a new layer instead; adapt them if upstream changes the prompt.
 
 Newest first.
+
+### 2026-12-06: Camera Raw community fixes (cherry-pick)
+
+- Went through the ~510 unmerged pull requests touching Camera Raw or raw decoding; ported the
+  ones that fit our v0.23.1-based code. See "Camera Raw fixes" under Local changes.
 
 ### 2026-12-06: community bug fixes (cherry-pick)
 
