@@ -76,7 +76,10 @@ the same commit. Format:
   name, the kind on the right as three letters in its kind's colour (PIX blue, VEC orange, TXT
   green, ADJ yellow (adjustments and effect layers), SMO violet, FIL teal, GRP/FRM/ART grey), the lock; the selected row is tinted, without an outline. No colour bar; a colour
   label tints the eye cell, and a labelled group tints its contents' eye cells too. Clipped layers stay in line: only the arrow
-  shows the clip. State: `layersPanelOptions.hrFindText` (not saved), `hrFindKind`,
+  shows the clip. A layer with effects (live effects or Smart Filters) has its triangle in the
+  same slot as a group's (no longer at the row's right), and Expand all / Collapse all open and
+  close groups and effects lists alike; `layer.setEffectsExpanded` now also accepts layers whose
+  list is live effects (`engine/src/cmd/fx_view_cmds.rs`, fork line). State: `layersPanelOptions.hrFindText` (not saved), `hrFindKind`,
   `hrFinderMigrated`.
 - Why: Magnus picked the "Finder" design out of six clickable prototypes
   (https://claude.ai/artifact/5xaRVoLKasDiCqgrc6C6vN) and wants the app to look like it; clipped

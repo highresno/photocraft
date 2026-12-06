@@ -198,7 +198,8 @@ pub fn indicators(
     }
     // fork: every row has its lock, so a layer can be locked from the row (UPSTREAM.md › Lock icon).
     items.push((Indicator::Lock, LOCK_W));
-    if has_fx || has_smart {
+    // fork: Finder rows put this triangle in the slot left of the thumbnail (UPSTREAM.md › Finder Layers panel).
+    if (has_fx || has_smart) && !crate::panels::hr_layers_finder::compact(ui.ctx()) {
         items.push((Indicator::FxTriangle, TRIANGLE_W));
     }
     if has_smart {

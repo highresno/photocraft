@@ -264,6 +264,16 @@ pub(super) fn layer_row(
         x += depth as f32 * step;
         if l.is_group() {
             crate::layer_tree_ui::disclosure(ui, rect, &mut x, l, actions)
+        } else if super::hr_layers_finder::has_effects(l) {
+            // A layer's effects list opens and closes from the same slot as a group's contents.
+            let open = app.session.active().is_none_or(|d| !d.fx_collapsed.contains(&l.id));
+            let clicked = super::hr_layers_finder::effects_disclosure(ui, &painter, rect, x, l, open, actions);
+            x += crate::layer_tree_ui::TRIANGLE_W;
+            if l.clipped {
+                paint_clipping_indicator(&painter, pos2(x + 1.0, rect.center().y), t.accent);
+                x += 12.0;
+            }
+            clicked
         } else {
             if l.clipped {
                 paint_clipping_indicator(&painter, pos2(x + 1.0, rect.center().y), t.accent);

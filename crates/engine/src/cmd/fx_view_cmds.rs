@@ -2,7 +2,7 @@
 //! shared disclosure triangle). View state ([`crate::DocState::fx_collapsed`]): no history step, and a
 //! clean document stays clean.
 
-use photocraft_doc::{Layer, LayerContent, LayerId};
+use photocraft_doc::{Layer, LayerId};
 use serde_json::{Value, json};
 
 use crate::commands::CommandSpec;
@@ -23,7 +23,8 @@ fn has_effects(s: &Session) -> std::result::Result<(), String> {
 
 /// Whether the layer has a list to disclose: effects, or Smart Filters on a Smart Object.
 fn has_children(l: &Layer) -> bool {
-    !l.effects.items.is_empty() || matches!(&l.content, LayerContent::Smart(sm) if !sm.smart_filters.is_empty())
+    // fork: live effects on any layer count too (UPSTREAM.md › Finder Layers panel).
+    !l.effects.items.is_empty() || l.filter_stack().is_some_and(|sm| !sm.smart_filters.is_empty())
 }
 
 /// An optional boolean param: `None` when absent or null, an error when it is anything but true or false.

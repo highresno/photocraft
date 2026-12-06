@@ -104,6 +104,37 @@ pub(crate) fn effective_label(doc: &Document, l: &Layer) -> photocraft_doc::Labe
     rec(&doc.layers, l.id, LabelColor::None, 0).unwrap_or(LabelColor::None)
 }
 
+/// Whether `l` has an effects list under its row (effects, live effects or Smart Filters).
+pub(crate) fn has_effects(l: &Layer) -> bool {
+    !l.effects.items.is_empty() || crate::smart_ui::has_filters(l)
+}
+
+/// The triangle that opens and closes `l`'s effects list, in the row's slot at `x`. Alt-click sets
+/// every layer's list. Returns whether it was clicked, so the row doesn't also select.
+pub(crate) fn effects_disclosure(
+    ui: &mut egui::Ui,
+    painter: &egui::Painter,
+    row: Rect,
+    x: f32,
+    l: &Layer,
+    open: bool,
+    actions: &mut Vec<(String, serde_json::Value)>,
+) -> bool {
+    let t = Tokens::get(ui.ctx());
+    let hit = crate::layer_tree_ui::triangle_rect(row, x);
+    let resp = ui.interact(hit, ui.scope_id().with(("hr-fx-disclosure", l.id.0)), Sense::click());
+    let c = pos2(x + crate::layer_tree_ui::TRIANGLE_W / 2.0 - 1.0, row.center().y);
+    crate::layer_row_ui::paint_triangle(painter, c, open, if resp.hovered() { t.text } else { t.icon });
+    let clicked = resp.clicked();
+    if clicked {
+        let all = ui.input(|i| i.modifiers.alt);
+        actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": !open, "all": all})));
+    }
+    let tip = if open { tl!("Hide the layer's effects") } else { tl!("Show the layer's effects") };
+    resp.on_hover_text(tip).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
+    clicked
+}
+
 /// Whether the panel is searching or filtering by type.
 pub(crate) fn active(app: &PhotocraftApp) -> bool {
     let o = &app.ui.layers_panel_options;
@@ -234,6 +265,10 @@ fn count(app: &PhotocraftApp, layers: &[Layer], depth: usize, all: &mut usize, h
     }
 }
 
+fn any_effects(layers: &[Layer], depth: usize) -> bool {
+    layers.iter().any(|l| has_effects(l) || (depth < 64 && l.children().is_some_and(|k| any_effects(k, depth + 1))))
+}
+
 fn first_group(layers: &[Layer]) -> Option<LayerId> {
     layers.iter().find_map(|l| if l.is_group() && l.frame.is_none() { Some(l.id) } else { l.children().and_then(first_group) })
 }
@@ -287,11 +322,19 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
             ui.add_space(4.0);
             ui.spacing_mut().item_spacing.x = 0.0;
             let group = first_group(&doc.layers);
+            let any_fx = any_effects(&doc.layers, 0);
             for (label, open) in [(tl!("Collapse all"), false), (tl!("Expand all"), true)] {
-                if text_button(ui, &t, label)
-                    && let Some(g) = group
+                if !text_button(ui, &t, label) {
+                    continue;
+                }
+                // Groups and effects lists alike.
+                if let Some(g) = group
                     && let Err(e) = app.run("layer.setExpanded", json!({"layer": g.0, "expanded": open, "all": true}))
                 {
+                    app.ui.status = e;
+                    app.ui.status_error = true;
+                }
+                if any_fx && let Err(e) = app.run("layer.setEffectsExpanded", json!({"expanded": open, "all": true})) {
                     app.ui.status = e;
                     app.ui.status_error = true;
                 }
