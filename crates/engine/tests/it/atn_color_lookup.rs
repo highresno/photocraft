@@ -230,9 +230,11 @@ fn unknown_lookup_forms_stay_whole_and_changed_native_steps_refuse_export() {
     assert_ne!(saved(&s), before, "the existing text input remains supported");
 }
 
-/// Float playback must apply the recorded dither without hiding it in integer quantization.
+/// fork: a recorded dither plays back but leaves 32-bit pixels flat, as Photoshop 27.11 does
+/// (community fix #9214, UPSTREAM.md › Community bug fixes): an 8-bit step of noise is coarse
+/// in deeper documents.
 #[test]
-fn recorded_dither_changes_float_pixels_within_its_documented_bound() {
+fn recorded_dither_leaves_float_pixels_flat() {
     let render = |dither| {
         let mut d = descriptor("LUTFormatCUBE", CUBE);
         d.items.iter_mut().find(|(key, _)| key.is("Dthr")).unwrap().1 = D::Boolean(dither);
@@ -244,18 +246,8 @@ fn recorded_dither_changes_float_pixels_within_its_documented_bound() {
         pixels(&s)
     };
     let plain = render(false);
-    // Opaque, unsaturated fixture pixels include nonzero ordered offsets.
+    // Opaque, unsaturated fixture pixels where an ordered dither would show.
     assert!(plain.iter().all(|p| p[3] == 1.0 && p[..3].iter().all(|v| (0.01..0.99).contains(v))));
     assert!((0..2).any(|y| (0..3).any(|x| photocraft_compose::adjust::bayer4(x, y) != 0.0)));
-    let dithered = render(true);
-    let mut changed = false;
-    for (a, b) in dithered.iter().zip(&plain) {
-        assert_eq!(a[3], b[3]);
-        for c in 0..3 {
-            let difference = (a[c] - b[c]).abs();
-            assert!(difference < 0.5 / 255.0, "channel {c}: {difference}");
-            changed |= difference > 0.0;
-        }
-    }
-    assert!(changed, "Dthr=true must change at least one float channel");
+    assert_eq!(render(true), plain, "Dthr=true adds no grain to a 32-bit document");
 }
