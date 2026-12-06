@@ -65,7 +65,10 @@ struct Memo {
 /// Most recently used last. A few entries: the document itself and a filter dialog's reduced
 /// preview copy have their own.
 static MEMOS: Mutex<Vec<Memo>> = Mutex::new(Vec::new());
-const MEMO_ENTRIES: usize = 8;
+/// fork: one entry per effect layer (and per preview copy). The layers kept share their tiles
+/// with the document, so a large cap is cheap; with 8, a file with more effect layers
+/// re-rendered them all after every edit.
+const MEMO_ENTRIES: usize = 256;
 static GENERATION: AtomicU64 = AtomicU64::new(1);
 
 /// The layers below the effect layer whose smart object has `contents` (its siblings under it).

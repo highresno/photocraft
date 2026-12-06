@@ -685,6 +685,8 @@ the same commit. Format:
 - On sync: keep the three hooks; if upstream reshapes `render_in`'s placed stage or `edit_with`,
   re-attach them there. If upstream adds its own adjustment-style filter layers, ask Magnus which to
   keep.
+- 2026-12-06: the render memo keeps up to 256 effect layers (was 8), so files with many effect
+  layers no longer re-render all of them after every edit.
 
 ### Toolbar editor with icons (since 2026-12-04)
 - What: Edit > Keyboard Shortcuts and Menus > Toolbar is a visual editor. A live preview of the
