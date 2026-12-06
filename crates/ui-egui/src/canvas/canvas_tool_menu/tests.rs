@@ -969,6 +969,8 @@ fn pen_menu_has_all_reference_rows_in_order_and_guards_unavailable_actions() {
             None,
             Some("Make Smooth"),
             Some("Make Corner"),
+            Some("Join"),
+            Some("Cut Path at Selected Anchor Points"),
             None,
             Some("Create Vector Mask"),
             Some("Delete Path"),

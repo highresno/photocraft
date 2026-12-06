@@ -757,6 +757,24 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
         }
         ds.segment = None;
     }
+    // fork: ⇧-click on an anchor of another shape adds it, keeping the anchors selected on the
+    // others, as in Vector, so end points on two shapes can be joined (UPSTREAM.md › Join in the
+    // anchor right-click menu).
+    if mods.shift
+        && !convert
+        && matches!(hit, Hit::Anchor(_))
+        && matches!(target, PathRef::Layer(_))
+        && let Some(old @ PathRef::Layer(_)) = ds.target.filter(|t| *t != target && !ds.anchors.is_empty())
+    {
+        let anchors = std::mem::take(&mut ds.anchors);
+        ds.hr_more.retain(|(r, _)| *r != old);
+        ds.hr_more.push((old, anchors));
+        let mine = ds.hr_more.iter().position(|(r, _)| *r == target).map(|i| ds.hr_more.remove(i).1).unwrap_or_default();
+        ds.target = Some(target);
+        ds.anchors = mine;
+        ds.segment = None;
+        ds.signature = None;
+    }
     if ds.target.as_ref() != Some(&target) {
         *ds = DirectSelection { target: Some(target), ..Default::default() };
     }

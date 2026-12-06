@@ -146,7 +146,17 @@ fn cut_at(path: &mut Path, sel: &[[usize; 2]]) -> std::result::Result<(), String
 
 fn path_join(s: &mut Session, p: &Value) -> Result<Value> {
     let sel = anchors(JOIN, p)?;
-    edit_path(s, JOIN, p, "Join", |path| join(path, sel.as_deref()))
+    // `append`: another shape's path, added before joining, so end points on two shapes join.
+    let extra = match p.get("append").filter(|v| !v.is_null()) {
+        Some(v) => Some(crate::vector_cmds::parse_path(v).map_err(|e| bad(JOIN, e))?),
+        None => None,
+    };
+    edit_path(s, JOIN, p, "Join", |path| {
+        if let Some(extra) = extra {
+            path.subpaths.extend(extra.subpaths);
+        }
+        join(path, sel.as_deref())
+    })
 }
 
 fn path_cut_at(s: &mut Session, p: &Value) -> Result<Value> {
@@ -161,7 +171,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
             label: "Join",
             menu: &[],
             shortcut: None,
-            params: r#"{"anchors"?:[[subpath,knot],…], target as path.addAnchor} (two open end points: connect them; else close the open subpaths holding an anchor, all without `anchors`) → {name,path}"#,
+            params: r#"{"anchors"?:[[subpath,knot],…], "append"?:path, target as path.addAnchor} (`append`'s subpaths are added first, numbered after the target's; two open end points: connect them; else close the open subpaths holding an anchor, all without `anchors`) → {name,path}"#,
             enabled: has_doc,
             run: path_join,
             journal: true,

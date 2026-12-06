@@ -319,17 +319,96 @@ fn join_target(app: &PhotocraftApp) -> Option<(PathRef, Option<Vec<[usize; 2]>>)
     open.then_some((PathRef::Layer(id.0), None))
 }
 
+/// Is `[s, k]` an end point of an open subpath of `path`?
+fn is_end(path: &Path, [s, k]: [usize; 2]) -> bool {
+    path.subpaths.get(s).is_some_and(|sp| !sp.closed && sp.knots.len() >= 2 && (k == 0 || k + 1 == sp.knots.len()))
+}
+
+/// Two end points selected on two different shape layers (Direct Selection across shapes, as
+/// in Vector): the upper shape `(layer, its end point)` that keeps the joined path, then the lower
+/// one `(layer, its path, its end point)` that goes into it.
+type CrossJoin = ((u64, [usize; 2]), (u64, Path, [usize; 2]));
+
+fn cross_join(app: &PhotocraftApp) -> Option<CrossJoin> {
+    let (target, _, anchors) = selected(app)?;
+    let ds = &app.ui.direct_selection;
+    let mut ends: Vec<(u64, Path, [usize; 2])> = Vec::new();
+    for (r, list) in std::iter::once((target, anchors)).chain(ds.hr_more.iter().cloned()) {
+        let PathRef::Layer(id) = r else { return None };
+        if !crate::direct_select::writable(app, &r) {
+            return None;
+        }
+        let path = path_of(app, r)?;
+        for a in list {
+            // Any other selected anchor makes it not a two-end-point Join.
+            if !is_end(&path, a) {
+                return None;
+            }
+            ends.push((id, path.clone(), a));
+        }
+    }
+    let [(a, pa, ka), (b, pb, kb)]: [(u64, Path, [usize; 2]); 2] = ends.try_into().ok()?;
+    if a == b {
+        return None;
+    }
+    let st = app.session.active()?;
+    let is_shape = |id: u64| st.doc.layer(LayerId(id)).is_some_and(|l| matches!(l.content, LayerContent::Shape(_)));
+    if !is_shape(a) || !is_shape(b) {
+        return None;
+    }
+    // `walk` runs bottom to top: the later one is the upper shape.
+    let order: Vec<LayerId> = st.doc.walk().iter().map(|(_, _, l)| l.id).collect();
+    let pos = |id: u64| order.iter().position(|l| l.0 == id);
+    if pos(a) > pos(b) { Some(((a, ka), (b, pb, kb))) } else { Some(((b, kb), (a, pa, ka))) }
+}
+
 fn join_enabled(app: &PhotocraftApp) -> bool {
+    if cross_join(app).is_some() {
+        return true;
+    }
+    if !app.ui.direct_selection.hr_more.is_empty() && selected(app).is_some() {
+        return false;
+    }
     match join_target(app) {
         Some((_, None)) => true,
+        // Two end points (connect, or close when they end the same path), or every anchor of an
+        // open path (it closes), as in Vector.
         Some((target, Some(anchors))) => path_of(app, target).is_some_and(|p| {
-            anchors.iter().any(|[s, _]| p.subpaths.get(*s).is_some_and(|sp| !sp.closed && sp.knots.len() >= 2))
+            let ends = anchors.iter().filter(|a| is_end(&p, **a)).count();
+            (ends == 2 && anchors.len() == 2)
+                || p.subpaths.iter().enumerate().any(|(s, sp)| !sp.closed && sp.knots.len() >= 2 && (0..sp.knots.len()).all(|k| anchors.contains(&[s, k])))
         }),
         None => false,
     }
 }
 
+/// Join across two shapes: the lower shape's path goes into the upper one, its two end points
+/// joined, and the lower shape layer goes (with its Vector layer when that is left empty), as
+/// one History step.
+fn join_across(app: &mut PhotocraftApp, ((upper, ku), (lower, path, kl)): CrossJoin) -> Result<(), String> {
+    let n = path_of(app, PathRef::Layer(upper)).map_or(0, |p| p.subpaths.len());
+    let key = step_key(app, "join");
+    let anchors = json!([ku, [n + kl[0], kl[1]]]);
+    let params = json!({"anchors": anchors, "append": photocraft_engine::vector_cmds::path_json(&path), "coalesce": key});
+    app.run("path.join", with_target(app, PathRef::Layer(upper), params))?;
+    let owner = app.session.active().and_then(|st| photocraft_engine::hr_vector_layer::owner(&st.doc, LayerId(lower)));
+    app.run("layer.delete", json!({"layer": lower, "coalesce": key}))?;
+    if let Some(id) = owner {
+        let empty = app.session.active().and_then(|st| st.doc.layer(id)).and_then(|l| l.children()).is_some_and(<[_]>::is_empty);
+        if empty {
+            app.run("layer.delete", json!({"layer": id.0, "coalesce": key}))?;
+        }
+    }
+    let _ = app.run("layer.select", json!({"layer": upper}));
+    Ok(())
+}
+
 fn join(app: &mut PhotocraftApp) -> Result<(), String> {
+    if let Some(plan) = cross_join(app) {
+        join_across(app, plan)?;
+        app.ui.direct_selection = DirectSelection::default();
+        return Ok(());
+    }
     let Some((target, anchors)) = join_target(app) else { return Ok(()) };
     let mut params = json!({});
     if let Some(a) = &anchors {

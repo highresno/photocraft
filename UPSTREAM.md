@@ -2468,6 +2468,22 @@ the same commit. Format:
   (`render_in`) and `fx_layer_cmds.rs` (live cache keys mix in the depth).
 - On sync: if upstream makes Lens Blur depth live itself, drop `hr_live_depth.rs` and these lines.
 
+### Join in the anchor right-click menu (since 2026-12-07)
+- What: the path right-click menu has Join and Cut Path at Selected Anchor Points right after Make
+  Corner (greyed when they can't run). Join is enabled with two selected end points of open paths
+  (same place: they merge, else a straight segment joins them) or a whole open path (it closes),
+  as in Vector. The two end points may be on two different vector shapes: ⇧-click with Direct
+  Selection now adds an anchor of another shape (a marquee already could), and Join moves the
+  lower shape's path into the upper one and deletes the lower shape (and its Vector layer if left
+  empty), as one History step.
+- Why: Magnus asked to select two points and get Join from the right-click menu.
+- Files: `canvas/canvas_tool_menu.rs` (`PEN_MENU` rows, `entry_enabled`, `choose_pen`) and its
+  test; `tools/hr_anchor_edit.rs` (`is_end`, `cross_join`, `join_across`, stricter
+  `join_enabled`); `tools/direct_select.rs` (`press`, ⇧-click across shapes, `// fork:`); engine
+  `path_edit_cmds/hr_join.rs` (`path.join` takes `append`, a path added before joining).
+- On sync: if upstream changes `PEN_MENU` or Direct Selection's ⇧-click, keep these rows and the
+  `// fork:` block in `press`.
+
 ### Save prompt at the pointer (since 2026-12-06)
 - What: closing an unsaved document with the × on its tab, or a middle click on the tab, opens the
   "save changes?" prompt right under the mouse pointer (kept on screen). Ctrl+W, the menus and

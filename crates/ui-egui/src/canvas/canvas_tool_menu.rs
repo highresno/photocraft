@@ -645,6 +645,8 @@ pub const PEN_MENU: &[Row] = &[
     None,
     Some(("Make Smooth", crate::hr_anchor_edit::MAKE_SMOOTH)),
     Some(("Make Corner", crate::hr_anchor_edit::MAKE_CORNER)),
+    Some(("Join", crate::hr_anchor_edit::JOIN)),
+    Some(("Cut Path at Selected Anchor Points", crate::hr_anchor_edit::CUT)),
     None,
     Some(("Create Vector Mask", "layer.vectorMask.fromPath")),
     Some(("Delete Path", "path.delete")),
@@ -1272,6 +1274,7 @@ pub fn entry_enabled(app: &PhotocraftApp, menu: &CanvasToolMenu, command: &str) 
         crate::hr_anchor_edit::SHAPE_TO_PATH => crate::hr_anchor_edit::shape_to_path_enabled(app),
         crate::hr_anchor_edit::MAKE_SMOOTH => crate::hr_anchor_edit::convert_enabled(app, true),
         crate::hr_anchor_edit::MAKE_CORNER => crate::hr_anchor_edit::convert_enabled(app, false),
+        crate::hr_anchor_edit::JOIN | crate::hr_anchor_edit::CUT => crate::hr_anchor_edit::enabled(app, command).unwrap_or(false),
         "layer.vectorMask.fromPath" => has_path && can_mask && !pending_layer,
         "path.delete" => has_path && !pending_layer && (pending || menu.path_name.as_deref() != Some("layer")),
         "edit.defineCustomShape" | "path.toSelection" | "path.transform" | "paint.symmetryFromPath" => has_path,
@@ -1771,6 +1774,9 @@ fn choose_pen(app: &mut PhotocraftApp, ctx: &Context, menu: &CanvasToolMenu, com
     }
     if command == crate::hr_anchor_edit::MAKE_SMOOTH || command == crate::hr_anchor_edit::MAKE_CORNER {
         return crate::hr_anchor_edit::convert_selected(app, command == crate::hr_anchor_edit::MAKE_SMOOTH);
+    }
+    if let Some(r) = crate::hr_anchor_edit::invoke(app, command).filter(|_| matches!(command, crate::hr_anchor_edit::JOIN | crate::hr_anchor_edit::CUT)) {
+        return r.map(|_| ());
     }
     if command == "select.isolateLayers" {
         crate::menus::invoke(app, ctx, command, json!({}))?;
