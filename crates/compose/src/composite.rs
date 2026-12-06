@@ -128,6 +128,7 @@ pub fn occludes_below(layer: &Layer, mode: photocraft_color::ColorMode) -> bool 
         && !layer.mask.as_ref().is_some_and(|m| m.enabled)
         && !layer.vector_mask.as_ref().is_some_and(|m| m.enabled)
         && !effects::has_effects(layer)
+        && !layer.live_active() // fork: Effects (UPSTREAM.md › Live Effects)
         && layer.excluded_channels == 0
         && !blend_if_active(layer, mode)
 }

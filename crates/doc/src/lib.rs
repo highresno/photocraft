@@ -799,9 +799,10 @@ impl Layer {
     }
 
     pub fn live_active(&self) -> bool {
-        // fork: a group (a Vector layer too) takes Effects on its children's composite.
+        // fork: a group (a Vector layer too) takes Effects on its children's composite, a fill
+        // layer on its fill.
         let group = matches!(&self.content, LayerContent::Group(g) if g.artboard.is_none());
-        (group || matches!(self.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Smart(_)))
+        (group || matches!(self.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Smart(_) | LayerContent::Fill(_)))
             && self.effects.enabled
             && self.effects.live.as_ref().is_some_and(|sm| sm.filters_enabled && sm.smart_filters.iter().any(|f| f.visible))
     }

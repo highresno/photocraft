@@ -40,6 +40,11 @@ pub(crate) fn render_content(layer: &Layer, rect: Rect, cx: &Ctx) -> Option<Buff
             composite_stack(&g.children, &mut b, cx);
             b
         }
+        // fork: a fill layer with Effects shows their rendered pixels (UPSTREAM.md › Live Effects).
+        LayerContent::Fill(_) if layer.live_view().is_some() => match layer.live_view() {
+            Some(s) => surface_to_scratch(s, rect),
+            None => Buffer::transparent(rect),
+        },
         LayerContent::Fill(f) => match &layer.fill_cache {
             // Photoshop's own rendering, valid while the fill is unchanged.
             Some(c) if c.fill == *f => surface_to_scratch(&c.surface, rect),

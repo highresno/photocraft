@@ -163,3 +163,21 @@ fn a_group_with_a_blur_goes_to_psd_as_a_smart_object_with_its_filter() {
     let back = back.document;
     assert!(back.layers.iter().any(|l| l.is_group() && l.live_group()), "Photo opens its own group again");
 }
+
+/// fork: a fill layer (a new document's Background) takes filters as Effects on its fill.
+#[test]
+fn a_filter_on_a_fill_layer_is_a_live_effect_on_its_fill() {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 32, "height": 32, "background": "transparent"})).unwrap();
+    s.execute("layer.newFillLayer.solidColor", json!({"color": [0.8, 0.2, 0.2]})).unwrap();
+    let fill = s.active().unwrap().active_layer.unwrap();
+    let before = photocraft_compose::flatten(&s.active().unwrap().doc);
+    s.execute("filter.noise.addNoise", json!({"amount": 40, "seed": 2})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    let l = doc.layer(fill).unwrap();
+    assert!(matches!(l.content, LayerContent::Fill(_)), "the fill stays a fill layer");
+    assert!(l.live_view().is_some(), "and shows its Effects");
+    let after = photocraft_compose::flatten(doc);
+    let changed = (0..32).any(|x| before.get(x, 7) != after.get(x, 7));
+    assert!(changed, "the noise shows on the canvas");
+}

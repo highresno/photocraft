@@ -512,6 +512,40 @@ pub(crate) fn group_source(doc: &Document, l: &Layer) -> Option<Surface> {
     Some(photocraft_compose::composite_to_surface(&solo, rect, fmt, None))
 }
 
+/// fork: the fingerprint of what a group or fill layer's Effects start from (rendered, not kept
+/// on the layer), with the tiles it identifies.
+fn composed_fingerprint(l: &Layer, canvas: Rect) -> Option<([u8; 32], Vec<std::sync::Weak<photocraft_raster::Tile>>)> {
+    match &l.content {
+        LayerContent::Group(_) => Some(group_fingerprint(l)),
+        LayerContent::Fill(_) => Some((fill_fingerprint(l, canvas), Vec::new())),
+        _ => None,
+    }
+}
+
+/// fork: what fill layer `l` paints, by its settings (its fill, Photoshop's cached render, the
+/// canvas it spans).
+fn fill_fingerprint(l: &Layer, canvas: Rect) -> [u8; 32] {
+    let mut h = blake3::Hasher::new();
+    h.update(b"fill");
+    if let LayerContent::Fill(f) = &l.content {
+        h.update(format!("{f:?}").as_bytes());
+    }
+    h.update(format!("{canvas:?}|{}", l.fill_cache.as_ref().is_some_and(|c| matches!(&l.content, LayerContent::Fill(f) if c.fill == *f))).as_bytes());
+    *h.finalize().as_bytes()
+}
+
+/// fork: fill layer `l`'s fill rendered over the canvas, alone (its masks, opacity, blend mode
+/// and effects are left to the stack and the compositor): what its Effects start from.
+fn fill_source(doc: &Document, l: &Layer) -> Surface {
+    let mut solo = Document::new(doc.name.clone(), doc.size, doc.mode, doc.depth);
+    solo.icc_profile = doc.icc_profile.clone();
+    solo.patterns = doc.patterns.clone();
+    let mut only = Layer::new(l.name.clone(), l.content.clone());
+    only.fill_cache = l.fill_cache.clone();
+    solo.layers = vec![only];
+    photocraft_compose::composite_to_surface(&solo, doc.bounds(), doc.pixel_format(), None)
+}
+
 /// The layer whose live filter stack has `contents`.
 fn live_owner(layers: &[Layer], contents: SmartContentsId) -> Option<&Layer> {
     for l in layers {
@@ -529,9 +563,10 @@ fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
     let fmt = doc.pixel_format();
     let owner = live_owner(&doc.layers, sm.contents_id);
     // fork: a group's source is its children's composite, rendered only when they changed.
-    let group = owner.filter(|l| l.is_group()).map(group_fingerprint);
+    let group = owner.and_then(|l| composed_fingerprint(l, doc.bounds()));
     let fresh_raw = || match owner {
         Some(l) if l.is_group() => group_source(doc, l).unwrap_or_else(|| Surface::new(fmt)),
+        Some(l) if matches!(l.content, LayerContent::Fill(_)) => fill_source(doc, l),
         _ => owner.and_then(Layer::source_surface).cloned().unwrap_or_else(|| Surface::new(fmt)),
     };
     // fork: a live Lens Blur's depth is part of what the stack shows (hr_live_depth).
@@ -628,6 +663,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
         return;
     }
     let fmt = doc.pixel_format();
+    let canvas = doc.bounds(); // fork: fill layers
     let mut seen = std::collections::HashSet::new();
     for id in ids {
         let mut fresh = false;
@@ -661,6 +697,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
         let stale = match l.source_surface() {
             Some(raw) => live_stale(contents, fmt, raw, masks),
             None if l.is_group() => group_stale(contents, fmt, group_fingerprint(l).0, masks),
+            None if matches!(l.content, LayerContent::Fill(_)) => group_stale(contents, fmt, fill_fingerprint(l, canvas), masks),
             None => false,
         };
         if l.visible && (fresh || missing || stale) {
@@ -738,12 +775,14 @@ fn upstream_test() -> bool {
     false
 }
 
-/// Whether filters on layer `l` become live filters: pixel, type and shape layers.
+/// Whether filters on layer `l` become live filters: pixel, type, shape and fill layers, groups.
 pub fn takes_live_filters(l: &Layer) -> bool {
     !upstream_test()
         && (matches!(l.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_))
             // fork: a group (a Vector layer too) takes Effects on its children's composite.
-            || matches!(&l.content, LayerContent::Group(g) if g.artboard.is_none()))
+            || matches!(&l.content, LayerContent::Group(g) if g.artboard.is_none())
+            // fork: a fill layer (a new document's Background) takes Effects on its fill.
+            || matches!(l.content, LayerContent::Fill(_)))
 }
 
 // ---------------------------------------------------------------------------------------------

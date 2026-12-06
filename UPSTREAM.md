@@ -442,6 +442,12 @@ the same commit. Format:
     render instead of its children (`Layer::live_group`; CPU `content.rs`, `composite.rs`,
     `extents.rs`, `fx_cache.rs`, native/CMYK fast paths fall back; GPU `planner.rs` `content`,
     `lower.rs`, `fx.rs`). A group with Effects renders isolated (no pass-through).
+  - Fill layers too (2026-12-06; a new document's Background is a Solid Color fill): filters and
+    effects go in the fill layer's Effects list, run on its fill rendered alone
+    (`fx_layer_cmds::fill_source`, `fill_fingerprint`), and the compositor draws their render
+    (`Layer::live_active` takes Fill; CPU `content.rs`, `composite.rs` `occludes_below`,
+    `fx_cache.rs`, `cmyk.rs`; GPU `planner.rs` `content_pass`/`content`, `lower.rs`). The layer
+    stays a fill layer (its colour stays editable).
   - Effect masks (each effect's own and a live filter mask) move, transform and resize with the
     layer: `ops.rs` `translate_layer_wrapped`, `transform_cmds.rs` `apply_transform`,
     `image_cmds.rs` `for_each_surface` (also moves the live render).
@@ -1159,7 +1165,10 @@ the same commit. Format:
   the cycle order and the badge call.
 
 ### Keep quality when transforming (since 2026-12-05)
-- What: Preferences > General > Keep Quality When Transforming (on by default). A Free Transform
+- What: Preferences > General > Keep Quality When Transforming (off by default since 2026-12-06,
+  saved as `general.keepQualityTransforming` so the earlier default-on value is not reused;
+  Magnus left the choice to Claude, and an automatic Smart Object surprised more than it
+  helped). A Free Transform
   that scales, rotates, skews or distorts one whole pixel layer (no selection, not the Background,
   not a mask) first converts it to a smart object, so the original pixels are kept and scaling
   down and up again never blurs. Plain moves, several layers, warps and layers the transform made

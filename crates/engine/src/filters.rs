@@ -262,6 +262,8 @@ pub(crate) fn has_filterable_layer(s: &Session) -> std::result::Result<(), Strin
         LayerContent::Text(_) | LayerContent::Shape(_) if crate::fx_layer_cmds::takes_live_filters(l) => Ok(()),
         // fork: a group or Vector layer takes the filter as an Effect on its composite.
         LayerContent::Group(_) if crate::fx_layer_cmds::takes_live_filters(l) => Ok(()),
+        // fork: a fill layer takes it as an Effect on its fill.
+        LayerContent::Fill(_) if crate::fx_layer_cmds::takes_live_filters(l) => Ok(()),
         other => Err(format!("filters need a pixel layer (active layer is {} {} layer)", other.article(), other.kind_name())),
     }
 }

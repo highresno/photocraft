@@ -666,7 +666,7 @@ impl<'a> Planner<'a> {
             }
             // Adjustments are handled by the caller and never get here.
             LayerContent::Adjustment(_) => Err(Unsupported("adjustment layer reached the content planner".into())),
-            LayerContent::Fill(f @ Fill::Pattern { name, scale, id, angle, link, phase }) if layer.fill_cache.as_ref().is_none_or(|c| c.fill != *f) => {
+            LayerContent::Fill(f @ Fill::Pattern { name, scale, id, angle, link, phase }) if layer.fill_cache.as_ref().is_none_or(|c| c.fill != *f) && layer.live_view().is_none() => {
                 // compose::render_fill: the pattern tiled from the layer's frame (transparent
                 // when missing), then the layer's masks.
                 let empty = self.clear();
@@ -696,6 +696,12 @@ impl<'a> Planner<'a> {
         let mut p = Pass::new(Kernel::Content, 0);
         p.mask = self.mask_use(layer);
         match &layer.content {
+            // fork: a fill layer with Effects shows their rendered pixels (UPSTREAM.md › Live Effects).
+            LayerContent::Fill(_) if layer.live_view().is_some() => {
+                if let Some(s) = layer.live_view() {
+                    self.surface_tex(&mut p, layer.id, s);
+                }
+            }
             LayerContent::Fill(f) => match &layer.fill_cache {
                 Some(c) if c.fill == *f => self.surface_tex(&mut p, layer.id, &c.surface),
                 _ => self.fill(&mut p, f, photocraft_compose::fill_frame(layer, self.cx.canvas))?,
