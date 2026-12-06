@@ -339,7 +339,9 @@ pub(super) fn brightness_row(ui: &mut egui::Ui, obj: &mut Map<String, Value>) {
     let mut level = obj.get("uiBrightness").and_then(Value::as_u64).unwrap_or(u64::from(crate::theme::STUDIO_DEFAULT_LEVEL)).clamp(1, 10) as u32;
     ui.horizontal(|ui| {
         ui.label(RichText::new(tl!("Darker")).color(t.text_faint).small());
-        ui.add(egui::Slider::new(&mut level, 1..=10).step_by(1.0).show_value(true));
+        // The slider and its number box each carry the row's name, for screen readers.
+        ui.add(egui::Slider::new(&mut level, 1..=10).step_by(1.0).show_value(false)).accessible_name(tl!("UI Brightness"));
+        ui.add(egui::DragValue::new(&mut level).range(1..=10).speed(0.1)).accessible_name(tl!("UI Brightness"));
         ui.label(RichText::new(tl!("Lighter")).color(t.text_faint).small());
     });
     ui.end_row();
