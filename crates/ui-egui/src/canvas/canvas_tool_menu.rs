@@ -74,6 +74,10 @@ pub struct CanvasToolMenu {
     /// the pointer, topmost first, as (layer id, name). They fill the "Layers" submenu at the top.
     #[serde(default)]
     pub layers: Vec<(u64, String)>,
+    /// fork: the active layer is a smart object when the menu opened, so the layer menu adds
+    /// Reset Transform under Free Transform (UPSTREAM.md › Reset Transform on the canvas menu).
+    #[serde(default)]
+    pub smart_layer: bool,
 }
 
 /// A misspelled word in the type layer being edited (`edit.checkSpelling`'s `list` entry).
@@ -390,6 +394,7 @@ pub fn open_crop(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 
         color: None,
         inside_selection: false,
         layers: Vec::new(),
+        smart_layer: false,
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -524,6 +529,31 @@ pub const NO_SELECTION_MENU: &[Row] = &[
     Some(("Rasterize Effects", "layer.rasterize.layerStyle")), // fork: Effects
     None,
     Some(("Free Transform", "edit.freeTransform")),
+    None,
+    Some(("Select All", "select.all")),
+    Some(("Reselect", "select.reselect")),
+    Some(("Color Range…", "select.colorRange")),
+    None,
+    Some(("Load Selection…", "select.loadSelection")),
+];
+
+/// fork: [`NO_SELECTION_MENU`] for a smart object: Reset Transform under Free Transform
+/// (UPSTREAM.md › Reset Transform on the canvas menu).
+pub const NO_SELECTION_MENU_SMART: &[Row] = &[
+    Some(("Blending Options…", "layer.layerStyle.blendingOptions")),
+    None,
+    Some(("Duplicate Layer…", "layer.duplicate")),
+    Some(("Delete Layer", "layer.delete")),
+    Some(("Group from Layers…", "layer.new.groupFromLayers")),
+    None,
+    Some(("Convert to Smart Object", "layer.smartObjects.convertToSmartObject")),
+    Some(("Convert to Layers", "layer.smartObjects.convertToLayers")),
+    None,
+    Some(("Rasterize Layer", "layer.rasterize.layer")),
+    Some(("Rasterize Effects", "layer.rasterize.layerStyle")), // fork: Effects
+    None,
+    Some(("Free Transform", "edit.freeTransform")),
+    Some(("Reset Transform", "layer.smartObjects.resetTransform")),
     None,
     Some(("Select All", "select.all")),
     Some(("Reselect", "select.reselect")),
@@ -831,13 +861,15 @@ pub fn rows(menu: &CanvasToolMenu) -> &'static [Row] {
         COUNT_MENU
     } else if menu.tool == Tool::Move {
         // fork: always the layer menu, selection or not.
-        NO_SELECTION_MENU
+        if menu.smart_layer { NO_SELECTION_MENU_SMART } else { NO_SELECTION_MENU }
     } else if menu.tool == Tool::RedEye {
         if menu.has_selection { MEASURED_SELECTION_MENU } else { COUNT_MENU }
     } else if menu.tool == Tool::Eyedropper {
         EYEDROPPER_MENU
     } else if inside_selection(menu) {
         CAM_INSIDE_SELECTION_MENU
+    } else if !menu.has_selection && menu.smart_layer {
+        NO_SELECTION_MENU_SMART // fork
     } else {
         selection_rows(menu.has_selection)
     }
@@ -1018,6 +1050,7 @@ pub fn open_transform(app: &mut PhotocraftApp, ctx: &Context, pos: [f32; 2]) -> 
         color: None,
         inside_selection: false,
         layers: Vec::new(),
+        smart_layer: false,
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1106,6 +1139,7 @@ pub fn open_pasteboard(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: 
         color: None,
         inside_selection: false,
         layers: Vec::new(),
+        smart_layer: false,
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1144,6 +1178,7 @@ pub fn open_guide(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, mods: egui
         color: None,
         inside_selection: false,
         layers: Vec::new(),
+        smart_layer: false,
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1377,6 +1412,10 @@ pub fn open_at(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 2]
     ctx.data_mut(|d| d.insert_temp::<Option<egui::Rect>>(layers_flyout_id(), None));
     let layers =
         if tool == Tool::Move && !text && !type_layer { doc.map(|d| crate::layer_pick_ui::layers_at(app, d[0], d[1])).unwrap_or_default() } else { Vec::new() };
+    // fork: UPSTREAM.md › Reset Transform on the canvas menu.
+    let smart_layer = app.session.active().is_some_and(|s| {
+        s.active_layer.and_then(|id| s.doc.layer(id)).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Smart(_)))
+    });
     let color = if tool == Tool::Eyedropper && !text && !type_layer { doc.and_then(|d| crate::canvas::composite_color(app, d[0], d[1])) } else { None };
     app.ui.canvas_tool_menu = Some(CanvasToolMenu {
         pos,
@@ -1399,6 +1438,7 @@ pub fn open_at(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 2]
         color,
         inside_selection,
         layers,
+        smart_layer,
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1434,6 +1474,7 @@ pub fn open_view(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 
         color: None,
         inside_selection: false,
         layers: Vec::new(),
+        smart_layer: false,
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true

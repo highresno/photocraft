@@ -1807,6 +1807,18 @@ the same commit. Format:
 - On sync: keep our numbers; upstream tests on the old sizes (`type_flyout_tests.rs`
   `toolbar_icon_size`) fail here.
 
+### Reset Transform on the canvas menu (since 2026-12-06)
+- What: right-clicking the canvas on a smart object (Move tool, or a selection tool with nothing
+  selected) shows Reset Transform under Free Transform. It runs upstream's
+  `layer.smartObjects.resetTransform` (100 % of the contents' own size, no rotation, skew or warp,
+  centred where the object is; one undo step). Layer › Smart Objects and the Layers panel menu
+  already had it upstream.
+- Why: Magnus wanted a quick way back to the smart object's original size and orientation.
+- Files: `NO_SELECTION_MENU_SMART` and the `smart_layer` field of `CanvasToolMenu` in
+  `crates/ui-egui/src/canvas/canvas_tool_menu.rs` (`fork:` lines); `smart_layer: false` in the
+  `CanvasToolMenu` literals of the `transform_*_tests.rs` files.
+- On sync: keep `NO_SELECTION_MENU_SMART` equal to `NO_SELECTION_MENU` plus the Reset Transform row.
+
 ### Image Trace panel (since 2026-12-06)
 - What: Window › Image Trace, a dockable panel (tab 6 of the Character group) with the same fields
   as Layer › Image Trace… (preset, mode, only the fields the mode uses), Trace (runs `image.trace`

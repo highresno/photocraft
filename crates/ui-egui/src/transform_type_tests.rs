@@ -63,6 +63,7 @@ fn type_layers_offer_free_transform_but_not_distort_or_perspective() {
         color: None,
         inside_selection: false,
         layers: Vec::new(),
+        smart_layer: false,
     };
     assert!(crate::canvas_tool_menu::available(&app, &menu, "edit.freeTransform"));
     assert!(!crate::canvas_tool_menu::available(&app, &menu, "edit.transform.distort"));
