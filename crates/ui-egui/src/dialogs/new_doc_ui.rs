@@ -958,6 +958,28 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
             f
         }
     };
+    // fork: when Photo gets focus back (an image was copied in a browser or another app), read
+    // the OS clipboard again; a new image selects the Clipboard card at its size (UPSTREAM.md ›
+    // New Document tab).
+    let focus_id = id.with("window-focused");
+    let focused = ui.input(|i| i.viewport().focused).unwrap_or(true);
+    let was_focused = ui.ctx().data_mut(|d| {
+        let was = d.get_temp::<bool>(focus_id).unwrap_or(true);
+        d.insert_temp(focus_id, focused);
+        was
+    });
+    let mut fresh = false;
+    if focused && !was_focused {
+        fresh = matches!(app.import_os_clipboard(), Ok(true));
+    }
+    // A new image, or a new size while the Clipboard card is selected, sets the fields too.
+    if let Some(c) = app.session.clipboard.as_ref().filter(|c| !c.bounds.is_empty()) {
+        let (w, h) = (c.bounds.width(), c.bounds.height());
+        let changed = clipboard_preset(&f).is_none_or(|p| (p.1, p.2) != (w, h));
+        if fresh || (changed && get_s(&f, "__preset", "") == CLIPBOARD) {
+            set_clipboard(&mut f, w, h);
+        }
+    }
     // Keep the Clipboard card in step with what the app holds (without reading the OS clipboard).
     match app.session.clipboard.as_ref().filter(|c| !c.bounds.is_empty()) {
         Some(c) => {

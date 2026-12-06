@@ -911,6 +911,9 @@ the same commit. Format:
 - Enter (2026-12-06): Enter on the Home/New Document page creates the selected preset, like
   Create (a text field being edited commits first). Skipped while a dropdown or dialog is open.
   File: `dialogs/new_doc_ui.rs` (`home_presets`, `fork:` lines).
+- Clipboard card (2026-12-06): when Photo gets window focus back, Home reads the OS clipboard
+  again; a newly copied image selects the Clipboard card at its size, and a selected Clipboard
+  card follows size changes. Same file, `home_presets`.
 
 ### Centred Home screen (since 2026-12-05)
 - What: Home has no left rail (New/Open buttons, Home, Learn, Website/Discord/GitHub) and no
