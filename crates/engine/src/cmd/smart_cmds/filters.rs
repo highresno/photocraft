@@ -103,6 +103,11 @@ pub(crate) fn add_smart_filter_in(
             sm.filter_mask = Some(mask_from_selection(sel));
         }
         sm.smart_filters.push(sf);
+        // fork: the new stage gets its id before the render, so the render's cache keys match
+        // every later render (UPSTREAM.md › Live Effects).
+        if let Some(l) = doc.layer_mut(id) {
+            crate::fx_layer_cmds::tidy_stages(l);
+        }
         return refresh_or_fail_in(doc, id, ctx);
     }
     let bounds = selection.map(Surface::content_bounds).filter(|b| !b.is_empty()).unwrap_or(canvas);
@@ -129,6 +134,9 @@ pub(super) fn edit_filters(s: &mut Session, p: &Value, label: &str, f: impl FnOn
         label,
         move |doc, _, ctx| {
             *stack_mut(doc, id)? = edited; // fork: live filters
+            if let Some(l) = doc.layer_mut(id) {
+                crate::fx_layer_cmds::tidy_stages(l); // fork: ids before the render (see above)
+            }
             refresh_or_fail_in(doc, id, ctx)
         },
         move |()| json!({"layer": id.0}),

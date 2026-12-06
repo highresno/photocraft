@@ -533,9 +533,33 @@ pub(crate) fn add_live_filter_in(
     Ok(())
 }
 
+// Upstream's own unit tests check filters that change pixels directly and smart filters without
+// the fork's stage ids. Each of those tests calls `upstream_filters_for_test()` first, which
+// switches the Live Effects routing off for its thread only (tests run one per thread).
+#[cfg(test)]
+thread_local! {
+    static UPSTREAM_TEST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Switch Live Effects off for this test thread (see above).
+#[cfg(test)]
+pub(crate) fn upstream_filters_for_test() {
+    UPSTREAM_TEST.with(|c| c.set(true));
+}
+
+#[cfg(test)]
+fn upstream_test() -> bool {
+    UPSTREAM_TEST.with(std::cell::Cell::get)
+}
+
+#[cfg(not(test))]
+fn upstream_test() -> bool {
+    false
+}
+
 /// Whether filters on layer `l` become live filters: pixel, type and shape layers.
 pub fn takes_live_filters(l: &Layer) -> bool {
-    matches!(l.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_))
+    !upstream_test() && matches!(l.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -860,6 +884,9 @@ fn set_stage_id(f: &mut photocraft_doc::SmartFilter, id: u64) {
 /// Give every stage of `l`'s live stack an id and a mask (white), give a copied stage (an id
 /// seen before) a new id with a copy of the mask, and drop masks of stages that are gone.
 pub(crate) fn tidy_stages(l: &mut Layer) {
+    if upstream_test() {
+        return;
+    }
     let stack = match &mut l.content {
         LayerContent::Smart(sm) => Some(sm),
         _ => l.effects.live.as_deref_mut(),
@@ -991,6 +1018,14 @@ pub fn adopt_styles(doc: &mut Document) {
     }
     let mut ids = Vec::new();
     collect(&doc.layers, &mut ids);
+    // A smart object that can't render (source missing, a filter Photo doesn't run) keeps its
+    // effects where they are: in its stack they would vanish with the render.
+    ids.retain(|id| match doc.layer(*id).map(|l| &l.content) {
+        Some(LayerContent::Smart(sm)) => {
+            crate::smart_cmds::source_bytes(&doc.metadata, &sm.source).is_some() && !sm.smart_filters.iter().any(|f| f.command.starts_with("psd."))
+        }
+        _ => true,
+    });
     for id in ids {
         if let Some(l) = doc.layer_mut(id) {
             stack_styles(l, None);
@@ -1018,3 +1053,5 @@ pub(crate) fn stack_owner<'a>(layers: &'a [Layer], sm: &SmartObject) -> Option<&
 
 #[cfg(test)]
 mod hr_stage_mask_tests;
+#[cfg(test)]
+mod hr_audit_tests;

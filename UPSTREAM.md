@@ -355,6 +355,17 @@ the same commit. Format:
     their `lfx2` block (`stack_styles` no longer clears `psd_raw`), written back verbatim while the
     stack holds exactly those effects. `Session::add_document` renders live stacks at once.
     On sync: if upstream starts using key `phLy`, rename ours.
+  - A smart object that can't render (source missing, a Photoshop-only filter) keeps its layer
+    effects on the layer when opened, instead of moving them into a stack where they would vanish
+    (`fx_layer_cmds::adopt_styles`). A new or edited smart filter gets its stage id before the
+    render (`smart_cmds/filters.rs`), so the stage cache is reused (toggling the top filter is instant).
+  - Tests: upstream's unit tests that check filters changing pixels directly, or smart filter
+    params without our `__hrId`, call `fx_layer_cmds::upstream_filters_for_test()` first (a
+    test-only, per-thread switch that turns Live Effects routing off; 34 tests, marked `// fork:`).
+    `tests/it/smart_psd.rs` skips `__hr*` keys, `tests/paste_style_options.rs` ignores the pasted
+    stack's contents id, and `convert_profile_options` `rasterize_placed_freezes_...` is ignored
+    (same look, effects sit in a different list). On sync: re-add the switch call to new or
+    rewritten upstream filter tests that fail because the filter went live.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

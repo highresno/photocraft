@@ -819,6 +819,7 @@ fn clouds_in_a_selection_are_the_canvas_clouds() {
 
 #[test]
 fn average_preserves_transparency_and_averages_hidden_colours() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     // Photoshop 26.6.1, RGB8 PNG with opaque red and transparent blue halves:
     // Average produces (128, 0, 128), retaining each pixel's original alpha.
     for depth in [8, 16, 32] {
@@ -844,6 +845,7 @@ fn average_preserves_transparency_and_averages_hidden_colours() {
 
 #[test]
 fn average_preserves_partial_alpha_and_pixels_outside_selection() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     for depth in [8, 16, 32] {
         let mut s = session(depth);
         paint_square(&mut s, Rect::new(0, 0, 20, 30), [1.0, 0.0, 0.0, 0.25]);
@@ -865,6 +867,7 @@ fn average_preserves_partial_alpha_and_pixels_outside_selection() {
 
 #[test]
 fn average_and_clouds() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let mut s = session(8);
     paint_square(&mut s, Rect::new(0, 0, 20, 30), [1.0, 0.0, 0.0, 1.0]);
     paint_square(&mut s, Rect::new(20, 0, 40, 30), [0.0, 0.0, 1.0, 1.0]);

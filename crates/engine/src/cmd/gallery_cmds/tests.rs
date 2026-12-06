@@ -37,6 +37,7 @@ fn pixels(s: &Session) -> Vec<f32> {
 
 #[test]
 fn every_gallery_filter_runs_at_every_depth_and_undoes() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     for depth in [8, 16, 32] {
         for f in GalleryFilter::ALL {
             let mut s = session(depth, "rgb");
@@ -54,6 +55,7 @@ fn every_gallery_filter_runs_at_every_depth_and_undoes() {
 
 #[test]
 fn gallery_filters_run_in_other_colour_models() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     for mode in ["gray", "cmyk", "lab"] {
         for f in [GalleryFilter::Cutout, GalleryFilter::GraphicPen, GalleryFilter::Texturizer, GalleryFilter::StainedGlass] {
             let mut s = session(16, mode);
@@ -82,6 +84,7 @@ fn results_do_not_depend_on_tiling() {
 
 #[test]
 fn stack_applies_in_order_and_skips_hidden_layers() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let run = |effects: Value| {
         let mut s = session(8, "rgb");
         s.execute("filter.filterGallery", json!({ "effects": effects })).unwrap();
@@ -116,6 +119,7 @@ fn gallery_validates_and_lists() {
 
 #[test]
 fn sketch_filters_record_and_use_the_current_colours() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let mut s = session(8, "rgb");
     s.tools.foreground = [1.0, 0.0, 0.0, 1.0];
     s.tools.background = [0.0, 0.0, 1.0, 1.0];

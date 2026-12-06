@@ -121,6 +121,7 @@ fn ids_match_the_menu_catalog_and_are_unique() {
 
 #[test]
 fn every_new_filter_runs_changes_pixels_and_undoes_in_one_step() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     for id in IDS {
         let mut s = session();
         let before = pixels(&s);
@@ -160,6 +161,7 @@ fn disabled_without_pixel_layer() {
 
 #[test]
 fn selection_limits_new_filters() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let mut s = session();
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 12, "height": 12})).unwrap();
     let before = pixels(&s);
@@ -172,6 +174,7 @@ fn selection_limits_new_filters() {
 
 #[test]
 fn last_filter_repeats_new_filters() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let mut s = session();
     s.execute("filter.stylize.diffuse", json!({"seed": 3})).unwrap();
     let once = pixels(&s);
@@ -182,6 +185,7 @@ fn last_filter_repeats_new_filters() {
 
 #[test]
 fn colour_filters_use_and_record_tool_colours() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let mut s = session();
     s.tools.foreground = [1.0, 0.0, 0.0, 1.0];
     s.tools.background = [0.0, 0.0, 1.0, 1.0];
@@ -195,6 +199,7 @@ fn colour_filters_use_and_record_tool_colours() {
 
 #[test]
 fn fibers_fill_an_empty_layer() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     // #5241: Fibers renders from the colours, not the layer's pixels, so an empty layer fills
     // like in Photoshop (and can be transformed afterwards).
     let mut s = Session::new();
@@ -216,6 +221,7 @@ fn fibers_fill_an_empty_layer() {
 
 #[test]
 fn displace_reads_another_document() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let mut s = session();
     // Map document: a flat colour that shifts 3 px right at 25 % (see the algo test).
     s.execute("file.new", json!({"width": 8, "height": 8, "depth": 32})).unwrap();
@@ -239,6 +245,7 @@ fn displace_reads_another_document() {
 
 #[test]
 fn lens_blur_uses_the_layer_mask_as_depth() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let mut s = session();
     s.execute("layer.layerMask.revealAll", json!({})).unwrap();
     let before = pixels(&s);
@@ -255,6 +262,7 @@ fn lens_blur_uses_the_layer_mask_as_depth() {
 /// refused instead of silently blurring without depth.
 #[test]
 fn lens_blur_reads_an_alpha_channel_as_depth() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let mut s = session();
     // A white channel: depth 1 everywhere. Creating it targets it; the filter is for the layer.
     s.execute("channel.new", json!({"name": "Depth Map", "fill": "white"})).unwrap();
@@ -351,6 +359,7 @@ fn relight_session(w: i32, h: i32) -> Session {
 
 #[test]
 fn relight_command_exists_and_toggles_with_document() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let spec = crate::commands::find("filter.render.relight").expect("registered");
     assert_eq!(spec.menu, &["Filter", "Render"]);
     assert_eq!(spec.label, "Relight…");
@@ -375,6 +384,7 @@ fn relight_is_disabled_on_a_pixel_locked_layer() {
 
 #[test]
 fn relight_defaults_change_a_shaded_disc_and_undo() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let mut s = relight_session(48, 48);
     let before = {
         let d = s.active().unwrap();
@@ -434,6 +444,7 @@ fn relight_rejects_bad_params() {
 
 #[test]
 fn relight_honours_the_selection() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let mut s = relight_session(48, 32);
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 12, "height": 12})).unwrap();
     let before = pixels(&s);

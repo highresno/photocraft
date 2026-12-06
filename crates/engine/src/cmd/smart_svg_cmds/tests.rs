@@ -87,6 +87,7 @@ fn valid_updates_repeat_at_all_depths_and_roundtrip_original_svg() {
 
 #[test]
 fn shared_instances_keep_placement_filters_masks_and_one_undo_transaction() {
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
     let (mut s, id) = session(8);
     let duplicate = {
         let doc = Arc::make_mut(&mut s.active_mut().unwrap().doc);

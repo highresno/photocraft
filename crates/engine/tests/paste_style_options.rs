@@ -58,7 +58,13 @@ fn layer(s: &Session, id: LayerId) -> &Layer {
 }
 
 fn assert_style(actual: &Layer, source: &Layer) {
-    assert_eq!(actual.effects, source.effects);
+    // fork: a pasted Effects list is its own copy of the stack, with its own contents id.
+    let mut effects = actual.effects.clone();
+    if let (Some(a), Some(b)) = (effects.live.as_mut(), source.effects.live.as_ref()) {
+        a.contents_id = b.contents_id;
+        a.cache = b.cache.clone();
+    }
+    assert_eq!(effects, source.effects);
     assert_eq!(actual.blend, source.blend);
     assert_eq!(actual.fill_opacity, source.fill_opacity);
     assert_eq!(actual.advanced, source.advanced);

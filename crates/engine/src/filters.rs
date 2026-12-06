@@ -257,7 +257,7 @@ pub(crate) fn has_filterable_layer(s: &Session) -> std::result::Result<(), Strin
         LayerContent::Raster(_) => Ok(()),
         LayerContent::Smart(sm) if sm.cache.is_some() => Ok(()),
         // fork: filters on type and shape layers are live filters (UPSTREAM.md › Live Effects).
-        LayerContent::Text(_) | LayerContent::Shape(_) => Ok(()),
+        LayerContent::Text(_) | LayerContent::Shape(_) if crate::fx_layer_cmds::takes_live_filters(l) => Ok(()),
         other => Err(format!("filters need a pixel layer (active layer is {} {} layer)", other.article(), other.kind_name())),
     }
 }
