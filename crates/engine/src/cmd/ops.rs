@@ -196,6 +196,14 @@ pub(crate) fn translate_layer_wrapped(doc: &Document, l: &mut Layer, dx: i32, dy
     {
         m.surface = move_px(&m.surface, mask_wrap);
     }
+    // fork: each effect's own mask and a live filter mask move with the layer (UPSTREAM.md ›
+    // Live Effects).
+    for (_, m) in &mut l.effects.stage_masks {
+        m.surface = move_px(&m.surface, mask_wrap);
+    }
+    if let Some(m) = l.effects.live.as_deref_mut().and_then(|sm| sm.filter_mask.as_mut()) {
+        m.surface = move_px(&m.surface, mask_wrap);
+    }
     match &mut l.content {
         LayerContent::Raster(s) => *s = move_px(s, wrap),
         LayerContent::Text(t) => {

@@ -27,6 +27,19 @@ pub(crate) fn for_each_surface(layers: &mut [Layer], masks: bool, f: &mut dyn Fn
         if masks && let Some(m) = &mut l.mask {
             f(&mut m.surface, true);
         }
+        // fork: Effects masks and the live render follow every canvas change (UPSTREAM.md ›
+        // Live Effects).
+        if masks {
+            for (_, m) in &mut l.effects.stage_masks {
+                f(&mut m.surface, true);
+            }
+            if let Some(m) = l.effects.live.as_deref_mut().and_then(|sm| sm.filter_mask.as_mut()) {
+                f(&mut m.surface, true);
+            }
+        }
+        if let Some(c) = l.effects.live.as_deref_mut().and_then(|sm| sm.cache.as_mut()) {
+            f(c, false);
+        }
         if let Some(fc) = &mut l.fill_cache {
             f(&mut fc.surface, false);
         }

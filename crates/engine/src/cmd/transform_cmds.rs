@@ -569,6 +569,20 @@ fn apply_transform(
             None => warp_gray(&m.surface, h, interp)?,
         };
     }
+    // fork: each effect's own mask and a live filter mask follow the layer (UPSTREAM.md › Live
+    // Effects).
+    for (_, m) in &mut l.effects.stage_masks {
+        m.surface = match mask_sel {
+            Some(sel) => warp_gray_selected(&m.surface, sel, h, interp)?,
+            None => warp_gray(&m.surface, h, interp)?,
+        };
+    }
+    if let Some(m) = l.effects.live.as_deref_mut().and_then(|sm| sm.filter_mask.as_mut()) {
+        m.surface = match mask_sel {
+            Some(sel) => warp_gray_selected(&m.surface, sel, h, interp)?,
+            None => warp_gray(&m.surface, h, interp)?,
+        };
+    }
     if let Some(vm) = l.vector_mask.as_mut()
         && vm.linked
     {
