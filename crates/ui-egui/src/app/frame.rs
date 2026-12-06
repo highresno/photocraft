@@ -90,6 +90,15 @@ impl PhotocraftApp {
             self.ui.status = msg;
             self.ui.status_error = false;
         }
+        // fork: slow live Effects render in the background; keep drawing frames until they land,
+        // and say so when one can't render (UPSTREAM.md › Live Effects).
+        if photocraft_engine::cmd::hr_live_async::busy() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(30));
+        }
+        if let Some(msg) = photocraft_engine::cmd::hr_live_async::take_notice() {
+            self.ui.status = msg;
+            self.ui.status_error = true;
+        }
         monitor_status::poll_frame(self, ctx, frame);
         // Control requests and persisted preferences can change the language in this frame.
         i18n::sync_context(ctx, &self.session.prefs().interface.language);

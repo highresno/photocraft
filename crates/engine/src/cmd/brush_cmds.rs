@@ -787,6 +787,10 @@ impl LiveStroke {
         let doc = std::sync::Arc::make_mut(&mut self.doc);
         let mut out = dmg;
         for g in groups {
+            // fork: a slow stack waits for the stroke's end (hr_live_async) instead of stalling it.
+            if doc.layer(g).and_then(|l| l.effects.live.as_deref()).is_some_and(|sm| crate::cmd::hr_live_async::defer(sm.contents_id)) {
+                continue;
+            }
             let before = doc.layer(g).and_then(|l| l.surface()).map_or(Rect::EMPTY, |s| s.content_bounds());
             if !matches!(crate::fx_layer_cmds::refresh_live_layer(doc, g), Ok(true)) {
                 continue;
@@ -812,6 +816,10 @@ impl LiveStroke {
         let local = mask && stage.is_some() && stage == top;
         self.live_pushes = self.live_pushes.saturating_add(1);
         if !mask && self.live_pushes % 4 != 1 {
+            return dmg;
+        }
+        // fork: a slow stack waits for the stroke's end (hr_live_async) instead of stalling it.
+        if crate::cmd::hr_live_async::defer(sm.contents_id) {
             return dmg;
         }
         let before = l.surface().map_or(Rect::EMPTY, |s| s.content_bounds());

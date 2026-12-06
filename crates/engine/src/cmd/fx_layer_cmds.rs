@@ -524,7 +524,7 @@ fn composed_fingerprint(l: &Layer, canvas: Rect) -> Option<([u8; 32], Vec<std::s
 
 /// fork: what fill layer `l` paints, by its settings (its fill, Photoshop's cached render, the
 /// canvas it spans).
-fn fill_fingerprint(l: &Layer, canvas: Rect) -> [u8; 32] {
+pub(crate) fn fill_fingerprint(l: &Layer, canvas: Rect) -> [u8; 32] {
     let mut h = blake3::Hasher::new();
     h.update(b"fill");
     if let LayerContent::Fill(f) = &l.content {
@@ -665,6 +665,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
     let fmt = doc.pixel_format();
     let canvas = doc.bounds(); // fork: fill layers
     let mut seen = std::collections::HashSet::new();
+    let mut deferred = Vec::new(); // fork: slow stacks render in the background (hr_live_async)
     for id in ids {
         let mut fresh = false;
         let depth = crate::cmd::hr_live_depth::stack_key(doc, id); // fork: live Lens Blur depth
@@ -701,9 +702,48 @@ pub(crate) fn refresh_live(doc: &mut Document) {
             None => false,
         };
         if l.visible && (fresh || missing || stale) {
-            let _ = refresh_live_layer(doc, id);
+            // fork: a slow stack keeps its last render while a worker makes the new one; a stack
+            // that can't render says so in the status bar (UPSTREAM.md › Live Effects).
+            if !missing && crate::cmd::hr_live_async::defer(contents) {
+                deferred.push(id);
+                continue;
+            }
+            let name = l.name.clone();
+            let started = web_time::Instant::now();
+            if let Err(e) = refresh_live_layer(doc, id) {
+                crate::cmd::hr_live_async::note_error(&name, &e);
+            }
+            crate::cmd::hr_live_async::timed(contents, started.elapsed());
         }
     }
+    if !deferred.is_empty() {
+        crate::cmd::hr_live_async::schedule(doc, &deferred);
+    }
+}
+
+/// fork: the visible layers of `doc` whose Effects show an older render than their pixels,
+/// masks or filters call for (what [`refresh_live`] would render), without rendering them.
+pub(crate) fn stale_live(doc: &Document) -> Vec<LayerId> {
+    let (fmt, canvas) = (doc.pixel_format(), doc.bounds());
+    let mut out = Vec::new();
+    for (_, _, l) in doc.walk() {
+        let Some(sm) = l.effects.live.as_deref() else { continue };
+        if !l.visible || sm.smart_filters.is_empty() {
+            continue;
+        }
+        let masks = crate::cmd::hr_live_depth::mix(masks_fingerprint(Some(l)), crate::cmd::hr_live_depth::stack_key(doc, l.id));
+        let stale = sm.cache.is_none()
+            || match l.source_surface() {
+                Some(raw) => live_stale(sm.contents_id, fmt, raw, masks),
+                None if l.is_group() => group_stale(sm.contents_id, fmt, group_fingerprint(l).0, masks),
+                None if matches!(l.content, LayerContent::Fill(_)) => group_stale(sm.contents_id, fmt, fill_fingerprint(l, canvas), masks),
+                None => false,
+            };
+        if stale {
+            out.push(l.id);
+        }
+    }
+    out
 }
 
 /// Re-render layer `id`'s live filters now. `Ok(false)` when it has none.

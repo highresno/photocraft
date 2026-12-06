@@ -109,6 +109,7 @@ pub mod fx_layer_cmds;
 // fork: Pathfinder on vector shapes (UPSTREAM.md › Merge Shapes panel).
 pub mod hr_genfill_cmds; // fork: Generative Fill
 pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
+pub mod hr_live_async; // fork: slow live Effects render in the background
 pub mod hr_pathfinder_cmds;
 pub mod hr_vector_tools_cmds; // fork: Illustrator-style vector tools
 pub mod hr_vector_fx; // fork: live Symmetry and Offset Path

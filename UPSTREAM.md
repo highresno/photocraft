@@ -448,6 +448,14 @@ the same commit. Format:
     (`Layer::live_active` takes Fill; CPU `content.rs`, `composite.rs` `occludes_below`,
     `fx_cache.rs`, `cmyk.rs`; GPU `planner.rs` `content_pass`/`content`, `lower.rs`). The layer
     stays a fill layer (its colour stays editable).
+  - Background renders (2026-12-06): a stack whose last render took 120 ms or more no longer
+    holds up the edit. The layer keeps its last render while a worker renders the new one
+    (`cmd/hr_live_async.rs`: `schedule`, `install` from `Session::poll_jobs`, no history step,
+    only when the layer's inputs are unchanged); Undo/Redo and edits made meanwhile are caught by
+    the same poll (`fx_layer_cmds::stale_live`). Mid-stroke refreshes skip slow stacks
+    (`brush_cmds`). A stack that fails to render says so in the status bar. Switched on only in
+    the app (`apps/photocraft/src/main.rs`), so tests, CLI and scripts render inline as before;
+    `ui-egui/src/app/frame.rs` keeps frames coming while a render runs.
   - Effect masks (each effect's own and a live filter mask) move, transform and resize with the
     layer: `ops.rs` `translate_layer_wrapped`, `transform_cmds.rs` `apply_transform`,
     `image_cmds.rs` `for_each_surface` (also moves the live render).

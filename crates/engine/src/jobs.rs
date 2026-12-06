@@ -1499,6 +1499,7 @@ impl Session {
     /// the last call. Also runs one slice (about 8 ms) of a cooperative job, if there is one. Cheap
     /// when nothing runs; the UI calls it every frame.
     pub fn poll_jobs(&mut self) -> Vec<JobEvent> {
+        crate::cmd::hr_live_async::install(self); // fork: background renders of slow live Effects
         let mut i = 0;
         let mut stepped = false;
         let budget = self.jobs.step_budget;
