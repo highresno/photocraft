@@ -77,6 +77,7 @@ the same commit. Format:
   - #10530 (lucas persson): DNG files use the tone curve stored in the file. Upstream title: "[ai] raw: keep ProfileToneCurve spline samples between their knots".
   - #13334 (rgoza1996): Camera Raw noise reduction keeps bright HDR highlights, and its filters run faster. Upstream title: "fix(algo): preserve HDR highlights in Camera Raw noise reduction".
   - #13868 (Dominic Anaeto): Raw files with broken sensor sizes are refused safely. Upstream title: "Stop per-occurrence scans of shared Affinity arrays; check raw sensor-area arithmetic".
+  - #20663 (logikacl): Canon EOS 800D raw files get measured colours. Upstream title: "Raw: measured Canon EOS 800D colour profile (ForwardMatrix + tone curve)".
 <!-- camera-raw-fixes-end -->
 
 ### Community bug fixes from upstream pull requests (since 2026-12-06)
