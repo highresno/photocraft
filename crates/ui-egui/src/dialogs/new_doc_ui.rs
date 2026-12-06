@@ -983,10 +983,26 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
             });
         });
     });
-    // Custom background colour: the Color Picker belongs to the dialog, so continue there.
-    if f.contains_key("__pickColor") {
-        app.ui.open_dialog(crate::state::DialogKind::NewDocument, f.clone());
-        f.remove("__pickColor");
+    // Custom background colour: the compact Color Picker opens right here (no New Document dialog
+    // over Home, 2026-12-06 audit); it previews on the swatch and Cancel puts the old one back.
+    {
+        use crate::color_picker_ui::{WidgetEvent, parse_hex, request_for_widget, take_widget_color, take_widget_event};
+        let wid = id.with("background-picker");
+        let ctx = ui.ctx().clone();
+        if f.remove("__pickColor").is_some() {
+            let start = f.get("background").and_then(Value::as_str).and_then(parse_hex).unwrap_or([1.0; 3]);
+            let before = ctx.data(|d| d.get_temp::<Map<String, Value>>(id)).and_then(|old| old.get("background").cloned()).unwrap_or(json!("white"));
+            ctx.data_mut(|d| d.insert_temp(wid, before));
+            request_for_widget(&ctx, wid, &crate::color_picker_ui::title_for(tl!("Background Contents")), start);
+        }
+        let picked = take_widget_color(&ctx, wid).map(|rgb| json!(crate::color_picker_ui::hex(rgb))).or_else(|| match take_widget_event(&ctx, wid) {
+            Some(WidgetEvent::Preview(rgb)) => Some(json!(crate::color_picker_ui::hex(rgb))),
+            Some(WidgetEvent::Restore) => ctx.data(|d| d.get_temp::<Value>(wid)),
+            None => None,
+        });
+        if let Some(v) = picked {
+            f.insert("background".into(), v);
+        }
     }
     if !create {
         ui.ctx().data_mut(|d| d.insert_temp(id, f));
