@@ -82,20 +82,29 @@ the same commit. Format:
   Quick Mask or a visible toolbar need our defaults. If upstream changes the toolbar sections,
   the wheel follows them (it reads `hr_vector_toolbar::visible`).
 
-### Focus mode (N) (since 2026-12-06)
-- What: N (`window.hrFocusMode`, rebindable in Keyboard Shortcuts) slides the toolbar out to its
-  side and the dock (with its rail and floating dock windows) out to its side, the options row
-  goes, and a floating Layers card slides in at the canvas's right edge; the canvas grows with the
-  slide. N again slides everything back. The title bar (menus and tool options) stays. Not saved
-  across restarts.
-- Why: Magnus uses N like Blender's sidebar key: one key between "everything" and "just the image
-  plus Layers", animated so each part goes to its own side.
+### Focus mode (since 2026-12-06)
+- What: Tab (`window.hrFocusMode`, rebindable; N is free again) slides the toolbar, the dock and
+  the title bar out to their own sides; the canvas grows with the slide. Left are the canvas and
+  the profile's chosen panels as floating windows (default: Layers on the right, Properties on
+  the left, centred on the height, against the edge). The windows move and resize, and their
+  place and size are kept per layout profile (`Panels::hr_focus_windows`, keyed by workspace
+  name). Ctrl-click a panel in the Window menu adds or removes it for the current profile (a dot
+  marks it); closing a window removes it. Tools comes from the Q wheel unless Window › Tools is
+  chosen, then the toolbar stays. The title bar shows a small mark at the top; hovering the top
+  edge brings it down over the canvas (stays while a menu is open). In Full Screen Mode Tab still
+  shows the chrome as upstream. Upstream's Tab (Show/Hide All Panels) has no key now.
+  Also: the edge toolbar is visible again by default (pref key renamed to
+  `tools.showEdgeToolbar` so the earlier hidden default is dropped).
+- Why: Magnus wants one key between "everything" and "just the image plus a few floating
+  panels", per layout profile, animated so each part goes to its own side.
 - Files: `crates/ui-egui/src/panels/hr_focus_mode.rs` (new); `// fork:` lines in
-  `crates/engine/src/shell_commands.rs` (command, key N), `panels.rs` (module), `state.rs`
-  (`Panels::hr_focus`, serde skip), `menus/invoke.rs`, `menus/state.rs`, and `app/frame.rs`
-  (`focus_layout` guards around the toolbar, options bar and dock/canvas layout).
-- On sync: if upstream changes the frame layout in `app/frame.rs`, keep the three `focus_layout`
-  guards; if upstream binds N, keep ours on N and move theirs.
+  `crates/engine/src/shell_commands.rs` (Tab), `engine/src/prefs.rs` (showEdgeToolbar),
+  `panels.rs`, `state.rs` (`hr_focus`, `hr_focus_windows`), `panel_docking.rs`
+  (`hr_panel_body`, `hr_panel_title`), `menus/invoke.rs`, `menus/state.rs`, `menus/bar.rs`
+  (Ctrl-click), `menus/render.rs` (mark), `tools/hr_tool_wheel.rs` (chip sync) and `app/frame.rs`
+  (title bar and `focus_layout` guards).
+- On sync: keep the guards in `app/frame.rs`; upstream tests expecting Tab for Show/Hide All
+  Panels need our key.
 
 ### Camera Raw fixes from upstream community pull requests (since 2026-12-06)
 - What: Camera Raw and raw-decoding fixes from unmerged community pull requests on

@@ -858,7 +858,9 @@ fn invoke_window_command(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str)
             }
         }
         "window.togglePanels" => Some(toggle_panels(app)),
-        crate::panels::hr_focus_mode::ID => Some(Ok(crate::panels::hr_focus_mode::toggle(app))), // fork: UPSTREAM.md › Focus mode (N)
+        // fork: UPSTREAM.md › Focus mode; in Full Screen Mode Tab still shows the chrome.
+        crate::panels::hr_focus_mode::ID if app.ui.view.hides_chrome() => Some(toggle_panels(app)),
+        crate::panels::hr_focus_mode::ID => Some(Ok(crate::panels::hr_focus_mode::toggle(app))),
         "window.nextDocument" | "window.previousDocument" => Some((|| {
             let count = app.session.documents().len();
             let active = app.session.active_index().ok_or("no document open")?;
@@ -912,7 +914,7 @@ fn toggle_panel(app: &mut PhotocraftApp, id: &str) -> Result<Value, String> {
     }
     // fork: with Preferences › Tools › Show Toolbar off, Window › Tools turns it on (UPSTREAM.md › Tool wheel).
     if key == "toolbar" && !crate::tools::hr_tool_wheel::show_toolbar(app) {
-        app.run("prefs.set", json!({"values": {"tools.showToolbar": true}}))?;
+        app.run("prefs.set", json!({"values": {"tools.showEdgeToolbar": true}}))?;
         app.ui.panels.toolbar = true;
         return Ok(Value::Null);
     }

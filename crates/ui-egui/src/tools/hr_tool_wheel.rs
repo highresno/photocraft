@@ -246,7 +246,7 @@ fn hit(w: &Wheel, slots: &[Slot], p: Pos2, k: f32) -> Hit {
 /// Run every frame: show the wheel when open, and close it when its key comes up.
 pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     // The toolbar's chips keep the Fill and Stroke chips in step; without the toolbar, do it here.
-    if !show_toolbar(app) {
+    if !show_toolbar(app) || app.ui.panels.hr_focus {
         crate::hr_shape_paint::sync(app, ctx);
     }
     let Some(mut w) = get(ctx) else { return };

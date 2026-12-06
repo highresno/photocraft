@@ -132,6 +132,8 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
     if ui.input(|i| i.pointer.primary_released() || !i.pointer.primary_down()) {
         ui.ctx().data_mut(|d| d.remove::<bool>(press_gesture_id()));
     }
+    // fork: Ctrl-click a Window panel picks it for Focus mode (UPSTREAM.md › Focus mode).
+    let clicked = clicked.filter(|id| !crate::panels::hr_focus_mode::menu_click(app, ui.ctx(), id));
     if let Some(id) = clicked {
         let ctx = ui.ctx().clone();
         let alt = ctx.input(|i| i.modifiers.alt);

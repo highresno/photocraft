@@ -1,46 +1,150 @@
-//! fork: Focus mode (UPSTREAM.md › Focus mode). `window.hrFocusMode` (N) slides the toolbar and
-//! the dock out to their own sides of the window, leaving the canvas and a floating Layers card
-//! on the right; pressing it again slides them back.
+//! fork: Focus mode (UPSTREAM.md › Focus mode). `window.hrFocusMode` (Tab) slides the toolbar,
+//! the dock and the title bar out to their own sides, leaving the canvas and the panels chosen
+//! for the layout profile as floating windows (Layers on the right and Properties on the left by
+//! default). Tools come from the Q wheel unless Tools is one of the chosen windows. Ctrl-click a
+//! panel in the Window menu to add it to or remove it from the current profile's Focus mode.
+//! Window places and sizes are kept per profile. Hovering the top edge brings the title bar back.
 //!
 //! While sliding, the toolbar and the dock column are drawn in children of the frame's UI that are
-//! moved off their edge, and spacer panels the width of their visible part keep the canvas beside
+//! moved off their edge, and spacer panels the size of their visible part keep the canvas beside
 //! them, so the canvas grows and shrinks with the slide instead of jumping at the end.
 
-use egui::{Color32, CornerRadius, Rect, Stroke, UiBuilder, pos2, vec2};
+use egui::{Color32, Rect, UiBuilder, pos2, vec2};
+use serde::{Deserialize, Serialize};
 
 use super::{PhotocraftApp, Tokens};
 
-/// The shell command (default key N).
+/// The shell command (default key Tab).
 pub const ID: &str = "window.hrFocusMode";
 /// How long the slide takes, in seconds.
 const SLIDE: f32 = 0.28;
-/// The floating Layers card's width.
-const CARD_W: f32 = 300.0;
+/// The id Focus mode uses for the toolbar (`window.panel.tools` in the Window menu).
+const TOOLBAR: &str = "toolbar";
+/// Room between a window and the canvas edge it starts against.
+const EDGE: f32 = 24.0;
+
+/// One window of a profile's Focus mode: a dock panel id (or [`TOOLBAR`]) and, once it has been
+/// shown, its place and content size (`[x, y, width, height]`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FocusWindow {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rect: Option<[f32; 4]>,
+}
 
 fn anim_id() -> egui::Id {
     egui::Id::unique("hr-focus-mode")
 }
 
-/// Turn focus mode on or off.
+fn defaults() -> Vec<FocusWindow> {
+    ["layers", "properties"].iter().map(|id| FocusWindow { id: (*id).into(), rect: None }).collect()
+}
+
+/// The current layout profile's Focus windows.
+fn windows(app: &PhotocraftApp) -> Vec<FocusWindow> {
+    app.ui.panels.hr_focus_windows.get(&app.ui.workspace).cloned().unwrap_or_else(defaults)
+}
+
+fn windows_mut(app: &mut PhotocraftApp) -> &mut Vec<FocusWindow> {
+    let ws = app.ui.workspace.clone();
+    app.ui.panels.hr_focus_windows.entry(ws).or_insert_with(defaults)
+}
+
+/// Turn Focus mode on or off.
 pub fn toggle(app: &mut PhotocraftApp) -> serde_json::Value {
     app.ui.panels.hr_focus = !app.ui.panels.hr_focus;
     serde_json::json!({ "focus": app.ui.panels.hr_focus })
 }
 
-/// How far into focus mode the frame is: 0 shows everything, 1 is the canvas and the Layers card
-/// alone. Animated, so it moves between the two over [`SLIDE`].
+/// How far into Focus mode the frame is: 0 shows everything, 1 is the canvas and the chosen
+/// windows alone. Animated, so it moves between the two over [`SLIDE`]. Also tells the Window
+/// menu which rows to mark this frame.
 pub fn progress(app: &PhotocraftApp, ctx: &egui::Context) -> f32 {
+    let marked: Vec<String> = windows(app).iter().map(|w| menu_id(&w.id)).collect();
+    ctx.data_mut(|d| d.insert_temp(anim_id().with("menu-marks"), marked));
     let t = ctx.animate_bool_with_time_and_easing(anim_id(), app.ui.panels.hr_focus, SLIDE, egui::emath::easing::cubic_in_out);
     if t.is_finite() { t.clamp(0.0, 1.0) } else { 0.0 }
 }
 
-/// Draw the area under the title bar in focus mode, or on the way in or out of it (`t` > 0).
-/// `toolbar_shown` and `docking` are what the normal layout would show.
+fn menu_id(id: &str) -> String {
+    format!("window.panel.{}", if id == TOOLBAR { "tools" } else { id })
+}
+
+/// The Focus window a Window menu row stands for, if it can be one.
+fn from_menu(menu: &str) -> Option<String> {
+    let raw = menu.strip_prefix("window.panel.")?;
+    if raw == "tools" {
+        return Some(TOOLBAR.into());
+    }
+    crate::panel_docking::normalize(raw).map(str::to_owned)
+}
+
+/// A Ctrl-click on a Window menu panel row: add it to or remove it from the current profile's
+/// Focus mode. True when it was such a click (the menu then runs nothing else).
+pub fn menu_click(app: &mut PhotocraftApp, ctx: &egui::Context, menu: &str) -> bool {
+    if !ctx.input(|i| i.modifiers.command) {
+        return false;
+    }
+    let Some(id) = from_menu(menu) else { return false };
+    let list = windows_mut(app);
+    let added = if let Some(at) = list.iter().position(|w| w.id == id) {
+        list.remove(at);
+        false
+    } else {
+        list.push(FocusWindow { id: id.clone(), rect: None });
+        true
+    };
+    let name = title(&id).unwrap_or(id.as_str()).to_string();
+    app.ui.status = if added { format!("{name} shows in Focus Mode") } else { format!("{name} no longer shows in Focus Mode") };
+    app.ui.status_error = false;
+    true
+}
+
+/// The small mark on a Window menu row whose panel shows in Focus mode.
+pub fn menu_marker(ui: &egui::Ui, menu: &str, row: &egui::Response) {
+    if !menu.starts_with("window.panel.") {
+        return;
+    }
+    let marked = ui.ctx().data(|d| d.get_temp::<Vec<String>>(anim_id().with("menu-marks"))).unwrap_or_default();
+    if marked.iter().any(|m| m == menu) {
+        let tk = Tokens::get(ui.ctx());
+        ui.painter().circle_filled(pos2(row.rect.left() + 4.0, row.rect.center().y), 2.5, tk.accent);
+        row.clone().on_hover_text(tl!("Shown in Focus Mode (Ctrl-click to remove)"));
+    }
+}
+
+fn title(id: &str) -> Option<&'static str> {
+    if id == TOOLBAR { Some("Tools") } else { crate::panel_docking::hr_panel_title(id) }
+}
+
+/// Draw the window's content area in Focus mode, or on the way in or out of it (`t` > 0): the
+/// title bar too, which the frame leaves to this. `toolbar_shown` and `docking` are what the
+/// normal layout would show.
 pub fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: f32, toolbar_shown: bool, docking: bool, backdrop: Color32) {
     let ctx = ui.ctx().clone();
     let tk = Tokens::get(&ctx);
-    let full = ui.available_rect_before_wrap();
     let sliding = t < 1.0;
+    let chosen = windows(app);
+    let keep_toolbar = toolbar_shown && chosen.iter().any(|w| w.id == TOOLBAR);
+
+    // The title bar slides up; at the top edge a hover brings it back over the canvas.
+    let outer = ui.available_rect_before_wrap();
+    let title_h = if app.ui.panels.menu_bar { crate::titlebar::bar_height(app, &ctx, if tk.pro { 32.0 } else { 38.0 }) } else { 0.0 };
+    let shown_id = anim_id().with("title-shown");
+    let was_shown = ctx.data(|d| d.get_temp::<bool>(shown_id)).unwrap_or(false);
+    let pointer = ctx.input(|i| i.pointer.hover_pos());
+    let near_top = pointer.is_some_and(|p| outer.x_range().contains(p.x) && p.y <= outer.top() + 4.0);
+    let over_bar = pointer.is_some_and(|p| p.y <= outer.top() + title_h + 8.0);
+    let reveal = !sliding && title_h > 0.0 && (near_top || (was_shown && (over_bar || egui::Popup::is_any_open(&ctx))));
+    ctx.data_mut(|d| d.insert_temp(shown_id, reveal));
+    let r = ctx.animate_bool_with_time(anim_id().with("title"), reveal, 0.15);
+    let hidden = t * (1.0 - r);
+    let title_gap = (1.0 - t) * title_h;
+    if title_gap >= 0.5 {
+        egui::Panel::top("hr-focus-gap-top").resizable(false).show_separator_line(false).exact_size(title_gap).frame(egui::Frame::NONE).show(ui, |_| {});
+    }
+
+    let full = ui.available_rect_before_wrap();
     let toolbar_right = app.ui.panels.toolbar_side.resolve() == crate::state::ToolbarSide::Right;
     let dock_right = !crate::direction::is_rtl();
     // The dock column can only be drawn apart from the canvas while nothing else is docked beside
@@ -50,8 +154,10 @@ pub fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: f32, toolbar_shown: b
     let dock_w_id = anim_id().with("dock-width");
     let dock_w: f32 = if dock_slides { ctx.data(|d| d.get_temp(dock_w_id)).unwrap_or(320.0) } else { 0.0 };
 
-    // The toolbar, moved off its edge by the part already gone.
-    if sliding && toolbar_shown {
+    // A chosen toolbar stays where it is; otherwise it is moved off its edge by the part gone.
+    if keep_toolbar {
+        super::toolbar(app, ui);
+    } else if sliding && toolbar_shown {
         let dx = t * toolbar_w;
         let rect = full.translate(vec2(if toolbar_right { dx } else { -dx }, 0.0));
         let mut child = ui.new_child(UiBuilder::new().max_rect(rect).id_salt("hr-focus-toolbar"));
@@ -72,18 +178,10 @@ pub fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: f32, toolbar_shown: b
     // Spacers as wide as the visible part of each, so the canvas fills exactly what is left.
     let keep = 1.0 - t;
     let (mut left, mut right) = (0.0_f32, 0.0_f32);
-    let toolbar_gap = if sliding { toolbar_w * keep } else { 0.0 };
+    let toolbar_gap = if sliding && !keep_toolbar { toolbar_w * keep } else { 0.0 };
     let dock_gap = dock_w * keep;
-    if toolbar_right {
-        right += toolbar_gap
-    } else {
-        left += toolbar_gap
-    }
-    if dock_right {
-        right += dock_gap
-    } else {
-        left += dock_gap
-    }
+    if toolbar_right { right += toolbar_gap } else { left += toolbar_gap }
+    if dock_right { right += dock_gap } else { left += dock_gap }
     for (id, size, is_left) in [("hr-focus-gap-left", left, true), ("hr-focus-gap-right", right, false)] {
         if size >= 0.5 {
             let panel = if is_left { egui::Panel::left(id) } else { egui::Panel::right(id) };
@@ -93,38 +191,93 @@ pub fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: f32, toolbar_shown: b
     egui::CentralPanel::default().frame(egui::Frame::NONE.fill(backdrop)).show(ui, |ui| {
         crate::canvas::document_area(app, ui);
     });
-    if app.session.active().is_some() {
-        layers_card(app, &ctx, &tk, t);
+
+    // The title bar over the canvas, moved up by the hidden part, and the mark that says it's there.
+    if title_h > 0.0 {
+        if hidden < 0.999 {
+            let rect = Rect::from_min_max(pos2(outer.left(), outer.top() - hidden * title_h), outer.max);
+            let mut child = ui.new_child(UiBuilder::new().max_rect(rect).id_salt("hr-focus-title"));
+            super::title_bar(app, &mut child);
+        }
+        let mark = t * (1.0 - r);
+        if mark > 0.01 {
+            let pill = Rect::from_center_size(pos2(outer.center().x, outer.top() + 4.0), vec2(44.0, 4.0));
+            ui.painter().rect_filled(pill, 2.0, tk.text_dim.gamma_multiply(0.7 * mark));
+        }
+    }
+
+    if !sliding && app.session.active().is_some() {
+        floating_windows(app, &ctx, &tk, &chosen);
     }
 }
 
-/// The floating Layers card at the canvas's right edge; it slides in from the right as the dock
-/// goes.
-fn layers_card(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, t: f32) {
+/// Where a window starts the first time: against its side of the canvas, centred on its height.
+fn default_rect(id: &str, canvas: Rect, index: usize) -> Rect {
+    let size = match id {
+        "layers" => vec2(300.0, 520.0),
+        "properties" => vec2(300.0, 440.0),
+        _ => vec2(280.0, 380.0),
+    };
+    let size = vec2(size.x, size.y.min((canvas.height() - 2.0 * EDGE).max(160.0)));
+    let step = index.saturating_sub(1) as f32 * 28.0;
+    let y = canvas.center().y - size.y / 2.0 + step;
+    let x = if id == "properties" { canvas.left() + EDGE } else { canvas.right() - size.x - EDGE - step };
+    Rect::from_min_size(pos2(x, y.max(canvas.top() + 8.0)), size)
+}
+
+fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, chosen: &[FocusWindow]) {
     let canvas = app.last_canvas_rect;
-    let margin = 12.0;
-    let height = (canvas.height() - 2.0 * margin).clamp(160.0, 720.0);
-    let slide = (1.0 - t) * (CARD_W + 2.0 * margin);
-    let pos = pos2(canvas.right() - CARD_W - margin + slide, canvas.top() + margin);
-    let frame = egui::Frame::NONE
+    let ws = app.ui.workspace.clone();
+    let frame = egui::Frame::window(&ctx.global_style())
         .fill(tk.card)
-        .stroke(Stroke::new(1.0, tk.card_border))
-        .corner_radius(CornerRadius::same(tk.radius_lg as u8))
-        .shadow(egui::Shadow { offset: [0, 12], blur: 36, spread: 0, color: tk.shadow })
-        .inner_margin(egui::Margin::same(10));
-    egui::Area::new(anim_id().with("layers-card")).order(egui::Order::Middle).fixed_pos(pos).show(ctx, |ui| {
-        ui.set_opacity(t);
-        frame.show(ui, |ui| {
-            let inner = vec2(CARD_W - 20.0, height - 20.0);
-            ui.set_width(inner.x);
-            ui.label(egui::RichText::new(tl!("Layers")).strong().color(tk.text));
-            ui.add_space(4.0);
-            let body = Rect::from_min_size(ui.cursor().min, vec2(inner.x, (inner.y - 24.0).max(80.0)));
-            let mut body_ui = ui.new_child(UiBuilder::new().max_rect(body).id_salt("hr-focus-layers-body"));
-            body_ui.set_clip_rect(body.intersect(ui.clip_rect()));
-            body_ui.set_min_height(body.height());
-            super::dock_body(app, &mut body_ui, crate::dock::Group::Layers, 0);
-            ui.allocate_rect(body, egui::Sense::hover());
-        });
-    });
+        .stroke(egui::Stroke::new(1.0, tk.card_border))
+        .corner_radius(egui::CornerRadius::same(tk.radius_lg as u8));
+    let mut updates: Vec<(String, [f32; 4])> = Vec::new();
+    let mut closed: Vec<String> = Vec::new();
+    for (index, win) in chosen.iter().enumerate() {
+        if win.id == TOOLBAR {
+            continue;
+        }
+        let Some(name) = title(&win.id) else { continue };
+        let start = win.rect.filter(|r| r.iter().all(|v| v.is_finite()) && r[2] > 40.0 && r[3] > 40.0).map_or_else(
+            || default_rect(&win.id, canvas, index),
+            |[x, y, w, h]| Rect::from_min_size(pos2(x, y), vec2(w, h)),
+        );
+        let mut open = true;
+        let mut content = start.size();
+        let shown = egui::Window::new(tl!(name))
+            .id(egui::Id::unique(("hr-focus-window", ws.as_str(), win.id.as_str())))
+            .default_pos(start.min)
+            .default_size(start.size())
+            .min_size(vec2(180.0, 120.0))
+            .resizable(true)
+            .collapsible(false)
+            .constrain(true)
+            .frame(frame)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                content = ui.available_size();
+                ui.set_min_size(content);
+                crate::panel_docking::hr_panel_body(app, ui, &win.id);
+            });
+        if !open {
+            closed.push(win.id.clone());
+        } else if let Some(shown) = shown {
+            let at = shown.response.rect.min;
+            let now = [at.x, at.y, content.x, content.y];
+            if now.iter().all(|v| v.is_finite()) && win.rect.is_none_or(|old| old.iter().zip(now).any(|(a, b)| (a - b).abs() > 0.5)) {
+                updates.push((win.id.clone(), now));
+            }
+        }
+    }
+    if updates.is_empty() && closed.is_empty() {
+        return;
+    }
+    let list = windows_mut(app);
+    list.retain(|w| !closed.contains(&w.id));
+    for (id, rect) in updates {
+        if let Some(w) = list.iter_mut().find(|w| w.id == id) {
+            w.rect = Some(rect);
+        }
+    }
 }

@@ -80,7 +80,7 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
         }
         i if i.starts_with("window.toggle.") => true,
         "window.togglePanels" => true,
-        crate::panels::hr_focus_mode::ID => true, // fork: UPSTREAM.md › Focus mode (N)
+        crate::panels::hr_focus_mode::ID => true, // fork: UPSTREAM.md › Focus mode
         // With one document open the key stays quiet, as in Photoshop, rather than reporting why.
         "window.nextDocument" | "window.previousDocument" => app.session.active().is_some(),
         i if panel_alias(i).is_some() || workspace_name(i).is_some() => true,

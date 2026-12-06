@@ -1207,6 +1207,17 @@ fn fillers(layout: &Layout<String>) -> std::collections::HashSet<String> {
     out
 }
 
+/// fork: a dock panel's body and title outside the dock, for Focus mode's floating windows
+/// (UPSTREAM.md › Focus mode).
+pub(crate) fn hr_panel_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: &str) {
+    body(app, ui, id);
+}
+
+/// fork: see [`hr_panel_body`].
+pub(crate) fn hr_panel_title(id: &str) -> Option<&'static str> {
+    PANELS.iter().find(|p| p.0 == id).map(|p| p.1)
+}
+
 fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: &str) {
     let Some((_, label, group)) = PANELS.iter().find(|p| p.0 == id) else { return };
     let pro = crate::theme::Tokens::get(ui.ctx()).pro;

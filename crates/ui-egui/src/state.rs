@@ -134,6 +134,9 @@ pub struct Panels {
     /// A view of the moment, not saved.
     #[serde(skip)]
     pub hr_focus: bool,
+    /// fork: per layout profile (workspace name), the windows Focus mode shows and where.
+    #[serde(default)]
+    pub hr_focus_windows: std::collections::BTreeMap<String, Vec<crate::panels::hr_focus_mode::FocusWindow>>,
 }
 
 /// Where the contextual task bar sits (#10890). Part of [`Panels`], so it is kept with the panel
@@ -177,6 +180,7 @@ impl Default for Panels {
             hr_task_bar_icons_only: false,           // fork
             hr_task_bar_actions: Default::default(), // fork
             hr_focus: false,                         // fork
+            hr_focus_windows: Default::default(),    // fork
         }
     }
 }
