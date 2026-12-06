@@ -234,7 +234,7 @@ type Nest = ((usize, usize), LayerId, Option<LayerId>, Option<LayerId>);
 /// group that would nest past [`photocraft_doc::MAX_GROUP_DEPTH`], and layers locked against it
 /// with Lock › Prevent Auto-Nesting (on the layer, a group around it, or the board it would join).
 /// Returns the layers that changed board, bottom to top.
-fn auto_nest(doc: &mut Document, ids: &[LayerId]) -> Vec<LayerId> {
+pub(crate) fn auto_nest(doc: &mut Document, ids: &[LayerId]) -> Vec<LayerId> {
     let boards: Vec<(LayerId, photocraft_geom::Rect)> = doc.artboards().into_iter().rev().map(|(id, _, board)| (id, board.rect)).collect();
     if boards.is_empty() {
         return Vec::new();
@@ -286,6 +286,9 @@ fn auto_nest(doc: &mut Document, ids: &[LayerId]) -> Vec<LayerId> {
             },
             None => {
                 let above = from.and_then(|b| doc.layers.iter().position(|t| t.id == b)).map_or(doc.layers.len(), |i| i + 1);
+                // fork: off every board goes above every board, so no board's background hides it
+                // (UPSTREAM.md › Illustrator-style artboards).
+                let above = if crate::artboard_cmds::hr_model::enabled() { doc.layers.len() } else { above };
                 let count = left.iter_mut().find(|(b, _)| Some(*b) == from);
                 let n = match count {
                     Some((_, n)) => {

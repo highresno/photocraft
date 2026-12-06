@@ -1968,6 +1968,14 @@ the same commit. Format:
   deleted. The Move tool's hover outline ends at the board, so a full-canvas layer no longer draws a
   big frame around everything. Image Size already scales boards with their content; the Move tool's
   auto-nesting already moves a layer to the board it lands on; PSD keeps Photoshop artboards.
+  Membership follows position (`hr_model::settle_if_enabled`, called from `Session::edit_with`
+  after edits that place or move layers: Paste, Place, Duplicate, transforms, Align, Move…): a new
+  or moved layer joins the board its centre is on; a layer on no board goes above every board so a
+  board's background never hides it (also in `auto_nest`, moves.rs); a paste centred off every board
+  lands in the middle of the active board (Paste in Place keeps its spot). The selected Hand pans
+  with a transform box open when the press is off the box (`hr_move_live::hand_press_off_box`,
+  hooked in `canvas.rs`); upstream's Hand yielded to an open box everywhere, so after a paste it
+  did nothing until a click closed the box.
 - Why: Magnus (2026-12-06) finds canvas vs artboard confusing and wants Illustrator's model.
 - How: an artboard is still upstream's top-level artboard group inside (so PSD, Artboards to
   Files and every artboard command keep working); the Layers panel already hides it (Artboards

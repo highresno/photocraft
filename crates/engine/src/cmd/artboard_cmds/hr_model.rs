@@ -146,3 +146,97 @@ pub(super) fn delete_keep_layers(s: &mut Session, p: &Value) -> Result<Value> {
     })?;
     Ok(json!({"deleted": id.0, "layersKept": kept}))
 }
+
+thread_local! {
+    static PASTE_IN_PLACE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Edit › Paste in Place is running (its layer keeps its spot even off every board).
+pub(crate) fn note_paste_in_place(on: bool) {
+    PASTE_IN_PLACE.with(|c| c.set(on));
+}
+
+/// Edits that move or place layers: after them a layer belongs to the board its centre is on.
+fn places_layers(label: &str) -> bool {
+    ["Paste", "Place", "Duplicate", "Transform", "Scale", "Rotate", "Skew", "Distort", "Perspective", "Warp", "Flip", "Align", "Distribute", "Nudge", "Move", "Via Copy", "Via Cut"]
+        .iter()
+        .any(|k| label.contains(k))
+}
+
+/// After every edit, while the model is on: membership follows position, as in Illustrator.
+///
+/// - A new layer (Paste, Place, Duplicate, a new Type or Shape…) and a layer an edit moved or
+///   transformed joins the board its centre is on, on top of that board's layers.
+/// - Pasted content centred off every board lands in the middle of the active board (Paste in
+///   Place keeps its spot).
+/// - A layer on no board sits above every board, so a board's background never hides it.
+///
+/// Only direct children of boards and top-level layers are looked at; a layer inside an
+/// ordinary group goes with its group.
+pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &str, active: &mut Option<LayerId>) {
+    if !enabled() || !doc.has_artboards() || !places_layers(label) {
+        return;
+    }
+    let bounds = |l: &Layer| crate::layer_multi_cmds::layer_bounds(l);
+    let mut moved: Vec<LayerId> = Vec::new();
+    let mut fresh: Vec<LayerId> = Vec::new();
+    let tops: Vec<&Layer> = doc.layers.iter().flat_map(|t| if t.artboard().is_some() { t.children().unwrap_or(&[]).iter().collect::<Vec<_>>() } else { vec![t] }).collect();
+    for l in tops {
+        if l.artboard().is_some() || doc.is_background(l.id) {
+            continue;
+        }
+        match before.layer(l.id) {
+            None => fresh.push(l.id),
+            Some(old) if bounds(old) != bounds(l) => moved.push(l.id),
+            Some(_) => {}
+        }
+    }
+    if moved.is_empty() && fresh.is_empty() {
+        return;
+    }
+    // Pasted off every board: into the middle of the active one.
+    if label.contains("Paste") && !PASTE_IN_PLACE.with(std::cell::Cell::get) {
+        let boards: Vec<Rect> = doc.artboards().iter().map(|b| b.2.rect).collect();
+        let target = active.and_then(|a| doc.artboard_of(a)).or_else(|| doc.artboards().last().map(|b| b.0)).and_then(|b| doc.layer(b)).and_then(Layer::artboard).map(|a| a.rect);
+        if let Some(board) = target {
+            for id in &fresh {
+                let Some(b) = doc.layer(*id).and_then(|l| bounds(l)) else { continue };
+                let (cx, cy) = crate::layer_place::centre(b);
+                if boards.iter().any(|r| r.contains(cx, cy)) {
+                    continue;
+                }
+                let (bx, by) = crate::layer_place::centre(board);
+                let (dx, dy) = (i64::from(bx) - i64::from(cx), i64::from(by) - i64::from(cy));
+                let (Ok(dx), Ok(dy)) = (i32::try_from(dx), i32::try_from(dy)) else { continue };
+                let snapshot = doc.clone();
+                if let Some(l) = doc.layer_mut(*id) {
+                    crate::commands::translate_layer(&snapshot, l, dx, dy);
+                    crate::vector_cmds::translate_vectors(&snapshot, l, f64::from(dx), f64::from(dy));
+                }
+            }
+        }
+    }
+    let ids: Vec<LayerId> = moved.iter().chain(fresh.iter()).copied().collect();
+    crate::layer_multi_cmds::auto_nest(doc, &ids);
+    // Loose layers above every board, in their order.
+    let last_board = doc.layers.iter().rposition(|l| l.artboard().is_some());
+    if let Some(last) = last_board {
+        let mut i = 0;
+        let mut end = last;
+        while i < end {
+            let lift = doc.layers.get(i).is_some_and(|l| l.artboard().is_none() && ids.contains(&l.id) && !doc.is_background(l.id) && !l.clipped);
+            if lift {
+                let l = doc.layers.remove(i);
+                doc.layers.push(l);
+                end -= 1;
+            } else {
+                i += 1;
+            }
+        }
+    }
+    if let Some(a) = *active
+        && doc.layer(a).is_none()
+    {
+        *active = ids.last().copied();
+    }
+}
