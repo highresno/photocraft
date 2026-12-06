@@ -815,6 +815,27 @@ fn upstream_test() -> bool {
     false
 }
 
+// Image › Adjustments became live Effects later than the filters; upstream's many unit tests of
+// them check pixel edits, so in unit tests they stay pixel edits unless a test asks for live.
+#[cfg(test)]
+thread_local! {
+    static LIVE_ADJUST_TEST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// In a unit test: Image › Adjustments become live Effects on this thread (see above).
+#[cfg(test)]
+pub(crate) fn live_adjustments_for_test() {
+    LIVE_ADJUST_TEST.with(|c| c.set(true));
+}
+
+/// Whether Image › Adjustments may become live Effects (always, outside unit tests).
+pub(crate) fn adjustments_go_live() -> bool {
+    #[cfg(test)]
+    return LIVE_ADJUST_TEST.with(std::cell::Cell::get);
+    #[cfg(not(test))]
+    true
+}
+
 /// [`add_live_filter_in`] outside a job.
 pub(crate) fn add_live_filter(doc: &mut Document, id: LayerId, sf: photocraft_doc::SmartFilter, selection: Option<&Surface>) -> Result<()> {
     add_live_filter_in(doc, id, sf, selection, &crate::jobs::JobCtx::new())

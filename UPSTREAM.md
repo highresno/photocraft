@@ -2517,7 +2517,7 @@ the same commit. Format:
   (`render_in`) and `fx_layer_cmds.rs` (live cache keys mix in the depth).
 - On sync: if upstream makes Lens Blur depth live itself, drop `hr_live_depth.rs` and these lines.
 
-### RAW Develop, Lens Correction, Wide Angle, Liquify and plug-ins as live Effects (since 2026-12-07)
+### RAW Develop, Lens Correction, Wide Angle, Liquify, plug-ins and Image › Adjustments as live Effects (since 2026-12-07)
 - What: RAW Develop Filter (Camera Raw), Lens Correction, Adaptive Wide Angle, Liquify and
   plug-in filters on a pixel, type, shape, fill or group layer are no longer destructive: they go
   into the layer's Effects list like every other filter (own effect mask, eye, order, a selection
@@ -2525,8 +2525,17 @@ the same commit. Format:
   Gallery) with the stored settings, previewed on the pixels below that effect; a new one previews
   on what the layer shows now. Smart objects keep their own list as before. Params
   `"destructive": true` still edit the pixels. Puppet Warp and Perspective Warp are transforms and
-  stay as they were. Known gap: a live Liquify doesn't move a linked layer mask (the mask cuts the
-  pixels before the effect).
+  stay as they were. A layer mask cuts the pixels before the effects, so a live Liquify warps the
+  masked image (the mask thumbnail itself stays as painted).
+- Image › Adjustments (same feature, Magnus 2026-12-07: nothing destructive): every adjustment in
+  the menu (Levels, Curves, Hue/Saturation…, Shadows/Highlights), Desaturate (a Hue/Saturation
+  effect) and Auto Tone / Auto Contrast / Auto Color (the Levels they find, measured on what the
+  layer shows) are live Effects on those layers too. A targeted layer mask, alpha channel, Quick
+  Mask or colour-channel set is still edited directly, and `"destructive": true` edits the pixels.
+  Replace Color, Match Color and HDR Toning stay pixel edits. In unit tests adjustments stay pixel
+  edits unless the test calls `fx_layer_cmds::live_adjustments_for_test()` (upstream's tests check
+  pixels). Files: `adjust_cmds.rs` (`adjust_as_smart_filter`, `has_adjustable`), `cmd.rs`
+  (Desaturate), `edit_cmds.rs` (`auto_adjust`), `fx_layer_cmds.rs` (`adjustments_go_live`).
 - Why: Magnus (2026-12-07): Camera Raw Filter landed destructively on a pixel layer; he wants no
   destructive filters (project memory `live-effects-plan`).
 - Files: `crates/engine/src/cmd/fx_layer_cmds.rs` (`add_live_filter`, `goes_live`,

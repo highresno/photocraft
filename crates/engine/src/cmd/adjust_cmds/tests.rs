@@ -1062,3 +1062,23 @@ fn folder_luts_lists_lut_files_by_name() {
     assert!(folder_luts("").is_empty());
     assert!(folder_luts(dir.path().join("missing").to_str().unwrap()).is_empty());
 }
+
+// fork: Image › Adjustments on a pixel layer is a live Effect: the pixels stay, the layer shows
+// the adjusted image, and `"destructive": true` still edits the pixels (UPSTREAM.md › Live Effects).
+#[test]
+fn adjustments_on_a_pixel_layer_are_live_effects() {
+    crate::fx_layer_cmds::live_adjustments_for_test();
+    let mut s = session(8, "rgb");
+    s.execute("layer.new.layer", json!({})).unwrap();
+    paint(&mut s, |x, y| [0.1 + x as f32 / 60.0, 0.2 + y as f32 / 50.0, 0.6 - x as f32 / 120.0, 1.0]);
+    let id = s.active().unwrap().active_layer.unwrap();
+    let layer = |s: &Session| s.active().unwrap().doc.layer(id).unwrap().clone();
+    let before = layer(&s).source_surface().unwrap().rgba(10, 10);
+    s.execute("image.adjustments.invert", json!({})).unwrap();
+    let l = layer(&s);
+    assert_eq!(l.filter_stack().map(|sm| sm.smart_filters.iter().filter(|f| f.command == "image.adjustments.invert").count()), Some(1));
+    assert_eq!(l.source_surface().unwrap().rgba(10, 10), before, "the pixels are untouched");
+    assert!((l.surface().unwrap().rgba(10, 10)[0] - (1.0 - before[0])).abs() < 0.01, "the layer shows them inverted");
+    s.execute("image.adjustments.invert", json!({"destructive": true})).unwrap();
+    assert_ne!(layer(&s).source_surface().unwrap().rgba(10, 10), before, "destructive edits the pixels");
+}

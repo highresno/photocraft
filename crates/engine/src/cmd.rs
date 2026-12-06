@@ -1041,18 +1041,23 @@ fn build() -> Vec<CommandSpec> {
             r##"{"target":"pixels"|"mask"|{"color":i}|{"colors":[i,…]}?=Channels panel target,"layer":id|name?=active}"##,
             has_pixel_layer,
             |s, p| {
-                destructive_adjust(
-                    s,
-                    "Desaturate",
-                    Adjustment::HueSaturation {
-                        hue: 0.0,
-                        saturation: -100.0,
-                        lightness: 0.0,
-                        colorize: false,
-                        ranges: photocraft_doc::adjust::HueRange::defaults(),
-                    },
-                    p,
-                )
+                let adj = Adjustment::HueSaturation {
+                    hue: 0.0,
+                    saturation: -100.0,
+                    lightness: 0.0,
+                    colorize: false,
+                    ranges: photocraft_doc::adjust::HueRange::defaults(),
+                };
+                // fork: on a layer that takes live Effects it is added as a Hue/Saturation Effect
+                // (UPSTREAM.md › Live Effects).
+                let mut live = crate::adjust_params::to_params(&adj);
+                if let (Value::Object(m), Value::Object(given)) = (&mut live, p) {
+                    m.extend(given.iter().filter(|(k, _)| matches!(k.as_str(), "layer" | "target" | "destructive")).map(|(k, v)| (k.clone(), v.clone())));
+                }
+                if crate::adjust_cmds::adjust_as_smart_filter(s, "hueSaturation", "Desaturate", &live)? {
+                    return Ok(Value::Null);
+                }
+                destructive_adjust(s, "Desaturate", adj, p)
             }
         ),
         // Paint
