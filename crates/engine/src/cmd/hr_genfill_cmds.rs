@@ -1,0 +1,632 @@
+//! fork: Generative Fill (UPSTREAM.md › Generative Fill).
+//!
+//! - `image.generativeFill` repaints the selection from a prompt with a local AI model (FLUX 3
+//!   Image Klein through stable-diffusion.cpp, `photocraft_ml::generate`). An empty prompt removes
+//!   what is selected. A crop around the selection (half its size again on every side) is scaled
+//!   to about one megapixel (Fast) or 1.6 MP (Best), the model makes 1–8 variants, and the first
+//!   goes into a new **Generative layer** above the active layer, visible only where the selection
+//!   was. With `"layer"` it regenerates an existing Generative layer (new prompt or seed) in place.
+//! - `image.generativeVariant` shows another of the layer's variants (kept for the session).
+//! - `image.generativeSetup` reports or starts the one-time model download (about 9 GB).
+//!
+//! The layer remembers its prompt, seed, quality and crop in its XMP packet (saved with the
+//! file), so it can be regenerated after reopening. The pixels below are never changed.
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use photocraft_color::{ColorMode, PixelFormat};
+use photocraft_doc::{Document, Layer, LayerId};
+use photocraft_geom::Rect;
+use photocraft_raster::from_rgba_into;
+use serde_json::{Value, json};
+
+use crate::commands::CommandSpec;
+use crate::{EngineError, Result, Session};
+
+const FILL: &str = "image.generativeFill";
+const VARIANT: &str = "image.generativeVariant";
+const SETUP: &str = "image.generativeSetup";
+const HISTORY: &str = "Generative Fill";
+
+/// Pixels the model works at: Fast and Best.
+const FAST_PX: f64 = 1_000_000.0;
+const BEST_PX: f64 = 1_600_000.0;
+/// Sampling steps: Fast and Best.
+const FAST_STEPS: u32 = 8;
+const BEST_STEPS: u32 = 16;
+/// Largest crop we read from the document (its side), so a huge selection can't exhaust memory.
+const MAX_CROP_SIDE: u32 = 12_000;
+/// Width of the ring outside the selection where the colour drift is measured, model pixels.
+const RING: usize = 4;
+/// Generative layers whose variants stay in memory.
+const CACHE: usize = 8;
+const XMP_NS: &str = "https://highres.no/ns/photo-genfill/1.0/";
+
+fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
+    EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
+}
+
+fn has_doc(s: &Session) -> std::result::Result<(), String> {
+    s.active().map(|_| ()).ok_or_else(|| "no document open".into())
+}
+
+// ---------------------------------------------------------------------------------------------
+// What a Generative layer remembers
+
+#[derive(Clone, Debug, PartialEq)]
+struct Meta {
+    prompt: String,
+    seed: u64,
+    count: u32,
+    best: bool,
+    crop: Rect,
+    pick: usize,
+}
+
+impl Meta {
+    fn to_json(&self) -> Value {
+        json!({"v": 1, "prompt": self.prompt, "seed": self.seed, "count": self.count, "quality": if self.best { "best" } else { "fast" },
+               "crop": [self.crop.x0, self.crop.y0, self.crop.x1, self.crop.y1], "pick": self.pick})
+    }
+
+    fn from_json(v: &Value) -> Option<Self> {
+        let c: Vec<i32> = v.get("crop")?.as_array()?.iter().filter_map(|x| x.as_i64().and_then(|x| i32::try_from(x).ok())).collect();
+        let [x0, y0, x1, y1] = <[i32; 4]>::try_from(c).ok()?;
+        Some(Self {
+            prompt: v.get("prompt")?.as_str()?.to_string(),
+            seed: v.get("seed")?.as_u64()?,
+            count: u32::try_from(v.get("count")?.as_u64()?).ok()?.clamp(1, 8),
+            best: v.get("quality").and_then(Value::as_str) == Some("best"),
+            crop: Rect::new(x0, y0, x1, y1),
+            pick: v.get("pick").and_then(Value::as_u64).map_or(0, |p| p as usize),
+        })
+    }
+}
+
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;").replace('>', "&gt;").replace('\n', "&#10;")
+}
+
+fn xml_unescape(s: &str) -> String {
+    s.replace("&#10;", "\n").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
+fn meta_xmp(m: &Meta) -> String {
+    format!(
+        "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" xmlns:hrgen=\"{XMP_NS}\" hrgen:data=\"{}\"/></rdf:RDF></x:xmpmeta>",
+        xml_escape(&m.to_json().to_string())
+    )
+}
+
+fn meta_of(l: &Layer) -> Option<Meta> {
+    let x = l.xmp.as_deref()?;
+    let start = x.find("hrgen:data=\"")? + "hrgen:data=\"".len();
+    let end = start + x.get(start..)?.find('"')?;
+    let v: Value = serde_json::from_str(&xml_unescape(x.get(start..end)?)).ok()?;
+    Meta::from_json(&v)
+}
+
+/// Whether `l` is a Generative layer (for the UI: Properties and the task bar).
+pub fn is_generative(l: &Layer) -> bool {
+    meta_of(l).is_some()
+}
+
+/// A Generative layer's prompt, seed, quality, variant count and the variant shown (for the UI).
+pub fn generative_info(l: &Layer) -> Option<Value> {
+    let m = meta_of(l)?;
+    let mut v = m.to_json();
+    v["cached"] = json!(cached_count(l.id));
+    Some(v)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Variants kept for the session
+
+#[derive(Clone)]
+struct Variants {
+    layer: LayerId,
+    mw: usize,
+    mh: usize,
+    imgs: Vec<Vec<[f32; 3]>>,
+    /// Selection coverage over the crop (the layer's alpha).
+    coverage: Vec<f32>,
+}
+
+static VARIANTS: Mutex<Vec<Variants>> = Mutex::new(Vec::new());
+
+fn cache_put(v: Variants) {
+    let mut g = VARIANTS.lock().unwrap_or_else(PoisonError::into_inner);
+    g.retain(|x| x.layer != v.layer);
+    g.push(v);
+    let excess = g.len().saturating_sub(CACHE);
+    g.drain(..excess);
+}
+
+fn cache_get(id: LayerId) -> Option<Variants> {
+    VARIANTS.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|x| x.layer == id).cloned()
+}
+
+fn cached_count(id: LayerId) -> usize {
+    VARIANTS.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|x| x.layer == id).map_or(0, |x| x.imgs.len())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pixels
+
+/// Bilinear resize of RGB pixels.
+fn resize(px: &[[f32; 3]], w: usize, h: usize, ow: usize, oh: usize) -> Vec<[f32; 3]> {
+    let mut out = vec![[0.0f32; 3]; ow.saturating_mul(oh)];
+    if w == 0 || h == 0 || px.len() < w * h {
+        return out;
+    }
+    let at = |x: usize, y: usize| px.get(y * w + x).copied().unwrap_or([0.0; 3]);
+    let (sx, sy) = (w as f32 / ow.max(1) as f32, h as f32 / oh.max(1) as f32);
+    for oy in 0..oh {
+        let fy = ((oy as f32 + 0.5) * sy - 0.5).clamp(0.0, (h - 1) as f32);
+        let (y0, ty) = (fy as usize, fy.fract());
+        let y1 = (y0 + 1).min(h - 1);
+        for ox in 0..ow {
+            let fx = ((ox as f32 + 0.5) * sx - 0.5).clamp(0.0, (w - 1) as f32);
+            let (x0, tx) = (fx as usize, fx.fract());
+            let x1 = (x0 + 1).min(w - 1);
+            let (a, b, c, d) = (at(x0, y0), at(x1, y0), at(x0, y1), at(x1, y1));
+            if let Some(o) = out.get_mut(oy * ow + ox) {
+                for k in 0..3 {
+                    o[k] = (a[k] * (1.0 - tx) + b[k] * tx) * (1.0 - ty) + (c[k] * (1.0 - tx) + d[k] * tx) * ty;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Coverage (`0..1`, `w × h`) resized to `ow × oh` as a hole: a model cell is repainted when any
+/// part of the selection reaches it.
+fn hole_of(cov: &[f32], w: usize, h: usize, ow: usize, oh: usize) -> Vec<bool> {
+    let mut out = vec![false; ow * oh];
+    for y in 0..h {
+        let oy = (y * oh / h.max(1)).min(oh.saturating_sub(1));
+        for x in 0..w {
+            if cov.get(y * w + x).is_some_and(|c| *c > 0.02)
+                && let Some(o) = out.get_mut(oy * ow + (x * ow / w.max(1)).min(ow.saturating_sub(1)))
+            {
+                *o = true;
+            }
+        }
+    }
+    // A few cells more, so the model also redraws the selection's soft edge.
+    let grown = out.clone();
+    for y in 0..oh {
+        for x in 0..ow {
+            let near = (y.saturating_sub(2)..(y + 3).min(oh)).any(|yy| (x.saturating_sub(2)..(x + 3).min(ow)).any(|xx| grown.get(yy * ow + xx).copied().unwrap_or(false)));
+            if near && let Some(o) = out.get_mut(y * ow + x) {
+                *o = true;
+            }
+        }
+    }
+    out
+}
+
+/// Takes out the mean colour difference between `img` and `src` on a ring just outside the hole.
+fn correct_shift(w: usize, h: usize, src: &[[f32; 3]], hole: &[bool], img: &mut [[f32; 3]]) {
+    let (mut sum, mut n) = ([0.0f64; 3], 0usize);
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x;
+            if hole.get(i).copied().unwrap_or(true) {
+                continue;
+            }
+            let near = (y.saturating_sub(RING)..(y + RING + 1).min(h)).any(|yy| (x.saturating_sub(RING)..(x + RING + 1).min(w)).any(|xx| hole.get(yy * w + xx).copied().unwrap_or(false)));
+            if near && let (Some(s), Some(g)) = (src.get(i), img.get(i)) {
+                for k in 0..3 {
+                    sum[k] += f64::from(s[k] - g[k]);
+                }
+                n += 1;
+            }
+        }
+    }
+    if n == 0 {
+        return;
+    }
+    let shift = sum.map(|v| (v / n as f64) as f32);
+    for p in img.iter_mut() {
+        for k in 0..3 {
+            p[k] = (p[k] + shift[k]).clamp(0.0, 1.0);
+        }
+    }
+}
+
+/// The model size for a crop: about `target` pixels, each side a multiple of 16 (≥ 256).
+fn model_size(cw: u32, ch: u32, target: f64) -> (usize, usize) {
+    let scale = (target / (f64::from(cw) * f64::from(ch)).max(1.0)).sqrt();
+    let snap = |v: u32| (((f64::from(v) * scale / 16.0).round() as usize) * 16).clamp(256, 2048);
+    (snap(cw), snap(ch))
+}
+
+/// The crop around `sel`: half its size again on every side (at least 64 px), on the canvas.
+fn crop_for(sel: Rect, canvas: Rect) -> Rect {
+    let m = (sel.width().max(sel.height()) / 2).max(64);
+    sel.inflate(i32::try_from(m).unwrap_or(i32::MAX)).intersect(&canvas)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The commands
+
+struct Plan {
+    doc: Arc<Document>,
+    crop: Rect,
+    /// Selection coverage over the crop.
+    coverage: Vec<f32>,
+    meta: Meta,
+    refs: Vec<LayerId>,
+    /// The Generative layer being regenerated (hidden while sampling).
+    replace: Option<LayerId>,
+    anchor: Option<LayerId>,
+}
+
+fn seed_from(p: &Value) -> u64 {
+    p.get("seed").and_then(Value::as_u64).unwrap_or_else(|| {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) & 0x7fff_ffff
+    })
+}
+
+fn plan(s: &Session, p: &Value) -> Result<Plan> {
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let doc = d.doc.clone();
+    if doc.pixel_format().mode != ColorMode::Rgb {
+        return Err(bad(FILL, "Generative Fill needs an RGB document (Image › Mode › RGB Color)"));
+    }
+    let prompt = match p.get("prompt") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(t)) => Some(t.chars().take(2000).collect::<String>()),
+        Some(_) => return Err(bad(FILL, "`prompt` must be a string")),
+    };
+    let count = match p.get("variants") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_u64().filter(|n| (1..=8).contains(n)).ok_or_else(|| bad(FILL, "`variants` must be 1 to 8"))? as u32),
+    };
+    let best = match p.get("quality").and_then(Value::as_str) {
+        None => None,
+        Some("fast") => Some(false),
+        Some("best") => Some(true),
+        Some(q) => return Err(bad(FILL, format!("`quality` must be fast or best, not {q:?}"))),
+    };
+    let refs: Vec<LayerId> = match p.get("references") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(a)) => a.iter().map(|v| v.as_u64().map(LayerId).ok_or_else(|| bad(FILL, "`references` must be layer ids"))).collect::<Result<_>>()?,
+        Some(_) => return Err(bad(FILL, "`references` must be a list of layer ids")),
+    };
+    if refs.len() > 9 {
+        return Err(bad(FILL, "at most 9 reference images"));
+    }
+    for r in &refs {
+        if doc.layer(*r).is_none() {
+            return Err(bad(FILL, format!("no reference layer {}", r.0)));
+        }
+    }
+    let canvas = doc.bounds();
+
+    // Regenerate a Generative layer.
+    if let Some(id) = p.get("layer").filter(|v| !v.is_null()) {
+        let id = LayerId(id.as_u64().ok_or_else(|| bad(FILL, "`layer` must be a layer id"))?);
+        let l = doc.layer(id).ok_or_else(|| bad(FILL, format!("no layer {}", id.0)))?;
+        let old = meta_of(l).ok_or_else(|| bad(FILL, "that layer is not a Generative layer"))?;
+        let crop = old.crop.intersect(&canvas);
+        if crop.is_empty() {
+            return Err(bad(FILL, "the Generative layer's area is outside the canvas"));
+        }
+        let surf = l.surface().ok_or_else(|| bad(FILL, "the Generative layer has no pixels"))?;
+        let n = surf.channels().max(1);
+        let coverage: Vec<f32> = surf.read_region(crop).chunks_exact(n).map(|px| px.last().copied().unwrap_or(0.0).clamp(0.0, 1.0)).collect();
+        let meta = Meta {
+            prompt: prompt.unwrap_or(old.prompt),
+            seed: if p.get("seed").is_some() || p.get("prompt").is_none() { seed_from(p) } else { old.seed },
+            count: count.unwrap_or(old.count),
+            best: best.unwrap_or(old.best),
+            crop,
+            pick: 0,
+        };
+        return Ok(Plan { doc, crop, coverage, meta, refs, replace: Some(id), anchor: Some(id) });
+    }
+
+    let sel = doc.selection.as_ref().ok_or_else(|| bad(FILL, "make a selection first: Generative Fill repaints what is selected"))?;
+    let bounds = sel.content_bounds().intersect(&canvas);
+    if bounds.is_empty() {
+        return Err(bad(FILL, "the selection is empty"));
+    }
+    let crop = crop_for(bounds, canvas);
+    if crop.width() > MAX_CROP_SIDE || crop.height() > MAX_CROP_SIDE {
+        return Err(bad(FILL, format!("the selection is too large (at most {MAX_CROP_SIDE} pixels a side with its surroundings)")));
+    }
+    let n = sel.channels().max(1);
+    let coverage: Vec<f32> = sel.read_region(crop).chunks_exact(n).map(|px| px.first().copied().unwrap_or(0.0).clamp(0.0, 1.0)).collect();
+    if !coverage.iter().any(|c| *c > 0.02) {
+        return Err(bad(FILL, "the selection is empty"));
+    }
+    let meta = Meta { prompt: prompt.unwrap_or_default(), seed: seed_from(p), count: count.unwrap_or(4), best: best.unwrap_or(false), crop, pick: 0 };
+    Ok(Plan { doc, crop, coverage, meta, refs, replace: None, anchor: d.active_layer })
+}
+
+/// The document's colours at `rect` as RGB (`0..1` in the document's encoding), with `hide`
+/// left out.
+fn rgb_of(doc: &Document, hide: Option<LayerId>, rect: Rect) -> Vec<[f32; 3]> {
+    let mut doc = doc.clone();
+    if let Some(id) = hide
+        && let Some(l) = doc.layer_mut(id)
+    {
+        l.visible = false;
+    }
+    let buf = photocraft_compose::render(&doc, rect);
+    let fmt = doc.pixel_format();
+    let fmt = PixelFormat::new(fmt.mode, fmt.sample, false);
+    let mut enc = [0.0f32; 8];
+    buf.px
+        .iter()
+        .map(|px| {
+            from_rgba_into(&fmt, *px, &mut enc);
+            [enc[0], enc[1], enc[2]]
+        })
+        .collect()
+}
+
+/// A layer's own look (as composited alone), scaled so its longer side is at most 1024.
+fn reference_of(doc: &Document, id: LayerId) -> Option<(usize, usize, Vec<[f32; 3]>)> {
+    let mut solo = doc.clone();
+    let keep = id;
+    for (path, _, l) in doc.walk() {
+        if l.id != keep
+            && !doc.layer(keep).is_some_and(|k| k.children().is_some_and(|c| c.iter().any(|x| x.id == l.id)))
+            && let Some(m) = solo.layer_at_mut(&path)
+        {
+            m.visible = false;
+        }
+    }
+    let rect = doc.bounds();
+    let (w, h) = (rect.width() as usize, rect.height() as usize);
+    let px = rgb_of(&solo, None, rect);
+    let scale = (1024.0 / w.max(h).max(1) as f32).min(1.0);
+    let (ow, oh) = (((w as f32 * scale) as usize).max(16), ((h as f32 * scale) as usize).max(16));
+    Some((ow, oh, resize(&px, w, h, ow, oh)))
+}
+
+struct Made {
+    mw: usize,
+    mh: usize,
+    imgs: Vec<Vec<[f32; 3]>>,
+}
+
+fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx) -> Result<Made> {
+    let (cw, chh) = (plan.crop.width() as usize, plan.crop.height() as usize);
+    ctx.progress(0.02, "Generative Fill");
+    let full = rgb_of(&plan.doc, plan.replace, plan.crop);
+    let (mw, mh) = model_size(plan.crop.width(), plan.crop.height(), if plan.meta.best { BEST_PX } else { FAST_PX });
+    let src = resize(&full, cw, chh, mw, mh);
+    let hole = hole_of(&plan.coverage, cw, chh, mw, mh);
+    let refs: Vec<(usize, usize, Vec<[f32; 3]>)> = plan.refs.iter().filter_map(|r| reference_of(&plan.doc, *r)).collect();
+    ctx.check()?;
+    let req = photocraft_ml::GenRequest {
+        w: mw,
+        h: mh,
+        image: &src,
+        mask: &hole,
+        refs: refs.iter().map(|(w, h, px)| photocraft_ml::Image { w: *w, h: *h, px }).collect(),
+        prompt: &plan.meta.prompt,
+        seed: plan.meta.seed,
+        count: plan.meta.count,
+        steps: if plan.meta.best { BEST_STEPS } else { FAST_STEPS },
+    };
+    let cancel = || ctx.cancelled();
+    let progress = |f: f32| ctx.progress(0.05 + 0.9 * f, "");
+    let mut imgs = photocraft_ml::generate(&req, &cancel, &progress).map_err(|e| match e {
+        photocraft_ml::Error::Off => EngineError::Other("Generative Fill is not available here (AI models are off)".into()),
+        photocraft_ml::Error::NotReady => EngineError::Other("the Generative Fill model is not downloaded yet: download it first (about 9 GB)".into()),
+        photocraft_ml::Error::Failed(why) if why == "cancelled" => EngineError::Cancelled,
+        photocraft_ml::Error::Failed(why) => EngineError::Other(format!("Generative Fill failed: {why}")),
+    })?;
+    for img in &mut imgs {
+        correct_shift(mw, mh, &src, &hole, img);
+    }
+    Ok(Made { mw, mh, imgs })
+}
+
+/// Variant `k` as the layer's pixels over the crop: RGBA, alpha = the selection.
+fn layer_pixels(v: &Variants, crop: Rect, k: usize, fmt: &PixelFormat) -> Option<Vec<f32>> {
+    let img = v.imgs.get(k)?;
+    let (cw, ch) = (crop.width() as usize, crop.height() as usize);
+    let up = resize(img, v.mw, v.mh, cw, ch);
+    let n = fmt.channels();
+    let mut out = vec![0.0f32; cw * ch * n];
+    for ((dst, src), a) in out.chunks_exact_mut(n).zip(&up).zip(&v.coverage) {
+        for (d, s) in dst.iter_mut().zip(src) {
+            *d = *s;
+        }
+        if let Some(last) = dst.last_mut() {
+            *last = *a;
+        }
+    }
+    Some(out)
+}
+
+fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
+    let plan = plan(s, p)?;
+    let label = HISTORY;
+    crate::jobs::run(
+        s,
+        label,
+        true,
+        move |ctx| {
+            let made = generate_work(&plan, ctx)?;
+            Ok((plan, made))
+        },
+        move |s, (plan, made)| {
+            let base = s.active().ok_or(EngineError::NoDocument)?.doc.pixel_format();
+            let fmt = PixelFormat::new(base.mode, base.sample, true);
+            let count = made.imgs.len();
+            let mut v = Variants { layer: LayerId(0), mw: made.mw, mh: made.mh, imgs: made.imgs, coverage: plan.coverage.clone() };
+            let pixels = layer_pixels(&v, plan.crop, 0, &fmt).ok_or_else(|| EngineError::Other("the model made no image".into()))?;
+            let mut meta = plan.meta.clone();
+            meta.count = u32::try_from(count).unwrap_or(1);
+            let name = if meta.prompt.trim().is_empty() { "Generative: remove".to_string() } else { format!("Generative: {}", meta.prompt.chars().take(40).collect::<String>()) };
+            let crop = plan.crop;
+            let replace = plan.replace;
+            let anchor = plan.anchor;
+            let id = s.edit(HISTORY, |doc, active| {
+                let id = if let Some(id) = replace {
+                    let l = doc.layer_mut(id).ok_or_else(|| EngineError::Other("the Generative layer is gone".into()))?;
+                    let surf = crate::pixels_mut(l)?;
+                    *surf = photocraft_raster::Surface::new(fmt);
+                    surf.write_region(crop, &pixels);
+                    l.name = name.clone();
+                    l.xmp = Some(Arc::from(meta_xmp(&meta)));
+                    id
+                } else {
+                    let mut l = Layer::raster(name.clone(), fmt);
+                    crate::pixels_mut(&mut l)?.write_region(crop, &pixels);
+                    l.xmp = Some(Arc::from(meta_xmp(&meta)));
+                    crate::layer_place::insert_new(doc, anchor, l, crate::layer_place::Place::Above)
+                };
+                *active = Some(id);
+                Ok(id)
+            })?;
+            s.hint_damage(crop);
+            v.layer = id;
+            cache_put(v);
+            Ok(json!({"layer": id.0, "variants": count, "seed": meta.seed, "damage": [crop.x0, crop.y0, crop.x1, crop.y1]}))
+        },
+    )
+}
+
+fn generative_variant(s: &mut Session, p: &Value) -> Result<Value> {
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let id = match p.get("layer").filter(|v| !v.is_null()) {
+        Some(v) => LayerId(v.as_u64().ok_or_else(|| bad(VARIANT, "`layer` must be a layer id"))?),
+        None => d.active_layer.ok_or_else(|| bad(VARIANT, "no active layer"))?,
+    };
+    let k = p.get("index").and_then(Value::as_u64).ok_or_else(|| bad(VARIANT, "`index` (from 0) is required"))? as usize;
+    let l = d.doc.layer(id).ok_or_else(|| bad(VARIANT, format!("no layer {}", id.0)))?;
+    let mut meta = meta_of(l).ok_or_else(|| bad(VARIANT, "that layer is not a Generative layer"))?;
+    let v = cache_get(id).ok_or_else(|| bad(VARIANT, "the variants are no longer in memory (they are kept until the app closes): regenerate to make new ones"))?;
+    if k >= v.imgs.len() {
+        return Err(bad(VARIANT, format!("there are {} variants (index 0 to {})", v.imgs.len(), v.imgs.len().saturating_sub(1))));
+    }
+    let base = d.doc.pixel_format();
+    let fmt = PixelFormat::new(base.mode, base.sample, true);
+    let crop = meta.crop;
+    let pixels = layer_pixels(&v, crop, k, &fmt).ok_or_else(|| bad(VARIANT, "no such variant"))?;
+    meta.pick = k;
+    s.edit("Generative Fill Variant", |doc, _| {
+        let l = doc.layer_mut(id).ok_or_else(|| EngineError::Other("the Generative layer is gone".into()))?;
+        let surf = crate::pixels_mut(l)?;
+        *surf = photocraft_raster::Surface::new(fmt);
+        surf.write_region(crop, &pixels);
+        l.xmp = Some(Arc::from(meta_xmp(&meta)));
+        Ok(())
+    })?;
+    s.hint_damage(crop);
+    Ok(json!({"layer": id.0, "index": k, "variants": v.imgs.len()}))
+}
+
+fn generative_setup(_s: &mut Session, p: &Value) -> Result<Value> {
+    if p.get("download").and_then(Value::as_bool) == Some(true) {
+        photocraft_ml::gen_download();
+    }
+    Ok(match photocraft_ml::gen_setup() {
+        photocraft_ml::GenSetup::Missing { bytes } => json!({"state": "missing", "bytes": bytes}),
+        photocraft_ml::GenSetup::Downloading { done, total, file } => json!({"state": "downloading", "done": done, "total": total, "file": file}),
+        photocraft_ml::GenSetup::Ready => json!({"state": "ready"}),
+        photocraft_ml::GenSetup::Failed(why) => json!({"state": "failed", "error": why}),
+    })
+}
+
+pub fn specs() -> Vec<CommandSpec> {
+    vec![
+        CommandSpec {
+            id: FILL,
+            label: "Generative Fill…",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"prompt":string="" (empty = remove what is selected),"variants":1..8=4,"quality":"fast"|"best"="fast","seed":int?,"references":[layerId]? (up to 9 layers whose look guides the result),"layer":layerId? (regenerate that Generative layer; prompt, quality and variants default to its own, a new seed unless "seed" is given)} → {layer,variants,seed,damage} (a background job; needs the model: image.generativeSetup)"#,
+            enabled: has_doc,
+            run: generative_fill,
+            journal: true,
+        },
+        CommandSpec {
+            id: VARIANT,
+            label: "Generative Fill Variant",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"index":int (from 0),"layer":layerId? (default: the active layer)} → {layer,index,variants}"#,
+            enabled: has_doc,
+            run: generative_variant,
+            journal: true,
+        },
+        CommandSpec {
+            id: SETUP,
+            label: "Generative Fill Setup",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"download":bool=false (start the one-time download, about 9 GB)} → {state:"missing"|"downloading"|"ready"|"failed",bytes?,done?,total?,file?,error?}"#,
+            enabled: |_| Ok(()),
+            run: generative_setup,
+            journal: false,
+        },
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn meta_survives_the_xmp_packet() {
+        let m = Meta { prompt: "a \"red\" <bike> & a\nlamp".into(), seed: 42, count: 4, best: true, crop: Rect::new(1, 2, 300, 400), pick: 2 };
+        let mut l = Layer::raster("g", PixelFormat::RGBA8);
+        l.xmp = Some(Arc::from(meta_xmp(&m)));
+        assert_eq!(meta_of(&l), Some(m));
+        l.xmp = Some(Arc::from("<x:xmpmeta/>"));
+        assert!(!is_generative(&l));
+    }
+
+    #[test]
+    fn model_size_is_about_a_megapixel_in_steps_of_16() {
+        let (w, h) = model_size(4000, 3000, FAST_PX);
+        assert!(w % 16 == 0 && h % 16 == 0 && w > h);
+        assert!(((w * h) as f64 - FAST_PX).abs() / FAST_PX < 0.1);
+        let (w, h) = model_size(100, 100, FAST_PX);
+        assert!(w >= 256 && h >= 256);
+    }
+
+    #[test]
+    fn the_hole_reaches_every_selected_pixel_and_a_little_more() {
+        let (w, h) = (100, 100);
+        let cov: Vec<f32> = (0..w * h).map(|i| if (40..60).contains(&(i % w)) && (40..60).contains(&(i / w)) { 1.0 } else { 0.0 }).collect();
+        let hole = hole_of(&cov, w, h, 50, 50);
+        assert!(hole[25 * 50 + 25] && hole[19 * 50 + 19], "inside and just outside");
+        assert!(!hole[5 * 50 + 5], "far away stays");
+    }
+
+    #[test]
+    fn colour_drift_is_taken_out() {
+        let (w, h) = (20, 20);
+        let src = vec![[0.5f32; 3]; w * h];
+        let hole: Vec<bool> = (0..w * h).map(|i| (8..12).contains(&(i % w)) && (8..12).contains(&(i / w))).collect();
+        let mut img = vec![[0.6f32; 3]; w * h];
+        correct_shift(w, h, &src, &hole, &mut img);
+        assert!((img[10 * w + 10][0] - 0.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn bad_params_are_errors_not_crashes() {
+        let mut s = Session::new();
+        assert!(s.execute(FILL, json!({})).is_err(), "no document");
+        s.execute("file.new", json!({"width": 64, "height": 64})).unwrap();
+        assert!(s.execute(FILL, json!({"prompt": "x"})).is_err(), "no selection");
+        s.execute("select.rect", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
+        for p in [json!({"prompt": 3}), json!({"variants": 0}), json!({"variants": 99}), json!({"quality": "max"}), json!({"references": [999]}), json!({"layer": 999})] {
+            assert!(s.execute(FILL, p.clone()).is_err(), "{p}");
+        }
+        assert!(s.execute(VARIANT, json!({"index": 0})).is_err(), "not a Generative layer");
+        assert!(s.execute(VARIANT, json!({})).is_err());
+        assert!(s.execute(SETUP, json!({})).is_ok());
+    }
+}

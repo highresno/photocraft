@@ -20,6 +20,10 @@ pub struct ToolOptions {
     pub remove_after_each_stroke: bool,
     /// fork: Remove tool fill: "local" (AI model on this PC), "cloud" or "native" (patch fill).
     pub remove_mode: String,
+    /// fork: Generative Fill's prompt, quality ("fast" | "best") and reference layer ids.
+    pub hr_gen_prompt: String,
+    pub hr_gen_quality: String,
+    pub hr_gen_refs: Vec<u64>,
     pub feather: f32,
     /// linear | radial | angle | reflected | diamond
     pub gradient_style: String,
@@ -486,6 +490,9 @@ impl Default for ToolOptions {
             remove_new_layer: false,
             remove_after_each_stroke: true,
             remove_mode: "local".into(), // fork
+            hr_gen_prompt: String::new(), // fork: Generative Fill
+            hr_gen_quality: "fast".into(),
+            hr_gen_refs: Vec::new(),
             feather: 0.0,
             gradient_style: "linear".into(),
             gradient_reverse: false,

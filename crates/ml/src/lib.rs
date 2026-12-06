@@ -20,6 +20,8 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 #[cfg(not(target_arch = "wasm32"))]
+mod genfill;
+#[cfg(not(target_arch = "wasm32"))]
 mod native;
 #[cfg(not(target_arch = "wasm32"))]
 mod prep;
@@ -156,6 +158,62 @@ pub fn inpaint(img: Image<'_>, hole: &[bool]) -> Result<Vec<[f32; 3]>, Error> {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (img, hole);
+        Err(Error::Off)
+    }
+}
+
+/// fork: what Generative Fill needs before it can run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GenSetup {
+    /// Not downloaded: about `bytes` to fetch.
+    Missing { bytes: u64 },
+    /// Downloading `file`; `done` of about `total` bytes.
+    Downloading { done: u64, total: u64, file: String },
+    Ready,
+    Failed(String),
+}
+
+/// fork: one Generative Fill request: a crop (`w × h`, a multiple of 16 each side, about one
+/// megapixel), the area to repaint, the prompt and optional reference images.
+#[derive(Clone, Debug)]
+pub struct GenRequest<'a> {
+    pub w: usize,
+    pub h: usize,
+    pub image: &'a [[f32; 3]],
+    /// `w × h`, true = repaint.
+    pub mask: &'a [bool],
+    pub refs: Vec<Image<'a>>,
+    /// Empty: fill the area from its surroundings (remove).
+    pub prompt: &'a str,
+    pub seed: u64,
+    /// Variants (images) to make, 1–8.
+    pub count: u32,
+    /// Sampling steps (FLUX Klein: 8 fast, 16 best).
+    pub steps: u32,
+}
+
+/// fork: the Generative Fill setup state (nothing is downloaded until [`gen_download`]).
+pub fn gen_setup() -> GenSetup {
+    #[cfg(not(target_arch = "wasm32"))]
+    return genfill::setup();
+    #[cfg(target_arch = "wasm32")]
+    GenSetup::Failed("not available in the browser".into())
+}
+
+/// fork: starts downloading the Generative Fill runtime and model (about 9 GB) in the background.
+pub fn gen_download() {
+    #[cfg(not(target_arch = "wasm32"))]
+    genfill::download();
+}
+
+/// fork: runs Generative Fill: `count` images at the request's size. `cancel` is polled; the
+/// run stops when it answers true. `progress` gets `0..1`.
+pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn Fn(f32)) -> Result<Vec<Vec<[f32; 3]>>, Error> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return genfill::generate(req, cancel, progress);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (req, cancel, progress);
         Err(Error::Off)
     }
 }

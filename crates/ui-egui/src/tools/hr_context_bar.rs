@@ -379,6 +379,9 @@ fn lead(app: &mut PhotocraftApp, ui: &mut egui::Ui, sit: Situation) -> bool {
             false
         }
         Situation::Mask => mask_fields(app, ui),
+        // fork: Generative Fill's prompt with a selection, its variants on a Generative layer.
+        Situation::Selection => ui.push_id("hr-bar-genfill", |ui| crate::hr_genfill_ui::bar(app, ui, true)).inner,
+        Situation::Pixel => ui.push_id("hr-bar-genfill", |ui| crate::hr_genfill_ui::bar(app, ui, false)).inner,
         _ => false,
     }
 }

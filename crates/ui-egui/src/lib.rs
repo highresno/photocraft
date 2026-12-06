@@ -321,6 +321,7 @@ pub(crate) use tools::hr_live_corners; // fork: UPSTREAM.md › Live corners on 
 pub(crate) use tools::hr_scissors; // fork: UPSTREAM.md › Scissors tool
 mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export
 mod hr_trace_ui; // fork: UPSTREAM.md › Image Trace, Simplify and Smooth
+mod hr_genfill_ui; // fork: UPSTREAM.md › Generative Fill
 mod hr_vector_copy; // fork: UPSTREAM.md › Copy vector art
 pub(crate) use tools::hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
 pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools

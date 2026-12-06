@@ -1,0 +1,259 @@
+//! fork: Generative Fill in the contextual task bar and the Properties panel (UPSTREAM.md ›
+//! Generative Fill). The engine does the work (`image.generativeFill`, `image.generativeVariant`,
+//! `image.generativeSetup`); this draws:
+//!
+//! - with a selection: a prompt field, Reference (layers whose look guides the result), Fast/Best
+//!   and Generate. Before the model is downloaded, Generate becomes "Download (9 GB)" and then a
+//!   progress line.
+//! - with a Generative layer active: ‹ n / N › to step through its variants, its prompt to edit,
+//!   and Regenerate (a new seed with the prompt in the field).
+//! - in Properties for a Generative layer: the same, plus the variant buttons.
+
+use photocraft_doc::Layer;
+use photocraft_engine::cmd::hr_genfill_cmds::{generative_info, is_generative};
+use photocraft_ml::GenSetup;
+use serde_json::{Value, json};
+
+use crate::PhotocraftApp;
+
+const FILL: &str = "image.generativeFill";
+const VARIANT: &str = "image.generativeVariant";
+
+fn report(app: &mut PhotocraftApp, r: Result<Value, String>) {
+    if let Err(e) = r {
+        app.ui.status = e;
+        app.ui.status_error = true;
+    }
+}
+
+/// The active layer when it is a Generative layer: (id, its info).
+fn active_generative(app: &PhotocraftApp) -> Option<(u64, Value)> {
+    let st = app.session.active()?;
+    let l = st.doc.layer(st.active_layer?)?;
+    Some((l.id.0, generative_info(l)?))
+}
+
+fn gb(bytes: u64) -> String {
+    format!("{:.1} GB", bytes as f64 / 1e9)
+}
+
+/// Generate / Download / progress, depending on the model's state. Returns whether Generate was
+/// pressed.
+fn go_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, label: &str) -> bool {
+    match photocraft_ml::gen_setup() {
+        GenSetup::Ready => crate::widgets::primary_button(ui, label, 0.0).clicked(),
+        GenSetup::Missing { bytes } => {
+            let r = crate::widgets::secondary_button(ui, &format!("{} ({})", tl!("Download model"), gb(bytes)), 0.0).on_hover_text(tl!(
+                "Generative Fill runs on this PC. It needs FLUX 3 Image Klein (FLUX Kommunity License: free for personal use), a text encoder and stable-diffusion.cpp, downloaded once."
+            ));
+            if r.clicked() {
+                let r = app.run("image.generativeSetup", json!({"download": true}));
+                report(app, r);
+            }
+            false
+        }
+        GenSetup::Downloading { done, total, file } => {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+            let pct = if total > 0 { (done as f64 / total as f64 * 100.0).min(99.0) } else { 0.0 };
+            ui.label(format!("{} {pct:.0}% ({} / {})", tl!("Downloading model"), gb(done), gb(total))).on_hover_text(file);
+            false
+        }
+        GenSetup::Failed(why) => {
+            let r = crate::widgets::secondary_button(ui, tl!("Retry download"), 0.0).on_hover_text(why.clone());
+            if r.clicked() {
+                let r = app.run("image.generativeSetup", json!({"download": true}));
+                report(app, r);
+            }
+            app.ui.status = format!("{}: {why}", tl!("Generative Fill download failed"));
+            false
+        }
+    }
+}
+
+/// The Reference button and its list of layers to guide the result.
+fn reference_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    let count = app.ui.tool_options.hr_gen_refs.len();
+    let label = if count == 0 { tl!("Reference").to_string() } else { format!("{} ({count})", tl!("Reference")) };
+    let t = crate::theme::Tokens::get(ui.ctx());
+    let mut atoms = egui::Atoms::default();
+    atoms.push_right(crate::icons::image("image", 16.0, t.icon));
+    atoms.push_right(label);
+    let r = ui.add(egui::Button::new(atoms)).on_hover_text(tl!("Layers whose look guides the result (up to 9)"));
+    let layers: Vec<(u64, String)> = app
+        .session
+        .active()
+        .map(|st| st.doc.walk().into_iter().filter(|(_, _, l)| (!is_generative(l) && l.surface().is_some()) || matches!(l.content, photocraft_doc::LayerContent::Smart(_))).map(|(_, _, l)| (l.id.0, l.name.clone())).collect())
+        .unwrap_or_default();
+    egui::Popup::menu(&r).show(|ui| {
+        ui.set_min_width(200.0);
+        if layers.is_empty() {
+            ui.label(tl!("No layers to use"));
+        }
+        for (id, name) in layers.iter().rev() {
+            let mut on = app.ui.tool_options.hr_gen_refs.contains(id);
+            if ui.checkbox(&mut on, name.as_str()).changed() {
+                let refs = &mut app.ui.tool_options.hr_gen_refs;
+                refs.retain(|x| x != id);
+                if on && refs.len() < 9 {
+                    refs.push(*id);
+                }
+            }
+        }
+    });
+    // Forget layers that are gone.
+    app.ui.tool_options.hr_gen_refs.retain(|id| layers.iter().any(|(l, _)| l == id));
+}
+
+fn quality(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    crate::widgets::dropdown_with_tooltips(
+        ui,
+        "hr-gen-quality",
+        "",
+        &mut app.ui.tool_options.hr_gen_quality,
+        &[
+            ("fast".to_string(), tl!("Fast"), tl!("About 8 seconds a variant")),
+            ("best".to_string(), tl!("Best"), tl!("More detail, about 25 seconds a variant")),
+        ],
+        70.0,
+    );
+}
+
+fn params(app: &PhotocraftApp, layer: Option<u64>) -> Value {
+    let o = &app.ui.tool_options;
+    let mut p = json!({"prompt": o.hr_gen_prompt, "quality": o.hr_gen_quality, "variants": 4, "references": o.hr_gen_refs});
+    if let Some(id) = layer {
+        p["layer"] = json!(id);
+    }
+    p
+}
+
+/// Loads a Generative layer's prompt into the field when it becomes the active layer.
+fn sync_prompt(app: &mut PhotocraftApp, ui: &egui::Ui, layer: u64, info: &Value) {
+    let key = egui::Id::unique("hr-gen-loaded-layer");
+    let loaded: Option<u64> = ui.ctx().data(|d| d.get_temp(key));
+    if loaded != Some(layer) {
+        if let Some(p) = info.get("prompt").and_then(Value::as_str) {
+            app.ui.tool_options.hr_gen_prompt = p.to_string();
+        }
+        if let Some(q) = info.get("quality").and_then(Value::as_str) {
+            app.ui.tool_options.hr_gen_quality = q.to_string();
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(key, layer));
+    }
+}
+
+fn prompt_field(app: &mut PhotocraftApp, ui: &mut egui::Ui, width: f32) -> bool {
+    let r = ui.add(
+        egui::TextEdit::singleline(&mut app.ui.tool_options.hr_gen_prompt)
+            .hint_text(tl!("Describe what to add, or leave empty to remove"))
+            .desired_width(width)
+            .char_limit(2000),
+    );
+    r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
+}
+
+/// The task bar's Generative Fill controls (a selection, or a Generative layer active); whether
+/// it drew any.
+pub fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, selection: bool) -> bool {
+    let generative = active_generative(app);
+    if !selection && generative.is_none() {
+        return false;
+    }
+    let t = crate::theme::Tokens::get(ui.ctx());
+    ui.add(crate::icons::image("sparkles", 16.0, t.accent));
+    if let Some((id, info)) = generative.as_ref().filter(|_| !selection) {
+        sync_prompt(app, ui, *id, info);
+        variant_stepper(app, ui, *id, info);
+        crate::widgets::vline(ui, 20.0);
+        let enter = prompt_field(app, ui, 220.0);
+        quality(app, ui);
+        if go_button(app, ui, tl!("Regenerate")) || enter {
+            let r = app.run(FILL, params(app, Some(*id)));
+            report(app, r);
+        }
+        return true;
+    }
+    let enter = prompt_field(app, ui, 260.0);
+    reference_button(app, ui);
+    quality(app, ui);
+    if go_button(app, ui, tl!("Generate")) || enter {
+        let r = app.run(FILL, params(app, None));
+        report(app, r);
+    }
+    true
+}
+
+/// ‹ n / N › over a Generative layer's variants.
+fn variant_stepper(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: u64, info: &Value) {
+    let pick = info.get("pick").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let cached = info.get("cached").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let total = info.get("count").and_then(Value::as_u64).unwrap_or(1) as usize;
+    let mut go = None;
+    ui.add_enabled_ui(cached > 1, |ui| {
+        if ui.button("‹").on_hover_text(tl!("Previous variant")).clicked() {
+            go = Some((pick + cached - 1) % cached.max(1));
+        }
+        ui.label(format!("{} / {}", pick + 1, if cached > 0 { cached } else { total }));
+        if ui.button("›").on_hover_text(tl!("Next variant")).clicked() {
+            go = Some((pick + 1) % cached.max(1));
+        }
+    });
+    if let Some(k) = go {
+        let r = app.run(VARIANT, json!({"layer": id, "index": k}));
+        report(app, r);
+    }
+}
+
+/// The Properties panel's section for a Generative layer; whether `layer` is one.
+pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) -> bool {
+    let Some(info) = generative_info(layer) else { return false };
+    let id = layer.id.0;
+    sync_prompt(app, ui, id, &info);
+    ui.add_space(6.0);
+    crate::widgets::hairline(ui);
+    ui.add_space(6.0);
+    let t = crate::theme::Tokens::get(ui.ctx());
+    ui.horizontal(|ui| {
+        ui.add(crate::icons::image("sparkles", 14.0, t.accent));
+        ui.strong(tl!("Generative layer"));
+    });
+    ui.add_space(4.0);
+    ui.label(egui::RichText::new(tl!("Prompt")).small().weak());
+    let enter = prompt_field(app, ui, ui.available_width());
+    let pick = info.get("pick").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let cached = info.get("cached").and_then(Value::as_u64).unwrap_or(0) as usize;
+    ui.add_space(4.0);
+    ui.label(egui::RichText::new(tl!("Variants")).small().weak());
+    if cached > 0 {
+        let mut go = None;
+        ui.horizontal_wrapped(|ui| {
+            for k in 0..cached {
+                if ui.selectable_label(k == pick, format!("{}", k + 1)).clicked() && k != pick {
+                    go = Some(k);
+                }
+            }
+        });
+        if let Some(k) = go {
+            let r = app.run(VARIANT, json!({"layer": id, "index": k}));
+            report(app, r);
+        }
+    } else {
+        ui.label(egui::RichText::new(tl!("Kept until the app closes. Regenerate to make new ones.")).small().weak());
+    }
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(tl!("Quality")).small().weak());
+        quality(app, ui);
+    });
+    if let Some(seed) = info.get("seed").and_then(Value::as_u64) {
+        ui.label(egui::RichText::new(format!("{} {seed}", tl!("Seed"))).small().weak());
+    }
+    ui.add_space(4.0);
+    if go_button(app, ui, tl!("Regenerate")) || enter {
+        let r = app.run(FILL, params(app, Some(id)));
+        report(app, r);
+    }
+    ui.add_space(4.0);
+    ui.label(egui::RichText::new(tl!("The pixels below are never changed. Hide or delete this layer to go back.")).small().weak());
+    true
+}

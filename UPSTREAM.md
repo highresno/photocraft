@@ -83,6 +83,32 @@ the same commit. Format:
   - #6167 (Harrison O'Connor-Hoover): Olympus raw files with compact packing now open. Upstream title: "raw: update ORF compatibility and provenance notes".
 <!-- camera-raw-fixes-end -->
 
+### Generative Fill (since 2026-12-06)
+- What: with a selection, the contextual task bar has a prompt field, Reference (layers that guide
+  the look), Fast/Best and Generate. FLUX 3 Image Klein runs locally through stable-diffusion.cpp
+  (`sd-cli`, prebuilt from its latest GitHub release: CUDA 12 build when `nvidia-smi` answers,
+  else Vulkan) on a crop around the selection scaled to ~1 MP (Fast, 8 steps) or 1.6 MP (Best,
+  16 steps); 4 variants. The result is a new **Generative layer** above the active layer (alpha
+  = the selection); its prompt/seed/quality/crop live in the layer's XMP (`hrgen:data`), so it
+  can be regenerated after reopening. With a Generative layer active the bar shows ‹ n/N ›,
+  its prompt and Regenerate; Properties shows the same plus variant buttons. Variants are kept in
+  memory for the session only. Nothing downloads until "Download model (~9 GB)" is pressed:
+  `leejet/flux-3-image-klein-GGUF` Q8_0 (FLUX Kommunity License), `Comfy-Org/flux2-dev` VAE,
+  `Qwen/Qwen3-VL-4B-Instruct-GGUF` Q4_K_M (Apache-2.0), into `<models>/generative/`.
+  `PHOTOCRAFT_SD_CLI` points at another sd-cli.
+- Why: Magnus wants Photoshop's Generative Fill, local first (decided 2026-12-06; cloud models
+  later as an option), better: variants with any model, re-editable layer, references.
+- Files: `crates/ml/src/genfill.rs` (+ `GenRequest`/`GenSetup`/`generate` in `lib.rs`,
+  `download_with` in `native.rs`), `crates/engine/src/cmd/hr_genfill_cmds.rs`
+  (`image.generativeFill`, `image.generativeVariant`, `image.generativeSetup`; `// fork:` lines in
+  `cmd.rs`, engine `Cargo.toml`), `crates/ui-egui/src/hr_genfill_ui.rs` (+ `// fork:` lines in
+  `lib.rs`, `tools/hr_context_bar.rs` `lead`, `panels/properties.rs`, `state/tool_options.rs`,
+  ui-egui `Cargo.toml`).
+- On sync: upstream has no Generative Fill. If upstream adds one, compare and ask Magnus which to
+  keep. If upstream changes Layer `xmp` handling, keep `hrgen:data` round-tripping.
+- Unverified (cloud can't run it): sd-cli flags for FLUX 3 Klein with `-i`/`--mask` (falls back
+  to a reference-only edit if sd-cli exits with an error), output naming with `-b`, release asset names.
+
 ### AI Remove tool with LaMa (since 2026-12-06)
 - What: the Remove tool fills with LaMa (big-lama, Apache-2.0, ONNX export `Carve/LaMa-ONNX`
   `lama_fp32.onnx`, ~200 MB, downloaded at start-up next to SAM/BiRefNet) when the model is

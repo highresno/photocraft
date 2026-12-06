@@ -41,12 +41,12 @@ enum Status {
     Failed(String),
 }
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The models folder: `PHOTOCRAFT_MODELS_DIR`, else the per-user app data folder.
-fn models_dir() -> Option<PathBuf> {
+pub(crate) fn models_dir() -> Option<PathBuf> {
     if let Some(d) = std::env::var_os("PHOTOCRAFT_MODELS_DIR").filter(|d| !d.is_empty()) {
         return Some(PathBuf::from(d));
     }
@@ -136,17 +136,31 @@ pub fn ready(slot: usize) -> Result<PathBuf, Error> {
 // Downloads
 
 fn download(url: &str, dest: &Path) -> Result<(), String> {
+    download_with(url, dest, MAX_DOWNLOAD, &|_, _| true)
+}
+
+/// Downloads `url` to `dest` (through a `.part` file), at most `limit` bytes. `progress(done,
+/// total)` is called as it goes (`total` 0 when the server doesn't say); returning false stops.
+pub(crate) fn download_with(url: &str, dest: &Path, limit: u64, progress: &dyn Fn(u64, u64) -> bool) -> Result<(), String> {
     let part = dest.with_extension("part");
     let resp = ureq::get(url).header("User-Agent", "Photocraft-dev").call().map_err(|e| format!("{url}: {e}"))?;
-    let mut reader = resp.into_body().into_with_config().limit(MAX_DOWNLOAD).reader();
+    let total = resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+    let mut reader = resp.into_body().into_with_config().limit(limit).reader();
     let mut file = std::fs::File::create(&part).map_err(|e| e.to_string())?;
     let mut buf = vec![0u8; 1 << 20];
+    let mut done = 0u64;
     loop {
         let n = reader.read(&mut buf).map_err(|e| e.to_string())?;
         if n == 0 {
             break;
         }
         file.write_all(buf.get(..n).unwrap_or_default()).map_err(|e| e.to_string())?;
+        done = done.saturating_add(n as u64);
+        if !progress(done, total) {
+            drop(file);
+            let _ = std::fs::remove_file(&part);
+            return Err("download stopped".into());
+        }
     }
     file.sync_all().map_err(|e| e.to_string())?;
     drop(file);
