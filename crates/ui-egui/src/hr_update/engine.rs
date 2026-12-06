@@ -165,18 +165,20 @@ pub fn hide_window(c: &mut Command) {
     let _ = c;
 }
 
-/// The Start menu and desktop shortcut name ("Photo"), set by `scripts/fork/setup.ps1`.
-pub const SHORTCUT: &str = "Photo";
+/// The Start menu and desktop shortcut name ("Imagine"), set by `scripts/fork/setup.ps1`.
+pub const SHORTCUT: &str = "Imagine";
 
-/// Shortcut names used before the rename to "Photo", replaced once by [`rename_shortcuts`].
-const OLD_SHORTCUTS: [&str; 1] = ["PhotoCraft (Magnus)"];
+/// Shortcut names used before the rename to "Imagine" ("Photo" until 2026-12-06), replaced
+/// once by [`rename_shortcuts`].
+const OLD_SHORTCUTS: [&str; 2] = ["PhotoCraft (Magnus)", "Photo"];
 
 /// Replace the old Start menu and desktop shortcuts with one named [`SHORTCUT`] (same target,
 /// icon and folder), once: a marker file in the update home records that it ran. Pinned
 /// taskbar shortcuts are left alone, since renaming one breaks the pin. Windows only; errors
 /// are logged and retried at the next start.
 pub fn rename_shortcuts(home: &Path) {
-    let marker = home.join("shortcut-renamed");
+    // A new marker name per rename, so a PC that already ran the "Photo" rename runs it again.
+    let marker = home.join("shortcut-renamed-imagine");
     if !cfg!(windows) || marker.exists() {
         return;
     }

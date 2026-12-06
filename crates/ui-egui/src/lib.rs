@@ -11,7 +11,7 @@
 
 /// fork: the name Magnus sees (window title, Home, About). Crates, binaries and ids keep
 /// `photocraft` so upstream syncs stay clean; see UPSTREAM.md "App name".
-pub const APP_NAME: &str = "Photo";
+pub const APP_NAME: &str = "Imagine";
 
 /// PhotoCraft as craft-update knows it, with its 128 px icon and accent colour: the update
 /// prompt shows both, and an AppImage's menu entry gets the icon.

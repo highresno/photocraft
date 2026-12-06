@@ -4,7 +4,7 @@
 #
 # Puts everything in %LOCALAPPDATA%\PhotoCraftHR (no admin): a checkout of the repository, the build
 # cache, the installed build and the launcher. Builds once (about 10 minutes the first time), then
-# adds "Photo" to the Start menu and the desktop. Safe to run again: it rebuilds and
+# adds "Imagine" to the Start menu and the desktop. Safe to run again: it rebuilds and
 # refreshes the launcher, and keeps your channel and settings.
 # Needs git and Rust (cargo). Works in Windows PowerShell 5.1.
 
@@ -75,16 +75,18 @@ Write-Host '==> Adding shortcuts'
 $shell = New-Object -ComObject WScript.Shell
 $places = @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))
 foreach ($dir in $places) {
-  # The shortcut was called "PhotoCraft (Magnus)" before the app was renamed to Photo.
-  $old = Join-Path $dir 'PhotoCraft (Magnus).lnk'
-  if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old }
-  $lnk = $shell.CreateShortcut((Join-Path $dir 'Photo.lnk'))
+  # The shortcut was called "PhotoCraft (Magnus)", then "Photo", before the app was renamed to Imagine.
+  foreach ($oldName in @('PhotoCraft (Magnus).lnk', 'Photo.lnk')) {
+    $old = Join-Path $dir $oldName
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old }
+  }
+  $lnk = $shell.CreateShortcut((Join-Path $dir 'Imagine.lnk'))
   $lnk.TargetPath = Join-Path $HrHome 'photocraft-hr.exe'
   $lnk.WorkingDirectory = $HrHome
   $lnk.IconLocation = (Join-Path $Current 'photocraft.exe') + ',0'
-  $lnk.Description = 'Photo, with its own update channels'
+  $lnk.Description = 'Imagine, with its own update channels'
   $lnk.Save()
 }
 
 Write-Host ''
-Write-Host "Ferdig. Start 'Photo' fra startmenyen eller skrivebordet." -ForegroundColor Green
+Write-Host "Ferdig. Start 'Imagine' fra startmenyen eller skrivebordet." -ForegroundColor Green

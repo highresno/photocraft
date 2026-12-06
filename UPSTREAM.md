@@ -1163,26 +1163,29 @@ the same commit. Format:
 - Files: as listed. Upstream has a `CLAUDE.md` that only says `@AGENTS.md`.
 - On sync: keep ours (it includes both FORK.md and AGENTS.md). Never edit upstream's `AGENTS.md`.
 
-### App name "Photo" (since 2026-12-04)
-- What: the app calls itself "Photo" where Magnus sees it: window and taskbar title, the title
+### App name "Imagine" (since 2026-12-06; "Photo" 2026-12-04 to 2026-12-06)
+- What: the app calls itself "Imagine" where Magnus sees it: window and taskbar title, the title
   bar, Home screen header, About window, the exe's Windows name (ProductName, FileDescription), and
-  the Start menu and desktop shortcut "Photo" (the update system replaces the old "PhotoCraft
-  (Magnus)" shortcuts once, at the first start after the update). Other messages that mention
-  PhotoCraft in passing are unchanged.
-- Why: Magnus wants a short name; "Photo" is enough for his own app.
+  the Start menu and desktop shortcut "Imagine" (the update system replaces the old "Photo" and
+  "PhotoCraft (Magnus)" shortcuts once, at the first start after the update; the marker file is
+  `shortcut-renamed-imagine` in the update home). Pinned taskbar shortcuts keep their old label.
+  Every UI string that said "PhotoCraft" follows `APP_NAME` (see No PhotoCraft branding).
+- Why: Magnus renamed his app: first "Photo" (2026-12-04), then "Imagine" (2026-12-06).
 - Files: `APP_NAME` in `crates/ui-egui/src/lib.rs`, `// fork: app name` lines in
   `panels/title_bar.rs`, `canvas/start_screen.rs`, `dialogs.rs`, `apps/photocraft/src/main.rs`,
-  `apps/photocraft/build.rs`; tests in `crates/ui-egui/src/panels.rs`; `rename_shortcuts` in
-  `hr_update/engine.rs` (called from `hr_update/mod.rs`); shortcut name in `scripts/fork/setup.ps1`.
-  Crate, binary and folder names, the eframe app id and `%APPDATA%\Photocraft` stay "photocraft"
-  so syncs and settings keep working.
+  `apps/photocraft/build.rs`; tests in `crates/ui-egui/src/panels.rs`; `rename_shortcuts` and
+  `OLD_SHORTCUTS` in `hr_update/engine.rs` (called from `hr_update/mod.rs`); shortcut name in
+  `scripts/fork/setup.ps1`. Crate, binary and folder names, the eframe app id,
+  `%APPDATA%\Photocraft`, `%LOCALAPPDATA%\PhotoCraftHR` and the repository stay "photocraft"
+  so syncs, settings, layouts and the updater keep working. The docs and notes still say "Photo"
+  in many places; that means this app.
 - On sync: keep `crate::APP_NAME` where upstream writes "PhotoCraft" in those places. If upstream
   adds a new spot that shows the app name prominently (a window title, splash, About), use
   `APP_NAME` there too and ask Magnus only if unsure.
 
 ### No PhotoCraft branding (since 2026-12-06)
 - What: no text in the app says "PhotoCraft" any more: every UI string (menus such as About,
-  dialog titles, messages, the status bar, notices, Save/Open file type) shows "Photo" instead.
+  dialog titles, messages, the status bar, notices, Save/Open file type) shows `APP_NAME` ("Imagine") instead.
   The Help menu no longer links to the original's website, Discord, GitHub or issue tracker, and
   the About window has no upstream blurb or links.
 - Why: Magnus asked to remove all PhotoCraft branding (2026-12-06).

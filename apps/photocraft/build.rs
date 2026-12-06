@@ -21,8 +21,8 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/app-icon/photocraft.ico")
-        .set("ProductName", "Photo") // fork: app name
-        .set("FileDescription", "Photo") // fork: app name (Windows shows this in Task Manager and Open With)
+        .set("ProductName", "Imagine") // fork: app name
+        .set("FileDescription", "Imagine") // fork: app name (Windows shows this in Task Manager and Open With)
         .set("CompanyName", "Learning Machines LLC")
         .set("LegalCopyright", "Copyright (c) the PhotoCraft authors. MIT OR Apache-2.0.")
         .set("OriginalFilename", "photocraft.exe")
