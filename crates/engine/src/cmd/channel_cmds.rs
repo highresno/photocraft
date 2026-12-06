@@ -161,7 +161,7 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             load_selection
         ),
-        spec!("select.editInQuickMaskMode", "Edit in Quick Mask Mode", ["Select"], Some("Q"), r##"{"on":bool?=toggle}"##, has_doc, quick_mask),
+        spec!("select.editInQuickMaskMode", "Edit in Quick Mask Mode", ["Select"], None, r##"{"on":bool?=toggle}"##, has_doc, quick_mask), // fork: Q is the tool wheel (UPSTREAM.md › Tool wheel)
         spec!(
             "image.applyImage",
             "Apply Image…",

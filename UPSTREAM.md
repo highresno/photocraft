@@ -63,6 +63,25 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Tool wheel (since 2026-12-06)
+- What: holding Q opens a pie of the toolbar's tools (Pixel or Vector, as the switch says) around
+  the pointer; move toward a tool and let go of Q to pick it, a group opens its tools as an outer
+  arc. A quick tap of Q leaves it open until a click. The hub is a colour wheel (hue/saturation)
+  in a dark-to-light ring, with small foreground/background chips and a swap button. Preferences
+  › Tools: Show Toolbar (off by default, so the classic toolbar is hidden) and Tool Wheel (on).
+  The key is Edit › Keyboard Shortcuts › Tool Wheel (hold). Window › Tools turns Show Toolbar on.
+  Quick Mask lost its Q key (Select › Edit in Quick Mask Mode, no default key).
+- Why: Magnus picked version B of the pie toolbar prototype
+  (https://claude.ai/artifact/UJiVBE6LXCy4sk5ianwmwu) as the new standard way to pick tools.
+- Files: `crates/ui-egui/src/tools/hr_tool_wheel.rs`; `// fork:` lines in `tools.rs`,
+  `app/frame.rs` (toolbar shown only with Show Toolbar; wheel drawn after the palette),
+  `menus/invoke.rs`, `menus/state.rs`; engine `prefs.rs` (`tools.showToolbar`, `tools.toolWheel`),
+  `shell_commands.rs` (`tools.hrToolWheel`, Q), `cmd/channel_cmds.rs` + `menu_catalog.rs`
+  (Quick Mask key removed).
+- On sync: keep Quick Mask without Q if upstream touches it; upstream tests that expect Q for
+  Quick Mask or a visible toolbar need our defaults. If upstream changes the toolbar sections,
+  the wheel follows them (it reads `hr_vector_toolbar::visible`).
+
 ### Camera Raw fixes from upstream community pull requests (since 2026-12-06)
 - What: Camera Raw and raw-decoding fixes from unmerged community pull requests on
   storytold/photocraft, ported as-is, one commit each (list below).

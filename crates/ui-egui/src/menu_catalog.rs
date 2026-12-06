@@ -575,7 +575,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Select"], "---", None, "---"),
     (&["Select"], "Transform Selection", None, "select.transformSelection"),
     (&["Select"], "---", None, "---"),
-    (&["Select"], "Edit in Quick Mask Mode", Some("Q"), "select.editInQuickMaskMode"),
+    (&["Select"], "Edit in Quick Mask Mode", None, "select.editInQuickMaskMode"), // fork: Q is the tool wheel (UPSTREAM.md › Tool wheel)
     (&["Select"], "---", None, "---"),
     (&["Select"], "Load Selection…", None, "select.loadSelection"),
     (&["Select"], "Save Selection…", None, "select.saveSelection"),

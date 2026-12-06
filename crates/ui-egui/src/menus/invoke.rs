@@ -438,6 +438,11 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
             app.ui.palette_open = !app.ui.palette_open;
             Ok(Value::Null)
         }
+        // fork: UPSTREAM.md › Tool wheel
+        crate::tools::hr_tool_wheel::COMMAND => {
+            crate::tools::hr_tool_wheel::invoke(app, ctx);
+            Ok(Value::Null)
+        }
         "help.about" => Ok(json!({"dialog": app.ui.open_dialog(DialogKind::About, Default::default())})),
         "help.systemInfo" => {
             let mut fields = serde_json::Map::new();
@@ -902,6 +907,12 @@ fn toggle_panel(app: &mut PhotocraftApp, id: &str) -> Result<Value, String> {
     // A shown but collapsed dock group is expanded rather than hidden (#129).
     if let Some(group) = crate::dock::Group::from_key(key).filter(|group| group.shown(&app.ui.panels) && app.ui.dock.is_collapsed(*group)) {
         crate::dock::reveal(app, group);
+        return Ok(Value::Null);
+    }
+    // fork: with Preferences › Tools › Show Toolbar off, Window › Tools turns it on (UPSTREAM.md › Tool wheel).
+    if key == "toolbar" && !app.session.prefs().tools.show_toolbar {
+        app.run("prefs.set", json!({"values": {"tools.showToolbar": true}}))?;
+        app.ui.panels.toolbar = true;
         return Ok(Value::Null);
     }
     let panels = &mut app.ui.panels;
