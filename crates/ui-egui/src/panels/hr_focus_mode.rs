@@ -243,7 +243,7 @@ fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, c
     let opacity = app.session.prefs().interface.focus_window_opacity;
     let opacity = if opacity.is_finite() { (opacity / 100.0).clamp(0.4, 1.0) } else { 1.0 };
     let frame = egui::Frame::window(&ctx.global_style())
-        .fill(tk.card.gamma_multiply(opacity))
+        .fill(Color32::from_rgb(tk.card.r(), tk.card.g(), tk.card.b()).gamma_multiply(opacity))
         .shadow(egui::Shadow::NONE)
         .stroke(egui::Stroke::new(1.0, tk.card_border))
         .corner_radius(egui::CornerRadius::same(tk.radius_lg as u8))
@@ -261,10 +261,14 @@ fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, c
         );
         let mut open = true;
         let mut close = false;
+        let mut moved = egui::Vec2::ZERO;
         let mut content = start.size();
         let shown = egui::Window::new(tl!(name))
             .id(egui::Id::unique(("hr-focus-window", ws.as_str(), win.id.as_str())))
-            .default_pos(start.min)
+            // Only the header moves it (below): a drag in the body or in a popup opened from it
+            // must never move the window.
+            .current_pos(start.min)
+            .movable(false)
             .default_size(start.size())
             .min_size(vec2(180.0, 120.0))
             .resizable(true)
@@ -283,6 +287,14 @@ fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, c
                 ui.set_clip_rect(rect.intersect(ui.clip_rect()));
                 // A slim header: small title, small close button; the empty part drags the window.
                 let head = Rect::from_min_size(rect.min, vec2(rect.width(), HEADER));
+                let grip = Rect::from_min_max(head.min, pos2(head.right() - 22.0, head.bottom()));
+                let drag = ui.interact(grip, ui.scope_id().with("hr-focus-grip"), egui::Sense::drag());
+                if drag.dragged() {
+                    moved = drag.drag_delta();
+                }
+                if drag.hovered() || drag.dragged() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                }
                 ui.painter().text(head.left_center(), egui::Align2::LEFT_CENTER, tl!(name), egui::FontId::proportional(11.5), tk.text_dim);
                 let x = Rect::from_center_size(pos2(head.right() - 9.0, head.center().y), vec2(18.0, 18.0));
                 if crate::icons::button(&mut ui.new_child(UiBuilder::new().max_rect(x)), "x", 18.0, false, tl!("Close")).clicked() {
@@ -296,7 +308,7 @@ fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, c
         if !open || close {
             closed.push(win.id.clone());
         } else if let Some(shown) = shown {
-            let at = shown.response.rect.min;
+            let at = shown.response.rect.min + moved;
             let now = [at.x, at.y, content.x, content.y];
             if now.iter().all(|v| v.is_finite()) && win.rect.is_none_or(|old| old.iter().zip(now).any(|(a, b)| (a - b).abs() > 0.5)) {
                 updates.push((win.id.clone(), now));
