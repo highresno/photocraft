@@ -228,6 +228,8 @@ pub struct LiquifyDialog {
     pub layer: LayerId,
     layer_name: String,
     canvas: Rect,
+    /// fork: the part the preview shows, the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
+    hr_view: Rect,
     cell: f64,
     pub field: LiquifyField,
     pub strokes: Vec<LiquifyStroke>,
@@ -761,6 +763,7 @@ fn open_on(
         layer,
         layer_name: name,
         canvas,
+        hr_view: photocraft_engine::artboard_cmds::hr_model::preview_bounds(&st.doc, layer),
         cell,
         field: LiquifyField::from_strokes(canvas, cell, &strokes),
         strokes,
@@ -1367,10 +1370,12 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         // Preview.
         let area = ERect::from_min_max(pos2(left.right(), body.top()), pos2(right.left(), body.bottom()));
         painter.rect_filled(area, 0.0, t.canvas);
-        let (cw, ch) = (d.canvas.width() as f32, d.canvas.height() as f32);
+        // fork: fit and show the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
+        let shown = if d.hr_view.is_empty() { d.canvas } else { d.hr_view };
+        let (cw, ch) = (shown.width() as f32, shown.height() as f32);
         if d.zoom <= 0.0 {
             d.zoom = ((area.width() - 40.0) / cw).min((area.height() - 40.0) / ch).clamp(ZOOM_MIN, 4.0);
-            d.center = [f64::from(d.canvas.x0) + f64::from(cw) / 2.0, f64::from(d.canvas.y0) + f64::from(ch) / 2.0];
+            d.center = [f64::from(shown.x0) + f64::from(cw) / 2.0, f64::from(shown.y0) + f64::from(ch) / 2.0];
         }
         let resp = ui.interact(area, egui::Id::unique("liquify-preview"), Sense::click_and_drag());
         // The wheel zooms about the pointer, ×1.1 a notch, and so does a trackpad pinch (unless
@@ -1383,7 +1388,12 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             to_screen(d, area, [f64::from(d.canvas.x0), f64::from(d.canvas.y0)]),
             to_screen(d, area, [f64::from(d.canvas.x1), f64::from(d.canvas.y1)]),
         );
-        let clip = painter.with_clip_rect(area);
+        // fork: only the artboard shows.
+        let board = ERect::from_min_max(
+            to_screen(d, area, [f64::from(shown.x0), f64::from(shown.y0)]),
+            to_screen(d, area, [f64::from(shown.x1), f64::from(shown.y1)]),
+        );
+        let clip = painter.with_clip_rect(area.intersect(board));
         widgets::checker(&clip, img.intersect(area), 8.0);
         let uv = ERect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         let backdrop = d.backdrop.as_ref().filter(|_| d.opts.show_backdrop).map(|(_, t)| t.id());

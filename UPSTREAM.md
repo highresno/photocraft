@@ -2027,7 +2027,9 @@ the same commit. Format:
   (`artboard_ui::pasteboard_quads`, no light seam) and the canvas Line border and drop shadow are
   off (`canvas.rs`).
   RAW Develop previews the layer's artboard, not the hidden canvas (`hr_model::preview_bounds`,
-  `dialogs/camera_raw_ui/convert.rs`).
+  `dialogs/camera_raw_ui/convert.rs`); Liquify and Filter Gallery fit and show only that artboard
+  (`hr_view` in `liquify_ui.rs`, `gallery_ui.rs`; their maths still run on the canvas, as OK does).
+  Vanishing Point works on the main canvas, so it needs nothing.
 - Why: Magnus (2026-12-06) finds canvas vs artboard confusing and wants Illustrator's model.
 - How: an artboard is still upstream's top-level artboard group inside (so PSD, Artboards to
   Files and every artboard command keep working); the Layers panel already hides it (Artboards

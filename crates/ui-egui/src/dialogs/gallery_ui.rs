@@ -71,6 +71,8 @@ pub struct GalleryDialog {
     pub layer: LayerId,
     layer_name: String,
     canvas: Rect,
+    /// fork: the part the preview shows, the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
+    hr_view: Rect,
     src: Surface,
     target: Value,
     /// Apply order: index 0 runs first (shown at the bottom of the list).
@@ -373,6 +375,7 @@ fn open_on(
         layer,
         layer_name,
         canvas,
+        hr_view: photocraft_engine::artboard_cmds::hr_model::preview_bounds(&st.doc, layer),
         src,
         target,
         effects,
@@ -508,16 +511,19 @@ pub fn keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
 /// The preview's zoom (screen px per document px), the visible document rect and the factor the
 /// texture is reduced by. Fit in View also recentres the view.
 fn view(d: &mut GalleryDialog, area: ERect) -> (f32, Rect, u32) {
-    let (cw, ch) = (d.canvas.width().max(1) as f32, d.canvas.height().max(1) as f32);
+    // fork: fit and show the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
+    let shown = if d.hr_view.is_empty() { d.canvas } else { d.hr_view };
+    let (cw, ch) = (shown.width().max(1) as f32, shown.height().max(1) as f32);
     let zoom = if d.zoom > 0.0 { d.zoom } else { ((area.width() - 24.0) / cw).min((area.height() - 24.0) / ch).clamp(0.005, 1.0) };
     if d.zoom <= 0.0 {
         d.fit = zoom;
-        d.center = [d.canvas.x0 as f32 + cw / 2.0, d.canvas.y0 as f32 + ch / 2.0];
+        d.center = [shown.x0 as f32 + cw / 2.0, shown.y0 as f32 + ch / 2.0];
     }
     let (hw, hh) = (area.width() / zoom / 2.0, area.height() / zoom / 2.0);
     let vis =
         Rect::new((d.center[0] - hw).floor() as i32, (d.center[1] - hh).floor() as i32, (d.center[0] + hw).ceil() as i32, (d.center[1] + hh).ceil() as i32)
-            .intersect(&d.canvas);
+            .intersect(&d.canvas)
+            .intersect(&shown);
     // At least one texture pixel per screen pixel; the GPU's linear filter does the rest.
     let k = (1.0 / zoom + 1e-3).floor().clamp(1.0, 4096.0) as u32;
     (zoom, vis, k)
