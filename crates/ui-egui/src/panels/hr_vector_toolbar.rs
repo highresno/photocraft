@@ -75,6 +75,15 @@ pub(crate) fn visible_slot(app: &PhotocraftApp, tool: Tool) -> Option<Vec<Tool>>
     visible(app).into_iter().flatten().map(|(_, slot)| slot).find(|slot| slot.contains(&tool))
 }
 
+/// The Pixel toolbar slot holding `tool`, without the tools hidden there (fallback: the whole
+/// slot), whichever toolbar is showing. For cycling tools the Vector toolbar leaves out.
+pub(crate) fn pixel_slot(app: &PhotocraftApp, tool: Tool) -> Option<Vec<Tool>> {
+    let shown = super::toolbar::visible_sections_in(super::toolbar::TOOL_SECTIONS, &app.session.prefs().toolbar.hidden);
+    shown.into_iter().flatten().map(|(_, slot)| slot).find(|slot| slot.contains(&tool)).or_else(|| {
+        super::toolbar::TOOL_SECTIONS.iter().flat_map(|s| s.iter()).find(|slot| slot.contains(&tool)).map(|slot| slot.to_vec())
+    })
+}
+
 fn first_tool(sections: &[&[&[Tool]]]) -> Tool {
     sections.iter().flat_map(|s| s.iter()).flat_map(|slot| slot.iter()).copied().next().unwrap_or(Tool::Move)
 }

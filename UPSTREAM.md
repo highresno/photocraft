@@ -1343,6 +1343,9 @@ the same commit. Format:
 - On sync: if upstream adds mouse-button shortcuts of its own, drop our binding code and keep
   `Mouse4` = Next Tool in Group. If it changes `TOOL_SECTIONS` or the Shift-cycle code, re-check
   the cycle order and the badge call.
+- 2026-12-06: in Vector mode, a tool the Vector toolbar doesn't show (a marquee picked with M)
+  still cycles through its Pixel toolbar slot (`hr_vector_toolbar::pixel_slot`), so the same
+  button works in both modes (Magnus: no mode-specific shortcuts).
 
 ### Keep quality when transforming (since 2026-12-05)
 - What: Preferences > General > Keep Quality When Transforming (off by default since 2026-12-06,

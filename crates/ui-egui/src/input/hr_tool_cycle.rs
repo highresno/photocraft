@@ -113,9 +113,11 @@ pub fn dispatch_buttons(app: &mut PhotocraftApp, ctx: &egui::Context) -> bool {
     ran
 }
 
-/// The visible tools of the toolbar slot holding `tool`, in flyout order.
+/// The visible tools of the toolbar slot holding `tool`, in flyout order. A tool the current
+/// toolbar doesn't show (a marquee picked with M in Vector mode) cycles through its Pixel toolbar
+/// slot, so the same shortcut works in both modes.
 fn slot_of(app: &PhotocraftApp, tool: Tool) -> Option<Vec<Tool>> {
-    crate::panels::hr_vector_toolbar::visible_slot(app, tool)
+    crate::panels::hr_vector_toolbar::visible_slot(app, tool).or_else(|| crate::panels::hr_vector_toolbar::pixel_slot(app, tool))
 }
 
 /// The tool after (or before) `from` in its toolbar slot, wrapping; `from` itself when the slot
@@ -214,6 +216,14 @@ mod tests {
         let mut app = app();
         app.session.edit_prefs(|p| p.toolbar.hidden = vec!["PolygonLasso".into()]);
         assert_eq!(step_tool(&app, Tool::Lasso, true), Some(Tool::MagneticLasso));
+    }
+
+    #[test]
+    fn vector_mode_still_cycles_a_tool_its_toolbar_hides() {
+        let mut app = app();
+        crate::panels::hr_vector_toolbar::set_mode(&mut app, true);
+        assert!(!crate::panels::hr_vector_toolbar::in_vector_set(Tool::RectMarquee));
+        assert_eq!(step_tool(&app, Tool::RectMarquee, true), Some(Tool::EllipseMarquee));
     }
 
     #[test]
