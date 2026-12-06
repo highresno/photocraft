@@ -2198,8 +2198,10 @@ the same commit. Format:
   apart, Alt straight), Vector Eraser (round brush that erases area from shapes and parts of
   stroked paths), Rotate, Reflect, Scale and Shear (click sets the reference point, drag
   transforms with outline preview, Shift snaps/uniform, Alt copies; options bar has exact values
-  with Apply / Copy). In Vector mode Illustrator's letters pick tools: V A P N C Shift+C R O S M L
-  \ + - T Shift+E Shift+O; every other key keeps its Photoshop meaning, Pixel mode is unchanged.
+  with Apply / Copy). In Vector mode only Illustrator letters that don't clash with
+  Photoshop pick tools: V A P T (same kind of tool) and N \ + - (free in Photoshop). Since
+  2026-12-06 evening R O S M L C and Shift+C/E/O keep their Photoshop meaning in both modes
+  (Magnus: different keys per mode is confusing).
 - Why: Magnus's improvement phase 4: vector tools must work like Illustrator (15 years of muscle
   memory).
 - Files: engine `crates/engine/src/cmd/hr_vector_tools_cmds.rs` (+ `hr_vector_tools_tests.rs`;

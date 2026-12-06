@@ -1,28 +1,19 @@
 //! fork: Illustrator's tool keys in Vector mode (UPSTREAM.md › Illustrator-style vector tools).
-//! With the toolbar switched to Vector, these letters pick the tools Illustrator puts on them, so
-//! years of muscle memory carry over; every other key keeps its Photoshop meaning, and Pixel mode
-//! is unchanged. A tool whose key was changed in Edit › Keyboard Shortcuts keeps the user's key.
+//! Only keys that mean the same kind of tool in Photoshop (V, A, P, T) or that Photoshop leaves
+//! free (N, \, +, -): a key never does one thing in Pixel mode and another in Vector mode
+//! (Magnus 2026-12-06). Every other key keeps its Photoshop meaning. A tool whose key was changed in Edit › Keyboard Shortcuts keeps the user's key.
 
 use egui::{Key, Modifiers};
 
 use crate::PhotocraftApp;
 use crate::state::Tool;
 
-/// (modifiers, key, tool). ⇧ variants come first: a plain key also matches with ⇧ held.
+/// (modifiers, key, tool).
 const KEYS: &[(Modifiers, Key, Tool)] = &[
-    (Modifiers::SHIFT, Key::C, Tool::ConvertPoint),
-    (Modifiers::SHIFT, Key::E, Tool::VectorEraser),
-    (Modifiers::SHIFT, Key::O, Tool::Artboard),
     (Modifiers::NONE, Key::V, Tool::Move),
     (Modifiers::NONE, Key::A, Tool::DirectSelection),
     (Modifiers::NONE, Key::P, Tool::Pen),
     (Modifiers::NONE, Key::N, Tool::VectorPencil),
-    (Modifiers::NONE, Key::C, Tool::Scissors),
-    (Modifiers::NONE, Key::R, Tool::Rotate),
-    (Modifiers::NONE, Key::O, Tool::Reflect),
-    (Modifiers::NONE, Key::S, Tool::Scale),
-    (Modifiers::NONE, Key::M, Tool::Rectangle),
-    (Modifiers::NONE, Key::L, Tool::EllipseShape),
     (Modifiers::NONE, Key::Backslash, Tool::Line),
     (Modifiers::NONE, Key::Plus, Tool::AddAnchorPoint),
     (Modifiers::NONE, Key::Equals, Tool::AddAnchorPoint),
