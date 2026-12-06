@@ -111,6 +111,7 @@ pub mod hr_genfill_cmds; // fork: Generative Fill
 pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
 pub mod hr_pathfinder_cmds;
 pub mod hr_vector_tools_cmds; // fork: Illustrator-style vector tools
+pub mod hr_vector_fx; // fork: live Symmetry and Offset Path
 pub mod hr_shape_builder_cmds; // fork: Shape Builder
 pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
 pub mod hr_vector_paint_cmds; // fork: Pixel tools on vectors
@@ -1432,6 +1433,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::fx_layer_cmds::specs()); // fork: effect layers
     v.extend(crate::cmd::hr_pathfinder_cmds::specs()); // fork: Pathfinder
     v.extend(crate::cmd::hr_vector_tools_cmds::specs()); // fork: Illustrator-style vector tools
+    v.extend(crate::cmd::hr_vector_fx::specs()); // fork: live Symmetry and Offset Path
     v.extend(crate::cmd::layer_multi_cmds::hr_align::specs()); // fork: Align panel like Vector's
     v.extend(crate::cmd::hr_shape_builder_cmds::specs()); // fork: Shape Builder
     v.extend(crate::cmd::hr_trace_cmds::specs()); // fork: Image Trace, Simplify, Smooth

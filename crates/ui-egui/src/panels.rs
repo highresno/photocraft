@@ -40,6 +40,7 @@ pub(crate) mod hr_layout_switcher; // fork: UPSTREAM.md › Title bar: layout me
 pub(crate) mod hr_stroke_panel; // fork: UPSTREAM.md › Stroke panel
 pub(crate) mod hr_trace_panel; // fork: UPSTREAM.md › Image Trace panel
 pub(crate) mod hr_vector_panels; // fork: UPSTREAM.md › Merge Shapes panel
+pub(crate) mod hr_vector_fx_ui; // fork: UPSTREAM.md › Live Symmetry and Offset Path
 pub(crate) mod hr_vector_toolbar; // fork: UPSTREAM.md › Pixel / Vector toolbar switch
 pub(crate) mod info;
 mod layer_drag;

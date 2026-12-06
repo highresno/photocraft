@@ -280,6 +280,7 @@ impl Session {
         if let Some(id) = filter_mask_layer {
             smart_cmds::refresh_after_filter_mask_edit(&mut doc, id)?;
         }
+        crate::cmd::hr_vector_fx::refresh(&mut doc); // fork: live Symmetry and Offset Path
         // fork: effect layers follow the layers below them (fx_layer_cmds).
         crate::fx_layer_cmds::refresh_all(&mut doc);
         crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork: one vector layer type

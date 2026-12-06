@@ -516,6 +516,10 @@ fn fork_tool_event(app: &mut PhotocraftApp, tool: Tool, ev: ToolEvent, mods: egu
         }
         return true;
     }
+    // The Symmetry axis handles (UPSTREAM.md › Live Symmetry and Offset Path).
+    if crate::panels::hr_vector_fx_ui::pointer(app, ev, mods) {
+        return true;
+    }
     match tool {
         // UPSTREAM.md › Shape Builder tool.
         Tool::ShapeBuilder => crate::hr_shape_builder::pointer(app, ev, mods),

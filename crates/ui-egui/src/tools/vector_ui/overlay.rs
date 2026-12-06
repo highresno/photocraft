@@ -143,6 +143,7 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
     crate::hr_scissors::draw(app, painter, &to_scr, accent); // fork: UPSTREAM.md › Scissors tool
     crate::hr_vector_tools::draw(app, painter, &to_scr, accent); // fork: UPSTREAM.md › Illustrator-style vector tools
     crate::tools::hr_move_select::isolation::draw(painter, &to_scr, doc, accent); // fork: UPSTREAM.md › Select behind and isolation mode
+    crate::panels::hr_vector_fx_ui::draw(app, painter, &to_scr, accent); // fork: UPSTREAM.md › Live Symmetry and Offset Path
     let draw_path = |p: &Path, anchors: bool| {
         draw_outline(painter, p, &to_scr, accent);
         if anchors {

@@ -2146,6 +2146,31 @@ the same commit. Format:
   `tools/remove_type_layer_tests.rs` that expect the prompt for these tools on Smart Object, type
   and fill layers now see a new layer instead; adapt them if upstream changes the prompt.
 
+### Live Symmetry and Offset Path (since 2026-12-06)
+- What: a Vector layer can carry live vector effects, set in Properties › Vector Effects (for the
+  Vector layer or any shape in it). Symmetry: Vertical, Horizontal, Both, or Radial with 2–32
+  copies and optional mirroring; centre and angle; Weld (each shape and its mirror images become
+  one shape) and Clip (cut at the axis first). On the canvas, with Move / Direct Selection /
+  Path Selection, the axis shows with a centre handle (drag; snaps to the canvas middle) and a
+  turn handle (drag; Shift 15° steps); a Pen path being drawn shows mirrored. Offset Path:
+  Outside / Inside, distance, round / miter / bevel joins, miter limit; runs before Symmetry.
+  Each effect has an on/off checkbox and Remove; Expand turns the result into plain shapes.
+- How: settings in the Vector layer's XMP (`hrphoto:vectorFx`). After every edit and when a
+  document opens, `hr_vector_fx::refresh` writes the result as real shape layers right above each
+  drawn shape (marked `hrphoto:fxOf`), and draws the drawn shape at Fill 0.0001 % (`HIDDEN`) so
+  only the result shows; a click on a result picks the drawn shape. So PSD, SVG and `.pcraft`
+  export real vectors. Skipped while nothing changed (`hrphoto:fxKey`). Open (stroke-only) paths
+  are mirrored but not offset, welded or clipped. No per-effect mask (the Effects list's masks
+  are for pixel effects).
+- Why: Magnus approved the Symmetry spec and asked for Offset Path in/out (phase 4).
+- Files: engine `crates/engine/src/cmd/hr_vector_fx.rs` (+ `hr_vector_fx_tests.rs`), registered
+  in `cmd.rs`; `// fork:` lines in `session/execute.rs` (`edit_with`), `session/documents.rs`
+  (`add_document`), `pick_cmds.rs` (`top_group`); `hr_vector_tools_cmds.rs` (`path_data`,
+  `to_photo_like` pub(super)). UI `crates/ui-egui/src/panels/hr_vector_fx_ui.rs`; `// fork:`
+  lines in `panels.rs`, `panels/layer_props_ui.rs`, `tools/vector_ui/overlay.rs`,
+  `canvas/tool_input.rs` (`fork_tool_event`).
+- On sync: nothing upstream knows about it; generated shapes are ordinary shape layers.
+
 ### Select behind and isolation mode (since 2026-12-06)
 - What: with the Move tool, Ctrl-click (Cmd on macOS) selects the next object below the selected
   one at that point, cycling, as Illustrator does. A double-click on a group isolates it: picks
