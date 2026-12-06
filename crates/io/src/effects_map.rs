@@ -594,7 +594,9 @@ pub fn effects_descriptor(master: bool, items: &[Effect]) -> Descriptor {
             // all in its own list (UPSTREAM.md › Live Effects).
             _ => {
                 let first = of_kind.first().cloned().unwrap_or_default();
-                d = d.with(single, Value::Descriptor(first)).with(&format!("{PHOTO_MULTI}{single}"), Value::List(of_kind.into_iter().map(Value::Descriptor).collect()));
+                d = d
+                    .with(single, Value::Descriptor(first))
+                    .with(&format!("{PHOTO_MULTI}{single}"), Value::List(of_kind.into_iter().map(Value::Descriptor).collect()));
             }
         }
     }

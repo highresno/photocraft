@@ -540,7 +540,9 @@ mod pattern_failure_tests {
 /// so Photoshop sees the same picture; `None` when no layer has any (UPSTREAM.md › Live Effects).
 fn bake_live_filters(doc: &Document) -> Option<Document> {
     fn any(layers: &[photocraft_doc::Layer]) -> bool {
-        layers.iter().any(|l| l.live_view().is_some() || smart_with_styles(l) || smart_stage_masks(l) || l.effects.live.is_some() || l.children().is_some_and(any))
+        layers
+            .iter()
+            .any(|l| l.live_view().is_some() || smart_with_styles(l) || smart_stage_masks(l) || l.effects.live.is_some() || l.children().is_some_and(any))
     }
     /// A smart object whose filter stack holds a layer effect: Photoshop can't show that, so it
     /// gets the pixels the stack shows.
@@ -633,6 +635,24 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
                 keep_original(doc, &original, l);
                 continue;
             }
+            // fork: filters Photoshop knows go to it as a Smart Object with Smart Filters, its
+            // contents the layer (or the group's layers) as they are: still editable there.
+            if let Some(shown) = l.live_view().cloned()
+                && let Some(sm) = as_smart_object(doc, pristine.as_ref().unwrap_or(l), shown)
+            {
+                let original = pristine.clone().unwrap_or_else(|| l.clone());
+                l.content = photocraft_doc::LayerContent::Smart(sm);
+                if l.blend == photocraft_color::BlendMode::PassThrough {
+                    l.blend = photocraft_color::BlendMode::Normal;
+                }
+                l.psd_blocks.retain(|(k, _)| {
+                    !matches!(k, b"TySh" | b"lsct" | b"lsdk" | b"artb" | b"artd" | b"abdd" | b"vscg" | b"vstk" | b"vogk" | b"SoCo" | b"GdFl" | b"PtFl")
+                });
+                l.effects.live = None;
+                l.effects.stage_masks.clear();
+                keep_original(doc, &original, l);
+                continue;
+            }
             if let Some(shown) = l.live_view().cloned() {
                 let original = pristine.unwrap_or_else(|| l.clone());
                 // The masks are in what the layer shows (they cut it before its effects).
@@ -645,7 +665,9 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
                 if l.blend == photocraft_color::BlendMode::PassThrough {
                     l.blend = photocraft_color::BlendMode::Normal;
                 }
-                l.psd_blocks.retain(|(k, _)| !matches!(k, b"TySh" | b"lsct" | b"lsdk" | b"artb" | b"artd" | b"abdd" | b"vscg" | b"vstk" | b"vogk" | b"SoCo" | b"GdFl" | b"PtFl"));
+                l.psd_blocks.retain(|(k, _)| {
+                    !matches!(k, b"TySh" | b"lsct" | b"lsdk" | b"artb" | b"artd" | b"abdd" | b"vscg" | b"vstk" | b"vogk" | b"SoCo" | b"GdFl" | b"PtFl")
+                });
                 l.effects.live = None;
                 l.effects.stage_masks.clear();
                 keep_original(doc, &original, l);
@@ -659,6 +681,60 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
                 keep_original(doc, &original, l);
             }
         }
+    }
+    /// fork: layer `l` (live filters only, each one Photoshop has, no effect masks painted, no
+    /// channel limits) as a Smart Object whose contents are the layer itself (a group: its
+    /// layers), the filters its Smart Filters and `shown` its pixels. `None` when Photoshop
+    /// couldn't show the same stack.
+    fn as_smart_object(doc: &Document, l: &photocraft_doc::Layer, shown: photocraft_raster::Surface) -> Option<photocraft_doc::SmartObject> {
+        let live = l.effects.live.as_deref()?;
+        if !live.filters_enabled || !l.effects.stage_masks.iter().all(|(_, m)| white(m)) || matches!(l.content, photocraft_doc::LayerContent::Smart(_)) {
+            return None;
+        }
+        let mut filters = Vec::new();
+        for f in &live.smart_filters {
+            if f.command == "layer.liveEffects.style" || f.params.as_object().is_some_and(|o| o.contains_key("__hrChannels")) {
+                return None;
+            }
+            let mut f = f.clone();
+            if let Some(o) = f.params.as_object_mut() {
+                o.retain(|k, _| !k.starts_with("__hr"));
+            }
+            crate::smart_map::item_for_filter(&f).ok()?;
+            filters.push(f);
+        }
+        let mut inner = l.clone();
+        inner.effects = photocraft_doc::Effects { enabled: true, ..Default::default() };
+        inner.mask = None;
+        inner.vector_mask = None;
+        inner.opacity = 1.0;
+        inner.fill_opacity = 1.0;
+        inner.visible = true;
+        inner.clipped = false;
+        inner.psd_blocks.retain(|(k, _)| *k != crate::hr_psd_layers::KEY);
+        let mut mini = Document::new(l.name.clone(), doc.size, doc.mode, doc.depth);
+        mini.icc_profile = doc.icc_profile.clone();
+        mini.global_light = doc.global_light;
+        mini.patterns = doc.patterns.clone();
+        mini.layers = match inner.children() {
+            Some(children) => children.to_vec(),
+            None => {
+                if inner.blend == photocraft_color::BlendMode::PassThrough {
+                    inner.blend = photocraft_color::BlendMode::Normal;
+                }
+                vec![inner]
+            }
+        };
+        let bytes = crate::export(&mini, "psd", &Default::default()).ok()?.bytes;
+        let name: String = l.name.chars().filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')).take(60).collect();
+        let source = photocraft_doc::SmartSource::Embedded {
+            file_name: format!("{}.psd", if name.trim().is_empty() { "Layer" } else { name.trim() }),
+            bytes: std::sync::Arc::new(bytes),
+        };
+        let mut sm = photocraft_doc::SmartObject::new(source, photocraft_doc::Affine::IDENTITY, Some(shown));
+        sm.smart_filters = filters;
+        sm.filter_mask = live.filter_mask.clone();
+        Some(sm)
     }
     /// Photo's own layer goes along in a private block, so reopening the PSD in Photo gets it back
     /// (`hr_psd_layers`).

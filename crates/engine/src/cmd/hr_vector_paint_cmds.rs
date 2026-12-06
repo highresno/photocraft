@@ -12,7 +12,7 @@
 //!
 //! Each is one History step, and the result is ordinary PSD layers and shape fills.
 
-use photocraft_color::{BlendMode, ColorMode, Color};
+use photocraft_color::{BlendMode, Color, ColorMode};
 use photocraft_compose::gradient_fill as gf;
 use photocraft_doc::{Document, Fill, Layer, LayerContent, LayerId, Path};
 use photocraft_geom::Rect;

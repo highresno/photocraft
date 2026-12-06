@@ -157,7 +157,11 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
         return Err(bad(CMD, "Cloud AI isn't set up yet. Choose Local AI or Native in the options bar"));
     }
     // fork: the AI fill understands more of the scene with more around the hole.
-    let margin = if mode == Mode::Local && photocraft_algo::remove_ai::ready() { sampling_margin(area).max(photocraft_algo::remove_ai::CONTEXT) } else { sampling_margin(area) };
+    let margin = if mode == Mode::Local && photocraft_algo::remove_ai::ready() {
+        sampling_margin(area).max(photocraft_algo::remove_ai::CONTEXT)
+    } else {
+        sampling_margin(area)
+    };
     let window = area.inflate(margin.min(MAX_MARGIN)).intersect(&canvas);
     let close_loops = flag(p, "closeLoops", true);
     let all_layers = flag(p, "sampleAllLayers", false) && targets_pixels(p);
@@ -221,7 +225,9 @@ fn run_remove(doc: &mut Document, plan: &Plan, p: &Value, ctx: &crate::jobs::Job
     }
     let (w, h) = (win.width() as usize, win.height() as usize);
     // fork: LaMa (local AI) first on RGB pixels, the classical fill when it's off or can't help.
-    let rgb = plan.mode == Mode::Local && matches!(fmt.mode, photocraft_color::ColorMode::Rgb | photocraft_color::ColorMode::Indexed) && (img.ch == 3 || (img.ch == 4 && fmt.alpha));
+    let rgb = plan.mode == Mode::Local
+        && matches!(fmt.mode, photocraft_color::ColorMode::Rgb | photocraft_color::ColorMode::Indexed)
+        && (img.ch == 3 || (img.ch == 4 && fmt.alpha));
     let mut data = ctx
         .stage(0.0, 1.0, label, |ctl| match if rgb { photocraft_algo::remove_ai::ai_fill(w, h, img.ch, &img.data, &hole, SEED, ctl)? } else { None } {
             Some(out) => Ok(out),

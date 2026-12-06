@@ -148,3 +148,18 @@ fn effect_mask_options_soften_and_thin_the_mask() {
     assert!(thin < 0.7 && thin > 0.3, "half density shows the effect half: {thin}");
     assert!(s.execute("layer.liveEffects.stageMask", json!({"stage": stage, "action": "options", "density": 400})).is_err());
 }
+
+#[test]
+fn a_group_with_a_blur_goes_to_psd_as_a_smart_object_with_its_filter() {
+    let (mut s, _group, _child) = grouped();
+    s.execute("filter.blur.gaussianBlur", json!({"radius": 4})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    let bytes = photocraft_io::export(doc, "psd", &Default::default()).unwrap().bytes;
+    let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
+    assert!(has(b"SoLd"), "the group is written as a Smart Object");
+    assert!(has(b"filterFX"), "its blur is written as a Smart Filter");
+    let back = photocraft_io::import("x.psd", &bytes).unwrap();
+    assert!(back.warnings.is_empty(), "{:?}", back.warnings);
+    let back = back.document;
+    assert!(back.layers.iter().any(|l| l.is_group() && l.live_group()), "Photo opens its own group again");
+}

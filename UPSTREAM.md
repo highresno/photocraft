@@ -424,8 +424,7 @@ the same commit. Format:
     stroke inside it (`brush_cmds` `refresh_group_effects`). The compositor draws such a group's
     render instead of its children (`Layer::live_group`; CPU `content.rs`, `composite.rs`,
     `extents.rs`, `fx_cache.rs`, native/CMYK fast paths fall back; GPU `planner.rs` `content`,
-    `lower.rs`, `fx.rs`). A group with Effects renders isolated (no pass-through). PSD: written as
-    one pixel layer of the render (Photoshop), Photo keeps the group in `phLy`.
+    `lower.rs`, `fx.rs`). A group with Effects renders isolated (no pass-through).
   - Effect masks (each effect's own and a live filter mask) move, transform and resize with the
     layer: `ops.rs` `translate_layer_wrapped`, `transform_cmds.rs` `apply_transform`,
     `image_cmds.rs` `for_each_surface` (also moves the live render).
@@ -437,6 +436,14 @@ the same commit. Format:
     `layer.liveEffects.stageMask` action `options`; the mix blurs the feather in
     (`fx_layer_cmds::effective_stage_mask`, `smart_cmds/rendering.rs`). No Select and Mask for
     effect masks yet (load the mask as a selection, refine it, then Effect Mask from Selection).
+  - PSD: a layer or group whose Effects are only filters Photoshop has (no layer effects, no
+    painted effect mask, no channel limit) is written as a Smart Object with those filters as
+    Smart Filters, its contents the layer itself (a group: its layers) as an embedded PSD, so the
+    filters stay editable in Photoshop (`psd_export/document.rs` `as_smart_object`). Anything
+    else is still written as the rendered pixels. Photo keeps its own layer in `phLy` either way.
+  - Fixed: Photo's own layers in a PSD (`phLy`) came back unreadable about half the time (a block
+    of odd length was read back a padding byte longer, and the ZIP inside wants its end record
+    last): `hr_psd_layers::zip_only` cuts the bundle at its real end.
   - Tests: `fx_layer_cmds/hr_group_fx_tests.rs`.
   - On sync: upstream changes to group compositing (pass-through, group effects) must keep the
     `live_group()` guards; new group recursions in compose/gpu need one too.

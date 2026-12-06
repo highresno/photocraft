@@ -1234,7 +1234,8 @@ pub fn specs() -> Vec<CommandSpec> {
                 }
                 // fork: one Effects list: live effects and a smart object's filters clear too
                 // (UPSTREAM.md › Live Effects).
-                let ids = crate::extra_cmds::style_targets(s, p, |l| !l.effects.items.is_empty() || l.filter_stack().is_some_and(|sm| !sm.smart_filters.is_empty()))?;
+                let ids =
+                    crate::extra_cmds::style_targets(s, p, |l| !l.effects.items.is_empty() || l.filter_stack().is_some_and(|sm| !sm.smart_filters.is_empty()))?;
                 s.edit("Clear Effects", |doc, _| {
                     for id in ids {
                         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;

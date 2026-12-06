@@ -76,7 +76,8 @@ pub fn outline_near(layer: &Layer, p: [f64; 2], tol: f64) -> bool {
     photocraft_vector::flatten::flatten_path(&sh.path, 0.25).iter().any(|pl| {
         let pts = &pl.pts;
         let closing = if pl.closed { pts.last().zip(pts.first()).map(|(a, b)| (*a, *b)) } else { None };
-        pts.windows(2).filter_map(|w| Some((*w.first()?, *w.get(1)?))).chain(closing).any(|(a, b)| seg(a, b) <= tol) || (pts.len() == 1 && pts.first().is_some_and(|a| seg(*a, *a) <= tol))
+        pts.windows(2).filter_map(|w| Some((*w.first()?, *w.get(1)?))).chain(closing).any(|(a, b)| seg(a, b) <= tol)
+            || (pts.len() == 1 && pts.first().is_some_and(|a| seg(*a, *a) <= tol))
     })
 }
 

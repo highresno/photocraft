@@ -293,15 +293,15 @@ pub fn specs() -> Vec<CommandSpec> {
             journal: true,
         },
         CommandSpec {
-        id: NEW,
-        label: "Adjustment Layer",
-        menu: &["Layer", "New Adjustment Layer"],
-        shortcut: None,
-        params: r#"{"name":str?} (a layer whose contents are the live composite of the layers below it, in its group when it is in one; the Filter menu adds effects to it as smart filters, which re-run whenever a layer below changes)"#,
-        enabled,
-        run: new_effect_layer,
-        journal: true,
-    },
+            id: NEW,
+            label: "Adjustment Layer",
+            menu: &["Layer", "New Adjustment Layer"],
+            shortcut: None,
+            params: r#"{"name":str?} (a layer whose contents are the live composite of the layers below it, in its group when it is in one; the Filter menu adds effects to it as smart filters, which re-run whenever a layer below changes)"#,
+            enabled,
+            run: new_effect_layer,
+            journal: true,
+        },
     ]
 }
 
@@ -895,7 +895,11 @@ fn set_style_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let entry = p.get("effect").ok_or_else(|| EngineError::Other("pass `effect`".into()))?;
     let (fx, pat) = crate::layer_style::build_entry(s, entry, SET_STYLE)?;
     {
-        let sm = s.active().and_then(|d| d.doc.layer(id)).and_then(|l| l.filter_stack()).ok_or_else(|| EngineError::Other("the layer has no live effects".into()))?;
+        let sm = s
+            .active()
+            .and_then(|d| d.doc.layer(id))
+            .and_then(|l| l.filter_stack())
+            .ok_or_else(|| EngineError::Other("the layer has no live effects".into()))?;
         if sm.smart_filters.get(index).is_none_or(|f| f.command != STYLE_STAGE) {
             return Err(EngineError::Other("no live effect at this index".into()));
         }
@@ -945,7 +949,8 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let action = p.get("action").and_then(Value::as_str).ok_or_else(|| EngineError::Other("pass `action`".into()))?.to_string();
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-    let mask = l.effects.stage_masks.iter().find(|(m, _)| *m == stage).map(|(_, m)| m.clone()).ok_or_else(|| EngineError::Other("that effect has no mask".into()))?;
+    let mask =
+        l.effects.stage_masks.iter().find(|(m, _)| *m == stage).map(|(_, m)| m.clone()).ok_or_else(|| EngineError::Other("that effect has no mask".into()))?;
     if action == "toSelection" {
         let mode = match p.get("operation").and_then(Value::as_str).unwrap_or("new") {
             "new" | "replace" => photocraft_algo::selection::SelectionMode::Replace,
@@ -969,7 +974,12 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     if action == "options" {
         let num = |k: &str, max: f64| -> Result<Option<f32>> {
             p.get(k)
-                .map(|v| v.as_f64().filter(|n| n.is_finite() && (0.0..=max).contains(n)).map(|n| n as f32).ok_or_else(|| EngineError::Other(format!("`{k}` must be a number within 0..{max}"))))
+                .map(|v| {
+                    v.as_f64()
+                        .filter(|n| n.is_finite() && (0.0..=max).contains(n))
+                        .map(|n| n as f32)
+                        .ok_or_else(|| EngineError::Other(format!("`{k}` must be a number within 0..{max}")))
+                })
                 .transpose()
         };
         let density = num("density", 100.0)?.map(|d| d / 100.0).unwrap_or(mask.density);
@@ -977,7 +987,13 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         if (density, feather) != (mask.density, mask.feather) {
             s.edit("Effect Mask Options", |doc, _| {
                 let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-                let m = l.effects.stage_masks.iter_mut().find(|(m, _)| *m == stage).map(|(_, m)| m).ok_or_else(|| EngineError::Other("that effect has no mask".into()))?;
+                let m = l
+                    .effects
+                    .stage_masks
+                    .iter_mut()
+                    .find(|(m, _)| *m == stage)
+                    .map(|(_, m)| m)
+                    .ok_or_else(|| EngineError::Other("that effect has no mask".into()))?;
                 (m.density, m.feather) = (density, feather);
                 refresh_stack(doc, id)?;
                 Ok(())
@@ -999,7 +1015,8 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     };
     s.edit(label, |doc, _| {
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-        let m = l.effects.stage_masks.iter_mut().find(|(m, _)| *m == stage).map(|(_, m)| m).ok_or_else(|| EngineError::Other("that effect has no mask".into()))?;
+        let m =
+            l.effects.stage_masks.iter_mut().find(|(m, _)| *m == stage).map(|(_, m)| m).ok_or_else(|| EngineError::Other("that effect has no mask".into()))?;
         match action.as_str() {
             "enable" => m.enabled = true,
             "disable" => m.enabled = false,
@@ -1270,8 +1287,8 @@ pub(crate) fn stack_owner<'a>(layers: &'a [Layer], sm: &SmartObject) -> Option<&
 }
 
 #[cfg(test)]
-mod hr_stage_mask_tests;
-#[cfg(test)]
 mod hr_audit_tests;
 #[cfg(test)]
 mod hr_group_fx_tests;
+#[cfg(test)]
+mod hr_stage_mask_tests;

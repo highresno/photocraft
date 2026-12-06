@@ -62,19 +62,19 @@ mod multichannel_map;
 mod ora;
 mod palette_map;
 pub use ora::losses as ora_losses;
+pub mod hr_vector_export; // fork: UPSTREAM.md › Vector export
 pub mod pattern_map;
 mod pcraft_cache;
 pub mod pdf;
-pub mod hr_vector_export; // fork: UPSTREAM.md › Vector export
 #[cfg(all(feature = "pdf-editable", not(target_arch = "wasm32")))]
 mod pdf_editable;
 mod pdf_import;
 mod pdn;
 pub use pcraft_cache::PcraftExportCache;
+mod hr_psd_layers; // fork: UPSTREAM.md › Live Effects
 pub mod pixels;
 pub mod psd_budget;
 mod psd_export;
-mod hr_psd_layers; // fork: UPSTREAM.md › Live Effects
 mod psd_gate;
 mod psd_import;
 pub use psd_budget::{DEFAULT_PSD_IMPORT_PIXEL_BYTES, PsdMemoryEstimate, estimate as estimate_psd_memory};

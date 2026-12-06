@@ -413,7 +413,11 @@ fn paste_actions_use_the_clipboard_and_selection_and_undo() {
         let state = |s: &Session| {
             let st = s.active().unwrap();
             let layer = st.doc.layer(st.active_layer.unwrap()).unwrap();
-            (st.doc.layers.len(), layer.source_surface().unwrap().read_region(st.doc.bounds()), layer.mask.as_ref().unwrap().surface.read_region(st.doc.bounds()))
+            (
+                st.doc.layers.len(),
+                layer.source_surface().unwrap().read_region(st.doc.bounds()),
+                layer.mask.as_ref().unwrap().surface.read_region(st.doc.bounds()),
+            )
         };
         assert_eq!(actual.active().unwrap().doc.layers.len(), before + 1);
         assert_eq!(state(&actual), state(&direct));
@@ -487,7 +491,8 @@ fn distribute_actions_match_the_requested_native_direction_and_undo() {
         };
         let mut actual = setup();
         let mut direct = setup();
-        let bounds = |s: &Session| s.active().unwrap().doc.layers.iter().map(|l| (l.name.clone(), l.source_surface().map(|v| v.content_bounds()))).collect::<Vec<_>>();
+        let bounds =
+            |s: &Session| s.active().unwrap().doc.layers.iter().map(|l| (l.name.clone(), l.source_surface().map(|v| v.content_bounds()))).collect::<Vec<_>>();
         let before = bounds(&actual);
         let result = play(&mut actual, AtnEvent::Code(*b"Dstr"), desc("null").with("null", target_ref("Lyr ")).with("Usng", enm("ADSt", value)));
         assert!(result.get("failed").is_none(), "{result}");

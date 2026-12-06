@@ -419,7 +419,10 @@ fn a_file_over_the_limit_after_compression_is_psb() {
         assert_eq!(PsdFile::from_bytes(&bytes).unwrap(), PsdFile::from_bytes(&forced).unwrap(), "{depth:?}");
         // The promoted model itself stays a consistent PSD for every reader.
         assert_eq!(file.header.version, Version::Psd);
-        assert_eq!(crate::psd_to_document(&file).0.layers[0].source_surface().unwrap().pixel(511, 777), doc.layers[0].source_surface().unwrap().pixel(511, 777));
+        assert_eq!(
+            crate::psd_to_document(&file).0.layers[0].source_surface().unwrap().pixel(511, 777),
+            doc.layers[0].source_surface().unwrap().pixel(511, 777)
+        );
         let (back, _) = crate::psd_to_document(&PsdFile::from_bytes(&bytes).unwrap());
         for (x, y) in [(0, 0), (1023, 0), (511, 777), (1023, 1023)] {
             assert_eq!(back.layers[0].source_surface().unwrap().pixel(x, y), doc.layers[0].source_surface().unwrap().pixel(x, y), "{depth:?} ({x}, {y})");

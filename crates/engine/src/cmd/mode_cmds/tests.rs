@@ -512,7 +512,11 @@ fn clearing_color_table_transparency_restores_indexed_pixels() {
     s.execute("image.mode.colorTable", json!({"transparent": 0})).unwrap();
     assert_eq!(pixel(&mut s), [0.0; 4]);
     s.execute("image.mode.colorTable", json!({"transparent": null})).unwrap();
-    assert_eq!(doc(&s).layers[0].source_surface().unwrap().rgba(5, 8), [1.0, 0.0, 0.0, 1.0], "clearing the transparent palette entry should restore the stored pixel");
+    assert_eq!(
+        doc(&s).layers[0].source_surface().unwrap().rgba(5, 8),
+        [1.0, 0.0, 0.0, 1.0],
+        "clearing the transparent palette entry should restore the stored pixel"
+    );
     assert_eq!(pixel(&mut s), [1.0, 0.0, 0.0, 1.0]);
     s.execute("image.mode.rgb", json!({})).unwrap();
     assert_eq!(pixel(&mut s), [1.0, 0.0, 0.0, 1.0]);

@@ -415,7 +415,11 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             Some(st) => (st.surface, st.extent),
             None if style => match crate::fx_layer_cmds::style_stage_in(doc, f, &cur.surface)? {
                 Some(out) => {
-                    let out = if f.blend == BlendMode::Normal && f.opacity >= 1.0 { out } else { blend_surfaces(&cur.surface, &out, f.blend, f.opacity.clamp(0.0, 1.0)) };
+                    let out = if f.blend == BlendMode::Normal && f.opacity >= 1.0 {
+                        out
+                    } else {
+                        blend_surfaces(&cur.surface, &out, f.blend, f.opacity.clamp(0.0, 1.0))
+                    };
                     let extent = cur.extent.union(&out.content_bounds());
                     (out, extent)
                 }

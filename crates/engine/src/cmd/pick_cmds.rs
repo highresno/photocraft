@@ -114,7 +114,10 @@ pub fn hr_move_auto_select_target(doc: &Document, p: [f64; 2], group: bool, tol:
     if !p[0].is_finite() || !p[1].is_finite() {
         return None;
     }
-    let (x, y) = (p[0].floor().clamp(f64::from(i32::MIN / 2), f64::from(i32::MAX / 2)) as i32, p[1].floor().clamp(f64::from(i32::MIN / 2), f64::from(i32::MAX / 2)) as i32);
+    let (x, y) = (
+        p[0].floor().clamp(f64::from(i32::MIN / 2), f64::from(i32::MAX / 2)) as i32,
+        p[1].floor().clamp(f64::from(i32::MIN / 2), f64::from(i32::MAX / 2)) as i32,
+    );
     pick_target(doc, x, y, group, true, (tol > 0.0 && tol.is_finite()).then_some((p, tol)))
 }
 

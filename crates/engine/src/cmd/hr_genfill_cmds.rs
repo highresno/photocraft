@@ -198,7 +198,8 @@ fn hole_of(cov: &[f32], w: usize, h: usize, ow: usize, oh: usize) -> Vec<bool> {
     let grown = out.clone();
     for y in 0..oh {
         for x in 0..ow {
-            let near = (y.saturating_sub(2)..(y + 3).min(oh)).any(|yy| (x.saturating_sub(2)..(x + 3).min(ow)).any(|xx| grown.get(yy * ow + xx).copied().unwrap_or(false)));
+            let near = (y.saturating_sub(2)..(y + 3).min(oh))
+                .any(|yy| (x.saturating_sub(2)..(x + 3).min(ow)).any(|xx| grown.get(yy * ow + xx).copied().unwrap_or(false)));
             if near && let Some(o) = out.get_mut(y * ow + x) {
                 *o = true;
             }
@@ -216,7 +217,8 @@ fn correct_shift(w: usize, h: usize, src: &[[f32; 3]], hole: &[bool], img: &mut 
             if hole.get(i).copied().unwrap_or(true) {
                 continue;
             }
-            let near = (y.saturating_sub(RING)..(y + RING + 1).min(h)).any(|yy| (x.saturating_sub(RING)..(x + RING + 1).min(w)).any(|xx| hole.get(yy * w + xx).copied().unwrap_or(false)));
+            let near = (y.saturating_sub(RING)..(y + RING + 1).min(h))
+                .any(|yy| (x.saturating_sub(RING)..(x + RING + 1).min(w)).any(|xx| hole.get(yy * w + xx).copied().unwrap_or(false)));
             if near && let (Some(s), Some(g)) = (src.get(i), img.get(i)) {
                 for k in 0..3 {
                     sum[k] += f64::from(s[k] - g[k]);
@@ -265,9 +267,9 @@ struct Plan {
 }
 
 fn seed_from(p: &Value) -> u64 {
-    p.get("seed").and_then(Value::as_u64).unwrap_or_else(|| {
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) & 0x7fff_ffff
-    })
+    p.get("seed")
+        .and_then(Value::as_u64)
+        .unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) & 0x7fff_ffff)
 }
 
 fn plan(s: &Session, p: &Value) -> Result<Plan> {
@@ -466,7 +468,11 @@ fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
             let pixels = layer_pixels(&v, plan.crop, 0, &fmt).ok_or_else(|| EngineError::Other("the model made no image".into()))?;
             let mut meta = plan.meta.clone();
             meta.count = u32::try_from(count).unwrap_or(1);
-            let name = if meta.prompt.trim().is_empty() { "Generative: remove".to_string() } else { format!("Generative: {}", meta.prompt.chars().take(40).collect::<String>()) };
+            let name = if meta.prompt.trim().is_empty() {
+                "Generative: remove".to_string()
+            } else {
+                format!("Generative: {}", meta.prompt.chars().take(40).collect::<String>())
+            };
             let crop = plan.crop;
             let replace = plan.replace;
             let anchor = plan.anchor;
@@ -505,7 +511,8 @@ fn generative_variant(s: &mut Session, p: &Value) -> Result<Value> {
     let k = p.get("index").and_then(Value::as_u64).ok_or_else(|| bad(VARIANT, "`index` (from 0) is required"))? as usize;
     let l = d.doc.layer(id).ok_or_else(|| bad(VARIANT, format!("no layer {}", id.0)))?;
     let mut meta = meta_of(l).ok_or_else(|| bad(VARIANT, "that layer is not a Generative layer"))?;
-    let v = cache_get(id).ok_or_else(|| bad(VARIANT, "the variants are no longer in memory (they are kept until the app closes): regenerate to make new ones"))?;
+    let v =
+        cache_get(id).ok_or_else(|| bad(VARIANT, "the variants are no longer in memory (they are kept until the app closes): regenerate to make new ones"))?;
     if k >= v.imgs.len() {
         return Err(bad(VARIANT, format!("there are {} variants (index 0 to {})", v.imgs.len(), v.imgs.len().saturating_sub(1))));
     }
@@ -622,7 +629,14 @@ mod tests {
         s.execute("file.new", json!({"width": 64, "height": 64})).unwrap();
         assert!(s.execute(FILL, json!({"prompt": "x"})).is_err(), "no selection");
         s.execute("select.rect", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
-        for p in [json!({"prompt": 3}), json!({"variants": 0}), json!({"variants": 99}), json!({"quality": "max"}), json!({"references": [999]}), json!({"layer": 999})] {
+        for p in [
+            json!({"prompt": 3}),
+            json!({"variants": 0}),
+            json!({"variants": 99}),
+            json!({"quality": "max"}),
+            json!({"references": [999]}),
+            json!({"layer": 999}),
+        ] {
             assert!(s.execute(FILL, p.clone()).is_err(), "{p}");
         }
         assert!(s.execute(VARIANT, json!({"index": 0})).is_err(), "not a Generative layer");

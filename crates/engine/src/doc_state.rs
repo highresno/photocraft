@@ -227,9 +227,8 @@ impl ToolState {
         let bg = [self.background[0], self.background[1], self.background[2]];
         let other = self.other_colors;
         while self.cmyk_picks.len() > Self::CMYK_PICKS {
-            let Some(oldest) = self.cmyk_picks.iter().position(|(c, _)| {
-                *c != rgb && *c != fg && *c != bg && !other.iter().any(|o| [o[0], o[1], o[2]] == *c)
-            }) else {
+            let Some(oldest) = self.cmyk_picks.iter().position(|(c, _)| *c != rgb && *c != fg && *c != bg && !other.iter().any(|o| [o[0], o[1], o[2]] == *c))
+            else {
                 break;
             };
             self.cmyk_picks.remove(oldest);

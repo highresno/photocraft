@@ -103,8 +103,7 @@ fn run(smart: bool) {
     s.execute("paint.stroke", p).unwrap();
     check(&s, id, &original, &blurred, &format!("{what}, live stroke"));
     // Painting white brings the effect back there.
-    s.execute("paint.stroke", json!({"points": [[100, 100], [500, 100]], "size": 60, "hardness": 0.5, "color": "#ffffff", "target": "filterMask"}))
-        .unwrap();
+    s.execute("paint.stroke", json!({"points": [[100, 100], [500, 100]], "size": 60, "hardness": 0.5, "color": "#ffffff", "target": "filterMask"})).unwrap();
     check(&s, id, &original, &blurred, &format!("{what}, white stroke"));
     // Undo and redo show the same mix.
     s.execute("edit.undo", json!({})).unwrap();

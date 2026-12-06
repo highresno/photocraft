@@ -95,7 +95,8 @@ fn affine(from: &[[f64; 2]], to: &[[f64; 2]], tol: f64) -> Option<[f64; 6]> {
         }
     }
     let det3 = |m: &[[f64; 3]; 3]| {
-        m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+        m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+            + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
     };
     let d = det3(&m);
     if !d.is_finite() || d.abs() < 1e-12 {
@@ -209,7 +210,8 @@ pub fn source(layer: &Layer) -> Option<(Path, Radii)> {
 
 fn source_of(sh: &ShapeLayer, layer: &Layer) -> Option<(Path, Radii)> {
     let xmp = layer.xmp.as_ref().filter(|x| x.contains(ATTR))?;
-    let hit = CACHE.with(|c| c.borrow().iter().find(|(id, (x, p, _))| *id == layer.id && Arc::ptr_eq(x, xmp) && *p == sh.path).map(|(_, (_, _, out))| out.clone()));
+    let hit =
+        CACHE.with(|c| c.borrow().iter().find(|(id, (x, p, _))| *id == layer.id && Arc::ptr_eq(x, xmp) && *p == sh.path).map(|(_, (_, _, out))| out.clone()));
     if let Some(out) = hit {
         return out;
     }

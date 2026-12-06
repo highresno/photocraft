@@ -107,10 +107,10 @@ pub mod layer_label_cmds;
 // fork: After Effects-style effect layers (UPSTREAM.md › Effect layers).
 pub mod fx_layer_cmds;
 // fork: Pathfinder on vector shapes (UPSTREAM.md › Merge Shapes panel).
+pub mod hr_genfill_cmds; // fork: Generative Fill
 pub mod hr_pathfinder_cmds;
 pub mod hr_shape_builder_cmds; // fork: Shape Builder
 pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
-pub mod hr_genfill_cmds; // fork: Generative Fill
 pub mod hr_vector_paint_cmds; // fork: Pixel tools on vectors
 pub mod layer_list_cmds;
 pub mod layer_mask_props_cmds;

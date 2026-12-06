@@ -72,6 +72,15 @@ pub(crate) fn embed(doc: &Document, original: &Layer, written: &Layer) -> Option
     Some((KEY, std::sync::Arc::new(out)))
 }
 
+/// The ZIP bundle without what a PSD writer padded the block with: an odd-length block came back
+/// a byte longer, and a ZIP reader wants its end record last.
+fn zip_only(b: &[u8]) -> &[u8] {
+    let Some(at) = b.windows(4).rposition(|w| w == b"PK\x05\x06") else { return b };
+    let comment = b.get(at.saturating_add(20)..at.saturating_add(22)).map_or(0, |c| usize::from(u16::from_le_bytes([c[0], c[1]])));
+    let end = at.saturating_add(22).saturating_add(comment);
+    b.get(..end).unwrap_or(b)
+}
+
 /// Put Photo's own layers back in a PSD that Photo wrote ([`embed`]). Returns warnings.
 pub(crate) fn restore(doc: &mut Document) -> Vec<String> {
     let mut warnings = Vec::new();
@@ -104,10 +113,13 @@ fn restore_in(layers: &mut [Layer], patterns: &mut Vec<photocraft_doc::Pattern>,
             warnings.push(format!("layer \"{}\" was changed in another app, so its Photo effects were not restored", l.name));
             continue;
         }
-        let Some(pcraft) = data.get(MAGIC.len() + 32..) else { continue };
-        let Ok(mut mini) = photocraft_format::load_from_bytes(pcraft) else {
-            warnings.push(format!("layer \"{}\": its Photo effects could not be read", l.name));
-            continue;
+        let Some(pcraft) = data.get(MAGIC.len() + 32..).map(zip_only) else { continue };
+        let mut mini = match photocraft_format::load_from_bytes(pcraft) {
+            Ok(m) => m,
+            Err(e) => {
+                warnings.push(format!("layer \"{}\": its Photo effects could not be read ({e})", l.name));
+                continue;
+            }
         };
         if mini.layers.len() != 1 {
             continue;

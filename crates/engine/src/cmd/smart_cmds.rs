@@ -219,9 +219,9 @@ use placing::{convert, reset_transform, shift_layer, via_copy};
 pub use placing::{layer_to_smart, layers_to_smart, placement};
 #[cfg(test)]
 pub(crate) use rendering::DISPLAY_NATIVE_HASH_BYTES;
+pub(crate) use rendering::display_source; // fork: Smart Object unpack on vector export
 use rendering::refresh_or_fail;
 pub(crate) use rendering::source_box;
-pub(crate) use rendering::display_source; // fork: Smart Object unpack on vector export
 #[cfg(test)]
 use rendering::{NativeDigests, blend_surfaces, place, render_in};
 
