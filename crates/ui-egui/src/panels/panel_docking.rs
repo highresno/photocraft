@@ -812,7 +812,8 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
     let collapsed = collapsed_members(app, &layout);
     let layout = presented(layout, &collapsed);
     // fork: an icon's flyout fills the dock's height and opens at that panel's own width (UPSTREAM.md › Icon panel flyouts).
-    let flyout = craft_ui::docking::flyout::<String>(ui.ctx(), area).filter(|panel| in_iconic_column(&layout, panel));
+    let flyout_before = craft_ui::docking::flyout::<String>(ui.ctx(), area);
+    let flyout = flyout_before.clone().filter(|panel| in_iconic_column(&layout, panel));
     let layout = match &flyout {
         Some(panel) => hr_flyout_layout(layout, panel, app.ui.panels.hr_flyout_widths.get(panel).copied()),
         None => layout,
@@ -880,6 +881,14 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
     );
     if let Some(error) = output.error.take() {
         app.ui.status = error.to_string();
+    }
+    // fork: a click on another icon (or a first open) switches the flyout during this pass, after
+    // its layout was drawn for the old panel: one frame at the column's width and the old group's
+    // panel. Redo the pass, so the new panel shows at once at its own size (UPSTREAM.md › Icon
+    // panel flyouts).
+    let flyout_after = craft_ui::docking::flyout::<String>(ui.ctx(), area);
+    if flyout_after.is_some() && flyout_after != flyout_before {
+        ui.ctx().request_discard("icon panel flyout switched");
     }
     #[cfg(not(target_arch = "wasm32"))]
     open_window_drops(app, ui.ctx(), std::mem::take(&mut output.window_files));

@@ -2078,6 +2078,12 @@ the same commit. Format:
   drags; `in_iconic_column`, `hr_flyout_layout`; `PanelContent::paint_icon`), `state.rs` (field).
 - On sync: craft-ui places the flyout (`render/iconic.rs`); if it changes how `group.height` or
   `flyout_width` are used, adapt `hr_flyout_layout`.
+- 2026-12-06: switching between icons in different groups (Character → Align) flashed one frame:
+  craft-ui switches the flyout while drawing, after our layout copy was made for the old panel, so
+  the new one showed for a frame at the column's width and with its group's old tab. `show_layout`
+  now asks egui to redo the pass (`request_discard`) when the flyout changed, so the new panel
+  appears at once, like switching tabs. On sync: if craft-ui switches the flyout before drawing it,
+  the discard can go.
 
 ### Stroke panel (since 2026-12-05)
 - What: Window › Stroke, a dockable panel (tab 5 of the Character group) laid out like Vector's
