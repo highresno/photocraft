@@ -582,6 +582,21 @@ the same commit. Format:
 - On sync: if upstream changes the trash click, keep it sending plain `layer.delete`; keep the
   `hr_layers_delete::keys` call before the pen/work-path key handlers.
 
+### Delete in Layers deletes only what is selected (since 2026-12-06)
+- What: a middle-click in Layers deletes exactly the item under the pointer, at once (Undo brings
+  it back): a layer row, its layer or vector mask thumbnail, one effect row, an effect's own mask
+  (made white again), the Effects row (all effects) or the shared effects mask. Delete/Backspace
+  with an effect, an effect mask or the Effects row selected deletes only that, not the layer.
+- Why: Magnus wants quick deletes of single items and found it confusing that Delete on a
+  selected effect deleted the whole layer (our layer-delete key ran before upstream's smart filter
+  key handler).
+- Files: `ui-egui/src/input/hr_layers_delete.rs` (`selected_effect_item`, `middle_clicked`,
+  `stage_mask_delete`), `panels/layer_row.rs` (`fork_middle_delete`), `panels/smart_ui.rs`
+  (`fork_middle_delete`, effect-mask and shared-mask thumbs), `panels/layer_drag.rs` (style
+  effect rows). All `// fork:`.
+- On sync: if upstream adds its own middle-click or Delete handling for these rows, keep ours
+  (one item at a time, no prompt).
+
 ### New Bleed Guide (since 2026-12-05)
 - What: View › Guides › New Bleed Guide… asks for the bleed in mm (default 3 mm; a bare number
   is mm, other units and arithmetic work) and a colour (the guide colour boxes, magenta by

@@ -365,6 +365,15 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
         {
             actions.push(("ui.hrFxSelect".into(), json!({"layer": l.id.0, "index": index})));
         }
+        // fork: a middle-click deletes this effect (the Effects row: all of them).
+        if crate::input::hr_layers_delete::middle_clicked(&resp) {
+            crate::panels::hr_fx_props::clear(ui.ctx());
+            let params = match i.checked_sub(1) {
+                Some(index) => json!({"layer": l.id.0, "effect": index}),
+                None => json!({"layer": l.id.0}),
+            };
+            actions.push(("layer.layerStyle.clear".into(), params));
+        }
         // fork: every theme continues the eye column's divider through the effect rows.
         crate::panels::paint_eye_divider(ui.painter(), &t, rect);
         // Nested under the layer's eye column so an effect does not read as its own layer (#4572).

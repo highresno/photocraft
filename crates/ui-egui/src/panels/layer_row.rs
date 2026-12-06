@@ -369,7 +369,22 @@ pub(super) fn layer_row(
     handle_row_double_click(app, ui.ctx(), &rc, name_rect, actions);
     fork_rename_field(ui, &t, &rc, (name_rect, x, name_right), actions); // fork
     row_context_menu(app, ui, &rc, &eye_resp, actions);
+    fork_middle_delete(l, &resp, &masks, actions); // fork
     rect
+}
+
+/// fork: a middle-click deletes the mask thumbnail under the pointer, else the layer itself
+/// (UPSTREAM.md › Delete in Layers deletes only what is selected).
+fn fork_middle_delete(l: &Layer, resp: &egui::Response, masks: &crate::mask_thumbs_ui::MaskRects, actions: &mut Vec<(String, Value)>) {
+    if !crate::input::hr_layers_delete::middle_clicked(resp) {
+        return;
+    }
+    let command = match resp.interact_pointer_pos().and_then(|p| masks.hit(p)) {
+        Some(crate::mask_thumbs_ui::MaskKind::Pixel) => "layer.layerMask.delete",
+        Some(crate::mask_thumbs_ui::MaskKind::Vector) => "layer.vectorMask.delete",
+        None => "layer.delete",
+    };
+    actions.push((command.into(), json!({"layer": l.id.0})));
 }
 
 /// fork: a Finder row's left slots (UPSTREAM.md › Finder Layers panel): faint nesting lines, then

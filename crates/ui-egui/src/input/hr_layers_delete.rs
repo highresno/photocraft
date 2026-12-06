@@ -6,6 +6,7 @@
 use crate::PhotocraftApp;
 use crate::shortcut_dispatch::Focus;
 use egui::{Key, Modifiers};
+use serde_json::{Value, json};
 
 fn key() -> egui::Id {
     egui::Id::unique("hr_layers_delete::panel")
@@ -62,6 +63,15 @@ pub(crate) fn keys(app: &mut PhotocraftApp, ctx: &egui::Context, focus: Focus) -
     if !pressed {
         return false;
     }
+    // fork: a selected effect, effect mask or Effects row goes alone, never its whole layer
+    // (UPSTREAM.md › Delete in Layers deletes only what is selected).
+    if let Some((id, params)) = selected_effect_item(app, ctx) {
+        if let Err(e) = app.run(&id, params) {
+            app.ui.status = e;
+            app.ui.status_error = true;
+        }
+        return true;
+    }
     // A targeted mask still goes first, as the key does elsewhere (`delete_key_command`).
     let id = crate::shortcut_dispatch::delete_key_command(app, "edit.clear".into());
     let id = if id == "edit.clear" { "layer.delete".to_string() } else { id };
@@ -70,4 +80,45 @@ pub(crate) fn keys(app: &mut PhotocraftApp, ctx: &egui::Context, focus: Focus) -
         app.ui.status_error = true;
     }
     true
+}
+
+/// The command that deletes the effect-side item selected in Layers, if one is: a targeted effect
+/// mask (made white again), the targeted shared effects mask, a selected effect row or the
+/// Effects row (all effects), or a selected layer-style effect row.
+fn selected_effect_item(app: &PhotocraftApp, ctx: &egui::Context) -> Option<(String, Value)> {
+    let st = app.session.active()?;
+    let layer = st.active_layer?;
+    let l = st.doc.layer(layer)?;
+    if app.filter_mask_targeted() {
+        if let Some(stage) = photocraft_engine::fx_layer_cmds::stage_mask_target(layer) {
+            return Some(stage_mask_delete(layer.0, stage));
+        }
+        if l.filter_stack().is_some_and(|sm| sm.filter_mask.is_some()) {
+            return Some(("layer.smartFilter.deleteFilterMask".into(), json!({"layer": layer.0})));
+        }
+    }
+    if let Some(picked) = crate::smart_ui::selected(ctx, &st.doc, Some(layer)) {
+        crate::smart_ui::deselect(ctx, st.doc.id);
+        crate::panels::hr_fx_props::clear(ctx);
+        return Some(crate::smart_ui::trash_action(picked));
+    }
+    if let Some((on, index)) = crate::panels::hr_fx_props::selected(ctx)
+        && on == layer.0
+        && index < l.effects.items.len()
+    {
+        crate::panels::hr_fx_props::clear(ctx);
+        return Some(("layer.layerStyle.clear".into(), json!({"layer": layer.0, "effect": index})));
+    }
+    None
+}
+
+/// An effect's own mask goes back to white (effects always keep one).
+pub(crate) fn stage_mask_delete(layer: u64, stage: u64) -> (String, Value) {
+    ("layer.liveEffects.stageMask".into(), json!({"layer": layer, "stage": stage, "action": "delete"}))
+}
+
+/// Middle-click on a Layers item deletes exactly that item, at once and undoable
+/// (UPSTREAM.md › Delete in Layers deletes only what is selected).
+pub(crate) fn middle_clicked(resp: &egui::Response) -> bool {
+    resp.clicked_by(egui::PointerButton::Middle)
 }

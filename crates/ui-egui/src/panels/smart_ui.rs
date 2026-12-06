@@ -216,6 +216,9 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
                 crate::mask_thumbs_ui::paint_brackets(ui.painter(), sw, t.text);
             }
             let sw_resp = ui.interact(sw.expand(2.0), ui.scope_id().with(("sf-mask", l.id.0)), Sense::click());
+            if crate::input::hr_layers_delete::middle_clicked(&sw_resp) {
+                actions.push(("layer.smartFilter.deleteFilterMask".into(), json!({"layer": l.id.0}))); // fork
+            }
             if sw_resp.clicked() {
                 photocraft_engine::fx_layer_cmds::set_stage_mask_target(l.id, None); // fork: the shared mask
                 actions.extend(filter_mask_click(l, sm, ui.input(|i| i.modifiers)));
@@ -256,6 +259,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         if hit(egui::Response::drag_started) {
             ui.ctx().data_mut(|d| d.insert_temp::<FilterDrag>(drag_key(), (l.id.0, index)));
         }
+        fork_middle_delete(ui.ctx(), doc.id, (l.id.0, index), [Some(&resp), name_resp.as_ref()], actions); // fork
         if hit(egui::Response::clicked) {
             ui.ctx().data_mut(|d| d.insert_temp::<FilterDrag>(selected_key(doc.id), (l.id.0, index)));
             if !active {
@@ -288,6 +292,15 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     if ui.ctx().data(|d| d.get_temp::<FilterDrag>(selected_key(doc.id))).is_some_and(|(layer, _)| layer == l.id.0) {
         let pass = ui.ctx().cumulative_pass_nr();
         ui.ctx().data_mut(|d| d.insert_temp(drawn_key(doc.id), pass));
+    }
+}
+
+/// fork: a middle-click on an effect's row deletes that effect; on the Effects row, all of them
+/// (UPSTREAM.md › Delete in Layers deletes only what is selected).
+fn fork_middle_delete(ctx: &egui::Context, doc: photocraft_doc::DocId, row: FilterDrag, resps: [Option<&egui::Response>; 2], actions: &mut Vec<(String, Value)>) {
+    if resps.into_iter().flatten().any(crate::input::hr_layers_delete::middle_clicked) {
+        deselect(ctx, doc);
+        actions.push(trash_action(row));
     }
 }
 
@@ -325,6 +338,9 @@ fn fork_stage_mask_thumb(
         if thumb_resp.clicked() {
             ui.ctx().data_mut(|d| d.insert_temp::<FilterDrag>(selected_key(doc.id), (l.id.0, Some(i))));
             actions.push(("ui.hrStageMask".into(), json!({"layer": l.id.0, "index": i, "stage": stage})));
+        }
+        if crate::input::hr_layers_delete::middle_clicked(&thumb_resp) {
+            actions.push(crate::input::hr_layers_delete::stage_mask_delete(l.id.0, stage));
         }
         let has_selection = app.session.active().is_some_and(|s| s.doc.selection.is_some());
         thumb_resp.context_menu(|ui| stage_mask_menu(ui, (l.id.0, i), stage, mask.enabled, has_selection, actions));
