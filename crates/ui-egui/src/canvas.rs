@@ -2100,6 +2100,11 @@ fn draw_default_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &
     let icon = hr_tool_icon(app, painter, tool, p, icon);
     let icon = visible_crosshair(icon, painter, p, cfg!(not(target_arch = "wasm32")));
     ui.ctx().set_cursor_icon(icon);
+    draw_cursor_badges(app, ui, painter, xf, tool, p); // fork: split out (clippy cognitive_complexity)
+}
+
+/// The cursor's mode badge and the ⇧ straight-line preview (part of [`draw_default_tool_cursor`]).
+fn draw_cursor_badges(app: &mut PhotocraftApp, ui: &egui::Ui, painter: &egui::Painter, xf: &ViewXform, tool: Tool, p: Pos2) {
     // Selection tools: + / − / × badge for the effective mode (#170). A gesture keeps the
     // mode it started with (⇧ then constrains the marquee instead of adding).
     let held = crate::workspace_ui::sticky_mods(app, ui.input(|i| i.modifiers));

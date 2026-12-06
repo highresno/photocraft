@@ -195,7 +195,12 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
     if let Some(rgb) = recent {
         crate::paint_picker::remember(app, rgb);
     }
-    if swap_clicked && let Err(e) = crate::hr_shape_paint::swap(app) {
+    hr_swap(app, swap_clicked); // fork
+}
+
+/// fork: swap fill and stroke, as in Vector (UPSTREAM.md › Vector-style path tools).
+fn hr_swap(app: &mut PhotocraftApp, clicked: bool) {
+    if clicked && let Err(e) = crate::hr_shape_paint::swap(app) {
         app.ui.status = e;
         app.ui.status_error = true;
     }

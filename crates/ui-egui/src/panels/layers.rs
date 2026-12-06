@@ -248,10 +248,8 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             });
             ui.add_space(2.0);
         }
-    } else if !t.pro {
-        fork_inactive_header(app, ui); // fork
     } else {
-        inactive_blend_rows(ui, t.pro);
+        fork_inactive_header(app, ui, t.pro); // fork: Photo's header, or upstream's
     }
 
     // Top of the stack first, groups above their contents, closed groups' contents hidden (#126).
@@ -397,19 +395,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let filter_footer_drag = ctx.data(|d| d.get_temp::<crate::smart_ui::FilterDrag>(crate::smart_ui::drag_key()));
     crate::smart_ui::drag_feedback(&ctx, &doc);
     let mask_footer_drag = ctx.data(|d| d.get_temp::<MaskDrag>(mask_drag_key()));
-    if let Some((_, kind)) = mask_footer_drag
-        && let Some(p) = ctx.input(|i| i.pointer.interact_pos())
-    {
-        let label = if kind == MaskKind::Vector { tl!("Vector Mask") } else { tl!("Layer Mask") };
-        crate::layer_transfer::ghost(&ctx, p, label);
-    }
-    // End any layer drag after every row has had a chance to accept the drop.
-    if ctx.input(|i| i.pointer.any_released()) {
-        ctx.data_mut(|d| d.remove::<u64>(egui::Id::unique("layer-drag")));
-        ctx.data_mut(|d| d.remove::<FxDrag>(fx_drag_key()));
-        ctx.data_mut(|d| d.remove::<MaskDrag>(mask_drag_key()));
-        ctx.data_mut(|d| d.remove::<crate::smart_ui::FilterDrag>(crate::smart_ui::drag_key()));
-    }
+    mask_ghost_and_drag_end(&ctx, mask_footer_drag); // fork: split out (clippy cognitive_complexity)
     widgets::panel_footer(ui, |ui| {
         let active_layer = active.and_then(|id| doc.layer(id));
         let (delete, label) = if app.ui.vector_mask_target && active_layer.is_some_and(|l| l.vector_mask.is_some()) {
@@ -489,10 +475,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         // Opens on the press like Photoshop's: drag onto an item and release to choose it (#2071).
         crate::press_menu::show(&adj, |ui, menu| {
             ui.set_min_width(190.0);
-            // fork: After Effects-style effect layer (UPSTREAM.md › Effect layers).
-            if menu.item(ui, "Adjustment Layer") {
-                actions.push((photocraft_engine::fx_layer_cmds::NEW.into(), json!({})));
-            }
+            fork_effect_layer_item(ui, menu, &mut actions); // fork: UPSTREAM.md › Effect layers
             ui.separator();
             for c in photocraft_engine::command_specs().iter().filter(|c| c.id.starts_with("layer.newAdjustmentLayer.")) {
                 if menu.item(ui, tl!(c.label).trim_end_matches('…')) {
@@ -690,7 +673,36 @@ fn fork_header(
     crate::blend_preview::hover(app, ids, hovered);
     ui.add_space(2.0);
 }
-fn fork_inactive_header(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+/// A dragged mask's ghost under the pointer, and the end of every panel drag once the button is
+/// released (after every row has had a chance to accept the drop). Part of [`layers`].
+fn mask_ghost_and_drag_end(ctx: &egui::Context, mask_footer_drag: Option<MaskDrag>) {
+    if let Some((_, kind)) = mask_footer_drag
+        && let Some(p) = ctx.input(|i| i.pointer.interact_pos())
+    {
+        let label = if kind == MaskKind::Vector { tl!("Vector Mask") } else { tl!("Layer Mask") };
+        crate::layer_transfer::ghost(ctx, p, label);
+    }
+    // End any layer drag after every row has had a chance to accept the drop.
+    if ctx.input(|i| i.pointer.any_released()) {
+        ctx.data_mut(|d| d.remove::<u64>(egui::Id::unique("layer-drag")));
+        ctx.data_mut(|d| d.remove::<FxDrag>(fx_drag_key()));
+        ctx.data_mut(|d| d.remove::<MaskDrag>(mask_drag_key()));
+        ctx.data_mut(|d| d.remove::<crate::smart_ui::FilterDrag>(crate::smart_ui::drag_key()));
+    }
+}
+
+/// fork: After Effects-style effect layer at the top of the adjustment menu.
+fn fork_effect_layer_item(ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, actions: &mut Vec<(String, Value)>) {
+    if menu.item(ui, "Adjustment Layer") {
+        actions.push((photocraft_engine::fx_layer_cmds::NEW.into(), json!({})));
+    }
+}
+
+fn fork_inactive_header(app: &mut PhotocraftApp, ui: &mut egui::Ui, pro: bool) {
+    if pro {
+        inactive_blend_rows(ui, pro);
+        return;
+    }
     let all_w = super::hr_artboards::all_button_width(app); // fork: UPSTREAM.md › Artboards panel
     hr_with_all_button(app, ui, all_w, |ui| fork_one_row(ui, false, (BlendMode::Normal, false), (100.0, 100.0), None, &mut Vec::new()));
     ui.add_space(2.0);

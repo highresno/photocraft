@@ -560,6 +560,130 @@ fn dialog(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
 }
 
+
+// fork: Magnus's layouts (UPSTREAM.md › Layouts: one Default plus my own). The top-bar switcher
+// lists one Default layout (upstream's Essentials preset), his saved layouts, and Save / Rename /
+// Delete / Reset to Default. Upstream's other presets are hidden. `false` brings them back.
+pub const HR_LAYOUTS: bool = true;
+const HR_RENAME: &str = "window.workspace.renameWorkspace";
+const HR_DEFAULT_LABEL: &str = "Default";
+const HR_ACTION: char = '\u{1}';
+
+fn hr_switcher_options(app: &PhotocraftApp) -> Vec<(String, String)> {
+    let saved = saved_names(app);
+    let mut opts = vec![("Essentials".to_string(), HR_DEFAULT_LABEL.to_string())];
+    opts.extend(saved.iter().map(|n| (n.clone(), n.clone())));
+    opts.push((format!("{HR_ACTION}save"), "Save Layout…".into()));
+    if !saved.is_empty() {
+        opts.push((format!("{HR_ACTION}rename"), "Rename Layout…".into()));
+        opts.push((format!("{HR_ACTION}delete"), "Delete Layout…".into()));
+    }
+    opts.push((format!("{HR_ACTION}reset"), "Reset to Default".into()));
+    opts
+}
+
+/// Whether a switcher key starts a new block (the saved layouts, then the actions).
+pub fn hr_starts_group(app: &PhotocraftApp, key: &str) -> bool {
+    key.starts_with(HR_ACTION) && key.ends_with("save") || saved_names(app).first().is_some_and(|first| first == key)
+}
+
+/// Runs the switcher's pick: an action, or a layout to switch to.
+pub fn hr_pick(app: &mut PhotocraftApp, key: String) {
+    let Some(action) = key.strip_prefix(HR_ACTION) else {
+        app.ui.workspace = key;
+        crate::menus::apply_workspace(app);
+        return;
+    };
+    let custom = app.session.prefs().workspaces.contains_key(&app.ui.workspace).then(|| app.ui.workspace.clone());
+    let result = match action {
+        "save" => open(app, "newWorkspace", json!({"name": custom.unwrap_or_default(), "keyboardShortcuts": false, "menus": false, "toolbar": false})),
+        // fork: the title-bar layout menu (UPSTREAM.md › Title bar: layout menu and update button).
+        "new" => open(app, "newWorkspace", json!({"name": "", "keyboardShortcuts": false, "menus": false, "toolbar": false})),
+        "update" => match custom {
+            Some(name) => hr_update_layout(app, &name),
+            None => Err("Default can't be changed; save the panels as a new layout instead".into()),
+        },
+        "revert" => {
+            crate::menus::apply_workspace(app);
+            Ok(Value::Null)
+        }
+        "rename" => {
+            let name = hr_current_or_first(app);
+            open(app, "renameWorkspace", json!({"name": name, "newName": name}))
+        }
+        "delete" => {
+            let name = hr_current_or_first(app);
+            open(app, "deleteWorkspace", json!({"name": name}))
+        }
+        _ => {
+            app.ui.workspace = "Essentials".into();
+            crate::menus::apply_workspace(app);
+            Ok(Value::Null)
+        }
+    };
+    if let Err(e) = result {
+        app.ui.status = e;
+    }
+}
+
+/// The current layout when it is a saved one, else the first saved layout.
+fn hr_current_or_first(app: &PhotocraftApp) -> String {
+    let prefs = app.session.prefs();
+    if prefs.workspaces.contains_key(&app.ui.workspace) {
+        return app.ui.workspace.clone();
+    }
+    prefs.workspaces.keys().next().cloned().unwrap_or_default()
+}
+
+/// A workspace name the switcher no longer lists (an upstream preset) reads as Default.
+pub fn hr_known_workspace(app: &mut PhotocraftApp) {
+    if HR_LAYOUTS && app.ui.workspace != "Essentials" && !app.session.prefs().workspaces.contains_key(&app.ui.workspace) {
+        app.ui.workspace = "Essentials".into();
+    }
+}
+
+fn hr_rename(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
+    let name = p.get("name").and_then(Value::as_str).ok_or("pass `name`")?.to_string();
+    let new_name = p.get("newName").and_then(Value::as_str).map(str::trim).unwrap_or("").to_string();
+    if new_name.is_empty() {
+        return Err("a layout needs a name".into());
+    }
+    if PRESETS.contains(&new_name.as_str()) || new_name.eq_ignore_ascii_case(HR_DEFAULT_LABEL) {
+        return Err(format!("\"{new_name}\" is the built-in layout"));
+    }
+    let prefs = app.session.prefs();
+    let Some(ws) = prefs.workspaces.get(&name).cloned() else { return Err(format!("no saved layout \"{name}\"")) };
+    if new_name != name && prefs.workspaces.contains_key(&new_name) {
+        return Err(format!("a layout named \"{new_name}\" already exists"));
+    }
+    app.session.prefs.edit(|pr| {
+        pr.workspaces.remove(&name);
+        pr.workspaces.insert(new_name.clone(), ws);
+    });
+    if app.ui.workspace == name {
+        app.ui.workspace = new_name.clone();
+    }
+    Ok(json!({"renamed": name, "to": new_name}))
+}
+
+/// fork: a switcher key for a layout action (`new`, `update`, `revert`, `rename`, `delete`,
+/// `reset`), for [`hr_pick`].
+pub fn hr_action_key(action: &str) -> String {
+    format!("{HR_ACTION}{action}")
+}
+
+/// fork: the Default layout's key and label.
+pub const HR_DEFAULT_KEY: &str = "Essentials";
+pub const HR_DEFAULT_NAME: &str = HR_DEFAULT_LABEL;
+
+/// fork: Save Changes to the current saved layout: the panels as they are now, keeping the
+/// keyboard shortcuts, menus and toolbar the layout already carried.
+fn hr_update_layout(app: &mut PhotocraftApp, name: &str) -> Result<Value, String> {
+    let saved = app.session.prefs().workspaces.get(name).cloned().unwrap_or_default();
+    let has = |k: &str| saved.get(k).is_some();
+    new_workspace(app, &json!({"name": name, "keyboardShortcuts": has("shortcuts"), "menus": has("menus"), "toolbar": has("toolbar")}))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -851,127 +975,4 @@ mod tests {
         let d = app.session.active().unwrap().doc.id;
         assert_eq!(app.session.color.hdr[&d].exposure, 1.5);
     }
-}
-
-// fork: Magnus's layouts (UPSTREAM.md › Layouts: one Default plus my own). The top-bar switcher
-// lists one Default layout (upstream's Essentials preset), his saved layouts, and Save / Rename /
-// Delete / Reset to Default. Upstream's other presets are hidden. `false` brings them back.
-pub const HR_LAYOUTS: bool = true;
-const HR_RENAME: &str = "window.workspace.renameWorkspace";
-const HR_DEFAULT_LABEL: &str = "Default";
-const HR_ACTION: char = '\u{1}';
-
-fn hr_switcher_options(app: &PhotocraftApp) -> Vec<(String, String)> {
-    let saved = saved_names(app);
-    let mut opts = vec![("Essentials".to_string(), HR_DEFAULT_LABEL.to_string())];
-    opts.extend(saved.iter().map(|n| (n.clone(), n.clone())));
-    opts.push((format!("{HR_ACTION}save"), "Save Layout…".into()));
-    if !saved.is_empty() {
-        opts.push((format!("{HR_ACTION}rename"), "Rename Layout…".into()));
-        opts.push((format!("{HR_ACTION}delete"), "Delete Layout…".into()));
-    }
-    opts.push((format!("{HR_ACTION}reset"), "Reset to Default".into()));
-    opts
-}
-
-/// Whether a switcher key starts a new block (the saved layouts, then the actions).
-pub fn hr_starts_group(app: &PhotocraftApp, key: &str) -> bool {
-    key.starts_with(HR_ACTION) && key.ends_with("save") || saved_names(app).first().is_some_and(|first| first == key)
-}
-
-/// Runs the switcher's pick: an action, or a layout to switch to.
-pub fn hr_pick(app: &mut PhotocraftApp, key: String) {
-    let Some(action) = key.strip_prefix(HR_ACTION) else {
-        app.ui.workspace = key;
-        crate::menus::apply_workspace(app);
-        return;
-    };
-    let custom = app.session.prefs().workspaces.contains_key(&app.ui.workspace).then(|| app.ui.workspace.clone());
-    let result = match action {
-        "save" => open(app, "newWorkspace", json!({"name": custom.unwrap_or_default(), "keyboardShortcuts": false, "menus": false, "toolbar": false})),
-        // fork: the title-bar layout menu (UPSTREAM.md › Title bar: layout menu and update button).
-        "new" => open(app, "newWorkspace", json!({"name": "", "keyboardShortcuts": false, "menus": false, "toolbar": false})),
-        "update" => match custom {
-            Some(name) => hr_update_layout(app, &name),
-            None => Err("Default can't be changed; save the panels as a new layout instead".into()),
-        },
-        "revert" => {
-            crate::menus::apply_workspace(app);
-            Ok(Value::Null)
-        }
-        "rename" => {
-            let name = hr_current_or_first(app);
-            open(app, "renameWorkspace", json!({"name": name, "newName": name}))
-        }
-        "delete" => {
-            let name = hr_current_or_first(app);
-            open(app, "deleteWorkspace", json!({"name": name}))
-        }
-        _ => {
-            app.ui.workspace = "Essentials".into();
-            crate::menus::apply_workspace(app);
-            Ok(Value::Null)
-        }
-    };
-    if let Err(e) = result {
-        app.ui.status = e;
-    }
-}
-
-/// The current layout when it is a saved one, else the first saved layout.
-fn hr_current_or_first(app: &PhotocraftApp) -> String {
-    let prefs = app.session.prefs();
-    if prefs.workspaces.contains_key(&app.ui.workspace) {
-        return app.ui.workspace.clone();
-    }
-    prefs.workspaces.keys().next().cloned().unwrap_or_default()
-}
-
-/// A workspace name the switcher no longer lists (an upstream preset) reads as Default.
-pub fn hr_known_workspace(app: &mut PhotocraftApp) {
-    if HR_LAYOUTS && app.ui.workspace != "Essentials" && !app.session.prefs().workspaces.contains_key(&app.ui.workspace) {
-        app.ui.workspace = "Essentials".into();
-    }
-}
-
-fn hr_rename(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
-    let name = p.get("name").and_then(Value::as_str).ok_or("pass `name`")?.to_string();
-    let new_name = p.get("newName").and_then(Value::as_str).map(str::trim).unwrap_or("").to_string();
-    if new_name.is_empty() {
-        return Err("a layout needs a name".into());
-    }
-    if PRESETS.contains(&new_name.as_str()) || new_name.eq_ignore_ascii_case(HR_DEFAULT_LABEL) {
-        return Err(format!("\"{new_name}\" is the built-in layout"));
-    }
-    let prefs = app.session.prefs();
-    let Some(ws) = prefs.workspaces.get(&name).cloned() else { return Err(format!("no saved layout \"{name}\"")) };
-    if new_name != name && prefs.workspaces.contains_key(&new_name) {
-        return Err(format!("a layout named \"{new_name}\" already exists"));
-    }
-    app.session.prefs.edit(|pr| {
-        pr.workspaces.remove(&name);
-        pr.workspaces.insert(new_name.clone(), ws);
-    });
-    if app.ui.workspace == name {
-        app.ui.workspace = new_name.clone();
-    }
-    Ok(json!({"renamed": name, "to": new_name}))
-}
-
-/// fork: a switcher key for a layout action (`new`, `update`, `revert`, `rename`, `delete`,
-/// `reset`), for [`hr_pick`].
-pub fn hr_action_key(action: &str) -> String {
-    format!("{HR_ACTION}{action}")
-}
-
-/// fork: the Default layout's key and label.
-pub const HR_DEFAULT_KEY: &str = "Essentials";
-pub const HR_DEFAULT_NAME: &str = HR_DEFAULT_LABEL;
-
-/// fork: Save Changes to the current saved layout: the panels as they are now, keeping the
-/// keyboard shortcuts, menus and toolbar the layout already carried.
-fn hr_update_layout(app: &mut PhotocraftApp, name: &str) -> Result<Value, String> {
-    let saved = app.session.prefs().workspaces.get(name).cloned().unwrap_or_default();
-    let has = |k: &str| saved.get(k).is_some();
-    new_workspace(app, &json!({"name": name, "keyboardShortcuts": has("shortcuts"), "menus": has("menus"), "toolbar": has("toolbar")}))
 }

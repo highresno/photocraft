@@ -316,8 +316,6 @@ fn command_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: 
         _ if crate::pattern_fill_ui::owns(fields) => crate::pattern_fill_ui::body(app, ui, fields),
         _ if crate::stroke_ui::owns(fields) => crate::stroke_ui::body(ui, fields),
         _ if crate::new_group_ui::owns(fields) => crate::new_group_ui::body(ui, fields),
-        _ if crate::hr_swatch_pick::owns(fields) => crate::hr_swatch_pick::body(app, ui, fields), // fork
-        _ if crate::hr_bleed_guide::owns(fields) => crate::hr_bleed_guide::body(ui, fields),      // fork
         _ if crate::snapshot_dialog::owns(fields) => crate::snapshot_dialog::body(ui, fields),
         _ if crate::channel_options_ui::owns(fields) => crate::channel_options_ui::body(ui, fields),
         _ if crate::channel_options_ui::owns_new_spot(fields) => crate::channel_options_ui::new_spot_body(ui, fields),
@@ -338,9 +336,22 @@ fn command_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: 
         _ if crate::stack_dialog::owns(fields) => crate::stack_dialog::body(app, ui, fields, d.id),
         _ if crate::tool_reset::owns(fields) => crate::tool_reset::body(ui),
         _ if crate::crop_presets::owns(fields) => crate::crop_presets::body(app, ui, fields),
-        _ => return command_body_more(app, ui, d, fields, id),
+        _ => return fork_command_body(app, ui, d, fields, id), // fork: Photo's own dialogs, then the rest
     }
     outcome
+}
+
+/// fork: Photo's own command dialogs (Swatch Picker, bleed guides), else [`command_body_more`].
+fn fork_command_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: &mut Fields, id: egui::Id) -> Option<bool> {
+    if crate::hr_swatch_pick::owns(fields) {
+        crate::hr_swatch_pick::body(app, ui, fields);
+        None
+    } else if crate::hr_bleed_guide::owns(fields) {
+        crate::hr_bleed_guide::body(ui, fields);
+        None
+    } else {
+        command_body_more(app, ui, d, fields, id)
+    }
 }
 
 /// The rest of the command dialogs: files, colour, export, sizing, filters and forms.
@@ -1173,8 +1184,6 @@ fn confirm_command(app: &mut PhotocraftApp, d: Dialog) -> Result<Value, String> 
         _ if crate::pattern_fill_ui::owns(&d.fields) => crate::pattern_fill_ui::confirm(app, &d.fields),
         _ if crate::stroke_ui::owns(&d.fields) => crate::stroke_ui::confirm(app, &d.fields),
         _ if crate::new_group_ui::owns(&d.fields) => crate::new_group_ui::confirm(app, &d.fields),
-        _ if crate::hr_swatch_pick::owns(&d.fields) => crate::hr_swatch_pick::confirm(app, &d.fields), // fork
-        _ if crate::hr_bleed_guide::owns(&d.fields) => crate::hr_bleed_guide::confirm(app, &d.fields), // fork
         _ if crate::snapshot_dialog::owns(&d.fields) => crate::snapshot_dialog::confirm(app, &d.fields),
         _ if crate::channel_options_ui::owns(&d.fields) => crate::channel_options_ui::confirm(app, &d.fields),
         _ if crate::channel_options_ui::owns_new_spot(&d.fields) => crate::channel_options_ui::confirm_new_spot(app, &d.fields),
@@ -1195,7 +1204,18 @@ fn confirm_command(app: &mut PhotocraftApp, d: Dialog) -> Result<Value, String> 
         _ if crate::tool_reset::owns(&d.fields) => crate::tool_reset::confirm(app),
         _ if crate::crop_presets::owns(&d.fields) => crate::crop_presets::confirm(app, &d.fields),
         _ if crate::variables_ui::owns(&d.fields) => crate::variables_ui::confirm(app, &d.fields),
-        _ => confirm_command_more(app, d),
+        _ => fork_confirm_command(app, d), // fork: Photo's own dialogs, then the rest
+    }
+}
+
+/// fork: Photo's own command dialogs (Swatch Picker, bleed guides), else [`confirm_command_more`].
+fn fork_confirm_command(app: &mut PhotocraftApp, d: Dialog) -> Result<Value, String> {
+    if crate::hr_swatch_pick::owns(&d.fields) {
+        crate::hr_swatch_pick::confirm(app, &d.fields)
+    } else if crate::hr_bleed_guide::owns(&d.fields) {
+        crate::hr_bleed_guide::confirm(app, &d.fields)
+    } else {
+        confirm_command_more(app, d)
     }
 }
 

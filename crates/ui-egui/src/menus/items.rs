@@ -191,42 +191,7 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
             items.insert(after + 1 + k, it);
         }
     }
-    // fork: Window › Workspace holds Default, Magnus's layouts and the layout actions; upstream's
-    // other presets are hidden (UPSTREAM.md › Layouts: one Default plus my own).
-    if crate::workspace_ui::HR_LAYOUTS {
-        const PRESETS: [&str; 5] = [
-            "window.workspace.photography",
-            "window.workspace.painting",
-            "window.workspace.pixelArt",
-            "window.workspace.graphicAndWeb",
-            "window.workspace.motion",
-        ];
-        items.retain(|i| !PRESETS.contains(&i.id.as_str()));
-        for (id, label) in [
-            ("window.workspace.essentials", "Default"),
-            ("window.workspace.resetWorkspace", "Reset to Default"),
-            ("window.workspace.newWorkspace", "Save Layout…"),
-            ("window.workspace.deleteWorkspace", "Delete Layout…"),
-        ] {
-            if let Some(item) = items.iter_mut().find(|i| i.id == id) {
-                item.label = label.into();
-            }
-        }
-        if let Some(at) = items.iter().position(|i| i.id == "window.workspace.deleteWorkspace") {
-            let enabled = !crate::workspace_ui::saved_names(app).is_empty();
-            let path = vec!["Window".into(), "Workspace".into()];
-            let rename = MenuItem {
-                id: "window.workspace.renameWorkspace".into(),
-                label: "Rename Layout…".into(),
-                path,
-                shortcut: None,
-                enabled,
-                checked: None,
-                color: None,
-            };
-            items.insert(at, rename);
-        }
-    }
+    hr_workspace_items(app, &mut items); // fork: UPSTREAM.md › Layouts: one Default plus my own
     // fork: no links to the original PhotoCraft's website, Discord, GitHub or issue tracker
     // (UPSTREAM.md › No PhotoCraft branding).
     items.retain(|i| !matches!(i.id.as_str(), "help.discord" | "help.website" | "help.artcraftWebsite" | "help.github" | "help.reportIssue"));
@@ -291,6 +256,45 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
         item.enabled = is_enabled(app, &item.id);
     }
     items
+}
+
+/// fork: Window › Workspace holds Default, Magnus's layouts and the layout actions; upstream's
+/// other presets are hidden (UPSTREAM.md › Layouts: one Default plus my own).
+fn hr_workspace_items(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
+    if crate::workspace_ui::HR_LAYOUTS {
+        const PRESETS: [&str; 5] = [
+            "window.workspace.photography",
+            "window.workspace.painting",
+            "window.workspace.pixelArt",
+            "window.workspace.graphicAndWeb",
+            "window.workspace.motion",
+        ];
+        items.retain(|i| !PRESETS.contains(&i.id.as_str()));
+        for (id, label) in [
+            ("window.workspace.essentials", "Default"),
+            ("window.workspace.resetWorkspace", "Reset to Default"),
+            ("window.workspace.newWorkspace", "Save Layout…"),
+            ("window.workspace.deleteWorkspace", "Delete Layout…"),
+        ] {
+            if let Some(item) = items.iter_mut().find(|i| i.id == id) {
+                item.label = label.into();
+            }
+        }
+        if let Some(at) = items.iter().position(|i| i.id == "window.workspace.deleteWorkspace") {
+            let enabled = !crate::workspace_ui::saved_names(app).is_empty();
+            let path = vec!["Window".into(), "Workspace".into()];
+            let rename = MenuItem {
+                id: "window.workspace.renameWorkspace".into(),
+                label: "Rename Layout…".into(),
+                path,
+                shortcut: None,
+                enabled,
+                checked: None,
+                color: None,
+            };
+            items.insert(at, rename);
+        }
+    }
 }
 
 /// Background tint of an Edit › Menus colour name.

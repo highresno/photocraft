@@ -255,32 +255,7 @@ pub(super) fn layer_row(
     // triangle or the clip arrow on every row, faint lines for the nesting, then the thumbnail.
     let finder = super::hr_layers_finder::compact(ctx);
     let toggled = if finder {
-        x = rect.left() + super::hr_layers_finder::SLOT_X;
-        let step = crate::layer_row_ui::indent(1, rect.width(), fixed).min(14.0);
-        for d in 0..depth {
-            let lx = (x + d as f32 * step + crate::layer_tree_ui::TRIANGLE_W / 2.0 - 1.0).round() + 0.5;
-            painter.line_segment([pos2(lx, rect.top()), pos2(lx, rect.bottom())], Stroke::new(1.0, t.separator));
-        }
-        x += depth as f32 * step;
-        if l.is_group() {
-            crate::layer_tree_ui::disclosure(ui, rect, &mut x, l, actions)
-        } else if super::hr_layers_finder::has_effects(l) {
-            // A layer's effects list opens and closes from the same slot as a group's contents.
-            let open = app.session.active().is_none_or(|d| !d.fx_collapsed.contains(&l.id));
-            let clicked = super::hr_layers_finder::effects_disclosure(ui, &painter, rect, x, l, open, actions);
-            x += crate::layer_tree_ui::TRIANGLE_W;
-            if l.clipped {
-                paint_clipping_indicator(&painter, pos2(x + 1.0, rect.center().y), t.accent);
-                x += 12.0;
-            }
-            clicked
-        } else {
-            if l.clipped {
-                paint_clipping_indicator(&painter, pos2(x + 1.0, rect.center().y), t.accent);
-            }
-            x += crate::layer_tree_ui::TRIANGLE_W;
-            false
-        }
+        finder_slot(app, ui, (&painter, &t), (l, depth, fixed), rect, &mut x, actions)
     } else {
         let steps = if !l.is_group() && depth > 0 { depth + 1 } else { depth };
         x += 28.0 + crate::layer_row_ui::indent(steps, rect.width(), fixed);
@@ -314,17 +289,7 @@ pub(super) fn layer_row(
     } else {
         Default::default()
     };
-    // fork: a hidden layer's thumbnails are greyed out, like its name.
-    if !l.visible && ts > 0.0 {
-        let veil = t.dock.gamma_multiply(0.65);
-        for r in std::iter::once(thumb).chain(masks.thumbs.iter().map(|(_, r)| *r)) {
-            painter.rect_filled(r, 0.0, veil);
-        }
-    }
-    // fork: the selected row's outline goes over the edge-to-edge thumbnails.
-    if !finder {
-        paint_selected_outline(&painter, &t, rect, selected); // fork: Finder rows show only the tint
-    }
+    fork_thumb_overlays(&painter, &t, (l, ts, thumb, &masks), rect, selected && !finder); // fork
     let rc = RowCtx { l, doc, row, rect, ts, thumb, resp: &resp, masks: &masks };
     paint_target_brackets(app, &painter, &t, &rc);
     // Right-hand indicators first; the name gets what is left and ends in "…" (#144).
@@ -402,18 +367,78 @@ pub(super) fn layer_row(
     // anywhere else on the row opens Layer Style (#350, #537).
     // The first click already made this the active layer.
     handle_row_double_click(app, ui.ctx(), &rc, name_rect, actions);
-    // fork: the rename edits the name where it stands, in its own font (UPSTREAM.md › Rename
-    // layers in place).
+    fork_rename_field(ui, &t, &rc, (name_rect, x, name_right), actions); // fork
+    row_context_menu(app, ui, &rc, &eye_resp, actions);
+    rect
+}
+
+/// fork: a Finder row's left slots (UPSTREAM.md › Finder Layers panel): faint nesting lines, then
+/// the group triangle, the effects triangle or the clip arrow. Returns whether a triangle toggled.
+fn finder_slot(
+    app: &PhotocraftApp,
+    ui: &mut egui::Ui,
+    (painter, t): (&egui::Painter, &Tokens),
+    (l, depth, fixed): (&Layer, usize, f32),
+    rect: Rect,
+    out_x: &mut f32,
+    actions: &mut Vec<(String, Value)>,
+) -> bool {
+    let mut x = rect.left() + super::hr_layers_finder::SLOT_X;
+    let step = crate::layer_row_ui::indent(1, rect.width(), fixed).min(14.0);
+    for d in 0..depth {
+        let lx = (x + d as f32 * step + crate::layer_tree_ui::TRIANGLE_W / 2.0 - 1.0).round() + 0.5;
+        painter.line_segment([pos2(lx, rect.top()), pos2(lx, rect.bottom())], Stroke::new(1.0, t.separator));
+    }
+    x += depth as f32 * step;
+    let toggled = if l.is_group() {
+        crate::layer_tree_ui::disclosure(ui, rect, &mut x, l, actions)
+    } else if super::hr_layers_finder::has_effects(l) {
+        // A layer's effects list opens and closes from the same slot as a group's contents.
+        let open = app.session.active().is_none_or(|d| !d.fx_collapsed.contains(&l.id));
+        let clicked = super::hr_layers_finder::effects_disclosure(ui, painter, rect, x, l, open, actions);
+        x += crate::layer_tree_ui::TRIANGLE_W;
+        if l.clipped {
+            paint_clipping_indicator(painter, pos2(x + 1.0, rect.center().y), t.accent);
+            x += 12.0;
+        }
+        clicked
+    } else {
+        if l.clipped {
+            paint_clipping_indicator(painter, pos2(x + 1.0, rect.center().y), t.accent);
+        }
+        x += crate::layer_tree_ui::TRIANGLE_W;
+        false
+    };
+    *out_x = x;
+    toggled
+}
+
+/// fork: a hidden layer's thumbnails are greyed out, like its name; the selected row's outline
+/// goes over the edge-to-edge thumbnails (`outline`: Finder rows show only the tint).
+fn fork_thumb_overlays(painter: &egui::Painter, t: &Tokens, (l, ts, thumb, masks): (&Layer, f32, Rect, &crate::mask_thumbs_ui::MaskRects), rect: Rect, outline: bool) {
+    if !l.visible && ts > 0.0 {
+        let veil = t.dock.gamma_multiply(0.65);
+        for r in std::iter::once(thumb).chain(masks.thumbs.iter().map(|(_, r)| *r)) {
+            painter.rect_filled(r, 0.0, veil);
+        }
+    }
+    if outline {
+        paint_selected_outline(painter, t, rect, true);
+    }
+}
+
+/// fork: the rename edits the name where it stands, in its own font (UPSTREAM.md › Rename layers
+/// in place).
+fn fork_rename_field(ui: &mut egui::Ui, t: &Tokens, rc: &RowCtx<'_>, (name_rect, x, name_right): (Option<Rect>, f32, f32), actions: &mut Vec<(String, Value)>) {
+    let rect = rc.rect;
     let edit_rect = match name_rect {
         Some(n) => Rect::from_min_max(n.min, pos2(name_right.max(n.left() + 40.0), n.max.y)),
         None => Rect::from_min_max(pos2(x, rect.center().y - 9.0), pos2(name_right.max(x + 40.0), rect.center().y + 9.0)),
     };
-    let name_font = row_name_font(&t, l, rc.row.selected);
-    if let Some(done) = crate::layer_row_ui::rename_field(ui, l.id.0, edit_rect, name_font) {
+    let name_font = row_name_font(t, rc.l, rc.row.selected);
+    if let Some(done) = crate::layer_row_ui::rename_field(ui, rc.l.id.0, edit_rect, name_font) {
         actions.push(done);
     }
-    row_context_menu(app, ui, &rc, &eye_resp, actions);
-    rect
 }
 
 /// What the row helpers share once the row's thumbnails are laid out.

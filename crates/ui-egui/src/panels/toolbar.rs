@@ -552,36 +552,14 @@ pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_column
     // fork: Fill and Stroke tips and a None context menu in a vector context.
     let (fg_tip, bg_tip) =
         if hr { (tl!("Fill (foreground color)"), tl!("Stroke (background color)")) } else { (tl!("Set foreground color"), tl!("Set background color")) };
-    if hr {
-        for (resp, stroke) in [(&fg_resp, false), (&bg_resp, true)] {
-            resp.context_menu(|ui| {
-                if ui.button(tl!("None")).clicked() {
-                    crate::hr_shape_paint::set_none(app, stroke);
-                    ui.close();
-                }
-            });
-        }
-    }
+    hr_chip_menus(app, [&fg_resp, &bg_resp], hr);
     if fg_resp.on_hover_text(fg_tip).clicked() {
         crate::color_picker_ui::open(app, "foreground");
     } else if bg_resp.on_hover_text(bg_tip).clicked() {
         crate::color_picker_ui::open(app, "background");
     }
     // fork: None for the fill (Alt: the stroke) in the free corner under the fill chip.
-    if hr && !studio {
-        let n = Rect::from_min_size(pos2(fg.left(), fg.bottom() + 2.5), vec2(step - 2.5, step - 2.5));
-        let nr = ui.interact(n, ui.scope_id().with("hr-none"), Sense::click());
-        let ink = if nr.hovered() { t.text } else { t.icon };
-        let p = ui.painter();
-        p.rect_filled(n, 1.0, Color32::WHITE);
-        p.rect_stroke(n, 1.0, Stroke::new(1.0, ink), StrokeKind::Inside);
-        p.line_segment([n.shrink(1.5).left_bottom(), n.shrink(1.5).right_top()], Stroke::new(1.2, t.danger));
-        nr.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("None (Alt: stroke)")));
-        if nr.on_hover_text(tl!("None: no fill (Alt-click: no stroke)")).clicked() {
-            let alt = ui.input(|i| i.modifiers.alt);
-            crate::hr_shape_paint::set_none(app, alt);
-        }
-    }
+    hr_none_corner(app, ui, (fg, step), (hr, studio));
     // Default Colors at the left, Switch Colors at the right, over the chips.
     let (dr, sr) = if studio {
         // Switch Colors is a curve right under the chips, centred on them so its heads touch
@@ -678,6 +656,41 @@ pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_column
         } else {
             chip_command(app, "tools.defaultColors");
         }
+    }
+}
+
+/// fork: Fill and Stroke chips' right-click None menus.
+fn hr_chip_menus(app: &mut PhotocraftApp, [fg_resp, bg_resp]: [&egui::Response; 2], hr: bool) {
+    if !hr {
+        return;
+    }
+    for (resp, stroke) in [(fg_resp, false), (bg_resp, true)] {
+        resp.context_menu(|ui| {
+            if ui.button(tl!("None")).clicked() {
+                crate::hr_shape_paint::set_none(app, stroke);
+                ui.close();
+            }
+        });
+    }
+}
+
+/// fork: None for the fill (Alt: the stroke) in the free corner under the fill chip.
+fn hr_none_corner(app: &mut PhotocraftApp, ui: &mut egui::Ui, (fg, step): (Rect, f32), (hr, studio): (bool, bool)) {
+    if !hr || studio {
+        return;
+    }
+    let t = Tokens::get(ui.ctx());
+    let n = Rect::from_min_size(pos2(fg.left(), fg.bottom() + 2.5), vec2(step - 2.5, step - 2.5));
+    let nr = ui.interact(n, ui.scope_id().with("hr-none"), Sense::click());
+    let ink = if nr.hovered() { t.text } else { t.icon };
+    let p = ui.painter();
+    p.rect_filled(n, 1.0, Color32::WHITE);
+    p.rect_stroke(n, 1.0, Stroke::new(1.0, ink), StrokeKind::Inside);
+    p.line_segment([n.shrink(1.5).left_bottom(), n.shrink(1.5).right_top()], Stroke::new(1.2, t.danger));
+    nr.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("None (Alt: stroke)")));
+    if nr.on_hover_text(tl!("None: no fill (Alt-click: no stroke)")).clicked() {
+        let alt = ui.input(|i| i.modifiers.alt);
+        crate::hr_shape_paint::set_none(app, alt);
     }
 }
 
