@@ -1886,6 +1886,7 @@ the same commit. Format:
 - What: Window › Image Trace, a dockable panel (tab 6 of the Character group) with the same fields
   as Layer › Image Trace… (preset, mode, only the fields the mode uses), Trace (runs `image.trace`
   on the active layer), Preview… (opens the dialog with live preview from these settings) and Reset.
+  Its settings are saved as soon as they change, so they survive a restart (2026-12-06 audit).
 - Why: Magnus asked where the Image Trace panel was (Vector/Illustrator have one).
 - Files: `crates/ui-egui/src/panels/hr_trace_panel.rs` (new); `// fork:` lines in `panels.rs`,
   `panels/dock.rs` (body), `dock.rs` (Character tabs), `panels/panel_docking.rs` (PANELS, icon),

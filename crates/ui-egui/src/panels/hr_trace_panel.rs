@@ -2,7 +2,7 @@
 //! Trace panel). It shows the same fields as Layer › Image Trace… (preset, mode, threshold,
 //! colours and the rest, only those the mode uses), then Trace runs `image.trace` on the active
 //! layer. Preview… opens the dialog with its live canvas preview, starting from these settings.
-//! The settings are kept for the session and remembered like the dialog's.
+//! The settings are remembered like the dialog's, as soon as they change.
 
 use serde_json::{Map, Value};
 
@@ -44,8 +44,13 @@ pub(crate) fn trace_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             fields = f;
         }
     }
-    if run || preview {
+    // Remembered as soon as they change (once a drag ends), so a restart keeps them (2026-12-06
+    // audit; before, only Trace and Preview… saved them).
+    let saved_id = id.with("saved");
+    let changed = ui.ctx().data(|d| d.get_temp::<Map<String, Value>>(saved_id)).is_none_or(|s| s != fields);
+    if run || preview || (changed && !ui.ctx().input(|i| i.pointer.any_down())) {
         filter_dialog::remember(app, TRACE, &fields);
+        ui.ctx().data_mut(|d| d.insert_temp(saved_id, fields.clone()));
     }
     if run {
         match app.run(TRACE, filter_dialog::params_of(&fields)) {
