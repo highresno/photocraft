@@ -300,7 +300,8 @@ the same commit. Format:
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"
   prompt (Undo brings them back). After a click in the Layers panel, Delete or Backspace deletes
   the selected layers in one History step, even while a path tool has anchors or a work path
-  selected on the canvas. A pixel selection keeps Edit › Clear (clears the pixels), and a
+  selected on the canvas, as long as the pointer is over the panel; with the pointer over the
+  canvas, selected anchors or a selected path go instead (2026-12-06 audit). A pixel selection keeps Edit › Clear (clears the pixels), and a
   targeted layer mask is deleted first, as the key does elsewhere. Typing in a field is untouched.
 - Why: Magnus finds the confirmation redundant (Undo is enough) and wants to delete layers from
   the keyboard after picking them in Layers.
