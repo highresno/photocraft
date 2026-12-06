@@ -696,12 +696,29 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
             {
                 let _ = app.run("layer.select", json!({"layer": id}));
             }
-            let anchors: Vec<[usize; 2]> = (0..base.subpaths.len()).flat_map(|s| edit::subpath_anchors(&base, s)).collect();
             let owner = Owner::current(app);
             let ds = &mut app.ui.direct_selection;
-            *ds = DirectSelection { target: Some(target), anchors: anchors.clone(), ..Default::default() };
+            // A shape among several with anchors selected (a marquee over them) leads the drag.
+            if ds.target != Some(target)
+                && let Some(i) = ds.hr_more.iter().position(|(r, _)| *r == target)
+            {
+                let (r, a) = ds.hr_more.remove(i);
+                if let Some(old) = ds.target.replace(r) {
+                    ds.hr_more.push((old, std::mem::replace(&mut ds.anchors, a)));
+                } else {
+                    ds.anchors = a;
+                }
+            }
+            // Its anchors already selected: the drag moves those (and the other shapes' selected
+            // ones), as in Vector; else the press takes all its anchors.
+            let valid = |a: &[usize; 2]| base.subpaths.get(a[0]).is_some_and(|sp| a[1] < sp.knots.len());
+            if ds.target != Some(target) || ds.anchors.is_empty() || !ds.anchors.iter().all(valid) {
+                let anchors: Vec<[usize; 2]> = (0..base.subpaths.len()).flat_map(|s| edit::subpath_anchors(&base, s)).collect();
+                *ds = DirectSelection { target: Some(target), anchors, ..Default::default() };
+            }
+            ds.segment = None;
             ds.owner = owner;
-            ds.drag = Some(Drag::Edit { target, base, edit: Edit::Anchors(anchors), start: p, end: p, preview: None });
+            ds.drag = Some(Drag::Edit { target, base, edit: Edit::Anchors(ds.anchors.clone()), start: p, end: p, preview: None });
             return true;
         }
         let owner = Owner::current(app);
@@ -813,9 +830,15 @@ fn fill_hit(app: &PhotocraftApp, p: [f64; 2]) -> Option<(PathRef, Path)> {
     let st = app.session.active()?;
     let tol = 4.0 / f64::from(app.point_zoom().max(0.01));
     let id = photocraft_engine::pick_cmds::hr_move_auto_select_target(&st.doc, p, false, tol)?;
-    let photocraft_doc::LayerContent::Shape(sh) = &st.doc.layer(id)?.content else { return None };
+    if !matches!(st.doc.layer(id)?.content, photocraft_doc::LayerContent::Shape(_)) {
+        return None;
+    }
     let target = PathRef::Layer(id.0);
-    (writable(app, &target) && !sh.path.subpaths.is_empty()).then(|| (target, sh.path.clone()))
+    // The path Direct Selection edits: the sharp one of a shape with Live Corners, whose anchor
+    // numbers the commands use (the drawn path's arcs have more anchors, so a drag of those
+    // anchors was refused and snapped back).
+    let path = path_of(app, &target)?.into_owned();
+    (writable(app, &target) && !path.subpaths.is_empty()).then_some((target, path))
 }
 
 /// Is the segment leaving knot `k` straight: both of its handles retracted? The distance test is

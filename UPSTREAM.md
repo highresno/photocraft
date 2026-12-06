@@ -1557,7 +1557,10 @@ the same commit. Format:
   its anchors go (`hr_shown`, `fill_hit`, `marquee` fork block). A Direct Selection marquee over several
   shapes (selected or not) selects the anchors inside on all of them (`hr_more`); dragging one
   moves them all in one History step (extra `path.moveAnchors` with a shared `coalesce` key).
-  A click on an image layer selects that layer.
+  A click on an image layer selects that layer. A press on a shape's body with some of its anchors selected
+  drags those selected anchors (and other shapes' selected ones), not all; with none selected it
+  takes all. `fill_hit` reads the sharp path of a shape with Live Corners (it read the drawn
+  path, whose arc anchors the commands don't know, so the drag snapped back).
 - Why: Magnus wants the Move tool to work exactly like Vector's Selection tool when working with
   vectors, and Direct Selection like Vector's.
 - Files: `crates/engine/src/hr_vector_layer.rs` (`object_of`, `outline_near`), `// fork:` lines in `engine/src/cmd/pick_cmds.rs` (`top_group`,
