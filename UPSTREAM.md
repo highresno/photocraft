@@ -77,6 +77,7 @@ the same commit. Format:
   - #9873 (NetterSilver): Progress bars no longer get stuck at 0%. Upstream title: "Fix job progress getting stuck at 0% after a -0.0 report".
   - #9949 (denstu473): Converting point text to paragraph text no longer wraps lines when indents are set. Upstream title: "fix(type): include paragraph indents in converted frame width".
   - #10038 (Finn Newick): Save for Web fits in small windows. Upstream title: "fix(ui): Save for Web fits windows smaller than its minimum size (#9965)".
+  - #10123 (athulsreekumar): The Levels histogram stretches with the dialog. Upstream title: "fix(ui): stretch the Levels histogram with the panel".
 <!-- community-fixes-end -->
 
 ### Finder Layers panel (since 2026-12-05)
