@@ -51,7 +51,9 @@ const UNDO_LIMIT: usize = 100;
 const REMEMBERED: &str = "select.refineEdge.workspace";
 const CMD: &str = crate::select_mask_view::COMMAND;
 /// The Output To targets, in Photoshop's order.
-const OUTPUTS: [&str; 6] = ["selection", "layerMask", "newLayer", "newLayerWithMask", "newDocument", "newDocumentWithMask"];
+/// fork: plus "effectMask", the effect mask targeted in Layers (UPSTREAM.md › Select and Mask on
+/// effect masks).
+const OUTPUTS: [&str; 7] = ["selection", "layerMask", "newLayer", "newLayerWithMask", "newDocument", "newDocumentWithMask", "effectMask"];
 /// Photoshop's brush sizes (px).
 const SIZES: std::ops::RangeInclusive<f64> = 1.0..=5000.0;
 
@@ -261,7 +263,7 @@ impl SmOpts {
 
     /// Decontaminating needs new pixels, so (as in Photoshop) it outputs to a new layer or document.
     fn follow_decontaminate(&mut self) {
-        if self.decontaminate && matches!(self.output.as_str(), "selection" | "layerMask") {
+        if self.decontaminate && matches!(self.output.as_str(), "selection" | "layerMask" | "effectMask") {
             self.output = "newLayerWithMask".into();
         }
     }
@@ -419,6 +421,8 @@ pub struct SelectMaskWorkspace {
     revision: u64,
     /// The targeted layer mask is what is refined (`"target": "mask"`).
     target_mask: bool,
+    /// fork: the effect mask targeted in Layers is what is refined (`"target": "effectMask"`).
+    effect_stage: Option<u64>,
     pub opts: SmOpts,
     pub tool: SmTool,
     /// The tools W and L pick: the last of each slot used.
@@ -759,6 +763,8 @@ pub fn open(app: &mut PhotocraftApp) -> Result<(), String> {
     let st = app.session.active().ok_or("no document")?;
     let document = st.doc.id;
     let layer = st.active_layer.filter(|id| st.doc.layer(*id).is_some());
+    let effect_stage = layer.and_then(photocraft_engine::fx_layer_cmds::stage_mask_target);
+    let target_mask = target_mask || effect_stage.is_some();
     let canvas = st.doc.bounds();
     let revision = st.revision;
     let mask_only = st.doc.selection.is_none() && layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| l.mask.is_some());
@@ -771,12 +777,19 @@ pub fn open(app: &mut PhotocraftApp) -> Result<(), String> {
         _ if mask_only || target_mask => opts.output = "layerMask".into(),
         _ => {}
     }
+    // fork: opened on an effect mask, the result goes back into it.
+    if effect_stage.is_some() && !opts.decontaminate {
+        opts.output = "effectMask".into();
+    } else if effect_stage.is_none() && opts.output == "effectMask" {
+        opts.output = "selection".into();
+    }
     let mut w = SelectMaskWorkspace {
         layer,
         document,
         canvas,
         revision,
         target_mask,
+        effect_stage,
         opts,
         tool: SmTool::Quick,
         w_tool: SmTool::Quick,
@@ -848,7 +861,7 @@ fn commit_params(w: &SelectMaskWorkspace) -> Value {
         p.insert("refineStrokes".into(), Value::Array(w.strokes.clone()));
     }
     if w.target_mask {
-        p.insert("target".into(), json!("mask"));
+        p.insert("target".into(), json!(if w.effect_stage.is_some() { "effectMask" } else { "mask" }));
     }
     Value::Object(p)
 }
@@ -1062,6 +1075,7 @@ struct Job {
     layer: Option<LayerId>,
     k: u32,
     target_mask: bool,
+    effect_stage: Option<u64>,
     /// The committed edits and, with Real-Time Refinement, the one being drawn.
     edits: Vec<Value>,
     extra: Option<Value>,
@@ -1100,7 +1114,7 @@ fn job(app: &PhotocraftApp) -> Option<Job> {
         params.insert("refineStrokes".into(), Value::Array(strokes));
     }
     if w.target_mask {
-        params.insert("target".into(), json!("mask"));
+        params.insert("target".into(), json!(if w.effect_stage.is_some() { "effectMask" } else { "mask" }));
     }
     let proxy = w.preview.proxy.as_ref().filter(|(pk, rev, _)| *pk == k && *rev == st.revision).map(|(_, _, d)| Arc::clone(d));
     Some(Job {
@@ -1109,6 +1123,7 @@ fn job(app: &PhotocraftApp) -> Option<Job> {
         layer: w.layer,
         k,
         target_mask: w.target_mask,
+        effect_stage: w.effect_stage,
         edits: w.edits.clone(),
         extra,
         params: Value::Object(params),
@@ -1205,7 +1220,10 @@ fn compute(job: Job, cancel: Option<&photocraft_engine::jobs::JobCtx>) -> Result
     let layer = job.layer.filter(|id| doc.layer(*id).is_some());
     let mut params = job.params;
     let start = || {
-        let mask = layer.and_then(|id| doc.layer(id)).and_then(|l| l.mask.as_ref()).map(|m| m.surface.clone());
+        let l = layer.and_then(|id| doc.layer(id));
+        // fork: the targeted effect mask stands in for the layer mask.
+        let effect = l.zip(job.effect_stage).and_then(|(l, k)| l.effects.stage_masks.iter().find(|(m, _)| *m == k)).map(|(_, m)| m.surface.clone());
+        let mask = effect.or_else(|| l.and_then(|l| l.mask.as_ref()).map(|m| m.surface.clone()));
         if job.target_mask { mask.or_else(|| doc.selection.clone()) } else { doc.selection.clone().or(mask) }
     };
     let scaled = |list: &[Value]| -> Result<Vec<select_mask_edits::SelectionEdit>, String> {
@@ -1650,13 +1668,22 @@ fn properties(ui: &mut egui::Ui, w: &mut SelectMaskWorkspace, t: &Tokens) -> Opt
         w.opts.follow_decontaminate();
         ui.horizontal(|ui| {
             ui.label(tl!("Output To"));
-            let labels =
-                [tl!("Selection"), tl!("Layer Mask"), tl!("New Layer"), tl!("New Layer With Mask"), tl!("New Document"), tl!("New Document With Mask")];
+            let labels = [
+                tl!("Selection"),
+                tl!("Layer Mask"),
+                tl!("New Layer"),
+                tl!("New Layer With Mask"),
+                tl!("New Document"),
+                tl!("New Document With Mask"),
+                tl!("Effect Mask"),
+            ];
+            let effect = w.effect_stage.is_some();
             // Decontaminating makes new pixels: only the new layer and document targets apply.
             let options: Vec<(String, &str)> = OUTPUTS
                 .iter()
                 .zip(labels)
-                .filter(|(o, _)| !w.opts.decontaminate || !matches!(**o, "selection" | "layerMask"))
+                .filter(|(o, _)| !w.opts.decontaminate || !matches!(**o, "selection" | "layerMask" | "effectMask"))
+                .filter(|(o, _)| effect || **o != "effectMask")
                 .map(|(o, l)| (o.to_string(), l))
                 .collect();
             widgets::dropdown(ui, "sm-output-to", tl!("Output To"), &mut w.opts.output, &options, 170.0);

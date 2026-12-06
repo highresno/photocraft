@@ -211,3 +211,38 @@ fn the_canvas_preview_and_redraw_match_a_full_render() {
         set_stage_mask_target(id, None);
     }
 }
+
+/// fork: Select and Mask writes its refined edge into the targeted effect mask
+/// (UPSTREAM.md › Select and Mask on effect masks).
+#[test]
+fn select_and_mask_refines_an_effect_mask() {
+    let _turn = TURN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (mut s, id, original, blurred) = setup(false);
+    let sid = stage_id(&s.active().unwrap().doc.layer(id).unwrap().filter_stack().unwrap().smart_filters[0]).unwrap();
+    // Without a targeted effect mask the output is refused.
+    s.execute("select.all", json!({})).unwrap();
+    assert!(s.execute("select.refineEdge", json!({"output": "effectMask"})).is_err());
+    s.execute("select.deselect", json!({})).unwrap();
+    set_stage_mask_target(id, Some(sid));
+    s.edit("half", |doc, _| {
+        let mut sel = Surface::new(PixelFormat::GRAY8);
+        sel.fill_rect(Rect::new(0, 0, W / 2, H), &[1.0]);
+        doc.selection = Some(sel);
+        Ok(())
+    })
+    .unwrap();
+    s.execute("select.refineEdge", json!({"output": "effectMask", "feather": 6})).unwrap();
+    assert!(s.active().unwrap().doc.selection.is_none(), "the selection is used up");
+    let m = stage_mask_of(&s, id);
+    assert!(m.value(50, 50) > 0.9 && m.value(500, 50) < 0.1, "the left half shows the effect");
+    assert!((1..20).any(|d| { let v = m.value(W / 2 - 10 + d, 200); v > 0.05 && v < 0.95 }), "a feathered edge");
+    let px = flat(&s);
+    let at = |v: &Vec<[f32; 4]>, x: i32, y: i32| v[(y * W + x) as usize];
+    let near = |a: [f32; 4], b: [f32; 4]| (0..3).all(|c| (a[c] - b[c]).abs() < 3.0 / 255.0);
+    assert!(near(at(&px, 50, 50), at(&blurred, 50, 50)) && near(at(&px, 500, 50), at(&original, 500, 50)), "the render follows the mask");
+    // With no selection, the effect mask itself is the start and the default output.
+    let out = s.execute("select.refineEdge", json!({"contrast": 50})).unwrap();
+    assert_eq!(out["output"], "effectMask");
+    assert!(s.execute("select.refineEdge", json!({"output": "bogus"})).is_err());
+    set_stage_mask_target(id, None);
+}

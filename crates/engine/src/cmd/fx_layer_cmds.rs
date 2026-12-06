@@ -1189,6 +1189,24 @@ pub fn set_stage_mask_target(layer: LayerId, stage: Option<u64>) {
     *MASK_TARGET.lock().unwrap_or_else(PoisonError::into_inner) = stage.map(|s| (layer.0, s));
 }
 
+/// fork: replaces effect mask `stage` on layer `id` with `sel`'s values (black outside), keeping
+/// its options, and re-renders the stack (UPSTREAM.md › Select and Mask on effect masks).
+pub(crate) fn write_stage_mask(doc: &mut Document, id: LayerId, stage: u64, sel: &Surface) -> Result<()> {
+    let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
+    let m = l.effects.stage_masks.iter_mut().find(|(m, _)| *m == stage).map(|(_, m)| m).ok_or_else(|| EngineError::Other("that effect has no mask".into()))?;
+    let area = sel.content_bounds();
+    let mut v = Vec::new();
+    sel.read_region_into(area, &mut v);
+    let ch = sel.channels().max(1);
+    let vals: Vec<f32> = v.chunks_exact(ch).map(|px| px[0]).collect();
+    let mut surface = photocraft_doc::LayerMask::hide_all().surface;
+    if !area.is_empty() {
+        surface.write_region(area, &vals);
+    }
+    m.surface = surface;
+    refresh_stack(doc, id)
+}
+
 /// The stage whose mask is painted on `layer`, if any.
 pub fn stage_mask_target(layer: LayerId) -> Option<u64> {
     MASK_TARGET.lock().unwrap_or_else(PoisonError::into_inner).filter(|(l, _)| *l == layer.0).map(|(_, s)| s)

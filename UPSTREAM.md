@@ -2146,6 +2146,20 @@ the same commit. Format:
   `tools/remove_type_layer_tests.rs` that expect the prompt for these tools on Smart Object, type
   and fill layers now see a new layer instead; adapt them if upstream changes the prompt.
 
+### Select and Mask on effect masks (since 2026-12-06)
+- What: an effect's own mask has "Select and Mask…" in its right-click menu. The workspace opens
+  on that mask (its pixels are the starting selection) and OK writes the refined edge back into
+  it, one undo step. `select.refineEdge` gained output `"effectMask"` and `"target":"effectMask"`;
+  with an effect mask targeted and no selection, effectMask is the default output.
+- Why: Magnus's improvement phase 3 (effects gaps): effect masks should be as good as layer masks.
+- Files: `// fork:` lines in `crates/engine/src/cmd/smartselect_cmds.rs` (`refine_edge`,
+  `has_selection_or_mask`, params doc); `write_stage_mask` in `fx_layer_cmds.rs`; test in
+  `fx_layer_cmds/hr_stage_mask_tests.rs`; `effect_stage` and the "Effect Mask" output in
+  `crates/ui-egui/src/dialogs/select_mask_ui.rs`; the menu item in `panels/smart_ui.rs`
+  (`stage_mask_menu`).
+- On sync: if upstream changes `refine_edge`'s output list or the workspace's OUTPUTS, keep
+  `effectMask` last.
+
 ### Live Lens Blur depth (since 2026-12-06)
 - What: Lens Blur stays a live effect when its depth comes from an alpha channel or the layer
   mask (it used to refuse to be live). The depth is read from the document at render time and the

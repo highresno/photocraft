@@ -23,7 +23,7 @@ fn has_selection_or_mask(s: &Session) -> std::result::Result<(), String> {
         return Ok(());
     }
     if let Some(l) = d.active_layer.and_then(|id| d.doc.layer(id))
-        && l.mask.is_some()
+        && (l.mask.is_some() || crate::fx_layer_cmds::stage_mask_target(l.id).is_some())
     {
         return Ok(());
     }
@@ -448,13 +448,24 @@ fn refine_edge(s: &mut Session, p: &Value) -> Result<Value> {
     let amount = f(p, "amount", 100.0).clamp(0.0, 100.0);
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let active = d.active_layer.filter(|id| d.doc.layer(*id).is_some());
-    let default_output =
-        if d.doc.selection.is_none() && active.and_then(|id| d.doc.layer(id)).and_then(|l| l.mask.as_ref()).is_some() { "layerMask" } else { "selection" };
+    let effect_stage = active.and_then(crate::fx_layer_cmds::stage_mask_target);
+    let default_output = if d.doc.selection.is_none() && effect_stage.is_some() {
+        "effectMask" // fork: Select and Mask on effect masks
+    } else if d.doc.selection.is_none() && active.and_then(|id| d.doc.layer(id)).and_then(|l| l.mask.as_ref()).is_some() {
+        "layerMask"
+    } else {
+        "selection"
+    };
     let mut output = p.get("output").and_then(Value::as_str).unwrap_or(default_output).to_string();
-    if !matches!(output.as_str(), "selection" | "layerMask" | "newLayer" | "newLayerWithMask" | "newDocument" | "newDocumentWithMask") {
-        return Err(bad("select.refineEdge", "output must be selection|layerMask|newLayer|newLayerWithMask|newDocument|newDocumentWithMask"));
+    // fork: "effectMask" writes into the effect mask targeted on the active layer (UPSTREAM.md ›
+    // Select and Mask on effect masks).
+    if !matches!(output.as_str(), "selection" | "layerMask" | "newLayer" | "newLayerWithMask" | "newDocument" | "newDocumentWithMask" | "effectMask") {
+        return Err(bad("select.refineEdge", "output must be selection|layerMask|newLayer|newLayerWithMask|newDocument|newDocumentWithMask|effectMask"));
     }
-    if decontaminate && matches!(output.as_str(), "selection" | "layerMask") {
+    if output == "effectMask" && effect_stage.is_none() {
+        return Err(bad("select.refineEdge", "output effectMask needs an effect mask targeted (click an effect's mask in Layers)"));
+    }
+    if decontaminate && matches!(output.as_str(), "selection" | "layerMask" | "effectMask") {
         output = "newLayerWithMask".into();
     }
     let edits = select_mask_edits::parse(p)?;
@@ -462,8 +473,16 @@ fn refine_edge(s: &mut Session, p: &Value) -> Result<Value> {
     select_mask_edits::check_size(&edits, d.doc.bounds())?;
     select_mask_edits::check_strokes(&strokes, d.doc.bounds())?;
     let region = with_sampler(s, b(p, "sampleAllLayers", false), |smp, doc| {
-        let mask_surf = active.and_then(|id| doc.layer(id)).and_then(|l| l.mask.as_ref()).map(|m| &m.surface);
-        let target_mask = p.get("target").and_then(Value::as_str) == Some("mask");
+        let layer_mask = active.and_then(|id| doc.layer(id)).and_then(|l| l.mask.as_ref()).map(|m| &m.surface);
+        // fork: the targeted effect mask stands in for the layer mask (UPSTREAM.md › Select and Mask
+        // on effect masks).
+        let effect_mask = active
+            .and_then(|id| doc.layer(id))
+            .zip(effect_stage)
+            .and_then(|(l, k)| l.effects.stage_masks.iter().find(|(m, _)| *m == k))
+            .map(|(_, m)| &m.surface);
+        let mask_surf = effect_mask.or(layer_mask);
+        let target_mask = matches!(p.get("target").and_then(Value::as_str), Some("mask" | "effectMask"));
         let start = if target_mask { mask_surf.or(doc.selection.as_ref()) } else { doc.selection.as_ref().or(mask_surf) };
         // The workspace's tool edits change the selection before its edge is refined.
         let edited = if edits.is_empty() { None } else { select_mask_edits::apply(doc, active, start.cloned(), &edits) };
@@ -474,6 +493,19 @@ fn refine_edge(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let active = d.active_layer.filter(|id| d.doc.layer(*id).is_some());
     match output.as_str() {
+        // fork: back into the targeted effect mask (white where nothing is selected stays the
+        // mask's own default: the refined selection replaces its pixels).
+        "effectMask" => {
+            let id = active.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+            let stage = effect_stage.ok_or_else(|| EngineError::Other("no effect mask targeted".into()))?;
+            s.edit("Select and Mask", |doc, _| {
+                let surface = region.clone().unwrap_or_else(|| photocraft_raster::Surface::new(photocraft_color::PixelFormat::GRAY8));
+                crate::fx_layer_cmds::write_stage_mask(doc, id, stage, &surface)?;
+                doc.selection = None;
+                Ok(())
+            })?;
+            Ok(json!({ "output": output, "layer": id.0, "stage": stage, "selected": false }))
+        }
         "selection" => {
             let selected = s.edit("Select and Mask", |doc, _| {
                 doc.selection = region.clone();
@@ -576,7 +608,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "select.refineEdge",
             "Refine Edge",
             [],
-            r##"{"radius":px=0,"smartRadius":bool=false,"smooth":0..100=0,"feather":px=0,"contrast":0..100=0,"shiftEdge":-100..100=0,"decontaminate":bool=false,"amount":0..100=100,"output":"selection|layerMask|newLayer|newLayerWithMask|newDocument|newDocumentWithMask"="selection","sampleAllLayers":bool=false,"refineStrokes":[{"points":[[x,y],…],"size":px=30,"mode":"add|subtract"="add"},…]=[],"edits":[{"tool":"quick","points":[[x,y],…],"size":px=30,"mode":"add|subtract"="add","sampleAllLayers":bool=false} | {"tool":"brush","points":[[x,y],…],"size":px=30,"hardness":0..100=100,"mode":"add|subtract"="add"} | {"tool":"lasso","points":[[x,y],…≥3],"mode":"add|subtract"="add"} | {"tool":"object","rect":[x,y,w,h] | "point":[x,y],"mode":"add|subtract"="add","sampleAllLayers":bool=false} | {"tool":"subject","mode":"replace|add|subtract"="replace","sampleAllLayers":bool=true} | {"tool":"clear"} | {"tool":"invert"},…]=[]} (refineStrokes: the Refine Edge Brush, in painting order: add refines the painted area from the image, subtract keeps the original edge there; edits: the workspace's Quick Selection, Brush, Lasso, Object Selection, Select Subject, Clear Selection and Invert, applied in order to the selection before its edge is refined)"##,
+            r##"{"radius":px=0,"smartRadius":bool=false,"smooth":0..100=0,"feather":px=0,"contrast":0..100=0,"shiftEdge":-100..100=0,"decontaminate":bool=false,"amount":0..100=100,"output":"selection|layerMask|newLayer|newLayerWithMask|newDocument|newDocumentWithMask|effectMask"="selection" (fork: effectMask = the effect mask targeted in Layers),"sampleAllLayers":bool=false,"refineStrokes":[{"points":[[x,y],…],"size":px=30,"mode":"add|subtract"="add"},…]=[],"edits":[{"tool":"quick","points":[[x,y],…],"size":px=30,"mode":"add|subtract"="add","sampleAllLayers":bool=false} | {"tool":"brush","points":[[x,y],…],"size":px=30,"hardness":0..100=100,"mode":"add|subtract"="add"} | {"tool":"lasso","points":[[x,y],…≥3],"mode":"add|subtract"="add"} | {"tool":"object","rect":[x,y,w,h] | "point":[x,y],"mode":"add|subtract"="add","sampleAllLayers":bool=false} | {"tool":"subject","mode":"replace|add|subtract"="replace","sampleAllLayers":bool=true} | {"tool":"clear"} | {"tool":"invert"},…]=[]} (refineStrokes: the Refine Edge Brush, in painting order: add refines the painted area from the image, subtract keeps the original edge there; edits: the workspace's Quick Selection, Brush, Lasso, Object Selection, Select Subject, Clear Selection and Invert, applied in order to the selection before its edge is refined)"##,
             has_selection_or_mask,
             refine_edge
         ),

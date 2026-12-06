@@ -255,7 +255,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
                         actions.push(("ui.hrStageMask".into(), json!({"layer": l.id.0, "index": i, "stage": stage})));
                     }
                     let has_selection = app.session.active().is_some_and(|s| s.doc.selection.is_some());
-                    thumb_resp.context_menu(|ui| stage_mask_menu(ui, l.id.0, stage, mask.enabled, has_selection, actions));
+                    thumb_resp.context_menu(|ui| stage_mask_menu(ui, (l.id.0, i), stage, mask.enabled, has_selection, actions));
                 }
                 thumb.right() + 6.0
             }
@@ -344,8 +344,16 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
 
 /// fork: the right-click menu of one effect's own mask, like a layer mask's (UPSTREAM.md › Live
 /// Effects).
-fn stage_mask_menu(ui: &mut egui::Ui, layer: u64, stage: u64, enabled: bool, has_selection: bool, actions: &mut Vec<(String, Value)>) {
+fn stage_mask_menu(ui: &mut egui::Ui, (layer, index): (u64, usize), stage: u64, enabled: bool, has_selection: bool, actions: &mut Vec<(String, Value)>) {
     ui.set_min_width(220.0);
+    // fork: Select and Mask on this effect mask (UPSTREAM.md › Select and Mask on effect masks):
+    // target it, then open the workspace, which refines it and writes it back.
+    if ui.button(tl!("Select and Mask…")).clicked() {
+        actions.push(("ui.hrStageMask".into(), json!({"layer": layer, "index": index, "stage": stage})));
+        actions.push(("select.selectAndMask".into(), Value::Null));
+        ui.close();
+    }
+    ui.separator();
     let mut item = |ui: &mut egui::Ui, on: bool, label: &str, action: &str, operation: Option<&str>| {
         if ui.add_enabled(on, egui::Button::new(tl!(label))).clicked() {
             let mut p = json!({"layer": layer, "stage": stage, "action": action});
