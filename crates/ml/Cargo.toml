@@ -19,3 +19,8 @@ serde_json = { workspace = true }
 # fork: cloud models (cloud.rs): base64 bodies, decode JPEG/PNG/WebP answers.
 base64 = "0.22"
 image = { workspace = true, features = ["png", "jpeg", "webp"] }
+
+# fork: the models run on the graphics card through DirectML on Windows (native.rs `open`).
+# pyke's prebuilt Windows ONNX Runtime already includes DirectML and links D3D12/DirectML.
+[target.'cfg(windows)'.dependencies]
+ort = { version = "=2.0.0-rc.12", features = ["directml"] }

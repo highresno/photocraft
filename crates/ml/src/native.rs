@@ -306,9 +306,29 @@ pub(crate) fn fail(e: impl std::fmt::Display) -> Error {
     Error::Failed(e.to_string())
 }
 
+/// fork: opens a model on the graphics card (DirectML, on Windows) when it can, else on the CPU.
+/// `PHOTOCRAFT_AI_CPU=1` keeps every model on the CPU.
 pub(crate) fn open(path: &Path) -> Result<Session, Error> {
+    let gpu = cfg!(windows) && !std::env::var("PHOTOCRAFT_AI_CPU").is_ok_and(|v| v == "1");
+    if gpu && let Ok(s) = open_with(path, true) {
+        return Ok(s);
+    }
+    open_with(path, false)
+}
+
+fn open_with(path: &Path, gpu: bool) -> Result<Session, Error> {
     let builder = Session::builder().map_err(fail)?;
+    #[allow(unused_mut)] // changed on Windows only
     let mut builder = builder.with_optimization_level(GraphOptimizationLevel::Level3).map_err(fail)?;
+    #[cfg(windows)]
+    if gpu {
+        use ort::ep::directml::PerformancePreference;
+        // DirectML runs one node at a time and plans its own memory (ONNX Runtime's DirectML notes).
+        let dml = ort::ep::DirectML::default().with_performance_preference(PerformancePreference::HighPerformance).build().error_on_failure();
+        builder = builder.with_memory_pattern(false).map_err(fail)?.with_parallel_execution(false).map_err(fail)?.with_execution_providers([dml]).map_err(fail)?;
+    }
+    #[cfg(not(windows))]
+    let _ = gpu;
     builder.commit_from_file(path).map_err(fail)
 }
 

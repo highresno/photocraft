@@ -732,6 +732,11 @@ the same commit. Format:
   error), the status bar says so and that the classic method was used (`photocraft_ml::take_notice`,
   polled in `ui-egui/src/app/frame.rs`); a failed download is retried in the background when the
   model is wanted, at most once a minute (`native.rs` `wanted`, `fetch_slot`).
+- 2026-12-06: on Windows the models (SAM, BiRefNet, LaMa, Real-ESRGAN) run on the graphics card
+  through ONNX Runtime's DirectML (fastest GPU preferred), falling back to the CPU if a model
+  can't open there (`native.rs` `open`/`open_with`; `ort` feature `directml` for Windows in
+  `crates/ml/Cargo.toml`; pyke's Windows binaries already contain DirectML).
+  `PHOTOCRAFT_AI_CPU=1` keeps them on the CPU.
 
 ### Canvas right-click layer actions (since 2026-12-04)
 - What: right-clicking the canvas with a selection tool and nothing selected shows the active
