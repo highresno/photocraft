@@ -333,6 +333,8 @@ pub(crate) fn masks_fingerprint(l: Option<&Layer>) -> [u8; 32] {
             h.update(&mask_fingerprint(m));
         }
         h.update(format!("{:?}", l.vector_mask).as_bytes());
+        // fork: Lock Transparency changes what live filters leave (rendering.rs › lock_alpha).
+        h.update(&[u8::from(l.locks.transparency)]);
     }
     *h.finalize().as_bytes()
 }

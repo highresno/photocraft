@@ -271,6 +271,9 @@ the same commit. Format:
   - A live or smart filter reserves its working memory like a destructive one
     (`filters.rs` `apply_filter_to_surface_in`), and a stacked effect refuses a huge area
     (`fx_layer_cmds::style_stage_in`), so a filter on a huge layer is an error, not an abort.
+  - Lock Transparency: a pixel layer's live filters keep its alpha, stage by stage
+    (`smart_cmds/rendering.rs` `lock_alpha`); the lock is part of `masks_fingerprint`, so
+    toggling it re-renders. Layer effects in the stack still draw outside, as in Photoshop.
 
 ### Delete layers without asking (since 2026-12-05)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"

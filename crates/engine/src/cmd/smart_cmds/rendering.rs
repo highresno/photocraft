@@ -391,6 +391,9 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         None => (0, placed()?),
     };
     let n = filters.len() as f32;
+    // fork: a pixel layer with Lock Transparency: its live filters leave alpha alone.
+    let lock_alpha = sm.is_live()
+        && crate::fx_layer_cmds::stack_owner(&doc.layers, sm).is_some_and(|l| l.locks.transparency && matches!(l.content, LayerContent::Raster(_)));
     // The object's bounds, found once: the placed stage may have been evicted from the cache, and
     // placing it again for every render filter would decode the source each time.
     let mut object_bounds: Option<Rect> = None;
@@ -418,7 +421,14 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
                 }
                 None => (cur.surface.clone(), cur.extent),
             },
-            None => (apply_smart_filter(f, sm, &cur.surface, bounds, cur.extent, ctx)?, cur.extent),
+            None => {
+                let mut out = apply_smart_filter(f, sm, &cur.surface, bounds, cur.extent, ctx)?;
+                // fork: Lock Transparency keeps a live filter's alpha, as for a destructive filter.
+                if lock_alpha {
+                    crate::filters::keep_alpha(&cur.surface, &mut out, &|| ctx.cancelled())?;
+                }
+                (out, cur.extent)
+            }
         };
         let out = match mask {
             Some(m) => {
