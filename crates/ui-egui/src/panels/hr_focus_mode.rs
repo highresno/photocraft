@@ -270,20 +270,24 @@ fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, c
             .title_bar(false)
             .open(&mut open)
             .show(ctx, |ui| {
+                // The window's size is the user's (or the saved one): draw into exactly that box,
+                // so content that fills its width can't widen the window frame by frame.
                 content = ui.available_size();
+                let rect = Rect::from_min_size(ui.cursor().min, content);
+                ui.advance_cursor_after_rect(rect);
+                let mut ui = ui.new_child(UiBuilder::new().max_rect(rect).id_salt("hr-focus-window-body"));
+                ui.set_clip_rect(rect.intersect(ui.clip_rect()));
                 // A slim header: small title, small close button; the empty part drags the window.
-                ui.horizontal(|ui| {
-                    ui.set_height(HEADER);
-                    ui.label(egui::RichText::new(tl!(name)).size(11.5).strong().color(tk.text_dim));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if crate::icons::button(ui, "x", 18.0, false, tl!("Close")).clicked() {
-                            close = true;
-                        }
-                    });
-                });
-                ui.add_space(2.0);
-                ui.set_min_size(ui.available_size());
-                crate::panel_docking::hr_panel_body(app, ui, &win.id);
+                let head = Rect::from_min_size(rect.min, vec2(rect.width(), HEADER));
+                ui.painter().text(head.left_center(), egui::Align2::LEFT_CENTER, tl!(name), egui::FontId::proportional(11.5), tk.text_dim);
+                let x = Rect::from_center_size(pos2(head.right() - 9.0, head.center().y), vec2(18.0, 18.0));
+                if crate::icons::button(&mut ui.new_child(UiBuilder::new().max_rect(x)), "x", 18.0, false, tl!("Close")).clicked() {
+                    close = true;
+                }
+                let body = Rect::from_min_max(pos2(rect.left(), head.bottom() + 2.0), rect.max);
+                let mut body_ui = ui.new_child(UiBuilder::new().max_rect(body).id_salt("hr-focus-window-panel"));
+                body_ui.set_clip_rect(body.intersect(ui.clip_rect()));
+                crate::panel_docking::hr_panel_body(app, &mut body_ui, &win.id);
             });
         if !open || close {
             closed.push(win.id.clone());

@@ -116,7 +116,7 @@ the same commit. Format:
   `crates/engine/src/shell_commands.rs` (Tab), `engine/src/prefs.rs` (showEdgeToolbar),
   `panels.rs`, `state.rs` (`hr_focus`, `hr_focus_windows`), `panel_docking.rs`
   (`hr_panel_body`, `hr_panel_title`), `menus/invoke.rs`, `menus/state.rs`, `menus/bar.rs`
-  (Ctrl-click), `menus/render.rs` (mark), `tools/hr_tool_wheel.rs` (chip sync) and `app/frame.rs`
+  (Ctrl-click, menu stays open), `menus/render.rs` (mark), `tools/hr_tool_wheel.rs` (chip sync) and `app/frame.rs`
   (title bar and `focus_layout` guards).
 - On sync: keep the guards in `app/frame.rs`; upstream tests expecting Tab for Show/Hide All
   Panels need our key.

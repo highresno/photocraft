@@ -71,6 +71,9 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
                     // Menus close on any click, inside them too; a click in Help's search field
                     // must keep it open. Its items close it themselves when chosen.
                     egui::PopupCloseBehavior::CloseOnClickOutside
+                } else if *top == "Window" && ui.input(|i| i.modifiers.command) {
+                    // fork: Ctrl-clicks pick Focus mode panels; the menu stays open for more (UPSTREAM.md › Focus mode).
+                    egui::PopupCloseBehavior::CloseOnClickOutside
                 } else {
                     config.close_behavior
                 };
