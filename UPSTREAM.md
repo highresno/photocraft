@@ -88,6 +88,7 @@ the same commit. Format:
   - #11625 (FredApps): Replace Contents fits new contents into the Smart Object's frame. Upstream title: "Cover Move selection and transform clicks before the UI split (#15970)".
   - #11727 (Dylan M. Taylor): The brush resize readout stays next to the circle. Upstream title: "Merge pull request #15125 from storytold/dot/photo-plist-shared".
   - #13154 (wwewtech): Copy and Cut during Free Transform apply the transform first. Upstream title: "fix(ui): Edit > Copy/Cut during Free Transform commits the transform first (#12876)".
+  - #13394 (Dylan M. Taylor): Large point text from PSD files opens in the right place. Upstream title: "deps: bump tar, zip, roxmltree, rustls-webpki and symphonia to their latest versions (#15209)".
 <!-- community-fixes-end -->
 
 ### Finder Layers panel (since 2026-12-05)
