@@ -263,3 +263,13 @@ pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &s
         *active = ids.last().copied();
     }
 }
+
+/// The area a dialog previews for `layer`: its artboard while the model is on (an adjustment
+/// layer's composite or a loose layer's pixels would otherwise bring the whole hidden canvas,
+/// pasteboard and other boards along), else the canvas.
+pub fn preview_bounds(doc: &Document, layer: LayerId) -> Rect {
+    if !enabled() {
+        return doc.bounds();
+    }
+    doc.artboard_of(layer).and_then(|b| doc.layer(b)).and_then(Layer::artboard).map_or_else(|| doc.bounds(), |a| a.rect.intersect(&doc.bounds()))
+}
