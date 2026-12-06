@@ -236,7 +236,9 @@ the same commit. Format:
 - What: the Layers panel opens with a Finder: a "Find a layer" search field (Esc or the x clears
   it), a type menu "All ⌄" (items All / PIX / VEC / TXT / ADJ / SMO / FIL in their kinds' colours),
   a divider, the count ("12 layers", "3 of 12 layers" while finding; hidden first on a narrow
-  panel) and Expand all / Collapse all as two icon buttons, all on ONE line (2026-12-06, was four
+  panel) and ONE Expand/Collapse toggle button (collapses all while anything is open, else
+  expands all; chevrons in or out show which), all on ONE line; the type menu is 140 pt wide and
+  opens under its button (2026-12-06, was four
   lines of search, chips, count; Magnus wanted more room for layers); under
   that blend mode, Opacity and Fill share one line (labels give way on a narrow panel), then the
   list. While searching or filtering, a row shows when it matches or

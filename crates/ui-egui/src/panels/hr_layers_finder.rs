@@ -1,6 +1,6 @@
 //! fork: the Layers panel's Finder (UPSTREAM.md › Finder Layers panel). One line above
 //! blend/Opacity/Fill: a search field, a type menu (All, PIX, VEC, TXT, ADJ, SMO, FIL), the count
-//! and Expand all / Collapse all icon buttons; one row layout at every thumbnail size with each row's kind on its right in its
+//! and one Expand all / Collapse all toggle button; one row layout at every thumbnail size with each row's kind on its right in its
 //! kind's colour, and the matched part of a name highlighted. While searching or filtering, a row shows when it
 //! matches or holds a match, with every group open. The criteria live in `LayersPanelOptions`
 //! (`hrFindText` is not saved, `hrFindKind` is), so the control channel can read and set them.
@@ -249,6 +249,9 @@ fn kind_button_width(ui: &egui::Ui, kind: &str) -> f32 {
     ui.painter().layout_no_wrap(label.to_string(), crate::theme::mono(12.0), Color32::WHITE).size().x + 34.0
 }
 
+/// The type menu's width: room for a code and its name, no more.
+const MENU_W: f32 = 140.0;
+
 /// The type filter as a dropdown: "All ⌄", its items the type codes in their colours.
 fn kind_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: &Tokens, w: f32, h: f32) {
     let current = app.ui.layers_panel_options.hr_find_kind.clone();
@@ -267,7 +270,7 @@ fn kind_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: &Tokens, w: f32, h: 
         ui.set_min_width(150.0);
         ui.spacing_mut().item_spacing.y = 1.0;
         for (k, code) in KINDS {
-            let (r, item) = ui.allocate_exact_size(vec2(ui.available_width().max(150.0), 24.0), Sense::click());
+            let (r, item) = ui.allocate_exact_size(vec2(MENU_W, 24.0), Sense::click());
             let on = k == current;
             if item.hovered() {
                 ui.painter().rect_filled(r, 4.0, t.hover);
@@ -289,28 +292,39 @@ fn kind_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: &Tokens, w: f32, h: 
     }
 }
 
-/// Expand all / Collapse all as a small icon button: two stacked squares with a plus or a minus.
-fn stack_button(ui: &mut egui::Ui, t: &Tokens, open: bool, side: f32) -> bool {
-    let tip = if open { tl!("Expand all") } else { tl!("Collapse all") };
+/// Expand all / Collapse all as ONE toggle button. Its icon shows what a click does: chevrons
+/// pointing in (collapse) while anything is open, pointing out (expand) when all is closed.
+fn fold_button(ui: &mut egui::Ui, t: &Tokens, any_open: bool, side: f32) -> bool {
+    let tip = if any_open { tl!("Collapse all") } else { tl!("Expand all") };
     let (rect, resp) = ui.allocate_exact_size(vec2(side, side), Sense::click());
     field_box(ui, t, rect, resp.hovered());
     let color = if resp.hovered() { t.text } else { t.text_dim };
-    let stroke = Stroke::new(1.3, color);
+    let stroke = Stroke::new(1.5, color);
     let p = ui.painter();
-    let g = Rect::from_center_size(rect.center(), vec2(14.0, 14.0));
-    // Front square top right, the back one peeking out bottom left as an L.
-    let front = Rect::from_min_max(pos2(g.left() + 4.0, g.top()), pos2(g.right(), g.bottom() - 4.0));
-    p.rect_stroke(front, 2.0, stroke, StrokeKind::Middle);
-    p.line_segment([pos2(g.left(), g.top() + 5.0), pos2(g.left(), g.bottom() - 1.5)], stroke);
-    p.line_segment([pos2(g.left() + 1.5, g.bottom()), pos2(g.right() - 5.0, g.bottom())], stroke);
-    let c = front.center();
-    p.line_segment([pos2(c.x - 2.8, c.y), pos2(c.x + 2.8, c.y)], stroke);
-    if open {
-        p.line_segment([pos2(c.x, c.y - 2.8), pos2(c.x, c.y + 2.8)], stroke);
+    let c = rect.center();
+    let (w, h) = (4.0, 2.5);
+    // Two chevrons, above and below the centre: pointing to the centre (collapse) or away (expand).
+    for dir in [-1.0f32, 1.0] {
+        let (tip_y, base_y) = if any_open { (c.y + dir * 1.8, c.y + dir * (1.8 + h)) } else { (c.y + dir * (2.2 + h), c.y + dir * 2.2) };
+        p.line_segment([pos2(c.x - w, base_y), pos2(c.x, tip_y)], stroke);
+        p.line_segment([pos2(c.x, tip_y), pos2(c.x + w, base_y)], stroke);
+    }
+    // A short rule through the middle while collapsing, like a fold line.
+    if any_open {
+        p.line_segment([pos2(c.x - w - 1.5, c.y), pos2(c.x + w + 1.5, c.y)], Stroke::new(1.0, color.gamma_multiply(0.6)));
     }
     let resp = resp.on_hover_text(tip);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
     resp.clicked()
+}
+
+/// Whether any group or effects list is open (artboards and frames don't count: they have no
+/// triangle in the panel).
+fn any_open(layers: &[Layer], fx_closed: &[LayerId], depth: usize) -> bool {
+    layers.iter().any(|l| {
+        let group_open = matches!(&l.content, LayerContent::Group(g) if g.expanded) && l.frame.is_none() && l.artboard().is_none();
+        group_open || (has_effects(l) && !fx_closed.contains(&l.id)) || (depth < 64 && l.children().is_some_and(|k| any_open(k, fx_closed, depth + 1)))
+    })
 }
 
 fn count(app: &PhotocraftApp, layers: &[Layer], depth: usize, all: &mut usize, hits: &mut usize) {
@@ -360,8 +374,8 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
         let gap = 6.0;
         let kind_w = kind_button_width(ui, &app.ui.layers_panel_options.hr_find_kind);
         let count_g = ui.painter().layout_no_wrap(text.clone(), egui::FontId::proportional(12.0), t.text_faint);
-        // Search, gap, type menu, gap, divider, gap, count, gap, two buttons, right margin.
-        let fixed = gap + kind_w + 2.0 * gap + 1.0 + 2.0 * gap + 2.0 * h + 4.0 + 6.0;
+        // Search, gap, type menu, gap, divider, gap, count, gap, the fold button, right margin.
+        let fixed = gap + kind_w + 2.0 * gap + 1.0 + 2.0 * gap + h + 6.0;
         let avail = ui.available_width();
         // On a narrow panel the count gives way first; the search keeps at least 90 points.
         let show_count = avail - fixed - count_g.size().x - gap >= 90.0;
@@ -401,15 +415,10 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
         }
         let group = first_group(&doc.layers);
         let any_fx = any_effects(&doc.layers, 0);
-        let mut clicked = None;
-        if stack_button(ui, &t, true, h) {
-            clicked = Some(true);
-        }
-        ui.add_space(4.0);
-        if stack_button(ui, &t, false, h) {
-            clicked = Some(false);
-        }
-        if let Some(open) = clicked {
+        let fx_closed = app.session.active().map(|st| st.fx_collapsed.clone()).unwrap_or_default();
+        let open_now = any_open(&doc.layers, &fx_closed, 0);
+        if fold_button(ui, &t, open_now, h) {
+            let open = !open_now;
             // Groups and effects lists alike.
             if let Some(g) = group
                 && let Err(e) = app.run("layer.setExpanded", json!({"layer": g.0, "expanded": open, "all": true}))
