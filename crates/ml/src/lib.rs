@@ -25,6 +25,8 @@ mod genfill;
 mod native;
 #[cfg(not(target_arch = "wasm32"))]
 mod prep;
+#[cfg(not(target_arch = "wasm32"))]
+mod upscale;
 
 /// Side of the square image both models take.
 pub const INPUT: usize = 1024;
@@ -162,6 +164,27 @@ pub fn inpaint(img: Image<'_>, hole: &[bool]) -> Result<Vec<[f32; 3]>, Error> {
     }
 }
 
+/// fork: whether the Image Trace clean-up model (Real-ESRGAN) is downloaded and switched on.
+pub fn upscale_ready() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    return native::ready(3).is_ok();
+    #[cfg(target_arch = "wasm32")]
+    false
+}
+
+/// fork: Real-ESRGAN: `img` four times as wide and high, de-noised and sharpened (JPEG blocks,
+/// blur and scan noise cleaned up), returned as `(w, h, pixels)`. Run in tiles, so any size
+/// works; callers keep the input to about a megapixel (the output is sixteen times that).
+pub fn upscale(img: Image<'_>) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return upscale::upscale(img);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = img;
+        Err(Error::Off)
+    }
+}
+
 /// fork: what Generative Fill needs before it can run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GenSetup {
@@ -240,5 +263,6 @@ mod tests {
         assert_eq!(subject(img), Err(Error::Off));
         assert_eq!(segment(img, &Prompt::default()), Err(Error::Off));
         assert_eq!(inpaint(img, &[true; 4]), Err(Error::Off));
+        assert_eq!(upscale(img).map(|_| ()), Err(Error::Off));
     }
 }

@@ -23,12 +23,16 @@ const LAMA_URL: &str = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama
 const LAMA_DIR: &str = "lama";
 /// LaMa's fixed input side.
 const LAMA_INPUT: usize = 512;
+/// fork: Real-ESRGAN general x4v3 (xinntao, BSD-3-Clause; SRVGGNetCompact, about 5 MB): Image
+/// Trace's AI clean-up (upscale and de-noise before tracing). ONNX export mirrored on Hugging Face.
+pub(crate) const UPSCALE_URL: &str = "https://huggingface.co/OwlMaster/AllFilesRope/resolve/main/realesr-general-x4v3.onnx";
+pub(crate) const UPSCALE_DIR: &str = "realesr-general-x4v3";
 /// Refuse absurd downloads (the real files are a few hundred MB).
 const MAX_DOWNLOAD: u64 = 4 << 30;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
-static STATUS: Mutex<[Status; 3]> = Mutex::new([Status::Missing, Status::Missing, Status::Missing]);
+static STATUS: Mutex<[Status; 4]> = Mutex::new([Status::Missing, Status::Missing, Status::Missing, Status::Missing]);
 static SAM: Mutex<Option<Sam>> = Mutex::new(None);
 static SUBJECT: Mutex<Option<Session>> = Mutex::new(None);
 static LAMA: Mutex<Option<Session>> = Mutex::new(None);
@@ -76,6 +80,7 @@ pub fn enable() {
         fetch(0, &dir.join(SUBJECT_DIR), || subject_file(&dir), |d| download(SUBJECT_URL, &d.join("model.onnx")));
         fetch(1, &dir.join(SAM_DIR), || sam_files(&dir), |d| download_zip(SAM_URL, d));
         fetch(2, &dir.join(LAMA_DIR), || lama_file(&dir), |d| download(LAMA_URL, &d.join("lama_fp32.onnx")));
+        fetch(3, &dir.join(UPSCALE_DIR), || crate::upscale::file(&dir), |d| download(UPSCALE_URL, &d.join(crate::upscale::FILE)));
     });
     if let Err(e) = spawned {
         *lock(&STATUS) = std::array::from_fn(|_| Status::Failed(e.to_string()));
@@ -109,7 +114,7 @@ pub fn status() -> String {
         return "AI models: off".into();
     }
     let st = lock(&STATUS).clone();
-    let name = ["Select Subject (BiRefNet lite)", "Object Selection (SAM 2.1 small)", "Remove (LaMa)"];
+    let name = ["Select Subject (BiRefNet lite)", "Object Selection (SAM 2.1 small)", "Remove (LaMa)", "Image Trace clean-up (Real-ESRGAN)"];
     name.iter()
         .zip(st.iter())
         .map(|(n, s)| match s {
@@ -229,11 +234,11 @@ fn sam_files(dir: &Path) -> Option<(PathBuf, PathBuf)> {
 // ---------------------------------------------------------------------------------------------
 // Inference
 
-fn fail(e: impl std::fmt::Display) -> Error {
+pub(crate) fn fail(e: impl std::fmt::Display) -> Error {
     Error::Failed(e.to_string())
 }
 
-fn open(path: &Path) -> Result<Session, Error> {
+pub(crate) fn open(path: &Path) -> Result<Session, Error> {
     let builder = Session::builder().map_err(fail)?;
     let mut builder = builder.with_optimization_level(GraphOptimizationLevel::Level3).map_err(fail)?;
     builder.commit_from_file(path).map_err(fail)
@@ -248,9 +253,9 @@ fn tensor_shape(t: &ValueType) -> Option<(TensorElementType, Vec<i64>)> {
 }
 
 /// Every float output of a run: (name, shape, values).
-type Outputs = Vec<(String, Vec<i64>, Vec<f32>)>;
+pub(crate) type Outputs = Vec<(String, Vec<i64>, Vec<f32>)>;
 
-fn run(session: &mut Session, inputs: Vec<(String, SessionInputValue<'static>)>) -> Result<Outputs, Error> {
+pub(crate) fn run(session: &mut Session, inputs: Vec<(String, SessionInputValue<'static>)>) -> Result<Outputs, Error> {
     let names: Vec<String> = session.outputs().iter().map(|o| o.name().to_string()).collect();
     let out = session.run(inputs).map_err(fail)?;
     let mut res = Vec::new();
@@ -264,7 +269,7 @@ fn run(session: &mut Session, inputs: Vec<(String, SessionInputValue<'static>)>)
     Ok(res)
 }
 
-fn f32_input(shape: Vec<i64>, data: Vec<f32>) -> Result<SessionInputValue<'static>, Error> {
+pub(crate) fn f32_input(shape: Vec<i64>, data: Vec<f32>) -> Result<SessionInputValue<'static>, Error> {
     let dims: Vec<usize> = shape.iter().map(|d| (*d).max(1) as usize).collect();
     Ok(Tensor::from_array((dims, data)).map_err(fail)?.into_dyn().into())
 }

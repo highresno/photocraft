@@ -5811,6 +5811,7 @@ dependencies = [
  "photocraft-doc",
  "photocraft-format",
  "photocraft-geom",
+ "photocraft-hr-fit",
  "photocraft-io",
  "photocraft-ipp",
  "photocraft-ml",
@@ -5896,6 +5897,14 @@ name = "photocraft-hr"
 version = "0.23.1"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "photocraft-hr-fit"
+version = "0.23.1"
+dependencies = [
+ "kurbo 0.13.1",
+ "vectorcraft-geom",
 ]
 
 [[package]]

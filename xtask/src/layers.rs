@@ -54,6 +54,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("doc", Class::Layer(1)),
     ("vectorcraft-pathops", Class::Layer(1)),
     ("vectorcraft-trace", Class::Layer(1)),
+    ("hr-fit", Class::Layer(1)),
     ("ops", Class::Layer(2)),
     ("paint", Class::Layer(2)),
     ("algo", Class::Layer(2)),

@@ -1,0 +1,16 @@
+# fork: one curve-fitting core for Image Trace, Simplify and Smooth (UPSTREAM.md › Optimal curve fitting):
+# Raph Levien's optimal Bézier fitting (kurbo's simplify), snapping to exact lines and circular arcs,
+# and a seam-aware refit that keeps shapes that share an edge sharing it exactly.
+[package]
+name = "photocraft-hr-fit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "fork: optimal curve fitting (kurbo) with line/arc snapping for Image Trace and Simplify"
+
+[lints]
+workspace = true
+
+[dependencies]
+vectorcraft-geom = { path = "../hr-vgeom" }
+kurbo = { workspace = true }

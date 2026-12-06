@@ -79,6 +79,7 @@ pub(crate) fn hidden(command: &str, key: &str, f: &Map<String, Value>) -> bool {
         "method" => mode == "Flat Logo",
         "strokeWidth" => !on("strokes"),
         "ignoreWhite" => mode != "Black and White",
+        "gradients" => mode == "Black and White" || mode == "Flat Logo",
         _ => false,
     }
 }

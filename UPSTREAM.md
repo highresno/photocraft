@@ -2024,6 +2024,27 @@ the same commit. Format:
 - On sync: if upstream renames `filter_dialog::body`/`PREVIEWED` or adds its own Image Trace,
   move the hooks or drop ours. Refresh `crates/hr-trace` by copying Vector's folder again.
 
+### Optimal curve fitting, gradients and AI clean-up in Image Trace (since 2026-12-06)
+- What: one shared curve-fitting core, `crates/hr-fit` (`photocraft-hr-fit`): Raph Levien's optimal
+  Bézier fitting (kurbo's `simplify_bezpath`), snapping of pieces to exact straight lines and
+  circular arcs, collapse of the 1 px "jogs" a trace leaves beside level flats, and a seam-aware
+  refit (`refit_shared`) that refits every edge two shapes share once, so abutting shapes never
+  open a gap. A refit is only kept with fewer anchors and within the tolerance. Image Trace uses it
+  by default (`optimalCurves`, `snapArcs`; a traced disc: 16 → 5 anchors), Simplify has
+  `method` Best (default: classic or optimal, whichever has fewer anchors)/Optimal/Classic and
+  `snap`, Smooth refits its result. Image Trace's `gradients` option now works: traced linear
+  gradients become gradient fills (canvas-aligned). `aiCleanup` traces a Real-ESRGAN
+  (general x4v3, BSD-3, ~5 MB, downloaded with the other models) upscaled and de-noised copy
+  (×4, or ×2/×1 averaged down to fit 4096 px) and scales the result back; the upscale is cached
+  for the live preview; without the model it traces as usual and reports `"aiCleanup":"not ready"`.
+- Why: Magnus's top feature; asked for better curve fitting, gradients and AI clean-up
+  (2026-12-06 phase 1).
+- Files: `crates/hr-fit` (new; registered in `xtask/src/layers.rs`), `crates/ml/src/upscale.rs`
+  (new) + fork lines in `crates/ml/src/{lib,native}.rs` (slot 3, `upscale`, `upscale_ready`),
+  `crates/engine/src/cmd/hr_trace_cmds.rs`, `crates/engine/Cargo.toml`,
+  `crates/ui-egui/src/hr_trace_ui.rs` (gradients hidden for B&W and Flat Logo).
+- On sync: nothing upstream touches; kurbo is the workspace's 0.13.
+
 ### Toolbar up to the title bar (since 2026-12-05)
 - What: the toolbar column starts right under the title bar; the options bar starts to its right
   (the toolbar is drawn before the options bar). The dock-edge layout (toolbar beside the dock)
