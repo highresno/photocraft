@@ -727,10 +727,22 @@ pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate:
         ui.menu_button(tl!("Vector Effects"), |ui| {
             ui.set_min_width(170.0);
             crate::panels::hr_vector_fx_ui::menu_items(app, ui, menu, layer);
+            // Stroke and Color Overlay are drawn as vectors on a Vector layer (UPSTREAM.md ›
+            // Vector-native effects).
+            ui.separator();
+            for &(kind, label) in ADD_ORDER.iter().filter(|(k, _)| VECTOR_NATIVE_KINDS.contains(k)) {
+                if menu.item(ui, tl!(label)) {
+                    let ctx = ui.ctx().clone();
+                    if let Err(e) = add_effect(app, &ctx, layer, kind) {
+                        app.ui.status = e;
+                        app.ui.status_error = true;
+                    }
+                }
+            }
         });
-        ui.menu_button(tl!("Pixel Effects"), |ui| pixel_effect_items(app, ui, menu, layer));
+        ui.menu_button(tl!("Pixel Effects"), |ui| pixel_effect_items(app, ui, menu, layer, true));
     } else {
-        pixel_effect_items(app, ui, menu, layer);
+        pixel_effect_items(app, ui, menu, layer, false);
     }
     ui.separator();
     if menu.item(ui, tl!("Blending Options…")) {
@@ -750,9 +762,10 @@ fn effect_name(label: &str) -> String {
 }
 
 /// fork: the pixel effects of the Add Effect menu: effects, live filters and All Effects.
-fn pixel_effect_items(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<photocraft_doc::LayerId>) {
+/// `vector`: on a Vector layer, where Stroke and Color Overlay are vector effects instead.
+fn pixel_effect_items(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<photocraft_doc::LayerId>, vector: bool) {
     ui.set_min_width(180.0);
-    for &(kind, label) in ADD_ORDER {
+    for &(kind, label) in ADD_ORDER.iter().filter(|(k, _)| !vector || !VECTOR_NATIVE_KINDS.contains(k)) {
         if menu.item(ui, tl!(label)) {
             let ctx = ui.ctx().clone();
             if let Err(e) = add_effect(app, &ctx, layer, kind) {
@@ -851,6 +864,9 @@ const LIVE_FILTERS: &[(&str, &str)] = &[
 ];
 
 /// fork: the Add Effect menu's order: the effects people add most first.
+/// fork: the effects drawn as vectors on a Vector layer (engine `hr_vector_native`).
+const VECTOR_NATIVE_KINDS: &[&str] = &["stroke", "colorOverlay"];
+
 const ADD_ORDER: &[(&str, &str)] = &[
     ("dropShadow", "Drop Shadow"),
     ("stroke", "Stroke"),

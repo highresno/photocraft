@@ -3150,6 +3150,28 @@ the same commit. Format:
   menu by its label now say "Effects".
 - On sync: if upstream renames `TOP_MENUS`, keep `top_title` for "Filter".
 
+### Vector-native effects and Apply All Effects (since 2026-12-07)
+- What: an effect behaves natively for the layer it is on (Magnus: a rule for all effects from
+  now on). On a Vector layer **Stroke** is a real vector stroke round everything the layer shows
+  (a generated shape on top, crisp, exported as a vector) and **Color Overlay** (Normal, 100 %)
+  recolours the shapes; on other layers both stay pixel effects. In the Add Effect menu they sit
+  under Vector Effects on a Vector layer. Shadows, glows, bevel, satin, gradient and pattern
+  overlays and filters need pixels and stay pixel effects. The layer right-click menu (and the
+  effect rows' menu) gets **Apply All Effects** (Vector layer: vector effects become shapes,
+  then pixel effects merge the layer into pixels; other layers: Rasterize Layer Style) and, on a
+  Vector layer with vector effects, **Apply Vector Effects** (shapes stay vectors, pixel effects
+  stay live).
+- How: `hr_vector_native::mark` (run first in `hr_vector_fx::refresh`) tags such a stage's params
+  with `__hrVector`; `photocraft_doc::is_vector_filter` (vector stages + tagged ones) replaces
+  `is_vector_stage` where the pixel stack skips stages (`Layer::live_active`, `pixel_stages`,
+  `smart_cmds` `render_in`, io `hr_vector_export`, PSD `as_smart_object`). Commands
+  `layer.effects.applyAll` / `layer.effects.applyVector` (`cmd/hr_apply_effects.rs`).
+- Files: engine `cmd/hr_vector_native.rs`, `cmd/hr_apply_effects.rs`, lines in `cmd.rs`,
+  `cmd/hr_vector_fx.rs` (refresh, expand), `fx_layer_cmds.rs`, `smart_cmds/rendering.rs`; doc
+  `lib.rs`; io `hr_vector_export.rs`, `psd_export/document.rs`; UI `panels/layer_menu_ui.rs`,
+  `dialogs/layer_style.rs`.
+- On sync: nothing upstream knows about it.
+
 ### More live vector effects (since 2026-12-07)
 - What: eleven more vector effects for a Vector layer's Effects list (Layers' vector-effects
   button and the fx menu's Vector section), live like Symmetry and Offset Path: **Lattice Warp**

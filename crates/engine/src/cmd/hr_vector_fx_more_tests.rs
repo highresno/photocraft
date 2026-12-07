@@ -240,3 +240,44 @@ fn effects_leave_the_drawn_shape_alone_until_applied() {
 fn generated_count(s: &Session) -> usize {
     s.active().unwrap().doc.walk().into_iter().filter(|(_, _, l)| super::super::is_generated(l)).count()
 }
+
+#[test]
+fn stroke_on_a_vector_layer_is_a_vector_stroke_and_applies() {
+    use photocraft_doc::{Effect, FxCommon, FxPaint, SmartFilter, SmartObject, StrokeFx, StrokePosition};
+    let (mut s, id) = setup();
+    let v = crate::hr_vector_layer::owner(&s.active().unwrap().doc, id).unwrap();
+    let fx = Effect::Stroke(StrokeFx {
+        common: FxCommon::new(photocraft_color::BlendMode::Normal, 1.0),
+        size: 6.0,
+        position: StrokePosition::Outside,
+        paint: FxPaint::Color(photocraft_color::Color::rgb(1.0, 0.0, 0.0)),
+        overprint: false,
+    });
+    s.edit("stroke", |doc, _| {
+        let l = doc.layer_mut(v).unwrap();
+        l.effects.enabled = true;
+        let sm = l.effects.live.get_or_insert_with(|| Box::new(SmartObject::live()));
+        sm.smart_filters.push(SmartFilter {
+            command: photocraft_doc::STYLE_STAGE.into(),
+            params: json!({"fx": serde_json::to_value(&fx).unwrap()}),
+            blend: photocraft_color::BlendMode::Normal,
+            opacity: 1.0,
+            visible: true,
+        });
+        Ok(())
+    })
+    .unwrap();
+    let doc = &s.active().unwrap().doc;
+    let l = doc.layer(v).unwrap();
+    assert!(photocraft_doc::is_vector_filter(&l.effects.live.as_ref().unwrap().smart_filters[0]), "marked as drawn in vectors");
+    assert!(l.live_view().is_none(), "no pixel render of the layer");
+    let red = pixel(&s, 57, 100);
+    assert!(red[0] > 0.8 && red[1] < 0.2, "a red stroke outside the square: {red:?}");
+    // Apply All Effects: the stroke becomes a plain shape, the layer stays vectors.
+    s.execute("layer.effects.applyAll", json!({"layer": v.0})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    assert!(crate::hr_vector_layer::is_vector_layer(doc.layer(v).unwrap()));
+    assert_eq!(generated_count(&s), 0);
+    assert!(pixel(&s, 57, 100)[0] > 0.8);
+    assert!(doc.layer(v).unwrap().children().unwrap().iter().any(|c| matches!(&c.content, photocraft_doc::LayerContent::Shape(sh) if sh.stroke.is_some() && sh.fill.is_none())));
+}

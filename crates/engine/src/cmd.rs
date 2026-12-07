@@ -118,6 +118,8 @@ pub mod hr_export_cmds; // fork: Animation mode › video export
 pub mod hr_vector_tools_cmds; // fork: Illustrator-style vector tools
 pub mod hr_vector_brush_cmds; // fork: Vector Brush tool
 pub mod hr_vector_fx; // fork: live Symmetry and Offset Path
+pub mod hr_vector_native; // fork: Stroke and Color Overlay as vectors on Vector layers
+pub mod hr_apply_effects; // fork: Apply All Effects
 pub mod hr_shape_builder_cmds; // fork: Shape Builder
 pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
 pub mod hr_vector_paint_cmds; // fork: Pixel tools on vectors
@@ -1453,6 +1455,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::cmd::hr_vector_tools_cmds::specs()); // fork: Illustrator-style vector tools
     v.extend(crate::cmd::hr_vector_brush_cmds::specs()); // fork: Vector Brush tool
     v.extend(crate::cmd::hr_vector_fx::specs()); // fork: live Symmetry and Offset Path
+    v.extend(crate::cmd::hr_apply_effects::specs()); // fork: Apply All Effects
     v.extend(crate::cmd::layer_multi_cmds::hr_align::specs()); // fork: Align panel like Vector's
     v.extend(crate::cmd::hr_shape_builder_cmds::specs()); // fork: Shape Builder
     v.extend(crate::cmd::hr_trace_cmds::specs()); // fork: Image Trace, Simplify, Smooth

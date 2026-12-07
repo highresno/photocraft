@@ -765,7 +765,7 @@ pub(crate) fn stale_live(doc: &Document) -> Vec<LayerId> {
 
 /// fork: whether stack `sm` holds anything that draws pixels (not only vector effects).
 pub(crate) fn pixel_stages(sm: &SmartObject) -> bool {
-    sm.smart_filters.iter().any(|f| !photocraft_doc::is_vector_stage(&f.command))
+    sm.smart_filters.iter().any(|f| !photocraft_doc::is_vector_filter(f))
 }
 
 /// Re-render layer `id`'s live filters now. `Ok(false)` when it has none.

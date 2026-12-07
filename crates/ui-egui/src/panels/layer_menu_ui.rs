@@ -124,6 +124,13 @@ pub fn entries(l: &Layer, multi: bool, has_selection: bool) -> Vec<Entry> {
     v.push(Some((tl!("Copy Effects"), "layer.layerStyle.copyLayerStyle")));
     v.push(Some((tl!("Paste Effects"), "layer.layerStyle.pasteLayerStyle")));
     v.push(Some((tl!("Clear Effects"), "layer.layerStyle.clear")));
+    // fork: make the effects permanent (UPSTREAM.md › Vector-native effects).
+    if !multi && photocraft_engine::cmd::hr_apply_effects::applies(l) {
+        if photocraft_engine::hr_vector_layer::is_vector_layer(l) && photocraft_engine::cmd::hr_apply_effects::vector_effects(l) {
+            v.push(Some((tl!("Apply Vector Effects"), photocraft_engine::cmd::hr_apply_effects::VECTOR_ID)));
+        }
+        v.push(Some((tl!("Apply All Effects"), photocraft_engine::cmd::hr_apply_effects::ID)));
+    }
     v.push(None);
     if multi {
         v.push(Some((tl!("Merge Layers"), "layer.mergeLayers")));
@@ -147,6 +154,7 @@ pub fn effects_entries() -> Vec<Entry> {
         Some((tl!("Copy Effects"), "layer.layerStyle.copyLayerStyle")),
         Some((tl!("Paste Effects"), "layer.layerStyle.pasteLayerStyle")),
         Some((tl!("Clear Effects"), "layer.layerStyle.clear")),
+        Some((tl!("Apply All Effects"), photocraft_engine::cmd::hr_apply_effects::ID)), // fork: UPSTREAM.md › Vector-native effects
         None,
         Some((tl!("Global Light…"), "layer.layerStyle.globalLight")),
         Some((tl!("Create Layer"), "layer.layerStyle.createLayer")),

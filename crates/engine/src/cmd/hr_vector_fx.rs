@@ -674,9 +674,13 @@ fn key_of(ops: &[Op], masks: &[[u8; 32]], srcs: &[&Layer], remembered: &std::col
 /// Brings every Vector layer's generated shapes up to date with its vector effects and sources,
 /// and gives shapes outside such layers their Fill back. Cheap when nothing uses them.
 pub fn refresh(doc: &mut Document) {
+    // fork: Stroke and Color Overlay on a Vector layer are drawn as vectors (UPSTREAM.md ›
+    // Vector-native effects).
+    let natives = super::hr_vector_native::mark(doc);
     let rows = doc.walk();
     let legacy = rows.iter().any(|(_, _, l)| l.xmp.as_deref().is_some_and(|x| x.contains(FX)));
     let any = legacy
+        || natives
         || rows.iter().any(|(_, _, l)| {
             l.xmp.as_deref().is_some_and(|x| x.contains(OF)) || has_vector_stages(l) || (l.fill_opacity == HIDDEN && matches!(l.content, LayerContent::Shape(_)))
         });
@@ -691,8 +695,10 @@ pub fn refresh(doc: &mut Document) {
     let vectors: Vec<(LayerId, Vec<Op>)> = doc
         .walk()
         .into_iter()
-        .map(|(_, _, l)| (l.id, ops_of(l)))
-        .filter(|(_, ops)| ops.iter().any(Op::does_something))
+        .filter(|(_, _, l)| crate::hr_vector_layer::is_vector_layer(l))
+        .map(|(_, _, l)| (l.id, ops_of(l), !super::hr_vector_native::effects_of(l).is_empty()))
+        .filter(|(_, ops, native)| *native || ops.iter().any(Op::does_something))
+        .map(|(id, ops, _)| (id, ops))
         .collect();
     let snapshot = doc.clone();
     let remembered = remembered_fills(&snapshot);
@@ -702,7 +708,13 @@ pub fn refresh(doc: &mut Document) {
         let Some(v) = snapshot.layer(*vid) else { continue };
         let srcs = sources(v);
         live_sources.extend(srcs.iter().map(|l| l.id));
-        let key = key_of(ops, &masks_key(v), &srcs, &remembered);
+        let native_fx = super::hr_vector_native::effects_of(v);
+        let overlay = super::hr_vector_native::overlay(&native_fx);
+        let key = key_of(ops, &masks_key(v), &srcs, &remembered) + &format!("{:016x}", {
+            let mut h = DefaultHasher::new();
+            format!("{native_fx:?}").hash(&mut h);
+            h.finish()
+        });
         // A source whose Fill was changed by hand shows again: regenerate (with that Fill).
         let fresh = v.xmp.as_deref().and_then(|x| attr(x, KEY)).is_some_and(|k| k == key) && srcs.iter().all(|l| l.fill_opacity == HIDDEN);
         if fresh {
@@ -728,6 +740,8 @@ pub fn refresh(doc: &mut Document) {
         let mask = effect_mask(v, canvas);
         let rest = mask.as_ref().map(inverted);
         let mut made = 0usize;
+        // What the layer shows, for a vector Stroke effect round it.
+        let mut covered: Vec<PathData> = Vec::new();
         // fork: Repeat along a path follows the guide shape (the top one unless chosen), which
         // only guides; Blend blends each shape into the next one up (UPSTREAM.md › More live
         // vector effects).
@@ -772,10 +786,16 @@ pub fn refresh(doc: &mut Document) {
                     shape.fill = fill;
                     shape.stroke = stroke;
                 }
+                if let Some(c) = overlay {
+                    super::hr_vector_native::recolour(&mut shape, c);
+                }
                 if photocraft_vector::flatten::validate_shape(&shape.path, shape.stroke.as_ref()).is_err() {
                     continue;
                 }
                 refresh_shape(&snapshot, &mut shape);
+                if src.visible && fill > 0.0 {
+                    covered.extend(super::hr_vector_native::covered(&shape, &path_data(&shape.path)));
+                }
                 let mut g = src.duplicate();
                 g.content = LayerContent::Shape(shape);
                 g.xmp = Some(generated_marker(src.id, fill));
@@ -791,6 +811,20 @@ pub fn refresh(doc: &mut Document) {
             if let Some(l) = doc.layer_mut(src.id) {
                 l.fill_opacity = HIDDEN;
             }
+        }
+        // fork: vector Stroke effects on top of the layer (UPSTREAM.md › Vector-native effects).
+        for (fx, opacity, _) in &native_fx {
+            let photocraft_doc::Effect::Stroke(st) = fx else { continue };
+            let Some(mut shape) = super::hr_vector_native::stroke_shape(&covered, st, *opacity) else { continue };
+            refresh_shape(&snapshot, &mut shape);
+            let top = doc.layer(*vid).and_then(|l| l.children()).and_then(|c| c.last()).map(|l| l.id);
+            let mut g = super::hr_vector_native::stroke_layer(shape, st.common.blend);
+            g.xmp = Some(generated_marker(*vid, 1.0));
+            let id = match top {
+                Some(t) => doc.insert_above(Some(t), g),
+                None => continue,
+            };
+            keep_generated.push(id);
         }
         if let Some(l) = doc.layer_mut(*vid) {
             let x = l.xmp.as_deref().unwrap_or_default().to_string();
@@ -1003,13 +1037,13 @@ fn add_cmd(s: &mut Session, p: &Value, command: &'static str, label: &str) -> Re
 /// fork: with `upto` (an index in the Effects list) only that vector effect and the shown ones
 /// below it are applied, like applying a modifier: the effects above it stay live, now on the
 /// applied shapes (UPSTREAM.md › More live vector effects).
-fn expand(s: &mut Session, v: LayerId, upto: Option<usize>) -> Result<Value> {
+pub(crate) fn expand(s: &mut Session, v: LayerId, upto: Option<usize>) -> Result<Value> {
     let ok = s.active().and_then(|d| d.doc.layer(v)).is_some_and(|l| {
         let ops = match (upto, l.effects.live.as_deref()) {
             (Some(i), Some(sm)) => sm.smart_filters.iter().take(i.saturating_add(1)).filter(|f| f.visible).filter_map(op_of).collect(),
             _ => ops_of(l),
         };
-        ops.iter().any(Op::does_something)
+        ops.iter().any(Op::does_something) || (upto.is_none() && !super::hr_vector_native::effects_of(l).is_empty())
     });
     if !ok {
         return Err(bad(CMD, "this Vector layer has no effect to apply"));
@@ -1022,7 +1056,7 @@ fn expand(s: &mut Session, v: LayerId, upto: Option<usize>) -> Result<Value> {
             && let Some(sm) = doc.layer_mut(v).and_then(|l| l.effects.live.as_deref_mut())
         {
             for (k, f) in sm.smart_filters.iter_mut().enumerate() {
-                if k > i && f.visible && photocraft_doc::is_vector_stage(&f.command) {
+                if k > i && f.visible && photocraft_doc::is_vector_filter(f) {
                     f.visible = false;
                     resting.push(k);
                 }
@@ -1035,7 +1069,7 @@ fn expand(s: &mut Session, v: LayerId, upto: Option<usize>) -> Result<Value> {
         for id in &generated {
             if let Some(g) = doc.layer_mut(*id) {
                 g.xmp = None;
-                g.name = g.name.trim_end_matches(" (Effect)").trim_end_matches(" (Copy)").trim_end_matches(" (Blend)").trim_end_matches(" (Original)").to_string();
+                g.name = g.name.trim_end_matches(" (Effect)").trim_end_matches(" (Copy)").trim_end_matches(" (Blend)").trim_end_matches(" (Effect)").trim_end_matches(" (Original)").to_string();
             }
         }
         for id in srcs {
@@ -1054,12 +1088,12 @@ fn expand(s: &mut Session, v: LayerId, upto: Option<usize>) -> Result<Value> {
                         }
                         let mut k = 0usize;
                         sm.smart_filters.retain(|f| {
-                            let applied = k <= i && f.visible && photocraft_doc::is_vector_stage(&f.command);
+                            let applied = k <= i && f.visible && photocraft_doc::is_vector_filter(f);
                             k += 1;
                             !applied
                         });
                     }
-                    None => sm.smart_filters.retain(|f| !photocraft_doc::is_vector_stage(&f.command)),
+                    None => sm.smart_filters.retain(|f| !photocraft_doc::is_vector_filter(f)),
                 }
             }
             crate::fx_layer_cmds::tidy_stages(l);
