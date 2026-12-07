@@ -181,86 +181,16 @@ pub fn show(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, on_set: bo
     })
 }
 
-/// The menu of `l`'s layer-mask thumbnail (#4575), in Photoshop's order. It acts on `l`, which it
-/// selects first like the row menu.
+/// The menu of `l`'s layer-mask thumbnail (#4575). fork: the one mask menu every kind of mask
+/// shares (UPSTREAM.md › One mask behaviour everywhere).
 pub fn show_mask(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, actions: &mut Vec<(String, Value)>) {
-    let Some(mask) = &l.mask else { return };
-    crate::widgets::menu_scroll(ui, |ui| {
-        ui.set_min_width(220.0);
-        let edits = vec![
-            Some((tl!(mask_toggle_label(mask.enabled)), "layer.layerMask.enabled")),
-            Some((tl!("Delete Layer Mask"), "layer.layerMask.delete")),
-            Some((tl!("Clear Layer Mask"), "layer.layerMask.clear")), // fork: all white
-            Some((tl!("Apply Layer Mask"), "layer.layerMask.apply")),
-        ];
-        items(app, ui, l, false, edits, actions);
-        // fork: Invert Layer Mask = Invert (⌘I) with the mask targeted, one undo step; through a
-        // selection only its inside, as ⌘I does (UPSTREAM.md › Finder Layers panel).
-        let mut invert = egui::Button::new(tl!("Invert Layer Mask"));
-        if let Some(key) = crate::shortcuts::shortcut_label(app, "image.adjustments.invert") {
-            invert = invert.shortcut_text(key);
-        }
-        if ui.add(invert).clicked() {
-            actions.push(("layer.select".into(), json!({"layer": l.id.0})));
-            actions.push(("ui.maskTarget".into(), json!(true)));
-            actions.push(("image.adjustments.invert".into(), json!({"target": "mask"})));
-            ui.close();
-        }
-        ui.separator();
-        // ⌘⇧-, ⌘⌥- and ⌘⇧⌥-clicking the thumbnail, as menu items.
-        let loads =
-            [(tl!("Add Mask to Selection"), "add"), (tl!("Subtract Mask from Selection"), "subtract"), (tl!("Intersect Mask with Selection"), "intersect")];
-        for (label, operation) in loads {
-            if ui.button(label).clicked() {
-                actions.push(("layer.select".into(), json!({"layer": l.id.0})));
-                actions.push(("select.loadSelection".into(), json!({"channel": "mask", "layer": l.id.0, "operation": operation})));
-                ui.close();
-            }
-        }
-        ui.separator();
-        if ui.add_enabled(crate::menus::is_enabled(app, "select.selectAndMask"), egui::Button::new(tl!("Select and Mask…"))).clicked() {
-            // Like double-clicking the thumbnail with that preference on: it refines the mask.
-            actions.push(("layer.select".into(), json!({"layer": l.id.0})));
-            actions.push(("ui.maskTarget".into(), json!(true)));
-            actions.push(("select.selectAndMask".into(), Value::Null));
-            ui.close();
-        }
-        // Layer Mask Display Options: the rubylith's colour and opacity (`channel.options`).
-        if ui.button(tl!("Mask Options…")).clicked() {
-            actions.push(("layer.select".into(), json!({"layer": l.id.0})));
-            actions.push(("ui.maskTarget".into(), json!(true)));
-            actions.push(("channel.options".into(), Value::Null));
-            ui.close();
-        }
-    });
+    crate::hr_mask_kit::menu(app, ui, l, crate::hr_mask_kit::MaskRef::Layer, actions);
 }
 
-/// fork: the menu of `l`'s vector-mask thumbnail, shaped like the layer-mask menu (UPSTREAM.md ›
-/// Vector mask menu). Select and Mask… and Mask Options… refine pixels, so they are left out.
+/// fork: the menu of `l`'s vector-mask thumbnail: the same mask menu (UPSTREAM.md › One mask
+/// behaviour everywhere).
 pub fn show_vector_mask(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, actions: &mut Vec<(String, Value)>) {
-    let Some(vm) = &l.vector_mask else { return };
-    let id = l.id.0;
-    crate::widgets::menu_scroll(ui, |ui| {
-        ui.set_min_width(220.0);
-        let toggle = if vm.enabled { tl!("Disable Vector Mask") } else { tl!("Enable Vector Mask") };
-        items(app, ui, l, false, vec![Some((toggle, "layer.vectorMask.enabled")), Some((tl!("Delete Vector Mask"), "layer.vectorMask.delete"))], actions);
-        if ui.button(tl!("Invert Vector Mask")).clicked() {
-            actions.push(("layer.select".into(), json!({"layer": id})));
-            actions.push(("layer.vectorMask.edit".into(), json!({"layer": id, "invert": true})));
-            ui.close();
-        }
-        items(app, ui, l, false, vec![Some((tl!("Rasterize Vector Mask"), "layer.rasterize.vectorMask"))], actions);
-        ui.separator();
-        let loads =
-            [(tl!("Add Mask to Selection"), "add"), (tl!("Subtract Mask from Selection"), "subtract"), (tl!("Intersect Mask with Selection"), "intersect")];
-        for (label, operation) in loads {
-            if ui.button(label).clicked() {
-                actions.push(("layer.select".into(), json!({"layer": id})));
-                actions.push(("select.loadSelection".into(), json!({"channel": "vectorMask", "layer": id, "operation": operation})));
-                ui.close();
-            }
-        }
-    });
+    crate::hr_mask_kit::menu(app, ui, l, crate::hr_mask_kit::MaskRef::Vector, actions);
 }
 
 /// Render the layer style menu of `l`'s effect rows ([`effects_entries`]); the actions select `l`

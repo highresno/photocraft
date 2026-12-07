@@ -196,18 +196,11 @@ fn paint_chain(painter: &Painter, c: Pos2, color: Color32) {
 /// replaces the normal click: ⇧ toggles the mask on/off; ⌥ views a layer mask alone in
 /// grayscale and ⇧⌥ as a rubylith overlay (again: back to the composite), like Photoshop.
 pub fn click_command(l: &Layer, kind: MaskKind, m: egui::Modifiers) -> Option<(String, Value)> {
+    // fork: the same modifier clicks as every other mask (UPSTREAM.md › One mask behaviour everywhere).
     if m.command {
         return None;
     }
-    if m.alt {
-        let mode = if m.shift { "toggleOverlay" } else { "toggleGray" };
-        return (kind == MaskKind::Pixel && l.mask.is_some()).then(|| (photocraft_engine::mask_view_cmds::ID.into(), json!({"layer": l.id.0, "mode": mode})));
-    }
-    if !m.shift {
-        return None;
-    }
-    let enabled = masks(l).into_iter().find(|(k, _, _)| *k == kind)?.1;
-    Some((format!("{}.enabled", kind.command()), json!({"layer": l.id.0, "enabled": !enabled})))
+    crate::hr_mask_kit::modifier_click(l, kind.into(), m)?.into_iter().next()
 }
 
 /// The `select.loadSelection` params for a ⌘-click on mask thumbnail `kind` (⌘⇧ add, ⌘⌥

@@ -241,11 +241,12 @@ pub(super) fn layer_drop_zone(
 /// row, all of them).
 pub(super) type FxDrag = (u64, Option<usize>);
 
-/// A mask thumbnail being dragged: the layer and which of its masks (#3113, #3119).
-pub(super) type MaskDrag = (u64, MaskKind);
+/// A mask thumbnail being dragged: the layer and which of its masks (#3113, #3119). fork: any
+/// kind of mask (UPSTREAM.md › One mask behaviour everywhere).
+pub(super) use crate::hr_mask_kit::MaskDrag;
 
 pub(super) fn mask_drag_key() -> egui::Id {
-    egui::Id::unique("mask-drag")
+    crate::hr_mask_kit::drag_key()
 }
 
 /// Which mask's thumbnail (where it was drawn last frame) the row's drag starts on, if any.
@@ -314,21 +315,24 @@ pub(super) fn fx_drop(ctx: &egui::Context, ui: &egui::Ui, l: &Layer, rect: Rect,
     }
 }
 
-/// A layer mask's thumbnail dropped on another layer or group moves the mask there, ⌥ copies it,
-/// as in Photoshop (#10485). A row that has a layer mask already doesn't take the drop (Photoshop
-/// asks whether to replace it). Only the part of the row the list shows takes it: a row scrolled
-/// out of view still lies under the panel's header or footer.
+/// A mask's thumbnail dropped on another layer or group moves the mask there, ⌥ copies it, as in
+/// Photoshop (#10485). fork: every kind of mask, the same way (UPSTREAM.md › One mask behaviour
+/// everywhere): dropped on one of the row's mask thumbnails it replaces that mask; elsewhere on
+/// the row it goes to the row's free layer-mask (vector: vector-mask) place. Only the part of the
+/// row the list shows takes it: a row scrolled out of view still lies under the panel's header or
+/// footer.
 pub(super) fn mask_drop(ctx: &egui::Context, ui: &egui::Ui, l: &Layer, rect: Rect, actions: &mut Vec<(String, Value)>) {
-    let Some((from, MaskKind::Pixel)) = ctx.data(|d| d.get_temp::<MaskDrag>(mask_drag_key())) else { return };
-    let Some(p) = ctx.input(|i| i.pointer.interact_pos()) else { return };
-    if from == l.id.0 || l.mask.is_some() || !rect.intersect(ui.clip_rect()).contains(p) {
-        return;
+    use crate::hr_mask_kit::{self as kit, MaskRef};
+    let Some((_, src)) = kit::dragged(ctx) else { return };
+    if let Some((thumbs, _)) = crate::mask_thumbs_ui::recorded(ctx, l.id.0) {
+        for (kind, r) in thumbs {
+            if kit::drop_on(ctx, ui, l, (kind.into(), true), (r.expand(2.0), r), actions) {
+                return;
+            }
+        }
     }
-    let t = Tokens::get(ctx);
-    ui.painter().rect_stroke(rect.shrink(1.0), t.radius_sm, Stroke::new(2.0, t.accent), StrokeKind::Inside);
-    if ctx.input(|i| i.pointer.any_released()) {
-        actions.push(("layer.layerMask.moveTo".into(), json!({"layer": from, "to": l.id.0, "copy": ctx.input(|i| i.modifiers.alt)})));
-    }
+    let dst = if src == MaskRef::Vector { MaskRef::Vector } else { MaskRef::Layer };
+    kit::drop_on(ctx, ui, l, (dst, false), (rect, rect), actions);
 }
 
 /// Photoshop shows a layer's effects as indented sub-rows ("Effects", then each effect). The eye

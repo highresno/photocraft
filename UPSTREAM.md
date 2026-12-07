@@ -83,6 +83,31 @@ the same commit. Format:
   its callers.
 - On sync: new upstream strings that Magnus's names replace go in `hr_labels.rs`, nowhere else.
 
+### One mask behaviour everywhere (since 2026-12-07)
+- What: every mask in the Layers panel (layer mask, vector mask, an effect's own mask, the
+  overall Effects mask; on any layer kind: pixel, group, Vector, Smart, adjustment) behaves the
+  same. One right-click menu for all (Disable/Enable, Delete, Clear, Apply or Rasterize, Invert,
+  Add/Subtract/Intersect Mask with Selection, Mask from Selection, Select and Mask…, Apply Filter
+  to Mask, Mask Properties…, Mask Options…; what a kind can't do is greyed, never left out). Same
+  clicks: click targets, ⇧ disables, ⌥ views alone (⇧⌥ overlay), ⌘ loads the selection,
+  middle-click deletes/clears. Same drawing (red X when off, purple outline when targeted). Same
+  drag and drop: drag any mask onto another layer (or onto a mask thumbnail or an effect row) to
+  move it, ⌥ copies; drop on the trash removes it. Vector masks can now be dragged between layers
+  (they could not). Deliberate differences: a vector mask is a path (no grayscale view, no Select
+  and Mask/filters, only to vector-mask places); effect masks and the Effects mask always exist,
+  so they Clear instead of Delete.
+- Why: Magnus: dragging a vector mask didn't work, and masks behaved differently everywhere; the
+  app must use one code path so it stays consistent.
+- Files: `crates/ui-egui/src/panels/hr_mask_kit.rs` (menu, clicks, drawing, drag and drop);
+  engine `crates/engine/src/cmd/hr_mask_transfer.rs` (`layer.mask.transfer`, `layer.mask.selection`);
+  `mask_view_cmds::viewed_mask` also shows an effect's mask and live layers' Effects mask; thin
+  `// fork:` hooks in `panels/smart_ui.rs`, `layer_drag.rs`, `layer_row.rs`, `layers.rs`,
+  `layer_menu_ui.rs` (`show_mask`/`show_vector_mask` delegate), `mask_thumbs_ui.rs`
+  (`click_command` delegates). Replaces the separate effect-mask menus and the "Vector mask menu"
+  entry below.
+- On sync: if upstream changes the layer-mask menu or mask drag (#10485, #4575), keep ours and
+  add any new item to `hr_mask_kit::menu` for all kinds.
+
 ### One Imagine window (since 2026-12-07)
 - What: files opened from Explorer (double-click, Open with, drag onto the shortcut) while
   Imagine runs open as new tabs in the running window, which comes to the front, on both

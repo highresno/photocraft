@@ -210,7 +210,7 @@ pub(super) fn layer_row(
     // A drag from a mask's thumbnail drags that mask, not the layer (#3113, #3119).
     let mask_drag = starts_mask_drag(ctx, l, &resp);
     if let Some(kind) = mask_drag {
-        ctx.data_mut(|d| d.insert_temp::<MaskDrag>(mask_drag_key(), (l.id.0, kind)));
+        ctx.data_mut(|d| d.insert_temp::<MaskDrag>(mask_drag_key(), (l.id.0, kind.into())));
     }
     let mask_drag = mask_drag.is_some();
     layer_drag_and_drop(app, ctx, ui, l, rect, &resp, actions);
@@ -381,12 +381,11 @@ fn fork_middle_delete(l: &Layer, resp: &egui::Response, masks: &crate::mask_thum
     if !crate::input::hr_layers_delete::middle_clicked(resp) {
         return;
     }
-    let command = match resp.interact_pointer_pos().and_then(|p| masks.hit(p)) {
-        Some(crate::mask_thumbs_ui::MaskKind::Pixel) => "layer.layerMask.delete",
-        Some(crate::mask_thumbs_ui::MaskKind::Vector) => "layer.vectorMask.delete",
-        None => "layer.delete",
-    };
-    actions.push((command.into(), json!({"layer": l.id.0})));
+    // fork: a mask goes the way every mask does (UPSTREAM.md › One mask behaviour everywhere).
+    match resp.interact_pointer_pos().and_then(|p| masks.hit(p)) {
+        Some(kind) => actions.extend(crate::hr_mask_kit::remove(l, kind.into())),
+        None => actions.push(("layer.delete".into(), json!({"layer": l.id.0}))),
+    }
 }
 
 /// fork: a Finder row's left slots (UPSTREAM.md › Finder Layers panel): faint nesting lines, then

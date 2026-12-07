@@ -53,9 +53,10 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Effects menu | menu path `"Filter"` | `hr_labels::top_menu` | Filter |
 | Vector Effects / Pixel Effects | `hr_vector_fx*`, pixel = filters + styles | `panels/hr_vector_fx_ui.rs`, `dialogs/layer_style.rs` | |
 | Apply All Effects | `cmd::hr_apply_effects` | engine | Rasterize Layer Style |
-| Layer mask | `Layer::mask` | `crates/doc` | |
-| Vector mask | `Layer::vector_mask` | `crates/doc` | |
-| Effect mask | smart filter mask | `layer_style.rs`, `mask_props_ui.rs` | Filter mask, Shared Effects Mask |
+| Layer mask | `Layer::mask`, `MaskRef::Layer`, mask kind `"layer"` | `crates/doc`, `panels/hr_mask_kit.rs` | |
+| Vector mask | `Layer::vector_mask`, `MaskRef::Vector`, mask kind `"vector"` | `crates/doc`, `panels/hr_mask_kit.rs` | |
+| Effect mask | `Effects::stage_masks`, `MaskRef::Effect`, mask kind `"effect"` | `panels/hr_mask_kit.rs` | one effect's own mask, keyed by `"__hrId"` |
+| Effects mask | smart filter mask, `SmartObject::filter_mask`, `MaskRef::Effects`, mask kind `"effects"` | `panels/hr_mask_kit.rs`, `mask_props_ui.rs` | Filter mask, Shared Effects Mask |
 | Lens Flare | `hr_flare*` | `dialogs/hr_flare_pins.rs` | |
 
 ## Tools and panels

@@ -202,34 +202,17 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         let x = filter_label_x(rect.left(), indent, mask_size, index);
         if index.is_none() && mask_size > 0.0 {
             let sw = crate::mask_thumbs_ui::snap(ui.ctx(), Rect::from_min_size(pos2(mask_left, rect.center().y - mask_size / 2.0), vec2(mask_size, mask_size))); // fork: whole pixels
-            if let Some(mask) = &sm.filter_mask {
-                let tex = app.mask_thumb_kind(ui.ctx(), doc, l.id, mask, crate::mask_thumbs_ui::THUMB_SMART_MASK);
-                ui.painter().image(tex, sw, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
-                if !mask.enabled {
-                    ui.painter().line_segment([sw.left_top(), sw.right_bottom()], Stroke::new(1.0, t.danger));
-                    ui.painter().line_segment([sw.right_top(), sw.left_bottom()], Stroke::new(1.0, t.danger));
-                }
-            } else {
-                ui.painter().rect_filled(sw, 0.0, Color32::WHITE);
-            }
-            ui.painter().rect_stroke(sw, 1.0, Stroke::new(1.0, t.field_border), egui::StrokeKind::Inside);
-            if app.ui.filter_mask_target == Some(l.id.0) && app.filter_mask_targeted() {
-                crate::mask_thumbs_ui::paint_brackets(ui.painter(), sw, t.text);
-            }
-            let sw_resp = ui.interact(sw.expand(2.0), ui.scope_id().with(("sf-mask", l.id.0)), Sense::click());
-            if crate::input::hr_layers_delete::middle_clicked(&sw_resp) {
-                actions.push(("layer.smartFilter.deleteFilterMask".into(), json!({"layer": l.id.0}))); // fork
-            }
-            if sw_resp.clicked() {
-                photocraft_engine::fx_layer_cmds::set_stage_mask_target(l.id, None); // fork: the shared mask
-                actions.extend(filter_mask_click(l, sm, ui.input(|i| i.modifiers)));
-            }
-            // fork: the overall Effects mask's right-click menu (UPSTREAM.md › Live Effects).
-            if one_list {
-                let sw_resp = sw_resp.on_hover_text(tl!("Effects mask: hides all the effects where it is black. Click, then paint on the canvas"));
-                sw_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Effects mask")));
-                sw_resp.context_menu(|ui| fork_effects_mask_menu(ui, l, sm, actions));
-            }
+            // fork: drawn, clicked, dragged and right-clicked like every other mask
+            // (UPSTREAM.md › One mask behaviour everywhere).
+            let r = crate::hr_mask_kit::MaskRef::Effects;
+            let tex = sm.filter_mask.as_ref().map(|mask| app.mask_thumb_kind(ui.ctx(), doc, l.id, mask, crate::mask_thumbs_ui::THUMB_SMART_MASK));
+            let targeted = app.ui.filter_mask_target == Some(l.id.0) && app.filter_mask_targeted() && photocraft_engine::fx_layer_cmds::stage_mask_target(l.id).is_none();
+            crate::hr_mask_kit::paint_thumb(ui.painter(), &t, sw, tex, sm.filter_mask.as_ref().is_none_or(|m| m.enabled), targeted);
+            let sw_resp = ui.interact(sw.expand(2.0), ui.scope_id().with(("sf-mask", l.id.0)), Sense::click_and_drag());
+            fork_mask_thumb_input(app, ui, l, r, &sw_resp, actions);
+            crate::hr_mask_kit::drop_on(ui.ctx(), ui, l, (r, true), (rect, rect), actions);
+            let sw_resp = sw_resp.on_hover_text(tl!("Effects mask: hides all the effects where it is black. Click, then paint on the canvas"));
+            sw_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Effects mask")));
         }
         let blend = index.map(|_| Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0)));
         let right = blend.map_or(rect.right() - crate::layer_row_ui::RIGHT_PAD, |r| r.left() - 4.0);
@@ -330,28 +313,23 @@ fn fork_stage_mask_thumb(
     let mask = stage.and_then(|id| l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m));
     let thumb = crate::mask_thumbs_ui::snap(ui.ctx(), Rect::from_min_size(pos2(x, rect.center().y - 8.0), vec2(16.0, 16.0)));
     if let (Some(stage), Some(mask)) = (stage, mask) {
+        // fork: drawn, clicked, dragged and right-clicked like every other mask (UPSTREAM.md ›
+        // One mask behaviour everywhere).
+        let r = crate::hr_mask_kit::MaskRef::Effect { stage, index: i };
         let tex = app.mask_thumb_kind(ui.ctx(), doc, l.id, mask, 100u8.saturating_add((i % 150) as u8));
-        ui.painter().image(tex, thumb, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
-        ui.painter().rect_stroke(thumb, 1.0, Stroke::new(1.0, t.field_border), egui::StrokeKind::Inside);
-        if !mask.enabled {
-            ui.painter().line_segment([thumb.left_top(), thumb.right_bottom()], Stroke::new(1.0, t.danger));
-            ui.painter().line_segment([thumb.right_top(), thumb.left_bottom()], Stroke::new(1.0, t.danger));
+        let targeted = app.ui.filter_mask_target == Some(l.id.0) && app.filter_mask_targeted() && photocraft_engine::fx_layer_cmds::stage_mask_target(l.id) == Some(stage);
+        crate::hr_mask_kit::paint_thumb(ui.painter(), &t, thumb, Some(tex), mask.enabled, targeted);
+        let thumb_resp = ui.interact(thumb.expand(2.0), ui.scope_id().with(("fx-stage-mask", l.id.0, i)), Sense::click_and_drag());
+        if thumb_resp.clicked() && !ui.input(|i| i.modifiers.any()) {
+            ui.ctx().data_mut(|d| d.insert_temp::<FilterDrag>(selected_key(doc.id), (l.id.0, Some(i))));
         }
-        if app.ui.filter_mask_target == Some(l.id.0) && app.filter_mask_targeted() && photocraft_engine::fx_layer_cmds::stage_mask_target(l.id) == Some(stage) {
-            crate::mask_thumbs_ui::paint_brackets(ui.painter(), thumb, t.text);
-        }
-        let thumb_resp = ui.interact(thumb.expand(2.0), ui.scope_id().with(("fx-stage-mask", l.id.0, i)), Sense::click());
+        fork_mask_thumb_input(app, ui, l, r, &thumb_resp, actions);
         let thumb_resp = thumb_resp.on_hover_text(tl!("Effect mask: click, then paint black on the canvas to hide the effect there"));
         thumb_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Effect mask")));
-        if thumb_resp.clicked() {
-            ui.ctx().data_mut(|d| d.insert_temp::<FilterDrag>(selected_key(doc.id), (l.id.0, Some(i))));
-            actions.push(("ui.hrStageMask".into(), json!({"layer": l.id.0, "index": i, "stage": stage})));
-        }
-        if crate::input::hr_layers_delete::middle_clicked(&thumb_resp) {
-            actions.push(crate::input::hr_layers_delete::stage_mask_delete(l.id.0, stage));
-        }
-        let has_selection = app.session.active().is_some_and(|s| s.doc.selection.is_some());
-        thumb_resp.context_menu(|ui| stage_mask_menu(ui, (l.id.0, i), stage, mask.enabled, has_selection, actions));
+    }
+    // fork: a mask dragged onto an effect's row goes into that effect's mask.
+    if let Some(stage) = stage {
+        crate::hr_mask_kit::drop_on(ui.ctx(), ui, l, (crate::hr_mask_kit::MaskRef::Effect { stage, index: i }, true), (rect, rect), actions);
     }
     thumb.right() + 6.0
 }
@@ -411,103 +389,29 @@ fn fork_add_effect_plus(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, r
     crate::press_menu::show(&plus_resp, |ui, menu| crate::layer_style::add_effect_menu(app, ui, menu, Some(id)));
 }
 
-/// fork: the right-click menu of one effect's own mask, like a layer mask's (UPSTREAM.md › Live
-/// Effects).
-fn stage_mask_menu(ui: &mut egui::Ui, (layer, index): (u64, usize), stage: u64, enabled: bool, has_selection: bool, actions: &mut Vec<(String, Value)>) {
-    ui.set_min_width(220.0);
-    // fork: Select and Mask on this effect mask (UPSTREAM.md › Select and Mask on effect masks):
-    // target it, then open the workspace, which refines it and writes it back.
-    if ui.button(tl!("Select and Mask…")).clicked() {
-        actions.push(("ui.hrStageMask".into(), json!({"layer": layer, "index": index, "stage": stage})));
-        actions.push(("select.selectAndMask".into(), Value::Null));
-        ui.close();
+/// fork: a click, drag, middle-click or right-click on any mask thumbnail in the Effects rows,
+/// the same as on a layer row (UPSTREAM.md › One mask behaviour everywhere).
+fn fork_mask_thumb_input(
+    app: &PhotocraftApp,
+    ui: &egui::Ui,
+    l: &Layer,
+    r: crate::hr_mask_kit::MaskRef,
+    resp: &egui::Response,
+    actions: &mut Vec<(String, Value)>,
+) {
+    use crate::hr_mask_kit as kit;
+    if resp.drag_started() && kit::state(l, r).is_some() {
+        kit::start_drag(ui.ctx(), l.id, r);
     }
-    ui.separator();
-    let mut item = |ui: &mut egui::Ui, on: bool, label: &str, action: &str, operation: Option<&str>| {
-        if ui.add_enabled(on, egui::Button::new(tl!(label))).clicked() {
-            let mut p = json!({"layer": layer, "stage": stage, "action": action});
-            if let Some(op) = operation {
-                p["operation"] = json!(op);
-            }
-            actions.push(("layer.select".into(), json!({"layer": layer})));
-            actions.push(("layer.liveEffects.stageMask".into(), p));
-            ui.close();
-        }
-    };
-    item(ui, true, if enabled { "Disable Effect Mask" } else { "Enable Effect Mask" }, "toggle", None);
-    // An effect always has its mask, so clearing it (all white) is what deleting would do.
-    item(ui, true, "Clear Effect Mask", "clear", None);
-    item(ui, true, "Invert Effect Mask", "invert", None);
-    ui.separator();
-    item(ui, true, "Add Mask to Selection", "toSelection", Some("add"));
-    item(ui, true, "Subtract Mask from Selection", "toSelection", Some("subtract"));
-    item(ui, true, "Intersect Mask with Selection", "toSelection", Some("intersect"));
-    ui.separator();
-    item(ui, has_selection, "Mask from Selection", "fromSelection", None);
-    ui.separator();
-    if let Some(filter) = fork_mask_filter_menu(ui) {
-        actions.push(("ui.hrStageMask".into(), json!({"layer": layer, "index": index, "stage": stage})));
-        actions.push(("ui.hrMaskFilter".into(), json!({"command": filter})));
+    if resp.clicked() {
+        actions.extend(kit::modifier_click(l, r, ui.input(|i| i.modifiers)).unwrap_or_else(|| kit::target(l, r)));
     }
-}
-
-/// fork: filters offered by "Apply Filter to Mask", which filter the mask itself (UPSTREAM.md ›
-/// Live Effects). Any other way of adding a filter adds a new effect.
-const MASK_FILTERS: &[(&str, &str)] = &[
-    ("filter.blur.gaussianBlur", "Gaussian Blur…"),
-    ("filter.blur.motionBlur", "Motion Blur…"),
-    ("filter.noise.median", "Median…"),
-    ("filter.noise.addNoise", "Add Noise…"),
-    ("filter.other.minimum", "Minimum…"),
-    ("filter.other.maximum", "Maximum…"),
-];
-
-/// fork: the "Apply Filter to Mask" submenu: the filter picked, which then opens on the mask.
-fn fork_mask_filter_menu(ui: &mut egui::Ui) -> Option<&'static str> {
-    let mut picked = None;
-    ui.menu_button(tl!("Apply Filter to Mask"), |ui| {
-        for &(id, label) in MASK_FILTERS {
-            if ui.button(tl!(label)).clicked() {
-                picked = Some(id);
-                ui.close();
-            }
-        }
-    });
-    picked
-}
-
-/// fork: the right-click menu of the overall Effects mask (the header's), which masks the whole
-/// stack's result on top of each effect's own mask (UPSTREAM.md › Live Effects).
-fn fork_effects_mask_menu(ui: &mut egui::Ui, l: &Layer, sm: &SmartObject, actions: &mut Vec<(String, Value)>) {
-    ui.set_min_width(220.0);
-    let layer = l.id.0;
-    let has = sm.filter_mask.is_some();
-    let enabled = sm.filter_mask.as_ref().is_none_or(|m| m.enabled);
-    actions.push(("layer.select".into(), json!({"layer": layer})));
-    let start = actions.len();
-    if ui.add_enabled(has, egui::Button::new(tl!(if enabled { "Disable Effects Mask" } else { "Enable Effects Mask" }))).clicked() {
-        actions.push(("layer.smartFilter.disableFilterMask".into(), json!({"layer": layer, "enabled": !enabled})));
-        ui.close();
+    if crate::input::hr_layers_delete::middle_clicked(resp)
+        && let Some(a) = kit::remove(l, r)
+    {
+        actions.push(a);
     }
-    if ui.add_enabled(has, egui::Button::new(tl!("Clear Effects Mask"))).clicked() {
-        actions.push(("layer.smartFilter.deleteFilterMask".into(), json!({"layer": layer})));
-        ui.close();
-    }
-    if ui.button(tl!("Invert Effects Mask")).clicked() {
-        photocraft_engine::fx_layer_cmds::set_stage_mask_target(l.id, None);
-        actions.push(("image.adjustments.invert".into(), json!({"target": "filterMask"})));
-        ui.close();
-    }
-    ui.separator();
-    if let Some(filter) = fork_mask_filter_menu(ui) {
-        photocraft_engine::fx_layer_cmds::set_stage_mask_target(l.id, None);
-        actions.push(("ui.filterMaskTarget".into(), json!(layer)));
-        actions.push(("ui.hrMaskFilter".into(), json!({"command": filter})));
-    }
-    // Nothing picked: no selection either.
-    if actions.len() == start {
-        actions.pop();
-    }
+    resp.context_menu(|ui| kit::menu(app, ui, l, r, actions));
 }
 
 fn filter_row_label(sm: &SmartObject, index: Option<usize>) -> (String, bool, bool) {
@@ -531,28 +435,11 @@ fn filter_label_x(left: f32, indent: f32, mask_size: f32, index: Option<usize>) 
     }
 }
 
-/// What a click on the filter mask thumbnail does: target it for painting (selecting the smart
-/// object), ⌥ view it alone (⇧⌥ as an overlay), ⇧ disable or enable it.
-fn filter_mask_click(l: &Layer, sm: &SmartObject, m: egui::Modifiers) -> Vec<(String, Value)> {
-    let layer = l.id.0;
-    if m.alt {
-        let mode = if m.shift { "toggleOverlay" } else { "toggleGray" };
-        return sm
-            .filter_mask
-            .is_some()
-            .then(|| (photocraft_engine::mask_view_cmds::ID.to_string(), json!({"layer": layer, "mode": mode, "mask": "filter"})))
-            .into_iter()
-            .collect();
-    }
-    if m.shift {
-        return sm
-            .filter_mask
-            .as_ref()
-            .map(|f| ("layer.smartFilter.disableFilterMask".to_string(), json!({"layer": layer, "enabled": !f.enabled})))
-            .into_iter()
-            .collect();
-    }
-    vec![("layer.select".into(), json!({"layer": layer})), ("ui.filterMaskTarget".into(), json!(layer))]
+/// What a click on the filter mask thumbnail does: the same as on any mask (target it, ⌥ view it
+/// alone, ⇧⌥ as an overlay, ⇧ disable or enable it, ⌘ load it).
+fn filter_mask_click(l: &Layer, _sm: &SmartObject, m: egui::Modifiers) -> Vec<(String, Value)> {
+    use crate::hr_mask_kit as kit;
+    kit::modifier_click(l, kit::MaskRef::Effects, m).unwrap_or_else(|| kit::target(l, kit::MaskRef::Effects))
 }
 
 /// Smart filter rows being dragged: the smart object and the filter index (`None` = the Smart
@@ -941,7 +828,7 @@ mod tests {
         let (l, sm) = smart(&app);
         assert_eq!(sm.filter_mask.as_ref().unwrap().value(4, 16), 0.0);
         assert!(l.mask.is_none(), "no layer mask");
-        assert_eq!(super::filter_mask_click(&l, &sm, egui::Modifiers::ALT)[0].1["mask"], "filter");
+        assert_eq!(super::filter_mask_click(&l, &sm, egui::Modifiers::ALT).last().unwrap().1["mask"], "filter");
         // Targeting a layer mask (or the pixels, `ui.maskTarget`) ends it.
         app.ui.mask_target = true;
         app.sync_views();

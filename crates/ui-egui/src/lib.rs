@@ -258,6 +258,7 @@ pub use panels::layer_tree_ui;
 pub use panels::layers_panel_ui;
 use panels::mask_props_ui;
 pub use panels::mask_thumbs_ui;
+pub use panels::hr_mask_kit; // fork: one mask behaviour everywhere
 use panels::panel_docking;
 pub use panels::preset_panels;
 pub use panels::props_layout;

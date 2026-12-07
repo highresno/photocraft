@@ -5,7 +5,7 @@ use super::layer_drag::{
 use super::layer_row::{RowSel, layer_row};
 use super::options_bar::{LAYER_PCT_W, body_text_width, pct_action, scrub_pct_label};
 use super::{
-    BlendMode, Layer, LayerId, MaskKind, PhotocraftApp, Rect, Sense, Tokens, Value, empty, icons, json, label, pos2, starts_blend_group, theme, vec2, widgets,
+    BlendMode, Layer, LayerId, PhotocraftApp, Rect, Sense, Tokens, Value, empty, icons, json, label, pos2, starts_blend_group, theme, vec2, widgets,
 };
 
 // ----------------------------------------------------------------------------- layers
@@ -447,10 +447,10 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         }
         // Photoshop asks "Apply mask to layer before removing?" or "Delete the vector mask?"
         // (`mask_trash_prompt`).
-        if let Some((layer, kind)) = mask_footer_drag
+        if let Some(drag) = mask_footer_drag
             && dropped_on(ui, &trash)
         {
-            actions.push(crate::mask_trash_prompt::drop_action(layer, kind));
+            actions.extend(crate::hr_mask_kit::trash_action(&doc, drag)); // fork: any mask
         }
         // A click follows the selected thumbnail; name that action for screen readers even
         // though dropping a whole layer row onto the same button always deletes the layer.
@@ -572,6 +572,10 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             continue;
         }
         if id == "ui.filterMaskTarget" {
+            // fork: the Effects mask itself, not one effect's own (UPSTREAM.md › One mask behaviour everywhere).
+            if let Some(layer) = p.as_u64() {
+                photocraft_engine::fx_layer_cmds::set_stage_mask_target(LayerId(layer), None);
+            }
             app.select_filter_mask_target(p.as_u64());
             continue;
         }
@@ -719,11 +723,8 @@ fn fork_header(
 /// A dragged mask's ghost under the pointer, and the end of every panel drag once the button is
 /// released (after every row has had a chance to accept the drop). Part of [`layers`].
 fn mask_ghost_and_drag_end(ctx: &egui::Context, mask_footer_drag: Option<MaskDrag>) {
-    if let Some((_, kind)) = mask_footer_drag
-        && let Some(p) = ctx.input(|i| i.pointer.interact_pos())
-    {
-        let label = if kind == MaskKind::Vector { tl!("Vector Mask") } else { tl!("Layer Mask") };
-        crate::layer_transfer::ghost(ctx, p, label);
+    if mask_footer_drag.is_some() {
+        crate::hr_mask_kit::drag_feedback(ctx); // fork: any mask, ⌥ shows the copy cursor
     }
     // End any layer drag after every row has had a chance to accept the drop.
     if ctx.input(|i| i.pointer.any_released()) {

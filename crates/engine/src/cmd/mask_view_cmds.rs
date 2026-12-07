@@ -47,10 +47,14 @@ pub fn viewed_mask(l: &photocraft_doc::Layer, filter: bool) -> Option<&photocraf
     if !filter {
         return l.mask.as_ref();
     }
-    match &l.content {
-        photocraft_doc::LayerContent::Smart(sm) => sm.filter_mask.as_ref(),
-        _ => None,
+    // fork: the targeted effect's own mask, else the Effects mask of any Effects list (live
+    // effects too), so ⌥-click views every kind of mask (UPSTREAM.md › One mask behaviour everywhere).
+    if let Some(stage) = crate::fx_layer_cmds::stage_mask_target(l.id)
+        && let Some((_, m)) = l.effects.stage_masks.iter().find(|(s, _)| *s == stage)
+    {
+        return Some(m);
     }
+    l.filter_stack().and_then(|sm| sm.filter_mask.as_ref())
 }
 
 fn bad(msg: impl Into<String>) -> EngineError {

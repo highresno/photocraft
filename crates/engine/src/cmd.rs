@@ -111,6 +111,7 @@ pub mod hr_genfill_cmds; // fork: Generative Fill
 pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
 pub mod hr_live_async; // fork: slow live Effects render in the background
 pub mod hr_pathfinder_cmds;
+pub mod hr_mask_transfer; // fork: one mask behaviour everywhere
 pub mod hr_anim_cmds; // fork: Animation mode
 pub(crate) mod hr_flare_follow; // fork: effect points follow their layer
 pub mod hr_frames_cmds; // fork: Animation mode › Frame layers
@@ -1449,6 +1450,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::layer_label_cmds::specs());
     v.extend(crate::fx_layer_cmds::specs()); // fork: effect layers
     v.extend(crate::cmd::hr_pathfinder_cmds::specs()); // fork: Pathfinder
+    v.extend(crate::cmd::hr_mask_transfer::specs()); // fork: one mask behaviour everywhere
     v.extend(crate::cmd::hr_anim_cmds::specs()); // fork: Animation mode
     v.extend(crate::cmd::hr_frames_cmds::specs()); // fork: Animation mode › Frame layers
     v.extend(crate::cmd::hr_export_cmds::specs()); // fork: Animation mode › video export
