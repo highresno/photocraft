@@ -9,7 +9,8 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Concept | Use | Notes |
 |---|---|---|
 | Colours, radii, fonts | `theme::Tokens::get(ctx)` (`t.text`, `t.text_dim`, `t.accent`…), `theme::medium(size)` | never `Color32::from_rgb` in a widget |
-| Layer kind colours and names (PIX/VEC/TXT/ADJ/SMO/FIL) | `panels/hr_layers_finder.rs` `kind_of`, `kind_color` | every place that colours a layer kind |
+| Fixed-meaning colours (animation states, layer kinds) | `hr_tokens.rs` (`anim::KEY`, `kind::VECTOR`…, `with_alpha`) | same in every theme; add new ones here, never literals |
+| Layer kind names and colour lookup (PIX/VEC/TXT/ADJ/SMO/FIL) | `panels/hr_layers_finder.rs` `kind_of`, `kind_color` | every place that colours a layer kind |
 | Options bar sizes | `widgets/bar.rs` (26pt controls, gaps) | the shared widgets read it while the bar draws |
 | Panel icon buttons and small hints (fork panels) | `panels/hr_vector_panels.rs` `icon_button`, `hint` | Stroke, Align, Merge Shapes panels |
 | Icons | `icons::button`, `icons::button_with_icon_size`, `icons::paint`, `icons::tool_icon` | names map once in `icons.rs` / `icon_huge.rs` |
@@ -39,7 +40,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Mask right-click menu, clicks, drawing, drag and drop (layer, vector, effect, Effects masks) | `panels/hr_mask_kit.rs` `menu`, `modifier_click`, `target`, `remove`, `paint_thumb`, `start_drag`, `drop_on`, `trash_action`; engine `layer.mask.transfer`, `layer.mask.selection` | ONE for every mask kind; items a kind can't do are greyed |
 | Add Effect menu (Vector / Pixel Effects) | `dialogs/layer_style.rs` `add_effect_menu`, `add_effect` | fx button, Effects row +, Layer menu |
 | Small question as a menu card (Save prompt style) | `dialogs/hr_menu_prompt.rs` `frame`, `header`, `row`, `divider` | Save prompt, Convert to Smart Object prompt |
-| Small yes/no question (delete, replace, apply) | `dialogs/hr_card_prompt.rs`: add a `card` arm for the dialog | same look as the Save prompt; stays a normal dialog for automation |
+| Small question (delete, replace, apply, rasterize) | `dialogs/hr_card_prompt.rs`: add a `card` arm for the dialog | same look as the Save prompt; stays a normal dialog for automation |
 | Alert with "Don't show again" | `dialogs/dont_show_again.rs` | |
 | Floating next-steps bar | `widgets/task_bar.rs` + `tools/hr_context_bar.rs` | add actions to the context bar, not a new bar |
 | Command search | `dialogs/hr_palette.rs` | |

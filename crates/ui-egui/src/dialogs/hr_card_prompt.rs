@@ -1,6 +1,7 @@
 //! fork: the small yes/no questions drawn like the save prompt (UPSTREAM.md › Prompts as menu
 //! cards): Delete Layer (Layers panel trash), a mask dropped on the trash, Delete Anchor Point on a
-//! live shape, and Save's "Replace?" questions (file changed on disk, name changed).
+//! live shape, Save's "Replace?" questions (file changed on disk, name changed) and the
+//! Rasterize question (painting or a filter on a type, vector, smart object or fill layer).
 //!
 //! They stay ordinary dialogs in the UI state (`ui.inspect`, `ui.dialog.set`, `ui.dialog.confirm`
 //! and `ui.dialog.cancel` work as before, through each prompt's own `confirm`); only the window is
@@ -33,6 +34,8 @@ struct Row {
 }
 
 struct Card {
+    /// The card's title, when it isn't the dialog's own.
+    title: Option<&'static str>,
     icon: &'static str,
     question: String,
     detail: Option<String>,
@@ -54,13 +57,14 @@ fn card(fields: &Map<String, Value>) -> Option<Card> {
     if super::delete_layer_prompt::owns(fields) {
         let delete =
             Row { icon: "trash", label: tl!("Delete"), hint: Hint::Enter, look: Look::Primary { danger: true }, key: None, answer: Answer::Confirm(None) };
-        return Some(Card { icon: "trash", question: message(fields), detail: None, rows: vec![delete, cancel(tl!("Cancel"))], skip: true });
+        return Some(Card { title: None, icon: "trash", question: message(fields), detail: None, rows: vec![delete, cancel(tl!("Cancel"))], skip: true });
     }
     if super::mask_trash_prompt::owns(fields) {
         if super::mask_trash_prompt::is_vector(fields) {
             let delete =
                 Row { icon: "trash", label: tl!("Delete"), hint: Hint::Enter, look: Look::Primary { danger: true }, key: None, answer: Answer::Confirm(None) };
             return Some(Card {
+                title: None,
                 icon: "trash",
                 question: tl!("Delete the vector mask?").into(),
                 detail: None,
@@ -84,11 +88,12 @@ fn card(fields: &Map<String, Value>) -> Option<Card> {
         let hint = if can_apply { Hint::Text("D") } else { Hint::Enter };
         rows.push(Row { icon: "trash", label: tl!("Delete"), hint, look, key: can_apply.then_some(egui::Key::D), answer: Answer::Confirm(Some("delete")) });
         rows.push(cancel(tl!("Cancel")));
-        return Some(Card { icon: "trash", question: tl!("Apply mask to layer before removing?").into(), detail: None, rows, skip: false });
+        return Some(Card { title: None, icon: "trash", question: tl!("Apply mask to layer before removing?").into(), detail: None, rows, skip: false });
     }
     if super::live_shape_prompt::owns(fields) {
         let yes = Row { icon: "check", label: tl!("Yes"), hint: Hint::Enter, look: Look::Primary { danger: false }, key: None, answer: Answer::Confirm(None) };
         return Some(Card {
+            title: None,
             icon: "pen-delete-anchor",
             question: tl!("This operation will turn a live shape into a regular path. Continue?").into(),
             detail: None,
@@ -96,17 +101,59 @@ fn card(fields: &Map<String, Value>) -> Option<Card> {
             skip: true,
         });
     }
+    if super::rasterize_prompt::owns(fields) {
+        return Some(rasterize_card(fields));
+    }
     let replace =
         || Row { icon: "check", label: tl!("Replace"), hint: Hint::Enter, look: Look::Primary { danger: true }, key: None, answer: Answer::Confirm(None) };
     if super::disk_change_prompt::owns(fields) {
         let detail = tl!("Replace it with this document, or cancel and use File › Save As to keep both.").to_string();
-        return Some(Card { icon: "file", question: message(fields), detail: Some(detail), rows: vec![replace(), cancel(tl!("Cancel"))], skip: false });
+        return Some(Card {
+            title: None,
+            icon: "file",
+            question: message(fields),
+            detail: Some(detail),
+            rows: vec![replace(), cancel(tl!("Cancel"))],
+            skip: false,
+        });
     }
     if super::replace_prompt::owns(fields) {
         let detail = fields.get("detail").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
-        return Some(Card { icon: "file", question: message(fields), detail, rows: vec![replace(), cancel(tl!("Cancel"))], skip: false });
+        return Some(Card { title: None, icon: "file", question: message(fields), detail, rows: vec![replace(), cancel(tl!("Cancel"))], skip: false });
     }
     None
+}
+
+/// The rasterize question (a painting tool or a filter on a type, vector, smart object or fill
+/// layer). A filter may also offer Convert to Smart Object, which is the default on vector layers.
+fn rasterize_card(fields: &Map<String, Value>) -> Card {
+    let rasterize = |primary: bool| Row {
+        icon: "brush",
+        label: tl!("Rasterize"),
+        hint: if primary { Hint::Enter } else { Hint::Text("R") },
+        look: if primary { Look::Primary { danger: false } } else { Look::Plain },
+        key: (!primary).then_some(egui::Key::R),
+        answer: Answer::Confirm(Some("rasterize")),
+    };
+    let convert = |primary: bool| Row {
+        icon: "layers",
+        label: tl!("Convert to Smart Object"),
+        hint: if primary { Hint::Enter } else { Hint::Text("S") },
+        look: if primary { Look::Primary { danger: false } } else { Look::Plain },
+        key: (!primary).then_some(egui::Key::S),
+        answer: Answer::Confirm(Some("smartObject")),
+    };
+    let smart = super::rasterize_prompt::is_filter(fields) && super::rasterize_prompt::offers_smart_object(fields);
+    let mut rows = if smart && super::rasterize_prompt::vector_first(fields) {
+        vec![convert(true), rasterize(false)]
+    } else if smart {
+        vec![rasterize(true), convert(false)]
+    } else {
+        vec![rasterize(true)]
+    };
+    rows.push(cancel(tl!("Cancel")));
+    let text = fields.get("message").and_then(Value::as_str).unwrap_or("This layer must be rasterized before proceeding.");
+    Card { title: Some(tl!("Rasterize")), icon: "triangle-alert", question: tl!(text).to_string(), detail: None, rows, skip: false }
 }
 
 fn focus_id(d: &Dialog) -> egui::Id {
@@ -143,7 +190,7 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context, d: &Dialog, int
             let w = WIDTH - 2.0 * menu::PAD;
             ui.set_width(w);
             ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
-            let title = super::display_title(d);
+            let title = card.title.map_or_else(|| super::display_title(d), str::to_string);
             menu::header(ui, w, None, Some(card.icon), &title, &card.question, &t);
             // A question too long for the header's one line shows in full under it.
             let long = card.question.chars().count() > 44;
@@ -213,6 +260,13 @@ mod tests {
         let f = json!({"__maskTrash": true, "kind": "pixel", "canApply": false}).as_object().cloned().unwrap_or_default();
         let c = super::card(&f).expect("the mask prompt is a card");
         assert!(matches!(c.rows.first().map(|r| r.answer), Some(super::Answer::Confirm(Some("delete")))));
+    }
+
+    #[test]
+    fn a_filter_on_a_vector_layer_offers_the_smart_object_first() {
+        let f = json!({"__rasterize": "shape", "filter": "filter.blur.gaussianBlur", "smartObject": true, "hrVector": "layer"});
+        let c = super::card(&f.as_object().cloned().unwrap_or_default()).expect("the rasterize prompt is a card");
+        assert!(matches!(c.rows.first().map(|r| r.answer), Some(super::Answer::Confirm(Some("smartObject")))));
     }
 
     #[test]
