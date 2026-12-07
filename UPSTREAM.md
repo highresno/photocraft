@@ -3170,6 +3170,9 @@ the same commit. Format:
   `cmd/hr_vector_fx.rs` (refresh, expand), `fx_layer_cmds.rs`, `smart_cmds/rendering.rs`; doc
   `lib.rs`; io `hr_vector_export.rs`, `psd_export/document.rs`; UI `panels/layer_menu_ui.rs`,
   `dialogs/layer_style.rs`.
+- Copy Effects and Clear Effects are enabled for a layer whose effects are only live stages
+  (vector effects, a vector Stroke): `menus/enable_rules.rs` `kind_blocks` looks at the live
+  list too. On sync: keep that check if upstream rewrites the rule.
 - On sync: nothing upstream knows about it.
 
 ### More live vector effects (since 2026-12-07)

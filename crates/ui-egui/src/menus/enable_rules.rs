@@ -49,7 +49,10 @@ fn kind_blocks(id: &str, l: &Layer) -> bool {
             l.vector_mask.is_none() && !matches!(c, LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Fill(_) | LayerContent::Smart(_))
         }
         "layer.rasterize.layerStyle" => !photocraft_engine::rasterize_style_cmds::can_bake(l),
-        "layer.layerStyle.copyLayerStyle" | "layer.layerStyle.clear" => l.effects.items.is_empty(),
+        // fork: live effects count too (stages in the Effects list, vector effects included), as
+        // the engine's Copy and Clear see them (UPSTREAM.md › Vector-native effects).
+        "layer.layerStyle.copyLayerStyle" => l.effects.items.is_empty() && l.effects.live.as_deref().is_none_or(|sm| sm.smart_filters.is_empty()),
+        "layer.layerStyle.clear" => l.effects.items.is_empty() && l.filter_stack().is_none_or(|sm| sm.smart_filters.is_empty()),
         _ => id.starts_with("layer.combineShapes.") && !matches!(c, LayerContent::Shape(_)),
     }
 }
@@ -434,6 +437,30 @@ mod tests {
         }
         assert!(off(&s, "layer.rasterize.type"));
         assert!(off(&s, "layer.layerStyle.copyLayerStyle"));
+    }
+
+    /// fork: a Vector layer whose effects are only live stages (a vector effect, a Stroke) can
+    /// still copy, paste and clear them (UPSTREAM.md › Vector-native effects).
+    #[test]
+    fn live_effects_alone_enable_copy_and_clear() {
+        let mut s = session();
+        let shape = s.execute("shape.create", json!({"kind": "rect", "rect": [4, 4, 16, 16]})).unwrap()["layer"].clone();
+        s.edit("wrap", |doc, _| {
+            photocraft_engine::hr_vector_layer::adopt_loose(doc);
+            Ok(())
+        })
+        .unwrap();
+        s.execute("layer.select", json!({"layer": shape})).unwrap();
+        let v = s.execute("vector.fx.roughen", json!({})).unwrap()["layer"].clone();
+        s.execute("layer.select", json!({"layer": v})).unwrap();
+        let l = s.active().and_then(|d| d.active_layer.and_then(|a| d.doc.layer(a)).cloned()).unwrap();
+        assert!(l.effects.items.is_empty() && l.effects.live.is_some(), "only a live stage");
+        assert!(!off(&s, "layer.layerStyle.copyLayerStyle"));
+        assert!(!off(&s, "layer.layerStyle.clear"));
+        s.execute("layer.layerStyle.copyLayerStyle", json!({})).unwrap();
+        assert!(!off(&s, "layer.layerStyle.pasteLayerStyle"));
+        s.execute("layer.layerStyle.clear", json!({})).unwrap();
+        assert!(off(&s, "layer.layerStyle.clear"), "nothing left to clear");
     }
 }
 
