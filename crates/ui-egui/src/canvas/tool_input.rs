@@ -584,6 +584,10 @@ pub(super) fn tool_event_with_view(app: &mut PhotocraftApp, ev: ToolEvent, mods:
             // Painting a type, shape, Smart Object or fill layer asks to rasterize it first
             // (⌥-click with the Clone Stamp or Healing Brush only sets the source).
             let sets_source = matches!(tool, Tool::CloneStamp | Tool::Healing) && mods.alt;
+            // fork: a Frame layer paints the drawing at the playhead (UPSTREAM.md › Animation mode).
+            if !sets_source {
+                crate::panels::hr_anim::frame_press(app, tool);
+            }
             // Painting on or moving a hidden layer is refused at the press, as in Photoshop (#571).
             if !sets_source && press_refused(app, tool) {
                 return;

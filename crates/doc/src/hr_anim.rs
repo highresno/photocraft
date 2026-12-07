@@ -188,7 +188,12 @@ pub fn bezier(p1: [f32; 2], p2: [f32; 2], t: f64) -> f64 {
 /// that no longer exist are left alone (undoing the delete brings the layer back).
 pub fn apply(doc: &mut Document) {
     let Some(t) = &doc.timeline else { return };
-    if t.hr_tracks.is_empty() {
+    let current = u32::try_from(t.current).unwrap_or(u32::MAX);
+    let empty = t.hr_tracks.is_empty();
+    // Frame layers show the drawing whose cell covers the frame.
+    apply_frames(&mut doc.layers, current, 0);
+    let Some(t) = &doc.timeline else { return };
+    if empty {
         return;
     }
     let frame = t.current as f64;
@@ -196,6 +201,66 @@ pub fn apply(doc: &mut Document) {
     for (id, prop, v) in values {
         if let Some(layer) = doc.layer_mut(id) {
             prop.write(layer, v);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Frame layers: frame-by-frame drawings. A Frame layer is a group marked in its XMP; each child
+// is one drawing, shown from its cell's start frame for its length (also in its XMP), so PSD,
+// PSB and `.pcraft` keep the timing and Photoshop sees an ordinary group.
+
+const FRAMES_MARK: &str = "hrphoto:layerType=\"frames\"";
+const CELL_ATTR: &str = "hrphoto:cell=\"";
+
+fn packet(attrs: &str) -> std::sync::Arc<str> {
+    std::sync::Arc::from(format!(
+        "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" xmlns:hrphoto=\"https://github.com/highresno/photocraft/ns/1.0/\" {attrs}/></rdf:RDF></x:xmpmeta>"
+    ))
+}
+
+/// Mark `group` as a Frame layer.
+pub fn mark_frames(group: &mut Layer) {
+    group.xmp = Some(packet(FRAMES_MARK));
+}
+
+/// Whether `layer` is a Frame layer.
+pub fn is_frames(layer: &Layer) -> bool {
+    layer.is_group() && layer.xmp.as_deref().is_some_and(|x| x.contains(FRAMES_MARK))
+}
+
+/// A drawing's cell: first frame and length (at least 1).
+pub fn cell(layer: &Layer) -> Option<(u32, u32)> {
+    let x = layer.xmp.as_deref()?;
+    let rest = x.get(x.find(CELL_ATTR)? + CELL_ATTR.len()..)?;
+    let v = rest.get(..rest.find('"')?)?;
+    let (a, b) = v.split_once(',')?;
+    Some((a.trim().parse().ok()?, b.trim().parse::<u32>().ok()?.max(1)))
+}
+
+/// Set a drawing's cell.
+pub fn set_cell(layer: &mut Layer, start: u32, len: u32) {
+    layer.xmp = Some(packet(&format!("{CELL_ATTR}{start},{}\"", len.max(1))));
+}
+
+/// Whether frame `f` is inside a cell.
+pub fn cell_covers((start, len): (u32, u32), f: u32) -> bool {
+    f >= start && f - start < len
+}
+
+fn apply_frames(layers: &mut [Layer], frame: u32, depth: usize) {
+    for l in layers {
+        let frames = is_frames(l);
+        if let Some(ch) = l.children_mut() {
+            if frames {
+                for d in ch.iter_mut() {
+                    if let Some(c) = cell(d) {
+                        d.visible = cell_covers(c, frame);
+                    }
+                }
+            } else if depth < 64 {
+                apply_frames(ch, frame, depth + 1);
+            }
         }
     }
 }
@@ -235,6 +300,17 @@ pub fn field_state(doc: &Document, layer: LayerId, prop: HrProp) -> HrFieldState
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cell_survives_its_xmp_and_shows_only_on_its_frames() {
+        let mut l = Layer::raster("d", crate::PixelFormat::RGBA8);
+        set_cell(&mut l, 12, 3);
+        assert_eq!(cell(&l), Some((12, 3)));
+        assert!(cell_covers((12, 3), 14) && !cell_covers((12, 3), 15) && !cell_covers((12, 3), 11));
+        let mut g = Layer::group("f", vec![l]);
+        mark_frames(&mut g);
+        assert!(is_frames(&g));
+    }
 
     fn track(keys: &[(u32, f64)]) -> HrTrack {
         HrTrack { layer: LayerId(1), prop: HrProp::Opacity, keys: keys.iter().map(|&(f, v)| HrKey::new(f, v)).collect() }

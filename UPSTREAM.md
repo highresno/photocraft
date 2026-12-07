@@ -82,12 +82,20 @@ the same commit. Format:
   toolbar is replaced by the easing panel (like Motion 4): Move/Brush/Eraser/Hand on top, a curve
   with two handles for the selected keys (key's out, next key's in), Out/In influence sliders,
   the user's own named presets (none built in; rename, update, delete; kept in tool options
-  `hr_anim_presets`), Apply and Save preset.
+  `hr_anim_presets`), Apply and Save preset. Frame layers (+ in the timeline's Layers header) hold
+  frame-by-frame drawings: a group marked `hrphoto:layerType="frames"`, each child a drawing with
+  `hrphoto:cell="start,len"` in its XMP, shown only on its frames. Painting a Frame layer paints the
+  drawing at the playhead; with Auto Key on a frame without its own drawing gets a new one (Blender
+  Grease Pencil style). In the timeline drawings are green blocks: click/Shift-click/box select,
+  drag to move, Alt-drag copies, drag the right edge to change length, Delete, right-click Copy to
+  Playhead. New drawing button in the header.
 - Why: Magnus 2026-12-07, approved prototype (artifact "Animation mode"): animate layer values
   and later draw frame by frame in one timeline, export MOV ProRes. Next phases: easing panel in
   place of the toolbar, position/scale/rotation, Frame layers, video in/out.
 - Files: new `crates/doc/src/hr_anim.rs`, `crates/engine/src/cmd/hr_anim_cmds.rs` (`anim.*`
-  commands, `after_edit`), `crates/ui-egui/src/panels/hr_anim.rs`. `// fork:` lines in
+  commands, `after_edit`), `cmd/hr_frames_cmds.rs` (Frame layers: `anim.newFrameLayer`,
+  `anim.drawing`, `anim.setCells`, `anim.copyCells`, `anim.deleteCells`), the press hook in
+  `ui-egui/src/canvas/tool_input.rs`, `crates/ui-egui/src/panels/hr_anim.rs`. `// fork:` lines in
   `doc/src/lib.rs`, `doc/src/video.rs` (Timeline `hr_tracks`), `format/src/convert.rs` (layer id
   remap), `engine/src/cmd.rs`, `cmd/timeline_cmds.rs` (`with_timeline` applies values),
   `session/execute.rs` (`after_edit`), `hr_lock_guard.rs` (timeline.* exempt), `ui-egui`

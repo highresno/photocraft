@@ -126,6 +126,20 @@ enum Drag {
         end: bool,
     },
     Pan,
+    /// Selected drawings moved (Alt: copied) by `delta` frames.
+    Cells {
+        from: f32,
+        delta: i64,
+        copy: bool,
+    },
+    /// A drawing's right edge: its new length.
+    Edge {
+        id: u64,
+        start: u32,
+        len: u32,
+        from: f32,
+        delta: i64,
+    },
     HBar {
         grab: f32,
     },
@@ -149,6 +163,8 @@ pub struct AnimUi {
     /// Layers whose property rows are folded away.
     closed: BTreeSet<u64>,
     pub(crate) sel: Vec<KeyRef>,
+    /// Selected drawings of Frame layers (layer ids).
+    pub(crate) sel_cells: Vec<u64>,
     /// The easing panel's curve, and the selection it was read from.
     pub(crate) curve: [f32; 4],
     pub(crate) curve_for: Vec<KeyRef>,
@@ -178,6 +194,7 @@ impl Default for AnimUi {
             scroll_y: 0.0,
             closed: BTreeSet::new(),
             sel: Vec::new(),
+            sel_cells: Vec::new(),
             curve: [0.33, 0.0, 0.67, 1.0],
             curve_for: Vec::new(),
             naming: None,
@@ -522,6 +539,15 @@ pub(crate) fn claim_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
             run(app, "anim.setKey", target);
         }
     }
+    let cells = app.ui.hr_anim.sel_cells.clone();
+    if !cells.is_empty()
+        && app.ui.hr_anim.focused
+        && app.ui.hr_anim.sel.is_empty()
+        && (take(Modifiers::NONE, Key::Delete) || take(Modifiers::NONE, Key::Backspace))
+    {
+        app.ui.hr_anim.sel_cells.clear();
+        run(app, "anim.deleteCells", json!({ "layers": cells }));
+    }
     let sel = app.ui.hr_anim.sel.clone();
     if !sel.is_empty() {
         if take(Modifiers::COMMAND | Modifiers::SHIFT, Key::F9) {
@@ -538,6 +564,10 @@ pub(crate) fn claim_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
             let keys: Vec<Value> = sel.iter().map(KeyRef::json).collect();
             app.ui.hr_anim.sel.clear();
             run(app, "anim.deleteKeys", json!({ "keys": keys }));
+            if !cells.is_empty() {
+                app.ui.hr_anim.sel_cells.clear();
+                run(app, "anim.deleteCells", json!({ "layers": cells }));
+            }
         }
     }
     if take(Modifiers::COMMAND, Key::Home) {
@@ -579,6 +609,22 @@ pub(crate) fn claim_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
 }
 
+/// A press with a painting tool on a Frame layer (or one of its drawings) paints the drawing at
+/// the playhead: with Auto Key on in Animation mode a frame without its own drawing gets a new
+/// one; otherwise the drawing you see. Called before the press is checked and painted.
+pub(crate) fn frame_press(app: &mut PhotocraftApp, tool: crate::state::Tool) {
+    let Some(st) = app.session.active() else { return };
+    let Some(id) = st.active_layer else { return };
+    if st.doc.timeline.is_none() || photocraft_engine::cmd::hr_frames_cmds::frames_of(&st.doc, id).is_none() {
+        return;
+    }
+    if !crate::rasterize_prompt::paints_pixels(app, tool) || crate::canvas::paint_target(app) != json!("pixels") {
+        return;
+    }
+    let auto = active(app) && app.ui.hr_anim.auto_key;
+    run(app, "anim.drawing", json!({ "auto": auto }));
+}
+
 // ---------------------------------------------------------------------------------------------
 // The timeline panel
 
@@ -595,6 +641,8 @@ struct Row {
     depth: usize,
     locked: bool,
     tracks: Vec<TrackSnap>,
+    /// A Frame layer's drawings: (layer, start, length).
+    cells: Option<Vec<(u64, u32, u32)>>,
 }
 
 struct Snap {
@@ -626,8 +674,13 @@ fn collect(doc: &Document, layers: &[Layer], depth: usize, out: &mut Vec<Row>) {
                     .collect()
             })
             .unwrap_or_default();
-        out.push(Row { id: l.id, name: l.name.clone(), depth, locked: doc.effective_locks(l.id).all, tracks });
+        let frames = photocraft_doc::hr_anim::is_frames(l);
+        let cells = frames
+            .then(|| l.children().unwrap_or(&[]).iter().filter_map(|d| photocraft_doc::hr_anim::cell(d).map(|(s, n)| (d.id.0, s, n))).collect::<Vec<_>>());
+        out.push(Row { id: l.id, name: l.name.clone(), depth, locked: doc.effective_locks(l.id).all, tracks, cells });
+        // A Frame layer's drawings are its cells, not rows of their own.
         if let Some(ch) = l.children()
+            && !frames
             && depth < 64
         {
             collect(doc, ch, depth + 1, out);
@@ -833,6 +886,19 @@ fn header(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, rect: Rect, acts: &
     }
     vsep(ui);
     auto_key_button(app, ui);
+    // New drawing at the playhead, on the Frame layer the active layer is or is a drawing of.
+    let in_frames = app.session.active().and_then(|st| st.active_layer.map(|id| (st, id))).is_some_and(|(st, id)| {
+        let doc = &st.doc;
+        doc.layer(id).is_some_and(|l| photocraft_doc::hr_anim::is_frames(l) || photocraft_doc::hr_anim::cell(l).is_some())
+    });
+    if in_frames
+        && ui
+            .add(egui::Button::new(egui::RichText::new(tl!("New drawing")).color(t.text_dim)).frame(false).min_size(vec2(0.0, 26.0)))
+            .on_hover_text(tl!("New drawing at the playhead on the selected Frame layer"))
+            .clicked()
+    {
+        acts.push(("anim.drawing".into(), json!({"auto": true})));
+    }
     let more = glyph_more(ui);
     egui::Popup::menu(&more).show(|ui| {
         let mut koc = app.ui.tool_options.hr_anim_key_on_change;
@@ -912,6 +978,15 @@ fn tick_step(zoom: f32) -> usize {
 }
 
 /// One drawn key, for hit tests and the marquee.
+/// One drawn cell of a Frame layer.
+struct DrawnCell {
+    id: u64,
+    rect: Rect,
+    locked: bool,
+    start: u32,
+    len: u32,
+}
+
 struct Drawn {
     key: KeyRef,
     at: Pos2,
@@ -934,6 +1009,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
         a.scroll_y = 0.0;
         a.sel.clear();
     }
+    a.sel_cells.retain(|c| snap.rows.iter().any(|r| r.cells.as_ref().is_some_and(|cs| cs.iter().any(|x| x.0 == *c))));
     // Keys that no longer exist leave the selection.
     a.sel.retain(|k| snap.rows.iter().any(|r| r.id.0 == k.layer && r.tracks.iter().any(|tr| tr.prop == k.prop && tr.keys.iter().any(|x| x.frame == k.frame))));
 
@@ -1025,6 +1101,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
     // Rows.
     let clip_rows = painter.with_clip_rect(rows_rect);
     let mut drawn: Vec<Drawn> = Vec::new();
+    let mut drawn_cells: Vec<DrawnCell> = Vec::new();
     let mut row_clicks: Vec<(usize, Option<usize>, Rect)> = Vec::new();
     for (n, (i, j)) in lines.iter().enumerate() {
         let y = rows_rect.top() + n as f32 * ROW_H - sy;
@@ -1041,6 +1118,45 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
         clip_rows.hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0, Color32::from_white_alpha(8)));
         let dim = |c: Color32| if row.locked { c.gamma_multiply(0.45) } else { c };
         match j {
+            None if row.cells.is_some() => {
+                // A Frame layer: its drawings as blocks, each from its first frame for its length.
+                for &(id, start, len) in row.cells.as_deref().unwrap_or(&[]) {
+                    let sel_c = a.sel_cells.contains(&id);
+                    let (mut st, mut ln) = (start as i64, len as i64);
+                    match &a.drag {
+                        Drag::Cells { delta, copy: false, .. } if sel_c => st += delta,
+                        Drag::Edge { id: e, delta, .. } if *e == id => ln = (ln + delta).max(1),
+                        _ => {}
+                    }
+                    let x1 = fx(st as f32) - zoom * 0.5;
+                    let x2 = fx((st + ln) as f32) - zoom * 0.5;
+                    let cr = Rect::from_min_max(pos2(x1 + 0.5, tc.top() + 3.0), pos2(x2 - 0.5, tc.bottom() - 3.0));
+                    if cr.right() < tc.left() || cr.left() > tc.right() {
+                        drawn_cells.push(DrawnCell { id, rect: cr, locked: row.locked, start, len });
+                        continue;
+                    }
+                    clip_rows.rect(
+                        cr,
+                        3.0,
+                        dim(Color32::from_rgba_unmultiplied(80, 210, 170, 40)),
+                        Stroke::new(1.0, dim(Color32::from_rgba_unmultiplied(127, 224, 196, 90))),
+                        StrokeKind::Inside,
+                    );
+                    if cr.width() > 10.0 {
+                        clip_rows.circle_filled(pos2(cr.left() + 5.5, cr.center().y), 2.5, dim(Color32::from_rgb(127, 224, 196)));
+                    }
+                    if sel_c {
+                        clip_rows.rect_stroke(cr.expand(1.0), 3.0, Stroke::new(1.5, t.accent), StrokeKind::Outside);
+                    }
+                    if let Drag::Cells { delta, copy: true, .. } = &a.drag
+                        && sel_c
+                    {
+                        let ghost = cr.translate(vec2(*delta as f32 * zoom, 0.0));
+                        clip_rows.rect_stroke(ghost, 3.0, Stroke::new(1.0, t.accent), StrokeKind::Inside);
+                    }
+                    drawn_cells.push(DrawnCell { id, rect: cr, locked: row.locked, start, len });
+                }
+            }
             None => {
                 // Keys of every property, as small marks, when folded.
                 if a.closed.contains(&row.id.0) || row.tracks.is_empty() {
@@ -1272,6 +1388,17 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
     }
     painter.hline(ruler.x_range(), ruler.bottom() - 0.5, Stroke::new(1.0, t.separator));
     painter.text(pos2(area.left() + 10.0, ruler.center().y), Align2::LEFT_CENTER, tl!("Layers"), theme::medium(11.0), t.text_faint);
+    let plus = Rect::from_center_size(pos2(track_left - 16.0, ruler.center().y), vec2(20.0, 20.0));
+    let plus_r = ui.interact(plus, egui::Id::unique("hr-anim-new-frames"), Sense::click()).on_hover_text(tl!("New Frame layer, for drawing frame by frame"));
+    if plus_r.hovered() {
+        painter.rect_filled(plus, t.radius_sm, t.hover);
+    }
+    let ink = if plus_r.hovered() { t.text } else { t.icon };
+    painter.line_segment([plus.center() - vec2(5.0, 0.0), plus.center() + vec2(5.0, 0.0)], Stroke::new(1.5, ink));
+    painter.line_segment([plus.center() - vec2(0.0, 5.0), plus.center() + vec2(0.0, 5.0)], Stroke::new(1.5, ink));
+    if plus_r.clicked() {
+        acts.push(("anim.newFrameLayer".into(), json!({})));
+    }
 
     // Ruler: drag scrubs; the range edges move Start and End; right-click sets them.
     if ruler_resp.drag_started() || ruler_resp.clicked() {
@@ -1315,7 +1442,30 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
         drawn.iter().filter(|d| (d.at.x - p.x).abs() <= 6.5 && (d.at.y - p.y).abs() <= 7.0).min_by(|a, b| (a.at.x - p.x).abs().total_cmp(&(b.at.x - p.x).abs()))
     };
     let press = ctx.input(|i| i.pointer.primary_pressed().then(|| i.pointer.interact_pos()).flatten()).filter(|p| track_rect.contains(*p) && resp.hovered());
-    if let Some(p) = press {
+    let cell_hit = |p: Pos2| drawn_cells.iter().find(|c| c.rect.expand2(vec2(3.0, 0.0)).contains(p));
+    let press_cell = press.and_then(|p| cell_hit(p).map(|c| (p, c)));
+    if let Some((p, c)) = press_cell {
+        let at = (p.x - track_left) / zoom + sx;
+        if c.locked {
+            app.ui.status = tl!("This layer is locked in Layers. Unlock it to change its drawings.").to_string();
+            app.ui.status_error = true;
+        } else if (p.x - c.rect.right()).abs() <= 4.0 && !mods.shift {
+            a.drag = Drag::Edge { id: c.id, start: c.start, len: c.len, from: at, delta: 0 };
+        } else if mods.shift {
+            if let Some(i) = a.sel_cells.iter().position(|x| *x == c.id) {
+                a.sel_cells.remove(i);
+            } else {
+                a.sel_cells.push(c.id);
+            }
+        } else {
+            if !a.sel_cells.contains(&c.id) {
+                a.sel_cells = vec![c.id];
+                a.sel.clear();
+            }
+            a.drag = Drag::Cells { from: at, delta: 0, copy: mods.alt };
+        }
+    }
+    if let Some(p) = press.filter(|_| press_cell.is_none()) {
         match hit(p) {
             Some(d) if d.locked => {
                 app.ui.status = tl!("This layer is locked in Layers. Unlock it to change its keyframes.").to_string();
@@ -1342,6 +1492,9 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
             }
             None => {
                 let base = if mods.shift { a.sel.clone() } else { Vec::new() };
+                if !mods.shift {
+                    a.sel_cells.clear();
+                }
                 a.drag = Drag::Marquee { start: p, base };
             }
         }
@@ -1362,6 +1515,36 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                 }
             }
         }
+        Drag::Cells { from, copy, .. } => {
+            if let Some(p) = latest {
+                let delta = (((p.x - track_left) / zoom + sx) - from).round() as i64;
+                a.drag = Drag::Cells { from, delta, copy };
+                if !down {
+                    let moved: Vec<Value> = drawn_cells
+                        .iter()
+                        .filter(|c| a.sel_cells.contains(&c.id))
+                        .map(|c| json!({"layer": c.id, "start": (i64::from(c.start) + delta).max(0), "len": c.len}))
+                        .collect();
+                    if delta != 0 && !moved.is_empty() {
+                        acts.push((if copy { "anim.copyCells" } else { "anim.setCells" }.into(), json!({ "cells": moved })));
+                    }
+                    a.drag = Drag::None;
+                }
+            }
+        }
+        Drag::Edge { id, start, len, from, .. } => {
+            if let Some(p) = latest {
+                let delta = (((p.x - track_left) / zoom + sx) - from).round() as i64;
+                a.drag = Drag::Edge { id, start, len, from, delta };
+                if !down {
+                    let n = (i64::from(len) + delta).max(1);
+                    if n != i64::from(len) {
+                        acts.push(("anim.setCells".into(), json!({"cells": [{"layer": id, "start": start, "len": n}]})));
+                    }
+                    a.drag = Drag::None;
+                }
+            }
+        }
         Drag::Marquee { start, base } => {
             if let Some(p) = latest {
                 let moved = (p - start).length() >= 4.0;
@@ -1374,6 +1557,11 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                         }
                     }
                     a.sel = sel;
+                    for c in drawn_cells.iter().filter(|c| !c.locked && c.rect.intersects(bx)) {
+                        if !a.sel_cells.contains(&c.id) {
+                            a.sel_cells.push(c.id);
+                        }
+                    }
                     let mq = painter.with_clip_rect(track_rect);
                     mq.rect(bx, 0.0, t.accent.gamma_multiply(0.12), Stroke::new(1.0, t.accent), StrokeKind::Inside);
                 }
@@ -1397,10 +1585,42 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
             && !a.sel.contains(&d.key)
         {
             a.sel = vec![d.key];
+            a.sel_cells.clear();
+        } else if let Some(c) = cell_hit(p).filter(|c| !c.locked)
+            && !a.sel_cells.contains(&c.id)
+        {
+            a.sel_cells = vec![c.id];
+            a.sel.clear();
         }
     }
     let sel = a.sel.clone();
+    let sel_cells: Vec<&DrawnCell> = drawn_cells.iter().filter(|c| a.sel_cells.contains(&c.id)).collect();
+    let first = sel_cells.iter().map(|c| c.start).min().unwrap_or(0);
+    let copy_here: Vec<Value> =
+        sel_cells.iter().map(|c| json!({"layer": c.id, "start": (i64::from(c.start) - i64::from(first) + snap.current as i64).max(0), "len": c.len})).collect();
+    let cell_ids: Vec<u64> = sel_cells.iter().map(|c| c.id).collect();
+    // The cursor shows a drawing's right edge can be dragged.
+    if let Some(p) = pointer
+        && (matches!(a.drag, Drag::Edge { .. })
+            || drawn_cells.iter().any(|c| !c.locked && (p.x - c.rect.right()).abs() <= 4.0 && c.rect.y_range().contains(p.y)))
+    {
+        ctx.set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+    }
     resp.context_menu(|ui| {
+        if !cell_ids.is_empty() {
+            if ui.button(tl!("Copy to Playhead")).clicked() {
+                acts.push(("anim.copyCells".into(), json!({ "cells": copy_here.clone() })));
+                ui.close();
+            }
+            if ui.add(egui::Button::new(tl!("Delete Drawings")).shortcut_text("Delete")).clicked() {
+                acts.push(("anim.deleteCells".into(), json!({ "layers": cell_ids.clone() })));
+                ui.close();
+            }
+            if sel.is_empty() {
+                return;
+            }
+            ui.separator();
+        }
         let has = !sel.is_empty();
         let list: Vec<Value> = sel.iter().map(KeyRef::json).collect();
         for (label, keys, kind) in [
