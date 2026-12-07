@@ -148,7 +148,13 @@ pub struct AnimUi {
     scroll_y: f32,
     /// Layers whose property rows are folded away.
     closed: BTreeSet<u64>,
-    sel: Vec<KeyRef>,
+    pub(crate) sel: Vec<KeyRef>,
+    /// The easing panel's curve, and the selection it was read from.
+    pub(crate) curve: [f32; 4],
+    pub(crate) curve_for: Vec<KeyRef>,
+    /// A preset being named (index when renaming) in the easing panel.
+    pub(crate) naming: Option<(Option<usize>, String)>,
+    pub(crate) naming_focus: bool,
     drag: Drag,
     /// The pointer was over the timeline last frame, or it was clicked last (for its keys).
     hovered: bool,
@@ -172,6 +178,10 @@ impl Default for AnimUi {
             scroll_y: 0.0,
             closed: BTreeSet::new(),
             sel: Vec::new(),
+            curve: [0.33, 0.0, 0.67, 1.0],
+            curve_for: Vec::new(),
+            naming: None,
+            naming_focus: true,
             drag: Drag::None,
             hovered: false,
             focused: false,

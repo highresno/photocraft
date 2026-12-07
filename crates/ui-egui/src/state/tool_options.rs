@@ -169,6 +169,9 @@ pub struct ToolOptions {
     /// Animation mode).
     #[serde(default = "yes")]
     pub hr_anim_key_on_change: bool,
+    /// fork: the user's own easing presets (name, out x, out y, in x, in y); none built in.
+    #[serde(default)]
+    pub hr_anim_presets: Vec<(String, [f32; 4])>,
     #[serde(default)]
     pub hr_pixel_tool: Option<Tool>,
     #[serde(default)]
@@ -593,6 +596,7 @@ impl Default for ToolOptions {
             hr_vector_toolbar: false,
             hr_anim_mode: false,
             hr_anim_key_on_change: true,
+            hr_anim_presets: Vec::new(),
             hr_pixel_tool: None,
             hr_vector_tool: None,
             hr_pixel_modes: None,

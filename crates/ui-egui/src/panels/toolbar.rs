@@ -171,6 +171,9 @@ fn more_slot_flyout(app: &mut PhotocraftApp, ui: &mut egui::Ui, button: &egui::R
 /// The tool palette panel, on the side `panels.toolbar_side` resolves to, with its width
 /// toggle and Move Toolbar header buttons.
 pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    if crate::panels::hr_anim::active(app) {
+        return crate::panels::hr_anim_ease::panel(app, ui); // fork: Animation mode's easing panel replaces the toolbar
+    }
     let t = Tokens::get(ui.ctx());
     let (_, bx) = toolbar_columns(t.pro);
     let m = if t.pro { 5i8 } else { 4i8 }; // fork: (40 - 32) / 2, UPSTREAM.md › Slimmer toolbar

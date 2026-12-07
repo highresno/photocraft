@@ -45,6 +45,7 @@ pub(crate) mod hr_vector_fx_ui; // fork: UPSTREAM.md › Live Symmetry and Offse
 pub(crate) mod hr_vector_panels; // fork: UPSTREAM.md › Merge Shapes panel
 pub(crate) mod hr_vector_toolbar; // fork: UPSTREAM.md › Pixel / Vector toolbar switch
 pub(crate) mod hr_anim; // fork: UPSTREAM.md › Animation mode
+pub(crate) mod hr_anim_ease; // fork: UPSTREAM.md › Animation mode
 pub(crate) mod info;
 mod layer_drag;
 pub mod layer_filter_ui;

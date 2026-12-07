@@ -78,7 +78,11 @@ the same commit. Format:
   scroll zooms, Shift+scroll rows, Alt+scroll frames, middle-drag pans, Home fits, Space plays,
   arrows step. Ctrl+scroll anywhere steps frames (up = forward), Ctrl+Shift+scroll jumps keys;
   in Pixel/Vector Ctrl+scroll is unchanged. Locked layers (Lock All) keep playing but their keys
-  can't change. Tracks are saved in `.pcraft` (timeline `hrTracks`).
+  can't change. Tracks are saved in `.pcraft` (timeline `hrTracks`). In Animation mode the
+  toolbar is replaced by the easing panel (like Motion 4): Move/Brush/Eraser/Hand on top, a curve
+  with two handles for the selected keys (key's out, next key's in), Out/In influence sliders,
+  the user's own named presets (none built in; rename, update, delete; kept in tool options
+  `hr_anim_presets`), Apply and Save preset.
 - Why: Magnus 2026-12-07, approved prototype (artifact "Animation mode"): animate layer values
   and later draw frame by frame in one timeline, export MOV ProRes. Next phases: easing panel in
   place of the toolbar, position/scale/rotation, Frame layers, video in/out.
