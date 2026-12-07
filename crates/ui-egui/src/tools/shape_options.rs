@@ -180,7 +180,8 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
     }
     if let (Some(mut p), Some(s)) = (edit, &target) {
         p["layer"] = json!(s.layer.0);
-        if let Err(e) = app.run("shape.edit", p) {
+        // fork: every selected shape takes a fill or stroke change (UPSTREAM.md › Fill and stroke chips).
+        if let Err(e) = crate::hr_shape_paint::edit_all(app, p) {
             app.ui.status = e;
             app.ui.status_error = true;
             recent = None;

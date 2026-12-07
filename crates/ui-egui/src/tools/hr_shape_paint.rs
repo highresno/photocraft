@@ -12,7 +12,11 @@
 //!   next shape takes them too;
 //! - Swap swaps fill and stroke, Default makes them white and black, and None turns one off.
 //!
-//! "Selected shapes" are the selected shape layers and every shape in a selected Vector layer.
+//! "Selected shapes" are the selected shape layers and every shape in a selected Vector layer,
+//! and with Direct Selection also every shape it has anchors selected on (a marquee over several),
+//! as Illustrator colours every object selected on the canvas. The options bar's and the
+//! Properties panel's Fill and Stroke reach them all through [`edit_all`], X and D swap and reset
+//! fill and stroke on them ([`shortcut`]), and the chips show "?" when they differ ([`shown`]).
 
 use photocraft_doc::{Fill, LayerContent, LayerId};
 use serde_json::{Value, json};
@@ -33,7 +37,8 @@ pub(crate) fn vector_context(app: &PhotocraftApp) -> bool {
 /// The selected shapes (see the module docs) that can be edited, top first, with their paint.
 pub(crate) fn targets(app: &PhotocraftApp) -> Vec<(LayerId, Option<Fill>, Option<photocraft_doc::ShapeStroke>)> {
     let Some(st) = app.session.active() else { return Vec::new() };
-    let sel = st.selected_layers();
+    let mut sel = st.selected_layers();
+    sel.extend(direct_picks(app));
     if sel.is_empty() {
         return Vec::new();
     }
@@ -52,9 +57,28 @@ pub(crate) fn targets(app: &PhotocraftApp) -> Vec<(LayerId, Option<Fill>, Option
     out
 }
 
+/// The shapes Direct Selection has picked on the canvas (its shape and, after a marquee over
+/// several, the others it selected anchors on), while it is the tool in hand.
+fn direct_picks(app: &PhotocraftApp) -> Vec<LayerId> {
+    if app.ui.tool != crate::state::Tool::DirectSelection {
+        return Vec::new();
+    }
+    let ds = &app.ui.direct_selection;
+    ds.target
+        .iter()
+        .chain(ds.hr_more.iter().map(|(r, _)| r))
+        .filter_map(|r| match r {
+            crate::direct_select::PathRef::Layer(id) => Some(LayerId(*id)),
+            _ => None,
+        })
+        .collect()
+}
+
 fn key_of(app: &PhotocraftApp) -> Option<(u64, u64, Vec<u64>)> {
     let st = app.session.active()?;
-    Some((st.doc.id.0, st.revision, st.selected_layers().iter().map(|l| l.0).collect()))
+    let mut sel: Vec<u64> = st.selected_layers().iter().map(|l| l.0).collect();
+    sel.extend(direct_picks(app).iter().map(|l| l.0));
+    Some((st.doc.id.0, st.revision, sel))
 }
 
 /// Copy the selected shape's fill and stroke into the chips and the next shape's options when the
@@ -244,16 +268,90 @@ pub(crate) fn swap(app: &mut PhotocraftApp) -> Result<(), String> {
     Ok(())
 }
 
-/// What a chip shows: the paint, or None (off).
+/// The paint fields of a `shape.edit` that every selected shape takes along with the edited one.
+const SHARED: [&str; 3] = ["fill", "stroke", "fillRule"];
+
+/// A `shape.edit` from the options bar, the Properties panel or the Fill/Stroke Color Picker on
+/// shape `layer`: when `layer` is one of several selected shapes (see the module docs), its fill
+/// and stroke changes go to all of them, as one History step, as in Illustrator. A new stroke
+/// colour keeps each shape's own stroke width. Geometry (size, radius, sides) stays on `layer`.
+pub(crate) fn edit_all(app: &mut PhotocraftApp, mut p: Value) -> Result<Value, String> {
+    let Some(primary) = p.get("layer").and_then(Value::as_u64) else { return app.run("shape.edit", p) };
+    let shapes = targets(app);
+    let shared: Vec<(&str, Value)> = SHARED.iter().filter_map(|k| p.get(*k).map(|v| (*k, v.clone()))).collect();
+    if shapes.len() < 2 || shared.is_empty() || !shapes.iter().any(|t| t.0.0 == primary) {
+        return app.run("shape.edit", p);
+    }
+    let key = match p.get("coalesce").and_then(Value::as_str) {
+        Some(k) => k.to_string(),
+        None => step_key(app, None),
+    };
+    p["coalesce"] = json!(key);
+    let out = app.run("shape.edit", p)?;
+    for (id, _, stroke) in &shapes {
+        if id.0 == primary {
+            continue;
+        }
+        let mut q = json!({"layer": id.0, "coalesce": key});
+        for (k, v) in &shared {
+            q[*k] = v.clone();
+        }
+        let stroked = stroke.as_ref().is_some_and(|s| s.width > 0.0);
+        if let Some(s) = q.get_mut("stroke").and_then(Value::as_object_mut)
+            && s.contains_key("color")
+            && stroked
+        {
+            s.remove("width");
+        }
+        app.run("shape.edit", q)?;
+    }
+    Ok(out)
+}
+
+/// X and D while the chips are Fill and Stroke (see the module docs): swap fill and stroke, or
+/// make them white and black, on the selected shapes too. `None` for any other command, or
+/// outside a vector context, where the shortcut runs as usual.
+pub(crate) fn shortcut(app: &mut PhotocraftApp, id: &str) -> Option<Result<Value, String>> {
+    if !vector_context(app) || app.ui.text_edit.is_some() {
+        return None;
+    }
+    match id {
+        "tools.swapColors" => Some(swap(app).map(|_| Value::Null)),
+        "tools.defaultColors" => {
+            defaults(app);
+            Some(Ok(Value::Null))
+        }
+        _ => None,
+    }
+}
+
+/// What a chip shows: the paint, None (off), or Mixed ("?") when the selected shapes differ.
 pub(crate) enum Shown {
     Color([f32; 4]),
     Gradient(Fill),
     None,
+    Mixed,
+}
+
+/// Whether the selected shapes' fills (`stroke` false) or strokes differ.
+fn mixed(app: &PhotocraftApp, stroke: bool) -> bool {
+    let shapes = targets(app);
+    if shapes.len() < 2 {
+        return false;
+    }
+    let paint = |(_, f, s): &(LayerId, Option<Fill>, Option<photocraft_doc::ShapeStroke>)| {
+        if stroke { s.as_ref().filter(|s| s.width > 0.0).map(|s| s.paint.clone()) } else { f.clone() }
+    };
+    let first = paint(&shapes[0]);
+    shapes[1..].iter().any(|t| paint(t) != first)
 }
 
 /// The fill (`stroke` false) or stroke the chips show: the next shape's, which [`sync`] keeps
 /// equal to the selected shape's.
 pub(crate) fn shown(app: &PhotocraftApp, stroke: bool) -> Shown {
+    if vector_context(app) && mixed(app, stroke) {
+        return Shown::Mixed;
+    }
     let o = &app.ui.tool_options;
     let (on, gradient, color) = if stroke {
         (o.stroke_width > 0.0, &o.shape_stroke_gradient, app.session.tools.background)
@@ -310,6 +408,11 @@ pub(crate) fn paint_chip(p: &egui::Painter, r: egui::Rect, radius: f32, round: b
             let s = r.shrink(r.width() * 0.12);
             p.line_segment([s.left_bottom(), s.right_top()], Stroke::new(1.5, danger));
         }
+        // Illustrator's "?" for selected objects whose paints differ.
+        Shown::Mixed => {
+            fill(Color32::WHITE);
+            p.text(r.center(), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional((r.height() * 0.6).max(8.0)), Color32::from_gray(40));
+        }
     }
 }
 
@@ -353,6 +456,27 @@ mod tests {
         let sh = shape(&app, id);
         assert!(sh.fill.is_none(), "it had no stroke, so no fill now");
         assert!(sh.stroke.is_some_and(|s| s.width > 0.0));
+    }
+
+    /// A stroke colour picked for one of two selected shapes strokes both, each keeping its width,
+    /// in one History step.
+    #[test]
+    fn edit_all_reaches_every_selected_shape() {
+        let (mut app, a) = app_with_shape();
+        let b = LayerId(
+            app.run("shape.create", json!({"rect": [30, 20, 20, 20], "fill": "#00ff00", "stroke": {"width": 7, "color": "#000000"}})).unwrap()["layer"]
+                .as_u64()
+                .unwrap(),
+        );
+        app.run("layer.select", json!({"layer": a.0, "mode": "add"})).unwrap();
+        let steps = app.session.active().unwrap().history.entries().len();
+        edit_all(&mut app, json!({"layer": a.0, "stroke": {"color": [0.0, 0.0, 1.0, 1.0], "width": 3.0}})).unwrap();
+        let blue = solid([0.0, 0.0, 1.0, 1.0]);
+        assert_eq!(shape(&app, a).stroke.unwrap().paint, blue);
+        let sb = shape(&app, b).stroke.unwrap();
+        assert_eq!(sb.paint, blue);
+        assert!(sb.width > 3.0, "b keeps its own width");
+        assert_eq!(app.session.active().unwrap().history.entries().len(), steps + 1, "one History step");
     }
 
     /// Outside a vector context nothing changes on the shape.

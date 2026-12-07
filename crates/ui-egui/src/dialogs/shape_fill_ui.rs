@@ -198,7 +198,8 @@ fn edit_paint(app: &mut PhotocraftApp, f: &Map<String, Value>, layer: LayerId, w
     };
     let mut p = json!({"layer": layer.0});
     p[which.key()] = paint;
-    app.run(COMMAND, p)
+    // fork: every selected shape takes the colour (UPSTREAM.md › Fill and stroke chips).
+    crate::hr_shape_paint::edit_all(app, p)
 }
 
 /// The canvas preview while the picker is open: the document with the shape re-rendered in the

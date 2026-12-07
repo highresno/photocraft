@@ -459,7 +459,8 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
     if let Some(mut p) = edit {
         p["layer"] = json!(id.0);
 
-        match app.run("shape.edit", p) {
+        // fork: every selected shape takes a fill or stroke change (UPSTREAM.md › Fill and stroke chips).
+        match crate::hr_shape_paint::edit_all(app, p) {
             Ok(_) => {
                 // Remember recently used colors after a successful edit.
                 if let Some(rgb) = recent {

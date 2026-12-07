@@ -395,6 +395,10 @@ fn dispatch_as(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, last: boo
                 crate::actions::report_play(app, &v);
                 if v.get("failed").is_some_and(|f| f.is_object()) { Err(app.ui.status.clone()) } else { Ok(v) }
             })
+        } else if let Some(r) = crate::hr_shape_paint::shortcut(app, id) {
+            // fork: X and D swap and reset fill and stroke on the selected shapes in a vector
+            // context (UPSTREAM.md › Fill and stroke chips).
+            r
         } else if crate::adjust_dialog::has_dialog(id) {
             if last {
                 crate::adjust_dialog::open_last(app, id);

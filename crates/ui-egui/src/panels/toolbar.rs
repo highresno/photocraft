@@ -700,7 +700,17 @@ fn hr_none_corner(app: &mut PhotocraftApp, ui: &mut egui::Ui, (fg, step): (Rect,
 /// fork: a Fill or Stroke chip's paint over the plain colour chip (UPSTREAM.md › Fill and stroke
 /// chips): the paint or None, and for the stroke a ring, its middle the toolbar colour.
 fn hr_chip(p: &egui::Painter, t: &Tokens, r: Rect, radius: f32, round: bool, shown: crate::hr_shape_paint::Shown, ring: bool) {
-    crate::hr_shape_paint::paint_chip(p, r, radius, round, &shown, t.danger);
+    let mixed = matches!(shown, crate::hr_shape_paint::Shown::Mixed);
+    if ring && mixed {
+        // A plain white ring: the "?" goes in the hole below.
+        if round {
+            p.circle_filled(r.center(), r.width() / 2.0, Color32::WHITE);
+        } else {
+            p.rect_filled(r, radius, Color32::WHITE);
+        }
+    } else {
+        crate::hr_shape_paint::paint_chip(p, r, radius, round, &shown, t.danger);
+    }
     if ring {
         let hole = r.shrink((r.width() * 0.3).round());
         if round {
@@ -709,6 +719,10 @@ fn hr_chip(p: &egui::Painter, t: &Tokens, r: Rect, radius: f32, round: bool, sho
         } else {
             p.rect_filled(hole, (radius - 1.0).max(0.0), t.chrome);
             p.rect_stroke(hole, (radius - 1.0).max(0.0), Stroke::new(1.0, t.field_border), StrokeKind::Outside);
+        }
+        // The stroke's "?" (selected shapes differ) shows in the hole, the ring stays white.
+        if mixed {
+            p.text(hole.center(), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional((hole.height() * 0.8).max(8.0)), t.text);
         }
     }
 }

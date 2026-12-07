@@ -2078,6 +2078,17 @@ the same commit. Format:
   `panels/color_panel_ui.rs`, `panels/swatches_ui.rs`.
 - On sync: if upstream reworks the chips or `apply_color`, keep the `hr_shape_paint` calls
   (sync, chip drawing, swap/default/none in a vector context, background → stroke).
+- 2026-12-07 (Magnus: colour everything selected on the canvas, like Illustrator): "selected
+  shapes" also include every shape Direct Selection has anchors on (a marquee over several). Fill
+  and stroke changes from the options bar, the Properties panel and their Color Picker reach all
+  selected shapes in one History step (`hr_shape_paint::edit_all`; a new stroke colour keeps each
+  shape's width; geometry stays on the one edited). X and D swap / reset fill and stroke on them
+  in a vector context (`hr_shape_paint::shortcut`, hooked in `input/shortcut_dispatch.rs`). When the
+  selected shapes differ, the chips show "?" and the Stroke panel's Weight "—", its Cap/Corner/Align
+  buttons lighting only when all share them. Files: `tools/hr_shape_paint.rs`, `// fork:` lines in
+  `tools/shape_options.rs`, `tools/vector_ui/options.rs`, `dialogs/shape_fill_ui.rs`,
+  `input/shortcut_dispatch.rs`, `panels/toolbar.rs` (`hr_chip`), `panels/hr_stroke_panel.rs`. On
+  sync: keep those calls going through `edit_all` / `shortcut`.
 
 ### Shape is called Vector (since 2026-12-05)
 - What: in the English UI, shape layers are "Vector" layers: Path to Vector, Vector to Path,

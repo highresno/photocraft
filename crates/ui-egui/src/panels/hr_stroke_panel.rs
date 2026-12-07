@@ -85,9 +85,17 @@ fn set_stroke(app: &mut PhotocraftApp, targets: &[Target], fields: Value, key: &
 /// A number field that accepts math (Magnus's rule for every number field). Returns the new
 /// value and whether a gesture started this frame.
 fn number(ui: &mut Ui, value: f64, range: std::ops::RangeInclusive<f64>, suffix: &str, speed: f64, enabled: bool) -> (Option<f64>, bool) {
+    number_mixed(ui, value, range, suffix, speed, enabled, false)
+}
+
+/// [`number`] that shows "—" while `mixed` (the selected shapes differ), until it is changed.
+fn number_mixed(ui: &mut Ui, value: f64, range: std::ops::RangeInclusive<f64>, suffix: &str, speed: f64, enabled: bool, mixed: bool) -> (Option<f64>, bool) {
     let mut v = value;
-    let r =
-        ui.add_enabled(enabled, egui::DragValue::new(&mut v).range(range).suffix(suffix).speed(speed).max_decimals(2).custom_parser(crate::widgets::parse_num));
+    let mut d = egui::DragValue::new(&mut v).range(range).suffix(suffix).speed(speed).max_decimals(2).custom_parser(crate::widgets::parse_num);
+    if mixed {
+        d = d.custom_formatter(|_, _| "—".to_string());
+    }
+    let r = ui.add_enabled(enabled, d);
     let starts = r.drag_started() || r.gained_focus();
     (r.changed().then_some(v), starts)
 }
@@ -138,13 +146,17 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
     let enabled = !targets.is_empty();
     let shown = targets.first().and_then(|t| t.stroke.clone()).filter(|s| s.width > 0.0);
     let s = shown.clone().unwrap_or_else(|| ShapeStroke { width: 0.0, ..ShapeStroke::default() });
+    // fork: with several shapes, a value shows only when they all share it, as in Vector:
+    // a toggle lights when every shape has it, a differing Weight shows "—".
+    let all = |f: &dyn Fn(&ShapeStroke) -> bool| targets.iter().all(|t| t.stroke.as_ref().filter(|s| s.width > 0.0).is_some_and(f));
+    let mixed_weight = targets.iter().any(|t| t.stroke.as_ref().map_or(0.0, |s| s.width) != s.width);
     ui.spacing_mut().item_spacing = egui::vec2(4.0, 6.0);
 
     egui::Grid::new("hr-stroke-panel").num_columns(2).spacing(egui::vec2(8.0, 6.0)).show(ui, |ui| {
         // Weight with Vector's preset list.
         label(ui, tl!("Weight:"));
         ui.horizontal(|ui| {
-            let (v, starts) = number(ui, f64::from(s.width), 0.0..=1000.0, " px", 0.1, enabled);
+            let (v, starts) = number_mixed(ui, f64::from(s.width), 0.0..=1000.0, " px", 0.1, enabled, mixed_weight);
             let key = gesture_key(ui, "weight", starts);
             let mut picked = v;
             ui.add_enabled_ui(enabled, |ui| {
@@ -167,7 +179,7 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
         label(ui, tl!("Cap:"));
         ui.horizontal(|ui| {
             for (cap, name, icon, tip) in CAPS {
-                if toggle(ui, icon, shown.as_ref().is_some_and(|_| s.cap == cap), tl!(tip), enabled) {
+                if toggle(ui, icon, all(&|x| x.cap == cap), tl!(tip), enabled) {
                     let key = gesture_key(ui, "cap", true);
                     set_stroke(app, &targets, json!({"cap": name}), &key);
                 }
@@ -178,7 +190,7 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
         label(ui, tl!("Corner:"));
         ui.horizontal(|ui| {
             for (join, name, icon, tip) in JOINS {
-                if toggle(ui, icon, shown.as_ref().is_some_and(|_| s.join == join), tl!(tip), enabled) {
+                if toggle(ui, icon, all(&|x| x.join == join), tl!(tip), enabled) {
                     let key = gesture_key(ui, "join", true);
                     set_stroke(app, &targets, json!({"join": name}), &key);
                 }
@@ -197,7 +209,7 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
         label(ui, tl!("Align Stroke:"));
         ui.horizontal(|ui| {
             for (align, name, icon, tip) in ALIGNS {
-                if toggle(ui, icon, shown.as_ref().is_some_and(|_| s.align == align), tl!(tip), enabled) {
+                if toggle(ui, icon, all(&|x| x.align == align), tl!(tip), enabled) {
                     let key = gesture_key(ui, "align", true);
                     set_stroke(app, &targets, json!({"align": name}), &key);
                 }
