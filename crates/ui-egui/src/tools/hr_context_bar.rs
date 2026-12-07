@@ -284,9 +284,14 @@ fn path_rule(app: &PhotocraftApp, cmd: &str) -> Option<bool> {
     Some(match cmd {
         "path.toShape" => has_path && !pending_layer && (pending || document_path),
         // With a path tool on a work or saved path, that path is the target, not the shapes.
-        crate::hr_anchor_edit::SHAPE_TO_PATH => !(document_path && situation(app) == Some(Situation::Path)) && crate::hr_anchor_edit::shape_to_path_enabled(app),
+        crate::hr_anchor_edit::SHAPE_TO_PATH => {
+            !(document_path && situation(app) == Some(Situation::Path)) && crate::hr_anchor_edit::shape_to_path_enabled(app)
+        }
         "layer.vectorMask.fromPath" => {
-            has_path && !pending_layer && !locked && layer.is_some_and(|l| !matches!(l.content, LayerContent::Shape(_)) && !photocraft_engine::hr_vector_layer::is_vector_layer(l))
+            has_path
+                && !pending_layer
+                && !locked
+                && layer.is_some_and(|l| !matches!(l.content, LayerContent::Shape(_)) && !photocraft_engine::hr_vector_layer::is_vector_layer(l))
         }
         "path.fill" | "path.stroke" => has_path && !pending_layer && !locked && layer.is_some_and(|l| matches!(l.content, LayerContent::Raster(_))),
         _ => return None,

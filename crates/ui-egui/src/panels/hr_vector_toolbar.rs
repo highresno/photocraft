@@ -4,7 +4,6 @@
 //! tool it had, so switching back picks it up again. The choice is kept with the tool options
 //! (`ToolOptions::hr_vector_toolbar`), so it survives a restart.
 
-
 use crate::PhotocraftApp;
 use crate::state::Tool;
 
@@ -14,7 +13,7 @@ pub(crate) const VECTOR_SECTIONS: &[&[&[Tool]]] = &[
     &[&[Tool::Move], &[Tool::DirectSelection, Tool::PathSelection]],
     &[
         &[Tool::Pen, Tool::CurvaturePen, Tool::AddAnchorPoint, Tool::DeleteAnchorPoint, Tool::ConvertPoint],
-        &[Tool::VectorBrush], // fork: Vector Brush tool
+        &[Tool::VectorBrush],                                   // fork: Vector Brush tool
         &[Tool::VectorPencil, Tool::Smooth, Tool::FreeformPen], // fork: Illustrator-style vector tools
         &[Tool::Type, Tool::VerticalType],
     ],
@@ -78,9 +77,12 @@ pub(crate) fn visible_slot(app: &PhotocraftApp, tool: Tool) -> Option<Vec<Tool>>
 /// slot), whichever toolbar is showing. For cycling tools the Vector toolbar leaves out.
 pub(crate) fn pixel_slot(app: &PhotocraftApp, tool: Tool) -> Option<Vec<Tool>> {
     let shown = super::toolbar::visible_sections_in(super::toolbar::TOOL_SECTIONS, &app.session.prefs().toolbar.hidden);
-    shown.into_iter().flatten().map(|(_, slot)| slot).find(|slot| slot.contains(&tool)).or_else(|| {
-        super::toolbar::TOOL_SECTIONS.iter().flat_map(|s| s.iter()).find(|slot| slot.contains(&tool)).map(|slot| slot.to_vec())
-    })
+    shown
+        .into_iter()
+        .flatten()
+        .map(|(_, slot)| slot)
+        .find(|slot| slot.contains(&tool))
+        .or_else(|| super::toolbar::TOOL_SECTIONS.iter().flat_map(|s| s.iter()).find(|slot| slot.contains(&tool)).map(|slot| slot.to_vec()))
 }
 
 fn first_tool(sections: &[&[&[Tool]]]) -> Tool {

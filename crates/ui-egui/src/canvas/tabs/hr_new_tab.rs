@@ -3,7 +3,10 @@
 //! Create); creating a document replaces it. While it is up with documents open, this strip
 //! shows their tabs beside it, so another tab is one click away.
 
-use super::{DOC_TAB_PAD, PhotocraftApp, Rect, STUDIO_TAB_GAP, STUDIO_TAB_PAD, Sense, Stroke, docked_document_indices, fit_doc_tabs, mode_label, open_tab_clicks, pro_tab_layout, pro_tab_title, studio_tab_name};
+use super::{
+    DOC_TAB_PAD, PhotocraftApp, Rect, STUDIO_TAB_GAP, STUDIO_TAB_PAD, Sense, Stroke, docked_document_indices, fit_doc_tabs, mode_label, open_tab_clicks,
+    pro_tab_layout, pro_tab_title, studio_tab_name,
+};
 
 /// Open the New Document tab (the Home screen over the open documents).
 pub(crate) fn open(app: &mut PhotocraftApp) {
@@ -73,13 +76,17 @@ fn studio_strip(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // (document, name, mode/depth); `None` is the New Document tab.
     let mut tabs: Vec<(Option<usize>, String, String)> = documents
         .iter()
-        .filter_map(|&i| app.session.documents().get(i).map(|st| (Some(i), studio_tab_name(app, st), format!("{}/{}", mode_label(&st.doc), st.doc.depth.bits()))))
+        .filter_map(|&i| {
+            app.session.documents().get(i).map(|st| (Some(i), studio_tab_name(app, st), format!("{}/{}", mode_label(&st.doc), st.doc.depth.bits())))
+        })
         .collect();
     tabs.push((None, tl!("New Document").to_string(), String::new()));
     let natural: Vec<f32> = tabs
         .iter()
         .map(|(_, name, meta)| {
-            ui.painter().layout_no_wrap(name.clone(), font.clone(), t.text).size().x + ui.painter().layout_no_wrap(meta.clone(), meta_font.clone(), t.text_faint).size().x + STUDIO_TAB_PAD
+            ui.painter().layout_no_wrap(name.clone(), font.clone(), t.text).size().x
+                + ui.painter().layout_no_wrap(meta.clone(), meta_font.clone(), t.text_faint).size().x
+                + STUDIO_TAB_PAD
         })
         .collect();
     let (mut activate, mut close, mut dismiss) = (None, None, false);

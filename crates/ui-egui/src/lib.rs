@@ -29,8 +29,6 @@ macro_rules! tl {
     };
 }
 mod brush_mode_menu;
-pub(crate) mod hr_app_name; // fork: UPSTREAM.md › No PhotoCraft branding
-pub(crate) mod hr_vector_names; // fork: UPSTREAM.md › Shape is called Vector
 pub mod canvas;
 pub mod control;
 pub mod dialogs;
@@ -42,6 +40,8 @@ pub mod frame_stages;
 pub mod gpu_memo;
 pub mod gpu_status;
 pub mod home_recent_ui;
+pub(crate) mod hr_app_name; // fork: UPSTREAM.md › No PhotoCraft branding
+pub(crate) mod hr_vector_names; // fork: UPSTREAM.md › Shape is called Vector
 pub mod i18n;
 mod icon_data;
 mod icon_huge; // fork: UPSTREAM.md › Hugeicons
@@ -174,6 +174,7 @@ use dialogs::guide_edit;
 pub use dialogs::guide_layout_ui;
 pub use dialogs::history_options_ui;
 pub use dialogs::hr_bleed_guide; // fork
+pub use dialogs::hr_smart_fx_prompt; // fork
 pub use dialogs::hr_swatch_pick; // fork
 pub use dialogs::jpeg_options_ui;
 pub use dialogs::layer_picker;
@@ -189,7 +190,6 @@ pub use dialogs::palette;
 pub(crate) use dialogs::pattern_fill_ui;
 pub use dialogs::preset_group_prompt;
 pub use dialogs::rasterize_prompt;
-pub use dialogs::hr_smart_fx_prompt; // fork
 pub use dialogs::replace_prompt;
 use dialogs::rgb_histogram;
 pub use dialogs::screen_picker;
@@ -321,14 +321,14 @@ pub use tools::hr_brush_wheel; // fork: UPSTREAM.md › Compact color picker
 pub(crate) use tools::hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
 pub(crate) use tools::hr_scissors; // fork: UPSTREAM.md › Scissors tool
 pub(crate) use tools::hr_vector_tools; // fork: UPSTREAM.md › Illustrator-style vector tools
-mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export
-mod hr_trace_ui; // fork: UPSTREAM.md › Image Trace, Simplify and Smooth
 mod hr_genfill_ui; // fork: UPSTREAM.md › Generative Fill
 mod hr_selection_options; // fork: UPSTREAM.md › Slim selection bar
-mod hr_vector_copy; // fork: UPSTREAM.md › Copy vector art
-pub(crate) use tools::hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
+mod hr_trace_ui; // fork: UPSTREAM.md › Image Trace, Simplify and Smooth
+mod hr_vector_copy;
+mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export // fork: UPSTREAM.md › Copy vector art
 pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
+pub(crate) use tools::hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
 pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_mask_view; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_paint; // fork: UPSTREAM.md › Pixel tools on vectors

@@ -319,7 +319,8 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             if on_modes {
                 // Pixel | Vector above the wheel: the same switch as the title bar's.
                 // fork: the nearest of Pixel | Vector | Animation.
-                let pick = modes.iter().enumerate().min_by(|a, b| (a.1.center().x - pp.x).abs().total_cmp(&(b.1.center().x - pp.x).abs())).map_or(0, |(i, _)| i);
+                let pick =
+                    modes.iter().enumerate().min_by(|a, b| (a.1.center().x - pp.x).abs().total_cmp(&(b.1.center().x - pp.x).abs())).map_or(0, |(i, _)| i);
                 if let Some(m) = crate::panels::hr_anim::Mode::ALL.get(pick) {
                     crate::panels::hr_anim::set_mode(app, *m);
                 }

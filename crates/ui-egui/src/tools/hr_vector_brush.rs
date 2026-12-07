@@ -151,7 +151,11 @@ pub(crate) fn options(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             app.ui.status_error = true;
         }
         let n = strokes.len();
-        let hint = if n == 1 { tl!("Changes apply to the selected stroke too.").to_string() } else { tl!("Changes apply to the {n} selected strokes too.").replace("{n}", &n.to_string()) };
+        let hint = if n == 1 {
+            tl!("Changes apply to the selected stroke too.").to_string()
+        } else {
+            tl!("Changes apply to the {n} selected strokes too.").replace("{n}", &n.to_string())
+        };
         ui.label(egui::RichText::new(hint).weak());
     } else {
         ui.label(egui::RichText::new(tl!("Paints with the foreground color. Select strokes to change them later.")).weak());

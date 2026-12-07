@@ -1060,8 +1060,8 @@ fn confirm_target(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Val
     Ok(r)
 }
 
-pub(crate) mod live_preview;
-pub(crate) mod hr_popover; // fork: UPSTREAM.md › Compact color picker
+pub(crate) mod hr_popover;
+pub(crate) mod live_preview; // fork: UPSTREAM.md › Compact color picker
 
 #[cfg(test)]
 mod tests;

@@ -86,15 +86,7 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
         // (UPSTREAM.md › Live Effects).
         let label = c.label.replace("Layer Style", "Effects").replace("Smart Filters", "Effects").replace("Smart Filter", "Effect");
         let path = c.menu.iter().map(|s| if matches!(*s, "Layer Style" | "Smart Filter") { "Effects".to_string() } else { s.to_string() }).collect();
-        extra.push(MenuItem {
-            id: c.id.into(),
-            label,
-            path,
-            shortcut: c.shortcut.map(Into::into),
-            enabled: is_enabled(app, c.id),
-            checked: None,
-            color: None,
-        });
+        extra.push(MenuItem { id: c.id.into(), label, path, shortcut: c.shortcut.map(Into::into), enabled: is_enabled(app, c.id), checked: None, color: None });
     }
     for mut e in extra {
         let dup = items.iter().any(|i| i.id == e.id || (i.path == e.path && i.label.trim_end_matches('…') == e.label.trim_end_matches('…')));

@@ -316,7 +316,8 @@ fn handle_move_pointer(app: &mut PhotocraftApp, raw: ToolEvent, ev: ToolEvent, t
                 } else {
                     "add"
                 };
-                let probe = app.run("layer.pickAt", json!({"x": x, "y": y, "target": target, "select": false, "moveAutoSelect": move_auto_select, "tolerance": tol}));
+                let probe =
+                    app.run("layer.pickAt", json!({"x": x, "y": y, "target": target, "select": false, "moveAutoSelect": move_auto_select, "tolerance": tol}));
                 if probe.as_ref().is_ok_and(|v| v["layer"].is_null()) {
                     let empty = crate::move_box::empty_at(app, [x, y]);
                     if empty || move_auto_select {
@@ -349,7 +350,10 @@ fn handle_move_pointer(app: &mut PhotocraftApp, raw: ToolEvent, ev: ToolEvent, t
                     // fork: ⌘/Ctrl-click with the Move tool selects the object behind (UPSTREAM.md ›
                     // Select behind and isolation mode).
                     let behind = move_auto_select && mods.command && !mods.shift;
-                    let _ = app.run("layer.pickAt", json!({"x": x, "y": y, "target": target, "mode": mode, "moveAutoSelect": move_auto_select, "tolerance": tol, "behind": behind}));
+                    let _ = app.run(
+                        "layer.pickAt",
+                        json!({"x": x, "y": y, "target": target, "mode": mode, "moveAutoSelect": move_auto_select, "tolerance": tol, "behind": behind}),
+                    );
                     note_move_pick(app, active_before);
                     if locked_hit {
                         crate::move_box::begin(app, [x, y], mods.shift, false, false);

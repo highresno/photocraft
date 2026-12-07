@@ -302,7 +302,13 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
 
 /// fork: a middle-click on an effect's row deletes that effect; on the Effects row, all of them
 /// (UPSTREAM.md › Delete in Layers deletes only what is selected).
-fn fork_middle_delete(ctx: &egui::Context, doc: photocraft_doc::DocId, row: FilterDrag, resps: [Option<&egui::Response>; 2], actions: &mut Vec<(String, Value)>) {
+fn fork_middle_delete(
+    ctx: &egui::Context,
+    doc: photocraft_doc::DocId,
+    row: FilterDrag,
+    resps: [Option<&egui::Response>; 2],
+    actions: &mut Vec<(String, Value)>,
+) {
     if resps.into_iter().flatten().any(crate::input::hr_layers_delete::middle_clicked) {
         deselect(ctx, doc);
         actions.push(trash_action(row));
@@ -331,10 +337,7 @@ fn fork_stage_mask_thumb(
             ui.painter().line_segment([thumb.left_top(), thumb.right_bottom()], Stroke::new(1.0, t.danger));
             ui.painter().line_segment([thumb.right_top(), thumb.left_bottom()], Stroke::new(1.0, t.danger));
         }
-        if app.ui.filter_mask_target == Some(l.id.0)
-            && app.filter_mask_targeted()
-            && photocraft_engine::fx_layer_cmds::stage_mask_target(l.id) == Some(stage)
-        {
+        if app.ui.filter_mask_target == Some(l.id.0) && app.filter_mask_targeted() && photocraft_engine::fx_layer_cmds::stage_mask_target(l.id) == Some(stage) {
             crate::mask_thumbs_ui::paint_brackets(ui.painter(), thumb, t.text);
         }
         let thumb_resp = ui.interact(thumb.expand(2.0), ui.scope_id().with(("fx-stage-mask", l.id.0, i)), Sense::click());
@@ -376,7 +379,13 @@ fn fork_select_effect(l: &Layer, index: Option<usize>, one_list: bool, actions: 
 
 /// fork: a live effect's settings open in the overlay (UPSTREAM.md › Live Effects); anything else
 /// in its editor, as upstream.
-fn fork_open_effect(app: &mut PhotocraftApp, ctx: &egui::Context, (l, sm, i): (&Layer, &SmartObject, usize), one_list: bool, actions: &mut Vec<(String, Value)>) {
+fn fork_open_effect(
+    app: &mut PhotocraftApp,
+    ctx: &egui::Context,
+    (l, sm, i): (&Layer, &SmartObject, usize),
+    one_list: bool,
+    actions: &mut Vec<(String, Value)>,
+) {
     if one_list && crate::panels::hr_fx_props::overlay_fits(sm, i) {
         actions.push(("ui.hrFilterOverlay".into(), json!({"layer": l.id.0, "index": i})));
     } else {

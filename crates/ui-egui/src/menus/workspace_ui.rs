@@ -560,7 +560,6 @@ fn dialog(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
 }
 
-
 // fork: Magnus's layouts (UPSTREAM.md › Layouts: one Default plus my own). The top-bar switcher
 // lists one Default layout (upstream's Essentials preset), his saved layouts, and Save / Rename /
 // Delete / Reset to Default. Upstream's other presets are hidden. `false` brings them back.

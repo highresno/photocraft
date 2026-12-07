@@ -151,11 +151,13 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
         report(app, r);
         return true;
     }
-    let before = serde_json::to_value(match &op {
-        Op::Symmetry(s) => serde_json::to_value(s),
-        Op::Offset(o) => serde_json::to_value(o),
-    }
-    .unwrap_or(Value::Null))
+    let before = serde_json::to_value(
+        match &op {
+            Op::Symmetry(s) => serde_json::to_value(s),
+            Op::Offset(o) => serde_json::to_value(o),
+        }
+        .unwrap_or(Value::Null),
+    )
     .unwrap_or(Value::Null);
     let after = match op {
         Op::Symmetry(mut s) => {
@@ -196,7 +198,12 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
 fn symmetry_form(ui: &mut egui::Ui, s: &mut Symmetry) {
     ui.horizontal(|ui| {
         ui.label(tl!("Mode"));
-        let modes = [("vertical".to_string(), tl!("Vertical")), ("horizontal".to_string(), tl!("Horizontal")), ("both".to_string(), tl!("Both")), ("radial".to_string(), tl!("Radial"))];
+        let modes = [
+            ("vertical".to_string(), tl!("Vertical")),
+            ("horizontal".to_string(), tl!("Horizontal")),
+            ("both".to_string(), tl!("Both")),
+            ("radial".to_string(), tl!("Radial")),
+        ];
         widgets::dropdown(ui, "hr-sym-mode", tl!("Symmetry"), &mut s.mode, &modes, 110.0);
     });
     if s.mode == "radial" {

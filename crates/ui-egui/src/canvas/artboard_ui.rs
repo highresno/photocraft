@@ -181,36 +181,38 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
             ui.label(egui::RichText::new(tl!("Artboard Background Color")).color(t.text_dim).size(12.0));
         });
     }
-    if !hr { ui.horizontal(|ui| {
-        let mut bg = a.background.name().to_string();
-        let opts = [
-            ("white".to_string(), tl!("White")),
-            ("black".to_string(), tl!("Black")),
-            ("transparent".to_string(), tl!("Transparent")),
-            ("custom".to_string(), tl!("Other…")),
-        ];
-        if crate::widgets::dropdown(ui, &key("bg"), tl!("Background"), &mut bg, &opts, 120.0) {
-            let mut params = json!({"layer": layer.id.0, "background": bg});
-            if bg == "custom" {
-                let hex = match a.background {
-                    ArtboardBackground::Custom(c) => {
-                        let [r8, g8, b8, _] = c.to_rgba8();
-                        format!("#{:02x}{:02x}{:02x}", r8, g8, b8)
-                    }
-                    _ => "#ffffff".to_string(),
-                };
-                params["color"] = json!(hex);
+    if !hr {
+        ui.horizontal(|ui| {
+            let mut bg = a.background.name().to_string();
+            let opts = [
+                ("white".to_string(), tl!("White")),
+                ("black".to_string(), tl!("Black")),
+                ("transparent".to_string(), tl!("Transparent")),
+                ("custom".to_string(), tl!("Other…")),
+            ];
+            if crate::widgets::dropdown(ui, &key("bg"), tl!("Background"), &mut bg, &opts, 120.0) {
+                let mut params = json!({"layer": layer.id.0, "background": bg});
+                if bg == "custom" {
+                    let hex = match a.background {
+                        ArtboardBackground::Custom(c) => {
+                            let [r8, g8, b8, _] = c.to_rgba8();
+                            format!("#{:02x}{:02x}{:02x}", r8, g8, b8)
+                        }
+                        _ => "#ffffff".to_string(),
+                    };
+                    params["color"] = json!(hex);
+                }
+                edit = Some(params);
             }
-            edit = Some(params);
-        }
-        if let ArtboardBackground::Custom(c) = a.background {
-            let [r8, g8, b8, _] = c.to_rgba8();
-            // PhotoCraft's Color Picker, as everywhere else (#2144): OK sets the background.
-            if crate::widgets::color_swatch_button(ui, egui::Color32::from_rgb(r8, g8, b8), tl!("Color")).clicked() {
-                pick = Some(c.to_rgb());
+            if let ArtboardBackground::Custom(c) = a.background {
+                let [r8, g8, b8, _] = c.to_rgba8();
+                // PhotoCraft's Color Picker, as everywhere else (#2144): OK sets the background.
+                if crate::widgets::color_swatch_button(ui, egui::Color32::from_rgb(r8, g8, b8), tl!("Color")).clicked() {
+                    pick = Some(c.to_rgb());
+                }
             }
-        }
-    }); }
+        });
+    }
     if let Some(p) = edit
         && let Err(e) = app.run("layer.artboard.set", p)
     {

@@ -36,11 +36,11 @@ pub(super) fn humanize(key: &str) -> String {
         "automaticallyCheckUpdates" => return "Automatically Check for Updates".into(),
         "vectorMaskEditOverlay" => return "Show Hidden Part While Editing a Vector Mask".into(), // fork
         "crosshairToolPointer" => return "Crosshair Pointer with Tool Icon".into(),              // fork
-        "keepQualityOnTransform" => return "Keep Quality When Transforming".into(),             // fork
+        "keepQualityOnTransform" => return "Keep Quality When Transforming".into(),              // fork
         "vectorMaskOverlayColor" => return "Vector Mask Overlay Color".into(),                   // fork
         "vectorMaskOverlayOpacity" => return "Vector Mask Overlay Strength (%)".into(),          // fork
-        "smartObjectEffects" => return "Effects When Converting to Smart Object".into(),     // fork
-        "focusWindowOpacity" => return "Focus Mode Window Background Opacity (%)".into(),     // fork
+        "smartObjectEffects" => return "Effects When Converting to Smart Object".into(),         // fork
+        "focusWindowOpacity" => return "Focus Mode Window Background Opacity (%)".into(),        // fork
         // Units & Rulers › Column Size (in points), as translated for New Guide Layout.
         "columnWidth" => return "Column width".into(),
         _ => {}
@@ -114,7 +114,7 @@ pub(super) fn humanize(key: &str) -> String {
 pub(super) fn choice_label(v: &str) -> String {
     match v {
         "windowsInk" => "Windows Ink (default)".into(),
-        "askEachTime" => "Ask Every Time".into(),               // fork: smartObjectEffects
+        "askEachTime" => "Ask Every Time".into(),                 // fork: smartObjectEffects
         "keepOnSmartObject" => "Keep on the Smart Object".into(), // fork
         "moveInside" => "Move Inside the Smart Object".into(),    // fork
         "winTab" => "WinTab".into(),

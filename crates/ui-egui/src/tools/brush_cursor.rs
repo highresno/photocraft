@@ -103,7 +103,16 @@ fn on_screen(rings: &[Vec<[f32; 2]>], axes: [Vec2; 2]) -> Vec<Vec<Vec2>> {
 /// fork: `fill` fills a plain round tip's circle with the colour it paints (UPSTREAM.md › Brush
 /// cursor filled with the colour).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn cursor(painter: &Painter, at: Pos2, brush: &BrushSettings, radius: f32, axes: [Vec2; 2], normal: bool, centre: bool, fill: Option<egui::Color32>) -> CursorIcon {
+pub(crate) fn cursor(
+    painter: &Painter,
+    at: Pos2,
+    brush: &BrushSettings,
+    radius: f32,
+    axes: [Vec2; 2],
+    normal: bool,
+    centre: bool,
+    fill: Option<egui::Color32>,
+) -> CursorIcon {
     let anisotropic = (axes[0].length_sq() - axes[1].length_sq()).abs() > 0.001 || axes[0].dot(axes[1]).abs() > 0.001;
     let outline = rings(painter.ctx(), brush, !normal).or_else(|| {
         // A round tip becomes an ellipse under projection (or a non-square pixel aspect).

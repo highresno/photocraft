@@ -233,7 +233,8 @@ fn selected_shapes(app: &PhotocraftApp) -> Option<(Vec<LayerId>, Value)> {
     let mut path: Option<Path> = None;
     for (_, _, l) in st.doc.walk() {
         let LayerContent::Shape(sh) = &l.content else { continue };
-        let chosen = picked.contains(&l.id) || st.doc.path_of(l.id).is_some_and(|p| (1..p.len()).any(|n| p.get(..n).and_then(|q| st.doc.layer_at(q)).is_some_and(|g| picked.contains(&g.id))));
+        let chosen = picked.contains(&l.id)
+            || st.doc.path_of(l.id).is_some_and(|p| (1..p.len()).any(|n| p.get(..n).and_then(|q| st.doc.layer_at(q)).is_some_and(|g| picked.contains(&g.id))));
         if !chosen || st.doc.effective_locks(l.id).all {
             continue;
         }
@@ -248,7 +249,8 @@ fn selected_shapes(app: &PhotocraftApp) -> Option<(Vec<LayerId>, Value)> {
 
 pub(crate) fn shape_to_path(app: &mut PhotocraftApp) -> Result<(), String> {
     let Some((ids, path)) = selected_shapes(app) else { return Ok(()) };
-    let owners: Vec<LayerId> = app.session.active().map(|st| ids.iter().filter_map(|id| photocraft_engine::hr_vector_layer::owner(&st.doc, *id)).collect()).unwrap_or_default();
+    let owners: Vec<LayerId> =
+        app.session.active().map(|st| ids.iter().filter_map(|id| photocraft_engine::hr_vector_layer::owner(&st.doc, *id)).collect()).unwrap_or_default();
     let key = step_key(app, "shape-to-path");
     app.run("path.set", json!({"name": "work", "path": path, "coalesce": key}))?;
     for id in ids {
@@ -420,9 +422,8 @@ fn join(app: &mut PhotocraftApp) -> Result<(), String> {
 }
 
 fn cut_enabled(app: &PhotocraftApp) -> bool {
-    selected(app).is_some_and(|(_, path, anchors)| {
-        anchors.iter().any(|[s, k]| path.subpaths.get(*s).is_some_and(|sp| sp.closed || (*k > 0 && *k + 1 < sp.knots.len())))
-    })
+    selected(app)
+        .is_some_and(|(_, path, anchors)| anchors.iter().any(|[s, k]| path.subpaths.get(*s).is_some_and(|sp| sp.closed || (*k > 0 && *k + 1 < sp.knots.len()))))
 }
 
 fn cut(app: &mut PhotocraftApp) -> Result<(), String> {

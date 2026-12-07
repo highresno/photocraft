@@ -232,9 +232,7 @@ fn clear_filter(ctx: &egui::Context) {
 /// Filters with their own full window (Camera Raw, Filter Gallery, Liquify) or no parameter form
 /// keep opening their dialog on a double-click; Properties shows nothing special for them.
 fn has_form(command: &str) -> bool {
-    command != photocraft_engine::lens_cmds::RAW
-        && command != photocraft_engine::distort_cmds::LIQUIFY
-        && crate::filter_dialog::has_dialog(command)
+    command != photocraft_engine::lens_cmds::RAW && command != photocraft_engine::distort_cmds::LIQUIFY && crate::filter_dialog::has_dialog(command)
 }
 
 fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
@@ -382,7 +380,9 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
             state.fresh = false;
         }
         let key = format!("hr-fx-props-filter:{layer_id}:{index}:{}", state.step);
-        let r = if is_stage { apply_stage(app, layer_id, index, &state.fields, &key) } else {
+        let r = if is_stage {
+            apply_stage(app, layer_id, index, &state.fields, &key)
+        } else {
             app.run("layer.smartFilter.setParams", json!({"layer": layer_id, "index": index, "params": now, "coalesce": key}))
         };
         match r {
@@ -538,20 +538,15 @@ struct Overlay {
 
 /// Whether live stage `index` of `sm` has its settings form here (not its own big window).
 pub(crate) fn overlay_fits(sm: &photocraft_doc::SmartObject, index: usize) -> bool {
-    sm.smart_filters.get(index).is_some_and(|f| {
-        photocraft_engine::fx_layer_cmds::stage_effect(f).is_some() || has_form(&f.command) || photocraft_doc::is_vector_stage(&f.command)
-    })
+    sm.smart_filters
+        .get(index)
+        .is_some_and(|f| photocraft_engine::fx_layer_cmds::stage_effect(f).is_some() || has_form(&f.command) || photocraft_doc::is_vector_stage(&f.command))
 }
 
 /// Open live stage `index` of `layer` in the overlay (it is selected first).
 pub(crate) fn open_overlay(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerId, index: usize) {
-    let Some(original) = app
-        .session
-        .active()
-        .and_then(|s| s.doc.layer(layer))
-        .and_then(|l| l.filter_stack())
-        .and_then(|sm| sm.smart_filters.get(index))
-        .cloned()
+    let Some(original) =
+        app.session.active().and_then(|s| s.doc.layer(layer)).and_then(|l| l.filter_stack()).and_then(|sm| sm.smart_filters.get(index)).cloned()
     else {
         return;
     };
@@ -665,10 +660,7 @@ pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
             let r = app
                 .run("layer.smartFilter.setParams", json!({"layer": ov.layer, "index": ov.index, "params": o.params, "replace": true}))
                 .and_then(|_| {
-                    app.run(
-                        "layer.smartFilter.blendingOptions",
-                        json!({"layer": ov.layer, "index": ov.index, "blend": o.blend.label(), "opacity": o.opacity}),
-                    )
+                    app.run("layer.smartFilter.blendingOptions", json!({"layer": ov.layer, "index": ov.index, "blend": o.blend.label(), "opacity": o.opacity}))
                 })
                 .and_then(|_| app.run("layer.smartFilter.setVisible", json!({"layer": ov.layer, "index": ov.index, "visible": o.visible})));
             if let Err(e) = r {
@@ -686,10 +678,13 @@ fn clicked_outside(ctx: &egui::Context, window: Option<egui::LayerId>, opened: u
     if ctx.cumulative_frame_nr() <= opened.saturating_add(1) {
         return false;
     }
-    ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten()).is_some_and(|pos| !on_canvas(ctx, pos) && match ctx.layer_id_at(pos) {
-        Some(l) if Some(l) == window => false,
-        Some(l) => !matches!(l.order, egui::Order::Foreground | egui::Order::Tooltip | egui::Order::Debug),
-        None => true,
+    ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten()).is_some_and(|pos| {
+        !on_canvas(ctx, pos)
+            && match ctx.layer_id_at(pos) {
+                Some(l) if Some(l) == window => false,
+                Some(l) => !matches!(l.order, egui::Order::Foreground | egui::Order::Tooltip | egui::Order::Debug),
+                None => true,
+            }
     })
 }
 

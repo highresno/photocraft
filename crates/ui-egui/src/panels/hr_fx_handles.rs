@@ -56,11 +56,7 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
     if pts.is_empty() {
         return false;
     }
-    let nearest = |at: Pos2| {
-        pts.iter()
-            .map(|(i, x, y)| (*i, screen(xf, to_doc(b, *x, *y)).distance(at)))
-            .min_by(|a, c| a.1.total_cmp(&c.1))
-    };
+    let nearest = |at: Pos2| pts.iter().map(|(i, x, y)| (*i, screen(xf, to_doc(b, *x, *y)).distance(at))).min_by(|a, c| a.1.total_cmp(&c.1));
     let hovering = nearest(over).is_some_and(|(_, d)| d <= GRAB);
     ctx.set_cursor_icon(if hovering { egui::CursorIcon::Grab } else { egui::CursorIcon::Crosshair });
     let (start, down) = ctx.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down()));

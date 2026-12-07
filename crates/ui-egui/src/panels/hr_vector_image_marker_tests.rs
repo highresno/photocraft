@@ -37,7 +37,8 @@ fn a_shape_with_effects_is_marked_as_an_image_for_vector_export() {
     });
     h.run_steps(8);
     let rows = recorded(&h.ctx);
-    let marked = |id: photocraft_doc::LayerId| rows.iter().find(|r| r.layer == id.0).is_some_and(|r| r.indicators.iter().any(|(k, _)| *k == Indicator::VectorAsImage));
+    let marked =
+        |id: photocraft_doc::LayerId| rows.iter().find(|r| r.layer == id.0).is_some_and(|r| r.indicators.iter().any(|(k, _)| *k == Indicator::VectorAsImage));
     assert!(marked(blurred_id));
     assert!(!marked(plain_id));
 }

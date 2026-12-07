@@ -209,7 +209,16 @@ pub(crate) fn all_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 pub(crate) fn canvas_press(app: &mut PhotocraftApp, ctx: &egui::Context, response: &egui::Response, xf: &crate::canvas::ViewXform, rect: Rect, tool: Tool) {
     if matches!(
         tool,
-        Tool::Move | Tool::Artboard | Tool::Hand | Tool::Zoom | Tool::RotateView | Tool::Eyedropper | Tool::ColorSampler | Tool::SwatchPicker | Tool::StylePicker | Tool::Ruler
+        Tool::Move
+            | Tool::Artboard
+            | Tool::Hand
+            | Tool::Zoom
+            | Tool::RotateView
+            | Tool::Eyedropper
+            | Tool::ColorSampler
+            | Tool::SwatchPicker
+            | Tool::StylePicker
+            | Tool::Ruler
     ) {
         return;
     }

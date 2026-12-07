@@ -1485,7 +1485,9 @@ the same commit. Format:
   The document and exports are unchanged. Off for turned, flipped or pixel-aspect views, live
   previews, 32-bit HDR preview, and documents with effect layers or smart filters (those keep
   sizes in pixels, so they would look different scaled up). Capped at 6 MP per render, scale
-  2 to 16.
+  2 to 16. Since 2026-12-07 the overlay draws the pixel grid again on top when View › Show ›
+  Pixel Grid is on (it used to cover the canvas's grid, which then flashed in only during a
+  drag, when the overlay is down; with the grid off nothing is drawn).
 - Why: Magnus felt type and shapes looked rasterized, not vector. They already re-render from
   vector after every transform; only the zoomed-in display showed document pixels.
 - Files: `crates/engine/src/hr_sharp_view.rs` (new: builds and composites the scaled region),

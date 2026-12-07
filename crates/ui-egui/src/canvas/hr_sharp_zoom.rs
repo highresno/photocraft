@@ -66,13 +66,16 @@ pub(super) struct SharpInput<'a> {
     pub zoom: f32,
     /// Identifies the canvas view.
     pub key: u64,
+    /// View › Show › Pixel Grid is on. The overlay covers the canvas's own grid, so it draws
+    /// the grid again on top; otherwise the grid only showed while the overlay was down (a drag).
+    pub pixel_grid: bool,
 }
 
 /// Draws the sharp overlay for the view, starting or collecting its background render.
 /// `plain` is false when the canvas shows anything but the document as it is (a preview, a
 /// flipped or turned view, Pattern Preview…): then nothing is drawn.
 pub(super) fn paint(app: &mut PhotocraftApp, input: SharpInput<'_>, plain: bool) {
-    let SharpInput { ctx, painter, xf, idx, output, zoom, key } = input;
+    let SharpInput { ctx, painter, xf, idx, output, zoom, key, pixel_grid } = input;
     let active = plain && zoom.is_finite() && zoom > 1.01 && xf.rotation.abs() <= 0.05 && !xf.flip && (xf.aspect - 1.0).abs() < 1e-4;
     if !active || app.filter_preview.is_some() {
         VIEWS.with_borrow_mut(|v| {
@@ -163,6 +166,9 @@ pub(super) fn paint(app: &mut PhotocraftApp, input: SharpInput<'_>, plain: bool)
         let checker = app.session.prefs().transparency_and_gamut.square().map(|square| (super::checker(app, ctx), square));
         let area = [r.x0 as f32, r.y0 as f32, r.x1 as f32, r.y1 as f32];
         super::paint::paint_cpu_detail(painter, xf, doc.bounds(), false, checker, tex, area);
+        if pixel_grid && crate::pixel_grid::shows_at(zoom) {
+            crate::pixel_grid::paint(app, painter, xf, idx, output, visible);
+        }
     }
 }
 

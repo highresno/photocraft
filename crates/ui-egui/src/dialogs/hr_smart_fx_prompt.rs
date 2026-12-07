@@ -111,40 +111,47 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         None => area.anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO),
     };
     let shown = area.show(ctx, |ui| {
-        egui::Frame::popup(ui.style()).fill(t.card).stroke(egui::Stroke::new(1.0, t.card_border)).corner_radius(t.radius_lg).inner_margin(egui::Margin::same(14)).show(ui, |ui| {
-            ui.label(egui::RichText::new(tl!("Convert to Smart Object")).font(crate::theme::semibold(13.5)).color(t.text));
-            ui.add_space(2.0);
-            let q = if p.many { tl!("These layers have effects. Where should they go?") } else { tl!("This layer has effects. Where should they go?") };
-            ui.label(egui::RichText::new(q).size(11.5).color(t.text_dim));
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 10.0;
-                if choice(ui, "sparkles", tl!("Keep on Smart Object"), tl!("Effects apply on top of the Smart Object and stay editable."), true).clicked() {
-                    chosen = Some(true);
-                }
-                if choice(ui, "square-dashed", tl!("Move Inside"), tl!("Effects go into the Smart Object's contents with the layer."), false).clicked() {
-                    chosen = Some(false);
-                }
-            });
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
-                crate::widgets::checkbox(ui, &mut p.remember, tl!("Don't ask again"))
-                    .on_hover_text(tl!("Change it later in Preferences › General › Effects When Converting to Smart Object"));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if crate::widgets::secondary_button(ui, tl!("Cancel"), 72.0).clicked() {
-                        chosen = None;
-                        ctx.data_mut(|d| d.remove::<Pending>(pending_id()));
+        egui::Frame::popup(ui.style())
+            .fill(t.card)
+            .stroke(egui::Stroke::new(1.0, t.card_border))
+            .corner_radius(t.radius_lg)
+            .inner_margin(egui::Margin::same(14))
+            .show(ui, |ui| {
+                ui.label(egui::RichText::new(tl!("Convert to Smart Object")).font(crate::theme::semibold(13.5)).color(t.text));
+                ui.add_space(2.0);
+                let q = if p.many { tl!("These layers have effects. Where should they go?") } else { tl!("This layer has effects. Where should they go?") };
+                ui.label(egui::RichText::new(q).size(11.5).color(t.text_dim));
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    if choice(ui, "sparkles", tl!("Keep on Smart Object"), tl!("Effects apply on top of the Smart Object and stay editable."), true).clicked() {
+                        chosen = Some(true);
+                    }
+                    if choice(ui, "square-dashed", tl!("Move Inside"), tl!("Effects go into the Smart Object's contents with the layer."), false).clicked() {
+                        chosen = Some(false);
                     }
                 });
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    crate::widgets::checkbox(ui, &mut p.remember, tl!("Don't ask again"))
+                        .on_hover_text(tl!("Change it later in Preferences › General › Effects When Converting to Smart Object"));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if crate::widgets::secondary_button(ui, tl!("Cancel"), 72.0).clicked() {
+                            chosen = None;
+                            ctx.data_mut(|d| d.remove::<Pending>(pending_id()));
+                        }
+                    });
+                });
             });
-        });
     });
     // Still open: keep the checkbox state; Escape or a click elsewhere cancels.
     let open = ctx.data(|d| d.get_temp::<Pending>(pending_id()).is_some());
     if !open {
         return;
     }
-    let clicked_outside = ctx.input(|i| i.pointer.any_pressed()) && !shown.response.contains_pointer() && ctx.input(|i| i.pointer.press_origin().is_some_and(|o| !shown.response.rect.contains(o)));
+    let clicked_outside = ctx.input(|i| i.pointer.any_pressed())
+        && !shown.response.contains_pointer()
+        && ctx.input(|i| i.pointer.press_origin().is_some_and(|o| !shown.response.rect.contains(o)));
     let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
     if chosen.is_none() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)) {
         chosen = Some(true);

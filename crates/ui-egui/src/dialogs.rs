@@ -539,7 +539,10 @@ fn button_row(
                 fields.insert("choice".into(), json!("apply"));
             }
             hit
-        } else if crate::rasterize_prompt::is_filter(fields) && crate::rasterize_prompt::vector_first(fields) && crate::rasterize_prompt::offers_smart_object(fields) {
+        } else if crate::rasterize_prompt::is_filter(fields)
+            && crate::rasterize_prompt::vector_first(fields)
+            && crate::rasterize_prompt::offers_smart_object(fields)
+        {
             // fork: on a vector shape or Vector layer, Convert to Smart Object is the default
             // (UPSTREAM.md › Filters on vector layers).
             let convert = DialogButton::new(ButtonRole::Default, tl!("Convert to Smart Object"), 160.0);
@@ -701,7 +704,11 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         });
         let mut given = None;
         // fork: a one-effect editor is narrower (UPSTREAM.md › Live Effects).
-        let (full, floor) = if crate::layer_style::is_single(&fields) { (egui::vec2(470.0, 540.0), egui::vec2(360.0, 360.0)) } else { (egui::vec2(800.0, 550.0), egui::vec2(640.0, 360.0)) };
+        let (full, floor) = if crate::layer_style::is_single(&fields) {
+            (egui::vec2(470.0, 540.0), egui::vec2(360.0, 360.0))
+        } else {
+            (egui::vec2(800.0, 550.0), egui::vec2(640.0, 360.0))
+        };
         let fixed = (d.kind == DialogKind::LayerStyle).then(|| full.min((ctx.content_rect().size() - egui::vec2(40.0, 40.0)).max(floor)));
         let modal = show_modal(modal, ctx, id, resize, fixed, interactive, |ui| {
             sizing = ui.is_sizing_pass();
@@ -750,7 +757,8 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             // fork: the compact Color Picker has no title band (UPSTREAM.md › Compact color picker).
             if !color_picker {
                 let label = egui::Label::new(egui::RichText::new(&title).font(crate::theme::semibold(15.0))).selectable(false);
-                let t = if crate::color_picker_ui::owns(&fields) { ui.add_sized(egui::vec2(ui.available_width(), 22.0), label).rect } else { ui.add(label).rect };
+                let t =
+                    if crate::color_picker_ui::owns(&fields) { ui.add_sized(egui::vec2(ui.available_width(), 22.0), label).rect } else { ui.add(label).rect };
                 // The whole title band drags (#1921): the full width plus a little of the popup's
                 // padding around it and the gap above the hairline, but none of the controls below.
                 // The close box (#5496) sits at the band's right end and is left out of the drag area:
@@ -1404,6 +1412,7 @@ pub mod guide_layout_ui;
 pub mod history_options_ui;
 pub mod hr_bleed_guide; // fork: UPSTREAM.md › New Bleed Guide
 pub mod hr_palette; // fork: UPSTREAM.md › Command search with favorites
+pub mod hr_smart_fx_prompt; // fork: UPSTREAM.md › Effects on Convert to Smart Object
 pub mod hr_swatch_pick; // fork: UPSTREAM.md › Swatch Picker tool
 pub mod jpeg_options_ui;
 #[cfg(test)]
@@ -1423,7 +1432,6 @@ pub mod palette;
 pub(crate) mod pattern_fill_ui;
 pub mod preset_group_prompt;
 pub mod rasterize_prompt;
-pub mod hr_smart_fx_prompt; // fork: UPSTREAM.md › Effects on Convert to Smart Object
 pub mod replace_prompt;
 pub(super) mod rgb_histogram;
 pub mod screen_picker;

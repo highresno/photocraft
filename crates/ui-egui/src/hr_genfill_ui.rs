@@ -44,7 +44,11 @@ fn gb(bytes: u64) -> String {
 pub(crate) fn model_picker(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let mut options = vec![(LOCAL.to_string(), tl!("This PC").to_string(), tl!("FLUX 3 Image Klein on this computer: free and private").to_string())];
     for (id, name) in photocraft_ml::CLOUD_PROVIDERS {
-        let tip = if photocraft_ml::cloud_has_key(id) { tl!("Cloud model with your API key (paid per image by the provider)") } else { tl!("Cloud model: needs your API key") };
+        let tip = if photocraft_ml::cloud_has_key(id) {
+            tl!("Cloud model with your API key (paid per image by the provider)")
+        } else {
+            tl!("Cloud model: needs your API key")
+        };
         options.push(((*id).to_string(), (*name).to_string(), tip.to_string()));
     }
     let opts: Vec<(String, &str, &str)> = options.iter().map(|(a, b, c)| (a.clone(), b.as_str(), c.as_str())).collect();
@@ -130,7 +134,14 @@ pub(crate) fn reference_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let layers: Vec<(u64, String)> = app
         .session
         .active()
-        .map(|st| st.doc.walk().into_iter().filter(|(_, _, l)| (!is_generative(l) && l.surface().is_some()) || matches!(l.content, photocraft_doc::LayerContent::Smart(_))).map(|(_, _, l)| (l.id.0, l.name.clone())).collect())
+        .map(|st| {
+            st.doc
+                .walk()
+                .into_iter()
+                .filter(|(_, _, l)| (!is_generative(l) && l.surface().is_some()) || matches!(l.content, photocraft_doc::LayerContent::Smart(_)))
+                .map(|(_, _, l)| (l.id.0, l.name.clone()))
+                .collect()
+        })
         .unwrap_or_default();
     egui::Popup::menu(&r).show(|ui| {
         ui.set_min_width(200.0);
@@ -223,7 +234,8 @@ pub fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, selection: bool) -> bool 
             let r = app.run(FILL, params(app, Some(*id)));
             report(app, r);
         }
-        if crate::widgets::secondary_button(ui, tl!("Expand…"), 0.0).on_hover_text(tl!("Generative Expand: grow the canvas and paint the new area")).clicked() {
+        if crate::widgets::secondary_button(ui, tl!("Expand…"), 0.0).on_hover_text(tl!("Generative Expand: grow the canvas and paint the new area")).clicked()
+        {
             crate::dialogs::open_command_dialog(app, EXPAND, "Generative Expand…");
         }
         return true;

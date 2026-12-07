@@ -1114,7 +1114,8 @@ fn marquee(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2], add: bool) {
     // Vector (UPSTREAM.md › Move tool like Vector's Selection tool).
     if all.len() > 1 || (add && !app.ui.direct_selection.hr_more.is_empty() && !all.is_empty()) {
         let ds = &mut app.ui.direct_selection;
-        let mut sel: Vec<(PathRef, Vec<[usize; 2]>)> = if add { ds.target.map(|t| (t, ds.anchors.clone())).into_iter().chain(ds.hr_more.clone()).collect() } else { Vec::new() };
+        let mut sel: Vec<(PathRef, Vec<[usize; 2]>)> =
+            if add { ds.target.map(|t| (t, ds.anchors.clone())).into_iter().chain(ds.hr_more.clone()).collect() } else { Vec::new() };
         for (r, anchors) in all {
             match sel.iter_mut().find(|(have, _)| *have == r) {
                 Some((_, have)) => {
@@ -1163,7 +1164,11 @@ fn marquee(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2], add: bool) {
                 ds.target = None;
             }
             ds.owner = owner;
-            let shape_active = app.session.active().and_then(|st| st.active_layer.and_then(|id| st.doc.layer(id))).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Shape(_)));
+            let shape_active = app
+                .session
+                .active()
+                .and_then(|st| st.active_layer.and_then(|id| st.doc.layer(id)))
+                .is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Shape(_)));
             // A click on an image layer selects it; elsewhere it deselects a shape.
             let image = app.session.active().and_then(|st| {
                 let tol = 4.0 / f64::from(app.point_zoom().max(0.01));
@@ -1253,7 +1258,11 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn F
         // fork: a shape with Live Corners shows its rounded outline round the sharp anchors
         // (UPSTREAM.md › Live corners on paths).
         let outline = match r {
-            PathRef::Layer(id) => app.session.active().and_then(|st| st.doc.layer(photocraft_doc::LayerId(id))).and_then(|l| photocraft_engine::hr_live_corners::rounded_like(l, &path)),
+            PathRef::Layer(id) => app
+                .session
+                .active()
+                .and_then(|st| st.doc.layer(photocraft_doc::LayerId(id)))
+                .and_then(|l| photocraft_engine::hr_live_corners::rounded_like(l, &path)),
             _ => None,
         };
         crate::vector_ui::draw_outline(painter, outline.as_ref().unwrap_or(&path), to_scr, accent);

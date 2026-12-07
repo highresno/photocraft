@@ -35,15 +35,32 @@ const MAX_SIDE: u16 = if cfg!(any(target_os = "windows", target_os = "macos")) {
 /// outline: closed rings of logical-point offsets from the hotspot.
 #[derive(Clone, Debug, PartialEq)]
 enum Shape {
-    Circle { radius: f32, centre: bool },
+    Circle {
+        radius: f32,
+        centre: bool,
+    },
     /// fork: the Brush's circle filled with the colour it paints, straight RGBA (UPSTREAM.md ›
     /// Brush cursor filled with the colour).
-    FilledCircle { radius: f32, centre: bool, fill: [u8; 4] },
-    Crosshair { length: f32, gap: f32 },
-    Hand { closed: bool },
-    Zoom { out: bool },
+    FilledCircle {
+        radius: f32,
+        centre: bool,
+        fill: [u8; 4],
+    },
+    Crosshair {
+        length: f32,
+        gap: f32,
+    },
+    Hand {
+        closed: bool,
+    },
+    Zoom {
+        out: bool,
+    },
     Pipette,
-    Outline { rings: Arc<[Vec<Vec2>]>, centre: bool },
+    Outline {
+        rings: Arc<[Vec<Vec2>]>,
+        centre: bool,
+    },
 }
 
 /// The visible canvas crosshair used by the Gradient tool and other standard crosshair tools.

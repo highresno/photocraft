@@ -1390,10 +1390,8 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             to_screen(d, area, [f64::from(d.canvas.x1), f64::from(d.canvas.y1)]),
         );
         // fork: only the artboard shows.
-        let board = ERect::from_min_max(
-            to_screen(d, area, [f64::from(shown.x0), f64::from(shown.y0)]),
-            to_screen(d, area, [f64::from(shown.x1), f64::from(shown.y1)]),
-        );
+        let board =
+            ERect::from_min_max(to_screen(d, area, [f64::from(shown.x0), f64::from(shown.y0)]), to_screen(d, area, [f64::from(shown.x1), f64::from(shown.y1)]));
         let clip = painter.with_clip_rect(area.intersect(board));
         widgets::checker(&clip, img.intersect(area), 8.0);
         let uv = ERect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));

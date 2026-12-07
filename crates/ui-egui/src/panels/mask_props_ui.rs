@@ -119,7 +119,17 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Laye
 /// Density (%) and Feather (px) sliders writing one undoable edit per drag: the value lives on the
 /// mask, not in its pixels. `command` is the mask's edit command and `prefix` keys its coalescing.
 #[allow(clippy::too_many_arguments)]
-fn sliders(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64, document: u64, command: &str, prefix: &str, density: f32, feather: f32, expand: Option<f32>) {
+fn sliders(
+    app: &mut PhotocraftApp,
+    ui: &mut egui::Ui,
+    layer: u64,
+    document: u64,
+    command: &str,
+    prefix: &str,
+    density: f32,
+    feather: f32,
+    expand: Option<f32>,
+) {
     sliders_with(app, ui, layer, document, command, prefix, density, feather, expand, &serde_json::Value::Null);
 }
 

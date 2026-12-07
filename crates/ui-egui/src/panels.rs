@@ -33,10 +33,12 @@ mod dock;
 pub mod histogram_panel;
 mod history;
 pub mod history_menu_ui;
+pub(crate) mod hr_anim; // fork: UPSTREAM.md › Animation mode
+pub(crate) mod hr_anim_ease; // fork: UPSTREAM.md › Animation mode
 pub(crate) mod hr_artboards; // fork: UPSTREAM.md › Artboards panel
 pub(crate) mod hr_focus_mode; // fork: UPSTREAM.md › Focus mode
-pub(crate) mod hr_fx_props; // fork: UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_handles; // fork: UPSTREAM.md › Live Effects
+pub(crate) mod hr_fx_props; // fork: UPSTREAM.md › Live Effects
 pub(crate) mod hr_layers_finder; // fork: UPSTREAM.md › Finder Layers panel
 pub(crate) mod hr_layout_switcher; // fork: UPSTREAM.md › Title bar: layout menu and update button
 pub(crate) mod hr_stroke_panel; // fork: UPSTREAM.md › Stroke panel
@@ -44,8 +46,6 @@ pub(crate) mod hr_trace_panel; // fork: UPSTREAM.md › Image Trace panel
 pub(crate) mod hr_vector_fx_ui; // fork: UPSTREAM.md › Live Symmetry and Offset Path
 pub(crate) mod hr_vector_panels; // fork: UPSTREAM.md › Merge Shapes panel
 pub(crate) mod hr_vector_toolbar; // fork: UPSTREAM.md › Pixel / Vector toolbar switch
-pub(crate) mod hr_anim; // fork: UPSTREAM.md › Animation mode
-pub(crate) mod hr_anim_ease; // fork: UPSTREAM.md › Animation mode
 pub(crate) mod info;
 mod layer_drag;
 pub mod layer_filter_ui;

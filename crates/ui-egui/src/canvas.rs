@@ -382,7 +382,8 @@ fn paint_canvas(
 
     let point_zoom = view.zoom / ppp;
     // fork: no canvas shadow in an artboard document (UPSTREAM.md › Illustrator-style artboards).
-    let drop_shadow = border == photocraft_engine::prefs::CanvasBorder::DropShadow && !(photocraft_engine::artboard_cmds::hr_model::enabled() && doc.has_artboards());
+    let drop_shadow =
+        border == photocraft_engine::prefs::CanvasBorder::DropShadow && !(photocraft_engine::artboard_cmds::hr_model::enabled() && doc.has_artboards());
     // Drop shadow, checkerboard, document image.
     let img_rect = xf.doc_rect(doc.bounds());
     // The canvas edge the Line border outlines: a size-changing preview's own (CPU canvas).
@@ -540,7 +541,7 @@ fn paint_canvas(
     }
     // fork: type and shapes re-rendered at the zoom's scale (UPSTREAM.md › Sharp type and shapes).
     let sharp_key = egui::Id::unique(("hr-sharp", ctx.viewport_id(), idx, primary)).value();
-    let sharp = hr_sharp_zoom::SharpInput { ctx, painter, xf: &xf, idx, output, zoom: view.zoom, key: sharp_key };
+    let sharp = hr_sharp_zoom::SharpInput { ctx, painter, xf: &xf, idx, output, zoom: view.zoom, key: sharp_key, pixel_grid };
     hr_sharp_zoom::paint(app, sharp, sharp_plain);
     // Channels panel: alpha / Quick Mask overlays and single-channel views (channel_view.rs).
     if let Some(tex) = crate::channel_view::ensure(app, ctx, idx, output) {
@@ -2524,11 +2525,8 @@ pub fn canvas_view(app: &mut PhotocraftApp, ui: &mut egui::Ui, idx: usize, rect:
     // owns the pointer, so the tool behind it cannot steal the resize drag (#2302). The held Hand
     // (Space) and a middle-button drag still pan, and a secondary window's Hand never stops, as the
     // box is only drawn and driven on the primary canvas.
-    let transform_owns_pointer = primary
-        && app.ui.transform.is_some()
-        && temporary.is_none()
-        && !middle
-        && !crate::transform_tool::hr_move_live::hand_press_off_box(app, &ctx, &xf); // fork: UPSTREAM.md › Illustrator-style artboards
+    let transform_owns_pointer =
+        primary && app.ui.transform.is_some() && temporary.is_none() && !middle && !crate::transform_tool::hr_move_live::hand_press_off_box(app, &ctx, &xf); // fork: UPSTREAM.md › Illustrator-style artboards
     let hand_pan = tool == Tool::Hand && !transform_owns_pointer;
     // A press outside an open canvas tool menu dismisses it (`canvas_tool_menu::show`, after this
     // input pass) and the whole gesture is consumed until its release, as in Photoshop: no tool
