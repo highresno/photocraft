@@ -167,10 +167,13 @@ fn put_focus(h: &mut Harness<'_, PhotocraftApp>, place: Place) {
         Place::OpacityField => {
             // The Layers panel's Opacity field: the DragValue in the right dock reading 100.
             let layers = crate::panel_docking::probe::group_rect(h.state(), &h.ctx, "layers").expect("Layers drawn");
+            // fork: Properties can share the Layers dock group and has its own Opacity; the
+            // Layers header's Opacity is the one with Fill beside it on the same line.
+            let fills: Vec<egui::Rect> = h.query_all_by_role_and_label(Role::SpinButton, "Fill").map(|n| n.rect()).collect();
             let at = h
-                .query_all_by_role(Role::SpinButton)
+                .query_all_by_role_and_label(Role::SpinButton, "Opacity")
                 .map(|n| n.rect())
-                .filter(|r| layers.contains(r.center()))
+                .filter(|r| layers.contains(r.center()) && fills.iter().any(|f| (f.center().y - r.center().y).abs() < 1.0))
                 .min_by(|a, b| a.center().y.total_cmp(&b.center().y))
                 .expect("Layers opacity field")
                 .center();

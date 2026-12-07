@@ -255,7 +255,7 @@ mod tests {
         let quads = pasteboard_quads(&xf, &doc);
         let area: f32 = quads.iter().map(quad_area).sum();
         // 100×50 canvas − 40×50 − 40×30 boards.
-        assert!((area - (5000.0 - 2000.0 - 1200.0)).abs() < 0.5, "{quads:?}");
+        assert!((area - (5000.0 + EDGE - 2000.0 - 1200.0)).abs() < 0.5, "{quads:?}");
         assert!(quads.iter().all(|q| !Rect::from_points(q).intersects(Rect::from_min_max(Pos2::new(0.5, 0.5), Pos2::new(39.5, 49.5)))));
     }
 
@@ -279,7 +279,7 @@ mod tests {
         let quads = pasteboard_quads(&xf, &doc);
         let area: f32 = quads.iter().map(quad_area).sum();
         // 100×50 canvas − the 40×50 board − the 20×20 loose pixels.
-        assert!((area - (5000.0 - 2000.0 - 400.0)).abs() < 0.5, "{quads:?}");
+        assert!((area - (5000.0 + EDGE - 2000.0 - 400.0)).abs() < 0.5, "{quads:?}");
         assert!(quads.iter().all(|q| !Rect::from_points(q).intersects(Rect::from_min_max(Pos2::new(60.5, 10.5), Pos2::new(79.5, 29.5)))));
     }
 
@@ -303,8 +303,12 @@ mod tests {
             aspect: 1.0,
         };
         let area: f32 = pasteboard_quads(&xf, &doc).iter().map(quad_area).sum();
-        assert!((area - (5000.0 - 2000.0)).abs() < 0.5);
+        assert!((area - (5000.0 + EDGE - 2000.0)).abs() < 0.5);
     }
+
+    /// fork: at zoom 1 the pasteboard reaches 4 px past each canvas edge (no seam), so a
+    /// 100×50 canvas gains this much pasteboard around it.
+    const EDGE: f32 = 108.0 * 58.0 - 5000.0;
 
     fn quad_area(q: &[Pos2; 4]) -> f32 {
         (0..4).map(|i| q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y).sum::<f32>().abs() / 2.0
@@ -338,7 +342,7 @@ mod tests {
         let quads = pasteboard_quads(&xf, &doc);
         let area: f32 = quads.iter().map(quad_area).sum();
         // Rotation keeps areas: 100×50 canvas − the 20×50 board − the 20×20 loose pixels.
-        assert!((area - (5000.0 - 1000.0 - 400.0)).abs() < 0.5, "{quads:?}");
+        assert!((area - (5000.0 + EDGE - 1000.0 - 400.0)).abs() < 0.5, "{quads:?}");
         for (x, y) in [(60.0, 25.0), (51.0, 16.0), (69.0, 34.0), (10.0, 25.0)] {
             let p = xf.to_screen(x, y);
             assert!(quads.iter().all(|q| !inside(q, p)), "({x}, {y}) is covered");

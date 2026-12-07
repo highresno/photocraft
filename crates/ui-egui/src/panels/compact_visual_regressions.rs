@@ -19,7 +19,7 @@ fn toolbar_harness_sized(kind: theme::ThemeKind, scale: f32, height: f32) -> egu
                 egui_extras::install_image_loaders(ui.ctx());
                 theme::install_fonts(ui.ctx());
                 theme::apply(ui.ctx(), kind);
-                app.session.prefs.edit(|prefs| prefs.shortcuts.insert("window.togglePanels".into(), String::new()));
+                app.session.prefs.edit(|prefs| prefs.shortcuts.insert("window.hrFocusMode".into(), String::new()));
                 ready = true;
                 return;
             }
@@ -248,7 +248,7 @@ fn tab_focus_reveals_the_final_narrow_tool_option() {
                         theme::install_fonts(ui.ctx());
                         theme::apply(ui.ctx(), kind);
                         app.ui.tool = if Tokens::get(ui.ctx()).pro { Tool::Pencil } else { Tool::Brush };
-                        app.session.prefs.edit(|prefs| prefs.shortcuts.insert("window.togglePanels".into(), String::new()));
+                        app.session.prefs.edit(|prefs| prefs.shortcuts.insert("window.hrFocusMode".into(), String::new()));
                         ready = true;
                         return;
                     }

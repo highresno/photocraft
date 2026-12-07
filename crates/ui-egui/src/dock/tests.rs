@@ -616,7 +616,7 @@ fn tab_hides_all_panels_and_shift_tab_only_the_dock() {
     assert!(app.ui.panels.toolbar && app.ui.panels.options_bar && app.ui.panels.dock);
     // The keys are Photoshop's.
     let bound = |key: &str| crate::shortcut_dispatch::bindings(&app).into_iter().find(|(_, sc)| Some(*sc) == crate::shortcuts::parse(key)).map(|(id, _)| id);
-    assert_eq!(bound("Tab").as_deref(), Some("window.togglePanels"));
+    assert_eq!(bound("Tab").as_deref(), Some("window.hrFocusMode")); // fork: Tab is Focus Mode (UPSTREAM.md › Focus mode)
     assert_eq!(bound("Shift+Tab").as_deref(), Some("window.toggle.dock"));
     // An older saved UI state without the field shows the dock.
     let mut v = serde_json::to_value(crate::state::Panels::default()).unwrap();

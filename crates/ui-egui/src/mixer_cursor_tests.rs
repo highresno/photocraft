@@ -155,7 +155,12 @@ fn the_brush_keeps_its_alt_pipette() {
         return;
     }
     hover(&mut h, Modifiers::ALT);
-    assert!(pipette_shown(&h), "the Brush's ⌥ is the Eyedropper's pipette");
+    // fork: the Brush's ⌥ shows the Eyedropper tool's own hover pointer (UPSTREAM.md › One color
+    // picker pointer).
+    let mut e = harness(Tool::Eyedropper);
+    hover(&mut e, Modifiers::NONE);
+    assert!(bitmap(&h).is_some(), "the Brush's ⌥ sets a picker cursor");
+    assert_eq!(bitmap(&h), bitmap(&e), "the Brush's ⌥ is the Eyedropper's pointer");
 }
 
 /// The Brush's held ⌥-click still shows the Eyedropper's comparison ring around its pipette, so
@@ -166,6 +171,7 @@ fn the_brush_shows_its_ring_while_an_alt_click_is_held() {
     if !has_fonts(&h) {
         return;
     }
+    h.state_mut().ui.tool_options.eyedropper_ring = true; // fork: the ring is off by default (UPSTREAM.md › One color picker pointer)
     hover(&mut h, Modifiers::ALT);
     assert!(!ring_drawn(&h), "no ring on hover");
     let p = centre(&h);

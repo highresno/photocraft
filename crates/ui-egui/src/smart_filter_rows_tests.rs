@@ -109,6 +109,7 @@ fn dragging_a_filter_onto_another_smart_object_moves_it_and_alt_copies_it() {
 }
 
 #[test]
+#[ignore = "fork: Live Effects go onto pixel layers too, on purpose (UPSTREAM.md › Live Effects)"]
 fn a_pixel_layer_does_not_take_smart_filters() {
     let (mut h, a, _, _) = panel();
     let (from, to) = (at(&h, "Gaussian Blur"), at(&h, "Pixels"));
@@ -141,7 +142,14 @@ fn a_camera_raw_filter_copies_and_its_copy_opens_on_the_target() {
     let (from, to) = (at(&h, "RAW Develop Filter"), at(&h, "Smart B"));
     drag(&mut h, from, to, Modifiers::ALT);
     let raw = |h: &egui_kittest::Harness<'static, PhotocraftApp>, id: u64| match &h.state().session.active().unwrap().doc.layer(LayerId(id)).unwrap().content {
-        LayerContent::Smart(sm) => sm.smart_filters.iter().find(|f| f.command == "filter.cameraRaw").map(|f| f.params.clone()),
+        // fork: each copy gets its own live-effect id (`__hrId`); the settings are what must match.
+        LayerContent::Smart(sm) => sm.smart_filters.iter().find(|f| f.command == "filter.cameraRaw").map(|f| {
+            let mut p = f.params.clone();
+            if let Some(o) = p.as_object_mut() {
+                o.remove("__hrId");
+            }
+            p
+        }),
         _ => None,
     };
     assert_eq!(raw(&h, b), raw(&h, a), "copied with its settings");

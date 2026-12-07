@@ -178,10 +178,10 @@ mod tests {
     #[test]
     fn tool_options_round_trip_through_serde_with_defaults() {
         let o = crate::state::ToolOptions::default();
-        assert_eq!((o.eyedropper_size, o.eyedropper_sample.as_str(), o.eyedropper_ring), (1, "all", true));
+        assert_eq!((o.eyedropper_size, o.eyedropper_sample.as_str(), o.eyedropper_ring), (1, "all", false)); // fork: box off by default (UPSTREAM.md › One color picker pointer)
         // Older saved state without the fields loads with Photoshop's defaults.
         let old: crate::state::ToolOptions = serde_json::from_value(json!({"tolerance": 12.0})).unwrap();
-        assert_eq!((old.eyedropper_size, old.eyedropper_sample.as_str(), old.eyedropper_ring), (1, "all", true));
+        assert_eq!((old.eyedropper_size, old.eyedropper_sample.as_str(), old.eyedropper_ring), (1, "all", false));
         let mut o = o;
         o.eyedropper_size = 31;
         o.eyedropper_sample = "currentAndBelow".into();

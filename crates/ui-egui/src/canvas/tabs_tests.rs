@@ -150,7 +150,7 @@ fn ctrl_tab_cycles_through_the_document_tabs() {
     h.key_press(egui::Key::Tab);
     h.run_steps(2);
     assert_eq!(active(&h), Some(2), "plain Tab doesn't switch documents");
-    assert!(!h.state().ui.panels.dock, "plain Tab hides the panels");
+    assert!(h.state().ui.panels.hr_focus, "plain Tab enters Focus Mode"); // fork: UPSTREAM.md › Focus mode
 }
 
 #[test]
