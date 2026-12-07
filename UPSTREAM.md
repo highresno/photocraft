@@ -63,6 +63,25 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### One Imagine window (since 2026-12-07)
+- What: files opened from Explorer (double-click, Open with, drag onto the shortcut) while
+  Imagine runs open as new tabs in the running window, which comes to the front, on both
+  channels. Upstream's single-instance (`single_instance.rs`) does the hand-over; we only change
+  where its lock lives: under the update home (`%LOCALAPPDATA%\PhotoCraftHR\instance`) for every
+  build the launcher starts, instead of the settings folder. The launcher's `--new-instance` after
+  an update is ignored there (the old app has closed by then; a launch that meets a closing one
+  waits and becomes the primary), so the build an update starts also receives files. A file
+  opened straight on `app\current\photocraft.exe` is handed to `photocraft-hr.exe` first, so it
+  gets the channel's settings and the same lock.
+- Why: Magnus wants one Imagine open at all times. Before, Experimental (`PHOTOCRAFT_CONFIG_DIR`
+  set) skipped single-instance, every update restart used `--new-instance`, and a direct
+  `photocraft.exe` launch used Stable's folder, so each opened file got its own window.
+- Files: `apps/photocraft/src/hr_instance.rs` (new), `apps/photocraft/src/main.rs` (`// fork:`
+  lines at `mod hr_instance`, before `launch_args::parse`, and in `claim_single_instance`).
+- On sync: if upstream changes `claim_single_instance` or `LaunchContext`, keep the lock folder
+  from `hr_instance::lock_dir()` and the two overrides. Drop ours if upstream gains a configurable
+  lock folder.
+
 ### Free Transform opens fast on large layers (since 2026-12-07)
 - What: the Free Transform preview reads the layer about one tile row (256 pixel rows) at a time
   instead of one pixel row at a time, so each tile is read once instead of up to 256 times. The
