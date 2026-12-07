@@ -6,7 +6,8 @@
 //! editable in its own Effects list) or move them inside its contents with the layer. "Don't ask
 //! again" remembers the answer in Preferences › General › Effects When Converting to Smart
 //! Object, where "Ask Every Time" brings the question back. Opened from the Layers panel's
-//! right-click menu it appears at the pointer, otherwise in the middle of the window.
+//! right-click menu it hangs under the pointer, otherwise in the middle of the window. It is drawn
+//! like the save prompt (`hr_menu_prompt`): Enter or K keeps, M moves inside, Esc cancels.
 //! Automation and explicit `{"effects":"inside"|"outside"}` params never ask.
 
 use photocraft_engine::prefs::SmartObjectEffects;
@@ -23,6 +24,8 @@ struct Pending {
     at: Option<egui::Pos2>,
     remember: bool,
     many: bool,
+    /// fork: the default answer already took the keyboard focus.
+    focused: bool,
 }
 
 fn pending_id() -> egui::Id {
@@ -64,86 +67,104 @@ pub fn intercept(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, params:
         SmartObjectEffects::Inside => Some(app.run(ID, with("inside"))),
         SmartObjectEffects::Ask => {
             let many = app.session.active().is_some_and(|s| s.selected_layers().len() > 1) && base.get("layer").is_none();
-            ctx.data_mut(|d| d.insert_temp(pending_id(), Pending { params: base, at, remember: false, many }));
+            ctx.data_mut(|d| d.insert_temp(pending_id(), Pending { params: base, at, remember: false, many, focused: false }));
             Some(Ok(json!({"dialog": "smartObjectEffects"})))
         }
     }
 }
 
-/// One of the two choice buttons: icon, title and a line on what it does.
-fn choice(ui: &mut egui::Ui, icon: &str, title: &str, detail: &str, default: bool) -> egui::Response {
-    let t = crate::theme::Tokens::get(ui.ctx());
-    let size = egui::vec2(150.0, 104.0);
-    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{title}. {detail}")));
-    let hovered = response.hovered() || response.has_focus();
-    let (fill, border) = match (hovered, default) {
-        (true, _) => (t.hover, t.accent),
-        (false, true) => (t.field, t.accent_border),
-        (false, false) => (t.field, t.field_border),
-    };
-    let painter = ui.painter_at(rect.expand(2.0));
-    painter.rect(rect, t.radius_lg, fill, egui::Stroke::new(if hovered { 1.5 } else { 1.0 }, border), egui::StrokeKind::Inside);
-    let icon_rect = egui::Rect::from_center_size(egui::pos2(rect.center().x, rect.top() + 24.0), egui::Vec2::splat(22.0));
-    crate::icons::paint(ui, icon_rect, icon, 22.0, t.icon);
-    painter.text(egui::pos2(rect.center().x, rect.top() + 50.0), egui::Align2::CENTER_CENTER, title, crate::theme::semibold(12.5), t.text);
-    let galley = painter.layout(detail.to_string(), egui::FontId::proportional(11.0), t.text_dim, size.x - 18.0);
-    let pos = egui::pos2(rect.center().x - galley.size().x / 2.0, rect.top() + 62.0);
-    painter.galley(pos, galley, t.text_dim);
-    if hovered {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-    }
-    response
-}
+/// fork: the prompt's width; it shares the save prompt's menu look (UPSTREAM.md › Save prompt as a menu).
+const WIDTH: f32 = 300.0;
 
 /// Draw the prompt while a conversion waits for it.
 pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    use crate::dialogs::hr_menu_prompt::{self as menu, Hint, Look};
     let Some(mut p) = ctx.data(|d| d.get_temp::<Pending>(pending_id())) else { return };
     if app.session.active().is_none() {
         ctx.data_mut(|d| d.remove::<Pending>(pending_id()));
         return;
     }
     let t = crate::theme::Tokens::get(ctx);
-    let mut chosen: Option<bool> = None; // Some(true) = keep outside
+    // Some(true) = keep outside. K keeps them on the Smart Object, M moves them inside.
+    let mut chosen: Option<bool> = ctx.input_mut(|i| {
+        if i.consume_key(egui::Modifiers::NONE, egui::Key::K) {
+            Some(true)
+        } else if i.consume_key(egui::Modifiers::NONE, egui::Key::M) {
+            Some(false)
+        } else {
+            None
+        }
+    });
     let mut area = egui::Area::new(egui::Id::unique("hr-smart-fx-prompt-area")).order(egui::Order::Foreground).constrain(true);
     area = match p.at {
-        Some(at) => area.fixed_pos(at + egui::vec2(4.0, 4.0)),
+        Some(at) => area.fixed_pos(menu::hang_pos(ctx, at, WIDTH)),
         None => area.anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO),
     };
+    let focus = !p.focused;
+    p.focused = true;
     let shown = area.show(ctx, |ui| {
-        egui::Frame::popup(ui.style())
-            .fill(t.card)
-            .stroke(egui::Stroke::new(1.0, t.card_border))
-            .corner_radius(t.radius_lg)
-            .inner_margin(egui::Margin::same(14))
+        menu::frame(&t)
             .show(ui, |ui| {
-                ui.label(egui::RichText::new(tl!("Convert to Smart Object")).font(crate::theme::semibold(13.5)).color(t.text));
-                ui.add_space(2.0);
+                let w = WIDTH - 2.0 * menu::PAD;
+                ui.set_width(w);
+                ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
                 let q = if p.many { tl!("These layers have effects. Where should they go?") } else { tl!("This layer has effects. Where should they go?") };
-                ui.label(egui::RichText::new(q).size(11.5).color(t.text_dim));
-                ui.add_space(10.0);
+                menu::header(ui, w, None, Some("layers"), tl!("Convert to Smart Object"), q, &t);
+                let ids: Vec<egui::Id> = (0..3).map(|i| egui::Id::unique(("hr-smart-fx-row", i))).collect();
+                let quiet = ui.memory(|m| m.focused()).is_some_and(|f| ids[1..].contains(&f));
+                let keep = menu::row(
+                    ui,
+                    ids[0],
+                    w,
+                    "sparkles",
+                    tl!("Keep on Smart Object"),
+                    Some(tl!("Effects stay on top, still editable")),
+                    Hint::Enter,
+                    Look::Primary { danger: false },
+                    quiet,
+                    &t,
+                );
+                if focus {
+                    keep.request_focus();
+                }
+                if keep.clicked() {
+                    chosen = Some(true);
+                }
+                if menu::row(
+                    ui,
+                    ids[1],
+                    w,
+                    "square-dashed",
+                    tl!("Move Inside"),
+                    Some(tl!("Effects go into its contents with the layer")),
+                    Hint::Text("M"),
+                    Look::Plain,
+                    quiet,
+                    &t,
+                )
+                .clicked()
+                {
+                    chosen = Some(false);
+                }
+                menu::divider(ui, w, &t);
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 10.0;
-                    if choice(ui, "sparkles", tl!("Keep on Smart Object"), tl!("Effects apply on top of the Smart Object and stay editable."), true).clicked() {
-                        chosen = Some(true);
-                    }
-                    if choice(ui, "square-dashed", tl!("Move Inside"), tl!("Effects go into the Smart Object's contents with the layer."), false).clicked() {
-                        chosen = Some(false);
-                    }
-                });
-                ui.add_space(10.0);
-                ui.horizontal(|ui| {
+                    ui.set_min_height(28.0);
+                    ui.add_space(10.0);
+                    ui.spacing_mut().item_spacing.x = 6.0;
                     crate::widgets::checkbox(ui, &mut p.remember, tl!("Don't ask again"))
                         .on_hover_text(tl!("Change it later in Preferences › General › Effects When Converting to Smart Object"));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if crate::widgets::secondary_button(ui, tl!("Cancel"), 72.0).clicked() {
-                            chosen = None;
-                            ctx.data_mut(|d| d.remove::<Pending>(pending_id()));
-                        }
-                    });
                 });
-            });
+                if menu::row(ui, ids[2], w, "x", tl!("Cancel"), None, Hint::Text("Esc"), Look::Plain, quiet, &t).clicked() {
+                    chosen = None;
+                    ctx.data_mut(|d| d.remove::<Pending>(pending_id()));
+                }
+                ui.min_rect()
+            })
+            .inner
     });
+    if let Some(at) = p.at {
+        menu::paint_notch(ctx, shown.response.layer_id, shown.inner, at.x, &t);
+    }
     // Still open: keep the checkbox state; Escape or a click elsewhere cancels.
     let open = ctx.data(|d| d.get_temp::<Pending>(pending_id()).is_some());
     if !open {

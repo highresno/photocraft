@@ -198,6 +198,9 @@ the same commit. Format:
   Smart Object's own Effects list and apply outside) or "Move Inside" (as before: the layer keeps
   them inside the contents). One undo step. The prompt opens at the pointer from the Layers
   panel's right-click menu, else in the middle; Enter = Keep, Esc/click outside = cancel.
+  Since 2026-12-07 it is drawn like the save prompt (see Save prompt as a menu): header, rows
+  Keep on Smart Object (lit, Enter or K) / Move Inside (M) with a short line each, Don't ask
+  again, Cancel (Esc); hangs under the pointer with a notch.
   "Don't ask again" saves the answer to Preferences › General › Effects When Converting to Smart
   Object (`general.smartObjectEffects`: askEachTime / keepOnSmartObject / moveInside). Layers
   without effects, automation and explicit params never ask. Engine param
@@ -2893,7 +2896,8 @@ the same commit. Format:
   control clients as `dontSaveAll`).
 - Why: Magnus found the old box ugly and picked version "A · Menu" (with the notch) from the
   prototype https://claude.ai/artifact/UrhREPUADrrjwghRFvKNyp.
-- Files: `dialogs/discard_ui/hr_popover.rs` (drawing and keys), `dialogs/discard_ui.rs` (`show`
+- Files: `dialogs/hr_menu_prompt.rs` (the shared menu-prompt look: frame, header, rows, key
+  chips, notch; also used by Convert to Smart Object's prompt), `dialogs/discard_ui/hr_popover.rs` (rows and keys), `dialogs/discard_ui.rs` (`show`
   calls it; `Prompt::total` replaces `apply_all`; the old `button_labels` mnemonics are gone),
   `dialogs/discard_ui/tests.rs` (row tests replace the Yes/No/mnemonic ones), `panels/titlebar.rs`
   (the window × sets `discard_at`), `icon_data.rs` + `assets/icons/save.svg`, `save-all.svg`

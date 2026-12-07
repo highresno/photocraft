@@ -1411,6 +1411,7 @@ pub(crate) mod guide_edit;
 pub mod guide_layout_ui;
 pub mod history_options_ui;
 pub mod hr_bleed_guide; // fork: UPSTREAM.md › New Bleed Guide
+pub(crate) mod hr_menu_prompt; // fork: UPSTREAM.md › Save prompt as a menu
 pub mod hr_palette; // fork: UPSTREAM.md › Command search with favorites
 pub mod hr_smart_fx_prompt; // fork: UPSTREAM.md › Effects on Convert to Smart Object
 pub mod hr_swatch_pick; // fork: UPSTREAM.md › Swatch Picker tool
