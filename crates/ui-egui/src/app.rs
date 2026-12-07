@@ -315,6 +315,12 @@ impl eframe::App for PhotocraftApp {
             self.ui.status = error;
             self.ui.status_error = true;
         }
+        // fork: a change refused because a layer is locked says so in the status bar (UPSTREAM.md ›
+        // Locked layers stay locked), also when a tool ran the command without reporting it.
+        if let Some(why) = photocraft_engine::hr_lock_guard::take_refusal() {
+            self.ui.status = why;
+            self.ui.status_error = true;
+        }
         self.ui_frame(ui, frame);
         self.finish_type_reset_pass(ui.ctx());
     }

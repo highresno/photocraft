@@ -1833,6 +1833,12 @@ impl Session {
         if r.is_ok() {
             let _ = crate::filters_ext::resolve_shape_path(self, id, &mut params);
         }
+        // fork: a fully locked layer that changed takes the step back (UPSTREAM.md › Locked layers stay locked).
+        let refused = if r.is_ok() && pending.is_none() { self.hr_lock_violation(id, before.as_ref()) } else { None };
+        let r = match refused {
+            Some(why) => Err(EngineError::Other(why)),
+            None => r,
+        };
         let out = match (r, pending) {
             (Err(e), Some(job)) => {
                 job.ctx.cancel();
@@ -1880,6 +1886,23 @@ impl Session {
             photocraft_raster::scratch::release();
         }
         out
+    }
+
+    /// fork: [`crate::hr_lock_guard::violation`] of the command just run; when there is one, the
+    /// document before it is current again (UPSTREAM.md › Locked layers stay locked).
+    fn hr_lock_violation(&mut self, id: &str, before: Option<&(Arc<Document>, u64)>) -> Option<String> {
+        let (doc, revision) = before?;
+        let st = self.active()?;
+        let why = crate::hr_lock_guard::violation(id, doc, &st.doc)?;
+        if st.revision > *revision {
+            self.rollback();
+        }
+        if let Some(st) = self.active_mut().filter(|st| st.doc.id == doc.id && !Arc::ptr_eq(&st.doc, doc)) {
+            st.doc = doc.clone();
+            st.bump_revision(false);
+        }
+        crate::hr_lock_guard::note_refusal(&why);
+        Some(why)
     }
 
     /// The one place a command's redraw area spans more than one revision. A command that moved

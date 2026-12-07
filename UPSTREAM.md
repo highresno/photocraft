@@ -2598,6 +2598,24 @@ the same commit. Format:
   `Ghost::build`: a solid fill above the layer with the inverted vector mask).
 - On sync: nothing upstream; the file is ours.
 
+### Locked layers stay locked (since 2026-12-07)
+- What: a layer locked with the padlock (Lock All), or inside a locked group, can no longer be
+  moved, transformed, painted, edited, deleted or given new effects, by any tool or command,
+  ours or upstream's. The step is taken back and the status bar says "Could not complete your
+  request because the layer "X" is locked." Renaming, show/hide, the lock buttons, label colour
+  and reordering in the Layers panel stay allowed. Document-wide commands (Image Size, Crop,
+  mode, Flatten Image, Undo/history, open/save, actions, layer comps) are not checked. Canvas
+  clicks and marquees already skipped locked layers (upstream `pick_cmds`).
+- Why: Magnus could delete, move and edit locked layers: many of our tools (Illustrator-style
+  Move, Direct Selection, anchors, live Effects, Align, Pathfinder, Shape Builder…) never
+  checked locks. One central guard instead of a check in every command.
+- Files: `crates/engine/src/hr_lock_guard.rs` (compare every fully locked layer before/after a
+  command, cached renders ignored), `jobs.rs` (`dispatch` calls `hr_lock_violation`, which rolls
+  the step back), `lib.rs` (module), `crates/ui-egui/src/app.rs` (status bar message).
+- On sync: keep the `hr_lock_violation` call just before `let out = match (r, pending)` in
+  `Session::dispatch`. A new `Layer` field that changes what a layer draws should be compared in
+  `hr_lock_guard::same`. Partial locks (pixels, position, transparency) are still upstream's.
+
 ### Save prompt at the pointer (since 2026-12-06)
 - What: closing an unsaved document with the × on its tab, or a middle click on the tab, opens the
   "save changes?" prompt right under the mouse pointer (kept on screen). Ctrl+W, the menus and
