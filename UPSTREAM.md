@@ -81,6 +81,13 @@ the same commit. Format:
   `menus/items.rs`, `panels/hr_vector_panels.rs`, `panels/hr_stroke_panel.rs`,
   `dialogs/hr_swatch_pick.rs`, `panels/hr_anim.rs`, `crates/engine/src/hr_vector_layer.rs` and
   its callers.
+- Effects names (later the same day): the menu catalogue (`menu_catalog.rs`), the layer menu
+  (`panels/layer_menu_ui.rs`) and the canvas menus keep upstream's text again ("Layer Style",
+  "Copy Layer Style", "Rasterize Layer Style", "Disable Smart Filters"…); `hr_labels` shows them as
+  Effects (word renames Layer Style/Smart Filter in every English string, whole-string rows, and
+  `english_id` for Smart Filter's Blending Options). Only the merge of the Smart Filter rows into
+  the Layer Style submenu stays a structural fork edit in the catalogue (`menu_segment` sends the
+  engine's Smart Filter commands there too).
 - On sync: new upstream strings that Magnus's names replace go in `hr_labels.rs`, nowhere else.
 
 ### One mask behaviour everywhere (since 2026-12-07)

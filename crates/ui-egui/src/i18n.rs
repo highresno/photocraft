@@ -428,7 +428,7 @@ pub fn t(s: &str) -> &str {
 
 /// Translate an English UI string; unknown strings come back unchanged.
 pub fn tr(lang: Lang, s: &str) -> &str {
-    // fork: "Shape" layers are called Vector (UPSTREAM.md › Shape is called Vector).
+    // fork: Magnus's names (UPSTREAM.md › One label table).
     if lang == Lang::EN
         && let Some(v) = crate::hr_labels::english(s)
     {
@@ -440,7 +440,7 @@ pub fn tr(lang: Lang, s: &str) -> &str {
 
 /// Like [`tr`], for an English string that needs a disambiguating `context`.
 pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
-    // fork: UPSTREAM.md › Shape is called Vector.
+    // fork: Magnus's names (UPSTREAM.md › One label table).
     if lang == Lang::EN
         && let Some(v) = crate::hr_labels::english(s)
     {
@@ -453,9 +453,9 @@ pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
 /// A string keyed by its command id, falling back to the translation of the English `label`. Only
 /// PhotoCraft's own `@id` rows count ([`own_id`]).
 pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
-    // fork: UPSTREAM.md › Shape is called Vector.
+    // fork: Magnus's names (UPSTREAM.md › One label table).
     if lang == Lang::EN
-        && let Some(v) = crate::hr_labels::english(label)
+        && let Some(v) = crate::hr_labels::english_id(id).or_else(|| crate::hr_labels::english(label))
     {
         return v;
     }

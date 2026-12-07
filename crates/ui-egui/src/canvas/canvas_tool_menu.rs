@@ -526,7 +526,7 @@ pub const NO_SELECTION_MENU: &[Row] = &[
     Some(("Convert to Layers", "layer.smartObjects.convertToLayers")),
     None,
     Some(("Rasterize Layer", "layer.rasterize.layer")),
-    Some(("Rasterize Effects", "layer.rasterize.layerStyle")), // fork: Effects
+    Some(("Rasterize Layer Style", "layer.rasterize.layerStyle")),
     None,
     Some(("Free Transform", "edit.freeTransform")),
     None,
@@ -550,7 +550,7 @@ pub const NO_SELECTION_MENU_SMART: &[Row] = &[
     Some(("Convert to Layers", "layer.smartObjects.convertToLayers")),
     None,
     Some(("Rasterize Layer", "layer.rasterize.layer")),
-    Some(("Rasterize Effects", "layer.rasterize.layerStyle")), // fork: Effects
+    Some(("Rasterize Layer Style", "layer.rasterize.layerStyle")),
     None,
     Some(("Free Transform", "edit.freeTransform")),
     Some(("Reset Transform", "layer.smartObjects.resetTransform")),
@@ -576,7 +576,7 @@ pub const COUNT_MENU: &[Row] = &[
     Some(("Convert to Layers", "layer.smartObjects.convertToLayers")),
     None,
     Some(("Rasterize Layer", "layer.rasterize.layer")),
-    Some(("Rasterize Effects", "layer.rasterize.layerStyle")), // fork: Effects
+    Some(("Rasterize Layer Style", "layer.rasterize.layerStyle")),
     None,
     Some(("Free Transform", "edit.freeTransform")),
     None,
