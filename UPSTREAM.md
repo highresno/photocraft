@@ -117,6 +117,8 @@ the same commit. Format:
   VP9, GIF, PNG sequence; Start to End or whole timeline; 50/100/200 %. Engine `anim.exportVideo`
   (`cmd/hr_export_cmds.rs`) composites each frame (keys, Frame layers, video) and pipes raw RGBA
   into ffmpeg. Upstream's Render Video does not apply our keyframes.
+  Onion skin (header button, on by default, `hr_anim_onion`): in Animation mode the drawings just
+  before and after the playhead's show at 25 % (drawing opacity is managed by the timeline).
 - Why: Magnus 2026-12-07, approved prototype (artifact "Animation mode"): animate layer values
   and later draw frame by frame in one timeline, export MOV ProRes. Next phases: easing panel in
   place of the toolbar, position/scale/rotation, Frame layers, video in/out.

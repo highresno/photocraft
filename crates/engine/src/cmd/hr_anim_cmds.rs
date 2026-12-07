@@ -17,11 +17,13 @@ use crate::{EngineError, Result, Session};
 
 static ANIMATION_MODE: AtomicBool = AtomicBool::new(false);
 static AUTO_KEY: AtomicBool = AtomicBool::new(false);
+static ONION: AtomicBool = AtomicBool::new(false);
 static KEY_ON_CHANGE: AtomicBool = AtomicBool::new(true);
 
 /// The app's Animation mode switches (headless sessions keep the defaults: no Auto Key, animated
 /// values key on change).
-pub fn set_flags(animation_mode: bool, auto_key: bool, key_on_change: bool) {
+pub fn set_flags(animation_mode: bool, auto_key: bool, key_on_change: bool, onion: bool) {
+    ONION.store(onion, Ordering::Relaxed);
     ANIMATION_MODE.store(animation_mode, Ordering::Relaxed);
     AUTO_KEY.store(auto_key, Ordering::Relaxed);
     KEY_ON_CHANGE.store(key_on_change, Ordering::Relaxed);
@@ -33,7 +35,8 @@ const MAX_TRACKS: usize = 10_000;
 
 /// Write the animated values of the current frame into the layers.
 pub(crate) fn apply(doc: &mut Document) {
-    hr_anim::apply(doc);
+    // The onion skin shows only while editing in Animation mode.
+    hr_anim::apply_with(doc, ONION.load(Ordering::Relaxed) && ANIMATION_MODE.load(Ordering::Relaxed));
 }
 
 /// Key the values an edit changed (see the module docs).

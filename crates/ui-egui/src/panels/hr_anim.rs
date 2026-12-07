@@ -173,6 +173,7 @@ pub struct AnimUi {
     pub(crate) naming_focus: bool,
     /// Export video choices: format index, whole timeline, size index.
     export: (usize, bool, usize),
+    onion_shown: Option<(bool, Option<u64>)>,
     drag: Drag,
     /// The pointer was over the timeline last frame, or it was clicked last (for its keys).
     hovered: bool,
@@ -202,6 +203,7 @@ impl Default for AnimUi {
             naming: None,
             naming_focus: true,
             export: (0, false, 0),
+            onion_shown: None,
             drag: Drag::None,
             hovered: false,
             focused: false,
@@ -379,7 +381,16 @@ fn hovered_field(ctx: &egui::Context) -> Option<FieldTag> {
 /// Engine flags, queued field actions, playback and Ctrl + wheel steps. Runs every frame.
 pub(crate) fn frame(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let on = active(app);
-    photocraft_engine::cmd::hr_anim_cmds::set_flags(on, app.ui.hr_anim.auto_key, app.ui.tool_options.hr_anim_key_on_change);
+    let onion = app.ui.tool_options.hr_anim_onion;
+    photocraft_engine::cmd::hr_anim_cmds::set_flags(on, app.ui.hr_anim.auto_key, app.ui.tool_options.hr_anim_key_on_change, onion);
+    // The onion skin comes and goes with the mode and its button: show the frame again.
+    let shown = Some((on && onion, app.session.active().map(|st| st.doc.id.0)));
+    if app.ui.hr_anim.onion_shown != shown {
+        app.ui.hr_anim.onion_shown = shown;
+        if let Some(c) = timeline(app).map(|t| t.current) {
+            let _ = app.run("timeline.setFrame", json!({ "frame": c }));
+        }
+    }
     for (id, p) in ctx.data_mut(|d| d.remove_temp::<Vec<(String, Value)>>(queue_id())).unwrap_or_default() {
         run(app, &id, p);
     }
@@ -923,6 +934,17 @@ fn header(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, rect: Rect, acts: &
             .clicked()
     {
         acts.push(("anim.drawing".into(), json!({"auto": true})));
+    }
+    if snap.rows.iter().any(|r| r.cells.is_some()) {
+        let on = app.ui.tool_options.hr_anim_onion;
+        let ink = if on { t.accent_text } else { t.text_dim };
+        let mut b = egui::Button::new(egui::RichText::new(tl!("Onion skin")).color(ink)).min_size(vec2(0.0, 26.0));
+        b = if on { b.fill(t.accent_soft) } else { b.frame(false) };
+        let r = ui.add(b).on_hover_text(tl!("Show the drawings before and after"));
+        r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, tl!("Onion skin")));
+        if r.clicked() {
+            app.ui.tool_options.hr_anim_onion = !on;
+        }
     }
     export_button(app, ui, snap);
     let more = glyph_more(ui);

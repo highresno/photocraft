@@ -187,11 +187,16 @@ pub fn bezier(p1: [f32; 2], p2: [f32; 2], t: f64) -> f64 {
 /// Write every track's value at the timeline's current frame into its layer. Tracks of layers
 /// that no longer exist are left alone (undoing the delete brings the layer back).
 pub fn apply(doc: &mut Document) {
+    apply_with(doc, false);
+}
+
+/// [`apply`], with the onion skin of Frame layers on or off.
+pub fn apply_with(doc: &mut Document, onion: bool) {
     let Some(t) = &doc.timeline else { return };
     let current = u32::try_from(t.current).unwrap_or(u32::MAX);
     let empty = t.hr_tracks.is_empty();
     // Frame layers show the drawing whose cell covers the frame.
-    apply_frames(&mut doc.layers, current, 0);
+    apply_frames(&mut doc.layers, current, onion, 0);
     let Some(t) = &doc.timeline else { return };
     if empty {
         return;
@@ -248,18 +253,28 @@ pub fn cell_covers((start, len): (u32, u32), f: u32) -> bool {
     f >= start && f - start < len
 }
 
-fn apply_frames(layers: &mut [Layer], frame: u32, depth: usize) {
+/// Onion skin: how strongly the drawings just before and after show.
+const ONION: f32 = 0.25;
+
+fn apply_frames(layers: &mut [Layer], frame: u32, onion: bool, depth: usize) {
     for l in layers {
         let frames = is_frames(l);
         if let Some(ch) = l.children_mut() {
             if frames {
-                for d in ch.iter_mut() {
-                    if let Some(c) = cell(d) {
-                        d.visible = cell_covers(c, frame);
-                    }
+                let cells: Vec<Option<(u32, u32)>> = ch.iter().map(cell).collect();
+                let now = cells.iter().flatten().find(|c| cell_covers(**c, frame)).map(|c| c.0);
+                // The drawings that end just before the playhead's and start right after it.
+                let prev = cells.iter().flatten().filter(|c| c.0.saturating_add(c.1) <= now.unwrap_or(frame) && Some(c.0) != now).map(|c| c.0).max();
+                let next = cells.iter().flatten().filter(|c| c.0 > frame).map(|c| c.0).min();
+                for (d, c) in ch.iter_mut().zip(cells) {
+                    let Some(c) = c else { continue };
+                    let on = cell_covers(c, frame);
+                    let ghost = onion && !on && (Some(c.0) == prev || Some(c.0) == next);
+                    d.visible = on || ghost;
+                    d.opacity = if ghost { ONION } else { 1.0 };
                 }
             } else if depth < 64 {
-                apply_frames(ch, frame, depth + 1);
+                apply_frames(ch, frame, onion, depth + 1);
             }
         }
     }

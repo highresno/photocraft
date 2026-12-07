@@ -132,7 +132,7 @@ fn drawing_cmd(s: &mut Session, p: &Value) -> Result<Value> {
             set_cell(d, cs, f - cs);
         }
         let id = add_drawing(doc, group, f, len).ok_or_else(|| bad(CMD, "could not add a drawing"))?;
-        photocraft_doc::hr_anim::apply(doc);
+        crate::cmd::hr_anim_cmds::apply(doc);
         *active = Some(id);
         Ok(id)
     })?;
@@ -155,7 +155,7 @@ fn new_frame_layer(s: &mut Session, p: &Value) -> Result<Value> {
         let f = current(doc);
         let len = work_end(doc).saturating_sub(f).max(1);
         let d = add_drawing(doc, gid, f, len).ok_or_else(|| bad(CMD, "could not add a drawing"))?;
-        photocraft_doc::hr_anim::apply(doc);
+        crate::cmd::hr_anim_cmds::apply(doc);
         *active = Some(d);
         Ok(gid)
     })?;
@@ -208,7 +208,7 @@ fn set_cells(s: &mut Session, p: &Value) -> Result<Value> {
         for g in groups {
             resolve(doc, g, &keep);
         }
-        photocraft_doc::hr_anim::apply(doc);
+        crate::cmd::hr_anim_cmds::apply(doc);
         Ok(json!({"cells": list.len()}))
     })
 }
@@ -235,7 +235,7 @@ fn copy_cells(s: &mut Session, p: &Value) -> Result<Value> {
         for g in groups {
             resolve(doc, g, &keep);
         }
-        photocraft_doc::hr_anim::apply(doc);
+        crate::cmd::hr_anim_cmds::apply(doc);
         Ok(json!({"layers": keep.iter().map(|l| l.0).collect::<Vec<_>>()}))
     })
 }
