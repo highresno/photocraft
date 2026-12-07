@@ -13,6 +13,12 @@ use crate::{EngineError, Result, Session};
 
 mod hr_multi; // fork: several shapes, groups and clip paths paste as Shape or Path
 
+/// fork: the shapes of an imported SVG document as one Vector layer (Edit Contents of an SVG
+/// Smart Object opens them this way).
+pub(crate) fn hr_vector_layer_of(doc: &Document) -> Result<Layer> {
+    hr_multi::vector_layer(doc)
+}
+
 const MAX_SOURCE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_CACHE_PIXELS: u64 = 24_000_000;
 

@@ -63,6 +63,30 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Edit SVG Smart Objects in Imagine; Paste › Vector works (since 2026-12-07)
+- What: (1) The Paste dialog's Vector button works: SVG code copied as text (or SVG from
+  Figma/Illustrator/Vector) becomes one Vector layer of editable shapes, centred on the active
+  layer's artboard, else in the view; one undo step; errors show in the status bar. The shell
+  refused `as: "vector"` ("`as` must be pixels, path or shape") before it reached the engine.
+  (2) Edit Contents (double-click) on an SVG Smart Object opens it in Imagine itself, in a new
+  tab, with its shapes in one Vector layer ("Vector 1"), instead of starting the old Vector app.
+  Save (Ctrl+S) or closing the tab writes the contents back **as SVG** (`<name>.svg`, so the Smart
+  Object stays a sharp vector; upstream wrote a `.pcraft` bundle) and updates every instance, one
+  undo step. Layers the SVG can't hold go in as embedded images (Export Vector rules). AI/PDF/EPS
+  still open in Illustrator; without Illustrator the dialog asks for another application. The
+  retired Vector app is no longer offered.
+- Why: Magnus 2026-12-07: Vector didn't paste; Imagine is now his main vector app, so Smart
+  Objects should open in a layer here, not in Vector.
+- Files: `// fork:` lines in `crates/ui-egui/src/app/commands.rs` (`as` list),
+  `smart_svg_ui/paste_as.rs` (`vector_center`), `smart_svg_ui.rs` (SVG goes to the internal
+  editor, `open_preferred`, no VectorCraft choice, "Imagine (internal editor)");
+  `crates/engine/src/cmd/smart_cmds/contents.rs` (`edit_contents` Vector layer, `commit_child`
+  SVG write-back), `cmd/vector_clipboard.rs` (`hr_vector_layer_of`). Tests:
+  `app/clipboard_tests.rs` (`svg_code_pastes_as_one_vector_layer_of_shapes`), and
+  `smart_svg_ui/tests.rs` expects `.svg` after save-back (was `.pcraft`).
+- On sync: if upstream changes `edit_contents`/`commit_child`, keep the SVG branch; if upstream
+  adds `vector` to the shell's paste modes, drop our line.
+
 ### Effects on Convert to Smart Object (since 2026-12-06)
 - What: converting a layer (or several) with live effects to a Smart Object asks where the
   effects go: "Keep on Smart Object" (the effects, their masks and the Effects mask move to the
@@ -1491,7 +1515,8 @@ the same commit. Format:
   its own object in one Vector layer; needs SVG, Illustrator-only PDF offers Smart Object). Path
   is reached with Vector to Path. Smart Object places the SVG (or PDF) as an
   embedded "Vector Smart Object". Edit Contents (double-click its thumbnail) now opens the editor
-  straight away instead of the editor-choice dialog: SVG in Vector, AI/PDF/EPS in Illustrator
+  straight away instead of the editor-choice dialog: SVG in Vector (since 2026-12-07: in Imagine
+  itself, see "Edit SVG Smart Objects in Imagine"), AI/PDF/EPS in Illustrator
   when it is installed, else Vector; the dialog appears only when neither is found. Saving in the
   editor updates the layer (upstream's external SVG sync). On Windows the clipboard is now also
   read under the registered formats `image/svg+xml` and `Portable Document Format` /
