@@ -999,12 +999,35 @@ fn add_cmd(s: &mut Session, p: &Value, command: &'static str, label: &str) -> Re
 
 /// Expand: the generated shapes of `v` become plain shapes; the drawn ones and the vector
 /// effects go.
-fn expand(s: &mut Session, v: LayerId) -> Result<Value> {
-    let ok = s.active().and_then(|d| d.doc.layer(v)).is_some_and(|l| ops_of(l).iter().any(Op::does_something));
+///
+/// fork: with `upto` (an index in the Effects list) only that vector effect and the shown ones
+/// below it are applied, like applying a modifier: the effects above it stay live, now on the
+/// applied shapes (UPSTREAM.md › More live vector effects).
+fn expand(s: &mut Session, v: LayerId, upto: Option<usize>) -> Result<Value> {
+    let ok = s.active().and_then(|d| d.doc.layer(v)).is_some_and(|l| {
+        let ops = match (upto, l.effects.live.as_deref()) {
+            (Some(i), Some(sm)) => sm.smart_filters.iter().take(i.saturating_add(1)).filter(|f| f.visible).filter_map(op_of).collect(),
+            _ => ops_of(l),
+        };
+        ops.iter().any(Op::does_something)
+    });
     if !ok {
-        return Err(bad(CMD, "this Vector layer has no effect to expand"));
+        return Err(bad(CMD, "this Vector layer has no effect to apply"));
     }
-    s.edit("Expand Vector Effects", |doc, active| {
+    let label = if upto.is_some() { "Apply Vector Effect" } else { "Expand Vector Effects" };
+    s.edit(label, |doc, active| {
+        // The vector effects above `upto` sit out while the ones below are baked.
+        let mut resting: Vec<usize> = Vec::new();
+        if let Some(i) = upto
+            && let Some(sm) = doc.layer_mut(v).and_then(|l| l.effects.live.as_deref_mut())
+        {
+            for (k, f) in sm.smart_filters.iter_mut().enumerate() {
+                if k > i && f.visible && photocraft_doc::is_vector_stage(&f.command) {
+                    f.visible = false;
+                    resting.push(k);
+                }
+            }
+        }
         refresh(doc);
         let l = doc.layer(v).ok_or(EngineError::NoLayer(v))?;
         let srcs: Vec<LayerId> = sources(l).iter().map(|l| l.id).collect();
@@ -1012,7 +1035,7 @@ fn expand(s: &mut Session, v: LayerId) -> Result<Value> {
         for id in &generated {
             if let Some(g) = doc.layer_mut(*id) {
                 g.xmp = None;
-                g.name = g.name.trim_end_matches(" (Effect)").trim_end_matches(" (Copy)").trim_end_matches(" (Original)").to_string();
+                g.name = g.name.trim_end_matches(" (Effect)").trim_end_matches(" (Copy)").trim_end_matches(" (Blend)").trim_end_matches(" (Original)").to_string();
             }
         }
         for id in srcs {
@@ -1022,7 +1045,22 @@ fn expand(s: &mut Session, v: LayerId) -> Result<Value> {
             let x = l.xmp.as_deref().unwrap_or_default().to_string();
             l.xmp = Some(Arc::from(with_attr(&with_attr(&x, FX, None), KEY, None)));
             if let Some(sm) = l.effects.live.as_deref_mut() {
-                sm.smart_filters.retain(|f| !photocraft_doc::is_vector_stage(&f.command));
+                match upto {
+                    Some(i) => {
+                        for k in &resting {
+                            if let Some(f) = sm.smart_filters.get_mut(*k) {
+                                f.visible = true;
+                            }
+                        }
+                        let mut k = 0usize;
+                        sm.smart_filters.retain(|f| {
+                            let applied = k <= i && f.visible && photocraft_doc::is_vector_stage(&f.command);
+                            k += 1;
+                            !applied
+                        });
+                    }
+                    None => sm.smart_filters.retain(|f| !photocraft_doc::is_vector_stage(&f.command)),
+                }
             }
             crate::fx_layer_cmds::tidy_stages(l);
         }
@@ -1044,7 +1082,16 @@ fn effects_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         Some(b) => b.as_bool().ok_or_else(|| bad(CMD, "`expand` must be true or false"))?,
     };
     if expand_it {
-        return expand(s, v);
+        return expand(s, v, None);
+    }
+    // fork: apply one vector effect (and the shown ones below it).
+    if let Some(i) = p.get("apply").filter(|a| !a.is_null()) {
+        let i = i.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| bad(CMD, "`apply` must be an index in the Effects list"))?;
+        let is_vector = s.active().and_then(|d| d.doc.layer(v)).and_then(|l| l.effects.live.as_deref()).and_then(|sm| sm.smart_filters.get(i)).is_some_and(|f| photocraft_doc::is_vector_stage(&f.command));
+        if !is_vector {
+            return Err(bad(CMD, "`apply` must name a vector effect"));
+        }
+        return expand(s, v, Some(i));
     }
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let layer = d.doc.layer(v).ok_or(EngineError::NoLayer(v))?;
@@ -1170,7 +1217,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Vector Effects",
             menu: &[],
             shortcut: None,
-            params: r#"{"layer":id? (a Vector layer or a shape in one; default the active layer),"symmetry":{"enabled":bool=true,"mode":"vertical"|"horizontal"|"both"|"radial"="vertical","copies":2..32=6,"mirror":bool=false,"center":[x,y]=middle of the shapes,"angle":deg=0,"weld":bool=false,"clip":bool=false}|null (sets the first Symmetry in the Effects list, adding one; null removes them all; given keys change, others stay),"offset":{"enabled":bool=true,"distance":0..5000=10,"inside":bool=false,"join":"round"|"miter"|"bevel"="round","miterLimit":1..500=4}|null,"expand":bool=false (the result becomes plain shapes; the vector effects and the drawn shapes go)} (live Symmetry and Offset Path on a Vector layer) → {layer}"#,
+            params: r#"{"layer":id? (a Vector layer or a shape in one; default the active layer),"symmetry":{"enabled":bool=true,"mode":"vertical"|"horizontal"|"both"|"radial"="vertical","copies":2..32=6,"mirror":bool=false,"center":[x,y]=middle of the shapes,"angle":deg=0,"weld":bool=false,"clip":bool=false}|null (sets the first Symmetry in the Effects list, adding one; null removes them all; given keys change, others stay),"offset":{"enabled":bool=true,"distance":0..5000=10,"inside":bool=false,"join":"round"|"miter"|"bevel"="round","miterLimit":1..500=4}|null,"expand":bool=false (the result becomes plain shapes; the vector effects and the drawn shapes go),"apply":index? (apply only that vector effect and the shown ones below it; the ones above stay live)} (live Symmetry and Offset Path on a Vector layer) → {layer}"#,
             enabled: has_doc,
             run: effects_cmd,
             journal: true,

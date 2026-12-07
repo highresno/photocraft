@@ -43,7 +43,8 @@ fn targets(s: &Session, cmd: &str) -> Result<Vec<LayerId>> {
     let owners: Vec<LayerId> = picked.iter().filter_map(|id| crate::hr_vector_layer::owner(&d.doc, *id)).collect();
     let mut out = Vec::new();
     for (_, _, l) in d.doc.walk() {
-        if !matches!(l.content, LayerContent::Shape(_)) {
+        // fork: not the shapes a live vector effect made (UPSTREAM.md › More live vector effects).
+        if !matches!(l.content, LayerContent::Shape(_)) || crate::cmd::hr_vector_fx::is_generated(l) {
             continue;
         }
         let in_owner = crate::hr_vector_layer::owner(&d.doc, l.id).is_some_and(|v| owners.contains(&v));

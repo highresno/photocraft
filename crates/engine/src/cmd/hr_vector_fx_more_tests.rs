@@ -204,3 +204,39 @@ fn repeat_along_the_top_shape() {
     let doc = &s.active().unwrap().doc;
     assert_eq!(doc.layer(ids[1]).unwrap().fill_opacity, super::super::HIDDEN);
 }
+
+fn path_of(s: &Session, id: LayerId) -> Option<photocraft_doc::Path> {
+    match &s.active().unwrap().doc.layer(id)?.content {
+        photocraft_doc::LayerContent::Shape(sh) => Some(sh.path.clone()),
+        _ => None,
+    }
+}
+
+#[test]
+fn effects_leave_the_drawn_shape_alone_until_applied() {
+    let (mut s, id) = setup();
+    let drawn = path_of(&s, id).unwrap();
+    for (cmd, p) in [(TWIST, json!({"angle": 90})), (ROUGHEN, json!({})), (LATTICE, json!({})), (REPEAT, json!({"mode": "grid", "cols": 2, "rows": 1, "spacing": [-50, 0]}))] {
+        s.execute(cmd, p).unwrap();
+    }
+    assert_eq!(path_of(&s, id).unwrap(), drawn, "the drawn shape keeps its points");
+    let v = crate::hr_vector_layer::owner(&s.active().unwrap().doc, id).unwrap();
+    let stages = |s: &Session| s.active().unwrap().doc.layer(v).unwrap().effects.live.as_ref().map_or(0, |sm| sm.smart_filters.len());
+    assert_eq!(stages(&s), 4);
+    // Apply Roughen (index 1): Twist and Roughen are baked, Lattice and Repeat stay live.
+    s.execute("vector.effects", json!({"layer": v.0, "apply": 1})).unwrap();
+    assert_eq!(stages(&s), 2);
+    assert!(path_of(&s, id).is_none(), "the drawn shape became its result");
+    let doc = &s.active().unwrap().doc;
+    let baked = super::super::sources(doc.layer(v).unwrap());
+    assert_eq!(baked.len(), 1, "one baked shape");
+    assert!(generated_count(&s) >= 2, "Repeat still live on it");
+    // Undo brings the drawn shape back untouched.
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(path_of(&s, id).unwrap(), drawn);
+    assert!(s.execute("vector.effects", json!({"layer": v.0, "apply": 99})).is_err());
+}
+
+fn generated_count(s: &Session) -> usize {
+    s.active().unwrap().doc.walk().into_iter().filter(|(_, _, l)| super::super::is_generated(l)).count()
+}

@@ -322,14 +322,14 @@ pub fn pick_shape_at(doc: &Document, at: [f64; 2], tol: f64) -> Option<photocraf
         }
         if let LayerContent::Shape(sh) = &l.content {
             if near_outline(&sh.path, at, tol) && photocraft_vector::edit::hit(&sh.path, photocraft_geom::Point::new(at[0], at[1]), tol, &[]).is_some() {
-                return Some(l.id);
+                return Some(photocraft_engine::cmd::hr_vector_fx::source_of(doc, l.id).unwrap_or(l.id)); // fork: a live vector effect's result picks its drawn shape
             }
             if sh.fill.is_some() {
                 if let Some(surf) = l.surface() {
                     let mut px = [[0.0f32; 4]; 1];
                     surf.read_rgba_into(photocraft_doc::Rect::from_xywh(x, y, 1, 1), &mut px);
                     if px[0][3] > 0.0 {
-                        return Some(l.id);
+                        return Some(photocraft_engine::cmd::hr_vector_fx::source_of(doc, l.id).unwrap_or(l.id)); // fork: a live vector effect's result picks its drawn shape
                     }
                 }
                 if let Some(photocraft_doc::LiveShape::Rect { rect, .. }) = &sh.live {
@@ -338,7 +338,7 @@ pub fn pick_shape_at(doc: &Document, at: [f64; 2], tol: f64) -> Option<photocraf
                     let y0 = rect[1].min(rect[1] + rect[3]);
                     let y1 = rect[1].max(rect[1] + rect[3]);
                     if at[0] >= x0 && at[0] <= x1 && at[1] >= y0 && at[1] <= y1 {
-                        return Some(l.id);
+                        return Some(photocraft_engine::cmd::hr_vector_fx::source_of(doc, l.id).unwrap_or(l.id)); // fork: a live vector effect's result picks its drawn shape
                     }
                 }
                 if let Some(photocraft_doc::LiveShape::Ellipse { rect }) = &sh.live {
@@ -350,12 +350,12 @@ pub fn pick_shape_at(doc: &Document, at: [f64; 2], tol: f64) -> Option<photocraf
                         let dx = (at[0] - cx) / rx;
                         let dy = (at[1] - cy) / ry;
                         if dx * dx + dy * dy <= 1.0 {
-                            return Some(l.id);
+                            return Some(photocraft_engine::cmd::hr_vector_fx::source_of(doc, l.id).unwrap_or(l.id)); // fork: a live vector effect's result picks its drawn shape
                         }
                     }
                 }
                 if sh.path.subpaths.iter().any(|sp| point_in_subpath(sp, at)) {
-                    return Some(l.id);
+                    return Some(photocraft_engine::cmd::hr_vector_fx::source_of(doc, l.id).unwrap_or(l.id)); // fork: a live vector effect's result picks its drawn shape
                 }
             }
         }

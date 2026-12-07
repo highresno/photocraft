@@ -110,7 +110,7 @@ fn steps_id() -> egui::Id {
 }
 
 /// Vector effect stage `index` of `layer` in Properties (and the settings window): header with
-/// show/hide, duplicate and delete, then its settings and Expand. False when `filter` is not one.
+/// show/hide, duplicate and delete, then its settings and Apply. False when `filter` is not one.
 pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64, index: usize, filter: &SmartFilter) -> bool {
     let Some(op) = op_of(filter) else { return false };
     let ctx = ui.ctx().clone();
@@ -182,8 +182,11 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
         }
     };
     ui.add_space(6.0);
-    let expand = widgets::secondary_button(ui, tl!("Expand"), 0.0)
-        .on_hover_text(tl!("Turn the result of this Vector layer's vector effects into ordinary shapes"))
+    // fork: Apply bakes this effect (and the shown vector effects below it) into the shapes, like
+    // applying a modifier; until then the drawn shapes stay as drawn (UPSTREAM.md › More live
+    // vector effects).
+    let expand = widgets::secondary_button(ui, tl!("Apply"), 0.0)
+        .on_hover_text(tl!("Make this effect permanent: your shapes become its result. Vector effects below it are applied too; the ones above stay live."))
         .clicked();
     let mut steps = ctx.data(|d| d.get_temp::<Steps>(steps_id())).unwrap_or(Steps { step: 0, fresh: true });
     if after != before {
@@ -201,7 +204,7 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
     ctx.data_mut(|d| d.insert_temp(steps_id(), steps));
     if expand {
         crate::panels::hr_fx_props::clear(&ctx);
-        let r = app.run("vector.effects", json!({"layer": layer, "expand": true}));
+        let r = app.run("vector.effects", json!({"layer": layer, "apply": index}));
         report(app, r);
     }
     true

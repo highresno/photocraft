@@ -46,6 +46,10 @@ pub(crate) fn targets(app: &PhotocraftApp) -> Vec<(LayerId, Option<Fill>, Option
     let mut out = Vec::new();
     for (_, _, l) in doc.walk() {
         let LayerContent::Shape(sh) = &l.content else { continue };
+        // fork: not a live vector effect's result (UPSTREAM.md › More live vector effects).
+        if photocraft_engine::cmd::hr_vector_fx::is_generated(l) {
+            continue;
+        }
         let picked = sel.contains(&l.id) || photocraft_engine::hr_vector_layer::owner(doc, l.id).is_some_and(|v| v != l.id && sel.contains(&v));
         let locks = doc.effective_locks(l.id);
         if picked && !(locks.all || locks.pixels) {

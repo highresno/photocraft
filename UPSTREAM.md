@@ -3173,6 +3173,16 @@ the same commit. Format:
   Blend need the other shapes: `hr_vector_fx::refresh` passes a `Ctx` (guide outline, next shape)
   to `pieces`, which now returns each piece's own fill/stroke (Blend's steps). Blend matches the
   outlines by resampling them (`more::blend_paths`), so its steps are fine polylines.
+- Like modifiers (2026-12-07, Magnus: the effects seemed to add points to his shapes): the
+  generated result is never edited, picked or listed as the user's points. Direct Selection,
+  Path Selection hit-testing, hover outlines, Shape to Path, Merge Shapes, Shape Builder, Align,
+  vector tools and shape paint skip generated shapes (`hr_vector_fx::is_generated`); a click on a
+  result picks its drawn shape (`path_ops::pick_shape_at`). **Apply** in an effect's settings
+  (`vector.effects {"apply": index}`) bakes that effect and the shown vector effects below it
+  into the shapes; the ones above stay live. Files: `// fork:` lines in `direct_select.rs`,
+  `vector_ui/path_ops.rs`, `hr_move_select.rs`, `hr_anchor_edit.rs`, `hr_vector_tools.rs`,
+  `hr_vector_panels.rs`, `hr_shape_paint.rs`, engine `hr_pathfinder_cmds.rs`,
+  `hr_shape_builder_cmds.rs`, `hr_vector_tools_cmds.rs`.
 - Why: Magnus asked for Claude's list of vector effects plus a Blender-like lattice warp.
 - Files: engine `cmd/hr_vector_fx_more.rs` (+ `hr_vector_fx_more_tests.rs`), `// fork:` lines in
   `cmd/hr_vector_fx.rs` (Op, op_of, pieces, stage_params, new_params, specs) and

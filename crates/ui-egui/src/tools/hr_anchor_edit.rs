@@ -233,6 +233,10 @@ fn selected_shapes(app: &PhotocraftApp) -> Option<(Vec<LayerId>, Value)> {
     let mut path: Option<Path> = None;
     for (_, _, l) in st.doc.walk() {
         let LayerContent::Shape(sh) = &l.content else { continue };
+        // fork: not a live vector effect's result (UPSTREAM.md › More live vector effects).
+        if photocraft_engine::cmd::hr_vector_fx::is_generated(l) {
+            continue;
+        }
         let chosen = picked.contains(&l.id)
             || st.doc.path_of(l.id).is_some_and(|p| (1..p.len()).any(|n| p.get(..n).and_then(|q| st.doc.layer_at(q)).is_some_and(|g| picked.contains(&g.id))));
         if !chosen || st.doc.effective_locks(l.id).all {

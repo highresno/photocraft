@@ -101,7 +101,7 @@ fn shape_count(app: &PhotocraftApp) -> usize {
     d.doc
         .walk()
         .into_iter()
-        .filter(|(_, _, l)| matches!(l.content, LayerContent::Shape(_)))
+        .filter(|(_, _, l)| matches!(l.content, LayerContent::Shape(_)) && !photocraft_engine::cmd::hr_vector_fx::is_generated(l))
         .filter(|(_, _, l)| sel.contains(&l.id) || photocraft_engine::hr_vector_layer::owner(&d.doc, l.id).is_some_and(|v| sel.contains(&v)))
         .count()
 }

@@ -117,7 +117,8 @@ pub(super) fn targets_for(s: &Session, cmd: &str) -> Result<Vec<LayerId>> {
     let mut out = Vec::new();
     for (_, _, l) in d.doc.walk() {
         let picked = sel.contains(&l.id) || crate::hr_vector_layer::owner(&d.doc, l.id).is_some_and(|v| v != l.id && sel.contains(&v));
-        if picked && matches!(l.content, LayerContent::Shape(_)) && !out.contains(&l.id) {
+        // fork: shapes a live vector effect made are not the user's to combine (UPSTREAM.md › More live vector effects).
+        if picked && matches!(l.content, LayerContent::Shape(_)) && !crate::cmd::hr_vector_fx::is_generated(l) && !out.contains(&l.id) {
             out.push(l.id);
         }
     }

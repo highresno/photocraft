@@ -150,7 +150,8 @@ fn tool_targets(s: &Session, cmd: &str) -> Result<Vec<LayerId>> {
     Ok(d.doc
         .walk()
         .into_iter()
-        .filter(|(_, _, l)| matches!(l.content, LayerContent::Shape(_)) && l.visible)
+        // fork: not the shapes a live vector effect made (UPSTREAM.md › More live vector effects).
+        .filter(|(_, _, l)| matches!(l.content, LayerContent::Shape(_)) && l.visible && !crate::cmd::hr_vector_fx::is_generated(l))
         .map(|(_, _, l)| l.id)
         .filter(|id| {
             let locks = d.doc.effective_locks(*id);
