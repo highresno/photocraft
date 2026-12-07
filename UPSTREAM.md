@@ -503,7 +503,10 @@ the same commit. Format:
   close groups and effects lists alike; `layer.setEffectsExpanded` now also accepts layers whose
   list is live effects (`engine/src/cmd/fx_view_cmds.rs`, fork line). The layer mask's
   right-click menu has Clear Layer Mask (mask all white, one undo step; engine
-  `layer.layerMask.clear` in `cmd/ops.rs` + `cmd.rs`, menu in `panels/layer_menu_ui.rs`). State: `layersPanelOptions.hrFindText` (not saved), `hrFindKind`,
+  `layer.layerMask.clear` in `cmd/ops.rs` + `cmd.rs`, menu in `panels/layer_menu_ui.rs`). Under Apply Layer Mask sits Invert Layer Mask (2026-12-07, Magnus asked):
+  it targets the mask and runs Invert (`image.adjustments.invert`, `target: mask`), so it is one
+  undo step and shows Ctrl+I, which already inverts a targeted mask; with a selection only its
+  inside inverts, like Ctrl+I. UI only, in `show_mask` (`panels/layer_menu_ui.rs`). State: `layersPanelOptions.hrFindText` (not saved), `hrFindKind`,
   `hrFinderMigrated`.
 - Why: Magnus picked the "Finder" design out of six clickable prototypes
   (https://claude.ai/artifact/5xaRVoLKasDiCqgrc6C6vN) and wants the app to look like it; clipped

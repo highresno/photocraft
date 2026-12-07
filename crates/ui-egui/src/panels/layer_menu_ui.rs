@@ -186,6 +186,18 @@ pub fn show_mask(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, actio
             Some((tl!("Apply Layer Mask"), "layer.layerMask.apply")),
         ];
         items(app, ui, l, false, edits, actions);
+        // fork: Invert Layer Mask = Invert (⌘I) with the mask targeted, one undo step; through a
+        // selection only its inside, as ⌘I does (UPSTREAM.md › Finder Layers panel).
+        let mut invert = egui::Button::new(tl!("Invert Layer Mask"));
+        if let Some(key) = crate::shortcuts::shortcut_label(app, "image.adjustments.invert") {
+            invert = invert.shortcut_text(key);
+        }
+        if ui.add(invert).clicked() {
+            actions.push(("layer.select".into(), json!({"layer": l.id.0})));
+            actions.push(("ui.maskTarget".into(), json!(true)));
+            actions.push(("image.adjustments.invert".into(), json!({"target": "mask"})));
+            ui.close();
+        }
         ui.separator();
         // ⌘⇧-, ⌘⌥- and ⌘⇧⌥-clicking the thumbnail, as menu items.
         let loads =
