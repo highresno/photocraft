@@ -679,7 +679,15 @@ fn hits_pen(app: &PhotocraftApp, p: [f64; 2]) -> bool {
 fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -> bool {
     let own_tool = app.ui.tool == Tool::ConvertPoint;
     // The tool's ⌘ is Direct Selection, which still reaches every visible shape layer.
-    let hit = if own_tool && convert { hit_converting(app, p) } else { hit_target(app, p, true) };
+    // fork: a press on any selected anchor, when several are selected, drags them all, before
+    // a handle or another shape's segment nearby (UPSTREAM.md › Move tool like Vector's Selection tool).
+    let hit = if own_tool && convert {
+        hit_converting(app, p)
+    } else if convert {
+        hit_target(app, p, true)
+    } else {
+        hr_selected_anchor_at(app, p).or_else(|| hit_target(app, p, true))
+    };
     let Some((target, base, hit)) = hit else {
         if convert {
             return own_tool;
@@ -745,9 +753,13 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
     let ds = &mut app.ui.direct_selection;
     // fork: a press on a selected anchor of another selected path makes that path the one dragged,
     // keeping the rest selected (UPSTREAM.md › Move tool like Vector's Selection tool).
+    let picked = |a: &Vec<[usize; 2]>| match hit {
+        Hit::Anchor(k) => a.contains(&k),
+        Hit::Segment(k, _) if !mods.shift && !mods.alt => seg_ends(&base, k).is_some_and(|(x, y)| a.contains(&x) && a.contains(&y)),
+        _ => false,
+    };
     if ds.target.as_ref() != Some(&target)
-        && let Hit::Anchor(k) = hit
-        && let Some(i) = ds.hr_more.iter().position(|(r, a)| *r == target && a.contains(&k))
+        && let Some(i) = ds.hr_more.iter().position(|(r, a)| *r == target && picked(a))
     {
         let (r, a) = ds.hr_more.remove(i);
         if let Some(old) = ds.target.replace(r) {
@@ -831,6 +843,12 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
             ds.anchors = edit::subpath_anchors(&base, k[0]);
             Edit::Anchors(ds.anchors.clone())
         }
+        // fork: a segment between two selected anchors drags the whole selection, as in Vector
+        // (UPSTREAM.md › Move tool like Vector's Selection tool).
+        Hit::Segment(k, _) if !mods.shift && seg_ends(&base, k).is_some_and(|(a, b)| ds.anchors.contains(&a) && ds.anchors.contains(&b)) => {
+            ds.segment = None;
+            Edit::Anchors(ds.anchors.clone())
+        }
         Hit::Segment(k, t) => {
             ds.anchors.clear();
             ds.hr_more.clear(); // fork
@@ -840,6 +858,41 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
     };
     ds.drag = Some(Drag::Edit { target, base, edit, start: p, end: p, preview: None });
     true
+}
+
+/// fork: the two anchors segment `k` runs between (UPSTREAM.md › Move tool like Vector's Selection tool).
+fn seg_ends(path: &Path, [s, k]: [usize; 2]) -> Option<([usize; 2], [usize; 2])> {
+    let n = path.subpaths.get(s)?.knots.len();
+    (k < n && n > 1).then(|| ([s, k], [s, (k + 1) % n]))
+}
+
+/// fork: with anchors selected on several shapes (or several on one), the selected anchor nearest
+/// `p` within reach, on any of them. Handles and segments of the frontmost shape otherwise took the
+/// press, so only that one point or handle moved (UPSTREAM.md › Move tool like Vector's Selection tool).
+fn hr_selected_anchor_at(app: &PhotocraftApp, p: [f64; 2]) -> Option<(PathRef, Path, Hit)> {
+    let ds = &app.ui.direct_selection;
+    let count = ds.anchors.len() + ds.hr_more.iter().map(|(_, a)| a.len()).sum::<usize>();
+    if count < 2 || ds.drag.is_some() || !still_valid(app, ds) {
+        return None;
+    }
+    let tol = 6.0 / f64::from(app.point_zoom().max(0.01));
+    let mut best: Option<(f64, PathRef, [usize; 2])> = None;
+    for (r, anchors) in ds.target.map(|t| (t, &ds.anchors)).into_iter().chain(ds.hr_more.iter().map(|(r, a)| (*r, a))) {
+        if r == PathRef::Pen || !writable(app, &r) {
+            continue;
+        }
+        let Some(path) = path_of(app, &r) else { continue };
+        for &k in anchors {
+            let Some(kn) = path.subpaths.get(k[0]).and_then(|sp| sp.knots.get(k[1])) else { continue };
+            let d = (kn.anchor.x - p[0]).hypot(kn.anchor.y - p[1]);
+            if d <= tol && best.as_ref().is_none_or(|b| d < b.0) {
+                best = Some((d, r, k));
+            }
+        }
+    }
+    let (_, r, k) = best?;
+    let path = path_of(app, &r)?.into_owned();
+    Some((r, path, Hit::Anchor(k)))
 }
 
 /// fork: the vector shape whose pixels are under `p` (the topmost visible, unlocked layer there),

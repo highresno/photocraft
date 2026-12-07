@@ -2255,6 +2255,10 @@ the same commit. Format:
   drags those selected anchors (and other shapes' selected ones), not all; with none selected it
   takes all. `fill_hit` reads the sharp path of a shape with Live Corners (it read the drawn
   path, whose arc anchors the commands don't know, so the drag snapped back).
+  2026-12-07 (Magnus: moving points on several shapes only sometimes worked): with two or more
+  anchors selected, a press within reach of any selected anchor, on any shape, drags them all
+  before a handle or another shape's segment nearby can take the press (`hr_selected_anchor_at`);
+  a press on a segment whose two anchors are selected drags the whole selection too (`seg_ends`).
 - Why: Magnus wants the Move tool to work exactly like Vector's Selection tool when working with
   vectors, and Direct Selection like Vector's.
 - Files: `crates/engine/src/hr_vector_layer.rs` (`object_of`, `outline_near`), `// fork:` lines in `engine/src/cmd/pick_cmds.rs` (`top_group`,
