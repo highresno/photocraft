@@ -60,6 +60,31 @@ type OsClip = Arc<Mutex<Option<(u32, u32, Vec<u8>)>>>;
 
 const CLIP_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><path d="M1 1 C2 0 6 0 7 1 L7 5 L1 5 Z" fill="#e03020"/></svg>"##;
 
+/// fork: SVG code copied as text (Figma/Illustrator-style markup with groups, an icon) pastes as
+/// Vector: one Vector layer of editable shapes, one undo step.
+#[test]
+fn svg_code_pastes_as_one_vector_layer_of_shapes() {
+    const SNIPPETS: [&str; 3] = [
+        CLIP_SVG,
+        r##"<svg width="40" height="30" viewBox="0 0 40 30" fill="none" xmlns="http://www.w3.org/2000/svg"><g id="Frame 1"><rect x="2" y="2" width="20" height="12" rx="3" fill="#3366FF"/><circle cx="30" cy="20" r="6" fill="#FF6633" stroke="black" stroke-width="2"/></g></svg>"##,
+        r##"<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16"/><path d="M12 4v16"/></g></svg>"##,
+    ];
+    for svg in SNIPPETS {
+        let services = Services { clipboard_get_svg: Some(Box::new(move || Ok(Some(svg.as_bytes().to_vec())))), ..Default::default() };
+        let mut app = PhotocraftApp::new(Session::new(), services);
+        app.run("file.new", json!({"width": 64, "height": 48})).unwrap();
+        let layers = app.session.active().unwrap().doc.layers.len();
+        app.run("edit.paste", json!({"as": "vector", "center": [32.0, 24.0]})).unwrap();
+        let state = app.session.active().unwrap();
+        let pasted = state.doc.layers.iter().find(|l| photocraft_engine::hr_vector_layer::is_vector_layer(l)).expect("a Vector layer");
+        let photocraft_doc::LayerContent::Group(group) = &pasted.content else { panic!("a Vector layer is a group") };
+        assert!(!group.children.is_empty(), "the Vector layer holds the shapes");
+        app.run("edit.undo", json!({})).unwrap();
+        assert_eq!(app.session.active().unwrap().doc.layers.len(), layers);
+    }
+}
+
 #[test]
 fn svg_clipboard_paste_as_keeps_source_and_creates_the_requested_content() {
     for mode in ["pixels", "path", "shape"] {

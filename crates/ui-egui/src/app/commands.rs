@@ -130,8 +130,9 @@ impl PhotocraftApp {
                 match params.get("as") {
                     None => None,
                     Some(value) => match value.as_str() {
-                        Some(mode @ ("pixels" | "path" | "shape")) => Some(mode),
-                        _ => return Err("`as` must be pixels, path or shape".into()),
+                        // fork: "vector" too (Paste dialog › Vector); it was refused here, so the button did nothing.
+                        Some(mode @ ("pixels" | "path" | "shape" | "vector")) => Some(mode),
+                        _ => return Err("`as` must be pixels, path, shape or vector".into()),
                     },
                 }
             } else {

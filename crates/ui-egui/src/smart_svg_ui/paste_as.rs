@@ -80,6 +80,18 @@ fn place_smart(app: &mut PhotocraftApp, svg: Option<Arc<Vec<u8>>>, pdf: Option<A
     app.place_bytes_with(name, bytes.as_ref().clone(), None, &json!({"smartObject": true, "frame": false}))
 }
 
+/// Where pasted Vector art is centred: on the active layer's artboard, else in the view.
+fn vector_center(app: &PhotocraftApp) -> Option<[f64; 2]> {
+    let index = app.session.active_index()?;
+    let state = app.session.active()?;
+    let board = state.active_layer.and_then(|id| state.doc.artboard_of(id)).and_then(|id| state.doc.layer(id)).and_then(|layer| layer.artboard());
+    if let Some(board) = board {
+        let r = board.rect;
+        return Some([(f64::from(r.x0) + f64::from(r.x1)) / 2.0, (f64::from(r.y0) + f64::from(r.y1)) / 2.0]);
+    }
+    app.ui.views.get(index).map(|view| [f64::from(view.center[0]), f64::from(view.center[1])])
+}
+
 /// Paste the pending art the chosen way.
 fn apply(app: &mut PhotocraftApp, pending: Pending) -> Result<Value, String> {
     app.smart_svg.paste_mode = pending.mode;
@@ -87,7 +99,11 @@ fn apply(app: &mut PhotocraftApp, pending: Pending) -> Result<Value, String> {
         (Mode::Smart, _) => place_smart(app, pending.svg, pending.pdf),
         (Mode::Vector, true) => {
             app.clip_read_for_paste = true;
-            app.run("edit.paste", json!({"as": "vector"}))
+            let mut params = json!({"as": "vector"});
+            if let Some(center) = vector_center(app) {
+                params["center"] = json!(center);
+            }
+            app.run("edit.paste", params)
         }
         (Mode::Vector, false) => Err(tl!("Vector needs SVG on the clipboard; paste this as a Smart Object").into()),
     }
