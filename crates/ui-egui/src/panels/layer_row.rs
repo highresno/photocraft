@@ -788,6 +788,9 @@ fn handle_row_double_click(app: &mut PhotocraftApp, ctx: &egui::Context, rc: &Ro
                 // Otherwise double-click opens the mask's settings (Density/Feather).
                 actions.push(("ui.properties".into(), json!(true)));
             }
+        } else if photocraft_engine::fx_layer_cmds::is_effect_layer(l) && super::hr_layers_finder::has_effects(l) {
+            // fork: double-click an effect layer folds or unfolds its effects (UPSTREAM.md › Double-click folds effects).
+            actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0})));
         } else if pos.and_then(|p| masks.hit(p)).is_none() {
             let id = match &l.content {
                 LayerContent::Adjustment(_) | LayerContent::Fill(_) | LayerContent::Shape(_) if ts > 0.0 && on(thumb) => "layer.layerContentOptions",

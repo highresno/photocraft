@@ -274,6 +274,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         {
             fork_open_effect(app, ui.ctx(), (l, sm, i), one_list, actions); // fork
         }
+        // fork: double-click the "Effects" row folds its effects away (UPSTREAM.md › Double-click folds effects).
+        if index.is_none() && resp.double_clicked() && !eye_resp.hovered() {
+            actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": false})));
+        }
         fork_add_effect_plus(app, ui, l, rect, index.is_none() && one_list); // fork: the "Effects" row's plus
         if let (Some(i), Some(r)) = (index, blend) {
             let blend_resp = ui.interact(r, ui.scope_id().with(("sf-blend", l.id.0, i)), Sense::click());

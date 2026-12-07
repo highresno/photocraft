@@ -2732,6 +2732,15 @@ the same commit. Format:
 - Files: `crates/engine/src/doc_state.rs` (`DocState::new`, marked `// fork:`).
 - On sync: if upstream changes how the first active layer is chosen, keep the artboard step-in.
 
+### Double-click folds effects (since 2026-12-07)
+- What: double-clicking an Adjustment Layer (effect layer) row folds or unfolds its list of
+  effects; double-clicking the "Effects" row under any layer folds that list. The name still
+  renames, mask thumbnails still open their settings.
+- Why: Magnus asked, to tidy the Layers panel quickly.
+- Files: `panels/layer_row.rs` (`handle_row_double_click`), `panels/smart_ui.rs` (`filter_rows`),
+  marked `// fork:`.
+- On sync: keep the branches if upstream changes the row double-click handling.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)
