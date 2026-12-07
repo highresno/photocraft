@@ -1053,7 +1053,8 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
             f.insert("background".into(), v);
         }
     }
-    if !create && !popup_before && !egui::Popup::is_any_open(ui.ctx()) && app.ui.dialogs.is_empty() {
+    // Not while Search (Ctrl+Space) or a text field is open: their Enter is their own.
+    if !create && !popup_before && !egui::Popup::is_any_open(ui.ctx()) && app.ui.dialogs.is_empty() && !app.ui.palette_open && !ui.ctx().text_edit_focused() {
         create = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
     }
     if !create {
