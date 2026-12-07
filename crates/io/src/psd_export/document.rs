@@ -497,45 +497,6 @@ pub(super) fn mask_parameters(user: Option<(f32, f32)>, vector: Option<(f32, f32
     (flags != 0).then_some(MaskParameters { flags, ..p })
 }
 
-#[cfg(test)]
-mod pattern_failure_tests {
-    use super::*;
-    use photocraft_doc::Pattern;
-    use photocraft_geom::Size;
-    use photocraft_raster::Surface;
-    use std::sync::Arc;
-
-    #[test]
-    fn warning_free_export_refuses_shared_pattern_budget_loss_in_every_export_path() {
-        // Each tiny pattern takes 16 dense bytes. The second fits by itself but cannot
-        // share a 16-byte file allowance with the first: no huge allocation is needed.
-        for mode in [ColorMode::Rgb, ColorMode::Multichannel, ColorMode::Bitmap] {
-            let mut doc = Document::new("Pattern admission", Size::new(1, 1), mode, SampleType::U8);
-            for name in ["Retained first", "Refused second"] {
-                let mut surface = Surface::new(PixelFormat::RGBA8);
-                surface.fill_rect(photocraft_geom::Rect::new(0, 0, 2, 2), &[0.25, 0.5, 0.75, 1.]);
-                doc.patterns.push(Pattern { id: name.into(), name: name.into(), width: 2, height: 2, surface });
-            }
-            let before = doc.clone();
-            let error = document_to_psd_with_pattern_limit(&doc, 16).unwrap_err();
-            assert!(matches!(error, crate::IoError::Unsupported(_)), "{mode:?}: {error}");
-            let error = error.to_string();
-            assert!(error.contains("Refused second") && error.contains("memory budget"), "{mode:?}: {error}");
-            assert_eq!(doc, before, "refusal must leave every native pattern intact");
-
-            let file = document_to_psd_with_pattern_limit(&doc, 32).unwrap();
-            let mut restored = doc.clone();
-            restored.metadata.psd_global_blocks = file.global_blocks.iter().map(|b| (b.signature, b.key, Arc::new(b.data.clone()))).collect();
-            assert_eq!(crate::pattern_map::from_global_blocks(&restored), doc.patterns, "{mode:?}: sufficient allowance keeps both patterns");
-
-            // The public warning-enabled API continues to return a complete model when
-            // these ordinary patterns fit the production allowance.
-            let (_, warnings) = document_to_psd_with(&doc, &PsdExportOptions::default());
-            assert!(!warnings.iter().any(|warning| warning.contains("omitted from PSD/PSB")), "{mode:?}: {warnings:?}");
-        }
-    }
-}
-
 /// fork: `doc` with every layer whose live filters show baked into a pixel layer of what it shows,
 /// so Photoshop sees the same picture; `None` when no layer has any (UPSTREAM.md › Live Effects).
 fn bake_live_filters(doc: &Document) -> Option<Document> {
@@ -788,4 +749,43 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
     let mut d = doc.clone();
     bake(doc, &mut d.layers);
     Some(d)
+}
+
+#[cfg(test)]
+mod pattern_failure_tests {
+    use super::*;
+    use photocraft_doc::Pattern;
+    use photocraft_geom::Size;
+    use photocraft_raster::Surface;
+    use std::sync::Arc;
+
+    #[test]
+    fn warning_free_export_refuses_shared_pattern_budget_loss_in_every_export_path() {
+        // Each tiny pattern takes 16 dense bytes. The second fits by itself but cannot
+        // share a 16-byte file allowance with the first: no huge allocation is needed.
+        for mode in [ColorMode::Rgb, ColorMode::Multichannel, ColorMode::Bitmap] {
+            let mut doc = Document::new("Pattern admission", Size::new(1, 1), mode, SampleType::U8);
+            for name in ["Retained first", "Refused second"] {
+                let mut surface = Surface::new(PixelFormat::RGBA8);
+                surface.fill_rect(photocraft_geom::Rect::new(0, 0, 2, 2), &[0.25, 0.5, 0.75, 1.]);
+                doc.patterns.push(Pattern { id: name.into(), name: name.into(), width: 2, height: 2, surface });
+            }
+            let before = doc.clone();
+            let error = document_to_psd_with_pattern_limit(&doc, 16).unwrap_err();
+            assert!(matches!(error, crate::IoError::Unsupported(_)), "{mode:?}: {error}");
+            let error = error.to_string();
+            assert!(error.contains("Refused second") && error.contains("memory budget"), "{mode:?}: {error}");
+            assert_eq!(doc, before, "refusal must leave every native pattern intact");
+
+            let file = document_to_psd_with_pattern_limit(&doc, 32).unwrap();
+            let mut restored = doc.clone();
+            restored.metadata.psd_global_blocks = file.global_blocks.iter().map(|b| (b.signature, b.key, Arc::new(b.data.clone()))).collect();
+            assert_eq!(crate::pattern_map::from_global_blocks(&restored), doc.patterns, "{mode:?}: sufficient allowance keeps both patterns");
+
+            // The public warning-enabled API continues to return a complete model when
+            // these ordinary patterns fit the production allowance.
+            let (_, warnings) = document_to_psd_with(&doc, &PsdExportOptions::default());
+            assert!(!warnings.iter().any(|warning| warning.contains("omitted from PSD/PSB")), "{mode:?}: {warnings:?}");
+        }
+    }
 }

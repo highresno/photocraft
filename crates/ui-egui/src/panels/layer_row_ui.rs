@@ -278,7 +278,7 @@ pub fn indicators(
             Indicator::VectorAsImage => {
                 icons::paint(ui, Rect::from_center_size(r.center(), vec2(ICON_W, ICON_W)), "image", 12.0, t.text_faint);
                 let why = tl!(as_image.unwrap_or_default());
-                let tip = crate::i18n::fmt(tl!("Exported as an image in SVG and Illustrator files: {why}"), &[("why", &why)]);
+                let tip = crate::i18n::fmt(tl!("Exported as an image in SVG and Illustrator files: {why}"), &[("why", why)]);
                 let resp = ui.interact(r, ui.scope_id().with(("row-vector-as-image", l.id.0)), Sense::hover());
                 resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, tip.clone()));
                 resp.on_hover_text(tip);

@@ -27,8 +27,16 @@ const MAX_DEPTH: usize = 32;
 /// What gets copied.
 #[derive(Clone, Debug)]
 enum Style {
-    Shape { fill: Option<Fill>, stroke: Option<ShapeStroke>, opacity: f32 },
+    Shape(Box<ShapeStyle>),
     Color(Color),
+}
+
+/// A shape's paint, boxed in [`Style`] so the enum stays small.
+#[derive(Clone, Debug)]
+struct ShapeStyle {
+    fill: Option<Fill>,
+    stroke: Option<ShapeStroke>,
+    opacity: f32,
 }
 
 /// The text colour a fill stands for: a solid colour, or a gradient's first stop.
@@ -42,7 +50,7 @@ fn color_of(fill: &Fill) -> Option<Color> {
 
 fn style_of(l: &Layer) -> Option<Style> {
     match &l.content {
-        LayerContent::Shape(sh) => Some(Style::Shape { fill: sh.fill.clone(), stroke: sh.stroke.clone(), opacity: l.opacity }),
+        LayerContent::Shape(sh) => Some(Style::Shape(Box::new(ShapeStyle { fill: sh.fill.clone(), stroke: sh.stroke.clone(), opacity: l.opacity }))),
         LayerContent::Text(t) => Some(Style::Color(t.runs.first().map_or(t.color, |r| r.style.color))),
         _ => None,
     }
@@ -80,7 +88,8 @@ fn rgba(cmd: &str, v: &Value) -> Result<Color> {
 fn apply(doc: &Document, l: &mut Layer, style: &Style) -> bool {
     let mode = doc.mode;
     match (&mut l.content, style) {
-        (LayerContent::Shape(sh), Style::Shape { fill, stroke, opacity }) => {
+        (LayerContent::Shape(sh), Style::Shape(st)) => {
+            let ShapeStyle { fill, stroke, opacity } = &**st;
             sh.fill = fill.clone().map(|f| f.in_mode(mode));
             sh.stroke = stroke.clone().map(|mut s| {
                 s.paint = s.paint.in_mode(mode);
@@ -100,7 +109,7 @@ fn apply(doc: &Document, l: &mut Layer, style: &Style) -> bool {
         (LayerContent::Text(t), style) => {
             let c = match style {
                 Style::Color(c) => Some(*c),
-                Style::Shape { fill, .. } => fill.as_ref().and_then(color_of),
+                Style::Shape(st) => st.fill.as_ref().and_then(color_of),
             };
             let Some(c) = c.map(|c| c.in_mode(mode)) else { return false };
             t.color = c;

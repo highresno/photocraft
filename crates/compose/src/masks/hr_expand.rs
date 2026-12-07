@@ -52,13 +52,13 @@ fn distance_transform(d: &mut [f32], w: usize, h: usize) {
     let mut z = vec![0.0f32; n + 1];
     let mut idx = vec![0usize; n];
     for x in 0..w {
-        for y in 0..h {
-            f[y] = d.get(y * w + x).copied().unwrap_or(INF);
+        for (y, v) in f.iter_mut().take(h).enumerate() {
+            *v = d.get(y * w + x).copied().unwrap_or(INF);
         }
         dt_1d(&f[..h], &mut out[..h], &mut idx, &mut z);
-        for y in 0..h {
+        for (y, &v) in out.iter().take(h).enumerate() {
             if let Some(c) = d.get_mut(y * w + x) {
-                *c = out[y];
+                *c = v;
             }
         }
     }

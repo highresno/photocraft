@@ -241,7 +241,7 @@ pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &s
         let target = active.and_then(|a| doc.artboard_of(a)).or_else(|| doc.artboards().last().map(|b| b.0)).and_then(|b| doc.layer(b)).and_then(Layer::artboard).map(|a| a.rect);
         if let Some(board) = target {
             for id in &fresh {
-                let Some(b) = doc.layer(*id).and_then(|l| bounds(l)) else { continue };
+                let Some(b) = doc.layer(*id).and_then(bounds) else { continue };
                 let (cx, cy) = crate::layer_place::centre(b);
                 if boards.iter().any(|r| r.contains(cx, cy)) {
                     continue;

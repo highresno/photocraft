@@ -81,7 +81,7 @@ fn remove(l: &mut Layer, index: Option<usize>) {
     tidy_stages(l);
 }
 
-fn layer<'a>(doc: &'a Document, id: LayerId) -> Result<&'a Layer> {
+fn layer(doc: &Document, id: LayerId) -> Result<&Layer> {
     doc.layer(id).ok_or(EngineError::NoLayer(id))
 }
 

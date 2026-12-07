@@ -258,8 +258,11 @@ fn stop_per_frame(s: &mut Session, group: LayerId) -> Result<Value> {
     })
 }
 
+/// One parsed cell: (frame layer, drawing, start, len).
+type CellParam = (LayerId, LayerId, u32, Option<u32>);
+
 /// `[{layer, start, len?}]` → (drawing, start, len), each a drawing of an unlocked Drawing layer.
-fn cell_params(cmd: &str, p: &Value, doc: &Document, need_len: bool) -> Result<Vec<(LayerId, LayerId, u32, Option<u32>)>> {
+fn cell_params(cmd: &str, p: &Value, doc: &Document, need_len: bool) -> Result<Vec<CellParam>> {
     let list = p.get("cells").and_then(Value::as_array).ok_or_else(|| bad(cmd, "need `cells`: [{layer, start, len}]"))?;
     if list.len() > MAX_CELLS {
         return Err(bad(cmd, format!("at most {MAX_CELLS} cells")));

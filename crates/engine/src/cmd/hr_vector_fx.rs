@@ -894,6 +894,9 @@ fn expand(s: &mut Session, v: LayerId) -> Result<Value> {
 
 /// `vector.effects`: one Symmetry and one Offset Path set, changed or removed by name (the
 /// first stage of each kind), for scripts and agents.
+/// One requested change: (command, None = remove all of that kind | Some((visible, params))).
+type FxChange = (&'static str, Option<(Option<bool>, Value)>);
+
 fn effects_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let v = target(s, p)?;
     let expand_it = match p.get("expand") {
@@ -907,7 +910,7 @@ fn effects_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let layer = d.doc.layer(v).ok_or(EngineError::NoLayer(v))?;
     let stack: Vec<SmartFilter> = layer.effects.live.as_deref().map(|sm| sm.smart_filters.clone()).unwrap_or_default();
     // (command, None = remove all of that kind | Some((visible, params)))
-    let mut changes: Vec<(&'static str, Option<(Option<bool>, Value)>)> = Vec::new();
+    let mut changes: Vec<FxChange> = Vec::new();
     for (key, command) in [("offset", OFFSET), ("symmetry", SYMMETRY)] {
         let Some(given) = p.get(key) else { continue };
         match given {

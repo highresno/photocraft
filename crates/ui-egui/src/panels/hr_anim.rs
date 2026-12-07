@@ -1314,7 +1314,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
         });
         if d != 0.0 && !(mods.ctrl || mods.command) {
             if mods.alt {
-                a.wheel += d.signum() * (d.abs() / 50.0).max(1.0).min(10.0);
+                a.wheel += d.signum() * (d.abs() / 50.0).clamp(1.0, 10.0);
             } else if mods.shift {
                 a.scroll_y = (a.scroll_y - d).clamp(0.0, max_y);
             } else if let Some(p) = pointer {
@@ -1654,18 +1654,16 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
     if let Some(p) = ctx.input(|i| i.pointer.primary_pressed().then(|| i.pointer.interact_pos()).flatten())
         && rows_rect.contains(p)
         && p.x < track_left - 30.0
+        && let Some((i, None, lc)) = row_clicks.iter().find(|(_, _, r)| r.contains(p))
+        && let Some(row) = snap.rows.get(*i)
     {
-        if let Some((i, None, lc)) = row_clicks.iter().find(|(_, _, r)| r.contains(p))
-            && let Some(row) = snap.rows.get(*i)
-        {
-            let indent = 8.0 + row.depth.min(8) as f32 * 12.0;
-            if !row.tracks.is_empty() && p.x < lc.left() + indent + 14.0 {
-                if !a.closed.remove(&row.id.0) {
-                    a.closed.insert(row.id.0);
-                }
-            } else if snap.active != Some(row.id) {
-                acts.push(("layer.select".into(), json!({"layer": row.id.0})));
+        let indent = 8.0 + row.depth.min(8) as f32 * 12.0;
+        if !row.tracks.is_empty() && p.x < lc.left() + indent + 14.0 {
+            if !a.closed.remove(&row.id.0) {
+                a.closed.insert(row.id.0);
             }
+        } else if snap.active != Some(row.id) {
+            acts.push(("layer.select".into(), json!({"layer": row.id.0})));
         }
     }
 
