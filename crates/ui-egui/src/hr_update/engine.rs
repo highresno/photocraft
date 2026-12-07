@@ -165,6 +165,49 @@ pub fn hide_window(c: &mut Command) {
     let _ = c;
 }
 
+/// fork: ffmpeg for opening and exporting video (UPSTREAM.md › Animation mode). Downloaded once
+/// into `<home>/tools/ffmpeg/bin` (the engine looks there through `PHOTOCRAFT_HR_HOME`), a
+/// release "essentials" build; ffmpeg is a separate program the app runs, never linked in.
+/// Windows only; a failure is logged and retried at the next start.
+pub fn ensure_ffmpeg(home: &Path) {
+    if !cfg!(windows) {
+        return;
+    }
+    let tools = home.join("tools");
+    let bin = tools.join("ffmpeg").join("bin");
+    if bin.join("ffmpeg.exe").is_file() {
+        return;
+    }
+    let zip = tools.join("ffmpeg-download.zip");
+    let unpack = tools.join("ffmpeg-unpack");
+    let q = |p: &Path| p.display().to_string().replace('\'', "''");
+    // Download, unpack, then move the build's bin folder into place; only a complete copy lands.
+    let script = format!(
+        "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; \
+         New-Item -ItemType Directory -Force -Path '{tools}' | Out-Null; \
+         Invoke-WebRequest -UseBasicParsing -Uri 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile '{zip}'; \
+         if (Test-Path '{unpack}') {{ Remove-Item -Recurse -Force '{unpack}' }}; \
+         Expand-Archive -Path '{zip}' -DestinationPath '{unpack}' -Force; \
+         $b = Get-ChildItem -Path '{unpack}' -Recurse -Filter ffmpeg.exe | Select-Object -First 1; \
+         New-Item -ItemType Directory -Force -Path '{dest}' | Out-Null; \
+         Copy-Item -Path (Join-Path $b.DirectoryName '*') -Destination '{bin}' -Recurse -Force; \
+         Remove-Item -Recurse -Force '{unpack}'; Remove-Item -Force '{zip}'",
+        tools = q(&tools),
+        zip = q(&zip),
+        unpack = q(&unpack),
+        dest = q(&bin),
+        bin = q(&bin),
+    );
+    let mut c = Command::new("powershell");
+    c.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script]).stdin(Stdio::null());
+    hide_window(&mut c);
+    match c.output() {
+        Ok(o) if o.status.success() => log::info!("Updates: ffmpeg installed in {}", bin.display()),
+        Ok(o) => log::warn!("Updates: ffmpeg download failed: {}", String::from_utf8_lossy(&o.stderr).trim()),
+        Err(e) => log::warn!("Updates: ffmpeg download failed: {e}"),
+    }
+}
+
 /// The Start menu and desktop shortcut name ("Imagine"), set by `scripts/fork/setup.ps1`.
 pub const SHORTCUT: &str = "Imagine";
 

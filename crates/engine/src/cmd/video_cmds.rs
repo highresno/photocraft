@@ -393,6 +393,14 @@ fn tiff_page_error(display: &std::path::Path, name: &str, page: usize, error: ph
 /// document's format.
 fn load_frames(path: &str, fmt: photocraft_color::PixelFormat, opts: &photocraft_io::ImportOptions) -> Result<Footage> {
     let p = std::path::Path::new(path);
+    // fork: a video file goes through ffmpeg as a PNG sequence (UPSTREAM.md › Animation mode).
+    if crate::hr_ffmpeg::is_video(p) && p.is_file() {
+        let probe = crate::hr_ffmpeg::probe(p).map_err(EngineError::Other)?;
+        let dir = crate::hr_ffmpeg::temp_dir();
+        let loaded = crate::hr_ffmpeg::decode(p, &dir).map_err(EngineError::Other).and_then(|()| load_frames(&dir.to_string_lossy(), fmt, opts));
+        let _ = std::fs::remove_dir_all(&dir);
+        return loaded.map(|f| Footage { fps: probe.fps.or(f.fps), ..f });
+    }
     let is_img = |f: &std::path::Path| {
         matches!(
             f.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref(),

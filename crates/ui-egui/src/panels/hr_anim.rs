@@ -609,6 +609,26 @@ pub(crate) fn claim_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
 }
 
+/// After a video layer was added: show it on Animation mode's timeline.
+pub(crate) fn after_video(app: &mut PhotocraftApp) {
+    set_mode(app, Mode::Animation);
+    app.ui.hr_anim.fitted_for = None;
+}
+
+/// File › Open (or a drop) of a video file: a new video layer in the open document, so you can
+/// draw on it; with no document open, a new one the video's size first.
+pub(crate) fn open_video(app: &mut PhotocraftApp, path: &str) -> Result<(), String> {
+    if app.session.active().is_none() {
+        let probe = photocraft_engine::hr_ffmpeg::probe(std::path::Path::new(path))?;
+        let name = std::path::Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("Video").to_string();
+        app.run("file.new", json!({"width": probe.width, "height": probe.height, "name": name, "background": "transparent"}))?;
+    }
+    app.run("layer.videoLayers.newVideoLayerFromFile", json!({ "path": path }))?;
+    after_video(app);
+    app.sync_views();
+    Ok(())
+}
+
 /// A press with a painting tool on a Frame layer (or one of its drawings) paints the drawing at
 /// the playhead: with Auto Key on in Animation mode a frame without its own drawing gets a new
 /// one; otherwise the drawing you see. Called before the press is checked and painted.

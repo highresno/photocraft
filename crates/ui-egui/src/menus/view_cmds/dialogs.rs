@@ -419,7 +419,16 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
                 Err(e) => return Some(Err(e)),
             };
             let cmd = id.to_string();
-            Some(app.pick_file_bytes(move |app, path, _bytes| {
+            // fork: only the path is needed (a video is read by ffmpeg, not loaded into memory
+            // first: UPSTREAM.md › Animation mode).
+            let initial_dir = crate::file_dialog::last_used_dir(&app.ui.recent_files);
+            let request = crate::file_dialog::FileDialogRequest::Open { multiple: false, initial_dir, extensions: None };
+            Some(app.ask_file(request, move |app, answer| {
+                let path = match answer {
+                    crate::file_dialog::FileDialogAnswer::Paths(p) => p.into_iter().next().ok_or_else(|| crate::file_dialog::CANCELLED.to_string())?,
+                    crate::file_dialog::FileDialogAnswer::Contents(name, _) => name,
+                    _ => return Err(crate::file_dialog::CANCELLED.into()),
+                };
                 app.with_document(doc, |app| {
                     let r = app.run(&cmd, json!({"path": path}));
                     if let Ok(v) = &r {
@@ -428,7 +437,7 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
                         crate::notices::footage_warnings(app, v, &what);
                     }
                     if r.is_ok() && app.session.active().is_some_and(|d| d.doc.timeline.is_some()) {
-                        app.ui.timeline.open = true;
+                        crate::panels::hr_anim::after_video(app); // fork: video opens Animation mode's timeline
                     }
                     app.sync_views();
                     r

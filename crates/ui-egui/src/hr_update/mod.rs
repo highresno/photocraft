@@ -135,6 +135,11 @@ impl Hr {
         if let Err(e) = std::thread::Builder::new().name("hr-shortcuts".into()).spawn(move || engine::rename_shortcuts(&shortcut_home)) {
             log::warn!("Updates: {e}");
         }
+        // fork: ffmpeg for video, downloaded once in the background (UPSTREAM.md › Animation mode).
+        let ffmpeg_home = home.clone();
+        if let Err(e) = std::thread::Builder::new().name("hr-ffmpeg".into()).spawn(move || engine::ensure_ffmpeg(&ffmpeg_home)) {
+            log::warn!("Updates: {e}");
+        }
         let lock = std::fs::File::create(home.join("running.lock")).ok().filter(|f| f.try_lock().is_ok());
         let now = Instant::now();
         Some(Box::new(Self {

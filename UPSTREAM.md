@@ -88,14 +88,22 @@ the same commit. Format:
   drawing at the playhead; with Auto Key on a frame without its own drawing gets a new one (Blender
   Grease Pencil style). In the timeline drawings are green blocks: click/Shift-click/box select,
   drag to move, Alt-drag copies, drag the right edge to change length, Delete, right-click Copy to
-  Playhead. New drawing button in the header.
+  Playhead. New drawing button in the header. Video files (MOV incl. ProRes 4444 with alpha, MP4,
+  WebM, MKV, AVI, MXF…) open as video layers to draw on: File › Open / drop adds one to the open
+  document (or a new document the video's size), Layer › Video Layers › New Video Layer from File
+  takes them too, and Animation mode opens. ffmpeg (separate program, not linked) decodes to a PNG
+  sequence in a temp folder (`crates/engine/src/hr_ffmpeg.rs`, hook at the top of
+  `video_cmds::load_frames`); the update system downloads a release essentials build once to
+  `%LOCALAPPDATA%\PhotoCraftHR\tools\ffmpeg\bin` (`hr_update/engine.rs` `ensure_ffmpeg`, started in
+  `hr_update/mod.rs`). Footage keeps upstream's 2 GB in-memory cap (about 10 s of 1080p).
 - Why: Magnus 2026-12-07, approved prototype (artifact "Animation mode"): animate layer values
   and later draw frame by frame in one timeline, export MOV ProRes. Next phases: easing panel in
   place of the toolbar, position/scale/rotation, Frame layers, video in/out.
 - Files: new `crates/doc/src/hr_anim.rs`, `crates/engine/src/cmd/hr_anim_cmds.rs` (`anim.*`
   commands, `after_edit`), `cmd/hr_frames_cmds.rs` (Frame layers: `anim.newFrameLayer`,
   `anim.drawing`, `anim.setCells`, `anim.copyCells`, `anim.deleteCells`), the press hook in
-  `ui-egui/src/canvas/tool_input.rs`, `crates/ui-egui/src/panels/hr_anim.rs`. `// fork:` lines in
+  `ui-egui/src/canvas/tool_input.rs`, video: `file_open.rs` (`open_path_placed`),
+  `menus/view_cmds/dialogs.rs` (path-only picker), `engine/src/lib.rs`, `crates/ui-egui/src/panels/hr_anim.rs`. `// fork:` lines in
   `doc/src/lib.rs`, `doc/src/video.rs` (Timeline `hr_tracks`), `format/src/convert.rs` (layer id
   remap), `engine/src/cmd.rs`, `cmd/timeline_cmds.rs` (`with_timeline` applies values),
   `session/execute.rs` (`after_edit`), `hr_lock_guard.rs` (timeline.* exempt), `ui-egui`
