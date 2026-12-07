@@ -185,6 +185,9 @@ const VECTOR: &[Action] = &[
     off(ico("addMask", "Add Mask", "layer-mask", "layer.layerMask.revealAll")),
 ];
 const TYPE: &[Action] = &[
+    // Only the one that applies shows: the other's command is disabled, so it hides.
+    btn("toPoint", "To Point Text", "type", "type.convertToPointText"),
+    btn("toParagraph", "To Paragraph Text", "text-cursor", "type.convertToParagraphText"),
     ico("warp", "Warp Text", "text-warp", "type.warpText"),
     btn("toShape", "Convert to Shape", "vector-shape", "type.convertToShape"),
     ico("transform", "Free Transform", "scaling", "edit.freeTransform"),

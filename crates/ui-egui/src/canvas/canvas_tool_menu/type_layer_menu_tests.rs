@@ -48,6 +48,7 @@ fn point_text_menu_has_the_measured_rows_in_order() {
     let menu = open_over_type(&mut app);
     let want = vec![
         Some("type.editText"),
+        Some("type.convertToParagraphText"), // fork: near the top
         None,
         Some("edit.checkSpelling"),
         Some("edit.findAndReplaceText"),
@@ -69,8 +70,6 @@ fn point_text_menu_has_the_measured_rows_in_order() {
         None,
         Some(FAUX_BOLD),
         Some(FAUX_ITALIC),
-        None,
-        Some("type.convertToParagraphText"),
         None,
         Some("type.warpText"),
         None,
@@ -232,4 +231,16 @@ fn the_convert_row_follows_an_undo_that_changes_the_shape() {
     h.run_steps(2);
     let back = listed(&h);
     assert!(back.contains(&"type.convertToParagraphText".into()) && !back.contains(&"type.convertToPointText".into()), "and follows it back: {back:?}");
+}
+
+/// fork: the Path Selection arrow over text opens the type layer menu (with its Convert row),
+/// not the path menu.
+#[test]
+fn path_selection_over_text_opens_the_type_layer_menu() {
+    let (mut app, _id) = app_with_type();
+    app.ui.tool = Tool::PathSelection;
+    assert!(open_at(&mut app, &Context::default(), Tool::PathSelection, [10.0, 100.0], Some([16.0, 16.0])));
+    let menu = app.ui.canvas_tool_menu.clone().unwrap();
+    assert!(menu.type_layer, "the type layer menu, not the path menu");
+    assert!(rows(&menu).iter().flatten().any(|(_, id)| *id == "type.convertToParagraphText"));
 }

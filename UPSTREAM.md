@@ -2915,6 +2915,17 @@ the same commit. Format:
   `tools/brush_cursor.rs` (`cursor` takes `fill`), `canvas.rs` (`hr_brush_fill`).
 - On sync: if upstream changes `Shape` or `rasterize`, keep the FilledCircle arms.
 
+### Point/paragraph text toggle (since 2026-12-07)
+- What: right-clicking a text layer shows "Convert to Point Text" (paragraph text) or "Convert to
+  Paragraph Text" (point text) right under Edit Type…. The Path Selection and Direct Selection
+  arrows now open this type layer menu over text instead of the path menu. The floating
+  contextual bar for a text layer has the same toggle (only the one that applies shows).
+- Why: Magnus wanted a quick point/area type toggle on text layers.
+- Files: `canvas/canvas_tool_menu.rs` (`type_layer_menu!` row order, `type_layer_at`),
+  `canvas/canvas_tool_menu/type_layer_menu_tests.rs`, `tools/hr_context_bar.rs` (`TYPE`).
+- On sync: if upstream reorders `type_layer_menu!`, keep the Convert row after Edit Type…; keep
+  the arrow tools in `type_layer_at`.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)

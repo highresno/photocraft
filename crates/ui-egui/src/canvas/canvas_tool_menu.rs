@@ -186,6 +186,8 @@ macro_rules! type_layer_menu {
     ($($convert:expr),*) => {
         &[
             Some(("Edit Type…", "type.editText")),
+            // fork: the Convert row sits near the top (UPSTREAM.md › Point/paragraph text toggle).
+            $($convert,)*
             None,
             Some(("Check Spelling…", "edit.checkSpelling")),
             Some(("Find and Replace Text…", "edit.findAndReplaceText")),
@@ -207,8 +209,6 @@ macro_rules! type_layer_menu {
             None,
             Some(("Faux Bold", FAUX_BOLD)),
             Some(("Faux Italic", FAUX_ITALIC)),
-            None,
-            $($convert,)*
             None,
             Some(("Warp Text…", "type.warpText")),
             None,
@@ -931,7 +931,10 @@ pub fn editing_text(app: &PhotocraftApp, tool: Tool) -> bool {
 /// opens the type layer menu (#7324). The Type Mask tools are left out: to them existing type is
 /// just pixels.
 pub fn type_layer_at(app: &mut PhotocraftApp, tool: Tool, doc: [f64; 2]) -> Option<photocraft_doc::LayerId> {
-    if !tool.is_type() || tool.is_type_mask() || app.ui.text_edit.is_some() || !doc.iter().all(|v| v.is_finite()) {
+    // fork: the selection arrows open the type layer menu over text too, instead of the path menu
+    // (UPSTREAM.md › Point/paragraph text toggle).
+    let arrow = matches!(tool, Tool::PathSelection | Tool::DirectSelection);
+    if !(tool.is_type() || arrow) || tool.is_type_mask() || app.ui.text_edit.is_some() || !doc.iter().all(|v| v.is_finite()) {
         return None;
     }
     crate::type_tool::hit_layer(app, doc[0], doc[1])
