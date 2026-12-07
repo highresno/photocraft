@@ -349,7 +349,11 @@ fn eyedropper_pick(app: &mut PhotocraftApp, x: f64, y: f64) -> Option<[f32; 3]> 
 /// (x, y), shown live in the pointer's colour chip (UPSTREAM.md › Eyedropper colour preview).
 /// `None` off the image or over transparency.
 pub(crate) fn hr_pick_preview(app: &mut PhotocraftApp, tool: Tool, x: f64, y: f64) -> Option<Color32> {
+    // A hover preview runs every frame; the sampling command must not wipe the status bar
+    // (e.g. the Alt-click-went-to-the-desktop note), as a real command would.
+    let status = (app.ui.status.clone(), app.ui.status_error);
     let rgb = if tool == Tool::Eyedropper { eyedropper_pick(app, x, y) } else { eyedropper_color(app, x, y) };
+    (app.ui.status, app.ui.status_error) = status;
     rgb.map(display_color)
 }
 
