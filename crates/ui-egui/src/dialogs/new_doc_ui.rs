@@ -618,6 +618,33 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
             apply_settings(f, last);
         }
     }
+    // fork: arrow keys move the selection through the cards (two per row), as a click does,
+    // while no field or dropdown has the keyboard (UPSTREAM.md › New Document tab).
+    let selected_card = |f: &Map<String, Value>, c: &Card| match c {
+        Card::Builtin(p) => get_s(f, "__preset", "") == p.0,
+        Card::Recent(settings) => holds(f, settings) && !f.contains_key("__preset") && !f.contains_key("__savedPreset"),
+        Card::Saved(p) => get_s(f, "__savedPreset", "") == p.name,
+    };
+    if !presets.is_empty() && ui.ctx().memory(|m| m.focused()).is_none() && !egui::Popup::is_any_open(ui.ctx()) {
+        let step = ui.input_mut(|i| {
+            [(egui::Key::ArrowLeft, -1_isize), (egui::Key::ArrowRight, 1), (egui::Key::ArrowUp, -2), (egui::Key::ArrowDown, 2)]
+                .into_iter()
+                .find(|(k, _)| i.consume_key(egui::Modifiers::NONE, *k))
+                .map(|(_, d)| d)
+        });
+        if let Some(d) = step {
+            let next = match presets.iter().position(|c| selected_card(f, c)) {
+                Some(i) => i.checked_add_signed(d).filter(|n| *n < presets.len()).unwrap_or(i),
+                None => 0,
+            };
+            match presets.get(next) {
+                Some(Card::Builtin(p)) => apply_preset(f, p, &units),
+                Some(Card::Recent(settings)) => apply_settings(f, settings),
+                Some(Card::Saved(p)) => apply_saved_preset(f, p),
+                None => {}
+            }
+        }
+    }
     let chosen = get_s(f, "__preset", "");
     // fork: cards on the left, two by two, as tall as the Preset Details column beside them
     // (measured last frame).

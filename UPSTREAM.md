@@ -1051,6 +1051,8 @@ the same commit. Format:
 - Clipboard card (2026-12-06): when Photo gets window focus back, Home reads the OS clipboard
   again; a newly copied image selects the Clipboard card at its size, and a selected Clipboard
   card follows size changes. Same file, `home_presets`.
+- Arrow keys (2026-12-07): arrow keys move the selected preset card (two per row) and fill the
+  details, while no field or dropdown has the keyboard. Same file, `body`.
 
 ### Centred Home screen (since 2026-12-05)
 - What: Home has no left rail (New/Open buttons, Home, Learn, Website/Discord/GitHub) and no
