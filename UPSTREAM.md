@@ -659,7 +659,8 @@ the same commit. Format:
   (`layer.liveEffects.transfer`, tests), one spec in `fx_layer_cmds.rs`; `// fork:` in
   `panels/smart_ui.rs` (`drop_action` now sends the new command, `takes_dropped_effects`,
   `cross_drop`, `drop_on_row`). On sync: if upstream changes `layer.smartFilter.transfer` or the
-  Smart Filter drag, keep sending `layer.liveEffects.transfer`.
+  Smart Filter drag, keep sending `layer.liveEffects.transfer`. Vector effects (Symmetry,
+  Offset Path) never move: they generate their Vector layer's shapes.
 
 ### Tests (since 2026-12-06)
 - What: 504 of upstream's interface tests (`photocraft-ui-egui` lib) carry

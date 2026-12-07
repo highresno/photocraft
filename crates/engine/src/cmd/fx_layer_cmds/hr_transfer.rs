@@ -3,6 +3,7 @@
 //! list, from one layer to another that takes an Effects list (pixel, type, vector, group, fill,
 //! smart object, Adjustment Layer), or copies it (⌥-drag). Each effect keeps its own mask; the
 //! whole list also brings the overall Effects mask when the target has none. One undo step.
+//! Vector effects (Symmetry, Offset Path) stay where they are: they generate their layer's shapes.
 
 use photocraft_doc::{Document, Layer, LayerId, LayerMask, SmartFilter, SmartObject};
 use serde_json::{Value, json};
@@ -33,7 +34,8 @@ fn take_out(l: &Layer, index: Option<usize>) -> Vec<(SmartFilter, Option<LayerMa
     let mask_of = |f: &SmartFilter| stage_id(f).and_then(|id| l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m.clone()));
     match index {
         Some(i) => sm.smart_filters.get(i).map(|f| vec![(f.clone(), mask_of(f))]).unwrap_or_default(),
-        None => sm.smart_filters.iter().map(|f| (f.clone(), mask_of(f))).collect(),
+        // Symmetry / Offset Path stay on their Vector layer: they generate its shapes.
+        None => sm.smart_filters.iter().filter(|f| !photocraft_doc::is_vector_stage(&f.command)).map(|f| (f.clone(), mask_of(f))).collect(),
     }
 }
 
@@ -70,7 +72,7 @@ fn remove(l: &mut Layer, index: Option<usize>) {
                 sm.smart_filters.remove(i);
             }
             Some(_) => {}
-            None => sm.smart_filters.clear(),
+            None => sm.smart_filters.retain(|f| photocraft_doc::is_vector_stage(&f.command)),
         }
         if sm.smart_filters.is_empty() {
             sm.filter_mask = None;
@@ -111,7 +113,13 @@ pub(super) fn transfer_cmd(s: &mut Session, p: &Value) -> Result<Value> {
             Some(v.as_u64().map(|i| i as usize).filter(|i| *i <= m).ok_or_else(|| bad(format!("`at` must be 0..={m}")))?)
         }
     };
+    if index.and_then(|i| src.filter_stack()?.smart_filters.get(i)).is_some_and(|f| photocraft_doc::is_vector_stage(&f.command)) {
+        return Err(bad("Symmetry and Offset Path stay on their Vector layer"));
+    }
     let moved = take_out(src, index);
+    if moved.is_empty() {
+        return Err(bad("no effects that can move to another layer"));
+    }
     let filter_mask = if index.is_none() { src.filter_stack().and_then(|sm| sm.filter_mask.clone()) } else { None };
     let label = match (copy, index.is_some()) {
         (true, true) => "Copy Effect",
