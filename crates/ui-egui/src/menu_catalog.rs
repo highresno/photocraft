@@ -88,6 +88,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Edit", "Paste Special"], "Paste in Place", Some("Cmd+Shift+V"), "edit.pasteSpecial.pasteInPlace"),
     (&["Edit", "Paste Special"], "Paste Into", Some("Cmd+Alt+Shift+V"), "edit.pasteSpecial.pasteInto"),
     (&["Edit", "Paste Special"], "Paste Outside", None, "edit.pasteSpecial.pasteOutside"),
+    (&["Edit", "Paste Special"], "Paste as Smart Object", None, "edit.pasteSpecial.hrPasteAsSmartObject"), // fork: UPSTREAM.md › Vector art into Photo as a Smart Object
     (&["Edit"], "Clear", None, "edit.clear"),
     (&["Edit"], "---", None, "---"),
     (&["Edit"], "Search…", Some("Cmd+Space"), "edit.search"), // fork: UPSTREAM.md › Search on Ctrl+Space

@@ -1510,6 +1510,12 @@ the same commit. Format:
   assert Photoshop's Enter-deselects or Rubber Band-off behaviour stay changed to ours.
 
 ### Vector art into Photo as a Smart Object (since 2026-12-05)
+- 2026-12-07 (Magnus: never ask, always Vector): Edit › Paste no longer opens the dialog. SVG
+  (also SVG code copied as text) pastes as Vector at once; art with no shapes, or PDF-only art
+  (Illustrator), goes in as a Smart Object. Smart Object is now Edit › Paste Special › Paste as
+  Smart Object (`edit.pasteSpecial.hrPasteAsSmartObject`: shell command in
+  `crates/engine/src/shell_commands.rs`, `menu_catalog.rs`, `menus/invoke.rs`, `menus/state.rs`).
+  The dialog code in `paste_as.rs` was removed; the description below is the old dialog.
 - What: Edit › Paste (Ctrl+V) of vector art copied in Vector or Illustrator opens a Paste
   dialog with two big buttons (since 2026-12-05, Magnus's wish; was a Photoshop-like radio list
   with Pixels/Path/Shape): Smart Object, or Vector (`edit.paste {"as":"vector"}`: every shape as

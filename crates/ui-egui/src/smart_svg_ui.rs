@@ -11,7 +11,7 @@ use crate::{ExternalSvgEditor, ExternalSvgSession, PhotocraftApp};
 
 // fork: Photoshop-style Paste dialog for vector art from Vector or Illustrator.
 mod paste_as;
-pub(crate) use paste_as::offer as offer_paste_as;
+pub(crate) use paste_as::{COMMAND as PASTE_AS_SMART_OBJECT, offer as offer_paste_as, paste_as_smart_object};
 
 const MAX_SESSIONS: usize = 8;
 const MAX_SVG_BYTES: usize = 16 * 1024 * 1024;
@@ -53,15 +53,12 @@ pub(crate) struct State {
     pending: Option<Pending>,
     editing: Vec<Editing>,
     internal_once: bool,
-    // fork: the Paste dialog's pending art and the last way it was pasted.
-    paste: Option<paste_as::Pending>,
-    paste_mode: paste_as::Mode,
 }
 
 impl State {
     /// True while the editor-choice dialog awaits OK or Cancel.
     pub(crate) fn modal_open(&self) -> bool {
-        self.pending.is_some() || self.paste.is_some() // fork: or the Paste dialog
+        self.pending.is_some()
     }
 }
 
@@ -303,7 +300,6 @@ fn choose_program(app: &mut PhotocraftApp) -> Result<Value, String> {
 /// Draw the editor-choice dialog while a choice is pending. The internal editor is offered
 /// only for SVG; "Stop syncing" ends a running session for the same contents.
 pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    paste_as::show(app, ctx); // fork
     crate::hr_smart_fx_prompt::show(app, ctx); // fork: UPSTREAM.md › Effects on Convert to Smart Object
     let file_dialog_open = app.file_dialog_open();
     let can_pick = app.services.file_dialog.is_some() && !file_dialog_open;
