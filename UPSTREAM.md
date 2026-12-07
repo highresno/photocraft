@@ -113,6 +113,10 @@ the same commit. Format:
   `video_cmds::load_frames`); the update system downloads a release essentials build once to
   `%LOCALAPPDATA%\PhotoCraftHR\tools\ffmpeg\bin` (`hr_update/engine.rs` `ensure_ffmpeg`, started in
   `hr_update/mod.rs`). Footage keeps upstream's 2 GB in-memory cap (about 10 s of 1080p).
+  Export video… in the timeline header: ProRes 422 HQ / ProRes 4444 (alpha) MOV, MP4 H.264, WebM
+  VP9, GIF, PNG sequence; Start to End or whole timeline; 50/100/200 %. Engine `anim.exportVideo`
+  (`cmd/hr_export_cmds.rs`) composites each frame (keys, Frame layers, video) and pipes raw RGBA
+  into ffmpeg. Upstream's Render Video does not apply our keyframes.
 - Why: Magnus 2026-12-07, approved prototype (artifact "Animation mode"): animate layer values
   and later draw frame by frame in one timeline, export MOV ProRes. Next phases: easing panel in
   place of the toolbar, position/scale/rotation, Frame layers, video in/out.

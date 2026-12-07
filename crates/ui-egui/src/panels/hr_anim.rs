@@ -171,6 +171,8 @@ pub struct AnimUi {
     /// A preset being named (index when renaming) in the easing panel.
     pub(crate) naming: Option<(Option<usize>, String)>,
     pub(crate) naming_focus: bool,
+    /// Export video choices: format index, whole timeline, size index.
+    export: (usize, bool, usize),
     drag: Drag,
     /// The pointer was over the timeline last frame, or it was clicked last (for its keys).
     hovered: bool,
@@ -199,6 +201,7 @@ impl Default for AnimUi {
             curve_for: Vec::new(),
             naming: None,
             naming_focus: true,
+            export: (0, false, 0),
             drag: Drag::None,
             hovered: false,
             focused: false,
@@ -674,6 +677,7 @@ struct Snap {
     we: usize,
     rows: Vec<Row>,
     active: Option<LayerId>,
+    size: (u32, u32),
 }
 
 fn collect(doc: &Document, layers: &[Layer], depth: usize, out: &mut Vec<Row>) {
@@ -722,6 +726,7 @@ fn snapshot(app: &PhotocraftApp) -> Option<Snap> {
         we: t.work_end.max(t.work_start + 1),
         rows,
         active: st.active_layer,
+        size: (st.doc.size.width, st.doc.size.height),
     })
 }
 
@@ -919,6 +924,7 @@ fn header(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, rect: Rect, acts: &
     {
         acts.push(("anim.drawing".into(), json!({"auto": true})));
     }
+    export_button(app, ui, snap);
     let more = glyph_more(ui);
     egui::Popup::menu(&more).show(|ui| {
         let mut koc = app.ui.tool_options.hr_anim_key_on_change;
@@ -926,6 +932,71 @@ fn header(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, rect: Rect, acts: &
             app.ui.tool_options.hr_anim_key_on_change = koc;
         }
     });
+}
+
+/// Formats offered by Export video: engine id, name, note, file extension.
+const EXPORTS: [(&str, &str, &str, &str); 6] = [
+    ("prores422hq", "QuickTime MOV, ProRes 422 HQ", "For editing in Premiere, Resolve, Final Cut. Large files.", "mov"),
+    ("prores4444", "QuickTime MOV, ProRes 4444", "Keeps transparency. For overlays and motion graphics.", "mov"),
+    ("h264", "MP4, H.264", "Small file for sharing and the web.", "mp4"),
+    ("webm", "WebM, VP9", "For the web, can keep transparency.", "webm"),
+    ("gif", "Animated GIF", "Short loops, 256 colours.", "gif"),
+    ("png", "PNG sequence", "One image per frame, with transparency.", "png"),
+];
+const SCALES: [(f64, &str); 3] = [(1.0, "100%"), (2.0, "200%"), (0.5, "50%")];
+
+fn export_button(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap) {
+    let t = Tokens::get(ui.ctx());
+    let resp = ui.add(egui::Button::new(egui::RichText::new(tl!("Export video…")).color(t.text_dim)).frame(false).min_size(vec2(0.0, 26.0)));
+    let mut go = None;
+    egui::Popup::menu(&resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        ui.set_min_width(320.0);
+        let (mut fi, mut all, mut si) = app.ui.hr_anim.export;
+        ui.label(egui::RichText::new(tl!("Format")).color(t.text_dim));
+        for (i, (_, name, note, _)) in EXPORTS.iter().enumerate() {
+            let r = ui.radio(fi == i, egui::RichText::new(crate::i18n::t(name)).color(t.text)).on_hover_text(crate::i18n::t(note));
+            if r.clicked() {
+                fi = i;
+            }
+            ui.label(egui::RichText::new(crate::i18n::t(note)).size(11.0).color(t.text_faint));
+        }
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(tl!("Frames")).color(t.text_dim));
+            let mut pick = usize::from(all);
+            if crate::widgets::dropdown(ui, "hr-anim-export-range", tl!("Frames"), &mut pick, &[(0, tl!("Start to End")), (1, tl!("Whole timeline"))], 140.0) {
+                all = pick == 1;
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(tl!("Size")).color(t.text_dim));
+            let w = snap.size.0 as f64;
+            let h = snap.size.1 as f64;
+            let labels: Vec<String> = SCALES.iter().map(|(k, pct)| format!("{} × {} ({pct})", (w * k).round(), (h * k).round())).collect();
+            let opts: Vec<(usize, &str)> = labels.iter().enumerate().map(|(i, l)| (i, l.as_str())).collect();
+            crate::widgets::dropdown(ui, "hr-anim-export-size", tl!("Size"), &mut si, &opts, 180.0);
+        });
+        app.ui.hr_anim.export = (fi, all, si);
+        ui.add_space(4.0);
+        if crate::widgets::primary_button(ui, tl!("Export"), 120.0).clicked() {
+            go = Some((fi, all, si));
+            ui.close();
+        }
+    });
+    if let Some((fi, all, si)) = go {
+        let Some(&(format, _, _, ext)) = EXPORTS.get(fi) else { return };
+        let scale = SCALES.get(si).map_or(1.0, |s| s.0);
+        let name = app.session.active().map_or_else(|| "Animation".to_string(), |st| st.doc.name.clone());
+        let stem = std::path::Path::new(&name).file_stem().and_then(|s| s.to_str()).unwrap_or("Animation").to_string();
+        let _ = app.pick_save(&format!("{stem}.{ext}"), move |app, path| {
+            let r = app.run("anim.exportVideo", json!({"path": path, "format": format, "range": if all { "all" } else { "work" }, "scale": scale}));
+            if let Ok(v) = &r {
+                app.ui.status = crate::i18n::fmt(crate::i18n::t("Exported {n} frames."), &[("n", &v["frames"].to_string())]);
+                app.ui.status_error = false;
+            }
+            r
+        });
+    }
 }
 
 fn glyph_more(ui: &mut Ui) -> egui::Response {
