@@ -13,15 +13,31 @@ use crate::{Document, Layer, LayerId};
 pub enum HrProp {
     /// Layer opacity, 0..=1 (shown as 0–100 %).
     Opacity,
+    /// Where the layer's pivot (the centre of its pixels) is, in document pixels.
+    X,
+    Y,
+    /// Size, in % of the original pixels.
+    Scale,
+    /// Turn, in degrees (clockwise on screen).
+    Rotation,
 }
 
 impl HrProp {
-    pub const ALL: [HrProp; 1] = [HrProp::Opacity];
+    pub const ALL: [HrProp; 5] = [HrProp::Opacity, HrProp::X, HrProp::Y, HrProp::Scale, HrProp::Rotation];
+
+    /// Position, scale and rotation: the engine re-renders the layer for these (see [`pose`]).
+    pub fn is_pose(self) -> bool {
+        !matches!(self, HrProp::Opacity)
+    }
 
     /// The id used by commands and the control channel.
     pub fn id(self) -> &'static str {
         match self {
             HrProp::Opacity => "opacity",
+            HrProp::X => "x",
+            HrProp::Y => "y",
+            HrProp::Scale => "scale",
+            HrProp::Rotation => "rotation",
         }
     }
 
@@ -33,6 +49,10 @@ impl HrProp {
     pub fn label(self) -> &'static str {
         match self {
             HrProp::Opacity => "Opacity",
+            HrProp::X => "Position X",
+            HrProp::Y => "Position Y",
+            HrProp::Scale => "Scale",
+            HrProp::Rotation => "Rotation",
         }
     }
 
@@ -40,6 +60,10 @@ impl HrProp {
     pub fn read(self, layer: &Layer) -> f64 {
         match self {
             HrProp::Opacity => f64::from(layer.opacity),
+            HrProp::X => pose(layer)[0],
+            HrProp::Y => pose(layer)[1],
+            HrProp::Scale => pose(layer)[2],
+            HrProp::Rotation => pose(layer)[3],
         }
     }
 
@@ -47,6 +71,8 @@ impl HrProp {
     pub fn write(self, layer: &mut Layer, v: f64) {
         match self {
             HrProp::Opacity => layer.opacity = if v.is_finite() { v.clamp(0.0, 1.0) as f32 } else { layer.opacity },
+            // Moving pixels takes a re-render, which the engine does (`hr_anim_cmds::apply`).
+            HrProp::X | HrProp::Y | HrProp::Scale | HrProp::Rotation => {}
         }
     }
 
@@ -54,8 +80,108 @@ impl HrProp {
     pub fn epsilon(self) -> f64 {
         match self {
             HrProp::Opacity => 5e-4,
+            HrProp::X | HrProp::Y | HrProp::Scale | HrProp::Rotation => 5e-3,
         }
     }
+
+    /// How the value reads in a field: opacity and scale in %, position in px, rotation in °.
+    pub fn format(self, v: f64) -> String {
+        match self {
+            HrProp::Opacity => format!("{:.0}%", v * 100.0),
+            HrProp::Scale => format!("{v:.1}%"),
+            HrProp::X | HrProp::Y => format!("{v:.0}"),
+            HrProp::Rotation => format!("{v:.1}°"),
+        }
+    }
+}
+
+const PIVOT_ATTR: &str = "hrphoto:pivot=\"";
+
+/// A pixel layer's pivot in its original pixels, once position, scale or rotation was keyed.
+pub fn pivot(layer: &Layer) -> Option<[f64; 2]> {
+    let x = layer.xmp.as_deref()?;
+    let rest = x.get(x.find(PIVOT_ATTR)? + PIVOT_ATTR.len()..)?;
+    let v = rest.get(..rest.find('"')?)?;
+    let (a, b) = v.split_once(',')?;
+    let p = [a.trim().parse().ok()?, b.trim().parse().ok()?];
+    p.iter().all(|v: &f64| v.is_finite()).then_some(p)
+}
+
+/// Set the pivot (kept in the layer's XMP, which a pixel layer of ours otherwise leaves empty).
+pub fn set_pivot(layer: &mut Layer, p: [f64; 2]) {
+    let attr = format!("{PIVOT_ATTR}{:.3},{:.3}\"", p[0], p[1]);
+    let next = match layer.xmp.as_deref() {
+        Some(x) if x.contains(PIVOT_ATTR) => {
+            let at = x.find(PIVOT_ATTR).unwrap_or(0);
+            let end = x.get(at + PIVOT_ATTR.len()..).and_then(|r| r.find('"')).map_or(x.len(), |e| at + PIVOT_ATTR.len() + e + 1);
+            format!("{}{attr}{}", x.get(..at).unwrap_or(""), x.get(end..).unwrap_or(""))
+        }
+        Some(x) if x.contains("<rdf:Description ") => {
+            x.replacen("<rdf:Description ", &format!("<rdf:Description xmlns:hrphoto=\"https://github.com/highresno/photocraft/ns/1.0/\" {attr} "), 1)
+        }
+        _ => packet(&attr).to_string(),
+    };
+    layer.xmp = Some(std::sync::Arc::from(next));
+}
+
+/// Position x, y (document px), scale (%) and rotation (°) of a layer, read from its
+/// non-destructive transform and pivot. A layer never set up for it reads as unmoved, centred on
+/// its pixels' tiles.
+pub fn pose(layer: &Layer) -> [f64; 4] {
+    if let (Some(x), Some(p)) = (layer.hr_xform.as_deref(), pivot(layer)) {
+        let m = &x.map;
+        let w = m[6] * p[0] + m[7] * p[1] + m[8];
+        let w = if w.abs() > 1e-12 { w } else { 1.0 };
+        let px = (m[0] * p[0] + m[1] * p[1] + m[2]) / w;
+        let py = (m[3] * p[0] + m[4] * p[1] + m[5]) / w;
+        let scale = (m[0] * m[4] - m[1] * m[3]).abs().sqrt() * 100.0;
+        let rot = m[3].atan2(m[0]).to_degrees();
+        return [px, py, scale, rot];
+    }
+    let b = match &layer.content {
+        crate::LayerContent::Raster(s) => s.tile_bounds(),
+        _ => photocraft_geom::Rect::EMPTY,
+    };
+    let c = if b.is_empty() { [0.0, 0.0] } else { [f64::from(b.x0 + b.x1) / 2.0, f64::from(b.y0 + b.y1) / 2.0] };
+    [c[0], c[1], 100.0, 0.0]
+}
+
+/// The map a pose gives: original pixels around `pivot` scaled, turned, then put at x, y.
+pub fn pose_map(pivot: [f64; 2], pose: [f64; 4]) -> [f64; 9] {
+    let s = if pose[2].is_finite() { (pose[2] / 100.0).clamp(1e-4, 1e4) } else { 1.0 };
+    let r = if pose[3].is_finite() { pose[3].to_radians() } else { 0.0 };
+    let (c, n) = (r.cos() * s, r.sin() * s);
+    let tx = pose[0] - (c * pivot[0] - n * pivot[1]);
+    let ty = pose[1] - (n * pivot[0] + c * pivot[1]);
+    [c, -n, tx, n, c, ty, 0.0, 0.0, 1.0]
+}
+
+/// Each layer's animated pose at the current frame: missing parts keep the layer's own.
+pub fn pose_targets(doc: &Document) -> Vec<(LayerId, [f64; 4])> {
+    let Some(t) = &doc.timeline else { return Vec::new() };
+    let frame = t.current as f64;
+    let mut out: Vec<(LayerId, [f64; 4])> = Vec::new();
+    for tr in t.hr_tracks.iter().filter(|tr| tr.prop.is_pose()) {
+        let Some(v) = tr.eval(frame) else { continue };
+        let i = match tr.prop {
+            HrProp::X => 0,
+            HrProp::Y => 1,
+            HrProp::Scale => 2,
+            _ => 3,
+        };
+        let pos = match out.iter().position(|(id, _)| *id == tr.layer) {
+            Some(p) => p,
+            None => {
+                let Some(l) = doc.layer(tr.layer) else { continue };
+                out.push((tr.layer, pose(l)));
+                out.len() - 1
+            }
+        };
+        if let Some(e) = out.get_mut(pos) {
+            e.1[i] = v;
+        }
+    }
+    out
 }
 
 /// Easy Ease handles (After Effects' 33 % influence, zero speed).

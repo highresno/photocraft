@@ -129,6 +129,14 @@ the same commit. Format:
   into ffmpeg. Upstream's Render Video does not apply our keyframes. The timeline exports in the
   background (`hr_export_cmds::snapshot` + `render` on a thread, `ExportJob` in `panels/hr_anim.rs`):
   a progress bar with Cancel replaces the button, the status bar reports the result.
+  Position, scale and rotation of pixel layers (`HrProp::X/Y/Scale/Rotation`): right-click a
+  layer in the timeline › Add Keyframe › Position / Scale / Rotation / Opacity. Keying gives the
+  layer an original (`hr_xform`, see Non-destructive layer transforms) and a pivot at the centre of
+  its pixels (XMP `hrphoto:pivot`); the pose is read from the transform's map, and every playhead
+  move re-renders the layer from its original to the frame's pose (`hr_anim_cmds::apply_poses`),
+  so it stays sharp. Moving it with the Move tool keys Position once it is animated. Auto Key does
+  not start position animation by itself (a stroke moves the centre of the pixels too). Vector
+  shapes, text and smart objects don't animate position yet.
   Onion skin (header button, on by default, `hr_anim_onion`): in Animation mode the drawings just
   before and after the playhead's show at 25 % (drawing opacity is managed by the timeline).
 - Why: Magnus 2026-12-07, approved prototype (artifact "Animation mode"): animate layer values

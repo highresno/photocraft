@@ -37,6 +37,86 @@ const MAX_TRACKS: usize = 10_000;
 pub(crate) fn apply(doc: &mut Document) {
     // The onion skin shows only while editing in Animation mode.
     hr_anim::apply_with(doc, ONION.load(Ordering::Relaxed) && ANIMATION_MODE.load(Ordering::Relaxed));
+    apply_poses(doc);
+}
+
+/// [`apply`] without the onion skin, for rendering (export).
+pub(crate) fn apply_plain(doc: &mut Document) {
+    hr_anim::apply_with(doc, false);
+    apply_poses(doc);
+}
+
+/// Put every layer with animated position, scale or rotation where the frame says, re-rendered
+/// from its original pixels (`hr_xform`), so it stays sharp at any pose.
+fn apply_poses(doc: &mut Document) {
+    for (id, pose) in hr_anim::pose_targets(doc) {
+        if let Some(l) = doc.layer_mut(id) {
+            set_pose(l, pose);
+        }
+    }
+}
+
+/// Give a pixel layer an original to re-render from and a pivot at the centre of its pixels, so
+/// its pose can be read and set. `false` for other layers and empty ones.
+fn ensure_pivot(l: &mut photocraft_doc::Layer) -> bool {
+    let photocraft_doc::LayerContent::Raster(content) = &l.content else { return false };
+    if l.hr_xform.is_none() {
+        if content.content_bounds().is_empty() {
+            return false;
+        }
+        l.hr_xform = Some(Box::new(photocraft_doc::hr_xform::PixelXform {
+            source: content.clone(),
+            map: photocraft_doc::hr_xform::PixelXform::IDENTITY,
+            rendered: content.clone(),
+        }));
+    }
+    if hr_anim::pivot(l).is_some() {
+        return true;
+    }
+    let Some(x) = l.hr_xform.as_deref() else { return false };
+    let b = x.source.content_bounds();
+    if b.is_empty() {
+        return false;
+    }
+    hr_anim::set_pivot(l, [f64::from(b.x0 + b.x1) / 2.0, f64::from(b.y0 + b.y1) / 2.0]);
+    true
+}
+
+/// Move, scale and turn a pixel layer to `pose` (x, y, scale %, rotation °).
+fn set_pose(l: &mut photocraft_doc::Layer, pose: [f64; 4]) {
+    use photocraft_algo::transform::{Homography, Interp};
+    if !ensure_pivot(l) {
+        return;
+    }
+    crate::hr_xform::reconcile(l);
+    let (Some(p), Some(x)) = (hr_anim::pivot(l), l.hr_xform.as_deref()) else { return };
+    let target = Homography(hr_anim::pose_map(p, pose));
+    let Some(inv) = Homography(x.map).inverse() else { return };
+    let delta = target.mul(&inv);
+    let id = Homography(photocraft_doc::hr_xform::PixelXform::IDENTITY);
+    if delta.0.iter().zip(id.0.iter()).all(|(a, b)| (a - b).abs() < 1e-7) {
+        return;
+    }
+    let _ = crate::hr_xform::transform(l, &delta, Interp::Bicubic, &photocraft_raster::Interrupt::NONE);
+}
+
+/// Set one property, position, scale and rotation included.
+fn write_prop(l: &mut photocraft_doc::Layer, prop: HrProp, v: f64) {
+    if !prop.is_pose() {
+        prop.write(l, v);
+        return;
+    }
+    let mut pose = hr_anim::pose(l);
+    let i = match prop {
+        HrProp::X => 0,
+        HrProp::Y => 1,
+        HrProp::Scale => 2,
+        _ => 3,
+    };
+    if let Some(e) = pose.get_mut(i) {
+        *e = v;
+    }
+    set_pose(l, pose);
 }
 
 /// Key the values an edit changed (see the module docs).
@@ -47,6 +127,15 @@ pub(crate) fn after_edit(before: &Document, doc: &mut Document) {
     let auto = AUTO_KEY.load(Ordering::Relaxed) && ANIMATION_MODE.load(Ordering::Relaxed);
     let key_changes = KEY_ON_CHANGE.load(Ordering::Relaxed) || auto;
     let mut sets: Vec<(LayerId, HrProp, f64)> = Vec::new();
+    // A move of a layer with an original lands in its map only when written back: do that now, so
+    // its position reads right.
+    let posed: Vec<LayerId> = t.hr_tracks.iter().filter(|tr| tr.prop.is_pose()).map(|tr| tr.layer).collect();
+    for id in posed {
+        if let Some(l) = doc.layer_mut(id) {
+            crate::hr_xform::reconcile(l);
+        }
+    }
+    let Some(t) = doc.timeline.as_ref() else { return };
     if key_changes {
         for tr in t.hr_tracks.iter().filter(|tr| !tr.keys.is_empty()) {
             let (Some(l), Some(ev)) = (doc.layer(tr.layer), tr.eval(now)) else { continue };
@@ -60,6 +149,11 @@ pub(crate) fn after_edit(before: &Document, doc: &mut Document) {
         for (_, _, l) in doc.walk() {
             let Some(b) = before.layer(l.id) else { continue };
             for prop in HrProp::ALL {
+                // Position, scale and rotation start with K or Add Keyframe: a stroke also moves
+                // the centre of a layer's pixels, which is no move of the layer.
+                if prop.is_pose() && hr_anim::pivot(l).is_none() {
+                    continue;
+                }
                 let animated = t.hr_tracks.iter().any(|tr| tr.layer == l.id && tr.prop == prop && !tr.keys.is_empty());
                 let v = prop.read(l);
                 if !animated && (prop.read(b) - v).abs() > prop.epsilon() {
@@ -169,8 +263,11 @@ fn set_key_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         let frame = frame_param(CMD, p, doc)?;
         unlocked(CMD, doc, layer)?;
         let l = doc.layer_mut(layer).ok_or_else(|| bad(CMD, "no such layer"))?;
+        if prop.is_pose() && !ensure_pivot(l) {
+            return Err(bad(CMD, "position, scale and rotation animate pixel layers with pixels"));
+        }
         if let Some(v) = value {
-            prop.write(l, v);
+            write_prop(l, prop, v);
         }
         let v = prop.read(l);
         let t = doc.timeline.as_mut().ok_or_else(|| bad(CMD, "no timeline"))?;
@@ -494,5 +591,28 @@ mod tests {
         s.execute("anim.setFps", json!({"fps": 48.0})).unwrap();
         let info = s.execute("anim.info", json!({})).unwrap();
         assert_eq!(info["tracks"][0]["keys"][1]["frame"], 40, "same time at twice the rate");
+    }
+
+    /// Keyed position and rotation move and turn the pixels between keys, from the original.
+    #[test]
+    fn position_and_rotation_animate_a_pixel_layer() {
+        let (mut s, layer) = session();
+        s.execute("edit.fillForeground", json!({})).unwrap();
+        let x0 = s.execute("anim.setKey", json!({"layer": layer, "prop": "x", "frame": 0})).unwrap()["value"].as_f64().unwrap();
+        s.execute("anim.setKey", json!({"layer": layer, "prop": "x", "frame": 10, "value": x0 + 20.0})).unwrap();
+        s.execute("anim.setKey", json!({"layer": layer, "prop": "rotation", "frame": 0, "value": 0.0})).unwrap();
+        s.execute("anim.setKey", json!({"layer": layer, "prop": "rotation", "frame": 10, "value": 90.0})).unwrap();
+        s.execute("timeline.setFrame", json!({"frame": 5})).unwrap();
+        let l = s.active().unwrap().doc.layer(photocraft_doc::LayerId(layer)).unwrap().clone();
+        let pose = photocraft_doc::hr_anim::pose(&l);
+        assert!(pose[0] > x0 + 1.0 && pose[0] < x0 + 19.0, "{pose:?}");
+        assert!(pose[3] > 1.0 && pose[3] < 89.0, "{pose:?}");
+        s.execute("timeline.setFrame", json!({"frame": 10})).unwrap();
+        let l = s.active().unwrap().doc.layer(photocraft_doc::LayerId(layer)).unwrap().clone();
+        let pose = photocraft_doc::hr_anim::pose(&l);
+        assert!((pose[0] - (x0 + 20.0)).abs() < 0.01 && (pose[3] - 90.0).abs() < 0.01, "{pose:?}");
+        // An empty layer has nothing to move.
+        let empty = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
+        assert!(s.execute("anim.setKey", json!({"layer": empty, "prop": "scale"})).is_err());
     }
 }

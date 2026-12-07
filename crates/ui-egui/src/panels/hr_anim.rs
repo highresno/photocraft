@@ -1437,6 +1437,39 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
         let indent = 8.0 + row.depth.min(8) as f32 * 12.0;
         match j {
             None => {
+                // Right-click a layer: key its position, scale, rotation or opacity at the playhead.
+                let mresp = ui.interact(lc.intersect(rows_rect), egui::Id::unique(("hr-anim-row-menu", row.id.0)), Sense::click());
+                mresp.context_menu(|ui| {
+                    let l = row.id.0;
+                    ui.add_enabled_ui(!row.locked, |ui| {
+                        ui.label(egui::RichText::new(tl!("Add Keyframe")).color(t.text_faint));
+                        let pose = row.pixel || row.tracks.iter().any(|tr| tr.prop.is_pose());
+                        let mut items: Vec<(&str, Vec<&str>)> = Vec::new();
+                        if pose {
+                            items.push(("Position", vec!["x", "y"]));
+                            items.push(("Scale", vec!["scale"]));
+                            items.push(("Rotation", vec!["rotation"]));
+                        }
+                        items.push(("Opacity", vec!["opacity"]));
+                        for (label, props) in items {
+                            if ui.button(crate::i18n::t(label)).clicked() {
+                                for prop in props {
+                                    acts.push(("anim.setKey".into(), json!({"layer": l, "prop": prop})));
+                                }
+                                ui.close();
+                            }
+                        }
+                        if row.pixel || row.cells.is_some() {
+                            ui.separator();
+                            let on = row.cells.is_some();
+                            let label = if on { tl!("Stop Drawing per Frame") } else { tl!("Draw per Frame") };
+                            if ui.button(label).clicked() {
+                                acts.push(("anim.drawPerFrame".into(), json!({"layer": l, "on": !on})));
+                                ui.close();
+                            }
+                        }
+                    });
+                });
                 if !row.tracks.is_empty() {
                     let open = !a.closed.contains(&row.id.0);
                     let c = pos2(lc.left() + indent + 6.0, lc.center().y);
@@ -1521,7 +1554,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                     HrFieldState::Static => t.text,
                 };
                 let bx = lc.right() - 60.0;
-                names.text(pos2(bx - 6.0, lc.center().y), Align2::RIGHT_CENTER, format!("{:.0}%", tr.value * 100.0), theme::mono(11.0), dim(vcol));
+                names.text(pos2(bx - 6.0, lc.center().y), Align2::RIGHT_CENTER, tr.prop.format(tr.value), theme::mono(11.0), dim(vcol));
                 let frame = snap.current as u32;
                 let on_key = tr.keys.iter().any(|k| k.frame == frame);
                 let prev = tr.keys.iter().rev().find(|k| k.frame < frame).map(|k| k.frame);

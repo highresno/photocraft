@@ -116,7 +116,7 @@ pub fn render(base: photocraft_doc::Document, p: &Value, progress: &dyn Fn(usize
             t.current = f;
         }
         crate::video_cmds::sync(&mut doc);
-        photocraft_doc::hr_anim::apply(&mut doc);
+        crate::cmd::hr_anim_cmds::apply_plain(&mut doc);
         let surf = crate::file_cmds::flattened(&doc, fmt);
         surf.read_rgba_into(bounds, &mut px);
         for (o, p) in bytes.chunks_exact_mut(4).zip(px.iter()) {
