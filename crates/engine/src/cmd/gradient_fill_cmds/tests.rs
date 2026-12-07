@@ -34,7 +34,7 @@ fn create_makes_a_canvas_aligned_fill_layer_with_the_drag_as_handles() {
     let d = s.active().unwrap();
     let l = d.doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap();
     assert_eq!(d.active_layer, Some(l.id));
-    assert!(l.mask.is_none(), "no selection, no mask");
+    assert!(l.mask.is_some(), "no selection: a white mask, ready to paint into"); // fork: UPSTREAM.md › Gradient Fill mask
     assert_eq!(l.opacity, 0.5);
     assert_eq!(l.blend, photocraft_color::BlendMode::Multiply);
     let Fill::Gradient { style, align, dither, .. } = active_fill(&s) else { panic!() };

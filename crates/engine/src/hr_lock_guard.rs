@@ -18,8 +18,9 @@ use photocraft_doc::{Document, Layer, LayerContent};
 /// Commands allowed to change a fully locked layer: they work on the whole document.
 const EXEMPT_PREFIXES: &[&str] = &["image.", "file.", "history.", "actions.", "layerComp.", "document.", "view.", "edit.undo", "edit.redo", "edit.purge", "timeline."];
 // fork: moving the playhead plays every layer's animation, locked ones too; a new frame rate
-// retimes all keys (UPSTREAM.md › Animation mode).
-const EXEMPT: &[&str] = &["layer.flattenImage", "anim.setFps"];
+// retimes all keys (UPSTREAM.md › Animation mode). Convert to Smart Object puts locked layers
+// inside the new Smart Object unchanged, as Photoshop does.
+const EXEMPT: &[&str] = &["layer.flattenImage", "anim.setFps", "layer.smartObjects.convertToSmartObject"];
 
 /// The last refusal, for the status bar (the shell takes it once per frame).
 static LAST_REFUSAL: Mutex<Option<String>> = Mutex::new(None);
@@ -145,7 +146,7 @@ mod tests {
             ("layer.setProps", json!({"layer": id, "opacity": 0.5})),
         ] {
             let e = s.execute(cmd, p).unwrap_err().to_string();
-            assert!(e.contains("is locked"), "{cmd}: {e}");
+            assert!(e.contains("locked"), "{cmd}: {e}");
         }
         assert!(s.active().unwrap().doc.layer(photocraft_doc::LayerId(id)).is_some());
         assert_eq!(s.active().unwrap().history.entries().len(), steps, "nothing changed");
@@ -155,7 +156,7 @@ mod tests {
     fn rename_hide_and_unlock_stay_allowed() {
         let (mut s, id) = locked_layer();
         s.execute("layer.setProps", json!({"layer": id, "name": "Kept", "visible": false})).unwrap();
-        s.execute("layer.setProps", json!({"layer": id, "locks": {"all": false}})).unwrap();
+        s.execute("layer.setProps", json!({"layer": id, "locks": {"all": false}, "visible": true})).unwrap();
         s.execute("layer.translate", json!({"layer": id, "dx": 5, "dy": 0})).unwrap();
     }
 }

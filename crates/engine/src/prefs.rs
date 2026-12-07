@@ -326,8 +326,7 @@ pub struct General {
     /// fork: a pixel layer that is scaled, rotated or distorted keeps its original pixels, so no
     /// detail is lost (UPSTREAM.md › Non-destructive layer transforms). On by default (Magnus,
     /// 2026-12-07), under a new key so the "off" the 2026-12-06 default saved doesn't carry over.
-    #[serde(rename = "keepQualityOnTransform")]
-    pub keep_quality_when_transforming: bool,
+    pub keep_quality_on_transform: bool,
     /// fork: while a path tool edits a vector mask, the part it hides shows tinted white or red
     /// (display only; UPSTREAM.md › Vector-style path tools).
     pub vector_mask_edit_overlay: VectorMaskEditOverlay,
@@ -355,7 +354,7 @@ impl Default for General {
             use_legacy_free_transform: false,
             auto_show_home_screen: true,
             automatically_check_updates: true,
-            keep_quality_when_transforming: true,
+            keep_quality_on_transform: true,
             vector_mask_edit_overlay: VectorMaskEditOverlay::default(),
             vector_mask_overlay_color: "#ffffff".into(),
             vector_mask_overlay_opacity: 65.0,
@@ -1617,7 +1616,7 @@ impl Session {
             st.trim_history();
         }
         photocraft_compose::set_effect_cache_budget(budget);
-        crate::hr_xform::set_enabled(self.prefs().general.keep_quality_when_transforming); // fork
+        crate::hr_xform::set_enabled(self.prefs().general.keep_quality_on_transform); // fork
         crate::transform_cmds::set_budget(u64::from(self.prefs().performance.effective_memory_usage_mb()) << 20);
         // Without waiting for the system font scan: this runs on the UI thread at launch.
         photocraft_text::set_shared_missing_glyph_protection(self.prefs().type_.missing_glyph_protection());

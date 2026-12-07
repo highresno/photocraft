@@ -2960,7 +2960,8 @@ the same commit. Format:
   moved, transformed, painted, edited, deleted or given new effects, by any tool or command,
   ours or upstream's. The step is taken back and the status bar says "Could not complete your
   request because the layer "X" is locked." Renaming, show/hide, the lock buttons, label colour
-  and reordering in the Layers panel stay allowed. Document-wide commands (Image Size, Crop,
+  and reordering in the Layers panel stay allowed, and so does Convert to Smart Object (the locked
+  layer goes inside unchanged, as upstream's tests expect). Document-wide commands (Image Size, Crop,
   mode, Flatten Image, Undo/history, open/save, actions, layer comps) are not checked. Canvas
   clicks and marquees already skipped locked layers (upstream `pick_cmds`).
 - Why: Magnus could delete, move and edit locked layers: many of our tools (Illustrator-style
