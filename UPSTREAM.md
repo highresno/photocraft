@@ -184,8 +184,13 @@ the same commit. Format:
 - What: with a selection, the contextual task bar has a prompt field, Reference (layers that guide
   the look), Fast/Best and Generate. FLUX 3 Image Klein runs locally through stable-diffusion.cpp
   (`sd-cli`, prebuilt from its latest GitHub release: CUDA 12 build when `nvidia-smi` answers,
-  else Vulkan) on a crop around the selection scaled to ~1 MP (Fast, 8 steps) or 1.6 MP (Best,
-  16 steps); 4 variants. The result is a new **Generative layer** above the active layer (alpha
+  else Vulkan) on a crop around the selection scaled to ~1 MP (Fast, 16 steps) or 1.6 MP (Best,
+  28 steps); 4 variants. A selection covering ≥ 90 % of its crop (e.g. Select All) runs as a
+  reference edit (`-r` + prompt, no init image: the documented Klein edit); a smaller one as
+  inpaint (`-i` + `--mask`, strength 1) with the crop as reference too. Each run writes the exact
+  `sd-cli` command, its full `-v` output and exit code to `<app data>/logs/generative-fill.log`
+  (previous run: `generative-fill.old.log`); failures name that path in the error. (2026-12-07:
+  Select All + "give the tiger sunglasses" only redrew the tiger.) The result is a new **Generative layer** above the active layer (alpha
   = the selection); its prompt/seed/quality/crop live in the layer's XMP (`hrgen:data`), so it
   can be regenerated after reopening. With a Generative layer active the bar shows ‹ n/N ›,
   its prompt and Regenerate; Properties shows the same plus variant buttons. Variants are kept in

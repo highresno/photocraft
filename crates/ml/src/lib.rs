@@ -277,7 +277,7 @@ pub struct GenRequest<'a> {
     pub seed: u64,
     /// Variants (images) to make, 1–8.
     pub count: u32,
-    /// Sampling steps (FLUX Klein: 8 fast, 16 best).
+    /// Sampling steps (FLUX Klein: 16 fast, 28 best).
     pub steps: u32,
 }
 

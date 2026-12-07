@@ -298,12 +298,19 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
     }
 
     let count = req.count.clamp(1, 8);
+    let prompt = if req.prompt.trim().is_empty() { "remove the object, continue the background naturally" } else { req.prompt.trim() };
+    // fork: FLUX Klein follows an instruction only as a reference edit (`-r` + prompt, no init
+    // image): that is stable-diffusion.cpp's documented use. A selection that covers (almost) the
+    // whole crop is such an edit; a smaller one repaints only the masked area (init + mask) and
+    // still sees the crop as a reference, so the prompt steers what is drawn there.
+    let covered = req.mask.iter().take(n).filter(|m| **m).count();
+    let edit = covered * 10 >= n * 9;
     let base = |masked: bool| {
         let mut c = Command::new(&cli);
         c.arg("--diffusion-model").arg(d.join(FILES[0].0));
         c.arg("--vae").arg(d.join(FILES[1].0));
         c.arg("--llm").arg(d.join(FILES[2].0));
-        c.arg("-p").arg(if req.prompt.trim().is_empty() { "remove the object, continue the background naturally" } else { req.prompt });
+        c.arg("-p").arg(prompt);
         c.arg("-r").arg(&init);
         for r in &refs {
             c.arg("-r").arg(r);
@@ -317,18 +324,32 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
         c.arg("-s").arg((req.seed & 0x7fff_ffff).to_string());
         c.arg("-b").arg(count.to_string());
         c.arg("-o").arg(out_dir.join("out.png"));
+        c.arg("-v");
         c.current_dir(cli.parent().unwrap_or(Path::new(".")));
         c
     };
-    let res = run(base(true), count, cancel, progress);
-    if let Err(Error::Failed(why)) = &res
+    let mut log = RunLog::start();
+    log.line(&format!(
+        "prompt: {prompt:?}\nmode: {}\nsize: {}x{}, selection covers {}%, variants {count}, steps {}, seed {}, references {}",
+        if edit { "edit (reference + prompt)" } else { "inpaint (init + mask + reference)" },
+        req.w,
+        req.h,
+        covered * 100 / n,
+        req.steps,
+        req.seed & 0x7fff_ffff,
+        refs.len()
+    ));
+    let res = run(base(!edit), count, cancel, progress, &mut log);
+    if !edit
+        && let Err(Error::Failed(why)) = &res
         && why.contains("exit")
     {
         // The runtime refused init image + mask for this model: a plain reference edit.
+        log.line("inpaint refused: retrying as a reference edit");
         clear_dir(&out_dir);
-        run(base(false), count, cancel, progress)?;
+        run(base(false), count, cancel, progress, &mut log).map_err(|e| log.fail(e))?;
     } else {
-        res?;
+        res.map_err(|e| log.fail(e))?;
     }
 
     let mut outs: Vec<PathBuf> = std::fs::read_dir(&out_dir).map_err(fail)?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("png"))).collect();
@@ -338,8 +359,9 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
         let (w, h, px) = read_png(&p)?;
         images.push(if (w, h) == (req.w, req.h) { px } else { crate::prep::resize_rgb(&px, w, h, req.w, req.h) });
     }
+    log.line(&format!("read {} image(s)", images.len()));
     if images.is_empty() {
-        return Err(fail("the model wrote no image"));
+        return Err(log.fail(fail("the model wrote no image")));
     }
     Ok(images)
 }
@@ -354,7 +376,9 @@ fn clear_dir(d: &Path) {
 
 /// Runs `sd-cli`, reporting its step counter (`n/m`) as progress over `count` images; the last
 /// lines of its output go into the error when it fails.
-fn run(mut c: Command, count: u32, cancel: &dyn Fn() -> bool, progress: &dyn Fn(f32)) -> Result<(), Error> {
+fn run(mut c: Command, count: u32, cancel: &dyn Fn() -> bool, progress: &dyn Fn(f32), log: &mut RunLog) -> Result<(), Error> {
+    log.command(&c);
+    let started = std::time::Instant::now();
     c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
     {
@@ -364,11 +388,12 @@ fn run(mut c: Command, count: u32, cancel: &dyn Fn() -> bool, progress: &dyn Fn(
     }
     let mut child = c.spawn().map_err(|e| fail(format!("could not start sd-cli: {e}")))?;
     let tail: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let all: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let frac: Arc<Mutex<(u32, f32)>> = Arc::new(Mutex::new((0, 0.0)));
     let mut readers = Vec::new();
     let streams: Vec<Box<dyn Read + Send>> = [child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>), child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>)].into_iter().flatten().collect();
     for s in streams {
-        let (tail, frac) = (tail.clone(), frac.clone());
+        let (tail, frac, all) = (tail.clone(), frac.clone(), all.clone());
         readers.push(std::thread::spawn(move || {
             let mut r = BufReader::new(s);
             let mut buf = Vec::new();
@@ -381,10 +406,21 @@ fn run(mut c: Command, count: u32, cancel: &dyn Fn() -> bool, progress: &dyn Fn(
                     }
                     if let Some(f) = step_fraction(line) {
                         let mut g = lock(&frac);
+                        if f < g.1 - 0.5 || f >= 1.0 {
+                            let mut a = lock(&all);
+                            if a.len() < LOG_LINES {
+                                a.push(line.chars().take(1000).collect());
+                            }
+                        }
                         if f < g.1 - 0.5 {
                             g.0 += 1;
                         }
                         g.1 = f;
+                    } else {
+                        let mut a = lock(&all);
+                        if a.len() < LOG_LINES {
+                            a.push(line.chars().take(1000).collect());
+                        }
                     }
                     let mut t = lock(&tail);
                     t.push(line.chars().take(300).collect());
@@ -399,6 +435,7 @@ fn run(mut c: Command, count: u32, cancel: &dyn Fn() -> bool, progress: &dyn Fn(
         if cancel() {
             let _ = child.kill();
             let _ = child.wait();
+            log.line("cancelled");
             return Err(fail("cancelled"));
         }
         match child.try_wait() {
@@ -413,11 +450,85 @@ fn run(mut c: Command, count: u32, cancel: &dyn Fn() -> bool, progress: &dyn Fn(
     for r in readers {
         let _ = r.join();
     }
+    log.output(&lock(&all), status.code(), started.elapsed());
     if !status.success() {
         let t = lock(&tail).join("\n");
         return Err(fail(format!("sd-cli exit {}: {t}", status.code().unwrap_or(-1))));
     }
     Ok(())
+}
+
+/// Lines of `sd-cli` output kept in the log per run.
+const LOG_LINES: usize = 4000;
+
+/// fork: `generative-fill.log` in the app's data folder (next to `models`): the exact `sd-cli`
+/// command, every line it printed and how it ended, for the last run (the one before is kept as
+/// `generative-fill.old.log`), so a bad or failed result can be diagnosed.
+pub fn log_path() -> Option<PathBuf> {
+    models_dir().and_then(|m| m.parent().map(|p| p.join("logs").join("generative-fill.log")))
+}
+
+struct RunLog {
+    text: String,
+}
+
+impl RunLog {
+    fn start() -> Self {
+        if let Some(p) = log_path() {
+            if let Some(dir) = p.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::rename(&p, p.with_extension("old.log"));
+        }
+        let mut log = RunLog { text: String::new() };
+        let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_secs()).unwrap_or(0);
+        log.line(&format!("Generative Fill (local), unix time {unix}"));
+        log
+    }
+
+    fn line(&mut self, s: &str) {
+        self.text.push_str(s);
+        self.text.push('\n');
+        self.flush();
+    }
+
+    fn command(&mut self, c: &Command) {
+        let quote = |s: &std::ffi::OsStr| {
+            let s = s.to_string_lossy();
+            if s.contains([' ', '"']) { format!("\"{}\"", s.replace('"', "\\\"")) } else { s.into_owned() }
+        };
+        let args: Vec<String> = std::iter::once(c.get_program()).chain(c.get_args()).map(quote).collect();
+        self.line(&format!("\n> {}", args.join(" ")));
+    }
+
+    fn output(&mut self, lines: &[String], code: Option<i32>, took: Duration) {
+        let mut s = String::new();
+        for l in lines {
+            s.push_str("  ");
+            s.push_str(l);
+            s.push('\n');
+        }
+        s.push_str(&format!("exit code {} after {:.1} s", code.map_or_else(|| "none".into(), |c| c.to_string()), took.as_secs_f32()));
+        self.line(&s);
+    }
+
+    /// Logs the error and adds where the log is to its message.
+    fn fail(&mut self, e: Error) -> Error {
+        match e {
+            Error::Failed(why) if why != "cancelled" => {
+                self.line(&format!("FAILED: {why}"));
+                let at = log_path().map(|p| format!(" (log: {})", p.display())).unwrap_or_default();
+                Error::Failed(format!("{why}{at}"))
+            }
+            e => e,
+        }
+    }
+
+    fn flush(&self) {
+        if let Some(p) = log_path() {
+            let _ = std::fs::write(p, &self.text);
+        }
+    }
 }
 
 /// `5/16` in a progress line → 5/16.

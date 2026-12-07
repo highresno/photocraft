@@ -35,9 +35,9 @@ const HISTORY: &str = "Generative Fill";
 /// Pixels the model works at: Fast and Best.
 const FAST_PX: f64 = 1_000_000.0;
 const BEST_PX: f64 = 1_600_000.0;
-/// Sampling steps: Fast and Best.
-const FAST_STEPS: u32 = 8;
-const BEST_STEPS: u32 = 16;
+/// Sampling steps: Fast and Best (fork: FLUX Klein's documented default is 16).
+const FAST_STEPS: u32 = 16;
+const BEST_STEPS: u32 = 28;
 /// Largest crop we read from the document (its side), so a huge selection can't exhaust memory.
 const MAX_CROP_SIDE: u32 = 12_000;
 /// Width of the ring outside the selection where the colour drift is measured, model pixels.
