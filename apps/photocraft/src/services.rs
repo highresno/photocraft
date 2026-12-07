@@ -42,7 +42,7 @@ fn open_filter_extensions(extensions: &[&str]) -> Vec<String> {
 /// picker defaults to another filter.
 const OPEN_FILTERS: &[(&str, &[&str])] = &[
     ("Photoshop", &["psd", "psb", "psdt"]),
-    ("Photo", &["pcraft"]), // fork: UPSTREAM.md › No PhotoCraft branding
+    ("Imagine (*.pcraft)", &["pcraft"]), // fork: UPSTREAM.md › No PhotoCraft branding
     ("Affinity", &["af", "afdesign", "afphoto", "afpub"]),
     ("Amiga IFF", &["iff", "lbm", "ilbm"]),
     ("BMP", &["bmp", "dib"]),
@@ -90,7 +90,7 @@ fn open_filters() -> Vec<(&'static str, Vec<String>)> {
 /// Windows adds the selected type's extension to a name whose extension isn't one of the type's,
 /// so `art.psb` typed under the PSD type would come back as `art.psb.psd`.
 const SAVE_FILTERS: &[(&str, &[&str])] = &[
-    ("Photo", &["pcraft"]), // fork: first, the default (UPSTREAM.md › Photo files by default; › No PhotoCraft branding)
+    ("Imagine (*.pcraft)", &["pcraft"]), // fork: first, the default (UPSTREAM.md › Photo files by default; › No PhotoCraft branding)
     ("PSD Document", &["psd", "psb"]),
     ("PSB Large Document", &["psb"]),
     ("Amiga IFF", &["iff"]),

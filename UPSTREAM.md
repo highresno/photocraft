@@ -2456,6 +2456,9 @@ the same commit. Format:
   (`SAVE_FILTERS` order). Both `// fork:`.
 - On sync: keep `pcraft` as the fallback extension and Photo first in `SAVE_FILTERS`; upstream UI
   tests that expect a `.psd` suggestion will differ.
+- 2026-12-07: the type is labelled "Imagine (*.pcraft)" in the Save As and Open lists (was
+  "Photo"), so it's clear it is the `.pcraft` work file. `services/tests.rs` expects that label
+  first in `SAVE_FILTERS`.
 
 ### Image Trace panel (since 2026-12-06)
 - What: Window › Image Trace, a dockable panel (tab 6 of the Character group) with the same fields
