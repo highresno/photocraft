@@ -108,11 +108,15 @@ the same commit. Format:
   Playhead. New drawing button in the header. Video files (MOV incl. ProRes 4444 with alpha, MP4,
   WebM, MKV, AVI, MXF…) open as video layers to draw on: File › Open / drop adds one to the open
   document (or a new document the video's size), Layer › Video Layers › New Video Layer from File
-  takes them too, and Animation mode opens. ffmpeg (separate program, not linked) decodes to a PNG
-  sequence in a temp folder (`crates/engine/src/hr_ffmpeg.rs`, hook at the top of
-  `video_cmds::load_frames`); the update system downloads a release essentials build once to
+  takes them too, and Animation mode opens. ffmpeg (separate program, not linked) reads the file
+  (`crates/engine/src/hr_ffmpeg.rs`, hook at the top of `video_cmds::load_frames`); the update
+  system downloads a release essentials build once to
   `%LOCALAPPDATA%\PhotoCraftHR\tools\ffmpeg\bin` (`hr_update/engine.rs` `ensure_ffmpeg`, started in
-  `hr_update/mod.rs`). Footage keeps upstream's 2 GB in-memory cap (about 10 s of 1080p).
+  `hr_update/mod.rs`). Footage streams from disk like After Effects, any length: the layer's
+  frames stay empty except where painted, and `crates/engine/src/hr_stream.rs` decodes forward
+  from the playhead into a shared 3 GB frame cache (36 frames read ahead; a jump restarts ffmpeg
+  at the new frame). `video_cmds::sync`/`store` have `// fork:` lines: an empty frame shows the
+  footage, and storing an unchanged footage frame keeps it empty. The file must stay where it was.
   Export video… in the timeline header: ProRes 422 HQ / ProRes 4444 (alpha) MOV, MP4 H.264, WebM
   VP9, GIF, PNG sequence; Start to End or whole timeline; 50/100/200 %. Engine `anim.exportVideo`
   (`cmd/hr_export_cmds.rs`) composites each frame (keys, Frame layers, video) and pipes raw RGBA

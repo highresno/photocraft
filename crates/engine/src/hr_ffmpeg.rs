@@ -1,6 +1,6 @@
 //! fork: video files through ffmpeg (UPSTREAM.md › Animation mode). MOV (ProRes and others), MP4,
-//! WebM, MKV and the like open as video layers: ffmpeg decodes them to a PNG sequence in a temporary
-//! folder, which the usual footage loader reads. ffmpeg is not part of the app: the update system
+//! WebM, MKV and the like open as video layers whose frames ffmpeg reads from the file as they are
+//! needed (`hr_stream`). ffmpeg is not part of the app: the update system
 //! downloads it once to `<PHOTOCRAFT_HR_HOME>/tools/ffmpeg/bin`; `PHOTOCRAFT_FFMPEG` or one on the
 //! `PATH` also works.
 
@@ -38,7 +38,7 @@ pub fn ffmpeg() -> Option<PathBuf> {
     c.status().ok().filter(|s| s.success()).map(|_| PathBuf::from("ffmpeg"))
 }
 
-fn hide(c: &mut Command) {
+pub(crate) fn hide(c: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -58,6 +58,8 @@ pub struct Probe {
     pub width: u32,
     pub height: u32,
     pub fps: Option<f32>,
+    /// Frame count from the clip's duration and rate.
+    pub frames: Option<usize>,
 }
 
 /// Read size and frame rate from ffmpeg's description of `path`.
@@ -81,7 +83,15 @@ fn parse_probe(text: &str) -> Option<Probe> {
     let rate =
         |unit: &str| words.windows(2).find(|w| w[1] == unit).and_then(|w| w[0].parse::<f32>().ok()).filter(|f| f.is_finite() && *f > 0.0 && *f <= 1000.0);
     let fps = rate("fps").or_else(|| rate("tbr"));
-    (size.0 > 0 && size.1 > 0).then_some(Probe { width: size.0, height: size.1, fps })
+    // "Duration: 00:01:23.45, start: …"
+    let duration = text.lines().find_map(|l| {
+        let d = l.trim().strip_prefix("Duration:")?.trim().split(',').next()?.trim();
+        let mut parts = d.split(':').map(|p| p.parse::<f64>().ok());
+        let (h, m, s) = (parts.next()??, parts.next()??, parts.next()??);
+        Some(h * 3600.0 + m * 60.0 + s)
+    });
+    let frames = duration.zip(fps).map(|(d, f)| (d * f64::from(f)).round()).filter(|n| n.is_finite() && *n >= 1.0 && *n <= 1.0e9).map(|n| n as usize);
+    (size.0 > 0 && size.1 > 0).then_some(Probe { width: size.0, height: size.1, fps, frames })
 }
 
 /// Decode `path` into numbered PNGs (with alpha when the video has it) in `dir`.
@@ -115,8 +125,8 @@ mod tests {
 
     #[test]
     fn reads_size_and_rate_from_ffmpegs_description() {
-        let text = "Input #0, mov,mp4\n  Stream #0:0[0x1](und): Video: prores (HQ) (apch / 0x68637061), yuv422p10le(tv, bt709), 1920x1080, 176000 kb/s, SAR 1:1 DAR 16:9, 25 fps, 25 tbr, 12800 tbn (default)";
-        assert_eq!(parse_probe(text), Some(Probe { width: 1920, height: 1080, fps: Some(25.0) }));
+        let text = "Input #0, mov,mp4\n  Duration: 00:01:00.00, start: 0.000000, bitrate: 176000 kb/s\n  Stream #0:0[0x1](und): Video: prores (HQ) (apch / 0x68637061), yuv422p10le(tv, bt709), 1920x1080, 176000 kb/s, SAR 1:1 DAR 16:9, 25 fps, 25 tbr, 12800 tbn (default)";
+        assert_eq!(parse_probe(text), Some(Probe { width: 1920, height: 1080, fps: Some(25.0), frames: Some(1500) }));
         let text = "Stream #0:0: Video: vp9 (Profile 0), yuva420p(tv), 640x360 [SAR 1:1 DAR 16:9], 29.97 tbr, 1k tbn";
         assert_eq!(parse_probe(text).map(|p| (p.width, p.fps)), Some((640, Some(29.97))));
         assert_eq!(parse_probe("Stream #0:0: Audio: aac"), None);
@@ -159,6 +169,11 @@ mod tests {
         s.execute("layer.videoLayers.newVideoLayerFromFile", serde_json::json!({"path": clip.to_string_lossy()})).unwrap();
         let t = s.active().unwrap().doc.timeline.clone().unwrap();
         assert_eq!(t.duration, 6);
+        // The footage stays in the file: the layer holds no frame pixels, yet shows the picture.
+        let st = s.active().unwrap();
+        let l = st.doc.layer(st.active_layer.unwrap()).unwrap();
+        assert!(l.video.as_ref().unwrap().frames.iter().all(|f| f.tile_count() == 0));
+        assert!(matches!(&l.content, photocraft_doc::LayerContent::Raster(r) if r.tile_count() > 0));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

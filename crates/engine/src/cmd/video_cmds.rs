@@ -54,6 +54,10 @@ pub fn sync(doc: &mut Document) {
 fn sync_layers(layers: &mut [Layer], cur: usize) {
     for l in layers.iter_mut() {
         let frame = l.video.as_ref().and_then(|v| {
+            // fork: footage of a video file comes from the file (UPSTREAM.md › Animation mode).
+            if let Some(f) = hr_streamed_frame(v, cur) {
+                return Some(f);
+            }
             let visible = if v.show_altered { &v.frames } else { v.original_frames.as_ref().unwrap_or(&v.frames) };
             visible.get(cur.min(visible.len().saturating_sub(1))).cloned()
         });
@@ -81,7 +85,13 @@ fn store_layers(layers: &mut [Layer], cur: usize) {
             let at = cur.min(v.frames.len().saturating_sub(1));
             // When showing the original, the layer's displayed surface is a preview,
             // not an edit to write over the altered frame (#3060).
+            // fork: an untouched frame of a streamed clip stays empty, so it costs no memory and
+            // keeps showing the footage (UPSTREAM.md › Animation mode).
+            let untouched = hr_streamed_path(v).is_some()
+                && v.frames.get(at).is_some_and(|f| f.tile_count() == 0)
+                && hr_streamed_frame(v, at).is_some_and(|f| f.changed_rect(s).is_some_and(|r| r.is_empty()));
             if (v.show_altered || v.original_frames.is_none())
+                && !untouched
                 && let Some(f) = v.frames.get_mut(at)
             {
                 *f = s.clone();
@@ -91,6 +101,29 @@ fn store_layers(layers: &mut [Layer], cur: usize) {
             store_layers(ch, cur);
         }
     }
+}
+
+/// fork: the file of a video layer whose footage streams from disk (UPSTREAM.md › Animation mode).
+fn hr_streamed_path(v: &VideoData) -> Option<&str> {
+    match &v.source {
+        photocraft_doc::VideoSource::File { path } if crate::hr_stream::is_streamed(path) => Some(path),
+        _ => None,
+    }
+}
+
+/// fork: what a streamed video layer shows at frame `cur`: a painted frame, or the footage read
+/// from its file. `None` for footage held in memory, or when the file can't be read.
+fn hr_streamed_frame(v: &VideoData, cur: usize) -> Option<Surface> {
+    let path = hr_streamed_path(v)?;
+    let at = cur.min(v.frames.len().saturating_sub(1));
+    let painted = v.frames.get(at).filter(|f| f.tile_count() > 0);
+    if v.show_altered
+        && let Some(f) = painted
+    {
+        return Some(f.clone());
+    }
+    let fmt = v.frames.get(at).map(Surface::format)?;
+    crate::hr_stream::frame(path, at, fmt)
 }
 
 /// The active layer, if it's a video layer.
@@ -393,13 +426,15 @@ fn tiff_page_error(display: &std::path::Path, name: &str, page: usize, error: ph
 /// document's format.
 fn load_frames(path: &str, fmt: photocraft_color::PixelFormat, opts: &photocraft_io::ImportOptions) -> Result<Footage> {
     let p = std::path::Path::new(path);
-    // fork: a video file goes through ffmpeg as a PNG sequence (UPSTREAM.md › Animation mode).
+    // fork: a video file is read through ffmpeg (UPSTREAM.md › Animation mode).
+    // Its frames stay in the file and are read as the playhead reaches them (`hr_stream`), so a
+    // clip of any length opens at once: the layer holds one empty frame per frame of footage.
     if crate::hr_ffmpeg::is_video(p) && p.is_file() {
-        let probe = crate::hr_ffmpeg::probe(p).map_err(EngineError::Other)?;
-        let dir = crate::hr_ffmpeg::temp_dir();
-        let loaded = crate::hr_ffmpeg::decode(p, &dir).map_err(EngineError::Other).and_then(|()| load_frames(&dir.to_string_lossy(), fmt, opts));
-        let _ = std::fs::remove_dir_all(&dir);
-        return loaded.map(|f| Footage { fps: probe.fps.or(f.fps), ..f });
+        let info = crate::hr_stream::info(path).map_err(EngineError::Other)?;
+        if info.frames >= crate::timeline_cmds::MAX_DURATION {
+            return Err(EngineError::Other(format!("the footage has more than {} frames", crate::timeline_cmds::MAX_DURATION)));
+        }
+        return Ok(Footage { frames: vec![Surface::new(fmt); info.frames], fps: Some(info.fps), warnings: Vec::new() });
     }
     let is_img = |f: &std::path::Path| {
         matches!(
@@ -627,7 +662,18 @@ fn frames_to_layers(s: &mut Session, p: &Value) -> Result<Value> {
         .ok_or_else(|| EngineError::BadParams { cmd: "file.import.videoFramesToLayers".into(), msg: "need `path`".into() })?
         .to_string();
     let fmt = s.active().ok_or(EngineError::NoDocument)?.doc.pixel_format();
-    let Footage { frames, warnings, .. } = load_frames(&path, fmt, &footage_import_options(s))?;
+    let Footage { mut frames, warnings, .. } = load_frames(&path, fmt, &footage_import_options(s))?;
+    // fork: a video file's frames are read from it here, one layer each (UPSTREAM.md › Animation mode).
+    if crate::hr_stream::is_streamed(&path) {
+        let info = crate::hr_stream::info(&path).map_err(EngineError::Other)?;
+        let each = u64::from(info.width) * u64::from(info.height) * fmt.bytes_per_pixel() as u64;
+        if each.saturating_mul(frames.len() as u64) > footage_byte_limit() {
+            return Err(EngineError::Other(format!("the footage needs more than {} MiB of layers; open it as a video layer instead", footage_byte_limit() >> 20)));
+        }
+        for (i, f) in frames.iter_mut().enumerate() {
+            *f = crate::hr_stream::frame(&path, i, fmt).ok_or_else(|| EngineError::Other(format!("could not read frame {} of `{path}`", i + 1)))?;
+        }
+    }
     let n = frames.len();
     s.edit("Video Frames to Layers", |doc, active| {
         let mut above = *active;
