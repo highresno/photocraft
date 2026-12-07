@@ -112,6 +112,7 @@ pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
 pub mod hr_live_async; // fork: slow live Effects render in the background
 pub mod hr_pathfinder_cmds;
 pub mod hr_anim_cmds; // fork: Animation mode
+pub(crate) mod hr_flare_follow; // fork: effect points follow their layer
 pub mod hr_frames_cmds; // fork: Animation mode › Frame layers
 pub mod hr_export_cmds; // fork: Animation mode › video export
 pub mod hr_vector_tools_cmds; // fork: Illustrator-style vector tools

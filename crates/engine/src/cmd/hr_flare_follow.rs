@@ -1,0 +1,183 @@
+//! fork: points an effect places on the image follow its layer (UPSTREAM.md › Lens Flare). Lens
+//! Flare's flares and optical centre, Blur Gallery pins and the centres, lights and ends of other
+//! live effects are stored as fractions of the canvas. When an edit moves, scales or turns the
+//! layer, they are carried along by the same transform (sizes scale, angles turn) and the layer's
+//! Effects are rendered again. The transform is read from the layer's non-destructive transform
+//! when it has one (exact, rotation included), else from its content box: a move of the same size,
+//! or (not for pixel layers, whose box also grows as you paint) a uniform scale.
+
+use photocraft_doc::{Document, Layer, LayerContent, LayerId, hr_anim};
+use serde_json::{Value, json};
+
+/// Points as fractions of the canvas, by param keys.
+const PAIRS: [(&str, &str); 6] = [("centerX", "centerY"), ("lightX", "lightY"), ("targetX", "targetY"), ("startX", "startY"), ("endX", "endY"), ("opticalX", "opticalY")];
+
+/// A transform of document points, with its scale and turn (degrees, clockwise on screen).
+struct Delta {
+    h: [f64; 9],
+    scale: f64,
+    turn: f64,
+}
+
+impl Delta {
+    fn map(&self, p: [f64; 2]) -> [f64; 2] {
+        let h = &self.h;
+        let w = h[6] * p[0] + h[7] * p[1] + h[8];
+        if w.abs() < 1e-12 {
+            return p;
+        }
+        [(h[0] * p[0] + h[1] * p[1] + h[2]) / w, (h[3] * p[0] + h[4] * p[1] + h[5]) / w]
+    }
+}
+
+fn mul(a: &[f64; 9], b: &[f64; 9]) -> [f64; 9] {
+    let mut r = [0.0; 9];
+    for i in 0..3 {
+        for j in 0..3 {
+            r[i * 3 + j] = (0..3).map(|k| a[i * 3 + k] * b[k * 3 + j]).sum();
+        }
+    }
+    r
+}
+
+fn inverse(m: &[f64; 9]) -> Option<[f64; 9]> {
+    let [a, b, c, d, e, f, g, h, i] = *m;
+    let det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    if det.abs() < 1e-12 || !det.is_finite() {
+        return None;
+    }
+    let k = 1.0 / det;
+    Some([
+        (e * i - f * h) * k,
+        (c * h - b * i) * k,
+        (b * f - c * e) * k,
+        (f * g - d * i) * k,
+        (a * i - c * g) * k,
+        (c * d - a * f) * k,
+        (d * h - e * g) * k,
+        (b * g - a * h) * k,
+        (a * e - b * d) * k,
+    ])
+}
+
+fn delta(before: &Layer, after: &Layer) -> Option<Delta> {
+    if let (Some(b), Some(a)) = (before.hr_xform.as_deref(), after.hr_xform.as_deref())
+        && b.map != a.map
+    {
+        let h = mul(&a.map, &inverse(&b.map)?);
+        let scale = (h[0] * h[4] - h[1] * h[3]).abs().sqrt();
+        let turn = h[3].atan2(h[0]).to_degrees();
+        return (scale.is_finite() && scale > 1e-6).then_some(Delta { h, scale, turn });
+    }
+    let (bb, ab) = (hr_anim::content_box(before), hr_anim::content_box(after));
+    if bb.is_empty() || ab.is_empty() || bb == ab {
+        return None;
+    }
+    let (bw, bh, aw, ah) = (f64::from(bb.width()), f64::from(bb.height()), f64::from(ab.width()), f64::from(ab.height()));
+    let same = bb.width() == ab.width() && bb.height() == ab.height();
+    let (sx, sy) = (aw / bw, ah / bh);
+    let uniform = (sx - sy).abs() <= 0.01 * sx.max(sy);
+    if !same && (matches!(after.content, LayerContent::Raster(_)) || !uniform) {
+        return None;
+    }
+    let s = if same { 1.0 } else { (sx + sy) / 2.0 };
+    let (tx, ty) = (f64::from(ab.x0) - f64::from(bb.x0) * s, f64::from(ab.y0) - f64::from(bb.y0) * s);
+    Some(Delta { h: [s, 0.0, tx, 0.0, s, ty, 0.0, 0.0, 1.0], scale: s, turn: 0.0 })
+}
+
+/// Carry the stage's points by `d` (canvas `c` = [x0, y0, w, h]); `true` when anything changed.
+fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
+    // Upstream's Lens Flare and the render filters place points in the layer's own pixels.
+    if matches!(command, "filter.render.lensFlare" | "filter.render.clouds" | "filter.render.differenceClouds" | "filter.render.fibers") {
+        return false;
+    }
+    let Some(o) = p.as_object_mut() else { return false };
+    let mut changed = false;
+    let mut point = |obj: &mut serde_json::Map<String, Value>, kx: &str, ky: &str| {
+        let (Some(x), Some(y)) = (obj.get(kx).and_then(Value::as_f64), obj.get(ky).and_then(Value::as_f64)) else { return };
+        let q = d.map([c[0] + x * c[2], c[1] + y * c[3]]);
+        let (nx, ny) = ((q[0] - c[0]) / c[2], (q[1] - c[1]) / c[3]);
+        if nx.is_finite() && ny.is_finite() {
+            obj.insert(kx.into(), json!((nx * 10000.0).round() / 10000.0));
+            obj.insert(ky.into(), json!((ny * 10000.0).round() / 10000.0));
+            changed = true;
+        }
+    };
+    for (kx, ky) in PAIRS {
+        point(o, kx, ky);
+    }
+    let scale = |obj: &mut serde_json::Map<String, Value>, k: &str, lo: f64, hi: f64| {
+        if let Some(v) = obj.get(k).and_then(Value::as_f64) {
+            obj.insert(k.into(), json!((v * d.scale).clamp(lo, hi)));
+        }
+    };
+    let turned = |v: f64| ((v + d.turn + 180.0).rem_euclid(360.0) - 180.0) * 10.0;
+    for key in ["flares", "pins"] {
+        if let Some(list) = o.get_mut(key).and_then(Value::as_array_mut) {
+            for item in list {
+                let Some(obj) = item.as_object_mut() else { continue };
+                point(obj, "x", "y");
+                if key == "flares" {
+                    scale(obj, "size", 10.0, 400.0);
+                } else {
+                    scale(obj, "blur", 0.0, 500.0);
+                    scale(obj, "radiusX", 0.001, 4.0);
+                    scale(obj, "radiusY", 0.001, 4.0);
+                }
+                if let Some(a) = obj.get("angle").and_then(Value::as_f64) {
+                    obj.insert("angle".into(), json!(turned(a).round() / 10.0));
+                }
+            }
+        }
+    }
+    changed
+}
+
+/// Follow every layer's moves, scales and turns this edit made (see the module docs).
+pub(crate) fn follow(before: &Document, doc: &mut Document) {
+    let b = doc.bounds();
+    let c = [f64::from(b.x0), f64::from(b.y0), f64::from(b.width().max(1)), f64::from(b.height().max(1))];
+    if before.bounds() != b {
+        // A canvas change (crop, canvas size, image size) is its own matter.
+        return;
+    }
+    let mut todo: Vec<(LayerId, Delta)> = Vec::new();
+    for (_, _, l) in doc.walk() {
+        let Some(sm) = l.filter_stack() else { continue };
+        if !sm.smart_filters.iter().any(|f| PAIRS.iter().any(|(x, _)| f.params.get(x).is_some()) || f.params.get("flares").is_some() || f.params.get("pins").is_some()) {
+            continue;
+        }
+        let Some(old) = before.layer(l.id) else { continue };
+        if let Some(d) = delta(old, l) {
+            todo.push((l.id, d));
+        }
+    }
+    for (id, d) in todo {
+        let mut changed = false;
+        if let Some(sm) = doc.layer_mut(id).and_then(Layer::filter_stack_mut) {
+            for f in &mut sm.smart_filters {
+                changed |= follow_params(&f.command, &mut f.params, &d, c);
+            }
+        }
+        if changed {
+            let _ = crate::fx_layer_cmds::refresh_live_layer(doc, id);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_flare_moves_scales_and_turns_with_its_layer() {
+        let d = Delta { h: [2.0, 0.0, 10.0, 0.0, 2.0, 20.0, 0.0, 0.0, 1.0], scale: 2.0, turn: 30.0 };
+        let mut p = json!({"flares": [{"x": 0.5, "y": 0.5, "size": 100.0, "angle": 170.0}], "opticalX": 0.0, "opticalY": 0.0});
+        assert!(follow_params("filter.render.hrLensFlare", &mut p, &d, [0.0, 0.0, 100.0, 100.0]));
+        let f = &p["flares"][0];
+        assert!((f["x"].as_f64().unwrap() - 1.1).abs() < 1e-6 && (f["y"].as_f64().unwrap() - 1.2).abs() < 1e-6);
+        assert!((f["size"].as_f64().unwrap() - 200.0).abs() < 1e-6);
+        assert!((f["angle"].as_f64().unwrap() + 160.0).abs() < 1e-6, "turns past 180 and wraps");
+        assert!((p["opticalX"].as_f64().unwrap() - 0.1).abs() < 1e-6);
+    }
+}
