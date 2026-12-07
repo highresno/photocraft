@@ -238,6 +238,9 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("wand", include_bytes!("../../../assets/icons/wand.svg")),
     ("wand-sparkles", include_bytes!("../../../assets/icons/wand-sparkles.svg")),
     ("x", include_bytes!("../../../assets/icons/x.svg")),
+    // fork: the save prompt's rows (UPSTREAM.md › Save prompt as a menu).
+    ("save", include_bytes!("../../../assets/icons/save.svg")),
+    ("save-all", include_bytes!("../../../assets/icons/save-all.svg")),
     ("zoom-in", include_bytes!("../../../assets/icons/zoom-in.svg")),
     ("zoom-out", include_bytes!("../../../assets/icons/zoom-out.svg")),
 ];

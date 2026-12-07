@@ -10,7 +10,6 @@ use photocraft_doc::DocId;
 use serde_json::{Value, json};
 
 use crate::PhotocraftApp;
-use crate::widgets::{ButtonRole, DialogButton};
 
 const EXIT: &str = "file.exit";
 
@@ -23,8 +22,8 @@ pub struct Prompt {
     docs: Vec<DocId>,
     /// The document whose question has already put keyboard focus on its default answer.
     focused: Option<DocId>,
-    /// "Apply to All" is ticked. It is only offered while more than one document is left to ask about.
-    apply_all: bool,
+    /// fork: how many documents the prompt asks about in all, for "2 of 3" (UPSTREAM.md › Save prompt as a menu).
+    total: usize,
     /// The answer given to every document still to ask about, once "Apply to All" was used.
     auto: Option<Answer>,
     /// The document `auto` answered last: if it is asked about again, its save didn't go through.
@@ -90,13 +89,14 @@ pub fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> bool {
         log::warn!("quitting a window that lost its GPU device before its unsaved work could be saved for recovery");
         return false;
     }
+    let total = docs.len();
     let prompt = Prompt {
         id: id.to_string(),
         params: params.clone(),
         target,
         docs,
         focused: None,
-        apply_all: false,
+        total,
         auto: None,
         auto_answered: None,
         auto_control: false,
@@ -201,9 +201,9 @@ fn advance(app: &mut PhotocraftApp, ctx: &egui::Context) {
         if !rest.is_empty() {
             show_tab(app, rest.first().copied());
             if let Some(p) = app.discard.as_mut() {
-                p.docs = rest;
-                // Apply to All covered the documents asked about; these are asked about afresh.
-                (p.apply_all, p.auto, p.auto_answered, p.auto_control) = (false, None, None, false);
+                (p.total, p.docs) = (rest.len(), rest);
+                // Save All covered the documents asked about; these are asked about afresh.
+                (p.auto, p.auto_answered, p.auto_control) = (None, None, false);
             }
             return;
         }
@@ -323,108 +323,60 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             if let Some(p) = app.discard.as_mut() {
                 p.auto = None;
                 p.auto_control = false;
-                p.apply_all = false;
             }
         }
         None => {}
     }
-    let (title, message) = if reverts {
-        ("Revert", crate::i18n::fmt(tl!("Revert “{name}” to the last saved version? Your changes will be lost."), &[("name", &name)]))
-    } else {
-        let template = if exits {
-            tl!("Do you want to save the changes you made to “{name}” before quitting?")
-        } else {
-            tl!("Do you want to save the changes you made to “{name}” before closing?")
-        };
-        (tl!("Unsaved changes"), crate::i18n::fmt(template, &[("name", &name)]))
-    };
     // Each question comes up with its default answer focused, as in Photoshop: the arrow keys then
     // move between the answers and Enter presses the focused one (#6441).
-    let mut apply_all = app.discard.as_ref().is_some_and(|p| p.apply_all);
     if let Some(p) = app.discard.as_mut() {
         p.focused = Some(doc);
     }
     let mac = ctx.os() == egui::os::OperatingSystem::Mac;
-    // The answers in the platform's words; `dialog_buttons` puts them in its order. Windows (and
-    // Linux) ask Yes / No / Cancel with Y, N and Esc, as Photoshop does there; macOS asks
-    // Don't Save / Cancel / Save. Esc always cancels (the modal closes on it).
-    // Yes/No already show Y/N. Cancel gets C on every platform (#4582). macOS still hides the
-    // letters and keeps the shortcut.
-    let cancel = (ButtonRole::Cancel, "Cancel", Some(Key::C), 84.0, Answer::Cancel);
-    let buttons = if reverts {
-        vec![(ButtonRole::Default, "Revert", Some(Key::R), 84.0, Answer::Discard), cancel]
-    } else if mac {
-        vec![
-            (ButtonRole::Default, "Save", Some(Key::S), 84.0, Answer::Save),
-            (ButtonRole::Alternate, "Don't Save", Some(Key::D), 100.0, Answer::Discard),
-            cancel,
-        ]
+    // fork: drawn as a small menu with the keys on the right (UPSTREAM.md › Save prompt as a menu).
+    let (remaining, total) = app.discard.as_ref().map_or((1, 1), |p| (p.docs.len(), p.total.max(p.docs.len())));
+    let thumb = index_of(app, doc).and_then(|i| {
+        let size = app.session.documents().get(i).map(|d| egui::vec2(d.doc.size.width as f32, d.doc.size.height as f32))?;
+        crate::canvas::navigator_texture(app, ctx, i).map(|t| (t, size))
+    });
+    let subtitle = if reverts {
+        tl!("Your changes will be lost").to_string()
+    } else if total > 1 {
+        crate::i18n::fmt(tl!("{n} of {total} unsaved"), &[("n", &(total - remaining + 1).to_string()), ("total", &total.to_string())])
+    } else if exits {
+        tl!("Unsaved changes, before quitting").to_string()
     } else {
-        vec![(ButtonRole::Default, "Yes", Some(Key::Y), 84.0, Answer::Save), (ButtonRole::Alternate, "No", Some(Key::N), 84.0, Answer::Discard), cancel]
+        tl!("Unsaved changes").to_string()
     };
-    // The letters answer bare. macOS also takes ⌘D for Don't Save, the Mac shortcut Photoshop's
-    // prompt keeps (#11282): the shortcuts hold their keys while the prompt is up
-    // (`shortcuts::handle_modal_canvas_keys`), so the key isn't Select › Deselect here.
-    let mut answer = ctx.input_mut(|i| {
-        let letter = buttons.iter().find(|b| b.2.is_some_and(|k| i.consume_key(egui::Modifiers::NONE, k))).map(|b| b.4);
-        if letter.is_none() && mac && !reverts && i.consume_key(egui::Modifiers::COMMAND, Key::D) { Some(Answer::Discard) } else { letter }
-    });
-    let labels = button_labels(mac, &buttons.iter().map(|b| (b.1, b.2)).collect::<Vec<_>>());
-    let row: Vec<DialogButton> =
-        buttons.iter().zip(&labels).map(|(b, label)| DialogButton::new(b.0, label, b.3).focus(focus && b.0 == ButtonRole::Default)).collect();
-    let modal_id = egui::Id::unique("discard-prompt");
-    // fork: closed from a tab's × or middle click: the prompt's top centre sits just below the
-    // pointer, kept on screen (UPSTREAM.md › Save prompt at the pointer).
-    let modal = match at {
-        Some(pos) => egui::Modal::new(modal_id).area(
-            egui::Area::new(modal_id)
-                .kind(egui::UiKind::Modal)
-                .sense(egui::Sense::hover())
-                .order(egui::Order::Foreground)
-                .interactable(true)
-                .pivot(egui::Align2::CENTER_TOP)
-                .fixed_pos(pos + egui::vec2(0.0, 12.0))
-                .constrain(true),
-        ),
-        None => egui::Modal::new(modal_id),
+    let title = if reverts {
+        crate::i18n::fmt(tl!("Revert “{name}”?"), &[("name", &name)])
+    } else {
+        crate::i18n::fmt(tl!("Save “{name}”?"), &[("name", &name)])
     };
-    let modal = modal.show(ctx, |ui| {
-        ui.set_max_width(420.0);
-        ui.label(egui::RichText::new(tl!(&title)).font(crate::theme::semibold(15.0)));
-        ui.add_space(4.0);
-        crate::widgets::hairline(ui);
-        ui.add_space(8.0);
-        ui.label(message);
-        ui.add_space(8.0);
-        if offer_all {
-            crate::widgets::checkbox(ui, &mut apply_all, tl!("Apply to All"));
-        }
-        ui.add_space(12.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 10.0;
-            if let Some(role) = crate::widgets::dialog_buttons(ui, &row) {
-                answer = buttons.iter().find(|b| b.0 == role).map(|b| b.4);
-            }
-        });
-    });
-    if modal.should_close() {
-        answer = Some(Answer::Cancel);
+    let view = hr_popover::View { title, subtitle, reverts, offer_all, remaining, focus, at, thumb };
+    let mut pick = hr_popover::keys(ctx, &view, mac);
+    let (clicked, close) = hr_popover::show(ctx, &view);
+    pick = pick.or(clicked);
+    if pick.is_none() && close {
+        pick = Some(hr_popover::Pick::Cancel);
     }
-    // Enter takes the default answer, unless Tab focused a button: that one took the Enter as a click.
-    if answer.is_none() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter)) {
-        answer = buttons.iter().find(|b| b.0 == ButtonRole::Default).map(|b| b.4);
+    // Enter takes the default answer, unless the arrow keys or Tab focused a row: that one took
+    // the Enter as a click.
+    if pick.is_none() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter)) {
+        pick = Some(if reverts { hr_popover::Pick::Discard } else { hr_popover::Pick::Save });
     }
-    if let Some(p) = app.discard.as_mut() {
-        p.apply_all = apply_all;
+    let Some(pick) = pick else { return };
+    let answer = match pick {
+        hr_popover::Pick::Save | hr_popover::Pick::SaveAll => Answer::Save,
+        hr_popover::Pick::Discard => Answer::Discard,
+        hr_popover::Pick::Cancel => Answer::Cancel,
+    };
+    if pick == hr_popover::Pick::SaveAll && offer_all {
+        apply_to_rest(app, doc, answer, false);
     }
-    if let Some(answer) = answer {
-        if apply_all && offer_all {
-            apply_to_rest(app, doc, answer, false);
-        }
-        if let Err(e) = apply(app, ctx, doc, answer, false) {
-            app.ui.status = e;
-            app.ui.status_error = true;
-        }
+    if let Err(e) = apply(app, ctx, doc, answer, false) {
+        app.ui.status = e;
+        app.ui.status_error = true;
     }
 }
 
@@ -552,7 +504,7 @@ pub(crate) fn answer_choice(app: &mut PhotocraftApp, ctx: &egui::Context, choice
     };
     // The client's answer replaces one Apply to All left behind (a save that failed at once).
     if let Some(p) = app.discard.as_mut() {
-        (p.apply_all, p.auto, p.auto_answered, p.auto_control) = (false, None, None, false);
+        (p.auto, p.auto_answered, p.auto_control) = (None, None, false);
     }
     if all {
         apply_to_rest(app, doc, answer, from_control);
@@ -568,33 +520,7 @@ enum Answer {
     Cancel,
 }
 
-/// macOS keeps the plain button wording even though the keyboard shortcuts still work.
-#[cfg(test)]
-fn button_label(mac: bool, label: &str, key: Option<Key>) -> String {
-    button_labels(mac, &[(label, key)]).into_iter().next().unwrap_or_default()
-}
-
-/// The labels of one dialog's buttons, each with its key in the same style: "(Y)es" when every
-/// translation starts with its key, otherwise appended to all ("Ja (Y)", "Nein (N)") (#5564).
-fn button_labels(mac: bool, buttons: &[(&str, Option<Key>)]) -> Vec<String> {
-    let starts_with_key =
-        |label: &str, k: Key| label.chars().next().and_then(crate::menu_keys::label_key).is_some_and(|c| k.name().chars().eq(std::iter::once(c)));
-    let inline = buttons.iter().all(|&(label, key)| key.is_none_or(|k| starts_with_key(tl!(label), k)));
-    buttons
-        .iter()
-        .map(|&(label, key)| {
-            let text = tl!(label);
-            match key {
-                None => text.to_string(),
-                Some(_) if mac => text.to_string(),
-                Some(k) => match text.chars().next().and_then(|c| text.split_at_checked(c.len_utf8())) {
-                    Some((first, rest)) if inline => format!("({first}){rest}"),
-                    _ => format!("{text} ({})", k.name()),
-                },
-            }
-        })
-        .collect()
-}
+mod hr_popover; // fork: UPSTREAM.md › Save prompt as a menu
 
 #[cfg(test)]
 mod tests;

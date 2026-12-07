@@ -181,27 +181,6 @@ fn exit_is_held_back_until_confirmed() {
     assert!(app.allow_close);
 }
 
-#[test]
-fn mnemonic_labels_bracket_the_key() {
-    assert_eq!(button_label(false, "Don't Save", Some(Key::D)), "(D)on't Save");
-    assert_eq!(button_label(false, "Guardar", Some(Key::S)), "Guardar (S)");
-    assert_eq!(button_label(false, "保存", Some(Key::S)), "保存 (S)");
-}
-
-/// Fixed ASCII access keys do not mistake a dotted Azerbaijani i for dotless I.
-#[test]
-fn azerbaijani_dialog_button_mnemonics_use_locale_casing() {
-    if !crate::i18n::needs_catalogs() {
-        return;
-    }
-    let az = crate::i18n::Lang::from_code("az").unwrap();
-    crate::i18n::with_language(az, || {
-        assert_eq!(button_label(false, "i", Some(Key::I)), "i (I)");
-        assert_eq!(button_label(false, "ı", Some(Key::I)), "(ı)");
-        assert_eq!(button_label(false, "İ", Some(Key::I)), "İ (I)");
-    });
-}
-
 type Prompted = egui_kittest::Harness<'static, PhotocraftApp>;
 
 /// The unsaved-changes prompt for `command` over `app`'s dirty documents, as `os` draws it (with
@@ -229,33 +208,87 @@ fn prompt_on(os: egui::os::OperatingSystem) -> Prompted {
     prompt_for(app, "file.closeAll", os)
 }
 
-/// The buttons named `labels`, sorted by where they are drawn, left to right.
-fn drawn_order<'a>(h: &Prompted, labels: [&'a str; 3]) -> Vec<&'a str> {
+/// fork: the rows of the prompt for two unsaved documents, top to bottom (UPSTREAM.md › Save prompt as a menu).
+const ROWS: [&str; 4] = ["Save", "Save All (2)", "Don't Save", "Cancel"];
+
+/// The rows named `labels`, sorted by where they are drawn, top to bottom.
+fn drawn_order<'a>(h: &Prompted, labels: &[&'a str]) -> Vec<&'a str> {
     use egui_kittest::kittest::Queryable;
-    let mut v = labels.map(|l| (h.get_by_label(l).rect().left(), l)).to_vec();
+    let mut v: Vec<(f32, &str)> = labels.iter().map(|&l| (h.get_by_label(l).rect().top(), l)).collect();
     v.sort_by(|a, b| a.0.total_cmp(&b.0));
     v.into_iter().map(|(_, l)| l).collect()
 }
 
-/// Tab walks `labels` left to right from the focused default answer, `labels[default]`, and
-/// wraps; Shift+Tab steps back. When the prompt offers "Apply to All", that box is one more
-/// stop, in front of the answers.
-fn tab_walks(h: &mut Prompted, labels: [&str; 3], default: usize) {
-    use egui_kittest::kittest::Queryable;
-    let mut stops = labels.to_vec();
-    if h.query_by_label("Apply to All").is_some() {
-        stops.insert(0, "Apply to All");
-    }
-    let (n, at) = (stops.len(), default + stops.len() - 3);
-    assert_eq!(focused(h, &stops), Some(stops[at]));
+/// Tab walks `labels` from the focused first one, and wraps; Shift+Tab steps back.
+fn tab_walks(h: &mut Prompted, labels: &[&str]) {
+    let n = labels.len();
+    assert_eq!(focused(h, labels), Some(labels[0]));
     for step in 1..=n {
         h.key_press(Key::Tab);
         h.run_steps(2);
-        assert_eq!(focused(h, &stops), Some(stops[(at + step) % n]));
+        assert_eq!(focused(h, labels), Some(labels[step % n]));
     }
     h.key_press_modifiers(egui::Modifiers::SHIFT, Key::Tab);
     h.run_steps(2);
-    assert_eq!(focused(h, &stops), Some(stops[(at + n - 1) % n]));
+    assert_eq!(focused(h, labels), Some(labels[n - 1]));
+}
+
+/// The default answer has keyboard focus as each question comes up, so the arrow keys move
+/// between the answers and Enter presses the one they reached, as in Photoshop (#6441).
+#[test]
+fn each_question_comes_up_with_the_default_answer_focused() {
+    let mut h = prompt_on(egui::os::OperatingSystem::Windows);
+    assert_eq!(focused(&h, &ROWS), Some("Save"));
+    h.key_press(Key::ArrowDown);
+    h.run_steps(2);
+    h.key_press(Key::ArrowDown);
+    h.run_steps(2);
+    assert_eq!(focused(&h, &ROWS), Some("Don't Save"));
+    h.key_press(Key::Enter);
+    h.run_steps(2);
+    assert_eq!(docs_left(&h), Some(1), "Enter pressed Don't Save");
+    assert_eq!(focused(&h, &["Save", "Don't Save", "Cancel"]), Some("Save"), "the next question starts on the default again");
+}
+
+/// fork: every platform lists Save, Save All, Don't Save and Cancel top to bottom; the letters
+/// answer bare (N and D Don't Save, C Cancel).
+#[test]
+fn the_prompt_lists_its_answers_as_rows_on_every_platform() {
+    for os in [egui::os::OperatingSystem::Windows, egui::os::OperatingSystem::Nix, egui::os::OperatingSystem::Mac] {
+        let mut h = prompt_on(os);
+        assert_eq!(drawn_order(&h, &ROWS), ROWS, "{os:?}");
+        tab_walks(&mut h, &ROWS);
+        h.key_press(if os == egui::os::OperatingSystem::Mac { Key::D } else { Key::N });
+        h.run_steps(2);
+        assert_eq!(docs_left(&h), Some(1), "{os:?}: the letter answered the first document");
+        h.key_press(Key::C);
+        h.run_steps(2);
+        assert!(h.state().discard.is_none());
+        assert_eq!(h.state().session.documents().len(), 1, "Cancel keeps the unanswered document");
+    }
+}
+
+/// fork: A answers Save All, which starts with saving the document asked about.
+#[test]
+fn save_all_saves_the_rest_without_asking_again() {
+    let mut h = prompt_on(egui::os::OperatingSystem::Windows);
+    let (show, asked) = crate::file_dialog::fake(vec![None]);
+    h.state_mut().services.file_dialog = Some(show);
+    h.key_press(Key::A);
+    h.run_steps(2);
+    assert_eq!(asked.borrow().len(), 1, "A started saving the first document");
+    assert_eq!(docs_left(&h), Some(2), "backing out of the save dialog keeps both documents");
+}
+
+#[test]
+fn save_all_is_only_offered_while_several_documents_are_left() {
+    use egui_kittest::kittest::Queryable;
+    let mut one_dirty = app_with_docs(2);
+    make_dirty(&mut one_dirty, 0);
+    let h = prompt_for(one_dirty, "file.closeAll", egui::os::OperatingSystem::Windows);
+    assert!(h.query_by_label_contains("Save All").is_none(), "only one document is unsaved");
+    let h = prompt_on(egui::os::OperatingSystem::Windows);
+    assert!(h.query_by_label("Save All (2)").is_some());
 }
 
 fn docs_left(h: &Prompted) -> Option<usize> {
@@ -268,81 +301,17 @@ fn focused<'a>(h: &Prompted, labels: &[&'a str]) -> Option<&'a str> {
     labels.iter().copied().find(|l| h.get_by_label(l).is_focused())
 }
 
-/// The default answer has keyboard focus as each question comes up, so the arrow keys move
-/// between the answers and Enter presses the one they reached, as in Photoshop (#6441).
-#[test]
-fn each_question_comes_up_with_the_default_answer_focused() {
-    let mut h = prompt_on(egui::os::OperatingSystem::Windows);
-    let labels = ["(Y)es", "(N)o", "(C)ancel"];
-    assert_eq!(focused(&h, &labels), Some("(Y)es"));
-    h.key_press(Key::ArrowRight);
-    h.run_steps(2);
-    assert_eq!(focused(&h, &labels), Some("(N)o"));
-    h.key_press(Key::Enter);
-    h.run_steps(2);
-    assert_eq!(docs_left(&h), Some(1), "Enter pressed No");
-    assert_eq!(focused(&h, &labels), Some("(Y)es"), "the next question starts on the default again");
-
-    let mut h = prompt_on(egui::os::OperatingSystem::Mac);
-    let labels = ["Don't Save", "Cancel", "Save"];
-    assert_eq!(focused(&h, &labels), Some("Save"));
-    h.key_press(Key::ArrowLeft);
-    h.run_steps(2);
-    assert_eq!(focused(&h, &labels), Some("Cancel"));
-}
-
-#[test]
-fn windows_and_linux_ask_yes_no_cancel_with_the_default_first() {
-    for os in [egui::os::OperatingSystem::Windows, egui::os::OperatingSystem::Nix] {
-        let mut h = prompt_on(os);
-        let labels = ["(Y)es", "(N)o", "(C)ancel"];
-        assert_eq!(drawn_order(&h, labels), labels, "{os:?}");
-        tab_walks(&mut h, labels, 0);
-        h.key_press(Key::N);
-        h.run_steps(2);
-        assert_eq!(docs_left(&h), Some(1), "N answered the first document");
-        h.key_press(Key::C);
-        h.run_steps(2);
-        assert!(h.state().discard.is_none());
-        assert_eq!(h.state().session.documents().len(), 1, "Cancel keeps the unanswered document");
-    }
-}
-
-/// "Apply to All" (a checkbox, as in Photoshop) gives the answer to every document still to ask about.
-#[test]
-fn apply_to_all_discards_the_rest_without_asking_again() {
-    use egui_kittest::kittest::Queryable;
-    let mut h = prompt_on(egui::os::OperatingSystem::Windows);
-    h.get_by_label("Apply to All").click();
-    h.run_steps(2);
-    h.key_press(Key::N);
-    h.run_steps(8);
-    assert!(h.state().discard.is_none());
-    assert!(h.state().session.documents().is_empty(), "No was applied to both unsaved documents");
-}
-
-#[test]
-fn apply_to_all_is_only_offered_while_several_documents_are_left() {
-    use egui_kittest::kittest::Queryable;
-    let mut one_dirty = app_with_docs(2);
-    make_dirty(&mut one_dirty, 0);
-    let h = prompt_for(one_dirty, "file.closeAll", egui::os::OperatingSystem::Windows);
-    assert!(h.query_by_label("Apply to All").is_none(), "only one document is unsaved");
-    let h = prompt_on(egui::os::OperatingSystem::Windows);
-    assert!(h.query_by_label("Apply to All").is_some());
-}
-
 /// A save that was cancelled or failed brings its document back: asking again beats retrying forever.
 #[test]
 fn a_document_that_comes_back_after_apply_to_all_is_asked_about_again() {
     let mut h = prompt_on(egui::os::OperatingSystem::Windows);
     let first = doc_id(h.state(), 0);
     if let Some(p) = h.state_mut().discard.as_mut() {
-        (p.apply_all, p.auto, p.auto_answered) = (true, Some(Answer::Save), Some(first));
+        (p.auto, p.auto_answered) = (Some(Answer::Save), Some(first));
     }
     h.run_steps(3);
     let prompt = h.state().discard.as_ref().unwrap();
-    assert!(prompt.auto.is_none() && !prompt.apply_all);
+    assert!(prompt.auto.is_none());
     assert_eq!(docs_left(&h), Some(2), "both documents are still waiting for an answer");
 }
 
@@ -356,12 +325,12 @@ fn a_document_dirtied_after_apply_to_all_is_asked_about() {
     let late = doc_id(h.state(), 2);
     make_dirty(h.state_mut(), 2);
     if let Some(p) = h.state_mut().discard.as_mut() {
-        (p.apply_all, p.auto) = (true, Some(Answer::Discard));
+        p.auto = Some(Answer::Discard);
     }
     h.run_steps(8);
     let prompt = h.state().discard.as_ref().unwrap();
     assert_eq!(prompt.docs, vec![late], "the two unsaved documents were discarded, the late one is asked about");
-    assert!(prompt.auto.is_none() && !prompt.apply_all);
+    assert!(prompt.auto.is_none());
     assert_eq!(h.state().session.documents().len(), 1);
 }
 
@@ -391,7 +360,7 @@ fn a_control_answer_clears_a_stale_apply_to_all() {
     let mut h = prompt_for(app, "file.closeAll", egui::os::OperatingSystem::Windows);
     let (first, last) = (doc_id(h.state(), 0), doc_id(h.state(), 2));
     if let Some(p) = h.state_mut().discard.as_mut() {
-        (p.apply_all, p.auto, p.auto_answered) = (true, Some(Answer::Discard), Some(first));
+        (p.auto, p.auto_answered) = (Some(Answer::Discard), Some(first));
     }
     let ctx = h.ctx.clone();
     answer_control(h.state_mut(), &ctx, "dontSave").unwrap();
@@ -467,48 +436,6 @@ fn cancel_after_no_keeps_the_unanswered_documents_and_the_app_open() {
     assert_eq!(h.state().session.documents().len(), 1);
     assert_eq!(doc_id(h.state(), 0), second);
     assert!(h.state().session.documents()[0].is_dirty(), "the unanswered document keeps its changes");
-}
-
-#[test]
-fn macos_hides_mnemonics_but_other_platforms_keep_them() {
-    assert_eq!(button_label(true, "Don't Save", Some(Key::D)), tl!("Don't Save"));
-    assert_eq!(button_label(true, "Cancel", Some(Key::C)), tl!("Cancel"));
-    assert_eq!(button_label(false, "Don't Save", Some(Key::D)), "(D)on't Save");
-    assert_eq!(button_label(false, "Cancel", Some(Key::C)), "(C)ancel");
-}
-
-/// German "Ja" doesn't start with Y, so every button appends its key rather than mixing
-/// "Ja (Y)" with "(N)ein" (#5564).
-#[test]
-fn one_dialog_shows_every_key_in_the_same_style() {
-    let buttons = [("Yes", Some(Key::Y)), ("No", Some(Key::N)), ("Cancel", Some(Key::C))];
-    assert_eq!(button_labels(false, &buttons), ["(Y)es", "(N)o", "(C)ancel"]);
-    if !crate::i18n::needs_catalogs() {
-        return;
-    }
-    let german = crate::i18n::Lang::from_code("de").unwrap();
-    crate::i18n::with_language(german, || {
-        let shown: Vec<&str> = buttons.iter().map(|(label, _)| crate::i18n::tr(german, label)).collect();
-        assert_eq!(button_labels(true, &buttons), shown);
-        let labels = button_labels(false, &buttons);
-        let appended: Vec<String> = shown.iter().zip(&buttons).map(|(text, (_, key))| format!("{text} ({})", key.map_or("", |k| k.name()))).collect();
-        assert!(labels.iter().all(|label| label.starts_with('(')) || labels == appended, "{labels:?}");
-    });
-}
-
-#[test]
-fn macos_asks_dont_save_cancel_save_with_the_default_last() {
-    let mut h = prompt_on(egui::os::OperatingSystem::Mac);
-    let labels = ["Don't Save", "Cancel", "Save"];
-    assert_eq!(drawn_order(&h, labels), labels);
-    tab_walks(&mut h, labels, 2);
-    h.key_press(Key::D);
-    h.run_steps(2);
-    assert_eq!(docs_left(&h), Some(1), "D answered the first document");
-    h.key_press(Key::C);
-    h.run_steps(2);
-    assert!(h.state().discard.is_none());
-    assert_eq!(h.state().session.documents().len(), 1, "Cancel keeps the unanswered document");
 }
 
 /// ⌘D is Don't Save on macOS, as in Photoshop's prompt (#11282). The Windows prompt (Yes / No /
@@ -590,15 +517,17 @@ fn enter_takes_the_default_answer_or_the_focused_button() {
     h.state_mut().services.file_dialog = Some(show);
     h.key_press(Key::Enter);
     h.run_steps(2);
-    assert_eq!(asked.borrow().len(), 1, "Enter answered Yes, which saves");
+    assert_eq!(asked.borrow().len(), 1, "Enter answered Save, which saves");
     assert_eq!(docs_left(&h), Some(2));
-    // Tab from the focused Yes to No: Enter now presses it.
+    // Tab from the focused Save past Save All to Don't Save: Enter now presses it.
+    h.key_press(Key::Tab);
+    h.run_steps(2);
     h.key_press(Key::Tab);
     h.run_steps(2);
     h.key_press(Key::Enter);
     h.run_steps(2);
     assert_eq!(asked.borrow().len(), 1, "no second dialog");
-    assert_eq!(docs_left(&h), Some(1), "Enter pressed the focused No");
+    assert_eq!(docs_left(&h), Some(1), "Enter pressed the focused Don't Save");
 }
 
 #[test]
@@ -627,10 +556,10 @@ fn saving_from_the_prompt_waits_for_the_save_dialog_then_closes() {
     h.key_press(Key::Y);
     h.run_steps(3);
     assert!(h.state().file_dialog_open());
-    assert!(h.query_by_label("(Y)es").is_none(), "the prompt waits behind the dialog");
+    assert!(h.query_by_label("Save").is_none(), "the prompt waits behind the dialog");
     answer(&mut h, None);
     assert_eq!(docs_left(&h), Some(1));
-    assert_eq!(focused(&h, &["(Y)es", "(N)o", "(C)ancel"]), Some("(Y)es"), "the prompt comes back with Yes focused");
+    assert_eq!(focused(&h, &["Save", "Don't Save", "Cancel"]), Some("Save"), "the prompt comes back with Save focused");
     // Saving closes the document.
     h.key_press(Key::Y);
     h.run_steps(3);
@@ -672,14 +601,14 @@ fn saving_from_the_prompt_waits_for_the_question_whether_to_replace() {
     };
     let id = save(&mut h);
     assert!(h.state().file_dialog_open());
-    assert!(h.query_by_label("(Y)es").is_none(), "the prompt waits behind the question");
+    assert!(h.query_by_label("Save").is_none(), "the prompt waits behind the question");
     assert!(written.borrow().is_empty());
 
     crate::dialogs::cancel(h.state_mut(), id).unwrap();
     h.run_steps(2);
     assert!(written.borrow().is_empty(), "Cancel writes nothing");
     assert_eq!(docs_left(&h), Some(1));
-    assert_eq!(focused(&h, &["(Y)es", "(N)o", "(C)ancel"]), Some("(Y)es"), "the prompt comes back");
+    assert_eq!(focused(&h, &["Save", "Don't Save", "Cancel"]), Some("Save"), "the prompt comes back");
 
     let id = save(&mut h);
     crate::dialogs::confirm(h.state_mut(), id).unwrap();
@@ -722,7 +651,7 @@ fn saving_from_the_prompt_waits_for_a_background_save_then_closes() {
     h.key_press(Key::Y);
     h.run_steps(3);
     assert!(h.state().saving());
-    assert!(h.query_by_label("(Y)es").is_none(), "the prompt waits for the save");
+    assert!(h.query_by_label("Save").is_none(), "the prompt waits for the save");
     assert_eq!(h.state().session.documents().len(), 1, "still open while saving");
     gate.store(true, Ordering::Relaxed);
     let t = std::time::Instant::now();

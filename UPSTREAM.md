@@ -2882,6 +2882,25 @@ the same commit. Format:
 - On sync: if upstream changes how tabs close or how the prompt is drawn, keep `close_at_pointer`
   and the `at` branch around `egui::Modal`.
 
+### Save prompt as a menu (since 2026-12-07)
+- What: the "Unsaved changes" prompt (Yes / No / Cancel with "(Y)es" letters and an Apply to All
+  box) is now a small menu: the file's thumbnail and "Save “name”?" on top ("2 of 3 unsaved" when
+  several files are asked about), then rows Save (lit) / Save All (N) / Don't Save / Cancel, each
+  with its key on the right (Enter or S, A, D, Esc; Y, N and C still work, ⌘D on macOS). Opened
+  from a tab's × or the window's ×, it hangs under the pointer with a notch pointing at it and
+  nothing behind it dims; otherwise it is centred over a light dim. Revert shows Revert (red, R)
+  and Cancel. Same rows on every platform. Save All replaces Apply to All (Don't Save All stays for
+  control clients as `dontSaveAll`).
+- Why: Magnus found the old box ugly and picked version "A · Menu" (with the notch) from the
+  prototype https://claude.ai/artifact/UrhREPUADrrjwghRFvKNyp.
+- Files: `dialogs/discard_ui/hr_popover.rs` (drawing and keys), `dialogs/discard_ui.rs` (`show`
+  calls it; `Prompt::total` replaces `apply_all`; the old `button_labels` mnemonics are gone),
+  `dialogs/discard_ui/tests.rs` (row tests replace the Yes/No/mnemonic ones), `panels/titlebar.rs`
+  (the window × sets `discard_at`), `icon_data.rs` + `assets/icons/save.svg`, `save-all.svg`
+  (Hugeicons floppy-disk and save-all, MIT).
+- On sync: if upstream changes the prompt's buttons or keys, keep `hr_popover` and fold their
+  behaviour into its rows; upstream's mnemonic tests for this prompt stay dropped.
+
 ### Start on a layer (since 2026-12-07)
 - What: a new or opened document starts with the top layer inside its artboard active, not the
   artboard itself.

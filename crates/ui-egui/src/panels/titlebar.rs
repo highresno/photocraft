@@ -270,10 +270,14 @@ pub fn caption_buttons(app: &mut PhotocraftApp, ui: &mut Ui, bar: Rect) {
     let content = ui.ctx().content_rect();
     let windows = s.family == CaptionFamily::Windows;
     let mut clicked = None;
+    let mut close_at = None; // fork: UPSTREAM.md › Save prompt as a menu
     for (c, r, centre) in layout(&s, bar, bar.left().max(content.left()), bar.right().min(content.right())) {
         let resp = ui.interact(r, caption_id(c), if windows { Sense::click() } else { Sense::click_and_drag() });
         if resp.drag_started_by(PointerButton::Primary) {
             start_os_move(ui.ctx());
+        }
+        if c == Caption::Close {
+            close_at = Some(pos2(r.center().x, r.center().y + 13.0)); // fork: under the × face
         }
         let pressed = resp.is_pointer_button_down_on() && resp.hovered();
         if windows {
@@ -309,7 +313,10 @@ pub fn caption_buttons(app: &mut PhotocraftApp, ui: &mut Ui, bar: Rect) {
         Some(Caption::Maximize) => toggle_maximize(ui.ctx()),
         Some(Caption::Close) => {
             let ctx = ui.ctx().clone();
+            // fork: the save prompt hangs under the × (UPSTREAM.md › Save prompt as a menu).
+            app.discard_at = close_at;
             let _ = crate::menus::invoke(app, &ctx, "file.exit", json!({}));
+            app.discard_at = None;
         }
         None => {}
     }
