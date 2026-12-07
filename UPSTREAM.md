@@ -1378,10 +1378,10 @@ the same commit. Format:
   button works in both modes (Magnus: no mode-specific shortcuts).
 
 ### Keep quality when transforming (since 2026-12-05)
-- What: Preferences > General > Keep Quality When Transforming (off by default since 2026-12-06,
-  saved as `general.keepQualityTransforming` so the earlier default-on value is not reused;
-  Magnus left the choice to Claude, and an automatic Smart Object surprised more than it
-  helped). A Free Transform
+- What: Preferences > General > Keep Quality When Transforming (on by default; off from
+  2026-12-06 to 2026-12-07, when Magnus asked for it on again; saved as
+  `general.keepQualityOnTransform`, a new key, so the "off" the 2026-12-06 default wrote into his
+  settings is not reused). A Free Transform
   that scales, rotates, skews or distorts one whole pixel layer (no selection, not the Background,
   not a mask) first converts it to a smart object, so the original pixels are kept and scaling
   down and up again never blurs. Plain moves, several layers, warps and layers the transform made
@@ -1391,7 +1391,8 @@ the same commit. Format:
 - Why: Magnus liked how Compositor keeps every layer's full resolution under transforms.
 - Files: `crates/ui-egui/src/tools/transform_tool/hr_keep_quality.rs` (new), `// fork:` lines in
   `transform_tool.rs` (mod) and `transform_tool/commit.rs`, pref field
-  `general.keepQualityWhenTransforming` in `crates/engine/src/prefs.rs`.
+  `general.keepQualityOnTransform` in `crates/engine/src/prefs.rs` (label in
+  `prefs/prefs_ui/fields.rs`).
 - On sync: if upstream reworks `commit()` in the transform tool, re-hook `before`/`after` around
   the `edit.transform` call. If upstream adds its own "smart transform" option, ask Magnus.
 

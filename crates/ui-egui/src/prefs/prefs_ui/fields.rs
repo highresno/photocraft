@@ -36,7 +36,7 @@ pub(super) fn humanize(key: &str) -> String {
         "automaticallyCheckUpdates" => return "Automatically Check for Updates".into(),
         "vectorMaskEditOverlay" => return "Show Hidden Part While Editing a Vector Mask".into(), // fork
         "crosshairToolPointer" => return "Crosshair Pointer with Tool Icon".into(),              // fork
-        "keepQualityTransforming" => return "Keep Quality When Transforming".into(),             // fork
+        "keepQualityOnTransform" => return "Keep Quality When Transforming".into(),             // fork
         "vectorMaskOverlayColor" => return "Vector Mask Overlay Color".into(),                   // fork
         "vectorMaskOverlayOpacity" => return "Vector Mask Overlay Strength (%)".into(),          // fork
         "smartObjectEffects" => return "Effects When Converting to Smart Object".into(),     // fork
