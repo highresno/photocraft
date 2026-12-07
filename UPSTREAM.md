@@ -2321,6 +2321,17 @@ the same commit. Format:
   with a transform box open when the press is off the box (`hr_move_live::hand_press_off_box`,
   hooked in `canvas.rs`); upstream's Hand yielded to an open box everywhere, so after a paste it
   did nothing until a click closed the box.
+  Where a layer sits for membership is `hr_model::nest_bounds` (2026-12-07, used by settle and
+  `auto_nest`): its own content, never an effect layer's (After Effects-style Adjustment Layer)
+  rendered pixels, which change whenever the layers below change; before, any Paste/Duplicate/Move
+  re-rendered FLARE-type effect layers and settle threw them off their board to the top. Groups
+  measure without their effect layers. Settle skips layers with Lock Position, Lock All or the
+  artboard lock; a Duplicate's copies stay where Duplicate put them (a copy of a layer hanging
+  past its board fell off it before); artboard edits (new, Add Beside, move, resize,
+  Delete Artboard) re-home only layers on no board (they join a board now under them, the rest go
+  above every board; board layers stay with their board). Effect layers refresh again after a
+  layer changed board. Test: `crates/engine/tests/hr_artboard_membership.rs` (own binary, the
+  model is a process-wide switch).
   Layers on no board render on the pasteboard: `fit_canvas` also grows the canvas to their bounds
   (`hr_model::loose_bounds`), after settling and when a document opens.
   No canvas edge in an artboard document: the pasteboard reaches a few screen pixels past the canvas

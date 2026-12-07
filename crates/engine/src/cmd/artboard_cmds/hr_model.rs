@@ -198,10 +198,33 @@ pub(crate) fn note_paste_in_place(on: bool) {
 }
 
 /// Edits that move or place layers: after them a layer belongs to the board its centre is on.
+/// Artboard edits (new, moved, resized, deleted boards) count too: then the layers on no board
+/// are looked at, since a board may now lie under them.
 fn places_layers(label: &str) -> bool {
-    ["Paste", "Place", "Duplicate", "Transform", "Scale", "Rotate", "Skew", "Distort", "Perspective", "Warp", "Flip", "Align", "Distribute", "Nudge", "Move", "Via Copy", "Via Cut"]
-        .iter()
-        .any(|k| label.contains(k))
+    [
+        "Paste", "Place", "Duplicate", "Transform", "Scale", "Rotate", "Skew", "Distort", "Perspective", "Warp", "Flip", "Align", "Distribute", "Nudge", "Move",
+        "Via Copy", "Via Cut", "Artboard",
+    ]
+    .iter()
+    .any(|k| label.contains(k))
+}
+
+/// Where a layer sits, for which board it belongs to: its own content, never what it shows of
+/// others. An effect layer (After Effects-style Adjustment Layer) renders the layers below it, so
+/// its pixels cover whatever they cover and change whenever they change: it has no place of its
+/// own and stays where it is put, as adjustment and fill layers do. A group is where its
+/// contents are, without its effect layers.
+pub(crate) fn nest_bounds(l: &Layer) -> Option<Rect> {
+    if crate::fx_layer_cmds::is_effect_layer(l) {
+        return None;
+    }
+    match l.children() {
+        Some(children) => {
+            let r = children.iter().filter_map(nest_bounds).fold(Rect::EMPTY, |a, b| a.union(&b));
+            (!r.is_empty()).then_some(r)
+        }
+        None => crate::layer_multi_cmds::layer_bounds(l),
+    }
 }
 
 /// After every edit, while the model is on: membership follows position, as in Illustrator.
@@ -214,11 +237,14 @@ fn places_layers(label: &str) -> bool {
 ///
 /// Only direct children of boards and top-level layers are looked at; a layer inside an
 /// ordinary group goes with its group.
-pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &str, active: &mut Option<LayerId>) {
+///
+/// True when a layer changed board (effect layers then need their composite below again).
+pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &str, active: &mut Option<LayerId>) -> bool {
     if !enabled() || !doc.has_artboards() || !places_layers(label) {
-        return;
+        return false;
     }
-    let bounds = |l: &Layer| crate::layer_multi_cmds::layer_bounds(l);
+    let bounds = nest_bounds;
+    let board_edit = label.contains("Artboard");
     let mut moved: Vec<LayerId> = Vec::new();
     let mut fresh: Vec<LayerId> = Vec::new();
     let tops: Vec<&Layer> = doc.layers.iter().flat_map(|t| if t.artboard().is_some() { t.children().unwrap_or(&[]).iter().collect::<Vec<_>>() } else { vec![t] }).collect();
@@ -226,15 +252,34 @@ pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &s
         if l.artboard().is_some() || doc.is_background(l.id) {
             continue;
         }
+        // A locked layer stays on its board: Lock Position and Lock All keep it where it is.
+        let locks = doc.effective_locks(l.id);
+        if locks.position || locks.all || locks.artboard {
+            continue;
+        }
+        let loose = doc.artboard_of(l.id).is_none();
+        if board_edit {
+            // A board was made, moved, resized or deleted: a board's own layers go with it (one
+            // hanging past its edge stays), the layers on no board join one now under them.
+            if loose {
+                moved.push(l.id);
+            }
+            continue;
+        }
         match before.layer(l.id) {
+            // A copy is where its original is, so it stays where Duplicate put it (beside the
+            // original, or on the board Duplicate to Artboard chose): a copy of a layer that hangs
+            // past its board's edge no longer drops off the board.
+            None if label.contains("Duplicate") => {}
             None => fresh.push(l.id),
             Some(old) if bounds(old) != bounds(l) => moved.push(l.id),
             Some(_) => {}
         }
     }
     if moved.is_empty() && fresh.is_empty() {
-        return;
+        return false;
     }
+    let mut changed = false;
     // Pasted off every board: into the middle of the active one.
     if label.contains("Paste") && !PASTE_IN_PLACE.with(std::cell::Cell::get) {
         let boards: Vec<Rect> = doc.artboards().iter().map(|b| b.2.rect).collect();
@@ -253,12 +298,13 @@ pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &s
                 if let Some(l) = doc.layer_mut(*id) {
                     crate::commands::translate_layer(&snapshot, l, dx, dy);
                     crate::vector_cmds::translate_vectors(&snapshot, l, f64::from(dx), f64::from(dy));
+                    changed = true;
                 }
             }
         }
     }
     let ids: Vec<LayerId> = moved.iter().chain(fresh.iter()).copied().collect();
-    crate::layer_multi_cmds::auto_nest(doc, &ids);
+    changed |= !crate::layer_multi_cmds::auto_nest(doc, &ids).is_empty();
     // Loose layers above every board, in their order.
     let last_board = doc.layers.iter().rposition(|l| l.artboard().is_some());
     if let Some(last) = last_board {
@@ -270,6 +316,7 @@ pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &s
                 let l = doc.layers.remove(i);
                 doc.layers.push(l);
                 end -= 1;
+                changed = true;
             } else {
                 i += 1;
             }
@@ -282,6 +329,7 @@ pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &s
     {
         *active = ids.last().copied();
     }
+    changed
 }
 
 /// The area a dialog previews for `layer`: its artboard while the model is on (an adjustment

@@ -252,7 +252,8 @@ pub(crate) fn auto_nest(doc: &mut Document, ids: &[LayerId]) -> Vec<LayerId> {
         if l.clipped && crate::clip_group::base_of(doc, l.id).is_some() {
             continue;
         }
-        let bounds = crate::layer_multi_cmds::layer_bounds(l);
+        // fork: an effect layer has no place of its own (UPSTREAM.md › Illustrator-style artboards).
+        let bounds = crate::artboard_cmds::hr_model::nest_bounds(l);
         let Some(bounds) = bounds.filter(|b| !b.is_empty()) else { continue };
         let (from, to) = (doc.artboard_of(l.id), board_under(&boards, bounds));
         let clipped = if l.clipped { Vec::new() } else { crate::clip_group::clipped_above(doc, l.id) };

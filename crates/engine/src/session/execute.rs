@@ -287,7 +287,9 @@ impl Session {
         crate::cmd::hr_flare_follow::follow(&before, &mut doc); // fork: effect points follow their layer
         crate::cmd::hr_anim_cmds::after_edit(&before, &mut doc); // fork: Animation mode keys what changed
         crate::hr_vector_layer::drop_emptied_if_enabled(&before, &mut doc, &mut active); // fork: emptied Vector layers go
-        crate::artboard_cmds::hr_model::settle_if_enabled(&before, &mut doc, label, &mut active); // fork: layers belong to the board they are on
+        if crate::artboard_cmds::hr_model::settle_if_enabled(&before, &mut doc, label, &mut active) {
+            crate::fx_layer_cmds::refresh_all(&mut doc); // fork: layers belong to the board they are on
+        }
         crate::artboard_cmds::hr_model::transparent_boards_if_enabled(&mut doc); // fork: boards are transparent
         if let Err(error) = photocraft_raster::spill::check_since(scratch_generation).and_then(|()| before.scratch_health()).and_then(|()| doc.scratch_health())
         {
