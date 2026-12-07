@@ -132,13 +132,16 @@ fn drawing_cmd(s: &mut Session, p: &Value) -> Result<Value> {
             set_cell(d, cs, f - cs);
         }
         let id = add_drawing(doc, group, f, len).ok_or_else(|| bad(CMD, "could not add a drawing"))?;
-        // A layer made from a picture: the new drawing starts as the one it follows.
-        if doc.layer(group).is_some_and(copies_drawings)
-            && let Some(prev) = covering.or_else(|| all.iter().filter(|(_, (cs, _))| *cs < f).max_by_key(|(_, (cs, _))| *cs).copied())
-            && let Some(content) = doc.layer(prev.0).map(|l| l.content.clone())
+        // The new drawing keeps the mask of the one it follows; a picture's also its pixels.
+        let copy = doc.layer(group).is_some_and(copies_drawings);
+        if let Some(prev) = covering.or_else(|| all.iter().filter(|(_, (cs, _))| *cs < f).max_by_key(|(_, (cs, _))| *cs).copied())
+            && let Some((content, mask)) = doc.layer(prev.0).map(|l| (l.content.clone(), l.mask.clone()))
             && let Some(d) = doc.layer_mut(id)
         {
-            d.content = content;
+            if copy {
+                d.content = content;
+            }
+            d.mask = mask;
         }
         crate::cmd::hr_anim_cmds::apply(doc);
         *active = Some(id);
@@ -217,6 +220,10 @@ fn draw_per_frame(s: &mut Session, p: &Value) -> Result<Value> {
         d.opacity = 1.0;
         d.visible = true;
         d.name = "Drawing 1".into();
+        // Its mask becomes the first drawing's (the layer shows the playhead drawing's mask).
+        if let Some(m) = d.mask.as_mut() {
+            m.enabled = false;
+        }
         set_cell(&mut d, 0, len);
         doc.layer_mut(gid).and_then(Layer::children_mut).ok_or_else(|| bad(CMD, "could not make the group"))?.push(d);
         crate::cmd::hr_anim_cmds::apply(doc);
@@ -241,6 +248,7 @@ fn stop_per_frame(s: &mut Session, group: LayerId) -> Result<Value> {
         l.name = g.name.clone();
         l.opacity = g.opacity;
         l.visible = g.visible;
+        l.mask = g.mask.clone();
         l.xmp = None;
         let id = l.id;
         doc.insert_above(Some(group), l);
@@ -499,5 +507,25 @@ mod tests {
         let back = s.execute("anim.drawPerFrame", json!({"layer": pic, "on": false})).unwrap()["layer"].as_u64().unwrap();
         let doc = &s.active().unwrap().doc;
         assert!(doc.layer(LayerId(g)).is_none() && cell(doc.layer(LayerId(back)).unwrap()).is_none());
+    }
+
+    /// A mask painted on a layer drawn per frame stays with the drawing at the playhead.
+    #[test]
+    fn each_drawing_keeps_its_own_mask() {
+        let mut s = session();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        s.execute("edit.fillForeground", json!({})).unwrap();
+        let g = s.execute("anim.drawPerFrame", json!({})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("layer.select", json!({"layer": g})).unwrap();
+        s.execute("timeline.setFrame", json!({"frame": 4})).unwrap();
+        s.execute("anim.drawing", json!({"layer": g, "auto": true})).unwrap();
+        s.execute("layer.select", json!({"layer": g})).unwrap();
+        s.execute("layer.layerMask.hideAll", json!({})).unwrap();
+        let mask_on = |s: &Session| s.active().unwrap().doc.layer(LayerId(g)).unwrap().mask.is_some();
+        assert!(mask_on(&s));
+        s.execute("timeline.setFrame", json!({"frame": 1})).unwrap();
+        assert!(!mask_on(&s), "frame 1's drawing has no mask");
+        s.execute("timeline.setFrame", json!({"frame": 6})).unwrap();
+        assert!(mask_on(&s), "frame 4's drawing keeps its mask");
     }
 }

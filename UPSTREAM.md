@@ -137,6 +137,12 @@ the same commit. Format:
   so it stays sharp. Moving it with the Move tool keys Position once it is animated. Auto Key does
   not start position animation by itself (a stroke moves the centre of the pixels too). Vector
   shapes, text and smart objects don't animate position yet.
+  Masks per frame: on a layer drawn per frame each drawing keeps its own mask (switched off on
+  the drawing); the layer shows the playhead drawing's mask (`apply_frames` mirrors it), and a mask
+  painted, added or deleted there is stored back on that drawing after every edit
+  (`hr_anim::store_frame_masks`, called from `after_edit`). New drawings keep the mask of the one
+  before. Painting the mask with Auto Key on gives the frame its own drawing first
+  (`frame_press`).
   Onion skin (header button, on by default, `hr_anim_onion`): in Animation mode the drawings just
   before and after the playhead's show at 25 % (drawing opacity is managed by the timeline).
 - Why: Magnus 2026-12-07, approved prototype (artifact "Animation mode"): animate layer values

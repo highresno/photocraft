@@ -398,8 +398,12 @@ const ONION: f32 = 0.25;
 fn apply_frames(layers: &mut [Layer], frame: u32, onion: bool, depth: usize) {
     for l in layers {
         let frames = is_frames(l);
+        let mut mirror = None;
         if let Some(ch) = l.children_mut() {
             if frames {
+                // Each drawing keeps its own mask (switched off, so it doesn't apply twice); the
+                // layer shows the one of the drawing at the playhead, where it is painted.
+                mirror = Some(ch.iter().find(|d| cell(d).is_some_and(|c| cell_covers(c, frame))).and_then(|d| d.mask.clone()));
                 let cells: Vec<Option<(u32, u32)>> = ch.iter().map(cell).collect();
                 let now = cells.iter().flatten().find(|c| cell_covers(**c, frame)).map(|c| c.0);
                 // The drawings that end just before the playhead's and start right after it.
@@ -415,6 +419,54 @@ fn apply_frames(layers: &mut [Layer], frame: u32, onion: bool, depth: usize) {
             } else if depth < 64 {
                 apply_frames(ch, frame, onion, depth + 1);
             }
+        }
+        if let Some(m) = mirror {
+            let enabled = l.mask.as_ref().is_none_or(|m| m.enabled);
+            l.mask = m.map(|mut m| {
+                m.enabled = enabled;
+                m
+            });
+        }
+    }
+}
+
+fn same_mask(a: Option<&crate::LayerMask>, b: Option<&crate::LayerMask>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(a), Some(b)) => {
+            a.surface.changed_rect(&b.surface).is_some_and(|r| r.is_empty())
+                && a.density == b.density
+                && a.feather == b.feather
+                && a.expand == b.expand
+                && a.linked == b.linked
+        }
+        _ => false,
+    }
+}
+
+/// Keep a mask painted, added or deleted on a layer drawn per frame: it belongs to the drawing at
+/// the playhead. Call after every edit, before the playhead moves.
+pub fn store_frame_masks(doc: &mut Document) {
+    let frame = doc.timeline.as_ref().map_or(0, |t| u32::try_from(t.current).unwrap_or(u32::MAX));
+    store_masks(&mut doc.layers, frame, 0);
+}
+
+fn store_masks(layers: &mut [Layer], frame: u32, depth: usize) {
+    for l in layers {
+        let frames = is_frames(l);
+        let shown = l.mask.clone();
+        let Some(ch) = l.children_mut() else { continue };
+        if frames {
+            if let Some(d) = ch.iter_mut().find(|d| cell(d).is_some_and(|c| cell_covers(c, frame)))
+                && !same_mask(shown.as_ref(), d.mask.as_ref())
+            {
+                d.mask = shown.map(|mut m| {
+                    m.enabled = false;
+                    m
+                });
+            }
+        } else if depth < 64 {
+            store_masks(ch, frame, depth + 1);
         }
     }
 }

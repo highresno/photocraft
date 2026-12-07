@@ -121,6 +121,8 @@ fn write_prop(l: &mut photocraft_doc::Layer, prop: HrProp, v: f64) {
 
 /// Key the values an edit changed (see the module docs).
 pub(crate) fn after_edit(before: &Document, doc: &mut Document) {
+    // A mask painted on a layer drawn per frame belongs to the drawing at the playhead.
+    hr_anim::store_frame_masks(doc);
     let Some(t) = doc.timeline.as_ref() else { return };
     let frame = u32::try_from(t.current).unwrap_or(u32::MAX);
     let now = t.current as f64;

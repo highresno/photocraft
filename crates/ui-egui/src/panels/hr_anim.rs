@@ -732,11 +732,27 @@ pub(crate) fn frame_press(app: &mut PhotocraftApp, tool: crate::state::Tool) {
     if st.doc.timeline.is_none() || photocraft_engine::cmd::hr_frames_cmds::frames_of(&st.doc, id).is_none() {
         return;
     }
-    if !crate::rasterize_prompt::paints_pixels(app, tool) || crate::canvas::paint_target(app) != json!("pixels") {
+    let target = crate::canvas::paint_target(app);
+    let mask = target == json!("mask");
+    if !crate::rasterize_prompt::paints_pixels(app, tool) || !(mask || target == json!("pixels")) {
         return;
     }
     let auto = active(app) && app.ui.hr_anim.auto_key;
-    run(app, "anim.drawing", json!({ "auto": auto }));
+    if !mask {
+        run(app, "anim.drawing", json!({ "auto": auto }));
+        return;
+    }
+    // Painting the mask: it is the drawing's at the playhead, shown on the layer, so with Auto Key
+    // the frame gets its own drawing (keeping the mask before it) and the layer's mask stays the
+    // target.
+    let Some(group) = app.session.active().and_then(|st| photocraft_engine::cmd::hr_frames_cmds::frames_of(&st.doc, id)) else { return };
+    if auto {
+        run(app, "anim.drawing", json!({ "auto": true }));
+        if app.session.active().and_then(|st| st.active_layer) != Some(group) {
+            let _ = app.run("layer.select", json!({ "layer": group.0 }));
+        }
+        app.ui.mask_target = true;
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
