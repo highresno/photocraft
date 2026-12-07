@@ -2598,7 +2598,9 @@ pub fn canvas_view(app: &mut PhotocraftApp, ui: &mut egui::Ui, idx: usize, rect:
         ctx.set_cursor_icon(crate::tool_cursor::hand(&ctx, true));
     } else if primary && !stroke_dismissal && temporary.is_none() && !middle && crate::layer_picker::armed(app).is_some() {
         layer_picker_eyedropper(app, ui, &ctx, &response, &xf);
-    } else if primary && !stroke_dismissal {
+    } else if primary && !stroke_dismissal && !(app.ui.dialogs.is_empty() && crate::panels::hr_fx_props::canvas_handles_active(&ctx)) {
+        // fork: while a live effect's handles own the image (Lens Flare, Blur Gallery pins), no
+        // tool acts on the layers; pan and zoom still work (UPSTREAM.md › Lens Flare).
         let input = CanvasToolInput {
             ctx: &ctx,
             response: &response,
