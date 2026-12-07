@@ -350,7 +350,13 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let mut zoom: Option<LayerId> = None;
     let mut command: Option<(&'static str, Value)> = None;
     // fork: the list fills the panel so + and trash sit at its bottom.
-    egui::ScrollArea::vertical().id_salt("hr-artboards").max_height(list_h).min_scrolled_height(list_h).auto_shrink([false, false]).show(ui, |ui| {
+    egui::ScrollArea::vertical()
+        .id_salt("hr-artboards")
+        .max_height(list_h)
+        .min_scrolled_height(list_h)
+        .auto_shrink([false, false])
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+        .show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         for r in &rows {
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
@@ -462,7 +468,8 @@ fn footer_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, current: Option<Scope>
         Some(Scope::Board(id)) => Some(id),
         _ => None,
     };
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    // fork: the same footer bar as Layers, so it sits fully at the panel's bottom.
+    crate::widgets::panel_footer(ui, |ui| {
         // fork: the last artboard stays (UPSTREAM.md › Illustrator-style artboards).
         let can_delete = board.is_some() && app.session.active().is_some_and(|st| st.doc.artboards().len() > 1);
         if ui.add_enabled_ui(can_delete, |ui| icons::button(ui, "trash", 24.0, false, tl!("Delete Artboard"))).inner.clicked()
@@ -482,7 +489,7 @@ fn footer_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, current: Option<Scope>
             report(app, r);
         }
         // fork: UPSTREAM.md › Edit Artboards toggle
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| crate::tools::hr_edit_artboards::button(app, ui));
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| crate::tools::hr_edit_artboards::footer_button(app, ui));
     });
 }
 

@@ -97,3 +97,22 @@ pub(crate) fn button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         toggle(app);
     }
 }
+
+/// The compact Edit Artboards toggle for the Artboards panel's footer bar.
+pub(crate) fn footer_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    if !hr_model::enabled() {
+        return;
+    }
+    let editing = on();
+    let enabled = app.session.active().is_some_and(|st| st.doc.has_artboards());
+    let resp = ui
+        .add_enabled(enabled, egui::Button::new(egui::RichText::new(tl!("Edit Artboards")).size(12.0)).selected(editing).min_size(egui::vec2(0.0, 22.0)))
+        .on_hover_text(if editing {
+            tl!("Artboards can be moved and resized; clicks pick only artboards. Click to lock them again.")
+        } else {
+            tl!("Artboards are locked. Click to move or resize them.")
+        });
+    if resp.clicked() {
+        toggle(app);
+    }
+}
