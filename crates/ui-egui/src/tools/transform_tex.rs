@@ -191,23 +191,16 @@ pub fn read_surface(surf: &photocraft_raster::Surface, mask: Option<&PreviewMask
     let k = w.max(h).div_ceil(max_side.max(1)).max(1);
     let (tw, th) = (w.div_ceil(k), h.div_ceil(k));
     let mut px = vec![Color32::TRANSPARENT; tw * th];
-    // One band of `k` source rows per output row, in parallel on native targets.
-    let band = |ty: usize, out: &mut [Color32]| {
-        let y0 = b.y0 + (ty * k) as i32;
-        let y1 = (y0 + k as i32).min(b.y1);
-        let rows = (y1 - y0).max(0) as usize;
-        let mut buf = vec![[0u8; 4]; w * rows];
-        surf.read_rgba8_into(photocraft_geom::Rect::new(b.x0, y0, b.x1, y1), &mut buf);
-        if let Some(m) = mask {
-            let v = m.surface.read_region(photocraft_geom::Rect::new(b.x0, y0, b.x1, y1));
-            let ch = m.surface.channels().max(1);
-            for (p, mv) in buf.iter_mut().zip(v.chunks_exact(ch)) {
-                let k = (1.0 - m.density * (1.0 - mv.first().copied().unwrap_or(1.0))).clamp(0.0, 1.0);
-                p[3] = (f32::from(p[3]) * k).round() as u8;
-            }
-        }
+    // fork: a group of output rows reads its source rows in one go, about one tile row
+    // (UPSTREAM.md › Free Transform opens fast on large layers). Reading one output row at a time
+    // touched every tile of the layer once per pixel row, 256 times over, which gets slow when
+    // tiles are contended or have to come back from the scratch disk.
+    let group = (photocraft_geom::TILE_SIZE as usize / k).max(1);
+    // One output row from its `k` source rows (`buf`, `w` wide).
+    let band = |buf: &[[u8; 4]], out: &mut [Color32]| {
+        let rows = buf.len() / w.max(1);
         if k == 1 {
-            for (o, p) in out.iter_mut().zip(&buf) {
+            for (o, p) in out.iter_mut().zip(buf) {
                 *o = if p[3] == 255 { Color32::from_rgb(p[0], p[1], p[2]) } else { Color32::from_rgba_unmultiplied(p[0], p[1], p[2], p[3]) };
             }
             return;
@@ -230,14 +223,33 @@ pub fn read_surface(surf: &photocraft_raster::Surface, mask: Option<&PreviewMask
             *o = Color32::from_rgba_premultiplied(v[0], v[1], v[2], v[3]);
         }
     };
+    let read_group = |gi: usize, out: &mut [Color32]| {
+        let y0 = b.y0 + (gi * group * k) as i32;
+        let y1 = (y0 + (group * k) as i32).min(b.y1);
+        let src_rows = (y1 - y0).max(0) as usize;
+        let rect = photocraft_geom::Rect::new(b.x0, y0, b.x1, y1);
+        let mut buf = vec![[0u8; 4]; w * src_rows];
+        surf.read_rgba8_into(rect, &mut buf);
+        if let Some(m) = mask {
+            let v = m.surface.read_region(rect);
+            let ch = m.surface.channels().max(1);
+            for (p, mv) in buf.iter_mut().zip(v.chunks_exact(ch)) {
+                let k = (1.0 - m.density * (1.0 - mv.first().copied().unwrap_or(1.0))).clamp(0.0, 1.0);
+                p[3] = (f32::from(p[3]) * k).round() as u8;
+            }
+        }
+        for (r, out) in out.chunks_mut(tw).enumerate() {
+            band(buf.get(r * k * w..((r + 1) * k).min(src_rows) * w).unwrap_or(&[]), out);
+        }
+    };
     #[cfg(not(target_arch = "wasm32"))]
     {
         use rayon::prelude::*;
-        px.par_chunks_mut(tw).enumerate().for_each(|(ty, out)| band(ty, out));
+        px.par_chunks_mut(tw * group).enumerate().for_each(|(gi, out)| read_group(gi, out));
     }
     #[cfg(target_arch = "wasm32")]
-    for (ty, out) in px.chunks_mut(tw).enumerate() {
-        band(ty, out);
+    for (gi, out) in px.chunks_mut(tw * group).enumerate() {
+        read_group(gi, out);
     }
     let uv = [w as f32 / (tw * k) as f32, h as f32 / (th * k) as f32];
     (ColorImage::new([tw, th], px), uv)
@@ -245,6 +257,33 @@ pub fn read_surface(surf: &photocraft_raster::Surface, mask: Option<&PreviewMask
 
 #[cfg(test)]
 mod tests {
+
+    /// fork: the preview reads its source rows a group at a time (UPSTREAM.md › Free Transform
+    /// opens fast on large layers): every output texel still comes from its own source pixels,
+    /// across tile rows, with a box that starts off the tile grid and a factor that doesn't
+    /// divide a tile.
+    #[test]
+    fn grouped_reading_keeps_every_row_in_place() {
+        use photocraft_geom::Rect;
+        let mut s = photocraft_raster::Surface::new(photocraft_color::PixelFormat::RGBA8);
+        let b = Rect::new(37, 101, 37 + 700, 101 + 900);
+        // Each source row is grey by its row number (mod 256), opaque.
+        let w = b.width() as usize;
+        let data: Vec<f32> = (0..b.height() as usize).flat_map(|y| std::iter::repeat_n([(y % 256) as f32 / 255.0, 0.0, 0.0, 1.0], w).flatten()).collect();
+        s.write_region(b, &data);
+        let (full, _) = super::read_surface(&s, None, b, 4096);
+        assert_eq!(full.size, [700, 900]);
+        for y in [0usize, 154, 155, 411, 899] {
+            assert_eq!(usize::from(full.pixels[y * 700 + 5].r()), y % 256, "row {y}");
+        }
+        // 900 rows at a factor of 3: each texel averages rows 3y..3y+3.
+        let (small, _) = super::read_surface(&s, None, b, 300);
+        assert_eq!(small.size, [234, 300]);
+        for y in [0usize, 50, 51, 85, 299] {
+            let mean = (3 * y..3 * y + 3).map(|r| r % 256).sum::<usize>() as f32 / 3.0;
+            assert!((f32::from(small.pixels[y * 234 + 7].r()) - mean).abs() <= 1.0, "row {y}: {} vs {mean}", small.pixels[y * 234 + 7].r());
+        }
+    }
     #[test]
     #[ignore = "reports CPU preparation cost; run explicitly for profile-preview changes"]
     fn transform_profile_upload_cost() {

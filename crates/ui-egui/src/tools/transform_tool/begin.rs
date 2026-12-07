@@ -171,7 +171,10 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
     };
     // `canceled` is asked between the two images, so a canceled job doesn't make the second.
     let prepare = move |canceled: &dyn Fn() -> bool| -> Option<Prepared> {
+        // fork: how long each half took goes to the log (UPSTREAM.md › Free Transform opens fast on large layers).
+        let started = web_time::Instant::now();
         let above = plan.image(max_side);
+        let above_took = started.elapsed();
         if canceled() {
             return None;
         }
@@ -182,6 +185,12 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
             Some(s) => crate::transform_tex::read_surface(s, None, b, max_side),
             None => preview_image(&source, id, lifted.as_ref(), b, max_side, styled),
         };
+        let took = started.elapsed();
+        if took.as_millis() >= 1000 {
+            log::warn!("Free Transform prepare took {took:?} (covering layers {above_took:?}, {}x{} px, max side {max_side})", b.width(), b.height());
+        } else {
+            log::info!("Free Transform prepare took {took:?} (covering layers {above_took:?}, {}x{} px)", b.width(), b.height());
+        }
         Some(Prepared { above, image, plan })
     };
     if !(big && app.background_jobs) {

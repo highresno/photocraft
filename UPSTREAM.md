@@ -63,6 +63,21 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Free Transform opens fast on large layers (since 2026-12-07)
+- What: the Free Transform preview reads the layer about one tile row (256 pixel rows) at a time
+  instead of one pixel row at a time, so each tile is read once instead of up to 256 times. The
+  preparing job logs how long it took (`Free Transform prepare took …`, a warning from 1 s).
+- Why: Magnus waited 30+ s on "Preparing Free Transform – Reading the layer" for a 4096 × 4096
+  layer. In the cloud the same read takes about half a second, so the slow part on his PC was the
+  repeated tile access (contended tiles or tiles coming back from the scratch disk); the log line
+  shows it if it still happens.
+- Files: `crates/ui-egui/src/tools/transform_tex.rs` (`read_surface`, `// fork:` comment and the
+  test `grouped_reading_keeps_every_row_in_place`), `crates/ui-egui/src/tools/transform_tool/begin.rs`
+  (`// fork:` timing in `prepare`).
+- On sync: if upstream changes `read_surface`, keep reading whole groups of rows per task (one
+  `read_rgba8_into` per group); drop ours if upstream already reads by tile rows. The timing lines
+  can go if upstream adds its own.
+
 ### Lens Flare (since 2026-12-07)
 - What: Filter › Render › Lens Flare… (and the Add Effect menu) is a new live effect with any
   number of flares, edited on the image like Field Blur: click adds a flare, drag moves it (Alt
