@@ -2741,16 +2741,17 @@ the same commit. Format:
   marked `// fork:`.
 - On sync: keep the branches if upstream changes the row double-click handling.
 
-### Square colour box for pickers (since 2026-12-07)
-- What: Photoshop's big sampling ring is gone. While the Eyedropper, or Alt with a painting tool,
-  samples, a small square below right of the pointer shows the picked colour (current colour as
-  a strip along its bottom). Alt-hover with a painting tool shows the square as well. The
-  options bar checkbox is "Show Color Box".
-- Why: Magnus found the ring old-fashioned and wanted a square box with the colour.
-- Files: `canvas/cursors.rs` (`eyedropper_ring`, `hr_color_box`, `alt_pick_cursor`),
-  `tools/eyedropper_ui.rs`, `state/tool_options.rs`, `control/dispatch.rs` (label/comments),
-  `tests/it/eyedropper_ring.rs`.
-- On sync: if upstream changes the ring, keep our box; the `eyedropperRing` setting name is unchanged.
+### One color picker pointer (since 2026-12-07)
+- What: Alt with the Brush and other painting tools shows exactly the Eyedropper tool's hover
+  pointer (arrow, Eyedropper icon box, live colour chip). Photoshop's big sampling ring is off by
+  default (Eyedropper options bar › Show Sampling Ring turns it back on; saved as
+  `hr_eyedropper_ring`, so old settings don't bring it back).
+- Why: Magnus wanted one picker look everywhere, the Eyedropper's hover with the colour, nothing
+  extra. (A first try with a square box was wrong and is reverted.) He wrote Ctrl; it stays Alt,
+  since Ctrl in painting tools is the temporary Move tool and Ctrl+Alt resizes the brush.
+- Files: `canvas/cursors.rs` (`alt_pick_cursor`), `state/tool_options.rs` (`eyedropper_ring`),
+  tests in `tools/eyedropper_ui.rs`, `control/tests.rs`, `tests/it/eyedropper_ring.rs`.
+- On sync: keep the `hr_icon::picker` call in `alt_pick_cursor` and the ring's default.
 
 ### Gradient Fill with a white mask (since 2026-12-07)
 - What: the Gradient tool's new Gradient Fill layer always has a layer mask; all white without a

@@ -336,7 +336,7 @@ impl ToolSet {
             tool: tool_param(p)?,
             gradient_classic: bool_field(p, "gradientClassic")?,
             stroke_trace: stroke_trace_param(p)?,
-            // The Eyedropper's options bar (#1649): Sample Size, Sample, Show Color Box.
+            // The Eyedropper's options bar (#1649): Sample Size, Sample, Show Sampling Ring.
             eyedropper_size: eyedropper_size_param(p)?,
             eyedropper_sample: eyedropper_sample_param(p)?,
             eyedropper_ring: bool_field(p, "eyedropperRing")?,

@@ -337,8 +337,10 @@ pub struct ToolOptions {
     /// currentAndBelowNoAdjustments (`document.sampleColor`'s `sampleLayer`).
     #[serde(default = "default_eyedropper_sample")]
     pub eyedropper_sample: String,
-    /// Eyedropper › Show Color Box.
-    #[serde(default = "yes")]
+    /// Eyedropper › Show Sampling Ring. fork: off by default and saved under a new name, so every
+    /// picker shows the Eyedropper's hover pointer with its colour chip instead (UPSTREAM.md ›
+    /// One color picker pointer).
+    #[serde(rename = "hr_eyedropper_ring", default)]
     pub eyedropper_ring: bool,
     /// fork: Swatch Picker › the Swatches folder its last swatch went to, chosen again next time
     /// (UPSTREAM.md › Swatch Picker tool). Empty: the first folder.
@@ -633,7 +635,7 @@ impl Default for ToolOptions {
             red_eye_darken: 50.0,
             eyedropper_size: 1,
             eyedropper_sample: default_eyedropper_sample(),
-            eyedropper_ring: true,
+            eyedropper_ring: false, // fork
             hr_swatch_folder: String::new(), // fork
             art_history_style: default_art_history_style(),
             art_history_area: 50.0,

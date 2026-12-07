@@ -1065,11 +1065,11 @@ fn ui_set_drives_the_eyedropper_options() {
         &mut app,
         &ctx,
         "ui.set",
-        json!({"tool": "eyedropper", "eyedropperSampleSize": 11, "eyedropperSample": "currentAndBelow", "eyedropperRing": false}),
+        json!({"tool": "eyedropper", "eyedropperSampleSize": 11, "eyedropperSample": "currentAndBelow", "eyedropperRing": true}),
     );
     assert_eq!(good["ok"], true, "{good}");
     let o = &app.ui.tool_options;
-    assert_eq!((o.eyedropper_size, o.eyedropper_sample.as_str(), o.eyedropper_ring), (11, "currentAndBelow", false));
+    assert_eq!((o.eyedropper_size, o.eyedropper_sample.as_str(), o.eyedropper_ring), (11, "currentAndBelow", true));
     assert_eq!(call(&mut app, &ctx, "ui.set", json!({"eyedropperSampleSize": "point"}))["ok"], true);
     assert_eq!(app.ui.tool_options.eyedropper_size, 1);
     for bad in [
