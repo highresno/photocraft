@@ -32,7 +32,7 @@ const MAX_DOWNLOAD: u64 = 4 << 30;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
-static STATUS: Mutex<[Status; 4]> = Mutex::new([Status::Missing, Status::Missing, Status::Missing, Status::Missing]);
+static STATUS: Mutex<[Status; SLOTS]> = Mutex::new([Status::Missing, Status::Missing, Status::Missing, Status::Missing, Status::Missing]);
 static SAM: Mutex<Option<Sam>> = Mutex::new(None);
 static SUBJECT: Mutex<Option<Session>> = Mutex::new(None);
 static LAMA: Mutex<Option<Session>> = Mutex::new(None);
@@ -87,9 +87,9 @@ pub fn enable() {
 }
 
 /// Number of model slots (see [`SLOT_NAMES`]).
-const SLOTS: usize = 4;
+const SLOTS: usize = 5;
 /// fork: what each slot's model is for, as the user knows it.
-const SLOT_NAMES: [&str; SLOTS] = ["Select Subject", "Object Selection", "Remove", "Image Trace clean-up"];
+const SLOT_NAMES: [&str; SLOTS] = ["Select Subject", "Object Selection", "Remove", "Image Trace clean-up", "Volumetric Light"];
 /// A failed download is tried again when the model is wanted, at most this often.
 const RETRY_AFTER: std::time::Duration = std::time::Duration::from_secs(60);
 static LAST_TRY: Mutex<[Option<std::time::Instant>; SLOTS]> = Mutex::new([None; SLOTS]);
@@ -106,6 +106,7 @@ fn fetch_slot(slot: usize, dir: &Path) {
         1 => fetch(1, &dir.join(SAM_DIR), || sam_files(dir), |d| download_zip(SAM_URL, d)),
         2 => fetch(2, &dir.join(LAMA_DIR), || lama_file(dir), |d| download(LAMA_URL, &d.join("lama_fp32.onnx"))),
         3 => fetch(3, &dir.join(UPSCALE_DIR), || crate::upscale::file(dir), |d| download(UPSCALE_URL, &d.join(crate::upscale::FILE))),
+        4 => fetch(4, &dir.join(crate::depth::DIR), || crate::depth::file(dir), |d| download(crate::depth::URL, &d.join(crate::depth::FILE))),
         _ => {}
     }
 }
@@ -182,7 +183,7 @@ pub fn status() -> String {
         return "AI models: off".into();
     }
     let st = lock(&STATUS).clone();
-    let name = ["Select Subject (BiRefNet lite)", "Object Selection (SAM 2.1 small)", "Remove (LaMa)", "Image Trace clean-up (Real-ESRGAN)"];
+    let name = ["Select Subject (BiRefNet lite)", "Object Selection (SAM 2.1 small)", "Remove (LaMa)", "Image Trace clean-up (Real-ESRGAN)", "Volumetric Light depth (Depth Anything V2 small)"];
     name.iter()
         .zip(st.iter())
         .map(|(n, s)| match s {

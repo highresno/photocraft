@@ -44,6 +44,11 @@ const PLACE_AFTER: &[(&str, &str)] = &[
     ("file.newFromClipboard", "file.new"),
     ("filter.render.relight", "filter.render.lightingEffects"),
     ("filter.render.hrLensFlare", "filter.render.fibers"), // fork: UPSTREAM.md › Lens Flare
+    // fork: UPSTREAM.md › Light and retro effects
+    ("filter.blur.hrProgressiveBlur", "filter.blur.motionBlur"),
+    ("filter.sharpen.hrTonalContrast", "filter.sharpen.smartSharpen"),
+    ("filter.render.hrRimLight", "filter.render.lightingEffects"),
+    ("filter.render.hrVolumetricLight", "filter.render.hrRimLight"),
     ("view.resetView", "view.flipHorizontal"),
     ("filter.other.colorToAlpha", "filter.other.offset"),
 ];

@@ -3102,6 +3102,31 @@ the same commit. Format:
 - On sync: if upstream reorders `type_layer_menu!`, keep the Convert row after Edit Type…; keep
   the arrow tools in `type_layer_at`.
 
+### Light and retro effects (since 2026-12-07)
+- What: six new effects, all live (Effects list, Adjustment Layers) or destructive like any filter,
+  ideas taken from Compositor's feature list (MIT, Swift; no code copied, written from scratch):
+  Effects › Blur › Progressive Blur… (sharp to blurred along a direction), Effects › Sharpen ›
+  Tonal Contrast… (local contrast per shadows/midtones/highlights), Effects › Retro › Dither…
+  (Atkinson, Floyd–Steinberg, Bayer 2/4/8, halftone dots/lines/diamonds, 8×8 patterns, ASCII;
+  chunky pixels, square or dot, B&W / two colours / original), Effects › Retro › Scanlines… (CRT
+  lines: thickness by brightness, dots, wobble, displacement with occlusion, glow, RGB split),
+  Effects › Render › Rim Light… (up to three coloured back lights on the subject's edge with glow;
+  subject = a cut-out layer's alpha, else the Select Subject model) and Effects › Render ›
+  Volumetric Light… (light, beams, haze by depth; on-canvas centre handle). All are in the Add
+  Effect menu too. The patterns and the ASCII glyph bitmaps are our own.
+- Depth: a fifth AI model, Depth Anything V2 small (Apache-2.0, ONNX by onnx-community, ~99 MB),
+  downloads with the others (`crates/ml/src/depth.rs`, slot 4 "Volumetric Light"). Without it
+  the haze guesses that the top of the picture is farther.
+- Why: Magnus asked for Compositor's Volumetric Light, Rim Light, Progressive Blur, Tonal Contrast,
+  Dither ("Obra Dinn" look) and Scanlines as effects.
+- Files: `crates/algo/src/hr_looks/` (kernels; `FilterParams::HrLook`, whole-picture `prepare`
+  hook at the top of `apply_tiled_with_impl` in `crates/algo/src/lib.rs`), `crates/engine/src/hr_looks_cmds.rs`
+  (commands, params; hooked in `filters_ext::params_for` and `cmd.rs`), `crates/ml/src/depth.rs`,
+  `crates/ml/src/native.rs` (slot 4), `ui-egui`: `dialogs/layer_style.rs` (`LIVE_FILTERS`),
+  `dialogs/filter_dialog.rs` (full-resolution preview, angle dials), `menus/items.rs` (`PLACE_AFTER`).
+- On sync: new `FilterParams` matches in `crates/algo/src/lib.rs` need the `HrLook` arm; keep the
+  `hr_prepared` lines in `apply_tiled_with_impl`.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)

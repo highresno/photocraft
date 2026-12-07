@@ -225,6 +225,13 @@ fn is_pixel_param_of(command: &str, key: &str) -> bool {
 /// Content-Aware Fill searches for matching patches, and the matches found on a reduced copy
 /// differ from those found at full size, so its preview would not show what OK writes (#6530).
 const FULL_RESOLUTION_PREVIEW: &[&str] = &[
+    // fork: pixel patterns and whole-picture light (UPSTREAM.md › Light and retro effects).
+    "filter.blur.hrProgressiveBlur",
+    "filter.sharpen.hrTonalContrast",
+    "filter.retro.hrDither",
+    "filter.retro.hrScanlines",
+    "filter.render.hrRimLight",
+    "filter.render.hrVolumetricLight",
     // fork: traced and refitted paths depend on the pixel size (UPSTREAM.md › Image Trace).
     "image.trace",
     "vector.simplify",
@@ -900,6 +907,8 @@ const ANGLE_DIAL: &[&str] = &[
     "filter.render.lightingEffects",
     "filter.render.relight",
     "layer.layerStyle.globalLight",
+    "filter.blur.hrProgressiveBlur", // fork: UPSTREAM.md › Light and retro effects
+    "filter.render.hrRimLight",
 ];
 
 fn uses_angle_dial(command: &str, key: &str) -> bool {

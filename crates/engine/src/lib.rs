@@ -25,6 +25,7 @@ pub mod guide_layout;
 pub mod hidden_target;
 pub mod hr_ffmpeg; // fork: video files through ffmpeg (UPSTREAM.md › Animation mode)
 pub mod hr_stream; // fork: video frames read from the file as needed (UPSTREAM.md › Animation mode)
+pub mod hr_looks_cmds; // fork: UPSTREAM.md › Light and retro effects
 pub mod hr_lock_guard; // fork: locked layers stay locked (UPSTREAM.md › Locked layers stay locked)
 pub mod hr_live_corners; // fork: Live Corners kept per anchor (UPSTREAM.md › Live corners on paths)
 pub mod hr_xform; // fork: non-destructive layer transforms (UPSTREAM.md)

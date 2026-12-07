@@ -1,0 +1,119 @@
+//! fork: effects learned from Compositor's list (UPSTREAM.md › Light and retro effects):
+//! Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and Volumetric Light.
+//!
+//! All six are ordinary tiled filter kernels, so they work as live Effects, on Adjustment Layers
+//! and as destructive filters alike. Those that need to see the whole picture first (error
+//! diffusion, the subject, depth, the light's beams) compute a small [`Guide`] once per run in
+//! [`prepare`]; the tiles then only read it.
+
+use std::sync::Arc;
+
+use photocraft_geom::Rect;
+use photocraft_raster::{Interrupt, Surface};
+use serde::{Deserialize, Serialize};
+
+use crate::image::Image;
+use crate::{Ctx, Halo};
+
+pub mod dither;
+mod guide;
+pub mod progressive;
+pub mod rim;
+pub mod scanlines;
+pub mod tonal;
+pub mod volumetric;
+
+pub use guide::{Guide, GuideData};
+
+/// One of the effects, with its settings.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "look", rename_all = "camelCase")]
+pub enum Look {
+    ProgressiveBlur(progressive::Settings),
+    TonalContrast(tonal::Settings),
+    Dither(dither::Settings),
+    Scanlines(scanlines::Settings),
+    RimLight(rim::Settings),
+    VolumetricLight(volumetric::Settings),
+}
+
+impl Look {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Look::ProgressiveBlur(_) => "Progressive Blur",
+            Look::TonalContrast(_) => "Tonal Contrast",
+            Look::Dither(_) => "Dither",
+            Look::Scanlines(_) => "Scanlines",
+            Look::RimLight(_) => "Rim Light",
+            Look::VolumetricLight(_) => "Volumetric Light",
+        }
+    }
+
+    pub fn halo(&self) -> Halo {
+        let r = |v: f32| Halo::Radius(if v.is_finite() { (v.max(0.0).ceil() as i32).saturating_add(2).min(4096) } else { 2 });
+        match self {
+            Look::ProgressiveBlur(s) => r(s.radius_px()),
+            Look::TonalContrast(s) => r(s.reach()),
+            Look::Dither(s) => r(s.reach()),
+            Look::Scanlines(s) => r(s.reach()),
+            Look::RimLight(_) | Look::VolumetricLight(_) => Halo::Radius(0),
+        }
+    }
+
+    /// Rim Light and Volumetric Light light empty pixels too (glow past a cut-out's edge).
+    pub fn renders_from_nothing(&self) -> bool {
+        matches!(self, Look::RimLight(_) | Look::VolumetricLight(_))
+    }
+}
+
+/// The run's [`Guide`] filled in, for the looks that need one. `None`: use the params as they are.
+pub fn prepare(look: &Look, surface: &Surface, bounds: Rect, ctl: &Interrupt) -> Option<Look> {
+    if bounds.is_empty() || ctl.cancelled() {
+        return None;
+    }
+    match look {
+        Look::Dither(s) if s.style.diffuses() => {
+            let mut s = s.clone();
+            s.guide = dither::prepare(&s, surface, bounds, ctl);
+            Some(Look::Dither(s))
+        }
+        Look::RimLight(s) => {
+            let mut s = s.clone();
+            s.guide = rim::prepare(&s, surface, bounds, ctl);
+            Some(Look::RimLight(s))
+        }
+        Look::VolumetricLight(s) => {
+            let mut s = s.clone();
+            s.guide = volumetric::prepare(&s, surface, bounds, ctl);
+            Some(Look::VolumetricLight(s))
+        }
+        _ => None,
+    }
+}
+
+/// The tile kernel: `out`'s interleaved samples from `src` (which covers `out` grown by the halo).
+pub fn kernel(look: &Look, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
+    match look {
+        Look::ProgressiveBlur(s) => progressive::kernel(s, src, out, ctx),
+        Look::TonalContrast(s) => tonal::kernel(s, src, out, ctx),
+        Look::Dither(s) => dither::kernel(s, src, out, ctx),
+        Look::Scanlines(s) => scanlines::kernel(s, src, out, ctx),
+        Look::RimLight(s) => rim::kernel(s, src, out, ctx),
+        Look::VolumetricLight(s) => volumetric::kernel(s, src, out, ctx),
+    }
+}
+
+/// A finite value clamped to `lo..=hi`, else `d`.
+pub(crate) fn clampf(v: f32, lo: f32, hi: f32, d: f32) -> f32 {
+    if v.is_finite() { v.clamp(lo, hi) } else { d }
+}
+
+/// `src` cropped to `out` (unchanged pixels).
+pub(crate) fn copy_out(src: &Image, out: Rect) -> Vec<f32> {
+    src.crop(out)
+}
+
+/// Shared handle so cloned params don't copy guide data.
+pub(crate) fn arc<T>(v: T) -> Option<Arc<T>> {
+    Some(Arc::new(v))
+}

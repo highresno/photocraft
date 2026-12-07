@@ -29,6 +29,8 @@ mod prep;
 mod upscale;
 #[cfg(not(target_arch = "wasm32"))]
 mod cloud;
+#[cfg(not(target_arch = "wasm32"))]
+mod depth;
 
 /// Side of the square image both models take.
 pub const INPUT: usize = 1024;
@@ -189,6 +191,18 @@ pub fn upscale_ready() -> bool {
 pub fn upscale(img: Image<'_>) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
     #[cfg(not(target_arch = "wasm32"))]
     return native::noted(3, upscale::upscale(img));
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = img;
+        Err(Error::Off)
+    }
+}
+
+/// fork: Depth Anything V2 (small): how near each pixel is, `0..=1` (1 = nearest), over the
+/// whole image at the model's resolution. Volumetric Light's haze follows it.
+pub fn depth(img: Image<'_>) -> Result<Mask, Error> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return native::noted(4, depth::depth(img));
     #[cfg(target_arch = "wasm32")]
     {
         let _ = img;

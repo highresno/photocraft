@@ -49,6 +49,7 @@ pub mod inpaint;
 pub mod lens;
 mod lens_flare;
 pub mod hr_flare; // fork: multi-flare Lens Flare (UPSTREAM.md › Lens Flare)
+pub mod hr_looks; // fork: UPSTREAM.md › Light and retro effects
 mod lens_flare_data;
 pub mod liquify;
 pub mod magnetic;
@@ -452,6 +453,9 @@ pub enum FilterParams {
     },
     /// fork: any number of flares, each with its own settings; the optical centre (fractions of
     /// the bounds) lines up their ghosts (UPSTREAM.md › Lens Flare).
+    /// fork: Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light, Volumetric Light
+    /// (UPSTREAM.md › Light and retro effects).
+    HrLook(hr_looks::Look),
     HrLensFlare {
         flares: Vec<hr_flare::HrFlare>,
         optical_x: f32,
@@ -710,6 +714,7 @@ impl FilterParams {
     /// empty layer, while still reading no neighbourhood.
     pub fn renders_from_nothing(&self) -> bool {
         matches!(self, FilterParams::Fibers { .. } | FilterParams::Clouds { difference: false, .. } | FilterParams::HrLensFlare { .. })
+            || matches!(self, FilterParams::HrLook(l) if l.renders_from_nothing())
     }
 
     /// Whether the filter places and sizes its pattern by the canvas even with a selection
@@ -784,6 +789,7 @@ impl FilterParams {
             FilterParams::Fibers { .. } => "Fibers",
             FilterParams::LensFlare { .. } => "Lens Flare",
             FilterParams::HrLensFlare { .. } => "Lens Flare",
+            FilterParams::HrLook(l) => l.label(),
             FilterParams::LightingEffects { .. } => "Lighting Effects",
             FilterParams::Relight { .. } => "Relight",
             FilterParams::ReduceNoise { .. } => "Reduce Noise",
@@ -837,6 +843,7 @@ fn halo_ext(p: &FilterParams) -> Halo {
         FilterParams::Displace { .. } | FilterParams::Shear { .. } | FilterParams::ZigZag { .. } | FilterParams::SpinBlur { .. } => Halo::Bounds,
         // Generators and per-pixel renders only need the bounds geometry (always in the context).
         FilterParams::HrLensFlare { image, .. } if image.on => Halo::Bounds,
+        FilterParams::HrLook(l) => l.halo(),
         FilterParams::Fibers { .. } | FilterParams::LensFlare { .. } | FilterParams::HrLensFlare { .. } | FilterParams::Clouds { .. } => Halo::Radius(0),
         FilterParams::LightingEffects { .. } => r(1.0),
         FilterParams::Relight { intensity, .. } if *intensity == 0.0 => Halo::Radius(0),
@@ -975,6 +982,7 @@ pub fn kernel(params: &FilterParams, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f
             render::fibers(src, out, ctx, *variance, *strength, *seed, (*foreground, *background))
         }
         FilterParams::LensFlare { brightness, center_x, center_y, lens } => lens_flare::lens_flare(src, out, ctx, *brightness, (*center_x, *center_y), *lens),
+        FilterParams::HrLook(l) => hr_looks::kernel(l, src, out, ctx),
         FilterParams::HrLensFlare { flares, optical_x, optical_y, image } => hr_flare::render(src, out, ctx, flares, (*optical_x, *optical_y), image),
         FilterParams::LightingEffects { lights, gloss, metallic, exposure, ambience, texture, height, white_is_high } => render::lighting(
             src,
@@ -1359,6 +1367,12 @@ fn apply_tiled_with_impl(
     if ctl.cancelled() {
         return None;
     }
+    // fork: looks that read the whole picture first (UPSTREAM.md › Light and retro effects).
+    let hr_prepared = match params {
+        FilterParams::HrLook(l) => hr_looks::prepare(l, surface, bounds, ctl).map(FilterParams::HrLook),
+        _ => None,
+    };
+    let params = hr_prepared.as_ref().unwrap_or(params);
     if let FilterParams::UnsharpMask { amount, radius, threshold } = *params
         && (!sharpen::exact::valid_params(amount, radius, threshold)
             || !sharpen::exact::valid_area(area)

@@ -774,6 +774,13 @@ const LIVE_FILTERS: &[(&str, &str)] = &[
     ("filter.distort.twirl", "Twirl…"),
     ("filter.stylize.emboss", "Emboss…"),
     ("filter.render.hrLensFlare", "Lens Flare…"), // fork: UPSTREAM.md › Lens Flare
+    // fork: UPSTREAM.md › Light and retro effects
+    ("filter.render.hrVolumetricLight", "Volumetric Light…"),
+    ("filter.render.hrRimLight", "Rim Light…"),
+    ("filter.blur.hrProgressiveBlur", "Progressive Blur…"),
+    ("filter.sharpen.hrTonalContrast", "Tonal Contrast…"),
+    ("filter.retro.hrDither", "Dither…"),
+    ("filter.retro.hrScanlines", "Scanlines…"),
 ];
 
 /// fork: the Add Effect menu's order: the effects people add most first.
