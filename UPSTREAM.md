@@ -2760,6 +2760,13 @@ the same commit. Format:
   `gradient_fill_selection_tests.rs`.
 - On sync: keep the mask step in `create`.
 
+### New Document tab keeps the tab look (since 2026-12-07)
+- What: with the New Document tab (Ctrl+N) open, the open documents' tabs look exactly as
+  without it (Studio cards with mode/depth); the New Document tab is a selected card.
+- Why: Magnus saw every tab change look when pressing Ctrl+N.
+- Files: `canvas/tabs/hr_new_tab.rs` (`studio_strip`, `finish`).
+- On sync: if upstream restyles `tabs()`, copy the change into `studio_strip`.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)
