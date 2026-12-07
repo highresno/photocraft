@@ -3,6 +3,7 @@
 pub static ICONS: &[(&str, &[u8])] = &[
     // fork: Swatch Picker tool (UPSTREAM.md › Swatch Picker tool).
     ("swatch-picker", include_bytes!("../../../assets/icons/swatch-picker.svg")),
+    ("style-picker", include_bytes!("../../../assets/icons/style-picker.svg")), // fork: Style Picker tool
     ("shape-builder", include_bytes!("../../../assets/icons/shape-builder.svg")), // fork: Shape Builder tool
     // fork: Illustrator-style vector tools (UPSTREAM.md).
     ("vector-pencil", include_bytes!("../../../assets/icons/vector-pencil.svg")),

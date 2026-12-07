@@ -77,6 +77,7 @@ pub(crate) static OPTICAL: &[(&str, f32, f32, f32)] = &[
     ("square-dashed-mouse-pointer", 0.856, 0.00, 0.00),
     ("stamp", 1.021, 0.00, 0.00),
     ("star", 0.899, 0.00, 0.00),
+    ("style-picker", 0.922, 0.00, 0.00),
     ("swatch-picker", 0.847, 0.00, 0.00),
     ("triangle", 0.910, 0.00, 0.00),
     ("type", 1.020, 0.00, 0.00),

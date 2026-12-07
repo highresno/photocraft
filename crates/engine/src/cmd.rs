@@ -116,6 +116,7 @@ pub mod hr_vector_fx; // fork: live Symmetry and Offset Path
 pub mod hr_shape_builder_cmds; // fork: Shape Builder
 pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
 pub mod hr_vector_paint_cmds; // fork: Pixel tools on vectors
+pub mod hr_style_picker_cmds; // fork: Style Picker tool
 pub mod layer_list_cmds;
 pub mod layer_mask_props_cmds;
 pub mod layer_menu_cmds;
@@ -1446,6 +1447,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::cmd::hr_trace_cmds::specs()); // fork: Image Trace, Simplify, Smooth
     v.extend(crate::cmd::hr_genfill_cmds::specs()); // fork: Generative Fill
     v.extend(crate::cmd::hr_vector_paint_cmds::specs()); // fork: Pixel tools on vectors
+    v.extend(crate::cmd::hr_style_picker_cmds::specs()); // fork: Style Picker tool
     v.extend(crate::layer_css_cmds::specs());
     v.extend(crate::layer_xmp_cmds::specs());
     v.extend(crate::mode_cmds::specs());

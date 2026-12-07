@@ -46,6 +46,8 @@ RENAME = {
     'star-filled': 'star*', 'text-cursor': 'input-cursor-text', 'text-warp': None, 'threshold': None,
     'type-mask': 'type-outline', 'type-mask-vertical': None, 'vector-shape': 'shapes-01',
     'swatch-picker': 'swatch',  # fork tool: Swatch Picker
+    'style-picker': 'paint-roller',  # fork tool: Style Picker
+    'knife': None,  # fork tool: Knife keeps its own drawn icon
     'shape-builder': 'union-circle',  # fork tool: Shape Builder
     'moon': 'moon-02', 'house': 'home-01', 'lock': 'square-lock-02', 'lock-open': 'square-unlock-02',
 }

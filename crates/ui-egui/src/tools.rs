@@ -30,6 +30,7 @@ pub mod hr_brush_popup;
 pub mod hr_brush_wheel; // fork: UPSTREAM.md › Compact color picker
 pub(crate) mod hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
 pub(crate) mod hr_scissors; // fork: UPSTREAM.md › Scissors tool
+pub(crate) mod hr_style_picker; // fork: UPSTREAM.md › Style Picker tool
 pub(crate) mod hr_vector_tools; // fork: UPSTREAM.md › Illustrator-style vector tools
 pub(crate) mod hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
 pub(crate) mod hr_tool_wheel; // fork: UPSTREAM.md › Tool wheel

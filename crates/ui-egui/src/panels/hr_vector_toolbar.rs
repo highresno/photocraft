@@ -27,7 +27,7 @@ pub(crate) const VECTOR_SECTIONS: &[&[&[Tool]]] = &[
         &[Tool::Rotate, Tool::Reflect],
         &[Tool::Scale, Tool::Shear],
     ],
-    &[&[Tool::Eyedropper, Tool::SwatchPicker, Tool::Ruler]],
+    &[&[Tool::Eyedropper, Tool::SwatchPicker, Tool::StylePicker, Tool::Ruler]],
     &[&[Tool::Artboard, Tool::Slice, Tool::SliceSelect], &[Tool::Hand, Tool::RotateView], &[Tool::Zoom]],
 ];
 

@@ -792,6 +792,29 @@ the same commit. Format:
 - On sync: new upstream exhaustive `match tool` blocks need a `Tool::SwatchPicker` arm (usually
   next to `Tool::ColorSampler`). Keep `Tool::ALL` and `shell_commands::TOOLS` in the same order.
 
+### Style Picker tool (since 2026-12-07)
+- What: a new tool in the Eyedropper group of both toolbars (key I, own row in Keyboard
+  Shortcuts), Illustrator's Eyedropper on objects. With shapes selected, a click on another
+  vector shape gives them its fill (colour or gradient), stroke (paint, width, dashes, caps,
+  joins, alignment) and layer opacity in one History step ("Copy Style"); a Vector layer in the
+  selection means all its shapes. A type layer gives (and takes) its text colour. Alt-click:
+  the clicked object takes the selection's style. Shift-click: only the colour under the
+  pointer, as the selection's fill. With nothing else selected, the click makes the clicked
+  style the next shape's Fill/Stroke chips and stroke options. Locked layers are skipped. Icon:
+  Hugeicons "paint-roller"; pointer: the standard arrow with icon box.
+- Why: Magnus (2026-12-07) wants to select an object and eyedrop another to copy its fill,
+  stroke colour and stroke size, as in Illustrator.
+- Files: `engine/src/cmd/hr_style_picker_cmds.rs` (new, `vector.copyStyle`), `engine/src/cmd.rs`,
+  `engine/src/shell_commands.rs` (`tools.select.stylePicker`), `ui-egui/src/tools/hr_style_picker.rs`
+  (new), `tools.rs`, `tools/hr_shape_paint.rs` (`adopt`, split out of `sync`),
+  `canvas/tool_input.rs`, `canvas/tool_cursor/hr_icon.rs`, `state/tool.rs` (`Tool::StylePicker`,
+  label, key), `panels/toolbar.rs`, `panels/hr_vector_toolbar.rs`, `panels/hr_artboards.rs`,
+  `tools/tool_reset.rs`, `icons.rs`, `icon_data.rs`, `icon_huge.rs`, `icon_optical.rs`,
+  `assets/icons/style-picker.svg`, `assets/icons/hugeicons/paint-roller.svg`,
+  `scripts/fork/hugeicons.py` (RENAME; `knife` pinned to its own drawn icon).
+- On sync: as the Swatch Picker: new upstream exhaustive `match tool` blocks need a
+  `Tool::StylePicker` arm; keep `Tool::ALL` and `shell_commands::TOOLS` in the same order.
+
 ### Math in every number field (since 2026-12-05)
 - What: every number field takes arithmetic (`+ - * / ^`, brackets, units), and an unfinished
   entry reads as what was typed so far (`1024-` is 1024, `(2+3` is 5) instead of an error. The

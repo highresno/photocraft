@@ -73,6 +73,12 @@ pub(crate) fn sync(app: &mut PhotocraftApp, ctx: &egui::Context) {
         return;
     }
     let Some((_, fill, stroke)) = targets(app).into_iter().next() else { return };
+    adopt(app, fill, stroke);
+}
+
+/// Make `fill` and `stroke` the chips' and the next shape's fill and stroke (also the Style
+/// Picker's click with nothing selected, UPSTREAM.md › Style Picker tool).
+pub(crate) fn adopt(app: &mut PhotocraftApp, fill: Option<Fill>, stroke: Option<photocraft_doc::ShapeStroke>) {
     let o = &mut app.ui.tool_options;
     o.shape_fill = fill.is_some();
     match &fill {

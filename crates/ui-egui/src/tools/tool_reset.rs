@@ -274,6 +274,7 @@ pub fn option_keys(tool: Tool) -> &'static [&'static str] {
         Tool::VectorEraser => reset!(hr_vtool_size),
         Tool::ColorSampler
         | Tool::SwatchPicker // fork
+        | Tool::StylePicker // fork
         | Tool::ShapeBuilder // fork
         | Tool::Scissors // fork
         | Tool::Knife // fork: Illustrator-style vector tools

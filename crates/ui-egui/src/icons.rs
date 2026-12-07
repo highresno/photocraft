@@ -169,6 +169,7 @@ pub fn tool_icon(t: Tool) -> &'static str {
         Tool::Eyedropper => "pipette",
         Tool::ColorSampler => "sampler",
         Tool::SwatchPicker => "swatch-picker", // fork
+        Tool::StylePicker => "style-picker",   // fork
         Tool::ShapeBuilder => "shape-builder", // fork
         Tool::Scissors => "scissors",          // fork
         // fork: Illustrator-style vector tools

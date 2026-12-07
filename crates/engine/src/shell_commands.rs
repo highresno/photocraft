@@ -128,6 +128,7 @@ pub const TOOLS: &[(&str, &str, Option<&str>)] = &[
     ("tools.select.eyedropper", "Eyedropper Tool", Some("I")),
     ("tools.select.colorSampler", "Color Sampler Tool", Some("I")),
     ("tools.select.swatchPicker", "Swatch Picker Tool", Some("I")), // fork: Swatch Picker tool
+    ("tools.select.stylePicker", "Style Picker Tool", Some("I")), // fork: Style Picker tool
     ("tools.select.ruler", "Ruler Tool", Some("I")),
     ("tools.select.note", "Note Tool", Some("I")),
     ("tools.select.count", "Count Tool", Some("I")),

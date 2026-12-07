@@ -98,6 +98,7 @@ pub(crate) fn has_box(tool: Tool) -> bool {
             | Tool::Gradient
             | Tool::Note
             | Tool::SwatchPicker
+            | Tool::StylePicker // fork: Style Picker tool
             | Tool::ShapeBuilder // fork: Shape Builder tool
             | Tool::Scissors // fork: Scissors tool
             | Tool::VectorPencil // fork: Illustrator-style vector tools

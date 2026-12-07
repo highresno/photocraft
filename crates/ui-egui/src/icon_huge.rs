@@ -162,6 +162,7 @@ pub static HUGE: &[(&str, &[u8])] = &[
     ("stamp", include_bytes!("../../../assets/icons/hugeicons/stamp.svg")),
     ("star", include_bytes!("../../../assets/icons/hugeicons/star.svg")),
     ("star-filled", include_bytes!("../../../assets/icons/hugeicons/star-filled.svg")),
+    ("style-picker", include_bytes!("../../../assets/icons/hugeicons/paint-roller.svg")),
     ("sun", include_bytes!("../../../assets/icons/hugeicons/sun-01.svg")),
     ("swatch-book", include_bytes!("../../../assets/icons/hugeicons/swatch-book.svg")),
     ("swatch-picker", include_bytes!("../../../assets/icons/hugeicons/swatch.svg")),
