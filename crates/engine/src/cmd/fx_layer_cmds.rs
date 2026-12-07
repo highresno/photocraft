@@ -275,6 +275,17 @@ pub fn specs() -> Vec<CommandSpec> {
             run: duplicate_cmd,
             journal: true,
         },
+        // fork: drag effects between layers (UPSTREAM.md › Live Effects).
+        CommandSpec {
+            id: hr_transfer::TRANSFER,
+            label: "Move or Copy Effects",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"from":id,"to":id,"filter":u32? (default: the whole Effects list, with the Effects mask),"at":u32? (stack index on the target, 0 = bottom; default: on top),"copy":bool=false} (moves or copies effects to another layer that takes effects, each with its own mask, in one undo step)"#,
+            enabled: crate::presets::has_doc,
+            run: hr_transfer::transfer_cmd,
+            journal: true,
+        },
         CommandSpec {
             id: STAGE_MASK,
             label: "Edit Effect Mask",
@@ -1457,6 +1468,7 @@ pub(crate) fn stack_owner<'a>(layers: &'a [Layer], sm: &SmartObject) -> Option<&
     None
 }
 
+mod hr_transfer; // fork: drag effects between layers
 #[cfg(test)]
 mod hr_audit_tests;
 #[cfg(test)]

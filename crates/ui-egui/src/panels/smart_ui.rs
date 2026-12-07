@@ -173,6 +173,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
                 actions.push(("layer.select".into(), json!({"layer": l.id.0})));
             }
         }
+        actions.extend(cross_drop(ui, l, sm.smart_filters.len(), index, rect)); // fork
         // Selected as in Photoshop: the row stays highlighted while its smart object is active.
         let selected = active && picked == Some((l.id.0, index));
         if selected {
@@ -617,15 +618,52 @@ pub(crate) fn drop_action(from: u64, filter: Option<usize>, target: LayerId, cop
     if let (Some(i), Some(o)) = (filter, payload.as_object_mut()) {
         o.insert("filter".into(), json!(i));
     }
-    ("layer.smartFilter.transfer".into(), payload)
+    // fork: one Effects list on every layer: effects move with their own masks, onto any layer
+    // that takes effects (UPSTREAM.md › Live Effects › Drag effects between layers).
+    ("layer.liveEffects.transfer".into(), payload)
 }
 
-/// Another smart object's row accepts the smart filters being dragged: outlined while the pointer
-/// is over it, dropped on release. Other layers don't take them, as in Photoshop.
+/// fork: whether `l` accepts effects dragged from another layer: any layer with an Effects list.
+fn takes_dropped_effects(l: &Layer) -> bool {
+    photocraft_engine::fx_layer_cmds::takes_effect_stack(l) && !l.locks.all
+}
+
+/// fork: effects from another layer dragged over a row of `l`'s Effects list: a line marks where
+/// they land (above or below that row; the Effects row: on top), the release moves them there, or
+/// copies them with ⌥ (UPSTREAM.md › Live Effects › Drag effects between layers).
+fn cross_drop(ui: &egui::Ui, l: &Layer, n: usize, row: Option<usize>, rect: Rect) -> Option<(String, Value)> {
+    let ctx = ui.ctx();
+    let (from, filter) = ctx.data(|d| d.get_temp::<FilterDrag>(drag_key()))?;
+    let p = ctx.input(|i| i.pointer.interact_pos())?;
+    if from == l.id.0 || !rect.contains(p) || !takes_dropped_effects(l) {
+        return None;
+    }
+    let above = p.y < rect.center().y;
+    let at = match row {
+        None => n,
+        Some(i) if above => i + 1,
+        Some(i) => i,
+    };
+    let t = Tokens::get(ctx);
+    let y = if above && row.is_some() { rect.top() } else { rect.bottom() };
+    ui.painter().line_segment([pos2(rect.left() + 30.0, y), pos2(rect.right(), y)], Stroke::new(2.0, t.accent));
+    if !ctx.input(|i| i.pointer.any_released()) {
+        return None;
+    }
+    let (id, mut payload) = drop_action(from, filter, l.id, ctx.input(|i| i.modifiers.alt));
+    if let Some(o) = payload.as_object_mut() {
+        o.insert("at".into(), json!(at));
+    }
+    Some((id, payload))
+}
+
+/// Another layer's row accepts the effects being dragged: outlined while the pointer is over it,
+/// dropped on release (fork: any layer that takes effects, not only smart objects).
 pub(crate) fn drop_on_row(ctx: &egui::Context, ui: &egui::Ui, l: &Layer, rect: Rect, actions: &mut Vec<(String, Value)>) {
     let Some((from, filter)) = ctx.data(|d| d.get_temp::<FilterDrag>(drag_key())) else { return };
     let Some(p) = ctx.input(|i| i.pointer.interact_pos()) else { return };
-    if from == l.id.0 || !matches!(l.content, LayerContent::Smart(_)) || !rect.contains(p) {
+    // fork: every layer that takes effects accepts them, not only smart objects.
+    if from == l.id.0 || !takes_dropped_effects(l) || !rect.contains(p) {
         return;
     }
     let t = Tokens::get(ctx);

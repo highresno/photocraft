@@ -649,6 +649,17 @@ the same commit. Format:
   `dialogs.rs` (`add_free_rect`), `canvas.rs` (`under_dialog`, `pinning`), `canvas/paint.rs`,
   `input/shortcuts.rs`. On sync: if upstream changes `blur_pins::canvas`/`draw`, keep the split;
   new on-image point params (`*X`/`*Y` pairs) can be added to `hr_fx_handles::PAIRS`.
+- 2026-12-07 Drag effects between layers: drag an effect's row (or the whole "Effects" row) onto
+  another layer's row, or between rows of its Effects list, to move it there; ⌥-drag copies it.
+  Works on every layer that takes effects (pixel, type, Vector/group, fill, smart object,
+  Adjustment Layer), not only smart objects as upstream's Smart Filter drag. Each effect keeps
+  its own mask (re-keyed so ids can't clash); the whole list brings the Effects mask when the
+  target has none. One undo step. Reorder within a list was already there. Why: Magnus couldn't
+  drag a Gaussian Blur to another layer. Files: `crates/engine/src/cmd/fx_layer_cmds/hr_transfer.rs`
+  (`layer.liveEffects.transfer`, tests), one spec in `fx_layer_cmds.rs`; `// fork:` in
+  `panels/smart_ui.rs` (`drop_action` now sends the new command, `takes_dropped_effects`,
+  `cross_drop`, `drop_on_row`). On sync: if upstream changes `layer.smartFilter.transfer` or the
+  Smart Filter drag, keep sending `layer.liveEffects.transfer`.
 
 ### Tests (since 2026-12-06)
 - What: 504 of upstream's interface tests (`photocraft-ui-egui` lib) carry
