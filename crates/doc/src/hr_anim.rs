@@ -117,7 +117,8 @@ impl HrProp {
 
 // ---------------------------------------------------------------------------------------------
 // fork: animated effect values (UPSTREAM.md › Lens Flare). A slot names one number in an Effects
-// stage's params: Lens Flare's flare `slot / 16`, field `slot % 16`, or the optical centre
+// stage's params: Lens Flare's flare `slot / 16`, field `slot % 16` (more fields from [`FX_MORE`],
+// stage-level Light from Image values from [`FX_IMAGE`]), or the optical centre
 // ([`FX_OPTICAL_X`], [`FX_OPTICAL_Y`]).
 
 /// One animatable number of a flare: its key in the flare's params, label, unit, and whether it
@@ -149,30 +150,71 @@ pub const FLARE_FIELDS: [FxField; 12] = [
     field("chroma", "Chromatic Aberration", "", false, 5e-3),
     field("softness", "Softness", "", false, 5e-3),
 ];
+/// More of a flare's animatable values (the realism settings), by `(slot - FX_MORE) % 16`. They
+/// have their own slot block so slots keyed before they existed keep their meaning.
+pub const FLARE_MORE: [FxField; 9] = [
+    field("roundness", "Blade Roundness", "", false, 5e-3),
+    field("starburst", "Starburst", "", false, 5e-3),
+    field("starSize", "Starburst Size", "%", false, 5e-3),
+    field("irregular", "Irregularity", "", false, 5e-3),
+    field("ghostSize", "Ghost Size", "%", false, 5e-3),
+    field("coatingShift", "Coating Shift", "", false, 5e-3),
+    field("dirt", "Lens Dirt", "", false, 5e-3),
+    field("dirtScale", "Dirt Scale", "%", false, 5e-3),
+    field("dirtSpread", "Dirt Spread", "", false, 5e-3),
+];
+/// First slot of [`FLARE_MORE`]'s block (flare `(slot - FX_MORE) / 16`).
+pub const FX_MORE: u16 = 0x8000;
+/// Lens Flare's Light from Image values, stage-level keys, from this slot on.
+pub const FX_IMAGE: u16 = 0xFFE0;
+pub const IMAGE_FIELDS: [FxField; 6] = [
+    field("imageThreshold", "Light Threshold", "", false, 5e-3),
+    field("imageAmount", "Light Amount", "", false, 5e-3),
+    field("imageBloom", "Light Bloom", "", false, 5e-3),
+    field("imageGhosts", "Light Ghosts", "", false, 5e-3),
+    field("imageStreak", "Light Streak", "", false, 5e-3),
+    field("imageSoftness", "Light Softness", "", false, 5e-3),
+];
 pub const FX_OPTICAL_X: u16 = 0xFFF0;
 pub const FX_OPTICAL_Y: u16 = 0xFFF1;
 const OPTICAL_X: FxField = field("opticalX", "Optical Center X", "", true, 1e-5);
 const OPTICAL_Y: FxField = field("opticalY", "Optical Center Y", "", true, 1e-5);
 
-/// The slot of flare `flare`'s field `key`.
+/// The slot of flare `flare`'s field `key` (either table), or of a stage-level `key`.
 pub fn flare_slot(flare: usize, key: &str) -> Option<u16> {
-    let f = FLARE_FIELDS.iter().position(|f| f.key == key)?;
-    u16::try_from(flare.checked_mul(16)?.checked_add(f)?).ok().filter(|s| *s < FX_OPTICAL_X)
+    if let Some(f) = FLARE_FIELDS.iter().position(|f| f.key == key) {
+        return u16::try_from(flare.checked_mul(16)?.checked_add(f)?).ok().filter(|s| *s < FX_MORE);
+    }
+    let f = FLARE_MORE.iter().position(|f| f.key == key)?;
+    u16::try_from(flare.checked_mul(16)?.checked_add(f)?.checked_add(usize::from(FX_MORE))?).ok().filter(|s| *s < FX_IMAGE)
 }
 
-fn fx_field(slot: u16) -> Option<&'static FxField> {
+/// The slot of a stage-level Light from Image value.
+pub fn image_slot(key: &str) -> Option<u16> {
+    IMAGE_FIELDS.iter().position(|f| f.key == key).and_then(|i| u16::try_from(i).ok()).map(|i| FX_IMAGE + i)
+}
+
+/// Where a slot's number lives: the stage's own params (`None`) or flare `Some(i)`'s, and its field.
+fn locate(slot: u16) -> Option<(Option<usize>, &'static FxField)> {
     match slot {
-        FX_OPTICAL_X => Some(&OPTICAL_X),
-        FX_OPTICAL_Y => Some(&OPTICAL_Y),
-        s => FLARE_FIELDS.get(usize::from(s % 16)),
+        FX_OPTICAL_X => Some((None, &OPTICAL_X)),
+        FX_OPTICAL_Y => Some((None, &OPTICAL_Y)),
+        s if s >= FX_IMAGE => IMAGE_FIELDS.get(usize::from(s - FX_IMAGE)).map(|f| (None, f)),
+        s if s >= FX_MORE => FLARE_MORE.get(usize::from((s - FX_MORE) % 16)).map(|f| (Some(usize::from((s - FX_MORE) / 16)), f)),
+        s => FLARE_FIELDS.get(usize::from(s % 16)).map(|f| (Some(usize::from(s / 16)), f)),
     }
 }
 
+fn fx_field(slot: u16) -> Option<&'static FxField> {
+    locate(slot).map(|(_, f)| f)
+}
+
 fn fx_label(slot: u16) -> String {
-    match (slot, fx_field(slot)) {
-        (FX_OPTICAL_X | FX_OPTICAL_Y, Some(f)) => format!("Flare {}", f.label),
-        (s, Some(f)) => format!("Flare {} {}", s / 16 + 1, f.label),
-        _ => "Effect".into(),
+    match locate(slot) {
+        Some((None, f)) if f.key.starts_with("optical") => format!("Flare {}", f.label),
+        Some((None, f)) => f.label.to_string(),
+        Some((Some(i), f)) => format!("Flare {} {}", i + 1, f.label),
+        None => "Effect".into(),
     }
 }
 
@@ -185,9 +227,10 @@ pub fn fx_slots(layer: &Layer) -> Vec<(u64, u16)> {
         let Some(stage) = f.params.get("__hrId").and_then(serde_json::Value::as_u64) else { continue };
         let n = f.params.get("flares").and_then(serde_json::Value::as_array).map_or(0, Vec::len).min(64);
         for i in 0..n {
-            out.extend(FLARE_FIELDS.iter().filter_map(|fd| flare_slot(i, fd.key)).map(|s| (stage, s)));
+            out.extend(FLARE_FIELDS.iter().chain(FLARE_MORE.iter()).filter_map(|fd| flare_slot(i, fd.key)).map(|s| (stage, s)));
         }
         out.extend([(stage, FX_OPTICAL_X), (stage, FX_OPTICAL_Y)]);
+        out.extend(IMAGE_FIELDS.iter().filter_map(|fd| image_slot(fd.key)).map(|s| (stage, s)));
     }
     out
 }
@@ -204,10 +247,10 @@ fn stage_params_mut(layer: &mut Layer, stage: u64) -> Option<&mut serde_json::Va
 /// The number at `slot` in the stage's params.
 pub fn fx_value(layer: &Layer, stage: u64, slot: u16) -> Option<f64> {
     let p = stage_params(layer, stage)?;
-    let f = fx_field(slot)?;
-    let v = match slot {
-        FX_OPTICAL_X | FX_OPTICAL_Y => p.get(f.key),
-        s => p.get("flares")?.get(usize::from(s / 16))?.get(f.key),
+    let (flare, f) = locate(slot)?;
+    let v = match flare {
+        None => p.get(f.key),
+        Some(i) => p.get("flares")?.get(i)?.get(f.key),
     };
     v.and_then(serde_json::Value::as_f64).filter(|v| v.is_finite()).or(match f.key {
         "opticalX" | "opticalY" => Some(0.5),
@@ -220,14 +263,14 @@ pub fn set_fx_value(layer: &mut Layer, stage: u64, slot: u16, v: f64) -> bool {
     if !v.is_finite() {
         return false;
     }
-    let Some(f) = fx_field(slot) else { return false };
+    let Some((flare, f)) = locate(slot) else { return false };
     if fx_value(layer, stage, slot).is_some_and(|now| (now - v).abs() < f.epsilon * 0.01) {
         return false;
     }
     let Some(p) = stage_params_mut(layer, stage) else { return false };
-    let target = match slot {
-        FX_OPTICAL_X | FX_OPTICAL_Y => p.as_object_mut(),
-        s => p.get_mut("flares").and_then(|a| a.get_mut(usize::from(s / 16))).and_then(serde_json::Value::as_object_mut),
+    let target = match flare {
+        None => p.as_object_mut(),
+        Some(i) => p.get_mut("flares").and_then(|a| a.get_mut(i)).and_then(serde_json::Value::as_object_mut),
     };
     let Some(o) = target else { return false };
     o.insert(f.key.into(), serde_json::json!(v));

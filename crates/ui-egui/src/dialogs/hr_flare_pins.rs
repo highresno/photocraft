@@ -16,8 +16,8 @@
 //! UI-only `__selected`, `__drag` and `__bounds`.
 
 use egui::{Color32, Pos2, Stroke, vec2};
-use photocraft_algo::hr_flare::{HrFlare, HrFlareLens, MAX_FLARES};
-use photocraft_doc::hr_anim::{FLARE_FIELDS, FX_OPTICAL_X, FX_OPTICAL_Y, flare_slot};
+use photocraft_algo::hr_flare::{HrCoating, HrDirt, HrFlare, HrFlareLens, HrImageLight, MAX_FLARES};
+use photocraft_doc::hr_anim::{FLARE_FIELDS, FLARE_MORE, FX_OPTICAL_X, FX_OPTICAL_Y, IMAGE_FIELDS, flare_slot, image_slot};
 use serde_json::{Map, Value, json};
 
 use crate::PhotocraftApp;
@@ -32,6 +32,8 @@ const RING: f32 = 17.0;
 const RING_BAND: f32 = 4.0;
 const MIN_CIRCLE: f32 = 34.0;
 const HANDLE: f32 = 4.5;
+/// How near (points) a press must be to the dashed size circle to scale the flare.
+const SIZE_BAND: f32 = 9.0;
 /// The intensity range, in %.
 const MAX_INTENSITY: f64 = 300.0;
 
@@ -116,8 +118,9 @@ fn turn_handle(c: Pos2, r: f32, angle: f32) -> Pos2 {
 /// The animatable value slots of the flares in `fields` (see `photocraft_doc::hr_anim::fx_value`).
 pub(crate) fn slots(fields: &Map<String, Value>) -> Vec<u16> {
     let n = flares(fields).len();
-    let mut v: Vec<u16> = (0..n).flat_map(|i| FLARE_FIELDS.iter().filter_map(move |f| flare_slot(i, f.key))).collect();
+    let mut v: Vec<u16> = (0..n).flat_map(|i| FLARE_FIELDS.iter().chain(FLARE_MORE.iter()).filter_map(move |f| flare_slot(i, f.key))).collect();
     v.extend([FX_OPTICAL_X, FX_OPTICAL_Y]);
+    v.extend(IMAGE_FIELDS.iter().filter_map(|f| image_slot(f.key)));
     v
 }
 
@@ -210,28 +213,51 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                     fl.tint = srgb.map(|c| f32::from(c) / 255.0);
                 }
             });
-            let rows: [(&str, &mut f32, std::ops::RangeInclusive<f32>, &str); 10] = [
-                ("Size", &mut fl.size, 10.0..=400.0, "%"),
-                ("Intensity", &mut fl.intensity, 0.0..=300.0, "%"),
-                ("Angle", &mut fl.angle, -180.0..=180.0, "°"),
-                ("Glow", &mut fl.glow, 0.0..=100.0, ""),
-                ("Rays", &mut fl.rays, 0.0..=48.0, ""),
-                ("Ghosts", &mut fl.ghosts, 0.0..=100.0, ""),
-                ("Streak", &mut fl.streak, 0.0..=100.0, ""),
-                ("Halo", &mut fl.halo, 0.0..=100.0, ""),
-                ("Chromatic Aberration", &mut fl.chroma, 0.0..=100.0, ""),
-                ("Softness", &mut fl.softness, 0.0..=100.0, ""),
+            let rows: [(&str, &str, &mut f32, std::ops::RangeInclusive<f32>, &str); 10] = [
+                ("Size", "size", &mut fl.size, 10.0..=400.0, "%"),
+                ("Intensity", "intensity", &mut fl.intensity, 0.0..=300.0, "%"),
+                ("Angle", "angle", &mut fl.angle, -180.0..=180.0, "°"),
+                ("Glow", "glow", &mut fl.glow, 0.0..=100.0, ""),
+                ("Rays", "rays", &mut fl.rays, 0.0..=48.0, ""),
+                ("Ghosts", "ghosts", &mut fl.ghosts, 0.0..=100.0, ""),
+                ("Streak", "streak", &mut fl.streak, 0.0..=100.0, ""),
+                ("Halo", "halo", &mut fl.halo, 0.0..=100.0, ""),
+                ("Chromatic Aberration", "chroma", &mut fl.chroma, 0.0..=100.0, ""),
+                ("Softness", "softness", &mut fl.softness, 0.0..=100.0, ""),
             ];
-            for (label, v, range, unit) in rows {
-                // fork: Animation mode colours and K on the value (set by the effect's window).
-                let key = FLARE_FIELDS.iter().find(|fd| fd.label == label).map(|fd| fd.key).unwrap_or("");
-                if let Some(slot) = flare_slot(i, key) {
-                    crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::fx_tag(ui.ctx(), slot));
-                }
-                if crate::widgets::slider_row(ui, tl!(label), v, range, unit, None).changed() && label == "Rays" {
-                    *v = v.round();
-                }
+            for (label, key, v, range, unit) in rows {
+                value_row(ui, label, flare_slot(i, key), v, range, unit, key == "rays");
             }
+            section(ui, "hr-flare-star", tl!("Starburst"), |ui| {
+                value_row(ui, "Starburst", flare_slot(i, "starburst"), &mut fl.starburst, 0.0..=100.0, "", false);
+                value_row(ui, "Starburst Size", flare_slot(i, "starSize"), &mut fl.star_size, 10.0..=400.0, "%", false);
+                if value_row(ui, "Aperture Blades", None, &mut fl.blades, 0.0..=16.0, "", true) && fl.blades > 0.0 && fl.blades < 3.0 {
+                    fl.blades = 3.0;
+                }
+                value_row(ui, "Blade Roundness", flare_slot(i, "roundness"), &mut fl.roundness, 0.0..=100.0, "", false);
+                value_row(ui, "Irregularity", flare_slot(i, "irregular"), &mut fl.irregular, 0.0..=100.0, "", false);
+            });
+            section(ui, "hr-flare-ghosts", tl!("Ghosts and Coating"), |ui| {
+                value_row(ui, "Ghost Count", None, &mut fl.ghost_count, 1.0..=32.0, "", true);
+                value_row(ui, "Ghost Size", flare_slot(i, "ghostSize"), &mut fl.ghost_size, 25.0..=400.0, "%", false);
+                let options: Vec<(HrCoating, &str)> = HrCoating::ALL.iter().map(|c| (*c, c.label())).collect();
+                ui.horizontal(|ui| {
+                    ui.label(tl!("Coating"));
+                    crate::widgets::dropdown(ui, "hr-flare-coating", tl!("Coating"), &mut fl.coating, &options, 150.0);
+                });
+                value_row(ui, "Coating Shift", flare_slot(i, "coatingShift"), &mut fl.coating_shift, -100.0..=100.0, "", false);
+            });
+            section(ui, "hr-flare-dirt", tl!("Lens Dirt"), |ui| {
+                value_row(ui, "Lens Dirt", flare_slot(i, "dirt"), &mut fl.dirt, 0.0..=100.0, "", false);
+                let options: Vec<(HrDirt, &str)> = HrDirt::ALL.iter().map(|c| (*c, c.label())).collect();
+                ui.horizontal(|ui| {
+                    ui.label(tl!("Dirt Type"));
+                    crate::widgets::dropdown(ui, "hr-flare-dirt-type", tl!("Dirt Type"), &mut fl.dirt_type, &options, 150.0);
+                });
+                value_row(ui, "Dirt Scale", flare_slot(i, "dirtScale"), &mut fl.dirt_scale, 25.0..=400.0, "%", false);
+                value_row(ui, "Dirt Spread", flare_slot(i, "dirtSpread"), &mut fl.dirt_spread, 0.0..=100.0, "", false);
+                value_row(ui, "Variation", None, &mut fl.seed, 0.0..=999.0, "", true);
+            });
             if *fl != before {
                 set_flares(f, &list);
                 select(f, Some(i));
@@ -241,12 +267,13 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             ui.label(egui::RichText::new(tl!("No flare selected")).color(t.text_dim));
         }
     }
+    image_light(ui, f);
     ui.add_space(4.0);
     let hint = |ui: &mut egui::Ui, text: &str| ui.add(egui::Label::new(egui::RichText::new(text).color(t.text_dim).size(11.5)).wrap());
     hint(
         ui,
         tl!(
-            "Click the image to add a flare. Drag a flare to move it (Alt-drag copies it), the dashed circle to resize it, the small ring around it to change its intensity, and the square to turn it. Drag the diamond to move the optical centre the ghosts line up with. Delete removes the selected flare."
+            "Click the image to add a flare. Drag a flare to move it (Alt-drag copies it), the dashed circle or its round handles to scale it (Shift: 10 % steps), the small ring around it to change its intensity, and the square to turn it. Drag the diamond to move the optical centre the ghosts line up with. Delete removes the selected flare."
         ),
     );
     let typing = ui.ctx().memory(|m| m.focused().is_some());
@@ -259,6 +286,72 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         crate::widgets::checkbox(ui, &mut preview, tl!("Preview"));
         f.insert("__preview".into(), json!(preview));
     }
+}
+
+/// One value slider; `slot` gives it Animation mode's colours and K. `true` when it changed.
+fn value_row(ui: &mut egui::Ui, label: &str, slot: Option<u16>, v: &mut f32, range: std::ops::RangeInclusive<f32>, unit: &str, whole: bool) -> bool {
+    if let Some(slot) = slot {
+        crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::fx_tag(ui.ctx(), slot));
+    }
+    let changed = crate::widgets::slider_row(ui, tl!(label), v, range, unit, None).changed();
+    if changed && whole {
+        *v = v.round();
+    }
+    changed
+}
+
+/// A folding group of settings, closed until opened (egui remembers it).
+fn section(ui: &mut egui::Ui, id: &str, title: &str, add: impl FnOnce(&mut egui::Ui)) {
+    ui.add_space(2.0);
+    egui::CollapsingHeader::new(egui::RichText::new(title).strong()).id_salt(id).default_open(false).show(ui, add);
+}
+
+/// Light from Image: flares from the image's own highlights, settings for the whole effect.
+fn image_light(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
+    let d = HrImageLight::default();
+    let num = |f: &Map<String, Value>, k: &str, dv: f32| f.get(k).and_then(Value::as_f64).map_or(dv, |v| v as f32);
+    section(ui, "hr-flare-image", tl!("Light from Image"), |ui| {
+        let mut on = f.get("fromImage").and_then(Value::as_bool).unwrap_or(false);
+        if crate::widgets::checkbox(ui, &mut on, tl!("Flares from bright parts of the image")).changed() {
+            f.insert("fromImage".into(), json!(on));
+        }
+        ui.add_enabled_ui(on, |ui| {
+            let rows: [(&str, &str, f32); 6] = [
+                ("Threshold", "imageThreshold", d.threshold),
+                ("Amount", "imageAmount", d.amount),
+                ("Bloom", "imageBloom", d.bloom),
+                ("Ghosts", "imageGhosts", d.ghosts),
+                ("Streak", "imageStreak", d.streak),
+                ("Softness", "imageSoftness", d.softness),
+            ];
+            for (label, key, dv) in rows {
+                let mut v = num(f, key, dv);
+                if value_row(ui, label, image_slot(key), &mut v, 0.0..=100.0, "", false) {
+                    f.insert(key.into(), json!((v * 10.0).round() / 10.0));
+                }
+            }
+            let mut lens = f.get("imageLens").and_then(|v| serde_json::from_value::<HrFlareLens>(v.clone()).ok()).unwrap_or(d.lens);
+            let lenses: Vec<(HrFlareLens, &str)> = HrFlareLens::ALL.iter().map(|l| (*l, l.label())).collect();
+            ui.horizontal(|ui| {
+                ui.label(tl!("Lens"));
+                if crate::widgets::dropdown(ui, "hr-flare-image-lens", tl!("Lens"), &mut lens, &lenses, 150.0)
+                    && let Ok(v) = serde_json::to_value(lens)
+                {
+                    f.insert("imageLens".into(), v);
+                }
+            });
+            let mut coating = f.get("imageCoating").and_then(|v| serde_json::from_value::<HrCoating>(v.clone()).ok()).unwrap_or(d.coating);
+            let coatings: Vec<(HrCoating, &str)> = HrCoating::ALL.iter().map(|c| (*c, c.label())).collect();
+            ui.horizontal(|ui| {
+                ui.label(tl!("Coating"));
+                if crate::widgets::dropdown(ui, "hr-flare-image-coating", tl!("Coating"), &mut coating, &coatings, 150.0)
+                    && let Ok(v) = serde_json::to_value(coating)
+                {
+                    f.insert("imageCoating".into(), v);
+                }
+            });
+        });
+    });
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -288,7 +381,8 @@ fn grab(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> Grab {
         if d > DOT + 2.0 && (d - RING).abs() <= RING_BAND {
             return Grab::Intensity(i);
         }
-        if (d - r).abs() <= RING_BAND + 1.0 {
+        // The dashed circle scales the flare: anywhere on it, a generous band either side.
+        if (d - r).abs() <= SIZE_BAND {
             return Grab::Size(i);
         }
     }
@@ -328,7 +422,12 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
                 let c = list.get(i).map(|fl| to_doc(b, f64::from(fl.x), f64::from(fl.y))).unwrap_or(doc);
                 json!({"intensity": i, "angle": (doc[1] - c[1]).atan2(doc[0] - c[0])})
             }
-            Grab::Size(i) => json!({"size": i}),
+            Grab::Size(i) => {
+                // Scale from where the circle was grabbed, so it never jumps.
+                let fl = list.get(i).cloned().unwrap_or_default();
+                let c = to_doc(b, f64::from(fl.x), f64::from(fl.y));
+                json!({"size": i, "d0": (doc[0] - c[0]).hypot(doc[1] - c[1]).max(1e-6), "s0": fl.size})
+            }
             Grab::Flare(mut i) => {
                 if alt
                     && list.len() < MAX_FLARES
@@ -381,11 +480,16 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
     } else if let Some(i) = index("size")
         && let Some(fl) = list.get_mut(i)
     {
-        // The circle follows the pointer: its radius is the flare's halo (1.15 units).
+        // The size follows the pointer's distance, in proportion to where the drag began.
         let c = to_doc(b, f64::from(fl.x), f64::from(fl.y));
         let d = (doc[0] - c[0]).hypot(doc[1] - c[1]);
-        let base = (b[2] - b[0]).min(b[3] - b[1]).max(1.0) * 0.25 * 1.15;
-        fl.size = ((d / base * 100.0) as f32).clamp(10.0, 400.0);
+        let (d0, s0) = (num("d0").max(1e-6), drag.get("s0").and_then(Value::as_f64).unwrap_or(f64::from(fl.size)));
+        let mut size = s0 * d / d0;
+        // Shift scales in steps of 10 %.
+        if ctx.input(|i| i.modifiers.shift) {
+            size = (size / 10.0).round() * 10.0;
+        }
+        fl.size = (size as f32).clamp(10.0, 400.0);
     } else if let Some(i) = index("intensity")
         && let Some(fl) = list.get_mut(i)
     {
@@ -448,6 +552,11 @@ pub(crate) fn draw_fields(fields: &Map<String, Value>, painter: &egui::Painter, 
         let ring: Vec<Pos2> =
             (0..=96).map(|n| c + vec2((n as f32 / 96.0 * std::f32::consts::TAU).cos(), (n as f32 / 96.0 * std::f32::consts::TAU).sin()) * r).collect();
         painter.extend(egui::Shape::dashed_line(&ring, light, 6.0, 4.0));
+        // Four round handles on the circle show it can be dragged to scale.
+        for k in 0..4 {
+            let a = (fl.angle + 45.0 + 90.0 * k as f32).to_radians();
+            painter.circle(c + vec2(a.cos(), a.sin()) * r, HANDLE, Color32::WHITE, handle_stroke);
+        }
         // Rotation: a line out of the circle and a square at its end.
         let h = turn_handle(c, r, fl.angle);
         let (s, co) = fl.angle.to_radians().sin_cos();

@@ -89,6 +89,28 @@ the same commit. Format:
 - On sync: if upstream changes `blur_pins.rs`, keep the early returns to `hr_flare_pins`. If it
   renames or changes `filter.render.lensFlare`, only the "Classic" catalogue label is ours. New
   `FilterParams` matches in `crates/algo/src/lib.rs` need the `HrLensFlare` arm.
+- Later the same day:
+  - Tools off while the window is open: with the live effect's handles on the canvas, the active
+    tool (Move etc.) gets no canvas presses; pan and zoom still work (`// fork:` in `canvas.rs`,
+    `canvas_handles_active`).
+  - Scale from the circle: dragging the dashed circle or its four round handles scales the flare
+    by the drag distance (Shift: 10 % steps).
+  - Follow the layer: flares, the optical centre and Blur Gallery pins (and other live effects'
+    centre/light/end points) move, scale and turn when their layer is moved, scaled or turned.
+    `crates/engine/src/cmd/hr_flare_follow.rs`, called after each edit in `session/execute.rs`;
+    reads the layer's non-destructive transform (exact), else its content box (a move, or a
+    uniform scale for non-pixel layers). Canvas-size changes are left alone.
+  - Realism (Magnus picked all four after research; clean-room, own code from papers): FFT
+    diffraction starburst from the aperture shape (`hr_flare/star.rs`, rustfft: blades,
+    roundness, irregularity, size, amount), ghosts placed and coloured by paraxial ray tracing of
+    four lens prescriptions with thin-film coatings (`hr_flare/lens.rs`: ghost count, ghost size,
+    coating Uncoated/Single/Multi/Vintage, coating shift), procedural lens dirt lit by the flare
+    (`hr_flare/dirt.rs`: amount, type Dust/Smudges/Scratches/Mixed, scale, spread, variation), and
+    Light from Image (`hr_flare/image.rs`: the image's highlights make bloom, mirrored ghosts and a
+    streak; flat stage keys `fromImage`, `imageThreshold`…`imageSoftness`, `imageLens`,
+    `imageCoating`). Settings in folding sections of the flare panel; new numeric values keyable
+    (`hr_anim.rs` `FLARE_MORE` slots from `FX_MORE` = 0x8000, `IMAGE_FIELDS` from `FX_IMAGE`
+    = 0xFFE0, so older keyed slots keep their meaning).
 
 ### Edit Artboards toggle (since 2026-12-07)
 - What: artboards are locked on the canvas. No tool moves or resizes them and a click never picks

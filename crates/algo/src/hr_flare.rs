@@ -7,8 +7,12 @@
 //! - **rays**: a star of thin rays of uneven length, turned by the flare's angle;
 //! - a **streak**: a long thin line through the centre along the angle (Anamorphic: blue);
 //! - a **halo**: a thin ring around the centre, split into colours by chromatic aberration;
-//! - **ghosts**: the lens's internal reflections, discs (or the aperture's polygon) along the
-//!   axis from the flare through the optical centre and beyond, as in a real lens.
+//! - **ghosts**: the lens's internal reflections, traced from lens data (`lens.rs`): the
+//!   aperture's shape along the axis from the flare through the optical centre and beyond, sized
+//!   and coloured by the lens and its coatings, textured and uneven;
+//! - a **starburst**: the aperture's diffraction pattern (`star.rs`), spectral at the edges;
+//! - **lens dirt** lit by the flare (`dirt.rs`);
+//! - optionally **light from the image**: its own highlights bloom, ghost and streak (`image.rs`).
 //!
 //! Sizes scale with the shorter side of the bounds, so the preview proxy and the full render
 //! match. The light is screened onto the pixels; on transparent pixels it becomes the layer's
@@ -16,6 +20,13 @@
 
 use photocraft_geom::Rect;
 use serde::{Deserialize, Serialize};
+
+mod dirt;
+mod image;
+mod lens;
+mod star;
+
+pub use image::HrImageLight;
 
 use crate::Ctx;
 use crate::fxutil::{rgba, set_rgba};
@@ -62,56 +73,61 @@ impl HrFlareLens {
         }
     }
 
-    /// Aperture polygon sides of the ghosts (0 = round).
-    fn sides(self) -> u32 {
-        match self {
-            HrFlareLens::Zoom | HrFlareLens::Anamorphic => 0,
-            HrFlareLens::Prime35 => 6,
-            HrFlareLens::Prime105 => 8,
-        }
-    }
-
-    /// Ghosts: (position along the axis, radius in flare units, strength, colour).
-    fn ghosts(self) -> &'static [(f32, f32, f32, [f32; 3])] {
-        match self {
-            HrFlareLens::Zoom => &[
-                (-0.25, 0.05, 0.45, [1.0, 0.85, 0.4]),
-                (0.3, 0.07, 0.5, [0.45, 1.0, 0.55]),
-                (0.5, 0.14, 0.3, [1.0, 0.55, 0.25]),
-                (0.72, 0.04, 0.6, [0.4, 0.6, 1.0]),
-                (0.95, 0.22, 0.2, [0.7, 0.45, 1.0]),
-                (1.2, 0.09, 0.4, [0.3, 0.9, 0.9]),
-                (1.45, 0.32, 0.14, [1.0, 0.7, 0.3]),
-                (1.7, 0.06, 0.45, [1.0, 0.35, 0.3]),
-                (1.95, 0.16, 0.22, [0.5, 0.8, 1.0]),
-            ],
-            HrFlareLens::Prime35 => &[
-                (0.25, 0.1, 0.35, [0.5, 1.0, 0.6]),
-                (0.6, 0.06, 0.55, [1.0, 0.6, 0.3]),
-                (0.85, 0.18, 0.25, [0.55, 0.6, 1.0]),
-                (1.3, 0.12, 0.35, [0.4, 1.0, 0.85]),
-                (1.6, 0.26, 0.18, [1.0, 0.8, 0.35]),
-                (1.9, 0.08, 0.4, [1.0, 0.4, 0.5]),
-            ],
-            HrFlareLens::Prime105 => &[
-                (0.4, 0.2, 0.22, [1.0, 0.75, 0.4]),
-                (1.1, 0.35, 0.15, [0.55, 0.7, 1.0]),
-                (1.5, 0.12, 0.3, [0.6, 1.0, 0.6]),
-                (1.8, 0.45, 0.1, [1.0, 0.6, 0.35]),
-            ],
-            HrFlareLens::Anamorphic => &[
-                (0.35, 0.08, 0.35, [0.45, 0.65, 1.0]),
-                (0.7, 0.14, 0.25, [0.6, 0.5, 1.0]),
-                (1.2, 0.1, 0.35, [0.35, 0.8, 1.0]),
-                (1.55, 0.24, 0.15, [0.5, 0.6, 1.0]),
-                (1.85, 0.06, 0.4, [0.7, 0.85, 1.0]),
-            ],
-        }
-    }
-
     /// The streak's colour, or `None` for the flare's tint.
     fn streak_colour(self) -> Option<[f32; 3]> {
         (self == HrFlareLens::Anamorphic).then_some([0.3, 0.55, 1.0])
+    }
+}
+
+/// The anti-reflection coating of the lens: the colour of its ghosts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum HrCoating {
+    /// Bare glass: bright, colourless ghosts.
+    Uncoated,
+    /// One quarter-wave layer: magenta and green ghosts.
+    Single,
+    /// Modern multi-coating: faint ghosts in many colours.
+    #[default]
+    Multi,
+    /// An old thin coating: amber and blue ghosts.
+    Vintage,
+}
+
+impl HrCoating {
+    pub const ALL: [HrCoating; 4] = [HrCoating::Uncoated, HrCoating::Single, HrCoating::Multi, HrCoating::Vintage];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            HrCoating::Uncoated => "Uncoated",
+            HrCoating::Single => "Single Coated",
+            HrCoating::Multi => "Multi-Coated",
+            HrCoating::Vintage => "Vintage",
+        }
+    }
+}
+
+/// The kind of dirt on the lens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum HrDirt {
+    #[default]
+    Dust,
+    Smudges,
+    Scratches,
+    Mixed,
+}
+
+impl HrDirt {
+    pub const ALL: [HrDirt; 4] = [HrDirt::Dust, HrDirt::Smudges, HrDirt::Scratches, HrDirt::Mixed];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            HrDirt::Dust => "Dust",
+            HrDirt::Smudges => "Smudges",
+            HrDirt::Scratches => "Scratches",
+            HrDirt::Mixed => "Mixed",
+        }
     }
 }
 
@@ -126,13 +142,13 @@ pub struct HrFlare {
     pub size: f32,
     /// Brightness in % (0–300).
     pub intensity: f32,
-    /// Turn of the rays, streak and ghost shapes, in degrees.
+    /// Turn of the starburst, rays, streak and ghost shapes, in degrees.
     pub angle: f32,
     pub lens: HrFlareLens,
     /// Light colour, straight sRGB 0–1.
     pub tint: [f32; 3],
     pub glow: f32,
-    /// Number of rays (0–48).
+    /// Stylised star rays (count 0–48), on top of the starburst.
     pub rays: f32,
     pub ghosts: f32,
     /// Streak length.
@@ -142,6 +158,27 @@ pub struct HrFlare {
     pub chroma: f32,
     /// Softness of ghost and halo edges, rays and streak.
     pub softness: f32,
+    /// Aperture blades (0 = round, 3–16): the shape of the ghosts and the starburst's spikes.
+    pub blades: f32,
+    /// Rounded blades (0–100): softer spikes, rounder ghosts.
+    pub roundness: f32,
+    /// Diffraction starburst strength, its size (10–400 %) and how uneven its rays are.
+    pub starburst: f32,
+    pub star_size: f32,
+    pub irregular: f32,
+    /// How many ghosts the lens shows (1–32) and their size (25–400 %).
+    pub ghost_count: f32,
+    pub ghost_size: f32,
+    pub coating: HrCoating,
+    /// Shifts the coating's colour (−100…100 nm).
+    pub coating_shift: f32,
+    /// Lens dirt lit by the flare: amount, kind, size (25–400 %), how far the flare lights it.
+    pub dirt: f32,
+    pub dirt_type: HrDirt,
+    pub dirt_scale: f32,
+    pub dirt_spread: f32,
+    /// Varies the dirt and the starburst's dust (0–999).
+    pub seed: f32,
 }
 
 impl Default for HrFlare {
@@ -161,25 +198,82 @@ impl HrFlare {
             angle: 0.0,
             lens,
             tint: [1.0, 0.94, 0.84],
-            glow: 50.0,
-            rays: 12.0,
+            glow: 45.0,
+            rays: 0.0,
             ghosts: 60.0,
             streak: 0.0,
-            halo: 30.0,
+            halo: 25.0,
             chroma: 30.0,
-            softness: 50.0,
+            softness: 45.0,
+            blades: 9.0,
+            roundness: 40.0,
+            starburst: 55.0,
+            star_size: 100.0,
+            irregular: 20.0,
+            ghost_count: 14.0,
+            ghost_size: 100.0,
+            coating: HrCoating::Multi,
+            coating_shift: 0.0,
+            dirt: 20.0,
+            dirt_type: HrDirt::Dust,
+            dirt_scale: 100.0,
+            dirt_spread: 40.0,
+            seed: 0.0,
         };
         match lens {
             HrFlareLens::Zoom => base,
-            HrFlareLens::Prime35 => {
-                HrFlare { tint: [1.0, 0.9, 0.75], glow: 40.0, rays: 6.0, ghosts: 70.0, streak: 10.0, halo: 20.0, chroma: 40.0, softness: 30.0, ..base }
-            }
-            HrFlareLens::Prime105 => {
-                HrFlare { tint: [1.0, 0.97, 0.9], glow: 70.0, rays: 16.0, ghosts: 35.0, streak: 20.0, halo: 50.0, chroma: 20.0, softness: 60.0, ..base }
-            }
-            HrFlareLens::Anamorphic => {
-                HrFlare { tint: [0.78, 0.87, 1.0], glow: 45.0, rays: 0.0, ghosts: 45.0, streak: 80.0, halo: 15.0, chroma: 25.0, softness: 50.0, ..base }
-            }
+            HrFlareLens::Prime35 => HrFlare {
+                tint: [1.0, 0.9, 0.75],
+                glow: 40.0,
+                ghosts: 70.0,
+                streak: 8.0,
+                halo: 15.0,
+                chroma: 35.0,
+                softness: 30.0,
+                blades: 6.0,
+                roundness: 0.0,
+                starburst: 70.0,
+                irregular: 15.0,
+                ghost_count: 10.0,
+                coating: HrCoating::Single,
+                dirt: 25.0,
+                dirt_type: HrDirt::Mixed,
+                ..base
+            },
+            HrFlareLens::Prime105 => HrFlare {
+                tint: [1.0, 0.97, 0.9],
+                glow: 65.0,
+                ghosts: 40.0,
+                streak: 15.0,
+                halo: 45.0,
+                chroma: 20.0,
+                softness: 55.0,
+                blades: 8.0,
+                roundness: 60.0,
+                starburst: 45.0,
+                ghost_count: 8.0,
+                coating_shift: 40.0,
+                dirt: 15.0,
+                dirt_type: HrDirt::Smudges,
+                ..base
+            },
+            HrFlareLens::Anamorphic => HrFlare {
+                tint: [0.78, 0.87, 1.0],
+                glow: 45.0,
+                ghosts: 50.0,
+                streak: 85.0,
+                halo: 10.0,
+                chroma: 25.0,
+                softness: 50.0,
+                blades: 0.0,
+                starburst: 25.0,
+                ghost_count: 10.0,
+                coating: HrCoating::Single,
+                coating_shift: -60.0,
+                dirt: 30.0,
+                dirt_type: HrDirt::Scratches,
+                ..base
+            },
         }
     }
 
@@ -202,6 +296,20 @@ impl HrFlare {
             halo: f(self.halo, d.halo, 0.0, 100.0),
             chroma: f(self.chroma, d.chroma, 0.0, 100.0),
             softness: f(self.softness, d.softness, 0.0, 100.0),
+            blades: { let b = f(self.blades, d.blades, 0.0, 16.0).round(); if b < 3.0 { 0.0 } else { b } },
+            roundness: f(self.roundness, d.roundness, 0.0, 100.0),
+            starburst: f(self.starburst, d.starburst, 0.0, 100.0),
+            star_size: f(self.star_size, d.star_size, 10.0, 400.0),
+            irregular: f(self.irregular, d.irregular, 0.0, 100.0),
+            ghost_count: f(self.ghost_count, d.ghost_count, 1.0, 32.0).round(),
+            ghost_size: f(self.ghost_size, d.ghost_size, 25.0, 400.0),
+            coating: self.coating,
+            coating_shift: f(self.coating_shift, 0.0, -100.0, 100.0),
+            dirt: f(self.dirt, d.dirt, 0.0, 100.0),
+            dirt_type: self.dirt_type,
+            dirt_scale: f(self.dirt_scale, d.dirt_scale, 25.0, 400.0),
+            dirt_spread: f(self.dirt_spread, d.dirt_spread, 0.0, 100.0),
+            seed: f(self.seed, 0.0, 0.0, 999.0).round(),
         }
     }
 }
@@ -213,6 +321,8 @@ struct Ghost {
     pos: (f32, f32),
     r: f32,
     rgb: [f32; 3],
+    /// Varies each ghost's texture.
+    seed: u32,
 }
 
 /// A flare in pixel units, ready to shade.
@@ -232,9 +342,15 @@ struct Prep {
     halo: f32,
     chroma: f32,
     sides: u32,
+    roundness: f32,
     aspect: f32,
     ghosts: Vec<Ghost>,
-    /// Beyond this distance from the centre only the ghosts and the streak add light.
+    star: Option<(std::sync::Arc<star::Star>, f32, f32)>,
+    dirt: Option<(HrDirt, f32, f32, f32, u32)>,
+    /// Pixels per unit of the bounds' shorter side, and the bounds' origin (for the dirt).
+    short: f32,
+    origin: (f32, f32),
+    /// Beyond this distance from the centre only the ghosts, streak and glow add light.
     reach: f32,
 }
 
@@ -243,7 +359,8 @@ fn prep(fl: &HrFlare, b: Rect, optical: (f32, f32)) -> Option<Prep> {
     let (bw, bh) = (b.width() as f32, b.height() as f32);
     let c = (b.x0 as f32 + fl.x * bw, b.y0 as f32 + fl.y * bh);
     let o = (b.x0 as f32 + optical.0.clamp(-4.0, 5.0) * bw, b.y0 as f32 + optical.1.clamp(-4.0, 5.0) * bh);
-    let u = bw.min(bh).max(1.0) * 0.25 * fl.size / 100.0;
+    let short = bw.min(bh).max(1.0);
+    let u = short * 0.25 * fl.size / 100.0;
     let gain = fl.intensity / 100.0;
     if gain <= 0.0 || ![c.0, c.1, o.0, o.1, u].iter().all(|v| v.is_finite()) {
         return None;
@@ -251,15 +368,18 @@ fn prep(fl: &HrFlare, b: Rect, optical: (f32, f32)) -> Option<Prep> {
     let (sin, cos) = fl.angle.to_radians().sin_cos();
     let soft = fl.softness / 100.0;
     let ghost_amount = fl.ghosts / 100.0;
+    let seed = fl.seed as u32;
     let ghosts = if ghost_amount > 0.0 {
-        fl.lens
-            .ghosts()
+        lens::ghosts(fl.lens, fl.coating, fl.coating_shift, fl.ghost_count as usize)
             .iter()
-            .map(|&(t, r, s, rgb)| Ghost {
-                pos: (c.0 + t * (o.0 - c.0), c.1 + t * (o.1 - c.1)),
-                r: (r * u).max(0.5),
+            .enumerate()
+            .map(|(i, g)| Ghost {
+                pos: (c.0 + g.t * (o.0 - c.0), c.1 + g.t * (o.1 - c.1)),
+                // Ghost sizes follow the lens, scaled with the flare less than linearly.
+                r: (g.r * short * 0.5 * fl.ghost_size / 100.0 * (fl.size / 100.0).sqrt()).max(0.75),
                 // Ghosts take a little of the flare's tint, as the light they reflect.
-                rgb: [0, 1, 2].map(|k| rgb[k] * (0.6 + 0.4 * fl.tint[k]) * s * ghost_amount),
+                rgb: [0, 1, 2].map(|k| g.rgb[k] * (0.6 + 0.4 * fl.tint[k]) * g.strength * ghost_amount),
+                seed: seed.wrapping_mul(31).wrapping_add(i as u32 * 7 + 1),
             })
             .collect()
     } else {
@@ -268,7 +388,11 @@ fn prep(fl: &HrFlare, b: Rect, optical: (f32, f32)) -> Option<Prep> {
     let glow = fl.glow / 100.0;
     let rays = fl.rays;
     let halo = fl.halo / 100.0;
-    let reach = u * (0.6f32).max(if rays > 0.0 { 3.2 } else { 0.0 }).max(if halo > 0.0 { 1.6 } else { 0.0 });
+    let starburst = fl.starburst / 100.0;
+    let star_reach = u * 2.6 * fl.star_size / 100.0;
+    let star = (starburst > 0.0).then(|| (star::star(fl.blades as u32, fl.roundness, fl.irregular, seed), starburst, star_reach));
+    let dirt = (fl.dirt > 0.0).then(|| (fl.dirt_type, fl.dirt / 100.0, fl.dirt_scale, u * (0.5 + 3.0 * fl.dirt_spread / 100.0), seed));
+    let reach = u * (0.6f32).max(if rays > 0.0 { 3.2 } else { 0.0 }).max(if halo > 0.0 { 1.6 } else { 0.0 }).max(if star.is_some() { star_reach / u } else { 0.0 });
     Some(Prep {
         c,
         u,
@@ -284,9 +408,14 @@ fn prep(fl: &HrFlare, b: Rect, optical: (f32, f32)) -> Option<Prep> {
         soft,
         halo,
         chroma: fl.chroma / 100.0,
-        sides: fl.lens.sides(),
+        sides: fl.blades as u32,
+        roundness: fl.roundness / 100.0,
         aspect: if fl.lens == HrFlareLens::Anamorphic { 1.8 } else { 1.0 },
         ghosts,
+        star,
+        dirt,
+        short,
+        origin: (b.x0 as f32, b.y0 as f32),
         reach,
     })
 }
@@ -315,26 +444,42 @@ fn shade(p: &Prep, x: f32, y: f32, acc: &mut [f32; 3]) {
         let g = (-d / (u * (0.05 + 0.18 * p.glow))).exp() * 1.4 * p.glow + (-(d / (u * (0.5 + 1.0 * p.glow))).powi(2)).exp() * 0.1 * p.glow;
         add(acc, p.tint, g);
     }
+    // Lens dirt, lit by the flare: brightest near it, fading out.
+    if let Some((kind, amount, scale, spread, seed)) = p.dirt {
+        // Lit by the light falling on the glass: strong in the flare's glow, gone further out.
+        let lit = (-(d / spread).powi(2)).exp() * 0.8 + (-d / (spread * 0.35)).exp() * 0.4;
+        if lit > 2e-3 {
+            let v = dirt::dirt(kind, (x - p.origin.0) / p.short, (y - p.origin.1) / p.short, scale, seed);
+            add(acc, p.tint, v * lit * amount * 0.7);
+        }
+    }
     if d < p.reach {
         // Core: a hot white centre fading into the tint.
         let core = (-(d / (0.05 * u)).powi(2)).exp();
         if core > 1e-4 {
             add(acc, [1.0, 1.0, 1.0], 3.0 * core);
         }
+        // Diffraction starburst, turned with the flare.
+        if let Some((st, amount, reach)) = &p.star {
+            let (lx, ly) = (dx * p.cos + dy * p.sin, -dx * p.sin + dy * p.cos);
+            let k = (star::N / 2) as f32 / reach.max(1e-3);
+            let v = st.sample(lx * k, ly * k);
+            for c in 0..3 {
+                acc[c] += v[c] * (0.5 + 0.5 * p.tint[c]) * amount * 1.6 * p.gain;
+            }
+        }
         if p.rays > 0.0 && d > 1e-3 {
             let theta = dy.atan2(dx) - p.sin.atan2(p.cos);
             let n = p.rays;
             let star = (theta * n * 0.5).cos().abs().powf(p.ray_sharp);
-            {
-                // Each ray its own length.
-                let idx = ((theta.rem_euclid(std::f32::consts::TAU)) * n / std::f32::consts::TAU + 0.5).floor() as u32 % (n as u32).max(1);
-                let len = u * (0.2 + 0.9 * hash(idx + 7) * hash(idx + 31));
-                let fade = (-(d / len).powf(1.4)).exp();
-                // Wider near the core: the star is sharper further out.
-                let near = (-(d / (0.12 * u))).exp();
-                let wide = (theta * n * 0.5).cos().abs().powf(p.ray_sharp * 0.15) * near;
-                add(acc, p.tint, 0.7 * star * fade + 0.25 * wide);
-            }
+            // Each ray its own length.
+            let idx = ((theta.rem_euclid(std::f32::consts::TAU)) * n / std::f32::consts::TAU + 0.5).floor() as u32 % (n as u32).max(1);
+            let len = u * (0.2 + 0.9 * hash(idx + 7) * hash(idx + 31));
+            let fade = (-(d / len).powf(1.4)).exp();
+            // Wider near the core: the star is sharper further out.
+            let near = (-(d / (0.12 * u))).exp();
+            let wide = (theta * n * 0.5).cos().abs().powf(p.ray_sharp * 0.15) * near;
+            add(acc, p.tint, 0.7 * star * fade + 0.25 * wide);
         }
         if p.halo > 0.0 {
             let r = 1.15 * u;
@@ -373,19 +518,23 @@ fn shade(p: &Prep, x: f32, y: f32, acc: &mut [f32; 3]) {
         if r > g.r * (1.6 + p.chroma * 0.2) {
             continue;
         }
+        // The aperture's shape: a polygon with rounded blades.
         let shape = if p.sides >= 3 {
             let seg = std::f32::consts::TAU / p.sides as f32;
             let a = ly.atan2(lx).rem_euclid(seg) - seg * 0.5;
-            (seg * 0.5).cos() / a.cos()
+            let poly = (seg * 0.5).cos() / a.cos();
+            poly + (1.0 - poly) * p.roundness
         } else {
             1.0
         };
-        for k in 0..3 {
+        // Uneven inside, like light through real glass: a soft noise and a falloff to the rim.
+        let tex = 0.7 + 0.6 * dirt::fbm(lx / g.r * 1.7 + g.seed as f32 * 3.1, ly / g.r * 1.7, g.seed, 3);
+        for (k, (a, rgb)) in acc.iter_mut().zip(g.rgb).enumerate() {
             let s = 1.0 + p.chroma * 0.08 * (k as f32 - 1.0);
             let t = r / (g.r * s * shape);
-            let body = 1.0 - smooth((t - (1.0 - edge)) / edge.max(1e-3));
-            let rim = (-((t - 1.0) / (0.05 + edge * 0.5)).powi(2)).exp() * 0.6;
-            acc[k] += g.rgb[k] * (0.8 * body + rim) * p.gain;
+            let body = (1.0 - smooth((t - (1.0 - edge)) / edge.max(1e-3))) * (0.55 + 0.45 * t * t);
+            let rim = (-((t - 1.0) / (0.05 + edge * 0.5)).powi(2)).exp() * 0.5;
+            *a += rgb * (0.8 * body * tex + rim) * p.gain;
         }
     }
 }
@@ -396,12 +545,14 @@ fn smooth(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-pub(crate) fn render(src: &Image, out: Rect, ctx: &Ctx, flares: &[HrFlare], optical: (f32, f32)) -> Vec<f32> {
+pub(crate) fn render(src: &Image, out: Rect, ctx: &Ctx, flares: &[HrFlare], optical: (f32, f32), image: &HrImageLight) -> Vec<f32> {
     let n = src.ch;
     let mut res = src.crop(out);
     let preps: Vec<Prep> = flares.iter().take(MAX_FLARES).filter_map(|f| prep(f, ctx.bounds, optical)).collect();
+    let image = image.clean();
+    let from_image = (image.on && image.amount > 0.0).then(|| image::light(src, ctx, &image, optical));
     let w = out.width() as usize;
-    if preps.is_empty() || w == 0 || n == 0 {
+    if (preps.is_empty() && from_image.is_none()) || w == 0 || n == 0 {
         return res;
     }
     crate::par::chunks_mut(&mut res, w * n, true, |row, px_row| {
@@ -411,6 +562,12 @@ pub(crate) fn render(src: &Image, out: Rect, ctx: &Ctx, flares: &[HrFlare], opti
             let mut light = [0.0f32; 3];
             for p in &preps {
                 shade(p, x, y, &mut light);
+            }
+            if let Some(l) = &from_image {
+                let v = l.at(x, y);
+                for k in 0..3 {
+                    light[k] += v[k];
+                }
             }
             // Soft clip: strong light reaches white without a hard edge.
             let a = light.map(|v| if v.is_finite() && v > 0.0 { 1.0 - (-v).exp() } else { 0.0 });
@@ -462,3 +619,4 @@ mod tests {
         assert!(cross.abs() < 1e-2);
     }
 }
+

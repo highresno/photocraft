@@ -330,7 +330,24 @@ fn hr_lens_flare(p: &Value) -> FilterParams {
         let v = f(p, k, 0.5);
         if v.is_finite() { v.clamp(-4.0, 5.0) } else { 0.5 }
     };
-    FilterParams::HrLensFlare { flares, optical_x: o("opticalX"), optical_y: o("opticalY") }
+    // The image-light settings are flat keys, so each can be keyframed like the flares' values.
+    use photocraft_algo::hr_flare::{HrCoating, HrImageLight};
+    let d = HrImageLight::default();
+    let lens = p.get("imageLens").and_then(|v| serde_json::from_value::<HrFlareLens>(v.clone()).ok()).unwrap_or(d.lens);
+    let coating = p.get("imageCoating").and_then(|v| serde_json::from_value::<HrCoating>(v.clone()).ok()).unwrap_or(d.coating);
+    let image = HrImageLight {
+        on: b(p, "fromImage", false),
+        threshold: f(p, "imageThreshold", d.threshold),
+        amount: f(p, "imageAmount", d.amount),
+        bloom: f(p, "imageBloom", d.bloom),
+        ghosts: f(p, "imageGhosts", d.ghosts),
+        streak: f(p, "imageStreak", d.streak),
+        lens,
+        coating,
+        softness: f(p, "imageSoftness", d.softness),
+    }
+    .clean();
+    FilterParams::HrLensFlare { flares, optical_x: o("opticalX"), optical_y: o("opticalY"), image }
 }
 
 /// The one light Lighting Effects uses when the params list no `lights`.
@@ -805,7 +822,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.render.hrLensFlare",
             "Lens Flare…",
             ["Filter", "Render"],
-            r##"{"flares":json,"opticalX":0..1=0.5,"opticalY":0..1=0.5} (flares: [{"x","y" (fractions of the canvas), "size":10..400=100, "intensity":0..300=100, "angle":deg, "lens":"zoom|prime35|prime105|anamorphic", "tint":[r,g,b] 0..1, "glow","rays" (count 0..48),"ghosts","streak","halo","chroma","softness" 0..100}]; the optical centre lines up the ghosts)"##
+            r##"{"flares":json,"opticalX":0..1=0.5,"opticalY":0..1=0.5,"fromImage":bool=false,"imageThreshold":0..100=80,"imageAmount":0..100=60,"imageBloom":0..100=50,"imageGhosts":0..100=50,"imageStreak":0..100=20,"imageSoftness":0..100=50,"imageLens":"zoom|prime35|prime105|anamorphic","imageCoating":"uncoated|single|multi|vintage"} (flares: [{"x","y" (fractions of the canvas), "size":10..400=100, "intensity":0..300=100, "angle":deg, "lens":"zoom|prime35|prime105|anamorphic", "tint":[r,g,b] 0..1, "glow","rays" (count 0..48),"ghosts","streak","halo","chroma","softness" 0..100, "blades":0|3..16, "roundness","starburst","irregular" 0..100, "starSize":10..400, "ghostCount":1..32, "ghostSize":25..400, "coating":"uncoated|single|multi|vintage", "coatingShift":-100..100, "dirt","dirtSpread" 0..100, "dirtType":"dust|smudges|scratches|mixed", "dirtScale":25..400, "seed":0..999}]; the optical centre lines up the ghosts; fromImage makes the image's own highlights flare too)"##
         ),
         cmd!(
             "filter.render.lightingEffects",

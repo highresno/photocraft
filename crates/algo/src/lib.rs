@@ -456,6 +456,8 @@ pub enum FilterParams {
         flares: Vec<hr_flare::HrFlare>,
         optical_x: f32,
         optical_y: f32,
+        /// The image's own highlights flare too (reads the whole bounds when on).
+        image: hr_flare::HrImageLight,
     },
     /// Gloss/metallic/exposure/ambience −100…100; bump height 0–100.
     LightingEffects {
@@ -834,6 +836,7 @@ fn halo_ext(p: &FilterParams) -> Halo {
         FilterParams::Wind { method, .. } => r(stylize2::wind_reach(*method)),
         FilterParams::Displace { .. } | FilterParams::Shear { .. } | FilterParams::ZigZag { .. } | FilterParams::SpinBlur { .. } => Halo::Bounds,
         // Generators and per-pixel renders only need the bounds geometry (always in the context).
+        FilterParams::HrLensFlare { image, .. } if image.on => Halo::Bounds,
         FilterParams::Fibers { .. } | FilterParams::LensFlare { .. } | FilterParams::HrLensFlare { .. } | FilterParams::Clouds { .. } => Halo::Radius(0),
         FilterParams::LightingEffects { .. } => r(1.0),
         FilterParams::Relight { intensity, .. } if *intensity == 0.0 => Halo::Radius(0),
@@ -972,7 +975,7 @@ pub fn kernel(params: &FilterParams, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f
             render::fibers(src, out, ctx, *variance, *strength, *seed, (*foreground, *background))
         }
         FilterParams::LensFlare { brightness, center_x, center_y, lens } => lens_flare::lens_flare(src, out, ctx, *brightness, (*center_x, *center_y), *lens),
-        FilterParams::HrLensFlare { flares, optical_x, optical_y } => hr_flare::render(src, out, ctx, flares, (*optical_x, *optical_y)),
+        FilterParams::HrLensFlare { flares, optical_x, optical_y, image } => hr_flare::render(src, out, ctx, flares, (*optical_x, *optical_y), image),
         FilterParams::LightingEffects { lights, gloss, metallic, exposure, ambience, texture, height, white_is_high } => render::lighting(
             src,
             out,
