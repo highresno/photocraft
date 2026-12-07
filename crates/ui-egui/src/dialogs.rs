@@ -651,6 +651,21 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         };
         let _language = crate::i18n::language_scope(lang);
         let interactive = top == Some(d.id);
+        // fork: small yes/no questions are menu cards like the save prompt (UPSTREAM.md › Prompts as menu cards).
+        if let Some(answer) = hr_card_prompt::show(app, ctx, &d, interactive, &mut shown) {
+            match answer {
+                Some(true) => {
+                    if let Err(error) = confirm(app, d.id) {
+                        app.ui.status = error;
+                    }
+                }
+                Some(false) => {
+                    let _ = cancel(app, d.id);
+                }
+                None => {}
+            }
+            continue;
+        }
         let mut fields = d.fields.clone();
         let mut outcome: Option<bool> = None; // Some(true)=OK, Some(false)=Cancel
         let mut apply_requested = false;
@@ -1412,6 +1427,7 @@ pub(crate) mod guide_edit;
 pub mod guide_layout_ui;
 pub mod history_options_ui;
 pub mod hr_bleed_guide; // fork: UPSTREAM.md › New Bleed Guide
+pub(crate) mod hr_card_prompt; // fork: UPSTREAM.md › Prompts as menu cards
 pub(crate) mod hr_menu_prompt; // fork: UPSTREAM.md › Save prompt as a menu
 pub mod hr_palette; // fork: UPSTREAM.md › Command search with favorites
 pub mod hr_smart_fx_prompt; // fork: UPSTREAM.md › Effects on Convert to Smart Object

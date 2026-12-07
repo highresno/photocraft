@@ -63,6 +63,21 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Prompts as menu cards (since 2026-12-07)
+- What: the small yes/no questions look like the save prompt: a card in the middle of the window
+  with an icon, title and the question, then the answers as menu rows with their key (Enter for
+  the default, Esc to cancel, D for Delete beside Apply). Covers Delete Layer (Layers panel trash,
+  with Don't show again), a layer or vector mask dropped on the trash, Delete Anchor Point on a live
+  shape (Don't show again), and Save's two "Replace?" questions. They are still the same dialogs in
+  the UI state, so the control channel, `ui.dialog.confirm`/`cancel` and the prompts' own
+  `confirm` code are unchanged.
+- Why: Magnus wants one look and one piece of code per concept; these were the last window-style
+  questions.
+- Files: `crates/ui-egui/src/dialogs/hr_card_prompt.rs` (new: which dialogs, their rows),
+  `dialogs.rs` (module and the `hr_card_prompt::show` hook at the top of the dialog loop).
+- On sync: if upstream adds a new small confirmation, add it to `hr_card_prompt::card`. If upstream
+  changes these prompts' fields (`message`, `choice`, `skip`, `canApply`), update `card`.
+
 ### Canvas menus use the layer menu (since 2026-12-07)
 - What: right-clicking the canvas with the Move tool, or with a selection tool when nothing is
   selected, shows the Layers panel's own right-click menu for the active layer (same rows, order
