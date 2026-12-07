@@ -1919,6 +1919,17 @@ fn hr_tool_icon(app: &PhotocraftApp, painter: &egui::Painter, tool: Tool, p: Pos
     if precise_other_cursor(app) || tool.is_brushlike() { icon } else { crate::tool_cursor::hr_icon::apply(painter, tool, p, icon) }
 }
 
+/// fork: the Brush's (and Color Replacement's) circle is filled, half see-through, with the
+/// foreground colour it paints (UPSTREAM.md › Brush cursor filled with the colour).
+fn hr_brush_fill(app: &PhotocraftApp, tool: Tool) -> Option<egui::Color32> {
+    if !matches!(tool, Tool::Brush | Tool::ColorReplacement) {
+        return None;
+    }
+    let fg = app.session.tools.foreground;
+    let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    Some(egui::Color32::from_rgba_unmultiplied(b(fg[0]), b(fg[1]), b(fg[2]), 128))
+}
+
 /// fork: the Eyedropper's and Swatch Picker's pointer: the arrow with the tool's icon box and,
 /// beside it, a chip filled with the colour a click would pick (UPSTREAM.md › Eyedropper colour
 /// preview).
@@ -1995,7 +2006,8 @@ fn draw_default_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &
                     _ => {
                         let centre = brush_tip_centre(tool, alt || app.ui.shell.sticky_alt, cur.show_crosshair_in_brush_tip);
                         let axes = crate::brush_cursor::pen_axes(xf, brush, app.stylus.sample());
-                        crate::brush_cursor::cursor(painter, p, brush, full, axes, cur.painting == PaintingCursor::NormalTip, centre)
+                        let fill = hr_brush_fill(app, tool);
+                        crate::brush_cursor::cursor(painter, p, brush, full, axes, cur.painting == PaintingCursor::NormalTip, centre, fill)
                     }
                 }
             }

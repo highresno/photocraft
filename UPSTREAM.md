@@ -2776,6 +2776,14 @@ the same commit. Format:
   `rows_h`).
 - On sync: keep the clip clamp in `panel_footer` and the size variable in the Layers footer.
 
+### Brush cursor filled with the colour (since 2026-12-07)
+- What: the Brush's (and Color Replacement's) round cursor circle is filled with the foreground
+  colour, half see-through. Shaped tips keep their outline only.
+- Why: Magnus wanted to see the colour he paints with in the circle.
+- Files: `canvas/tool_cursor.rs` (`Shape::FilledCircle`, `filled_circle`, `over`),
+  `tools/brush_cursor.rs` (`cursor` takes `fill`), `canvas.rs` (`hr_brush_fill`).
+- On sync: if upstream changes `Shape` or `rasterize`, keep the FilledCircle arms.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)

@@ -36,6 +36,9 @@ const MAX_SIDE: u16 = if cfg!(any(target_os = "windows", target_os = "macos")) {
 #[derive(Clone, Debug, PartialEq)]
 enum Shape {
     Circle { radius: f32, centre: bool },
+    /// fork: the Brush's circle filled with the colour it paints, straight RGBA (UPSTREAM.md ›
+    /// Brush cursor filled with the colour).
+    FilledCircle { radius: f32, centre: bool, fill: [u8; 4] },
     Crosshair { length: f32, gap: f32 },
     Hand { closed: bool },
     Zoom { out: bool },
@@ -158,6 +161,11 @@ pub(crate) fn bucket(painter: &Painter, at: Pos2) -> Result<CursorIcon, String> 
 
 pub(crate) fn circle(painter: &Painter, at: Pos2, radius: f32, centre: bool) -> CursorIcon {
     show(painter, at, Shape::Circle { radius, centre })
+}
+
+/// fork: [`circle`] filled with `fill` (UPSTREAM.md › Brush cursor filled with the colour).
+pub(crate) fn filled_circle(painter: &Painter, at: Pos2, radius: f32, centre: bool, fill: egui::Color32) -> CursorIcon {
+    show(painter, at, Shape::FilledCircle { radius, centre, fill: fill.to_srgba_unmultiplied() })
 }
 
 pub(crate) fn crosshair(painter: &Painter, at: Pos2, length: f32, gap: f32) -> CursorIcon {
@@ -544,10 +552,13 @@ fn paint(painter: &Painter, at: Pos2, shape: &Shape) -> bool {
         return true;
     }
     let [dark, light] = crate::theme::Tokens::cursor_outline();
+    if let Shape::FilledCircle { radius, fill, .. } = shape {
+        painter.circle_filled(at, *radius, egui::Color32::from_rgba_unmultiplied(fill[0], fill[1], fill[2], fill[3]));
+    }
     for (width, color) in [(3.0, dark), (1.0, light)] {
         let stroke = Stroke::new(width, color);
         match shape {
-            Shape::Circle { radius, centre } => {
+            Shape::Circle { radius, centre } | Shape::FilledCircle { radius, centre, .. } => {
                 painter.circle_stroke(at, *radius, stroke);
                 if *centre {
                     paint_crosshair(painter, at, 3.0, 0.0, stroke);
@@ -587,7 +598,7 @@ fn cross_distance(x: f32, y: f32, length: f32, gap: f32) -> f32 {
 /// Logical reach from the hotspot, before rasterize adds stroke and antialiasing padding.
 fn extent(shape: &Shape) -> Option<f32> {
     Some(match shape {
-        Shape::Circle { radius, centre } => {
+        Shape::Circle { radius, centre } | Shape::FilledCircle { radius, centre, .. } => {
             if !radius.is_finite() || *radius <= 0.0 {
                 return None;
             }
@@ -636,7 +647,7 @@ fn seg_distance(x: f32, y: f32, a: Vec2, b: Vec2) -> f32 {
 fn coverage(shape: &Shape, dx: f32, dy: f32, scale: f32) -> (f32, f32) {
     let (x, y) = (dx.abs(), dy.abs());
     match shape {
-        Shape::Circle { radius, centre } => {
+        Shape::Circle { radius, centre } | Shape::FilledCircle { radius, centre, .. } => {
             let ring = (x.hypot(y) - radius * scale).abs();
             let distance = if *centre { ring.min(cross_distance(x, y, 3.0 * scale, 0.0)) } else { ring };
             stroke_coverage(distance, scale)
@@ -729,6 +740,18 @@ fn splat_cross(dist: &mut [f32], side: usize, hot: f32, arm: f32) {
 /// One bitmap pixel from its distance to the stroke centre, in straight RGBA (winit form).
 /// A pixel with light `fill` over a dark `outline` (coverages 0 to 1), in straight RGBA as winit
 /// requires (not egui's premultiplied). No coverage is `[0; 4]`.
+/// fork: straight-alpha `top` over `fill` scaled by `inside` (its coverage at this pixel).
+fn over(top: [u8; 4], fill: [u8; 4], inside: f32) -> [u8; 4] {
+    let ta = f32::from(top[3]) / 255.0;
+    let ba = f32::from(fill[3]) / 255.0 * inside;
+    let a = ta + ba * (1.0 - ta);
+    if a <= 0.0 {
+        return [0; 4];
+    }
+    let mix = |t: u8, b: u8| ((f32::from(t) * ta + f32::from(b) * ba * (1.0 - ta)) / a).round().clamp(0.0, 255.0) as u8;
+    [mix(top[0], fill[0]), mix(top[1], fill[1]), mix(top[2], fill[2]), (a * 255.0).round() as u8]
+}
+
 fn stroke_pixel((fill, outline): (f32, f32), dark: egui::Color32, light: egui::Color32) -> [u8; 4] {
     let a_dark = outline * f32::from(dark.a()) / 255.0;
     let a_light = fill * f32::from(light.a()) / 255.0;
@@ -778,6 +801,22 @@ fn rasterize(shape: &Shape, scale: f32) -> Option<CustomCursorImage> {
     let [dark, light] = crate::theme::Tokens::cursor_outline();
     let n = usize::from(side);
     let hotf = f32::from(hot);
+    if let Shape::FilledCircle { radius, fill, .. } = shape {
+        // fork: every pixel of the disc: the fill, with the outline over it.
+        let r = radius * scale;
+        for row in 0..n {
+            for col in 0..n {
+                let (dx, dy) = (col as f32 - hotf, row as f32 - hotf);
+                let inside = (r - dx.hypot(dy) + 0.5).clamp(0.0, 1.0);
+                let line = stroke_pixel(coverage(shape, dx, dy, scale), dark, light);
+                let px = over(line, *fill, inside);
+                if let Some(dst) = row.checked_mul(n).and_then(|i| i.checked_add(col)).and_then(|i| rgba.get_mut(i * 4..i * 4 + 4)) {
+                    dst.copy_from_slice(&px);
+                }
+            }
+        }
+        return Some(CustomCursorImage { rgba: Arc::from(rgba), size: [side, side], hotspot: [hot, hot] });
+    }
     let mut put = |col: usize, row: usize, cov: (f32, f32)| {
         if let Some(px) = row.checked_mul(n).and_then(|i| i.checked_add(col)).and_then(|i| rgba.get_mut(i * 4..i * 4 + 4)) {
             px.copy_from_slice(&stroke_pixel(cov, dark, light));

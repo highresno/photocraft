@@ -99,7 +99,11 @@ fn on_screen(rings: &[Vec<[f32; 2]>], axes: [Vec2; 2]) -> Vec<Vec<Vec2>> {
 /// The brush cursor at `at`. `radius` is the tip's screen radius (size / 2 at the current zoom),
 /// for the plain circle; `axes` comes from [`tip_axes`], for a traced outline. `normal` is
 /// Preferences › Cursors "Normal Brush Tip" (the 50 % contour, not the full tip).
-pub(crate) fn cursor(painter: &Painter, at: Pos2, brush: &BrushSettings, radius: f32, axes: [Vec2; 2], normal: bool, centre: bool) -> CursorIcon {
+///
+/// fork: `fill` fills a plain round tip's circle with the colour it paints (UPSTREAM.md › Brush
+/// cursor filled with the colour).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn cursor(painter: &Painter, at: Pos2, brush: &BrushSettings, radius: f32, axes: [Vec2; 2], normal: bool, centre: bool, fill: Option<egui::Color32>) -> CursorIcon {
     let anisotropic = (axes[0].length_sq() - axes[1].length_sq()).abs() > 0.001 || axes[0].dot(axes[1]).abs() > 0.001;
     let outline = rings(painter.ctx(), brush, !normal).or_else(|| {
         // A round tip becomes an ellipse under projection (or a non-square pixel aspect).
@@ -114,7 +118,10 @@ pub(crate) fn cursor(painter: &Painter, at: Pos2, brush: &BrushSettings, radius:
         return crate::tool_cursor::outline(painter, at, pts, centre);
     }
     let r = if normal { photocraft_paint::half_coverage_radius(radius, brush.hardness).max(1.0) } else { radius };
-    crate::tool_cursor::circle(painter, at, r, centre)
+    match fill {
+        Some(c) => crate::tool_cursor::filled_circle(painter, at, r, centre, c),
+        None => crate::tool_cursor::circle(painter, at, r, centre),
+    }
 }
 
 /// The tip outline in radius units, cached across frames; `None` when the plain circle says it all
@@ -168,7 +175,7 @@ mod tests {
                         } else {
                             tip_axes(&xf, brush.size)
                         };
-                        std::hint::black_box(cursor(ui.painter(), pos2(100.0, 100.0), &brush, 60.0, axes, false, false));
+                        std::hint::black_box(cursor(ui.painter(), pos2(100.0, 100.0), &brush, 60.0, axes, false, false, None));
                     }
                 });
                 println!("PEN_CURSOR_COST dynamic={dynamic} sample={sample} us_per_update={:.3}", start.elapsed().as_secs_f64() * 1e6 / 360.0);
