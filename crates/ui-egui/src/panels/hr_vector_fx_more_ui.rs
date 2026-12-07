@@ -28,6 +28,7 @@ pub(crate) const EFFECTS: &[(&str, &str, &str)] = &[
     (more::PUCKER, "Pucker & Bloat", "star"),
     (more::TWIST, "Twist", "rotate-cw"),
     (more::REPEAT, "Repeat", "blocks"),
+    (more::BLEND, "Blend", "blend"),
     (more::HALFTONE, "Halftone", "circle-dot"),
     (more::LINES, "Line Fill", "scan-line"),
     (more::SCRIBBLE, "Scribble Fill", "pencil"),
@@ -83,8 +84,10 @@ const ROUND: &[Field] = &[f("radius", "Radius", Kind::Num(0.0, 500.0, "px", fals
 const PUCKER: &[Field] = &[f("amount", "Pucker / Bloat", Kind::Num(-200.0, 200.0, "%", false))];
 const TWIST: &[Field] = &[f("angle", "Angle", Kind::Num(-720.0, 720.0, "°", false))];
 const REPEAT: &[Field] = &[
-    f("mode", "Type", Kind::Pick(&[("radial", "Radial"), ("grid", "Grid")])),
+    f("mode", "Type", Kind::Pick(&[("radial", "Radial"), ("grid", "Grid"), ("path", "Along a Path")])),
     w("count", "Copies", Kind::Num(1.0, 64.0, "", true), ("mode", "radial")),
+    w("count", "Copies", Kind::Num(1.0, 100.0, "", true), ("mode", "path")),
+    w("rotate", "Turn with the path", Kind::Check, ("mode", "path")),
     w("radius", "Radius", Kind::Num(-2000.0, 2000.0, "px", false), ("mode", "radial")),
     w("rotate", "Turn copies", Kind::Check, ("mode", "radial")),
     w("cols", "Columns", Kind::Num(1.0, 50.0, "", true), ("mode", "grid")),
@@ -92,6 +95,7 @@ const REPEAT: &[Field] = &[
     w("spacing", "Spacing X", Kind::NumAt(0, -2000.0, 2000.0, "px"), ("mode", "grid")),
     w("spacing", "Spacing Y", Kind::NumAt(1, -2000.0, 2000.0, "px"), ("mode", "grid")),
 ];
+const BLEND: &[Field] = &[f("steps", "Steps", Kind::Num(1.0, 100.0, "", true))];
 const HALFTONE: &[Field] = &[
     f("pattern", "Pattern", Kind::Pick(&[("dots", "Dots"), ("squares", "Squares"), ("diamonds", "Diamonds")])),
     f("spacing", "Spacing", Kind::Num(2.0, 100.0, "px", false)),
@@ -132,6 +136,7 @@ fn fields(command: &str) -> &'static [Field] {
         more::PUCKER => PUCKER,
         more::TWIST => TWIST,
         more::REPEAT => REPEAT,
+        more::BLEND => BLEND,
         more::HALFTONE => HALFTONE,
         more::LINES => LINES,
         more::SCRIBBLE => SCRIBBLE,
@@ -204,6 +209,12 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
                 }
             }
         }
+    }
+    if command == more::REPEAT && o.get("mode").and_then(Value::as_str) == Some("path") {
+        hint(ui, tl!("The top shape in the Vector layer is the path; the other shapes are spread along it."));
+    }
+    if command == more::BLEND {
+        hint(ui, tl!("Each shape in the Vector layer blends into the next one above it, shape and colour."));
     }
     if matches!(command, more::HALFTONE | more::LINES | more::SCRIBBLE) {
         hint(ui, tl!("Works on filled shapes; the pattern takes the shape's fill."));

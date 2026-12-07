@@ -77,7 +77,7 @@ pub(crate) fn menu_items(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crat
     // fork: the more vector effects after a line (UPSTREAM.md › More live vector effects).
     let more = crate::panels::hr_vector_fx_more_ui::EFFECTS;
     for (k, &(command, label, _)) in VECTOR_EFFECTS.iter().chain(more).enumerate() {
-        if k == VECTOR_EFFECTS.len() || k == VECTOR_EFFECTS.len() + 1 || k == VECTOR_EFFECTS.len() + 8 {
+        if k == VECTOR_EFFECTS.len() || k == VECTOR_EFFECTS.len() + 1 || k == VECTOR_EFFECTS.len() + 9 {
             ui.separator();
         }
         let picked = ui.add_enabled_ui(on, |ui| menu.item(ui, tl!(label))).inner;

@@ -22,8 +22,8 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-use photocraft_color::{BlendMode, PixelFormat};
-use photocraft_doc::{Document, Layer, LayerContent, LayerId, LayerMask, Path, ShapeLayer, SmartFilter, SmartObject};
+use photocraft_color::{BlendMode, Color, PixelFormat};
+use photocraft_doc::{Document, Fill, Layer, LayerContent, LayerId, LayerMask, Path, ShapeLayer, ShapeStroke, SmartFilter, SmartObject};
 use photocraft_raster::Surface;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -398,14 +398,76 @@ fn nz() -> vectorcraft_geom::FillRule {
     vectorcraft_geom::FillRule::NonZero
 }
 
-/// The pieces source shape `sh` turns into under `ops`, run in order.
-fn pieces(sh: &ShapeLayer, ops: &[Op]) -> Vec<Path> {
+/// fork: what a source's effects need from the rest of its Vector layer (UPSTREAM.md › More live
+/// vector effects): the outline Repeat along a path follows, and the next shape up, which Blend
+/// blends into.
+#[derive(Clone, Copy, Default)]
+struct Ctx<'a> {
+    guide: Option<&'a PathData>,
+    next: Option<&'a ShapeLayer>,
+}
+
+/// A piece's own fill and stroke, when it differs from its source's (Blend's steps).
+type Look = (Option<Fill>, Option<ShapeStroke>);
+
+fn lerp_color(a: &Color, b: &Color, t: f32) -> Color {
+    if a.mode != b.mode {
+        return if t < 0.5 { *a } else { *b };
+    }
+    let mut c = *a;
+    for (x, y) in c.c.iter_mut().zip(b.c) {
+        *x += (y - *x) * t;
+    }
+    c.alpha += (b.alpha - c.alpha) * t;
+    c
+}
+
+fn lerp_fill(a: &Option<Fill>, b: &Option<Fill>, t: f32) -> Option<Fill> {
+    match (a, b) {
+        (Some(Fill::Solid(x)), Some(Fill::Solid(y))) => Some(Fill::Solid(lerp_color(x, y, t))),
+        _ => if t < 0.5 { a.clone() } else { b.clone() },
+    }
+}
+
+fn lerp_stroke(a: &Option<ShapeStroke>, b: &Option<ShapeStroke>, t: f32) -> Option<ShapeStroke> {
+    match (a, b) {
+        (Some(x), Some(y)) => {
+            let mut s = x.clone();
+            s.width += (y.width - x.width) * t;
+            s.opacity += (y.opacity - x.opacity) * t;
+            if let (Fill::Solid(p), Fill::Solid(q)) = (&x.paint, &y.paint) {
+                s.paint = Fill::Solid(lerp_color(p, q, t));
+            }
+            Some(s)
+        }
+        _ => if t < 0.5 { a.clone() } else { b.clone() },
+    }
+}
+
+/// The pieces source shape `sh` turns into under `ops`, run in order, each with its own look
+/// when it has one.
+fn pieces(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> Vec<(Path, Option<Look>)> {
+    let filled = sh.fill.is_some() && sh.path.subpaths.iter().all(|sp| sp.closed);
+    let (geoms, looks) = geometry(sh, ops, ctx);
+    geoms
+        .iter()
+        .zip(looks)
+        .filter(|(pd, _)| !pd.is_empty())
+        .map(|(pd, look)| (if filled { to_photo_like(pd, &Path::default()) } else { to_photo_like(pd, &sh.path) }, look))
+        .filter(|(p, _)| p.subpaths.iter().any(|sp| sp.knots.len() >= 2))
+        .collect()
+}
+
+/// [`pieces`] as geometry, with each piece's look.
+fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>, Vec<Option<Look>>) {
     let filled = sh.fill.is_some() && sh.path.subpaths.iter().all(|sp| sp.closed);
     let base = if filled { filled_area(&sh.path).unwrap_or_else(|_| path_data(&sh.path)) } else { path_data(&sh.path) };
     // Open (stroke-only) paths are mirrored but not offset, welded or clipped.
     let as_area = filled;
     let mut geoms: Vec<PathData> = vec![base];
-    for op in ops {
+    let mut looks: Vec<Option<Look>> = vec![None];
+    for (k, op) in ops.iter().enumerate() {
+        let before = geoms.len();
         match op {
             Op::Offset(o) => {
                 if !as_area || o.distance <= 0.0 {
@@ -449,22 +511,34 @@ fn pieces(sh: &ShapeLayer, ops: &[Op]) -> Vec<Path> {
                 out.truncate(MAX_GENERATED);
                 geoms = out;
             }
+            Op::More(more::Fx::Blend(b)) => {
+                let Some(next) = ctx.next else { continue };
+                // The next shape as the effects below this one leave it.
+                let (theirs, _) = geometry(next, ops.get(..k).unwrap_or_default(), Ctx { next: None, ..ctx });
+                let mine = PathData::new(geoms.iter().flat_map(|g| g.subpaths.iter().cloned()).collect());
+                let theirs = PathData::new(theirs.iter().flat_map(|g| g.subpaths.iter().cloned()).collect());
+                for (pd, t) in more::blend_paths(&mine, &theirs, b.steps) {
+                    let t = t as f32;
+                    looks.push(Some((lerp_fill(&sh.fill, &next.fill, t), lerp_stroke(&sh.stroke, &next.stroke, t))));
+                    geoms.push(pd);
+                }
+            }
             Op::More(fx) => {
-                geoms = more::apply(fx, std::mem::take(&mut geoms), as_area);
+                geoms = more::apply(fx, std::mem::take(&mut geoms), as_area, ctx.guide);
                 geoms.truncate(MAX_GENERATED);
             }
         }
-        geoms.retain(|g| !g.is_empty());
+        // Copies come whole sets at a time: each keeps the look of what it copies.
+        if geoms.len() != looks.len() {
+            looks = if before > 0 && geoms.len().is_multiple_of(before) { looks.iter().cycle().take(geoms.len()).cloned().collect() } else { vec![None; geoms.len()] };
+        }
+        let kept: Vec<(PathData, Option<Look>)> = geoms.into_iter().zip(looks).filter(|(g, _)| !g.is_empty()).collect();
+        (geoms, looks) = kept.into_iter().unzip();
         if geoms.is_empty() {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         }
     }
-    geoms
-        .iter()
-        .filter(|pd| !pd.is_empty())
-        .map(|pd| if as_area { to_photo_like(pd, &Path::default()) } else { to_photo_like(pd, &sh.path) })
-        .filter(|p| p.subpaths.iter().any(|sp| sp.knots.len() >= 2))
-        .collect()
+    (geoms, looks)
 }
 
 /// The source shapes in Vector layer `v` (not generated), document order.
@@ -654,11 +728,28 @@ pub fn refresh(doc: &mut Document) {
         let mask = effect_mask(v, canvas);
         let rest = mask.as_ref().map(inverted);
         let mut made = 0usize;
+        // fork: Repeat along a path follows the guide shape (the top one unless chosen), which
+        // only guides; Blend blends each shape into the next one up (UPSTREAM.md › More live
+        // vector effects).
+        let shown: Vec<&Layer> = srcs.iter().copied().filter(|l| l.visible && matches!(l.content, LayerContent::Shape(_))).collect();
+        let guide_id = ops.iter().filter_map(|op| if let Op::More(fx) = op { more::along_path(fx) } else { None }).next().and_then(|r| {
+            shown.iter().find(|l| l.id.0 == r.guide).or_else(|| shown.last()).map(|l| l.id)
+        });
+        let guide_id = guide_id.filter(|_| shown.len() > 1);
+        let guide_pd = guide_id.and_then(|g| snapshot.layer(g)).and_then(|l| if let LayerContent::Shape(sh) = &l.content { Some(path_data(&sh.path)) } else { None });
+        let blends = ops.iter().any(|op| matches!(op, Op::More(more::Fx::Blend(_))));
+        let chain: Vec<&Layer> = shown.iter().copied().filter(|l| Some(l.id) != guide_id).collect();
         for src in &srcs {
             let LayerContent::Shape(sh) = &src.content else { continue };
-            if !src.visible {
+            if !src.visible || Some(src.id) == guide_id {
                 continue;
             }
+            let next = if blends {
+                chain.iter().position(|l| l.id == src.id).and_then(|i| chain.get(i + 1)).and_then(|l| if let LayerContent::Shape(n) = &l.content { Some(n) } else { None })
+            } else {
+                None
+            };
+            let ctx = Ctx { guide: guide_pd.as_ref(), next };
             let fill = own_fill(src, &remembered);
             let mut below = src.id;
             // Where the effect masks hide the effect, the drawn shape shows as it is.
@@ -671,11 +762,16 @@ pub fn refresh(doc: &mut Document) {
                 below = doc.insert_above(Some(below), g);
                 keep_generated.push(below);
             }
-            for (i, path) in pieces(sh, ops).into_iter().enumerate() {
+            for (i, (path, look)) in pieces(sh, ops, ctx).into_iter().enumerate() {
                 if made >= MAX_GENERATED {
                     break;
                 }
+                let blended = look.is_some();
                 let mut shape = ShapeLayer { path, live: None, cache: None, psd_raw: None, ..sh.clone() };
+                if let Some((fill, stroke)) = look {
+                    shape.fill = fill;
+                    shape.stroke = stroke;
+                }
                 if photocraft_vector::flatten::validate_shape(&shape.path, shape.stroke.as_ref()).is_err() {
                     continue;
                 }
@@ -684,7 +780,7 @@ pub fn refresh(doc: &mut Document) {
                 g.content = LayerContent::Shape(shape);
                 g.xmp = Some(generated_marker(src.id, fill));
                 g.fill_opacity = fill;
-                g.name = format!("{} ({})", src.name, if i == 0 { "Effect" } else { "Copy" });
+                g.name = format!("{} ({})", src.name, if blended { "Blend" } else if i == 0 { "Effect" } else { "Copy" });
                 g.mask = mask.clone();
                 below = doc.insert_above(Some(below), g);
                 keep_generated.push(below);
@@ -1064,7 +1160,8 @@ pub fn specs() -> Vec<CommandSpec> {
         more_spec!(more::ROUND, "Round Corners", "Add Round Corners", r#"{"layer":id?,"radius":px=10} (adds a live Round Corners) → {layer,index}"#),
         more_spec!(more::PUCKER, "Pucker & Bloat", "Add Pucker & Bloat", r#"{"layer":id?,"amount":-200..200=50 (% ; negative puckers)} (adds a live Pucker & Bloat) → {layer,index}"#),
         more_spec!(more::TWIST, "Twist", "Add Twist", r#"{"layer":id?,"angle":deg=90} (adds a live Twist) → {layer,index}"#),
-        more_spec!(more::REPEAT, "Repeat", "Add Repeat", r#"{"layer":id?,"mode":"radial"|"grid"="radial","count":1..100=6,"radius":px,"center":[x,y]=middle of the shapes,"rotate":bool=true,"cols":1..50=3,"rows":1..50=3,"spacing":[dx,dy]} (adds a live Repeat) → {layer,index}"#),
+        more_spec!(more::REPEAT, "Repeat", "Add Repeat", r#"{"layer":id?,"mode":"radial"|"grid"|"path"="radial" (path: along the top shape of the Vector layer, or "guide"),"count":1..100=6,"radius":px,"center":[x,y]=middle of the shapes,"rotate":bool=true,"cols":1..50=3,"rows":1..50=3,"spacing":[dx,dy],"guide":layer id=0 (0: the top shape)} (adds a live Repeat) → {layer,index}"#),
+        more_spec!(more::BLEND, "Blend", "Add Blend", r#"{"layer":id?,"steps":1..500=5} (adds a live Blend: steps that turn each shape of the Vector layer into the next one up, shape and colour) → {layer,index}"#),
         more_spec!(more::HALFTONE, "Halftone", "Add Halftone", r#"{"layer":id?,"pattern":"dots"|"squares"|"diamonds"="dots","spacing":2..2000=12,"angle":deg=45,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=100,"invert":bool=false} (adds a live Halftone: filled shapes become real dots) → {layer,index}"#),
         more_spec!(more::LINES, "Line Fill", "Add Line Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"wave":px=0,"wavelength":px=60,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=90,"invert":bool=false} (adds a live Line Fill: engraving lines) → {layer,index}"#),
         more_spec!(more::SCRIBBLE, "Scribble Fill", "Add Scribble Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"width":px=2,"variation":0..100=30,"overshoot":px=4,"smooth":bool=true,"seed":int=1} (adds a live Scribble Fill) → {layer,index}"#),

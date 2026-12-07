@@ -79,11 +79,11 @@ fn lattice_moves_with_its_points_and_bends_straight_sides() {
 #[test]
 fn repeat_makes_copies_round_a_circle_and_in_a_grid() {
     let g = square(0.0, 0.0, 10.0);
-    let radial = apply(&fx(REPEAT, json!({"count": 4, "radius": 50, "center": [5, 5]})), vec![g.clone()], true);
+    let radial = apply(&fx(REPEAT, json!({"count": 4, "radius": 50, "center": [5, 5]})), vec![g.clone()], true, None);
     assert_eq!(radial.len(), 4);
     let opposite = bounds(&radial[2]).unwrap();
     assert!((opposite[1] - 100.0).abs() < 1.0, "the copy across the circle: {opposite:?}");
-    let grid = apply(&fx(REPEAT, json!({"mode": "grid", "cols": 3, "rows": 2, "spacing": [20, 20]})), vec![g], true);
+    let grid = apply(&fx(REPEAT, json!({"mode": "grid", "cols": 3, "rows": 2, "spacing": [20, 20]})), vec![g], true, None);
     assert_eq!(grid.len(), 6);
 }
 
@@ -91,7 +91,7 @@ fn repeat_makes_copies_round_a_circle_and_in_a_grid() {
 fn fills_stay_inside_the_shape() {
     let g = square(0.0, 0.0, 100.0);
     for (cmd, p) in [(HALFTONE, json!({})), (HALFTONE, json!({"pattern": "diamonds", "ramp": "radial"})), (LINES, json!({"wave": 4})), (SCRIBBLE, json!({}))] {
-        let out = apply(&fx(cmd, p.clone()), vec![g.clone()], true);
+        let out = apply(&fx(cmd, p.clone()), vec![g.clone()], true, None);
         let out = &out[0];
         let b = bounds(out).unwrap();
         assert!(b[0] >= -0.5 && b[1] >= -0.5 && b[2] <= 100.5 && b[3] <= 100.5, "{cmd} {p}: {b:?}");
@@ -100,7 +100,7 @@ fn fills_stay_inside_the_shape() {
         assert!(out.subpaths.len() > 3, "{cmd} {p}: many pieces");
     }
     // Not on outlines.
-    assert_eq!(apply(&fx(HALFTONE, json!({})), vec![g.clone()], false), vec![g]);
+    assert_eq!(apply(&fx(HALFTONE, json!({})), vec![g.clone()], false, None), vec![g]);
 }
 
 #[test]
@@ -108,7 +108,7 @@ fn hostile_settings_are_made_safe() {
     for cmd in COMMANDS {
         for p in [json!(null), json!({"size": 1e308, "radius": -1, "cols": 0, "points": [[1e300, 0]], "spacing": 0, "count": 100000}), json!({"start": "x"})] {
             let f = parse(cmd, &p).unwrap();
-            let _ = apply(&f, vec![square(0.0, 0.0, 50.0)], true);
+            let _ = apply(&f, vec![square(0.0, 0.0, 50.0)], true, None);
         }
     }
 }
@@ -151,4 +151,56 @@ fn commands_add_live_stages_that_follow_their_settings() {
     s.execute(REPEAT, json!({"mode": "grid", "cols": 2, "rows": 1, "spacing": [0, 0]})).unwrap();
     s.execute("layer.smartFilter.setParams", json!({"layer": v, "index": index + 1, "params": {"spacing": [-50, 0]}})).unwrap();
     assert!(dark(&s, 30, 100), "a copy to the left");
+}
+
+/// Shapes `rects` (x, y, w, h, colour) in one Vector layer, the first at the bottom.
+fn layer_of(rects: &[([i32; 4], &str)]) -> (Session, LayerId, Vec<LayerId>) {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 200, "height": 200, "background": "white"})).unwrap();
+    let ids: Vec<LayerId> =
+        rects.iter().map(|(r, c)| LayerId(s.execute("shape.create", json!({"rect": r, "fill": c})).unwrap()["layer"].as_u64().unwrap())).collect();
+    let mut v = LayerId(0);
+    s.edit("wrap", |doc, _| {
+        let mut layer = crate::hr_vector_layer::new_layer("Vector 1");
+        v = layer.id;
+        let kids = layer.children_mut().unwrap();
+        for id in &ids {
+            kids.push(doc.remove(*id).unwrap());
+        }
+        doc.layers.push(layer);
+        Ok(())
+    })
+    .unwrap();
+    s.execute("layer.select", json!({"layer": ids[0]})).unwrap();
+    (s, v, ids)
+}
+
+fn pixel(s: &Session, x: i32, y: i32) -> [f32; 3] {
+    let buf = photocraft_compose::flatten(&s.active().unwrap().doc);
+    let p = buf.get(x, y);
+    [p[0], p[1], p[2]]
+}
+
+#[test]
+fn blend_steps_between_shapes_shape_and_colour() {
+    let (mut s, _, _) = layer_of(&[([10, 80, 30, 30], "#ff0000"), ([160, 70, 30, 50], "#0000ff")]);
+    assert_eq!(pixel(&s, 100, 95), [1.0, 1.0, 1.0]);
+    s.execute(BLEND, json!({"steps": 4})).unwrap();
+    let mid = pixel(&s, 100, 95);
+    assert!(mid[0] > 0.2 && mid[2] > 0.2 && mid[1] < 0.1, "a red-blue step in the middle: {mid:?}");
+    // Still the originals at the ends.
+    assert!(pixel(&s, 20, 95)[0] > 0.9 && pixel(&s, 175, 95)[2] > 0.9);
+}
+
+#[test]
+fn repeat_along_the_top_shape() {
+    // A small square at the bottom; a long thin bar on top is the path.
+    let (mut s, _, ids) = layer_of(&[([10, 10, 10, 10], "#000000"), ([20, 150, 160, 2], "#000000")]);
+    s.execute(REPEAT, json!({"mode": "path", "count": 5, "rotate": false})).unwrap();
+    assert!(pixel(&s, 15, 15)[0] > 0.9, "the square moved onto the path");
+    let on: usize = (0..200).filter(|x| pixel(&s, *x, 151)[0] < 0.5).count();
+    assert!(on > 20, "copies along y = 151: {on} dark px");
+    // The guide only guides: the bar itself is hidden away from the copies.
+    let doc = &s.active().unwrap().doc;
+    assert_eq!(doc.layer(ids[1]).unwrap().fill_opacity, super::super::HIDDEN);
 }

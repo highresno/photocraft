@@ -6,7 +6,10 @@
 //!
 //! - Path changes: [`TRIM`] (start, end and offset along the path), [`ROUGHEN`], [`WAVE`] (zig
 //!   zag or smooth waves), [`ROUND`] (every corner), [`PUCKER`] (pucker and bloat), [`TWIST`].
-//! - Copies: [`REPEAT`] (around a circle or in a grid).
+//! - Copies: [`REPEAT`] (around a circle, in a grid, or along the top shape of the Vector layer,
+//!   which then only guides).
+//! - [`BLEND`]: steps that turn each shape of the Vector layer into the next one above it, shape
+//!   and colour (run by `hr_vector_fx`, which knows the other shapes).
 //! - [`LATTICE`]: a grid of points around the shapes; moving a point bends everything inside,
 //!   smoothly or straight between points. Straight sides get extra points, so they bend.
 //! - Fills that turn a filled shape into a pattern of real shapes in its fill: [`HALFTONE`]
@@ -30,9 +33,10 @@ pub const LATTICE: &str = "vector.fx.latticeWarp";
 pub const HALFTONE: &str = "vector.fx.halftone";
 pub const LINES: &str = "vector.fx.lineFill";
 pub const SCRIBBLE: &str = "vector.fx.scribble";
+pub const BLEND: &str = "vector.fx.blend";
 
 /// Every command of this module.
-pub const COMMANDS: [&str; 11] = [LATTICE, TRIM, ROUGHEN, WAVE, ROUND, PUCKER, TWIST, REPEAT, HALFTONE, LINES, SCRIBBLE];
+pub const COMMANDS: [&str; 12] = [LATTICE, TRIM, ROUGHEN, WAVE, ROUND, PUCKER, TWIST, REPEAT, BLEND, HALFTONE, LINES, SCRIBBLE];
 
 /// Most anchors one effect makes of one piece, and most pattern shapes in one fill.
 const MAX_POINTS: usize = 20_000;
@@ -132,7 +136,7 @@ impl Default for Twist {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Repeat {
-    /// "radial" | "grid".
+    /// "radial" | "grid" | "path" (along the guide shape).
     pub mode: String,
     /// Radial: copies around the circle, the original included.
     pub count: u32,
@@ -146,11 +150,15 @@ pub struct Repeat {
     pub rows: u32,
     /// Grid: from one copy to the next, px.
     pub spacing: [f64; 2],
+    /// Along a path: the shape layer whose outline the copies follow (0 = the top shape of the
+    /// Vector layer). Radial and Along a path use `count`; Along a path turns copies with the
+    /// path when `rotate`.
+    pub guide: u64,
 }
 
 impl Default for Repeat {
     fn default() -> Self {
-        Repeat { mode: "radial".into(), count: 6, radius: 100.0, center: [0.0, 0.0], rotate: true, cols: 3, rows: 3, spacing: [100.0, 100.0] }
+        Repeat { mode: "radial".into(), count: 6, radius: 100.0, center: [0.0, 0.0], rotate: true, cols: 3, rows: 3, spacing: [100.0, 100.0], guide: 0 }
     }
 }
 
@@ -171,6 +179,19 @@ pub struct Lattice {
 impl Default for Lattice {
     fn default() -> Self {
         Lattice { cols: 3, rows: 3, mode: "smooth".into(), rect: [0.0, 0.0, 100.0, 100.0], points: Vec::new() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Blend {
+    /// Shapes between each shape and the next.
+    pub steps: u32,
+}
+
+impl Default for Blend {
+    fn default() -> Self {
+        Blend { steps: 5 }
     }
 }
 
@@ -265,6 +286,7 @@ pub enum Fx {
     Pucker(Pucker),
     Twist(Twist),
     Repeat(Repeat),
+    Blend(Blend),
     Lattice(Lattice),
     Halftone(Halftone),
     Lines(LineFill),
@@ -328,7 +350,7 @@ pub fn parse(command: &str, params: &Value) -> Option<Fx> {
         }
         REPEAT => {
             let mut r: Repeat = read(params);
-            if !matches!(r.mode.as_str(), "radial" | "grid") {
+            if !matches!(r.mode.as_str(), "radial" | "grid" | "path") {
                 r.mode = "radial".into();
             }
             r.count = r.count.clamp(1, 100);
@@ -342,6 +364,11 @@ pub fn parse(command: &str, params: &Value) -> Option<Fx> {
                 *s = fin(*s, -1e6, 1e6, 100.0);
             }
             Fx::Repeat(r)
+        }
+        BLEND => {
+            let mut b: Blend = read(params);
+            b.steps = b.steps.clamp(1, 500);
+            Fx::Blend(b)
         }
         LATTICE => Fx::Lattice(lattice_safe(read(params))),
         HALFTONE => {
@@ -411,13 +438,12 @@ impl Fx {
             Fx::Round(r) => r.radius > 0.0,
             Fx::Pucker(p) => p.amount != 0.0,
             Fx::Twist(t) => t.angle != 0.0,
-            Fx::Repeat(r) => {
-                if r.mode == "grid" {
-                    r.cols * r.rows > 1
-                } else {
-                    r.count > 1
-                }
-            }
+            Fx::Repeat(r) => match r.mode.as_str() {
+                "grid" => r.cols * r.rows > 1,
+                "path" => true,
+                _ => r.count > 1,
+            },
+            Fx::Blend(_) => true,
             Fx::Lattice(l) => l.points.iter().any(|p| p[0] != 0.0 || p[1] != 0.0),
             Fx::Halftone(_) | Fx::Lines(_) | Fx::Scribble(_) => true,
         }
@@ -433,6 +459,7 @@ impl Fx {
             Fx::Pucker(v) => serde_json::to_value(v),
             Fx::Twist(v) => serde_json::to_value(v),
             Fx::Repeat(v) => serde_json::to_value(v),
+            Fx::Blend(v) => serde_json::to_value(v),
             Fx::Lattice(v) => serde_json::to_value(v),
             Fx::Halftone(v) => serde_json::to_value(v),
             Fx::Lines(v) => serde_json::to_value(v),
@@ -462,10 +489,24 @@ pub fn defaults(command: &str, bounds: [f64; 4]) -> Option<Value> {
     v.ok()
 }
 
-/// What `fx` makes of `geoms`; `area`: they are filled areas (fills need one).
-pub fn apply(fx: &Fx, geoms: Vec<PathData>, area: bool) -> Vec<PathData> {
+/// Whether `fx` is a Repeat along a path (it needs a guide, and the guide only guides).
+pub fn along_path(fx: &Fx) -> Option<&Repeat> {
     match fx {
+        Fx::Repeat(r) if r.mode == "path" => Some(r),
+        _ => None,
+    }
+}
+
+/// What `fx` makes of `geoms`; `area`: they are filled areas (fills need one); `guide`: the
+/// outline Repeat along a path follows. Blend is run by `hr_vector_fx`.
+pub fn apply(fx: &Fx, geoms: Vec<PathData>, area: bool, guide: Option<&PathData>) -> Vec<PathData> {
+    match fx {
+        Fx::Repeat(r) if r.mode == "path" => match guide {
+            Some(g) => repeat_path(r, &geoms, g),
+            None => geoms,
+        },
         Fx::Repeat(r) => repeat(r, geoms),
+        Fx::Blend(_) => geoms,
         Fx::Halftone(_) | Fx::Lines(_) | Fx::Scribble(_) if !area => geoms,
         _ => geoms.iter().map(|g| one(fx, g)).collect(),
     }
@@ -486,7 +527,7 @@ fn one(fx: &Fx, g: &PathData) -> PathData {
         Fx::Halftone(h) => halftone(g, h),
         Fx::Lines(l) => line_fill(g, l),
         Fx::Scribble(s) => scribble(g, s),
-        Fx::Repeat(_) => g.clone(),
+        Fx::Repeat(_) | Fx::Blend(_) => g.clone(),
     }
 }
 
@@ -852,6 +893,145 @@ fn repeat(r: &Repeat, geoms: Vec<PathData>) -> Vec<PathData> {
         }
     }
     out
+}
+
+/// Where along a run of cubics (lengths `lens`) the point `s` (0..1 of its length) is, and the
+/// direction there.
+fn along(cs: &[CubicBez], lens: &[f64], s: f64) -> Option<(Point, kurbo::Vec2)> {
+    let total: f64 = lens.iter().sum();
+    let mut at = (s * total).clamp(0.0, total);
+    let last = cs.len().checked_sub(1)?;
+    for (i, (c, l)) in cs.iter().zip(lens).enumerate() {
+        if at <= *l || i == last {
+            let t = t_at(c, at, *l);
+            return Some((c.eval(t), dir(c, t)));
+        }
+        at -= l;
+    }
+    None
+}
+
+/// Copies of `geoms` spread along `guide`, each centred on it, turned with it when `rotate`.
+fn repeat_path(r: &Repeat, geoms: &[PathData], guide: &PathData) -> Vec<PathData> {
+    let Some(sp) = guide.subpaths.iter().find(|sp| sp.segment_count() > 0) else { return geoms.to_vec() };
+    let cs = cubics(sp);
+    let lens: Vec<f64> = cs.iter().map(len).collect();
+    if lens.iter().sum::<f64>() <= 1e-6 {
+        return geoms.to_vec();
+    }
+    let all = PathData::new(geoms.iter().flat_map(|g| g.subpaths.iter().cloned()).collect());
+    let Some(b) = bounds(&all) else { return geoms.to_vec() };
+    let c = Point::new((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+    let n = r.count.max(1);
+    let mut out = Vec::new();
+    for k in 0..n {
+        let s = if sp.closed {
+            f64::from(k) / f64::from(n)
+        } else if n == 1 {
+            0.5
+        } else {
+            f64::from(k) / f64::from(n - 1)
+        };
+        let Some((p, d)) = along(&cs, &lens, s) else { continue };
+        let (sn, co) = if r.rotate { (d.y, d.x) } else { (0.0, 1.0) };
+        let place = move |q: Point| {
+            let v = q - c;
+            p + kurbo::Vec2::new(v.x * co - v.y * sn, v.x * sn + v.y * co)
+        };
+        out.extend(geoms.iter().map(|g| map_pd(g, &place)));
+    }
+    out
+}
+
+// ---- Blend ----
+
+/// `n` points evenly along `sp` (a closed one without repeating its start).
+fn resample(sp: &SubPath, n: usize) -> Vec<Point> {
+    let cs = cubics(sp);
+    let lens: Vec<f64> = cs.iter().map(len).collect();
+    let Some(first) = sp.anchors.first() else { return Vec::new() };
+    if cs.is_empty() || lens.iter().sum::<f64>() <= 1e-9 {
+        return vec![first.p; n];
+    }
+    let div = if sp.closed { n } else { n.saturating_sub(1).max(1) };
+    (0..n).filter_map(|k| along(&cs, &lens, k as f64 / div as f64).map(|(p, _)| p)).collect()
+}
+
+fn signed_area(pts: &[Point]) -> f64 {
+    let n = pts.len();
+    let next = pts.iter().cycle().skip(1);
+    pts.iter().zip(next).take(n).map(|(a, b)| a.x * b.y - b.x * a.y).sum::<f64>() / 2.0
+}
+
+/// `b` turned round and started where it best follows `a` point by point.
+fn matched(a: &[Point], mut b: Vec<Point>, closed: bool) -> Vec<Point> {
+    let n = a.len().min(b.len());
+    if n < 2 {
+        return b;
+    }
+    let pt = |v: &[Point], i: usize| v.get(i % n).copied().unwrap_or_default();
+    if !closed {
+        let straight = pt(a, 0).distance(pt(&b, 0)) + pt(a, n - 1).distance(pt(&b, n - 1));
+        let back = pt(a, 0).distance(pt(&b, n - 1)) + pt(a, n - 1).distance(pt(&b, 0));
+        if back < straight {
+            b.reverse();
+        }
+        return b;
+    }
+    if (signed_area(a) > 0.0) != (signed_area(&b) > 0.0) {
+        b.reverse();
+    }
+    let cost = |b: &[Point], s: usize| -> f64 { (0..n).map(|j| (pt(a, j) - pt(b, j + s)).hypot2()).sum() };
+    let step = (n / 64).max(1);
+    let mut best = (0, f64::MAX);
+    for s in (0..n).step_by(step) {
+        let c = cost(&b, s);
+        if c < best.1 {
+            best = (s, c);
+        }
+    }
+    let lo = best.0 + n - step;
+    for s in lo..lo + 2 * step {
+        let c = cost(&b, s % n);
+        if c < best.1 {
+            best = (s % n, c);
+        }
+    }
+    let shift = best.0 % b.len().max(1);
+    b.rotate_left(shift);
+    b
+}
+
+/// The `steps` shapes between `a` and `b`, each with how far along it is (0..1, ends left out).
+pub fn blend_paths(a: &PathData, b: &PathData, steps: u32) -> Vec<(PathData, f64)> {
+    let m = a.subpaths.len().max(b.subpaths.len()).min(64);
+    let (Some(ba), Some(bb)) = (bounds(a), bounds(b)) else { return Vec::new() };
+    if m == 0 {
+        return Vec::new();
+    }
+    let mid = |r: [f64; 4]| Point::new((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
+    let budget = (MAX_POINTS / m / (steps as usize).max(1)).clamp(8, 400);
+    let pairs: Vec<(Vec<Point>, Vec<Point>, bool)> = (0..m)
+        .map(|i| {
+            let (sa, sb) = (a.subpaths.get(i), b.subpaths.get(i));
+            let la: f64 = sa.map_or(0.0, |sp| cubics(sp).iter().map(len).sum());
+            let lb: f64 = sb.map_or(0.0, |sp| cubics(sp).iter().map(len).sum());
+            let n = ((la.max(lb) / 2.0) as usize).clamp(8, budget);
+            let closed = sa.is_none_or(|sp| sp.closed) && sb.is_none_or(|sp| sp.closed);
+            let pa = sa.map_or_else(|| vec![mid(bb); n], |sp| resample(sp, n));
+            let pb = sb.map_or_else(|| vec![mid(ba); n], |sp| resample(sp, n));
+            let pb = matched(&pa, pb, closed);
+            (pa, pb, closed)
+        })
+        .collect();
+    (1..=steps)
+        .map(|k| {
+            let t = f64::from(k) / f64::from(steps + 1);
+            let subs =
+                pairs.iter().map(|(pa, pb, closed)| SubPath::polyline(&pa.iter().zip(pb).map(|(p, q)| p.lerp(*q, t)).collect::<Vec<_>>(), *closed)).collect();
+            (PathData::new(subs), t)
+        })
+        .collect()
 }
 
 // ---- Lattice Warp ----

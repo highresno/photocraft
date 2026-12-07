@@ -3162,11 +3162,17 @@ the same commit. Format:
   shape into real shapes in its fill: **Halftone** (dots, squares, diamonds), **Line Fill**
   (engraving lines, optional waves) and **Scribble Fill**; the fills' size follows a linear or
   radial ramp. Their numbers (and Lattice Warp's points) can be keyframed in Animation mode.
+  Also (same day, Magnus asked): **Repeat › Along a Path** (the top shape of the Vector layer is
+  the path and only guides; the other shapes are spread along it, turned with it or not) and
+  **Blend** (steps that turn each shape into the next one above it, outline and solid colours
+  and strokes; a guide shape is left out of the chain).
 - How: `hr_vector_fx::more` (`Op::More`) maps the geometry like the other vector stages;
   regeneration, masks, Expand and PSD/SVG export work unchanged. Keyframes: `HrProp::Fx` slots
   `FX_VECTOR` (stage-level numbers by key, `VECTOR_FIELDS`) and `FX_LATTICE` (2 per point) in
-  `doc/hr_anim.rs`; `hr_anim_cmds::refresh_fx` regenerates vector effects. Not done: Repeat
-  along a path, Blend between two shapes.
+  `doc/hr_anim.rs`; `hr_anim_cmds::refresh_fx` regenerates vector effects. Along a Path and
+  Blend need the other shapes: `hr_vector_fx::refresh` passes a `Ctx` (guide outline, next shape)
+  to `pieces`, which now returns each piece's own fill/stroke (Blend's steps). Blend matches the
+  outlines by resampling them (`more::blend_paths`), so its steps are fine polylines.
 - Why: Magnus asked for Claude's list of vector effects plus a Blender-like lattice warp.
 - Files: engine `cmd/hr_vector_fx_more.rs` (+ `hr_vector_fx_more_tests.rs`), `// fork:` lines in
   `cmd/hr_vector_fx.rs` (Op, op_of, pieces, stage_params, new_params, specs) and
