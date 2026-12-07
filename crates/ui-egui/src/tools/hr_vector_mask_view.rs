@@ -87,6 +87,8 @@ impl Ghost {
         if covers_canvas(&layer.content) {
             let mut mask = layer.vector_mask.clone()?;
             mask.path.inverted = !mask.path.inverted;
+            // The hidden side grows where the mask's own Expand shrinks it.
+            mask.expand = -mask.expand;
             mask.density = 1.0;
             mask.enabled = true;
             let mut tint = Layer::new("Vector mask overlay", LayerContent::Fill(Fill::Solid(self.tint)));

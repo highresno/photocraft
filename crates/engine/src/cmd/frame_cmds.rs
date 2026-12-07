@@ -70,7 +70,7 @@ fn normalized(path: &Path) -> Result<(Path, Affine)> {
 /// Keep the clipping path in the ordinary document model, so every compositor and exporter masks it.
 pub fn refresh(layer: &mut Layer) {
     if let Some(f) = &layer.frame {
-        layer.vector_mask = Some(VectorMask { path: f.outline(), enabled: true, linked: true, density: 1.0, feather: 0.0 });
+        layer.vector_mask = Some(VectorMask { path: f.outline(), enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 });
     }
 }
 fn info(layer: &Layer) -> Value {

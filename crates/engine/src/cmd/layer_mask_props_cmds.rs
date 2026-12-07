@@ -29,8 +29,9 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let density = number(p, "density", 100.0)?.map(|d| d / 100.0);
     let feather = number(p, "feather", 1000.0)?;
-    if density.is_none() && feather.is_none() {
-        return Err(bad("density or feather is required"));
+    let expand = expand_param(p, EDIT)?; // fork: UPSTREAM.md › Mask Expand
+    if density.is_none() && feather.is_none() && expand.is_none() {
+        return Err(bad("density, feather or expand is required"));
     }
     let st = s.active().ok_or(EngineError::NoDocument)?;
     if let Some(document) = p.get("document")
@@ -44,16 +45,29 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let layer = st.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let mask = layer.mask.as_ref().ok_or_else(|| bad("the target layer has no pixel mask"))?;
-    let (density, feather) = (density.unwrap_or(mask.density), feather.unwrap_or(mask.feather));
-    if (density, feather) != (mask.density, mask.feather) {
+    let (density, feather, expand) = (density.unwrap_or(mask.density), feather.unwrap_or(mask.feather), expand.unwrap_or(mask.expand));
+    if (density, feather, expand) != (mask.density, mask.feather, mask.expand) {
         s.edit("Edit Layer Mask", |doc, _| {
             let layer = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
             let mask = layer.mask.as_mut().ok_or_else(|| bad("the target layer has no pixel mask"))?;
-            (mask.density, mask.feather) = (density, feather);
+            (mask.density, mask.feather, mask.expand) = (density, feather, expand);
             Ok(())
         })?;
     }
-    Ok(json!({"layer": id.0, "density": density * 100.0, "feather": feather}))
+    Ok(json!({"layer": id.0, "density": density * 100.0, "feather": feather, "expand": expand}))
+}
+
+/// fork: a mask's `expand` param in px, within ±`MAX_EXPAND` (UPSTREAM.md › Mask Expand).
+pub(crate) fn expand_param(p: &Value, cmd: &str) -> Result<Option<f32>> {
+    let max = f64::from(photocraft_compose::masks::MAX_EXPAND);
+    p.get("expand")
+        .map(|v| {
+            v.as_f64()
+                .filter(|n| n.is_finite() && (-max..=max).contains(n))
+                .map(|n| n as f32)
+                .ok_or_else(|| EngineError::BadParams { cmd: cmd.into(), msg: format!("`expand` must be a finite number within -{max}..{max} (pixels)") })
+        })
+        .transpose()
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -62,7 +76,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Edit Layer Mask",
         menu: &[],
         shortcut: None,
-        params: r##"{"layer":id? (default active),"document":id? (reject a stale dialog),"density":0..100?,"feather":0..1000? (pixels)} → {layer,density,feather}; at least one property required; mask pixels are preserved"##,
+        params: r##"{"layer":id? (default active),"document":id? (reject a stale dialog),"density":0..100?,"feather":0..1000? (pixels),"expand":-100..100? (pixels; grows or shrinks the mask's edge)} → {layer,density,feather,expand}; at least one property required; mask pixels are preserved"##,
         enabled: |s| s.active().map(|_| ()).ok_or_else(|| "no document open".into()),
         run: edit,
         journal: true,

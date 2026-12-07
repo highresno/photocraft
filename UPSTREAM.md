@@ -2563,6 +2563,25 @@ the same commit. Format:
 - On sync: if upstream changes `PEN_MENU` or Direct Selection's ⇧-click, keep these rows and the
   `// fork:` block in `press`.
 
+### Mask Expand (since 2026-12-07)
+- What: Properties › Vector Mask, Layer Mask and Effect Mask have an Expand slider under Density
+  and Feather (-100 to +100 px). Positive grows the mask's shape, negative shrinks it, with a
+  round edge, before the feather. Live and non-destructive: the path and mask pixels stay as
+  they are. Saved in Photo files; PSD has no such setting, so a PSD export leaves it out.
+- Why: Magnus asked for an Expand slider next to Feather and Density.
+- Files: `crates/doc` (`expand` on `VectorMask`, serde default, and `LayerMask`; every literal
+  got `expand: 0.0`), `crates/format` (`MaskM.expand`, convert), `crates/compose/src/masks.rs`
+  and `masks/hr_expand.rs` (distance-transform grow/shrink inside `build_mask`; `has_feather`
+  also routes an Expand through the combined mask), cache keys in `compose/fx_cache.rs`,
+  `compose/uniform.rs`, `gpu/src/fx.rs`, reach in `compose/extents.rs` and engine
+  `layer_multi_cmds/damage.rs`; commands `layer.layerMask.edit`, `layer.vectorMask.edit`,
+  `layer.liveEffects.stageMask` (options) take `expand` (`layer_mask_props_cmds::expand_param`);
+  Apply/Rasterize mask bake it (`layer_menu_cmds.rs`, `vector_mask.rs`); UI
+  `panels/mask_props_ui.rs` (third slider row).
+- On sync: a new `LayerMask`/`VectorMask` literal upstream fails to compile until it gets
+  `expand: 0.0`. If upstream changes `build_mask`, keep the two `hr_expand::expand` calls just
+  before each `gaussian`.
+
 ### Vector mask overlay on adjustment layers and groups (since 2026-12-07)
 - What: the tint over the part a vector mask hides (while a path tool edits it) now also shows on
   adjustment layers (Curves, Levels…), groups and Vector layers, and on clipped adjustment

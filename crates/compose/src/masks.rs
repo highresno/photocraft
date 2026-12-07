@@ -172,7 +172,7 @@ fn key(layer: &Layer, canvas: Rect) -> u64 {
     (canvas.x0, canvas.y0, canvas.x1, canvas.y1).hash(&mut h);
     format!("{:?}", layer.vector_mask).hash(&mut h);
     if let Some(m) = &layer.mask {
-        (m.enabled, m.density.to_bits(), m.feather.to_bits()).hash(&mut h);
+        (m.enabled, m.density.to_bits(), m.feather.to_bits(), m.expand.to_bits()).hash(&mut h);
         format!("{:?}", m.surface.default_pixel()).hash(&mut h);
         for (c, t) in m.surface.tiles() {
             (c.tx, c.ty, Arc::as_ptr(t) as usize).hash(&mut h);
@@ -185,10 +185,14 @@ pub use photocraft_vector::feather::feather_sigma;
 use photocraft_vector::feather::gaussian;
 
 /// Whether `layer` has an enabled mask with a feather (rendered through [`combined_mask`]).
+/// fork: or an Expand, which also reaches across tiles (UPSTREAM.md › Mask Expand).
 pub fn has_feather(layer: &Layer) -> bool {
-    layer.mask.as_ref().is_some_and(|m| m.enabled && feather_sigma(m.feather) > 0.0)
-        || layer.vector_mask.as_ref().is_some_and(|v| v.enabled && feather_sigma(v.feather) > 0.0)
+    layer.mask.as_ref().is_some_and(|m| m.enabled && (feather_sigma(m.feather) > 0.0 || hr_expand::expand_px(m.expand) != 0.0))
+        || layer.vector_mask.as_ref().is_some_and(|v| v.enabled && (feather_sigma(v.feather) > 0.0 || hr_expand::expand_px(v.expand) != 0.0))
 }
+
+pub use hr_expand::{MAX_EXPAND, expand_px};
+mod hr_expand; // fork: UPSTREAM.md › Mask Expand
 
 /// The layer's mask values (pixel mask with density × vector mask, each blurred by its feather,
 /// exactly as the CPU compositor applies them) as a single-channel f32 surface over `canvas`, or
@@ -223,11 +227,13 @@ fn build_mask(layer: &Layer, canvas: Rect) -> Surface {
     // Where the product can differ from `p_def × v_out`: the path's bounds, plus the pixel
     // mask's painted tiles when the vector mask lets them through outside the path, each grown
     // by its feather.
-    let mut area = vm.map_or(Rect::EMPTY, |vm| photocraft_vector::feather::path_area(&vm.path, sv));
+    // fork: an Expand moves the edge out (or in) first (UPSTREAM.md › Mask Expand).
+    let (ev, ep) = (vm.map_or(0.0, |v| hr_expand::expand_px(v.expand)), pixel.map_or(0.0, |m| hr_expand::expand_px(m.expand)));
+    let mut area = vm.map_or(Rect::EMPTY, |vm| grow_px(photocraft_vector::feather::path_area(&vm.path, sv), ev));
     if let Some(m) = pixel
         && v_out > 0.0
     {
-        let b = photocraft_vector::feather::grow(m.surface.content_bounds(), sp);
+        let b = grow_px(photocraft_vector::feather::grow(m.surface.content_bounds(), sp), ep);
         area = if area.is_empty() {
             b
         } else if b.is_empty() {
@@ -253,10 +259,12 @@ fn build_mask(layer: &Layer, canvas: Rect) -> Surface {
             Some(vm) => vm.render_sequential(area),
             None => vec![1.0; w * h],
         };
+        hr_expand::expand(&mut v, w, h, ev); // fork
         gaussian(&mut v, w, h, sv);
         if let Some(m) = pixel {
             let mut pm = Vec::new();
             m.values_into(area, &mut pm);
+            hr_expand::expand(&mut pm, w, h, ep); // fork
             gaussian(&mut pm, w, h, sp);
             for (a, b) in v.iter_mut().zip(pm) {
                 *a *= b;
@@ -265,6 +273,15 @@ fn build_mask(layer: &Layer, canvas: Rect) -> Surface {
         s.write_region(area, &v);
     }
     s
+}
+
+/// fork: `r` grown by an Expand's reach (UPSTREAM.md › Mask Expand).
+fn grow_px(r: Rect, px: f32) -> Rect {
+    if px == 0.0 || r.is_empty() {
+        return r;
+    }
+    let m = hr_expand::margin(px);
+    Rect::new(r.x0.saturating_sub(m), r.y0.saturating_sub(m), r.x1.saturating_add(m), r.y1.saturating_add(m))
 }
 
 #[cfg(test)]

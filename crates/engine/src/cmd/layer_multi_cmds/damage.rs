@@ -80,7 +80,7 @@ fn masks_cmp(a: &Option<photocraft_doc::LayerMask>, b: &Option<photocraft_doc::L
     match (a, b) {
         (None, None) => true,
         (Some(x), Some(y)) => {
-            x.enabled == y.enabled && x.linked == y.linked && x.density == y.density && x.feather == y.feather && surf(&x.surface, &y.surface, x.feather)
+            x.enabled == y.enabled && x.linked == y.linked && x.density == y.density && x.feather == y.feather && x.expand == y.expand && surf(&x.surface, &y.surface, x.feather)
         }
         _ => false,
     }
@@ -716,7 +716,8 @@ pub(crate) fn grow_hint(doc: &Document, hint: Rect) -> Rect {
             if !l.visible || !base_visible {
                 continue;
             }
-            let feather = l.mask.as_ref().map_or(0.0, |m| m.feather);
+            // fork: an Expand carries a mask change that far too (UPSTREAM.md › Mask Expand).
+            let feather = l.mask.as_ref().map_or(0.0, |m| m.feather + photocraft_compose::masks::expand_px(m.expand).abs());
             *out = out.union(&grow_in_layer(l, hint, feather).inflate(reach));
             if let Some(children) = l.children() {
                 walk(children, reach.saturating_add(effects_reach(l)), hint, out);

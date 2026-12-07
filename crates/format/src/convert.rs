@@ -189,6 +189,7 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
                 linked: m.linked,
                 density: m.density,
                 feather: m.feather,
+                expand: m.expand,
             }),
             warp: s.warp.clone(),
             stack_mode: s.stack_mode,
@@ -210,6 +211,7 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
             linked: m.linked,
             density: m.density,
             feather: m.feather,
+            expand: m.expand,
         }),
         vector_mask: l.vector_mask.clone(),
         frame: l.frame.as_deref().cloned(),
@@ -302,11 +304,11 @@ fn live_m(e: &Effects, sink: &mut dyn Sink) -> Option<LiveM> {
         filters: sm.smart_filters.clone(),
         enabled: sm.filters_enabled,
         cache: sm.cache.as_ref().map(|c| surface_m(c, sink)),
-        mask: sm.filter_mask.as_ref().map(|m| MaskM { surface: surface_m(&m.surface, sink), enabled: m.enabled, linked: m.linked, density: m.density, feather: m.feather }),
+        mask: sm.filter_mask.as_ref().map(|m| MaskM { surface: surface_m(&m.surface, sink), enabled: m.enabled, linked: m.linked, density: m.density, feather: m.feather, expand: m.expand }),
         stage_masks: e
             .stage_masks
             .iter()
-            .map(|(id, m)| (*id, MaskM { surface: surface_m(&m.surface, sink), enabled: m.enabled, linked: m.linked, density: m.density, feather: m.feather }))
+            .map(|(id, m)| (*id, MaskM { surface: surface_m(&m.surface, sink), enabled: m.enabled, linked: m.linked, density: m.density, feather: m.feather, expand: m.expand }))
             .collect(),
     })
 }
@@ -418,7 +420,7 @@ impl Loader<'_> {
         sm.filters_enabled = m.enabled;
         sm.cache = self.opt_surface(&m.cache)?;
         sm.filter_mask = match &m.mask {
-            Some(mm) => Some(LayerMask { surface: self.surface(&mm.surface)?, enabled: mm.enabled, linked: mm.linked, density: mm.density, feather: mm.feather }),
+            Some(mm) => Some(LayerMask { surface: self.surface(&mm.surface)?, enabled: mm.enabled, linked: mm.linked, density: mm.density, feather: mm.feather, expand: mm.expand }),
             None => None,
         };
         Ok(Some(Box::new(sm)))
@@ -429,7 +431,7 @@ impl Loader<'_> {
         let Some(m) = m else { return Ok(Vec::new()) };
         m.stage_masks
             .iter()
-            .map(|(id, mm)| Ok((*id, LayerMask { surface: self.surface(&mm.surface)?, enabled: mm.enabled, linked: mm.linked, density: mm.density, feather: mm.feather })))
+            .map(|(id, mm)| Ok((*id, LayerMask { surface: self.surface(&mm.surface)?, enabled: mm.enabled, linked: mm.linked, density: mm.density, feather: mm.feather, expand: mm.expand })))
             .collect()
     }
 
@@ -587,6 +589,7 @@ impl Loader<'_> {
                         linked: mm.linked,
                         density: mm.density,
                         feather: mm.feather,
+                        expand: mm.expand,
                     }),
                     None => None,
                 },
@@ -597,7 +600,7 @@ impl Loader<'_> {
         };
         let mask = match &m.mask {
             Some(mm) => {
-                Some(LayerMask { surface: self.surface(&mm.surface)?, enabled: mm.enabled, linked: mm.linked, density: mm.density, feather: mm.feather })
+                Some(LayerMask { surface: self.surface(&mm.surface)?, enabled: mm.enabled, linked: mm.linked, density: mm.density, feather: mm.feather, expand: mm.expand })
             }
             None => None,
         };

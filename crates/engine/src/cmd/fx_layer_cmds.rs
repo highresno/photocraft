@@ -280,7 +280,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Effect Mask",
             menu: &[],
             shortcut: None,
-            params: r#"{"layer":id?,"stage":u64 (the effect's id, "__hrId"),"action":"enable"|"disable"|"toggle"|"delete"|"clear" (white again)|"invert"|"fromSelection"|"toSelection"|"options","density":0..100? (options),"feather":0..1000 px? (options),"operation":"new|add|subtract|intersect"="new" (toSelection)} (one effect's own mask, as a layer mask's menu does it)"#,
+            params: r#"{"layer":id?,"stage":u64 (the effect's id, "__hrId"),"action":"enable"|"disable"|"toggle"|"delete"|"clear" (white again)|"invert"|"fromSelection"|"toSelection"|"options","density":0..100? (options),"feather":0..1000 px? (options),"expand":-100..100 px? (options),"operation":"new|add|subtract|intersect"="new" (toSelection)} (one effect's own mask, as a layer mask's menu does it)"#,
             enabled: has_live_stack,
             run: stage_mask_cmd,
             journal: true,
@@ -352,7 +352,7 @@ pub(crate) fn masks_fingerprint(l: Option<&Layer>) -> [u8; 32] {
 pub(crate) fn masked_source(doc: &Document, l: &Layer, raw: Surface) -> Surface {
     match photocraft_compose::masks::layer_masks(l, doc.bounds()) {
         Some(m) => {
-            let mask = photocraft_doc::LayerMask { surface: m, enabled: true, linked: true, density: 1.0, feather: 0.0 };
+            let mask = photocraft_doc::LayerMask { surface: m, enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 };
             photocraft_compose::filter_mask::mix(&Surface::new(raw.format()), &raw, &mask)
         }
         None => raw,
@@ -423,6 +423,7 @@ pub(crate) fn group_fingerprint(l: &Layer) -> ([u8; 32], Vec<std::sync::Weak<pho
             h.update(&[u8::from(m.enabled)]);
             h.update(&m.density.to_bits().to_le_bytes());
             h.update(&m.feather.to_bits().to_le_bytes());
+            h.update(&m.expand.to_bits().to_le_bytes());
             surface(&m.surface, h, pins);
         }
         h.update(format!("{:?}", l.vector_mask).as_bytes());
@@ -779,7 +780,7 @@ pub(crate) fn add_live_filter_in(
     if let Some(sel) = selection
         && sm.filter_mask.is_none()
     {
-        sm.filter_mask = Some(photocraft_doc::LayerMask { surface: sel.clone(), enabled: true, linked: true, density: 1.0, feather: 0.0 });
+        sm.filter_mask = Some(photocraft_doc::LayerMask { surface: sel.clone(), enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 });
     }
     sm.smart_filters.push(sf);
     tidy_stages(l);
@@ -1116,7 +1117,8 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let density = num("density", 100.0)?.map(|d| d / 100.0).unwrap_or(mask.density);
         let feather = num("feather", 1000.0)?.unwrap_or(mask.feather);
-        if (density, feather) != (mask.density, mask.feather) {
+        let expand = crate::layer_mask_props_cmds::expand_param(p, STAGE_MASK)?.unwrap_or(mask.expand); // fork: Mask Expand
+        if (density, feather, expand) != (mask.density, mask.feather, mask.expand) {
             s.edit("Effect Mask Options", |doc, _| {
                 let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
                 let m = l
@@ -1126,12 +1128,12 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
                     .find(|(m, _)| *m == stage)
                     .map(|(_, m)| m)
                     .ok_or_else(|| EngineError::Other("that effect has no mask".into()))?;
-                (m.density, m.feather) = (density, feather);
+                (m.density, m.feather, m.expand) = (density, feather, expand);
                 refresh_stack(doc, id)?;
                 Ok(())
             })?;
         }
-        return Ok(json!({"layer": id.0, "stage": stage, "density": density * 100.0, "feather": feather}));
+        return Ok(json!({"layer": id.0, "stage": stage, "density": density * 100.0, "feather": feather, "expand": expand}));
     }
     let selection = d.doc.selection.clone();
     let label = match action.as_str() {
@@ -1282,13 +1284,13 @@ pub(crate) fn stage_mask<'a>(doc: &'a Document, sm: &SmartObject, f: &photocraft
 /// fork: an effect mask as the mix uses it: its Feather blurred in (Density is read by
 /// `LayerMask::values_into` itself).
 pub(crate) fn effective_stage_mask<'a>(m: &'a photocraft_doc::LayerMask, canvas: Rect) -> std::borrow::Cow<'a, photocraft_doc::LayerMask> {
-    if m.feather <= 0.0 {
+    if m.feather <= 0.0 && m.expand == 0.0 {
         return std::borrow::Cow::Borrowed(m);
     }
     let mut probe = Layer::raster("effect mask", PixelFormat::GRAY8);
     probe.mask = Some(m.clone());
     match photocraft_compose::masks::layer_masks(&probe, canvas) {
-        Some(surface) => std::borrow::Cow::Owned(photocraft_doc::LayerMask { surface, enabled: true, linked: true, density: 1.0, feather: 0.0 }),
+        Some(surface) => std::borrow::Cow::Owned(photocraft_doc::LayerMask { surface, enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 }),
         None => std::borrow::Cow::Borrowed(m),
     }
 }
@@ -1309,6 +1311,7 @@ pub(crate) fn mask_fingerprint(m: &photocraft_doc::LayerMask) -> [u8; 32] {
     h.update(&[u8::from(m.enabled)]);
     h.update(&m.density.to_bits().to_le_bytes());
     h.update(&m.feather.to_bits().to_le_bytes());
+    h.update(&m.expand.to_bits().to_le_bytes());
     *h.finalize().as_bytes()
 }
 

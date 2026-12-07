@@ -533,7 +533,7 @@ pub(crate) fn shape_key(layer: &Layer, canvas: Rect) -> u64 {
         format!("{:?}{:?}", s.format(), s.default_pixel()).hash(&mut h);
     }
     if let Some(m) = &layer.mask {
-        (m.enabled, m.density.to_bits(), m.feather.to_bits()).hash(&mut h);
+        (m.enabled, m.density.to_bits(), m.feather.to_bits(), m.expand.to_bits()).hash(&mut h);
     }
     format!("{:?}", layer.vector_mask).hash(&mut h);
     h.finish()
@@ -573,7 +573,7 @@ pub(crate) fn group_key(layer: &Layer, light: &GlobalLight, pin: &mut dyn FnMut(
             }
         }
         if let Some(m) = &l.mask {
-            (m.enabled, m.density.to_bits(), m.feather.to_bits()).hash(h);
+            (m.enabled, m.density.to_bits(), m.feather.to_bits(), m.expand.to_bits()).hash(h);
             surface_fp(&m.surface, h, pin);
         }
         format!("{:?}{:?}", l.vector_mask, l.effects).hash(h);
@@ -589,7 +589,7 @@ pub(crate) fn group_key(layer: &Layer, light: &GlobalLight, pin: &mut dyn FnMut(
                 walk(c, &mut h, pin);
             }
             if let Some(m) = &layer.mask {
-                (m.enabled, m.density.to_bits(), m.feather.to_bits()).hash(&mut h);
+                (m.enabled, m.density.to_bits(), m.feather.to_bits(), m.expand.to_bits()).hash(&mut h);
                 surface_fp(&m.surface, &mut h, pin);
             }
             format!("{:?}", layer.vector_mask).hash(&mut h);

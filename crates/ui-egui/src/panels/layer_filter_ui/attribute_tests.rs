@@ -78,7 +78,7 @@ fn session() -> photocraft_engine::Session {
     layer(doc, "linked a").link_group = Some(7);
     layer(doc, "linked b").link_group = Some(7);
     layer(doc, "masked").mask = Some(LayerMask::reveal_all());
-    layer(doc, "vector masked").vector_mask = Some(VectorMask { path: Default::default(), enabled: true, linked: true, density: 1.0, feather: 0.0 });
+    layer(doc, "vector masked").vector_mask = Some(VectorMask { path: Default::default(), enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 });
     layer(doc, "fill 50").fill_opacity = 0.5;
     layer(doc, "adv channels").excluded_channels = 0b010;
     layer(doc, "adv knockout").advanced.knockout = Knockout::Shallow;

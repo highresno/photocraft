@@ -2673,6 +2673,7 @@ mod streamed_png_tests {
             linked: true,
             density: 1.0,
             feather: 0.0,
+            expand: 0.0,
         });
         doc.layers = vec![bottom, layer(&doc, &[(Rect::new(0, 0, 40, 40), &[1.0, 0.0, 0.0, 1.0])])];
         assert!(!opaque_bottom(&doc));

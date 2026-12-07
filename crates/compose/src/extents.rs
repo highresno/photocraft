@@ -553,7 +553,10 @@ fn adjustment_mask_bounds(layer: &Layer) -> Option<Rect> {
     let vector = layer.vector_mask.as_ref().filter(|v| v.enabled).map_or(0.0, |v| photocraft_vector::feather::feather_sigma(v.feather));
     let sigma = photocraft_vector::feather::feather_sigma(m.feather).max(vector);
     let tiles = m.surface.tile_bounds();
-    Some(if sigma > 0.0 { photocraft_vector::feather::grow(tiles, sigma) } else { tiles })
+    let tiles = if sigma > 0.0 { photocraft_vector::feather::grow(tiles, sigma) } else { tiles };
+    // fork: an Expand reaches past the painted tiles too (UPSTREAM.md › Mask Expand).
+    let reach = masks::expand_px(m.expand).max(layer.vector_mask.as_ref().map_or(0.0, |v| masks::expand_px(v.expand)));
+    Some(if reach > 0.0 && !tiles.is_empty() { tiles.inflate(reach.ceil() as i32 + 2) } else { tiles })
 }
 
 /// The union of [`composite_bounds`] of the visible layers below `layers[k]`, continuing below a

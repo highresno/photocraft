@@ -266,7 +266,7 @@ impl Builder {
                     let mut kids = vec![own];
                     kids.extend(children);
                     let mut g = self.group(n, kids);
-                    g.vector_mask = Some(VectorMask { path, enabled: true, linked: true, density: 1.0, feather: 0.0 });
+                    g.vector_mask = Some(VectorMask { path, enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 });
                     if !strokes.is_empty() {
                         self.warn("strokes of shapes that clip other layers are clipped to the shape");
                     }
@@ -299,7 +299,7 @@ impl Builder {
                         (f64::from(r.x1), f64::from(r.y1)),
                         (f64::from(r.x0), f64::from(r.y1)),
                     ])]);
-                    g.vector_mask = Some(VectorMask { path: p, enabled: true, linked: true, density: 1.0, feather: 0.0 });
+                    g.vector_mask = Some(VectorMask { path: p, enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 });
                     self.warn("artboards inside groups import as masked groups");
                 }
                 g
@@ -322,12 +322,12 @@ impl Builder {
             },
         };
         if let Some(mask) = &n.mask {
-            l.vector_mask = Some(VectorMask { path: self.path(mask, to_doc, false), enabled: true, linked: true, density: 1.0, feather: 0.0 });
+            l.vector_mask = Some(VectorMask { path: self.path(mask, to_doc, false), enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 });
         }
         if let Some(mask) = &n.pixel_mask
             && let Some(surface) = self.mask(mask, to_doc)
         {
-            l.mask = Some(LayerMask { surface, enabled: true, linked: true, density: 1.0, feather: 0.0 });
+            l.mask = Some(LayerMask { surface, enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 });
         }
         Some(l)
     }

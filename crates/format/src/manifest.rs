@@ -172,6 +172,9 @@ pub struct MaskM {
     pub linked: bool,
     pub density: f32,
     pub feather: f32,
+    /// fork: Expand in px; older files have none (UPSTREAM.md › Mask Expand).
+    #[serde(default)]
+    pub expand: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

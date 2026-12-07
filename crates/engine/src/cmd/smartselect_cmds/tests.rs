@@ -359,6 +359,7 @@ fn refine_edge_outputs_and_undo() {
             surface: photocraft_raster::Surface::new(photocraft_color::PixelFormat::GRAY8),
             density: 0.75,
             feather: 3.5,
+            expand: 0.0,
             linked: false,
             enabled: true,
         });

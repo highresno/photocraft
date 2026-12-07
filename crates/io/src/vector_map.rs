@@ -158,6 +158,7 @@ pub fn vector_mask_from_block(data: &[u8], w: u32, h: u32) -> Option<VectorMask>
         linked: flags & VectorMaskBlock::FLAG_NOT_LINKED == 0,
         density: 1.0,
         feather: 0.0,
+        expand: 0.0,
     })
 }
 

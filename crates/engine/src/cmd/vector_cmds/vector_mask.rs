@@ -12,7 +12,7 @@ pub(super) fn vector_mask_info(s: &Session, id: LayerId) -> Result<Value> {
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     Ok(match (&l.vector_mask, &l.content) {
         (Some(v), _) => {
-            json!({ "layer": id.0, "path": path_json(&v.path), "enabled": v.enabled, "linked": v.linked, "density": v.density * 100.0, "feather": v.feather })
+            json!({ "layer": id.0, "path": path_json(&v.path), "enabled": v.enabled, "linked": v.linked, "density": v.density * 100.0, "feather": v.feather, "expand": v.expand })
         }
         // A shape layer's path is its vector mask.
         (None, LayerContent::Shape(sh)) => {
@@ -80,10 +80,12 @@ pub(super) fn vector_mask_edit(s: &mut Session, p: &Value) -> Result<Value> {
                 .ok_or_else(|| bad(CMD, "`density` must be a finite number within 0..100 (%)"))
         })
         .transpose()?;
+    // fork: Expand (UPSTREAM.md › Mask Expand).
+    let expand = crate::layer_mask_props_cmds::expand_param(p, CMD)?;
     // A shape layer's path is its vector mask (Photoshop's Properties › Masks): Density and
     // Feather soften its fill; the path itself is edited with the shape and path commands.
     if s.active().and_then(|d| d.doc.layer(id)).is_some_and(|l| matches!(l.content, LayerContent::Shape(_)) && l.vector_mask.is_none()) {
-        if let Some(k) = ["path", "enabled", "linked", "invert"].into_iter().find(|k| p.get(*k).is_some()) {
+        if let Some(k) = ["path", "enabled", "linked", "invert", "expand"].into_iter().find(|k| p.get(*k).is_some()) {
             return Err(bad(CMD, format!("`{k}`: a shape layer's vector mask is its path; only `density` and `feather` apply")));
         }
         if density.is_none() && feather.is_none() {
@@ -118,6 +120,9 @@ pub(super) fn vector_mask_edit(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(f) = feather {
             vm.feather = f;
         }
+        if let Some(e) = expand {
+            vm.expand = e;
+        }
         if let Some(b) = p.get("invert").and_then(Value::as_bool)
             && b
         {
@@ -148,8 +153,8 @@ pub(super) fn vector_mask_rasterize(s: &mut Session, p: &Value) -> Result<Value>
         let depth = doc.depth;
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
         let soft = l.vector_mask.as_ref().is_some_and(|v| v.enabled)
-            && (l.vector_mask.as_ref().is_some_and(|v| feather_sigma(v.feather) > 0.0)
-                || l.mask.as_ref().is_some_and(|m| m.enabled && (feather_sigma(m.feather) > 0.0 || m.density < 1.0)));
+            && (l.vector_mask.as_ref().is_some_and(|v| feather_sigma(v.feather) > 0.0 || v.expand != 0.0)
+                || l.mask.as_ref().is_some_and(|m| m.enabled && (feather_sigma(m.feather) > 0.0 || m.density < 1.0 || m.expand != 0.0)));
         let shown = if soft { combined_mask(l, area) } else { None };
         let vm = l.vector_mask.take().ok_or_else(|| EngineError::Other("layer has no vector mask".into()))?;
         let mut mask = l.mask.take().unwrap_or_else(|| {
@@ -164,7 +169,7 @@ pub(super) fn vector_mask_rasterize(s: &mut Session, p: &Value) -> Result<Value>
             let mut surface = photocraft_raster::Surface::with_default(mask.surface.format(), &[1.0 - mask.density * (1.0 - d)]);
             surface.write_region(area, &shown.read_region(area));
             surface.prune();
-            (mask.surface, mask.feather, mask.density) = (surface, 0.0, 1.0);
+            (mask.surface, mask.feather, mask.density, mask.expand) = (surface, 0.0, 1.0, 0.0);
             l.mask = Some(mask);
             return Ok(());
         }

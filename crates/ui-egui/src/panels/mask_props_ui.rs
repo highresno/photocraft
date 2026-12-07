@@ -31,7 +31,7 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
             return;
         }
         let (density, feather) = (mask.density, mask.feather);
-        sliders(app, ui, layer.id.0, document, "layer.layerMask.edit", "pixel-mask", density, feather);
+        sliders(app, ui, layer.id.0, document, "layer.layerMask.edit", "pixel-mask", density, feather, Some(mask.expand));
         refine_row(app, ui);
     });
 }
@@ -47,7 +47,7 @@ pub fn effect_mask_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer:
         }
         let (density, feather) = (mask.density, mask.feather);
         let extra = json!({"stage": stage, "action": "options"});
-        sliders_with(app, ui, layer.id.0, document, "layer.liveEffects.stageMask", "effect-mask", density, feather, &extra);
+        sliders_with(app, ui, layer.id.0, document, "layer.liveEffects.stageMask", "effect-mask", density, feather, Some(mask.expand), &extra);
     });
 }
 
@@ -60,7 +60,7 @@ pub fn vector_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Lay
             return;
         }
         let (density, feather) = (vm.density, vm.feather);
-        sliders(app, ui, layer.id.0, document, "layer.vectorMask.edit", "vector-mask", density, feather);
+        sliders(app, ui, layer.id.0, document, "layer.vectorMask.edit", "vector-mask", density, feather, Some(vm.expand));
         overlay_controls(app, ui); // fork: UPSTREAM.md › Vector mask overlay controls
     });
 }
@@ -112,15 +112,15 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Laye
             return;
         }
         let (density, feather) = (sh.density, sh.feather);
-        sliders(app, ui, layer.id.0, document, "layer.vectorMask.edit", "shape-mask", density, feather);
+        sliders(app, ui, layer.id.0, document, "layer.vectorMask.edit", "shape-mask", density, feather, None);
     });
 }
 
 /// Density (%) and Feather (px) sliders writing one undoable edit per drag: the value lives on the
 /// mask, not in its pixels. `command` is the mask's edit command and `prefix` keys its coalescing.
 #[allow(clippy::too_many_arguments)]
-fn sliders(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64, document: u64, command: &str, prefix: &str, density: f32, feather: f32) {
-    sliders_with(app, ui, layer, document, command, prefix, density, feather, &serde_json::Value::Null);
+fn sliders(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64, document: u64, command: &str, prefix: &str, density: f32, feather: f32, expand: Option<f32>) {
+    sliders_with(app, ui, layer, document, command, prefix, density, feather, expand, &serde_json::Value::Null);
 }
 
 /// [`sliders`] with `extra` params merged into each command (fork: effect masks).
@@ -134,6 +134,7 @@ fn sliders_with(
     prefix: &str,
     density: f32,
     feather: f32,
+    expand: Option<f32>,
     extra: &serde_json::Value,
 ) {
     // Like brush settings, track pointer presses even on frames without a value change.
@@ -150,11 +151,16 @@ fn sliders_with(
         g.0
     });
     // Feather's track is curved like Photoshop's, so a few px can be dragged to (#6545).
-    for (field, label, mut value, max, unit, curve) in
-        [("density", tl!("Density"), density * 100.0, 100.0, "%", None), ("feather", tl!("Feather"), feather, 1000.0, "px", Some(3.0))]
-    {
+    // fork: Expand grows (or, negative, shrinks) the mask's edge before the feather (UPSTREAM.md › Mask Expand).
+    let max_expand = photocraft_compose::masks::MAX_EXPAND;
+    let rows = [
+        Some(("density", tl!("Density"), density * 100.0, 0.0, 100.0, "%", None)),
+        Some(("feather", tl!("Feather"), feather, 0.0, 1000.0, "px", Some(3.0))),
+        expand.map(|e| ("expand", tl!("Expand"), e, -max_expand, max_expand, "px", None)),
+    ];
+    for (field, label, mut value, min, max, unit, curve) in rows.into_iter().flatten() {
         let gestures = widgets::RowGestures { curve, ..Default::default() };
-        let response = widgets::slider_row_with(ui, label, &mut value, 0.0..=max, unit, None, gestures);
+        let response = widgets::slider_row_with(ui, label, &mut value, min..=max, unit, None, gestures);
         response.widget_info(|| egui::WidgetInfo::slider(ui.is_enabled(), f64::from(value), label));
         if response.changed() {
             let mut params = json!({"document": document, "layer": layer,

@@ -40,7 +40,7 @@ impl<'a> UniformAreas<'a> {
                 return None;
             }
             if let Some(m) = &l.mask {
-                if m.feather != 0.0 {
+                if m.feather != 0.0 || m.expand != 0.0 {
                     return None;
                 }
                 surfaces.push(&m.surface);

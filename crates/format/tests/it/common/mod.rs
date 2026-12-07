@@ -193,6 +193,7 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
                 linked: false,
                 density: 0.75,
                 feather: 0.0,
+                expand: 0.0,
             }),
             warp: Some(photocraft_geom::warp::Warp::custom(photocraft_geom::warp::BezierMesh::identity([0.0, 0.0, 48.0, 24.0], 2, 1), [0.0, 0.0, 48.0, 24.0])),
             stack_mode: Some(photocraft_doc::StackMode::Median),

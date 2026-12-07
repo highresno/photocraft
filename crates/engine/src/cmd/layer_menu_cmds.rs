@@ -143,11 +143,11 @@ fn apply_mask(s: &mut Session, p: &Value) -> Result<Value> {
                 let r = surf.content_bounds();
                 let n = surf.channels() as u64;
                 crate::allocation::check_dense(r, n.saturating_mul(8).saturating_add(20), "applying the layer mask")?;
-                if layer.mask.as_ref().is_some_and(|m| m.enabled && photocraft_compose::masks::feather_sigma(m.feather) > 0.0) {
+                if layer.mask.as_ref().is_some_and(|m| m.enabled && (photocraft_compose::masks::feather_sigma(m.feather) > 0.0 || photocraft_compose::masks::expand_px(m.expand) != 0.0)) {
                     crate::allocation::check_dense(doc.bounds().union(&r), 8, "applying the feathered layer mask")?;
                 }
             }
-            if layer.mask.as_ref().is_some_and(|m| m.enabled && photocraft_compose::masks::feather_sigma(m.feather) > 0.0) {
+            if layer.mask.as_ref().is_some_and(|m| m.enabled && (photocraft_compose::masks::feather_sigma(m.feather) > 0.0 || photocraft_compose::masks::expand_px(m.expand) != 0.0)) {
                 // Do not bake an independent vector mask that remains attached after Apply.
                 let mut mask_only = layer.clone();
                 mask_only.vector_mask = None;

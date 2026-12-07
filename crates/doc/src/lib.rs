@@ -252,11 +252,13 @@ pub struct LayerMask {
     pub linked: bool,
     pub density: f32,
     pub feather: f32,
+    /// fork: Expand in px, like [`VectorMask::expand`] (UPSTREAM.md › Mask Expand).
+    pub expand: f32,
 }
 
 impl LayerMask {
     pub fn reveal_all() -> Self {
-        Self { surface: Surface::with_default(PixelFormat::GRAY8, &[1.0]), enabled: true, linked: true, density: 1.0, feather: 0.0 }
+        Self { surface: Surface::with_default(PixelFormat::GRAY8, &[1.0]), enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 }
     }
     pub fn hide_all() -> Self {
         Self { surface: Surface::with_default(PixelFormat::GRAY8, &[0.0]), ..Self::reveal_all() }
