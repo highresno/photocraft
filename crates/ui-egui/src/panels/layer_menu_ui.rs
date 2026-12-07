@@ -145,6 +145,17 @@ pub fn entries(l: &Layer, multi: bool, has_selection: bool) -> Vec<Entry> {
     v
 }
 
+/// fork: [`entries`] without the commands this build doesn't have, for the canvas layer menu
+/// (UPSTREAM.md › Canvas menus use the layer menu): one menu for a layer, wherever it opens.
+pub fn canvas_entries(l: &Layer, multi: bool, has_selection: bool) -> Vec<Entry> {
+    entries(l, multi, has_selection).into_iter().filter(|e| e.is_none_or(|(_, id)| exists(id))).collect()
+}
+
+/// Whether this build has command `id` (an engine command or a menu catalogue row).
+fn exists(id: &str) -> bool {
+    photocraft_engine::commands::find(id).is_some() || crate::menu_catalog::CATALOG.iter().any(|m| m.3 == id)
+}
+
 /// The layer style menu of an effect row ("Effects" or one effect) under a layer (#2846), in
 /// Photoshop's order. It acts on that layer, like Layer ▸ Layer Style.
 pub fn effects_entries() -> Vec<Entry> {
@@ -215,7 +226,7 @@ fn items(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, on_set: bool,
             }
             Some((label, id)) => {
                 // Skip commands this build doesn't have rather than showing dead items.
-                if photocraft_engine::commands::find(id).is_none() && !crate::menu_catalog::CATALOG.iter().any(|m| m.3 == id) {
+                if !exists(id) {
                     continue;
                 }
                 last_sep = false;

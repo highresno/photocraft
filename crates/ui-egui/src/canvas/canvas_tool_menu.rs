@@ -2,6 +2,8 @@
 //! Transform box, text being edited with a Type tool, committed type under a Type tool, the
 //! pasteboard (outside the image), a guide and a pending crop.
 
+use std::borrow::Cow;
+
 use egui::Context;
 use photocraft_doc::{ColorMode, LayerContent};
 use photocraft_engine::prefs::{self, CanvasColor};
@@ -74,10 +76,11 @@ pub struct CanvasToolMenu {
     /// the pointer, topmost first, as (layer id, name). They fill the "Layers" submenu at the top.
     #[serde(default)]
     pub layers: Vec<(u64, String)>,
-    /// fork: the active layer is a smart object when the menu opened, so the layer menu adds
-    /// Reset Transform under Free Transform (UPSTREAM.md › Reset Transform on the canvas menu).
-    #[serde(default)]
-    pub smart_layer: bool,
+    /// fork: the Layers panel's own menu for the active layer, then the canvas rows (Free
+    /// Transform, selection), when the menu is the layer menu (UPSTREAM.md › Canvas menus use the
+    /// layer menu). Built when it opens; empty without an active layer.
+    #[serde(skip)]
+    pub layer_menu: Vec<Row>,
 }
 
 /// A misspelled word in the type layer being edited (`edit.checkSpelling`'s `list` entry).
@@ -394,7 +397,7 @@ pub fn open_crop(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 
         color: None,
         inside_selection: false,
         layers: Vec::new(),
-        smart_layer: false,
+        layer_menu: Vec::new(),
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -529,31 +532,6 @@ pub const NO_SELECTION_MENU: &[Row] = &[
     Some(("Rasterize Layer Style", "layer.rasterize.layerStyle")),
     None,
     Some(("Free Transform", "edit.freeTransform")),
-    None,
-    Some(("Select All", "select.all")),
-    Some(("Reselect", "select.reselect")),
-    Some(("Color Range…", "select.colorRange")),
-    None,
-    Some(("Load Selection…", "select.loadSelection")),
-];
-
-/// fork: [`NO_SELECTION_MENU`] for a smart object: Reset Transform under Free Transform
-/// (UPSTREAM.md › Reset Transform on the canvas menu).
-pub const NO_SELECTION_MENU_SMART: &[Row] = &[
-    Some(("Blending Options…", "layer.layerStyle.blendingOptions")),
-    None,
-    Some(("Duplicate Layer…", "layer.duplicate")),
-    Some(("Delete Layer", "layer.delete")),
-    Some(("Group from Layers…", "layer.new.groupFromLayers")),
-    None,
-    Some(("Convert to Smart Object", "layer.smartObjects.convertToSmartObject")),
-    Some(("Convert to Layers", "layer.smartObjects.convertToLayers")),
-    None,
-    Some(("Rasterize Layer", "layer.rasterize.layer")),
-    Some(("Rasterize Layer Style", "layer.rasterize.layerStyle")),
-    None,
-    Some(("Free Transform", "edit.freeTransform")),
-    Some(("Reset Transform", "layer.smartObjects.resetTransform")),
     None,
     Some(("Select All", "select.all")),
     Some(("Reselect", "select.reselect")),
@@ -863,18 +841,42 @@ pub fn rows(menu: &CanvasToolMenu) -> &'static [Row] {
         COUNT_MENU
     } else if menu.tool == Tool::Move {
         // fork: always the layer menu, selection or not.
-        if menu.smart_layer { NO_SELECTION_MENU_SMART } else { NO_SELECTION_MENU }
+        NO_SELECTION_MENU
     } else if menu.tool == Tool::RedEye {
         if menu.has_selection { MEASURED_SELECTION_MENU } else { COUNT_MENU }
     } else if menu.tool == Tool::Eyedropper {
         EYEDROPPER_MENU
     } else if inside_selection(menu) {
         CAM_INSIDE_SELECTION_MENU
-    } else if !menu.has_selection && menu.smart_layer {
-        NO_SELECTION_MENU_SMART // fork
     } else {
         selection_rows(menu.has_selection)
     }
+}
+
+/// The rows the open menu shows: [`rows`], or (fork) the Layers panel's own menu where `rows` is
+/// the canvas layer menu ([`NO_SELECTION_MENU`]) and a layer is active (UPSTREAM.md › Canvas
+/// menus use the layer menu).
+pub fn shown_rows(menu: &CanvasToolMenu) -> Cow<'static, [Row]> {
+    if menu.layer_menu.is_empty() { Cow::Borrowed(rows(menu)) } else { Cow::Owned(menu.layer_menu.clone()) }
+}
+
+/// fork: the Layers panel's menu for the active layer (`layer_menu_ui::canvas_entries`), then the
+/// canvas's own rows. Empty without an active layer.
+fn layer_menu_rows(app: &PhotocraftApp) -> Vec<Row> {
+    let Some(st) = app.session.active() else { return Vec::new() };
+    let Some(l) = st.active_layer.and_then(|id| st.doc.layer(id)) else { return Vec::new() };
+    let multi = st.selected_layers().len() > 1;
+    let mut v = crate::layer_menu_ui::canvas_entries(l, multi, st.doc.selection.is_some());
+    v.extend([
+        None,
+        Some(("Free Transform", "edit.freeTransform")),
+        None,
+        Some(("Select All", "select.all")),
+        Some(("Reselect", "select.reselect")),
+        Some(("Color Range…", "select.colorRange")),
+        Some(("Load Selection…", "select.loadSelection")),
+    ]);
+    v
 }
 
 /// Is `command` one of the open menu's rows, and enabled?
@@ -882,7 +884,7 @@ pub fn available(app: &PhotocraftApp, menu: &CanvasToolMenu, command: &str) -> b
     if let Some(layer) = layer_pick(menu, command) {
         return menu.layers.iter().any(|(id, _)| *id == layer);
     }
-    (rows(menu).iter().flatten().any(|(_, id)| *id == command) || is_spelling(menu, command) || is_crop(menu, command)) && entry_enabled(app, menu, command)
+    (shown_rows(menu).iter().flatten().any(|(_, id)| *id == command) || is_spelling(menu, command) || is_crop(menu, command)) && entry_enabled(app, menu, command)
 }
 
 /// Is `command` the transform box's current mode (checked in the transform menu)?
@@ -1055,7 +1057,7 @@ pub fn open_transform(app: &mut PhotocraftApp, ctx: &Context, pos: [f32; 2]) -> 
         color: None,
         inside_selection: false,
         layers: Vec::new(),
-        smart_layer: false,
+        layer_menu: Vec::new(),
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1144,7 +1146,7 @@ pub fn open_pasteboard(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: 
         color: None,
         inside_selection: false,
         layers: Vec::new(),
-        smart_layer: false,
+        layer_menu: Vec::new(),
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1183,7 +1185,7 @@ pub fn open_guide(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, mods: egui
         color: None,
         inside_selection: false,
         layers: Vec::new(),
-        smart_layer: false,
+        layer_menu: Vec::new(),
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1418,11 +1420,6 @@ pub fn open_at(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 2]
     ctx.data_mut(|d| d.insert_temp::<Option<egui::Rect>>(layers_flyout_id(), None));
     let layers =
         if tool == Tool::Move && !text && !type_layer { doc.map(|d| crate::layer_pick_ui::layers_at(app, d[0], d[1])).unwrap_or_default() } else { Vec::new() };
-    // fork: UPSTREAM.md › Reset Transform on the canvas menu.
-    let smart_layer = app
-        .session
-        .active()
-        .is_some_and(|s| s.active_layer.and_then(|id| s.doc.layer(id)).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Smart(_))));
     let color = if tool == Tool::Eyedropper && !text && !type_layer { doc.and_then(|d| crate::canvas::composite_color(app, d[0], d[1])) } else { None };
     app.ui.canvas_tool_menu = Some(CanvasToolMenu {
         pos,
@@ -1445,8 +1442,13 @@ pub fn open_at(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 2]
         color,
         inside_selection,
         layers,
-        smart_layer,
+        layer_menu: Vec::new(),
     });
+    // fork: the layer menu is the Layers panel's (UPSTREAM.md › Canvas menus use the layer menu).
+    let layer_rows = layer_menu_rows(app);
+    if let Some(m) = app.ui.canvas_tool_menu.as_mut().filter(|m| std::ptr::eq(rows(m), NO_SELECTION_MENU)) {
+        m.layer_menu = layer_rows;
+    }
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
 }
@@ -1481,7 +1483,7 @@ pub fn open_view(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 
         color: None,
         inside_selection: false,
         layers: Vec::new(),
-        smart_layer: false,
+        layer_menu: Vec::new(),
     });
     crate::canvas_popup::mark_open(ctx, menu_id());
     true
@@ -1909,7 +1911,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &Context) {
                         selected = Some(command);
                     }
                 }
-                for row in rows(&menu) {
+                for row in shown_rows(&menu).iter() {
                     let Some((label, command)) = *row else {
                         ui.separator();
                         continue;

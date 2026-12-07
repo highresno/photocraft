@@ -63,6 +63,20 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Canvas menus use the layer menu (since 2026-12-07)
+- What: right-clicking the canvas with the Move tool, or with a selection tool when nothing is
+  selected, shows the Layers panel's own right-click menu for the active layer (same rows, order
+  and greying, Copy/Paste/Apply Effects, masks, merge…), then Free Transform, Select All, Reselect,
+  Color Range and Load Selection. The Move tool keeps its Layers submenu on top. Without an active
+  layer the old short menu (`NO_SELECTION_MENU`) shows.
+- Why: Magnus wants one menu per concept: a layer's menu is the same wherever it opens.
+- Files: `crates/ui-egui/src/canvas/canvas_tool_menu.rs` (`layer_menu` field, `shown_rows`,
+  `layer_menu_rows`; `NO_SELECTION_MENU_SMART` and `smart_layer` removed), `control/inspect.rs`
+  (lists `shown_rows`), `panels/layer_menu_ui.rs` (`canvas_entries`, `exists`),
+  `transform_type_tests.rs` (literal).
+- On sync: upstream's `rows` is unchanged except the Move branch; if upstream adds a canvas row
+  for layers, add it to the Layers panel menu instead.
+
 ### One label table, glossary and component map (since 2026-12-07)
 - What: every display name that differs from upstream lives in one table,
   `crates/ui-egui/src/hr_labels.rs` (whole-string renames like Shape → Vector, the Filter menu
@@ -2767,10 +2781,8 @@ the same commit. Format:
   centred where the object is; one undo step). Layer › Smart Objects and the Layers panel menu
   already had it upstream.
 - Why: Magnus wanted a quick way back to the smart object's original size and orientation.
-- Files: `NO_SELECTION_MENU_SMART` and the `smart_layer` field of `CanvasToolMenu` in
-  `crates/ui-egui/src/canvas/canvas_tool_menu.rs` (`fork:` lines); `smart_layer: false` in the
-  `CanvasToolMenu` literals of the `transform_*_tests.rs` files.
-- On sync: keep `NO_SELECTION_MENU_SMART` equal to `NO_SELECTION_MENU` plus the Reset Transform row.
+- Files: since 2026-12-07 the canvas menu is the Layers panel's own menu (see "Canvas menus use
+  the layer menu"), which already has Reset Transform for smart objects.
 
 ### Photo files by default (since 2026-12-06)
 - What: Save / Save As on a new document, or on a file whose format can't keep everything
