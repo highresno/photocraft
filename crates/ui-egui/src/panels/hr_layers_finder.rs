@@ -168,27 +168,27 @@ pub(crate) fn rows<'a>(app: &PhotocraftApp, doc: &'a Document, rows: Vec<(usize,
 
 /// The row's kind on its right, ending at `right`, in compact rows with room to spare. Returns
 /// where the name must now end.
-pub(crate) fn kind_label(painter: &egui::Painter, t: &Tokens, (doc, l): (&Document, &Layer), rect: Rect, name_left: f32, right: f32) -> f32 {
+pub(crate) fn kind_label(painter: &egui::Painter, t: &Tokens, (doc, l): (&Document, &Layer), slot: Rect) {
     if !compact(painter.ctx()) || l.artboard().is_some() {
-        return right;
+        return;
     }
     let (text, kind_color) = kind_label_text(l, t);
     let color = if l.visible { kind_color } else { kind_color.gamma_multiply(0.5) };
-    // Monospaced and right-aligned in a fixed column, so every code is as wide and the dots and
-    // locks beside them line up.
-    let galley = painter.layout_no_wrap(text, crate::theme::mono(11.0), kind_color);
-    let col = galley.size().x;
-    if right - col - 8.0 - name_left < 70.0 {
-        return right;
-    }
     // A shape inside a Vector layer gets a small dot in the vector colour instead of repeating
     // "VEC" on every row (centred in the column); the Vector layer's own row keeps the label.
     if kind_of(l) == "vector" && photocraft_engine::hr_vector_layer::object_of(doc, l.id).is_some() {
-        painter.circle_filled(pos2(right - 4.0 - col / 2.0, rect.center().y), 3.0, color);
-    } else {
-        painter.galley(pos2(right - col - 4.0, rect.center().y - galley.size().y / 2.0), galley, color);
+        painter.circle_filled(slot.center(), 3.0, color);
+        return;
     }
-    right - col - 10.0
+    // Monospaced and right-aligned in a fixed column, so every code is as wide and the columns
+    // beside it line up.
+    let galley = painter.layout_no_wrap(text, crate::theme::mono(11.0), kind_color);
+    painter.galley(pos2(slot.right() - galley.size().x, slot.center().y - galley.size().y / 2.0), galley, color);
+}
+
+/// Width of the kind column: three monospaced letters.
+pub(crate) fn kind_column_width(painter: &egui::Painter) -> f32 {
+    painter.layout_no_wrap("PIX".into(), crate::theme::mono(11.0), Color32::WHITE).size().x
 }
 
 /// The search text the rows highlight this frame (set by [`bar`]).

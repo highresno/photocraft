@@ -294,7 +294,7 @@ the same commit. Format:
   use one Finder layout at every thumbnail size (Small 34 pt, Medium 44, Large 58, None without
   thumbnails; Small is switched on once): no dividers, eye, a slot for the group triangle or the
   clip arrow, faint nesting lines, a square thumbnail with a checkerboard (empty layers too), the
-  name, the kind on the right as three letters in a monospaced font, right-aligned in a fixed column so the dots and locks line up, in its kind's colour (PIX blue, VEC orange, TXT
+  name, at the right, in fixed columns in one order from the right edge (2026-12-06): the lock, the kind as three monospaced letters in its kind's colour, the Effects rings (column kept empty without effects), then a blend-mode icon instead of the mode's name (moon darken, sun lighten, contrast, circle-minus compare, palette colour, sparkles dissolve; name on hover) (`panels/layer_row_ui.rs` `indicators` Finder branch, `Indicator::Kind`/`BlendIcon`). Kind colours: (PIX blue, VEC orange, TXT
   green, ADJ yellow (adjustments and effect layers), SMO violet, FIL teal, GRP/FRM/ART grey; a shape inside a Vector layer shows a small orange dot instead of VEC), the lock; the selected row is tinted, without an outline. No colour bar; a colour
   label tints the eye cell, and a labelled group tints its contents' eye cells too. Clipped layers stay in line: only the arrow
   shows the clip. A layer with effects (live effects or Smart Filters) has its triangle in the

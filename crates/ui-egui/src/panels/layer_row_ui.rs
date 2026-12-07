@@ -75,6 +75,10 @@ pub enum Indicator {
     Blend,
     /// fork: a vector shape or Vector layer that Export Vector will write as an image.
     VectorAsImage,
+    /// fork: the Finder's kind column (PIX, VEC…), painted by `hr_layers_finder::kind_label`.
+    Kind,
+    /// fork: the Finder's blend-mode icon (one per blend group; the mode's name on hover).
+    BlendIcon,
 }
 
 /// Where one row's name and indicators went this frame (screen points).
@@ -203,33 +207,58 @@ pub fn indicators(
     let blend_galley = show_blend.then(|| painter.layout_no_wrap(tl!(l.blend.label()).into(), blend_font, t.text_faint));
     let mut items = Vec::new();
     let unsupported = unsupported_key(l);
-    if unsupported.is_some() {
-        items.push((Indicator::Unsupported, ICON_W));
-    }
-    // fork: a vector that SVG/Illustrator export would write as an image says so (UPSTREAM.md ›
-    // Vector export).
+    // fork: vector that SVG/Illustrator export would write as an image (UPSTREAM.md › Vector export).
     let as_image = vector_as_image(l);
-    if as_image.is_some() {
-        items.push((Indicator::VectorAsImage, ICON_W));
-    }
-    // fork: the Effects rings sit at the row's far right, past the lock (Magnus 2026-12-06).
-    if has_smart {
+    // fork: Finder rows use one fixed order from the right, in fixed columns so they line up:
+    // lock, kind, Effects rings, blend-mode icon (UPSTREAM.md › Finder Layers panel).
+    let finder = crate::panels::hr_layers_finder::compact(ui.ctx());
+    if finder {
+        items.push((Indicator::Lock, LOCK_W));
+        items.push((Indicator::Kind, crate::panels::hr_layers_finder::kind_column_width(painter)));
         items.push((Indicator::SmartFilters, ICON_W));
-    }
-    // fork: every row has its lock, so a layer can be locked from the row (UPSTREAM.md › Lock icon).
-    items.push((Indicator::Lock, LOCK_W));
-    // fork: Finder rows put this triangle in the slot left of the thumbnail (UPSTREAM.md › Finder Layers panel).
-    if (has_fx || has_smart) && !crate::panels::hr_layers_finder::compact(ui.ctx()) {
-        items.push((Indicator::FxTriangle, TRIANGLE_W));
-    }
-    if let Some(g) = &fx_galley {
-        items.push((Indicator::Fx, g.size().x));
-    }
-    if l.link_group.is_some() {
-        items.push((Indicator::Link, ICON_W));
-    }
-    if let Some(g) = &blend_galley {
-        items.push((Indicator::Blend, g.size().x));
+        if let Some(g) = &fx_galley {
+            items.push((Indicator::Fx, g.size().x));
+        }
+        if show_blend {
+            items.push((Indicator::BlendIcon, ICON_W));
+        }
+        if l.link_group.is_some() {
+            items.push((Indicator::Link, ICON_W));
+        }
+        if unsupported.is_some() {
+            items.push((Indicator::Unsupported, ICON_W));
+        }
+        if as_image.is_some() {
+            items.push((Indicator::VectorAsImage, ICON_W));
+        }
+    } else {
+        if unsupported.is_some() {
+            items.push((Indicator::Unsupported, ICON_W));
+        }
+        // fork: a vector that SVG/Illustrator export would write as an image says so (UPSTREAM.md ›
+        // Vector export).
+        if as_image.is_some() {
+            items.push((Indicator::VectorAsImage, ICON_W));
+        }
+        // fork: the Effects rings sit at the row's far right, past the lock (Magnus 2026-12-06).
+        if has_smart {
+            items.push((Indicator::SmartFilters, ICON_W));
+        }
+        // fork: every row has its lock, so a layer can be locked from the row (UPSTREAM.md › Lock icon).
+        items.push((Indicator::Lock, LOCK_W));
+        // fork: Finder rows put this triangle in the slot left of the thumbnail (UPSTREAM.md › Finder Layers panel).
+        if (has_fx || has_smart) && !crate::panels::hr_layers_finder::compact(ui.ctx()) {
+            items.push((Indicator::FxTriangle, TRIANGLE_W));
+        }
+        if let Some(g) = &fx_galley {
+            items.push((Indicator::Fx, g.size().x));
+        }
+        if l.link_group.is_some() {
+            items.push((Indicator::Link, ICON_W));
+        }
+        if let Some(g) = &blend_galley {
+            items.push((Indicator::Blend, g.size().x));
+        }
     }
     let (rects, name_right) = layout(row, name_left, &items);
     let mut clicked = false;
@@ -262,6 +291,15 @@ pub fn indicators(
                     painter.galley(pos2(r.left(), cy - g.size().y / 2.0), g, t.text_faint);
                 }
             }
+            Indicator::Kind => {}
+            Indicator::BlendIcon => {
+                let resp = ui.interact(r, ui.scope_id().with(("row-blend-icon", l.id.0)), Sense::hover());
+                paint_blend_icon(ui, painter, r, l.blend, if resp.hovered() { t.text } else { t.text_dim });
+                let name = tl!(l.blend.label());
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("Blend mode: {name}")));
+                resp.on_hover_text(name);
+            }
+            Indicator::SmartFilters if finder && !has_smart => {}
             Indicator::SmartFilters => {
                 let enabled = matches!(&l.content, photocraft_doc::LayerContent::Smart(sm) if sm.filters_enabled);
                 crate::smart_ui::paint_badge(painter, r.center(), if enabled { t.icon } else { t.text_faint });
@@ -288,6 +326,28 @@ pub fn indicators(
         }
     }
     (name_right, rects, clicked)
+}
+
+/// fork: one small icon per blend-mode group (darken, lighten, contrast, compare, colour,
+/// dissolve), so a row shows that a mode is set without its long name.
+fn paint_blend_icon(ui: &egui::Ui, painter: &Painter, r: Rect, mode: BlendMode, color: egui::Color32) {
+    use BlendMode as B;
+    let name = match mode {
+        B::Darken | B::Multiply | B::ColorBurn | B::LinearBurn | B::DarkerColor | B::PaintNetColorBurn => "moon",
+        B::Lighten | B::Screen | B::ColorDodge | B::LinearDodge | B::LighterColor | B::PaintNetColorDodge | B::Glow | B::Reflect => "sun",
+        B::Overlay | B::SoftLight | B::HardLight | B::VividLight | B::LinearLight | B::PinLight | B::HardMix => "contrast",
+        B::Hue | B::Saturation | B::Color | B::Luminosity => "palette",
+        B::Dissolve => "sparkles",
+        B::Difference | B::Exclusion | B::Subtract | B::Divide | B::Negation | B::Xor | B::Normal | B::PassThrough => {
+            // Compare: a circle with a minus.
+            let c = r.center();
+            let s = Stroke::new(1.3, color);
+            painter.circle_stroke(c, 5.5, s);
+            painter.line_segment([pos2(c.x - 2.8, c.y), pos2(c.x + 2.8, c.y)], s);
+            return;
+        }
+    };
+    icons::paint(ui, Rect::from_center_size(r.center(), vec2(ICON_W, ICON_W)), name, 12.0, color);
 }
 
 /// A small disclosure triangle: pointing down when open, right when closed.

@@ -313,7 +313,9 @@ pub(super) fn layer_row(
         lock_resp.context_menu(|ui| lock_menu(ui, l, actions));
     }
     // fork: the row's kind on its right (UPSTREAM.md › Finder Layers panel).
-    let name_right = super::hr_layers_finder::kind_label(&painter, &t, (doc, l), rect, x, name_right);
+    if let Some(&(_, slot)) = indicators.iter().find(|(k, _)| *k == crate::layer_row_ui::Indicator::Kind) {
+        super::hr_layers_finder::kind_label(&painter, &t, (doc, l), slot);
+    }
     let name_rect = paint_row_name(&painter, &t, &rc, x, name_right);
     crate::layer_row_ui::record(
         ctx,
