@@ -11,9 +11,8 @@ use serde_json::{Value, json};
 
 type Harness = egui_kittest::Harness<'static, PhotocraftApp>;
 
-/// The ring geometry `eyedropper_ring` draws: outer radius and band width, in points.
+/// Where the old ring's outer edge was, in points: nothing may be drawn there now.
 const R_OUT: i32 = 105;
-const BAND: i32 = 17;
 /// The flat mid-grey the document is filled with: exactly the ring's own grey, the worst case.
 const BG: u8 = 0x7f;
 
@@ -94,17 +93,11 @@ fn off_bg(p: [u8; 4]) -> i32 {
     [p[0], p[1], p[2]].iter().map(|v| (*v as i32 - BG as i32).abs()).max().unwrap_or(0)
 }
 
-/// Walking out from the centre along `-y`, the first pixel above the ring's outer edge that
-/// differs from the background: the ring's outer hairline. `None` when nothing does within the
-/// band's neighbourhood, i.e. the ring is invisible over the flat grey.
-fn outer_edge_reads(img: &Shot, c: Pos2) -> bool {
-    let (cx, cy) = (c.x as i32, c.y as i32);
-    // The hairlines sit at r_out + 0.5 and + 1.5 px; scan a little either side of them.
-    (R_OUT - 2..R_OUT + 4).any(|d| off_bg(img.at(cx, cy - d)) >= 30)
-}
-
+/// fork: the square colour box below right of the pointer replaces the big ring
+/// (UPSTREAM.md › Square colour box for pickers). Its frame must read over a flat area of any
+/// colour, and nothing is drawn where the old ring was.
 #[test]
-fn ring_reads_over_a_flat_area_of_its_own_colour() {
+fn color_box_reads_over_a_flat_area_and_the_ring_is_gone() {
     let _gpu = photocraft_testkit::gpu_lock();
     let Some(mut h) = harness() else { return };
     h.run_steps(4);
@@ -113,15 +106,11 @@ fn ring_reads_over_a_flat_area_of_its_own_colour() {
     button_at(&mut h, c, true);
     h.run_steps(2);
     let img = shot(&mut h);
-    // The old 22 pt ring left nothing at this radius; the hairlines must not.
-    assert!(outer_edge_reads(&img, c), "the ring's outer edge is invisible over a flat mid-grey");
-    // And the inner edge, where the transparent centre meets the coloured band.
-    let r_in = R_OUT - 2 * BAND;
     let (cx, cy) = (c.x as i32, c.y as i32);
-    assert!((r_in - 3..r_in + 2).any(|d| off_bg(img.at(cx, cy - d)) >= 30), "the ring's inner edge is invisible over a flat mid-grey");
-    // The pipette stays visible at the centre, marking the sampled pixel.
-    let pipette = (-12..12).any(|dy| (-12..12).any(|dx| off_bg(img.at(cx + dx, cy + dy)) >= 30));
-    assert!(pipette, "no pipette drawn at the ring's centre");
+    // The box's top edge, a little right of its left corner.
+    assert!((10..20).any(|d| off_bg(img.at(cx + 30, cy + d)) >= 30), "the colour box's frame is invisible over a flat mid-grey");
+    // Nothing of the old ring above the pointer.
+    assert!((R_OUT - 2..R_OUT + 4).all(|d| off_bg(img.at(cx, cy - d)) < 30), "the old sampling ring is still drawn");
     button_at(&mut h, c, false);
 }
 
@@ -140,6 +129,6 @@ fn show_sampling_ring_off_draws_nothing() {
     // Nothing of the ring: the whole ring neighbourhood is the flat document grey, apart from the
     // pipette cursor the tool draws at the pointer anyway.
     let quiet = (R_OUT - 2..R_OUT + 4).all(|d| off_bg(img.at(cx, cy - d)) < 30) && (R_OUT - 2..R_OUT + 4).all(|d| off_bg(img.at(cx, cy + d)) < 30);
-    assert!(quiet, "the ring is drawn although Show Sampling Ring is off");
+    assert!(quiet, "the ring is drawn although Show Color Box is off");
     button_at(&mut h, c, false);
 }

@@ -2741,6 +2741,17 @@ the same commit. Format:
   marked `// fork:`.
 - On sync: keep the branches if upstream changes the row double-click handling.
 
+### Square colour box for pickers (since 2026-12-07)
+- What: Photoshop's big sampling ring is gone. While the Eyedropper, or Alt with a painting tool,
+  samples, a small square below right of the pointer shows the picked colour (current colour as
+  a strip along its bottom). Alt-hover with a painting tool shows the square as well. The
+  options bar checkbox is "Show Color Box".
+- Why: Magnus found the ring old-fashioned and wanted a square box with the colour.
+- Files: `canvas/cursors.rs` (`eyedropper_ring`, `hr_color_box`, `alt_pick_cursor`),
+  `tools/eyedropper_ui.rs`, `state/tool_options.rs`, `control/dispatch.rs` (label/comments),
+  `tests/it/eyedropper_ring.rs`.
+- On sync: if upstream changes the ring, keep our box; the `eyedropperRing` setting name is unchanged.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)

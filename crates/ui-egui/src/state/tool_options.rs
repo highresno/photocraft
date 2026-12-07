@@ -337,7 +337,7 @@ pub struct ToolOptions {
     /// currentAndBelowNoAdjustments (`document.sampleColor`'s `sampleLayer`).
     #[serde(default = "default_eyedropper_sample")]
     pub eyedropper_sample: String,
-    /// Eyedropper › Show Sampling Ring.
+    /// Eyedropper › Show Color Box.
     #[serde(default = "yes")]
     pub eyedropper_ring: bool,
     /// fork: Swatch Picker › the Swatches folder its last swatch went to, chosen again next time

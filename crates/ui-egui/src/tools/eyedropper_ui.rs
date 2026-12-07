@@ -1,5 +1,5 @@
 //! The Eyedropper tool's options bar (#1649): Sample Size (Point Sample or an N by N Average),
-//! Sample (which layers) and Show Sampling Ring, as in Photoshop. The values live in
+//! Sample (which layers) and Show Color Box, as in Photoshop. The values live in
 //! `state::ToolOptions` (`eyedropper_size`, `eyedropper_sample`, `eyedropper_ring`), so the
 //! control channel can read and set them; sampling itself is `document.sampleColor`
 //! (`canvas::eyedropper_color`). The Sample Size is shared with the painting tools' ⌥-click
@@ -45,7 +45,7 @@ pub fn options(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     widgets::dropdown(ui, "eyedropper-size", tl!("Size"), &mut o.eyedropper_size, &size_options(), 130.0);
     opt(ui, tl!("Sample:"));
     widgets::dropdown(ui, "eyedropper-sample", tl!("Source"), &mut o.eyedropper_sample, &layer_options(), 190.0);
-    widgets::checkbox(ui, &mut o.eyedropper_ring, tl!("Show Sampling Ring"));
+    widgets::checkbox(ui, &mut o.eyedropper_ring, tl!("Show Color Box"));
 }
 
 #[cfg(test)]
@@ -216,7 +216,7 @@ mod tests {
         );
         PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::Studio);
         h.run_steps(4);
-        for label in ["Sample Size:", "Sample:", "Show Sampling Ring"] {
+        for label in ["Sample Size:", "Sample:", "Show Color Box"] {
             assert!(h.get_by_label(label).rect().is_positive(), "missing Eyedropper option {label}");
         }
         let combo = |h: &Harness<'static, PhotocraftApp>, i: usize| h.get_all_by_role(egui::accesskit::Role::ComboBox).nth(i).unwrap().click();
@@ -230,7 +230,7 @@ mod tests {
         h.get_by_label("Current Layer").click();
         h.run_steps(3);
         assert_eq!(h.state().ui.tool_options.eyedropper_sample, "current");
-        h.get_by_label("Show Sampling Ring").click();
+        h.get_by_label("Show Color Box").click();
         h.run_steps(3);
         assert!(!h.state().ui.tool_options.eyedropper_ring);
         // A click at (1, 3) now averages the 5×5 around it: rows 1..6 × cols 0..4 hold 6 black.

@@ -72,45 +72,37 @@ pub(crate) fn eyedropper_ring_colors(app: &mut PhotocraftApp, x: f64, y: f64) ->
 /// samples nothing. `None` when not held, there is nothing to sample, or the Precise-cursor
 /// preference wants the plain crosshair.
 pub(super) fn eyedropper_ring(app: &mut PhotocraftApp, painter: &egui::Painter, xf: &ViewXform, p: Pos2, held: bool) -> Option<egui::CursorIcon> {
-    // The options bar's Show Sampling Ring turns it off (#1649).
+    // The options bar's Show Color Box turns it off (#1649).
     if !held || !app.ui.tool_options.eyedropper_ring || app.session.prefs().cursors.other == photocraft_engine::prefs::OtherCursor::Precise {
         return None;
     }
     let [x, y] = xf.to_doc(p);
     let (new, current) = eyedropper_ring_colors(app, x, y)?;
-    // Photoshop's proportions (#6973): a ring about 210 pt across whose opaque grey outer
-    // band and coloured inner band are each about 17 pt wide, over a transparent centre.
-    // In points, so the ring scales with Interface › UI Scale like the rest of the cursor.
-    let (r_out, band) = (105.0_f32, 17.0_f32);
-    let r_in = r_out - 2.0 * band;
-    // Screen y grows down, so PI..TAU is the upper half (the sampled colour) and 0..PI the
-    // lower (the current one); the halves meet at 3 and 9 o'clock, as in Photoshop.
-    use std::f32::consts::{PI, TAU};
-    let upper: Vec<Pos2> = (0..=48)
-        .map(|i| {
-            let a = PI + (TAU - PI) * i as f32 / 48.0;
-            p + vec2(a.cos(), a.sin()) * (r_in + band / 2.0)
-        })
-        .collect();
-    // `circle_stroke` paints its stroke outside the radius, `Shape::line` centres it.
-    painter.circle_stroke(p, r_in, Stroke::new(band, current));
-    painter.add(egui::Shape::line(upper, Stroke::new(band, new)));
-    painter.circle_stroke(p, r_in + band, Stroke::new(band, RING_GREY));
-    // Thin dark and light hairlines on the ring's two edges, one physical pixel wide, so it
-    // reads on any colour including a flat mid-grey that matches the band itself (#6973).
-    let px = 1.0 / painter.ctx().pixels_per_point().max(1.0);
-    let (dark, light) = (Stroke::new(px, Color32::from_black_alpha(160)), Stroke::new(px, Color32::from_white_alpha(160)));
-    painter.circle_stroke(p, r_out, dark);
-    painter.circle_stroke(p, r_out + px, light);
-    painter.circle_stroke(p, r_in - px, dark);
-    painter.circle_stroke(p, r_in - 2.0 * px, light);
-    // Photoshop keeps the pipette visible at the centre, its tip on the sampled pixel; a
-    // ring this size says nothing about where it samples without it.
+    hr_color_box(painter, p, new, Some(current));
     Some(pipette_cursor(painter.ctx(), p))
 }
 
-/// The Eyedropper ring's opaque neutral grey, as Photoshop measures it (#6973).
-const RING_GREY: Color32 = Color32::from_gray(127);
+/// fork: the pickers' colour box in place of Photoshop's big ring (UPSTREAM.md › Square colour
+/// box for pickers): a small square below right of the pointer filled with the colour a click
+/// picks, with the current colour as a strip along its bottom while sampling. Framed dark and
+/// light so it reads on any image. In points, so it follows UI Scale.
+pub(crate) fn hr_color_box(painter: &egui::Painter, p: Pos2, new: Color32, current: Option<Color32>) {
+    const SIDE: f32 = 36.0;
+    const GAP: f32 = 14.0;
+    let ppp = painter.ctx().pixels_per_point().max(1.0);
+    let snap = |v: f32| (v * ppp).round() / ppp;
+    let min = egui::pos2(snap(p.x + GAP), snap(p.y + GAP));
+    let r = egui::Rect::from_min_size(min, vec2(SIDE, SIDE));
+    painter.rect_filled(r, 0.0, new.to_opaque());
+    if let Some(cur) = current {
+        let strip = egui::Rect::from_min_max(egui::pos2(r.left(), snap(r.bottom() - SIDE * 0.28)), r.right_bottom());
+        painter.rect_filled(strip, 0.0, cur.to_opaque());
+    }
+    let px = 1.0 / ppp;
+    painter.rect_stroke(r, 0.0, Stroke::new(px, Color32::from_white_alpha(230)), egui::StrokeKind::Inside);
+    painter.rect_stroke(r, 0.0, Stroke::new(px, Color32::from_black_alpha(170)), egui::StrokeKind::Outside);
+}
+
 
 /// Tools on which holding ⌥ (Alt) switches to the Eyedropper: a click or drag sets the
 /// foreground colour, as with the Eyedropper itself (#417, the Background Eraser #11906, the Color
@@ -207,6 +199,13 @@ pub(super) fn alt_pick_cursor(app: &mut PhotocraftApp, painter: &egui::Painter, 
     } else if precise {
         egui::CursorIcon::Crosshair
     } else {
+        // fork: hovering with ⌥ shows the colour a click would pick (UPSTREAM.md › Square colour box for pickers).
+        let [x, y] = xf.to_doc(p);
+        if app.ui.tool_options.eyedropper_ring
+            && let Some(c) = hr_pick_preview(app, tool, x, y)
+        {
+            hr_color_box(painter, p, c, None);
+        }
         pipette_cursor(painter.ctx(), p)
     }
 }
