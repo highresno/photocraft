@@ -25,6 +25,7 @@ pub fn display_rows(doc: &Document, show_all: bool) -> Vec<(usize, &Layer)> {
             out.push((depth, l));
             if let LayerContent::Group(g) = &l.content
                 && l.frame.is_none()
+                && !photocraft_doc::hr_anim::is_frames(l) // fork: a layer drawn per frame is one row (UPSTREAM.md › Animation mode)
                 && (g.expanded || show_all)
             {
                 rec(&g.children, depth + 1, show_all, out);
@@ -55,7 +56,7 @@ pub fn triangle_rect(row: Rect, x: f32) -> Rect {
 /// Paint and handle a group row's disclosure triangle at `*x` (advancing it). Returns true when
 /// it was clicked this frame, so the row doesn't also treat the click as a selection.
 pub fn disclosure(ui: &mut egui::Ui, row: Rect, x: &mut f32, l: &Layer, actions: &mut Vec<(String, Value)>) -> bool {
-    if l.frame.is_some() {
+    if l.frame.is_some() || photocraft_doc::hr_anim::is_frames(l) {
         return false;
     }
     let LayerContent::Group(g) = &l.content else { return false };

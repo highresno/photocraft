@@ -99,13 +99,19 @@ the same commit. Format:
   toolbar is replaced by the easing panel (like Motion 4): Move/Brush/Eraser/Hand on top, a curve
   with two handles for the selected keys (key's out, next key's in), Out/In influence sliders,
   the user's own named presets (none built in; rename, update, delete; kept in tool options
-  `hr_anim_presets`), Apply and Save preset. Frame layers (+ in the timeline's Layers header) hold
-  frame-by-frame drawings: a group marked `hrphoto:layerType="frames"`, each child a drawing with
-  `hrphoto:cell="start,len"` in its XMP, shown only on its frames. Painting a Frame layer paints the
+  `hr_anim_presets`), Apply and Save preset. Draw per Frame (Magnus 2026-12-07: no separate layer
+  type): a film-strip switch on every pixel layer's timeline row and "Draw per Frame" / "Stop
+  Drawing per Frame" in the layer right-click menu (`anim.drawPerFrame`). On: the layer becomes a
+  group marked `hrphoto:layerType="frames"` holding its pixels as the first drawing (a picture's
+  group also carries `hrphoto:newDrawing="copy"`: new drawings start as a copy of the one before);
+  each child is a drawing with `hrphoto:cell="start,len"` in its XMP, shown only on its frames.
+  The Layers panel shows such a group as one row (no disclosure, thumbnail of the drawing at the
+  playhead, "Per frame · n drawings"; `layer_tree_ui.rs`, `layer_row.rs` `// fork:` lines). Off:
+  the drawing at the playhead becomes the layer again. Painting such a layer paints the
   drawing at the playhead; with Auto Key on a frame without its own drawing gets a new one (Blender
   Grease Pencil style). In the timeline drawings are green blocks: click/Shift-click/box select,
   drag to move, Alt-drag copies, drag the right edge to change length, Delete, right-click Copy to
-  Playhead. New drawing button in the header. Video files (MOV incl. ProRes 4444 with alpha, MP4,
+  Playhead. New drawing button in the header. `anim.newFrameLayer` stays for automation. Video files (MOV incl. ProRes 4444 with alpha, MP4,
   WebM, MKV, AVI, MXF…) open as video layers to draw on: File › Open / drop adds one to the open
   document (or a new document the video's size), Layer › Video Layers › New Video Layer from File
   takes them too, and Animation mode opens. ffmpeg (separate program, not linked) reads the file
@@ -119,7 +125,7 @@ the same commit. Format:
   footage, and storing an unchanged footage frame keeps it empty. The file must stay where it was.
   Export video… in the timeline header: ProRes 422 HQ / ProRes 4444 (alpha) MOV, MP4 H.264, WebM
   VP9, GIF, PNG sequence; Start to End or whole timeline; 50/100/200 %. Engine `anim.exportVideo`
-  (`cmd/hr_export_cmds.rs`) composites each frame (keys, Frame layers, video) and pipes raw RGBA
+  (`cmd/hr_export_cmds.rs`) composites each frame (keys, per-frame drawings, video) and pipes raw RGBA
   into ffmpeg. Upstream's Render Video does not apply our keyframes. The timeline exports in the
   background (`hr_export_cmds::snapshot` + `render` on a thread, `ExportJob` in `panels/hr_anim.rs`):
   a progress bar with Cancel replaces the button, the status bar reports the result.
@@ -129,7 +135,7 @@ the same commit. Format:
   and later draw frame by frame in one timeline, export MOV ProRes. Next phases: easing panel in
   place of the toolbar, position/scale/rotation, Frame layers, video in/out.
 - Files: new `crates/doc/src/hr_anim.rs`, `crates/engine/src/cmd/hr_anim_cmds.rs` (`anim.*`
-  commands, `after_edit`), `cmd/hr_frames_cmds.rs` (Frame layers: `anim.newFrameLayer`,
+  commands, `after_edit`), `cmd/hr_frames_cmds.rs` (Draw per Frame: `anim.drawPerFrame`, `anim.newFrameLayer`,
   `anim.drawing`, `anim.setCells`, `anim.copyCells`, `anim.deleteCells`), the press hook in
   `ui-egui/src/canvas/tool_input.rs`, video: `file_open.rs` (`open_path_placed`),
   `menus/view_cmds/dialogs.rs` (path-only picker), `engine/src/lib.rs`, `crates/ui-egui/src/panels/hr_anim.rs`. `// fork:` lines in

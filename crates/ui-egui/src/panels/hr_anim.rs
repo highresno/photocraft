@@ -163,7 +163,7 @@ pub struct AnimUi {
     /// Layers whose property rows are folded away.
     closed: BTreeSet<u64>,
     pub(crate) sel: Vec<KeyRef>,
-    /// Selected drawings of Frame layers (layer ids).
+    /// Selected drawings of Drawing layers (layer ids).
     pub(crate) sel_cells: Vec<u64>,
     /// The easing panel's curve, and the selection it was read from.
     pub(crate) curve: [f32; 4],
@@ -723,7 +723,7 @@ pub(crate) fn open_video(app: &mut PhotocraftApp, path: &str) -> Result<(), Stri
     Ok(())
 }
 
-/// A press with a painting tool on a Frame layer (or one of its drawings) paints the drawing at
+/// A press with a painting tool on a Drawing layer (or one of its drawings) paints the drawing at
 /// the playhead: with Auto Key on in Animation mode a frame without its own drawing gets a new
 /// one; otherwise the drawing you see. Called before the press is checked and painted.
 pub(crate) fn frame_press(app: &mut PhotocraftApp, tool: crate::state::Tool) {
@@ -755,8 +755,10 @@ struct Row {
     depth: usize,
     locked: bool,
     tracks: Vec<TrackSnap>,
-    /// A Frame layer's drawings: (layer, start, length).
+    /// A layer drawn per frame: its drawings (layer, start, length).
     cells: Option<Vec<(u64, u32, u32)>>,
+    /// A plain pixel layer, which can be switched to Draw per Frame.
+    pixel: bool,
 }
 
 struct Snap {
@@ -792,8 +794,9 @@ fn collect(doc: &Document, layers: &[Layer], depth: usize, out: &mut Vec<Row>) {
         let frames = photocraft_doc::hr_anim::is_frames(l);
         let cells = frames
             .then(|| l.children().unwrap_or(&[]).iter().filter_map(|d| photocraft_doc::hr_anim::cell(d).map(|(s, n)| (d.id.0, s, n))).collect::<Vec<_>>());
-        out.push(Row { id: l.id, name: l.name.clone(), depth, locked: doc.effective_locks(l.id).all, tracks, cells });
-        // A Frame layer's drawings are its cells, not rows of their own.
+        let pixel = matches!(l.content, photocraft_doc::LayerContent::Raster(_)) && l.video.is_none() && !l.is_group();
+        out.push(Row { id: l.id, name: l.name.clone(), depth, locked: doc.effective_locks(l.id).all, tracks, cells, pixel });
+        // A Drawing layer's drawings are its cells, not rows of their own.
         if let Some(ch) = l.children()
             && !frames
             && depth < 64
@@ -1002,7 +1005,7 @@ fn header(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, rect: Rect, acts: &
     }
     vsep(ui);
     auto_key_button(app, ui);
-    // New drawing at the playhead, on the Frame layer the active layer is or is a drawing of.
+    // New drawing at the playhead, on the Drawing layer the active layer is or is a drawing of.
     let in_frames = app.session.active().and_then(|st| st.active_layer.map(|id| (st, id))).is_some_and(|(st, id)| {
         let doc = &st.doc;
         doc.layer(id).is_some_and(|l| photocraft_doc::hr_anim::is_frames(l) || photocraft_doc::hr_anim::cell(l).is_some())
@@ -1010,7 +1013,7 @@ fn header(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, rect: Rect, acts: &
     if in_frames
         && ui
             .add(egui::Button::new(egui::RichText::new(tl!("New drawing")).color(t.text_dim)).frame(false).min_size(vec2(0.0, 26.0)))
-            .on_hover_text(tl!("New drawing at the playhead on the selected Frame layer"))
+            .on_hover_text(tl!("New drawing at the playhead on the selected Drawing layer"))
             .clicked()
     {
         acts.push(("anim.drawing".into(), json!({"auto": true})));
@@ -1176,7 +1179,24 @@ fn tick_step(zoom: f32) -> usize {
 }
 
 /// One drawn key, for hit tests and the marquee.
-/// One drawn cell of a Frame layer.
+/// A small film strip: a frame with sprocket holes; filled when Draw per Frame is on.
+fn paint_strip(p: &egui::Painter, c: Pos2, on: bool, ink: Color32) {
+    let r = Rect::from_center_size(c, vec2(14.0, 11.0));
+    if on {
+        p.rect_filled(r, 2.0, ink);
+    } else {
+        p.rect_stroke(r, 2.0, Stroke::new(1.25, ink), egui::StrokeKind::Inside);
+    }
+    let hole = if on { Color32::from_black_alpha(160) } else { ink };
+    for i in 0..3 {
+        let x = r.left() + 3.5 + i as f32 * 3.5;
+        for y in [r.top() + 2.0, r.bottom() - 2.0] {
+            p.rect_filled(Rect::from_center_size(pos2(x, y), vec2(1.6, 1.4)), 0.0, hole);
+        }
+    }
+}
+
+/// One drawn cell of a Drawing layer.
 struct DrawnCell {
     id: u64,
     rect: Rect,
@@ -1317,7 +1337,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
         let dim = |c: Color32| if row.locked { c.gamma_multiply(0.45) } else { c };
         match j {
             None if row.cells.is_some() => {
-                // A Frame layer: its drawings as blocks, each from its first frame for its length.
+                // A Drawing layer: its drawings as blocks, each from its first frame for its length.
                 for &(id, start, len) in row.cells.as_deref().unwrap_or(&[]) {
                     let sel_c = a.sel_cells.contains(&id);
                     let (mut st, mut ln) = (start as i64, len as i64);
@@ -1434,7 +1454,8 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                 } else {
                     t.text
                 };
-                let name_right = if row.locked { lc.right() - 28.0 } else { lc.right() - 6.0 };
+                let strip = row.pixel || row.cells.is_some();
+                let name_right = lc.right() - 6.0 - if strip { 26.0 } else { 0.0 } - if row.locked { 24.0 } else { 0.0 };
                 let g = names.layout(row.name.clone(), theme::medium(12.0), ink, f32::INFINITY);
                 let gy = lc.center().y - g.size().y / 2.0;
                 names.with_clip_rect(Rect::from_min_max(lc.min, pos2(name_right, lc.bottom())).intersect(rows_rect)).galley(
@@ -1442,8 +1463,41 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                     g,
                     ink,
                 );
+                // Draw per Frame: the film strip switches the layer between one picture and a
+                // drawing per frame.
+                if strip {
+                    let on = row.cells.is_some();
+                    let sr = Rect::from_center_size(pos2(lc.right() - 16.0, lc.center().y), vec2(22.0, 20.0));
+                    let sresp = ui.interact(sr.intersect(rows_rect), egui::Id::unique(("hr-anim-per-frame", row.id.0)), Sense::click());
+                    let tip = if on {
+                        tl!("Draw per Frame is on: click for one picture on every frame")
+                    } else {
+                        tl!("Draw per Frame: a drawing per frame on this layer")
+                    };
+                    let sresp = sresp.on_hover_text(tip);
+                    sresp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, tl!("Draw per Frame")));
+                    if sresp.hovered() {
+                        names.rect_filled(sr, t.radius_sm, t.hover);
+                    }
+                    paint_strip(
+                        &names,
+                        sr.center(),
+                        on,
+                        if on {
+                            t.accent
+                        } else if sresp.hovered() {
+                            t.text
+                        } else {
+                            t.text_faint
+                        },
+                    );
+                    if sresp.clicked() && !row.locked {
+                        acts.push(("anim.drawPerFrame".into(), json!({"layer": row.id.0, "on": !on})));
+                    }
+                }
                 if row.locked {
-                    let lr = Rect::from_center_size(pos2(lc.right() - 16.0, lc.center().y), vec2(20.0, 20.0));
+                    let lx = if strip { lc.right() - 42.0 } else { lc.right() - 16.0 };
+                    let lr = Rect::from_center_size(pos2(lx, lc.center().y), vec2(20.0, 20.0));
                     let lresp = ui.interact(lr.intersect(rows_rect), egui::Id::unique(("hr-anim-unlock", row.id.0)), Sense::click());
                     let lresp = lresp.on_hover_text(tl!("Locked in Layers: click to unlock"));
                     if lresp.hovered() {
@@ -1586,17 +1640,6 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
     }
     painter.hline(ruler.x_range(), ruler.bottom() - 0.5, Stroke::new(1.0, t.separator));
     painter.text(pos2(area.left() + 10.0, ruler.center().y), Align2::LEFT_CENTER, tl!("Layers"), theme::medium(11.0), t.text_faint);
-    let plus = Rect::from_center_size(pos2(track_left - 16.0, ruler.center().y), vec2(20.0, 20.0));
-    let plus_r = ui.interact(plus, egui::Id::unique("hr-anim-new-frames"), Sense::click()).on_hover_text(tl!("New Frame layer, for drawing frame by frame"));
-    if plus_r.hovered() {
-        painter.rect_filled(plus, t.radius_sm, t.hover);
-    }
-    let ink = if plus_r.hovered() { t.text } else { t.icon };
-    painter.line_segment([plus.center() - vec2(5.0, 0.0), plus.center() + vec2(5.0, 0.0)], Stroke::new(1.5, ink));
-    painter.line_segment([plus.center() - vec2(0.0, 5.0), plus.center() + vec2(0.0, 5.0)], Stroke::new(1.5, ink));
-    if plus_r.clicked() {
-        acts.push(("anim.newFrameLayer".into(), json!({})));
-    }
 
     // Ruler: drag scrubs; the range edges move Start and End; right-click sets them.
     if ruler_resp.drag_started() || ruler_resp.clicked() {

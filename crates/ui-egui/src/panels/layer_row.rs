@@ -709,6 +709,10 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
                 format!("{} · {} ×{}", tl!("Smart Object"), tl!("linked"), super::hr_artboards::linked_count(rc.doc, sm))
             }
             LayerContent::Group(_) if l.frame.is_some() => tl!("Frame").to_string(),
+            // fork: a layer drawn per frame (UPSTREAM.md › Animation mode).
+            LayerContent::Group(g) if photocraft_doc::hr_anim::is_frames(l) => {
+                crate::i18n::trn(crate::i18n::current(), g.children.len() as u64, "Per frame · {n} drawing", "Per frame · {n} drawings")
+            }
             LayerContent::Group(g) => crate::i18n::trn(crate::i18n::current(), g.children.len() as u64, "Group · {n} layer", "Group · {n} layers"),
             other => tl!(other.kind_name()).to_string(),
         };
@@ -898,6 +902,20 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
         crate::widgets::checker(p, rect, (rect.width() / 8.0).clamp(3.0, 6.0));
         p.image(tex, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
         crate::smart_ui::thumb_badge(ui, l, rect);
+        return;
+    }
+    // fork: a layer drawn per frame shows the drawing at the playhead (UPSTREAM.md › Animation mode).
+    if photocraft_doc::hr_anim::is_frames(l) {
+        let f = doc.timeline.as_ref().map_or(0, |t| u32::try_from(t.current).unwrap_or(u32::MAX));
+        let shown = l.children().and_then(|ch| ch.iter().find(|d| photocraft_doc::hr_anim::cell(d).is_some_and(|c| photocraft_doc::hr_anim::cell_covers(c, f))));
+        if let Some(d) = shown {
+            if ui.is_rect_visible(rect) {
+                let (tex, _frame) = app.layer_thumb(ctx, doc, d);
+                p.image(tex, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            }
+        } else {
+            p.rect_filled(rect, 0.0, t.field);
+        }
         return;
     }
     match &l.content {

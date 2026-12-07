@@ -190,12 +190,12 @@ pub fn apply(doc: &mut Document) {
     apply_with(doc, false);
 }
 
-/// [`apply`], with the onion skin of Frame layers on or off.
+/// [`apply`], with the onion skin of Drawing layers on or off.
 pub fn apply_with(doc: &mut Document, onion: bool) {
     let Some(t) = &doc.timeline else { return };
     let current = u32::try_from(t.current).unwrap_or(u32::MAX);
     let empty = t.hr_tracks.is_empty();
-    // Frame layers show the drawing whose cell covers the frame.
+    // Drawing layers show the drawing whose cell covers the frame.
     apply_frames(&mut doc.layers, current, onion, 0);
     let Some(t) = &doc.timeline else { return };
     if empty {
@@ -211,7 +211,7 @@ pub fn apply_with(doc: &mut Document, onion: bool) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Frame layers: frame-by-frame drawings. A Frame layer is a group marked in its XMP; each child
+// Drawing layers: frame-by-frame drawings. A Drawing layer is a group marked in its XMP; each child
 // is one drawing, shown from its cell's start frame for its length (also in its XMP), so PSD,
 // PSB and `.pcraft` keep the timing and Photoshop sees an ordinary group.
 
@@ -224,12 +224,25 @@ fn packet(attrs: &str) -> std::sync::Arc<str> {
     ))
 }
 
-/// Mark `group` as a Frame layer.
+/// Mark `group` as a Drawing layer.
 pub fn mark_frames(group: &mut Layer) {
     group.xmp = Some(packet(FRAMES_MARK));
 }
 
-/// Whether `layer` is a Frame layer.
+const COPY_MARK: &str = "hrphoto:newDrawing=\"copy\"";
+
+/// Mark `group` as a Drawing layer whose new drawings start as a copy of the drawing they follow
+/// (a layer made from a picture: you draw changes onto it frame by frame).
+pub fn mark_frames_copying(group: &mut Layer) {
+    group.xmp = Some(packet(&format!("{FRAMES_MARK} {COPY_MARK}")));
+}
+
+/// Whether new drawings of this Drawing layer start as a copy of the one before.
+pub fn copies_drawings(group: &Layer) -> bool {
+    group.xmp.as_deref().is_some_and(|x| x.contains(COPY_MARK))
+}
+
+/// Whether `layer` is a Drawing layer.
 pub fn is_frames(layer: &Layer) -> bool {
     layer.is_group() && layer.xmp.as_deref().is_some_and(|x| x.contains(FRAMES_MARK))
 }

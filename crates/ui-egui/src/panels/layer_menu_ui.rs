@@ -69,6 +69,12 @@ pub fn entries(l: &Layer, multi: bool, has_selection: bool) -> Vec<Entry> {
     }
     v.push(None);
     v.push(Some((tl!("Convert to Smart Object"), "layer.smartObjects.convertToSmartObject")));
+    // fork: draw frame by frame on a picture (UPSTREAM.md › Animation mode).
+    if !multi && (photocraft_doc::hr_anim::is_frames(l) || photocraft_doc::hr_anim::cell(l).is_some()) {
+        v.push(Some((tl!("Stop Drawing per Frame"), "anim.drawPerFrame")));
+    } else if !multi && matches!(l.content, LayerContent::Raster(_)) && l.video.is_none() {
+        v.push(Some((tl!("Draw per Frame"), "anim.drawPerFrame")));
+    }
     if multi {
         // One item for the whole selection, whatever the clicked layer is: Rasterize acts on every
         // selected layer. Edit Contents and Convert to Layers work on one layer, so they are not
