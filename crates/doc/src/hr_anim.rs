@@ -107,21 +107,73 @@ pub fn pivot(layer: &Layer) -> Option<[f64; 2]> {
     p.iter().all(|v: &f64| v.is_finite()).then_some(p)
 }
 
-/// Set the pivot (kept in the layer's XMP, which a pixel layer of ours otherwise leaves empty).
-pub fn set_pivot(layer: &mut Layer, p: [f64; 2]) {
-    let attr = format!("{PIVOT_ATTR}{:.3},{:.3}\"", p[0], p[1]);
+/// Set an attribute of ours in the layer's XMP, keeping whatever else the packet holds.
+fn set_attr(layer: &mut Layer, name: &str, value: &str) {
+    let key = format!("{name}=\"");
+    let attr = format!("{key}{value}\"");
     let next = match layer.xmp.as_deref() {
-        Some(x) if x.contains(PIVOT_ATTR) => {
-            let at = x.find(PIVOT_ATTR).unwrap_or(0);
-            let end = x.get(at + PIVOT_ATTR.len()..).and_then(|r| r.find('"')).map_or(x.len(), |e| at + PIVOT_ATTR.len() + e + 1);
+        Some(x) if x.contains(&key) => {
+            let at = x.find(&key).unwrap_or(0);
+            let end = x.get(at + key.len()..).and_then(|r| r.find('"')).map_or(x.len(), |e| at + key.len() + e + 1);
             format!("{}{attr}{}", x.get(..at).unwrap_or(""), x.get(end..).unwrap_or(""))
         }
         Some(x) if x.contains("<rdf:Description ") => {
-            x.replacen("<rdf:Description ", &format!("<rdf:Description xmlns:hrphoto=\"https://github.com/highresno/photocraft/ns/1.0/\" {attr} "), 1)
+            let ns =
+                if x.contains("xmlns:hrphoto=") { String::new() } else { "xmlns:hrphoto=\"https://github.com/highresno/photocraft/ns/1.0/\" ".to_string() };
+            x.replacen("<rdf:Description ", &format!("<rdf:Description {ns}{attr} "), 1)
         }
         _ => packet(&attr).to_string(),
     };
     layer.xmp = Some(std::sync::Arc::from(next));
+}
+
+fn get_nums<const N: usize>(layer: &Layer, name: &str) -> Option<[f64; N]> {
+    let key = format!("{name}=\"");
+    let x = layer.xmp.as_deref()?;
+    let rest = x.get(x.find(&key)? + key.len()..)?;
+    let v = rest.get(..rest.find('"')?)?;
+    let mut out = [0.0; N];
+    let mut parts = v.split(',');
+    for o in out.iter_mut() {
+        *o = parts.next()?.trim().parse().ok().filter(|f: &f64| f.is_finite())?;
+    }
+    Some(out)
+}
+
+/// Set the pivot (kept in the layer's XMP, which a pixel layer of ours otherwise leaves empty).
+pub fn set_pivot(layer: &mut Layer, p: [f64; 2]) {
+    set_attr(layer, "hrphoto:pivot", &format!("{:.3},{:.3}", p[0], p[1]));
+}
+
+/// The pose last given to a layer that is not pixels (shapes, text, smart objects, groups):
+/// those are moved by transforming them, so their pose is remembered rather than read back.
+pub fn stored_pose(layer: &Layer) -> Option<[f64; 4]> {
+    get_nums::<4>(layer, "hrphoto:pose")
+}
+
+pub fn set_stored_pose(layer: &mut Layer, p: [f64; 4]) {
+    set_attr(layer, "hrphoto:pose", &format!("{:.4},{:.4},{:.5},{:.5}", p[0], p[1], p[2], p[3]));
+}
+
+/// Where a layer's content is (groups: their children's), for its centre.
+pub fn content_box(l: &Layer) -> photocraft_geom::Rect {
+    fn rec(l: &Layer, depth: usize) -> photocraft_geom::Rect {
+        match l.children() {
+            Some(ch) if depth < 32 && l.frame.is_none() => {
+                ch.iter().filter(|c| c.visible || is_frames(l)).map(|c| rec(c, depth + 1)).fold(photocraft_geom::Rect::EMPTY, |a, b| {
+                    if a.is_empty() {
+                        b
+                    } else if b.is_empty() {
+                        a
+                    } else {
+                        a.union(&b)
+                    }
+                })
+            }
+            _ => crate::comps::position_bounds(l),
+        }
+    }
+    rec(l, 0)
 }
 
 /// Position x, y (document px), scale (%) and rotation (°) of a layer, read from its
@@ -138,9 +190,14 @@ pub fn pose(layer: &Layer) -> [f64; 4] {
         let rot = m[3].atan2(m[0]).to_degrees();
         return [px, py, scale, rot];
     }
+    if !matches!(layer.content, crate::LayerContent::Raster(_))
+        && let Some(p) = stored_pose(layer)
+    {
+        return p;
+    }
     let b = match &layer.content {
         crate::LayerContent::Raster(s) => s.tile_bounds(),
-        _ => photocraft_geom::Rect::EMPTY,
+        _ => content_box(layer),
     };
     let c = if b.is_empty() { [0.0, 0.0] } else { [f64::from(b.x0 + b.x1) / 2.0, f64::from(b.y0 + b.y1) / 2.0] };
     [c[0], c[1], 100.0, 0.0]

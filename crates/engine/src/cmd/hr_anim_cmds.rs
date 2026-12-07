@@ -50,10 +50,55 @@ pub(crate) fn apply_plain(doc: &mut Document) {
 /// from its original pixels (`hr_xform`), so it stays sharp at any pose.
 fn apply_poses(doc: &mut Document) {
     for (id, pose) in hr_anim::pose_targets(doc) {
-        if let Some(l) = doc.layer_mut(id) {
-            set_pose(l, pose);
+        let raster = doc.layer(id).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Raster(_)));
+        if raster {
+            if let Some(l) = doc.layer_mut(id) {
+                set_pose(l, pose);
+            }
+        } else {
+            set_object_pose(doc, id, pose);
         }
     }
+}
+
+/// Shapes, text, smart objects and groups: transform them from the pose they have to `pose` (each
+/// keeps its own quality: vectors stay vectors, smart objects re-render from their contents), and
+/// remember it.
+fn set_object_pose(doc: &mut Document, id: LayerId, pose: [f64; 4]) {
+    use photocraft_geom::Affine;
+    let Some(l) = doc.layer(id) else { return };
+    let cur = hr_anim::pose(l);
+    if cur.iter().zip(pose.iter()).all(|(a, b)| (a - b).abs() < 1e-6) {
+        return;
+    }
+    let ds = if cur[2].abs() > 1e-6 && pose[2].is_finite() { (pose[2] / cur[2]).clamp(1e-4, 1e4) } else { 1.0 };
+    let dr = (pose[3] - cur[3]).to_radians();
+    let delta = Affine::translate(-cur[0], -cur[1]).then(&Affine::scale(ds)).then(&Affine::rotate(dr)).then(&Affine::translate(pose[0], pose[1]));
+    if crate::cmd::transform_cmds::transform_by(doc, id, delta, photocraft_algo::transform::Interp::Bicubic).is_ok()
+        && let Some(l) = doc.layer_mut(id)
+    {
+        hr_anim::set_stored_pose(l, pose);
+    }
+}
+
+/// Make a layer's pose readable: pixel layers get an original and pivot, others remember their
+/// pose from now on (unmoved, centred on their content). `false` when there is nothing to move.
+fn ensure_pose(l: &mut photocraft_doc::Layer) -> bool {
+    if matches!(l.content, photocraft_doc::LayerContent::Raster(_)) {
+        return ensure_pivot(l);
+    }
+    if matches!(l.content, photocraft_doc::LayerContent::Adjustment(_) | photocraft_doc::LayerContent::Fill(_)) {
+        return false;
+    }
+    if hr_anim::stored_pose(l).is_some() {
+        return true;
+    }
+    if hr_anim::content_box(l).is_empty() {
+        return false;
+    }
+    let p = hr_anim::pose(l);
+    hr_anim::set_stored_pose(l, p);
+    true
 }
 
 /// Give a pixel layer an original to re-render from and a pivot at the centre of its pixels, so
@@ -101,7 +146,8 @@ fn set_pose(l: &mut photocraft_doc::Layer, pose: [f64; 4]) {
 }
 
 /// Set one property, position, scale and rotation included.
-fn write_prop(l: &mut photocraft_doc::Layer, prop: HrProp, v: f64) {
+fn write_prop(doc: &mut Document, id: LayerId, prop: HrProp, v: f64) {
+    let Some(l) = doc.layer_mut(id) else { return };
     if !prop.is_pose() {
         prop.write(l, v);
         return;
@@ -116,7 +162,11 @@ fn write_prop(l: &mut photocraft_doc::Layer, prop: HrProp, v: f64) {
     if let Some(e) = pose.get_mut(i) {
         *e = v;
     }
-    set_pose(l, pose);
+    if matches!(l.content, photocraft_doc::LayerContent::Raster(_)) {
+        set_pose(l, pose);
+    } else {
+        set_object_pose(doc, id, pose);
+    }
 }
 
 /// Key the values an edit changed (see the module docs).
@@ -133,8 +183,23 @@ pub(crate) fn after_edit(before: &Document, doc: &mut Document) {
     // its position reads right.
     let posed: Vec<LayerId> = t.hr_tracks.iter().filter(|tr| tr.prop.is_pose()).map(|tr| tr.layer).collect();
     for id in posed {
+        // Other layers: a move by the user (not by the timeline, which updates the pose itself)
+        // shifts their remembered position by as much as their content moved.
+        let shift = match (before.layer(id), doc.layer(id)) {
+            (Some(b), Some(a)) if !matches!(a.content, photocraft_doc::LayerContent::Raster(_)) && hr_anim::stored_pose(b) == hr_anim::stored_pose(a) => {
+                let (bb, ab) = (hr_anim::content_box(b), hr_anim::content_box(a));
+                (!bb.is_empty() && bb.width() == ab.width() && bb.height() == ab.height() && (bb.x0, bb.y0) != (ab.x0, ab.y0))
+                    .then(|| (f64::from(ab.x0 - bb.x0), f64::from(ab.y0 - bb.y0)))
+            }
+            _ => None,
+        };
         if let Some(l) = doc.layer_mut(id) {
             crate::hr_xform::reconcile(l);
+            if let (Some((dx, dy)), Some(mut p)) = (shift, hr_anim::stored_pose(l)) {
+                p[0] += dx;
+                p[1] += dy;
+                hr_anim::set_stored_pose(l, p);
+            }
         }
     }
     let Some(t) = doc.timeline.as_ref() else { return };
@@ -153,7 +218,7 @@ pub(crate) fn after_edit(before: &Document, doc: &mut Document) {
             for prop in HrProp::ALL {
                 // Position, scale and rotation start with K or Add Keyframe: a stroke also moves
                 // the centre of a layer's pixels, which is no move of the layer.
-                if prop.is_pose() && hr_anim::pivot(l).is_none() {
+                if prop.is_pose() && hr_anim::pivot(l).is_none() && hr_anim::stored_pose(l).is_none() {
                     continue;
                 }
                 let animated = t.hr_tracks.iter().any(|tr| tr.layer == l.id && tr.prop == prop && !tr.keys.is_empty());
@@ -265,12 +330,13 @@ fn set_key_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         let frame = frame_param(CMD, p, doc)?;
         unlocked(CMD, doc, layer)?;
         let l = doc.layer_mut(layer).ok_or_else(|| bad(CMD, "no such layer"))?;
-        if prop.is_pose() && !ensure_pivot(l) {
-            return Err(bad(CMD, "position, scale and rotation animate pixel layers with pixels"));
+        if prop.is_pose() && !ensure_pose(l) {
+            return Err(bad(CMD, "this layer has nothing to move"));
         }
         if let Some(v) = value {
-            write_prop(l, prop, v);
+            write_prop(doc, layer, prop, v);
         }
+        let l = doc.layer(layer).ok_or_else(|| bad(CMD, "no such layer"))?;
         let v = prop.read(l);
         let t = doc.timeline.as_mut().ok_or_else(|| bad(CMD, "no timeline"))?;
         set_key(t, layer, prop, frame, v);
@@ -616,5 +682,28 @@ mod tests {
         // An empty layer has nothing to move.
         let empty = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
         assert!(s.execute("anim.setKey", json!({"layer": empty, "prop": "scale"})).is_err());
+    }
+
+    /// A vector shape moves and scales by being transformed: it stays a shape.
+    #[test]
+    fn a_shape_animates_position_and_scale() {
+        let (mut s, _) = session();
+        let shape = s.execute("shape.create", json!({"kind": "rect", "rect": [4, 4, 8, 8], "fill": "#ff8800"})).unwrap()["layer"].as_u64().unwrap();
+        let x0 = s.execute("anim.setKey", json!({"layer": shape, "prop": "x", "frame": 0})).unwrap()["value"].as_f64().unwrap();
+        s.execute("anim.setKey", json!({"layer": shape, "prop": "x", "frame": 10, "value": x0 + 10.0})).unwrap();
+        s.execute("anim.setKey", json!({"layer": shape, "prop": "scale", "frame": 0, "value": 100.0})).unwrap();
+        s.execute("anim.setKey", json!({"layer": shape, "prop": "scale", "frame": 10, "value": 200.0})).unwrap();
+        let width = |s: &crate::Session| photocraft_doc::hr_anim::content_box(s.active().unwrap().doc.layer(photocraft_doc::LayerId(shape)).unwrap()).width();
+        s.execute("timeline.setFrame", json!({"frame": 0})).unwrap();
+        let w0 = width(&s);
+        s.execute("timeline.setFrame", json!({"frame": 10})).unwrap();
+        let l = s.active().unwrap().doc.layer(photocraft_doc::LayerId(shape)).unwrap().clone();
+        assert!(matches!(l.content, photocraft_doc::LayerContent::Shape(_)));
+        assert!(width(&s) > w0 + 4, "{} {w0}", width(&s));
+        let p = photocraft_doc::hr_anim::pose(&l);
+        assert!((p[0] - (x0 + 10.0)).abs() < 0.01, "{p:?}");
+        // Back at frame 0 it is where it started.
+        s.execute("timeline.setFrame", json!({"frame": 0})).unwrap();
+        assert!(width(&s).abs_diff(w0) <= 1);
     }
 }

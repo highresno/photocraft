@@ -135,8 +135,13 @@ the same commit. Format:
   its pixels (XMP `hrphoto:pivot`); the pose is read from the transform's map, and every playhead
   move re-renders the layer from its original to the frame's pose (`hr_anim_cmds::apply_poses`),
   so it stays sharp. Moving it with the Move tool keys Position once it is animated. Auto Key does
-  not start position animation by itself (a stroke moves the centre of the pixels too). Vector
-  shapes, text and smart objects don't animate position yet.
+  not start position animation by itself (a stroke moves the centre of the pixels too). Shapes,
+  Vector layers, text, smart objects and groups animate too: they remember their pose in XMP
+  (`hrphoto:pose="x,y,scale,rotation"`, centre of their content at first key) and each frame is
+  reached by `transform_cmds::transform_by` with the delta from the remembered pose
+  (`set_object_pose`), so vectors stay vectors and smart objects re-render. A Move-tool move of such
+  a layer shifts its remembered position (`after_edit`); a Free Transform scale or turn is not
+  read back.
   Masks per frame: on a layer drawn per frame each drawing keeps its own mask (switched off on
   the drawing); the layer shows the playhead drawing's mask (`apply_frames` mirrors it), and a mask
   painted, added or deleted there is stored back on that drawing after every edit

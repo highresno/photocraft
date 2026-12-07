@@ -775,6 +775,8 @@ struct Row {
     cells: Option<Vec<(u64, u32, u32)>>,
     /// A plain pixel layer, which can be switched to Draw per Frame.
     pixel: bool,
+    /// It has content that can move, scale and turn (not an adjustment or fill layer).
+    movable: bool,
 }
 
 struct Snap {
@@ -811,7 +813,8 @@ fn collect(doc: &Document, layers: &[Layer], depth: usize, out: &mut Vec<Row>) {
         let cells = frames
             .then(|| l.children().unwrap_or(&[]).iter().filter_map(|d| photocraft_doc::hr_anim::cell(d).map(|(s, n)| (d.id.0, s, n))).collect::<Vec<_>>());
         let pixel = matches!(l.content, photocraft_doc::LayerContent::Raster(_)) && l.video.is_none() && !l.is_group();
-        out.push(Row { id: l.id, name: l.name.clone(), depth, locked: doc.effective_locks(l.id).all, tracks, cells, pixel });
+        let movable = !matches!(l.content, photocraft_doc::LayerContent::Adjustment(_) | photocraft_doc::LayerContent::Fill(_));
+        out.push(Row { id: l.id, name: l.name.clone(), depth, locked: doc.effective_locks(l.id).all, tracks, cells, pixel, movable });
         // A Drawing layer's drawings are its cells, not rows of their own.
         if let Some(ch) = l.children()
             && !frames
@@ -1459,7 +1462,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                     let l = row.id.0;
                     ui.add_enabled_ui(!row.locked, |ui| {
                         ui.label(egui::RichText::new(tl!("Add Keyframe")).color(t.text_faint));
-                        let pose = row.pixel || row.tracks.iter().any(|tr| tr.prop.is_pose());
+                        let pose = row.movable || row.tracks.iter().any(|tr| tr.prop.is_pose());
                         let mut items: Vec<(&str, Vec<&str>)> = Vec::new();
                         if pose {
                             items.push(("Position", vec!["x", "y"]));
