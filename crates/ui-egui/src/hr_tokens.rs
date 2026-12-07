@@ -1,0 +1,48 @@
+//! fork: Imagine's own colour tokens with a fixed meaning, the same in every theme (UPSTREAM.md ›
+//! One label table, glossary and component map). Everything else comes from `theme::Tokens`.
+//! Use these instead of colour literals, so a colour is changed once for the whole app.
+
+use egui::Color32;
+
+/// `c` at `alpha` (0..=255), for fills and halos of a token colour.
+pub(crate) const fn with_alpha(c: Color32, alpha: u8) -> Color32 {
+    Color32::from_rgba_unmultiplied_const(c.r(), c.g(), c.b(), alpha)
+}
+
+/// Animation states (Blender's meanings): keyed, animated, changed but not keyed, recording.
+pub(crate) mod anim {
+    use egui::Color32;
+
+    /// A value with a keyframe on this frame.
+    pub(crate) const KEY: Color32 = Color32::from_rgb(217, 178, 58);
+    pub(crate) const KEY_INK: Color32 = Color32::from_rgb(29, 22, 6);
+    /// An animated value between keyframes.
+    pub(crate) const ANIM: Color32 = Color32::from_rgb(62, 127, 80);
+    pub(crate) const ANIM_INK: Color32 = Color32::from_rgb(233, 247, 236);
+    pub(crate) const ANIM_TEXT: Color32 = Color32::from_rgb(125, 211, 148);
+    /// Changed but not keyed yet.
+    pub(crate) const PEND: Color32 = Color32::from_rgb(208, 115, 47);
+    pub(crate) const PEND_INK: Color32 = Color32::from_rgb(31, 15, 4);
+    /// Auto Key (recording) on.
+    pub(crate) const REC: Color32 = Color32::from_rgb(229, 72, 77);
+    pub(crate) const REC_TEXT: Color32 = Color32::from_rgb(255, 179, 181);
+    /// A layer's clip bar on the timeline, its edge and its start dot.
+    pub(crate) const CLIP: Color32 = Color32::from_rgb(127, 224, 196);
+    pub(crate) const CLIP_FILL: Color32 = super::with_alpha(Color32::from_rgb(80, 210, 170), 40);
+    /// The line between a property's first and last keyframe.
+    pub(crate) const KEY_SPAN: Color32 = super::with_alpha(Color32::from_rgb(189, 189, 198), 60);
+    /// The dark outline round a keyframe.
+    pub(crate) const KEY_OUTLINE: Color32 = Color32::from_rgb(13, 13, 15);
+}
+
+/// Layer kinds (PIX, VEC, TXT, ADJ, SMO, FIL), in the Layers rows, chips and Finder menu.
+pub(crate) mod kind {
+    use egui::Color32;
+
+    pub(crate) const PIXEL: Color32 = Color32::from_rgb(0x6C, 0xB8, 0xF0);
+    pub(crate) const VECTOR: Color32 = Color32::from_rgb(0xF7, 0x97, 0x4A);
+    pub(crate) const TYPE: Color32 = Color32::from_rgb(0x45, 0xD4, 0x8A);
+    pub(crate) const ADJUST: Color32 = Color32::from_rgb(0xF2, 0xC9, 0x4B);
+    pub(crate) const SMART: Color32 = Color32::from_rgb(0xC0, 0x8C, 0xFF);
+    pub(crate) const FILL: Color32 = Color32::from_rgb(0x3F, 0xD0, 0xC9);
+}

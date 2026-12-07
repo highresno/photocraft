@@ -17,15 +17,9 @@ use serde_json::{Value, json};
 use crate::PhotocraftApp;
 use crate::theme::{self, Tokens};
 
-// Blender's state colours for animated values: fixed meanings, the same in every theme.
-const KEY: Color32 = Color32::from_rgb(217, 178, 58);
-const KEY_INK: Color32 = Color32::from_rgb(29, 22, 6);
-const ANIM: Color32 = Color32::from_rgb(62, 127, 80);
-const ANIM_INK: Color32 = Color32::from_rgb(233, 247, 236);
-const ANIM_TEXT: Color32 = Color32::from_rgb(125, 211, 148);
-const PEND: Color32 = Color32::from_rgb(208, 115, 47);
-const PEND_INK: Color32 = Color32::from_rgb(31, 15, 4);
-const REC: Color32 = Color32::from_rgb(229, 72, 77);
+// Blender's state colours for animated values: shared tokens (`hr_tokens::anim`).
+use crate::hr_tokens::anim::{ANIM, ANIM_INK, ANIM_TEXT, KEY, KEY_INK, PEND, PEND_INK, REC};
+use crate::hr_tokens::{anim, with_alpha};
 
 /// Width of the names column, row heights, the ruler and the header.
 const LC: f32 = 230.0;
@@ -1170,7 +1164,7 @@ fn auto_key_button(app: &mut PhotocraftApp, ui: &mut Ui) {
     let resp = resp.on_hover_text(tl!("Auto Key: every value you change gets a keyframe"));
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, label));
     let bg = if on {
-        Color32::from_rgba_unmultiplied(REC.r(), REC.g(), REC.b(), 40)
+        with_alpha(REC, 40)
     } else if resp.hovered() {
         t.hover
     } else {
@@ -1179,13 +1173,13 @@ fn auto_key_button(app: &mut PhotocraftApp, ui: &mut Ui) {
     ui.painter().rect_filled(rect, t.radius_sm, bg);
     let dot = pos2(rect.left() + 15.0, rect.center().y);
     if on {
-        ui.painter().circle_filled(dot, 7.0, Color32::from_rgba_unmultiplied(REC.r(), REC.g(), REC.b(), 50));
+        ui.painter().circle_filled(dot, 7.0, with_alpha(REC, 50));
         ui.painter().circle_filled(dot, 5.0, REC);
     } else {
         ui.painter().circle_stroke(dot, 4.5, Stroke::new(1.5, t.text_dim));
     }
     let ink = if on {
-        Color32::from_rgb(255, 179, 181)
+        anim::REC_TEXT
     } else if resp.hovered() {
         t.text
     } else {
@@ -1393,12 +1387,12 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                     clip_rows.rect(
                         cr,
                         3.0,
-                        dim(Color32::from_rgba_unmultiplied(80, 210, 170, 40)),
-                        Stroke::new(1.0, dim(Color32::from_rgba_unmultiplied(127, 224, 196, 90))),
+                        dim(anim::CLIP_FILL),
+                        Stroke::new(1.0, dim(with_alpha(anim::CLIP, 90))),
                         StrokeKind::Inside,
                     );
                     if cr.width() > 10.0 {
-                        clip_rows.circle_filled(pos2(cr.left() + 5.5, cr.center().y), 2.5, dim(Color32::from_rgb(127, 224, 196)));
+                        clip_rows.circle_filled(pos2(cr.left() + 5.5, cr.center().y), 2.5, dim(anim::CLIP));
                     }
                     if sel_c {
                         clip_rows.rect_stroke(cr.expand(1.0), 3.0, Stroke::new(1.5, t.accent), StrokeKind::Outside);
@@ -1439,7 +1433,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                         clip_rows.rect_filled(
                             Rect::from_min_max(pos2(x1, tc.center().y - 1.0), pos2(x2, tc.center().y + 1.0)),
                             0.0,
-                            dim(Color32::from_rgba_unmultiplied(189, 189, 198, 60)),
+                            dim(anim::KEY_SPAN),
                         );
                     }
                 }
@@ -2019,7 +2013,7 @@ fn scrollbars(a: &mut AnimUi, ui: &mut Ui, (rows_rect, track_left): (Rect, f32),
 /// A keyframe drawn like After Effects': each half shows its side's interpolation (a half
 /// diamond for linear, an hourglass half for ease, a half square for hold).
 fn paint_key(p: &egui::Painter, c: Pos2, key: &HrKey, prev_hold: bool, fill: Color32) {
-    let stroke = Stroke::new(0.9, Color32::from_rgb(13, 13, 15));
+    let stroke = Stroke::new(0.9, anim::KEY_OUTLINE);
     let left: Vec<Pos2> = if prev_hold {
         vec![pos2(0.0, -5.5), pos2(-5.5, -5.5), pos2(-5.5, 5.5), pos2(0.0, 5.5)]
     } else if key.in_linear() {

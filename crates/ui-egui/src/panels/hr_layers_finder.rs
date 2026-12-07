@@ -52,12 +52,12 @@ pub(crate) fn kind_of(l: &Layer) -> &'static str {
 /// objects and fills tell apart at a glance, in the rows and on the chips.
 pub(crate) fn kind_color(kind: &str, t: &Tokens) -> Color32 {
     match kind {
-        "pixel" => Color32::from_rgb(0x6C, 0xB8, 0xF0),
-        "vector" => Color32::from_rgb(0xF7, 0x97, 0x4A),
-        "type" => Color32::from_rgb(0x45, 0xD4, 0x8A),
-        "adjust" => Color32::from_rgb(0xF2, 0xC9, 0x4B),
-        "smart" => Color32::from_rgb(0xC0, 0x8C, 0xFF),
-        "fill" => Color32::from_rgb(0x3F, 0xD0, 0xC9),
+        "pixel" => crate::hr_tokens::kind::PIXEL,
+        "vector" => crate::hr_tokens::kind::VECTOR,
+        "type" => crate::hr_tokens::kind::TYPE,
+        "adjust" => crate::hr_tokens::kind::ADJUST,
+        "smart" => crate::hr_tokens::kind::SMART,
+        "fill" => crate::hr_tokens::kind::FILL,
         _ => t.text_faint,
     }
 }
