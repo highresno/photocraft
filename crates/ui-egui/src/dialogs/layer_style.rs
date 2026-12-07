@@ -720,6 +720,38 @@ pub fn open_single(app: &mut PhotocraftApp, layer: Option<photocraft_doc::LayerI
 /// settings; Blending Options… last (UPSTREAM.md › Live Effects).
 pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<photocraft_doc::LayerId>) {
     ui.set_min_width(180.0);
+    // fork: two kinds of effects (UPSTREAM.md › More live vector effects): on a Vector layer the
+    // menu has a Vector Effects and a Pixel Effects submenu; elsewhere only pixel effects apply,
+    // so they are listed directly.
+    if crate::panels::hr_vector_fx_ui::applies(app, layer) {
+        ui.menu_button(tl!("Vector Effects"), |ui| {
+            ui.set_min_width(170.0);
+            crate::panels::hr_vector_fx_ui::menu_items(app, ui, menu, layer);
+        });
+        ui.menu_button(tl!("Pixel Effects"), |ui| pixel_effect_items(app, ui, menu, layer));
+    } else {
+        pixel_effect_items(app, ui, menu, layer);
+    }
+    ui.separator();
+    if menu.item(ui, tl!("Blending Options…")) {
+        // fork: the layer's blending in the small overlay (UPSTREAM.md › Live Effects).
+        if let Some(l) = layer {
+            let _ = app.run("layer.select", json!({"layer": l.0}));
+        }
+        let ctx = ui.ctx().clone();
+        crate::panels::hr_fx_props::open_blending(app, &ctx);
+    }
+}
+
+/// fork: an effect's name without the trailing "…" a menu command has (Magnus: an effect is
+/// not a dialog; UPSTREAM.md › More live vector effects).
+fn effect_name(label: &str) -> String {
+    label.trim_end().trim_end_matches('…').trim_end_matches("...").trim_end().to_string()
+}
+
+/// fork: the pixel effects of the Add Effect menu: effects, live filters and All Effects.
+fn pixel_effect_items(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<photocraft_doc::LayerId>) {
+    ui.set_min_width(180.0);
     for &(kind, label) in ADD_ORDER {
         if menu.item(ui, tl!(label)) {
             let ctx = ui.ctx().clone();
@@ -729,15 +761,10 @@ pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate:
             }
         }
     }
-    // fork: vector effects on Vector layers (UPSTREAM.md › Live Symmetry and Offset Path).
-    if crate::panels::hr_vector_fx_ui::applies(app, layer) {
-        ui.separator();
-        crate::panels::hr_vector_fx_ui::menu_items(app, ui, menu, layer);
-    }
     // Live filters: the filter's own dialog, then a live filter on the layer.
     ui.separator();
     for &(id, label) in LIVE_FILTERS {
-        if menu.item(ui, tl!(label)) {
+        if menu.item(ui, effect_name(tl!(label))) {
             if let Some(l) = layer {
                 let _ = app.run("layer.select", json!({"layer": l.0}));
             }
@@ -749,15 +776,6 @@ pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate:
         }
     }
     all_effects_menu(app, ui, menu, layer);
-    ui.separator();
-    if menu.item(ui, tl!("Blending Options…")) {
-        // fork: the layer's blending in the small overlay (UPSTREAM.md › Live Effects).
-        if let Some(l) = layer {
-            let _ = app.run("layer.select", json!({"layer": l.0}));
-        }
-        let ctx = ui.ctx().clone();
-        crate::panels::hr_fx_props::open_blending(app, &ctx);
-    }
 }
 
 /// fork: every command of the Effects (Filter) menu, in its submenus, so any filter can be added as
@@ -781,7 +799,7 @@ fn all_effects_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::pr
             let rows = items.iter().filter(|i| i.path.get(1).cloned().unwrap_or_default() == *g);
             if g.is_empty() {
                 for i in rows {
-                    if menu.item(ui, tl!(i.label.as_str())) {
+                    if menu.item(ui, effect_name(tl!(i.label.as_str()))) {
                         chosen = Some(i.id.clone());
                     }
                 }
@@ -789,7 +807,7 @@ fn all_effects_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::pr
             }
             ui.menu_button(tl!(g.as_str()), |ui| {
                 for i in rows {
-                    if menu.item(ui, tl!(i.label.as_str())) {
+                    if menu.item(ui, effect_name(tl!(i.label.as_str()))) {
                         chosen = Some(i.id.clone());
                     }
                 }

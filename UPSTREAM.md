@@ -3183,6 +3183,11 @@ the same commit. Format:
   `vector_ui/path_ops.rs`, `hr_move_select.rs`, `hr_anchor_edit.rs`, `hr_vector_tools.rs`,
   `hr_vector_panels.rs`, `hr_shape_paint.rs`, engine `hr_pathfinder_cmds.rs`,
   `hr_shape_builder_cmds.rs`, `hr_vector_tools_cmds.rs`.
+- Two kinds of effects (2026-12-07, Magnus): on a Vector layer the Add Effect menu (fx button,
+  Effects row's +) has a **Vector Effects** and a **Pixel Effects** submenu; on other layers only
+  pixel effects apply and are listed directly (no vector items). Effect names there have no
+  trailing "…" (`effect_name`). Files: `dialogs/layer_style.rs` (`add_effect_menu`,
+  `pixel_effect_items`, `all_effects_menu`).
 - Why: Magnus asked for Claude's list of vector effects plus a Blender-like lattice warp.
 - Files: engine `cmd/hr_vector_fx_more.rs` (+ `hr_vector_fx_more_tests.rs`), `// fork:` lines in
   `cmd/hr_vector_fx.rs` (Op, op_of, pieces, stage_params, new_params, specs) and
