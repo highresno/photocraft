@@ -2585,6 +2585,29 @@ the same commit. Format:
   drawings, in ATTRIBUTION.md).
 - On sync: if upstream adds tools to `Tool`, keep ours in `Tool::ALL` and bump its length.
 
+### Vector Brush tool (since 2026-12-07)
+- What: a Vector Brush on the Vector toolbar (own slot after the Pen group, no key). A drag paints
+  a stroke whose width follows pen pressure; on release it becomes one filled vector shape
+  ("Brush Stroke N") in the active Vector layer or a new one, in the foreground colour. Options
+  bar: Size, Pressure (how much a light touch thins it), Smoothness, Taper start/end. Strokes stay
+  brush strokes: with strokes selected (not the one just drawn), changing a value redraws them
+  (one undo step per run of changes). Moving, scaling or turning a stroke keeps this; reshaping it
+  by hand (anchors, Smooth, Knife) makes it a plain shape. Colour = the shape's fill (chips).
+- Why: Magnus asked (2026-12-07): crisp, editable, SVG-exportable painting, Illustrator
+  Paintbrush/Blob Brush feel, Grease Pencil-like; later also on Animation Mode's Frame layers.
+- How: the shape's path is the outline (union of the hulls of neighbouring pressure discs along
+  the smoothed trace, refitted with smooth curves), so PSD/SVG/every reader sees a normal shape.
+  The raw trace + settings live in the layer's XMP (`hrphoto:vectorBrush`), with a fingerprint of
+  the outline to tell a whole-shape transform from a hand edit.
+- Files: engine `crates/engine/src/cmd/hr_vector_brush_cmds.rs` (+ `hr_vector_brush_tests.rs`;
+  `vector.brush` with `into` for a target group, `vector.brushEdit`), registered in `cmd.rs`;
+  tool id in `shell_commands.rs`. UI `crates/ui-egui/src/tools/hr_vector_brush.rs`
+  (`pointer_into` for Animation Mode), hooked from `tools/hr_vector_tools.rs`; `// fork:` lines in
+  `state/tool.rs`, `state/tool_options.rs`, `tools.rs`, `tools/tool_reset.rs`, `icons.rs`,
+  `icon_data.rs`, `panels/hr_vector_toolbar.rs`. Icon `assets/icons/vector-brush.svg` (own
+  drawing, in ATTRIBUTION.md).
+- On sync: if upstream adds tools to `Tool`, keep ours in `Tool::ALL` and bump its length.
+
 ### Select and Mask on effect masks (since 2026-12-06)
 - What: an effect's own mask has "Select and Mask…" in its right-click menu. The workspace opens
   on that mask (its pixels are the starting selection) and OK writes the refined edge back into

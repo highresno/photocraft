@@ -32,6 +32,13 @@ pub struct ToolOptions {
     pub hr_smooth_strength: f32,
     pub hr_vtool_size: f32,
     pub hr_pencil_fill: bool,
+    /// fork: Vector Brush: size (px at full pressure), pressure (how much a light touch thins,
+    /// %), smoothness (%) and the tapers at the start and end (px).
+    pub hr_vbrush_size: f32,
+    pub hr_vbrush_pressure: f32,
+    pub hr_vbrush_smooth: f32,
+    pub hr_vbrush_taper_start: f32,
+    pub hr_vbrush_taper_end: f32,
     pub feather: f32,
     /// linear | radial | angle | reflected | diamond
     pub gradient_style: String,
@@ -508,6 +515,11 @@ impl Default for ToolOptions {
             hr_smooth_strength: 50.0,
             hr_vtool_size: 20.0,
             hr_pencil_fill: false,
+            hr_vbrush_size: 10.0, // fork: Vector Brush tool
+            hr_vbrush_pressure: 80.0,
+            hr_vbrush_smooth: 50.0,
+            hr_vbrush_taper_start: 0.0,
+            hr_vbrush_taper_end: 0.0,
             feather: 0.0,
             gradient_style: "linear".into(),
             gradient_reverse: false,

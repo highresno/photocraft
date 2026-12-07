@@ -178,6 +178,7 @@ pub const TOOLS: &[(&str, &str, Option<&str>)] = &[
     ("tools.select.scissors", "Scissors Tool", None),          // fork: Scissors tool
     // fork: Illustrator-style vector tools (keys only in Vector mode).
     ("tools.select.vectorPencil", "Vector Pencil Tool", None),
+    ("tools.select.vectorBrush", "Vector Brush Tool", None), // fork: Vector Brush tool
     ("tools.select.smooth", "Smooth Tool", None),
     ("tools.select.knife", "Knife Tool", None),
     ("tools.select.vectorEraser", "Vector Eraser Tool", None),

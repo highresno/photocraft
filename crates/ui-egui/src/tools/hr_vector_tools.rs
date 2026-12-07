@@ -52,7 +52,7 @@ fn state() -> std::sync::MutexGuard<'static, State> {
 
 /// Whether `tool` is one of this module's tools.
 pub(crate) fn is_tool(tool: Tool) -> bool {
-    matches!(tool, Tool::VectorPencil | Tool::Smooth | Tool::Knife | Tool::VectorEraser) || is_transform(tool)
+    matches!(tool, Tool::VectorPencil | Tool::VectorBrush | Tool::Smooth | Tool::Knife | Tool::VectorEraser) || is_transform(tool)
 }
 
 fn is_transform(tool: Tool) -> bool {
@@ -213,6 +213,9 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) {
     if is_transform(tool) {
         return transform_pointer(app, tool, ev, mods);
     }
+    if tool == Tool::VectorBrush {
+        return super::hr_vector_brush::pointer(app, ev); // UPSTREAM.md › Vector Brush tool
+    }
     match ev {
         ToolEvent::Down { x, y, .. } => state().trail = Some(vec![[x, y]]),
         ToolEvent::Move { x, y, .. } => {
@@ -293,6 +296,9 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
     if !is_tool(tool) {
         return;
     }
+    if tool == Tool::VectorBrush {
+        return super::hr_vector_brush::draw(app, painter, to_scr);
+    }
     let z = zoom(app) as f32;
     let alt = painter.ctx().input(|i| i.modifiers.alt);
     let shift = painter.ctx().input(|i| i.modifiers.shift);
@@ -359,6 +365,7 @@ pub(crate) fn options(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let tool = app.ui.tool;
     let o = &mut app.ui.tool_options;
     match tool {
+        Tool::VectorBrush => super::hr_vector_brush::options(app, ui),
         Tool::VectorPencil => {
             ui.label(tl!("Fidelity"));
             crate::widgets::value_field_named(ui, tl!("Fidelity"), &mut o.hr_pencil_fidelity, 0.0..=100.0, "", 46.0)

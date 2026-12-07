@@ -7,6 +7,7 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("shape-builder", include_bytes!("../../../assets/icons/shape-builder.svg")), // fork: Shape Builder tool
     // fork: Illustrator-style vector tools (UPSTREAM.md).
     ("vector-pencil", include_bytes!("../../../assets/icons/vector-pencil.svg")),
+    ("vector-brush", include_bytes!("../../../assets/icons/vector-brush.svg")), // fork: Vector Brush tool
     ("smooth-tool", include_bytes!("../../../assets/icons/smooth-tool.svg")),
     ("knife", include_bytes!("../../../assets/icons/knife.svg")),
     ("vector-eraser", include_bytes!("../../../assets/icons/vector-eraser.svg")),
