@@ -233,7 +233,20 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
         advanced: l.advanced,
         video: l.video.as_ref().map(|v| video_m(v, sink)),
         xmp: l.xmp.as_deref().map(str::to_string),
+        hr_xform: hr_xform_m(l, sink), // fork: UPSTREAM.md › Non-destructive layer transforms
     }
+}
+
+/// fork: a transformed pixel layer's original, when it still matches what the layer shows (the
+/// engine writes edits back after every command; an unmatched one is left out, so the file loads
+/// as the plain pixels it shows).
+fn hr_xform_m(l: &Layer, sink: &mut dyn Sink) -> Option<crate::manifest::PixelXformM> {
+    let x = l.hr_xform.as_deref()?;
+    let LayerContent::Raster(content) = &l.content else { return None };
+    if !x.valid() || x.rendered.changed_rect(content).is_none_or(|r| !r.is_empty()) {
+        return None;
+    }
+    Some(crate::manifest::PixelXformM { source: surface_m(&x.source, sink), map: x.map })
 }
 
 fn channel_m(c: &AlphaChannel, sink: &mut dyn Sink) -> ChannelM {
@@ -608,6 +621,15 @@ impl Loader<'_> {
             Some(fc) => Some(FillCache { fill: fc.fill.clone(), surface: self.surface(&fc.surface)? }),
             None => None,
         };
+        // fork: UPSTREAM.md › Non-destructive layer transforms. A damaged original drops back to
+        // the plain pixels the layer shows.
+        let hr_xform = match (&m.hr_xform, &content) {
+            (Some(x), LayerContent::Raster(shown)) => self.surface(&x.source).ok().and_then(|source| {
+                let x = photocraft_doc::hr_xform::PixelXform { source, map: x.map, rendered: shown.clone() };
+                (x.valid() && x.source.format() == shown.format()).then(|| Box::new(x))
+            }),
+            _ => None,
+        };
         let mut psd_blocks = Vec::with_capacity(m.psd_blocks.len());
         for (k, h) in &m.psd_blocks {
             psd_blocks.push((key4(k)?, self.fetch.blob(h)?));
@@ -643,6 +665,7 @@ impl Loader<'_> {
             advanced: m.advanced,
             video: m.video.as_ref().map(|v| self.video(v)).transpose()?,
             xmp: m.xmp.as_deref().map(Arc::from),
+            hr_xform,
         })
     }
 

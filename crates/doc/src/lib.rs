@@ -16,6 +16,7 @@ pub mod comps;
 pub mod effects;
 pub mod frame;
 pub mod hr_anim; // fork: UPSTREAM.md › Animation mode
+pub mod hr_xform; // fork: UPSTREAM.md › Non-destructive layer transforms
 pub mod import_conversion;
 pub mod mode;
 pub mod pattern;
@@ -728,6 +729,9 @@ pub struct Layer {
     /// embedding apps keep data about the layer under their own namespaces. Copied by
     /// [`Layer::duplicate`], as in Photoshop. PSD `shmd` › `cust` › `layerXMP`.
     pub xmp: Option<Arc<str>>,
+    /// fork: a transformed pixel layer's original pixels and map (UPSTREAM.md › Non-destructive
+    /// layer transforms). `None` for layers never scaled or rotated, and for every other kind.
+    pub hr_xform: Option<Box<hr_xform::PixelXform>>,
 }
 
 impl Layer {
@@ -763,6 +767,7 @@ impl Layer {
             advanced: AdvancedBlending::default(),
             video: None,
             xmp: None,
+            hr_xform: None,
         }
     }
     pub fn raster(name: impl Into<String>, format: PixelFormat) -> Self {

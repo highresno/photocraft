@@ -1720,6 +1720,9 @@ impl Session {
         // authorization, validation, floating-selection and admission failures.
         let live_commit = self.live_commit.take();
         self.sync_scratch_state();
+        // fork: edits a job made since the last command reach the originals first (UPSTREAM.md ›
+        // Non-destructive layer transforms).
+        self.hr_xform_sync();
         let spec = crate::commands::find(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
         // Params are named fields: anything but an object (or null, meaning none) is a caller
         // mistake, not "use every default".
@@ -1839,6 +1842,10 @@ impl Session {
             Some(why) => Err(EngineError::Other(why)),
             None => r,
         };
+        // fork: this command's edits reach the originals (UPSTREAM.md › Non-destructive layer transforms).
+        if r.is_ok() && pending.is_none() {
+            self.hr_xform_sync();
+        }
         let out = match (r, pending) {
             (Err(e), Some(job)) => {
                 job.ctx.cancel();

@@ -1488,24 +1488,33 @@ the same commit. Format:
   still cycles through its Pixel toolbar slot (`hr_vector_toolbar::pixel_slot`), so the same
   button works in both modes (Magnus: no mode-specific shortcuts).
 
-### Keep quality when transforming (since 2026-12-05)
-- What: Preferences > General > Keep Quality When Transforming (on by default; off from
-  2026-12-06 to 2026-12-07, when Magnus asked for it on again; saved as
-  `general.keepQualityOnTransform`, a new key, so the "off" the 2026-12-06 default wrote into his
-  settings is not reused). A Free Transform
-  that scales, rotates, skews or distorts one whole pixel layer (no selection, not the Background,
-  not a mask) first converts it to a smart object, so the original pixels are kept and scaling
-  down and up again never blurs. Plain moves, several layers, warps and layers the transform made
-  itself stay as upstream does them. Conversion and transform are one undo step (two if the
-  transform runs as a background job). Painting on the result needs Rasterize, as for any smart
-  object.
-- Why: Magnus liked how Compositor keeps every layer's full resolution under transforms.
-- Files: `crates/ui-egui/src/tools/transform_tool/hr_keep_quality.rs` (new), `// fork:` lines in
-  `transform_tool.rs` (mod) and `transform_tool/commit.rs`, pref field
-  `general.keepQualityOnTransform` in `crates/engine/src/prefs.rs` (label in
-  `prefs/prefs_ui/fields.rs`).
-- On sync: if upstream reworks `commit()` in the transform tool, re-hook `before`/`after` around
-  the `edit.transform` call. If upstream adds its own "smart transform" option, ask Magnus.
+### Non-destructive layer transforms (since 2026-12-07; replaces Keep quality when transforming)
+- What: a pixel layer that is scaled, rotated, skewed or distorted (Free Transform, Transform
+  Again, Image Rotation › Arbitrary) keeps its original pixels plus a map (3×3, source → document)
+  in `Layer::hr_xform`. Every new transform renders the layer from the original through the
+  combined map, so scaling down and back up, or turning many times, stays sharp. The layer stays a
+  normal pixel layer: brush, pencil, eraser, filters and fills work on it directly, and after every
+  command (and before the next one, for background jobs) the changed pixels are sampled back into
+  the original (`hr_xform::reconcile`); a whole-pixel move only moves the map. Image Size, Canvas
+  Size, Crop and canvas turns move the map with the document. Preferences > General > Keep Quality
+  When Transforming (`general.keepQualityOnTransform`, on) now switches this on for new layers; the
+  old automatic smart-object conversion (`transform_tool/hr_keep_quality.rs`) is gone. Saved in
+  `.pcraft` (`hr_xform` on the layer: source surface + map; older files and other apps ignore it);
+  PSD and flat exports write what the layer shows. A change in colour mode, or a write-back past
+  160 MP of original, drops the original (the layer keeps what it shows). Warp, selections being
+  transformed and masks still resample as upstream does; their result is written back.
+- Why: Magnus (2026-12-07): auto smart object stopped him painting on pencil strokes and photos
+  after a transform; he agreed to Affinity-style layers that keep their original instead.
+- Files: `crates/doc/src/hr_xform.rs` (new, `PixelXform`), field in `crates/doc/src/lib.rs`;
+  `crates/engine/src/hr_xform.rs` (new); `// fork:` lines in `cmd/transform_cmds.rs`
+  (`apply_transform`), `canvas_geom.rs` (`transform_layer_geometry`), `jobs.rs` (`dispatch`,
+  sync before and after), `prefs.rs` (`apply_prefs`), `cmd/layer_multi_cmds/damage.rs`;
+  `crates/format/src/{manifest,convert}.rs` (`PixelXformM`).
+- On sync: a new `Layer` field upstream adds sits next to ours (literal in `Layer::new`, destructure
+  in `damage.rs`, format convert). If upstream changes `apply_transform`'s pixel branch or how
+  Image Size/turns call `transform_layer_geometry`, re-hook `hr_xform::transform` / `geometry`.
+- Animation mode can key position/scale/rotation through `edit.transform` (`matrix`), which keeps
+  the original; `hr_xform::original(layer)` gives the source and map.
 
 ### Sharp type and shapes when zoomed in (since 2026-12-05)
 - What: past 100 % zoom, when the part in view holds type, shape layers or vector masks, Photo

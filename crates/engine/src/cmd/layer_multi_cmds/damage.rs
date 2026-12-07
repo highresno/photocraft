@@ -189,6 +189,7 @@ fn layer_pixels_cmp(a: &Layer, b: &Layer, surf: SurfaceCmp) -> bool {
         advanced,
         video: _,
         xmp: _,
+        hr_xform: _, // fork: the original isn't drawn
     } = a;
     *id == b.id
         && *visible == b.visible
