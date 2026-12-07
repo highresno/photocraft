@@ -215,6 +215,10 @@ pub(crate) fn apply_filter_to_surface_in(
     if let Some(kind) = id.strip_prefix("image.adjustments.") {
         return crate::adjust_cmds::adjust_as_filter(kind, params, surf);
     }
+    // fork: live Flame, Tree and Picture Frame (UPSTREAM.md › Effects menu).
+    if let Some(out) = crate::render_cmds::apply_to_surface(id, params, surf, canvas) {
+        return Ok(Some(out));
+    }
     // WebAssembly plug-in smart filters (plugin_cmds).
     if id == crate::plugin_cmds::RUN {
         return Ok(crate::plugin_cmds::apply_to_surface(id, params, surf, selection, canvas));

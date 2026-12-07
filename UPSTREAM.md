@@ -3127,6 +3127,18 @@ the same commit. Format:
 - On sync: new `FilterParams` matches in `crates/algo/src/lib.rs` need the `HrLook` arm; keep the
   `hr_prepared` lines in `apply_tiled_with_impl`.
 
+### Flame, Tree and Picture Frame are live (since 2026-12-07)
+- What: Effects › Render › Flame…, Tree… and Picture Frame… on a pixel layer add a live Effect
+  (changeable later) instead of drawing into the pixels. A live Flame keeps the path it followed
+  (`__paths` in its params). New layer, a locked layer, a targeted channel or some colour
+  channels, and `"destructive": true` still draw pixels as before. With this, every Filter menu
+  command that is a filter becomes a live Effect (audit test `engine/src/cmd/fx_layer_cmds/hr_live_audit_tests.rs`,
+  ignored; Vanishing Point stays a pixel edit: it paints into perspective planes).
+- Why: Magnus asked that every filter can be used as an effect.
+- Files: `crates/engine/src/cmd/render_cmds.rs` (`draw` live branch, `*_prims`, `apply_to_surface`),
+  `crates/engine/src/filters.rs` (`apply_filter_to_surface_in` hook).
+- On sync: if upstream changes `render_cmds.rs`, keep the prims builders separate from `draw`.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)

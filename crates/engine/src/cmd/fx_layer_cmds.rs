@@ -1472,6 +1472,8 @@ mod hr_transfer; // fork: drag effects between layers
 #[cfg(test)]
 mod hr_audit_tests;
 #[cfg(test)]
+mod hr_live_audit_tests;
+#[cfg(test)]
 mod hr_group_fx_tests;
 #[cfg(test)]
 mod hr_stage_mask_tests;

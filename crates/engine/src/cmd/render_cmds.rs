@@ -99,14 +99,35 @@ fn flame_paths(s: &Session, p: &Value) -> Option<Vec<Vec<(f32, f32)>>> {
     (!polys.is_empty()).then_some(polys)
 }
 
-/// Draws `prims` onto the target layer as one undo step.
-fn draw(s: &mut Session, label: &str, p: &Value, prims: Vec<Prim>, extra: Value) -> Result<Value> {
+/// Draws `prims` onto the target layer as one undo step. fork: on a pixel layer it is a live
+/// Effect with params `live_p`, unless `"destructive": true` (UPSTREAM.md › Effects menu).
+fn draw(s: &mut Session, cmd: &str, label: &str, p: &Value, live_p: &Value, prims: Vec<Prim>, extra: Value) -> Result<Value> {
     let want_new = p.get("newLayer").and_then(Value::as_bool).unwrap_or(false);
     let target = p.get("layer").map(|_| crate::commands::layer_param(s, p)).transpose()?;
     let count = prims.len();
+    // fork: a targeted channel or some colour channels keep drawing pixels, as before.
+    let destructive = p.get("destructive").and_then(Value::as_bool) == Some(true)
+        || crate::channel_cmds::edits_channel(s)
+        || crate::color_channels::target(s, p).ok().flatten().is_some();
     let (layer, created, used) = s.edit(label, |doc, active| {
         let id = target.or(*active);
         let raster = id.and_then(|i| doc.layer(i)).is_some_and(|l| matches!(l.content, LayerContent::Raster(_)));
+        if let Some(lid) = id.filter(|_| raster && !want_new && !destructive)
+            && doc.layer(lid).is_some_and(crate::fx_layer_cmds::takes_live_filters)
+            && !doc.effective_locks(lid).pixels
+            && !doc.effective_locks(lid).all
+        {
+            let mut params = live_p.clone();
+            if let Some(o) = params.as_object_mut() {
+                o.remove("layer");
+                o.remove("newLayer");
+                o.remove("destructive");
+            }
+            let sf = photocraft_doc::SmartFilter { command: cmd.to_string(), params, blend: photocraft_color::BlendMode::Normal, opacity: 1.0, visible: true };
+            let selection = doc.selection.clone();
+            crate::fx_layer_cmds::add_live_filter(doc, lid, sf, selection.as_ref())?;
+            return Ok((lid, false, Rect::EMPTY));
+        }
         let (id, created) = if want_new || !raster {
             let l = Layer::new(label.trim_end_matches('…'), LayerContent::Raster(Surface::new(doc.pixel_format())));
             let nid = crate::layer_place::insert_new(doc, *active, l, crate::layer_place::Place::AutoEditable);
@@ -142,7 +163,24 @@ fn canvas(s: &Session) -> Result<Rect> {
 }
 
 fn run_flame(s: &mut Session, p: &Value) -> Result<Value> {
+    let found = flame_paths(s, p);
+    let used_path = found.is_some();
+    let prims = flame_prims(p, found.clone(), canvas(s)?)?;
+    // fork: a live Flame keeps the path it followed (UPSTREAM.md › Effects menu).
+    let mut live_p = p.clone();
+    if let (Some(o), Some(paths)) = (live_p.as_object_mut(), found) {
+        o.insert(LIVE_PATHS.into(), json!(paths.iter().map(|pl| pl.iter().map(|(x, y)| [*x, *y]).collect::<Vec<_>>()).collect::<Vec<_>>()));
+    }
+    draw(s, "filter.render.flame", "Flame…", p, &live_p, prims, json!({ "usedPath": used_path }))
+}
+
+/// fork: the polylines a live Flame follows, kept in its params.
+const LIVE_PATHS: &str = "__paths";
+
+/// Flame's primitives for `p` along `paths` (else the default path over `c`).
+fn flame_prims(p: &Value, paths: Option<Vec<Vec<(f32, f32)>>>, c: Rect) -> Result<Vec<Prim>> {
     let mut m = normalized(p, &["color"]);
+    m.remove(LIVE_PATHS);
     if !m.get("useCustomColor").and_then(Value::as_bool).unwrap_or(m.contains_key("color")) {
         m.remove("color");
     }
@@ -155,21 +193,22 @@ fn run_flame(s: &mut Session, p: &Value) -> Result<Value> {
     }
     whole_numbers(&mut m, &["seed"]);
     let spec: FlameSpec = spec_from(m)?;
-    let found = flame_paths(s, p);
-    let used_path = found.is_some();
-    let paths = found.unwrap_or_else(|| {
-        let c = canvas(s).unwrap_or(Rect::new(0, 0, 1, 1));
+    let paths = paths.unwrap_or_else(|| {
         if spec.flame_type == render2::FlameType::CandleLight {
             vec![vec![(c.x0 as f32 + c.width() as f32 * 0.5, c.y0 as f32 + c.height() as f32 * 0.75)]]
         } else {
             vec![render2::default_flame_path(c)]
         }
     });
-    let prims = render2::flame(&spec, &paths);
-    draw(s, "Flame…", p, prims, json!({ "usedPath": used_path }))
+    Ok(render2::flame(&spec, &paths))
 }
 
 fn run_tree(s: &mut Session, p: &Value) -> Result<Value> {
+    let (prims, name) = tree_prims(p, canvas(s)?)?;
+    draw(s, "filter.render.tree", "Tree…", p, p, prims, json!({ "treeType": name }))
+}
+
+fn tree_prims(p: &Value, c: Rect) -> Result<(Vec<Prim>, &'static str)> {
     let mut m = normalized(p, &["leavesColor", "branchesColor"]);
     index_param(&mut m, "baseTreeType", &render2::tree_type_names());
     if m.contains_key("leavesColor") && !m.contains_key("defaultLeaves") {
@@ -180,19 +219,47 @@ fn run_tree(s: &mut Session, p: &Value) -> Result<Value> {
     }
     whole_numbers(&mut m, &["baseTreeType", "lightDirection", "seed"]);
     let spec: TreeSpec = spec_from(m)?;
-    let prims = render2::tree(&spec, canvas(s)?);
-    let name = render2::tree_type_names()[(spec.base_tree_type.clamp(1, 34) - 1) as usize];
-    draw(s, "Tree…", p, prims, json!({ "treeType": name }))
+    let prims = render2::tree(&spec, c);
+    let name = render2::tree_type_names().get((spec.base_tree_type.clamp(1, 34) - 1) as usize).copied().unwrap_or_default();
+    Ok((prims, name))
 }
 
 fn run_frame(s: &mut Session, p: &Value) -> Result<Value> {
+    let (prims, name) = frame_prims(p, canvas(s)?)?;
+    draw(s, "filter.render.pictureFrame", "Picture Frame…", p, p, prims, json!({ "frame": name }))
+}
+
+fn frame_prims(p: &Value, c: Rect) -> Result<(Vec<Prim>, &'static str)> {
     let mut m = normalized(p, &["vineColor", "flowerColor", "leafColor"]);
     index_param(&mut m, "frame", &render2::FRAME_STYLES);
     whole_numbers(&mut m, &["frame", "lines", "seed"]);
     let spec: FrameSpec = spec_from(m)?;
-    let prims = render2::picture_frame(&spec, canvas(s)?);
-    let name = render2::FRAME_STYLES[(spec.frame.clamp(1, render2::FRAME_STYLES.len() as u32) - 1) as usize];
-    draw(s, "Picture Frame…", p, prims, json!({ "frame": name }))
+    let prims = render2::picture_frame(&spec, c);
+    let name = render2::FRAME_STYLES.get((spec.frame.clamp(1, render2::FRAME_STYLES.len() as u32) - 1) as usize).copied().unwrap_or_default();
+    Ok((prims, name))
+}
+
+/// fork: a live Flame, Tree or Picture Frame drawn again onto `surf` (the layer's pixels in its
+/// Effects list) over `canvas` (UPSTREAM.md › Effects menu). `None` for other ids or bad params.
+pub(crate) fn apply_to_surface(id: &str, params: &Value, surf: &Surface, canvas: Rect) -> Option<Surface> {
+    let prims = match id {
+        "filter.render.flame" => {
+            let paths: Option<Vec<Vec<(f32, f32)>>> = params.get(LIVE_PATHS).and_then(Value::as_array).map(|a| {
+                a.iter()
+                    .filter_map(Value::as_array)
+                    .map(|pl| pl.iter().filter_map(|pt| Some((pt.get(0)?.as_f64()? as f32, pt.get(1)?.as_f64()? as f32))).collect::<Vec<_>>())
+                    .filter(|v| !v.is_empty())
+                    .collect()
+            });
+            flame_prims(params, paths.filter(|v| !v.is_empty()), canvas).ok()?
+        }
+        "filter.render.tree" => tree_prims(params, canvas).ok()?.0,
+        "filter.render.pictureFrame" => frame_prims(params, canvas).ok()?.0,
+        _ => return None,
+    };
+    let mut out = surf.clone();
+    render2::composite(&mut out, &prims, canvas, None);
+    Some(out)
 }
 
 fn has_doc(s: &Session) -> std::result::Result<(), String> {
@@ -240,6 +307,7 @@ mod tests {
     use super::*;
 
     fn session(depth: u64) -> Session {
+        crate::fx_layer_cmds::upstream_filters_for_test();
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 160, "height": 120, "depth": depth})).unwrap();
         assert_eq!(Some(s.active().unwrap().doc.depth), crate::document_preset_cmds::sample_type(depth));
