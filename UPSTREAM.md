@@ -68,7 +68,9 @@ the same commit. Format:
   with an icon, title and the question, then the answers as menu rows with their key (Enter for
   the default, Esc to cancel, D for Delete beside Apply). Covers Delete Layer (Layers panel trash,
   with Don't show again), a layer or vector mask dropped on the trash, Delete Anchor Point on a live
-  shape (Don't show again), and Save's two "Replace?" questions. They are still the same dialogs in
+  shape (Don't show again), Save's two "Replace?" questions, and the Rasterize question
+  (Rasterize, Convert to Smart Object where offered, first on vector layers; R / S keys). They are
+  still the same dialogs in
   the UI state, so the control channel, `ui.dialog.confirm`/`cancel` and the prompts' own
   `confirm` code are unchanged.
 - Why: Magnus wants one look and one piece of code per concept; these were the last window-style
@@ -109,7 +111,8 @@ the same commit. Format:
   (renamed from `hr_vector_names.rs`), `lib.rs`, `i18n.rs`, `menus.rs` (`top_title` delegates),
   `menus/items.rs`, `panels/hr_vector_panels.rs`, `panels/hr_stroke_panel.rs`,
   `dialogs/hr_swatch_pick.rs`, `panels/hr_anim.rs`, `crates/engine/src/hr_vector_layer.rs` and
-  its callers.
+  its callers. Fixed-meaning colours (timeline animation states, layer kind colours) live in
+  `crates/ui-egui/src/hr_tokens.rs`, used by `panels/hr_anim.rs` and `panels/hr_layers_finder.rs`.
 - Effects names (later the same day): the menu catalogue (`menu_catalog.rs`), the layer menu
   (`panels/layer_menu_ui.rs`) and the canvas menus keep upstream's text again ("Layer Style",
   "Copy Layer Style", "Rasterize Layer Style", "Disable Smart Filters"…); `hr_labels` shows them as
