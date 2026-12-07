@@ -73,7 +73,9 @@ the same commit. Format:
   softness. Works on empty layers (the light becomes the layer's pixels) and Adjustment Layers.
   Every flare value and the optical centre can be keyframed in Animation mode (K over a value,
   Auto Key, or a key on an existing track when the value changes). Upstream's Photoshop-matched
-  single flare stays as "Classic Lens Flare…".
+  single flare stays as "Classic Lens Flare…". In the live effect's window a render landing
+  mid-drag no longer resets the form (`panels/hr_fx_props.rs` keeps the fields while the pointer
+  is down, and keeps `__selected` on a re-read); this also helps Blur Gallery pins.
 - Why: Magnus wants After Effects-style flares he can place, scale and animate, without
   destructive filters.
 - Files: `crates/algo/src/hr_flare.rs` (renderer, presets; `FilterParams::HrLensFlare`),

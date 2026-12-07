@@ -261,6 +261,13 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     let mut new = false;
     let mut state = match ctx.data(|d| d.get_temp::<FilterState>(filter_state_id())) {
         Some(s) if s.layer == layer_id && s.index == index && s.synced == filter.params => s,
+        // fork: an edit's render landing mid-drag (a pin or flare on the image) must not reset the
+        // form under the pointer: keep the fields, take the new params as synced (UPSTREAM.md ›
+        // Lens Flare).
+        Some(mut s) if s.layer == layer_id && s.index == index && stage.is_none() && ctx.input(|i| i.pointer.any_down()) => {
+            s.synced = filter.params.clone();
+            s
+        }
         prev => {
             new = true;
             let fields = match &stage {
@@ -293,6 +300,14 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
                     fields
                 }
             };
+            // fork: the same effect re-read (undo, a render landing): keep which pin or flare is
+            // selected (UPSTREAM.md › Lens Flare).
+            let mut fields = fields;
+            if let Some(p) = prev.as_ref().filter(|p| p.layer == layer_id && p.index == index)
+                && let Some(sel) = p.fields.get("__selected").cloned()
+            {
+                fields.insert("__selected".into(), sel);
+            }
             let applied = form_value(stage.is_some(), &fields);
             let step = prev.map_or(0, |p| p.step);
             FilterState { layer: layer_id, index, synced: filter.params.clone(), fields, applied, step, fresh: true }
