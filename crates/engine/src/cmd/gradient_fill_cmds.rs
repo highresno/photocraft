@@ -317,10 +317,15 @@ pub fn new_layer(s: &Session, doc: &Document, p: &Value) -> Result<Layer> {
 }
 
 fn create(s: &mut Session, p: &Value) -> Result<Value> {
-    let layer = {
+    let mut layer = {
         let d = s.active().ok_or(EngineError::NoDocument)?;
         new_layer(s, &d.doc, p)?
     };
+    // fork: the Gradient tool's fill layer always comes with a mask, all white without a selection,
+    // ready to paint into (UPSTREAM.md › Gradient Fill with a white mask).
+    if layer.mask.is_none() {
+        layer.mask = Some(photocraft_doc::LayerMask::reveal_all());
+    }
     let id = s.edit("New Gradient Fill Layer", |doc, active| {
         doc.selection = None;
         let id = crate::layer_place::insert_new(doc, *active, layer, crate::layer_place::Place::AutoEditable);

@@ -71,16 +71,17 @@ fn create_masks_with_the_selection_drops_it_and_undo_restores_it() {
     }
 }
 
-/// Verifies that `gradient.fill.create` without an active selection leaves the new layer unmasked.
+/// fork: `gradient.fill.create` without an active selection gives the new layer an all-white mask.
 #[test]
-fn create_without_a_selection_adds_an_unmasked_fill_layer() {
+fn create_without_a_selection_adds_a_white_masked_fill_layer() {
     for depth in [8, 16, 32] {
         let mut s = session(depth);
         let r = s.execute(CREATE, json!({"from": [100, 100], "to": [700, 500]})).unwrap();
         let id = LayerId(r["layer"].as_u64().unwrap());
         let d = s.active().unwrap();
         let l = d.doc.layer(id).unwrap();
-        assert!(l.mask.is_none(), "{depth}-bit without selection has no mask");
+        let mask = l.mask.as_ref().expect("a mask");
+        assert!(mask.surface.pixel(400, 300).first().is_some_and(|v| *v >= 1.0), "{depth}-bit without selection: the mask reveals everything");
         assert!(d.doc.selection.is_none(), "{depth}-bit still has no selection");
     }
 }

@@ -2752,6 +2752,14 @@ the same commit. Format:
   `tests/it/eyedropper_ring.rs`.
 - On sync: if upstream changes the ring, keep our box; the `eyedropperRing` setting name is unchanged.
 
+### Gradient Fill with a white mask (since 2026-12-07)
+- What: the Gradient tool's new Gradient Fill layer always has a layer mask; all white without a
+  selection (the selection's shape with one, as before).
+- Why: Magnus asked, to paint the gradient away at once.
+- Files: `crates/engine/src/cmd/gradient_fill_cmds.rs` (`create`), test in
+  `gradient_fill_selection_tests.rs`.
+- On sync: keep the mask step in `create`.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)
