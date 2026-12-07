@@ -393,6 +393,11 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         command = Some(("layer.renameLayer", json!({"layer": id.0, "name": text.trim()})));
                     }
                     ctx.data_mut(|d| d.remove::<(u64, String)>(rename_id()));
+                } else {
+                    // fork: keep what was typed for the next frame (it was lost before, so a
+                    // rename never stuck).
+                    let typed = (id.0, text.clone());
+                    ctx.data_mut(|d| d.insert_temp(rename_id(), typed));
                 }
             } else {
                 let name_y = if r.size.is_empty() { rect.center().y } else { rect.center().y - 7.0 };
