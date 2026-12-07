@@ -173,11 +173,15 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
             edit = Some(json!({"layer": layer.id.0, "x": x.round(), "y": y.round(), "coalesce": key("xy")}));
         }
     });
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(tl!("Artboard Background Color")).color(t.text_dim).size(12.0));
-    });
-    ui.horizontal(|ui| {
+    // fork: artboards are transparent; the background is a layer (UPSTREAM.md › Illustrator-style artboards).
+    let hr = photocraft_engine::artboard_cmds::hr_model::enabled();
+    if !hr {
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(tl!("Artboard Background Color")).color(t.text_dim).size(12.0));
+        });
+    }
+    if !hr { ui.horizontal(|ui| {
         let mut bg = a.background.name().to_string();
         let opts = [
             ("white".to_string(), tl!("White")),
@@ -206,7 +210,7 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
                 pick = Some(c.to_rgb());
             }
         }
-    });
+    }); }
     if let Some(p) = edit
         && let Err(e) = app.run("layer.artboard.set", p)
     {

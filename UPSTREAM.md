@@ -2117,6 +2117,11 @@ the same commit. Format:
   `dialogs/camera_raw_ui/convert.rs`); Liquify and Filter Gallery fit and show only that artboard
   (`hr_view` in `liquify_ui.rs`, `gallery_ui.rs`; their maths still run on the canvas, as OK does).
   Vanishing Point works on the main canvas, so it needs nothing.
+  Artboards are always transparent (`hr_model::transparent_boards`, on open, File › New and after
+  every edit): a board's white/black/custom background becomes a Solid Color fill layer
+  "Background" at the bottom of its layers; New Document › Transparent makes none. The artboard
+  background controls (Artboard tool bar, Properties) are hidden. Every export keeps alpha where
+  its format has it (upstream's encoders); JPG and the like flatten as before.
 - Why: Magnus (2026-12-06) finds canvas vs artboard confusing and wants Illustrator's model.
 - How: an artboard is still upstream's top-level artboard group inside (so PSD, Artboards to
   Files and every artboard command keep working); the Layers panel already hides it (Artboards

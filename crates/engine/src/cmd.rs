@@ -331,6 +331,7 @@ fn build() -> Vec<CommandSpec> {
                     d
                 };
                 doc.resolution_dpi = res;
+                crate::artboard_cmds::hr_model::ensure_if_enabled(&mut doc); // fork: background as a fill layer (UPSTREAM.md › Illustrator-style artboards)
                 // Photoshop's New Document › Color Profile: tag the document with another profile
                 // than the working space (#321). Checked before the document opens.
                 if let Some(spec) = p.get("profile").and_then(Value::as_str).filter(|spec| !matches!(*spec, "working" | "none")) {

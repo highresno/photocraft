@@ -353,7 +353,10 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
         let r = app.run("layer.artboard.set", p);
         report(app, r);
     }
-    bar::background(app, ui);
+    // fork: artboards are transparent; the background is a layer (UPSTREAM.md › Illustrator-style artboards).
+    if !photocraft_engine::artboard_cmds::hr_model::enabled() {
+        bar::background(app, ui);
+    }
     crate::widgets::vline(ui, 22.0);
     let has_doc = app.session.active().is_some();
     // Drawn as the primary button while the placing mode is on.

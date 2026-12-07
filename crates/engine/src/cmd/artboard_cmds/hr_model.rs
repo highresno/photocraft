@@ -41,6 +41,7 @@ pub fn enabled() -> bool {
 /// transparent.
 pub fn ensure(doc: &mut Document) {
     if doc.has_artboards() {
+        transparent_boards(doc);
         // Pasteboard work past the canvas shows at once.
         let _ = super::fit_canvas(doc);
         return;
@@ -48,7 +49,8 @@ pub fn ensure(doc: &mut Document) {
     if doc.size.width == 0 || doc.size.height == 0 {
         return;
     }
-    let background = if doc.background().is_some() { ArtboardBackground::White } else { ArtboardBackground::Transparent };
+    // Always transparent: a Background stays as a normal layer at the bottom.
+    let background = ArtboardBackground::Transparent;
     if let Some(bg) = doc.background_mut() {
         crate::extra_cmds::unlock_background(bg);
     }
@@ -272,4 +274,32 @@ pub fn preview_bounds(doc: &Document, layer: LayerId) -> Rect {
         return doc.bounds();
     }
     doc.artboard_of(layer).and_then(|b| doc.layer(b)).and_then(Layer::artboard).map_or_else(|| doc.bounds(), |a| a.rect.intersect(&doc.bounds()))
+}
+
+/// Artboards are always transparent, as in Illustrator: a board that paints a colour (white from
+/// File › New or Photoshop, a background picked later) gets that colour as a Solid Color fill
+/// layer "Background" at the bottom of its layers instead, and the board itself turns transparent.
+/// It looks the same, and a PNG of a board without that layer keeps its alpha.
+pub(crate) fn transparent_boards(doc: &mut Document) {
+    for l in &mut doc.layers {
+        let colour = match l.artboard().map(|a| a.background) {
+            Some(ArtboardBackground::White) => photocraft_color::Color::WHITE,
+            Some(ArtboardBackground::Black) => photocraft_color::Color::BLACK,
+            Some(ArtboardBackground::Custom(c)) => c,
+            _ => continue,
+        };
+        if let Some(a) = l.artboard_mut() {
+            a.background = ArtboardBackground::Transparent;
+        }
+        if let Some(children) = l.children_mut() {
+            children.insert(0, Layer::new("Background", photocraft_doc::LayerContent::Fill(photocraft_doc::Fill::Solid(colour))));
+        }
+    }
+}
+
+/// [`transparent_boards`] while the model is on (after every edit).
+pub(crate) fn transparent_boards_if_enabled(doc: &mut Document) {
+    if enabled() && doc.layers.iter().any(|l| l.artboard().is_some_and(|a| a.background != ArtboardBackground::Transparent)) {
+        transparent_boards(doc);
+    }
 }

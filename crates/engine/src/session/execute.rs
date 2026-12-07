@@ -286,6 +286,7 @@ impl Session {
         crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork: one vector layer type
         crate::hr_vector_layer::drop_emptied_if_enabled(&before, &mut doc, &mut active); // fork: emptied Vector layers go
         crate::artboard_cmds::hr_model::settle_if_enabled(&before, &mut doc, label, &mut active); // fork: layers belong to the board they are on
+        crate::artboard_cmds::hr_model::transparent_boards_if_enabled(&mut doc); // fork: boards are transparent
         if let Err(error) = photocraft_raster::spill::check_since(scratch_generation).and_then(|()| before.scratch_health()).and_then(|()| doc.scratch_health())
         {
             st.active_layer = previous_active_layer;
