@@ -358,7 +358,8 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         stack_cache::put(placed_key, &stage);
         Ok(stage)
     };
-    let filters: Vec<&SmartFilter> = sm.smart_filters.iter().filter(|f| sm.filters_enabled && f.visible).collect();
+    // fork: vector effects change the Vector layer's shapes, not pixels (hr_vector_fx).
+    let filters: Vec<&SmartFilter> = sm.smart_filters.iter().filter(|f| sm.filters_enabled && f.visible && !photocraft_doc::is_vector_stage(&f.command)).collect();
     if filters.is_empty() {
         return Ok(Some(placed()?.surface));
     }

@@ -694,6 +694,11 @@ pub(crate) fn refresh_live(doc: &mut Document) {
             fresh = true;
         }
         let Some(sm) = l.effects.live.as_deref_mut() else { continue };
+        // fork: only vector effects: nothing to render (hr_vector_fx draws them as shapes).
+        if !pixel_stages(sm) {
+            sm.cache = None;
+            continue;
+        }
         let (contents, missing) = (sm.contents_id, sm.cache.is_none());
         let masks = crate::cmd::hr_live_depth::mix(masks_fingerprint(Some(l)), depth);
         let stale = match l.source_surface() {
@@ -729,7 +734,7 @@ pub(crate) fn stale_live(doc: &Document) -> Vec<LayerId> {
     let mut out = Vec::new();
     for (_, _, l) in doc.walk() {
         let Some(sm) = l.effects.live.as_deref() else { continue };
-        if !l.visible || sm.smart_filters.is_empty() {
+        if !l.visible || sm.smart_filters.is_empty() || !pixel_stages(sm) {
             continue;
         }
         let masks = crate::cmd::hr_live_depth::mix(masks_fingerprint(Some(l)), crate::cmd::hr_live_depth::stack_key(doc, l.id));
@@ -747,6 +752,11 @@ pub(crate) fn stale_live(doc: &Document) -> Vec<LayerId> {
     out
 }
 
+/// fork: whether stack `sm` holds anything that draws pixels (not only vector effects).
+pub(crate) fn pixel_stages(sm: &SmartObject) -> bool {
+    sm.smart_filters.iter().any(|f| !photocraft_doc::is_vector_stage(&f.command))
+}
+
 /// Re-render layer `id`'s live filters now. `Ok(false)` when it has none.
 pub(crate) fn refresh_live_layer(doc: &mut Document, id: LayerId) -> Result<bool> {
     refresh_live_layer_in(doc, id, &crate::jobs::JobCtx::new())
@@ -755,6 +765,13 @@ pub(crate) fn refresh_live_layer(doc: &mut Document, id: LayerId) -> Result<bool
 /// [`refresh_live_layer`] under a job's cancellation context.
 pub(crate) fn refresh_live_layer_in(doc: &mut Document, id: LayerId, ctx: &crate::jobs::JobCtx) -> Result<bool> {
     let Some(sm) = doc.layer(id).and_then(|l| l.effects.live.as_deref()).cloned() else { return Ok(false) };
+    // fork: only vector effects: they are shapes, there is nothing to render (hr_vector_fx).
+    if !pixel_stages(&sm) {
+        if let Some(live) = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()) {
+            live.cache = None;
+        }
+        return Ok(true);
+    }
     let Some(px) = crate::smart_cmds::render_in_ctx(doc, &sm, ctx)? else { return Ok(false) };
     if let Some(live) = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()) {
         live.cache = Some(px);

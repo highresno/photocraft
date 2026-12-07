@@ -129,3 +129,70 @@ fn a_sources_own_fill_is_kept() {
     s.execute("vector.effects", json!({"layer": v.0, "symmetry": null})).unwrap();
     assert!((s.active().unwrap().doc.layer(id).unwrap().fill_opacity - 0.25).abs() < 1e-6);
 }
+
+/// The effects are entries of the Vector layer's Effects list: added there, hidden by their eye,
+/// and they draw no pixels of their own (the group still composites its shapes).
+#[test]
+fn symmetry_lives_in_the_effects_list() {
+    let (mut s, v, _) = setup();
+    let r = s.execute(super::SYMMETRY, json!({"center": [100, 100]})).unwrap();
+    assert_eq!(r["layer"].as_u64(), Some(v.0));
+    let l = s.active().unwrap().doc.layer(v).unwrap().clone();
+    let sm = l.effects.live.as_deref().unwrap();
+    assert_eq!(sm.smart_filters.len(), 1);
+    assert_eq!(sm.smart_filters[0].command, super::SYMMETRY);
+    assert!(!l.live_active(), "vector effects alone render no pixel stack");
+    assert!(dark(&s, 160, 100));
+    s.execute("layer.smartFilter.setVisible", json!({"layer": v.0, "index": 0})).unwrap();
+    assert!(!dark(&s, 160, 100), "hidden by its eye");
+    assert_eq!(generated(&s), 0);
+    s.execute("layer.smartFilter.setVisible", json!({"layer": v.0, "index": 0})).unwrap();
+    s.execute("layer.smartFilter.setParams", json!({"layer": v.0, "index": 0, "params": {"mode": "horizontal", "center": [100, 60]}})).unwrap();
+    assert!(!dark(&s, 160, 100) && dark(&s, 40, 20), "mirrored across y = 60 now");
+    s.execute("layer.smartFilter.delete", json!({"layer": v.0, "index": 0})).unwrap();
+    assert_eq!(generated(&s), 0);
+}
+
+/// Order matters: Offset after Symmetry grows the welded result.
+#[test]
+fn vector_effects_run_in_list_order() {
+    let (mut s, _, _) = setup();
+    s.execute(super::OFFSET, json!({"distance": 8})).unwrap();
+    s.execute(super::SYMMETRY, json!({"center": [100, 100]})).unwrap();
+    assert!(dark(&s, 15, 100) && dark(&s, 185, 100), "grown, then mirrored");
+}
+
+/// An effect mask hides the effect; the drawn shape shows there instead.
+#[test]
+fn an_effect_mask_shows_the_drawn_shape() {
+    let (mut s, v, _) = setup();
+    s.execute(super::OFFSET, json!({"distance": 8})).unwrap();
+    let stage = s.active().unwrap().doc.layer(v).unwrap().effects.live.as_deref().unwrap().smart_filters[0].params["__hrId"].as_u64().unwrap();
+    s.edit("mask", |doc, _| {
+        let l = doc.layer_mut(v).unwrap();
+        let m = &mut l.effects.stage_masks.iter_mut().find(|(id, _)| *id == stage).unwrap().1;
+        *m = photocraft_doc::LayerMask::hide_all();
+        Ok(())
+    })
+    .unwrap();
+    assert!(!dark(&s, 15, 100) && dark(&s, 40, 100), "not grown, but the shape shows");
+}
+
+/// Files from before keep their effects: the XMP settings move into the Effects list.
+#[test]
+fn old_files_move_into_the_effects_list() {
+    let (mut s, v, _) = setup();
+    s.edit("old", |doc, _| {
+        let l = doc.layer_mut(v).unwrap();
+        let x = l.xmp.as_deref().unwrap_or_default().to_string();
+        let fx = r#"{"symmetry":{"enabled":true,"mode":"vertical","center":[100,100]},"offset":{"enabled":false,"distance":5}}"#;
+        l.xmp = Some(std::sync::Arc::from(super::with_attr(&x, super::FX, Some(fx))));
+        Ok(())
+    })
+    .unwrap();
+    let l = s.active().unwrap().doc.layer(v).unwrap();
+    let cmds: Vec<(String, bool)> = l.effects.live.as_deref().unwrap().smart_filters.iter().map(|f| (f.command.clone(), f.visible)).collect();
+    assert_eq!(cmds, vec![(super::OFFSET.to_string(), false), (super::SYMMETRY.to_string(), true)]);
+    assert!(!l.xmp.as_deref().unwrap().contains(super::FX));
+    assert!(dark(&s, 160, 100));
+}

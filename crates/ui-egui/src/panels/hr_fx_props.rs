@@ -217,6 +217,11 @@ pub(crate) fn reveal_filter(app: &mut PhotocraftApp, ctx: &egui::Context, layer:
     app.ui.dock.collapsed.retain(|g| *g != crate::dock::Group::Properties);
 }
 
+/// fork: the live filter (or vector effect) whose settings are shown: (layer, index).
+pub(crate) fn selected_filter(ctx: &egui::Context) -> Option<(u64, usize)> {
+    ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id()))
+}
+
 fn clear_filter(ctx: &egui::Context) {
     ctx.data_mut(|d| {
         d.remove::<(u64, usize)>(filter_sel_id());
@@ -247,6 +252,10 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         clear_filter(&ctx);
         return false;
     };
+    // fork: Symmetry and Offset Path (UPSTREAM.md › Live Symmetry and Offset Path).
+    if photocraft_doc::is_vector_stage(&filter.command) {
+        return crate::panels::hr_vector_fx_ui::stage_page(app, ui, layer_id, index, &filter);
+    }
     let stage = photocraft_engine::fx_layer_cmds::stage_effect(&filter);
     if stage.is_none() && !has_form(&filter.command) {
         return false;
@@ -529,7 +538,9 @@ struct Overlay {
 
 /// Whether live stage `index` of `sm` has its settings form here (not its own big window).
 pub(crate) fn overlay_fits(sm: &photocraft_doc::SmartObject, index: usize) -> bool {
-    sm.smart_filters.get(index).is_some_and(|f| photocraft_engine::fx_layer_cmds::stage_effect(f).is_some() || has_form(&f.command))
+    sm.smart_filters.get(index).is_some_and(|f| {
+        photocraft_engine::fx_layer_cmds::stage_effect(f).is_some() || has_form(&f.command) || photocraft_doc::is_vector_stage(&f.command)
+    })
 }
 
 /// Open live stage `index` of `layer` in the overlay (it is selected first).

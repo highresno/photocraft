@@ -2483,6 +2483,27 @@ the same commit. Format:
 - Layers panel (2026-12-06): the generated shapes are not listed; only the shapes drawn by hand
   show (`// fork:` filter in `panels/layers.rs`).
 - On sync: nothing upstream knows about it; generated shapes are ordinary shape layers.
+- Effects list (2026-12-07, Magnus: they must sit in the Effects list like Gaussian Blur):
+  Symmetry and Offset Path are now stages of the Vector layer's Effects list (stage commands
+  `vector.fx.symmetry` / `vector.fx.offsetPath`, also the commands that add one; settings in the
+  stage params). Eye, delete, duplicate, drag to reorder and the effect mask work as for other
+  effects; several of each are allowed and they run bottom to top (before pixel effects). Click
+  shows the settings in Properties, double-click in the settings window; the Symmetry axis
+  handles show while its settings are open (or with Move / Direct / Path Selection). An effect
+  mask hides the effect where black: generated shapes get the masks (multiplied) and a generated
+  "(Original)" copy of each drawn shape shows with the inverse. The pixel stack skips vector
+  stages (`photocraft_doc::is_vector_stage`, `Layer::live_active`, `smart_cmds` `render_in`,
+  `fx_layer_cmds` `pixel_stages` in `refresh_live`/`stale_live`/`refresh_live_layer_in`), and
+  vector export ignores them (`io/hr_vector_export.rs`). Old files' `hrphoto:vectorFx` XMP moves
+  into the list on open (`hr_vector_fx::migrate`). `vector.effects` stays for scripts (edits the
+  first stage of each kind). Added from the fx menu (Vector section, only on Vector layers) and a
+  new Layers footer button between fx and the mask button (icon `vector-shape`, vector effects
+  only). The old Properties "Vector Effects" section is gone. Files: `crates/doc/src/lib.rs`,
+  engine `cmd/hr_vector_fx.rs` (+ tests), `smart_cmds/rendering.rs`, `fx_layer_cmds.rs`; UI
+  `panels/hr_vector_fx_ui.rs`, `panels/hr_fx_props.rs`, `panels/layers.rs`,
+  `dialogs/layer_style.rs`, `panels/layer_props_ui.rs`. PSD: a stack of only vector effects is
+  written as the plain group (results as shapes) with Photo's own copy kept; mixed with pixel
+  effects the group is baked to pixels, as for other filters Photoshop lacks.
 
 ### Select behind and isolation mode (since 2026-12-06)
 - What: with the Move tool, Ctrl-click (Cmd on macOS) selects the next object below the selected

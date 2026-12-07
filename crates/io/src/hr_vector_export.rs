@@ -91,7 +91,8 @@ fn not_vector(layer: &Layer, format: Format) -> Option<&'static str> {
         return Some("layer effects");
     }
     // The Effects list (filters and effects in free order) draws pixels too.
-    if layer.effects.live.as_ref().is_some_and(|sm| sm.smart_filters.iter().any(|f| f.visible)) {
+    // fork: vector effects (Symmetry, Offset Path) are already shapes in the layer.
+    if layer.effects.live.as_ref().is_some_and(|sm| sm.smart_filters.iter().any(|f| f.visible && !photocraft_doc::is_vector_stage(&f.command))) {
         return Some("effects");
     }
     match &layer.content {

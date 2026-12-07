@@ -729,6 +729,11 @@ pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate:
             }
         }
     }
+    // fork: vector effects on Vector layers (UPSTREAM.md › Live Symmetry and Offset Path).
+    if crate::panels::hr_vector_fx_ui::applies(app, layer) {
+        ui.separator();
+        crate::panels::hr_vector_fx_ui::menu_items(app, ui, menu, layer);
+    }
     // Live filters: the filter's own dialog, then a live filter on the layer.
     ui.separator();
     for &(id, label) in LIVE_FILTERS {

@@ -1,24 +1,30 @@
 //! fork: live vector effects on Vector layers (UPSTREAM.md › Live Symmetry and Offset Path).
 //!
-//! A Vector layer can carry a Symmetry effect (mirror across a vertical, horizontal or both axes,
-//! or radial copies with or without mirroring, about a centre and angle; optional Weld across the
-//! axis and Clip at the axis) and an Offset Path effect (grow or shrink every filled shape, with
-//! round, miter or bevel joins). Offset runs first, then Symmetry.
+//! A Vector layer's Effects list can hold Symmetry (mirror across a vertical, horizontal or both
+//! axes, or radial copies with or without mirroring, about a centre and angle; optional Weld
+//! across the axis and Clip at the axis) and Offset Path (grow or shrink every filled shape, with
+//! round, miter or bevel joins) as stages like any other effect: command [`SYMMETRY`] or
+//! [`OFFSET`], settings in the stage params, eye = the stage's visibility, its own effect mask,
+//! and free order (they run bottom to top, before the pixel effects, which see their result).
+//! The pixel stack skips them (`photocraft_doc::is_vector_stage`).
 //!
-//! Settings live in the Vector layer's own XMP packet (`hrphoto:vectorFx`). The result is real
-//! vector shapes: after every edit (`refresh`, from `Session::edit_with` and when a document
-//! opens) each shape the user drew (a *source*) gets generated shape layers right above it (marked
-//! `hrphoto:fxOf`) that draw the effect's result, and the source itself is drawn at Fill
-//! [`HIDDEN`] so only the result shows. Sources stay selectable and editable, and a click on a
-//! generated shape picks its source. PSD, SVG and `.pcraft` therefore see ordinary shapes.
-//! Expand (`vector.effects` with `expand`) keeps the generated shapes as plain ones, drops the
-//! sources and the settings. Regeneration is skipped while nothing it depends on changed
-//! (`hrphoto:fxKey`).
+//! The result is real vector shapes: after every edit (`refresh`, from `Session::edit_with` and
+//! when a document opens) each shape the user drew (a *source*) gets generated shape layers right
+//! above it (marked `hrphoto:fxOf`) that draw the effect's result, and the source itself is drawn
+//! at Fill [`HIDDEN`] so only the result shows. Where the effect masks hide the effect, a
+//! generated copy of the source shows instead. Sources stay selectable and editable, and a click
+//! on a generated shape picks its source. PSD, SVG and `.pcraft` therefore see ordinary shapes.
+//! Expand keeps the generated shapes as plain ones, drops the sources and the vector effects.
+//! Regeneration is skipped while nothing it depends on changed (`hrphoto:fxKey`). Files from
+//! before kept the settings in the Vector layer's XMP (`hrphoto:vectorFx`): they move into the
+//! Effects list when the document opens ([`migrate`]).
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-use photocraft_doc::{Document, Layer, LayerContent, LayerId, Path, ShapeLayer};
+use photocraft_color::{BlendMode, PixelFormat};
+use photocraft_doc::{Document, Layer, LayerContent, LayerId, LayerMask, Path, ShapeLayer, SmartFilter, SmartObject};
+use photocraft_raster::Surface;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use vectorcraft_geom::{Anchor, PathData, Point, SubPath};
@@ -31,6 +37,11 @@ use crate::vector_cmds::{bad, refresh_shape};
 use crate::{EngineError, Result, Session};
 
 const CMD: &str = "vector.effects";
+/// The command (and stage command) of a Symmetry effect.
+pub const SYMMETRY: &str = "vector.fx.symmetry";
+/// The command (and stage command) of an Offset Path effect.
+pub const OFFSET: &str = "vector.fx.offsetPath";
+/// Settings of files from before the Effects list (migrated on open).
 const FX: &str = "hrphoto:vectorFx";
 const KEY: &str = "hrphoto:fxKey";
 const OF: &str = "hrphoto:fxOf";
@@ -47,7 +58,6 @@ const MAX_GENERATED: usize = 4000;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Symmetry {
-    pub enabled: bool,
     /// "vertical" | "horizontal" | "both" | "radial".
     pub mode: String,
     /// Radial copies, 3 to 32.
@@ -65,14 +75,13 @@ pub struct Symmetry {
 
 impl Default for Symmetry {
     fn default() -> Self {
-        Symmetry { enabled: true, mode: "vertical".into(), copies: 6, mirror: false, center: [0.0, 0.0], angle: 0.0, weld: false, clip: false }
+        Symmetry { mode: "vertical".into(), copies: 6, mirror: false, center: [0.0, 0.0], angle: 0.0, weld: false, clip: false }
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Offset {
-    pub enabled: bool,
     /// How far (px), always positive; `inside` shrinks.
     pub distance: f64,
     pub inside: bool,
@@ -83,21 +92,78 @@ pub struct Offset {
 
 impl Default for Offset {
     fn default() -> Self {
-        Offset { enabled: true, distance: 10.0, inside: false, join: "round".into(), miter_limit: 4.0 }
+        Offset { distance: 10.0, inside: false, join: "round".into(), miter_limit: 4.0 }
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct VectorFx {
-    pub symmetry: Option<Symmetry>,
-    pub offset: Option<Offset>,
+/// One vector effect, as it runs.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Op {
+    Symmetry(Symmetry),
+    Offset(Offset),
 }
 
-impl VectorFx {
-    fn active(&self) -> bool {
-        self.symmetry.as_ref().is_some_and(|s| s.enabled) || self.offset.as_ref().is_some_and(|o| o.enabled && o.distance > 0.0)
+impl Op {
+    fn does_something(&self) -> bool {
+        match self {
+            Op::Symmetry(_) => true,
+            Op::Offset(o) => o.distance > 0.0,
+        }
     }
+}
+
+/// The settings of vector effect stage `f` (out-of-range values made safe), if it is one.
+pub fn op_of(f: &SmartFilter) -> Option<Op> {
+    let params = crate::fx_layer_cmds::run_params(&f.params);
+    match f.command.as_str() {
+        SYMMETRY => {
+            let mut s: Symmetry = serde_json::from_value(params.into_owned()).unwrap_or_default();
+            if !matches!(s.mode.as_str(), "vertical" | "horizontal" | "both" | "radial") {
+                s.mode = "vertical".into();
+            }
+            s.copies = s.copies.clamp(2, 32);
+            if !s.center.iter().chain([&s.angle]).all(|v| v.is_finite() && v.abs() < 1e7) {
+                s.center = [0.0, 0.0];
+                s.angle = 0.0;
+            }
+            Some(Op::Symmetry(s))
+        }
+        OFFSET => {
+            let mut o: Offset = serde_json::from_value(params.into_owned()).unwrap_or_default();
+            o.distance = if o.distance.is_finite() { o.distance.clamp(0.0, 5000.0) } else { 0.0 };
+            o.miter_limit = if o.miter_limit.is_finite() { o.miter_limit.clamp(1.0, 500.0) } else { 4.0 };
+            Some(Op::Offset(o))
+        }
+        _ => None,
+    }
+}
+
+/// The vector effects that run on Vector layer `l`, bottom of its Effects list first: the shown
+/// ones, while the list itself is on.
+pub fn ops_of(l: &Layer) -> Vec<Op> {
+    if !crate::hr_vector_layer::is_vector_layer(l) || !l.effects.enabled {
+        return Vec::new();
+    }
+    let Some(sm) = l.effects.live.as_deref().filter(|sm| sm.filters_enabled) else { return Vec::new() };
+    sm.smart_filters.iter().filter(|f| f.visible).filter_map(op_of).collect()
+}
+
+/// Whether `l`'s Effects list holds a vector effect (shown or not).
+pub fn has_vector_stages(l: &Layer) -> bool {
+    l.effects.live.as_deref().is_some_and(|sm| sm.smart_filters.iter().any(|f| photocraft_doc::is_vector_stage(&f.command)))
+}
+
+/// The Symmetry stages of Vector layer `l`: (index in its Effects list, shown, settings).
+pub fn symmetry_stages(l: &Layer) -> Vec<(usize, bool, Symmetry)> {
+    let Some(sm) = l.effects.live.as_deref() else { return Vec::new() };
+    sm.smart_filters
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| match op_of(f)? {
+            Op::Symmetry(s) => Some((i, f.visible && sm.filters_enabled && l.effects.enabled, s)),
+            Op::Offset(_) => None,
+        })
+        .collect()
 }
 
 fn escape(s: &str) -> String {
@@ -133,12 +199,42 @@ fn with_attr(xmp: &str, name: &str, value: Option<&str>) -> String {
     s
 }
 
-/// The effects stored on Vector layer `l`.
-pub fn effects_of(l: &Layer) -> Option<VectorFx> {
-    if !crate::hr_vector_layer::is_vector_layer(l) {
-        return None;
+/// A stage of vector effect `command` with `params`.
+fn stage(command: &str, params: Value, visible: bool) -> SmartFilter {
+    SmartFilter { command: command.into(), params, blend: BlendMode::Normal, opacity: 1.0, visible }
+}
+
+/// Files from before the Effects list: settings in the Vector layer's XMP become stages (Offset
+/// below Symmetry, the order they ran in), and the XMP attribute goes.
+pub fn migrate(doc: &mut Document) {
+    let ids: Vec<LayerId> = doc.walk().into_iter().filter(|(_, _, l)| l.xmp.as_deref().is_some_and(|x| x.contains(FX))).map(|(_, _, l)| l.id).collect();
+    for id in ids {
+        let Some(l) = doc.layer_mut(id) else { continue };
+        let x = l.xmp.as_deref().unwrap_or_default().to_string();
+        let old: Option<Value> = attr(&x, FX).and_then(|j| serde_json::from_str(&j).ok());
+        l.xmp = Some(Arc::from(with_attr(&with_attr(&x, FX, None), KEY, None)));
+        let Some(old) = old else { continue };
+        let mut stages = Vec::new();
+        for (key, command) in [("offset", OFFSET), ("symmetry", SYMMETRY)] {
+            if let Some(Value::Object(o)) = old.get(key) {
+                let visible = o.get("enabled").and_then(Value::as_bool).unwrap_or(true);
+                let params: serde_json::Map<String, Value> = o.iter().filter(|(k, _)| k.as_str() != "enabled").map(|(k, v)| (k.clone(), v.clone())).collect();
+                stages.push(stage(command, Value::Object(params), visible));
+            }
+        }
+        if stages.is_empty() || !crate::hr_vector_layer::is_vector_layer(l) {
+            continue;
+        }
+        if l.effects.live.is_none() {
+            l.effects.enabled = true;
+        }
+        let sm = l.effects.live.get_or_insert_with(|| Box::new(SmartObject::live()));
+        // Below any pixel effects: they ran on the shapes' result before too.
+        for (i, st) in stages.into_iter().enumerate() {
+            sm.smart_filters.insert(i, st);
+        }
+        crate::fx_layer_cmds::tidy_stages(l);
     }
-    serde_json::from_str(&attr(l.xmp.as_deref()?, FX)?).ok()
 }
 
 fn generated_marker(source: LayerId, fill: f32) -> Arc<str> {
@@ -294,49 +390,65 @@ fn nz() -> vectorcraft_geom::FillRule {
     vectorcraft_geom::FillRule::NonZero
 }
 
-/// The pieces source shape `sh` turns into under `fx`.
-fn pieces(sh: &ShapeLayer, fx: &VectorFx) -> Vec<Path> {
+/// The pieces source shape `sh` turns into under `ops`, run in order.
+fn pieces(sh: &ShapeLayer, ops: &[Op]) -> Vec<Path> {
     let filled = sh.fill.is_some() && sh.path.subpaths.iter().all(|sp| sp.closed);
-    let mut geom = if filled { filled_area(&sh.path).unwrap_or_else(|_| path_data(&sh.path)) } else { path_data(&sh.path) };
-    let mut as_area = filled;
-    if let Some(o) = fx.offset.as_ref().filter(|o| o.enabled && o.distance > 0.0 && filled) {
-        let join = match o.join.as_str() {
-            "miter" => po::Join::Miter,
-            "bevel" => po::Join::Bevel,
-            _ => po::Join::Round,
-        };
-        let d = if o.inside { -o.distance } else { o.distance };
-        geom = po::try_offset_path(&geom, d, join, o.miter_limit.clamp(1.0, 500.0)).unwrap_or_default();
-        as_area = true;
-    }
-    if geom.is_empty() {
-        return Vec::new();
-    }
-    let mut out: Vec<PathData> = Vec::new();
-    match fx.symmetry.as_ref().filter(|s| s.enabled) {
-        None => out.push(geom),
-        Some(s) => {
-            if s.clip && as_area {
-                let dom = clip_domain(s, center_of(&geom));
-                geom = po::try_boolean(&geom, nz(), &dom, nz(), po::BoolOp::Intersect, po::DEFAULT_PRECISION).unwrap_or_default();
-                if geom.is_empty() {
-                    return Vec::new();
+    let base = if filled { filled_area(&sh.path).unwrap_or_else(|_| path_data(&sh.path)) } else { path_data(&sh.path) };
+    // Open (stroke-only) paths are mirrored but not offset, welded or clipped.
+    let as_area = filled;
+    let mut geoms: Vec<PathData> = vec![base];
+    for op in ops {
+        match op {
+            Op::Offset(o) => {
+                if !as_area || o.distance <= 0.0 {
+                    continue;
                 }
+                let join = match o.join.as_str() {
+                    "miter" => po::Join::Miter,
+                    "bevel" => po::Join::Bevel,
+                    _ => po::Join::Round,
+                };
+                let d = if o.inside { -o.distance } else { o.distance };
+                geoms = geoms.iter().map(|g| po::try_offset_path(g, d, join, o.miter_limit.clamp(1.0, 500.0)).unwrap_or_default()).collect();
             }
-            let mut all = vec![geom.clone()];
-            all.extend(copies(s).iter().map(|m| transformed(&geom, m)));
-            if s.weld && as_area {
-                let list: Vec<(&PathData, vectorcraft_geom::FillRule)> = all.iter().map(|p| (p, nz())).collect();
-                match po::try_unite_all(&list) {
-                    Ok(u) => out.push(u),
-                    Err(_) => out.extend(all),
+            Op::Symmetry(s) => {
+                let mut out: Vec<PathData> = Vec::new();
+                for g in &geoms {
+                    let g = if s.clip && as_area {
+                        let dom = clip_domain(s, center_of(g));
+                        po::try_boolean(g, nz(), &dom, nz(), po::BoolOp::Intersect, po::DEFAULT_PRECISION).unwrap_or_default()
+                    } else {
+                        g.clone()
+                    };
+                    if g.is_empty() {
+                        continue;
+                    }
+                    let mut all = vec![g.clone()];
+                    all.extend(copies(s).iter().map(|m| transformed(&g, m)));
+                    if s.weld && as_area {
+                        let list: Vec<(&PathData, vectorcraft_geom::FillRule)> = all.iter().map(|p| (p, nz())).collect();
+                        match po::try_unite_all(&list) {
+                            Ok(u) => out.push(u),
+                            Err(_) => out.extend(all),
+                        }
+                    } else {
+                        out.extend(all);
+                    }
+                    if out.len() >= MAX_GENERATED {
+                        break;
+                    }
                 }
-            } else {
-                out.extend(all);
+                out.truncate(MAX_GENERATED);
+                geoms = out;
             }
         }
+        geoms.retain(|g| !g.is_empty());
+        if geoms.is_empty() {
+            return Vec::new();
+        }
     }
-    out.iter()
+    geoms
+        .iter()
         .filter(|pd| !pd.is_empty())
         .map(|pd| if as_area { to_photo_like(pd, &Path::default()) } else { to_photo_like(pd, &sh.path) })
         .filter(|p| p.subpaths.iter().any(|sp| sp.knots.len() >= 2))
@@ -361,9 +473,109 @@ fn sources(v: &Layer) -> Vec<&Layer> {
     out
 }
 
-fn key_of(fx: &VectorFx, srcs: &[&Layer], remembered: &std::collections::HashMap<u64, f32>) -> String {
+// ---- Effect masks ----
+
+/// The area a mask surface holds pixels in (its tiles).
+fn tile_area(s: &Surface) -> photocraft_geom::Rect {
+    s.tiles().fold(photocraft_geom::Rect::EMPTY, |r, (c, _)| if r.is_empty() { c.rect() } else { r.union(&c.rect()) })
+}
+
+/// `m` with Feather and Expand baked in: (its density, the baked mask).
+fn baked(m: &LayerMask, canvas: photocraft_geom::Rect) -> (f32, LayerMask) {
+    let eff = crate::fx_layer_cmds::effective_stage_mask(m, canvas).into_owned();
+    (eff.density.clamp(0.0, 1.0), eff)
+}
+
+/// A mask value with density `d`.
+fn with_density(v: f32, d: f32) -> f32 {
+    1.0 - d * (1.0 - v.clamp(0.0, 1.0))
+}
+
+/// One mask from the shown vector effects' own masks (they multiply), or `None` when they show
+/// the effect everywhere.
+fn effect_mask(l: &Layer, canvas: photocraft_geom::Rect) -> Option<LayerMask> {
+    let sm = l.effects.live.as_deref()?;
+    let masks: Vec<&LayerMask> = sm
+        .smart_filters
+        .iter()
+        .filter(|f| f.visible && photocraft_doc::is_vector_stage(&f.command))
+        .filter_map(crate::fx_layer_cmds::stage_id)
+        .filter_map(|id| l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m))
+        .filter(|m| {
+            let white = m.surface.tile_count() == 0 && m.surface.default_pixel().first().is_some_and(|v| *v >= 1.0);
+            m.enabled && !(white && m.density >= 1.0)
+        })
+        .collect();
+    if masks.is_empty() {
+        return None;
+    }
+    let parts: Vec<(f32, LayerMask)> = masks.iter().map(|m| baked(m, canvas)).collect();
+    let area = parts.iter().map(|(_, m)| tile_area(&m.surface)).fold(photocraft_geom::Rect::EMPTY, |r, a| {
+        if r.is_empty() {
+            a
+        } else if a.is_empty() {
+            r
+        } else {
+            r.union(&a)
+        }
+    });
+    let default: f32 = parts.iter().map(|(d, m)| with_density(m.surface.default_pixel().first().copied().unwrap_or(1.0), *d)).product();
+    let mut surface = Surface::with_default(PixelFormat::GRAY8, &[default]);
+    if !area.is_empty() && crate::allocation::check_dense(area, 8, "the effect mask").is_ok() {
+        let n = (area.width() as usize).saturating_mul(area.height() as usize);
+        let mut vals = vec![1.0f32; n];
+        for (d, m) in &parts {
+            let ch = m.surface.channels().max(1);
+            let read = m.surface.read_region(area);
+            for (v, px) in vals.iter_mut().zip(read.chunks_exact(ch)) {
+                *v *= with_density(px.first().copied().unwrap_or(1.0), *d);
+            }
+        }
+        surface.write_region(area, &vals);
+    }
+    surface.prune();
+    Some(LayerMask { surface, enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 })
+}
+
+
+/// `m` (plain values) inverted: where the effect is hidden the drawn shape shows.
+fn inverted(m: &LayerMask) -> LayerMask {
+    let default = 1.0 - m.surface.default_pixel().first().copied().unwrap_or(1.0).clamp(0.0, 1.0);
+    let mut surface = Surface::with_default(PixelFormat::GRAY8, &[default]);
+    let area = tile_area(&m.surface);
+    if !area.is_empty() {
+        let ch = m.surface.channels().max(1);
+        let vals: Vec<f32> = m.surface.read_region(area).chunks_exact(ch).map(|px| 1.0 - px.first().copied().unwrap_or(1.0).clamp(0.0, 1.0)).collect();
+        surface.write_region(area, &vals);
+    }
+    surface.prune();
+    LayerMask { surface, enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 }
+}
+
+/// Fingerprint of the vector effects' masks of `l`, for the regeneration key.
+fn masks_key(l: &Layer) -> Vec<[u8; 32]> {
+    let Some(sm) = l.effects.live.as_deref() else { return Vec::new() };
+    sm.smart_filters
+        .iter()
+        .filter(|f| f.visible && photocraft_doc::is_vector_stage(&f.command))
+        .filter_map(crate::fx_layer_cmds::stage_id)
+        .filter_map(|id| l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m))
+        .map(|m| {
+            let mut h = blake3::Hasher::new();
+            h.update(&crate::fx_layer_cmds::mask_fingerprint(m));
+            h.update(&[u8::from(m.enabled)]);
+            h.update(&m.density.to_le_bytes());
+            h.update(&m.feather.to_le_bytes());
+            h.update(&m.expand.to_le_bytes());
+            *h.finalize().as_bytes()
+        })
+        .collect()
+}
+
+fn key_of(ops: &[Op], masks: &[[u8; 32]], srcs: &[&Layer], remembered: &std::collections::HashMap<u64, f32>) -> String {
     let mut h = DefaultHasher::new();
-    format!("{fx:?}").hash(&mut h);
+    format!("{ops:?}").hash(&mut h);
+    masks.hash(&mut h);
     for l in srcs {
         if let LayerContent::Shape(sh) = &l.content {
             l.id.0.hash(&mut h);
@@ -373,27 +585,38 @@ fn key_of(fx: &VectorFx, srcs: &[&Layer], remembered: &std::collections::HashMap
     format!("{:016x}", h.finish())
 }
 
-/// Brings every Vector layer's generated shapes up to date with its effects and sources, and
-/// gives shapes outside such layers their Fill back. Cheap when nothing uses effects.
+/// Brings every Vector layer's generated shapes up to date with its vector effects and sources,
+/// and gives shapes outside such layers their Fill back. Cheap when nothing uses them.
 pub fn refresh(doc: &mut Document) {
     let rows = doc.walk();
-    let any = rows.iter().any(|(_, _, l)| {
-        l.xmp.as_deref().is_some_and(|x| x.contains(FX) || x.contains(OF)) || (l.fill_opacity == HIDDEN && matches!(l.content, LayerContent::Shape(_)))
-    });
+    let legacy = rows.iter().any(|(_, _, l)| l.xmp.as_deref().is_some_and(|x| x.contains(FX)));
+    let any = legacy
+        || rows.iter().any(|(_, _, l)| {
+            l.xmp.as_deref().is_some_and(|x| x.contains(OF)) || has_vector_stages(l) || (l.fill_opacity == HIDDEN && matches!(l.content, LayerContent::Shape(_)))
+        });
+    drop(rows);
     if !any {
         return;
     }
-    let vectors: Vec<(LayerId, VectorFx)> = rows.iter().filter_map(|(_, _, l)| Some((l.id, effects_of(l)?))).filter(|(_, fx)| fx.active()).collect();
-    drop(rows);
+    if legacy {
+        migrate(doc);
+    }
+    let canvas = doc.bounds();
+    let vectors: Vec<(LayerId, Vec<Op>)> = doc
+        .walk()
+        .into_iter()
+        .map(|(_, _, l)| (l.id, ops_of(l)))
+        .filter(|(_, ops)| ops.iter().any(Op::does_something))
+        .collect();
     let snapshot = doc.clone();
     let remembered = remembered_fills(&snapshot);
     let mut live_sources: Vec<LayerId> = Vec::new();
     let mut keep_generated: Vec<LayerId> = Vec::new();
-    for (vid, fx) in &vectors {
+    for (vid, ops) in &vectors {
         let Some(v) = snapshot.layer(*vid) else { continue };
         let srcs = sources(v);
         live_sources.extend(srcs.iter().map(|l| l.id));
-        let key = key_of(fx, &srcs, &remembered);
+        let key = key_of(ops, &masks_key(v), &srcs, &remembered);
         // A source whose Fill was changed by hand shows again: regenerate (with that Fill).
         let fresh = v.xmp.as_deref().and_then(|x| attr(x, KEY)).is_some_and(|k| k == key) && srcs.iter().all(|l| l.fill_opacity == HIDDEN);
         if fresh {
@@ -416,14 +639,27 @@ pub fn refresh(doc: &mut Document) {
         for id in old {
             doc.remove(id);
         }
+        let mask = effect_mask(v, canvas);
+        let rest = mask.as_ref().map(inverted);
         let mut made = 0usize;
         for src in &srcs {
             let LayerContent::Shape(sh) = &src.content else { continue };
             if !src.visible {
                 continue;
             }
+            let fill = own_fill(src, &remembered);
             let mut below = src.id;
-            for (i, path) in pieces(sh, fx).into_iter().enumerate() {
+            // Where the effect masks hide the effect, the drawn shape shows as it is.
+            if let Some(rest) = &rest {
+                let mut g = src.duplicate();
+                g.xmp = Some(generated_marker(src.id, fill));
+                g.fill_opacity = fill;
+                g.name = format!("{} (Original)", src.name);
+                g.mask = Some(rest.clone());
+                below = doc.insert_above(Some(below), g);
+                keep_generated.push(below);
+            }
+            for (i, path) in pieces(sh, ops).into_iter().enumerate() {
                 if made >= MAX_GENERATED {
                     break;
                 }
@@ -434,12 +670,11 @@ pub fn refresh(doc: &mut Document) {
                 refresh_shape(&snapshot, &mut shape);
                 let mut g = src.duplicate();
                 g.content = LayerContent::Shape(shape);
-                let fill = own_fill(src, &remembered);
                 g.xmp = Some(generated_marker(src.id, fill));
                 g.fill_opacity = fill;
                 g.name = format!("{} ({})", src.name, if i == 0 { "Effect" } else { "Copy" });
-                g.mask = None;
-                below = doc.insert_above(Some(below), g.clone());
+                g.mask = mask.clone();
+                below = doc.insert_above(Some(below), g);
                 keep_generated.push(below);
                 made += 1;
             }
@@ -466,66 +701,81 @@ pub fn refresh(doc: &mut Document) {
             l.fill_opacity = remembered.get(&id.0).copied().unwrap_or(1.0);
         }
     }
-}
-
-fn parse_fx(p: &Value, old: &VectorFx) -> Result<VectorFx> {
-    let mut fx = old.clone();
-    let obj = |v: &Value, name: &str| -> Result<Option<Value>> {
-        match v {
-            Value::Null => Ok(None),
-            Value::Bool(false) => Ok(None),
-            Value::Object(_) => Ok(Some(v.clone())),
-            _ => Err(bad(CMD, format!("`{name}` must be an object, or null to remove it"))),
+    // A Vector layer whose effects all went forgets its key, so adding one regenerates.
+    let stale: Vec<LayerId> = doc
+        .walk()
+        .into_iter()
+        .filter(|(_, _, l)| !vectors.iter().any(|(v, _)| *v == l.id) && l.xmp.as_deref().is_some_and(|x| x.contains(KEY)))
+        .map(|(_, _, l)| l.id)
+        .collect();
+    for id in stale {
+        if let Some(l) = doc.layer_mut(id) {
+            let x = l.xmp.as_deref().unwrap_or_default().to_string();
+            l.xmp = Some(Arc::from(with_attr(&x, KEY, None)));
         }
-    };
-    if let Some(v) = p.get("symmetry") {
-        fx.symmetry = match obj(v, "symmetry")? {
-            None => None,
-            Some(v) => {
-                let mut merged = serde_json::to_value(fx.symmetry.clone().unwrap_or_default()).map_err(|e| bad(CMD, e.to_string()))?;
-                if let (Some(m), Some(o)) = (merged.as_object_mut(), v.as_object()) {
-                    m.extend(o.clone());
-                }
-                let s: Symmetry = serde_json::from_value(merged).map_err(|e| bad(CMD, format!("symmetry: {e}")))?;
-                if !matches!(s.mode.as_str(), "vertical" | "horizontal" | "both" | "radial") {
-                    return Err(bad(CMD, "symmetry.mode must be vertical|horizontal|both|radial"));
-                }
-                if !(2..=32).contains(&s.copies) {
-                    return Err(bad(CMD, "symmetry.copies must be 2 to 32"));
-                }
-                if !s.center.iter().chain([&s.angle]).all(|v| v.is_finite() && v.abs() < 1e7) {
-                    return Err(bad(CMD, "symmetry.center and angle must be finite"));
-                }
-                Some(s)
-            }
-        };
     }
-    if let Some(v) = p.get("offset") {
-        fx.offset = match obj(v, "offset")? {
-            None => None,
-            Some(v) => {
-                let mut merged = serde_json::to_value(fx.offset.clone().unwrap_or_default()).map_err(|e| bad(CMD, e.to_string()))?;
-                if let (Some(m), Some(o)) = (merged.as_object_mut(), v.as_object()) {
-                    m.extend(o.clone());
-                }
-                let o: Offset = serde_json::from_value(merged).map_err(|e| bad(CMD, format!("offset: {e}")))?;
-                if !(o.distance.is_finite() && (0.0..=5000.0).contains(&o.distance)) {
-                    return Err(bad(CMD, "offset.distance must be 0 to 5000"));
-                }
-                if !matches!(o.join.as_str(), "round" | "miter" | "bevel") {
-                    return Err(bad(CMD, "offset.join must be round|miter|bevel"));
-                }
-                if !(o.miter_limit.is_finite() && (1.0..=500.0).contains(&o.miter_limit)) {
-                    return Err(bad(CMD, "offset.miterLimit must be 1 to 500"));
-                }
-                Some(o)
-            }
-        };
-    }
-    Ok(fx)
 }
 
-/// The Vector layer the command works on: `layer`, or the one the active layer is or is in.
+// ---- Commands ----
+
+fn merged<T: Serialize + serde::de::DeserializeOwned + Default>(old: Option<&Value>, new: &Value, name: &str) -> Result<T> {
+    let mut m = match old {
+        Some(v) => serde_json::to_value(serde_json::from_value::<T>(crate::fx_layer_cmds::run_params(v).into_owned()).unwrap_or_default()),
+        None => serde_json::to_value(T::default()),
+    }
+    .map_err(|e| bad(CMD, e.to_string()))?;
+    if let (Some(m), Some(o)) = (m.as_object_mut(), new.as_object()) {
+        m.extend(o.iter().filter(|(k, _)| !matches!(k.as_str(), "enabled" | "layer" | "index")).map(|(k, v)| (k.clone(), v.clone())));
+    }
+    serde_json::from_value(m).map_err(|e| bad(CMD, format!("{name}: {e}")))
+}
+
+fn check_symmetry(s: &Symmetry) -> Result<()> {
+    if !matches!(s.mode.as_str(), "vertical" | "horizontal" | "both" | "radial") {
+        return Err(bad(CMD, "symmetry.mode must be vertical|horizontal|both|radial"));
+    }
+    if !(2..=32).contains(&s.copies) {
+        return Err(bad(CMD, "symmetry.copies must be 2 to 32"));
+    }
+    if !s.center.iter().chain([&s.angle]).all(|v| v.is_finite() && v.abs() < 1e7) {
+        return Err(bad(CMD, "symmetry.center and angle must be finite"));
+    }
+    Ok(())
+}
+
+fn check_offset(o: &Offset) -> Result<()> {
+    if !(o.distance.is_finite() && (0.0..=5000.0).contains(&o.distance)) {
+        return Err(bad(CMD, "offset.distance must be 0 to 5000"));
+    }
+    if !matches!(o.join.as_str(), "round" | "miter" | "bevel") {
+        return Err(bad(CMD, "offset.join must be round|miter|bevel"));
+    }
+    if !(o.miter_limit.is_finite() && (1.0..=500.0).contains(&o.miter_limit)) {
+        return Err(bad(CMD, "offset.miterLimit must be 1 to 500"));
+    }
+    Ok(())
+}
+
+/// `p` as stage params of `command` (merged over `old`), checked.
+fn stage_params(command: &str, old: Option<&Value>, p: &Value) -> Result<Value> {
+    if !matches!(p, Value::Object(_)) {
+        return Err(bad(CMD, "settings must be an object"));
+    }
+    match command {
+        SYMMETRY => {
+            let s: Symmetry = merged(old, p, "symmetry")?;
+            check_symmetry(&s)?;
+            serde_json::to_value(s).map_err(|e| bad(CMD, e.to_string()))
+        }
+        _ => {
+            let o: Offset = merged(old, p, "offset")?;
+            check_offset(&o)?;
+            serde_json::to_value(o).map_err(|e| bad(CMD, e.to_string()))
+        }
+    }
+}
+
+/// The Vector layer a command works on: `layer`, or the one the active layer is or is in.
 fn target(s: &Session, p: &Value) -> Result<LayerId> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let id = match p.get("layer") {
@@ -562,61 +812,169 @@ fn middle(doc: &Document, v: LayerId) -> [f64; 2] {
     }
 }
 
+/// Add a vector effect stage (`command`) on top of Vector layer `v`'s Effects list.
+fn add_stage(doc: &mut Document, v: LayerId, command: &str, params: Value) -> Result<usize> {
+    let l = doc.layer_mut(v).ok_or(EngineError::NoLayer(v))?;
+    // Effects left in the old list join the Effects list first (free order).
+    crate::fx_layer_cmds::stack_styles(l, None);
+    if l.effects.live.is_none() {
+        l.effects.enabled = true;
+    }
+    let sm = l.effects.live.get_or_insert_with(|| Box::new(SmartObject::live()));
+    sm.smart_filters.push(stage(command, params, true));
+    let at = sm.smart_filters.len() - 1;
+    crate::fx_layer_cmds::tidy_stages(l);
+    l.effects.enabled = true;
+    Ok(at)
+}
+
+/// The new stage's params: `p`'s settings over the defaults; Symmetry starts at the middle of
+/// the layer's shapes.
+fn new_params(doc: &Document, v: LayerId, command: &str, p: &Value) -> Result<Value> {
+    let mut given = match p {
+        Value::Null => json!({}),
+        Value::Object(_) => p.clone(),
+        _ => return Err(bad(CMD, "params must be an object")),
+    };
+    if command == SYMMETRY
+        && given.get("center").is_none()
+        && let Some(o) = given.as_object_mut()
+    {
+        o.insert("center".into(), json!(middle(doc, v)));
+    }
+    stage_params(command, None, &given)
+}
+
+fn add_cmd(s: &mut Session, p: &Value, command: &'static str, label: &str) -> Result<Value> {
+    let v = target(s, p)?;
+    let params = new_params(&s.active().ok_or(EngineError::NoDocument)?.doc, v, command, p)?;
+    let mut at = 0usize;
+    s.edit(label, |doc, active| {
+        at = add_stage(doc, v, command, params)?;
+        *active = Some(v);
+        Ok(())
+    })?;
+    Ok(json!({"layer": v.0, "index": at}))
+}
+
+/// Expand: the generated shapes of `v` become plain shapes; the drawn ones and the vector
+/// effects go.
+fn expand(s: &mut Session, v: LayerId) -> Result<Value> {
+    let ok = s.active().and_then(|d| d.doc.layer(v)).is_some_and(|l| ops_of(l).iter().any(Op::does_something));
+    if !ok {
+        return Err(bad(CMD, "this Vector layer has no effect to expand"));
+    }
+    s.edit("Expand Vector Effects", |doc, active| {
+        refresh(doc);
+        let l = doc.layer(v).ok_or(EngineError::NoLayer(v))?;
+        let srcs: Vec<LayerId> = sources(l).iter().map(|l| l.id).collect();
+        let generated: Vec<LayerId> = doc.walk().into_iter().filter(|(_, _, g)| is_generated(g) && crate::hr_vector_layer::owner(doc, g.id) == Some(v)).map(|(_, _, g)| g.id).collect();
+        for id in &generated {
+            if let Some(g) = doc.layer_mut(*id) {
+                g.xmp = None;
+                g.name = g.name.trim_end_matches(" (Effect)").trim_end_matches(" (Copy)").trim_end_matches(" (Original)").to_string();
+            }
+        }
+        for id in srcs {
+            doc.remove(id);
+        }
+        if let Some(l) = doc.layer_mut(v) {
+            let x = l.xmp.as_deref().unwrap_or_default().to_string();
+            l.xmp = Some(Arc::from(with_attr(&with_attr(&x, FX, None), KEY, None)));
+            if let Some(sm) = l.effects.live.as_deref_mut() {
+                sm.smart_filters.retain(|f| !photocraft_doc::is_vector_stage(&f.command));
+            }
+            crate::fx_layer_cmds::tidy_stages(l);
+        }
+        *active = Some(v);
+        Ok(())
+    })?;
+    Ok(json!({"layer": v.0, "expanded": true}))
+}
+
+/// `vector.effects`: one Symmetry and one Offset Path set, changed or removed by name (the
+/// first stage of each kind), for scripts and agents.
 fn effects_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let v = target(s, p)?;
-    let d = s.active().ok_or(EngineError::NoDocument)?;
-    let layer = d.doc.layer(v).ok_or(EngineError::NoLayer(v))?;
-    let old = effects_of(layer).unwrap_or_default();
-    let expand = match p.get("expand") {
+    let expand_it = match p.get("expand") {
         None | Some(Value::Null) => false,
         Some(b) => b.as_bool().ok_or_else(|| bad(CMD, "`expand` must be true or false"))?,
     };
-    if expand {
-        if !old.active() {
-            return Err(bad(CMD, "this Vector layer has no effect to expand"));
+    if expand_it {
+        return expand(s, v);
+    }
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let layer = d.doc.layer(v).ok_or(EngineError::NoLayer(v))?;
+    let stack: Vec<SmartFilter> = layer.effects.live.as_deref().map(|sm| sm.smart_filters.clone()).unwrap_or_default();
+    // (command, None = remove all of that kind | Some((visible, params)))
+    let mut changes: Vec<(&'static str, Option<(Option<bool>, Value)>)> = Vec::new();
+    for (key, command) in [("offset", OFFSET), ("symmetry", SYMMETRY)] {
+        let Some(given) = p.get(key) else { continue };
+        match given {
+            Value::Null | Value::Bool(false) => changes.push((command, None)),
+            Value::Object(_) => {
+                let old = stack.iter().find(|f| f.command == command);
+                let mut given = given.clone();
+                if command == SYMMETRY
+                    && old.is_none()
+                    && given.get("center").is_none()
+                    && let Some(o) = given.as_object_mut()
+                {
+                    o.insert("center".into(), json!(middle(&d.doc, v)));
+                }
+                let params = stage_params(command, old.map(|f| &f.params), &given)?;
+                changes.push((command, Some((given.get("enabled").and_then(Value::as_bool), params))));
+            }
+            _ => return Err(bad(CMD, format!("`{key}` must be an object, or null to remove it"))),
         }
-        s.edit("Expand Vector Effects", |doc, active| {
-            refresh(doc);
-            let l = doc.layer(v).ok_or(EngineError::NoLayer(v))?;
-            let srcs: Vec<LayerId> = sources(l).iter().map(|l| l.id).collect();
-            let generated: Vec<LayerId> = doc.walk().into_iter().filter(|(_, _, g)| is_generated(g) && crate::hr_vector_layer::owner(doc, g.id) == Some(v)).map(|(_, _, g)| g.id).collect();
-            for id in &generated {
-                if let Some(g) = doc.layer_mut(*id) {
-                    g.xmp = None;
-                    g.name = g.name.trim_end_matches(" (Effect)").trim_end_matches(" (Copy)").to_string();
+    }
+    let removing = changes.iter().all(|(_, c)| c.is_none()) && !changes.is_empty();
+    let label = if removing { "Remove Vector Effects" } else { "Vector Effects" };
+    s.edit(label, |doc, _| {
+        for (command, change) in &changes {
+            let l = doc.layer_mut(v).ok_or(EngineError::NoLayer(v))?;
+            match change {
+                None => {
+                    if let Some(sm) = l.effects.live.as_deref_mut() {
+                        sm.smart_filters.retain(|f| f.command != *command);
+                    }
+                    crate::fx_layer_cmds::tidy_stages(l);
+                }
+                Some((visible, params)) => {
+                    let existing = l.effects.live.as_deref_mut().and_then(|sm| sm.smart_filters.iter_mut().find(|f| f.command == *command));
+                    match existing {
+                        Some(f) => {
+                            let id = crate::fx_layer_cmds::stage_id(f);
+                            f.params = params.clone();
+                            if let (Some(id), Some(o)) = (id, f.params.as_object_mut()) {
+                                o.insert(crate::fx_layer_cmds::STAGE_ID.into(), json!(id));
+                            }
+                            if let Some(on) = visible {
+                                f.visible = *on;
+                            }
+                        }
+                        None => {
+                            let at = add_stage(doc, v, command, params.clone())?;
+                            if let Some(on) = visible
+                                && let Some(f) = doc.layer_mut(v).and_then(|l| l.effects.live.as_deref_mut()).and_then(|sm| sm.smart_filters.get_mut(at))
+                            {
+                                f.visible = *on;
+                            }
+                        }
+                    }
                 }
             }
-            for id in srcs {
-                doc.remove(id);
-            }
-            if let Some(l) = doc.layer_mut(v) {
-                let x = l.xmp.as_deref().unwrap_or_default().to_string();
-                l.xmp = Some(Arc::from(with_attr(&with_attr(&x, FX, None), KEY, None)));
-            }
-            *active = Some(v);
-            Ok(())
-        })?;
-        return Ok(json!({"layer": v.0, "expanded": true}));
-    }
-    let mut fx = parse_fx(p, &old)?;
-    // A new Symmetry starts at the middle of the layer's shapes.
-    if old.symmetry.is_none()
-        && let Some(sym) = fx.symmetry.as_mut()
-        && p.get("symmetry").and_then(|s| s.get("center")).is_none()
-    {
-        sym.center = middle(&d.doc, v);
-    }
-    let json_fx = serde_json::to_string(&fx).map_err(|e| bad(CMD, e.to_string()))?;
-    let empty = fx.symmetry.is_none() && fx.offset.is_none();
-    let label = if empty { "Remove Vector Effects" } else { "Vector Effects" };
-    s.edit(label, |doc, _| {
-        let l = doc.layer_mut(v).ok_or(EngineError::NoLayer(v))?;
-        let x = l.xmp.as_deref().unwrap_or_default().to_string();
-        let x = with_attr(&x, KEY, None);
-        l.xmp = Some(Arc::from(with_attr(&x, FX, (!empty).then_some(json_fx.as_str()))));
+        }
         Ok(())
     })?;
-    Ok(json!({"layer": v.0, "effects": fx}))
+    Ok(json!({"layer": v.0}))
+}
+
+fn on_vector_layer(s: &Session) -> std::result::Result<(), String> {
+    let d = s.active().ok_or("no document")?;
+    let id = d.active_layer.ok_or("no active layer")?;
+    let id = source_of(&d.doc, id).unwrap_or(id);
+    crate::hr_vector_layer::owner(&d.doc, id).map(|_| ()).ok_or_else(|| "vector effects go on a Vector layer".to_string())
 }
 
 fn has_doc(s: &Session) -> std::result::Result<(), String> {
@@ -624,16 +982,38 @@ fn has_doc(s: &Session) -> std::result::Result<(), String> {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    vec![CommandSpec {
-        id: CMD,
-        label: "Vector Effects",
-        menu: &[],
-        shortcut: None,
-        params: r#"{"layer":id? (a Vector layer or a shape in one; default the active layer),"symmetry":{"enabled":bool=true,"mode":"vertical"|"horizontal"|"both"|"radial"="vertical","copies":2..32=6,"mirror":bool=false,"center":[x,y]=middle of the shapes,"angle":deg=0,"weld":bool=false,"clip":bool=false}|null (null removes; given keys change, others stay),"offset":{"enabled":bool=true,"distance":0..5000=10,"inside":bool=false,"join":"round"|"miter"|"bevel"="round","miterLimit":1..500=4}|null,"expand":bool=false (the result becomes plain shapes, the effects and the drawn shapes go)} (live Symmetry and Offset Path on a Vector layer; Offset runs first) → {layer,effects}"#,
-        enabled: has_doc,
-        run: effects_cmd,
-        journal: true,
-    }]
+    vec![
+        CommandSpec {
+            id: SYMMETRY,
+            label: "Symmetry",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"layer":id? (a Vector layer or a shape in one; default the active layer),"mode":"vertical"|"horizontal"|"both"|"radial"="vertical","copies":2..32=6,"mirror":bool=false,"center":[x,y]=middle of the shapes,"angle":deg=0,"weld":bool=false,"clip":bool=false} (adds a live Symmetry effect on top of the Vector layer's Effects list; edit it with layer.smartFilter.setParams) → {layer,index}"#,
+            enabled: on_vector_layer,
+            run: |s, p| add_cmd(s, p, SYMMETRY, "Add Symmetry"),
+            journal: true,
+        },
+        CommandSpec {
+            id: OFFSET,
+            label: "Offset Path",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"layer":id? (a Vector layer or a shape in one; default the active layer),"distance":0..5000=10,"inside":bool=false,"join":"round"|"miter"|"bevel"="round","miterLimit":1..500=4} (adds a live Offset Path effect on top of the Vector layer's Effects list; edit it with layer.smartFilter.setParams) → {layer,index}"#,
+            enabled: on_vector_layer,
+            run: |s, p| add_cmd(s, p, OFFSET, "Add Offset Path"),
+            journal: true,
+        },
+        CommandSpec {
+            id: CMD,
+            label: "Vector Effects",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"layer":id? (a Vector layer or a shape in one; default the active layer),"symmetry":{"enabled":bool=true,"mode":"vertical"|"horizontal"|"both"|"radial"="vertical","copies":2..32=6,"mirror":bool=false,"center":[x,y]=middle of the shapes,"angle":deg=0,"weld":bool=false,"clip":bool=false}|null (sets the first Symmetry in the Effects list, adding one; null removes them all; given keys change, others stay),"offset":{"enabled":bool=true,"distance":0..5000=10,"inside":bool=false,"join":"round"|"miter"|"bevel"="round","miterLimit":1..500=4}|null,"expand":bool=false (the result becomes plain shapes; the vector effects and the drawn shapes go)} (live Symmetry and Offset Path on a Vector layer) → {layer}"#,
+            enabled: has_doc,
+            run: effects_cmd,
+            journal: true,
+        },
+    ]
 }
 
 #[cfg(test)]

@@ -322,6 +322,16 @@ pub const LIVE_SOURCE: &str = "photocraft-live-filters";
 /// fork: the command id of a layer effect (shadow, stroke...) inside a filter stack.
 pub const STYLE_STAGE: &str = "layer.liveEffects.style";
 
+/// fork: command ids of vector effects (Symmetry, Offset Path) in a Vector layer's Effects list
+/// start with this. They change the layer's shapes, not its pixels, so the pixel stack skips them
+/// (UPSTREAM.md › Live Symmetry and Offset Path).
+pub const VECTOR_STAGE_PREFIX: &str = "vector.fx.";
+
+/// fork: whether a stage with this command is a vector effect (see [`VECTOR_STAGE_PREFIX`]).
+pub fn is_vector_stage(command: &str) -> bool {
+    command.starts_with(VECTOR_STAGE_PREFIX)
+}
+
 impl SmartObject {
     /// fork: an empty live filter stack for [`Effects::live`].
     pub fn live() -> SmartObject {
@@ -806,7 +816,8 @@ impl Layer {
         let group = matches!(&self.content, LayerContent::Group(g) if g.artboard.is_none());
         (group || matches!(self.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Smart(_) | LayerContent::Fill(_)))
             && self.effects.enabled
-            && self.effects.live.as_ref().is_some_and(|sm| sm.filters_enabled && sm.smart_filters.iter().any(|f| f.visible))
+            // fork: vector effects alone draw no pixels (UPSTREAM.md › Live Symmetry and Offset Path).
+            && self.effects.live.as_ref().is_some_and(|sm| sm.filters_enabled && sm.smart_filters.iter().any(|f| f.visible && !is_vector_stage(&f.command)))
     }
 
     /// fork: a group whose Effects list renders: the compositor draws its rendered pixels
