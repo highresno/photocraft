@@ -87,7 +87,12 @@ impl DocState {
     }
 
     pub fn new(doc: Document, path: Option<String>) -> Self {
-        let active_layer = doc.top_layer();
+        // fork: a new or opened document starts on the top layer inside its artboard, not on the
+        // artboard itself, so painting works at once (UPSTREAM.md › Start on a layer).
+        let active_layer = doc.layers.last().and_then(|l| match &l.content {
+            photocraft_doc::LayerContent::Group(g) if g.artboard.is_some() => g.children.last().map(|c| c.id),
+            _ => None,
+        }).or_else(|| doc.top_layer());
         let mut history = History::default();
         let target = LayerTarget { active: active_layer, selected: active_layer.into_iter().collect() };
         history.set_current_layers(target.clone());

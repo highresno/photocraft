@@ -2725,6 +2725,13 @@ the same commit. Format:
 - On sync: if upstream changes how tabs close or how the prompt is drawn, keep `close_at_pointer`
   and the `at` branch around `egui::Modal`.
 
+### Start on a layer (since 2026-12-07)
+- What: a new or opened document starts with the top layer inside its artboard active, not the
+  artboard itself.
+- Why: Magnus could not paint or draw on a new document before picking a layer.
+- Files: `crates/engine/src/doc_state.rs` (`DocState::new`, marked `// fork:`).
+- On sync: if upstream changes how the first active layer is chosen, keep the artboard step-in.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)
