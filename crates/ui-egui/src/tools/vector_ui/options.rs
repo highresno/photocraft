@@ -257,6 +257,9 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
         let (fg, bg) = (app.session.tools.foreground, app.session.tools.background);
         let lib = crate::paint_picker::library(&app.session, ui.ctx());
         let mut picks: Vec<(bool, PaintChange)> = Vec::new();
+        // fork: "?" and an empty width when the selected shapes differ (UPSTREAM.md › Fill and stroke chips).
+        let (mix_fill, mix_stroke, mix_width) =
+            (crate::hr_shape_paint::mixed(app, false), crate::hr_shape_paint::mixed(app, true), crate::hr_shape_paint::mixed_width(app));
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(tl!("Fill")).color(t.text_dim).size(12.0));
             let mut gradients = GradientChoices {
@@ -266,6 +269,7 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
                 fg,
                 bg,
             };
+            crate::hr_shape_paint::mark_mixed(ui, mix_fill);
             if let Some(change) = swatch(ui, &lib, sh.fill.as_ref(), fg, tl!("Set shape fill type"), &mut gradients) {
                 let fill = match &change {
                     PaintChange::None => Some(Value::Null),
@@ -280,6 +284,7 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
             }
             ui.add_space(12.0);
             ui.label(egui::RichText::new(tl!("Stroke")).color(t.text_dim).size(12.0));
+            crate::hr_shape_paint::mark_mixed(ui, mix_stroke);
             if let Some(change) = swatch(ui, &lib, sh.stroke.as_ref().map(|s| &s.paint), fg, tl!("Set shape stroke type"), &mut gradients) {
                 let width = enabled_stroke_width(sh.stroke.as_ref().map_or(0.0, |s| s.width));
                 let stroke = match &change {
@@ -294,7 +299,9 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
                 picks.push((true, change));
             }
             let mut w = sh.stroke.as_ref().map_or(0.0, |s| s.width);
-            if crate::widgets::value_field(ui, &mut w, 0.0..=288.0, "px", 60.0).accessible_name(tl!("Stroke:")).changed() && (sh.stroke.is_some() || w > 0.0) {
+            if crate::hr_shape_paint::width_field(ui, &mut w, 0.0..=288.0, 60.0, mix_width).accessible_name(tl!("Stroke:")).changed()
+                && (sh.stroke.is_some() || w > 0.0 || mix_width)
+            {
                 edit = Some(json!({"stroke": {"width": w}, "coalesce": coalesce("stroke-w")}));
             }
         });

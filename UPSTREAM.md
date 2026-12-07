@@ -2089,6 +2089,11 @@ the same commit. Format:
   `tools/shape_options.rs`, `tools/vector_ui/options.rs`, `dialogs/shape_fill_ui.rs`,
   `input/shortcut_dispatch.rs`, `panels/toolbar.rs` (`hr_chip`), `panels/hr_stroke_panel.rs`. On
   sync: keep those calls going through `edit_all` / `shortcut`.
+  Later the same day: the options bar's and Properties' Fill/Stroke swatches show "?" and their
+  Stroke width is empty when the selected shapes differ (`mark_mixed` / `paint_mixed` in
+  `tools/shape_paint_ui.rs` `swatch`, `width_field`), and the Layers panel's blend mode, Opacity,
+  Fill and locks also reach shapes picked with Direct Selection (`direct_picks`, fork lines in
+  `panels/layers.rs`).
 
 ### Shape is called Vector (since 2026-12-05)
 - What: in the English UI, shape layers are "Vector" layers: Path to Vector, Vector to Path,

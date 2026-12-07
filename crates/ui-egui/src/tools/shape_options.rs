@@ -37,6 +37,12 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
     // fork: the options bar's one label style and label-to-field gap (UPSTREAM.md › Options bar metrics).
     // The caption scrubs and names the control drawn right after it.
     let lbl = |ui: &mut egui::Ui, s: &str| crate::panels::opt_label(ui, s);
+    // fork: "?" and an empty width when the selected shapes differ (UPSTREAM.md › Fill and stroke chips).
+    let (mix_fill, mix_stroke, mix_width) = if paint && selected_shape(&app.session).is_some() {
+        (crate::hr_shape_paint::mixed(app, false), crate::hr_shape_paint::mixed(app, true), crate::hr_shape_paint::mixed_width(app))
+    } else {
+        (false, false, false)
+    };
     let o = &mut app.ui.tool_options;
     // Path mode edits only the next outline: an active shape layer is not the target.
     let target = if paint { selected_shape(&app.session) } else { None };
@@ -68,12 +74,14 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
             o.shape_fill = has_fill;
             edit = Some(json!({"fill": if has_fill { o.shape_fill_gradient.as_ref().map_or_else(|| json!(fg), paint_param) } else { Value::Null }}));
         }
+        crate::hr_shape_paint::mark_mixed(ui, mix_fill);
         fill_color = swatch(ui, &lib, fill.as_ref(), fg, tl!("Fill color"), &mut gradients);
         // fork: swap fill and stroke, as in Vector (UPSTREAM.md › Vector-style path tools).
         swap_clicked = crate::icons::button(ui, "arrow-left-right", 22.0, false, tl!("Swap fill and stroke")).clicked();
         lbl(ui, tl!("Stroke:"));
+        crate::hr_shape_paint::mark_mixed(ui, mix_stroke);
         stroke_color = swatch(ui, &lib, stroke.as_ref().map(|s| &s.paint), bg, tl!("Stroke color"), &mut gradients);
-        if crate::widgets::value_field(ui, &mut width, 0.0..=288.0, "px", 58.0).accessible_name(tl!("Stroke:")).changed() {
+        if crate::hr_shape_paint::width_field(ui, &mut width, 0.0..=288.0, 58.0, mix_width).accessible_name(tl!("Stroke:")).changed() {
             o.stroke_width = width;
             // A 0 px "change" (an arrow step clamped at the minimum) must not add a stroke.
             if stroke.is_some() || width > 0.0 {

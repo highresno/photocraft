@@ -139,6 +139,14 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         // of them, as in Photoshop; the controls show the active layer's values.
         // The Background stays out of a several-layer change until Photoshop's behaviour is
         // confirmed (#5856): Opacity, Fill or a blend mode would turn it into Layer 0.
+        // fork: shapes picked on the canvas with Direct Selection count as selected (UPSTREAM.md ›
+        // Fill and stroke chips).
+        let mut selection = selection.clone();
+        for id in crate::hr_shape_paint::direct_picks(app) {
+            if !selection.contains(&id) {
+                selection.push(id);
+            }
+        }
         let ids: Vec<LayerId> = if selection.len() > 1 && selection.contains(&l.id) {
             selection.iter().copied().filter(|id| *id == l.id || !doc.layer(*id).is_some_and(|x| crate::doc_props_ui::is_background(&doc, x))).collect()
         } else {

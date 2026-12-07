@@ -59,7 +59,7 @@ pub(crate) fn targets(app: &PhotocraftApp) -> Vec<(LayerId, Option<Fill>, Option
 
 /// The shapes Direct Selection has picked on the canvas (its shape and, after a marquee over
 /// several, the others it selected anchors on), while it is the tool in hand.
-fn direct_picks(app: &PhotocraftApp) -> Vec<LayerId> {
+pub(crate) fn direct_picks(app: &PhotocraftApp) -> Vec<LayerId> {
     if app.ui.tool != crate::state::Tool::DirectSelection {
         return Vec::new();
     }
@@ -308,6 +308,48 @@ pub(crate) fn edit_all(app: &mut PhotocraftApp, mut p: Value) -> Result<Value, S
     Ok(out)
 }
 
+/// Whether the selected shapes' stroke widths differ (the options bar and Properties then show an
+/// empty Stroke width, as Illustrator does).
+pub(crate) fn mixed_width(app: &PhotocraftApp) -> bool {
+    let shapes = targets(app);
+    let w = |s: &Option<photocraft_doc::ShapeStroke>| s.as_ref().map_or(0.0, |s| s.width);
+    shapes.split_first().is_some_and(|(first, rest)| rest.iter().any(|t| w(&t.2) != w(&first.2)))
+}
+
+/// A Stroke width field that is empty while `mixed`; a typed or scrubbed value then sets every
+/// selected shape's width (through [`edit_all`] at the caller).
+pub(crate) fn width_field(ui: &mut egui::Ui, value: &mut f32, range: std::ops::RangeInclusive<f32>, width: f32, mixed: bool) -> egui::Response {
+    if !mixed {
+        return crate::widgets::value_field(ui, value, range, "px", width);
+    }
+    let mut v = 0.0;
+    let r = crate::widgets::value_field_prec_blank(ui, &mut v, range, "px", width, 2);
+    if r.changed() {
+        *value = v;
+    }
+    r
+}
+
+fn mixed_flag() -> egui::Id {
+    egui::Id::unique("hr-shape-paint-mixed-swatch")
+}
+
+/// The next Fill/Stroke swatch drawn (`shape_paint_ui::swatch`) shows "?": the selected shapes'
+/// paints differ.
+pub(crate) fn mark_mixed(ui: &egui::Ui, mixed: bool) {
+    ui.data_mut(|d| d.insert_temp(mixed_flag(), mixed));
+}
+
+/// Paint "?" over swatch `r` when [`mark_mixed`] asked for it, and clear the request.
+pub(crate) fn paint_mixed(ui: &egui::Ui, r: egui::Rect, radius: f32) {
+    let on = ui.data_mut(|d| d.remove_temp::<bool>(mixed_flag())).unwrap_or(false);
+    if on {
+        let p = ui.painter();
+        p.rect_filled(r, radius, egui::Color32::WHITE);
+        p.text(r.center(), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional(14.0), egui::Color32::from_gray(40));
+    }
+}
+
 /// X and D while the chips are Fill and Stroke (see the module docs): swap fill and stroke, or
 /// make them white and black, on the selected shapes too. `None` for any other command, or
 /// outside a vector context, where the shortcut runs as usual.
@@ -334,7 +376,7 @@ pub(crate) enum Shown {
 }
 
 /// Whether the selected shapes' fills (`stroke` false) or strokes differ.
-fn mixed(app: &PhotocraftApp, stroke: bool) -> bool {
+pub(crate) fn mixed(app: &PhotocraftApp, stroke: bool) -> bool {
     let shapes = targets(app);
     if shapes.len() < 2 {
         return false;

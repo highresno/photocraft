@@ -99,6 +99,7 @@ pub(crate) fn swatch(
             ui.painter().line_segment([r.shrink(3.0).left_bottom(), r.shrink(3.0).right_top()], Stroke::new(1.5, t.danger));
         }
     };
+    crate::hr_shape_paint::paint_mixed(ui, r.shrink(1.0), t.radius_sm); // fork: "?" for differing selected shapes
     let border = if resp.has_focus() {
         t.accent
     } else if resp.hovered() {
