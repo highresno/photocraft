@@ -73,7 +73,11 @@ pub fn panel_footer<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), footer_height(ui)), Sense::hover());
     let y = r.top() + 0.5;
     ui.painter().line_segment([pos2(r.left() - m.left as f32, y), pos2(r.right() + m.right as f32, y)], Stroke::new(1.0, t.separator));
-    let bar = Rect::from_min_size(pos2(r.left(), r.top() + 1.0), vec2(r.width(), FOOTER_BAR));
+    // fork: never past the panel's visible right edge: a narrow floating panel whose header is
+    // wider than the window put the right-most buttons (Delete, New Layer, Group) out of sight
+    // (UPSTREAM.md › Footer buttons fit narrow panels).
+    let right = r.right().min(ui.clip_rect().right() - 2.0).max(r.left());
+    let bar = Rect::from_min_size(pos2(r.left(), r.top() + 1.0), vec2(right - r.left(), FOOTER_BAR));
     let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::right_to_left(egui::Align::Center)));
     // The bar runs on over the body's bottom margin, past where the body's own clip ends: without
     // this its buttons were cut off there, a 26 px hover highlight drawn about 21 px tall.

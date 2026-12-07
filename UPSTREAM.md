@@ -2767,6 +2767,15 @@ the same commit. Format:
 - Files: `canvas/tabs/hr_new_tab.rs` (`studio_strip`, `finish`).
 - On sync: if upstream restyles `tabs()`, copy the change into `studio_strip`.
 
+### Footer buttons fit narrow panels (since 2026-12-07)
+- What: a panel footer never runs past the panel's visible right edge; the Layers footer buttons
+  shrink (26 to 16 pt) in a narrow panel, Delete, New Layer and Group stay in view longest, and a
+  short Layers panel keeps its footer visible (the rows scroll).
+- Why: in Tab Focus Mode a narrow Layers window hid Delete, New Layer and New Group.
+- Files: `widgets/panel.rs` (`panel_footer`), `panels/layers.rs` (`hr_footer_button_size`,
+  `rows_h`).
+- On sync: keep the clip clamp in `panel_footer` and the size variable in the Layers footer.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)
