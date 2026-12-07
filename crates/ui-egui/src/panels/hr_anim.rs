@@ -1170,7 +1170,7 @@ fn auto_key_button(app: &mut PhotocraftApp, ui: &mut Ui) {
     let resp = resp.on_hover_text(tl!("Auto Key: every value you change gets a keyframe"));
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, label));
     let bg = if on {
-        Color32::from_rgba_unmultiplied(229, 72, 77, 40)
+        Color32::from_rgba_unmultiplied(REC.r(), REC.g(), REC.b(), 40)
     } else if resp.hovered() {
         t.hover
     } else {
@@ -1179,7 +1179,7 @@ fn auto_key_button(app: &mut PhotocraftApp, ui: &mut Ui) {
     ui.painter().rect_filled(rect, t.radius_sm, bg);
     let dot = pos2(rect.left() + 15.0, rect.center().y);
     if on {
-        ui.painter().circle_filled(dot, 7.0, Color32::from_rgba_unmultiplied(229, 72, 77, 50));
+        ui.painter().circle_filled(dot, 7.0, Color32::from_rgba_unmultiplied(REC.r(), REC.g(), REC.b(), 50));
         ui.painter().circle_filled(dot, 5.0, REC);
     } else {
         ui.painter().circle_stroke(dot, 4.5, Stroke::new(1.5, t.text_dim));

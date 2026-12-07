@@ -11,7 +11,7 @@ const SIDE: usize = 64;
 
 /// Whether `layer` gets a fitted vector thumbnail: a shape layer, or a Vector layer.
 pub(crate) fn wants(layer: &Layer) -> bool {
-    matches!(layer.content, LayerContent::Shape(_)) || photocraft_engine::hr_vector_layer::is_vector_layer(layer)
+    photocraft_engine::hr_vector_layer::is_vector_kind(layer)
 }
 
 /// The rasterised shapes `layer` shows, bottom first: itself, or a Vector layer's visible shapes

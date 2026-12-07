@@ -430,7 +430,7 @@ pub fn t(s: &str) -> &str {
 pub fn tr(lang: Lang, s: &str) -> &str {
     // fork: "Shape" layers are called Vector (UPSTREAM.md › Shape is called Vector).
     if lang == Lang::EN
-        && let Some(v) = crate::hr_vector_names::english(s)
+        && let Some(v) = crate::hr_labels::english(s)
     {
         return v;
     }
@@ -442,7 +442,7 @@ pub fn tr(lang: Lang, s: &str) -> &str {
 pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
     // fork: UPSTREAM.md › Shape is called Vector.
     if lang == Lang::EN
-        && let Some(v) = crate::hr_vector_names::english(s)
+        && let Some(v) = crate::hr_labels::english(s)
     {
         return v;
     }
@@ -455,7 +455,7 @@ pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
 pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
     // fork: UPSTREAM.md › Shape is called Vector.
     if lang == Lang::EN
-        && let Some(v) = crate::hr_vector_names::english(label)
+        && let Some(v) = crate::hr_labels::english(label)
     {
         return v;
     }

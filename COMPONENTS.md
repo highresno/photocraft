@@ -1,0 +1,61 @@
+# Shared components: use these, don't build a new one
+
+Before building any UI, look here for the standard piece. Reuse it and add only what is truly
+different (a flag or a parameter on the shared code), never a parallel copy. When you add a new
+shared component, add a row here in the same commit. Paths are under `crates/ui-egui/src/`.
+
+## Look (tokens and metrics)
+
+| Concept | Use | Notes |
+|---|---|---|
+| Colours, radii, fonts | `theme::Tokens::get(ctx)` (`t.text`, `t.text_dim`, `t.accent`…), `theme::medium(size)` | never `Color32::from_rgb` in a widget |
+| Layer kind colours and names (PIX/VEC/TXT/ADJ/SMO/FIL) | `panels/hr_layers_finder.rs` `kind_of`, `kind_color` | every place that colours a layer kind |
+| Options bar sizes | `widgets/bar.rs` (26pt controls, gaps) | the shared widgets read it while the bar draws |
+| Panel icon buttons and small hints (fork panels) | `panels/hr_vector_panels.rs` `icon_button`, `hint` | Stroke, Align, Merge Shapes panels |
+| Icons | `icons::button`, `icons::button_with_icon_size`, `icons::paint`, `icons::tool_icon` | names map once in `icons.rs` / `icon_huge.rs` |
+| Display names of things | `hr_labels.rs` (see `GLOSSARY.md`) | never hard-code a renamed label |
+
+## Controls
+
+| Concept | Use | Notes |
+|---|---|---|
+| Number field (math allowed) | `widgets/fields.rs`; plain `DragValue` needs `.custom_parser(crate::widgets::parse_num)` | `widgets/numeric_expression.rs` |
+| Slider / slider row | `widgets/slider.rs` `slider`, `slider_row`, `slider_line` | |
+| Dropdown | `widgets/dropdown.rs` `dropdown*` | keyboard type-ahead built in |
+| Toggle, primary button | `widgets/buttons.rs` | |
+| Angle | `widgets/angle_dial.rs` | |
+| Colour well → picker | `widgets/color.rs` → `dialogs/color_picker_ui/hr_popover.rs` | ONE picker look everywhere |
+| Hex text of a colour | `color_picker_ui::hex` | |
+| Text field right-click menu | `widgets/text_field_menu.rs` | automatic |
+| Section label, hairline, panel footer, pill tab | `widgets/panel.rs` | |
+| Tabs that fit any width | `widgets/tab_strip.rs` | |
+
+## Menus, prompts, popovers
+
+| Concept | Use | Notes |
+|---|---|---|
+| Menu that opens on press (panel buttons) | `widgets/press_menu.rs` | |
+| Layer right-click menu (rows, masks, effects) | `panels/layer_menu_ui.rs` `entries`, `show`, `show_mask`, `show_vector_mask`, `show_effects` | one builder for layer, mask and effect rows |
+| Add Effect menu (Vector / Pixel Effects) | `dialogs/layer_style.rs` `add_effect_menu`, `add_effect` | fx button, Effects row +, Layer menu |
+| Small question as a menu card (Save prompt style) | `dialogs/hr_menu_prompt.rs` `frame`, `header`, `row`, `divider` | Save prompt, Convert to Smart Object prompt |
+| Alert with "Don't show again" | `dialogs/dont_show_again.rs` | |
+| Floating next-steps bar | `widgets/task_bar.rs` + `tools/hr_context_bar.rs` | add actions to the context bar, not a new bar |
+| Command search | `dialogs/hr_palette.rs` | |
+| Brush popup / brush wheel | `tools/hr_brush_popup.rs`, `tools/hr_brush_wheel.rs` | |
+
+## Panels and docking
+
+| Concept | Use | Notes |
+|---|---|---|
+| New dockable panel | `PANELS` row + `dock.rs` group + `panels/dock.rs` `dock_body` + `menu_catalog` row + icon; Window menu needs `menus/items.rs` `is_live` and `menus/state.rs` | see project notes |
+| Layer row (thumb, mask thumbs, effects rows) | `panels/layer_row.rs`, `panels/mask_thumbs_ui.rs` | masks of every kind use the same row |
+| Effect settings in Properties | `panels/hr_fx_props.rs` | |
+
+## Engine side
+
+| Concept | Use | Notes |
+|---|---|---|
+| Every user action | a command in `crates/engine` (`*_cmds.rs` / `cmd/hr_*.rs`) | UI dispatches by id |
+| Layer locks | engine central guard | don't re-check locks in tools |
+| Vector layer test | `photocraft_engine::hr_vector_layer::is_vector_layer` | |
+| Adjustment Layer test | `fx_layer_cmds::is_effect` | |

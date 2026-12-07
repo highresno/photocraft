@@ -33,7 +33,8 @@ fn put<T: Clone + Send + Sync + serde::Serialize + for<'de> serde::Deserialize<'
     ui.ctx().data_mut(|d| d.insert_persisted(egui::Id::unique(("hr-vector-panels", key)), value));
 }
 
-fn button(ui: &mut egui::Ui, icon: &str, tip: &str, selected: bool, enabled: bool) -> egui::Response {
+/// The icon button of the fork's vector panels (Stroke, Align, Merge Shapes): one size for all.
+pub(crate) fn icon_button(ui: &mut egui::Ui, icon: &str, tip: &str, selected: bool, enabled: bool) -> egui::Response {
     ui.add_enabled_ui(enabled, |ui| icons::button_with_icon_size(ui, icon, 28.0, 18.0, selected, tip)).inner
 }
 
@@ -52,7 +53,8 @@ fn groups(ui: &mut egui::Ui, groups: &[&[usize]], mut each: impl FnMut(&mut egui
     });
 }
 
-fn hint(ui: &mut egui::Ui, text: &str) {
+/// A small dim line of text in those panels (hints and field labels).
+pub(crate) fn hint(ui: &mut egui::Ui, text: &str) {
     let t = Tokens::get(ui.ctx());
     ui.label(egui::RichText::new(text).size(11.5).color(t.text_dim));
 }
@@ -134,7 +136,7 @@ pub(crate) fn merge_shapes_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     groups(ui, &[&[0, 1, 2, 3]], |ui, k| {
         let (op, icon, label, compound) = SHAPE_MODES[k];
         let tip = format!("{}\n{}", tl!(label), tl!("Alt-click: make a compound shape"));
-        if button(ui, icon, &tip, false, n >= 2).clicked() {
+        if icon_button(ui, icon, &tip, false, n >= 2).clicked() {
             if alt {
                 run(app, compound, json!({}));
             } else {
@@ -153,7 +155,7 @@ pub(crate) fn merge_shapes_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     groups(ui, &[&[0, 1, 2, 3, 4, 5]], |ui, k| {
         let (op, icon, label) = PATHFINDERS[k];
         let need = photocraft_engine::cmd::hr_pathfinder_cmds::minimum_operands(op);
-        if button(ui, icon, tl!(label), false, n >= need).clicked() {
+        if icon_button(ui, icon, tl!(label), false, n >= need).clicked() {
             run_op(app, ui, op);
         }
     });
@@ -270,7 +272,7 @@ pub(crate) fn align_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let align = align_buttons();
     groups(ui, &[&[0, 1, 2], &[3], &[4, 5, 6]], |ui, k| {
         let (icon, tip, p) = &align[k];
-        if button(ui, icon, tl!(tip), false, n >= 1).clicked() {
+        if icon_button(ui, icon, tl!(tip), false, n >= 1).clicked() {
             let p = to_params(app, &to, p.clone());
             run(app, "align.objects", p);
         }
@@ -284,7 +286,7 @@ pub(crate) fn align_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     groups(ui, &[&[0, 1, 2], &[3, 4, 5]], |ui, k| {
         let (icon, tip, p) = &dist[k];
         let on = n >= 3 || (n >= 2 && (keyed || to == "artboard"));
-        if button(ui, icon, tl!(tip), false, on).clicked() {
+        if icon_button(ui, icon, tl!(tip), false, on).clicked() {
             let mut p = to_params(app, &to, p.clone());
             if keyed {
                 p["spacing"] = json!(spacing);
@@ -303,7 +305,7 @@ pub(crate) fn align_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                     [("vertical", "dc-dist-vspace", "Vertical Distribute Space"), ("horizontal", "dc-dist-hspace", "Horizontal Distribute Space")]
                 {
                     let on = n >= 3 || (n >= 2 && (keyed || to == "artboard"));
-                    if button(ui, icon, tl!(tip), false, on).clicked() {
+                    if icon_button(ui, icon, tl!(tip), false, on).clicked() {
                         let mut p = to_params(app, &to, json!({"axis": axis}));
                         if keyed {
                             p["spacing"] = json!(spacing);
@@ -331,7 +333,7 @@ pub(crate) fn align_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 ui.spacing_mut().item_spacing.x = 1.0;
                 for (value, icon, tip) in ALIGN_TO {
                     let on = value != "key" || n >= 2;
-                    if button(ui, icon, tl!(tip), shown_to == value, on).clicked() {
+                    if icon_button(ui, icon, tl!(tip), shown_to == value, on).clicked() {
                         put(ui, "align-to", value.to_string());
                     }
                 }

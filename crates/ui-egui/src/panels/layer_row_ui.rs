@@ -179,7 +179,7 @@ pub fn truncated(painter: &Painter, text: &str, font: FontId, color: egui::Color
 
 /// fork: why vector shape or Vector layer `l` would be an image in Export Vector, if it would.
 fn vector_as_image(l: &Layer) -> Option<&'static str> {
-    if !(matches!(l.content, photocraft_doc::LayerContent::Shape(_)) || photocraft_engine::hr_vector_layer::is_vector_layer(l)) {
+    if !photocraft_engine::hr_vector_layer::is_vector_kind(l) {
         return None;
     }
     photocraft_io::hr_vector_export::image_reason(l)

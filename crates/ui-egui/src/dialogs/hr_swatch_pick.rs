@@ -32,7 +32,7 @@ pub fn open_edit(app: &mut PhotocraftApp, name: &str) {
     let Some(group) = app.session.presets.swatches.iter().find(|g| g.items.iter().any(|s| s.name == name)) else { return };
     let Some(sw) = group.items.iter().find(|s| s.name == name) else { return };
     let conv = photocraft_engine::presets::swatches::SwatchConv::new(&app.session);
-    let color = hex(conv.rgb(&sw.color));
+    let color = crate::color_picker_ui::hex(conv.rgb(&sw.color));
     let fields = json!({
         EDIT: true,
         "__command": "swatches.edit",
@@ -52,11 +52,6 @@ fn parse_hex(s: &str) -> Option<String> {
     (h.len() == 6 && h.chars().all(|c| c.is_ascii_hexdigit())).then(|| format!("#{}", h.to_ascii_lowercase()))
 }
 
-fn hex(rgb: [f32; 3]) -> String {
-    let q = |v: f32| if v.is_finite() { (v.clamp(0.0, 1.0) * 255.0).round() as u8 } else { 0 };
-    format!("#{:02x}{:02x}{:02x}", q(rgb[0]), q(rgb[1]), q(rgb[2]))
-}
-
 /// A Swatch Picker click: open the dialog for the sampled colour (`None`: off the image or over
 /// transparency, nothing to pick).
 pub fn open(app: &mut PhotocraftApp, rgb: Option<[f32; 3]>) {
@@ -68,7 +63,7 @@ pub fn open(app: &mut PhotocraftApp, rgb: Option<[f32; 3]>) {
         app.ui.status_error = false;
         return;
     };
-    let color = hex(rgb);
+    let color = crate::color_picker_ui::hex(rgb);
     let groups = &app.session.presets.swatches;
     // The folder open in the Swatches panel first (the client being worked on), else the last one used.
     let open = &app.ui.presets_ui.hr_swatch_open;

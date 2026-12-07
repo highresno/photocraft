@@ -53,10 +53,9 @@ pub(crate) fn modal_allows(app: &PhotocraftApp, id: &str) -> bool {
 /// Top-level menus in Photoshop order.
 pub const TOP_MENUS: [&str; 10] = ["File", "Edit", "Image", "Layer", "Type", "Select", "Filter", "View", "Window", "Help"];
 
-/// fork: the name a top-level menu shows. The Filter menu is called Effects, since every filter in
-/// it adds a live Effect; inside, menu paths keep "Filter" (UPSTREAM.md › Effects menu).
+/// fork: the name a top-level menu shows, from the one label table (`hr_labels::top_menu`).
 pub fn top_title(top: &str) -> &str {
-    if top == "Filter" { "Effects" } else { top }
+    crate::hr_labels::top_menu(top)
 }
 
 /// UI-level commands (handled by the shell rather than the engine): id, label, menu, shortcut.

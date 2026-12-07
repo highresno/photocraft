@@ -260,7 +260,7 @@ fn stroke_target(s: &Session, p: &Value, brush: BrushSettings) -> Result<(Option
 /// fork: is layer `id` a vector shape or a Vector layer?
 fn hr_vector_mask(s: &Session, id: Option<photocraft_doc::LayerId>) -> bool {
     let Some(l) = id.and_then(|id| s.active()?.doc.layer(id)) else { return false };
-    matches!(l.content, photocraft_doc::LayerContent::Shape(_)) || crate::hr_vector_layer::is_vector_layer(l)
+    crate::hr_vector_layer::is_vector_kind(l)
 }
 
 /// Erasing a layer with locked transparency (e.g. the Background) can't remove opacity, so it

@@ -41,7 +41,7 @@ pub mod gpu_memo;
 pub mod gpu_status;
 pub mod home_recent_ui;
 pub(crate) mod hr_app_name; // fork: UPSTREAM.md › No PhotoCraft branding
-pub(crate) mod hr_vector_names; // fork: UPSTREAM.md › Shape is called Vector
+pub(crate) mod hr_labels; // fork: UPSTREAM.md › One label table (GLOSSARY.md)
 pub mod i18n;
 mod icon_data;
 mod icon_huge; // fork: UPSTREAM.md › Hugeicons

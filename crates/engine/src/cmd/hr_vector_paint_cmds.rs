@@ -32,7 +32,7 @@ const MAX_DEPTH: usize = 32;
 
 /// Is `l` a vector shape or a Vector layer?
 fn is_vector(l: &Layer) -> bool {
-    matches!(l.content, LayerContent::Shape(_)) || is_vector_layer(l)
+    crate::hr_vector_layer::is_vector_kind(l)
 }
 
 fn point(cmd: &str, p: &Value, k: &str) -> Result<[f64; 2]> {

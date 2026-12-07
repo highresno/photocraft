@@ -89,9 +89,9 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
     }
     for c in photocraft_engine::command_specs().iter().filter(|c| !c.menu.is_empty()) {
         // fork: Layer Style and Smart Filter are called Effects here too, in menus and search
-        // (UPSTREAM.md › Live Effects).
-        let label = c.label.replace("Layer Style", "Effects").replace("Smart Filters", "Effects").replace("Smart Filter", "Effect");
-        let path = c.menu.iter().map(|s| if matches!(*s, "Layer Style" | "Smart Filter") { "Effects".to_string() } else { s.to_string() }).collect();
+        // (UPSTREAM.md › Live Effects; the words are in `hr_labels`).
+        let label = crate::hr_labels::command_label(c.label);
+        let path = c.menu.iter().map(|s| crate::hr_labels::menu_segment(s).to_string()).collect();
         extra.push(MenuItem { id: c.id.into(), label, path, shortcut: c.shortcut.map(Into::into), enabled: is_enabled(app, c.id), checked: None, color: None });
     }
     for mut e in extra {

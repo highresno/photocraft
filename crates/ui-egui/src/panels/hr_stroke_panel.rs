@@ -10,7 +10,7 @@ use photocraft_doc::{LayerContent, LayerId, LineCap, LineJoin, LiveShape, ShapeS
 use serde_json::{Value, json};
 
 use crate::theme::Tokens;
-use crate::{PhotocraftApp, icons};
+use crate::PhotocraftApp;
 
 /// Vector's pixel weight presets (`panels/stroke.rs` PX_PRESETS).
 const PRESETS: [f64; 16] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 24.0, 48.0];
@@ -101,12 +101,11 @@ fn number_mixed(ui: &mut Ui, value: f64, range: std::ops::RangeInclusive<f64>, s
 }
 
 fn toggle(ui: &mut Ui, icon: &str, on: bool, tip: &str, enabled: bool) -> bool {
-    ui.add_enabled_ui(enabled, |ui| icons::button_with_icon_size(ui, icon, 26.0, 18.0, on, tip)).inner.clicked()
+    super::hr_vector_panels::icon_button(ui, icon, tip, on, enabled).clicked()
 }
 
 fn label(ui: &mut Ui, text: &str) {
-    let t = Tokens::get(ui.ctx());
-    ui.label(egui::RichText::new(text).size(11.5).color(t.text_dim));
+    super::hr_vector_panels::hint(ui, text);
 }
 
 /// The dash pattern in pixels, padded to three dash/gap pairs.

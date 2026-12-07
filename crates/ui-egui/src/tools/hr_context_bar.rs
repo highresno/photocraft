@@ -294,7 +294,7 @@ fn path_rule(app: &PhotocraftApp, cmd: &str) -> Option<bool> {
             has_path
                 && !pending_layer
                 && !locked
-                && layer.is_some_and(|l| !matches!(l.content, LayerContent::Shape(_)) && !photocraft_engine::hr_vector_layer::is_vector_layer(l))
+                && layer.is_some_and(|l| !photocraft_engine::hr_vector_layer::is_vector_kind(l))
         }
         "path.fill" | "path.stroke" => has_path && !pending_layer && !locked && layer.is_some_and(|l| matches!(l.content, LayerContent::Raster(_))),
         _ => return None,

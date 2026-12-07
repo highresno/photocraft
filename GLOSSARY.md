@@ -1,0 +1,76 @@
+# Glossary: what Magnus calls things, and what the code calls them
+
+Magnus renames things in the UI as the app grows. The code keeps the most generic, stable name
+(often upstream's), so a rename touches only the label table and this file, never identifiers.
+
+**How to rename something in the UI**
+
+1. Add or change the row in `crates/ui-egui/src/hr_labels.rs` (the one table of display names;
+   English only, other languages and ids are untouched). Menu/top-menu renames are there too.
+2. Update the row below: new UI name, old name moved to "Old UI names".
+3. Do not rename code identifiers, command ids, file keys or settings keys unless the concept
+   itself changed.
+
+Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command ids) | **Where** |
+**Old UI names / notes**.
+
+## App and modes
+
+| UI name | Code name | Where | Old UI names / notes |
+|---|---|---|---|
+| Imagine | `photocraft` (crates, folders, settings), `APP_NAME` | `crates/ui-egui/src/lib.rs`, `hr_app_name.rs` | Photo (2026-12-04..06), PhotoCraft (upstream) |
+| Pixel / Vector (switch) | `ToolOptions::hr_vector_toolbar` | `panels/hr_vector_toolbar.rs` | toolbar mode |
+| Animation mode | `hr_anim` | `panels/hr_anim.rs`, `crates/engine/src/cmd/hr_anim*` | third mode |
+| Focus mode | `window.hrFocusMode` | `panels/hr_focus_mode.rs` | Tab key |
+| Tool wheel | `hr_tool_wheel` | `tools/hr_tool_wheel.rs` | pie toolbar (hold Q) |
+| Layouts (title bar) | workspaces, `hr_layout_switcher` | `panels/hr_layout_switcher.rs` | Photoshop: Workspaces |
+| Update button / Updates popover | `hr_update` | `crates/ui-egui/src/hr_update/` | Stable = `main`, Experimental = `experimental` |
+| Search (Ctrl+Space) | command palette, `hr_palette` | `dialogs/hr_palette.rs` | |
+| New Document tab | `hr_new_tab` | `canvas/tabs/hr_new_tab.rs` | New dialog |
+
+## Layers
+
+| UI name | Code name | Where | Old UI names / notes |
+|---|---|---|---|
+| Vector layer | `LayerContent::Shape`, `hr_vector_layer` (group form) | `crates/engine/src/hr_vector_layer.rs` | Shape layer (Photoshop/upstream) |
+| Pixel layer | `LayerContent::Raster` | `crates/doc` | |
+| Type layer | `LayerContent::Text` | `crates/doc` | Text layer |
+| Adjustment Layer (After Effects style) | effect layer, `fx_layer_cmds::is_effect`, `layer.new.effectLayer` | `crates/engine/src/fx_layer_cmds.rs` | |
+| Adjustment layer (Photoshop kind) | `LayerContent::Adjustment` | `crates/doc` | kind chip ADJ |
+| Smart Object | `LayerContent::Smart` | `crates/doc` | kind chip SMO |
+| Fill layer | `LayerContent::Fill` | `crates/doc` | kind chip FIL |
+| Layer kinds PIX / VEC / TXT / ADJ / SMO / FIL | `hr_layers_finder::kind_of` / `kind_color` | `panels/hr_layers_finder.rs` | one place for kind names and colours |
+| Artboard | `Layer::frame`, `hr_model` | `crates/engine/src/hr_model*`, `panels/hr_artboards.rs` | |
+| Artboard Size | `image.canvasSize` | menu catalog | Canvas Size |
+| Finder (Layers search) | `hr_layers_finder` | `panels/hr_layers_finder.rs` | |
+| Generative layer | `hrgen:data` in layer XMP | `hr_genfill_ui.rs`, `engine/src/hr_genfill_cmds.rs` | |
+
+## Effects and masks
+
+| UI name | Code name | Where | Old UI names / notes |
+|---|---|---|---|
+| Effects (on a layer) | layer style, `lfx`, `layer.layerStyle.*`, `layer.liveEffects.*` | `dialogs/layer_style.rs`, `panels/hr_fx_props.rs` | Layer Style, Smart Filters (upstream) |
+| Effects menu | menu path `"Filter"` | `hr_labels::top_menu` | Filter |
+| Vector Effects / Pixel Effects | `hr_vector_fx*`, pixel = filters + styles | `panels/hr_vector_fx_ui.rs`, `dialogs/layer_style.rs` | |
+| Apply All Effects | `cmd::hr_apply_effects` | engine | Rasterize Layer Style |
+| Layer mask | `Layer::mask` | `crates/doc` | |
+| Vector mask | `Layer::vector_mask` | `crates/doc` | |
+| Effect mask | smart filter mask | `layer_style.rs`, `mask_props_ui.rs` | Filter mask, Shared Effects Mask |
+| Lens Flare | `hr_flare*` | `dialogs/hr_flare_pins.rs` | |
+
+## Tools and panels
+
+| UI name | Code name | Where | Old UI names / notes |
+|---|---|---|---|
+| Merge Shapes panel | pathfinder, `vector.pathfinder` | `panels/hr_vector_panels.rs`, `engine/src/cmd/hr_pathfinder_cmds.rs` | Pathfinder (Illustrator) |
+| Shape Builder | `hr_shape_builder` | `tools/hr_shape_builder.rs` | |
+| Vector Brush | `hr_vector_brush` | `tools/hr_vector_brush.rs` | |
+| Image Trace | `hr_trace` | `hr_trace_ui.rs`, `panels/hr_trace_panel.rs` | |
+| Generative Fill / Expand | `image.generativeFill`, `image.generativeExpand` | `hr_genfill_ui.rs` | |
+| Remove tool (Local / Cloud / Native) | `remove_ai`, LaMa | `crates/algo/src/remove_ai.rs` | |
+| Swatch Picker / Style Picker | `hr_swatch_pick`, `hr_style_picker` | `dialogs/hr_swatch_pick.rs`, `tools/hr_style_picker.rs` | |
+| Contextual task bar | `hr_context_bar`, `widgets::task_bar` | `tools/hr_context_bar.rs` | |
+| Save prompt | discard prompt, `hr_menu_prompt` | `dialogs/discard_ui/hr_popover.rs` | Unsaved changes dialog |
+| Color Picker (popover) | `color_picker_ui::hr_popover` | `dialogs/color_picker_ui/hr_popover.rs` | |
+| Bleed Guide | `hr_bleed_guide` | `dialogs/hr_bleed_guide.rs` | |
+| Edit Artboards | `hr_edit_artboards` | `tools/hr_edit_artboards.rs` | |

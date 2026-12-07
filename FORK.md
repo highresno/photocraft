@@ -27,6 +27,30 @@ are for the storytold project, not for this repository. Here:
   (what, why, files, what to do on sync), in the same commit. Every sync with upstream is logged
   there too.
 
+## Consistency rules (Magnus's app principles)
+
+Magnus renames things as the app grows and wants it to feel like one system. Every agent follows
+these, whether or not it has the "magnus-app-principles" skill:
+
+- **UI names are not code names.** Code keeps the generic, stable name (`mask`, `effect`,
+  `Shape`); what Magnus sees comes from ONE table, `crates/ui-egui/src/hr_labels.rs`. A rename is
+  a row there plus a row in `GLOSSARY.md` (old name kept under "Old UI names"). Don't rename
+  identifiers, command ids or settings keys for a UI rename. Add glossary rows for what you touch.
+- **Same concept, same code.** Before building a dialog, menu, row, picker, panel or mask
+  behaviour, look in `COMPONENTS.md` and search the app for something similar. Reuse it and add a
+  flag or parameter for what differs; never a parallel copy. If you find two implementations of
+  one concept, merge them (or list it for Magnus when it is big). If a feature must deviate from
+  the existing pattern, say so to Magnus up front.
+- **Tokens.** Colours, sizes, spacing, radii, fonts and icon sizes come from `theme::Tokens` and
+  the shared metrics (`widgets/bar.rs`, the rows in `COMPONENTS.md`), never literals in a widget.
+- **One place per thing, small files.** A rule, label, metric or behaviour lives in one place. New
+  features get their own focused file; split a file past ~800 lines or when it mixes concerns.
+- **Keep the maps current.** A new shared component gets a row in `COMPONENTS.md`, a new concept
+  a row in `GLOSSARY.md`, in the same commit.
+- **Consistency check every ~10 merged changes** (with the build check): scan recent commits for
+  new duplication, hard-coded labels, colours or sizes, and components that bypass
+  `COMPONENTS.md`. Fix the small ones; list the big ones for Magnus.
+
 ## Running from source (fastest way to see a change)
 
 On Windows (PowerShell), from the repository folder:

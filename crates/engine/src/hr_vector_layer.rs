@@ -34,6 +34,12 @@ pub fn is_vector_layer(layer: &Layer) -> bool {
     layer.is_group() && layer.xmp.as_deref().is_some_and(|x| x.contains(MARK))
 }
 
+/// Whether `layer` shows as "Vector" to Magnus: a Vector layer or a single vector shape layer. The
+/// one test for "is this vector?" (COMPONENTS.md); use it instead of repeating the two checks.
+pub fn is_vector_kind(layer: &Layer) -> bool {
+    matches!(layer.content, photocraft_doc::LayerContent::Shape(_)) || is_vector_layer(layer)
+}
+
 /// A new, empty Vector layer named `name` (collapsed in the Layers panel).
 pub fn new_layer(name: impl Into<String>) -> Layer {
     let mut l = Layer::group(name, Vec::new());

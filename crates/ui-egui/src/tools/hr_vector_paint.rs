@@ -54,7 +54,7 @@ fn active_vector(app: &PhotocraftApp) -> Option<photocraft_doc::LayerId> {
     let st = app.session.active()?;
     let id = st.active_layer?;
     let l = st.doc.layer(id)?;
-    let vector = matches!(l.content, photocraft_doc::LayerContent::Shape(_)) || photocraft_engine::hr_vector_layer::is_vector_layer(l);
+    let vector = photocraft_engine::hr_vector_layer::is_vector_kind(l);
     let locks = st.doc.effective_locks(id);
     (vector && l.visible && !locks.all && !locks.pixels).then_some(id)
 }

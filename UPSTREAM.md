@@ -63,6 +63,26 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### One label table, glossary and component map (since 2026-12-07)
+- What: every display name that differs from upstream lives in one table,
+  `crates/ui-egui/src/hr_labels.rs` (whole-string renames like Shape → Vector, the Filter menu
+  shown as Effects, Layer Style / Smart Filter → Effects in menus and Search). `GLOSSARY.md` lists
+  each concept's UI name, code name and old names; `COMPONENTS.md` lists the shared component to
+  reuse for each UI concept. `FORK.md` › Consistency rules tells every agent to use them. Small
+  duplicates merged at the same time: one "is this vector?" test
+  (`photocraft_engine::hr_vector_layer::is_vector_kind`, was repeated in 6 places), one hex
+  formatter (`color_picker_ui::hex` in the Swatch Picker), one icon button and hint for the Stroke,
+  Align and Merge Shapes panels (Stroke's buttons grew from 26 to 28 pt to match), the timeline's
+  record red from its one constant.
+- Why: Magnus renames things in the UI often and wants the app consistent, with one place per
+  concept so a change is made once.
+- Files: `GLOSSARY.md`, `COMPONENTS.md`, `FORK.md` (new section), `crates/ui-egui/src/hr_labels.rs`
+  (renamed from `hr_vector_names.rs`), `lib.rs`, `i18n.rs`, `menus.rs` (`top_title` delegates),
+  `menus/items.rs`, `panels/hr_vector_panels.rs`, `panels/hr_stroke_panel.rs`,
+  `dialogs/hr_swatch_pick.rs`, `panels/hr_anim.rs`, `crates/engine/src/hr_vector_layer.rs` and
+  its callers.
+- On sync: new upstream strings that Magnus's names replace go in `hr_labels.rs`, nowhere else.
+
 ### One Imagine window (since 2026-12-07)
 - What: files opened from Explorer (double-click, Open with, drag onto the shortcut) while
   Imagine runs open as new tabs in the running window, which comes to the front, on both
@@ -2144,7 +2164,7 @@ the same commit. Format:
   kind "Vector Shape" and so on. Geometry names (Custom Shape, Rectangle, Shape Blur, brush tip
   shape, Combine Shapes) keep "Shape". Ids, commands, files and other languages are unchanged.
 - Why: Magnus wants Photo vector-first; "Shape" was Photoshop's word.
-- Files: `crates/ui-egui/src/hr_vector_names.rs` (new: the list), `// fork:` lines in
+- Files: `crates/ui-egui/src/hr_labels.rs` (the list; was `hr_vector_names.rs`), `// fork:` lines in
   `i18n.rs` (`tr`, `tr_ctx`, `tr_id` look the list up first for English), `lib.rs` (mod),
   `panels/props_layout.rs` (`kind_label`).
 - On sync: new upstream strings about shape layers can be added to the list. Strings the engine
