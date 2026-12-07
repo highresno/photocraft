@@ -3150,6 +3150,30 @@ the same commit. Format:
   menu by its label now say "Effects".
 - On sync: if upstream renames `TOP_MENUS`, keep `top_title` for "Filter".
 
+### More live vector effects (since 2026-12-07)
+- What: eleven more vector effects for a Vector layer's Effects list (Layers' vector-effects
+  button and the fx menu's Vector section), live like Symmetry and Offset Path: **Lattice Warp**
+  (a grid of points round the layer's shapes; 1–16 columns and rows, Smooth or Straight bending,
+  start-from presets Arc, Arch, Bulge, Squeeze, Flag, Wave, Fish, Rise, Reset; drag the points on
+  the canvas, Shift keeps a point on its row or column; straight sides get extra points so they
+  bend; the original shapes stay as drawn), **Trim Path** (start, end, offset; whole path or each
+  subpath), **Roughen**, **Zig Zag** (corners or smooth waves), **Round Corners**, **Pucker &
+  Bloat**, **Twist**, **Repeat** (radial copies or a grid), and three fills that turn a filled
+  shape into real shapes in its fill: **Halftone** (dots, squares, diamonds), **Line Fill**
+  (engraving lines, optional waves) and **Scribble Fill**; the fills' size follows a linear or
+  radial ramp. Their numbers (and Lattice Warp's points) can be keyframed in Animation mode.
+- How: `hr_vector_fx::more` (`Op::More`) maps the geometry like the other vector stages;
+  regeneration, masks, Expand and PSD/SVG export work unchanged. Keyframes: `HrProp::Fx` slots
+  `FX_VECTOR` (stage-level numbers by key, `VECTOR_FIELDS`) and `FX_LATTICE` (2 per point) in
+  `doc/hr_anim.rs`; `hr_anim_cmds::refresh_fx` regenerates vector effects. Not done: Repeat
+  along a path, Blend between two shapes.
+- Why: Magnus asked for Claude's list of vector effects plus a Blender-like lattice warp.
+- Files: engine `cmd/hr_vector_fx_more.rs` (+ `hr_vector_fx_more_tests.rs`), `// fork:` lines in
+  `cmd/hr_vector_fx.rs` (Op, op_of, pieces, stage_params, new_params, specs) and
+  `cmd/hr_anim_cmds.rs`; doc `hr_anim.rs` (Loc, vector slots); UI
+  `panels/hr_vector_fx_more_ui.rs`, lines in `panels/hr_vector_fx_ui.rs` and `panels.rs`.
+- On sync: nothing upstream knows about it.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)

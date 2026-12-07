@@ -36,6 +36,11 @@ use crate::commands::CommandSpec;
 use crate::vector_cmds::{bad, refresh_shape};
 use crate::{EngineError, Result, Session};
 
+// fork: Lattice Warp, Trim Path, Roughen, Zig Zag, Round Corners, Pucker & Bloat, Twist, Repeat,
+// Halftone, Line Fill, Scribble (UPSTREAM.md › More live vector effects).
+#[path = "hr_vector_fx_more.rs"]
+pub mod more;
+
 const CMD: &str = "vector.effects";
 /// The command (and stage command) of a Symmetry effect.
 pub const SYMMETRY: &str = "vector.fx.symmetry";
@@ -101,6 +106,8 @@ impl Default for Offset {
 pub enum Op {
     Symmetry(Symmetry),
     Offset(Offset),
+    /// The effects of [`more`].
+    More(more::Fx),
 }
 
 impl Op {
@@ -108,6 +115,7 @@ impl Op {
         match self {
             Op::Symmetry(_) => true,
             Op::Offset(o) => o.distance > 0.0,
+            Op::More(fx) => fx.does_something(),
         }
     }
 }
@@ -134,7 +142,7 @@ pub fn op_of(f: &SmartFilter) -> Option<Op> {
             o.miter_limit = if o.miter_limit.is_finite() { o.miter_limit.clamp(1.0, 500.0) } else { 4.0 };
             Some(Op::Offset(o))
         }
-        _ => None,
+        c => more::parse(c, &params).map(Op::More),
     }
 }
 
@@ -161,7 +169,7 @@ pub fn symmetry_stages(l: &Layer) -> Vec<(usize, bool, Symmetry)> {
         .enumerate()
         .filter_map(|(i, f)| match op_of(f)? {
             Op::Symmetry(s) => Some((i, f.visible && sm.filters_enabled && l.effects.enabled, s)),
-            Op::Offset(_) => None,
+            _ => None,
         })
         .collect()
 }
@@ -440,6 +448,10 @@ fn pieces(sh: &ShapeLayer, ops: &[Op]) -> Vec<Path> {
                 }
                 out.truncate(MAX_GENERATED);
                 geoms = out;
+            }
+            Op::More(fx) => {
+                geoms = more::apply(fx, std::mem::take(&mut geoms), as_area);
+                geoms.truncate(MAX_GENERATED);
             }
         }
         geoms.retain(|g| !g.is_empty());
@@ -762,6 +774,14 @@ fn stage_params(command: &str, old: Option<&Value>, p: &Value) -> Result<Value> 
         return Err(bad(CMD, "settings must be an object"));
     }
     match command {
+        c if more::COMMANDS.contains(&c) => {
+            let base = old.map_or_else(|| json!({}), |v| crate::fx_layer_cmds::run_params(v).into_owned());
+            let mut m = more::parse(c, &base).map_or_else(|| json!({}), |f| f.to_value());
+            if let (Some(m), Some(o)) = (m.as_object_mut(), p.as_object()) {
+                m.extend(o.iter().filter(|(k, _)| !matches!(k.as_str(), "enabled" | "layer" | "index")).map(|(k, v)| (k.clone(), v.clone())));
+            }
+            more::parse(c, &m).map(|f| f.to_value()).ok_or_else(|| bad(CMD, "unknown vector effect"))
+        }
         SYMMETRY => {
             let s: Symmetry = merged(old, p, "symmetry")?;
             check_symmetry(&s)?;
@@ -812,6 +832,26 @@ fn middle(doc: &Document, v: LayerId) -> [f64; 2] {
     }
 }
 
+/// The box around the Vector layer's shapes: [x0, y0, x1, y1] (the canvas when it has none).
+fn shapes_box(doc: &Document, v: LayerId) -> [f64; 4] {
+    let mut b: Option<[f64; 4]> = None;
+    if let Some(l) = doc.layer(v) {
+        for src in sources(l) {
+            if let LayerContent::Shape(sh) = &src.content
+                && let Some(r) = path_data(&sh.path).bounds()
+                && [r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite())
+            {
+                let a = b.get_or_insert([r.x0, r.y0, r.x1, r.y1]);
+                *a = [a[0].min(r.x0), a[1].min(r.y0), a[2].max(r.x1), a[3].max(r.y1)];
+            }
+        }
+    }
+    b.unwrap_or_else(|| {
+        let c = doc.bounds();
+        [f64::from(c.x0), f64::from(c.y0), f64::from(c.x1), f64::from(c.y1)]
+    })
+}
+
 /// Add a vector effect stage (`command`) on top of Vector layer `v`'s Effects list.
 fn add_stage(doc: &mut Document, v: LayerId, command: &str, params: Value) -> Result<usize> {
     let l = doc.layer_mut(v).ok_or(EngineError::NoLayer(v))?;
@@ -841,6 +881,10 @@ fn new_params(doc: &Document, v: LayerId, command: &str, p: &Value) -> Result<Va
         && let Some(o) = given.as_object_mut()
     {
         o.insert("center".into(), json!(middle(doc, v)));
+    }
+    // Repeat starts round the shapes, Lattice Warp's grid round them.
+    if let Some(d) = more::defaults(command, shapes_box(doc, v)) {
+        return stage_params(command, Some(&d), &given);
     }
     stage_params(command, None, &given)
 }
@@ -984,6 +1028,13 @@ fn has_doc(s: &Session) -> std::result::Result<(), String> {
     s.active().map(|_| ()).ok_or_else(|| "no document".to_string())
 }
 
+/// A command that adds one of [`more`]'s effects.
+macro_rules! more_spec {
+    ($id:expr, $label:expr, $undo:expr, $doc:expr) => {
+        CommandSpec { id: $id, label: $label, menu: &[], shortcut: None, params: $doc, enabled: on_vector_layer, run: |s, p| add_cmd(s, p, $id, $undo), journal: true }
+    };
+}
+
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec {
@@ -1006,6 +1057,17 @@ pub fn specs() -> Vec<CommandSpec> {
             run: |s, p| add_cmd(s, p, OFFSET, "Add Offset Path"),
             journal: true,
         },
+        more_spec!(more::LATTICE, "Lattice Warp", "Add Lattice Warp", r#"{"layer":id?,"cols":1..16=3,"rows":1..16=3,"mode":"smooth"|"linear"="smooth","rect":[x0,y0,x1,y1]=around the shapes,"points":[[dx,dy],..] (how far each grid point moved, row by row from the top; (cols+1)*(rows+1))} (adds a live Lattice Warp on top of the Vector layer's Effects list) → {layer,index}"#),
+        more_spec!(more::TRIM, "Trim Path", "Add Trim Path", r#"{"layer":id?,"start":0..100=0,"end":0..100=100,"offset":%=0,"individually":bool=false} (adds a live Trim Path) → {layer,index}"#),
+        more_spec!(more::ROUGHEN, "Roughen", "Add Roughen", r#"{"layer":id?,"size":px=8,"detail":points per 100 px 0.5..100=10,"smooth":bool=false,"seed":int=1} (adds a live Roughen) → {layer,index}"#),
+        more_spec!(more::WAVE, "Zig Zag", "Add Zig Zag", r#"{"layer":id?,"size":px=10,"ridges":0..100=4 (per segment),"smooth":bool=false (true: waves)} (adds a live Zig Zag) → {layer,index}"#),
+        more_spec!(more::ROUND, "Round Corners", "Add Round Corners", r#"{"layer":id?,"radius":px=10} (adds a live Round Corners) → {layer,index}"#),
+        more_spec!(more::PUCKER, "Pucker & Bloat", "Add Pucker & Bloat", r#"{"layer":id?,"amount":-200..200=50 (% ; negative puckers)} (adds a live Pucker & Bloat) → {layer,index}"#),
+        more_spec!(more::TWIST, "Twist", "Add Twist", r#"{"layer":id?,"angle":deg=90} (adds a live Twist) → {layer,index}"#),
+        more_spec!(more::REPEAT, "Repeat", "Add Repeat", r#"{"layer":id?,"mode":"radial"|"grid"="radial","count":1..100=6,"radius":px,"center":[x,y]=middle of the shapes,"rotate":bool=true,"cols":1..50=3,"rows":1..50=3,"spacing":[dx,dy]} (adds a live Repeat) → {layer,index}"#),
+        more_spec!(more::HALFTONE, "Halftone", "Add Halftone", r#"{"layer":id?,"pattern":"dots"|"squares"|"diamonds"="dots","spacing":2..2000=12,"angle":deg=45,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=100,"invert":bool=false} (adds a live Halftone: filled shapes become real dots) → {layer,index}"#),
+        more_spec!(more::LINES, "Line Fill", "Add Line Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"wave":px=0,"wavelength":px=60,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=90,"invert":bool=false} (adds a live Line Fill: engraving lines) → {layer,index}"#),
+        more_spec!(more::SCRIBBLE, "Scribble Fill", "Add Scribble Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"width":px=2,"variation":0..100=30,"overshoot":px=4,"smooth":bool=true,"seed":int=1} (adds a live Scribble Fill) → {layer,index}"#),
         CommandSpec {
             id: CMD,
             label: "Vector Effects",

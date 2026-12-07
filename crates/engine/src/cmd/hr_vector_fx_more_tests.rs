@@ -1,0 +1,154 @@
+//! fork: tests for the more live vector effects (UPSTREAM.md › More live vector effects).
+
+use photocraft_doc::LayerId;
+use serde_json::{Value, json};
+use vectorcraft_geom::{PathData, Point, SubPath};
+
+use super::*;
+use crate::Session;
+
+fn square(x: f64, y: f64, w: f64) -> PathData {
+    PathData::new(vec![SubPath::polyline(&[Point::new(x, y), Point::new(x + w, y), Point::new(x + w, y + w), Point::new(x, y + w)], true)])
+}
+
+fn area(g: &PathData) -> f64 {
+    po::try_area(g, FillRule::NonZero).unwrap_or(0.0).abs()
+}
+
+fn fx(command: &str, params: Value) -> Fx {
+    parse(command, &params).unwrap()
+}
+
+#[test]
+fn trim_keeps_the_part_asked_for_and_wraps() {
+    let g = square(0.0, 0.0, 100.0);
+    let half = one(&fx(TRIM, json!({"start": 0, "end": 50})), &g);
+    let l: f64 = half.subpaths.iter().flat_map(cubics).map(|c| len(&c)).sum();
+    assert!((l - 200.0).abs() < 1.0, "half of 400 px, got {l}");
+    // Offset past the start of a closed path: still one piece.
+    let wrapped = one(&fx(TRIM, json!({"start": 0, "end": 50, "offset": 75})), &g);
+    assert_eq!(wrapped.subpaths.len(), 1);
+    assert!(one(&fx(TRIM, json!({"start": 30, "end": 30})), &g).is_empty());
+}
+
+#[test]
+fn path_effects_change_the_outline_but_stay_near_it() {
+    let g = square(0.0, 0.0, 100.0);
+    for (cmd, p) in [
+        (ROUGHEN, json!({"size": 5})),
+        (WAVE, json!({"size": 5})),
+        (WAVE, json!({"size": 5, "smooth": true})),
+        (ROUND, json!({"radius": 20})),
+        (PUCKER, json!({"amount": -60})),
+        (PUCKER, json!({"amount": 60})),
+        (TWIST, json!({"angle": 90})),
+    ] {
+        let out = one(&fx(cmd, p.clone()), &g);
+        let b = bounds(&out).unwrap();
+        assert!(out != g, "{cmd} {p} changed nothing");
+        assert!(b[0] > -80.0 && b[2] < 180.0, "{cmd} {p} went far: {b:?}");
+        assert!(area(&out) > 1000.0, "{cmd} {p} lost the shape");
+    }
+    let round = one(&fx(ROUND, json!({"radius": 20})), &g);
+    assert!(area(&round) < 10_000.0 - 50.0, "corners cut");
+}
+
+#[test]
+fn lattice_moves_with_its_points_and_bends_straight_sides() {
+    let g = square(0.0, 0.0, 100.0);
+    let mut l = lattice_safe(Lattice { cols: 2, rows: 2, rect: [0.0, 0.0, 100.0, 100.0], ..Lattice::default() });
+    assert_eq!(l.points.len(), 9);
+    assert!(!Fx::Lattice(l.clone()).does_something());
+    // The middle point of the top row up 30 px: the top side arches up, the bottom stays.
+    l.points[1] = [0.0, -30.0];
+    for mode in ["smooth", "linear"] {
+        l.mode = mode.into();
+        let out = one(&Fx::Lattice(l.clone()), &g);
+        let b = bounds(&out).unwrap();
+        assert!(b[1] < -25.0 && b[3] > 99.0 && b[3] < 101.0, "{mode}: {b:?}");
+        assert!(out.subpaths[0].anchors.len() > 4, "{mode}: the sides got points to bend");
+    }
+    // A preset and a finer grid that bends the same.
+    let arc = Lattice { points: lattice_preset(&l, "arc", 0.5), ..l.clone() };
+    assert!(Fx::Lattice(arc.clone()).does_something());
+    let finer = Lattice { cols: 4, rows: 4, points: lattice_resampled(&arc, 4, 4), ..arc.clone() };
+    let (a, b) = (lattice_point(&arc, [50.0, 0.0]), lattice_point(&finer, [50.0, 0.0]));
+    assert!((a[1] - b[1]).abs() < 1.0, "{a:?} vs {b:?}");
+}
+
+#[test]
+fn repeat_makes_copies_round_a_circle_and_in_a_grid() {
+    let g = square(0.0, 0.0, 10.0);
+    let radial = apply(&fx(REPEAT, json!({"count": 4, "radius": 50, "center": [5, 5]})), vec![g.clone()], true);
+    assert_eq!(radial.len(), 4);
+    let opposite = bounds(&radial[2]).unwrap();
+    assert!((opposite[1] - 100.0).abs() < 1.0, "the copy across the circle: {opposite:?}");
+    let grid = apply(&fx(REPEAT, json!({"mode": "grid", "cols": 3, "rows": 2, "spacing": [20, 20]})), vec![g], true);
+    assert_eq!(grid.len(), 6);
+}
+
+#[test]
+fn fills_stay_inside_the_shape() {
+    let g = square(0.0, 0.0, 100.0);
+    for (cmd, p) in [(HALFTONE, json!({})), (HALFTONE, json!({"pattern": "diamonds", "ramp": "radial"})), (LINES, json!({"wave": 4})), (SCRIBBLE, json!({}))] {
+        let out = apply(&fx(cmd, p.clone()), vec![g.clone()], true);
+        let out = &out[0];
+        let b = bounds(out).unwrap();
+        assert!(b[0] >= -0.5 && b[1] >= -0.5 && b[2] <= 100.5 && b[3] <= 100.5, "{cmd} {p}: {b:?}");
+        let a = area(out);
+        assert!(a > 500.0 && a < 9_900.0, "{cmd} {p}: a pattern, area {a}");
+        assert!(out.subpaths.len() > 3, "{cmd} {p}: many pieces");
+    }
+    // Not on outlines.
+    assert_eq!(apply(&fx(HALFTONE, json!({})), vec![g.clone()], false), vec![g]);
+}
+
+#[test]
+fn hostile_settings_are_made_safe() {
+    for cmd in COMMANDS {
+        for p in [json!(null), json!({"size": 1e308, "radius": -1, "cols": 0, "points": [[1e300, 0]], "spacing": 0, "count": 100000}), json!({"start": "x"})] {
+            let f = parse(cmd, &p).unwrap();
+            let _ = apply(&f, vec![square(0.0, 0.0, 50.0)], true);
+        }
+    }
+}
+
+/// A black square in its own Vector layer.
+fn setup() -> (Session, LayerId) {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 200, "height": 200, "background": "white"})).unwrap();
+    let id = LayerId(s.execute("shape.create", json!({"rect": [60, 60, 80, 80], "fill": "#000000"})).unwrap()["layer"].as_u64().unwrap());
+    s.edit("wrap", |doc, _| {
+        crate::hr_vector_layer::adopt_loose(doc);
+        Ok(())
+    })
+    .unwrap();
+    s.execute("layer.select", json!({"layer": id})).unwrap();
+    (s, id)
+}
+
+fn dark(s: &Session, x: i32, y: i32) -> bool {
+    let buf = photocraft_compose::flatten(&s.active().unwrap().doc);
+    buf.get(x, y)[0] < 0.5
+}
+
+#[test]
+fn commands_add_live_stages_that_follow_their_settings() {
+    let (mut s, _) = setup();
+    let r = s.execute(LATTICE, json!({})).unwrap();
+    let (v, index) = (r["layer"].as_u64().unwrap(), r["index"].as_u64().unwrap());
+    let stage = s.active().unwrap().doc.layer(LayerId(v)).unwrap().effects.live.as_ref().unwrap().smart_filters[index as usize].clone();
+    assert_eq!(stage.params["rect"], json!([60.0, 60.0, 140.0, 140.0]), "the grid starts round the shapes");
+    assert!(dark(&s, 100, 100) && !dark(&s, 100, 40));
+    // Pull the top row up.
+    let mut points = vec![[0.0, 0.0]; 16];
+    for p in points.iter_mut().take(4) {
+        *p = [0.0, -30.0];
+    }
+    s.execute("layer.smartFilter.setParams", json!({"layer": v, "index": index, "params": {"points": points}})).unwrap();
+    assert!(dark(&s, 100, 40), "the top moved up");
+    // Repeat on top.
+    s.execute(REPEAT, json!({"mode": "grid", "cols": 2, "rows": 1, "spacing": [0, 0]})).unwrap();
+    s.execute("layer.smartFilter.setParams", json!({"layer": v, "index": index + 1, "params": {"spacing": [-50, 0]}})).unwrap();
+    assert!(dark(&s, 30, 100), "a copy to the left");
+}

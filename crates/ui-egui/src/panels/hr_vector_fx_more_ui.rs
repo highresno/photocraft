@@ -1,0 +1,395 @@
+//! fork: settings and on-canvas grid of the more live vector effects (UPSTREAM.md › More live
+//! vector effects). [`form`] draws a stage's settings from a small field table (numbers can be
+//! keyframed in Animation mode); Lattice Warp has its own page with grid size, presets and Reset.
+//! On the canvas Lattice Warp shows its grid while its settings are open, or with the Move,
+//! Direct Selection and Path Selection tools; dragging a point bends the shapes (⇧ keeps it on
+//! its row or column).
+
+use std::sync::{Mutex, PoisonError};
+
+use egui::{Color32, Pos2, RichText, Stroke};
+use photocraft_doc::LayerId;
+use photocraft_engine::cmd::hr_vector_fx::more::{self, Lattice};
+use photocraft_engine::cmd::hr_vector_fx::{Op, op_of};
+use serde_json::{Value, json};
+
+use crate::PhotocraftApp;
+use crate::canvas::ToolEvent;
+use crate::theme::Tokens;
+use crate::widgets;
+
+/// The more effects for the menus: (command, label, icon).
+pub(crate) const EFFECTS: &[(&str, &str, &str)] = &[
+    (more::LATTICE, "Lattice Warp", "grid-3x3"),
+    (more::TRIM, "Trim Path", "path-op-trim"),
+    (more::ROUGHEN, "Roughen", "spline"),
+    (more::WAVE, "Zig Zag", "chart-spline"),
+    (more::ROUND, "Round Corners", "circle"),
+    (more::PUCKER, "Pucker & Bloat", "star"),
+    (more::TWIST, "Twist", "rotate-cw"),
+    (more::REPEAT, "Repeat", "blocks"),
+    (more::HALFTONE, "Halftone", "circle-dot"),
+    (more::LINES, "Line Fill", "scan-line"),
+    (more::SCRIBBLE, "Scribble Fill", "pencil"),
+];
+
+enum Kind {
+    /// A number: range, unit, whole numbers only.
+    Num(f32, f32, &'static str, bool),
+    /// One number of a pair.
+    NumAt(usize, f32, f32, &'static str),
+    Pick(&'static [(&'static str, &'static str)]),
+    Check,
+    /// A button that picks another random pattern.
+    Seed,
+}
+
+struct Field {
+    key: &'static str,
+    label: &'static str,
+    kind: Kind,
+    /// Shown only while this key has this value.
+    when: Option<(&'static str, &'static str)>,
+}
+
+const fn f(key: &'static str, label: &'static str, kind: Kind) -> Field {
+    Field { key, label, kind, when: None }
+}
+
+const fn w(key: &'static str, label: &'static str, kind: Kind, when: (&'static str, &'static str)) -> Field {
+    Field { key, label, kind, when: Some(when) }
+}
+
+const RAMPS: &[(&str, &str)] = &[("linear", "Linear"), ("radial", "Radial"), ("none", "Even")];
+
+const TRIM: &[Field] = &[
+    f("start", "Start", Kind::Num(0.0, 100.0, "%", false)),
+    f("end", "End", Kind::Num(0.0, 100.0, "%", false)),
+    f("offset", "Offset", Kind::Num(-100.0, 100.0, "%", false)),
+    f("individually", "Each subpath on its own", Kind::Check),
+];
+const ROUGHEN: &[Field] = &[
+    f("size", "Size", Kind::Num(0.0, 100.0, "px", false)),
+    f("detail", "Detail", Kind::Num(0.5, 100.0, "/100 px", false)),
+    f("smooth", "Smooth", Kind::Check),
+    f("seed", "", Kind::Seed),
+];
+const WAVE: &[Field] = &[
+    f("size", "Size", Kind::Num(-100.0, 100.0, "px", false)),
+    f("ridges", "Ridges per Segment", Kind::Num(0.0, 50.0, "", true)),
+    f("smooth", "Smooth waves", Kind::Check),
+];
+const ROUND: &[Field] = &[f("radius", "Radius", Kind::Num(0.0, 500.0, "px", false))];
+const PUCKER: &[Field] = &[f("amount", "Pucker / Bloat", Kind::Num(-200.0, 200.0, "%", false))];
+const TWIST: &[Field] = &[f("angle", "Angle", Kind::Num(-720.0, 720.0, "°", false))];
+const REPEAT: &[Field] = &[
+    f("mode", "Type", Kind::Pick(&[("radial", "Radial"), ("grid", "Grid")])),
+    w("count", "Copies", Kind::Num(1.0, 64.0, "", true), ("mode", "radial")),
+    w("radius", "Radius", Kind::Num(-2000.0, 2000.0, "px", false), ("mode", "radial")),
+    w("rotate", "Turn copies", Kind::Check, ("mode", "radial")),
+    w("cols", "Columns", Kind::Num(1.0, 50.0, "", true), ("mode", "grid")),
+    w("rows", "Rows", Kind::Num(1.0, 50.0, "", true), ("mode", "grid")),
+    w("spacing", "Spacing X", Kind::NumAt(0, -2000.0, 2000.0, "px"), ("mode", "grid")),
+    w("spacing", "Spacing Y", Kind::NumAt(1, -2000.0, 2000.0, "px"), ("mode", "grid")),
+];
+const HALFTONE: &[Field] = &[
+    f("pattern", "Pattern", Kind::Pick(&[("dots", "Dots"), ("squares", "Squares"), ("diamonds", "Diamonds")])),
+    f("spacing", "Spacing", Kind::Num(2.0, 100.0, "px", false)),
+    f("angle", "Angle", Kind::Num(-180.0, 180.0, "°", false)),
+    f("ramp", "Ramp", Kind::Pick(RAMPS)),
+    w("rampAngle", "Ramp Angle", Kind::Num(-180.0, 180.0, "°", false), ("ramp", "linear")),
+    f("min", "Smallest", Kind::Num(0.0, 100.0, "%", false)),
+    f("max", "Largest", Kind::Num(0.0, 100.0, "%", false)),
+    f("invert", "Invert", Kind::Check),
+];
+const LINES: &[Field] = &[
+    f("spacing", "Spacing", Kind::Num(2.0, 100.0, "px", false)),
+    f("angle", "Angle", Kind::Num(-180.0, 180.0, "°", false)),
+    f("wave", "Wave", Kind::Num(0.0, 100.0, "px", false)),
+    f("wavelength", "Wavelength", Kind::Num(4.0, 500.0, "px", false)),
+    f("ramp", "Ramp", Kind::Pick(RAMPS)),
+    w("rampAngle", "Ramp Angle", Kind::Num(-180.0, 180.0, "°", false), ("ramp", "linear")),
+    f("min", "Thinnest", Kind::Num(0.0, 100.0, "%", false)),
+    f("max", "Thickest", Kind::Num(0.0, 100.0, "%", false)),
+    f("invert", "Invert", Kind::Check),
+];
+const SCRIBBLE: &[Field] = &[
+    f("spacing", "Spacing", Kind::Num(2.0, 100.0, "px", false)),
+    f("angle", "Angle", Kind::Num(-180.0, 180.0, "°", false)),
+    f("width", "Stroke Width", Kind::Num(0.1, 50.0, "px", false)),
+    f("variation", "Variation", Kind::Num(0.0, 100.0, "%", false)),
+    f("overshoot", "Overshoot", Kind::Num(0.0, 100.0, "px", false)),
+    f("smooth", "Loopy", Kind::Check),
+    f("seed", "", Kind::Seed),
+];
+
+fn fields(command: &str) -> &'static [Field] {
+    match command {
+        more::TRIM => TRIM,
+        more::ROUGHEN => ROUGHEN,
+        more::WAVE => WAVE,
+        more::ROUND => ROUND,
+        more::PUCKER => PUCKER,
+        more::TWIST => TWIST,
+        more::REPEAT => REPEAT,
+        more::HALFTONE => HALFTONE,
+        more::LINES => LINES,
+        more::SCRIBBLE => SCRIBBLE,
+        _ => &[],
+    }
+}
+
+/// The settings of stage `command` (`params`, as the effect reads them) of `layer`; `stage` is
+/// its id, for keyframes. Edits `params` in place.
+pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Option<u64>, command: &str, params: &mut Value) {
+    let ctx = ui.ctx().clone();
+    if let Some(stage) = stage {
+        let slots: Vec<u16> = photocraft_doc::hr_anim::VECTOR_FIELDS.iter().filter_map(|fd| photocraft_doc::hr_anim::vector_slot(fd.key)).collect();
+        let mut slots = slots;
+        if command == more::LATTICE {
+            let n = params.get("points").and_then(Value::as_array).map_or(0, Vec::len);
+            slots.extend((0..n).flat_map(|i| [photocraft_doc::hr_anim::lattice_slot(i, 0), photocraft_doc::hr_anim::lattice_slot(i, 1)]).flatten());
+        }
+        crate::panels::hr_anim::set_fx_tags(app, &ctx, LayerId(layer), stage, &slots);
+    }
+    if command == more::LATTICE {
+        lattice_form(ui, params);
+        return;
+    }
+    let Some(o) = params.as_object_mut() else { return };
+    for fd in fields(command) {
+        if let Some((k, v)) = fd.when
+            && o.get(k).and_then(Value::as_str) != Some(v)
+        {
+            continue;
+        }
+        match fd.kind {
+            Kind::Num(lo, hi, unit, whole) => {
+                let mut v = o.get(fd.key).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+                if !whole && let Some(slot) = photocraft_doc::hr_anim::vector_slot(fd.key) {
+                    crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::fx_tag(&ctx, slot));
+                }
+                if widgets::slider_row(ui, tl!(fd.label), &mut v, lo..=hi, unit, None).changed() {
+                    o.insert(fd.key.into(), if whole { json!(v.round().max(0.0) as u32) } else { json!(f64::from(v)) });
+                }
+            }
+            Kind::NumAt(i, lo, hi, unit) => {
+                let mut v = o.get(fd.key).and_then(|a| a.get(i)).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+                if widgets::slider_row(ui, tl!(fd.label), &mut v, lo..=hi, unit, None).changed()
+                    && let Some(slot) = o.get_mut(fd.key).and_then(|a| a.get_mut(i))
+                {
+                    *slot = json!(f64::from(v));
+                }
+            }
+            Kind::Pick(options) => {
+                let mut cur = o.get(fd.key).and_then(Value::as_str).unwrap_or_default().to_string();
+                let opts: Vec<(String, &str)> = options.iter().map(|(k, l)| (k.to_string(), tl!(l))).collect();
+                ui.horizontal(|ui| {
+                    ui.label(tl!(fd.label));
+                    if widgets::dropdown(ui, &format!("hr-vfx-{}", fd.key), tl!(fd.label), &mut cur, &opts, 110.0) {
+                        o.insert(fd.key.into(), json!(cur));
+                    }
+                });
+            }
+            Kind::Check => {
+                let mut on = o.get(fd.key).and_then(Value::as_bool).unwrap_or(false);
+                if widgets::checkbox(ui, &mut on, tl!(fd.label)).changed() {
+                    o.insert(fd.key.into(), json!(on));
+                }
+            }
+            Kind::Seed => {
+                if widgets::secondary_button(ui, tl!("New Random Pattern"), 0.0).clicked() {
+                    let s = o.get(fd.key).and_then(Value::as_u64).unwrap_or(1);
+                    o.insert(fd.key.into(), json!((s + 1) % u64::from(u32::MAX)));
+                }
+            }
+        }
+    }
+    if matches!(command, more::HALFTONE | more::LINES | more::SCRIBBLE) {
+        hint(ui, tl!("Works on filled shapes; the pattern takes the shape's fill."));
+    }
+}
+
+fn hint(ui: &mut egui::Ui, text: &str) {
+    let t = Tokens::get(ui.ctx());
+    ui.add_space(2.0);
+    ui.add(egui::Label::new(RichText::new(text).color(t.text_dim).size(11.5)).wrap());
+}
+
+fn lattice_form(ui: &mut egui::Ui, params: &mut Value) {
+    let l: Lattice = more::lattice_safe(serde_json::from_value(params.clone()).unwrap_or_default());
+    let mut next = l.clone();
+    let (mut cols, mut rows) = (l.cols as f32, l.rows as f32);
+    let c = widgets::slider_row(ui, tl!("Columns"), &mut cols, 1.0..=16.0, "", None).changed();
+    let r = widgets::slider_row(ui, tl!("Rows"), &mut rows, 1.0..=16.0, "", None).changed();
+    if c || r {
+        let (nc, nr) = (cols.round().clamp(1.0, 16.0) as u32, rows.round().clamp(1.0, 16.0) as u32);
+        next.points = more::lattice_resampled(&l, nc, nr);
+        next.cols = nc;
+        next.rows = nr;
+    }
+    ui.horizontal(|ui| {
+        ui.label(tl!("Bend"));
+        let modes = [("smooth".to_string(), tl!("Smooth")), ("linear".to_string(), tl!("Straight"))];
+        widgets::dropdown(ui, "hr-lattice-mode", tl!("Bend"), &mut next.mode, &modes, 110.0);
+    });
+    ui.horizontal(|ui| {
+        ui.label(tl!("Start From"));
+        let mut pick = String::new();
+        let mut opts: Vec<(String, &str)> = vec![(String::new(), tl!("Choose…"))];
+        opts.extend(more::LATTICE_PRESETS.iter().map(|(k, lbl)| (k.to_string(), tl!(lbl))));
+        if widgets::dropdown(ui, "hr-lattice-preset", tl!("Start From"), &mut pick, &opts, 110.0) && !pick.is_empty() {
+            next.points = more::lattice_preset(&next, &pick, 0.5);
+        }
+        if widgets::secondary_button(ui, tl!("Reset"), 0.0).on_hover_text(tl!("Put every grid point back")).clicked() {
+            next.points = vec![[0.0, 0.0]; next.points.len()];
+        }
+    });
+    hint(ui, tl!("Drag the grid points on the image to bend the shapes. Shift keeps a point on its row or column."));
+    if next != l
+        && let Ok(v) = serde_json::to_value(&next)
+    {
+        *params = v;
+    }
+}
+
+// ---- The lattice on the canvas ----
+
+/// The Lattice Warp the canvas shows: (Vector layer, stage index, settings), set by [`draw`].
+static SHOWN: Mutex<Option<(LayerId, usize, Lattice)>> = Mutex::new(None);
+/// A point being dragged: its index, where it started (document) and where it is now.
+type Drag = (usize, [f64; 2], [f64; 2]);
+static GRAB: Mutex<Option<Drag>> = Mutex::new(None);
+
+fn shown() -> std::sync::MutexGuard<'static, Option<(LayerId, usize, Lattice)>> {
+    SHOWN.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn grab() -> std::sync::MutexGuard<'static, Option<Drag>> {
+    GRAB.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn lattices(l: &photocraft_doc::Layer) -> Vec<(usize, bool, Lattice)> {
+    let Some(sm) = l.effects.live.as_deref() else { return Vec::new() };
+    sm.smart_filters
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| match op_of(f)? {
+            Op::More(more::Fx::Lattice(lat)) => Some((i, f.visible && sm.filters_enabled && l.effects.enabled, lat)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The lattice to show: the one whose settings are open, else with a handle tool the first shown
+/// one of the active Vector layer.
+fn pick(app: &PhotocraftApp, ctx: &egui::Context) -> Option<(LayerId, usize, Lattice)> {
+    let st = app.session.active()?;
+    if let Some((layer, index)) = crate::panels::hr_fx_props::selected_filter(ctx)
+        && st.active_layer.map(|l| l.0) == Some(layer)
+        && let Some(l) = st.doc.layer(LayerId(layer))
+        && let Some((i, on, lat)) = lattices(l).into_iter().find(|(i, _, _)| *i == index)
+        && on
+    {
+        return Some((LayerId(layer), i, lat));
+    }
+    if !matches!(app.ui.tool, crate::state::Tool::Move | crate::state::Tool::DirectSelection | crate::state::Tool::PathSelection) {
+        return None;
+    }
+    let id = st.active_layer?;
+    let id = photocraft_engine::cmd::hr_vector_fx::source_of(&st.doc, id).unwrap_or(id);
+    let v = photocraft_engine::hr_vector_layer::owner(&st.doc, id)?;
+    let (i, _, lat) = lattices(st.doc.layer(v)?).into_iter().find(|(_, on, _)| *on)?;
+    Some((v, i, lat))
+}
+
+/// The lattice with the dragged point where the pointer is.
+fn live(lat: &Lattice) -> Lattice {
+    let mut lat = lat.clone();
+    if let Some((i, from, to)) = *grab()
+        && let Some(p) = lat.points.get_mut(i)
+    {
+        p[0] += to[0] - from[0];
+        p[1] += to[1] - from[1];
+    }
+    lat
+}
+
+/// Canvas pointer events: true when a grid point took the event.
+pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) -> bool {
+    let Some((v, index, lat)) = shown().clone() else {
+        *grab() = None;
+        return false;
+    };
+    let z = f64::from(app.point_zoom().max(0.01));
+    match ev {
+        ToolEvent::Down { x, y, .. } => {
+            let grid = more::lattice_grid(&lat);
+            let hit = grid.iter().enumerate().map(|(i, q)| (i, (q[0] - x).hypot(q[1] - y) * z)).filter(|(_, d)| *d <= 8.0).min_by(|a, b| a.1.total_cmp(&b.1));
+            match hit {
+                Some((i, _)) => {
+                    *grab() = Some((i, [x, y], [x, y]));
+                    true
+                }
+                None => false,
+            }
+        }
+        ToolEvent::Move { x, y, .. } => {
+            let mut g = grab();
+            let Some((_, from, to)) = g.as_mut() else { return false };
+            *to = [x, y];
+            if mods.shift {
+                if (x - from[0]).abs() > (y - from[1]).abs() {
+                    to[1] = from[1];
+                } else {
+                    to[0] = from[0];
+                }
+            }
+            true
+        }
+        ToolEvent::Up { .. } => {
+            if grab().is_none() {
+                return false;
+            }
+            let moved = live(&lat);
+            *grab() = None;
+            let r = app.run("layer.smartFilter.setParams", json!({"layer": v.0, "index": index, "params": {"points": moved.points}}));
+            if let Err(e) = r {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+            true
+        }
+    }
+}
+
+/// The grid: its lines bent as the shapes are, and its points.
+pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn([f64; 2]) -> Pos2) {
+    let picked = pick(app, painter.ctx());
+    *shown() = picked.clone();
+    let Some((_, _, lat)) = picked else { return };
+    let lat = live(&lat);
+    let color = Color32::from_rgb(0, 190, 255);
+    let (x0, y0, x1, y1) = (lat.rect[0], lat.rect[1], lat.rect[2], lat.rect[3]);
+    // Grid lines, through the warp, 8 steps per cell.
+    let steps = 8;
+    for j in 0..=lat.rows {
+        let y = y0 + (y1 - y0) * f64::from(j) / f64::from(lat.rows);
+        let n = lat.cols * steps;
+        let pts: Vec<Pos2> = (0..=n).map(|k| to_scr(more::lattice_point(&lat, [x0 + (x1 - x0) * f64::from(k) / f64::from(n), y]))).collect();
+        painter.add(egui::Shape::line(pts, Stroke::new(1.0, color.gamma_multiply(0.8))));
+    }
+    for i in 0..=lat.cols {
+        let x = x0 + (x1 - x0) * f64::from(i) / f64::from(lat.cols);
+        let n = lat.rows * steps;
+        let pts: Vec<Pos2> = (0..=n).map(|k| to_scr(more::lattice_point(&lat, [x, y0 + (y1 - y0) * f64::from(k) / f64::from(n)]))).collect();
+        painter.add(egui::Shape::line(pts, Stroke::new(1.0, color.gamma_multiply(0.8))));
+    }
+    let dragged = grab().map(|(i, _, _)| i);
+    for (i, q) in more::lattice_grid(&lat).iter().enumerate() {
+        let c = to_scr(*q);
+        let fill = if Some(i) == dragged { color } else { Color32::WHITE };
+        painter.rect_filled(egui::Rect::from_center_size(c, egui::vec2(7.0, 7.0)), 1.0, fill);
+        painter.rect_stroke(egui::Rect::from_center_size(c, egui::vec2(7.0, 7.0)), 1.0, Stroke::new(1.0, color), egui::StrokeKind::Middle);
+    }
+}

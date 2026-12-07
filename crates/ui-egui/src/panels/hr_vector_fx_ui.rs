@@ -25,7 +25,7 @@ pub(crate) const VECTOR_EFFECTS: &[(&str, &str, &str)] = &[(SYMMETRY, "Symmetry"
 
 /// The icon of vector effect stage `command`.
 pub(crate) fn icon(command: &str) -> &'static str {
-    VECTOR_EFFECTS.iter().find(|(c, _, _)| *c == command).map_or("vector-shape", |(_, _, i)| i)
+    VECTOR_EFFECTS.iter().chain(crate::panels::hr_vector_fx_more_ui::EFFECTS).find(|(c, _, _)| *c == command).map_or("vector-shape", |(_, _, i)| i)
 }
 
 /// The Vector layer the active layer is or is in.
@@ -74,7 +74,12 @@ pub(crate) fn applies(app: &PhotocraftApp, layer: Option<LayerId>) -> bool {
 /// The vector effects as menu items (the fx menu's Vector section and the Layers footer button).
 pub(crate) fn menu_items(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<LayerId>) {
     let on = applies(app, layer);
-    for &(command, label, _) in VECTOR_EFFECTS {
+    // fork: the more vector effects after a line (UPSTREAM.md › More live vector effects).
+    let more = crate::panels::hr_vector_fx_more_ui::EFFECTS;
+    for (k, &(command, label, _)) in VECTOR_EFFECTS.iter().chain(more).enumerate() {
+        if k == VECTOR_EFFECTS.len() || k == VECTOR_EFFECTS.len() + 1 || k == VECTOR_EFFECTS.len() + 8 {
+            ui.separator();
+        }
         let picked = ui.add_enabled_ui(on, |ui| menu.item(ui, tl!(label))).inner;
         if picked && on {
             let ctx = ui.ctx().clone();
@@ -155,6 +160,7 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
         match &op {
             Op::Symmetry(s) => serde_json::to_value(s),
             Op::Offset(o) => serde_json::to_value(o),
+            Op::More(fx) => Ok(fx.to_value()),
         }
         .unwrap_or(Value::Null),
     )
@@ -167,6 +173,12 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
         Op::Offset(mut o) => {
             offset_form(ui, &mut o);
             serde_json::to_value(o).unwrap_or(Value::Null)
+        }
+        Op::More(fx) => {
+            let mut v = fx.to_value();
+            let stage = filter.params.get(photocraft_engine::fx_layer_cmds::STAGE_ID).and_then(Value::as_u64);
+            crate::panels::hr_vector_fx_more_ui::form(app, ui, layer, stage, &filter.command, &mut v);
+            v
         }
     };
     ui.add_space(6.0);
@@ -337,6 +349,9 @@ fn knob(s: &Symmetry, angle: f64, z: f64) -> [f64; 2] {
 
 /// Canvas pointer events: true when the axis handles took the event.
 pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) -> bool {
+    if crate::panels::hr_vector_fx_more_ui::pointer(app, ev, mods) {
+        return true;
+    }
     let Some((v, index, s)) = shown_now().clone() else {
         *grab() = None;
         return false;
@@ -407,6 +422,7 @@ fn snap_centre(app: &PhotocraftApp, p: [f64; 2], z: f64) -> [f64; 2] {
 
 /// The axis, its centre and turn handles, and a mirrored preview of a Pen path being drawn.
 pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn([f64; 2]) -> Pos2, accent: Color32) {
+    crate::panels::hr_vector_fx_more_ui::draw(app, painter, to_scr);
     let picked = pick(app, painter.ctx());
     *shown_now() = picked.as_ref().map(|(v, i, s, _)| (*v, *i, s.clone()));
     let Some((_, _, mut s, _)) = picked else { return };

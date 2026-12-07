@@ -180,6 +180,45 @@ pub const FX_OPTICAL_Y: u16 = 0xFFF1;
 const OPTICAL_X: FxField = field("opticalX", "Optical Center X", "", true, 1e-5);
 const OPTICAL_Y: FxField = field("opticalY", "Optical Center Y", "", true, 1e-5);
 
+/// fork: a vector effect's animatable numbers (UPSTREAM.md › More live vector effects): stage-level
+/// keys, slot `FX_VECTOR + index` here. Only the keys a stage's params hold as numbers count.
+pub const FX_VECTOR: u16 = 0x6000;
+pub const VECTOR_FIELDS: [FxField; 18] = [
+    field("start", "Start", "%", false, 5e-3),
+    field("end", "End", "%", false, 5e-3),
+    field("offset", "Offset", "%", false, 5e-3),
+    field("size", "Size", "px", false, 5e-3),
+    field("detail", "Detail", "", false, 5e-3),
+    field("radius", "Radius", "px", false, 5e-3),
+    field("amount", "Amount", "%", false, 5e-3),
+    field("angle", "Angle", "°", false, 5e-3),
+    field("spacing", "Spacing", "px", false, 5e-3),
+    field("min", "Smallest", "%", false, 5e-3),
+    field("max", "Largest", "%", false, 5e-3),
+    field("rampAngle", "Ramp Angle", "°", false, 5e-3),
+    field("wave", "Wave", "px", false, 5e-3),
+    field("wavelength", "Wavelength", "px", false, 5e-3),
+    field("width", "Width", "px", false, 5e-3),
+    field("variation", "Variation", "%", false, 5e-3),
+    field("overshoot", "Overshoot", "px", false, 5e-3),
+    field("distance", "Distance", "px", false, 5e-3),
+];
+/// Lattice Warp's points: slot `FX_LATTICE + 2 · point + axis` (axis 0 = x), how far the point
+/// moved (its `points` entry).
+pub const FX_LATTICE: u16 = 0x6800;
+const LATTICE_X: FxField = field("points", "X", "px", false, 5e-3);
+const LATTICE_Y: FxField = field("points", "Y", "px", false, 5e-3);
+
+/// The slot of a vector effect's stage-level `key`.
+pub fn vector_slot(key: &str) -> Option<u16> {
+    VECTOR_FIELDS.iter().position(|f| f.key == key).and_then(|i| u16::try_from(i).ok()).map(|i| FX_VECTOR + i)
+}
+
+/// The slot of Lattice Warp point `point`'s `axis` (0 = x, 1 = y).
+pub fn lattice_slot(point: usize, axis: usize) -> Option<u16> {
+    u16::try_from(point.checked_mul(2)?.checked_add(axis.min(1))?).ok().and_then(|k| FX_LATTICE.checked_add(k)).filter(|s| *s < FX_MORE)
+}
+
 /// The slot of flare `flare`'s field `key` (either table), or of a stage-level `key`.
 pub fn flare_slot(flare: usize, key: &str) -> Option<u16> {
     if let Some(f) = FLARE_FIELDS.iter().position(|f| f.key == key) {
@@ -194,26 +233,49 @@ pub fn image_slot(key: &str) -> Option<u16> {
     IMAGE_FIELDS.iter().position(|f| f.key == key).and_then(|i| u16::try_from(i).ok()).map(|i| FX_IMAGE + i)
 }
 
-/// Where a slot's number lives: the stage's own params (`None`) or flare `Some(i)`'s, and its field.
-fn locate(slot: u16) -> Option<(Option<usize>, &'static FxField)> {
+/// Where a slot's number lives.
+enum Loc {
+    /// The stage's own params.
+    Stage(&'static FxField),
+    /// Flare `i`'s params.
+    Flare(usize, &'static FxField),
+    /// fork: Lattice Warp point `i`'s axis (UPSTREAM.md › More live vector effects).
+    Point(usize, usize, &'static FxField),
+}
+
+impl Loc {
+    fn field(&self) -> &'static FxField {
+        match self {
+            Loc::Stage(f) | Loc::Flare(_, f) | Loc::Point(_, _, f) => f,
+        }
+    }
+}
+
+fn locate(slot: u16) -> Option<Loc> {
     match slot {
-        FX_OPTICAL_X => Some((None, &OPTICAL_X)),
-        FX_OPTICAL_Y => Some((None, &OPTICAL_Y)),
-        s if s >= FX_IMAGE => IMAGE_FIELDS.get(usize::from(s - FX_IMAGE)).map(|f| (None, f)),
-        s if s >= FX_MORE => FLARE_MORE.get(usize::from((s - FX_MORE) % 16)).map(|f| (Some(usize::from((s - FX_MORE) / 16)), f)),
-        s => FLARE_FIELDS.get(usize::from(s % 16)).map(|f| (Some(usize::from(s / 16)), f)),
+        FX_OPTICAL_X => Some(Loc::Stage(&OPTICAL_X)),
+        FX_OPTICAL_Y => Some(Loc::Stage(&OPTICAL_Y)),
+        s if s >= FX_IMAGE => IMAGE_FIELDS.get(usize::from(s - FX_IMAGE)).map(Loc::Stage),
+        s if s >= FX_MORE => FLARE_MORE.get(usize::from((s - FX_MORE) % 16)).map(|f| Loc::Flare(usize::from((s - FX_MORE) / 16), f)),
+        s if s >= FX_LATTICE => {
+            let k = usize::from(s - FX_LATTICE);
+            Some(Loc::Point(k / 2, k % 2, if k % 2 == 0 { &LATTICE_X } else { &LATTICE_Y }))
+        }
+        s if s >= FX_VECTOR => VECTOR_FIELDS.get(usize::from(s - FX_VECTOR)).map(Loc::Stage),
+        s => FLARE_FIELDS.get(usize::from(s % 16)).map(|f| Loc::Flare(usize::from(s / 16), f)),
     }
 }
 
 fn fx_field(slot: u16) -> Option<&'static FxField> {
-    locate(slot).map(|(_, f)| f)
+    locate(slot).map(|l| l.field())
 }
 
 fn fx_label(slot: u16) -> String {
     match locate(slot) {
-        Some((None, f)) if f.key.starts_with("optical") => format!("Flare {}", f.label),
-        Some((None, f)) => f.label.to_string(),
-        Some((Some(i), f)) => format!("Flare {} {}", i + 1, f.label),
+        Some(Loc::Stage(f)) if f.key.starts_with("optical") => format!("Flare {}", f.label),
+        Some(Loc::Stage(f)) => f.label.to_string(),
+        Some(Loc::Flare(i, f)) => format!("Flare {} {}", i + 1, f.label),
+        Some(Loc::Point(i, _, f)) => format!("Point {} {}", i + 1, f.label),
         None => "Effect".into(),
     }
 }
@@ -232,6 +294,13 @@ pub fn fx_slots(layer: &Layer) -> Vec<(u64, u16)> {
         out.extend([(stage, FX_OPTICAL_X), (stage, FX_OPTICAL_Y)]);
         out.extend(IMAGE_FIELDS.iter().filter_map(|fd| image_slot(fd.key)).map(|s| (stage, s)));
     }
+    // fork: vector effects' numbers and Lattice Warp's points (UPSTREAM.md › More live vector effects).
+    for f in sm.smart_filters.iter().filter(|f| crate::is_vector_stage(&f.command)) {
+        let Some(stage) = f.params.get("__hrId").and_then(serde_json::Value::as_u64) else { continue };
+        out.extend(VECTOR_FIELDS.iter().filter(|fd| f.params.get(fd.key).is_some_and(serde_json::Value::is_number)).filter_map(|fd| vector_slot(fd.key)).map(|s| (stage, s)));
+        let n = f.params.get("points").and_then(serde_json::Value::as_array).map_or(0, Vec::len).min(1024);
+        out.extend((0..n).flat_map(|i| [lattice_slot(i, 0), lattice_slot(i, 1)]).flatten().map(|s| (stage, s)));
+    }
     out
 }
 
@@ -247,10 +316,12 @@ fn stage_params_mut(layer: &mut Layer, stage: u64) -> Option<&mut serde_json::Va
 /// The number at `slot` in the stage's params.
 pub fn fx_value(layer: &Layer, stage: u64, slot: u16) -> Option<f64> {
     let p = stage_params(layer, stage)?;
-    let (flare, f) = locate(slot)?;
-    let v = match flare {
-        None => p.get(f.key),
-        Some(i) => p.get("flares")?.get(i)?.get(f.key),
+    let loc = locate(slot)?;
+    let f = loc.field();
+    let v = match loc {
+        Loc::Stage(_) => p.get(f.key),
+        Loc::Flare(i, _) => p.get("flares")?.get(i)?.get(f.key),
+        Loc::Point(i, axis, _) => p.get("points")?.get(i)?.get(axis),
     };
     v.and_then(serde_json::Value::as_f64).filter(|v| v.is_finite()).or(match f.key {
         "opticalX" | "opticalY" => Some(0.5),
@@ -263,14 +334,20 @@ pub fn set_fx_value(layer: &mut Layer, stage: u64, slot: u16, v: f64) -> bool {
     if !v.is_finite() {
         return false;
     }
-    let Some((flare, f)) = locate(slot) else { return false };
+    let Some(loc) = locate(slot) else { return false };
+    let f = loc.field();
     if fx_value(layer, stage, slot).is_some_and(|now| (now - v).abs() < f.epsilon * 0.01) {
         return false;
     }
     let Some(p) = stage_params_mut(layer, stage) else { return false };
-    let target = match flare {
-        None => p.as_object_mut(),
-        Some(i) => p.get_mut("flares").and_then(|a| a.get_mut(i)).and_then(serde_json::Value::as_object_mut),
+    let target = match loc {
+        Loc::Stage(_) => p.as_object_mut(),
+        Loc::Flare(i, _) => p.get_mut("flares").and_then(|a| a.get_mut(i)).and_then(serde_json::Value::as_object_mut),
+        Loc::Point(i, axis, _) => {
+            let Some(slot) = p.get_mut("points").and_then(|a| a.get_mut(i)).and_then(|q| q.get_mut(axis)) else { return false };
+            *slot = serde_json::json!(v);
+            return true;
+        }
     };
     let Some(o) = target else { return false };
     o.insert(f.key.into(), serde_json::json!(v));
