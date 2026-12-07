@@ -748,6 +748,7 @@ pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate:
             }
         }
     }
+    all_effects_menu(app, ui, menu, layer);
     ui.separator();
     if menu.item(ui, tl!("Blending Options…")) {
         // fork: the layer's blending in the small overlay (UPSTREAM.md › Live Effects).
@@ -756,6 +757,54 @@ pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate:
         }
         let ctx = ui.ctx().clone();
         crate::panels::hr_fx_props::open_blending(app, &ctx);
+    }
+}
+
+/// fork: every command of the Effects (Filter) menu, in its submenus, so any filter can be added as
+/// an Effect from here (UPSTREAM.md › Effects menu).
+fn all_effects_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<photocraft_doc::LayerId>) {
+    const SKIP: &[&str] = &["filter.lastFilter", "filter.convertForSmartFilters"];
+    let items: Vec<crate::menus::MenuItem> = crate::menus::menu_items(app)
+        .into_iter()
+        .filter(|i| i.path.first().map(String::as_str) == Some("Filter") && i.label != "---" && !SKIP.contains(&i.id.as_str()) && crate::menus::is_live(&i.id))
+        .collect();
+    let mut groups: Vec<String> = Vec::new();
+    for i in &items {
+        let g = i.path.get(1).cloned().unwrap_or_default();
+        if !groups.contains(&g) {
+            groups.push(g);
+        }
+    }
+    let mut chosen: Option<String> = None;
+    ui.menu_button(tl!("All Effects"), |ui| {
+        for g in &groups {
+            let rows = items.iter().filter(|i| i.path.get(1).cloned().unwrap_or_default() == *g);
+            if g.is_empty() {
+                for i in rows {
+                    if menu.item(ui, tl!(i.label.as_str())) {
+                        chosen = Some(i.id.clone());
+                    }
+                }
+                continue;
+            }
+            ui.menu_button(tl!(g.as_str()), |ui| {
+                for i in rows {
+                    if menu.item(ui, tl!(i.label.as_str())) {
+                        chosen = Some(i.id.clone());
+                    }
+                }
+            });
+        }
+    });
+    if let Some(id) = chosen {
+        if let Some(l) = layer {
+            let _ = app.run("layer.select", json!({"layer": l.0}));
+        }
+        let ctx = ui.ctx().clone();
+        if let Err(e) = crate::menus::invoke(app, &ctx, &id, Value::Null) {
+            app.ui.status = e;
+            app.ui.status_error = true;
+        }
     }
 }
 

@@ -3139,6 +3139,17 @@ the same commit. Format:
   `crates/engine/src/filters.rs` (`apply_filter_to_surface_in` hook).
 - On sync: if upstream changes `render_cmds.rs`, keep the prims builders separate from `draw`.
 
+### Effects menu (since 2026-12-07)
+- What: the Filter menu is called **Effects** in the menu bar, the macOS menu and Search (every
+  filter in it adds a live Effect). Internally the menu path stays "Filter", so catalogue rows,
+  plug-ins and shortcuts are untouched. The Add Effect menu (fx button, Effects row's +) gets
+  "All Effects", the whole Effects menu by submenu, so any filter can be added from there.
+- Why: Magnus asked to rename Filters once every filter works as an effect.
+- Files: `menus.rs` (`top_title`), `menus/bar.rs`, `menus/native_menu.rs`, `dialogs/palette.rs`,
+  `dialogs/hr_palette.rs`, `dialogs/layer_style.rs` (`all_effects_menu`); UI tests that click the
+  menu by its label now say "Effects".
+- On sync: if upstream renames `TOP_MENUS`, keep `top_title` for "Filter".
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)

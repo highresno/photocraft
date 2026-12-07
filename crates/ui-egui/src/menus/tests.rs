@@ -470,7 +470,7 @@ fn menu_level_height_is_bounded_by_viewport() {
     harness.run_steps(3);
     // Opening a top-level menu with many entries must not grow its popup past the viewport.
     use egui_kittest::kittest::Queryable;
-    harness.get_by_label("Filter").click();
+    harness.get_by_label("Effects").click();
     harness.run_steps(3);
     let viewport = harness.ctx.content_rect();
     let max_bottom = harness
@@ -496,7 +496,7 @@ fn tall_menu_scrolls_with_mouse_wheel_on_short_display() {
     );
     PhotocraftApp::setup_context(&harness.ctx, crate::theme::ThemeKind::ALL[0]);
     harness.run_steps(3);
-    harness.get_by_label("Filter").click();
+    harness.get_by_label("Effects").click();
     harness.run_steps(3);
 
     let item = harness.get_by_label_contains("Filter Gallery…");

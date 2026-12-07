@@ -98,7 +98,7 @@ fn recent_hits(recents: &[String], menus: &[crate::menus::MenuItem], lang: crate
         .enumerate()
         .filter_map(|(i, id)| {
             let m = menus.iter().find(|m| &m.id == id)?;
-            let path = m.path.iter().map(|p| crate::i18n::tr(lang, p)).collect::<Vec<_>>().join(" › ");
+            let path = m.path.iter().map(|p| crate::i18n::tr(lang, crate::menus::top_title(p))).collect::<Vec<_>>().join(" › "); // fork: top_title
             let label = crate::i18n::tr_id(lang, &m.id, &m.label);
             Some((
                 1000 - i as i32,
@@ -119,7 +119,7 @@ fn menu_hits(menus: Vec<crate::menus::MenuItem>, q: &str, lang: crate::i18n::Lan
         .filter(|m| m.label != "---")
         .filter_map(|m| {
             let path_en = m.path.join(" › ");
-            let path = m.path.iter().map(|p| crate::i18n::tr(lang, p)).collect::<Vec<_>>().join(" › ");
+            let path = m.path.iter().map(|p| crate::i18n::tr(lang, crate::menus::top_title(p))).collect::<Vec<_>>().join(" › "); // fork: top_title
             let label = crate::i18n::tr_id(lang, &m.id, &m.label);
             // Match what is shown and the English name (commands are documented in English).
             let s = bilingual_score(lang, q, &format!("{label} {path}"), &format!("{} {path_en}", m.label), label, &m.label)?;

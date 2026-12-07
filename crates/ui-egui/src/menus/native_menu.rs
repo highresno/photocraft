@@ -213,7 +213,7 @@ pub fn from_items(tops: &[&str], items: &[MenuItem]) -> MenuBar {
         .iter()
         .map(|top| {
             let rows: Vec<&MenuItem> = items.iter().filter(|i| i.path.first().map(String::as_str) == Some(*top)).collect();
-            Menu { title: top.to_string(), role: MenuRole::Normal, children: level(&rows, 1) }
+            Menu { title: crate::menus::top_title(top).to_string(), role: MenuRole::Normal, children: level(&rows, 1) } // fork: top_title
         })
         .collect();
     MenuBar { menus }

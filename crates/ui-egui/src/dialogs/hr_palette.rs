@@ -410,7 +410,7 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
             let ambiguous = counts.get(&clean(&m.label)).copied().unwrap_or(0) > 1;
             let name_en = display_name_en(&m.label, &m.path, ambiguous);
             let local_label = clean(crate::i18n::tr_id(lang, &m.id, &m.label));
-            let local_path: Vec<String> = m.path.iter().map(|p| crate::i18n::tr(lang, p).to_string()).collect();
+            let local_path: Vec<String> = m.path.iter().map(|p| crate::i18n::tr(lang, crate::menus::top_title(p)).to_string()).collect(); // fork: top_title
             let name = if lang == Lang::EN {
                 name_en.clone()
             } else if m.path.len() > 1 && (ambiguous || name_en != clean(&m.label)) {

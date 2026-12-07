@@ -9,7 +9,7 @@ use serde_json::json;
 /// Window size in pixels and UI scale: the small displays of #138.
 const DISPLAYS: [(f32, f32, f32); 4] = [(1280.0, 720.0, 1.0), (1024.0, 600.0, 1.0), (1280.0, 720.0, 1.5), (1024.0, 600.0, 1.5)];
 /// The tallest menus.
-const LONGEST: [&str; 4] = ["Filter", "Layer", "Image", "Edit"];
+const LONGEST: [&str; 4] = ["Effects", "Layer", "Image", "Edit"];
 
 /// #3737: on Wayland egui knows the monitor's size but never where the window is (no
 /// `inner_rect`). A window taller than the monitor less its taskbar or panel runs under it, so
@@ -18,7 +18,7 @@ const LONGEST: [&str; 4] = ["Filter", "Layer", "Image", "Edit"];
 #[test]
 fn reported_menus_stay_above_the_panel_when_the_window_position_is_unknown() {
     for scale in [1.0, 1.5] {
-        for top in ["Layer", "View", "Window", "Filter", "Image", "Edit"] {
+        for top in ["Layer", "View", "Window", "Effects", "Image", "Edit"] {
             let mut h = harness((1366.0 * scale, 740.0 * scale, scale));
             let v = h.input_mut().viewports.entry(egui::ViewportId::ROOT).or_default();
             v.monitor_size = Some(egui::vec2(1366.0, 768.0));
@@ -138,14 +138,14 @@ fn every_row_of_the_longest_menus_is_reachable_with_the_arrow_keys() {
 fn small_displays_overflow_and_the_menu_stays_in_the_window() {
     // 1024 × 600 at 150 %: 683 × 400 points, far shorter than the Filter menu.
     let mut h = harness((1024.0, 600.0, 1.5));
-    open(&mut h, "Filter");
+    open(&mut h, "Effects");
     let all = rows(&h, 0);
     let last = all.len() - 1;
     assert!(!visible(&h, 0, last), "the Filter menu must overflow at 683 × 400 pt for this test to mean anything");
     let nav = Nav::current(&h.ctx);
     let screen = h.ctx.content_rect();
     assert!(nav.views[0].bottom() <= screen.bottom() && nav.views[0].top() >= screen.top());
-    let bar = h.get_by_label("Filter").rect();
+    let bar = h.get_by_label("Effects").rect();
     assert!(nav.views[0].top() >= bar.bottom(), "the menu hangs below the menu bar instead of sliding over it: {:?} vs {bar:?}", nav.views[0]);
     // Scroll arrows show when the rows overflow.
     assert!(h.query_by_label("Scroll menu down").is_some() && h.query_by_label("Scroll menu up").is_some());
@@ -155,7 +155,7 @@ fn small_displays_overflow_and_the_menu_stays_in_the_window() {
 fn the_mouse_wheel_scrolls_a_long_menu() {
     for display in DISPLAYS {
         let mut h = harness(display);
-        open(&mut h, "Filter");
+        open(&mut h, "Effects");
         let last = rows(&h, 0).len() - 1;
         let view = Nav::current(&h.ctx).views[0];
         h.hover_at(view.center());
@@ -181,7 +181,7 @@ fn the_mouse_wheel_scrolls_a_long_menu() {
 #[test]
 fn resting_on_the_scroll_arrows_scrolls() {
     let mut h = harness((1024.0, 600.0, 1.5));
-    open(&mut h, "Filter");
+    open(&mut h, "Effects");
     let last = rows(&h, 0).len() - 1;
     assert!(visible(&h, 0, 0) && !visible(&h, 0, last));
     let view = Nav::current(&h.ctx).views[0];
@@ -208,7 +208,7 @@ fn resting_on_the_scroll_arrows_scrolls() {
 #[test]
 fn arrows_open_and_close_submenus_and_enter_runs_a_command() {
     let mut h = harness((1024.0, 600.0, 1.5));
-    open(&mut h, "Filter");
+    open(&mut h, "Effects");
     // Walk down to the first submenu (Blur, Distort, …) and open it with →.
     for _ in 0..rows(&h, 0).len() {
         key(&mut h, egui::Key::ArrowDown);
@@ -378,7 +378,7 @@ fn menus_are_as_tall_as_their_rows_on_a_tall_window() {
 #[test]
 fn submenus_are_as_tall_as_their_rows_on_a_tall_window() {
     let mut checked = 0;
-    for top in ["Filter", "Image", "Layer"] {
+    for top in ["Effects", "Image", "Layer"] {
         for n in 0..3 {
             let mut h = harness((1440.0, 900.0, 1.0));
             open(&mut h, top);
@@ -588,7 +588,7 @@ fn menus_stay_above_the_taskbar_and_scroll_to_their_last_row() {
 
 #[test]
 fn submenus_stay_above_the_taskbar() {
-    for menu in ["Image", "Layer", "Filter"] {
+    for menu in ["Image", "Layer", "Effects"] {
         let mut h = taskbar_harness((1440.0, 900.0), 0.0, 1.0);
         let bottom = taskbar_bottom(&h);
         open(&mut h, menu);
