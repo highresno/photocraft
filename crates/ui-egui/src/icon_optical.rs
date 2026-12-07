@@ -83,6 +83,7 @@ pub(crate) static OPTICAL: &[(&str, f32, f32, f32)] = &[
     ("type", 1.020, 0.00, 0.00),
     ("type-mask", 0.933, 0.00, 0.00),
     ("type-mask-vertical", 0.907, 0.50, 0.00),
+    ("vector-brush", 1.045, -0.65, 0.55),
     ("vector-eraser", 1.155, 0.00, -1.50),
     ("vector-pencil", 1.070, -0.75, 0.00),
     ("wand-sparkles", 0.897, 0.00, 0.00),
