@@ -23,6 +23,8 @@ const AHEAD: usize = 36;
 const CACHE_BYTES: u64 = 3 << 30;
 /// Longest wait for one frame before the layer keeps what it shows.
 const WAIT: Duration = Duration::from_secs(15);
+/// A decoder nobody reads from for this long stops.
+const IDLE: Duration = Duration::from_secs(20);
 
 /// What a clip is: its size, rate and length.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,13 +48,37 @@ struct State {
     cache: HashMap<(String, usize), (Surface, u64)>,
     order: VecDeque<(String, usize)>,
     bytes: u64,
-    want: HashMap<String, usize>,
-    decoders: HashMap<String, Decoder>,
+    /// Per reader (the app, an export): where it is, and the decoder working for it.
+    want: HashMap<Reader, usize>,
+    decoders: HashMap<Reader, Decoder>,
 }
 
 fn state() -> &'static (Mutex<State>, Condvar) {
     static S: std::sync::OnceLock<(Mutex<State>, Condvar)> = std::sync::OnceLock::new();
     S.get_or_init(|| (Mutex::new(State::default()), Condvar::new()))
+}
+
+/// One clip as read by one thread, so the app scrubbing and an export reading the same file
+/// each keep their own decoder instead of restarting each other's.
+type Reader = (String, std::thread::ThreadId);
+
+fn reader(path: &str) -> Reader {
+    (path.to_string(), std::thread::current().id())
+}
+
+/// Stop the decoders this thread started (an export calls this when it ends).
+pub fn release() {
+    let me = std::thread::current().id();
+    let (m, cv) = state();
+    let mut st = m.lock().unwrap_or_else(PoisonError::into_inner);
+    st.decoders.retain(|(_, t), d| {
+        if *t == me {
+            d.stop.store(true, Ordering::Relaxed);
+        }
+        *t != me
+    });
+    st.want.retain(|(_, t), _| *t != me);
+    cv.notify_all();
 }
 
 fn lock() -> MutexGuard<'static, State> {
@@ -83,9 +109,10 @@ pub fn frame(path: &str, index: usize, fmt: PixelFormat) -> Option<Surface> {
     let info = info(path).ok()?;
     let index = index.min(info.frames.saturating_sub(1));
     let key = (path.to_string(), index);
+    let me = reader(path);
     let (m, cv) = state();
     let mut st = m.lock().unwrap_or_else(PoisonError::into_inner);
-    st.want.insert(path.to_string(), index);
+    st.want.insert(me.clone(), index);
     cv.notify_all();
     let deadline = Instant::now() + WAIT;
     loop {
@@ -97,24 +124,24 @@ pub fn frame(path: &str, index: usize, fmt: PixelFormat) -> Option<Surface> {
             return Some(if s.format() == fmt { s } else { s.convert(fmt) });
         }
         // A decoder that will reach this frame soon is kept; anything else starts over here.
-        let covers = st.decoders.get(path).is_some_and(|d| {
+        let covers = st.decoders.get(&me).is_some_and(|d| {
             let next = d.next.load(Ordering::Relaxed);
             !d.done.load(Ordering::Relaxed) && d.start <= index && index <= next + AHEAD
         });
         if !covers {
-            if st.decoders.get(path).is_some_and(|d| d.done.load(Ordering::Relaxed) && d.start <= index && d.next.load(Ordering::Relaxed) <= index) {
+            if st.decoders.get(&me).is_some_and(|d| d.done.load(Ordering::Relaxed) && d.start <= index && d.next.load(Ordering::Relaxed) <= index) {
                 // The clip ended before this frame (its length was an estimate): show its last.
                 let last = (0..index).rev().take(4).find_map(|i| st.cache.get(&(path.to_string(), i)).map(|e| e.0.clone()));
                 if let Some(s) = last {
                     return Some(if s.format() == fmt { s } else { s.convert(fmt) });
                 }
             }
-            if let Some(old) = st.decoders.remove(path) {
+            if let Some(old) = st.decoders.remove(&me) {
                 old.stop.store(true, Ordering::Relaxed);
                 cv.notify_all();
             }
-            let d = spawn(path, info, index, fmt)?;
-            st.decoders.insert(path.to_string(), d);
+            let d = spawn(me.clone(), info, index, fmt)?;
+            st.decoders.insert(me.clone(), d);
         }
         let now = Instant::now();
         if now >= deadline {
@@ -126,7 +153,8 @@ pub fn frame(path: &str, index: usize, fmt: PixelFormat) -> Option<Surface> {
 
 /// Start ffmpeg decoding `path` forward from frame `start` into the cache.
 #[cfg(not(target_arch = "wasm32"))]
-fn spawn(path: &str, info: Info, start: usize, fmt: PixelFormat) -> Option<Decoder> {
+fn spawn(me: Reader, info: Info, start: usize, fmt: PixelFormat) -> Option<Decoder> {
+    let path = me.0.as_str();
     use std::process::{Command, Stdio};
     let ff = crate::hr_ffmpeg::ffmpeg()?;
     // Half a frame early, so the first frame out is exactly `start`.
@@ -142,7 +170,7 @@ fn spawn(path: &str, info: Info, start: usize, fmt: PixelFormat) -> Option<Decod
     let mut child = c.spawn().ok()?;
     let mut out = child.stdout.take()?;
     let d = Decoder { start, next: Arc::new(AtomicUsize::new(start)), stop: Arc::new(AtomicBool::new(false)), done: Arc::new(AtomicBool::new(false)) };
-    let (next, stop, done, path) = (d.next.clone(), d.stop.clone(), d.done.clone(), path.to_string());
+    let (next, stop, done, path) = (d.next.clone(), d.stop.clone(), d.done.clone(), me.0.clone());
     let spawned = std::thread::Builder::new().name("video-frames".into()).spawn(move || {
         let (w, h) = (info.width as usize, info.height as usize);
         let rect = Rect::new(0, 0, info.width as i32, info.height as i32);
@@ -152,9 +180,15 @@ fn spawn(path: &str, info: Info, start: usize, fmt: PixelFormat) -> Option<Decod
             // Read ahead only so far past the playhead.
             {
                 let mut st = m.lock().unwrap_or_else(PoisonError::into_inner);
+                let idle = Instant::now();
                 loop {
-                    let want = st.want.get(&path).copied().unwrap_or(start);
+                    let want = st.want.get(&me).copied().unwrap_or(start);
                     if stop.load(Ordering::Relaxed) || next.load(Ordering::Relaxed) <= want + AHEAD {
+                        break;
+                    }
+                    // Nobody has asked for a while: let ffmpeg go; a new request starts another.
+                    if idle.elapsed() > IDLE {
+                        stop.store(true, Ordering::Relaxed);
                         break;
                     }
                     st = cv.wait_timeout(st, Duration::from_millis(500)).unwrap_or_else(PoisonError::into_inner).0;
@@ -182,7 +216,7 @@ fn spawn(path: &str, info: Info, start: usize, fmt: PixelFormat) -> Option<Decod
 }
 
 #[cfg(target_arch = "wasm32")]
-fn spawn(_: &str, _: Info, _: usize, _: PixelFormat) -> Option<Decoder> {
+fn spawn(_: Reader, _: Info, _: usize, _: PixelFormat) -> Option<Decoder> {
     None
 }
 

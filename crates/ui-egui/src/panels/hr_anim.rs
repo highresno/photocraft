@@ -173,6 +173,8 @@ pub struct AnimUi {
     pub(crate) naming_focus: bool,
     /// Export video choices: format index, whole timeline, size index.
     export: (usize, bool, usize),
+    /// A video export running in the background.
+    job: Option<ExportJob>,
     onion_shown: Option<(bool, Option<u64>)>,
     drag: Drag,
     /// The pointer was over the timeline last frame, or it was clicked last (for its keys).
@@ -203,6 +205,7 @@ impl Default for AnimUi {
             naming: None,
             naming_focus: true,
             export: (0, false, 0),
+            job: None,
             onion_shown: None,
             drag: Drag::None,
             hovered: false,
@@ -214,6 +217,82 @@ impl Default for AnimUi {
             created_for: BTreeSet::new(),
             track_w: 600.0,
         }
+    }
+}
+
+/// A video export on its own thread: frames done, frames in all, a stop request, the outcome.
+#[derive(Clone, Default)]
+struct ExportJob(std::sync::Arc<ExportState>);
+
+#[derive(Default)]
+struct ExportState {
+    done: std::sync::atomic::AtomicUsize,
+    total: std::sync::atomic::AtomicUsize,
+    cancel: std::sync::atomic::AtomicBool,
+    result: std::sync::Mutex<Option<Result<Value, String>>>,
+}
+
+impl std::fmt::Debug for ExportJob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ExportJob")
+    }
+}
+
+impl PartialEq for ExportJob {
+    fn eq(&self, o: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &o.0)
+    }
+}
+
+impl ExportJob {
+    fn progress(&self) -> (usize, usize) {
+        use std::sync::atomic::Ordering::Relaxed;
+        (self.0.done.load(Relaxed), self.0.total.load(Relaxed))
+    }
+    fn take_result(&self) -> Option<Result<Value, String>> {
+        self.0.result.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take()
+    }
+}
+
+/// Start exporting the active document's animation in the background, so the app stays usable.
+fn start_export(app: &mut PhotocraftApp, params: Value) -> Result<(), String> {
+    if app.ui.hr_anim.job.is_some() {
+        return Err("An export is already running.".into());
+    }
+    let base = photocraft_engine::cmd::hr_export_cmds::snapshot(&app.session).map_err(|e| e.to_string())?;
+    let job = ExportJob::default();
+    let state = job.0.clone();
+    std::thread::Builder::new()
+        .name("video-export".into())
+        .spawn(move || {
+            use std::sync::atomic::Ordering::Relaxed;
+            let r = photocraft_engine::cmd::hr_export_cmds::render(base, &params, &|done, total| {
+                state.done.store(done, Relaxed);
+                state.total.store(total, Relaxed);
+                !state.cancel.load(Relaxed)
+            });
+            *state.result.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(r.map_err(|e| e.to_string()));
+        })
+        .map_err(|e| e.to_string())?;
+    app.ui.hr_anim.job = Some(job);
+    Ok(())
+}
+
+/// Report a finished background export in the status bar; keep repainting while one runs.
+fn poll_export(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    let Some(job) = app.ui.hr_anim.job.clone() else { return };
+    match job.take_result() {
+        Some(Ok(v)) => {
+            app.ui.status = crate::i18n::fmt(crate::i18n::t("Exported {n} frames."), &[("n", &v["frames"].to_string())]);
+            app.ui.status_error = false;
+            app.ui.hr_anim.job = None;
+        }
+        Some(Err(e)) => {
+            app.ui.status = e;
+            app.ui.status_error = true;
+            app.ui.hr_anim.job = None;
+        }
+        None => ctx.request_repaint_after(std::time::Duration::from_millis(150)),
     }
 }
 
@@ -391,6 +470,7 @@ pub(crate) fn frame(app: &mut PhotocraftApp, ctx: &egui::Context) {
             let _ = app.run("timeline.setFrame", json!({ "frame": c }));
         }
     }
+    poll_export(app, ctx);
     for (id, p) in ctx.data_mut(|d| d.remove_temp::<Vec<(String, Value)>>(queue_id())).unwrap_or_default() {
         run(app, &id, p);
     }
@@ -969,6 +1049,16 @@ const SCALES: [(f64, &str); 3] = [(1.0, "100%"), (2.0, "200%"), (0.5, "50%")];
 
 fn export_button(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap) {
     let t = Tokens::get(ui.ctx());
+    // While an export runs: its progress and a way to stop it, in place of the button.
+    if let Some(job) = app.ui.hr_anim.job.clone() {
+        let (done, total) = job.progress();
+        let text = crate::i18n::fmt(crate::i18n::t("Exporting {done} / {total}"), &[("done", &done.to_string()), ("total", &total.to_string())]);
+        ui.add(egui::ProgressBar::new(if total == 0 { 0.0 } else { done as f32 / total as f32 }).desired_width(140.0).text(text));
+        if ui.add(egui::Button::new(egui::RichText::new(tl!("Cancel")).color(t.text_dim)).frame(false).min_size(vec2(0.0, 26.0))).clicked() {
+            job.0.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        return;
+    }
     let resp = ui.add(egui::Button::new(egui::RichText::new(tl!("Export video…")).color(t.text_dim)).frame(false).min_size(vec2(0.0, 26.0)));
     let mut go = None;
     egui::Popup::menu(&resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
@@ -1011,12 +1101,7 @@ fn export_button(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap) {
         let name = app.session.active().map_or_else(|| "Animation".to_string(), |st| st.doc.name.clone());
         let stem = std::path::Path::new(&name).file_stem().and_then(|s| s.to_str()).unwrap_or("Animation").to_string();
         let _ = app.pick_save(&format!("{stem}.{ext}"), move |app, path| {
-            let r = app.run("anim.exportVideo", json!({"path": path, "format": format, "range": if all { "all" } else { "work" }, "scale": scale}));
-            if let Ok(v) = &r {
-                app.ui.status = crate::i18n::fmt(crate::i18n::t("Exported {n} frames."), &[("n", &v["frames"].to_string())]);
-                app.ui.status_error = false;
-            }
-            r
+            start_export(app, json!({"path": path, "format": format, "range": if all { "all" } else { "work" }, "scale": scale})).map(|()| Value::Null)
         });
     }
 }

@@ -120,7 +120,9 @@ the same commit. Format:
   Export video… in the timeline header: ProRes 422 HQ / ProRes 4444 (alpha) MOV, MP4 H.264, WebM
   VP9, GIF, PNG sequence; Start to End or whole timeline; 50/100/200 %. Engine `anim.exportVideo`
   (`cmd/hr_export_cmds.rs`) composites each frame (keys, Frame layers, video) and pipes raw RGBA
-  into ffmpeg. Upstream's Render Video does not apply our keyframes.
+  into ffmpeg. Upstream's Render Video does not apply our keyframes. The timeline exports in the
+  background (`hr_export_cmds::snapshot` + `render` on a thread, `ExportJob` in `panels/hr_anim.rs`):
+  a progress bar with Cancel replaces the button, the status bar reports the result.
   Onion skin (header button, on by default, `hr_anim_onion`): in Animation mode the drawings just
   before and after the playhead's show at 25 % (drawing opacity is managed by the timeline).
 - Why: Magnus 2026-12-07, approved prototype (artifact "Animation mode"): animate layer values

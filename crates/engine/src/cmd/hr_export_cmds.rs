@@ -45,6 +45,22 @@ fn filter(format: &str, scale: f64) -> String {
 }
 
 fn export(s: &mut Session, p: &Value) -> Result<Value> {
+    let base = snapshot(s)?;
+    render(base, p, &|_, _| true)
+}
+
+/// The active document as it would export: painted video frames stored. Cheap (pixels are
+/// shared), so the app can hand it to a background thread and keep working.
+pub fn snapshot(s: &Session) -> Result<photocraft_doc::Document> {
+    let st = s.active().ok_or(EngineError::NoDocument)?;
+    let mut base = (*st.doc).clone();
+    crate::video_cmds::store(&mut base);
+    Ok(base)
+}
+
+/// Write `base`'s animation as video with `anim.exportVideo`'s params. `progress(done, total)`
+/// is told after every frame; returning `false` stops the export (the file is left unfinished).
+pub fn render(base: photocraft_doc::Document, p: &Value, progress: &dyn Fn(usize, usize) -> bool) -> Result<Value> {
     let path = p.get("path").and_then(Value::as_str).ok_or_else(|| bad("need `path`"))?.to_string();
     let format = p.get("format").and_then(Value::as_str).unwrap_or("prores422hq").to_string();
     let args = encoder(&format).ok_or_else(|| bad(format!("unknown `format` {format:?} (prores422hq|prores4444|h264|webm|gif|png)")))?;
@@ -55,9 +71,6 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let whole = p.get("range").and_then(Value::as_str) == Some("all");
     let ff = crate::hr_ffmpeg::ffmpeg()
         .ok_or_else(|| EngineError::Other("Exporting video needs ffmpeg, which Imagine downloads by itself after an update; try again in a minute.".into()))?;
-    let st = s.active().ok_or(EngineError::NoDocument)?;
-    let mut base = (*st.doc).clone();
-    crate::video_cmds::store(&mut base);
     let t = base.timeline.clone().ok_or_else(|| bad("no timeline"))?;
     let (first, end) = if whole { (0, t.duration.max(1)) } else { (t.work_start, t.work_end.max(t.work_start + 1)) };
     let fps = if t.fps.is_finite() && t.fps > 0.0 { t.fps } else { 30.0 };
@@ -91,7 +104,13 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let mut bytes = vec![0u8; w * h * 4];
     let mut written = 0usize;
     let mut failed = None;
+    let total = end.saturating_sub(first);
+    let mut cancelled = false;
     for f in first..end {
+        if !progress(written, total) {
+            cancelled = true;
+            break;
+        }
         let mut doc = base.clone();
         if let Some(t) = &mut doc.timeline {
             t.current = f;
@@ -112,7 +131,14 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         written += 1;
     }
     drop(stdin);
+    crate::hr_stream::release();
     let result = child.wait_with_output().map_err(|e| EngineError::Other(format!("ffmpeg: {e}")))?;
+    if cancelled {
+        if format != "png" {
+            let _ = std::fs::remove_file(&out);
+        }
+        return Err(EngineError::Other("Export cancelled.".into()));
+    }
     if !result.status.success() || failed.is_some() {
         let err = String::from_utf8_lossy(&result.stderr);
         return Err(EngineError::Other(format!("ffmpeg could not write the video: {}", err.lines().last().or(failed.as_deref()).unwrap_or("unknown error"))));
