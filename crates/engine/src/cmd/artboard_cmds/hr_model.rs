@@ -35,6 +35,24 @@ pub fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
+// or resized on the canvas. On: canvas picks reach only boards. The shell sets it.
+static EDITING: AtomicBool = AtomicBool::new(false);
+
+/// Turns Edit Artboards on or off.
+pub fn set_editing(on: bool) {
+    EDITING.store(on, Ordering::Relaxed);
+}
+
+/// Edit Artboards is on (and the Illustrator-style model is in use).
+pub fn editing() -> bool {
+    enabled() && EDITING.load(Ordering::Relaxed)
+}
+
+/// The boards are locked on the canvas: the model is in use and Edit Artboards is off.
+pub fn boards_locked() -> bool {
+    enabled() && !EDITING.load(Ordering::Relaxed)
+}
+
 /// Wraps a document that has no artboard in "Artboard 1" over the whole canvas. A Background
 /// layer becomes a normal layer on the board (as Photoshop does when the first board is made);
 /// the board is white behind an opaque Background, else transparent, so a transparent PNG stays

@@ -231,6 +231,14 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) ->
         return false;
     }
     let Some(doc) = app.session.active().map(|d| d.doc.clone()) else { return true };
+    // fork: artboards change only while Edit Artboards is on (UPSTREAM.md › Edit Artboards toggle).
+    if photocraft_engine::artboard_cmds::hr_model::boards_locked() {
+        app.ui.artboard_tool.drag = None;
+        if matches!(ev, ToolEvent::Down { .. }) {
+            app.ui.status = tl!("Artboards are locked. Turn on Edit Artboards to move or resize them.").to_string();
+        }
+        return true;
+    }
     match ev {
         ToolEvent::Down { x, y, .. } => {
             let p = [x, y];
@@ -295,6 +303,9 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) ->
 /// The resize pointer for handle (`hx`, `hy`) as the view shows it, or none away from the
 /// selected board's handles.
 pub fn cursor(app: &PhotocraftApp, xf: &ViewXform, p: [f64; 2]) -> Option<CursorIcon> {
+    if photocraft_engine::artboard_cmds::hr_model::boards_locked() {
+        return None; // fork: UPSTREAM.md › Edit Artboards toggle
+    }
     let (hx, hy) = match app.ui.artboard_tool.drag {
         Some(ArtboardDrag::Resize { hx, hy, .. }) => (hx, hy),
         Some(_) => return None,
@@ -307,8 +318,8 @@ pub fn cursor(app: &PhotocraftApp, xf: &ViewXform, p: [f64; 2]) -> Option<Cursor
 
 /// The selected board's handles, its "+" buttons, and the board a gesture in progress would leave.
 pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) {
-    if app.ui.tool != Tool::Artboard {
-        return;
+    if app.ui.tool != Tool::Artboard || photocraft_engine::artboard_cmds::hr_model::boards_locked() {
+        return; // fork: no handles while artboards are locked (UPSTREAM.md › Edit Artboards toggle)
     }
     let t = Tokens::get(painter.ctx());
     let pt = |x: i64, y: i64| xf.to_screen(x as f32, y as f32);
@@ -346,6 +357,11 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
     if tool != Tool::Artboard {
         add_mode::leave(app);
         return false;
+    }
+    // fork: UPSTREAM.md › Edit Artboards toggle
+    if photocraft_engine::artboard_cmds::hr_model::enabled() {
+        crate::tools::hr_edit_artboards::button(app, ui);
+        crate::widgets::vline(ui, 22.0);
     }
     let board = active_board(app);
     let edit = bar::size_group(app, ui, board);

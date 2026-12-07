@@ -28,6 +28,7 @@ pub(crate) mod hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path tools
 pub mod hr_brush_popup;
 pub mod hr_brush_wheel; // fork: UPSTREAM.md › Compact color picker
 pub mod hr_context_bar; // fork: UPSTREAM.md › Contextual task bar
+pub(crate) mod hr_edit_artboards; // fork: UPSTREAM.md › Edit Artboards toggle
 pub(crate) mod hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
 pub(crate) mod hr_move_select; // fork: UPSTREAM.md › Move tool transform box
 pub(crate) mod hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools

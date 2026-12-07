@@ -54,7 +54,14 @@ fn layers_hit_near(doc: &Document, x: i32, y: i32, type_bounds: bool, near: Opti
             continue;
         }
         if l.artboard().is_some() {
-            out.push(l.id);
+            // fork: boards are picked only while Edit Artboards is on (UPSTREAM.md › Edit Artboards toggle).
+            if !crate::artboard_cmds::hr_model::boards_locked() {
+                out.push(l.id);
+            }
+            continue;
+        }
+        // fork: while Edit Artboards is on, a click picks only boards (UPSTREAM.md › Edit Artboards toggle).
+        if crate::artboard_cmds::hr_model::editing() {
             continue;
         }
         if matches!(l.content, LayerContent::Group(_) | LayerContent::Adjustment(_)) {
@@ -238,6 +245,10 @@ fn layers_in_rect_with_locks(doc: &Document, r: Rect, group: bool, skip_position
     let r = if doc.has_artboards() { r } else { r.intersect(&canvas) };
     if r.is_empty() {
         return out;
+    }
+    // fork: while Edit Artboards is on, the marquee picks boards only (UPSTREAM.md › Edit Artboards toggle).
+    if crate::artboard_cmds::hr_model::editing() {
+        return doc.artboards().iter().rev().filter(|b| !b.2.rect.intersect(&r).is_empty()).map(|b| b.0).collect();
     }
     for (path, _, l) in doc.walk().iter().rev() {
         if matches!(l.content, LayerContent::Group(_) | LayerContent::Adjustment(_))

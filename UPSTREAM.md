@@ -63,6 +63,23 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Edit Artboards toggle (since 2026-12-07)
+- What: artboards are locked on the canvas. No tool moves or resizes them and a click never picks
+  one (the Move tool's empty-spot click no longer grabs the board; the Artboard tool shows no
+  handles). The "Edit Artboards" button (Artboards panel footer, first item of the Artboard tool
+  bar) unlocks them: it switches to the Artboard tool, and while on, canvas clicks and marquees pick
+  only artboards, never content. Off again, or picking a tool other than Artboard/Move/Hand/Zoom/
+  Rotate View, locks them and selects the board's top layer. Off at every start.
+- Why: Magnus kept moving/scaling boards by accident; boards should only change on purpose
+  (Illustrator-ish).
+- Files: `crates/engine/src/cmd/artboard_cmds/hr_model.rs` (`set_editing`, `editing`,
+  `boards_locked`), `crates/engine/src/cmd/pick_cmds.rs` (`layers_hit_near`,
+  `layers_in_rect_with_locks`), `crates/ui-egui/src/tools/hr_edit_artboards.rs` (new),
+  `// fork:` lines in `tools/artboard_tool.rs`, `panels/hr_artboards.rs`, `canvas.rs`, `tools.rs`.
+- On sync: only active with the Illustrator-style model (`hr_model::enabled`), so upstream tests
+  are unaffected. If upstream changes how picks reach artboards (#1531) or the Artboard tool's
+  pointer, keep the lock gate in front of them.
+
 ### Animation mode (since 2026-12-07)
 - What: a third side of the title bar switch, Pixel | Vector | Animation (capsule look of the
   tool wheel, text only; the tool wheel has the same three). Animation keeps the Pixel or Vector
