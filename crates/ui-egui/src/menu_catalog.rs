@@ -635,7 +635,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Filter", "Render"], "Clouds", None, "filter.render.clouds"),
     (&["Filter", "Render"], "Difference Clouds", None, "filter.render.differenceClouds"),
     (&["Filter", "Render"], "Fibers…", None, "filter.render.fibers"),
-    (&["Filter", "Render"], "Lens Flare…", None, "filter.render.lensFlare"),
+    (&["Filter", "Render"], "Classic Lens Flare…", None, "filter.render.lensFlare"), // fork: the new Lens Flare takes the name (UPSTREAM.md › Lens Flare)
     (&["Filter", "Render"], "Lighting Effects…", None, "filter.render.lightingEffects"),
     (&["Filter", "Sharpen"], "Sharpen", None, "filter.sharpen.sharpen"),
     (&["Filter", "Sharpen"], "Sharpen Edges", None, "filter.sharpen.sharpenEdges"),

@@ -20,6 +20,9 @@ pub enum HrProp {
     Scale,
     /// Turn, in degrees (clockwise on screen).
     Rotation,
+    /// fork: one value of a live effect (UPSTREAM.md › Lens Flare): the effect is the layer's
+    /// Effects stage with id `stage` (its `"__hrId"`), the value is `slot` (see [`fx_value`]).
+    Fx { stage: u64, slot: u16 },
 }
 
 impl HrProp {
@@ -27,32 +30,38 @@ impl HrProp {
 
     /// Position, scale and rotation: the engine re-renders the layer for these (see [`pose`]).
     pub fn is_pose(self) -> bool {
-        !matches!(self, HrProp::Opacity)
+        matches!(self, HrProp::X | HrProp::Y | HrProp::Scale | HrProp::Rotation)
     }
 
     /// The id used by commands and the control channel.
-    pub fn id(self) -> &'static str {
+    pub fn id(self) -> String {
         match self {
-            HrProp::Opacity => "opacity",
-            HrProp::X => "x",
-            HrProp::Y => "y",
-            HrProp::Scale => "scale",
-            HrProp::Rotation => "rotation",
+            HrProp::Opacity => "opacity".into(),
+            HrProp::X => "x".into(),
+            HrProp::Y => "y".into(),
+            HrProp::Scale => "scale".into(),
+            HrProp::Rotation => "rotation".into(),
+            HrProp::Fx { stage, slot } => format!("fx:{stage}:{slot}"),
         }
     }
 
     pub fn from_id(id: &str) -> Option<HrProp> {
+        if let Some(rest) = id.strip_prefix("fx:") {
+            let (stage, slot) = rest.split_once(':')?;
+            return Some(HrProp::Fx { stage: stage.parse().ok()?, slot: slot.parse().ok()? });
+        }
         HrProp::ALL.into_iter().find(|p| p.id() == id)
     }
 
     /// The English label shown in the timeline.
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            HrProp::Opacity => "Opacity",
-            HrProp::X => "Position X",
-            HrProp::Y => "Position Y",
-            HrProp::Scale => "Scale",
-            HrProp::Rotation => "Rotation",
+            HrProp::Opacity => "Opacity".into(),
+            HrProp::X => "Position X".into(),
+            HrProp::Y => "Position Y".into(),
+            HrProp::Scale => "Scale".into(),
+            HrProp::Rotation => "Rotation".into(),
+            HrProp::Fx { slot, .. } => fx_label(slot),
         }
     }
 
@@ -64,6 +73,7 @@ impl HrProp {
             HrProp::Y => pose(layer)[1],
             HrProp::Scale => pose(layer)[2],
             HrProp::Rotation => pose(layer)[3],
+            HrProp::Fx { stage, slot } => fx_value(layer, stage, slot).unwrap_or(0.0),
         }
     }
 
@@ -73,6 +83,10 @@ impl HrProp {
             HrProp::Opacity => layer.opacity = if v.is_finite() { v.clamp(0.0, 1.0) as f32 } else { layer.opacity },
             // Moving pixels takes a re-render, which the engine does (`hr_anim_cmds::apply`).
             HrProp::X | HrProp::Y | HrProp::Scale | HrProp::Rotation => {}
+            // The engine re-renders the effect (`hr_anim_cmds::apply`).
+            HrProp::Fx { stage, slot } => {
+                set_fx_value(layer, stage, slot, v);
+            }
         }
     }
 
@@ -81,6 +95,7 @@ impl HrProp {
         match self {
             HrProp::Opacity => 5e-4,
             HrProp::X | HrProp::Y | HrProp::Scale | HrProp::Rotation => 5e-3,
+            HrProp::Fx { slot, .. } => fx_field(slot).map_or(5e-3, |f| f.epsilon),
         }
     }
 
@@ -91,8 +106,132 @@ impl HrProp {
             HrProp::Scale => format!("{v:.1}%"),
             HrProp::X | HrProp::Y => format!("{v:.0}"),
             HrProp::Rotation => format!("{v:.1}°"),
+            HrProp::Fx { slot, .. } => match fx_field(slot) {
+                Some(f) if f.percent_of_one => format!("{:.1}%", v * 100.0),
+                Some(f) => format!("{v:.1}{}", f.unit),
+                None => format!("{v:.2}"),
+            },
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// fork: animated effect values (UPSTREAM.md › Lens Flare). A slot names one number in an Effects
+// stage's params: Lens Flare's flare `slot / 16`, field `slot % 16`, or the optical centre
+// ([`FX_OPTICAL_X`], [`FX_OPTICAL_Y`]).
+
+/// One animatable number of a flare: its key in the flare's params, label, unit, and whether it
+/// is a 0–1 fraction shown in %.
+pub struct FxField {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub unit: &'static str,
+    pub percent_of_one: bool,
+    pub epsilon: f64,
+}
+
+const fn field(key: &'static str, label: &'static str, unit: &'static str, percent_of_one: bool, epsilon: f64) -> FxField {
+    FxField { key, label, unit, percent_of_one, epsilon }
+}
+
+/// A flare's animatable values, by `slot % 16`.
+pub const FLARE_FIELDS: [FxField; 12] = [
+    field("x", "Position X", "", true, 1e-5),
+    field("y", "Position Y", "", true, 1e-5),
+    field("size", "Size", "%", false, 5e-3),
+    field("intensity", "Intensity", "%", false, 5e-3),
+    field("angle", "Angle", "°", false, 5e-3),
+    field("glow", "Glow", "", false, 5e-3),
+    field("rays", "Rays", "", false, 5e-3),
+    field("ghosts", "Ghosts", "", false, 5e-3),
+    field("streak", "Streak", "", false, 5e-3),
+    field("halo", "Halo", "", false, 5e-3),
+    field("chroma", "Chromatic Aberration", "", false, 5e-3),
+    field("softness", "Softness", "", false, 5e-3),
+];
+pub const FX_OPTICAL_X: u16 = 0xFFF0;
+pub const FX_OPTICAL_Y: u16 = 0xFFF1;
+const OPTICAL_X: FxField = field("opticalX", "Optical Center X", "", true, 1e-5);
+const OPTICAL_Y: FxField = field("opticalY", "Optical Center Y", "", true, 1e-5);
+
+/// The slot of flare `flare`'s field `key`.
+pub fn flare_slot(flare: usize, key: &str) -> Option<u16> {
+    let f = FLARE_FIELDS.iter().position(|f| f.key == key)?;
+    u16::try_from(flare.checked_mul(16)?.checked_add(f)?).ok().filter(|s| *s < FX_OPTICAL_X)
+}
+
+fn fx_field(slot: u16) -> Option<&'static FxField> {
+    match slot {
+        FX_OPTICAL_X => Some(&OPTICAL_X),
+        FX_OPTICAL_Y => Some(&OPTICAL_Y),
+        s => FLARE_FIELDS.get(usize::from(s % 16)),
+    }
+}
+
+fn fx_label(slot: u16) -> String {
+    match (slot, fx_field(slot)) {
+        (FX_OPTICAL_X | FX_OPTICAL_Y, Some(f)) => format!("Flare {}", f.label),
+        (s, Some(f)) => format!("Flare {} {}", s / 16 + 1, f.label),
+        _ => "Effect".into(),
+    }
+}
+
+/// Every animatable effect value of `layer`: (stage id, slot) of each Lens Flare stage's flares
+/// and optical centre.
+pub fn fx_slots(layer: &Layer) -> Vec<(u64, u16)> {
+    let Some(sm) = layer.filter_stack() else { return Vec::new() };
+    let mut out = Vec::new();
+    for f in sm.smart_filters.iter().filter(|f| f.command == "filter.render.hrLensFlare") {
+        let Some(stage) = f.params.get("__hrId").and_then(serde_json::Value::as_u64) else { continue };
+        let n = f.params.get("flares").and_then(serde_json::Value::as_array).map_or(0, Vec::len).min(64);
+        for i in 0..n {
+            out.extend(FLARE_FIELDS.iter().filter_map(|fd| flare_slot(i, fd.key)).map(|s| (stage, s)));
+        }
+        out.extend([(stage, FX_OPTICAL_X), (stage, FX_OPTICAL_Y)]);
+    }
+    out
+}
+
+/// The params of stage `stage` in `layer`'s Effects list.
+fn stage_params(layer: &Layer, stage: u64) -> Option<&serde_json::Value> {
+    layer.filter_stack()?.smart_filters.iter().map(|f| &f.params).find(|p| p.get("__hrId").and_then(serde_json::Value::as_u64) == Some(stage))
+}
+
+fn stage_params_mut(layer: &mut Layer, stage: u64) -> Option<&mut serde_json::Value> {
+    layer.filter_stack_mut()?.smart_filters.iter_mut().map(|f| &mut f.params).find(|p| p.get("__hrId").and_then(serde_json::Value::as_u64) == Some(stage))
+}
+
+/// The number at `slot` in the stage's params.
+pub fn fx_value(layer: &Layer, stage: u64, slot: u16) -> Option<f64> {
+    let p = stage_params(layer, stage)?;
+    let f = fx_field(slot)?;
+    let v = match slot {
+        FX_OPTICAL_X | FX_OPTICAL_Y => p.get(f.key),
+        s => p.get("flares")?.get(usize::from(s / 16))?.get(f.key),
+    };
+    v.and_then(serde_json::Value::as_f64).filter(|v| v.is_finite()).or(match f.key {
+        "opticalX" | "opticalY" => Some(0.5),
+        _ => None,
+    })
+}
+
+/// Set the number at `slot`; `true` when it changed.
+pub fn set_fx_value(layer: &mut Layer, stage: u64, slot: u16, v: f64) -> bool {
+    if !v.is_finite() {
+        return false;
+    }
+    let Some(f) = fx_field(slot) else { return false };
+    if fx_value(layer, stage, slot).is_some_and(|now| (now - v).abs() < f.epsilon * 0.01) {
+        return false;
+    }
+    let Some(p) = stage_params_mut(layer, stage) else { return false };
+    let target = match slot {
+        FX_OPTICAL_X | FX_OPTICAL_Y => p.as_object_mut(),
+        s => p.get_mut("flares").and_then(|a| a.get_mut(usize::from(s / 16))).and_then(serde_json::Value::as_object_mut),
+    };
+    let Some(o) = target else { return false };
+    o.insert(f.key.into(), serde_json::json!(v));
+    true
 }
 
 const PIVOT_ATTR: &str = "hrphoto:pivot=\"";
@@ -391,6 +530,21 @@ pub fn apply_with(doc: &mut Document, onion: bool) {
             prop.write(layer, v);
         }
     }
+}
+
+/// fork: the layers whose effect values the tracks set at the current frame differ from what the
+/// layer holds (they need [`apply`] and a re-render of their Effects).
+pub fn fx_layers_due(doc: &Document) -> Vec<LayerId> {
+    let Some(t) = &doc.timeline else { return Vec::new() };
+    let frame = t.current as f64;
+    let mut out: Vec<LayerId> = Vec::new();
+    for tr in t.hr_tracks.iter().filter(|tr| matches!(tr.prop, HrProp::Fx { .. })) {
+        let (Some(v), Some(l)) = (tr.eval(frame), doc.layer(tr.layer)) else { continue };
+        if (tr.prop.read(l) - v).abs() > tr.prop.epsilon() * 0.01 && !out.contains(&tr.layer) {
+            out.push(tr.layer);
+        }
+    }
+    out
 }
 
 // ---------------------------------------------------------------------------------------------

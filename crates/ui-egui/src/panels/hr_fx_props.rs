@@ -354,6 +354,12 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     } else {
         egui::ScrollArea::vertical().id_salt("hr-fx-props-filter").auto_shrink([false, true]).show(ui, |ui| {
             if crate::blur_pins::owns(&state.fields) {
+                // fork: Lens Flare's values can be keyframed (UPSTREAM.md › Lens Flare).
+                if crate::dialogs::hr_flare_pins::owns(&state.fields)
+                    && let Some(stage) = filter.params.get(photocraft_engine::fx_layer_cmds::STAGE_ID).and_then(Value::as_u64)
+                {
+                    crate::panels::hr_anim::set_fx_tags(app, &ctx, LayerId(layer_id), stage, &crate::dialogs::hr_flare_pins::slots(&state.fields));
+                }
                 crate::blur_pins::body(ui, &mut state.fields);
             } else {
                 crate::filter_dialog::body(ui, &mut state.fields);

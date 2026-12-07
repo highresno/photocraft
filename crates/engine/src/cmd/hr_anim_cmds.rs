@@ -35,15 +35,27 @@ const MAX_TRACKS: usize = 10_000;
 
 /// Write the animated values of the current frame into the layers.
 pub(crate) fn apply(doc: &mut Document) {
+    let fx = hr_anim::fx_layers_due(doc);
     // The onion skin shows only while editing in Animation mode.
     hr_anim::apply_with(doc, ONION.load(Ordering::Relaxed) && ANIMATION_MODE.load(Ordering::Relaxed));
     apply_poses(doc);
+    refresh_fx(doc, &fx);
 }
 
 /// [`apply`] without the onion skin, for rendering (export).
 pub(crate) fn apply_plain(doc: &mut Document) {
+    let fx = hr_anim::fx_layers_due(doc);
     hr_anim::apply_with(doc, false);
     apply_poses(doc);
+    refresh_fx(doc, &fx);
+}
+
+/// fork: re-render the Effects of layers whose animated effect values just changed
+/// (UPSTREAM.md › Lens Flare). A stack that can't render keeps its pixels.
+fn refresh_fx(doc: &mut Document, ids: &[LayerId]) {
+    for &id in ids {
+        let _ = crate::fx_layer_cmds::refresh_live_layer(doc, id);
+    }
 }
 
 /// Put every layer with animated position, scale or rotation where the frame says, re-rendered
@@ -227,6 +239,15 @@ pub(crate) fn after_edit(before: &Document, doc: &mut Document) {
                     sets.push((l.id, prop, v));
                 }
             }
+            // fork: effect values (Lens Flare) key the same way (UPSTREAM.md › Lens Flare).
+            for (stage, slot) in hr_anim::fx_slots(l) {
+                let prop = HrProp::Fx { stage, slot };
+                let animated = t.hr_tracks.iter().any(|tr| tr.layer == l.id && tr.prop == prop && !tr.keys.is_empty());
+                let (Some(was), Some(v)) = (hr_anim::fx_value(b, stage, slot), hr_anim::fx_value(l, stage, slot)) else { continue };
+                if !animated && (was - v).abs() > prop.epsilon() {
+                    sets.push((l.id, prop, v));
+                }
+            }
         }
     }
     if sets.is_empty() {
@@ -263,7 +284,7 @@ fn has_timeline(s: &Session) -> std::result::Result<(), String> {
 
 fn prop_param(cmd: &str, p: &Value) -> Result<HrProp> {
     let id = p.get("prop").and_then(Value::as_str).unwrap_or("opacity");
-    HrProp::from_id(id).ok_or_else(|| bad(cmd, format!("unknown `prop` {id:?}; one of: {}", HrProp::ALL.map(|p| p.id()).join(", "))))
+    HrProp::from_id(id).ok_or_else(|| bad(cmd, format!("unknown `prop` {id:?}; one of: {}", HrProp::ALL.map(|p| p.id()).join(", ") + ", fx:<effect id>:<slot>")))
 }
 
 fn frame_param(cmd: &str, p: &Value, doc: &Document) -> Result<u32> {

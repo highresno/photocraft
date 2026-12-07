@@ -43,6 +43,7 @@ pub fn is_live(id: &str) -> bool {
 const PLACE_AFTER: &[(&str, &str)] = &[
     ("file.newFromClipboard", "file.new"),
     ("filter.render.relight", "filter.render.lightingEffects"),
+    ("filter.render.hrLensFlare", "filter.render.fibers"), // fork: UPSTREAM.md › Lens Flare
     ("view.resetView", "view.flipHorizontal"),
     ("filter.other.colorToAlpha", "filter.other.offset"),
 ];

@@ -389,6 +389,24 @@ pub(crate) fn set_row_tag(ctx: &egui::Context, tag: Option<FieldTag>) {
     });
 }
 
+fn fx_tags_id() -> egui::Id {
+    egui::Id::unique("hr-anim-fx-tags")
+}
+
+/// fork: tags for an effect's values (UPSTREAM.md › Lens Flare), for an editor that only knows
+/// its fields: [`fx_tag`] hands them out by slot this frame.
+pub(crate) fn set_fx_tags(app: &PhotocraftApp, ctx: &egui::Context, layer: LayerId, stage: u64, slots: &[u16]) {
+    let n = ctx.cumulative_pass_nr();
+    let tags: Vec<(u16, FieldTag)> = slots.iter().filter_map(|&slot| field_tag(app, layer, HrProp::Fx { stage, slot }).map(|t| (slot, t))).collect();
+    ctx.data_mut(|d| d.insert_temp(fx_tags_id(), (n, tags)));
+}
+
+/// fork: the tag [`set_fx_tags`] gave `slot` this frame.
+pub(crate) fn fx_tag(ctx: &egui::Context, slot: u16) -> Option<FieldTag> {
+    let n = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(u64, Vec<(u16, FieldTag)>)>(fx_tags_id())).filter(|(at, _)| *at == n).and_then(|(_, v)| v.into_iter().find(|(s, _)| *s == slot).map(|(_, t)| t))
+}
+
 /// The tag kept by [`set_row_tag`] goes to the next value field.
 pub(crate) fn use_row_tag(ui: &Ui) {
     let n = ui.ctx().cumulative_pass_nr();
@@ -1564,7 +1582,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
             Some(j) => {
                 let Some(tr) = row.tracks.get(*j) else { continue };
                 let x0 = lc.left() + indent + 22.0;
-                names.text(pos2(x0, lc.center().y), Align2::LEFT_CENTER, crate::i18n::t(tr.prop.label()), theme::medium(12.0), dim(t.text_dim));
+                names.text(pos2(x0, lc.center().y), Align2::LEFT_CENTER, crate::i18n::t(&tr.prop.label()), theme::medium(12.0), dim(t.text_dim));
                 // Value, coloured by its state, then ‹ ◆ ›.
                 let vcol = match tr.state {
                     HrFieldState::OnKey => KEY,

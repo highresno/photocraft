@@ -48,6 +48,7 @@ mod image;
 pub mod inpaint;
 pub mod lens;
 mod lens_flare;
+pub mod hr_flare; // fork: multi-flare Lens Flare (UPSTREAM.md › Lens Flare)
 mod lens_flare_data;
 pub mod liquify;
 pub mod magnetic;
@@ -449,6 +450,13 @@ pub enum FilterParams {
         center_y: f32,
         lens: LensType,
     },
+    /// fork: any number of flares, each with its own settings; the optical centre (fractions of
+    /// the bounds) lines up their ghosts (UPSTREAM.md › Lens Flare).
+    HrLensFlare {
+        flares: Vec<hr_flare::HrFlare>,
+        optical_x: f32,
+        optical_y: f32,
+    },
     /// Gloss/metallic/exposure/ambience −100…100; bump height 0–100.
     LightingEffects {
         lights: Vec<Light>,
@@ -699,7 +707,7 @@ impl FilterParams {
     /// the reference bounds even where the layer is transparent, as Photoshop's does on an
     /// empty layer, while still reading no neighbourhood.
     pub fn renders_from_nothing(&self) -> bool {
-        matches!(self, FilterParams::Fibers { .. } | FilterParams::Clouds { difference: false, .. })
+        matches!(self, FilterParams::Fibers { .. } | FilterParams::Clouds { difference: false, .. } | FilterParams::HrLensFlare { .. })
     }
 
     /// Whether the filter places and sizes its pattern by the canvas even with a selection
@@ -773,6 +781,7 @@ impl FilterParams {
             FilterParams::Clouds { difference: true, .. } => "Difference Clouds",
             FilterParams::Fibers { .. } => "Fibers",
             FilterParams::LensFlare { .. } => "Lens Flare",
+            FilterParams::HrLensFlare { .. } => "Lens Flare",
             FilterParams::LightingEffects { .. } => "Lighting Effects",
             FilterParams::Relight { .. } => "Relight",
             FilterParams::ReduceNoise { .. } => "Reduce Noise",
@@ -825,7 +834,7 @@ fn halo_ext(p: &FilterParams) -> Halo {
         FilterParams::Wind { method, .. } => r(stylize2::wind_reach(*method)),
         FilterParams::Displace { .. } | FilterParams::Shear { .. } | FilterParams::ZigZag { .. } | FilterParams::SpinBlur { .. } => Halo::Bounds,
         // Generators and per-pixel renders only need the bounds geometry (always in the context).
-        FilterParams::Fibers { .. } | FilterParams::LensFlare { .. } | FilterParams::Clouds { .. } => Halo::Radius(0),
+        FilterParams::Fibers { .. } | FilterParams::LensFlare { .. } | FilterParams::HrLensFlare { .. } | FilterParams::Clouds { .. } => Halo::Radius(0),
         FilterParams::LightingEffects { .. } => r(1.0),
         FilterParams::Relight { intensity, .. } if *intensity == 0.0 => Halo::Radius(0),
         FilterParams::Relight { .. } => Halo::Radius(relight::halo_radius_max()),
@@ -963,6 +972,7 @@ pub fn kernel(params: &FilterParams, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f
             render::fibers(src, out, ctx, *variance, *strength, *seed, (*foreground, *background))
         }
         FilterParams::LensFlare { brightness, center_x, center_y, lens } => lens_flare::lens_flare(src, out, ctx, *brightness, (*center_x, *center_y), *lens),
+        FilterParams::HrLensFlare { flares, optical_x, optical_y } => hr_flare::render(src, out, ctx, flares, (*optical_x, *optical_y)),
         FilterParams::LightingEffects { lights, gloss, metallic, exposure, ambience, texture, height, white_is_high } => render::lighting(
             src,
             out,

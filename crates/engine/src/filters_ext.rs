@@ -182,6 +182,7 @@ const PARAMS: &[(&str, Build)] = &[
         background: colour(p, "background", WHITE),
     }),
     ("filter.render.lensFlare", lens_flare),
+    ("filter.render.hrLensFlare", hr_lens_flare), // fork: UPSTREAM.md › Lens Flare
     ("filter.render.relight", |p| FilterParams::Relight {
         angle: f(p, "angle", 45.0).clamp(-180.0, 180.0),
         elevation: f(p, "elevation", 40.0).clamp(0.0, 90.0),
@@ -315,6 +316,21 @@ fn lens_flare(p: &Value) -> FilterParams {
         center_y: f(p, "centerY", 0.5),
         lens: choice(p, "lens", "zoom", LENS_TYPES, LensType::Zoom),
     }
+}
+
+/// fork: Lens Flare with any number of flares (UPSTREAM.md › Lens Flare). Without `flares`, one
+/// Zoom flare up and left of the centre.
+fn hr_lens_flare(p: &Value) -> FilterParams {
+    use photocraft_algo::hr_flare::{HrFlare, HrFlareLens, MAX_FLARES};
+    let flares = match p.get("flares").and_then(Value::as_array) {
+        Some(a) => a.iter().take(MAX_FLARES).filter_map(|e| serde_json::from_value::<HrFlare>(e.clone()).ok()).map(|f| f.clean()).collect(),
+        None => vec![HrFlare::preset(HrFlareLens::Zoom, 0.3, 0.3)],
+    };
+    let o = |k: &str| {
+        let v = f(p, k, 0.5);
+        if v.is_finite() { v.clamp(-4.0, 5.0) } else { 0.5 }
+    };
+    FilterParams::HrLensFlare { flares, optical_x: o("opticalX"), optical_y: o("opticalY") }
 }
 
 /// The one light Lighting Effects uses when the params list no `lights`.
@@ -783,6 +799,13 @@ pub fn specs() -> Vec<CommandSpec> {
             "Lens Flare…",
             ["Filter", "Render"],
             r##"{"brightness":10..300=100,"centerX":0..1=0.5,"centerY":0..1=0.5,"lens":"zoom|prime35|prime105|moviePrime"} (normalized centre: 0..1 is the canvas; agents and actions may pass values outside it, which place the flare off the canvas unclamped)"##
+        ),
+        // fork: UPSTREAM.md › Lens Flare
+        cmd!(
+            "filter.render.hrLensFlare",
+            "Lens Flare…",
+            ["Filter", "Render"],
+            r##"{"flares":json,"opticalX":0..1=0.5,"opticalY":0..1=0.5} (flares: [{"x","y" (fractions of the canvas), "size":10..400=100, "intensity":0..300=100, "angle":deg, "lens":"zoom|prime35|prime105|anamorphic", "tint":[r,g,b] 0..1, "glow","rays" (count 0..48),"ghosts","streak","halo","chroma","softness" 0..100}]; the optical centre lines up the ghosts)"##
         ),
         cmd!(
             "filter.render.lightingEffects",

@@ -773,6 +773,7 @@ const LIVE_FILTERS: &[(&str, &str)] = &[
     ("filter.distort.ripple", "Ripple…"),
     ("filter.distort.twirl", "Twirl…"),
     ("filter.stylize.emboss", "Emboss…"),
+    ("filter.render.hrLensFlare", "Lens Flare…"), // fork: UPSTREAM.md › Lens Flare
 ];
 
 /// fork: the Add Effect menu's order: the effects people add most first.

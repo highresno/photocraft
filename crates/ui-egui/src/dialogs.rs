@@ -1375,6 +1375,7 @@ pub mod adjust_preview;
 mod arbitrary_ruler_prefill_tests;
 pub(crate) mod bitmap_dialog;
 pub mod blur_pins;
+pub(crate) mod hr_flare_pins; // fork: UPSTREAM.md › Lens Flare
 pub mod brush_preset_dialog;
 pub mod caf_ui;
 pub(super) mod camera_raw_detail_ui;

@@ -63,6 +63,31 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Lens Flare (since 2026-12-07)
+- What: Filter › Render › Lens Flare… (and the Add Effect menu) is a new live effect with any
+  number of flares, edited on the image like Field Blur: click adds a flare, drag moves it (Alt
+  copies), the dashed circle sizes it, the small ring sets intensity (one turn = 300 %), the square
+  turns rays/streak/ghost shapes (Shift snaps 15°), the diamond is the optical centre the ghosts
+  line up through. Per flare: lens preset (Zoom, 35mm Prime, 105mm Prime, Anamorphic with a blue
+  streak), tint, size, intensity, angle, glow, rays, ghosts, streak, halo, chromatic aberration,
+  softness. Works on empty layers (the light becomes the layer's pixels) and Adjustment Layers.
+  Every flare value and the optical centre can be keyframed in Animation mode (K over a value,
+  Auto Key, or a key on an existing track when the value changes). Upstream's Photoshop-matched
+  single flare stays as "Classic Lens Flare…".
+- Why: Magnus wants After Effects-style flares he can place, scale and animate, without
+  destructive filters.
+- Files: `crates/algo/src/hr_flare.rs` (renderer, presets; `FilterParams::HrLensFlare`),
+  `crates/engine/src/filters_ext.rs` (`filter.render.hrLensFlare`), `crates/ui-egui/src/dialogs/hr_flare_pins.rs`
+  (canvas handles + settings, reached through `// fork:` early returns in `dialogs/blur_pins.rs`),
+  `crates/doc/src/hr_anim.rs` (`HrProp::Fx { stage, slot }`, `fx_value`, `fx_slots`,
+  `fx_layers_due`; `HrProp::id()`/`label()` now return `String`), `crates/engine/src/cmd/hr_anim_cmds.rs`
+  (`refresh_fx`, auto-key of effect values), `panels/hr_anim.rs` (`set_fx_tags`, `fx_tag`),
+  `panels/hr_fx_props.rs`, `dialogs/layer_style.rs` (`LIVE_FILTERS`), `menus/items.rs`
+  (`PLACE_AFTER`), `menu_catalog.rs` (classic row renamed).
+- On sync: if upstream changes `blur_pins.rs`, keep the early returns to `hr_flare_pins`. If it
+  renames or changes `filter.render.lensFlare`, only the "Classic" catalogue label is ours. New
+  `FilterParams` matches in `crates/algo/src/lib.rs` need the `HrLensFlare` arm.
+
 ### Edit Artboards toggle (since 2026-12-07)
 - What: artboards are locked on the canvas. No tool moves or resizes them and a click never picks
   one (the Move tool's empty-spot click no longer grabs the board; the Artboard tool shows no
