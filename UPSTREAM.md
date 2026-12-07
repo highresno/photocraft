@@ -384,6 +384,20 @@ the same commit. Format:
   - #18750 (Sandip Patel): The Layer menu has a separator between Combine Shapes and Align. Upstream title: "Fix #18448: add separator between Combine Shapes and Align in Layer menu".
 <!-- community-fixes-end -->
 
+### Layers header grid (since 2026-12-07)
+- What: the Layers panel's two header lines (Finder: search, type menu, count, fold button; blend
+  line: blend mode, Opacity, Fill, All Artboards) share one column grid: same left and right
+  edges, 6 pt gaps, the search field ends where the blend menu ends, the type menu starts where
+  Opacity starts, the count is right-aligned where Fill ends, and the fold and All Artboards
+  buttons are the same 24 pt bordered square in one right-hand column (empty without artboards).
+- Why: Magnus was bothered that the two right buttons weren't under each other and the search
+  field didn't line up with the blend menu.
+- Files: `panels/layers.rs` (`HR_GRID_*`, `hr_header_cols`, `hr_grid_row`, `fork_one_row`),
+  `panels/hr_layers_finder.rs` (`bar`), `panels/hr_artboards.rs` (`all_button` drawn like the fold
+  button).
+- On sync: fork-only code; if upstream changes the Studio Layers header, keep both lines on
+  `hr_header_cols`.
+
 ### Finder Layers panel (since 2026-12-05)
 - What: the Layers panel opens with a Finder: a "Find a layer" search field (Esc or the x clears
   it), a type menu "All ⌄" (items All / PIX / VEC / TXT / ADJ / SMO / FIL in their kinds' colours),
@@ -398,7 +412,7 @@ the same commit. Format:
   use one Finder layout at every thumbnail size (Small 34 pt, Medium 44, Large 58, None without
   thumbnails; Small is switched on once): no dividers, eye, a slot for the group triangle or the
   clip arrow, faint nesting lines, a square thumbnail with a checkerboard (empty layers too), the
-  name, at the right, in fixed columns in one order from the right edge (2026-12-06): the lock, the kind as three monospaced letters in its kind's colour, the Effects rings (column kept empty without effects), then a blend-mode icon instead of the mode's name (moon darken, sun lighten, contrast, circle-minus compare, palette colour, sparkles dissolve; name on hover) (`panels/layer_row_ui.rs` `indicators` Finder branch, `Indicator::Kind`/`BlendIcon`). Kind colours: (PIX blue, VEC orange, TXT
+  name, at the right, in fixed columns in one order from the right edge (2026-12-06): the lock, the kind as three monospaced letters in its kind's colour, the Effects rings (only with effects; without them the blend-mode icon takes their place, 2026-12-07), then a blend-mode icon instead of the mode's name (moon darken, sun lighten, contrast, circle-minus compare, palette colour, sparkles dissolve; name on hover) (`panels/layer_row_ui.rs` `indicators` Finder branch, `Indicator::Kind`/`BlendIcon`). Kind colours: (PIX blue, VEC orange, TXT
   green, ADJ yellow (adjustments and effect layers), SMO violet, FIL teal, GRP/FRM/ART grey; a shape inside a Vector layer shows a small orange dot instead of VEC), the lock; the selected row is tinted, without an outline. No colour bar; a colour
   label tints the eye cell, and a labelled group tints its contents' eye cells too. Clipped layers stay in line: only the arrow
   shows the clip. A layer with effects (live effects or Smart Filters) has its triangle in the

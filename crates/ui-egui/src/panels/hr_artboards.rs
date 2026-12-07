@@ -196,9 +196,22 @@ pub(crate) fn all_button_width(app: &PhotocraftApp) -> f32 {
 }
 
 /// The All button beside Opacity and Fill: every artboard's layers instead of the active one's.
-pub(crate) fn all_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+pub(crate) fn all_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, side: f32) {
+    // fork: drawn like the Finder's fold button above it, same size and box (UPSTREAM.md › Layers header grid).
+    let t = crate::theme::Tokens::get(ui.ctx());
     let on = app.ui.layers_panel_options.hr_all_artboards;
-    if icons::button(ui, "grid-2x2", 24.0, on, tl!("All Artboards: show the layers of every artboard")).clicked() {
+    let tip = tl!("All Artboards: show the layers of every artboard");
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::click());
+    if on {
+        ui.painter().rect_filled(rect, t.radius_sm, t.accent_soft);
+        ui.painter().rect_stroke(rect, t.radius_sm, egui::Stroke::new(1.0, t.accent_border), egui::StrokeKind::Inside);
+    } else {
+        super::hr_layers_finder::field_box(ui, &t, rect, resp.hovered());
+    }
+    let tint = if on { t.accent_text } else if resp.hovered() { t.text } else { t.text_dim };
+    icons::paint(ui, rect, "grid-2x2", (side * 0.52).round(), tint);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), on, tip));
+    if resp.on_hover_text(tip).clicked() {
         app.ui.layers_panel_options.hr_all_artboards = !on;
     }
 }

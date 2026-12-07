@@ -235,7 +235,7 @@ fn kind_text(kind: &str, t: &Tokens) -> Color32 {
 }
 
 /// The box every control on the Finder line is drawn in, like the search field's.
-fn field_box(ui: &egui::Ui, t: &Tokens, rect: Rect, hovered: bool) {
+pub(crate) fn field_box(ui: &egui::Ui, t: &Tokens, rect: Rect, hovered: bool) {
     let fill = if hovered { t.hover } else { t.field };
     crate::widgets::surface(ui, rect, fill, false);
     if !t.bevel {
@@ -370,16 +370,20 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        ui.add_space(6.0);
-        let gap = 6.0;
+        // fork: the header grid shared with the blend line below (UPSTREAM.md › Layers header grid):
+        // the search field ends where the blend menu ends, the type menu starts where Opacity
+        // starts, the count ends where Fill ends, and the fold button sits over All Artboards.
+        let gap = super::layers::HR_GRID_GAP;
+        let btn = super::layers::HR_GRID_BTN;
         let kind_w = kind_button_width(ui, &app.ui.layers_panel_options.hr_find_kind);
         let count_g = ui.painter().layout_no_wrap(text.clone(), egui::FontId::proportional(12.0), t.text_faint);
-        // Search, gap, type menu, gap, divider, gap, count, gap, the fold button, right margin.
-        let fixed = gap + kind_w + 2.0 * gap + 1.0 + 2.0 * gap + h + 6.0;
         let avail = ui.available_width();
-        // On a narrow panel the count gives way first; the search keeps at least 90 points.
-        let show_count = avail - fixed - count_g.size().x - gap >= 90.0;
-        let search_w = (avail - fixed - if show_count { count_g.size().x + gap } else { 0.0 }).max(60.0);
+        let search_w = super::layers::hr_header_cols(ui, avail).lead;
+        // What is left between the type menu and the fold button; the count (with its divider)
+        // is right-aligned in it and gives way when it doesn't fit.
+        let rest = (avail - search_w - gap - kind_w - gap - btn).max(0.0);
+        let count_w = 1.0 + 2.0 * gap + count_g.size().x;
+        let show_count = rest >= count_w + gap;
 
         let id = ui.scope_id().with("hr-layers-find");
         let has = !app.ui.layers_panel_options.hr_find_text.is_empty();
@@ -404,20 +408,23 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
         }
         ui.add_space(gap);
         kind_menu(app, ui, &t, kind_w, h);
-        ui.add_space(2.0 * gap);
-        let (div, _) = ui.allocate_exact_size(vec2(1.0, h), Sense::hover());
-        ui.painter().line_segment([pos2(div.center().x, div.top() + 3.0), pos2(div.center().x, div.bottom() - 3.0)], Stroke::new(1.0, t.field_border));
-        ui.add_space(2.0 * gap);
+        ui.add_space(gap);
         if show_count {
+            ui.add_space(rest - count_w);
+            let (div, _) = ui.allocate_exact_size(vec2(1.0, h), Sense::hover());
+            ui.painter().line_segment([pos2(div.center().x, div.top() + 3.0), pos2(div.center().x, div.bottom() - 3.0)], Stroke::new(1.0, t.field_border));
+            ui.add_space(2.0 * gap);
             let (r, _) = ui.allocate_exact_size(vec2(count_g.size().x, h), Sense::hover());
             ui.painter().galley(pos2(r.left(), r.center().y - count_g.size().y / 2.0), count_g, t.text_faint);
-            ui.add_space(gap);
+        } else {
+            ui.add_space(rest);
         }
+        ui.add_space(gap);
         let group = first_group(&doc.layers);
         let any_fx = any_effects(&doc.layers, 0);
         let fx_closed = app.session.active().map(|st| st.fx_collapsed.clone()).unwrap_or_default();
         let open_now = any_open(&doc.layers, &fx_closed, 0);
-        if fold_button(ui, &t, open_now, h) {
+        if fold_button(ui, &t, open_now, btn) {
             let open = !open_now;
             // Groups and effects lists alike.
             if let Some(g) = group
