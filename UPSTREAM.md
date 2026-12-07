@@ -130,7 +130,8 @@ the same commit. Format:
   edge brings it down over the canvas (stays while a menu is open). In Full Screen Mode Tab still
   shows the chrome as upstream. Upstream's Tab (Show/Hide All Panels) has no key now.
   Preferences › Interface › Focus Mode Window Background Opacity (40–100 %, default 100) fades
-  only the windows' background (`interface.focusWindowOpacity`).
+  only the windows' background, and the contextual task bar's while in Focus mode
+  (`interface.focusWindowOpacity`; `// fork:` line in `widgets/task_bar.rs`).
   Also: the edge toolbar is visible again by default (pref key renamed to
   `tools.showEdgeToolbar` so the earlier hidden default is dropped).
 - Why: Magnus wants one key between "everything" and "just the image plus a few floating

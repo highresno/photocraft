@@ -65,7 +65,24 @@ pub fn progress(app: &PhotocraftApp, ctx: &egui::Context) -> f32 {
     let marked: Vec<String> = windows(app).iter().map(|w| menu_id(&w.id)).collect();
     ctx.data_mut(|d| d.insert_temp(anim_id().with("menu-marks"), marked));
     let t = ctx.animate_bool_with_time_and_easing(anim_id(), app.ui.panels.hr_focus, SLIDE, egui::emath::easing::cubic_in_out);
+    let opacity = if app.ui.panels.hr_focus { Some(window_opacity(app)) } else { None };
+    ctx.data_mut(|d| d.insert_temp(anim_id().with("opacity"), opacity));
     if t.is_finite() { t.clamp(0.0, 1.0) } else { 0.0 }
+}
+
+/// Preferences › Interface › Focus Mode Window Background Opacity, as 0.4–1.
+fn window_opacity(app: &PhotocraftApp) -> f32 {
+    let opacity = app.session.prefs().interface.focus_window_opacity;
+    if opacity.is_finite() { (opacity / 100.0).clamp(0.4, 1.0) } else { 1.0 }
+}
+
+/// A floating bar's background in Focus mode: `fill` made solid, then faded by the Focus window
+/// opacity; outside Focus mode `fill` as it is. For the contextual task bar, which has no app.
+pub fn bar_fill(ctx: &egui::Context, fill: Color32) -> Color32 {
+    match ctx.data(|d| d.get_temp::<Option<f32>>(anim_id().with("opacity"))).flatten() {
+        Some(opacity) => Color32::from_rgb(fill.r(), fill.g(), fill.b()).gamma_multiply(opacity),
+        None => fill,
+    }
 }
 
 fn menu_id(id: &str) -> String {
@@ -240,8 +257,7 @@ fn floating_windows(app: &mut PhotocraftApp, ctx: &egui::Context, tk: &Tokens, c
     let canvas = app.last_canvas_rect;
     let ws = app.ui.workspace.clone();
     // Preferences › Interface: only the background fades; the content stays opaque.
-    let opacity = app.session.prefs().interface.focus_window_opacity;
-    let opacity = if opacity.is_finite() { (opacity / 100.0).clamp(0.4, 1.0) } else { 1.0 };
+    let opacity = window_opacity(app);
     let frame = egui::Frame::window(&ctx.global_style())
         .fill(Color32::from_rgb(tk.card.r(), tk.card.g(), tk.card.b()).gamma_multiply(opacity))
         .shadow(egui::Shadow::NONE)
