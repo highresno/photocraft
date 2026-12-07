@@ -264,7 +264,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let k = 0.9 + 0.1 * ease;
     let pointer = ctx.input(|i| i.pointer.latest_pos());
     let modes = mode_rects(w.center, k);
-    let on_modes = pointer.is_some_and(|p| modes.0.union(modes.1).expand(2.0).contains(p));
+    let on_modes = pointer.is_some_and(|p| modes[0].union(modes[2]).expand(2.0).contains(p));
     let mut here = pointer.map_or(Hit::None, |p| hit(&w, &slots, p, k));
     if let Hit::Slot(i) = here {
         w.sub_for = slots.get(i).filter(|s| s.tools.len() > 1).map(|_| i);
@@ -318,8 +318,11 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             let a = (pp - c).y.atan2((pp - c).x).to_degrees();
             if on_modes {
                 // Pixel | Vector above the wheel: the same switch as the title bar's.
-                let vector = modes.1.contains(pp) || (!modes.0.contains(pp) && pp.x > w.center.x);
-                crate::panels::hr_vector_toolbar::set_mode(app, vector);
+                // fork: the nearest of Pixel | Vector | Animation.
+                let pick = modes.iter().enumerate().min_by(|a, b| (a.1.center().x - pp.x).abs().total_cmp(&(b.1.center().x - pp.x).abs())).map_or(0, |(i, _)| i);
+                if let Some(m) = crate::panels::hr_anim::Mode::ALL.get(pick) {
+                    crate::panels::hr_anim::set_mode(app, *m);
+                }
                 w.sub_for = None;
                 ctx.request_repaint();
             } else if chips.2.contains(pp) {
@@ -388,17 +391,27 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
 }
 
 /// The Pixel and Vector halves of the switch centred above the wheel (as the name is below it).
-fn mode_rects(c: Pos2, k: f32) -> (Rect, Rect) {
-    let size = vec2(64.0, 24.0);
+fn mode_rects(c: Pos2, k: f32) -> [Rect; 3] {
+    // fork: Pixel | Vector | Animation (UPSTREAM.md › Animation mode).
+    let widths = [58.0, 64.0, 88.0];
+    let h = 24.0;
+    let total: f32 = widths.iter().sum();
     let mid = c - vec2(0.0, (R4 + 22.0) * k);
-    (Rect::from_min_size(mid - vec2(size.x, size.y / 2.0), size), Rect::from_min_size(mid - vec2(0.0, size.y / 2.0), size))
+    let mut x = mid.x - total / 2.0;
+    widths.map(|w| {
+        let r = Rect::from_min_size(pos2(x, mid.y - h / 2.0), vec2(w, h));
+        x += w;
+        r
+    })
 }
 
-fn paint_modes(app: &PhotocraftApp, p: &egui::Painter, t: &Tokens, (pixel, vector): (Rect, Rect), pointer: Option<Pos2>, ease: f32) {
-    let all = pixel.union(vector).expand(3.0);
+fn paint_modes(app: &PhotocraftApp, p: &egui::Painter, t: &Tokens, rects: [Rect; 3], pointer: Option<Pos2>, ease: f32) {
+    let all = rects[0].union(rects[2]).expand(3.0);
     p.rect(all, all.height() / 2.0, alpha(t.chrome, 0.94 * ease), Stroke::new(1.0, alpha(t.card_border, ease)), egui::StrokeKind::Inside);
-    let on_vector = app.ui.tool_options.hr_vector_toolbar;
-    for (r, label, on) in [(pixel, "Pixel", !on_vector), (vector, "Vector", on_vector)] {
+    let now = crate::panels::hr_anim::mode(app);
+    for (r, m) in rects.into_iter().zip(crate::panels::hr_anim::Mode::ALL) {
+        let on = m == now;
+        let label = m.label();
         let hot = pointer.is_some_and(|q| r.contains(q));
         if on {
             p.rect_filled(r, r.height() / 2.0, alpha(t.accent, ease));

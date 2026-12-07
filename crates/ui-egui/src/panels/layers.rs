@@ -704,6 +704,7 @@ fn fork_header(
 ) {
     // fork: the All Artboards button at the row's end (UPSTREAM.md › Artboards panel).
     let all_w = super::hr_artboards::all_button_width(app);
+    crate::panels::hr_anim::set_row_tag(ui.ctx(), crate::panels::hr_anim::field_tag(app, l.id, photocraft_doc::hr_anim::HrProp::Opacity)); // fork: Animation mode
     let hovered = hr_with_all_button(app, ui, all_w, |ui| {
         fork_one_row(ui, !bg, (l.blend, all_groups), (l.opacity * 100.0, l.fill_opacity * 100.0), Some(targets), actions)
     });
@@ -772,6 +773,7 @@ fn fork_one_row(
             ui.add_space(8.0);
             let mut o = opacity;
             let so = if show_labels { scrub_pct_label(ui, opacity_label, &mut o, ow + 2.0) } else { widgets::PopupFieldResponse::default() };
+            crate::panels::hr_anim::use_row_tag(ui); // fork: Animation mode
             let fo = widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
             let mut f = fill;
             let sf = if show_labels { scrub_pct_label(ui, fill_label, &mut f, fw + 2.0) } else { widgets::PopupFieldResponse::default() };

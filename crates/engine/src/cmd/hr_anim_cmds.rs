@@ -1,0 +1,495 @@
+//! fork: Animation mode keyframes (UPSTREAM.md › Animation mode). Tracks live on the document
+//! timeline (`photocraft_doc::hr_anim`); every playhead move writes the animated values into the
+//! layers (`timeline_cmds::with_timeline` calls [`apply`]), so the document always shows the
+//! current frame. After any edit, [`after_edit`] keys what changed: a value that is already
+//! animated gets a key at the playhead (unless "key on change" is off, then it shows as changed
+//! until keyed), and with Auto Key on in Animation mode any changed value gets its first key.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use photocraft_doc::hr_anim::{self, EASE_IN, EASE_OUT, HrKey, HrProp, HrTrack, LINEAR_IN, LINEAR_OUT};
+use photocraft_doc::{Document, LayerId, Timeline};
+use serde_json::{Value, json};
+
+use crate::cmd::layer_param;
+use crate::commands::CommandSpec;
+use crate::{EngineError, Result, Session};
+
+static ANIMATION_MODE: AtomicBool = AtomicBool::new(false);
+static AUTO_KEY: AtomicBool = AtomicBool::new(false);
+static KEY_ON_CHANGE: AtomicBool = AtomicBool::new(true);
+
+/// The app's Animation mode switches (headless sessions keep the defaults: no Auto Key, animated
+/// values key on change).
+pub fn set_flags(animation_mode: bool, auto_key: bool, key_on_change: bool) {
+    ANIMATION_MODE.store(animation_mode, Ordering::Relaxed);
+    AUTO_KEY.store(auto_key, Ordering::Relaxed);
+    KEY_ON_CHANGE.store(key_on_change, Ordering::Relaxed);
+}
+
+/// Most keys in one track, and most tracks in a document: far beyond use, bounding hostile input.
+const MAX_KEYS: usize = 100_000;
+const MAX_TRACKS: usize = 10_000;
+
+/// Write the animated values of the current frame into the layers.
+pub(crate) fn apply(doc: &mut Document) {
+    hr_anim::apply(doc);
+}
+
+/// Key the values an edit changed (see the module docs).
+pub(crate) fn after_edit(before: &Document, doc: &mut Document) {
+    let Some(t) = doc.timeline.as_ref() else { return };
+    let frame = u32::try_from(t.current).unwrap_or(u32::MAX);
+    let now = t.current as f64;
+    let auto = AUTO_KEY.load(Ordering::Relaxed) && ANIMATION_MODE.load(Ordering::Relaxed);
+    let key_changes = KEY_ON_CHANGE.load(Ordering::Relaxed) || auto;
+    let mut sets: Vec<(LayerId, HrProp, f64)> = Vec::new();
+    if key_changes {
+        for tr in t.hr_tracks.iter().filter(|tr| !tr.keys.is_empty()) {
+            let (Some(l), Some(ev)) = (doc.layer(tr.layer), tr.eval(now)) else { continue };
+            let v = tr.prop.read(l);
+            if (v - ev).abs() > tr.prop.epsilon() {
+                sets.push((tr.layer, tr.prop, v));
+            }
+        }
+    }
+    if auto {
+        for (_, _, l) in doc.walk() {
+            let Some(b) = before.layer(l.id) else { continue };
+            for prop in HrProp::ALL {
+                let animated = t.hr_tracks.iter().any(|tr| tr.layer == l.id && tr.prop == prop && !tr.keys.is_empty());
+                let v = prop.read(l);
+                if !animated && (prop.read(b) - v).abs() > prop.epsilon() {
+                    sets.push((l.id, prop, v));
+                }
+            }
+        }
+    }
+    if sets.is_empty() {
+        return;
+    }
+    if let Some(t) = doc.timeline.as_mut() {
+        for (id, prop, v) in sets {
+            set_key(t, id, prop, frame, v);
+        }
+    }
+}
+
+fn set_key(t: &mut Timeline, layer: LayerId, prop: HrProp, frame: u32, value: f64) {
+    if let Some(tr) = t.hr_tracks.iter_mut().find(|tr| tr.layer == layer && tr.prop == prop) {
+        if tr.keys.len() < MAX_KEYS || tr.key_at(frame).is_some() {
+            tr.set(frame, value);
+        }
+    } else if t.hr_tracks.len() < MAX_TRACKS {
+        t.hr_tracks.push(HrTrack { layer, prop, keys: vec![HrKey::new(frame, value)] });
+    }
+}
+
+fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
+    EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
+}
+
+fn has_timeline(s: &Session) -> std::result::Result<(), String> {
+    match s.active() {
+        Some(d) if d.doc.timeline.is_some() => Ok(()),
+        Some(_) => Err("no timeline (switch to Animation mode first)".into()),
+        None => Err("no document".into()),
+    }
+}
+
+fn prop_param(cmd: &str, p: &Value) -> Result<HrProp> {
+    let id = p.get("prop").and_then(Value::as_str).unwrap_or("opacity");
+    HrProp::from_id(id).ok_or_else(|| bad(cmd, format!("unknown `prop` {id:?}; one of: {}", HrProp::ALL.map(|p| p.id()).join(", "))))
+}
+
+fn frame_param(cmd: &str, p: &Value, doc: &Document) -> Result<u32> {
+    match p.get("frame").filter(|v| !v.is_null()) {
+        None => doc.timeline.as_ref().map(|t| u32::try_from(t.current).unwrap_or(u32::MAX)).ok_or_else(|| bad(cmd, "no timeline")),
+        Some(v) => v.as_u64().and_then(|f| u32::try_from(f).ok()).ok_or_else(|| bad(cmd, format!("`frame` must be a whole number ≥ 0, got {v}"))),
+    }
+}
+
+/// The `keys` param: [{layer, prop, frame}], each naming an existing key.
+fn keys_param(cmd: &str, p: &Value, doc: &Document) -> Result<Vec<(LayerId, HrProp, u32)>> {
+    let list = p.get("keys").and_then(Value::as_array).ok_or_else(|| bad(cmd, "need `keys`: [{layer, prop, frame}]"))?;
+    if list.len() > MAX_KEYS {
+        return Err(bad(cmd, format!("at most {MAX_KEYS} keys")));
+    }
+    let tracks = doc.timeline.as_ref().map(|t| t.hr_tracks.as_slice()).unwrap_or(&[]);
+    list.iter()
+        .map(|k| {
+            let layer = k.get("layer").and_then(Value::as_u64).map(LayerId).ok_or_else(|| bad(cmd, format!("each key needs a numeric `layer`, got {k}")))?;
+            let prop = prop_param(cmd, k)?;
+            let frame = k
+                .get("frame")
+                .and_then(Value::as_u64)
+                .and_then(|f| u32::try_from(f).ok())
+                .ok_or_else(|| bad(cmd, format!("each key needs a `frame`, got {k}")))?;
+            let found = tracks.iter().any(|t| t.layer == layer && t.prop == prop && t.key_at(frame).is_some());
+            unlocked(cmd, doc, layer)?;
+            if found { Ok((layer, prop, frame)) } else { Err(bad(cmd, format!("no {} key on layer {} at frame {frame}", prop.id(), layer.0))) }
+        })
+        .collect()
+}
+
+/// Locked layers keep their animation as it is (it still plays): refuse to change their keys.
+fn unlocked(cmd: &str, doc: &Document, layer: LayerId) -> Result<()> {
+    let l = doc.layer(layer).ok_or_else(|| bad(cmd, format!("no layer {}", layer.0)))?;
+    if doc.effective_locks(layer).all {
+        crate::hr_lock_guard::note_refusal(&format!("Could not complete your request because the layer \"{}\" is locked.", l.name));
+        return Err(EngineError::Other(format!("the layer \"{}\" is locked", l.name)));
+    }
+    Ok(())
+}
+
+fn track_mut(t: &mut Timeline, layer: LayerId, prop: HrProp) -> Option<&mut HrTrack> {
+    t.hr_tracks.iter_mut().find(|tr| tr.layer == layer && tr.prop == prop)
+}
+
+/// Drop empty tracks, then write the frame's values so [`after_edit`] sees nothing changed.
+fn settle(doc: &mut Document) {
+    if let Some(t) = doc.timeline.as_mut() {
+        t.hr_tracks.retain(|tr| !tr.keys.is_empty());
+    }
+    apply(doc);
+}
+
+fn set_key_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "anim.setKey";
+    let layer = layer_param(s, p)?;
+    let prop = prop_param(CMD, p)?;
+    let value = match p.get("value").filter(|v| !v.is_null()) {
+        None => None,
+        Some(v) => Some(v.as_f64().filter(|f| f.is_finite()).ok_or_else(|| bad(CMD, format!("`value` must be a number, got {v}")))?),
+    };
+    s.edit("Add Keyframe", |doc, _| {
+        let frame = frame_param(CMD, p, doc)?;
+        unlocked(CMD, doc, layer)?;
+        let l = doc.layer_mut(layer).ok_or_else(|| bad(CMD, "no such layer"))?;
+        if let Some(v) = value {
+            prop.write(l, v);
+        }
+        let v = prop.read(l);
+        let t = doc.timeline.as_mut().ok_or_else(|| bad(CMD, "no timeline"))?;
+        set_key(t, layer, prop, frame, v);
+        settle(doc);
+        Ok(json!({"layer": layer.0, "prop": prop.id(), "frame": frame, "value": v}))
+    })
+}
+
+fn delete_key_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "anim.deleteKey";
+    let layer = layer_param(s, p)?;
+    let prop = prop_param(CMD, p)?;
+    s.edit("Delete Keyframe", |doc, _| {
+        let frame = frame_param(CMD, p, doc)?;
+        unlocked(CMD, doc, layer)?;
+        let t = doc.timeline.as_mut().ok_or_else(|| bad(CMD, "no timeline"))?;
+        let tr = track_mut(t, layer, prop).filter(|tr| tr.key_at(frame).is_some()).ok_or_else(|| bad(CMD, format!("no {} key at frame {frame}", prop.id())))?;
+        tr.keys.retain(|k| k.frame != frame);
+        settle(doc);
+        Ok(json!({"layer": layer.0, "prop": prop.id(), "frame": frame}))
+    })
+}
+
+fn clear_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "anim.clear";
+    let layer = layer_param(s, p)?;
+    let prop = prop_param(CMD, p)?;
+    s.edit("Clear Animation", |doc, _| {
+        unlocked(CMD, doc, layer)?;
+        let t = doc.timeline.as_mut().ok_or_else(|| bad(CMD, "no timeline"))?;
+        // The layer keeps the value it shows now.
+        t.hr_tracks.retain(|tr| !(tr.layer == layer && tr.prop == prop));
+        settle(doc);
+        Ok(json!({"layer": layer.0, "prop": prop.id()}))
+    })
+}
+
+fn delete_keys_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "anim.deleteKeys";
+    s.edit("Delete Keyframes", |doc, _| {
+        let keys = keys_param(CMD, p, doc)?;
+        let t = doc.timeline.as_mut().ok_or_else(|| bad(CMD, "no timeline"))?;
+        for (layer, prop, frame) in &keys {
+            if let Some(tr) = track_mut(t, *layer, *prop) {
+                tr.keys.retain(|k| k.frame != *frame);
+            }
+        }
+        settle(doc);
+        Ok(json!({"deleted": keys.len()}))
+    })
+}
+
+fn move_keys_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "anim.moveKeys";
+    let delta = p
+        .get("delta")
+        .and_then(Value::as_i64)
+        .filter(|d| d.unsigned_abs() <= u64::from(u32::MAX))
+        .ok_or_else(|| bad(CMD, "need a whole-number `delta` (frames)"))?;
+    s.edit("Move Keyframes", |doc, _| {
+        let keys = keys_param(CMD, p, doc)?;
+        let t = doc.timeline.as_mut().ok_or_else(|| bad(CMD, "no timeline"))?;
+        let mut moved = 0;
+        for tr in &mut t.hr_tracks {
+            let chosen: Vec<u32> = keys.iter().filter(|(l, pr, _)| *l == tr.layer && *pr == tr.prop).map(|k| k.2).collect();
+            if chosen.is_empty() {
+                continue;
+            }
+            let target = |f: u32| u32::try_from((i64::from(f) + delta).max(0)).unwrap_or(u32::MAX);
+            // A moved key lands on top of an unmoved one: the moved key wins, as in After Effects.
+            let landing: Vec<u32> = chosen.iter().map(|&f| target(f)).collect();
+            tr.keys.retain(|k| chosen.contains(&k.frame) || !landing.contains(&k.frame));
+            for k in tr.keys.iter_mut().filter(|k| chosen.contains(&k.frame)) {
+                k.frame = target(k.frame);
+                moved += 1;
+            }
+            tr.sort();
+        }
+        settle(doc);
+        Ok(json!({"moved": moved}))
+    })
+}
+
+fn easing_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "anim.setEasing";
+    let kind = p.get("type").and_then(Value::as_str).unwrap_or("custom").to_string();
+    let handle = |name: &str| -> Result<Option<[f32; 2]>> {
+        match p.get(name).filter(|v| !v.is_null()) {
+            None => Ok(None),
+            Some(v) => {
+                let a = v.as_array().filter(|a| a.len() == 2).ok_or_else(|| bad(CMD, format!("`{name}` must be [x, y]")))?;
+                let n = |i: usize| a.get(i).and_then(Value::as_f64).filter(|f| f.is_finite()).map(|f| f.clamp(-10.0, 10.0) as f32);
+                match (n(0), n(1)) {
+                    (Some(x), Some(y)) => Ok(Some([x.clamp(0.0, 1.0), y])),
+                    _ => Err(bad(CMD, format!("`{name}` must be two numbers"))),
+                }
+            }
+        }
+    };
+    let (out, inn) = (handle("out")?, handle("in")?);
+    if !["easyEase", "easeIn", "easeOut", "linear", "toggleLinear", "hold", "custom"].contains(&kind.as_str()) {
+        return Err(bad(CMD, format!("unknown `type` {kind:?}")));
+    }
+    if kind == "custom" && out.is_none() && inn.is_none() {
+        return Err(bad(CMD, "a custom easing needs `out` and/or `in`"));
+    }
+    s.edit("Keyframe Easing", |doc, _| {
+        let keys = keys_param(CMD, p, doc)?;
+        let t = doc.timeline.as_mut().ok_or_else(|| bad(CMD, "no timeline"))?;
+        // Toggle Linear: all linear → Easy Ease, otherwise all linear (Ctrl-click in After Effects).
+        let all_linear = keys
+            .iter()
+            .all(|(l, pr, f)| t.hr_tracks.iter().any(|tr| tr.layer == *l && tr.prop == *pr && tr.key_at(*f).is_some_and(|k| k.in_linear() && k.out_linear())));
+        let all_hold = keys.iter().all(|(l, pr, f)| t.hr_tracks.iter().any(|tr| tr.layer == *l && tr.prop == *pr && tr.key_at(*f).is_some_and(|k| k.hold)));
+        for (layer, prop, frame) in &keys {
+            let Some(k) = track_mut(t, *layer, *prop).and_then(|tr| tr.keys.iter_mut().find(|k| k.frame == *frame)) else { continue };
+            match kind.as_str() {
+                "easyEase" => (k.out, k.inn, k.hold) = (EASE_OUT, EASE_IN, false),
+                "easeIn" => k.inn = EASE_IN,
+                "easeOut" => (k.out, k.hold) = (EASE_OUT, false),
+                "linear" => (k.out, k.inn, k.hold) = (LINEAR_OUT, LINEAR_IN, false),
+                "toggleLinear" if all_linear => (k.out, k.inn, k.hold) = (EASE_OUT, EASE_IN, false),
+                "toggleLinear" => (k.out, k.inn, k.hold) = (LINEAR_OUT, LINEAR_IN, false),
+                "hold" => k.hold = !all_hold,
+                _ => {
+                    if let Some(o) = out {
+                        k.out = o;
+                        k.hold = false;
+                    }
+                    if let Some(i) = inn {
+                        k.inn = i;
+                    }
+                }
+            }
+        }
+        settle(doc);
+        Ok(json!({"keys": keys.len(), "type": kind}))
+    })
+}
+
+/// Change the frame rate keeping the timing in seconds: keys, the range, the length and the
+/// playhead move with it.
+fn set_fps_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "anim.setFps";
+    let fps = crate::timeline_cmds::fps_param(CMD, p)?.ok_or_else(|| bad(CMD, "need `fps`"))?;
+    s.edit("Frame Rate", |doc, _| {
+        let t = doc.timeline.as_mut().ok_or_else(|| bad(CMD, "no timeline"))?;
+        let k = f64::from(fps) / f64::from(t.fps.max(1e-3));
+        let scale = |f: usize| ((f as f64) * k).round().clamp(0.0, crate::timeline_cmds::MAX_DURATION as f64) as usize;
+        for tr in &mut t.hr_tracks {
+            for key in &mut tr.keys {
+                key.frame = u32::try_from(scale(key.frame as usize)).unwrap_or(u32::MAX);
+            }
+            tr.sort();
+        }
+        t.duration = scale(t.duration).max(1);
+        t.work_start = scale(t.work_start);
+        t.work_end = scale(t.work_end);
+        t.current = scale(t.current);
+        t.fps = fps;
+        t.clamp();
+        settle(doc);
+        Ok(json!({"fps": fps}))
+    })
+}
+
+fn info_cmd(s: &mut Session, _: &Value) -> Result<Value> {
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let Some(t) = &d.doc.timeline else { return Ok(json!({"tracks": []})) };
+    let tracks: Vec<Value> = t
+        .hr_tracks
+        .iter()
+        .map(|tr| {
+            let keys: Vec<Value> = tr.keys.iter().map(|k| json!({"frame": k.frame, "value": k.value, "out": k.out, "in": k.inn, "hold": k.hold})).collect();
+            json!({"layer": tr.layer.0, "prop": tr.prop.id(), "keys": keys})
+        })
+        .collect();
+    Ok(json!({"tracks": tracks, "current": t.current, "fps": t.fps}))
+}
+
+pub fn specs() -> Vec<CommandSpec> {
+    let spec = |id: &'static str, label: &'static str, params: &'static str, run: fn(&mut Session, &Value) -> Result<Value>| CommandSpec {
+        id,
+        label,
+        menu: &[],
+        shortcut: None,
+        params,
+        enabled: has_timeline,
+        journal: true,
+        run,
+    };
+    vec![
+        spec(
+            "anim.setKey",
+            "Add Keyframe",
+            r#"{layer?:id (default: active), prop?:"opacity", frame?:n (default: playhead), value?:num (opacity 0..1; default: the current value)} → {layer,prop,frame,value}"#,
+            set_key_cmd,
+        ),
+        spec("anim.deleteKey", "Delete Keyframe", r#"{layer?:id, prop?:"opacity", frame?:n} → {layer,prop,frame}"#, delete_key_cmd),
+        spec(
+            "anim.clear",
+            "Clear Animation",
+            r#"{layer?:id, prop?:"opacity"} (removes every key; the layer keeps the value it shows) → {layer,prop}"#,
+            clear_cmd,
+        ),
+        spec("anim.deleteKeys", "Delete Keyframes", r#"{keys:[{layer,prop,frame}]} → {deleted}"#, delete_keys_cmd),
+        spec("anim.moveKeys", "Move Keyframes", r#"{keys:[{layer,prop,frame}], delta:frames} → {moved}"#, move_keys_cmd),
+        spec(
+            "anim.setEasing",
+            "Keyframe Easing",
+            r#"{keys:[{layer,prop,frame}], type?:"easyEase"|"easeIn"|"easeOut"|"linear"|"toggleLinear"|"hold"|"custom", out?:[x,y], in?:[x,y]} (custom: the key's outgoing / incoming Bézier handle) → {keys,type}"#,
+            easing_cmd,
+        ),
+        spec("anim.setFps", "Frame Rate", r#"{fps} (keys keep their timing in seconds) → {fps}"#, set_fps_cmd),
+        CommandSpec {
+            id: "anim.info",
+            label: "Animation Info",
+            menu: &[],
+            shortcut: None,
+            params: "{} → {tracks:[{layer,prop,keys:[{frame,value,out,in,hold}]}],current,fps}",
+            enabled: |s| s.active().map(|_| ()).ok_or_else(|| "no document".into()),
+            journal: false,
+            run: info_cmd,
+        },
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::Session;
+
+    fn session() -> (Session, u64) {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 32, "height": 32, "background": "white"})).unwrap();
+        let layer = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("timeline.create", json!({"duration": 48, "fps": 24.0})).unwrap();
+        (s, layer)
+    }
+
+    fn opacity(s: &Session, layer: u64) -> f32 {
+        s.active().unwrap().doc.layer(photocraft_doc::LayerId(layer)).unwrap().opacity
+    }
+
+    #[test]
+    fn keys_animate_opacity_as_the_playhead_moves() {
+        let (mut s, l) = session();
+        s.execute("anim.setKey", json!({"layer": l, "frame": 0, "value": 0.0})).unwrap();
+        s.execute("anim.setKey", json!({"layer": l, "frame": 20, "value": 1.0})).unwrap();
+        s.execute("timeline.setFrame", json!({"frame": 10})).unwrap();
+        let mid = opacity(&s, l);
+        assert!(mid > 0.0 && mid < 1.0, "{mid}");
+        s.execute("timeline.setFrame", json!({"frame": 30})).unwrap();
+        assert_eq!(opacity(&s, l), 1.0);
+    }
+
+    #[test]
+    fn changing_an_animated_value_keys_it_at_the_playhead() {
+        let (mut s, l) = session();
+        s.execute("anim.setKey", json!({"layer": l, "frame": 0, "value": 1.0})).unwrap();
+        s.execute("timeline.setFrame", json!({"frame": 12})).unwrap();
+        s.execute("layer.setProps", json!({"layer": l, "opacity": 0.25})).unwrap();
+        let info = s.execute("anim.info", json!({})).unwrap();
+        let frames: Vec<u64> = info["tracks"][0]["keys"].as_array().unwrap().iter().map(|k| k["frame"].as_u64().unwrap()).collect();
+        assert_eq!(frames, [0, 12]);
+        s.execute("timeline.setFrame", json!({"frame": 0})).unwrap();
+        assert_eq!(opacity(&s, l), 1.0, "frame 0 keeps its key");
+    }
+
+    #[test]
+    fn deleting_the_last_key_leaves_the_value_static() {
+        let (mut s, l) = session();
+        s.execute("anim.setKey", json!({"layer": l, "frame": 5, "value": 0.5})).unwrap();
+        s.execute("anim.deleteKey", json!({"layer": l, "frame": 5})).unwrap();
+        assert_eq!(s.execute("anim.info", json!({})).unwrap()["tracks"].as_array().unwrap().len(), 0);
+        s.execute("layer.setProps", json!({"layer": l, "opacity": 0.3})).unwrap();
+        assert_eq!(s.execute("anim.info", json!({})).unwrap()["tracks"].as_array().unwrap().len(), 0, "no auto key without Auto Key");
+    }
+
+    #[test]
+    fn bad_params_are_errors_not_panics() {
+        let (mut s, l) = session();
+        for (cmd, p) in [
+            ("anim.setKey", json!({"layer": l, "prop": "nope"})),
+            ("anim.setKey", json!({"layer": l, "frame": -1})),
+            ("anim.setKey", json!({"layer": l, "value": "x"})),
+            ("anim.deleteKey", json!({"layer": l, "frame": 3})),
+            ("anim.moveKeys", json!({"keys": [{"layer": l, "prop": "opacity", "frame": 9}], "delta": 2})),
+            ("anim.moveKeys", json!({"keys": [], "delta": i64::MAX})),
+            ("anim.setEasing", json!({"keys": "x"})),
+            ("anim.setEasing", json!({"keys": [], "type": "bouncy"})),
+            ("anim.setFps", json!({"fps": 0})),
+        ] {
+            assert!(s.execute(cmd, p.clone()).is_err(), "{cmd} {p}");
+        }
+    }
+
+    #[test]
+    fn a_locked_layer_keeps_playing_but_takes_no_new_keys() {
+        let (mut s, l) = session();
+        s.execute("anim.setKey", json!({"layer": l, "frame": 0, "value": 0.0})).unwrap();
+        s.execute("anim.setKey", json!({"layer": l, "frame": 20, "value": 1.0})).unwrap();
+        s.execute("layer.setProps", json!({"layer": l, "locks": {"all": true}})).unwrap();
+        assert!(s.execute("anim.setKey", json!({"layer": l, "frame": 10})).is_err());
+        assert!(s.execute("anim.deleteKey", json!({"layer": l, "frame": 20})).is_err());
+        s.execute("timeline.setFrame", json!({"frame": 20})).unwrap();
+        assert_eq!(opacity(&s, l), 1.0, "the animation still plays");
+    }
+
+    #[test]
+    fn move_and_easing_change_the_keys() {
+        let (mut s, l) = session();
+        s.execute("anim.setKey", json!({"layer": l, "frame": 0, "value": 0.0})).unwrap();
+        s.execute("anim.setKey", json!({"layer": l, "frame": 10, "value": 1.0})).unwrap();
+        s.execute("anim.moveKeys", json!({"keys": [{"layer": l, "prop": "opacity", "frame": 10}], "delta": 10})).unwrap();
+        s.execute("anim.setEasing", json!({"keys": [{"layer": l, "prop": "opacity", "frame": 0}], "type": "hold"})).unwrap();
+        s.execute("timeline.setFrame", json!({"frame": 15})).unwrap();
+        assert_eq!(opacity(&s, l), 0.0, "held until frame 20");
+        s.execute("anim.setFps", json!({"fps": 48.0})).unwrap();
+        let info = s.execute("anim.info", json!({})).unwrap();
+        assert_eq!(info["tracks"][0]["keys"][1]["frame"], 40, "same time at twice the rate");
+    }
+}

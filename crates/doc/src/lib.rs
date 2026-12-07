@@ -15,6 +15,7 @@ pub mod blend_if;
 pub mod comps;
 pub mod effects;
 pub mod frame;
+pub mod hr_anim; // fork: UPSTREAM.md › Animation mode
 pub mod import_conversion;
 pub mod mode;
 pub mod pattern;

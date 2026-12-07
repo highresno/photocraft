@@ -63,6 +63,37 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Animation mode (since 2026-12-07)
+- What: a third side of the title bar switch, Pixel | Vector | Animation (capsule look of the
+  tool wheel, text only; the tool wheel has the same three). Animation keeps the Pixel or Vector
+  toolbar and opens a timeline across the bottom: layers in Layers order, under each only its
+  animated properties (Opacity for now) with After Effects-style keyframes (shape shows ease /
+  linear / hold). Value fields of animated properties are coloured like Blender's (yellow on a
+  key, green between keys, orange changed but not keyed). K over a field keys it, Alt+K deletes
+  the key, right-click has Add/Delete Keyframe and Clear Animation. Animated values key on change
+  (option, on); Auto Key keys every change. Keys: click/Shift-click/box select, drag to move,
+  Ctrl-click linear, F9 / Shift+F9 / Ctrl+Shift+F9 easy ease, Ctrl+Alt+H hold, Delete. Start/End
+  fields like Blender (Ctrl+Home/Ctrl+End, range edges in the ruler, right-click ruler), fps per
+  document, playback loops Start..End and the view follows the playhead. Over the timeline:
+  scroll zooms, Shift+scroll rows, Alt+scroll frames, middle-drag pans, Home fits, Space plays,
+  arrows step. Ctrl+scroll anywhere steps frames (up = forward), Ctrl+Shift+scroll jumps keys;
+  in Pixel/Vector Ctrl+scroll is unchanged. Locked layers (Lock All) keep playing but their keys
+  can't change. Tracks are saved in `.pcraft` (timeline `hrTracks`).
+- Why: Magnus 2026-12-07, approved prototype (artifact "Animation mode"): animate layer values
+  and later draw frame by frame in one timeline, export MOV ProRes. Next phases: easing panel in
+  place of the toolbar, position/scale/rotation, Frame layers, video in/out.
+- Files: new `crates/doc/src/hr_anim.rs`, `crates/engine/src/cmd/hr_anim_cmds.rs` (`anim.*`
+  commands, `after_edit`), `crates/ui-egui/src/panels/hr_anim.rs`. `// fork:` lines in
+  `doc/src/lib.rs`, `doc/src/video.rs` (Timeline `hr_tracks`), `format/src/convert.rs` (layer id
+  remap), `engine/src/cmd.rs`, `cmd/timeline_cmds.rs` (`with_timeline` applies values),
+  `session/execute.rs` (`after_edit`), `hr_lock_guard.rs` (timeline.* exempt), `ui-egui`
+  `state.rs`, `state/tool_options.rs`, `panels.rs`, `panels/title_bar.rs`, `app/frame.rs`,
+  `app.rs` (`raw_input_hook` wheel), `input/shortcuts.rs`, `widgets/fields.rs`
+  (`value_field_box` tag), `panels/layers.rs`, `panels/properties.rs`,
+  `tools/hr_tool_wheel.rs`, `panels/hr_vector_toolbar.rs` (old switch removed).
+- On sync: if upstream changes `Timeline` or its commands, keep `hr_tracks` and the `apply`
+  call in `with_timeline`; if upstream reworks `value_field_box`, move the three tag lines.
+
 ### Edit SVG Smart Objects in Imagine; Paste › Vector works (since 2026-12-07)
 - What: (1) The Paste dialog's Vector button works: SVG code copied as text (or SVG from
   Figma/Illustrator/Vector) becomes one Vector layer of editable shapes, centred on the active

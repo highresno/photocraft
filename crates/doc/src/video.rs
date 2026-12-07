@@ -70,12 +70,15 @@ pub struct Timeline {
     pub work_start: usize,
     /// Work-area end frame (exclusive).
     pub work_end: usize,
+    /// fork: Animation mode keyframe tracks (UPSTREAM.md › Animation mode).
+    #[serde(default, skip_serializing_if = "Vec::is_empty", rename = "hrTracks")]
+    pub hr_tracks: Vec<crate::hr_anim::HrTrack>,
 }
 
 impl Timeline {
     pub fn new(duration: usize, fps: f32) -> Self {
         let d = duration.max(1);
-        Timeline { fps: valid_fps(fps), duration: d, current: 0, work_start: 0, work_end: d }
+        Timeline { fps: valid_fps(fps), duration: d, current: 0, work_start: 0, work_end: d, hr_tracks: Vec::new() }
     }
 
     /// Keep every index inside `0..duration` and the work area non-empty.
@@ -136,7 +139,7 @@ mod tests {
         t.step(i64::MIN);
         assert_eq!(t.current, 0);
         for duration in [0, usize::MAX] {
-            let mut t = Timeline { fps: f32::INFINITY, duration, current: usize::MAX, work_start: 0, work_end: 0 };
+            let mut t = Timeline { fps: f32::INFINITY, duration, current: usize::MAX, work_start: 0, work_end: 0, hr_tracks: Vec::new() };
             t.step(1);
             assert_eq!(t.current, duration.saturating_sub(1));
             t.clamp();

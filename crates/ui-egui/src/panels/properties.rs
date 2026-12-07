@@ -131,6 +131,9 @@ fn layer_controls(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
 /// slider takes the pointer only while it is dragged or clicked, not on the release (#9683, #7601).
 fn pct_slider(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, key: &str, label: &str, current: f32) {
     let mut v = current * 100.0;
+    if key == "opacity" {
+        crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::field_tag(app, layer.id, photocraft_doc::hr_anim::HrProp::Opacity)); // fork: Animation mode
+    }
     let r = widgets::slider_row(ui, label, &mut v, 0.0..=100.0, "%", None);
     let stamp = r.id.with("drag-stamp");
     if r.drag_started() {

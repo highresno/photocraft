@@ -16,8 +16,10 @@ use std::sync::{Mutex, PoisonError};
 use photocraft_doc::{Document, Layer, LayerContent};
 
 /// Commands allowed to change a fully locked layer: they work on the whole document.
-const EXEMPT_PREFIXES: &[&str] = &["image.", "file.", "history.", "actions.", "layerComp.", "document.", "view.", "edit.undo", "edit.redo", "edit.purge"];
-const EXEMPT: &[&str] = &["layer.flattenImage"];
+const EXEMPT_PREFIXES: &[&str] = &["image.", "file.", "history.", "actions.", "layerComp.", "document.", "view.", "edit.undo", "edit.redo", "edit.purge", "timeline."];
+// fork: moving the playhead plays every layer's animation, locked ones too; a new frame rate
+// retimes all keys (UPSTREAM.md › Animation mode).
+const EXEMPT: &[&str] = &["layer.flattenImage", "anim.setFps"];
 
 /// The last refusal, for the status bar (the shell takes it once per frame).
 static LAST_REFUSAL: Mutex<Option<String>> = Mutex::new(None);

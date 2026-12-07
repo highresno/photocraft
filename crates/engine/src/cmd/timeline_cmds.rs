@@ -39,6 +39,7 @@ fn with_timeline(s: &mut Session, f: impl FnOnce(&mut Option<Timeline>)) -> Resu
         t.clamp();
     }
     crate::video_cmds::sync(&mut doc);
+    crate::cmd::hr_anim_cmds::apply(&mut doc); // fork: the playhead shows the frame's animated values
     // Storing and syncing video frames bypasses edit_with: apply the same scratch guard.
     photocraft_raster::spill::check_since(generation).and_then(|()| doc.scratch_health()).map_err(EngineError::Other)?;
     st.doc = Arc::new(doc);
@@ -281,7 +282,7 @@ mod tests {
                     s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
                     let st = s.active_mut().unwrap();
                     let mut doc = (*st.doc).clone();
-                    doc.timeline = Some(Timeline { fps: f32::NAN, duration, current, work_start: usize::MAX, work_end: 0 });
+                    doc.timeline = Some(Timeline { fps: f32::NAN, duration, current, work_start: usize::MAX, work_end: 0, hr_tracks: Vec::new() });
                     st.doc = Arc::new(doc);
                     let r = s.execute(cmd, json!({})).unwrap_or_else(|e| panic!("{cmd} d={duration} c={current}: {e}"));
                     let t = &r["timeline"];

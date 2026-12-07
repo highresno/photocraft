@@ -179,6 +179,7 @@ fn value_field_box(
 ) -> (Response, Rect) {
     let FieldOpts { decimals, step_from_decimals, units, extent, .. } = opts;
     let t = Tokens::get(ui.ctx());
+    let hr_tag = crate::panels::hr_anim::take_field_tag(ui); // fork: Animation mode field colours
     let (rect, slot) = ui.allocate_exact_size(size, Sense::hover());
     let last_editor = ui.data(|d| d.get_temp::<egui::Id>(slot.id));
     let mut option_click = false;
@@ -209,6 +210,10 @@ fn value_field_box(
     surface(ui, rect, t.field, false);
     if !t.bevel {
         ui.painter().rect_stroke(rect, t.radius_sm, Stroke::new(1.0, t.field_border), StrokeKind::Inside);
+    }
+    // fork: an animated value's field is yellow on a key, green between keys, orange when changed.
+    if let Some(fill) = hr_tag.and_then(|g| g.fill()) {
+        ui.painter().rect_filled(rect, t.radius_sm, fill);
     }
     // The number's slot ends 1 pt left of the suffix, by its measured width (the suffix is drawn
     // 6 pt from the right edge), so a one-character unit like `%` leaves the number room (#3040).
@@ -250,6 +255,7 @@ fn value_field_box(
             ui.style_mut().visuals.widgets.hovered.bg_stroke = Stroke::NONE;
             ui.style_mut().visuals.widgets.hovered.weak_bg_fill = Color32::TRANSPARENT;
             ui.style_mut().override_font_id = Some(font);
+            ui.style_mut().visuals.override_text_color = hr_tag.and_then(|g| g.ink()); // fork: Animation mode
             // The theme's interact height (24) is taller than the number's slot: the DragValue
             // would grow past the slot's bottom and sit low, or spill out of a slim box (#2823).
             // Its horizontal padding would push a long number out of the box's left edge.
@@ -263,6 +269,9 @@ fn value_field_box(
         }
     };
     ui.data_mut(|d| d.insert_temp(slot.id, resp.id));
+    if let Some(tag) = hr_tag {
+        crate::panels::hr_anim::field_drawn(ui, &resp, rect, tag); // fork: K and the keyframe menu
+    }
     // A click on the caption's expanded hit area (outside the editor) is not an edit: keep the
     // number's keyboard focus, but never take it for a field that did not have it.
     if option_click

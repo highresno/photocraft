@@ -161,6 +161,14 @@ pub struct ToolOptions {
     /// had last (UPSTREAM.md › Pixel / Vector toolbar switch).
     #[serde(default)]
     pub hr_vector_toolbar: bool,
+    /// fork: Animation mode, the third side of the switch (UPSTREAM.md › Animation mode). The
+    /// toolbar under it stays the Pixel or Vector one `hr_vector_toolbar` names.
+    #[serde(default)]
+    pub hr_anim_mode: bool,
+    /// fork: an animated value that changes gets a keyframe at the playhead (UPSTREAM.md ›
+    /// Animation mode).
+    #[serde(default = "yes")]
+    pub hr_anim_key_on_change: bool,
     #[serde(default)]
     pub hr_pixel_tool: Option<Tool>,
     #[serde(default)]
@@ -583,6 +591,8 @@ impl Default for ToolOptions {
             pen_auto_add_delete: true,
             pen_rubber_band: true,      // fork: on, as in Vector (UPSTREAM.md › Vector-style path tools)
             hr_vector_toolbar: false,
+            hr_anim_mode: false,
+            hr_anim_key_on_change: true,
             hr_pixel_tool: None,
             hr_vector_tool: None,
             hr_pixel_modes: None,

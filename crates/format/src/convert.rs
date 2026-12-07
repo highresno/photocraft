@@ -729,6 +729,11 @@ impl Loader<'_> {
                 vd.layer = self.id_map.get(&vd.layer.0).copied().unwrap_or(LayerId(u64::MAX - vd.layer.0.min(u64::MAX / 2)));
             }
         }
+        // fork: keyframe tracks follow their layers too; a dangling one is dropped (UPSTREAM.md › Animation mode).
+        let mut timeline = m.timeline.clone();
+        if let (false, Some(t)) = (self.preserve_ids, timeline.as_mut()) {
+            t.hr_tracks.retain_mut(|tr| self.id_map.get(&tr.layer.0).map(|id| tr.layer = *id).is_some());
+        }
         let id = if self.preserve_ids { DocId(m.id) } else { DocId::fresh() };
         Ok(Document {
             id,
@@ -754,7 +759,7 @@ impl Loader<'_> {
             color_table: m.color_table.clone(),
             duotone: m.duotone.clone(),
             variables,
-            timeline: m.timeline.clone(),
+            timeline,
             file_encoding: m.file_encoding,
             layer_comps,
             last_applied_comp: m.last_applied_comp,

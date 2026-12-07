@@ -4,11 +4,9 @@
 //! tool it had, so switching back picks it up again. The choice is kept with the tool options
 //! (`ToolOptions::hr_vector_toolbar`), so it survives a restart.
 
-use egui::{CornerRadius, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use crate::PhotocraftApp;
 use crate::state::Tool;
-use crate::theme::Tokens;
 
 /// The Vector toolbar: sections of flyout slots, like [`super::toolbar::TOOL_SECTIONS`] (the Pixel
 /// toolbar). Selection, drawing, shapes, sampling, then the view tools.
@@ -138,93 +136,7 @@ pub(crate) fn follow_mode(o: &mut crate::state::ToolOptions) {
     o.shape_mode = shape;
 }
 
-/// The most the switch can be wide, for the title bar to leave room for it.
-pub(crate) const W: f32 = 156.0;
-
-/// Inner padding of each half, the icon, and the gap between icon and label.
-const PAD: f32 = 10.0;
-const ICON: f32 = 15.0;
-const GAP: f32 = 6.0;
-/// The active pill's inset from the track's edge.
-const INSET: f32 = 2.0;
-
-/// The two-part switch (Pixel | Vector): 26 pt tall like the layout switcher and the update
-/// button, a quiet track with one accent pill that slides to the active side. Each half is as wide
-/// as its icon and label, so both read evenly padded.
-pub(crate) fn switch(app: &mut PhotocraftApp, ui: &mut Ui) {
-    let t = Tokens::get(ui.ctx());
-    let h = super::hr_layout_switcher::H;
-    let vector = app.ui.tool_options.hr_vector_toolbar;
-    let font = crate::theme::medium(12.5);
-    let parts = [("Pixel", "image", false), ("Vector", "spline", true)];
-    let galleys = parts.map(|(label, _, _)| ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.text));
-    // Sized by the label's ink, not its advance box, so the padding looks even on both sides.
-    let widths = galleys.clone().map(|g| (PAD + ICON + GAP + ink_w(&g) + PAD).round());
-    let total = (widths[0] + widths[1] + 2.0 * INSET).min(W);
-    let (rect, _) = ui.allocate_exact_size(vec2(total, h), Sense::hover());
-    let outer = CornerRadius::same(t.radius_sm as u8);
-    let inner = CornerRadius::same((t.radius_sm - INSET).max(0.0) as u8);
-    ui.painter().rect(rect, outer, t.field, Stroke::new(1.0, t.field_border), StrokeKind::Inside);
-
-    let halves = [
-        Rect::from_min_size(pos2(rect.left() + INSET, rect.top() + INSET), vec2(widths[0], h - 2.0 * INSET)),
-        Rect::from_min_size(pos2(rect.left() + INSET + widths[0], rect.top() + INSET), vec2(widths[1], h - 2.0 * INSET)),
-    ];
-    // The pill slides between the halves (and changes width with them).
-    let on_i = usize::from(vector);
-    let anim = |key: &str, v: f32| ui.ctx().animate_value_with_time(egui::Id::unique(("hr-vector-toolbar-pill", key)), v, 0.12);
-    let (pl, pr) = (anim("l", halves[on_i].left()), anim("r", halves[on_i].right()));
-    let pill = Rect::from_min_max(pos2(pl, halves[0].top()), pos2(pr.max(pl), halves[0].bottom()));
-
-    let mut hovered_off = None;
-    let mut resps = Vec::with_capacity(2);
-    for (i, (label, _, is_vector)) in parts.into_iter().enumerate() {
-        let resp = ui.interact(halves[i], egui::Id::unique(("hr-vector-toolbar", i)), Sense::click());
-        let on = vector == is_vector;
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, label));
-        let resp = resp.on_hover_text(if is_vector { "Vector tools in the toolbar" } else { "Pixel tools in the toolbar" });
-        if !on && resp.hovered() {
-            hovered_off = Some(i);
-        }
-        resps.push(resp);
-    }
-    if let Some(i) = hovered_off {
-        ui.painter().rect_filled(halves[i], inner, t.hover);
-    }
-    ui.painter().rect_filled(pill, inner, t.accent);
-
-    for (i, (_, icon, is_vector)) in parts.into_iter().enumerate() {
-        let on = vector == is_vector;
-        let ink = if on {
-            egui::Color32::WHITE
-        } else if hovered_off == Some(i) {
-            t.text
-        } else {
-            t.text_dim
-        };
-        let half = halves[i];
-        let g = &galleys[i];
-        // Icon and label as one group, centred in the half by their ink.
-        let group = ICON + GAP + ink_w(g);
-        let x = (half.center().x - group / 2.0).round();
-        let cy = half.center().y;
-        crate::icons::paint(ui, Rect::from_center_size(pos2(x + ICON / 2.0, cy), vec2(ICON, ICON)), icon, ICON, ink);
-        let gx = (x + ICON + GAP - if g.mesh_bounds.is_positive() { g.mesh_bounds.left() } else { 0.0 }).round();
-        let gy = cap_centred_y(ui.painter(), font.clone(), cy);
-        ui.painter().galley_with_override_text_color(pos2(gx, gy), g.clone(), ink);
-        if resps[i].has_focus() {
-            ui.painter().rect_stroke(half, inner, Stroke::new(1.0, t.accent_border), StrokeKind::Inside);
-        }
-        if resps[i].clicked() && !on {
-            set_mode(app, is_vector);
-        }
-    }
-}
-
-/// The width of a one-line label's glyphs (its ink), without the side bearings.
-fn ink_w(g: &egui::Galley) -> f32 {
-    if g.mesh_bounds.is_positive() { g.mesh_bounds.width() } else { g.size().x }
-}
+// fork: the switch itself moved to `hr_anim::switch` (Pixel | Vector | Animation).
 
 /// The y at which to paint a one-line galley in `font` so its capitals are centred on `cy`.
 /// Centring the line box instead puts the text low, because the box holds descender room; using

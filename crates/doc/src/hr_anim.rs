@@ -1,0 +1,291 @@
+//! fork: Animation mode keyframes (UPSTREAM.md › Animation mode). A track animates one property of
+//! one layer over the document timeline's frames; each key holds a value and After Effects-style
+//! easing (a cubic Bézier per segment: the key's outgoing handle and the next key's incoming one,
+//! or a hold). Stored with the [`crate::Timeline`], so the native format saves it with the timeline.
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Document, Layer, LayerId};
+
+/// An animatable layer property.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HrProp {
+    /// Layer opacity, 0..=1 (shown as 0–100 %).
+    Opacity,
+}
+
+impl HrProp {
+    pub const ALL: [HrProp; 1] = [HrProp::Opacity];
+
+    /// The id used by commands and the control channel.
+    pub fn id(self) -> &'static str {
+        match self {
+            HrProp::Opacity => "opacity",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<HrProp> {
+        HrProp::ALL.into_iter().find(|p| p.id() == id)
+    }
+
+    /// The English label shown in the timeline.
+    pub fn label(self) -> &'static str {
+        match self {
+            HrProp::Opacity => "Opacity",
+        }
+    }
+
+    /// The layer's current value of this property.
+    pub fn read(self, layer: &Layer) -> f64 {
+        match self {
+            HrProp::Opacity => f64::from(layer.opacity),
+        }
+    }
+
+    /// Set the layer's value of this property (clamped to its valid range).
+    pub fn write(self, layer: &mut Layer, v: f64) {
+        match self {
+            HrProp::Opacity => layer.opacity = if v.is_finite() { v.clamp(0.0, 1.0) as f32 } else { layer.opacity },
+        }
+    }
+
+    /// Two values closer than this count as equal (the UI shows opacity to 0.1 %).
+    pub fn epsilon(self) -> f64 {
+        match self {
+            HrProp::Opacity => 5e-4,
+        }
+    }
+}
+
+/// Easy Ease handles (After Effects' 33 % influence, zero speed).
+pub const EASE_OUT: [f32; 2] = [0.33, 0.0];
+pub const EASE_IN: [f32; 2] = [0.67, 1.0];
+/// Linear handles (on the diagonal).
+pub const LINEAR_OUT: [f32; 2] = [0.0, 0.0];
+pub const LINEAR_IN: [f32; 2] = [1.0, 1.0];
+
+/// One keyframe.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HrKey {
+    pub frame: u32,
+    pub value: f64,
+    /// Outgoing Bézier handle of the segment to the next key, in that segment's unit square.
+    #[serde(default = "ease_out")]
+    pub out: [f32; 2],
+    /// Incoming Bézier handle of the segment from the previous key.
+    #[serde(default = "ease_in", rename = "in")]
+    pub inn: [f32; 2],
+    /// Hold: the value stays until the next key.
+    #[serde(default)]
+    pub hold: bool,
+}
+
+fn ease_out() -> [f32; 2] {
+    EASE_OUT
+}
+fn ease_in() -> [f32; 2] {
+    EASE_IN
+}
+
+impl HrKey {
+    /// A new key with Easy Ease on both sides.
+    pub fn new(frame: u32, value: f64) -> Self {
+        HrKey { frame, value, out: EASE_OUT, inn: EASE_IN, hold: false }
+    }
+
+    pub fn out_linear(&self) -> bool {
+        (self.out[0] - self.out[1]).abs() < 0.02
+    }
+
+    pub fn in_linear(&self) -> bool {
+        (self.inn[0] - self.inn[1]).abs() < 0.02
+    }
+}
+
+/// The keys of one property of one layer, sorted by frame, at most one per frame.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HrTrack {
+    pub layer: LayerId,
+    pub prop: HrProp,
+    pub keys: Vec<HrKey>,
+}
+
+impl HrTrack {
+    /// The value at `frame` (a fractional frame is fine). `None` without keys.
+    pub fn eval(&self, frame: f64) -> Option<f64> {
+        let first = self.keys.first()?;
+        if frame <= f64::from(first.frame) {
+            return Some(first.value);
+        }
+        for pair in self.keys.windows(2) {
+            let (a, b) = (&pair[0], &pair[1]);
+            let (fa, fb) = (f64::from(a.frame), f64::from(b.frame));
+            if frame < fb {
+                if a.hold || fb <= fa {
+                    return Some(a.value);
+                }
+                let t = (frame - fa) / (fb - fa);
+                let e = bezier(a.out, b.inn, t);
+                return Some(a.value + (b.value - a.value) * e);
+            }
+        }
+        self.keys.last().map(|k| k.value)
+    }
+
+    /// The key at `frame`, if any.
+    pub fn key_at(&self, frame: u32) -> Option<&HrKey> {
+        self.keys.iter().find(|k| k.frame == frame)
+    }
+
+    /// Add a key at `frame`, or set the value of the one there (keeping its easing).
+    pub fn set(&mut self, frame: u32, value: f64) {
+        if let Some(k) = self.keys.iter_mut().find(|k| k.frame == frame) {
+            k.value = value;
+        } else {
+            self.keys.push(HrKey::new(frame, value));
+            self.sort();
+        }
+    }
+
+    /// Sort by frame and keep one key per frame (the last one given wins).
+    pub fn sort(&mut self) {
+        self.keys.sort_by_key(|k| k.frame);
+        let mut out: Vec<HrKey> = Vec::with_capacity(self.keys.len());
+        for k in self.keys.drain(..) {
+            if out.last().is_some_and(|l| l.frame == k.frame) {
+                out.pop();
+            }
+            out.push(k);
+        }
+        self.keys = out;
+    }
+}
+
+/// The y of the unit cubic Bézier (0,0) `p1` `p2` (1,1) at x = `t`, solved by bisection, so any
+/// handles (including y outside 0..1 for overshoot) give a finite answer.
+pub fn bezier(p1: [f32; 2], p2: [f32; 2], t: f64) -> f64 {
+    let t = if t.is_finite() { t.clamp(0.0, 1.0) } else { 0.0 };
+    let (x1, y1) = (f64::from(p1[0]).clamp(0.0, 1.0), f64::from(p1[1]));
+    let (x2, y2) = (f64::from(p2[0]).clamp(0.0, 1.0), f64::from(p2[1]));
+    let b = |a: f64, c: f64, s: f64| 3.0 * (1.0 - s) * (1.0 - s) * s * a + 3.0 * (1.0 - s) * s * s * c + s * s * s;
+    let (mut lo, mut hi, mut s) = (0.0, 1.0, t);
+    for _ in 0..32 {
+        s = (lo + hi) / 2.0;
+        if b(x1, x2, s) < t {
+            lo = s;
+        } else {
+            hi = s;
+        }
+    }
+    let y = b(y1, y2, s);
+    if y.is_finite() { y } else { t }
+}
+
+/// Write every track's value at the timeline's current frame into its layer. Tracks of layers
+/// that no longer exist are left alone (undoing the delete brings the layer back).
+pub fn apply(doc: &mut Document) {
+    let Some(t) = &doc.timeline else { return };
+    if t.hr_tracks.is_empty() {
+        return;
+    }
+    let frame = t.current as f64;
+    let values: Vec<(LayerId, HrProp, f64)> = t.hr_tracks.iter().filter_map(|tr| tr.eval(frame).map(|v| (tr.layer, tr.prop, v))).collect();
+    for (id, prop, v) in values {
+        if let Some(layer) = doc.layer_mut(id) {
+            prop.write(layer, v);
+        }
+    }
+}
+
+/// The track of `prop` on `layer`, if any.
+pub fn track(doc: &Document, layer: LayerId, prop: HrProp) -> Option<&HrTrack> {
+    doc.timeline.as_ref()?.hr_tracks.iter().find(|t| t.layer == layer && t.prop == prop && !t.keys.is_empty())
+}
+
+/// How a property field shows in Animation mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HrFieldState {
+    /// Not animated.
+    Static,
+    /// On a keyframe (yellow).
+    OnKey,
+    /// Animated, between keyframes (green).
+    Animated,
+    /// Changed but not keyed yet (orange).
+    Changed,
+}
+
+/// The field state of `prop` on `layer` at the current frame.
+pub fn field_state(doc: &Document, layer: LayerId, prop: HrProp) -> HrFieldState {
+    let (Some(t), Some(tr), Some(l)) = (doc.timeline.as_ref(), track(doc, layer, prop), doc.layer(layer)) else { return HrFieldState::Static };
+    let frame = u32::try_from(t.current).unwrap_or(u32::MAX);
+    let now = prop.read(l);
+    if tr.eval(t.current as f64).is_some_and(|v| (v - now).abs() > prop.epsilon()) {
+        HrFieldState::Changed
+    } else if tr.key_at(frame).is_some() {
+        HrFieldState::OnKey
+    } else {
+        HrFieldState::Animated
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn track(keys: &[(u32, f64)]) -> HrTrack {
+        HrTrack { layer: LayerId(1), prop: HrProp::Opacity, keys: keys.iter().map(|&(f, v)| HrKey::new(f, v)).collect() }
+    }
+
+    #[test]
+    fn holds_before_first_and_after_last_key() {
+        let t = track(&[(10, 0.2), (20, 0.8)]);
+        assert_eq!(t.eval(0.0), Some(0.2));
+        assert_eq!(t.eval(99.0), Some(0.8));
+        let mid = t.eval(15.0).unwrap();
+        assert!(mid > 0.2 && mid < 0.8);
+        assert_eq!(HrTrack { keys: vec![], ..t }.eval(3.0), None);
+    }
+
+    #[test]
+    fn linear_is_proportional_and_ease_is_slower_at_the_ends() {
+        let mut t = track(&[(0, 0.0), (10, 1.0)]);
+        let eased = t.eval(1.0).unwrap();
+        t.keys[0].out = LINEAR_OUT;
+        t.keys[1].inn = LINEAR_IN;
+        let linear = t.eval(1.0).unwrap();
+        assert!((linear - 0.1).abs() < 1e-3, "{linear}");
+        assert!(eased < linear, "ease starts slower: {eased} vs {linear}");
+    }
+
+    #[test]
+    fn hold_keeps_the_value_until_the_next_key() {
+        let mut t = track(&[(0, 0.0), (10, 1.0)]);
+        t.keys[0].hold = true;
+        assert_eq!(t.eval(9.9), Some(0.0));
+        assert_eq!(t.eval(10.0), Some(1.0));
+    }
+
+    #[test]
+    fn hostile_handles_and_frames_stay_finite() {
+        for (p1, p2) in [([f32::NAN, f32::INFINITY], [-5.0, 9.0]), ([2.0, -3.0], [f32::NEG_INFINITY, 0.5])] {
+            for t in [f64::NAN, -1.0, 0.5, 2.0] {
+                assert!(bezier(p1, p2, t).is_finite());
+            }
+        }
+        let t = track(&[(5, 0.5), (5, 0.7)]);
+        assert!(t.eval(5.0).unwrap().is_finite());
+    }
+
+    #[test]
+    fn set_replaces_the_key_on_its_frame() {
+        let mut t = track(&[(0, 0.0), (10, 1.0)]);
+        t.set(10, 0.5);
+        t.set(5, 0.3);
+        assert_eq!(t.keys.iter().map(|k| k.frame).collect::<Vec<_>>(), [0, 5, 10]);
+        assert_eq!(t.key_at(10).map(|k| k.value), Some(0.5));
+    }
+}

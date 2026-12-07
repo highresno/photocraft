@@ -284,6 +284,7 @@ impl Session {
         // fork: effect layers follow the layers below them (fx_layer_cmds).
         crate::fx_layer_cmds::refresh_all(&mut doc);
         crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork: one vector layer type
+        crate::cmd::hr_anim_cmds::after_edit(&before, &mut doc); // fork: Animation mode keys what changed
         crate::hr_vector_layer::drop_emptied_if_enabled(&before, &mut doc, &mut active); // fork: emptied Vector layers go
         crate::artboard_cmds::hr_model::settle_if_enabled(&before, &mut doc, label, &mut active); // fork: layers belong to the board they are on
         crate::artboard_cmds::hr_model::transparent_boards_if_enabled(&mut doc); // fork: boards are transparent
