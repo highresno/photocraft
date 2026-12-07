@@ -1292,6 +1292,8 @@ fn plain_layer(l: &Layer, mode: ColorMode) -> bool {
         && l.vector_mask.as_ref().is_none_or(|mask| !mask.enabled)
         && l.effects.items.is_empty()
         && l.effects.psd_raw.is_none()
+        // fork: live Effects (filters, adjustments) change what the layer shows (UPSTREAM.md › Live Effects).
+        && !l.live_active()
         && matches!(l.blend, BlendMode::Normal | BlendMode::PassThrough)
         && photocraft_compose::channel_weights(l, mode).is_none()
         && !photocraft_compose::blend_if_active(l, mode)

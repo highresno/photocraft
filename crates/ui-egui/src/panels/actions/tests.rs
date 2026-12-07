@@ -3046,3 +3046,24 @@ fn bulk_load_summary_counts_unsupported_steps_of_surviving_sets() {
     assert_eq!(names, ["A", "B"]);
     assert!(app.session.actions.list[0].steps.iter().any(|(id, _)| id == "actions.photoshopStep"));
 }
+
+/// fork: Invert and other filters are live Effects; saving a one-layer PNG must write them, not
+/// the layer's own pixels (UPSTREAM.md › Live Effects).
+#[test]
+fn saving_a_png_writes_the_live_effects() {
+    let dir = std::env::temp_dir().join(format!("photocraft-live-png-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("b.png").to_string_lossy().into_owned();
+    let mut app = disk_app(vec![]);
+    let ctx = egui::Context::default();
+    app.run("file.new", json!({"width": 16, "height": 16, "background": "white"})).unwrap();
+    app.save_as(Some(path.clone())).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    app.open_path(&path).unwrap();
+    app.run("image.adjustments.invert", json!({})).unwrap();
+    crate::menus::invoke(&mut app, &ctx, "file.save", json!({})).unwrap();
+    app.poll_file_dialog(&ctx, None);
+    let after = std::fs::read(&path).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_ne!(after, before, "the inverted image was written");
+}

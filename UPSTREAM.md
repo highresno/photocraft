@@ -607,6 +607,10 @@ the same commit. Format:
   `panels/layer_menu_ui.rs`, `crates/io/src/effects_map.rs` (`PHOTO_MULTI`). All `// fork:`.
 - On sync: keep the labels and the one-effect editor; if upstream reworks the Layer Style dialog,
   re-attach `single_body`. Command ids (`layer.layerStyle.*`) are unchanged.
+- Flat export (2026-12-07): a one-layer document whose layer has live Effects is no longer
+  written straight from the layer's pixels (`crates/io/src/flat.rs` `plain_layer` checks
+  `live_active`), so PNG/JPEG/… saves keep the effects. Keep that check if upstream changes
+  `plain_layer`.
 - Properties (same feature): a click on an effect's row selects it (highlighted) and Properties
   shows only that effect's settings (the dialog's page, applied at once, a drag = one History
   step; on/off, duplicate, delete in its header). Adding an effect (fx button, the row's plus,
@@ -1289,7 +1293,9 @@ the same commit. Format:
 - On sync: keep our `file.new` arm in `invoke.rs`. Upstream tests that expect Ctrl+N or an empty
   `file.new` to open the dialog no longer match.
 - Enter (2026-12-06): Enter on the Home/New Document page creates the selected preset, like
-  Create (a text field being edited commits first). Skipped while a dropdown or dialog is open.
+  Create (a text field being edited commits first). Skipped while a dropdown or dialog is open,
+  and (2026-12-07) while Search (Ctrl+Space) is open or a text field has the keyboard, so Enter
+  in Search runs the found command instead of making a new document.
   File: `dialogs/new_doc_ui.rs` (`home_presets`, `fork:` lines).
 - Clipboard card (2026-12-06): when Photo gets window focus back, Home reads the OS clipboard
   again; a newly copied image selects the Clipboard card at its size, and a selected Clipboard
@@ -3051,6 +3057,7 @@ the same commit. Format:
 - Files: `canvas/cursors.rs` (`alt_pick_cursor`), `state/tool_options.rs` (`eyedropper_ring`),
   tests in `tools/eyedropper_ui.rs`, `control/tests.rs`, `tests/it/eyedropper_ring.rs`.
 - On sync: keep the `hr_icon::picker` call in `alt_pick_cursor` and the ring's default.
+  `hr_pick_preview` keeps the status bar as it was: its per-frame sampling command would clear it.
 
 ### Gradient Fill with a white mask (since 2026-12-07)
 - What: the Gradient tool's new Gradient Fill layer always has a layer mask; all white without a
