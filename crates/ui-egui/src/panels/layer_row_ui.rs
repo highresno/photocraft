@@ -215,7 +215,11 @@ pub fn indicators(
     if finder {
         items.push((Indicator::Lock, LOCK_W));
         items.push((Indicator::Kind, crate::panels::hr_layers_finder::kind_column_width(painter)));
-        items.push((Indicator::SmartFilters, ICON_W));
+        // The Effects rings' slot is only taken when the layer has effects; without them the
+        // blend-mode icon moves into it, so no gap (Magnus 2026-12-07).
+        if has_smart {
+            items.push((Indicator::SmartFilters, ICON_W));
+        }
         if let Some(g) = &fx_galley {
             items.push((Indicator::Fx, g.size().x));
         }
