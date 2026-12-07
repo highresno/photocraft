@@ -2347,6 +2347,11 @@ the same commit. Format:
   above every board; board layers stay with their board). Effect layers refresh again after a
   layer changed board. Test: `crates/engine/tests/hr_artboard_membership.rs` (own binary, the
   model is a process-wide switch).
+  Image Size (2026-12-07) works on the active artboard: the dialog starts from its size
+  (`dialogs/sizing.rs`), `image.imageSize` turns the typed size into a factor for the whole
+  document (`hr_model::image_size_board`, `image_cmds.rs`), so that board gets exactly that size
+  (`hr_model::snap_board_size`) and other boards scale by the same factor. Before, it used the
+  hidden canvas (all boards and gaps), so typing the board's own size squeezed every board.
   Layers on no board render on the pasteboard: `fit_canvas` also grows the canvas to their bounds
   (`hr_model::loose_bounds`), after settling and when a document opens.
   No canvas edge in an artboard document: the pasteboard reaches a few screen pixels past the canvas

@@ -92,6 +92,29 @@ pub fn active_board(s: &Session) -> Option<(LayerId, Rect)> {
     Some((id, d.doc.layer(id)?.artboard()?.rect))
 }
 
+/// Image › Image Size while the model is on: the active artboard, whose size the dialog shows and
+/// the command's `width`/`height` mean. The whole document scales by the factor that gives that
+/// board the new size, so the board and everything on it scale together, and other boards keep
+/// their proportions to it. Before, the sizes were the hidden canvas's (every board side by side
+/// and the gaps between them): typing the board's own size squeezed every board.
+pub(crate) fn image_size_board(s: &Session) -> Option<(LayerId, Rect)> {
+    if !enabled() {
+        return None;
+    }
+    active_board(s).filter(|(_, r)| !r.is_empty())
+}
+
+/// After Image Size resampled the document from `old` to `new` px: the board `id` (`r` before)
+/// gets exactly the size typed (each side, else its scaled size), not one rounded a pixel off.
+pub(crate) fn snap_board_size(doc: &mut Document, id: LayerId, r: Rect, old: (u32, u32), new: (u32, u32), typed: (Option<f64>, Option<f64>)) {
+    let scaled = |len: u32, o: u32, n: u32| (f64::from(len) * f64::from(n) / f64::from(o.max(1))).round();
+    let w = typed.0.map_or_else(|| scaled(r.width(), old.0, new.0), f64::round).clamp(1.0, 300_000.0) as u32;
+    let h = typed.1.map_or_else(|| scaled(r.height(), old.1, new.1), f64::round).clamp(1.0, 300_000.0) as u32;
+    if let Some(a) = doc.layer_mut(id).and_then(Layer::artboard_mut) {
+        a.rect = Rect::from_xywh(a.rect.x0, a.rect.y0, w, h);
+    }
+}
+
 /// Image › Artboard Size: the active board gets the new size around `anchor` (0 = left/top,
 /// 0.5 = centre, 1 = right/bottom); the layers stay where they are. `None` when the model is off
 /// or the document has no artboards (Canvas Size then works as before).

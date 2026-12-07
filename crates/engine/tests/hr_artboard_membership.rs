@@ -117,5 +117,27 @@ fn layers_keep_their_board() {
     assert_eq!(board_of(&s, fx), Some(a));
     s.undo();
     assert_eq!(board_of(&s, free), Some(b), "one undo brings the board back with its layer");
-    hr_model::set_enabled(false);
+}
+
+/// Image Size takes the active artboard's size: that board gets exactly it, everything scales by
+/// the same factor (nothing squeezed), and other boards keep their proportions.
+#[test]
+fn image_size_is_the_active_boards() {
+    hr_model::set_enabled(true);
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 100, "height": 80, "artboard": true, "background": "transparent"})).unwrap();
+    let a = s.active().unwrap().doc.artboards()[0].0;
+    let b = id(&s.execute("layer.artboard.addBeside", json!({"layer": a.0})).unwrap());
+    let top = s.active().unwrap().doc.layer(a).unwrap().children().unwrap().last().unwrap().id;
+    s.execute("layer.select", json!({"layer": top.0})).unwrap();
+    let sq = square(&mut s, Rect::new(10, 10, 50, 50));
+    let r = s.execute("image.imageSize", json!({"width": 50, "height": 40, "resample": "bilinear"})).unwrap();
+    assert_eq!((r["width"].as_u64(), r["height"].as_u64()), (Some(50), Some(40)), "the board's size, not the canvas's");
+    let d = &s.active().unwrap().doc;
+    let rect = |id: LayerId| d.layer(id).unwrap().artboard().unwrap().rect;
+    assert_eq!((rect(a).width(), rect(a).height()), (50, 40));
+    assert_eq!((rect(b).width(), rect(b).height()), (50, 40), "the other board scales by the same factor");
+    let c = d.layer(sq).unwrap().source_surface().unwrap().content_bounds();
+    assert!((c.width() as i32 - c.height() as i32).abs() <= 1, "a square stays square: {c:?}");
+    assert!(c.width() < 40, "and is smaller: {c:?}");
 }

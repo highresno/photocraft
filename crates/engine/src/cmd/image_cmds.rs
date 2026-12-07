@@ -269,6 +269,15 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
         pw = scaled_dimension(p, "width", scale, "image.imageSize")?;
         ph = scaled_dimension(p, "height", scale, "image.imageSize")?;
     }
+    // fork: with Illustrator-style artboards the sizes are the active artboard's: the whole
+    // document scales by the same factor, so that board gets exactly the size asked for and the
+    // others keep their proportions to it (UPSTREAM.md › Illustrator-style artboards).
+    let board = crate::artboard_cmds::hr_model::image_size_board(s);
+    let typed = (pw, ph);
+    if let Some((_, r)) = board {
+        pw = pw.map(|w| w * f64::from(ow) / f64::from(r.width().max(1)));
+        ph = ph.map(|h| h * f64::from(oh) / f64::from(r.height().max(1)));
+    }
     // `percent` scales both sides (what a Photoshop action records as "200%"); an explicit side wins.
     if let Some(pc) = p.get("percent") {
         let pc = pc.as_f64().filter(|v| v.is_finite() && *v > 0.0).ok_or_else(|| bad("image.imageSize", "`percent` must be a positive number"))?;
@@ -331,10 +340,19 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
             Method::Automatic if nw > ow || nh > oh => Resample::PreserveDetails,
             Method::Automatic => Resample::BicubicSharper,
         };
-        resample_doc_with_styles(doc, "image.imageSize", nw, nh, filter, scale_styles)
+        resample_doc_with_styles(doc, "image.imageSize", nw, nh, filter, scale_styles)?;
+        // fork: the active artboard gets exactly the size asked for, past rounding.
+        if let Some((id, r)) = board {
+            crate::artboard_cmds::hr_model::snap_board_size(doc, id, r, (ow, oh), (nw, nh), typed);
+        }
+        Ok(())
     })?;
     // The size the document has now: without resampling `width`/`height` are ignored (#1815).
-    let size = s.active().ok_or(EngineError::NoDocument)?.doc.size;
+    let st = s.active().ok_or(EngineError::NoDocument)?;
+    if let Some(r) = board.and_then(|(id, _)| st.doc.layer(id)).and_then(|l| l.artboard()).map(|a| a.rect) {
+        return Ok(json!({ "width": r.width(), "height": r.height() })); // fork: the artboard's size
+    }
+    let size = st.doc.size;
     Ok(json!({ "width": size.width, "height": size.height }))
 }
 
