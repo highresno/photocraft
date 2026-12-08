@@ -3330,6 +3330,17 @@ the same commit. Format:
   `panels/hr_vector_fx_more_ui.rs`, lines in `panels/hr_vector_fx_ui.rs` and `panels.rs`.
 - On sync: nothing upstream knows about it.
 
+### Vector Effects test notes (since 2026-12-08)
+- Why: Magnus's test notes on the vector effects (2026-12-08). Core rule: a live effect's
+  generated shapes and points are never edited before Apply; the drawn shape stays editable.
+- Live results can't be edited (fix): a press on a generated shape with Direct Selection (fill
+  hit, no Group mode) picked the generated shape itself, so its points (Roughen, Round Corners,
+  Pucker & Bloat, Blend steps) could be dragged. Now every pick resolves to the drawn shape
+  (`pick_cmds::pick_targets`), `layer.select` on a result selects its source, an edit can never
+  leave a result as the active layer (`hr_vector_fx::not_generated` in `session/execute.rs`), and
+  Direct Selection's `writable` and `path_ops::active_shape_path` refuse results.
+- On sync: nothing upstream knows about it.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)

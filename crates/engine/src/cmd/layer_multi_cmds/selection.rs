@@ -270,6 +270,8 @@ pub fn select(s: &mut Session, p: &Value) -> Result<Value> {
     let id = selection_target(s, p)?;
     let mode = p.get("mode").and_then(Value::as_str).unwrap_or("replace");
     let st = s.active().ok_or(EngineError::NoDocument)?;
+    // fork: a live vector effect's result selects the shape it came from (UPSTREAM.md › More live vector effects).
+    let id = crate::cmd::hr_vector_fx::source_of(&st.doc, id).unwrap_or(id);
     if st.doc.layer(id).is_none() {
         return Err(EngineError::NoLayer(id));
     }

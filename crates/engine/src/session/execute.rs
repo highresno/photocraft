@@ -281,6 +281,7 @@ impl Session {
             smart_cmds::refresh_after_filter_mask_edit(&mut doc, id)?;
         }
         crate::cmd::hr_vector_fx::refresh(&mut doc); // fork: live Symmetry and Offset Path
+        crate::cmd::hr_vector_fx::not_generated(&doc, &mut active); // fork: a live effect's result is never the target
         // fork: effect layers follow the layers below them (fx_layer_cmds).
         crate::fx_layer_cmds::refresh_all(&mut doc);
         crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork: one vector layer type

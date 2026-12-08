@@ -284,6 +284,16 @@ pub fn source_of(doc: &Document, id: LayerId) -> Option<LayerId> {
     doc.layer(src).is_some().then_some(src)
 }
 
+/// fork: `active` moved off a live effect's result onto the shape it came from (or cleared when
+/// that is gone), so nothing edits a result before Apply.
+pub fn not_generated(doc: &Document, active: &mut Option<LayerId>) {
+    if let Some(id) = *active
+        && doc.layer(id).is_some_and(is_generated)
+    {
+        *active = source_of(doc, id).filter(|s| doc.layer(*s).is_some_and(|l| !is_generated(l)));
+    }
+}
+
 type M = [f64; 6];
 
 fn apply(m: &M, p: Point) -> Point {

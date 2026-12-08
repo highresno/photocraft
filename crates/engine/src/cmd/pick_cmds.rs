@@ -148,6 +148,9 @@ fn pick_targets(doc: &Document, x: i32, y: i32, group: bool, move_auto_select: b
     let iso = isolated(doc);
     let mut out = Vec::new();
     for hit in layers_hit_near(doc, x, y, true, near) {
+        // fork: a live vector effect's result is never picked itself, only the shape it came
+        // from, so its points can't be edited before Apply (UPSTREAM.md › More live vector effects).
+        let hit = crate::cmd::hr_vector_fx::source_of(doc, hit).unwrap_or(hit);
         let locks = doc.effective_locks(hit);
         if locks.all || (move_auto_select && locks.position) || iso.is_some_and(|g| child_within(doc, g, hit).is_none()) {
             continue;

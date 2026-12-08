@@ -197,6 +197,10 @@ pub(crate) fn active_type_path(app: &PhotocraftApp) -> Option<(u64, Path)> {
 pub(crate) fn active_shape_path(app: &PhotocraftApp) -> Option<(u64, Path)> {
     let st = app.session.active()?;
     let l = st.active_layer.and_then(|id| st.doc.layer(id))?;
+    // fork: a live vector effect's result has no points to edit until Apply (UPSTREAM.md › More live vector effects).
+    if photocraft_engine::cmd::hr_vector_fx::is_generated(l) {
+        return None;
+    }
     match &l.content {
         // fork: the sharp path of a shape with Live Corners (UPSTREAM.md › Live corners on paths).
         LayerContent::Shape(sh) => Some((l.id.0, photocraft_engine::hr_live_corners::source(l).map_or_else(|| sh.path.clone(), |(p, _)| p))),

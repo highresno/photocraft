@@ -196,3 +196,16 @@ fn old_files_move_into_the_effects_list() {
     assert!(!l.xmp.as_deref().unwrap().contains(super::FX));
     assert!(dark(&s, 160, 100));
 }
+
+#[test]
+fn a_live_result_is_never_picked_or_selected_itself() {
+    let (mut s, _, id) = setup();
+    s.execute("vector.effects", json!({"symmetry": {"mode": "vertical", "center": [100, 100]}})).unwrap();
+    let doc = s.active().unwrap().doc.clone();
+    // Not in Group mode either: a click on the mirror picks the drawn shape, never the mirror.
+    let picked = crate::pick_cmds::hr_move_auto_select_target(&doc, [160.0, 100.0], false, 2.0);
+    assert_eq!(picked, Some(id));
+    let mirror = doc.walk().into_iter().find(|(_, _, l)| is_generated(l)).map(|(_, _, l)| l.id).unwrap();
+    s.execute("layer.select", json!({"layer": mirror.0})).unwrap();
+    assert_eq!(s.active().unwrap().active_layer, Some(id));
+}

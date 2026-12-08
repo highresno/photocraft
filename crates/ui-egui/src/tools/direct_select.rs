@@ -452,7 +452,8 @@ pub(crate) fn writable(app: &PhotocraftApp, target: &PathRef) -> bool {
         PathRef::Layer(id) | PathRef::TypePath(id) => app.session.active().is_some_and(|st| {
             let id = photocraft_doc::LayerId(*id);
             let locks = st.doc.effective_locks(id);
-            st.doc.layer(id).is_some() && !locks.all && !locks.pixels
+            // fork: nor a live vector effect's result, until Apply (UPSTREAM.md › More live vector effects).
+            st.doc.layer(id).is_some_and(|l| !photocraft_engine::cmd::hr_vector_fx::is_generated(l)) && !locks.all && !locks.pixels
         }),
         _ => app.session.active().is_some(),
     }
