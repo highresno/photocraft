@@ -131,6 +131,17 @@ the same commit. Format:
   new uses that mean the visible canvas through `hr_canvas`, then set the new count).
 - Paste and Place go to the active board (`hr_model::view_board` asks `hr_canvas::noted_active`
   first; the view centre is only the fallback).
+- Round 2 (2026-12-08, Magnus): dragging a layer onto another board makes that board the one
+  Layers and Artboards show (`panels/hr_artboards.rs` `Seen` also watches the active layer's
+  board); a middle-click on a board row in Artboards deletes it, as in Layers; boards added with
+  the "+" buttons get the Artboard tool bar's background like drawn ones (`layer.artboard.addBeside`
+  takes `background`/`color`; `tools/artboard_tool.rs`, `panels/hr_artboards.rs`); while
+  transforming, the moving pixels show faintly in full and solid only inside the active board,
+  not cut at the hidden canvas edge (`tools/transform_tool/draw.rs` `add_clipped`, `clip_to_rect`);
+  a selected layer dragged wholly off its board shows faintly with a dashed box
+  (`canvas/hr_off_board.rs`) and a Move press there picks it (`hr_canvas::off_board_at`, hooked in
+  `pick_cmds::pick`), so it can be dragged back. On sync: if upstream changes `clip_to_canvas`,
+  keep its board clip in `add_clipped`.
 - On sync: a new `Guides { .. }` literal upstream needs `..Default::default()`. If upstream
   changes how guides map under `transform_doc_marks`, map `hr_boards` the same way. If upstream
   adds a feature that measures "the canvas", route it through `hr_canvas`.

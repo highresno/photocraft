@@ -29,6 +29,7 @@ pub mod gpu_canvas;
 pub mod guide_select;
 mod hr_board_origin; // fork: artboards past the top and left
 pub mod hr_canvas; // fork: UPSTREAM.md › The active artboard is the canvas
+mod hr_off_board; // fork: UPSTREAM.md › The active artboard is the canvas
 mod hr_sharp_zoom; // fork: sharp type and shapes when zoomed in
 pub mod layer_pick_ui;
 pub mod move_ui;
@@ -1751,6 +1752,9 @@ fn paint_primary_overlays(app: &mut PhotocraftApp, ui: &mut egui::Ui, view: &mut
     crate::transform_tool::draw_content(app, painter, xf);
     // So are Puppet Warp's, Perspective Warp's and Vanishing Point's warped pixels (#7781).
     crate::distort_ui::draw_content(app, painter, xf);
+    if app.session.active_index() == Some(idx) {
+        hr_off_board::draw(app, painter, xf); // fork: a layer dragged off its board
+    }
     if app.ui.extras.grid && app.ui.view.extras {
         crate::rulers::draw_grid(app, painter, xf, doc);
     }

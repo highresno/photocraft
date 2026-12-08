@@ -8,7 +8,7 @@
 //! Rotation, Trim, Reveal All) asks this module, never `doc.bounds()`. With the model off (tests,
 //! the CLI) it is the document's canvas, so upstream's behaviour is unchanged.
 
-use photocraft_doc::{Document, LayerId};
+use photocraft_doc::{Document, Layer, LayerId};
 use photocraft_geom::Rect;
 
 use super::hr_model::enabled;
@@ -214,4 +214,25 @@ pub fn flat_board(doc: &Document) -> std::borrow::Cow<'_, Document> {
         }
         _ => Cow::Borrowed(doc),
     }
+}
+
+/// The bounds of layer `id` when they lie wholly outside its own board (dragged off it), so the
+/// board hides it: the shell then shows it faintly while it is selected, and a Move press there
+/// picks it so it can be dragged back. `None` with the model off or while any of it shows.
+pub fn off_board(doc: &Document, id: LayerId) -> Option<Rect> {
+    if !super::hr_model::enabled() {
+        return None;
+    }
+    let board = doc.artboard_of(id).and_then(|b| doc.layer(b)).and_then(Layer::artboard)?.rect;
+    let b = doc.layer(id).and_then(super::hr_model::nest_bounds).filter(|b| !b.is_empty())?;
+    b.intersect(&board).is_empty().then_some(b)
+}
+
+/// The selected layer that lies wholly off its board at document point (`x`, `y`) (see
+/// [`off_board`]), topmost first.
+pub fn off_board_at(s: &Session, x: i32, y: i32) -> Option<LayerId> {
+    let st = s.active()?;
+    let doc = &st.doc;
+    let selected = st.selected_layers();
+    doc.walk().iter().rev().map(|(_, _, l)| l.id).filter(|id| selected.contains(id)).find(|id| off_board(doc, *id).is_some_and(|b| b.contains(x, y)))
 }

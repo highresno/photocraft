@@ -219,7 +219,9 @@ fn pick(s: &mut Session, p: &Value) -> Result<Value> {
             None => all.first().copied(),
         }
     } else {
-        pick_target(&doc, x, y, group, move_auto_select, near)
+        // fork: a selected layer dragged wholly off its board is still picked where it lies, so
+        // it can be dragged back (UPSTREAM.md › The active artboard is the canvas).
+        pick_target(&doc, x, y, group, move_auto_select, near).or_else(|| crate::artboard_cmds::hr_canvas::off_board_at(s, x, y))
     };
     let Some(target) = target else { return Ok(json!({ "layer": null })) };
     if p.get("select").and_then(Value::as_bool).unwrap_or(true) {
