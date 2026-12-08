@@ -381,7 +381,8 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
         let search_w = super::layers::hr_header_cols(ui, avail).lead;
         // What is left between the type menu and the fold button; the count (with its divider)
         // is right-aligned in it and gives way when it doesn't fit.
-        let rest = (avail - search_w - gap - kind_w - gap - btn).max(0.0);
+        let view_w = super::hr_layers_controls::view_button_width(btn, gap); // fork: UPSTREAM.md › Shy layers
+        let rest = (avail - search_w - gap - kind_w - gap - view_w - btn).max(0.0);
         let count_w = 1.0 + 2.0 * gap + count_g.size().x;
         let show_count = rest >= count_w + gap;
 
@@ -408,6 +409,8 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
         }
         ui.add_space(gap);
         kind_menu(app, ui, &t, kind_w, h);
+        ui.add_space(gap);
+        super::hr_layers_controls::view_button(app, ui, &t, btn);
         ui.add_space(gap);
         if show_count {
             ui.add_space(rest - count_w);

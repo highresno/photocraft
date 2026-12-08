@@ -317,7 +317,20 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             // The drawn rows, top to bottom (#1721): the space between them and below the last
             // one is a drop zone too.
             let mut drawn: Vec<(LayerId, Rect)> = Vec::new();
-            for &(depth, l) in &rows {
+            // fork: shy layers fold into a line in the Standard view (UPSTREAM.md › Shy layers).
+            let shy = super::hr_layers_controls::shy_rows(app, &rows);
+            let controls = super::hr_layers_controls::on(app);
+            let mut shy_open = false;
+            for (i, &(depth, l)) in rows.iter().enumerate() {
+                if shy.get(i).copied().unwrap_or(false) {
+                    if i == 0 || !shy.get(i - 1).copied().unwrap_or(false) {
+                        let n = rows.iter().skip(i).zip(shy.iter().skip(i)).take_while(|(_, s)| **s).filter(|((_, x), _)| x.hr_shy).count();
+                        shy_open = super::hr_layers_controls::shy_line(ui, l.id.0, n);
+                    }
+                    if !shy_open {
+                        continue;
+                    }
+                }
                 // Select › Isolate Layers.
                 if !photocraft_engine::select_extra_cmds::isolation_shows(&doc, &isolated, l.id) {
                     continue;
@@ -335,10 +348,13 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 // fork: folded effects keep their "Effects" row, with a count (UPSTREAM.md › Folded
                 // effects keep their Effects row).
                 let folded = fx_collapsed.contains(&l.id);
-                if !l.effects.items.is_empty() {
+                // fork: the Controls view shows no effects lists (UPSTREAM.md › Shy layers).
+                if !controls && !l.effects.items.is_empty() {
                     effect_rows(app, ui, l, depth, folded, &mut actions);
                 }
-                crate::smart_ui::filter_rows(app, ui, &doc, l, depth, folded, &mut actions);
+                if !controls {
+                    crate::smart_ui::filter_rows(app, ui, &doc, l, depth, folded, &mut actions);
+                }
             }
             // The bottom of everything drawn: the last layer's effect and Smart Filter rows sit
             // under its own row (#8764).

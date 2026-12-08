@@ -63,6 +63,26 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Shy layers and the Controls view (since 2026-12-08)
+- What: a button beside the Layers panel's type menu ("All") switches the list between Standard
+  and Controls. Controls keeps only the layers themselves (thumbnail and name): the right side
+  (lock, kind, effects, blend icon) and effects lists go, and the eye column holds a Shy switch
+  instead of the eye. In Standard, a shy layer (and everything inside a shy group) folds into a
+  thin line; consecutive shy layers share one line; a click on the line unfolds them (for the
+  session) and a click folds them again. Searching or filtering shows shy layers as usual. Shy
+  never changes visibility or rendering; it is undoable, allowed on locked layers, and saved in
+  the native file (not in PSD).
+- Why: Magnus (2026-12-08): After Effects-style shy to tidy a big stack without changing what
+  shows; the Controls view is meant to get more per-layer switches later.
+- Files: `crates/doc/src/lib.rs` (`Layer::hr_shy`), `crates/format/src/manifest.rs` +
+  `convert.rs` (`hr_shy`, default false), `crates/engine/src/cmd/hr_shy_cmds.rs` (new,
+  `layer.setShy`, registered in `cmd.rs`), `crates/ui-egui/src/panels/hr_layers_controls.rs`
+  (new: view button, switch column, shy lines), `// fork:` lines in `panels/layers.rs` (row
+  loop), `panels/layer_row.rs` (eye column / indicators), `panels/hr_layers_finder.rs` (button
+  on the Finder line), `state/panel_state.rs` (`hrControls`), `hr_labels.rs` (aliases).
+- On sync: a new `Layer { .. }` literal upstream needs `hr_shy: false`. If upstream reworks the
+  Layers row loop or row layout, keep the shy fold before each row and the Controls branches.
+
 ### Effects ignore artboard edges (since 2026-12-08)
 - What: Bevel & Emboss has a checkbox "Ignore Artboard Edges" (on by default, also for existing
   and opened bevels). Where a layer is cut off by the canvas (the artboard), that edge is no

@@ -46,6 +46,9 @@ pub struct LayersPanelOptions {
     pub hr_find_kind: String,
     /// fork: the one-time switch to compact rows for the Finder has run.
     pub hr_finder_migrated: bool,
+    /// fork: the list shows the Controls view (shy switches) instead of Standard rows
+    /// (UPSTREAM.md › Shy layers).
+    pub hr_controls: bool,
 }
 
 impl LayersPanelOptions {
@@ -64,6 +67,7 @@ impl LayersPanelOptions {
             hr_find_text: String::new(), // fork
             hr_find_kind: String::new(), // fork
             hr_finder_migrated: false,   // fork
+            hr_controls: false,          // fork
         }
     }
 }

@@ -48,6 +48,7 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("edit.preferences.rawDefaults", &["Camera Raw Defaults"]),
     aka("select.selectAndMask", &["Refine Edge", "Refine Mask"]),
     aka("image.canvasSize", &["Canvas Size"]),
+    aka("layer.setShy", &["Shy", "Hide Shy Layers", "Collapse Layer"]),
     aka("window.panel.mergeShapes", &["Shape Modes", "Boolean"]),
     aka("filter.stylize.hrSmartGlow", &["Glow", "Neon", "Bloom", "Fog Glow", "Glare", "Light Streak"]),
     // Vector effects (UPSTREAM.md › More live vector effects)

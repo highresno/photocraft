@@ -234,6 +234,7 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
         video: l.video.as_ref().map(|v| video_m(v, sink)),
         xmp: l.xmp.as_deref().map(str::to_string),
         hr_xform: hr_xform_m(l, sink), // fork: UPSTREAM.md › Non-destructive layer transforms
+        hr_shy: l.hr_shy,              // fork: UPSTREAM.md › Shy layers
     }
 }
 
@@ -666,6 +667,7 @@ impl Loader<'_> {
             video: m.video.as_ref().map(|v| self.video(v)).transpose()?,
             xmp: m.xmp.as_deref().map(Arc::from),
             hr_xform,
+            hr_shy: m.hr_shy, // fork: UPSTREAM.md › Shy layers
         })
     }
 

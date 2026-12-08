@@ -104,6 +104,7 @@ pub mod image_cmds;
 pub mod layer_copy_cmds;
 pub mod layer_css_cmds;
 pub mod layer_label_cmds;
+pub mod hr_shy_cmds; // fork: UPSTREAM.md › Shy layers
 // fork: After Effects-style effect layers (UPSTREAM.md › Effect layers).
 pub mod fx_layer_cmds;
 // fork: Pathfinder on vector shapes (UPSTREAM.md › Merge Shapes panel).
@@ -1458,6 +1459,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::adjust_cmds::specs());
     v.extend(crate::layer_menu_cmds::specs());
     v.extend(crate::layer_label_cmds::specs());
+    v.extend(crate::cmd::hr_shy_cmds::specs()); // fork: shy layers
     v.extend(crate::fx_layer_cmds::specs()); // fork: effect layers
     v.extend(crate::cmd::hr_pathfinder_cmds::specs()); // fork: Pathfinder
     v.extend(crate::cmd::hr_mask_transfer::specs()); // fork: one mask behaviour everywhere

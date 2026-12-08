@@ -238,7 +238,10 @@ pub(super) fn layer_row(
     paint_row_background(&painter, &t, (l, label), rect, selected, is_hovered);
     // fork: a top-level thumbnail starts right at the eye column's divider (it was 4 pt right of it).
     let mut x = rect.left() + 6.0 - EYE_GAP;
-    let eye_resp = eye_column(app, ui, l, row, rect, actions);
+    // fork: the Controls view puts the row's switches (Shy) in the eye column (UPSTREAM.md › Shy layers).
+    let controls = super::hr_layers_controls::on(app);
+    let eye_resp =
+        if controls { super::hr_layers_controls::switch_column(ui, l, eye_cell(rect), actions) } else { eye_column(app, ui, l, row, rect, actions) };
     // Everything but the thumbnails, the indentation and the name, so a narrow panel squeezes
     // the indentation first, then the thumbnails (a layer with two masks has three).
     let others = 6.0
@@ -294,7 +297,9 @@ pub(super) fn layer_row(
     paint_target_brackets(app, &painter, &t, &rc);
     // Right-hand indicators first; the name gets what is left and ends in "…" (#144).
     let fx_open = app.session.active().is_none_or(|d| !d.fx_collapsed.contains(&l.id));
-    let (name_right, indicators, fx_toggled) = crate::layer_row_ui::indicators(ui, &painter, rect, x, l, fx_open, actions);
+    // fork: the Controls view keeps only the layer itself: no lock, kind, effects or blend icon.
+    let (name_right, indicators, fx_toggled) =
+        if controls { (rect.right() - 8.0, Vec::new(), false) } else { crate::layer_row_ui::indicators(ui, &painter, rect, x, l, fx_open, actions) };
     // Dragging the fx badge drags all the layer's effects, not the layer (Photoshop). Like the eye,
     // it takes the drag from the row; clicks still reach the row.
     if let Some(&(_, badge)) = indicators.iter().find(|(k, _)| *k == crate::layer_row_ui::Indicator::Fx)

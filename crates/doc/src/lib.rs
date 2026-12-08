@@ -742,6 +742,9 @@ pub struct Layer {
     /// fork: a transformed pixel layer's original pixels and map (UPSTREAM.md › Non-destructive
     /// layer transforms). `None` for layers never scaled or rotated, and for every other kind.
     pub hr_xform: Option<Box<hr_xform::PixelXform>>,
+    /// fork: shy (UPSTREAM.md › Shy layers): the Layers panel folds the layer into a thin line.
+    /// Panel-only; it never changes visibility or rendering.
+    pub hr_shy: bool,
 }
 
 impl Layer {
@@ -778,6 +781,7 @@ impl Layer {
             video: None,
             xmp: None,
             hr_xform: None,
+            hr_shy: false,
         }
     }
     pub fn raster(name: impl Into<String>, format: PixelFormat) -> Self {

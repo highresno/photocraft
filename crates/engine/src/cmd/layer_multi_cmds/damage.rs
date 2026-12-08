@@ -190,6 +190,7 @@ fn layer_pixels_cmp(a: &Layer, b: &Layer, surf: SurfaceCmp) -> bool {
         video: _,
         xmp: _,
         hr_xform: _, // fork: the original isn't drawn
+        hr_shy: _,   // fork: panel-only (UPSTREAM.md › Shy layers)
     } = a;
     *id == b.id
         && *visible == b.visible
