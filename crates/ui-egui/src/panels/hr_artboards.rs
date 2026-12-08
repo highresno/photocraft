@@ -26,9 +26,10 @@ pub(crate) enum Scope {
     Outside,
 }
 
-/// The active layer the scope last followed: (engine active-layer change count, layer).
+/// The active layer the scope last followed: (engine active-layer change count, layer, the board
+/// it was on). The board is part of it so a layer moved onto another board takes the scope along.
 #[derive(Clone, Copy, PartialEq)]
-struct Seen(u64, Option<LayerId>);
+struct Seen(u64, Option<LayerId>, Option<LayerId>);
 
 fn scope_id(doc: u64) -> egui::Id {
     egui::Id::unique(("hr-artboard-scope", doc))
@@ -68,7 +69,7 @@ pub(crate) fn scope(app: &PhotocraftApp, ctx: &egui::Context) -> Option<Scope> {
         return None;
     }
     let key = doc.id.0;
-    let now = Seen(app.session.active_layer_changes(), st.active_layer);
+    let now = Seen(app.session.active_layer_changes(), st.active_layer, st.active_layer.and_then(|a| doc.artboard_of(a)));
     let before = ctx.data(|d| d.get_temp::<Seen>(seen_id(key)));
     let mut s = ctx.data(|d| d.get_temp::<Scope>(scope_id(key)));
     if before != Some(now) {
