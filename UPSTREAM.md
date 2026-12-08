@@ -102,6 +102,20 @@ the same commit. Format:
   commands out of the modal. Other long jobs (Content-Aware Fill, saves in the foreground, …)
   keep upstream's dialog.
 
+### Copying layers copies what the canvas shows (since 2026-12-08)
+- What: Copy with several layers selected (or a group, fill or other layer without pixels of its
+  own) puts on the clipboard what those layers show on the canvas: still inside their artboard
+  (cut at its edge), under their groups' opacity and blending, and with a hidden layer among them
+  left hidden. The board's own background is left out unless the board itself is copied. Paste
+  still recreates the layers whole, as before.
+- Why: copying from the Layer Stack gave a picture twice the board's width (art past the edge)
+  with hidden layers showing, not what Magnus saw.
+- Files: `crates/engine/src/cmd/edit_cmds.rs` (`shown_in_place`, the `(None, Some(_))` arm of
+  `copy`, `// fork:` lines); test `several_layers_copied_from_a_board_show_what_the_canvas_shows`
+  in `edit_cmds/tests.rs`.
+- On sync: if upstream changes how `copy` renders whole layers, keep rendering them in place in
+  the stack (board clip, hidden stays hidden) for the clipboard pixels.
+
 ### Effects menu tabs (since 2026-12-08)
 - What: the Effects (Filter) menu opens with two tabs at the top, **Pixel Effects** (the whole
   filter catalogue, as before) and **Vector Effects** (Symmetry, Offset Path and every other live

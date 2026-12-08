@@ -2002,3 +2002,33 @@ fn select_all_copy_of_a_small_patch_has_the_patch_bounds() {
         assert_eq!(s.clipboard.as_ref().unwrap().bounds, Rect::from_xywh(300, 400, 200, 200));
     }
 }
+
+/// fork (Magnus 2026-12-08): several layers copied from an artboard copy what the canvas shows:
+/// cut at the board's edge, and a hidden layer among them stays hidden in the pixels.
+#[test]
+fn several_layers_copied_from_a_board_show_what_the_canvas_shows() {
+    let (mut s, red, a, _b) = two_boards();
+    s.execute("layer.select", json!({"layer": red.0})).unwrap();
+    let big = s.execute("layer.new.layer", json!({"name": "Big"})).unwrap()["layer"].as_u64().map(LayerId).unwrap();
+    let hidden = s.execute("layer.new.layer", json!({"name": "Hidden"})).unwrap()["layer"].as_u64().map(LayerId).unwrap();
+    s.edit("paint", |doc, _| {
+        doc.layer_mut(big).unwrap().surface_mut().unwrap().fill_rect(Rect::new(0, 0, 100, 80), &[0.0, 0.0, 1.0, 1.0]);
+        let h = doc.layer_mut(hidden).unwrap();
+        h.surface_mut().unwrap().fill_rect(Rect::new(10, 10, 60, 60), &[0.0, 1.0, 0.0, 1.0]);
+        h.visible = false;
+        Ok(())
+    })
+    .unwrap();
+    let doc = &s.active().unwrap().doc;
+    assert_eq!(doc.artboard_of(big), Some(a), "the new layers are on board A");
+    let board = doc.layer(a).unwrap().artboard().unwrap().rect;
+    s.execute("layer.select", json!({"layer": red.0})).unwrap();
+    s.execute("layer.select", json!({"layer": big.0, "mode": "toggle"})).unwrap();
+    s.execute("layer.select", json!({"layer": hidden.0, "mode": "toggle"})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    let clip = s.clipboard.as_ref().unwrap();
+    assert!(!clip.bounds.is_empty() && clip.bounds.intersect(&board) == clip.bounds, "inside the board: {:?} vs {board:?}", clip.bounds);
+    let mut px = [0.0f32; 4];
+    clip.surface.read_pixel(board.x0 + 2, board.y0 + 2, &mut px);
+    assert!(px[1] < 0.5 && px[2] > 0.5, "the hidden green layer stays hidden: {px:?}");
+}

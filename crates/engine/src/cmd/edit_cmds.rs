@@ -152,6 +152,49 @@ fn whole_layers(d: &crate::DocState, ids: &[LayerId]) -> Option<Box<Document>> {
     Some(Box::new(copies))
 }
 
+/// fork: a scratch document that shows only layers `ids` as the canvas shows them: their
+/// ancestors kept (an artboard clips them, a group's opacity and blending apply), every other
+/// layer left out, and an artboard's background left out unless the board itself was copied.
+/// `force_visible` shows a lone copied layer even when it is hidden (Copy of a hidden group
+/// still copies what it holds); several copied layers keep their own visibility.
+fn shown_in_place(doc: &Document, ids: &[LayerId], force_visible: bool) -> Document {
+    fn holds(l: &Layer, ids: &[LayerId], depth: usize) -> bool {
+        if ids.contains(&l.id) {
+            return true;
+        }
+        match &l.content {
+            LayerContent::Group(g) if depth < photocraft_doc::MAX_GROUP_DEPTH => g.children.iter().any(|c| holds(c, ids, depth + 1)),
+            _ => false,
+        }
+    }
+    fn keep(layers: &[Layer], ids: &[LayerId], force_visible: bool, depth: usize) -> Vec<Layer> {
+        let mut out = Vec::new();
+        for l in layers {
+            if ids.contains(&l.id) {
+                let mut l = l.clone();
+                l.visible |= force_visible;
+                out.push(l);
+            } else if holds(l, ids, depth)
+                && let LayerContent::Group(g) = &l.content
+            {
+                let children = keep(&g.children, ids, force_visible, depth + 1);
+                let mut group = l.clone();
+                if let LayerContent::Group(g) = &mut group.content {
+                    g.children = children;
+                    if let Some(ab) = &mut g.artboard {
+                        ab.background = photocraft_doc::ArtboardBackground::Transparent;
+                    }
+                }
+                out.push(group);
+            }
+        }
+        out
+    }
+    let mut shown = scratch_doc(doc);
+    shown.layers = keep(&doc.layers, ids, force_visible, 0);
+    shown
+}
+
 fn has_doc(s: &Session) -> std::result::Result<(), String> {
     s.active().map(|_| ()).ok_or_else(|| "no document open".into())
 }
@@ -304,11 +347,13 @@ fn copy(s: &mut Session, merged: bool) -> Result<Value> {
             // shows. Adjustment layers show nothing by themselves, so their clip spans the canvas
             // they apply to: Paste places them as a full-canvas layer, and the UI still mirrors
             // the clip to the OS clipboard (an empty clip would let a stale OS image replace it).
-            (None, Some(copies)) => {
-                let mut shown = (**copies).clone();
-                for l in &mut shown.layers {
-                    l.visible = true;
-                }
+            // fork: the pixels are what the layers show on the canvas: in place in the layer
+            // stack (their artboard clips them, their groups' opacity and blending apply) and
+            // with a layer hidden inside a selection left hidden. Taken out of the stack they
+            // showed art past the board's edge and hidden layers (Magnus 2026-12-08).
+            (None, Some(_)) => {
+                let ids = if several.is_empty() { vec![id] } else { several.clone() };
+                let shown = shown_in_place(&d.doc, &ids, several.is_empty());
                 let clip = lift(&merged_surface(&shown), None, canvas)?;
                 let bounds = if clip.bounds.is_empty() { canvas } else { clip.bounds };
                 Clip { components: None, layers, bounds, ..clip }
