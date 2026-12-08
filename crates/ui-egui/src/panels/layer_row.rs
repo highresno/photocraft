@@ -354,7 +354,8 @@ pub(super) fn layer_row(
         actions.push(("select.loadSelection".into(), p));
     } else if let Some(cmd) = mask_toggle {
         actions.push(cmd);
-    } else if resp.clicked() && !frame_clicked && !eye_resp.clicked() && !toggled && !fx_toggled && !masks.clicked {
+    } else if resp.clicked() && !frame_clicked && !eye_resp.clicked() && !toggled && !fx_toggled && !masks.clicked && l.artboard().is_none() {
+        // fork: an artboard row isn't selected by a click (UPSTREAM.md › Artboard row in Layers).
         if l.frame.is_some() {
             app.ui.frame_tool.selected = Some(l.id.0);
             app.ui.frame_tool.target =
@@ -368,7 +369,14 @@ pub(super) fn layer_row(
     // #2812) and a Smart Object thumbnail its contents, and a type thumbnail edits its text;
     // anywhere else on the row opens Layer Style (#350, #537).
     // The first click already made this the active layer.
-    handle_row_double_click(app, ui.ctx(), &rc, name_rect, actions);
+    if l.artboard().is_some() {
+        // fork: double-clicking an artboard row opens Artboard Size for it (UPSTREAM.md › Artboard row in Layers).
+        if resp.double_clicked() {
+            actions.extend(super::hr_artboards::size_dialog_actions(l));
+        }
+    } else {
+        handle_row_double_click(app, ui.ctx(), &rc, name_rect, actions);
+    }
     fork_rename_field(ui, &t, &rc, (name_rect, x, name_right), actions); // fork
     row_context_menu(app, ui, &rc, &eye_resp, actions);
     fork_middle_delete(l, &resp, &masks, actions); // fork

@@ -162,32 +162,45 @@ pub(crate) fn layers_header(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let Some(st) = app.session.active() else { return };
     let t = Tokens::get(ui.ctx());
     let name = scope_name(&st.doc, s);
-    let selected = matches!(s, Scope::Board(id) if st.active_layer == Some(id));
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-    let bg = if selected {
-        t.accent_soft
-    } else if resp.hovered() {
-        t.hover
-    } else {
-        Color32::TRANSPARENT
+    // Never selected by a click (it only got highlighted by mistake); a double-click opens
+    // Artboard Size for this board.
+    let board = match s {
+        Scope::Board(id) => st.doc.layer(id).cloned(),
+        Scope::Outside => None,
     };
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
+    let bg = if resp.hovered() && board.is_some() { t.hover } else { Color32::TRANSPARENT };
     ui.painter().rect_filled(rect, t.radius_sm, bg);
     let icon = Rect::from_center_size(pos2(rect.left() + 14.0, rect.center().y), vec2(14.0, 14.0));
     icons::image(if s == Scope::Outside { "layers" } else { "artboard" }, 14.0, t.accent_text).paint_at(ui, icon);
     ui.painter().text(pos2(rect.left() + 28.0, rect.center().y), egui::Align2::LEFT_CENTER, &name, crate::theme::semibold(12.0), t.text);
     let tip = match s {
-        Scope::Board(_) => tl!("Layers shows only this artboard. Click to select the artboard; turn on All to see every artboard."),
+        Scope::Board(_) => tl!("Layers shows only this artboard. Double-click to change its size; turn on All to see every artboard."),
         Scope::Outside => tl!("Layers shows the layers that are on no artboard. Turn on All to see every artboard."),
     };
     let resp = resp.on_hover_text(tip);
-    if resp.clicked()
-        && let Scope::Board(id) = s
-        && let Err(e) = app.run("layer.select", json!({"layer": id.0}))
+    if resp.double_clicked()
+        && let Some(board) = board
     {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        let ctx = ui.ctx().clone();
+        for (id, p) in size_dialog_actions(&board) {
+            let r = if p.is_null() { crate::menus::invoke(app, &ctx, &id, json!({})) } else { app.run(&id, p) };
+            if let Err(e) = r {
+                app.ui.status = e;
+                app.ui.status_error = true;
+                break;
+            }
+        }
     }
     ui.add_space(2.0);
+}
+
+/// Commands that open Image › Artboard Size for `board`: make it the active artboard (by selecting
+/// its top layer, so the board row itself doesn't get selected), then open the dialog (`Null`
+/// params = the menu item, which shows the dialog).
+pub(crate) fn size_dialog_actions(board: &Layer) -> Vec<(String, Value)> {
+    let target = board.children().and_then(|c| c.last()).map_or(board.id, |c| c.id);
+    vec![("layer.select".into(), json!({"layer": target.0})), ("image.canvasSize".into(), Value::Null)]
 }
 
 /// Width the All button takes beside Opacity and Fill (0 when the document has no artboards).

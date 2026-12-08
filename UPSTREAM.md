@@ -3477,6 +3477,22 @@ the same commit. Format:
   `hr_vector_fx::specs`, UI `Kind::Layer` and `COPY` fields in `hr_vector_fx_more_ui.rs`; glossary rows.
 - On sync: nothing upstream knows about it.
 
+### Artboard row in Layers; new documents get only the Background (since 2026-12-08)
+- Why: Magnus (2026-12-08): a new document got two layers (empty Layer 1 + the Background fill);
+  he wants only the Background. The artboard row in Layers got highlighted by mistake when
+  clicked; he wants it not selectable, and a double-click to open Artboard Size.
+- New documents: with a background colour and the artboard model on, `file.new` drops the empty
+  "Layer 1" from the new board (`crates/engine/src/cmd.rs`, `// fork:` in file.new). Transparent
+  documents keep Layer 1 (nothing to paint on otherwise). Upstream's `new_artboard_document` is
+  unchanged.
+- Artboard row: the header line over Layers (`panels/hr_artboards.rs::layers_header`) and the
+  board rows in All mode (`panels/layer_row.rs`, two `// fork:` lines) no longer select the board
+  on click and have no selected highlight. Double-click selects the board's top layer (so it is
+  the active board) and opens Image › Artboard Size (`image.canvasSize` with the dialog;
+  `hr_artboards::size_dialog_actions`). Double-click no longer renames a board row.
+- On sync: if upstream changes `file.new` or the row click/double-click code in `layer_row.rs`,
+  keep the two fork checks.
+
 Newest first.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)

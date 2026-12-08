@@ -324,7 +324,17 @@ fn build() -> Vec<CommandSpec> {
                 };
                 // fork: every new document is an artboard (UPSTREAM.md › Illustrator-style artboards).
                 let mut doc = if crate::artboard_cmds::hr_model::enabled() || p.get("artboard").and_then(Value::as_bool).unwrap_or(false) {
-                    crate::artboard_cmds::new_artboard_document(name, Size::new(w, h), mode, depth, background)
+                    let mut d = crate::artboard_cmds::new_artboard_document(name, Size::new(w, h), mode, depth, background);
+                    // fork: with a background colour the new board holds only its Background fill
+                    // layer, no empty Layer 1 (UPSTREAM.md › New documents get only the Background).
+                    if crate::artboard_cmds::hr_model::enabled() && background.is_some() {
+                        for board in &mut d.layers {
+                            if let Some(children) = board.children_mut() {
+                                children.retain(|c| c.name != "Layer 1");
+                            }
+                        }
+                    }
+                    d
                 } else if let Some(c) = background.filter(|_| p.get("backgroundLayer").and_then(Value::as_str) == Some("fill")) {
                     // fork: Magnus's New Document makes the bottom layer an unlocked Solid Color
                     // fill layer named "Background" instead of a locked pixel Background.
