@@ -272,6 +272,7 @@ fn doc_pixels_equal(a: &Document, b: &Document) -> bool {
         variables: _,
         timeline: _,
         file_encoding: _,
+        hr_origin: _,
     } = a;
     *size == b.size
         && resolution_dpi.to_bits() == b.resolution_dpi.to_bits()
@@ -420,6 +421,7 @@ pub fn selection_only_change(a: &Document, b: &Document) -> bool {
         variables,
         timeline,
         file_encoding,
+        hr_origin,
     } = a;
     // The ignored fields above are the pixel ones `pixels_equal_with` already compares.
     pixels_equal_with(a, b, video_frames_equal)
@@ -443,6 +445,7 @@ pub fn selection_only_change(a: &Document, b: &Document) -> bool {
         && *variables == b.variables
         && *timeline == b.timeline
         && *file_encoding == b.file_encoding
+        && *hr_origin == b.hr_origin // fork
 }
 
 /// Pixels a single history step can have changed between `a` and `b` (the documents on either

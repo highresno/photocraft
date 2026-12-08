@@ -27,6 +27,7 @@ mod filter_preview;
 mod gesture;
 pub mod gpu_canvas;
 pub mod guide_select;
+mod hr_board_origin; // fork: artboards past the top and left
 mod hr_sharp_zoom; // fork: sharp type and shapes when zoomed in
 pub mod layer_pick_ui;
 pub mod move_ui;
@@ -2271,9 +2272,11 @@ fn layer_picker_eyedropper(app: &mut PhotocraftApp, ui: &egui::Ui, ctx: &egui::C
 /// and the overscroll clamp. Returns the pixel aspect the view is drawn with.
 fn sync_view_to_document(app: &PhotocraftApp, ctx: &egui::Context, view: &mut View, doc: &Document, rect: Rect, ppp: f32) -> f32 {
     let size = [doc.size.width, doc.size.height];
+    hr_board_origin::follow(ctx, view, doc); // fork: UPSTREAM.md › Artboards past the top and left
     if view.doc_size != size {
-        // Like Photoshop: keep the zoom level, re-centre the resized document.
-        if view.doc_size != [0, 0] {
+        // Like Photoshop: keep the zoom level, re-centre the resized document. fork: not an
+        // artboard document, whose canvas just grows round the boards.
+        if view.doc_size != [0, 0] && !hr_board_origin::keeps_centre(doc) {
             view.center = [size[0] as f32 / 2.0, size[1] as f32 / 2.0];
         }
         view.doc_size = size;

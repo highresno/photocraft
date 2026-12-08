@@ -229,6 +229,7 @@ pub(crate) fn fit_canvas(doc: &mut Document) -> (i32, i32) {
     if (sx, sy) != (0, 0) && crate::image_cmds::translate_doc(doc, "artboard", sx, sy).is_err() {
         (sx, sy) = (0, 0);
     }
+    hr_model::note_shift(doc, sx, sy); // fork: the canvas follows (UPSTREAM.md › Artboards past the top and left)
     let size = Size::new((x1 + i64::from(sx)).clamp(1, max) as u32, (y1 + i64::from(sy)).clamp(1, max) as u32);
     if size != doc.size {
         doc.size = size;
@@ -576,6 +577,7 @@ fn add_beside(s: &mut Session, p: &Value) -> Result<Value> {
     let (nid, rect, (fx, fy)) = s.edit(label, |doc, active| {
         if (sx, sy) != (0, 0) {
             crate::image_cmds::translate_doc(doc, cmd, sx, sy)?;
+            hr_model::note_shift(doc, sx, sy); // fork: UPSTREAM.md › Artboards past the top and left
             doc.size = Size::new(grown(doc.size.width, sx), grown(doc.size.height, sy));
             crate::canvas_geom::refresh(doc, crate::canvas_geom::Refresh::Shapes);
         }

@@ -53,6 +53,12 @@ pub fn boards_locked() -> bool {
     enabled() && !EDITING.load(Ordering::Relaxed)
 }
 
+/// fork: the document was moved by (`dx`, `dy`) to keep every board right of and below the canvas
+/// origin; the canvas follows [`Document::hr_origin`] so nothing jumps on screen.
+pub(crate) fn note_shift(doc: &mut Document, dx: i32, dy: i32) {
+    doc.hr_origin = [doc.hr_origin[0].saturating_add(i64::from(dx)), doc.hr_origin[1].saturating_add(i64::from(dy))];
+}
+
 /// Wraps a document that has no artboard in "Artboard 1" over the whole canvas. A Background
 /// layer becomes a normal layer on the board (as Photoshop does when the first board is made);
 /// the board is white behind an opaque Background, else transparent, so a transparent PNG stays

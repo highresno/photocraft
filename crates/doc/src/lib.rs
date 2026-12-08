@@ -1065,6 +1065,13 @@ pub struct Document {
     /// How the document's lossy file was encoded (its JPEG quality, WebP lossy or lossless,
     /// PNG stereo pairing), so a save writes it back the same way rather than at fixed defaults.
     pub file_encoding: FileEncoding,
+    /// fork: how far the document's coordinates have been shifted to keep every artboard right of
+    /// and below the canvas origin (an artboard moved or added above or left of it moves the
+    /// whole document right/down). The canvas keeps the same spot on screen by following it:
+    /// world position = document position − `hr_origin`. Not saved (a reopened file starts at 0);
+    /// undo brings back the old value with the old coordinates (UPSTREAM.md › Artboards past the
+    /// top and left).
+    pub hr_origin: [i64; 2],
 }
 
 /// The encoder settings a document's file was opened or saved with: what File › Save and the
@@ -1140,6 +1147,7 @@ impl Document {
             variables: Variables::default(),
             timeline: None,
             file_encoding: FileEncoding::default(),
+            hr_origin: [0, 0],
         }
     }
 

@@ -784,6 +784,7 @@ impl Loader<'_> {
             variables,
             timeline,
             file_encoding: m.file_encoding,
+            hr_origin: [0, 0], // fork: not saved (UPSTREAM.md › Artboards past the top and left)
             layer_comps,
             last_applied_comp: m.last_applied_comp,
             last_document_state,

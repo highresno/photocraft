@@ -46,6 +46,22 @@ pub(crate) fn violation(id: &str, before: &Document, after: &Document) -> Option
     if before.id != after.id || !checked(id) {
         return None;
     }
+    // fork: an artboard placed above or left of the canvas origin moves the whole document
+    // right/down (UPSTREAM.md › Artboards past the top and left). That isn't an edit of the
+    // locked layers: compare them with the same shift applied.
+    let shifted;
+    let before = match origin_shift(before, after) {
+        Some((dx, dy)) if before.walk().iter().any(|(path, _, _)| before.locks_at(path).all) => {
+            let mut d = before.clone();
+            if crate::image_cmds::translate_doc(&mut d, id, dx, dy).is_err() {
+                return None;
+            }
+            d.hr_origin = after.hr_origin;
+            shifted = d;
+            &shifted
+        }
+        _ => before,
+    };
     for (path, _, old) in before.walk() {
         if !before.locks_at(&path).all {
             continue;
@@ -61,6 +77,15 @@ pub(crate) fn violation(id: &str, before: &Document, after: &Document) -> Option
         }
     }
     None
+}
+
+/// fork: the whole-document shift between `before` and `after` ([`Document::hr_origin`]).
+fn origin_shift(before: &Document, after: &Document) -> Option<(i32, i32)> {
+    let d = [after.hr_origin[0].checked_sub(before.hr_origin[0])?, after.hr_origin[1].checked_sub(before.hr_origin[1])?];
+    if d == [0, 0] {
+        return None;
+    }
+    Some((i32::try_from(d[0]).ok()?, i32::try_from(d[1]).ok()?))
 }
 
 /// Whether a locked layer still draws the same: everything but its name, visibility, locks,

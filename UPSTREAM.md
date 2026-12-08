@@ -458,6 +458,23 @@ the same commit. Format:
   unsnapped (`artboard_tool::press_event`, hook in `canvas/tool_input.rs`), since snapping could
   pull the click off the button onto the board edge.
 
+### Artboards past the top and left (since 2026-12-08)
+- What: artboards can be dragged up and left, and the top and left "+" buttons work. The canvas
+  still starts at (0, 0), so a board placed above or left of it shifts the whole document
+  right/down (upstream `fit_canvas`); now the shift is recorded in `Document::hr_origin` and the
+  view moves its centre with it (also on undo/redo), so nothing jumps on screen. An artboard
+  document no longer re-centres when its canvas grows or shrinks. The locked-layer guard compares
+  locked layers with the shift applied, so a locked layer no longer blocks that move.
+- Why: Magnus: boards moved down/right but not up/left; top/left "+" did nothing visible (the
+  view re-centred and the moved board landed back on the same screen spot).
+- Files: `crates/doc/src/lib.rs` (`hr_origin` field, not saved), `crates/format/src/convert.rs`
+  (load as 0), `crates/engine/src/cmd/layer_multi_cmds/damage.rs` (destructurings),
+  `artboard_cmds.rs` + `artboard_cmds/hr_model.rs` (`note_shift`), `hr_lock_guard.rs`
+  (`origin_shift`), `crates/ui-egui/src/canvas/hr_board_origin.rs` (new) and its hook in
+  `canvas.rs` `sync_view_to_document`.
+- On sync: if upstream adds a Document field or changes `fit_canvas`/`add_beside`'s shift, keep
+  `note_shift` next to every `translate_doc` that keeps boards past the origin.
+
 ### Animation mode (since 2026-12-07)
 - What: a third side of the title bar switch, Pixel | Vector | Animation (capsule look of the
   tool wheel, text only; the tool wheel has the same three). Animation keeps the Pixel or Vector
