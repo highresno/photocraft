@@ -1897,7 +1897,11 @@ the same commit. Format:
   vector mask); Path Selection with nothing selected deletes the active shape layer. A
   double-click on an anchor with Direct Selection toggles corner/smooth (smooth handles in line
   with the neighbours), and the path right-click menu has Make Smooth / Make Corner for the
-  selected anchors. Shape to Path (path right-click menu, under Path to Shape) turns the active
+  selected anchors. Ctrl + double-click on one handle (Direct Selection, or Ctrl held over a Pen
+  or anchor tool) pulls only that handle back into its anchor, so that side's segment goes in
+  straight while the other handle keeps its curve; one undo step (2026-12-08, Magnus;
+  `press_handle` in `tools/hr_anchor_edit.rs`, a `// fork:` hook in `press` in
+  `tools/direct_select.rs`; on sync: keep the hook before the handle drag starts). Shape to Path (path right-click menu, under Path to Shape) turns the active
   shape layer into the Work Path and removes the layer. While a path tool edits a targeted
   vector mask, the part of the layer the mask hides shows tinted white (or red; Preferences ›
   General › Show Hidden Part While Editing a Vector Mask: white, red, off). Display only: the

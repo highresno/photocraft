@@ -753,6 +753,14 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
     {
         return true;
     }
+    // fork: ⌘/Ctrl + double-click on a handle removes just that handle (UPSTREAM.md › Vector-style path tools).
+    if let Hit::Handle(k, h) = hit
+        && mods.command
+        && !convert
+        && crate::hr_anchor_edit::press_handle(app, target, k, h)
+    {
+        return true;
+    }
     let owner = Owner::current(app);
     let ds = &mut app.ui.direct_selection;
     // fork: a press on a selected anchor of another selected path makes that path the one dragged,

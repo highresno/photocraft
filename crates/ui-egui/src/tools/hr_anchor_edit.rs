@@ -7,12 +7,16 @@
 //!   Selection with nothing selected deletes the active shape layer.
 //! * A double-click on an anchor with Direct Selection turns a corner into a smooth point (handles
 //!   in line with its neighbours) and a smooth point into a corner.
+//! * ⌘/Ctrl + double-click on a handle (Direct Selection, or ⌘/Ctrl held over a Pen or anchor
+//!   tool) pulls just that handle back into its anchor, so the segment on that side runs straight
+//!   in; the other handle keeps its curve. One History step.
 //! * Make Smooth / Make Corner in the path right-click menu do that for every selected anchor.
 
 use std::sync::{Mutex, PoisonError};
 
 use photocraft_doc::vector::Path;
 use photocraft_doc::{LayerContent, LayerId};
+use photocraft_vector::edit::Handle;
 use serde_json::{Value, json};
 
 use crate::PhotocraftApp;
@@ -29,6 +33,9 @@ const DOUBLE_CLICK_S: f64 = 0.4;
 
 /// The last press on an anchor: when, on which path, which anchor.
 static LAST_PRESS: Mutex<Option<(f64, PathRef, [usize; 2])>> = Mutex::new(None);
+
+/// The last ⌘/Ctrl press on a handle: when, on which path, which knot, which handle.
+static LAST_HANDLE: Mutex<Option<(f64, PathRef, [usize; 2], Handle)>> = Mutex::new(None);
 
 fn path_of(app: &PhotocraftApp, target: PathRef) -> Option<Path> {
     crate::direct_select::candidates(app).into_iter().find(|(r, _)| *r == target).map(|(_, p)| p)
@@ -209,6 +216,30 @@ pub(crate) fn press_anchor(app: &mut PhotocraftApp, target: PathRef, k: [usize; 
     let smooth = !has_handles(&path, k);
     let selection = DirectSelection { target: Some(target), anchors: vec![k], owner: app.ui.direct_selection.owner.clone(), ..Default::default() };
     if let Err(e) = convert(app, target, &path, &[k], smooth) {
+        app.ui.status = e;
+        app.ui.status_error = true;
+    }
+    app.ui.direct_selection = DirectSelection::default();
+    crate::direct_select::keep_after_command(app, selection);
+    true
+}
+
+/// A ⌘/Ctrl press on handle `h` of knot `k`: the second of a double-click retracts that handle
+/// into its anchor (the knot becomes a corner, its other handle stays where it is). True when it
+/// did (the press then does nothing more).
+pub(crate) fn press_handle(app: &mut PhotocraftApp, target: PathRef, k: [usize; 2], h: Handle) -> bool {
+    let now = app.last_frame_time;
+    let mut last = LAST_HANDLE.lock().unwrap_or_else(PoisonError::into_inner);
+    let double = last.is_some_and(|(t, r, a, lh)| r == target && a == k && lh == h && (now - t).abs() <= DOUBLE_CLICK_S && now != t);
+    *last = if double { None } else { Some((now, target, k, h)) };
+    drop(last);
+    if !double || target == PathRef::Pen {
+        return false;
+    }
+    let Some(anchor) = path_of(app, target).and_then(|p| p.subpaths.get(k[0]).and_then(|sp| sp.knots.get(k[1])).map(|kn| kn.anchor)) else { return false };
+    let selection = DirectSelection { target: Some(target), anchors: vec![k], owner: app.ui.direct_selection.owner.clone(), ..Default::default() };
+    let params = json!({"subpath": k[0], "knot": k[1], "handle": h.name(), "to": [anchor.x, anchor.y], "independent": true});
+    if let Err(e) = app.run("path.moveHandle", with_target(app, target, params)) {
         app.ui.status = e;
         app.ui.status_error = true;
     }
