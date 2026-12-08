@@ -73,7 +73,7 @@ fn a_release_commits_the_offset_the_readout_caps_at() {
     app.session.execute("select.rect", json!({"x": 8, "y": 8, "width": 16, "height": 16})).unwrap();
     app.session.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
     app.session.execute("select.deselect", json!({})).unwrap();
-    super::finish(&mut app, 2.5e7, -2.5e7);
+    super::finish(&mut app, 2.5e7, -2.5e7, None);
     let st = app.session.active().unwrap();
     let s = st.active_layer.and_then(|id| st.doc.layer(id)).and_then(|l| l.surface()).unwrap();
     assert!(s.pixel(16 + 10_000_000, 16 - 10_000_000)[3] > 0.5, "moved by the capped offset");
