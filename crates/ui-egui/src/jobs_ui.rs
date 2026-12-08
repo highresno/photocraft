@@ -959,13 +959,14 @@ pub fn dialog(app: &mut PhotocraftApp, ctx: &egui::Context) {
         Some(j) => j,
         None => {
             let Some(j) = app.session.active_job() else { return };
-            // A save shows its progress in the tab and the status bar; so does a place, which
-            // leaves the view free to zoom and pan while the file is decoded.
-            let place = place_uses_status_bar(
+            // A save shows its progress in the tab and the status bar; so do a place, which
+            // leaves the view free to zoom and pan while the file is decoded, and (fork) every
+            // effect render (UPSTREAM.md › Effect renders show no progress dialog).
+            let in_canvas = progress_in_canvas(
                 &j.command,
                 !app.ui.view.hides_chrome() && app.ui.panels.status_bar && job_in_view(app).is_some_and(|shown| shown.id == j.id),
             );
-            if j.command == "file.automate.batch" || j.elapsed_ms < DIALOG_DELAY_MS || place || app.jobs.saves.iter().any(|s| s.job == j.id) {
+            if j.command == "file.automate.batch" || j.elapsed_ms < DIALOG_DELAY_MS || in_canvas || app.jobs.saves.iter().any(|s| s.job == j.id) {
                 return;
             }
             j
@@ -1143,18 +1144,27 @@ pub fn bytes(b: &[u8]) -> OpenSource {
 mod tests;
 
 /// Placements keep the canvas accessible when progress and Cancel are visible in the status bar.
-fn place_uses_status_bar(command: &str, status_bar_visible: bool) -> bool {
-    status_bar_visible && matches!(command, "file.placeEmbedded" | "file.placeLinked")
+/// fork: so does every effect render, the Filter menu's effects and every edit of a layer's
+/// effects (Lens Flare's values, a slider in Properties, Show/Hide, reorder, …): one rule for all
+/// of them, so an effect never pops a dialog over the image while you work on it; its progress
+/// shows in the canvas info pill (UPSTREAM.md › Effect renders show no progress dialog).
+pub(crate) fn progress_in_canvas(command: &str, status_bar_visible: bool) -> bool {
+    status_bar_visible && (matches!(command, "file.placeEmbedded" | "file.placeLinked") || is_effect_render(command))
+}
+
+/// fork: a job that renders effects: a Filter-menu effect, or an edit of a layer's effects.
+pub(crate) fn is_effect_render(command: &str) -> bool {
+    command.starts_with("filter.") || command.starts_with("layer.smartFilter.")
 }
 
 #[cfg(test)]
 mod place_progress_tests {
     #[test]
     fn placement_modal_depends_on_command_and_visible_progress() {
-        for command in ["file.placeEmbedded", "file.placeLinked"] {
-            assert!(super::place_uses_status_bar(command, true));
-            assert!(!super::place_uses_status_bar(command, false));
+        for command in ["file.placeEmbedded", "file.placeLinked", "filter.render.hrLensFlare", "layer.smartFilter.setParams"] {
+            assert!(super::progress_in_canvas(command, true));
+            assert!(!super::progress_in_canvas(command, false));
         }
-        assert!(!super::place_uses_status_bar("filter.blur", true));
+        assert!(!super::progress_in_canvas("edit.contentAwareFill", true));
     }
 }

@@ -78,6 +78,24 @@ the same commit. Format:
 - On sync: upstream has no Lens Flare of this kind; nothing to merge. If upstream adds its own
   folding-section widget, consider moving `toggle_section` onto it.
 
+### Effect renders show no progress dialog (since 2026-12-08)
+- What: re-rendering an effect (Lens Flare's values, a slider in Properties, Show/Hide, reorder,
+  an Effects-menu effect, Liquify/Filter Gallery OK on an effect) no longer pops the modal
+  "Edit Effect…" progress dialog over the image. Progress and Cancel show only in the canvas info
+  pill (it stays visible even when the pill is folded to the zoom); Esc still cancels. One rule in
+  `jobs_ui`: every job whose command is `filter.*` or `layer.smartFilter.*` is shown like a place.
+  When the info pill is hidden (Screen Mode, status bar off), the dialog still shows, so progress
+  is never invisible. In Properties, an edit made while the last render runs waits for it and
+  then applies the newest values (it used to be refused with a "still running" message).
+- Why: Magnus works on the image while effects render; the dialog flashed up, got in the way, and
+  duplicated the pill's progress bar. Same behaviour for every effect, not per effect.
+- Files: `crates/ui-egui/src/jobs_ui.rs` (`progress_in_canvas`, `is_effect_render`, replaces
+  upstream's `place_uses_status_bar`; fork comment in `dialog`), `panels/hr_fx_props.rs`
+  (`wait_for_render`).
+- On sync: if upstream changes `dialog`'s skip rules or `place_uses_status_bar`, keep effect
+  commands out of the modal. Other long jobs (Content-Aware Fill, saves in the foreground, …)
+  keep upstream's dialog.
+
 ### Effects menu tabs (since 2026-12-08)
 - What: the Effects (Filter) menu opens with two tabs at the top, **Pixel Effects** (the whole
   filter catalogue, as before) and **Vector Effects** (Symmetry, Offset Path and every other live

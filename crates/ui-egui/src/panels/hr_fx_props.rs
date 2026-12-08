@@ -156,7 +156,7 @@ pub(crate) fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     let selected_id = format!("fx{}", index + 1);
     crate::layer_style::properties_page(app, ui, &mut state.fields, &selected_id);
     let now = crate::layer_style::preview_hash(&state.fields);
-    if now != state.applied {
+    if now != state.applied && !wait_for_render(app, &ctx) {
         if state.fresh {
             state.step = state.step.wrapping_add(1);
             state.fresh = false;
@@ -174,6 +174,17 @@ pub(crate) fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     }
     ctx.data_mut(|d| d.insert_temp(state_id(), state));
     true
+}
+
+/// fork: an edit made while the document's last effect render still runs waits for it and then
+/// applies the newest values, instead of being refused: no progress dialog blocks the panel any
+/// more (UPSTREAM.md › Effect renders show no progress dialog).
+fn wait_for_render(app: &PhotocraftApp, ctx: &egui::Context) -> bool {
+    let rendering = app.session.active().is_some_and(|st| app.session.job_on(st.doc.id).is_some());
+    if rendering {
+        ctx.request_repaint_after(std::time::Duration::from_millis(30));
+    }
+    rendering
 }
 
 /// Replace the layer's effects with `items` (one History step).
@@ -395,7 +406,7 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     if new {
         state.applied = now.clone();
     }
-    if now != state.applied {
+    if now != state.applied && !wait_for_render(app, &ctx) {
         if state.fresh {
             state.step = state.step.wrapping_add(1);
             state.fresh = false;
