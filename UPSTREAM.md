@@ -97,6 +97,13 @@ the same commit. Format:
   (`view_xform::fit_view_in`, called in `canvas.rs` `sync_view_to_document`); View › Fit All
   Artboards on Screen (Shift+F, new `view.hrFitAllArtboards`: `menu_catalog.rs`,
   `menus/view_cmds/dispatch.rs`, `artboard_ui::fit_all_artboards`) shows every board.
+- Flat outputs are the active board (`hr_canvas::flat_board`, behind `hr_model::flat_view`):
+  Save As/Export As PNG, JPG, TIFF…, the Export dialog, Quick Export (`web_cmds/quick.rs`), Save
+  for Web (`save_web.rs`), Print (`print_cmds.rs` `print_image`, `layout`), Render Video
+  (`video_cmds.rs`) and the video export (`hr_export_cmds.rs`). Copy Merged with no selection
+  copies the board (`edit_cmds.rs` `copy`). Code that only gets a `Document` finds its active
+  layer through `hr_canvas::noted_active`, recorded at the start of every command
+  (`note_active` in `jobs.rs` `dispatch`). Export › Artboards to Files still writes every board.
 - On sync: a new `Guides { .. }` literal upstream needs `..Default::default()`. If upstream
   changes how guides map under `transform_doc_marks`, map `hr_boards` the same way. If upstream
   adds a feature that measures "the canvas", route it through `hr_canvas`.

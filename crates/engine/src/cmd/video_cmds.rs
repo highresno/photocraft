@@ -732,7 +732,8 @@ pub fn render_video_with(
     let fps = base.timeline.as_ref().map(|t| t.fps).filter(|f| f.is_finite() && *f > 0.0).unwrap_or(30.0);
     let stem = safe_stem(&base.name);
     let fmt = base.pixel_format();
-    let bounds = base.bounds();
+    // fork: the active artboard (UPSTREAM.md › The active artboard is the canvas).
+    let bounds = crate::artboard_cmds::hr_canvas::rect(&base, st.active_layer);
     let (w, h) = (bounds.width() as usize, bounds.height() as usize);
 
     let cancelled = || EngineError::Other("render cancelled".into());
@@ -783,7 +784,8 @@ pub fn render_video_with(
         }
         sync(&mut doc);
         let path = format!("{stem}_{f:04}.{format}");
-        let bytes = photocraft_io::export(&doc, format, &opts).map(|r| r.bytes).map_err(|e| EngineError::Other(format!("render frame {f}: {e}")))?;
+        // fork: the active artboard (UPSTREAM.md › The active artboard is the canvas).
+        let bytes = photocraft_io::export(&crate::artboard_cmds::hr_model::flat_view(&doc), format, &opts).map(|r| r.bytes).map_err(|e| EngineError::Other(format!("render frame {f}: {e}")))?;
         write(&path, &bytes)?;
         files.push(path);
         if !progress(f + 1, frames) {

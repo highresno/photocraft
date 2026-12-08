@@ -75,7 +75,8 @@ pub fn render(base: photocraft_doc::Document, p: &Value, progress: &dyn Fn(usize
     let (first, end) = if whole { (0, t.duration.max(1)) } else { (t.work_start, t.work_end.max(t.work_start + 1)) };
     let fps = if t.fps.is_finite() && t.fps > 0.0 { t.fps } else { 30.0 };
     let fmt = base.pixel_format();
-    let bounds = base.bounds();
+    // The active artboard (UPSTREAM.md › The active artboard is the canvas).
+    let bounds = crate::artboard_cmds::hr_canvas::rect(&base, crate::artboard_cmds::hr_canvas::noted_active(&base));
     let (w, h) = (bounds.width().max(1) as usize, bounds.height().max(1) as usize);
     if w.saturating_mul(h) > 16384 * 16384 {
         return Err(bad("the canvas is too large to export as video"));

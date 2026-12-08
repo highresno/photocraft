@@ -1723,6 +1723,7 @@ impl Session {
         // authorization, validation, floating-selection and admission failures.
         let live_commit = self.live_commit.take();
         self.sync_scratch_state();
+        crate::artboard_cmds::hr_canvas::note_active(self); // fork: UPSTREAM.md › The active artboard is the canvas
         // fork: edits a job made since the last command reach the originals first (UPSTREAM.md ›
         // Non-destructive layer transforms).
         self.hr_xform_sync();

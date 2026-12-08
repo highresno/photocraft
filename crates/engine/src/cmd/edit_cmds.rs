@@ -337,7 +337,10 @@ fn copy(s: &mut Session, merged: bool) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let canvas = d.doc.bounds();
     let clip = if merged {
-        lift(&merged_surface(&d.doc), d.doc.selection.as_ref(), canvas)?
+        // fork: with no selection, Copy Merged copies the active artboard (UPSTREAM.md › The
+        // active artboard is the canvas).
+        let board = crate::artboard_cmds::hr_canvas::rect(&d.doc, d.active_layer);
+        lift(&merged_surface(&d.doc), d.doc.selection.as_ref(), if d.doc.selection.is_none() { board } else { canvas })?
     } else {
         let id = d.active_layer.ok_or(EngineError::Other("no active layer".into()))?;
         let several = multi_copy_ids(d);

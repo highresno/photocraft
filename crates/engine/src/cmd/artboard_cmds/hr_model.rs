@@ -153,27 +153,11 @@ pub fn crop(s: &mut Session, r: Rect) -> Option<Result<Value>> {
     Some(s.execute("layer.artboard.set", json!({"layer": id.0, "rect": rect, "moveContents": false})))
 }
 
-/// What a flat export (PNG, JPG, TIFF…) writes: with the model on and exactly one artboard, that
-/// board as its own document, so the pasteboard and layers outside the board stay out. Otherwise
-/// the document as it is (several boards: Export › Artboards to Files).
+/// What a flat export (PNG, JPG, TIFF…) writes: the active artboard
+/// (`hr_canvas::flat_board`, UPSTREAM.md › The active artboard is the canvas). Export ›
+/// Artboards to Files writes every board.
 pub fn flat_view(doc: &Document) -> Cow<'_, Document> {
-    if !enabled() {
-        return Cow::Borrowed(doc);
-    }
-    let boards = doc.artboards();
-    let [(id, _, board)] = boards.as_slice() else { return Cow::Borrowed(doc) };
-    let loose = doc.layers.iter().any(|l| l.artboard().is_none());
-    if board.rect == doc.bounds() && !loose {
-        return Cow::Borrowed(doc);
-    }
-    match super::artboard_document(doc, *id) {
-        Ok(Some(one)) => {
-            let mut one = one;
-            one.name = doc.name.clone();
-            Cow::Owned(one)
-        }
-        _ => Cow::Borrowed(doc),
-    }
+    super::hr_canvas::flat_board(doc)
 }
 
 /// Layer › Delete Artboard. With the model on, an artboard is a canvas: it goes with all its

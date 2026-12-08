@@ -161,3 +161,57 @@ pub fn guide_extent(doc: &Document, vertical: bool, pos: f64) -> Option<Rect> {
     let id = doc.guides.board(vertical, pos)?;
     doc.layer(id)?.artboard().map(|a| a.rect)
 }
+
+/// The active layer of each open document as of its last command, for code that gets only a
+/// `Document` (file exports, Print, jobs on another thread). [`note_active`] keeps it current.
+static ACTIVE: std::sync::Mutex<Vec<(photocraft_doc::DocId, LayerId)>> = std::sync::Mutex::new(Vec::new());
+
+/// Records the session's active document and layer (at the start of every command).
+pub(crate) fn note_active(s: &Session) {
+    if !enabled() {
+        return;
+    }
+    let Some(d) = s.active() else { return };
+    let mut a = ACTIVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    a.retain(|(id, _)| *id != d.doc.id);
+    if let Some(l) = d.active_layer {
+        a.push((d.doc.id, l));
+    }
+    // Only the latest few documents matter; keep the list short.
+    let n = a.len();
+    if n > 64 {
+        a.drain(..n - 64);
+    }
+}
+
+/// The active layer recorded for `doc` ([`note_active`]).
+pub fn noted_active(doc: &Document) -> Option<LayerId> {
+    let a = ACTIVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    a.iter().rev().find(|(id, _)| *id == doc.id).map(|(_, l)| *l).filter(|l| doc.layer(*l).is_some())
+}
+
+/// The active artboard of `doc` as its own flat document, for every flat output (PNG, JPG, TIFF…,
+/// Quick Export, Save for Web, Print, Render Video): the board and what lies on it, nothing from
+/// other boards or past its edges. The document itself with the model off or without boards.
+pub fn flat_board(doc: &Document) -> std::borrow::Cow<'_, Document> {
+    use std::borrow::Cow;
+    let Some(id) = board(doc, noted_active(doc)) else { return Cow::Borrowed(doc) };
+    let boards = doc.artboards();
+    let loose = doc.layers.iter().any(|l| l.artboard().is_none());
+    if let [(only, _, b)] = boards.as_slice()
+        && *only == id
+        && b.rect == doc.bounds()
+        && !loose
+    {
+        return Cow::Borrowed(doc);
+    }
+    match super::artboard_document(doc, id) {
+        Ok(Some(mut one)) => {
+            one.name = doc.name.clone();
+            // The board's own document keeps the source's id, so later lookups still find it.
+            one.id = doc.id;
+            Cow::Owned(one)
+        }
+        _ => Cow::Borrowed(doc),
+    }
+}

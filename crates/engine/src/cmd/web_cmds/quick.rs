@@ -77,7 +77,7 @@ pub(super) fn quick_export(s: &mut Session, p: &Value) -> Result<Value> {
         Some(e) => return Err(bad(cmd, format!("Quick Export writes PNG, JPEG, GIF, WebP or EXR, not .{e}; use Export As"))),
     };
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let doc = d.doc.clone();
+    let doc = crate::artboard_cmds::hr_model::flat_view(&d.doc).into_owned(); // fork: UPSTREAM.md › The active artboard is the canvas
     if fmt == "exr" {
         // EXR keeps floating-point scene values. The ordinary exporter converts to linear
         // light; the web/sRGB pipeline would instead clamp HDR and negative values.
