@@ -11,7 +11,7 @@ use std::sync::{Mutex, PoisonError};
 
 use egui::{Color32, Pos2, RichText, Stroke, vec2};
 use photocraft_doc::{LayerId, SmartFilter};
-use photocraft_engine::cmd::hr_vector_fx::{OFFSET, Offset, Op, SYMMETRY, Symmetry, op_of, symmetry_stages};
+use photocraft_engine::cmd::hr_vector_fx::{Offset, Op, Symmetry, op_of, symmetry_stages};
 use serde_json::{Value, json};
 
 use crate::PhotocraftApp;
@@ -20,12 +20,9 @@ use crate::state::Tool;
 use crate::theme::Tokens;
 use crate::widgets;
 
-/// The vector effects offered in the menus: (command, label, icon).
-pub(crate) const VECTOR_EFFECTS: &[(&str, &str, &str)] = &[(SYMMETRY, "Symmetry", "symmetry-vertical"), (OFFSET, "Offset Path", "path-op-outline")];
-
-/// The icon of vector effect stage `command`.
+/// The icon of vector effect stage `command` (the one list: `hr_vector_fx_list`).
 pub(crate) fn icon(command: &str) -> &'static str {
-    VECTOR_EFFECTS.iter().chain(crate::panels::hr_vector_fx_more_ui::EFFECTS).find(|(c, _, _)| *c == command).map_or("vector-shape", |(_, _, i)| i)
+    crate::panels::hr_vector_fx_list::icon(command)
 }
 
 /// The Vector layer the active layer is or is in.

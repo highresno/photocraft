@@ -4,8 +4,6 @@
 //! vector effects (Symmetry, Offset Path and the rest). The Layers panel's Add Effect menu keeps only
 //! the layer styles (Drop Shadow to Pattern Overlay).
 
-use photocraft_engine::cmd::hr_vector_fx::more as more_ids;
-
 use super::items::MenuItem;
 use crate::PhotocraftApp;
 use crate::theme::Tokens;
@@ -40,35 +38,29 @@ pub(super) fn tabs(ui: &mut egui::Ui) {
     ui.add(egui::Separator::default().spacing(9.0));
 }
 
-/// The Vector Effects tab's rows: every live vector effect, enabled when the active layer is or
-/// is in a Vector layer. New effects added to the effect tables show up here by themselves.
+/// The Vector Effects tab's rows: every live vector effect of the one list
+/// (`hr_vector_fx_list`), a separator between its groups, enabled when the active layer is or is
+/// in a Vector layer. A new row in that list shows up here by itself.
 pub(super) fn vector_items(app: &PhotocraftApp) -> Vec<MenuItem> {
     let on = crate::panels::hr_vector_fx_ui::applies(app, None);
-    let first = crate::panels::hr_vector_fx_ui::VECTOR_EFFECTS;
-    let more = crate::panels::hr_vector_fx_more_ui::EFFECTS;
-    // Groups: Symmetry and Offset Path, Lattice Warp, the shape effects, then the fills (by id, so a new effect
-    // joins the shape effects wherever it is listed).
-    let fills = [more_ids::HALFTONE, more_ids::LINES, more_ids::SCRIBBLE];
-    let warp: Vec<_> = more.iter().filter(|(c, _, _)| *c == more_ids::LATTICE).collect();
-    let shape: Vec<_> = more.iter().filter(|(c, _, _)| !fills.contains(c) && *c != more_ids::LATTICE).collect();
-    let fill: Vec<_> = more.iter().filter(|(c, _, _)| fills.contains(c)).collect();
-    let sep = || MenuItem { id: "---".into(), label: "---".into(), path: vec!["Filter".into()], shortcut: None, enabled: true, checked: None, color: None };
-    let row = |&(command, label, _): &(&str, &str, &str)| MenuItem {
-        id: command.into(),
+    let item = |id: &str, label: &str, enabled: bool| MenuItem {
+        id: id.into(),
         label: label.into(),
         path: vec!["Filter".into()],
         shortcut: None,
-        enabled: on,
+        enabled,
         checked: None,
         color: None,
     };
-    let mut items: Vec<MenuItem> = first.iter().map(row).collect();
-    items.push(sep());
-    items.extend(warp.into_iter().map(row));
-    items.push(sep());
-    items.extend(shape.into_iter().map(row));
-    items.push(sep());
-    items.extend(fill.into_iter().map(row));
+    let mut items = Vec::new();
+    let mut group = None;
+    for e in crate::panels::hr_vector_fx_list::VECTOR_EFFECTS {
+        if group.is_some_and(|g| g != e.group) {
+            items.push(item("---", "---", true));
+        }
+        group = Some(e.group);
+        items.push(item(e.command, crate::panels::hr_vector_fx_list::code_label(e.command), on));
+    }
     items
 }
 
@@ -83,9 +75,7 @@ pub(super) fn vector_hint(app: &PhotocraftApp, ui: &mut egui::Ui) {
 /// A vector effect picked from the menu: added to the active Vector layer, its settings shown in
 /// Properties. False when `id` is not a vector effect.
 pub(super) fn run_vector(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str) -> bool {
-    let first = crate::panels::hr_vector_fx_ui::VECTOR_EFFECTS;
-    let more = crate::panels::hr_vector_fx_more_ui::EFFECTS;
-    if !first.iter().chain(more).any(|(c, _, _)| *c == id) {
+    if !crate::panels::hr_vector_fx_list::contains(id) {
         return false;
     }
     crate::panels::hr_vector_fx_ui::add(app, ctx, None, id);

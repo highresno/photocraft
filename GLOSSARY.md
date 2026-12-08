@@ -5,9 +5,12 @@ Magnus renames things in the UI as the app grows. The code keeps the most generi
 
 **How to rename something in the UI**
 
-1. Add or change the row in `crates/ui-egui/src/hr_labels.rs` (the one table of display names;
-   English only, other languages and ids are untouched). Menu/top-menu renames are there too.
-2. Update the row below: new UI name, old name moved to "Old UI names".
+1. A command (menu item, effect, panel): its row in `FEATURES` in `crates/ui-egui/src/hr_labels.rs`
+   (command id, shown name, search aliases); the new name then shows in menus, Search, Layers rows
+   and dialog titles. Words or texts that are not one command (Shape → Vector everywhere): `exact` /
+   `WORDS` in the same file. English only; other languages and ids are untouched.
+2. Update the row below: new UI name. Our old name goes; other apps' names stay as aliases in
+   `FEATURES` (Search finds them).
 3. Do not rename code identifiers, command ids, file keys or settings keys unless the concept
    itself changed.
 
@@ -52,6 +55,8 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Effects (on a layer) | layer style, `lfx`, `layer.layerStyle.*`, `layer.liveEffects.*` | `dialogs/layer_style.rs`, `panels/hr_fx_props.rs` | Layer Style, Smart Filters (upstream) |
 | Effects menu | menu path `"Filter"` | `hr_labels::top_menu` | Filter |
 | Vector Effects / Pixel Effects | the Effects menu's two tabs: `hr_vector_fx*` / the `"Filter"` catalogue | `menus/hr_effects_tabs.rs` | Add Effect submenus (until 2026-12-08) |
+| (the list of vector effects) | `hr_vector_fx_list::VECTOR_EFFECTS` (command id, icon, group) | `panels/hr_vector_fx_list.rs` | one list; names come from the engine label + `FEATURES` |
+| Smart Glow | `filter.stylize.hrSmartGlow`, `Look::SmartGlow` | `crates/algo/src/hr_looks/glow.rs`, `engine/src/hr_looks_cmds.rs` | Effects › Stylize; aliases Glow, Neon, Bloom |
 | Copy Shape | vector effect `vector.fx.copyShape` (`more::CopyShape`) | `cmd/hr_vector_fx_copy.rs` | new 2026-12-08 |
 | Each Path Separately | Trim Path's `individually` | `cmd/hr_vector_fx_more.rs` | Each subpath on its own (until 2026-12-08) |
 | Apply To (Fill, Stroke) | fill patterns' `fill` / `stroke` (`more::Targets`) | `cmd/hr_vector_fx_more.rs` | new 2026-12-08 |
@@ -67,7 +72,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 
 | UI name | Code name | Where | Old UI names / notes |
 |---|---|---|---|
-| Merge Shapes panel | pathfinder, `vector.pathfinder` | `panels/hr_vector_panels.rs`, `engine/src/cmd/hr_pathfinder_cmds.rs` | Pathfinder (Illustrator) |
+| Pathfinder panel | `window.panel.mergeShapes`, `vector.pathfinder` | `panels/hr_vector_panels.rs`, `engine/src/cmd/hr_pathfinder_cmds.rs` | Merge Shapes panel (until 2026-12) |
 | Shape Builder | `hr_shape_builder` | `tools/hr_shape_builder.rs` | |
 | Vector Brush | `hr_vector_brush` | `tools/hr_vector_brush.rs` | |
 | Image Trace | `hr_trace` | `hr_trace_ui.rs`, `panels/hr_trace_panel.rs` | |

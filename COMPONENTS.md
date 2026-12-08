@@ -12,9 +12,10 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Fixed-meaning colours (animation states, layer kinds) | `hr_tokens.rs` (`anim::KEY`, `kind::VECTOR`…, `with_alpha`) | same in every theme; add new ones here, never literals |
 | Layer kind names and colour lookup (PIX/VEC/TXT/ADJ/SMO/FIL) | `panels/hr_layers_finder.rs` `kind_of`, `kind_color` | every place that colours a layer kind |
 | Options bar sizes | `widgets/bar.rs` (26pt controls, gaps) | the shared widgets read it while the bar draws |
-| Panel icon buttons and small hints (fork panels) | `panels/hr_vector_panels.rs` `icon_button`, `hint` | Stroke, Align, Merge Shapes panels |
+| Panel icon buttons and small hints (fork panels) | `panels/hr_vector_panels.rs` `icon_button`, `hint` | Stroke, Align, Pathfinder panels |
 | Icons | `icons::button`, `icons::button_with_icon_size`, `icons::paint`, `icons::tool_icon` | names map once in `icons.rs` / `icon_huge.rs` |
-| Display names of things | `hr_labels.rs` (see `GLOSSARY.md`) | never hard-code a renamed label |
+| Display names and search aliases | `hr_labels.rs` `FEATURES` (by command id), `exact`/`WORDS` for texts (see `GLOSSARY.md`) | never hard-code a renamed label; other apps' names go in `aliases` |
+| A list of features (vector effects) | `panels/hr_vector_fx_list.rs` `VECTOR_EFFECTS` | ids, icons and groups only, never names |
 
 ## Controls
 

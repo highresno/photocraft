@@ -6,8 +6,12 @@
 //! plus one row in `GLOSSARY.md`, never a hunt through the code. Only English is renamed; other
 //! languages show their own translation.
 //!
+//! - [`FEATURES`]: one row per feature, by its command id (the code name, never renamed): the
+//!   name Magnus sees when it differs from the code's label, and the other names search finds it
+//!   by (other apps' names). [`english_id`] and [`aliases`] read it; a renamed feature's code label
+//!   is also renamed wherever it shows as text (menus, Search, Layers rows, dialog titles).
 //! - [`english`]: whole strings and renamed words (every `tr`/`tr_ctx`/`tr_id` lookup checks
-//!   this first), [`english_id`]: a command's label by its id.
+//!   this first).
 //! - [`top_menu`]: names of top-level menus.
 //! - [`menu_segment`]: where an engine command's menu path lands when upstream's submenus were
 //!   merged.
@@ -18,19 +22,105 @@
 //! The app's name ("Imagine" for "PhotoCraft") is applied separately by `hr_app_name`, since it
 //! rewrites inside any text, translated or not.
 
-/// The English string shown instead of `s`, if it is renamed: a whole-string row of [`exact`]
-/// first, else `s` with the words of [`WORDS`] replaced.
-pub(crate) fn english(s: &str) -> Option<&'static str> {
-    exact(s).or_else(|| words(s))
+/// One feature: its command id (code name), the name shown when it differs from the command's
+/// own label, and other names Search finds it by.
+pub(crate) struct Feature {
+    pub id: &'static str,
+    pub name: Option<&'static str>,
+    pub aliases: &'static [&'static str],
 }
 
-/// The English label shown for command `id` when its own name needs more than [`english`] (the
-/// same upstream label means different things under different ids).
+const fn named(id: &'static str, name: &'static str, aliases: &'static [&'static str]) -> Feature {
+    Feature { id, name: Some(name), aliases }
+}
+
+const fn aka(id: &'static str, aliases: &'static [&'static str]) -> Feature {
+    Feature { id, name: None, aliases }
+}
+
+/// Every feature with a name of Magnus's or search aliases. Rename: change `name` (the old name of
+/// ours goes; other apps' names stay in `aliases`). Search ranks an exact alias like an exact name.
+pub(crate) const FEATURES: &[Feature] = &[
+    // Effects (UPSTREAM.md › Live Effects)
+    named("layer.smartFilter.blendingOptions", "Effect Blending Options…", &["Smart Filter Blending Options"]),
+    aka("layer.layerStyle.blendingOptions", &["Layer Style", "Layer Effects", "fx"]),
+    aka("filter.cameraRaw", &["Camera Raw Filter", "Camera Raw", "Develop"]),
+    aka("edit.preferences.rawDefaults", &["Camera Raw Defaults"]),
+    aka("select.selectAndMask", &["Refine Edge", "Refine Mask"]),
+    aka("image.canvasSize", &["Canvas Size"]),
+    aka("window.panel.mergeShapes", &["Shape Modes", "Boolean"]),
+    aka("filter.stylize.hrSmartGlow", &["Glow", "Neon", "Bloom", "Light Streak"]),
+    // Vector effects (UPSTREAM.md › More live vector effects)
+    aka("vector.fx.symmetry", &["Mirror", "Reflect"]),
+    aka("vector.fx.offsetPath", &["Offset", "Outline", "Inset"]),
+    aka("vector.fx.latticeWarp", &["Warp", "Envelope Distort", "Mesh Warp"]),
+    aka("vector.fx.trimPath", &["Trim Paths"]),
+    aka("vector.fx.zigZag", &["Wave", "Zigzag"]),
+    aka("vector.fx.roundCorners", &["Rounded Corners", "Fillet"]),
+    aka("vector.fx.puckerBloat", &["Pucker", "Bloat"]),
+    aka("vector.fx.repeat", &["Repeater"]),
+    aka("vector.fx.blend", &["Morph", "Steps"]),
+    aka("vector.fx.halftone", &["Color Halftone", "Dots"]),
+    aka("vector.fx.lineFill", &["Engrave", "Hatching"]),
+    aka("vector.fx.scribble", &["Scribble", "Sketch"]),
+    aka("vector.fx.copyShape", &["Replace Shape", "Symbol"]),
+];
+
+fn feature(id: &str) -> Option<&'static Feature> {
+    FEATURES.iter().find(|f| f.id == id)
+}
+
+/// The English label shown for command `id`, when [`FEATURES`] renames it.
 pub(crate) fn english_id(id: &str) -> Option<&'static str> {
-    Some(match id {
-        "layer.smartFilter.blendingOptions" => "Effect Blending Options…",
-        _ => return None,
-    })
+    feature(id).and_then(|f| f.name)
+}
+
+/// The other names Search finds command `id` by: [`FEATURES`]' aliases, then the engine's own
+/// search keywords (Photoshop's names upstream keeps for agents, comma-separated).
+pub(crate) fn aliases(id: &str) -> Vec<&'static str> {
+    let ours = feature(id).map_or(&[][..], |f| f.aliases).iter().copied();
+    let engine = photocraft_engine::commands::search_keywords(id)
+        .into_iter()
+        .flat_map(|k| k.split(", "))
+        .map(str::trim)
+        .filter(|w| !w.is_empty() && !w.contains(['(', '"']));
+    let mut out: Vec<&'static str> = Vec::new();
+    for w in ours.chain(engine) {
+        if !out.iter().any(|o| o.eq_ignore_ascii_case(w)) {
+            out.push(w);
+        }
+    }
+    out
+}
+
+/// A renamed feature's code label, shown as text anywhere (a Layers row, a dialog title): its
+/// [`FEATURES`] name. Labels several commands share are left to [`english_id`].
+fn feature_label(s: &str) -> Option<&'static str> {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    static MAP: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    let map = MAP.get_or_init(|| {
+        let mut uses: HashMap<&str, usize> = HashMap::new();
+        for c in photocraft_engine::command_specs() {
+            *uses.entry(c.label).or_default() += 1;
+        }
+        let mut m = HashMap::new();
+        for f in FEATURES {
+            let (Some(name), Some(spec)) = (f.name, photocraft_engine::commands::find(f.id)) else { continue };
+            if uses.get(spec.label).copied().unwrap_or(0) == 1 {
+                m.insert(spec.label, name);
+                m.insert(spec.label.trim_end_matches('…'), name.trim_end_matches('…'));
+            }
+        }
+        m
+    });
+    map.get(s).copied()
+}
+
+/// The English string shown instead of `s`, if it is renamed: a whole-string row of [`exact`]
+/// first, then a renamed feature's label, else `s` with the words of [`WORDS`] replaced.
+pub(crate) fn english(s: &str) -> Option<&'static str> {
+    exact(s).or_else(|| feature_label(s)).or_else(|| words(s))
 }
 
 /// Words renamed inside any English UI text, in this order. Layer Style and Smart Filter are
@@ -108,6 +198,18 @@ mod tests {
         assert_eq!(super::english("Path to Shape"), Some("Path to Vector"));
         assert_eq!(super::english("Custom Shape Tool"), None);
         assert_eq!(super::english("Shape Blur…"), None);
+    }
+
+    #[test]
+    fn every_feature_row_names_a_real_command() {
+        for f in super::FEATURES {
+            let known = photocraft_engine::commands::find(f.id).is_some() || crate::menu_catalog::CATALOG.iter().any(|r| r.3 == f.id);
+            assert!(known, "{} is not a command", f.id);
+        }
+        assert!(super::aliases("filter.cameraRaw").contains(&"Camera Raw Filter"));
+        // A label two commands share is renamed only by id.
+        assert_eq!(super::english("Blending Options…"), None);
+        assert_eq!(super::english_id("layer.smartFilter.blendingOptions"), Some("Effect Blending Options…"));
     }
 
     #[test]

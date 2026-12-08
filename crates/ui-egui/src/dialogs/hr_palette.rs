@@ -69,6 +69,8 @@ struct Entry {
     path: String,
     path_en: String,
     keys: Vec<String>,
+    /// Other names it is found by (other apps' names; `hr_labels::aliases`), English.
+    aliases: Vec<&'static str>,
     icon: &'static str,
     enabled: bool,
     kind: Group,
@@ -205,15 +207,26 @@ fn score_entry(lang: Lang, query: &str, e: &Entry) -> Option<Match> {
             .or_else(|| fuzzy(Lang::EN, query, &format!("{} {}", e.path_en, e.name_en)))
             .map(|m| Match { score: m.score - 6, marks: Vec::new() })
     };
-    let mut best = [on_name, on_path, on_en].into_iter().flatten().max_by_key(|m| m.score)?;
+    // fork: other names (UPSTREAM.md › Feature names and search aliases).
+    let on_alias = e.aliases.iter().filter_map(|a| fuzzy(Lang::EN, query, a)).max_by_key(|m| m.score).map(|m| Match { score: m.score - 8, marks: Vec::new() });
+    let mut best = [on_name, on_path, on_en, on_alias].into_iter().flatten().max_by_key(|m| m.score)?;
     let q = lang.lowercase(query.trim());
     let name = lang.lowercase(&e.name);
+    let aliases: Vec<String> = e.aliases.iter().map(|a| Lang::EN.lowercase(a)).collect();
+    let word_start = |s: &str| s.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(&q));
     if name == q || lang.lowercase(&e.name_en) == q {
         best.score += 1000;
+    } else if aliases.iter().any(|a| *a == q) {
+        // An exact other name ranks like an exact name, above any loose letter match.
+        best.score += 900;
     } else if name.starts_with(&q) {
         best.score += 120;
-    } else if name.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(&q)) {
+    } else if aliases.iter().any(|a| a.starts_with(&q)) {
+        best.score += 100;
+    } else if word_start(&name) {
         best.score += 30;
+    } else if aliases.iter().any(|a| word_start(a)) {
+        best.score += 25;
     }
     // Keep the matched letters on the name when the name matched at all.
     if best.marks.is_empty()
@@ -408,7 +421,8 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
         .into_iter()
         .map(|m| {
             let ambiguous = counts.get(&clean(&m.label)).copied().unwrap_or(0) > 1;
-            let name_en = display_name_en(&m.label, &m.path, ambiguous);
+            // fork: Magnus's names in English too (UPSTREAM.md › Feature names and search aliases).
+            let name_en = display_name_en(crate::i18n::tr_id(Lang::EN, &m.id, &m.label), &m.path, ambiguous);
             let local_label = clean(crate::i18n::tr_id(lang, &m.id, &m.label));
             let local_path: Vec<String> = m.path.iter().map(|p| crate::i18n::tr(lang, crate::menus::top_title(p)).to_string()).collect(); // fork: top_title
             let name = if lang == Lang::EN {
@@ -428,6 +442,7 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
                 name,
                 name_en,
                 enabled: m.enabled,
+                aliases: crate::hr_labels::aliases(&m.id),
                 kind: if panel { Group::Panels } else { Group::Commands },
                 id: m.id,
             }
@@ -444,6 +459,7 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
             path_en: String::new(),
             keys: if key == '\0' { Vec::new() } else { vec![key.to_string()] },
             icon: icons::tool_icon(tool),
+            aliases: crate::hr_labels::aliases(&format!("tool:{tool:?}")),
             enabled: true,
             kind: Group::Tools,
         });
@@ -959,6 +975,28 @@ mod tests {
         assert_eq!(display_name_en("Levels…", &p(&["Layer", "New Adjustment Layer"]), true), "Levels Layer");
         assert_eq!(display_name_en("Delete", &p(&["Layer", "Layer Mask"]), true), "Layer Mask: Delete");
         assert_eq!(display_name_en("Undo", &p(&["Edit"]), true), "Undo");
+    }
+
+    #[test]
+    fn an_exact_other_name_beats_scattered_letters() {
+        let entry = |name: &str, path: &str, aliases: Vec<&'static str>| Entry {
+            id: name.into(),
+            name: name.into(),
+            name_en: name.into(),
+            path: path.into(),
+            path_en: path.into(),
+            keys: Vec::new(),
+            aliases,
+            icon: "",
+            enabled: true,
+            kind: Group::Commands,
+        };
+        let raw = entry("RAW Develop Filter", "Effects", crate::hr_labels::aliases("filter.cameraRaw"));
+        let mixer = entry("Channel Mixer Layer", "Layer › New Adjustment Layer", Vec::new());
+        let q = "camera raw filter";
+        let a = score_entry(Lang::EN, q, &raw).map(|m| m.score);
+        let b = score_entry(Lang::EN, q, &mixer).map_or(i32::MIN, |m| m.score);
+        assert!(a.is_some_and(|a| a > b + 500), "{a:?} vs {b}");
     }
 
     #[test]

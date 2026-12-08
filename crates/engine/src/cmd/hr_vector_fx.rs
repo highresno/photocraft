@@ -1430,9 +1430,10 @@ fn has_doc(s: &Session) -> std::result::Result<(), String> {
 }
 
 /// A command that adds one of [`more`]'s effects.
+/// A vector effect's command; its History name is "Add <label>", so the name is written once.
 macro_rules! more_spec {
-    ($id:expr, $label:expr, $undo:expr, $doc:expr) => {
-        CommandSpec { id: $id, label: $label, menu: &[], shortcut: None, params: $doc, enabled: on_vector_layer, run: |s, p| add_cmd(s, p, $id, $undo), journal: true }
+    ($id:expr, $label:literal, $doc:expr) => {
+        CommandSpec { id: $id, label: $label, menu: &[], shortcut: None, params: $doc, enabled: on_vector_layer, run: |s, p| add_cmd(s, p, $id, concat!("Add ", $label)), journal: true }
     };
 }
 
@@ -1458,19 +1459,19 @@ pub fn specs() -> Vec<CommandSpec> {
             run: |s, p| add_cmd(s, p, OFFSET, "Add Offset Path"),
             journal: true,
         },
-        more_spec!(more::LATTICE, "Lattice Warp", "Add Lattice Warp", r#"{"layer":id?,"cols":1..16=3,"rows":1..16=3,"mode":"smooth"|"linear"="smooth","rect":[x0,y0,x1,y1]=around the shapes,"points":[[dx,dy],..] (how far each grid point moved, row by row from the top; (cols+1)*(rows+1))} (adds a live Lattice Warp on top of the Vector layer's Effects list) → {layer,index}"#),
-        more_spec!(more::TRIM, "Trim Path", "Add Trim Path", r#"{"layer":id?,"start":0..100=0,"end":0..100=100,"offset":%=0,"individually":bool=false} (adds a live Trim Path) → {layer,index}"#),
-        more_spec!(more::ROUGHEN, "Roughen", "Add Roughen", r#"{"layer":id?,"size":px=8,"detail":points per 100 px 0.5..100=10,"smooth":bool=false,"seed":int=1} (adds a live Roughen) → {layer,index}"#),
-        more_spec!(more::WAVE, "Zig Zag", "Add Zig Zag", r#"{"layer":id?,"size":px=10,"ridges":0..100=4 (per segment),"smooth":bool=false (true: waves)} (adds a live Zig Zag) → {layer,index}"#),
-        more_spec!(more::ROUND, "Round Corners", "Add Round Corners", r#"{"layer":id?,"radius":px=10} (adds a live Round Corners) → {layer,index}"#),
-        more_spec!(more::PUCKER, "Pucker & Bloat", "Add Pucker & Bloat", r#"{"layer":id?,"amount":-200..200=50 (% ; negative puckers)} (adds a live Pucker & Bloat) → {layer,index}"#),
-        more_spec!(more::TWIST, "Twist", "Add Twist", r#"{"layer":id?,"angle":deg=90} (adds a live Twist) → {layer,index}"#),
-        more_spec!(more::REPEAT, "Repeat", "Add Repeat", r#"{"layer":id?,"mode":"radial"|"grid"|"path"="radial" (path: along the top shape of the Vector layer, or "guide"),"count":1..100=6,"radius":px,"center":[x,y]=middle of the shapes,"rotate":bool=true,"cols":1..50=3,"rows":1..50=3,"spacing":[dx,dy],"guide":layer id=0 (0: the top shape)} (adds a live Repeat) → {layer,index}"#),
-        more_spec!(more::BLEND, "Blend", "Add Blend", r#"{"layer":id?,"steps":1..500=5} (adds a live Blend: steps that turn each shape of the Vector layer into the next one up, shape and colour) → {layer,index}"#),
-        more_spec!(more::HALFTONE, "Halftone", "Add Halftone", r#"{"layer":id?,"pattern":"dots"|"squares"|"diamonds"="dots","spacing":2..2000=12,"angle":deg=45,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=100,"invert":bool=false} (adds a live Halftone: filled shapes become real dots) → {layer,index}"#),
-        more_spec!(more::LINES, "Line Fill", "Add Line Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"wave":px=0,"wavelength":px=60,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=90,"invert":bool=false} (adds a live Line Fill: engraving lines) → {layer,index}"#),
-        more_spec!(more::COPY, "Copy Shape", "Add Copy Shape", r#"{"layer":id?,"source":layer id (a shape layer anywhere; 0 = none),"sample":"fill"|"stroke"|"both"="both","appearance":"effects"|"original"="effects" (with the picked shape's vector effects, or as drawn),"position":"center"|"source"="center" (centred on each shape, or where the picked shape is)} (adds a live Copy Shape: each shape is drawn as a copy of the picked one) → {layer,index}"#),
-        more_spec!(more::SCRIBBLE, "Scribble Fill", "Add Scribble Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"width":px=2,"variation":0..100=30,"overshoot":px=4,"smooth":bool=true,"seed":int=1} (adds a live Scribble Fill) → {layer,index}"#),
+        more_spec!(more::LATTICE, "Lattice Warp", r#"{"layer":id?,"cols":1..16=3,"rows":1..16=3,"mode":"smooth"|"linear"="smooth","rect":[x0,y0,x1,y1]=around the shapes,"points":[[dx,dy],..] (how far each grid point moved, row by row from the top; (cols+1)*(rows+1))} (adds a live Lattice Warp on top of the Vector layer's Effects list) → {layer,index}"#),
+        more_spec!(more::TRIM, "Trim Path", r#"{"layer":id?,"start":0..100=0,"end":0..100=100,"offset":%=0,"individually":bool=false} (adds a live Trim Path) → {layer,index}"#),
+        more_spec!(more::ROUGHEN, "Roughen", r#"{"layer":id?,"size":px=8,"detail":points per 100 px 0.5..100=10,"smooth":bool=false,"seed":int=1} (adds a live Roughen) → {layer,index}"#),
+        more_spec!(more::WAVE, "Zig Zag", r#"{"layer":id?,"size":px=10,"ridges":0..100=4 (per segment),"smooth":bool=false (true: waves)} (adds a live Zig Zag) → {layer,index}"#),
+        more_spec!(more::ROUND, "Round Corners", r#"{"layer":id?,"radius":px=10} (adds a live Round Corners) → {layer,index}"#),
+        more_spec!(more::PUCKER, "Pucker & Bloat", r#"{"layer":id?,"amount":-200..200=50 (% ; negative puckers)} (adds a live Pucker & Bloat) → {layer,index}"#),
+        more_spec!(more::TWIST, "Twist", r#"{"layer":id?,"angle":deg=90} (adds a live Twist) → {layer,index}"#),
+        more_spec!(more::REPEAT, "Repeat", r#"{"layer":id?,"mode":"radial"|"grid"|"path"="radial" (path: along the top shape of the Vector layer, or "guide"),"count":1..100=6,"radius":px,"center":[x,y]=middle of the shapes,"rotate":bool=true,"cols":1..50=3,"rows":1..50=3,"spacing":[dx,dy],"guide":layer id=0 (0: the top shape)} (adds a live Repeat) → {layer,index}"#),
+        more_spec!(more::BLEND, "Blend", r#"{"layer":id?,"steps":1..500=5} (adds a live Blend: steps that turn each shape of the Vector layer into the next one up, shape and colour) → {layer,index}"#),
+        more_spec!(more::HALFTONE, "Halftone", r#"{"layer":id?,"pattern":"dots"|"squares"|"diamonds"="dots","spacing":2..2000=12,"angle":deg=45,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=100,"invert":bool=false} (adds a live Halftone: filled shapes become real dots) → {layer,index}"#),
+        more_spec!(more::LINES, "Line Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"wave":px=0,"wavelength":px=60,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=90,"invert":bool=false} (adds a live Line Fill: engraving lines) → {layer,index}"#),
+        more_spec!(more::COPY, "Copy Shape", r#"{"layer":id?,"source":layer id (a shape layer anywhere; 0 = none),"sample":"fill"|"stroke"|"both"="both","appearance":"effects"|"original"="effects" (with the picked shape's vector effects, or as drawn),"position":"center"|"source"="center" (centred on each shape, or where the picked shape is)} (adds a live Copy Shape: each shape is drawn as a copy of the picked one) → {layer,index}"#),
+        more_spec!(more::SCRIBBLE, "Scribble Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"width":px=2,"variation":0..100=30,"overshoot":px=4,"smooth":bool=true,"seed":int=1} (adds a live Scribble Fill) → {layer,index}"#),
         CommandSpec {
             id: CMD,
             label: "Vector Effects",

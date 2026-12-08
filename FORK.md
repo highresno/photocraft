@@ -36,6 +36,14 @@ these, whether or not it has the "magnus-app-principles" skill:
   `Shape`); what Magnus sees comes from ONE table, `crates/ui-egui/src/hr_labels.rs`. A rename is
   a row there plus a row in `GLOSSARY.md` (old name kept under "Old UI names"). Don't rename
   identifiers, command ids or settings keys for a UI rename. Add glossary rows for what you touch.
+- **Names and search aliases (standing rule).** A feature's shown name and its other names live
+  in ONE row of `FEATURES` in `hr_labels.rs`: the command id (the code name, never renamed), the
+  name Magnus sees when it differs from the code's label, and search aliases. When you add or
+  touch a feature that other apps (Photoshop, Illustrator, After Effects, Blender, Figma…) call
+  something else, add those names as aliases in the same commit. On a rename, change `name`: our
+  old name goes (it is not kept as an alias), other apps' names stay. Search (Ctrl+Space) ranks an
+  exact alias like an exact name, above loose letter matches. Lists of features (the vector
+  effects: `panels/hr_vector_fx_list.rs`) hold command ids, never names, so a name is written once.
 - **Same concept, same code.** Before building a dialog, menu, row, picker, panel or mask
   behaviour, look in `COMPONENTS.md` and search the app for something similar. Reuse it and add a
   flag or parameter for what differs; never a parallel copy. If you find two implementations of

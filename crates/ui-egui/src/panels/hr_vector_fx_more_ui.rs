@@ -18,23 +18,6 @@ use crate::canvas::ToolEvent;
 use crate::theme::Tokens;
 use crate::widgets;
 
-/// The more effects for the menus: (command, label, icon).
-pub(crate) const EFFECTS: &[(&str, &str, &str)] = &[
-    (more::LATTICE, "Lattice Warp", "grid-3x3"),
-    (more::TRIM, "Trim Path", "path-op-trim"),
-    (more::ROUGHEN, "Roughen", "spline"),
-    (more::WAVE, "Zig Zag", "chart-spline"),
-    (more::ROUND, "Round Corners", "circle"),
-    (more::PUCKER, "Pucker & Bloat", "star"),
-    (more::TWIST, "Twist", "rotate-cw"),
-    (more::REPEAT, "Repeat", "blocks"),
-    (more::BLEND, "Blend", "blend"),
-    (more::HALFTONE, "Halftone", "circle-dot"),
-    (more::LINES, "Line Fill", "scan-line"),
-    (more::SCRIBBLE, "Scribble Fill", "pencil"),
-    (more::COPY, "Copy Shape", "copy"),
-];
-
 enum Kind {
     /// A number: range, unit, whole numbers only.
     Num(f32, f32, &'static str, bool),

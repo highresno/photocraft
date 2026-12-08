@@ -95,6 +95,27 @@ the same commit. Format:
   and the `drop_board` branch. With the model off (tests, CLI) upstream's behaviour is unchanged.
   Not covered yet: a move made with Free Transform's box stays on its board (no pointer rule).
 
+### Feature names and search aliases (since 2026-12-08)
+- What: one row per feature in `FEATURES` (`crates/ui-egui/src/hr_labels.rs`): command id, the
+  name Magnus sees when it differs from the code's label, and search aliases (other apps' names:
+  Camera Raw Filter, Layer Style, Refine Edge, Canvas Size, Trim Paths, Repeater…). A renamed
+  label is renamed by id in menus and Search and as text elsewhere (Layers rows, dialog titles),
+  unless several commands share it. Search (Ctrl+Space) also matches aliases and upstream's own
+  `SEARCH_KEYWORDS`, an exact alias ranks like an exact name (above loose letter matches), and in
+  English it now shows Magnus's names (it showed the code label). The vector effects are one list,
+  `panels/hr_vector_fx_list.rs` (command id, icon, menu group; no names): the Effects menu's Vector
+  Effects tab and the Layers icons read it, separators come from the groups. A vector effect's
+  History name is made from its label (`more_spec!`), so a name is written once. Standing rule in
+  `FORK.md`.
+- Why: Magnus wants a name in one place, renames in chat, and Search to find things by the names
+  other apps use.
+- Files: `ui-egui`: `hr_labels.rs`, `dialogs/hr_palette.rs` (`Entry::aliases`, `score_entry`,
+  English names via `tr_id`), `panels/hr_vector_fx_list.rs` (new), `panels/hr_vector_fx_ui.rs`,
+  `panels/hr_vector_fx_more_ui.rs` (their tables removed), `menus/hr_effects_tabs.rs`; engine
+  `cmd/hr_vector_fx.rs` (`more_spec!`). `FORK.md`, `GLOSSARY.md`, `COMPONENTS.md`.
+- On sync: if upstream extends `SEARCH_KEYWORDS`, Search picks it up by itself. If upstream gives
+  its search aliases, keep ours in `FEATURES` and add theirs.
+
 ### Section headers with on/off (since 2026-12-08)
 - What: a folding group of effect settings can carry a check box in its header that turns the
   whole group off (its controls dim, its values stay). Lens Flare's panel is regrouped this way
