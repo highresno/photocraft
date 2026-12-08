@@ -480,7 +480,7 @@ fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>, Vec<Option
         let before = geoms.len();
         match op {
             Op::Offset(o) => {
-                if !as_area || o.distance <= 0.0 {
+                if o.distance <= 0.0 {
                     continue;
                 }
                 let join = match o.join.as_str() {
@@ -489,7 +489,11 @@ fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>, Vec<Option
                     _ => po::Join::Round,
                 };
                 let d = if o.inside { -o.distance } else { o.distance };
-                geoms = geoms.iter().map(|g| po::try_offset_path(g, d, join, o.miter_limit.clamp(1.0, 500.0)).unwrap_or_default()).collect();
+                let ml = o.miter_limit.clamp(1.0, 500.0);
+                // fork: stroke-only shapes are offset too: a closed outline grows or shrinks, an
+                // open one becomes the outline round it at that distance (UPSTREAM.md › Vector
+                // Effects test notes).
+                geoms = geoms.iter().map(|g| if as_area { po::try_offset_path(g, d, join, ml).unwrap_or_default() } else { offset_line(g, d, join, ml) }).collect();
             }
             Op::Symmetry(s) => {
                 let mut out: Vec<PathData> = Vec::new();
@@ -549,6 +553,20 @@ fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>, Vec<Option
         }
     }
     (geoms, looks)
+}
+
+/// Offset Path on a stroke-only outline: closed subpaths grow (shrink) as areas, open ones turn
+/// into the closed outline at distance `d` round them (outside only).
+fn offset_line(g: &PathData, d: f64, join: po::Join, ml: f64) -> PathData {
+    let (closed, open): (Vec<SubPath>, Vec<SubPath>) = g.subpaths.iter().cloned().partition(|sp| sp.closed);
+    let mut out: Vec<SubPath> = Vec::new();
+    if !closed.is_empty() {
+        out.extend(po::try_offset_path(&PathData::new(closed), d, join, ml).unwrap_or_default().subpaths);
+    }
+    if !open.is_empty() && d > 0.0 {
+        out.extend(po::outline_stroke(&PathData::new(open), 2.0 * d, po::Cap::Round, join, ml).subpaths);
+    }
+    PathData::new(out)
 }
 
 /// The source shapes in Vector layer `v` (not generated), document order.

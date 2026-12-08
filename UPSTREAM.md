@@ -3345,6 +3345,8 @@ the same commit. Format:
   a whole Vector layer moves (it is the active layer, or all its shapes moved by the same amount),
   Symmetry's centre, Repeat's centre and Lattice Warp's grid move with it, so the mirror no longer
   slides the other way (`hr_vector_fx::follow_layer_move`, called in `session/execute.rs`).
+- Offset Path works on stroke-only shapes: a closed outline without fill grows or shrinks, an open
+  line becomes the outline round it at the distance (`hr_vector_fx::offset_line`).
 - On sync: nothing upstream knows about it.
 
 Newest first.
