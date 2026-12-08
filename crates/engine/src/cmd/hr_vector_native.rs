@@ -60,6 +60,12 @@ pub fn mark(doc: &mut Document) -> bool {
 /// The vector-drawn effects of Vector layer `l` that show (in list order), with their stage
 /// opacity and blend.
 pub fn effects_of(l: &Layer) -> Vec<(Effect, f32, BlendMode)> {
+    staged_effects_of(l).into_iter().map(|(_, fx, o, b)| (fx, o, b)).collect()
+}
+
+/// [`effects_of`] with the stage each comes from, for its effect mask (UPSTREAM.md › Effect masks
+/// on Vector layers).
+pub fn staged_effects_of(l: &Layer) -> Vec<(&photocraft_doc::SmartFilter, Effect, f32, BlendMode)> {
     if !l.effects.enabled {
         return Vec::new();
     }
@@ -67,7 +73,7 @@ pub fn effects_of(l: &Layer) -> Vec<(Effect, f32, BlendMode)> {
     sm.smart_filters
         .iter()
         .filter(|f| f.visible && photocraft_doc::is_vector_filter(f) && !photocraft_doc::is_vector_stage(&f.command))
-        .filter_map(|f| crate::fx_layer_cmds::stage_effect(f).filter(Effect::enabled).map(|fx| (fx, f.opacity, f.blend)))
+        .filter_map(|f| crate::fx_layer_cmds::stage_effect(f).filter(Effect::enabled).map(|fx| (f, fx, f.opacity, f.blend)))
         .collect()
 }
 

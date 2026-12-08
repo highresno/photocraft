@@ -20,11 +20,17 @@ pub fn is_source(l: &Layer) -> bool {
 /// The vector effects shape `l` runs itself, bottom of its Effects list first: the shown ones,
 /// while its list is on.
 pub fn own_ops(l: &Layer) -> Vec<Op> {
+    staged_own_ops(l).into_iter().map(|(_, op)| op).collect()
+}
+
+/// [`own_ops`] with the stage each comes from, for its effect mask (UPSTREAM.md › Effect masks on
+/// Vector layers).
+pub(super) fn staged_own_ops(l: &Layer) -> Vec<(&photocraft_doc::SmartFilter, Op)> {
     if !is_source(l) || !l.effects.enabled {
         return Vec::new();
     }
     let Some(sm) = l.effects.live.as_deref().filter(|sm| sm.filters_enabled) else { return Vec::new() };
-    sm.smart_filters.iter().filter(|f| f.visible).filter_map(op_of).collect()
+    sm.smart_filters.iter().filter(|f| f.visible).filter_map(|f| op_of(f).map(|op| (f, op))).collect()
 }
 
 /// Whether a shape of Vector layer `v` has vector effects of its own that change something.

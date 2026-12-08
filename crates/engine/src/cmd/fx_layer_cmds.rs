@@ -1302,11 +1302,28 @@ pub(crate) fn tidy_stages(l: &mut Layer) {
 
 /// The mask of stage `f` of the live stack `sm` in `doc`, unless it shows everything.
 pub(crate) fn stage_mask<'a>(doc: &'a Document, sm: &SmartObject, f: &photocraft_doc::SmartFilter) -> Option<&'a photocraft_doc::LayerMask> {
+    layer_stage_mask(stack_owner(&doc.layers, sm)?, f)
+}
+
+/// fork: the mask of stage `f` in layer `l`'s own Effects list, unless it shows everything. The
+/// one lookup every effect uses, drawn in pixels or as vectors (`hr_vector_fx_masks`), so an
+/// effect mask works the same on every layer kind (UPSTREAM.md › Effect masks on Vector layers).
+pub(crate) fn layer_stage_mask<'a>(l: &'a Layer, f: &photocraft_doc::SmartFilter) -> Option<&'a photocraft_doc::LayerMask> {
     let id = stage_id(f)?;
-    let l = stack_owner(&doc.layers, sm)?;
     let m = l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m)?;
+    hides_somewhere(m).then_some(m)
+}
+
+/// fork: the overall Effects mask of live stack `sm` (the "Effects" row's mask), unless it shows
+/// everything. Pixel and vector effects both read it here.
+pub(crate) fn effects_mask(sm: &SmartObject) -> Option<&photocraft_doc::LayerMask> {
+    sm.filter_mask.as_ref().filter(|m| hides_somewhere(m))
+}
+
+/// fork: whether mask `m` is on and hides something somewhere (not plain white at full density).
+pub(crate) fn hides_somewhere(m: &photocraft_doc::LayerMask) -> bool {
     let white = m.surface.tile_count() == 0 && m.surface.default_pixel().first().is_some_and(|v| *v >= 1.0);
-    (m.enabled && !(white && m.density >= 1.0)).then_some(m)
+    m.enabled && !(white && m.density >= 1.0)
 }
 
 /// fork: an effect mask as the mix uses it: its Feather blurred in (Density is read by

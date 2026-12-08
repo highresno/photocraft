@@ -22,9 +22,8 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-use photocraft_color::{BlendMode, Color, PixelFormat};
+use photocraft_color::{BlendMode, Color};
 use photocraft_doc::{Document, Fill, Layer, LayerContent, LayerId, LayerMask, Path, ShapeLayer, ShapeStroke, SmartFilter, SmartObject};
-use photocraft_raster::Surface;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use vectorcraft_geom::{Anchor, PathData, Point, SubPath};
@@ -46,6 +45,10 @@ pub mod more;
 pub mod shape;
 #[path = "hr_vector_fx_copy.rs"]
 mod copy;
+// fork: every effect's own mask on what the layer draws as vectors (UPSTREAM.md › Effect masks on
+// Vector layers).
+#[path = "hr_vector_fx_masks.rs"]
+mod masks;
 
 const CMD: &str = "vector.effects";
 /// The command (and stage command) of a Symmetry effect.
@@ -155,11 +158,16 @@ pub fn op_of(f: &SmartFilter) -> Option<Op> {
 /// The vector effects that run on Vector layer `l`, bottom of its Effects list first: the shown
 /// ones, while the list itself is on.
 pub fn ops_of(l: &Layer) -> Vec<Op> {
+    staged_ops(l).into_iter().map(|(_, op)| op).collect()
+}
+
+/// [`ops_of`] with the stage each comes from, for its effect mask.
+fn staged_ops(l: &Layer) -> Vec<(&SmartFilter, Op)> {
     if !crate::hr_vector_layer::is_vector_layer(l) || !l.effects.enabled {
         return Vec::new();
     }
     let Some(sm) = l.effects.live.as_deref().filter(|sm| sm.filters_enabled) else { return Vec::new() };
-    sm.smart_filters.iter().filter(|f| f.visible).filter_map(op_of).collect()
+    sm.smart_filters.iter().filter(|f| f.visible).filter_map(|f| op_of(f).map(|op| (f, op))).collect()
 }
 
 /// Whether `l`'s Effects list holds a vector effect (shown or not).
@@ -717,105 +725,6 @@ pub fn follow_layer_move(before: &Document, doc: &mut Document, active: Option<L
     }
 }
 
-// ---- Effect masks ----
-
-/// The area a mask surface holds pixels in (its tiles).
-fn tile_area(s: &Surface) -> photocraft_geom::Rect {
-    s.tiles().fold(photocraft_geom::Rect::EMPTY, |r, (c, _)| if r.is_empty() { c.rect() } else { r.union(&c.rect()) })
-}
-
-/// `m` with Feather and Expand baked in: (its density, the baked mask).
-fn baked(m: &LayerMask, canvas: photocraft_geom::Rect) -> (f32, LayerMask) {
-    let eff = crate::fx_layer_cmds::effective_stage_mask(m, canvas).into_owned();
-    (eff.density.clamp(0.0, 1.0), eff)
-}
-
-/// A mask value with density `d`.
-fn with_density(v: f32, d: f32) -> f32 {
-    1.0 - d * (1.0 - v.clamp(0.0, 1.0))
-}
-
-/// One mask from the shown vector effects' own masks (they multiply), or `None` when they show
-/// the effect everywhere.
-fn effect_mask(l: &Layer, canvas: photocraft_geom::Rect) -> Option<LayerMask> {
-    let sm = l.effects.live.as_deref()?;
-    let masks: Vec<&LayerMask> = sm
-        .smart_filters
-        .iter()
-        .filter(|f| f.visible && photocraft_doc::is_vector_stage(&f.command))
-        .filter_map(crate::fx_layer_cmds::stage_id)
-        .filter_map(|id| l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m))
-        .filter(|m| {
-            let white = m.surface.tile_count() == 0 && m.surface.default_pixel().first().is_some_and(|v| *v >= 1.0);
-            m.enabled && !(white && m.density >= 1.0)
-        })
-        .collect();
-    if masks.is_empty() {
-        return None;
-    }
-    let parts: Vec<(f32, LayerMask)> = masks.iter().map(|m| baked(m, canvas)).collect();
-    let area = parts.iter().map(|(_, m)| tile_area(&m.surface)).fold(photocraft_geom::Rect::EMPTY, |r, a| {
-        if r.is_empty() {
-            a
-        } else if a.is_empty() {
-            r
-        } else {
-            r.union(&a)
-        }
-    });
-    let default: f32 = parts.iter().map(|(d, m)| with_density(m.surface.default_pixel().first().copied().unwrap_or(1.0), *d)).product();
-    let mut surface = Surface::with_default(PixelFormat::GRAY8, &[default]);
-    if !area.is_empty() && crate::allocation::check_dense(area, 8, "the effect mask").is_ok() {
-        let n = (area.width() as usize).saturating_mul(area.height() as usize);
-        let mut vals = vec![1.0f32; n];
-        for (d, m) in &parts {
-            let ch = m.surface.channels().max(1);
-            let read = m.surface.read_region(area);
-            for (v, px) in vals.iter_mut().zip(read.chunks_exact(ch)) {
-                *v *= with_density(px.first().copied().unwrap_or(1.0), *d);
-            }
-        }
-        surface.write_region(area, &vals);
-    }
-    surface.prune();
-    Some(LayerMask { surface, enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 })
-}
-
-
-/// `m` (plain values) inverted: where the effect is hidden the drawn shape shows.
-fn inverted(m: &LayerMask) -> LayerMask {
-    let default = 1.0 - m.surface.default_pixel().first().copied().unwrap_or(1.0).clamp(0.0, 1.0);
-    let mut surface = Surface::with_default(PixelFormat::GRAY8, &[default]);
-    let area = tile_area(&m.surface);
-    if !area.is_empty() {
-        let ch = m.surface.channels().max(1);
-        let vals: Vec<f32> = m.surface.read_region(area).chunks_exact(ch).map(|px| 1.0 - px.first().copied().unwrap_or(1.0).clamp(0.0, 1.0)).collect();
-        surface.write_region(area, &vals);
-    }
-    surface.prune();
-    LayerMask { surface, enabled: true, linked: true, density: 1.0, feather: 0.0, expand: 0.0 }
-}
-
-/// Fingerprint of the vector effects' masks of `l`, for the regeneration key.
-fn masks_key(l: &Layer) -> Vec<[u8; 32]> {
-    let Some(sm) = l.effects.live.as_deref() else { return Vec::new() };
-    sm.smart_filters
-        .iter()
-        .filter(|f| f.visible && photocraft_doc::is_vector_stage(&f.command))
-        .filter_map(crate::fx_layer_cmds::stage_id)
-        .filter_map(|id| l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m))
-        .map(|m| {
-            let mut h = blake3::Hasher::new();
-            h.update(&crate::fx_layer_cmds::mask_fingerprint(m));
-            h.update(&[u8::from(m.enabled)]);
-            h.update(&m.density.to_le_bytes());
-            h.update(&m.feather.to_le_bytes());
-            h.update(&m.expand.to_le_bytes());
-            *h.finalize().as_bytes()
-        })
-        .collect()
-}
-
 fn key_of(ops: &[Op], masks: &[[u8; 32]], srcs: &[&Layer], remembered: &std::collections::HashMap<u64, f32>) -> String {
     let mut h = DefaultHasher::new();
     format!("{ops:?}").hash(&mut h);
@@ -828,6 +737,111 @@ fn key_of(ops: &[Op], masks: &[[u8; 32]], srcs: &[&Layer], remembered: &std::col
         }
     }
     format!("{:016x}", h.finish())
+}
+
+/// What a Vector layer's own effects do for one on/off combination of its masked effects
+/// (hr_vector_fx_masks): the layer's vector effects that run, the Color Overlay, and what Repeat
+/// along a path, Blend and Trim Path need from all its shapes.
+struct LayerVariant<'s> {
+    ops: Vec<Op>,
+    overlay: Option<Color>,
+    guide_id: Option<LayerId>,
+    guide_pd: Option<PathData>,
+    blends: bool,
+    chain: Vec<&'s Layer>,
+    trim_at: Option<usize>,
+    runs: Vec<(LayerId, f64)>,
+    run_total: f64,
+}
+
+impl<'s> LayerVariant<'s> {
+    /// The shape Blend blends shape `id` into: the next one up.
+    fn next_after(&self, id: LayerId) -> Option<&'s ShapeLayer> {
+        if !self.blends {
+            return None;
+        }
+        let i = self.chain.iter().position(|l| l.id == id)?;
+        match &self.chain.get(i + 1)?.content {
+            LayerContent::Shape(n) => Some(n),
+            _ => None,
+        }
+    }
+}
+
+fn layer_variant<'s>(srcs: &[&'s Layer], ops: Vec<Op>, overlay: Option<Color>, copies: &copy::CopyMap) -> LayerVariant<'s> {
+    // fork: Repeat along a path follows the guide shape (the top one unless chosen), which only
+    // guides; Blend blends each shape into the next one up (UPSTREAM.md › More live vector effects).
+    let shown: Vec<&Layer> = srcs.iter().copied().filter(|l| l.visible && matches!(l.content, LayerContent::Shape(_))).collect();
+    let guide_id = ops
+        .iter()
+        .filter_map(|op| if let Op::More(fx) = op { more::along_path(fx) } else { None })
+        .next()
+        .and_then(|r| shown.iter().find(|l| l.id.0 == r.guide).or_else(|| shown.last()).map(|l| l.id));
+    let guide_id = guide_id.filter(|_| shown.len() > 1);
+    let guide_pd = guide_id.and_then(|g| shown.iter().find(|l| l.id == g)).and_then(|l| if let LayerContent::Shape(sh) = &l.content { Some(path_data(&sh.path)) } else { None });
+    let blends = ops.iter().any(|op| matches!(op, Op::More(more::Fx::Blend(_))));
+    let chain: Vec<&Layer> = shown.iter().copied().filter(|l| Some(l.id) != guide_id).collect();
+    // fork: Trim Path with "each path on its own" off runs over all the shapes one after another:
+    // where each one starts in that run, measured where the Trim stage gets them (UPSTREAM.md ›
+    // Vector Effects test notes).
+    let trim_at = ops.iter().position(|op| matches!(op, Op::More(more::Fx::Trim(t)) if !t.individually));
+    let mut runs: Vec<(LayerId, f64)> = Vec::new();
+    let mut run_total = 0.0;
+    if let Some(k) = trim_at
+        && chain.len() > 1
+    {
+        for l in &chain {
+            if let LayerContent::Shape(sh) = &l.content {
+                let upto: Vec<Op> = shape::own_ops(l).into_iter().chain(ops.get(..k).unwrap_or_default().iter().cloned()).collect();
+                let (g, _) = geometry(sh, &upto, Ctx { guide: guide_pd.as_ref(), next: None, trim: None, copies: Some(copies) });
+                runs.push((l.id, run_total));
+                run_total += g.iter().map(more::path_length).sum::<f64>();
+            }
+        }
+    }
+    LayerVariant { ops, overlay, guide_id, guide_pd, blends, chain, trim_at, runs, run_total }
+}
+
+/// Vector Stroke effects of Vector layer `v` on top of it, round `covered`, each with its own
+/// mask times the overall Effects mask `o_mask` (UPSTREAM.md › Effect masks on Vector layers).
+#[allow(clippy::too_many_arguments)]
+fn add_strokes<'a>(
+    doc: &mut Document,
+    snapshot: &Document,
+    v: &'a Layer,
+    native_staged: &[(&'a SmartFilter, photocraft_doc::Effect, f32, BlendMode)],
+    o_mask: Option<&'a LayerMask>,
+    mask_set: &mut masks::Masks<'a>,
+    covered: &[PathData],
+    keep_generated: &mut Vec<LayerId>,
+) {
+    for (f, fx, opacity, _) in native_staged {
+        let photocraft_doc::Effect::Stroke(st) = fx else { continue };
+        let factors: Vec<masks::Factor> = crate::fx_layer_cmds::layer_stage_mask(v, f).map(|m| (m, false)).into_iter().chain(o_mask.map(|o| (o, false))).collect();
+        let shown = mask_set.product(&factors);
+        if shown.nowhere() {
+            continue;
+        }
+        let Some(mut shape) = super::hr_vector_native::stroke_shape(covered, st, *opacity) else { continue };
+        refresh_shape(snapshot, &mut shape);
+        let Some(top) = doc.layer(v.id).and_then(|l| l.children()).and_then(|c| c.last()).map(|l| l.id) else { continue };
+        let mut g = super::hr_vector_native::stroke_layer(shape, st.common.blend);
+        g.xmp = Some(generated_marker(v.id, 1.0));
+        g.mask = shown.mask();
+        keep_generated.push(doc.insert_above(Some(top), g));
+    }
+}
+
+/// A generated copy of source shape `src` as drawn, without its vector effects, showing through
+/// `mask`: where effects are masked away.
+fn original_copy(src: &Layer, fill: f32, mask: Option<LayerMask>) -> Layer {
+    let mut g = src.duplicate();
+    shape::strip_vector(&mut g);
+    g.xmp = Some(generated_marker(src.id, fill));
+    g.fill_opacity = fill;
+    g.name = format!("{} (Original)", src.name);
+    g.mask = mask;
+    g
 }
 
 /// Brings every Vector layer's generated shapes up to date with its vector effects and sources,
@@ -869,10 +883,9 @@ pub fn refresh(doc: &mut Document) {
         let srcs = sources(v);
         live_sources.extend(srcs.iter().map(|l| l.id));
         let native_fx = super::hr_vector_native::effects_of(v);
-        let overlay = super::hr_vector_native::overlay(&native_fx);
         // fork: Copy Shape's picked shapes, read now; a change to them regenerates.
         let copies = copy::map_for(&snapshot, ops, &srcs);
-        let key = key_of(ops, &masks_key(v), &srcs, &remembered) + &format!("{:016x}", {
+        let key = key_of(ops, &masks::key(v, &srcs), &srcs, &remembered) + &format!("{:016x}", {
             let mut h = DefaultHasher::new();
             format!("{native_fx:?}").hash(&mut h);
             let mut picked: Vec<_> = copies.iter().collect();
@@ -902,98 +915,101 @@ pub fn refresh(doc: &mut Document) {
         for id in old {
             doc.remove(id);
         }
-        let mask = effect_mask(v, canvas);
-        let rest = mask.as_ref().map(inverted);
+        // fork: every effect's own mask, and the overall Effects mask, as for pixel effects
+        // (UPSTREAM.md › Effect masks on Vector layers; hr_vector_fx_masks).
+        let o_mask = v.effects.live.as_deref().and_then(crate::fx_layer_cmds::effects_mask);
+        let stages = staged_ops(v);
+        let native_staged = super::hr_vector_native::staged_effects_of(v);
+        let layer_sw = masks::switches(
+            v,
+            stages.iter().map(|(f, _)| *f).chain(native_staged.iter().filter(|(_, fx, _, _)| matches!(fx, photocraft_doc::Effect::ColorOverlay { .. })).map(|(f, ..)| *f)),
+            masks::MAX_SWITCHES,
+        );
+        let layer_bits = (1u32 << layer_sw.len()) - 1;
+        let mut mask_set = masks::Masks::new(canvas);
+        let mut variants: std::collections::HashMap<u32, LayerVariant> = std::collections::HashMap::new();
         let mut made = 0usize;
         // What the layer shows, for a vector Stroke effect round it.
         let mut covered: Vec<PathData> = Vec::new();
-        // fork: Repeat along a path follows the guide shape (the top one unless chosen), which
-        // only guides; Blend blends each shape into the next one up (UPSTREAM.md › More live
-        // vector effects).
-        let shown: Vec<&Layer> = srcs.iter().copied().filter(|l| l.visible && matches!(l.content, LayerContent::Shape(_))).collect();
-        let guide_id = ops.iter().filter_map(|op| if let Op::More(fx) = op { more::along_path(fx) } else { None }).next().and_then(|r| {
-            shown.iter().find(|l| l.id.0 == r.guide).or_else(|| shown.last()).map(|l| l.id)
-        });
-        let guide_id = guide_id.filter(|_| shown.len() > 1);
-        let guide_pd = guide_id.and_then(|g| snapshot.layer(g)).and_then(|l| if let LayerContent::Shape(sh) = &l.content { Some(path_data(&sh.path)) } else { None });
-        let blends = ops.iter().any(|op| matches!(op, Op::More(more::Fx::Blend(_))));
-        let chain: Vec<&Layer> = shown.iter().copied().filter(|l| Some(l.id) != guide_id).collect();
-        // fork: Trim Path with "each path on its own" off runs over all the shapes one after
-        // another: where each one starts in that run, measured where the Trim stage gets them
-        // (UPSTREAM.md › Vector Effects test notes).
-        let trim_at = ops.iter().position(|op| matches!(op, Op::More(more::Fx::Trim(t)) if !t.individually));
-        let mut runs: Vec<(LayerId, f64)> = Vec::new();
-        let mut run_total = 0.0;
-        if let Some(k) = trim_at
-            && chain.len() > 1
-        {
-            for l in &chain {
-                if let LayerContent::Shape(sh) = &l.content {
-                    let upto: Vec<Op> = shape::own_ops(l).into_iter().chain(ops.get(..k).unwrap_or_default().iter().cloned()).collect();
-                    let (g, _) = geometry(sh, &upto, Ctx { guide: guide_pd.as_ref(), next: None, trim: None, copies: Some(&copies) });
-                    runs.push((l.id, run_total));
-                    run_total += g.iter().map(more::path_length).sum::<f64>();
-                }
-            }
-        }
         for src in &srcs {
             let LayerContent::Shape(sh) = &src.content else { continue };
-            if !src.visible || Some(src.id) == guide_id {
+            if !src.visible {
                 continue;
             }
-            let next = if blends {
-                chain.iter().position(|l| l.id == src.id).and_then(|i| chain.get(i + 1)).and_then(|l| if let LayerContent::Shape(n) = &l.content { Some(n) } else { None })
-            } else {
-                None
-            };
-            // fork: the shape's own vector effects run first, then the layer's.
-            let own = shape::own_ops(src);
-            let all_ops: Vec<Op> = own.iter().cloned().chain(ops.iter().cloned()).collect();
-            let trim = trim_at.zip(runs.iter().find(|(id, _)| *id == src.id)).map(|(k, (_, before))| (k + own.len(), *before, run_total));
-            let ctx = Ctx { guide: guide_pd.as_ref(), next, trim, copies: Some(&copies) };
             let fill = own_fill(src, &remembered);
             let mut below = src.id;
-            // Where the effect masks hide the effect, the drawn shape shows as it is.
-            if let Some(rest) = &rest {
-                let mut g = src.duplicate();
-                shape::strip_vector(&mut g);
-                g.xmp = Some(generated_marker(src.id, fill));
-                g.fill_opacity = fill;
-                g.name = format!("{} (Original)", src.name);
-                g.mask = Some(rest.clone());
-                below = doc.insert_above(Some(below), g);
-                keep_generated.push(below);
+            // Where the overall Effects mask hides the effects, the drawn shape shows as it is.
+            if let Some(o) = o_mask {
+                let shown = mask_set.product(&[(o, true)]);
+                if !shown.nowhere() {
+                    below = doc.insert_above(Some(below), original_copy(src, fill, shown.mask()));
+                    keep_generated.push(below);
+                }
             }
-            for (i, (path, look)) in pieces(sh, &all_ops, ctx).into_iter().enumerate() {
-                if made >= MAX_GENERATED {
-                    break;
-                }
-                let blended = look.is_some() && blends;
-                let mut shape = ShapeLayer { path, live: None, cache: None, psd_raw: None, ..sh.clone() };
-                if let Some((fill, stroke)) = look {
-                    shape.fill = fill;
-                    shape.stroke = stroke;
-                }
-                if let Some(c) = overlay {
-                    super::hr_vector_native::recolour(&mut shape, c);
-                }
-                if photocraft_vector::flatten::validate_shape(&shape.path, shape.stroke.as_ref()).is_err() {
+            let own_stages = shape::staged_own_ops(src);
+            let own_sw = masks::switches(src, own_stages.iter().map(|(f, _)| *f), masks::MAX_SWITCHES.saturating_sub(layer_sw.len()));
+            for bits in 0..(1u32 << (layer_sw.len() + own_sw.len())) {
+                let (lb, ob) = (bits & layer_bits, bits >> layer_sw.len());
+                let factors: Vec<masks::Factor> = masks::factors(&layer_sw, lb).chain(masks::factors(&own_sw, ob)).chain(o_mask.map(|o| (o, false))).collect();
+                let shown = mask_set.product(&factors);
+                if shown.nowhere() {
                     continue;
                 }
-                refresh_shape(&snapshot, &mut shape);
-                if src.visible && fill > 0.0 {
-                    covered.extend(super::hr_vector_native::covered(&shape, &path_data(&shape.path)));
+                let lv = variants.entry(lb).or_insert_with(|| {
+                    let ops: Vec<Op> = stages.iter().filter(|(f, _)| !masks::off(&layer_sw, lb, f)).map(|(_, op)| op.clone()).collect();
+                    let fx: Vec<_> = native_staged.iter().filter(|(f, ..)| !masks::off(&layer_sw, lb, f)).map(|(_, fx, o, b)| (fx.clone(), *o, *b)).collect();
+                    layer_variant(&srcs, ops, super::hr_vector_native::overlay(&fx), &copies)
+                });
+                if Some(src.id) == lv.guide_id {
+                    continue;
                 }
-                let mut g = src.duplicate();
-                shape::strip_vector(&mut g);
-                g.content = LayerContent::Shape(shape);
-                g.xmp = Some(generated_marker(src.id, fill));
-                g.fill_opacity = fill;
-                g.name = format!("{} ({})", src.name, if blended { "Blend" } else if i == 0 { "Effect" } else { "Copy" });
-                g.mask = mask.clone();
-                below = doc.insert_above(Some(below), g);
-                keep_generated.push(below);
-                made += 1;
+                // fork: the shape's own vector effects run first, then the layer's.
+                let own: Vec<Op> = own_stages.iter().filter(|(f, _)| !masks::off(&own_sw, ob, f)).map(|(_, op)| op.clone()).collect();
+                if own.is_empty() && lv.ops.is_empty() && lv.overlay.is_none() {
+                    // Every effect is masked away here: the drawn shape as it is.
+                    if fill > 0.0 {
+                        covered.extend(super::hr_vector_native::covered(sh, &path_data(&sh.path)));
+                    }
+                    below = doc.insert_above(Some(below), original_copy(src, fill, shown.mask()));
+                    keep_generated.push(below);
+                    continue;
+                }
+                let next = lv.next_after(src.id);
+                let all_ops: Vec<Op> = own.iter().cloned().chain(lv.ops.iter().cloned()).collect();
+                let trim = lv.trim_at.zip(lv.runs.iter().find(|(id, _)| *id == src.id)).map(|(k, (_, before))| (k + own.len(), *before, lv.run_total));
+                let ctx = Ctx { guide: lv.guide_pd.as_ref(), next, trim, copies: Some(&copies) };
+                let mask = shown.mask();
+                for (i, (path, look)) in pieces(sh, &all_ops, ctx).into_iter().enumerate() {
+                    if made >= MAX_GENERATED {
+                        break;
+                    }
+                    let blended = look.is_some() && lv.blends;
+                    let mut shape = ShapeLayer { path, live: None, cache: None, psd_raw: None, ..sh.clone() };
+                    if let Some((fill, stroke)) = look {
+                        shape.fill = fill;
+                        shape.stroke = stroke;
+                    }
+                    if let Some(c) = lv.overlay {
+                        super::hr_vector_native::recolour(&mut shape, c);
+                    }
+                    if photocraft_vector::flatten::validate_shape(&shape.path, shape.stroke.as_ref()).is_err() {
+                        continue;
+                    }
+                    refresh_shape(&snapshot, &mut shape);
+                    if fill > 0.0 {
+                        covered.extend(super::hr_vector_native::covered(&shape, &path_data(&shape.path)));
+                    }
+                    let mut g = src.duplicate();
+                    shape::strip_vector(&mut g);
+                    g.content = LayerContent::Shape(shape);
+                    g.xmp = Some(generated_marker(src.id, fill));
+                    g.fill_opacity = fill;
+                    g.name = format!("{} ({})", src.name, if blended { "Blend" } else if i == 0 { "Effect" } else { "Copy" });
+                    g.mask = mask.clone();
+                    below = doc.insert_above(Some(below), g);
+                    keep_generated.push(below);
+                    made += 1;
+                }
             }
         }
         for src in &srcs {
@@ -1002,19 +1018,7 @@ pub fn refresh(doc: &mut Document) {
             }
         }
         // fork: vector Stroke effects on top of the layer (UPSTREAM.md › Vector-native effects).
-        for (fx, opacity, _) in &native_fx {
-            let photocraft_doc::Effect::Stroke(st) = fx else { continue };
-            let Some(mut shape) = super::hr_vector_native::stroke_shape(&covered, st, *opacity) else { continue };
-            refresh_shape(&snapshot, &mut shape);
-            let top = doc.layer(*vid).and_then(|l| l.children()).and_then(|c| c.last()).map(|l| l.id);
-            let mut g = super::hr_vector_native::stroke_layer(shape, st.common.blend);
-            g.xmp = Some(generated_marker(*vid, 1.0));
-            let id = match top {
-                Some(t) => doc.insert_above(Some(t), g),
-                None => continue,
-            };
-            keep_generated.push(id);
-        }
+        add_strokes(doc, &snapshot, v, &native_staged, o_mask, &mut mask_set, &covered, &mut keep_generated);
         if let Some(l) = doc.layer_mut(*vid) {
             let x = l.xmp.as_deref().unwrap_or_default().to_string();
             l.xmp = Some(Arc::from(with_attr(&x, KEY, Some(&key))));

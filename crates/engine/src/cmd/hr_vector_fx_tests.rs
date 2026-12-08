@@ -245,3 +245,82 @@ fn offset_path_works_on_an_open_stroke_only_line() {
     assert!(out.subpaths.iter().all(|sp| sp.closed), "an outline round the line");
     assert!(b.y0 < -5.0 && b.y1 > 5.0 && b.x0 < -5.0, "at the distance on every side");
 }
+
+/// The `__hrId` of stage `i` in Vector layer `v`'s Effects list.
+fn stage_id_at(s: &Session, v: LayerId, i: usize) -> u64 {
+    s.active().unwrap().doc.layer(v).unwrap().effects.live.as_deref().unwrap().smart_filters[i].params["__hrId"].as_u64().unwrap()
+}
+
+fn hide_stage(s: &mut Session, v: LayerId, stage: u64) {
+    s.edit("mask", |doc, _| {
+        let l = doc.layer_mut(v).unwrap();
+        l.effects.stage_masks.iter_mut().find(|(id, _)| *id == stage).unwrap().1 = photocraft_doc::LayerMask::hide_all();
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// One vector effect's mask hides only that effect, as in the pixel stack (fork: UPSTREAM.md ›
+/// Effect masks on Vector layers).
+#[test]
+fn each_vector_effect_has_its_own_mask() {
+    let (mut s, v, _) = setup();
+    s.execute(super::OFFSET, json!({"distance": 8})).unwrap();
+    s.execute(super::SYMMETRY, json!({"center": [100, 100]})).unwrap();
+    let offset = stage_id_at(&s, v, 0);
+    hide_stage(&mut s, v, offset);
+    assert!(!dark(&s, 15, 100) && !dark(&s, 185, 100), "Offset Path hidden");
+    assert!(dark(&s, 40, 100) && dark(&s, 160, 100), "Symmetry still mirrors");
+}
+
+/// The Effects row's own mask hides the vector effects too.
+#[test]
+fn the_overall_effects_mask_hides_vector_effects() {
+    let (mut s, v, _) = setup();
+    s.execute(super::OFFSET, json!({"distance": 8})).unwrap();
+    assert!(dark(&s, 15, 100));
+    s.edit("mask", |doc, _| {
+        doc.layer_mut(v).unwrap().effects.live.as_deref_mut().unwrap().filter_mask = Some(photocraft_doc::LayerMask::hide_all());
+        Ok(())
+    })
+    .unwrap();
+    assert!(!dark(&s, 15, 100) && dark(&s, 40, 100), "not grown, but the shape shows");
+}
+
+/// A Stroke drawn as a vector stroke on a Vector layer follows its own effect mask.
+#[test]
+fn a_vector_stroke_follows_its_mask() {
+    use photocraft_doc::{Effect, FxCommon, FxPaint, SmartFilter, SmartObject, StrokeFx, StrokePosition};
+    let (mut s, v, _) = setup();
+    let fx = Effect::Stroke(StrokeFx {
+        common: FxCommon::new(photocraft_color::BlendMode::Normal, 1.0),
+        size: 6.0,
+        position: StrokePosition::Outside,
+        paint: FxPaint::Color(photocraft_color::Color::rgb(1.0, 0.0, 0.0)),
+        overprint: false,
+    });
+    s.edit("stroke", |doc, _| {
+        let l = doc.layer_mut(v).unwrap();
+        l.effects.enabled = true;
+        let sm = l.effects.live.get_or_insert_with(|| Box::new(SmartObject::live()));
+        sm.smart_filters.push(SmartFilter {
+            command: photocraft_doc::STYLE_STAGE.into(),
+            params: json!({"fx": serde_json::to_value(&fx).unwrap()}),
+            blend: photocraft_color::BlendMode::Normal,
+            opacity: 1.0,
+            visible: true,
+        });
+        crate::fx_layer_cmds::tidy_stages(l);
+        Ok(())
+    })
+    .unwrap();
+    let red = |s: &Session| {
+        let buf = photocraft_compose::flatten(&s.active().unwrap().doc);
+        let p = buf.get(17, 100);
+        p[0] > 0.8 && p[1] < 0.2
+    };
+    assert!(red(&s), "the stroke shows");
+    let stage = stage_id_at(&s, v, 0);
+    hide_stage(&mut s, v, stage);
+    assert!(!red(&s) && dark(&s, 40, 100), "the stroke is masked away, the shape stays");
+}

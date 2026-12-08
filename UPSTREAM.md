@@ -3442,6 +3442,28 @@ the same commit. Format:
   menu by its label now say "Effects".
 - On sync: if upstream renames `TOP_MENUS`, keep `top_title` for "Filter".
 
+### Effect masks on Vector layers (since 2026-12-08)
+- What: every effect's own mask, and the "Effects" row's overall mask, now work on Vector layers
+  exactly as on pixel layers (Magnus: he could not mask the Stroke effect). Before, the vector
+  side only read the masks of `vector.fx.*` stages: a vector Stroke or Color Overlay ignored its
+  mask, the overall Effects mask did nothing to vector effects, a shape's own vector effects
+  ignored their masks, and all vector effects' masks were multiplied into one, so painting one
+  effect's mask hid the others too.
+- How: one lookup for both sides: `fx_layer_cmds::layer_stage_mask` (a stage's mask unless plain
+  white; `stage_mask` uses it) and `fx_layer_cmds::effects_mask` (the overall mask, also used by
+  the pixel stack in `smart_cmds/rendering.rs`). `hr_vector_fx_masks.rs`: a masked vector effect
+  (layer or shape) or vector Color Overlay is a switch; each shape is drawn once per on/off
+  combination (at most 5 masked effects per shape, the rest show everywhere), masked to the
+  product of the effects' masks (inverted where off) times the overall mask; where the overall
+  mask hides effects, an "(Original)" copy shows. A vector Stroke gets its own mask times the
+  overall one. The regeneration key fingerprints all these masks.
+- Files: engine `cmd/hr_vector_fx_masks.rs` (new), `cmd/hr_vector_fx.rs` (`refresh`,
+  `LayerVariant`, `add_strokes`, `staged_ops`), `cmd/hr_vector_fx_shape.rs` (`staged_own_ops`),
+  `cmd/hr_vector_native.rs` (`staged_effects_of`), `cmd/fx_layer_cmds.rs`,
+  `cmd/smart_cmds/rendering.rs`; tests in `cmd/hr_vector_fx_tests.rs`.
+- On sync: fork-only code; if upstream changes `filter_mask` handling in `rendering.rs`, keep the
+  `effects_mask` call.
+
 ### Vector-native effects and Apply All Effects (since 2026-12-07)
 - What: an effect behaves natively for the layer it is on (Magnus: a rule for all effects from
   now on). On a Vector layer **Stroke** is a real vector stroke round everything the layer shows
