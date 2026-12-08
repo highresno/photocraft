@@ -238,7 +238,8 @@ fn filter_event_before_tool(
         return None;
     }
     // Artboard tool: draw, select, move and resize boards.
-    if crate::artboard_tool::pointer(app, ev, mods) {
+    // fork: a press on a "+" button or handle isn't snapped off it (UPSTREAM.md › Edit Artboards toggle).
+    if crate::artboard_tool::pointer(app, crate::artboard_tool::press_event(app, raw, ev), mods) {
         return None;
     }
     // Crop tool: draw, move and resize the frame.

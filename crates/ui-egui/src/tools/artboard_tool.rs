@@ -231,14 +231,8 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) ->
         return false;
     }
     let Some(doc) = app.session.active().map(|d| d.doc.clone()) else { return true };
-    // fork: artboards change only while Edit Artboards is on (UPSTREAM.md › Edit Artboards toggle).
-    if photocraft_engine::artboard_cmds::hr_model::boards_locked() {
-        app.ui.artboard_tool.drag = None;
-        if matches!(ev, ToolEvent::Down { .. }) {
-            app.ui.status = tl!("Artboards are locked. Turn on Edit Artboards to move or resize them.").to_string();
-        }
-        return true;
-    }
+    // fork: the Artboard tool itself unlocks the boards (UPSTREAM.md › Edit Artboards toggle).
+    crate::tools::hr_edit_artboards::sync(app);
     match ev {
         ToolEvent::Down { x, y, .. } => {
             let p = [x, y];
@@ -252,8 +246,8 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) ->
             app.ui.artboard_tool.drag = Some(if let Some((id, rect, hx, hy)) = handle_at(app, p) {
                 ArtboardDrag::Resize { id, rect, hx, hy, start: p, cur: p, keep: mods.shift }
             } else if let Some((id, rect)) = board_at(&doc, p) {
-                if app.session.active().and_then(|st| st.active_layer) != Some(id) {
-                    let r = app.run("layer.select", json!({"layer": id.0}));
+                if let Some(target) = press_selects(app, &doc, id) {
+                    let r = app.run("layer.select", json!({"layer": target.0}));
                     report(app, r);
                 }
                 ArtboardDrag::Move { id, rect, start: p, cur: p }
@@ -300,12 +294,34 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) ->
     true
 }
 
+/// The layer a press on board `id` selects, if any. Upstream selects the board itself; fork: with
+/// the Illustrator-style model the board's top layer, and only when the active layer isn't on that
+/// board already, so the Layers panel's artboard row never gets selected (UPSTREAM.md › Artboard
+/// row in Layers). The tool works on the active layer's board either way.
+fn press_selects(app: &PhotocraftApp, doc: &Document, id: LayerId) -> Option<LayerId> {
+    let active = app.session.active().and_then(|st| st.active_layer);
+    if !photocraft_engine::artboard_cmds::hr_model::enabled() {
+        return (active != Some(id)).then_some(id);
+    }
+    if active.and_then(|a| doc.artboard_of(a)) == Some(id) {
+        return None;
+    }
+    Some(doc.layer(id).and_then(Layer::children).and_then(<[Layer]>::last).map_or(id, |c| c.id))
+}
+
+/// fork: the press the tool hit-tests. Snapping can pull a press off a "+" button or a handle
+/// onto the board's edge, and the click then did nothing (or started a new board); a press that
+/// hits one unsnapped keeps its own spot, as Free Transform's handles do.
+pub(crate) fn press_event(app: &PhotocraftApp, raw: ToolEvent, snapped: ToolEvent) -> ToolEvent {
+    match raw {
+        ToolEvent::Down { x, y, .. } if app.ui.tool == Tool::Artboard && (plus_at(app, [x, y]).is_some() || handle_at(app, [x, y]).is_some()) => raw,
+        _ => snapped,
+    }
+}
+
 /// The resize pointer for handle (`hx`, `hy`) as the view shows it, or none away from the
 /// selected board's handles.
 pub fn cursor(app: &PhotocraftApp, xf: &ViewXform, p: [f64; 2]) -> Option<CursorIcon> {
-    if photocraft_engine::artboard_cmds::hr_model::boards_locked() {
-        return None; // fork: UPSTREAM.md › Edit Artboards toggle
-    }
     let (hx, hy) = match app.ui.artboard_tool.drag {
         Some(ArtboardDrag::Resize { hx, hy, .. }) => (hx, hy),
         Some(_) => return None,
@@ -318,8 +334,8 @@ pub fn cursor(app: &PhotocraftApp, xf: &ViewXform, p: [f64; 2]) -> Option<Cursor
 
 /// The selected board's handles, its "+" buttons, and the board a gesture in progress would leave.
 pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) {
-    if app.ui.tool != Tool::Artboard || photocraft_engine::artboard_cmds::hr_model::boards_locked() {
-        return; // fork: no handles while artboards are locked (UPSTREAM.md › Edit Artboards toggle)
+    if app.ui.tool != Tool::Artboard {
+        return;
     }
     let t = Tokens::get(painter.ctx());
     let pt = |x: i64, y: i64| xf.to_screen(x as f32, y as f32);
@@ -357,11 +373,6 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
     if tool != Tool::Artboard {
         add_mode::leave(app);
         return false;
-    }
-    // fork: UPSTREAM.md › Edit Artboards toggle
-    if photocraft_engine::artboard_cmds::hr_model::enabled() {
-        crate::tools::hr_edit_artboards::button(app, ui);
-        crate::widgets::vline(ui, 22.0);
     }
     let board = active_board(app);
     let edit = bar::size_group(app, ui, board);

@@ -447,6 +447,16 @@ the same commit. Format:
 - On sync: only active with the Illustrator-style model (`hr_model::enabled`), so upstream tests
   are unaffected. If upstream changes how picks reach artboards (#1531) or the Artboard tool's
   pointer, keep the lock gate in front of them.
+- 2026-12-08 (Magnus: the Artboard tool did nothing): picking the Artboard tool from the toolbar
+  or ⇧V left the boards locked, so it could not move, draw or add boards. Now the Artboard tool
+  *is* the edit mode, as in Illustrator: picking it unlocks the boards (`hr_edit_artboards::sync`,
+  also before each tool event), any tool but Artboard/Hand/Zoom/Rotate View locks them (Move no
+  longer keeps them unlocked). The Edit Artboards button left the tool's bar (it stays in the
+  Artboards panel footer and switches to the tool). The tool no longer makes the board itself the
+  selected layer: a press on another board selects that board's top layer (`press_selects`), so
+  the Layers artboard row stays unselectable. A press on a "+" button or handle is hit-tested
+  unsnapped (`artboard_tool::press_event`, hook in `canvas/tool_input.rs`), since snapping could
+  pull the click off the button onto the board edge.
 
 ### Animation mode (since 2026-12-07)
 - What: a third side of the title bar switch, Pixel | Vector | Animation (capsule look of the
