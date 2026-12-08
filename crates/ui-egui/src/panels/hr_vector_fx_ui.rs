@@ -267,11 +267,15 @@ fn offset_form(ui: &mut egui::Ui, o: &mut Offset) {
 /// A drag of the axis: the centre or the turn handle.
 #[derive(Clone, Copy)]
 enum Grab {
-    Centre { at: [f64; 2] },
+    /// `off`: from the pointer to the centre when it was grabbed, so the centre doesn't jump.
+    Centre { at: [f64; 2], off: [f64; 2] },
     Turn { angle: f64 },
 }
 
 static GRAB: Mutex<Option<Grab>> = Mutex::new(None);
+/// fork: counts axis drags, so each drag is one History step while the shapes follow it live
+/// (UPSTREAM.md › Vector Effects test notes).
+static DRAG_NO: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// The Symmetry whose axis the canvas shows: (Vector layer, stage index, settings), set each
 /// frame by [`draw`] for [`pointer`].
@@ -339,10 +343,12 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifi
         ToolEvent::Down { x, y, .. } => {
             let p = [x, y];
             if near(p, s.center) {
-                *grab() = Some(Grab::Centre { at: s.center });
+                DRAG_NO.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                *grab() = Some(Grab::Centre { at: s.center, off: [s.center[0] - x, s.center[1] - y] });
                 return true;
             }
             if near(p, knob(&s, s.angle, z)) {
+                DRAG_NO.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 *grab() = Some(Grab::Turn { angle: s.angle });
                 return true;
             }
@@ -350,10 +356,10 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifi
         }
         ToolEvent::Move { x, y, .. } => {
             let mut g = grab();
-            match g.as_mut() {
-                Some(Grab::Centre { at }) => {
-                    *at = snap_centre(app, [x, y], z);
-                    true
+            let params = match g.as_mut() {
+                Some(Grab::Centre { at, off }) => {
+                    *at = snap_centre(app, [x + off[0], y + off[1]], z);
+                    json!({"center": *at})
                 }
                 Some(Grab::Turn { angle }) => {
                     let base = if s.mode == "horizontal" { 0.0 } else { -90.0 };
@@ -365,18 +371,26 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifi
                         a = 0.0;
                     }
                     *angle = a;
-                    true
+                    json!({"angle": a})
                 }
-                None => false,
-            }
+                None => return false,
+            };
+            drop(g);
+            // fork: the shapes follow the axis while it is dragged (one History step per drag),
+            // instead of jumping when the mouse is let go (UPSTREAM.md › Vector Effects test notes).
+            let key = format!("hr-sym-axis:{}:{index}:{}", v.0, DRAG_NO.load(std::sync::atomic::Ordering::Relaxed));
+            let r = app.run("layer.smartFilter.setParams", json!({"layer": v.0, "index": index, "params": params, "coalesce": key}));
+            report(app, r);
+            true
         }
         ToolEvent::Up { .. } => {
             let Some(g) = grab().take() else { return false };
             let params = match g {
-                Grab::Centre { at } => json!({"center": at}),
+                Grab::Centre { at, .. } => json!({"center": at}),
                 Grab::Turn { angle } => json!({"angle": angle}),
             };
-            let r = app.run("layer.smartFilter.setParams", json!({"layer": v.0, "index": index, "params": params}));
+            let key = format!("hr-sym-axis:{}:{index}:{}", v.0, DRAG_NO.load(std::sync::atomic::Ordering::Relaxed));
+            let r = app.run("layer.smartFilter.setParams", json!({"layer": v.0, "index": index, "params": params, "coalesce": key}));
             report(app, r);
             true
         }
@@ -406,7 +420,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
     let z = zoom(app);
     if let Some(g) = *grab() {
         match g {
-            Grab::Centre { at } => s.center = at,
+            Grab::Centre { at, .. } => s.center = at,
             Grab::Turn { angle } => s.angle = angle,
         }
     }

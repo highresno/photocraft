@@ -209,3 +209,28 @@ fn a_live_result_is_never_picked_or_selected_itself() {
     s.execute("layer.select", json!({"layer": mirror.0})).unwrap();
     assert_eq!(s.active().unwrap().active_layer, Some(id));
 }
+
+#[test]
+fn moving_the_whole_vector_layer_carries_the_axis_but_moving_one_shape_does_not() {
+    let (mut s, v, id) = setup();
+    s.execute("vector.effects", json!({"symmetry": {"mode": "vertical", "center": [100, 100]}})).unwrap();
+    let before = s.active().unwrap().doc.clone();
+    let shifted = |doc: &photocraft_doc::Document| {
+        let mut d = doc.clone();
+        if let Some(LayerContent::Shape(sh)) = d.layer_mut(id).map(|l| &mut l.content) {
+            for k in sh.path.subpaths.iter_mut().flat_map(|sp| sp.knots.iter_mut()) {
+                k.anchor.x += 30.0;
+            }
+        }
+        d
+    };
+    let centre = |d: &photocraft_doc::Document| d.layer(v).unwrap().effects.live.as_deref().unwrap().smart_filters[0].params["center"][0].as_f64().unwrap();
+    // The Vector layer is the target: its axis moves along.
+    let mut d = shifted(&before);
+    super::follow_layer_move(&before, &mut d, Some(v));
+    assert!(centre(&d) > centre(&before));
+    // Only the shape is the target: the axis stays.
+    let mut d = shifted(&before);
+    super::follow_layer_move(&before, &mut d, Some(id));
+    assert_eq!(centre(&d), centre(&before));
+}

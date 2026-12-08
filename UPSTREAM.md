@@ -3339,6 +3339,12 @@ the same commit. Format:
   (`pick_cmds::pick_targets`), `layer.select` on a result selects its source, an edit can never
   leave a result as the active layer (`hr_vector_fx::not_generated` in `session/execute.rs`), and
   Direct Selection's `writable` and `path_ops::active_shape_path` refuse results.
+- Symmetry axis is steady: the centre handle keeps the offset from where it was grabbed (it
+  jumped to the pointer), and the shapes follow the axis live while it is dragged, one History
+  step per drag (`coalesce`), instead of jumping on release (`panels/hr_vector_fx_ui.rs`). When
+  a whole Vector layer moves (it is the active layer, or all its shapes moved by the same amount),
+  Symmetry's centre, Repeat's centre and Lattice Warp's grid move with it, so the mirror no longer
+  slides the other way (`hr_vector_fx::follow_layer_move`, called in `session/execute.rs`).
 - On sync: nothing upstream knows about it.
 
 Newest first.

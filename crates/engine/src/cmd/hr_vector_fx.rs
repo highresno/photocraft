@@ -569,6 +569,72 @@ fn sources(v: &Layer) -> Vec<&Layer> {
     out
 }
 
+/// The box round shape `l`'s anchors: [x0, y0, x1, y1].
+fn anchor_box(l: &Layer) -> Option<[f64; 4]> {
+    let LayerContent::Shape(sh) = &l.content else { return None };
+    let mut b: Option<[f64; 4]> = None;
+    for k in sh.path.subpaths.iter().flat_map(|sp| sp.knots.iter()) {
+        let r = b.get_or_insert([k.anchor.x, k.anchor.y, k.anchor.x, k.anchor.y]);
+        *r = [r[0].min(k.anchor.x), r[1].min(k.anchor.y), r[2].max(k.anchor.x), r[3].max(k.anchor.y)];
+    }
+    b
+}
+
+/// fork: when an edit moves every shape of a Vector layer by the same amount (the layer itself
+/// was moved: it is the active layer, or it has more than one shape and all moved together), the
+/// points its effects place on the image (Symmetry's axis, Repeat's centre, Lattice Warp's grid)
+/// move with them. A move of one shape inside the layer leaves the axis where it is, so the shape
+/// moves relative to its mirror (UPSTREAM.md › Vector Effects test notes).
+pub fn follow_layer_move(before: &Document, doc: &mut Document, active: Option<LayerId>) {
+    let moved: Vec<(LayerId, [f64; 2])> = doc
+        .walk()
+        .into_iter()
+        .filter(|(_, _, l)| crate::hr_vector_layer::is_vector_layer(l) && has_vector_stages(l))
+        .filter_map(|(_, _, l)| {
+            let old = before.layer(l.id)?;
+            let (now, was) = (sources(l), sources(old));
+            if now.is_empty() || now.len() != was.len() || !(active == Some(l.id) || now.len() > 1) {
+                return None;
+            }
+            let mut d: Option<[f64; 2]> = None;
+            for (a, b) in now.iter().zip(&was) {
+                if a.id != b.id {
+                    return None;
+                }
+                let (na, nb) = (anchor_box(a)?, anchor_box(b)?);
+                let dd = [na[0] - nb[0], na[1] - nb[1]];
+                let same_size = ((na[2] - na[0]) - (nb[2] - nb[0])).abs() < 1e-6 && ((na[3] - na[1]) - (nb[3] - nb[1])).abs() < 1e-6;
+                if !same_size || d.is_some_and(|d| (d[0] - dd[0]).abs() > 1e-6 || (d[1] - dd[1]).abs() > 1e-6) {
+                    return None;
+                }
+                d = Some(dd);
+            }
+            d.filter(|d| (d[0].abs() > 1e-9 || d[1].abs() > 1e-9) && d.iter().all(|v| v.is_finite())).map(|d| (l.id, d))
+        })
+        .collect();
+    for (vid, d) in moved {
+        let Some(sm) = doc.layer_mut(vid).and_then(|l| l.effects.live.as_deref_mut()) else { continue };
+        for f in &mut sm.smart_filters {
+            let keys: &[(&str, usize)] = match f.command.as_str() {
+                SYMMETRY | more::REPEAT => &[("center", 2)],
+                more::LATTICE => &[("rect", 4)],
+                _ => continue,
+            };
+            for (key, n) in keys {
+                if let Some(Value::Array(a)) = f.params.get_mut(*key)
+                    && a.len() == *n
+                {
+                    for (i, v) in a.iter_mut().enumerate() {
+                        if let Some(x) = v.as_f64() {
+                            *v = json!(x + d[i % 2]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ---- Effect masks ----
 
 /// The area a mask surface holds pixels in (its tiles).

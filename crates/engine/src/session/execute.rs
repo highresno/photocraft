@@ -280,6 +280,7 @@ impl Session {
         if let Some(id) = filter_mask_layer {
             smart_cmds::refresh_after_filter_mask_edit(&mut doc, id)?;
         }
+        crate::cmd::hr_vector_fx::follow_layer_move(&before, &mut doc, active); // fork: effect points follow a moved Vector layer
         crate::cmd::hr_vector_fx::refresh(&mut doc); // fork: live Symmetry and Offset Path
         crate::cmd::hr_vector_fx::not_generated(&doc, &mut active); // fork: a live effect's result is never the target
         // fork: effect layers follow the layers below them (fx_layer_cmds).
