@@ -344,6 +344,13 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
+    // fork: one edit on every selected shape sharing the gradient, or the listed `layers`
+    // (UPSTREAM.md › Pixel tools on vectors).
+    if let Some(ids) = hr::ids_param(p).or_else(|| hr::edit_group(s, id)) {
+        let (fg, bg) = (s.tools.foreground, s.tools.background);
+        hr::edit_many(s, SET, &ids, |l, f, canvas| apply_set(l, f, canvas, p, fg, bg))?;
+        return describe(s, id);
+    }
     let (fill, _) = gradient_of(s, id, SET)?;
     let (fg, bg) = (s.tools.foreground, s.tools.background);
     let (layer, canvas) = {
@@ -524,6 +531,13 @@ fn ramp_color_alpha(f: &Fill, t: f32) -> f32 {
 
 fn stop(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
+    // fork: one edit on every selected shape sharing the gradient, or the listed `layers`
+    // (UPSTREAM.md › Pixel tools on vectors).
+    if let Some(ids) = hr::ids_param(p).or_else(|| hr::edit_group(s, id)) {
+        let (fg, bg) = (s.tools.foreground, s.tools.background);
+        hr::edit_many(s, STOP, &ids, |_, f, _| apply_stop(f, p, fg, bg))?;
+        return describe(s, id);
+    }
     let (fill, _) = gradient_of(s, id, STOP)?;
     let new = apply_stop(&fill, p, s.tools.foreground, s.tools.background)?;
     if new != fill {

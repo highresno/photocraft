@@ -119,25 +119,81 @@ pub(crate) fn press(app: &mut PhotocraftApp, tool: Tool, at: [f64; 2]) -> Option
     }
 }
 
-/// The live Gradient tool's drag on a vector shape or Vector layer: the shape under the start
-/// gets the gradient as its fill instead of a new Gradient Fill layer. Its gradient is then
-/// edited on canvas with the same widget as a Gradient Fill layer's (`gradient_ui`). False when the active
-/// layer is not a vector (the tool makes its Gradient Fill layer as usual).
+/// The live Gradient tool's drag while a vector shape or Vector layer is active: the selected
+/// shapes get the gradient as their fill, one gradient shared by all of them (each shape's part
+/// moves with it), instead of a new Gradient Fill layer. A Vector layer alone gets nothing: the
+/// shapes to fill are selected (Magnus, 2026-12-08). The gradient is then edited on canvas with
+/// the same widget as a Gradient Fill layer's (`gradient_ui`), one set of handles for all. False
+/// when the active layer is not a vector (the tool makes its Gradient Fill layer as usual).
 pub(crate) fn gradient(app: &mut PhotocraftApp, from: [f32; 2], to: [f32; 2]) -> bool {
-    let Some(layer) = active_vector(app) else { return false };
-    let o = &app.ui.tool_options;
-    let p = json!({"layer": layer.0, "from": from, "to": to, "style": o.gradient_style, "reverse": o.gradient_reverse, "dither": o.gradient_dither});
-    match app.run("vector.gradientFill", p) {
-        // The filled shape becomes the active layer (as Illustrator selects it), so the canvas shows
-        // its gradient widget for editing right away.
-        Ok(r) => {
-            if let Some(id) = r["layer"].as_u64().filter(|id| *id != layer.0) {
-                let _ = app.run("layer.select", json!({"layer": id}));
-            }
-        }
-        Err(e) => report(app, e),
+    if active_vector(app).is_none() {
+        return false;
+    }
+    let ids = selected_shapes(app);
+    if ids.is_empty() {
+        report(app, tl!("Select the shapes to fill with a gradient").to_string());
+        return true;
+    }
+    let mut p = gradient_params(app, from, to);
+    p["layers"] = json!(ids.iter().map(|l| l.0).collect::<Vec<_>>());
+    if let Err(e) = app.run("vector.gradientFill", p) {
+        report(app, e);
     }
     true
+}
+
+fn gradient_params(app: &PhotocraftApp, from: [f32; 2], to: [f32; 2]) -> serde_json::Value {
+    let o = &app.ui.tool_options;
+    json!({"from": from, "to": to, "style": o.gradient_style, "reverse": o.gradient_reverse, "dither": o.gradient_dither})
+}
+
+/// Whether the active layer is a vector shape or Vector layer the Gradient tool works on.
+pub(crate) fn vector_active(app: &PhotocraftApp) -> bool {
+    active_vector(app).is_some()
+}
+
+/// The selected shapes the Gradient tool fills: shown, unlocked shape layers (not a live vector
+/// effect's result), bottom first.
+pub(crate) fn selected_shapes(app: &PhotocraftApp) -> Vec<photocraft_doc::LayerId> {
+    let Some(st) = app.session.active() else { return Vec::new() };
+    st.selected_layers()
+        .into_iter()
+        .filter(|id| {
+            let Some(l) = st.doc.layer(*id) else { return false };
+            let locks = st.doc.effective_locks(*id);
+            matches!(l.content, photocraft_doc::LayerContent::Shape(_))
+                && l.visible
+                && !photocraft_engine::cmd::hr_vector_fx::is_generated(l)
+                && !(locks.all || locks.pixels)
+        })
+        .collect()
+}
+
+/// Whether shape layer `l` shows the gradient widget: the selected shapes share its gradient
+/// (one set of handles for all). Any other layer: true.
+pub(crate) fn shares_gradient(app: &PhotocraftApp, l: &photocraft_doc::Layer) -> bool {
+    if !matches!(l.content, photocraft_doc::LayerContent::Shape(_)) {
+        return true;
+    }
+    let Some(st) = app.session.active() else { return false };
+    photocraft_engine::hr_vector_paint_cmds::shared_gradient(&st.doc, &st.selected_layers()).is_some_and(|ids| ids.contains(&l.id))
+}
+
+/// The layers an edit of `layer`'s gradient shows on: every selected shape sharing it, as the
+/// command commits it (`hr_vector_paint_cmds::edit_group`), else `layer` alone.
+pub(crate) fn edit_ids(app: &PhotocraftApp, layer: photocraft_doc::LayerId) -> Vec<photocraft_doc::LayerId> {
+    photocraft_engine::hr_vector_paint_cmds::edit_group(&app.session, layer).unwrap_or_else(|| vec![layer])
+}
+
+/// The canvas preview of a new drag over the selected shapes (`p`: the drag's create params):
+/// their fills in `shown`, nothing outside them. `None` when no shape is selected.
+pub(crate) fn preview_new(app: &PhotocraftApp, doc: &photocraft_doc::Document, shown: &mut photocraft_doc::Document, p: &serde_json::Value) -> Option<()> {
+    let ids = selected_shapes(app);
+    let fills = photocraft_engine::hr_vector_paint_cmds::gradient_fills(&app.session, doc, p, &ids).ok()?;
+    for (id, f) in fills {
+        photocraft_engine::hr_vector_paint_cmds::put_gradient(doc, shown.layer_mut(id)?, f);
+    }
+    Some(())
 }
 
 /// fork: painting a Smart Object, type layer or fill layer adds an empty pixel layer right above

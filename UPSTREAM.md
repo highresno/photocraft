@@ -2709,6 +2709,17 @@ the same commit. Format:
   Gradient and None (Illustrator's three buttons). Gradients panel on a shape keeps the gradient's
   layout (`presets/gradients.rs` select). On sync: if upstream lets `gradient.fill.*` edit shape
   fills itself, drop our helpers.
+- 2026-12-08 evening (Magnus, grill-me decisions): the Gradient tool fills the SELECTED SHAPES only;
+  a Vector layer alone gets nothing (status "Select the shapes to fill with a gradient"). Several
+  selected shapes get one shared gradient (`vector.gradientFill` `"layers"`: the same start/end on
+  the canvas, laid out in each shape's own frame, so a shape moved later takes its part along). One
+  set of canvas handles edits them all, and so do the Gradient Editor and the options bar:
+  `gradient.fill.set/.stop` edit every selected shape sharing the gradient (`edit_group`,
+  `shared_gradient`, `edit_many` in `hr_vector_paint_cmds.rs`). Shapes whose gradients differ show
+  no handles; a new drag unifies them. The drag preview shows only inside the shapes
+  (`gradient_ui.rs` `display_doc`, `hr_vector_paint.rs` `preview_new`). No modifier key for
+  per-shape: select that shape alone (Shift stays 45°, Alt the eyedropper). The fill chip's
+  Gradient menu item lays one gradient across the selected shapes.
 
 ### Copy vector art (since 2026-12-05)
 - What: Edit › Copy of vector shapes, Vector layers or groups of shapes (no pixel selection)

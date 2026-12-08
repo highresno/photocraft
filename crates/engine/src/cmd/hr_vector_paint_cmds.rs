@@ -152,38 +152,173 @@ fn fill_at(s: &mut Session, p: &Value) -> Result<Value> {
     set_fill(s, FILL_AT, "Fill Shape", id, Fill::Solid(Color::rgba(fg[0], fg[1], fg[2], fg[3])))
 }
 
-fn gradient_fill(s: &mut Session, p: &Value) -> Result<Value> {
+/// The shapes a `vector.gradientFill` lays its gradient over: `"layers"` (several shapes, one
+/// shared gradient), else `"layer"` or the active layer, which must be a shape itself: a Vector
+/// layer alone is refused (Magnus, 2026-12-08: select the shapes that should get the gradient).
+fn gradient_targets(s: &Session, p: &Value) -> Result<Vec<LayerId>> {
+    let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
+    let ids = match ids_param(p) {
+        Some(ids) => ids,
+        None => vec![layer_param(s, p)?],
+    };
+    if ids.is_empty() || ids.len() > MAX_SHAPES {
+        return Err(bad(GRADIENT, format!("`layers` holds 1 to {MAX_SHAPES} shapes")));
+    }
+    for id in &ids {
+        let l = doc.layer(*id).ok_or(EngineError::NoLayer(*id))?;
+        if !matches!(l.content, LayerContent::Shape(_)) {
+            return Err(bad(GRADIENT, "Select the shapes to fill with a gradient"));
+        }
+        check_unlocked(doc, GRADIENT, *id)?;
+    }
+    Ok(ids)
+}
+
+/// Most shapes one shared gradient or shared edit takes.
+const MAX_SHAPES: usize = 4096;
+
+/// `"layers": [id, …]` when the param is there.
+pub fn ids_param(p: &Value) -> Option<Vec<LayerId>> {
+    let a = p.get("layers")?.as_array()?;
+    Some(a.iter().filter_map(Value::as_u64).map(LayerId).collect())
+}
+
+/// The fills `vector.gradientFill` gives `ids` for `p` (the canvas previews a drag with them): the
+/// Gradient tool's gradient with the drag's start and end in document pixels, laid out in each
+/// shape's own frame. The handles are the same for every shape, so together they show one
+/// continuous gradient, and each shape's part moves with it (Illustrator).
+pub fn gradient_fills(s: &Session, doc: &Document, p: &Value, ids: &[LayerId]) -> Result<Vec<(LayerId, Fill)>> {
     let from = point(GRADIENT, p, "from")?;
     let to = point(GRADIENT, p, "to")?;
-    let id = target_shape(s, GRADIENT, p, from)?;
-    let (fill, frame) = {
-        let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
-        let Some(LayerContent::Shape(sh)) = doc.layer(id).map(|l| &l.content) else { return Err(bad(GRADIENT, "not a vector shape")) };
-        let frame = shape_frame(&sh.path).ok_or_else(|| bad(GRADIENT, "the shape is empty"))?;
-        // The Gradient tool's own fill (current gradient, style, reverse, dither), laid out below
-        // in the shape's bounds instead of the canvas.
-        let template = crate::gradient_fill_cmds::new_layer(s, doc, p)?;
-        let LayerContent::Fill(fill) = template.content else { return Err(bad(GRADIENT, "no gradient")) };
-        (fill, frame)
-    };
-    let Fill::Gradient { stops, style, reverse, opacity_stops, midpoints, dither, .. } = fill else {
+    // The Gradient tool's own fill (current gradient, style, reverse, dither).
+    let template = crate::gradient_fill_cmds::new_layer(s, doc, p)?;
+    let LayerContent::Fill(Fill::Gradient { stops, style, reverse, opacity_stops, midpoints, dither, .. }) = template.content else {
         return Err(bad(GRADIENT, "no gradient"));
     };
     let f = |v: [f64; 2]| [v[0] as f32, v[1] as f32];
-    let (angle, scale, offset) = gf::from_handles(style, f(from), f(to), frame, 0.0);
-    let fill = Fill::Gradient {
-        stops,
-        angle,
-        scale: crate::gradient_fill_cmds::clamp_scale(scale),
-        style,
-        reverse,
-        opacity_stops,
-        midpoints,
-        offset,
-        dither,
-        align: true,
+    let mut out = Vec::with_capacity(ids.len());
+    for id in ids {
+        let Some(LayerContent::Shape(sh)) = doc.layer(*id).map(|l| &l.content) else { return Err(bad(GRADIENT, "not a vector shape")) };
+        let Some(frame) = shape_frame(&sh.path) else { continue };
+        let (angle, scale, offset) = gf::from_handles(style, f(from), f(to), frame, 0.0);
+        let fill = Fill::Gradient {
+            stops: stops.clone(),
+            angle,
+            scale: crate::gradient_fill_cmds::clamp_scale(scale),
+            style,
+            reverse,
+            opacity_stops: opacity_stops.clone(),
+            midpoints: midpoints.clone(),
+            offset,
+            dither,
+            align: true,
+        };
+        out.push((*id, fill.in_mode(doc.mode)));
+    }
+    if out.is_empty() {
+        return Err(bad(GRADIENT, "the shapes are empty"));
+    }
+    Ok(out)
+}
+
+/// Puts `fills` into their shapes (or fill layers) in one History step.
+pub fn put_gradients(s: &mut Session, label: &str, fills: Vec<(LayerId, Fill)>) -> Result<()> {
+    s.edit(label, |doc, _| {
+        let snapshot = doc.clone();
+        for (id, f) in fills {
+            let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
+            put_gradient(&snapshot, l, f);
+        }
+        Ok(())
+    })
+}
+
+fn gradient_fill(s: &mut Session, p: &Value) -> Result<Value> {
+    let ids = gradient_targets(s, p)?;
+    let fills = {
+        let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
+        gradient_fills(s, doc, p, &ids)?
     };
-    set_fill(s, GRADIENT, "Gradient Fill Shape", id, fill)
+    put_gradients(s, "Gradient Fill Shape", fills)?;
+    Ok(json!({"layer": ids.first().map(|l| l.0), "layers": ids.iter().map(|l| l.0).collect::<Vec<_>>()}))
+}
+
+/// Do two gradients look the same apart from where they are laid out?
+fn same_look(a: &Fill, b: &Fill) -> bool {
+    match (a, b) {
+        (
+            Fill::Gradient { stops: s1, style: y1, reverse: r1, opacity_stops: o1, midpoints: m1, dither: d1, .. },
+            Fill::Gradient { stops: s2, style: y2, reverse: r2, opacity_stops: o2, midpoints: m2, dither: d2, .. },
+        ) => s1 == s2 && y1 == y2 && r1 == r2 && o1 == o2 && m1 == m2 && d1 == d2,
+        _ => false,
+    }
+}
+
+/// The shapes among `selected` (shape layers only), when every one of them has a gradient fill
+/// and they share one gradient: the same stops and the same start and end on the canvas. `None`
+/// when there is no shape or they differ (the canvas then shows no handles; a new drag gives
+/// them one gradient).
+pub fn shared_gradient(doc: &Document, selected: &[LayerId]) -> Option<Vec<LayerId>> {
+    let canvas = doc.bounds();
+    let mut ids = Vec::new();
+    let mut first: Option<(&Fill, [f32; 2], [f32; 2])> = None;
+    for id in selected {
+        let l = doc.layer(*id)?;
+        if !matches!(l.content, LayerContent::Shape(_)) || crate::cmd::hr_vector_fx::is_generated(l) {
+            continue;
+        }
+        let f = layer_gradient(l)?;
+        let (a, b) = gf::fill_handles(f, gradient_frame(l, canvas))?;
+        match first {
+            None => first = Some((f, a, b)),
+            Some((g, ga, gb)) => {
+                let near = |p: [f32; 2], q: [f32; 2]| (p[0] - q[0]).hypot(p[1] - q[1]) <= 1.0;
+                if !same_look(g, f) || !near(a, ga) || !near(b, gb) {
+                    return None;
+                }
+            }
+        }
+        ids.push(*id);
+    }
+    (!ids.is_empty() && ids.len() <= MAX_SHAPES).then_some(ids)
+}
+
+/// The shapes an edit of shape `id`'s gradient goes to: every selected shape sharing its
+/// gradient, when `id` is one of them and there are several (else just `id`'s own edit).
+pub fn edit_group(s: &Session, id: LayerId) -> Option<Vec<LayerId>> {
+    let st = s.active()?;
+    let selected = st.selected_layers();
+    if !selected.contains(&id) {
+        return None;
+    }
+    shared_gradient(&st.doc, &selected).filter(|ids| ids.len() > 1 && ids.contains(&id))
+}
+
+/// fork: `gradient.fill.set` / `.stop` with `"layers"`: the same edit on every listed gradient (a
+/// shared gradient over several shapes), each laid out in its own frame, in one History step.
+/// `edit` maps (layer, its gradient, canvas) to the new gradient.
+pub fn edit_many(s: &mut Session, cmd: &str, ids: &[LayerId], edit: impl Fn(&Layer, &Fill, Rect) -> Result<Fill>) -> Result<()> {
+    if ids.len() > MAX_SHAPES {
+        return Err(bad(cmd, "too many layers"));
+    }
+    let mut fills = Vec::with_capacity(ids.len());
+    {
+        let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
+        let canvas = doc.bounds();
+        for id in ids {
+            let l = doc.layer(*id).ok_or(EngineError::NoLayer(*id))?;
+            let f = layer_gradient(l).ok_or_else(|| bad(cmd, format!("layer \"{}\" has no gradient", l.name)))?;
+            check_unlocked(doc, cmd, *id)?;
+            let new = edit(l, f, canvas)?;
+            if new != *f {
+                fills.push((*id, new.in_mode(doc.mode)));
+            }
+        }
+    }
+    if fills.is_empty() {
+        return Ok(());
+    }
+    put_gradients(s, "Edit Gradient Fill", fills)
 }
 
 /// The frame a vector shape's aligned gradient is laid out in: its path's bounds, rounded out
@@ -259,7 +394,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Gradient Fill Shape",
             menu: &[],
             shortcut: None,
-            params: r#"{"from":[x,y],"to":[x,y],"layer":id?,"style":"linear|radial|angle|reflected|diamond"?,"reverse":bool?,"dither":bool?,"gradient":preset?} (the layer's shape, or the topmost shape of a Vector layer under `from`, gets the current gradient as fill, laid out by the drag in the shape's bounds) → {layer}"#,
+            params: r#"{"from":[x,y],"to":[x,y],"layer":id?,"layers":[id,…]?,"style":"linear|radial|angle|reflected|diamond"?,"reverse":bool?,"dither":bool?,"gradient":preset?} (the shape, or every listed shape, gets the current gradient as fill: one gradient from `from` to `to` shared by all, each part laid out in its shape's bounds; a Vector layer alone is refused) → {layer, layers}"#,
             enabled: has_doc,
             run: gradient_fill,
             journal: true,
@@ -315,6 +450,28 @@ mod tests {
         assert_ne!(before["angle"], after["angle"], "the end handle moved");
         assert!(after["stops"].as_array().unwrap().len() > before["stops"].as_array().unwrap().len());
         assert!(matches!(s.active().unwrap().doc.layer(shape).unwrap().content, LayerContent::Shape(_)), "still a shape");
+    }
+
+    #[test]
+    fn several_shapes_share_one_gradient() {
+        let (mut s, a) = rect();
+        let b = LayerId(s.execute("shape.create", json!({"rect": [60, 10, 90, 50], "fill": "#000000"})).unwrap()["layer"].as_u64().unwrap());
+        s.execute("vector.gradientFill", json!({"layers": [a.0, b.0], "from": [10, 30], "to": [90, 30]})).unwrap();
+        let get = |s: &mut Session, id: LayerId| s.execute("gradient.fill.get", json!({"layer": id.0})).unwrap();
+        let (ga, gb) = (get(&mut s, a), get(&mut s, b));
+        assert_eq!(ga["from"], gb["from"], "one gradient: the same start for both shapes");
+        s.execute("gradient.fill.set", json!({"layer": a.0, "layers": [a.0, b.0], "to": [90, 60]})).unwrap();
+        let (ga, gb) = (get(&mut s, a), get(&mut s, b));
+        assert_eq!(ga["to"], gb["to"], "a shared edit keeps them together");
+    }
+
+    #[test]
+    fn only_shapes_get_a_gradient() {
+        let (mut s, a) = rect();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        let pixel = s.active().unwrap().active_layer.unwrap().0;
+        assert!(s.execute("vector.gradientFill", json!({"from": [10, 30], "to": [60, 30]})).is_err());
+        assert!(s.execute("vector.gradientFill", json!({"layers": [a.0, pixel], "from": [10, 30], "to": [60, 30]})).is_err());
     }
 
     #[test]

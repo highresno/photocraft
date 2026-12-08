@@ -225,35 +225,31 @@ pub(crate) fn set_none(app: &mut PhotocraftApp, stroke: bool) {
     report(app, r);
 }
 
-/// Gradient (Illustrator's Gradient button, the fill chip's menu): the selected shapes whose fill
-/// is not a gradient get one, the last gradient the chips showed or else the current gradient,
-/// running left to right across each shape. One History step; then the Gradient Editor opens on
-/// the top shape, where its stops are edited (the canvas widget edits it with the Gradient tool).
+/// Gradient (Illustrator's Gradient button, the fill chip's menu): when a selected shape's fill is
+/// not a gradient, the selected shapes get the current gradient, one gradient running left to
+/// right across all of them (`vector.gradientFill`, one History step). Then the Gradient Editor
+/// opens on them, where its stops are edited (the Gradient tool's handles edit it on canvas).
 pub(crate) fn apply_gradient(app: &mut PhotocraftApp) {
-    let template = match &app.ui.tool_options.shape_fill_gradient {
-        Some(g @ Fill::Gradient { .. }) => g.clone(),
-        _ => {
-            let (fg, bg) = (app.session.tools.foreground, app.session.tools.background);
-            let (stops, opacity) = app.session.presets.gradient.fill_stops(fg, bg);
-            let mut g = Fill::gradient(stops, 0.0, 1.0, photocraft_doc::GradientStyle::Linear, false);
-            if let Fill::Gradient { opacity_stops, .. } = &mut g {
-                *opacity_stops = opacity;
-            }
-            g
-        }
-    };
-    let o = &mut app.ui.tool_options;
-    o.shape_fill = true;
-    o.shape_fill_gradient = Some(template.clone());
-    let key = step_key(app, None);
     let shapes = targets(app);
-    let r = shapes.iter().try_for_each(|(id, fill, _)| {
-        if matches!(fill, Some(Fill::Gradient { .. })) {
-            return Ok(());
+    app.ui.tool_options.shape_fill = true;
+    if shapes.iter().any(|(_, f, _)| !matches!(f, Some(Fill::Gradient { .. }))) {
+        let bounds = app.session.active().map(|st| {
+            shapes.iter().filter_map(|(id, ..)| match st.doc.layer(*id).map(|l| &l.content) {
+                Some(LayerContent::Shape(sh)) => sh.path.control_bounds(),
+                _ => None,
+            })
+            .fold(None::<(f64, f64, f64, f64)>, |acc, b| Some(acc.map_or(b, |a| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))))
+        });
+        if let Some(Some((x0, y0, x1, y1))) = bounds {
+            let o = &app.ui.tool_options;
+            let mid = (y0 + y1) / 2.0;
+            let p = json!({"layers": shapes.iter().map(|t| t.0.0).collect::<Vec<_>>(), "from": [x0, mid], "to": [x1, mid],
+                "style": o.gradient_style, "reverse": o.gradient_reverse, "dither": o.gradient_dither});
+            if let Err(e) = app.run("vector.gradientFill", p) {
+                return report(app, Err(e));
+            }
         }
-        app.run("shape.edit", json!({"layer": id.0, "fill": paint_param(&template), "coalesce": key})).map(|_| ())
-    });
-    report(app, r);
+    }
     open_gradient_editor(app);
 }
 
@@ -266,8 +262,10 @@ pub(crate) fn open_gradient_editor(app: &mut PhotocraftApp) -> bool {
     }
     let Some((id, Some(Fill::Gradient { .. }), _)) = targets(app).into_iter().next() else { return false };
     // The editor edits the active layer: make the shape active (a Vector layer stays expanded).
-    let active = app.session.active().and_then(|st| st.active_layer);
-    if active != Some(id)
+    // An active shape with a gradient keeps the selection (the editor edits every selected shape
+    // sharing it); otherwise the top shape becomes active.
+    let active_ok = app.session.active().and_then(|st| st.doc.layer(st.active_layer?)).is_some_and(|l| matches!(&l.content, LayerContent::Shape(sh) if matches!(sh.fill, Some(Fill::Gradient { .. }))));
+    if !active_ok
         && let Err(e) = app.run("layer.select", json!({"layer": id.0}))
     {
         report(app, Err(e));

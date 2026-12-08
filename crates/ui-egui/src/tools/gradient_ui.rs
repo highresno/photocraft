@@ -112,8 +112,9 @@ pub(crate) fn fill_layer_active(app: &PhotocraftApp) -> bool {
 fn active_gradient(app: &PhotocraftApp) -> Option<(Layer, Rect32, photocraft_geom::Rect)> {
     let st = app.session.active()?;
     let l = st.doc.layer(st.active_layer?)?;
-    // fork: a vector shape's gradient fill gets the same widget (UPSTREAM.md › Pixel tools on vectors).
-    if fill_of(l).is_none() || !l.visible {
+    // fork: a vector shape's gradient fill gets the same widget (UPSTREAM.md › Pixel tools on
+    // vectors), when the selected shapes share one gradient (one set of handles for all).
+    if fill_of(l).is_none() || !l.visible || !crate::hr_vector_paint::shares_gradient(app, l) {
         return None;
     }
     let canvas = st.doc.bounds();
@@ -418,17 +419,22 @@ pub fn display_doc(app: &mut PhotocraftApp, idx: usize) -> Option<(Arc<Document>
         return Some((d.clone(), key));
     }
     let mut shown = (*doc).clone();
-    if cmd == cmds::CREATE {
+    // fork: on vectors a new drag previews inside the selected shapes only, and an edit shows on
+    // every shape sharing the gradient (UPSTREAM.md › Pixel tools on vectors).
+    if cmd == cmds::CREATE && crate::hr_vector_paint::vector_active(app) {
+        crate::hr_vector_paint::preview_new(app, &doc, &mut shown, &p)?;
+    } else if cmd == cmds::CREATE {
         let mut l = cmds::new_layer(&app.session, &doc, &p).ok()?;
         l.id = PREVIEW_LAYER;
         // Where the committed layer will go, so the preview doesn't jump on release.
         let active = app.session.active().and_then(|s| s.active_layer);
         photocraft_engine::layer_place::insert_new(&mut shown, active, l, photocraft_engine::layer_place::Place::AutoEditable);
     } else {
-        let l = doc.layer(layer)?;
-        let f = edited_fill(app, l, doc.bounds(), cmd, &p)?;
-        // fork: a shape takes it as its fill (re-rendered).
-        photocraft_engine::hr_vector_paint_cmds::put_gradient(&doc, shown.layer_mut(layer)?, f);
+        for id in crate::hr_vector_paint::edit_ids(app, layer) {
+            let l = doc.layer(id)?;
+            let f = edited_fill(app, l, doc.bounds(), cmd, &p)?;
+            photocraft_engine::hr_vector_paint_cmds::put_gradient(&doc, shown.layer_mut(id)?, f);
+        }
     }
     let shown = Arc::new(shown);
     app.gradient.preview = Some((key, shown.clone()));
@@ -441,6 +447,10 @@ fn shown_fill(app: &PhotocraftApp) -> Option<(Fill, Rect32, Option<Grab>)> {
     let canvas = st.doc.bounds();
     match &app.gradient.drag {
         Some(Drag::Draw { from, to, redraw: None }) => {
+            // fork: no handles for a drag that fills nothing (a Vector layer without shapes selected).
+            if crate::hr_vector_paint::vector_active(app) && crate::hr_vector_paint::selected_shapes(app).is_empty() {
+                return None;
+            }
             let l = cmds::new_layer(&app.session, &st.doc, &create_params(app, *from, *to)).ok()?;
             let f = fill_of(&l)?.clone();
             Some((f, photocraft_compose::fill_frame(&l, canvas), Some(Grab::End)))
