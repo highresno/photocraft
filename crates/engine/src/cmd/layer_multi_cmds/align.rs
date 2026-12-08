@@ -53,13 +53,14 @@ pub(super) fn align(s: &mut Session, p: &Value, kind: &str) -> Result<Value> {
     let sel = selected(s);
     let to = p.get("to").and_then(Value::as_str).unwrap_or("auto").to_string();
     let before = s.active().ok_or(EngineError::NoDocument)?.doc.clone();
+    let canvas = crate::artboard_cmds::hr_canvas::rect_of(s); // fork: UPSTREAM.md › The active artboard is the canvas
     let moved = s.edit("Align", |doc, _| {
         let items = bounded_selection(doc, &sel);
         if items.is_empty() {
             return Err(EngineError::Other("the selected layers have no content to align".into()));
         }
         let target = match to.as_str() {
-            "canvas" => doc.bounds(),
+            "canvas" => canvas.unwrap_or_else(|| doc.bounds()),
             "selection" => doc.selection.as_ref().map(|m| m.content_bounds()).ok_or_else(|| EngineError::Other("there is no selection to align to".into()))?,
             "auto" | "layers" => match (&doc.selection, sel.len()) {
                 // Photoshop: with an active selection, the layers align to its bounds (Layer › Align

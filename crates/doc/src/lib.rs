@@ -908,6 +908,19 @@ pub struct Guides {
     /// Preferences › Guides, Grid & Slices › Guide colour.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<GuideColor>,
+    /// fork: the artboard each guide belongs to, keyed by orientation and position like `colors`
+    /// (UPSTREAM.md › The active artboard is the canvas). A guide shows only on its board and
+    /// moves with it; one with no entry is given a board by the engine.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hr_boards: Vec<GuideBoard>,
+}
+
+/// fork: one guide's artboard (UPSTREAM.md › The active artboard is the canvas).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GuideBoard {
+    pub vertical: bool,
+    pub position: f64,
+    pub board: LayerId,
 }
 
 /// One guide's own colour. It is keyed by orientation and position, not by index, so code that
@@ -939,6 +952,19 @@ impl Guides {
     pub fn prune_colors(&mut self) {
         let (h, v) = (&self.horizontal, &self.vertical);
         self.colors.retain(|c| if c.vertical { v.contains(&c.position) } else { h.contains(&c.position) });
+        self.hr_boards.retain(|c| if c.vertical { v.contains(&c.position) } else { h.contains(&c.position) }); // fork: guide boards
+    }
+
+    /// fork: the artboard the guide at `position` belongs to (UPSTREAM.md › The active artboard is
+    /// the canvas).
+    pub fn board(&self, vertical: bool, position: f64) -> Option<LayerId> {
+        self.hr_boards.iter().find(|c| c.vertical == vertical && c.position == position).map(|c| c.board)
+    }
+
+    /// fork: give the guide at `position` to `board`.
+    pub fn set_board(&mut self, vertical: bool, position: f64, board: LayerId) {
+        self.hr_boards.retain(|c| !(c.vertical == vertical && c.position == position));
+        self.hr_boards.push(GuideBoard { vertical, position, board });
     }
 }
 

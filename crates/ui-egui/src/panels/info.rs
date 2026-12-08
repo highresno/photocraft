@@ -39,7 +39,9 @@ pub(super) fn info_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         empty(ui, tl!("No document"));
         return;
     };
-    let (size, origin) = (st.doc.size, st.doc.ruler_origin);
+    // fork: sizes and positions of the active artboard (UPSTREAM.md › The active artboard is the canvas).
+    let board = crate::canvas::hr_canvas::rect(app, &st.doc);
+    let (size, origin) = (board.size(), crate::canvas::hr_canvas::ruler_zero(app, &st.doc));
     let cmyk_space = photocraft_compose::cmyk_space(&st.doc);
     // Positions and sizes in the ruler unit (Preferences › Units & Rulers).
     let units = app.session.prefs().units_and_rulers.clone();

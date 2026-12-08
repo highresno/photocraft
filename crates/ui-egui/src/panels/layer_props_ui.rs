@@ -202,7 +202,13 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
     if let Some(s) = layer.surface() {
         let bb = frame(layer, app.layer_frame_bounds(layer, s));
         let u = LenUnit::of(app);
-        let (dw, dh) = app.session.active().map_or((1.0, 1.0), |s| (f64::from(s.doc.size.width), f64::from(s.doc.size.height)));
+        // fork: X/Y count from the active artboard's corner, percent of its size (UPSTREAM.md › The
+        // active artboard is the canvas). Moves are deltas, so they need no change.
+        let (dw, dh, zx, zy) = app.session.active().map_or((1.0, 1.0, 0.0, 0.0), |s| {
+            let [w, h] = crate::canvas::hr_canvas::size(app, &s.doc);
+            let [x, y] = crate::canvas::hr_canvas::corner(app, &s.doc);
+            (w, h, x, y)
+        });
         let (tw, th) = (edit_tolerance(layer, u, dw), edit_tolerance(layer, u, dh));
         if section(ui, "transform", tl!("Transform")) {
             let link_key = egui::Id::unique("layer-props-link");
@@ -224,17 +230,17 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
             ui.add_space(ROW_GAP);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = LABEL_GAP;
-                if let Some(v) = field(ui, ("x", layer.id.0), ("X", "W"), "X", bb[0] as f32, w, (u, dw, dw), 0.5) {
+                if let Some(v) = field(ui, ("x", layer.id.0), ("X", "W"), "X", (bb[0] - zx) as f32, w, (u, dw, dw), 0.5) {
                     run.push((
                         "layer.translate".into(),
-                        crate::move_ui::pattern_wrap(app, json!({"layer": layer.id.0, "dx": (v - bb[0] as f32).round() as i32, "dy": 0})),
+                        crate::move_ui::pattern_wrap(app, json!({"layer": layer.id.0, "dx": (v - (bb[0] - zx) as f32).round() as i32, "dy": 0})),
                     ));
                 }
                 ui.add_space(LINK_W + LABEL_GAP);
-                if let Some(v) = field(ui, ("y", layer.id.0), ("Y", "H"), "Y", bb[1] as f32, w, (u, dh, dh), 0.5) {
+                if let Some(v) = field(ui, ("y", layer.id.0), ("Y", "H"), "Y", (bb[1] - zy) as f32, w, (u, dh, dh), 0.5) {
                     run.push((
                         "layer.translate".into(),
-                        crate::move_ui::pattern_wrap(app, json!({"layer": layer.id.0, "dx": 0, "dy": (v - bb[1] as f32).round() as i32})),
+                        crate::move_ui::pattern_wrap(app, json!({"layer": layer.id.0, "dx": 0, "dy": (v - (bb[1] - zy) as f32).round() as i32})),
                     ));
                 }
             });

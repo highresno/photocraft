@@ -1318,6 +1318,10 @@ fn ruler_origin_cmd(s: &mut Session, p: Option<&Value>) -> Result<Value> {
         }
     };
     let label = if p.is_some() { "Set Ruler Origin" } else { "Reset Ruler Origin" };
+    // fork: the zero point is kept relative to the active artboard's corner (UPSTREAM.md › The
+    // active artboard is the canvas); `x`/`y` stay document pixels.
+    let corner = s.active().map_or([0.0, 0.0], |d| crate::artboard_cmds::hr_canvas::corner(&d.doc, d.active_layer));
+    let origin = if p.is_some() { [origin[0] - corner[0], origin[1] - corner[1]] } else { origin };
     s.edit(label, |doc, _| {
         doc.ruler_origin = origin;
         Ok(())

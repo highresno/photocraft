@@ -28,6 +28,7 @@ mod gesture;
 pub mod gpu_canvas;
 pub mod guide_select;
 mod hr_board_origin; // fork: artboards past the top and left
+pub mod hr_canvas; // fork: UPSTREAM.md › The active artboard is the canvas
 mod hr_sharp_zoom; // fork: sharp type and shapes when zoomed in
 pub mod layer_pick_ui;
 pub mod move_ui;

@@ -451,9 +451,11 @@ fn build() -> Vec<CommandSpec> {
         ),
         // Select
         cmd!("select.all", "All", ["Select"], Some("Cmd+A"), "{}", has_doc, |s, _| {
+            // fork: the active artboard (UPSTREAM.md › The active artboard is the canvas).
+            let canvas = crate::artboard_cmds::hr_canvas::rect_of(s);
             s.edit("Select All", |doc, _| {
                 let mut m = Surface::new(photocraft_color::PixelFormat::GRAY8);
-                m.fill_rect(doc.bounds(), &[1.0]);
+                m.fill_rect(canvas.unwrap_or_else(|| doc.bounds()), &[1.0]);
                 doc.selection = Some(m);
                 Ok(())
             })?;
@@ -471,9 +473,10 @@ fn build() -> Vec<CommandSpec> {
             Ok(Value::Null)
         }),
         cmd!("select.inverse", "Inverse", ["Select"], Some("Cmd+Shift+I"), "{}", has_selection, |s, _| {
+            let canvas = crate::artboard_cmds::hr_canvas::rect_of(s); // fork: UPSTREAM.md › The active artboard is the canvas
             s.edit("Inverse", |doc, _| {
                 let old = doc.selection.take().unwrap_or_else(|| Surface::new(photocraft_color::PixelFormat::GRAY8));
-                doc.selection = Some(photocraft_algo::selection::inverse_surface(&old, doc.bounds()));
+                doc.selection = Some(photocraft_algo::selection::inverse_surface(&old, canvas.unwrap_or_else(|| doc.bounds())));
                 Ok(())
             })?;
             Ok(Value::Null)

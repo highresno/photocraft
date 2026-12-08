@@ -66,6 +66,37 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### The active artboard is the canvas (since 2026-12-08)
+- What: the artboard you work in (the active layer's board, picked in Layers or on the canvas)
+  behaves like a Photoshop canvas, and switching board switches everything with it. Rulers count
+  from its top-left corner (a dragged zero point is kept relative to the board); the grid is drawn
+  inside every board from its own corner and never outside; each guide belongs to one board (it
+  runs across that board only, can be grabbed only there, moves with the board and goes when the
+  board is deleted; guides from older files join the board they cross, the active one first).
+  Info, Properties › Document (W/H = the board's size) and the layer X/Y fields measure from the
+  board. Select › All and Inverse and Align to Canvas use the board.
+- Why: Magnus (2026-12-08): after the switch to artboards, rulers, grid, Ctrl+A and Properties
+  used the hidden canvas behind all boards ("why can't an artboard just work like a canvas?").
+- How: one rule, `artboard_cmds::hr_canvas` (engine): `rect`/`rect_of`/`corner`/`size`/
+  `ruler_zero` give the active board (the document's canvas with the model off, so tests and the
+  CLI keep upstream's behaviour). The shell asks `canvas/hr_canvas.rs`. Never use `doc.bounds()`
+  or `doc.size` for "the canvas" in a feature the person sees: ask `hr_canvas`. Guides: doc field
+  `Guides::hr_boards` (keyed by orientation and position like `colors`, saved in .pcraft,
+  remapped with layer ids on load), `hr_canvas::settle_guides` after every edit (from
+  `hr_model::settle_if_enabled`) and `adopt` when a document opens; `canvas_geom` maps them like
+  the colours.
+- Files: `crates/engine/src/cmd/artboard_cmds/hr_canvas.rs` (new),
+  `crates/ui-egui/src/canvas/hr_canvas.rs` (new); `// fork:` lines in `crates/doc/src/lib.rs`
+  (`Guides::hr_boards`, `GuideBoard`, `board`, `set_board`, `prune_colors`),
+  `crates/format/src/convert.rs` (remap), `crates/engine/src/canvas_geom.rs`,
+  `artboard_cmds.rs` (mod), `hr_model.rs` (settle, ensure), `edit_cmds.rs` (ruler origin),
+  `cmd.rs` (Select All, Inverse), `layer_multi_cmds/align.rs`; ui-egui `canvas/rulers.rs`
+  (rulers, guide readout, `draw_grid`, `draw_guides`, `guide_at`), `panels/info.rs`,
+  `panels/doc_props_ui.rs`, `panels/layer_props_ui.rs`, `canvas.rs` (mod).
+- On sync: a new `Guides { .. }` literal upstream needs `..Default::default()`. If upstream
+  changes how guides map under `transform_doc_marks`, map `hr_boards` the same way. If upstream
+  adds a feature that measures "the canvas", route it through `hr_canvas`.
+
 ### Shy layers and the Controls view (since 2026-12-08)
 - What: a button beside the Layers panel's type menu ("All") switches the list between Standard
   and Controls. Controls keeps only the layers themselves (thumbnail and name): the right side

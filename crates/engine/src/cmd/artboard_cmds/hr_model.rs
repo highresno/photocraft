@@ -71,6 +71,7 @@ pub fn ensure(doc: &mut Document) {
         adopt_loose(doc, None);
         // Pasteboard work past the canvas shows at once.
         let _ = super::fit_canvas(doc);
+        super::hr_canvas::adopt(doc); // guides belong to boards
         return;
     }
     if doc.size.width == 0 || doc.size.height == 0 {
@@ -85,6 +86,7 @@ pub fn ensure(doc: &mut Document) {
     let mut board = Layer::group("Artboard 1", children);
     super::set_artboard(&mut board, Artboard { rect: doc.bounds(), background, preset: String::new() });
     doc.layers.push(board);
+    super::hr_canvas::adopt(doc); // guides belong to boards
 }
 
 /// [`ensure`] while the model is on.
@@ -284,6 +286,7 @@ pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &s
     }
     let fallback = view_board(doc, *active);
     changed |= adopt_loose(doc, fallback);
+    super::hr_canvas::settle_guides(before, doc, *active); // guides belong to boards
     if changed {
         // The canvas grows to hold every board and what hangs past them (shapes re-render uncut).
         let _ = super::fit_canvas(doc);

@@ -770,7 +770,16 @@ impl Loader<'_> {
             icc_profile: self.opt_blob(&m.icc_profile)?,
             layers,
             channels,
-            guides: m.guides.clone(),
+            guides: {
+                // fork: guide boards follow their boards through id remapping; a dangling one is
+                // dropped and the engine gives the guide a board again (UPSTREAM.md › The active
+                // artboard is the canvas).
+                let mut g = m.guides.clone();
+                if !self.preserve_ids {
+                    g.hr_boards.retain_mut(|b| self.id_map.get(&b.board.0).map(|id| b.board = *id).is_some());
+                }
+                g
+            },
             ruler_origin: m.ruler_origin,
             selection: self.opt_surface(&m.selection)?,
             metadata: md,
