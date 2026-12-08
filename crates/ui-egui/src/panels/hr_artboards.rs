@@ -436,6 +436,14 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             } else if resp.clicked() {
                 clicked = Some(r.scope);
             }
+            // fork: a middle-click deletes the board with its layers, as a middle-click deletes a
+            // layer in Layers (UPSTREAM.md › The active artboard is the canvas). The last stays.
+            if let Scope::Board(id) = r.scope
+                && crate::input::hr_layers_delete::middle_clicked(&resp)
+                && app.session.active().is_some_and(|st| st.doc.artboards().len() > 1)
+            {
+                command = Some(("layer.artboard.delete", json!({"layer": id.0})));
+            }
             if let Scope::Board(id) = r.scope {
                 resp.context_menu(|ui| {
                     if ui.button(tl!("Zoom to Artboard")).clicked() {
