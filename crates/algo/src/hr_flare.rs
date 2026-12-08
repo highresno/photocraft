@@ -131,6 +131,16 @@ impl HrDirt {
     }
 }
 
+/// fork: a group of a flare's settings that its section header's check box turns off as a whole,
+/// keeping the values for when it is turned back on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HrFlarePart {
+    Starburst,
+    Ghosts,
+    Dirt,
+}
+
 /// One flare. Amounts are 0–100 unless noted.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -179,6 +189,9 @@ pub struct HrFlare {
     pub dirt_spread: f32,
     /// Varies the dirt and the starburst's dust (0–999).
     pub seed: f32,
+    /// Groups turned off (their values stay; rendering skips them).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub off: Vec<HrFlarePart>,
 }
 
 impl Default for HrFlare {
@@ -219,6 +232,7 @@ impl HrFlare {
             dirt_scale: 100.0,
             dirt_spread: 40.0,
             seed: 0.0,
+            off: Vec::new(),
         };
         match lens {
             HrFlareLens::Zoom => base,
@@ -296,7 +310,10 @@ impl HrFlare {
             halo: f(self.halo, d.halo, 0.0, 100.0),
             chroma: f(self.chroma, d.chroma, 0.0, 100.0),
             softness: f(self.softness, d.softness, 0.0, 100.0),
-            blades: { let b = f(self.blades, d.blades, 0.0, 16.0).round(); if b < 3.0 { 0.0 } else { b } },
+            blades: {
+                let b = f(self.blades, d.blades, 0.0, 16.0).round();
+                if b < 3.0 { 0.0 } else { b }
+            },
             roundness: f(self.roundness, d.roundness, 0.0, 100.0),
             starburst: f(self.starburst, d.starburst, 0.0, 100.0),
             star_size: f(self.star_size, d.star_size, 10.0, 400.0),
@@ -310,7 +327,33 @@ impl HrFlare {
             dirt_scale: f(self.dirt_scale, d.dirt_scale, 25.0, 400.0),
             dirt_spread: f(self.dirt_spread, d.dirt_spread, 0.0, 100.0),
             seed: f(self.seed, 0.0, 0.0, 999.0).round(),
+            off: self.off.iter().take(8).copied().collect(),
         }
+    }
+
+    /// Whether a group's check box is on.
+    pub fn is_on(&self, part: HrFlarePart) -> bool {
+        !self.off.contains(&part)
+    }
+
+    /// Turns a group on or off.
+    pub fn set_on(&mut self, part: HrFlarePart, on: bool) {
+        self.off.retain(|p| *p != part);
+        if !on {
+            self.off.push(part);
+        }
+    }
+
+    /// The flare as it renders: groups that are off contribute nothing.
+    fn lit(mut self) -> Self {
+        for part in std::mem::take(&mut self.off) {
+            match part {
+                HrFlarePart::Starburst => self.starburst = 0.0,
+                HrFlarePart::Ghosts => self.ghosts = 0.0,
+                HrFlarePart::Dirt => self.dirt = 0.0,
+            }
+        }
+        self
     }
 }
 
@@ -355,7 +398,7 @@ struct Prep {
 }
 
 fn prep(fl: &HrFlare, b: Rect, optical: (f32, f32)) -> Option<Prep> {
-    let fl = fl.clean();
+    let fl = fl.clean().lit();
     let (bw, bh) = (b.width() as f32, b.height() as f32);
     let c = (b.x0 as f32 + fl.x * bw, b.y0 as f32 + fl.y * bh);
     let o = (b.x0 as f32 + optical.0.clamp(-4.0, 5.0) * bw, b.y0 as f32 + optical.1.clamp(-4.0, 5.0) * bh);
@@ -392,7 +435,8 @@ fn prep(fl: &HrFlare, b: Rect, optical: (f32, f32)) -> Option<Prep> {
     let star_reach = u * 2.6 * fl.star_size / 100.0;
     let star = (starburst > 0.0).then(|| (star::star(fl.blades as u32, fl.roundness, fl.irregular, seed), starburst, star_reach));
     let dirt = (fl.dirt > 0.0).then(|| (fl.dirt_type, fl.dirt / 100.0, fl.dirt_scale, u * (0.5 + 3.0 * fl.dirt_spread / 100.0), seed));
-    let reach = u * (0.6f32).max(if rays > 0.0 { 3.2 } else { 0.0 }).max(if halo > 0.0 { 1.6 } else { 0.0 }).max(if star.is_some() { star_reach / u } else { 0.0 });
+    let reach =
+        u * (0.6f32).max(if rays > 0.0 { 3.2 } else { 0.0 }).max(if halo > 0.0 { 1.6 } else { 0.0 }).max(if star.is_some() { star_reach / u } else { 0.0 });
     Some(Prep {
         c,
         u,
@@ -618,5 +662,17 @@ mod tests {
         let cross = (g.pos.0 - 80.0) * (150.0 - 90.0) - (g.pos.1 - 90.0) * (200.0 - 80.0);
         assert!(cross.abs() < 1e-2);
     }
-}
 
+    #[test]
+    fn a_group_turned_off_renders_nothing_and_keeps_its_values() {
+        let b = Rect::new(0, 0, 400, 300);
+        let mut f = HrFlare::preset(HrFlareLens::Zoom, 0.2, 0.3);
+        f.set_on(HrFlarePart::Ghosts, false);
+        f.set_on(HrFlarePart::Dirt, false);
+        let p = prep(&f, b, (0.5, 0.5)).unwrap();
+        assert!(p.ghosts.is_empty() && p.dirt.is_none() && p.star.is_some());
+        assert!(f.ghosts > 0.0 && f.dirt > 0.0);
+        f.set_on(HrFlarePart::Ghosts, true);
+        assert!(!prep(&f, b, (0.5, 0.5)).unwrap().ghosts.is_empty());
+    }
+}

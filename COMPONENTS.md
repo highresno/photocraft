@@ -29,6 +29,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Hex text of a colour | `color_picker_ui::hex` | |
 | Text field right-click menu | `widgets/text_field_menu.rs` | automatic |
 | Section label, hairline, panel footer, pill tab | `widgets/panel.rs` | |
+| Folding group of settings, optional on/off box in its header | `widgets/hr_section.rs` `toggle_section` | Lens Flare's groups; use for any effect's groups |
 | Tabs that fit any width | `widgets/tab_strip.rs` | |
 
 ## Menus, prompts, popovers

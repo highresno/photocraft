@@ -16,7 +16,7 @@
 //! UI-only `__selected`, `__drag` and `__bounds`.
 
 use egui::{Color32, Pos2, Stroke, vec2};
-use photocraft_algo::hr_flare::{HrCoating, HrDirt, HrFlare, HrFlareLens, HrImageLight, MAX_FLARES};
+use photocraft_algo::hr_flare::{HrCoating, HrDirt, HrFlare, HrFlareLens, HrFlarePart, HrImageLight, MAX_FLARES};
 use photocraft_doc::hr_anim::{FLARE_FIELDS, FLARE_MORE, FX_OPTICAL_X, FX_OPTICAL_Y, IMAGE_FIELDS, flare_slot, image_slot};
 use serde_json::{Map, Value, json};
 
@@ -228,7 +228,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             for (label, key, v, range, unit) in rows {
                 value_row(ui, label, flare_slot(i, key), v, range, unit, key == "rays");
             }
-            section(ui, "hr-flare-star", tl!("Starburst"), |ui| {
+            part_section(ui, fl, HrFlarePart::Starburst, "hr-flare-star", tl!("Starburst"), |ui, fl| {
                 value_row(ui, "Starburst", flare_slot(i, "starburst"), &mut fl.starburst, 0.0..=100.0, "", false);
                 value_row(ui, "Starburst Size", flare_slot(i, "starSize"), &mut fl.star_size, 10.0..=400.0, "%", false);
                 if value_row(ui, "Aperture Blades", None, &mut fl.blades, 0.0..=16.0, "", true) && fl.blades > 0.0 && fl.blades < 3.0 {
@@ -237,7 +237,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 value_row(ui, "Blade Roundness", flare_slot(i, "roundness"), &mut fl.roundness, 0.0..=100.0, "", false);
                 value_row(ui, "Irregularity", flare_slot(i, "irregular"), &mut fl.irregular, 0.0..=100.0, "", false);
             });
-            section(ui, "hr-flare-ghosts", tl!("Ghosts and Coating"), |ui| {
+            part_section(ui, fl, HrFlarePart::Ghosts, "hr-flare-ghosts", tl!("Ghosts and Coating"), |ui, fl| {
                 value_row(ui, "Ghost Count", None, &mut fl.ghost_count, 1.0..=32.0, "", true);
                 value_row(ui, "Ghost Size", flare_slot(i, "ghostSize"), &mut fl.ghost_size, 25.0..=400.0, "%", false);
                 let options: Vec<(HrCoating, &str)> = HrCoating::ALL.iter().map(|c| (*c, c.label())).collect();
@@ -247,7 +247,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 });
                 value_row(ui, "Coating Shift", flare_slot(i, "coatingShift"), &mut fl.coating_shift, -100.0..=100.0, "", false);
             });
-            section(ui, "hr-flare-dirt", tl!("Lens Dirt"), |ui| {
+            part_section(ui, fl, HrFlarePart::Dirt, "hr-flare-dirt", tl!("Lens Dirt"), |ui, fl| {
                 value_row(ui, "Lens Dirt", flare_slot(i, "dirt"), &mut fl.dirt, 0.0..=100.0, "", false);
                 let options: Vec<(HrDirt, &str)> = HrDirt::ALL.iter().map(|c| (*c, c.label())).collect();
                 ui.horizontal(|ui| {
@@ -300,58 +300,60 @@ fn value_row(ui: &mut egui::Ui, label: &str, slot: Option<u16>, v: &mut f32, ran
     changed
 }
 
-/// A folding group of settings, closed until opened (egui remembers it).
-fn section(ui: &mut egui::Ui, id: &str, title: &str, add: impl FnOnce(&mut egui::Ui)) {
-    ui.add_space(2.0);
-    egui::CollapsingHeader::new(egui::RichText::new(title).strong()).id_salt(id).default_open(false).show(ui, add);
+/// One of a flare's folding groups, with the header's box turning the group on and off.
+fn part_section(ui: &mut egui::Ui, fl: &mut HrFlare, part: HrFlarePart, id: &str, title: &str, add: impl FnOnce(&mut egui::Ui, &mut HrFlare)) {
+    let mut on = fl.is_on(part);
+    if crate::widgets::toggle_section(ui, id, title, Some(&mut on), false, |ui| add(ui, fl)) {
+        fl.set_on(part, on);
+    }
 }
 
 /// Light from Image: flares from the image's own highlights, settings for the whole effect.
 fn image_light(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     let d = HrImageLight::default();
     let num = |f: &Map<String, Value>, k: &str, dv: f32| f.get(k).and_then(Value::as_f64).map_or(dv, |v| v as f32);
-    section(ui, "hr-flare-image", tl!("Light from Image"), |ui| {
-        let mut on = f.get("fromImage").and_then(Value::as_bool).unwrap_or(false);
-        if crate::widgets::checkbox(ui, &mut on, tl!("Flares from bright parts of the image")).changed() {
-            f.insert("fromImage".into(), json!(on));
-        }
-        ui.add_enabled_ui(on, |ui| {
-            let rows: [(&str, &str, f32); 6] = [
-                ("Threshold", "imageThreshold", d.threshold),
-                ("Amount", "imageAmount", d.amount),
-                ("Bloom", "imageBloom", d.bloom),
-                ("Ghosts", "imageGhosts", d.ghosts),
-                ("Streak", "imageStreak", d.streak),
-                ("Softness", "imageSoftness", d.softness),
-            ];
-            for (label, key, dv) in rows {
-                let mut v = num(f, key, dv);
-                if value_row(ui, label, image_slot(key), &mut v, 0.0..=100.0, "", false) {
-                    f.insert(key.into(), json!((v * 10.0).round() / 10.0));
-                }
+    let mut on = f.get("fromImage").and_then(Value::as_bool).unwrap_or(false);
+    let was = on;
+    // The header's box is the old "Flares from bright parts of the image" check box.
+    crate::widgets::toggle_section(ui, "hr-flare-image", tl!("Light from Image"), Some(&mut on), false, |ui| {
+        let rows: [(&str, &str, f32); 6] = [
+            ("Threshold", "imageThreshold", d.threshold),
+            ("Amount", "imageAmount", d.amount),
+            ("Bloom", "imageBloom", d.bloom),
+            ("Ghosts", "imageGhosts", d.ghosts),
+            ("Streak", "imageStreak", d.streak),
+            ("Softness", "imageSoftness", d.softness),
+        ];
+        for (label, key, dv) in rows {
+            let mut v = num(f, key, dv);
+            if value_row(ui, label, image_slot(key), &mut v, 0.0..=100.0, "", false) {
+                f.insert(key.into(), json!((v * 10.0).round() / 10.0));
             }
-            let mut lens = f.get("imageLens").and_then(|v| serde_json::from_value::<HrFlareLens>(v.clone()).ok()).unwrap_or(d.lens);
-            let lenses: Vec<(HrFlareLens, &str)> = HrFlareLens::ALL.iter().map(|l| (*l, l.label())).collect();
-            ui.horizontal(|ui| {
-                ui.label(tl!("Lens"));
-                if crate::widgets::dropdown(ui, "hr-flare-image-lens", tl!("Lens"), &mut lens, &lenses, 150.0)
-                    && let Ok(v) = serde_json::to_value(lens)
-                {
-                    f.insert("imageLens".into(), v);
-                }
-            });
-            let mut coating = f.get("imageCoating").and_then(|v| serde_json::from_value::<HrCoating>(v.clone()).ok()).unwrap_or(d.coating);
-            let coatings: Vec<(HrCoating, &str)> = HrCoating::ALL.iter().map(|c| (*c, c.label())).collect();
-            ui.horizontal(|ui| {
-                ui.label(tl!("Coating"));
-                if crate::widgets::dropdown(ui, "hr-flare-image-coating", tl!("Coating"), &mut coating, &coatings, 150.0)
-                    && let Ok(v) = serde_json::to_value(coating)
-                {
-                    f.insert("imageCoating".into(), v);
-                }
-            });
+        }
+        let mut lens = f.get("imageLens").and_then(|v| serde_json::from_value::<HrFlareLens>(v.clone()).ok()).unwrap_or(d.lens);
+        let lenses: Vec<(HrFlareLens, &str)> = HrFlareLens::ALL.iter().map(|l| (*l, l.label())).collect();
+        ui.horizontal(|ui| {
+            ui.label(tl!("Lens"));
+            if crate::widgets::dropdown(ui, "hr-flare-image-lens", tl!("Lens"), &mut lens, &lenses, 150.0)
+                && let Ok(v) = serde_json::to_value(lens)
+            {
+                f.insert("imageLens".into(), v);
+            }
+        });
+        let mut coating = f.get("imageCoating").and_then(|v| serde_json::from_value::<HrCoating>(v.clone()).ok()).unwrap_or(d.coating);
+        let coatings: Vec<(HrCoating, &str)> = HrCoating::ALL.iter().map(|c| (*c, c.label())).collect();
+        ui.horizontal(|ui| {
+            ui.label(tl!("Coating"));
+            if crate::widgets::dropdown(ui, "hr-flare-image-coating", tl!("Coating"), &mut coating, &coatings, 150.0)
+                && let Ok(v) = serde_json::to_value(coating)
+            {
+                f.insert("imageCoating".into(), v);
+            }
         });
     });
+    if on != was {
+        f.insert("fromImage".into(), json!(on));
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -21,6 +21,8 @@ mod dropdown;
 pub mod field_tab;
 pub mod field_wheel;
 mod fields;
+mod hr_section; // fork: section header with an on/off box
+pub use hr_section::toggle_section;
 mod label_column;
 pub(super) mod numeric_expression;
 mod panel;
