@@ -3383,6 +3383,16 @@ the same commit. Format:
   marked `// fork:`.
 - On sync: keep the branches if upstream changes the row double-click handling.
 
+### Folded effects keep their Effects row (since 2026-12-08)
+- What: when a layer's effects are folded (double-click, the triangle, Collapse all), the
+  "Effects" row stays under the layer and shows how many effects it holds ("Effects 3").
+  Double-clicking that row brings the effects back; the triangle and Expand all still work.
+- Why: Magnus found folded effects hard to get back once the Effects row vanished too.
+- Files: `panels/layers.rs` (always calls the effects rows, with `folded`), `panels/smart_ui.rs`
+  (`filter_rows` `collapsed`, `folded_name`), `panels/layer_drag.rs` (`effect_rows` `folded`),
+  marked `// fork:`.
+- On sync: if upstream changes how folded effects are drawn, keep the header-only branch.
+
 ### One color picker pointer (since 2026-12-07)
 - What: Alt with the Brush and other painting tools shows exactly the Eyedropper tool's hover
   pointer (arrow, Eyedropper icon box, live colour chip). Photoshop's big sampling ring is off by

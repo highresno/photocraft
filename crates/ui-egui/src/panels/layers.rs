@@ -332,12 +332,13 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 if reveal == Some(l.id) {
                     crate::layer_reveal::scroll_to_row(ui, top);
                 }
-                if !l.effects.items.is_empty() && fx_collapsed.iter().all(|id| *id != l.id) {
-                    effect_rows(app, ui, l, depth, &mut actions);
+                // fork: folded effects keep their "Effects" row, with a count (UPSTREAM.md › Folded
+                // effects keep their Effects row).
+                let folded = fx_collapsed.contains(&l.id);
+                if !l.effects.items.is_empty() {
+                    effect_rows(app, ui, l, depth, folded, &mut actions);
                 }
-                if !fx_collapsed.contains(&l.id) {
-                    crate::smart_ui::filter_rows(app, ui, &doc, l, depth, &mut actions);
-                }
+                crate::smart_ui::filter_rows(app, ui, &doc, l, depth, folded, &mut actions);
             }
             // The bottom of everything drawn: the last layer's effect and Smart Filter rows sit
             // under its own row (#8764).

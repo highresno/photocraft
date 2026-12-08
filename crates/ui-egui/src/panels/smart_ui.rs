@@ -146,7 +146,9 @@ fn select_before_editor(app: &mut PhotocraftApp, layer: u64, actions: &mut Vec<(
 }
 
 /// Paint the Smart Filters header and one row per filter of Smart Object `l` (top filter first), with their drag, drop and click handling; actions go to `actions`.
-pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l: &Layer, depth: usize, actions: &mut Vec<(String, Value)>) {
+/// fork: `collapsed` draws only the "Effects" row, with the effect count (UPSTREAM.md › Folded
+/// effects keep their Effects row).
+pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l: &Layer, depth: usize, collapsed: bool, actions: &mut Vec<(String, Value)>) {
     let Some(sm) = l.filter_stack() else { return }; // fork: live filters
     if sm.smart_filters.is_empty() {
         return;
@@ -162,7 +164,8 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     let Some(st) = app.session.active() else { return };
     let active = st.active_layer == Some(l.id);
     let picked = ui.ctx().data(|d| d.get_temp::<FilterDrag>(selected_key(doc.id)));
-    let rows = std::iter::once(None).chain((0..sm.smart_filters.len()).rev().map(Some));
+    let shown_rows = if collapsed { 0 } else { sm.smart_filters.len() }; // fork: folded = header only
+    let rows = std::iter::once(None).chain((0..shown_rows).rev().map(Some));
     for index in rows {
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), if index.is_none() { header_height } else { SUB_ROW_H }), Sense::click_and_drag());
         if let Some((to, action)) = reorder_drop(ui, l, sm.smart_filters.len(), index, rect) {
@@ -183,7 +186,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         }
         // fork: every theme continues the eye column's divider through the sub-rows.
         crate::panels::paint_eye_divider(ui.painter(), &t, rect);
-        let (name, on, shown) = filter_row_label(sm, index);
+        let (mut name, on, shown) = filter_row_label(sm, index);
+        if collapsed && index.is_none() {
+            name = folded_name(&name, sm.smart_filters.len()); // fork
+        }
         let eye = Rect::from_center_size(pos2(rect.left() + indent + if index.is_none() { 9.0 } else { 41.0 }, rect.center().y), vec2(18.0, 18.0));
         let eye_resp = ui.interact(eye, ui.scope_id().with(("sf-eye", l.id.0, index)), Sense::click());
         if shown {
@@ -257,9 +263,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         {
             fork_open_effect(app, ui.ctx(), (l, sm, i), one_list, actions); // fork
         }
-        // fork: double-click the "Effects" row folds its effects away (UPSTREAM.md › Double-click folds effects).
+        // fork: double-click the "Effects" row folds its effects away, and again brings them back
+        // (UPSTREAM.md › Double-click folds effects).
         if index.is_none() && resp.double_clicked() && !eye_resp.hovered() {
-            actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": false})));
+            actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": collapsed})));
         }
         fork_add_effect_plus(app, ui, l, rect, index.is_none() && one_list); // fork: the "Effects" row's plus
         if let (Some(i), Some(r)) = (index, blend) {
@@ -425,6 +432,11 @@ fn filter_row_label(sm: &SmartObject, index: Option<usize>) -> (String, bool, bo
             (filter_label(filter), filter.visible && sm.filters_enabled, filter.visible)
         }
     }
+}
+
+/// fork: a folded "Effects" row says how many effects it holds ("Effects 3").
+pub(crate) fn folded_name(name: &str, count: usize) -> String {
+    format!("{name} {count}")
 }
 
 fn filter_label_x(left: f32, indent: f32, mask_size: f32, index: Option<usize>) -> f32 {

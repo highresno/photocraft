@@ -337,13 +337,15 @@ pub(super) fn mask_drop(ctx: &egui::Context, ui: &egui::Ui, l: &Layer, rect: Rec
 
 /// Photoshop shows a layer's effects as indented sub-rows ("Effects", then each effect). The eye
 /// on "Effects" shows or hides them all, the eye on an effect's row just that one (#1622).
-pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, depth: usize, actions: &mut Vec<(String, Value)>) {
+pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, depth: usize, folded: bool, actions: &mut Vec<(String, Value)>) {
     let t = Tokens::get(ui.ctx());
     let indent = 30.0 + depth as f32 * 14.0 + 34.0;
     // English `Effect::label` keys stay for kind matching; display goes through `tl!` (catalogs
     // already have Drop Shadow → 投影, Effects → 效果, …).
-    let mut rows: Vec<(String, bool, Option<&'static str>)> = vec![(tl!("Effects").into(), l.effects.enabled, None)];
-    for e in &l.effects.items {
+    // fork: folded, only the "Effects" row stays, with the count (UPSTREAM.md › Folded effects keep their Effects row).
+    let header = if folded { crate::smart_ui::folded_name(tl!("Effects"), l.effects.items.len()) } else { tl!("Effects").into() };
+    let mut rows: Vec<(String, bool, Option<&'static str>)> = vec![(header, l.effects.enabled, None)];
+    for e in l.effects.items.iter().filter(|_| !folded) {
         let kind = crate::layer_style::KINDS.iter().find(|k| k.1 == e.label()).map(|k| k.0);
         rows.push((tl!(e.label()).into(), e.enabled(), kind));
     }
@@ -412,7 +414,10 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
         // fork: an effect's row opens only that effect's settings; "Effects" opens them all
         // (UPSTREAM.md › Live Effects).
-        if resp.double_clicked() {
+        // fork: a folded "Effects" row unfolds on a double-click.
+        if folded && resp.double_clicked() {
+            actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": true})));
+        } else if resp.double_clicked() {
             match i.checked_sub(1) {
                 Some(index) => {
                     // fork: the effect's settings in the overlay (UPSTREAM.md › Live Effects).
