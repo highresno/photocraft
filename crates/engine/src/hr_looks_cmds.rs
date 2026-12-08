@@ -1,9 +1,10 @@
 //! fork: the commands of Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and
-//! Volumetric Light (UPSTREAM.md › Light and retro effects). They run through
+//! Volumetric Light (UPSTREAM.md › Light and retro effects), and Smart Glow (UPSTREAM.md › Smart
+//! Glow). They run through
 //! [`crate::filters::run_filter`] like every filter, so they become live Effects.
 
 use photocraft_algo::FilterParams;
-use photocraft_algo::hr_looks::{Look, dither, progressive, rim, scanlines, tonal, volumetric};
+use photocraft_algo::hr_looks::{Look, dither, glow, progressive, rim, scanlines, tonal, volumetric};
 use serde_json::Value;
 
 use crate::commands::CommandSpec;
@@ -14,9 +15,10 @@ pub const DITHER: &str = "filter.retro.hrDither";
 pub const SCANLINES: &str = "filter.retro.hrScanlines";
 pub const RIM: &str = "filter.render.hrRimLight";
 pub const VOLUMETRIC: &str = "filter.render.hrVolumetricLight";
+pub const GLOW: &str = "filter.stylize.hrSmartGlow";
 
 /// Every command id here.
-pub const IDS: [&str; 6] = [PROGRESSIVE, TONAL, DITHER, SCANLINES, RIM, VOLUMETRIC];
+pub const IDS: [&str; 7] = [PROGRESSIVE, TONAL, DITHER, SCANLINES, RIM, VOLUMETRIC, GLOW];
 
 fn f(p: &Value, k: &str, d: f32) -> f32 {
     p.get(k).and_then(Value::as_f64).map_or(d, |v| v as f32)
@@ -149,6 +151,20 @@ pub(crate) fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
                 guide: Default::default(),
             })
         }
+        GLOW => {
+            let d = glow::Settings::default();
+            Look::SmartGlow(glow::Settings {
+                color: rgb(p, "color", d.color),
+                spread: f(p, "spread", d.spread),
+                core: f(p, "core", d.core),
+                bloom: f(p, "bloom", d.bloom),
+                heat: f(p, "heat", d.heat),
+                intensity: f(p, "intensity", d.intensity),
+                source: if s(p, "glowFrom", "shape") == "brightAreas" { glow::Source::Bright } else { glow::Source::Shape },
+                over_shape: p.get("lightOverShape").and_then(Value::as_bool).unwrap_or(d.over_shape),
+                guide: Default::default(),
+            })
+        }
         _ => return None,
     };
     Some(FilterParams::HrLook(look))
@@ -206,6 +222,12 @@ pub fn specs() -> Vec<CommandSpec> {
             "Volumetric Light…",
             ["Filter", "Render"],
             r##"{"centerX":0..1=0.5,"centerY":0..1=0.2,"color":color=#ffdbad,"intensity":0..100=30,"length":0..100=40,"haze":0..100=60,"size":0..100=20,"shafts":0..100=0,"distance":0..100=30,"depthContrast":0..100=0,"keepSubjectClear":bool=true} (centre: fractions of the canvas; haze follows the depth model when it is downloaded)"##
+        ),
+        cmd!(
+            GLOW,
+            "Smart Glow…",
+            ["Filter", "Stylize"],
+            r##"{"color":color=#ffb873,"spread":1..400=40,"core":0..100=60,"bloom":0..100=50,"heat":0..100=50,"intensity":0..200=100,"glowFrom":"shape|brightAreas"="shape","lightOverShape":bool=true} (a layered glow: hot core, halo and wide bloom from the layer's shape or its bright areas; heat runs the strongest light to white; lightOverShape false glows only round the shape, behind it)"##
         ),
     ]
 }

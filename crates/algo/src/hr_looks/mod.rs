@@ -1,5 +1,6 @@
 //! fork: effects learned from Compositor's list (UPSTREAM.md › Light and retro effects):
-//! Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and Volumetric Light.
+//! Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and Volumetric Light; and
+//! Smart Glow (UPSTREAM.md › Smart Glow).
 //!
 //! All six are ordinary tiled filter kernels, so they work as live Effects, on Adjustment Layers
 //! and as destructive filters alike. Those that need to see the whole picture first (error
@@ -16,6 +17,7 @@ use crate::image::Image;
 use crate::{Ctx, Halo};
 
 pub mod dither;
+pub mod glow;
 mod guide;
 pub mod progressive;
 pub mod rim;
@@ -35,6 +37,7 @@ pub enum Look {
     Scanlines(scanlines::Settings),
     RimLight(rim::Settings),
     VolumetricLight(volumetric::Settings),
+    SmartGlow(glow::Settings),
 }
 
 impl Look {
@@ -46,6 +49,7 @@ impl Look {
             Look::Scanlines(_) => "Scanlines",
             Look::RimLight(_) => "Rim Light",
             Look::VolumetricLight(_) => "Volumetric Light",
+            Look::SmartGlow(_) => "Smart Glow",
         }
     }
 
@@ -56,13 +60,14 @@ impl Look {
             Look::TonalContrast(s) => r(s.reach()),
             Look::Dither(s) => r(s.reach()),
             Look::Scanlines(s) => r(s.reach()),
+            Look::SmartGlow(s) => r(s.reach()),
             Look::RimLight(_) | Look::VolumetricLight(_) => Halo::Radius(0),
         }
     }
 
     /// Rim Light and Volumetric Light light empty pixels too (glow past a cut-out's edge).
     pub fn renders_from_nothing(&self) -> bool {
-        matches!(self, Look::RimLight(_) | Look::VolumetricLight(_))
+        matches!(self, Look::RimLight(_) | Look::VolumetricLight(_) | Look::SmartGlow(_))
     }
 }
 
@@ -87,6 +92,11 @@ pub fn prepare(look: &Look, surface: &Surface, bounds: Rect, ctl: &Interrupt) ->
             s.guide = volumetric::prepare(&s, surface, bounds, ctl);
             Some(Look::VolumetricLight(s))
         }
+        Look::SmartGlow(s) => {
+            let mut s = s.clone();
+            s.guide = glow::prepare(&s, surface, bounds, ctl);
+            Some(Look::SmartGlow(s))
+        }
         _ => None,
     }
 }
@@ -100,6 +110,7 @@ pub fn kernel(look: &Look, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
         Look::Scanlines(s) => scanlines::kernel(s, src, out, ctx),
         Look::RimLight(s) => rim::kernel(s, src, out, ctx),
         Look::VolumetricLight(s) => volumetric::kernel(s, src, out, ctx),
+        Look::SmartGlow(s) => glow::kernel(s, src, out, ctx),
     }
 }
 

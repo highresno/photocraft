@@ -116,6 +116,23 @@ the same commit. Format:
 - On sync: if upstream extends `SEARCH_KEYWORDS`, Search picks it up by itself. If upstream gives
   its search aliases, keep ours in `FEATURES` and add theirs.
 
+### Smart Glow (since 2026-12-08)
+- What: Effects › Stylize › Smart Glow… (Pixel Effects tab; live like every filter, so it works on
+  pixel, Vector, type and group layers). A layered glow: a hot **Core** right at the shape, a halo
+  and a wide **Bloom**, **Spread** (reach in pixels), **Color**, **Heat** (the strongest light runs
+  to white), **Intensity**, **Glow From** (the layer's shape, or its bright areas for photos) and
+  **Light Over Shape** (on: the light lies over the shape too, like a lit tube; off: it glows only
+  round it, behind the shape). Where it should be stronger or weaker is painted in the effect's own
+  mask, like any effect. Outer Glow is unchanged.
+- How: `Look::SmartGlow` in `hr_looks`: the core is blurred per tile from the real pixels (halo =
+  3 × its sigma), the halo and bloom once per run on a ≤1024 px copy (`prepare`); light is soft
+  clipped (1 − e^−x) and screened. Defaults: warm #ffb873, spread 40.
+- Why: Magnus uses glow a lot and wanted a modern one for pixel and vector work.
+- Files: `crates/algo/src/hr_looks/glow.rs` (new), `hr_looks/mod.rs`; engine `hr_looks_cmds.rs`;
+  ui-egui `menus/items.rs` (`PLACE_AFTER`), `dialogs/filter_dialog.rs` (`is_pixel_param_of`:
+  spread scales in the preview).
+- On sync: nothing upstream knows about it.
+
 ### Section headers with on/off (since 2026-12-08)
 - What: a folding group of effect settings can carry a check box in its header that turns the
   whole group off (its controls dim, its values stay). Lens Flare's panel is regrouped this way
