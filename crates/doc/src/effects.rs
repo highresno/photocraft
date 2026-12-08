@@ -111,11 +111,15 @@ pub struct FxCommon {
     pub enabled: bool,
     pub blend: BlendMode,
     pub opacity: f32,
+    /// fork: "Ignore Artboard Edges" on Inner Shadow, Inner Glow, Satin and Stroke (UPSTREAM.md ›
+    /// Effects ignore artboard edges); see [`Effect::ignores_canvas_edges`].
+    #[serde(default = "yes")]
+    pub ignore_canvas_edges: bool,
 }
 
 impl FxCommon {
     pub fn new(blend: BlendMode, opacity: f32) -> Self {
-        FxCommon { enabled: true, blend, opacity }
+        FxCommon { enabled: true, blend, opacity, ignore_canvas_edges: true }
     }
 }
 
@@ -320,9 +324,23 @@ pub enum Effect {
 
 impl Effect {
     /// fork: whether this effect treats the canvas edge as no edge of the layer's shape
-    /// (UPSTREAM.md › Effects ignore artboard edges). Bevel & Emboss has the setting.
+    /// (UPSTREAM.md › Effects ignore artboard edges): the effects drawn along the shape's edge
+    /// have the setting (see [`Effect::has_canvas_edge_setting`]).
     pub fn ignores_canvas_edges(&self) -> bool {
-        matches!(self, Effect::BevelEmboss(b) if b.ignore_canvas_edges)
+        match self {
+            Effect::BevelEmboss(b) => b.ignore_canvas_edges,
+            Effect::InnerShadow(s) => s.common.ignore_canvas_edges,
+            Effect::InnerGlow(g) => g.common.ignore_canvas_edges,
+            Effect::Stroke(s) => s.common.ignore_canvas_edges,
+            Effect::Satin(s) => s.common.ignore_canvas_edges,
+            _ => false,
+        }
+    }
+
+    /// fork: whether this effect has the "Ignore Artboard Edges" setting: those drawn along the
+    /// inside or on the shape's edge. Outer effects only reach past the canvas, where nothing shows.
+    pub fn has_canvas_edge_setting(&self) -> bool {
+        matches!(self, Effect::BevelEmboss(_) | Effect::InnerShadow(_) | Effect::InnerGlow(_) | Effect::Stroke(_) | Effect::Satin(_))
     }
 
     /// This effect with its colours in `mode`'s model ([`Color::in_mode`]): a layer's effect

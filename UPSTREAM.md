@@ -105,7 +105,14 @@ the same commit. Format:
   (default, params doc, `overlay_bevel`), `crates/ui-egui/src/dialogs/layer_style.rs` (spec row,
   `values_of`); `ignore_canvas_edges` in every `Bevel { .. }` literal (`true` in the app and PSD
   import `io/effects_map.rs`, `false` in upstream's tests so their oracles are unchanged).
-- On sync: a new `Bevel { .. }` literal from upstream needs the field. If upstream changes
+- 2026-12-08 (Magnus: "no effect on or off"): his Vector layer's remaining edge came from Inner
+  Glow. Inner Shadow, Inner Glow, Satin and Stroke got the same checkbox (on by default):
+  `FxCommon::ignore_canvas_edges` (`serde(default = "yes")`, `FxCommon::new` sets it), param
+  `ignoreCanvasEdges` in `overlay_common`, `Effect::has_canvas_edge_setting` picks where the
+  dialog shows it (`values_of`). Upstream tests using `FxCommon::new` now have it on: a test
+  whose layer touches the canvas edge with one of these may need `ignore_canvas_edges: false`.
+  Test: `crates/engine/src/cmd/fx_layer_cmds/hr_canvas_edges_tests.rs` (pixel and Vector layer).
+- On sync: a new `Bevel { .. }` or `FxCommon { .. }` literal from upstream needs the field. If upstream changes
   `effect_shape` or the GPU shape damage, keep the wrapper and the damage growth. The free
   Transform preview (`tools/transform_fx.rs`) builds its own shape and still shows the edge while
   dragging.

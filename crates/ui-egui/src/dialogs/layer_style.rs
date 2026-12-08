@@ -138,6 +138,8 @@ fn spec(kind: &str) -> &'static [(&'static str, &'static str, P)] {
             ("size", "Size", P::Slider(0.0, 250.0, "px")),
             ("contour", "Contour", CONTOUR),
             ("noise", "Noise", P::Slider(0.0, 100.0, "%")),
+            // fork: UPSTREAM.md › Effects ignore artboard edges.
+            ("ignoreCanvasEdges", "Ignore Artboard Edges", P::Check),
         ],
         // Photoshop's order (#6698): Technique before the spread or choke, Range after the contour.
         "outerGlow" => &[
@@ -162,6 +164,8 @@ fn spec(kind: &str) -> &'static [(&'static str, &'static str, P)] {
             ("contour", "Contour", CONTOUR),
             ("range", "Range", P::Slider(1.0, 100.0, "%")),
             ("noise", "Noise", P::Slider(0.0, 100.0, "%")),
+            // fork: UPSTREAM.md › Effects ignore artboard edges.
+            ("ignoreCanvasEdges", "Ignore Artboard Edges", P::Check),
         ],
         "stroke" => &[
             ("size", "Size", P::Slider(1.0, 250.0, "px")),
@@ -170,6 +174,8 @@ fn spec(kind: &str) -> &'static [(&'static str, &'static str, P)] {
             ("opacity", "Opacity", P::Slider(0.0, 100.0, "%")),
             ("overprint", "Overprint", P::Check),
             ("color", "Color", P::Color),
+            // fork: UPSTREAM.md › Effects ignore artboard edges.
+            ("ignoreCanvasEdges", "Ignore Artboard Edges", P::Check),
         ],
         "colorOverlay" => &[("blend", "Blend Mode", P::Blend), ("color", "Color", P::Color), ("opacity", "Opacity", P::Slider(0.0, 100.0, "%"))],
         "gradientOverlay" => &[
@@ -223,6 +229,8 @@ fn spec(kind: &str) -> &'static [(&'static str, &'static str, P)] {
             ("size", "Size", P::Slider(0.0, 250.0, "px")),
             ("contour", "Contour", CONTOUR),
             ("invert", "Invert", P::Check),
+            // fork: UPSTREAM.md › Effects ignore artboard edges.
+            ("ignoreCanvasEdges", "Ignore Artboard Edges", P::Check),
         ],
         BLENDING => &[
             ("blend", "Blend Mode", P::Blend),
@@ -394,7 +402,6 @@ fn values_of(e: &Effect, light: f32) -> Value {
             set(&mut v, "direction", json!(if b.up { "up" } else { "down" }));
             set(&mut v, "glossContour", photocraft_engine::layer_style::contour_param(&b.gloss_contour));
             set(&mut v, "glossAntiAlias", json!(b.gloss_anti_alias));
-            set(&mut v, "ignoreCanvasEdges", json!(b.ignore_canvas_edges));
             set(&mut v, "highlightBlend", json!(b.highlight.blend.label()));
             set(&mut v, "highlightColor", json!(hex(&b.highlight_color)));
             set(&mut v, "highlightOpacity", json!((b.highlight.opacity * 100.0).round()));
@@ -408,6 +415,10 @@ fn values_of(e: &Effect, light: f32) -> Value {
                 set(&mut v, "contourAntiAlias", json!(c.anti_alias));
             }
         }
+    }
+    // fork: Ignore Artboard Edges (UPSTREAM.md › Effects ignore artboard edges).
+    if e.has_canvas_edge_setting() {
+        set(&mut v, "ignoreCanvasEdges", json!(e.ignores_canvas_edges()));
     }
     v
 }

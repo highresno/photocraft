@@ -1469,3 +1469,5 @@ mod hr_live_audit_tests;
 mod hr_group_fx_tests;
 #[cfg(test)]
 mod hr_stage_mask_tests;
+#[cfg(test)]
+mod hr_canvas_edges_tests;
