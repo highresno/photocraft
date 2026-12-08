@@ -184,46 +184,48 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
     true
 }
 
-fn symmetry_form(ui: &mut egui::Ui, s: &mut Symmetry) {
+/// fork: one row of a vector effect's settings: a dim label, then the control, like the pixel
+/// effects' rows (UPSTREAM.md › Vector Effects test notes).
+pub(crate) fn pick_row<T: Clone + PartialEq>(ui: &mut egui::Ui, id: &str, label: &str, value: &mut T, options: &[(T, &str)]) -> bool {
+    let t = Tokens::get(ui.ctx());
     ui.horizontal(|ui| {
-        ui.label(tl!("Mode"));
-        let modes = [
-            ("vertical".to_string(), tl!("Vertical")),
-            ("horizontal".to_string(), tl!("Horizontal")),
-            ("both".to_string(), tl!("Both")),
-            ("radial".to_string(), tl!("Radial")),
-        ];
-        widgets::dropdown(ui, "hr-sym-mode", tl!("Symmetry"), &mut s.mode, &modes, 110.0);
-    });
-    if s.mode == "radial" {
-        ui.horizontal(|ui| {
-            ui.label(tl!("Copies"));
-            let mut n = s.copies as f32;
-            if widgets::value_field_named(ui, tl!("Copies"), &mut n, 2.0..=32.0, "", 44.0).changed() {
-                s.copies = n.round().clamp(2.0, 32.0) as u32;
-            }
-            widgets::checkbox(ui, &mut s.mirror, tl!("Mirror"));
-        });
+        ui.label(RichText::new(label).color(t.text_dim));
+        widgets::dropdown(ui, id, label, value, options, 110.0)
+    })
+    .inner
+}
+
+/// fork: a number row with a double-click reset to `default`.
+pub(crate) fn number_row(ui: &mut egui::Ui, label: &str, value: &mut f64, range: std::ops::RangeInclusive<f32>, unit: &str, default: f64) -> bool {
+    let mut v = *value as f32;
+    let g = widgets::RowGestures { reset: Some(default as f32), ..Default::default() };
+    let changed = widgets::slider_row_with(ui, label, &mut v, range, unit, None, g).changed();
+    if changed {
+        *value = f64::from(v);
     }
-    ui.horizontal(|ui| {
-        ui.label(tl!("Angle"));
-        let mut a = s.angle as f32;
-        if widgets::value_field_named(ui, tl!("Axis angle"), &mut a, -360.0..=360.0, "°", 56.0).changed() {
-            s.angle = f64::from(a);
+    changed
+}
+
+fn symmetry_form(ui: &mut egui::Ui, s: &mut Symmetry) {
+    let d = Symmetry::default();
+    let modes = [
+        ("vertical".to_string(), tl!("Vertical")),
+        ("horizontal".to_string(), tl!("Horizontal")),
+        ("both".to_string(), tl!("Both")),
+        ("radial".to_string(), tl!("Radial")),
+    ];
+    pick_row(ui, "hr-sym-mode", tl!("Type"), &mut s.mode, &modes);
+    if s.mode == "radial" {
+        let mut n = f64::from(s.copies);
+        if number_row(ui, tl!("Copies"), &mut n, 2.0..=32.0, "", f64::from(d.copies)) {
+            s.copies = n.round().clamp(2.0, 32.0) as u32;
         }
-    });
-    ui.horizontal(|ui| {
-        ui.label("X");
-        let mut x = s.center[0] as f32;
-        if widgets::value_field_named(ui, tl!("Centre X"), &mut x, -100_000.0..=100_000.0, "px", 64.0).changed() {
-            s.center[0] = f64::from(x);
-        }
-        ui.label("Y");
-        let mut y = s.center[1] as f32;
-        if widgets::value_field_named(ui, tl!("Centre Y"), &mut y, -100_000.0..=100_000.0, "px", 64.0).changed() {
-            s.center[1] = f64::from(y);
-        }
-    });
+        widgets::checkbox(ui, &mut s.mirror, tl!("Mirror"));
+    }
+    number_row(ui, tl!("Angle"), &mut s.angle, -180.0..=180.0, "°", d.angle);
+    let c = s.center;
+    number_row(ui, tl!("Center X"), &mut s.center[0], -10_000.0..=10_000.0, "px", c[0]);
+    number_row(ui, tl!("Center Y"), &mut s.center[1], -10_000.0..=10_000.0, "px", c[1]);
     ui.horizontal(|ui| {
         widgets::checkbox(ui, &mut s.weld, tl!("Weld")).on_hover_text(tl!("Join each shape with its mirror images into one shape"));
         widgets::checkbox(ui, &mut s.clip, tl!("Clip")).on_hover_text(tl!("Cut shapes at the axis, so only one side is mirrored"));
@@ -234,31 +236,14 @@ fn symmetry_form(ui: &mut egui::Ui, s: &mut Symmetry) {
 }
 
 fn offset_form(ui: &mut egui::Ui, o: &mut Offset) {
-    ui.horizontal(|ui| {
-        ui.label(tl!("Direction"));
-        let dirs = [(false, tl!("Outside")), (true, tl!("Inside"))];
-        widgets::dropdown(ui, "hr-off-dir", tl!("Direction"), &mut o.inside, &dirs, 90.0);
-    });
-    ui.horizontal(|ui| {
-        ui.label(tl!("Distance"));
-        let mut d = o.distance as f32;
-        if widgets::value_field_named(ui, tl!("Distance"), &mut d, 0.0..=5000.0, "px", 60.0).changed() {
-            o.distance = f64::from(d);
-        }
-    });
-    ui.horizontal(|ui| {
-        ui.label(tl!("Joins"));
-        let joins = [("round".to_string(), tl!("Round")), ("miter".to_string(), tl!("Miter")), ("bevel".to_string(), tl!("Bevel"))];
-        widgets::dropdown(ui, "hr-off-join", tl!("Joins"), &mut o.join, &joins, 90.0);
-    });
+    let d = Offset::default();
+    let dirs = [(false, tl!("Outside")), (true, tl!("Inside"))];
+    pick_row(ui, "hr-off-dir", tl!("Direction"), &mut o.inside, &dirs);
+    number_row(ui, tl!("Distance"), &mut o.distance, 0.0..=500.0, "px", d.distance);
+    let joins = [("round".to_string(), tl!("Round")), ("miter".to_string(), tl!("Miter")), ("bevel".to_string(), tl!("Bevel"))];
+    pick_row(ui, "hr-off-join", tl!("Joins"), &mut o.join, &joins);
     if o.join == "miter" {
-        ui.horizontal(|ui| {
-            ui.label(tl!("Miter Limit"));
-            let mut m = o.miter_limit as f32;
-            if widgets::value_field_named(ui, tl!("Miter Limit"), &mut m, 1.0..=500.0, "", 48.0).changed() {
-                o.miter_limit = f64::from(m);
-            }
-        });
+        number_row(ui, tl!("Miter Limit"), &mut o.miter_limit, 1.0..=100.0, "", d.miter_limit);
     }
 }
 

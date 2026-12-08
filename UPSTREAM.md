@@ -3363,6 +3363,11 @@ the same commit. Format:
 - Twist has a Smoothness setting (`resolution`, pieces per radius, 2–200, default 24; was a
   fixed 8), so its curves no longer look under-divided. It still turns each shape about its own
   middle.
+- Vector effect settings look like the pixel effects' (shared pattern agreed with the Effects
+  menu work): every number is a slider row (double-click resets it to the default), every choice
+  is one row with a dim label (`hr_vector_fx_ui::pick_row`, `number_row`); Symmetry and Offset
+  Path use them too. Labels: Type, Amount, Ridges, Smooth, Each Path Separately, Rotate Copies,
+  Loops, Line Width, Center X/Y.
 - On sync: nothing upstream knows about it.
 
 Newest first.

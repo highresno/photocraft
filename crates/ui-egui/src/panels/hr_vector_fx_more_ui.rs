@@ -78,7 +78,7 @@ const TRIM: &[Field] = &[
     f("start", "Start", Kind::Num(0.0, 100.0, "%", false)),
     f("end", "End", Kind::Num(0.0, 100.0, "%", false)),
     f("offset", "Offset", Kind::Num(-100.0, 100.0, "%", false)),
-    f("individually", "Trim Each Path Separately", Kind::Check),
+    f("individually", "Each Path Separately", Kind::Check),
 ];
 const ROUGHEN: &[Field] = &[
     f("size", "Size", Kind::Num(0.0, 100.0, "px", false)),
@@ -88,19 +88,19 @@ const ROUGHEN: &[Field] = &[
 ];
 const WAVE: &[Field] = &[
     f("size", "Size", Kind::Num(-100.0, 100.0, "px", false)),
-    f("ridges", "Ridges per Segment", Kind::Num(0.0, 50.0, "", true)),
-    f("smooth", "Smooth waves", Kind::Check),
+    f("ridges", "Ridges", Kind::Num(0.0, 50.0, "", true)),
+    f("smooth", "Smooth", Kind::Check),
 ];
 const ROUND: &[Field] = &[f("radius", "Radius", Kind::Num(0.0, 500.0, "px", false))];
-const PUCKER: &[Field] = &[f("amount", "Pucker / Bloat", Kind::Num(-200.0, 200.0, "%", false))];
+const PUCKER: &[Field] = &[f("amount", "Amount", Kind::Num(-200.0, 200.0, "%", false))];
 const TWIST: &[Field] = &[f("angle", "Angle", Kind::Num(-720.0, 720.0, "°", false)), f("resolution", "Smoothness", Kind::Num(2.0, 200.0, "", true))];
 const REPEAT: &[Field] = &[
     f("mode", "Type", Kind::Pick(&[("radial", "Radial"), ("grid", "Grid"), ("path", "Along a Path")])),
     w("count", "Copies", Kind::Num(1.0, 64.0, "", true), ("mode", "radial")),
     w("count", "Copies", Kind::Num(1.0, 100.0, "", true), ("mode", "path")),
-    w("rotate", "Turn with the path", Kind::Check, ("mode", "path")),
+    w("rotate", "Rotate Copies", Kind::Check, ("mode", "path")),
     w("radius", "Radius", Kind::Num(-2000.0, 2000.0, "px", false), ("mode", "radial")),
-    w("rotate", "Turn copies", Kind::Check, ("mode", "radial")),
+    w("rotate", "Rotate Copies", Kind::Check, ("mode", "radial")),
     w("cols", "Columns", Kind::Num(1.0, 50.0, "", true), ("mode", "grid")),
     w("rows", "Rows", Kind::Num(1.0, 50.0, "", true), ("mode", "grid")),
     w("spacing", "Spacing X", Kind::NumAt(0, -2000.0, 2000.0, "px"), ("mode", "grid")),
@@ -136,10 +136,10 @@ const SCRIBBLE: &[Field] = &[
     f("fill", "Apply To", Kind::Targets),
     f("spacing", "Spacing", Kind::Num(2.0, 100.0, "px", false)),
     f("angle", "Angle", Kind::Num(-180.0, 180.0, "°", false)),
-    f("width", "Stroke Width", Kind::Num(0.1, 50.0, "px", false)),
+    f("width", "Line Width", Kind::Num(0.1, 50.0, "px", false)),
     f("variation", "Variation", Kind::Num(0.0, 100.0, "%", false)),
     f("overshoot", "Overshoot", Kind::Num(0.0, 100.0, "px", false)),
-    f("smooth", "Loopy", Kind::Check),
+    f("smooth", "Loops", Kind::Check),
     f("seed", "", Kind::Seed),
 ];
 
@@ -177,6 +177,8 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
         lattice_form(ui, params);
         return;
     }
+    // fork: a double-click on a slider puts its default back (UPSTREAM.md › Vector Effects test notes).
+    let defaults = more::parse(command, &json!({})).map(|f| f.to_value()).unwrap_or(Value::Null);
     let Some(o) = params.as_object_mut() else { return };
     for fd in fields(command) {
         if let Some((k, v)) = fd.when
@@ -195,7 +197,8 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
                 if !whole && let Some(slot) = photocraft_doc::hr_anim::vector_slot(fd.key) {
                     crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::fx_tag(&ctx, slot));
                 }
-                if widgets::slider_row(ui, tl!(fd.label), &mut v, lo..=hi, unit, None).changed() {
+                let g = widgets::RowGestures { reset: defaults.get(fd.key).and_then(Value::as_f64).map(|d| d as f32), ..Default::default() };
+                if widgets::slider_row_with(ui, tl!(fd.label), &mut v, lo..=hi, unit, None, g).changed() {
                     o.insert(fd.key.into(), if whole { json!(v.round().max(0.0) as u32) } else { json!(f64::from(v)) });
                 }
             }
@@ -210,12 +213,9 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
             Kind::Pick(options) => {
                 let mut cur = o.get(fd.key).and_then(Value::as_str).unwrap_or_default().to_string();
                 let opts: Vec<(String, &str)> = options.iter().map(|(k, l)| (k.to_string(), tl!(l))).collect();
-                ui.horizontal(|ui| {
-                    ui.label(tl!(fd.label));
-                    if widgets::dropdown(ui, &format!("hr-vfx-{}", fd.key), tl!(fd.label), &mut cur, &opts, 110.0) {
-                        o.insert(fd.key.into(), json!(cur));
-                    }
-                });
+                if crate::panels::hr_vector_fx_ui::pick_row(ui, &format!("hr-vfx-{}", fd.key), tl!(fd.label), &mut cur, &opts) {
+                    o.insert(fd.key.into(), json!(cur));
+                }
             }
             Kind::Check => {
                 let mut on = o.get(fd.key).and_then(Value::as_bool).unwrap_or(false);
@@ -286,13 +286,10 @@ fn lattice_form(ui: &mut egui::Ui, params: &mut Value) {
         next.cols = nc;
         next.rows = nr;
     }
+    let modes = [("smooth".to_string(), tl!("Smooth")), ("linear".to_string(), tl!("Straight"))];
+    crate::panels::hr_vector_fx_ui::pick_row(ui, "hr-lattice-mode", tl!("Bend"), &mut next.mode, &modes);
     ui.horizontal(|ui| {
-        ui.label(tl!("Bend"));
-        let modes = [("smooth".to_string(), tl!("Smooth")), ("linear".to_string(), tl!("Straight"))];
-        widgets::dropdown(ui, "hr-lattice-mode", tl!("Bend"), &mut next.mode, &modes, 110.0);
-    });
-    ui.horizontal(|ui| {
-        ui.label(tl!("Start From"));
+        ui.label(RichText::new(tl!("Start From")).color(Tokens::get(ui.ctx()).text_dim));
         let mut pick = String::new();
         let mut opts: Vec<(String, &str)> = vec![(String::new(), tl!("Choose…"))];
         opts.extend(more::LATTICE_PRESETS.iter().map(|(k, lbl)| (k.to_string(), tl!(lbl))));
