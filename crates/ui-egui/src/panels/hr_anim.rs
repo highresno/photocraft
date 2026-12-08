@@ -398,7 +398,9 @@ pub(crate) fn set_fx_tags(app: &PhotocraftApp, ctx: &egui::Context, layer: Layer
 /// fork: the tag [`set_fx_tags`] gave `slot` this frame.
 pub(crate) fn fx_tag(ctx: &egui::Context, slot: u16) -> Option<FieldTag> {
     let n = ctx.cumulative_pass_nr();
-    ctx.data(|d| d.get_temp::<(u64, Vec<(u16, FieldTag)>)>(fx_tags_id())).filter(|(at, _)| *at == n).and_then(|(_, v)| v.into_iter().find(|(s, _)| *s == slot).map(|(_, t)| t))
+    ctx.data(|d| d.get_temp::<(u64, Vec<(u16, FieldTag)>)>(fx_tags_id()))
+        .filter(|(at, _)| *at == n)
+        .and_then(|(_, v)| v.into_iter().find(|(s, _)| *s == slot).map(|(_, t)| t))
 }
 
 /// The tag kept by [`set_row_tag`] goes to the next value field.
@@ -1287,34 +1289,39 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
     let ruler_resp = ui.interact(ruler_track, egui::Id::unique("hr-anim-ruler"), Sense::click_and_drag());
     let hover = ui.rect_contains_pointer(area);
     let pointer = ctx.input(|i| i.pointer.hover_pos());
-    // Wheel over the timeline: zoom around the pointer; Shift scrolls rows; Alt steps frames.
+    // fork: wheel over the timeline (Magnus 2026-12-08): plain scroll moves the rows (ruler too),
+    // sidelong scroll (trackpad, tilt wheel) or Shift + scroll pans time, Alt + scroll zooms around
+    // the pointer. Ctrl + scroll steps frames everywhere (`wheel_hook`).
     if hover {
-        let (d, mods) = ctx.input(|i| {
-            let d: f32 = i
-                .events
-                .iter()
-                .filter_map(|e| match e {
-                    egui::Event::MouseWheel { unit, delta, .. } => Some(
-                        (delta.y + delta.x)
-                            * match unit {
-                                egui::MouseWheelUnit::Point => 1.0,
-                                egui::MouseWheelUnit::Line | egui::MouseWheelUnit::Page => 50.0,
-                            },
-                    ),
-                    _ => None,
-                })
-                .sum();
-            (if d.is_finite() { d } else { 0.0 }, i.modifiers)
+        let (dx, dy, mods) = ctx.input(|i| {
+            let (mut dx, mut dy) = (0.0f32, 0.0f32);
+            for e in &i.events {
+                if let egui::Event::MouseWheel { unit, delta, .. } = e {
+                    let k = match unit {
+                        egui::MouseWheelUnit::Point => 1.0,
+                        egui::MouseWheelUnit::Line | egui::MouseWheelUnit::Page => 50.0,
+                    };
+                    dx += delta.x * k;
+                    dy += delta.y * k;
+                }
+            }
+            let ok = |v: f32| if v.is_finite() { v } else { 0.0 };
+            (ok(dx), ok(dy), i.modifiers)
         });
-        if d != 0.0 && !(mods.ctrl || mods.command) {
+        if (dx != 0.0 || dy != 0.0) && !(mods.ctrl || mods.command) {
             if mods.alt {
-                a.wheel += d.signum() * (d.abs() / 50.0).clamp(1.0, 10.0);
+                if let Some(p) = pointer {
+                    let d = dy + dx;
+                    let f_at = a.scroll_x + (p.x - track_left) / a.zoom;
+                    a.zoom = (a.zoom * (1.0f32 + d * 0.0025).clamp(0.5, 2.0)).clamp(0.5, 80.0);
+                    a.scroll_x = f_at - (p.x - track_left) / a.zoom;
+                }
             } else if mods.shift {
-                a.scroll_y = (a.scroll_y - d).clamp(0.0, max_y);
-            } else if let Some(p) = pointer {
-                let f_at = a.scroll_x + (p.x - track_left) / a.zoom;
-                a.zoom = (a.zoom * (1.0f32 + d * 0.0025).clamp(0.5, 2.0)).clamp(0.5, 80.0);
-                a.scroll_x = f_at - (p.x - track_left) / a.zoom;
+                // Some systems already turn Shift + wheel into sidelong scroll; take either.
+                a.scroll_x -= (dx + dy) / a.zoom;
+            } else {
+                a.scroll_y = (a.scroll_y - dy).clamp(0.0, max_y);
+                a.scroll_x -= dx / a.zoom;
             }
             ctx.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
         }
@@ -1384,13 +1391,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                         drawn_cells.push(DrawnCell { id, rect: cr, locked: row.locked, start, len });
                         continue;
                     }
-                    clip_rows.rect(
-                        cr,
-                        3.0,
-                        dim(anim::CLIP_FILL),
-                        Stroke::new(1.0, dim(with_alpha(anim::CLIP, 90))),
-                        StrokeKind::Inside,
-                    );
+                    clip_rows.rect(cr, 3.0, dim(anim::CLIP_FILL), Stroke::new(1.0, dim(with_alpha(anim::CLIP, 90))), StrokeKind::Inside);
                     if cr.width() > 10.0 {
                         clip_rows.circle_filled(pos2(cr.left() + 5.5, cr.center().y), 2.5, dim(anim::CLIP));
                     }
@@ -1430,11 +1431,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                 for w in tr.keys.windows(2) {
                     let (x1, x2) = (fx(w[0].frame as f32).max(tc.left()), fx(w[1].frame as f32).min(tc.right()));
                     if x2 > x1 {
-                        clip_rows.rect_filled(
-                            Rect::from_min_max(pos2(x1, tc.center().y - 1.0), pos2(x2, tc.center().y + 1.0)),
-                            0.0,
-                            dim(anim::KEY_SPAN),
-                        );
+                        clip_rows.rect_filled(Rect::from_min_max(pos2(x1, tc.center().y - 1.0), pos2(x2, tc.center().y + 1.0)), 0.0, dim(anim::KEY_SPAN));
                     }
                 }
                 for (k, key) in tr.keys.iter().enumerate() {
@@ -1962,6 +1959,12 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
 fn scrollbars(a: &mut AnimUi, ui: &mut Ui, (rows_rect, track_left): (Rect, f32), (total_frames, content_h): (f32, f32)) {
     let t = Tokens::get(ui.ctx());
     let view_frames = a.track_w / a.zoom;
+    // fork: the bars show only while the pointer is over the timeline (or one is dragged), and
+    // fade in and out (Magnus 2026-12-08).
+    let whole = Rect::from_min_max(pos2(rows_rect.left(), rows_rect.top() - RULER_H), rows_rect.max + vec2(BAR, BAR));
+    let shown = ui.rect_contains_pointer(whole) || matches!(a.drag, Drag::HBar { .. } | Drag::VBar { .. });
+    let fade = ui.ctx().animate_bool_with_time(egui::Id::unique("hr-anim-bars"), shown, 0.15);
+    let tint = |hot: bool| (if hot { t.text_faint } else { t.field_border }).gamma_multiply(fade);
     // Horizontal.
     let hb = Rect::from_min_max(pos2(track_left, rows_rect.bottom()), pos2(rows_rect.right(), rows_rect.bottom() + BAR));
     let span = total_frames + 2.0;
@@ -1983,7 +1986,7 @@ fn scrollbars(a: &mut AnimUi, ui: &mut Ui, (rows_rect, track_left): (Rect, f32),
     }
     let hot = hr.hovered() || matches!(a.drag, Drag::HBar { .. });
     if frac_w < 1.0 {
-        ui.painter().rect_filled(thumb, 3.0, if hot { t.text_faint } else { t.field_border });
+        ui.painter().rect_filled(thumb, 3.0, tint(hot));
     }
     // Vertical.
     let vb = Rect::from_min_max(pos2(rows_rect.right(), rows_rect.top()), pos2(rows_rect.right() + BAR, rows_rect.bottom()));
@@ -2006,7 +2009,7 @@ fn scrollbars(a: &mut AnimUi, ui: &mut Ui, (rows_rect, track_left): (Rect, f32),
             }
         }
         let hot = vr.hovered() || matches!(a.drag, Drag::VBar { .. });
-        ui.painter().rect_filled(thumb, 3.0, if hot { t.text_faint } else { t.field_border });
+        ui.painter().rect_filled(thumb, 3.0, tint(hot));
     }
 }
 

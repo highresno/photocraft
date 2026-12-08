@@ -517,8 +517,9 @@ the same commit. Format:
   Ctrl-click linear, F9 / Shift+F9 / Ctrl+Shift+F9 easy ease, Ctrl+Alt+H hold, Delete. Start/End
   fields like Blender (Ctrl+Home/Ctrl+End, range edges in the ruler, right-click ruler), fps per
   document, playback loops Start..End and the view follows the playhead. Over the timeline:
-  scroll zooms, Shift+scroll rows, Alt+scroll frames, middle-drag pans, Home fits, Space plays,
-  arrows step. Ctrl+scroll anywhere steps frames (up = forward), Ctrl+Shift+scroll jumps keys;
+  scroll moves the rows (ruler too), sidelong scroll (trackpad, tilt wheel) or Shift+scroll pans
+  time, Alt+scroll zooms around the pointer, middle-drag pans, Home fits, Space plays, arrows
+  step; thin scrollbars fade in while the pointer is over the timeline (2026-12-08). Ctrl+scroll anywhere steps frames (up = forward), Ctrl+Shift+scroll jumps keys;
   in Pixel/Vector Ctrl+scroll is unchanged. Locked layers (Lock All) keep playing but their keys
   can't change. Tracks are saved in `.pcraft` (timeline `hrTracks`). In Animation mode the
   toolbar is replaced by the easing panel (like Motion 4): Move/Brush/Eraser/Hand on top, a curve
