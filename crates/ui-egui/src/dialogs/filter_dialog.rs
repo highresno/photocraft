@@ -204,10 +204,8 @@ fn is_pixel_param(key: &str) -> bool {
 /// Correction's perspective `horizontal` / `vertical` (-100..100). Scaled by the proxy factor,
 /// their preview drew a quarter-size tree and a quarter of the perspective (#2063).
 fn is_pixel_param_of(command: &str, key: &str) -> bool {
-    // fork: Smart Glow's reach is in pixels (UPSTREAM.md › Smart Glow).
-    (command == "filter.stylize.hrSmartGlow" && key == "spread")
-        || (is_pixel_param(key)
-            && !matches!((command, key), ("filter.render.tree" | "filter.render.pictureFrame", "size") | ("filter.lensCorrection", "horizontal" | "vertical")))
+    is_pixel_param(key)
+        && !matches!((command, key), ("filter.render.tree" | "filter.render.pictureFrame", "size") | ("filter.lensCorrection", "horizontal" | "vertical"))
 }
 
 /// Filters whose features have a fixed size in document pixels that no dialog parameter scales:

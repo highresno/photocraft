@@ -49,7 +49,7 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("select.selectAndMask", &["Refine Edge", "Refine Mask"]),
     aka("image.canvasSize", &["Canvas Size"]),
     aka("window.panel.mergeShapes", &["Shape Modes", "Boolean"]),
-    aka("filter.stylize.hrSmartGlow", &["Glow", "Neon", "Bloom", "Light Streak"]),
+    aka("filter.stylize.hrSmartGlow", &["Glow", "Neon", "Bloom", "Fog Glow", "Glare", "Light Streak"]),
     // Vector effects (UPSTREAM.md › More live vector effects)
     aka("vector.fx.symmetry", &["Mirror", "Reflect"]),
     aka("vector.fx.offsetPath", &["Offset", "Outline", "Inset"]),

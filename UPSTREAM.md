@@ -117,20 +117,27 @@ the same commit. Format:
   its search aliases, keep ours in `FEATURES` and add theirs.
 
 ### Smart Glow (since 2026-12-08)
-- What: Effects › Stylize › Smart Glow… (Pixel Effects tab; live like every filter, so it works on
-  pixel, Vector, type and group layers). A layered glow: a hot **Core** right at the shape, a halo
-  and a wide **Bloom**, **Spread** (reach in pixels), **Color**, **Heat** (the strongest light runs
-  to white), **Intensity**, **Glow From** (the layer's shape, or its bright areas for photos) and
-  **Light Over Shape** (on: the light lies over the shape too, like a lit tube; off: it glows only
-  round it, behind the shape). Where it should be stronger or weaker is painted in the effect's own
-  mask, like any effect. Outer Glow is unchanged.
-- How: `Look::SmartGlow` in `hr_looks`: the core is blurred per tile from the real pixels (halo =
-  3 × its sigma), the halo and bloom once per run on a ≤1024 px copy (`prepare`); light is soft
-  clipped (1 − e^−x) and screened. Defaults: warm #ffb873, spread 40.
+- What: Effects › Stylize › Smart Glow (Pixel Effects tab; live like every filter, so it works on
+  pixel, Vector, type and group layers). Light from an emissive surface, like a 3D renderer's
+  compositor glare: **Style** Bloom (hot and tight near the source, fading wide and smooth) or Fog
+  Glow (a very wide haze), **Glow From** (the layer's shape, or its bright areas with
+  **Threshold** and a soft-knee **Softness**), **Size** (reach in pixels), **Strength** (0–2000 %,
+  above 100 the source acts brighter than white so the core runs to white), **Color** + **Tint**
+  (0 = the light keeps the source's own colours) and **Light Over Shape** (off: glows only round
+  the shape, behind it). Strength by area is painted in the effect's own mask. Outer Glow is
+  unchanged.
+- How: `Look::SmartGlow` in `hr_looks/glow.rs`. Emission in linear light, an energy-conserving blur
+  pyramid (4×4 [1 3 3 1] downsample, bilinear + tent upsample, levels summed at equal weight for
+  Bloom, wide levels weighted up ×1.3 per level and size ×2 for Fog Glow) on a ≤1024 px copy
+  (`prepare`); the finest level is blurred per tile from the real pixels. The light is added, and
+  linear values past white run to white keeping their hue. Defaults: Bloom, Shape, size 80,
+  strength 600, tint 0.
+- 2026-12-08 rework: the first version (core/halo/bloom, heat, screened in display space) did not
+  look like Blender's Bloom / Fog Glow on emission, which Magnus wanted. Old saved `spread` is read
+  as `size`; old `core`/`bloom`/`heat` are ignored.
 - Why: Magnus uses glow a lot and wanted a modern one for pixel and vector work.
 - Files: `crates/algo/src/hr_looks/glow.rs` (new), `hr_looks/mod.rs`; engine `hr_looks_cmds.rs`;
-  ui-egui `menus/items.rs` (`PLACE_AFTER`), `dialogs/filter_dialog.rs` (`is_pixel_param_of`:
-  spread scales in the preview).
+  ui-egui `menus/items.rs` (`PLACE_AFTER`), `hr_labels.rs` (aliases).
 - On sync: nothing upstream knows about it.
 
 ### Section headers with on/off (since 2026-12-08)

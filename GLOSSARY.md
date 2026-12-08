@@ -57,7 +57,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Effects menu | menu path `"Filter"` | `hr_labels::top_menu` | Filter |
 | Vector Effects / Pixel Effects | the Effects menu's two tabs: `hr_vector_fx*` / the `"Filter"` catalogue | `menus/hr_effects_tabs.rs` | Add Effect submenus (until 2026-12-08) |
 | (the list of vector effects) | `hr_vector_fx_list::VECTOR_EFFECTS` (command id, icon, group) | `panels/hr_vector_fx_list.rs` | one list; names come from the engine label + `FEATURES` |
-| Smart Glow | `filter.stylize.hrSmartGlow`, `Look::SmartGlow` | `crates/algo/src/hr_looks/glow.rs`, `engine/src/hr_looks_cmds.rs` | Effects › Stylize; aliases Glow, Neon, Bloom |
+| Smart Glow | `filter.stylize.hrSmartGlow`, `Look::SmartGlow` | `crates/algo/src/hr_looks/glow.rs`, `engine/src/hr_looks_cmds.rs` | Effects › Stylize; aliases Glow, Neon, Bloom, Fog Glow, Glare |
 | Copy Shape | vector effect `vector.fx.copyShape` (`more::CopyShape`) | `cmd/hr_vector_fx_copy.rs` | new 2026-12-08 |
 | Each Path Separately | Trim Path's `individually` | `cmd/hr_vector_fx_more.rs` | Each subpath on its own (until 2026-12-08) |
 | Apply To (Fill, Stroke) | fill patterns' `fill` / `stroke` (`more::Targets`) | `cmd/hr_vector_fx_more.rs` | new 2026-12-08 |
