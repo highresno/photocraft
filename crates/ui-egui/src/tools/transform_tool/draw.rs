@@ -106,7 +106,7 @@ pub fn draw_content(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
     // Selection tint and lone mask/channel values are UI diagnostics, not document colors.
     let display = display.as_deref().filter(|_| !t.selection && t.target.is_none() && t.path.is_none());
     if let Some(w) = &t.warp {
-        draw_warp_content(painter, xf, t, w, pv, display);
+        draw_warp_content(app, painter, xf, t, w, pv, display);
         return;
     }
     let ctx = painter.ctx();
@@ -119,7 +119,7 @@ pub fn draw_content(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
         }
         mesh.add_triangle(0, 1, 2);
         mesh.add_triangle(0, 2, 3);
-        painter.add(clip_to_canvas(mesh, canvas_size(pv), |p| xf.to_screen(p.x, p.y)));
+        add_clipped(app, painter, xf, pv, mesh);
     } else if let Some(h) = Homography::rect_to_quad([0.0, 0.0, 1.0, 1.0], texture_quad(t, pv)) {
         // A 24×24 grid keeps perspective previews straight.
         let n = 24;
@@ -150,7 +150,7 @@ pub fn draw_content(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
                 }
             }
         }
-        painter.add(clip_to_canvas(mesh, canvas_size(pv), |p| xf.to_screen(p.x, p.y)));
+        add_clipped(app, painter, xf, pv, mesh);
     }
     if let Some(a) = &pv.above {
         a.draw(painter, xf, display);
@@ -417,12 +417,33 @@ fn canvas_size(pv: &TransformPreview) -> [f32; 2] {
     [pv.doc.size.width as f32, pv.doc.size.height as f32]
 }
 
-/// Clips `mesh` (positions in document pixels) to the canvas `[0, 0, size]` and maps it to the
+/// Paints the moving pixels clipped to the canvas. fork: in an artboard document the canvas is
+/// the active board, and the part outside it shows faintly in full while transforming, so it
+/// is not cut at the hidden canvas edge (UPSTREAM.md › The active artboard is the canvas).
+fn add_clipped(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform, pv: &TransformPreview, mesh: egui::Mesh) {
+    let to_screen = |p: Pos2| xf.to_screen(p.x, p.y);
+    if photocraft_engine::artboard_cmds::hr_model::enabled() && pv.doc.has_artboards() {
+        let r = crate::canvas::hr_canvas::rect(app, &pv.doc);
+        let mut faint = mesh.clone();
+        for v in &mut faint.vertices {
+            v.color = v.color.gamma_multiply(0.35);
+            v.pos = to_screen(v.pos);
+        }
+        painter.add(faint);
+        let board = [r.x0 as f32, r.y0 as f32, r.x1 as f32, r.y1 as f32];
+        painter.add(clip_to_rect(mesh, board, to_screen));
+        return;
+    }
+    let [w, h] = canvas_size(pv);
+    painter.add(clip_to_rect(mesh, [0.0, 0.0, w, h], to_screen));
+}
+
+/// Clips `mesh` (positions in document pixels) to the canvas rect `[x0, y0, x1, y1]` and maps it to the
 /// screen. Pixels past the canvas edge are never shown, also not while transforming (Photoshop;
 /// #2027): only the box and its handles reach over the pasteboard. Clipping in document space
 /// stays exact under a rotated or flipped view, where a screen clip rectangle would not.
-fn clip_to_canvas(mut mesh: egui::Mesh, size: [f32; 2], to_screen: impl Fn(Pos2) -> Pos2) -> egui::Mesh {
-    let inside = |p: Pos2| p.x >= 0.0 && p.y >= 0.0 && p.x <= size[0] && p.y <= size[1];
+fn clip_to_rect(mut mesh: egui::Mesh, r: [f32; 4], to_screen: impl Fn(Pos2) -> Pos2) -> egui::Mesh {
+    let inside = |p: Pos2| p.x >= r[0] && p.y >= r[1] && p.x <= r[2] && p.y <= r[3];
     if mesh.vertices.iter().all(|v| inside(v.pos)) {
         for v in &mut mesh.vertices {
             v.pos = to_screen(v.pos);
@@ -435,10 +456,10 @@ fn clip_to_canvas(mut mesh: egui::Mesh, size: [f32; 2], to_screen: impl Fn(Pos2)
         // Sutherland–Hodgman against the four canvas edges (`dist` >= 0 is the canvas side).
         for edge in 0..4 {
             let dist = |v: &egui::epaint::Vertex| match edge {
-                0 => v.pos.x,
-                1 => size[0] - v.pos.x,
-                2 => v.pos.y,
-                _ => size[1] - v.pos.y,
+                0 => v.pos.x - r[0],
+                1 => r[2] - v.pos.x,
+                2 => v.pos.y - r[1],
+                _ => r[3] - v.pos.y,
             };
             let mut next = Vec::with_capacity(poly.len() + 2);
             for (k, a) in poly.iter().enumerate() {
@@ -535,6 +556,7 @@ fn draw_warp_points(painter: &egui::Painter, m: &BezierMesh, scr: impl Fn([f64; 
 
 /// The warped pixels and the layers above them ([`draw_content`] for a warp).
 fn draw_warp_content(
+    app: &PhotocraftApp,
     painter: &egui::Painter,
     xf: &ViewXform,
     t: &TransformSession,
@@ -557,7 +579,7 @@ fn draw_warp_content(
     let pos: Vec<[f32; 2]> = mesh.vertices.iter().map(|v| [v.pos.x, v.pos.y]).collect();
     let rest: Vec<[f32; 2]> = vs.iter().flat_map(|v| us.iter().map(move |u| [(r[0] + u * (r[2] - r[0])) as f32, (r[1] + v * (r[3] - r[1])) as f32])).collect();
     mesh.indices = crate::warp_preview::triangle_order(&pos, &rest, us.len());
-    painter.add(clip_to_canvas(mesh, canvas_size(pv), |p| xf.to_screen(p.x, p.y)));
+    add_clipped(app, painter, xf, pv, mesh);
     if let Some(a) = &pv.above {
         a.draw(painter, xf, display);
     }
