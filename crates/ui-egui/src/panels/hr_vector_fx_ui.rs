@@ -5,7 +5,7 @@
 //! canvas a Symmetry axis has a centre handle (drag to move it; it snaps to the canvas middle) and
 //! a turn handle at the end of the axis (drag to turn it; ⇧ 15° steps, near 0° it snaps). The
 //! handles show while the Symmetry's settings are open, or with the Move, Direct Selection and
-//! Path Selection tools. [`vector_fx_menu`] is the Layers footer button's menu of vector effects.
+//! Path Selection tools. The Effects menu's Vector Effects tab adds them (`menus/hr_effects_tabs.rs`).
 
 use std::sync::{Mutex, PoisonError};
 
@@ -69,32 +69,6 @@ pub(crate) fn applies(app: &PhotocraftApp, layer: Option<LayerId>) -> bool {
     let Some(id) = layer.or(st.active_layer) else { return false };
     let id = photocraft_engine::cmd::hr_vector_fx::source_of(&st.doc, id).unwrap_or(id);
     photocraft_engine::hr_vector_layer::owner(&st.doc, id).is_some()
-}
-
-/// The vector effects as menu items (the fx menu's Vector section and the Layers footer button).
-pub(crate) fn menu_items(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<LayerId>) {
-    let on = applies(app, layer);
-    // fork: the more vector effects after a line (UPSTREAM.md › More live vector effects).
-    let more = crate::panels::hr_vector_fx_more_ui::EFFECTS;
-    for (k, &(command, label, _)) in VECTOR_EFFECTS.iter().chain(more).enumerate() {
-        if k == VECTOR_EFFECTS.len() || k == VECTOR_EFFECTS.len() + 1 || k == VECTOR_EFFECTS.len() + 9 {
-            ui.separator();
-        }
-        let picked = ui.add_enabled_ui(on, |ui| menu.item(ui, tl!(label))).inner;
-        if picked && on {
-            let ctx = ui.ctx().clone();
-            add(app, &ctx, layer, command);
-        }
-    }
-    if !on {
-        ui.label(RichText::new(tl!("Vector effects work on Vector layers")).color(Tokens::get(ui.ctx()).text_dim).size(11.5));
-    }
-}
-
-/// The Layers footer button's menu: only the vector effects.
-pub(crate) fn vector_fx_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu) {
-    ui.set_min_width(170.0);
-    menu_items(app, ui, menu, None);
 }
 
 /// Edit-step bookkeeping for [`stage_page`]: a change after the pointer was released starts a

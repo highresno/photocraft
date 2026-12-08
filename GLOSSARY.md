@@ -51,7 +51,8 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 |---|---|---|---|
 | Effects (on a layer) | layer style, `lfx`, `layer.layerStyle.*`, `layer.liveEffects.*` | `dialogs/layer_style.rs`, `panels/hr_fx_props.rs` | Layer Style, Smart Filters (upstream) |
 | Effects menu | menu path `"Filter"` | `hr_labels::top_menu` | Filter |
-| Vector Effects / Pixel Effects | `hr_vector_fx*`, pixel = filters + styles | `panels/hr_vector_fx_ui.rs`, `dialogs/layer_style.rs` | |
+| Vector Effects / Pixel Effects | the Effects menu's two tabs: `hr_vector_fx*` / the `"Filter"` catalogue | `menus/hr_effects_tabs.rs` | Add Effect submenus (until 2026-12-08) |
+| Add Effect menu | layer styles only (Drop Shadow to Pattern Overlay) | `dialogs/layer_style.rs` `add_effect_menu` | |
 | Apply All Effects | `cmd::hr_apply_effects` | engine | Rasterize Layer Style |
 | Layer mask | `Layer::mask`, `MaskRef::Layer`, mask kind `"layer"` | `crates/doc`, `panels/hr_mask_kit.rs` | |
 | Vector mask | `Layer::vector_mask`, `MaskRef::Vector`, mask kind `"vector"` | `crates/doc`, `panels/hr_mask_kit.rs` | |

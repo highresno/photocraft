@@ -715,34 +715,21 @@ pub fn open_single(app: &mut PhotocraftApp, layer: Option<photocraft_doc::LayerI
     Some(app.ui.open_dialog(crate::state::DialogKind::LayerStyle, f))
 }
 
-/// fork: the Add Effect menu (Layers footer fx button, the "Effects" row's plus): every effect,
-/// each item adding a new one to `layer` (the active layer when `None`) and opening only its
-/// settings; Blending Options… last (UPSTREAM.md › Live Effects).
+/// fork: the Add Effect menu (Layers footer fx button, the "Effects" row's plus): the layer
+/// styles, Drop Shadow to Pattern Overlay, each item adding a new one to `layer` (the active layer
+/// when `None`) and opening only its settings; Blending Options… last (UPSTREAM.md › Live Effects).
+/// Effect layers (pixel and vector effects) are added from the Effects menu's tabs instead
+/// (UPSTREAM.md › Effects menu tabs).
 pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<photocraft_doc::LayerId>) {
     ui.set_min_width(180.0);
-    // fork: two kinds of effects (UPSTREAM.md › More live vector effects): on a Vector layer the
-    // menu has a Vector Effects and a Pixel Effects submenu; elsewhere only pixel effects apply,
-    // so they are listed directly.
-    if crate::panels::hr_vector_fx_ui::applies(app, layer) {
-        ui.menu_button(tl!("Vector Effects"), |ui| {
-            ui.set_min_width(170.0);
-            crate::panels::hr_vector_fx_ui::menu_items(app, ui, menu, layer);
-            // Stroke and Color Overlay are drawn as vectors on a Vector layer (UPSTREAM.md ›
-            // Vector-native effects).
-            ui.separator();
-            for &(kind, label) in ADD_ORDER.iter().filter(|(k, _)| VECTOR_NATIVE_KINDS.contains(k)) {
-                if menu.item(ui, tl!(label)) {
-                    let ctx = ui.ctx().clone();
-                    if let Err(e) = add_effect(app, &ctx, layer, kind) {
-                        app.ui.status = e;
-                        app.ui.status_error = true;
-                    }
-                }
+    for &(kind, label) in ADD_ORDER {
+        if menu.item(ui, tl!(label)) {
+            let ctx = ui.ctx().clone();
+            if let Err(e) = add_effect(app, &ctx, layer, kind) {
+                app.ui.status = e;
+                app.ui.status_error = true;
             }
-        });
-        ui.menu_button(tl!("Pixel Effects"), |ui| pixel_effect_items(app, ui, menu, layer, true));
-    } else {
-        pixel_effect_items(app, ui, menu, layer, false);
+        }
     }
     ui.separator();
     if menu.item(ui, tl!("Blending Options…")) {
@@ -755,118 +742,7 @@ pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate:
     }
 }
 
-/// fork: an effect's name without the trailing "…" a menu command has (Magnus: an effect is
-/// not a dialog; UPSTREAM.md › More live vector effects).
-fn effect_name(label: &str) -> String {
-    label.trim_end().trim_end_matches('…').trim_end_matches("...").trim_end().to_string()
-}
-
-/// fork: the pixel effects of the Add Effect menu: effects, live filters and All Effects.
-/// `vector`: on a Vector layer, where Stroke and Color Overlay are vector effects instead.
-fn pixel_effect_items(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<photocraft_doc::LayerId>, vector: bool) {
-    ui.set_min_width(180.0);
-    for &(kind, label) in ADD_ORDER.iter().filter(|(k, _)| !vector || !VECTOR_NATIVE_KINDS.contains(k)) {
-        if menu.item(ui, tl!(label)) {
-            let ctx = ui.ctx().clone();
-            if let Err(e) = add_effect(app, &ctx, layer, kind) {
-                app.ui.status = e;
-                app.ui.status_error = true;
-            }
-        }
-    }
-    // Live filters: the filter's own dialog, then a live filter on the layer.
-    ui.separator();
-    for &(id, label) in LIVE_FILTERS {
-        if menu.item(ui, effect_name(tl!(label))) {
-            if let Some(l) = layer {
-                let _ = app.run("layer.select", json!({"layer": l.0}));
-            }
-            let ctx = ui.ctx().clone();
-            if let Err(e) = crate::menus::invoke(app, &ctx, id, Value::Null) {
-                app.ui.status = e;
-                app.ui.status_error = true;
-            }
-        }
-    }
-    all_effects_menu(app, ui, menu, layer);
-}
-
-/// fork: every command of the Effects (Filter) menu, in its submenus, so any filter can be added as
-/// an Effect from here (UPSTREAM.md › Effects menu).
-fn all_effects_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<photocraft_doc::LayerId>) {
-    const SKIP: &[&str] = &["filter.lastFilter", "filter.convertForSmartFilters"];
-    let items: Vec<crate::menus::MenuItem> = crate::menus::menu_items(app)
-        .into_iter()
-        .filter(|i| i.path.first().map(String::as_str) == Some("Filter") && i.label != "---" && !SKIP.contains(&i.id.as_str()) && crate::menus::is_live(&i.id))
-        .collect();
-    let mut groups: Vec<String> = Vec::new();
-    for i in &items {
-        let g = i.path.get(1).cloned().unwrap_or_default();
-        if !groups.contains(&g) {
-            groups.push(g);
-        }
-    }
-    let mut chosen: Option<String> = None;
-    ui.menu_button(tl!("All Effects"), |ui| {
-        for g in &groups {
-            let rows = items.iter().filter(|i| i.path.get(1).cloned().unwrap_or_default() == *g);
-            if g.is_empty() {
-                for i in rows {
-                    if menu.item(ui, effect_name(tl!(i.label.as_str()))) {
-                        chosen = Some(i.id.clone());
-                    }
-                }
-                continue;
-            }
-            ui.menu_button(tl!(g.as_str()), |ui| {
-                for i in rows {
-                    if menu.item(ui, effect_name(tl!(i.label.as_str()))) {
-                        chosen = Some(i.id.clone());
-                    }
-                }
-            });
-        }
-    });
-    if let Some(id) = chosen {
-        if let Some(l) = layer {
-            let _ = app.run("layer.select", json!({"layer": l.0}));
-        }
-        let ctx = ui.ctx().clone();
-        if let Err(e) = crate::menus::invoke(app, &ctx, &id, Value::Null) {
-            app.ui.status = e;
-            app.ui.status_error = true;
-        }
-    }
-}
-
-/// fork: filters offered in the Add Effect menu, added as live filters (UPSTREAM.md › Live
-/// Effects). The Filter menu adds every other filter the same way.
-const LIVE_FILTERS: &[(&str, &str)] = &[
-    ("filter.blur.gaussianBlur", "Gaussian Blur…"),
-    ("filter.blur.motionBlur", "Motion Blur…"),
-    ("filter.blur.surfaceBlur", "Surface Blur…"),
-    ("filter.noise.addNoise", "Add Noise…"),
-    ("filter.noise.median", "Median…"),
-    ("filter.sharpen.unsharpMask", "Unsharp Mask…"),
-    ("filter.other.highPass", "High Pass…"),
-    ("filter.pixelate.mosaic", "Mosaic…"),
-    ("filter.distort.ripple", "Ripple…"),
-    ("filter.distort.twirl", "Twirl…"),
-    ("filter.stylize.emboss", "Emboss…"),
-    ("filter.render.hrLensFlare", "Lens Flare…"), // fork: UPSTREAM.md › Lens Flare
-    // fork: UPSTREAM.md › Light and retro effects
-    ("filter.render.hrVolumetricLight", "Volumetric Light…"),
-    ("filter.render.hrRimLight", "Rim Light…"),
-    ("filter.blur.hrProgressiveBlur", "Progressive Blur…"),
-    ("filter.sharpen.hrTonalContrast", "Tonal Contrast…"),
-    ("filter.retro.hrDither", "Dither…"),
-    ("filter.retro.hrScanlines", "Scanlines…"),
-];
-
 /// fork: the Add Effect menu's order: the effects people add most first.
-/// fork: the effects drawn as vectors on a Vector layer (engine `hr_vector_native`).
-const VECTOR_NATIVE_KINDS: &[&str] = &["stroke", "colorOverlay"];
-
 const ADD_ORDER: &[(&str, &str)] = &[
     ("dropShadow", "Drop Shadow"),
     ("stroke", "Stroke"),

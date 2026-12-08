@@ -63,6 +63,26 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Effects menu tabs (since 2026-12-08)
+- What: the Effects (Filter) menu opens with two tabs at the top, **Pixel Effects** (the whole
+  filter catalogue, as before) and **Vector Effects** (Symmetry, Offset Path and every other live
+  vector effect, greyed with a hint unless the active layer is a Vector layer). The tab picked
+  last is kept while the app runs; a click on a tab keeps the menu open. Every effect layer kind
+  is added from one of the two tabs. The Layers panel's Add Effect menu (fx button, the Effects
+  row's +) now lists only the layer styles, Drop Shadow to Pattern Overlay, plus Blending
+  Options; its Vector Effects / Pixel Effects submenus, the live-filter list and All Effects are
+  gone, and so is the separate vector-effect button in the Layers footer. Stroke and Color Overlay
+  still draw as vectors on a Vector layer (decided by the layer, not the menu).
+- Why: Magnus wants effect layers in one place (the Effects menu, split in two) and the Layers
+  panel's effects to be only the standard layer styles.
+- Files: `crates/ui-egui/src/menus/hr_effects_tabs.rs` (new: tabs, vector rows, click), `menus.rs`
+  (mod line), `menus/bar.rs` (fork lines: Filter closes on outside clicks, tabs, vector click),
+  `dialogs/layer_style.rs` (`add_effect_menu` cut down; `pixel_effect_items`, `all_effects_menu`,
+  `LIVE_FILTERS`, `VECTOR_NATIVE_KINDS` removed), `panels/layers.rs` (footer vector button
+  removed), `panels/hr_vector_fx_ui.rs` (`menu_items`, `vector_fx_menu` removed).
+- On sync: if upstream rewrites `menus/bar.rs`'s popup, put the Filter branch back. The macOS
+  native menu has no tabs and still lists the filter catalogue only.
+
 ### Prompts as menu cards (since 2026-12-07)
 - What: the small yes/no questions look like the save prompt: a card in the middle of the window
   with an icon, title and the question, then the answers as menu rows with their key (Enter for
@@ -3224,8 +3244,8 @@ the same commit. Format:
 ### Effects menu (since 2026-12-07)
 - What: the Filter menu is called **Effects** in the menu bar, the macOS menu and Search (every
   filter in it adds a live Effect). Internally the menu path stays "Filter", so catalogue rows,
-  plug-ins and shortcuts are untouched. The Add Effect menu (fx button, Effects row's +) gets
-  "All Effects", the whole Effects menu by submenu, so any filter can be added from there.
+  plug-ins and shortcuts are untouched. (The Add Effect menu's "All Effects" was removed on
+  2026-12-08; see Effects menu tabs.)
 - Why: Magnus asked to rename Filters once every filter works as an effect.
 - Files: `menus.rs` (`top_title`), `menus/bar.rs`, `menus/native_menu.rs`, `dialogs/palette.rs`,
   `dialogs/hr_palette.rs`, `dialogs/layer_style.rs` (`all_effects_menu`); UI tests that click the

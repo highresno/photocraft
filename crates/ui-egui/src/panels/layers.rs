@@ -534,9 +534,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 None => actions.push((cmd.into(), json!({}))),
             }
         }
-        // fork: vector effects only, for quick access (UPSTREAM.md › Live Symmetry and Offset Path).
-        let vfx = footer_menu_button(ui, "vector-shape", bs, tl!("Add a vector effect"));
-        crate::press_menu::show(&vfx, |ui, menu| crate::panels::hr_vector_fx_ui::vector_fx_menu(app, ui, menu));
+        // fork: vector effects are added from the Effects menu's Vector Effects tab (UPSTREAM.md › Effects menu tabs).
         let fx = fx_button(ui, bs, tl!("Add an effect"));
         // fork: each item adds a new effect and opens only its settings (UPSTREAM.md › Live Effects).
         crate::press_menu::show(&fx, |ui, menu| crate::layer_style::add_effect_menu(app, ui, menu, None));
