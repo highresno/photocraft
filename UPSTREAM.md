@@ -3360,6 +3360,9 @@ the same commit. Format:
   arm of `hr_vector_fx::geometry`). Patterns no longer get the source's stroke drawn round every
   dot. With the Even ramp one slider sets both ends (Halftone "Size", Line Fill "Width"; `Kind::Both`),
   and Even ignores Invert (`more::tone`). Min/Max labels: Min Size/Max Size, Min Width/Max Width.
+- Twist has a Smoothness setting (`resolution`, pieces per radius, 2–200, default 24; was a
+  fixed 8), so its curves no longer look under-divided. It still turns each shape about its own
+  middle.
 - On sync: nothing upstream knows about it.
 
 Newest first.

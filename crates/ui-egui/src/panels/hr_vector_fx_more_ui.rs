@@ -93,7 +93,7 @@ const WAVE: &[Field] = &[
 ];
 const ROUND: &[Field] = &[f("radius", "Radius", Kind::Num(0.0, 500.0, "px", false))];
 const PUCKER: &[Field] = &[f("amount", "Pucker / Bloat", Kind::Num(-200.0, 200.0, "%", false))];
-const TWIST: &[Field] = &[f("angle", "Angle", Kind::Num(-720.0, 720.0, "°", false))];
+const TWIST: &[Field] = &[f("angle", "Angle", Kind::Num(-720.0, 720.0, "°", false)), f("resolution", "Smoothness", Kind::Num(2.0, 200.0, "", true))];
 const REPEAT: &[Field] = &[
     f("mode", "Type", Kind::Pick(&[("radial", "Radial"), ("grid", "Grid"), ("path", "Along a Path")])),
     w("count", "Copies", Kind::Num(1.0, 64.0, "", true), ("mode", "radial")),

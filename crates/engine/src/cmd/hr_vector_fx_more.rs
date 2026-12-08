@@ -125,11 +125,14 @@ impl Default for Pucker {
 pub struct Twist {
     /// Turn at the middle, degrees (none at the outside).
     pub angle: f64,
+    /// fork: pieces per radius the outline is cut into before it turns: more is smoother
+    /// (UPSTREAM.md › Vector Effects test notes).
+    pub resolution: f64,
 }
 
 impl Default for Twist {
     fn default() -> Self {
-        Twist { angle: 90.0 }
+        Twist { angle: 90.0, resolution: 24.0 }
     }
 }
 
@@ -368,6 +371,7 @@ pub fn parse(command: &str, params: &Value) -> Option<Fx> {
         TWIST => {
             let mut t: Twist = read(params);
             t.angle = fin(t.angle, -3600.0, 3600.0, 0.0);
+            t.resolution = fin(t.resolution, 2.0, 200.0, 24.0);
             Fx::Twist(t)
         }
         REPEAT => {
@@ -920,7 +924,7 @@ fn twist(g: &PathData, t: &Twist) -> PathData {
         let (s, co) = th.sin_cos();
         c + kurbo::Vec2::new(d.x * co - d.y * s, d.x * s + d.y * co)
     };
-    let subs = g.subpaths.iter().map(|sp| from_cubics(&densified(sp, r / 8.0).iter().map(|k| map_cubic(k, &f)).collect::<Vec<_>>(), sp.closed)).collect();
+    let subs = g.subpaths.iter().map(|sp| from_cubics(&densified(sp, r / t.resolution.clamp(2.0, 200.0)).iter().map(|k| map_cubic(k, &f)).collect::<Vec<_>>(), sp.closed)).collect();
     PathData::new(subs)
 }
 
