@@ -4,6 +4,8 @@
 //! vector effects (Symmetry, Offset Path and the rest). The Layers panel's Add Effect menu keeps only
 //! the layer styles (Drop Shadow to Pattern Overlay).
 
+use photocraft_engine::cmd::hr_vector_fx::more as more_ids;
+
 use super::items::MenuItem;
 use crate::PhotocraftApp;
 use crate::theme::Tokens;
@@ -44,22 +46,29 @@ pub(super) fn vector_items(app: &PhotocraftApp) -> Vec<MenuItem> {
     let on = crate::panels::hr_vector_fx_ui::applies(app, None);
     let first = crate::panels::hr_vector_fx_ui::VECTOR_EFFECTS;
     let more = crate::panels::hr_vector_fx_more_ui::EFFECTS;
-    let mut items = Vec::new();
-    for (k, &(command, label, _)) in first.iter().chain(more).enumerate() {
-        // Groups: path effects, shape effects, fills.
-        if k == first.len() || k == first.len() + 1 || k == first.len() + 9 {
-            items.push(MenuItem {
-                id: "---".into(),
-                label: "---".into(),
-                path: vec!["Filter".into()],
-                shortcut: None,
-                enabled: true,
-                checked: None,
-                color: None,
-            });
-        }
-        items.push(MenuItem { id: command.into(), label: label.into(), path: vec!["Filter".into()], shortcut: None, enabled: on, checked: None, color: None });
-    }
+    // Groups: Symmetry and Offset Path, Lattice Warp, the shape effects, then the fills (by id, so a new effect
+    // joins the shape effects wherever it is listed).
+    let fills = [more_ids::HALFTONE, more_ids::LINES, more_ids::SCRIBBLE];
+    let warp: Vec<_> = more.iter().filter(|(c, _, _)| *c == more_ids::LATTICE).collect();
+    let shape: Vec<_> = more.iter().filter(|(c, _, _)| !fills.contains(c) && *c != more_ids::LATTICE).collect();
+    let fill: Vec<_> = more.iter().filter(|(c, _, _)| fills.contains(c)).collect();
+    let sep = || MenuItem { id: "---".into(), label: "---".into(), path: vec!["Filter".into()], shortcut: None, enabled: true, checked: None, color: None };
+    let row = |&(command, label, _): &(&str, &str, &str)| MenuItem {
+        id: command.into(),
+        label: label.into(),
+        path: vec!["Filter".into()],
+        shortcut: None,
+        enabled: on,
+        checked: None,
+        color: None,
+    };
+    let mut items: Vec<MenuItem> = first.iter().map(row).collect();
+    items.push(sep());
+    items.extend(warp.into_iter().map(row));
+    items.push(sep());
+    items.extend(shape.into_iter().map(row));
+    items.push(sep());
+    items.extend(fill.into_iter().map(row));
     items
 }
 
