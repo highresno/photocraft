@@ -1644,6 +1644,10 @@ the same commit. Format:
   launcher puts `previous` or `failed` back when `app/current` is missing. Two helpers once ran
   at once (the app staged a newer build while the first waited), moved both builds away and
   left Magnus with no app and a blank Start menu icon.
+  Since 2026-12-08 "Update and restart" with unsaved documents asks Save / Don't Save first and
+  shows the "Restarting" overlay only once every document is answered (`close_wait`,
+  `follow_close_wait` in `hr_update/mod.rs`, fed `app.discard.is_some()`); Cancel keeps the app
+  and the change installs at the next exit. Before, the overlay covered the save prompt.
 - Why: Magnus iterates fast with AI and wants to see changes within seconds, never wait for
   GitHub builds, and never be "updated" back to the original. **Upstream's own updater must stay
   switched off**: it would offer storytold's releases and replace his version.

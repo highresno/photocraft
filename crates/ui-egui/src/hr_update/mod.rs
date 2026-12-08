@@ -100,6 +100,9 @@ struct Hr {
     overlay: Option<Overlay>,
     countdown: Option<Instant>,
     close_at: Option<Instant>,
+    /// fork: a restart waiting on the save prompt (commit, whether the prompt has shown). The
+    /// overlay waits until every document is answered, so it never covers the prompt.
+    close_wait: Option<(String, bool, Instant)>,
     /// Heads a toast was already shown for.
     announced: Vec<String>,
     history_open: bool,
@@ -164,6 +167,7 @@ impl Hr {
             overlay: None,
             countdown: None,
             close_at: None,
+            close_wait: None,
             announced: Vec::new(),
             history_open: false,
             event_poll: now,
@@ -362,7 +366,7 @@ impl Hr {
         });
     }
 
-    fn poll_job(&mut self, ctx: &egui::Context) {
+    fn poll_job(&mut self, ctx: &egui::Context, unsaved: bool) {
         loop {
             let Some(job) = &mut self.job else { return };
             let msg = match job.rx.try_recv() {
@@ -376,7 +380,7 @@ impl Hr {
                     job.target = commit.clone();
                     job.message = message;
                     job.progress = Progress { step: engine::RESTART, index: engine::STEPS, of: engine::STEPS, percent: 100.0, detail: String::new() };
-                    self.restart(&commit, ctx);
+                    self.restart(&commit, ctx, unsaved);
                     return;
                 }
                 JobMsg::Cancelled => {
@@ -433,7 +437,7 @@ impl Hr {
     }
 
     /// Hands over to the swap helper and closes the app (through its usual unsaved-work prompt).
-    fn restart(&mut self, commit: &str, ctx: &egui::Context) {
+    fn restart(&mut self, commit: &str, ctx: &egui::Context, unsaved: bool) {
         let mut c = std::process::Command::new(engine::helper(&self.home));
         c.arg("--swap").stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
         engine::hide_window(&mut c);
@@ -449,17 +453,55 @@ impl Hr {
             return;
         }
         self.open = false;
+        if unsaved {
+            // Ask about unsaved documents first; the overlay comes once they are all answered.
+            self.close_wait = Some((commit.to_string(), false, Instant::now()));
+            self.close_at = Some(Instant::now());
+            ctx.request_repaint();
+            return;
+        }
+        self.show_restarting(commit);
+        self.close_at = Some(Instant::now() + Duration::from_millis(400));
+        ctx.request_repaint_after(Duration::from_millis(400));
+    }
+
+    fn show_restarting(&mut self, commit: &str) {
         self.overlay = Some(Overlay {
             title: "Restarting".into(),
             detail: format!("Opening {}", short(commit)),
             bad: false,
             until: Instant::now() + Duration::from_secs(20),
         });
-        self.close_at = Some(Instant::now() + Duration::from_millis(400));
-        ctx.request_repaint_after(Duration::from_millis(400));
     }
 
-    fn tick(&mut self, ctx: &egui::Context, unsaved: bool) {
+    /// fork: follows the save prompt a restart opened. All answered: show the overlay while the
+    /// app closes. Cancelled: keep the app, and the helper installs at the next exit.
+    fn follow_close_wait(&mut self, unsaved: bool, asking: bool) {
+        let Some((commit, seen, since)) = self.close_wait.as_mut() else { return };
+        if self.close_at.is_some() {
+            return;
+        }
+        if !unsaved {
+            let commit = commit.clone();
+            self.close_wait = None;
+            self.show_restarting(&commit);
+            return;
+        }
+        if asking {
+            *seen = true;
+            return;
+        }
+        // The prompt went away with work still unsaved (Cancel), or never came up.
+        if *seen || since.elapsed() > Duration::from_secs(3) {
+            self.close_wait = None;
+            if self.job.as_ref().is_some_and(|j| j.progress.step == engine::RESTART) {
+                self.job = None;
+            }
+            self.toast(ToastKind::Info, "A change is waiting", "It installs when the app closes.");
+        }
+    }
+
+    fn tick(&mut self, ctx: &egui::Context, unsaved: bool, asking: bool) {
         let now = Instant::now();
         if !self.health_written && now.duration_since(self.started) >= HEALTH_AFTER {
             self.health_written = true;
@@ -479,7 +521,7 @@ impl Hr {
             }
         }
         self.poll_check(unsaved);
-        self.poll_job(ctx);
+        self.poll_job(ctx, unsaved);
         if self.job.is_none() && self.close_at.is_none() {
             for c in [self.installed_channel(), self.state.selected] {
                 if now >= self.next_check[idx(c)] {
@@ -504,6 +546,7 @@ impl Hr {
             self.close_at = None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
+        self.follow_close_wait(unsaved, asking);
         if self.overlay.as_ref().is_some_and(|o| now >= o.until) {
             self.overlay = None;
             // A close the user cancelled keeps the app; the helper still waits and installs at exit.
@@ -566,8 +609,9 @@ pub(crate) fn open_and_check(app: &mut PhotocraftApp, ctx: &egui::Context) -> bo
 /// Once per frame.
 pub(crate) fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let unsaved = app.has_unsaved_work();
+    let asking = app.discard.is_some(); // fork: the save prompt is up
     if let Some(h) = hr(app) {
-        h.tick(ctx, unsaved);
+        h.tick(ctx, unsaved, asking);
     }
 }
 
