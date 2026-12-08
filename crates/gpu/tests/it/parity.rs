@@ -1644,6 +1644,7 @@ fn bevel(style: BevelStyle, up: bool, size: f32, soften: f32) -> Bevel {
         shadow_color: Color::rgb(0.1, 0.0, 0.2),
         contour: None,
         texture: None,
+        ignore_canvas_edges: false,
     }
 }
 

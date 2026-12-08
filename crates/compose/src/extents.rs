@@ -116,6 +116,15 @@ pub fn effect_outline(layer: &Layer) -> Option<&photocraft_doc::vector::Path> {
 /// fill is opaque (it can differ from ours by a fraction of a pixel: psd-tools shape-fx2), the
 /// path where the fill fades out (psd-tools stroke-effects).
 pub(crate) fn effect_shape(layer: &Layer, rect: Rect, cx: &Ctx) -> Vec<f32> {
+    // fork: Ignore Artboard Edges: the shape carries on past the canvas (UPSTREAM.md › Effects
+    // ignore artboard edges).
+    if crate::hr_canvas_edges::ignores_canvas_edges(layer) {
+        return crate::hr_canvas_edges::extend_past(rect, cx.canvas, |r| effect_shape_on_canvas(layer, r, cx));
+    }
+    effect_shape_on_canvas(layer, rect, cx)
+}
+
+fn effect_shape_on_canvas(layer: &Layer, rect: Rect, cx: &Ctx) -> Vec<f32> {
     let n = rect.width() as usize * rect.height() as usize;
     // Transparency Shapes Layer off: the effects take the whole layer as their shape (its masks
     // still apply).

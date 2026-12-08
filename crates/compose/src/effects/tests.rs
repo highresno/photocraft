@@ -175,6 +175,7 @@ fn bevel_of(style: BevelStyle, technique: BevelTechnique) -> Bevel {
         shadow_color: photocraft_color::Color::BLACK,
         contour: None,
         texture: None,
+        ignore_canvas_edges: false,
     }
 }
 

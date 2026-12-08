@@ -59,6 +59,7 @@ fn bevel(size: f32) -> Effect {
         shadow_color: Color::BLACK,
         contour: None,
         texture: None,
+        ignore_canvas_edges: true,
     })
 }
 

@@ -108,6 +108,7 @@ fn sample_effects() -> Vec<Effect> {
             shadow_color: Color::BLACK,
             contour: Some(BevelContour { contour: Contour::Linear, range: 0.7, anti_alias: true }),
             texture: Some(BevelTexture { name: "Bubbles".into(), id: "abc".into(), scale: 0.5, depth: -2.0, invert: true, link: false, phase: (3.0, 1.0) }),
+            ignore_canvas_edges: false,
         }),
     ]
 }

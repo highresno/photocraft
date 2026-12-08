@@ -2005,6 +2005,7 @@ fn satin_and_bevel_stay_inside_shape() {
             shadow_color: Color::BLACK,
             contour: None,
             texture: None,
+            ignore_canvas_edges: false,
         }),
     ]);
     for (x, y) in [(5, 5), (35, 20), (20, 35)] {
@@ -2052,6 +2053,7 @@ fn a_gloss_contour_leaves_the_flat_face_of_a_bevel_unlit() {
             shadow_color: Color::BLACK,
             contour: None,
             texture: None,
+            ignore_canvas_edges: false,
         })];
         d.layers.push(l);
         d
@@ -2247,6 +2249,7 @@ fn bevel_fx(style: photocraft_doc::BevelStyle, soften: f32) -> Effect {
         shadow_color: Color::BLACK,
         contour: None,
         texture: None,
+        ignore_canvas_edges: false,
     })
 }
 
@@ -2623,6 +2626,7 @@ fn emboss_shades_the_composited_layer() {
         shadow_color: Color::BLACK,
         contour: None,
         texture: None,
+        ignore_canvas_edges: false,
     });
     let make = |text: bool, fx: bool| {
         let mut d = doc_white(40, 40);
@@ -3786,6 +3790,7 @@ fn nested_parallel_fx_doc() -> Document {
         shadow_color: Color::BLACK,
         contour: None,
         texture: None,
+        ignore_canvas_edges: false,
     })];
     // Unaffected layers whose rows also render in parallel keep both workers stealing.
     let base = Layer::new("base", LayerContent::Fill(g(30.0)));

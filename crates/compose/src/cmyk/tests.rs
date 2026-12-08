@@ -1501,6 +1501,7 @@ fn make_effect(f: &FxSpec) -> Effect {
             shadow_color: ink_color(*shadow),
             contour: None,
             texture: None,
+            ignore_canvas_edges: false,
         }),
     }
 }

@@ -211,6 +211,8 @@ fn spec(kind: &str) -> &'static [(&'static str, &'static str, P)] {
             ("contour", "Contour", P::Check),
             ("contourName", "", P::Contour(Some("contourAntiAlias"))),
             ("contourRange", "Range", P::Slider(1.0, 100.0, "%")),
+            // fork: UPSTREAM.md › Effects ignore artboard edges.
+            ("ignoreCanvasEdges", "Ignore Artboard Edges", P::Check),
         ],
         "satin" => &[
             ("blend", "Blend Mode", P::Blend),
@@ -392,6 +394,7 @@ fn values_of(e: &Effect, light: f32) -> Value {
             set(&mut v, "direction", json!(if b.up { "up" } else { "down" }));
             set(&mut v, "glossContour", photocraft_engine::layer_style::contour_param(&b.gloss_contour));
             set(&mut v, "glossAntiAlias", json!(b.gloss_anti_alias));
+            set(&mut v, "ignoreCanvasEdges", json!(b.ignore_canvas_edges));
             set(&mut v, "highlightBlend", json!(b.highlight.blend.label()));
             set(&mut v, "highlightColor", json!(hex(&b.highlight_color)));
             set(&mut v, "highlightOpacity", json!((b.highlight.opacity * 100.0).round()));

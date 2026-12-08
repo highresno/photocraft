@@ -63,6 +63,33 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Effects ignore artboard edges (since 2026-12-08)
+- What: Bevel & Emboss has a checkbox "Ignore Artboard Edges" (on by default, also for existing
+  and opened bevels). Where a layer is cut off by the canvas (the artboard), that edge is no
+  longer bevelled: the effect's shape carries on past the canvas (each pixel outside takes the
+  nearest canvas pixel), so only edges that show on the artboard get a bevel. Off = upstream's
+  behaviour. Param `ignoreCanvasEdges` on `bevelEmboss` (Properties, effect window, automation).
+- Why: Magnus (2026-12-08): a vector shape running past the artboard got an emboss along the
+  artboard's edges; "the canvas should not define an end, only what actually shows".
+- How: doc field `Bevel::ignore_canvas_edges` (`serde(default = "yes")`) and
+  `Effect::ignores_canvas_edges` (the one place to add the setting to another effect: Inner
+  Shadow, Inner Glow, Stroke and Satin read the same shape). compose `effect_shape` wraps the
+  shape in `hr_canvas_edges::extend_past`, which every path goes through: CPU compositor, the
+  live Effects stack (`style_stage_in`, one effect per render) and the GPU (`layer_shape`). GPU:
+  the flag is in `fx::shape_key`/`group_key`, and shape damage on the canvas edge is grown past
+  it (`hr_canvas_edges::grow_damage` in `fx_passes.rs`). On the legacy fixed-order list, a bevel
+  with the setting extends the shape for the layer's other effects too.
+- Files: `crates/compose/src/hr_canvas_edges.rs` (new, with tests), `// fork:` lines in
+  `crates/doc/src/effects.rs`, `crates/compose/src/extents.rs` (`effect_shape`), `lib.rs`,
+  `crates/gpu/src/fx.rs`, `crates/gpu/src/fx_passes.rs`, `crates/engine/src/layer_style.rs`
+  (default, params doc, `overlay_bevel`), `crates/ui-egui/src/dialogs/layer_style.rs` (spec row,
+  `values_of`); `ignore_canvas_edges` in every `Bevel { .. }` literal (`true` in the app and PSD
+  import `io/effects_map.rs`, `false` in upstream's tests so their oracles are unchanged).
+- On sync: a new `Bevel { .. }` literal from upstream needs the field. If upstream changes
+  `effect_shape` or the GPU shape damage, keep the wrapper and the damage growth. The free
+  Transform preview (`tools/transform_fx.rs`) builds its own shape and still shows the edge while
+  dragging.
+
 ### Artboards work like canvases (since 2026-12-08)
 - What: an artboard is a Photoshop canvas, and you can have many. Nothing lives outside an
   artboard: a layer that ends up on the top level (Layers panel, an older file, a command) joins

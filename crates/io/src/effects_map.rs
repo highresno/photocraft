@@ -291,6 +291,7 @@ fn parse_bevel(d: &Descriptor) -> Bevel {
             let (_, link, phase) = pattern_placement(d);
             BevelTexture { name, id, scale: pct(d, "Scl ", 1.0), depth: pct(d, "textureDepth", 1.0), invert: bool_of(d, "InvT"), link, phase }
         }),
+        ignore_canvas_edges: true,
     }
 }
 

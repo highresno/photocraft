@@ -67,6 +67,7 @@ fn effects() -> Vec<Effect> {
             shadow_color: Color::BLACK,
             contour: None,
             texture: None,
+            ignore_canvas_edges: true,
         }),
     ]
 }

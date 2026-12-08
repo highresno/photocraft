@@ -243,6 +243,10 @@ pub struct Bevel {
     /// Bevel & Emboss › Texture: a pattern's luminance added to the height. `None` = off.
     #[serde(default)]
     pub texture: Option<BevelTexture>,
+    /// fork: "Ignore Artboard Edges" (UPSTREAM.md › Effects ignore artboard edges): the canvas
+    /// edge is not a shape edge; where the layer is cut off by it, the shape carries on past it.
+    #[serde(default = "yes")]
+    pub ignore_canvas_edges: bool,
 }
 
 /// The Contour element of Bevel & Emboss.
@@ -315,6 +319,12 @@ pub enum Effect {
 }
 
 impl Effect {
+    /// fork: whether this effect treats the canvas edge as no edge of the layer's shape
+    /// (UPSTREAM.md › Effects ignore artboard edges). Bevel & Emboss has the setting.
+    pub fn ignores_canvas_edges(&self) -> bool {
+        matches!(self, Effect::BevelEmboss(b) if b.ignore_canvas_edges)
+    }
+
     /// This effect with its colours in `mode`'s model ([`Color::in_mode`]): a layer's effect
     /// colours are in its document's mode, as Image › Mode keeps them.
     pub fn in_mode(mut self, mode: photocraft_color::ColorMode) -> Effect {

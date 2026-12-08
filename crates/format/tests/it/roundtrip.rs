@@ -1028,6 +1028,7 @@ fn channel_restrictions_and_bevel_elements_roundtrip() {
         shadow_color: photocraft_color::Color::BLACK,
         contour: None,
         texture: None,
+        ignore_canvas_edges: false,
     };
     b.contour = Some(BevelContour { contour: Contour::Linear, range: 0.3, anti_alias: true });
     b.texture = Some(BevelTexture { name: "p".into(), id: "i".into(), scale: 0.5, depth: -1.5, invert: true, link: false, phase: (1.0, 2.0) });

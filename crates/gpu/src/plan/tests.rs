@@ -210,6 +210,7 @@ fn stroke_emboss_defers_to_the_cpu() {
         shadow_color: Color::BLACK,
         contour: None,
         texture: None,
+        ignore_canvas_edges: false,
     };
     l.effects.items.push(photocraft_doc::Effect::BevelEmboss(bevel(BevelStyle::InnerBevel)));
     d.layers.push(l);
