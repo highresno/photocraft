@@ -175,7 +175,14 @@ pub fn translate(s: &mut Session, p: &Value) -> Result<Value> {
         let moves: Vec<_> = ids.iter().map(|&id| (id, dx, dy)).collect();
         move_layers_wrapped(doc, &before, &moves, tile)?;
         // In the same step, so Undo takes the move and the change of board back together.
-        let nested = if nest { auto_nest(doc, &ids) } else { Vec::new() };
+        // fork: with the artboard model on, only the board under the pointer at release counts
+        // (UPSTREAM.md › Artboards work like canvases).
+        let nested = match (nest, crate::artboard_cmds::hr_model::drop_board(doc, p)) {
+            (false, _) => Vec::new(),
+            (true, None) => auto_nest(doc, &ids),
+            (true, Some(Some(board))) => nest_into(doc, &ids, board),
+            (true, Some(None)) => Vec::new(),
+        };
         for id in alone {
             let locks = doc.effective_locks(id);
             let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
@@ -239,6 +246,22 @@ pub(crate) fn auto_nest(doc: &mut Document, ids: &[LayerId]) -> Vec<LayerId> {
     if boards.is_empty() {
         return Vec::new();
     }
+    nest_with(doc, ids, &|b| b.map(|b| board_under(&boards, b)))
+}
+
+/// fork: the layers `ids` join board `board` whatever their position (UPSTREAM.md › Artboards
+/// work like canvases): the board under the pointer at a Move release, the board in view for a
+/// paste, or the board a layer on no board is given. Same rules as [`auto_nest`] otherwise.
+pub(crate) fn nest_into(doc: &mut Document, ids: &[LayerId], board: LayerId) -> Vec<LayerId> {
+    if doc.layer(board).and_then(Layer::artboard).is_none() {
+        return Vec::new();
+    }
+    nest_with(doc, ids, &|_| Some(Some(board)))
+}
+
+/// [`auto_nest`] with the board each layer goes to picked by `pick` from its bounds (`None`
+/// without any): `Some(to)` is the board (or the top level), `None` leaves the layer alone.
+fn nest_with(doc: &mut Document, ids: &[LayerId], pick: &dyn Fn(Option<photocraft_geom::Rect>) -> Option<Option<LayerId>>) -> Vec<LayerId> {
     let locked_board = |doc: &Document, id: LayerId| doc.layer(id).is_some_and(|l| l.locks.artboard || l.locks.all);
     // Bottom to top, so layers moving together keep their order in their new parent: by walk
     // order, and a carried clipped layer by its base's and then its place above the base.
@@ -253,9 +276,9 @@ pub(crate) fn auto_nest(doc: &mut Document, ids: &[LayerId]) -> Vec<LayerId> {
             continue;
         }
         // fork: an effect layer has no place of its own (UPSTREAM.md › Illustrator-style artboards).
-        let bounds = crate::artboard_cmds::hr_model::nest_bounds(l);
-        let Some(bounds) = bounds.filter(|b| !b.is_empty()) else { continue };
-        let (from, to) = (doc.artboard_of(l.id), board_under(&boards, bounds));
+        let bounds = crate::artboard_cmds::hr_model::nest_bounds(l).filter(|b| !b.is_empty());
+        let Some(to) = pick(bounds) else { continue };
+        let from = doc.artboard_of(l.id);
         let clipped = if l.clipped { Vec::new() } else { crate::clip_group::clipped_above(doc, l.id) };
         let group: Vec<&Layer> = std::iter::once(l).chain(clipped.iter().filter_map(|id| doc.layer(*id))).collect();
         if from == to || to.is_some_and(|b| locked_board(doc, b)) || group.iter().any(|m| doc.effective_locks(m.id).artboard) {

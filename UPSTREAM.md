@@ -63,6 +63,38 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Artboards work like canvases (since 2026-12-08)
+- What: an artboard is a Photoshop canvas, and you can have many. Nothing lives outside an
+  artboard: a layer that ends up on the top level (Layers panel, an older file, a command) joins
+  the board it lies on, overlaps most or is nearest to, without moving. A layer belongs to its
+  board: moving, transforming or nudging it never changes board, however far it hangs past the
+  edge (the board clips it, so what you see in a board is what renders and exports). Only a
+  Move-tool drag released with the pointer over another board moves it there (the pointer
+  decides, not the layer's centre), and while you drag over another board it gets an accent
+  outline as a warning. Edit › Paste goes to the board in view (the board at the view centre, or
+  nearest to it), keeping its spot when it lies on that board, else centred on it; Paste in Place
+  joins the board it lies on. Delete Artboard deletes the board with its layers (one undo step;
+  before, the layers stayed on the pasteboard). "Outside Artboards" in the Artboards panel no
+  longer appears, since nothing is outside.
+- Why: Magnus (2026-12-08): "everything should be in artboard A, B or another"; layers jumping
+  between A and B by their centre made boards feel broken; he wants to nudge a layer near the
+  next board without it hopping over.
+- How: one rule in `hr_model` (engine): `settle_if_enabled` no longer re-homes moved layers by
+  centre; it puts pastes/places on the board in view (`into_board`, `view_board`, the UI's
+  `note_view_centre`) and gives loose layers a board (`adopt_loose`, `owner_for`, also in
+  `ensure` on open). `layer.translate` takes `at` (pointer at release); with the model on,
+  `nest` uses `drop_board`/`board_at` and `nest_into` (moves.rs) instead of centre auto-nesting.
+  Clipping to the board was already upstream's compositor (`composite_artboard`).
+- Files: `crates/engine/src/cmd/artboard_cmds/hr_model.rs`, `// fork:` lines in
+  `layer_multi_cmds/moves.rs` (`nest_into`, `nest_with`, translate's nest), `layer_multi_cmds.rs`,
+  `cmd.rs` (translate params doc), `artboard_cmds.rs` (delete spec); ui-egui
+  `canvas/move_ui.rs` (`finish` passes `at`, `drop_target`), `canvas/gesture.rs`,
+  `canvas/paint.rs` (outline), `menus/invoke.rs` (paste notes the view centre). Test:
+  `crates/engine/tests/hr_artboard_membership.rs`.
+- On sync: if upstream changes `auto_nest` or `layer.translate`'s nest, keep `nest_with`'s picker
+  and the `drop_board` branch. With the model off (tests, CLI) upstream's behaviour is unchanged.
+  Not covered yet: a move made with Free Transform's box stays on its board (no pointer rule).
+
 ### Section headers with on/off (since 2026-12-08)
 - What: a folding group of effect settings can carry a check box in its header that turns the
   whole group off (its controls dim, its values stay). Lens Flare's panel is regrouped this way
@@ -2522,7 +2554,8 @@ the same commit. Format:
   deleted. The Move tool's hover outline ends at the board, so a full-canvas layer no longer draws a
   big frame around everything. Image Size already scales boards with their content; the Move tool's
   auto-nesting already moves a layer to the board it lands on; PSD keeps Photoshop artboards.
-  Membership follows position (`hr_model::settle_if_enabled`, called from `Session::edit_with`
+  (Superseded 2026-12-08 by "Artboards work like canvases": membership no longer follows
+  position, nothing is loose, Delete Artboard deletes the layers.) Membership followed position (`hr_model::settle_if_enabled`, called from `Session::edit_with`
   after edits that place or move layers: Paste, Place, Duplicate, transforms, Align, Move…): a new
   or moved layer joins the board its centre is on; a layer on no board goes above every board so a
   board's background never hides it (also in `auto_nest`, moves.rs); a paste centred off every board

@@ -815,12 +815,12 @@ pub fn specs() -> Vec<CommandSpec> {
             has_active_artboard,
             set_props
         ),
-        // fork: Illustrator-style Delete Artboard keeps the layers (UPSTREAM.md › Illustrator-style artboards).
+        // fork: Delete Artboard takes its layers along (UPSTREAM.md › Artboards work like canvases).
         spec!(
             "layer.artboard.delete",
             "Delete Artboard",
             &[],
-            r##"{"layer":id? (default: the active artboard)} → {deleted, layersKept} (the board goes, its layers stay where they are; the last board can't be deleted while the artboard model is on)"##,
+            r##"{"layer":id? (default: the active artboard)} → {deleted, layersDeleted|layersKept} (artboard model on: the board goes with its layers, one undo step, and the last board can't be deleted; off: the board goes, its layers stay where they are)"##,
             has_active_artboard,
             hr_model::delete_keep_layers
         ),

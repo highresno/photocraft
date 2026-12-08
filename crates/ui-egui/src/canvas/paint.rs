@@ -596,6 +596,11 @@ pub(super) fn draw_drag_preview(app: &mut PhotocraftApp, painter: &egui::Painter
     if d.sel_move.is_some() {
         return;
     }
+    // fork: the board a Move drag would drop on is outlined (UPSTREAM.md › Artboards work like canvases).
+    if let Some(r) = crate::move_ui::drop_target(app) {
+        let c = [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1), (r.x0, r.y0)].map(|(x, y)| xf.to_screen(x as f32, y as f32));
+        painter.add(egui::Shape::line(c.to_vec(), Stroke::new(2.0, crate::theme::Tokens::get(painter.ctx()).accent)));
+    }
     let last = d.points.last().map(|p| [p[0], p[1]]).unwrap_or(d.start);
     let marquee = marquee_preview_px(&app.ui.tool_options, d, app.point_zoom());
     if let Some(r) = marquee {

@@ -407,7 +407,9 @@ pub(crate) fn carries_selection(app: &PhotocraftApp) -> bool {
 
 /// Release: one `layer.translate` by the drag's offset. The canvas already shows the result, so
 /// its caches are told it showed the document: the command's damage rect refreshes that area.
-pub(crate) fn finish(app: &mut PhotocraftApp, dx: f64, dy: f64) {
+/// `pointer` is the pointer at release (document pixels): with the artboard model on, the layers join
+/// the board under it, and only that one (UPSTREAM.md › Artboards work like canvases).
+pub(crate) fn finish(app: &mut PhotocraftApp, dx: f64, dy: f64, pointer: Option<[f64; 2]>) {
     // Within the range the preview and the ΔX/ΔY readout show (`drag_offset`), so the release
     // commits the offset they showed even at the lowest zoom of a huge document.
     let (dx, dy) = (dx.clamp(-1e7, 1e7), dy.clamp(-1e7, 1e7));
@@ -420,15 +422,37 @@ pub(crate) fn finish(app: &mut PhotocraftApp, dx: f64, dy: f64) {
         return;
     }
     // `nest`: a layer dropped on another artboard joins it (Photoshop's auto-nesting).
-    let Ok(result) =
-        app.run("layer.translate", pattern_wrap(app, json!({"dx": dx, "dy": dy, "selection": carries_selection(app), "nest": app.ui.artboard_tool.auto_nest})))
-    else {
+    let mut args = json!({"dx": dx, "dy": dy, "selection": carries_selection(app), "nest": app.ui.artboard_tool.auto_nest});
+    if let Some(pointer) = pointer {
+        args["at"] = json!(pointer); // fork: UPSTREAM.md › Artboards work like canvases
+    }
+    let Ok(result) = app.run("layer.translate", pattern_wrap(app, args)) else {
         return;
     };
     // A layer that changed board is clipped by its new board, not the old one the preview showed,
     // so the canvas recomposites instead of keeping the preview.
     let Some(p) = shown.filter(|_| result.get("nested").is_none()) else { return };
     crate::canvas::shown_as_document(app, p.doc, is_preview_key);
+}
+
+/// fork: the artboard a Move drag would drop its layers on, while the pointer is over a board
+/// other than the active layer's: the canvas outlines it as a warning before the release
+/// (UPSTREAM.md › Artboards work like canvases). `None` with the artboard model off, Auto-Nest
+/// off, or the pointer over the layer's own board or off every board.
+pub(crate) fn drop_target(app: &PhotocraftApp) -> Option<Rect> {
+    use photocraft_engine::artboard_cmds::hr_model;
+    if !hr_model::enabled() || !app.ui.artboard_tool.auto_nest {
+        return None;
+    }
+    let d = app.drag.as_ref().filter(|d| d.tool == Tool::Move && d.sel_move.is_none() && d.points.len() > 1)?;
+    let at = d.points.last()?;
+    let st = app.session.active()?;
+    let board = hr_model::board_at(&st.doc, at[0], at[1])?;
+    let own = st.active_layer.and_then(|a| st.doc.artboard_of(a));
+    if own == Some(board) || st.active_layer == Some(board) {
+        return None;
+    }
+    Some(st.doc.layer(board)?.artboard()?.rect)
 }
 
 #[cfg(test)]

@@ -531,7 +531,7 @@ fn auto_nest_layers_turns_the_move_tools_nesting_on_and_off() {
         app.session.execute("layer.select", json!({"layer": red.0})).unwrap();
         app.ui.tool = Tool::Move;
         app.ui.artboard_tool.auto_nest = nest;
-        crate::canvas::move_ui::finish(&mut app, 190.0, 10.0);
+        crate::canvas::move_ui::finish(&mut app, 190.0, 10.0, None);
         let board = app.session.active().unwrap().doc.artboard_of(red);
         assert_eq!(board == Some(b), joins, "auto_nest {nest}");
     }

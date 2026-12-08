@@ -95,7 +95,7 @@ fn layers_keep_their_board() {
     .unwrap();
     assert_eq!(board_of(&s, locked), Some(a), "Lock Position keeps the layer on its board");
 
-    // A plain layer moved onto B joins B.
+    // A plain layer whose pixels move onto B stays on A: only a Move release over B changes board.
     let free = square(&mut s, Rect::new(60, 40, 70, 50));
     let far = pixels(&s, on_b);
     s.edit("Move", |doc, _| {
@@ -105,18 +105,48 @@ fn layers_keep_their_board() {
         Ok(())
     })
     .unwrap();
-    assert_eq!(board_of(&s, free), Some(b), "membership follows position");
+    assert_eq!(board_of(&s, free), Some(a), "a layer never jumps board because of where it lies");
 
-    // Deleting board B keeps its layers, now on no board and above every board.
+    // A Move drag released with the pointer still over A keeps the layer on A, even when most of
+    // the layer is over B; released over B, it joins B.
+    let near = square(&mut s, Rect::new(80, 50, 98, 60));
+    s.execute("layer.translate", json!({"layer": near.0, "dx": 15, "dy": 0, "nest": true, "at": [99.0, 55.0]})).unwrap();
+    assert_eq!(board_of(&s, near), Some(a), "the pointer decides, not the layer's centre");
+    s.execute("layer.translate", json!({"layer": near.0, "dx": 0, "dy": 1, "nest": true})).unwrap();
+    assert_eq!(board_of(&s, near), Some(a), "a nudge never changes board");
+    s.execute("layer.translate", json!({"layer": near.0, "dx": 2, "dy": 0, "nest": true, "at": [f64::from(b_rect.x0) + 3.0, 55.0]})).unwrap();
+    assert_eq!(board_of(&s, near), Some(b), "released over B, it joins B");
+
+    // A layer that lands on the top level (on no board) is given to the board it lies on.
+    let loose = s
+        .edit("Loose", |doc, _| {
+            let fmt = doc.pixel_format();
+            let mut l = Layer::raster("loose", fmt);
+            l.surface_mut().unwrap().fill_rect(on_b, &photocraft_raster::from_rgba(&fmt, [1.0, 0.0, 0.0, 1.0]));
+            let id = l.id;
+            doc.layers.push(l);
+            Ok(id)
+        })
+        .unwrap();
+    assert_eq!(board_of(&s, loose), Some(b), "nothing lives outside an artboard");
+
+    // A paste goes to the board in view, centred on it when it doesn't touch it.
+    s.execute("layer.select", json!({"layer": base.0})).unwrap();
+    s.execute("select.all", json!({})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("select.deselect", json!({})).unwrap();
+    hr_model::note_view_centre(Some([f64::from(b_rect.x0) + 40.0, 40.0]));
+    let pasted = id(&s.execute("edit.paste", json!({})).unwrap());
+    hr_model::note_view_centre(None);
+    assert_eq!(board_of(&s, pasted), Some(b), "pasted into the board in view");
+
+    // Deleting board B deletes its layers; one undo brings them back.
     s.execute("layer.artboard.delete", json!({"layer": b.0})).unwrap();
     let d = &s.active().unwrap().doc;
-    assert_eq!(d.artboard_of(free), None);
-    let at = d.layers.iter().position(|l| l.id == free).unwrap();
-    let last_board = d.layers.iter().rposition(|l| l.artboard().is_some()).unwrap();
-    assert!(at > last_board, "a layer on no board sits above every board");
+    assert!(d.layer(near).is_none() && d.layer(loose).is_none(), "the board's layers go with it");
     assert_eq!(board_of(&s, fx), Some(a));
     s.undo();
-    assert_eq!(board_of(&s, free), Some(b), "one undo brings the board back with its layer");
+    assert_eq!(board_of(&s, near), Some(b), "one undo brings the board back with its layers");
 }
 
 /// Image Size takes the active artboard's size: that board gets exactly it, everything scales by

@@ -599,7 +599,11 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
                 Some(i) if !visible => json!({"center": app.ui.views[i].center}),
                 _ => json!({}),
             };
-            app.run("edit.paste", p)
+            // fork: the paste goes to the artboard in view (UPSTREAM.md › Artboards work like canvases).
+            photocraft_engine::artboard_cmds::hr_model::note_view_centre(app.session.active_index().and_then(|i| app.ui.views.get(i)).map(|v| v.center.map(f64::from)));
+            let r = app.run("edit.paste", p);
+            photocraft_engine::artboard_cmds::hr_model::note_view_centre(None);
+            r
         }
         // Layer › New › Layer… (⇧⌘N) asks first, as in Photoshop; with params it runs as is.
         crate::new_layer_ui::COMMAND if params.as_object().is_none_or(|o| o.is_empty()) => Ok(json!({"dialog": crate::new_layer_ui::open(app)?})),

@@ -60,6 +60,9 @@ pub fn boards_locked() -> bool {
 pub fn ensure(doc: &mut Document) {
     if doc.has_artboards() {
         transparent_boards(doc);
+        // Nothing lives outside a board: a file with layers on the pasteboard gives each one to
+        // the board it lies on, overlaps most or is nearest to (they don't move).
+        adopt_loose(doc, None);
         // Pasteboard work past the canvas shows at once.
         let _ = super::fit_canvas(doc);
         return;
@@ -165,8 +168,9 @@ pub fn flat_view(doc: &Document) -> Cow<'_, Document> {
     }
 }
 
-/// Layer › Delete Artboard, as in Illustrator: the board goes, its layers stay where they are
-/// (now on the pasteboard, or on a board they lie on). The last board can't be deleted.
+/// Layer › Delete Artboard. With the model on, an artboard is a canvas: it goes with all its
+/// layers, in one undo step (UPSTREAM.md › Artboards work like canvases). With it off (tests, the
+/// CLI) the board goes and its layers stay where they are. The last board can't be deleted.
 pub(super) fn delete_keep_layers(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "layer.artboard.delete";
     let id = crate::commands::explicit_layer(s, p)?.or_else(|| active_board(s).map(|b| b.0)).ok_or_else(|| super::bad(cmd, "no artboard selected"))?;
@@ -177,7 +181,8 @@ pub(super) fn delete_keep_layers(s: &mut Session, p: &Value) -> Result<Value> {
     if enabled() && d.doc.artboards().len() <= 1 {
         return Err(super::bad(cmd, "a document always has at least one artboard"));
     }
-    let kept = s.edit("Delete Artboard", |doc, active| {
+    let with_layers = enabled();
+    let n = s.edit("Delete Artboard", |doc, active| {
         let i = doc.layers.iter().position(|l| l.id == id).ok_or(EngineError::NoLayer(id))?;
         let board = doc.layers.remove(i);
         let children = match board.content {
@@ -185,6 +190,12 @@ pub(super) fn delete_keep_layers(s: &mut Session, p: &Value) -> Result<Value> {
             _ => Vec::new(),
         };
         let n = children.len();
+        if with_layers {
+            // The top layer of the board that is now on top, else the top layer.
+            let next = doc.layers.iter().rev().find(|l| l.artboard().is_some());
+            *active = next.and_then(|b| b.children().and_then(|c| c.last()).map(|l| l.id).or(Some(b.id))).or_else(|| doc.layers.last().map(|l| l.id));
+            return Ok(n);
+        }
         let top = children.last().map(|l| l.id);
         for (k, c) in children.into_iter().enumerate() {
             doc.layers.insert(i + k, c);
@@ -192,7 +203,10 @@ pub(super) fn delete_keep_layers(s: &mut Session, p: &Value) -> Result<Value> {
         *active = top.or_else(|| doc.layers.last().map(|l| l.id));
         Ok(n)
     })?;
-    Ok(json!({"deleted": id.0, "layersKept": kept}))
+    if with_layers {
+        return Ok(json!({"deleted": id.0, "layersDeleted": n}));
+    }
+    Ok(json!({"deleted": id.0, "layersKept": n}))
 }
 
 /// The bounds of the layers on no board (the pasteboard work), while the model is on and the
@@ -220,18 +234,6 @@ pub(crate) fn note_paste_in_place(on: bool) {
     PASTE_IN_PLACE.with(|c| c.set(on));
 }
 
-/// Edits that move or place layers: after them a layer belongs to the board its centre is on.
-/// Artboard edits (new, moved, resized, deleted boards) count too: then the layers on no board
-/// are looked at, since a board may now lie under them.
-fn places_layers(label: &str) -> bool {
-    [
-        "Paste", "Place", "Duplicate", "Transform", "Scale", "Rotate", "Skew", "Distort", "Perspective", "Warp", "Flip", "Align", "Distribute", "Nudge", "Move",
-        "Via Copy", "Via Cut", "Artboard",
-    ]
-    .iter()
-    .any(|k| label.contains(k))
-}
-
 /// Where a layer sits, for which board it belongs to: its own content, never what it shows of
 /// others. An effect layer (After Effects-style Adjustment Layer) renders the layers below it, so
 /// its pixels cover whatever they cover and change whenever they change: it has no place of its
@@ -250,73 +252,72 @@ pub(crate) fn nest_bounds(l: &Layer) -> Option<Rect> {
     }
 }
 
-/// After every edit, while the model is on: membership follows position, as in Illustrator.
+/// After every edit, while the model is on: an artboard is a canvas (UPSTREAM.md › Artboards work
+/// like canvases).
 ///
-/// - A new layer (Paste, Place, Duplicate, a new Type or Shape…) and a layer an edit moved or
-///   transformed joins the board its centre is on, on top of that board's layers.
-/// - Pasted content centred off every board lands in the middle of the active board (Paste in
-///   Place keeps its spot).
-/// - A layer on no board sits above every board, so a board's background never hides it.
-///
-/// Only direct children of boards and top-level layers are looked at; a layer inside an
-/// ordinary group goes with its group.
+/// - A layer belongs to its board. Moving, transforming or nudging it never changes that, however
+///   far it hangs past the edge (the board clips it). Only a Move-tool drag released with the
+///   pointer over another board takes it there (`layer.translate`'s `at`, [`drop_board`]).
+/// - A paste goes to the board in view ([`note_view_centre`]): it keeps its spot when it lies on
+///   that board, else it is centred on it. Paste in Place keeps its spot and joins the board it
+///   lies on. A placed file goes to the active board the same way.
+/// - Nothing lives outside a board: a layer that ends up on the top level (from the Layers panel,
+///   an older file, a command) joins the board it lies on, overlaps most or is nearest to.
 ///
 /// True when a layer changed board (effect layers then need their composite below again).
 pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &str, active: &mut Option<LayerId>) -> bool {
-    if !enabled() || !doc.has_artboards() || !places_layers(label) {
-        return false;
-    }
-    let bounds = nest_bounds;
-    let board_edit = label.contains("Artboard");
-    let mut moved: Vec<LayerId> = Vec::new();
-    let mut fresh: Vec<LayerId> = Vec::new();
-    let tops: Vec<&Layer> = doc.layers.iter().flat_map(|t| if t.artboard().is_some() { t.children().unwrap_or(&[]).iter().collect::<Vec<_>>() } else { vec![t] }).collect();
-    for l in tops {
-        if l.artboard().is_some() || doc.is_background(l.id) {
-            continue;
-        }
-        // A locked layer stays on its board: Lock Position and Lock All keep it where it is.
-        let locks = doc.effective_locks(l.id);
-        if locks.position || locks.all || locks.artboard {
-            continue;
-        }
-        let loose = doc.artboard_of(l.id).is_none();
-        if board_edit {
-            // A board was made, moved, resized or deleted: a board's own layers go with it (one
-            // hanging past its edge stays), the layers on no board join one now under them.
-            if loose {
-                moved.push(l.id);
-            }
-            continue;
-        }
-        match before.layer(l.id) {
-            // A copy is where its original is, so it stays where Duplicate put it (beside the
-            // original, or on the board Duplicate to Artboard chose): a copy of a layer that hangs
-            // past its board's edge no longer drops off the board.
-            None if label.contains("Duplicate") => {}
-            None => fresh.push(l.id),
-            Some(old) if bounds(old) != bounds(l) => moved.push(l.id),
-            Some(_) => {}
-        }
-    }
-    if moved.is_empty() && fresh.is_empty() {
+    if !enabled() || !doc.has_artboards() {
         return false;
     }
     let mut changed = false;
-    // Pasted off every board: into the middle of the active one.
-    if label.contains("Paste") && !PASTE_IN_PLACE.with(std::cell::Cell::get) {
-        let boards: Vec<Rect> = doc.artboards().iter().map(|b| b.2.rect).collect();
-        let target = active.and_then(|a| doc.artboard_of(a)).or_else(|| doc.artboards().last().map(|b| b.0)).and_then(|b| doc.layer(b)).and_then(Layer::artboard).map(|a| a.rect);
-        if let Some(board) = target {
-            for id in &fresh {
-                let Some(b) = doc.layer(*id).and_then(bounds) else { continue };
-                let (cx, cy) = crate::layer_place::centre(b);
-                if boards.iter().any(|r| r.contains(cx, cy)) {
-                    continue;
-                }
-                let (bx, by) = crate::layer_place::centre(board);
-                let (dx, dy) = (i64::from(bx) - i64::from(cx), i64::from(by) - i64::from(cy));
-                let (Ok(dx), Ok(dy)) = (i32::try_from(dx), i32::try_from(dy)) else { continue };
+    let mut fresh: Vec<LayerId> = Vec::new();
+    if label.contains("Paste") || label.contains("Place") {
+        fresh = board_layers(doc).into_iter().filter(|id| before.layer(*id).is_none()).collect();
+        let in_place = PASTE_IN_PLACE.with(std::cell::Cell::get);
+        changed |= into_board(doc, &fresh, *active, in_place);
+    }
+    let fallback = view_board(doc, *active);
+    changed |= adopt_loose(doc, fallback);
+    if changed {
+        // The canvas grows to hold every board and what hangs past them (shapes re-render uncut).
+        let _ = super::fit_canvas(doc);
+    }
+    if let Some(a) = *active
+        && doc.layer(a).is_none()
+    {
+        *active = fresh.last().copied();
+    }
+    changed
+}
+
+/// The layers directly on a board or on the top level, boards left out.
+fn board_layers(doc: &Document) -> Vec<LayerId> {
+    doc.layers
+        .iter()
+        .flat_map(|t| if t.artboard().is_some() { t.children().unwrap_or(&[]).iter().collect::<Vec<_>>() } else { vec![t] })
+        .filter(|l| l.artboard().is_none())
+        .map(|l| l.id)
+        .collect()
+}
+
+/// Pasted or placed layers `ids` join the board in view (`in_place`: the board they lie on). One
+/// that doesn't touch that board is centred on it first.
+fn into_board(doc: &mut Document, ids: &[LayerId], active: Option<LayerId>, in_place: bool) -> bool {
+    let mut changed = false;
+    let mut groups: Vec<(LayerId, Vec<LayerId>)> = Vec::new();
+    let view = view_board(doc, active);
+    for id in ids {
+        let bounds = doc.layer(*id).and_then(nest_bounds).filter(|b| !b.is_empty());
+        let target = if in_place { owner_for(doc, bounds, view) } else { view };
+        let Some(target) = target else { continue };
+        let Some(rect) = doc.layer(target).and_then(Layer::artboard).map(|a| a.rect) else { continue };
+        if let Some(b) = bounds
+            && b.intersect(&rect).is_empty()
+        {
+            let (cx, cy) = crate::layer_place::centre(b);
+            let (bx, by) = crate::layer_place::centre(rect);
+            let (dx, dy) = (i64::from(bx) - i64::from(cx), i64::from(by) - i64::from(cy));
+            if let (Ok(dx), Ok(dy)) = (i32::try_from(dx), i32::try_from(dy)) {
                 let snapshot = doc.clone();
                 if let Some(l) = doc.layer_mut(*id) {
                     crate::commands::translate_layer(&snapshot, l, dx, dy);
@@ -325,34 +326,109 @@ pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &s
                 }
             }
         }
-    }
-    let ids: Vec<LayerId> = moved.iter().chain(fresh.iter()).copied().collect();
-    changed |= !crate::layer_multi_cmds::auto_nest(doc, &ids).is_empty();
-    // Loose layers above every board, in their order.
-    let last_board = doc.layers.iter().rposition(|l| l.artboard().is_some());
-    if let Some(last) = last_board {
-        let mut i = 0;
-        let mut end = last;
-        while i < end {
-            let lift = doc.layers.get(i).is_some_and(|l| l.artboard().is_none() && ids.contains(&l.id) && !doc.is_background(l.id) && !l.clipped);
-            if lift {
-                let l = doc.layers.remove(i);
-                doc.layers.push(l);
-                end -= 1;
-                changed = true;
-            } else {
-                i += 1;
-            }
+        match groups.iter_mut().find(|(b, _)| *b == target) {
+            Some((_, g)) => g.push(*id),
+            None => groups.push((target, vec![*id])),
         }
     }
-    // The canvas grows to show pasteboard work (shapes re-render uncut).
-    let _ = super::fit_canvas(doc);
-    if let Some(a) = *active
-        && doc.layer(a).is_none()
-    {
-        *active = ids.last().copied();
+    for (board, ids) in groups {
+        changed |= !crate::layer_multi_cmds::nest_into(doc, &ids, board).is_empty();
     }
     changed
+}
+
+/// Gives every layer on the top level (on no board) to a board: the one it lies on, overlaps most
+/// or is nearest to; a layer with no place of its own (empty, adjustment, effect layer) goes to
+/// `fallback`, else the top board. Layers keep their position. True when one moved.
+pub(crate) fn adopt_loose(doc: &mut Document, fallback: Option<LayerId>) -> bool {
+    if !doc.has_artboards() {
+        return false;
+    }
+    let loose: Vec<LayerId> = doc.layers.iter().filter(|l| l.artboard().is_none() && !doc.is_background(l.id)).map(|l| l.id).collect();
+    if loose.is_empty() {
+        return false;
+    }
+    let mut groups: Vec<(LayerId, Vec<LayerId>)> = Vec::new();
+    for id in loose {
+        let bounds = doc.layer(id).and_then(nest_bounds).filter(|b| !b.is_empty());
+        let Some(to) = owner_for(doc, bounds, fallback) else { continue };
+        match groups.iter_mut().find(|(b, _)| *b == to) {
+            Some((_, g)) => g.push(id),
+            None => groups.push((to, vec![id])),
+        }
+    }
+    let mut changed = false;
+    for (board, ids) in groups {
+        changed |= !crate::layer_multi_cmds::nest_into(doc, &ids, board).is_empty();
+    }
+    changed
+}
+
+/// The board content at `bounds` belongs to when it has none yet: the topmost board holding its
+/// centre, else the one it overlaps most, else the nearest. Without bounds: `fallback`, else the
+/// top board.
+pub fn owner_for(doc: &Document, bounds: Option<Rect>, fallback: Option<LayerId>) -> Option<LayerId> {
+    let boards = doc.artboards();
+    let top = boards.last().map(|b| b.0);
+    let Some(b) = bounds else { return fallback.or(top) };
+    let (cx, cy) = (f64::from(b.x0) / 2.0 + f64::from(b.x1) / 2.0, f64::from(b.y0) / 2.0 + f64::from(b.y1) / 2.0);
+    if let Some(on) = board_at(doc, cx, cy) {
+        return Some(on);
+    }
+    let area = |r: Rect| u64::from(r.width()) * u64::from(r.height());
+    let most = boards.iter().map(|(id, _, a)| (*id, area(a.rect.intersect(&b)))).filter(|(_, n)| *n > 0).max_by_key(|(_, n)| *n).map(|(id, _)| id);
+    most.or_else(|| nearest_board(doc, cx, cy)).or(fallback).or(top)
+}
+
+/// The topmost board holding document point (`x`, `y`).
+pub fn board_at(doc: &Document, x: f64, y: f64) -> Option<LayerId> {
+    if !x.is_finite() || !y.is_finite() {
+        return None;
+    }
+    doc.artboards()
+        .into_iter()
+        .rev()
+        .find(|(_, _, a)| x >= f64::from(a.rect.x0) && x < f64::from(a.rect.x1) && y >= f64::from(a.rect.y0) && y < f64::from(a.rect.y1))
+        .map(|b| b.0)
+}
+
+/// The board whose edge is nearest to document point (`x`, `y`).
+fn nearest_board(doc: &Document, x: f64, y: f64) -> Option<LayerId> {
+    let dist = |r: Rect| {
+        let dx = (f64::from(r.x0) - x).max(0.0).max(x - f64::from(r.x1));
+        let dy = (f64::from(r.y0) - y).max(0.0).max(y - f64::from(r.y1));
+        dx * dx + dy * dy
+    };
+    doc.artboards().into_iter().map(|(id, _, a)| (id, dist(a.rect))).filter(|(_, d)| d.is_finite()).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(id, _)| id)
+}
+
+/// Where a Move release (`layer.translate` with `nest`) takes the layers: `None` when the model is
+/// off (upstream's auto-nesting by centre), else the board under the pointer at release (`at`),
+/// or `Some(None)` (stay on their board) without a pointer or with the pointer off every board.
+pub(crate) fn drop_board(doc: &Document, p: &Value) -> Option<Option<LayerId>> {
+    if !enabled() || !doc.has_artboards() {
+        return None;
+    }
+    let at = p.get("at").and_then(Value::as_array).filter(|a| a.len() == 2).and_then(|a| Some((a[0].as_f64()?, a[1].as_f64()?)));
+    Some(at.and_then(|(x, y)| board_at(doc, x, y)))
+}
+
+static VIEW_CENTRE: std::sync::Mutex<Option<(f64, f64)>> = std::sync::Mutex::new(None);
+
+/// The UI notes the centre of the view, in document pixels, before a paste (`None` after it): the
+/// paste goes to the board there.
+pub fn note_view_centre(c: Option<[f64; 2]>) {
+    *VIEW_CENTRE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = c.map(|[x, y]| (x, y));
+}
+
+/// The board in view: the one at the view centre (or nearest to it, between boards), else the
+/// active layer's board, else the top board.
+fn view_board(doc: &Document, active: Option<LayerId>) -> Option<LayerId> {
+    let centre = *VIEW_CENTRE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    centre
+        .and_then(|(x, y)| board_at(doc, x, y).or_else(|| nearest_board(doc, x, y)))
+        .or_else(|| active.and_then(|a| doc.artboard_of(a)))
+        .or_else(|| doc.artboards().last().map(|b| b.0))
 }
 
 /// The area a dialog previews for `layer`: its artboard while the model is on (an adjustment

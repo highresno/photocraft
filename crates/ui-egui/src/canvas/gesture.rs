@@ -180,7 +180,7 @@ fn finish(app: &mut PhotocraftApp, mut d: Drag, click: Option<bool>) {
         }
         Tool::Move => {
             let (dx, dy) = ((end[0] - d.start[0]).round(), (end[1] - d.start[1]).round());
-            crate::move_ui::finish(app, dx, dy);
+            crate::move_ui::finish(app, dx, dy, Some([end[0], end[1]]));
         }
         _ => {}
     }
