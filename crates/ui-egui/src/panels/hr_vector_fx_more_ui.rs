@@ -67,7 +67,7 @@ const TRIM: &[Field] = &[
     f("start", "Start", Kind::Num(0.0, 100.0, "%", false)),
     f("end", "End", Kind::Num(0.0, 100.0, "%", false)),
     f("offset", "Offset", Kind::Num(-100.0, 100.0, "%", false)),
-    f("individually", "Each subpath on its own", Kind::Check),
+    f("individually", "Trim Each Path Separately", Kind::Check),
 ];
 const ROUGHEN: &[Field] = &[
     f("size", "Size", Kind::Num(0.0, 100.0, "px", false)),
@@ -212,6 +212,11 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
     }
     if command == more::REPEAT && o.get("mode").and_then(Value::as_str) == Some("path") {
         hint(ui, tl!("The top shape in the Vector layer is the path; the other shapes are spread along it."));
+    }
+    // fork: what the Trim checkbox does (UPSTREAM.md › Vector Effects test notes).
+    if command == more::TRIM {
+        let each = o.get("individually").and_then(Value::as_bool).unwrap_or(false);
+        hint(ui, if each { tl!("Every path is trimmed on its own, from its own start.") } else { tl!("All paths in the layer are trimmed as one long path, one after the other.") });
     }
     if command == more::BLEND {
         hint(ui, tl!("Each shape in the Vector layer blends into the next one above it, shape and colour."));

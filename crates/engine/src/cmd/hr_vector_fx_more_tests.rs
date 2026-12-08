@@ -281,3 +281,16 @@ fn stroke_on_a_vector_layer_is_a_vector_stroke_and_applies() {
     assert!(pixel(&s, 57, 100)[0] > 0.8);
     assert!(doc.layer(v).unwrap().children().unwrap().iter().any(|c| matches!(&c.content, photocraft_doc::LayerContent::Shape(sh) if sh.stroke.is_some() && sh.fill.is_none())));
 }
+
+#[test]
+fn trim_runs_over_all_shapes_unless_each_on_its_own() {
+    let (mut s, v, _) = layer_of(&[([20, 80, 40, 40], "#000000"), ([140, 80, 40, 40], "#000000")]);
+    // Half of the run of both squares: the whole first one, none of the second.
+    s.execute(TRIM, json!({"end": 50})).unwrap();
+    assert_eq!(generated_count(&s), 1);
+    // Each on its own: half of each.
+    s.execute("layer.smartFilter.setParams", json!({"layer": v.0, "index": 0, "params": {"individually": true}})).unwrap();
+    assert_eq!(generated_count(&s), 2);
+    // A filled square cut open is drawn as a line, not filled shut: its middle stays white.
+    assert!(pixel(&s, 40, 100)[0] > 0.9, "the cut square is not filled");
+}

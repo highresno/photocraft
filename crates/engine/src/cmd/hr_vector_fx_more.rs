@@ -721,8 +721,44 @@ fn trim(g: &PathData, t: &Trim) -> PathData {
         return g.clone();
     }
     let total: f64 = subs.iter().map(|(_, l, _)| l.iter().sum::<f64>()).sum();
-    let mut start = 0.0;
-    for (cs, lens, _) in &subs {
+    trim_run(g, t, 0.0, total)
+}
+
+/// The length of every subpath of `g` together.
+pub fn path_length(g: &PathData) -> f64 {
+    g.subpaths.iter().flat_map(|sp| cubics(sp).iter().map(len).collect::<Vec<_>>()).sum()
+}
+
+/// fork: Trim Path over one long run made of several shapes (UPSTREAM.md › Vector Effects test
+/// notes): `g` is the part of the run that starts `before` px in, of a run `total` px long; the
+/// result is what of `g` the start, end and offset leave visible.
+pub fn trim_run(g: &PathData, t: &Trim, before: f64, total: f64) -> PathData {
+    let (mut a, mut b) = (t.start.min(t.end) / 100.0, t.start.max(t.end) / 100.0);
+    if b - a <= 1e-9 || total <= 1e-9 || !total.is_finite() || !before.is_finite() {
+        return PathData::default();
+    }
+    if b - a >= 1.0 - 1e-9 {
+        return g.clone();
+    }
+    let shift = (t.offset / 100.0).rem_euclid(1.0);
+    a += shift;
+    b += shift;
+    let spans = |total: f64| -> Vec<(f64, f64)> {
+        let (x, y) = (a * total, b * total);
+        if y <= total { vec![(x, y)] } else { vec![(x.min(total), total), (0.0, (y - total).min(total))] }
+    };
+    let subs: Vec<(Vec<CubicBez>, Vec<f64>)> = g
+        .subpaths
+        .iter()
+        .map(|sp| {
+            let cs = cubics(sp);
+            let lens: Vec<f64> = cs.iter().map(len).collect();
+            (cs, lens)
+        })
+        .collect();
+    let mut out: Vec<SubPath> = Vec::new();
+    let mut start = before;
+    for (cs, lens) in &subs {
         let own: f64 = lens.iter().sum();
         for (x, y) in spans(total) {
             let (lo, hi) = ((x - start).max(0.0), (y - start).min(own));

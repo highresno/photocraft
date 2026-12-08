@@ -415,6 +415,9 @@ fn nz() -> vectorcraft_geom::FillRule {
 struct Ctx<'a> {
     guide: Option<&'a PathData>,
     next: Option<&'a ShapeLayer>,
+    /// fork: Trim Path over all the layer's shapes as one run: (the Trim stage's index, how far
+    /// into the run this shape starts, the run's length) (UPSTREAM.md › Vector Effects test notes).
+    trim: Option<(usize, f64, f64)>,
 }
 
 /// A piece's own fill and stroke, when it differs from its source's (Blend's steps).
@@ -459,9 +462,20 @@ fn lerp_stroke(a: &Option<ShapeStroke>, b: &Option<ShapeStroke>, t: f32) -> Opti
 fn pieces(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> Vec<(Path, Option<Look>)> {
     let filled = sh.fill.is_some() && sh.path.subpaths.iter().all(|sp| sp.closed);
     let (geoms, looks) = geometry(sh, ops, ctx);
+    // fork: a filled shape cut open (Trim Path, often after Offset Path made it one closed area)
+    // shows as a line: a fill would close the cut again. With no stroke the line takes the fill's
+    // paint (UPSTREAM.md › Vector Effects test notes).
+    let cut_look = || -> Look {
+        let stroke = sh.stroke.clone().or_else(|| sh.fill.clone().map(|paint| ShapeStroke { paint, width: 2.0, ..ShapeStroke::default() }));
+        (None, stroke)
+    };
     geoms
         .iter()
         .zip(looks)
+        .map(|(pd, look)| {
+            let cut = filled && look.is_none() && pd.subpaths.iter().any(|sp| !sp.closed);
+            (pd, if cut { Some(cut_look()) } else { look })
+        })
         .filter(|(pd, _)| !pd.is_empty())
         .map(|(pd, look)| (if filled { to_photo_like(pd, &Path::default()) } else { to_photo_like(pd, &sh.path) }, look))
         .filter(|(p, _)| p.subpaths.iter().any(|sp| sp.knots.len() >= 2))
@@ -528,7 +542,7 @@ fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>, Vec<Option
             Op::More(more::Fx::Blend(b)) => {
                 let Some(next) = ctx.next else { continue };
                 // The next shape as the effects below this one leave it.
-                let (theirs, _) = geometry(next, ops.get(..k).unwrap_or_default(), Ctx { next: None, ..ctx });
+                let (theirs, _) = geometry(next, ops.get(..k).unwrap_or_default(), Ctx { next: None, trim: None, ..ctx });
                 let mine = PathData::new(geoms.iter().flat_map(|g| g.subpaths.iter().cloned()).collect());
                 let theirs = PathData::new(theirs.iter().flat_map(|g| g.subpaths.iter().cloned()).collect());
                 for (pd, t) in more::blend_paths(&mine, &theirs, b.steps) {
@@ -536,6 +550,11 @@ fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>, Vec<Option
                     looks.push(Some((lerp_fill(&sh.fill, &next.fill, t), lerp_stroke(&sh.stroke, &next.stroke, t))));
                     geoms.push(pd);
                 }
+            }
+            Op::More(more::Fx::Trim(t)) if !t.individually && ctx.trim.is_some_and(|(i, _, _)| i == k) => {
+                let (_, before, total) = ctx.trim.unwrap_or_default();
+                let all = PathData::new(geoms.iter().flat_map(|g| g.subpaths.iter().cloned()).collect());
+                geoms = vec![more::trim_run(&all, t, before, total)];
             }
             Op::More(fx) => {
                 geoms = more::apply(fx, std::mem::take(&mut geoms), as_area, ctx.guide);
@@ -847,6 +866,23 @@ pub fn refresh(doc: &mut Document) {
         let guide_pd = guide_id.and_then(|g| snapshot.layer(g)).and_then(|l| if let LayerContent::Shape(sh) = &l.content { Some(path_data(&sh.path)) } else { None });
         let blends = ops.iter().any(|op| matches!(op, Op::More(more::Fx::Blend(_))));
         let chain: Vec<&Layer> = shown.iter().copied().filter(|l| Some(l.id) != guide_id).collect();
+        // fork: Trim Path with "each path on its own" off runs over all the shapes one after
+        // another: where each one starts in that run, measured where the Trim stage gets them
+        // (UPSTREAM.md › Vector Effects test notes).
+        let trim_at = ops.iter().position(|op| matches!(op, Op::More(more::Fx::Trim(t)) if !t.individually));
+        let mut runs: Vec<(LayerId, f64)> = Vec::new();
+        let mut run_total = 0.0;
+        if let Some(k) = trim_at
+            && chain.len() > 1
+        {
+            for l in &chain {
+                if let LayerContent::Shape(sh) = &l.content {
+                    let (g, _) = geometry(sh, ops.get(..k).unwrap_or_default(), Ctx { guide: guide_pd.as_ref(), next: None, trim: None });
+                    runs.push((l.id, run_total));
+                    run_total += g.iter().map(more::path_length).sum::<f64>();
+                }
+            }
+        }
         for src in &srcs {
             let LayerContent::Shape(sh) = &src.content else { continue };
             if !src.visible || Some(src.id) == guide_id {
@@ -857,7 +893,8 @@ pub fn refresh(doc: &mut Document) {
             } else {
                 None
             };
-            let ctx = Ctx { guide: guide_pd.as_ref(), next };
+            let trim = trim_at.zip(runs.iter().find(|(id, _)| *id == src.id)).map(|(k, (_, before))| (k, *before, run_total));
+            let ctx = Ctx { guide: guide_pd.as_ref(), next, trim };
             let fill = own_fill(src, &remembered);
             let mut below = src.id;
             // Where the effect masks hide the effect, the drawn shape shows as it is.
@@ -874,7 +911,7 @@ pub fn refresh(doc: &mut Document) {
                 if made >= MAX_GENERATED {
                     break;
                 }
-                let blended = look.is_some();
+                let blended = look.is_some() && blends;
                 let mut shape = ShapeLayer { path, live: None, cache: None, psd_raw: None, ..sh.clone() };
                 if let Some((fill, stroke)) = look {
                     shape.fill = fill;

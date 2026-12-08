@@ -3347,6 +3347,13 @@ the same commit. Format:
   slides the other way (`hr_vector_fx::follow_layer_move`, called in `session/execute.rs`).
 - Offset Path works on stroke-only shapes: a closed outline without fill grows or shrinks, an open
   line becomes the outline round it at the distance (`hr_vector_fx::offset_line`).
+- Trim Path: "Each subpath on its own" did nothing because every shape was always trimmed on its
+  own. Now off = all paths of the Vector layer are trimmed as one long run, one after the other
+  (`more::trim_run`, `Ctx::trim`, lengths measured where the Trim stage gets the shapes); on =
+  each path from its own start. The checkbox is "Trim Each Path Separately" with a hint. Shapes
+  "closing" after Offset Path: Offset makes a closed area, and the fill closed Trim's cut again;
+  a filled shape cut open now draws as a line (its stroke, or the fill paint at 2 px)
+  (`hr_vector_fx::pieces`).
 - On sync: nothing upstream knows about it.
 
 Newest first.
