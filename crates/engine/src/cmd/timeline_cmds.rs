@@ -42,8 +42,13 @@ fn with_timeline(s: &mut Session, f: impl FnOnce(&mut Option<Timeline>)) -> Resu
     crate::cmd::hr_anim_cmds::apply(&mut doc); // fork: the playhead shows the frame's animated values
     // Storing and syncing video frames bypasses edit_with: apply the same scratch guard.
     photocraft_raster::spill::check_since(generation).and_then(|()| doc.scratch_health()).map_err(EngineError::Other)?;
+    // fork: report what the frame change repainted. Without it the canvas kept the previous
+    // command's redraw area and showed stale pixels of animated, per-frame and video layers
+    // while their thumbnails moved on (UPSTREAM.md › Animation mode).
+    let damage = crate::layer_multi_cmds::step_damage(&st.doc, &doc);
     st.doc = Arc::new(doc);
     st.revision += 1;
+    st.last_damage = damage;
     info(s)
 }
 

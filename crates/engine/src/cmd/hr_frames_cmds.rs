@@ -531,4 +531,21 @@ mod tests {
         s.execute("timeline.setFrame", json!({"frame": 6})).unwrap();
         assert!(mask_on(&s), "frame 4's drawing keeps its mask");
     }
+
+    /// Moving the playhead reports where the frame's drawing changed, so the canvas redraws it.
+    #[test]
+    fn a_frame_change_reports_what_it_repainted() {
+        let mut s = session();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        let g = s.execute("anim.drawPerFrame", json!({})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("anim.drawing", json!({"layer": g})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[4, 4], [8, 8]], "size": 4, "color": "#ff0000"})).unwrap();
+        s.execute("timeline.setFrame", json!({"frame": 6})).unwrap();
+        s.execute("anim.drawing", json!({"layer": g, "auto": true})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[24, 24], [28, 28]], "size": 4, "color": "#0000ff"})).unwrap();
+        // Back to frame 1: the first drawing returns, the second goes, far from the last stroke.
+        s.execute("timeline.setFrame", json!({"frame": 1})).unwrap();
+        let d = s.active().unwrap().last_damage;
+        assert!(d.is_none_or(|r| r.contains(5, 5) && r.contains(26, 26)), "{d:?}");
+    }
 }

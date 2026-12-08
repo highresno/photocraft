@@ -573,6 +573,12 @@ the same commit. Format:
   (`hr_anim::store_frame_masks`, called from `after_edit`). New drawings keep the mask of the one
   before. Painting the mask with Auto Key on gives the frame its own drawing first
   (`frame_press`).
+  Canvas redraw: `timeline_cmds::with_timeline` (every playhead move) reports what the frame
+  change repainted (`step_damage`, `// fork:` line); before, the canvas kept the previous command's
+  redraw area and stopped updating animated layers while thumbnails moved on. Safety net
+  `crates/engine/src/hr_damage_guard.rs`, called from `Session::note_command_damage` (jobs.rs
+  `// fork:` line): in documents with a timeline every command's reported redraw area is checked
+  against what changed, widened when short and logged to `PhotoCraftHR\logs\canvas.log`.
   Onion skin (header button, on by default, `hr_anim_onion`): in Animation mode the drawings just
   before and after the playhead's show at 25 % (drawing opacity is managed by the timeline).
 - Why: Magnus 2026-12-07, approved prototype (artifact "Animation mode"): animate layer values
