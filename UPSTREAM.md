@@ -82,6 +82,14 @@ the same commit. Format:
   removed), `panels/hr_vector_fx_ui.rs` (`menu_items`, `vector_fx_menu` removed).
 - On sync: if upstream rewrites `menus/bar.rs`'s popup, put the Filter branch back. The macOS
   native menu has no tabs and still lists the filter catalogue only.
+- One look for effect settings (same feature, Magnus 2026-12-08: Pixel and Vector Effects should
+  feel like one program): every number is a slider row (double-click resets), a choice is a dim
+  label + dropdown, labels are short Title Case with the same word for the same idea. Pixel side:
+  every angle setting shows ° (`angle2`, `rampAngle`, `blurAngle`…, not only `angle`), and a
+  numbered setting reads "Angle 2" instead of "Angle2" (`dialogs/filter_dialog.rs`, fork lines
+  in `label` and the unit choice). Vector side: `panels/hr_vector_fx_ui.rs`,
+  `panels/hr_vector_fx_more_ui.rs`.
+- On sync: if upstream rewrites the unit choice or `label` in `filter_dialog.rs`, keep both rules.
 
 ### Prompts as menu cards (since 2026-12-07)
 - What: the small yes/no questions look like the save prompt: a card in the middle of the window

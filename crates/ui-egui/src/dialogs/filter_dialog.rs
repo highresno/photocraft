@@ -800,6 +800,11 @@ pub fn open_with_spec(app: &mut PhotocraftApp, command: &str, label: &str, spec:
 }
 
 pub(crate) fn label(key: &str) -> String {
+    // fork: a numbered setting reads "Angle 2", not "Angle2" (UPSTREAM.md › Effects menu tabs).
+    let base = key.trim_end_matches(|c: char| c.is_ascii_digit());
+    if base.len() < key.len() && base.ends_with(|c: char| c.is_ascii_alphabetic()) {
+        return format!("{} {}", tl!(&source_label(base)), &key[base.len()..]);
+    }
     tl!(&source_label(key)).to_owned()
 }
 
@@ -1215,7 +1220,8 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 let enabled = !(cmd == REPLACE_COLOR && p.key == "range") || f.get("localized").and_then(Value::as_bool) == Some(true);
                 let unit = if is_pixel_param_of(&cmd, &p.key) {
                     "px"
-                } else if p.key == "angle" {
+                } else if p.key.starts_with("angle") || p.key.ends_with("Angle") {
+                    // fork: every angle shows degrees (angle2, rampAngle…; UPSTREAM.md › Effects menu tabs)
                     "°"
                 } else if p.key == "amount" && max <= 500.0 {
                     "%"
