@@ -129,6 +129,8 @@ the same commit. Format:
   (`no_new_feature_measures_the_hidden_canvas`) that fails when new code adds uses of
   `doc.bounds()`/`doc.size.` in engine or ui-egui (baseline 532 on 2026-12-08; on sync, route
   new uses that mean the visible canvas through `hr_canvas`, then set the new count).
+- Paste and Place go to the active board (`hr_model::view_board` asks `hr_canvas::noted_active`
+  first; the view centre is only the fallback).
 - On sync: a new `Guides { .. }` literal upstream needs `..Default::default()`. If upstream
   changes how guides map under `transform_doc_marks`, map `hr_boards` the same way. If upstream
   adds a feature that measures "the canvas", route it through `hr_canvas`.
@@ -195,8 +197,9 @@ the same commit. Format:
   edge (the board clips it, so what you see in a board is what renders and exports). Only a
   Move-tool drag released with the pointer over another board moves it there (the pointer
   decides, not the layer's centre), and while you drag over another board it gets an accent
-  outline as a warning. Edit › Paste goes to the board in view (the board at the view centre, or
-  nearest to it), keeping its spot when it lies on that board, else centred on it; Paste in Place
+  outline as a warning. Edit › Paste goes to the selected (active) board (2026-12-08, Magnus:
+  "Ctrl+V must paste into the selected artboard"; before: the board at the view centre),
+  keeping its spot when it lies on that board, else centred on it; Paste in Place
   joins the board it lies on. Delete Artboard deletes the board with its layers (one undo step;
   before, the layers stayed on the pasteboard). "Outside Artboards" in the Artboards panel no
   longer appears, since nothing is outside.

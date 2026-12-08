@@ -429,9 +429,13 @@ pub fn note_view_centre(c: Option<[f64; 2]>) {
     *VIEW_CENTRE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = c.map(|[x, y]| (x, y));
 }
 
-/// The board in view: the one at the view centre (or nearest to it, between boards), else the
-/// active layer's board, else the top board.
+/// The board a paste or place goes to: the selected (active) board, as the active layer was when
+/// the command started (UPSTREAM.md › The active artboard is the canvas); else the one at the
+/// view centre (or nearest to it), else the active layer's board, else the top board.
 fn view_board(doc: &Document, active: Option<LayerId>) -> Option<LayerId> {
+    if let Some(b) = super::hr_canvas::noted_active(doc).and_then(|a| doc.artboard_of(a)) {
+        return Some(b);
+    }
     let centre = *VIEW_CENTRE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     centre
         .and_then(|(x, y)| board_at(doc, x, y).or_else(|| nearest_board(doc, x, y)))
