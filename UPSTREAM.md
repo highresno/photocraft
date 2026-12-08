@@ -118,6 +118,11 @@ the same commit. Format:
   past the board stay, hidden. With one board covering the whole document upstream's command runs
   (same result). Not covered: Rotation › Arbitrary still turns the whole document; a board's
   guides don't turn with it.
+- Crop: Delete Cropped Pixels (the Crop options bar checkbox) is off by default (Magnus chose
+  non-destructive), saved under a new key `hr_crop_delete` so an old saved "on" does not carry
+  over (`state/tool_options.rs`). When on, a crop that resizes a board (`hr_model::crop`, now with
+  `delete`) also cuts the board's pixel layers to the new board in the same undo step
+  (`image_cmds::delete_cropped_pixels`, now `pub(crate)`).
 - On sync: a new `Guides { .. }` literal upstream needs `..Default::default()`. If upstream
   changes how guides map under `transform_doc_marks`, map `hr_boards` the same way. If upstream
   adds a feature that measures "the canvas", route it through `hr_canvas`.

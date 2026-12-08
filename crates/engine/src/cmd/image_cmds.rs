@@ -568,7 +568,7 @@ pub(crate) fn translate_doc(doc: &mut Document, cmd: &str, dx: i32, dy: i32) -> 
 /// objects move by shifting their rendered pixels, so cutting those would clip them at the old
 /// edge. A video layer's stored frames are its pixels too: the displayed content is only the frame
 /// at the playhead, so the others would bring the cropped pixels back when scrubbing (#4956).
-fn delete_cropped_pixels(layers: &mut [Layer], r: Rect) {
+pub(crate) fn delete_cropped_pixels(layers: &mut [Layer], r: Rect) {
     for_each_layer(layers, &mut |l| {
         if let Some(fc) = &mut l.fill_cache {
             fc.surface = crop_surface(&fc.surface, r);
@@ -874,7 +874,7 @@ fn crop_with(s: &mut Session, p: &Value, keep_background: bool) -> Result<Value>
     if explicit.is_some()
         && target.size.is_none()
         && s.active().is_some_and(|d| d.doc.has_artboards() && canvas_artboard(&d.doc).is_none())
-        && let Some(out) = crate::artboard_cmds::hr_model::crop(s, r)
+        && let Some(out) = crate::artboard_cmds::hr_model::crop(s, r, delete)
     {
         return out;
     }

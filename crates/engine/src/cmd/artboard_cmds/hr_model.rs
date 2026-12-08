@@ -144,13 +144,28 @@ pub fn artboard_size(s: &mut Session, (w, h): (u32, u32), (ax, ay): (f64, f64)) 
 /// The Crop tool's frame on a document with artboards that the canvas crop doesn't cover (several
 /// boards, or one that no longer fills the canvas): the active board takes the frame. Pixels past
 /// it stay, hidden. `None` when the model is off or there is no board.
-pub fn crop(s: &mut Session, r: Rect) -> Option<Result<Value>> {
+pub fn crop(s: &mut Session, r: Rect, delete: bool) -> Option<Result<Value>> {
     if !enabled() || r.is_empty() {
         return None;
     }
     let (id, _) = active_board(s)?;
     let rect = [i64::from(r.x0), i64::from(r.y0), i64::from(r.width()), i64::from(r.height())];
-    Some(s.execute("layer.artboard.set", json!({"layer": id.0, "rect": rect, "moveContents": false})))
+    let set = json!({"layer": id.0, "rect": rect, "moveContents": false});
+    if !delete {
+        return Some(s.execute("layer.artboard.set", set));
+    }
+    // Delete Cropped Pixels (UPSTREAM.md › The active artboard is the canvas): the board's pixel
+    // layers lose what lies past the new board, in the same undo step.
+    Some(crate::analysis_cmds::compound(s, "Crop", |s| {
+        let out = s.execute("layer.artboard.set", set)?;
+        s.edit("Crop", |doc, _| {
+            if let Some(children) = doc.layer_mut(id).and_then(Layer::children_mut) {
+                crate::image_cmds::delete_cropped_pixels(children, r);
+            }
+            Ok(())
+        })?;
+        Ok(out)
+    }))
 }
 
 /// What a flat export (PNG, JPG, TIFF…) writes: the active artboard
