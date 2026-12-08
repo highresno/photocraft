@@ -136,8 +136,14 @@ impl HrDirt {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum HrFlarePart {
+    /// Glow and halo.
+    Glow,
+    /// Starburst and rays.
     Starburst,
     Ghosts,
+    Streak,
+    /// Off = a round aperture (no blades).
+    Aperture,
     Dirt,
 }
 
@@ -348,8 +354,17 @@ impl HrFlare {
     fn lit(mut self) -> Self {
         for part in std::mem::take(&mut self.off) {
             match part {
-                HrFlarePart::Starburst => self.starburst = 0.0,
+                HrFlarePart::Glow => {
+                    self.glow = 0.0;
+                    self.halo = 0.0;
+                }
+                HrFlarePart::Starburst => {
+                    self.starburst = 0.0;
+                    self.rays = 0.0;
+                }
                 HrFlarePart::Ghosts => self.ghosts = 0.0,
+                HrFlarePart::Streak => self.streak = 0.0,
+                HrFlarePart::Aperture => self.blades = 0.0,
                 HrFlarePart::Dirt => self.dirt = 0.0,
             }
         }
@@ -672,6 +687,9 @@ mod tests {
         let p = prep(&f, b, (0.5, 0.5)).unwrap();
         assert!(p.ghosts.is_empty() && p.dirt.is_none() && p.star.is_some());
         assert!(f.ghosts > 0.0 && f.dirt > 0.0);
+        f.streak = 50.0;
+        f.set_on(HrFlarePart::Streak, false);
+        assert!(prep(&f, b, (0.5, 0.5)).unwrap().streak == 0.0 && f.streak > 0.0);
         f.set_on(HrFlarePart::Ghosts, true);
         assert!(!prep(&f, b, (0.5, 0.5)).unwrap().ghosts.is_empty());
     }

@@ -65,16 +65,22 @@ the same commit. Format:
 
 ### Section headers with on/off (since 2026-12-08)
 - What: a folding group of effect settings can carry a check box in its header that turns the
-  whole group off (its controls dim, its values stay). Lens Flare's Starburst, Ghosts and Coating,
-  Lens Dirt and Light from Image use it; Light from Image's box replaces the old "Flares from
-  bright parts of the image" check box. A flare saves the groups that are off as
-  `"off": ["starburst", "ghosts", "dirt"]` (left out when empty, so older files load unchanged).
+  whole group off (its controls dim, its values stay). Lens Flare's panel is regrouped this way
+  (Magnus picked the layout 2026-12-08): Size, Intensity and Angle stay on top under Lens and
+  Tint; then **Glow** (Glow, Halo, Softness; open by default), **Starburst** (Starburst, Starburst
+  Size, Rays, Irregularity), **Ghosts** (Ghosts, Ghost Count, Ghost Size, Coating, Coating Shift,
+  Chromatic Aberration), **Streak**, **Aperture** (Aperture Blades, Blade Roundness; off = round),
+  **Lens Dirt** and **Light from Image** (its box replaces the old "Flares from bright parts of the
+  image" check box). Off: Glow zeroes glow and halo, Starburst zeroes starburst and rays. A flare
+  saves the groups that are off as `"off": [...]` (left out when empty, so older files load
+  unchanged).
 - Why: Magnus wants a quick way to switch a whole part of an effect off and back on without
-  losing its settings; other effects with groups should reuse the same header.
+  losing its settings, and controls that belong together side by side; other effects with
+  groups should reuse the same header.
 - Files: `crates/ui-egui/src/widgets/hr_section.rs` (new: `toggle_section`), `widgets.rs` (mod
-  line), `dialogs/hr_flare_pins.rs` (`part_section`, `image_light`), `crates/algo/src/hr_flare.rs`
-  (`HrFlarePart`, `off`, `is_on`, `set_on`, `lit` called in `prep`), `crates/engine/src/
-  filters_ext.rs` (params doc).
+  line), `dialogs/hr_flare_pins.rs` (`body`, `part_section`, `image_light`),
+  `crates/algo/src/hr_flare.rs` (`HrFlarePart`, `off`, `is_on`, `set_on`, `lit` called in `prep`),
+  `crates/engine/src/filters_ext.rs` (params doc).
 - On sync: upstream has no Lens Flare of this kind; nothing to merge. If upstream adds its own
   folding-section widget, consider moving `toggle_section` onto it.
 
