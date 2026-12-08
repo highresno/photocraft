@@ -336,6 +336,16 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         h.update(&crate::fx_layer_cmds::masks_fingerprint(Some(l)));
         placed_key = *h.finalize().as_bytes();
     }
+    // fork: centred and canvas-sized filters (Lens Flare, Radial Blur, Clouds…) use the layer's
+    // artboard as the canvas, so they stay put when other boards change the hidden canvas
+    // (UPSTREAM.md › The active artboard is the canvas).
+    let board = crate::fx_layer_cmds::stack_owner(&doc.layers, sm).map_or(canvas, |l| crate::artboard_cmds::hr_canvas::rect(doc, Some(l.id)));
+    if board != canvas {
+        let mut h = blake3::Hasher::new();
+        h.update(&placed_key);
+        h.update(format!("board:{board:?}").as_bytes());
+        placed_key = *h.finalize().as_bytes();
+    }
     if photocraft_io::svg::is_svg(&bytes) {
         let mut h = blake3::Hasher::new();
         h.update(&placed_key);
@@ -402,7 +412,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         ctx.check()?;
         ctx.progress(i as f32 / n, "");
         let bounds = match object_bounds {
-            _ if !renders_in_object(f) => canvas,
+            _ if !renders_in_object(f) => board, // fork: the layer's artboard
             Some(b) => b,
             None => *object_bounds.insert(filter_bounds(f, &placed()?.surface, canvas)),
         };

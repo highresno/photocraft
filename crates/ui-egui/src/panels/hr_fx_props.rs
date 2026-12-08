@@ -463,7 +463,8 @@ fn apply_stage(app: &mut PhotocraftApp, layer: u64, index: usize, fields: &Map<S
 /// the layer's own pixels for Lens Flare and the render filters, else the canvas.
 fn filter_bounds(app: &PhotocraftApp, layer: LayerId, command: &str) -> Option<[f64; 4]> {
     let st = app.session.active()?;
-    let canvas = st.doc.bounds();
+    // The layer's artboard is its canvas, as in the render (UPSTREAM.md › The active artboard is the canvas).
+    let canvas = photocraft_engine::artboard_cmds::hr_canvas::rect(&st.doc, Some(layer));
     let in_object = matches!(command, "filter.render.clouds" | "filter.render.differenceClouds" | "filter.render.fibers" | "filter.render.lensFlare");
     let own = match st.doc.layer(layer).map(|l| &l.content) {
         Some(photocraft_doc::LayerContent::Raster(s)) if in_object => Some(s.content_bounds()),

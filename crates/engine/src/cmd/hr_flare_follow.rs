@@ -136,7 +136,6 @@ fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
 /// Follow every layer's moves, scales and turns this edit made (see the module docs).
 pub(crate) fn follow(before: &Document, doc: &mut Document) {
     let b = doc.bounds();
-    let c = [f64::from(b.x0), f64::from(b.y0), f64::from(b.width().max(1)), f64::from(b.height().max(1))];
     if before.bounds() != b {
         // A canvas change (crop, canvas size, image size) is its own matter.
         return;
@@ -153,6 +152,9 @@ pub(crate) fn follow(before: &Document, doc: &mut Document) {
         }
     }
     for (id, d) in todo {
+        // The layer's artboard is its canvas (UPSTREAM.md › The active artboard is the canvas).
+        let b = crate::artboard_cmds::hr_canvas::rect(doc, Some(id));
+        let c = [f64::from(b.x0), f64::from(b.y0), f64::from(b.width().max(1)), f64::from(b.height().max(1))];
         let mut changed = false;
         if let Some(sm) = doc.layer_mut(id).and_then(Layer::filter_stack_mut) {
             for f in &mut sm.smart_filters {

@@ -105,8 +105,11 @@ pub(crate) fn window(app: &PhotocraftApp, dialog: u64, ui: &mut egui::Ui, f: &mu
     // View state, sanitised: a corrupt field must not divide by zero or draw off the texture.
     let mut zoom = f.get(ZOOM_FIELD).and_then(Value::as_f64).map(|v| v as f32).filter(|z| z.is_finite() && *z > 0.0).unwrap_or(DEFAULT_ZOOM);
     zoom = zoom.clamp(MIN_ZOOM, MAX_ZOOM);
-    let mut cx = f.get(CENTER_X_FIELD).and_then(Value::as_f64).map(|v| v as f32).filter(|v| v.is_finite()).unwrap_or(doc.x / 2.0);
-    let mut cy = f.get(CENTER_Y_FIELD).and_then(Value::as_f64).map(|v| v as f32).filter(|v| v.is_finite()).unwrap_or(doc.y / 2.0);
+    // fork: it opens on the centre of the active artboard (UPSTREAM.md › The active artboard is the canvas).
+    let board = app.session.active().map(|st| crate::canvas::hr_canvas::rect(app, &st.doc));
+    let (bx, by) = board.map_or((doc.x / 2.0, doc.y / 2.0), |r| ((r.x0 as f32 + r.x1 as f32) / 2.0, (r.y0 as f32 + r.y1 as f32) / 2.0));
+    let mut cx = f.get(CENTER_X_FIELD).and_then(Value::as_f64).map(|v| v as f32).filter(|v| v.is_finite()).unwrap_or(bx);
+    let mut cy = f.get(CENTER_Y_FIELD).and_then(Value::as_f64).map(|v| v as f32).filter(|v| v.is_finite()).unwrap_or(by);
     (cx, cy) = clamp_center(cx, cy, doc.x, doc.y);
 
     let width = ui.available_width().max(140.0);

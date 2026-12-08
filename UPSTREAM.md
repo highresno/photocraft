@@ -104,6 +104,13 @@ the same commit. Format:
   copies the board (`edit_cmds.rs` `copy`). Code that only gets a `Document` finds its active
   layer through `hr_canvas::noted_active`, recorded at the start of every command
   (`note_active` in `jobs.rs` `dispatch`). Export › Artboards to Files still writes every board.
+- Filters measure from the layer's artboard: a destructive filter's centre and Clouds/Fibers size
+  (`filters.rs`, `doc_bounds`), live and smart filters that are not drawn inside the object
+  (`smart_cmds/rendering.rs` `render_in`: `board`, hashed into the placed key), points that
+  follow a moved layer (`hr_flare_follow.rs`), and the shell's pins and centres
+  (`dialogs/blur_pins.rs`, `dialogs/hr_flare_pins.rs`, `panels/hr_fx_props.rs` `filter_bounds`).
+  A filter dialog's preview window opens on the board's centre (`filter_preview_ui.rs`). Live
+  effects whose centre was stored against the old hidden canvas may sit somewhere else once.
 - On sync: a new `Guides { .. }` literal upstream needs `..Default::default()`. If upstream
   changes how guides map under `transform_doc_marks`, map `hr_boards` the same way. If upstream
   adds a feature that measures "the canvas", route it through `hr_canvas`.
