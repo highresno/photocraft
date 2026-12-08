@@ -32,6 +32,7 @@ pub(crate) const EFFECTS: &[(&str, &str, &str)] = &[
     (more::HALFTONE, "Halftone", "circle-dot"),
     (more::LINES, "Line Fill", "scan-line"),
     (more::SCRIBBLE, "Scribble Fill", "pencil"),
+    (more::COPY, "Copy Shape", "copy"),
 ];
 
 enum Kind {
@@ -48,6 +49,8 @@ enum Kind {
     Targets,
     /// fork: one number that sets both `min` and `max` (an Even ramp).
     Both(f32, f32, &'static str),
+    /// fork: a shape layer of the document, picked by name (Copy Shape).
+    Layer,
 }
 
 struct Field {
@@ -143,6 +146,14 @@ const SCRIBBLE: &[Field] = &[
     f("seed", "", Kind::Seed),
 ];
 
+// fork: Copy Shape (UPSTREAM.md › Vector Effects test notes).
+const COPY: &[Field] = &[
+    f("source", "Shape", Kind::Layer),
+    f("sample", "Sample", Kind::Pick(&[("both", "Fill and Stroke"), ("fill", "Fill"), ("stroke", "Stroke")])),
+    f("appearance", "Source Appearance", Kind::Pick(&[("effects", "With Its Effects"), ("original", "Original Shape")])),
+    f("position", "Position", Kind::Pick(&[("center", "Centered on Each Shape"), ("source", "Where the Shape Is")])),
+];
+
 fn fields(command: &str) -> &'static [Field] {
     match command {
         more::TRIM => TRIM,
@@ -156,6 +167,7 @@ fn fields(command: &str) -> &'static [Field] {
         more::HALFTONE => HALFTONE,
         more::LINES => LINES,
         more::SCRIBBLE => SCRIBBLE,
+        more::COPY => COPY,
         _ => &[],
     }
 }
@@ -244,6 +256,26 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
                     o.insert("max".into(), json!(f64::from(v)));
                 }
             }
+            Kind::Layer => {
+                let mut cur = o.get(fd.key).and_then(Value::as_u64).unwrap_or(0);
+                let names: Vec<(u64, String)> = app
+                    .session
+                    .active()
+                    .map(|st| {
+                        st.doc
+                            .walk()
+                            .into_iter()
+                            .filter(|(_, _, l)| matches!(l.content, photocraft_doc::LayerContent::Shape(_)) && !photocraft_engine::cmd::hr_vector_fx::is_generated(l))
+                            .map(|(_, _, l)| (l.id.0, l.name.clone()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let mut opts: Vec<(u64, &str)> = vec![(0, tl!("Choose a shape…"))];
+                opts.extend(names.iter().map(|(id, n)| (*id, n.as_str())));
+                if crate::panels::hr_vector_fx_ui::pick_row(ui, "hr-vfx-copy-source", tl!(fd.label), &mut cur, &opts) {
+                    o.insert(fd.key.into(), json!(cur));
+                }
+            }
             Kind::Seed => {
                 if widgets::secondary_button(ui, tl!("New Random Pattern"), 0.0).clicked() {
                     let s = o.get(fd.key).and_then(Value::as_u64).unwrap_or(1);
@@ -259,6 +291,9 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
     if command == more::TRIM {
         let each = o.get("individually").and_then(Value::as_bool).unwrap_or(false);
         hint(ui, if each { tl!("Every path is trimmed on its own, from its own start.") } else { tl!("All paths in the layer are trimmed as one long path, one after the other.") });
+    }
+    if command == more::COPY {
+        hint(ui, tl!("Each shape is drawn as a live copy of the picked shape; edit that shape and the copies follow."));
     }
     if command == more::BLEND {
         hint(ui, tl!("Each shape in the Vector layer blends into the next one above it, shape and colour."));

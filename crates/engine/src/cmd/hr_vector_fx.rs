@@ -44,6 +44,8 @@ pub mod more;
 // Effects test notes).
 #[path = "hr_vector_fx_shape.rs"]
 pub mod shape;
+#[path = "hr_vector_fx_copy.rs"]
+mod copy;
 
 const CMD: &str = "vector.effects";
 /// The command (and stage command) of a Symmetry effect.
@@ -422,6 +424,8 @@ struct Ctx<'a> {
     /// fork: Trim Path over all the layer's shapes as one run: (the Trim stage's index, how far
     /// into the run this shape starts, the run's length) (UPSTREAM.md › Vector Effects test notes).
     trim: Option<(usize, f64, f64)>,
+    /// fork: the shapes Copy Shape stages copy (UPSTREAM.md › Vector Effects test notes).
+    copies: Option<&'a copy::CopyMap>,
 }
 
 /// A piece's own fill and stroke, when it differs from its source's (Blend's steps).
@@ -554,6 +558,14 @@ fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>, Vec<Option
                     looks.push(Some((lerp_fill(&sh.fill, &next.fill, t), lerp_stroke(&sh.stroke, &next.stroke, t))));
                     geoms.push(pd);
                 }
+            }
+            Op::More(more::Fx::Copy(c)) => {
+                let Some(picked) = ctx.copies.and_then(|m| m.get(&(c.source, c.appearance == "effects"))) else { continue };
+                (geoms, looks) = copy::apply(c, &geoms, picked);
+                if geoms.is_empty() {
+                    return (Vec::new(), Vec::new());
+                }
+                continue;
             }
             Op::More(more::Fx::Trim(t)) if !t.individually && ctx.trim.is_some_and(|(i, _, _)| i == k) => {
                 let (_, before, total) = ctx.trim.unwrap_or_default();
@@ -858,9 +870,14 @@ pub fn refresh(doc: &mut Document) {
         live_sources.extend(srcs.iter().map(|l| l.id));
         let native_fx = super::hr_vector_native::effects_of(v);
         let overlay = super::hr_vector_native::overlay(&native_fx);
+        // fork: Copy Shape's picked shapes, read now; a change to them regenerates.
+        let copies = copy::map_for(&snapshot, ops, &srcs);
         let key = key_of(ops, &masks_key(v), &srcs, &remembered) + &format!("{:016x}", {
             let mut h = DefaultHasher::new();
             format!("{native_fx:?}").hash(&mut h);
+            let mut picked: Vec<_> = copies.iter().collect();
+            picked.sort_by_key(|(k, _)| **k);
+            format!("{picked:?}").hash(&mut h);
             h.finish()
         });
         // A source whose Fill was changed by hand shows again: regenerate (with that Fill).
@@ -913,7 +930,7 @@ pub fn refresh(doc: &mut Document) {
             for l in &chain {
                 if let LayerContent::Shape(sh) = &l.content {
                     let upto: Vec<Op> = shape::own_ops(l).into_iter().chain(ops.get(..k).unwrap_or_default().iter().cloned()).collect();
-                    let (g, _) = geometry(sh, &upto, Ctx { guide: guide_pd.as_ref(), next: None, trim: None });
+                    let (g, _) = geometry(sh, &upto, Ctx { guide: guide_pd.as_ref(), next: None, trim: None, copies: Some(&copies) });
                     runs.push((l.id, run_total));
                     run_total += g.iter().map(more::path_length).sum::<f64>();
                 }
@@ -933,7 +950,7 @@ pub fn refresh(doc: &mut Document) {
             let own = shape::own_ops(src);
             let all_ops: Vec<Op> = own.iter().cloned().chain(ops.iter().cloned()).collect();
             let trim = trim_at.zip(runs.iter().find(|(id, _)| *id == src.id)).map(|(k, (_, before))| (k + own.len(), *before, run_total));
-            let ctx = Ctx { guide: guide_pd.as_ref(), next, trim };
+            let ctx = Ctx { guide: guide_pd.as_ref(), next, trim, copies: Some(&copies) };
             let fill = own_fill(src, &remembered);
             let mut below = src.id;
             // Where the effect masks hide the effect, the drawn shape shows as it is.
@@ -1452,6 +1469,7 @@ pub fn specs() -> Vec<CommandSpec> {
         more_spec!(more::BLEND, "Blend", "Add Blend", r#"{"layer":id?,"steps":1..500=5} (adds a live Blend: steps that turn each shape of the Vector layer into the next one up, shape and colour) → {layer,index}"#),
         more_spec!(more::HALFTONE, "Halftone", "Add Halftone", r#"{"layer":id?,"pattern":"dots"|"squares"|"diamonds"="dots","spacing":2..2000=12,"angle":deg=45,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=100,"invert":bool=false} (adds a live Halftone: filled shapes become real dots) → {layer,index}"#),
         more_spec!(more::LINES, "Line Fill", "Add Line Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"wave":px=0,"wavelength":px=60,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=90,"invert":bool=false} (adds a live Line Fill: engraving lines) → {layer,index}"#),
+        more_spec!(more::COPY, "Copy Shape", "Add Copy Shape", r#"{"layer":id?,"source":layer id (a shape layer anywhere; 0 = none),"sample":"fill"|"stroke"|"both"="both","appearance":"effects"|"original"="effects" (with the picked shape's vector effects, or as drawn),"position":"center"|"source"="center" (centred on each shape, or where the picked shape is)} (adds a live Copy Shape: each shape is drawn as a copy of the picked one) → {layer,index}"#),
         more_spec!(more::SCRIBBLE, "Scribble Fill", "Add Scribble Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"width":px=2,"variation":0..100=30,"overshoot":px=4,"smooth":bool=true,"seed":int=1} (adds a live Scribble Fill) → {layer,index}"#),
         CommandSpec {
             id: CMD,

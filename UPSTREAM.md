@@ -3377,6 +3377,14 @@ the same commit. Format:
   `own_ops`, `any_own`, `strip_vector`, `expand_shape`; `hr_vector_fx::fx_target`, `shapes_of`;
   `hr_apply_effects.rs`; the shape's own Lattice Warp grid shows first in
   `hr_vector_fx_more_ui::pick`). Effect masks on a shape's own stages are not used yet.
+- New vector effect **Copy Shape**: each shape it gets (or each copy from effects below it) is
+  drawn as a live copy of a shape layer picked by name from anywhere in the Layers panel;
+  Sample: Fill and Stroke / Fill / Stroke; Source Appearance: With Its Effects (its own and its
+  Vector layer's vector effects, Blend/Copy/Along a Path left out so nothing loops) / Original
+  Shape; Position: Centered on Each Shape / Where the Shape Is. Changes to the picked shape
+  regenerate (its pieces are in the regeneration key). Files: `cmd/hr_vector_fx_copy.rs`,
+  `more::COPY`/`CopyShape`, `Ctx::copies` and the Copy arm in `hr_vector_fx::geometry`, spec in
+  `hr_vector_fx::specs`, UI `Kind::Layer` and `COPY` fields in `hr_vector_fx_more_ui.rs`; glossary rows.
 - On sync: nothing upstream knows about it.
 
 Newest first.

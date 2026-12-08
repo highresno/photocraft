@@ -52,6 +52,9 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Effects (on a layer) | layer style, `lfx`, `layer.layerStyle.*`, `layer.liveEffects.*` | `dialogs/layer_style.rs`, `panels/hr_fx_props.rs` | Layer Style, Smart Filters (upstream) |
 | Effects menu | menu path `"Filter"` | `hr_labels::top_menu` | Filter |
 | Vector Effects / Pixel Effects | the Effects menu's two tabs: `hr_vector_fx*` / the `"Filter"` catalogue | `menus/hr_effects_tabs.rs` | Add Effect submenus (until 2026-12-08) |
+| Copy Shape | vector effect `vector.fx.copyShape` (`more::CopyShape`) | `cmd/hr_vector_fx_copy.rs` | new 2026-12-08 |
+| Each Path Separately | Trim Path's `individually` | `cmd/hr_vector_fx_more.rs` | Each subpath on its own (until 2026-12-08) |
+| Apply To (Fill, Stroke) | fill patterns' `fill` / `stroke` (`more::Targets`) | `cmd/hr_vector_fx_more.rs` | new 2026-12-08 |
 | Add Effect menu | layer styles only (Drop Shadow to Pattern Overlay) | `dialogs/layer_style.rs` `add_effect_menu` | |
 | Apply All Effects | `cmd::hr_apply_effects` | engine | Rasterize Layer Style |
 | Layer mask | `Layer::mask`, `MaskRef::Layer`, mask kind `"layer"` | `crates/doc`, `panels/hr_mask_kit.rs` | |

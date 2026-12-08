@@ -331,3 +331,17 @@ fn an_effect_on_one_shape_changes_only_that_shape_and_applies_to_it_alone() {
     assert!(super::super::symmetry_stages(doc.layer(v).unwrap()).len() == 1);
     assert!(pixel(&s, 160, 40)[0] < 0.1 && pixel(&s, 40, 40)[0] < 0.1, "the copy is mirrored by the layer's Symmetry");
 }
+
+#[test]
+fn copy_shape_draws_the_picked_shape_in_place() {
+    let (mut s, _, ids) = layer_of(&[([20, 80, 40, 40], "#000000"), ([140, 70, 30, 50], "#000000")]);
+    s.execute("layer.select", json!({"layer": ids[0].0})).unwrap();
+    s.execute(COPY, json!({"source": ids[1].0})).unwrap();
+    // The square at (40, 100) is now a 30 × 50 bar centred there.
+    assert!(pixel(&s, 40, 78)[0] < 0.1, "taller than the square");
+    assert!(pixel(&s, 22, 100)[0] > 0.9, "narrower than the square");
+    // Stroke only of a shape without stroke: nothing drawn.
+    let shape = ids[0].0;
+    s.execute("layer.smartFilter.setParams", json!({"layer": shape, "index": 0, "params": {"sample": "stroke"}})).unwrap();
+    assert!(pixel(&s, 40, 100)[0] > 0.9, "no fill sampled");
+}

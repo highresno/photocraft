@@ -34,9 +34,33 @@ pub const HALFTONE: &str = "vector.fx.halftone";
 pub const LINES: &str = "vector.fx.lineFill";
 pub const SCRIBBLE: &str = "vector.fx.scribble";
 pub const BLEND: &str = "vector.fx.blend";
+/// fork: Copy Shape (UPSTREAM.md › Vector Effects test notes).
+pub const COPY: &str = "vector.fx.copyShape";
 
 /// Every command of this module.
-pub const COMMANDS: [&str; 12] = [LATTICE, TRIM, ROUGHEN, WAVE, ROUND, PUCKER, TWIST, REPEAT, BLEND, HALFTONE, LINES, SCRIBBLE];
+pub const COMMANDS: [&str; 13] = [LATTICE, TRIM, ROUGHEN, WAVE, ROUND, PUCKER, TWIST, REPEAT, BLEND, HALFTONE, LINES, SCRIBBLE, COPY];
+
+/// fork: Copy Shape: each shape (or copy) the effect gets is replaced by a live copy of another
+/// shape layer, picked by name from any layer, centred on it or left where the picked shape is
+/// (UPSTREAM.md › Vector Effects test notes). Run by `hr_vector_fx`, which knows the document.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CopyShape {
+    /// The shape layer to copy (0 = none picked yet).
+    pub source: u64,
+    /// What of its look comes along: "fill" | "stroke" | "both".
+    pub sample: String,
+    /// "effects": as its vector effects leave it; "original": the shape as drawn.
+    pub appearance: String,
+    /// "center": centred on each shape the effect gets; "source": where the picked shape is.
+    pub position: String,
+}
+
+impl Default for CopyShape {
+    fn default() -> Self {
+        CopyShape { source: 0, sample: "both".into(), appearance: "effects".into(), position: "center".into() }
+    }
+}
 
 /// Most anchors one effect makes of one piece, and most pattern shapes in one fill.
 const MAX_POINTS: usize = 20_000;
@@ -316,6 +340,7 @@ pub enum Fx {
     Halftone(Halftone),
     Lines(LineFill),
     Scribble(Scribble),
+    Copy(CopyShape),
 }
 
 fn fin(v: f64, lo: f64, hi: f64, def: f64) -> f64 {
@@ -397,6 +422,19 @@ pub fn parse(command: &str, params: &Value) -> Option<Fx> {
             Fx::Blend(b)
         }
         LATTICE => Fx::Lattice(lattice_safe(read(params))),
+        COPY => {
+            let mut c: CopyShape = read(params);
+            if !matches!(c.sample.as_str(), "fill" | "stroke" | "both") {
+                c.sample = "both".into();
+            }
+            if !matches!(c.appearance.as_str(), "effects" | "original") {
+                c.appearance = "effects".into();
+            }
+            if !matches!(c.position.as_str(), "center" | "source") {
+                c.position = "center".into();
+            }
+            Fx::Copy(c)
+        }
         HALFTONE => {
             let mut h: Halftone = read(params);
             if !matches!(h.pattern.as_str(), "dots" | "squares" | "diamonds") {
@@ -472,6 +510,7 @@ impl Fx {
             Fx::Blend(_) => true,
             Fx::Lattice(l) => l.points.iter().any(|p| p[0] != 0.0 || p[1] != 0.0),
             Fx::Halftone(_) | Fx::Lines(_) | Fx::Scribble(_) => true,
+            Fx::Copy(c) => c.source != 0,
         }
     }
 
@@ -490,6 +529,7 @@ impl Fx {
             Fx::Halftone(v) => serde_json::to_value(v),
             Fx::Lines(v) => serde_json::to_value(v),
             Fx::Scribble(v) => serde_json::to_value(v),
+            Fx::Copy(v) => serde_json::to_value(v),
         }
         .unwrap_or(Value::Null)
     }
@@ -547,7 +587,7 @@ pub fn apply(fx: &Fx, geoms: Vec<PathData>, area: bool, guide: Option<&PathData>
             None => geoms,
         },
         Fx::Repeat(r) => repeat(r, geoms),
-        Fx::Blend(_) => geoms,
+        Fx::Blend(_) | Fx::Copy(_) => geoms,
         Fx::Halftone(_) | Fx::Lines(_) | Fx::Scribble(_) if !area => geoms,
         _ => geoms.iter().map(|g| one(fx, g)).collect(),
     }
@@ -568,7 +608,7 @@ fn one(fx: &Fx, g: &PathData) -> PathData {
         Fx::Halftone(h) => halftone(g, h),
         Fx::Lines(l) => line_fill(g, l),
         Fx::Scribble(s) => scribble(g, s),
-        Fx::Repeat(_) | Fx::Blend(_) => g.clone(),
+        Fx::Repeat(_) | Fx::Blend(_) | Fx::Copy(_) => g.clone(),
     }
 }
 
