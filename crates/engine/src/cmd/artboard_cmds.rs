@@ -542,6 +542,9 @@ fn add_beside(s: &mut Session, p: &Value) -> Result<Value> {
     let src = d.doc.layer(id).and_then(Layer::artboard).cloned().ok_or_else(|| bad(cmd, "the layer is not an artboard"))?;
     let side = p.get("side").and_then(Value::as_str).unwrap_or("right");
     let duplicate = p.get("duplicate").and_then(Value::as_bool).unwrap_or(false);
+    // fork: the Artboard tool's background for a new board, as a drawn board gets it (UPSTREAM.md
+    // › The active artboard is the canvas).
+    let background = background_param(p, cmd)?.unwrap_or(src.background);
     let [x0, y0, w, h] = xywh(src.rect);
     let gap = i64::from(GAP);
     // In i64: edges ± a board and a gap can pass the i32 range (#931); `board_rect` checks.
@@ -603,7 +606,7 @@ fn add_beside(s: &mut Session, p: &Value) -> Result<Value> {
             nid
         } else {
             let mut g = Layer::group(next_artboard_name(doc), vec![]);
-            set_artboard(&mut g, Artboard { rect, background: src.background, preset: src.preset.clone() });
+            set_artboard(&mut g, Artboard { rect, background, preset: src.preset.clone() });
             doc.insert_above(Some(id), g)
         };
         let fitted = fit_canvas(doc);
@@ -840,7 +843,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.artboard.addBeside",
             "Add Artboard Beside",
             &[],
-            r##"{"layer":id? (default: the active artboard),"side":"left|right|top|bottom"="right","duplicate":bool=false (copy the board with its contents instead of an empty one)} → {layer, rect} (the Artboard tool's "+" buttons: same size, a 100 px gap away, past any board in the way)"##,
+            r##"{"layer":id? (default: the active artboard),"side":"left|right|top|bottom"="right","duplicate":bool=false (copy the board with its contents instead of an empty one),"background":"white|black|transparent|#rrggbb"? (fork: a new empty board's background; default: the source board's)} → {layer, rect} (the Artboard tool's "+" buttons: same size, a 100 px gap away, past any board in the way)"##,
             has_active_artboard,
             add_beside
         ),

@@ -239,7 +239,10 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) ->
             // A "+" button: a board the size of the selected one on that side (⌥: a copy).
             if let Some((id, side)) = plus_at(app, p) {
                 app.ui.artboard_tool.drag = None;
-                let r = app.run("layer.artboard.addBeside", json!({"layer": id.0, "side": side, "duplicate": mods.alt}));
+                // fork: a new empty board gets the bar's background, as a drawn one does.
+                let params = json!({"layer": id.0, "side": side, "duplicate": mods.alt});
+                let params = if mods.alt { params } else { bar::with_background(app, params) };
+                let r = app.run("layer.artboard.addBeside", params);
                 report(app, r);
                 return true;
             }

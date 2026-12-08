@@ -459,7 +459,7 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         ui.close();
                     }
                     if ui.button(tl!("Add Artboard Beside")).clicked() {
-                        command = Some(("layer.artboard.addBeside", json!({"layer": id.0})));
+                        command = Some(("layer.artboard.addBeside", crate::tools::artboard_tool::bar::with_background(app, json!({"layer": id.0}))));
                         ui.close();
                     }
                     ui.separator();
@@ -502,7 +502,7 @@ fn footer_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, current: Option<Scope>
         }
         if icons::button(ui, "plus", 24.0, false, tl!("New Artboard beside the active one")).clicked() {
             let r = match board {
-                Some(id) => app.run("layer.artboard.addBeside", json!({"layer": id.0})),
+                Some(id) => app.run("layer.artboard.addBeside", crate::tools::artboard_tool::bar::with_background(app, json!({"layer": id.0}))),
                 None => {
                     let ctx = ui.ctx().clone();
                     crate::menus::invoke(app, &ctx, "layer.new.artboard", json!({}))
