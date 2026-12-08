@@ -172,6 +172,22 @@ the same commit. Format:
   commands out of the modal. Other long jobs (Content-Aware Fill, saves in the foreground, …)
   keep upstream's dialog.
 
+### Copy Full Layers (since 2026-12-08)
+- What: Edit › Copy Full Layers (Ctrl+Alt+C, also in the layer right-click menu next to a new
+  plain Copy row) copies the selected layers whole, with everything they hold: art moved past
+  their artboard's edge or off the canvas is kept, not cut. Hidden layers among several stay
+  hidden; a pixel selection is ignored. Paste recreates the layers as Copy does. Artboard Size
+  lost its Ctrl+Alt+C (Magnus picked this 2026-12-08); it stays in the Image menu and Search.
+- Why: Copy (Ctrl+C) gives what the canvas shows; Magnus also needs the full element when he has
+  moved it partly outside a board and wants to use it elsewhere.
+- Files: `crates/engine/src/cmd/edit_cmds.rs` (`copy_full`, `unclipped` flag on
+  `shown_in_place`, `edit.copyFullLayers` spec), `crates/ui-egui/src/menu_catalog.rs` (Edit row,
+  Artboard Size shortcut), `panels/layer_menu_ui.rs`, `app/commands.rs` (OS clipboard mirror),
+  shortcut test in `input/shortcut_dispatch/tests.rs`; test
+  `copy_full_layers_keeps_art_past_the_board_edge` in `edit_cmds/tests.rs`.
+- On sync: if upstream adds a Cmd+Alt+C binding or changes `copy`, keep Copy Full Layers on its
+  own command rendering in place with the ancestor boards turned into plain groups.
+
 ### Copying layers copies what the canvas shows (since 2026-12-08)
 - What: Copy with several layers selected (or a group, fill or other layer without pixels of its
   own) puts on the clipboard what those layers show on the canvas: still inside their artboard

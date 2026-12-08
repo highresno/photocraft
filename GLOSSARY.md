@@ -47,6 +47,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Artboard Size | `image.canvasSize` | menu catalog | Canvas Size |
 | Finder (Layers search) | `hr_layers_finder` | `panels/hr_layers_finder.rs` | |
 | Generative layer | `hrgen:data` in layer XMP | `hr_genfill_ui.rs`, `engine/src/hr_genfill_cmds.rs` | |
+| Copy Full Layers (Ctrl+Alt+C) | `edit.copyFullLayers` (`copy_full`) | `crates/engine/src/cmd/edit_cmds.rs` | new 2026-12-08; Copy (Ctrl+C) = what the canvas shows |
 
 ## Effects and masks
 

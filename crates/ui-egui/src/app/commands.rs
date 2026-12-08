@@ -89,7 +89,7 @@ impl PhotocraftApp {
         // Clipboard commands during Free Transform: commit the box first, as Photoshop does.
         // Unlike PRECHECKED commands these skip Session::precheck (it is not complete for
         // clipboard commands); only the transform commit is needed before the command runs.
-        if self.ui.transform.is_some() && matches!(id, "edit.copy" | "edit.cut" | "edit.copyMerged") {
+        if self.ui.transform.is_some() && matches!(id, "edit.copy" | "edit.cut" | "edit.copyMerged" | "edit.copyFullLayers") {
             transform_tool::commit(self);
             if transform_tool::committing(self).is_some() {
                 return Err(tl!("Free Transform is still being applied; try again when it has finished.").into());
@@ -352,7 +352,7 @@ impl PhotocraftApp {
                 self.ui.selected_path = Some("layer".into());
             }
         }
-        if result.is_ok() && matches!(id, "edit.copy" | "edit.cut" | "edit.copyMerged") {
+        if result.is_ok() && matches!(id, "edit.copy" | "edit.cut" | "edit.copyMerged" | "edit.copyFullLayers") {
             self.clip_external = false;
             self.export_os_clipboard();
             // fork: copied vector shapes go out as SVG and PDF too (UPSTREAM.md › Copy vector art).

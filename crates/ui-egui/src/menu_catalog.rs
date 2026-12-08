@@ -83,6 +83,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Edit"], "---", None, "---"),
     (&["Edit"], "Cut", None, "edit.cut"),
     (&["Edit"], "Copy", None, "edit.copy"),
+    (&["Edit"], "Copy Full Layers", Some("Cmd+Alt+C"), "edit.copyFullLayers"), // fork: UPSTREAM.md › Copy Full Layers
     (&["Edit"], "Copy Merged", Some("Cmd+Shift+C"), "edit.copyMerged"),
     (&["Edit"], "Paste", None, "edit.paste"),
     (&["Edit", "Paste Special"], "Paste in Place", Some("Cmd+Shift+V"), "edit.pasteSpecial.pasteInPlace"),
@@ -217,7 +218,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Image"], "Auto Color", Some("Cmd+Shift+B"), "image.autoColor"),
     (&["Image"], "---", None, "---"),
     (&["Image"], "Image Size…", Some("Cmd+Alt+I"), "image.imageSize"),
-    (&["Image"], "Artboard Size…", Some("Cmd+Alt+C"), "image.canvasSize"), // fork: UPSTREAM.md › Illustrator-style artboards
+    (&["Image"], "Artboard Size…", None, "image.canvasSize"), // fork: UPSTREAM.md › Illustrator-style artboards; its Cmd+Alt+C went to Copy Full Layers
     (&["Image"], "Generative Expand…", None, "image.generativeExpand"),    // fork: UPSTREAM.md › Generative Fill
     (&["Image", "Image Rotation"], "180°", None, "image.imageRotation.180"),
     (&["Image", "Image Rotation"], "90° Clockwise", None, "image.imageRotation.90cw"),

@@ -53,6 +53,10 @@ pub fn single_layer_only(id: &str) -> bool {
 pub fn entries(l: &Layer, multi: bool, has_selection: bool) -> Vec<Entry> {
     let mut v: Vec<Entry> = vec![Some((tl!("Blending Options…"), "layer.layerStyle.blendingOptions"))];
     v.push(None);
+    // fork: Copy gives what the canvas shows, Copy Full Layers everything the layers hold
+    // (UPSTREAM.md › Copy Full Layers).
+    v.push(Some((tl!("Copy"), "edit.copy")));
+    v.push(Some((tl!("Copy Full Layers"), "edit.copyFullLayers")));
     v.push(Some((if multi { tl!("Duplicate Layers…") } else { tl!("Duplicate Layer…") }, "layer.duplicate")));
     v.push(Some((if multi { tl!("Delete Layers") } else { tl!("Delete Layer") }, "layer.delete")));
     // Groups the clicked layer, or the whole selection when several layers are selected, after

@@ -156,8 +156,10 @@ fn whole_layers(d: &crate::DocState, ids: &[LayerId]) -> Option<Box<Document>> {
 /// ancestors kept (an artboard clips them, a group's opacity and blending apply), every other
 /// layer left out, and an artboard's background left out unless the board itself was copied.
 /// `force_visible` shows a lone copied layer even when it is hidden (Copy of a hidden group
-/// still copies what it holds); several copied layers keep their own visibility.
-fn shown_in_place(doc: &Document, ids: &[LayerId], force_visible: bool) -> Document {
+/// still copies what it holds); several copied layers keep their own visibility. `unclipped`
+/// (Copy Full Layers) turns the artboards around the copied layers into plain groups, so nothing
+/// is cut at a board's edge; a copied board itself still clips what it holds.
+fn shown_in_place(doc: &Document, ids: &[LayerId], force_visible: bool, unclipped: bool) -> Document {
     fn holds(l: &Layer, ids: &[LayerId], depth: usize) -> bool {
         if ids.contains(&l.id) {
             return true;
@@ -167,7 +169,7 @@ fn shown_in_place(doc: &Document, ids: &[LayerId], force_visible: bool) -> Docum
             _ => false,
         }
     }
-    fn keep(layers: &[Layer], ids: &[LayerId], force_visible: bool, depth: usize) -> Vec<Layer> {
+    fn keep(layers: &[Layer], ids: &[LayerId], force_visible: bool, unclipped: bool, depth: usize) -> Vec<Layer> {
         let mut out = Vec::new();
         for l in layers {
             if ids.contains(&l.id) {
@@ -177,11 +179,13 @@ fn shown_in_place(doc: &Document, ids: &[LayerId], force_visible: bool) -> Docum
             } else if holds(l, ids, depth)
                 && let LayerContent::Group(g) = &l.content
             {
-                let children = keep(&g.children, ids, force_visible, depth + 1);
+                let children = keep(&g.children, ids, force_visible, unclipped, depth + 1);
                 let mut group = l.clone();
                 if let LayerContent::Group(g) = &mut group.content {
                     g.children = children;
-                    if let Some(ab) = &mut g.artboard {
+                    if unclipped {
+                        g.artboard = None;
+                    } else if let Some(ab) = &mut g.artboard {
                         ab.background = photocraft_doc::ArtboardBackground::Transparent;
                     }
                 }
@@ -191,7 +195,7 @@ fn shown_in_place(doc: &Document, ids: &[LayerId], force_visible: bool) -> Docum
         out
     }
     let mut shown = scratch_doc(doc);
-    shown.layers = keep(&doc.layers, ids, force_visible, 0);
+    shown.layers = keep(&doc.layers, ids, force_visible, unclipped, 0);
     shown
 }
 
@@ -353,7 +357,7 @@ fn copy(s: &mut Session, merged: bool) -> Result<Value> {
             // showed art past the board's edge and hidden layers (Magnus 2026-12-08).
             (None, Some(_)) => {
                 let ids = if several.is_empty() { vec![id] } else { several.clone() };
-                let shown = shown_in_place(&d.doc, &ids, several.is_empty());
+                let shown = shown_in_place(&d.doc, &ids, several.is_empty(), false);
                 let clip = lift(&merged_surface(&shown), None, canvas)?;
                 let bounds = if clip.bounds.is_empty() { canvas } else { clip.bounds };
                 Clip { components: None, layers, bounds, ..clip }
@@ -367,6 +371,53 @@ fn copy(s: &mut Session, merged: bool) -> Result<Value> {
     let b = clip.bounds;
     let board = source_board(d, merged, b);
     let clip = Clip { resolution: Some(d.doc.resolution_dpi), source: Some(d.doc.id), board, ..clip };
+    s.clipboard = Some(clip);
+    Ok(json!({"bounds": [b.x0, b.y0, b.width(), b.height()]}))
+}
+
+/// fork: Copy Full Layers (UPSTREAM.md › Copy Full Layers). The selected layers whole, as Copy
+/// takes them, but the clipboard pixels are everything they hold: art moved past their artboard's
+/// edge or off the canvas is kept instead of cut. Hidden layers among several stay hidden, as in
+/// Copy. A selection in the pixels is ignored: this always copies whole layers.
+fn copy_full(s: &mut Session) -> Result<Value> {
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let id = d.active_layer.ok_or(EngineError::Other("no active layer".into()))?;
+    let selected = if crate::layer_copy_cmds::layered(d.doc.mode) { crate::layer_multi_cmds::top_level(&d.doc, &d.selected_layers()) } else { Vec::new() };
+    let several = if selected.len() >= 2 { selected } else { Vec::new() };
+    let ids = if several.is_empty() { vec![id] } else { several.clone() };
+    let mut layers = if several.is_empty() {
+        let mut copies = scratch_doc(&d.doc);
+        copies.layers.push(d.doc.layer(id).ok_or(EngineError::Other("no active layer".into()))?.clone());
+        Some(Box::new(copies))
+    } else {
+        whole_layers(d, &several)
+    };
+    if let Some(copies) = &mut layers {
+        copy_linked_sources(&d.doc, copies)?;
+    }
+    let shown = shown_in_place(&d.doc, &ids, several.is_empty(), true);
+    let canvas = d.doc.bounds();
+    let area = shown.layers.iter().filter(|l| l.visible).fold(Rect::EMPTY, |acc, l| {
+        let b = photocraft_compose::layer_bounds(l, canvas);
+        if acc.is_empty() {
+            b
+        } else if b.is_empty() {
+            acc
+        } else {
+            acc.union(&b)
+        }
+    });
+    // Adjustment layers show nothing by themselves: their clip spans the canvas, as in Copy.
+    let area = if area.is_empty() { canvas } else { area };
+    if (area.width() as u64).saturating_mul(area.height() as u64) > photocraft_compose::MAX_RENDER_PIXELS {
+        return Err(EngineError::Other("Could not copy: the layers are too large to copy whole".into()));
+    }
+    let fmt = d.doc.pixel_format();
+    let surface = photocraft_compose::composite_to_surface(&shown, area, PixelFormat::new(fmt.mode, fmt.sample, true), None);
+    let clip = lift(&surface, None, area)?;
+    let b = if clip.bounds.is_empty() { canvas } else { clip.bounds };
+    let board = source_board(d, false, b);
+    let clip = Clip { components: None, layers, bounds: b, resolution: Some(d.doc.resolution_dpi), source: Some(d.doc.id), board, ..clip };
     s.clipboard = Some(clip);
     Ok(json!({"bounds": [b.x0, b.y0, b.width(), b.height()]}))
 }
@@ -1337,6 +1388,8 @@ pub fn specs() -> Vec<CommandSpec> {
                 }
             }
         ),
+        // fork: everything the selected layers hold, not cut at the artboard (UPSTREAM.md › Copy Full Layers).
+        spec!("edit.copyFullLayers", "Copy Full Layers", &["Edit"], Some("Cmd+Alt+C"), "{}", can_copy, |s, _| copy_full(s)),
         spec!("edit.copyMerged", "Copy Merged", &["Edit"], Some("Cmd+Shift+C"), "{}", has_doc, |s, _| copy(s, true)),
         spec!(
             "edit.paste",
