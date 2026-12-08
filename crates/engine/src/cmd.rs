@@ -29,6 +29,10 @@ pub struct CommandSpec {
 
 /// Image › Image Rotation by a right angle or a flip (pixels, vectors, guides, … all move).
 fn turn(s: &mut Session, label: &str, t: crate::canvas_geom::Turn) -> Result<Value> {
+    // fork: the active artboard turns alone (UPSTREAM.md › The active artboard is the canvas).
+    if let Some(r) = crate::artboard_cmds::hr_board_ops::turn(s, label, t) {
+        return r;
+    }
     if let Some(d) = s.active() {
         let a = t.affine(f64::from(d.doc.size.width), f64::from(d.doc.size.height));
         // Sampler points are pixel indices, not pixel edges: map the pixel's centre, so the point

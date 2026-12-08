@@ -988,6 +988,10 @@ pub fn specs() -> Vec<CommandSpec> {
             equalize
         ),
         spec!("image.revealAll", "Reveal All", &["Image"], None, "{}", has_doc, |s, _| {
+            // fork: the active artboard grows (UPSTREAM.md › The active artboard is the canvas).
+            if let Some(r) = crate::artboard_cmds::hr_board_ops::reveal_all(s) {
+                return r;
+            }
             let d = s.active().ok_or(EngineError::NoDocument)?;
             let all = reveal_all_bounds(&d.doc);
             if all == d.doc.bounds() {

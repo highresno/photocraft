@@ -111,6 +111,13 @@ the same commit. Format:
   (`dialogs/blur_pins.rs`, `dialogs/hr_flare_pins.rs`, `panels/hr_fx_props.rs` `filter_bounds`).
   A filter dialog's preview window opens on the board's centre (`filter_preview_ui.rs`). Live
   effects whose centre was stored against the old hidden canvas may sit somewhere else once.
+- Image › Image Rotation (90°, 180°, flips), Trim and Reveal All change only the active board and
+  its layers (`artboard_cmds/hr_board_ops.rs`, new; hooks at the top of `cmd.rs` `turn`,
+  `image_cmds.rs` `trim`, `extra_cmds.rs` Reveal All). A turned board keeps its centre. Trim
+  runs upstream's Trim on the board as its own document and sets the board to the result; pixels
+  past the board stay, hidden. With one board covering the whole document upstream's command runs
+  (same result). Not covered: Rotation › Arbitrary still turns the whole document; a board's
+  guides don't turn with it.
 - On sync: a new `Guides { .. }` literal upstream needs `..Default::default()`. If upstream
   changes how guides map under `transform_doc_marks`, map `hr_boards` the same way. If upstream
   adds a feature that measures "the canvas", route it through `hr_canvas`.

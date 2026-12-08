@@ -20,6 +20,7 @@ use crate::{EngineError, Result, Session};
 // fork: Illustrator-style artboards (UPSTREAM.md › Illustrator-style artboards).
 pub mod hr_model;
 pub mod hr_canvas; // fork: UPSTREAM.md › The active artboard is the canvas
+pub mod hr_board_ops; // fork: UPSTREAM.md › The active artboard is the canvas
 
 /// Artboard size presets (name, width, height) in pixels, Photoshop's common devices and pages.
 pub const PRESETS: &[(&str, u32, u32)] = &[

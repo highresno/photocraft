@@ -1142,6 +1142,10 @@ fn turned_crop_source(old: Size, new: Size, angle: f64, target: Rect) -> Rect {
 
 /// Image → Trim.
 fn trim(s: &mut Session, p: &Value) -> Result<Value> {
+    // fork: the active artboard is trimmed (UPSTREAM.md › The active artboard is the canvas).
+    if let Some(r) = crate::artboard_cmds::hr_board_ops::trim(s, p) {
+        return r;
+    }
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let canvas = d.doc.bounds();
     let buf = flatten_whole(&d.doc, "image.trim")?;
