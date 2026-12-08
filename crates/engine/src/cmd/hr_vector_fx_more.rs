@@ -225,11 +225,29 @@ pub struct Halftone {
     pub angle: f64,
     #[serde(flatten)]
     pub ramp: Ramp,
+    /// fork: which of the shape's paints become the pattern (UPSTREAM.md › Vector Effects test notes).
+    #[serde(flatten)]
+    pub on: Targets,
 }
 
 impl Default for Halftone {
     fn default() -> Self {
-        Halftone { pattern: "dots".into(), spacing: 12.0, angle: 45.0, ramp: Ramp::default() }
+        Halftone { pattern: "dots".into(), spacing: 12.0, angle: 45.0, ramp: Ramp::default(), on: Targets::default() }
+    }
+}
+
+/// fork: which of a shape's paints a fill pattern replaces: its fill area, its stroke's area, or
+/// both; the other one is drawn as it is (UPSTREAM.md › Vector Effects test notes).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Targets {
+    pub fill: bool,
+    pub stroke: bool,
+}
+
+impl Default for Targets {
+    fn default() -> Self {
+        Targets { fill: true, stroke: false }
     }
 }
 
@@ -244,11 +262,13 @@ pub struct LineFill {
     pub wavelength: f64,
     #[serde(flatten)]
     pub ramp: Ramp,
+    #[serde(flatten)]
+    pub on: Targets,
 }
 
 impl Default for LineFill {
     fn default() -> Self {
-        LineFill { spacing: 8.0, angle: 30.0, wave: 0.0, wavelength: 60.0, ramp: Ramp { min: 10.0, max: 90.0, ..Ramp::default() } }
+        LineFill { spacing: 8.0, angle: 30.0, wave: 0.0, wavelength: 60.0, ramp: Ramp { min: 10.0, max: 90.0, ..Ramp::default() }, on: Targets::default() }
     }
 }
 
@@ -268,11 +288,13 @@ pub struct Scribble {
     /// Loopy curves instead of sharp turns.
     pub smooth: bool,
     pub seed: u32,
+    #[serde(flatten)]
+    pub on: Targets,
 }
 
 impl Default for Scribble {
     fn default() -> Self {
-        Scribble { spacing: 8.0, angle: 30.0, width: 2.0, variation: 30.0, overshoot: 4.0, smooth: true, seed: 1 }
+        Scribble { spacing: 8.0, angle: 30.0, width: 2.0, variation: 30.0, overshoot: 4.0, smooth: true, seed: 1, on: Targets::default() }
     }
 }
 
@@ -487,6 +509,21 @@ pub fn defaults(command: &str, bounds: [f64; 4]) -> Option<Value> {
         _ => return parse(command, &Value::Object(Default::default())).map(|f| f.to_value()),
     };
     v.ok()
+}
+
+/// fork: for a fill pattern (Halftone, Line Fill, Scribble Fill), which paints it replaces.
+pub fn pattern_targets(fx: &Fx) -> Option<&Targets> {
+    match fx {
+        Fx::Halftone(h) => Some(&h.on),
+        Fx::Lines(l) => Some(&l.on),
+        Fx::Scribble(s) => Some(&s.on),
+        _ => None,
+    }
+}
+
+/// fork: fill pattern `fx` in `area`.
+pub fn pattern_in(fx: &Fx, area: &PathData) -> PathData {
+    one(fx, area)
 }
 
 /// Whether `fx` is a Repeat along a path (it needs a guide, and the guide only guides).
@@ -1230,6 +1267,10 @@ impl Frame {
 
 /// The size at `q` (fraction of the spacing) under `r` over a box `b`.
 fn tone(r: &Ramp, b: [f64; 4], q: Point) -> f64 {
+    // fork: Even is one size (its one slider sets both ends) (UPSTREAM.md › Vector Effects test notes).
+    if r.ramp == "none" {
+        return r.max / 100.0;
+    }
     let c = Point::new((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
     let t = match r.ramp.as_str() {
         "none" => 1.0,

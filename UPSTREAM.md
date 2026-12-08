@@ -3354,6 +3354,12 @@ the same commit. Format:
   "closing" after Offset Path: Offset makes a closed area, and the fill closed Trim's cut again;
   a filled shape cut open now draws as a line (its stroke, or the fill paint at 2 px)
   (`hr_vector_fx::pieces`).
+- Halftone, Line Fill and Scribble Fill have "Apply To: Fill, Stroke": the pattern replaces the
+  fill area, the stroke's area (`outline_stroke`, in the stroke's paint) or both; the paint not
+  chosen is drawn as it is (`more::Targets`, `pattern_targets`, `pattern_in`, the fill-pattern
+  arm of `hr_vector_fx::geometry`). Patterns no longer get the source's stroke drawn round every
+  dot. With the Even ramp one slider sets both ends (Halftone "Size", Line Fill "Width"; `Kind::Both`),
+  and Even ignores Invert (`more::tone`). Min/Max labels: Min Size/Max Size, Min Width/Max Width.
 - On sync: nothing upstream knows about it.
 
 Newest first.

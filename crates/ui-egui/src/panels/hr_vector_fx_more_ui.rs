@@ -43,6 +43,11 @@ enum Kind {
     Check,
     /// A button that picks another random pattern.
     Seed,
+    /// fork: "Apply To" with a Fill and a Stroke checkbox (keys `fill`, `stroke`) (UPSTREAM.md ›
+    /// Vector Effects test notes).
+    Targets,
+    /// fork: one number that sets both `min` and `max` (an Even ramp).
+    Both(f32, f32, &'static str),
 }
 
 struct Field {
@@ -51,14 +56,20 @@ struct Field {
     kind: Kind,
     /// Shown only while this key has this value.
     when: Option<(&'static str, &'static str)>,
+    /// Hidden while this key has this value.
+    unless: Option<(&'static str, &'static str)>,
 }
 
 const fn f(key: &'static str, label: &'static str, kind: Kind) -> Field {
-    Field { key, label, kind, when: None }
+    Field { key, label, kind, when: None, unless: None }
 }
 
 const fn w(key: &'static str, label: &'static str, kind: Kind, when: (&'static str, &'static str)) -> Field {
-    Field { key, label, kind, when: Some(when) }
+    Field { key, label, kind, when: Some(when), unless: None }
+}
+
+const fn u(key: &'static str, label: &'static str, kind: Kind, unless: (&'static str, &'static str)) -> Field {
+    Field { key, label, kind, when: None, unless: Some(unless) }
 }
 
 const RAMPS: &[(&str, &str)] = &[("linear", "Linear"), ("radial", "Radial"), ("none", "Even")];
@@ -97,27 +108,32 @@ const REPEAT: &[Field] = &[
 ];
 const BLEND: &[Field] = &[f("steps", "Steps", Kind::Num(1.0, 100.0, "", true))];
 const HALFTONE: &[Field] = &[
+    f("fill", "Apply To", Kind::Targets),
     f("pattern", "Pattern", Kind::Pick(&[("dots", "Dots"), ("squares", "Squares"), ("diamonds", "Diamonds")])),
     f("spacing", "Spacing", Kind::Num(2.0, 100.0, "px", false)),
     f("angle", "Angle", Kind::Num(-180.0, 180.0, "°", false)),
     f("ramp", "Ramp", Kind::Pick(RAMPS)),
     w("rampAngle", "Ramp Angle", Kind::Num(-180.0, 180.0, "°", false), ("ramp", "linear")),
-    f("min", "Smallest", Kind::Num(0.0, 100.0, "%", false)),
-    f("max", "Largest", Kind::Num(0.0, 100.0, "%", false)),
+    u("min", "Min Size", Kind::Num(0.0, 100.0, "%", false), ("ramp", "none")),
+    u("max", "Max Size", Kind::Num(0.0, 100.0, "%", false), ("ramp", "none")),
+    w("max", "Size", Kind::Both(0.0, 100.0, "%"), ("ramp", "none")),
     f("invert", "Invert", Kind::Check),
 ];
 const LINES: &[Field] = &[
+    f("fill", "Apply To", Kind::Targets),
     f("spacing", "Spacing", Kind::Num(2.0, 100.0, "px", false)),
     f("angle", "Angle", Kind::Num(-180.0, 180.0, "°", false)),
     f("wave", "Wave", Kind::Num(0.0, 100.0, "px", false)),
     f("wavelength", "Wavelength", Kind::Num(4.0, 500.0, "px", false)),
     f("ramp", "Ramp", Kind::Pick(RAMPS)),
     w("rampAngle", "Ramp Angle", Kind::Num(-180.0, 180.0, "°", false), ("ramp", "linear")),
-    f("min", "Thinnest", Kind::Num(0.0, 100.0, "%", false)),
-    f("max", "Thickest", Kind::Num(0.0, 100.0, "%", false)),
+    u("min", "Min Width", Kind::Num(0.0, 100.0, "%", false), ("ramp", "none")),
+    u("max", "Max Width", Kind::Num(0.0, 100.0, "%", false), ("ramp", "none")),
+    w("max", "Width", Kind::Both(0.0, 100.0, "%"), ("ramp", "none")),
     f("invert", "Invert", Kind::Check),
 ];
 const SCRIBBLE: &[Field] = &[
+    f("fill", "Apply To", Kind::Targets),
     f("spacing", "Spacing", Kind::Num(2.0, 100.0, "px", false)),
     f("angle", "Angle", Kind::Num(-180.0, 180.0, "°", false)),
     f("width", "Stroke Width", Kind::Num(0.1, 50.0, "px", false)),
@@ -168,6 +184,11 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
         {
             continue;
         }
+        if let Some((k, v)) = fd.unless
+            && o.get(k).and_then(Value::as_str) == Some(v)
+        {
+            continue;
+        }
         match fd.kind {
             Kind::Num(lo, hi, unit, whole) => {
                 let mut v = o.get(fd.key).and_then(Value::as_f64).unwrap_or(0.0) as f32;
@@ -202,6 +223,27 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
                     o.insert(fd.key.into(), json!(on));
                 }
             }
+            Kind::Targets => {
+                let t = Tokens::get(&ctx);
+                let mut fill = o.get("fill").and_then(Value::as_bool).unwrap_or(true);
+                let mut stroke = o.get("stroke").and_then(Value::as_bool).unwrap_or(false);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(tl!(fd.label)).color(t.text_dim));
+                    if widgets::checkbox(ui, &mut fill, tl!("Fill")).changed() {
+                        o.insert("fill".into(), json!(fill));
+                    }
+                    if widgets::checkbox(ui, &mut stroke, tl!("Stroke")).changed() {
+                        o.insert("stroke".into(), json!(stroke));
+                    }
+                });
+            }
+            Kind::Both(lo, hi, unit) => {
+                let mut v = o.get("max").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+                if widgets::slider_row(ui, tl!(fd.label), &mut v, lo..=hi, unit, None).changed() {
+                    o.insert("min".into(), json!(f64::from(v)));
+                    o.insert("max".into(), json!(f64::from(v)));
+                }
+            }
             Kind::Seed => {
                 if widgets::secondary_button(ui, tl!("New Random Pattern"), 0.0).clicked() {
                     let s = o.get(fd.key).and_then(Value::as_u64).unwrap_or(1);
@@ -222,7 +264,7 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
         hint(ui, tl!("Each shape in the Vector layer blends into the next one above it, shape and colour."));
     }
     if matches!(command, more::HALFTONE | more::LINES | more::SCRIBBLE) {
-        hint(ui, tl!("Works on filled shapes; the pattern takes the shape's fill."));
+        hint(ui, tl!("The pattern replaces the fill, the stroke or both, in their colour."));
     }
 }
 

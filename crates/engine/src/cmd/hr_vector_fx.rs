@@ -556,6 +556,35 @@ fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>, Vec<Option
                 let all = PathData::new(geoms.iter().flat_map(|g| g.subpaths.iter().cloned()).collect());
                 geoms = vec![more::trim_run(&all, t, before, total)];
             }
+            // fork: fill patterns replace the fill, the stroke or both; the other paint is drawn
+            // as it is (UPSTREAM.md › Vector Effects test notes).
+            Op::More(fx) if more::pattern_targets(fx).is_some() => {
+                let on = more::pattern_targets(fx).cloned().unwrap_or_default();
+                let mut g2: Vec<PathData> = Vec::new();
+                let mut l2: Vec<Option<Look>> = Vec::new();
+                for (g, look) in geoms.iter().zip(&looks) {
+                    let (fill, stroke) = look.clone().unwrap_or_else(|| (sh.fill.clone(), sh.stroke.clone()));
+                    if let Some(f) = fill.as_ref().filter(|_| as_area) {
+                        g2.push(if on.fill { more::pattern_in(fx, g) } else { g.clone() });
+                        l2.push(Some((Some(f.clone()), None)));
+                    }
+                    if let Some(st) = &stroke {
+                        if on.stroke {
+                            let ring = po::outline_stroke(g, f64::from(st.width.max(0.0)), po::Cap::Butt, po::Join::Round, 4.0);
+                            g2.push(more::pattern_in(fx, &ring));
+                            l2.push(Some((Some(st.paint.clone()), None)));
+                        } else {
+                            g2.push(g.clone());
+                            l2.push(Some((None, Some(st.clone()))));
+                        }
+                    }
+                    if g2.len() >= MAX_GENERATED {
+                        break;
+                    }
+                }
+                geoms = g2;
+                looks = l2;
+            }
             Op::More(fx) => {
                 geoms = more::apply(fx, std::mem::take(&mut geoms), as_area, ctx.guide);
                 geoms.truncate(MAX_GENERATED);

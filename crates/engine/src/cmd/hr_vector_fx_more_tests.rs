@@ -294,3 +294,16 @@ fn trim_runs_over_all_shapes_unless_each_on_its_own() {
     // A filled square cut open is drawn as a line, not filled shut: its middle stays white.
     assert!(pixel(&s, 40, 100)[0] > 0.9, "the cut square is not filled");
 }
+
+#[test]
+fn a_fill_pattern_can_leave_the_fill_alone() {
+    let (mut s, v, _) = layer_of(&[([40, 40, 120, 120], "#000000")]);
+    s.execute(LINES, json!({"spacing": 10})).unwrap();
+    let lines_only = generated_count(&s);
+    assert!(lines_only >= 1);
+    // Fill off (and no stroke): the fill is drawn whole.
+    s.execute("layer.smartFilter.setParams", json!({"layer": v.0, "index": 0, "params": {"fill": false, "stroke": true}})).unwrap();
+    for (x, y) in [(60, 60), (100, 100), (130, 70)] {
+        assert!(pixel(&s, x, y)[0] < 0.1, "the fill is whole at {x},{y}");
+    }
+}
