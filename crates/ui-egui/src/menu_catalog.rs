@@ -697,6 +697,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["View"], "Fit on Screen", Some("F"), "view.fitOnScreen"), // fork: UPSTREAM.md › F fits the canvas
     (&["View"], "Fit Layer(s) on Screen", None, "view.fitLayersOnScreen"),
     (&["View"], "Fit Artboard on Screen", None, "view.fitArtboardOnScreen"),
+    (&["View"], "Fit All Artboards on Screen", Some("Shift+F"), "view.hrFitAllArtboards"), // fork: UPSTREAM.md › The active artboard is the canvas
     (&["View"], "100%", Some("Cmd+1"), "view.actualPixels"),
     (&["View"], "200%", None, "view.twoHundredPercent"),
     (&["View"], "Print Size", None, "view.printSize"),

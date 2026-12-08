@@ -108,10 +108,28 @@ pub fn draw_frames(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform)
 
 /// View › Fit Artboard on Screen: zoom to the active artboard (or the first one).
 pub fn fit_artboard(app: &mut PhotocraftApp) -> Result<Value, String> {
-    let i = app.session.active_index().ok_or("no document")?;
     let st = app.session.active().ok_or("no document")?;
     let id = st.active_layer.and_then(|l| st.doc.artboard_of(l)).or_else(|| st.doc.artboards().last().map(|b| b.0)).ok_or("the document has no artboards")?;
     let b = st.doc.layer(id).and_then(Layer::artboard).map(|a| a.rect).ok_or("no artboard")?;
+    fit_rect(app, b).map(|mut v| {
+        v["artboard"] = json!(id.0);
+        v
+    })
+}
+
+/// fork: View › Fit All Artboards on Screen (Shift+F): every board in view (UPSTREAM.md › The
+/// active artboard is the canvas); F fits the active board.
+pub fn fit_all_artboards(app: &mut PhotocraftApp) -> Result<Value, String> {
+    let st = app.session.active().ok_or("no document")?;
+    let all = st.doc.artboards().iter().fold(photocraft_geom::Rect::EMPTY, |a, b| a.union(&b.2.rect));
+    let r = if all.is_empty() { st.doc.bounds() } else { all };
+    fit_rect(app, r)
+}
+
+/// Zooms and centres the view on `b` (document pixels), leaving room for the board names.
+fn fit_rect(app: &mut PhotocraftApp, b: photocraft_geom::Rect) -> Result<Value, String> {
+    let i = app.session.active_index().ok_or("no document")?;
+    let st = app.session.active().ok_or("no document")?;
     let size = [st.doc.size.width, st.doc.size.height];
     let area = app.last_canvas_rect.size();
     let area = if area.x > 50.0 { area } else { egui::vec2(1200.0, 800.0) };
@@ -127,7 +145,7 @@ pub fn fit_artboard(app: &mut PhotocraftApp) -> Result<Value, String> {
     v.fit_pending = false;
     v.request_zoom_animation(app.session.prefs().general.animated_zoom);
     v.zoom_anchor = None;
-    Ok(json!({"zoom": v.zoom, "artboard": id.0, "bounds": [b.x0, b.y0, b.x1, b.y1]}))
+    Ok(json!({"zoom": v.zoom, "bounds": [b.x0, b.y0, b.x1, b.y1]}))
 }
 
 /// Properties panel for an artboard.

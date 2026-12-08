@@ -2370,7 +2370,8 @@ fn sync_view_to_document(app: &PhotocraftApp, ctx: &egui::Context, view: &mut Vi
     // View › Pixel Aspect Ratio Correction: document pixels are shown this much wider.
     let aspect = app.ui.view.display_aspect();
     if view.fit_pending && rect.width() > 50.0 {
-        fit_view(view, doc, rect.size(), ppp, aspect);
+        // fork: F fits the active artboard (UPSTREAM.md › The active artboard is the canvas).
+        view_xform::fit_view_in(view, doc, hr_canvas::rect(app, doc), rect.size(), ppp, aspect);
     }
     if view.fill_pending && rect.width() > 50.0 {
         fill_view(view, doc, rect.size(), ppp, aspect);

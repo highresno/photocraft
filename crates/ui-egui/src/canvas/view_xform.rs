@@ -159,14 +159,21 @@ pub fn doc_point_at(app: &PhotocraftApp, pos: Pos2) -> Option<[f64; 2]> {
 /// point; `View::zoom` is stored in physical pixels per document pixel. `aspect` is the
 /// displayed pixel aspect ratio ([`ViewXform::aspect`]): the image is that much wider on screen.
 pub fn fit_view(view: &mut View, doc: &Document, area: Vec2, ppp: f32, aspect: f32) {
-    let (w, h) = (doc.size.width as f32, doc.size.height as f32);
+    fit_view_in(view, doc, doc.bounds(), area, ppp, aspect);
+}
+
+/// fork: [`fit_view`] onto `r` (document pixels), the active artboard for Fit on Screen
+/// (UPSTREAM.md › The active artboard is the canvas).
+pub fn fit_view_in(view: &mut View, doc: &Document, r: photocraft_geom::Rect, area: Vec2, ppp: f32, aspect: f32) {
+    let r = if r.is_empty() { doc.bounds() } else { r };
+    let (w, h) = (r.width() as f32, r.height() as f32);
     let shown_w = w * if aspect.is_finite() && aspect > 0.0 { aspect } else { 1.0 };
     // Fit never magnifies past 100%: one image pixel per *physical* pixel, so the cap applies
     // after the points → device pixels conversion (a 150% display would otherwise open at 150%).
     let fit = ((area.x - 40.0) / shown_w).min((area.y - 40.0) / h) * ppp;
     let zoom = crate::zoom_levels::clamp(fit.min(1.0), [doc.size.width, doc.size.height]);
     view.zoom = zoom;
-    view.center = [w / 2.0, h / 2.0];
+    view.center = [r.x0 as f32 + w / 2.0, r.y0 as f32 + h / 2.0];
     view.fit_pending = false;
     view.fill_pending = false;
 }

@@ -45,6 +45,7 @@ pub fn handles(id: &str) -> bool {
             | "view.printSize"
             | "view.fitLayersOnScreen"
             | "view.fitArtboardOnScreen"
+            | "view.hrFitAllArtboards" // fork: UPSTREAM.md › The active artboard is the canvas
             | "window.panel.layerComps"
             | "view.flipHorizontal"
             | "view.pixelAspectRatioCorrection"
@@ -88,6 +89,7 @@ pub(super) fn is_enabled_with_engine(app: &PhotocraftApp, id: &str, engine_enabl
         "view.screenMode.fullScreen" | "view.screenMode.fullScreenWithMenuBar" => doc,
         "view.twoHundredPercent" | "view.printSize" | "view.fitLayersOnScreen" | "view.rotateView" | "view.resetView" => doc,
         "view.fitArtboardOnScreen" => app.session.active().is_some_and(|d| d.doc.has_artboards()),
+        "view.hrFitAllArtboards" => app.session.active().is_some(), // fork: UPSTREAM.md › The active artboard is the canvas
         i if i.starts_with("window.arrange.") => match &i["window.arrange.".len()..] {
             "consolidateAllToTabs" => true,
             "floatInWindow" | "newWindowForDocument" => doc,
@@ -432,6 +434,7 @@ fn run(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, p: &Value) -> Res
         }
         "view.fitLayersOnScreen" => fit_layers(app),
         "view.fitArtboardOnScreen" => crate::artboard_ui::fit_artboard(app),
+        "view.hrFitAllArtboards" => crate::artboard_ui::fit_all_artboards(app), // fork: UPSTREAM.md › The active artboard is the canvas
         _ => Err(format!("unhandled {id}")),
     }
 }
