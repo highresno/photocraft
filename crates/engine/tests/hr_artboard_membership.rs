@@ -171,3 +171,95 @@ fn image_size_is_the_active_boards() {
     assert!((c.width() as i32 - c.height() as i32).abs() <= 1, "a square stays square: {c:?}");
     assert!(c.width() < 40, "and is smaller: {c:?}");
 }
+
+// fork: the active artboard is the canvas (UPSTREAM.md › The active artboard is the canvas).
+
+/// A document with board A (100×80) and board B beside it; the active layer is a square on B.
+fn two_boards() -> (Session, LayerId, LayerId) {
+    hr_model::set_enabled(true);
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 100, "height": 80, "artboard": true, "background": "transparent"})).unwrap();
+    let a = s.active().unwrap().doc.artboards()[0].0;
+    let b = id(&s.execute("layer.artboard.addBeside", json!({"layer": a.0})).unwrap());
+    let r = s.active().unwrap().doc.layer(b).unwrap().artboard().unwrap().rect;
+    let top = s.active().unwrap().doc.layer(b).unwrap().children().and_then(|c| c.last()).map(|l| l.id).unwrap_or(b);
+    s.execute("layer.select", json!({"layer": top.0})).unwrap();
+    square(&mut s, Rect::new(r.x0 + 5, r.y0 + 5, r.x0 + 30, r.y0 + 30));
+    (s, a, b)
+}
+
+fn rect_of(s: &Session, board: LayerId) -> Rect {
+    s.active().unwrap().doc.layer(board).unwrap().artboard().unwrap().rect
+}
+
+#[test]
+fn select_all_and_flat_exports_are_the_active_board() {
+    let (mut s, a, b) = two_boards();
+    let rb = rect_of(&s, b);
+    assert_ne!(s.active().unwrap().doc.bounds(), rb, "the hidden canvas holds both boards");
+    s.execute("select.all", json!({})).unwrap();
+    let sel = s.active().unwrap().doc.selection.as_ref().unwrap().content_bounds();
+    assert_eq!(sel, rb, "Select All selects the board you are in, not the area holding every board");
+    let doc = &s.active().unwrap().doc;
+    let flat = hr_model::flat_view(doc);
+    assert_eq!((flat.size.width, flat.size.height), (rb.width(), rb.height()), "a flat export is the active board");
+    assert_ne!(rect_of(&s, a), rb);
+}
+
+#[test]
+fn the_ruler_zero_point_is_kept_relative_to_the_board() {
+    let (mut s, _, b) = two_boards();
+    let rb = rect_of(&s, b);
+    use photocraft_engine::artboard_cmds::hr_canvas;
+    let at = |s: &Session| {
+        let d = s.active().unwrap();
+        hr_canvas::ruler_zero(&d.doc, d.active_layer)
+    };
+    assert_eq!(at(&s), [f64::from(rb.x0), f64::from(rb.y0)], "rulers start at the board's corner");
+    s.execute("view.setRulerOrigin", json!({"x": f64::from(rb.x0) + 10.0, "y": f64::from(rb.y0) + 4.0})).unwrap();
+    assert_eq!(at(&s), [f64::from(rb.x0) + 10.0, f64::from(rb.y0) + 4.0]);
+}
+
+#[test]
+fn a_guide_belongs_to_its_board_and_moves_with_it() {
+    let (mut s, _, b) = two_boards();
+    let rb = rect_of(&s, b);
+    let x = f64::from(rb.x0) + 20.0;
+    s.execute("view.newGuide", json!({"orientation": "vertical", "position": x})).unwrap();
+    assert_eq!(s.active().unwrap().doc.guides.board(true, x), Some(b), "a new guide joins the board it is made on");
+    let moved = [i64::from(rb.x0) + 40, i64::from(rb.y0) + 30, i64::from(rb.width()), i64::from(rb.height())];
+    s.execute("layer.artboard.set", json!({"layer": b.0, "rect": moved, "moveContents": true})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    let nb = rect_of(&s, b);
+    let gx = f64::from(nb.x0) + 20.0;
+    assert!(doc.guides.vertical.contains(&gx), "the guide moved with its board: {:?} vs board at {}", doc.guides.vertical, nb.x0);
+    assert_eq!(doc.guides.board(true, gx), Some(b));
+}
+
+/// A ratchet against the bug this fork had: features measuring "the canvas" with the hidden
+/// document canvas behind every artboard. New code asks `artboard_cmds::hr_canvas` (or the shell's
+/// `canvas::hr_canvas`). If this fails after an upstream sync, look at the new uses: one that means
+/// the canvas the person sees goes through `hr_canvas`; one that truly means the document's own
+/// storage area can stay, and the baseline is raised by that many.
+#[test]
+fn no_new_feature_measures_the_hidden_canvas() {
+    const BASELINE: usize = 532;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut n = 0;
+    let mut stack = vec![root.join("engine/src"), root.join("ui-egui/src")];
+    while let Some(dir) = stack.pop() {
+        for e in std::fs::read_dir(&dir).unwrap().flatten() {
+            let p = e.path();
+            let name = p.file_name().and_then(|f| f.to_str()).unwrap_or("");
+            if p.is_dir() {
+                if name != "tests" {
+                    stack.push(p);
+                }
+            } else if name.ends_with(".rs") && name != "tests.rs" && !name.ends_with("_tests.rs") {
+                let text = std::fs::read_to_string(&p).unwrap();
+                n += text.lines().filter(|l| l.contains("doc.bounds()") || l.contains("doc.size.")).count();
+            }
+        }
+    }
+    assert!(n <= BASELINE, "{n} uses of doc.bounds()/doc.size (baseline {BASELINE}): new code must ask hr_canvas for the canvas");
+}

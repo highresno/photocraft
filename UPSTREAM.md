@@ -123,6 +123,12 @@ the same commit. Format:
   over (`state/tool_options.rs`). When on, a crop that resizes a board (`hr_model::crop`, now with
   `delete`) also cuts the board's pixel layers to the new board in the same undo step
   (`image_cmds::delete_cropped_pixels`, now `pub(crate)`).
+- Tests (in `crates/engine/tests/hr_artboard_membership.rs`, the model's own binary): Select All
+  and flat exports are the active board, the ruler zero point is kept relative to the board, a
+  guide belongs to its board and moves with it, and a ratchet
+  (`no_new_feature_measures_the_hidden_canvas`) that fails when new code adds uses of
+  `doc.bounds()`/`doc.size.` in engine or ui-egui (baseline 532 on 2026-12-08; on sync, route
+  new uses that mean the visible canvas through `hr_canvas`, then set the new count).
 - On sync: a new `Guides { .. }` literal upstream needs `..Default::default()`. If upstream
   changes how guides map under `transform_doc_marks`, map `hr_boards` the same way. If upstream
   adds a feature that measures "the canvas", route it through `hr_canvas`.
