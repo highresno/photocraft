@@ -621,18 +621,6 @@ fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
     FxSource { key, below: Vec::new(), raw, owner }
 }
 
-/// Whether the live filters with `contents` last ran on other pixels (or masks) than now.
-fn live_stale(contents: SmartContentsId, fmt: PixelFormat, raw: &Surface, masks: [u8; 32]) -> bool {
-    let memos = LIVE_MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
-    !memos.iter().any(|m| m.contents == contents && m.fmt == fmt && m.masks == masks && crate::layer_multi_cmds::surfaces_same(&m.raw, raw))
-}
-
-/// [`live_stale`] for a group: its children changed (by [`group_fingerprint`]).
-fn group_stale(contents: SmartContentsId, fmt: PixelFormat, fp: [u8; 32], masks: [u8; 32]) -> bool {
-    let memos = LIVE_MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
-    !memos.iter().any(|m| m.contents == contents && m.fmt == fmt && m.masks == masks && m.group == Some(fp))
-}
-
 /// Re-render the live filters of every layer whose pixels changed (or that has no render yet).
 /// A duplicated layer gets a stack of its own first. Never fails the edit it follows: a stack
 /// that can't render keeps its previous pixels.
@@ -674,13 +662,10 @@ pub(crate) fn refresh_live(doc: &mut Document) {
     if ids.is_empty() {
         return;
     }
-    let fmt = doc.pixel_format();
-    let canvas = doc.bounds(); // fork: fill layers
     let mut seen = std::collections::HashSet::new();
     let mut deferred = Vec::new(); // fork: slow stacks render in the background (hr_live_async)
     for id in ids {
         let mut fresh = false;
-        let depth = crate::cmd::hr_live_depth::stack_key(doc, id); // fork: live Lens Blur depth
         let Some(l) = doc.layer_mut(id) else { continue };
         let Some(sm) = l.effects.live.as_deref_mut() else { continue };
         if !seen.insert(sm.contents_id) {
@@ -711,13 +696,10 @@ pub(crate) fn refresh_live(doc: &mut Document) {
             continue;
         }
         let (contents, missing) = (sm.contents_id, sm.cache.is_none());
-        let masks = crate::cmd::hr_live_depth::mix(masks_fingerprint(Some(l)), depth);
-        let stale = match l.source_surface() {
-            Some(raw) => live_stale(contents, fmt, raw, masks),
-            None if l.is_group() => group_stale(contents, fmt, group_fingerprint(l).0, masks),
-            None if matches!(l.content, LayerContent::Fill(_)) => group_stale(contents, fmt, fill_fingerprint(l, canvas), masks),
-            None => false,
-        };
+        // fork: up to date only when the render shown now was made from the inputs the layer has
+        // now (hr_shown), not when a render of them was merely started.
+        let Some(l) = doc.layer(id) else { continue };
+        let stale = !hr_shown::shows_current(doc, l);
         if l.visible && (fresh || missing || stale) {
             // fork: a slow stack keeps its last render while a worker makes the new one; a stack
             // that can't render says so in the status bar (UPSTREAM.md › Live Effects).
@@ -741,22 +723,13 @@ pub(crate) fn refresh_live(doc: &mut Document) {
 /// fork: the visible layers of `doc` whose Effects show an older render than their pixels,
 /// masks or filters call for (what [`refresh_live`] would render), without rendering them.
 pub(crate) fn stale_live(doc: &Document) -> Vec<LayerId> {
-    let (fmt, canvas) = (doc.pixel_format(), doc.bounds());
     let mut out = Vec::new();
     for (_, _, l) in doc.walk() {
         let Some(sm) = l.effects.live.as_deref() else { continue };
         if !l.visible || sm.smart_filters.is_empty() || !pixel_stages(sm) {
             continue;
         }
-        let masks = crate::cmd::hr_live_depth::mix(masks_fingerprint(Some(l)), crate::cmd::hr_live_depth::stack_key(doc, l.id));
-        let stale = sm.cache.is_none()
-            || match l.source_surface() {
-                Some(raw) => live_stale(sm.contents_id, fmt, raw, masks),
-                None if l.is_group() => group_stale(sm.contents_id, fmt, group_fingerprint(l).0, masks),
-                None if matches!(l.content, LayerContent::Fill(_)) => group_stale(sm.contents_id, fmt, fill_fingerprint(l, canvas), masks),
-                None => false,
-            };
-        if stale {
+        if !hr_shown::shows_current(doc, l) {
             out.push(l.id);
         }
     }
@@ -787,6 +760,7 @@ pub(crate) fn refresh_live_layer_in(doc: &mut Document, id: LayerId, ctx: &crate
     if let Some(live) = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()) {
         live.cache = Some(px);
     }
+    hr_shown::note(doc, id); // fork: this render is what the layer shows now
     Ok(true)
 }
 
@@ -1486,6 +1460,7 @@ pub(crate) fn stack_owner<'a>(layers: &'a [Layer], sm: &SmartObject) -> Option<&
 }
 
 mod hr_transfer; // fork: drag effects between layers
+pub(crate) mod hr_shown; // fork: which render Effects show (UPSTREAM.md › Effects that stopped showing)
 #[cfg(test)]
 mod hr_audit_tests;
 #[cfg(test)]

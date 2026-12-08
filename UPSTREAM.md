@@ -1186,6 +1186,24 @@ the same commit. Format:
   Smart Filter drag, keep sending `layer.liveEffects.transfer`. Vector effects (Symmetry,
   Offset Path) never move: they generate their Vector layer's shapes.
 
+### Effects that stopped showing (since 2026-12-08)
+- What: live Effects no longer go silently inactive. A stack counts as up to date only when the
+  render the layer shows right now was made from the inputs it has now (filters and settings,
+  stage/Effects masks, layer masks, Lens Blur depth, canvas, format, global light, pixels or a
+  group's children). Before, the source memo (`LIVE_MEMOS`) was written when a render *started*,
+  so a background render (`hr_live_async`) that was cancelled, dropped because another job ran, or
+  never installed left the stack marked "rendered" while it showed an old render or none; only an
+  edit or Undo that changed the layer's pixels brought the effects back. The memo also ignored
+  settings, so anything changing them without an explicit re-render went unseen.
+- Why: Magnus saw Inner Glow, Stroke and Bevel on a Vector layer stop showing although switched on,
+  several times, and could not get them back.
+- Files: `crates/engine/src/cmd/fx_layer_cmds/hr_shown.rs` (new: `stamp`, `note`,
+  `shows_current`, tests), `fx_layer_cmds.rs` (`refresh_live`, `stale_live` use `shows_current`;
+  `refresh_live_layer_in` calls `note`; `live_stale`/`group_stale` removed; `LIVE_MEMOS` now only
+  picks the stage-cache key), `hr_live_async.rs` (`stamp` shared, `install` notes the installed
+  render and rescans after a dropped one).
+- On sync: upstream has none of this (fork-only Live Effects).
+
 ### Tests (since 2026-12-06)
 - What: 504 of upstream's interface tests (`photocraft-ui-egui` lib) carry
   `#[ignore = "fork: ..."]`: they check UI Photo replaced or changed on purpose (old colour

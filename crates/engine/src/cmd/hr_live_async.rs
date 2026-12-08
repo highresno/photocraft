@@ -18,7 +18,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use photocraft_doc::{DocId, Document, Layer, LayerContent, LayerId, SmartContentsId};
+use photocraft_doc::{DocId, Document, Layer, LayerId, SmartContentsId};
 use photocraft_raster::Surface;
 
 use crate::Session;
@@ -95,46 +95,9 @@ pub(crate) fn defer(contents: SmartContentsId) -> bool {
     enabled() && lock(&TIMES).as_ref().and_then(|t| t.get(&contents)).is_some_and(|d| *d >= SLOW)
 }
 
-/// Everything layer `l`'s Effects render from: the filters, the masks, the depth a live Lens
-/// Blur reads, and its pixels (tiles by address, a group's children, a fill's settings).
+/// What layer `l`'s Effects render from (fork: shared with the up-to-date check, hr_shown).
 fn stamp(doc: &Document, l: &Layer) -> [u8; 32] {
-    let mut h = blake3::Hasher::new();
-    h.update(&l.id.0.to_le_bytes());
-    h.update(&[u8::from(l.effects.enabled)]);
-    if let Some(sm) = l.effects.live.as_deref() {
-        h.update(&sm.contents_id.0.to_le_bytes());
-        h.update(serde_json::to_string(&sm.smart_filters).unwrap_or_default().as_bytes());
-        h.update(&[u8::from(sm.filters_enabled)]);
-        if let Some(m) = &sm.filter_mask {
-            h.update(&fx::mask_fingerprint(m));
-        }
-    }
-    for (id, m) in &l.effects.stage_masks {
-        h.update(&id.to_le_bytes());
-        h.update(&fx::mask_fingerprint(m));
-    }
-    h.update(&fx::masks_fingerprint(Some(l)));
-    h.update(&crate::cmd::hr_live_depth::stack_key(doc, l.id));
-    match (&l.content, l.source_surface()) {
-        (_, Some(s)) => {
-            h.update(format!("{:?}{:?}", s.format(), s.default_pixel()).as_bytes());
-            let mut tiles: Vec<_> = s.tiles().collect();
-            tiles.sort_by_key(|(c, _)| (c.ty, c.tx));
-            for (c, t) in tiles {
-                h.update(&c.tx.to_le_bytes());
-                h.update(&c.ty.to_le_bytes());
-                h.update(&(std::sync::Arc::as_ptr(t) as usize as u64).to_le_bytes());
-            }
-        }
-        (LayerContent::Group(_), None) => {
-            h.update(&fx::group_fingerprint(l).0);
-        }
-        (LayerContent::Fill(_), None) => {
-            h.update(&fx::fill_fingerprint(l, doc.bounds()));
-        }
-        _ => {}
-    }
-    *h.finalize().as_bytes()
+    fx::hr_shown::stamp(doc, l)
 }
 
 /// Render the Effects of `ids` in `doc` on a worker, replacing any render still running for them.
@@ -197,12 +160,16 @@ pub(crate) fn install(s: &mut Session) {
         });
     }
     for (doc_id, layer, st, r) in done {
+        // fork: a render that can't go in now is not lost: the next poll looks for stale stacks
+        // again (before, the stack counted as rendered and its effects stayed missing).
         if s.job_on(doc_id).is_some() {
+            *lock(&LAST_SCAN) = None;
             continue;
         }
         let Some(state) = s.docs.iter_mut().find(|d| d.doc.id == doc_id) else { continue };
         let Some(l) = state.doc.layer(layer) else { continue };
         if stamp(&state.doc, l) != st {
+            *lock(&LAST_SCAN) = None;
             continue;
         }
         let px = match r {
@@ -219,6 +186,7 @@ pub(crate) fn install(s: &mut Session) {
         if let Some(live) = doc.layer_mut(layer).and_then(|l| l.effects.live.as_deref_mut()) {
             live.cache = Some(px);
         }
+        fx::hr_shown::note(&doc, layer); // fork: the layer shows this render now
         let doc = std::sync::Arc::new(doc);
         let clean = state.saved_revision == state.revision;
         let before = std::mem::replace(&mut state.doc, doc);
