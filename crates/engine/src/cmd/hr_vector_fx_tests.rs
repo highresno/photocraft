@@ -17,7 +17,8 @@ fn setup() -> (Session, LayerId, LayerId) {
     })
     .unwrap();
     let v = crate::hr_vector_layer::owner(&s.active().unwrap().doc, id).unwrap();
-    s.execute("layer.select", json!({"layer": id})).unwrap();
+    // The Vector layer selected: effects go on the whole layer.
+    s.execute("layer.select", json!({"layer": v.0})).unwrap();
     (s, v, id)
 }
 

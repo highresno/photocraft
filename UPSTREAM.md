@@ -3368,6 +3368,15 @@ the same commit. Format:
   is one row with a dim label (`hr_vector_fx_ui::pick_row`, `number_row`); Symmetry and Offset
   Path use them too. Labels: Type, Amount, Ridges, Smooth, Each Path Separately, Rotate Copies,
   Loops, Line Width, Center X/Y.
+- Vector effects on single shapes: with a shape in a Vector layer selected, a new vector effect
+  goes in that shape's own Effects list and changes only it (with the Vector layer selected it
+  goes on the layer, as before). Symmetry and Blend always go on the layer (drawing mirrored,
+  several shapes). A shape's effects run before the layer's; generated copies never carry them;
+  Apply on a shape's effect (and Apply All / Apply Vector Effects on the shape) bakes it into that
+  shape only, keeping its effects above live and the layer's effects live (`hr_vector_fx_shape.rs`:
+  `own_ops`, `any_own`, `strip_vector`, `expand_shape`; `hr_vector_fx::fx_target`, `shapes_of`;
+  `hr_apply_effects.rs`; the shape's own Lattice Warp grid shows first in
+  `hr_vector_fx_more_ui::pick`). Effect masks on a shape's own stages are not used yet.
 - On sync: nothing upstream knows about it.
 
 Newest first.

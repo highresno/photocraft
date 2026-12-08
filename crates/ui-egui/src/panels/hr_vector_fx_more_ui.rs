@@ -353,6 +353,10 @@ fn pick(app: &PhotocraftApp, ctx: &egui::Context) -> Option<(LayerId, usize, Lat
     }
     let id = st.active_layer?;
     let id = photocraft_engine::cmd::hr_vector_fx::source_of(&st.doc, id).unwrap_or(id);
+    // fork: the selected shape's own lattice first (UPSTREAM.md › Vector Effects test notes).
+    if let Some((i, _, lat)) = st.doc.layer(id).and_then(|l| lattices(l).into_iter().find(|(_, on, _)| *on)) {
+        return Some((id, i, lat));
+    }
     let v = photocraft_engine::hr_vector_layer::owner(&st.doc, id)?;
     let (i, _, lat) = lattices(st.doc.layer(v)?).into_iter().find(|(_, on, _)| *on)?;
     Some((v, i, lat))

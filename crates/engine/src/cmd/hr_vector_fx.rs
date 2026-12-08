@@ -40,6 +40,10 @@ use crate::{EngineError, Result, Session};
 // Halftone, Line Fill, Scribble (UPSTREAM.md › More live vector effects).
 #[path = "hr_vector_fx_more.rs"]
 pub mod more;
+// fork: vector effects on single shapes in a Vector layer, and Copy Shape (UPSTREAM.md › Vector
+// Effects test notes).
+#[path = "hr_vector_fx_shape.rs"]
+pub mod shape;
 
 const CMD: &str = "vector.effects";
 /// The command (and stage command) of a Symmetry effect.
@@ -808,6 +812,7 @@ fn key_of(ops: &[Op], masks: &[[u8; 32]], srcs: &[&Layer], remembered: &std::col
         if let LayerContent::Shape(sh) = &l.content {
             l.id.0.hash(&mut h);
             format!("{:?}{:?}{:?}{}{}{:?}{}", sh.path, sh.fill, sh.stroke, l.visible, l.opacity, l.blend, own_fill(l, remembered)).hash(&mut h);
+            format!("{:?}", shape::own_ops(l)).hash(&mut h);
         }
     }
     format!("{:016x}", h.finish())
@@ -838,7 +843,8 @@ pub fn refresh(doc: &mut Document) {
         .walk()
         .into_iter()
         .filter(|(_, _, l)| crate::hr_vector_layer::is_vector_layer(l))
-        .map(|(_, _, l)| (l.id, ops_of(l), !super::hr_vector_native::effects_of(l).is_empty()))
+        // fork: or a shape in it has vector effects of its own (UPSTREAM.md › Vector Effects test notes).
+        .map(|(_, _, l)| (l.id, ops_of(l), !super::hr_vector_native::effects_of(l).is_empty() || shape::any_own(l)))
         .filter(|(_, ops, native)| *native || ops.iter().any(Op::does_something))
         .map(|(id, ops, _)| (id, ops))
         .collect();
@@ -906,7 +912,8 @@ pub fn refresh(doc: &mut Document) {
         {
             for l in &chain {
                 if let LayerContent::Shape(sh) = &l.content {
-                    let (g, _) = geometry(sh, ops.get(..k).unwrap_or_default(), Ctx { guide: guide_pd.as_ref(), next: None, trim: None });
+                    let upto: Vec<Op> = shape::own_ops(l).into_iter().chain(ops.get(..k).unwrap_or_default().iter().cloned()).collect();
+                    let (g, _) = geometry(sh, &upto, Ctx { guide: guide_pd.as_ref(), next: None, trim: None });
                     runs.push((l.id, run_total));
                     run_total += g.iter().map(more::path_length).sum::<f64>();
                 }
@@ -922,13 +929,17 @@ pub fn refresh(doc: &mut Document) {
             } else {
                 None
             };
-            let trim = trim_at.zip(runs.iter().find(|(id, _)| *id == src.id)).map(|(k, (_, before))| (k, *before, run_total));
+            // fork: the shape's own vector effects run first, then the layer's.
+            let own = shape::own_ops(src);
+            let all_ops: Vec<Op> = own.iter().cloned().chain(ops.iter().cloned()).collect();
+            let trim = trim_at.zip(runs.iter().find(|(id, _)| *id == src.id)).map(|(k, (_, before))| (k + own.len(), *before, run_total));
             let ctx = Ctx { guide: guide_pd.as_ref(), next, trim };
             let fill = own_fill(src, &remembered);
             let mut below = src.id;
             // Where the effect masks hide the effect, the drawn shape shows as it is.
             if let Some(rest) = &rest {
                 let mut g = src.duplicate();
+                shape::strip_vector(&mut g);
                 g.xmp = Some(generated_marker(src.id, fill));
                 g.fill_opacity = fill;
                 g.name = format!("{} (Original)", src.name);
@@ -936,7 +947,7 @@ pub fn refresh(doc: &mut Document) {
                 below = doc.insert_above(Some(below), g);
                 keep_generated.push(below);
             }
-            for (i, (path, look)) in pieces(sh, ops, ctx).into_iter().enumerate() {
+            for (i, (path, look)) in pieces(sh, &all_ops, ctx).into_iter().enumerate() {
                 if made >= MAX_GENERATED {
                     break;
                 }
@@ -957,6 +968,7 @@ pub fn refresh(doc: &mut Document) {
                     covered.extend(super::hr_vector_native::covered(&shape, &path_data(&shape.path)));
                 }
                 let mut g = src.duplicate();
+                shape::strip_vector(&mut g);
                 g.content = LayerContent::Shape(shape);
                 g.xmp = Some(generated_marker(src.id, fill));
                 g.fill_opacity = fill;
@@ -1096,11 +1108,34 @@ fn target(s: &Session, p: &Value) -> Result<LayerId> {
     crate::hr_vector_layer::owner(&d.doc, id).ok_or_else(|| bad(CMD, "vector effects go on a Vector layer: select one, or a shape in one"))
 }
 
+/// fork: what a new vector effect goes on: the selected shape when one in a Vector layer is
+/// selected (its own Effects list), else the Vector layer. Symmetry and Blend always go on the
+/// layer: shapes drawn later are mirrored, and Blend needs several shapes (UPSTREAM.md › Vector
+/// Effects test notes).
+fn fx_target(s: &Session, p: &Value, command: &str) -> Result<LayerId> {
+    let v = target(s, p)?;
+    if matches!(command, SYMMETRY | more::BLEND) || p.get("mode").and_then(Value::as_str) == Some("path") {
+        return Ok(v);
+    }
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let id = match p.get("layer") {
+        None | Some(Value::Null) => d.active_layer,
+        Some(x) => x.as_u64().map(LayerId),
+    };
+    let id = id.map(|id| source_of(&d.doc, id).unwrap_or(id));
+    Ok(id.filter(|id| d.doc.layer(*id).is_some_and(shape::is_source)).unwrap_or(v))
+}
+
+/// The shapes a stage on `t` works on: a Vector layer's shapes, or the shape itself.
+fn shapes_of(l: &Layer) -> Vec<&Layer> {
+    if matches!(l.content, LayerContent::Shape(_)) { vec![l] } else { sources(l) }
+}
+
 /// The middle of the Vector layer's shapes (Symmetry's default centre).
 fn middle(doc: &Document, v: LayerId) -> [f64; 2] {
     let Some(l) = doc.layer(v) else { return [0.0, 0.0] };
     let mut b: Option<[f64; 4]> = None;
-    for src in sources(l) {
+    for src in shapes_of(l) {
         if let LayerContent::Shape(sh) = &src.content {
             for sp in &sh.path.subpaths {
                 for k in &sp.knots {
@@ -1126,7 +1161,7 @@ fn middle(doc: &Document, v: LayerId) -> [f64; 2] {
 fn shapes_box(doc: &Document, v: LayerId) -> [f64; 4] {
     let mut b: Option<[f64; 4]> = None;
     if let Some(l) = doc.layer(v) {
-        for src in sources(l) {
+        for src in shapes_of(l) {
             if let LayerContent::Shape(sh) = &src.content
                 && let Some(r) = path_data(&sh.path).bounds()
                 && [r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite())
@@ -1180,7 +1215,7 @@ fn new_params(doc: &Document, v: LayerId, command: &str, p: &Value) -> Result<Va
 }
 
 fn add_cmd(s: &mut Session, p: &Value, command: &'static str, label: &str) -> Result<Value> {
-    let v = target(s, p)?;
+    let v = fx_target(s, p, command)?;
     let params = new_params(&s.active().ok_or(EngineError::NoDocument)?.doc, v, command, p)?;
     let mut at = 0usize;
     s.edit(label, |doc, active| {
@@ -1203,7 +1238,7 @@ pub(crate) fn expand(s: &mut Session, v: LayerId, upto: Option<usize>) -> Result
             (Some(i), Some(sm)) => sm.smart_filters.iter().take(i.saturating_add(1)).filter(|f| f.visible).filter_map(op_of).collect(),
             _ => ops_of(l),
         };
-        ops.iter().any(Op::does_something) || (upto.is_none() && !super::hr_vector_native::effects_of(l).is_empty())
+        ops.iter().any(Op::does_something) || (upto.is_none() && (!super::hr_vector_native::effects_of(l).is_empty() || shape::any_own(l)))
     });
     if !ok {
         return Err(bad(CMD, "this Vector layer has no effect to apply"));
@@ -1281,6 +1316,18 @@ fn effects_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     // fork: apply one vector effect (and the shown ones below it).
     if let Some(i) = p.get("apply").filter(|a| !a.is_null()) {
         let i = i.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| bad(CMD, "`apply` must be an index in the Effects list"))?;
+        // fork: a vector effect on one shape applies to that shape only (UPSTREAM.md › Vector
+        // Effects test notes).
+        let given = p.get("layer").and_then(Value::as_u64).map(LayerId);
+        if let Some(src) = given
+            && s.active().and_then(|d| d.doc.layer(src)).is_some_and(shape::is_source)
+        {
+            let is_vector = s.active().and_then(|d| d.doc.layer(src)).and_then(|l| l.effects.live.as_deref()).and_then(|sm| sm.smart_filters.get(i)).is_some_and(|f| photocraft_doc::is_vector_stage(&f.command));
+            if !is_vector {
+                return Err(bad(CMD, "`apply` must name a vector effect"));
+            }
+            return shape::expand_shape(s, src, Some(i));
+        }
         let is_vector = s.active().and_then(|d| d.doc.layer(v)).and_then(|l| l.effects.live.as_deref()).and_then(|sm| sm.smart_filters.get(i)).is_some_and(|f| photocraft_doc::is_vector_stage(&f.command));
         if !is_vector {
             return Err(bad(CMD, "`apply` must name a vector effect"));

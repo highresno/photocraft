@@ -123,7 +123,9 @@ fn setup() -> (Session, LayerId) {
         Ok(())
     })
     .unwrap();
-    s.execute("layer.select", json!({"layer": id})).unwrap();
+    // The Vector layer selected: effects go on the whole layer.
+    let v = crate::hr_vector_layer::owner(&s.active().unwrap().doc, id).unwrap();
+    s.execute("layer.select", json!({"layer": v.0})).unwrap();
     (s, id)
 }
 
@@ -171,7 +173,8 @@ fn layer_of(rects: &[([i32; 4], &str)]) -> (Session, LayerId, Vec<LayerId>) {
         Ok(())
     })
     .unwrap();
-    s.execute("layer.select", json!({"layer": ids[0]})).unwrap();
+    // The Vector layer selected: effects go on the whole layer.
+    s.execute("layer.select", json!({"layer": v.0})).unwrap();
     (s, v, ids)
 }
 
@@ -306,4 +309,25 @@ fn a_fill_pattern_can_leave_the_fill_alone() {
     for (x, y) in [(60, 60), (100, 100), (130, 70)] {
         assert!(pixel(&s, x, y)[0] < 0.1, "the fill is whole at {x},{y}");
     }
+}
+
+#[test]
+fn an_effect_on_one_shape_changes_only_that_shape_and_applies_to_it_alone() {
+    let (mut s, v, ids) = layer_of(&[([20, 80, 40, 40], "#000000"), ([140, 80, 40, 40], "#000000")]);
+    // The second shape selected: Repeat goes on it alone.
+    s.execute("layer.select", json!({"layer": ids[1].0})).unwrap();
+    let r = s.execute(REPEAT, json!({"mode": "grid", "cols": 1, "rows": 2, "spacing": [0, -60]})).unwrap();
+    assert_eq!(r["layer"].as_u64(), Some(ids[1].0), "on the shape, not the layer");
+    assert!(pixel(&s, 160, 40)[0] < 0.1, "the shape's copy above it");
+    assert!(pixel(&s, 40, 40)[0] > 0.9, "the other shape has no copy");
+    // Symmetry still goes on the layer.
+    let r = s.execute("vector.fx.symmetry", json!({"center": [100, 100]})).unwrap();
+    assert_eq!(r["layer"].as_u64(), Some(v.0));
+    // Apply on the shape's effect bakes it into that shape only; the layer's Symmetry stays live.
+    s.execute("vector.effects", json!({"layer": ids[1].0, "apply": 0})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    assert!(doc.layer(ids[1]).is_none(), "the drawn shape became its result");
+    assert!(doc.layer(ids[0]).is_some());
+    assert!(super::super::symmetry_stages(doc.layer(v).unwrap()).len() == 1);
+    assert!(pixel(&s, 160, 40)[0] < 0.1 && pixel(&s, 40, 40)[0] < 0.1, "the copy is mirrored by the layer's Symmetry");
 }

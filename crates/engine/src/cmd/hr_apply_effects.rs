@@ -49,6 +49,11 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     if !applies(l) {
         return Err(bad(ID, "this layer has no effects to apply"));
     }
+    // fork: a shape in a Vector layer with vector effects of its own bakes them into itself
+    // (UPSTREAM.md › Vector Effects test notes).
+    if super::hr_vector_fx::shape::is_source(l) && crate::hr_vector_layer::owner(&d.doc, id).is_some() && vector_effects(l) {
+        return super::hr_vector_fx::shape::expand_shape(s, id, None);
+    }
     if !crate::hr_vector_layer::is_vector_layer(l) {
         if vector_only {
             return Err(bad(ID, "vector effects go on a Vector layer"));
@@ -92,7 +97,8 @@ pub fn specs() -> Vec<CommandSpec> {
             enabled: |s| {
                 let d = s.active().ok_or("no document")?;
                 let l = d.active_layer.and_then(|id| d.doc.layer(id)).ok_or("no active layer")?;
-                if crate::hr_vector_layer::is_vector_layer(l) && vector_effects(l) { Ok(()) } else { Err("the layer has no vector effects".into()) }
+                let in_vector = crate::hr_vector_layer::is_vector_layer(l) || d.active_layer.is_some_and(|id| crate::hr_vector_layer::owner(&d.doc, id).is_some());
+                if in_vector && vector_effects(l) { Ok(()) } else { Err("the layer has no vector effects".into()) }
             },
             run: |s, p| {
                 let mut p = if p.is_object() { p.clone() } else { json!({}) };
