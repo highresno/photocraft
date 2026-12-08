@@ -46,6 +46,9 @@ PRs**, unless Magnus asks for one specific upstream PR.
 8. Push the sync branch merged into `experimental` (Magnus gets it through the update button).
    Into `main` only when he says so.
 
+Until the full merge (Magnus, 2026-12-08), rounds of merged upstream PRs are taken only when he
+asks; see the newest "merged upstream fixes" log entry for the method and where to continue.
+
 To take a single upstream PR instead: `git cherry-pick -m 1 <merge-commit>` (or the PR's commits)
 onto `experimental`, and log it as "cherry-pick" with the PR number.
 
@@ -3704,6 +3707,45 @@ the same commit. Format:
   keep the two fork checks.
 
 Newest first.
+
+### 2026-12-08: merged upstream fixes, round 1 (cherry-pick)
+
+Magnus's plan (2026-12-08): for now, take hand-picked fixes that upstream **merged** on its `main`
+(not open community PRs), a few rounds, only when he asks; stability is the goal. A full merge of
+an upstream release tag comes later. A trial merge of upstream `main` (#22005, after v0.24.3) into
+`experimental` gave ~457 conflicting files (98 modify/delete), because upstream moved its UI to
+the craft UI framework (#15449) and split `crates/engine` into `engine-core`, `engine-paint` and
+`engine-vector`. Before this round `main` was set to `experimental` (`ee71d4208`); the old `main`
+is tag `stable-20261208-1958`.
+
+Method: patch = `git diff <merge>^1 <merge>` without docs; `git apply --index`, else `-3`; for
+later PRs remap `crates/engine-core/src/` to `crates/engine/src/`. One commit per PR, the PR
+number in the commit body. When a fix collides with our own code, ours wins and the fix is
+skipped (Magnus's rule). Reviewed: merged PRs up to **#22005**; the next round starts after it.
+
+Taken (37):
+- As-is: #5073, #8455, #8691, #9462, #9748, #9858, #10381, #10458, #10499, #10570, #10579,
+  #10581, #10641, #11046, #11152, #11354, #11410, #11699, #11861, #12002, #12644, #13198, #13262,
+  #13382, #13430, #13612, #13916, #14825, #15110, #15338, #15717, #16666.
+- Hand-ported: #8750 (Merge Down keeps the lower layer's style live), #9059 (Pencil 1 px bends;
+  a test module of another PR dropped), #14680 (Duplicate Image history and unsaved state),
+  #17300 (Edit Contents closed unsaved discards), #19398 (pasted layers all selected).
+
+Looked at, not taken (and why):
+- Wanted, but build on upstream's new UI framework or a newer craft-libs pin: #13817 (GPU loss
+  without a crash), #17007 (no freeze every 5 s from the agent link; the fix is in craft-libs),
+  #16063 (fonts installed while running), #17101 (checkerboard line at the image edge), #16589
+  (files dropped on Home). Revisit with the full merge.
+- Performance tied to the new UI: #15496, #17143, #17149, #18385, #18386, #21703, #21704.
+- Need the engine split or shared crates: #10643, #10644, #10663, #10805, #11082, #11197, #13421,
+  #15626, #15727, #16149, #16420, #16531, #16532, #16550, #16894.
+- Collide with our own Layers, brush or type changes: #12246, #13124, #13127, #12132, #19701.
+- Photoshop-matching behaviour not needed now: #10678, #11871, #11874, #13613, #14286, #17104,
+  #17584, #18252, #19403, #19405, #19478, #19484, #19729, #20961, #21945.
+- Mac only (later): #21862.
+- Everything else merged since v0.23.1 (grouped list, 715 PRs):
+  `/mnt/project-files/upstream/upstream-prs-siden-v0.23.1.md` in the project files; mostly
+  Photoshop-parity polish, tests, CI and internal moves.
 
 ### 2026-12-06: Camera Raw community fixes (cherry-pick)
 
