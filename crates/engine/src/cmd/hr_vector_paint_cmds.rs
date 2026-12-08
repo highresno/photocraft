@@ -11,6 +11,10 @@
 //!   gradient: the Gradient tool on a shape.
 //!
 //! Each is one History step, and the result is ordinary PSD layers and shape fills.
+//!
+//! A shape's gradient fill then stays editable like a Gradient Fill layer's: `gradient.fill.set`,
+//! `.stop` and `.get` take a vector shape too (the helpers below), so the Gradient tool's canvas
+//! widget and the Properties panel's stops editor work on it unchanged.
 
 use photocraft_color::{BlendMode, Color, ColorMode};
 use photocraft_compose::gradient_fill as gf;
@@ -155,11 +159,7 @@ fn gradient_fill(s: &mut Session, p: &Value) -> Result<Value> {
     let (fill, frame) = {
         let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
         let Some(LayerContent::Shape(sh)) = doc.layer(id).map(|l| &l.content) else { return Err(bad(GRADIENT, "not a vector shape")) };
-        let (x0, y0, x1, y1) = sh.path.control_bounds().ok_or_else(|| bad(GRADIENT, "the shape is empty"))?;
-        let frame = Rect::new(x0.floor() as i32, y0.floor() as i32, x1.ceil() as i32, y1.ceil() as i32);
-        if frame.is_empty() {
-            return Err(bad(GRADIENT, "the shape is empty"));
-        }
+        let frame = shape_frame(&sh.path).ok_or_else(|| bad(GRADIENT, "the shape is empty"))?;
         // The Gradient tool's own fill (current gradient, style, reverse, dither), laid out below
         // in the shape's bounds instead of the canvas.
         let template = crate::gradient_fill_cmds::new_layer(s, doc, p)?;
@@ -184,6 +184,48 @@ fn gradient_fill(s: &mut Session, p: &Value) -> Result<Value> {
         align: true,
     };
     set_fill(s, GRADIENT, "Gradient Fill Shape", id, fill)
+}
+
+/// The frame a vector shape's aligned gradient is laid out in: its path's bounds, rounded out
+/// (what `vector.gradientFill` lays the drag out in).
+pub fn shape_frame(path: &Path) -> Option<Rect> {
+    let (x0, y0, x1, y1) = path.control_bounds()?;
+    let frame = Rect::new(x0.floor() as i32, y0.floor() as i32, x1.ceil() as i32, y1.ceil() as i32);
+    (!frame.is_empty()).then_some(frame)
+}
+
+/// The editable gradient of `l`: a Gradient Fill layer's fill or a vector shape's gradient fill.
+pub fn layer_gradient(l: &Layer) -> Option<&Fill> {
+    match &l.content {
+        LayerContent::Fill(f @ Fill::Gradient { .. }) => Some(f),
+        LayerContent::Shape(sh) => sh.fill.as_ref().filter(|f| matches!(f, Fill::Gradient { .. })),
+        _ => None,
+    }
+}
+
+/// The frame `l`'s gradient is laid out in: a shape's path bounds ("Align with layer" on) or the
+/// canvas, else the fill layer's frame (`photocraft_compose::fill_frame`).
+pub fn gradient_frame(l: &Layer, canvas: Rect) -> Rect {
+    match &l.content {
+        LayerContent::Shape(sh) => match &sh.fill {
+            Some(Fill::Gradient { align: false, .. }) => canvas,
+            _ => shape_frame(&sh.path).unwrap_or(canvas),
+        },
+        _ => photocraft_compose::fill_frame(l, canvas),
+    }
+}
+
+/// Puts gradient `f` (already in the document's mode) into `l`: a fill layer's content, or a
+/// shape's fill (re-rendered). Used by the commands and by the canvas's live preview alike.
+pub fn put_gradient(doc: &Document, l: &mut Layer, f: Fill) {
+    match &mut l.content {
+        LayerContent::Shape(sh) => {
+            sh.fill = Some(f);
+            sh.psd_raw = None;
+            refresh_shape(doc, sh);
+        }
+        c => *c = LayerContent::Fill(f),
+    }
 }
 
 fn has_doc(s: &Session) -> std::result::Result<(), String> {
@@ -260,6 +302,19 @@ mod tests {
         assert!(matches!(fill(&s), Some(Fill::Gradient { align: true, .. })));
         s.execute("vector.fillAt", json!({"at": [30, 30]})).unwrap();
         assert!(matches!(fill(&s), Some(Fill::Solid(_))));
+    }
+
+    #[test]
+    fn a_shape_gradient_is_edited_like_a_gradient_fill_layer() {
+        let (mut s, shape) = rect();
+        s.execute("vector.gradientFill", json!({"from": [10, 30], "to": [50, 30]})).unwrap();
+        let before = s.execute("gradient.fill.get", json!({"layer": shape.0})).unwrap();
+        s.execute("gradient.fill.set", json!({"layer": shape.0, "to": [30, 50]})).unwrap();
+        s.execute("gradient.fill.stop", json!({"layer": shape.0, "action": "add", "location": 0.5})).unwrap();
+        let after = s.execute("gradient.fill.get", json!({"layer": shape.0})).unwrap();
+        assert_ne!(before["angle"], after["angle"], "the end handle moved");
+        assert!(after["stops"].as_array().unwrap().len() > before["stops"].as_array().unwrap().len());
+        assert!(matches!(s.active().unwrap().doc.layer(shape).unwrap().content, LayerContent::Shape(_)), "still a shape");
     }
 
     #[test]

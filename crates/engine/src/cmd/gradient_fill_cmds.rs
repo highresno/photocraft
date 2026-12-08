@@ -20,6 +20,8 @@ use serde_json::{Value, json};
 use crate::commands::{CommandSpec, blend_from_str, check_pixels_unlocked, layer_param};
 use crate::presets::gradients::{GradientPreset, transparency_param};
 use crate::{EngineError, Result, Session};
+// fork: vector shapes' gradient fills (UPSTREAM.md › Pixel tools on vectors).
+use crate::hr_vector_paint_cmds as hr;
 
 pub const CREATE: &str = "gradient.fill.create";
 pub const SET: &str = "gradient.fill.set";
@@ -142,16 +144,17 @@ fn preset_param(s: &Session, p: &Value, cmd: &str) -> Result<GradientPreset> {
 fn gradient_of(s: &Session, id: LayerId, cmd: &str) -> Result<(Fill, Rect)> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-    match &l.content {
-        LayerContent::Fill(f @ Fill::Gradient { .. }) => Ok((f.clone(), photocraft_compose::fill_frame(l, d.doc.bounds()))),
-        _ => Err(bad(cmd, format!("layer \"{}\" is not a gradient fill layer", l.name))),
+    // fork: a vector shape's gradient fill is edited the same way (UPSTREAM.md › Pixel tools on vectors).
+    match hr::layer_gradient(l) {
+        Some(f) => Ok((f.clone(), hr::gradient_frame(l, d.doc.bounds()))),
+        None => Err(bad(cmd, format!("layer \"{}\" is not a gradient fill layer", l.name))),
     }
 }
 
 /// Whether the active layer is a gradient fill layer (the commands' `enabled`).
 pub fn has_gradient_fill(s: &Session) -> std::result::Result<(), String> {
     let l = crate::active_layer_of(s)?;
-    if matches!(l.content, LayerContent::Fill(Fill::Gradient { .. })) { Ok(()) } else { Err("the active layer is not a gradient fill layer".into()) }
+    if hr::layer_gradient(l).is_some() { Ok(()) } else { Err("the active layer is not a gradient fill layer".into()) }
 }
 
 fn has_doc(s: &Session) -> std::result::Result<(), String> {
@@ -165,8 +168,12 @@ pub(crate) fn clamp_scale(v: f32) -> f32 {
 /// The frame a gradient fill of `layer` (with `align`) is laid out in.
 fn frame_with_align(layer: &Layer, f: &Fill, canvas: Rect) -> Rect {
     let mut l = layer.clone();
-    l.content = LayerContent::Fill(f.clone());
-    photocraft_compose::fill_frame(&l, canvas)
+    // fork: a shape keeps its path, which is its frame.
+    match &mut l.content {
+        LayerContent::Shape(sh) => sh.fill = Some(f.clone()),
+        c => *c = LayerContent::Fill(f.clone()),
+    }
+    hr::gradient_frame(&l, canvas)
 }
 
 /// Applies `gradient.fill.set` params to a gradient fill (`layer` gives its frame; `fg`/`bg`
@@ -357,8 +364,10 @@ fn replace_fill(s: &mut Session, id: LayerId, label: &str, new: Fill) -> Result<
     }
     s.edit(label, |doc, _| {
         let mode = doc.mode;
+        // fork: a shape's fill is replaced (and re-rendered) instead of the layer's content.
+        let snapshot = doc.clone();
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-        l.content = LayerContent::Fill(new.in_mode(mode));
+        hr::put_gradient(&snapshot, l, new.in_mode(mode));
         Ok(())
     })
 }

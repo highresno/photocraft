@@ -466,11 +466,15 @@ fn select(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(id) = shape {
         let (stops_new, opacity_new) = g.fill_stops(s.tools.foreground, s.tools.background);
         crate::vector_cmds::with_shape(s, id, "Edit Shape", |sh, _| {
-            let (angle, scale, style, reverse) = match &sh.fill {
-                Some(Fill::Gradient { angle, scale, style, reverse, .. }) => (*angle, *scale, *style, *reverse),
-                _ => (90.0, 1.0, photocraft_doc::GradientStyle::Linear, false),
-            };
-            let mut fill = Fill::gradient(stops_new, angle, scale, style, reverse);
+            // fork: a gradient fill keeps its whole layout (offset, alignment, dither too), so the
+            // canvas widget's handles stay where they were (UPSTREAM.md › Pixel tools on vectors).
+            if let Some(Fill::Gradient { stops, opacity_stops, midpoints, .. }) = &mut sh.fill {
+                *stops = stops_new;
+                *opacity_stops = opacity_new;
+                midpoints.clear();
+                return Ok(());
+            }
+            let mut fill = Fill::gradient(stops_new, 90.0, 1.0, photocraft_doc::GradientStyle::Linear, false);
             if let Fill::Gradient { opacity_stops, .. } = &mut fill {
                 *opacity_stops = opacity_new;
             }

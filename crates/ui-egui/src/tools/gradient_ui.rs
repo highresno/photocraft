@@ -16,7 +16,7 @@ use std::sync::Arc;
 use egui::emath::GuiRounding;
 use egui::{Color32, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use photocraft_compose::gradient_fill as gf;
-use photocraft_doc::{Document, Fill, GradientStyle, Layer, LayerContent, LayerId};
+use photocraft_doc::{Document, Fill, GradientStyle, Layer, LayerId};
 use photocraft_engine::gradient_fill_cmds as cmds;
 use photocraft_engine::presets::gradients as gradient_presets;
 use serde_json::{Value, json};
@@ -112,20 +112,24 @@ pub(crate) fn fill_layer_active(app: &PhotocraftApp) -> bool {
 fn active_gradient(app: &PhotocraftApp) -> Option<(Layer, Rect32, photocraft_geom::Rect)> {
     let st = app.session.active()?;
     let l = st.doc.layer(st.active_layer?)?;
-    if !matches!(l.content, LayerContent::Fill(Fill::Gradient { .. })) || !l.visible {
+    // fork: a vector shape's gradient fill gets the same widget (UPSTREAM.md › Pixel tools on vectors).
+    if fill_of(l).is_none() || !l.visible {
         return None;
     }
     let canvas = st.doc.bounds();
-    Some((l.clone(), photocraft_compose::fill_frame(l, canvas), canvas))
+    Some((l.clone(), frame_of(l, canvas), canvas))
 }
 
 type Rect32 = photocraft_geom::Rect;
 
+// fork: a Gradient Fill layer's fill or a vector shape's gradient fill, laid out in the shape's
+// bounds (UPSTREAM.md › Pixel tools on vectors).
 fn fill_of(l: &Layer) -> Option<&Fill> {
-    match &l.content {
-        LayerContent::Fill(f @ Fill::Gradient { .. }) => Some(f),
-        _ => None,
-    }
+    photocraft_engine::hr_vector_paint_cmds::layer_gradient(l)
+}
+
+fn frame_of(l: &Layer, canvas: Rect32) -> Rect32 {
+    photocraft_engine::hr_vector_paint_cmds::gradient_frame(l, canvas)
 }
 
 /// The fill an in-progress edit shows (`None` when it can't apply, e.g. a stale index).
@@ -423,7 +427,8 @@ pub fn display_doc(app: &mut PhotocraftApp, idx: usize) -> Option<(Arc<Document>
     } else {
         let l = doc.layer(layer)?;
         let f = edited_fill(app, l, doc.bounds(), cmd, &p)?;
-        shown.layer_mut(layer)?.content = LayerContent::Fill(f);
+        // fork: a shape takes it as its fill (re-rendered).
+        photocraft_engine::hr_vector_paint_cmds::put_gradient(&doc, shown.layer_mut(layer)?, f);
     }
     let shown = Arc::new(shown);
     app.gradient.preview = Some((key, shown.clone()));
@@ -443,7 +448,7 @@ fn shown_fill(app: &PhotocraftApp) -> Option<(Fill, Rect32, Option<Grab>)> {
         Some(Drag::Draw { from, to, redraw: Some(id) }) => {
             let l = st.doc.layer(*id)?;
             let f = edited_fill(app, l, canvas, cmds::SET, &json!({"from": from, "to": to}))?;
-            Some((f, photocraft_compose::fill_frame(l, canvas), Some(Grab::End)))
+            Some((f, frame_of(l, canvas), Some(Grab::End)))
         }
         Some(Drag::Edit { layer, grab, commit, .. }) => {
             let l = st.doc.layer(*layer)?;
@@ -456,7 +461,7 @@ fn shown_fill(app: &PhotocraftApp) -> Option<(Fill, Rect32, Option<Grab>)> {
             };
             // A torn-off stop no longer exists: highlight nothing.
             let deleting = commit.as_ref().is_some_and(|(_, p)| p["action"] == "delete");
-            Some((f, photocraft_compose::fill_frame(l, canvas), (!deleting).then_some(*grab)))
+            Some((f, frame_of(l, canvas), (!deleting).then_some(*grab)))
         }
         None => {
             let (l, frame, _) = active_gradient(app)?;

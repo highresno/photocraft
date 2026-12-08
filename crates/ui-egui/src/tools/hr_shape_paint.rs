@@ -10,7 +10,10 @@
 //! - a new foreground or background colour (the chips' Color Picker, the Color and Swatches
 //!   panels) recolours the fill or stroke of every selected shape ([`paint_changed`]), and the
 //!   next shape takes them too;
-//! - Swap swaps fill and stroke, Default makes them white and black, and None turns one off.
+//! - Swap swaps fill and stroke, Default makes them white and black, and None turns one off;
+//! - a gradient fill shows as its gradient; clicking it opens the Gradient Editor on the shape
+//!   ([`open_gradient_editor`]), and the chip's menu has Color, Gradient and None, as
+//!   Illustrator's three buttons ([`apply_gradient`]).
 //!
 //! "Selected shapes" are the selected shape layers and every shape in a selected Vector layer,
 //! and with Direct Selection also every shape it has anchors selected on (a marquee over several),
@@ -220,6 +223,58 @@ pub(crate) fn set_none(app: &mut PhotocraftApp, stroke: bool) {
         app.run("shape.edit", p).map(|_| ())
     });
     report(app, r);
+}
+
+/// Gradient (Illustrator's Gradient button, the fill chip's menu): the selected shapes whose fill
+/// is not a gradient get one, the last gradient the chips showed or else the current gradient,
+/// running left to right across each shape. One History step; then the Gradient Editor opens on
+/// the top shape, where its stops are edited (the canvas widget edits it with the Gradient tool).
+pub(crate) fn apply_gradient(app: &mut PhotocraftApp) {
+    let template = match &app.ui.tool_options.shape_fill_gradient {
+        Some(g @ Fill::Gradient { .. }) => g.clone(),
+        _ => {
+            let (fg, bg) = (app.session.tools.foreground, app.session.tools.background);
+            let (stops, opacity) = app.session.presets.gradient.fill_stops(fg, bg);
+            let mut g = Fill::gradient(stops, 0.0, 1.0, photocraft_doc::GradientStyle::Linear, false);
+            if let Fill::Gradient { opacity_stops, .. } = &mut g {
+                *opacity_stops = opacity;
+            }
+            g
+        }
+    };
+    let o = &mut app.ui.tool_options;
+    o.shape_fill = true;
+    o.shape_fill_gradient = Some(template.clone());
+    let key = step_key(app, None);
+    let shapes = targets(app);
+    let r = shapes.iter().try_for_each(|(id, fill, _)| {
+        if matches!(fill, Some(Fill::Gradient { .. })) {
+            return Ok(());
+        }
+        app.run("shape.edit", json!({"layer": id.0, "fill": paint_param(&template), "coalesce": key})).map(|_| ())
+    });
+    report(app, r);
+    open_gradient_editor(app);
+}
+
+/// A click on the Fill chip while the selected shape's fill is a gradient: the Gradient Editor
+/// on that shape (its real stops, editable), not the Color Picker, which would make it a solid
+/// colour. False when the fill is not a gradient (the Color Picker opens as usual).
+pub(crate) fn open_gradient_editor(app: &mut PhotocraftApp) -> bool {
+    if !vector_context(app) || mixed(app, false) {
+        return false;
+    }
+    let Some((id, Some(Fill::Gradient { .. }), _)) = targets(app).into_iter().next() else { return false };
+    // The editor edits the active layer: make the shape active (a Vector layer stays expanded).
+    let active = app.session.active().and_then(|st| st.active_layer);
+    if active != Some(id)
+        && let Err(e) = app.run("layer.select", json!({"layer": id.0}))
+    {
+        report(app, Err(e));
+        return false;
+    }
+    app.ui.panels.gradient_editor = true;
+    true
 }
 
 /// Default Fill and Stroke, as in Vector: a white fill and a black stroke, on the selected shapes

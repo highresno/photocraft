@@ -2692,6 +2692,20 @@ the same commit. Format:
   `canvas/tool_input.rs` (press), `tools/gradient_ui.rs` (`finish`).
 - On sync: if upstream changes the press order in `tool_input.rs`, keep our call before the
   rasterize prompt.
+- 2026-12-08 (Magnus: gradients on Vector layers were hard to edit and worked worse than in
+  Vector/Illustrator): a shape's gradient fill is edited exactly like a Gradient Fill layer's.
+  `gradient.fill.set/.stop/.get` also take a vector shape (helpers `layer_gradient`,
+  `gradient_frame`, `put_gradient` in `hr_vector_paint_cmds.rs`; `// fork:` lines in
+  `gradient_fill_cmds.rs` `gradient_of`, `has_gradient_fill`, `frame_with_align`,
+  `replace_fill`), so the Gradient tool's canvas widget (start/end, stops, midpoints, add/delete
+  stops, double-click colour) and the Gradient Editor work on a shape with the same code
+  (`gradient_ui.rs` `fill_of`/`frame_of`, preview through `put_gradient`). After a Gradient tool
+  drag on a Vector layer the filled shape becomes active, so its widget shows at once. Fill chip
+  (`hr_shape_paint.rs`, `toolbar.rs`): clicking a gradient fill opens the Gradient Editor on the
+  shape instead of the Color Picker (which made it solid); its right-click menu has Color,
+  Gradient and None (Illustrator's three buttons). Gradients panel on a shape keeps the gradient's
+  layout (`presets/gradients.rs` select). On sync: if upstream lets `gradient.fill.*` edit shape
+  fills itself, drop our helpers.
 
 ### Copy vector art (since 2026-12-05)
 - What: Edit › Copy of vector shapes, Vector layers or groups of shapes (no pixel selection)

@@ -557,7 +557,10 @@ pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_column
         if hr { (tl!("Fill (foreground color)"), tl!("Stroke (background color)")) } else { (tl!("Set foreground color"), tl!("Set background color")) };
     hr_chip_menus(app, [&fg_resp, &bg_resp], hr);
     if fg_resp.on_hover_text(fg_tip).clicked() {
-        crate::color_picker_ui::open(app, "foreground");
+        // fork: a gradient fill opens the Gradient Editor on the shape, not the Color Picker.
+        if !(hr && crate::hr_shape_paint::open_gradient_editor(app)) {
+            crate::color_picker_ui::open(app, "foreground");
+        }
     } else if bg_resp.on_hover_text(bg_tip).clicked() {
         crate::color_picker_ui::open(app, "background");
     }
@@ -669,6 +672,17 @@ fn hr_chip_menus(app: &mut PhotocraftApp, [fg_resp, bg_resp]: [&egui::Response; 
     }
     for (resp, stroke) in [(fg_resp, false), (bg_resp, true)] {
         resp.context_menu(|ui| {
+            // Illustrator's Color, Gradient and None buttons, for the fill.
+            if !stroke {
+                if ui.button(tl!("Color")).clicked() {
+                    crate::hr_shape_paint::paint_changed(app, false, None);
+                    ui.close();
+                }
+                if ui.button(tl!("Gradient")).clicked() {
+                    crate::hr_shape_paint::apply_gradient(app);
+                    ui.close();
+                }
+            }
             if ui.button(tl!("None")).clicked() {
                 crate::hr_shape_paint::set_none(app, stroke);
                 ui.close();

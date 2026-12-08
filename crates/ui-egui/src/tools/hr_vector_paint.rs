@@ -120,14 +120,22 @@ pub(crate) fn press(app: &mut PhotocraftApp, tool: Tool, at: [f64; 2]) -> Option
 }
 
 /// The live Gradient tool's drag on a vector shape or Vector layer: the shape under the start
-/// gets the gradient as its fill instead of a new Gradient Fill layer. False when the active
+/// gets the gradient as its fill instead of a new Gradient Fill layer. Its gradient is then
+/// edited on canvas with the same widget as a Gradient Fill layer's (`gradient_ui`). False when the active
 /// layer is not a vector (the tool makes its Gradient Fill layer as usual).
 pub(crate) fn gradient(app: &mut PhotocraftApp, from: [f32; 2], to: [f32; 2]) -> bool {
     let Some(layer) = active_vector(app) else { return false };
     let o = &app.ui.tool_options;
     let p = json!({"layer": layer.0, "from": from, "to": to, "style": o.gradient_style, "reverse": o.gradient_reverse, "dither": o.gradient_dither});
-    if let Err(e) = app.run("vector.gradientFill", p) {
-        report(app, e);
+    match app.run("vector.gradientFill", p) {
+        // The filled shape becomes the active layer (as Illustrator selects it), so the canvas shows
+        // its gradient widget for editing right away.
+        Ok(r) => {
+            if let Some(id) = r["layer"].as_u64().filter(|id| *id != layer.0) {
+                let _ = app.run("layer.select", json!({"layer": id}));
+            }
+        }
+        Err(e) => report(app, e),
     }
     true
 }
