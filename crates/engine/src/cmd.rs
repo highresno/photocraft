@@ -799,6 +799,15 @@ fn build() -> Vec<CommandSpec> {
                             }
                         }
                     }
+                    // fork: a smart object that applies Fill inside its Effects renders again
+                    // (UPSTREAM.md › Fill hides the layer, not its Effects).
+                    if fill.is_some() {
+                        for &id in &ids {
+                            if doc.layer(id).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Smart(_)) && l.fill_in_stack()) {
+                                let _ = crate::smart_cmds::refresh(doc, id);
+                            }
+                        }
+                    }
                     Ok(())
                 })?;
                 // The Layers panel's in-place rename: a name the user typed (#9023).

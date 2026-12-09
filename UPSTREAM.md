@@ -3994,6 +3994,30 @@ the same commit. Format:
   `hr_vector_fx::specs`, UI `Kind::Layer` and `COPY` fields in `hr_vector_fx_more_ui.rs`; glossary rows.
 - On sync: nothing upstream knows about it.
 
+### Fill hides the layer, not its Effects (since 2026-12-09)
+- What: Fill Opacity (Blending Options › Advanced Blending, the Fill field in Layers/Properties)
+  fades only the layer's own pixels. Effects in the Effects list stay at full strength and are
+  computed from the full original: all 10 layer effects (Blend Interior Effects as Group makes
+  overlays, satin and inner glow follow Fill, as in Photoshop) and the light effects (Smart Glow,
+  Rim Light, Volumetric Light, Lens Flare: at Fill 0 % only their light shows). Other filters
+  above an effect work on what is shown. Same on every layer kind; on a Vector layer below Fill
+  100 % Stroke and Color Overlay are drawn in pixels (so they keep their strength). Layer Opacity
+  still fades everything.
+- Why: Magnus (2026-12-09), agreed in a grill: he missed Photoshop's Fill 0 % trick (layer gone,
+  effects stay); before, the stack baked effects with the pixels and Fill faded both.
+- Files: `crates/doc/src/hr_fill.rs` (`keeps_fill`, `FILL_FREE_LIGHTS`, `Layer::fill_in_stack`,
+  `Layer::drawn_fill`); `engine/src/cmd/fx_layer_cmds/hr_fill_split.rs` (shown track: `fade`,
+  `add_light`, `style_stage_shown`); `smart_cmds/rendering.rs` `render_in` (second "shown" track
+  next to the full one, own stage-cache keys, result = shown track); `fx_layer_cmds.rs`
+  (`render_scratch` split out of `style_stage_in`); `hr_shown.rs` stamp includes Fill;
+  `hr_vector_native.rs` `mark` (native only at Fill 100 %); `cmd.rs` setProps re-renders smart
+  objects; `hr_sharp_view.rs` and `io/psd_export/document.rs` `bake` write Fill 100 % for baked
+  renders. Compositor: every `layer.fill_opacity` read in `compose` (composite, cmyk, cmyk_split,
+  native, native_lab, fx_cache, effects/composite) and `gpu` (fx, plan/planner) became
+  `layer.drawn_fill()`.
+- On sync: upstream code that reads `fill_opacity` in `compose`/`gpu` must read `drawn_fill()`
+  instead (a plain `sed` over those crates); if upstream changes `render_in`, keep the shown track.
+
 ### Gradient chips stay inside their box (since 2026-12-09)
 - What: a gradient in a Fill or Stroke chip (Properties › Appearance, the contextual task bar,
   the options bar, the toolbar's Fill/Stroke chips) is clipped to the chip's rounded box or

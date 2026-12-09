@@ -119,7 +119,7 @@ fn collect<'a>(layers: &'a [Layer], depth: SampleType, adjustments: bool, items:
         return None;
     }
     for layer in layers.iter().filter(|l| l.visible) {
-        let alpha = (layer.opacity * layer.fill_opacity).clamp(0.0, 1.0);
+        let alpha = (layer.opacity * layer.drawn_fill()).clamp(0.0, 1.0);
         let mask = layer.mask.as_ref().filter(|m| m.enabled);
         if let LayerContent::Group(g) = &layer.content {
             let open = g.artboard.is_none()

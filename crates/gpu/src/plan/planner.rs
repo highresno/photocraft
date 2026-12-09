@@ -426,7 +426,7 @@ impl<'a> Planner<'a> {
     }
 
     fn layer_plain(&mut self, layer: &'a Layer, clipped: &'a [Layer], backdrop: Slot) -> Result<Slot, Unsupported> {
-        let opacity = layer.opacity * layer.fill_opacity;
+        let opacity = layer.opacity * layer.drawn_fill();
         let visible_clipped: Vec<&'a Layer> = clipped.iter().filter(|c| c.visible).collect();
 
         // Below 100% fill a pass-through group renders isolated (as the CPU compositor does), and
@@ -437,7 +437,7 @@ impl<'a> Planner<'a> {
         if let LayerContent::Group(g) = &layer.content
             && layer.frame.is_none()
             && layer.blend == BlendMode::PassThrough
-            && layer.fill_opacity >= 1.0
+            && layer.drawn_fill() >= 1.0
             && !has_effects(layer)
             && !clip_base_adjusts
             && !layer.live_group() // fork: Effects render the group isolated
@@ -539,7 +539,7 @@ impl<'a> Planner<'a> {
             p.b = Some(content);
             p.mode = layer.blend;
             p.opacity = layer.opacity;
-            p.fill = layer.fill_opacity;
+            p.fill = layer.drawn_fill();
             return Ok(self.emit(p));
         }
 
@@ -582,7 +582,7 @@ impl<'a> Planner<'a> {
         p.a = Some(if clip.is_some() { self.retain(backdrop) } else { backdrop });
         p.mode = layer.blend;
         p.opacity = layer.opacity;
-        p.fill = layer.fill_opacity;
+        p.fill = layer.drawn_fill();
         p.flags |= gamma_flag(layer);
         p.extra[3] = photocraft_compose::text_gamma(layer);
         p.clip = clip;
@@ -776,7 +776,7 @@ impl<'a> Planner<'a> {
     }
 
     fn atop_any(&mut self, layer: &'a Layer, base: Slot) -> Result<Slot, Unsupported> {
-        let opacity = layer.opacity * layer.fill_opacity;
+        let opacity = layer.opacity * layer.drawn_fill();
         if let LayerContent::Adjustment(adj) = &layer.content {
             let before = self.retain(base);
             let adjusted = self.adjust(adj, base)?;
@@ -982,7 +982,7 @@ impl<'a> Planner<'a> {
                 let paint = self.glow_paint(g, anchor);
                 // Match CPU exterior knockout: a see-through fill must not reveal the
                 // glow through its own shape. The shader applies m × (1 − alpha × k).
-                let see_through = 1.0 - layer.fill_opacity.clamp(0.0, 1.0);
+                let see_through = 1.0 - layer.drawn_fill().clamp(0.0, 1.0);
                 w = self.paint_k(w, content, Cov::Map(map(i, 0), 0.0), &paint, g.common.blend, g.common.opacity, F_KNOCKOUT, clip, sb, see_through);
             }
         }
@@ -998,7 +998,7 @@ impl<'a> Planner<'a> {
             p.mode = if layer.blend == BlendMode::PassThrough { BlendMode::Normal } else { layer.blend };
             p.opacity = layer.opacity;
             p.flags = if atop { F_ATOP } else { 0 } | gamma_flag(layer) | F_LAYER_SHAPE;
-            p.params[0][0] = layer.fill_opacity;
+            p.params[0][0] = layer.drawn_fill();
             p.extra[3] = photocraft_compose::text_gamma(layer);
             p.clip = Some(clip);
             let merged = self.emit(p);
@@ -1021,9 +1021,9 @@ impl<'a> Planner<'a> {
         // relative to the shape (coverage within it), then the shape's alpha applies.
         let mut l = if relative {
             let c = self.retain(content);
-            self.fx_init(clip, lay_src, Some(c), INIT_RELATIVE, layer.fill_opacity)
+            self.fx_init(clip, lay_src, Some(c), INIT_RELATIVE, layer.drawn_fill())
         } else {
-            self.fx_init(clip, lay_src, None, INIT_INSIDE, layer.fill_opacity)
+            self.fx_init(clip, lay_src, None, INIT_INSIDE, layer.drawn_fill())
         };
         // Blend Interior Effects as Group off: the layer merges in its mode first and the
         // interior effects paint over the result (`effects::premerges_layer`).
@@ -1098,7 +1098,7 @@ impl<'a> Planner<'a> {
             p.b = Some(self.retain(content));
             p.c = Some(s);
             p.adjust_kind = INIT_VSTROKE;
-            p.opacity = layer.fill_opacity;
+            p.opacity = layer.drawn_fill();
             p.clip = Some(clip);
             l = self.emit(p);
         }
@@ -1472,5 +1472,5 @@ impl<'a> Planner<'a> {
 
 /// Adjustment Fill belongs inside the special blend modes; other modes use it as coverage.
 fn adjustment_fill(layer: &Layer, opacity: f32) -> (f32, f32) {
-    if layer.fill_opacity < 1.0 && photocraft_compose::psblend::fill_is_special(layer.blend) { (layer.opacity, layer.fill_opacity) } else { (opacity, 1.0) }
+    if layer.drawn_fill() < 1.0 && photocraft_compose::psblend::fill_is_special(layer.blend) { (layer.opacity, layer.drawn_fill()) } else { (opacity, 1.0) }
 }

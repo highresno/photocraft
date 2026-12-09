@@ -397,10 +397,31 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             Some(*key)
         })
         .collect();
-    let deepest = keys.iter().enumerate().rev().find_map(|(i, key)| stack_cache::get(key).map(|stage| (i + 1, stage)));
-    let (done, mut cur) = match deepest {
+    // fork: Fill hides the layer, not its Effects: the shown track (fx_layer_cmds::hr_fill_split).
+    let owner = crate::fx_layer_cmds::stack_owner(&doc.layers, sm).filter(|l| l.fill_in_stack());
+    let fill = owner.map_or(1.0, |l| if l.fill_opacity.is_finite() { l.fill_opacity.clamp(0.0, 1.0) } else { 1.0 });
+    let blend_interior = owner.is_some_and(|l| l.advanced.blend_interior);
+    let split = fill < 1.0;
+    let first_split = if split { filters.iter().position(|f| photocraft_doc::hr_fill::keeps_fill(f)) } else { None };
+    let shown_keys: Vec<StageKey> = keys
+        .iter()
+        .map(|k| {
+            let mut h = blake3::Hasher::new();
+            h.update(k);
+            h.update(format!("shown|{}|{blend_interior}", fill.to_bits()).as_bytes());
+            *h.finalize().as_bytes()
+        })
+        .collect();
+    // fork: the shown track at stage `i` (0-based, after it), when it is split there.
+    let split_at = |i: usize| first_split.is_some_and(|s| s <= i);
+    let deepest = keys.iter().enumerate().rev().find_map(|(i, key)| {
+        let stage = stack_cache::get(key)?;
+        let shown = if split_at(i) { Some(stack_cache::get(shown_keys.get(i)?)?) } else { None };
+        Some((i + 1, stage, shown))
+    });
+    let (done, mut cur, mut shown) = match deepest {
         Some(hit) => hit,
-        None => (0, placed()?),
+        None => (0, placed()?, None),
     };
     let n = filters.len() as f32;
     // fork: a pixel layer with Lock Transparency: its live filters leave alpha alone.
@@ -416,6 +437,22 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             _ if !renders_in_object(f) => board, // fork: the layer's artboard
             Some(b) => b,
             None => *object_bounds.insert(filter_bounds(f, &placed()?.surface, canvas)),
+        };
+        // A pixel filter on `input`.
+        let run_filter = |input: &Surface, extent: Rect| -> Result<Surface> {
+            // fork: a live Lens Blur's depth channel or mask (hr_live_depth).
+            let _depth = crate::cmd::hr_live_depth::scope(crate::cmd::hr_live_depth::depth_for(doc, crate::fx_layer_cmds::stack_owner(&doc.layers, sm), f));
+            let mut out = apply_smart_filter(f, sm, input, bounds, extent, ctx)?;
+            // fork: Lock Transparency keeps a live filter's alpha, as for a destructive filter.
+            if lock_alpha {
+                crate::filters::keep_alpha(input, &mut out, &|| ctx.cancelled())?;
+            }
+            // fork: a filter run on some colour channels leaves the others as they were.
+            if let Some(bits) = f.params.get(crate::fx_layer_cmds::STAGE_CHANNELS).and_then(Value::as_u64) {
+                let extent = board.union(&input.content_bounds()); // fork: board edge
+                crate::color_channels::restrict_surface_in(input, &mut out, crate::color_channels::ColorChannels::from_bits(bits), extent)?;
+            }
+            Ok(out)
         };
         // fork: a layer effect stage in a live stack (UPSTREAM.md › Live Effects).
         let mask = crate::fx_layer_cmds::stage_mask(doc, sm, f);
@@ -437,21 +474,37 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
                 }
                 None => (cur.surface.clone(), cur.extent),
             },
-            None => {
-                // fork: a live Lens Blur's depth channel or mask (hr_live_depth).
-                let _depth = crate::cmd::hr_live_depth::scope(crate::cmd::hr_live_depth::depth_for(doc, crate::fx_layer_cmds::stack_owner(&doc.layers, sm), f));
-                let mut out = apply_smart_filter(f, sm, &cur.surface, bounds, cur.extent, ctx)?;
-                // fork: Lock Transparency keeps a live filter's alpha, as for a destructive filter.
-                if lock_alpha {
-                    crate::filters::keep_alpha(&cur.surface, &mut out, &|| ctx.cancelled())?;
+            None => (run_filter(&cur.surface, cur.extent)?, cur.extent),
+        };
+        // fork: the shown track (hr_fill_split): split at the first effect that keeps its
+        // strength, then follows every stage.
+        let shown_out = if split_at(i) {
+            let base = shown.as_ref().map(|st| st.surface.clone());
+            let faded = || crate::fx_layer_cmds::hr_fill_split::fade(&cur.surface, fill);
+            let raw = if style {
+                let drawn = crate::fx_layer_cmds::hr_fill_split::style_stage_shown(doc, f, &cur.surface, base.as_ref(), fill, blend_interior)?;
+                let prev = base.clone().unwrap_or_else(faded);
+                match drawn {
+                    Some(o) if f.blend == BlendMode::Normal && f.opacity >= 1.0 => o,
+                    Some(o) => blend_surfaces(&prev, &o, f.blend, f.opacity.clamp(0.0, 1.0)),
+                    None => prev,
                 }
-                // fork: a filter run on some colour channels leaves the others as they were.
-                if let Some(bits) = f.params.get(crate::fx_layer_cmds::STAGE_CHANNELS).and_then(Value::as_u64) {
-                    let extent = board.union(&cur.surface.content_bounds()); // fork: board edge
-                    crate::color_channels::restrict_surface_in(&cur.surface, &mut out, crate::color_channels::ColorChannels::from_bits(bits), extent)?;
+            } else if photocraft_doc::hr_fill::keeps_fill(f) {
+                crate::fx_layer_cmds::hr_fill_split::add_light(&base.clone().unwrap_or_else(faded), &cur.surface, &out)
+            } else {
+                match &base {
+                    Some(b) => run_filter(b, cur.extent)?,
+                    None => faded(),
                 }
-                (out, cur.extent)
-            }
+            };
+            let prev = base.unwrap_or_else(faded);
+            let mixed = match mask {
+                Some(m) => photocraft_compose::filter_mask::mix(&prev, &raw, &crate::fx_layer_cmds::effective_stage_mask(m, canvas)),
+                None => raw,
+            };
+            Some(mixed)
+        } else {
+            None
         };
         let out = match mask {
             Some(m) => {
@@ -465,12 +518,23 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         let extent = if style { cur.extent.union(&out.content_bounds()).union(&extent) } else { cur.extent };
         cur = Stage { surface: out, extent };
         stack_cache::put(*key, &cur);
+        if let (Some(surface), Some(k)) = (shown_out, shown_keys.get(i)) {
+            let st = Stage { surface, extent: cur.extent };
+            stack_cache::put(*k, &st);
+            shown = Some(st);
+        }
     }
     ctx.progress(1.0, "");
+    // fork: what the layer shows at its Fill (hr_fill_split); the compositor draws it at 100 %.
+    let (result, start) = match (owner.is_some() && fill < 1.0, shown) {
+        (true, Some(st)) => (st.surface, crate::fx_layer_cmds::hr_fill_split::fade(&placed()?.surface, fill)),
+        (true, None) => (crate::fx_layer_cmds::hr_fill_split::fade(&cur.surface, fill), crate::fx_layer_cmds::hr_fill_split::fade(&placed()?.surface, fill)),
+        (false, _) => (cur.surface, placed()?.surface),
+    };
     let mut out = match crate::fx_layer_cmds::effects_mask(sm) {
         // fork: Feather and Expand of the Effects mask too (UPSTREAM.md › One mask system).
-        Some(m) => photocraft_compose::filter_mask::mix(&placed()?.surface, &cur.surface, &crate::fx_layer_cmds::effective_stage_mask(m, canvas)),
-        None => cur.surface,
+        Some(m) => photocraft_compose::filter_mask::mix(&start, &result, &crate::fx_layer_cmds::effective_stage_mask(m, canvas)),
+        None => result,
     };
     // fork: an Adjustment Layer is a picture of its board: an effect that spreads (a shadow, a
     // glow) stops at the board's edge (UPSTREAM.md › Layers render only inside their artboard).

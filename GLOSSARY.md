@@ -43,6 +43,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Smart Object | `LayerContent::Smart` | `crates/doc` | kind chip SMO |
 | Reset Transform (also for images) | `layer.smartObjects.resetTransform`, `hr_orient_cmds` | Properties › Transform, right-click, Layer › Smart Objects | search: Reset Image, Reset Rotation |
 | Fill layer | `LayerContent::Fill` | `crates/doc` | kind chip FIL |
+| Fill (Fill Opacity) | `Layer::fill_opacity`; `drawn_fill`, `fill_in_stack` | `crates/doc/src/hr_fill.rs` | fades the layer's own pixels; Effects and light effects keep their strength |
 | Layer kinds PIX / VEC / TXT / ADJ / SMO / FIL | `hr_layers_finder::kind_of` / `kind_color` | `panels/hr_layers_finder.rs` | one place for kind names and colours |
 | Artboard | `Layer::frame`, `hr_model` | `crates/engine/src/hr_model*`, `panels/hr_artboards.rs` | |
 | Artboard Size | `image.canvasSize` | menu catalog | Canvas Size |

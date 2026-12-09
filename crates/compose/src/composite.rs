@@ -124,7 +124,7 @@ pub fn occludes_below(layer: &Layer, mode: photocraft_color::ColorMode) -> bool 
         && !layer.clipped
         && layer.blend == photocraft_color::BlendMode::Normal
         && layer.opacity >= 1.0
-        && layer.fill_opacity >= 1.0
+        && layer.drawn_fill() >= 1.0
         && !layer.mask.as_ref().is_some_and(|m| m.enabled)
         && !layer.vector_mask.as_ref().is_some_and(|m| m.enabled)
         && !effects::has_effects(layer)
@@ -338,7 +338,7 @@ pub(crate) fn composite_pixel_layer(layer: &Layer, surf: &Surface, backdrop: &mu
                 p[3] *= k;
             }
         }
-        blend_span_fill(dst, &row, rect.x0, y, layer.blend, layer.opacity, layer.fill_opacity, gamma);
+        blend_span_fill(dst, &row, rect.x0, y, layer.blend, layer.opacity, layer.drawn_fill(), gamma);
     }
     recycle_mask(mv);
 }
@@ -351,7 +351,7 @@ pub(crate) fn composite_layer_plain(layer: &Layer, clipped: &[Layer], backdrop: 
     if (clipped.is_empty() || shapeless_stroke_bounds(layer).is_none()) && empty_in(layer, rect) {
         return;
     }
-    let opacity = layer.opacity * layer.fill_opacity;
+    let opacity = layer.opacity * layer.drawn_fill();
 
     // Pass-through groups composite their children straight into the backdrop. Below 100% fill
     // Photoshop renders the group isolated, like Normal (psd-tools passthrough_fill_*: an
@@ -366,7 +366,7 @@ pub(crate) fn composite_layer_plain(layer: &Layer, clipped: &[Layer], backdrop: 
     if let LayerContent::Group(g) = &layer.content
         && layer.frame.is_none()
         && layer.blend == BlendMode::PassThrough
-        && layer.fill_opacity >= 1.0
+        && layer.drawn_fill() >= 1.0
         && !effects::has_effects(layer)
         && !clip_base_adjusts
         && !layer.live_group() // fork: Effects render the group isolated
@@ -455,7 +455,7 @@ pub(crate) fn composite_layer_plain(layer: &Layer, clipped: &[Layer], backdrop: 
             // Fill below 100% in one of the special eight changes the blend itself and leaves
             // coverage to Opacity, as for a pixel layer (psblend::composite_fill, #9501).
             let (k, fill) =
-                if layer.fill_opacity < 1.0 && psblend::fill_is_special(layer.blend) { (layer.opacity, layer.fill_opacity) } else { (opacity, 1.0) };
+                if layer.drawn_fill() < 1.0 && psblend::fill_is_special(layer.blend) { (layer.opacity, layer.drawn_fill()) } else { (opacity, 1.0) };
             match &mv {
                 Some(m) => blend_back(&mut backdrop.px, &adjusted.px, m.iter().map(|v| k * v), layer.blend, fill),
                 None => blend_back(&mut backdrop.px, &adjusted.px, std::iter::repeat(k), layer.blend, fill),
@@ -600,7 +600,7 @@ fn composite_atop_any(layer: &Layer, base: &mut Buffer, cx: &Ctx) {
         cx.apply_adjustment(adj, &mut adjusted);
         let mv = mask_vals(layer, rect, cx);
         for (i, p) in base.px.iter_mut().enumerate() {
-            let k = layer.opacity * layer.fill_opacity * mask_k(&mv, i);
+            let k = layer.opacity * layer.drawn_fill() * mask_k(&mv, i);
             let a = adjusted.px[i];
             if layer.blend == BlendMode::Dissolve {
                 let x = rect.x0 + (i % rect.width() as usize) as i32;
@@ -656,7 +656,7 @@ fn composite_atop_any(layer: &Layer, base: &mut Buffer, cx: &Ctx) {
         return;
     }
     let Some(content) = render_content(layer, rect, cx) else { return };
-    let opacity = layer.opacity * layer.fill_opacity;
+    let opacity = layer.opacity * layer.drawn_fill();
     let gamma = text_gamma(layer);
     for (i, p) in base.px.iter_mut().enumerate() {
         let alpha = p[3];
@@ -692,7 +692,7 @@ pub(crate) fn blend_into(backdrop: &mut Buffer, src: &Buffer, mode: BlendMode, o
 /// an opaque one at Fill `a × f`, covering the backdrop with Opacity × masks only. Other modes
 /// look the same either way (#5692).
 fn blend_layer_into(backdrop: &mut Buffer, src: &Buffer, layer: &Layer, cx: &Ctx, gamma: f32) {
-    let (mode, opacity, fill) = (layer.blend, layer.opacity, layer.fill_opacity);
+    let (mode, opacity, fill) = (layer.blend, layer.opacity, layer.drawn_fill());
     if layer.advanced.transparency_shapes || !psblend::fill_is_special(mode) {
         return blend_into_fill(backdrop, src, mode, opacity, fill, gamma);
     }

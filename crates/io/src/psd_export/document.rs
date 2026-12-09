@@ -558,6 +558,9 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
     }
     fn bake(doc: &Document, layers: &mut [photocraft_doc::Layer]) {
         for l in layers {
+            // fork: a baked render already shows the layer at its Fill (UPSTREAM.md › Fill hides
+            // the layer, not its Effects).
+            let fill_baked = l.fill_in_stack();
             // fork: a group with Effects is written as their pixels; Photo keeps the group as it
             // is, children unbaked (UPSTREAM.md › Live Effects).
             let pristine = (l.is_group() && l.live_view().is_some() && styles_only(l).is_none()).then(|| l.clone());
@@ -586,6 +589,9 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
                 let original = l.clone();
                 let masked = l.masks_in_stack();
                 l.content = photocraft_doc::LayerContent::Raster(shown);
+                if fill_baked {
+                    l.fill_opacity = 1.0;
+                }
                 l.psd_blocks.retain(|(k, _)| !matches!(k, b"SoLd" | b"PlLd" | b"SoLE"));
                 if masked {
                     l.mask = None;
@@ -605,6 +611,7 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
             // fork: filters Photoshop knows go to it as a Smart Object with Smart Filters, its
             // contents the layer (or the group's layers) as they are: still editable there.
             if let Some(shown) = l.live_view().cloned()
+                && !(fill_baked && l.fill_opacity < 1.0)
                 && let Some((sm, after)) = as_smart_object(doc, pristine.as_ref().unwrap_or(l), shown)
             {
                 let original = pristine.clone().unwrap_or_else(|| l.clone());
@@ -632,6 +639,9 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
                     l.vector_mask = None;
                 }
                 l.content = photocraft_doc::LayerContent::Raster(shown);
+                if fill_baked {
+                    l.fill_opacity = 1.0;
+                }
                 // A pixel layer has no pass-through (the group's Effects render it isolated).
                 if l.blend == photocraft_color::BlendMode::PassThrough {
                     l.blend = photocraft_color::BlendMode::Normal;

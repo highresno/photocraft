@@ -60,6 +60,10 @@ pub(crate) fn stamp(doc: &Document, l: &Layer) -> [u8; 32] {
     }
     h.update(&super::masks_fingerprint(Some(l)));
     h.update(&crate::cmd::hr_live_depth::stack_key(doc, l.id));
+    // fork: Fill is applied inside the stack when an effect keeps its strength (hr_fill_split).
+    if l.fill_in_stack() {
+        h.update(format!("fill|{}|{}", l.fill_opacity.to_bits(), l.advanced.blend_interior).as_bytes());
+    }
     match (&l.content, l.source_surface()) {
         (_, Some(s)) => h.update(&print(s).0),
         (LayerContent::Group(_), None) => h.update(&super::group_fingerprint(l).0),

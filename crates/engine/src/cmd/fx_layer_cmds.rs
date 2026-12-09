@@ -975,18 +975,24 @@ pub(crate) fn style_stage_in(doc: &Document, f: &photocraft_doc::SmartFilter, cu
     if !fx.enabled() {
         return Ok(Some(cur.clone()));
     }
-    let fmt = doc.pixel_format();
     let mut alone = Layer::new("live effect", LayerContent::Raster(cur.clone()));
     alone.effects.items = vec![fx];
     let area = cur.content_bounds().inflate(photocraft_compose::effects::margin(&alone).max(0));
+    render_scratch(doc, vec![alone], area).map(Some)
+}
+
+/// `layers` composited alone over `area` (transparent beneath), with the document's mode, depth,
+/// light and patterns, as a surface in the document's format.
+pub(crate) fn render_scratch(doc: &Document, layers: Vec<Layer>, area: Rect) -> Result<Surface> {
+    let fmt = doc.pixel_format();
     let mut out = Surface::new(fmt);
     if area.is_empty() {
-        return Ok(Some(out));
+        return Ok(out);
     }
     // fork: the effect is drawn into dense buffers over its area: refuse a huge one up front.
     crate::allocation::check_dense(area, 16u64.saturating_add(4u64.saturating_mul(fmt.channels() as u64)), "the live effect")?;
     let mut scratch = doc.clone();
-    scratch.layers = vec![alone];
+    scratch.layers = layers;
     let buf = photocraft_compose::render(&scratch, area);
     let n = fmt.channels();
     let mut data = vec![0.0f32; buf.px.len().saturating_mul(n)];
@@ -997,7 +1003,7 @@ pub(crate) fn style_stage_in(doc: &Document, f: &photocraft_doc::SmartFilter, cu
     });
     out.write_region(area, &data);
     out.prune();
-    Ok(Some(out))
+    Ok(out)
 }
 
 fn has_live_stack(s: &Session) -> std::result::Result<(), String> {
@@ -1479,6 +1485,7 @@ pub(crate) fn stack_owner<'a>(layers: &'a [Layer], sm: &SmartObject) -> Option<&
 
 mod hr_transfer; // fork: drag effects between layers
 pub(crate) mod hr_shown; // fork: which render Effects show (UPSTREAM.md › Effects that stopped showing)
+pub(crate) mod hr_fill_split; // fork: Fill hides the layer, not its Effects
 #[cfg(test)]
 mod hr_audit_tests;
 #[cfg(test)]

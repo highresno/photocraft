@@ -159,7 +159,7 @@ fn knock_out_exterior(map: &mut Map, shape: &Map, fill_opacity: f32) {
 /// an Exclusion or Difference layer would invert it, Multiply darken by it, Screen show it as
 /// grey. Photoshop keeps it out from under the shape, so here it's knocked out wholly.
 pub fn shadow_see_through(layer: &Layer) -> f32 {
-    if matches!(layer.blend, BlendMode::Normal | BlendMode::Dissolve | BlendMode::PassThrough) { 1.0 - layer.fill_opacity.clamp(0.0, 1.0) } else { 1.0 }
+    if matches!(layer.blend, BlendMode::Normal | BlendMode::Dissolve | BlendMode::PassThrough) { 1.0 - layer.drawn_fill().clamp(0.0, 1.0) } else { 1.0 }
 }
 
 /// Blend Interior Effects as Group off (Photoshop's default): the layer's mode applies to its
@@ -422,7 +422,7 @@ impl<'a> EffectPass<'a> {
                 let mut m = self.fx(i, 0);
                 // The glow is behind the shape, not painted across its interior when Fill is 0 %.
                 // Preserve the existing anti-aliased edge when the fill is fully opaque.
-                knock_out_exterior(&mut m, shape, self.layer.fill_opacity);
+                knock_out_exterior(&mut m, shape, self.layer.drawn_fill());
                 paint_glow(work, &m, g, self.sb, self.anchor, self.big, self.patterns);
             }
         }
@@ -431,12 +431,12 @@ impl<'a> EffectPass<'a> {
     /// Blend Interior Effects as Group: the interior effects (overlays, satin, inner glow) are
     /// combined with the content first, and fill opacity applies to the combination.
     fn interior_group(&self) -> bool {
-        self.layer.advanced.blend_interior && self.layer.fill_opacity < 1.0
+        self.layer.advanced.blend_interior && self.layer.drawn_fill() < 1.0
     }
 
     /// The layer's own pixels at fill opacity, with their alpha made relative to `shape`.
     fn layer_pixels(&self, content: &Buffer, shape: &Map) -> Buffer {
-        let content_fill = if self.interior_group() { 1.0 } else { self.layer.fill_opacity };
+        let content_fill = if self.interior_group() { 1.0 } else { self.layer.drawn_fill() };
         let relative = self.relative();
         let lay_alpha = |i: usize, p: &[f32; 4], a: f32| {
             if !inside(a) {
@@ -483,7 +483,7 @@ impl<'a> EffectPass<'a> {
         }
         if self.interior_group() {
             for p in &mut lay.px {
-                p[3] *= self.layer.fill_opacity.max(0.0);
+                p[3] *= self.layer.drawn_fill().max(0.0);
             }
         }
         for (i, e) in self.rev() {
@@ -500,7 +500,7 @@ impl<'a> EffectPass<'a> {
         let Some(vs) = self.vstroke else {
             return;
         };
-        let fill = self.layer.fill_opacity;
+        let fill = self.layer.drawn_fill();
         for (i, ((p, s), a)) in lay.px.iter_mut().zip(&vs.stroke.px).zip(&shape.v).enumerate() {
             if s[3] > 0.0 && inside(*a) {
                 *p = psblend::composite(BlendMode::Normal, *p, [s[0], s[1], s[2], fill * (self.kmask(i) * s[3] / a).min(1.0)], 1.0);

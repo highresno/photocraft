@@ -16,6 +16,7 @@ pub mod comps;
 pub mod effects;
 pub mod frame;
 pub mod hr_anim; // fork: UPSTREAM.md › Animation mode
+pub mod hr_fill; // fork: UPSTREAM.md › Fill hides the layer, not its Effects
 pub mod hr_xform; // fork: UPSTREAM.md › Non-destructive layer transforms
 pub mod import_conversion;
 pub mod mode;

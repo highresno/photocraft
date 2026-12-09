@@ -83,7 +83,7 @@ fn stack_supported(layers: &[Layer], depth: u32) -> bool {
 /// What every natively composited layer needs, whatever its content.
 fn plain(l: &Layer) -> bool {
     l.opacity.is_finite()
-        && l.fill_opacity.is_finite()
+        && l.drawn_fill().is_finite()
         && !super::effects::has_effects(l)
         && l.advanced.knockout == Knockout::None
         && l.excluded_channels == 0
@@ -150,7 +150,7 @@ fn adjusts_inks(l: &Layer) -> bool {
 
 /// A group whose children composite straight into the backdrop (the compositor's rule).
 fn passes_through(l: &Layer) -> bool {
-    matches!(l.content, LayerContent::Group(_)) && l.blend == BlendMode::PassThrough && l.fill_opacity >= 1.0 && !super::effects::has_effects(l) && !l.live_group()
+    matches!(l.content, LayerContent::Group(_)) && l.blend == BlendMode::PassThrough && l.drawn_fill() >= 1.0 && !super::effects::has_effects(l) && !l.live_group()
 }
 
 /// Normal compositing of straight-alpha `source` (alpha times `opacity`) over `backdrop`: the
@@ -417,9 +417,9 @@ fn adjust_inks(adj: &Adjustment, buf: &mut CmykBuffer, depth: SampleType) {
 /// mixed atop its base as if the base were opaque, where the compositor keeps Fill as coverage
 /// (`composite_atop_any`), so it passes `false`.
 fn mix_adjusted(l: &Layer, base: &mut CmykBuffer, adjusted: &CmykBuffer, cx: &Ctx, fill_special: bool) {
-    let opacity = l.opacity * l.fill_opacity;
-    let special = fill_special && l.fill_opacity < 1.0 && super::psblend::fill_is_special(l.blend);
-    let fill = l.fill_opacity.clamp(0.0, 1.0);
+    let opacity = l.opacity * l.drawn_fill();
+    let special = fill_special && l.drawn_fill() < 1.0 && super::psblend::fill_is_special(l.blend);
+    let fill = l.drawn_fill().clamp(0.0, 1.0);
     if special && fill <= 0.0 {
         // Zero Fill is the backdrop: keep its inks without a brightness round trip.
         return;
@@ -478,7 +478,7 @@ fn composite_clipped(clipped: &[Layer], base: &mut CmykBuffer, cx: &Ctx) {
             continue;
         }
         let content = layer_content(c, base.rect, cx);
-        let opacity = c.opacity * c.fill_opacity;
+        let opacity = c.opacity * c.drawn_fill();
         let gamma = super::text_gamma(c);
         let rect = base.rect;
         let w = (rect.width() as usize).max(1);
@@ -539,7 +539,7 @@ fn composite_layer(l: &Layer, clipped: &[Layer], backdrop: &mut CmykBuffer, cx: 
     if empty_in(l, rect) {
         return;
     }
-    let opacity = l.opacity * l.fill_opacity;
+    let opacity = l.opacity * l.drawn_fill();
     if let LayerContent::Group(g) = &l.content {
         if passes_through(l) {
             let needs_mix = opacity < 1.0 || l.mask.is_some() || l.vector_mask.is_some();
@@ -590,12 +590,12 @@ fn composite_layer(l: &Layer, clipped: &[Layer], backdrop: &mut CmykBuffer, cx: 
 /// eight ([`super::psblend::fill_is_special`]) Fill below 100% is part of the blend
 /// ([`composite_ink_fill`]), as on the RGB compositor; otherwise both are coverage.
 fn blend_into_fill(backdrop: &mut CmykBuffer, src: &CmykBuffer, l: &Layer, gamma: f32) {
-    if l.fill_opacity >= 1.0 || !super::psblend::fill_is_special(l.blend) {
-        return blend_into(backdrop, src, l.blend, l.opacity * l.fill_opacity, gamma);
+    if l.drawn_fill() >= 1.0 || !super::psblend::fill_is_special(l.blend) {
+        return blend_into(backdrop, src, l.blend, l.opacity * l.drawn_fill(), gamma);
     }
     for (b, s) in backdrop.px.iter_mut().zip(&src.px) {
         if s[4] > 0.0 {
-            *b = composite_ink_fill(l.blend, *b, *s, l.opacity, l.fill_opacity, gamma);
+            *b = composite_ink_fill(l.blend, *b, *s, l.opacity, l.drawn_fill(), gamma);
         }
     }
 }

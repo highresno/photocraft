@@ -123,6 +123,10 @@ pub fn sharp_view(doc: &Document, r: Rect, scale: u32) -> Result<photocraft_comp
     // Effects); its vectors would otherwise show unfiltered.
     for_each_layer(&mut d.layers, &mut |l| {
         if let Some(shown) = l.live_view().cloned() {
+            // fork: the render already shows the layer at its Fill (hr_fill_split).
+            if l.fill_in_stack() {
+                l.fill_opacity = 1.0;
+            }
             l.content = LayerContent::Raster(shown);
         }
         l.effects.live = None;

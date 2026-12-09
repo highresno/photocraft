@@ -34,7 +34,7 @@ pub(crate) fn layer_identity(layer: &Layer, h: &mut std::collections::hash_map::
     // maps are composited and `visible` only skips the lookup entirely, so neither belongs in
     // the key (an opacity drag must not rebuild shadows over the whole layer; the GPU's
     // `fx::shape_key` keeps them out for the same reason).
-    layer.fill_opacity.to_bits().hash(h);
+    layer.drawn_fill().to_bits().hash(h);
     match &layer.content {
         LayerContent::Group(g) if !layer.live_group() => {
             for c in &g.children {
