@@ -642,6 +642,15 @@ the same commit. Format:
 - On sync: if upstream changes the Properties mask sections, the `\` command or the rubylith,
   keep ours; new mask settings go in `hr_mask_props` for every kind.
 
+- 2026-12-09 (Magnus: "layer mask overlay must work like the vector mask's"): a selected layer
+  mask on a layer with pixels of its own (pixel, type, smart, Vector) no longer shows a flat
+  rubylith over the hidden part; like a vector mask, the hidden pixels are drawn tinted in the
+  overlay colour under the layer and the visible part keeps its colours. One view for both:
+  `tools/hr_vector_mask_view.rs` (`Ghost.pixel` lifts only the selected mask from the tinted
+  duplicate; `shows_pixel_mask`), and `hr_mask_overlay::auto_view` steps aside for those layers.
+  Adjustment/group layers and effect masks keep the rubylith (nothing of theirs is hidden). On
+  sync: keep both checks.
+
 ### One mask behaviour everywhere (since 2026-12-07)
 - What: every mask in the Layers panel (layer mask, vector mask, an effect's own mask, the
   overall Effects mask; on any layer kind: pixel, group, Vector, Smart, adjustment) behaves the

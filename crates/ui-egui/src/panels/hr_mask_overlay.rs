@@ -2,8 +2,8 @@
 //! system). It reuses the layer mask rubylith (`\`, ⇧⌥-click) as a display-only view: nothing is
 //! stored in the document's channel view, so painting, pasting and the menus behave as with the
 //! overlay off. Colour, opacity and on/off are one preference for every mask
-//! (`layerMaskOverlay`). A selected vector mask shows the same colours through
-//! `hr_vector_mask_view`.
+//! (`layerMaskOverlay`). A selected vector mask, and a layer mask on a layer with pixels of its
+//! own, show through `hr_vector_mask_view` instead: hidden pixels drawn tinted under the layer.
 
 use photocraft_engine::channel_cmds::ChannelTarget;
 use photocraft_engine::mask_view_cmds::{LayerMaskView, MaskViewMode};
@@ -26,6 +26,9 @@ pub(crate) fn auto_view(app: &PhotocraftApp) -> Option<LayerMaskView> {
         return None;
     }
     let filter = match crate::panels::hr_mask_props::targeted(app, layer)? {
+        // A layer with pixels of its own shows its hidden pixels tinted, like a vector mask
+        // (`hr_vector_mask_view`); the rubylith is for layers without them.
+        MaskRef::Layer if crate::hr_vector_mask_view::shows_pixel_mask(layer) => return None,
         MaskRef::Layer => false,
         MaskRef::Effect { .. } | MaskRef::Effects => true,
         MaskRef::Vector => return None,

@@ -1,6 +1,7 @@
-//! fork: while a vector mask is selected, the part of the layer the mask hides shows tinted, in
-//! the overlay colour and opacity every mask shares (red at 50 % by default; Properties of any
-//! mask, UPSTREAM.md › One mask system). Display only: the canvas shows
+//! fork: while a vector mask or a layer (pixel) mask is selected, the part of the layer the mask
+//! hides shows tinted, in the overlay colour and opacity every mask shares (red at 50 % by
+//! default; Properties of any mask, UPSTREAM.md › One mask system). Both kinds use this one
+//! view, so they look the same. Display only: the canvas shows
 //! a copy of the document with a tinted, unmasked duplicate of the layer under it; the document,
 //! export and the composite never see it (UPSTREAM.md › Vector-style path tools).
 
@@ -16,6 +17,8 @@ const KEY: u64 = 1 << 52;
 pub(crate) struct Ghost {
     pub key: u64,
     layer: LayerId,
+    /// The selected mask is the pixel layer mask, not the vector mask.
+    pixel: bool,
     tint: Color,
     strength: f32,
 }
@@ -33,18 +36,41 @@ pub(crate) fn ghost(app: &PhotocraftApp, idx: usize, doc: &Document, revision: u
     }
     let [r, g, b] = o.rgb();
     let (tint, strength) = (Color::rgba(r, g, b, 1.0), o.alpha());
-    let (id, _) = crate::vector_ui::targeted_vector_mask(app)?;
+    let (id, pixel) = match crate::vector_ui::targeted_vector_mask(app) {
+        Some((id, _)) => (id, false),
+        None => (pixel_target(app)?, true),
+    };
     let layer = doc.layer(LayerId(id))?;
     // A clipped pixel layer's hidden part is clipped again by the base: show it as it is.
     // Layers without pixels of their own (adjustment, group, Vector layer) get a canvas-wide
-    // tint instead, which follows the clip like the layer does.
+    // tint instead, which follows the clip like the layer does. A pixel mask on those keeps the
+    // rubylith over the canvas (`hr_mask_overlay`), which shows the same thing.
     if (layer.clipped && !covers_canvas(&layer.content)) || !layer.visible {
+        return None;
+    }
+    if pixel && (covers_canvas(&layer.content) || !layer.mask.as_ref().is_some_and(|m| m.enabled)) {
         return None;
     }
     // The tint is part of the key, so a colour or strength change rebuilds the preview.
     let look = tint.to_rgba8().iter().fold(u64::from(strength.to_bits()), |h, &c| h.rotate_left(8) ^ u64::from(c));
-    let mix = revision.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ id.wrapping_mul(0xff51_afd7_ed55_8ccd) ^ look.wrapping_mul(0xc4ce_b9fe_1a85_ec53);
-    Some(Ghost { key: KEY | (mix & (KEY - 1)), layer: LayerId(id), tint, strength })
+    let mix = revision.wrapping_mul(0x9e37_79b9_7f4a_7c15)
+        ^ id.wrapping_mul(0xff51_afd7_ed55_8ccd)
+        ^ u64::from(pixel) << 7
+        ^ look.wrapping_mul(0xc4ce_b9fe_1a85_ec53);
+    Some(Ghost { key: KEY | (mix & (KEY - 1)), layer: LayerId(id), pixel, tint, strength })
+}
+
+/// The active layer when the Layers panel targets its pixel layer mask.
+fn pixel_target(app: &PhotocraftApp) -> Option<u64> {
+    let st = app.session.active()?;
+    let layer = st.active_layer.and_then(|id| st.doc.layer(id))?;
+    matches!(crate::panels::hr_mask_props::targeted(app, layer)?, crate::hr_mask_kit::MaskRef::Layer).then_some(layer.id.0)
+}
+
+/// Whether a selected pixel layer mask on `layer` shows through this view (pixels drawn tinted
+/// under the layer) rather than the rubylith over the canvas.
+pub(crate) fn shows_pixel_mask(layer: &Layer) -> bool {
+    !layer.clipped && !covers_canvas(&layer.content)
 }
 
 /// Layers whose effect reaches the whole canvas (or artboard) rather than pixels of their own:
@@ -59,7 +85,7 @@ impl Ghost {
     /// masked by the inverse of its vector mask.
     pub(crate) fn build(&self, doc: &Document) -> Option<Document> {
         let layer = doc.layer(self.layer)?;
-        if covers_canvas(&layer.content) {
+        if !self.pixel && covers_canvas(&layer.content) {
             let mut mask = layer.vector_mask.clone()?;
             mask.path.inverted = !mask.path.inverted;
             // The hidden side grows where the mask's own Expand shrinks it.
@@ -75,7 +101,12 @@ impl Ghost {
             return Some(shown);
         }
         let mut ghost = layer.duplicate();
-        ghost.vector_mask = None;
+        // Only the selected mask is lifted; the other one still limits the ghost.
+        if self.pixel {
+            ghost.mask = None;
+        } else {
+            ghost.vector_mask = None;
+        }
         ghost.clipped = false;
         ghost.blend = BlendMode::Normal;
         ghost.fill_opacity = 1.0;
