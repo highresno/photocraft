@@ -105,16 +105,8 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
                                 render_level_rows(ui, &mine, 1, &mut clicked, nav);
                             });
                         } else if *top == "Filter" {
-                            // fork: Pixel Effects and Vector Effects tabs (UPSTREAM.md › Effects menu tabs).
-                            super::hr_effects_tabs::tabs(ui);
-                            if super::hr_effects_tabs::vector_tab(ui.ctx()) {
-                                let vector = super::hr_effects_tabs::vector_items(app_ref);
-                                let rows: Vec<&MenuItem> = vector.iter().collect();
-                                render_level(ui, &rows, 1, &mut clicked, &mut nav);
-                                super::hr_effects_tabs::vector_hint(app_ref, ui);
-                            } else {
-                                render_level(ui, &mine, 1, &mut clicked, &mut nav);
-                            }
+                            // fork: search, Pixel and Vector tabs (UPSTREAM.md › Effects menu tabs, › Effects menu layout).
+                            super::hr_effects_tabs::content(app_ref, ui, &mine, opening, &mut clicked, &mut nav);
                         } else {
                             render_level(ui, &mine, 1, &mut clicked, &mut nav);
                         }
@@ -149,7 +141,7 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
     }
     // fork: Ctrl-click a Window panel picks it for Focus mode (UPSTREAM.md › Focus mode).
     let clicked = clicked.filter(|id| !crate::panels::hr_focus_mode::menu_click(app, ui.ctx(), id));
-    // fork: a vector effect from the Effects menu's Vector Effects tab (UPSTREAM.md › Effects menu tabs).
+    // fork: a vector effect from the Effects menu's Vector tab (UPSTREAM.md › Effects menu tabs).
     let clicked = clicked.filter(|id| !super::hr_effects_tabs::run_vector(app, ui.ctx(), id));
     if let Some(id) = clicked {
         let ctx = ui.ctx().clone();

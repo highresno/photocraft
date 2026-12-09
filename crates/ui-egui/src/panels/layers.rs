@@ -540,10 +540,10 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 None => actions.push((cmd.into(), json!({}))),
             }
         }
-        // fork: vector effects are added from the Effects menu's Vector Effects tab (UPSTREAM.md › Effects menu tabs).
+        // fork: the fx button opens the Effects menu, both tabs (UPSTREAM.md › Effects menu layout).
         let fx = fx_button(ui, bs, tl!("Add an effect"));
-        // fork: each item adds a new effect and opens only its settings (UPSTREAM.md › Live Effects).
-        crate::press_menu::show(&fx, |ui, menu| crate::layer_style::add_effect_menu(app, ui, menu, None));
+        // fork: the Effects menu itself; each item adds a new effect and opens only its settings (UPSTREAM.md › Effects menu layout).
+        crate::layer_style::show_add_effect_menu(&fx, app, None);
         // Photoshop's footer starts with Link Layers (enabled with two or more layers selected).
         let can_link = app.session.is_enabled("layer.linkLayers");
         if ui.add_enabled_ui(can_link, |ui| icons::button(ui, "link-2", bs, false, tl!("Link layers"))).inner.clicked() {

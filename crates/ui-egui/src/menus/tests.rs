@@ -113,23 +113,29 @@ fn select_menu_contains_every_selection_context_action_and_more() {
     assert!(!top.iter().any(|i| i.id == "select.modify.feather"), "no extra top-level Feather");
 }
 
-/// Color to Alpha (#1576) has no Photoshop counterpart: it joins Photoshop's own Filter ›
-/// Other submenu (not a second "Other") right after Offset, enabled on a pixel layer.
+/// fork: the Effects menu's Pixel tab is sorted by what an effect does (UPSTREAM.md › Effects
+/// menu layout): Color to Alpha sits in Correct, Offset in Distort, Other is gone, Render split
+/// into Light and Generate, and the layer effects come first, in Shadow & Glow.
 #[test]
-fn color_to_alpha_sits_in_filter_other_after_offset() {
+fn effects_menu_groups_effects_by_what_they_do() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({"width": 32, "height": 32})).unwrap();
     let items = menu_items(&app);
-    let at = |id: &str| items.iter().position(|i| i.id == id).unwrap_or_else(|| panic!("{id} missing"));
-    let (offset, c2a) = (at("filter.other.offset"), at("filter.other.colorToAlpha"));
-    assert_eq!(c2a, offset + 1);
-    assert_eq!(items[c2a].path, items[offset].path);
-    assert_eq!(items[offset].path, ["Filter", "Other"]);
-    assert_eq!(items[c2a].label, "Color to Alpha…");
-    assert!(items[c2a].enabled, "the Background becomes a layer when the filter runs");
-    let others: Vec<_> = items.iter().filter(|i| i.path.first().is_some_and(|p| p == "Filter") && i.path.len() == 2).map(|i| &i.path[1]).collect();
-    assert!(others.iter().any(|p| p.as_str() == "Other"), "the catalogue's Other submenu: {others:?}");
-    assert!(!others.iter().any(|p| p.as_str() == "Other…"), "no second submenu spelled Other…: {others:?}");
+    let path = |id: &str| items.iter().find(|i| i.id == id && i.path.first().is_some_and(|p| p == "Filter")).map(|i| i.path.clone()).unwrap_or_else(|| panic!("{id} missing"));
+    assert_eq!(path("filter.other.colorToAlpha"), ["Filter", "Correct"]);
+    assert_eq!(path("filter.other.offset"), ["Filter", "Distort"]);
+    assert_eq!(path("filter.blurGallery.irisBlur"), ["Filter", "Blur"]);
+    assert_eq!(path("filter.render.hrLensFlare"), ["Filter", "Light"]);
+    assert_eq!(path("filter.render.clouds"), ["Filter", "Generate"]);
+    assert_eq!(path("layer.layerStyle.dropShadow"), ["Filter", "Shadow & Glow"]);
+    let c2a = items.iter().find(|i| i.id == "filter.other.colorToAlpha").unwrap();
+    assert!(c2a.enabled, "the Background becomes a layer when the filter runs");
+    let groups: Vec<&String> = items.iter().filter(|i| i.path.first().is_some_and(|p| p == "Filter") && i.path.len() >= 2).map(|i| &i.path[1]).collect();
+    for gone in ["Other", "Render", "Blur Gallery", "Video"] {
+        assert!(!groups.iter().any(|g| g.as_str() == gone), "{gone} is folded into a group: {groups:?}");
+    }
+    assert_eq!(groups.first().map(|g| g.as_str()), Some("Shadow & Glow"), "the layer effects come first");
+    assert!(!items.iter().any(|i| i.id == "filter.convertForSmartFilters" && i.path.first().is_some_and(|p| p == "Filter")), "every effect is live: no Convert to Smart Object here");
 }
 
 #[test]

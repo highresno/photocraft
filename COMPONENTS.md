@@ -43,7 +43,8 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Layer right-click menu (rows, effects) | `panels/layer_menu_ui.rs` `entries`, `show`, `show_effects` | one builder for layer and effect rows |
 | Mask right-click menu, clicks, drawing, drag and drop (layer, vector, effect, Effects masks) | `panels/hr_mask_kit.rs` `menu`, `modifier_click`, `target`, `remove`, `paint_thumb`, `start_drag`, `drop_on`, `trash_action`; engine `layer.mask.transfer`, `layer.mask.selection` | ONE for every mask kind; items a kind can't do are greyed |
 | Mask Properties (sliders, mask buttons, overlay settings) and the mask overlay | `panels/hr_mask_props.rs` `targeted`, `show`; `panels/hr_mask_overlay.rs`; vector: `tools/hr_vector_mask_view.rs` | ONE section for every mask kind; overlay colour/opacity/on-off is one preference (`layerMaskOverlay`) |
-| Add Effect menu (Vector / Pixel Effects) | `dialogs/layer_style.rs` `add_effect_menu`, `add_effect` | fx button, Effects row +, Layer menu |
+| Effects menu (search, Pixel / Vector tabs) = Add Effect menu | `menus/hr_effects_tabs.rs` (`content`, `add_effect_menu`), groups in `menus/hr_effects_layout.rs`; `dialogs/layer_style.rs` `show_add_effect_menu`, `add_effect` | menu bar Effects, fx button, Effects row + |
+| Search field inside a menu | `menus/search.rs` `menu_search` (`SearchField`) | Help menu, Effects menu |
 | Small question as a menu card (Save prompt style) | `dialogs/hr_menu_prompt.rs` `frame`, `header`, `row`, `divider` | Save prompt, Convert to Smart Object prompt |
 | Small question (delete, replace, apply, rasterize) | `dialogs/hr_card_prompt.rs`: add a `card` arm for the dialog | same look as the Save prompt; stays a normal dialog for automation |
 | Alert with "Don't show again" | `dialogs/dont_show_again.rs` | |

@@ -190,6 +190,8 @@ fn exact(s: &str) -> Option<&'static str> {
         "Disable Smart Filters" => "Turn Off Layer's Effects",
         "Delete Filter Mask" => "Delete Shared Effects Mask",
         "Disable Filter Mask" => "Disable Shared Effects Mask",
+        // The Filter menu is Effects (UPSTREAM.md › Effects menu layout)
+        "Last Filter" => "Last Effect",
         // Every pixel mask is a Layer Mask, wherever it sits (UPSTREAM.md › One mask system)
         "Effect Mask" => "Layer Mask",
         "Effects Mask" => "Layer Mask",

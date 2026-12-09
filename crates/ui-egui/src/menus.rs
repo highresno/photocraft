@@ -6,7 +6,8 @@ use crate::PhotocraftApp;
 use crate::state::DialogKind;
 
 mod bar;
-mod hr_effects_tabs; // fork: UPSTREAM.md › Effects menu tabs
+mod hr_effects_layout; // fork: UPSTREAM.md › Effects menu layout
+pub(crate) mod hr_effects_tabs; // fork: UPSTREAM.md › Effects menu tabs
 pub mod enable_rules;
 mod invoke;
 mod items;

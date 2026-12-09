@@ -399,7 +399,7 @@ fn fork_add_effect_plus(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, r
     let plus_resp = plus_resp.on_hover_text(tl!("Add an effect"));
     plus_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Add an effect")));
     let id = l.id;
-    crate::press_menu::show(&plus_resp, |ui, menu| crate::layer_style::add_effect_menu(app, ui, menu, Some(id)));
+    crate::layer_style::show_add_effect_menu(&plus_resp, app, Some(id)); // fork: UPSTREAM.md › Effects menu layout
 }
 
 /// fork: a click, drag, middle-click or right-click on any mask thumbnail in the Effects rows,

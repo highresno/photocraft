@@ -494,6 +494,34 @@ the same commit. Format:
 - On sync: if upstream changes how `copy` renders whole layers, keep rendering them in place in
   the stack (board clip, hidden stays hidden) for the clipboard pixels.
 
+### Effects menu layout (since 2026-12-09)
+- What: the Effects menu (and the Layers panel's Add Effect menu, which is now the very same menu)
+  has a search field on top, focused as it opens, that finds effects in both tabs ("Vector ›
+  Trim Path", "Light › Rim Light"); while typing, the results replace the tabs. The tabs are called
+  **Pixel** and **Vector**, and the one that opens follows the active layer (Vector layer → Vector).
+  The Pixel tab is sorted by what an effect does: Last Effect, then Shadow & Glow (the ten layer
+  effects + Blending Options; Layer › Effects keeps them too), Blur (Blur Gallery folded in),
+  Sharpen (+ High Pass), Light (Lens Flare, Rim/Volumetric Light, Lighting Effects, Relight, Smart
+  Glow), Distort (+ Liquify, Offset), Stylize, Retro, Pixelate, Noise, Generate (Clouds, Fibers,
+  Flame, Tree, Picture Frame), Correct (RAW Develop, Lens Correction, Adaptive Wide Angle,
+  Vanishing Point, Color to Alpha), Classic (Blur, Blur More, Sharpen, Sharpen More, Sharpen
+  Edges, Facet, Fragment, Custom, HSB/HSL, Minimum, Maximum, Video, Filter Gallery, Classic Lens
+  Flare), Plug-ins. Other, Render, Blur Gallery and Video are gone as submenus. Convert to Smart
+  Object left the Effects menu (every effect is live; Layer › Smart Objects and Search keep it).
+- Why: Magnus feared the Pixel tab would fill up; he chose (grill, 2026-12-09) two tabs with
+  groups by purpose, old effects in Classic, the same menu in Layers, and a search field.
+- Files: `crates/ui-egui/src/menus/hr_effects_layout.rs` (new: `arrange`, groups and moves by
+  command id), `menus/items.rs` (one fork line calling it), `menus/hr_effects_tabs.rs` (search,
+  tab follows layer, `content`, `add_effect_menu`), `menus/search.rs` (`help_search` became the
+  shared `menu_search` with a `SearchField`; `shown` counts both fields), `menus/bar.rs` (Filter
+  branch calls `content`), `menus.rs` (mod lines), `dialogs/layer_style.rs`
+  (`show_add_effect_menu` replaces `add_effect_menu`; `ADD_ORDER` shared), `panels/layers.rs`,
+  `panels/layer_drag.rs`, `panels/smart_ui.rs` (fork lines call it), `menus/tests.rs` (Color to
+  Alpha test now checks the groups).
+- On sync: upstream's catalogue and engine keep their Filter submenus; a new upstream filter lands
+  in its own submenu's group (or keeps an unknown submenu, shown before Classic). Add it to `MOVES`
+  if it belongs elsewhere. If upstream changes `help_search`, keep `menu_search` shared.
+
 ### Effects menu tabs (since 2026-12-08)
 - What: the Effects (Filter) menu opens with two tabs at the top, **Pixel Effects** (the whole
   filter catalogue, as before) and **Vector Effects** (Symmetry, Offset Path and every other live

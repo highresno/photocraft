@@ -1,31 +1,46 @@
-//! fork: the Effects menu's two tabs, Pixel Effects and Vector Effects (UPSTREAM.md › Effects menu
-//! tabs). Every effect layer kind is added from one of them: Pixel Effects lists the filter
-//! catalogue (live filters, Lens Flare, the light and retro effects, …), Vector Effects the live
-//! vector effects (Symmetry, Offset Path and the rest). The Layers panel's Add Effect menu keeps only
-//! the layer styles (Drop Shadow to Pattern Overlay).
+//! fork: the Effects menu (UPSTREAM.md › Effects menu tabs, › Effects menu layout): a search field
+//! over both tabs, then two tabs, Pixel and Vector. Pixel lists the effects sorted by what they do
+//! (`hr_effects_layout`: Shadow & Glow, Blur, Sharpen, Light … Classic), Vector the live vector
+//! effects (Symmetry, Offset Path and the rest). The tab that opens follows the active layer.
+//!
+//! The same menu is the Layers panel's Add Effect menu ([`add_effect_menu`]): one list, one look.
 
 use super::items::MenuItem;
+use super::render::render_level;
+use super::search::{SearchField, menu_search};
 use crate::PhotocraftApp;
 use crate::theme::Tokens;
 
-/// The menu's tabs, as English keys (shown translated).
-const TABS: [&str; 2] = ["Pixel Effects", "Vector Effects"];
+/// The menu's tabs, as English keys (shown translated). The menu is called Effects already.
+const TABS: [&str; 2] = ["Pixel", "Vector"];
 
-/// The tab last shown, kept while the app runs.
+/// The search field's key (its egui id).
+pub(super) const SEARCH: &str = "hr-effects-menu-search";
+
+/// The tab showing.
 fn tab_id() -> egui::Id {
     egui::Id::unique("hr-effects-menu-tab")
 }
 
-/// Whether the Vector Effects tab is the one showing.
-pub(super) fn vector_tab(ctx: &egui::Context) -> bool {
-    ctx.data(|d| d.get_temp::<usize>(tab_id())).unwrap_or(0) == 1
+/// The tab to show this frame: on a fresh opening the one for the active layer (Vector on a
+/// Vector layer, else Pixel); while open, the one last clicked.
+fn current_tab(app: &PhotocraftApp, ctx: &egui::Context) -> usize {
+    let pass_id = tab_id().with("pass");
+    let pass = ctx.cumulative_pass_nr();
+    let reopened = ctx.data(|d| d.get_temp::<u64>(pass_id)).is_none_or(|p| p + 1 < pass);
+    ctx.data_mut(|d| d.insert_temp(pass_id, pass));
+    if reopened {
+        usize::from(crate::panels::hr_vector_fx_ui::applies(app, None))
+    } else {
+        ctx.data(|d| d.get_temp::<usize>(tab_id())).unwrap_or(0)
+    }
 }
 
-/// The tab strip at the top of the Effects menu (the shared pill tabs); a click switches tabs and
-/// keeps the menu open.
-pub(super) fn tabs(ui: &mut egui::Ui) {
+/// The tab strip (the shared pill tabs); a click switches tabs and keeps the menu open. Returns
+/// the tab showing.
+fn tabs(app: &PhotocraftApp, ui: &mut egui::Ui) -> usize {
     let ctx = ui.ctx().clone();
-    let mut selected = ctx.data(|d| d.get_temp::<usize>(tab_id())).unwrap_or(0);
+    let mut selected = current_tab(app, &ctx);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         for (i, key) in TABS.iter().enumerate() {
@@ -36,12 +51,13 @@ pub(super) fn tabs(ui: &mut egui::Ui) {
     });
     ctx.data_mut(|d| d.insert_temp(tab_id(), selected));
     ui.add(egui::Separator::default().spacing(9.0));
+    selected
 }
 
-/// The Vector Effects tab's rows: every live vector effect of the one list
-/// (`hr_vector_fx_list`), a separator between its groups, enabled when the active layer is or is
-/// in a Vector layer. A new row in that list shows up here by itself.
-pub(super) fn vector_items(app: &PhotocraftApp) -> Vec<MenuItem> {
+/// The Vector tab's rows: every live vector effect of the one list (`hr_vector_fx_list`), a
+/// separator between its groups, enabled when the active layer is or is in a Vector layer. A new
+/// row in that list shows up here by itself.
+fn vector_items(app: &PhotocraftApp) -> Vec<MenuItem> {
     let on = crate::panels::hr_vector_fx_ui::applies(app, None);
     let item = |id: &str, label: &str, enabled: bool| MenuItem {
         id: id.into(),
@@ -65,19 +81,92 @@ pub(super) fn vector_items(app: &PhotocraftApp) -> Vec<MenuItem> {
 }
 
 /// The hint under the vector effects when the active layer isn't a Vector layer.
-pub(super) fn vector_hint(app: &PhotocraftApp, ui: &mut egui::Ui) {
+fn vector_hint(app: &PhotocraftApp, ui: &mut egui::Ui) {
     if !crate::panels::hr_vector_fx_ui::applies(app, None) {
         ui.add_space(4.0);
         ui.label(egui::RichText::new(tl!("Vector effects work on Vector layers")).color(Tokens::get(ui.ctx()).text_dim).size(11.5));
     }
 }
 
-/// A vector effect picked from the menu: added to the active Vector layer, its settings shown in
-/// Properties. False when `id` is not a vector effect.
+/// The Effects menu's content: the search field (over both tabs, focused at once), then the tabs
+/// and the showing tab's rows, or the results while a query is typed. `items`: the menu's items
+/// (the Filter rows, as `hr_effects_layout` placed them). A click leaves the id in `clicked`; run
+/// it with [`run`].
+pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem], opening: bool, clicked: &mut Option<String>, nav: &mut crate::menu_nav::Nav) {
+    let vector = vector_items(app);
+    // Search finds both tabs; a vector effect's result reads "Vector › Trim Path".
+    let found: Vec<MenuItem> = items
+        .iter()
+        .map(|i| (*i).clone())
+        .chain(vector.iter().filter(|i| i.id != "---").cloned().map(|mut i| {
+            i.path.push("Vector".into());
+            i
+        }))
+        .collect();
+    let field = SearchField { key: SEARCH, hint: "Search effects", skip_top: true };
+    if menu_search(ui, field, &found, opening, clicked, nav) {
+        return;
+    }
+    if tabs(app, ui) == 1 {
+        let rows: Vec<&MenuItem> = vector.iter().collect();
+        render_level(ui, &rows, 1, clicked, nav);
+        vector_hint(app, ui);
+    } else {
+        render_level(ui, items, 1, clicked, nav);
+    }
+}
+
+/// Runs an id picked in the Effects menu: a vector effect is added to the active Vector layer
+/// (its settings shown in Properties), anything else runs as a menu command. False when `id` is
+/// not a vector effect (the caller runs it).
 pub(super) fn run_vector(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str) -> bool {
     if !crate::panels::hr_vector_fx_list::contains(id) {
         return false;
     }
     crate::panels::hr_vector_fx_ui::add(app, ctx, None, id);
     true
+}
+
+/// The Filter rows of the menu, kept between frames while the state they show is unchanged.
+#[derive(Clone)]
+struct Kept {
+    state: u64,
+    items: std::sync::Arc<Vec<MenuItem>>,
+}
+
+/// The Layers panel's Add Effect menu (the footer's fx button, the "Effects" row's +): the same
+/// Effects menu as the menu bar's, for `layer` (selected when the menu opens; the active layer
+/// when `None`). Its press menu must close on a click outside only, so the tabs and the search
+/// field keep it open; a chosen row closes it.
+pub(crate) fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: Option<photocraft_doc::LayerId>) {
+    let ctx = ui.ctx().clone();
+    if let Some(layer) = layer
+        && app.session.active().is_some_and(|s| s.active_layer != Some(layer))
+    {
+        let _ = app.run("layer.select", serde_json::json!({"layer": layer.0}));
+    }
+    let kept_id = egui::Id::unique("hr-add-effect-items");
+    let state = crate::native_menu::state_hash(app, None);
+    let input = crate::native_menu::had_input(&ctx);
+    let kept = ctx.data(|d| d.get_temp::<Kept>(kept_id)).filter(|k| !input && k.state == state);
+    let items = kept.map_or_else(
+        || std::sync::Arc::new(super::menu_items(app).into_iter().filter(|i| i.path.first().is_some_and(|p| p == "Filter")).collect()),
+        |k| k.items,
+    );
+    ctx.data_mut(|d| d.insert_temp(kept_id, Kept { state, items: items.clone() }));
+    let nav_id = egui::Id::unique("hr-add-effect-nav");
+    let mut nav: crate::menu_nav::Nav = ctx.data(|d| d.get_temp(nav_id)).unwrap_or_default();
+    let mut clicked = None;
+    ui.set_min_width(220.0);
+    let rows: Vec<&MenuItem> = items.iter().collect();
+    content(app, ui, &rows, false, &mut clicked, &mut nav);
+    ctx.data_mut(|d| d.insert_temp(nav_id, nav));
+    let Some(id) = clicked else { return };
+    if run_vector(app, &ctx, &id) {
+        return;
+    }
+    if let Err(e) = super::invoke(app, &ctx, &id, serde_json::json!({})) {
+        app.ui.status = e;
+        app.ui.status_error = true;
+    }
 }

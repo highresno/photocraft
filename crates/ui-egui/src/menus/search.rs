@@ -52,24 +52,47 @@ pub fn search_items<'a>(items: &'a [MenuItem], query: &str, lang: crate::i18n::L
 
 /// Help › Search was drawn in this frame (or the last): the open menu has a text field of its own.
 pub(super) fn shown(ctx: &egui::Context) -> bool {
-    let pass_id = egui::Id::unique("help-menu-search").with("pass");
-    ctx.data(|d| d.get_temp::<u64>(pass_id)).is_some_and(|p| p + 1 >= ctx.cumulative_pass_nr())
+    // fork: the Effects menu's search field counts too (UPSTREAM.md › Effects menu layout).
+    [HELP_SEARCH, super::hr_effects_tabs::SEARCH].iter().any(|key| {
+        let pass_id = egui::Id::unique(*key).with("pass");
+        ctx.data(|d| d.get_temp::<u64>(pass_id)).is_some_and(|p| p + 1 >= ctx.cumulative_pass_nr())
+    })
 }
+
+/// The Help menu's search field (its egui id).
+const HELP_SEARCH: &str = "help-menu-search";
 
 /// Help › Search : a field at the top of the Help menu that finds any menu command
 /// by name. Results show their menu path; click, ↓ then ↩, or ↩ in the field runs one.
 /// `opening`: this frame's release ends the click on the Help title that opened the menu.
 pub(super) fn help_search(ui: &mut egui::Ui, items: &[MenuItem], opening: bool, clicked: &mut Option<String>, nav: &mut crate::menu_nav::Nav) {
+    menu_search(ui, SearchField { key: HELP_SEARCH, hint: "Search menus", skip_top: false }, items, opening, clicked, nav);
+}
+
+/// fork: which search field [`menu_search`] draws (UPSTREAM.md › Effects menu layout).
+pub(super) struct SearchField {
+    /// Names the field (its egui id).
+    pub key: &'static str,
+    /// The hint shown while it is empty (English key, shown translated).
+    pub hint: &'static str,
+    /// Leave the top-level menu out of each result's path (the Effects menu's own rows).
+    pub skip_top: bool,
+}
+
+/// A search field at the top of a menu over `items` (fork: shared by Help and the Effects menu,
+/// UPSTREAM.md › Effects menu layout). True while a query is typed.
+pub(super) fn menu_search(ui: &mut egui::Ui, field: SearchField, items: &[MenuItem], opening: bool, clicked: &mut Option<String>, nav: &mut crate::menu_nav::Nav) -> bool {
+    let SearchField { key, hint, skip_top } = field;
     let ctx = ui.ctx().clone();
     let lang = crate::i18n::current();
-    let text_id = egui::Id::unique("help-menu-search");
+    let text_id = egui::Id::unique(key);
     let pass_id = text_id.with("pass");
     // A fresh opening of the Help menu starts empty, with the field focused.
     let pass = ctx.cumulative_pass_nr();
     let reopened = ctx.data(|d| d.get_temp::<u64>(pass_id)).is_none_or(|p| p + 1 < pass);
     ctx.data_mut(|d| d.insert_temp(pass_id, pass));
     let mut query: String = if reopened { String::new() } else { ctx.data(|d| d.get_temp(text_id)).unwrap_or_default() };
-    let field = ui.add(egui::TextEdit::singleline(&mut query).id(text_id.with("field")).hint_text(crate::i18n::tr(lang, "Search menus")).desired_width(220.0));
+    let field = ui.add(egui::TextEdit::singleline(&mut query).id(text_id.with("field")).hint_text(crate::i18n::tr(lang, hint)).desired_width(220.0));
     // The menu opens on the press; the release a frame later completes a click on the title,
     // outside the field, and egui takes the focus away from it again (#1447, #1438).
     if (reopened || opening) && !crate::zoom_field::editing(&ctx) {
@@ -84,12 +107,13 @@ pub(super) fn help_search(ui: &mut egui::Ui, items: &[MenuItem], opening: bool, 
         ui.close();
     }
     ctx.data_mut(|d| d.insert_temp(text_id, query.clone()));
-    if !query.trim().is_empty() {
+    let searching = !query.trim().is_empty();
+    if searching {
         if results.is_empty() {
             ui.weak(crate::i18n::tr(lang, "No matching commands"));
         }
         for it in results {
-            let mut trail: Vec<String> = it.path.iter().map(|p| crate::i18n::tr(lang, p).to_string()).collect();
+            let mut trail: Vec<String> = it.path.iter().skip(usize::from(skip_top)).map(|p| crate::i18n::tr(lang, p).to_string()).collect();
             trail.push(translated_menu_label(lang, it));
             let mut b = egui::Button::new(trail.join(" › "));
             if let Some(sc) = &it.shortcut {
@@ -107,4 +131,5 @@ pub(super) fn help_search(ui: &mut egui::Ui, items: &[MenuItem], opening: bool, 
         }
     }
     ui.separator();
+    searching
 }

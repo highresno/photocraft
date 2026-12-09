@@ -729,35 +729,19 @@ pub fn open_single(app: &mut PhotocraftApp, layer: Option<photocraft_doc::LayerI
     Some(app.ui.open_dialog(crate::state::DialogKind::LayerStyle, f))
 }
 
-/// fork: the Add Effect menu (Layers footer fx button, the "Effects" row's plus): the layer
-/// styles, Drop Shadow to Pattern Overlay, each item adding a new one to `layer` (the active layer
-/// when `None`) and opening only its settings; Blending Options… last (UPSTREAM.md › Live Effects).
-/// Effect layers (pixel and vector effects) are added from the Effects menu's tabs instead
-/// (UPSTREAM.md › Effects menu tabs).
-pub fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, layer: Option<photocraft_doc::LayerId>) {
-    ui.set_min_width(180.0);
-    for &(kind, label) in ADD_ORDER {
-        if menu.item(ui, tl!(label)) {
-            let ctx = ui.ctx().clone();
-            if let Err(e) = add_effect(app, &ctx, layer, kind) {
-                app.ui.status = e;
-                app.ui.status_error = true;
-            }
-        }
-    }
-    ui.separator();
-    if menu.item(ui, tl!("Blending Options…")) {
-        // fork: the layer's blending in the small overlay (UPSTREAM.md › Live Effects).
-        if let Some(l) = layer {
-            let _ = app.run("layer.select", json!({"layer": l.0}));
-        }
-        let ctx = ui.ctx().clone();
-        crate::panels::hr_fx_props::open_blending(app, &ctx);
-    }
+/// fork: the Add Effect menu (Layers footer fx button, the "Effects" row's plus) under `button`:
+/// the Effects menu itself, search, Pixel and Vector tabs, for `layer` (the active layer when
+/// `None`) (UPSTREAM.md › Effects menu layout). It closes on a click outside or a chosen row, so
+/// the tabs and the search field keep it open.
+pub fn show_add_effect_menu(button: &egui::Response, app: &mut PhotocraftApp, layer: Option<photocraft_doc::LayerId>) {
+    crate::press_menu::show_with_close_behavior(button, egui::PopupCloseBehavior::CloseOnClickOutside, |ui, _| {
+        crate::menus::hr_effects_tabs::add_effect_menu(app, ui, layer);
+    });
 }
 
-/// fork: the Add Effect menu's order: the effects people add most first.
-const ADD_ORDER: &[(&str, &str)] = &[
+/// fork: the layer effects' order in the Effects menu's Shadow & Glow group: the effects people
+/// add most first.
+pub(crate) const ADD_ORDER: &[(&str, &str)] = &[
     ("dropShadow", "Drop Shadow"),
     ("stroke", "Stroke"),
     ("outerGlow", "Outer Glow"),
