@@ -90,10 +90,15 @@ pub(crate) fn expand_shape(s: &mut Session, src: LayerId, upto: Option<usize>) -
                 g.xmp = None;
                 g.name = g.name.trim_end_matches(" (Effect)").trim_end_matches(" (Copy)").trim_end_matches(" (Original)").to_string();
                 g.mask = None;
+                // fork: a group holding several results with the shape's pixel effects keeps only
+                // those; its shapes take the vector effects that stay live (hr_vector_fx::finish_held).
+                let shape_like = !g.is_group();
                 if let Some(sm) = g.effects.live.as_deref_mut() {
                     sm.smart_filters.retain(|f| !photocraft_doc::is_vector_stage(&f.command));
-                    sm.smart_filters.extend(keep.iter().filter(|f| photocraft_doc::is_vector_stage(&f.command)).cloned());
-                } else if keep.iter().any(|f| photocraft_doc::is_vector_stage(&f.command)) {
+                    if shape_like {
+                        sm.smart_filters.extend(keep.iter().filter(|f| photocraft_doc::is_vector_stage(&f.command)).cloned());
+                    }
+                } else if shape_like && keep.iter().any(|f| photocraft_doc::is_vector_stage(&f.command)) {
                     let mut sm = photocraft_doc::SmartObject::live();
                     sm.smart_filters = keep.iter().filter(|f| photocraft_doc::is_vector_stage(&f.command)).cloned().collect();
                     g.effects.live = Some(Box::new(sm));

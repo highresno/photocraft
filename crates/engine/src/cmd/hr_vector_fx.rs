@@ -725,6 +725,21 @@ pub fn follow_layer_move(before: &Document, doc: &mut Document, active: Option<L
     }
 }
 
+/// fork: what shape `l`'s pixel effects are (settings, switches, masks), for [`key_of`].
+fn pixel_effects_print(l: &Layer) -> String {
+    let mut out = format!("{}|{:?}", l.effects.enabled, l.effects.items);
+    if let Some(sm) = l.effects.live.as_deref() {
+        out += &format!("|{}|{}", sm.filters_enabled, serde_json::to_string(&sm.smart_filters).unwrap_or_default());
+        if let Some(m) = &sm.filter_mask {
+            out += &format!("|{:?}", crate::fx_layer_cmds::mask_fingerprint(m));
+        }
+    }
+    for (id, m) in &l.effects.stage_masks {
+        out += &format!("|{id}:{:?}", crate::fx_layer_cmds::mask_fingerprint(m));
+    }
+    out
+}
+
 fn key_of(ops: &[Op], masks: &[[u8; 32]], srcs: &[&Layer], remembered: &std::collections::HashMap<u64, f32>) -> String {
     let mut h = DefaultHasher::new();
     format!("{ops:?}").hash(&mut h);
@@ -734,6 +749,9 @@ fn key_of(ops: &[Op], masks: &[[u8; 32]], srcs: &[&Layer], remembered: &std::col
             l.id.0.hash(&mut h);
             format!("{:?}{:?}{:?}{}{}{:?}{}", sh.path, sh.fill, sh.stroke, l.visible, l.opacity, l.blend, own_fill(l, remembered)).hash(&mut h);
             format!("{:?}", shape::own_ops(l)).hash(&mut h);
+            // fork: the shape's pixel effects too: their results carry them, so a blur added to a
+            // shape under Roughen shows at once (UPSTREAM.md › Effects work the same everywhere).
+            pixel_effects_print(l).hash(&mut h);
         }
     }
     format!("{:016x}", h.finish())
@@ -834,6 +852,60 @@ fn add_strokes<'a>(
 
 /// A generated copy of source shape `src` as drawn, without its vector effects, showing through
 /// `mask`: where effects are masked away.
+/// fork: whether drawn shape `src` has pixel effects (blur, shadow…) that show: its results then
+/// share one run of them ([`finish_held`]).
+fn has_pixel_effects(src: &Layer) -> bool {
+    src.effects.enabled
+        && (src.effects.items.iter().any(photocraft_doc::Effect::enabled)
+            || src.effects.live.as_deref().is_some_and(|sm| sm.filters_enabled && sm.smart_filters.iter().any(|f| f.visible && !photocraft_doc::is_vector_filter(f))))
+}
+
+/// Put result `g` above `below` now, or hold it for [`finish_held`].
+fn place(doc: &mut Document, below: &mut LayerId, held: &mut Option<Vec<Layer>>, keep: &mut Vec<LayerId>, g: Layer) {
+    match held {
+        Some(h) => h.push(g),
+        None => {
+            *below = doc.insert_above(Some(*below), g);
+            keep.push(*below);
+        }
+    }
+}
+
+/// fork: the results of shape `src` (which has pixel effects) go in, above `below`. One result
+/// keeps the shape's effects itself; several (Repeat, Symmetry, an effect mask's split) go in one
+/// generated group that carries the shape's pixel effects, so a blur or shadow runs once on all of
+/// them together, as in Vector, instead of once per copy (UPSTREAM.md › Effects work the same
+/// everywhere).
+fn finish_held(doc: &mut Document, src: &Layer, fill: f32, below: LayerId, results: Vec<Layer>, keep: &mut Vec<LayerId>) {
+    if results.len() <= 1 {
+        let mut below = below;
+        for g in results {
+            below = doc.insert_above(Some(below), g);
+            keep.push(below);
+        }
+        return;
+    }
+    let children: Vec<Layer> = results
+        .into_iter()
+        .rev() // a group lists its children top first
+        .map(|mut g| {
+            g.effects = photocraft_doc::Effects::default();
+            g.opacity = 1.0;
+            g.blend = photocraft_color::BlendMode::Normal;
+            g
+        })
+        .collect();
+    let mut group = Layer::group(format!("{} (Effects)", src.name), children);
+    group.effects = src.effects.clone();
+    group.opacity = src.opacity;
+    group.blend = if src.blend == photocraft_color::BlendMode::PassThrough { photocraft_color::BlendMode::Normal } else { src.blend };
+    group.xmp = Some(generated_marker(src.id, fill));
+    shape::strip_vector(&mut group);
+    let ids: Vec<LayerId> = std::iter::once(&group).chain(group.children().unwrap_or_default()).map(|l| l.id).collect();
+    doc.insert_above(Some(below), group);
+    keep.extend(ids);
+}
+
 fn original_copy(src: &Layer, fill: f32, mask: Option<LayerMask>) -> Layer {
     let mut g = src.duplicate();
     shape::strip_vector(&mut g);
@@ -898,10 +970,11 @@ pub fn refresh(doc: &mut Document) {
         if fresh {
             fn gen_ids(layers: &[Layer], out: &mut Vec<LayerId>) {
                 for l in layers {
+                    if is_generated(l) {
+                        out.push(l.id); // fork: a generated group too (finish_held)
+                    }
                     if let Some(c) = l.children() {
                         gen_ids(c, out);
-                    } else if is_generated(l) {
-                        out.push(l.id);
                     }
                 }
             }
@@ -938,12 +1011,13 @@ pub fn refresh(doc: &mut Document) {
             }
             let fill = own_fill(src, &remembered);
             let mut below = src.id;
+            // fork: results held back to share the shape's pixel effects (see `finish_held`).
+            let mut held: Option<Vec<Layer>> = has_pixel_effects(src).then(Vec::new);
             // Where the overall Effects mask hides the effects, the drawn shape shows as it is.
             if let Some(o) = o_mask {
                 let shown = mask_set.product(&[(o, true)]);
                 if !shown.nowhere() {
-                    below = doc.insert_above(Some(below), original_copy(src, fill, shown.mask()));
-                    keep_generated.push(below);
+                    place(doc, &mut below, &mut held, &mut keep_generated, original_copy(src, fill, shown.mask()));
                 }
             }
             let own_stages = shape::staged_own_ops(src);
@@ -970,8 +1044,7 @@ pub fn refresh(doc: &mut Document) {
                     if fill > 0.0 {
                         covered.extend(super::hr_vector_native::covered(sh, &path_data(&sh.path)));
                     }
-                    below = doc.insert_above(Some(below), original_copy(src, fill, shown.mask()));
-                    keep_generated.push(below);
+                    place(doc, &mut below, &mut held, &mut keep_generated, original_copy(src, fill, shown.mask()));
                     continue;
                 }
                 let next = lv.next_after(src.id);
@@ -1006,10 +1079,14 @@ pub fn refresh(doc: &mut Document) {
                     g.fill_opacity = fill;
                     g.name = format!("{} ({})", src.name, if blended { "Blend" } else if i == 0 { "Effect" } else { "Copy" });
                     g.mask = mask.clone();
-                    below = doc.insert_above(Some(below), g);
-                    keep_generated.push(below);
+                    place(doc, &mut below, &mut held, &mut keep_generated, g);
                     made += 1;
                 }
+            }
+            // fork: the shape's pixel effects run once on all its results together (UPSTREAM.md ›
+            // Effects work the same everywhere).
+            if let Some(results) = held.take() {
+                finish_held(doc, src, fill, below, results, &mut keep_generated);
             }
         }
         for src in &srcs {
