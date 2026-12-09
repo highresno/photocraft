@@ -192,6 +192,9 @@ fn exact(s: &str) -> Option<&'static str> {
         "Disable Filter Mask" => "Disable Shared Effects Mask",
         // The Filter menu is Effects (UPSTREAM.md › Effects menu layout)
         "Last Filter" => "Last Effect",
+        // Magnus's name for the Effects menu's group Drop Shadow … Blending Options: kept as is,
+        // not turned into "Effects" by WORDS (UPSTREAM.md › Effects menu layout)
+        "Layer Styles" => "Layer Styles",
         // Every pixel mask is a Layer Mask, wherever it sits (UPSTREAM.md › One mask system)
         "Effect Mask" => "Layer Mask",
         "Effects Mask" => "Layer Mask",
