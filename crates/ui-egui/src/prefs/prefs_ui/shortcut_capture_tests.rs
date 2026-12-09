@@ -112,7 +112,7 @@ fn toolbar_shortcut_overrides_remove_old_keys_and_skip_removed_group_members() {
     app.run("edit.keyboardShortcuts", json!({"set": {"tools.select.move": "F6", "tools.select.pencil": ""}, "allowUnknown": true})).unwrap();
     app.ui.tool = Tool::Zoom;
     press(&mut app, Key::V, Modifiers::NONE);
-    assert_eq!(app.ui.tool, Tool::Artboard, "the old key only selects unchanged tools");
+    assert_eq!(app.ui.tool, Tool::Zoom, "the old key only selects unchanged tools (Artboard has no key)");
     press(&mut app, Key::F6, Modifiers::NONE);
     assert_eq!(app.ui.tool, Tool::Move);
 
@@ -129,7 +129,7 @@ fn toolbar_shortcut_overrides_remove_old_keys_and_skip_removed_group_members() {
     assert_eq!(app.ui.tool, Tool::Pencil, "reset restores the default group");
     app.session.edit_prefs(|p| p.tools.use_shift_key_for_tool_switch = false);
     press(&mut app, Key::B, Modifiers::NONE);
-    assert_eq!(app.ui.tool, Tool::ColorReplacement, "plain-key cycling still follows the preference");
+    assert_eq!(app.ui.tool, Tool::ColorReplacement, "pressing the letter again cycles");
 }
 
 #[test]

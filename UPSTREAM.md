@@ -96,6 +96,23 @@ the same commit. Format:
   `scale_preview_params`), the rough render follows it by itself. If upstream changes
   `proxy_document` (what it shrinks), check that live stacks still render on it.
 
+### A tool key always picks the main tool (since 2026-12-09)
+- What: a tool letter enters its group at the group's main (first toolbar) tool, never the last
+  one used, and pressing the letter again (with or without Shift) steps to the next tool in the
+  group in toolbar order. The Artboard tool has no key any more, so V is only the Move tool. The
+  "Use Shift Key for Tool Switch" preference no longer changes the letters. Clicking a toolbar
+  slot still picks its last-used tool; Mouse 4 still cycles the slot.
+- Why: Magnus 2026-12-09: after using the Artboard tool, V gave Artboard instead of Move. He wants
+  one global key system that always means the same tool, no Illustrator letters for now (he says
+  when something must change), one set for Pixel, Vector and Animation.
+- Files: `crates/ui-egui/src/input/shortcuts.rs` (`select_tool_by_key`), `state/tool.rs`
+  (`Tool::key`, Artboard `\0`), engine `shell_commands.rs` (`TOOLS` artboard `None`); tests
+  `input/tool_key_default_tests.rs`, `prefs/prefs_ui/shortcut_capture_tests.rs`. Map of all keys:
+  project file `shortcuts/verktoy-snarveier-i-dag.md`.
+- On sync: keep our `select_tool_by_key` (upstream's uses the group memory and the Shift
+  preference). If upstream adds tools to a letter, check the group's first toolbar tool is the
+  one Magnus expects.
+
 ### Every feature in Search (since 2026-12-09)
 - What: Search (Ctrl+Space) lists every command the fork adds, not only menu items: the 15
   vector effects (Roughen, Symmetry, Offset Path…, under "Effects › Vector Effects"), Generative

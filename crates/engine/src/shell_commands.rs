@@ -118,7 +118,7 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
 /// tool groups), so a shared default letter isn't a conflict.
 pub const TOOLS: &[(&str, &str, Option<&str>)] = &[
     ("tools.select.move", "Move Tool", Some("V")),
-    ("tools.select.artboard", "Artboard Tool", Some("V")),
+    ("tools.select.artboard", "Artboard Tool", None), // fork: V is only Move
     ("tools.select.rectMarquee", "Rectangular Marquee Tool", Some("M")),
     ("tools.select.ellipseMarquee", "Elliptical Marquee Tool", Some("M")),
     ("tools.select.singleRowMarquee", "Single Row Marquee Tool", None),

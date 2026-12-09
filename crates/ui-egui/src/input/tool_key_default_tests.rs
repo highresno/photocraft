@@ -44,37 +44,31 @@ fn fresh_tool_letters_pick_the_first_tool_in_toolbar_order() {
     }
 }
 
-/// A remembered Magic Wand takes precedence over the fresh W default, even when hidden.
+/// fork: a letter always enters its group at the main tool, even after another tool of the
+/// group was used (V after the Artboard tool gave the Artboard tool again).
 #[test]
-fn plain_w_returns_to_the_remembered_magic_wand() {
-    for hidden in [false, true] {
-        let mut app = app();
-        let ctx = egui::Context::default();
-        if hidden {
-            app.session.edit_prefs(|prefs| prefs.toolbar.hidden = vec!["MagicWand".to_owned()]);
-        }
-        app.ui.tool = Tool::MagicWand;
-        press(&mut app, &ctx, Key::B, Modifiers::NONE);
-        assert_eq!(app.ui.tool, Tool::Brush);
-        press(&mut app, &ctx, Key::W, Modifiers::NONE);
-        assert_eq!(app.ui.tool, Tool::MagicWand, "hidden: {hidden}");
-    }
-}
-
-/// Shift+W follows the flyout order and wraps. With the default preference, plain W keeps
-/// the current tool when it already belongs to the group.
-#[test]
-fn shift_w_cycles_in_toolbar_order() {
+fn plain_w_enters_at_the_main_tool_after_magic_wand() {
     let mut app = app();
     let ctx = egui::Context::default();
-    app.ui.tool = Tool::ObjectSelection;
-
-    for expected in [Tool::QuickSelection, Tool::MagicWand, Tool::ObjectSelection] {
-        press(&mut app, &ctx, Key::W, Modifiers::SHIFT);
-        assert_eq!(app.ui.tool, expected);
-    }
+    app.ui.tool = Tool::MagicWand;
+    press(&mut app, &ctx, Key::B, Modifiers::NONE);
+    assert_eq!(app.ui.tool, Tool::Brush);
     press(&mut app, &ctx, Key::W, Modifiers::NONE);
     assert_eq!(app.ui.tool, Tool::ObjectSelection);
+}
+
+/// W again, with or without Shift, steps through the group in flyout order and wraps.
+#[test]
+fn w_again_cycles_in_toolbar_order() {
+    for m in [Modifiers::NONE, Modifiers::SHIFT] {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        app.ui.tool = Tool::ObjectSelection;
+        for expected in [Tool::QuickSelection, Tool::MagicWand, Tool::ObjectSelection] {
+            press(&mut app, &ctx, Key::W, m);
+            assert_eq!(app.ui.tool, expected);
+        }
+    }
 }
 
 #[test]

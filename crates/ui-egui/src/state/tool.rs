@@ -320,7 +320,8 @@ impl Tool {
     /// Photoshop default single-key shortcut (`'\0'` = none, e.g. the Blur group).
     pub fn key(self) -> char {
         match self {
-            Tool::Move | Tool::Artboard => 'V',
+            Tool::Move => 'V',
+            Tool::Artboard => '\0', // fork: V is only Move (UPSTREAM.md › A tool key always picks the main tool)
             Tool::RectMarquee | Tool::EllipseMarquee => 'M',
             Tool::Brush | Tool::Pencil | Tool::MixerBrush | Tool::ColorReplacement => 'B',
             Tool::Eraser | Tool::BackgroundEraser | Tool::MagicEraser => 'E',
@@ -339,7 +340,7 @@ impl Tool {
             Tool::HistoryBrush | Tool::ArtHistoryBrush => 'Y',
             Tool::Blur | Tool::Sharpen | Tool::Smudge => '\0',
             Tool::ShapeBuilder | Tool::Scissors => '\0', // fork: no key of their own
-            // fork: Illustrator's keys in Vector mode only (input/hr_vector_keys.rs).
+            // fork: no keys yet (one key set for every mode; Magnus decides them later).
             Tool::VectorPencil | Tool::Smooth | Tool::Knife | Tool::VectorEraser | Tool::Rotate | Tool::Reflect | Tool::Scale | Tool::Shear => '\0',
             // In the Marquee flyout, but M cycles only the Rectangular and Elliptical Marquee.
             Tool::SingleRowMarquee | Tool::SingleColumnMarquee => '\0',
