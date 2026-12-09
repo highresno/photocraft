@@ -1013,7 +1013,6 @@ fn handle_escape_and_view_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
         crate::panels::hr_vector_toolbar::set_mode(app, true);
         crate::tool_memory::select(app, Tool::ShapeBuilder);
         app.ui.remember_group_tool(Tool::ShapeBuilder);
-        crate::input::hr_tool_cycle::show_badge(ctx, Tool::ShapeBuilder);
         return;
     }
     if select_tool_by_key(app, ctx, &pressed) {
@@ -1048,10 +1047,6 @@ fn select_tool_by_key(app: &mut PhotocraftApp, ctx: &egui::Context, pressed: &im
             };
             if before != next_tool {
                 crate::type_path_placement::cancel(app);
-                // fork: a cycle within the group shows the new tool by the pointer (UPSTREAM.md › Cycle tools with mouse buttons).
-                if group.contains(&before) {
-                    crate::input::hr_tool_cycle::show_badge(ctx, next_tool);
-                }
             }
             app.ui.tool = next_tool;
             crate::tool_memory::ended_by_tool(app);
