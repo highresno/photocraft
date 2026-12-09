@@ -81,10 +81,8 @@ pub enum Tool {
     Scissors,
     /// fork: Illustrator-style vector tools (UPSTREAM.md › Illustrator-style vector tools): a
     /// freehand Pencil that makes smooth vector shapes and continues open ones.
+    #[serde(alias = "VectorBrush")] // fork: the retired Vector Brush, as it was saved
     VectorPencil,
-    /// fork: paints pressure-sensitive strokes that become filled vector shapes and stay
-    /// editable (UPSTREAM.md › Vector Brush tool).
-    VectorBrush,
     /// fork: smooths the part of the selected shapes it is dragged over.
     Smooth,
     /// fork: cuts filled shapes apart along a freehand drag (⌥ straight).
@@ -113,7 +111,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 82] = [
+    pub const ALL: [Tool; 81] = [
         Tool::Move,
         Tool::Artboard,
         Tool::RectMarquee,
@@ -178,7 +176,6 @@ impl Tool {
         Tool::ShapeBuilder, // fork
         Tool::Scissors,     // fork
         Tool::VectorPencil, // fork: Illustrator-style vector tools
-        Tool::VectorBrush,  // fork: Vector Brush tool
         Tool::Smooth,       // fork
         Tool::Knife,        // fork
         Tool::VectorEraser, // fork
@@ -267,7 +264,6 @@ impl Tool {
             Tool::ShapeBuilder => "Shape Builder Tool", // fork
             Tool::Scissors => "Scissors Tool",          // fork
             Tool::VectorPencil => "Vector Pencil Tool", // fork: Illustrator-style vector tools
-            Tool::VectorBrush => "Vector Brush Tool",   // fork: Vector Brush tool
             Tool::Smooth => "Smooth Tool",
             Tool::Knife => "Knife Tool",
             Tool::VectorEraser => "Vector Eraser Tool",
@@ -342,7 +338,7 @@ impl Tool {
             Tool::CloneStamp | Tool::PatternStamp => 'S',
             Tool::HistoryBrush | Tool::ArtHistoryBrush => 'Y',
             Tool::Blur | Tool::Sharpen | Tool::Smudge => '\0',
-            Tool::ShapeBuilder | Tool::Scissors | Tool::VectorBrush => '\0', // fork: no key of their own
+            Tool::ShapeBuilder | Tool::Scissors => '\0', // fork: no key of their own
             // fork: Illustrator's keys in Vector mode only (input/hr_vector_keys.rs).
             Tool::VectorPencil | Tool::Smooth | Tool::Knife | Tool::VectorEraser | Tool::Rotate | Tool::Reflect | Tool::Scale | Tool::Shear => '\0',
             // In the Marquee flyout, but M cycles only the Rectangular and Elliptical Marquee.

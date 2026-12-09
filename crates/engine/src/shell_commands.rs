@@ -128,7 +128,7 @@ pub const TOOLS: &[(&str, &str, Option<&str>)] = &[
     ("tools.select.eyedropper", "Eyedropper Tool", Some("I")),
     ("tools.select.colorSampler", "Color Sampler Tool", Some("I")),
     ("tools.select.swatchPicker", "Swatch Picker Tool", Some("I")), // fork: Swatch Picker tool
-    ("tools.select.stylePicker", "Style Picker Tool", Some("I")), // fork: Style Picker tool
+    ("tools.select.stylePicker", "Style Picker Tool", Some("I")),   // fork: Style Picker tool
     ("tools.select.ruler", "Ruler Tool", Some("I")),
     ("tools.select.note", "Note Tool", Some("I")),
     ("tools.select.count", "Count Tool", Some("I")),
@@ -178,7 +178,6 @@ pub const TOOLS: &[(&str, &str, Option<&str>)] = &[
     ("tools.select.scissors", "Scissors Tool", None),          // fork: Scissors tool
     // fork: Illustrator-style vector tools (keys only in Vector mode).
     ("tools.select.vectorPencil", "Vector Pencil Tool", None),
-    ("tools.select.vectorBrush", "Vector Brush Tool", None), // fork: Vector Brush tool
     ("tools.select.smooth", "Smooth Tool", None),
     ("tools.select.knife", "Knife Tool", None),
     ("tools.select.vectorEraser", "Vector Eraser Tool", None),

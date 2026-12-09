@@ -23,16 +23,17 @@ pub mod filters_ext;
 mod group_options;
 pub mod guide_layout;
 pub mod hidden_target;
-pub mod hr_ffmpeg; // fork: video files through ffmpeg (UPSTREAM.md › Animation mode)
-pub mod hr_stream; // fork: video frames read from the file as needed (UPSTREAM.md › Animation mode)
 mod hr_damage_guard; // fork: canvas redraw safety net (UPSTREAM.md › Animation mode)
-pub mod hr_looks_cmds; // fork: UPSTREAM.md › Light and retro effects
-pub mod hr_lock_guard; // fork: locked layers stay locked (UPSTREAM.md › Locked layers stay locked)
+pub mod hr_ffmpeg; // fork: video files through ffmpeg (UPSTREAM.md › Animation mode)
 pub mod hr_live_corners; // fork: Live Corners kept per anchor (UPSTREAM.md › Live corners on paths)
-pub mod hr_xform; // fork: non-destructive layer transforms (UPSTREAM.md)
+pub mod hr_lock_guard; // fork: locked layers stay locked (UPSTREAM.md › Locked layers stay locked)
+pub mod hr_looks_cmds; // fork: UPSTREAM.md › Light and retro effects
+pub mod hr_retired_brush; // fork: UPSTREAM.md › Vector Brush tool removed
 pub mod hr_sharp_view; // fork: sharp type and shapes when zoomed in
 pub mod hr_smart_unpack; // fork: vector export unpacks vector Smart Objects
+pub mod hr_stream; // fork: video frames read from the file as needed (UPSTREAM.md › Animation mode)
 pub mod hr_vector_layer; // fork: Vector layers (UPSTREAM.md › Vector layers)
+pub mod hr_xform; // fork: non-destructive layer transforms (UPSTREAM.md)
 pub mod inspect;
 pub mod installed_profiles;
 pub mod jobs;
@@ -113,13 +114,13 @@ pub use cmd::fx_view_cmds;
 pub use cmd::fx_visibility_cmds;
 pub use cmd::gallery_cmds;
 pub use cmd::gradient_fill_cmds;
-pub use cmd::hr_vector_paint_cmds; // fork: shape gradients in the canvas widget
 pub use cmd::group_view_cmds;
 pub use cmd::history_cmds;
 pub use cmd::history_menu_cmds;
 pub use cmd::history_options_cmds;
 pub use cmd::history_select_cmds;
 pub use cmd::history_source_cmds;
+pub use cmd::hr_vector_paint_cmds; // fork: shape gradients in the canvas widget
 pub use cmd::image_cmds;
 pub use cmd::layer_copy_cmds;
 pub use cmd::layer_css_cmds;

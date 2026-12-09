@@ -19,7 +19,6 @@ next to them.
 | `assets/icons/dc-*.svg` (cap, join, stroke align, Align To, distribute spacing, align centres: 16 files) | VectorCraft's own panel icons, copied unchanged from Magnus's Vector (`highresno/vector`, `assets/icons/`) for the Stroke and Align panels | VectorCraft contributors | <https://github.com/storytold/vectorcraft> (`assets/icons/dc-*.svg`, listed in its ASSETS.md as original work) | MIT OR Apache-2.0 |
 | `assets/icons/shape-builder.svg` | Shape Builder tool fallback icon: two overlapping circles and a plus, drawn for this fork | highresno/photocraft | this repository | MIT OR Apache-2.0, as the code |
 | `assets/icons/vector-pencil.svg` | Vector Pencil tool icon, drawn for this fork | highresno/photocraft | this repository | MIT OR Apache-2.0, as the code |
-| `assets/icons/vector-brush.svg` | Vector Brush tool icon, drawn for this fork | highresno/photocraft | this repository | MIT OR Apache-2.0, as the code |
 | `assets/icons/smooth-tool.svg` | Smooth tool icon, drawn for this fork | highresno/photocraft | this repository | MIT OR Apache-2.0, as the code |
 | `assets/icons/knife.svg` | Knife tool icon, drawn for this fork | highresno/photocraft | this repository | MIT OR Apache-2.0, as the code |
 | `assets/icons/vector-eraser.svg` | Vector Eraser tool icon, drawn for this fork | highresno/photocraft | this repository | MIT OR Apache-2.0, as the code |

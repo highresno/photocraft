@@ -13,7 +13,6 @@ pub(crate) const VECTOR_SECTIONS: &[&[&[Tool]]] = &[
     &[&[Tool::Move], &[Tool::DirectSelection, Tool::PathSelection]],
     &[
         &[Tool::Pen, Tool::CurvaturePen, Tool::AddAnchorPoint, Tool::DeleteAnchorPoint, Tool::ConvertPoint],
-        &[Tool::VectorBrush],                                   // fork: Vector Brush tool
         &[Tool::VectorPencil, Tool::Smooth, Tool::FreeformPen], // fork: Illustrator-style vector tools
         &[Tool::Type, Tool::VerticalType],
     ],

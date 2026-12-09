@@ -174,7 +174,6 @@ pub fn tool_icon(t: Tool) -> &'static str {
         Tool::Scissors => "scissors",          // fork
         // fork: Illustrator-style vector tools
         Tool::VectorPencil => "vector-pencil",
-        Tool::VectorBrush => "vector-brush", // fork: Vector Brush tool
         Tool::Smooth => "smooth-tool",
         Tool::Knife => "knife",
         Tool::VectorEraser => "vector-eraser",

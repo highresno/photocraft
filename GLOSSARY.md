@@ -78,7 +78,6 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 |---|---|---|---|
 | Pathfinder panel | `window.panel.mergeShapes`, `vector.pathfinder` | `panels/hr_vector_panels.rs`, `engine/src/cmd/hr_pathfinder_cmds.rs` | Merge Shapes panel (until 2026-12) |
 | Shape Builder | `hr_shape_builder` | `tools/hr_shape_builder.rs` | |
-| Vector Brush | `hr_vector_brush` | `tools/hr_vector_brush.rs` | |
 | Image Trace | `hr_trace` | `hr_trace_ui.rs`, `panels/hr_trace_panel.rs` | |
 | Generative Fill / Expand | `image.generativeFill`, `image.generativeExpand` | `hr_genfill_ui.rs` | |
 | Remove tool (Local / Cloud / Native) | `remove_ai`, LaMa | `crates/algo/src/remove_ai.rs` | |

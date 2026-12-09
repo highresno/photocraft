@@ -106,32 +106,31 @@ pub mod history_menu_cmds;
 pub mod history_options_cmds;
 pub mod history_select_cmds;
 pub mod history_source_cmds;
+pub mod hr_shy_cmds;
 pub mod image_cmds;
 pub mod layer_copy_cmds;
 pub mod layer_css_cmds;
-pub mod layer_label_cmds;
-pub mod hr_shy_cmds; // fork: UPSTREAM.md › Shy layers
+pub mod layer_label_cmds; // fork: UPSTREAM.md › Shy layers
 // fork: After Effects-style effect layers (UPSTREAM.md › Effect layers).
 pub mod fx_layer_cmds;
 // fork: Pathfinder on vector shapes (UPSTREAM.md › Merge Shapes panel).
-pub mod hr_genfill_cmds; // fork: Generative Fill
-pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
-pub mod hr_live_async; // fork: slow live Effects render in the background
-pub mod hr_pathfinder_cmds;
-pub mod hr_mask_transfer; // fork: one mask behaviour everywhere
 pub mod hr_anim_cmds; // fork: Animation mode
+pub mod hr_apply_effects; // fork: Apply All Effects
+pub mod hr_export_cmds; // fork: Animation mode › video export
 pub(crate) mod hr_flare_follow; // fork: effect points follow their layer
 pub mod hr_frames_cmds; // fork: Animation mode › Frame layers
-pub mod hr_export_cmds; // fork: Animation mode › video export
-pub mod hr_vector_tools_cmds; // fork: Illustrator-style vector tools
-pub mod hr_vector_brush_cmds; // fork: Vector Brush tool
+pub mod hr_genfill_cmds; // fork: Generative Fill
+pub mod hr_live_async; // fork: slow live Effects render in the background
+pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
+pub mod hr_mask_transfer; // fork: one mask behaviour everywhere
+pub mod hr_pathfinder_cmds;
+pub mod hr_shape_builder_cmds; // fork: Shape Builder
+pub mod hr_style_picker_cmds; // fork: Style Picker tool
+pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
 pub mod hr_vector_fx; // fork: live Symmetry and Offset Path
 pub mod hr_vector_native; // fork: Stroke and Color Overlay as vectors on Vector layers
-pub mod hr_apply_effects; // fork: Apply All Effects
-pub mod hr_shape_builder_cmds; // fork: Shape Builder
-pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
 pub mod hr_vector_paint_cmds; // fork: Pixel tools on vectors
-pub mod hr_style_picker_cmds; // fork: Style Picker tool
+pub mod hr_vector_tools_cmds; // fork: Illustrator-style vector tools
 pub mod layer_list_cmds;
 pub mod layer_mask_props_cmds;
 pub mod layer_menu_cmds;
@@ -1476,7 +1475,6 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::cmd::hr_frames_cmds::specs()); // fork: Animation mode › Frame layers
     v.extend(crate::cmd::hr_export_cmds::specs()); // fork: Animation mode › video export
     v.extend(crate::cmd::hr_vector_tools_cmds::specs()); // fork: Illustrator-style vector tools
-    v.extend(crate::cmd::hr_vector_brush_cmds::specs()); // fork: Vector Brush tool
     v.extend(crate::cmd::hr_vector_fx::specs()); // fork: live Symmetry and Offset Path
     v.extend(crate::cmd::hr_apply_effects::specs()); // fork: Apply All Effects
     v.extend(crate::cmd::layer_multi_cmds::hr_align::specs()); // fork: Align panel like Vector's

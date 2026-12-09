@@ -272,7 +272,6 @@ pub fn option_keys(tool: Tool) -> &'static [&'static str] {
         Tool::VectorPencil => reset!(hr_pencil_fidelity, hr_pencil_fill),
         Tool::Smooth => reset!(hr_smooth_strength, hr_vtool_size),
         Tool::VectorEraser => reset!(hr_vtool_size),
-        Tool::VectorBrush => reset!(hr_vbrush_size, hr_vbrush_pressure, hr_vbrush_smooth, hr_vbrush_taper_start, hr_vbrush_taper_end), // fork
         Tool::ColorSampler
         | Tool::SwatchPicker // fork
         | Tool::StylePicker // fork
