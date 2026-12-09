@@ -739,7 +739,7 @@ pub fn show_add_effect_menu(button: &egui::Response, app: &mut PhotocraftApp, la
     });
 }
 
-/// fork: the layer effects' order in the Effects menu's Shadow & Glow group: the effects people
+/// fork: the layer effects' order in the Effects menu's Layer Effects group: the effects people
 /// add most first.
 pub(crate) const ADD_ORDER: &[(&str, &str)] = &[
     ("dropShadow", "Drop Shadow"),

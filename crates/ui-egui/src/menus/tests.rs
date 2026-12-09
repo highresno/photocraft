@@ -115,7 +115,7 @@ fn select_menu_contains_every_selection_context_action_and_more() {
 
 /// fork: the Effects menu's Pixel tab is sorted by what an effect does (UPSTREAM.md › Effects
 /// menu layout): Color to Alpha sits in Correct, Offset in Distort, Other is gone, Render split
-/// into Light and Generate, and the layer effects come first, in Shadow & Glow.
+/// into Light and Generate, and the layer effects come first, in Layer Effects.
 #[test]
 fn effects_menu_groups_effects_by_what_they_do() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
@@ -127,14 +127,14 @@ fn effects_menu_groups_effects_by_what_they_do() {
     assert_eq!(path("filter.blurGallery.irisBlur"), ["Filter", "Blur"]);
     assert_eq!(path("filter.render.hrLensFlare"), ["Filter", "Light"]);
     assert_eq!(path("filter.render.clouds"), ["Filter", "Generate"]);
-    assert_eq!(path("layer.layerStyle.dropShadow"), ["Filter", "Shadow & Glow"]);
+    assert_eq!(path("layer.layerStyle.dropShadow"), ["Filter", "Layer Effects"]);
     let c2a = items.iter().find(|i| i.id == "filter.other.colorToAlpha").unwrap();
     assert!(c2a.enabled, "the Background becomes a layer when the filter runs");
     let groups: Vec<&String> = items.iter().filter(|i| i.path.first().is_some_and(|p| p == "Filter") && i.path.len() >= 2).map(|i| &i.path[1]).collect();
     for gone in ["Other", "Render", "Blur Gallery", "Video"] {
         assert!(!groups.iter().any(|g| g.as_str() == gone), "{gone} is folded into a group: {groups:?}");
     }
-    assert_eq!(groups.first().map(|g| g.as_str()), Some("Shadow & Glow"), "the layer effects come first");
+    assert_eq!(groups.first().map(|g| g.as_str()), Some("Layer Effects"), "the layer effects come first");
     assert!(!items.iter().any(|i| i.id == "filter.convertForSmartFilters" && i.path.first().is_some_and(|p| p == "Filter")), "every effect is live: no Convert to Smart Object here");
 }
 

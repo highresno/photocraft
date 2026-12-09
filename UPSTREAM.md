@@ -499,8 +499,8 @@ the same commit. Format:
   has a search field on top, focused as it opens, that finds effects in both tabs ("Vector ›
   Trim Path", "Light › Rim Light"); while typing, the results replace the tabs. The tabs are called
   **Pixel** and **Vector**, and the one that opens follows the active layer (Vector layer → Vector).
-  The Pixel tab is sorted by what an effect does: Last Effect, then Shadow & Glow (the ten layer
-  effects + Blending Options; Layer › Effects keeps them too), Blur (Blur Gallery folded in),
+  The Pixel tab is sorted by what an effect does: Last Effect, then Layer Effects (the ten layer
+  effects + Blending Options, first called Shadow & Glow; Layer › Effects keeps them too), Blur (Blur Gallery folded in),
   Sharpen (+ High Pass), Light (Lens Flare, Rim/Volumetric Light, Lighting Effects, Relight, Smart
   Glow), Distort (+ Liquify, Offset), Stylize, Retro, Pixelate, Noise, Generate (Clouds, Fibers,
   Flame, Tree, Picture Frame), Correct (RAW Develop, Lens Correction, Adaptive Wide Angle,

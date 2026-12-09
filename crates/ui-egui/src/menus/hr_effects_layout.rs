@@ -4,7 +4,7 @@
 //! the menu items are built, so the menu bar, the Layers panel's Add Effect menu, Help search and
 //! Search (Ctrl+Space) all show the same places.
 //!
-//! The layer effects (Drop Shadow … Pattern Overlay) join as the first group, Shadow & Glow, by
+//! The layer effects (Drop Shadow … Pattern Overlay) join as the first group, Layer Effects, by
 //! their `layer.layerStyle.*` command ids (Layer › Effects keeps them too).
 
 use super::items::MenuItem;
@@ -12,10 +12,10 @@ use crate::PhotocraftApp;
 
 /// The Pixel tab's groups, in menu order. A Filter submenu not placed here (a plug-in's own, or
 /// one upstream adds later) keeps its name and goes before Classic.
-const GROUPS: &[&str] = &[SHADOW_GLOW, "Blur", "Sharpen", "Light", "Distort", "Stylize", "Retro", "Pixelate", "Noise", "Generate", "Correct", CLASSIC, "Plug-ins"];
+const GROUPS: &[&str] = &[LAYER_EFFECTS, "Blur", "Sharpen", "Light", "Distort", "Stylize", "Retro", "Pixelate", "Noise", "Generate", "Correct", CLASSIC, "Plug-ins"];
 
 /// The group of the layer effects.
-pub(super) const SHADOW_GLOW: &str = "Shadow & Glow";
+pub(super) const LAYER_EFFECTS: &str = "Layer Effects";
 /// The group of the old effects Magnus rarely uses; Search still finds them.
 const CLASSIC: &str = "Classic";
 
@@ -92,7 +92,7 @@ fn row(id: &str, label: &str, path: Vec<String>, enabled: bool) -> MenuItem {
 }
 
 /// Re-sorts the Filter rows of `items` into Magnus's groups, in place of upstream's submenus, and
-/// adds Shadow & Glow first. Rows keep their order inside a group; a separator goes between rows
+/// adds Layer Effects first. Rows keep their order inside a group; a separator goes between rows
 /// that came from different upstream submenus (Blur, then the Blur Gallery ones).
 pub(crate) fn arrange(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
     let Some(start) = items.iter().position(|i| i.path.first().is_some_and(|p| p == "Filter")) else { return };
@@ -117,10 +117,10 @@ pub(crate) fn arrange(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
     for &(kind, label) in crate::layer_style::ADD_ORDER {
         let id = format!("layer.layerStyle.{kind}");
         let enabled = super::state::is_enabled(app, &id);
-        placed.push((rank(SHADOW_GLOW), String::new(), row(&id, label, top(SHADOW_GLOW), enabled)));
+        placed.push((rank(LAYER_EFFECTS), String::new(), row(&id, label, top(LAYER_EFFECTS), enabled)));
     }
     const BLENDING: &str = "layer.layerStyle.blendingOptions";
-    placed.push((rank(SHADOW_GLOW), "blend".into(), row(BLENDING, "Blending Options…", top(SHADOW_GLOW), super::state::is_enabled(app, BLENDING))));
+    placed.push((rank(LAYER_EFFECTS), "blend".into(), row(BLENDING, "Blending Options…", top(LAYER_EFFECTS), super::state::is_enabled(app, BLENDING))));
     placed.sort_by_key(|(r, _, _)| *r);
     let mut out: Vec<MenuItem> = Vec::with_capacity(placed.len() + 16);
     let mut last: Option<(usize, String)> = None;
