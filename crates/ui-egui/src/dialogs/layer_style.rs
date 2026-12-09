@@ -734,8 +734,9 @@ pub fn open_single(app: &mut PhotocraftApp, layer: Option<photocraft_doc::LayerI
 /// `None`) (UPSTREAM.md › Effects menu layout). It closes on a click outside or a chosen row, so
 /// the tabs and the search field keep it open.
 pub fn show_add_effect_menu(button: &egui::Response, app: &mut PhotocraftApp, layer: Option<photocraft_doc::LayerId>) {
+    let popup = egui::Popup::default_response_id(button);
     crate::press_menu::show_with_close_behavior(button, egui::PopupCloseBehavior::CloseOnClickOutside, |ui, _| {
-        crate::menus::hr_effects_tabs::add_effect_menu(app, ui, layer);
+        crate::menus::hr_effects_tabs::add_effect_menu(app, ui, popup, layer);
     });
 }
 

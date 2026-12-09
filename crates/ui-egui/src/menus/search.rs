@@ -59,6 +59,16 @@ pub(super) fn shown(ctx: &egui::Context) -> bool {
     })
 }
 
+/// fork: a menu search field (Help, Effects) is showing and empty: ← / → then open and close
+/// submenus instead of moving its cursor (UPSTREAM.md › Effects menu layout).
+pub(super) fn empty_field_shown(ctx: &egui::Context) -> bool {
+    [HELP_SEARCH, super::hr_effects_tabs::SEARCH].iter().any(|key| {
+        let id = egui::Id::unique(*key);
+        let recent = ctx.data(|d| d.get_temp::<u64>(id.with("pass"))).is_some_and(|p| p + 1 >= ctx.cumulative_pass_nr());
+        recent && ctx.data(|d| d.get_temp::<String>(id)).is_none_or(|q| q.is_empty())
+    })
+}
+
 /// The Help menu's search field (its egui id).
 const HELP_SEARCH: &str = "help-menu-search";
 
@@ -92,14 +102,16 @@ pub(super) fn menu_search(ui: &mut egui::Ui, field: SearchField, items: &[MenuIt
     let reopened = ctx.data(|d| d.get_temp::<u64>(pass_id)).is_none_or(|p| p + 1 < pass);
     ctx.data_mut(|d| d.insert_temp(pass_id, pass));
     let mut query: String = if reopened { String::new() } else { ctx.data(|d| d.get_temp(text_id)).unwrap_or_default() };
-    let field = ui.add(egui::TextEdit::singleline(&mut query).id(text_id.with("field")).hint_text(crate::i18n::tr(lang, hint)).desired_width(220.0).vertical_align(egui::Align::Center)); // fork: the text sits mid-box in the menu's taller rows (UPSTREAM.md › Effects menu layout)
+    let field = ui.add(egui::TextEdit::singleline(&mut query).id(text_id.with("field")).hint_text(crate::i18n::tr(lang, hint)).desired_width(220.0).align(egui::Align2::LEFT_CENTER)); // fork: the text sits mid-box in the menu's taller rows (UPSTREAM.md › Effects menu layout)
     // The menu opens on the press; the release a frame later completes a click on the title,
     // outside the field, and egui takes the focus away from it again (#1447, #1438).
     if (reopened || opening) && !crate::zoom_field::editing(&ctx) {
         field.request_focus();
     }
     let results = search_items(items, &query, lang);
+    // fork: a row picked with ↑ / ↓ is run by the menu's keys instead (UPSTREAM.md › Effects menu layout).
     if field.lost_focus()
+        && nav.highlighted(0).is_none()
         && ui.input(|i| i.key_pressed(egui::Key::Enter))
         && let Some(it) = results.iter().find(|it| it.enabled)
     {

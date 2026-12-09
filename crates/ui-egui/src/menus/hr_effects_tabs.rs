@@ -6,7 +6,7 @@
 //! The same menu is the Layers panel's Add Effect menu ([`add_effect_menu`]): one list, one look.
 
 use super::items::MenuItem;
-use super::render::render_level;
+use super::render::render_level_rows;
 use super::search::{SearchField, menu_search};
 use crate::PhotocraftApp;
 use crate::theme::Tokens;
@@ -104,16 +104,19 @@ pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem
         }))
         .collect();
     let field = SearchField { key: SEARCH, hint: "Search effects", skip_top: true };
-    if menu_search(ui, field, &found, opening, clicked, nav) {
-        return;
-    }
-    if tabs(app, ui) == 1 {
-        let rows: Vec<&MenuItem> = vector.iter().collect();
-        render_level(ui, &rows, 1, clicked, nav);
-        vector_hint(app, ui);
-    } else {
-        render_level(ui, items, 1, clicked, nav);
-    }
+    // One level for the keys (↑ ↓ → ← ↩): the results while searching, else the tab's rows.
+    crate::menu_nav::level(ui, 1, nav, |ui, nav| {
+        if menu_search(ui, field, &found, opening, clicked, nav) {
+            return;
+        }
+        if tabs(app, ui) == 1 {
+            let rows: Vec<&MenuItem> = vector.iter().collect();
+            render_level_rows(ui, &rows, 1, clicked, nav);
+            vector_hint(app, ui);
+        } else {
+            render_level_rows(ui, items, 1, clicked, nav);
+        }
+    });
 }
 
 /// Runs an id picked in the Effects menu: a vector effect is added to the active Vector layer
@@ -138,7 +141,7 @@ struct Kept {
 /// Effects menu as the menu bar's, for `layer` (selected when the menu opens; the active layer
 /// when `None`). Its press menu must close on a click outside only, so the tabs and the search
 /// field keep it open; a chosen row closes it.
-pub(crate) fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: Option<photocraft_doc::LayerId>) {
+pub(crate) fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, popup: egui::Id, layer: Option<photocraft_doc::LayerId>) {
     let ctx = ui.ctx().clone();
     if let Some(layer) = layer
         && app.session.active().is_some_and(|s| s.active_layer != Some(layer))
@@ -155,12 +158,18 @@ pub(crate) fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer:
     );
     ctx.data_mut(|d| d.insert_temp(kept_id, Kept { state, items: items.clone() }));
     let nav_id = egui::Id::unique("hr-add-effect-nav");
-    let mut nav: crate::menu_nav::Nav = ctx.data(|d| d.get_temp(nav_id)).unwrap_or_default();
+    // The keyboard state of this menu, fresh on each opening.
+    let pass = ctx.cumulative_pass_nr();
+    let mut nav: crate::menu_nav::Nav = ctx.data(|d| d.get_temp::<(u64, crate::menu_nav::Nav)>(nav_id)).filter(|(p, _)| p + 1 >= pass).map(|(_, n)| n).unwrap_or_default();
     let mut clicked = None;
     ui.set_min_width(220.0);
     let rows: Vec<&MenuItem> = items.iter().collect();
+    // The menu bar's keys (↑ ↓ → ← ↩, Esc) work here too: this popup is the one "top" menu.
+    nav.top = Some(0);
     content(app, ui, &rows, false, &mut clicked, &mut nav);
-    ctx.data_mut(|d| d.insert_temp(nav_id, nav));
+    nav.keys(&ctx, &[popup], &mut clicked);
+    crate::menu_nav::Nav::mark_open(&ctx);
+    ctx.data_mut(|d| d.insert_temp(nav_id, (pass, nav)));
     let Some(id) = clicked else { return };
     if run_vector(app, &ctx, &id) {
         return;

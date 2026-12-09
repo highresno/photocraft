@@ -522,6 +522,10 @@ the same commit. Format:
   in its own submenu's group (or keeps an unknown submenu, shown before Classic). Add it to `MOVES`
   if it belongs elsewhere. If upstream changes `help_search`, keep `menu_search` shared (its field
   is vertically centred, fork line).
+- Keys (same day): in the Effects menu and the Layers fx menu, ↑ / ↓ move, → opens a group, ← closes
+  it, ↩ picks (also a search result picked with ↑ / ↓); with the search field empty ← / → go to
+  the menu (`menu_nav.rs` fork lines: `empty_field_shown`, `mark_open`; the fx menu calls
+  `Nav::keys` with its own popup as the one top menu).
 
 ### Effects menu tabs (since 2026-12-08)
 - What: the Effects (Filter) menu opens with two tabs at the top, **Pixel Effects** (the whole
