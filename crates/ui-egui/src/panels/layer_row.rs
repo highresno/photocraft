@@ -322,6 +322,7 @@ pub(super) fn layer_row(
         super::hr_layers_finder::kind_label(&painter, &t, (doc, l), slot);
     }
     let name_rect = paint_row_name(&painter, &t, &rc, x, name_right);
+    super::hr_linked_ui::row_badge(ui, &painter, doc, l, (name_rect, name_right, rect)); // fork: UPSTREAM.md › Linked Duplicate
     crate::layer_row_ui::record(
         ctx,
         crate::layer_row_ui::RowRects { layer: l.id.0, row: rect, thumbnail: (ts > 0.0).then_some(thumb), name: name_rect, indicators },
@@ -719,6 +720,10 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
             // fork: a Smart Object whose contents other layers share (UPSTREAM.md › Artboards panel).
             LayerContent::Smart(sm) if super::hr_artboards::linked_count(rc.doc, sm) > 1 => {
                 format!("{} · {} ×{}", tl!("Smart Object"), tl!("linked"), super::hr_artboards::linked_count(rc.doc, sm))
+            }
+            // fork: a linked shape (UPSTREAM.md › Linked Duplicate).
+            LayerContent::Shape(_) if super::hr_linked_ui::count(rc.doc, l) > 1 => {
+                format!("{} · {} ×{}", tl!(l.content.kind_name()), tl!("linked"), super::hr_linked_ui::count(rc.doc, l))
             }
             LayerContent::Group(_) if l.frame.is_some() => tl!("Frame").to_string(),
             // fork: a layer drawn per frame (UPSTREAM.md › Animation mode).

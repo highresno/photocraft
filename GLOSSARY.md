@@ -36,6 +36,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | UI name | Code name | Where | Old UI names / notes |
 |---|---|---|---|
 | Vector layer | `LayerContent::Shape`, `hr_vector_layer` (group form) | `crates/engine/src/hr_vector_layer.rs` | Shape layer (Photoshop/upstream) |
+| Linked Duplicate, linked shape, Follow Position, Reset Position, Unlink | `hr_linked` (XMP `hrphoto:linkedShape` / `linkedFree`); commands `layer.hrLinkedDuplicate`, `layer.hrUnlinkShape`, `layer.hrLinkFollow` | `crates/engine/src/cmd/hr_linked.rs`, `panels/hr_linked_ui.rs` | Blender: linked data / Alt+D; Illustrator: symbol instance; Figma: component instance. Not a Smart Object (those share whole contents) |
 | Pixel layer | `LayerContent::Raster` | `crates/doc` | |
 | Type layer | `LayerContent::Text` | `crates/doc` | Text layer |
 | Adjustment Layer (After Effects style) | effect layer, `fx_layer_cmds::is_effect`, `layer.new.effectLayer` | `crates/engine/src/fx_layer_cmds.rs` | |

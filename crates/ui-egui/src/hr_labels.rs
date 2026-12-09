@@ -79,6 +79,10 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("view.hrPixelMode", &["Pixel Tools", "Raster Mode"]),
     aka("view.hrVectorMode", &["Vector Tools", "Illustrator Mode"]),
     aka("view.hrAnimationMode", &["Timeline", "Animate", "Motion"]),
+    // Linked Duplicate (UPSTREAM.md › Linked Duplicate)
+    aka("layer.hrLinkedDuplicate", &["Instance", "Create Instance", "Symbol", "Linked Copy", "Linked Data", "Clone", "Component"]),
+    aka("layer.hrUnlinkShape", &["Make Single User", "Detach Instance", "Break Link to Symbol", "Detach"]),
+    named("layer.hrLinkFollow", "Reset Position", &["Follow Position", "Reset Instance"]),
     // Reset Transform (UPSTREAM.md › Reset Transform and turned box)
     aka("layer.smartObjects.resetTransform", &["Reset Image", "Reset Rotation", "Reset Scale", "Original Size", "Restore Original"]),
 ];

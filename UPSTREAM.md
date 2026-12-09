@@ -66,6 +66,40 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Linked Duplicate (since 2026-12-09)
+- What: Linked Duplicate (layer right-click, Search) copies the selected vector shapes, or the
+  shapes of a selected Vector layer, into a new Vector layer just above. The copies share ONE
+  geometry (points and live shape settings, like Blender's linked data): edit the points of any
+  copy and every copy changes, in one History step. Fill, stroke, effects, opacity and blending
+  stay each copy's own. Copies share their position too (move/scale/turn one, all follow), unless
+  Properties › Transform › Follow Position is off for a copy: then it moves alone and still gets
+  point edits; Reset Position puts it back. Rows show a link icon and "×N" (sub-label "linked
+  ×N"); the other copies of a selected one get a faint outline on the canvas. Unlink (right-click)
+  makes a copy ordinary. Only Linked Duplicate links: Duplicate, Copy/Paste and Duplicate to
+  Artboard make plain shapes. Pathfinder, Shape Builder, Apply (Vector) Effects, Scissors and a
+  Knife/Eraser cut unlink the copy they change (status bar says so); the others keep their shape.
+  Deleting a copy leaves the others; the last one becomes an ordinary shape.
+- Why: Magnus (2026-12-09, grill in thread "Plan linked vector shape instances"): one shape used
+  behind an image and again above it with other fill/stroke/effects, edited in one place. He
+  chose: edit anywhere (Blender), geometry only shared, per shape (not whole Vector layer), name
+  "Linked Duplicate", shared position with a per-copy Follow Position switch, own Vector layer
+  above, live settings shared, combine/bake unlinks that copy, plain Duplicate unlinked, icon +
+  ×N + outline, delete leaves the others.
+- Files: engine `crates/engine/src/cmd/hr_linked.rs` (marks in the shape's XMP:
+  `hrphoto:linkedShape`, `hrphoto:linkedFree` = the free copy's map; the ONE rule `sync`, run from
+  `session/execute.rs` `edit_with` (`// fork:` line); commands `layer.hrLinkedDuplicate`,
+  `layer.hrUnlinkShape`, `layer.hrLinkFollow`; tests `hr_linked_tests.rs`), registered in
+  `cmd/hr_registry.rs`; `// fork:` Detach scope lines in `hr_pathfinder_cmds.rs`,
+  `hr_shape_builder_cmds.rs`, `hr_apply_effects.rs`, `path_edit_cmds/hr_cut.rs`,
+  `hr_vector_tools_cmds.rs`; `hr_vector_fx.rs` `attr`/`with_attr` made `pub(crate)`. UI
+  `crates/ui-egui/src/panels/hr_linked_ui.rs` (row badge, canvas outline, Properties rows) with
+  `// fork:` lines in `layer_row.rs`, `layer_props_ui.rs`, `canvas.rs`, `layer_menu_ui.rs`,
+  `app/commands.rs` (status), `hr_search.rs` (PLACES), `hr_labels.rs` (aliases);
+  `layer_row_ui.rs` `ICON_W` made `pub(crate)`.
+- On sync: upstream has no linked shapes. Keep the `sync` call after the edit closure in
+  `edit_with`. PSD keeps the marks in the layer XMP (Photoshop sees plain shapes). Saved in
+  `.pcraft` through the XMP too (no format change).
+
 ### Effects work the same everywhere (since 2026-12-09)
 - What: every effect works on a pixel layer, a Vector layer and one shape inside it, unless it
   can't (vector effects change outlines, so they don't go on pixel layers). (1) A pixel effect on

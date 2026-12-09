@@ -124,6 +124,7 @@ fn region_at(regions: &[(po::Region, Rect)], q: Point) -> Option<usize> {
 }
 
 fn shape_builder(s: &mut Session, p: &Value) -> Result<Value> {
+    let _linked = super::hr_linked::scope(super::hr_linked::Mode::Detach); // fork: UPSTREAM.md › Linked Duplicate
     let pts = points(p)?;
     let erase = p.get("erase").and_then(Value::as_bool).unwrap_or(false);
     let b = build(s, CMD)?;

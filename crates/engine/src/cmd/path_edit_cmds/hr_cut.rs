@@ -55,6 +55,7 @@ pub(super) fn cut(path: &mut Path, [s, k]: [usize; 2]) -> std::result::Result<()
 }
 
 fn path_cut(s: &mut Session, p: &Value) -> Result<Value> {
+    let _linked = crate::cmd::hr_linked::scope(crate::cmd::hr_linked::Mode::Detach); // fork: UPSTREAM.md › Linked Duplicate
     let k = knot(CMD, p)?;
     let t = match p.get("t") {
         None | Some(Value::Null) => None,

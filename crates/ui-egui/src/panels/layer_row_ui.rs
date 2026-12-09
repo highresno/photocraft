@@ -21,7 +21,7 @@ pub const RIGHT_PAD: f32 = 10.0;
 /// Gap between indicators, and between the name and the first indicator.
 const GAP: f32 = 4.0;
 /// Width of an icon indicator (lock, link).
-const ICON_W: f32 = 14.0;
+pub(crate) const ICON_W: f32 = 14.0;
 /// fork: the lock's slot, sized like the eye (15 pt icon) rather than the 12 pt indicators.
 const LOCK_W: f32 = 18.0;
 

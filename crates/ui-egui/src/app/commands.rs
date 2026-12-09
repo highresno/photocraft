@@ -222,6 +222,11 @@ impl PhotocraftApp {
                     self.ui.status_error = false;
                 }
                 self.sync_views();
+                // fork: copies a command combined or baked left their link (UPSTREAM.md › Linked Duplicate).
+                let unlinked = photocraft_engine::cmd::hr_linked::take_unlinked();
+                if unlinked > 0 {
+                    self.ui.status = crate::i18n::trn(crate::i18n::current(), unlinked as u64, "{n} linked copy unlinked", "{n} linked copies unlinked");
+                }
                 let removed = self.session.take_samplers_removed();
                 if removed > 0 && !self.ui.status_error {
                     // A canvas-size change (crop, Canvas Size, Image Size, rotation) dropped Color

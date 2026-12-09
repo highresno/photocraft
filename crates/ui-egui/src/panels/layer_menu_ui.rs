@@ -59,6 +59,13 @@ pub fn entries(l: &Layer, multi: bool, has_selection: bool) -> Vec<Entry> {
     v.push(Some((tl!("Copy Full Layers"), "edit.copyFullLayers")));
     v.push(Some((if multi { tl!("Duplicate Layers…") } else { tl!("Duplicate Layer…") }, "layer.duplicate")));
     v.push(Some((if multi { tl!("Delete Layers") } else { tl!("Delete Layer") }, "layer.delete")));
+    // fork: shared-geometry copies of vector shapes (UPSTREAM.md › Linked Duplicate).
+    if multi || photocraft_engine::hr_vector_layer::is_vector_kind(l) {
+        v.push(Some((tl!("Linked Duplicate"), photocraft_engine::cmd::hr_linked::DUPLICATE_ID)));
+    }
+    if photocraft_engine::cmd::hr_linked::holds_link(l) {
+        v.push(Some((tl!("Unlink"), photocraft_engine::cmd::hr_linked::UNLINK_ID)));
+    }
     // Groups the clicked layer, or the whole selection when several layers are selected, after
     // Photoshop's New Group dialog.
     v.push(Some((tl!("Group from Layers…"), "layer.new.groupFromLayers")));

@@ -128,6 +128,7 @@ pub mod hr_mask_transfer; // fork: one mask behaviour everywhere
 pub mod hr_mask_options; // fork: one mask system
 pub mod hr_pathfinder_cmds;
 pub mod hr_shape_builder_cmds; // fork: Shape Builder
+pub mod hr_linked; // fork: Linked Duplicate (UPSTREAM.md › Linked Duplicate)
 pub mod hr_style_picker_cmds; // fork: Style Picker tool
 pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
 pub mod hr_vector_fx; // fork: live Symmetry and Offset Path

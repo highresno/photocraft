@@ -42,6 +42,7 @@ fn target(s: &Session, p: &Value) -> Result<LayerId> {
 }
 
 fn run(s: &mut Session, p: &Value) -> Result<Value> {
+    let _linked = super::hr_linked::scope(super::hr_linked::Mode::Detach); // fork: UPSTREAM.md › Linked Duplicate
     let id = target(s, p)?;
     let vector_only = p.get("vectorOnly").and_then(Value::as_bool).unwrap_or(false);
     let d = s.active().ok_or(EngineError::NoDocument)?;

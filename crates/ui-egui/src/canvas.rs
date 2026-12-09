@@ -1779,6 +1779,7 @@ fn paint_primary_overlays(app: &mut PhotocraftApp, ui: &mut egui::Ui, view: &mut
     let resizing = crate::brush_resize::draw(app, painter, xf);
     draw_transform_controls(app, painter, xf);
     crate::move_hover::draw(app, painter, xf, idx, response.hover_pos());
+    crate::panels::hr_linked_ui::draw_siblings(app, painter, xf, idx); // fork: UPSTREAM.md › Linked Duplicate
     crate::object_finder::draw(app, painter, xf, idx, response.hover_pos());
     crate::layer_pick_ui::show(app, ctx);
     let shown = app.ui.views.get(idx).cloned();

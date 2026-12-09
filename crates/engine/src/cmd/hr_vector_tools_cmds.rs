@@ -259,6 +259,9 @@ struct Plan {
 /// Replaces each planned shape with its pieces (the first keeps the layer, the rest are copies of
 /// it just above), in one History step. The pieces end up selected.
 fn apply(s: &mut Session, label: &str, plans: Vec<Plan>) -> Result<Vec<LayerId>> {
+    // fork: a shape cut in pieces leaves its link (UPSTREAM.md › Linked Duplicate).
+    let mode = if plans.iter().any(|p| p.pieces.len() != 1) { super::hr_linked::Mode::Detach } else { super::hr_linked::Mode::Normal };
+    let _linked = super::hr_linked::scope(mode);
     let made = s.edit(label, |doc, active| {
         let snapshot = doc.clone();
         let mut made = Vec::new();

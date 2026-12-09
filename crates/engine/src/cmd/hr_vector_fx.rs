@@ -196,7 +196,7 @@ fn unescape(s: &str) -> String {
     s.replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 }
 
-fn attr(xmp: &str, name: &str) -> Option<String> {
+pub(crate) fn attr(xmp: &str, name: &str) -> Option<String> {
     let pat = format!(" {name}=\"");
     let start = xmp.find(&pat)? + pat.len();
     let rest = xmp.get(start..)?;
@@ -205,7 +205,7 @@ fn attr(xmp: &str, name: &str) -> Option<String> {
 }
 
 /// `xmp` with attribute `name` set to `value` (removed with `None`) on its description.
-fn with_attr(xmp: &str, name: &str, value: Option<&str>) -> String {
+pub(crate) fn with_attr(xmp: &str, name: &str, value: Option<&str>) -> String {
     let pat = format!(" {name}=\"");
     let mut s = xmp.to_string();
     if let Some(start) = s.find(&pat)
