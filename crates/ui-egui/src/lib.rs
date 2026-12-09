@@ -329,6 +329,7 @@ mod hr_genfill_ui; // fork: UPSTREAM.md › Generative Fill
 mod hr_selection_options; // fork: UPSTREAM.md › Slim selection bar
 mod hr_trace_ui; // fork: UPSTREAM.md › Image Trace, Simplify and Smooth
 mod hr_vector_copy;
+mod hr_path_clipboard; // fork: UPSTREAM.md › Copy and paste paths as vector shapes
 mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export // fork: UPSTREAM.md › Copy vector art
 pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors

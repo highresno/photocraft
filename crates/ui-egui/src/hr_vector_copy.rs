@@ -65,8 +65,17 @@ pub(crate) fn after_copy(app: &mut PhotocraftApp) {
         return;
     }
     let Some(doc) = vector_document(app) else { return };
-    let Ok(svg) = photocraft_io::hr_vector_export::export_svg(&doc) else { return };
-    let Ok(pdf) = photocraft_io::hr_vector_export::export_ai(&doc, &photocraft_raster::Interrupt::NONE) else { return };
+    add_document(app, &doc);
+}
+
+/// Put `doc`'s vectors on the OS clipboard as SVG and PDF, next to the image Copy put there
+/// (a copied path uses this too: `hr_path_clipboard`).
+pub(crate) fn add_document(app: &mut PhotocraftApp, doc: &Document) {
+    if app.clip_unmirrored {
+        return;
+    }
+    let Ok(svg) = photocraft_io::hr_vector_export::export_svg(doc) else { return };
+    let Ok(pdf) = photocraft_io::hr_vector_export::export_ai(doc, &photocraft_raster::Interrupt::NONE) else { return };
     let Some(add) = app.services.clipboard_add_vector.as_mut() else { return };
     if add(&svg.bytes, &pdf.bytes).is_ok() {
         // Ours: Photo's next Paste keeps its internal copy instead of offering this SVG back.

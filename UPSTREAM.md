@@ -66,6 +66,23 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Copy and paste paths as vector shapes (since 2026-12-09)
+- What: with a path tool (Pen, Path Selection, Direct Selection) and a path selected (anchors or
+  components on the Work Path, a saved path or a vector mask, or a Work/saved path selected in the
+  Paths panel), Edit › Copy copies the selected components (whole path when no anchors are
+  picked) as one vector shape with the Pen's Fill and Stroke (foreground fill when both are off).
+  Paste puts it in place, inside the active Vector layer (else a new Vector layer). Any shape
+  pasted while a Vector layer (or a shape in one) is active now goes inside that Vector layer, on
+  top, as in Illustrator. The copy also goes to the OS clipboard as SVG and PDF.
+- Why: Magnus 2026-12-09: "Paths må kunne kopieres og limes inn på et vector layer".
+- Files: `crates/engine/src/cmd/edit_cmds/hr_path_copy.rs` (new, command `path.hrCopy`,
+  registered in `hr_registry.rs`, internal in `ui-egui/src/hr_search.rs`), `// fork:` lines in
+  `edit_cmds.rs` (`paste_layers` Vector-layer insert, module), `vector_cmds.rs` and
+  `vector_cmds/shape.rs` (`new_fill_stroke` pub(crate)); `crates/ui-egui/src/hr_path_clipboard.rs`
+  (new), `// fork:` lines in `app/commands.rs`, `lib.rs`, `hr_vector_copy.rs` (`add_document`).
+- On sync: if upstream adds Photoshop-style path copy/paste (paste into the active path), keep ours
+  for Vector layers and route path-only pastes to theirs.
+
 ### Layer Stripes (since 2026-12-09)
 - What: every other top-level item in the Layers panel sits on a lighter or darker band. A layer
   with its Effects rows, a Vector layer with its shapes, a group with all it holds, share one

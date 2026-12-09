@@ -105,6 +105,10 @@ impl PhotocraftApp {
         if let Some(result) = smart_svg_ui::intercept(self, id, &params) {
             return result;
         }
+        // fork: ⌘C with a path selected copies the path (UPSTREAM.md › Copy and paste paths as vector shapes).
+        if let Some(result) = crate::hr_path_clipboard::intercept(self, id, &params) {
+            return result;
+        }
         // Document exports read committed pixels, not the pending Free Transform preview.
         // Check on execution (also dialog OK and automation), leaving Folder processing usable.
         if id == "file.scripts.imageProcessor"
@@ -357,12 +361,14 @@ impl PhotocraftApp {
                 self.ui.selected_path = Some("layer".into());
             }
         }
-        if result.is_ok() && matches!(id, "edit.copy" | "edit.cut" | "edit.copyMerged" | "edit.copyFullLayers") {
+        if result.is_ok() && matches!(id, "edit.copy" | "edit.cut" | "edit.copyMerged" | "edit.copyFullLayers" | crate::hr_path_clipboard::COMMAND) {
             self.clip_external = false;
             self.export_os_clipboard();
             // fork: copied vector shapes go out as SVG and PDF too (UPSTREAM.md › Copy vector art).
             if id == "edit.copy" {
                 crate::hr_vector_copy::after_copy(self);
+            } else if id == crate::hr_path_clipboard::COMMAND {
+                crate::hr_path_clipboard::after_copy(self); // fork: the copied path as SVG and PDF
             }
         }
     }

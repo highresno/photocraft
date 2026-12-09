@@ -26,6 +26,7 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("layer.mask.transfer", "dragging a mask between layers"),
     ("layer.mask.selection", "the mask menus (Load Selection, Add Mask)"),
     ("vector.copyStyle", "the Style Picker tool"),
+    ("path.hrCopy", "Edit › Copy with a path selected"),
     ("vector.fillAt", "the Paint Bucket on vector shapes"),
     ("vector.gradientFill", "the Gradient tool on vector shapes"),
     ("vector.pathfinder", "the Pathfinder panel's buttons"),
