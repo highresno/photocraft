@@ -72,6 +72,8 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Effect mask | `Effects::stage_masks`, `MaskRef::Effect`, mask kind `"effect"` | `panels/hr_mask_kit.rs` | one effect's own mask, keyed by `"__hrId"` |
 | Effects mask | smart filter mask, `SmartObject::filter_mask`, `MaskRef::Effects`, mask kind `"effects"` | `panels/hr_mask_kit.rs`, `mask_props_ui.rs` | Filter mask, Shared Effects Mask |
 | Lens Flare | `hr_flare*` | `dialogs/hr_flare_pins.rs` | |
+| (Effects group of a shape's copies) | generated group, `hr_vector_fx::finish_held`, named "<shape> (Effects)" | `cmd/hr_vector_fx.rs` | hidden in Layers; runs a shape's pixel effects once on all its Repeat/Symmetry results; new 2026-12-09 |
+| Rough preview while dragging | `cmd::hr_live_draft` | engine, `jobs_ui::tick` | slow Effects render reduced while the pointer is down; new 2026-12-09 |
 
 ## Tools and panels
 

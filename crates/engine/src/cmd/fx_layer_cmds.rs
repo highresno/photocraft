@@ -704,6 +704,14 @@ pub(crate) fn refresh_live(doc: &mut Document) {
             // fork: a slow stack keeps its last render while a worker makes the new one; a stack
             // that can't render says so in the status bar (UPSTREAM.md › Live Effects).
             if !missing && crate::cmd::hr_live_async::defer(contents) {
+                // fork: while dragging, a rough render shows at once; the full one follows on
+                // release (hr_live_draft).
+                if let Some(px) = crate::cmd::hr_live_draft::render(doc, id) {
+                    if let Some(live) = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()) {
+                        live.cache = Some(px);
+                    }
+                    continue;
+                }
                 deferred.push(id);
                 continue;
             }
@@ -1471,3 +1479,5 @@ mod hr_group_fx_tests;
 mod hr_stage_mask_tests;
 #[cfg(test)]
 mod hr_canvas_edges_tests;
+#[cfg(test)]
+mod hr_everywhere_tests; // fork: every effect on every kind of layer

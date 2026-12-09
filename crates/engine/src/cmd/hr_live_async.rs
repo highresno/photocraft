@@ -201,6 +201,11 @@ pub(crate) fn install(s: &mut Session) {
     if s.job_on(state.doc.id).is_some() {
         return;
     }
+    // fork: rough renders while dragging stay until the pointer is let go (hr_live_draft); the
+    // scan after that brings the full ones.
+    if super::hr_live_draft::dragging() {
+        return;
+    }
     {
         let mut last = lock(&LAST_SCAN);
         let now = (state.doc.id, state.revision, std::sync::Arc::as_ptr(&state.doc) as usize);

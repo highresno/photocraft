@@ -66,6 +66,36 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Effects work the same everywhere (since 2026-12-09)
+- What: every effect works on a pixel layer, a Vector layer and one shape inside it, unless it
+  can't (vector effects change outlines, so they don't go on pixel layers). (1) A pixel effect on
+  a shape (Gaussian Blur…) shows at once, also when the Vector layer has vector effects (before,
+  it showed only after Roughen was edited: the layer's regeneration key ignored the shapes' pixel
+  effects). (2) Vector effects (Roughen, Repeat…) can be dragged between Vector layers and the
+  shapes in them, like pixel effects; a drop on a pixel layer is refused with the reason in the
+  status bar, and no drop line shows there. (3) When a shape with pixel effects makes several
+  results (Repeat, Symmetry, a split by an effect mask), they go in one generated group that runs
+  the shape's pixel effects once on all of them together, as in Vector (one shadow behind the
+  whole row, and much faster with many copies). (4) While the pointer is held down, a slow
+  Effects stack shows a rough render (made on a copy of the document reduced by 2–8, its pixel
+  sizes scaled the way filter dialog previews scale them) at once; the full one follows on
+  release. Follows Preferences › Performance › Low Resolution Previews. (5) Standing rule in
+  `FORK.md`, and a test that runs every layer effect, a set of pixel effects and the vector
+  effects on all three kinds of layer.
+- Why: Magnus (2026-12-08): effects must behave alike; what works for pixel effects should work
+  for vector effects and on single shapes, unless impossible, now and for future effects.
+- Files: engine `cmd/hr_vector_fx.rs` (`pixel_effects_print` in `key_of`, `has_pixel_effects`,
+  `place`, `finish_held`, `gen_ids` keeps generated groups), `cmd/hr_vector_fx_shape.rs`
+  (Apply on a shape: a generated group gets no vector stages), `cmd/fx_layer_cmds/hr_transfer.rs`
+  (`takes_vector_effects`), `cmd/hr_live_draft.rs` (new), `cmd/fx_layer_cmds.rs` (`refresh_live`
+  draft branch, test module), `cmd/hr_live_async.rs` (no stale scan while dragging), `cmd.rs`
+  (module line), `cmd/fx_layer_cmds/hr_everywhere_tests.rs` (new). `ui-egui`:
+  `panels/smart_ui.rs` (`lands_on`), `jobs_ui.rs` (`tick` registers the scaler and the pointer
+  state), `dialogs/filter_dialog.rs` (`scale_preview_params` made `pub(crate)`).
+- On sync: if upstream changes filter preview scaling (`preview_factor`,
+  `scale_preview_params`), the rough render follows it by itself. If upstream changes
+  `proxy_document` (what it shrinks), check that live stacks still render on it.
+
 ### Every feature in Search (since 2026-12-09)
 - What: Search (Ctrl+Space) lists every command the fork adds, not only menu items: the 15
   vector effects (Roughen, Symmetry, Offset Path…, under "Effects › Vector Effects"), Generative

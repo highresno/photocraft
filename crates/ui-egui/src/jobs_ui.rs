@@ -486,6 +486,14 @@ fn close_after_saves(app: &mut PhotocraftApp, ctx: &egui::Context) {
 /// Per frame: apply finished jobs and react to them; keep frames coming while jobs run; Esc
 /// cancels the job in view.
 pub fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    // fork: rough Effects while the pointer is held down, full ones on release (UPSTREAM.md ›
+    // Effects work the same everywhere › Rough preview while dragging). Follows Preferences ›
+    // Performance › Low Resolution Previews.
+    photocraft_engine::cmd::hr_live_draft::register(photocraft_engine::cmd::hr_live_draft::Scaler {
+        factor: crate::filter_dialog::preview_factor,
+        scale: crate::filter_dialog::scale_preview_params,
+    });
+    photocraft_engine::cmd::hr_live_draft::set_dragging(crate::proxy::reduced_previews(app) && ctx.input(|i| i.pointer.any_down()));
     for e in app.session.poll_jobs() {
         on_event(app, ctx, e);
     }

@@ -121,6 +121,7 @@ pub(crate) mod hr_flare_follow; // fork: effect points follow their layer
 pub mod hr_frames_cmds; // fork: Animation mode › Frame layers
 pub mod hr_genfill_cmds; // fork: Generative Fill
 pub mod hr_live_async; // fork: slow live Effects render in the background
+pub mod hr_live_draft; // fork: rough Effects while dragging
 pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
 pub mod hr_mask_transfer; // fork: one mask behaviour everywhere
 pub mod hr_pathfinder_cmds;

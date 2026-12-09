@@ -52,6 +52,13 @@ these, whether or not it has the "magnus-app-principles" skill:
   feature that needs a panel's choices to run from Search gets an arm in `hr_search::invoke`
   (open its dialog or panel). A UI-only switch (a mode, a view) becomes a shell command
   (`SHELL_COMMANDS`, empty menu path when it has no menu place). Add other apps' names as aliases.
+- **Effects work the same everywhere (standing rule).** Every effect (pixel effect, layer effect,
+  vector effect) must work on a pixel layer, a Vector layer and one shape inside a Vector layer,
+  be draggable between them, and update at once, unless it truly can't (vector effects don't go
+  on pixel layers). What you build for one kind of effect, build for the others too. A new effect
+  joins the lists in `crates/engine/src/cmd/fx_layer_cmds/hr_everywhere_tests.rs`; one that can't
+  work somewhere is listed there with the reason. Use the native version per layer kind where it
+  exists (`hr_vector_native.rs`).
 - **Same concept, same code.** Before building a dialog, menu, row, picker, panel or mask
   behaviour, look in `COMPONENTS.md` and search the app for something similar. Reuse it and add a
   flag or parameter for what differs; never a parallel copy. If you find two implementations of
