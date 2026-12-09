@@ -28,6 +28,7 @@ mod cylinder;
 mod drag_modes;
 mod draw;
 pub(crate) mod hr_move_live; // fork: UPSTREAM.md › Move tool transform box
+mod hr_space; // fork: UPSTREAM.md › Reset Transform and turned box
 mod options_bar;
 mod pointer;
 mod preview;
@@ -214,6 +215,8 @@ pub struct TransformPreview {
     other_texels: Option<OtherTexels>,
     /// A box over several layers (#6501): their composite, which `texture` holds.
     several: Option<Several>,
+    /// fork: the box follows a turned layer's own edges (hr_space.rs).
+    hr_space: Option<hr_space::HrSpace>,
 }
 
 /// The moving pixels of a box over several layers ([`begin_several`]): the layers composited on

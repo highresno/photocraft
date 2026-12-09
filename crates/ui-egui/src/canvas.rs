@@ -138,9 +138,9 @@ pub use tool_input::{ToolEvent, selection_drag_kind, tool_event};
 pub(crate) use tool_input::{command_guide_at, command_moves_layer, event_tool};
 pub(crate) use transform_controls::ControlsPress;
 pub(crate) use transform_controls::{LAYER_EDGES, layer_edges_rect};
-use transform_controls::{begin_transform_controls_at, draw_transform_controls, transform_controls_cursor, transform_controls_rect, transform_controls_turn};
+use transform_controls::{begin_transform_controls_at, draw_transform_controls};
 #[cfg(test)]
-use transform_controls::{transform_controls_hit, transform_controls_layers};
+use transform_controls::{transform_controls_cursor, transform_controls_hit, transform_controls_layers, transform_controls_rect, transform_controls_turn};
 pub use view_xform::{ViewXform, doc_point_at, fill_view, fit_view};
 use view_xform::{animated_view, wheel_anchor, zoom_about};
 
@@ -1921,13 +1921,15 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
     } else if let Some(c) = response.hover_pos().and_then(|p| crate::shape_bounds_box::cursor(app, xf, xf.to_doc(p))) {
         // Over a handle of the box round several selected shapes: its scale cursor.
         ui.ctx().set_cursor_icon(c);
-    } else if let Some((r, p, c)) =
-        response.hover_pos().and_then(|p| transform_controls_rect(app, xf).and_then(|r| transform_controls_cursor(r, p).map(|c| (r, p, c))))
+    } else if let Some((q, p, c)) = response
+        .hover_pos()
+        .and_then(|p| transform_controls::transform_controls_quad(app, xf).and_then(|q| transform_controls::transform_controls_cursor_q(&q, p, xf).map(|c| (q, p, c))))
     {
         // The Move tool draws handles without opening a Free Transform session.
         // Give them their resize/rotate cursors before the first pointer press (#2871).
+        // fork: as a quad, for a turned layer's box (UPSTREAM.md › Reset Transform and turned box).
         ui.ctx().set_cursor_icon(c);
-        if let Some(toward) = transform_controls_turn(r, p) {
+        if let Some(toward) = transform_controls::transform_controls_turn_q(&q, p) {
             crate::crop_ui::draw_turn_cursor(ctx, p, toward);
         }
     } else if let Some(c) = response.hover_pos().filter(|_| tool.is_type()).and_then(|p| {

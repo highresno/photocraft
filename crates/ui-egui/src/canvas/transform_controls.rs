@@ -102,12 +102,9 @@ pub(super) fn transform_controls_cursor(r: Rect, p: Pos2) -> Option<egui::Cursor
 }
 
 /// At any distance outside the controls, the same edge/corner direction as Free Transform.
+#[cfg(test)]
 pub(super) fn transform_controls_turn(r: Rect, p: Pos2) -> Option<Vec2> {
-    if controls_zone(r, p) != crate::transform_tool::Hit::Outside {
-        return None;
-    }
-    let k = crate::state::TransformSession::box_turn_direction(&controls_quad(r), [f64::from(p.x), f64::from(p.y)])?;
-    Some(vec2(k[0] as f32, k[1] as f32) * 16.0)
+    transform_controls_turn_q(&controls_quad(r), p)
 }
 
 /// Resize from the shared handle zones and keep Move's existing rotation press band.
@@ -122,6 +119,90 @@ pub(super) fn transform_controls_hit(r: Rect, p: Pos2) -> bool {
         Hit::Outside => r.expand(18.0).contains(p) && !r.expand(5.0).contains(p),
         Hit::Inside | Hit::Pivot => false,
     }
+}
+
+// fork: the controls as a screen quad, so a turned layer's box follows its own edges (UPSTREAM.md ›
+// Reset Transform and turned box). An upright box is its rectangle's quad and behaves as above.
+
+/// The controls' corners on screen, clockwise from the top-left: a turned layer's own edges when
+/// it is the only one selected, else [`transform_controls_rect`].
+pub(super) fn transform_controls_quad(app: &PhotocraftApp, xf: &ViewXform) -> Option<[[f64; 2]; 4]> {
+    if let Some(q) = turned_quad(app) {
+        return Some(q.map(|[x, y]| {
+            let p = xf.to_screen(x as f32, y as f32);
+            [f64::from(p.x), f64::from(p.y)]
+        }));
+    }
+    transform_controls_rect(app, xf).map(controls_quad)
+}
+
+/// The one selected layer's own corners in the document, when it remembers a turned original and
+/// nothing else (a selection, floating pixels) frames the box.
+fn turned_quad(app: &PhotocraftApp) -> Option<[[f64; 2]; 4]> {
+    let st = app.session.active()?;
+    let [l] = transform_controls_layers(app)[..] else { return None };
+    if st.doc.selection.is_some() || photocraft_engine::float_cmds::floating(st).is_some() {
+        return None;
+    }
+    photocraft_engine::cmd::hr_orient_cmds::of(&st.doc, l).filter(|o| o.turned()).map(|o| o.quad())
+}
+
+fn as_rect(q: &[[f64; 2]; 4]) -> Option<Rect> {
+    let r = Rect::from_two_pos(Pos2::new(q[0][0] as f32, q[0][1] as f32), Pos2::new(q[2][0] as f32, q[2][1] as f32));
+    (controls_quad(r) == *q).then_some(r)
+}
+
+pub(super) fn transform_controls_cursor_q(q: &[[f64; 2]; 4], p: Pos2, xf: &ViewXform) -> Option<egui::CursorIcon> {
+    if let Some(r) = as_rect(q) {
+        return transform_controls_cursor(r, p);
+    }
+    if !p.is_finite() {
+        return None;
+    }
+    use crate::transform_tool::Hit;
+    let doc = q.map(|[x, y]| xf.to_doc(Pos2::new(x as f32, y as f32)));
+    let hit = crate::state::TransformSession::box_hit(q, [f64::from(p.x), f64::from(p.y)], crate::transform_tool::HANDLE_PX);
+    Some(match hit {
+        Hit::Corner(i) => super::tool_cursor::corner_resize(&doc, i, xf),
+        Hit::Edge(i) => {
+            let (a, b) = (doc[i % 4], doc[(i + 1) % 4]);
+            super::tool_cursor::resize([a[1] - b[1], b[0] - a[0]], xf)
+        }
+        Hit::Outside => egui::CursorIcon::None,
+        Hit::Inside | Hit::Pivot => egui::CursorIcon::Default,
+    })
+}
+
+pub(super) fn transform_controls_turn_q(q: &[[f64; 2]; 4], p: Pos2) -> Option<Vec2> {
+    let at = [f64::from(p.x), f64::from(p.y)];
+    if crate::state::TransformSession::box_hit(q, at, crate::transform_tool::HANDLE_PX) != crate::transform_tool::Hit::Outside {
+        return None;
+    }
+    let k = crate::state::TransformSession::box_turn_direction(q, at)?;
+    Some(vec2(k[0] as f32, k[1] as f32) * 16.0)
+}
+
+pub(super) fn transform_controls_hit_q(q: &[[f64; 2]; 4], p: Pos2) -> bool {
+    if let Some(r) = as_rect(q) {
+        return transform_controls_hit(r, p);
+    }
+    if !p.is_finite() {
+        return false;
+    }
+    use crate::transform_tool::Hit;
+    let at = [f64::from(p.x), f64::from(p.y)];
+    match crate::state::TransformSession::box_hit(q, at, crate::transform_tool::HANDLE_PX) {
+        Hit::Corner(_) | Hit::Edge(_) => true,
+        Hit::Outside => (0..4).map(|i| segment_distance(at, q[i], q[(i + 1) % 4])).fold(f64::INFINITY, f64::min) <= 18.0,
+        Hit::Inside | Hit::Pivot => false,
+    }
+}
+
+fn segment_distance(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 > 0.0 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
+    (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
 }
 
 /// The reference application's alert when a Move-tool transform control is dragged on a frame
@@ -143,8 +224,8 @@ pub(crate) enum ControlsPress {
 /// every selected layer, as the frame shows them (#6501). With the Background among them the press
 /// shows the locked-layer alert and changes nothing (#11101).
 pub(super) fn begin_transform_controls_at(app: &mut PhotocraftApp, ctx: &egui::Context, xf: &ViewXform, p: Pos2) -> ControlsPress {
-    let Some(r) = transform_controls_rect(app, xf) else { return ControlsPress::Missed };
-    if !transform_controls_hit(r, p) {
+    let Some(q) = transform_controls_quad(app, xf) else { return ControlsPress::Missed };
+    if !transform_controls_hit_q(&q, p) {
         return ControlsPress::Missed;
     }
     let background = app.session.active().is_some_and(|st| photocraft_engine::transform_cmds::background_among(&st.doc, &st.selected_layers()).is_some());
@@ -169,7 +250,7 @@ pub(super) fn begin_transform_controls_at(app: &mut PhotocraftApp, ctx: &egui::C
 /// Move tool › Show Transform Controls: the selected layers' bounding box, with its eight handles,
 /// and the outline of every selected shape layer, as in Photoshop.
 pub(super) fn draw_transform_controls(app: &mut PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) {
-    let Some(r) = transform_controls_rect(app, xf) else { return };
+    let Some(q) = transform_controls_quad(app, xf) else { return };
     let accent = crate::theme::Tokens::get(painter.ctx()).accent;
     let to_scr = |q: [f64; 2]| xf.to_screen(q[0] as f32, q[1] as f32);
     for l in transform_controls_layers(app) {
@@ -177,8 +258,11 @@ pub(super) fn draw_transform_controls(app: &mut PhotocraftApp, painter: &egui::P
             crate::vector_ui::draw_outline(painter, &sh.path, &to_scr, accent);
         }
     }
-    painter.rect_stroke(r, 0.0, Stroke::new(1.0, accent), egui::StrokeKind::Middle);
-    for p in [r.left_top(), r.center_top(), r.right_top(), r.right_center(), r.right_bottom(), r.center_bottom(), r.left_bottom(), r.left_center()] {
+    // fork: drawn as a quad, so a turned layer's box shows turned (UPSTREAM.md › Reset Transform and turned box).
+    let pt = |c: [f64; 2]| Pos2::new(c[0] as f32, c[1] as f32);
+    let mid = |a: [f64; 2], b: [f64; 2]| Pos2::new(((a[0] + b[0]) / 2.0) as f32, ((a[1] + b[1]) / 2.0) as f32);
+    painter.add(egui::Shape::closed_line(q.iter().map(|c| pt(*c)).collect(), Stroke::new(1.0, accent)));
+    for p in [pt(q[0]), mid(q[0], q[1]), pt(q[1]), mid(q[1], q[2]), pt(q[2]), mid(q[2], q[3]), pt(q[3]), mid(q[3], q[0])] {
         let h = Rect::from_center_size(p, vec2(7.0, 7.0));
         painter.rect_filled(h, 0.0, Color32::WHITE);
         painter.rect_stroke(h, 0.0, Stroke::new(1.0, accent), egui::StrokeKind::Inside);

@@ -127,7 +127,7 @@ pub fn draw_content(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
         // Content-Aware Scale shows its latest live result once there is one.
         let (tex, uv) = match pv.content_aware.as_ref().and_then(|l| l.shown(t)) {
             Some((texture, texel)) => texture.pick_display(painter.ctx(), zoom, texel, false, display),
-            None => pv.texture.pick_display(painter.ctx(), zoom, quad_scale(t), t.interpolation == "nearest", display),
+            None => pv.texture.pick_display(painter.ctx(), zoom, texel_scale(t, pv), t.interpolation == "nearest", display),
         };
         let mut mesh = egui::Mesh::with_texture(tex);
         let tint = Color32::from_white_alpha((pv.opacity.clamp(0.0, 1.0) * 255.0) as u8);
@@ -161,6 +161,9 @@ pub fn draw_content(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
 /// more than the frame (the styles of a box over several layers reach past it, [`Several`]),
 /// where the frame's transform takes the texture's rect.
 pub(super) fn texture_quad(t: &TransformSession, pv: &TransformPreview) -> [[f64; 2]; 4] {
+    if pv.hr_space.is_some() {
+        return super::hr_space::doc_box(t, pv).1; // fork: a turned layer's box (hr_space.rs)
+    }
     let Some(sv) = pv.several.as_ref().filter(|sv| sv.rect != sv.frame) else { return t.quad };
     let Some(h) = Homography::rect_to_quad(t.rect, t.quad) else { return t.quad };
     corners([sv.rect.x0, sv.rect.y0, sv.rect.x1, sv.rect.y1].map(f64::from)).map(|[x, y]| {
@@ -366,8 +369,8 @@ pub(crate) fn styled_frame(app: &PhotocraftApp, zoom: f32, dragging: bool) -> Op
         layer,
         revision: st.revision,
         texels: &pv.texture,
-        quad: t.quad,
-        quad_scale: quad_scale(t),
+        quad: texture_quad(t, pv),
+        quad_scale: texel_scale(t, pv),
         nearest: t.interpolation == "nearest",
         zoom,
         dragging,
@@ -698,3 +701,12 @@ fn draw_warp_overlay(painter: &egui::Painter, xf: &ViewXform, w: &Warp, pv: &Tra
 #[cfg(test)]
 #[path = "warp_handles_visible_tests.rs"]
 mod warp_handles_visible_tests;
+
+/// fork: [`quad_scale`] of the box in document space, against the texture it draws (hr_space.rs).
+fn texel_scale(t: &TransformSession, pv: &TransformPreview) -> f32 {
+    if pv.hr_space.is_none() {
+        return quad_scale(t);
+    }
+    let (rect, quad) = super::hr_space::doc_box(t, pv);
+    quad_scale(&TransformSession { rect, quad, ..t.clone() })
+}

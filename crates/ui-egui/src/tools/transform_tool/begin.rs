@@ -57,6 +57,8 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
     }
     crate::type_tool::commit(app);
     let rect = [b.x0 as f64, b.y0 as f64, b.x1 as f64, b.y1 as f64];
+    // fork: UPSTREAM.md › Reset Transform and turned box (the whole layer only, not its frame or a selection).
+    let turned = (!frame_only && doc.selection.is_none()).then(|| super::hr_space::open(&doc, layer, rect)).flatten();
     let session = app.ui.alloc_id();
     // Preview document: the moving pixels removed (layer hidden, or the selection lifted out).
     let mut pd = (*doc).clone();
@@ -148,13 +150,23 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
             path: None,
             content_aware: None,
             several: None,
+            hr_space: None,
         });
+        // fork: a turned layer's box follows its own edges (UPSTREAM.md › Reset Transform and turned box).
+        let (rect, quad, hr_space) = match turned {
+            Some((r, q, space)) => (r, q, Some(space)),
+            None => (rect, corners(rect), None),
+        };
+        if let Some(pv) = app.transform_preview.as_mut() {
+            pv.hr_space = hr_space;
+        }
+        let pivot = [quad.iter().map(|p| p[0]).sum::<f64>() / 4.0, quad.iter().map(|p| p[1]).sum::<f64>() / 4.0];
         app.ui.transform = Some(TransformSession {
             session,
             layer: id.0,
             rect,
-            quad: corners(rect),
-            pivot: [(rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0],
+            quad,
+            pivot,
             interpolation: default_interpolation(app).into(),
             warp: None,
             selection: false,
@@ -371,6 +383,7 @@ fn begin_several(app: &mut PhotocraftApp, ctx: &egui::Context, doc: Arc<Document
         path: None,
         content_aware: None,
         several: Some(several),
+        hr_space: None,
     });
     app.ui.transform = Some(TransformSession {
         session,
@@ -531,6 +544,7 @@ pub(crate) fn begin_content_aware(
         content_aware: Some(live),
         styled: None,
         several: None,
+        hr_space: None,
     });
     app.ui.transform = Some(TransformSession {
         session,
@@ -660,6 +674,7 @@ fn begin_lone(
         path: None,
         content_aware: None,
         several: None,
+        hr_space: None,
     });
     app.ui.transform = Some(TransformSession {
         session,
@@ -731,6 +746,7 @@ fn begin_path(app: &mut PhotocraftApp, ctx: &egui::Context, params: serde_json::
         committing: None,
         other_texels: None,
         several: None,
+        hr_space: None,
     });
     app.ui.transform = Some(TransformSession {
         session,
@@ -819,6 +835,7 @@ pub fn begin_selection(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(
         path: None,
         content_aware: None,
         several: None,
+        hr_space: None,
     });
     app.ui.transform = Some(TransformSession {
         session,
@@ -878,6 +895,12 @@ pub fn enter_warp(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
     let existing =
         app.session.active().and_then(|d| d.doc.layer(LayerId(app.ui.transform.as_ref()?.layer)).and_then(photocraft_engine::warp_cmds::smart_warp_doc_space));
+    // fork: Warp works on document areas: a turned layer's box goes upright first (hr_space.rs).
+    if let (Some(t), Some(pv)) = (app.ui.transform.as_mut(), app.transform_preview.as_mut())
+        && t.warp.is_none()
+    {
+        super::hr_space::flatten(t, pv);
+    }
     let Some(t) = app.ui.transform.as_mut() else { return };
     // Warp moves layers and paths (#3027): a lone mask or channel keeps the box, and so do
     // several layers (#6501).

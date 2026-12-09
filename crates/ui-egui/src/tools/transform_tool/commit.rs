@@ -91,10 +91,12 @@ pub fn commit(app: &mut PhotocraftApp) {
         }
         app.run("edit.transform.warp", json!({"layer": t.layer, "rect": t.rect, "warp": w, "interpolation": t.interpolation}))
     } else {
-        if t.quad == corners(t.rect) {
+        // fork: a turned layer's box commits in document space (hr_space.rs).
+        if super::hr_space::untouched(&t, preview.as_ref()) {
             return; // untouched: nothing to do and no history step; a ⌥⌘T copy or a place stays
         }
-        let mut p = json!({"rect": t.rect, "quad": t.quad, "interpolation": t.interpolation});
+        let (rect, quad) = preview.as_ref().map_or((t.rect, t.quad), |pv| super::hr_space::doc_box(&t, pv));
+        let mut p = json!({"rect": rect, "quad": quad, "interpolation": t.interpolation});
         if t.layers.is_empty() {
             p["layer"] = json!(t.layer);
         } else {
