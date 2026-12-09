@@ -15,14 +15,53 @@ pub(super) fn start_screen(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // side rail (New/Open, Home, Learn, links) and no heading row.
     let pad_x = if area.width() < 640.0 { 16.0 } else { 36.0 };
     let column_w = (area.width() - pad_x * 2.0).clamp(0.0, HOME_COLUMN);
-    let column =
-        Rect::from_min_max(egui::pos2(area.center().x - column_w / 2.0, area.top() + 40.0), egui::pos2(area.center().x + column_w / 2.0, area.bottom() - 16.0));
-    ui.scope_builder(egui::UiBuilder::new().max_rect(column), |ui| {
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            render_start_content(app, ui, &recent, column_w);
-        });
+    // fork: the logo and New Document presets stay at the top; only Recent scrolls, in a scroll
+    // area as wide as the page so its bar sits against the window's right edge. The mouse wheel
+    // scrolls Recent wherever the pointer is on Home. A window too short for the fixed top (less
+    // than HOME_MIN_SCROLL left under it last frame) scrolls the whole page instead.
+    let top_h_id = ui.scope_id().with("fork-home-top-h");
+    let last_top_h = ui.ctx().data(|d| d.get_temp::<f32>(top_h_id)).unwrap_or(0.0);
+    let fixed_top = area.height() - last_top_h >= HOME_MIN_SCROLL;
+    let scroll_rect = if fixed_top {
+        let top_rect = Rect::from_min_max(egui::pos2(area.center().x - column_w / 2.0, area.top() + 40.0), egui::pos2(area.center().x + column_w / 2.0, area.bottom()));
+        let top = ui.scope_builder(egui::UiBuilder::new().max_rect(top_rect), |ui| render_start_top(app, ui, column_w)).response.rect;
+        ui.ctx().data_mut(|d| d.insert_temp(top_h_id, top.bottom() - area.top()));
+        Rect::from_min_max(egui::pos2(area.left(), top.bottom()), area.right_bottom())
+    } else {
+        area
+    };
+
+    // The wheel over the fixed top (outside the scroll area) still scrolls Recent.
+    let offset_id = ui.scope_id().with("fork-home-scroll-offset");
+    let last_offset = ui.ctx().data(|d| d.get_temp::<f32>(offset_id)).unwrap_or(0.0);
+    let pointer_on_page = ui.input(|i| i.pointer.hover_pos()).is_some_and(|p| area.contains(p) && !scroll_rect.contains(p));
+    let wheel = ui.input(|i| i.smooth_scroll_delta.y);
+    let mut scroll = egui::ScrollArea::vertical().id_salt("fork-home-scroll").auto_shrink([false, false]);
+    if pointer_on_page && wheel != 0.0 {
+        scroll = scroll.vertical_scroll_offset((last_offset - wheel).max(0.0));
+    }
+    let out = ui.scope_builder(egui::UiBuilder::new().max_rect(scroll_rect), |ui| {
+        scroll.show(ui, |ui| {
+            let left = ((ui.available_width() - column_w) / 2.0).max(0.0);
+            ui.horizontal_top(|ui| {
+                ui.add_space(left);
+                ui.vertical(|ui| {
+                    ui.set_width(column_w);
+                    if !fixed_top {
+                        ui.add_space(40.0);
+                        render_start_top(app, ui, column_w);
+                    }
+                    render_start_recent(app, ui, &recent, column_w);
+                });
+            });
+            ui.add_space(16.0);
+        })
     });
+    ui.ctx().data_mut(|d| d.insert_temp(offset_id, out.inner.state.clamped_offset().y));
 }
+
+/// fork: below this much room under the fixed top, Home scrolls as one page instead.
+const HOME_MIN_SCROLL: f32 = 180.0;
 
 /// fork: width of the Home column: the New Document cards (560), gap (24) and Preset Details
 /// (270), so the cards, details and Recent line up.
@@ -180,7 +219,8 @@ fn render_rail_link(app: &mut PhotocraftApp, ui: &mut egui::Ui, rail_w: f32, lab
     }
 }
 
-fn render_start_content(app: &mut PhotocraftApp, ui: &mut egui::Ui, recent: &[String], content_w: f32) {
+/// fork: the fixed top of Home: app icon and name, then the New Document presets.
+fn render_start_top(app: &mut PhotocraftApp, ui: &mut egui::Ui, content_w: f32) {
     let t = crate::theme::Tokens::get(ui.ctx());
     ui.add_space(8.0);
 
@@ -196,7 +236,10 @@ fn render_start_content(app: &mut PhotocraftApp, ui: &mut egui::Ui, recent: &[St
     // fork: Magnus's New Document presets, one click to create.
     crate::new_doc_ui::home_presets(app, ui, content_w);
     ui.add_space(32.0);
+}
 
+/// fork: the scrolling part of Home: Recent (or the first-run drop area).
+fn render_start_recent(app: &mut PhotocraftApp, ui: &mut egui::Ui, recent: &[String], content_w: f32) {
     if recent.is_empty() {
         render_first_run_content(app, ui, content_w);
     } else {

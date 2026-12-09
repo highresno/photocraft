@@ -1828,6 +1828,19 @@ the same commit. Format:
   `__forkPicked` default. Upstream's UI tests in `new_doc_ui/tests.rs` that click tabs or Save
   Preset no longer match our dialog.
 
+### Home: presets stay on top, Recent scrolls (since 2026-12-09)
+- What: on Home the app icon and New Document presets stay fixed at the top; only Recent (or the
+  first-run drop area) scrolls. Its scroll area spans the page's full width, so the scrollbar sits
+  against the window's right edge, and the mouse wheel scrolls Recent wherever the pointer is on
+  Home (over the fixed top too). A window too short for the fixed top (under `HOME_MIN_SCROLL`
+  left) scrolls the whole page instead.
+- Why: Magnus could only scroll with the wheel over the column, the bar sat in the middle of the
+  window, and he wants the presets always at the top.
+- Files: `crates/ui-egui/src/canvas/start_screen.rs` (`start_screen`, `render_start_top`,
+  `render_start_recent`, which replace `render_start_content`).
+- On sync: if upstream changes `start_screen`, keep the split (fixed top, full-width scroll area
+  for Recent, wheel forwarding).
+
 ### Tidier Layers panel (since 2026-12-04)
 - What: the filter row (Kind dropdown and type icons) is hidden by default. The selected layer's thumbnail has no white border or white corner
   brackets; the targeted thumbnail (layer, mask or vector mask) always gets a purple outline round
