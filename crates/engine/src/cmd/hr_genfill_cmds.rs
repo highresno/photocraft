@@ -135,8 +135,6 @@ struct Variants {
     mw: usize,
     mh: usize,
     imgs: Vec<Vec<[f32; 3]>>,
-    /// Selection coverage over the crop (the layer's alpha).
-    coverage: Vec<f32>,
 }
 
 static VARIANTS: Mutex<Vec<Variants>> = Mutex::new(Vec::new());
@@ -252,9 +250,11 @@ fn model_size(cw: u32, ch: u32, target: f64) -> (usize, usize) {
     (snap(cw), snap(ch))
 }
 
-/// The crop around `sel`: half its size again on every side (at least 64 px), on the canvas.
+/// The crop around `sel`: half its size again on every side (at least 64 px, and at least twice
+/// the soft zone so the feathered edge never meets the crop's edge), on the canvas.
 fn crop_for(sel: Rect, canvas: Rect) -> Rect {
-    let m = (sel.width().max(sel.height()) / 2).max(64);
+    let zone = super::hr_genfill_prep::zone(canvas.width(), canvas.height());
+    let m = (sel.width().max(sel.height()) / 2).max(64).max(zone.saturating_mul(2));
     sel.inflate(i32::try_from(m).unwrap_or(i32::MAX)).intersect(&canvas)
 }
 
@@ -337,9 +337,16 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
         if crop.is_empty() {
             return Err(bad(FILL, "the Generative layer's area is outside the canvas"));
         }
-        let surf = l.surface().ok_or_else(|| bad(FILL, "the Generative layer has no pixels"))?;
-        let n = surf.channels().max(1);
-        let coverage: Vec<f32> = surf.read_region(crop).chunks_exact(n).map(|px| px.last().copied().unwrap_or(0.0).clamp(0.0, 1.0)).collect();
+        // fork: the area is the layer's mask (the selection it was made from, as the user may have
+        // painted it); layers made before the soft edge keep it in their alpha.
+        let coverage: Vec<f32> = if let Some(m) = l.mask.as_ref() {
+            let n = m.surface.channels().max(1);
+            m.surface.read_region(crop).chunks_exact(n).map(|px| px.first().copied().unwrap_or(0.0).clamp(0.0, 1.0)).collect()
+        } else {
+            let surf = l.surface().ok_or_else(|| bad(FILL, "the Generative layer has no pixels"))?;
+            let n = surf.channels().max(1);
+            surf.read_region(crop).chunks_exact(n).map(|px| px.last().copied().unwrap_or(0.0).clamp(0.0, 1.0)).collect()
+        };
         let meta = Meta {
             prompt: prompt.unwrap_or(old.prompt),
             seed: if p.get("seed").is_some() || p.get("prompt").is_none() { seed_from(p) } else { old.seed },
@@ -451,7 +458,15 @@ fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx) -> Result<Made> {
             if a > 1e-4 { [(c[0] / a).min(1.0), (c[1] / a).min(1.0), (c[2] / a).min(1.0), a] } else { [0.0; 4] }
         })
         .collect();
-    let prepared = super::hr_genfill_prep::prepare(mw, mh, &rgba, &hole_of(&plan.coverage, cw, chh, mw, mh));
+    // fork: the model also repaints the soft zone past the selection (Magnus 2026-12-09).
+    let sel_hole = hole_of(&plan.coverage, cw, chh, mw, mh);
+    let canvas = plan.doc.bounds();
+    let zone = super::hr_genfill_prep::zone(canvas.width(), canvas.height()) as usize;
+    let zone_m = (zone * mw).div_ceil(cw.max(1)).max(1);
+    let model_hole = super::hr_genfill_prep::dilate(&sel_hole, mw, mh, zone_m);
+    // Pixels with no original to match: the selection and empty canvas.
+    let new_area: Vec<bool> = sel_hole.iter().zip(&rgba).map(|(h, p)| *h || p[3] < 0.5).collect();
+    let prepared = super::hr_genfill_prep::prepare(mw, mh, &rgba, &model_hole);
     let (src, hole) = (prepared.px, prepared.hole);
     let prompt = super::hr_genfill_prep::model_prompt(&plan.meta.prompt, prepared.expand);
     let refs: Vec<(usize, usize, Vec<[f32; 3]>)> = plan.refs.iter().filter_map(|r| reference_of(&plan.doc, *r)).collect();
@@ -483,26 +498,40 @@ fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx) -> Result<Made> {
     })?;
     for img in &mut imgs {
         correct_shift(mw, mh, &src, &hole, img);
+        super::hr_genfill_prep::match_colours(mw, mh, &src, &new_area, img, zone_m);
     }
     Ok(Made { mw, mh, imgs })
 }
 
-/// Variant `k` as the layer's pixels over the crop: RGBA, alpha = the selection.
+/// Variant `k` as the layer's pixels over the crop: RGBA, opaque (fork: the layer's mask, made
+/// from the selection with the soft zone, decides what shows).
 fn layer_pixels(v: &Variants, crop: Rect, k: usize, fmt: &PixelFormat) -> Option<Vec<f32>> {
     let img = v.imgs.get(k)?;
     let (cw, ch) = (crop.width() as usize, crop.height() as usize);
     let up = resize(img, v.mw, v.mh, cw, ch);
     let n = fmt.channels();
     let mut out = vec![0.0f32; cw * ch * n];
-    for ((dst, src), a) in out.chunks_exact_mut(n).zip(&up).zip(&v.coverage) {
+    for (dst, src) in out.chunks_exact_mut(n).zip(&up) {
         for (d, s) in dst.iter_mut().zip(src) {
             *d = *s;
         }
         if let Some(last) = dst.last_mut() {
-            *last = *a;
+            *last = 1.0;
         }
     }
     Some(out)
+}
+
+/// fork: the Generative layer's Layer Mask (Magnus 2026-12-09): the selection, expanded by half
+/// the soft zone and feathered across it, so the generated pixels fade into the original; Feather
+/// and Expand stay live in Properties like on any mask.
+fn soft_mask(plan: &Plan, depth: photocraft_color::SampleType) -> Result<photocraft_doc::LayerMask> {
+    let mut surface = photocraft_raster::Surface::with_default(PixelFormat::GRAY8, &[0.0]);
+    surface.write_region(plan.crop, &plan.coverage);
+    let canvas = plan.doc.bounds();
+    let zone = super::hr_genfill_prep::zone(canvas.width(), canvas.height()) as f32;
+    let mask = photocraft_doc::LayerMask { surface, expand: (zone / 2.0).round(), feather: (zone / 4.0).round().max(1.0), ..photocraft_doc::LayerMask::reveal_all() };
+    super::layer_params::mask_at_depth(mask, depth)
 }
 
 fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
@@ -520,7 +549,8 @@ fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
             let base = s.active().ok_or(EngineError::NoDocument)?.doc.pixel_format();
             let fmt = PixelFormat::new(base.mode, base.sample, true);
             let count = made.imgs.len();
-            let mut v = Variants { layer: LayerId(0), mw: made.mw, mh: made.mh, imgs: made.imgs, coverage: plan.coverage.clone() };
+            let mut v = Variants { layer: LayerId(0), mw: made.mw, mh: made.mh, imgs: made.imgs };
+            let mask = soft_mask(&plan, base.sample)?;
             let pixels = layer_pixels(&v, plan.crop, 0, &fmt).ok_or_else(|| EngineError::Other("the model made no image".into()))?;
             let mut meta = plan.meta.clone();
             meta.count = u32::try_from(count).unwrap_or(1);
@@ -540,11 +570,17 @@ fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
                     surf.write_region(crop, &pixels);
                     l.name = name.clone();
                     l.xmp = Some(Arc::from(meta_xmp(&meta)));
+                    // A layer from before the soft edge gets its mask now; a mask the user
+                    // already has (maybe painted, Feather changed) is kept.
+                    if l.mask.is_none() {
+                        l.mask = Some(mask.clone());
+                    }
                     id
                 } else {
                     let mut l = Layer::raster(name.clone(), fmt);
                     crate::pixels_mut(&mut l)?.write_region(crop, &pixels);
                     l.xmp = Some(Arc::from(meta_xmp(&meta)));
+                    l.mask = Some(mask.clone());
                     crate::layer_place::insert_new(doc, anchor, l, crate::layer_place::Place::Above)
                 };
                 *active = Some(id);
