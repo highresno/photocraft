@@ -119,6 +119,7 @@ pub fn range(path: &str) -> Option<(f64, f64)> {
         "interface.notificationDurationSeconds" => (1.0, 120.0),
         // fork: UI Brightness (UPSTREAM.md › One dark theme).
         "interface.uiBrightness" => (1.0, 10.0),
+        "interface.layerStripes" => (1.0, 10.0), // fork: UPSTREAM.md › Layer Stripes
         "export.jpegQuality" | "export.webpQuality" => (1.0, 100.0),
         "performance.memoryUsageMb" => (256.0, 1_048_576.0),
         "performance.gpuMemoryMb" => (0.0, 1_048_576.0),

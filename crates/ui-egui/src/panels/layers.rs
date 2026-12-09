@@ -306,6 +306,8 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             let shy = super::hr_layers_controls::shy_rows(app, &rows);
             let controls = super::hr_layers_controls::on(app);
             let mut shy_open = false;
+            // fork: alternating bands per top-level item (UPSTREAM.md › Layer Stripes).
+            let mut stripes = super::hr_layer_stripes::Stripes::new(app.session.prefs().interface.layer_stripes);
             for (i, &(depth, l)) in rows.iter().enumerate() {
                 if shy.get(i).copied().unwrap_or(false) {
                     if i == 0 || !shy.get(i - 1).copied().unwrap_or(false) {
@@ -325,6 +327,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 }
                 let row = RowSel { selected: selection.contains(&l.id), primary: active == Some(l.id), multi: selection.len() > 1 };
                 let top = ui.cursor().top();
+                stripes.row(ui, depth, l); // fork
                 let row_rect = layer_row(app, &ctx, ui, &doc, l, depth, row, &mut actions);
                 drawn.push((l.id, row_rect));
                 if reveal == Some(l.id) {
@@ -341,6 +344,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                     crate::smart_ui::filter_rows(app, ui, &doc, l, depth, folded, &mut actions);
                 }
             }
+            stripes.finish(ui); // fork
             // The bottom of everything drawn: the last layer's effect and Smart Filter rows sit
             // under its own row (#8764).
             let rows_bottom = ui.min_rect().bottom();

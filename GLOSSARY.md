@@ -50,6 +50,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Artboard Size | `image.canvasSize` | menu catalog | Canvas Size |
 | Finder (Layers search) | `hr_layers_finder` | `panels/hr_layers_finder.rs` | |
 | Standard / Controls view (Layers) | `LayersPanelOptions::hr_controls` | `panels/hr_layers_controls.rs` | new 2026-12-08; Controls = row switches in the eye column |
+| Layer Stripes (Preferences › Appearance) | `interface.layerStripes` (`Interface::layer_stripes`), `hr_layer_stripes` | `panels/hr_layer_stripes.rs` | new 2026-12-09; zebra / alternating row colours; 5 = off |
 | Shy (layer) | `Layer::hr_shy`, `layer.setShy` | `crates/engine/src/cmd/hr_shy_cmds.rs`, `panels/hr_layers_controls.rs` | After Effects: Shy; panel-only, never hides on canvas |
 | Generative layer | `hrgen:data` in layer XMP | `hr_genfill_ui.rs`, `engine/src/hr_genfill_cmds.rs` | |
 | Copy Full Layers (Ctrl+Alt+C) | `edit.copyFullLayers` (`copy_full`) | `crates/engine/src/cmd/edit_cmds.rs` | new 2026-12-08; Copy (Ctrl+C) = what the canvas shows |

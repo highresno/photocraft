@@ -331,19 +331,19 @@ pub(super) fn appearance_rows(ui: &mut egui::Ui, obj: &mut Map<String, Value>, s
     obj.insert("favoriteThemes".into(), json!(favorites));
 }
 
-/// fork: the UI Brightness slider row (1 darker to 10 lighter) for the Appearance grid
-/// (UPSTREAM.md › One dark theme).
-pub(super) fn brightness_row(ui: &mut egui::Ui, obj: &mut Map<String, Value>) {
+/// fork: a 1 (darker) to 10 (lighter) slider row for the Appearance grid, 5 = the default look:
+/// UI Brightness (UPSTREAM.md › One dark theme) and Layer Stripes (UPSTREAM.md › Layer Stripes).
+pub(super) fn level_row(ui: &mut egui::Ui, obj: &mut Map<String, Value>, key: &str, label: &str) {
     let t = Tokens::get(ui.ctx());
-    ui.label(RichText::new(tl!("UI Brightness")).color(t.text_dim));
-    let mut level = obj.get("uiBrightness").and_then(Value::as_u64).unwrap_or(u64::from(crate::theme::STUDIO_DEFAULT_LEVEL)).clamp(1, 10) as u32;
+    ui.label(RichText::new(tl!(label)).color(t.text_dim));
+    let mut level = obj.get(key).and_then(Value::as_u64).unwrap_or(u64::from(crate::theme::STUDIO_DEFAULT_LEVEL)).clamp(1, 10) as u32;
     ui.horizontal(|ui| {
         ui.label(RichText::new(tl!("Darker")).color(t.text_faint).small());
         // The slider and its number box each carry the row's name, for screen readers.
-        ui.add(egui::Slider::new(&mut level, 1..=10).step_by(1.0).show_value(false)).accessible_name(tl!("UI Brightness"));
-        ui.add(egui::DragValue::new(&mut level).range(1..=10).speed(0.1)).accessible_name(tl!("UI Brightness"));
+        ui.add(egui::Slider::new(&mut level, 1..=10).step_by(1.0).show_value(false)).accessible_name(tl!(label));
+        ui.add(egui::DragValue::new(&mut level).range(1..=10).speed(0.1)).accessible_name(tl!(label));
         ui.label(RichText::new(tl!("Lighter")).color(t.text_faint).small());
     });
     ui.end_row();
-    obj.insert("uiBrightness".into(), json!(level));
+    obj.insert(key.into(), json!(level));
 }

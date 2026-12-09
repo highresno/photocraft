@@ -66,6 +66,26 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Layer Stripes (since 2026-12-09)
+- What: every other top-level item in the Layers panel sits on a lighter or darker band. A layer
+  with its Effects rows, a Vector layer with its shapes, a group with all it holds, share one
+  band; inside a group (not a Vector layer) its direct items alternate again at half strength.
+  Under All Artboards each board's items count from its heading. Selection and hover look as
+  before (bands are painted under the rows). Preferences › Appearance › Layer Stripes (1–10,
+  under UI Brightness): 5 = no stripes (default), 6–10 lighter per step, 1–4 darker. Finder rows
+  also got their own narrow clip-arrow column before the triangle slot, so a clipped group or a
+  clipped layer with effects shows its arrow (the triangle used to take its place).
+- Why: Magnus (2026-12-09, grill): tell layers apart at a glance; he picked nested half-strength
+  stripes, selection wins, the name "Layer Stripes" beside UI Brightness, and the clip column.
+- Files: `crates/ui-egui/src/panels/hr_layer_stripes.rs` (new), `hr_tokens.rs` (`stripes`);
+  `// fork:` lines in `panels/layers.rs` (row loop), `panels.rs`; `prefs_ui/appearance.rs`
+  (`brightness_row` became the shared `level_row`), `prefs_ui/fields.rs`; engine `prefs.rs`
+  (`Interface::layer_stripes`), `prefs/validate.rs`. Clip column: `hr_layers_finder.rs`
+  (`CLIP_W`, `clip_shift`), `layer_row.rs` `finder_slot`, effect sub-row indents in
+  `layer_drag.rs` `effect_rows` and `smart_ui.rs` `filter_rows`.
+- On sync: upstream has neither. If upstream reworks the Layers row loop, keep the
+  `stripes.row` call before each drawn row and `finish` after the loop.
+
 ### Linked Duplicate (since 2026-12-09)
 - What: Linked Duplicate (layer right-click, Search) copies the selected vector shapes, or the
   shapes of a selected Vector layer, into a new Vector layer just above. The copies share ONE

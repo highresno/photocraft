@@ -23,6 +23,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 |---|---|---|
 | Number field (math allowed) | `widgets/fields.rs`; plain `DragValue` needs `.custom_parser(crate::widgets::parse_num)` | `widgets/numeric_expression.rs` |
 | Slider / slider row | `widgets/slider.rs` `slider`, `slider_row`, `slider_line` | |
+| 1–10 Darker/Lighter preference slider (5 = default look) | `prefs/prefs_ui/appearance.rs` `level_row` | UI Brightness, Layer Stripes |
 | Dropdown | `widgets/dropdown.rs` `dropdown*` | keyboard type-ahead built in |
 | Toggle, primary button | `widgets/buttons.rs` | |
 | Angle | `widgets/angle_dial.rs` | |

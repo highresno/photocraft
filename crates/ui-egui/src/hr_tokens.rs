@@ -46,3 +46,13 @@ pub(crate) mod kind {
     pub(crate) const SMART: Color32 = Color32::from_rgb(0xC0, 0x8C, 0xFF);
     pub(crate) const FILL: Color32 = Color32::from_rgb(0x3F, 0xD0, 0xC9);
 }
+
+/// fork: Layer Stripes (UPSTREAM.md › Layer Stripes): the colours every other band in the Layers
+/// panel moves toward, and how far one slider step moves it (alpha out of 255).
+pub(crate) mod stripes {
+    use egui::Color32;
+
+    pub(crate) const LIGHTER: Color32 = Color32::WHITE;
+    pub(crate) const DARKER: Color32 = Color32::BLACK;
+    pub(crate) const STEP_ALPHA: f32 = 7.0;
+}
