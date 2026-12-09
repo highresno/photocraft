@@ -173,11 +173,14 @@ the same commit. Format:
   group in toolbar order. The Artboard tool has no key any more, so V is only the Move tool. The
   "Use Shift Key for Tool Switch" preference no longer changes the letters. Clicking a toolbar
   slot still picks its last-used tool; Mouse 4 still cycles the slot.
+  Since later on 2026-12-09, A is only the Direct Selection tool (as in Illustrator); Path
+  Selection has no key and stays in the toolbar flyout, since Move covers its job.
 - Why: Magnus 2026-12-09: after using the Artboard tool, V gave Artboard instead of Move. He wants
   one global key system that always means the same tool, no Illustrator letters for now (he says
   when something must change), one set for Pixel, Vector and Animation.
 - Files: `crates/ui-egui/src/input/shortcuts.rs` (`select_tool_by_key`), `state/tool.rs`
-  (`Tool::key`, Artboard `\0`), engine `shell_commands.rs` (`TOOLS` artboard `None`); tests
+  (`Tool::key`, Artboard and Path Selection `\0`), engine `shell_commands.rs` (`TOOLS` artboard
+  and pathSelection `None`); tests
   `input/tool_key_default_tests.rs`, `prefs/prefs_ui/shortcut_capture_tests.rs`. Map of all keys:
   project file `shortcuts/verktoy-snarveier-i-dag.md`.
 - On sync: keep our `select_tool_by_key` (upstream's uses the group memory and the Shift
@@ -2381,18 +2384,17 @@ the same commit. Format:
   no key by default), step the active tool through its toolbar slot (Lasso → Polygonal →
   Magnetic), wrapping and skipping tools hidden in Edit › Toolbar. Mouse buttons 4 (Back) and 5
   (Forward), with or without modifiers, can be recorded as a shortcut for any command; button 4 is
-  Next Tool in Group by default. Whenever a cycle changes the tool (these commands, Shift+letter,
-  or the mouse button), a small badge with the tool's icon and name follows the pointer for 2
-  seconds, or until the next click.
-- Why: Magnus has extra mouse buttons and wants one to cycle tools, and to see which tool he got.
+  Next Tool in Group by default. (A badge naming the new tool by the pointer was removed on
+  2026-12-09: Magnus found it covered his work; the toolbar icon shows the tool.)
+- Why: Magnus has extra mouse buttons and wants one to cycle tools.
 - Files: `crates/ui-egui/src/input/hr_tool_cycle.rs` (commands, mouse bindings and their default,
-  badge; all logic and tests), and `// fork:` lines in `input.rs`, `input/shortcuts.rs`
-  (`default_shortcut`, `pretty`, `handle_keys`, badge in `select_tool_by_key`), `menus/invoke.rs`,
-  `menus/state.rs`, `app/frame.rs` (paint), `prefs/prefs_ui/shortcuts.rs` (listed under Tools,
+  all logic and tests), and `// fork:` lines in `input.rs`, `input/shortcuts.rs`
+  (`default_shortcut`, `pretty`, `handle_keys`), `menus/invoke.rs`,
+  `menus/state.rs`, `prefs/prefs_ui/shortcuts.rs` (listed under Tools,
   mouse capture) and `crates/engine/src/shell_commands.rs` (the two commands).
 - On sync: if upstream adds mouse-button shortcuts of its own, drop our binding code and keep
   `Mouse4` = Next Tool in Group. If it changes `TOOL_SECTIONS` or the Shift-cycle code, re-check
-  the cycle order and the badge call.
+  the cycle order.
 - 2026-12-06: in Vector mode, a tool the Vector toolbar doesn't show (a marquee picked with M)
   still cycles through its Pixel toolbar slot (`hr_vector_toolbar::pixel_slot`), so the same
   button works in both modes (Magnus: no mode-specific shortcuts).

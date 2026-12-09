@@ -176,7 +176,7 @@ pub const TOOLS: &[(&str, &str, Option<&str>)] = &[
     ("tools.select.addAnchorPoint", "Add Anchor Point Tool", None),
     ("tools.select.deleteAnchorPoint", "Delete Anchor Point Tool", None),
     ("tools.select.convertPoint", "Convert Point Tool", None),
-    ("tools.select.pathSelection", "Path Selection Tool", Some("A")),
+    ("tools.select.pathSelection", "Path Selection Tool", None), // fork: A is only Direct Selection
     ("tools.select.directSelection", "Direct Selection Tool", Some("A")),
     ("tools.select.shapeBuilder", "Shape Builder Tool", None), // fork: Shape Builder tool
     ("tools.select.scissors", "Scissors Tool", None),          // fork: Scissors tool

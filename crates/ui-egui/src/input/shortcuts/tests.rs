@@ -238,7 +238,7 @@ fn tool_shortcut_cancels_type_path_placement_and_release_does_not_commit() {
     assert!(app.ui.type_path_drag.is_none(), "switching tool via shortcut must cancel active type path capture");
 
     press_key(&mut app, &ctx, Key::A, Modifiers::NONE);
-    assert_eq!(app.ui.tool, Tool::PathSelection);
+    assert_eq!(app.ui.tool, Tool::DirectSelection);
 
     assert!(!crate::type_path_placement::pointer_with_view(&mut app, crate::canvas::ToolEvent::Up { x: 50.0, y: 90.0 }, Some(&xf)));
     assert_eq!(app.session.active().unwrap().history.entries().len(), history_steps, "no history step committed after cancelled gesture");

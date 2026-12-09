@@ -349,7 +349,9 @@ impl Tool {
             Tool::Pen | Tool::FreeformPen | Tool::CurvaturePen => 'P',
             // In the Pen flyout, but P never reaches them.
             Tool::AddAnchorPoint | Tool::DeleteAnchorPoint | Tool::ConvertPoint => ' ',
-            Tool::PathSelection | Tool::DirectSelection => 'A',
+            // fork: A is only Direct Selection, as in Illustrator; Move covers Path Selection's job (UPSTREAM.md › A tool key always picks the main tool).
+            Tool::DirectSelection => 'A',
+            Tool::PathSelection => '\0',
             Tool::Rectangle | Tool::EllipseShape | Tool::Triangle | Tool::Polygon | Tool::Star | Tool::Line | Tool::CustomShape => 'U',
         }
     }
