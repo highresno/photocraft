@@ -209,7 +209,7 @@ pub(crate) fn all_button_width(app: &PhotocraftApp) -> f32 {
     if app.session.active().is_some_and(|st| st.doc.has_artboards()) { 30.0 } else { 0.0 }
 }
 
-/// The All button beside Opacity and Fill: every artboard's layers instead of the active one's.
+/// The All button in the Layers header line, beside the view button: every artboard's layers instead of the active one's.
 pub(crate) fn all_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, side: f32) {
     // fork: drawn like the Finder's fold button above it, same size and box (UPSTREAM.md › Layers header grid).
     let t = crate::theme::Tokens::get(ui.ctx());

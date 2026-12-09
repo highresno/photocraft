@@ -362,9 +362,6 @@ pub(crate) fn field_tag(app: &PhotocraftApp, layer: LayerId, prop: HrProp) -> Op
 fn next_tag_id() -> egui::Id {
     egui::Id::unique("hr-anim-next-field")
 }
-fn row_tag_id() -> egui::Id {
-    egui::Id::unique("hr-anim-row-field")
-}
 fn hovered_field_id() -> egui::Id {
     egui::Id::unique("hr-anim-hovered-field")
 }
@@ -381,19 +378,6 @@ pub(crate) fn tag_next(ui: &Ui, tag: Option<FieldTag>) {
         }
         None => {
             d.remove::<(u64, FieldTag)>(next_tag_id());
-        }
-    });
-}
-
-/// Keep `tag` for a field drawn further down (inside a helper that only knows values).
-pub(crate) fn set_row_tag(ctx: &egui::Context, tag: Option<FieldTag>) {
-    let n = ctx.cumulative_pass_nr();
-    ctx.data_mut(|d| match tag {
-        Some(t) => {
-            d.insert_temp(row_tag_id(), (n, t));
-        }
-        None => {
-            d.remove::<(u64, FieldTag)>(row_tag_id());
         }
     });
 }
@@ -416,13 +400,6 @@ pub(crate) fn fx_tag(ctx: &egui::Context, slot: u16) -> Option<FieldTag> {
     ctx.data(|d| d.get_temp::<(u64, Vec<(u16, FieldTag)>)>(fx_tags_id()))
         .filter(|(at, _)| *at == n)
         .and_then(|(_, v)| v.into_iter().find(|(s, _)| *s == slot).map(|(_, t)| t))
-}
-
-/// The tag kept by [`set_row_tag`] goes to the next value field.
-pub(crate) fn use_row_tag(ui: &Ui) {
-    let n = ui.ctx().cumulative_pass_nr();
-    let tag = ui.data_mut(|d| take(d, row_tag_id())).filter(|(at, _)| *at == n).map(|(_, t)| t);
-    tag_next(ui, tag);
 }
 
 /// Called by the value field: the tag meant for it, if any.

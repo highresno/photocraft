@@ -42,6 +42,7 @@ pub(crate) mod hr_fx_props; // fork: UPSTREAM.md › Live Effects
 pub(crate) mod hr_xform_props; // fork: UPSTREAM.md › Reset Transform and turned box
 pub(crate) mod hr_layers_finder; // fork: UPSTREAM.md › Finder Layers panel
 pub(crate) mod hr_layers_controls; // fork: UPSTREAM.md › Shy layers
+pub(crate) mod hr_props_blend; // fork: UPSTREAM.md › Layers panel header
 pub(crate) mod hr_layout_switcher; // fork: UPSTREAM.md › Title bar: layout menu and update button
 pub(crate) mod hr_stroke_panel; // fork: UPSTREAM.md › Stroke panel
 pub(crate) mod hr_trace_panel; // fork: UPSTREAM.md › Image Trace panel

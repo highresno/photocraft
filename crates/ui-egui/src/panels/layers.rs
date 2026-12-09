@@ -128,7 +128,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         app.reorder_preview = None;
     }
     super::hr_layers_finder::migrate(app); // fork: UPSTREAM.md › Finder Layers panel
-    super::hr_layers_finder::bar(app, ui, &doc); // fork: search, type chips and count, above blend/Opacity/Fill
+    super::hr_layers_finder::bar(app, ui, &doc); // fork: search, type chips, view buttons and count
     // Every theme draws the filter row: Filter Options › Show is in every theme's panel menu.
     if app.ui.layers_panel_options.show_filters {
         crate::layer_filter_ui::bar(app, ui);
@@ -139,30 +139,15 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         // of them, as in Photoshop; the controls show the active layer's values.
         // The Background stays out of a several-layer change until Photoshop's behaviour is
         // confirmed (#5856): Opacity, Fill or a blend mode would turn it into Layer 0.
-        // fork: shapes picked on the canvas with Direct Selection count as selected (UPSTREAM.md ›
-        // Fill and stroke chips).
-        let mut selection = selection.clone();
-        for id in crate::hr_shape_paint::direct_picks(app) {
-            if !selection.contains(&id) {
-                selection.push(id);
-            }
-        }
-        let ids: Vec<LayerId> = if selection.len() > 1 && selection.contains(&l.id) {
-            selection.iter().copied().filter(|id| *id == l.id || !doc.layer(*id).is_some_and(|x| crate::doc_props_ui::is_background(&doc, x))).collect()
-        } else {
-            vec![l.id]
-        };
-        let targets = if ids.len() > 1 { json!({"layers": ids.iter().map(|id| id.0).collect::<Vec<_>>()}) } else { json!({"layer": l.id.0}) };
+        let (ids, targets) = header_targets(app, &doc, l, &selection); // fork: shared with Properties
         // Photoshop greys blend mode, Opacity and Fill for the Background layer. (With the
         // Background among several selected, what Photoshop does awaits a check: #5856.)
         let bg = crate::doc_props_ui::is_background(&doc, l);
         // Pass Through is a group's mode: offered only when every target is a group.
         let all_groups = ids.iter().all(|id| doc.layer(*id).is_some_and(|x| x.is_group()));
-        // fork: blend mode on its own row, Opacity and Fill side by side under it, no Lock row
-        // (every layer row has its lock; UPSTREAM.md › Layers panel header).
-        if !t.pro {
-            fork_header(app, ui, (l, &ids, &targets), (bg, all_groups), &mut actions);
-        } else {
+        // fork: Photo shows blend mode, Opacity and Fill in Properties, not here (UPSTREAM.md ›
+        // Layers panel header).
+        if t.pro {
             ui.horizontal(|ui| {
                 ui.add_enabled_ui(!bg, |ui| {
                     let mut m = l.blend;
@@ -256,8 +241,8 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             });
             ui.add_space(2.0);
         }
-    } else {
-        fork_inactive_header(app, ui, t.pro); // fork: Photo's header, or upstream's
+    } else if t.pro {
+        inactive_blend_rows(ui, t.pro); // fork: Photo has no blend line here (UPSTREAM.md › Layers panel header)
     }
 
     // Top of the stack first, groups above their contents, closed groups' contents hidden (#126).
@@ -721,20 +706,6 @@ pub(super) fn channels(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     crate::channels_panel::show(app, ui);
 }
 
-fn fork_header(
-    app: &mut PhotocraftApp,
-    ui: &mut egui::Ui,
-    (l, ids, targets): (&photocraft_doc::Layer, &[LayerId], &Value),
-    (bg, all_groups): (bool, bool),
-    actions: &mut Vec<(String, Value)>,
-) {
-    crate::panels::hr_anim::set_row_tag(ui.ctx(), crate::panels::hr_anim::field_tag(app, l.id, photocraft_doc::hr_anim::HrProp::Opacity)); // fork: Animation mode
-    let hovered = hr_grid_row(app, ui, |ui, cols| {
-        fork_one_row(ui, cols, !bg, (l.blend, all_groups), (l.opacity * 100.0, l.fill_opacity * 100.0), Some(targets), actions)
-    });
-    crate::blend_preview::hover(app, ids, hovered);
-    ui.add_space(2.0);
-}
 /// A dragged mask's ghost under the pointer, and the end of every panel drag once the button is
 /// released (after every row has had a chance to accept the drop). Part of [`layers`].
 fn mask_ghost_and_drag_end(ctx: &egui::Context, mask_footer_drag: Option<MaskDrag>) {
@@ -757,108 +728,28 @@ fn fork_effect_layer_item(ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu
     }
 }
 
-fn fork_inactive_header(app: &mut PhotocraftApp, ui: &mut egui::Ui, pro: bool) {
-    if pro {
-        inactive_blend_rows(ui, pro);
-        return;
-    }
-    hr_grid_row(app, ui, |ui, cols| fork_one_row(ui, cols, false, (BlendMode::Normal, false), (100.0, 100.0), None, &mut Vec::new()));
-    ui.add_space(2.0);
-}
-
-/// fork: gap between the columns of the Layers header grid (UPSTREAM.md › Layers header grid).
+/// fork: gap between the controls of the Layers header line (UPSTREAM.md › Layers header grid).
 pub(super) const HR_GRID_GAP: f32 = 6.0;
-/// fork: side of the square buttons in the header grid's right column (fold, All Artboards).
+/// fork: side of the header line's square buttons (view, All Artboards, fold).
 pub(super) const HR_GRID_BTN: f32 = crate::widgets::TEXT_FIELD_H;
 
-/// fork: the Layers header's column grid, shared by the Finder line (search, type, count, fold)
-/// and the blend line (blend mode, Opacity, Fill, All Artboards), so both lines have the same left
-/// and right edges, the search field ends where the blend menu ends, and the square buttons stack
-/// in one right-hand column at any panel width.
-pub(super) struct HrHeaderCols {
-    /// Width of the first column: the search field and the blend mode menu.
-    pub lead: f32,
-    /// Whether the Opacity and Fill labels fit (they give way first on a narrow panel).
-    pub show_labels: bool,
-    /// Width of the Opacity and Fill labels when shown.
-    pub labels: (f32, f32),
-}
-
-pub(super) fn hr_header_cols(ui: &egui::Ui, full: f32) -> HrHeaderCols {
-    let fill_label = crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill");
-    let labels = (body_text_width(ui, tl!("Opacity")) + 2.0, body_text_width(ui, fill_label) + 2.0);
-    let fixed = 2.0 * LAYER_PCT_W + 3.0 * HR_GRID_GAP + HR_GRID_BTN;
-    let show_labels = full - fixed - labels.0 - labels.1 >= 90.0;
-    let lead = (full - fixed - if show_labels { labels.0 + labels.1 } else { 0.0 }).max(56.0);
-    HrHeaderCols { lead, show_labels, labels }
-}
-
-/// fork: blend mode, Opacity and Fill on one line (UPSTREAM.md › Finder Layers panel), in the
-/// header grid's columns. Queues the changes for `targets` and returns the blend mode hovered in
-/// the open menu, for the canvas preview.
-fn fork_one_row(
-    ui: &mut egui::Ui,
-    cols: &HrHeaderCols,
-    enabled: bool,
-    (mode, groups): (BlendMode, bool),
-    (opacity, fill): (f32, f32),
-    targets: Option<&Value>,
-    actions: &mut Vec<(String, Value)>,
-) -> Option<BlendMode> {
-    let opacity_label = tl!("Opacity");
-    let fill_label = crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill");
-    ui.add_enabled_ui(enabled, |ui| {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            let mut m = mode;
-            let (chosen, hovered) =
-                widgets::dropdown_wheel_grouped(ui, "blend", tl!("Blend Mode"), &mut m, &blend_options(groups, mode), cols.lead, |m| starts_blend_group(*m));
-            ui.add_space(HR_GRID_GAP);
-            let mut o = opacity;
-            let so = if cols.show_labels { scrub_pct_label(ui, opacity_label, &mut o, cols.labels.0) } else { widgets::PopupFieldResponse::default() };
-            crate::panels::hr_anim::use_row_tag(ui); // fork: Animation mode
-            let fo = widgets::popup_value_field(ui, opacity_label, &mut o, 0.0..=100.0, "%", LAYER_PCT_W);
-            ui.add_space(HR_GRID_GAP);
-            let mut f = fill;
-            let sf = if cols.show_labels { scrub_pct_label(ui, fill_label, &mut f, cols.labels.1) } else { widgets::PopupFieldResponse::default() };
-            let ff = widgets::popup_value_field(ui, fill_label, &mut f, 0.0..=100.0, "%", LAYER_PCT_W);
-            if let Some(tg) = targets {
-                for c in &chosen {
-                    let mut p = tg.clone();
-                    p["blend"] = json!(c.label());
-                    actions.push(("layer.setProps".into(), p));
-                }
-                if fo.changed || so.changed {
-                    actions.push(pct_action(tg, "opacity", o, so.drag.or(fo.drag)));
-                }
-                if ff.changed || sf.changed {
-                    actions.push(pct_action(tg, "fill", f, sf.drag.or(ff.drag)));
-                }
-            }
-            hovered.filter(|_| chosen.is_empty())
-        })
-        .inner
-    })
-    .inner
-}
-
-/// fork: one blend line in the header grid: `row` in the first three columns, then the All
-/// Artboards button in the right column (UPSTREAM.md › Artboards panel). Without artboards the
-/// column stays empty, so the line keeps the Finder line's edges.
-fn hr_grid_row<R>(app: &mut PhotocraftApp, ui: &mut egui::Ui, row: impl FnOnce(&mut egui::Ui, &HrHeaderCols) -> R) -> R {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        let cols = hr_header_cols(ui, ui.available_width());
-        let w = cols.lead + 2.0 * LAYER_PCT_W + 2.0 * HR_GRID_GAP + if cols.show_labels { cols.labels.0 + cols.labels.1 } else { 0.0 };
-        let h = ui.spacing().interact_size.y.max(HR_GRID_BTN);
-        let r = ui.allocate_ui_with_layout(vec2(w, h), egui::Layout::left_to_right(egui::Align::Center), |ui| row(ui, &cols)).inner;
-        ui.add_space(HR_GRID_GAP);
-        if super::hr_artboards::all_button_width(app) > 0.0 {
-            super::hr_artboards::all_button(app, ui, HR_GRID_BTN);
-        } else {
-            ui.allocate_exact_size(vec2(HR_GRID_BTN, HR_GRID_BTN), Sense::hover());
+/// fork: the layers the blend mode, Opacity and Fill controls change (Layers panel or Properties):
+/// every selected layer when the active one is among several, as in Photoshop, plus shapes picked
+/// on the canvas with Direct Selection (UPSTREAM.md › Fill and stroke chips). The Background stays
+/// out of a several-layer change until Photoshop's behaviour is confirmed (#5856): Opacity, Fill
+/// or a blend mode would turn it into Layer 0.
+pub(crate) fn header_targets(app: &PhotocraftApp, doc: &photocraft_doc::Document, l: &photocraft_doc::Layer, selection: &[LayerId]) -> (Vec<LayerId>, Value) {
+    let mut selection = selection.to_vec();
+    for id in crate::hr_shape_paint::direct_picks(app) {
+        if !selection.contains(&id) {
+            selection.push(id);
         }
-        r
-    })
-    .inner
+    }
+    let ids: Vec<LayerId> = if selection.len() > 1 && selection.contains(&l.id) {
+        selection.iter().copied().filter(|id| *id == l.id || !doc.layer(*id).is_some_and(|x| crate::doc_props_ui::is_background(doc, x))).collect()
+    } else {
+        vec![l.id]
+    };
+    let targets = if ids.len() > 1 { json!({"layers": ids.iter().map(|id| id.0).collect::<Vec<_>>()}) } else { json!({"layer": l.id.0}) };
+    (ids, targets)
 }

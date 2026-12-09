@@ -956,19 +956,16 @@ the same commit. Format:
   - #18750 (Sandip Patel): The Layer menu has a separator between Combine Shapes and Align. Upstream title: "Fix #18448: add separator between Combine Shapes and Align in Layer menu".
 <!-- community-fixes-end -->
 
-### Layers header grid (since 2026-12-07)
-- What: the Layers panel's two header lines (Finder: search, type menu, count, fold button; blend
-  line: blend mode, Opacity, Fill, All Artboards) share one column grid: same left and right
-  edges, 6 pt gaps, the search field ends where the blend menu ends, the type menu starts where
-  Opacity starts, the count is right-aligned where Fill ends, and the fold and All Artboards
-  buttons are the same 24 pt bordered square in one right-hand column (empty without artboards).
-- Why: Magnus was bothered that the two right buttons weren't under each other and the search
-  field didn't line up with the blend menu.
-- Files: `panels/layers.rs` (`HR_GRID_*`, `hr_header_cols`, `hr_grid_row`, `fork_one_row`),
-  `panels/hr_layers_finder.rs` (`bar`), `panels/hr_artboards.rs` (`all_button` drawn like the fold
-  button).
-- On sync: fork-only code; if upstream changes the Studio Layers header, keep both lines on
-  `hr_header_cols`.
+### Layers header grid (since 2026-12-07, one line since 2026-12-09)
+- What: the Layers panel's header is one line: search field (takes the free width), type menu,
+  view button, All Artboards (only when the document has artboards), the layer count (gives way
+  first on a narrow panel) and the fold button at the right edge; 6 pt gaps, 24 pt square buttons.
+  Until 2026-12-09 a second line held blend mode, Opacity, Fill and All Artboards in a shared grid.
+- Why: Magnus first wanted the two lines aligned; on 2026-12-09 he moved blend mode, Opacity and
+  Fill to Properties and All Artboards up beside the view buttons.
+- Files: `panels/hr_layers_finder.rs` (`bar`), `panels/layers.rs` (`HR_GRID_*`),
+  `panels/hr_artboards.rs` (`all_button`).
+- On sync: fork-only code.
 
 ### Finder Layers panel (since 2026-12-05)
 - What: the Layers panel opens with a Finder: a "Find a layer" search field (Esc or the x clears
@@ -1802,16 +1799,21 @@ the same commit. Format:
   The click is upstream's (`simple_lock_toggle` in `panels/layers.rs`).
 - On sync: if upstream changes the indicators, keep the lock always present.
 
-### Layers panel header: blend mode, then Opacity and Fill (since 2026-12-04)
-- What: in the Studio theme the header is two rows: the blend mode dropdown across the panel,
-  then Opacity (left) and Fill (right) on one line. The Lock row is gone (every layer row has its
-  own lock; the partial locks are on its right-click menu). The same layout greyed out with no
-  layer selected. The Photoshop (pro) theme keeps upstream's rows.
-- Why: Magnus wanted Opacity and Fill on one line and no second lock at the top.
-- Files: `fork_header`, `fork_inactive_header` and `fork_pct_row` at the end of
-  `panels/layers.rs`, called from `layers` (`// fork:` lines). Upstream UI tests that look for the
-  header's "Lock layer" button in the Studio theme no longer find it.
-- On sync: if upstream changes its header rows, port the change into `fork_header`.
+### Layers panel header: blend mode, Opacity and Fill moved to Properties (since 2026-12-09)
+- What: in the Studio theme the Layers panel has no blend mode, Opacity, Fill or Lock rows. The
+  Properties panel shows the blend mode menu (full width) above its Opacity and Fill sliders, for
+  layers and for adjustment layers; they change every selected layer, as the Layers header did,
+  and hovering a mode previews it. The Photoshop (pro) theme keeps upstream's Layers rows.
+  (2026-12-04 to 12-09: blend mode, Opacity and Fill sat in the Layers header.)
+- Why: Magnus: Opacity and Fill were already in Properties, so the blend mode joins them there
+  and the Layers panel gets tidier.
+- Files: `panels/hr_props_blend.rs` (new), `// fork:` calls in `panels/properties.rs`
+  (`layer_controls`, `adjustment_controls`; `pct_slider` takes the targets),
+  `header_targets` at the end of `panels/layers.rs` (shared), and the `if t.pro` gates in
+  `layers`. Upstream UI tests that look for the Layers header's blend menu, Opacity or "Lock
+  layer" in the Studio theme no longer find them.
+- On sync: if upstream changes its header rows, only the pro branch takes it; keep Studio's
+  controls in `hr_props_blend`.
 
 ### Deleting the last layer leaves an empty one (since 2026-12-04)
 - What: deleting the only layer (or a group holding every layer) no longer fails with "a document

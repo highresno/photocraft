@@ -100,6 +100,14 @@ fn adjustment_controls(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: LayerId, 
         let _ = app.run("layer.setProps", json!({"layer": id.0, "visible": vis}));
     }
     ui.add_space(6.0);
+    // fork: blend mode, Opacity and Fill live here in Photo, not in the Layers panel (UPSTREAM.md ›
+    // Layers panel header).
+    if !Tokens::get(ui.ctx()).pro
+        && let Some(layer) = app.session.active().and_then(|s| s.doc.layer(id).cloned())
+    {
+        super::hr_props_blend::controls(app, ui, &layer);
+        ui.add_space(6.0);
+    }
     if widgets::secondary_button(ui, tl!("Reset to defaults"), ui.available_width()).clicked() {
         let doc = app.session.active().map_or(0, |s| s.doc.id.0);
         // Photoshop's two-step Reset where measured (Color Balance), else the defaults.
@@ -122,14 +130,13 @@ fn layer_controls(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
         });
         ui.add_space(6.0);
     }
-    pct_slider(app, ui, layer, "opacity", tl!("Opacity"), layer.opacity);
-    pct_slider(app, ui, layer, "fill", crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill"), layer.fill_opacity);
+    super::hr_props_blend::controls(app, ui, layer); // fork: blend mode, Opacity, Fill (UPSTREAM.md › Layers panel header)
 }
 
 /// An Opacity or Fill (`key`) slider, applied as it moves: a drag is one history step, as with the
 /// Layers panel's sliders. Applying only when the drag stopped wrote back the old value, since the
 /// slider takes the pointer only while it is dragged or clicked, not on the release (#9683, #7601).
-fn pct_slider(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, key: &str, label: &str, current: f32) {
+pub(super) fn pct_slider(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, targets: &serde_json::Value, key: &str, label: &str, current: f32) {
     let mut v = current * 100.0;
     if key == "opacity" {
         crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::field_tag(app, layer.id, photocraft_doc::hr_anim::HrProp::Opacity)); // fork: Animation mode
@@ -142,7 +149,7 @@ fn pct_slider(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, key: &s
     }
     if r.changed() {
         let drag = if r.dragged() { ui.data(|d| d.get_temp::<u64>(stamp)) } else { None };
-        let (id, p) = super::options_bar::pct_action(&json!({"layer": layer.id.0}), key, v, drag);
+        let (id, p) = super::options_bar::pct_action(targets, key, v, drag); // fork: every selected layer
         if let Err(e) = app.run(&id, p) {
             app.ui.status = e;
             app.ui.status_error = true;

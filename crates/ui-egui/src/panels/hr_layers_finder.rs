@@ -370,21 +370,21 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        // fork: the header grid shared with the blend line below (UPSTREAM.md › Layers header grid):
-        // the search field ends where the blend menu ends, the type menu starts where Opacity
-        // starts, the count ends where Fill ends, and the fold button sits over All Artboards.
+        // fork: one header line (UPSTREAM.md › Layers header grid): search, type menu, view button,
+        // All Artboards (when the document has artboards), the count, and the fold button at the
+        // right edge. The search field takes what is left; the count gives way first.
         let gap = super::layers::HR_GRID_GAP;
         let btn = super::layers::HR_GRID_BTN;
         let kind_w = kind_button_width(ui, &app.ui.layers_panel_options.hr_find_kind);
         let count_g = ui.painter().layout_no_wrap(text.clone(), egui::FontId::proportional(12.0), t.text_faint);
         let avail = ui.available_width();
-        let search_w = super::layers::hr_header_cols(ui, avail).lead;
-        // What is left between the type menu and the fold button; the count (with its divider)
-        // is right-aligned in it and gives way when it doesn't fit.
         let view_w = super::hr_layers_controls::view_button_width(btn, gap); // fork: UPSTREAM.md › Shy layers
-        let rest = (avail - search_w - gap - kind_w - gap - view_w - btn).max(0.0);
+        let boards = super::hr_artboards::all_button_width(app) > 0.0;
+        let boards_w = if boards { btn + gap } else { 0.0 };
+        let fixed = gap + kind_w + gap + view_w + boards_w + gap + btn;
         let count_w = 1.0 + 2.0 * gap + count_g.size().x;
-        let show_count = rest >= count_w + gap;
+        let show_count = avail - fixed - count_w >= 140.0;
+        let search_w = (avail - fixed - if show_count { count_w } else { 0.0 }).max(56.0);
 
         let id = ui.scope_id().with("hr-layers-find");
         let has = !app.ui.layers_panel_options.hr_find_text.is_empty();
@@ -412,15 +412,16 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
         ui.add_space(gap);
         super::hr_layers_controls::view_button(app, ui, &t, btn);
         ui.add_space(gap);
+        if boards {
+            super::hr_artboards::all_button(app, ui, btn);
+            ui.add_space(gap);
+        }
         if show_count {
-            ui.add_space(rest - count_w);
             let (div, _) = ui.allocate_exact_size(vec2(1.0, h), Sense::hover());
             ui.painter().line_segment([pos2(div.center().x, div.top() + 3.0), pos2(div.center().x, div.bottom() - 3.0)], Stroke::new(1.0, t.field_border));
             ui.add_space(2.0 * gap);
             let (r, _) = ui.allocate_exact_size(vec2(count_g.size().x, h), Sense::hover());
             ui.painter().galley(pos2(r.left(), r.center().y - count_g.size().y / 2.0), count_g, t.text_faint);
-        } else {
-            ui.add_space(rest);
         }
         ui.add_space(gap);
         let group = first_group(&doc.layers);
