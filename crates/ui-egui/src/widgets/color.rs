@@ -48,6 +48,63 @@ pub fn checker_at(painter: &egui::Painter, rect: Rect, origin: Pos2, cell: f32) 
     }
 }
 
+/// fork: a left-to-right gradient through `stops` (position 0..1, colour) filling `rect` with
+/// `radius` corners, so a gradient chip stays inside its rounded box like a colour chip does
+/// (a circle is `radius` = half the width). The shape is built from vertical strips whose ends
+/// follow the corners; the stops' positions are columns, so the ramp is exact between them.
+pub fn gradient_rounded(painter: &egui::Painter, rect: Rect, radius: f32, stops: &[(f32, Color32)]) {
+    if stops.is_empty() || !rect.is_finite() || rect.width() <= 0.0 || rect.height() <= 0.0 {
+        return;
+    }
+    let mut ramp: Vec<(f32, Color32)> = stops.iter().map(|(t, c)| (if t.is_finite() { t.clamp(0.0, 1.0) } else { 0.0 }, *c)).collect();
+    ramp.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let rad = if radius.is_finite() { radius.clamp(0.0, rect.width().min(rect.height()) / 2.0) } else { 0.0 };
+    let colour_at = |u: f32| -> Color32 {
+        let (first, last) = (ramp[0], ramp[ramp.len() - 1]);
+        if u <= first.0 {
+            return first.1;
+        }
+        if u >= last.0 {
+            return last.1;
+        }
+        for w in ramp.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            if u <= b.0 {
+                let k = if b.0 > a.0 { (u - a.0) / (b.0 - a.0) } else { 1.0 };
+                return a.1.lerp_to_gamma(b.1, k);
+            }
+        }
+        last.1
+    };
+    // How far the top and bottom edges are pulled in at `x` by the rounded corners.
+    let inset = |x: f32| -> f32 {
+        let d = (rect.left() + rad - x).max(x - (rect.right() - rad)).max(0.0);
+        if rad <= 0.0 || d <= 0.0 { 0.0 } else { rad - (rad * rad - d.min(rad) * d.min(rad)).sqrt() }
+    };
+    const CORNER_STEPS: usize = 8;
+    let mut xs: Vec<f32> = ramp.iter().map(|(t, _)| rect.left() + rect.width() * t).collect();
+    for i in 0..=CORNER_STEPS {
+        let f = rad * i as f32 / CORNER_STEPS as f32;
+        xs.push(rect.left() + f);
+        xs.push(rect.right() - f);
+    }
+    xs.sort_by(f32::total_cmp);
+    xs.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+    let mut mesh = egui::Mesh::default();
+    for (i, x) in xs.iter().enumerate() {
+        let c = colour_at((x - rect.left()) / rect.width());
+        let pull = inset(*x);
+        mesh.colored_vertex(pos2(*x, rect.top() + pull), c);
+        mesh.colored_vertex(pos2(*x, rect.bottom() - pull), c);
+        if i > 0 {
+            let k = (i as u32) * 2;
+            mesh.add_triangle(k - 2, k - 1, k);
+            mesh.add_triangle(k - 1, k, k + 1);
+        }
+    }
+    painter.add(mesh);
+}
+
 /// A transparency checkerboard of `cell`-point squares clipped to `rect` with `radius` corners,
 /// for rounded swatches (#3208): [`checker`] paints square cells, which showed past a rounded
 /// fill's corners. This one is a repeating two-by-two tile textured onto the rounded rect.

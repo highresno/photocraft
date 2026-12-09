@@ -27,6 +27,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Toggle, primary button | `widgets/buttons.rs` | |
 | Angle | `widgets/angle_dial.rs` | |
 | Colour well → picker | `widgets/color.rs` → `dialogs/color_picker_ui/hr_popover.rs` | ONE picker look everywhere |
+| Gradient in a rounded chip or circle | `widgets::gradient_rounded` | clips to the chip's corners; with `widgets::checker_rounded` under it for transparency |
 | Hex text of a colour | `color_picker_ui::hex` | |
 | Text field right-click menu | `widgets/text_field_menu.rs` | automatic |
 | Section label, hairline, panel footer, pill tab | `widgets/panel.rs` | |

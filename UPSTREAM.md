@@ -3857,6 +3857,17 @@ the same commit. Format:
   `hr_vector_fx::specs`, UI `Kind::Layer` and `COPY` fields in `hr_vector_fx_more_ui.rs`; glossary rows.
 - On sync: nothing upstream knows about it.
 
+### Gradient chips stay inside their box (since 2026-12-09)
+- What: a gradient in a Fill or Stroke chip (Properties › Appearance, the contextual task bar,
+  the options bar, the toolbar's Fill/Stroke chips) is clipped to the chip's rounded box or
+  circle, like a colour chip; before, the ramp was a square drawn past the rounded border.
+- Why: Magnus (2026-12-09): "gradient thumbnail faller utenfor boksen sin flere steder".
+- Files: `crates/ui-egui/src/widgets/color.rs` (`gradient_rounded`, new shared helper, exported in
+  `widgets.rs`), `tools/hr_shape_paint.rs` (`ramp_of`, `paint_chip`), `// fork:` line in
+  `tools/shape_paint_ui.rs` (`swatch`).
+- On sync: if upstream changes `shape_paint_ui::swatch`'s gradient arm, keep the
+  `gradient_rounded` call there.
+
 ### Reset Transform and turned box (since 2026-12-09)
 - Why: Magnus (2026-12-08): images remember their original size, but after a rotation the box
   went upright again, so he couldn't see how the image was turned, and there was no way back to

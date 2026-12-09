@@ -234,11 +234,13 @@ pub(crate) fn apply_gradient(app: &mut PhotocraftApp) {
     app.ui.tool_options.shape_fill = true;
     if shapes.iter().any(|(_, f, _)| !matches!(f, Some(Fill::Gradient { .. }))) {
         let bounds = app.session.active().map(|st| {
-            shapes.iter().filter_map(|(id, ..)| match st.doc.layer(*id).map(|l| &l.content) {
-                Some(LayerContent::Shape(sh)) => sh.path.control_bounds(),
-                _ => None,
-            })
-            .fold(None::<(f64, f64, f64, f64)>, |acc, b| Some(acc.map_or(b, |a| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))))
+            shapes
+                .iter()
+                .filter_map(|(id, ..)| match st.doc.layer(*id).map(|l| &l.content) {
+                    Some(LayerContent::Shape(sh)) => sh.path.control_bounds(),
+                    _ => None,
+                })
+                .fold(None::<(f64, f64, f64, f64)>, |acc, b| Some(acc.map_or(b, |a| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))))
         });
         if let Some(Some((x0, y0, x1, y1))) = bounds {
             let o = &app.ui.tool_options;
@@ -264,10 +266,12 @@ pub(crate) fn open_gradient_editor(app: &mut PhotocraftApp) -> bool {
     // The editor edits the active layer: make the shape active (a Vector layer stays expanded).
     // An active shape with a gradient keeps the selection (the editor edits every selected shape
     // sharing it); otherwise the top shape becomes active.
-    let active_ok = app.session.active().and_then(|st| st.doc.layer(st.active_layer?)).is_some_and(|l| matches!(&l.content, LayerContent::Shape(sh) if matches!(sh.fill, Some(Fill::Gradient { .. }))));
-    if !active_ok
-        && let Err(e) = app.run("layer.select", json!({"layer": id.0}))
-    {
+    let active_ok = app
+        .session
+        .active()
+        .and_then(|st| st.doc.layer(st.active_layer?))
+        .is_some_and(|l| matches!(&l.content, LayerContent::Shape(sh) if matches!(sh.fill, Some(Fill::Gradient { .. }))));
+    if !active_ok && let Err(e) = app.run("layer.select", json!({"layer": id.0})) {
         report(app, Err(e));
         return false;
     }
@@ -464,6 +468,17 @@ pub(crate) fn shown(app: &PhotocraftApp, stroke: bool) -> Shown {
     }
 }
 
+/// A gradient's colour stops as display colours, for [`crate::widgets::gradient_rounded`].
+pub(crate) fn ramp_of(stops: &[(f32, photocraft_doc::Color)]) -> Vec<(f32, egui::Color32)> {
+    stops
+        .iter()
+        .map(|(t, c)| {
+            let v = c.to_rgba8();
+            (*t, egui::Color32::from_rgba_unmultiplied(v[0], v[1], v[2], v[3]))
+        })
+        .collect()
+}
+
 /// Paint a chip's content into `r` (`round`: a circle): its colour or gradient, or None's white
 /// with a red slash.
 pub(crate) fn paint_chip(p: &egui::Painter, r: egui::Rect, radius: f32, round: bool, shown: &Shown, danger: egui::Color32) {
@@ -478,28 +493,9 @@ pub(crate) fn paint_chip(p: &egui::Painter, r: egui::Rect, radius: f32, round: b
     match shown {
         Shown::Color(c) => fill(crate::shape_paint_ui::rgba32(*c)),
         Shown::Gradient(Fill::Gradient { stops, .. }) if !stops.is_empty() => {
-            // A left-to-right ramp through the stops, as the options bar's swatch.
-            let rgb = |c: &photocraft_doc::Color| {
-                let v = c.to_rgba8();
-                Color32::from_rgba_unmultiplied(v[0], v[1], v[2], v[3])
-            };
-            let mut ramp: Vec<(f32, Color32)> = stops.iter().map(|(t, c)| (t.clamp(0.0, 1.0), rgb(c))).collect();
-            let (first, last) = (ramp[0].1, ramp[ramp.len() - 1].1);
-            ramp.insert(0, (0.0, first));
-            ramp.push((1.0, last));
-            let mut mesh = egui::Mesh::default();
-            let inner = if round { r.shrink(r.width() * 0.15) } else { r };
-            for (i, (t, c)) in ramp.iter().enumerate() {
-                let x = inner.left() + inner.width() * t;
-                mesh.colored_vertex(egui::pos2(x, inner.top()), *c);
-                mesh.colored_vertex(egui::pos2(x, inner.bottom()), *c);
-                if i > 0 {
-                    let k = (i as u32) * 2;
-                    mesh.add_triangle(k - 2, k - 1, k);
-                    mesh.add_triangle(k - 1, k, k + 1);
-                }
-            }
-            p.add(mesh);
+            // Clipped to the chip's own shape (rounded box or circle), as a colour chip.
+            let radius = if round { r.width() / 2.0 } else { radius };
+            crate::widgets::gradient_rounded(p, r, radius, &ramp_of(stops));
         }
         Shown::Gradient(_) => fill(Color32::GRAY),
         Shown::None => {

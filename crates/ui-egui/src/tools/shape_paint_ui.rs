@@ -72,26 +72,8 @@ pub(crate) fn swatch(
             ui.painter().rect_filled(r.shrink(1.0), t.radius_sm, rgba32(c));
         }
         (None, Some(photocraft_doc::Fill::Gradient { stops, .. })) if !stops.is_empty() => {
-            // Gradient fills preview as a left-to-right ramp through their stops.
-            let rgb = |c: &photocraft_doc::Color| {
-                let v = c.to_rgba8();
-                Color32::from_rgba_unmultiplied(v[0], v[1], v[2], v[3])
-            };
-            let mut mesh = egui::Mesh::default();
-            let mut ramp: Vec<(f32, Color32)> = stops.iter().map(|(p, c)| (p.clamp(0.0, 1.0), rgb(c))).collect();
-            ramp.insert(0, (0.0, ramp[0].1));
-            ramp.push((1.0, ramp[ramp.len() - 1].1));
-            for (i, (p, c)) in ramp.iter().enumerate() {
-                let x = r.left() + r.width() * p;
-                mesh.colored_vertex(egui::pos2(x, r.top()), *c);
-                mesh.colored_vertex(egui::pos2(x, r.bottom()), *c);
-                if i > 0 {
-                    let k = (i as u32) * 2;
-                    mesh.add_triangle(k - 2, k - 1, k);
-                    mesh.add_triangle(k - 1, k, k + 1);
-                }
-            }
-            ui.painter().add(mesh);
+            // fork: clipped to the chip's rounded box, as a colour chip (UPSTREAM.md › Gradient chips).
+            crate::widgets::gradient_rounded(ui.painter(), r.shrink(1.0), t.radius_sm, &crate::hr_shape_paint::ramp_of(stops));
         }
         (None, Some(_)) => {}
         (None, None) => {
