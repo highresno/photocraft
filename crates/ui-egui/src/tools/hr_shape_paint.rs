@@ -32,9 +32,11 @@ fn solid(c: [f32; 4]) -> Fill {
     Fill::Solid(photocraft_doc::Color::rgba(c[0], c[1], c[2], c[3]))
 }
 
-/// Whether the colour chips are Fill and Stroke (see the module docs).
+/// Whether the colour chips are Fill and Stroke (see the module docs). Never while a mask is the
+/// target: then the chips, X, D, the Color Picker and the tool wheel work on the mask's own
+/// foreground/background pair and leave the shape's fill and stroke alone (Magnus 2026-12-09).
 pub(crate) fn vector_context(app: &PhotocraftApp) -> bool {
-    app.ui.tool_options.hr_vector_toolbar || crate::apply_color::recolours_shapes(app.ui.tool)
+    (app.ui.tool_options.hr_vector_toolbar || crate::apply_color::recolours_shapes(app.ui.tool)) && !app.any_mask_targeted()
 }
 
 /// The selected shapes (see the module docs) that can be edited, top first, with their paint.
@@ -583,5 +585,16 @@ mod tests {
         app.session.tools.background = [0.0, 0.0, 1.0, 1.0];
         assert!(!paint_changed(&mut app, true, None));
         assert!(shape(&app, id).stroke.is_none());
+    }
+
+    /// With the shape's mask targeted, X swaps the mask's colours, not the shape's fill and stroke.
+    #[test]
+    fn a_targeted_mask_keeps_x_off_the_shape() {
+        let (mut app, id) = app_with_shape();
+        app.run("layer.layerMask.revealAll", json!({})).unwrap();
+        assert!(app.ui.mask_target, "the new mask is targeted");
+        assert!(!vector_context(&app));
+        assert!(shortcut(&mut app, "tools.swapColors").is_none(), "X runs as usual");
+        assert!(shape(&app, id).fill.is_some(), "the fill stays");
     }
 }

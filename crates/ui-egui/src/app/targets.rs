@@ -73,6 +73,13 @@ impl PhotocraftApp {
         composite && st.doc.layer(id).and_then(|l| l.filter_stack()).is_some_and(|sm| !sm.smart_filters.is_empty()) // fork: live effects' masks too
     }
 
+    /// fork: any mask is the target (layer mask, vector mask, an effect's own mask or the overall
+    /// Effects mask), so the colour chips are a mask's foreground/background pair, not a shape's
+    /// Fill and Stroke (UPSTREAM.md › Fill and stroke chips).
+    pub fn any_mask_targeted(&self) -> bool {
+        self.layer_mask_targeted() || self.filter_mask_targeted() || self.vector_mask_targeted()
+    }
+
     /// The active layer's vector mask is the Layers panel's target, and no alpha channel or Quick
     /// Mask takes over (the engine routes those itself).
     pub fn vector_mask_targeted(&self) -> bool {

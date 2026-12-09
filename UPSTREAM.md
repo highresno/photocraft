@@ -2870,6 +2870,12 @@ the same commit. Format:
   `tools/shape_paint_ui.rs` `swatch`, `width_field`), and the Layers panel's blend mode, Opacity,
   Fill and locks also reach shapes picked with Direct Selection (`direct_picks`, fork lines in
   `panels/layers.rs`).
+- 2026-12-09 (Magnus: X with a shape's effect mask targeted also swapped the shape's fill and
+  stroke): the chips are Fill and Stroke only while no mask is the target. With a layer mask,
+  vector mask, an effect's own mask or the overall Effects mask targeted, X, D, the chips, the
+  Color Picker / Color panel and the tool wheel work on the mask's foreground/background pair and
+  leave the shape alone. One check: `vector_context` asks `PhotocraftApp::any_mask_targeted`
+  (`app/targets.rs`), so every Fill/Stroke path follows it. On sync: keep that check.
 
 ### Shape is called Vector (since 2026-12-05)
 - What: in the English UI, shape layers are "Vector" layers: Path to Vector, Vector to Path,
