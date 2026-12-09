@@ -789,8 +789,7 @@ fn default_colors_with_mask_targeted_resets_to_mask_colors() {
     s.tools.target_mask(true);
     s.execute("tools.setColors", json!({"foreground": "#112233", "background": "#445566"})).unwrap();
     s.execute("tools.defaultColors", json!({})).unwrap();
-    assert_eq!(s.tools.foreground, [1.0, 1.0, 1.0, 1.0]);
-    assert_eq!(s.tools.background, [0.0, 0.0, 0.0, 1.0]);
+    assert_eq!([s.tools.foreground, s.tools.background], ToolState::MASK_COLORS);
     s.tools.target_mask(false);
     assert_eq!(s.tools.foreground, [0.2, 0.4, 0.6, 1.0]);
     assert_eq!(s.tools.background, [0.8, 0.6, 0.4, 1.0]);
@@ -1810,24 +1809,25 @@ fn mask_and_pixels_keep_their_own_colour_pair() {
     const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
     const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
     const GRAY: [f32; 4] = [0.5, 0.5, 0.5, 1.0];
-    let [white, black] = ToolState::MASK_COLORS;
+    let [black, white] = ToolState::MASK_COLORS;
     let mut s = session_with_doc();
     s.execute("tools.setColors", json!({"foreground": "#ff0000", "background": "#0000ff"})).unwrap();
     let pair = |s: &Session| (s.tools.foreground, s.tools.background);
     assert!(!s.tools.target_mask(false), "already on the pixels: nothing changes");
     assert_eq!(pair(&s), (RED, BLUE));
     assert!(s.tools.target_mask(true));
-    assert_eq!(pair(&s), (white, black), "a mask starts at white/black");
+    assert_eq!(pair(&s), (black, white), "a mask starts at black/white");
     assert!(!s.tools.target_mask(true), "targeting it again changes nothing");
-    assert_eq!(pair(&s), (white, black));
+    assert_eq!(pair(&s), (black, white));
     s.tools.target_mask(false);
     assert_eq!(pair(&s), (RED, BLUE), "the pixels get their colours back");
     s.execute("tools.setColors", json!({"foreground": "#00ff00"})).unwrap();
     s.tools.target_mask(true);
-    assert_eq!(pair(&s), (white, black));
+    assert_eq!(pair(&s), (black, white));
     s.tools.target_mask(false);
     assert_eq!(pair(&s), (GREEN, BLUE), "a colour picked on the pixels is remembered");
-    // A colour picked while the mask is targeted is remembered for masks.
+    // fork: a colour picked while the mask is targeted lasts until the mask is left; the next
+    // mask starts at black/white again (UPSTREAM.md › Mask colours).
     s.tools.target_mask(true);
     s.execute("tools.setColors", json!({"foreground": "#808080"})).unwrap();
     let mask_fg = s.tools.foreground;
@@ -1835,7 +1835,8 @@ fn mask_and_pixels_keep_their_own_colour_pair() {
     s.tools.target_mask(false);
     assert_eq!(pair(&s), (GREEN, BLUE));
     s.tools.target_mask(true);
-    assert_eq!(pair(&s), (mask_fg, black));
+    assert_eq!(pair(&s), (black, white));
+    assert_ne!(mask_fg, black);
 }
 
 #[test]

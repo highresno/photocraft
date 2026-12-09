@@ -2458,19 +2458,19 @@ fn tool_colors_flush_swaps_and_defaults_on_exit_without_another_frame() {
 }
 
 #[test]
-fn tool_colors_keep_pixel_and_mask_pairs_when_exiting_on_a_mask() {
+fn tool_colors_keep_the_pixel_pair_when_exiting_on_a_mask() {
     let (mut app, store) = app_with_store();
     app.session.tools.foreground = [0.2, 0.4, 0.6, 1.0];
     app.session.tools.background = [0.9, 0.7, 0.3, 1.0];
     let pixels = [app.session.tools.foreground, app.session.tools.background];
     app.session.tools.target_mask(true);
     app.session.tools.foreground = [0.5, 0.5, 0.5, 1.0];
-    let masks = [app.session.tools.foreground, app.session.tools.background];
     crate::tool_memory::save_on_exit(&mut app).unwrap();
     let (mut restored, _) = app_with_saved(store.lock().unwrap().clone());
     assert_eq!([restored.session.tools.foreground, restored.session.tools.background], pixels);
+    // fork: a mask always starts at black/white (UPSTREAM.md › Mask colours).
     restored.session.tools.target_mask(true);
-    assert_eq!([restored.session.tools.foreground, restored.session.tools.background], masks);
+    assert_eq!([restored.session.tools.foreground, restored.session.tools.background], photocraft_engine::ToolState::MASK_COLORS);
 }
 
 #[test]

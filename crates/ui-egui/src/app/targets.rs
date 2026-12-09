@@ -8,6 +8,9 @@ pub(crate) fn adjustment_layer_active(st: &photocraft_engine::DocState) -> bool 
 }
 
 thread_local! {
+    /// fork: the pixel mask targeted last frame (`targeted_pixel_mask`), so moving straight to
+    /// another mask resets its colours too (UPSTREAM.md › Mask colours).
+    static MASK_KEY: std::cell::Cell<Option<(u64, u64, u64)>> = const { std::cell::Cell::new(None) };
     /// fork: set while "Apply Filter to Mask" opens its filter (UPSTREAM.md › Live Effects).
     static FILTER_ON_MASK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -217,7 +220,33 @@ impl PhotocraftApp {
         if self.ui.filter_mask_target.is_some() && !self.filter_mask_targeted() {
             self.ui.filter_mask_target = None;
         }
-        let mask = self.layer_mask_targeted() || self.filter_mask_targeted();
-        self.session.tools.target_mask(mask);
+        // fork: every pixel mask (layer, effect, Effects) starts at black/white each time it
+        // becomes the target, and the pixels' colours come back on leaving (UPSTREAM.md › Mask
+        // colours).
+        let key = self.targeted_pixel_mask();
+        let entered = self.session.tools.target_mask(key.is_some());
+        if !entered && key.is_some() && MASK_KEY.with(std::cell::Cell::get) != key {
+            self.session.tools.reset_mask_colors();
+        }
+        MASK_KEY.with(|c| c.set(key));
+    }
+
+    /// fork: which pixel mask is the target, as (document, layer, kind): kind 0 = layer mask,
+    /// 1 = the overall Effects mask, 2 + stage = an effect's own mask. `None`: the pixels.
+    fn targeted_pixel_mask(&self) -> Option<(u64, u64, u64)> {
+        let st = self.session.active()?;
+        let layer = st.active_layer?;
+        let stage = photocraft_engine::fx_layer_cmds::stage_mask_target(layer)
+            .filter(|s| st.doc.layer(layer).is_some_and(|l| l.effects.stage_masks.iter().any(|(id, _)| id == s)));
+        let kind = if let Some(s) = stage.filter(|_| self.filter_mask_targeted()) {
+            s.saturating_add(2)
+        } else if self.filter_mask_targeted() {
+            1
+        } else if self.layer_mask_targeted() {
+            0
+        } else {
+            return None;
+        };
+        Some((st.doc.id.0, layer.0, kind))
     }
 }

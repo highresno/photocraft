@@ -651,6 +651,20 @@ the same commit. Format:
   Adjustment/group layers and effect masks keep the rubylith (nothing of theirs is hidden). On
   sync: keep both checks.
 
+### Mask colours (since 2026-12-09)
+- What: whenever a pixel mask becomes the target (layer mask, an effect's own mask, the
+  Effects mask), the colours reset to black foreground, white background; he can pick others
+  while there, but the next mask starts at black/white again (also when moving straight from one
+  mask to another). Leaving the mask brings back the colours he had before. D on a mask gives
+  black/white. Upstream (Photoshop, #2166) remembered a separate mask pair starting at
+  white/black.
+- Why: Magnus 2026-12-09.
+- Files: engine `doc_state.rs` (`MASK_COLORS` black/white, `target_mask` always starts there,
+  `reset_mask_colors`), `crates/ui-egui/src/app/targets.rs` (`sync_mask_targets`,
+  `targeted_pixel_mask`, `MASK_KEY`), tests in `engine/src/tests.rs` and
+  `prefs/prefs_ui/tests.rs` updated to the new behaviour.
+- On sync: if upstream changes `target_mask` or the mask colour pair, keep the reset.
+
 ### One mask behaviour everywhere (since 2026-12-07)
 - What: every mask in the Layers panel (layer mask, vector mask, an effect's own mask, the
   overall Effects mask; on any layer kind: pixel, group, Vector, Smart, adjustment) behaves the

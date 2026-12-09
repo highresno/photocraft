@@ -245,9 +245,9 @@ impl ToolState {
         self.cmyk_picks.iter().rev().find(|(c, _)| *c == rgb).map(|(_, k)| *k)
     }
 
-    /// Photoshop's colour pair for a layer mask that has none yet: white foreground, black
-    /// background (reveal-paint first).
-    pub const MASK_COLORS: [[f32; 4]; 2] = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0]];
+    /// The colour pair a mask starts with: black foreground, white background (hide-paint first).
+    /// fork: Magnus 2026-12-09, was Photoshop's white/black (UPSTREAM.md › Mask colours).
+    pub const MASK_COLORS: [[f32; 4]; 2] = [[0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0, 1.0]];
 
     /// Note that `brush` or `current_preset` changed. Every setter of either (commands and the
     /// shell's tool-switch paths) calls this; the last-brush persistence only serialises when the
@@ -256,10 +256,10 @@ impl ToolState {
         self.brush_rev = self.brush_rev.wrapping_add(1);
     }
 
-    /// Switch the edit target between layer pixels and a layer mask. Like Photoshop, the mask and
-    /// the pixels keep separate app-wide foreground/background pairs: changing the target puts
-    /// the current pair aside and brings back the other one, so colours picked while a mask is
-    /// targeted are remembered for masks (#2166). The mask pair starts at [`Self::MASK_COLORS`].
+    /// Switch the edit target between layer pixels and a layer mask. The pixels' pair is put
+    /// aside while a mask is targeted and comes back when the pixels are again (#2166).
+    /// fork (Magnus 2026-12-09, UPSTREAM.md › Mask colours): a mask always starts at
+    /// [`Self::MASK_COLORS`], black/white, instead of the colours last picked on a mask.
     /// Returns whether the target changed.
     pub fn target_mask(&mut self, mask: bool) -> bool {
         if self.mask_targeted == mask {
@@ -267,9 +267,16 @@ impl ToolState {
         }
         self.mask_targeted = mask;
         let [fg, bg] = std::mem::replace(&mut self.other_colors, [self.foreground, self.background]);
-        self.foreground = fg;
-        self.background = bg;
+        [self.foreground, self.background] = if mask { Self::MASK_COLORS } else { [fg, bg] };
         true
+    }
+
+    /// fork: another mask became the target while one already was: start it at black/white too
+    /// (UPSTREAM.md › Mask colours).
+    pub fn reset_mask_colors(&mut self) {
+        if self.mask_targeted {
+            [self.foreground, self.background] = Self::MASK_COLORS;
+        }
     }
 }
 
