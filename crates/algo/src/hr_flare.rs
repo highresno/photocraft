@@ -138,6 +138,8 @@ impl HrDirt {
 pub enum HrFlarePart {
     /// Glow and halo.
     Glow,
+    /// The hot round centre.
+    Core,
     /// Starburst and rays.
     Starburst,
     Ghosts,
@@ -156,6 +158,9 @@ pub struct HrFlare {
     pub y: f32,
     /// Size in %, 100 = a quarter of the bounds' shorter side (10–400).
     pub size: f32,
+    /// fork: width along the angle against the height, in % (25–400, 100 = round): squashes the
+    /// whole flare, its ghosts included, into an oval turned with the angle.
+    pub stretch: f32,
     /// Brightness in % (0–300).
     pub intensity: f32,
     /// Turn of the starburst, rays, streak and ghost shapes, in degrees.
@@ -164,6 +169,9 @@ pub struct HrFlare {
     /// Light colour, straight sRGB 0–1.
     pub tint: [f32; 3],
     pub glow: f32,
+    /// The hot centre: brightness (0–300 %) and size (10–400 %).
+    pub core: f32,
+    pub core_size: f32,
     /// Stylised star rays (count 0–48), on top of the starburst.
     pub rays: f32,
     pub ghosts: f32,
@@ -213,11 +221,14 @@ impl HrFlare {
             x,
             y,
             size: 100.0,
+            stretch: 100.0,
             intensity: 100.0,
             angle: 0.0,
             lens,
             tint: [1.0, 0.94, 0.84],
             glow: 45.0,
+            core: 100.0,
+            core_size: 100.0,
             rays: 0.0,
             ghosts: 60.0,
             streak: 0.0,
@@ -305,11 +316,14 @@ impl HrFlare {
             x: f(self.x, 0.5, -4.0, 5.0),
             y: f(self.y, 0.5, -4.0, 5.0),
             size: f(self.size, d.size, 10.0, 400.0),
+            stretch: f(self.stretch, d.stretch, 25.0, 400.0),
             intensity: f(self.intensity, d.intensity, 0.0, 300.0),
             angle: if self.angle.is_finite() { (self.angle + 180.0).rem_euclid(360.0) - 180.0 } else { 0.0 },
             lens: self.lens,
             tint: [f(self.tint[0], 1.0, 0.0, 1.0), f(self.tint[1], 1.0, 0.0, 1.0), f(self.tint[2], 1.0, 0.0, 1.0)],
             glow: f(self.glow, d.glow, 0.0, 100.0),
+            core: f(self.core, d.core, 0.0, 300.0),
+            core_size: f(self.core_size, d.core_size, 10.0, 400.0),
             rays: f(self.rays, d.rays, 0.0, 48.0).round(),
             ghosts: f(self.ghosts, d.ghosts, 0.0, 100.0),
             streak: f(self.streak, d.streak, 0.0, 100.0),
@@ -358,6 +372,7 @@ impl HrFlare {
                     self.glow = 0.0;
                     self.halo = 0.0;
                 }
+                HrFlarePart::Core => self.core = 0.0,
                 HrFlarePart::Starburst => {
                     self.starburst = 0.0;
                     self.rays = 0.0;
@@ -381,6 +396,8 @@ struct Ghost {
     rgb: [f32; 3],
     /// Varies each ghost's texture.
     seed: u32,
+    /// Octaves of its texture: fine detail down to the pixel on big ghosts.
+    oct: u32,
 }
 
 /// A flare in pixel units, ready to shade.
@@ -392,6 +409,11 @@ struct Prep {
     sin: f32,
     tint: [f32; 3],
     glow: f32,
+    /// Core brightness and radius (px).
+    core: f32,
+    core_r: f32,
+    /// Width along the angle over the height (1 = round).
+    stretch: f32,
     rays: f32,
     ray_sharp: f32,
     streak: f32,
@@ -438,7 +460,9 @@ fn prep(fl: &HrFlare, b: Rect, optical: (f32, f32)) -> Option<Prep> {
                 // Ghosts take a little of the flare's tint, as the light they reflect.
                 rgb: [0, 1, 2].map(|k| g.rgb[k] * (0.6 + 0.4 * fl.tint[k]) * g.strength * ghost_amount),
                 seed: seed.wrapping_mul(31).wrapping_add(i as u32 * 7 + 1),
+                oct: 0,
             })
+            .map(|g| Ghost { oct: dirt::octaves(g.r / 1.7, 3), ..g })
             .collect()
     } else {
         Vec::new()
@@ -448,7 +472,9 @@ fn prep(fl: &HrFlare, b: Rect, optical: (f32, f32)) -> Option<Prep> {
     let halo = fl.halo / 100.0;
     let starburst = fl.starburst / 100.0;
     let star_reach = u * 2.6 * fl.star_size / 100.0;
-    let star = (starburst > 0.0).then(|| (star::star(fl.blades as u32, fl.roundness, fl.irregular, seed), starburst, star_reach));
+    let star = (starburst > 0.0).then(|| {
+        (star::star(fl.blades as u32, fl.roundness, fl.irregular, seed, star::grid_for(star_reach * fl.stretch.max(100.0) / 100.0)), starburst, star_reach)
+    });
     let dirt = (fl.dirt > 0.0).then(|| (fl.dirt_type, fl.dirt / 100.0, fl.dirt_scale, u * (0.5 + 3.0 * fl.dirt_spread / 100.0), seed));
     let reach =
         u * (0.6f32).max(if rays > 0.0 { 3.2 } else { 0.0 }).max(if halo > 0.0 { 1.6 } else { 0.0 }).max(if star.is_some() { star_reach / u } else { 0.0 });
@@ -460,6 +486,9 @@ fn prep(fl: &HrFlare, b: Rect, optical: (f32, f32)) -> Option<Prep> {
         sin,
         tint: fl.tint,
         glow,
+        core: fl.core / 100.0,
+        core_r: 0.05 * u * fl.core_size / 100.0,
+        stretch: fl.stretch / 100.0,
         rays,
         ray_sharp: 220.0 - 190.0 * soft,
         streak: fl.streak / 100.0,
@@ -469,7 +498,7 @@ fn prep(fl: &HrFlare, b: Rect, optical: (f32, f32)) -> Option<Prep> {
         chroma: fl.chroma / 100.0,
         sides: fl.blades as u32,
         roundness: fl.roundness / 100.0,
-        aspect: if fl.lens == HrFlareLens::Anamorphic { 1.8 } else { 1.0 },
+        aspect: if fl.lens == HrFlareLens::Anamorphic { 1.8 } else { 1.0 } * fl.stretch / 100.0,
         ghosts,
         star,
         dirt,
@@ -491,6 +520,14 @@ fn hash(i: u32) -> f32 {
 /// The light (linear-ish RGB, unbounded) of flare `p` at pixel centre (x, y), added to `acc`.
 fn shade(p: &Prep, x: f32, y: f32, acc: &mut [f32; 3]) {
     let (dx, dy) = (x - p.c.0, y - p.c.1);
+    // Stretch: measure in the flare's unsquashed space (along the angle divided by the stretch).
+    let (dx, dy) = if (p.stretch - 1.0).abs() > 1e-4 {
+        let along = (dx * p.cos + dy * p.sin) / p.stretch;
+        let perp = -dx * p.sin + dy * p.cos;
+        (along * p.cos - perp * p.sin, along * p.sin + perp * p.cos)
+    } else {
+        (dx, dy)
+    };
     let d = dx.hypot(dy);
     let u = p.u;
     let add = |acc: &mut [f32; 3], rgb: [f32; 3], v: f32| {
@@ -508,20 +545,22 @@ fn shade(p: &Prep, x: f32, y: f32, acc: &mut [f32; 3]) {
         // Lit by the light falling on the glass: strong in the flare's glow, gone further out.
         let lit = (-(d / spread).powi(2)).exp() * 0.8 + (-d / (spread * 0.35)).exp() * 0.4;
         if lit > 2e-3 {
-            let v = dirt::dirt(kind, (x - p.origin.0) / p.short, (y - p.origin.1) / p.short, scale, seed);
+            let v = dirt::dirt(kind, (x - p.origin.0) / p.short, (y - p.origin.1) / p.short, scale, seed, 1.0 / p.short);
             add(acc, p.tint, v * lit * amount * 0.7);
         }
     }
     if d < p.reach {
         // Core: a hot white centre fading into the tint.
-        let core = (-(d / (0.05 * u)).powi(2)).exp();
-        if core > 1e-4 {
-            add(acc, [1.0, 1.0, 1.0], 3.0 * core);
+        if p.core > 0.0 {
+            let core = (-(d / p.core_r.max(1e-3)).powi(2)).exp();
+            if core > 1e-4 {
+                add(acc, [1.0, 1.0, 1.0], 3.0 * core * p.core);
+            }
         }
         // Diffraction starburst, turned with the flare.
         if let Some((st, amount, reach)) = &p.star {
             let (lx, ly) = (dx * p.cos + dy * p.sin, -dx * p.sin + dy * p.cos);
-            let k = (star::N / 2) as f32 / reach.max(1e-3);
+            let k = (st.n / 2) as f32 / reach.max(1e-3);
             let v = st.sample(lx * k, ly * k);
             for c in 0..3 {
                 acc[c] += v[c] * (0.5 + 0.5 * p.tint[c]) * amount * 1.6 * p.gain;
@@ -587,7 +626,7 @@ fn shade(p: &Prep, x: f32, y: f32, acc: &mut [f32; 3]) {
             1.0
         };
         // Uneven inside, like light through real glass: a soft noise and a falloff to the rim.
-        let tex = 0.7 + 0.6 * dirt::fbm(lx / g.r * 1.7 + g.seed as f32 * 3.1, ly / g.r * 1.7, g.seed, 3);
+        let tex = 0.7 + 0.6 * dirt::fbm(lx / g.r * 1.7 + g.seed as f32 * 3.1, ly / g.r * 1.7, g.seed, g.oct);
         for (k, (a, rgb)) in acc.iter_mut().zip(g.rgb).enumerate() {
             let s = 1.0 + p.chroma * 0.08 * (k as f32 - 1.0);
             let t = r / (g.r * s * shape);
@@ -676,6 +715,28 @@ mod tests {
         let g = p.ghosts.iter().find(|g| (g.pos.0 - 80.0).abs() > 1.0).unwrap();
         let cross = (g.pos.0 - 80.0) * (150.0 - 90.0) - (g.pos.1 - 90.0) * (200.0 - 80.0);
         assert!(cross.abs() < 1e-2);
+    }
+
+    #[test]
+    fn the_core_can_go_and_a_stretched_flare_reaches_further_along_its_angle() {
+        let b = Rect::new(0, 0, 400, 400);
+        let mut f = HrFlare::preset(HrFlareLens::Zoom, 0.5, 0.5);
+        for part in [HrFlarePart::Glow, HrFlarePart::Starburst, HrFlarePart::Ghosts, HrFlarePart::Dirt] {
+            f.set_on(part, false);
+        }
+        let at = |f: &HrFlare, x: f32, y: f32| {
+            let p = prep(f, b, (0.5, 0.5)).unwrap();
+            let mut a = [0.0; 3];
+            shade(&p, x, y, &mut a);
+            a[1]
+        };
+        assert!(at(&f, 200.5, 200.5) > 0.5);
+        let mut no_core = f.clone();
+        no_core.set_on(HrFlarePart::Core, false);
+        assert!(at(&no_core, 200.5, 200.5) < 1e-3, "nothing left at the centre");
+        // Stretched along the angle (0°: horizontal), the core reaches further sideways than up.
+        f.stretch = 300.0;
+        assert!(at(&f, 212.0, 200.0) > at(&f, 200.0, 212.0) * 2.0);
     }
 
     #[test]

@@ -3,7 +3,8 @@
 //!
 //! - a click on the image adds a flare (with the selected one's look), and selects it;
 //! - drag a flare's dot to move it (Alt-drag moves a copy);
-//! - the selected flare shows its size as a dashed circle: drag the circle to resize;
+//! - the selected flare shows its size as a dashed circle (an oval when stretched): drag it to
+//!   resize; the handles at the ends of its axes stretch it along the angle or across it;
 //! - the small ring round its dot is its intensity: drag around it (one turn = 300 %);
 //! - the square on a line out of the circle turns its rays, streak and ghost shapes;
 //! - the diamond is the optical centre: the ghosts of every flare line up through it;
@@ -63,6 +64,7 @@ fn round(f: &HrFlare) -> HrFlare {
         x: r(f.x, 10000.0),
         y: r(f.y, 10000.0),
         size: r(f.size, 10.0),
+        stretch: r(f.stretch, 10.0),
         intensity: r(f.intensity, 10.0),
         angle: r(f.angle, 10.0),
         tint: f.tint.map(|c| r(c, 1000.0)),
@@ -109,10 +111,42 @@ fn circle_radius(b: [f64; 4], f: &HrFlare, xf: &ViewXform) -> f32 {
     ((unit(b, f) * 1.15) as f32 * xf.zoom_x()).max(MIN_CIRCLE)
 }
 
-/// The rotation handle, on a line out of the size circle along the flare's angle.
-fn turn_handle(c: Pos2, r: f32, angle: f32) -> Pos2 {
+/// fork: the size oval's screen half-axes: along the flare's angle (the stretch) and across it.
+fn oval(b: [f64; 4], f: &HrFlare, xf: &ViewXform) -> (f32, f32) {
+    let r = circle_radius(b, f, xf);
+    (r * f.stretch / 100.0, r)
+}
+
+/// The flare's axes on screen: along its angle and across it.
+fn axes(angle: f32) -> (egui::Vec2, egui::Vec2) {
     let (s, co) = angle.to_radians().sin_cos();
-    c + vec2(co, s) * (r + 16.0)
+    (vec2(co, s), vec2(-s, co))
+}
+
+/// How far (points) `at` is from the oval with half-axes `a` (along) and `bb` (across).
+fn oval_distance(c: Pos2, a: f32, bb: f32, angle: f32, at: Pos2) -> f32 {
+    let (u, v) = axes(angle);
+    let q = at - c;
+    let (lu, lv) = (q.dot(u), q.dot(v));
+    let d = lu.hypot(lv);
+    if d < 1e-3 {
+        return a.min(bb);
+    }
+    // The oval's radius in that direction.
+    let rho = a * bb / (bb * lu / d).hypot(a * lv / d).max(1e-6);
+    (d - rho).abs()
+}
+
+/// The stretch handles: the ends of the oval's axes, along the angle (`true`) and across it.
+fn stretch_handles(c: Pos2, a: f32, bb: f32, angle: f32) -> [(Pos2, bool); 4] {
+    let (u, v) = axes(angle);
+    [(c + u * a, true), (c - u * a, true), (c + v * bb, false), (c - v * bb, false)]
+}
+
+/// The rotation handle, on a line out of the size oval along the flare's angle.
+fn turn_handle(c: Pos2, a: f32, angle: f32) -> Pos2 {
+    let (s, co) = angle.to_radians().sin_cos();
+    c + vec2(co, s) * (a + 22.0)
 }
 
 /// The animatable value slots of the flares in `fields` (see `photocraft_doc::hr_anim::fx_value`).
@@ -204,7 +238,15 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 ui.label(tl!("Lens"));
                 if crate::widgets::dropdown(ui, "hr-flare-lens", tl!("Lens"), &mut lens, &options, 150.0) {
                     // A lens is a preset: its look, keeping where the flare is and how big and bright.
-                    *fl = HrFlare { x: fl.x, y: fl.y, size: fl.size, intensity: fl.intensity, angle: fl.angle, ..HrFlare::preset(lens, 0.0, 0.0) };
+                    *fl = HrFlare {
+                        x: fl.x,
+                        y: fl.y,
+                        size: fl.size,
+                        stretch: fl.stretch,
+                        intensity: fl.intensity,
+                        angle: fl.angle,
+                        ..HrFlare::preset(lens, 0.0, 0.0)
+                    };
                 }
             });
             ui.horizontal(|ui| {
@@ -214,8 +256,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                     fl.tint = srgb.map(|c| f32::from(c) / 255.0);
                 }
             });
-            let rows: [(&str, &str, &mut f32, std::ops::RangeInclusive<f32>, &str); 3] = [
+            let rows: [(&str, &str, &mut f32, std::ops::RangeInclusive<f32>, &str); 4] = [
                 ("Size", "size", &mut fl.size, 10.0..=400.0, "%"),
+                ("Stretch", "stretch", &mut fl.stretch, 25.0..=400.0, "%"),
                 ("Intensity", "intensity", &mut fl.intensity, 0.0..=300.0, "%"),
                 ("Angle", "angle", &mut fl.angle, -180.0..=180.0, "°"),
             ];
@@ -224,6 +267,10 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             }
             // fork: each part of the flare is a group its header's box turns off (UPSTREAM.md ›
             // Section headers with on/off); a setting sits in the group it changes most.
+            part_section(ui, fl, HrFlarePart::Core, "hr-flare-core", tl!("Core"), false, |ui, fl| {
+                value_row(ui, "Core Brightness", flare_slot(i, "core"), &mut fl.core, 0.0..=300.0, "%", false);
+                value_row(ui, "Core Size", flare_slot(i, "coreSize"), &mut fl.core_size, 10.0..=400.0, "%", false);
+            });
             part_section(ui, fl, HrFlarePart::Glow, "hr-flare-glow", tl!("Glow"), true, |ui, fl| {
                 value_row(ui, "Glow", flare_slot(i, "glow"), &mut fl.glow, 0.0..=100.0, "", false);
                 value_row(ui, "Halo", flare_slot(i, "halo"), &mut fl.halo, 0.0..=100.0, "", false);
@@ -282,7 +329,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     hint(
         ui,
         tl!(
-            "Click the image to add a flare. Drag a flare to move it (Alt-drag copies it), the dashed circle or its round handles to scale it (Shift: 10 % steps), the small ring around it to change its intensity, and the square to turn it. Drag the diamond to move the optical centre the ghosts line up with. Delete removes the selected flare."
+            "Click the image to add a flare. Drag a flare to move it (Alt-drag copies it), the dashed circle to scale it, its round handles to stretch it into an oval along or across its angle (Shift: 10 % steps), the small ring around it to change its intensity, and the square to turn it. Drag the diamond to move the optical centre the ghosts line up with. Delete removes the selected flare."
         ),
     );
     let typing = ui.ctx().memory(|m| m.focused().is_some());
@@ -370,6 +417,8 @@ enum Grab {
     Turn(usize),
     Intensity(usize),
     Size(usize),
+    /// A stretch handle: along the angle (`true`) or across it.
+    Stretch(usize, bool),
     Flare(usize),
     Optical,
     New,
@@ -384,16 +433,19 @@ fn grab(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> Grab {
         && let Some(fl) = list.get(i)
     {
         let c = centre(fl);
-        let r = circle_radius(b, fl, xf);
-        if turn_handle(c, r, fl.angle).distance(at) <= GRAB {
+        let (a, r) = oval(b, fl, xf);
+        if turn_handle(c, a, fl.angle).distance(at) <= GRAB {
             return Grab::Turn(i);
+        }
+        if let Some((_, along)) = stretch_handles(c, a, r, fl.angle).into_iter().find(|(h, _)| h.distance(at) <= GRAB) {
+            return Grab::Stretch(i, along);
         }
         let d = c.distance(at);
         if d > DOT + 2.0 && (d - RING).abs() <= RING_BAND {
             return Grab::Intensity(i);
         }
-        // The dashed circle scales the flare: anywhere on it, a generous band either side.
-        if (d - r).abs() <= SIZE_BAND {
+        // The dashed oval scales the flare: anywhere on it, a generous band either side.
+        if oval_distance(c, a, r, fl.angle, at) <= SIZE_BAND {
             return Grab::Size(i);
         }
     }
@@ -415,6 +467,20 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
     ctx.set_cursor_icon(match grab(f, xf, over) {
         Grab::Turn(_) | Grab::Intensity(_) => egui::CursorIcon::Alias,
         Grab::Size(_) => egui::CursorIcon::ResizeNeSw,
+        Grab::Stretch(i, along) => {
+            // The resize arrow nearest the axis the handle drags.
+            let angle = flares(f).get(i).map_or(0.0, |fl| fl.angle) + if along { 0.0 } else { 90.0 };
+            let a = angle.rem_euclid(180.0);
+            if !(22.5..157.5).contains(&a) {
+                egui::CursorIcon::ResizeHorizontal
+            } else if (67.5..112.5).contains(&a) {
+                egui::CursorIcon::ResizeVertical
+            } else if a < 90.0 {
+                egui::CursorIcon::ResizeNwSe
+            } else {
+                egui::CursorIcon::ResizeNeSw
+            }
+        }
         Grab::Flare(_) if alt => egui::CursorIcon::Copy,
         Grab::Flare(_) | Grab::Optical => egui::CursorIcon::Grab,
         Grab::New => egui::CursorIcon::Crosshair,
@@ -438,6 +504,12 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
                 let fl = list.get(i).cloned().unwrap_or_default();
                 let c = to_doc(b, f64::from(fl.x), f64::from(fl.y));
                 json!({"size": i, "d0": (doc[0] - c[0]).hypot(doc[1] - c[1]).max(1e-6), "s0": fl.size})
+            }
+            Grab::Stretch(i, along) => {
+                // Stretch from where the handle was grabbed, so it never jumps.
+                let fl = list.get(i).cloned().unwrap_or_default();
+                let c = to_doc(b, f64::from(fl.x), f64::from(fl.y));
+                json!({"stretch": i, "along": along, "d0": axis_reach(&fl, c, doc, along).max(1e-6), "s0": fl.size, "t0": fl.stretch})
             }
             Grab::Flare(mut i) => {
                 if alt
@@ -501,6 +573,24 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
             size = (size / 10.0).round() * 10.0;
         }
         fl.size = (size as f32).clamp(10.0, 400.0);
+    } else if let Some(i) = index("stretch")
+        && let Some(fl) = list.get_mut(i)
+    {
+        // Along the angle: the width (the stretch) follows the pointer, the height stays. Across
+        // it: the height (the size) follows, and the stretch makes up so the width stays.
+        let c = to_doc(b, f64::from(fl.x), f64::from(fl.y));
+        let along = drag.get("along").and_then(Value::as_bool).unwrap_or(true);
+        let k = axis_reach(fl, c, doc, along) / num("d0").max(1e-6);
+        let (s0, t0) = (num("s0").max(1.0), num("t0").max(1.0));
+        let shift = ctx.input(|i| i.modifiers.shift);
+        let step = |v: f64| if shift { (v / 10.0).round() * 10.0 } else { v };
+        if along {
+            fl.stretch = (step(t0 * k) as f32).clamp(25.0, 400.0);
+        } else {
+            let size = (step(s0 * k) as f32).clamp(10.0, 400.0);
+            fl.stretch = ((t0 * s0 / f64::from(size)) as f32).clamp(25.0, 400.0);
+            fl.size = size;
+        }
     } else if let Some(i) = index("intensity")
         && let Some(fl) = list.get_mut(i)
     {
@@ -526,11 +616,19 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
         }
     }
     set_flares(f, &list);
-    if let Some(i) = ["flare", "size", "intensity", "turn"].into_iter().find_map(index) {
+    if let Some(i) = ["flare", "size", "stretch", "intensity", "turn"].into_iter().find_map(index) {
         select(f, Some(i));
     }
     ctx.request_repaint();
     true
+}
+
+/// How far `doc` lies from the flare's centre `c` along its angle (`along`) or across it, in
+/// document pixels.
+fn axis_reach(fl: &HrFlare, c: [f64; 2], doc: [f64; 2], along: bool) -> f64 {
+    let (s, co) = f64::from(fl.angle).to_radians().sin_cos();
+    let (dx, dy) = (doc[0] - c[0], doc[1] - c[1]);
+    if along { (dx * co + dy * s).abs() } else { (-dx * s + dy * co).abs() }
 }
 
 /// Draw the flares' handles over the image.
@@ -558,20 +656,23 @@ pub(crate) fn draw_fields(fields: &Map<String, Value>, painter: &egui::Painter, 
             painter.circle_stroke(c, DOT, light);
             continue;
         }
-        let r = circle_radius(b, fl, xf);
-        painter.circle_stroke(c, r, dark);
-        let ring: Vec<Pos2> =
-            (0..=96).map(|n| c + vec2((n as f32 / 96.0 * std::f32::consts::TAU).cos(), (n as f32 / 96.0 * std::f32::consts::TAU).sin()) * r).collect();
+        let (a, r) = oval(b, fl, xf);
+        let (u, v) = axes(fl.angle);
+        let ring: Vec<Pos2> = (0..=96)
+            .map(|n| {
+                let t = n as f32 / 96.0 * std::f32::consts::TAU;
+                c + u * (a * t.cos()) + v * (r * t.sin())
+            })
+            .collect();
+        painter.add(egui::Shape::closed_line(ring.clone(), dark));
         painter.extend(egui::Shape::dashed_line(&ring, light, 6.0, 4.0));
-        // Four round handles on the circle show it can be dragged to scale.
-        for k in 0..4 {
-            let a = (fl.angle + 45.0 + 90.0 * k as f32).to_radians();
-            painter.circle(c + vec2(a.cos(), a.sin()) * r, HANDLE, Color32::WHITE, handle_stroke);
+        // Round handles at the ends of the axes stretch it along or across its angle.
+        for (h, _) in stretch_handles(c, a, r, fl.angle) {
+            painter.circle(h, HANDLE, Color32::WHITE, handle_stroke);
         }
-        // Rotation: a line out of the circle and a square at its end.
-        let h = turn_handle(c, r, fl.angle);
-        let (s, co) = fl.angle.to_radians().sin_cos();
-        let from = c + vec2(co, s) * r;
+        // Rotation: a line out of the oval and a square at its end.
+        let h = turn_handle(c, a, fl.angle);
+        let from = c + u * (a + HANDLE);
         painter.line_segment([from, h], dark);
         painter.line_segment([from, h], light);
         painter.rect(egui::Rect::from_center_size(h, vec2(HANDLE * 2.0, HANDLE * 2.0)), 1.0, Color32::WHITE, handle_stroke, egui::StrokeKind::Middle);

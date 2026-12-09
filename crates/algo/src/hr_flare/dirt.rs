@@ -66,12 +66,20 @@ fn dust(x: f32, y: f32, cell: f32, seed: u32) -> f32 {
     v
 }
 
-/// Smudges: large soft blotches, like a wiped fingerprint.
-fn smudges(x: f32, y: f32, cell: f32, seed: u32) -> f32 {
+/// fork: how many octaves of fractal noise with a base period of `period` pixels it takes to
+/// reach fine detail of about two pixels, so the noise stays sharp on large images (at least
+/// `min`, at most 12).
+pub(crate) fn octaves(period: f32, min: u32) -> u32 {
+    let n = if period.is_finite() && period > 2.0 { 1.0 + (period / 2.0).log(2.03).ceil() } else { 1.0 };
+    (n as u32).clamp(min, 12)
+}
+
+/// Smudges: large soft blotches, like a wiped fingerprint. `px` is one pixel in image units.
+fn smudges(x: f32, y: f32, cell: f32, seed: u32, px: f32) -> f32 {
     let s = 0.35 / cell.max(1e-4);
     // About four blotches across the image's shorter side at 100 %.
-    let n = fbm(x * s * 0.5, y * s * 0.5, seed + 11, 5);
-    let streaks = fbm(x * s * 0.2, y * s * 1.6, seed + 17, 3);
+    let n = fbm(x * s * 0.5, y * s * 0.5, seed + 11, octaves(1.0 / (s * 0.5 * px.max(1e-6)), 5));
+    let streaks = fbm(x * s * 0.2, y * s * 1.6, seed + 17, octaves(1.0 / (s * 1.6 * px.max(1e-6)), 3));
     smooth((n - 0.42) / 0.25) * (0.35 + 0.35 * streaks)
 }
 
@@ -101,14 +109,15 @@ fn scratches(x: f32, y: f32, cell: f32, seed: u32) -> f32 {
     v
 }
 
-/// The dirt at image point (x, y), in units of the image's shorter side; `scale` 25–400 %.
-pub(crate) fn dirt(kind: HrDirt, x: f32, y: f32, scale: f32, seed: u32) -> f32 {
+/// The dirt at image point (x, y), in units of the image's shorter side; `scale` 25–400 %; `px`
+/// is one pixel in those units (finer noise on bigger images).
+pub(crate) fn dirt(kind: HrDirt, x: f32, y: f32, scale: f32, seed: u32, px: f32) -> f32 {
     let cell = 0.045 * scale / 100.0;
     let v = match kind {
         HrDirt::Dust => dust(x, y, cell, seed),
-        HrDirt::Smudges => smudges(x, y, cell, seed),
+        HrDirt::Smudges => smudges(x, y, cell, seed, px),
         HrDirt::Scratches => scratches(x, y, cell, seed),
-        HrDirt::Mixed => 0.7 * dust(x, y, cell, seed) + 0.4 * smudges(x, y, cell, seed) + 0.5 * scratches(x, y, cell, seed),
+        HrDirt::Mixed => 0.7 * dust(x, y, cell, seed) + 0.4 * smudges(x, y, cell, seed, px) + 0.5 * scratches(x, y, cell, seed),
     };
     v.clamp(0.0, 1.5)
 }
@@ -120,7 +129,7 @@ mod tests {
     #[test]
     fn dirt_is_finite_and_uneven() {
         for kind in HrDirt::ALL {
-            let vals: Vec<f32> = (0..400).map(|i| dirt(kind, (i % 20) as f32 * 0.031, (i / 20) as f32 * 0.029, 100.0, 3)).collect();
+            let vals: Vec<f32> = (0..400).map(|i| dirt(kind, (i % 20) as f32 * 0.031, (i / 20) as f32 * 0.029, 100.0, 3, 0.001)).collect();
             assert!(vals.iter().all(|v| v.is_finite() && *v >= 0.0));
             let (lo, hi) = vals.iter().fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
             assert!(hi > lo + 0.05, "{kind:?} is flat");

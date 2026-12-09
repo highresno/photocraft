@@ -136,7 +136,7 @@ const fn field(key: &'static str, label: &'static str, unit: &'static str, perce
 }
 
 /// A flare's animatable values, by `slot % 16`.
-pub const FLARE_FIELDS: [FxField; 12] = [
+pub const FLARE_FIELDS: [FxField; 13] = [
     field("x", "Position X", "", true, 1e-5),
     field("y", "Position Y", "", true, 1e-5),
     field("size", "Size", "%", false, 5e-3),
@@ -149,10 +149,11 @@ pub const FLARE_FIELDS: [FxField; 12] = [
     field("halo", "Halo", "", false, 5e-3),
     field("chroma", "Chromatic Aberration", "", false, 5e-3),
     field("softness", "Softness", "", false, 5e-3),
+    field("stretch", "Stretch", "%", false, 5e-3),
 ];
 /// More of a flare's animatable values (the realism settings), by `(slot - FX_MORE) % 16`. They
 /// have their own slot block so slots keyed before they existed keep their meaning.
-pub const FLARE_MORE: [FxField; 9] = [
+pub const FLARE_MORE: [FxField; 11] = [
     field("roundness", "Blade Roundness", "", false, 5e-3),
     field("starburst", "Starburst", "", false, 5e-3),
     field("starSize", "Starburst Size", "%", false, 5e-3),
@@ -162,6 +163,8 @@ pub const FLARE_MORE: [FxField; 9] = [
     field("dirt", "Lens Dirt", "", false, 5e-3),
     field("dirtScale", "Dirt Scale", "%", false, 5e-3),
     field("dirtSpread", "Dirt Spread", "", false, 5e-3),
+    field("core", "Core Brightness", "%", false, 5e-3),
+    field("coreSize", "Core Size", "%", false, 5e-3),
 ];
 /// First slot of [`FLARE_MORE`]'s block (flare `(slot - FX_MORE) / 16`).
 pub const FX_MORE: u16 = 0x8000;

@@ -662,6 +662,26 @@ the same commit. Format:
     `imageCoating`). Settings in folding sections of the flare panel; new numeric values keyable
     (`hr_anim.rs` `FLARE_MORE` slots from `FX_MORE` = 0x8000, `IMAGE_FIELDS` from `FX_IMAGE`
     = 0xFFE0, so older keyed slots keep their meaning).
+- 2026-12-09 (Magnus, via grill cards):
+  - Core section: the hot round centre is its own group (`HrFlarePart::Core`) with on/off, Core
+    Brightness (0–300 %) and Core Size (10–400 %); off leaves only streak/glow/etc. Before, the
+    core was always drawn.
+  - Stretch (25–400 %, 100 = round): squashes the whole flare into an oval along its angle, ghosts
+    included (each ghost oval, still on the optical axis); the renderer measures in the
+    unsquashed frame (`shade`). On the canvas the size circle is an oval; the round handles sit at
+    its axis ends: along the angle they change the stretch, across it the size (stretch makes up
+    so the width stays). Shift: 10 % steps. The dashed outline still scales uniformly.
+  - New keyable slots appended (`FLARE_FIELDS` + `stretch`, `FLARE_MORE` + `core`, `coreSize`), so
+    older keys keep their meaning; old files load with core 100 %, stretch 100 % (serde default).
+  - Sharp at full size: the starburst's FFT grid follows its size on screen (256–2048, power of
+    two, `star::grid_for`; cache capped at ~3 largest patterns), instead of a 256 grid stretched
+    10–20×. Smudge and ghost noise get octaves down to ~2 px (`dirt::octaves`).
+  - Follows the layer: a Move (`layer.translate`, `layer_multi_cmds/moves.rs` `// fork:` line)
+    carries effect points by its exact offset (`hr_flare_follow::translate`), so a flare on an
+    empty layer (no content box) moves too. `follow` skips a layer whose effect params the edit
+    already changed, or whose artboard moved with it (points are board fractions).
+  - On sync: if upstream changes `translate` in `moves.rs`, keep the fork line after
+    `move_layers_wrapped`.
 
 ### Edit Artboards toggle (since 2026-12-07)
 - What: artboards are locked on the canvas. No tool moves or resizes them and a click never picks
