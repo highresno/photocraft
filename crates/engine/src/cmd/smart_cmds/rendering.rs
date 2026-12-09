@@ -339,7 +339,8 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     // fork: centred and canvas-sized filters (Lens Flare, Radial Blur, Clouds…) use the layer's
     // artboard as the canvas, so they stay put when other boards change the hidden canvas
     // (UPSTREAM.md › The active artboard is the canvas).
-    let board = crate::fx_layer_cmds::stack_owner(&doc.layers, sm).map_or(canvas, |l| crate::artboard_cmds::hr_canvas::rect(doc, Some(l.id)));
+    // fork: the stack's edges are its artboard's too (UPSTREAM.md › Layers render only inside their artboard).
+    let board = crate::fx_layer_cmds::stack_owner(&doc.layers, sm).map_or(canvas, |l| crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id));
     if board != canvas {
         let mut h = blake3::Hasher::new();
         h.update(&placed_key);
@@ -364,7 +365,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             },
         };
         // Edge pixels repeat at the canvas ∪ placed-content edge, as for layer filters.
-        let stage = Stage { extent: canvas.union(&surface.content_bounds()), surface };
+        let stage = Stage { extent: board.union(&surface.content_bounds()), surface }; // fork: board edge
         stack_cache::put(placed_key, &stage);
         Ok(stage)
     };
@@ -446,7 +447,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
                 }
                 // fork: a filter run on some colour channels leaves the others as they were.
                 if let Some(bits) = f.params.get(crate::fx_layer_cmds::STAGE_CHANNELS).and_then(Value::as_u64) {
-                    let extent = canvas.union(&cur.surface.content_bounds());
+                    let extent = board.union(&cur.surface.content_bounds()); // fork: board edge
                     crate::color_channels::restrict_surface_in(&cur.surface, &mut out, crate::color_channels::ColorChannels::from_bits(bits), extent)?;
                 }
                 (out, cur.extent)
@@ -466,11 +467,17 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         stack_cache::put(*key, &cur);
     }
     ctx.progress(1.0, "");
-    Ok(Some(match crate::fx_layer_cmds::effects_mask(sm) {
+    let mut out = match crate::fx_layer_cmds::effects_mask(sm) {
         // fork: Feather and Expand of the Effects mask too (UPSTREAM.md › One mask system).
         Some(m) => photocraft_compose::filter_mask::mix(&placed()?.surface, &cur.surface, &crate::fx_layer_cmds::effective_stage_mask(m, canvas)),
         None => cur.surface,
-    }))
+    };
+    // fork: an Adjustment Layer is a picture of its board: an effect that spreads (a shadow, a
+    // glow) stops at the board's edge (UPSTREAM.md › Layers render only inside their artboard).
+    if !sm.is_live() && crate::fx_layer_cmds::is_effect(sm) {
+        crate::layer_multi_cmds::clip_to_rect(&mut out, board);
+    }
+    Ok(Some(out))
 }
 
 /// Bytes held by rendered smart filter stages.

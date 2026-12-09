@@ -31,6 +31,18 @@ pub fn rect(doc: &Document, active: Option<LayerId>) -> Rect {
         .unwrap_or_else(|| doc.bounds())
 }
 
+/// The area layer `id` lives in: its own artboard while the model is on, else the document's
+/// canvas. Whatever is rendered over "the whole canvas" for one layer (an After Effects-style
+/// Adjustment Layer's picture of the layers below, a fill layer's fill, a live effect's edge)
+/// and what Copy lifts from it stays inside this, so nothing shows past the board when the layer
+/// is copied, exported or framed (UPSTREAM.md › Layers render only inside their artboard).
+pub fn layer_rect(doc: &Document, id: LayerId) -> Rect {
+    if !enabled() {
+        return doc.bounds();
+    }
+    doc.artboard_of(id).and_then(|b| doc.layer(b)).and_then(Layer::artboard).map(|a| a.rect.intersect(&doc.bounds())).filter(|r| !r.is_empty()).unwrap_or_else(|| doc.bounds())
+}
+
 /// [`rect`] for the session's active document (`None` without one).
 pub fn rect_of(s: &Session) -> Option<Rect> {
     let d = s.active()?;

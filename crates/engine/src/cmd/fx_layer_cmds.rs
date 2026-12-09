@@ -99,6 +99,9 @@ pub(crate) struct FxSource {
     raw: Option<Surface>,
     /// fork: the layer whose masks cut `raw` before the effects run.
     owner: Option<Box<Layer>>,
+    /// fork: where the layers below are rendered: the effect layer's artboard, not the hidden
+    /// canvas behind every board (UPSTREAM.md › Layers render only inside their artboard).
+    area: Rect,
 }
 
 impl FxSource {
@@ -113,8 +116,14 @@ impl FxSource {
         }
         let mut d = doc.clone();
         d.layers = self.below.clone();
-        photocraft_compose::composite_to_surface(&d, doc.bounds(), doc.pixel_format(), None)
+        photocraft_compose::composite_to_surface(&d, self.area, doc.pixel_format(), None)
     }
+}
+
+/// fork: the area effect stack `sm` renders over: its layer's artboard (the document's canvas
+/// with the artboard model off or no layer found).
+fn stack_area(doc: &Document, sm: &SmartObject) -> Rect {
+    stack_owner(&doc.layers, sm).map_or_else(|| doc.bounds(), |l| crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id))
 }
 
 /// `Some` for an effect layer of `doc`: the key its composite below is cached under. The same
@@ -127,14 +136,14 @@ pub(crate) fn source(doc: &Document, sm: &SmartObject) -> Option<FxSource> {
         return None;
     }
     let below = below_of(doc, sm.contents_id).unwrap_or(&[]);
-    let (canvas, fmt) = (doc.bounds(), doc.pixel_format());
+    let (canvas, fmt) = (stack_area(doc, sm), doc.pixel_format()); // fork: its artboard
     let mut memos = MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(i) = memos.iter().position(|m| m.contents == sm.contents_id && m.canvas == canvas && m.fmt == fmt) {
         let m = memos.remove(i);
         if crate::layer_multi_cmds::stack_pixels_equal(&m.below, below) {
             let key = m.key;
             memos.push(m);
-            return Some(FxSource { key, below: below.to_vec(), raw: None, owner: None });
+            return Some(FxSource { key, below: below.to_vec(), raw: None, owner: None, area: canvas });
         }
     }
     let mut h = blake3::Hasher::new();
@@ -147,14 +156,14 @@ pub(crate) fn source(doc: &Document, sm: &SmartObject) -> Option<FxSource> {
     while memos.len() > MEMO_ENTRIES {
         memos.remove(0);
     }
-    Some(FxSource { key, below: below.to_vec(), raw: None, owner: None })
+    Some(FxSource { key, below: below.to_vec(), raw: None, owner: None, area: canvas })
 }
 
 /// Whether the effect layer with `contents` was last rendered from other layers than the ones
 /// now below it in `doc`.
-fn stale(doc: &Document, contents: SmartContentsId) -> bool {
+fn stale(doc: &Document, id: LayerId, contents: SmartContentsId) -> bool {
     let below = below_of(doc, contents).unwrap_or(&[]);
-    let (canvas, fmt) = (doc.bounds(), doc.pixel_format());
+    let (canvas, fmt) = (crate::artboard_cmds::hr_canvas::layer_rect(doc, id), doc.pixel_format()); // fork: its artboard
     let memos = MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
     !memos.iter().any(|m| m.contents == contents && m.canvas == canvas && m.fmt == fmt && crate::layer_multi_cmds::stack_pixels_equal(&m.below, below))
 }
@@ -208,7 +217,7 @@ pub(crate) fn refresh_all(doc: &mut Document) {
             Some(LayerContent::Smart(sm)) => sm.contents_id,
             _ => contents,
         };
-        if visible && (fresh || stale(doc, contents)) {
+        if visible && (fresh || stale(doc, id, contents)) {
             let _ = crate::smart_cmds::refresh(doc, id);
         }
     }
@@ -555,7 +564,8 @@ fn fill_source(doc: &Document, l: &Layer) -> Surface {
     let mut only = Layer::new(l.name.clone(), l.content.clone());
     only.fill_cache = l.fill_cache.clone();
     solo.layers = vec![only];
-    photocraft_compose::composite_to_surface(&solo, doc.bounds(), doc.pixel_format(), None)
+    // fork: over its artboard, not the hidden canvas (UPSTREAM.md › Layers render only inside their artboard).
+    photocraft_compose::composite_to_surface(&solo, crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id), doc.pixel_format(), None)
 }
 
 /// The layer whose live filter stack has `contents`.
@@ -575,7 +585,7 @@ fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
     let fmt = doc.pixel_format();
     let owner = live_owner(&doc.layers, sm.contents_id);
     // fork: a group's source is its children's composite, rendered only when they changed.
-    let group = owner.and_then(|l| composed_fingerprint(l, doc.bounds()));
+    let group = owner.and_then(|l| composed_fingerprint(l, crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id)));
     let fresh_raw = || match owner {
         Some(l) if l.is_group() => group_source(doc, l).unwrap_or_else(|| Surface::new(fmt)),
         Some(l) if matches!(l.content, LayerContent::Fill(_)) => fill_source(doc, l),
@@ -598,7 +608,7 @@ fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
             memos.push(m);
             drop(memos);
             let (raw, owner) = shown(raw);
-            return FxSource { key, below: Vec::new(), raw, owner };
+            return FxSource { key, below: Vec::new(), raw, owner, area: doc.bounds() };
         }
     }
     drop(memos);
@@ -618,7 +628,7 @@ fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
     }
     drop(memos);
     let (raw, owner) = shown(raw);
-    FxSource { key, below: Vec::new(), raw, owner }
+    FxSource { key, below: Vec::new(), raw, owner, area: doc.bounds() }
 }
 
 /// Re-render the live filters of every layer whose pixels changed (or that has no render yet).

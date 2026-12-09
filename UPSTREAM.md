@@ -138,6 +138,27 @@ the same commit. Format:
   in `cmd.rs` near our `hr_registry` line, keep the one line. A new fork command module goes in
   `hr_registry::specs`, never in `cmd.rs`.
 
+### Layers render only inside their artboard (since 2026-12-09)
+- What: an After Effects-style Adjustment Layer (effect layer) renders the layers below it only
+  over its own artboard, and its effects stop at the board's edge, so its box, Copy and every
+  export are the board's size. A fill layer's Effects start from its fill over its board. Live
+  and smart filter stacks repeat edge pixels at the board's edge (as destructive filters already
+  did). Copy, Layer via Copy, Copy of a mask and Auto Tone/Contrast/Color of one layer take only
+  what its board shows (Copy Full Layers still takes everything).
+- Why: Magnus (2026-12-09) copied a FLARE Adjustment Layer and got a picture twice the board's
+  width: it rendered over the hidden canvas behind every board (which only grows). Finishes the
+  2026-12-08 rule "the active artboard is the canvas" for everything that renders per layer.
+- How: one rule, `artboard_cmds::hr_canvas::layer_rect(doc, layer)` (the layer's board; the
+  document's canvas with the model off, so upstream's tests keep their behaviour);
+  `hr_model::preview_bounds` now calls it. `fx_layer_cmds` (`FxSource::area`, `stack_area`,
+  `stale` keyed by the board, `fill_source`), `fx_layer_cmds/hr_shown.rs`,
+  `smart_cmds/rendering.rs` (`render_in`: board extent, effect layers clipped with
+  `layer_multi_cmds::clip_to_rect`, now `pub(crate)`), `edit_cmds.rs` (`copy`, Layer via Copy,
+  `copy_mask`, `auto_adjust`). Test `effect_layers_and_copy_stay_inside_their_board` in
+  `crates/engine/tests/hr_artboard_membership.rs`; its `doc.bounds()` ratchet lowered to 528.
+- On sync: if upstream changes how effect layers or smart stacks pick their canvas, or `copy`'s
+  single-layer arm, route the area through `hr_canvas::layer_rect` again.
+
 ### The active artboard is the canvas (since 2026-12-08)
 - What: the artboard you work in (the active layer's board, picked in Layers or on the canvas)
   behaves like a Photoshop canvas, and switching board switches everything with it. Rulers count

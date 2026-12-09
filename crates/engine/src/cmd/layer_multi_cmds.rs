@@ -17,6 +17,7 @@ mod align;
 mod damage;
 pub mod hr_align; // fork: UPSTREAM.md › Align panel like Vector's
 mod moves;
+pub(crate) use moves::clip_to_rect; // fork: Adjustment Layers stop at their board
 mod selection;
 mod structure;
 

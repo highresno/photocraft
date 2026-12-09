@@ -63,7 +63,7 @@ pub(crate) fn stamp(doc: &Document, l: &Layer) -> [u8; 32] {
     match (&l.content, l.source_surface()) {
         (_, Some(s)) => h.update(&print(s).0),
         (LayerContent::Group(_), None) => h.update(&super::group_fingerprint(l).0),
-        (LayerContent::Fill(_), None) => h.update(&super::fill_fingerprint(l, doc.bounds())),
+        (LayerContent::Fill(_), None) => h.update(&super::fill_fingerprint(l, crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id))),
         _ => h.update(b"none"),
     };
     *h.finalize().as_bytes()

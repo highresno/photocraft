@@ -534,7 +534,7 @@ fn shifted_piece(s: &photocraft_raster::Surface, dest: photocraft_geom::Rect, fr
 /// Drop samples `translated` kept because a tile-aligned shift clones whole 256×256 tiles.
 /// Only stored tiles are visited, so a sparse layer on a large canvas does not allocate the
 /// empty space between them.
-fn clip_to_rect(s: &mut photocraft_raster::Surface, dest: photocraft_geom::Rect) {
+pub(crate) fn clip_to_rect(s: &mut photocraft_raster::Surface, dest: photocraft_geom::Rect) {
     let coords: Vec<_> = s.tiles().map(|(c, _)| *c).collect();
     if coords.is_empty() {
         return;

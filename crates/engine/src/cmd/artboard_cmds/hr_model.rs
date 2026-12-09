@@ -447,10 +447,7 @@ fn view_board(doc: &Document, active: Option<LayerId>) -> Option<LayerId> {
 /// layer's composite or a loose layer's pixels would otherwise bring the whole hidden canvas,
 /// pasteboard and other boards along), else the canvas.
 pub fn preview_bounds(doc: &Document, layer: LayerId) -> Rect {
-    if !enabled() {
-        return doc.bounds();
-    }
-    doc.artboard_of(layer).and_then(|b| doc.layer(b)).and_then(Layer::artboard).map_or_else(|| doc.bounds(), |a| a.rect.intersect(&doc.bounds()))
+    super::hr_canvas::layer_rect(doc, layer)
 }
 
 /// Artboards are always transparent, as in Illustrator: a board that paints a colour (white from

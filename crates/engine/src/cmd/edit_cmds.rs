@@ -349,7 +349,11 @@ fn copy(s: &mut Session, merged: bool) -> Result<Value> {
             copy_linked_sources(&d.doc, copies)?;
         }
         match (d.doc.layer(id).and_then(Layer::surface).filter(|_| several.is_empty()), &layers) {
-            (Some(surf), _) => Clip { components: None, layers, ..lift(surf, d.doc.selection.as_ref(), canvas)? },
+            // fork: one layer's pixels are cut at its artboard, as the canvas shows them
+            // (UPSTREAM.md › Layers render only inside their artboard); Copy Full Layers keeps all.
+            (Some(surf), _) => {
+                Clip { components: None, layers, ..lift(surf, d.doc.selection.as_ref(), crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id))? }
+            }
             // A group or fill layer has no pixels of its own: the clipboard pixels are what it
             // shows. Adjustment layers show nothing by themselves, so their clip spans the canvas
             // they apply to: Paste places them as a full-canvas layer, and the UI still mirrors
@@ -517,8 +521,8 @@ fn join_board(doc: &mut Document, id: LayerId, board: LayerId, clipped: bool) {
 /// another layer's mask (targeted, #1035), in this or another document.
 fn copy_mask(s: &mut Session, filter: bool) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let canvas = d.doc.bounds();
     let id = d.active_layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+    let canvas = crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id); // fork: its board
     let layer = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let mask = crate::mask_view_cmds::viewed_mask(layer, filter)
         .ok_or_else(|| EngineError::Other(if filter { "the active layer has no filter mask" } else { "the active layer has no layer mask" }.into()))?;
@@ -848,7 +852,7 @@ fn layer_via(s: &mut Session, cut: bool) -> Result<Value> {
         return Ok(json!({"layer": nid.0}));
     }
     let surf = d.doc.layer(id).and_then(Layer::surface).ok_or(EngineError::Other("the active layer has no pixels".into()))?;
-    let clip = lift(surf, d.doc.selection.as_ref(), d.doc.bounds())?;
+    let clip = lift(surf, d.doc.selection.as_ref(), crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id))?; // fork: its board
     if clip.bounds.is_empty() {
         return Err(EngineError::Other("Could not complete the command: the selected area is empty".into()));
     }
@@ -958,7 +962,8 @@ fn auto_adjust(s: &mut Session, kind: &str) -> Result<Value> {
     let id = active_id(s)?;
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let surf = d.doc.layer(id).and_then(Layer::surface).ok_or(EngineError::Other("the active layer has no pixels".into()))?;
-    let area = d.doc.selection.as_ref().map_or(d.doc.bounds(), |m| m.content_bounds()).intersect(&d.doc.bounds());
+    let board = crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id); // fork: its board, not the hidden canvas
+    let area = d.doc.selection.as_ref().map_or(board, |m| m.content_bounds()).intersect(&board);
     let h = histograms(surf, area);
     let clip = 0.001;
     let mut per = [LevelsChannel::default(), LevelsChannel::default(), LevelsChannel::default()];

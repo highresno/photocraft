@@ -243,7 +243,7 @@ fn a_guide_belongs_to_its_board_and_moves_with_it() {
 /// storage area can stay, and the baseline is raised by that many.
 #[test]
 fn no_new_feature_measures_the_hidden_canvas() {
-    const BASELINE: usize = 532;
+    const BASELINE: usize = 528;
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut n = 0;
     let mut stack = vec![root.join("engine/src"), root.join("ui-egui/src")];
@@ -262,4 +262,27 @@ fn no_new_feature_measures_the_hidden_canvas() {
         }
     }
     assert!(n <= BASELINE, "{n} uses of doc.bounds()/doc.size (baseline {BASELINE}): new code must ask hr_canvas for the canvas");
+}
+
+/// An Adjustment Layer (effect layer) is a picture of its own board, and Copy of a layer that
+/// hangs past its board takes only what the board shows (UPSTREAM.md › Layers render only inside
+/// their artboard). Before, both covered the hidden canvas behind every board: a copied FLARE
+/// layer came out twice the board's width.
+#[test]
+fn effect_layers_and_copy_stay_inside_their_board() {
+    let (mut s, a, _) = two_boards();
+    let ra = rect_of(&s, a);
+    let top = s.active().unwrap().doc.layer(a).unwrap().children().and_then(|c| c.last()).map(|l| l.id).unwrap_or(a);
+    s.execute("layer.select", json!({"layer": top.0})).unwrap();
+    // A square running past board A's right edge, into the gap between the boards.
+    let wide = square(&mut s, Rect::new(ra.x0 + 10, ra.y0 + 10, ra.x1 + 15, ra.y0 + 40));
+    assert_eq!(board_of(&s, wide), Some(a));
+    let fx = id(&s.execute("layer.new.effectLayer", json!({})).unwrap());
+    let shown = s.active().unwrap().doc.layer(fx).and_then(Layer::surface).map(photocraft_raster::Surface::content_bounds).unwrap();
+    assert!(!shown.is_empty(), "the effect layer shows the square below it");
+    assert_eq!(shown.intersect(&ra), shown, "the effect layer stays inside its board: {shown:?} vs {ra:?}");
+    s.execute("layer.select", json!({"layer": wide.0})).unwrap();
+    let b = s.execute("edit.copy", json!({})).unwrap()["bounds"].clone();
+    let x1 = b[0].as_i64().unwrap() + b[2].as_i64().unwrap();
+    assert!(x1 <= i64::from(ra.x1), "Copy stops at the board's edge: {b} vs {ra:?}");
 }
