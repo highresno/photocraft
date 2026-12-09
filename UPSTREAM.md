@@ -3809,15 +3809,20 @@ the same commit. Format:
   marked `// fork:`.
 - On sync: keep the branches if upstream changes the row double-click handling.
 
-### Folded effects keep their Effects row (since 2026-12-08)
-- What: when a layer's effects are folded (double-click, the triangle, Collapse all), the
-  "Effects" row stays under the layer and shows how many effects it holds ("Effects 3").
-  Double-clicking that row brings the effects back; the triangle and Expand all still work.
-- Why: Magnus found folded effects hard to get back once the Effects row vanished too.
-- Files: `panels/layers.rs` (always calls the effects rows, with `folded`), `panels/smart_ui.rs`
-  (`filter_rows` `collapsed`, `folded_name`), `panels/layer_drag.rs` (`effect_rows` `folded`),
-  marked `// fork:`.
-- On sync: if upstream changes how folded effects are drawn, keep the header-only branch.
+### Effects fold like a group (since 2026-12-09; was "Folded effects keep their Effects row", 12-08)
+- What: a layer's effects list folds like a group's contents: the triangle (drawn by the same
+  `layer_tree_ui::paint_disclosure` as a group's), double-click or Collapse all hides the whole
+  list, the "Effects" row too; the Effects rings on the row's right still show it has effects. Open,
+  the "Effects" row (eye for all, overall mask) leads the list. Adding an effect to a folded list
+  opens it. (12-08 to 12-09 a folded list kept an "Effects N" row; Magnus 2026-12-09: "Effects N
+  never needs to show alone".)
+- Why: Magnus wants layers with effects to collapse exactly like a folder, so the panel reads as
+  one tree.
+- Files: `panels/layers.rs` (skips the effects rows when folded, `// fork:`),
+  `panels/hr_layers_finder.rs` (`open_on_new_effect`, triangle), `panels/layer_tree_ui.rs`
+  (`paint_disclosure`). The header-only branches in `smart_ui.rs` `filter_rows` and
+  `layer_drag.rs` `effect_rows` (`folded`) stay but are no longer reached.
+- On sync: if upstream changes how folded effects are drawn, keep the skip in the row loop.
 
 ### One color picker pointer (since 2026-12-07)
 - What: Alt with the Brush and other painting tools shows exactly the Eyedropper tool's hover

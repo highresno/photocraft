@@ -53,6 +53,17 @@ pub fn triangle_rect(row: Rect, x: f32) -> Rect {
     Rect::from_min_size(pos2(x - 2.0, row.top()), vec2(TRIANGLE_W + 2.0, row.height()))
 }
 
+/// A disclosure triangle centred on `c`: a group's, and (fork) a layer's effects list's.
+pub fn paint_disclosure(painter: &egui::Painter, c: egui::Pos2, open: bool, color: egui::Color32) {
+    let s = 3.5;
+    let pts = if open {
+        vec![pos2(c.x - s, c.y - s * 0.6), pos2(c.x + s, c.y - s * 0.6), pos2(c.x, c.y + s * 0.6)]
+    } else {
+        vec![pos2(c.x - s * 0.6, c.y - s), pos2(c.x + s * 0.6, c.y), pos2(c.x - s * 0.6, c.y + s)]
+    };
+    painter.add(Shape::convex_polygon(pts, color, Stroke::NONE));
+}
+
 /// Paint and handle a group row's disclosure triangle at `*x` (advancing it). Returns true when
 /// it was clicked this frame, so the row doesn't also treat the click as a selection.
 pub fn disclosure(ui: &mut egui::Ui, row: Rect, x: &mut f32, l: &Layer, actions: &mut Vec<(String, Value)>) -> bool {
@@ -64,14 +75,8 @@ pub fn disclosure(ui: &mut egui::Ui, row: Rect, x: &mut f32, l: &Layer, actions:
     let resp = ui.interact(hit, ui.scope_id().with(("disclosure", l.id.0)), Sense::click());
     let t = Tokens::get(ui.ctx());
     let c = pos2(*x + TRIANGLE_W / 2.0 - 1.0, row.center().y);
-    let s = 3.5;
-    let pts = if g.expanded {
-        vec![pos2(c.x - s, c.y - s * 0.6), pos2(c.x + s, c.y - s * 0.6), pos2(c.x, c.y + s * 0.6)]
-    } else {
-        vec![pos2(c.x - s * 0.6, c.y - s), pos2(c.x + s * 0.6, c.y), pos2(c.x - s * 0.6, c.y + s)]
-    };
     let color = if resp.hovered() { t.text } else { t.icon };
-    ui.painter().add(Shape::convex_polygon(pts, color, Stroke::NONE));
+    paint_disclosure(ui.painter(), c, g.expanded, color);
     *x += TRIANGLE_W;
     let clicked = resp.clicked();
     if clicked {

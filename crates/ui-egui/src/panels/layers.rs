@@ -333,9 +333,13 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 if reveal == Some(l.id) {
                     crate::layer_reveal::scroll_to_row(ui, top);
                 }
-                // fork: folded effects keep their "Effects" row, with a count (UPSTREAM.md › Folded
-                // effects keep their Effects row).
-                let folded = fx_collapsed.contains(&l.id);
+                // fork: folded effects hide like a group's contents, Effects row too; a new effect
+                // opens the list (UPSTREAM.md › Effects fold like a group).
+                let added = super::hr_layers_finder::open_on_new_effect(ui.ctx(), l, fx_collapsed.contains(&l.id), &mut actions);
+                let folded = fx_collapsed.contains(&l.id) && !added;
+                if folded {
+                    continue;
+                }
                 // fork: the Controls view shows no effects lists (UPSTREAM.md › Shy layers).
                 if !controls && !l.effects.items.is_empty() {
                     effect_rows(app, ui, l, depth, folded, &mut actions);

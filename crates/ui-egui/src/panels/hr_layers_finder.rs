@@ -118,6 +118,20 @@ pub(crate) fn has_effects(l: &Layer) -> bool {
     !l.effects.items.is_empty() || crate::smart_ui::has_filters(l)
 }
 
+/// fork: true when `l`'s effects list got a new effect since the last frame (it opens a folded list),
+/// so an added effect shows even in a folded list (UPSTREAM.md › Effects fold like a group).
+pub(crate) fn open_on_new_effect(ctx: &egui::Context, l: &Layer, folded: bool, actions: &mut Vec<(String, serde_json::Value)>) -> bool {
+    let count = l.effects.items.len() + l.filter_stack().map_or(0, |sm| sm.smart_filters.len());
+    let id = egui::Id::unique("hr-fx-count").with(l.id.0);
+    let before = ctx.data(|d| d.get_temp::<usize>(id));
+    ctx.data_mut(|d| d.insert_temp(id, count));
+    let grew = before.is_some_and(|b| count > b);
+    if grew && folded {
+        actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": true})));
+    }
+    grew
+}
+
 /// The triangle that opens and closes `l`'s effects list, in the row's slot at `x`. Alt-click sets
 /// every layer's list. Returns whether it was clicked, so the row doesn't also select.
 pub(crate) fn effects_disclosure(
@@ -133,7 +147,8 @@ pub(crate) fn effects_disclosure(
     let hit = crate::layer_tree_ui::triangle_rect(row, x);
     let resp = ui.interact(hit, ui.scope_id().with(("hr-fx-disclosure", l.id.0)), Sense::click());
     let c = pos2(x + crate::layer_tree_ui::TRIANGLE_W / 2.0 - 1.0, row.center().y);
-    crate::layer_row_ui::paint_triangle(painter, c, open, if resp.hovered() { t.text } else { t.icon });
+    // The same triangle as a group's (UPSTREAM.md › Effects fold like a group).
+    crate::layer_tree_ui::paint_disclosure(painter, c, open, if resp.hovered() { t.text } else { t.icon });
     let clicked = resp.clicked();
     if clicked {
         let all = ui.input(|i| i.modifiers.alt);
