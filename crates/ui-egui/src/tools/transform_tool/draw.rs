@@ -169,6 +169,31 @@ pub(super) fn texture_quad(t: &TransformSession, pv: &TransformPreview) -> [[f64
     })
 }
 
+/// fork: a Free Transform Path box on a shape layer (or a layer's vector mask): the layer and its
+/// path as the box shapes it now, for the canvas to render live (UPSTREAM.md › Shapes follow point
+/// edits live). `None` for work and saved paths, Type Paths, and while nothing has moved.
+pub(crate) fn hr_live_path(app: &PhotocraftApp) -> Option<(u64, photocraft_doc::vector::Path)> {
+    let (t, pv) = (app.ui.transform.as_ref()?, app.transform_preview.as_ref()?);
+    let params = t.path.as_ref()?;
+    if params.get("name").and_then(serde_json::Value::as_str) != Some("layer") || params.get("typePath").and_then(serde_json::Value::as_bool) == Some(true) {
+        return None;
+    }
+    let layer = params.get("layer").and_then(serde_json::Value::as_u64)?;
+    let path = pv.path.as_ref()?;
+    if t.quad == super::corners(t.rect) || pv.committing.is_some() {
+        return None;
+    }
+    let h = Homography::rect_to_quad(t.rect, t.quad)?;
+    let anchors = crate::hr_path_transform::anchors_of(params).unwrap_or_else(|| {
+        path.subpaths.iter().enumerate().flat_map(|(s, sp)| (0..sp.knots.len()).map(move |k| [s, k])).collect()
+    });
+    let moved = crate::hr_path_transform::map_anchors(path, &anchors, |q| {
+        let (x, y) = h.apply(q.x, q.y);
+        photocraft_geom::Point::new(x, y)
+    });
+    Some((layer, moved))
+}
+
 /// The box, handles, reference point and path outline over the preview that [`draw_content`]
 /// drew; the warp grid and its split guides for a warp.
 pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) {
@@ -199,6 +224,11 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
     let accent = crate::theme::Tokens::get(painter.ctx()).accent;
     // fork: UPSTREAM.md › Free Transform Path box on selected anchors (only they move)
     let subset = t.path.as_ref().and_then(crate::hr_path_transform::anchors_of);
+    // fork: the shape's old outline stays behind (UPSTREAM.md › Shapes follow point edits live).
+    if let (Some((id, _)), Some(path)) = (hr_live_path(app), pv.path.as_ref()) {
+        let old = app.session.active().and_then(|st| st.doc.layer(LayerId(id))).and_then(|l| photocraft_engine::hr_live_corners::rounded_like(l, path));
+        crate::hr_live_shape::ghost(painter, old.as_ref().unwrap_or(path), &|q| xf.to_screen(q[0] as f32, q[1] as f32), accent);
+    }
     if let (Some(path), Some(h), Some(anchors)) = (&pv.path, Homography::rect_to_quad(t.rect, t.quad), &subset) {
         let moved = crate::hr_path_transform::map_anchors(path, anchors, |q| {
             let (x, y) = h.apply(q.x, q.y);

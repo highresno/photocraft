@@ -50,6 +50,7 @@ pub(crate) use drag_modes::{apply_drag, corner_distorts, legacy_mods};
 #[cfg(test)]
 pub(crate) use drag_modes::{apply_mode_drag, unlinked_mods};
 pub(crate) use draw::draw_handle_cursor;
+pub(crate) use draw::hr_live_path; // fork: UPSTREAM.md › Shapes follow point edits live
 #[cfg(test)]
 use draw::scale_values;
 #[cfg(test)]

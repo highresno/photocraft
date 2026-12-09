@@ -55,6 +55,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | New dockable panel | `PANELS` row + `dock.rs` group + `panels/dock.rs` `dock_body` + `menu_catalog` row + icon; Window menu needs `menus/items.rs` `is_live` and `menus/state.rs` | see project notes |
 | Layer row (thumb, mask thumbs, effects rows) | `panels/layer_row.rs`, `panels/mask_thumbs_ui.rs` | masks of every kind use the same row |
 | Effect settings in Properties | `panels/hr_fx_props.rs` | |
+| Live shape while its geometry is dragged + old-outline ghost | `tools/hr_live_shape.rs` (`display_doc`, `ghost`, `current_outline`) | any new tool that reshapes a shape feeds its path here instead of an outline-only preview |
 
 ## Engine side
 

@@ -314,7 +314,7 @@ impl Edit {
     }
 
     /// `base` edited as the command would: the drag preview.
-    fn preview(&self, base: &Path, start: [f64; 2], end: [f64; 2]) -> Option<Path> {
+    pub(crate) fn preview(&self, base: &Path, start: [f64; 2], end: [f64; 2]) -> Option<Path> {
         let d = [end[0] - start[0], end[1] - start[1]];
         let mut p = base.clone();
         match self {
@@ -1260,6 +1260,12 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn F
     };
     for (r, path) in shown {
         let more = ds.hr_more.iter().find(|(m, _)| *m == r).map(|(_, a)| a); // fork: UPSTREAM.md › Move tool like Vector's Selection tool
+        // fork: the old shape stays as a thin outline while it is dragged (UPSTREAM.md › Shapes
+        // follow point edits live).
+        let dragged = matches!(&ds.drag, Some(Drag::Edit { target, start, end, .. }) if start != end && (*target == r || (more.is_some() && matches!(ds.drag, Some(Drag::Edit { edit: Edit::Anchors(_), .. })))));
+        if dragged && let Some(old) = crate::hr_live_shape::current_outline(app, r) {
+            crate::hr_live_shape::ghost(painter, &old, to_scr, accent);
+        }
         let path = match &ds.drag {
             Some(Drag::Edit { target, preview: Some(p), .. }) if *target == r => p.clone(),
             Some(Drag::Edit { edit: Edit::Anchors(_), start, end, .. }) if more.is_some() => {

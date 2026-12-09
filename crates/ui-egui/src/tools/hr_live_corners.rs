@@ -253,6 +253,13 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -
     }
 }
 
+/// The outline a corner drag makes now, for the canvas to render live (UPSTREAM.md › Shapes
+/// follow point edits live).
+pub(crate) fn live_preview() -> Option<(PathRef, Path)> {
+    let d = state().drag.clone()?;
+    Some((d.active.target, d.active.preview(d.now)?))
+}
+
 /// The widgets, and while one is dragged the new outline and the radius beside the pointer.
 pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn([f64; 2]) -> Pos2, accent: Color32) {
     let dragging = state().drag.clone();
@@ -264,6 +271,10 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
         },
     };
     if let Some(r) = r {
+        // fork: the old outline stays behind (UPSTREAM.md › Shapes follow point edits live).
+        if let Some(old) = crate::hr_live_shape::current_outline(app, a.target) {
+            crate::hr_live_shape::ghost(painter, &old, to_scr, accent);
+        }
         if let Some(p) = a.preview(r) {
             crate::vector_ui::draw_outline(painter, &p, to_scr, accent);
         }

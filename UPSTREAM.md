@@ -3326,6 +3326,28 @@ the same commit. Format:
   drawings, in ATTRIBUTION.md).
 - On sync: if upstream adds tools to `Tool`, keep ours in `Tool::ALL` and bump its length.
 
+### Shapes follow point edits live (since 2026-12-09)
+- What: while a shape's geometry is dragged (Direct Selection anchors, handles, segments, the
+  Curvature/Convert Point drags, anchors on other selected shapes, Live Corners widgets, the Free
+  Transform Path box), the canvas shows the shape itself changing: fill, stroke and the Vector
+  layer's vector effects. The old shape stays as a thin, fainter accent outline (Illustrator-like).
+  Release commits as before (one History step). Vector masks of other layers follow the same way.
+  Locked layers don't preview.
+- Why: Magnus (2026-12-08): only an outline moved and the shape rebuilt on release; he wanted the
+  shape to follow, with an outline of the old one left behind. He chose: all geometry edits live,
+  vector effects live, pixel effects update on release.
+- How: display-only document copy (like the other canvas previews), cached per document,
+  revision and dragged paths: the layers' paths replaced, `refresh_shape`, then
+  `hr_vector_fx::refresh`; pixel effect stages are not re-run (layer styles the compositor draws
+  itself do follow).
+- Files: `crates/ui-egui/src/tools/hr_live_shape.rs` (new); `// fork:` lines in
+  `canvas/display.rs` (first preview checked), `lib.rs`, `tools.rs`, `tools/direct_select.rs`
+  (`Edit::preview` pub(crate), ghost in `draw_overlay`), `tools/hr_live_corners.rs`
+  (`live_preview`, ghost), `tools/transform_tool.rs` + `transform_tool/draw.rs` (`hr_live_path`,
+  ghost).
+- On sync: if upstream reorders `canvas::display::display_doc` or changes `Drag::Edit`, keep our
+  check first and adapt the field names.
+
 ### Vector Brush tool removed (2026-12-09)
 - What: the Vector Brush tool (added 2026-12-07) is gone: tool, toolbar slot, options, icon,
   engine commands `vector.brush` / `vector.brushEdit`. Strokes it drew (shape layers with

@@ -321,6 +321,7 @@ pub(crate) use tools::hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path
 pub use tools::hr_brush_popup; // fork: brush popup additions (UPSTREAM.md).
 pub use tools::hr_brush_wheel; // fork: UPSTREAM.md › Compact color picker
 pub(crate) use tools::hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
+pub(crate) use tools::hr_live_shape; // fork: UPSTREAM.md › Shapes follow point edits live
 pub(crate) use tools::hr_scissors; // fork: UPSTREAM.md › Scissors tool
 pub(crate) use tools::hr_vector_tools; // fork: UPSTREAM.md › Illustrator-style vector tools
 mod hr_genfill_ui; // fork: UPSTREAM.md › Generative Fill
