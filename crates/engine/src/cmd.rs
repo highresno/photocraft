@@ -124,6 +124,7 @@ pub mod hr_live_async; // fork: slow live Effects render in the background
 pub mod hr_live_draft; // fork: rough Effects while dragging
 pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
 pub mod hr_mask_transfer; // fork: one mask behaviour everywhere
+pub mod hr_mask_options; // fork: one mask system
 pub mod hr_pathfinder_cmds;
 pub mod hr_shape_builder_cmds; // fork: Shape Builder
 pub mod hr_style_picker_cmds; // fork: Style Picker tool

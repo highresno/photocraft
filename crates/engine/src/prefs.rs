@@ -106,11 +106,6 @@ choice!(
     TabletInput { WindowsInk = "windowsInk", WinTab = "winTab" } default WindowsInk
 );
 choice!(
-    /// fork: how a vector mask's hidden part shows while a path tool edits it (UPSTREAM.md ›
-    /// Vector-style path tools).
-    VectorMaskEditOverlay { White = "white", Red = "red", Off = "off" } default White
-);
-choice!(
     /// fork: where a layer's effects go when it is converted to a Smart Object: ask each time,
     /// keep them on the Smart Object (applied outside) or move them inside its contents
     /// (UPSTREAM.md › Effects on Convert to Smart Object).
@@ -327,13 +322,6 @@ pub struct General {
     /// detail is lost (UPSTREAM.md › Non-destructive layer transforms). On by default (Magnus,
     /// 2026-12-07), under a new key so the "off" the 2026-12-06 default saved doesn't carry over.
     pub keep_quality_on_transform: bool,
-    /// fork: while a path tool edits a vector mask, the part it hides shows tinted white or red
-    /// (display only; UPSTREAM.md › Vector-style path tools).
-    pub vector_mask_edit_overlay: VectorMaskEditOverlay,
-    /// fork: that tint's colour (`#rrggbb`) and strength (percent), set from Properties ›
-    /// Vector Mask and used for every vector mask (UPSTREAM.md › Vector mask overlay controls).
-    pub vector_mask_overlay_color: String,
-    pub vector_mask_overlay_opacity: f32,
     /// fork: [`SmartObjectEffects`] (UPSTREAM.md › Effects on Convert to Smart Object).
     pub smart_object_effects: SmartObjectEffects,
 }
@@ -355,9 +343,6 @@ impl Default for General {
             auto_show_home_screen: true,
             automatically_check_updates: true,
             keep_quality_on_transform: true,
-            vector_mask_edit_overlay: VectorMaskEditOverlay::default(),
-            vector_mask_overlay_color: "#ffffff".into(),
-            vector_mask_overlay_opacity: 65.0,
             smart_object_effects: SmartObjectEffects::default(), // fork
         }
     }
@@ -1341,12 +1326,15 @@ pub struct LayerMaskOverlay {
     pub color: String,
     /// Percent, 0..=100.
     pub opacity: f32,
+    /// fork: a selected mask of any kind shows this overlay where it hides, until turned off
+    /// here, in Properties or with `\` (UPSTREAM.md › One mask system).
+    pub show: bool,
 }
 
 impl Default for LayerMaskOverlay {
     /// Photoshop's: red at 50 %.
     fn default() -> Self {
-        Self { color: "#ff0000".into(), opacity: 50.0 }
+        Self { color: "#ff0000".into(), opacity: 50.0, show: true }
     }
 }
 

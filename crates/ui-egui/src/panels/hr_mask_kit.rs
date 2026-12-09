@@ -64,7 +64,7 @@ impl MaskRef {
         self != MaskRef::Vector
     }
     /// The engine's `mask` / `stage` params for this mask.
-    fn params(self, layer: u64) -> Value {
+    pub(crate) fn params(self, layer: u64) -> Value {
         match self {
             MaskRef::Layer => json!({"layer": layer, "mask": "layer"}),
             MaskRef::Vector => json!({"layer": layer, "mask": "vector"}),
@@ -73,7 +73,7 @@ impl MaskRef {
         }
     }
     /// Masks that always exist (white = nothing hidden) are cleared, never deleted.
-    fn always_there(self) -> bool {
+    pub fn always_there(self) -> bool {
         matches!(self, MaskRef::Effect { .. } | MaskRef::Effects)
     }
 }
@@ -160,7 +160,7 @@ pub fn remove(l: &Layer, r: MaskRef) -> Option<Act> {
     }
 }
 
-fn clear(l: &Layer, r: MaskRef) -> Option<Act> {
+pub fn clear(l: &Layer, r: MaskRef) -> Option<Act> {
     let id = l.id.0;
     match r {
         MaskRef::Layer => Some(("layer.layerMask.clear".into(), json!({"layer": id}))),
@@ -170,7 +170,7 @@ fn clear(l: &Layer, r: MaskRef) -> Option<Act> {
     }
 }
 
-fn invert(l: &Layer, r: MaskRef) -> Vec<Act> {
+pub fn invert(l: &Layer, r: MaskRef) -> Vec<Act> {
     let id = l.id.0;
     match r {
         MaskRef::Layer => vec![
@@ -218,6 +218,19 @@ pub fn paint_thumb(painter: &Painter, t: &Tokens, r: Rect, tex: Option<egui::Tex
     }
 }
 
+/// Apply: a layer mask goes into the pixels, a vector mask becomes pixels. A mask on an effect
+/// or the Effects list has none: the effects stay live (Magnus, 2026-12-09). The label, and the
+/// steps when `ok` says the command can run.
+pub fn apply(r: MaskRef, ok: &dyn Fn(&str) -> bool) -> (String, Option<Vec<Act>>) {
+    match r {
+        MaskRef::Layer => (tl!("Apply Layer Mask").to_string(), ok("layer.layerMask.apply").then(|| vec![("layer.layerMask.apply".to_string(), Value::Null)])),
+        MaskRef::Vector => {
+            (tl!("Rasterize Vector Mask").to_string(), ok("layer.rasterize.vectorMask").then(|| vec![("layer.rasterize.vectorMask".to_string(), Value::Null)]))
+        }
+        _ => (format!("{} {}", tl!("Apply"), tl!(r.noun())), None),
+    }
+}
+
 /// The mask right-click menu, one for every kind. Items a kind can't do are greyed.
 pub fn menu(app: &PhotocraftApp, ui: &mut egui::Ui, l: &Layer, r: MaskRef, actions: &mut Vec<Act>) {
     let Some(on) = state(l, r) else { return };
@@ -246,16 +259,7 @@ pub fn menu(app: &PhotocraftApp, ui: &mut egui::Ui, l: &Layer, r: MaskRef, actio
         let delete = (!r.always_there()).then(|| remove(l, r)).flatten();
         item(ui, actions, fmt("Delete"), delete.map(|a| vec![a]));
         item(ui, actions, fmt("Clear"), clear(l, r).map(|a| vec![a]));
-        let apply = match r {
-            MaskRef::Layer => {
-                (tl!("Apply Layer Mask").to_string(), menu_ok("layer.layerMask.apply").then(|| vec![("layer.layerMask.apply".to_string(), Value::Null)]))
-            }
-            MaskRef::Vector => (
-                tl!("Rasterize Vector Mask").to_string(),
-                menu_ok("layer.rasterize.vectorMask").then(|| vec![("layer.rasterize.vectorMask".to_string(), Value::Null)]),
-            ),
-            _ => (fmt("Apply"), None),
-        };
+        let apply = apply(r, &menu_ok);
         item(ui, actions, apply.0, apply.1);
         item(ui, actions, fmt("Invert"), Some(invert(l, r)));
         ui.separator();
@@ -284,7 +288,13 @@ pub fn menu(app: &PhotocraftApp, ui: &mut egui::Ui, l: &Layer, r: MaskRef, actio
         }
         ui.separator();
         item(ui, actions, tl!("Mask Properties…").to_string(), Some(target(l, r).into_iter().chain([("ui.properties".to_string(), json!(true))]).collect()));
-        let options = (r == MaskRef::Layer).then(|| vec![("ui.maskTarget".to_string(), json!(true)), ("channel.options".to_string(), Value::Null)]);
+        // The overlay's colour and opacity are one setting for every mask: the Layer Mask
+        // Display Options dialog, or Properties, where every mask shows them.
+        let options = match r {
+            MaskRef::Layer => vec![("ui.maskTarget".to_string(), json!(true)), ("channel.options".to_string(), Value::Null)],
+            _ => target(l, r).into_iter().chain([("ui.properties".to_string(), json!(true))]).collect(),
+        };
+        let options = Some(options);
         item(ui, actions, tl!("Mask Options…").to_string(), options);
     });
 }

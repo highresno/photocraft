@@ -44,6 +44,10 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
         None => st.active_layer.ok_or_else(|| bad("no layer given and no active layer"))?,
     };
     let layer = st.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
+    // fork: `"mask":"effects"` edits the Effects list's own mask the same way (UPSTREAM.md › One mask system).
+    if p.get("mask").and_then(Value::as_str) == Some("effects") {
+        return crate::cmd::hr_mask_options::edit_effects_mask(s, id, (density, feather, expand));
+    }
     let mask = layer.mask.as_ref().ok_or_else(|| bad("the target layer has no pixel mask"))?;
     let (density, feather, expand) = (density.unwrap_or(mask.density), feather.unwrap_or(mask.feather), expand.unwrap_or(mask.expand));
     if (density, feather, expand) != (mask.density, mask.feather, mask.expand) {
@@ -76,7 +80,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Edit Layer Mask",
         menu: &[],
         shortcut: None,
-        params: r##"{"layer":id? (default active),"document":id? (reject a stale dialog),"density":0..100?,"feather":0..1000? (pixels),"expand":-100..100? (pixels; grows or shrinks the mask's edge)} → {layer,density,feather,expand}; at least one property required; mask pixels are preserved"##,
+        params: r##"{"layer":id? (default active),"document":id? (reject a stale dialog),"density":0..100?,"feather":0..1000? (pixels),"expand":-100..100? (pixels; grows or shrinks the mask's edge),"mask":"layer"|"effects"="layer" (fork: effects = the Effects list's own mask)} → {layer,density,feather,expand}; at least one property required; mask pixels are preserved"##,
         enabled: |s| s.active().map(|_| ()).ok_or_else(|| "no document open".into()),
         run: edit,
         journal: true,

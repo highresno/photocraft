@@ -69,8 +69,9 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Apply All Effects | `cmd::hr_apply_effects` | engine | Rasterize Layer Style |
 | Layer mask | `Layer::mask`, `MaskRef::Layer`, mask kind `"layer"` | `crates/doc`, `panels/hr_mask_kit.rs` | |
 | Vector mask | `Layer::vector_mask`, `MaskRef::Vector`, mask kind `"vector"` | `crates/doc`, `panels/hr_mask_kit.rs` | |
-| Effect mask | `Effects::stage_masks`, `MaskRef::Effect`, mask kind `"effect"` | `panels/hr_mask_kit.rs` | one effect's own mask, keyed by `"__hrId"` |
-| Effects mask | smart filter mask, `SmartObject::filter_mask`, `MaskRef::Effects`, mask kind `"effects"` | `panels/hr_mask_kit.rs`, `mask_props_ui.rs` | Filter mask, Shared Effects Mask |
+| Layer Mask (on an effect) | `Effects::stage_masks`, `MaskRef::Effect`, mask kind `"effect"` | `panels/hr_mask_kit.rs`, `hr_mask_props.rs` | Effect Mask (until 2026-12-09); one effect's own mask, keyed by `"__hrId"` |
+| Layer Mask (on the Effects list) | smart filter mask, `SmartObject::filter_mask`, `MaskRef::Effects`, mask kind `"effects"` | `panels/hr_mask_kit.rs`, `hr_mask_props.rs` | Effects Mask (until 2026-12-09), Filter mask, Shared Effects Mask |
+| Mask overlay (Show Overlay, Overlay Opacity, Overlay Color) | rubylith, `prefs.layer_mask_overlay` {color, opacity, show}, `\` = `layer.toggleMaskOverlay` | `panels/hr_mask_props.rs`, `hr_mask_overlay.rs`, `tools/hr_vector_mask_view.rs` | one setting for every mask; Vector Mask Overlay Strength/Color (until 2026-12-09) |
 | Lens Flare | `hr_flare*` | `dialogs/hr_flare_pins.rs` | |
 | (Effects group of a shape's copies) | generated group, `hr_vector_fx::finish_held`, named "<shape> (Effects)" | `cmd/hr_vector_fx.rs` | hidden in Layers; runs a shape's pixel effects once on all its Repeat/Symmetry results; new 2026-12-09 |
 | Rough preview while dragging | `cmd::hr_live_draft` | engine, `jobs_ui::tick` | slow Effects render reduced while the pointer is down; new 2026-12-09 |

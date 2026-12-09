@@ -44,6 +44,8 @@ pub(crate) const FEATURES: &[Feature] = &[
     // Effects (UPSTREAM.md › Live Effects)
     named("layer.smartFilter.blendingOptions", "Effect Blending Options…", &["Smart Filter Blending Options"]),
     aka("layer.layerStyle.blendingOptions", &["Layer Style", "Layer Effects", "fx"]),
+    // One mask system: `\` shows or hides the overlay of every selected mask (UPSTREAM.md › One mask system)
+    named("layer.toggleMaskOverlay", "Show or Hide Mask Overlay", &["Rubylith", "Mask Overlay", "Quick Mask Overlay"]),
     aka("filter.cameraRaw", &["Camera Raw Filter", "Camera Raw", "Develop"]),
     aka("edit.preferences.rawDefaults", &["Camera Raw Defaults"]),
     aka("select.selectAndMask", &["Refine Edge", "Refine Mask"]),
@@ -184,6 +186,9 @@ fn exact(s: &str) -> Option<&'static str> {
         "Disable Smart Filters" => "Turn Off Layer's Effects",
         "Delete Filter Mask" => "Delete Shared Effects Mask",
         "Disable Filter Mask" => "Disable Shared Effects Mask",
+        // Every pixel mask is a Layer Mask, wherever it sits (UPSTREAM.md › One mask system)
+        "Effect Mask" => "Layer Mask",
+        "Effects Mask" => "Layer Mask",
         _ => return None,
     })
 }

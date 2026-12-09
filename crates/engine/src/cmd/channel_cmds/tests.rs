@@ -464,7 +464,7 @@ fn layer_mask_display_options() {
     s.execute("prefs.reset", json!({"path": "layerMaskOverlay"})).unwrap();
     assert_eq!(s.prefs().layer_mask_overlay, o());
     // A hand-edited settings file can't break the view.
-    let odd = crate::prefs::LayerMaskOverlay { color: "nope".into(), opacity: f32::NAN };
+    let odd = crate::prefs::LayerMaskOverlay { color: "nope".into(), opacity: f32::NAN, show: true };
     assert_eq!((odd.rgb(), odd.alpha()), ([1.0, 0.0, 0.0], 0.5));
 }
 

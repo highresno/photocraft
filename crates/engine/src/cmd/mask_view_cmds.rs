@@ -156,21 +156,20 @@ fn set_view(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"layer": layer.0, "mode": mode_name(v.filter(|v| v.layer == layer && v.filter == filter)), "mask": if filter { "filter" } else { "layer" }}))
 }
 
-/// `\` needs a layer mask on the active layer; without one Photoshop's key does nothing.
-fn active_has_mask(s: &Session) -> std::result::Result<(), String> {
-    let st = s.active().ok_or("no document open")?;
-    let layer = st.active_layer.and_then(|id| st.doc.layer(id)).ok_or("no active layer")?;
-    if layer.mask.is_some() { Ok(()) } else { Err(format!("layer \"{}\" has no layer mask", layer.name)) }
-}
-
 /// `{"layer":id?}`: [`ID`] with mode `toggleOverlay` (a `mode` param is ignored).
 fn toggle_overlay(s: &mut Session, p: &Value) -> Result<Value> {
-    let layer = match p {
-        Value::Object(m) => m.get("layer").cloned().unwrap_or(Value::Null),
-        Value::Null => Value::Null,
-        _ => return Err(EngineError::BadParams { cmd: OVERLAY_ID.into(), msg: "expected an object".into() }),
-    };
-    set_view(s, &json!({"layer": layer, "mode": "toggleOverlay"}))
+    if !matches!(p, Value::Object(_) | Value::Null) {
+        return Err(EngineError::BadParams { cmd: OVERLAY_ID.into(), msg: "expected an object".into() });
+    }
+    // fork: `\` shows or hides the overlay of every selected mask, globally (UPSTREAM.md › One mask system).
+    let out = crate::cmd::hr_mask_options::toggle_overlay(s);
+    // Hiding also ends a ⇧⌥-click overlay view, so one press always hides it.
+    if !s.prefs().layer_mask_overlay.show
+        && let Some(v) = s.active().and_then(current).filter(|v| v.mode == MaskViewMode::Overlay)
+    {
+        set_view(s, &json!({"layer": v.layer.0, "mode": "off", "mask": if v.filter { "filter" } else { "layer" }}))?;
+    }
+    Ok(out)
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -190,8 +189,8 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Toggle Layer Mask Overlay",
             menu: &[],
             shortcut: Some("\\"),
-            params: r##"{"layer":id?} (shows or hides the active layer's mask as a rubylith over the composite, the `\` key; red at 50% unless Layer Mask Display Options, channel.options {"channel":"mask"}, set it; view state, not an undo step; painting while shown paints the mask)"##,
-            enabled: active_has_mask,
+            params: r##"{} (fork: shows or hides the overlay a selected mask of any kind shows where it hides, for every mask, the `\` key; preference layerMaskOverlay.show; colour and opacity in layerMaskOverlay; not an undo step)"##,
+            enabled: has_doc, // fork: every mask kind (UPSTREAM.md › One mask system)
             run: toggle_overlay,
             journal: false,
         },

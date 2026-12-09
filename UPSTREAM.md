@@ -506,6 +506,34 @@ the same commit. Format:
   engine's Smart Filter commands there too).
 - On sync: new upstream strings that Magnus's names replace go in `hr_labels.rs`, nowhere else.
 
+### One mask system (since 2026-12-09)
+- What: two kinds of mask in the UI: **Layer Mask** (every pixel mask: the layer's own, an
+  effect's own, the Effects list's) and **Vector Mask**. Selecting any of them shows the same
+  Properties section: Density, Feather, Expand, a row of icon buttons (Invert, Disable/Enable,
+  Apply, Clear, Delete, Load as Selection; greyed where the kind can't, Apply on effect masks
+  stays off so effects stay live), Select and Mask/Color Range for the layer's own mask, and the
+  overlay settings (Show Overlay, Overlay Opacity, Overlay Color). A selected mask shows that
+  overlay where it hides (red at 50 % by default). The overlay setting is ONE preference
+  (`layerMaskOverlay` {color, opacity, show}) for every mask: change it on one, all follow. `\`
+  (`layer.toggleMaskOverlay`) now turns it on or off globally (and ends a ⇧⌥ view). Mask
+  Options… on effect masks opens Properties. The Effects mask got Density/Feather/Expand (it had
+  no Properties) and its Feather/Expand now render.
+- Why: Magnus 2026-12-09 (grill-me in thread "Build one global mask system"): one global mask
+  system, same view settings everywhere, no separate "Effect Mask" name.
+- Files: `crates/ui-egui/src/panels/hr_mask_props.rs` (section, buttons, overlay controls),
+  `panels/hr_mask_overlay.rs` (overlay of a selected pixel mask, display only, through the
+  rubylith in `canvas/channel_view.rs::ensure`), `tools/hr_vector_mask_view.rs` (vector masks:
+  any tool, shared colours), `panels/hr_mask_kit.rs` (`apply`, pub helpers, Mask Options…),
+  `panels/properties.rs` (one dispatch), `panels/mask_props_ui.rs` (old layer/vector/effect mask
+  sections and `overlay_controls` removed; Invert left the Refine row), `hr_labels.rs` (Effect
+  Mask / Effects Mask → Layer Mask; Search name "Show or Hide Mask Overlay"); engine
+  `cmd/hr_mask_options.rs`, `layer_mask_props_cmds.rs` (`"mask":"effects"`),
+  `mask_view_cmds.rs` (`\`), `smart_cmds/rendering.rs` (Effects mask feather), `prefs.rs`
+  (`LayerMaskOverlay::show`; the old `general.vectorMask*Overlay*` prefs are gone, replacing
+  "Vector mask overlay controls" below), test `mask_view_cmds/tests.rs` updated to the new `\`.
+- On sync: if upstream changes the Properties mask sections, the `\` command or the rubylith,
+  keep ours; new mask settings go in `hr_mask_props` for every kind.
+
 ### One mask behaviour everywhere (since 2026-12-07)
 - What: every mask in the Layers panel (layer mask, vector mask, an effect's own mask, the
   overall Effects mask; on any layer kind: pixel, group, Vector, Smart, adjustment) behaves the
@@ -2489,7 +2517,7 @@ the same commit. Format:
   right-click going to `canvas_tool_menu::open_at`. New `CanvasToolMenu` literals need
   `layers: Vec::new()`.
 
-### Vector mask overlay controls (since 2026-12-05)
+### Vector mask overlay controls (since 2026-12-05; replaced 2026-12-09 by One mask system)
 - What: Properties › Vector Mask (when a layer's vector mask is targeted) has an Overlay Strength
   slider (0–100 %) and an Overlay Color swatch (opens the Color Picker) under Density and
   Feather. They set the tint over the part the mask hides while a path tool edits it (see

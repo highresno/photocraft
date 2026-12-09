@@ -3,7 +3,7 @@ use super::{
     AppearanceMode, Ask, CanvasBorder, CanvasColor, CheckerColors, CheckerSize, ColorPicker, DarkTheme, ExportLocation, ExportMetadata, FontPreview,
     GpuBackend, Interpolation, LightTheme, LineStyle, LinuxDisplayServer, LogDestination, LogDetail, OtherCursor, PaintingCursor, PlaybackPerformance,
     PointSize, PressureCurve, QuickExportFormat, RawColorSpace, RawDemosaic, RawDepth, RawSharpen, RenderingMode, RightClickPaint, TabletInput, TextEngine,
-    SmartObjectEffects, Theme, TypeUnit, UiFontSize, UiScale, Unit, Value, VectorMaskEditOverlay,
+    SmartObjectEffects, Theme, TypeUnit, UiFontSize, UiScale, Unit, Value,
 };
 
 /// Preferences dialog sections in Photoshop's order: (id, title).
@@ -69,7 +69,6 @@ pub fn choices(path: &str) -> Option<&'static [&'static str]> {
     Some(match path {
         "general.colorPicker" => ColorPicker::NAMES,
         "general.imageInterpolation" => Interpolation::NAMES,
-        "general.vectorMaskEditOverlay" => VectorMaskEditOverlay::NAMES, // fork
         "general.smartObjectEffects" => SmartObjectEffects::NAMES,       // fork
         "interface.theme" => Theme::NAMES,
         "interface.appearanceMode" => AppearanceMode::NAMES,
@@ -134,7 +133,6 @@ pub fn range(path: &str) -> Option<(f64, f64)> {
         "guidesGridAndSlices.gridlineEvery" => (0.001, 10_000.0),
         "guidesGridAndSlices.subdivisions" => (1.0, 100.0),
         "layerMaskOverlay.opacity" => (0.0, 100.0),
-        "general.vectorMaskOverlayOpacity" => (0.0, 100.0), // fork
         "interface.focusWindowOpacity" => (40.0, 100.0),    // fork: UPSTREAM.md › Focus mode
         "type.recentFonts" => (0.0, 50.0),
         "integrations.controlPort" => (0.0, 65535.0),
@@ -147,7 +145,7 @@ pub fn is_color(path: &str) -> bool {
     if choices(path).is_some() || path.starts_with("shortcuts.") || path.starts_with("alternateShortcuts.") || path.starts_with("menus.") {
         return false;
     }
-    if path == "layerMaskOverlay.color" || path == "general.vectorMaskOverlayColor" {
+    if path == "layerMaskOverlay.color" {
         return true;
     }
     let leaf = path.rsplit('.').next().unwrap_or(path);

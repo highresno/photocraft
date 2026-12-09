@@ -170,33 +170,16 @@ fn properties_body_inner(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         return;
     };
     let doc = st.doc.clone();
+    // fork: the targeted mask, any kind, gets one section (UPSTREAM.md › One mask system).
     if let Some(layer) = st.active_layer.and_then(|id| doc.layer(id))
-        && crate::mask_props_ui::targeted(app, layer)
+        && let Some(mask) = crate::panels::hr_mask_props::targeted(app, layer)
     {
         crate::props_layout::header(ui, layer);
-        if layer.frame.is_some() {
+        if mask == crate::hr_mask_kit::MaskRef::Layer && layer.frame.is_some() {
             crate::frame_tool::properties(app, ui, layer);
             return;
         }
-        crate::mask_props_ui::properties(app, ui, layer);
-        return;
-    }
-    // fork: an effect's own mask, when its thumbnail is targeted: Density and Feather
-    // (UPSTREAM.md › Live Effects).
-    if let Some(layer) = st.active_layer.and_then(|id| doc.layer(id))
-        && let Some(stage) = photocraft_engine::fx_layer_cmds::stage_mask_target(layer.id)
-        && layer.effects.stage_masks.iter().any(|(id, _)| *id == stage)
-    {
-        crate::props_layout::header(ui, layer);
-        crate::mask_props_ui::effect_mask_properties(app, ui, layer, stage);
-        return;
-    }
-    // The vector mask's own controls, when its thumbnail is targeted.
-    if let Some(layer) = st.active_layer.and_then(|id| doc.layer(id))
-        && crate::mask_props_ui::vector_targeted(app, layer)
-    {
-        crate::props_layout::header(ui, layer);
-        crate::mask_props_ui::vector_properties(app, ui, layer);
+        crate::panels::hr_mask_props::show(app, ui, layer, mask);
         return;
     }
     // Photoshop shows the Document properties when nothing or the Background layer is selected,

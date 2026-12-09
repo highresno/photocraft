@@ -467,7 +467,8 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     }
     ctx.progress(1.0, "");
     Ok(Some(match crate::fx_layer_cmds::effects_mask(sm) {
-        Some(m) => photocraft_compose::filter_mask::mix(&placed()?.surface, &cur.surface, m),
+        // fork: Feather and Expand of the Effects mask too (UPSTREAM.md › One mask system).
+        Some(m) => photocraft_compose::filter_mask::mix(&placed()?.surface, &cur.surface, &crate::fx_layer_cmds::effective_stage_mask(m, canvas)),
         None => cur.surface,
     }))
 }
