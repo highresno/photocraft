@@ -22,13 +22,13 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | UI name | Code name | Where | Old UI names / notes |
 |---|---|---|---|
 | Imagine | `photocraft` (crates, folders, settings), `APP_NAME` | `crates/ui-egui/src/lib.rs`, `hr_app_name.rs` | Photo (2026-12-04..06), PhotoCraft (upstream) |
-| Pixel / Vector (switch) | `ToolOptions::hr_vector_toolbar` | `panels/hr_vector_toolbar.rs` | toolbar mode |
-| Animation mode | `hr_anim` | `panels/hr_anim.rs`, `crates/engine/src/cmd/hr_anim*` | third mode |
+| Pixel / Vector (switch) | `ToolOptions::hr_vector_toolbar`; commands `view.hrPixelMode`, `view.hrVectorMode` | `panels/hr_vector_toolbar.rs` | toolbar mode |
+| Animation mode | `hr_anim`; command `view.hrAnimationMode` | `panels/hr_anim.rs`, `crates/engine/src/cmd/hr_anim*` | third mode |
 | Focus mode | `window.hrFocusMode` | `panels/hr_focus_mode.rs` | Tab key |
 | Tool wheel | `hr_tool_wheel` | `tools/hr_tool_wheel.rs` | pie toolbar (hold Q) |
 | Layouts (title bar) | workspaces, `hr_layout_switcher` | `panels/hr_layout_switcher.rs` | Photoshop: Workspaces |
 | Update button / Updates popover | `hr_update` | `crates/ui-egui/src/hr_update/` | Stable = `main`, Experimental = `experimental` |
-| Search (Ctrl+Space) | command palette, `hr_palette` | `dialogs/hr_palette.rs` | |
+| Search (Ctrl+Space) | command palette, `hr_palette`; extras `hr_search` | `dialogs/hr_palette.rs`, `hr_search.rs`, engine `cmd/hr_registry.rs` | lists every fork command |
 | New Document tab | `hr_new_tab` | `canvas/tabs/hr_new_tab.rs` | New dialog |
 
 ## Layers

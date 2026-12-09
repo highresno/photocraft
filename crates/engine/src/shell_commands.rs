@@ -77,6 +77,10 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("window.togglePanels", "Show/Hide All Panels", &[], None), // fork: Tab is Focus Mode
     ("window.toggle.dock", "Show/Hide Panels", &[], Some("Shift+Tab")),
     ("window.hrFocusMode", "Focus Mode", &[], Some("Tab")), // fork: UPSTREAM.md › Focus mode
+    // fork: the Pixel / Vector / Animation switch as commands, for Search and shortcuts (UPSTREAM.md › Every feature in Search).
+    ("view.hrPixelMode", "Pixel Mode", &[], None),
+    ("view.hrVectorMode", "Vector Mode", &[], None),
+    ("view.hrAnimationMode", "Animation Mode", &[], None),
     ("window.toggle.options", "Options", &["Window"], None),
     ("window.toggle.contextualTaskBar", "Contextual Task Bar", &["Window"], None),
     // Photoshop's Ctrl+Tab and Ctrl+Shift+Tab, on macOS too (⌘Tab belongs to the system, #2340).

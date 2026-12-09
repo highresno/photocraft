@@ -47,6 +47,21 @@ impl Mode {
         }
     }
 
+    /// fork: the shell command that switches to this mode, so Search and shortcuts reach it
+    /// (UPSTREAM.md › Every feature in Search).
+    pub(crate) fn command(self) -> &'static str {
+        match self {
+            Mode::Pixel => "view.hrPixelMode",
+            Mode::Vector => "view.hrVectorMode",
+            Mode::Animation => "view.hrAnimationMode",
+        }
+    }
+
+    /// The mode command `id` switches to.
+    pub(crate) fn from_command(id: &str) -> Option<Mode> {
+        Mode::ALL.into_iter().find(|m| m.command() == id)
+    }
+
     pub(crate) fn tip(self) -> &'static str {
         match self {
             Mode::Pixel => "Pixel tools in the toolbar",
@@ -1132,14 +1147,30 @@ fn export_button(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap) {
         }
     });
     if let Some((fi, all, si)) = go {
-        let Some(&(format, _, _, ext)) = EXPORTS.get(fi) else { return };
-        let scale = SCALES.get(si).map_or(1.0, |s| s.0);
-        let name = app.session.active().map_or_else(|| "Animation".to_string(), |st| st.doc.name.clone());
-        let stem = std::path::Path::new(&name).file_stem().and_then(|s| s.to_str()).unwrap_or("Animation").to_string();
-        let _ = app.pick_save(&format!("{stem}.{ext}"), move |app, path| {
-            start_export(app, json!({"path": path, "format": format, "range": if all { "all" } else { "work" }, "scale": scale})).map(|()| Value::Null)
-        });
+        let _ = export_with(app, fi, all, si);
     }
+}
+
+/// Asks where to save and exports the video with format `fi`, all frames or Start to End, and
+/// size `si` (the Export video menu's choices).
+fn export_with(app: &mut PhotocraftApp, fi: usize, all: bool, si: usize) -> Result<Value, String> {
+    let &(format, _, _, ext) = EXPORTS.get(fi).ok_or("unknown video format")?;
+    let scale = SCALES.get(si).map_or(1.0, |s| s.0);
+    let name = app.session.active().map_or_else(|| "Animation".to_string(), |st| st.doc.name.clone());
+    let stem = std::path::Path::new(&name).file_stem().and_then(|s| s.to_str()).unwrap_or("Animation").to_string();
+    app.pick_save(&format!("{stem}.{ext}"), move |app, path| {
+        start_export(app, json!({"path": path, "format": format, "range": if all { "all" } else { "work" }, "scale": scale})).map(|()| Value::Null)
+    })
+}
+
+/// fork: Export Video from Search: the last choices of the Export video menu (UPSTREAM.md ›
+/// Every feature in Search).
+pub(crate) fn export_video(app: &mut PhotocraftApp) -> Result<Value, String> {
+    if app.ui.hr_anim.job.is_some() {
+        return Err("a video export is already running".into());
+    }
+    let (fi, all, si) = app.ui.hr_anim.export;
+    export_with(app, fi, all, si)
 }
 
 fn glyph_more(ui: &mut Ui) -> egui::Response {

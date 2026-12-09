@@ -44,6 +44,14 @@ these, whether or not it has the "magnus-app-principles" skill:
   old name goes (it is not kept as an alias), other apps' names stay. Search (Ctrl+Space) ranks an
   exact alias like an exact name, above loose letter matches. Lists of features (the vector
   effects: `panels/hr_vector_fx_list.rs`) hold command ids, never names, so a name is written once.
+- **Everything is in Search (standing rule).** Every user-facing feature must be found by Search
+  (Ctrl+Space): a command, tool, panel, effect or mode. Register a new engine command module in
+  `crates/engine/src/cmd/hr_registry.rs` (never directly in `cmd.rs`); Search then lists it by
+  itself, with its path from `PLACES` in `crates/ui-egui/src/hr_search.rs`. Only a step that a
+  tool, panel or drag runs with its own params goes in `INTERNAL` there, with the reason. A
+  feature that needs a panel's choices to run from Search gets an arm in `hr_search::invoke`
+  (open its dialog or panel). A UI-only switch (a mode, a view) becomes a shell command
+  (`SHELL_COMMANDS`, empty menu path when it has no menu place). Add other apps' names as aliases.
 - **Same concept, same code.** Before building a dialog, menu, row, picker, panel or mask
   behaviour, look in `COMPONENTS.md` and search the app for something similar. Reuse it and add a
   flag or parameter for what differs; never a parallel copy. If you find two implementations of

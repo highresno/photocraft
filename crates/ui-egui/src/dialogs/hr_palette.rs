@@ -73,6 +73,8 @@ struct Entry {
     aliases: Vec<&'static str>,
     icon: &'static str,
     enabled: bool,
+    /// Why it can't run now, shown in place of the path while greyed (`hr_search::hint`).
+    hint: Option<String>,
     kind: Group,
 }
 
@@ -410,8 +412,14 @@ fn key_caps(raw: &str) -> Vec<String> {
 fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
     let menus = crate::menus::menu_items(app);
     let mut seen = std::collections::HashSet::new();
-    let items: Vec<_> =
+    let mut items: Vec<_> =
         menus.into_iter().filter(|m| m.label != "---" && m.id != "edit.search" && crate::menus::is_live(&m.id) && seen.insert(m.id.clone())).collect();
+    // fork: every command we added without a menu place (UPSTREAM.md › Every feature in Search).
+    for x in crate::hr_search::extras(&seen) {
+        let path = x.path.iter().map(|p| (*p).to_string()).collect();
+        let enabled = crate::menus::is_enabled(app, x.id);
+        items.push(crate::menus::MenuItem { id: x.id.into(), label: x.label.into(), path, shortcut: None, enabled, checked: None, color: None });
+    }
     // A label used by more than one command needs its submenu to tell them apart.
     let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for m in &items {
@@ -434,8 +442,10 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
             };
             let panel = m.id.starts_with("window.panel.");
             let shortcut = crate::shortcuts::effective_shortcut(app, &m.id, m.shortcut.as_deref());
+            let icon = if crate::panels::hr_vector_fx_list::contains(&m.id) { crate::panels::hr_vector_fx_list::icon(&m.id) } else { command_icon(&m.id, &m.label, &m.path) };
             Entry {
-                icon: command_icon(&m.id, &m.label, &m.path),
+                hint: if m.enabled { None } else { crate::hr_search::hint(app, &m.id) },
+                icon,
                 keys: shortcut.as_deref().map(key_caps).unwrap_or_default(),
                 path: local_path.join(" › "),
                 path_en: m.path.join(" › "),
@@ -459,6 +469,7 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
             path_en: String::new(),
             keys: if key == '\0' { Vec::new() } else { vec![key.to_string()] },
             icon: icons::tool_icon(tool),
+            hint: None,
             aliases: crate::hr_labels::aliases(&format!("tool:{tool:?}")),
             enabled: true,
             kind: Group::Tools,
@@ -867,7 +878,10 @@ fn row(ui: &mut egui::Ui, t: &Tokens, w: f32, r: &Row, selected: bool, i: usize)
         let f = if r.marks.contains(&ci) { marked.clone() } else { plain.clone() };
         job.append(&ch.to_string(), 0.0, f);
     }
-    if !r.entry.path.is_empty() {
+    // fork: a greyed row says why instead of where (UPSTREAM.md › Every feature in Search).
+    if let Some(hint) = r.entry.hint.as_ref().filter(|_| !enabled) {
+        job.append(hint, 10.0, TextFormat { font_id: FontId::proportional(12.0), color: t.text_dim, valign: Align::Center, ..Default::default() });
+    } else if !r.entry.path.is_empty() {
         job.append(&r.entry.path, 10.0, TextFormat { font_id: FontId::proportional(12.0), color: t.text_faint, valign: Align::Center, ..Default::default() });
     }
     job.wrap = egui::text::TextWrapping::truncate_at_width((text_right - text_left).max(20.0));
@@ -875,7 +889,7 @@ fn row(ui: &mut egui::Ui, t: &Tokens, w: f32, r: &Row, selected: bool, i: usize)
     let pos = Pos2::new(text_left, rect.center().y - galley.size().y / 2.0);
     ui.painter().galley(pos, galley, name_color);
     if hovered && !enabled {
-        resp.clone().on_hover_text(tl!("Not available right now"));
+        resp.clone().on_hover_text(r.entry.hint.clone().unwrap_or_else(|| tl!("Not available right now").to_string()));
     }
     RowOut { rect, hovered, clicked: resp.clicked(), star_clicked: star.clicked() }
 }
@@ -989,6 +1003,7 @@ mod tests {
             aliases,
             icon: "",
             enabled: true,
+            hint: None,
             kind: Group::Commands,
         };
         let raw = entry("RAW Develop Filter", "Effects", crate::hr_labels::aliases("filter.cameraRaw"));

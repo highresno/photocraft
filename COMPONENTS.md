@@ -46,6 +46,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Alert with "Don't show again" | `dialogs/dont_show_again.rs` | |
 | Floating next-steps bar | `widgets/task_bar.rs` + `tools/hr_context_bar.rs` | add actions to the context bar, not a new bar |
 | Command search | `dialogs/hr_palette.rs` | |
+| What Search lists beyond the menus | `hr_search.rs` (`extras`, `INTERNAL`, `PLACES`, `hint`, `invoke`); engine `cmd/hr_registry.rs` | every fork command is found automatically; see FORK.md › Everything is in Search |
 | Brush popup / brush wheel | `tools/hr_brush_popup.rs`, `tools/hr_brush_wheel.rs` | |
 
 ## Panels and docking

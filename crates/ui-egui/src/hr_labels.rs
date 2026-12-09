@@ -65,6 +65,18 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("vector.fx.lineFill", &["Engrave", "Hatching"]),
     aka("vector.fx.scribble", &["Scribble", "Sketch"]),
     aka("vector.fx.copyShape", &["Replace Shape", "Symbol"]),
+    // Found by Search without a menu place (UPSTREAM.md › Every feature in Search)
+    aka("image.generativeFill", &["AI Fill", "Inpaint", "Generate"]),
+    aka("layer.effects.applyAll", &["Expand Appearance", "Rasterize Effects", "Flatten Effects"]),
+    aka("layer.effects.applyVector", &["Expand Appearance"]),
+    aka("vector.paintInside", &["Draw Inside", "Clip Inside"]),
+    aka("path.join", &["Join Paths", "Connect"]),
+    aka("path.cutAtAnchors", &["Split Path", "Break"]),
+    aka("anim.exportVideo", &["Render", "Render Video", "Render Queue", "Export Animation"]),
+    aka("anim.newFrameLayer", &["Frame by Frame", "Cel Animation"]),
+    aka("view.hrPixelMode", &["Pixel Tools", "Raster Mode"]),
+    aka("view.hrVectorMode", &["Vector Tools", "Illustrator Mode"]),
+    aka("view.hrAnimationMode", &["Timeline", "Animate", "Motion"]),
 ];
 
 fn feature(id: &str) -> Option<&'static Feature> {

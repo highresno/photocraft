@@ -82,6 +82,7 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
         i if i.starts_with("window.toggle.") => true,
         "window.togglePanels" => true,
         crate::panels::hr_focus_mode::ID => true, // fork: UPSTREAM.md › Focus mode
+        i if crate::hr_search::is_enabled(i).is_some() => true, // fork: Pixel / Vector / Animation mode
         // With one document open the key stays quiet, as in Photoshop, rather than reporting why.
         "window.nextDocument" | "window.previousDocument" => app.session.active().is_some(),
         i if panel_alias(i).is_some() || workspace_name(i).is_some() => true,
@@ -142,6 +143,9 @@ pub(super) fn checked(app: &PhotocraftApp, id: &str) -> Option<bool> {
     }
     if let Some(c) = crate::view_cmds::checked(app, id) {
         return Some(c);
+    }
+    if let Some(c) = crate::hr_search::checked(app, id) {
+        return Some(c); // fork: the current mode (UPSTREAM.md › Every feature in Search)
     }
     if let Some(c) = crate::analysis_ui::checked(app, id).or_else(|| crate::workspace_ui::checked(app, id)).or_else(|| crate::file_ui::checked(app, id)) {
         return Some(c);

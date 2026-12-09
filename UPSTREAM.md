@@ -66,6 +66,31 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Every feature in Search (since 2026-12-09)
+- What: Search (Ctrl+Space) lists every command the fork adds, not only menu items: the 15
+  vector effects (Roughen, Symmetry, Offset Path…, under "Effects › Vector Effects"), Generative
+  Fill (opens its dialog), Apply All Effects / Apply Vector Effects, Shy Layer, Paint Inside,
+  Join and Cut Path at Selected Anchor Points, New Drawing Layer, Draw per Frame and Export Video
+  (the Export video menu's last choices). The engine registers all fork commands from one list,
+  `cmd/hr_registry.rs` (`specs`, `ids`); Search adds every id there that no menu has, unless
+  `hr_search::INTERNAL` names it (steps a tool, panel or drag runs with its own params, each with
+  its reason). A row's path comes from `hr_search::PLACES` by id prefix. Rows that can't run now
+  are greyed and say why in place of the path (the engine's reason; "Works on Vector layers" for
+  vector effects). The Pixel / Vector / Animation switch is now three shell commands
+  (`view.hrPixelMode`, `view.hrVectorMode`, `view.hrAnimationMode`, no menu place, ticked while
+  current), so Search and Keyboard Shortcuts reach it. Aliases for all of them in `FEATURES`.
+  Standing rule in `FORK.md`; tests in `hr_search.rs` fail when a new fork command has no place.
+- Why: Magnus found Roughen and other features missing from Search; everything he can use must be
+  findable there, also what we build later, without anyone remembering to add it.
+- Files: engine `cmd/hr_registry.rs` (new; the fork's `v.extend` lines moved there from `cmd.rs`,
+  which now calls it once), `shell_commands.rs` (three mode commands). `ui-egui`: `hr_search.rs`
+  (new), `dialogs/hr_palette.rs` (`entries` adds the extras, `Entry::hint`), `menus/invoke.rs`,
+  `menus/state.rs` (enabled, checked), `panels/hr_anim.rs` (`Mode::command`, `export_video`),
+  `hr_labels.rs` (aliases), `lib.rs`. `FORK.md`, `COMPONENTS.md`, `GLOSSARY.md`.
+- On sync: a new upstream command with a menu is found as before. If upstream registers commands
+  in `cmd.rs` near our `hr_registry` line, keep the one line. A new fork command module goes in
+  `hr_registry::specs`, never in `cmd.rs`.
+
 ### The active artboard is the canvas (since 2026-12-08)
 - What: the artboard you work in (the active layer's board, picked in Layers or on the canvas)
   behaves like a Photoshop canvas, and switching board switches everything with it. Rulers count

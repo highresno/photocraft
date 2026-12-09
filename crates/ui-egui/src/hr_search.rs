@@ -1,0 +1,169 @@
+//! fork: every feature in the command search (Ctrl+Space) (UPSTREAM.md › Every feature in Search).
+//!
+//! Search lists the menus and the tools. Commands this fork adds without a menu place (vector
+//! effects, Generative Fill, Shy Layer, …) come from the engine's one list,
+//! `photocraft_engine::cmd::hr_registry::ids`, so a new command is found automatically. Only the
+//! steps a tool, panel or drag runs with its own params are left out, in [`INTERNAL`], each with
+//! the reason. Rows that can't run now are greyed with a [`hint`] saying why.
+
+use std::collections::HashSet;
+
+use serde_json::{Value, json};
+
+use crate::PhotocraftApp;
+use crate::panels::hr_anim::{self, Mode};
+use crate::panels::hr_vector_fx_list;
+
+/// Fork commands Search leaves out, and why. Everything else in `hr_registry` is listed.
+pub(crate) const INTERNAL: &[(&str, &str)] = &[
+    ("vector.effects", "the Effects list's own edits (reorder, settings)"),
+    ("layer.liveEffects.stackStyle", "dragging in the Effects list"),
+    ("layer.liveEffects.duplicate", "the Effects list's row menu"),
+    ("layer.liveEffects.transfer", "dragging effects between layers"),
+    ("layer.liveEffects.stageMask", "the Effects list's mask button"),
+    ("layer.liveEffects.setStyle", "Properties while editing an effect"),
+    ("layer.mask.transfer", "dragging a mask between layers"),
+    ("layer.mask.selection", "the mask menus (Load Selection, Add Mask)"),
+    ("vector.copyStyle", "the Style Picker tool"),
+    ("vector.fillAt", "the Paint Bucket on vector shapes"),
+    ("vector.gradientFill", "the Gradient tool on vector shapes"),
+    ("vector.pathfinder", "the Pathfinder panel's buttons"),
+    ("vector.shapeBuilder", "the Shape Builder tool"),
+    ("vector.shapeBuilderRegions", "the Shape Builder tool's preview"),
+    ("vector.pencil", "the Vector Pencil tool"),
+    ("vector.smoothAlong", "the Smooth tool"),
+    ("vector.knife", "the Knife tool"),
+    ("vector.erase", "the Vector Eraser tool"),
+    ("vector.transformTool", "the Rotate, Reflect, Scale and Shear tools"),
+    ("align.objects", "the Align panel's buttons (Layer › Align is searchable)"),
+    ("align.distribute", "the Align panel's buttons"),
+    ("align.distributeSpacing", "the Align panel's buttons"),
+    ("path.cut", "the Scissors tool"),
+    ("path.roundCorners", "the live corner widget on paths"),
+    ("image.generativeVariant", "the variant arrows of a Generative layer"),
+    ("image.generativeCloudKey", "the model picker's Add API key"),
+    ("image.generativeSetup", "the model's Download button in the tool options"),
+    ("anim.info", "a query for agents"),
+    ("anim.drawing", "painting on a Drawing layer"),
+    ("anim.setCells", "dragging drawings in the timeline"),
+    ("anim.copyCells", "the timeline's copy"),
+    ("anim.deleteCells", "the timeline's delete"),
+];
+
+/// Where a fork command lives, shown as its search row's muted path, by id prefix (first match).
+/// Every listed fork command needs one (a test checks), so a new command gets a place.
+const PLACES: &[(&str, &[&str])] = &[
+    ("vector.fx.", &["Effects", "Vector Effects"]),
+    ("layer.effects.", &["Effects"]),
+    ("image.generative", &["Contextual Task Bar"]),
+    ("layer.setShy", &["Layers"]),
+    ("anim.", &["Animation"]),
+    ("path.", &["Anchor Points"]),
+    ("vector.", &["Vector"]),
+];
+
+/// The place shown for fork command `id`.
+pub(crate) fn place(id: &str) -> Option<&'static [&'static str]> {
+    PLACES.iter().find(|(prefix, _)| id.starts_with(prefix)).map(|(_, path)| *path)
+}
+
+fn internal(id: &str) -> bool {
+    INTERNAL.iter().any(|(i, _)| *i == id)
+}
+
+/// A fork command Search lists that no menu has.
+pub(crate) struct Extra {
+    pub id: &'static str,
+    /// The engine's English label (shown through `tr_id`, which applies Magnus's names).
+    pub label: &'static str,
+    pub path: &'static [&'static str],
+}
+
+/// Every fork command not in a menu (`in_menus`) and not [`INTERNAL`], in registration order.
+pub(crate) fn extras(in_menus: &HashSet<String>) -> Vec<Extra> {
+    photocraft_engine::cmd::hr_registry::ids()
+        .into_iter()
+        .filter(|id| !in_menus.contains(*id) && !internal(id))
+        .filter_map(|id| {
+            let c = photocraft_engine::commands::find(id)?;
+            Some(Extra { id, label: c.label, path: place(id).unwrap_or(&[]) })
+        })
+        .collect()
+}
+
+/// Why command `id` can't run now, for its greyed search row; `None` when nobody says.
+pub(crate) fn hint(app: &PhotocraftApp, id: &str) -> Option<String> {
+    if hr_vector_fx_list::contains(id) {
+        return Some(tl!("Works on Vector layers").to_string());
+    }
+    let c = photocraft_engine::commands::find(id)?;
+    let reason = (c.enabled)(&app.session).err()?;
+    let mut chars = reason.chars();
+    let first = chars.next()?;
+    Some(first.to_uppercase().chain(chars).collect())
+}
+
+/// Runs a search pick of a fork command whose engine command alone would need a panel's params:
+/// the mode switch, a vector effect (added and shown in Properties, as from the Effects menu),
+/// Generative Fill (its dialog) and Export Video (the Export video menu's last choices). `None`
+/// leaves `id` to the usual dispatch.
+pub(crate) fn invoke(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
+    if let Some(m) = Mode::from_command(id) {
+        hr_anim::set_mode(app, m);
+        return Some(Ok(json!({"mode": m.label()})));
+    }
+    if !params.as_object().is_none_or(serde_json::Map::is_empty) {
+        return None;
+    }
+    if hr_vector_fx_list::contains(id) {
+        crate::panels::hr_vector_fx_ui::add(app, ctx, None, id);
+        return Some(Ok(Value::Null));
+    }
+    match id {
+        "image.generativeFill" => Some(Ok(json!({"dialog": crate::dialogs::open_command_dialog(app, id, "Generative Fill…")}))),
+        "anim.exportVideo" => Some(hr_anim::export_video(app)),
+        _ => None,
+    }
+}
+
+/// Whether the shell's mode command `id` can run (always), or `None` for other ids.
+pub(crate) fn is_enabled(id: &str) -> Option<bool> {
+    Mode::from_command(id).map(|_| true)
+}
+
+/// The tick of mode command `id`: on while that mode is current.
+pub(crate) fn checked(app: &PhotocraftApp, id: &str) -> Option<bool> {
+    Mode::from_command(id).map(|m| hr_anim::mode(app) == m)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_listed_fork_command_has_a_place() {
+        for id in photocraft_engine::cmd::hr_registry::ids() {
+            if !internal(id) && photocraft_engine::commands::find(id).is_some_and(|c| c.menu.is_empty()) {
+                assert!(place(id).is_some(), "{id}: add its place to PLACES in hr_search.rs, or to INTERNAL with the reason");
+            }
+        }
+    }
+
+    #[test]
+    fn every_vector_effect_and_roughen_is_listed() {
+        let extras = extras(&HashSet::new());
+        for e in hr_vector_fx_list::VECTOR_EFFECTS {
+            assert!(extras.iter().any(|x| x.id == e.command), "{} missing from Search", e.command);
+        }
+        assert!(extras.iter().any(|x| x.id == "vector.fx.roughen"));
+    }
+
+    #[test]
+    fn internal_rows_are_fork_commands() {
+        let ids = photocraft_engine::cmd::hr_registry::ids();
+        for (id, why) in INTERNAL {
+            assert!(!why.is_empty());
+            assert!(ids.contains(id), "{id} is in INTERNAL but no longer a fork command: remove the row");
+        }
+    }
+}

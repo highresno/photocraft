@@ -130,6 +130,7 @@ pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
 pub mod hr_vector_fx; // fork: live Symmetry and Offset Path
 pub mod hr_vector_native; // fork: Stroke and Color Overlay as vectors on Vector layers
 pub mod hr_vector_paint_cmds; // fork: Pixel tools on vectors
+pub mod hr_registry; // fork: every fork command in one list
 pub mod hr_vector_tools_cmds; // fork: Illustrator-style vector tools
 pub mod layer_list_cmds;
 pub mod layer_mask_props_cmds;
@@ -1413,9 +1414,6 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::float_cmds::specs());
     v.extend(crate::vector_cmds::specs());
     v.extend(crate::path_edit_cmds::specs());
-    v.extend(crate::path_edit_cmds::hr_round_corners_specs()); // fork: live corners
-    v.extend(crate::path_edit_cmds::hr_cut_specs()); // fork: Scissors
-    v.extend(crate::path_edit_cmds::hr_join_specs()); // fork: Join, Cut at Selected Anchor Points
     v.extend(crate::smartselect_cmds::specs());
     v.extend(crate::cutout_cmds::specs());
     v.extend(crate::symmetry_cmds::specs());
@@ -1467,22 +1465,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::adjust_cmds::specs());
     v.extend(crate::layer_menu_cmds::specs());
     v.extend(crate::layer_label_cmds::specs());
-    v.extend(crate::cmd::hr_shy_cmds::specs()); // fork: shy layers
-    v.extend(crate::fx_layer_cmds::specs()); // fork: effect layers
-    v.extend(crate::cmd::hr_pathfinder_cmds::specs()); // fork: Pathfinder
-    v.extend(crate::cmd::hr_mask_transfer::specs()); // fork: one mask behaviour everywhere
-    v.extend(crate::cmd::hr_anim_cmds::specs()); // fork: Animation mode
-    v.extend(crate::cmd::hr_frames_cmds::specs()); // fork: Animation mode › Frame layers
-    v.extend(crate::cmd::hr_export_cmds::specs()); // fork: Animation mode › video export
-    v.extend(crate::cmd::hr_vector_tools_cmds::specs()); // fork: Illustrator-style vector tools
-    v.extend(crate::cmd::hr_vector_fx::specs()); // fork: live Symmetry and Offset Path
-    v.extend(crate::cmd::hr_apply_effects::specs()); // fork: Apply All Effects
-    v.extend(crate::cmd::layer_multi_cmds::hr_align::specs()); // fork: Align panel like Vector's
-    v.extend(crate::cmd::hr_shape_builder_cmds::specs()); // fork: Shape Builder
-    v.extend(crate::cmd::hr_trace_cmds::specs()); // fork: Image Trace, Simplify, Smooth
-    v.extend(crate::cmd::hr_genfill_cmds::specs()); // fork: Generative Fill
-    v.extend(crate::cmd::hr_vector_paint_cmds::specs()); // fork: Pixel tools on vectors
-    v.extend(crate::cmd::hr_style_picker_cmds::specs()); // fork: Style Picker tool
+    v.extend(crate::cmd::hr_registry::specs()); // fork: every fork command (UPSTREAM.md › Every feature in Search)
     v.extend(crate::layer_css_cmds::specs());
     v.extend(crate::layer_xmp_cmds::specs());
     v.extend(crate::mode_cmds::specs());
