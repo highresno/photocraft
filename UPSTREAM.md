@@ -3657,7 +3657,10 @@ the same commit. Format:
   Transform Path box), the canvas shows the shape itself changing: fill, stroke and the Vector
   layer's vector effects. The old shape stays as a thin, fainter accent outline (Illustrator-like).
   Release commits as before (one History step). Vector masks of other layers follow the same way.
-  Locked layers don't preview.
+  Locked layers don't preview. A selected mask's overlay (hidden part tinted, Show Overlay on)
+  stays on during the drag: the preview copy gets `hr_vector_mask_view::Ghost` applied too
+  (2026-12-09 fix: Magnus saw the view jump from overlay to plain masked while editing anchors,
+  because this preview came first in `display_doc` and skipped the overlay).
 - Why: Magnus (2026-12-08): only an outline moved and the shape rebuilt on release; he wanted the
   shape to follow, with an outline of the old one left behind. He chose: all geometry edits live,
   vector effects live, pixel effects update on release.

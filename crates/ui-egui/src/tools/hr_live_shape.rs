@@ -99,7 +99,9 @@ pub(crate) fn display_doc(app: &mut PhotocraftApp, idx: usize) -> Option<(Arc<Do
         return None;
     }
     let st = app.session.documents().get(idx)?;
-    let hash = hash_paths(&paths);
+    // The selected mask's overlay (hidden part tinted) stays on while its path is dragged.
+    let overlay = crate::hr_vector_mask_view::ghost(app, idx, &st.doc, st.revision);
+    let hash = hash_paths(&paths) ^ overlay.as_ref().map_or(0, |g| g.key);
     let key = TAG | (hash & ((1 << 50) - 1));
     if let Some(s) = shown.as_ref()
         && s.document == st.doc.id
@@ -132,6 +134,9 @@ pub(crate) fn display_doc(app: &mut PhotocraftApp, idx: usize) -> Option<(Arc<Do
     }
     // Vector effects follow live; pixel effects keep their result until release.
     photocraft_engine::cmd::hr_vector_fx::refresh(&mut doc);
+    if let Some(shown) = overlay.and_then(|g| g.build(&doc)) {
+        doc = shown;
+    }
     let doc = Arc::new(photocraft_engine::mode_cmds::display_document(&doc).unwrap_or(doc));
     *shown = Some(Shown { document: st.doc.id, revision: st.revision, hash, doc: doc.clone() });
     Some((doc, key))
