@@ -19,6 +19,15 @@ pub(crate) const KINDS: [(&str, &str); 7] =
 /// Where a Finder row's slot (group triangle or clip arrow) starts, from the row's left edge.
 pub(crate) const SLOT_X: f32 = 32.0;
 
+/// The narrow column for the clip arrow, before the triangle slot on every Finder row, so a
+/// clipped group or a clipped layer with effects shows both.
+pub(crate) const CLIP_W: f32 = 10.0;
+
+/// How far Finder rows' thumbnails moved right for [`CLIP_W`]; sub-rows (effects) follow it.
+pub(crate) fn clip_shift(ctx: &egui::Context) -> f32 {
+    if compact(ctx) { CLIP_W } else { 0.0 }
+}
+
 fn compact_id() -> egui::Id {
     egui::Id::unique("hr-layers-finder-compact")
 }

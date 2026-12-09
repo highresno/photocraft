@@ -160,7 +160,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     // fork: one Effects list on every layer, smart objects included (UPSTREAM.md › Live Effects).
     let one_list = sm.is_live() || matches!(l.content, LayerContent::Smart(_));
     let (header_height, mask_size) = fork_header_geometry(sm, one_list, (header_height, mask_size));
-    let indent = 30.0 + crate::layer_row_ui::indent(depth, ui.available_width(), 130.0);
+    let indent = 30.0 + crate::layer_row_ui::indent(depth, ui.available_width(), 130.0) + crate::panels::hr_layers_finder::clip_shift(ui.ctx()); // fork: clip column
     let Some(st) = app.session.active() else { return };
     let active = st.active_layer == Some(l.id);
     let picked = ui.ctx().data(|d| d.get_temp::<FilterDrag>(selected_key(doc.id)));

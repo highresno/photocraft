@@ -248,6 +248,7 @@ pub(super) fn layer_row(
         + 28.0
         + if l.is_group() { crate::layer_tree_ui::TRIANGLE_W } else { 0.0 }
         + if l.clipped { 12.0 } else { 0.0 }
+        + super::hr_layers_finder::clip_shift(ctx) // fork: the Finder's clip column
         + crate::layer_row_ui::reserved_width(l);
     let ts = if base == 0.0 { 0.0 } else { crate::mask_thumbs_ui::thumb_size(l, base, rect.width() - others) };
     let fixed = others + if ts == 0.0 { 0.0 } else { ts + 6.0 + crate::mask_thumbs_ui::width(l, ts) };
@@ -402,8 +403,8 @@ fn fork_middle_delete(l: &Layer, resp: &egui::Response, masks: &crate::mask_thum
     }
 }
 
-/// fork: a Finder row's left slots (UPSTREAM.md › Finder Layers panel): faint nesting lines, then
-/// the group triangle, the effects triangle or the clip arrow. Returns whether a triangle toggled.
+/// fork: a Finder row's left slots (UPSTREAM.md › Finder Layers panel): faint nesting lines, the
+/// clip arrow's column (UPSTREAM.md › Layer Stripes), then the group or effects triangle. Returns whether a triangle toggled.
 fn finder_slot(
     app: &PhotocraftApp,
     ui: &mut egui::Ui,
@@ -420,6 +421,11 @@ fn finder_slot(
         painter.line_segment([pos2(lx, rect.top()), pos2(lx, rect.bottom())], Stroke::new(1.0, t.separator));
     }
     x += depth as f32 * step;
+    // The clip arrow has its own column, so a group's or an effects list's triangle never hides it.
+    if l.clipped {
+        paint_clipping_indicator(painter, pos2(x, rect.center().y), t.accent);
+    }
+    x += super::hr_layers_finder::CLIP_W;
     let toggled = if l.is_group() {
         crate::layer_tree_ui::disclosure(ui, rect, &mut x, l, actions)
     } else if super::hr_layers_finder::has_effects(l) {
@@ -427,15 +433,8 @@ fn finder_slot(
         let open = app.session.active().is_none_or(|d| !d.fx_collapsed.contains(&l.id));
         let clicked = super::hr_layers_finder::effects_disclosure(ui, painter, rect, x, l, open, actions);
         x += crate::layer_tree_ui::TRIANGLE_W;
-        if l.clipped {
-            paint_clipping_indicator(painter, pos2(x + 1.0, rect.center().y), t.accent);
-            x += 12.0;
-        }
         clicked
     } else {
-        if l.clipped {
-            paint_clipping_indicator(painter, pos2(x + 1.0, rect.center().y), t.accent);
-        }
         x += crate::layer_tree_ui::TRIANGLE_W;
         false
     };

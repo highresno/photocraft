@@ -339,7 +339,7 @@ pub(super) fn mask_drop(ctx: &egui::Context, ui: &egui::Ui, l: &Layer, rect: Rec
 /// on "Effects" shows or hides them all, the eye on an effect's row just that one (#1622).
 pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, depth: usize, folded: bool, actions: &mut Vec<(String, Value)>) {
     let t = Tokens::get(ui.ctx());
-    let indent = 30.0 + depth as f32 * 14.0 + 34.0;
+    let indent = 30.0 + depth as f32 * 14.0 + 34.0 + super::hr_layers_finder::clip_shift(ui.ctx()); // fork: clip column
     // English `Effect::label` keys stay for kind matching; display goes through `tl!` (catalogs
     // already have Drop Shadow → 投影, Effects → 效果, …).
     // fork: folded, only the "Effects" row stays, with the count (UPSTREAM.md › Folded effects keep their Effects row).
