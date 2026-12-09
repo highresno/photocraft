@@ -26,6 +26,8 @@ pub struct ToolOptions {
     pub hr_gen_refs: Vec<u64>,
     /// fork: Generative Fill's model: "local" (this PC) or a cloud model id ("flux-fill", "nano-banana").
     pub hr_gen_model: String,
+    /// fork: how many Generative Fill variants to make (1–8), shared by the task bar and Properties.
+    pub hr_gen_variants: u32,
     /// fork: Illustrator-style vector tools: the Vector Pencil's Fidelity (0 accurate … 100
     /// smooth), the Smooth tool's strength, and the Vector Eraser's / Smooth tool's size (px).
     pub hr_pencil_fidelity: f32,
@@ -521,6 +523,7 @@ impl Default for ToolOptions {
             hr_gen_quality: "fast".into(),
             hr_gen_refs: Vec::new(),
             hr_gen_model: "local".into(),
+            hr_gen_variants: 2,
             hr_pencil_fidelity: 50.0, // fork: Illustrator-style vector tools
             hr_smooth_strength: 50.0,
             hr_vtool_size: 20.0,

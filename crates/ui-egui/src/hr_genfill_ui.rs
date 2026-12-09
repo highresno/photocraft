@@ -177,9 +177,26 @@ pub(crate) fn quality(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     );
 }
 
+/// fork: how many variants to make, 1–8 (one setting for the task bar and Properties).
+pub(crate) fn variants_picker(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    let fast = app.ui.tool_options.hr_gen_quality != "best";
+    let options: Vec<(u32, String, String)> = (1..=8u32)
+        .map(|n| {
+            let label = if n == 1 { tl!("1 variant").to_string() } else { format!("{n} {}", tl!("variants")) };
+            let secs = n * if fast { 20 } else { 60 };
+            let tip = if secs < 120 { format!("{} {secs} {}", tl!("About"), tl!("seconds")) } else { format!("{} {} {}", tl!("About"), secs.div_ceil(60), tl!("minutes")) };
+            (n, label, tip)
+        })
+        .collect();
+    let opts: Vec<(u32, &str, &str)> = options.iter().map(|(n, l, t)| (*n, l.as_str(), t.as_str())).collect();
+    let v = &mut app.ui.tool_options.hr_gen_variants;
+    *v = (*v).clamp(1, 8);
+    crate::widgets::dropdown_with_tooltips(ui, "hr-gen-variants", "", v, &opts, 90.0);
+}
+
 fn params(app: &PhotocraftApp, layer: Option<u64>) -> Value {
     let o = &app.ui.tool_options;
-    let mut p = json!({"prompt": o.hr_gen_prompt, "quality": o.hr_gen_quality, "variants": 4, "references": o.hr_gen_refs, "model": o.hr_gen_model});
+    let mut p = json!({"prompt": o.hr_gen_prompt, "quality": o.hr_gen_quality, "variants": o.hr_gen_variants.clamp(1, 8), "references": o.hr_gen_refs, "model": o.hr_gen_model});
     if let Some(id) = layer {
         p["layer"] = json!(id);
     }
@@ -228,6 +245,7 @@ pub fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, selection: bool) -> bool 
         variant_stepper(app, ui, *id, info);
         crate::widgets::vline(ui, 20.0);
         let enter = prompt_field(app, ui, 220.0);
+        variants_picker(app, ui);
         model_picker(app, ui);
         quality(app, ui);
         if go_button(app, ui, tl!("Regenerate")) || enter {
@@ -245,6 +263,7 @@ pub fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, selection: bool) -> bool 
     // the field) and Enter generate.
     let go = crate::icons::button_with_icon_size_tip(ui, "sparkles", crate::widgets::task_bar::BUTTON, 16.0, false, tl!("Generate (Enter)"), true).clicked();
     let enter = prompt_field(app, ui, 320.0);
+    variants_picker(app, ui);
     if go || enter {
         if ready(app) {
             let r = app.run(FILL, params(app, None));
@@ -339,6 +358,10 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) -> 
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new(tl!("Quality")).small().weak());
         quality(app, ui);
+    });
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(tl!("Make")).small().weak());
+        variants_picker(app, ui);
     });
     if let Some(seed) = info.get("seed").and_then(Value::as_u64) {
         ui.label(egui::RichText::new(format!("{} {seed}", tl!("Seed"))).small().weak());

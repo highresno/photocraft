@@ -1024,6 +1024,11 @@ the same commit. Format:
   `crates/engine/src/cmd/hr_genfill_prep.rs` (new), `rgba_of` + `generate_work` in
   `hr_genfill_cmds.rs`, `// fork:` line in `cmd.rs`, tooltips in `ui-egui/src/hr_genfill_ui.rs`.
   On sync: nothing upstream.
+- Variants menu (2026-12-09, Magnus via grill): a 1–8 "variants" dropdown (time per count in its
+  tooltip) next to the prompt in the task bar (selection and Generative layer) and under Quality
+  in Properties; one remembered setting `hr_gen_variants` (default 2; the engine default is 2
+  too). Files: `ui-egui/src/hr_genfill_ui.rs` (`variants_picker`), `state/tool_options.rs`,
+  `hr_genfill_cmds.rs` (default). On sync: nothing upstream.
 
 ### AI Remove tool with LaMa (since 2026-12-06)
 - What: the Remove tool fills with LaMa (big-lama, Apache-2.0, ONNX export `Carve/LaMa-ONNX`
