@@ -43,6 +43,7 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("path.roundCorners", "the live corner widget on paths"),
     ("image.generativeVariant", "the variant arrows of a Generative layer"),
     ("image.generativeCloudKey", "the model picker's Add API key"),
+    ("image.generativeMore", "started by itself after Generative Fill makes its first variant"),
     ("image.generativeSetup", "the model's Download button in the tool options"),
     ("anim.info", "a query for agents"),
     ("anim.drawing", "painting on a Drawing layer"),

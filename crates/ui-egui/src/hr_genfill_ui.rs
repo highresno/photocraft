@@ -18,6 +18,7 @@ use crate::PhotocraftApp;
 
 const FILL: &str = "image.generativeFill";
 const VARIANT: &str = "image.generativeVariant";
+const MORE: &str = "image.generativeMore";
 const EXPAND: &str = "image.generativeExpand";
 const CLOUD_KEY: &str = "image.generativeCloudKey";
 const LOCAL: &str = "local";
@@ -26,6 +27,29 @@ fn report(app: &mut PhotocraftApp, r: Result<Value, String>) {
     if let Err(e) = r {
         app.ui.status = e;
         app.ui.status_error = true;
+    }
+}
+
+/// fork: once a frame: starts the job that makes a new Generative layer's remaining variants
+/// (the first shows at once), and keeps frames coming while it adds them.
+pub fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    let Some(doc) = app.session.active().map(|d| d.doc.id) else { return };
+    if let Some(layer) = photocraft_engine::cmd::hr_genfill_cmds::take_queued(doc) {
+        let r = app.run(MORE, json!({"layer": layer}));
+        report(app, r);
+    }
+    if let Some((id, _)) = active_generative(app)
+        && photocraft_engine::cmd::hr_genfill_cmds::making(id).is_some()
+    {
+        ctx.request_repaint_after(std::time::Duration::from_millis(500));
+    }
+}
+
+/// "Making variant 2 of 4…" while a layer's later variants are on their way.
+fn making_label(ui: &mut egui::Ui, id: u64) {
+    if let Some((done, want)) = photocraft_engine::cmd::hr_genfill_cmds::making(id) {
+        ui.label(egui::RichText::new(format!("{} {} {} {want}…", tl!("Making variant"), (done + 1).min(want), tl!("of"))).small().weak())
+            .on_hover_text(tl!("Esc stops; the variants already made stay"));
     }
 }
 
@@ -243,6 +267,7 @@ pub fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, selection: bool) -> bool 
         ui.add(crate::icons::image("sparkles", 16.0, t.accent));
         sync_prompt(app, ui, *id, info);
         variant_stepper(app, ui, *id, info);
+        making_label(ui, *id);
         crate::widgets::vline(ui, 20.0);
         let enter = prompt_field(app, ui, 220.0);
         variants_picker(app, ui);
@@ -334,6 +359,7 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) -> 
     let cached = info.get("cached").and_then(Value::as_u64).unwrap_or(0) as usize;
     ui.add_space(4.0);
     ui.label(egui::RichText::new(tl!("Variants")).small().weak());
+    making_label(ui, id);
     if cached > 0 {
         let mut go = None;
         ui.horizontal_wrapped(|ui| {

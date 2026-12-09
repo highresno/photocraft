@@ -26,6 +26,7 @@ use crate::{EngineError, Result, Session};
 const FILL: &str = "image.generativeFill";
 const VARIANT: &str = "image.generativeVariant";
 const SETUP: &str = "image.generativeSetup";
+const MORE: &str = "image.generativeMore";
 const EXPAND: &str = "image.generativeExpand";
 const CLOUD_KEY: &str = "image.generativeCloudKey";
 /// The model ids: this PC, or a cloud model (`photocraft_ml::CLOUD_PROVIDERS`).
@@ -135,6 +136,8 @@ struct Variants {
     mw: usize,
     mh: usize,
     imgs: Vec<Vec<[f32; 3]>>,
+    /// The run's seed: variants made later ([`more`]) join only the run they belong to.
+    seed: u64,
 }
 
 static VARIANTS: Mutex<Vec<Variants>> = Mutex::new(Vec::new());
@@ -145,6 +148,14 @@ fn cache_put(v: Variants) {
     g.push(v);
     let excess = g.len().saturating_sub(CACHE);
     g.drain(..excess);
+}
+
+/// Adds a later variant to `id`'s variants, if they are still from the run with `seed`; its index.
+fn cache_append(id: LayerId, seed: u64, img: Vec<[f32; 3]>) -> Option<usize> {
+    let mut g = VARIANTS.lock().unwrap_or_else(PoisonError::into_inner);
+    let v = g.iter_mut().find(|x| x.layer == id && x.seed == seed)?;
+    v.imgs.push(img);
+    Some(v.imgs.len())
 }
 
 fn cache_get(id: LayerId) -> Option<Variants> {
@@ -439,7 +450,8 @@ struct Made {
     imgs: Vec<Vec<[f32; 3]>>,
 }
 
-fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx) -> Result<Made> {
+/// Makes `count` variants of `plan`, the first with the plan's seed plus `seed_offset`.
+fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx, count: u32, seed_offset: u64) -> Result<Made> {
     let (cw, chh) = (plan.crop.width() as usize, plan.crop.height() as usize);
     ctx.progress(0.02, "Generative Fill");
     let full = rgba_of(&plan.doc, plan.replace, plan.crop);
@@ -478,8 +490,8 @@ fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx) -> Result<Made> {
         mask: &hole,
         refs: refs.iter().map(|(w, h, px)| photocraft_ml::Image { w: *w, h: *h, px }).collect(),
         prompt: &prompt,
-        seed: plan.meta.seed,
-        count: plan.meta.count,
+        seed: plan.meta.seed.wrapping_add(seed_offset),
+        count,
         steps: if plan.meta.best { BEST_STEPS } else { FAST_STEPS },
     };
     let cancel = || ctx.cancelled();
@@ -542,18 +554,20 @@ fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
         label,
         true,
         move |ctx| {
-            let made = generate_work(&plan, ctx)?;
+            // fork: the first variant alone, so it shows as soon as it is ready; the rest follow
+            // in their own job (`more`), which Esc can stop without losing what is done.
+            let made = generate_work(&plan, ctx, 1, 0)?;
             Ok((plan, made))
         },
         move |s, (plan, made)| {
             let base = s.active().ok_or(EngineError::NoDocument)?.doc.pixel_format();
             let fmt = PixelFormat::new(base.mode, base.sample, true);
             let count = made.imgs.len();
-            let mut v = Variants { layer: LayerId(0), mw: made.mw, mh: made.mh, imgs: made.imgs };
+            let mut v = Variants { layer: LayerId(0), mw: made.mw, mh: made.mh, imgs: made.imgs, seed: plan.meta.seed };
             let mask = soft_mask(&plan, base.sample)?;
             let pixels = layer_pixels(&v, plan.crop, 0, &fmt).ok_or_else(|| EngineError::Other("the model made no image".into()))?;
-            let mut meta = plan.meta.clone();
-            meta.count = u32::try_from(count).unwrap_or(1);
+            // `count` stays the number asked for; the variants made so far are in the cache.
+            let meta = plan.meta.clone();
             let name = if meta.prompt.trim().is_empty() {
                 "Generative: remove".to_string()
             } else {
@@ -589,7 +603,13 @@ fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
             s.hint_damage(crop);
             v.layer = id;
             cache_put(v);
-            Ok(json!({"layer": id.0, "variants": count, "seed": meta.seed, "damage": [crop.x0, crop.y0, crop.x1, crop.y1]}))
+            let doc_id = s.active().map(|d| d.doc.id);
+            if let Some(doc_id) = doc_id
+                && meta.count as usize > count
+            {
+                more::queue(doc_id, id, meta.seed, meta.count, plan.refs.clone());
+            }
+            Ok(json!({"layer": id.0, "variants": count, "wanted": meta.count, "seed": meta.seed, "damage": [crop.x0, crop.y0, crop.x1, crop.y1]}))
         },
     )
 }
@@ -719,8 +739,22 @@ fn generative_expand(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(out)
 }
 
+#[path = "hr_genfill_more.rs"]
+mod more;
+pub use more::{making, take_queued};
+
 pub fn specs() -> Vec<CommandSpec> {
     vec![
+        CommandSpec {
+            id: MORE,
+            label: "Generative Fill More Variants",
+            menu: &[],
+            shortcut: None,
+            params: r#"{"layer":layerId (a Generative layer made in this session)} → {layer,variants} (a background job: makes the variants the layer still lacks, one at a time; each shows as soon as it is ready, and cancelling keeps those made)"#,
+            enabled: has_doc,
+            run: more::generative_more,
+            journal: false,
+        },
         CommandSpec {
             id: FILL,
             label: "Generative Fill…",

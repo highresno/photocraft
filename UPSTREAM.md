@@ -1039,6 +1039,18 @@ the same commit. Format:
   the area from that mask (old layers: alpha) and keeps a mask the user already has. Files:
   `hr_genfill_prep.rs` (`zone`, `dilate`, `match_colours`), `hr_genfill_cmds.rs` (`crop_for`,
   `plan`, `generate_work`, `layer_pixels`, `soft_mask`). On sync: nothing upstream.
+- Variants one by one (2026-12-09, Magnus via grill: "vis fortløpende", Esc keeps the finished
+  ones): `image.generativeFill` makes only the first variant (the layer appears at once) and
+  queues the rest; the app's frame tick (`hr_genfill_ui::tick`, `// fork:` line in
+  `app/frame.rs`) starts `image.generativeMore {layer}` (not journaled, not locking the
+  document), which runs `sd-cli` once per variant (seed + k) and appends each to the session's
+  variants as soon as it is ready; "Making variant n of N…" shows in the bar and Properties.
+  Esc/cancel stops it and keeps what is made; a Regenerate in between makes it stop quietly
+  (variants carry their run's seed). Cost: the model loads once per variant (~4 s each on his
+  PC). Files: `engine/src/cmd/hr_genfill_more.rs` (new, child module of `hr_genfill_cmds.rs`),
+  `hr_genfill_cmds.rs` (`generate_work` count/seed offset, `cache_append`, spec),
+  `ui-egui/src/hr_genfill_ui.rs` (`tick`, `making_label`), `hr_search.rs` (INTERNAL row).
+  On sync: nothing upstream.
 
 ### AI Remove tool with LaMa (since 2026-12-06)
 - What: the Remove tool fills with LaMa (big-lama, Apache-2.0, ONNX export `Carve/LaMa-ONNX`
