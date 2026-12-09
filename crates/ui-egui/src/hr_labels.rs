@@ -77,6 +77,8 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("view.hrPixelMode", &["Pixel Tools", "Raster Mode"]),
     aka("view.hrVectorMode", &["Vector Tools", "Illustrator Mode"]),
     aka("view.hrAnimationMode", &["Timeline", "Animate", "Motion"]),
+    // Reset Transform (UPSTREAM.md › Reset Transform and turned box)
+    aka("layer.smartObjects.resetTransform", &["Reset Image", "Reset Rotation", "Reset Scale", "Original Size", "Restore Original"]),
 ];
 
 fn feature(id: &str) -> Option<&'static Feature> {

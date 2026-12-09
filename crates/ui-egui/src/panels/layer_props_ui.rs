@@ -245,6 +245,7 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
                 }
             });
             ui.add_space(ROW_GAP);
+            crate::panels::hr_xform_props::rows(app, ui, layer, &mut run); // fork: Reset Transform and turned box
         }
     }
     // Gradient fills: their gradient first, as in Photoshop's Properties panel.

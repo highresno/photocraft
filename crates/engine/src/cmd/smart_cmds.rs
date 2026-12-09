@@ -215,8 +215,9 @@ use filters::smart_mut;
 pub(crate) use filters::{add_smart_filter, add_smart_filter_in, filter_mask_paintable, filter_mask_surface, refresh_after_filter_mask_edit};
 use filters::{blending_options, delete_filter, edit_filters, move_filter, set_filter_params, set_filter_visible, smart, transfer_filters};
 pub(crate) use placing::detach_psd;
+pub(crate) use placing::reset_transform as reset_smart_transform; // fork: hr_orient_cmds
 pub(crate) use placing::{affine_homography, set_placement, shift_smart, transform_placement};
-use placing::{convert, reset_transform, shift_layer, via_copy};
+use placing::{convert, shift_layer, via_copy};
 pub use hr_fx_outside::{convert_has_effects, has_movable_effects}; // fork
 pub use placing::{layer_to_smart, layers_to_smart, placement};
 #[cfg(test)]
@@ -275,8 +276,9 @@ pub fn specs() -> Vec<CommandSpec> {
             "Reset Transform",
             SO,
             r##"{"layer":id?} (the placement returns to 100 % of the current contents' own size with rotation, skew, Distort, Perspective and the Warp cleared, centred on the average of the placement's four corners; the smart filters stay; refused with nothing changed when the object can't be re-rendered (a visible filter PhotoCraft doesn't have, or contents that can't be read); one undo step)"##,
-            has_smart,
-            reset_transform
+            // fork: pixel layers that remember their original reset too (UPSTREAM.md › Reset Transform and turned box).
+            crate::cmd::hr_orient_cmds::can_reset,
+            crate::cmd::hr_orient_cmds::reset
         ),
         spec!("layer.smartObjects.saveContents", "Save Contents", &[], "{} (in an Edit Contents document)", is_smart_child, |s, _| {
             let i = s.active_index().ok_or(EngineError::NoDocument)?;

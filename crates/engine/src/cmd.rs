@@ -132,6 +132,7 @@ pub mod hr_vector_native; // fork: Stroke and Color Overlay as vectors on Vector
 pub mod hr_vector_paint_cmds; // fork: Pixel tools on vectors
 pub mod hr_registry; // fork: every fork command in one list
 pub mod hr_vector_tools_cmds; // fork: Illustrator-style vector tools
+pub mod hr_orient_cmds; // fork: Reset Transform and turned box
 pub mod layer_list_cmds;
 pub mod layer_mask_props_cmds;
 pub mod layer_menu_cmds;

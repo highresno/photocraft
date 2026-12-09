@@ -66,3 +66,4 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Layer locks | engine central guard | don't re-check locks in tools |
 | Vector layer test | `photocraft_engine::hr_vector_layer::is_vector_layer` | |
 | Adjustment Layer test | `fx_layer_cmds::is_effect` | |
+| A layer's original size and angle | `photocraft_engine::cmd::hr_orient_cmds::of` / `parts` | pixel layers with a kept original, smart objects; the turned box and Properties read it |

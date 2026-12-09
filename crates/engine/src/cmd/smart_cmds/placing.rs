@@ -69,7 +69,7 @@ pub(crate) fn shift_smart(sm: &mut SmartObject, dx: i32, dy: i32) {
 /// The step needs the contents re-rendered from their source: a stack whose filters can't all be
 /// applied, or a source that can't be read, refuses it whole rather than recording the old (still
 /// warped) pixels under a placement that no longer describes them.
-pub(super) fn reset_transform(s: &mut Session, p: &Value) -> Result<Value> {
+pub(crate) fn reset_transform(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let LayerContent::Smart(sm) = &st.doc.layer(id).ok_or(EngineError::NoLayer(id))?.content else {

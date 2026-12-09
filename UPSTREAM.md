@@ -3825,6 +3825,35 @@ the same commit. Format:
   `hr_vector_fx::specs`, UI `Kind::Layer` and `COPY` fields in `hr_vector_fx_more_ui.rs`; glossary rows.
 - On sync: nothing upstream knows about it.
 
+### Reset Transform and turned box (since 2026-12-09)
+- Why: Magnus (2026-12-08): images remember their original size, but after a rotation the box
+  went upright again, so he couldn't see how the image was turned, and there was no way back to
+  the original. Agreed in a grill: name "Reset Transform" (search: Reset Image, Reset Rotation),
+  keeps the centre, W/H/angle in Properties, the box follows the layer's turn, pixel layers and
+  smart objects now (Vector layers and type later).
+- Engine: `crates/engine/src/cmd/hr_orient_cmds.rs` reads where a layer's original lands (`of`:
+  a pixel layer's `hr_xform` map, a smart object's placement and source box, cached per source),
+  as W/H % and angle (`parts`). `layer.smartObjects.resetTransform` now also works on pixel layers
+  with a kept original (renders afresh from the original, no loss); smart objects keep upstream's
+  reset (`smart_cmds.rs` spec: `// fork:` enabled/run; `placing.rs` `reset_transform` made
+  `pub(crate)`). New `layer.hrSetTransform` (scaleX/scaleY % of the original, angle) for the
+  Properties fields, about the layer's centre.
+- UI: Properties › Transform shows "Original: W × H px", W/H % (linked), angle and a Reset
+  Transform button (`panels/hr_xform_props.rs`, one line in `layer_props_ui.rs`). Right-click
+  menu offers Reset Transform on such pixel layers (`layer_menu_ui.rs`). Search aliases in
+  `hr_labels.rs`.
+- Turned box: Free Transform of a turned layer (no selection) opens along its own edges: the
+  session's `rect` is the original's frame and `quad` its corners, so the options bar reads W/H/angle
+  relative to the original, as Photoshop does for smart objects
+  (`tools/transform_tool/hr_space.rs`; `TransformPreview::hr_space`; `begin.rs` begin/enter_warp,
+  `draw.rs` texture_quad/texel_scale, `commit.rs` commit in document space). Warp first makes the
+  box upright (`hr_space::flatten`, which also restarts the session's own undo steps). The Move
+  tool's transform controls draw and hit-test as a quad (`canvas/transform_controls.rs`
+  `transform_controls_quad` and `_q` functions; `canvas.rs` hover cursor).
+- On sync: if upstream changes Free Transform's session (rect/quad meaning, commit) or the Move
+  tool's controls, re-check these hooks; if upstream changes smart object Reset Transform, keep
+  the fork enabled/run wrapper.
+
 ### Artboard row in Layers; new documents get only the Background (since 2026-12-08)
 - Why: Magnus (2026-12-08): a new document got two layers (empty Layer 1 + the Background fill);
   he wants only the Background. The artboard row in Layers got highlighted by mistake when

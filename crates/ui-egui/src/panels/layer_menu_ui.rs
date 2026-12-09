@@ -103,6 +103,11 @@ pub fn entries(l: &Layer, multi: bool, has_selection: bool) -> Vec<Entry> {
             LayerContent::Fill(_) => v.push(Some(("Rasterize Layer", "layer.rasterize.fillContent"))),
             _ => v.push(Some(("Rasterize Layer", "layer.rasterize.layer"))),
         }
+        // fork: a pixel layer that remembers its original resets like a smart object (UPSTREAM.md ›
+        // Reset Transform and turned box).
+        if matches!(l.content, LayerContent::Raster(_)) && photocraft_engine::hr_xform::original(l).is_some() {
+            v.push(Some((tl!("Reset Transform"), "layer.smartObjects.resetTransform")));
+        }
     }
     // Photoshop offers it under Rasterize Layer for a layer with a style (it bakes the effects).
     if multi || !l.effects.items.is_empty() {
