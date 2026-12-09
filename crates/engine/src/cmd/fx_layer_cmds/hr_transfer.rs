@@ -3,7 +3,9 @@
 //! list, from one layer to another that takes an Effects list (pixel, type, vector, group, fill,
 //! smart object, Adjustment Layer), or copies it (⌥-drag). Each effect keeps its own mask; the
 //! whole list also brings the overall Effects mask when the target has none. One undo step.
-//! Vector effects (Symmetry, Offset Path) stay where they are: they generate their layer's shapes.
+//! Vector effects (Roughen, Symmetry…) move too, but only between Vector layers and the drawn
+//! shapes inside them, where they can run (UPSTREAM.md › Effects work the same everywhere); a
+//! whole list dropped on any other layer leaves them where they are.
 
 use photocraft_doc::{Document, Layer, LayerId, LayerMask, SmartFilter, SmartObject};
 use serde_json::{Value, json};
@@ -28,14 +30,23 @@ fn stack_mut(l: &mut Layer) -> Option<&mut SmartObject> {
     l.filter_stack_mut()
 }
 
-/// The effects `index` (all with `None`) of layer `l`, each with its own mask.
-fn take_out(l: &Layer, index: Option<usize>) -> Vec<(SmartFilter, Option<LayerMask>)> {
+/// fork: whether vector effects can run on layer `id`: a Vector layer, or a drawn shape inside
+/// one.
+pub(crate) fn takes_vector_effects(doc: &Document, id: LayerId) -> bool {
+    doc.layer(id).is_some_and(|l| {
+        crate::hr_vector_layer::is_vector_layer(l) || (crate::cmd::hr_vector_fx::shape::is_source(l) && crate::hr_vector_layer::owner(doc, id).is_some())
+    })
+}
+
+/// The effects `index` (all with `None`) of layer `l`, each with its own mask; the whole list
+/// brings its vector effects only when `vector` (the target can run them).
+fn take_out(l: &Layer, index: Option<usize>, vector: bool) -> Vec<(SmartFilter, Option<LayerMask>)> {
     let Some(sm) = l.filter_stack() else { return Vec::new() };
     let mask_of = |f: &SmartFilter| stage_id(f).and_then(|id| l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m.clone()));
     match index {
         Some(i) => sm.smart_filters.get(i).map(|f| vec![(f.clone(), mask_of(f))]).unwrap_or_default(),
-        // Symmetry / Offset Path stay on their Vector layer: they generate its shapes.
-        None => sm.smart_filters.iter().filter(|f| !photocraft_doc::is_vector_stage(&f.command)).map(|f| (f.clone(), mask_of(f))).collect(),
+        // Vector effects stay unless the target can run them.
+        None => sm.smart_filters.iter().filter(|f| vector || !photocraft_doc::is_vector_stage(&f.command)).map(|f| (f.clone(), mask_of(f))).collect(),
     }
 }
 
@@ -64,15 +75,15 @@ fn put_in(l: &mut Layer, moved: Vec<(SmartFilter, Option<LayerMask>)>, at: Optio
     Ok(())
 }
 
-/// Remove effect `index` (all with `None`) from `l`'s list.
-fn remove(l: &mut Layer, index: Option<usize>) {
+/// Remove effect `index` (all with `None`; vector effects too when `vector`) from `l`'s list.
+fn remove(l: &mut Layer, index: Option<usize>, vector: bool) {
     if let Some(sm) = l.filter_stack_mut() {
         match index {
             Some(i) if i < sm.smart_filters.len() => {
                 sm.smart_filters.remove(i);
             }
             Some(_) => {}
-            None => sm.smart_filters.retain(|f| photocraft_doc::is_vector_stage(&f.command)),
+            None => sm.smart_filters.retain(|f| !vector && photocraft_doc::is_vector_stage(&f.command)),
         }
         if sm.smart_filters.is_empty() {
             sm.filter_mask = None;
@@ -113,10 +124,11 @@ pub(super) fn transfer_cmd(s: &mut Session, p: &Value) -> Result<Value> {
             Some(v.as_u64().map(|i| i as usize).filter(|i| *i <= m).ok_or_else(|| bad(format!("`at` must be 0..={m}")))?)
         }
     };
-    if index.and_then(|i| src.filter_stack()?.smart_filters.get(i)).is_some_and(|f| photocraft_doc::is_vector_stage(&f.command)) {
-        return Err(bad("Symmetry and Offset Path stay on their Vector layer"));
+    let vector = takes_vector_effects(doc, to);
+    if !vector && index.and_then(|i| src.filter_stack()?.smart_filters.get(i)).is_some_and(|f| photocraft_doc::is_vector_stage(&f.command)) {
+        return Err(bad("vector effects only go on a Vector layer or a shape inside one"));
     }
-    let moved = take_out(src, index);
+    let moved = take_out(src, index, vector);
     if moved.is_empty() {
         return Err(bad("no effects that can move to another layer"));
     }
@@ -132,7 +144,7 @@ pub(super) fn transfer_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         put_in(doc.layer_mut(to).ok_or(EngineError::NoLayer(to))?, moved, at, filter_mask)?;
         refresh_stack(doc, to)?;
         if !copy {
-            remove(doc.layer_mut(from).ok_or(EngineError::NoLayer(from))?, index);
+            remove(doc.layer_mut(from).ok_or(EngineError::NoLayer(from))?, index, vector);
             refresh_stack(doc, from)?;
         }
         Ok(())

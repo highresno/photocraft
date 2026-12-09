@@ -524,6 +524,10 @@ pub(crate) fn drag_feedback(ctx: &egui::Context, doc: &Document) {
         _ => "Effects".to_string(), // fork: one Effects list
     };
     crate::layer_transfer::ghost(ctx, p, &label);
+    // fork: a vector effect (Roughen…) only lands on Vector layers and their shapes (UPSTREAM.md ›
+    // Effects work the same everywhere).
+    let vector = filter.and_then(|i| doc.layer(LayerId(from))?.filter_stack()?.smart_filters.get(i).map(|f| photocraft_doc::is_vector_stage(&f.command)));
+    ctx.data_mut(|d| d.insert_temp(vector_drag_key(), vector.unwrap_or(false)));
     if ctx.input(|i| i.modifiers.alt) {
         ctx.set_cursor_icon(egui::CursorIcon::Copy);
     }
@@ -546,6 +550,18 @@ fn takes_dropped_effects(l: &Layer) -> bool {
     photocraft_engine::fx_layer_cmds::takes_effect_stack(l) && !l.locks.all
 }
 
+fn vector_drag_key() -> egui::Id {
+    egui::Id::unique("hr-fx-drag-vector")
+}
+
+/// fork: whether the effect being dragged can land on `l`: a vector effect (Roughen…) only on a
+/// Vector layer or a drawn shape (UPSTREAM.md › Effects work the same everywhere). A refused drop
+/// still goes to the engine, which says why in the status bar.
+fn lands_on(ctx: &egui::Context, l: &Layer) -> bool {
+    let vector = ctx.data(|d| d.get_temp::<bool>(vector_drag_key())).unwrap_or(false);
+    !vector || (photocraft_engine::hr_vector_layer::is_vector_kind(l) && !photocraft_engine::cmd::hr_vector_fx::is_generated(l))
+}
+
 /// fork: effects from another layer dragged over a row of `l`'s Effects list: a line marks where
 /// they land (above or below that row; the Effects row: on top), the release moves them there, or
 /// copies them with ⌥ (UPSTREAM.md › Live Effects › Drag effects between layers).
@@ -553,7 +569,7 @@ fn cross_drop(ui: &egui::Ui, l: &Layer, n: usize, row: Option<usize>, rect: Rect
     let ctx = ui.ctx();
     let (from, filter) = ctx.data(|d| d.get_temp::<FilterDrag>(drag_key()))?;
     let p = ctx.input(|i| i.pointer.interact_pos())?;
-    if from == l.id.0 || !rect.contains(p) || !takes_dropped_effects(l) {
+    if from == l.id.0 || !rect.contains(p) || !takes_dropped_effects(l) || !lands_on(ctx, l) {
         return None;
     }
     let above = p.y < rect.center().y;
@@ -584,8 +600,10 @@ pub(crate) fn drop_on_row(ctx: &egui::Context, ui: &egui::Ui, l: &Layer, rect: R
     if from == l.id.0 || !takes_dropped_effects(l) || !rect.contains(p) {
         return;
     }
-    let t = Tokens::get(ctx);
-    ui.painter().rect_stroke(rect.shrink(1.0), t.radius_sm, Stroke::new(2.0, t.accent), StrokeKind::Inside);
+    if lands_on(ctx, l) {
+        let t = Tokens::get(ctx);
+        ui.painter().rect_stroke(rect.shrink(1.0), t.radius_sm, Stroke::new(2.0, t.accent), StrokeKind::Inside);
+    }
     if ctx.input(|i| i.pointer.any_released()) {
         actions.push(drop_action(from, filter, l.id, ctx.input(|i| i.modifiers.alt)));
     }
