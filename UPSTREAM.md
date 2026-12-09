@@ -993,6 +993,17 @@ the same commit. Format:
   `state/tool_options.rs` (`hr_gen_model`), `dialogs/filter_dialog.rs` (has_dialog),
   `menu_catalog.rs` (Image row), `tools/retouch_ui.rs` (tooltip). Unverified: the live cloud
   APIs (no keys in the cloud session).
+- No black frame on Expand (2026-12-09): Magnus's first expand ("expand image", Fast, 4
+  variants) came back as a black frame in every variant. The log showed the GPU (CUDA, RTX 4090
+  Laptop) doing ~20 s per variant; the cause was the input: the composite of new, transparent
+  canvas was sent as black RGB, and Klein copies its reference image. Now every transparent or
+  selected pixel is unknown, pre-filled pull-push from the photo around it, and repainted (the
+  model mask includes transparent pixels); when over a fifth of the selection was empty canvas the
+  prompt gets an "extend this photo outward" instruction in front of the user's words. Fast/Best
+  tooltips now say ~20 s / ~1 min a variant (measured). Files:
+  `crates/engine/src/cmd/hr_genfill_prep.rs` (new), `rgba_of` + `generate_work` in
+  `hr_genfill_cmds.rs`, `// fork:` line in `cmd.rs`, tooltips in `ui-egui/src/hr_genfill_ui.rs`.
+  On sync: nothing upstream.
 
 ### AI Remove tool with LaMa (since 2026-12-06)
 - What: the Remove tool fills with LaMa (big-lama, Apache-2.0, ONNX export `Carve/LaMa-ONNX`

@@ -170,8 +170,8 @@ pub(crate) fn quality(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         "",
         &mut app.ui.tool_options.hr_gen_quality,
         &[
-            ("fast".to_string(), tl!("Fast"), tl!("About 8 seconds a variant")),
-            ("best".to_string(), tl!("Best"), tl!("More detail, about 25 seconds a variant")),
+            ("fast".to_string(), tl!("Fast"), tl!("About 20 seconds a variant")),
+            ("best".to_string(), tl!("Best"), tl!("More detail, about a minute a variant")),
         ],
         70.0,
     );

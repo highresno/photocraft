@@ -381,6 +381,12 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
 /// The document's colours at `rect` as RGB (`0..1` in the document's encoding), with `hide`
 /// left out.
 fn rgb_of(doc: &Document, hide: Option<LayerId>, rect: Rect) -> Vec<[f32; 3]> {
+    rgba_of(doc, hide, rect).into_iter().map(|p| [p[0], p[1], p[2]]).collect()
+}
+
+/// [`rgb_of`] with the composite's alpha (fork: transparent canvas must not reach the model as
+/// black, see `hr_genfill_prep`).
+fn rgba_of(doc: &Document, hide: Option<LayerId>, rect: Rect) -> Vec<[f32; 4]> {
     let mut doc = doc.clone();
     if let Some(id) = hide
         && let Some(l) = doc.layer_mut(id)
@@ -395,7 +401,7 @@ fn rgb_of(doc: &Document, hide: Option<LayerId>, rect: Rect) -> Vec<[f32; 3]> {
         .iter()
         .map(|px| {
             from_rgba_into(&fmt, *px, &mut enc);
-            [enc[0], enc[1], enc[2]]
+            [enc[0], enc[1], enc[2], px[3]]
         })
         .collect()
 }
@@ -429,10 +435,25 @@ struct Made {
 fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx) -> Result<Made> {
     let (cw, chh) = (plan.crop.width() as usize, plan.crop.height() as usize);
     ctx.progress(0.02, "Generative Fill");
-    let full = rgb_of(&plan.doc, plan.replace, plan.crop);
+    let full = rgba_of(&plan.doc, plan.replace, plan.crop);
     let (mw, mh) = model_size(plan.crop.width(), plan.crop.height(), if plan.meta.best { BEST_PX } else { FAST_PX });
-    let src = resize(&full, cw, chh, mw, mh);
-    let hole = hole_of(&plan.coverage, cw, chh, mw, mh);
+    // fork: colour and alpha resized apart, then transparent and selected pixels pre-filled from
+    // the photo around them, so the model never sees (and copies) a black frame.
+    // Premultiplied while resizing, so empty pixels don't darken the photo's edge.
+    let rgb: Vec<[f32; 3]> = full.iter().map(|p| [p[0] * p[3], p[1] * p[3], p[2] * p[3]]).collect();
+    let alpha: Vec<[f32; 3]> = full.iter().map(|p| [p[3]; 3]).collect();
+    let (rgb, alpha) = (resize(&rgb, cw, chh, mw, mh), resize(&alpha, cw, chh, mw, mh));
+    let rgba: Vec<[f32; 4]> = rgb
+        .iter()
+        .zip(&alpha)
+        .map(|(c, a)| {
+            let a = a[0];
+            if a > 1e-4 { [(c[0] / a).min(1.0), (c[1] / a).min(1.0), (c[2] / a).min(1.0), a] } else { [0.0; 4] }
+        })
+        .collect();
+    let prepared = super::hr_genfill_prep::prepare(mw, mh, &rgba, &hole_of(&plan.coverage, cw, chh, mw, mh));
+    let (src, hole) = (prepared.px, prepared.hole);
+    let prompt = super::hr_genfill_prep::model_prompt(&plan.meta.prompt, prepared.expand);
     let refs: Vec<(usize, usize, Vec<[f32; 3]>)> = plan.refs.iter().filter_map(|r| reference_of(&plan.doc, *r)).collect();
     ctx.check()?;
     let req = photocraft_ml::GenRequest {
@@ -441,7 +462,7 @@ fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx) -> Result<Made> {
         image: &src,
         mask: &hole,
         refs: refs.iter().map(|(w, h, px)| photocraft_ml::Image { w: *w, h: *h, px }).collect(),
-        prompt: &plan.meta.prompt,
+        prompt: &prompt,
         seed: plan.meta.seed,
         count: plan.meta.count,
         steps: if plan.meta.best { BEST_STEPS } else { FAST_STEPS },
