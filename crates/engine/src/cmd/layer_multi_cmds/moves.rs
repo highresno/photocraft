@@ -174,6 +174,7 @@ pub fn translate(s: &mut Session, p: &Value) -> Result<Value> {
         }
         let moves: Vec<_> = ids.iter().map(|&id| (id, dx, dy)).collect();
         move_layers_wrapped(doc, &before, &moves, tile)?;
+        crate::cmd::hr_flare_follow::translate(&before, doc, &ids, dx, dy); // fork: effect points move with the layer, empty or not
         // In the same step, so Undo takes the move and the change of board back together.
         // fork: with the artboard model on, only the board under the pointer at release counts
         // (UPSTREAM.md › Artboards work like canvases).

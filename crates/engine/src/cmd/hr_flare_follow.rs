@@ -5,12 +5,17 @@
 //! Effects are rendered again. The transform is read from the layer's non-destructive transform
 //! when it has one (exact, rotation included), else from its content box: a move of the same size,
 //! or (not for pixel layers, whose box also grows as you paint) a uniform scale.
+//!
+//! A Move (`layer.translate`) carries the points itself by its exact offset ([`translate`]), so a
+//! flare on an empty layer (it has no content box) moves with it too. An edit that already
+//! changed an effect's settings placed its points itself, so [`follow`] leaves that layer alone.
 
 use photocraft_doc::{Document, Layer, LayerContent, LayerId, hr_anim};
 use serde_json::{Value, json};
 
 /// Points as fractions of the canvas, by param keys.
-const PAIRS: [(&str, &str); 6] = [("centerX", "centerY"), ("lightX", "lightY"), ("targetX", "targetY"), ("startX", "startY"), ("endX", "endY"), ("opticalX", "opticalY")];
+const PAIRS: [(&str, &str); 6] =
+    [("centerX", "centerY"), ("lightX", "lightY"), ("targetX", "targetY"), ("startX", "startY"), ("endX", "endY"), ("opticalX", "opticalY")];
 
 /// A transform of document points, with its scale and turn (degrees, clockwise on screen).
 struct Delta {
@@ -133,6 +138,59 @@ fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
     changed
 }
 
+/// The canvas a layer's effect points are fractions of: its artboard ([x0, y0, w, h]).
+fn canvas(doc: &Document, id: LayerId) -> [f64; 4] {
+    // The layer's artboard is its canvas (UPSTREAM.md › The active artboard is the canvas).
+    let b = crate::artboard_cmds::hr_canvas::rect(doc, Some(id));
+    [f64::from(b.x0), f64::from(b.y0), f64::from(b.width().max(1)), f64::from(b.height().max(1))]
+}
+
+/// Carry the effect points of every layer in `ids` by (`dx`, `dy`) pixels and render their Effects
+/// again: the Move of those layers. Measured from `before`'s canvas, as the points were placed.
+pub(crate) fn translate(before: &Document, doc: &mut Document, ids: &[LayerId], dx: i32, dy: i32) {
+    let d = Delta { h: [1.0, 0.0, f64::from(dx), 0.0, 1.0, f64::from(dy), 0.0, 0.0, 1.0], scale: 1.0, turn: 0.0 };
+    // A moved group takes the layers in it along.
+    // A moved artboard needs nothing: the points are fractions of it and ride along.
+    fn subtree(l: &Layer, out: &mut Vec<LayerId>, depth: usize) {
+        if l.artboard().is_some() {
+            return;
+        }
+        out.push(l.id);
+        if depth < 64 {
+            for c in l.children().into_iter().flatten() {
+                subtree(c, out, depth + 1);
+            }
+        }
+    }
+    let mut all = Vec::new();
+    for &id in ids {
+        if let Some(l) = doc.layer(id) {
+            subtree(l, &mut all, 0);
+        }
+    }
+    for id in all {
+        let c = if before.layer(id).is_some() { canvas(before, id) } else { canvas(doc, id) };
+        let mut changed = false;
+        if let Some(sm) = doc.layer_mut(id).and_then(Layer::filter_stack_mut) {
+            for f in &mut sm.smart_filters {
+                changed |= follow_params(&f.command, &mut f.params, &d, c);
+            }
+        }
+        if changed {
+            let _ = crate::fx_layer_cmds::refresh_live_layer(doc, id);
+        }
+    }
+}
+
+/// Whether the layer's effect settings differ between `old` and `new`.
+fn params_changed(old: &Layer, new: &Layer) -> bool {
+    match (old.filter_stack(), new.filter_stack()) {
+        (Some(a), Some(b)) => a.smart_filters.len() != b.smart_filters.len() || a.smart_filters.iter().zip(&b.smart_filters).any(|(x, y)| x.params != y.params),
+        (None, None) => false,
+        _ => true,
+    }
+}
+
 /// Follow every layer's moves, scales and turns this edit made (see the module docs).
 pub(crate) fn follow(before: &Document, doc: &mut Document) {
     let b = doc.bounds();
@@ -143,18 +201,28 @@ pub(crate) fn follow(before: &Document, doc: &mut Document) {
     let mut todo: Vec<(LayerId, Delta)> = Vec::new();
     for (_, _, l) in doc.walk() {
         let Some(sm) = l.filter_stack() else { continue };
-        if !sm.smart_filters.iter().any(|f| PAIRS.iter().any(|(x, _)| f.params.get(x).is_some()) || f.params.get("flares").is_some() || f.params.get("pins").is_some()) {
+        if !sm
+            .smart_filters
+            .iter()
+            .any(|f| PAIRS.iter().any(|(x, _)| f.params.get(x).is_some()) || f.params.get("flares").is_some() || f.params.get("pins").is_some())
+        {
             continue;
         }
         let Some(old) = before.layer(l.id) else { continue };
+        // Already placed by the edit itself (a Move, or the effect's own settings).
+        if params_changed(old, l) {
+            continue;
+        }
+        // Its artboard moved with it: the points, fractions of the board, already ride along.
+        if canvas(before, l.id) != canvas(doc, l.id) {
+            continue;
+        }
         if let Some(d) = delta(old, l) {
             todo.push((l.id, d));
         }
     }
     for (id, d) in todo {
-        // The layer's artboard is its canvas (UPSTREAM.md › The active artboard is the canvas).
-        let b = crate::artboard_cmds::hr_canvas::rect(doc, Some(id));
-        let c = [f64::from(b.x0), f64::from(b.y0), f64::from(b.width().max(1)), f64::from(b.height().max(1))];
+        let c = canvas(doc, id);
         let mut changed = false;
         if let Some(sm) = doc.layer_mut(id).and_then(Layer::filter_stack_mut) {
             for f in &mut sm.smart_filters {
