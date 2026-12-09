@@ -1029,16 +1029,12 @@ the same commit. Format:
   in Properties; one remembered setting `hr_gen_variants` (default 2; the engine default is 2
   too). Files: `ui-egui/src/hr_genfill_ui.rs` (`variants_picker`), `state/tool_options.rs`,
   `hr_genfill_cmds.rs` (default). On sync: nothing upstream.
-- Soft edge (2026-12-09, Magnus via grill: "myk sone + fargetilpasning", as a normal Layer Mask,
-  for all Generative Fill): a soft zone of ~4 % of the canvas's shorter side (≥ 16 px,
-  `hr_genfill_prep::zone`) past the selection is repainted too (model hole dilated by it; the crop
-  margin is at least twice it). The colours are matched by a smoothed offset field (original −
-  generated, measured where the original exists, box-blurred over the zone and carried in
-  pull-push), on top of the old global shift. The layer's pixels are opaque over the crop and a
-  Layer Mask (the selection, Expand = zone/2, Feather = zone/4) fades them in; Regenerate reads
-  the area from that mask (old layers: alpha) and keeps a mask the user already has. Files:
-  `hr_genfill_prep.rs` (`zone`, `dilate`, `match_colours`), `hr_genfill_cmds.rs` (`crop_for`,
-  `plan`, `generate_work`, `layer_pixels`, `soft_mask`). On sync: nothing upstream.
+- Layer Mask instead of a cut edge (2026-12-09): the Generative layer keeps the whole generated
+  crop (opaque) and gets a Layer Mask made from the selection, so its edge can be feathered,
+  expanded or painted later (Regenerate reads the area from that mask; old layers: alpha; a mask
+  the user already has is kept). A soft zone repainted past the selection plus local colour
+  matching was tried the same day and taken out: Magnus found the results much worse. Files:
+  `hr_genfill_cmds.rs` (`plan`, `layer_pixels`, `soft_mask`). On sync: nothing upstream.
 - Variants one by one (2026-12-09, Magnus via grill: "vis fortløpende", Esc keeps the finished
   ones): `image.generativeFill` makes only the first variant (the layer appears at once) and
   queues the rest; the app's frame tick (`hr_genfill_ui::tick`, `// fork:` line in

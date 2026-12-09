@@ -143,136 +143,6 @@ pub(crate) fn fill_unknown(px: &mut [[f32; 3]], unknown: &[bool], w: usize, h: u
     }
 }
 
-/// fork: the soft zone (Magnus 2026-12-09): how far the generated pixels reach into the original
-/// past the selection, about 4 % of the canvas's shorter side and at least 16 px. The model
-/// repaints that band, the layer's mask is expanded by half of it and feathered across it, and
-/// the colours are matched there.
-pub(crate) fn zone(canvas_w: u32, canvas_h: u32) -> u32 {
-    ((f64::from(canvas_w.min(canvas_h)) * 0.04).round() as u32).max(16)
-}
-
-/// `hole` grown by `r` cells (a square reach; separable running max).
-pub(crate) fn dilate(hole: &[bool], w: usize, h: usize, r: usize) -> Vec<bool> {
-    let n = w.saturating_mul(h);
-    if r == 0 || n == 0 || hole.len() < n {
-        return hole.to_vec();
-    }
-    let pass = |src: &[bool], horizontal: bool| -> Vec<bool> {
-        let (len, lines) = if horizontal { (w, h) } else { (h, w) };
-        let at = |line: usize, k: usize| if horizontal { line * w + k } else { k * w + line };
-        let mut out = vec![false; n];
-        for line in 0..lines {
-            // Distance to the nearest set cell before and after, in one sweep each way.
-            let mut last: Option<usize> = None;
-            for k in 0..len {
-                if src.get(at(line, k)).copied().unwrap_or(false) {
-                    last = Some(k);
-                }
-                if last.is_some_and(|j| k - j <= r)
-                    && let Some(o) = out.get_mut(at(line, k))
-                {
-                    *o = true;
-                }
-            }
-            let mut next: Option<usize> = None;
-            for k in (0..len).rev() {
-                if src.get(at(line, k)).copied().unwrap_or(false) {
-                    next = Some(k);
-                }
-                if next.is_some_and(|j| j - k <= r)
-                    && let Some(o) = out.get_mut(at(line, k))
-                {
-                    *o = true;
-                }
-            }
-        }
-        out
-    };
-    let h1 = pass(hole, true);
-    pass(&h1, false)
-}
-
-/// Matches the generated image's colour and light to the original (Magnus 2026-12-09: "fargetilpasning"):
-/// on every pixel that is original (`unknown` false) the difference `src - img` is measured,
-/// smoothed over `radius` cells so only tone and light carry (not texture), carried into the
-/// generated area pull-push like the pre-fill, and added. The seam then has the same tone on both
-/// sides, and the new content keeps its own detail.
-pub(crate) fn match_colours(w: usize, h: usize, src: &[[f32; 3]], unknown: &[bool], img: &mut [[f32; 3]], radius: usize) {
-    let n = w.saturating_mul(h);
-    if n == 0 || src.len() < n || unknown.len() < n || img.len() < n {
-        return;
-    }
-    // Offset × weight and weight, blurred (normalised convolution).
-    let mut acc: Vec<[f32; 4]> = (0..n)
-        .map(|i| {
-            if unknown.get(i).copied().unwrap_or(true) {
-                return [0.0; 4];
-            }
-            let (s, g) = (src.get(i).copied().unwrap_or([0.0; 3]), img.get(i).copied().unwrap_or([0.0; 3]));
-            [s[0] - g[0], s[1] - g[1], s[2] - g[2], 1.0]
-        })
-        .collect();
-    box_blur(&mut acc, w, h, radius.max(1));
-    let mut off: Vec<[f32; 3]> = Vec::with_capacity(n);
-    let mut missing: Vec<bool> = Vec::with_capacity(n);
-    for a in &acc {
-        if a[3] > 1e-3 {
-            off.push([a[0] / a[3], a[1] / a[3], a[2] / a[3]]);
-            missing.push(false);
-        } else {
-            off.push([0.0; 3]);
-            missing.push(true);
-        }
-    }
-    fill_unknown(&mut off, &missing, w, h);
-    for (p, o) in img.iter_mut().zip(&off).take(n) {
-        for k in 0..3 {
-            p[k] = (p[k] + o[k]).clamp(0.0, 1.0);
-        }
-    }
-}
-
-/// A box blur of radius `r` (separable running sums), in place.
-fn box_blur(px: &mut [[f32; 4]], w: usize, h: usize, r: usize) {
-    let n = w.saturating_mul(h);
-    if n == 0 || px.len() < n {
-        return;
-    }
-    let mut tmp = vec![[0.0f32; 4]; n];
-    for horizontal in [true, false] {
-        let (len, lines) = if horizontal { (w, h) } else { (h, w) };
-        let at = |line: usize, k: usize| if horizontal { line * w + k } else { k * w + line };
-        for line in 0..lines {
-            let mut sum = [0.0f32; 4];
-            // Window [k - r, k + r] clipped to the line.
-            for k in 0..r.min(len) {
-                let p = px.get(at(line, k)).copied().unwrap_or([0.0; 4]);
-                for c in 0..4 {
-                    sum[c] += p[c];
-                }
-            }
-            for k in 0..len {
-                if k + r < len {
-                    let p = px.get(at(line, k + r)).copied().unwrap_or([0.0; 4]);
-                    for c in 0..4 {
-                        sum[c] += p[c];
-                    }
-                }
-                if k > r {
-                    let p = px.get(at(line, k - r - 1)).copied().unwrap_or([0.0; 4]);
-                    for c in 0..4 {
-                        sum[c] -= p[c];
-                    }
-                }
-                if let Some(o) = tmp.get_mut(at(line, k)) {
-                    *o = sum;
-                }
-            }
-        }
-        px.copy_from_slice(&tmp[..n]);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -302,39 +172,11 @@ mod tests {
     }
 
     #[test]
-    fn colours_match_across_the_seam_and_detail_stays() {
-        // The original is mid grey; the model drew everything too dark, with a stripe in the new
-        // (right) half.
-        let (w, h) = (32, 8);
-        let src = vec![[0.5f32; 3]; w * h];
-        let unknown: Vec<bool> = (0..w * h).map(|i| i % w >= 16).collect();
-        let mut img: Vec<[f32; 3]> = (0..w * h).map(|i| if i % w == 24 { [0.6; 3] } else { [0.3; 3] }).collect();
-        match_colours(w, h, &src, &unknown, &mut img, 4);
-        let (left, right, stripe) = (img[3 * w + 15][0], img[3 * w + 17][0], img[3 * w + 24][0]);
-        assert!((left - right).abs() < 0.05 && (right - 0.5).abs() < 0.05, "the seam has the original's tone: {left} vs {right}");
-        assert!(stripe > img[3 * w + 28][0] + 0.2, "the generated detail stays");
-    }
-
-    #[test]
-    fn dilate_reaches_r_cells() {
-        let (w, h) = (9, 1);
-        let mut hole = vec![false; 9];
-        hole[4] = true;
-        let d = dilate(&hole, w, h, 2);
-        assert_eq!(d, vec![false, false, true, true, true, true, true, false, false]);
-        assert!(zone(4000, 3000) > zone(400, 300));
-    }
-
-    #[test]
     fn nothing_known_or_bad_sizes_do_not_crash() {
         let mut px = vec![[0.0; 3]; 4];
         fill_unknown(&mut px, &[true; 4], 2, 2);
         fill_unknown(&mut px, &[true; 1], 2, 2);
         fill_unknown(&mut px, &[], 0, 0);
         let _ = prepare(3, 3, &[], &[]);
-        let _ = dilate(&[], 3, 3, 2);
-        match_colours(3, 3, &[], &[], &mut [], 2);
-        let mut img = vec![[0.0; 3]; 4];
-        match_colours(2, 2, &[[0.5; 3]; 4], &[true; 4], &mut img, 0);
     }
 }

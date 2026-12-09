@@ -261,11 +261,9 @@ fn model_size(cw: u32, ch: u32, target: f64) -> (usize, usize) {
     (snap(cw), snap(ch))
 }
 
-/// The crop around `sel`: half its size again on every side (at least 64 px, and at least twice
-/// the soft zone so the feathered edge never meets the crop's edge), on the canvas.
+/// The crop around `sel`: half its size again on every side (at least 64 px), on the canvas.
 fn crop_for(sel: Rect, canvas: Rect) -> Rect {
-    let zone = super::hr_genfill_prep::zone(canvas.width(), canvas.height());
-    let m = (sel.width().max(sel.height()) / 2).max(64).max(zone.saturating_mul(2));
+    let m = (sel.width().max(sel.height()) / 2).max(64);
     sel.inflate(i32::try_from(m).unwrap_or(i32::MAX)).intersect(&canvas)
 }
 
@@ -470,15 +468,7 @@ fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx, count: u32, seed_offset
             if a > 1e-4 { [(c[0] / a).min(1.0), (c[1] / a).min(1.0), (c[2] / a).min(1.0), a] } else { [0.0; 4] }
         })
         .collect();
-    // fork: the model also repaints the soft zone past the selection (Magnus 2026-12-09).
-    let sel_hole = hole_of(&plan.coverage, cw, chh, mw, mh);
-    let canvas = plan.doc.bounds();
-    let zone = super::hr_genfill_prep::zone(canvas.width(), canvas.height()) as usize;
-    let zone_m = (zone * mw).div_ceil(cw.max(1)).max(1);
-    let model_hole = super::hr_genfill_prep::dilate(&sel_hole, mw, mh, zone_m);
-    // Pixels with no original to match: the selection and empty canvas.
-    let new_area: Vec<bool> = sel_hole.iter().zip(&rgba).map(|(h, p)| *h || p[3] < 0.5).collect();
-    let prepared = super::hr_genfill_prep::prepare(mw, mh, &rgba, &model_hole);
+    let prepared = super::hr_genfill_prep::prepare(mw, mh, &rgba, &hole_of(&plan.coverage, cw, chh, mw, mh));
     let (src, hole) = (prepared.px, prepared.hole);
     let prompt = super::hr_genfill_prep::model_prompt(&plan.meta.prompt, prepared.expand);
     let refs: Vec<(usize, usize, Vec<[f32; 3]>)> = plan.refs.iter().filter_map(|r| reference_of(&plan.doc, *r)).collect();
@@ -510,13 +500,12 @@ fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx, count: u32, seed_offset
     })?;
     for img in &mut imgs {
         correct_shift(mw, mh, &src, &hole, img);
-        super::hr_genfill_prep::match_colours(mw, mh, &src, &new_area, img, zone_m);
     }
     Ok(Made { mw, mh, imgs })
 }
 
 /// Variant `k` as the layer's pixels over the crop: RGBA, opaque (fork: the layer's mask, made
-/// from the selection with the soft zone, decides what shows).
+/// made from the selection, decides what shows).
 fn layer_pixels(v: &Variants, crop: Rect, k: usize, fmt: &PixelFormat) -> Option<Vec<f32>> {
     let img = v.imgs.get(k)?;
     let (cw, ch) = (crop.width() as usize, crop.height() as usize);
@@ -534,15 +523,14 @@ fn layer_pixels(v: &Variants, crop: Rect, k: usize, fmt: &PixelFormat) -> Option
     Some(out)
 }
 
-/// fork: the Generative layer's Layer Mask (Magnus 2026-12-09): the selection, expanded by half
-/// the soft zone and feathered across it, so the generated pixels fade into the original; Feather
-/// and Expand stay live in Properties like on any mask.
+/// fork: the Generative layer's Layer Mask (Magnus 2026-12-09): the selection, so the layer keeps
+/// the whole generated crop and the mask decides what shows (Feather, Expand and painting stay
+/// live in Properties like on any mask). The soft zone and colour matching tried first made
+/// results worse and were taken out the same day.
 fn soft_mask(plan: &Plan, depth: photocraft_color::SampleType) -> Result<photocraft_doc::LayerMask> {
     let mut surface = photocraft_raster::Surface::with_default(PixelFormat::GRAY8, &[0.0]);
     surface.write_region(plan.crop, &plan.coverage);
-    let canvas = plan.doc.bounds();
-    let zone = super::hr_genfill_prep::zone(canvas.width(), canvas.height()) as f32;
-    let mask = photocraft_doc::LayerMask { surface, expand: (zone / 2.0).round(), feather: (zone / 4.0).round().max(1.0), ..photocraft_doc::LayerMask::reveal_all() };
+    let mask = photocraft_doc::LayerMask { surface, ..photocraft_doc::LayerMask::reveal_all() };
     super::layer_params::mask_at_depth(mask, depth)
 }
 
