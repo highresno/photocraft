@@ -11,13 +11,13 @@ workspace = true
 [dependencies]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-ort = "=2.0.0-rc.12"
+ort = "=2.0.0-rc.15"
 ureq = "3"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 png = "0.18"
 serde_json = { workspace = true }
 # fork: cloud models (cloud.rs): base64 bodies, decode JPEG/PNG/WebP answers.
-base64 = "0.22"
+base64 = "0.23"
 image = { workspace = true, features = ["png", "jpeg", "webp"] }
 
 # fork: the models run on the graphics card through DirectML on Windows (native.rs `open`).
