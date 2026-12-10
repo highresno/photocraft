@@ -125,12 +125,13 @@ pub fn step_tool(app: &PhotocraftApp, from: Tool, forward: bool) -> Option<Tool>
 }
 
 /// Next / Previous Tool in Group.
-pub fn run(app: &mut PhotocraftApp, _ctx: &egui::Context, id: &str) -> Result<Value, String> {
+pub fn run(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str) -> Result<Value, String> {
     let from = app.ui.tool;
     let next = step_tool(app, from, id == NEXT).ok_or("the active tool is not in the toolbar")?;
     if next != from {
         crate::tool_memory::select(app, next);
     }
+    super::hr_tool_flash::note(ctx, next); // fork: UPSTREAM.md › Tool letters follow the toolbar
     Ok(json!({ "tool": next }))
 }
 

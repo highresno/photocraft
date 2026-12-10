@@ -1041,6 +1041,11 @@ fn select_tool_by_key(app: &mut PhotocraftApp, ctx: &egui::Context, pressed: &im
             let before = app.ui.tool;
             let mut group: Vec<Tool> = Tool::ALL.iter().copied().filter(|x| x.key() == t.key() && crate::tool_shortcuts::uses_default(app, *x)).collect();
             group.sort_by_key(|x| crate::panels::toolbar::toolbar_position(*x));
+            // fork: a letter steps only through the tools the toolbar shows now; when it shows
+            // none of them (B in Vector mode) the letter picks the group's main tool and stays
+            // in the mode (UPSTREAM.md › Tool letters follow the toolbar).
+            let shown = crate::input::hr_tool_flash::shown_of(app, &group);
+            let group = if shown.is_empty() { group.into_iter().take(1).collect() } else { shown };
             let next_tool = match group.iter().position(|x| *x == app.ui.tool) {
                 Some(i) => group.get((i + 1) % group.len()).copied().unwrap_or(t),
                 None => group.first().copied().unwrap_or(t),
@@ -1049,6 +1054,7 @@ fn select_tool_by_key(app: &mut PhotocraftApp, ctx: &egui::Context, pressed: &im
                 crate::type_path_placement::cancel(app);
             }
             app.ui.tool = next_tool;
+            crate::input::hr_tool_flash::note(ctx, next_tool); // fork: UPSTREAM.md › Tool letters follow the toolbar
             crate::tool_memory::ended_by_tool(app);
             // `consume_key` ignores extra ⇧ and ⌥: a ⇧/⌥ switch is never spring-loaded.
             let (plain, now) = ctx.input(|i| (!cycle_shift && !i.modifiers.shift && !i.modifiers.alt, i.time));

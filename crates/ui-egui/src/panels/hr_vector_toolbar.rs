@@ -52,9 +52,25 @@ pub(crate) fn extra_slots(extra: &[String]) -> Vec<(usize, Vec<Tool>)> {
         .collect()
 }
 
-/// The toolbar as shown now: sections of (slot index, visible tools). Pixel mode hides what
-/// `prefs.toolbar.hidden` names; Vector mode has its own hidden list and added tools.
+/// Slot index of the passing slot [`visible`] adds for an active tool the toolbar leaves out.
+const PASSING_INDEX: usize = 3000;
+
+/// The toolbar as shown now: [`visible_own`], plus, in Vector mode, one passing slot at the end
+/// for an active tool the Vector toolbar leaves out (Brush picked with B), so the toolbar always
+/// shows the tool the pointer has (Magnus, 2026-12-10).
 pub(crate) fn visible(app: &PhotocraftApp) -> Vec<Vec<(usize, Vec<Tool>)>> {
+    let mut sections = visible_own(app);
+    let tool = app.ui.tool;
+    if app.ui.tool_options.hr_vector_toolbar && !sections.iter().flatten().any(|(_, slot)| slot.contains(&tool)) {
+        let slot = pixel_slot(app, tool).filter(|s| s.contains(&tool)).unwrap_or_else(|| vec![tool]);
+        sections.push(vec![(PASSING_INDEX, slot)]);
+    }
+    sections
+}
+
+/// The toolbar's own slots as shown now: sections of (slot index, visible tools). Pixel mode
+/// hides what `prefs.toolbar.hidden` names; Vector mode has its own hidden list and added tools.
+pub(crate) fn visible_own(app: &PhotocraftApp) -> Vec<Vec<(usize, Vec<Tool>)>> {
     let o = &app.ui.tool_options;
     if !o.hr_vector_toolbar {
         return super::toolbar::visible_sections_in(super::toolbar::TOOL_SECTIONS, &app.session.prefs().toolbar.hidden);

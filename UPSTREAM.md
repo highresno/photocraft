@@ -2428,6 +2428,22 @@ the same commit. Format:
 - On sync: keep `F` for `view.fitOnScreen` and `Cmd+F` for `view.screenMode.cycle`. If upstream
   binds Ctrl+F or plain F to something new, keep ours and tell Magnus.
 
+### Tool letters follow the toolbar (since 2026-12-10)
+- What: a tool letter steps only through the tools the toolbar shows now. When the toolbar shows
+  none of a letter's tools (B in Vector mode), the letter picks the group's main tool (Brush) and
+  stays in the mode; a passing slot at the end of the Vector toolbar shows that tool while it is
+  active. The toolbar slot shows the active tool's own icon while one of its tools is active (the
+  group's standard icon otherwise), and the slot a letter or Mouse 4/5 lands on flashes briefly.
+- Why: Magnus (2026-12-10 voice test, grill cards): pressing B in Vector mode cycled Brush, Pencil,
+  Color Replacement and Mixer, none of them in the Vector toolbar, so he could not see what he got.
+  He wants what the pointer shows to be what the toolbar shows; no badge by the pointer.
+- Files: `crates/ui-egui/src/input/hr_tool_flash.rs` (flash, `shown_of`), `// fork:` lines in
+  `input.rs`, `input/shortcuts.rs` (`select_tool_by_key`), `input/hr_tool_cycle.rs` (`run`),
+  `panels/toolbar.rs` (slot icon, flash), `panels/hr_vector_toolbar.rs` (`visible` adds the passing
+  slot, `visible_own` is the old `visible`).
+- On sync: if upstream reworks `select_tool_by_key` or the slot button, keep the filter to
+  `shown_of` and the `note`/`paint` calls.
+
 ### Cycle tools with mouse buttons (since 2026-12-04)
 - What: two commands, Next Tool in Group and Previous Tool in Group (Keyboard Shortcuts › Tools,
   no key by default), step the active tool through its toolbar slot (Lasso → Polygonal →
@@ -2882,8 +2898,10 @@ the same commit. Format:
 - Files: `// fork:` lines in `panels/toolbar.rs` (slot icon). The options-bar icon and its group
   menu (`panels/hr_tool_group_menu.rs`) were removed with that icon (see "Options bar without
   tool icon"); the module was deleted in the 2026-12-06 audit.
-- On sync: if upstream reworks the slot button, keep `shown` (first tool of the slot) for the
-  slot icon.
+- 2026-12-10: while one of the slot's tools is active, the slot shows that tool's icon (Magnus
+  wants the toolbar to show what the pointer has); see "Tool letters follow the toolbar".
+- On sync: if upstream reworks the slot button, keep `shown` (the active tool, else the first tool
+  of the slot) for the slot icon.
 
 ### Pixel / Vector toolbar switch (since 2026-12-05)
 - What: a two-part switch (Pixel | Vector) in the title bar, left of the layout switcher. Vector
