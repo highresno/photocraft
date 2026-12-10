@@ -679,6 +679,20 @@ the same commit. Format:
   (`Ghost::build`) so the GPU keeps its textures between steps. On sync: keep the fork block in
   `display_doc`'s live-stroke branch.
 
+### No default mask on adjustment layers (since 2026-12-10)
+- What: a new adjustment layer (Curves, Levels, Hue/Saturation…) gets no layer mask unless a
+  selection or path is active (those still become its mask). Effect layers ("Adjustment Layer",
+  AE-style) and the effects inside them keep their mask from the start. Layers panel › Panel
+  Options has "Use Default Masks on Adjustment Layers" (off) to bring Photoshop's white mask back.
+- Why: Magnus 2026-12-10: "only Effect layers and the effects inside them get a mask from the start".
+- Files: engine `cmd/adjust_params.rs` (`useDefaultMasksOnAdjustmentLayers` in
+  `ui.layersPanelOptions`, default true so the engine/CLI and upstream tests keep Photoshop's
+  behaviour), test in `engine/src/tests.rs`; ui `state/panel_state.rs`
+  (`hr_masks_on_adjustment_layers`, default false), `panels/layers_panel_ui.rs` (checkbox),
+  `app.rs` (writes the options at start when preferences are saved, so the engine sees the off
+  default).
+- On sync: if upstream changes `new_adjustment` or the panel options, keep the option read.
+
 ### Mask colours (since 2026-12-09)
 - What: whenever a pixel mask becomes the target (layer mask, an effect's own mask, the
   Effects mask), the colours reset to black foreground, white background; he can pick others

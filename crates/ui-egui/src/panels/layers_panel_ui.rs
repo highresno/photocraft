@@ -249,6 +249,8 @@ fn options_body(ui: &mut Ui, draft: &mut LayersPanelOptions) {
     });
     ui.add_space(9.0);
     ui.checkbox(&mut draft.use_default_masks_on_fill_layers, tl!("Use Default Masks on Fill Layers"));
+    ui.add_space(3.0); // fork: UPSTREAM.md › No default mask on adjustment layers
+    ui.checkbox(&mut draft.hr_masks_on_adjustment_layers, tl!("Use Default Masks on Adjustment Layers"));
     ui.add_space(3.0);
     ui.checkbox(&mut draft.expand_new_effects, tl!("Expand New Effects"));
     ui.add_space(3.0);

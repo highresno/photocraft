@@ -31,13 +31,16 @@ pub(super) fn new_adjustment(s: &mut Session, adj: Adjustment, p: &Value, cmd: &
         None | Some(Value::Null) => false,
         Some(v) => v.as_bool().ok_or_else(|| bad("`clipToPrevious` must be true or false".into()))?,
     };
+    // fork: Layers panel options › Use Default Masks on Adjustment Layers (the app turns it off;
+    // UPSTREAM.md › No default mask on adjustment layers).
+    let default_mask = crate::commands::layer_panel_option(s, "useDefaultMasksOnAdjustmentLayers", true);
     let label = format!("New {} Layer", adj.label());
     let default_name = adj.label().to_string();
     let id = s.edit(&label, |doc, active| {
         let mut l = Layer::new(name.clone().unwrap_or_else(|| doc.next_layer_name(&default_name)), LayerContent::Adjustment(adj));
         l.opacity = opacity;
         l.blend = mode;
-        mask_new_layer(doc, &mut l, p, cmd, true)?;
+        mask_new_layer(doc, &mut l, p, cmd, default_mask)?;
         let id = crate::layer_place::insert_new(doc, *active, l, crate::layer_place::Place::Auto);
         crate::clip_group::settle(doc, &[id], &Default::default(), clip);
         *active = Some(id);

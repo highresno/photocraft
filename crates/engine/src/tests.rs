@@ -2083,3 +2083,20 @@ fn the_active_layer_marker_advances_for_a_new_document_and_not_for_a_same_layer_
     s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
     assert!(s.active_layer_changes() > before, "a new active document advances the marker");
 }
+
+/// fork: Magnus's app turns "Use Default Masks on Adjustment Layers" off, so a new Curves layer
+/// starts without a mask; a selection still becomes its mask (UPSTREAM.md › No default mask on
+/// adjustment layers).
+#[test]
+fn hr_adjustment_layers_skip_the_white_mask_when_the_option_is_off() {
+    let mut s = Session::new();
+    s.edit_prefs(|p| {
+        p.dialogs.insert("ui.layersPanelOptions".into(), json!({"useDefaultMasksOnAdjustmentLayers": false}));
+    });
+    s.execute("file.new", json!({"width": 32, "height": 24})).unwrap();
+    let plain = LayerId(s.execute("layer.newAdjustmentLayer.curves", json!({})).unwrap()["layer"].as_u64().unwrap());
+    assert!(s.active().unwrap().doc.layer(plain).unwrap().mask.is_none());
+    s.execute("select.all", json!({})).unwrap();
+    let selected = LayerId(s.execute("layer.newAdjustmentLayer.curves", json!({})).unwrap()["layer"].as_u64().unwrap());
+    assert!(s.active().unwrap().doc.layer(selected).unwrap().mask.is_some(), "a selection still masks the new layer");
+}

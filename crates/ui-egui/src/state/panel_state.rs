@@ -33,6 +33,11 @@ pub struct LayersPanelOptions {
     #[serde(rename = "showFilterRow")]
     pub show_filters: bool,
     pub use_default_masks_on_fill_layers: bool,
+    /// fork: new adjustment layers (Curves, Levels…) get a white mask only when this is on; off
+    /// by default (Magnus: only Effect layers and their effects start with a mask). A selection or
+    /// path still becomes the mask (UPSTREAM.md › No default mask on adjustment layers).
+    #[serde(rename = "useDefaultMasksOnAdjustmentLayers")]
+    pub hr_masks_on_adjustment_layers: bool,
     pub expand_new_effects: bool,
     pub add_copy_to_copied_layers_and_groups: bool,
     pub preview_on_canvas_when_reordering_layers: bool,
@@ -59,6 +64,7 @@ impl LayersPanelOptions {
             thumbnail_contents: LayerThumbnailContents::EntireDocument,
             show_filters: false, // fork
             use_default_masks_on_fill_layers: true,
+            hr_masks_on_adjustment_layers: false, // fork
             expand_new_effects: true,
             add_copy_to_copied_layers_and_groups: true,
             preview_on_canvas_when_reordering_layers: true,
