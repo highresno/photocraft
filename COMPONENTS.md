@@ -27,6 +27,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Dropdown | `widgets/dropdown.rs` `dropdown*` | keyboard type-ahead built in |
 | Toggle, primary button | `widgets/buttons.rs` | |
 | Angle | `widgets/angle_dial.rs` | |
+| Swap Fill and Stroke button (options bar, Properties) | `hr_shape_paint::swap_button` + `swap_if` | one button, one action, wherever Fill and Stroke chips sit |
 | Colour well → picker | `widgets/color.rs` → `dialogs/color_picker_ui/hr_popover.rs` | ONE picker look everywhere |
 | Gradient in a rounded chip or circle | `widgets::gradient_rounded` | clips to the chip's corners; with `widgets::checker_rounded` under it for transparency |
 | Hex text of a colour | `color_picker_ui::hex` | |

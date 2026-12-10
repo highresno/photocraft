@@ -257,6 +257,7 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
         let (fg, bg) = (app.session.tools.foreground, app.session.tools.background);
         let lib = crate::paint_picker::library(&app.session, ui.ctx());
         let mut picks: Vec<(bool, PaintChange)> = Vec::new();
+        let mut swap_clicked = false; // fork
         // fork: "?" and an empty width when the selected shapes differ (UPSTREAM.md › Fill and stroke chips).
         let (mix_fill, mix_stroke, mix_width) =
             (crate::hr_shape_paint::mixed(app, false), crate::hr_shape_paint::mixed(app, true), crate::hr_shape_paint::mixed_width(app));
@@ -282,7 +283,8 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
                 }
                 picks.push((false, change));
             }
-            ui.add_space(12.0);
+            // fork: the options bar's Swap Fill and Stroke button here too (UPSTREAM.md › Vector-style path tools).
+            swap_clicked = crate::hr_shape_paint::swap_button(ui);
             ui.label(egui::RichText::new(tl!("Stroke")).color(t.text_dim).size(12.0));
             crate::hr_shape_paint::mark_mixed(ui, mix_stroke);
             if let Some(change) = swatch(ui, &lib, sh.stroke.as_ref().map(|s| &s.paint), fg, tl!("Set shape stroke type"), &mut gradients) {
@@ -333,6 +335,7 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
                 PaintChange::None | PaintChange::Gradient(_) => {}
             }
         }
+        crate::hr_shape_paint::swap_if(app, swap_clicked); // fork: UPSTREAM.md › Vector-style path tools
     }
     if let Some(live) = &sh.live
         && crate::props_layout::section(ui, "liveShape", tl!("Shape"))

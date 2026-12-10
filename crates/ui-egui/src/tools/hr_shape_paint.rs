@@ -314,6 +314,20 @@ fn swap_shape(id: LayerId, sh: (&Option<Fill>, &Option<photocraft_doc::ShapeStro
     json!({"layer": id.0, "fill": new_fill, "stroke": new_stroke, "coalesce": key})
 }
 
+/// The Swap Fill and Stroke button, between the Fill and Stroke chips: the same in the options bar
+/// and in Properties › Appearance. True when clicked; then call [`swap`].
+pub(crate) fn swap_button(ui: &mut egui::Ui) -> bool {
+    crate::icons::button(ui, "arrow-left-right", 22.0, false, tl!("Swap fill and stroke")).clicked()
+}
+
+/// Run [`swap`] when its button was `clicked`; an error goes to the status bar.
+pub(crate) fn swap_if(app: &mut PhotocraftApp, clicked: bool) {
+    if clicked && let Err(e) = swap(app) {
+        app.ui.status = e;
+        app.ui.status_error = true;
+    }
+}
+
 /// Swap fill and stroke: on the selected shapes (one History step), and for the next shape.
 pub(crate) fn swap(app: &mut PhotocraftApp) -> Result<(), String> {
     let key = step_key(app, None);

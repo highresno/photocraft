@@ -2560,8 +2560,9 @@ the same commit. Format:
   vector shape in the selected Vector layer (or a new one), and Vector to Path turns it into a path
   afterwards. In Shape mode its bar has the
   shape tools' Fill, Stroke colour, width and dash controls. A swap button between the Fill and
-  Stroke swatches (every tool that shows them) swaps the selected shape's fill and stroke and the
-  next shape's (foreground/background colours, gradients, on/off). Delete/Backspace with
+  Stroke swatches (every tool that shows them, and Properties › Appearance since 2026-12-10, one
+  shared button `hr_shape_paint::swap_button`/`swap_if`) swaps the selected shape's fill and
+  stroke and the next shape's (foreground/background colours, gradients, on/off). Delete/Backspace with
   selected anchors (Direct Selection, the anchor tools, the idle Pen, Path Selection's selected
   components) deletes them with their segments in one step, and what is left stays selected; with
   all of a path's anchors selected the whole path goes (Work Path, saved path, shape layer or

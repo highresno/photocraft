@@ -77,7 +77,7 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
         crate::hr_shape_paint::mark_mixed(ui, mix_fill);
         fill_color = swatch(ui, &lib, fill.as_ref(), fg, tl!("Fill color"), &mut gradients);
         // fork: swap fill and stroke, as in Vector (UPSTREAM.md › Vector-style path tools).
-        swap_clicked = crate::icons::button(ui, "arrow-left-right", 22.0, false, tl!("Swap fill and stroke")).clicked();
+        swap_clicked = crate::hr_shape_paint::swap_button(ui);
         lbl(ui, tl!("Stroke:"));
         crate::hr_shape_paint::mark_mixed(ui, mix_stroke);
         stroke_color = swatch(ui, &lib, stroke.as_ref().map(|s| &s.paint), bg, tl!("Stroke color"), &mut gradients);
@@ -204,16 +204,9 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
     if let Some(rgb) = recent {
         crate::paint_picker::remember(app, rgb);
     }
-    hr_swap(app, swap_clicked); // fork
+    crate::hr_shape_paint::swap_if(app, swap_clicked); // fork
 }
 
-/// fork: swap fill and stroke, as in Vector (UPSTREAM.md › Vector-style path tools).
-fn hr_swap(app: &mut PhotocraftApp, clicked: bool) {
-    if clicked && let Err(e) = crate::hr_shape_paint::swap(app) {
-        app.ui.status = e;
-        app.ui.status_error = true;
-    }
-}
 
 /// Tool-bar paint changes affect the next shape; Properties edits the selected shape instead.
 pub(crate) fn set_tool_paint(app: &mut PhotocraftApp, stroke: bool, change: PaintChange) -> Result<(), String> {
