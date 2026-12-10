@@ -889,6 +889,8 @@ fn hidden_target(app: &PhotocraftApp, tool: Tool) -> Option<&'static str> {
 /// say why in an alert, as in Photoshop; the other tools say a hidden target in the status bar.
 /// True when the press is refused.
 fn press_refused(app: &mut PhotocraftApp, tool: Tool) -> bool {
+    // fork: painting on the locked Background paints on a new layer above it (UPSTREAM.md › Locked layers stay locked).
+    crate::hr_lock_toast::paint_above_locked_background(app, tool);
     let hidden = hidden_target(app, tool);
     if let Some(message) = crate::brush_refusal::alert(app, tool, hidden.is_some()) {
         crate::brush_refusal::prompt(app, &message);

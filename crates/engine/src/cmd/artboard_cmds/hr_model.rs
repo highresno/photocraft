@@ -466,9 +466,18 @@ pub(crate) fn transparent_boards(doc: &mut Document) {
             a.background = ArtboardBackground::Transparent;
         }
         if let Some(children) = l.children_mut() {
-            children.insert(0, Layer::new("Background", photocraft_doc::LayerContent::Fill(photocraft_doc::Fill::Solid(colour))));
+            children.insert(0, locked_background(colour));
         }
     }
+}
+
+/// fork: a new board's "Background" Solid Color fill layer, fully locked so clicks on the canvas
+/// reach the layers above it (Magnus 2026-12-10; UPSTREAM.md › Locked layers stay locked). The
+/// padlock on its row unlocks it.
+pub(crate) fn locked_background(colour: photocraft_color::Color) -> Layer {
+    let mut l = Layer::new("Background", photocraft_doc::LayerContent::Fill(photocraft_doc::Fill::Solid(colour)));
+    l.locks.all = true;
+    l
 }
 
 /// [`transparent_boards`] while the model is on (after every edit).

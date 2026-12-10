@@ -349,10 +349,10 @@ fn build() -> Vec<CommandSpec> {
                     }
                     d
                 } else if let Some(c) = background.filter(|_| p.get("backgroundLayer").and_then(Value::as_str) == Some("fill")) {
-                    // fork: Magnus's New Document makes the bottom layer an unlocked Solid Color
+                    // fork: Magnus's New Document makes the bottom layer a locked Solid Color
                     // fill layer named "Background" instead of a locked pixel Background.
                     let mut d = Document::new(name, Size::new(w, h), mode, depth);
-                    d.layers.push(Layer::new("Background", LayerContent::Fill(Fill::Solid(c))));
+                    d.layers.push(crate::artboard_cmds::hr_model::locked_background(c)); // fork: locked (UPSTREAM.md › Locked layers stay locked)
                     d
                 } else if let Some(c) = background {
                     Document::with_background(name, Size::new(w, h), mode, depth, c)

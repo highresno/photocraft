@@ -108,3 +108,23 @@ fn unlock_layer(app: &mut PhotocraftApp, id: LayerId) {
     }
 }
 
+/// A painting press on the locked Background (the Solid Color fill a new document or board starts
+/// with) paints on a new empty layer above it instead of being refused (Magnus 2026-12-10). The
+/// document still starts with only the Background. True when the layer was made.
+pub(crate) fn paint_above_locked_background(app: &mut PhotocraftApp, tool: crate::state::Tool) -> bool {
+    let paints = tool.is_brushlike()
+        || matches!(tool, crate::state::Tool::PaintBucket)
+        || (tool == crate::state::Tool::Gradient && app.ui.tool_options.gradient_classic);
+    if !paints || !app.session.active().is_some_and(|st| st.active_layer.is_some_and(|id| locked_background(&st.doc, id))) {
+        return false;
+    }
+    app.run("layer.new.layer", json!({})).is_ok()
+}
+
+/// Whether `id` is a fully locked Solid Color fill at the bottom of the document or of its board.
+fn locked_background(doc: &photocraft_doc::Document, id: LayerId) -> bool {
+    let Some(path) = doc.path_of(id) else { return false };
+    let Some(l) = doc.layer_at(&path) else { return false };
+    let bottom = path.last() == Some(&0) && (path.len() == 1 || doc.layer_at(&path[..path.len() - 1]).is_some_and(|p| p.artboard().is_some()));
+    bottom && l.locks.all && matches!(l.content, photocraft_doc::LayerContent::Fill(photocraft_doc::Fill::Solid(_)))
+}
