@@ -219,7 +219,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Image"], "---", None, "---"),
     (&["Image"], "Image Size…", Some("Cmd+Alt+I"), "image.imageSize"),
     (&["Image"], "Artboard Size…", None, "image.canvasSize"), // fork: UPSTREAM.md › Illustrator-style artboards; its Cmd+Alt+C went to Copy Full Layers
-    (&["Image"], "Generative Expand…", None, "image.generativeExpand"),    // fork: UPSTREAM.md › Generative Fill
+    (&["Image"], "Generative Expand…", None, "image.generativeExpand"), // fork: UPSTREAM.md › Generative Fill
     (&["Image", "Image Rotation"], "180°", None, "image.imageRotation.180"),
     (&["Image", "Image Rotation"], "90° Clockwise", None, "image.imageRotation.90cw"),
     (&["Image", "Image Rotation"], "90° Counter Clockwise", None, "image.imageRotation.90ccw"),
@@ -453,6 +453,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Layer", "Distribute"], "Vertically", None, "layer.distribute.vertically"),
     (&["Layer"], "---", None, "---"),
     (&["Layer"], "Lock Layers…", Some("Cmd+/"), "layer.lockLayers"),
+    (&["Layer"], "Unlock All Layers", None, "layer.unlockAll"), // fork: UPSTREAM.md › Locked layers stay locked
     (&["Layer"], "---", None, "---"),
     (&["Layer"], "Link Layers", None, "layer.linkLayers"),
     (&["Layer"], "Select Linked Layers", None, "layer.selectLinkedLayers"),

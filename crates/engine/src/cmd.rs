@@ -106,6 +106,7 @@ pub mod history_menu_cmds;
 pub mod history_options_cmds;
 pub mod history_select_cmds;
 pub mod history_source_cmds;
+pub mod hr_lock_cmds; // fork: Unlock All Layers, Lock Others (UPSTREAM.md › Locked layers stay locked)
 pub mod hr_shy_cmds;
 pub mod image_cmds;
 pub mod layer_copy_cmds;

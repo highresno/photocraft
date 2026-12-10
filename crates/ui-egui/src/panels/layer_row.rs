@@ -240,8 +240,7 @@ pub(super) fn layer_row(
     let mut x = rect.left() + 6.0 - EYE_GAP;
     // fork: the Controls view puts the row's switches (Shy) in the eye column (UPSTREAM.md › Shy layers).
     let controls = super::hr_layers_controls::on(app);
-    let eye_resp =
-        if controls { super::hr_layers_controls::switch_column(ui, l, eye_cell(rect), actions) } else { eye_column(app, ui, l, row, rect, actions) };
+    let eye_resp = if controls { super::hr_layers_controls::switch_column(ui, l, eye_cell(rect), actions) } else { eye_column(app, ui, l, row, rect, actions) };
     // Everything but the thumbnails, the indentation and the name, so a narrow panel squeezes
     // the indentation first, then the thumbnails (a layer with two masks has three).
     let others = 6.0
@@ -312,7 +311,10 @@ pub(super) fn layer_row(
     // #4723). It takes the click from the row, so the row isn't selected.
     if let Some(&(_, lock)) = indicators.iter().find(|(k, _)| *k == crate::layer_row_ui::Indicator::Lock) {
         let lock_resp = ui.interact(lock, ui.scope_id().with(("row-lock", l.id.0)), Sense::click());
-        if lock_resp.clicked() {
+        // fork: ⌥-click locks every other layer, or frees them (Illustrator's Lock Others).
+        if lock_resp.clicked() && ui.input(|i| i.modifiers.alt) {
+            actions.push((photocraft_engine::cmd::hr_lock_cmds::LOCK_OTHERS.into(), json!({"layer": l.id.0})));
+        } else if lock_resp.clicked() {
             actions.push(simple_lock_toggle(doc.is_background(l.id), l, &json!({"layer": l.id.0})));
         }
         // fork: the partial locks the header's Lock row had, on a right-click of the row's lock.
@@ -923,7 +925,8 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
     // fork: a layer drawn per frame shows the drawing at the playhead (UPSTREAM.md › Animation mode).
     if photocraft_doc::hr_anim::is_frames(l) {
         let f = doc.timeline.as_ref().map_or(0, |t| u32::try_from(t.current).unwrap_or(u32::MAX));
-        let shown = l.children().and_then(|ch| ch.iter().find(|d| photocraft_doc::hr_anim::cell(d).is_some_and(|c| photocraft_doc::hr_anim::cell_covers(c, f))));
+        let shown =
+            l.children().and_then(|ch| ch.iter().find(|d| photocraft_doc::hr_anim::cell(d).is_some_and(|c| photocraft_doc::hr_anim::cell_covers(c, f))));
         if let Some(d) = shown {
             if ui.is_rect_visible(rect) {
                 let (tex, _frame) = app.layer_thumb(ctx, doc, d);

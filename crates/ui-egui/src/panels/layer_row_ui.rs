@@ -39,7 +39,7 @@ fn paint_lock(ui: &egui::Ui, painter: &Painter, r: Rect, l: &Layer) {
     } else {
         icons::paint(ui, icon, "lock-open", 15.0, if hovered { t.text_dim } else { t.text_faint.gamma_multiply(0.5) });
     }
-    let tip = if l.locks.any() { tl!("Unlock layer") } else { tl!("Lock layer") };
+    let tip = if l.locks.any() { tl!("Unlock layer (Alt-click: lock or unlock all others)") } else { tl!("Lock layer (Alt-click: lock or unlock all others)") };
     ui.interact(r, ui.scope_id().with(("row-lock-tip", l.id.0)), Sense::hover()).on_hover_text(tip);
 }
 
