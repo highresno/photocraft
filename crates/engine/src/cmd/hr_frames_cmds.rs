@@ -50,12 +50,7 @@ fn cells(doc: &Document, group: LayerId) -> Vec<(LayerId, (u32, u32))> {
 }
 
 fn unlocked(cmd: &str, doc: &Document, id: LayerId) -> Result<()> {
-    let l = doc.layer(id).ok_or_else(|| bad(cmd, format!("no layer {}", id.0)))?;
-    if doc.effective_locks(id).all {
-        crate::hr_lock_guard::note_refusal(&format!("Could not complete your request because the layer \"{}\" is locked.", l.name));
-        return Err(EngineError::Other(format!("the layer \"{}\" is locked", l.name)));
-    }
-    Ok(())
+    crate::hr_lock_guard::refuse_if_locked(cmd, doc, id)
 }
 
 /// A new empty drawing in `group` at `start` for `len` frames, on top of its drawings.

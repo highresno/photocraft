@@ -323,13 +323,11 @@ impl eframe::App for PhotocraftApp {
             self.ui.status = error;
             self.ui.status_error = true;
         }
-        // fork: a change refused because a layer is locked says so in the status bar (UPSTREAM.md ›
+        // fork: a change refused because a layer is locked shows a toast with Unlock (UPSTREAM.md ›
         // Locked layers stay locked), also when a tool ran the command without reporting it.
-        if let Some(why) = photocraft_engine::hr_lock_guard::take_refusal() {
-            self.ui.status = why;
-            self.ui.status_error = true;
-        }
         self.ui_frame(ui, frame);
+        crate::hr_lock_toast::take(self, ui.ctx());
+        crate::hr_lock_toast::show(self, ui.ctx());
         self.finish_type_reset_pass(ui.ctx());
     }
 }

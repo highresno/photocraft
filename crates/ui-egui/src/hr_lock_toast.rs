@@ -1,0 +1,110 @@
+//! fork: a change refused because a layer is locked shows a toast with Unlock (Magnus 2026-12-10;
+//! UPSTREAM.md › Locked layers stay locked). The engine refuses it (`hr_lock_guard`); this only
+//! tells the user and offers the way out.
+
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use photocraft_doc::LayerId;
+use photocraft_engine::hr_lock_guard::Refusal;
+use serde_json::json;
+
+use crate::PhotocraftApp;
+use crate::theme::Tokens;
+
+/// How long the toast stays without a click.
+const SHOWN_FOR: Duration = Duration::from_secs(4);
+
+static TOAST: Mutex<Option<(Refusal, Instant)>> = Mutex::new(None);
+
+/// Takes the engine's last refusal into the toast; called once per frame. The toast says it, so
+/// the status bar doesn't say it again.
+pub(crate) fn take(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    if let Some(r) = photocraft_engine::hr_lock_guard::take_refusal() {
+        if app.ui.status == r.why {
+            app.ui.status.clear();
+            app.ui.status_error = false;
+        }
+        *TOAST.lock().unwrap_or_else(PoisonError::into_inner) = Some((r, Instant::now()));
+        ctx.request_repaint();
+    }
+}
+
+/// An upstream "… because the layer is locked." alert (Brush, Move, Type, Transform…) becomes the
+/// toast instead of a dialog: the alert is opened as an ordinary dialog (automation and tests see
+/// it), and the first frame that draws it closes it and shows the toast. True when `d` was one.
+pub(crate) fn adopt(app: &mut PhotocraftApp, ctx: &egui::Context, d: &crate::state::Dialog) -> bool {
+    if d.kind != crate::state::DialogKind::Error {
+        return false;
+    }
+    let Some(message) = d.fields.get("message").and_then(serde_json::Value::as_str).filter(|m| m.contains("layer is locked")).map(str::to_string) else {
+        return false;
+    };
+    let layers = app
+        .session
+        .active()
+        .map(|st| {
+            let mut out: Vec<LayerId> = Vec::new();
+            for id in st.selected_layers() {
+                let l = st.doc.effective_locks(id);
+                let owner = photocraft_engine::hr_lock_guard::lock_owner_of(&st.doc, id);
+                if (l.all || l.position || l.pixels || st.doc.is_background(id)) && !out.contains(&owner) {
+                    out.push(owner);
+                }
+            }
+            out
+        })
+        .unwrap_or_default();
+    let _ = crate::dialogs::confirm(app, d.id);
+    photocraft_engine::hr_lock_guard::note_refusal_for(&message, layers);
+    take(app, ctx);
+    true
+}
+
+/// Draws the toast while it lasts; Unlock frees the layers that stopped the change.
+pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
+    let current = TOAST.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let Some((refusal, since)) = current else { return };
+    if since.elapsed() > SHOWN_FOR {
+        TOAST.lock().unwrap_or_else(PoisonError::into_inner).take();
+        return;
+    }
+    let t = Tokens::get(ctx);
+    let (mut unlock, mut close) = (false, false);
+    let can_unlock = !refusal.layers.is_empty();
+    crate::widgets::hr_toast::show(ctx, egui::Id::unique("hr-lock-toast"), &t, &refusal.why, "", |ui| {
+        if can_unlock && crate::widgets::hr_toast::button(ui, &t, "Unlock") {
+            unlock = true;
+        }
+        if crate::widgets::hr_toast::button(ui, &t, "OK") {
+            close = true;
+        }
+    });
+    if unlock {
+        for id in &refusal.layers {
+            unlock_layer(app, *id);
+        }
+    }
+    if unlock || close {
+        TOAST.lock().unwrap_or_else(PoisonError::into_inner).take();
+    } else {
+        // Repaint when it is time to go, also with no input.
+        ctx.request_repaint_after(SHOWN_FOR.saturating_sub(since.elapsed()));
+    }
+}
+
+/// Same as a click on the row's padlock: the Background becomes a normal layer, any other layer
+/// loses its locks.
+fn unlock_layer(app: &mut PhotocraftApp, id: LayerId) {
+    let background = app.session.active().is_some_and(|st| st.doc.is_background(id));
+    let (cmd, params) = if background {
+        ("layer.new.layerFromBackground", json!({}))
+    } else {
+        ("layer.setProps", json!({"layer": id.0, "locks": {"transparency": false, "pixels": false, "position": false, "artboard": false, "all": false}}))
+    };
+    if let Err(e) = app.run(cmd, params) {
+        app.ui.status = e;
+        app.ui.status_error = true;
+    }
+}
+

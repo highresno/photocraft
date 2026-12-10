@@ -288,7 +288,8 @@ fn has_timeline(s: &Session) -> std::result::Result<(), String> {
 
 fn prop_param(cmd: &str, p: &Value) -> Result<HrProp> {
     let id = p.get("prop").and_then(Value::as_str).unwrap_or("opacity");
-    HrProp::from_id(id).ok_or_else(|| bad(cmd, format!("unknown `prop` {id:?}; one of: {}", HrProp::ALL.map(|p| p.id()).join(", ") + ", fx:<effect id>:<slot>")))
+    HrProp::from_id(id)
+        .ok_or_else(|| bad(cmd, format!("unknown `prop` {id:?}; one of: {}", HrProp::ALL.map(|p| p.id()).join(", ") + ", fx:<effect id>:<slot>")))
 }
 
 fn frame_param(cmd: &str, p: &Value, doc: &Document) -> Result<u32> {
@@ -323,12 +324,7 @@ fn keys_param(cmd: &str, p: &Value, doc: &Document) -> Result<Vec<(LayerId, HrPr
 
 /// Locked layers keep their animation as it is (it still plays): refuse to change their keys.
 fn unlocked(cmd: &str, doc: &Document, layer: LayerId) -> Result<()> {
-    let l = doc.layer(layer).ok_or_else(|| bad(cmd, format!("no layer {}", layer.0)))?;
-    if doc.effective_locks(layer).all {
-        crate::hr_lock_guard::note_refusal(&format!("Could not complete your request because the layer \"{}\" is locked.", l.name));
-        return Err(EngineError::Other(format!("the layer \"{}\" is locked", l.name)));
-    }
-    Ok(())
+    crate::hr_lock_guard::refuse_if_locked(cmd, doc, layer)
 }
 
 fn track_mut(t: &mut Timeline, layer: LayerId, prop: HrProp) -> Option<&mut HrTrack> {

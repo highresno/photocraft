@@ -22,6 +22,7 @@ pub mod field_tab;
 pub mod field_wheel;
 mod fields;
 mod hr_section; // fork: section header with an on/off box
+pub mod hr_toast; // fork: toast card (Updates, locked layers)
 pub use hr_section::toggle_section;
 mod label_column;
 pub(super) mod numeric_expression;
@@ -44,8 +45,8 @@ pub use buttons::{
 };
 pub(crate) use color::color_swatch;
 pub use color::{
-    checker, checker_at, checker_rounded, gradient_rounded, color_edit_button_rgb, color_edit_button_srgb, color_edit_button_srgba, color_swatch_button, hue_color, hue_stops,
-    pick_pos, rgb_histogram,
+    checker, checker_at, checker_rounded, color_edit_button_rgb, color_edit_button_srgb, color_edit_button_srgba, color_swatch_button, gradient_rounded,
+    hue_color, hue_stops, pick_pos, rgb_histogram,
 };
 #[cfg(test)]
 use color::{checker_tile_id, checker_uv};

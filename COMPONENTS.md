@@ -48,6 +48,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Small question as a menu card (Save prompt style) | `dialogs/hr_menu_prompt.rs` `frame`, `header`, `row`, `divider` | Save prompt, Convert to Smart Object prompt |
 | Small question (delete, replace, apply, rasterize) | `dialogs/hr_card_prompt.rs`: add a `card` arm for the dialog | same look as the Save prompt; stays a normal dialog for automation |
 | Alert with "Don't show again" | `dialogs/dont_show_again.rs` | |
+| Toast card (bottom right, title, text, small buttons) | `widgets/hr_toast.rs` `show`, `button` | Updates toasts, locked-layer toast (`hr_lock_toast.rs`) |
 | Floating next-steps bar | `widgets/task_bar.rs` + `tools/hr_context_bar.rs` | add actions to the context bar, not a new bar |
 | Command search | `dialogs/hr_palette.rs` | |
 | What Search lists beyond the menus | `hr_search.rs` (`extras`, `INTERNAL`, `PLACES`, `hint`, `invoke`); engine `cmd/hr_registry.rs` | every fork command is found automatically; see FORK.md › Everything is in Search |
@@ -67,7 +68,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Concept | Use | Notes |
 |---|---|---|
 | Every user action | a command in `crates/engine` (`*_cmds.rs` / `cmd/hr_*.rs`) | UI dispatches by id |
-| Layer locks | engine central guard | don't re-check locks in tools |
+| Layer locks | engine central guard `hr_lock_guard` (Lock All, Pixels, Position; jobs too; mixed selections skip locked layers) | don't re-check locks in tools; refusals show the locked toast with Unlock |
 | Vector layer test | `photocraft_engine::hr_vector_layer::is_vector_layer` | |
 | Adjustment Layer test | `fx_layer_cmds::is_effect` | |
 | A layer's original size and angle | `photocraft_engine::cmd::hr_orient_cmds::of` / `parts` | pixel layers with a kept original, smart objects; the turned box and Properties read it |

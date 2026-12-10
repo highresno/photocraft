@@ -320,6 +320,10 @@ pub fn pick_shape_at(doc: &Document, at: [f64; 2], tol: f64) -> Option<photocraf
         if !l.visible || !(1..=path.len()).all(|n| doc.layer_at(&path[..n]).is_some_and(|a| a.visible)) {
             continue;
         }
+        // fork: clicks go through fully locked layers, as in Illustrator (UPSTREAM.md › Locked layers stay locked).
+        if doc.locks_at(path).all {
+            continue;
+        }
         let board = path.first().and_then(|i| doc.layers.get(*i)).and_then(|t| t.artboard());
         if board.is_some_and(|a| !a.rect.contains(x, y)) {
             continue;

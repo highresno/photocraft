@@ -651,6 +651,10 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         };
         let _language = crate::i18n::language_scope(lang);
         let interactive = top == Some(d.id);
+        // fork: a locked-layer alert is a toast with Unlock (UPSTREAM.md › Locked layers stay locked).
+        if crate::hr_lock_toast::adopt(app, ctx, &d) {
+            continue;
+        }
         // fork: small yes/no questions are menu cards like the save prompt (UPSTREAM.md › Prompts as menu cards).
         if let Some(answer) = hr_card_prompt::show(app, ctx, &d, interactive, &mut shown) {
             match answer {
@@ -1390,7 +1394,6 @@ pub mod adjust_preview;
 mod arbitrary_ruler_prefill_tests;
 pub(crate) mod bitmap_dialog;
 pub mod blur_pins;
-pub(crate) mod hr_flare_pins; // fork: UPSTREAM.md › Lens Flare
 pub mod brush_preset_dialog;
 pub mod caf_ui;
 pub(super) mod camera_raw_detail_ui;
@@ -1428,6 +1431,7 @@ pub mod guide_layout_ui;
 pub mod history_options_ui;
 pub mod hr_bleed_guide; // fork: UPSTREAM.md › New Bleed Guide
 pub(crate) mod hr_card_prompt; // fork: UPSTREAM.md › Prompts as menu cards
+pub(crate) mod hr_flare_pins; // fork: UPSTREAM.md › Lens Flare
 pub(crate) mod hr_menu_prompt; // fork: UPSTREAM.md › Save prompt as a menu
 pub mod hr_palette; // fork: UPSTREAM.md › Command search with favorites
 pub mod hr_smart_fx_prompt; // fork: UPSTREAM.md › Effects on Convert to Smart Object

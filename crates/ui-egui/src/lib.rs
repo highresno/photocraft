@@ -42,6 +42,7 @@ pub mod gpu_status;
 pub mod home_recent_ui;
 pub(crate) mod hr_app_name; // fork: UPSTREAM.md › No PhotoCraft branding
 pub(crate) mod hr_labels; // fork: UPSTREAM.md › One label table (GLOSSARY.md)
+pub(crate) mod hr_lock_toast; // fork: UPSTREAM.md › Locked layers stay locked
 pub(crate) mod hr_search; // fork: UPSTREAM.md › Every feature in Search
 pub(crate) mod hr_tokens; // fork: UPSTREAM.md › One label table, glossary and component map
 pub mod i18n;
@@ -250,6 +251,7 @@ pub use panels::comps_ui;
 pub use panels::doc_props_ui;
 pub use panels::histogram_panel;
 pub use panels::history_menu_ui;
+pub use panels::hr_mask_kit; // fork: one mask behaviour everywhere
 pub use panels::layer_filter_ui;
 pub use panels::layer_menu_ui;
 pub use panels::layer_props_ui;
@@ -260,7 +262,6 @@ pub use panels::layer_tree_ui;
 pub use panels::layers_panel_ui;
 use panels::mask_props_ui;
 pub use panels::mask_thumbs_ui;
-pub use panels::hr_mask_kit; // fork: one mask behaviour everywhere
 use panels::panel_docking;
 pub use panels::preset_panels;
 pub use panels::props_layout;
@@ -326,10 +327,10 @@ pub(crate) use tools::hr_live_shape; // fork: UPSTREAM.md › Shapes follow poin
 pub(crate) use tools::hr_scissors; // fork: UPSTREAM.md › Scissors tool
 pub(crate) use tools::hr_vector_tools; // fork: UPSTREAM.md › Illustrator-style vector tools
 mod hr_genfill_ui; // fork: UPSTREAM.md › Generative Fill
+mod hr_path_clipboard; // fork: UPSTREAM.md › Copy and paste paths as vector shapes
 mod hr_selection_options; // fork: UPSTREAM.md › Slim selection bar
 mod hr_trace_ui; // fork: UPSTREAM.md › Image Trace, Simplify and Smooth
 mod hr_vector_copy;
-mod hr_path_clipboard; // fork: UPSTREAM.md › Copy and paste paths as vector shapes
 mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export // fork: UPSTREAM.md › Copy vector art
 pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors

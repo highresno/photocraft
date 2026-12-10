@@ -1842,6 +1842,13 @@ impl Session {
         }
         // fork: a fully locked layer that changed takes the step back (UPSTREAM.md › Locked layers stay locked).
         let refused = if r.is_ok() && pending.is_none() { self.hr_lock_violation(id, before.as_ref()) } else { None };
+        // fork: with locked and unlocked layers selected, the locked ones leave the selection and
+        // the command runs again on the rest, as in Illustrator (UPSTREAM.md › Locked layers stay
+        // locked). Once: the second run has no locked layer selected.
+        if refused.is_some() && crate::hr_lock_guard::narrow_selection(self) {
+            let _ = crate::hr_lock_guard::take_refusal();
+            return self.dispatch(id, params, background);
+        }
         let r = match refused {
             Some(why) => Err(EngineError::Other(why)),
             None => r,
@@ -1904,7 +1911,7 @@ impl Session {
     fn hr_lock_violation(&mut self, id: &str, before: Option<&(Arc<Document>, u64)>) -> Option<String> {
         let (doc, revision) = before?;
         let st = self.active()?;
-        let why = crate::hr_lock_guard::violation(id, doc, &st.doc)?;
+        let refusal = crate::hr_lock_guard::violation(id, doc, &st.doc)?;
         if st.revision > *revision {
             self.rollback();
         }
@@ -1912,8 +1919,8 @@ impl Session {
             st.doc = doc.clone();
             st.bump_revision(false);
         }
-        crate::hr_lock_guard::note_refusal(&why);
-        Some(why)
+        crate::hr_lock_guard::note_refusal_for(&refusal.why, refusal.layers);
+        Some(refusal.why)
     }
 
     /// The one place a command's redraw area spans more than one revision. A command that moved
@@ -2119,10 +2126,20 @@ impl Session {
         // contract as synchronous dispatch without truncating work done while the worker ran.
         let nested_from = self.journal.len();
         let recording = if *journal && crate::actions_cmds::replayable(command) { self.actions.recording.take() } else { None };
+        // fork: a background job (a filter, say) that changed a locked layer is taken back too
+        // (UPSTREAM.md › Locked layers stay locked).
+        let lock_before = target.and_then(|i| self.docs.get(i)).map(|st| (st.doc.clone(), st.revision));
         let r = match apply {
             Some(f) => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self, payload)))
                 .unwrap_or_else(|_| Err(EngineError::Other(format!("`{label}` failed with an internal error (logged); the document is unchanged")))),
             None => Err(EngineError::Other("internal error: job applied twice".into())),
+        };
+        let r = match r {
+            Ok(v) => match self.hr_lock_violation(command, lock_before.as_ref()) {
+                Some(why) => Err(EngineError::Other(why)),
+                None => Ok(v),
+            },
+            e => e,
         };
         if self.actions.recording.is_none() {
             self.actions.recording = recording;

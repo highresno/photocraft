@@ -52,6 +52,9 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Standard / Controls view (Layers) | `LayersPanelOptions::hr_controls` | `panels/hr_layers_controls.rs` | new 2026-12-08; Controls = row switches in the eye column |
 | Layer Stripes (Preferences › Appearance) | `interface.layerStripes` (`Interface::layer_stripes`), `hr_layer_stripes` | `panels/hr_layer_stripes.rs` | new 2026-12-09; zebra / alternating row colours; 5 = off |
 | Shy (layer) | `Layer::hr_shy`, `layer.setShy` | `crates/engine/src/cmd/hr_shy_cmds.rs`, `panels/hr_layers_controls.rs` | After Effects: Shy; panel-only, never hides on canvas |
+| Lock (padlock on the row) = full lock | `Locks::all`; `layer.lockLayers`; guard `hr_lock_guard` | `crates/engine/src/hr_lock_guard.rs`, `panels/layer_row.rs` | Photoshop: Lock All; Illustrator: Lock; Blender: Disable Selection. Partial locks (Pixels, Position, Transparency, Artboard) only in Lock Layers… |
+| Unlock All Layers, Lock Others (Alt-click padlock) | `layer.unlockAll`, `layer.lockOthers` | `crates/engine/src/cmd/hr_lock_cmds.rs` | Illustrator: Unlock All, Lock Others; new 2026-12-10 |
+| Locked toast ("Layer … is locked" + Unlock) | `hr_lock_toast`, toast card `widgets/hr_toast.rs` | `crates/ui-egui/src/hr_lock_toast.rs` | replaced Photoshop's locked-layer alert dialogs 2026-12-10 |
 | Generative layer | `hrgen:data` in layer XMP | `hr_genfill_ui.rs`, `engine/src/hr_genfill_cmds.rs` | |
 | Copy Full Layers (Ctrl+Alt+C) | `edit.copyFullLayers` (`copy_full`) | `crates/engine/src/cmd/edit_cmds.rs` | new 2026-12-08; Copy (Ctrl+C) = what the canvas shows |
 

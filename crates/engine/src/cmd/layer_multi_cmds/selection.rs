@@ -328,7 +328,9 @@ pub fn select(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub(super) fn select_all_layers(s: &mut Session) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let ids: Vec<LayerId> = d.doc.walk().into_iter().filter(|(_, _, l)| !d.doc.is_background(l.id)).map(|(_, _, l)| l.id).collect();
+    // fork: locked layers stay out, as in Illustrator (UPSTREAM.md › Locked layers stay locked).
+    let ids: Vec<LayerId> =
+        d.doc.walk().into_iter().filter(|(path, _, l)| !d.doc.is_background(l.id) && !d.doc.locks_at(path).all).map(|(_, _, l)| l.id).collect();
     if ids.is_empty() {
         return Err(EngineError::Other("there are no layers to select".into()));
     }

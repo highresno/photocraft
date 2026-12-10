@@ -13,25 +13,67 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use photocraft_doc::{Document, Layer, LayerContent};
+use photocraft_doc::{Document, Layer, LayerContent, LayerId};
 
 /// Commands allowed to change a fully locked layer: they work on the whole document.
-const EXEMPT_PREFIXES: &[&str] = &["image.", "file.", "history.", "actions.", "layerComp.", "document.", "view.", "edit.undo", "edit.redo", "edit.purge", "timeline."];
+const EXEMPT_PREFIXES: &[&str] =
+    &["image.", "file.", "history.", "actions.", "layerComp.", "document.", "view.", "edit.undo", "edit.redo", "edit.purge", "timeline."];
 // fork: moving the playhead plays every layer's animation, locked ones too; a new frame rate
 // retimes all keys (UPSTREAM.md › Animation mode). Convert to Smart Object puts locked layers
 // inside the new Smart Object unchanged, as Photoshop does.
 const EXEMPT: &[&str] = &["layer.flattenImage", "anim.setFps", "layer.smartObjects.convertToSmartObject"];
 
-/// The last refusal, for the status bar (the shell takes it once per frame).
-static LAST_REFUSAL: Mutex<Option<String>> = Mutex::new(None);
+/// A refused change: the message and the locked layers that stopped it (the shell's toast offers
+/// to unlock them).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Refusal {
+    pub why: String,
+    pub layers: Vec<LayerId>,
+}
 
-/// The message of the last refused command, once.
-pub fn take_refusal() -> Option<String> {
+/// The last refusal, for the shell's toast (it takes it once per frame).
+static LAST_REFUSAL: Mutex<Option<Refusal>> = Mutex::new(None);
+
+/// The last refused change, once.
+pub fn take_refusal() -> Option<Refusal> {
     LAST_REFUSAL.lock().unwrap_or_else(PoisonError::into_inner).take()
 }
 
-pub(crate) fn note_refusal(why: &str) {
-    *LAST_REFUSAL.lock().unwrap_or_else(PoisonError::into_inner) = Some(why.to_string());
+/// Notes a refused change, naming the locked layers so the toast's Unlock reaches them.
+pub fn note_refusal_for(why: &str, layers: Vec<LayerId>) {
+    *LAST_REFUSAL.lock().unwrap_or_else(PoisonError::into_inner) = Some(Refusal { why: why.to_string(), layers });
+}
+
+/// The message for a change refused because `name` is locked.
+pub fn locked_message(name: &str) -> String {
+    format!("Layer \"{name}\" is locked")
+}
+
+/// Refuses a change to `id` before it starts when the layer (or a group around it) is fully
+/// locked: the toast says so and offers Unlock. Commands that can check up front use this.
+pub(crate) fn refuse_if_locked(cmd: &str, doc: &Document, id: LayerId) -> crate::Result<()> {
+    let l = doc.layer(id).ok_or_else(|| crate::EngineError::BadParams { cmd: cmd.into(), msg: format!("no layer {}", id.0) })?;
+    if doc.effective_locks(id).all {
+        let path = doc.path_of(id).unwrap_or_default();
+        let why = locked_message(&l.name);
+        note_refusal_for(&why, vec![lock_owner(doc, &path)]);
+        return Err(crate::EngineError::Other(why));
+    }
+    Ok(())
+}
+
+/// With locked and unlocked layers selected: drops the locked ones (Lock All, on themselves or a
+/// group around them) from the selection and says so. False when there is nothing to drop or
+/// nothing would be left.
+pub(crate) fn narrow_selection(s: &mut crate::Session) -> bool {
+    let Some(st) = s.active() else { return false };
+    let selected = st.selected_layers();
+    let (locked, free): (Vec<LayerId>, Vec<LayerId>) = selected.iter().partition(|id| st.doc.effective_locks(**id).all);
+    if locked.is_empty() || free.is_empty() {
+        return false;
+    }
+    let active = st.active_layer.filter(|a| free.contains(a)).or_else(|| free.last().copied());
+    crate::layer_multi_cmds::set_selection(s, free, active, None).is_ok()
 }
 
 /// Whether command `id` is checked.
@@ -39,10 +81,13 @@ fn checked(id: &str) -> bool {
     !EXEMPT.contains(&id) && !EXEMPT_PREFIXES.iter().any(|p| id.starts_with(p))
 }
 
-/// Why command `id`, which turned `before` into `after`, must be taken back: a layer locked with
-/// Lock All (on itself or a group around it) in both documents changed, or a locked layer was
-/// deleted. `None` when nothing locked changed.
-pub(crate) fn violation(id: &str, before: &Document, after: &Document) -> Option<String> {
+/// Why command `id`, which turned `before` into `after`, must be taken back, with the layer that
+/// stopped it. `None` when nothing locked changed. In both documents (itself or a group around it):
+/// - Lock All: the layer changed, or was deleted on its own (deleting the unlocked group or
+///   artboard that holds it takes it along, as in Illustrator);
+/// - Lock Image Pixels: what it draws changed (its pixels, path, text or Smart Object);
+/// - Lock Position: its content moved (same size, another place).
+pub(crate) fn violation(id: &str, before: &Document, after: &Document) -> Option<Refusal> {
     if before.id != after.id || !checked(id) {
         return None;
     }
@@ -51,7 +96,7 @@ pub(crate) fn violation(id: &str, before: &Document, after: &Document) -> Option
     // locked layers: compare them with the same shift applied.
     let shifted;
     let before = match origin_shift(before, after) {
-        Some((dx, dy)) if before.walk().iter().any(|(path, _, _)| before.locks_at(path).all) => {
+        Some((dx, dy)) if before.walk().iter().any(|(path, _, _)| locked(before.locks_at(path))) => {
             let mut d = before.clone();
             if crate::image_cmds::translate_doc(&mut d, id, dx, dy).is_err() {
                 return None;
@@ -63,20 +108,78 @@ pub(crate) fn violation(id: &str, before: &Document, after: &Document) -> Option
         _ => before,
     };
     for (path, _, old) in before.walk() {
-        if !before.locks_at(&path).all {
+        let was = before.locks_at(&path);
+        if !locked(was) {
             continue;
         }
-        let refuse = || Some(format!("Could not complete your request because the layer \"{}\" is locked.", old.name));
-        let Some(new) = after.layer(old.id) else { return refuse() };
+        let refuse = || Some(Refusal { why: locked_message(&old.name), layers: vec![lock_owner(before, &path)] });
+        let Some(new) = after.layer(old.id) else {
+            if was.all && !container_gone(before, after, &path) {
+                return refuse();
+            }
+            continue;
+        };
         // Unlocked by this command (the lock buttons): allowed.
-        if !after.effective_locks(old.id).all {
-            continue;
-        }
-        if !same(old, new) {
+        let now = after.effective_locks(old.id);
+        if was.all && now.all {
+            if !same(old, new) {
+                return refuse();
+            }
+        } else if (was.pixels && now.pixels && !draws_same(old, new)) || (was.position && now.position && moved(old, new)) {
             return refuse();
         }
     }
     None
+}
+
+/// The layer whose lock covers `id` (the outermost locked group around it, else itself): what an
+/// Unlock button unlocks.
+pub fn lock_owner_of(doc: &Document, id: LayerId) -> LayerId {
+    doc.path_of(id).map_or(id, |p| lock_owner(doc, &p))
+}
+
+/// The locks the guard checks.
+fn locked(l: photocraft_doc::Locks) -> bool {
+    l.all || l.pixels || l.position
+}
+
+/// The layer whose lock covers the layer at `path`: the outermost locked one around it, else itself.
+fn lock_owner(doc: &Document, path: &[usize]) -> LayerId {
+    (1..=path.len()).filter_map(|n| doc.layer_at(path.get(..n)?)).find(|l| locked(l.locks)).or_else(|| doc.layer_at(path)).map_or(LayerId(0), |l| l.id)
+}
+
+/// Whether a group or artboard around the layer at `path` was deleted too.
+fn container_gone(before: &Document, after: &Document, path: &[usize]) -> bool {
+    (1..path.len()).filter_map(|n| before.layer_at(path.get(..n)?)).any(|g| after.layer(g.id).is_none())
+}
+
+/// Lock Image Pixels: the layer still draws the same content (also its original pixels behind a
+/// non-destructive transform).
+fn draws_same(a: &Layer, b: &Layer) -> bool {
+    content_same(&a.content, &b.content) && xform_same(a, b)
+}
+
+/// Lock Position: the content has the same size but sits elsewhere. Groups, fill and adjustment
+/// layers have no place of their own.
+fn moved(a: &Layer, b: &Layer) -> bool {
+    if matches!(a.content, LayerContent::Group(_) | LayerContent::Fill(_) | LayerContent::Adjustment(_)) {
+        return a.hr_xform.as_ref().map(|x| x.map) != b.hr_xform.as_ref().map(|x| x.map);
+    }
+    if a.hr_xform.as_ref().map(|x| x.map) != b.hr_xform.as_ref().map(|x| x.map) {
+        return true;
+    }
+    match (crate::layer_multi_cmds::layer_bounds(a), crate::layer_multi_cmds::layer_bounds(b)) {
+        (Some(x), Some(y)) => x != y && x.width() == y.width() && x.height() == y.height(),
+        _ => false,
+    }
+}
+
+fn xform_same(a: &Layer, b: &Layer) -> bool {
+    match (&a.hr_xform, &b.hr_xform) {
+        (None, None) => true,
+        (Some(x), Some(y)) => x.map == y.map && crate::layer_multi_cmds::surfaces_same(&x.source, &y.source),
+        _ => false,
+    }
 }
 
 /// fork: the whole-document shift between `before` and `after` ([`Document::hr_origin`]).
@@ -101,7 +204,8 @@ fn same(a: &Layer, b: &Layer) -> bool {
         && a.effects == b.effects
         && a.excluded_channels == b.excluded_channels
         && a.blend_if == b.blend_if
-        && a.advanced == b.advanced;
+        && a.advanced == b.advanced
+        && xform_same(a, b);
     if !props {
         return false;
     }
@@ -175,6 +279,57 @@ mod tests {
         }
         assert!(s.active().unwrap().doc.layer(photocraft_doc::LayerId(id)).is_some());
         assert_eq!(s.active().unwrap().history.entries().len(), steps, "nothing changed");
+    }
+
+    /// fork: with a locked and an unlocked layer selected, the command runs on the unlocked one
+    /// and the locked one leaves the selection (Magnus 2026-12-10).
+    #[test]
+    fn locked_layers_drop_out_of_a_mixed_selection() {
+        let (mut s, locked) = locked_layer();
+        let free = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("paint.stroke", json!({"points": [[30, 30], [40, 40]], "color": "#00ff00", "size": 9})).unwrap();
+        s.execute("layer.select", json!({"layer": locked, "mode": "add"})).unwrap();
+        s.execute("layer.delete", json!({})).unwrap();
+        let d = &s.active().unwrap().doc;
+        assert!(d.layer(photocraft_doc::LayerId(locked)).is_some(), "the locked layer stays");
+        assert!(d.layer(photocraft_doc::LayerId(free)).is_none(), "the unlocked one went");
+    }
+
+    /// Deleting the unlocked group around a locked layer takes it along (Illustrator).
+    #[test]
+    fn deleting_the_group_around_a_locked_layer_is_allowed() {
+        let (mut s, id) = locked_layer();
+        let g = s.execute("layer.groupLayers", json!({"layer": id})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("layer.delete", json!({"layer": g})).unwrap();
+        assert!(s.active().unwrap().doc.layer(photocraft_doc::LayerId(id)).is_none());
+    }
+
+    #[test]
+    fn select_all_layers_leaves_locked_ones_out() {
+        let (mut s, locked) = locked_layer();
+        let free = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("select.allLayers", json!({})).unwrap();
+        let sel = s.active().unwrap().selected_layers();
+        assert!(sel.contains(&photocraft_doc::LayerId(free)) && !sel.contains(&photocraft_doc::LayerId(locked)));
+    }
+
+    /// The refusal names the locked layer, so the toast's Unlock reaches it.
+    #[test]
+    fn a_refusal_names_the_locked_layer() {
+        let (mut s, id) = locked_layer();
+        let _ = super::take_refusal();
+        assert!(s.execute("layer.translate", json!({"layer": id, "dx": 5, "dy": 0})).is_err());
+        let r = super::take_refusal().unwrap();
+        assert_eq!(r.layers, [photocraft_doc::LayerId(id)]);
+    }
+
+    /// New documents' Solid Color Background comes fully locked (Magnus 2026-12-10).
+    #[test]
+    fn a_new_documents_fill_background_is_locked() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 16, "height": 16, "background": "white", "backgroundLayer": "fill"})).unwrap();
+        let d = &s.active().unwrap().doc;
+        assert!(d.layers.iter().any(|l| l.name == "Background" && l.locks.all));
     }
 
     #[test]

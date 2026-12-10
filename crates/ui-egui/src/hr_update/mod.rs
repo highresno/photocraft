@@ -703,8 +703,7 @@ fn ghost(ui: &mut egui::Ui, t: &Tokens, label: &str, width: f32) -> bool {
 }
 
 fn small(ui: &mut egui::Ui, t: &Tokens, label: &str) -> bool {
-    let b = egui::Button::new(RichText::new(label).color(t.text).size(12.0)).fill(t.field).stroke(Stroke::new(1.0, t.field_border)).corner_radius(t.radius_sm);
-    ui.add(b).clicked()
+    crate::widgets::hr_toast::button(ui, t, label)
 }
 
 fn change_list(ui: &mut egui::Ui, t: &Tokens, p: &Pending, flagged: &[String], now: i64) {
@@ -1032,44 +1031,29 @@ fn toast_ui(h: &mut Hr, ctx: &egui::Context, t: &Tokens, unsaved: bool) {
     let mut view = false;
     let mut update = false;
     let mut stop = false;
-    egui::Area::new(egui::Id::unique("hr-update-toast")).order(egui::Order::Foreground).anchor(Align2::RIGHT_BOTTOM, vec2(-16.0, -42.0)).show(ctx, |ui| {
-        egui::Frame::NONE
-            .fill(t.card)
-            .stroke(Stroke::new(1.0, t.card_border))
-            .corner_radius(t.radius_lg)
-            .shadow(egui::Shadow { offset: [0, 12], blur: 32, spread: 0, color: t.shadow })
-            .inner_margin(egui::Margin::symmetric(14, 12))
-            .show(ui, |ui| {
-                ui.set_width(292.0);
-                ui.label(RichText::new(&toast.title).color(t.text).font(crate::theme::semibold(13.0)));
-                if !toast.text.is_empty() {
-                    ui.label(RichText::new(&toast.text).color(t.text_dim).size(13.0));
-                }
-                ui.horizontal(|ui| match kind {
-                    ToastKind::NewChange => {
-                        if small(ui, t, "View") {
-                            view = true;
-                        }
-                        if small(ui, t, "Not now") {
-                            close = true;
-                        }
-                    }
-                    ToastKind::AutoCountdown => {
-                        if small(ui, t, "Stop") {
-                            stop = true;
-                        }
-                    }
-                    ToastKind::Waiting => {
-                        if small(ui, t, "Save and update") {
-                            update = true;
-                        }
-                        if small(ui, t, "Not now") {
-                            close = true;
-                        }
-                    }
-                    ToastKind::Info => {}
-                });
-            });
+    crate::widgets::hr_toast::show(ctx, egui::Id::unique("hr-update-toast"), t, &toast.title, &toast.text, |ui| match kind {
+        ToastKind::NewChange => {
+            if small(ui, t, "View") {
+                view = true;
+            }
+            if small(ui, t, "Not now") {
+                close = true;
+            }
+        }
+        ToastKind::AutoCountdown => {
+            if small(ui, t, "Stop") {
+                stop = true;
+            }
+        }
+        ToastKind::Waiting => {
+            if small(ui, t, "Save and update") {
+                update = true;
+            }
+            if small(ui, t, "Not now") {
+                close = true;
+            }
+        }
+        ToastKind::Info => {}
     });
     if view {
         h.toast = None;
