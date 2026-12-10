@@ -193,7 +193,17 @@ pub(crate) fn display_doc(app: &mut PhotocraftApp, idx: usize) -> (std::sync::Ar
     crate::transform_tool::follow_edits(app);
     let st = &app.session.documents()[idx];
     if let Some(l) = live_stroke(app, idx) {
-        return (l.doc().clone(), l.display_key());
+        let (live, key) = (l.doc().clone(), l.display_key());
+        // fork: painting a mask keeps its overlay on during the stroke, under the stroke's own
+        // key, so the stroke and its commit repaint only what they touched and the canvas never
+        // mixes overlay and plain pixels (UPSTREAM.md › One mask system).
+        let revision = app.session.documents()[idx].revision;
+        if let Some(ghost) = crate::hr_vector_mask_view::ghost(app, idx, &live, revision)
+            && let Some(shown) = memo_display(app, &live, key, || ghost.build(&live))
+        {
+            return (shown, key);
+        }
+        return (live, key);
     }
     if let (Some(t), Some(pv)) = (&app.ui.transform, &app.transform_preview)
         && app.session.active_index() == Some(idx)

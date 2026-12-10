@@ -671,6 +671,14 @@ the same commit. Format:
   Adjustment/group layers and effect masks keep the rubylith (nothing of theirs is hidden). On
   sync: keep both checks.
 
+- 2026-12-10 (Magnus: layer mask overlay showed white holes while painting and red squares
+  after each stroke): during a brush stroke the canvas showed the live stroke's document without
+  the overlay, and the commit repainted only the stroke's last steps with it. The live stroke now
+  gets the same overlay (`canvas/display.rs`, under the stroke's own key, so damage tracking still
+  repaints only what the brush touched), and the tinted duplicate keeps one id per layer
+  (`Ghost::build`) so the GPU keeps its textures between steps. On sync: keep the fork block in
+  `display_doc`'s live-stroke branch.
+
 ### Mask colours (since 2026-12-09)
 - What: whenever a pixel mask becomes the target (layer mask, an effect's own mask, the
   Effects mask), the colours reset to black foreground, white background; he can pick others

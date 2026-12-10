@@ -101,6 +101,9 @@ impl Ghost {
             return Some(shown);
         }
         let mut ghost = layer.duplicate();
+        // One id for the ghost of this layer, so the GPU keeps its textures between rebuilds
+        // (every brush step on the mask rebuilds it) instead of uploading the layer again.
+        ghost.id = LayerId(self.layer.0 ^ (1 << 61));
         // Only the selected mask is lifted; the other one still limits the ghost.
         if self.pixel {
             ghost.mask = None;
