@@ -2790,6 +2790,10 @@ the same commit. Format:
   that share a segment never take more than its length together (their cuts are scaled down in
   proportion in `round_with`), and the widget's cap counts the shape's other rounded corners, so
   dragging further just stops at the largest round.
+- Full round edge (Magnus, 2026-12-10: a rectangle rounded to the max still got pointed ends):
+  when two corners use up the edge between them, the trimmed segment is a point with no
+  direction, and the arcs took the chord's slant there. `round_with` now takes the untrimmed
+  segment's direction at the cut (`dir_along`), so the arcs meet level. On sync: ours only.
 - Why: Magnus missed Illustrator's round-corner widget on hard corners of shapes.
 - Files: `crates/vector/src/hr_round.rs` (geometry: trim both segments, cubic arc; `round_each`
   per-anchor radii), `crates/engine/src/hr_live_corners.rs` (lasting corners: packet, `source`,

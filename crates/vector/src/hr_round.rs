@@ -201,6 +201,19 @@ fn end_dir(s: &[V; 4]) -> Option<V> {
     unit(sub(s[2], s[3])).or_else(|| unit(sub(s[1], s[3]))).or_else(|| unit(sub(s[0], s[3])))
 }
 
+/// The direction of travel along `s` at arc length `d` from its start (its derivative there).
+fn dir_along(s: &[V; 4], d: f64) -> Option<V> {
+    if is_line(s) {
+        return unit(sub(s[3], s[0]));
+    }
+    let t = t_at(&table(s), d);
+    let u = 1.0 - t;
+    let a = mul(sub(s[1], s[0]), 3.0 * u * u);
+    let b = mul(sub(s[2], s[1]), 6.0 * u * t);
+    let c = mul(sub(s[3], s[2]), 3.0 * t * t);
+    unit(add(add(a, b), c))
+}
+
 /// The shape of corner `[s, k]` when the anchors in `set` are rounded together; `None` when it is
 /// not a corner (an open end, a smooth point, or degenerate).
 pub fn corner(path: &Path, [s, k]: [usize; 2], set: &[[usize; 2]]) -> Option<Corner> {
@@ -337,8 +350,19 @@ fn round_with(path: &Path, anchors: &[[usize; 2]], radii: &[([usize; 2], f64)]) 
             let b = so[0];
             // Travel directions at the arc's ends, along the trimmed segments.
             let fallback = sub(b, a);
-            let ta = end_dir(si).map(|d| mul(d, -1.0)).or_else(|| unit(fallback)).unwrap_or([1.0, 0.0]);
-            let tb = start_dir(so).or_else(|| unit(fallback)).unwrap_or([1.0, 0.0]);
+            // A segment two rounded corners use up completely is trimmed to a point, which has no
+            // direction: take the untrimmed segment's direction where the cut meets it. (The
+            // chord's direction made the arcs leave a fully rounded edge at a slant, so a
+            // rectangle rounded to the full radius got pointed, folded ends.)
+            let orig_in = seg_of(sp, (k + n - 1) % n);
+            let orig_out = seg_of(sp, k);
+            let cut_here = cut.get(k).copied().unwrap_or(0.0);
+            let ta = end_dir(si)
+                .map(|d| mul(d, -1.0))
+                .or_else(|| orig_in.and_then(|o| dir_along(&o, seg_len(&o) - cut_here)))
+                .or_else(|| unit(fallback))
+                .unwrap_or([1.0, 0.0]);
+            let tb = start_dir(so).or_else(|| orig_out.and_then(|o| dir_along(&o, cut_here))).or_else(|| unit(fallback)).unwrap_or([1.0, 0.0]);
             let turn = (ta[0] * tb[0] + ta[1] * tb[1]).clamp(-1.0, 1.0).acos();
             let chord = len(sub(b, a));
             let h = if turn > 1e-6 { 4.0 / 3.0 * (turn / 4.0).tan() * chord / (2.0 * (turn / 2.0).sin()) } else { chord / 3.0 };
@@ -377,6 +401,19 @@ mod tests {
             let k = &out.subpaths[0].knots;
             // The first arc ends no further right than the second one starts.
             assert!(k[1].anchor.x <= k[2].anchor.x + 1e-9, "{:?}", k.iter().map(|k| k.anchor).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn a_fully_rounded_edge_meets_flat() {
+        // Magnus: a tall rectangle rounded past half its width got pointed ends.
+        let p = Path { subpaths: vec![Subpath::polygon(&[(0.0, 0.0), (100.0, 0.0), (100.0, 300.0), (0.0, 300.0)])], ..Default::default() };
+        let (out, _) = round(&p, &[[0, 0], [0, 1]], 1000.0).unwrap();
+        let k = &out.subpaths[0].knots;
+        // Where the two arcs meet on the top edge, both leave level, not at a slant.
+        for kn in &k[1..=2] {
+            assert!(kn.anchor.y.abs() < 1e-9, "{:?}", kn.anchor);
+            assert!(kn.in_ctrl.y.abs() < 1e-9 && kn.out_ctrl.y.abs() < 1e-9, "{kn:?}");
         }
     }
 
