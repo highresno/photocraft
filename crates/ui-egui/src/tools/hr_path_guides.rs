@@ -132,9 +132,19 @@ impl Targets {
     /// layers, the work path); on `skip`'s path, without its anchors being dragged.
     fn of_app(app: &PhotocraftApp, skip: Option<(PathRef, &[[usize; 2]])>) -> Self {
         let mut t = Targets::default();
+        // fork: a linked shape's copies move with the points being dragged, so their copies of
+        // those points are no targets either: snapping to them made the point jump (UPSTREAM.md ›
+        // Linked Duplicate).
+        let linked: Vec<u64> = match (skip, app.session.active()) {
+            (Some((PathRef::Layer(id), _)), Some(st)) => {
+                photocraft_engine::cmd::hr_linked::copies(&st.doc, photocraft_doc::LayerId(id)).into_iter().map(|l| l.0).collect()
+            }
+            _ => Vec::new(),
+        };
         for (r, path) in crate::direct_select::candidates(app) {
             let none: &[[usize; 2]] = &[];
-            let skipped = skip.filter(|(s, _)| *s == r).map_or(none, |(_, a)| a);
+            let sibling = matches!(r, PathRef::Layer(id) if linked.contains(&id));
+            let skipped = skip.filter(|(s, _)| *s == r || sibling).map_or(none, |(_, a)| a);
             t.add_path(&path, skipped);
         }
         t

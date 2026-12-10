@@ -146,3 +146,16 @@ fn a_whole_shape_turn_is_a_move_and_an_anchor_drag_is_a_reshape() {
     q.subpaths[0].knots[0].anchor.x += 3.0;
     assert!(fit(&p, &q).is_none());
 }
+
+#[test]
+fn dragging_one_corner_of_a_triangle_is_a_reshape_not_a_skew() {
+    use photocraft_doc::vector::{Knot, Subpath};
+    let tri = |cx: f64, cy: f64| Path {
+        subpaths: vec![Subpath { knots: vec![Knot::corner(0.0, 0.0), Knot::corner(40.0, 0.0), Knot::corner(cx, cy)], closed: true, ..Subpath::default() }],
+        ..Path::default()
+    };
+    let p = tri(20.0, 30.0);
+    assert!(fit(&p, &tri(26.0, 41.0)).is_none(), "one corner moved");
+    let t = Affine::translate(7.0, 3.0).mul(&Affine::rotate(0.3));
+    assert!(fit(&p, &p.transform(&t)).is_some(), "the whole triangle turned");
+}

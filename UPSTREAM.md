@@ -160,6 +160,11 @@ the same commit. Format:
   `// fork:` lines in `layer_row.rs`, `layer_props_ui.rs`, `canvas.rs`, `layer_menu_ui.rs`,
   `app/commands.rs` (status), `hr_search.rs` (PLACES), `hr_labels.rs` (aliases);
   `layer_row_ui.rs` `ICON_W` made `pub(crate)`.
+- 2026-12-10 (Magnus: a dragged point on a linked copy jumped): Smart Guides no longer snap a
+  dragged point to the same points on the other copies (they move with it; `hr_path_guides.rs`
+  `Targets::of_app`), and `fit` counts a change of a corner triangle (three spots or fewer) as a
+  whole-shape move only when it is a move, uniform scale or turn, so dragging one corner is a
+  reshape every copy gets.
 - On sync: upstream has no linked shapes. Keep the `sync` call after the edit closure in
   `edit_with`. PSD keeps the marks in the layer XMP (Photoshop sees plain shapes). Saved in
   `.pcraft` through the XMP too (no format change).

@@ -214,6 +214,12 @@ fn fit(a: &Path, b: &Path) -> Option<Affine> {
         if s2 > 1e-12 { [ox / s2, oy / s2, -oy / s2, ox / s2] } else { [1.0, 0.0, 0.0, 1.0] }
     };
     let [a2, b2, c2, d2] = lin;
+    // fork: with three spots or fewer (a corner triangle), moving one anchor is itself an affine
+    // map, so only a move, uniform scale or turn counts as the whole shape; anything else is a
+    // reshape every copy gets (Magnus, 2026-12-10: a dragged point must land where it is dropped).
+    if few_spots(&pa) && !similar([a2, b2, c2, d2]) {
+        return None;
+    }
     let m = Affine { m: [a2, b2, c2, d2, dx - (a2 * cx + c2 * cy), dy - (b2 * cx + d2 * cy)] };
     let tol = 1e-3 + 1e-6 * extent;
     pa.iter()
@@ -224,6 +230,26 @@ fn fit(a: &Path, b: &Path) -> Option<Affine> {
         })
         .then_some(m)
         .filter(|m| m.m.iter().all(|v| v.is_finite()))
+}
+
+/// Whether `pts` sit on three spots or fewer (a handle on its anchor is the anchor's spot).
+fn few_spots(pts: &[Point]) -> bool {
+    let mut spots: Vec<Point> = Vec::with_capacity(4);
+    for p in pts {
+        if !spots.iter().any(|q| (q.x - p.x).abs() < 1e-6 && (q.y - p.y).abs() < 1e-6) {
+            if spots.len() == 3 {
+                return false;
+            }
+            spots.push(*p);
+        }
+    }
+    true
+}
+
+/// Whether the linear map `[a b c d]` is a turn with a uniform scale (or its mirror image).
+fn similar([a, b, c, d]: [f64; 4]) -> bool {
+    let tol = 1e-6 * (a.abs() + b.abs() + c.abs() + d.abs()).max(1.0);
+    ((a - d).abs() <= tol && (b + c).abs() <= tol) || ((a + d).abs() <= tol && (b - c).abs() <= tol)
 }
 
 fn near(a: &Affine, b: &Affine) -> bool {
