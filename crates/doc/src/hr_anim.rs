@@ -22,7 +22,10 @@ pub enum HrProp {
     Rotation,
     /// fork: one value of a live effect (UPSTREAM.md › Lens Flare): the effect is the layer's
     /// Effects stage with id `stage` (its `"__hrId"`), the value is `slot` (see [`fx_value`]).
-    Fx { stage: u64, slot: u16 },
+    Fx {
+        stage: u64,
+        slot: u16,
+    },
 }
 
 impl HrProp {
@@ -300,7 +303,13 @@ pub fn fx_slots(layer: &Layer) -> Vec<(u64, u16)> {
     // fork: vector effects' numbers and Lattice Warp's points (UPSTREAM.md › More live vector effects).
     for f in sm.smart_filters.iter().filter(|f| crate::is_vector_stage(&f.command)) {
         let Some(stage) = f.params.get("__hrId").and_then(serde_json::Value::as_u64) else { continue };
-        out.extend(VECTOR_FIELDS.iter().filter(|fd| f.params.get(fd.key).is_some_and(serde_json::Value::is_number)).filter_map(|fd| vector_slot(fd.key)).map(|s| (stage, s)));
+        out.extend(
+            VECTOR_FIELDS
+                .iter()
+                .filter(|fd| f.params.get(fd.key).is_some_and(serde_json::Value::is_number))
+                .filter_map(|fd| vector_slot(fd.key))
+                .map(|s| (stage, s)),
+        );
         let n = f.params.get("points").and_then(serde_json::Value::as_array).map_or(0, Vec::len).min(1024);
         out.extend((0..n).flat_map(|i| [lattice_slot(i, 0), lattice_slot(i, 1)]).flatten().map(|s| (stage, s)));
     }
@@ -642,6 +651,8 @@ pub fn apply_with(doc: &mut Document, onion: bool) {
     let empty = t.hr_tracks.is_empty();
     // Drawing layers show the drawing whose cell covers the frame.
     apply_frames(&mut doc.layers, current, onion, 0);
+    // Layers with Mask per Frame show the mask of the frame.
+    crate::hr_mask_frames::apply(&mut doc.layers, current, 0);
     let Some(t) = &doc.timeline else { return };
     if empty {
         return;
@@ -764,7 +775,7 @@ fn apply_frames(layers: &mut [Layer], frame: u32, onion: bool, depth: usize) {
     }
 }
 
-fn same_mask(a: Option<&crate::LayerMask>, b: Option<&crate::LayerMask>) -> bool {
+pub(crate) fn same_mask(a: Option<&crate::LayerMask>, b: Option<&crate::LayerMask>) -> bool {
     match (a, b) {
         (None, None) => true,
         (Some(a), Some(b)) => {
@@ -783,6 +794,7 @@ fn same_mask(a: Option<&crate::LayerMask>, b: Option<&crate::LayerMask>) -> bool
 pub fn store_frame_masks(doc: &mut Document) {
     let frame = doc.timeline.as_ref().map_or(0, |t| u32::try_from(t.current).unwrap_or(u32::MAX));
     store_masks(&mut doc.layers, frame, 0);
+    crate::hr_mask_frames::store(&mut doc.layers, frame, 0);
 }
 
 fn store_masks(layers: &mut [Layer], frame: u32, depth: usize) {

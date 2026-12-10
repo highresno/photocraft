@@ -120,6 +120,7 @@ pub mod hr_apply_effects; // fork: Apply All Effects
 pub mod hr_export_cmds; // fork: Animation mode › video export
 pub(crate) mod hr_flare_follow; // fork: effect points follow their layer
 pub mod hr_frames_cmds; // fork: Animation mode › Frame layers
+pub mod hr_mask_frames_cmds; // fork: Animation mode › Mask per Frame
 pub mod hr_genfill_cmds; // fork: Generative Fill
 pub(crate) mod hr_genfill_prep; // fork: Generative Fill input (no black frame)
 pub mod hr_live_async; // fork: slow live Effects render in the background

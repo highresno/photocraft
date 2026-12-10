@@ -51,6 +51,7 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("anim.setCells", "dragging drawings in the timeline"),
     ("anim.copyCells", "the timeline's copy"),
     ("anim.deleteCells", "the timeline's delete"),
+    ("anim.maskDrawing", "painting a mask drawn per frame"),
 ];
 
 /// Where a fork command lives, shown as its search row's muted path, by id prefix (first match).

@@ -17,6 +17,7 @@ pub mod effects;
 pub mod frame;
 pub mod hr_anim; // fork: UPSTREAM.md › Animation mode
 pub mod hr_fill; // fork: UPSTREAM.md › Fill hides the layer, not its Effects
+pub mod hr_mask_frames; // fork: UPSTREAM.md › Animation mode (Mask per Frame)
 pub mod hr_xform; // fork: UPSTREAM.md › Non-destructive layer transforms
 pub mod import_conversion;
 pub mod mode;
@@ -746,6 +747,8 @@ pub struct Layer {
     /// fork: shy (UPSTREAM.md › Shy layers): the Layers panel folds the layer into a thin line.
     /// Panel-only; it never changes visibility or rendering.
     pub hr_shy: bool,
+    /// fork: Mask per Frame cells (UPSTREAM.md › Animation mode); empty = one mask on every frame.
+    pub hr_mask_frames: Vec<hr_mask_frames::HrMaskCell>,
 }
 
 impl Layer {
@@ -783,6 +786,7 @@ impl Layer {
             xmp: None,
             hr_xform: None,
             hr_shy: false,
+            hr_mask_frames: Vec::new(),
         }
     }
     pub fn raster(name: impl Into<String>, format: PixelFormat) -> Self {
@@ -890,6 +894,9 @@ impl Layer {
     fn reassign_ids(&mut self) {
         self.id = LayerId::fresh();
         self.psd_id = None;
+        for c in &mut self.hr_mask_frames {
+            c.id = LayerId::fresh().0; // fork: Mask per Frame cells are told apart by id
+        }
         if let Some(ch) = self.children_mut() {
             for c in ch {
                 c.reassign_ids();

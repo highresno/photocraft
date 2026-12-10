@@ -235,12 +235,32 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
         xmp: l.xmp.as_deref().map(str::to_string),
         hr_xform: hr_xform_m(l, sink), // fork: UPSTREAM.md › Non-destructive layer transforms
         hr_shy: l.hr_shy,              // fork: UPSTREAM.md › Shy layers
+        hr_mask_frames: hr_mask_frames_m(l, sink), // fork: UPSTREAM.md › Animation mode (Mask per Frame)
     }
 }
 
 /// fork: a transformed pixel layer's original, when it still matches what the layer shows (the
 /// engine writes edits back after every command; an unmatched one is left out, so the file loads
 /// as the plain pixels it shows).
+/// fork: Mask per Frame cells (UPSTREAM.md › Animation mode).
+fn hr_mask_frames_m(l: &Layer, sink: &mut dyn Sink) -> Vec<crate::manifest::MaskCellM> {
+    l.hr_mask_frames
+        .iter()
+        .map(|c| crate::manifest::MaskCellM {
+            start: c.start,
+            len: c.len,
+            mask: c.mask.as_ref().map(|m| MaskM {
+                surface: surface_m(&m.surface, sink),
+                enabled: m.enabled,
+                linked: m.linked,
+                density: m.density,
+                feather: m.feather,
+                expand: m.expand,
+            }),
+        })
+        .collect()
+}
+
 fn hr_xform_m(l: &Layer, sink: &mut dyn Sink) -> Option<crate::manifest::PixelXformM> {
     let x = l.hr_xform.as_deref()?;
     let LayerContent::Raster(content) = &l.content else { return None };
@@ -438,6 +458,26 @@ impl Loader<'_> {
             None => None,
         };
         Ok(Some(Box::new(sm)))
+    }
+
+    /// fork: Mask per Frame cells, with fresh ids (UPSTREAM.md › Animation mode).
+    fn hr_mask_frames(&mut self, m: &crate::manifest::LayerM) -> Result<Vec<photocraft_doc::hr_mask_frames::HrMaskCell>> {
+        let mut out = Vec::new();
+        for c in m.hr_mask_frames.iter().take(100_000) {
+            let mask = match &c.mask {
+                Some(mm) => Some(LayerMask {
+                    surface: self.surface(&mm.surface)?,
+                    enabled: true,
+                    linked: mm.linked,
+                    density: mm.density,
+                    feather: mm.feather,
+                    expand: mm.expand,
+                }),
+                None => None,
+            };
+            out.push(photocraft_doc::hr_mask_frames::HrMaskCell::new(c.start, c.len, mask));
+        }
+        Ok(out)
     }
 
     /// fork: the live stages' own masks (UPSTREAM.md › Live Effects).
@@ -668,6 +708,7 @@ impl Loader<'_> {
             xmp: m.xmp.as_deref().map(Arc::from),
             hr_xform,
             hr_shy: m.hr_shy, // fork: UPSTREAM.md › Shy layers
+            hr_mask_frames: self.hr_mask_frames(m)?, // fork: UPSTREAM.md › Animation mode (Mask per Frame)
         })
     }
 

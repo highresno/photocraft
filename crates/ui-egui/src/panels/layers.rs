@@ -561,14 +561,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             crate::type_tool::commit(app);
         }
         if id == "ui.maskTarget" {
-            app.end_filter_mask_view();
-            app.ui.mask_target = p.as_bool().unwrap_or(false);
-            app.ui.vector_mask_target = false;
-            app.ui.filter_mask_target = None;
-            if app.ui.mask_target {
-                app.target_mask_over_colour_rows();
-            }
-            app.sync_mask_targets();
+            super::hr_mask_kit::set_layer_mask_target(app, p.as_bool().unwrap_or(false)); // fork: shared with the timeline
             continue;
         }
         if id == "ui.vectorMaskTarget" {

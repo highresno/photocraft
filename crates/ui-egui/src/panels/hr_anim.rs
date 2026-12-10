@@ -10,10 +10,11 @@
 use std::collections::BTreeSet;
 
 use egui::{Align2, Color32, Key, Modifiers, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
+use photocraft_doc::LayerId;
 use photocraft_doc::hr_anim::{HrFieldState, HrKey, HrProp};
-use photocraft_doc::{Document, Layer, LayerId};
 use serde_json::{Value, json};
 
+use super::hr_anim_rows::{MASK_LINE, Row, collect};
 use crate::PhotocraftApp;
 use crate::theme::{self, Tokens};
 
@@ -735,6 +736,17 @@ pub(crate) fn open_video(app: &mut PhotocraftApp, path: &str) -> Result<(), Stri
 pub(crate) fn frame_press(app: &mut PhotocraftApp, tool: crate::state::Tool) {
     let Some(st) = app.session.active() else { return };
     let Some(id) = st.active_layer else { return };
+    // fork: Mask per Frame: painting the mask with Auto Key gives the frame its own mask.
+    if st.doc.timeline.is_some()
+        && st.doc.layer(id).is_some_and(photocraft_doc::hr_mask_frames::is_on)
+        && crate::canvas::paint_target(app) == json!("mask")
+        && crate::rasterize_prompt::paints_pixels(app, tool)
+    {
+        if active(app) && app.ui.hr_anim.auto_key {
+            run(app, "anim.maskDrawing", json!({ "layer": id.0, "auto": true }));
+        }
+        return;
+    }
     if st.doc.timeline.is_none() || photocraft_engine::cmd::hr_frames_cmds::frames_of(&st.doc, id).is_none() {
         return;
     }
@@ -764,27 +776,6 @@ pub(crate) fn frame_press(app: &mut PhotocraftApp, tool: crate::state::Tool) {
 // ---------------------------------------------------------------------------------------------
 // The timeline panel
 
-struct TrackSnap {
-    prop: HrProp,
-    keys: Vec<HrKey>,
-    value: f64,
-    state: HrFieldState,
-}
-
-struct Row {
-    id: LayerId,
-    name: String,
-    depth: usize,
-    locked: bool,
-    tracks: Vec<TrackSnap>,
-    /// A layer drawn per frame: its drawings (layer, start, length).
-    cells: Option<Vec<(u64, u32, u32)>>,
-    /// A plain pixel layer, which can be switched to Draw per Frame.
-    pixel: bool,
-    /// It has content that can move, scale and turn (not an adjustment or fill layer).
-    movable: bool,
-}
-
 struct Snap {
     doc: u64,
     fps: f32,
@@ -795,40 +786,6 @@ struct Snap {
     rows: Vec<Row>,
     active: Option<LayerId>,
     size: (u32, u32),
-}
-
-fn collect(doc: &Document, layers: &[Layer], depth: usize, out: &mut Vec<Row>) {
-    for l in layers.iter().rev() {
-        let tracks = doc
-            .timeline
-            .as_ref()
-            .map(|t| {
-                t.hr_tracks
-                    .iter()
-                    .filter(|tr| tr.layer == l.id && !tr.keys.is_empty())
-                    .map(|tr| TrackSnap {
-                        prop: tr.prop,
-                        keys: tr.keys.clone(),
-                        value: tr.prop.read(l),
-                        state: photocraft_doc::hr_anim::field_state(doc, l.id, tr.prop),
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let frames = photocraft_doc::hr_anim::is_frames(l);
-        let cells = frames
-            .then(|| l.children().unwrap_or(&[]).iter().filter_map(|d| photocraft_doc::hr_anim::cell(d).map(|(s, n)| (d.id.0, s, n))).collect::<Vec<_>>());
-        let pixel = matches!(l.content, photocraft_doc::LayerContent::Raster(_)) && l.video.is_none() && !l.is_group();
-        let movable = !matches!(l.content, photocraft_doc::LayerContent::Adjustment(_) | photocraft_doc::LayerContent::Fill(_));
-        out.push(Row { id: l.id, name: l.name.clone(), depth, locked: doc.effective_locks(l.id).all, tracks, cells, pixel, movable });
-        // A Drawing layer's drawings are its cells, not rows of their own.
-        if let Some(ch) = l.children()
-            && !frames
-            && depth < 64
-        {
-            collect(doc, ch, depth + 1, out);
-        }
-    }
 }
 
 fn snapshot(app: &PhotocraftApp) -> Option<Snap> {
@@ -895,6 +852,8 @@ fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
             jump_key(app, true);
         } else if id == "hr.range" {
             set_range(app, p.get("start").and_then(Value::as_i64), p.get("end").and_then(Value::as_i64));
+        } else if id == "ui.maskTarget" {
+            super::hr_mask_kit::set_layer_mask_target(app, p.as_bool().unwrap_or(false));
         } else {
             if id == "timeline.setFrame" {
                 app.ui.hr_anim.playing = false;
@@ -1237,6 +1196,15 @@ fn paint_strip(p: &egui::Painter, c: Pos2, on: bool, ink: Color32) {
     }
 }
 
+/// Whether a row's lines show under it. A group's children (and its lines) follow its open state
+/// in Layers; other rows fold on their own.
+fn row_open(a: &AnimUi, r: &Row) -> bool {
+    match r.folder {
+        Some(open) => open,
+        None => !a.closed.contains(&r.id.0),
+    }
+}
+
 /// One drawn cell of a Drawing layer.
 struct DrawnCell {
     id: u64,
@@ -1255,6 +1223,9 @@ struct Drawn {
 fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &mut Vec<(String, Value)>) {
     let t = Tokens::get(ui.ctx());
     let ctx = ui.ctx().clone();
+    // fork: mask thumbnails of the rows with a layer mask, and whether painting goes to the mask.
+    let app_mask_target = app.ui.mask_target;
+    let mask_tex = super::hr_anim_rows::mask_textures(app, &ctx, &snap.rows);
     let a = &mut app.ui.hr_anim;
     // A new document starts with its whole range in view.
     let track_left = area.left() + LC;
@@ -1268,7 +1239,12 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
         a.scroll_y = 0.0;
         a.sel.clear();
     }
-    a.sel_cells.retain(|c| snap.rows.iter().any(|r| r.cells.as_ref().is_some_and(|cs| cs.iter().any(|x| x.0 == *c))));
+    a.sel_cells.retain(|c| {
+        snap.rows.iter().any(|r| {
+            r.cells.as_ref().is_some_and(|cs| cs.iter().any(|x| x.0 == *c))
+                || r.mask.as_ref().and_then(|m| m.cells.as_ref()).is_some_and(|cs| cs.iter().any(|x| x.0 == *c))
+        })
+    });
     // Keys that no longer exist leave the selection.
     a.sel.retain(|k| snap.rows.iter().any(|r| r.id.0 == k.layer && r.tracks.iter().any(|tr| tr.prop == k.prop && tr.keys.iter().any(|x| x.frame == k.frame))));
 
@@ -1278,10 +1254,15 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
     let ruler_track = Rect::from_min_max(pos2(track_left, ruler.top()), pos2(rows_rect.right(), ruler.bottom()));
 
     // Row layout.
+    // fork: a row folds like in Layers: a group's children follow its open state there; the mask
+    // line and the tracks fold with the row's caret (UPSTREAM.md › Animation mode).
     let mut lines: Vec<(usize, Option<usize>)> = Vec::new();
     for (i, r) in snap.rows.iter().enumerate() {
         lines.push((i, None));
-        if !a.closed.contains(&r.id.0) {
+        if row_open(a, r) {
+            if r.mask_line() {
+                lines.push((i, Some(MASK_LINE)));
+            }
             for j in 0..r.tracks.len() {
                 lines.push((i, Some(j)));
             }
@@ -1381,10 +1362,12 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
         }
         clip_rows.hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0, Color32::from_white_alpha(8)));
         let dim = |c: Color32| if row.locked { c.gamma_multiply(0.45) } else { c };
+        let mask_cells = (*j == Some(MASK_LINE)).then(|| row.mask.as_ref().and_then(|m| m.cells.as_deref())).flatten();
         match j {
-            None if row.cells.is_some() => {
-                // A Drawing layer: its drawings as blocks, each from its first frame for its length.
-                for &(id, start, len) in row.cells.as_deref().unwrap_or(&[]) {
+            _ if (j.is_none() && row.cells.is_some()) || mask_cells.is_some() => {
+                // A Drawing layer: its drawings as blocks, each from its first frame for its length
+                // (and the masks of Mask per Frame on the mask line, the same way).
+                for &(id, start, len) in mask_cells.or(row.cells.as_deref()).unwrap_or(&[]) {
                     let sel_c = a.sel_cells.contains(&id);
                     let (mut st, mut ln) = (start as i64, len as i64);
                     match &a.drag {
@@ -1417,7 +1400,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
             }
             None => {
                 // Keys of every property, as small marks, when folded.
-                if a.closed.contains(&row.id.0) || row.tracks.is_empty() {
+                if !row_open(a, row) || row.tracks.is_empty() {
                     let mut frames: Vec<u32> = row.tracks.iter().flat_map(|tr| tr.keys.iter().map(|k| k.frame)).collect();
                     frames.sort_unstable();
                     frames.dedup();
@@ -1495,6 +1478,15 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                                 ui.close();
                             }
                         }
+                        if let Some(m) = row.mask.as_ref().filter(|m| !m.per_drawing) {
+                            ui.separator();
+                            let on = m.cells.is_some();
+                            let label = if on { tl!("Stop Mask per Frame") } else { tl!("Mask per Frame") };
+                            if ui.button(label).clicked() {
+                                acts.push(("anim.maskPerFrame".into(), json!({"layer": l, "on": !on})));
+                                ui.close();
+                            }
+                        }
                         if row.pixel || row.cells.is_some() {
                             ui.separator();
                             let on = row.cells.is_some();
@@ -1506,8 +1498,8 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                         }
                     });
                 });
-                if !row.tracks.is_empty() {
-                    let open = !a.closed.contains(&row.id.0);
+                if row.has_under() {
+                    let open = row_open(a, row);
                     let c = pos2(lc.left() + indent + 6.0, lc.center().y);
                     let pts = if open {
                         vec![c + vec2(-4.0, -2.0), c + vec2(4.0, -2.0), c + vec2(0.0, 3.0)]
@@ -1524,7 +1516,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                     t.text
                 };
                 let strip = row.pixel || row.cells.is_some();
-                let name_right = lc.right() - 6.0 - if strip { 26.0 } else { 0.0 } - if row.locked { 24.0 } else { 0.0 };
+                let name_right = lc.right() - super::hr_anim_rows::buttons_w(row);
                 let g = names.layout(row.name.clone(), theme::medium(12.0), ink, f32::INFINITY);
                 let gy = lc.center().y - g.size().y / 2.0;
                 names.with_clip_rect(Rect::from_min_max(lc.min, pos2(name_right, lc.bottom())).intersect(rows_rect)).galley(
@@ -1564,8 +1556,11 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                         acts.push(("anim.drawPerFrame".into(), json!({"layer": row.id.0, "on": !on})));
                     }
                 }
+                // fork: the mask's thumbnail and its Mask per Frame button (UPSTREAM.md › Animation mode).
+                let targeted = selected && app_mask_target;
+                super::hr_anim_rows::mask_controls(ui, (row, lc, lc.intersect(rows_rect)), (mask_tex.get(&row.id.0).copied(), targeted), acts);
                 if row.locked {
-                    let lx = if strip { lc.right() - 42.0 } else { lc.right() - 16.0 };
+                    let lx = super::hr_anim_rows::lock_x(row, lc);
                     let lr = Rect::from_center_size(pos2(lx, lc.center().y), vec2(20.0, 20.0));
                     let lresp = ui.interact(lr.intersect(rows_rect), egui::Id::unique(("hr-anim-unlock", row.id.0)), Sense::click());
                     let lresp = lresp.on_hover_text(tl!("Locked in Layers: click to unlock"));
@@ -1577,6 +1572,10 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                         acts.push(("layer.setProps".into(), json!({"layer": row.id.0, "locks": {"all": false}})));
                     }
                 }
+            }
+            Some(MASK_LINE) => {
+                let x0 = lc.left() + indent + 22.0;
+                names.text(pos2(x0, lc.center().y), Align2::LEFT_CENTER, tl!("Layer Mask"), theme::medium(12.0), dim(t.text_dim));
             }
             Some(j) => {
                 let Some(tr) = row.tracks.get(*j) else { continue };
@@ -1652,17 +1651,29 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
     // Clicks in the names column: caret folds, name selects the layer.
     if let Some(p) = ctx.input(|i| i.pointer.primary_pressed().then(|| i.pointer.interact_pos()).flatten())
         && rows_rect.contains(p)
-        && p.x < track_left - 30.0
         && let Some((i, None, lc)) = row_clicks.iter().find(|(_, _, r)| r.contains(p))
         && let Some(row) = snap.rows.get(*i)
+        && !super::hr_anim_rows::on_controls(row, *lc, p)
     {
         let indent = 8.0 + row.depth.min(8) as f32 * 12.0;
-        if !row.tracks.is_empty() && p.x < lc.left() + indent + 14.0 {
-            if !a.closed.remove(&row.id.0) {
-                a.closed.insert(row.id.0);
+        if row.has_under() && p.x < lc.left() + indent + 14.0 {
+            match row.folder {
+                // A group folds like in Layers (Alt: every group).
+                Some(open) => {
+                    let all = ctx.input(|i| i.modifiers.alt);
+                    acts.push(("layer.setExpanded".into(), json!({"layer": row.id.0, "expanded": !open, "all": all})));
+                }
+                None => {
+                    if !a.closed.remove(&row.id.0) {
+                        a.closed.insert(row.id.0);
+                    }
+                }
             }
-        } else if snap.active != Some(row.id) {
+        } else if snap.active != Some(row.id) || app_mask_target {
             acts.push(("layer.select".into(), json!({"layer": row.id.0})));
+            if app_mask_target {
+                acts.push(("ui.maskTarget".into(), json!(false)));
+            }
         }
     }
 

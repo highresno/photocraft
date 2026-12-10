@@ -24,6 +24,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Imagine | `photocraft` (crates, folders, settings), `APP_NAME` | `crates/ui-egui/src/lib.rs`, `hr_app_name.rs` | Photo (2026-12-04..06), PhotoCraft (upstream) |
 | Pixel / Vector (switch) | `ToolOptions::hr_vector_toolbar`; commands `view.hrPixelMode`, `view.hrVectorMode` | `panels/hr_vector_toolbar.rs` | toolbar mode |
 | Animation mode | `hr_anim`; command `view.hrAnimationMode` | `panels/hr_anim.rs`, `crates/engine/src/cmd/hr_anim*` | third mode |
+| Mask per Frame | `Layer::hr_mask_frames` (`HrMaskCell`); commands `anim.maskPerFrame`, `anim.maskDrawing` | `doc/src/hr_mask_frames.rs`, `panels/hr_anim_rows.rs` | mask button on a timeline row; AE: animated mask / roto |
 | Focus mode | `window.hrFocusMode` | `panels/hr_focus_mode.rs` | Tab key |
 | Tool wheel | `hr_tool_wheel` | `tools/hr_tool_wheel.rs` | pie toolbar (hold Q) |
 | Layouts (title bar) | workspaces, `hr_layout_switcher` | `panels/hr_layout_switcher.rs` | Photoshop: Workspaces |

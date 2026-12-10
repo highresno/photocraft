@@ -286,9 +286,47 @@ fn cell_params(cmd: &str, p: &Value, doc: &Document, need_len: bool) -> Result<V
     Ok(out)
 }
 
+/// fork: Mask per Frame cells go through the same commands (`hr_mask_frames_cmds`): split them
+/// off `cells` as (cell, start, len?), leaving the drawings' params.
+fn split_mask_cells(cmd: &str, p: &Value, doc: &Document) -> Result<(Value, Vec<(u64, u32, Option<u32>)>)> {
+    let Some(list) = p.get("cells").and_then(Value::as_array) else { return Ok((p.clone(), Vec::new())) };
+    if list.len() > MAX_CELLS {
+        return Err(bad(cmd, format!("at most {MAX_CELLS} cells")));
+    }
+    let mut rest = Vec::new();
+    let mut masks = Vec::new();
+    for c in list {
+        match c.get("layer").and_then(Value::as_u64) {
+            Some(id) if crate::cmd::hr_mask_frames_cmds::is_mask_cell(doc, id) => {
+                let start = c
+                    .get("start")
+                    .and_then(Value::as_u64)
+                    .and_then(|v| u32::try_from(v).ok())
+                    .ok_or_else(|| bad(cmd, "each cell needs a whole-number `start`"))?;
+                let len = match c.get("len") {
+                    None | Some(Value::Null) => None,
+                    Some(v) => {
+                        Some(v.as_u64().and_then(|v| u32::try_from(v).ok()).filter(|l| *l >= 1).ok_or_else(|| bad(cmd, "`len` must be a whole number ≥ 1"))?)
+                    }
+                };
+                masks.push((id, start, len));
+            }
+            _ => rest.push(c.clone()),
+        }
+    }
+    Ok((json!({ "cells": rest }), masks))
+}
+
 fn set_cells(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "anim.setCells";
     s.edit("Change Drawing Timing", |doc, _| {
+        let (p, masks) = split_mask_cells(CMD, p, doc)?;
+        let masks = crate::cmd::hr_mask_frames_cmds::set_cells(CMD, doc, &masks, false)?;
+        if !masks.is_empty() && p["cells"].as_array().is_some_and(Vec::is_empty) {
+            crate::cmd::hr_anim_cmds::apply(doc);
+            return Ok(json!({"cells": masks.len()}));
+        }
+        let p = &p;
         let list = cell_params(CMD, p, doc, false)?;
         for (_, id, start, len) in &list {
             if let Some(d) = doc.layer_mut(*id) {
@@ -310,6 +348,13 @@ fn set_cells(s: &mut Session, p: &Value) -> Result<Value> {
 fn copy_cells(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "anim.copyCells";
     s.edit("Copy Drawings", |doc, _| {
+        let (p, masks) = split_mask_cells(CMD, p, doc)?;
+        let masks = crate::cmd::hr_mask_frames_cmds::set_cells(CMD, doc, &masks, true)?;
+        if !masks.is_empty() && p["cells"].as_array().is_some_and(Vec::is_empty) {
+            crate::cmd::hr_anim_cmds::apply(doc);
+            return Ok(json!({"layers": masks}));
+        }
+        let p = &p;
         let list = cell_params(CMD, p, doc, false)?;
         let mut keep = Vec::new();
         let mut groups = Vec::new();
@@ -346,7 +391,10 @@ fn delete_cells(s: &mut Session, p: &Value) -> Result<Value> {
         .take(MAX_CELLS)
         .collect();
     s.edit("Delete Drawings", |doc, active| {
-        let mut n = 0;
+        let mut n = crate::cmd::hr_mask_frames_cmds::delete_cells(CMD, doc, &ids.iter().map(|i| i.0).collect::<Vec<_>>())?;
+        if n > 0 {
+            crate::cmd::hr_anim_cmds::apply(doc);
+        }
         for id in &ids {
             let Some(g) = frames_of(doc, *id).filter(|g| g != id) else { continue };
             unlocked(CMD, doc, g)?;

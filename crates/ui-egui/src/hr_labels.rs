@@ -79,6 +79,7 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("path.cutAtAnchors", &["Split Path", "Break"]),
     aka("anim.exportVideo", &["Render", "Render Video", "Render Queue", "Export Animation"]),
     aka("anim.newFrameLayer", &["Frame by Frame", "Cel Animation"]),
+    aka("anim.maskPerFrame", &["Animate Mask", "Mask Animation", "Rotoscope", "Roto Mask"]),
     aka("view.hrPixelMode", &["Pixel Tools", "Raster Mode"]),
     aka("view.hrVectorMode", &["Vector Tools", "Illustrator Mode"]),
     aka("view.hrAnimationMode", &["Timeline", "Animate", "Motion"]),

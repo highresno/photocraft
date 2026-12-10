@@ -66,6 +66,33 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Timeline layer list: no artboards, folding, Mask per Frame (since 2026-12-10)
+- What: the Animation timeline's layer list has no artboard rows (their layers sit at the top
+  level). Groups, Vector layers and anything with layers inside fold with a caret, using the same
+  open/closed state as the Layers panel (Alt-click: all groups). A layer with a layer mask shows
+  its mask thumbnail on its row (click paints on the mask; click the name to go back to the
+  layer) and a mask button beside the Draw per Frame film strip: Mask per Frame. On, the mask is
+  drawn per frame on any layer kind (pixel, Vector, type, Smart Object, adjustment, group); a
+  "Layer Mask" line under the row shows the masks as blocks that move, stretch, copy (Alt-drag)
+  and delete like drawings. With Auto Key on, painting the mask on a frame gives that frame its
+  own mask (a copy of the one before); with it off, the mask you see is edited. Layers drawn per
+  frame already keep a mask per drawing, so their button shows on. Saved in `.pcraft`
+  (`hrMaskFrames`); PSD keeps only the mask at the playhead.
+- Why: Magnus 2026-12-10 (screenshots of the timeline): "fjerne artboard fra timeline layers",
+  layers collapsible like in Layers, show the mask beside layers that have one, and a mask button
+  next to the draw button so you can draw on the mask, on every layer with a mask.
+- Files: `crates/doc/src/hr_mask_frames.rs` (new: cells, apply, store), field
+  `Layer::hr_mask_frames` (`// fork:` in `doc/src/lib.rs` struct, `new`, `reassign_ids`),
+  hooks in `doc/src/hr_anim.rs` (`apply_with`, `store_frame_masks`, `same_mask` pub(crate)),
+  `format` `manifest.rs` (`MaskCellM`) + `convert.rs`, `engine/src/cmd/hr_mask_frames_cmds.rs`
+  (new: `anim.maskPerFrame`, `anim.maskDrawing`, mask cells in `anim.setCells/copyCells/
+  deleteCells` via `hr_frames_cmds.rs`), `layer_multi_cmds/damage.rs` (field ignored),
+  `ui-egui/src/panels/hr_anim_rows.rs` (new: rows, artboards skipped, folding, mask controls),
+  `panels/hr_anim.rs` (lines, mask line, caret, `frame_press`), `hr_mask_kit.rs`
+  (`set_layer_mask_target`, shared with `layers.rs`), `hr_labels.rs`, `hr_search.rs`.
+- On sync: a new `Layer` field upstream needs `hr_mask_frames` kept in every literal and in the
+  format manifest. If upstream adds its own mask animation, map ours onto it.
+
 ### Copy and paste paths as vector shapes (since 2026-12-09)
 - What: with a path tool (Pen, Path Selection, Direct Selection) and a path selected (anchors or
   components on the Work Path, a saved path or a vector mask, or a Work/saved path selected in the
