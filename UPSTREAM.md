@@ -4289,7 +4289,7 @@ the same commit. Format:
   the step back), `lib.rs` (module), `crates/ui-egui/src/app.rs` (status bar message).
 - On sync: keep the `hr_lock_violation` call just before `let out = match (r, pending)` in
   `Session::dispatch`. A new `Layer` field that changes what a layer draws should be compared in
-  `hr_lock_guard::same`. Partial locks (pixels, position, transparency) are still upstream's.
+  `hr_lock_guard::same`.
 - 2026-12-10 rework (Magnus, grill in thread "Rethink layer locks and locked background"):
   - New documents and new artboards: the Solid Color "Background" fill layer comes fully locked
     (`hr_model::locked_background`, used by `transparent_boards` and `file.new`). Opened JPG/PNG
@@ -4335,6 +4335,9 @@ the same commit. Format:
   (`hr_lock_press::before_transform` in `transform_tool/begin.rs`).
   On sync: keep the `hr_lock_press::press` block in `tool_event_with_view` and the cursor arm in
   `draw_canvas_tool_cursor`.
+- 2026-12-12: the guard also keeps Lock Transparent Pixels on pixel layers
+  (`hr_lock_guard::transparency_kept`: alpha must not change, a move or transform is allowed), so
+  our own tools can't paint outside the pixels of such a layer either.
 
 ### Save prompt at the pointer (since 2026-12-06)
 - Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)

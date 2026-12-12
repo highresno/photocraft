@@ -125,7 +125,10 @@ pub(crate) fn violation(id: &str, before: &Document, after: &Document) -> Option
             if !same(old, new) {
                 return refuse();
             }
-        } else if (was.pixels && now.pixels && !draws_same(old, new)) || (was.position && now.position && moved(old, new)) {
+        } else if (was.pixels && now.pixels && !draws_same(old, new))
+            || (was.position && now.position && moved(old, new))
+            || (was.transparency && now.transparency && !transparency_kept(old, new))
+        {
             return refuse();
         }
     }
@@ -140,7 +143,50 @@ pub fn lock_owner_of(doc: &Document, id: LayerId) -> LayerId {
 
 /// The locks the guard checks.
 fn locked(l: photocraft_doc::Locks) -> bool {
-    l.all || l.pixels || l.position
+    l.all || l.pixels || l.position || l.transparency
+}
+
+/// Lock Transparent Pixels: a pixel layer's see-through areas stay as they were (painting lands
+/// only on the pixels already there). Moving and transforming the layer stay allowed, as in
+/// Photoshop: a changed transform map, or content that sits elsewhere (neither inside nor around
+/// its old bounds), is a move, not paint.
+fn transparency_kept(a: &Layer, b: &Layer) -> bool {
+    let (LayerContent::Raster(x), LayerContent::Raster(y)) = (&a.content, &b.content) else { return true };
+    if a.hr_xform.as_ref().map(|t| t.map) != b.hr_xform.as_ref().map(|t| t.map) {
+        return true;
+    }
+    let (bx, by) = (x.content_bounds(), y.content_bounds());
+    let contains = |o: photocraft_geom::Rect, i: photocraft_geom::Rect| i.is_empty() || (o.x0 <= i.x0 && o.y0 <= i.y0 && o.x1 >= i.x1 && o.y1 >= i.y1);
+    if !contains(bx, by) && !contains(by, bx) {
+        return true;
+    }
+    alpha_same(x, y)
+}
+
+/// Whether two surfaces have the same alpha everywhere (tiles shared by both are skipped unread).
+fn alpha_same(x: &photocraft_raster::Surface, y: &photocraft_raster::Surface) -> bool {
+    if x.format() != y.format() {
+        return true;
+    }
+    let n = x.channels();
+    let Some(ai) = x.format().alpha.then(|| n.saturating_sub(1)) else { return true };
+    // Half a level of an 8-bit alpha: what a round trip through the paint engine may move.
+    const TOLERANCE: f32 = 0.5 / 255.0;
+    let mut coords: Vec<photocraft_geom::TileCoord> = Vec::new();
+    for (c, t) in y.tiles() {
+        if x.tile(*c).is_none_or(|o| !std::sync::Arc::ptr_eq(t, o)) {
+            coords.push(*c);
+        }
+    }
+    coords.extend(x.tiles().map(|(c, _)| *c).filter(|c| y.tile(*c).is_none()));
+    coords.into_iter().all(|c| {
+        let r = c.rect();
+        let (old, new) = (x.read_region(r), y.read_region(r));
+        old.chunks_exact(n).zip(new.chunks_exact(n)).all(|(o, p)| match (o.get(ai), p.get(ai)) {
+            (Some(o), Some(p)) => (o - p).abs() <= TOLERANCE,
+            _ => true,
+        })
+    })
 }
 
 /// The layer whose lock covers the layer at `path`: the outermost locked one around it, else itself.
@@ -338,6 +384,22 @@ mod tests {
         let (mut s, id) = locked_layer();
         s.execute("layer.setProps", json!({"layer": id, "name": "Kept", "visible": false})).unwrap();
         s.execute("layer.setProps", json!({"layer": id, "locks": {"all": false}, "visible": true})).unwrap();
+        s.execute("layer.translate", json!({"layer": id, "dx": 5, "dy": 0})).unwrap();
+    }
+
+    /// Lock Transparent Pixels: paint landing on see-through pixels is refused, a move is not.
+    #[test]
+    fn lock_transparency_refuses_paint_outside_but_allows_a_move() {
+        let (mut s, id) = locked_layer();
+        s.execute("layer.setProps", json!({"layer": id, "locks": {"all": false, "transparency": true}})).unwrap();
+        let lid = photocraft_doc::LayerId(id);
+        let before = (*s.active().unwrap().doc).clone();
+        let mut painted = before.clone();
+        if let Some(surf) = painted.layer_mut(lid).and_then(|l| l.surface_mut()) {
+            let px = vec![0.0f32; surf.channels()].into_iter().enumerate().map(|(i, _)| if i + 1 == surf.channels() { 1.0 } else { 0.5 }).collect::<Vec<_>>();
+            surf.write_pixel(50, 50, &px);
+        }
+        assert!(super::violation("paint.stroke", &before, &painted).is_some(), "paint outside the pixels is refused");
         s.execute("layer.translate", json!({"layer": id, "dx": 5, "dy": 0})).unwrap();
     }
 }

@@ -26,6 +26,9 @@ Slug: `locks` · Code tag: `fork(locks)` · Last reviewed: 2026-12-12
   they are all locked.
 - **Clicks go through locked layers** on the canvas (auto-select, marquee, the Vector pick), as in
   Illustrator; a locked layer is only selected in the Layers panel.
+- **Lock Transparent Pixels** is kept by every tool and command: paint that would land on the
+  see-through parts of a pixel layer is taken back with the same toast. Moving and transforming the
+  layer stay allowed, as in Photoshop.
 - **Locked Background in new documents and new artboards**: the Solid Color "Background" fill
   layer comes fully locked. Painting on it (brushes, Paint Bucket, classic Gradient) makes a new
   empty layer above it and paints there. Opened JPG/PNG keep a paintable bottom layer.
@@ -53,7 +56,10 @@ upstream's `before` snapshot; after a synchronous command succeeds it calls
 (Lock All, Pixels or Position, itself or through a group) it checks the after-document. Lock
 All: the layer vanished (unless its unlocked group/artboard was deleted around it) or `same()`
 says it draws differently (all props, mask, per-frame masks, content without caches, the
-non-destructive transform). Pixels: `draws_same`. Position: `moved` (same size, other place).
+non-destructive transform). Pixels: `draws_same`. Position: `moved` (same size, other place). Transparency (pixel layers):
+`transparency_kept` - alpha unchanged everywhere (`alpha_same`, ½ of an 8-bit level tolerance,
+shared tiles skipped), unless the transform map changed or the content moved (neither bounds
+inside the other), which is a move, not paint.
 A violation puts the before-document back and returns `Layer "X" is locked`. Then
 `narrow_selection` drops locked layers from a mixed selection and `dispatch` runs again once.
 Background jobs (filters) are checked in `apply_job` the same way. Document-wide commands are
@@ -172,7 +178,8 @@ upstream's `Layer::locks`.
 - Tools outside `hr_lock_press::locked_target` (other fork tools) still rely on the guard taking
   the step back after the fact. The Move tool's no-entry pointer shows over the locked layers'
   bounds even where a click would pass through to a layer below.
-- Lock Transparency is not checked by the guard; it relies on upstream's per-command checks.
+- Lock Transparency: a flip or scale-up of a layer without a kept original (Keep Quality off)
+  looks like paint to the guard and is refused.
 - Every checked command compares the whole layer tree (cheap: tiles compare by pointer), and
   `apply_job` clones the document before a job lands.
 - The engine and toast tests were never run after the 2026-12-10 rework (cloud does `cargo check`
@@ -188,3 +195,4 @@ upstream's `Layer::locks`.
   the layer, timeline refusals use the toast, per-frame masks compared.
 - 2026-12-12: refused at the press with a no-entry pointer (`hr_lock_press.rs`) for painting,
   Move, Direct/Path Selection and the Vector reshape tools; Free Transform skips locked layers.
+- 2026-12-12: Lock Transparent Pixels in the guard (`transparency_kept`).
