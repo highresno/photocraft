@@ -1,4 +1,4 @@
-//! fork: locked layers stay locked (UPSTREAM.md › Locked layers stay locked).
+//! fork(locks): locked layers stay locked (UPSTREAM.md › Locked layers stay locked).
 //!
 //! Upstream checks locks inside each command. Many of our own commands and tools (Illustrator-
 //! style Move, Direct Selection, anchor edits, live Effects, Align, Pathfinder, Shape Builder,
@@ -18,7 +18,7 @@ use photocraft_doc::{Document, Layer, LayerContent, LayerId};
 /// Commands allowed to change a fully locked layer: they work on the whole document.
 const EXEMPT_PREFIXES: &[&str] =
     &["image.", "file.", "history.", "actions.", "layerComp.", "document.", "view.", "edit.undo", "edit.redo", "edit.purge", "timeline."];
-// fork: moving the playhead plays every layer's animation, locked ones too; a new frame rate
+// fork(locks, animation): moving the playhead plays every layer's animation, locked ones too; a new frame rate
 // retimes all keys (UPSTREAM.md › Animation mode). Convert to Smart Object puts locked layers
 // inside the new Smart Object unchanged, as Photoshop does.
 const EXEMPT: &[&str] = &["layer.flattenImage", "anim.setFps", "layer.smartObjects.convertToSmartObject"];
@@ -191,7 +191,7 @@ fn origin_shift(before: &Document, after: &Document) -> Option<(i32, i32)> {
     Some((i32::try_from(d[0]).ok()?, i32::try_from(d[1]).ok()?))
 }
 
-/// Whether a locked layer still draws the same: everything but its name, visibility, locks,
+/// Whether a locked layer still draws the same: everything (its per-frame masks too) but its name, visibility, locks,
 /// label, place in the stack and cached renders (effects and live filters re-render those when the
 /// layers below change). Pixels compare by their copy-on-write tiles, without reading them.
 fn same(a: &Layer, b: &Layer) -> bool {
@@ -203,6 +203,7 @@ fn same(a: &Layer, b: &Layer) -> bool {
         && a.frame == b.frame
         && a.effects == b.effects
         && a.excluded_channels == b.excluded_channels
+        && a.hr_mask_frames == b.hr_mask_frames
         && a.blend_if == b.blend_if
         && a.advanced == b.advanced
         && xform_same(a, b);
@@ -281,7 +282,7 @@ mod tests {
         assert_eq!(s.active().unwrap().history.entries().len(), steps, "nothing changed");
     }
 
-    /// fork: with a locked and an unlocked layer selected, the command runs on the unlocked one
+    /// with a locked and an unlocked layer selected, the command runs on the unlocked one
     /// and the locked one leaves the selection (Magnus 2026-12-10).
     #[test]
     fn locked_layers_drop_out_of_a_mixed_selection() {
