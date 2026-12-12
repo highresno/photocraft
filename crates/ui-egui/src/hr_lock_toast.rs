@@ -2,7 +2,7 @@
 //! UPSTREAM.md › Locked layers stay locked). The engine refuses it (`hr_lock_guard`); this only
 //! tells the user and offers the way out.
 
-use std::sync::{Mutex, PoisonError};
+use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use photocraft_doc::LayerId;
@@ -15,7 +15,11 @@ use crate::theme::Tokens;
 /// How long the toast stays without a click.
 const SHOWN_FOR: Duration = Duration::from_secs(4);
 
-static TOAST: Mutex<Option<(Refusal, Instant)>> = Mutex::new(None);
+thread_local! {
+    /// The toast showing now. Per thread, like the engine's refusal it comes from (the UI thread in
+    /// the app; parallel tests each have their own).
+    static TOAST: RefCell<Option<(Refusal, Instant)>> = const { RefCell::new(None) };
+}
 
 /// Takes the engine's last refusal into the toast; called once per frame. The toast says it, so
 /// the status bar doesn't say it again.
@@ -25,7 +29,7 @@ pub(crate) fn take(app: &mut PhotocraftApp, ctx: &egui::Context) {
             app.ui.status.clear();
             app.ui.status_error = false;
         }
-        *TOAST.lock().unwrap_or_else(PoisonError::into_inner) = Some((r, Instant::now()));
+        TOAST.with(|t| *t.borrow_mut() = Some((r, Instant::now())));
         ctx.request_repaint();
     }
 }
@@ -68,10 +72,10 @@ pub(crate) fn adopt(app: &mut PhotocraftApp, ctx: &egui::Context, d: &crate::sta
 
 /// Draws the toast while it lasts; Unlock frees the layers that stopped the change.
 pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    let current = TOAST.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let current = TOAST.with(|t| t.borrow().clone());
     let Some((refusal, since)) = current else { return };
     if since.elapsed() > SHOWN_FOR {
-        TOAST.lock().unwrap_or_else(PoisonError::into_inner).take();
+        TOAST.with(|t| t.borrow_mut().take());
         return;
     }
     let t = Tokens::get(ctx);
@@ -91,12 +95,14 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         }
     }
     if unlock || close {
-        TOAST.lock().unwrap_or_else(PoisonError::into_inner).take();
+        TOAST.with(|t| t.borrow_mut().take());
     } else if card.contains_pointer() {
         // It stays while the pointer is on it, so it doesn't leave just before Unlock is clicked.
-        if let Some((_, since)) = TOAST.lock().unwrap_or_else(PoisonError::into_inner).as_mut() {
-            *since = Instant::now();
-        }
+        TOAST.with(|t| {
+            if let Some((_, since)) = t.borrow_mut().as_mut() {
+                *since = Instant::now();
+            }
+        });
         ctx.request_repaint_after(SHOWN_FOR);
     } else {
         // Repaint when it is time to go, also with no input.

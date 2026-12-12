@@ -198,3 +198,5 @@ upstream's `Layer::locks`.
 - 2026-12-12: Lock Transparent Pixels in the guard (`transparency_kept`).
 - 2026-12-12: Lock Image Pixels no longer refuses edits to a Smart Object's effect (filter) mask;
   it is a mask, like the layer mask (`content_same` in `hr_lock_guard.rs`).
+- 2026-12-12: the last refusal (engine) and the shown toast (UI) are kept per thread, so two
+  sessions on two threads (parallel tests) don't show each other's "Layer is locked" toast.

@@ -11,7 +11,7 @@
 //! Document-wide commands (Image Size, Crop, mode changes, Flatten, Undo, history, opening and
 //! saving) change every layer by design and are not checked.
 
-use std::sync::{Mutex, PoisonError};
+use std::cell::RefCell;
 
 use photocraft_doc::{Document, Layer, LayerContent, LayerId};
 
@@ -31,17 +31,21 @@ pub struct Refusal {
     pub layers: Vec<LayerId>,
 }
 
-/// The last refusal, for the shell's toast (it takes it once per frame).
-static LAST_REFUSAL: Mutex<Option<Refusal>> = Mutex::new(None);
+thread_local! {
+    /// The last refusal, for the shell's toast (it takes it once per frame). Per thread: commands
+    /// run on the thread that owns the session (the app's UI thread), and two sessions on two
+    /// threads (parallel tests) don't see each other's refusals.
+    static LAST_REFUSAL: RefCell<Option<Refusal>> = const { RefCell::new(None) };
+}
 
 /// The last refused change, once.
 pub fn take_refusal() -> Option<Refusal> {
-    LAST_REFUSAL.lock().unwrap_or_else(PoisonError::into_inner).take()
+    LAST_REFUSAL.with(|r| r.borrow_mut().take())
 }
 
 /// Notes a refused change, naming the locked layers so the toast's Unlock reaches them.
 pub fn note_refusal_for(why: &str, layers: Vec<LayerId>) {
-    *LAST_REFUSAL.lock().unwrap_or_else(PoisonError::into_inner) = Some(Refusal { why: why.to_string(), layers });
+    LAST_REFUSAL.with(|r| *r.borrow_mut() = Some(Refusal { why: why.to_string(), layers }));
 }
 
 /// The message for a change refused because `name` is locked.

@@ -4402,6 +4402,10 @@ the same commit. Format:
 - 2026-12-12 (J9 tests): Lock Image Pixels leaves a Smart Object's effect (filter) mask editable,
   like the layer mask: `content_same` ignores `filter_mask` (Edit › Stroke on the targeted effect
   mask of a pixel-locked Smart Object was rolled back).
+- 2026-12-12 (J9 tests): `hr_lock_guard`'s last refusal and `hr_lock_toast`'s toast are
+  `thread_local` instead of process-wide statics. In the app nothing changes (commands and frames
+  run on the UI thread); parallel UI tests no longer show another test's toast (its extra "OK"
+  broke unrelated dialogs' tests).
 - 2026-12-12: the guard also keeps Lock Transparent Pixels on pixel layers
   (`hr_lock_guard::transparency_kept`: alpha must not change, a move or transform is allowed), so
   our own tools can't paint outside the pixels of such a layer either.
