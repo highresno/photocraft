@@ -212,6 +212,9 @@ the same commit. Format:
 - On sync: keep our `select_tool_by_key` (upstream's uses the group memory and the Shift
   preference). If upstream adds tools to a letter, check the group's first toolbar tool is the
   one Magnus expects.
+- 2026-12-12: Preferences › Tools no longer shows "Use Shift Key for Tool Switch", which does
+  nothing here; hidden in `prefs/prefs_ui/fields.rs` `field_visible` (one `fork(toolbar)` line),
+  the stored value and upstream's tests of it untouched.
 - Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Every feature in Search (since 2026-12-09)
@@ -2224,7 +2227,9 @@ the same commit. Format:
   page with a folded corner on a dark tile, like Photoshop's). Layer thumbnails always frame the layer's own pixels (Photoshop's Clip
   Thumbnails to Layer Bounds, forced on), scaled to cover the whole box and cropped (never
   letterboxed), with no checkerboard behind them; the two clip choices are hidden from the
-  right-click menu. Since the second pass (2026-12-04): every thumbnail (layer, layer mask,
+  right-click menu (and since 2026-12-12 Panel Options › Thumbnail Contents and the panel menu's
+  Clip Thumbnails to Layer Bounds too: `layers_empty_menu::SHOW_CLIP_CHOICES`, used in
+  `layers_panel_ui.rs` and `layer_row_ui.rs` `panel_menu`, `fork(layers-panel)` lines). Since the second pass (2026-12-04): every thumbnail (layer, layer mask,
   vector mask, fill, adjustment, effect, type, smart object) is square with no border and as
   tall as the row, so it meets the divider above and below; a top-level one starts at the eye
   column's divider. Mask and vector mask thumbnails cover their box too. Solid Color and gradient

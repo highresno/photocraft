@@ -7,8 +7,9 @@ use serde_json::json;
 use crate::PhotocraftApp;
 use crate::state::LayerThumbnailSize;
 
-/// fork(layers-panel): the clip choices are hidden; thumbnails always frame the layer's pixels.
-const SHOW_CLIP_CHOICES: bool = false;
+/// fork(layers-panel): the clip choices are hidden; thumbnails always frame the layer's pixels. Also
+/// hides the panel menu's Clip Thumbnails and Panel Options › Thumbnail Contents (2026-12-12).
+pub(crate) const SHOW_CLIP_CHOICES: bool = false;
 
 /// The four sizes, in menu order.
 pub(super) fn sizes() -> [(LayerThumbnailSize, &'static str); 4] {

@@ -445,6 +445,9 @@ pub fn panel_menu(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui) {
         }
         ui.close();
     }
+    if !super::layers_empty_menu::SHOW_CLIP_CHOICES {
+        return; // fork(layers-panel): thumbnails always frame the layer's pixels
+    }
     ui.separator();
     // Photoshop's Clip Thumbnails to Layer Bounds: frame each layer's pixels, not the canvas (#4281).
     let mut clip = app.session.prefs().interface.clip_thumbnails_to_layer_bounds;

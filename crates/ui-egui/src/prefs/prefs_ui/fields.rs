@@ -403,6 +403,9 @@ pub(super) fn field_visible(section: &str, obj: &Map<String, Value>, k: &str, qu
         || path == "unitsAndRulers.showRulers"
         // fork(updater): upstream's updater is off; the update button checks by itself (FORK.md).
         || path == "general.automaticallyCheckUpdates"
+        // fork(toolbar): a tool letter enters its group and the same letter cycles (2026-12-09), so
+        // Use Shift Key for Tool Switch does nothing; hidden, its stored value kept (2026-12-12).
+        || path == "tools.useShiftKeyForToolSwitch"
         || (section == "performance" && matches!(k, "useGpu" | "gpuBackend" | "gpuAdapter" | "renderingMode" | "memoryUsageMb"))
         // The browser presents frames itself: Low-Latency Drawing does nothing there.
         || (cfg!(target_arch = "wasm32") && path == "performance.lowLatencyDrawing")

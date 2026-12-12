@@ -237,16 +237,19 @@ fn options_body(ui: &mut Ui, draft: &mut LayersPanelOptions) {
             ui.add_space(5.0);
         }
     });
-    ui.add_space(9.0);
-    ui.group(|ui| {
-        ui.set_min_width(308.0);
-        ui.label(egui::RichText::new(tl!("Thumbnail Contents")).strong());
-        ui.add_space(10.0);
-        ui.radio_value(&mut draft.thumbnail_contents, LayerThumbnailContents::LayerBounds, tl!("Layer Bounds"));
-        ui.add_space(4.0);
-        ui.radio_value(&mut draft.thumbnail_contents, LayerThumbnailContents::EntireDocument, tl!("Entire Document"));
-        ui.add_space(4.0);
-    });
+    // fork(layers-panel): thumbnails always frame the layer's pixels, so Thumbnail Contents is hidden.
+    if super::layers_empty_menu::SHOW_CLIP_CHOICES {
+        ui.add_space(9.0);
+        ui.group(|ui| {
+            ui.set_min_width(308.0);
+            ui.label(egui::RichText::new(tl!("Thumbnail Contents")).strong());
+            ui.add_space(10.0);
+            ui.radio_value(&mut draft.thumbnail_contents, LayerThumbnailContents::LayerBounds, tl!("Layer Bounds"));
+            ui.add_space(4.0);
+            ui.radio_value(&mut draft.thumbnail_contents, LayerThumbnailContents::EntireDocument, tl!("Entire Document"));
+            ui.add_space(4.0);
+        });
+    }
     ui.add_space(9.0);
     ui.checkbox(&mut draft.use_default_masks_on_fill_layers, tl!("Use Default Masks on Fill Layers"));
     ui.add_space(3.0); // fork(masks): UPSTREAM.md › No default mask on adjustment layers

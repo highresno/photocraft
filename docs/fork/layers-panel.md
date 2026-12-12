@@ -175,8 +175,6 @@ Slug: `layers-panel` · Code tag: `fork(layers-panel)` · Last reviewed: 2026-12
 ## Known weaknesses
 
 - `layer_row.rs` is 1030+ lines (upstream file plus fork branches); split only with an upstream sync.
-- Layers Panel Options › Thumbnail Contents does nothing (thumbnails are always cropped to the
-  layer's pixels).
 - Shy-line open state is per session and keyed by the run's first layer: reordering a run
   re-folds it.
 - The Finder search matches names only, not effect names or text content.
@@ -195,3 +193,5 @@ Slug: `layers-panel` · Code tag: `fork(layers-panel)` · Last reviewed: 2026-12
 - 2026-12-09: Layer Stripes (`9d3740b88`, `6f25f2cee`), effects fold like a group (`8cf7b068a`),
   blend/Opacity/Fill to Properties, one header line (`cedb3f0e5`).
 - 2026-12-12: area review: tags, this doc, count fixed to match the list.
+- 2026-12-12: Panel Options › Thumbnail Contents and the panel menu's Clip Thumbnails to Layer
+  Bounds are hidden (thumbnails always frame the layer's pixels), like the right-click choices.

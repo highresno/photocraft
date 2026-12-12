@@ -231,3 +231,5 @@ arrow bitmap and the fading icon box; `has_box` lists the tools that get it; `ca
   active tool's icon (shared `slot_tool`), search aliases (`ce9fe00`, `c439df0`, `b7340e8`).
 - 2026-12-12: invisible cleanup: letters switch tools through `tool_memory::switch` like the
   toolbar, wheel and mouse buttons (leaving the Frame tool by letter now also ends its drag).
+- 2026-12-12: Preferences › Tools hides "Use Shift Key for Tool Switch" (it does nothing since
+  letters enter their group and cycle, 2026-12-09); the stored value stays.
