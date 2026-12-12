@@ -185,8 +185,9 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
   model lacks them); arrowheads only on line shapes.
 - The key object is not highlighted on the canvas, and changes only by clicking another layer.
 - Pathfinder Options and Align To live in egui UI memory, not Preferences (lost if that resets).
-- The chips copy the selected shape's paint into the foreground/background colours, so in Vector
-  mode the pixel colours are overwritten; leaving Vector mode does not restore them.
+- The chips copy the selected shape's paint into the foreground/background colours; since
+  2026-12-12 Pixel and Vector keep separate pairs, so the pixel colours come back on leaving
+  ([colour](colour.md) › Pixel and Vector colours).
 - The name "Pathfinder" is Illustrator's feature name (Magnus's choice; upstream's naming rule
   would avoid it).
 

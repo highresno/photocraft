@@ -3190,6 +3190,22 @@ the same commit. Format:
   leave the shape alone. One check: `vector_context` asks `PhotocraftApp::any_mask_targeted`
   (`app/targets.rs`), so every Fill/Stroke path follows it. On sync: keep that check.
 
+### Pixel and Vector colours (since 2026-12-12)
+- Area: [docs/fork/colour.md](docs/fork/colour.md)
+- What: Pixel and Vector each keep their own foreground/background pair. In a vector context
+  (Vector toolbar, or a shape, Pen or path selection tool) the chips are Fill and Stroke and pick
+  up the selected shape's paint; before, that overwrote the brush colours for good. Now, when the
+  side changes, the pair in use is put aside and the other side's comes back (entering Vector with
+  shapes selected still shows their fill and stroke). The first time Vector is used it starts from
+  the pixel colours. A targeted mask keeps its own pair (Mask colours); nothing switches while a
+  mask is the target. Both pairs are saved with the tool options.
+- Why: Magnus lost the colour he painted with after working on shapes (feature review
+  2026-12-12, approved "fix everything").
+- Files: `crates/ui-egui/src/tools/hr_color_sides.rs` (new: `Sides`, `tick`, tests),
+  `state/tool_options.rs` (`hr_color_sides`), `app/frame.rs` (one `tick` line per frame),
+  `tools.rs` (module).
+- On sync: nothing upstream; if upstream adds its own per-tool colours, drop `hr_color_sides`.
+
 ### Shape is called Vector (since 2026-12-05)
 - What: in the English UI, shape layers are "Vector" layers: Path to Vector, Vector to Path,
   Convert to Vector, Rasterize Vector, New Vector Layer, the Pen's Vector mode, the Properties

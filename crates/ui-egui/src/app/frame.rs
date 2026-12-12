@@ -83,6 +83,7 @@ impl PhotocraftApp {
         updates_ui::tick(self, ctx);
         #[cfg(not(target_arch = "wasm32"))]
         crate::hr_update::tick(self, ctx); // fork(updater)
+        crate::tools::hr_color_sides::tick(self); // fork(colour): UPSTREAM.md › Pixel and Vector colours
         crate::tool_cursor::hr_icon::set_crosshair(self.session.prefs().cursors.crosshair_tool_pointer); // fork(toolbar)
         // fork(ai-selection): an AI model that couldn't be used says so instead of falling back silently
         // (UPSTREAM.md › AI Object Selection and Select Subject).

@@ -26,6 +26,7 @@ pub mod gradient_ui;
 pub(crate) mod hr_anchor_edit; // fork(vector-tools): UPSTREAM.md › Vector-style path tools
 pub mod hr_brush_popup; // fork(brushes): UPSTREAM.md › Brush shortcuts and popup
 pub mod hr_brush_wheel; // fork(colour): UPSTREAM.md › Compact color picker
+pub(crate) mod hr_color_sides; // fork(colour): UPSTREAM.md › Pixel and Vector colours
 pub mod hr_context_bar; // fork(menus-prompts): UPSTREAM.md › Contextual task bar
 pub(crate) mod hr_edit_artboards; // fork(artboards): UPSTREAM.md › Edit Artboards toggle
 pub(crate) mod hr_live_corners; // fork(vector-tools): UPSTREAM.md › Live corners on paths

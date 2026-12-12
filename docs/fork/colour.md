@@ -38,6 +38,11 @@ Slug: `colour` · Code tag: `fork(colour)` · Last reviewed: 2026-12-12
   painting tools show the arrow + tool icon box with a live colour chip of what a click picks.
   Photoshop's big sampling ring is off by default (Eyedropper options › Show Sampling Ring).
 
+- **Pixel and Vector colours** (UPSTREAM.md › Pixel and Vector colours): Pixel and Vector keep
+  their own foreground/background. Working on shapes (where the chips are Fill and Stroke) no
+  longer replaces the brush colours; switching back brings them back, and Vector gets its last
+  Fill/Stroke back the next time.
+
 ## Why
 
 - 2026-12-05: Magnus picked the compact picker from the "Color picker options" comparison and
@@ -95,6 +100,13 @@ INTERNAL in `hr_search.rs`). Next-shape paint goes through `hr_shape_paint::adop
 `hr_pick_preview` (keeps the status bar), `alt_pick_cursor`; `canvas.rs` `hr_picker_cursor`;
 drawing in `canvas/tool_cursor/hr_icon.rs` `picker` and `CHIP*` (the file is the toolbar area's).
 
+**Pixel and Vector colours**: `tools/hr_color_sides.rs` `tick` runs every frame (`app/frame.rs`).
+The side is `hr_vector_toolbar || apply_color::recolours_shapes(tool)` (the same as
+`hr_shape_paint::vector_context` minus the mask rule); on a change it swaps
+`session.tools.foreground/background` with `ToolOptions::hr_color_sides.other` and, entering
+Vector, `hr_shape_paint::adopt`s the selected shape's paint. It does nothing while
+`tools.mask_targeted` (the mask swap in `ToolState::target_mask` owns the pair then).
+
 One place per rule: picker face `hr_popover.rs`; HSB wheel `wheel_hsv`; hex text
 `color_picker_ui::hex`; the swatch the picker shows `swatches_ui::use_swatch_in_picker`; what an
 Eyedropper click picks `cursors::eyedropper_pick`.
@@ -105,6 +117,7 @@ Eyedropper click picks `cursors::eyedropper_pick`.
   - `crates/ui-egui/src/dialogs/color_picker_ui/hr_popover.rs` - the picker face, `wheel_hsv`,
     `eyedrop_armed`, `other_param`, format parsing (+ tests).
   - `crates/ui-egui/src/tools/hr_brush_wheel.rs` - wheel beside the brush picker.
+  - `crates/ui-egui/src/tools/hr_color_sides.rs` - Pixel and Vector colour pairs (+ tests).
   - `crates/ui-egui/src/panels/swatches_ui/hr_view.rs` - the folder Swatches panel.
   - `crates/ui-egui/src/widgets/hr_swatch_cell.rs` - one swatch tile (panel grid and picker row);
     module line in `widgets.rs`.
@@ -125,6 +138,8 @@ Eyedropper click picks `cursors::eyedropper_pick`.
   - `canvas/cursors.rs` - Eyedropper pointer in `alt_pick_cursor`, `hr_pick_preview`,
     `eyedropper_pick` split. `canvas/tool_cursor/hr_icon.rs` - `picker`, chip, StylePicker arm.
   - `canvas/tool_input.rs` - Swatch/Style Picker in `fork_tool_event`.
+  - `app/frame.rs` - `hr_color_sides::tick`; `state/tool_options.rs` - `hr_color_sides`;
+    `tools.rs` - its module line.
   - `canvas/paint_mouse.rs` - wheel beside the brush picker, picker rect.
   - `tools/hr_brush_popup.rs` - `picker_rect_id` doc (brushes' file).
   - `control/dispatch.rs` - `eyedrop_top` for automation sampling.
@@ -142,7 +157,8 @@ Eyedropper click picks `cursors::eyedropper_pick`.
     (ring default off). `scripts/fork/hugeicons.py` (RENAME rows).
 - **Data and settings**: no doc or `.pcraft` fields. Swatches live in upstream's presets.
   UI state: `PresetUi::hr_swatch_open` (open folder), `presets_ui.sizes["swatches"]` (tile size).
-  Tool options: `hr_eyedropper_ring` (field `eyedropper_ring`, default off), `hr_swatch_folder`.
+  Tool options: `hr_color_sides` (which side the colours are, the other side's pair),
+  `hr_eyedropper_ring` (field `eyedropper_ring`, default off), `hr_swatch_folder`.
   egui persisted: `hr-color-popover-tab`, `hr-color-popover-format`. Dialog fields listed above.
 - **Shared maps**: `hr_labels.rs` aliases for `tools.select.stylePicker` and
   `tools.select.swatchPicker`; GLOSSARY.md rows "Swatch Picker / Style Picker", "Color Picker
@@ -161,7 +177,7 @@ Eyedropper click picks `cursors::eyedropper_pick`.
 ## Removing it entirely
 
 1. Delete the own files above; drop `mod hr_popover`, `mod hr_view`/`hr_panel`,
-   `mod hr_swatch_pick`, `hr_brush_wheel`, `hr_style_picker`, `hr_style_picker_cmds` and their
+   `mod hr_swatch_pick`, `hr_brush_wheel`, `hr_color_sides` (and its `frame.rs` and `tool_options.rs` lines), `hr_style_picker`, `hr_style_picker_cmds` and their
    `lib.rs`/`tools.rs`/`cmd.rs`/`hr_registry.rs` lines.
 2. Revert every `fork(colour)` hook to upstream v0.23.1 (`dialogs.rs` back to
    `color_picker_ui::body`, `top` instead of `eyedrop_top`, pipette cursor). In shared lines
@@ -222,4 +238,5 @@ Eyedropper click picks `cursors::eyedropper_pick`.
   `screen_picker::hr_icon_button` removed, ATTRIBUTION row for the two tool icons.
 - 2026-12-12: invisible cleanup: one swatch tile component (`widgets/hr_swatch_cell.rs`) for the
   Swatches panel and the picker's row.
-- 2026-12-12 (fix round J5): Delete Folder asks on a card; swatch names unique per folder.
+- 2026-12-12 (fix round J5): Delete Folder asks on a card; swatch names unique per folder;
+  Pixel and Vector keep their own colours.

@@ -132,6 +132,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Remove tool (Local / Cloud / Native) | `remove_ai`, LaMa | `crates/algo/src/remove_ai.rs` | |
 | Object Selection (AI), Select Subject, Remove Background | `tools.select.objectSelection`, `select.subject`, `layer.removeBackground`; models SAM 2.1 / BiRefNet in `photocraft_ml` | `crates/algo/src/segment/ai.rs`, `crates/ml`, docs/fork/ai-selection.md | Object Finder = hover highlight; search: Magic Select, Remove BG |
 | Swatch Picker / Style Picker | `hr_swatch_pick`, `hr_style_picker` | `dialogs/hr_swatch_pick.rs`, `tools/hr_style_picker.rs` | |
+| Pixel and Vector colours (each side keeps its own foreground/background) | `hr_color_sides`, `Sides` | `tools/hr_color_sides.rs`, docs/fork/colour.md | In Vector the chips are Fill and Stroke |
 | Swatches folder | swatch group, `Group<Swatch>`, `swatches.*Group` | `panels/swatches_ui/hr_view.rs`, `cmd/swatch_cmds.rs` | Photoshop: swatch group. Swatch names are unique per folder (`group` param picks which) |
 | Contextual task bar | `hr_context_bar`, `widgets::task_bar` | `tools/hr_context_bar.rs` | |
 | Save prompt | discard prompt, `hr_menu_prompt` | `dialogs/discard_ui/hr_popover.rs` | Unsaved changes dialog |

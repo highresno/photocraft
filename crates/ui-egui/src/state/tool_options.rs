@@ -156,6 +156,9 @@ pub struct ToolOptions {
     /// had last (UPSTREAM.md › Pixel / Vector toolbar switch).
     #[serde(default)]
     pub hr_vector_toolbar: bool,
+    /// fork(colour): Pixel and Vector keep their own colour pairs (UPSTREAM.md › Pixel and Vector colours).
+    #[serde(default)]
+    pub hr_color_sides: crate::tools::hr_color_sides::Sides,
     /// fork(animation): Animation mode, the third side of the switch (UPSTREAM.md › Animation mode). The
     /// toolbar under it stays the Pixel or Vector one `hr_vector_toolbar` names.
     #[serde(default)]
@@ -591,6 +594,7 @@ impl Default for ToolOptions {
             pen_auto_add_delete: true,
             pen_rubber_band: true, // fork(vector-tools): on, as in Vector (UPSTREAM.md › Vector-style path tools)
             hr_vector_toolbar: false,
+            hr_color_sides: Default::default(),
             hr_anim_mode: false,
             hr_anim_key_on_change: true,
             hr_anim_presets: Vec::new(),
