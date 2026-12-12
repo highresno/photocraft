@@ -4,7 +4,7 @@
 //! nothing is typed; fuzzy matching that marks the matched letters; group headers.
 //!
 //! Upstream's `palette.rs` keeps its matching helpers and tests; its `show` hands over to [`show`].
-//! Favorites and recent commands are saved in `Preferences::dialogs["hr.search"]`.
+//! Favorites and recent Search picks are saved in `Preferences::dialogs["hr.search"]`.
 
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Align, Align2, Color32, CornerRadius, FontId, Key, Layout, Modifiers, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2};
@@ -23,9 +23,12 @@ use names::{clean, command_icon, display_name_en, key_caps};
 /// Off brings upstream's search back.
 pub const ENABLED: bool = true;
 
-/// The key in `Preferences::dialogs` that holds `{"favorites": [...], "recent": [...]}`.
+/// The key in `Preferences::dialogs` that holds `{"favorites": [...], "picked": [...]}`.
 const PREF_KEY: &str = "hr.search";
-/// How many recently run commands are kept.
+/// Where Recent lives under [`PREF_KEY`]: only picks made in Search (2026-12-12). The old "recent"
+/// list, filled by every command run anywhere, is left unread.
+const RECENT_KEY: &str = "picked";
+/// How many recent Search picks are kept.
 const RECENT_CAP: usize = 8;
 /// How many favorites can be kept (a safety cap, far above real use).
 const FAVORITES_CAP: usize = 64;
@@ -328,26 +331,14 @@ fn move_favorite(app: &mut PhotocraftApp, id: &str, by: i32) -> bool {
     true
 }
 
-/// The recent commands live in egui memory for the session (upstream's `palette::note_recent`
-/// writes them there from every menu, shortcut and search run); this keeps a saved copy, so they
-/// survive a restart. Loaded once, saved whenever the list changes.
-fn sync_recent(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    let list_id = egui::Id::unique("palette-recent"); // upstream's `palette::recent_id`
-    let loaded_id = egui::Id::unique("hr-search-recent-loaded");
-    let mut list: Vec<String> = ctx.data(|d| d.get_temp(list_id).unwrap_or_default());
-    let stored = saved(app, "recent");
-    if !ctx.data(|d| d.get_temp::<bool>(loaded_id).unwrap_or(false)) {
-        ctx.data_mut(|d| d.insert_temp(loaded_id, true));
-        for id in stored.iter() {
-            if !list.contains(id) && list.len() < RECENT_CAP {
-                list.push(id.clone());
-            }
-        }
-        ctx.data_mut(|d| d.insert_temp(list_id, list.clone()));
-    }
-    if list != stored {
-        save(app, "recent", &list);
-    }
+/// Recent = what was picked in Search, newest first (Magnus 2026-12-12: not every command run by
+/// menus or keys, which buried his picks under Undo and Deselect). Saved, so it survives a restart.
+fn note_pick(app: &mut PhotocraftApp, id: &str) {
+    let mut list = saved(app, RECENT_KEY);
+    list.retain(|x| x != id);
+    list.insert(0, id.to_string());
+    list.truncate(RECENT_CAP);
+    save(app, RECENT_KEY, &list);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -369,7 +360,6 @@ pub(crate) fn claim_keys(app: &PhotocraftApp, ctx: &egui::Context) {
 // Drawing
 
 pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    sync_recent(app, ctx);
     let was_open_id = egui::Id::unique("hr-palette-was-open");
     let opened = app.ui.palette_open && !ctx.data(|d| d.get_temp::<bool>(was_open_id).unwrap_or(false));
     ctx.data_mut(|d| d.insert_temp(was_open_id, app.ui.palette_open));
@@ -393,7 +383,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let mut q: String = ctx.data_mut(|d| d.get_temp(qid).unwrap_or_default());
     let mut sel: usize = ctx.data_mut(|d| d.get_temp(sel_id).unwrap_or(0));
     let favs = favorites(app);
-    let recent: Vec<String> = ctx.data(|d| d.get_temp(egui::Id::unique("palette-recent")).unwrap_or_default());
+    let recent = saved(app, RECENT_KEY);
     let mut list = rows(entries(app, lang), lang, &q, &favs, &recent);
 
     let (down, up, enter, esc) =
@@ -505,10 +495,13 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             if let Some(tl) = crate::state::Tool::from_name(tool) {
                 // The same switch as the toolbar and the tool keys (ends Frame, type-on-path, …).
                 crate::tool_memory::select(app, tl);
-                crate::palette::note_recent(ctx, &id);
+                note_pick(app, &id);
             }
-        } else if let Err(e) = crate::menus::invoke(app, ctx, &id, json!({})) {
-            app.ui.status = e;
+        } else {
+            note_pick(app, &id);
+            if let Err(e) = crate::menus::invoke(app, ctx, &id, json!({})) {
+                app.ui.status = e;
+            }
         }
     }
 }

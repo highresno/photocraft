@@ -2600,6 +2600,9 @@ the same commit. Format:
   letters marked, ranked by word starts, favorites and recent use, under group headers (Favorites,
   Recent, Tools, Commands, Panels). The star on a row (or Ctrl+D) adds or removes a favorite;
   Alt+Up/Down reorders favorites. Favorites and recent commands are saved across restarts.
+  Since 2026-12-12 Recent lists only what was picked in Search (`hr_palette::note_pick`, saved as
+  `"picked"`), not every command run from menus and keys, which buried the picks under Undo and
+  Deselect.
   Unimplemented Photoshop menu items are no longer listed.
 - Why: Magnus found the old list ugly and hard to read and wanted a favorites section.
 - Files: `crates/ui-egui/src/dialogs/hr_palette.rs` (everything), and `// fork:` lines in

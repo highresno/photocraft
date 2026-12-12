@@ -48,14 +48,14 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
   `Tool::ALL`. `rows` scores and groups them; `score_entry` matches the name, path, English name
   and aliases. Fuzzy matching is in `hr_palette/fuzzy.rs`; row names (`display_name_en`, verb
   submenus), icons (`command_icon`, `panel_icon`) and key caps in `hr_palette/names.rs`.
-- **Running a row**: a command goes through `menus::invoke` (which records it as recent); a tool
-  through `tool_memory::select` (same switch as the toolbar) plus `palette::note_recent`.
+- **Running a row**: `note_pick` records the pick as recent, then a command goes through
+  `menus::invoke`, a tool through `tool_memory::select` (same switch as the toolbar).
 - **Favorites / recent**: saved in `Preferences::dialogs["hr.search"]` as `{"favorites": [ids],
-  "recent": [ids]}` (`hr_palette::saved`/`save`). The live recent list is upstream's egui temp
-  list `palette-recent`, filled by `menus::invoke` for every command run from anywhere;
-  `sync_recent` loads the saved copy once and saves whenever it changes. Caps: 8 recent, 64
-  favorites. `claim_keys` (called first in `input/shortcuts.rs`) takes Ctrl+D and Alt+↑/↓ while
-  Search is open.
+  "picked": [ids]}` (`hr_palette::saved`/`save`). Recent is only what was picked in Search
+  (`note_pick`, newest first, 8 kept; since 2026-12-12). Upstream's `palette-recent` list (every
+  command run from menus and keys) is no longer read, nor the old saved `"recent"` list. Favorites
+  are capped at 64. `claim_keys` (called first in `input/shortcuts.rs`) takes Ctrl+D and Alt+↑/↓
+  while Search is open.
 - **Extras**: the engine registers every fork command from ONE list,
   `crates/engine/src/cmd/hr_registry.rs` (`specs`, `ids`). `hr_search::extras` lists each id there
   that no menu has and that `INTERNAL` doesn't name (each with its reason). `PLACES` gives the
@@ -108,9 +108,10 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
   - `crates/engine/src/prefs/customize.rs` - Search sharing Zoom In's key is not a conflict.
   - Also used: `panels/hr_vector_fx_list.rs` (vector effects list, ids only; vector-effects area),
     `panels/hr_anim.rs` (`Mode::from_command`, `export_video`; animation area).
-- **Data and settings**: `Preferences::dialogs["hr.search"]` (`favorites`, `recent`); user key for
-  `edit.search` in `Preferences::shortcuts`. egui temp ids: `palette-recent`, `palette-query`,
-  `palette-sel`, `hr-palette-was-open`, `hr-search-keys`, `hr-search-recent-loaded`. No document or
+- **Data and settings**: `Preferences::dialogs["hr.search"]` (`favorites`, `picked`; an old
+  `recent` list is left unread); user key for
+  `edit.search` in `Preferences::shortcuts`. egui temp ids: `palette-query`,
+  `palette-sel`, `hr-palette-was-open`, `hr-search-keys`. No document or
   `.pcraft` fields.
 - **Shared maps**: `hr_labels.rs` itself; `GLOSSARY.md` row "Search (Ctrl+Space)"; `COMPONENTS.md`
   rows "Display names and search aliases", "Command search", "What Search lists beyond the menus".
@@ -160,8 +161,8 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
 ## On upstream sync
 
 - `palette.rs`: upstream keeps its own `show`; ours hands over. If upstream improves its palette,
-  compare and keep ours (or switch `ENABLED` off). Keep `note_recent`'s id `palette-recent` in
-  step with `sync_recent`.
+  compare and keep ours (or switch `ENABLED` off). Our Recent doesn't use upstream's
+  `note_recent` list.
 - `hold_keys.rs` / temporary tools: re-check that a tap searches and a hold zooms. Ask Magnus
   only if upstream gives Ctrl+Space a new meaning.
 - `cmd.rs`: keep the one `hr_registry` line if upstream registers commands nearby.
@@ -173,8 +174,6 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
 
 - Search rebuilds every row (≈1000, with enabled state, hints and aliases) each frame it is
   open; fine today, but a cache per open/query would be cheaper.
-- Recent fills with every command run anywhere (Undo, Save, Deselect from keys), so it rarely
-  shows what was picked in Search (upstream behaviour). In the report for Magnus.
 - Sizes and font sizes in `hr_palette.rs` are local constants/literals, not shared metrics.
 - Tool names can't be renamed through `FEATURES` `name` (only aliases); a tool label renames
   only through `exact`.
@@ -188,6 +187,7 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
 - 2026-12-04: Search on Ctrl+Space.
 - 2026-12-05: Search redesigned with favorites (`hr_palette.rs`).
 - 2026-12-07: one label table, glossary, component map (`ad754d5`, `31288d4`).
+- 2026-12-12: Recent = picks made in Search only (Magnus approved the review's option A).
 - 2026-12-08: feature names and search aliases (`5681503`).
 - 2026-12-09: every feature in Search (`9610e9a`).
 - 2026-12-12: area review: tags, this doc; tool rows show the user's key and switch tools like the
