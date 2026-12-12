@@ -1,12 +1,16 @@
-//! fork: the small yes/no questions drawn like the save prompt (UPSTREAM.md › Prompts as menu
-//! cards): Delete Layer (Layers panel trash), a mask dropped on the trash, Delete Anchor Point on a
-//! live shape, Save's "Replace?" questions (file changed on disk, name changed) and the
-//! Rasterize question (painting or a filter on a type, vector, smart object or fill layer).
+//! fork(menus-prompts): the small yes/no questions drawn like the save prompt (UPSTREAM.md ›
+//! Prompts as menu cards): a mask dropped on the trash, Delete Anchor Point on a live shape,
+//! Save's "Replace?" questions (file changed on disk, name changed) and the Rasterize question
+//! (painting or a filter on a type, vector, smart object or fill layer). Delete Layer has no card:
+//! the Layers panel deletes without asking (docs/fork/layers-panel.md), so upstream's prompt is
+//! never opened.
 //!
 //! They stay ordinary dialogs in the UI state (`ui.inspect`, `ui.dialog.set`, `ui.dialog.confirm`
 //! and `ui.dialog.cancel` work as before, through each prompt's own `confirm`); only the window is
 //! replaced by an `hr_menu_prompt` card in the middle of the window: a header with the question,
-//! the answers as menu rows with their key, and "Don't show again" where the prompt had it.
+//! the answers as menu rows with their key, and "Don't show again" where the prompt had it. Like
+//! every other dialog it is modal: nothing behind it takes clicks, and a click outside cancels it
+//! (as on the save prompt).
 
 use serde_json::{Map, Value, json};
 
@@ -54,11 +58,6 @@ fn message(fields: &Map<String, Value>) -> String {
 
 /// The card for a dialog this module draws, `None` for every other dialog.
 fn card(fields: &Map<String, Value>) -> Option<Card> {
-    if super::delete_layer_prompt::owns(fields) {
-        let delete =
-            Row { icon: "trash", label: tl!("Delete"), hint: Hint::Enter, look: Look::Primary { danger: true }, key: None, answer: Answer::Confirm(None) };
-        return Some(Card { title: None, icon: "trash", question: message(fields), detail: None, rows: vec![delete, cancel(tl!("Cancel"))], skip: true });
-    }
     if super::mask_trash_prompt::owns(fields) {
         if super::mask_trash_prompt::is_vector(fields) {
             let delete =
@@ -181,55 +180,53 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context, d: &Dialog, int
         });
     }
     let focus_first = interactive && !ctx.data(|m| m.get_temp::<bool>(focus_id(d)).unwrap_or(false));
-    let area = egui::Area::new(egui::Id::unique(("hr-card-prompt", d.id)))
-        .order(egui::Order::Foreground)
-        .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-        .interactable(interactive);
-    let shown_card = area.show(ctx, |ui| {
-        menu::frame(&t).show(ui, |ui| {
-            let w = WIDTH - 2.0 * menu::PAD;
-            ui.set_width(w);
-            ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
-            let title = card.title.map_or_else(|| super::display_title(d), str::to_string);
-            menu::header(ui, w, None, Some(card.icon), &title, &card.question, &t);
-            // A question too long for the header's one line shows in full under it.
-            let long = card.question.chars().count() > 44;
-            for text in long.then_some(card.question.as_str()).into_iter().chain(card.detail.as_deref()) {
-                ui.horizontal(|ui| {
-                    ui.add_space(10.0);
-                    ui.add_sized(egui::vec2(w - 20.0, 0.0), egui::Label::new(egui::RichText::new(text).size(12.0).color(t.text_dim)).wrap());
-                });
-                ui.add_space(6.0);
+    // Modal like upstream's dialogs (transparent backdrop): the canvas and panels behind it take
+    // no clicks while the question is open, and a click outside answers Cancel.
+    let id = egui::Id::unique(("hr-card-prompt", d.id));
+    let area = egui::Modal::default_area(id).interactable(interactive);
+    let modal = egui::Modal::new(id).area(area).frame(menu::frame(&t)).backdrop_color(egui::Color32::TRANSPARENT);
+    let shown_card = modal.show(ctx, |ui| {
+        let w = WIDTH - 2.0 * menu::PAD;
+        ui.set_width(w);
+        ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
+        let title = card.title.map_or_else(|| super::display_title(d), str::to_string);
+        menu::header(ui, w, None, Some(card.icon), &title, &card.question, &t);
+        // A question too long for the header's one line shows in full under it.
+        let long = card.question.chars().count() > 44;
+        for text in long.then_some(card.question.as_str()).into_iter().chain(card.detail.as_deref()) {
+            ui.horizontal(|ui| {
+                ui.add_space(10.0);
+                ui.add_sized(egui::vec2(w - 20.0, 0.0), egui::Label::new(egui::RichText::new(text).size(12.0).color(t.text_dim)).wrap());
+            });
+            ui.add_space(6.0);
+        }
+        let ids: Vec<egui::Id> = (0..card.rows.len()).map(|i| egui::Id::unique(("hr-card-prompt-row", d.id, i))).collect();
+        let quiet = ui.memory(|m| m.focused()).is_some_and(|f| ids.iter().skip(1).any(|i| *i == f));
+        for (i, r) in card.rows.iter().enumerate() {
+            if r.answer == Answer::Cancel && card.skip {
+                menu::divider(ui, w, &t);
+                let mut skip = fields.get("skip").and_then(Value::as_bool).unwrap_or(false);
+                menu::check_row(ui, &mut skip, tl!("Don't show again"));
+                fields.insert("skip".into(), json!(skip));
+            } else if r.answer == Answer::Cancel {
+                menu::divider(ui, w, &t);
             }
-            let ids: Vec<egui::Id> = (0..card.rows.len()).map(|i| egui::Id::unique(("hr-card-prompt-row", d.id, i))).collect();
-            let quiet = ui.memory(|m| m.focused()).is_some_and(|f| ids.iter().skip(1).any(|i| *i == f));
-            for (i, r) in card.rows.iter().enumerate() {
-                if r.answer == Answer::Cancel && card.skip {
-                    menu::divider(ui, w, &t);
-                    ui.horizontal(|ui| {
-                        ui.set_min_height(28.0);
-                        ui.add_space(10.0);
-                        let mut skip = fields.get("skip").and_then(Value::as_bool).unwrap_or(false);
-                        crate::widgets::checkbox(ui, &mut skip, tl!("Don't show again"));
-                        fields.insert("skip".into(), json!(skip));
-                    });
-                } else if r.answer == Answer::Cancel {
-                    menu::divider(ui, w, &t);
-                }
-                let resp = menu::row(ui, ids[i], w, r.icon, r.label, None, r.hint, r.look, quiet, &t);
-                if i == 0 && focus_first {
-                    resp.request_focus();
-                }
-                if resp.clicked() {
-                    answer = Some(r.answer);
-                }
+            let resp = menu::row(ui, ids[i], w, r.icon, r.label, None, r.hint, r.look, quiet, &t);
+            if i == 0 && focus_first {
+                resp.request_focus();
             }
-        })
+            if resp.clicked() {
+                answer = Some(r.answer);
+            }
+        }
     });
     if focus_first {
         ctx.data_mut(|m| m.insert_temp(focus_id(d), true));
     }
     shown.push(shown_card.response.rect);
+    if interactive && answer.is_none() && shown_card.should_close() {
+        answer = Some(Answer::Cancel);
+    }
     if interactive && answer.is_none() {
         ctx.input_mut(|i| {
             if i.consume_key(egui::Modifiers::NONE, egui::Key::Escape) {

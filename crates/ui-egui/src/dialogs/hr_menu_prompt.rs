@@ -1,5 +1,6 @@
-//! fork: the look shared by the app's small menu-style prompts (UPSTREAM.md › Save prompt as a
-//! menu): the save prompt and Convert to Smart Object's "Where should the effects go?".
+//! fork(menus-prompts): the look shared by the app's small menu-style prompts (UPSTREAM.md › Save
+//! prompt as a menu): the save prompt, the card prompts (`hr_card_prompt`) and Convert to Smart
+//! Object's "Where should the effects go?" (`hr_smart_fx_prompt`).
 //!
 //! A card with a header (a thumbnail or icon, a title and one quiet line), then the answers as
 //! menu rows with an icon and their key in a chip at the right end; the default row is filled
@@ -93,6 +94,18 @@ pub(crate) fn header(ui: &mut egui::Ui, w: f32, thumb: Option<(egui::TextureId, 
 pub(crate) fn divider(ui: &mut egui::Ui, w: f32, t: &Tokens) {
     let (r, _) = ui.allocate_exact_size(vec2(w, 9.0), Sense::hover());
     ui.painter().hline(r.x_range().shrink(2.0), r.center().y, Stroke::new(1.0, t.separator));
+}
+
+/// A checkbox line between the rows ("Don't show again", "Don't ask again"), indented like the
+/// rows' labels' left edge. Returns the checkbox's response.
+pub(crate) fn check_row(ui: &mut egui::Ui, value: &mut bool, label: &str) -> egui::Response {
+    ui.horizontal(|ui| {
+        ui.set_min_height(28.0);
+        ui.add_space(10.0);
+        ui.spacing_mut().item_spacing.x = 6.0;
+        crate::widgets::checkbox(ui, value, label)
+    })
+    .inner
 }
 
 /// One answer row: `icon`, `label` (and an optional quieter `detail` line under it, which makes

@@ -642,10 +642,12 @@ the same commit. Format:
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Prompts as menu cards (since 2026-12-07)
+- Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
 - What: the small yes/no questions look like the save prompt: a card in the middle of the window
   with an icon, title and the question, then the answers as menu rows with their key (Enter for
-  the default, Esc to cancel, D for Delete beside Apply). Covers Delete Layer (Layers panel trash,
-  with Don't show again), a layer or vector mask dropped on the trash, Delete Anchor Point on a live
+  the default, Esc or a click outside to cancel, D for Delete beside Apply; modal like every other
+  dialog since 2026-12-12). Covers a layer or vector mask dropped on the trash (Delete Layer had a
+  card until 2026-12-12, but the Layers panel no longer asks, so it was dead code), Delete Anchor Point on a live
   shape (Don't show again), Save's two "Replace?" questions, and the Rasterize question
   (Rasterize, Convert to Smart Object where offered, first on vector layers; R / S keys). They are
   still the same dialogs in
@@ -659,6 +661,7 @@ the same commit. Format:
   changes these prompts' fields (`message`, `choice`, `skip`, `canApply`), update `card`.
 
 ### Canvas menus use the layer menu (since 2026-12-07)
+- Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
 - What: right-clicking the canvas with the Move tool, or with a selection tool when nothing is
   selected, shows the Layers panel's own right-click menu for the active layer (same rows, order
   and greying, Copy/Paste/Apply Effects, masks, merge…), then Free Transform, Select All, Reselect,
@@ -1390,6 +1393,7 @@ the same commit. Format:
   keeps upstream's rows.
 
 ### Contextual task bar (since 2026-12-05)
+- Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
 - What: the floating Contextual Task Bar shows for much more than the Crop tool: a selection, a
   layer mask, path editing (pen and path tools), several layers, and pixel, vector, type and smart
   object layers, each with its own few next steps (menu commands; ones that can't run now are
@@ -2038,6 +2042,7 @@ the same commit. Format:
   `PHOTOCRAFT_AI_CPU=1` keeps them on the CPU.
 
 ### Canvas right-click layer actions (since 2026-12-04)
+- Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
 - What: right-clicking the canvas with a selection tool and nothing selected shows the active
   layer's actions first (Blending Options, Duplicate/Delete Layer, Group from Layers, Convert to
   Smart Object / to Layers, Rasterize Layer / Layer Style, Free Transform), then Select All,
@@ -2048,6 +2053,7 @@ the same commit. Format:
 - On sync: if upstream changes `NO_SELECTION_MENU`, keep our layer rows on top of theirs.
 
 ### Alt never touches the menu bar (since 2026-12-04)
+- Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
 - What: Alt alone, tapped or held, never focuses File or underlines the menu letters, and Alt as
   a modifier (wheel zoom, drags, clicks) leaves the bar alone too. F10 still puts the keyboard on
   the bar, and Alt+letter still opens that menu (with underlines).
@@ -2856,6 +2862,7 @@ the same commit. Format:
   toolbar's button calls, keep them on `tool_button_tip` / `paint_tool`.
 
 ### Move tool right-click menu (since 2026-12-05)
+- Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
 - What: a plain right-click on the canvas with the Move tool opens the same layer menu as the
   selection tools (Blending Options … Load Selection, always these rows, with or without a
   selection). A "Layers" row at the top opens a submenu (on hover) listing the layers under the
@@ -4025,6 +4032,7 @@ the same commit. Format:
   of a status-bar line; the guard also compares a locked layer's per-frame masks.
 
 ### Save prompt at the pointer (since 2026-12-06)
+- Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
 - What: closing an unsaved document with the × on its tab, or a middle click on the tab, opens the
   "save changes?" prompt right under the mouse pointer (kept on screen). Ctrl+W, the menus and
   quitting keep it centred.
@@ -4036,6 +4044,7 @@ the same commit. Format:
   and the `at` branch around `egui::Modal`.
 
 ### Save prompt as a menu (since 2026-12-07)
+- Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
 - What: the "Unsaved changes" prompt (Yes / No / Cancel with "(Y)es" letters and an Apply to All
   box) is now a small menu: the file's thumbnail and "Save “name”?" on top ("2 of 3 unsaved" when
   several files are asked about), then rows Save (lit) / Save All (N) / Don't Save / Cancel, each

@@ -147,13 +147,8 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                     chosen = Some(false);
                 }
                 menu::divider(ui, w, &t);
-                ui.horizontal(|ui| {
-                    ui.set_min_height(28.0);
-                    ui.add_space(10.0);
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    crate::widgets::checkbox(ui, &mut p.remember, tl!("Don't ask again"))
-                        .on_hover_text(tl!("Change it later in Preferences › General › Effects When Converting to Smart Object"));
-                });
+                menu::check_row(ui, &mut p.remember, tl!("Don't ask again"))
+                    .on_hover_text(tl!("Change it later in Preferences › General › Effects When Converting to Smart Object"));
                 if menu::row(ui, ids[2], w, "x", tl!("Cancel"), None, Hint::Text("Esc"), Look::Plain, quiet, &t).clicked() {
                     chosen = None;
                     ctx.data_mut(|d| d.remove::<Pending>(pending_id()));
