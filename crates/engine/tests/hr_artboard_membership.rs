@@ -265,8 +265,7 @@ fn a_free_transform_released_over_another_board_moves_the_layer_there() {
     // Without a release point the layer keeps its board, wherever the box ends.
     s.execute("edit.transform", json!({"layer": layer.0, "matrix": [1, 0, 0, 1, dx, 0]})).unwrap();
     assert_eq!(board_of(&s, layer), Some(b), "a box never changes board by itself");
-    s.execute("edit.transform", json!({"layer": layer.0, "matrix": [1, 0, 0, 1, 0, 0.5], "at": [f64::from(ra.x0) + 20.0, f64::from(ra.y0) + 20.0]}))
-        .unwrap();
+    s.execute("edit.transform", json!({"layer": layer.0, "matrix": [1, 0, 0, 1, 0, 0.5], "at": [f64::from(ra.x0) + 20.0, f64::from(ra.y0) + 20.0]})).unwrap();
     assert_eq!(board_of(&s, layer), Some(a), "released over board A: the layer joins A, as a Move drag does");
 }
 
@@ -291,6 +290,21 @@ fn image_rotation_turns_only_the_active_board_and_its_guides() {
     assert_eq!((rect_of(&s, a).width(), rect_of(&s, a).height()), (ra.width(), ra.height()), "board A is untouched by Arbitrary");
 }
 
+/// Round J1b (2026-12-12): a lasso across two boards selects only on the board you work on, and the
+/// painting symmetry starts in that board's middle.
+#[test]
+fn lasso_and_symmetry_use_the_active_board() {
+    let (mut s, _a, b) = two_boards();
+    let rb = rect_of(&s, b);
+    let (x0, y0) = (rb.x0 as f64 - 60.0, rb.y0 as f64 + 10.0);
+    s.execute("select.lasso", json!({"points": [[x0, y0], [rb.x0 as f64 + 40.0, y0], [rb.x0 as f64 + 40.0, y0 + 30.0], [x0, y0 + 30.0]]})).unwrap();
+    let sel = s.active().unwrap().doc.selection.as_ref().unwrap().content_bounds();
+    assert!(rb.contains_rect(&sel), "the lasso stops at the board's edge, as at a canvas edge: {sel:?} in {rb:?}");
+    s.execute("paint.setSymmetry", json!({"mode": "vertical"})).unwrap();
+    let c = s.active().unwrap().symmetry.as_ref().unwrap().preset().unwrap().center;
+    assert!(rb.contains(c[0] as i32, c[1] as i32), "the symmetry axis starts inside the active board");
+}
+
 /// A ratchet against the bug this fork had: features measuring "the canvas" with the hidden
 /// document canvas behind every artboard. New code asks `artboard_cmds::hr_canvas` (or the shell's
 /// `canvas::hr_canvas`). If this fails after an upstream sync, look at the new uses: one that means
@@ -298,7 +312,7 @@ fn image_rotation_turns_only_the_active_board_and_its_guides() {
 /// storage area can stay, and the baseline is raised by that many.
 #[test]
 fn no_new_feature_measures_the_hidden_canvas() {
-    const BASELINE: usize = 506;
+    const BASELINE: usize = 458;
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut n = 0;
     let mut stack = vec![root.join("engine/src"), root.join("ui-egui/src")];

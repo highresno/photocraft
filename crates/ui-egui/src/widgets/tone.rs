@@ -122,8 +122,18 @@ pub(crate) fn tag(source: HistSource, space: ToneSpace, scope: HistScope, sel: u
 /// the pointer-less masks (all vs. none) apart regardless.
 pub(crate) fn selection_key(doc: &Document) -> u64 {
     use std::hash::{Hash, Hasher};
-    let Some(m) = doc.selection.as_ref() else { return 0 };
+    // fork(artboards): the count covers the active board, so switching board is a new count.
+    let board = if doc.has_artboards() {
+        let b = hr_board(doc);
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (b.x0, b.y0, b.x1, b.y1).hash(&mut h);
+        h.finish()
+    } else {
+        0
+    };
+    let Some(m) = doc.selection.as_ref() else { return board };
     let mut h = std::collections::hash_map::DefaultHasher::new();
+    board.hash(&mut h);
     1u8.hash(&mut h);
     m.default_bytes().hash(&mut h);
     let b = m.tile_bounds();
@@ -133,6 +143,12 @@ pub(crate) fn selection_key(doc: &Document) -> u64 {
         std::ptr::hash(Arc::as_ptr(t), &mut h);
     }
     h.finish()
+}
+
+/// fork(artboards): what the histograms count: the active artboard (the document's canvas with the
+/// artboard model off), from the active layer the engine noted at the last command.
+fn hr_board(doc: &Document) -> photocraft_geom::Rect {
+    photocraft_engine::artboard_cmds::hr_canvas::area(doc)
 }
 
 /// Shows only the branch of the layer tree holding `id`. Returns whether `id` is in `layers`.
@@ -188,9 +204,10 @@ pub fn compute_histograms_at(doc: &Document, source: HistSource, space: ToneSpac
                 HistScope::WholeInput => None,
                 HistScope::Selection => doc.selection.as_ref(),
             };
+            let board = hr_board(doc); // fork(artboards): the active board is the canvas
             let area = match sel {
-                Some(m) if m.default_pixel().iter().all(|&v| v < 0.5) => m.content_bounds().intersect(&doc.bounds()),
-                _ => doc.bounds(),
+                Some(m) if m.default_pixel().iter().all(|&v| v < 0.5) => m.content_bounds().intersect(&board),
+                _ => board,
             };
             if !area.is_empty()
                 && let Some(surface) = doc.layer(layer).and_then(Layer::surface)
@@ -310,14 +327,23 @@ fn composite_bins(doc: &Document, source: HistSource, space: ToneSpace, scope: H
     // `Selection` while nothing is selected — either way the count is the whole input). A masked
     // count samples the mask in document space and stays exact (level 1).
     let level = if sel.is_some() { 1 } else { cache_level(&d, max_level) };
-    let d = if level > 1 { photocraft_compose::proxy::proxy_document(&d, proxy_factor(&d, level)) } else { d };
+    // fork(artboards): only the active board is counted (UPSTREAM.md › The active artboard is the canvas).
+    let mut board = hr_board(&d);
+    let d = if level > 1 {
+        let k = proxy_factor(&d, level).max(1) as i32;
+        board = photocraft_geom::Rect::new(board.x0.div_euclid(k), board.y0.div_euclid(k), board.x1.div_euclid(k) + 1, board.y1.div_euclid(k) + 1);
+        photocraft_compose::proxy::proxy_document(&d, k as u32)
+    } else {
+        d
+    };
+    let board = board.intersect(&d.bounds());
     // A selection whose default reads as unselected (marquee/lasso masks) can only pass the
     // ≥ ½ threshold inside its content bounds, so composite just that region: a fraction of
     // the canvas for a small selection. An inverted selection (default selected) still scans
     // the whole canvas; an empty selection counts nothing.
     let region = match &sel {
-        Some(m) if m.default_pixel().iter().all(|&v| v < 0.5) => m.content_bounds().intersect(&d.bounds()),
-        _ => d.bounds(),
+        Some(m) if m.default_pixel().iter().all(|&v| v < 0.5) => m.content_bounds().intersect(&board),
+        _ => board,
     };
     if region.is_empty() {
         return level;

@@ -488,12 +488,20 @@ fn preview_proxy(doc: &Document, f: &Map<String, Value>, source_profile: &Profil
     export_document(doc, f, Some(if s_fmt(f) == "ico" { 256 } else { 512 }), source_profile)
 }
 
+/// fork(artboards): the size of what a flat export writes: the active artboard (`flat_view`), the
+/// document's canvas without boards (UPSTREAM.md › The active artboard is the canvas).
+fn hr_out_size(doc: &Document) -> [f64; 2] {
+    let r = photocraft_engine::artboard_cmds::hr_canvas::area(doc);
+    [f64::from(r.width()), f64::from(r.height())]
+}
+
 fn scaled_estimate(bytes: usize, doc: &Document, proxy: &Document, f: &Map<String, Value>) -> u64 {
     let full = match (f.get("width").and_then(Value::as_f64), f.get("height").and_then(Value::as_f64)) {
         (Some(w), Some(h)) if w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0 => w * h,
         _ => {
             let scale = n(f, "scale", 100.0) / 100.0;
-            doc.size.width as f64 * scale * doc.size.height as f64 * scale
+            let [w, h] = hr_out_size(doc); // fork(artboards): the board that is exported
+            w * scale * h * scale
         }
     };
     let small = (proxy.size.width as f64 * proxy.size.height as f64).max(1.0);
@@ -629,7 +637,8 @@ const EXACT_ESTIMATE_PX: f64 = 40_000_000.0;
 #[cfg(not(target_arch = "wasm32"))]
 fn exact_estimate(doc: &Document, f: &Map<String, Value>, source_profile: &Profile) -> Option<u64> {
     // The size `export_document` will make: exact pixels only in pixel mode, else the scale.
-    let (w, h) = export_pixels(f64::from(doc.size.width), f64::from(doc.size.height), f, None).ok()?;
+    let [bw, bh] = hr_out_size(doc); // fork(artboards): the board that is exported
+    let (w, h) = export_pixels(bw, bh, f, None).ok()?;
     let px = w * h;
     if !px.is_finite() || px > EXACT_ESTIMATE_PX {
         return None;

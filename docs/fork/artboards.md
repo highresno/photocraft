@@ -208,7 +208,7 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
 
 - Anything that means "the canvas" asks `hr_canvas` (engine) or `canvas/hr_canvas.rs` (shell).
   Never add `doc.bounds()` / `doc.size.` for what a person sees: the ratchet test
-  `no_new_feature_measures_the_hidden_canvas` (baseline 506 on 2026-12-12) fails. Lower the baseline when you
+  `no_new_feature_measures_the_hidden_canvas` (baseline 458 on 2026-12-12) fails. Lower the baseline when you
   remove uses.
 - "Which board" is `hr_canvas::board_of` / `hr_model::board_at` / `owner_for`; don't write another
   `artboards().rev().find(...)`.
@@ -233,12 +233,16 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
 
 ## Known weaknesses
 
-- The hidden canvas still exists: ~506 lines read `doc.bounds()`/`doc.size`; each is a possible
+- The hidden canvas still exists: ~458 lines read `doc.bounds()`/`doc.size`; each is a possible
   "measures the wrong canvas" bug (ratchet only stops new ones). Clean-up rounds (2026-12-12,
   fix round J1): round 1 moved whole-canvas analyses, Slices From Guides, the status bar size,
   Crop's ratios and Fit Layers' fallback to the active board; round 2 the Gradient tool and Paint
   Bucket (the layer's board) and mask thumbnails in Layers (framed on the layer's board); round 3
-  the Crop tool's Original Ratio, X (swap) and ratio-from-selection frame. Many of the rest are storage (tiles,
+  the Crop tool's Original Ratio, X (swap) and ratio-from-selection frame; round 4 (J1b) filters,
+  Stroke, Clear, Lens Correction, retouch tools, Render filters (the layer's board), selections,
+  Symmetry, snapping, guide layouts, Histogram, Export size, new Gradient Fill layers (the active
+  board), point selections (`hr_canvas::at_point`) and pasteboard clicks (`on_pasteboard`).
+  Many of the rest are storage (tiles,
   GPU textures, masks over the whole document) and must stay; the ones still worth moving are
   listed in the history below.
 - Three process-wide switches are left in `hr_model`/`hr_canvas`: `ENABLED` (the model is on: an
@@ -253,6 +257,9 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
 - A drag inside the Free Transform box shows no accent outline on the board it will drop on
   (the Move drag does); the board is picked when the box is applied.
 - Liquify and Filter Gallery show only the board but still compute over the whole hidden canvas.
+- An existing Gradient Fill layer is laid out in the hidden canvas by the compositor (CPU and
+  GPU); only new ones are laid out over their board. The Magnetic Lasso's edge tracer and Select ›
+  Modify's "apply at canvas bounds" still use the hidden canvas.
 - Live effects whose centre was stored against the old hidden canvas may sit elsewhere once.
 - The Artboards panel draws its rows with literal sizes, not a shared row component; "Outside
   Artboards" only appears if adoption failed.
@@ -270,4 +277,5 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
 - 2026-12-09: layers render only inside their board.
 - 2026-12-12: review: tagged `fork(artboards)`, one "active board" rule (`board_of`), panel zoom
   uses `fit_rect`, Artboard Size moved into FEATURES (code label back to upstream), search aliases,
-  Delete greyed out for the last board in the panel menu, shared `GHOST_ALPHA`.
+  Delete greyed out for the last board in the panel menu, shared `GHOST_ALPHA`. Hidden-canvas
+  rounds 1–4 (ratchet 528 → 458).

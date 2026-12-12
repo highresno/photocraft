@@ -320,6 +320,38 @@ the same commit. Format:
   Correction, Symmetry, gradient fill layers, the Histogram, the Export dialog's size fields
   (they show the flat board through `flat_view` already, but read `doc.size` for the scale
   estimate), Paste Into / Stroke / Fill areas in `extra_cmds.rs`.
+- 2026-12-12 hidden-canvas clean-up, round 4 (fix round J1b; Magnus "fix everything"): the
+  layer's board is the canvas for filters run without a selection (`extra_cmds` `map_pixels_in`,
+  plug-ins, Replace Color), Stroke, Clear/Delete, Create Layers from effects, Rasterize Layer
+  Style, the Render filters (Flame, Tree, Picture Frame: drawn over the active board), Lens
+  Correction / Adaptive Wide Angle / RAW Develop (`lens_cmds` `run_filter` and the lens frame, the
+  Wide Angle dialog's frame with it), Remove Background, the Magic Eraser, and the Patch, Remove
+  and Content-Aware Move tools (they no longer sample another board). The active board is the
+  canvas for Paste Into/Outside, Magic Wand / Select Similar / lasso (`selection_cmds`
+  `sample_pixels`, `shown_gray`, `sample_rgba8`, `polygon_selection`), Select Sky, Crop and
+  Straighten Photos, Define Pattern without a selection, Painting Symmetry's default centre and
+  its drawn axes (`symmetry_ui::board_segments`), a pasted vector's default centre, a placed
+  Custom Shape's default size (also when dropped from the Shapes panel), the Shape dialog's
+  percent sizes, snapping to the document's edges and centre (`snap.rs`), New Guide Layout's
+  "document" target, the Crop tool's Straighten fit, the Histogram panel and the tone editors'
+  histograms (`widgets/tone.rs`, cache key includes the board), the Export As size and file-size
+  estimate, the vector-effects centre snap and fallback centre, and the Type Mask overlay.
+  Quick Selection, Object Selection (click, box, refine click and the Object Finder hover) and Select and
+  Mask's Quick brush look at the board under the point (`hr_canvas::at_point`). A right-click,
+  Magic Wand deselect or Free Transform click counts as "on the pasteboard" only off every board
+  (`canvas/hr_canvas.rs` `on_pasteboard`). A new Gradient Fill layer spans the active board
+  (`gradient_fill_cmds::hr_lay_out_on_board`: the compositor still lays fills out in the
+  document's canvas, so the board's handles are re-expressed there). New helpers
+  `hr_canvas::rect_in`, `at_point`. Test `lasso_and_symmetry_use_the_active_board`; ratchet
+  506 → 458. Left on purpose: Liquify and other Distort filters (mesh, cell size and the dialog's
+  proxy must move together), Filter Gallery, Generative Fill and Image Trace (their own fix
+  jobs), Select › Modify's "apply at canvas bounds", the Magnetic Lasso's edge tracer, Color
+  Range's sample points (picking on another board is allowed), existing gradient fill layers
+  (laid out in the document's canvas by the compositor, CPU and GPU alike; moving that means a
+  per-board canvas in `compose` and `gpu`), Copy CSS, Print and storage (tiles, textures, masks,
+  whole-document commands, allocation budgets). On sync: these are one-line `// fork(artboards)`
+  swaps of `doc.bounds()`; if upstream rewrites one of those functions, route its canvas through
+  `hr_canvas` again.
 - 2026-12-12 (Magnus, feature review: yes): Image › Image Rotation › Arbitrary turns only the
   active board too (`hr_board_ops::rotate_arbitrary`, hook at the top of `mode_cmds.rs`
   `rotate_arbitrary`: upstream's rotation runs on the board as its own document and the result

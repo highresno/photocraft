@@ -1006,6 +1006,7 @@ fn build() -> Vec<CommandSpec> {
                     let fill = fill.in_mode(doc.mode);
                     let mut l = Layer::new(doc.next_layer_name("Gradient Fill"), LayerContent::Fill(fill));
                     mask_new_layer(doc, &mut l, p, "layer.newFillLayer.gradient", default_mask)?;
+                    crate::gradient_fill_cmds::hr_lay_out_on_board(doc, &mut l, *active); // fork(artboards): spans the active board
                     let id = crate::layer_place::insert_new(doc, *active, l, crate::layer_place::Place::Auto);
                     *active = Some(id);
                     Ok(id)

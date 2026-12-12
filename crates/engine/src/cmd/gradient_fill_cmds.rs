@@ -165,6 +165,26 @@ pub(crate) fn clamp_scale(v: f32) -> f32 {
     v.clamp(SCALE_RANGE.0, SCALE_RANGE.1)
 }
 
+/// fork(artboards): a new gradient fill layer is laid out over the active artboard, not the hidden
+/// canvas behind every board (UPSTREAM.md › The active artboard is the canvas). The compositor
+/// lays fills out in the document's canvas, so the gradient that spans the board is re-expressed
+/// there: its handles over the board become angle, scale and offset over the canvas. Nothing
+/// changes with the model off, or when a mask (the selection) already frames the fill.
+pub(crate) fn hr_lay_out_on_board(doc: &Document, l: &mut Layer, active: Option<LayerId>) {
+    let canvas = doc.bounds();
+    let board = crate::artboard_cmds::hr_canvas::rect(doc, active);
+    if board == canvas || board.is_empty() || photocraft_compose::fill_frame(l, canvas) != canvas {
+        return;
+    }
+    if let LayerContent::Fill(Fill::Gradient { style, angle, scale, offset, .. }) = &mut l.content {
+        let (from, to) = gf::handles(*style, *angle, *scale, *offset, board);
+        let (a, sc, o) = gf::from_handles(*style, from, to, canvas, *angle);
+        if a.is_finite() && sc.is_finite() && o.0.is_finite() && o.1.is_finite() {
+            (*angle, *scale, *offset) = (a, clamp_scale(sc), o);
+        }
+    }
+}
+
 /// The frame a gradient fill of `layer` (with `align`) is laid out in.
 fn frame_with_align(layer: &Layer, f: &Fill, canvas: Rect) -> Rect {
     let mut l = layer.clone();

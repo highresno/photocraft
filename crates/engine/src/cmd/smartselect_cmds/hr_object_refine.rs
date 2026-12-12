@@ -105,7 +105,7 @@ pub(super) fn refine(s: &mut Session, p: &Value, x: f32, y: f32, mode: Selection
     points.push((x, y, positive));
     let (rect, before, first_mode) = (r.rect, r.before.clone(), r.mode);
     let doc = Arc::clone(&d.doc);
-    let found = with_doc_sampler(&doc, d.active_layer, all_layers, |smp, doc| ai::object_with_prompt(smp, doc.bounds(), &points, rect));
+    let found = with_doc_sampler(&doc, d.active_layer, all_layers, |smp, doc| ai::object_with_prompt(smp, crate::artboard_cmds::hr_canvas::at_point(doc, f64::from(x), f64::from(y)), &points, rect)); // fork(artboards): the board clicked on
     let Some(found) = found else { return Ok(None) }; // no AI model: the classic click
     let Some(region) = found else {
         // The model found nothing with this click: keep the object as it is.
