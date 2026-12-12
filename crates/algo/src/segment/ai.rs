@@ -111,6 +111,30 @@ pub fn object_at_point(sampler: &dyn Sampler, canvas: Rect, x: f32, y: f32) -> O
     }))
 }
 
+/// fork(ai-selection): Object Selection refined with more clicks (Magnus 2026-12-12, feature review Q14): SAM
+/// with every click so far (`(x, y, positive)`, document pixels; negative = "not this part") and the
+/// first box, if the object started from one. `None` when the model can't run (the caller keeps the
+/// classical whole-object add/subtract).
+pub fn object_with_prompt(sampler: &dyn Sampler, canvas: Rect, points: &[(f32, f32, bool)], rect: Option<Rect>) -> Option<Option<Region>> {
+    if points.is_empty() && rect.is_none() || points.iter().any(|(x, y, _)| !x.is_finite() || !y.is_finite()) {
+        return None;
+    }
+    sam_region(sampler, canvas, |uv| ml::Prompt {
+        points: points
+            .iter()
+            .map(|&(x, y, pos)| {
+                let (u, v) = uv(x, y);
+                (u, v, pos)
+            })
+            .collect(),
+        rect: rect.map(|r| {
+            let (u0, v0) = uv(r.x0 as f32, r.y0 as f32);
+            let (u1, v1) = uv(r.x1 as f32, r.y1 as f32);
+            [u0, v0, u1, v1]
+        }),
+    })
+}
+
 /// Select Subject: BiRefNet's soft mask over the canvas (soft edges keep hair and fur).
 pub fn subject(sampler: &dyn Sampler, canvas: Rect) -> Option<Option<Region>> {
     if !ml::enabled() || canvas.width() < 4 || canvas.height() < 4 {

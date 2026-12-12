@@ -2189,6 +2189,14 @@ the same commit. Format:
   official ONNX export (BSD-3-Clause, fixed 128 px input: `upscale.rs` tiles in 128-px windows)
   instead of a third-party Hugging Face mirror. On sync: nothing upstream; if a model's source
   updates the file, update its URL and SHA-256 together.
+- 2026-12-12 (feature review Q14): refine clicks. Right after Object Selection picks an object
+  (click or box), and while nothing else changed, Shift-click next to it / Alt-click inside it adds
+  a positive / negative SAM point and replaces the object instead of adding or subtracting a whole
+  other object. Files: `engine/src/cmd/smartselect_cmds/hr_object_refine.rs` (new),
+  `smartselect_cmds.rs` (three `// fork(ai-selection)` lines), `engine/src/lib.rs`
+  (`object_refine` field), `algo/src/segment/ai.rs` (`object_with_prompt`). On sync: if upstream
+  changes `object_at_point`/`object_selection`, keep the `refine` call first and `remember` after
+  `apply`.
 
 ### Canvas right-click layer actions (since 2026-12-04)
 - Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)

@@ -6,8 +6,11 @@ Slug: `ai-selection` · Code tag: `fork(ai-selection)` · Last reviewed: 2026-12
 
 - **Object Selection tool (W) uses SAM 2.1.** Drawing a box selects the object inside it; a
   click selects the object under the pointer; the hover highlight (Object Finder, upstream's)
-  shows what a click would take. Shift/Alt add and subtract whole objects as before. (UPSTREAM.md
-  › AI Object Selection and Select Subject)
+  shows what a click would take. Shift/Alt add and subtract whole objects as before, except on
+  the object just picked: **Shift-click next to it adds the part it missed, Alt-click inside it
+  takes a part away** (the model runs again with every click so far and the object is replaced;
+  "refine clicks", 2026-12-12). Any other edit in between, or no AI model, gives the classic
+  whole-object add/subtract. (UPSTREAM.md › AI Object Selection and Select Subject)
 - **Select › Subject and Layer › Remove Background use BiRefNet lite**: soft edges around hair
   and fur. Select and Mask's Select Subject button uses the same path.
 - **Models download by themselves** the first time the app starts (about 300 MB for these two,
@@ -66,11 +69,18 @@ Slug: `ai-selection` · Code tag: `fork(ai-selection)` · Last reviewed: 2026-12
     BiRefNet, LaMa), `prep.rs` (resize/normalise/hash). `genfill.rs`, `cloud.rs` and the LaMa,
     upscale and depth parts belong to [generative-fill.md](generative-fill.md),
     [image-trace.md](image-trace.md) and [pixel-effects.md](pixel-effects.md).
-  - `crates/algo/src/segment/ai.rs` - the AI front of the classical selections (+ test).
+  - `crates/algo/src/segment/ai.rs` - the AI front of the classical selections (+ test);
+    `object_with_prompt` for refine clicks.
+  - `crates/engine/src/cmd/smartselect_cmds/hr_object_refine.rs` - refine clicks: the object just
+    picked (`ObjectRefine`: document `Arc` right after it, the selection before it, its clicks/box)
+    and the ⇧/⌥ click that re-runs SAM with all of them.
 - **Hook points in upstream files** (`git grep -n "fork(ai-selection)"`):
   - `crates/algo/src/segment.rs` - `pub mod ai;`
   - `crates/algo/src/segment/grabcut.rs` - early returns in `object_select` and `object_at`.
   - `crates/algo/src/segment/subject.rs` - early return in `select_subject_with` (honours Cancel).
+  - `crates/engine/src/cmd/smartselect_cmds.rs` - `mod hr_object_refine`, `refine` at the top of
+    `object_at_point`, `remember` after `apply` there and in `object_selection` (box).
+  - `crates/engine/src/lib.rs` - `Session::object_refine`.
   - `crates/algo/Cargo.toml`, root `Cargo.toml`, `apps/photocraft/Cargo.toml` - the dependency.
   - `apps/photocraft/src/main.rs` - `photocraft_ml::enable()` at start-up.
   - `crates/ui-egui/src/app/frame.rs` - shows `photocraft_ml::take_notice()` in the status bar.
@@ -126,7 +136,9 @@ Slug: `ai-selection` · Code tag: `fork(ai-selection)` · Last reviewed: 2026-12
 ## Known weaknesses
 
 - No UI shows model status or download progress; `photocraft_ml::status()` is only an API.
-- No negative clicks or point refinement in the tool (SAM supports them).
+- Refine clicks: the hover highlight still shows the whole object under the pointer, not the
+  refined result; a Shift-click within a quarter of the object's size of it counts as refining
+  (a separate object that close is folded into the same object).
 - BiRefNet's mask is 1024 × 1024 stretched over the image: on big photos the soft edge is
   smooth but not pixel-sharp.
 - SAM decoder tensor names were matched by guesswork; an export update could break it (the
@@ -138,4 +150,5 @@ Slug: `ai-selection` · Code tag: `fork(ai-selection)` · Last reviewed: 2026-12
 - 2026-12-06: status-bar notice and background retry; DirectML on Windows.
 - 2026-12-12: area review: tagged `fork(ai-selection)`, Cancel honoured after the model,
   search aliases, model names listed once.
-- 2026-12-12 (fix jobs): every model download pinned to its published SHA-256.
+- 2026-12-12 (fix jobs): every model download pinned to its published SHA-256; refine clicks
+  (`engine/src/cmd/smartselect_cmds/hr_object_refine.rs`, `ai::object_with_prompt`).

@@ -155,6 +155,10 @@ fn point_param(p: &Value) -> Option<(f32, f32)> {
 }
 
 /// The layer [`with_doc_sampler`] samples for `layer` / `all_layers`: `None` = the composite.
+// fork(ai-selection): Object Selection refine clicks.
+mod hr_object_refine;
+pub use hr_object_refine::ObjectRefine;
+
 pub fn sampled_target(doc: &Document, layer: Option<LayerId>, all_layers: bool) -> Option<LayerId> {
     layer.filter(|id| !all_layers && doc.layer(*id).and_then(Layer::surface).is_some())
 }
@@ -257,6 +261,11 @@ pub fn empty_sampled_area(doc: &Document, layer: Option<LayerId>, all_layers: bo
 
 /// `select.object` with `"point"`: the Object Finder's object under the point (cached).
 fn object_at_point(s: &mut Session, p: &Value, (x, y): (f32, f32)) -> Result<Value> {
+    // fork(ai-selection): ⇧/⌥ on the object just picked refines it (hr_object_refine.rs).
+    if let Some(out) = hr_object_refine::refine(s, p, x, y, mode(p, "replace"))? {
+        return Ok(out);
+    }
+    let before = hr_object_refine::selection_before(s);
     let all_layers = b(p, "sampleAllLayers", false);
     let d = s.active().ok_or(EngineError::NoDocument)?;
     check_sampled_pixels(&d.doc, d.active_layer, all_layers, Rect::from_xywh(x.floor() as i32, y.floor() as i32, 1, 1))?;
@@ -273,6 +282,7 @@ fn object_at_point(s: &mut Session, p: &Value, (x, y): (f32, f32)) -> Result<Val
         }
     };
     let out = apply(s, "Object Selection", region.as_deref(), mode(p, "replace"))?;
+    hr_object_refine::remember(s, p, &out, before, mode(p, "replace"), (vec![(x, y, true)], None), region); // fork(ai-selection)
     if let Some(d) = s.active() {
         let doc = std::sync::Arc::clone(&d.doc);
         s.object_finder.follow(&doc);
@@ -309,7 +319,10 @@ fn object_selection(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     check_sampled_pixels(&d.doc, d.active_layer, all_layers, rect)?;
     let region = with_sampler(s, all_layers, |smp, doc| grabcut::object_select(smp, doc.bounds(), rect, 160_000))?;
-    apply(s, "Object Selection", region.as_ref(), mode(p, "replace"))
+    let before = hr_object_refine::selection_before(s); // fork(ai-selection): the box's object stays refinable
+    let out = apply(s, "Object Selection", region.as_ref(), mode(p, "replace"))?;
+    hr_object_refine::remember(s, p, &out, before, mode(p, "replace"), (Vec::new(), Some(rect)), region.map(std::sync::Arc::new));
+    Ok(out)
 }
 
 /// Select Subject's last result (#2865), so running it again on unchanged pixels answers at
