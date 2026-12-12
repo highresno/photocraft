@@ -86,8 +86,9 @@ commands (`path.*`) for MCP.
   `hr_vector_tools::options`.
 - Cut/erase red: `hr_tokens::CUT`.
 
-UI tool state (Shape Builder regions and drag, vector tool trails, reference point) lives in
-module statics behind a `Mutex`, not in `app.ui` (see Known weaknesses).
+UI tool state (Shape Builder regions and drag, vector tool trails, reference point, options bar
+values) lives on the app: `PhotocraftApp::hr_vector_tools` and `hr_shape_builder` (each a
+`Mutex<State>`, read through the module's `state(app)`), not in module statics.
 
 ## Files
 
@@ -209,8 +210,8 @@ module statics behind a `Mutex`, not in `app.ui` (see Known weaknesses).
 
 - Live Corners last only on shape layers; on the Work Path, saved paths and vector masks they are
   baked after the session (no XMP there).
-- UI tool state lives in module statics (Shape Builder, vector tools), so it is shared between
-  documents and not visible to the control channel.
+- UI tool state (Shape Builder, vector tools) is per app, still shared between documents and
+  not visible to the control channel.
 - Shape Builder asks the engine for all regions synchronously whenever the document changes; slow
   with many complex shapes.
 - Scissors cuts only at segments and anchors (a handle click says so in the status bar).
@@ -229,3 +230,4 @@ module statics behind a `Mutex`, not in `app.ui` (see Known weaknesses).
 - 2026-12-10: Live Corners full round edge level; Smart Guides skip linked copies.
 - 2026-12-12: review; code tagged `fork(vector-tools)`; cut/erase red as `hr_tokens::CUT`;
   Search aliases for the vector tools; GLOSSARY rows.
+- 2026-12-12: invisible cleanup: vector tool and Shape Builder state moved from module statics onto the app.

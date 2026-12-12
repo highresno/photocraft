@@ -461,6 +461,11 @@ pub struct PhotocraftApp {
     pub(crate) cam_preview: Option<cam_preview::CamPreview>,
     /// The pixels a Magnetic Lasso border follows (`magnetic_lasso_ui`).
     pub(crate) magnetic: magnetic_lasso_ui::Runtime,
+    /// fork(vector-tools): the Vector Pencil / Smooth / Knife / Vector Eraser / Rotate / Reflect / Scale / Shear
+    /// tools' drag, reference point and options bar values (docs/fork/vector-tools.md).
+    pub(crate) hr_vector_tools: std::sync::Mutex<tools::hr_vector_tools::State>,
+    /// fork(vector-tools): the Shape Builder tool's regions and drag (docs/fork/vector-tools.md).
+    pub(crate) hr_shape_builder: std::sync::Mutex<tools::hr_shape_builder::State>,
     /// The next tool `Down` is a right-button drag that erases (see `paint_mouse`).
     secondary_erase: bool,
     /// The Brush or Pencil erase key is held this frame (`hold_keys::erase_held`, #3439).

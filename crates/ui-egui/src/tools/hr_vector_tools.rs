@@ -10,7 +10,7 @@
 //!   A click sets the point (it starts at the middle of the selection); a drag transforms (⇧
 //!   45° steps or proportional, ⌥ at release a copy). The options bar types exact values.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::PoisonError;
 
 use egui::{Color32, Modifiers, Pos2, Stroke};
 use photocraft_doc::LayerContent;
@@ -28,7 +28,7 @@ struct Origin {
     set: bool,
 }
 
-struct State {
+pub(crate) struct State {
     /// A freehand drag so far (document px).
     trail: Option<Vec<[f64; 2]>>,
     origin: Option<Origin>,
@@ -43,11 +43,15 @@ struct State {
     shear: f32,
 }
 
-static STATE: Mutex<State> =
-    Mutex::new(State { trail: None, origin: None, xf: None, angle: 45.0, axis: 90.0, scale_x: 100.0, scale_y: 100.0, uniform: true, shear: 20.0 });
+impl Default for State {
+    fn default() -> Self {
+        State { trail: None, origin: None, xf: None, angle: 45.0, axis: 90.0, scale_x: 100.0, scale_y: 100.0, uniform: true, shear: 20.0 }
+    }
+}
 
-fn state() -> std::sync::MutexGuard<'static, State> {
-    STATE.lock().unwrap_or_else(PoisonError::into_inner)
+/// fork(vector-tools): the tool's state lives on the app (`PhotocraftApp::hr_vector_tools`), not in a global.
+fn state(app: &PhotocraftApp) -> std::sync::MutexGuard<'_, State> {
+    app.hr_vector_tools.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Whether `tool` is one of this module's tools.
@@ -115,7 +119,7 @@ fn selection_key(app: &PhotocraftApp) -> String {
 /// The reference point for the current selection: a clicked one, else the selection's middle.
 fn origin(app: &PhotocraftApp) -> Option<[f64; 2]> {
     let key = selection_key(app);
-    if let Some(o) = state().origin.as_ref().filter(|o| o.key == key && o.set) {
+    if let Some(o) = state(app).origin.as_ref().filter(|o| o.key == key && o.set) {
         return Some(o.at);
     }
     let pts: Vec<[f64; 2]> = selected_outlines(app).into_iter().flatten().collect();
@@ -130,7 +134,7 @@ fn origin(app: &PhotocraftApp) -> Option<[f64; 2]> {
         y1 = y1.max(q[1]);
     }
     let at = [(x0 + x1) / 2.0, (y0 + y1) / 2.0];
-    state().origin = Some(Origin { key, at, set: false });
+    state(app).origin = Some(Origin { key, at, set: false });
     Some(at)
 }
 
@@ -216,9 +220,9 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) {
         return transform_pointer(app, tool, ev, mods);
     }
     match ev {
-        ToolEvent::Down { x, y, .. } => state().trail = Some(vec![[x, y]]),
+        ToolEvent::Down { x, y, .. } => state(app).trail = Some(vec![[x, y]]),
         ToolEvent::Move { x, y, .. } => {
-            let mut st = state();
+            let mut st = state(app);
             if let Some(t) = st.trail.as_mut() {
                 // The Knife with ⌥ cuts straight from where it began.
                 if tool == Tool::Knife && mods.alt {
@@ -228,7 +232,7 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) {
             }
         }
         ToolEvent::Up { x, y } => {
-            let Some(mut pts) = state().trail.take() else { return };
+            let Some(mut pts) = state(app).trail.take() else { return };
             if tool == Tool::Knife && mods.alt {
                 pts.truncate(1);
             }
@@ -266,19 +270,19 @@ fn transform_pointer(app: &mut PhotocraftApp, tool: Tool, ev: ToolEvent, mods: M
                 app.ui.status_error = true;
                 return;
             }
-            state().xf = Some(([x, y], [x, y]));
+            state(app).xf = Some(([x, y], [x, y]));
         }
         ToolEvent::Move { x, y, .. } => {
-            if let Some((_, b)) = state().xf.as_mut() {
+            if let Some((_, b)) = state(app).xf.as_mut() {
                 *b = [x, y];
             }
         }
         ToolEvent::Up { x, y } => {
-            let Some((a, _)) = state().xf.take() else { return };
+            let Some((a, _)) = state(app).xf.take() else { return };
             let moved = (x - a[0]).hypot(y - a[1]) * zoom(app);
             if moved < 3.0 {
                 // A click: the new reference point.
-                state().origin = Some(Origin { key: selection_key(app), at: [x, y], set: true });
+                state(app).origin = Some(Origin { key: selection_key(app), at: [x, y], set: true });
                 return;
             }
             let Some(o) = origin(app) else { return };
@@ -304,7 +308,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
         painter.circle_stroke(c, 5.0, Stroke::new(1.5, accent));
         painter.line_segment([c - egui::vec2(9.0, 0.0), c + egui::vec2(9.0, 0.0)], Stroke::new(1.0, accent));
         painter.line_segment([c - egui::vec2(0.0, 9.0), c + egui::vec2(0.0, 9.0)], Stroke::new(1.0, accent));
-        let xf = state().xf;
+        let xf = state(app).xf;
         if let Some((a, b)) = xf
             && (b[0] - a[0]).hypot(b[1] - a[1]) * f64::from(z) >= 3.0
             && let Some(m) = preview_matrix(&drag_params(tool, o, a, b, shift))
@@ -327,7 +331,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
         }
         return;
     }
-    let trail = state().trail.clone();
+    let trail = state(app).trail.clone();
     if tool == Tool::VectorEraser {
         let r = app.ui.tool_options.hr_vtool_size * z / 2.0;
         if let Some(h) = app.hover_doc {
@@ -391,7 +395,7 @@ pub(crate) fn options(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 }
 
 fn transform_options(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) {
-    let mut st = state();
+    let mut st = state(app);
     let params = match tool {
         Tool::Rotate => {
             ui.label(tl!("Angle"));

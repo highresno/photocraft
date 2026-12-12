@@ -77,6 +77,8 @@ impl PhotocraftApp {
             patch_preview: None,
             cam_preview: None,
             magnetic: Default::default(),
+            hr_vector_tools: Default::default(),  // fork(vector-tools)
+            hr_shape_builder: Default::default(), // fork(vector-tools)
             secondary_erase: false,
             held_erase: false,
             defer_live_stroke: false,

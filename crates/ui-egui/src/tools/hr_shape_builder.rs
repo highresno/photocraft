@@ -7,7 +7,7 @@
 //! History step). The regions come from `vector.shapeBuilderRegions`, asked again only when the
 //! document or the layer selection changes.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::PoisonError;
 
 use egui::{Color32, Modifiers, Pos2, Stroke};
 use serde_json::{Value, json};
@@ -45,7 +45,8 @@ impl Region {
     }
 }
 
-struct State {
+#[derive(Default)]
+pub(crate) struct State {
     /// What the regions were asked for: document, revision and selected layers.
     key: String,
     regions: Vec<Region>,
@@ -53,10 +54,10 @@ struct State {
     drag: Option<(Vec<[f64; 2]>, bool)>,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { key: String::new(), regions: Vec::new(), drag: None });
 
-fn state() -> std::sync::MutexGuard<'static, State> {
-    STATE.lock().unwrap_or_else(PoisonError::into_inner)
+/// fork(vector-tools): the tool's state lives on the app (`PhotocraftApp::hr_shape_builder`), not in a global.
+fn state(app: &PhotocraftApp) -> std::sync::MutexGuard<'_, State> {
+    app.hr_shape_builder.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn parse(v: &Value) -> Vec<Region> {
@@ -87,11 +88,11 @@ pub(crate) fn refresh(app: &mut PhotocraftApp) {
         Some(st) => format!("{:?}/{}/{:?}", st.doc.id, st.revision, st.selected_layers()),
         None => String::new(),
     };
-    if state().key == key {
+    if state(app).key == key {
         return;
     }
     let regions = if key.is_empty() { Vec::new() } else { app.session.execute("vector.shapeBuilderRegions", json!({})).map(|v| parse(&v)).unwrap_or_default() };
-    let mut st = state();
+    let mut st = state(app);
     st.key = key;
     st.regions = regions;
 }
@@ -101,21 +102,21 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) {
     match ev {
         ToolEvent::Down { x, y, .. } => {
             refresh(app);
-            if state().regions.is_empty() {
+            if state(app).regions.is_empty() {
                 app.ui.status = tl!("Shape Builder: select two or more overlapping vector shapes, or a Vector layer.").into();
                 app.ui.status_error = true;
                 return;
             }
-            state().drag = Some((vec![[x, y]], mods.alt));
+            state(app).drag = Some((vec![[x, y]], mods.alt));
         }
         ToolEvent::Move { x, y, .. } => {
-            if let Some((pts, erase)) = state().drag.as_mut() {
+            if let Some((pts, erase)) = state(app).drag.as_mut() {
                 pts.push([x, y]);
                 *erase = mods.alt;
             }
         }
         ToolEvent::Up { x, y } => {
-            let Some((mut pts, erase)) = state().drag.take() else { return };
+            let Some((mut pts, erase)) = state(app).drag.take() else { return };
             pts.push([x, y]);
             let erase = erase || mods.alt;
             let points: Vec<Value> = pts.iter().map(|p| json!([p[0], p[1]])).collect();
@@ -168,7 +169,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
     if app.ui.tool != Tool::ShapeBuilder {
         return;
     }
-    let st = state();
+    let st = state(app);
     let erase = painter.ctx().input(|i| i.modifiers.alt);
     let delete = crate::hr_tokens::CUT;
     match &st.drag {
