@@ -75,7 +75,10 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Layer Styles (group), Light, Generate, Correct, Classic | Pixel tab groups; the `"Filter"` submenus stay upstream's in code (Render, Other, Blur Gallery, Video) and `layer.layerStyle.*` for Layer Styles (Drop Shadow … Blending Options; the whole string "Layer Styles" is kept by `hr_labels::exact`, other texts still say Effects) | `menus/hr_effects_layout.rs` (`MOVES`, `SUBMENUS`, `GROUPS`) | Render, Other, Blur Gallery, Video (until 2026-12-09); Shadow & Glow, Layer Effects (earlier names of the Layer Styles group, 2026-12-09) |
 | (the list of vector effects) | `hr_vector_fx_list::VECTOR_EFFECTS` (command id, icon, group) | `panels/hr_vector_fx_list.rs` | one list; names come from the engine label + `FEATURES` |
 | Ignore Artboard Edges (Bevel & Emboss, Inner Shadow, Inner Glow, Satin, Stroke) | `Bevel::ignore_canvas_edges`, `FxCommon::ignore_canvas_edges`, param `ignoreCanvasEdges`, `hr_canvas_edges` | `crates/compose/src/hr_canvas_edges.rs` | canvas edge = artboard edge; new 2026-12-08 |
-| Smart Glow | `filter.stylize.hrSmartGlow`, `Look::SmartGlow` | `crates/algo/src/hr_looks/glow.rs`, `engine/src/hr_looks_cmds.rs` | Effects › Stylize; aliases Glow, Neon, Bloom, Fog Glow, Glare |
+| Smart Glow | `filter.stylize.hrSmartGlow`, `Look::SmartGlow` | `crates/algo/src/hr_looks/glow.rs`, `engine/src/hr_looks_cmds.rs` | Effects › Light; aliases Glow, Neon, Bloom, Fog Glow, Glare |
+| Rim Light, Volumetric Light | `filter.render.hrRimLight`, `filter.render.hrVolumetricLight`, `Look::RimLight`/`VolumetricLight` | `crates/algo/src/hr_looks/{rim,volumetric}.rs` | Effects › Light; aliases Back Light, Light Rays, God Rays |
+| Progressive Blur, Tonal Contrast | `filter.blur.hrProgressiveBlur`, `filter.sharpen.hrTonalContrast` | `crates/algo/src/hr_looks/{progressive,tonal}.rs` | aliases Gradient Blur, Clarity, Local Contrast |
+| Dither, Scanlines (Retro) | `filter.retro.hrDither`, `filter.retro.hrScanlines` | `crates/algo/src/hr_looks/{dither,scanlines}.rs` | aliases 1-Bit, Pixel Art, CRT |
 | Copy Shape | vector effect `vector.fx.copyShape` (`more::CopyShape`) | `cmd/hr_vector_fx_copy.rs` | new 2026-12-08 |
 | Each Path Separately | Trim Path's `individually` | `cmd/hr_vector_fx_more.rs` | Each subpath on its own (until 2026-12-08) |
 | Apply To (Fill, Stroke) | fill patterns' `fill` / `stroke` (`more::Targets`) | `cmd/hr_vector_fx_more.rs` | new 2026-12-08 |
@@ -87,7 +90,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Layer Mask (on an effect) | `Effects::stage_masks`, `MaskRef::Effect`, mask kind `"effect"` | `panels/hr_mask_kit.rs`, `hr_mask_props.rs` | Effect Mask (until 2026-12-09); one effect's own mask, keyed by `"__hrId"` |
 | Layer Mask (on the Effects list) | smart filter mask, `SmartObject::filter_mask`, `MaskRef::Effects`, mask kind `"effects"` | `panels/hr_mask_kit.rs`, `hr_mask_props.rs` | Effects Mask (until 2026-12-09), Filter mask, Shared Effects Mask |
 | Mask overlay (Show Overlay, Overlay Opacity, Overlay Color) | rubylith, `prefs.layer_mask_overlay` {color, opacity, show}, `\` = `layer.toggleMaskOverlay` | `panels/hr_mask_props.rs`, `hr_mask_overlay.rs`, `tools/hr_vector_mask_view.rs` | one setting for every mask; Vector Mask Overlay Strength/Color (until 2026-12-09) |
-| Lens Flare | `hr_flare*` | `dialogs/hr_flare_pins.rs` | |
+| Lens Flare | `filter.render.hrLensFlare`, `FilterParams::HrLensFlare`, `hr_flare*` | `crates/algo/src/hr_flare.rs`, `dialogs/hr_flare_pins.rs` | upstream's single flare is "Classic Lens Flare…"; aliases Flare, Anamorphic Flare |
 | (Effects group of a shape's copies) | generated group, `hr_vector_fx::finish_held`, named "<shape> (Effects)" | `cmd/hr_vector_fx.rs` | hidden in Layers; runs a shape's pixel effects once on all its Repeat/Symmetry results; new 2026-12-09 |
 | Rough preview while dragging | `cmd::hr_live_draft` | engine, `jobs_ui::tick` | slow Effects render reduced while the pointer is down; new 2026-12-09 |
 

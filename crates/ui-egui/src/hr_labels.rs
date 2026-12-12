@@ -54,7 +54,15 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("layer.unlockAll", &["Unlock All", "Unlock", "Unlock Layers", "Enable Selection"]),
     aka("layer.lockOthers", &["Lock Others", "Lock Other Layers", "Lock All Others"]),
     aka("window.panel.mergeShapes", &["Shape Modes", "Boolean"]),
+    // fork(pixel-effects): the pixel effects (docs/fork/pixel-effects.md)
     aka("filter.stylize.hrSmartGlow", &["Glow", "Neon", "Bloom", "Fog Glow", "Glare", "Light Streak"]),
+    aka("filter.render.hrLensFlare", &["Flare", "Lens Flares", "Anamorphic Flare", "Light Flare"]),
+    aka("filter.render.hrVolumetricLight", &["Light Rays", "God Rays", "Sun Rays", "Light Shafts", "Volumetric Fog"]),
+    aka("filter.render.hrRimLight", &["Back Light", "Edge Light", "Light Wrap"]),
+    aka("filter.sharpen.hrTonalContrast", &["Clarity", "Structure", "Local Contrast"]),
+    aka("filter.blur.hrProgressiveBlur", &["Gradient Blur", "Variable Blur", "Compound Blur"]),
+    aka("filter.retro.hrDither", &["1-Bit", "Pixel Art", "Ordered Dither", "Bitmap Look"]),
+    aka("filter.retro.hrScanlines", &["CRT", "Retro TV", "Interlace", "VHS"]),
     // Vector effects (UPSTREAM.md › More live vector effects)
     aka("vector.fx.symmetry", &["Mirror", "Reflect"]),
     aka("vector.fx.offsetPath", &["Offset", "Outline", "Inset"]),
