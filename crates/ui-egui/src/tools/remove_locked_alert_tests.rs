@@ -3,7 +3,7 @@
 //! pixels still removes, and the Brush keeps its own wording.
 
 use egui::Modifiers;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 use serde_json::json;
 
 use super::brush_refusal_alert_tests::{active, alerts, app, refused, steps, stroke};
@@ -35,6 +35,8 @@ fn lock_all_opens_the_alert_at_the_press() {
     }
 }
 
+/// fork(locks): the "layer is locked" alert is drawn as the lock toast in Imagine (with Unlock), not as
+/// a dialog with OK (UPSTREAM.md › Locked layers stay locked): the first frame closes the dialog.
 #[test]
 fn the_alert_has_one_button_ok() {
     let mut app = app(Tool::Remove);
@@ -43,15 +45,10 @@ fn the_alert_has_one_button_ok() {
     // The press after the fonts are set up: the harness draws its first frame at build.
     PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::ALL[0]);
     stroke(h.state_mut());
+    assert_eq!(alerts(h.state()), [WANT], "the alert is raised at the press");
     h.run_steps(2);
-    assert!(h.query_by_label(WANT).is_some(), "the message is shown");
-    let buttons: Vec<String> = h.query_all_by_role(egui::accesskit::Role::Button).filter_map(|n| n.accesskit_node().label()).collect();
-    // Off macOS the title bar also has its close box.
-    let want: &[&str] = if crate::dialogs::CLOSE_BOX { &["Close", "OK"] } else { &["OK"] };
-    assert_eq!(buttons, want);
-    h.get_by_label("OK").click();
-    h.run_steps(2);
-    assert!(h.state().ui.dialogs.is_empty(), "OK closes it");
+    assert!(h.state().ui.dialogs.is_empty(), "and becomes the toast: no dialog stays open");
+    assert!(h.query_by_label("OK").is_none(), "no OK button");
 }
 
 #[test]

@@ -563,8 +563,9 @@ fn paste_with_the_mask_targeted_goes_into_the_mask() {
     assert_eq!(mask.value(0, 0), 0.0, "the rest of the mask is unchanged");
 }
 
-/// #2166, measured in Photoshop 25.1: adding a layer mask targets it with white/black, and
-/// the pixels and the mask each keep their own foreground/background pair.
+/// #2166: the pixels and a mask each have their own foreground/background pair. fork(masks): in
+/// Imagine every mask starts at black/white (Photoshop: white/black) and the pixels' colours come
+/// back on leaving it (UPSTREAM.md › Mask colours).
 #[test]
 fn targeting_a_mask_swaps_to_its_own_colour_pair() {
     use serde_json::json;
@@ -584,15 +585,15 @@ fn targeting_a_mask_swaps_to_its_own_colour_pair() {
     };
     app.run("layer.layerMask.revealAll", json!({})).unwrap();
     assert!(app.ui.mask_target, "the new mask is targeted");
-    assert_eq!(pair(&app), (WHITE, BLACK));
+    assert_eq!(pair(&app), (BLACK, WHITE));
     target(&mut app, false);
     assert_eq!(pair(&app), (RED, BLUE), "the pixels get their colours back");
     target(&mut app, true);
-    assert_eq!(pair(&app), (WHITE, BLACK));
+    assert_eq!(pair(&app), (BLACK, WHITE));
     target(&mut app, false);
     app.run("tools.setColors", json!({"foreground": "#00ff00"})).unwrap();
     target(&mut app, true);
-    assert_eq!(pair(&app), (WHITE, BLACK));
+    assert_eq!(pair(&app), (BLACK, WHITE));
     target(&mut app, false);
     assert_eq!(pair(&app), (GREEN, BLUE));
     // A layer without a mask edits its pixels: their pair.
@@ -601,7 +602,7 @@ fn targeting_a_mask_swaps_to_its_own_colour_pair() {
     assert_eq!(pair(&app), (GREEN, BLUE));
     app.run("layer.select", json!({"layer": masked})).unwrap();
     target(&mut app, true);
-    assert_eq!(pair(&app), (WHITE, BLACK));
+    assert_eq!(pair(&app), (BLACK, WHITE));
     app.run("layer.layerMask.delete", json!({})).unwrap();
     assert_eq!(pair(&app), (GREEN, BLUE), "deleting the targeted mask goes back to the pixels");
 }

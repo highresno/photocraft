@@ -487,7 +487,7 @@ fn a_command_shortcut_runs_from_the_help_search_field() {
     assert!(h.state().session.active().unwrap().doc.selection.is_none(), "and deselects");
 }
 
-/// #9314 review: an Alt-modified letter (⌘⌥C, Canvas Size) isn't one of the field's editing
+/// #9314 review: an Alt-modified letter (⌘⌥I, Image Size) isn't one of the field's editing
 /// keys, as [`crate::shortcut_dispatch::Focus::allows`] has it, so it closes Help and runs.
 #[test]
 fn an_alt_modified_letter_shortcut_runs_from_the_help_search_field() {
@@ -503,10 +503,11 @@ fn an_alt_modified_letter_shortcut_runs_from_the_help_search_field() {
     let field = egui::Id::unique("help-menu-search").with("field");
     assert!(is_open(&h.ctx) && h.ctx.memory(|m| m.focused()) == Some(field), "Help is open with its field focused");
     assert!(h.state().ui.dialogs.is_empty());
-    h.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::ALT, egui::Key::C);
+    // fork: ⌘⌥C is Copy Full Layers in Imagine (Canvas Size has no key), so ⌘⌥I (Image Size).
+    h.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::ALT, egui::Key::I);
     h.run_steps(3);
-    assert!(!is_open(&h.ctx), "⌘⌥C closes Help");
-    assert!(!h.state().ui.dialogs.is_empty(), "and opens Canvas Size");
+    assert!(!is_open(&h.ctx), "⌘⌥I closes Help");
+    assert!(!h.state().ui.dialogs.is_empty(), "and opens Image Size");
 }
 
 /// #9314 review: ⌘Z and ⌘C are the Help search field's own editing keys (undo, copy): they stay

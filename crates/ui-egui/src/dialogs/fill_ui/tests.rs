@@ -153,6 +153,10 @@ fn shift_f5_and_shift_backspace_open_the_dialog() {
     for (key, mask) in [(Key::F5, false), (Key::Backspace, false), (Key::F5, true), (Key::Backspace, true)] {
         let mut h = harness();
         if mask {
+            // fork(masks): Imagine's adjustment layers get a mask only with Panel Options › Use
+            // Default Masks on Adjustment Layers (UPSTREAM.md › No default mask on adjustment layers).
+            h.state_mut().ui.layers_panel_options.hr_masks_on_adjustment_layers = true;
+            crate::layers_panel_ui::persist_options(h.state_mut());
             h.state_mut().run("layer.newAdjustmentLayer.curves", json!({})).unwrap();
             h.state_mut().ui.mask_target = false;
         }

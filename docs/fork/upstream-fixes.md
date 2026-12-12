@@ -163,3 +163,5 @@ compose test helper turns off. Removing this area breaks nothing in the app.
   compose stroke test fixed, wrong "upstream titles" in the community lists corrected.
 - 2026-12-12: the 10 biggest switched-off test files gone through (179 ignores → 31 with their
   own reasons, 27 tests of gone UI deleted, the rest adapted); UPSTREAM.md › Tests.
+- 2026-12-12 (J9): the 64 UI tests failing after fork changes since 12-06 fixed: 5 app faults
+  fixed, the rest adapted to Imagine's behaviour; none ignored or deleted (UPSTREAM.md › Tests).

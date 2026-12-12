@@ -1918,6 +1918,21 @@ the same commit. Format:
   since earlier fork changes). Production code: only `prefs_ui.rs` test-only imports.
   Whole UI lib 2026-12-12: 6670 pass; 68 failures in other files came from other fork changes
   before this job (listed to the feature-docs thread).
+- 2026-12-12 (job J9, "fix everything"): the 64 failures left (68 counted by J8; 4 had gone) all
+  fixed, none switched off or deleted. Real faults fixed in the app (own commits): a long prompt
+  question shown twice, Lock Image Pixels refusing a Smart Object's effect mask, the selected-mask
+  overlay copy redrawing the whole Alt-click mask view per brush step, Lock Others without a
+  Search place, and the lock toast leaking between parallel tests. The rest check UI Imagine
+  changed on purpose and were adapted: Blend Mode/Opacity/Fill live in Properties (found by name,
+  taller test windows, the Background shows Document properties), tool letters enter a group at
+  its main tool and V never gives the Artboard tool, the Filter menu reads Effects (via
+  `hr_labels::top_menu`) and opens tabs (the tall-menu scroll test uses Layer), ⌘⌥C is Copy Full
+  Layers (the Help-field test uses ⌘⌥I), masks start black/white and reset on each entry,
+  adjustment layers get no mask unless Panel Options turns it on, `\` switches the overlay
+  preference, locked layers answer with the toast, Crop's Delete Cropped Pixels starts off, glows
+  and Stroke have Ignore Artboard Edges, the Layers header ends in the type menu, an effect's
+  settings open in Properties, and Lens Flare joins the proxy-approximate previews (diff 0.7 %).
+  Whole UI lib: 6745 pass, 0 fail (`jobs_ui` `a_running_save_...` still times out under load only).
 - Why: Magnus 2026-12-06 picked "switch off the old ones, fix the real faults".
 - Files: the test files themselves (`git grep -n 'ignore = "fork(upstream-fixes' crates`).
 - On sync: upstream changes to an ignored test merge as usual; if upstream deletes one, drop it.

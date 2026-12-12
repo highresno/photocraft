@@ -208,10 +208,11 @@ fn the_tool_shortcuts_away_and_back_leave_the_mode_off() {
         crate::shortcuts::handle(app, &ctx);
         ctx.end_pass().textures_delta.clear();
     };
-    // Shift+V leaves the Artboard tool for Move, and Shift+V again comes back, with no pointer or options-bar call between.
-    press(&mut app, Modifiers::SHIFT);
+    // V leaves the Artboard tool for Move, and picking the Artboard tool again (it has no letter
+    // in Imagine) comes back, with no pointer or options-bar call between.
+    press(&mut app, Modifiers::NONE);
     assert_eq!(app.ui.tool, Tool::Move);
-    press(&mut app, Modifiers::SHIFT);
+    crate::tool_memory::switch(&mut app, Tool::Artboard);
     assert_eq!(app.ui.tool, Tool::Artboard);
     assert!(!app.ui.artboard_tool.adding);
     let before = boards(&app);

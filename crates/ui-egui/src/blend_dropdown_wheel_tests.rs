@@ -1,10 +1,10 @@
-//! #1747: the scroll wheel over the Layers panel's Blend Mode dropdown steps through the modes,
+//! #1747: the scroll wheel over the Properties panel's Blend Mode dropdown steps through the modes,
 //! as in Photoshop: down picks the next mode, up the previous one, one history step per notch.
 
 use egui::accesskit::Role;
 use egui::{Pos2, Rect, vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use photocraft_doc::BlendMode;
 use serde_json::json;
 
@@ -12,7 +12,7 @@ use crate::PhotocraftApp;
 
 /// The app with a new document after `setup` (its last layer is the active one).
 fn harness(setup: impl FnOnce(&mut PhotocraftApp) + 'static) -> Harness<'static, PhotocraftApp> {
-    let mut h = Harness::builder().with_size(vec2(1440.0, 900.0)).with_max_steps(64).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(vec2(1440.0, 1600.0)).with_max_steps(64).build_eframe(move |cc| {
         PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         app.run("file.new", json!({"width": 64, "height": 48})).unwrap();
@@ -38,9 +38,9 @@ fn steps(h: &Harness<'_, PhotocraftApp>) -> usize {
     h.state().session.active().unwrap().history.past_len()
 }
 
-/// The Layers panel's dropdown: the lowest one (the options bar and the title bar have some too).
+/// The Properties panel's Blend Mode dropdown.
 fn dropdown(h: &Harness<'_, PhotocraftApp>) -> Rect {
-    h.query_all_by_role(Role::ComboBox).map(|n| n.rect()).max_by(|a, b| a.top().total_cmp(&b.top())).unwrap()
+    crate::blend_dropdown_groups_tests::blend_box(h)
 }
 
 /// `lines` wheel lines at `at` in one event: negative is down.
@@ -121,13 +121,17 @@ fn the_wheel_steps_a_group_through_its_list_with_pass_through() {
     assert_eq!((blend(&h), steps(&h)), (BlendMode::PassThrough, undo), "Pass Through is the first");
 }
 
+/// fork(layers-panel): with the Background selected, Properties shows the Document properties
+/// (as Photoshop does), so there is no Blend Mode box to wheel and the mode stays Normal. Upstream
+/// wheeled the Layers header's greyed box, which Imagine no longer has.
 #[test]
 fn the_wheel_leaves_the_greyed_background_blend_mode_alone() {
     let mut h = harness(|_| {});
     let st = h.state().session.active().unwrap();
     assert!(crate::doc_props_ui::is_background(&st.doc, st.doc.layer(st.active_layer.unwrap()).unwrap()));
-    let at = dropdown(&h).center();
+    assert!(!h.query_all_by_role(Role::ComboBox).any(|n| n.accesskit_node().label().as_deref() == Some("Blend Mode")), "no Blend Mode box for the Background");
     let undo = steps(&h);
+    let at = h.ctx.content_rect().center();
     wheel(&mut h, at, -1.0);
     wheel(&mut h, at, -1.0);
     assert_eq!((blend(&h), steps(&h)), (BlendMode::Normal, undo));
@@ -219,7 +223,7 @@ fn open_list(h: &Harness<'_, PhotocraftApp>) -> Option<Rect> {
     h.ctx.memory(|m| m.layer_ids().filter(|l| l.order == egui::Order::Foreground).find_map(|l| m.area_rect(l.id)))
 }
 
-/// A plain click on the Layers panel's Blend Mode box, released where it was pressed (after one
+/// A plain click on the Blend Mode box, released where it was pressed (after one
 /// frame, or after a few as a person's click takes), opens the list beside the box and chooses
 /// nothing (#5495 review): the full-height list doesn't fit below the box low in the panel, and
 /// it must not open over the box, where the release would pick the row under the pointer.
@@ -239,6 +243,6 @@ fn a_click_on_the_blend_mode_box_opens_the_list_beside_it_and_changes_nothing() 
         assert_eq!((blend(&h), steps(&h)), (BlendMode::Normal, undo), "held {held}: the click chose nothing");
         let Some(list) = open_list(&h) else { panic!("held {held}: the list is open") };
         assert!(!list.intersects(button.shrink(1.0)), "held {held}: the list {list:?} leaves the box {button:?} free");
-        assert!(list.top() >= 0.0 && list.bottom() <= 900.0, "held {held}: the list {list:?} is in the window");
+        assert!(list.top() >= 0.0 && list.bottom() <= 1600.0, "held {held}: the list {list:?} is in the window");
     }
 }

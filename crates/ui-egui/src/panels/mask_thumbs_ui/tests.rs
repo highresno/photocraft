@@ -39,6 +39,14 @@ fn harness(session: photocraft_engine::Session, tab: usize, ppp: f32, dock_width
     h
 }
 
+/// fork(masks): Imagine's new adjustment layers have no mask unless Panel Options › Use Default
+/// Masks on Adjustment Layers is on (UPSTREAM.md › No default mask on adjustment layers); the
+/// tests about a new adjustment layer's mask turn it on.
+fn masks_on_adjustment_layers(h: &mut Harness<'_, PhotocraftApp>) {
+    h.state_mut().ui.layers_panel_options.hr_masks_on_adjustment_layers = true;
+    crate::layers_panel_ui::persist_options(h.state_mut());
+}
+
 fn click_with(h: &mut Harness<'_, PhotocraftApp>, at: Pos2, modifiers: Modifiers) {
     h.hover_at(at);
     h.event(egui::Event::ModifiersChanged(modifiers));
@@ -711,33 +719,23 @@ fn mask_view_gestures_fail_gracefully_without_a_mask() {
     assert_eq!(crate::canvas::paint_target(h.state()), json!("pixels"));
 }
 
-/// #1765: `\` shows the active layer's mask as a rubylith and hides it again, as in Photoshop;
-/// the mask stays the paint target meanwhile. On a layer without a mask it does nothing, and a
-/// focused text field keeps the key.
+/// #1765: `\` shows and hides the mask overlay. fork(masks): in Imagine it turns the one overlay
+/// preference (`layerMaskOverlay.show`) on or off for every selected mask, instead of the active
+/// layer's rubylith view (UPSTREAM.md › One mask system); a focused text field keeps the key.
 #[test]
 fn backslash_toggles_the_rubylith() {
-    let (s, masked, shape) = dotted();
+    let (s, _masked, _shape) = dotted();
     let mut h = harness(s, 0, 1.0, 290.0);
     let doc = h.state().session.active().unwrap().doc.clone();
+    let shown = |h: &Harness<'_, PhotocraftApp>| h.state().session.prefs().layer_mask_overlay.show;
+    let before = shown(&h);
     h.key_press(egui::Key::Backslash);
     h.run_steps(2);
-    assert_eq!(mask_view(&h), json!({"layer": masked, "mode": "overlay"}), "\\ shows the overlay");
-    assert_eq!(crate::canvas::paint_target(h.state()), json!("mask"), "painting paints the mask");
-    let px = canvas_px(&h).unwrap();
-    assert_eq!(px[50 * 200 + 50], egui::Color32::from_rgba_premultiplied(128, 0, 0, 128), "50% red over hidden areas");
-    // Layer Mask Display Options: opaque green over what the mask hides instead.
-    h.state_mut().run("channel.options", json!({"channel": "mask", "color": "#00ff00", "opacity": 100})).unwrap();
-    assert_eq!(canvas_px(&h).unwrap()[50 * 200 + 50], egui::Color32::from_rgb(0, 255, 0));
+    assert_eq!(shown(&h), !before, "\\ switches the overlay");
     h.key_press(egui::Key::Backslash);
     h.run_steps(2);
-    assert_eq!(mask_view(&h), serde_json::Value::Null, "\\ again hides it");
+    assert_eq!(shown(&h), before, "\\ again switches it back");
     assert!(std::sync::Arc::ptr_eq(&doc, &h.state().session.active().unwrap().doc), "a view toggle, not an edit");
-    // A layer without a layer mask: nothing happens.
-    h.state_mut().run("layer.select", json!({"layer": shape})).unwrap();
-    h.run_steps(2);
-    h.key_press(egui::Key::Backslash);
-    h.run_steps(2);
-    assert_eq!(mask_view(&h), serde_json::Value::Null);
     let sc = crate::shortcuts::parse("\\").unwrap();
     assert!(!crate::shortcut_dispatch::Focus::Text.allows(&sc), "typing \\ in a text field stays text");
 }
@@ -774,7 +772,7 @@ fn command_i_inverts_the_targeted_mask() {
 }
 
 /// #2420: Selecting a layer mask in the Layers panel toggles the color swatches
-/// to the mask's colors (white/black by default), and deselecting toggles back.
+/// to the mask's colors (black/white in Imagine), and deselecting toggles back.
 #[test]
 fn selecting_mask_thumbnail_toggles_swatches_to_mask_colors_and_back() {
     const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
@@ -795,8 +793,9 @@ fn selecting_mask_thumbnail_toggles_swatches_to_mask_colors_and_back() {
     let r_mask = mask_rect(&h, masked, MaskKind::Pixel);
     click_with(&mut h, r_mask.center(), Modifiers::NONE);
     assert!(h.state().ui.mask_target, "mask thumbnail clicked: mask is targeted");
-    assert_eq!(h.state().session.tools.foreground, WHITE);
-    assert_eq!(h.state().session.tools.background, BLACK);
+    // fork(masks): a mask starts at black/white in Imagine (Photoshop: white/black).
+    assert_eq!(h.state().session.tools.foreground, BLACK);
+    assert_eq!(h.state().session.tools.background, WHITE);
 
     // 2. Click layer thumbnail -> deselects mask, swatches toggle back to pixel colors.
     let r_layer = layer_thumb_center(&h, masked);
@@ -808,10 +807,11 @@ fn selecting_mask_thumbnail_toggles_swatches_to_mask_colors_and_back() {
     // 3. Click mask thumbnail again -> swatches toggle back to mask colors.
     click_with(&mut h, r_mask.center(), Modifiers::NONE);
     assert!(h.state().ui.mask_target);
-    assert_eq!(h.state().session.tools.foreground, WHITE);
-    assert_eq!(h.state().session.tools.background, BLACK);
+    assert_eq!(h.state().session.tools.foreground, BLACK);
+    assert_eq!(h.state().session.tools.background, WHITE);
 
-    // 4. Changing mask colors preserves them when switching away and back.
+    // 4. fork(masks): colours picked on a mask last until it is left; coming back starts at
+    // black/white again (Photoshop keeps the mask's picks).
     h.state_mut().run("tools.setColors", json!({"foreground": "#808080"})).unwrap();
     let grey = h.state().session.tools.foreground;
     assert_eq!(grey, [128.0 / 255.0, 128.0 / 255.0, 128.0 / 255.0, 1.0]);
@@ -820,14 +820,15 @@ fn selecting_mask_thumbnail_toggles_swatches_to_mask_colors_and_back() {
     assert_eq!(h.state().session.tools.foreground, RED, "pixel colors restored");
 
     click_with(&mut h, r_mask.center(), Modifiers::NONE);
-    assert_eq!(h.state().session.tools.foreground, grey, "mask colors restored");
+    assert_eq!(h.state().session.tools.foreground, BLACK, "the mask starts at black again");
 
     // 5. Creating a new adjustment layer targets its mask and toggles to mask colors.
     click_with(&mut h, r_layer, Modifiers::NONE);
     assert_eq!(h.state().session.tools.foreground, RED);
+    masks_on_adjustment_layers(&mut h);
     h.state_mut().run("layer.newAdjustmentLayer.curves", json!({})).unwrap();
     assert!(h.state().ui.mask_target, "new adjustment layer targets its mask");
-    assert_eq!(h.state().session.tools.foreground, grey);
+    assert_eq!(h.state().session.tools.foreground, BLACK);
 }
 
 // #3369: a new adjustment or fill layer targets its mask, but Properties shows its settings
@@ -842,6 +843,7 @@ fn a_new_adjustment_or_fill_layer_shows_its_settings_until_the_mask_thumbnail_is
         let ctx = h.ctx.clone();
         let (req, _rx) = crate::control::ControlRequest::new("ui.set", json!({"dock": {"collapsed": ["color", "history", "navigator"]}}));
         crate::control::handle(h.state_mut(), &ctx, &req);
+        masks_on_adjustment_layers(&mut h);
         h.state_mut().run(command, json!({})).unwrap();
         h.run_steps(6);
         let id = h.state().session.active().unwrap().active_layer.unwrap().0;

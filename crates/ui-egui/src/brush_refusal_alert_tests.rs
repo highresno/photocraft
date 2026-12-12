@@ -50,6 +50,20 @@ pub(in crate::tools) fn refused(app: &mut PhotocraftApp, want: &str) {
     assert!(alerts(app).is_empty());
 }
 
+/// fork(locks): a press on a locked layer is refused and nothing is painted; the user is told by
+/// the "Layer is locked" toast (UPSTREAM.md › Locked layers stay locked). The toast comes from the
+/// press refusal (status message) or from upstream's "… the layer is locked." alert, which the
+/// first drawn frame turns into the toast (`hr_lock_toast::adopt`).
+pub(in crate::tools) fn refused_as_locked(app: &mut PhotocraftApp) {
+    let before = steps(app);
+    stroke(app);
+    assert_eq!(steps(app), before, "nothing painted, no History step");
+    let alert = alerts(app).iter().any(|m| m.contains("the layer is locked"));
+    let status = app.ui.status_error && app.ui.status.contains("locked");
+    assert!(alert || status, "the user is told the layer is locked: {:?} / {:?}", alerts(app), app.ui.status);
+    assert!(alerts(app).len() <= 1, "one alert at most");
+}
+
 #[test]
 fn a_hidden_target_layer() {
     let mut app = app(Tool::Brush);

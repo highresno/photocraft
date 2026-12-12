@@ -1,4 +1,4 @@
-//! #5532: the Layers panel's Blend Mode list draws a line between Photoshop's six groups of modes:
+//! #5532: the Blend Mode list (Properties panel in Imagine) draws a line between Photoshop's six groups of modes:
 //! Normal, Dissolve | Darken … Darker Color | Lighten … Lighter Color | Overlay … Hard Mix |
 //! Difference … Divide | Hue … Luminosity.
 
@@ -13,7 +13,7 @@ use crate::PhotocraftApp;
 
 /// The app at 1440×900 with a new document and a pixel layer above the Background, active.
 fn harness() -> Harness<'static, PhotocraftApp> {
-    let mut h = Harness::builder().with_size(vec2(1440.0, 900.0)).with_max_steps(64).build_eframe(|cc| {
+    let mut h = Harness::builder().with_size(vec2(1440.0, 1600.0)).with_max_steps(64).build_eframe(|cc| {
         PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         app.run("file.new", json!({"width": 64, "height": 48})).unwrap();
@@ -24,9 +24,19 @@ fn harness() -> Harness<'static, PhotocraftApp> {
     h
 }
 
-/// The Layers panel's dropdown: the lowest one (the options bar and the title bar have some too).
+/// The Properties panel's Blend Mode dropdown.
 fn dropdown(h: &Harness<'_, PhotocraftApp>) -> Rect {
-    h.query_all_by_role(Role::ComboBox).map(|n| n.rect()).max_by(|a, b| a.top().total_cmp(&b.top())).unwrap()
+    blend_box(h)
+}
+
+/// fork(layers-panel): the Blend Mode dropdown sits in Properties since 2026-12-09 (UPSTREAM.md ›
+/// Layers panel header); the tests' window is 1600 tall so it is in view above the Layers panel.
+pub(crate) fn blend_box(h: &Harness<'_, PhotocraftApp>) -> Rect {
+    use egui_kittest::kittest::NodeT;
+    h.query_all_by_role(Role::ComboBox)
+        .find(|n| n.accesskit_node().label().as_deref() == Some("Blend Mode"))
+        .expect("the Properties panel's Blend Mode dropdown")
+        .rect()
 }
 
 /// The open list's rect (the one foreground area: no other popup is open).
@@ -82,7 +92,7 @@ fn the_layers_blend_mode_list_has_a_line_between_each_group() {
     );
 }
 
-/// A plain click on the Layers panel's Blend Mode box at 1440×900, released where it was pressed
+/// A plain click on the Blend Mode box, released where it was pressed
 /// (after one frame, or after a few as a person's click takes), opens the list beside the box and
 /// chooses nothing: the list doesn't open over the box, where the release would pick a row
 /// (#5495 review of a taller list).
@@ -96,6 +106,6 @@ fn a_click_on_the_blend_mode_box_opens_the_list_and_changes_nothing() {
         assert_eq!((blend(&h), steps(&h)), (BlendMode::Normal, undo), "held {held}: the click chose nothing");
         let Some(list) = open_list(&h) else { panic!("held {held}: the list is open") };
         assert!(!list.intersects(button.shrink(1.0)), "held {held}: the list {list:?} leaves the box {button:?} free");
-        assert!(list.top() >= 0.0 && list.bottom() <= 900.0, "held {held}: the list {list:?} is in the window");
+        assert!(list.top() >= 0.0 && list.bottom() <= 1600.0, "held {held}: the list {list:?} is in the window");
     }
 }

@@ -128,8 +128,10 @@ fn the_cycle_order_is_the_flattened_toolbar_order() {
     }
 }
 
+/// fork(toolbar): the old "Use Shift Key for Tool Switch" setting no longer changes the order: a
+/// plain W steps in toolbar order either way (upstream kept its old flyout order with it off).
 #[test]
-fn with_the_shift_switch_preference_off_plain_w_keeps_the_old_order() {
+fn with_the_shift_switch_preference_off_plain_w_steps_in_toolbar_order() {
     let mut app = app();
     app.session.edit_prefs(|p| p.tools.use_shift_key_for_tool_switch = false);
     app.ui.tool = Tool::MagicWand;
@@ -146,7 +148,7 @@ fn with_the_shift_switch_preference_off_plain_w_keeps_the_old_order() {
         ctx.end_pass().textures_delta.clear();
         seen.push(app.ui.tool);
     }
-    assert_eq!(seen, vec![Tool::QuickSelection, Tool::ObjectSelection, Tool::MagicWand]);
+    assert_eq!(seen, vec![Tool::ObjectSelection, Tool::QuickSelection, Tool::MagicWand]);
 }
 
 #[test]

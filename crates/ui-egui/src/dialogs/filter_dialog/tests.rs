@@ -1810,6 +1810,10 @@ const APPROXIMATE_AT_PROXY: &[&str] = &[
     "filter.stylize.tiles",
     "filter.render.pictureFrame",
     "image.adjustments.shadowsHighlights",
+    // fork(pixel-effects): Imagine's Lens Flare draws light rather than filtering neighbours. Its
+    // proxy preview differs from OK's result by under 1 % (diff 0.007), but on the sharp and noisy
+    // images the "acts more strongly" measure, meant for filter radii, reads 1.3 (limit 1.25).
+    "filter.render.hrLensFlare",
 ];
 
 /// Why a preview doesn't show what OK applies, if it doesn't: a clearly different result or

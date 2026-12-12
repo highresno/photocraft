@@ -1,7 +1,6 @@
 //! #970: hovering a blend mode in the Layers panel previews it on the canvas; only a choice
 //! records a history step.
 
-use egui::accesskit::Role;
 use egui::{PointerButton, Pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -61,7 +60,7 @@ fn a_hovered_mode_shows_on_the_canvas_until_the_pointer_leaves() {
 }
 
 fn harness(session: photocraft_engine::Session) -> Harness<'static, PhotocraftApp> {
-    let mut h = Harness::builder().with_size(vec2(1440.0, 900.0)).with_max_steps(64).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(vec2(1440.0, 1600.0)).with_max_steps(64).build_eframe(move |cc| {
         PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());
         PhotocraftApp::new(session, crate::Services::default())
     });
@@ -87,8 +86,8 @@ fn hovering_the_layers_panel_blend_list_previews_and_a_click_commits() {
     let (s, top) = session();
     let mut h = harness(s);
     let undo = steps(h.state());
-    // The Layers panel's dropdown: the lowest one (the options bar and the title bar have some too).
-    let dropdown = h.query_all_by_role(Role::ComboBox).map(|n| n.rect()).max_by(|a, b| a.top().total_cmp(&b.top())).unwrap();
+    // The Properties panel's Blend Mode dropdown.
+    let dropdown = crate::blend_dropdown_groups_tests::blend_box(&h);
     click(&mut h, dropdown.center());
     let multiply = h.get_by_label("Multiply").rect().center();
     h.hover_at(multiply);
@@ -110,7 +109,7 @@ fn moving_between_modes_keeps_a_preview_across_the_gaps_between_them() {
     // #2553: the pointer between two rows used to hover neither, flashing the document back.
     let (s, _) = session();
     let mut h = harness(s);
-    let dropdown = h.query_all_by_role(Role::ComboBox).map(|n| n.rect()).max_by(|a, b| a.top().total_cmp(&b.top())).unwrap();
+    let dropdown = crate::blend_dropdown_groups_tests::blend_box(&h);
     click(&mut h, dropdown.center());
     let (dissolve, darken) = (h.get_by_label("Dissolve").rect(), h.get_by_label("Darken").rect());
     assert!(darken.top() > dissolve.bottom(), "the rows have a gap between them");

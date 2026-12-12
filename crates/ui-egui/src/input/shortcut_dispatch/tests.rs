@@ -165,17 +165,15 @@ fn put_focus(h: &mut Harness<'_, PhotocraftApp>, place: Place) {
             assert_eq!(active_name(h), "paint");
         }
         Place::OpacityField => {
-            // The Layers panel's Opacity field: the DragValue in the right dock reading 100.
-            let layers = crate::panel_docking::probe::group_rect(h.state(), &h.ctx, "layers").expect("Layers drawn");
-            // fork(upstream-fixes, panels): Properties can share the Layers dock group and has its own Opacity; the
-            // Layers header's Opacity is the one with Fill beside it on the same line.
-            let fills: Vec<egui::Rect> = h.query_all_by_role_and_label(Role::SpinButton, "Fill").map(|n| n.rect()).collect();
+            // fork(layers-panel): the layer's Opacity field sits in the Properties panel in Imagine
+            // (UPSTREAM.md › Layers panel header), not the Layers header; scrolled into view first.
+            h.get_by_role_and_label(Role::SpinButton, "Opacity").scroll_to_me();
+            h.run_steps(4);
             let at = h
                 .query_all_by_role_and_label(Role::SpinButton, "Opacity")
                 .map(|n| n.rect())
-                .filter(|r| layers.contains(r.center()) && fills.iter().any(|f| (f.center().y - r.center().y).abs() < 1.0))
                 .min_by(|a, b| a.center().y.total_cmp(&b.center().y))
-                .expect("Layers opacity field")
+                .expect("the layer's Opacity field")
                 .center();
             click(h, at);
             assert_eq!(Focus::of(&h.ctx), Focus::Text, "clicking a value field edits it");
@@ -661,7 +659,8 @@ fn delete_with_the_filter_mask_targeted_edits_the_filter_mask() {
     assert_eq!(logged(&h), ["edit.fillBackground"]);
     let sm = smart(&h).expect("the smart object stays");
     assert_eq!(sm.filter_mask.as_ref().map(|m| m.value(x, y)), Some(bg[0]), "the filter mask takes the background colour");
-    assert_eq!(bg[0], 0.0, "a targeted mask's background colour is black");
+    // fork(masks): a mask starts at black/white in Imagine, so Delete fills it white (reveals).
+    assert_eq!(bg[0], 1.0, "a targeted mask's background colour is white");
     assert_eq!(sm.smart_filters.len(), filters);
     h.state_mut().session.execute("select.deselect", json!({})).unwrap();
     h.run_steps(2);

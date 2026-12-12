@@ -282,7 +282,8 @@ fn b_cycles_brush_pencil_color_replacement_and_mixer_brush() {
     assert_eq!(h.state().ui.tool, Tool::ColorReplacement);
     press(&mut h, Modifiers::NONE);
     assert_eq!(h.state().ui.tool, Tool::MixerBrush);
-    // Use Shift Key for Tool Switch: ⇧B cycles, B keeps the group's tool.
+    // fork(toolbar): ⇧B steps the same way, and a plain B steps on too whatever the old "Use Shift
+    // Key for Tool Switch" setting holds (upstream kept the tool on a plain B with it on).
     h.state_mut().session.edit_prefs(|p| p.tools.use_shift_key_for_tool_switch = true);
     press(&mut h, Modifiers::SHIFT);
     assert_eq!(h.state().ui.tool, Tool::Brush);
@@ -293,7 +294,7 @@ fn b_cycles_brush_pencil_color_replacement_and_mixer_brush() {
     press(&mut h, Modifiers::SHIFT);
     assert_eq!(h.state().ui.tool, Tool::MixerBrush);
     press(&mut h, Modifiers::NONE);
-    assert_eq!(h.state().ui.tool, Tool::MixerBrush);
+    assert_eq!(h.state().ui.tool, Tool::Brush, "B after the last tool wraps to the first");
     assert_eq!(Tool::from_name("pencil"), Some(Tool::Pencil));
     assert_eq!(Tool::from_name("mixerBrush"), Some(Tool::MixerBrush));
 }

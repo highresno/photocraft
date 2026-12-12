@@ -79,7 +79,8 @@ fn harness((w, h, scale): (f32, f32, f32)) -> Harness<'static, PhotocraftApp> {
 }
 
 fn open(h: &mut Harness<'static, PhotocraftApp>, top: &str) {
-    h.get_by_label(top).click();
+    // fork: the bar shows Imagine's names (Filter reads Effects; hr_labels::top_menu).
+    h.get_by_label(crate::hr_labels::top_menu(top)).click();
     h.run_steps(4);
     assert!(Nav::current(&h.ctx).rows.first().is_some_and(|r| !r.is_empty()), "{top} did not open");
 }
@@ -445,7 +446,7 @@ fn check_bar_clear(h: &Harness<'static, PhotocraftApp>, what: &str) {
     }
     for title in crate::menus::TOP_MENUS {
         // The title is the topmost node of that name (a submenu row can share it).
-        let t = h.query_all_by_label(title).map(|n| n.rect()).min_by(|a, b| a.top().total_cmp(&b.top())).expect("menu title");
+        let t = h.query_all_by_label(crate::hr_labels::top_menu(title)).map(|n| n.rect()).min_by(|a, b| a.top().total_cmp(&b.top())).expect("menu title");
         assert!(popups(h).iter().all(|r| !r.intersects(t.shrink(1.0))), "{what}: {title} is covered");
     }
 }

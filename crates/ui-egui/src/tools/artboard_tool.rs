@@ -495,9 +495,10 @@ mod tests {
         assert_eq!(boards(&app), vec![photocraft_geom::Rect::new(20, 30, 160, 100)]);
     }
 
-    /// V picks the Move group, ⇧V cycles Move ↔ Artboard as in Photoshop.
+    /// fork(toolbar): V and ⇧V always give the Move tool; the Artboard tool has no letter in Imagine
+    /// (Photoshop cycles Move ↔ Artboard on ⇧V).
     #[test]
-    fn shift_v_cycles_move_and_artboard() {
+    fn v_and_shift_v_stay_on_move() {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
         let ctx = egui::Context::default();
         let press = |app: &mut PhotocraftApp, modifiers| {
@@ -518,8 +519,9 @@ mod tests {
         press(&mut app, egui::Modifiers::NONE);
         assert_eq!(app.ui.tool, Tool::Move);
         press(&mut app, egui::Modifiers::SHIFT);
-        assert_eq!(app.ui.tool, Tool::Artboard);
-        press(&mut app, egui::Modifiers::SHIFT);
+        assert_eq!(app.ui.tool, Tool::Move);
+        app.ui.tool = Tool::Artboard;
+        press(&mut app, egui::Modifiers::NONE);
         assert_eq!(app.ui.tool, Tool::Move);
     }
 }

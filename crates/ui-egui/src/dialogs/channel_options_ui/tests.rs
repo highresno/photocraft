@@ -123,11 +123,12 @@ fn layer_mask_display_options_set_the_rubylith() {
     let ctx = egui::Context::default();
     crate::menus::invoke(&mut app, &ctx, COMMAND, json!({})).unwrap();
     assert_eq!(app.ui.dialogs.last().unwrap().fields["channel"], json!("mask"));
-    // Or with it targeted by `\` (the rubylith), which leaves the Channels target alone.
+    // Or with it targeted from the Layers panel (its thumbnail), which leaves the Channels target
+    // alone. fork(masks): upstream used `\`, which in Imagine only switches the overlay preference.
     app.run("channel.target", json!({"channel": "composite"})).unwrap();
     app.ui.dialogs.clear();
-    app.run(photocraft_engine::mask_view_cmds::OVERLAY_ID, json!({})).unwrap();
-    app.sync_mask_targets();
+    app.ui.mask_target = true;
+    app.sync_views();
     crate::menus::invoke(&mut app, &ctx, COMMAND, json!({})).unwrap();
     assert_eq!(app.ui.dialogs.last().unwrap().fields["channel"], json!("mask"));
 }

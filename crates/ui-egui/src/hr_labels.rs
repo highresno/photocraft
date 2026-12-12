@@ -334,7 +334,8 @@ mod tests {
         for f in super::FEATURES {
             let known = photocraft_engine::commands::find(f.id).is_some()
                 || crate::menu_catalog::CATALOG.iter().any(|r| r.3 == f.id)
-                || photocraft_engine::shell_commands::TOOLS.iter().any(|t| t.0 == f.id);
+                || photocraft_engine::shell_commands::TOOLS.iter().any(|t| t.0 == f.id)
+                || photocraft_engine::shell_commands::SHELL_COMMANDS.iter().any(|c| c.0 == f.id); // the Pixel/Vector/Animation modes
             assert!(known, "{} is not a command", f.id);
         }
         assert!(super::aliases("filter.cameraRaw").contains(&"Camera Raw Filter"));

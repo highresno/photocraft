@@ -420,6 +420,16 @@ fn double_clicking_the_liquify_filter_of_an_inactive_smart_object_edits_it() {
 /// 40 filler layers and the smart object "Smart A" (Gaussian Blur and Offset), at the top of the
 /// stack when `smart_on_top` and at its bottom otherwise, in a Layers panel short enough that the
 /// list scrolls: (harness, A).
+/// The bottom line of the Layers panel's header, above the list. fork(layers-panel): Imagine's
+/// header is one Finder line ending in the layer type menu (upstream's ended in Fill; UPSTREAM.md ›
+/// Layers header grid).
+fn header(h: &egui_kittest::Harness<'static, PhotocraftApp>) -> egui::Rect {
+    h.query_all_by_role(Role::ComboBox)
+        .find(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("Layer type")))
+        .expect("the Layers panel's layer type menu")
+        .rect()
+}
+
 fn scrolling_panel(smart_on_top: bool) -> (egui_kittest::Harness<'static, PhotocraftApp>, u64) {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 16, "height": 16})).unwrap();
@@ -515,7 +525,7 @@ fn an_off_screen_filter_row_is_not_painted() {
     assert!(!painted_text(&h).iter().any(|t| t.contains("Gaussian Blur")), "no text for a row below the list");
     let top = h.get_by_label("Filler 39").rect().center();
     scroll_to_bottom(&mut h, top);
-    let fill = h.get_all_by_label("Fill").next().unwrap().rect();
+    let fill = header(&h);
     let row = button(&h, "Gaussian Blur").expect("the row is drawn once scrolled into view");
     assert!(row.center().y > fill.bottom() && row.center().y < window.bottom(), "the row shows in the list: {row:?}");
     assert!(painted_text(&h).iter().any(|t| t.contains("Gaussian Blur")), "the row's name is painted in view");
@@ -529,6 +539,10 @@ fn a_selected_filter_stays_selected_when_scrolled_away() {
     scroll_to_bottom(&mut h, top);
     let blur = button(&h, "Gaussian Blur").expect("the row shows").center();
     click_at(&mut h, blur);
+    // fork(live-effects): selecting an effect opens its settings in Properties, which grows over
+    // the top of the Layers list, so from here the wheel goes to a point inside the list.
+    let top = crate::panel_docking::probe::group_rect(h.state(), &h.ctx, "layers").expect("Layers drawn").center();
+    scroll_to_bottom(&mut h, top);
     assert!(selected(&h, "Gaussian Blur"), "the click selects the filter");
     scroll_to_top(&mut h, top);
     let window = h.ctx.content_rect();
@@ -546,7 +560,7 @@ fn a_filter_dropped_over_the_header_skips_rows_scrolled_out_of_view() {
     let (mut h, a) = scrolling_panel(true);
     let (blur, offset) = ("filter.blur.gaussianBlur", "filter.other.offset");
     assert_eq!(filters(&h, a), [blur, offset]);
-    let fill = h.get_all_by_label("Fill").next().unwrap().rect();
+    let fill = header(&h);
     // Offset (the upper row) lies SUB_ROW_H-plus above Gaussian Blur's.
     let (blur_row, offset_row) = (button(&h, "Gaussian Blur").unwrap(), button(&h, "Offset").unwrap());
     let gap = offset_row.center().y - blur_row.center().y;

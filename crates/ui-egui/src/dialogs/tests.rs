@@ -293,8 +293,9 @@ fn enter_closes_an_alert_but_not_the_enter_that_opened_it() {
     let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(900.0, 600.0)).build_ui_state(|ui, app| show(app, ui.ctx()), app);
     PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::ALL[0]);
     h.run_steps(2);
+    // fork(locks): not a "layer is locked" alert, which Imagine turns into the lock toast at once.
     let alert = |h: &mut egui_kittest::Harness<'static, PhotocraftApp>| {
-        h.state_mut().ui.open_dialog(DialogKind::Error, json!({"message": crate::move_lock::MESSAGE}).as_object().cloned().unwrap_or_default())
+        h.state_mut().ui.open_dialog(DialogKind::Error, json!({"message": "Could not complete your request."}).as_object().cloned().unwrap_or_default())
     };
     // Raised in the frame its own ↩ arrives: that ↩ leaves it open.
     alert(&mut h);

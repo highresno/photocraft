@@ -12,7 +12,7 @@ fn harness() -> Harness<'static, PhotocraftApp> {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 200, "height": 120})).unwrap();
     s.execute("layer.new.layer", json!({"name": "Paint"})).unwrap();
-    let mut h = Harness::builder().with_size(vec2(1440.0, 1000.0)).with_max_steps(64).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(vec2(1440.0, 1600.0)).with_max_steps(64).build_eframe(move |cc| {
         PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());
         PhotocraftApp::new(s, crate::Services::default())
     });
@@ -110,32 +110,33 @@ fn pressing_the_arrow_and_dragging_sets_the_value_and_closes_on_release() {
     }
 }
 
+/// fork(layers-panel): in Imagine the layer's Opacity sits in the Properties panel as a slider row
+/// (UPSTREAM.md › Layers panel header); a drag along it is still one history step.
 #[test]
 fn scrubbing_the_number_is_one_history_step() {
     let mut h = harness();
-    let arrow = by_role(&h, "Opacity", Role::Button).unwrap();
-    // The number is the spin button just left of the ▾.
-    let field = h
-        .query_all_by_role(Role::SpinButton)
-        .map(|n| n.rect())
-        .find(|r| r.y_range().contains(arrow.center().y) && r.right() <= arrow.left() + 1.0 && r.right() >= arrow.left() - 30.0)
-        .expect("the Opacity number");
+    // Properties scrolls its body: bring the row into view first.
+    h.get_by_role_and_label(Role::Slider, "Opacity").scroll_to_me();
+    h.run_steps(4);
+    let slider = by_role(&h, "Opacity", Role::Slider).expect("the Opacity slider");
     let before = steps(&h);
-    drag(&mut h, field.center(), field.center() - vec2(40.0, 0.0));
+    drag(&mut h, slider.center() + vec2(60.0, 0.0), slider.center());
     let v = layer(&h).opacity;
-    assert!(v < 0.95, "scrubbed down, got {v}");
-    assert_eq!(steps(&h), before + 1, "a scrub is one history step");
+    assert!(v < 0.95, "dragged down, got {v}");
+    assert_eq!(steps(&h), before + 1, "a drag is one history step");
 }
 
+/// Photoshop greys Opacity for the Background. fork(layers-panel): Imagine's Properties panel shows
+/// the Document properties for the Background (as Photoshop's does), so there is no Opacity to change.
 #[test]
 fn the_background_layer_has_no_pop_up_slider() {
     let mut h = harness();
     let bg = h.state().session.active().unwrap().doc.layers[0].id.0;
     h.state_mut().run("layer.select", json!({"layer": bg})).unwrap();
     h.run_steps(8);
-    let arrow = by_role(&h, "Opacity", Role::Button).unwrap();
-    click(&mut h, arrow.center());
-    assert!(by_role(&h, "Opacity", Role::Slider).is_none(), "Photoshop greys Opacity for the Background");
+    for role in [Role::Slider, Role::SpinButton, Role::Button] {
+        assert!(by_role(&h, "Opacity", role).is_none(), "no {role:?} Opacity for the Background");
+    }
 }
 
 #[test]
@@ -167,18 +168,21 @@ fn dragging_opacity_and_fill_labels_scrubs_percentages_in_one_history_step() {
     }
 }
 
+/// fork(layers-panel): upstream keeps the Layers header's Opacity and Fill greyed with no layer
+/// selected. Imagine shows them only in Properties, which shows the Document properties then, so
+/// nothing can change a layer's Opacity or Fill (UPSTREAM.md › Layers panel header).
 #[test]
 fn opacity_and_fill_stay_visible_but_disabled_with_no_layer_selected() {
     let mut h = harness();
+    assert!(by_role(&h, "Opacity", Role::Slider).is_some(), "with a layer, Properties shows Opacity");
     h.state_mut().session.execute("select.deselectLayers", json!({})).unwrap();
     h.run_steps(4);
     assert!(h.state().session.active().unwrap().active_layer.is_none());
     for name in ["Opacity", "Fill"] {
-        let node = h
-            .query_all_by_role(Role::Button)
-            .find(|n| n.accesskit_node().label().as_deref() == Some(name))
-            .unwrap_or_else(|| panic!("{name}: the control disappeared with no layer selected"));
-        assert!(node.accesskit_node().is_disabled(), "{name}: should be greyed out");
+        for role in [Role::Slider, Role::SpinButton] {
+            let enabled = h.query_all_by_role(role).any(|n| n.accesskit_node().label().as_deref() == Some(name) && !n.accesskit_node().is_disabled());
+            assert!(!enabled, "{name}: no live {role:?} with no layer selected");
+        }
     }
 }
 

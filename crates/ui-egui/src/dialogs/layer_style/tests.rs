@@ -893,7 +893,8 @@ fn inner_glow_center_source_survives_ok() {
 #[test]
 fn glows_show_and_keep_technique_and_range() {
     let keys = |kind: &str| spec(kind).iter().map(|(k, _, _)| *k).collect::<Vec<_>>();
-    assert_eq!(keys("innerGlow"), ["blend", "opacity", "color", "technique", "source", "choke", "size", "contour", "range", "noise"]);
+    // fork: Inner Glow ends with Imagine's Ignore Artboard Edges (UPSTREAM.md › Layer styles ignore the artboard edge).
+    assert_eq!(keys("innerGlow"), ["blend", "opacity", "color", "technique", "source", "choke", "size", "contour", "range", "noise", "ignoreCanvasEdges"]);
     assert_eq!(keys("outerGlow"), ["blend", "opacity", "color", "technique", "spread", "size", "contour", "range", "noise"]);
     let mut s = session();
     s.execute("layer.layerStyle.innerGlow", json!({"technique": "precise", "range": 30})).unwrap();
@@ -1216,8 +1217,10 @@ fn preview_off_shows_the_original_until_reenabled() {
 fn issue_steps_disable_stroke_add_overlay_untick_preview() {
     let mut s = session();
     s.execute("edit.fill", json!({"contents": "color", "color": "#ff0000"})).unwrap();
-    // Steps 1-3: a stroke is enabled and OK'd; reopening the dialog loads it enabled.
-    s.execute("layer.layerStyle.stroke", json!({"size": 40, "position": "inside", "color": "#00ff00"})).unwrap();
+    // Steps 1-3: a stroke is enabled and OK'd; reopening the dialog loads it enabled. fork: Imagine's
+    // stroke skips the canvas edge by default (Ignore Artboard Edges), which would leave this
+    // canvas-filling layer without a stroke, so it is off here.
+    s.execute("layer.layerStyle.stroke", json!({"size": 40, "position": "inside", "color": "#00ff00", "ignoreCanvasEdges": false})).unwrap();
     let st = s.active().unwrap();
     let id = st.active_layer.unwrap();
     let mut f = initial_fields(st.doc.layer(id).unwrap(), None, st.doc.global_light.angle);

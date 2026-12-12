@@ -1,89 +1,72 @@
 use super::*;
 
+/// fork(toolbar): a tool letter enters its group at the main (first toolbar) tool, not the
+/// last one used; the same letter again steps through the group (UPSTREAM.md › A tool key always
+/// picks the main tool). Upstream (#2608) brought back the group's last-used tool.
 #[test]
-fn tool_key_brings_back_the_groups_last_used_tool() {
+fn tool_key_enters_its_group_at_the_main_tool_and_steps_inside_it() {
     use crate::state::Tool;
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
     let ctx = egui::Context::default();
-    let press = |app: &mut PhotocraftApp, key, modifiers| {
-        let raw = egui::RawInput {
-            events: vec![
-                egui::Event::ModifiersChanged(modifiers),
-                egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers },
-                egui::Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers },
-            ],
-            ..Default::default()
-        };
-        ctx.begin_pass(raw);
-        handle(app, &ctx);
-        ctx.end_pass().textures_delta.clear();
-    };
-    // Plain-key cycling (the pref is on by default, as in Photoshop).
-    app.session.edit_prefs(|p| p.tools.use_shift_key_for_tool_switch = false);
-    // Polygonal Lasso picked from the toolbar flyout, then the Brush (#2608).
+    // Polygonal Lasso picked from the toolbar flyout, then the Brush.
     app.ui.tool = Tool::PolygonLasso;
-    press(&mut app, Key::B, Modifiers::NONE);
+    tap_key(&mut app, &ctx, Key::B, Modifiers::NONE);
     assert_eq!(app.ui.tool, Tool::Brush);
-    press(&mut app, Key::L, Modifiers::NONE);
-    assert_eq!(app.ui.tool, Tool::PolygonLasso);
-    // Within the group, L still cycles; leaving and coming back keeps the new pick.
-    press(&mut app, Key::L, Modifiers::NONE);
-    assert_eq!(app.ui.tool, Tool::MagneticLasso);
-    press(&mut app, Key::M, Modifiers::NONE);
+    tap_key(&mut app, &ctx, Key::L, Modifiers::NONE);
+    assert_eq!(app.ui.tool, Tool::Lasso, "L enters at the main tool");
+    tap_key(&mut app, &ctx, Key::L, Modifiers::NONE);
+    assert_eq!(app.ui.tool, Tool::PolygonLasso, "L again steps");
+    tap_key(&mut app, &ctx, Key::M, Modifiers::NONE);
     assert_eq!(app.ui.tool, Tool::RectMarquee);
-    press(&mut app, Key::L, Modifiers::NONE);
-    assert_eq!(app.ui.tool, Tool::MagneticLasso);
-    // Use Shift Key for Tool Switch: the plain key also returns to the last-used tool.
-    app.session.edit_prefs(|p| p.tools.use_shift_key_for_tool_switch = true);
-    press(&mut app, Key::B, Modifiers::NONE);
-    press(&mut app, Key::L, Modifiers::NONE);
-    assert_eq!(app.ui.tool, Tool::MagneticLasso);
+    tap_key(&mut app, &ctx, Key::L, Modifiers::NONE);
+    assert_eq!(app.ui.tool, Tool::Lasso, "coming back starts at the main tool again");
 }
 
-/// #3296: by default T keeps the current type tool and only Shift+T cycles, as in Photoshop.
+/// fork(toolbar): T steps through the type tools with or without Shift, whatever the old "Use
+/// Shift Key for Tool Switch" setting holds (it is gone from Preferences). Upstream (#3296) kept
+/// the tool on a plain T by default.
 #[test]
-fn shift_key_tool_switch_is_the_default() {
+fn t_and_shift_t_both_step_through_the_type_tools() {
     use crate::state::Tool;
-    let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
-    let ctx = egui::Context::default();
-    let press = |app: &mut PhotocraftApp, modifiers| {
-        let raw = egui::RawInput {
-            events: vec![
-                egui::Event::ModifiersChanged(modifiers),
-                egui::Event::Key { key: Key::T, physical_key: None, pressed: true, repeat: false, modifiers },
-                egui::Event::Key { key: Key::T, physical_key: None, pressed: false, repeat: false, modifiers },
-            ],
-            ..Default::default()
-        };
-        ctx.begin_pass(raw);
-        handle(app, &ctx);
-        ctx.end_pass().textures_delta.clear();
-    };
-    app.ui.tool = Tool::Type;
-    press(&mut app, Modifiers::NONE);
-    press(&mut app, Modifiers::NONE);
-    assert_eq!(app.ui.tool, Tool::Type);
-    press(&mut app, Modifiers::SHIFT);
-    assert_ne!(app.ui.tool, Tool::Type);
-    // A stored "off" restores plain-key cycling.
-    app.session.edit_prefs(|p| p.tools.use_shift_key_for_tool_switch = false);
-    app.ui.tool = Tool::Type;
-    press(&mut app, Modifiers::NONE);
-    assert_ne!(app.ui.tool, Tool::Type);
+    for shift_switch in [true, false] {
+        let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
+        let ctx = egui::Context::default();
+        app.session.edit_prefs(|p| p.tools.use_shift_key_for_tool_switch = shift_switch);
+        for m in [Modifiers::NONE, Modifiers::SHIFT] {
+            app.ui.tool = Tool::Type;
+            tap_key(&mut app, &ctx, Key::T, m);
+            assert_ne!(app.ui.tool, Tool::Type, "{m:?}, setting {shift_switch}: T steps on");
+            assert_eq!(app.ui.tool.key(), Tool::Type.key(), "and stays with the type tools");
+        }
+    }
 }
 
-/// A tool with a shortcut of its own leaves its letter (#4086) but stays in the history: the letter
-/// falls back on the last tool it still picks, not on its group's first.
+/// A tool with a shortcut of its own leaves its letter (#4086): the letter steps past it.
 #[test]
-fn a_tool_key_passes_over_a_remapped_tool_to_the_last_one_it_picks() {
+fn a_tool_key_passes_over_a_remapped_tool() {
     use crate::state::Tool;
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
     let ctx = egui::Context::default();
     app.run("prefs.set", json!({"path": "shortcuts.tools.select.polygonLasso", "value": "F6"})).unwrap();
-    app.ui.remember_group_tool(Tool::MagneticLasso);
-    app.ui.remember_group_tool(Tool::PolygonLasso);
-    press_key(&mut app, &ctx, Key::L, Modifiers::NONE);
-    assert_eq!(app.ui.tool, Tool::MagneticLasso);
+    app.ui.tool = Tool::Brush;
+    tap_key(&mut app, &ctx, Key::L, Modifiers::NONE);
+    assert_eq!(app.ui.tool, Tool::Lasso);
+    tap_key(&mut app, &ctx, Key::L, Modifiers::NONE);
+    assert_eq!(app.ui.tool, Tool::MagneticLasso, "L skips the remapped Polygonal Lasso");
+}
+
+/// One press and release of `key`.
+fn tap_key(app: &mut PhotocraftApp, ctx: &egui::Context, key: Key, modifiers: Modifiers) {
+    ctx.begin_pass(egui::RawInput {
+        events: vec![
+            egui::Event::ModifiersChanged(modifiers),
+            egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers },
+            egui::Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers },
+        ],
+        ..Default::default()
+    });
+    handle(app, ctx);
+    ctx.end_pass().textures_delta.clear();
 }
 
 /// #3109: on a German layout Ö / # (physical `;` / `\`) step the brush size and ⇧Ö / ⇧#

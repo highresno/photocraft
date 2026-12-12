@@ -121,7 +121,9 @@ fn effects_menu_groups_effects_by_what_they_do() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({"width": 32, "height": 32})).unwrap();
     let items = menu_items(&app);
-    let path = |id: &str| items.iter().find(|i| i.id == id && i.path.first().is_some_and(|p| p == "Filter")).map(|i| i.path.clone()).unwrap_or_else(|| panic!("{id} missing"));
+    let path = |id: &str| {
+        items.iter().find(|i| i.id == id && i.path.first().is_some_and(|p| p == "Filter")).map(|i| i.path.clone()).unwrap_or_else(|| panic!("{id} missing"))
+    };
     assert_eq!(path("filter.other.colorToAlpha"), ["Filter", "Correct"]);
     assert_eq!(path("filter.other.offset"), ["Filter", "Distort"]);
     assert_eq!(path("filter.blurGallery.irisBlur"), ["Filter", "Blur"]);
@@ -135,7 +137,10 @@ fn effects_menu_groups_effects_by_what_they_do() {
         assert!(!groups.iter().any(|g| g.as_str() == gone), "{gone} is folded into a group: {groups:?}");
     }
     assert_eq!(groups.first().map(|g| g.as_str()), Some("Layer Styles"), "the layer effects come first");
-    assert!(!items.iter().any(|i| i.id == "filter.convertForSmartFilters" && i.path.first().is_some_and(|p| p == "Filter")), "every effect is live: no Convert to Smart Object here");
+    assert!(
+        !items.iter().any(|i| i.id == "filter.convertForSmartFilters" && i.path.first().is_some_and(|p| p == "Filter")),
+        "every effect is live: no Convert to Smart Object here"
+    );
 }
 
 #[test]
@@ -157,6 +162,7 @@ fn menu_bar_labels_have_horizontal_padding_and_open_menus() {
             let font = egui::TextStyle::Button.resolve(&harness.ctx.global_style());
             let mut right = 0.0;
             for label in TOP_MENUS {
+                let label = crate::hr_labels::top_menu(label); // fork: Filter reads Effects
                 let rect = harness.get_by_label(label).rect();
                 let text_width = harness.ctx.fonts_mut(|fonts| fonts.layout_no_wrap(label.into(), font.clone(), egui::Color32::WHITE).size().x);
                 assert!(rect.width() >= text_width + 11.5, "{theme:?}: {label} lacks horizontal padding");
@@ -502,10 +508,11 @@ fn tall_menu_scrolls_with_mouse_wheel_on_short_display() {
     );
     PhotocraftApp::setup_context(&harness.ctx, crate::theme::ThemeKind::ALL[0]);
     harness.run_steps(3);
-    harness.get_by_label("Effects").click();
+    // fork: Imagine's Effects menu opens on its own tabbed list, so the tall Layer menu is used.
+    harness.get_by_label("Layer").click();
     harness.run_steps(3);
 
-    let item = harness.get_by_label_contains("Filter Gallery…");
+    let item = harness.get_by_label_contains("Duplicate Layer");
     let before = item.rect().top();
     harness.hover_at(item.rect().center());
     harness.event(egui::Event::MouseWheel {
@@ -517,7 +524,7 @@ fn tall_menu_scrolls_with_mouse_wheel_on_short_display() {
     });
     harness.run_steps(4);
 
-    let after = harness.get_by_label_contains("Filter Gallery…").rect().top();
+    let after = harness.get_by_label_contains("Duplicate Layer").rect().top();
     assert!(after < before - 1.0, "mouse wheel should move tall menu content: {before} -> {after}");
 }
 

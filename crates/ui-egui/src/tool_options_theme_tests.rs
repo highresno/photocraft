@@ -84,10 +84,12 @@ fn every_theme_shows_the_crop_options() {
     for theme in ThemeKind::ALL {
         let mut h = options_bar(theme, Tool::Crop);
         assert!(h.query_by_label_contains("Drag a crop box").is_none(), "{theme:?}: the hint replaced the options");
-        assert!(h.state().ui.tool_options.crop_delete);
+        // fork(artboards): Delete Cropped Pixels starts off in Imagine (UPSTREAM.md › The active
+        // artboard is the canvas); Photoshop starts with it on.
+        assert!(!h.state().ui.tool_options.crop_delete);
         h.get_by_label("Delete Cropped Pixels").click();
         h.run_steps(2);
-        assert!(!h.state().ui.tool_options.crop_delete, "{theme:?}: the checkbox turns Delete Cropped Pixels off");
+        assert!(h.state().ui.tool_options.crop_delete, "{theme:?}: the checkbox turns Delete Cropped Pixels on");
         h.state_mut().ui.tool_options.crop_ratio = "1:1".into();
         h.run_steps(2);
         h.get_by_label("Clear").click();

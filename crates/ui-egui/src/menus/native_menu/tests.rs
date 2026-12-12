@@ -609,7 +609,7 @@ fn the_title_bar_hides_its_menus_with_the_mac_menu_bar() {
             app
         });
         h.run_steps(4);
-        crate::menus::TOP_MENUS.iter().map(|t| h.query_all_by_label(t).count()).collect()
+        crate::menus::TOP_MENUS.iter().map(|t| h.query_all_by_label(crate::hr_labels::top_menu(t)).count()).collect()
     };
     let (in_window, native) = (counts(false), counts(true));
     for (i, title) in crate::menus::TOP_MENUS.iter().enumerate() {
