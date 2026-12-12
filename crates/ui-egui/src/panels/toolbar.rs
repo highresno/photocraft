@@ -49,7 +49,7 @@ pub(crate) const TOOL_SECTIONS: &[&[&[Tool]]] = &[
 
 /// The tool a slot shows: the current tool if it belongs to the slot, else the last one used
 /// (`group_tools`, most recent first), else the slot's first tool.
-pub(super) fn slot_tool(current: Tool, group_tools: &[Tool], slot: &[Tool]) -> Tool {
+pub(crate) fn slot_tool(current: Tool, group_tools: &[Tool], slot: &[Tool]) -> Tool {
     if slot.contains(&current) {
         return current;
     }
@@ -435,8 +435,8 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 more_slot_flyout(app, ui, &more, &t, side);
                 reveal_focused_control(ui);
             });
-        // fork(toolbar): the colour chips sit at the top (above); no Quick Mask or Screen Mode buttons, Q and
-        // F and the Select / View menus still run them (UPSTREAM.md › Toolbar colour chips on top).
+        // fork(toolbar): the colour chips sit at the top (above); no Quick Mask or Screen Mode buttons; F and
+        // the Select / View menus still run them (Q is the tool wheel) (UPSTREAM.md › Toolbar colour chips on top).
     });
 }
 

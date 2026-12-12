@@ -190,11 +190,9 @@ fn sub_span(s: &Slot) -> (f32, f32) {
     (s.mid() - total / 2.0, w)
 }
 
+/// The tool a pick of `slot` selects: the toolbar's own rule (active, else last used, else first).
 fn slot_tool(app: &PhotocraftApp, slot: &[Tool]) -> Tool {
-    if slot.contains(&app.ui.tool) {
-        return app.ui.tool;
-    }
-    app.ui.group_tools.iter().chain(slot).copied().find(|t| slot.contains(t)).unwrap_or(app.ui.tool)
+    crate::panels::toolbar::slot_tool(app.ui.tool, &app.ui.group_tools, slot)
 }
 
 /// Angle difference `a - b` folded into -180..180.
@@ -491,7 +489,8 @@ fn paint_tools(app: &PhotocraftApp, ui: &egui::Ui, t: &Tokens, w: &Wheel, slots:
         } else {
             t.icon
         };
-        let shown = s.tools.first().copied().unwrap_or(cur);
+        // As the toolbar slot: the active tool's own icon while it is active, else the standard one.
+        let shown = if on { cur } else { s.tools.first().copied().unwrap_or(cur) };
         paint_icon(ui, shown, polar(c, (R1 + R2) / 2.0 * k, s.mid()), 24.0 * k, alpha(tint, ease));
         if s.tools.len() > 1 {
             p.circle_filled(polar(c, (R2 - 7.0) * k, s.mid()), 2.0 * k, alpha(t.text_faint, ease));
@@ -526,7 +525,8 @@ fn paint_tools(app: &PhotocraftApp, ui: &egui::Ui, t: &Tokens, w: &Wheel, slots:
     }
     // The name of the tool under the pointer (else the current one), below the wheel.
     let named = match here {
-        Hit::Slot(i) => slots.get(i).and_then(|s| s.tools.first().copied()),
+        // The tool a release here picks, so the name never promises another one.
+        Hit::Slot(i) => slots.get(i).map(|s| slot_tool(app, &s.tools)),
         Hit::Sub(i, j) => slots.get(i).and_then(|s| s.tools.get(j)).copied(),
         _ => None,
     }
