@@ -453,7 +453,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Layer", "Distribute"], "Vertically", None, "layer.distribute.vertically"),
     (&["Layer"], "---", None, "---"),
     (&["Layer"], "Lock Layers…", Some("Cmd+/"), "layer.lockLayers"),
-    (&["Layer"], "Unlock All Layers", None, "layer.unlockAll"), // fork: UPSTREAM.md › Locked layers stay locked
+    (&["Layer"], "Unlock All Layers", None, "layer.unlockAll"), // fork(locks): UPSTREAM.md › Locked layers stay locked
     (&["Layer"], "---", None, "---"),
     (&["Layer"], "Link Layers", None, "layer.linkLayers"),
     (&["Layer"], "Select Linked Layers", None, "layer.selectLinkedLayers"),

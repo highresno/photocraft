@@ -3953,6 +3953,7 @@ the same commit. Format:
 - On sync: nothing upstream; the file is ours.
 
 ### Locked layers stay locked (since 2026-12-07)
+- Area: [docs/fork/locks.md](docs/fork/locks.md)
 - What: a layer locked with the padlock (Lock All), or inside a locked group, can no longer be
   moved, transformed, painted, edited, deleted or given new effects, by any tool or command,
   ours or upstream's. The step is taken back and the status bar says "Could not complete your
@@ -3995,6 +3996,11 @@ the same commit. Format:
   - On sync: keep the `narrow_selection` retry in `dispatch`, the `hr_lock_violation` call in
     `apply_job`, the `adopt` line in `dialogs::show`, and the `locks_at(..).all` skip in
     `select_all_layers` and `pick_shape_at`.
+- 2026-12-12 review: toasts shown at once stack instead of covering each other
+  (`widgets/hr_toast.rs`); the locked toast stays while the pointer is on it and always names the
+  layer ("Layer "X" is locked", also for upstream's alerts); locked keyframes and drawings in the
+  timeline show the same toast with Unlock (`hr_lock_toast::refuse`, `panels/hr_anim.rs`) instead
+  of a status-bar line; the guard also compares a locked layer's per-frame masks.
 
 ### Save prompt at the pointer (since 2026-12-06)
 - What: closing an unsaved document with the × on its tab, or a middle click on the tab, opens the

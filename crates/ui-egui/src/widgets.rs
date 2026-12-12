@@ -22,7 +22,7 @@ pub mod field_tab;
 pub mod field_wheel;
 mod fields;
 mod hr_section; // fork: section header with an on/off box
-pub mod hr_toast; // fork: toast card (Updates, locked layers)
+pub mod hr_toast; // fork(locks, updater): toast card (Updates, locked layers)
 pub use hr_section::toggle_section;
 mod label_column;
 pub(super) mod numeric_expression;

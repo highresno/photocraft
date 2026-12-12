@@ -651,7 +651,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         };
         let _language = crate::i18n::language_scope(lang);
         let interactive = top == Some(d.id);
-        // fork: a locked-layer alert is a toast with Unlock (UPSTREAM.md › Locked layers stay locked).
+        // fork(locks): a locked-layer alert is a toast with Unlock (UPSTREAM.md › Locked layers stay locked).
         if crate::hr_lock_toast::adopt(app, ctx, &d) {
             continue;
         }

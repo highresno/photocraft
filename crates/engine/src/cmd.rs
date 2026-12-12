@@ -106,7 +106,7 @@ pub mod history_menu_cmds;
 pub mod history_options_cmds;
 pub mod history_select_cmds;
 pub mod history_source_cmds;
-pub mod hr_lock_cmds; // fork: Unlock All Layers, Lock Others (UPSTREAM.md › Locked layers stay locked)
+pub mod hr_lock_cmds; // fork(locks): Unlock All Layers, Lock Others (UPSTREAM.md › Locked layers stay locked)
 pub mod hr_shy_cmds;
 pub mod image_cmds;
 pub mod layer_copy_cmds;
@@ -350,10 +350,10 @@ fn build() -> Vec<CommandSpec> {
                     }
                     d
                 } else if let Some(c) = background.filter(|_| p.get("backgroundLayer").and_then(Value::as_str) == Some("fill")) {
-                    // fork: Magnus's New Document makes the bottom layer a locked Solid Color
+                    // fork(shell, locks): Magnus's New Document makes the bottom layer a locked Solid Color
                     // fill layer named "Background" instead of a locked pixel Background.
                     let mut d = Document::new(name, Size::new(w, h), mode, depth);
-                    d.layers.push(crate::artboard_cmds::hr_model::locked_background(c)); // fork: locked (UPSTREAM.md › Locked layers stay locked)
+                    d.layers.push(crate::artboard_cmds::hr_model::locked_background(c)); // fork(locks): locked (UPSTREAM.md › Locked layers stay locked)
                     d
                 } else if let Some(c) = background {
                     Document::with_background(name, Size::new(w, h), mode, depth, c)

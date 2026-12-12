@@ -1840,9 +1840,9 @@ impl Session {
         if r.is_ok() {
             let _ = crate::filters_ext::resolve_shape_path(self, id, &mut params);
         }
-        // fork: a fully locked layer that changed takes the step back (UPSTREAM.md › Locked layers stay locked).
+        // fork(locks): a fully locked layer that changed takes the step back (UPSTREAM.md › Locked layers stay locked).
         let refused = if r.is_ok() && pending.is_none() { self.hr_lock_violation(id, before.as_ref()) } else { None };
-        // fork: with locked and unlocked layers selected, the locked ones leave the selection and
+        // fork(locks): with locked and unlocked layers selected, the locked ones leave the selection and
         // the command runs again on the rest, as in Illustrator (UPSTREAM.md › Locked layers stay
         // locked). Once: the second run has no locked layer selected.
         if refused.is_some() && crate::hr_lock_guard::narrow_selection(self) {
@@ -1906,7 +1906,7 @@ impl Session {
         out
     }
 
-    /// fork: [`crate::hr_lock_guard::violation`] of the command just run; when there is one, the
+    /// fork(locks): [`crate::hr_lock_guard::violation`] of the command just run; when there is one, the
     /// document before it is current again (UPSTREAM.md › Locked layers stay locked).
     fn hr_lock_violation(&mut self, id: &str, before: Option<&(Arc<Document>, u64)>) -> Option<String> {
         let (doc, revision) = before?;
@@ -2126,7 +2126,7 @@ impl Session {
         // contract as synchronous dispatch without truncating work done while the worker ran.
         let nested_from = self.journal.len();
         let recording = if *journal && crate::actions_cmds::replayable(command) { self.actions.recording.take() } else { None };
-        // fork: a background job (a filter, say) that changed a locked layer is taken back too
+        // fork(locks): a background job (a filter, say) that changed a locked layer is taken back too
         // (UPSTREAM.md › Locked layers stay locked).
         let lock_before = target.and_then(|i| self.docs.get(i)).map(|st| (st.doc.clone(), st.revision));
         let r = match apply {

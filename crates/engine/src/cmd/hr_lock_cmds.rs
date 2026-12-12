@@ -1,4 +1,4 @@
-//! fork: Unlock All Layers and Lock Others (UPSTREAM.md › Locked layers stay locked), as in
+//! fork(locks): Unlock All Layers and Lock Others (UPSTREAM.md › Locked layers stay locked), as in
 //! Illustrator: Unlock All frees every layer at once; Lock Others (⌥-click a row's padlock) locks
 //! every layer but the one clicked, or frees them again when they all are.
 
