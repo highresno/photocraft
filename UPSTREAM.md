@@ -949,6 +949,9 @@ the same commit. Format:
   the Layers artboard row stays unselectable. A press on a "+" button or handle is hit-tested
   unsnapped (`artboard_tool::press_event`, hook in `canvas/tool_input.rs`), since snapping could
   pull the click off the button onto the board edge.
+- 2026-12-12 (Magnus, feature review: yes): the footer's text button "Edit Artboards" is now an
+  ordinary icon button with the Artboard tool's icon, like the panel's trash and +, lit while the
+  boards are unlocked (`hr_edit_artboards::footer_button`, `panels/hr_artboards.rs` footer row).
 
 ### Artboards past the top and left (since 2026-12-08)
 - Area: [docs/fork/artboards.md](docs/fork/artboards.md)

@@ -33,7 +33,7 @@ Slug: `artboards` · Code tag: `fork(artboards)` · Last reviewed: 2026-12-12
 - **Artboards panel** (UPSTREAM.md › Artboards panel): Window › Artboards (tab 4 of the
   Navigator group). Rows top first (shape, name, size, layer count). Click = active board,
   double-click = zoom to it, middle-click = delete, right-click = Zoom to Artboard, Rename,
-  Duplicate, Add Artboard Beside, Delete. Footer: trash, +, Edit Artboards. The Layers panel shows
+  Duplicate, Add Artboard Beside, Delete. Footer: trash, +, Artboard tool (icon button, lit while boards are unlocked). The Layers panel shows
   only the active board's layers under a header line (double-click = Artboard Size); the All
   Artboards button in the Layers header shows every board. A press with a painting/drawing tool
   inside another board first selects that board's top layer. Smart Object rows say "linked ×N";
@@ -134,7 +134,7 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
   - `crates/engine/src/cmd/artboard_cmds/hr_board_ops.rs` - Image Rotation (incl. Arbitrary, guides follow), Trim, Reveal All on the active board.
   - `crates/engine/tests/hr_artboard_membership.rs` - the model's own test binary (global switch), incl. the `doc.bounds()` ratchet.
   - `crates/ui-egui/src/panels/hr_artboards.rs` - Artboards panel, Layers scope, All button, linked label, Duplicate to Artboard.
-  - `crates/ui-egui/src/tools/hr_edit_artboards.rs` - Edit Artboards switch and footer button.
+  - `crates/ui-egui/src/tools/hr_edit_artboards.rs` - Edit Artboards switch and the footer's Artboard tool icon button.
   - `crates/ui-egui/src/canvas/hr_canvas.rs` - shell view of the canvas.
   - `crates/ui-egui/src/canvas/hr_off_board.rs` - faint off-board layers, `GHOST_ALPHA`.
   - `crates/ui-egui/src/canvas/hr_board_origin.rs` - view follows `hr_origin`.

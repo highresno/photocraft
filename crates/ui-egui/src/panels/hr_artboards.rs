@@ -500,8 +500,8 @@ fn footer_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, current: Option<Scope>
             };
             report(app, r);
         }
-        // fork(artboards): UPSTREAM.md › Edit Artboards toggle
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| crate::tools::hr_edit_artboards::footer_button(app, ui));
+        // fork(artboards): UPSTREAM.md › Edit Artboards toggle (an Artboard tool icon button since 2026-12-12)
+        crate::tools::hr_edit_artboards::footer_button(app, ui);
     });
 }
 

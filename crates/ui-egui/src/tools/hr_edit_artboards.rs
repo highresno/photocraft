@@ -2,7 +2,7 @@
 //!
 //! Artboards are locked on the canvas: no other tool moves or resizes them, and a click never
 //! picks one. The Artboard tool is the way to edit them, as in Illustrator: picking it (toolbar,
-//! ⇧V, the Edit Artboards button in the Artboards panel) unlocks the boards, and picking any tool
+//! ⇧V, the Artboard tool button in the Artboards panel's footer) unlocks the boards, and picking any tool
 //! but Artboard, Hand, Zoom or Rotate View locks them again and goes back to working on the
 //! board's layers. The board itself is never made the selected layer by this (the Layers panel's
 //! artboard row stays unselectable); the tool works on the active layer's board. Off at start.
@@ -79,21 +79,23 @@ fn leave_board(app: &mut PhotocraftApp) {
     let _ = app.run("layer.select", json!({"layer": top.0}));
 }
 
-/// The compact Edit Artboards toggle for the Artboards panel's footer bar.
+/// The Artboards panel footer's Artboard tool button: an ordinary icon button like the panel's
+/// trash and +, showing the Artboard tool's own icon, lit while the boards are unlocked. A click
+/// picks the Artboard tool (or goes back to the previous tool), the same as the toolbar. It was a
+/// text button "Edit Artboards" until 2026-12-12 (Magnus: the tool already is the edit mode).
 pub(crate) fn footer_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     if !hr_model::enabled() {
         return;
     }
     let editing = on();
     let enabled = app.session.active().is_some_and(|st| st.doc.has_artboards());
-    let resp = ui
-        .add_enabled(enabled, egui::Button::new(egui::RichText::new(tl!("Edit Artboards")).size(12.0)).selected(editing).min_size(egui::vec2(0.0, 22.0)))
-        .on_hover_text(if editing {
-            tl!("Artboards can be moved and resized; clicks pick only artboards. Click to lock them again.")
-        } else {
-            tl!("Artboards are locked. Click to move or resize them.")
-        });
-    if resp.clicked() {
+    let tip = if editing {
+        tl!("Artboard Tool: artboards can be moved and resized. Click to lock them again.")
+    } else {
+        tl!("Artboard Tool: move and resize artboards")
+    };
+    let icon = crate::icons::tool_icon(Tool::Artboard);
+    if ui.add_enabled_ui(enabled, |ui| crate::icons::button(ui, icon, 24.0, editing, tip)).inner.clicked() {
         toggle(app);
     }
 }
