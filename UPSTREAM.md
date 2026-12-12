@@ -2756,7 +2756,8 @@ the same commit. Format:
   old automatic smart-object conversion (`transform_tool/hr_keep_quality.rs`) is gone. Saved in
   `.pcraft` (`hr_xform` on the layer: source surface + map; older files and other apps ignore it);
   PSD and flat exports write what the layer shows. A change in colour mode, or a write-back past
-  160 MP of original, drops the original (the layer keeps what it shows). Warp, selections being
+  160 MP of original, drops the original (the layer keeps what it shows) and the status bar says
+  so once (`hr_xform::take_notice`, shown from `app/frame.rs`; since 2026-12-12). Warp, selections being
   transformed and masks still resample as upstream does; their result is written back.
 - Why: Magnus (2026-12-07): auto smart object stopped him painting on pencil strokes and photos
   after a transform; he agreed to Affinity-style layers that keep their original instead.

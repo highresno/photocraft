@@ -68,7 +68,8 @@ always what it shows, so the compositor, tools, selections and PSD export never 
   move) creates the original when the preference is on.
 - `reconcile`: after other edits, a whole-pixel move only moves the map; anything else is sampled
   back (bilinear, alpha-weighted) tile by tile where pixels changed. Colour-mode change, an
-  unusable map or a write-back past 160 MP of original drops the original.
+  unusable map or a write-back past 160 MP of original drops the original (`lose_original`), and
+  the status bar says so once (`hr_xform::take_notice`, read each frame in `app/frame.rs`).
 - `Session::hr_xform_sync`: `reconcile` on the active document before and after every dispatch
   (`jobs.rs`), so job results reach the original too.
 - `geometry` (hooked in `canvas_geom::transform_layer_geometry`): Image Size, Canvas Size, Crop and
@@ -207,8 +208,8 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
 - Strokes painted on a scaled-down layer are stored at the painted resolution (sampled up), not
   re-painted at full size.
 - Warp, transforming selected pixels and masks still resample; their result is written back.
-- Losing the original is silent: a colour-mode change or a write-back past 160 MP leaves only
-  what the layer shows, with no message.
+- A colour-mode change or a write-back past 160 MP still drops the original (now with a
+  status-bar message: `"X" no longer keeps its original pixels (…)`).
 - `.pcraft` files hold both the original and the shown pixels for every transformed layer.
 - Properties › Transform shows two W/H rows on such layers (px from upstream, % of the original).
 - The turned box is for one layer; several selected layers get an upright box.
@@ -226,3 +227,5 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
 - 2026-12-12: area review: tags, this doc; Reset Transform offered only when a pixel layer is
   actually scaled or turned. Move tool picking, select behind and isolation mode joined this
   area; isolation veil colour is a token.
+- 2026-12-12: a layer that loses its original says so in the status bar (colour mode, a change
+  too large to write back).

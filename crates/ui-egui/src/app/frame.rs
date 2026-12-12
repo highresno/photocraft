@@ -92,6 +92,12 @@ impl PhotocraftApp {
             self.ui.status = msg;
             self.ui.status_error = false;
         }
+        // fork(transform): a layer that can no longer keep its original says so (UPSTREAM.md ›
+        // Non-destructive layer transforms).
+        if let Some(msg) = photocraft_engine::hr_xform::take_notice() {
+            self.ui.status = msg;
+            self.ui.status_error = false;
+        }
         crate::hr_genfill_ui::tick(self, ctx); // fork(generative-fill): UPSTREAM.md › Generative Fill (later variants)
         // fork(live-effects): slow live Effects render in the background; keep drawing frames until they land,
         // and say so when one can't render (UPSTREAM.md › Live Effects).

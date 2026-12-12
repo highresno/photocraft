@@ -17,8 +17,8 @@
 //! The layer stays an ordinary pixel layer everywhere else: compositing, tools, PSD export (which
 //! writes what it shows) and selections never see the original.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use photocraft_algo::transform::{Homography, Interp, warp_surface_with};
 use photocraft_doc::hr_xform::PixelXform;
@@ -33,6 +33,22 @@ static ENABLED: AtomicBool = AtomicBool::new(true);
 
 /// Most original pixels one write-back may touch; past it the layer keeps only what it shows.
 const WRITE_BACK_BUDGET: u64 = 160_000_000;
+
+/// A layer that just lost its original, said once in the status bar ([`take_notice`]).
+static NOTICE: Mutex<Option<String>> = Mutex::new(None);
+
+/// The last "layer no longer keeps its original" message, once. The app shows it in the status
+/// bar, so a later blurry scale-up has a reason.
+pub fn take_notice() -> Option<String> {
+    NOTICE.lock().unwrap_or_else(PoisonError::into_inner).take()
+}
+
+fn lose_original(l: &mut Layer, why: &str) {
+    if l.hr_xform.take().is_some() {
+        let msg = format!("\"{}\" no longer keeps its original pixels ({why}); scaling it up again will be softer", l.name);
+        *NOTICE.lock().unwrap_or_else(PoisonError::into_inner) = Some(msg);
+    }
+}
 
 pub(crate) fn set_enabled(on: bool) {
     ENABLED.store(on, Ordering::Relaxed);
@@ -134,8 +150,12 @@ pub(crate) fn reconcile(l: &mut Layer) {
         return;
     };
     let Some(x) = l.hr_xform.as_deref_mut() else { return };
-    if x.source.format() != content.format() || x.rendered.changed_rect(content).is_none() || !x.valid() {
-        l.hr_xform = None;
+    if x.source.format() != content.format() {
+        lose_original(l, "the colour mode changed");
+        return;
+    }
+    if x.rendered.changed_rect(content).is_none() || !x.valid() {
+        lose_original(l, "the change can't be mapped back");
         return;
     }
     if let Some((dx, dy)) = moved_by(&x.rendered, content) {
@@ -145,7 +165,7 @@ pub(crate) fn reconcile(l: &mut Layer) {
     }
     match write_back(x, content) {
         Some(()) => x.rendered = content.clone(),
-        None => l.hr_xform = None,
+        None => lose_original(l, "the change is too large to write back"),
     }
 }
 
@@ -406,5 +426,21 @@ mod tests {
         reconcile(&mut l);
         let (_, map) = original(&l).unwrap();
         assert_eq!((map[2], map[5]), (5.0, 3.0));
+    }
+
+    #[test]
+    fn losing_the_original_on_a_colour_mode_change_says_so() {
+        use serde_json::json;
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 200, "height": 200})).unwrap();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[40, 40], [160, 40]], "size": 6, "hardness": 1.0})).unwrap();
+        let id = s.active().unwrap().active_layer.unwrap();
+        s.execute("edit.transform", json!({"scaleX": 25, "scaleY": 25})).unwrap();
+        assert!(original_of(&s, id).is_some());
+        let _ = take_notice();
+        s.execute("image.mode.grayscale", json!({})).unwrap();
+        assert!(original_of(&s, id).is_none(), "another colour mode drops the original");
+        assert!(take_notice().is_some_and(|m| m.contains("colour mode")), "and says so");
     }
 }
