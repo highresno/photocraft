@@ -998,7 +998,7 @@ fn header(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, rect: Rect, acts: &
     if in_frames
         && ui
             .add(egui::Button::new(egui::RichText::new(tl!("New drawing")).color(t.text_dim)).frame(false).min_size(vec2(0.0, 26.0)))
-            .on_hover_text(tl!("New drawing at the playhead on the selected Drawing layer"))
+            .on_hover_text(tl!("New drawing at the playhead on the selected layer drawn per frame"))
             .clicked()
     {
         acts.push(("anim.drawing".into(), json!({"auto": true})));

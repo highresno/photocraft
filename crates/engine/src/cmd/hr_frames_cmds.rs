@@ -104,7 +104,7 @@ fn drawing_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let target = explicit.or(st.active_layer).ok_or_else(|| bad(CMD, "no layer"))?;
     let doc = st.doc.clone();
     let doc = &*doc;
-    let group = frames_of(doc, target).ok_or_else(|| bad(CMD, "not a Drawing layer"))?;
+    let group = frames_of(doc, target).ok_or_else(|| bad(CMD, "the layer is not drawn per frame (turn on Draw per Frame first)"))?;
     let f = current(doc);
     let all = cells(doc, group);
     let covering = all.iter().find(|(_, c)| cell_covers(*c, f)).copied();
@@ -185,7 +185,7 @@ fn draw_per_frame(s: &mut Session, p: &Value) -> Result<Value> {
         return Ok(json!({"layer": id.0, "on": false}));
     }
     if !matches!(l.content, photocraft_doc::LayerContent::Raster(_)) || l.is_group() || l.video.is_some() || frames_of(&st.doc, id).is_some() {
-        return Err(bad(CMD, "only a pixel layer can become a Drawing layer"));
+        return Err(bad(CMD, "only a pixel layer can be drawn per frame"));
     }
     unlocked(CMD, &st.doc, id)?;
     let has_pixels = matches!(&l.content, photocraft_doc::LayerContent::Raster(r) if r.tile_count() > 0);
@@ -279,7 +279,7 @@ fn cell_params(cmd: &str, p: &Value, doc: &Document, need_len: bool) -> Result<V
         let l = doc.layer(id).ok_or_else(|| bad(cmd, format!("no layer {}", id.0)))?;
         let group = frames_of(doc, id)
             .filter(|g| *g != id && cell(l).is_some())
-            .ok_or_else(|| bad(cmd, format!("layer {} is not a drawing of a Drawing layer", id.0)))?;
+            .ok_or_else(|| bad(cmd, format!("layer {} is not a drawing of a layer drawn per frame", id.0)))?;
         unlocked(cmd, doc, group)?;
         out.push((group, id, start, len));
     }
@@ -408,7 +408,7 @@ fn delete_cells(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         if n == 0 {
-            return Err(bad(CMD, "no drawings of a Drawing layer"));
+            return Err(bad(CMD, "no drawings of a layer drawn per frame"));
         }
         Ok(json!({ "deleted": n }))
     })
