@@ -65,9 +65,6 @@ pub enum Pick {
     NewPreset,
     /// Import brushes (.abr) with the file dialog.
     Import,
-    // fork(brushes): the Colors row (UPSTREAM.md › Brush shortcuts and popup).
-    /// The Colors row: edit, switch or reset the foreground and background colours.
-    Color(crate::hr_brush_popup::ColorPick),
 }
 
 impl Pick {
@@ -75,8 +72,6 @@ impl Pick {
     /// anything that opens another panel or dialog.
     pub fn closes(&self) -> bool {
         matches!(self, Pick::List(Action::Choose(_)) | Pick::OpenSettings | Pick::Import)
-            // fork(brushes): the Colors row's chips open the Color Picker.
-            || matches!(self, Pick::Color(crate::hr_brush_popup::ColorPick::Foreground | crate::hr_brush_popup::ColorPick::Background))
     }
 }
 
@@ -229,7 +224,6 @@ pub fn apply(app: &mut PhotocraftApp, ctx: &egui::Context, picks: Vec<Pick>) {
             Pick::Import => {
                 let _ = crate::preset_files_ui::import_brushes(app);
             }
-            Pick::Color(c) => crate::hr_brush_popup::apply(app, c), // fork(brushes): the Colors row.
         }
     }
 }
@@ -279,7 +273,6 @@ pub fn body(
     current: Option<&str>,
     st: &mut BrushesPanelState,
     size: egui::Vec2,
-    colors: Option<[[f32; 4]; 2]>, // fork(brushes): foreground and background for the Colors row.
 ) -> Vec<Pick> {
     let t = Tokens::get(ui.ctx());
     let mut picks = Vec::new();
@@ -331,12 +324,9 @@ pub fn body(
             }
         });
     });
-    // fork(brushes): the active brush row, the Colors row and the folding library (UPSTREAM.md › Brush
-    // shortcuts and popup).
+    // fork(brushes): the active brush row and the folding library (UPSTREAM.md › Brush shortcuts and
+    // popup). fork(colour): no Colors row; Switch and Default sit under the wheel beside the picker.
     crate::hr_brush_popup::active_row(ui, b, presets, current, st);
-    if let Some([fg, bg]) = colors {
-        crate::hr_brush_popup::colors_row(ui, fg, bg, &mut picks);
-    }
     ui.add_space(6.0);
     widgets::hairline(ui);
     ui.add_space(6.0);

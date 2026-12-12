@@ -843,11 +843,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             let screen = ctx.content_rect();
             // Keep the whole dialog (and so its title bar) on screen.
             let room = (screen.size() - modal.response.rect.size()).max(egui::Vec2::ZERO);
-            // fork(colour): a Color Picker opened from the brush picker's chips is centred over it.
-            let first = (color_picker && fields.contains_key("__hrOverBrush"))
-                .then(|| ctx.data(|m| m.get_temp::<egui::Rect>(crate::hr_brush_popup::picker_rect_id())))
-                .flatten()
-                .map_or(modal.response.rect.min - screen.min, |r| r.center() - modal.response.rect.size() / 2.0 - screen.min);
+            let first = modal.response.rect.min - screen.min;
             let offset = (pinned.unwrap_or(first) + drag).clamp(egui::Vec2::ZERO, room);
             ctx.data_mut(|m| m.insert_temp(id, offset));
             // A dialog the user moved reopens there (Photoshop remembers each dialog's place).

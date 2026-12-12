@@ -2460,11 +2460,11 @@ the same commit. Format:
   softer, right harder, the size stays), the way Alt+right-drag changes the size; a plain
   Ctrl+right-click without dragging still lists the layers under the pointer, and while the right
   button is down Ctrl no longer turns the brush into the temporary Move tool. (2) The **Brush
-  Preset picker** (right-click with a brush, or the options-bar brush chip) has a **Colors** row
-  under Size/Hardness: foreground and background chips (click opens the Color Picker),
-  Switch Colors and Default Colors. (3) The picker's **preset library starts folded** each time
-  it opens (only Size, Hardness and Colors show); a click on the "Brushes" row unfolds it, and
-  then every group and folder starts closed. (4) Between Hardness and Colors, an **active brush
+  Preset picker** (right-click with a brush, or the options-bar brush chip) had a **Colors** row
+  under Size/Hardness (removed 2026-12-12: Switch Colors and Default Colors moved under the
+  colour wheel beside the picker, see Compact color picker). (3) The picker's **preset library starts folded** each time
+  it opens (only Size, Hardness and the active brush show); a click on the "Brushes" row unfolds it, and
+  then every group and folder starts closed. (4) Under Hardness, an **active brush
   row** shows the current brush's tip, a stroke preview and its preset name, live as Size and
   Hardness change; a click unfolds the library with that preset's group open. Folded, the picker has its own compact,
   roughly square size; the size dragged with the grip applies to the unfolded library.
@@ -3618,8 +3618,9 @@ the same commit. Format:
   field cycles HEX, RGB, HSL and OKLCH with Copy; the Swatches panel's open folder as tiles (same
   open folder as the panel; Alt-click sets the background; + adds to that folder); Cancel / OK.
   A small HSB wheel sits beside the brush picker (right-click with a painting tool) and edits the
-  foreground live. Opened from the brush picker's FG/BG chips, the picker lies centred over where
-  the brush picker was (`__hrOverBrush`, `hr_brush_popup::picker_rect_id`).
+  foreground live; under it Switch Foreground and Background Colors and Default Colors (since
+  2026-12-12, when the brush picker's Colors row with FG/BG chips was removed, and with it the
+  picker opening centred over the brush picker).
 - Why: Magnus picked it from the color picker comparison (artifact "Color picker options") and
   wants one picker everywhere, changed in one place; he then asked for it narrower, without the
   title, with S/B tracks instead of Wheel/Sliders tabs, closing on an outside click, no automatic

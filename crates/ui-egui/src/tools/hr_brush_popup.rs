@@ -3,30 +3,26 @@
 //! - An active brush row under Size and Hardness: the current brush's tip and stroke previews
 //!   and its preset name, drawn from the live settings (so they follow Size and Hardness). A
 //!   click unfolds the library with the current preset's group open.
-//! - A Colors row under that: the foreground and background chips (a click opens the
-//!   Color Picker for that colour, as the toolbar chips do), Switch Colors and Default Colors.
+//! - fork(colour): no Colors row (Magnus 2026-12-12): the wheel beside the picker
+//!   (`hr_brush_wheel.rs`) edits the foreground and has Switch Colors and Default Colors under it
+//!   ([`ColorPick`], [`apply`]).
 //! - The preset library (search, gear, groups) starts folded each time the picker opens, so the
-//!   picker is small: just Size, Hardness and the colours. A click on the "Brushes" row unfolds
+//!   picker is small: just Size, Hardness and the active brush. A click on the "Brushes" row unfolds
 //!   it, with every group and folder closed.
 //!
 //! Everything here is drawn by [`crate::brush_picker::body`] and runs as [`Pick`]s through
 //! [`crate::brush_picker::apply`], so each change is a journaled command (Rule 1).
 
-use egui::{Color32, Rect, RichText, Sense, pos2, vec2};
+use egui::{Color32, Rect, Sense, pos2, vec2};
 use photocraft_engine::paint::BrushPreset;
 
 use crate::brush_panel::{BrushesPanelState, full_uv};
-use crate::brush_picker::Pick;
 use crate::theme::Tokens;
 use crate::{brush_preview, brushes_tab, icons};
 
-/// What the Colors row asks for.
+/// The colour buttons under the brush wheel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColorPick {
-    /// Open the Color Picker for the foreground colour.
-    Foreground,
-    /// Open the Color Picker for the background colour.
-    Background,
     /// Switch Foreground and Background Colors (X).
     Swap,
     /// Default Foreground and Background Colors (D).
@@ -39,9 +35,6 @@ pub const FOLDED_H: f32 = 310.0;
 /// The folded picker's content width: compact and about square with [`FOLDED_H`], whatever size
 /// the unfolded library was dragged to.
 pub const FOLDED_W: f32 = 290.0;
-
-/// Side of a colour chip.
-const CHIP: f32 = 22.0;
 
 fn library_id() -> egui::Id {
     crate::brush_picker::picker_id().with("hr-library-open")
@@ -86,55 +79,6 @@ pub fn set_library_open(ctx: &egui::Context, open: bool) {
 /// A new opening of the picker starts with the library folded.
 pub fn reset(ctx: &egui::Context) {
     ctx.data_mut(|d| d.remove_temp::<bool>(library_id()));
-}
-
-fn c32(c: [f32; 4]) -> Color32 {
-    let u = |v: f32| (if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 } * 255.0).round() as u8;
-    Color32::from_rgb(u(c[0]), u(c[1]), u(c[2]))
-}
-
-/// One colour chip: the app's shared colour well ([`crate::widgets::color_swatch_button`]) at
-/// [`CHIP`] size. Clicked: true.
-fn chip(ui: &mut egui::Ui, color: [f32; 4], name: &str) -> bool {
-    ui.scope(|ui| {
-        ui.spacing_mut().interact_size = vec2(CHIP, CHIP);
-        crate::widgets::color_swatch_button(ui, c32(color), name).clicked()
-    })
-    .inner
-}
-
-/// The Colors row: label, foreground and background chips, Switch and Default buttons.
-pub fn colors_row(ui: &mut egui::Ui, fg: [f32; 4], bg: [f32; 4], picks: &mut Vec<Pick>) {
-    if !active() {
-        return;
-    }
-    ui.add_space(6.0);
-    let t = Tokens::get(ui.ctx());
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(tl!("Colors")).color(t.text_dim));
-        ui.add_space(8.0);
-        if chip(ui, fg, tl!("Set foreground color")) {
-            picks.push(Pick::Color(ColorPick::Foreground));
-        }
-        if chip(ui, bg, tl!("Set background color")) {
-            picks.push(Pick::Color(ColorPick::Background));
-        }
-        ui.add_space(4.0);
-        let swap = crate::brush_picker::named(
-            icons::button(ui, "arrow-left-right", 24.0, false, tl!("Switch Foreground and Background Colors (X)")),
-            tl!("Switch Foreground and Background Colors"),
-        );
-        if swap.clicked() {
-            picks.push(Pick::Color(ColorPick::Swap));
-        }
-        let defaults = crate::brush_picker::named(
-            icons::button(ui, "rotate-ccw", 24.0, false, tl!("Default Foreground and Background Colors (D)")),
-            tl!("Default Foreground and Background Colors"),
-        );
-        if defaults.clicked() {
-            picks.push(Pick::Color(ColorPick::Defaults));
-        }
-    });
 }
 
 /// Every group and nested folder key of the preset list, as `BrushesPanelState::collapsed` names
@@ -249,40 +193,19 @@ pub fn active_row(ui: &mut egui::Ui, b: &photocraft_engine::BrushSettings, prese
     }
 }
 
-/// fork(colour): the Color Picker opened from the brush picker's chips lies centred over where the brush
-/// picker was (UPSTREAM.md › Compact color picker; `dialogs.rs` reads `__hrOverBrush`).
-fn over_picker(app: &mut crate::PhotocraftApp, dialog: u64) {
-    if let Some(d) = app.ui.dialog_mut(dialog) {
-        d.fields.insert("__hrOverBrush".into(), serde_json::json!(true));
-    }
-}
-
-/// The brush picker's rect on screen, kept each frame it shows (for [`over_picker`]).
-pub fn picker_rect_id() -> egui::Id {
-    egui::Id::unique("hr-brush-picker-rect")
-}
-
-/// Run a Colors row pick. Opening the Color Picker closes the brush picker, as any other dialog
-/// it opens does.
+/// fork(colour): Switch or Default under the brush wheel (X and D, then a type selection takes the
+/// new foreground, as from the toolbar chips).
 pub fn apply(app: &mut crate::PhotocraftApp, pick: ColorPick) {
-    let swap = |app: &mut crate::PhotocraftApp, id: &str| {
-        if app.run(id, serde_json::json!({})).is_ok() {
-            crate::type_tool::foreground_changed(app);
-        }
+    let id = match pick {
+        ColorPick::Swap => "tools.swapColors",
+        ColorPick::Defaults => "tools.defaultColors",
     };
-    match pick {
-        ColorPick::Foreground => {
-            crate::brush_picker::close(&mut app.ui);
-            let id = crate::color_picker_ui::open(app, "foreground");
-            over_picker(app, id);
+    match app.run(id, serde_json::json!({})) {
+        Ok(_) => crate::type_tool::foreground_changed(app),
+        Err(e) => {
+            app.ui.status = e;
+            app.ui.status_error = true;
         }
-        ColorPick::Background => {
-            crate::brush_picker::close(&mut app.ui);
-            let id = crate::color_picker_ui::open(app, "background");
-            over_picker(app, id);
-        }
-        ColorPick::Swap => swap(app, "tools.swapColors"),
-        ColorPick::Defaults => swap(app, "tools.defaultColors"),
     }
 }
 
@@ -323,10 +246,5 @@ mod tests {
         assert!(keys.iter().any(|k| k == "General") && keys.iter().any(|k| k == "General/Inks"));
         assert!(!keys.iter().any(|k| k == "Wet"));
         assert!(path_keys(&presets, Some("missing")).is_empty());
-    }
-
-    #[test]
-    fn chip_colours_survive_odd_values() {
-        assert_eq!(c32([f32::NAN, 2.0, -1.0, 1.0]), Color32::from_rgb(0, 255, 0));
     }
 }

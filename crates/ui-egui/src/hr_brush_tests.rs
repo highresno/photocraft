@@ -112,7 +112,7 @@ fn hardness_drag_rate_and_bounds() {
     assert!(!is_hardness_gesture(CTRL | Modifiers::SHIFT));
 }
 
-/// The picker body: folded, Size/Hardness and the colours only; unfolded, the library too.
+/// The picker body: folded, Size/Hardness and the active brush only; unfolded, the library too.
 fn picker(open: bool) -> Harness<'static, Vec<crate::brush_picker::Pick>> {
     let size = vec2(crate::brush_picker::DEFAULT_SIZE[0], crate::brush_picker::DEFAULT_SIZE[1]);
     let mut h = Harness::builder().with_size(vec2(600.0, 700.0)).build_ui_state(
@@ -124,8 +124,7 @@ fn picker(open: bool) -> Harness<'static, Vec<crate::brush_picker::Pick>> {
             crate::hr_brush_popup::set_library_open(ui.ctx(), open);
             let mut brush = photocraft_engine::BrushSettings::default();
             let mut list = crate::brush_picker::list_state();
-            let colors = Some([[1.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 1.0]]);
-            picks.extend(crate::brush_picker::body(ui, &mut brush, &[], None, &mut list, size, colors));
+            picks.extend(crate::brush_picker::body(ui, &mut brush, &[], None, &mut list, size));
         },
         Vec::new(),
     );
@@ -135,17 +134,12 @@ fn picker(open: bool) -> Harness<'static, Vec<crate::brush_picker::Pick>> {
 }
 
 #[test]
-fn the_picker_shows_the_colours_and_starts_folded() {
-    let mut h = picker(false);
-    assert!(h.query_by_label("Set foreground color").is_some());
-    assert!(h.query_by_label("Set background color").is_some());
+fn the_picker_has_no_colours_row_and_starts_folded() {
+    let h = picker(false);
+    // fork(colour): the colours live in the wheel beside the picker (Switch and Default under it).
+    assert!(h.query_by_label("Set foreground color").is_none());
     assert!(h.query_by_label("Brushes").is_some(), "the fold row");
     assert!(h.query_by_label("New Brush Preset").is_none(), "folded: no library");
-    h.get_by_label("Set background color").click();
-    h.run_steps(2);
-    assert!(h.state().contains(&crate::brush_picker::Pick::Color(crate::hr_brush_popup::ColorPick::Background)));
-    assert!(crate::brush_picker::Pick::Color(crate::hr_brush_popup::ColorPick::Background).closes());
-    assert!(!crate::brush_picker::Pick::Color(crate::hr_brush_popup::ColorPick::Swap).closes());
     let h = picker(true);
     assert!(h.query_by_label("New Brush Preset").is_some(), "unfolded: the library");
 }
@@ -161,13 +155,12 @@ fn opening_the_picker_folds_the_library_again() {
 }
 
 #[test]
-fn colour_chip_opens_the_color_picker_and_swap_switches() {
+fn the_wheel_buttons_swap_and_reset_the_colours() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     app.run("tools.setColors", json!({"foreground": [1.0, 0.0, 0.0, 1.0], "background": [0.0, 0.0, 1.0, 1.0]})).ok();
     let (fg, bg) = (app.session.tools.foreground, app.session.tools.background);
     crate::hr_brush_popup::apply(&mut app, crate::hr_brush_popup::ColorPick::Swap);
     assert_eq!((app.session.tools.foreground, app.session.tools.background), (bg, fg));
-    app.ui.brush_picker = Some([0.0, 0.0]);
-    crate::hr_brush_popup::apply(&mut app, crate::hr_brush_popup::ColorPick::Foreground);
-    assert!(app.ui.brush_picker.is_none(), "the brush picker gives way to the Color Picker");
+    crate::hr_brush_popup::apply(&mut app, crate::hr_brush_popup::ColorPick::Defaults);
+    assert_ne!(app.session.tools.foreground, bg, "back to the default colours");
 }

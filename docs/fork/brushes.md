@@ -14,14 +14,13 @@ Slug: `brushes` · Code tag: `fork(brushes)` · Last reviewed: 2026-12-12
   brush is where it was. (UPSTREAM.md › Brush resize keeps the brush in place)
 - **The brush popup** (right-click with a brush, or the options-bar brush chip; Photoshop's Brush
   Preset picker) starts small: the tip's angle widget, Size, Hardness (round tips), an **active
-  brush row** (tip, live stroke preview and preset name), a **Colors row** (foreground and
-  background chips that open the Color Picker centred over the popup, Switch Colors, Default
-  Colors) and a folded **Brushes** row with the preset count. A click on the Brushes row unfolds
+  brush row** (tip, live stroke preview and preset name) and a folded **Brushes** row with the preset count. A click on the Brushes row unfolds
   the library with every group and folder closed; a click on the active brush row unfolds it with
   only the current preset's group open. Folded, the popup is about 290 × 310 points and has no
   grip; unfolded, it takes the size its grip was dragged to (kept across runs). It folds again
   every time it opens. The Background Eraser keeps upstream's own popup. The small colour wheel
-  beside the popup belongs to the colour area (UPSTREAM.md › Compact color picker).
+  beside the popup, with Switch Colors and Default Colors under it, belongs to the colour area
+  (UPSTREAM.md › Compact color picker); the Colors row that was here went on 2026-12-12.
   (UPSTREAM.md › Brush shortcuts and popup)
 - **Brush previews show the whole soft edge**: tip thumbnails and stroke previews (Brushes panel,
   brush popup, Brush Tip Shape) fit a soft round tip's whole falloff instead of cutting it flat.
@@ -57,13 +56,12 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
   `hr_right_with_brush` keeps Ctrl from becoming the Move tool while the right button is down.
   `warp_back` sends `ViewportCommand::CursorPosition` to the anchor on release (and from
   `release_stale`).
-- **Popup**: upstream's `brush_picker::body` draws it; it calls `hr_brush_popup::active_row`,
-  `colors_row` and `library_toggle` and returns their clicks as `Pick`s (`Pick::Color`), which
-  `brush_picker::apply` runs through `hr_brush_popup::apply`. The fold state is an egui temp
+- **Popup**: upstream's `brush_picker::body` draws it; it calls `hr_brush_popup::active_row`
+  and `library_toggle`. (`hr_brush_popup::apply` and `ColorPick` now serve the colour wheel's
+  Switch/Default buttons.) The fold state is an egui temp
   value (`library_id`), cleared by `brush_picker::open` (`reset`). `paint_mouse.rs` `show_picker`
   sizes the popup: `hr_brush_popup::library_shown` decides compact (`FOLDED_W`, `FOLDED_H`) or
-  the dragged size, and hides the grip while folded. The colour chips are the shared colour well
-  `widgets::color_swatch_button`. In unit tests the additions are off unless a test sets
+  the dragged size, and hides the grip while folded. In unit tests the additions are off unless a test sets
   `hr_brush_popup::ON_IN_TESTS`, so upstream's picker tests keep testing upstream's picker.
 - **Previews**: `panels/brush_preview.rs` `preview_pixels` and `tip_alpha` size a round tip by
   `paint::tip_reach` instead of its radius.
@@ -75,9 +73,9 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
 ## Files
 
 - **Own files** (delete on removal):
-  - `crates/ui-egui/src/tools/hr_brush_popup.rs` - active brush row, Colors row, folding library,
-    compact size, `apply` for colour picks; unit tests at the bottom.
-  - `crates/ui-egui/src/hr_brush_tests.rs` - Ctrl+right-drag, Ctrl+right-click, picker colours
+  - `crates/ui-egui/src/tools/hr_brush_popup.rs` - active brush row, folding library,
+    compact size, `apply` for the wheel's Switch/Default; unit tests at the bottom.
+  - `crates/ui-egui/src/hr_brush_tests.rs` - Ctrl+right-drag, Ctrl+right-click, wheel Switch/Default
     and folding (`cargo test -p photocraft-ui-egui --lib hr_brush`).
 - **Hook points in upstream files** (`git grep -n "fork(brushes)"`):
   - `crates/ui-egui/src/tools/brush_resize.rs` - `Resize::hardness_only`, `is_hardness_gesture`,
@@ -151,15 +149,14 @@ working beside upstream's picker.
 - Ctrl+right-drag on a sampled (non-round) tip changes a hardness that does nothing for that tip.
 - The filled cursor has no test; the fill colour is the raw foreground (no colour management,
   wrong for CMYK/Lab documents' on-screen look).
-- The Colors row, the brush wheel beside it and the toolbar chips are three ways to the same
-  colours; see the review report.
-- Popup sizes (`FOLDED_W`, `FOLDED_H`, `CHIP`, row heights) and font sizes are local constants.
+- Popup sizes (`FOLDED_W`, `FOLDED_H`, row heights) and font sizes are local constants.
 
 ## History
 
 - 2026-12-04: Ctrl+right-drag hardness, Colors row, folding library, active brush row.
 - 2026-12-05: previews show the whole soft edge.
 - 2026-12-06: pointer returns after a resize drag.
+- 2026-12-12: Colors row removed (Switch/Default under the colour wheel, colour area).
 - 2026-12-07: Brush cursor filled with the colour.
 - 2026-12-12: area review: retagged `fork(brushes)`, this doc, colour chips use the shared colour
   well, popup text through translation, search aliases for the brush panels.

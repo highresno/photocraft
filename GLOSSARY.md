@@ -112,7 +112,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 
 | UI name | Code name | Where | Old UI names / notes |
 |---|---|---|---|
-| Brush popup (right-click with a brush: Size, Hardness, active brush, Colors, folding Brushes library) | Brush Preset picker, `brush_picker`, `hr_brush_popup` (`library_open`, `colors_row`, `active_row`) | `tools/brush_picker.rs`, `tools/hr_brush_popup.rs`, docs/fork/brushes.md | Photoshop: Brush Preset picker |
+| Brush popup (right-click with a brush: Size, Hardness, active brush, folding Brushes library; colour wheel with Switch/Default beside it) | Brush Preset picker, `brush_picker`, `hr_brush_popup` (`library_open`, `active_row`), `hr_brush_wheel` | `tools/brush_picker.rs`, `tools/hr_brush_popup.rs`, docs/fork/brushes.md | Photoshop: Brush Preset picker |
 | Hardness drag (Ctrl+right-drag) | `brush_resize::is_hardness_gesture`, `Resize::hardness_only` | `tools/brush_resize.rs`, `input/hold_keys.rs` | size drag is Alt+right-drag (upstream) |
 | Brush cursor colour fill | `Shape::FilledCircle`, `tool_cursor::filled_circle`, `canvas::hr_brush_fill` | `canvas/tool_cursor.rs`, `tools/brush_cursor.rs` | Brush and Color Replacement only |
 | Pathfinder panel | `window.panel.mergeShapes`, `vector.pathfinder` | `panels/hr_vector_panels.rs`, `engine/src/cmd/hr_pathfinder_cmds.rs` | Merge Shapes panel (until 2026-12) |
