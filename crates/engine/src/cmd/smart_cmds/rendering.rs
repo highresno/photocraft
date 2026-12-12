@@ -381,6 +381,14 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         .iter()
         .scan(placed_key, |key, f| {
             *key = stack_cache::filter_key(key, f);
+            // fork(live-effects): a layer effect stage draws with the document's global light, so a
+            // change of it alone renders the stage again (UPSTREAM.md › Live Effects › Free order).
+            if f.command == crate::fx_layer_cmds::STYLE_STAGE {
+                let mut h = blake3::Hasher::new();
+                h.update(key);
+                h.update(format!("{:?}", doc.global_light).as_bytes());
+                *key = *h.finalize().as_bytes();
+            }
             // fork(live-effects): a live stage's own mask is part of its result (UPSTREAM.md › Live Effects).
             if let Some(m) = crate::fx_layer_cmds::stage_mask(doc, sm, f) {
                 let mut h = blake3::Hasher::new();
