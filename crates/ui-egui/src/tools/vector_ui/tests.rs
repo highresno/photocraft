@@ -55,7 +55,7 @@ fn path_curves_stay_smooth_at_any_zoom() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn all_shape_tools_and_open_pen_use_the_complete_stroke_defaults() {
     for tool in [Tool::Rectangle, Tool::EllipseShape, Tool::Triangle, Tool::Polygon, Tool::Line, Tool::CustomShape] {
         let mut a = app();
@@ -489,7 +489,7 @@ fn the_saved_path_selected_in_the_paths_panel_is_drawn() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn shape_drag_creates_layers_with_modifiers() {
     let mut app = app();
     finish_shape(&mut app, Tool::Rectangle, [10.0, 10.0], [60.0, 30.0], egui::Modifiers::SHIFT);
@@ -507,7 +507,7 @@ fn shape_drag_creates_layers_with_modifiers() {
 /// #9453: in Path mode a Shape-tool drag adds its outline to the work path, one subpath per
 /// drag, and makes no layer, as Photoshop's Path tool mode does. Shape stays the default.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn path_mode_shape_drags_add_to_the_work_path() {
     let mut app = app();
     assert_eq!(app.ui.tool_options.shape_mode, "shape", "Shape by default, as in Photoshop");
@@ -620,7 +620,7 @@ fn path_mode_custom_shape_starts_the_work_path_with_its_fill_rule() {
 /// Edges draws it (a drag at y 23.2 or x 33.4 rounds its ends to 23 or 33 and fills row 22 or
 /// column 32), instead of half of two.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn one_pixel_line_fills_one_pixel_row() {
     use crate::canvas::{ToolEvent, tool_event};
     for ((x0, y0), (x1, y1), want) in
@@ -682,7 +682,7 @@ fn a_short_shift_drag_line_keeps_its_45_degrees() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn shift_pressed_during_a_shape_drag_constrains_it() {
     // #668: ⇧ only counted when held at the press; Photoshop constrains when it is pressed
     // mid-drag (and stops when it is released).
@@ -707,7 +707,7 @@ fn shift_pressed_during_a_shape_drag_constrains_it() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn shape_preview_is_the_committed_path() {
     let mut app = app();
     app.ui.tool_options.corner_radius = 8.0;
@@ -801,7 +801,7 @@ fn pen_shift_click_puts_the_next_anchor_on_a_45_degree_ray() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn pen_shift_drag_turns_handles_to_45_degrees_live() {
     let mut app = app();
     app.ui.tool = Tool::Pen;
@@ -1487,7 +1487,7 @@ fn shape_colour_picker_stays_put_while_dragging() {
 
 /// The options bar edits the selected shape's fill and stroke.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn shape_options_bar_edits_the_selected_shape() {
     use egui::accesskit::Role;
     use egui_kittest::kittest::Queryable;
@@ -1552,7 +1552,7 @@ fn shape_options_bar_edits_the_selected_shape() {
 /// #3915: Path Selection and Direct Selection options bars show Fill, Stroke, and Radius
 /// controls when a shape is selected, and editing them edits the selected shape.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn path_selection_options_bar_edits_the_selected_shape() {
     use egui::accesskit::Role;
     use egui_kittest::kittest::Queryable;

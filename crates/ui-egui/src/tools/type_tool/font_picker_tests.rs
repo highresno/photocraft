@@ -923,7 +923,7 @@ fn the_preview_size_preference_resizes_or_removes_the_samples() {
 /// Preferences ▸ Type ▸ Show Font Names in English off: the menu lists a family by its localized
 /// name, finds it by either name, and picking it still applies the English family.
 #[test]
-#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn localized_font_names_label_the_menu_but_pick_the_family() {
     use std::collections::HashMap;
     use std::sync::Arc;
@@ -1774,7 +1774,7 @@ fn a_menu_opened_from_the_right_edge_stays_narrow_after_a_minimize() {
 /// #5152: in the full app the Properties panel's Character section draws a second font picker
 /// after the options bar; hovering a font in the options bar still previews it on the canvas.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn options_bar_hover_previews_with_the_character_picker_also_shown() {
     use crate::{PhotocraftApp, Services};
     use photocraft_doc::LayerContent;

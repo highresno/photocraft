@@ -100,7 +100,7 @@ fn dock_x(h: &Harness<'static, PhotocraftApp>) -> f32 {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_shell_mirrors_in_a_right_to_left_ui() {
     let _lang = i18n::language_scope(Lang::EN);
     for dir in [Dir::Ltr, Dir::Rtl] {

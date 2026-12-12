@@ -49,7 +49,7 @@ fn open(h: &mut Harness<'_, PhotocraftApp>) {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn escape_dismisses_stroke_child_then_parent_without_deselecting_the_document() {
     let mut app = app(Tool::Rectangle);
     app.run("select.rect", json!({"x": 8, "y": 8, "width": 24, "height": 20})).unwrap();
@@ -76,7 +76,7 @@ fn escape_dismisses_stroke_child_then_parent_without_deselecting_the_document() 
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn enter_selects_a_stroke_style_and_escape_closes_its_popups_without_committing_pen() {
     let mut app = app(Tool::Pen);
     let owner = crate::vector_ui::capture_pen_owner(&app);
@@ -131,7 +131,7 @@ fn undo_shortcut_remains_available_and_invalidates_the_open_stroke_editor() {
 /// #9065 (CodeRabbit on #9314): Stroke Options keeps its open state in the app rather than
 /// egui's popup memory; a command shortcut (⌘D) closes it too and runs, as it does any popup.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_command_shortcut_closes_stroke_options_and_runs() {
     let mut app = app(Tool::Rectangle);
     app.run("select.rect", json!({"x": 8, "y": 8, "width": 24, "height": 20})).unwrap();

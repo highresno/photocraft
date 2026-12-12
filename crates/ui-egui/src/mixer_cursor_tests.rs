@@ -155,7 +155,7 @@ fn the_brush_keeps_its_alt_pipette() {
         return;
     }
     hover(&mut h, Modifiers::ALT);
-    // fork: the Brush's ⌥ shows the Eyedropper tool's own hover pointer (UPSTREAM.md › One color
+    // fork(upstream-fixes, colour): the Brush's ⌥ shows the Eyedropper tool's own hover pointer (UPSTREAM.md › One color
     // picker pointer).
     let mut e = harness(Tool::Eyedropper);
     hover(&mut e, Modifiers::NONE);

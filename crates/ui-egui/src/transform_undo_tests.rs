@@ -203,7 +203,7 @@ fn width(h: &Harness<'static, PhotocraftApp>) -> u32 {
 /// A press 10 pt diagonally off a corner (outside the old 8 pt radius) grabs the corner and
 /// scales, whether the transform is already open or starts from the Move tool's controls.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_press_just_off_a_corner_scales_rather_than_rotates() {
     for via_controls in [false, true] {
         let mut h = harness();
@@ -335,7 +335,7 @@ fn transform_preview_stays_visible_while_panning() {
 
 /// A transform started by dragging a Move-tool control: that first drag is undoable too.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_first_drag_from_the_move_tools_controls_undoes() {
     let mut h = harness();
     h.state_mut().ui.tool_options.move_show_transform = true;

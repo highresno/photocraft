@@ -85,7 +85,7 @@ fn preferences_colours_open_the_color_picker() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn note_and_count_colours_open_the_color_picker() {
     let mut h = harness(|app| app.ui.tool = Tool::Note);
     pick(&mut h, "Color");
@@ -104,7 +104,7 @@ fn note_and_count_colours_open_the_color_picker() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn an_artboard_background_opens_the_color_picker() {
     let mut h = harness(|app| {
         app.run("layer.new.artboard", json!({"x": 10, "y": 10, "width": 100, "height": 80})).unwrap();

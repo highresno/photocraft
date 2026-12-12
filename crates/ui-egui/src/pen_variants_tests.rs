@@ -561,7 +561,7 @@ fn a_targeted_vector_mask_carries_on_its_open_path() {
 /// when zoomed out), the press under the continue-path pointer carries the nearer end on and never
 /// closes the path, which it did when the other end was its first anchor.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_press_in_reach_of_both_ends_carries_the_nearer_one_on_and_does_not_close() {
     let mut app = app(Tool::Pen);
     assert_eq!(app.point_zoom(), 1.0, "a 6 px reach in document pixels");
@@ -594,7 +594,7 @@ fn a_press_in_reach_of_both_ends_carries_the_nearer_one_on_and_does_not_close() 
 /// #9396 review: with the ends of two open subpaths both within reach, the press carries on the
 /// subpath whose end is nearest the pointer, not the first one listed.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_press_in_reach_of_two_subpaths_ends_carries_the_nearest_on() {
     let mut app = app(Tool::Pen);
     assert_eq!(app.point_zoom(), 1.0, "a 6 px reach in document pixels");

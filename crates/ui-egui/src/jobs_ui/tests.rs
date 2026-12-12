@@ -720,7 +720,7 @@ fn a_running_save_shows_its_percentage_in_the_status_bar_and_tab_title() {
             h.step();
         }
         assert!(h.query_by_label("Saving 45%").is_some(), "{theme:?}: the status bar reads Saving 45%");
-        // fork: Photo's tab strip lists the tab's node twice in the tree, so look for any match.
+        // fork(upstream-fixes): Photo's tab strip lists the tab's node twice in the tree, so look for any match.
         assert!(h.query_all_by_label_contains(" - Saving 45%").next().is_some(), "{theme:?}: the tab title carries the save's progress");
         gate.store(true, Ordering::Relaxed);
         step_until(&mut h, |a| !a.saving());

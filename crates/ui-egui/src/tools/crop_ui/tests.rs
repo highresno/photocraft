@@ -191,7 +191,7 @@ fn reset_under_an_output_size_leaves_nothing_to_reset() {
 /// #9730: the Crop tool's options bar has a Reset button beside Cancel and Commit, live once
 /// the frame was changed.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_options_bar_reset_button_resets_a_changed_frame() {
     use egui_kittest::kittest::{NodeT, Queryable};
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
@@ -901,7 +901,7 @@ fn a_held_click_at_the_canvas_edge_draws_no_frame_and_does_not_scroll() {
 /// drag a tool switch didn't end): dragged out past the canvas edge, it doesn't auto-scroll the
 /// view as a crop drag would.
 #[test]
-#[ignore = "fork: canvas scrollbars removed"]
+#[ignore = "fork(upstream-fixes, shell): canvas scrollbars removed (UPSTREAM.md › Canvas fills the window)"]
 fn a_scrollbar_drag_past_the_canvas_edge_does_not_scroll_for_a_crop_drag() {
     use egui::{Event, PointerButton, pos2};
     let doc = Document::with_background("crop", Size::new(200, 200), ColorMode::Rgb, SampleType::U8, Color::WHITE);

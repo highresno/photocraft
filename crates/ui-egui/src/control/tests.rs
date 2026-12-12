@@ -465,7 +465,7 @@ fn the_unsaved_changes_prompt_is_listed_and_answered_through_ui_dialog() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn shell_dialogs_are_listed_and_driven_through_ui_dialog() {
     // #1004: Window › Workspace and View dialogs live in `ui.shell.dialog`, and ui.inspect and
     // ui.dialog.* only knew `ui.dialogs`.
@@ -807,7 +807,7 @@ fn agent_right_click_during_its_crop_drag_opens_no_menu() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn agent_can_inspect_and_choose_pen_make_selection_from_full_context_menu() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     let ctx = egui::Context::default();
@@ -923,7 +923,7 @@ fn engine_execute_cannot_change_document_behind_adjustment_dialog() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn ui_set_rejects_unknown_fields_before_changing_anything() {
     use crate::theme::ThemeKind;
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
@@ -1346,7 +1346,7 @@ fn ui_set_color_panel_mode() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn ui_set_unknown_theme_error_names_every_theme_and_each_name_works() {
     use crate::theme::ThemeKind;
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());

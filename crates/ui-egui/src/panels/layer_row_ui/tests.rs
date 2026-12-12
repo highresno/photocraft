@@ -95,7 +95,7 @@ fn layout_gives_the_name_what_the_indicators_leave() {
 }
 
 #[test]
-#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn long_names_never_run_under_the_indicators() {
     for ppp in [1.0, 1.5, 2.0] {
         for width in [250.0, 290.0, 520.0] {
@@ -112,7 +112,7 @@ fn long_names_never_run_under_the_indicators() {
 /// A layer inside a group sits one step right of the group's row, so the hierarchy shows: its
 /// name used to start where the group's did. Top-level layers stay where they were.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_groups_layers_indent_past_the_group() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 64, "height": 48})).unwrap();
@@ -141,7 +141,7 @@ fn click(h: &mut Harness<'_, PhotocraftApp>, at: Pos2) {
 }
 
 #[test]
-#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn the_fx_triangle_hides_and_shows_the_effects_rows() {
     let mut h = harness(busy(), 1.0, "promedium", 290.0);
     let top = h.state().session.active().unwrap().doc.layers.last().unwrap().clone();
@@ -230,7 +230,7 @@ fn groups_open(s: &photocraft_engine::Session) -> Vec<bool> {
 }
 
 #[test]
-#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn collapse_all_groups_from_the_panel_menu_and_it_is_saved() {
     let mut h = harness(busy(), 1.0, "promedium", 290.0);
     assert!(groups_open(&h.state().session).iter().all(|o| *o));
@@ -257,7 +257,7 @@ fn collapse_all_groups_from_the_panel_menu_and_it_is_saved() {
 /// Photoshop's panel menu has New Group… and New Group from Layers… just above Collapse All
 /// Groups; both open the New Group dialog.
 #[test]
-#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn new_group_items_in_the_panel_menu_open_the_dialog() {
     for (label, command) in [("New Group…", "layer.new.group"), ("New Group from Layers…", "layer.new.groupFromLayers")] {
         let mut h = harness(busy(), 1.0, "promedium", 290.0);
@@ -559,7 +559,7 @@ fn press_drag_release_on_the_adjustment_button_adds_that_layer() {
 /// adjustment button's in the frame: press it, drag to Drop Shadow… and release to open Layer
 /// Style on Drop Shadow.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn press_drag_release_on_the_fx_button_opens_that_style() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 64, "height": 48})).unwrap();
@@ -588,7 +588,7 @@ fn press_drag_release_on_the_fx_button_opens_that_style() {
 /// Integration regression: a display preference must resize the *actual painted*
 /// thumbnails and row hitboxes, not only its Preview dialog.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn panel_thumbnail_sizes_change_real_row_geometry() {
     use crate::state::LayerThumbnailSize;
     let mut session = photocraft_engine::Session::new();
@@ -629,7 +629,7 @@ fn one_lock_each() -> (photocraft_engine::Session, Vec<(&'static str, u64)>) {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn every_lock_shows_the_lock_icon_on_the_row() {
     // #4158: "Lock image pixels" and the artboard lock left the row without its lock icon.
     // Photoshop shows it whenever any lock is set.
@@ -648,7 +648,7 @@ fn every_lock_shows_the_lock_icon_on_the_row() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_studio_lock_button_shows_every_lock() {
     // #4158: the simple themes' lock button drew "unlocked" for a pixels or artboard lock, though
     // clicking it then unlocked the layer.
@@ -755,7 +755,7 @@ fn a_hidden_layers_eye_box_paints_nothing() {
 /// #10218: an artboard's row is set apart from layers and groups, as in Photoshop: shorter, with no
 /// thumbnail (a board isn't a folder), while a plain group keeps its folder thumbnail.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn artboard_rows_have_no_thumbnail_and_a_shorter_row() {
     // A board holding a layer, and a plain group beside it; returns their ids.
     let make = || {
@@ -786,7 +786,7 @@ fn artboard_rows_have_no_thumbnail_and_a_shorter_row() {
 /// A board with a mask keeps its usual row, thumbnail and all, so the mask thumbnail and
 /// everything the board's thumbnail does on a masked layer still work there (#10218).
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_masked_artboard_row_keeps_its_thumbnail_and_mask_thumbnail() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 200, "height": 100})).unwrap();
@@ -812,7 +812,7 @@ fn a_masked_artboard_row_keeps_its_thumbnail_and_mask_thumbnail() {
 /// On a masked board, as on any masked layer: ⌥-clicking the mask thumbnail shows the mask, and
 /// clicking the board's thumbnail ends the mask view and targets the board.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_masked_artboards_thumbnail_retargets_it_and_ends_the_mask_view() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 200, "height": 100})).unwrap();

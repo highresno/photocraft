@@ -52,7 +52,7 @@ fn top(h: &Harness<'static, PhotocraftApp>, label: &str) -> f32 {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_popup_has_the_controls_in_order_and_no_presets() {
     let mut h = harness(app(Tool::BackgroundEraser));
     open(&mut h);

@@ -503,7 +503,7 @@ fn pending_style_is_the_dialogs_and_leaves_the_document_alone() {
 /// The fx menu adds another instance of a kind that takes several, and turns on and shows the
 /// layer's one of a kind that takes one.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn fx_menu_adds_or_shows_an_effect() {
     let mut s = session();
     s.execute("layer.layerStyle.stroke", json!({"size": 3})).unwrap();
@@ -710,7 +710,7 @@ fn blending_page_renders_for_every_mode_and_odd_fields() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn confirm_rejects_invalid_params_and_applies_valid_effects() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 16, "height": 16})).unwrap();
@@ -1259,7 +1259,7 @@ fn issue_steps_disable_stroke_add_overlay_untick_preview() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn new_style_saves_pending_state_and_a_swatch_apply_restores_it() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 16, "height": 16})).unwrap();
@@ -1300,7 +1300,7 @@ fn new_style_saves_pending_state_and_a_swatch_apply_restores_it() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn style_click_does_not_mutate_document_until_confirm() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 16, "height": 16})).unwrap();

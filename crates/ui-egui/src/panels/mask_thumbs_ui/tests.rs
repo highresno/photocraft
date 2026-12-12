@@ -153,7 +153,7 @@ fn footer_trash_still_deletes_the_layer_when_its_content_is_targeted() {
     assert!(!h.state().ui.mask_target && !h.state().ui.vector_mask_target);
     let at = h.get_by_label("Delete layer").rect().center();
     click_with(&mut h, at, Modifiers::NONE);
-    // fork: the trash deletes without asking (UPSTREAM.md › Delete layers without asking).
+    // fork(upstream-fixes, layers-panel): the trash deletes without asking (UPSTREAM.md › Delete layers without asking).
     h.run_steps(3);
     assert!(h.state().ui.dialogs.is_empty());
     assert!(h.state().session.active().unwrap().doc.layer(photocraft_doc::LayerId(masked)).is_none());
@@ -400,7 +400,7 @@ fn vector_thumbnail_is_white_inside_grey_outside_at_the_document_aspect() {
     let vm = doc.layer(photocraft_doc::LayerId(masked)).unwrap().vector_mask.clone().unwrap();
     let img = vector_thumb_image(&doc, &vm, 64);
     let at = |x: usize, y: usize| img.pixels[y * 64 + x];
-    // fork: the thumbnail covers the square: 200×100 doc at 0.64 scale, x offset -32, so doc
+    // fork(upstream-fixes, masks): the thumbnail covers the square: 200×100 doc at 0.64 scale, x offset -32, so doc
     // x = (tx + 32) / 0.64 and y = ty / 0.64. The mask covers x 20..120, y 10..90.
     assert_eq!(at(20, 32), egui::Color32::from_gray(255), "inside reveals");
     assert_eq!(at(55, 32), egui::Color32::from_gray(128), "outside hides");
@@ -871,7 +871,7 @@ fn a_new_adjustment_or_fill_layer_shows_its_settings_until_the_mask_thumbnail_is
 // #4028: with Adjustments showing in a collapsed Properties group, a new adjustment layer brings
 // Properties to the front and expands it, as in Photoshop, so its settings can be edited at once.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_new_adjustment_layer_brings_properties_to_the_front() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 200, "height": 100})).unwrap();
@@ -1053,7 +1053,7 @@ fn dragging_a_mask_to_the_list_edge_scrolls_to_rows_out_of_view() {
 /// #10485: a layer mask dropped outside the Layers list, over the panel's header, doesn't land on
 /// the row scrolled out of view underneath it. The rows take drops only where the list shows them.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn dropping_a_mask_over_the_panel_header_skips_rows_scrolled_out_of_view() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 64, "height": 64})).unwrap();

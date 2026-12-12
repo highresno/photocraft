@@ -80,7 +80,7 @@ fn quick_actions_fit_the_layer_kind() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn type_layer_sections_share_one_header_style_and_actions_fit() {
     let (s, layers) = kinds();
     let ty = layers.iter().find(|(k, _)| *k == "type").unwrap().1;
@@ -120,7 +120,7 @@ fn pixel_layer_shows_remove_background_quick_action() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn other_kinds_use_the_same_headers() {
     let (s, layers) = kinds();
     let mut h = harness(s, 1.0, 320.0);
@@ -139,7 +139,7 @@ fn other_kinds_use_the_same_headers() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn type_controls_fill_the_panel_at_every_width_and_scale() {
     for ppp in [1.0, 2.0] {
         for dw in [250.0, 380.0, 520.0] {
@@ -202,7 +202,7 @@ fn type_controls_fill_the_panel_at_every_width_and_scale() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn layers_opacity_and_fill_rows_keep_a_gap() {
     for dw in [250.0, 520.0] {
         let (s, layers) = kinds();
@@ -261,7 +261,7 @@ fn character_and_paragraph_dock_panels_share_the_headers_without_type_options() 
 /// #2085: like Photoshop, Opacity and Fill stack in one right-aligned column: both fields end at
 /// the same edge, and both labels end the same gap before them (Fill's label used to touch its field).
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn layers_opacity_and_fill_share_one_right_column() {
     for theme in ["pro", "studioLight"] {
         let (s, layers) = kinds();
@@ -291,7 +291,7 @@ fn layers_opacity_and_fill_share_one_right_column() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn properties_distribute_buttons_move_selected_layers_and_undo_in_both_axes() {
     use photocraft_doc::LayerId;
     for horizontal in [true, false] {
@@ -341,7 +341,7 @@ fn properties_distribute_buttons_move_selected_layers_and_undo_in_both_axes() {
 /// shows the Document properties as before, with Align and Distribute above them, and its buttons
 /// align the selection: the Background stays, the other layer lines up with it.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn background_in_a_multiple_selection_keeps_align_and_distribute() {
     use photocraft_doc::LayerId;
     let mut s = photocraft_engine::Session::new();
@@ -396,7 +396,7 @@ fn shape_properties_uses_vector_shape_icon() {
 
 /// Headers paint the expected 15 px icons, and the shape glyph has four hollow anchors.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn shape_header_paints_correct_icon() {
     let (session, layers) = kinds();
     let app = PhotocraftApp::new(session, crate::Services::default());

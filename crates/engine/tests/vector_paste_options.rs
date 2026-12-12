@@ -190,7 +190,7 @@ fn invalid_modes_targets_and_capabilities_preserve_source_and_history() {
     }
     let multi = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="8"><rect width="3" height="3"/><rect x="5" width="3" height="3"/></svg>"##;
     s.clipboard = Some(Clip::from_svg(multi).unwrap());
-    // fork: several shapes paste as one compound shape layer (hr_multi), no longer refused.
+    // fork(upstream-fixes, smart-objects-io): several shapes paste as one compound shape layer (hr_multi), no longer refused.
     s.execute("edit.paste", json!({"as":"shape"})).unwrap();
     let LayerContent::Shape(merged) = &output(&s).content else { panic!("one shape layer") };
     assert_eq!(merged.path.subpaths.len(), 2);
@@ -374,7 +374,7 @@ fn recorded_pixels_paste_in_place_maps() {
     assert_eq!(s.actions.list[0].steps, vec![("edit.pasteSpecial.pasteInPlace".into(), json!({}))]);
 }
 
-/// fork: a copied logo (letters in a group under an artboard clip, two colours) pastes as Shape
+/// fork(smart-objects-io): a copied logo (letters in a group under an artboard clip, two colours) pastes as Shape
 /// and Path; a clip that really cuts becomes the layer's vector mask.
 #[test]
 fn grouped_logo_with_clip_pastes_as_shapes_and_path() {
@@ -394,7 +394,7 @@ fn grouped_logo_with_clip_pastes_as_shapes_and_path() {
     assert!(matches!(output(&s).content, LayerContent::Shape(_)) && output(&s).vector_mask.is_some(), "a real clip becomes the vector mask");
 }
 
-/// fork: Paste as Vector puts every shape, each as its own object, in one Vector layer.
+/// fork(smart-objects-io): Paste as Vector puts every shape, each as its own object, in one Vector layer.
 #[test]
 fn logo_pastes_as_one_vector_layer() {
     let logo = br##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><g id="logo"><path d="M2 2 L8 2 L5 12 Z" fill="#000"/><path d="M10 2 L18 2 L18 12 L10 12 Z" fill="#000"/><circle cx="30" cy="8" r="5" fill="#f00"/></g></svg>"##;

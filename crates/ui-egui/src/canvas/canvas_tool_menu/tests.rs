@@ -1045,7 +1045,7 @@ fn pen_menu_creates_mask_deletes_path_and_opens_named_path_dialogs() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn pen_menu_saved_path_clipping_and_numeric_transform() {
     let mut app = app();
     app.ui.tool = Tool::Pen;

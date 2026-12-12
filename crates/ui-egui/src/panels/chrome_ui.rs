@@ -347,7 +347,7 @@ mod tests {
     /// L3: layers over the GPU memory budget show "GPU Memory Full" in the status bar, for that
     /// document only, and clicking it opens Preferences › Performance (GPU Memory).
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn status_bar_says_when_layers_dont_fit_gpu_memory() {
         use egui_kittest::{Harness, kittest::Queryable};
         for theme in [crate::theme::ThemeKind::Pro, crate::theme::ThemeKind::Studio] {
@@ -381,7 +381,7 @@ mod tests {
     /// A reason other than the memory budget is what the status bar shows, even while the
     /// measured layer fit is over the budget.
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn status_bar_shows_another_cpu_reason_before_gpu_memory_full() {
         use egui_kittest::{Harness, kittest::Queryable};
         let mut h = Harness::builder().with_size(vec2(1200.0, 700.0)).with_max_steps(64).build_eframe(|cc| {
@@ -405,7 +405,7 @@ mod tests {
     /// GPU Memory raised in Preferences: once the layers are measured to fit, GPU Memory Full
     /// clears at once, not at the next full refresh.
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn gpu_memory_full_clears_when_the_budget_is_raised() {
         use egui_kittest::{Harness, kittest::Queryable};
         let mut h = Harness::builder().with_size(vec2(1200.0, 700.0)).with_max_steps(64).build_eframe(|cc| {
@@ -431,7 +431,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn status_bar_updates_dimensions_after_a_ruler_preference_change() {
         use egui_kittest::{Harness, kittest::Queryable};
         let mut failures = Vec::new();

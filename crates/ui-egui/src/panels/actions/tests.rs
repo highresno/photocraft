@@ -2211,7 +2211,7 @@ fn escape_on_a_step_dialog_ends_the_recorded_call_once() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_step_dialog_keeps_its_continuation_token() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     app.background_jobs = false;
@@ -3032,7 +3032,7 @@ fn save_hook_closing_the_target_stops_an_imported_close_with_save() {
 #[test]
 /// An unsupported step in a set that stays loaded is counted in the multi-file summary, unlike
 /// one in a set a later file replaced (CodeRabbit on #10776).
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn bulk_load_summary_counts_unsupported_steps_of_surviving_sets() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     let mut a = photocraft_psd::atn::parse(&action_set_bytes("Set A", "A")).unwrap();
@@ -3047,7 +3047,7 @@ fn bulk_load_summary_counts_unsupported_steps_of_surviving_sets() {
     assert!(app.session.actions.list[0].steps.iter().any(|(id, _)| id == "actions.photoshopStep"));
 }
 
-/// fork: Invert and other filters are live Effects; saving a one-layer PNG must write them, not
+/// fork(upstream-fixes, live-effects): Invert and other filters are live Effects; saving a one-layer PNG must write them, not
 /// the layer's own pixels (UPSTREAM.md › Live Effects).
 #[test]
 fn saving_a_png_writes_the_live_effects() {

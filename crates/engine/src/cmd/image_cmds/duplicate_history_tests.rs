@@ -107,7 +107,7 @@ fn new_and_opened_documents_keep_their_clean_initial_states_next_to_a_duplicate(
     s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
     open_png(&mut s);
     s.execute("image.duplicate", json!({})).unwrap();
-    // fork: upstream names a new document's first state "New" (#14083, not taken); here only
+    // fork(upstream-fixes): upstream names a new document's first state "New" (#14083, not taken); here only
     // check that each source keeps its single initial state.
     for source in &s.documents()[..2] {
         assert_eq!(source.history.entries().len(), 1);

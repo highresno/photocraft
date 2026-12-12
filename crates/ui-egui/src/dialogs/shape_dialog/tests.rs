@@ -44,7 +44,7 @@ fn only_dialog(app: &PhotocraftApp) -> u64 {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_rectangle_click_opens_create_rectangle_and_ok_draws_it_at_the_click() {
     let mut app = app();
     let before = layers(&app);
@@ -64,7 +64,7 @@ fn a_rectangle_click_opens_create_rectangle_and_ok_draws_it_at_the_click() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn from_center_and_the_other_tools() {
     let mut app = app();
     press(&mut app, Tool::EllipseShape, [200.0, 150.0], [200.0, 150.0]);
@@ -87,7 +87,7 @@ fn from_center_and_the_other_tools() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn drags_still_draw_and_tools_without_a_dialog_ignore_clicks() {
     let mut app = app();
     let before = layers(&app);
@@ -102,7 +102,7 @@ fn drags_still_draw_and_tools_without_a_dialog_ignore_clicks() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn click_dialogs_and_drags_keep_complete_stroke_defaults() {
     let style = crate::shape_stroke_ui::StrokeOptions {
         align: photocraft_doc::StrokeAlign::Outside,
@@ -172,7 +172,7 @@ fn radius_fields_are_named_for_their_corners() {
 /// #4205: the click slop is in screen points, so on a 2x (HiDPI) display at 100 % a 2 pt jitter
 /// (4 device px = 4 document px) is still a click that opens Create Rectangle, not a tiny shape.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_click_with_jitter_opens_the_dialog_on_hidpi() {
     let mut app = app();
     app.ppp = 2.0;
@@ -185,7 +185,7 @@ fn a_click_with_jitter_opens_the_dialog_on_hidpi() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn cancel_draws_nothing_and_ok_remembers_the_size() {
     let mut app = app();
     let before = layers(&app);
@@ -209,7 +209,7 @@ fn cancel_draws_nothing_and_ok_remembers_the_size() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn bad_values_are_errors_not_panics() {
     let mut app = app();
     for bad in [
@@ -247,7 +247,7 @@ fn bad_values_are_errors_not_panics() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn agents_click_set_and_confirm_over_the_control_channel() {
     let mut app = app();
     let ctx = egui::Context::default();
@@ -319,7 +319,7 @@ fn sides(texts: &[(String, egui::Rect)]) -> Vec<(String, String, egui::Rect)> {
 /// Create Rectangle) and switches only that field; the sizes stay in pixels and the unit isn't
 /// remembered, so the next dialog follows the ruler unit again.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn right_click_picks_the_unit_of_that_field_only_and_it_is_not_remembered() {
     let mut app = app();
     press(&mut app, Tool::Rectangle, [10.0, 10.0], [10.0, 10.0]);

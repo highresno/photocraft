@@ -404,7 +404,7 @@ fn labels_without_latin_letters_show_their_english_key() {
 /// The whole app: with the bar focused by an Alt tap, a command shortcut leaves the bar and runs
 /// in the same press (#6573); the bar's own keys still drive it.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_command_shortcut_leaves_the_bar_and_runs() {
     let mut h = Harness::builder().with_size(egui::vec2(1280.0, 800.0)).with_max_steps(64).build_eframe(|cc| {
         PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());

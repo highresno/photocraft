@@ -236,7 +236,7 @@ fn compact_toolbar_keeps_both_color_chips_visible() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn tab_focus_reveals_the_final_narrow_tool_option() {
     for kind in theme::ThemeKind::ALL {
         for scale in [1.0, 1.5, 2.0] {
@@ -464,7 +464,7 @@ fn the_narrow_options_bar_preference_shortens_the_bar() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn narrow_tool_options_can_scroll_to_the_last_control() {
     for kind in crate::theme::ThemeKind::ALL {
         for width in [360.0, 800.0, 1280.0] {

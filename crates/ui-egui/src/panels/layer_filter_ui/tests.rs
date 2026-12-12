@@ -117,7 +117,7 @@ fn drawn(h: &Harness<'_, PhotocraftApp>) -> Vec<String> {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_dropdown_switches_the_panel_between_filter_types() {
     let mut h = harness();
     assert_eq!(drawn(&h), ["ink notes", "Sheets", "Ink", "Paper", "Background"]);
@@ -149,7 +149,7 @@ fn the_dropdown_switches_the_panel_between_filter_types() {
 /// The filter row was drawn in the Pro themes only, while Filter Options › Show is in every
 /// theme's panel menu: in Studio and the others it did nothing.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn every_theme_shows_the_filter_row() {
     for theme in ThemeKind::ALL {
         let mut h = harness_in(theme);
@@ -239,7 +239,7 @@ fn the_artboard_filter_lists_the_artboards_that_hold_the_selected_layers() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_artboard_filter_follows_the_selection_in_the_panel() {
     let session = boards_session();
     let mut h = Harness::builder().with_size(vec2(1440.0, 900.0)).with_max_steps(64).build_eframe(move |cc| {
@@ -369,7 +369,7 @@ fn saved_settings_without_the_smart_object_toggles_still_load() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_smart_object_toggles_filter_the_panel() {
     let (_directory, file) = art_file();
     let session = smart_session(&file);

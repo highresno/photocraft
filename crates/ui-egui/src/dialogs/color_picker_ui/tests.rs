@@ -241,7 +241,7 @@ fn color_picker_opens_with_hex_focused_and_selected() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn color_picker_dialog_hex_field_is_in_tab_order_and_confirms_typed_color() {
     let app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     let mut h = Harness::builder().with_size(vec2(760.0, 480.0)).build_ui_state(|ui, app| crate::dialogs::show(app, ui.ctx()), app);
@@ -318,7 +318,7 @@ fn picker_places_actions_above_two_columns_and_web_colors_under_the_field() {
 /// 534 x 376 points (Photoshop 27.11 on macOS, measured from a screenshot at the same scale as
 /// PhotoCraft's, which was 682 x 438).
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_picker_window_is_no_bigger_than_photoshops() {
     let mut h = Harness::builder().with_size(vec2(1400.0, 900.0)).with_max_steps(64).build_eframe(|cc| {
         PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());
@@ -422,7 +422,7 @@ fn sample_at_snaps_when_only_web_colors_is_on() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn side_buttons_and_keyboard_confirm_or_cancel_without_changing_the_other_color() {
     for target in ["foreground", "background"] {
         for action in ["OK", "Cancel", "Enter", "Escape"] {
@@ -627,7 +627,7 @@ fn dialog_color(app: &PhotocraftApp, id: u64) -> &str {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_top_picker_samples_the_image() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 40, "height": 20, "background": "transparent"})).unwrap();

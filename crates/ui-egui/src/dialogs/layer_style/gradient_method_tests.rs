@@ -20,7 +20,7 @@ fn fields(app: &PhotocraftApp) -> Map<String, Value> {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn method_picker_is_pending_until_confirm_and_survives_reopening() {
     let mut app = app();
     app.run("layer.layerStyle.gradientOverlay", json!({"from": "#ff0000", "to": "#0000ff"})).unwrap();
@@ -58,7 +58,7 @@ fn method_picker_is_pending_until_confirm_and_survives_reopening() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn all_four_methods_roundtrip_through_the_dialog() {
     for method in ["classic", "linear", "perceptual", "smooth"] {
         let mut app = app();
@@ -72,7 +72,7 @@ fn all_four_methods_roundtrip_through_the_dialog() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn baked_overlay_is_unchanged_until_method_selection_then_edits_the_whole_curve() {
     use photocraft_color::Color;
     use photocraft_io::{GradientMethod, bake_gradient};

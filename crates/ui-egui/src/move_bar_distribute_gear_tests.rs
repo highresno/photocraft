@@ -267,7 +267,7 @@ fn expanded(app: &PhotocraftApp, group: LayerId) -> bool {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn expand_layer_group_on_click_switches_the_opening_of_closed_parent_groups() {
     for on in [true, false] {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
@@ -320,7 +320,7 @@ fn ctrl_click(app: &mut PhotocraftApp) {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn expand_layer_group_on_click_off_keeps_the_group_closed_for_a_ctrl_click_from_another_tool() {
     // Auto-Select off, so the Ctrl-click is the Move way of picking from the Brush.
     let (mut app, inner, group, ctx) = closed_group_doc(Tool::Brush, false);
@@ -332,7 +332,7 @@ fn expand_layer_group_on_click_off_keeps_the_group_closed_for_a_ctrl_click_from_
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn expand_layer_group_on_click_on_opens_the_group_for_a_ctrl_click_from_another_tool() {
     let (mut app, inner, group, ctx) = closed_group_doc(Tool::Brush, true);
     app.ui.tool_options.move_auto_select = false;
@@ -343,7 +343,7 @@ fn expand_layer_group_on_click_on_opens_the_group_for_a_ctrl_click_from_another_
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn expand_layer_group_on_click_off_keeps_the_group_closed_for_a_move_tool_click() {
     let (mut app, inner, group, ctx) = closed_group_doc(Tool::Move, false);
     use crate::canvas::{ToolEvent, tool_event};
@@ -363,7 +363,7 @@ fn expand_layer_group_on_click_off_still_opens_the_group_for_other_active_layer_
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn expand_layer_group_on_click_governs_a_ctrl_click_pick_of_a_position_locked_layer() {
     for on in [false, true] {
         let (mut app, inner, group, ctx) = closed_group_doc(Tool::Brush, on);
@@ -377,7 +377,7 @@ fn expand_layer_group_on_click_governs_a_ctrl_click_pick_of_a_position_locked_la
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_pick_marker_the_hidden_layers_panel_never_read_does_not_hide_a_later_command_change() {
     let (mut app, inner, group, ctx) = closed_group_doc(Tool::Brush, false);
     app.ui.tool_options.move_auto_select = false;
@@ -395,7 +395,7 @@ fn a_pick_marker_the_hidden_layers_panel_never_read_does_not_hide_a_later_comman
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_pick_marker_survives_any_number_of_frames_while_the_layers_panel_is_hidden() {
     let (mut app, inner, group, ctx) = closed_group_doc(Tool::Brush, false);
     app.ui.tool_options.move_auto_select = false;
@@ -420,7 +420,7 @@ fn commands_after_a_pick_in_the_same_frame_or_the_next_make_it_a_command_change(
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_pick_marker_is_read_once_and_governs_the_next_change_only() {
     let (mut app, inner, group, ctx) = closed_group_doc(Tool::Brush, false);
     app.ui.tool_options.move_auto_select = false;

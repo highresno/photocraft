@@ -37,7 +37,7 @@ fn click(h: &mut Harness<'_, PhotocraftApp>, at: egui::Pos2) {
 
 /// A filter row's name and blend icon are separate double-click targets, side by side without overlap, in every theme and dock width.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn names_and_blend_icons_have_separate_double_click_targets_and_no_overlap() {
     for theme in crate::theme::ThemeKind::ALL {
         for width in [250.0, 420.0] {
@@ -70,7 +70,7 @@ fn names_and_blend_icons_have_separate_double_click_targets_and_no_overlap() {
 
 /// The effects disclosure hides the effects and Smart Filters stacks together, as a view change only.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn disclosure_hides_both_stacks_without_changing_pixels_history_or_selection() {
     let mut h = harness(290.0, 1.5, Default::default());
     let layer = h.state().session.active().unwrap().active_layer.unwrap();

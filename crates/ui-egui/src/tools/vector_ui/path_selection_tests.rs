@@ -230,7 +230,7 @@ fn click(h: &mut Harness<'_, PhotocraftApp>, at: egui::Pos2, modifiers: Modifier
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn thumbnail_selection_ctrl_click_shape_keeps_active_layer_and_supports_undo() {
     let mut h = harness();
     let shape =
@@ -339,7 +339,7 @@ fn clicking_shape_with_path_selection_selects_its_layer() {
 /// etc. This test renders the canvas with a Brush tool active and a work path present, then
 /// confirms the path's outline pixels are painted in the accent colour, proving the path is drawn.
 #[test]
-#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn path_overlay_drawn_for_non_vector_tools() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
@@ -421,7 +421,7 @@ fn path_overlay_drawn_for_non_vector_tools() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn thumbnail_selection_after_hiding_extras_restores_outline() {
     let mut h = harness();
     let shape =

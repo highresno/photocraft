@@ -152,7 +152,7 @@ fn a_swatch_and_the_color_picker_go_through_it() {
 /// Photoshop (measured with the Move and Brush tools); the Color panel with the same tools only
 /// sets the foreground (`other_tools_only_change_the_foreground`).
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_swatch_recolours_selected_type_and_shapes_with_any_tool() {
     for tool in [Tool::Move, Tool::Brush, Tool::RectMarquee, Tool::Type, Tool::Rectangle] {
         let (mut app, texts, shapes) = app(tool);

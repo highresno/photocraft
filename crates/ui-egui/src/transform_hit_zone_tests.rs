@@ -407,7 +407,7 @@ fn move_controls_allow_a_layer_marquee_from_empty_canvas_outside_the_press_band(
 
 /// A press away from midpoint handles must scale an anchored preview without creating a history edit.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn move_whole_edge_press_enters_scaling_at_both_zooms() {
     for zoom in [1.0, 2.0] {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());

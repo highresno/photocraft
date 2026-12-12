@@ -78,7 +78,7 @@ fn shift_u_steps_from_polygon_to_star_to_line() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_drag_makes_a_live_star_shape_layer_with_one_undo_step() {
     let mut app = app();
     app.ui.tool = Tool::Star;
@@ -105,7 +105,7 @@ fn a_drag_makes_a_live_star_shape_layer_with_one_undo_step() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn shift_and_alt_constrain_and_centre_the_star_like_the_polygon_tool() {
     let mut app = app();
     app.ui.tool = Tool::Star;

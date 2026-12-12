@@ -517,7 +517,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn action_keys_are_unique_per_situation() {
         for s in
             [Situation::Selection, Situation::Mask, Situation::Path, Situation::Several, Situation::Pixel, Situation::Vector, Situation::Type, Situation::Smart]

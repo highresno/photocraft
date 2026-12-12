@@ -1063,7 +1063,7 @@ fn folder_luts_lists_lut_files_by_name() {
     assert!(folder_luts(dir.path().join("missing").to_str().unwrap()).is_empty());
 }
 
-// fork: Image › Adjustments on a pixel layer is a live Effect: the pixels stay, the layer shows
+// fork(upstream-fixes, live-effects): Image › Adjustments on a pixel layer is a live Effect: the pixels stay, the layer shows
 // the adjusted image, and `"destructive": true` still edits the pixels (UPSTREAM.md › Live Effects).
 #[test]
 fn adjustments_on_a_pixel_layer_are_live_effects() {

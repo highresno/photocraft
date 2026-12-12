@@ -233,7 +233,7 @@ fn the_pen_path_being_drawn_stays_visible_while_space_pans() {
 }
 
 #[test]
-#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn space_while_editing_type_is_not_the_hand_tool() {
     let mut h = harness(Tool::Type);
     let id = h.state_mut().run("type.create", json!({"text": "ئا", "size": 20, "x": 100, "y": 100})).unwrap()["layer"].as_u64().unwrap();

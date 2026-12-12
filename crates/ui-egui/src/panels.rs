@@ -223,7 +223,7 @@ mod title_tests {
     }
 
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn hidden_file_name_leaves_the_app_name_in_the_drawn_title() {
         let mut app = app(true);
         open_named(&mut app, "foo.psd");
@@ -246,7 +246,7 @@ mod title_tests {
     }
 
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn system_mode_hides_the_mark_and_the_centred_title() {
         for custom in [true, false] {
             let mut app = app(custom);
@@ -1441,7 +1441,7 @@ mod toolbar_tests {
 
     /// #1197 / #3469: every theme can toggle the toolbar without changing its selection.
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn header_chevron_toggles_two_columns_in_every_layout() {
         for theme in [
             crate::theme::ThemeKind::Pro,
@@ -1483,7 +1483,7 @@ mod toolbar_tests {
 
     /// #4653: every theme draws Edit Toolbar, Quick Mask and Screen Mode, not only Pro.
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn every_theme_has_the_toolbar_controls() {
         for kind in crate::theme::ThemeKind::ALL {
             let app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
@@ -1506,7 +1506,7 @@ mod toolbar_tests {
     // Regression test for #2241: Quick Mask and Screen Mode ignored the two-column toolbar and
     // stayed stacked in one column; in two columns they sit side by side.
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn quick_mask_and_screen_mode_follow_the_toolbar_columns() {
         for theme in [crate::theme::ThemeKind::Pro, crate::theme::ThemeKind::Studio, crate::theme::ThemeKind::Classic] {
             let app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
@@ -1577,7 +1577,7 @@ mod toolbar_tests {
     /// Double-clicking the Hand tool fits the image on screen (Photoshop); a single click only
     /// picks the tool.
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn double_clicking_the_hand_tool_fits_on_screen() {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         app.run("file.new", json!({"width": 64, "height": 64})).unwrap();
@@ -1598,7 +1598,7 @@ mod toolbar_tests {
 
     /// With no document open the double-click still picks the tool and doesn't panic.
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn double_clicking_the_hand_tool_without_a_document_is_harmless() {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         app.ui.tool = Tool::Move;
@@ -1612,7 +1612,7 @@ mod toolbar_tests {
 
     /// Double-clicking the Zoom tool zooms to 100% (Photoshop); a single click only picks the tool.
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn double_clicking_the_zoom_tool_zooms_to_actual_pixels() {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         app.run("file.new", json!({"width": 64, "height": 64})).unwrap();
@@ -1635,7 +1635,7 @@ mod toolbar_tests {
 
     /// With no document open the double-click still picks the tool and doesn't panic.
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn double_clicking_the_zoom_tool_without_a_document_is_harmless() {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         app.ui.tool = Tool::Move;
@@ -1650,7 +1650,7 @@ mod toolbar_tests {
     /// A press and release with no pointer move before it (first click after focus, a pen or
     /// touch tap) picks the tool: the button doesn't need to have been hovered (#2603).
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn a_click_without_a_prior_hover_picks_the_tool() {
         for tool in [Tool::Brush, Tool::Type] {
             let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
@@ -2041,7 +2041,7 @@ mod layer_click_type_commit_tests {
     }
 
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn layer_click_commits_without_breaking_modifier_selection_or_double_click_editing() {
         for kind in theme::ThemeKind::ALL {
             let (mut h, text, other) = harness(kind);

@@ -51,7 +51,7 @@ fn disabled(h: &Harness<'static, PhotocraftApp>, label: &str) -> bool {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn make_row_is_a_caption_and_three_buttons_greyed_without_a_path() {
     let mut h = harness();
     let x = |label: &str| h.get_by_label(label).rect().min.x;
@@ -72,7 +72,7 @@ fn make_row_is_a_caption_and_three_buttons_greyed_without_a_path() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn mask_adds_a_vector_mask_of_the_path_to_a_pixel_layer_in_one_step() {
     let mut h = harness();
     h.state_mut().run("layer.new.layer", json!({})).unwrap();

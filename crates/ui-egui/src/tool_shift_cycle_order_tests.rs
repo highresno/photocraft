@@ -80,7 +80,7 @@ fn shift_letter_wraps_from_the_last_tool_to_the_first() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_first_shift_letter_from_another_tool_lands_on_the_groups_first_tool() {
     for (letter, group) in groups() {
         let mut app = app();

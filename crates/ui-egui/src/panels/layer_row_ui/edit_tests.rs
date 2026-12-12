@@ -62,7 +62,7 @@ fn text(h: &Harness<'_, PhotocraftApp>, id: u64) -> String {
 }
 
 #[test]
-#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn text_thumbnail_opens_inline_editing_and_typing_is_one_undo_step() {
     for ppp in [1.0, 2.0] {
         let mut s = session();
@@ -175,7 +175,7 @@ fn edit_type_command_rejects_missing_or_non_type_layers_without_changes() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn layer_reselection_commits_type_edit_and_cancel_preserves_committed_text() {
     let mut s = session();
     let id = s.execute("type.create", json!({"text": "Hello", "size": 48, "x": 100, "y": 180})).unwrap()["layer"].as_u64().unwrap();

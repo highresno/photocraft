@@ -200,7 +200,7 @@ fn fullscreen_status_zoom_preserves_shift_precision_and_recovers_from_the_minimu
 /// #5016: toggling appearance between dark and light with default settings preserves the Pro
 /// layout and does not make a Fit button appear.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn appearance_toggle_preserves_pro_layout_and_has_no_fit_button() {
     let mut h = harness(ThemeKind::ProMedium);
     assert!(h.query_by_label("Fit").is_none());

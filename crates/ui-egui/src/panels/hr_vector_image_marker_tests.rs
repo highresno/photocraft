@@ -1,4 +1,4 @@
-//! fork: a vector shape that Export Vector would write as an image is marked in the Layers panel
+//! fork(smart-objects-io): a vector shape that Export Vector would write as an image is marked in the Layers panel
 //! (UPSTREAM.md › Vector export).
 
 use egui::vec2;

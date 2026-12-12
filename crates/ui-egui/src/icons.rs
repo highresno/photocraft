@@ -413,7 +413,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn ellipse_marquee_icon_is_a_wide_ellipse() {
         // #6875: Photoshop's Elliptical Marquee glyph is a horizontal ellipse, not a circle.
         assert_ne!(tool_icon(Tool::EllipseMarquee), "circle-dashed");
@@ -424,7 +424,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn quick_selection_icon_is_a_tall_selection_with_a_brush() {
         // #6875: Photoshop's Quick Selection glyph is a dashed, upright rounded "C" with a brush.
         let size = 28_u32;
@@ -436,7 +436,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn shared_catalog_preserves_existing_icons() {
         // Characterize the pre-extraction loader across every real asset. The UI's tint,
         // stroke weight and cache keys must survive shared-crate upgrades unchanged.
@@ -532,7 +532,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn symmetry_axes_rasterize_centred_with_matching_line_weight_at_both_dpis() {
         for size in [14_u32, 28] {
             let mut coverage = Vec::new();

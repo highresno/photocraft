@@ -15,7 +15,7 @@ use crate::shortcuts::parse;
 use crate::state::Tool;
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn svg_editor_prompt_owns_later_shortcuts_in_same_frame() {
     let launched = std::rc::Rc::new(std::cell::Cell::new(false));
     let launch_flag = launched.clone();
@@ -167,7 +167,7 @@ fn put_focus(h: &mut Harness<'_, PhotocraftApp>, place: Place) {
         Place::OpacityField => {
             // The Layers panel's Opacity field: the DragValue in the right dock reading 100.
             let layers = crate::panel_docking::probe::group_rect(h.state(), &h.ctx, "layers").expect("Layers drawn");
-            // fork: Properties can share the Layers dock group and has its own Opacity; the
+            // fork(upstream-fixes, panels): Properties can share the Layers dock group and has its own Opacity; the
             // Layers header's Opacity is the one with Fill beside it on the same line.
             let fills: Vec<egui::Rect> = h.query_all_by_role_and_label(Role::SpinButton, "Fill").map(|n| n.rect()).collect();
             let at = h
@@ -244,7 +244,7 @@ fn every_displayed_shortcut_is_bound_to_its_item() {
 /// or the menu shows it disabled and the press reports why. (Dry run: File › Exit, Open, Help
 /// links… resolve and check enablement without running.)
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn every_displayed_shortcut_dispatches_from_where_focus_usually_is() {
     let mut failures = Vec::new();
     for place in [Place::Canvas, Place::LayersRow, Place::FocusedWidget, Place::OpacityField] {
@@ -577,7 +577,7 @@ fn names(h: &Harness<'_, PhotocraftApp>) -> Vec<String> {
 /// kind, from the canvas or the Layers panel, in one undo step; it used to say Clear needs a
 /// pixel layer on an adjustment layer.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn delete_without_a_selection_deletes_the_selected_layer() {
     for place in [Place::Canvas, Place::LayersRow, Place::FocusedWidget] {
         for key in ["Delete", "Backspace"] {
@@ -864,7 +864,7 @@ fn fit_shortcut_records_and_f6_fits_the_resized_canvas() {
     h.state_mut().run("actions.stop", json!({})).unwrap();
     assert_eq!(h.state().session.actions.list[0].steps.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["image.canvasSize", "view.fitOnScreen"]);
     let item = crate::menus::menu_items(h.state()).into_iter().find(|i| i.id == "view.fitOnScreen").unwrap();
-    assert_eq!(item.shortcut.as_deref(), Some("F")); // fork: F fits the canvas; Ctrl+0 is its second key
+    assert_eq!(item.shortcut.as_deref(), Some("F")); // fork(upstream-fixes, toolbar): F fits the canvas; Ctrl+0 is its second key
     crate::actions::assign_shortcut(h.state_mut(), "Resize and fit", "F6").unwrap();
     h.state_mut().ui.views[0].zoom = 0.1;
     h.state_mut().ui.views[0].center = [0.0, 0.0];

@@ -66,7 +66,7 @@ fn assert_one_transform(app: &PhotocraftApp, steps: usize) {
 
 /// The measured union-box gesture must commit both layer bounds as one undoable transform.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn corner_drag_scales_both_selected_layers_in_one_free_transform_step() {
     let (mut app, ctx, layers) = fixture();
     let before = app.session.active().unwrap().doc.clone();
@@ -96,7 +96,7 @@ fn corner_drag_scales_both_selected_layers_in_one_free_transform_step() {
 
 /// Both committed layer bounds must follow the preview homography; a translation or one-layer rotation fails.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn rotation_zone_uses_the_existing_transform_gesture() {
     let (mut app, ctx, layers) = fixture();
     let before = app.session.active().unwrap().doc.clone();
@@ -283,7 +283,7 @@ fn invalid_later_pointer_event_does_not_begin_a_transform() {
 
 /// A modal owns the whole gesture, including ordinary Move with transform controls disabled.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn modal_dialogs_do_not_start_move_transform_controls() {
     for command in ["file.new", "edit.preferences.general"] {
         let (mut app, ctx, _) = fixture();
@@ -347,7 +347,7 @@ fn ordinary_move_gesture_can_finish_after_a_dialog_opens() {
 
 /// A modal may interrupt a handle drag, but Up still ends its gesture before Enter commits.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn transform_handle_gesture_can_finish_after_a_dialog_opens() {
     let (mut app, ctx, layers) = fixture();
     let before = app.session.active().unwrap().doc.clone();
@@ -406,7 +406,7 @@ fn modal_workspaces_without_tool_event_controllers_do_not_move_layers() {
 
 /// Modal canvas samplers retain ownership even when Move and its controls are selected.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn move_pointer_still_samples_into_the_color_picker() {
     let (mut app, ctx, _) = fixture();
     let before = app.session.active().unwrap().doc.clone();
@@ -446,7 +446,7 @@ fn move_pointer_still_reaches_the_liquify_workspace() {
 
 /// A sampling dialog owns its release without leaving an earlier transform drag armed.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn color_picker_release_ends_an_existing_transform_handle_drag() {
     let (mut app, ctx, layers) = fixture();
     let before = app.session.active().unwrap().doc.clone();
@@ -481,7 +481,7 @@ fn color_picker_release_ends_an_existing_transform_handle_drag() {
 
 /// ⌘ makes another tool the Move tool for the press: a modal blocks that layer drag too.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn modal_dialogs_block_a_command_held_move_from_another_tool() {
     let (mut app, ctx, _) = fixture();
     accepted(&mut app, &ctx, "ui.set", json!({"tool": "Brush"}));
@@ -574,7 +574,7 @@ fn other_samplers_releases_end_an_existing_transform_handle_drag() {
 /// The Color Picker takes the release of an ordinary Move drag: the drag ends where it last was, and
 /// moving after the picker closes needs a new press.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn color_picker_release_ends_an_ordinary_move_drag() {
     let (mut app, ctx, layers) = fixture();
     let old = layers.map(|id| bounds(&app, id));

@@ -328,7 +328,7 @@ fn arrow_keys_nudge_the_selected_anchors() {
 
 /// #5475: ⇧ during an anchor drag locks it to 45°, whether it's held from the press or added later.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn shift_locks_an_anchor_drag_to_45_degrees() {
     let mut app = app(Tool::DirectSelection);
     with_path(&mut app);
@@ -548,7 +548,7 @@ fn dragging_an_anchor_of_type_on_a_path_moves_the_type() {
 /// #9114: with a type-on-a-path layer's vector mask targeted, Direct Selection edits the mask, not
 /// the Type Path; untargeted, it edits the Type Path and the mask stays.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_targeted_vector_mask_on_type_on_a_path_is_edited_not_the_type_path() {
     let mut app = app(Tool::DirectSelection);
     app.run("path.set", json!({"name": "work", "path": {"subpaths": [{"closed": false, "knots": [[100, 20], [100, 180]]}]}})).unwrap();

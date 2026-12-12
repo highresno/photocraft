@@ -23,7 +23,7 @@ fn app() -> PhotocraftApp {
 fn fresh_options_and_reset_tool_give_auto_select_on_with_the_layer_target() {
     let o = ToolOptions::default();
     assert!(o.move_auto_select);
-    assert_eq!(o.move_target, "group"); // fork: whole groups, like Vector
+    assert_eq!(o.move_target, "group"); // fork(upstream-fixes, transform): whole groups, like Vector
     let mut app = app();
     app.ui.tool_options.move_target = "layer".into();
     app.ui.tool_options.move_auto_select = false;
@@ -44,7 +44,7 @@ fn a_saved_choice_is_kept_and_only_a_missing_key_gets_layer() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_target_dropdown_lists_group_then_layer() {
     let mut h = Harness::builder().with_size(vec2(1600.0, 400.0)).build_ui_state(
         |ui, app: &mut PhotocraftApp| {

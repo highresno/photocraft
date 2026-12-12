@@ -157,7 +157,7 @@ fn centred_guide_app() -> PhotocraftApp {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn right_click_on_a_guide_selects_it_and_opens_photoshops_guide_menu() {
     let mut h = harness(centred_guide_app());
     let at = guide_on_screen(&h);
@@ -236,7 +236,7 @@ fn edit_selected_guides_opens_new_guide_on_the_guide_and_applies_the_edit() {
 /// #10440: Edit Selected Guides' position takes arithmetic as New Guide's does, a leading bare
 /// number in the ruler unit.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn edit_selected_guides_takes_arithmetic_in_the_position() {
     let mut app = app();
     app.run("prefs.set", json!({"path": "unitsAndRulers.rulers", "value": "percent"})).unwrap();

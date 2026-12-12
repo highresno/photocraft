@@ -21,7 +21,7 @@ fn selected(app: &PhotocraftApp, parent: u64) -> String {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn every_exposed_color_field_uses_the_shared_picker_and_only_updates_its_target() {
     for (kind, _) in layer_style::KINDS {
         for (field, _, p) in spec(kind) {
@@ -55,7 +55,7 @@ fn every_exposed_color_field_uses_the_shared_picker_and_only_updates_its_target(
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn preview_cancel_ok_parent_cancel_and_apply_are_transactional_at_every_depth() {
     for depth in [8, 16, 32] {
         let mut app = app(depth);

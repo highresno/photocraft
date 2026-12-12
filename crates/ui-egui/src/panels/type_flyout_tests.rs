@@ -90,7 +90,7 @@ fn screen_mode_button_is_inert_without_a_document() {
 /// #4444: click and hold on Change Screen Mode opens its list like the tool flyouts, without
 /// cycling the mode on release; a plain click still cycles, and right-click still opens it.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn long_press_screen_mode_opens_the_modes_without_cycling() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     // A document open: Full Screen Mode needs one (#9349), so without it a click can't cycle.
@@ -386,7 +386,7 @@ fn rotate_view_is_in_the_hand_flyout() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn pro_toolbar_glyphs_fill_two_thirds_of_the_button() {
     // #2665: Photoshop-style themes draw tool glyphs larger than other icon buttons.
     assert_eq!(toolbar_icon_size(30.0, true), 20.0);

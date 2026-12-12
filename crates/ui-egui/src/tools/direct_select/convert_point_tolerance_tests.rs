@@ -109,7 +109,7 @@ fn at_200_percent_the_reach_is_2_5_document_pixels() {
 
 /// Not measured, so as today: the anchor's shown handles keep 6 points (12 px at display scale 2).
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_shown_handle_keeps_its_6_points() {
     let mut app = app(Tool::ConvertPoint, 1.0, 2.0);
     drag(&mut app, [100.0, 300.0], [100.0, 340.0], Modifiers::NONE);

@@ -459,7 +459,7 @@ fn is_pro(theme: ThemeKind) -> bool {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn theme_switch_keeps_the_selected_color_group_panel() {
     use egui_kittest::kittest::Queryable;
 
@@ -517,7 +517,7 @@ fn rows_in_view(h: &Harness<'static, PhotocraftApp>, n: usize) -> usize {
 /// #147: the default workspace gives Layers the column's spare height: at least ten rows on a
 /// 900 pt window, and a usable list on a 720 pt one.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn default_layout_shows_ten_layer_rows_at_900pt() {
     for (size, want) in [(vec2(1440.0, 900.0), 10), (vec2(1280.0, 720.0), 4)] {
         let h = app_harness_rows(size, ThemeKind::ProMedium, 40);
@@ -616,7 +616,7 @@ fn tab_hides_all_panels_and_shift_tab_only_the_dock() {
     assert!(app.ui.panels.toolbar && app.ui.panels.options_bar && app.ui.panels.dock);
     // The keys are Photoshop's.
     let bound = |key: &str| crate::shortcut_dispatch::bindings(&app).into_iter().find(|(_, sc)| Some(*sc) == crate::shortcuts::parse(key)).map(|(id, _)| id);
-    assert_eq!(bound("Tab").as_deref(), Some("window.hrFocusMode")); // fork: Tab is Focus Mode (UPSTREAM.md › Focus mode)
+    assert_eq!(bound("Tab").as_deref(), Some("window.hrFocusMode")); // fork(upstream-fixes, panels): Tab is Focus Mode (UPSTREAM.md › Focus mode)
     assert_eq!(bound("Shift+Tab").as_deref(), Some("window.toggle.dock"));
     // An older saved UI state without the field shows the dock.
     let mut v = serde_json::to_value(crate::state::Panels::default()).unwrap();

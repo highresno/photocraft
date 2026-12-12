@@ -59,7 +59,7 @@ fn find(h: &mut Harness<'_, PhotocraftApp>, params: serde_json::Value) -> serde_
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_menu_item_shows_the_layers_panel_and_focuses_the_name_field() {
     let mut h = harness();
     h.state_mut().ui.panels.layers = false;
@@ -94,7 +94,7 @@ fn a_name_param_sets_the_filter_text_without_changing_the_selection() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_shortcut_runs_find_layers() {
     let mut h = harness();
     h.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::ALT | egui::Modifiers::SHIFT, egui::Key::F);
@@ -104,7 +104,7 @@ fn the_shortcut_runs_find_layers() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn clicking_the_menu_item_leaves_the_caret_in_the_name_field() {
     use egui_kittest::kittest::Queryable;
     let mut h = harness();
@@ -119,7 +119,7 @@ fn clicking_the_menu_item_leaves_the_caret_in_the_name_field() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_shortcut_shows_a_layers_tab_closed_from_the_window_menu() {
     let mut h = harness();
     use egui_kittest::kittest::Queryable;
@@ -138,7 +138,7 @@ fn the_shortcut_shows_a_layers_tab_closed_from_the_window_menu() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_menu_item_shows_a_layers_panel_closed_in_the_docking_layout() {
     let mut h = harness();
     h.state_mut().run("window.panel.move", json!({"panel": "swatches", "anchor": "layers", "zone": "top"})).unwrap();
@@ -184,7 +184,7 @@ fn engine_execute_without_a_name_lists_what_the_panel_lists() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn engine_execute_sets_the_panel_filter_too() {
     // `engine.execute` runs engine commands through `PhotocraftApp::run`, not `menus::invoke`.
     let mut h = harness();

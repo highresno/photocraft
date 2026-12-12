@@ -574,7 +574,7 @@ fn saving_from_the_prompt_waits_for_the_save_dialog_then_closes() {
 /// prompt waits for the question whether to replace it. Cancel brings the prompt back with
 /// nothing written; Replace saves and closes the document.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saving_from_the_prompt_waits_for_the_question_whether_to_replace() {
     use crate::{FileDialogAnswer, FileDialogReply};
     use egui_kittest::kittest::Queryable;

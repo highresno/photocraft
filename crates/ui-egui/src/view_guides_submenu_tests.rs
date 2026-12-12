@@ -35,7 +35,7 @@ fn vertical(app: &PhotocraftApp) -> Vec<f64> {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn guides_submenu_lists_the_nine_rows_in_order() {
     let app = app();
     let path = vec!["View".to_string(), "Guides".to_string()];

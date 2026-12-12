@@ -54,7 +54,7 @@ fn brush(h: &Harness<'static, PhotocraftApp>) -> (f32, f32) {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn escape_reverts_typed_size_and_hardness() {
     let mut h = harness();
     let steps = h.state().session.active().unwrap().history.past_len();
@@ -70,7 +70,7 @@ fn escape_reverts_typed_size_and_hardness() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn enter_keeps_the_typed_values() {
     let mut h = harness();
     open(&mut h);

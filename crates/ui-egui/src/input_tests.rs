@@ -301,7 +301,7 @@ fn picker_color(h: &Harness<'static, PhotocraftApp>) -> String {
 
 /// Check artwork and hotspot through the real canvas picker, not just the cursor renderer.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn color_picker_paints_a_pipette_on_a_high_dpi_child_canvas() {
     let mut h = harness();
     let child = egui::ViewportId::from_hash_of("sampling-painted-pipette");
@@ -322,7 +322,7 @@ fn color_picker_paints_a_pipette_on_a_high_dpi_child_canvas() {
 /// The Color Picker's eyedropper, as in Photoshop: over the image the pointer is a pipette, and a
 /// click or drag there samples into the picker's new colour, whatever the tool. OK applies it.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn color_picker_samples_the_image_under_its_pipette() {
     let mut h = harness();
     h.state_mut().run("shape.create", json!({"kind": "rect", "rect": [0, 0, 200, 300], "fill": "#ff0000"})).unwrap();
@@ -1066,7 +1066,7 @@ fn kerning_field_values() {
 /// Sampling shows a pipette instead of the crosshair: the Eyedropper tool, and a painting tool
 /// with ⌥ held. Preferences › Cursors › Other Cursors = Precise keeps the crosshair.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn eyedropper_and_alt_sampling_show_a_pipette() {
     let mut h = harness();
     let p = h.state().last_canvas_rect.center();
@@ -1149,7 +1149,7 @@ fn paint_bucket_shows_a_bucket_cursor() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn move_alt_copy_cursor_follows_the_latched_duplication_drag() {
     let mut h = harness();
     h.state_mut().run("shape.create", json!({"kind": "rect", "rect": [150, 100, 100, 100], "fill": "#ff0000"})).unwrap();
@@ -1575,7 +1575,7 @@ fn marquee_drag_after_hiding_extras_restores_selection_visibility() {
 /// Text Color Picker hover must use a cached OS bitmap instead of an app-painted cursor.
 #[test]
 #[cfg(not(target_arch = "wasm32"))]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn text_color_picker_pipette_is_native_cached_and_released_over_dialog() {
     let mut h = harness();
     h.state_mut().run("type.create", json!({"text":"Cursor test","color":"#000000","size":24,"x":10,"y":60})).unwrap();

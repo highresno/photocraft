@@ -47,7 +47,7 @@ fn view(h: &Harness<'_, PhotocraftApp>) -> (f32, [f32; 2]) {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_focused_field_takes_the_wheel_over_the_canvas() {
     let mut h = harness();
     let canvas = egui::pos2(640.0, 500.0);
@@ -67,7 +67,7 @@ fn a_focused_field_takes_the_wheel_over_the_canvas() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_wheel_over_a_field_steps_it_without_a_click() {
     let mut h = harness();
     let before = view(&h);
@@ -108,7 +108,7 @@ fn canvas_pan(focus: bool, delta: egui::Vec2, modifiers: egui::Modifiers) -> (f3
 /// The wheel a focused field leaves to the view moves it as far as with no field focused: its
 /// smoothed tail isn't cut off (⌘/Ctrl + wheel, and a plain sideways trackpad swipe).
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_view_keeps_its_whole_wheel_while_a_field_is_focused() {
     for (delta, m) in [(vec2(0.0, -1.0), egui::Modifiers::COMMAND), (vec2(0.0, -1.0), egui::Modifiers::CTRL), (vec2(-1.0, 0.0), egui::Modifiers::NONE)] {
         let free = canvas_pan(false, delta, m);

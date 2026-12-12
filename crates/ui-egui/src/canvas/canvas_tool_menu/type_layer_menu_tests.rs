@@ -136,7 +136,7 @@ fn edit_type_starts_editing_the_right_clicked_layer() {
 
 /// Layer Style… opens the Layer Style dialog for that layer.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn layer_style_opens_the_layer_style_dialog() {
     let (mut app, _id) = app_with_type();
     let menu = open_over_type(&mut app);

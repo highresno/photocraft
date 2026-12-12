@@ -418,7 +418,7 @@ fn text_field_is_a_boxed_input_whose_selection_colour_stays_local() {
 /// #2084: a plain text field's text is centred in its box, like a value field's digits, in the
 /// monospaced (hex) and proportional faces alike: neither low nor overshooting the middle.
 #[test]
-#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn text_field_text_ink_is_centred_in_its_box() {
     let _gpu = photocraft_testkit::gpu_lock();
     let scale = 4.0;
@@ -742,7 +742,7 @@ fn value_field_number_slot_is_centred_in_its_box() {
 /// The digits' ink, not just their slot, is centred in the box, and starts level with the
 /// `%`'s, so the number lines up with the box and its unit (#5150).
 #[test]
-#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn value_field_digits_ink_is_centred_and_level_with_the_unit() {
     let _gpu = photocraft_testkit::gpu_lock();
     let scale = 4.0;

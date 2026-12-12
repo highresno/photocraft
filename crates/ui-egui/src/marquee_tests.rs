@@ -897,7 +897,7 @@ fn a_moved_selection_snaps_to_guides_and_the_document_not_its_start() {
 /// #5646: the Move tool keeps Photoshop's arrow pointer instead of the 4-way move cursor (the
 /// hover outline still marks the layer under the pointer).
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_move_tool_keeps_the_arrow_pointer() {
     let mut h = harness(Tool::Move);
     move_to(&mut h, 200.0, 150.0);
@@ -1013,7 +1013,7 @@ fn error_dialogs(app: &PhotocraftApp) -> Vec<String> {
 /// (the Move tool, or ⌘ with a marquee) starts on a layer it can't move: the Background with no
 /// selection, a position-locked layer; a plain click says nothing, and the drag never starts.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn move_on_the_background_without_a_selection_shows_photoshops_lock_message() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({"width": 80, "height": 60})).unwrap();

@@ -161,7 +161,7 @@ fn canvas_side(layout: &Layout<String>) -> Layout<String> {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_fresh_launch_draws_the_native_groups_beside_the_protected_canvas() {
     let mut h = harness(app(), vec2(1280.0, 800.0));
     assert!(h.state().ui.docking.is_none(), "drawing the default does not customize the workspace");
@@ -335,7 +335,7 @@ fn capture_custom_panel_docking_visual_fixtures() {
 }
 
 #[test]
-#[ignore = "fork: needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
 fn floating_group_titles_are_opaque_in_studio_themes() {
     let _gpu = photocraft_testkit::gpu_lock();
     // Studio's tab strip is transparent over the dock's card; a floating group must not show the canvas (#4509).
@@ -699,7 +699,7 @@ fn custom_group_commands_preserve_members_and_workspace_timeline() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn customized_panel_menus_and_rail_remain_reachable_after_float_and_restore() {
     let mut app = app();
     app.run("window.panel.float", json!({"panel":"swatches","x":20,"y":40})).unwrap();
@@ -869,7 +869,7 @@ fn floating_group_grip_redocks_all_tabs_as_one_atomic_move() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn mixed_theme_and_legacy_selection_projects_the_selected_panel_in_the_new_theme() {
     let mut app = app();
     app.ui.theme = crate::theme::ThemeKind::ProMedium;
@@ -1060,7 +1060,7 @@ fn ui_set_refuses_an_unknown_toolbar_side() {
 
 /// The toolbar lands on the requested physical side in every interface theme.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_toolbar_side_toggle_works_in_every_interface_theme() {
     use crate::state::ToolbarSide;
 
@@ -1109,7 +1109,7 @@ fn the_toolbar_side_toggle_works_in_every_interface_theme() {
 
 /// Moving the toolbar persists at click time, even when the dock is not drawn.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn moving_the_toolbar_persists_without_the_dock() {
     use crate::state::ToolbarSide;
     let mut app = app();
@@ -1160,7 +1160,7 @@ fn dock_edge_harness(app: PhotocraftApp, size: egui::Vec2) -> Harness<'static, P
 /// The dock-edge handle resizes the dock and keeps the new width after release; a locked
 /// workspace makes the same drag a no-op.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_dock_edge_handle_resizes_and_a_locked_workspace_refuses_it() {
     let drag_once = |locked: bool| -> (f32, f32, f32) {
         let mut app = app();
@@ -1213,7 +1213,7 @@ fn setting_the_current_dock_width_keeps_the_legacy_layout() {
 /// stored drag must be dropped, saves must resume, and a later pointer must not apply the old
 /// start.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn disabling_the_ui_cancels_a_dock_edge_drag() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -1418,7 +1418,7 @@ fn a_narrow_window_keeps_the_canvas_minimum() {
 /// The empty dock still renders its docking pass but must not consume the parent layout, so the
 /// toolbar and canvas keep their space.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn an_empty_dock_keeps_the_parent_layout_for_toolbar_and_canvas() {
     let mut app = app();
     let layout = Layout {
@@ -2106,7 +2106,7 @@ fn external_width_requests_supersede_held_and_release_first_gestures() {
 /// Narrowing the window below the iconic minimum cancels an active resize without committing the
 /// stale pointer width, held or release-first, and widening restores the expanded width.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn active_iconic_resize_is_cancelled_when_the_window_narrows() {
     for release_first in [false, true] {
         let mut h = dock_edge_harness(app_with_columns(&[100.0], true), vec2(1280.0, 800.0));
@@ -2138,7 +2138,7 @@ fn active_iconic_resize_is_cancelled_when_the_window_narrows() {
 
 /// Several iconic columns disable resizing when the window cannot fit their combined minimum.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn multiple_iconic_columns_disable_resizing_below_their_combined_minimum() {
     let mut h = dock_edge_harness(app_with_columns(&[100.0, 100.0], true), vec2(342.0, 600.0));
     let original = dock_width(h.state());

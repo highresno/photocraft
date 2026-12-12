@@ -111,7 +111,7 @@ fn the_style_shows_while_the_box_is_open_at_every_depth_and_mode() {
 
 /// The preview is the layer as the commit leaves it: same stroke, same shadow, same place.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_preview_matches_the_committed_layer() {
     for (mode, depth) in [("rgb", 8), ("rgb", 16), ("rgb", 32), ("gray", 8)] {
         let mut app = app(mode, depth);

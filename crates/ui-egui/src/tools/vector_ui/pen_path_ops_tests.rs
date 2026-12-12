@@ -348,7 +348,7 @@ fn freeform_refuses_a_locked_shape_before_starting_a_stroke() {
 /// with the foreground colour, as one History step; the Work Path is the shape's path afterwards.
 /// A path still being drawn is finished first. With no path the button is disabled.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn make_shape_turns_the_work_path_into_a_shape_layer() {
     let mut h = egui_kittest::Harness::builder().with_size(vec2(1400.0, 400.0)).build_ui_state(
         |ui, app: &mut PhotocraftApp| {

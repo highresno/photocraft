@@ -180,7 +180,7 @@ fn close_button(rect: Rect) -> Pos2 {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn undocking_a_panel_opens_its_own_window_and_the_studio_card_stays_in_the_main_window() {
     let mut desktop = Desktop::new(app_with_document());
     desktop.h.state_mut().run("window.panel.float", json!({"panel": "info"})).unwrap();
@@ -221,7 +221,7 @@ fn studio_app() -> PhotocraftApp {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_studio_card_stays_in_the_main_window_after_a_reload() {
     let mut desktop = Desktop::new(studio_app());
     desktop.h.state_mut().run("window.panel.close", json!({"panel": "layers"})).unwrap();

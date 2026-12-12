@@ -558,7 +558,7 @@ fn canvas_press(h: &mut Harness<'_, CanvasScene>, pos: Pos2, pressed: bool) {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn canvas_dismissal_gestures_neither_draw_shapes_nor_open_creation_dialogs() {
     for properties in [false, true] {
         let mut h = canvas_harness(properties);
@@ -607,7 +607,7 @@ fn canvas_dismissal_gestures_neither_draw_shapes_nor_open_creation_dialogs() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn hidden_controls_and_collapsed_appearance_release_popup_and_keyboard_ownership() {
     for collapsed in [false, true] {
         let mut h = canvas_harness(true);

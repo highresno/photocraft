@@ -58,7 +58,7 @@ fn none() -> (Vec<String>, Option<String>) {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_filter_that_hides_the_selected_layer_deselects_it_and_turning_it_off_keeps_that() {
     let mut h = harness();
     select(&mut h, &["Red"]);
@@ -73,7 +73,7 @@ fn a_filter_that_hides_the_selected_layer_deselects_it_and_turning_it_off_keeps_
 /// Batch 16 review: a filter already on when the row is first drawn (set before the panel drew,
 /// as `ui.set {layerFilter}` can) deselects the layers it hides too.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_filter_on_before_the_rows_first_draw_deselects_the_hidden_layers() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 64, "height": 48})).unwrap();
@@ -92,7 +92,7 @@ fn a_filter_on_before_the_rows_first_draw_deselects_the_hidden_layers() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_filter_that_lists_none_of_the_selected_layers_deselects_them_all() {
     let mut h = harness();
     select(&mut h, &["Hello", "Deep Pixel"]);
@@ -103,7 +103,7 @@ fn a_filter_that_lists_none_of_the_selected_layers_deselects_them_all() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_listed_layers_stay_selected_and_one_of_them_becomes_active() {
     let mut h = harness();
     select(&mut h, &["Red", "Hello", "Deep Pixel"]);
@@ -132,7 +132,7 @@ fn a_layer_selected_while_the_filter_hides_it_stays_selected() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_filter_set_through_the_control_channel_deselects_too() {
     let mut h = harness();
     select(&mut h, &["Red"]);

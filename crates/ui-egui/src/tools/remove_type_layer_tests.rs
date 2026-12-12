@@ -12,7 +12,7 @@ use crate::state::Tool;
 
 /// Both Remove modes: filled at each release, and collected for ↩ (no stroke is collected).
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_remove_drag_on_a_type_layer_does_nothing() {
     for after_each in [true, false] {
         let mut app = app_with(Kind::Type);
@@ -35,7 +35,7 @@ fn a_remove_drag_on_a_type_layer_does_nothing() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn brush_and_eraser_still_ask_on_a_type_layer() {
     for tool in [Tool::Brush, Tool::Eraser] {
         let mut app = app_with(Kind::Type);
@@ -47,7 +47,7 @@ fn brush_and_eraser_still_ask_on_a_type_layer() {
 }
 
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn remove_still_asks_on_shape_smart_object_and_fill_layers() {
     for kind in [Kind::Shape, Kind::SmartObject, Kind::Fill] {
         let mut app = app_with(kind);

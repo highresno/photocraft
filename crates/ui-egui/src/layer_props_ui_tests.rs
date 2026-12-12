@@ -22,7 +22,7 @@ fn app() -> Harness<'static, PhotocraftApp> {
 /// The Layers panel's lock buttons change every selected layer (as do blend mode, Opacity and
 /// Fill), not only the active one.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_layers_panel_locks_every_selected_layer() {
     let mut h = app();
     let ids: Vec<u64> = h.state().session.active().unwrap().doc.layers.iter().map(|l| l.id.0).collect();
@@ -40,7 +40,7 @@ fn the_layers_panel_locks_every_selected_layer() {
 
 /// The Basic layout's single lock toggle also locks every selected layer.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_basic_lock_toggle_locks_every_selected_layer() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_max_steps(64).build_eframe(|cc| {
         PhotocraftApp::setup_context(&cc.egui_ctx, crate::theme::ThemeKind::Studio);
@@ -64,7 +64,7 @@ fn the_basic_lock_toggle_locks_every_selected_layer() {
 /// The Background, selected with other layers, is left out of their change (Opacity here)
 /// until Photoshop's behaviour is confirmed (#5856): it stays the Background.
 #[test]
-#[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_selected_background_is_left_out_of_a_several_layer_change() {
     let mut h = app();
     let st = h.state().session.active().unwrap();

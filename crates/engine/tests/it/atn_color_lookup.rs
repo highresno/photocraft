@@ -230,7 +230,7 @@ fn unknown_lookup_forms_stay_whole_and_changed_native_steps_refuse_export() {
     assert_ne!(saved(&s), before, "the existing text input remains supported");
 }
 
-/// fork: a recorded dither plays back but leaves 32-bit pixels flat, as Photoshop 27.11 does
+/// fork(upstream-fixes): a recorded dither plays back but leaves 32-bit pixels flat, as Photoshop 27.11 does
 /// (community fix #9214, UPSTREAM.md › Community bug fixes): an 8-bit step of noise is coarse
 /// in deeper documents.
 #[test]
