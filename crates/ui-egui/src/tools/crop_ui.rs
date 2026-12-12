@@ -263,7 +263,11 @@ pub(crate) fn preset_ratio(app: &PhotocraftApp) -> Option<f64> {
         let pt_per_in = app.session.prefs().units_and_rulers.point_size.per_inch();
         return crate::crop_size::ratio(&app.ui.tool_options, dpi, pt_per_in);
     }
-    let size = app.session.active().map_or((1.0, 1.0), |s| (s.doc.size.width as f64, s.doc.size.height as f64));
+    // fork(artboards): "Original Ratio" is the active artboard's.
+    let size = app.session.active().map_or((1.0, 1.0), |s| {
+        let [w, h] = crate::canvas::hr_canvas::size(app, &s.doc);
+        (w, h)
+    });
     crate::chrome_ui::crop_ratio(&app.ui.tool_options.crop_ratio, size.0, size.1).map(|(w, h)| w / h).filter(|k| k.is_finite() && *k > 0.0)
 }
 
@@ -295,7 +299,7 @@ pub(crate) fn apply_ratio(app: &mut PhotocraftApp) {
     if app.crop.default_frame
         && app.crop.frame_from_selection
         && preset_ratio(app).is_some()
-        && let Some(b) = app.session.active().map(|st| st.doc.bounds())
+        && let Some(b) = app.session.active().map(|st| crate::canvas::hr_canvas::rect(app, &st.doc)) // fork(artboards): the active artboard
         && !b.is_empty()
     {
         app.ui.crop_rect = Some([f64::from(b.x0), f64::from(b.y0), f64::from(b.x1), f64::from(b.y1)]);
@@ -957,7 +961,11 @@ pub fn swapped_ratio(key: &str, doc_w: f64, doc_h: f64) -> Option<String> {
 /// doesn't take the keys ([`takes_keys`]), so X swaps the colours as usual.
 pub fn swap_orientation(app: &mut PhotocraftApp) -> bool {
     let Some(r) = app.ui.crop_rect.filter(|_| takes_keys(app)) else { return false };
-    let size = app.session.active().map_or((0.0, 0.0), |s| (f64::from(s.doc.size.width), f64::from(s.doc.size.height)));
+    // fork(artboards): ratios are of the active artboard.
+    let size = app.session.active().map_or((0.0, 0.0), |s| {
+        let [w, h] = crate::canvas::hr_canvas::size(app, &s.doc);
+        (w, h)
+    });
     // W x H x Resolution swaps W and H instead of a ratio.
     if !crate::crop_size::swap(&mut app.ui.tool_options)
         && let Some(k) = swapped_ratio(&app.ui.tool_options.crop_ratio, size.0, size.1)

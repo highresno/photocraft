@@ -308,6 +308,15 @@ the same commit. Format:
   canvas (`app/thumbs.rs` `mask_thumb`, `panels/mask_thumbs_ui.rs` `vector_thumb_image_in`; cache
   keys include the board). Ratchet baseline 516 → 509. Left: the Histogram panel (its proxy
   cache is per document), Generative Fill (AI thread), New Layer's neutral fill.
+- 2026-12-12 hidden-canvas clean-up, round 3: the Crop tool's Original Ratio, X (swap portrait
+  and landscape) and the ratio frame that replaces a selection's frame use the active artboard
+  (`tools/crop_ui.rs`). Ratchet 509 → 506. What is left is mostly storage that must stay (tiles,
+  GPU textures and view sizes in `canvas.rs`, `textures.rs`, `gpu_canvas.rs`, `channel_view.rs`,
+  `view_xform.rs`; whole-document commands such as Image Size, Canvas Size, Crop, mode and profile
+  conversions; allocation budgets). Still worth moving later: point-based selection clicks, Lens
+  Correction, Symmetry, gradient fill layers, the Histogram, the Export dialog's size fields
+  (they show the flat board through `flat_view` already, but read `doc.size` for the scale
+  estimate), Paste Into / Stroke / Fill areas in `extra_cmds.rs`.
 - 2026-12-12 (Magnus, feature review: yes): Image › Image Rotation › Arbitrary turns only the
   active board too (`hr_board_ops::rotate_arbitrary`, hook at the top of `mode_cmds.rs`
   `rotate_arbitrary`: upstream's rotation runs on the board as its own document and the result
