@@ -9,7 +9,7 @@
 //! changed; the stage cache keeps a settings change to the edited filter and the ones above it.
 
 #[allow(unused_imports)]
-use super::*;
+use super::{Document, EngineError, FxSource, GENERATION, Layer, LayerContent, LayerId, Mutex, Ordering, PixelFormat, PoisonError, Rect, Result, STAGE_CHANNELS, SmartContentsId, SmartObject, Surface, hr_shown, mask_fingerprint, stack_styles, stage_id, tidy_stages};
 
 pub(super) struct LiveMemo {
     contents: SmartContentsId,

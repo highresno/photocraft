@@ -7,7 +7,7 @@
 //! `Effects::items` draw on top in Photoshop's fixed order, as before.
 
 #[allow(unused_imports)]
-use super::*;
+use super::{Document, EngineError, Layer, LayerContent, LayerId, PixelFormat, Rect, Result, Session, SmartObject, Surface, Value, json, set_stage_id, stage_id, takes_live_filters, tidy_stages};
 
 /// The command id of a layer effect stage in a live stack.
 pub const STYLE_STAGE: &str = photocraft_doc::STYLE_STAGE;

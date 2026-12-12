@@ -5,7 +5,7 @@
 //! from the start. A stage's result shows where its mask is white, over the stack's pixels before it.
 
 #[allow(unused_imports)]
-use super::*;
+use super::{Document, EngineError, Layer, LayerContent, LayerId, Mutex, PixelFormat, PoisonError, Rect, Result, STYLE_STAGE, SmartObject, Surface, Value, json, refresh_stack, stack_styles, stage_effect, takes_effect_stack, upstream_test};
 
 /// The params key of a live stage's id.
 pub const STAGE_ID: &str = "__hrId";
