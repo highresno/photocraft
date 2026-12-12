@@ -53,29 +53,42 @@ fn windows_mut(app: &mut PhotocraftApp) -> &mut Vec<FocusWindow> {
 }
 
 /// What a layout switch (or Revert to Saved) must not take from a saved layout: whether Focus
-/// mode is on, every profile's Focus windows and the icon flyouts' widths. A saved layout's copy of
+/// mode is on, every profile's Focus windows, the icon flyouts' widths and the task bar's
+/// ⋯ choices (Bar actions, Icons only). A saved layout's copy of
 /// `Panels` holds them only because it is the whole struct; the live values win.
 pub(crate) struct Live {
     focus: bool,
     windows: std::collections::BTreeMap<String, Vec<FocusWindow>>,
     flyouts: std::collections::BTreeMap<String, f32>,
+    // fork(menus-prompts): the task bar's ⋯ choices are preferences, not part of a layout.
+    bar_actions: std::collections::BTreeMap<String, std::collections::BTreeMap<String, bool>>,
+    bar_icons_only: bool,
 }
 
 impl Live {
     pub(crate) fn take(app: &mut PhotocraftApp) -> Self {
         let p = &mut app.ui.panels;
-        Self { focus: p.hr_focus, windows: std::mem::take(&mut p.hr_focus_windows), flyouts: std::mem::take(&mut p.hr_flyout_widths) }
+        Self {
+            focus: p.hr_focus,
+            windows: std::mem::take(&mut p.hr_focus_windows),
+            flyouts: std::mem::take(&mut p.hr_flyout_widths),
+            bar_actions: std::mem::take(&mut p.hr_task_bar_actions),
+            bar_icons_only: p.hr_task_bar_icons_only,
+        }
     }
 
     pub(crate) fn put_back(self, app: &mut PhotocraftApp) {
         let p = &mut app.ui.panels;
         (p.hr_focus, p.hr_focus_windows, p.hr_flyout_widths) = (self.focus, self.windows, self.flyouts);
+        (p.hr_task_bar_actions, p.hr_task_bar_icons_only) = (self.bar_actions, self.bar_icons_only);
     }
 
     /// Leaves them out of a layout being saved (the `panels` object of a workspace).
     pub(crate) fn strip(panels: &mut serde_json::Map<String, serde_json::Value>) {
         panels.remove("hr_focus_windows");
         panels.remove("hr_flyout_widths");
+        panels.remove("hr_task_bar_actions");
+        panels.remove("hr_task_bar_icons_only");
     }
 }
 
