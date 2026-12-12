@@ -96,7 +96,6 @@ struct Hr {
     open: bool,
     dot: bool,
     toast: Option<Toast>,
-    unsaved_dialog: bool,
     overlay: Option<Overlay>,
     countdown: Option<Instant>,
     close_at: Option<Instant>,
@@ -163,7 +162,6 @@ impl Hr {
             open: false,
             dot: false,
             toast: None,
-            unsaved_dialog: false,
             overlay: None,
             countdown: None,
             close_at: None,
@@ -563,14 +561,6 @@ impl Hr {
         }
         // Keep the "Checked 9 s ago" line and the checks moving.
         ctx.request_repaint_after(Duration::from_secs(1));
-    }
-
-    fn press_update(&mut self, ctx: &egui::Context, unsaved: bool) {
-        if unsaved {
-            self.unsaved_dialog = true;
-        } else {
-            self.start_job(ctx);
-        }
     }
 }
 

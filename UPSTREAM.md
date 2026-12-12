@@ -2380,6 +2380,11 @@ the same commit. Format:
   switched off**: it would offer storytold's releases and replace his version.
 - Since 2026-12-12 old build logs and health markers are pruned (20 kept) and Preferences no longer
   shows upstream's Automatically Check for Updates.
+- Since 2026-12-12 (Magnus: "fix everything" in the review) "Update and restart" no longer asks
+  "You have unsaved work" first: it builds at once, and the app's own Save / Don't Save prompt
+  asks per document before the restart (as since 2026-12-08). The "A change is waiting" toast's
+  button says "Update and restart" (was "Save and update", which saved nothing). One question
+  instead of two. Gone: `unsaved_dialog`, `press_update` (`mod.rs`), `unsaved_dialog` (`ui.rs`).
 - Files: `crates/ui-egui/src/hr_update/` (`mod.rs` logic, `engine.rs`, `ui.rs` drawing), `apps/photocraft-hr/`, `[profile.hr]` in `Cargo.toml`,
   `scripts/fork/setup.ps1`, and the `// fork:` lines in `crates/ui-egui/src/lib.rs`, `app.rs`,
   `app/frame.rs`, `panels/title_bar.rs`, `updates_ui.rs`, `apps/photocraft/src/services.rs`

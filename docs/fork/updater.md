@@ -18,13 +18,13 @@ Slug: `updater` · Code tag: `fork(updater)` · Last reviewed: 2026-12-12
   "Update automatically". Esc or a click outside closes it. Help › Check for Updates opens it
   and checks at once.
 - **Toasts** bottom right: "New change on Experimental" (View / Not now), "Updating in 3 seconds"
-  (Stop) with automatic updates on, "A change is waiting" (Save and update / Not now) with
-  unsaved work, "Updated to <hash>", "The update failed to build", "Update cancelled", "Back
+  (Stop) with automatic updates on, "A change is waiting" (Update and restart / Not now) when an
+  automatic update meets unsaved work, "Updated to <hash>", "The update failed to build", "Update cancelled", "Back
   online".
-- **Unsaved work**: Update and restart with unsaved documents first asks "You have unsaved work"
-  (Save and update / Cancel); after the build, the app's own Save / Don't Save prompt asks per
-  document, and the "Restarting" overlay comes only once all are answered. Cancel there keeps the
-  app open and the build installs when the app closes.
+- **Unsaved work**: Update and restart builds at once, also with unsaved documents (you keep
+  working meanwhile); after the build, the app's own Save / Don't Save prompt asks per document,
+  and the "Restarting" overlay comes only once all are answered. Cancel there keeps the app open
+  and the build installs when the app closes. One question, not two (2026-12-12).
 - **Crash rollback**: a new build that doesn't start healthy within 30 s is swapped back; the app
   shows "Crashed on launch / Going back to the previous version", a notice, and files a GitHub
   issue. A failed build is reported the same way and the app stays on the build it has.
@@ -57,6 +57,7 @@ Slug: `updater` · Code tag: `fork(updater)` · Last reviewed: 2026-12-12
 - 2026-12-06: renamed "Photo" → "Imagine"; remove all PhotoCraft branding.
 - 2026-12-07: one Imagine open at all times.
 - 2026-12-08: the restart overlay must never cover the save prompt.
+- 2026-12-12: one unsaved-work question, not two: the app's own save prompt is enough.
 
 ## How it works
 
@@ -84,7 +85,7 @@ launcher, read once by the app), `history` (50 newest installs with their commit
   4 s, the launcher's event, toasts, the job, restart (`photocraft-hr --swap`, then
   `ViewportCommand::Close` through the app's own unsaved prompt), `close_wait`. Entry points:
   `tick` (frame start), `open_and_check` (Help › Check for Updates).
-- `ui.rs`: `button` (title bar), `show` (popover, toasts, unsaved dialog, overlay). Buttons are
+- `ui.rs`: `button` (title bar), `show` (popover, toasts, overlay). Buttons are
   the shared `widgets::primary_button` / `secondary_button` / `dialog_buttons`; toasts are
   `widgets/hr_toast.rs`.
 
@@ -197,8 +198,6 @@ with its own settings folder. `[profile.hr]` in `Cargo.toml`: release without LT
 
 ## Known weaknesses
 
-- The unsaved-work dialog's "Save and update" doesn't save; the app's own save prompt asks again
-  after the build (two questions). In the review report.
 - A launcher fix needs `setup.ps1` again; nothing tells Magnus when `photocraft-hr` changed.
   In the review report.
 - The popover draws with literal sizes (372 pt wide, 13/12/15 pt text, 34 pt rows) instead of

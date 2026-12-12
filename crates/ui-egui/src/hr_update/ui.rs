@@ -1,5 +1,5 @@
 //! fork(updater): the update system's UI: the round title-bar button, the Updates popover, its
-//! toasts, the unsaved-work dialog and the restart overlay. The logic is in `mod.rs` (`Hr`) and
+//! toasts and the restart overlay. The logic is in `mod.rs` (`Hr`) and
 //! `engine.rs`; see docs/fork/updater.md.
 
 use std::sync::atomic::Ordering;
@@ -168,7 +168,7 @@ enum Act {
     Retry,
 }
 
-fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens, unsaved: bool) {
+fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
     let Some(btn) = ctx.data(|d| d.get_temp::<Rect>(egui::Id::unique("hr-update-button"))) else { return };
     let pos = pos2((btn.right() - POPOVER_W).max(8.0), btn.bottom() + 8.0);
     let now = now_unix();
@@ -375,7 +375,7 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens, unsaved: bool) {
     });
     match act {
         Act::None => {}
-        Act::Update => h.press_update(ctx, unsaved),
+        Act::Update => h.start_job(ctx),
         Act::Cancel => {
             if let Some(j) = &h.job {
                 j.cancel.store(true, Ordering::Relaxed);
@@ -396,7 +396,7 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens, unsaved: bool) {
                 let c = h.state.selected;
                 h.start_check(c, ctx);
             } else {
-                h.press_update(ctx, unsaved);
+                h.start_job(ctx);
             }
         }
     }
@@ -433,7 +433,7 @@ fn toast_ui(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
             }
         }
         ToastKind::Waiting => {
-            if small(ui, t, "Save and update") {
+            if small(ui, t, "Update and restart") {
                 update = true;
             }
             if small(ui, t, "Not now") {
@@ -456,40 +456,8 @@ fn toast_ui(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
     }
     if update {
         h.toast = None;
-        // "Save and update": the app's own close prompt saves the documents before the restart.
+        // The app's own save prompt asks about the documents before the restart.
         h.start_job(ctx);
-    }
-}
-
-fn unsaved_dialog(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
-    if !h.unsaved_dialog {
-        return;
-    }
-    let mut go = false;
-    let mut cancel = false;
-    egui::Modal::new(egui::Id::unique("hr-unsaved")).show(ctx, |ui| {
-        ui.set_width(360.0);
-        ui.label(RichText::new("You have unsaved work").color(t.text).font(crate::theme::semibold(15.0)));
-        ui.add_space(12.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            use crate::widgets::{ButtonRole, DialogButton};
-            let buttons = [DialogButton::new(ButtonRole::Default, "Save and update", 84.0), DialogButton::new(ButtonRole::Cancel, "Cancel", 84.0)];
-            match crate::widgets::dialog_buttons(ui, &buttons) {
-                Some(ButtonRole::Default) => go = true,
-                Some(_) => cancel = true,
-                None => {}
-            }
-        });
-    });
-    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        cancel = true;
-    }
-    if go {
-        h.unsaved_dialog = false;
-        h.start_job(ctx);
-    }
-    if cancel {
-        h.unsaved_dialog = false;
     }
 }
 
@@ -513,15 +481,13 @@ fn overlay(h: &Hr, ctx: &egui::Context, t: &Tokens) {
     });
 }
 
-/// The popover, toasts, the unsaved-work dialog and the restart overlay.
+/// The popover, toasts and the restart overlay.
 pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    let unsaved = app.has_unsaved_work();
     let Some(h) = hr(app) else { return };
     let t = Tokens::get(ctx);
     if h.open {
-        popover(h, ctx, &t, unsaved);
+        popover(h, ctx, &t);
     }
     toast_ui(h, ctx, &t);
-    unsaved_dialog(h, ctx, &t);
     overlay(h, ctx, &t);
 }
