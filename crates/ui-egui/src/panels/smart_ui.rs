@@ -444,7 +444,9 @@ fn filter_label_x(left: f32, indent: f32, mask_size: f32, index: Option<usize>) 
 }
 
 /// What a click on the filter mask thumbnail does: the same as on any mask (target it, ⌥ view it
-/// alone, ⇧⌥ as an overlay, ⇧ disable or enable it, ⌘ load it).
+/// alone, ⇧⌥ as an overlay, ⇧ disable or enable it, ⌘ load it). fork(masks): the rows use
+/// `fork_mask_thumb_input` (`hr_mask_kit`); kept for upstream's FILE-215-3 test only.
+#[cfg(test)]
 fn filter_mask_click(l: &Layer, _sm: &SmartObject, m: egui::Modifiers) -> Vec<(String, Value)> {
     use crate::hr_mask_kit as kit;
     kit::modifier_click(l, kit::MaskRef::Effects, m).unwrap_or_else(|| kit::target(l, kit::MaskRef::Effects))
