@@ -15,23 +15,27 @@ pub(crate) fn wants(layer: &Layer) -> bool {
 }
 
 /// The rasterised shapes `layer` shows, bottom first: itself, or a Vector layer's visible shapes
-/// (nested groups included, to a bounded depth).
-fn shapes(layer: &Layer) -> Vec<&photocraft_raster::Surface> {
-    fn walk<'a>(l: &'a Layer, depth: usize, out: &mut Vec<&'a photocraft_raster::Surface>) {
+/// (nested groups included, to a bounded depth), each with the opacity it is drawn at inside the
+/// layer (a shape's Opacity and Fill, its groups' Opacity). The layer's own Opacity is left out,
+/// as on every other thumbnail.
+fn shapes(layer: &Layer) -> Vec<(&photocraft_raster::Surface, f32)> {
+    fn walk<'a>(l: &'a Layer, alpha: f32, depth: usize, out: &mut Vec<(&'a photocraft_raster::Surface, f32)>) {
         if let LayerContent::Shape(s) = &l.content {
             if let Some(c) = &s.cache {
-                out.push(c);
+                let own = if depth == 0 { 1.0 } else { l.opacity.clamp(0.0, 1.0) * l.fill_opacity.clamp(0.0, 1.0) };
+                out.push((c, alpha * own));
             }
         } else if depth < 16
             && let Some(children) = l.children()
         {
+            let alpha = if depth == 0 { alpha } else { alpha * l.opacity.clamp(0.0, 1.0) };
             for c in children.iter().filter(|c| c.visible) {
-                walk(c, depth + 1, out);
+                walk(c, alpha, depth + 1, out);
             }
         }
     }
     let mut out = Vec::new();
-    walk(layer, 0, &mut out);
+    walk(layer, 1.0, 0, &mut out);
     out
 }
 
@@ -44,8 +48,8 @@ impl PhotocraftApp {
             return None;
         }
         let mut rev: u64 = 0x5ec7_0a11 ^ (1 << 61);
-        for s in &surfaces {
-            rev = (rev ^ surface_fingerprint(s)).wrapping_mul(0x100_0000_01b3);
+        for (s, a) in &surfaces {
+            rev = (rev ^ surface_fingerprint(s) ^ u64::from(a.to_bits())).wrapping_mul(0x100_0000_01b3);
         }
         let key = (layer.id, mask_thumbs_ui::THUMB_LAYER);
         if let Some((r, tex)) = self.thumbs.get(&key)
@@ -54,7 +58,7 @@ impl PhotocraftApp {
             return Some(tex.id());
         }
         let mut bounds = photocraft_geom::Rect::EMPTY;
-        for s in &surfaces {
+        for (s, _) in &surfaces {
             let b = photocraft_compose::bounds::content_bounds(s);
             if !b.is_empty() {
                 bounds = if bounds.is_empty() { b } else { bounds.union(&b) };
@@ -66,10 +70,11 @@ impl PhotocraftApp {
         let img = fitted(bounds, |x, y| {
             let mut acc = [0.0f32; 4];
             let mut px = [0.0f32; 8];
-            for s in &surfaces {
+            for (s, a) in &surfaces {
                 let n = s.channels().min(px.len());
                 s.read_pixel(x, y, &mut px[..n]);
-                let c = photocraft_raster::to_rgba(&s.format(), &px[..n]);
+                let mut c = photocraft_raster::to_rgba(&s.format(), &px[..n]);
+                c[3] *= a;
                 acc = over(c, acc);
             }
             acc
