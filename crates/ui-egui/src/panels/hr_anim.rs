@@ -29,7 +29,7 @@ pub(crate) mod rows;
 mod timeline;
 mod tracks;
 
-pub(crate) use export::export_video;
+pub(crate) use export::{export_video, open_export_menu};
 use export::{ExportJob, poll_export};
 pub(crate) use fields::{field_drawn, field_tag, fx_tag, set_fx_tags, tag_next, take_field_tag};
 use fields::{hovered_field, queue_id};
@@ -191,6 +191,8 @@ pub struct AnimUi {
     export: (usize, bool, usize),
     /// A video export running in the background.
     job: Option<ExportJob>,
+    /// File › Export › Render Video asked for the Export video menu; it opens on the next frame.
+    open_export: bool,
     onion_shown: Option<(bool, Option<u64>)>,
     drag: Drag,
     /// The pointer was over the timeline last frame, or it was clicked last (for its keys).
@@ -222,6 +224,7 @@ impl Default for AnimUi {
             naming_focus: true,
             export: (0, false, 0),
             job: None,
+            open_export: false,
             onion_shown: None,
             drag: Drag::None,
             hovered: false,

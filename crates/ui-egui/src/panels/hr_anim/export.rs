@@ -108,6 +108,10 @@ pub(super) fn export_button(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap) {
         return;
     }
     let resp = ui.add(egui::Button::new(egui::RichText::new(tl!("Export video…")).color(t.text_dim)).frame(false).min_size(vec2(0.0, 26.0)));
+    // File › Export › Render Video opens this same menu (see `open_export_menu`).
+    if std::mem::take(&mut app.ui.hr_anim.open_export) {
+        egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&resp));
+    }
     let mut go = None;
     egui::Popup::menu(&resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         ui.set_min_width(320.0);
@@ -171,4 +175,19 @@ pub(crate) fn export_video(app: &mut PhotocraftApp) -> Result<Value, String> {
     }
     let (fi, all, si) = app.ui.hr_anim.export;
     export_with(app, fi, all, si)
+}
+
+/// fork(animation): File › Export › Render Video… opens the timeline's Export video menu, so there
+/// is one video export (keys, drawings and masks per frame included). Animation mode opens first
+/// when needed; automation with a `dir` still runs upstream's image-sequence render.
+pub(crate) fn open_export_menu(app: &mut PhotocraftApp) -> Result<Value, String> {
+    if app.session.active().is_none() {
+        return Err("no document".into());
+    }
+    if app.ui.hr_anim.job.is_some() {
+        return Err("a video export is already running".into());
+    }
+    super::set_mode(app, super::Mode::Animation);
+    app.ui.hr_anim.open_export = true;
+    Ok(Value::Null)
 }

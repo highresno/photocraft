@@ -21,6 +21,8 @@ Slug: `animation` · Code tag: `fork(animation)` · Last reviewed: 2026-12-12
   orange changed but not keyed). K over a field keys it, Alt+K deletes, right-click Add/Delete
   Keyframe and Clear Animation; timeline row right-click › Add Keyframe › Position/Scale/
   Rotation/Opacity. Animated values key on change (default on); Auto Key keys every change.
+  Move keys Position; Free Transform keys Scale and Rotation too (also on shapes, type, Smart
+  Objects and groups that are animated).
   Keys: click/Shift-click/box select, drag to move, Ctrl-click linear, F9 / Shift+F9 /
   Ctrl+Shift+F9 easy ease, Ctrl+Alt+H hold, Delete. No stopwatch icons.
 - **Easing panel** (Motion 4 style) replaces the toolbar in Animation mode: Move/Brush/Eraser/Hand
@@ -45,7 +47,8 @@ Slug: `animation` · Code tag: `fork(animation)` · Last reviewed: 2026-12-12
   Animation mode opens. ffmpeg is downloaded once by the updater.
 - **Export video…** ProRes 422 HQ / 4444 MOV, MP4 H.264, WebM VP9, GIF, PNG sequence; Start to End or
   whole timeline; 50/100/200 %. Runs in the background with progress and Cancel; the save dialog
-  starts in the last export folder. Search: Export video (Render, Render Video, Render Queue).
+  starts in the last export folder. File › Export › Render Video… opens this same menu (switching
+  to Animation mode). Search: Export video (Render, Render Video, Render Queue).
 - **Locks.** A locked layer (Lock All) keeps playing, but its keys, drawings and fields can't
   change.
 
@@ -150,8 +153,9 @@ the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr
     `cmd/timeline_cmds.rs` (`apply` + `step_damage` in `with_timeline`), `session/execute.rs`
     (`after_edit`), `jobs.rs` (`hr_damage_guard::check`), `cmd/video_cmds.rs` (ffmpeg load,
     streamed footage in `sync`/`store`), `cmd/layer_multi_cmds/damage.rs` (field ignored),
-    `hr_lock_guard.rs` (exempt `anim.setFps`, `timeline.*`; `hr_mask_frames` compared).
-  - ui-egui `panels.rs` (modules), `app.rs` (`wheel_hook`), `app/frame.rs` (`frame`, `panel`),
+    `hr_lock_guard.rs` (exempt `anim.setFps`, `timeline.*`; `hr_mask_frames` compared),
+    `cmd/transform_cmds.rs` (`after_transform` in `transform_doc`: Free Transform moves a pose).
+  - ui-egui `menus/invoke.rs` (Render Video… → `open_export_menu`), `panels.rs` (modules), `app.rs` (`wheel_hook`), `app/frame.rs` (`frame`, `panel`),
     `input/shortcuts.rs` (`claim_keys`), `widgets/fields.rs` (tag lines in `value_field_box`),
     `canvas/tool_input.rs` (`frame_press`), `file_open.rs` (video opens as a layer),
     `menus/view_cmds/dialogs.rs` (path-only picker, `after_video`), `panels/toolbar.rs` (easing
@@ -238,10 +242,9 @@ the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr
 
 ## Known weaknesses
 
-- Upstream's File › Export › Render Video… still exists and ignores our keyframes and drawings
-  (two video exporters; see review report).
-- Free Transform scale/turn of shapes, text, Smart Objects and groups is not read back into their
-  pose; vector masks are not per frame.
+- Upstream's image-sequence Render Video still runs for automation with `dir` (ignores our keys).
+- Free Transform reads back position, uniform scale and turn only: a non-uniform scale keys the
+  average scale, Distort/Perspective keep the old pose. Vector masks are not per frame.
 - "White boxes" seen 2026-12-08: likely fixed by the redraw fix, unconfirmed.
 - `doc/src/hr_anim.rs` ~920 lines. (The timeline UI was split into `panels/hr_anim/` on
   2026-12-12; `tracks.rs` is the largest at ~800 lines.)
@@ -259,4 +262,5 @@ the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr
 - 2026-12-10: timeline rows without artboards, folding, Mask per Frame (`47cc9b44a`).
 - 2026-12-12: area review: one mode switch look for title bar and tool wheel; export errors in the
   status bar; export starts in the last export folder; "drawn per frame" wording; Search aliases
-  moved to Draw per Frame; shared engine helpers; `fork(animation)` tags.
+  moved to Draw per Frame; shared engine helpers; `fork(animation)` tags. Later: Render Video…
+  opens Export video; Free Transform keys Scale/Rotation of shapes, type, Smart Objects, groups.

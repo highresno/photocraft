@@ -1080,8 +1080,10 @@ the same commit. Format:
   (`hrphoto:pose="x,y,scale,rotation"`, centre of their content at first key) and each frame is
   reached by `transform_cmds::transform_by` with the delta from the remembered pose
   (`set_object_pose`), so vectors stay vectors and smart objects re-render. A Move-tool move of such
-  a layer shifts its remembered position (`after_edit`); a Free Transform scale or turn is not
-  read back.
+  a layer shifts its remembered position (`after_edit`); since 2026-12-12 a Free Transform of such a
+  layer moves, scales and turns its remembered pose too (`hr_anim_cmds::after_transform`, called
+  from `transform_cmds.rs` `transform_doc`, `// fork(animation)` line), so the timeline keys Scale
+  and Rotation like a Move keys Position (Distort/Perspective keep the old pose).
   Masks per frame: on a layer drawn per frame each drawing keeps its own mask (switched off on
   the drawing); the layer shows the playhead drawing's mask (`apply_frames` mirrors it), and a mask
   painted, added or deleted there is stored back on that drawing after every edit
@@ -1111,8 +1113,15 @@ the same commit. Format:
   `app.rs` (`raw_input_hook` wheel), `input/shortcuts.rs`, `widgets/fields.rs`
   (`value_field_box` tag), `panels/layers.rs`, `panels/properties.rs`,
   `tools/hr_tool_wheel.rs`, `panels/hr_vector_toolbar.rs` (old switch removed).
+  File › Export › Render Video… (since 2026-12-12) opens Animation mode's Export video menu
+  (`menus/invoke.rs` `// fork(animation)` line → `panels/hr_anim/export.rs` `open_export_menu`),
+  so there is one video export with keys, drawings and masks per frame; `{"dir": …}` from
+  automation still runs upstream's image-sequence render. Test:
+  `file_dialog/tests.rs` `render_video_menu_opens_export_video_and_directory_param_still_renders`
+  (was upstream's folder-picker test).
 - On sync: if upstream changes `Timeline` or its commands, keep `hr_tracks` and the `apply`
   call in `with_timeline`; if upstream reworks `value_field_box`, move the three tag lines.
+  If upstream changes `transform_doc` or the interactive Render Video, keep the two fork lines.
 
 ### Smart Object previews without Vector (since 2026-12-12)
 - Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
