@@ -1814,6 +1814,8 @@ the same commit. Format:
   `menus/view_cmds/dialogs.rs`. All `// fork:`.
 - On sync: keep the catalog row after New Guide Layout…; if upstream reshapes guide colours or
   command dialogs, move the arms along.
+- 2026-12-12: the guides go around the active artboard (`hr_canvas::rect`), not the hidden area
+  that holds every board.
 
 ### Guide colours as clickable boxes (since 2026-12-05)
 - What: New Guide / Edit Selected Guides and New Guide Layout show Color as a row of boxes

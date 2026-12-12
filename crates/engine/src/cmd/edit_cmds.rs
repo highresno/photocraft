@@ -1208,13 +1208,17 @@ fn edit_guide(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
-/// fork: View › Guides › New Bleed Guide… (UPSTREAM.md › New Bleed Guide). Four guides `bleed`
-/// in from each canvas edge, marking where the print is trimmed: the canvas edge is the outer
-/// edge of the bleed. `bleed` is millimetres (a number, or text with a unit or arithmetic, bare
-/// numbers in mm), converted at the document's resolution. One history step.
+/// fork(guides-fields-text): View › Guides › New Bleed Guide… (docs/fork/guides-fields-text.md). Four guides
+/// `bleed` in from each canvas edge, marking where the print is trimmed: the canvas edge is the outer
+/// edge of the bleed. "The canvas" is the active artboard (`hr_canvas::rect`), so the guides go on the
+/// board being worked on, not the hidden area around every board. `bleed` is millimetres (a number, or
+/// text with a unit or arithmetic, bare numbers in mm), converted at the document's resolution. One
+/// history step.
 fn new_bleed_guides(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let (w, h, dpi) = (f64::from(d.doc.size.width), f64::from(d.doc.size.height), d.doc.resolution_dpi as f64);
+    let r = crate::artboard_cmds::hr_canvas::rect(&d.doc, d.active_layer);
+    let (x0, y0) = (f64::from(r.x0), f64::from(r.y0));
+    let (w, h, dpi) = (f64::from(r.width()), f64::from(r.height()), d.doc.resolution_dpi as f64);
     let per_inch = s.prefs().units_and_rulers.point_size.per_inch();
     let bad = || EngineError::Other("`bleed` must be a length in mm (a number, or text such as \"3 mm\" or \"0.125in\")".into());
     let bleed = match p.get("bleed") {
@@ -1233,7 +1237,7 @@ fn new_bleed_guides(s: &mut Session, p: &Value) -> Result<Value> {
     let color = guide_color(p)?;
     s.edit("New Bleed Guides", |doc, _| {
         let guides = &mut doc.guides;
-        for (vertical, at) in [(true, bleed), (true, w - bleed), (false, bleed), (false, h - bleed)] {
+        for (vertical, at) in [(true, x0 + bleed), (true, x0 + w - bleed), (false, y0 + bleed), (false, y0 + h - bleed)] {
             let list = if vertical { &mut guides.vertical } else { &mut guides.horizontal };
             if !list.iter().any(|g| (*g - at).abs() < 1e-6) {
                 list.push(at);
@@ -1474,7 +1478,7 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             |s, p| guide_cmd(s, p, "new")
         ),
-        // fork: UPSTREAM.md › New Bleed Guide.
+        // fork(guides-fields-text): UPSTREAM.md › New Bleed Guide.
         spec!(
             "view.newBleedGuide",
             "New Bleed Guide…",
