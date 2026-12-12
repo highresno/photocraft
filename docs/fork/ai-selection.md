@@ -16,6 +16,8 @@ Slug: `ai-selection` · Code tag: `fork(ai-selection)` · Last reviewed: 2026-12
   "Select Subject: the AI model is still downloading. The classic method was used this time."
   A failed download is retried in the background when the model is wanted (at most once a
   minute).
+- **Every model download is checked** against the SHA-256 its source publishes; a file with other
+  bytes is deleted and the status says "checksum mismatch" (the download is tried again later).
 - **On Windows the models run on the graphics card** (DirectML; fastest GPU), else on the CPU.
 - **Search** (Ctrl+Space) finds them by other apps' names: Magic Select, Segment Anything, Remove
   BG, Lift Subject, … (rows in `hr_labels.rs`).
@@ -33,6 +35,8 @@ Slug: `ai-selection` · Code tag: `fork(ai-selection)` · Last reviewed: 2026-12
 
 - **`crates/ml` (`photocraft-ml`)** has no workspace dependencies (upstream never touches it). It
   owns the shared model runtime that later AI areas reuse: the models folder (`models_dir`),
+  checked downloads (`download_with` hashes while it writes and only renames the `.part` file into
+  place when the SHA-256 matches the pinned `*_SHA256` constant; `download_zip` checks the zip),
   background downloads into numbered slots (`fetch_slot`; 0 BiRefNet, 1 SAM, 2 LaMa, 3
   Real-ESRGAN, 4 Depth), status per slot, the "model not used" notice (`note`, `noted`,
   `wanted`, `take_notice`), and opening an ONNX session on GPU or CPU (`open`). Slot names for
@@ -121,8 +125,6 @@ Slug: `ai-selection` · Code tag: `fork(ai-selection)` · Last reviewed: 2026-12
 
 ## Known weaknesses
 
-- Model downloads are not checksum-checked (a truncated file fails to open and is reported, but
-  a swapped file would load).
 - No UI shows model status or download progress; `photocraft_ml::status()` is only an API.
 - No negative clicks or point refinement in the tool (SAM supports them).
 - BiRefNet's mask is 1024 × 1024 stretched over the image: on big photos the soft edge is
@@ -136,3 +138,4 @@ Slug: `ai-selection` · Code tag: `fork(ai-selection)` · Last reviewed: 2026-12
 - 2026-12-06: status-bar notice and background retry; DirectML on Windows.
 - 2026-12-12: area review: tagged `fork(ai-selection)`, Cancel honoured after the model,
   search aliases, model names listed once.
+- 2026-12-12 (fix jobs): every model download pinned to its published SHA-256.

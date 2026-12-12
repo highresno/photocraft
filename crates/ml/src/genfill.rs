@@ -28,11 +28,27 @@ use crate::{Error, GenRequest, GenSetup};
 
 const RELEASES: &str = "https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/latest";
 
-/// (file name, URL, approximate size in bytes).
-const FILES: [(&str, &str, u64); 3] = [
-    ("flux3-image-klein-Q8_0.gguf", "https://huggingface.co/leejet/flux-3-image-klein-GGUF/resolve/main/flux3-image-klein-Q8_0.gguf", 6_000_000_000),
-    ("flux2-vae.safetensors", "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors", 340_000_000),
-    ("Qwen3VL-4B-Instruct-Q4_K_M.gguf", "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf", 2_500_000_000),
+/// (file name, URL, approximate size in bytes, SHA-256). fork(ai-models): each download must hash to the
+/// SHA-256 its Hugging Face page publishes, or it is deleted.
+pub(crate) const FILES: [(&str, &str, u64, &str); 3] = [
+    (
+        "flux3-image-klein-Q8_0.gguf",
+        "https://huggingface.co/leejet/flux-3-image-klein-GGUF/resolve/main/flux3-image-klein-Q8_0.gguf",
+        6_000_000_000,
+        "8b71ffd749bcacbd50cc0acca4f2d31a044c94412743e1e780db99bf13f89752",
+    ),
+    (
+        "flux2-vae.safetensors",
+        "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors",
+        340_000_000,
+        "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5",
+    ),
+    (
+        "Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+        "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+        2_500_000_000,
+        "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a",
+    ),
 ];
 /// Rough size of the runtime download (the CUDA build with its runtime libraries).
 const RUNTIME_BYTES: u64 = 700_000_000;
@@ -74,7 +90,7 @@ fn find_file(dir: &Path, names: &[&str], depth: u32) -> Option<PathBuf> {
 }
 
 fn missing_bytes(dir: &Path) -> u64 {
-    let files: u64 = FILES.iter().filter(|(n, _, _)| !dir.join(n).is_file()).map(|(_, _, b)| *b).sum();
+    let files: u64 = FILES.iter().filter(|(n, _, _, _)| !dir.join(n).is_file()).map(|(_, _, b, _)| *b).sum();
     files + if sd_cli(dir).is_none() { RUNTIME_BYTES } else { 0 }
 }
 
@@ -125,12 +141,12 @@ fn download_all(d: &Path) -> Result<(), String> {
         runtime(d, &report)?;
         *lock(&base) += RUNTIME_BYTES;
     }
-    for (name, url, bytes) in FILES {
+    for (name, url, bytes, sha256) in FILES {
         let dest = d.join(name);
         if dest.is_file() {
             continue;
         }
-        download_with(url, &dest, MAX_FILE, &|done, _| report(name, done))?;
+        download_with(url, sha256, &dest, MAX_FILE, &|done, _| report(name, done))?;
         *lock(&base) += bytes;
     }
     if sd_cli(d).is_none() {
@@ -147,17 +163,22 @@ fn runtime(d: &Path, report: &dyn Fn(&str, u64) -> bool) -> Result<(), String> {
     let mut body = String::new();
     resp.into_body().into_with_config().limit(8 << 20).reader().read_to_string(&mut body).map_err(|e| e.to_string())?;
     let json: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
-    let assets: Vec<(String, String)> = json
+    // fork(ai-models): (name, URL, SHA-256). GitHub publishes each release file's SHA-256 as its
+    // `digest` ("sha256:…"); the download must match it. A file without one is never picked.
+    let assets: Vec<(String, String, String)> = json
         .get("assets")
         .and_then(|a| a.as_array())
         .map(|a| {
             a.iter()
-                .filter_map(|x| Some((x.get("name")?.as_str()?.to_lowercase(), x.get("browser_download_url")?.as_str()?.to_string())))
+                .filter_map(|x| {
+                    let sha = x.get("digest")?.as_str()?.strip_prefix("sha256:")?.to_string();
+                    Some((x.get("name")?.as_str()?.to_lowercase(), x.get("browser_download_url")?.as_str()?.to_string(), sha))
+                })
                 .collect()
         })
         .unwrap_or_default();
     let nvidia = Command::new("nvidia-smi").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
-    let pick = |want: &dyn Fn(&str) -> bool| assets.iter().find(|(n, _)| n.ends_with(".zip") && want(n)).cloned();
+    let pick = |want: &dyn Fn(&str) -> bool| assets.iter().find(|(n, _, _)| n.ends_with(".zip") && want(n)).cloned();
     let win = |n: &str| n.contains("win") && (n.contains("x64") || n.contains("amd64"));
     let mut zips = Vec::new();
     if nvidia && let Some(a) = pick(&|n| win(n) && n.contains("cuda12") && !n.starts_with("cudart")) {
@@ -169,11 +190,11 @@ fn runtime(d: &Path, report: &dyn Fn(&str, u64) -> bool) -> Result<(), String> {
         zips.push(a);
     }
     if zips.is_empty() {
-        return Err("no Windows build found in stable-diffusion.cpp's latest release".into());
+        return Err("no Windows build with a published checksum found in stable-diffusion.cpp's latest release".into());
     }
-    for (name, url) in zips {
+    for (name, url, sha256) in zips {
         let zip_path = rt.join(&name);
-        download_with(&url, &zip_path, MAX_FILE, &|done, _| report(&name, done))?;
+        download_with(&url, &sha256, &zip_path, MAX_FILE, &|done, _| report(&name, done))?;
         unzip(&zip_path, &rt)?;
         let _ = std::fs::remove_file(&zip_path);
     }
@@ -264,7 +285,7 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
     }
     let d = dir().ok_or(Error::NotReady)?;
     let cli = sd_cli(&d).ok_or(Error::NotReady)?;
-    if FILES.iter().any(|(n, _, _)| !d.join(n).is_file()) {
+    if FILES.iter().any(|(n, _, _, _)| !d.join(n).is_file()) {
         return Err(Error::NotReady);
     }
     let n = req.w.checked_mul(req.h).ok_or_else(|| fail("image too large"))?;

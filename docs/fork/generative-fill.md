@@ -49,7 +49,8 @@ Slug: `generative-fill` · Code tag: `fork(generative-fill)` · Last reviewed: 2
 `genfill.rs` runs stable-diffusion.cpp's `sd-cli` as a subprocess with FLUX 3 Image Klein
 (Q8_0 GGUF), the FLUX.2 VAE and the Qwen3-VL 4B text encoder, all downloaded on request into
 `<models>/generative/` (runtime: CUDA 12 build when `nvidia-smi` answers, else Vulkan; Windows
-only). A selection covering ≥ 90 % of its crop runs as a reference edit (`-r` + prompt), a
+only). Every download is checked: the model files against the SHA-256 in `FILES`, the runtime zips
+against the `digest` GitHub publishes for each release file (a file without one is not picked). A selection covering ≥ 90 % of its crop runs as a reference edit (`-r` + prompt), a
 smaller one as inpaint (`-i` + `--mask`, the crop also as reference); if inpaint exits with an
 error it retries as a reference edit. Each run is logged to `<app data>/logs/generative-fill.log`
 (previous: `.old.log`). `cloud.rs` calls BFL `flux-pro-1.0-fill` (polled job) or Gemini
@@ -187,3 +188,4 @@ the AI call in front of `remove_with` and the wider window when the model is rea
   by one (`f3453ffa1`, `b04b3bc43`, `b0ae7b934`); soft zone reverted (`9ec883e68`).
 - 2026-12-12: area review: tags, this file; Regenerate always draws a new seed; Add API key next
   to the Remove tool's Mode; a failed download no longer hides other status messages.
+- 2026-12-12 (fix jobs): downloads checksum-checked (models pinned, runtime by GitHub's digest).

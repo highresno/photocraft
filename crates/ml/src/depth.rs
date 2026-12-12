@@ -11,6 +11,8 @@ use crate::native::{f32_input, fail, lock, open, run};
 use crate::{Error, Image, Mask};
 
 pub(crate) const URL: &str = "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx";
+/// fork(ai-models): the SHA-256 the download must have.
+pub(crate) const SHA256: &str = "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c";
 pub(crate) const DIR: &str = "depth-anything-v2-small";
 pub(crate) const FILE: &str = "model.onnx";
 

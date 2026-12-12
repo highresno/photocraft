@@ -8,11 +8,16 @@ use ort::session::{Session, SessionInputValue};
 use crate::native::{UPSCALE_DIR, f32_input, fail, lock, open, run};
 use crate::{Error, Image};
 
-pub(crate) const FILE: &str = "realesr-general-x4v3.onnx";
+pub(crate) const FILE: &str = "real_esrgan_general_x4v3.onnx";
+/// fork(ai-models): the old third-party mirror's folder, removed once the official model is in.
+pub(crate) const OLD_DIR: &str = "realesr-general-x4v3";
 
-/// Tile side (input px) and the margin each tile reads around itself, so tile seams don't show.
-const TILE: usize = 160;
+/// The model's fixed input side: every tile is fed as a `SIDE × SIDE` window (edges repeated past
+/// the image), which also suits a model that takes any size. `MARGIN` is what each tile reads
+/// around its own part, so tile seams don't show; the tile's own part is `TILE` wide.
+const SIDE: usize = 128;
 const MARGIN: usize = 12;
+const TILE: usize = SIDE - 2 * MARGIN;
 /// Inputs larger than this many pixels are refused (the output is 16 times as many).
 const MAX_INPUT: usize = 4_200_000;
 
@@ -23,13 +28,16 @@ pub(crate) fn file(dir: &Path) -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
-/// The crop `x0..x1 × y0..y1` of `img` as a planar `1 × 3 × h × w` tensor.
-fn crop(img: Image<'_>, x0: usize, y0: usize, x1: usize, y1: usize) -> Vec<f32> {
-    let (w, h) = (x1 - x0, y1 - y0);
+/// The `SIDE × SIDE` window of `img` starting at (`x0`, `y0`) (may be negative) as a planar
+/// `1 × 3 × SIDE × SIDE` tensor; pixels outside the image repeat its nearest edge.
+fn crop(img: Image<'_>, x0: isize, y0: isize) -> Vec<f32> {
+    let (w, h) = (SIDE, SIDE);
     let mut t = vec![0.0f32; 3 * w * h];
+    let clampi = |v: isize, n: usize| v.clamp(0, n.saturating_sub(1) as isize) as usize;
     for y in 0..h {
         for x in 0..w {
-            let p = img.px.get((y0 + y) * img.w + x0 + x).copied().unwrap_or([0.0; 3]);
+            let (sx, sy) = (clampi(x0 + x as isize, img.w), clampi(y0 + y as isize, img.h));
+            let p = img.px.get(sy * img.w + sx).copied().unwrap_or([0.0; 3]);
             for (c, v) in p.iter().enumerate() {
                 if let Some(slot) = t.get_mut(c * w * h + y * w + x) {
                     *slot = v.clamp(0.0, 1.0);
@@ -68,10 +76,10 @@ pub(crate) fn upscale(img: Image<'_>, tick: &dyn Fn(f32) -> bool) -> Result<(usi
         let mut tx = 0;
         while tx < img.w {
             let (tx1, ty1) = ((tx + TILE).min(img.w), (ty + TILE).min(img.h));
-            let (x0, y0) = (tx.saturating_sub(MARGIN), ty.saturating_sub(MARGIN));
-            let (x1, y1) = ((tx1 + MARGIN).min(img.w), (ty1 + MARGIN).min(img.h));
-            let (cw, ch) = (x1 - x0, y1 - y0);
-            let x = f32_input(vec![1, 3, ch as i64, cw as i64], crop(img, x0, y0, x1, y1))?;
+            // The window starts MARGIN before the tile (outside the image at its left/top edge).
+            let (x0, y0) = (tx as isize - MARGIN as isize, ty as isize - MARGIN as isize);
+            let (cw, ch) = (SIDE, SIDE);
+            let x = f32_input(vec![1, 3, ch as i64, cw as i64], crop(img, x0, y0))?;
             let inputs: Vec<(String, SessionInputValue<'static>)> = vec![(input.clone(), x)];
             let outs = run(session, inputs)?;
             let (_, shape, data) = outs.into_iter().find(|(_, s, _)| s.len() == 4 && s.get(1) == Some(&3)).ok_or_else(|| fail("no image output"))?;
@@ -83,7 +91,7 @@ pub(crate) fn upscale(img: Image<'_>, tick: &dyn Fn(f32) -> bool) -> Result<(usi
             // Copy the tile's own part (not its margin) into place.
             for y in (ty * scale)..(ty1 * scale) {
                 for x in (tx * scale)..(tx1 * scale) {
-                    let (lx, ly) = (x - x0 * scale, y - y0 * scale);
+                    let (lx, ly) = (x - tx * scale + MARGIN * scale, y - ty * scale + MARGIN * scale);
                     let i = ly * sw + lx;
                     let c = |k: usize| data.get(k * plane + i).copied().unwrap_or(0.0).clamp(0.0, 1.0);
                     if let Some(o) = out.get_mut(y * ow + x) {

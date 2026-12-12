@@ -124,8 +124,12 @@ Field labels come from the param keys; the two that read wrong are fixed in `hr_
   - `xtask/src/layers.rs` - `vectorcraft-trace`, `hr-fit` at L1 (shared row with `vector-layers`).
 - **Data and settings**: no doc or `.pcraft` field (the result is ordinary Vector layer shapes).
   Preference `dialogs["image.trace"]`, `dialogs["vector.simplify"]`, `dialogs["vector.smooth"]`
-  (remembered fields, shared by dialog and panel). Model folder `realesr-general-x4v3/` in the
-  app's models folder (`photocraft_ml` slot 3, "Image Trace clean-up").
+  (remembered fields, shared by dialog and panel). Model folder `realesr-general-x4v3-qai/` in the
+  app's models folder (`photocraft_ml` slot 3, "Image Trace clean-up"): Qualcomm AI Hub's ONNX export
+  (`real_esrgan_general_x4v3-onnx-float.zip` v0.67.0, BSD-3-Clause, SHA-256 pinned in `native.rs`;
+  `.onnx` + `.data`, fixed 128 × 128 input, so `upscale.rs` feeds 128-px windows with edges
+  repeated). The old third-party mirror's folder `realesr-general-x4v3/` is deleted once the new
+  model is in.
 - **Shared maps**: `hr_labels.rs` FEATURES rows `image.trace`, `window.panel.imageTrace`,
   `vector.simplify`, `vector.smooth` and two `exact` label rows; `GLOSSARY.md` row "Image Trace".
 
@@ -170,7 +174,6 @@ upstream's; if it changes, re-add the tab. kurbo stays at the workspace's 0.13.
 
 - AI Clean-Up on images over 2048 px still upscales ×4 in memory (hundreds of MB) before averaging;
   over 4.2 MP it fails and traces without clean-up.
-- The model is downloaded from a third-party Hugging Face mirror with no checksum.
 - No auto grouping, symmetry detection or SAM object grouping; gradients are linear only.
 - The result is not a live trace: changing settings later means undo and trace again.
 - The Overlapping fix (2026-12-12) has no test yet (cloud runs only `cargo check`).
@@ -183,4 +186,5 @@ upstream's; if it changes, re-add the tab. kurbo stays at the workspace's 0.13.
 - 2026-12-12: area review: tags, this doc, Overlapping stacking fix, no raster copy per preview,
   search aliases, field labels.
 - 2026-12-12 (fix jobs): Trace as a background job with progress and Cancel; traces what you
-  see (live effects included); panel Trace off when it can't trace.
+  see (live effects included); panel Trace off when it can't trace. Clean-up model from Qualcomm AI
+  Hub's official export instead of a third-party mirror, checksum-checked.

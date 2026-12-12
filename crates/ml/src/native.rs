@@ -12,21 +12,29 @@ use ort::value::{Tensor, TensorElementType, ValueType};
 
 use crate::{Error, INPUT, Image, Mask, Prompt, prep};
 
-/// SAM 2.1 Hiera-Small, exported to ONNX (encoder + decoder) by the AnyLabeling author.
+// fork(ai-models): every model download is pinned to the SHA-256 of the file its source publishes
+// (Hugging Face shows it on the file's page); a file with other bytes is thrown away, never loaded.
+/// SAM 2.1 Hiera-Small, exported to ONNX (encoder + decoder) by the AnyLabeling author (Meta publishes no ONNX).
 const SAM_URL: &str = "https://huggingface.co/vietanhdev/segment-anything-2.1-onnx-models/resolve/main/sam2.1_hiera_small_20260221.zip";
+const SAM_SHA256: &str = "7c232acd0a95053704aa2ae9f9a3e8f9e93899fa51335b14d38e34bb7267973d";
 const SAM_DIR: &str = "sam2.1-hiera-small";
 /// BiRefNet lite (1024 × 1024), ONNX export by onnx-community.
 const SUBJECT_URL: &str = "https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/main/onnx/model.onnx";
+const SUBJECT_SHA256: &str = "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333";
 const SUBJECT_DIR: &str = "birefnet-lite";
 /// fork(generative-fill): LaMa (big-lama, Apache-2.0) inpainting at 512 × 512, ONNX export by Carve (opset 17).
 const LAMA_URL: &str = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx";
+const LAMA_SHA256: &str = "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6";
 const LAMA_DIR: &str = "lama";
 /// LaMa's fixed input side.
 const LAMA_INPUT: usize = 512;
 /// fork(image-trace): Real-ESRGAN general x4v3 (xinntao, BSD-3-Clause; SRVGGNetCompact, about 5 MB): Image
-/// Trace's AI clean-up (upscale and de-noise before tracing). ONNX export mirrored on Hugging Face.
-pub(crate) const UPSCALE_URL: &str = "https://huggingface.co/OwlMaster/AllFilesRope/resolve/main/realesr-general-x4v3.onnx";
-pub(crate) const UPSCALE_DIR: &str = "realesr-general-x4v3";
+/// Trace's AI clean-up (upscale and de-noise before tracing). fork(ai-models): the ONNX export Qualcomm AI Hub
+/// publishes (BSD-3-Clause, 128 × 128 input, float; a zip with the `.onnx` and its `.data` weights), replacing
+/// a third-party mirror. A new folder, so the old mirror's file is never mistaken for it.
+pub(crate) const UPSCALE_URL: &str = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/real_esrgan_general_x4v3/releases/v0.67.0/real_esrgan_general_x4v3-onnx-float.zip";
+const UPSCALE_SHA256: &str = "4f3619c89eb0727ff9170b977578d160fa4d696680a0cac4c7f870b52973033b";
+pub(crate) const UPSCALE_DIR: &str = "realesr-general-x4v3-qai";
 /// Refuse absurd downloads (the real files are a few hundred MB).
 const MAX_DOWNLOAD: u64 = 4 << 30;
 
@@ -104,11 +112,21 @@ fn fetch_slot(slot: usize, dir: &Path) {
         *t = Some(std::time::Instant::now());
     }
     match slot {
-        0 => fetch(0, &dir.join(SUBJECT_DIR), || subject_file(dir), |d| download(SUBJECT_URL, &d.join("model.onnx"))),
-        1 => fetch(1, &dir.join(SAM_DIR), || sam_files(dir), |d| download_zip(SAM_URL, d)),
-        2 => fetch(2, &dir.join(LAMA_DIR), || lama_file(dir), |d| download(LAMA_URL, &d.join("lama_fp32.onnx"))),
-        3 => fetch(3, &dir.join(UPSCALE_DIR), || crate::upscale::file(dir), |d| download(UPSCALE_URL, &d.join(crate::upscale::FILE))),
-        4 => fetch(4, &dir.join(crate::depth::DIR), || crate::depth::file(dir), |d| download(crate::depth::URL, &d.join(crate::depth::FILE))),
+        0 => fetch(0, &dir.join(SUBJECT_DIR), || subject_file(dir), |d| download(SUBJECT_URL, SUBJECT_SHA256, &d.join("model.onnx"))),
+        1 => fetch(1, &dir.join(SAM_DIR), || sam_files(dir), |d| download_zip(SAM_URL, SAM_SHA256, d)),
+        2 => fetch(2, &dir.join(LAMA_DIR), || lama_file(dir), |d| download(LAMA_URL, LAMA_SHA256, &d.join("lama_fp32.onnx"))),
+        3 => {
+            fetch(3, &dir.join(UPSCALE_DIR), || crate::upscale::file(dir), |d| download_zip(UPSCALE_URL, UPSCALE_SHA256, d));
+            if crate::upscale::file(dir).is_some() {
+                let _ = std::fs::remove_dir_all(dir.join(crate::upscale::OLD_DIR));
+            }
+        }
+        4 => fetch(
+            4,
+            &dir.join(crate::depth::DIR),
+            || crate::depth::file(dir),
+            |d| download(crate::depth::URL, crate::depth::SHA256, &d.join(crate::depth::FILE)),
+        ),
         _ => {}
     }
 }
@@ -214,14 +232,29 @@ pub fn ready(slot: usize) -> Result<PathBuf, Error> {
 // ---------------------------------------------------------------------------------------------
 // Downloads
 
-fn download(url: &str, dest: &Path) -> Result<(), String> {
-    download_with(url, dest, MAX_DOWNLOAD, &|_, _| true)
+fn download(url: &str, sha256: &str, dest: &Path) -> Result<(), String> {
+    download_with(url, sha256, dest, MAX_DOWNLOAD, &|_, _| true)
+}
+
+/// fork(ai-models): the error for a download whose bytes are not the pinned file.
+pub(crate) const MISMATCH: &str = "the downloaded file is not the expected model (checksum mismatch); it was deleted";
+
+/// fork(ai-models): `bytes`' SHA-256 as lowercase hex.
+pub(crate) fn sha256_hex(digest: &[u8]) -> String {
+    digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Downloads `url` to `dest` (through a `.part` file), at most `limit` bytes. `progress(done,
 /// total)` is called as it goes (`total` 0 when the server doesn't say); returning false stops.
-pub(crate) fn download_with(url: &str, dest: &Path, limit: u64, progress: &dyn Fn(u64, u64) -> bool) -> Result<(), String> {
+/// fork(ai-models): the bytes must hash to `sha256` (hex); otherwise the file is deleted and the
+/// download fails with [`MISMATCH`], so a swapped or damaged file never reaches `dest`.
+pub(crate) fn download_with(url: &str, sha256: &str, dest: &Path, limit: u64, progress: &dyn Fn(u64, u64) -> bool) -> Result<(), String> {
+    use sha2::Digest;
+    if sha256.len() != 64 {
+        return Err(format!("{url}: no checksum to check the download against"));
+    }
     let part = dest.with_extension("part");
+    let mut hasher = sha2::Sha256::new();
     let resp = ureq::get(url).header("User-Agent", "Photocraft-dev").call().map_err(|e| format!("{url}: {e}"))?;
     let total = resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
     let mut reader = resp.into_body().into_with_config().limit(limit).reader();
@@ -233,7 +266,9 @@ pub(crate) fn download_with(url: &str, dest: &Path, limit: u64, progress: &dyn F
         if n == 0 {
             break;
         }
-        file.write_all(buf.get(..n).unwrap_or_default()).map_err(|e| e.to_string())?;
+        let chunk = buf.get(..n).unwrap_or_default();
+        hasher.update(chunk);
+        file.write_all(chunk).map_err(|e| e.to_string())?;
         done = done.saturating_add(n as u64);
         if !progress(done, total) {
             drop(file);
@@ -243,13 +278,17 @@ pub(crate) fn download_with(url: &str, dest: &Path, limit: u64, progress: &dyn F
     }
     file.sync_all().map_err(|e| e.to_string())?;
     drop(file);
+    if !sha256_hex(&hasher.finalize()).eq_ignore_ascii_case(sha256) {
+        let _ = std::fs::remove_file(&part);
+        return Err(MISMATCH.into());
+    }
     std::fs::rename(&part, dest).map_err(|e| e.to_string())
 }
 
 /// Downloads a zip and extracts its model files (flattened to their file names) into `dir`.
-fn download_zip(url: &str, dir: &Path) -> Result<(), String> {
+fn download_zip(url: &str, sha256: &str, dir: &Path) -> Result<(), String> {
     let zip_path = dir.join("download.zip");
-    download(url, &zip_path)?;
+    download(url, sha256, &zip_path)?;
     let file = std::fs::File::open(&zip_path).map_err(|e| e.to_string())?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
     for i in 0..archive.len() {
@@ -567,5 +606,14 @@ mod tests {
         assert_eq!(mask_dims(&[1, 1, 1024, 768]), Some((1, 1024, 768)));
         assert_eq!(mask_dims(&[5]), None);
         assert_eq!(mask_dims(&[1, -1, 0]), None);
+    }
+
+    /// fork(ai-models): a mistyped checksum would make its model fail to download every time.
+    #[test]
+    fn pinned_checksums_are_sha256_hex() {
+        let pins = [SAM_SHA256, SUBJECT_SHA256, LAMA_SHA256, UPSCALE_SHA256, crate::depth::SHA256];
+        for pin in pins.into_iter().chain(crate::genfill::FILES.iter().map(|f| f.3)) {
+            assert!(pin.len() == 64 && pin.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()), "{pin}");
+        }
     }
 }

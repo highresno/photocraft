@@ -2177,6 +2177,13 @@ the same commit. Format:
   `PHOTOCRAFT_AI_CPU=1` keeps them on the CPU.
 - 2026-12-12: Cancel during Remove Background is honoured after the model run; Search finds
   Object Selection, Select Subject and Remove Background by other apps' names (`hr_labels.rs`).
+- 2026-12-12: every AI model download is checked against the SHA-256 its source publishes
+  (`native.rs` `download_with`, `*_SHA256` constants, `depth::SHA256`, `genfill::FILES`; the
+  Generative Fill runtime by GitHub's release `digest`); a mismatch deletes the file. New
+  dependency `sha2` (MIT/Apache-2.0). Image Trace's Real-ESRGAN now comes from Qualcomm AI Hub's
+  official ONNX export (BSD-3-Clause, fixed 128 px input: `upscale.rs` tiles in 128-px windows)
+  instead of a third-party Hugging Face mirror. On sync: nothing upstream; if a model's source
+  updates the file, update its URL and SHA-256 together.
 
 ### Canvas right-click layer actions (since 2026-12-04)
 - Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
