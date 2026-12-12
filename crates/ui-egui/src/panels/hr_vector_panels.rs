@@ -1,4 +1,4 @@
-//! fork: the Align and Pathfinder panels, laid out and behaving like Vector's (UPSTREAM.md › Merge
+//! fork(vector-panels): the Align and Pathfinder panels, laid out and behaving like Vector's (UPSTREAM.md › Merge
 //! Shapes panel, › Align panel like Vector's). Ordinary dockable panels (Window › Align, Window ›
 //! Pathfinder), in Pixel and Vector mode alike.
 //!

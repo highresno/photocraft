@@ -112,7 +112,7 @@ pub(crate) fn fill_layer_active(app: &PhotocraftApp) -> bool {
 fn active_gradient(app: &PhotocraftApp) -> Option<(Layer, Rect32, photocraft_geom::Rect)> {
     let st = app.session.active()?;
     let l = st.doc.layer(st.active_layer?)?;
-    // fork: a vector shape's gradient fill gets the same widget (UPSTREAM.md › Pixel tools on
+    // fork(vector-panels): a vector shape's gradient fill gets the same widget (UPSTREAM.md › Pixel tools on
     // vectors), when the selected shapes share one gradient (one set of handles for all).
     if fill_of(l).is_none() || !l.visible || !crate::hr_vector_paint::shares_gradient(app, l) {
         return None;
@@ -123,7 +123,7 @@ fn active_gradient(app: &PhotocraftApp) -> Option<(Layer, Rect32, photocraft_geo
 
 type Rect32 = photocraft_geom::Rect;
 
-// fork: a Gradient Fill layer's fill or a vector shape's gradient fill, laid out in the shape's
+// fork(vector-panels): a Gradient Fill layer's fill or a vector shape's gradient fill, laid out in the shape's
 // bounds (UPSTREAM.md › Pixel tools on vectors).
 fn fill_of(l: &Layer) -> Option<&Fill> {
     photocraft_engine::hr_vector_paint_cmds::layer_gradient(l)
@@ -330,7 +330,7 @@ fn finish(app: &mut PhotocraftApp) {
             let _ = match redraw {
                 Some(id) => app.run(cmds::SET, json!({"layer": id.0, "from": from, "to": to})),
                 None => {
-                    // fork: on a vector shape the drag sets its gradient fill (UPSTREAM.md › Pixel
+                    // fork(vector-panels): on a vector shape the drag sets its gradient fill (UPSTREAM.md › Pixel
                     // tools on vectors).
                     if crate::hr_vector_paint::gradient(app, from, to) {
                         return;
@@ -419,7 +419,7 @@ pub fn display_doc(app: &mut PhotocraftApp, idx: usize) -> Option<(Arc<Document>
         return Some((d.clone(), key));
     }
     let mut shown = (*doc).clone();
-    // fork: on vectors a new drag previews inside the selected shapes only, and an edit shows on
+    // fork(vector-panels): on vectors a new drag previews inside the selected shapes only, and an edit shows on
     // every shape sharing the gradient (UPSTREAM.md › Pixel tools on vectors).
     if cmd == cmds::CREATE && crate::hr_vector_paint::vector_active(app) {
         crate::hr_vector_paint::preview_new(app, &doc, &mut shown, &p)?;
@@ -447,7 +447,7 @@ fn shown_fill(app: &PhotocraftApp) -> Option<(Fill, Rect32, Option<Grab>)> {
     let canvas = st.doc.bounds();
     match &app.gradient.drag {
         Some(Drag::Draw { from, to, redraw: None }) => {
-            // fork: no handles for a drag that fills nothing (a Vector layer without shapes selected).
+            // fork(vector-panels): no handles for a drag that fills nothing (a Vector layer without shapes selected).
             if crate::hr_vector_paint::vector_active(app) && crate::hr_vector_paint::selected_shapes(app).is_empty() {
                 return None;
             }

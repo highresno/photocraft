@@ -1,4 +1,4 @@
-//! fork: pixel tools on a vector shape or Vector layer, without the "Rasterize?" prompt
+//! fork(vector-panels): pixel tools on a vector shape or Vector layer, without the "Rasterize?" prompt
 //! (UPSTREAM.md › Pixel tools on vectors).
 //!
 //! - Brush, Pencil, Mixer Brush, Clone and Pattern Stamp, the healing tools, Remove, Blur,
@@ -196,7 +196,7 @@ pub(crate) fn preview_new(app: &PhotocraftApp, doc: &photocraft_doc::Document, s
     Some(())
 }
 
-/// fork: painting a Smart Object, type layer or fill layer adds an empty pixel layer right above
+/// fork(vector-panels): painting a Smart Object, type layer or fill layer adds an empty pixel layer right above
 /// it and paints there, instead of asking to rasterize (UPSTREAM.md › Paint on a new layer above).
 /// Tools that only change existing pixels (Eraser, Dodge, Burn, Sponge, Color Replacement, the
 /// History Brushes, Magic Eraser, Red Eye) would do nothing on an empty layer and still ask.

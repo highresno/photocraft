@@ -1,4 +1,4 @@
-//! fork: pixel tools on vector shapes without rasterizing them (UPSTREAM.md › Pixel tools on
+//! fork(vector-panels): pixel tools on vector shapes without rasterizing them (UPSTREAM.md › Pixel tools on
 //! vectors).
 //!
 //! - `vector.paintInside` puts a new pixel layer right above a vector shape or Vector layer,
@@ -294,7 +294,7 @@ pub fn edit_group(s: &Session, id: LayerId) -> Option<Vec<LayerId>> {
     shared_gradient(&st.doc, &selected).filter(|ids| ids.len() > 1 && ids.contains(&id))
 }
 
-/// fork: `gradient.fill.set` / `.stop` with `"layers"`: the same edit on every listed gradient (a
+/// fork(vector-panels): `gradient.fill.set` / `.stop` with `"layers"`: the same edit on every listed gradient (a
 /// shared gradient over several shapes), each laid out in its own frame, in one History step.
 /// `edit` maps (layer, its gradient, canvas) to the new gradient.
 pub fn edit_many(s: &mut Session, cmd: &str, ids: &[LayerId], edit: impl Fn(&Layer, &Fill, Rect) -> Result<Fill>) -> Result<()> {

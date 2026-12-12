@@ -37,7 +37,7 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
     // fork(toolbar): the options bar's one label style and label-to-field gap (UPSTREAM.md › Options bar metrics).
     // The caption scrubs and names the control drawn right after it.
     let lbl = |ui: &mut egui::Ui, s: &str| crate::panels::opt_label(ui, s);
-    // fork: "?" and an empty width when the selected shapes differ (UPSTREAM.md › Fill and stroke chips).
+    // fork(vector-panels): "?" and an empty width when the selected shapes differ (UPSTREAM.md › Fill and stroke chips).
     let (mix_fill, mix_stroke, mix_width) = if paint && selected_shape(&app.session).is_some() {
         (crate::hr_shape_paint::mixed(app, false), crate::hr_shape_paint::mixed(app, true), crate::hr_shape_paint::mixed_width(app))
     } else {
@@ -188,7 +188,7 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
     }
     if let (Some(mut p), Some(s)) = (edit, &target) {
         p["layer"] = json!(s.layer.0);
-        // fork: every selected shape takes a fill or stroke change (UPSTREAM.md › Fill and stroke chips).
+        // fork(vector-panels): every selected shape takes a fill or stroke change (UPSTREAM.md › Fill and stroke chips).
         if let Err(e) = crate::hr_shape_paint::edit_all(app, p) {
             app.ui.status = e;
             app.ui.status_error = true;
@@ -204,7 +204,7 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
     if let Some(rgb) = recent {
         crate::paint_picker::remember(app, rgb);
     }
-    crate::hr_shape_paint::swap_if(app, swap_clicked); // fork
+    crate::hr_shape_paint::swap_if(app, swap_clicked); // fork(vector-panels)
 }
 
 

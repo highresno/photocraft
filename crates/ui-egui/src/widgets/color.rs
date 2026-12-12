@@ -48,7 +48,7 @@ pub fn checker_at(painter: &egui::Painter, rect: Rect, origin: Pos2, cell: f32) 
     }
 }
 
-/// fork: a left-to-right gradient through `stops` (position 0..1, colour) filling `rect` with
+/// fork(vector-panels): a left-to-right gradient through `stops` (position 0..1, colour) filling `rect` with
 /// `radius` corners, so a gradient chip stays inside its rounded box like a colour chip does
 /// (a circle is `radius` = half the width). The shape is built from vertical strips whose ends
 /// follow the corners; the stops' positions are columns, so the ramp is exact between them.

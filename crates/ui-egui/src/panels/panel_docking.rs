@@ -31,10 +31,10 @@ const PANELS: &[(&str, &str, Group)] = &[
     ("adjustments", "Adjustments", Group::Properties),
     ("character", "Character", Group::Character),
     ("paragraph", "Paragraph", Group::Character),
-    // fork: Vector panels, tabs of the Character group (UPSTREAM.md › Merge Shapes panel).
+    // fork(vector-panels): Vector panels, tabs of the Character group (UPSTREAM.md › Merge Shapes panel).
     ("align", "Align", Group::Character),
     ("mergeShapes", "Pathfinder", Group::Character), // id kept so saved layouts still find it
-    ("stroke", "Stroke", Group::Character),          // fork: UPSTREAM.md › Stroke panel
+    ("stroke", "Stroke", Group::Character),          // fork(vector-panels): UPSTREAM.md › Stroke panel
     ("imageTrace", "Image Trace", Group::Character), // fork: UPSTREAM.md › Image Trace panel
     ("navigator", "Navigator", Group::Navigator),
     ("histogram", "Histogram", Group::Navigator),
@@ -1680,9 +1680,9 @@ impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
             "adjustments" => "adjustment-layer",
             "character" => "type",
             "paragraph" => "align-left",
-            "align" => "align-edge-left",       // fork
-            "mergeShapes" => "path-op-combine", // fork
-            "stroke" => "dc-stroke",            // fork
+            "align" => "align-edge-left",       // fork(vector-panels)
+            "mergeShapes" => "path-op-combine", // fork(vector-panels)
+            "stroke" => "dc-stroke",            // fork(vector-panels)
             "imageTrace" => "spline",           // fork
             "navigator" => "navigation",
             "histogram" => "gauge",

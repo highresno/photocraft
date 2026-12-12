@@ -597,12 +597,12 @@ pub(super) fn tool_event_with_view(app: &mut PhotocraftApp, ev: ToolEvent, mods:
             if !sets_source && press_refused(app, tool) {
                 return;
             }
-            // fork: pixel tools on a vector shape or Vector layer paint on a clipped layer, mask or
+            // fork(vector-panels): pixel tools on a vector shape or Vector layer paint on a clipped layer, mask or
             // fill instead of asking to rasterize (UPSTREAM.md › Pixel tools on vectors).
             if !sets_source && crate::hr_vector_paint::press(app, tool, [x, y]) == Some(true) {
                 return;
             }
-            // fork: painting a Smart Object, type or fill layer paints on a new empty layer above it
+            // fork(vector-panels): painting a Smart Object, type or fill layer paints on a new empty layer above it
             // (UPSTREAM.md › Paint on a new layer above).
             if !sets_source && crate::hr_vector_paint::press_new_layer(app, tool) == Some(true) {
                 return;

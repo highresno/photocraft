@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use crate::commands::{CommandSpec, blend_from_str, check_pixels_unlocked, layer_param};
 use crate::presets::gradients::{GradientPreset, transparency_param};
 use crate::{EngineError, Result, Session};
-// fork: vector shapes' gradient fills (UPSTREAM.md › Pixel tools on vectors).
+// fork(vector-panels): vector shapes' gradient fills (UPSTREAM.md › Pixel tools on vectors).
 use crate::hr_vector_paint_cmds as hr;
 
 pub const CREATE: &str = "gradient.fill.create";
@@ -144,7 +144,7 @@ fn preset_param(s: &Session, p: &Value, cmd: &str) -> Result<GradientPreset> {
 fn gradient_of(s: &Session, id: LayerId, cmd: &str) -> Result<(Fill, Rect)> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-    // fork: a vector shape's gradient fill is edited the same way (UPSTREAM.md › Pixel tools on vectors).
+    // fork(vector-panels): a vector shape's gradient fill is edited the same way (UPSTREAM.md › Pixel tools on vectors).
     match hr::layer_gradient(l) {
         Some(f) => Ok((f.clone(), hr::gradient_frame(l, d.doc.bounds()))),
         None => Err(bad(cmd, format!("layer \"{}\" is not a gradient fill layer", l.name))),
@@ -168,7 +168,7 @@ pub(crate) fn clamp_scale(v: f32) -> f32 {
 /// The frame a gradient fill of `layer` (with `align`) is laid out in.
 fn frame_with_align(layer: &Layer, f: &Fill, canvas: Rect) -> Rect {
     let mut l = layer.clone();
-    // fork: a shape keeps its path, which is its frame.
+    // fork(vector-panels): a shape keeps its path, which is its frame.
     match &mut l.content {
         LayerContent::Shape(sh) => sh.fill = Some(f.clone()),
         c => *c = LayerContent::Fill(f.clone()),
@@ -344,7 +344,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
-    // fork: one edit on every selected shape sharing the gradient, or the listed `layers`
+    // fork(vector-panels): one edit on every selected shape sharing the gradient, or the listed `layers`
     // (UPSTREAM.md › Pixel tools on vectors).
     if let Some(ids) = hr::ids_param(p).or_else(|| hr::edit_group(s, id)) {
         let (fg, bg) = (s.tools.foreground, s.tools.background);
@@ -371,7 +371,7 @@ fn replace_fill(s: &mut Session, id: LayerId, label: &str, new: Fill) -> Result<
     }
     s.edit(label, |doc, _| {
         let mode = doc.mode;
-        // fork: a shape's fill is replaced (and re-rendered) instead of the layer's content.
+        // fork(vector-panels): a shape's fill is replaced (and re-rendered) instead of the layer's content.
         let snapshot = doc.clone();
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
         hr::put_gradient(&snapshot, l, new.in_mode(mode));
@@ -531,7 +531,7 @@ fn ramp_color_alpha(f: &Fill, t: f32) -> f32 {
 
 fn stop(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
-    // fork: one edit on every selected shape sharing the gradient, or the listed `layers`
+    // fork(vector-panels): one edit on every selected shape sharing the gradient, or the listed `layers`
     // (UPSTREAM.md › Pixel tools on vectors).
     if let Some(ids) = hr::ids_param(p).or_else(|| hr::edit_group(s, id)) {
         let (fg, bg) = (s.tools.foreground, s.tools.background);

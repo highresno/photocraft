@@ -257,8 +257,8 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
         let (fg, bg) = (app.session.tools.foreground, app.session.tools.background);
         let lib = crate::paint_picker::library(&app.session, ui.ctx());
         let mut picks: Vec<(bool, PaintChange)> = Vec::new();
-        let mut swap_clicked = false; // fork
-        // fork: "?" and an empty width when the selected shapes differ (UPSTREAM.md › Fill and stroke chips).
+        let mut swap_clicked = false; // fork(vector-panels)
+        // fork(vector-panels): "?" and an empty width when the selected shapes differ (UPSTREAM.md › Fill and stroke chips).
         let (mix_fill, mix_stroke, mix_width) =
             (crate::hr_shape_paint::mixed(app, false), crate::hr_shape_paint::mixed(app, true), crate::hr_shape_paint::mixed_width(app));
         ui.horizontal(|ui| {
@@ -469,7 +469,7 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
     if let Some(mut p) = edit {
         p["layer"] = json!(id.0);
 
-        // fork: every selected shape takes a fill or stroke change (UPSTREAM.md › Fill and stroke chips).
+        // fork(vector-panels): every selected shape takes a fill or stroke change (UPSTREAM.md › Fill and stroke chips).
         match crate::hr_shape_paint::edit_all(app, p) {
             Ok(_) => {
                 // Remember recently used colors after a successful edit.

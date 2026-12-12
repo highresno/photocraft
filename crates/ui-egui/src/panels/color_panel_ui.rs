@@ -120,7 +120,7 @@ pub(crate) fn set_color(app: &mut PhotocraftApp, ctx: &egui::Context, background
     let c = [rgb[0], rgb[1], rgb[2], 1.0];
     if background {
         app.session.tools.background = c;
-        crate::apply_color::background_changed(app, crate::apply_color::gesture(ctx)); // fork: Fill and stroke chips
+        crate::apply_color::background_changed(app, crate::apply_color::gesture(ctx)); // fork(vector-panels): Fill and stroke chips
     } else {
         app.session.tools.foreground = c;
         crate::apply_color::foreground_changed(app, crate::apply_color::gesture(ctx));

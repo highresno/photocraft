@@ -72,7 +72,7 @@ pub(crate) fn swatch(
             ui.painter().rect_filled(r.shrink(1.0), t.radius_sm, rgba32(c));
         }
         (None, Some(photocraft_doc::Fill::Gradient { stops, .. })) if !stops.is_empty() => {
-            // fork: clipped to the chip's rounded box, as a colour chip (UPSTREAM.md › Gradient chips).
+            // fork(vector-panels): clipped to the chip's rounded box, as a colour chip (UPSTREAM.md › Gradient chips).
             crate::widgets::gradient_rounded(ui.painter(), r.shrink(1.0), t.radius_sm, &crate::hr_shape_paint::ramp_of(stops));
         }
         (None, Some(_)) => {}
@@ -81,7 +81,7 @@ pub(crate) fn swatch(
             ui.painter().line_segment([r.shrink(3.0).left_bottom(), r.shrink(3.0).right_top()], Stroke::new(1.5, t.danger));
         }
     };
-    crate::hr_shape_paint::paint_mixed(ui, r.shrink(1.0), t.radius_sm); // fork: "?" for differing selected shapes
+    crate::hr_shape_paint::paint_mixed(ui, r.shrink(1.0), t.radius_sm); // fork(vector-panels): "?" for differing selected shapes
     let border = if resp.has_focus() {
         t.accent
     } else if resp.hovered() {

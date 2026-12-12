@@ -255,7 +255,7 @@ fn damage_json(s: &mut Session, dmg: Rect) -> Value {
 fn stroke_target(s: &Session, p: &Value, brush: BrushSettings) -> Result<(Option<photocraft_doc::LayerId>, BrushSettings, f32)> {
     let gray = is_mask_target(p) || crate::channel_cmds::is_channel_target(p) || crate::color_channels::target(s, p)?.is_some();
     let id = if crate::channel_cmds::is_channel_target(p) { None } else { Some(layer_id(s, p)?) };
-    // fork: on the mask of a vector shape or Vector layer the Eraser hides, whatever the background
+    // fork(vector-panels): on the mask of a vector shape or Vector layer the Eraser hides, whatever the background
     // colour (UPSTREAM.md › Pixel tools on vectors).
     let hides = is_mask_target(p) && hr_vector_mask(s, id);
     let color = if hides { [0.0, 0.0, 0.0, 1.0] } else { crate::color_cmds::swatch_in_doc(s, s.tools.background) };
@@ -263,7 +263,7 @@ fn stroke_target(s: &Session, p: &Value, brush: BrushSettings) -> Result<(Option
     Ok((id, brush, num(p, "zoom").unwrap_or(1.0)))
 }
 
-/// fork: is layer `id` a vector shape or a Vector layer?
+/// fork(vector-panels): is layer `id` a vector shape or a Vector layer?
 fn hr_vector_mask(s: &Session, id: Option<photocraft_doc::LayerId>) -> bool {
     let Some(l) = id.and_then(|id| s.active()?.doc.layer(id)) else { return false };
     crate::hr_vector_layer::is_vector_kind(l)

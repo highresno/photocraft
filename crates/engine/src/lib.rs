@@ -120,7 +120,7 @@ pub use cmd::history_menu_cmds;
 pub use cmd::history_options_cmds;
 pub use cmd::history_select_cmds;
 pub use cmd::history_source_cmds;
-pub use cmd::hr_vector_paint_cmds; // fork: shape gradients in the canvas widget
+pub use cmd::hr_vector_paint_cmds; // fork(vector-panels): shape gradients in the canvas widget
 pub use cmd::image_cmds;
 pub use cmd::layer_copy_cmds;
 pub use cmd::layer_css_cmds;

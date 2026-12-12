@@ -30,7 +30,7 @@ fn hex(c: [f32; 4]) -> String {
 
 /// Does a new foreground recolour selected shape layers with `tool`?
 pub(crate) fn recolours_shapes(tool: Tool) -> bool {
-    // fork: pub(crate) for hr_shape_paint
+    // fork(vector-panels): pub(crate) for hr_shape_paint
     crate::vector_ui::is_shape_tool(tool)
         || matches!(
             tool,
@@ -93,7 +93,7 @@ pub fn swatch_picked(app: &mut PhotocraftApp) {
     recolour(app, None, true);
 }
 
-/// fork: the background colour just changed (Color panel, Swatches, Color Picker): in Vector mode
+/// fork(vector-panels): the background colour just changed (Color panel, Swatches, Color Picker): in Vector mode
 /// or with a vector tool it strokes the selected shapes (UPSTREAM.md › Fill and stroke chips).
 pub fn background_changed(app: &mut PhotocraftApp, gesture: Option<String>) {
     crate::hr_shape_paint::paint_changed(app, true, gesture);
@@ -106,7 +106,7 @@ fn recolour(app: &mut PhotocraftApp, gesture: Option<String>, any_tool: bool) {
         return;
     }
     let tool = app.ui.tool;
-    // fork: in Vector mode or with a vector tool the foreground is the selected shapes' fill
+    // fork(vector-panels): in Vector mode or with a vector tool the foreground is the selected shapes' fill
     // (UPSTREAM.md › Fill and stroke chips); hr_shape_paint recolours them, Vector layers included.
     let hr = crate::hr_shape_paint::paint_changed(app, false, gesture.clone());
     // What the tool in hand recolours: type layers or shape layers (a swatch: both).

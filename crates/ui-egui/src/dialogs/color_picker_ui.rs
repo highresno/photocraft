@@ -1055,7 +1055,7 @@ fn confirm_target(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Val
         crate::apply_color::foreground_changed(app, None);
     }
     if target == "background" || also == Some("background") {
-        crate::apply_color::background_changed(app, None); // fork: UPSTREAM.md › Fill and stroke chips
+        crate::apply_color::background_changed(app, None); // fork(vector-panels): UPSTREAM.md › Fill and stroke chips
     }
     Ok(r)
 }

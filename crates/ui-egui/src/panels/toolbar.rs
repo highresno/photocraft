@@ -493,7 +493,7 @@ pub(super) fn chips_height(pro: bool, studio: bool, wide: bool) -> f32 {
 /// column and kept inside it.
 pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_columns: bool, column: f32) {
     let t = Tokens::get(ui.ctx());
-    // fork: in Vector mode or with a vector tool the chips are Fill and Stroke (UPSTREAM.md › Fill and stroke chips).
+    // fork(vector-panels): in Vector mode or with a vector tool the chips are Fill and Stroke (UPSTREAM.md › Fill and stroke chips).
     crate::hr_shape_paint::sync(app, ui.ctx());
     let hr = crate::hr_shape_paint::vector_context(app);
     // Studio themes: round chips stacked vertically, the controls below them.
@@ -555,19 +555,19 @@ pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_column
     // Photoshop: clicking a chip opens the Color Picker for that colour.
     let bg_resp = ui.interact(bg, ui.scope_id().with("bgchip"), Sense::click());
     let fg_resp = ui.interact(fg, ui.scope_id().with("fgchip"), Sense::click());
-    // fork: Fill and Stroke tips and a None context menu in a vector context.
+    // fork(vector-panels): Fill and Stroke tips and a None context menu in a vector context.
     let (fg_tip, bg_tip) =
         if hr { (tl!("Fill (foreground color)"), tl!("Stroke (background color)")) } else { (tl!("Set foreground color"), tl!("Set background color")) };
     hr_chip_menus(app, [&fg_resp, &bg_resp], hr);
     if fg_resp.on_hover_text(fg_tip).clicked() {
-        // fork: a gradient fill opens the Gradient Editor on the shape, not the Color Picker.
+        // fork(vector-panels): a gradient fill opens the Gradient Editor on the shape, not the Color Picker.
         if !(hr && crate::hr_shape_paint::open_gradient_editor(app)) {
             crate::color_picker_ui::open(app, "foreground");
         }
     } else if bg_resp.on_hover_text(bg_tip).clicked() {
         crate::color_picker_ui::open(app, "background");
     }
-    // fork: None for the fill (Alt: the stroke) in the free corner under the fill chip.
+    // fork(vector-panels): None for the fill (Alt: the stroke) in the free corner under the fill chip.
     hr_none_corner(app, ui, (fg, step), (hr, studio));
     // Default Colors at the left, Switch Colors at the right, over the chips.
     let (dr, sr) = if studio {
@@ -643,7 +643,7 @@ pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_column
         d.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Default Foreground and Background Colors (D)")));
     }
     s.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Switch Foreground and Background Colors (X)")));
-    // fork: in a vector context Swap and Default act on fill and stroke, as in Vector.
+    // fork(vector-panels): in a vector context Swap and Default act on fill and stroke, as in Vector.
     let (swap_tip, default_tip) = if hr {
         (tl!("Swap Fill and Stroke"), tl!("Default Fill and Stroke (white fill, black stroke)"))
     } else {
@@ -668,7 +668,7 @@ pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_column
     }
 }
 
-/// fork: Fill and Stroke chips' right-click None menus.
+/// fork(vector-panels): Fill and Stroke chips' right-click None menus.
 fn hr_chip_menus(app: &mut PhotocraftApp, [fg_resp, bg_resp]: [&egui::Response; 2], hr: bool) {
     if !hr {
         return;
@@ -694,7 +694,7 @@ fn hr_chip_menus(app: &mut PhotocraftApp, [fg_resp, bg_resp]: [&egui::Response; 
     }
 }
 
-/// fork: None for the fill (Alt: the stroke) in the free corner under the fill chip.
+/// fork(vector-panels): None for the fill (Alt: the stroke) in the free corner under the fill chip.
 fn hr_none_corner(app: &mut PhotocraftApp, ui: &mut egui::Ui, (fg, step): (Rect, f32), (hr, studio): (bool, bool)) {
     if !hr || studio {
         return;
@@ -714,7 +714,7 @@ fn hr_none_corner(app: &mut PhotocraftApp, ui: &mut egui::Ui, (fg, step): (Rect,
     }
 }
 
-/// fork: a Fill or Stroke chip's paint over the plain colour chip (UPSTREAM.md › Fill and stroke
+/// fork(vector-panels): a Fill or Stroke chip's paint over the plain colour chip (UPSTREAM.md › Fill and stroke
 /// chips): the paint or None, and for the stroke a ring, its middle the toolbar colour.
 fn hr_chip(p: &egui::Painter, t: &Tokens, r: Rect, radius: f32, round: bool, shown: crate::hr_shape_paint::Shown, ring: bool) {
     let mixed = matches!(shown, crate::hr_shape_paint::Shown::Mixed);

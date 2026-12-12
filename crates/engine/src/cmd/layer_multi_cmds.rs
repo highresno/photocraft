@@ -15,7 +15,7 @@ use crate::{DocState, EngineError, Result, Session};
 
 mod align;
 mod damage;
-pub mod hr_align; // fork: UPSTREAM.md › Align panel like Vector's
+pub mod hr_align; // fork(vector-panels): UPSTREAM.md › Align panel like Vector's
 mod moves;
 pub(crate) use moves::clip_to_rect; // fork(artboards): Adjustment Layers stop at their board
 mod selection;

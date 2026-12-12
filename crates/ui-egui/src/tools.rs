@@ -1,4 +1,4 @@
-pub(crate) mod align_bar; // fork: crate-wide for the Align panel
+pub(crate) mod align_bar; // fork(vector-panels): crate-wide for the Align panel
 pub mod analysis_ui;
 pub mod anchor_tools;
 pub mod artboard_tool;
@@ -36,11 +36,11 @@ pub(crate) mod hr_path_guides; // fork(vector-tools): UPSTREAM.md › Vector-sty
 pub(crate) mod hr_path_transform; // fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
 pub(crate) mod hr_scissors; // fork(vector-tools): UPSTREAM.md › Scissors tool
 pub(crate) mod hr_shape_builder; // fork(vector-tools): UPSTREAM.md › Shape Builder tool
-pub(crate) mod hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) mod hr_shape_paint; // fork(vector-panels): UPSTREAM.md › Vector-style path tools
 pub(crate) mod hr_style_picker; // fork: UPSTREAM.md › Style Picker tool
 pub(crate) mod hr_tool_wheel; // fork(toolbar): UPSTREAM.md › Tool wheel
 pub(crate) mod hr_vector_mask_view; // fork(masks): UPSTREAM.md › Vector-style path tools
-pub(crate) mod hr_vector_paint; // fork: UPSTREAM.md › Pixel tools on vectors
+pub(crate) mod hr_vector_paint; // fork(vector-panels): UPSTREAM.md › Pixel tools on vectors
 pub(crate) mod hr_vector_tools; // fork(vector-tools): UPSTREAM.md › Illustrator-style vector tools
 pub mod lasso_ui;
 pub mod magnetic_lasso_ui;

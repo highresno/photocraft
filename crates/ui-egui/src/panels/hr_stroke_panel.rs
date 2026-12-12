@@ -1,4 +1,4 @@
-//! fork: Window › Stroke, Vector's Stroke panel on Photo's shape strokes (UPSTREAM.md › Stroke
+//! fork(vector-panels): Window › Stroke, Vector's Stroke panel on Photo's shape strokes (UPSTREAM.md › Stroke
 //! panel). Weight (with Vector's preset list), Cap, Corner and Limit, Align Stroke, Dashed Line
 //! with three dash/gap pairs, and arrowheads for line shapes. It edits the selected vector shapes
 //! (and every shape in a selected Vector layer) through `shape.edit`, one History step per
@@ -145,7 +145,7 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
     let enabled = !targets.is_empty();
     let shown = targets.first().and_then(|t| t.stroke.clone()).filter(|s| s.width > 0.0);
     let s = shown.clone().unwrap_or_else(|| ShapeStroke { width: 0.0, ..ShapeStroke::default() });
-    // fork: with several shapes, a value shows only when they all share it, as in Vector:
+    // fork(vector-panels): with several shapes, a value shows only when they all share it, as in Vector:
     // a toggle lights when every shape has it, a differing Weight shows "—".
     let all = |f: &dyn Fn(&ShapeStroke) -> bool| targets.iter().all(|t| t.stroke.as_ref().filter(|s| s.width > 0.0).is_some_and(f));
     let mixed_weight = targets.iter().any(|t| t.stroke.as_ref().map_or(0.0, |s| s.width) != s.width);

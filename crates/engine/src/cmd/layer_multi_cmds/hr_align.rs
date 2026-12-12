@@ -1,4 +1,4 @@
-//! fork: Vector's Align panel on Photo's layers (UPSTREAM.md › Align panel like Vector's). Align
+//! fork(vector-panels): Vector's Align panel on Photo's layers (UPSTREAM.md › Align panel like Vector's). Align
 //! Objects, Distribute Objects and Distribute Spacing, each aligning to the selection, a key object
 //! or the artboard, with an exact spacing when there is a key object. Works on the selected layers
 //! (a shape inside a Vector layer is a layer of its own, so it aligns alone). Upstream's

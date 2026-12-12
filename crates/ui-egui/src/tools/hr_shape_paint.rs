@@ -1,4 +1,4 @@
-//! fork: fill and stroke from the colour chips, as in Vector (UPSTREAM.md › Vector-style path tools
+//! fork(vector-panels): fill and stroke from the colour chips, as in Vector (UPSTREAM.md › Vector-style path tools
 //! and › Fill and stroke chips). While the toolbar is in Vector mode, or a shape tool, a Pen or a
 //! path selection tool is in hand ([`vector_context`]), the toolbar's two chips are Vector's Fill
 //! and Stroke proxy:

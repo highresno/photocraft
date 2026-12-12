@@ -335,9 +335,9 @@ mod hr_vector_export_ui; // fork(smart-objects-io): UPSTREAM.md › Vector expor
 pub(crate) use tools::hr_path_guides; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_path_transform; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Free Transform Path box on selected anchors
 pub(crate) use tools::hr_shape_builder; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Shape Builder tool
-pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) use tools::hr_shape_paint; // fork(vector-panels): UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_mask_view; // fork(masks): UPSTREAM.md › Vector-style path tools
-pub(crate) use tools::hr_vector_paint; // fork: UPSTREAM.md › Pixel tools on vectors
+pub(crate) use tools::hr_vector_paint; // fork(vector-panels): UPSTREAM.md › Pixel tools on vectors
 pub use tools::lasso_ui;
 pub use tools::magnetic_lasso_ui;
 pub use tools::move_box;

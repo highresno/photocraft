@@ -475,7 +475,7 @@ fn select(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(id) = shape {
         let (stops_new, opacity_new) = g.fill_stops(s.tools.foreground, s.tools.background);
         crate::vector_cmds::with_shape(s, id, "Edit Shape", |sh, _| {
-            // fork: a gradient fill keeps its whole layout (offset, alignment, dither too), so the
+            // fork(vector-panels): a gradient fill keeps its whole layout (offset, alignment, dither too), so the
             // canvas widget's handles stay where they were (UPSTREAM.md › Pixel tools on vectors).
             if let Some(Fill::Gradient { stops, opacity_stops, midpoints, .. }) = &mut sh.fill {
                 *stops = stops_new;

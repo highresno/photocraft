@@ -1,4 +1,4 @@
-//! fork: `vector.pathfinder`, Vector's Pathfinder on Photo's vector shapes (UPSTREAM.md › Merge
+//! fork(vector-panels): `vector.pathfinder`, Vector's Pathfinder on Photo's vector shapes (UPSTREAM.md › Merge
 //! Shapes panel). Takes the selected vector shapes (a selected Vector layer stands for the shapes
 //! in it), runs one Pathfinder operation with Vector's path engine (`vectorcraft-pathops`, copied
 //! in `crates/hr-pathops`) and replaces them with the resulting shapes, each keeping the fill and

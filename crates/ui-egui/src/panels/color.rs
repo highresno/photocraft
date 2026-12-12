@@ -146,7 +146,7 @@ pub(crate) fn color_field(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         if field_pick.is_some() || strip_pick.is_some() {
             if bg_active {
                 app.session.tools.background = hsva_srgb(hsva);
-                crate::apply_color::background_changed(app, crate::apply_color::gesture(ui.ctx())); // fork: Fill and stroke chips
+                crate::apply_color::background_changed(app, crate::apply_color::gesture(ui.ctx())); // fork(vector-panels): Fill and stroke chips
             } else if app.session.tools.foreground != hsva_srgb(hsva) {
                 // A held, unmoved press repeats the pick: restyle selected type only on a change.
                 app.session.tools.foreground = hsva_srgb(hsva);
@@ -161,7 +161,7 @@ pub(crate) fn color_field(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         if color_readout(ui, ui.scope_id().with(("color-field", bg_active)), &mut c) {
             if bg_active {
                 app.session.tools.background = c;
-                crate::apply_color::background_changed(app, crate::apply_color::gesture(ui.ctx())); // fork: Fill and stroke chips
+                crate::apply_color::background_changed(app, crate::apply_color::gesture(ui.ctx())); // fork(vector-panels): Fill and stroke chips
             } else {
                 app.session.tools.foreground = c;
                 crate::apply_color::foreground_changed(app, crate::apply_color::gesture(ui.ctx()));

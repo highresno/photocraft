@@ -198,7 +198,7 @@ fn edit_paint(app: &mut PhotocraftApp, f: &Map<String, Value>, layer: LayerId, w
     };
     let mut p = json!({"layer": layer.0});
     p[which.key()] = paint;
-    // fork: every selected shape takes the colour (UPSTREAM.md › Fill and stroke chips).
+    // fork(vector-panels): every selected shape takes the colour (UPSTREAM.md › Fill and stroke chips).
     crate::hr_shape_paint::edit_all(app, p)
 }
 

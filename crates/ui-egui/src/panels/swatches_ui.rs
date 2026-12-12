@@ -62,7 +62,7 @@ pub fn use_swatch(app: &mut PhotocraftApp, name: &str, background: bool) {
         // shape layers whatever the tool, as in Photoshop (#9238).
         crate::apply_color::swatch_picked(app);
     } else if used {
-        crate::apply_color::background_changed(app, None); // fork: Fill and stroke chips
+        crate::apply_color::background_changed(app, None); // fork(vector-panels): Fill and stroke chips
     }
 }
 
