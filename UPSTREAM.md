@@ -54,6 +54,9 @@ onto `experimental`, and log it as "cherry-pick" with the PR number.
 
 ## Local changes
 
+Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)
+(files, hook points, how to remove it); read the area doc before syncing or changing it.
+
 Everything Magnus has that the original does not, so a sync can tell **his choices** from
 **upstream's defaults**. Whoever adds or changes a local feature adds or updates its entry here in
 the same commit. Format:
@@ -344,6 +347,17 @@ the same commit. Format:
 - On sync: a new `Guides { .. }` literal upstream needs `..Default::default()`. If upstream
   changes how guides map under `transform_doc_marks`, map `hr_boards` the same way. If upstream
   adds a feature that measures "the canvas", route it through `hr_canvas`.
+
+### Feature area docs (since 2026-12-12)
+- What: every fork feature is grouped into 26 areas, each documented like a plugin in
+  `docs/fork/<area>.md` (files, hook points, data, removal, how to build on it); fork comments are
+  tagged `// fork(<area>):`.
+- Why: Magnus (2026-12-12): be able to say "remove this entirely" and know every file it touches,
+  and keep all AI work documented the same way.
+- Files: `docs/fork/` (README index, `_template.md`, `review-checklist.md`, one file per area),
+  FORK.md › Feature areas rule, the note above "Local changes".
+- On sync: docs only; nothing upstream touches. Keep `fork(<area>)` tags when resolving conflicts.
+- Area: [docs/fork/README.md](docs/fork/README.md)
 
 ### Shy layers and the Controls view (since 2026-12-08)
 - What: a button beside the Layers panel's type menu ("All") switches the list between Standard

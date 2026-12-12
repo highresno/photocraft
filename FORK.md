@@ -70,6 +70,10 @@ these, whether or not it has the "magnus-app-principles" skill:
   features get their own focused file; split a file past ~800 lines or when it mixes concerns.
 - **Keep the maps current.** A new shared component gets a row in `COMPONENTS.md`, a new concept
   a row in `GLOSSARY.md`, in the same commit.
+- **Feature areas (standing rule).** Every fork feature belongs to an area in
+  `docs/fork/README.md`, documented like a plugin in `docs/fork/<area>.md` (files, hook points,
+  data, how to remove it, how to build on it). A new feature or change updates its area's file in
+  the same commit, and fork comments are tagged `// fork(<area>):` so `git grep` finds every hook.
 - **Consistency check every ~10 merged changes** (with the build check): scan recent commits for
   new duplication, hard-coded labels, colours or sizes, and components that bypass
   `COMPONENTS.md`. Fix the small ones; list the big ones for Magnus.
