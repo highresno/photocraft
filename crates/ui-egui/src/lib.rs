@@ -40,6 +40,7 @@ pub mod frame_stages;
 pub mod gpu_memo;
 pub mod gpu_status;
 pub mod home_recent_ui;
+pub(crate) mod hr_ai_guess_note; // fork(pixel-effects): UPSTREAM.md › Light and retro effects
 pub(crate) mod hr_app_name; // fork(updater): UPSTREAM.md › No PhotoCraft branding
 pub(crate) mod hr_labels; // fork(search-names): UPSTREAM.md › One label table (GLOSSARY.md)
 pub(crate) mod hr_lock_toast; // fork(locks): UPSTREAM.md › Locked layers stay locked

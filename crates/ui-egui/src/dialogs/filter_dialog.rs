@@ -1457,6 +1457,11 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     if cmd == REPLACE_COLOR {
         replace_color_result(ui, f);
     }
+    // fork(pixel-effects): say when Rim Light / Volumetric Light guess because an AI model isn't there (yet).
+    if let Some(note) = crate::hr_ai_guess_note::note(&cmd, f) {
+        ui.add_space(4.0);
+        ui.add(egui::Label::new(egui::RichText::new(note).color(t.text_dim)).wrap());
+    }
     // Read-only context the dialog opener supplies (e.g. the monitor profile in use).
     if let Some(note) = f.get("__note").and_then(Value::as_str) {
         ui.add_space(4.0);

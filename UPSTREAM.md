@@ -4476,6 +4476,10 @@ the same commit. Format:
   `hr_prepared` lines in `apply_tiled_with_impl`.
 - 2026-12-12: Search finds each of them (and Lens Flare) by other apps' names (`hr_labels.rs`
   FEATURES: Light Rays, God Rays, Clarity, Gradient Blur, 1-Bit, CRT…).
+- 2026-12-12 (feature review Q11): Rim Light and Volumetric Light say in their settings (dialog and
+  Properties) when they guess because the subject or depth model isn't ready
+  (`ui-egui/src/hr_ai_guess_note.rs`, called from `filter_dialog::body`;
+  `photocraft_ml::subject_ready` / `depth_ready`). On sync: if upstream renames `filter_dialog::body`, move the one call.
 
 ### Flame, Tree and Picture Frame are live (since 2026-12-07)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)

@@ -57,7 +57,9 @@ with `"destructive": true` edits pixels.
   pyramid) build a `Guide` once per run in `hr_looks::prepare`, called from the `hr_prepared` hook
   at the top of `apply_tiled_with_impl`. Rim Light/Volumetric Light call `photocraft_ml::subject`
   and `photocraft_ml::depth` directly (`guide.rs`, `volumetric.rs`); without the model they fall
-  back.
+  back (subject: a cut-out layer's alpha; depth: top of the picture is farther), and their settings
+  say so in a dim line (`ui-egui/src/hr_ai_guess_note.rs`, from `filter_dialog::body`, so dialog
+  and Properties both show it; `photocraft_ml::subject_ready`/`depth_ready`).
 - **Commands (engine).** Looks: `hr_looks_cmds.rs` (`filter.blur.hrProgressiveBlur`,
   `filter.sharpen.hrTonalContrast`, `filter.retro.hrDither`, `filter.retro.hrScanlines`,
   `filter.render.hrRimLight`, `filter.render.hrVolumetricLight`, `filter.stylize.hrSmartGlow`),
@@ -100,9 +102,9 @@ with `"destructive": true` edits pixels.
     `render_cmds.rs` (live `draw`, `__paths`, `apply_to_surface`), `session/execute.rs` (`follow`),
     `layer_multi_cmds/moves.rs` (`translate`), `hr_anim_cmds.rs` (auto-key effect values),
     `smart_cmds/rendering.rs` + `fx_layer_cmds.rs` (depth, tagged with live-effects).
-  - ml `lib.rs` (`depth`); `native.rs` slot 4 "Volumetric Light" (file tagged by ai-selection).
+  - ml `lib.rs` (`depth`, `subject_ready`, `depth_ready`); `native.rs` slot 4 "Volumetric Light" (file tagged by ai-selection).
   - ui-egui `dialogs.rs` (mod), `dialogs/blur_pins.rs` (9 early returns to `hr_flare_pins`),
-    `dialogs/filter_dialog.rs` (preview, dials), `menu_catalog.rs` (Classic Lens Flare label),
+    `dialogs/filter_dialog.rs` (preview, dials, guess note), `hr_ai_guess_note.rs` (own file), `menu_catalog.rs` (Classic Lens Flare label),
     `menus/items.rs` (`PLACE_AFTER`), `panels/hr_anim.rs` (`set_fx_tags`), `hr_labels.rs` (aliases).
 - **Data and settings**: only filter-stage params (saved with the layer's Effects list): Lens
   Flare `flares` (array, see the command's params doc), `opticalX/Y`, `fromImage`, `image*`;
@@ -170,7 +172,7 @@ with `"destructive": true` edits pixels.
 - Depth Anything was never run on the real model in the cloud; Volumetric haze quality unverified.
 - Rim Light/Volumetric run the AI model inside a filter run: the first render after download is
   slow, and the result depends on whether the model is there (same file looks different on
-  another machine).
+  another machine; the settings now say when it guesses, the result itself is not stored).
 - Effect names in the Pixel tab keep the trailing "…" (Magnus's no-"…" rule was stated for
   vector effects; unclear for pixel ones).
 - None of them is in `fx_layer_cmds/hr_everywhere_tests.rs` `FILTERS` yet (FORK.md rule); add
@@ -184,3 +186,4 @@ with `"destructive": true` edits pixels.
 - 2026-12-09: flare core/stretch/sharper starburst (`cc19c05`), flares follow a Move (`3724fc2`).
 - 2026-12-12: area review: tags, this doc, both Lens Flares keep their light at low Fill, search
   aliases for every pixel effect.
+- 2026-12-12 (fix jobs): Rim Light / Volumetric Light settings say when they guess (no model).

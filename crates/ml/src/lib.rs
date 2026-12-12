@@ -181,6 +181,24 @@ pub fn inpaint(img: Image<'_>, hole: &[bool]) -> Result<Vec<[f32; 3]>, Error> {
     }
 }
 
+/// fork(pixel-effects): whether the Select Subject model (BiRefNet) is downloaded and switched on (Rim Light and
+/// Volumetric Light guess the subject without it).
+pub fn subject_ready() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    return native::ready(0).is_ok();
+    #[cfg(target_arch = "wasm32")]
+    false
+}
+
+/// fork(pixel-effects): whether the depth model (Depth Anything) is downloaded and switched on (Volumetric Light
+/// guesses depth without it).
+pub fn depth_ready() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    return native::ready(4).is_ok();
+    #[cfg(target_arch = "wasm32")]
+    false
+}
+
 /// fork(image-trace): whether the Image Trace clean-up model (Real-ESRGAN) is downloaded and switched on.
 pub fn upscale_ready() -> bool {
     #[cfg(not(target_arch = "wasm32"))]
