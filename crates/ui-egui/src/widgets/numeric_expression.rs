@@ -46,7 +46,7 @@ pub(crate) fn parse_with_units(text: &str, units: Option<Units>) -> Option<f64> 
         return None;
     }
     let normalized = text.replace('−', "-");
-    // fork: an unfinished entry (`1024-`, `(2+3`) reads as what was typed so far, so a field
+    // fork(guides-fields-text): an unfinished entry (`1024-`, `(2+3`) reads as what was typed so far, so a field
     // never refuses a value because of a stray operator at the end.
     strict(&normalized, units).or_else(|| strict(&completed(&normalized, units.is_some())?, units))
 }
@@ -59,7 +59,7 @@ fn strict(text: &str, units: Option<Units>) -> Option<f64> {
     (parser.rest.is_empty() && value.is_finite()).then_some(value)
 }
 
-/// fork: `text` with trailing operators and open brackets dropped and unclosed brackets closed
+/// fork(guides-fields-text): `text` with trailing operators and open brackets dropped and unclosed brackets closed
 /// (`1024 -` is `1024`, `(2+3` is `(2+3)`), or `None` when that changes nothing. In a field with
 /// units a trailing `%` is a percentage, not an operator, so it stays.
 fn completed(text: &str, units: bool) -> Option<String> {
@@ -230,6 +230,7 @@ mod tests {
     }
     #[test]
     fn rejects_invalid_and_hostile_input() {
+        // fork(guides-fields-text): "2+" and "(2*3" left this list: an unfinished entry now reads as typed so far.
         for text in ["", "1/0", "0/0", "1%0", "NaN", "inf", "1e999", "2 3", "pi junk", "sqrt(4)", "2^(1e300)", "你好"] {
             assert_eq!(parse(text), None, "{text}");
         }

@@ -220,7 +220,7 @@ pub fn controls(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         }
         let mut percent = nav.zoom.unwrap_or(effective) * 100.0;
         if ui
-            .add(egui::DragValue::new(&mut percent).range(0.01..=3200.0).suffix("%").speed(10.0).custom_parser(crate::widgets::parse_num))
+            .add(egui::DragValue::new(&mut percent).range(0.01..=3200.0).suffix("%").speed(10.0).custom_parser(crate::widgets::parse_num)) // fork(guides-fields-text): math in every number field
             .accessible_name(tl!("Zoom"))
             .changed()
         {

@@ -121,15 +121,15 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
             });
             ui.horizontal(|ui| {
                 ui.label(tl!("Width"));
-                ui.add(egui::DragValue::new(&mut o.arrow_width).range(1.0..=4096.0).suffix(" px").custom_parser(crate::widgets::parse_num));
+                ui.add(egui::DragValue::new(&mut o.arrow_width).range(1.0..=4096.0).suffix(" px").custom_parser(crate::widgets::parse_num)); // fork(guides-fields-text): math in every number field
             });
             ui.horizontal(|ui| {
                 ui.label(tl!("Length"));
-                ui.add(egui::DragValue::new(&mut o.arrow_length).range(1.0..=4096.0).suffix(" px").custom_parser(crate::widgets::parse_num));
+                ui.add(egui::DragValue::new(&mut o.arrow_length).range(1.0..=4096.0).suffix(" px").custom_parser(crate::widgets::parse_num)); // fork(guides-fields-text): math in every number field
             });
             ui.horizontal(|ui| {
                 ui.label(tl!("Concavity"));
-                ui.add(egui::DragValue::new(&mut o.arrow_concavity).range(0.0..=100.0).suffix(" %").custom_parser(crate::widgets::parse_num));
+                ui.add(egui::DragValue::new(&mut o.arrow_concavity).range(0.0..=100.0).suffix(" %").custom_parser(crate::widgets::parse_num)); // fork(guides-fields-text): math in every number field
             });
         })
         .response

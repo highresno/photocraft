@@ -48,7 +48,7 @@ fn point_text_menu_has_the_measured_rows_in_order() {
     let menu = open_over_type(&mut app);
     let want = vec![
         Some("type.editText"),
-        Some("type.convertToParagraphText"), // fork: near the top
+        Some("type.convertToParagraphText"), // fork(guides-fields-text): near the top
         None,
         Some("edit.checkSpelling"),
         Some("edit.findAndReplaceText"),
@@ -233,7 +233,7 @@ fn the_convert_row_follows_an_undo_that_changes_the_shape() {
     assert!(back.contains(&"type.convertToParagraphText".into()) && !back.contains(&"type.convertToPointText".into()), "and follows it back: {back:?}");
 }
 
-/// fork: the Path Selection arrow over text opens the type layer menu (with its Convert row),
+/// fork(guides-fields-text): the Path Selection arrow over text opens the type layer menu (with its Convert row),
 /// not the path menu.
 #[test]
 fn path_selection_over_text_opens_the_type_layer_menu() {

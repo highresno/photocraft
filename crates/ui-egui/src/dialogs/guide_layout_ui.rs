@@ -15,7 +15,7 @@ fn rgb(hex: &str) -> Option<Color32> {
     photocraft_engine::prefs::parse_hex(hex).map(|[r, g, b]| Color32::from_rgb(r, g, b))
 }
 
-/// fork: the New Guide colour a `"#rrggbb"` value is (its box in the colour row), else `None`
+/// fork(guides-fields-text): the New Guide colour a `"#rrggbb"` value is (its box in the colour row), else `None`
 /// (Custom…).
 fn preset_for(hex: &str) -> Option<&'static str> {
     let hex = hex.to_ascii_lowercase();
@@ -565,7 +565,7 @@ fn main_fields(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value
         ui.horizontal(|ui| {
             ui.label(tl!("Color:"));
             let color = f.get("color").and_then(Value::as_str).unwrap_or("#4affff").to_string();
-            // fork: clickable colour boxes instead of the dropdown.
+            // fork(guides-fields-text): clickable colour boxes instead of the dropdown.
             let preset = preset_for(&color);
             let shown = photocraft_engine::prefs::parse_hex(&color).unwrap_or([0x4a, 0xff, 0xff]);
             match crate::new_guide_ui::color_swatch_row(ui, preset, shown) {

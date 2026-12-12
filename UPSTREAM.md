@@ -1801,6 +1801,7 @@ the same commit. Format:
   (one item at a time, no prompt).
 
 ### New Bleed Guide (since 2026-12-05)
+- Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: View › Guides › New Bleed Guide… asks for the bleed in mm (default 3 mm; a bare number
   is mm, other units and arithmetic work) and a colour (the guide colour boxes, magenta by
   default), then adds four guides that far in from each canvas edge in one undo step
@@ -1811,7 +1812,7 @@ the same commit. Format:
 - Files: `engine/src/cmd/edit_cmds.rs` (`new_bleed_guides`, spec next to `view.newGuide`),
   `ui-egui/src/dialogs/hr_bleed_guide.rs` (new), `dialogs.rs` (body, route, confirm, module,
   `open_command_dialog`), `lib.rs`, `menu_catalog.rs`, `menus/view_cmds/dispatch.rs`,
-  `menus/view_cmds/dialogs.rs`. All `// fork:`.
+  `menus/view_cmds/dialogs.rs`. All `// fork(guides-fields-text):`.
 - On sync: keep the catalog row after New Guide Layout…; if upstream reshapes guide colours or
   command dialogs, move the arms along.
 - 2026-12-12: the guides go around the active artboard (`hr_canvas::rect`), not the hidden area
@@ -1821,6 +1822,7 @@ the same commit. Format:
   only what that parser can't (a percentage).
 
 ### Guide colours as clickable boxes (since 2026-12-05)
+- Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: New Guide / Edit Selected Guides and New Guide Layout show Color as a row of boxes
   (the nine guide colours, then a "+" box for Custom… that opens the Color Picker) instead of
   a dropdown. The chosen box is ringed.
@@ -1832,6 +1834,7 @@ the same commit. Format:
   `GUIDE_COLORS` appear as boxes automatically.
 
 ### Double-click a guide to edit it (since 2026-12-05)
+- Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: double-clicking a guide with the Move tool selects it and opens Edit Selected Guides
   (position, orientation, colour) instead of Preferences › Guides, Grid & Slices. The guide's
   right-click menu keeps Edit Selected Guides and gains "Guide Preferences…" at the bottom.
@@ -1924,6 +1927,7 @@ the same commit. Format:
   `Tool::StylePicker` arm; keep `Tool::ALL` and `shell_commands::TOOLS` in the same order.
 
 ### Math in every number field (since 2026-12-05)
+- Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: every number field takes arithmetic (`+ - * / ^`, brackets, units), and an unfinished
   entry reads as what was typed so far (`1024-` is 1024, `(2+3` is 5) instead of an error. The
   guide dialog's Position is worked out in the UI with the same parser (brackets and powers
@@ -4234,6 +4238,7 @@ the same commit. Format:
 - On sync: if upstream changes `Shape` or `rasterize`, keep the FilledCircle arms.
 
 ### Point/paragraph text toggle (since 2026-12-07)
+- Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: right-clicking a text layer shows "Convert to Point Text" (paragraph text) or "Convert to
   Paragraph Text" (point text) right under Edit Type…. The Path Selection and Direct Selection
   arrows now open this type layer menu over text instead of the path menu. The floating

@@ -1008,7 +1008,7 @@ const ROUTES: &[fn(&Fields) -> bool] = &[
     crate::new_layer_ui::owns,
     crate::new_group_ui::owns,
     crate::hr_swatch_pick::owns, // fork(colour)
-    crate::hr_bleed_guide::owns, // fork
+    crate::hr_bleed_guide::owns, // fork(guides-fields-text)
     crate::mask_trash_prompt::owns,
     crate::rasterize_prompt::owns,
     crate::duplicate_layer_ui::owns,
@@ -1359,7 +1359,7 @@ pub fn open_command_dialog(app: &mut PhotocraftApp, command: &str, label: &str) 
         return crate::guide_layout_ui::open(app);
     }
     if command == crate::hr_bleed_guide::COMMAND {
-        return crate::hr_bleed_guide::open(app); // fork
+        return crate::hr_bleed_guide::open(app); // fork(guides-fields-text)
     }
     if command == crate::stroke_ui::COMMAND {
         return crate::stroke_ui::open(app);
@@ -1429,7 +1429,7 @@ pub mod gallery_ui;
 pub(crate) mod guide_edit;
 pub mod guide_layout_ui;
 pub mod history_options_ui;
-pub mod hr_bleed_guide; // fork: UPSTREAM.md › New Bleed Guide
+pub mod hr_bleed_guide; // fork(guides-fields-text): UPSTREAM.md › New Bleed Guide
 pub(crate) mod hr_card_prompt; // fork(menus-prompts): UPSTREAM.md › Prompts as menu cards
 pub(crate) mod hr_flare_pins; // fork(pixel-effects): UPSTREAM.md › Lens Flare
 pub(crate) mod hr_menu_prompt; // fork(menus-prompts): UPSTREAM.md › Save prompt as a menu

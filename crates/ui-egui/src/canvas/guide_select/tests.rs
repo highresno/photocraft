@@ -315,7 +315,7 @@ fn alt_click_turns_a_guide_through_the_point_clicked() {
     assert_eq!(guides(&app), (vec![50.0], vec![30.0]), "locked guides stay put");
 }
 
-/// fork: double-clicking a guide opens Edit Selected Guides on it.
+/// fork(guides-fields-text): double-clicking a guide opens Edit Selected Guides on it.
 #[test]
 fn double_click_on_a_guide_opens_edit_selected_guides() {
     let mut h = harness(centred_guide_app());

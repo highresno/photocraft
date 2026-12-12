@@ -747,7 +747,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["View", "Guides"], "Clear Canvas Guides", None, "view.clearCanvasGuides"),
     (&["View", "Guides"], "New Guide…", None, "view.newGuide"),
     (&["View", "Guides"], "New Guide Layout…", None, "view.newGuideLayout"),
-    (&["View", "Guides"], "New Bleed Guide…", None, "view.newBleedGuide"), // fork: UPSTREAM.md › New Bleed Guide
+    (&["View", "Guides"], "New Bleed Guide…", None, "view.newBleedGuide"), // fork(guides-fields-text): UPSTREAM.md › New Bleed Guide
     (&["View", "Guides"], "New Guides From Shape", None, "view.newGuidesFromShape"),
     (&["View"], "---", None, "---"),
     (&["View"], "Lock Slices", None, "view.lockSlices"),

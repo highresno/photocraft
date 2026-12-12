@@ -53,13 +53,13 @@ pub(crate) fn color_label(name: &str) -> &'static str {
     }
 }
 
-/// fork: what a click in the guide colour row picked.
+/// fork(guides-fields-text): what a click in the guide colour row picked.
 pub(crate) enum SwatchPick {
     Preset(&'static str),
     Custom,
 }
 
-/// fork: the guide colours as a row of boxes (one per preset, then Custom…), the chosen one
+/// fork(guides-fields-text): the guide colours as a row of boxes (one per preset, then Custom…), the chosen one
 /// ringed: one click instead of a dropdown. `selected` is a preset name, or `None` for Custom…,
 /// whose box shows `custom`.
 pub(crate) fn color_swatch_row(ui: &mut egui::Ui, selected: Option<&str>, custom: [u8; 3]) -> Option<SwatchPick> {
@@ -261,7 +261,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         ui.end_row();
         ui.label(tl!("Color"));
         ui.horizontal(|ui| {
-            // fork: clickable colour boxes instead of the dropdown.
+            // fork(guides-fields-text): clickable colour boxes instead of the dropdown.
             let hex = custom_color(f);
             let rgb = photocraft_engine::prefs::parse_hex(&hex).unwrap_or([0x4a, 0xff, 0xff]);
             let selected = (color != CUSTOM).then_some(color.as_str());
@@ -285,7 +285,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     f.insert("color".into(), json!(color));
 }
 
-/// fork: the typed position worked out in the ruler unit ("1024-" → "1024 px", "(300+20)/2" →
+/// fork(guides-fields-text): the typed position worked out in the ruler unit ("1024-" → "1024 px", "(300+20)/2" →
 /// "160 px", "1in + 10" in cm rulers → its centimetres), percent taken of the document's width
 /// for a vertical guide and its height for a horizontal one. `None` when it doesn't read.
 fn evaluated(app: &PhotocraftApp, typed: &str, vertical: bool) -> Option<String> {
@@ -317,7 +317,7 @@ pub fn params(app: &PhotocraftApp, f: &Map<String, Value>) -> Value {
     let orientation = f.get("orientation").and_then(Value::as_str).unwrap_or("horizontal");
     // A Unicode minus (U+2212) is a minus, as the engine reads it.
     let typed = f.get("position").and_then(Value::as_str).unwrap_or_default().trim().replace('−', "-");
-    // fork: evaluate the field here first, with brackets, powers, units and an unfinished
+    // fork(guides-fields-text): evaluate the field here first, with brackets, powers, units and an unfinished
     // operator (`1024-`) as every number field takes them; the engine path below is the fallback.
     let position = match evaluated(app, &typed, orientation == "vertical") {
         Some(position) => position,

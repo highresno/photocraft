@@ -130,7 +130,7 @@ fn disabled_number_fields_do_not_turn_their_axis_on() {
     assert!(!on(f, "__columnsEnabled", positive(f, "columns")), "Columns stays off");
 }
 
-/// fork: New Guide Layout's colour boxes are New Guide's colours, matched by value in any case;
+/// fork(guides-fields-text): New Guide Layout's colour boxes are New Guide's colours, matched by value in any case;
 /// another value is Custom….
 #[test]
 fn color_boxes_match_new_guides_colours() {

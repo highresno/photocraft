@@ -189,7 +189,7 @@ macro_rules! type_layer_menu {
     ($($convert:expr),*) => {
         &[
             Some(("Edit Type…", "type.editText")),
-            // fork: the Convert row sits near the top (UPSTREAM.md › Point/paragraph text toggle).
+            // fork(guides-fields-text): the Convert row sits near the top (UPSTREAM.md › Point/paragraph text toggle).
             $($convert,)*
             None,
             Some(("Check Spelling…", "edit.checkSpelling")),
@@ -282,7 +282,7 @@ pub const GUIDE_MENU: &[Row] = &[
     Some(("Clear Canvas Guides", "view.clearCanvasGuides")),
     Some(("Clear Selected Guides", GUIDE_CLEAR)),
     Some(("Clear Selected Artboard Guides", "view.clearSelectedArtboardGuides")),
-    // fork: double-click now edits the guide, so its preferences move here.
+    // fork(guides-fields-text): double-click now edits the guide, so its preferences move here.
     None,
     Some(("Guide Preferences…", "edit.preferences.guidesGridAndSlices")),
 ];
@@ -933,7 +933,7 @@ pub fn editing_text(app: &PhotocraftApp, tool: Tool) -> bool {
 /// opens the type layer menu (#7324). The Type Mask tools are left out: to them existing type is
 /// just pixels.
 pub fn type_layer_at(app: &mut PhotocraftApp, tool: Tool, doc: [f64; 2]) -> Option<photocraft_doc::LayerId> {
-    // fork: the selection arrows open the type layer menu over text too, instead of the path menu
+    // fork(guides-fields-text): the selection arrows open the type layer menu over text too, instead of the path menu
     // (UPSTREAM.md › Point/paragraph text toggle).
     let arrow = matches!(tool, Tool::PathSelection | Tool::DirectSelection);
     if !(tool.is_type() || arrow) || tool.is_type_mask() || app.ui.text_edit.is_some() || !doc.iter().all(|v| v.is_finite()) {

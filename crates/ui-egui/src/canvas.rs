@@ -1622,7 +1622,7 @@ fn handle_canvas_tool_clicks(
                 Tool::MagneticLasso if response.double_clicked() || response.triple_clicked() => crate::magnetic_lasso_ui::close(app, mods.alt),
                 // The first click placed (or grabbed) the point; the second toggles it.
                 Tool::CurvaturePen if response.double_clicked() => crate::vector_ui::curvature_toggle(app, d[0], d[1]),
-                // fork: double-clicking a guide opens Edit Selected Guides on it (Photoshop opens
+                // fork(guides-fields-text): double-clicking a guide opens Edit Selected Guides on it (Photoshop opens
                 // Preferences › Guides, Grid & Slices; that is in the guide's right-click menu here).
                 Tool::Move if response.double_clicked() && crate::rulers::guide_at(app, d[0], d[1]).is_some() => {
                     if let Some((vertical, index)) = crate::rulers::guide_at(app, d[0], d[1]) {

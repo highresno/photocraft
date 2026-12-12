@@ -129,7 +129,10 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Contextual task bar | `hr_context_bar`, `widgets::task_bar` | `tools/hr_context_bar.rs` | |
 | Save prompt | discard prompt, `hr_menu_prompt` | `dialogs/discard_ui/hr_popover.rs` | Unsaved changes dialog |
 | Color Picker (popover) | `color_picker_ui::hr_popover` | `dialogs/color_picker_ui/hr_popover.rs` | |
-| Bleed Guide | `hr_bleed_guide` | `dialogs/hr_bleed_guide.rs` | |
+| Bleed Guide | `view.newBleedGuide`, `hr_bleed_guide` | `dialogs/hr_bleed_guide.rs`, engine `edit_cmds.rs` `new_bleed_guides` | |
+| Guide colour boxes | `color_swatch_row`, `GUIDE_COLORS` | `dialogs/new_guide_ui.rs` | the Color dropdown (until 2026-12-05) |
+| Math in number fields | `numeric_expression` (`completed`, `strict`), `widgets::parse_num` | `widgets/numeric_expression.rs` | |
+| Point Text / Paragraph Text | `type.convertToPointText`, `type.convertToParagraphText` | `canvas/canvas_tool_menu.rs` (`type_layer_menu!`) | Illustrator: Point Type / Area Type |
 | Edit Artboards | `hr_edit_artboards` | `tools/hr_edit_artboards.rs` | |
 
 ## Files, import and export
