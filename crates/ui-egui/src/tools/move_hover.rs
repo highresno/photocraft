@@ -35,7 +35,7 @@ pub(crate) fn target(app: &mut PhotocraftApp, at: Option<[f64; 2]>, command: boo
         || app.drag.is_some()
         || app.guide_drag.is_some()
         || app.ui.transform.is_some()
-        || !crate::tools::hr_move_select::auto_selects(app, command) // fork: UPSTREAM.md › Move tool like Vector's Selection tool
+        || !crate::tools::hr_move_select::auto_selects(app, command) // fork(transform): UPSTREAM.md › Move tool like Vector's Selection tool
         || crate::move_ui::moves_selected_pixels_with(app, Tool::Move)
     {
         app.canvas_hover_layer = None;
@@ -47,15 +47,15 @@ pub(crate) fn target(app: &mut PhotocraftApp, at: Option<[f64; 2]>, command: boo
     };
     let exact = at;
     let at = [at[0].floor() as i32, at[1].floor() as i32];
-    let group = crate::tools::hr_move_select::target(app) == "group"; // fork
-    let tol = crate::tools::hr_move_select::tolerance(app); // fork
+    let group = crate::tools::hr_move_select::target(app) == "group"; // fork(transform)
+    let tol = crate::tools::hr_move_select::tolerance(app); // fork(transform)
     let st = app.session.active()?;
     let (doc, revision) = (st.doc.id, st.revision);
     if let Some(h) = app.move_hover.as_ref().filter(|h| h.doc == doc && h.revision == revision && h.at == at && h.group == group) {
         app.canvas_hover_layer = h.target_layer;
         return h.bounds;
     }
-    // fork: thin strokes are hit near their path, as a press picks them (UPSTREAM.md › Move tool like Vector's Selection tool).
+    // fork(transform): thin strokes are hit near their path, as a press picks them (UPSTREAM.md › Move tool like Vector's Selection tool).
     let target_layer = photocraft_engine::pick_cmds::hr_move_auto_select_target(&st.doc, exact, group, tol);
     let bounds = target_layer.and_then(|id| outline(&st.doc, id));
     let target_layer = if bounds.is_some() { target_layer } else { None };
@@ -137,7 +137,7 @@ pub(crate) fn draw(app: &mut PhotocraftApp, painter: &egui::Painter, xf: &ViewXf
     }
     let Some(b) = outline_rect else { return };
     let accent = crate::theme::Tokens::get(painter.ctx()).accent;
-    // fork: a vector shape is outlined along its path, as in Vector (UPSTREAM.md › Move tool like Vector's Selection tool).
+    // fork(transform): a vector shape is outlined along its path, as in Vector (UPSTREAM.md › Move tool like Vector's Selection tool).
     if let Some(id) = app.hover_layer.or(app.canvas_hover_layer)
         && crate::tools::hr_move_select::draw_hover_paths(app, painter, xf, id, accent)
     {

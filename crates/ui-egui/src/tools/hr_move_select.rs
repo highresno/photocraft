@@ -1,4 +1,4 @@
-//! fork: Move tool like Vector's Selection tool (UPSTREAM.md › Move tool transform box, and
+//! fork(transform): Move tool like Vector's Selection tool (UPSTREAM.md › Move tool transform box, and
 //! › Move tool like Vector's Selection tool).
 //!
 //! Auto-Select picks the outermost group by default, as a click in Vector or Illustrator selects
@@ -18,19 +18,16 @@ use serde_json::json;
 
 use crate::PhotocraftApp;
 
-/// A Move-tool double-click at document point `d`: when Auto-Select picks groups and the layer
-/// under the pointer sits in one, select that layer alone. True when it did.
+/// A Move-tool double-click at document point `d`: a group isolates; a layer inside a group is
+/// selected alone. True when it picked something.
 pub(crate) fn double_click(app: &mut PhotocraftApp, d: [f64; 2]) -> bool {
-    if !auto_selects(app, false) || target(app) != "group" {
-        return false;
-    }
     let tol = tolerance(app);
     let probe = |app: &mut PhotocraftApp, target: &str| {
         app.run("layer.pickAt", json!({"x": d[0], "y": d[1], "target": target, "select": false, "moveAutoSelect": true, "tolerance": tol}))
             .ok()
             .and_then(|v| v["layer"].as_u64())
     };
-    // fork: Illustrator's isolation mode (UPSTREAM.md › Select behind and isolation mode): a
+    // fork(transform): Illustrator's isolation mode (UPSTREAM.md › Select behind and isolation mode): a
     // double-click on a group isolates it (everything else dims and can't be picked) and picks
     // the object clicked inside; a double-click on nothing leaves isolation.
     let Some(group) = probe(app, "group") else {
@@ -48,7 +45,7 @@ pub(crate) fn double_click(app: &mut PhotocraftApp, d: [f64; 2]) -> bool {
     app.run("layer.pickAt", json!({"x": d[0], "y": d[1], "target": "layer", "mode": "replace", "moveAutoSelect": true, "tolerance": tol})).is_ok()
 }
 
-/// fork: isolation mode (UPSTREAM.md › Select behind and isolation mode). The isolated group is
+/// fork(transform): isolation mode (UPSTREAM.md › Select behind and isolation mode). The isolated group is
 /// kept by the engine (`pick_cmds::set_isolation`), so picks and marquees stay inside it.
 pub(crate) mod isolation {
     use egui::{Color32, Pos2, Rect, Stroke};
@@ -85,7 +82,7 @@ pub(crate) mod isolation {
         let r = photocraft_compose::layer_bounds(g, canvas);
         let scr = |x: i32, y: i32| to_scr([f64::from(x), f64::from(y)]);
         let page = Rect::from_two_pos(scr(canvas.x0, canvas.y0), scr(canvas.x1, canvas.y1));
-        let veil = Color32::from_rgba_unmultiplied(255, 255, 255, 140);
+        let veil = crate::hr_tokens::ISOLATION_VEIL;
         if r.is_empty() {
             painter.rect_filled(page, 0.0, veil);
             return;

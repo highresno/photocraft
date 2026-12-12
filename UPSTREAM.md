@@ -3425,6 +3425,7 @@ the same commit. Format:
   `store_thumb`), keep the early branch before its `match`.
 
 ### Move tool like Vector's Selection tool (since 2026-12-05)
+- Area: [docs/fork/transform.md](docs/fork/transform.md)
 - What: the Move tool is Vector's Selection tool on every layer and in both toolbar modes
   (Magnus, like Affinity): a click always picks what is under it as a whole object (Auto-Select
   and its Group/Layer menu are gone from the options bar; Ctrl does not turn picking off). With
@@ -3778,6 +3779,7 @@ the same commit. Format:
   effects the group is baked to pixels, as for other filters Photoshop lacks.
 
 ### Select behind and isolation mode (since 2026-12-06)
+- Area: [docs/fork/transform.md](docs/fork/transform.md)
 - What: with the Move tool, Ctrl-click (Cmd on macOS) selects the next object below the selected
   one at that point, cycling, as Illustrator does. A double-click on a group isolates it: picks
   and marquees reach only inside it, everything outside its bounds dims, the options bar shows

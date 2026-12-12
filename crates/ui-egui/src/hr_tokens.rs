@@ -35,6 +35,10 @@ pub(crate) mod anim {
     pub(crate) const KEY_OUTLINE: Color32 = Color32::from_rgb(13, 13, 15);
 }
 
+/// fork(transform): the veil over everything outside an isolated group (Move tool isolation mode), as
+/// Illustrator dims what is not isolated.
+pub(crate) const ISOLATION_VEIL: Color32 = with_alpha(Color32::WHITE, 140);
+
 /// The soft highlight behind the part of a layer name the Layers search matched (fork(layers-panel)).
 pub(crate) const FIND_MATCH: Color32 = with_alpha(Color32::from_rgb(242, 184, 75), 80);
 

@@ -25,6 +25,17 @@ Slug: `transform` · Code tag: `fork(transform)` · Last reviewed: 2026-12-12
   Image, Reset Rotation, Reset Scale, Original Size, Restore Original). On a pixel layer it is
   offered only while the layer is scaled, turned, skewed or bent. (Reset Transform and turned box;
   Reset Transform on the canvas menu)
+- **Move tool = Vector's Selection tool.** A click always picks the object under it as a whole
+  (a group whole; a shape inside a Vector layer by itself), on every layer kind and in both
+  toolbar modes; Auto-Select and its target are gone from the options bar. Thin strokes are hit
+  within 4 screen points; hovering outlines a shape along its own path. Selected pixels still
+  move on a raster layer in Pixel mode, never with the Vector toolbar or a vector active.
+  (Move tool like Vector's Selection tool)
+- **Select behind and isolation mode.** Ctrl-click picks the next object below the selected one,
+  cycling. Double-click a group to isolate it: picks and marquees stay inside, the rest dims, the
+  options bar shows "Isolation: name" with Exit Isolation; Esc or a double-click on nothing
+  leaves. A double-click on a layer inside a group selects it alone. (Select behind and isolation
+  mode)
 - **Free Transform opens fast** on large layers (the preview reads a tile row at a time).
   (Free Transform opens fast on large layers)
 
@@ -35,6 +46,8 @@ Slug: `transform` · Code tag: `fork(transform)` · Last reviewed: 2026-12-12
   original instead. Pref stays on by default.
 - 2026-12-05: the Move tool must feel like Illustrator's/Vector's Selection tool (always a box,
   drag a handle, done). Big type was hard to scale (slow box): quick preview.
+- 2026-12-05/06: the Move tool works exactly like Vector's Selection tool (Affinity-like, on
+  every layer); Illustrator habits: select behind, isolation mode (improvement phase 4).
 - 2026-12-08/09 grill: after a rotation the box went upright, so he couldn't see how the image
   was turned and had no way back. Name "Reset Transform", keeps the centre, W/H/angle in
   Properties, the box follows the layer's turn; pixel layers and smart objects now, Vector layers
@@ -80,6 +93,13 @@ layers) and sets `frame_tool.auto_transform`, so the canvas commits on release; 
 Move options bar and the Illustrator-style modifiers (`drag_modes.rs`). `panels/hr_xform_props.rs`
 adds the % / angle / Reset rows under Properties › Transform.
 
+**Move tool picking** (`tools/hr_move_select.rs`, one place for the Move tool's pick rules):
+`auto_selects` (always), `target` (always "group"), `tolerance` (4 screen pt), `vector_like`
+(pixels never float), `draw_hover_paths`, `double_click` (isolate a group or pick inside it) and
+`mod isolation` (enter/exit/name/draw). The engine keeps the isolated group
+(`pick_cmds::set_isolation`/`isolated`, one per app, checked against the document id) and honours
+it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and `behind`.
+
 ## Files
 
 - **Own files** (delete on removal):
@@ -89,6 +109,7 @@ adds the % / angle / Reset rows under Properties › Transform.
     pixel layers, `layer.hrSetTransform`; tests.
   - `crates/ui-egui/src/panels/hr_xform_props.rs` - Properties rows (Original, W/H %, angle, Reset).
   - `crates/ui-egui/src/tools/transform_tool/hr_space.rs` - turned box in Free Transform.
+  - `crates/ui-egui/src/tools/hr_move_select.rs` - Move tool picking, double-click, isolation mode.
   - `crates/ui-egui/src/tools/transform_tool/hr_move_live.rs` - Move tool box drag (also holds
     `hand_press_off_box`, tagged `fork(artboards)`).
 - **Hook points in upstream files** (`git grep -n "fork(transform"`):
@@ -110,7 +131,15 @@ adds the % / angle / Reset rows under Properties › Transform.
     cursor), `panels/layer_props_ui.rs` (calls `hr_xform_props::rows`; `LINK_W` shared),
     `panels/layer_menu_ui.rs` (Reset row for pixel layers), `panels/options_bar.rs` (Move bar kept),
     `state/tool_options.rs` (`hr_move_show_transform` on, Move target "group"),
-    `tools/move_box.rs` (empty click deselects; test), `prefs/prefs_ui/fields.rs` (pref label).
+    `tools/move_box.rs` (empty click deselects; test; marquee target), `prefs/prefs_ui/fields.rs`
+    (pref label), `tools.rs` (mod), `canvas.rs` (Move double-click), `canvas/tool_input.rs`
+    (pick on press, select behind), `canvas/move_ui.rs` (`vector_like`: no floating pixels),
+    `tools/move_hover.rs` (hover pick and path outline), `tools/move_distance.rs` (group target),
+    `tools/vector_ui/overlay.rs` (isolation veil), `input/shortcuts.rs` (Esc leaves isolation),
+    `panels/options_bar.rs` (no Auto-Select, Isolation chip), `hr_tokens.rs` (`ISOLATION_VEIL`).
+  - engine `cmd/pick_cmds.rs` (`move_auto_select_target` with tolerance, `pick_targets`,
+    isolation, `behind`, marquee filter); `hr_vector_layer.rs` `object_of`/`outline_near` belong
+    to [vector-layers](vector-layers.md).
 - **Data and settings**: `Layer::hr_xform`; `.pcraft` `LayerM.hr_xform` (`PixelXformM`: source
   surface + map, `#[serde(default)]`, written only while consistent); not in PSD. Preference
   `general.keepQualityOnTransform` (on). Tool option `hr_move_show_transform` (on).
@@ -124,9 +153,9 @@ adds the % / angle / Reset rows under Properties › Transform.
 - Used by: [animation](animation.md) (`hr_anim_cmds` poses render from the original),
   [locks](locks.md) (`hr_lock_guard` compares maps: a moved original is a move),
   [pixel-effects](pixel-effects.md) (`hr_flare_follow`: flare pins follow the map),
-  [artboards](artboards.md) (Hand with an open box). Neighbour: the Move tool's picking
-  ("Move tool like Vector's Selection tool", `hr_move_select.rs`) belongs to
-  [vector-tools](vector-tools.md).
+  [artboards](artboards.md) (Hand with an open box). Neighbour: Direct Selection's share of
+  "Move tool like Vector's Selection tool" (`direct_select.rs`) is [vector-tools](vector-tools.md);
+  `hr_style_picker.rs` reuses `tolerance`.
 - Removing this area breaks: animation poses on pixel layers (they create an original), the
   lock guard's and flare follower's `hr_xform` reads (they compile against the field).
 
@@ -184,6 +213,9 @@ adds the % / angle / Reset rows under Properties › Transform.
 - Properties › Transform shows two W/H rows on such layers (px from upstream, % of the original).
 - The turned box is for one layer; several selected layers get an upright box.
 - Vector layers and type: no Reset Transform, no turned box yet.
+- `auto_selects` and `target` always answer the same; they are kept as the one place callers ask,
+  and upstream's Auto-Select options (`move_auto_select`, `move_target` "group") are now unused.
+- Isolation is one global per app (not per document) and is not shown in the Layers panel.
 
 ## History
 
@@ -192,4 +224,5 @@ adds the % / angle / Reset rows under Properties › Transform.
 - 2026-12-07: Non-destructive layer transforms (`d61147e1d`); Free Transform reads by tile rows.
 - 2026-12-09: Reset Transform for pixel layers, Properties rows, turned box (`00d367213`, `78a135ce1`).
 - 2026-12-12: area review: tags, this doc; Reset Transform offered only when a pixel layer is
-  actually scaled or turned.
+  actually scaled or turned. Move tool picking, select behind and isolation mode joined this
+  area; isolation veil colour is a token.

@@ -26,7 +26,7 @@ fn layers_hit(doc: &Document, x: i32, y: i32, type_bounds: bool) -> Vec<LayerId>
 }
 
 /// [`layers_hit`], also hitting a vector shape whose outline passes within `near` (a document
-/// point and a distance), as Vector's Selection tool does (fork: UPSTREAM.md › Move tool like
+/// point and a distance), as Vector's Selection tool does (fork(transform): UPSTREAM.md › Move tool like
 /// Vector's Selection tool).
 fn layers_hit_near(doc: &Document, x: i32, y: i32, type_bounds: bool, near: Option<([f64; 2], f64)>) -> Vec<LayerId> {
     // A 1×1 read at i32::MAX would be an empty rect (huge `x` params saturate there).
@@ -96,12 +96,12 @@ fn top_group(doc: &Document, id: LayerId) -> LayerId {
     // fork: a shape a live vector effect drew stands for the shape it came from (UPSTREAM.md ›
     // Live Symmetry and Offset Path).
     let id = crate::cmd::hr_vector_fx::source_of(doc, id).unwrap_or(id);
-    // fork: in isolation mode a click picks the isolated group's own children (UPSTREAM.md ›
+    // fork(transform): in isolation mode a click picks the isolated group's own children (UPSTREAM.md ›
     // Select behind and isolation mode).
     if let Some(child) = isolated(doc).and_then(|g| child_within(doc, g, id)) {
         return child;
     }
-    // fork: inside a Vector layer the objects are what a click picks, as in Vector, where a layer
+    // fork(transform): inside a Vector layer the objects are what a click picks, as in Vector, where a layer
     // holds objects (UPSTREAM.md › Move tool like Vector's Selection tool).
     if let Some(object) = crate::hr_vector_layer::object_of(doc, id) {
         return object;
@@ -123,7 +123,7 @@ pub fn move_auto_select_target(doc: &Document, x: i32, y: i32, group: bool) -> O
     pick_target(doc, x, y, group, true, None)
 }
 
-/// fork: [`move_auto_select_target`] that also hits a vector shape whose outline passes within
+/// fork(transform): [`move_auto_select_target`] that also hits a vector shape whose outline passes within
 /// `tol` document px of `p` (UPSTREAM.md › Move tool like Vector's Selection tool).
 pub fn hr_move_auto_select_target(doc: &Document, p: [f64; 2], group: bool, tol: f64) -> Option<LayerId> {
     if !p[0].is_finite() || !p[1].is_finite() {
@@ -142,7 +142,7 @@ fn pick_target(doc: &Document, x: i32, y: i32, group: bool, move_auto_select: bo
     pick_targets(doc, x, y, group, move_auto_select, near).into_iter().next()
 }
 
-/// Every eligible pick at (x, y), topmost first, each resolved to its group once (fork: for
+/// Every eligible pick at (x, y), topmost first, each resolved to its group once (fork(transform): for
 /// Select Behind; in isolation mode only what is inside the isolated group).
 fn pick_targets(doc: &Document, x: i32, y: i32, group: bool, move_auto_select: bool, near: Option<([f64; 2], f64)>) -> Vec<LayerId> {
     let iso = isolated(doc);
@@ -163,7 +163,7 @@ fn pick_targets(doc: &Document, x: i32, y: i32, group: bool, move_auto_select: b
     out
 }
 
-// fork: isolation mode (UPSTREAM.md › Select behind and isolation mode): while a group is
+// fork(transform): isolation mode (UPSTREAM.md › Select behind and isolation mode): while a group is
 // isolated, picks and marquees reach only inside it, as in Illustrator. The shell sets it.
 static ISOLATED: std::sync::Mutex<Option<(photocraft_doc::DocId, LayerId)>> = std::sync::Mutex::new(None);
 
@@ -202,13 +202,13 @@ fn pick(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let group = p.get("target").and_then(Value::as_str) == Some("group");
     let move_auto_select = p.get("moveAutoSelect").and_then(Value::as_bool).unwrap_or(false);
-    // fork: `tolerance` (document px) also hits vector shapes near their outline (UPSTREAM.md ›
+    // fork(transform): `tolerance` (document px) also hits vector shapes near their outline (UPSTREAM.md ›
     // Move tool like Vector's Selection tool).
     let near = p.get("tolerance").and_then(Value::as_f64).filter(|t| t.is_finite() && *t > 0.0).map(|t| {
         let at = [p.get("x").and_then(Value::as_f64).unwrap_or(0.0), p.get("y").and_then(Value::as_f64).unwrap_or(0.0)];
         (at, t.min(1000.0))
     });
-    // fork: `behind` picks the next object below the selected one there, as Illustrator's
+    // fork(transform): `behind` picks the next object below the selected one there, as Illustrator's
     // ⌘/Ctrl-click (UPSTREAM.md › Select behind and isolation mode).
     let behind = p.get("behind").and_then(Value::as_bool).unwrap_or(false);
     let target = if behind {
@@ -274,7 +274,7 @@ fn layers_in_rect_with_locks(doc: &Document, r: Rect, group: bool, skip_position
             continue;
         }
         if isolated(doc).is_some_and(|g| child_within(doc, g, l.id).is_none()) {
-            continue; // fork: isolation mode
+            continue; // fork(transform): isolation mode
         }
         let id = if group { top_group(doc, l.id) } else { l.id };
         if !out.contains(&id) {

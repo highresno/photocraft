@@ -672,10 +672,10 @@ fn tool_specific_options(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: Tokens, 
     match app.ui.tool {
         Tool::Move => {
             let o = &mut app.ui.tool_options;
-            // fork: no Auto-Select options: the Move tool always picks objects, as Vector's
+            // fork(transform): no Auto-Select options: the Move tool always picks objects, as Vector's
             // Selection tool does (UPSTREAM.md › Move tool like Vector's Selection tool).
             widgets::checkbox(ui, &mut o.move_show_transform, tl!("Show Transform Controls"));
-            // fork: isolation mode (UPSTREAM.md › Select behind and isolation mode).
+            // fork(transform): isolation mode (UPSTREAM.md › Select behind and isolation mode).
             if let Some(name) = crate::tools::hr_move_select::isolation::name(app) {
                 widgets::vline(ui, 22.0);
                 ui.label(crate::i18n::fmt(tl!("Isolation: {name}"), &[("name", &name)]));

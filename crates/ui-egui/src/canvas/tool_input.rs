@@ -303,7 +303,7 @@ fn handle_move_pointer(app: &mut PhotocraftApp, raw: ToolEvent, ev: ToolEvent, t
             }
             // Auto-Select (or ⌘-click while it is off) picks the layer under the pointer first
             // (not when the selected pixels move: those are the active layer's).
-            // fork: always, with objects, when the Move tool is Vector's Selection tool (UPSTREAM.md ›
+            // fork(transform): always, with objects, when the Move tool is Vector's Selection tool (UPSTREAM.md ›
             // Move tool like Vector's Selection tool).
             if !crate::move_ui::moves_selected_pixels_with(app, tool) && crate::tools::hr_move_select::auto_selects(app, mods.command) {
                 let target = crate::tools::hr_move_select::target(app);
@@ -348,7 +348,7 @@ fn handle_move_pointer(app: &mut PhotocraftApp, raw: ToolEvent, ev: ToolEvent, t
                         });
                     let before = app.session.active().map(|st| st.selected_layers());
                     let active_before = app.session.active().and_then(|st| st.active_layer);
-                    // fork: ⌘/Ctrl-click with the Move tool selects the object behind (UPSTREAM.md ›
+                    // fork(transform): ⌘/Ctrl-click with the Move tool selects the object behind (UPSTREAM.md ›
                     // Select behind and isolation mode).
                     let behind = move_auto_select && mods.command && !mods.shift;
                     let _ = app.run(

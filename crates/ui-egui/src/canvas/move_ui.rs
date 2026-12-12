@@ -30,7 +30,7 @@ pub(crate) fn moves_selected_pixels_with(app: &PhotocraftApp, tool: Tool) -> boo
         && st.selected_layers().len() <= 1
         && st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| l.visible)
         && app.session.is_enabled("select.float")
-        // fork: Vector's Selection tool moves objects, never pixels (UPSTREAM.md › Move tool like
+        // fork(transform): Vector's Selection tool moves objects, never pixels (UPSTREAM.md › Move tool like
         // Vector's Selection tool).
         && !crate::tools::hr_move_select::vector_like(app)
 }

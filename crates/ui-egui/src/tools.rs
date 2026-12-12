@@ -31,7 +31,7 @@ pub mod hr_context_bar; // fork: UPSTREAM.md › Contextual task bar
 pub(crate) mod hr_edit_artboards; // fork(artboards): UPSTREAM.md › Edit Artboards toggle
 pub(crate) mod hr_live_corners; // fork(vector-tools): UPSTREAM.md › Live corners on paths
 pub(crate) mod hr_live_shape; // fork(vector-tools): UPSTREAM.md › Shapes follow point edits live
-pub(crate) mod hr_move_select; // fork: UPSTREAM.md › Move tool transform box
+pub(crate) mod hr_move_select; // fork(transform): UPSTREAM.md › Move tool transform box
 pub(crate) mod hr_path_guides; // fork(vector-tools): UPSTREAM.md › Vector-style path tools
 pub(crate) mod hr_path_transform; // fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
 pub(crate) mod hr_scissors; // fork(vector-tools): UPSTREAM.md › Scissors tool

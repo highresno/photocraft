@@ -999,7 +999,7 @@ fn handle_escape_and_view_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     // A held tool letter is a spring-loaded tool (#2672), not a burst of presses: its key
     // repeats are dropped rather than cycling the group.
     ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key { key, pressed: true, repeat: true, .. } if crate::spring_tools::is_tool_key(*key))));
-    // fork: Esc leaves isolation mode (UPSTREAM.md › Select behind and isolation mode).
+    // fork(transform): Esc leaves isolation mode (UPSTREAM.md › Select behind and isolation mode).
     if crate::tools::hr_move_select::isolation::name(app).is_some() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
         crate::tools::hr_move_select::isolation::exit(app);
         return;

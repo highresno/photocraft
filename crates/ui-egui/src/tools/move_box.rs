@@ -64,7 +64,7 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent) -> bool {
             if w == 0.0 || h == 0.0 {
                 return true;
             }
-            let target = crate::tools::hr_move_select::target(app); // fork: UPSTREAM.md › Move tool like Vector's Selection tool
+            let target = crate::tools::hr_move_select::target(app); // fork(transform): UPSTREAM.md › Move tool like Vector's Selection tool
             let mode = if b.add { "add" } else { "replace" };
             let p = json!({
                 "x": b.start[0], "y": b.start[1], "width": w, "height": h, "target": target, "mode": mode,
