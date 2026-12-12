@@ -2075,7 +2075,7 @@ fn mask_view_uploads_each_live_stroke_before_release() {
                     let uploads = delta.set.get(&tex).unwrap_or_else(|| panic!("{depth}-bit {mode}: live mask texture must upload before release at {x}"));
                     assert_eq!(uploads.len(), 1);
                     let upload = &uploads[0];
-                    let pos = upload.pos.expect("only the damaged region is uploaded");
+                    let pos = upload.pos.unwrap_or_else(|| panic!("{depth}-bit {mode} {width}: only the damaged region is uploaded"));
                     let egui::ImageData::Color(image) = &upload.image;
                     assert!(image.pixels.len() < (width.div_ceil(factor) * 60u32.div_ceil(factor)) as usize, "the whole mask is not uploaded");
                     let f = factor as i32;

@@ -197,3 +197,6 @@ vector side `hr_vector_fx_masks.rs`.
 - 2026-12-12: Mask Options… opens Properties for every mask, the layer's own too.
 - 2026-12-12: Layer menu and History say Layer Mask for the Effects masks ("Delete Layer Mask of
   All Effects", "Delete Layer Mask", …), not "Shared Effects Mask" / "Effect Mask".
+- 2026-12-12: a mask shown on its own (⌥-click) or as the ⇧⌥ rubylith gets no tinted overlay
+  copy under it (`hr_vector_mask_view::ghost`): it tinted twice and made each brush step redraw
+  the whole mask view instead of the painted spot.

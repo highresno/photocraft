@@ -28,6 +28,11 @@ pub(crate) fn ghost(app: &PhotocraftApp, idx: usize, doc: &Document, revision: u
     if app.session.active_index() != Some(idx) {
         return None;
     }
+    // A mask shown on its own (⌥-click) or as the ⇧⌥ rubylith draws itself over the canvas: no
+    // tinted copy under it, which would tint twice and make each brush step redraw the whole view.
+    if app.session.documents().get(idx).is_some_and(|st| st.channel_view.layer_mask.is_some()) {
+        return None;
+    }
     // fork(masks): a selected vector mask shows its overlay with any tool, in the colour and opacity
     // every mask shares (UPSTREAM.md › One mask system).
     let o = &app.session.prefs().layer_mask_overlay;

@@ -830,6 +830,12 @@ the same commit. Format:
   (`Ghost::build`) so the GPU keeps its textures between steps. On sync: keep the fork block in
   `display_doc`'s live-stroke branch.
 
+- 2026-12-12 (J9 tests): while a mask is shown on its own (⌥-click, gray) or as the ⇧⌥ rubylith,
+  the tinted copy is not added (`hr_vector_mask_view::ghost` returns `None` when the document has a
+  `channel_view.layer_mask`): that view draws the mask itself, the copy tinted it twice in overlay
+  mode and changed the shown layers, so every brush step re-uploaded the whole mask view
+  (`canvas::tests::mask_view_uploads_each_live_stroke_before_release`).
+
 ### No default mask on adjustment layers (since 2026-12-10)
 - Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: a new adjustment layer (Curves, Levels, Hue/Saturation…) gets no layer mask unless a
