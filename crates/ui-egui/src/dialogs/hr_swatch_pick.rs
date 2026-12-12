@@ -39,6 +39,9 @@ pub fn open_edit(app: &mut PhotocraftApp, name: &str) {
         "__label": "Edit Swatch",
         "swatch": name,
         "color": color,
+        // The colour it opened with: an unchanged colour is not sent back, so a CMYK swatch
+        // keeps its inks when only its name or folder changes.
+        "__origColor": color,
         "name": name,
         "folder": group.name,
         "newFolder": "Swatches",
@@ -190,7 +193,11 @@ fn confirm_edit(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value
     let swatch = s("swatch");
     let color = parse_hex(&s("color")).ok_or_else(|| tl!("Type a colour as six hex digits, like #3366FF").to_string())?;
     let name = Some(s("name")).filter(|n| !n.is_empty()).unwrap_or_else(|| swatch.clone());
-    let r = app.run("swatches.edit", json!({"swatch": swatch, "color": color, "name": name}))?;
+    let mut params = json!({"swatch": swatch, "name": name});
+    if Some(color.as_str()) != f.get("__origColor").and_then(Value::as_str) {
+        params["color"] = json!(color);
+    }
+    let r = app.run("swatches.edit", params)?;
     let name = r["name"].as_str().unwrap_or_default().to_string();
     let folder = s("folder");
     let to = if folder.is_empty() {
