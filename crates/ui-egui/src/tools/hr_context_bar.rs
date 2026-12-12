@@ -1,4 +1,4 @@
-//! fork: the contextual task bar for everything, not only the Crop tool (UPSTREAM.md › Contextual
+//! fork(menus-prompts): the contextual task bar for everything, not only the Crop tool (UPSTREAM.md › Contextual
 //! task bar). It reuses upstream's bar (`widgets::task_bar`: grip, ⋯ menu, place) and fills it
 //! with the next steps for what is being worked on: a selection, a layer mask, a path, a pixel,
 //! vector, type or smart object layer, or several layers.
@@ -128,7 +128,7 @@ const DISTRIBUTE: &[(&str, &str)] = &[
 /// The Direct Selection tool's command, for Edit Anchors.
 const EDIT_ANCHORS: &str = "tools.select.directSelection";
 
-// fork: with a selection the bar holds only Generative Fill's prompt (its lead) and Deselect;
+// fork(menus-prompts): with a selection the bar holds only Generative Fill's prompt (its lead) and Deselect;
 // Fill, Content-Aware Fill, Modify, Invert, Mask, Layer via Copy and the AI settings sit in the
 // selection tools' options at the top (`hr_selection_options`, UPSTREAM.md › Slim selection bar).
 const SELECTION: &[Action] = &[ico("deselect", "Deselect", "x", "select.deselect")];
@@ -338,7 +338,7 @@ pub fn draw(app: &mut PhotocraftApp, ui: &mut egui::Ui, xf: &ViewXform) {
     let icons_only = app.ui.panels.hr_task_bar_icons_only;
     let mut rows = vec![task_bar::HrRow { key: "iconsOnly".into(), label: tl!("Icons only").into(), checked: Some(icons_only), in_actions: false }];
     for a in actions(sit) {
-        rows.push(task_bar::HrRow { key: format!("action:{}", a.key), label: a.label.to_owned(), checked: Some(shown(app, sit, a)), in_actions: true });
+        rows.push(task_bar::HrRow { key: format!("action:{}", a.key), label: tl_dyn(a.label).to_owned(), checked: Some(shown(app, sit, a)), in_actions: true });
     }
     rows.push(task_bar::HrRow { key: "resetActions".into(), label: tl!("Reset bar actions").into(), checked: None, in_actions: false });
 
@@ -414,7 +414,7 @@ fn lead(app: &mut PhotocraftApp, ui: &mut egui::Ui, sit: Situation) -> bool {
             false
         }
         Situation::Mask => mask_fields(app, ui),
-        // fork: Generative Fill's prompt with a selection, its variants on a Generative layer.
+        // fork(menus-prompts, generative-fill): Generative Fill's prompt with a selection, its variants on a Generative layer.
         Situation::Selection => ui.push_id("hr-bar-genfill", |ui| crate::hr_genfill_ui::bar(app, ui, true)).inner,
         Situation::Pixel => ui.push_id("hr-bar-genfill", |ui| crate::hr_genfill_ui::bar(app, ui, false)).inner,
         _ => false,
