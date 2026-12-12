@@ -108,7 +108,7 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
         crate::tool_memory::select(app, tool);
         return Some(Ok(json!({"tool": tool})));
     }
-    // fork: modes, vector effects, Generative Fill, Export Video from Search (UPSTREAM.md › Every feature in Search).
+    // fork(search-names): modes, vector effects, Generative Fill, Export Video from Search (UPSTREAM.md › Every feature in Search).
     if let Some(r) = crate::hr_search::invoke(app, ctx, id, params) {
         return Some(r);
     }

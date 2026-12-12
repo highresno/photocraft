@@ -136,7 +136,7 @@ pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
 pub mod hr_vector_fx; // fork: live Symmetry and Offset Path
 pub mod hr_vector_native; // fork: Stroke and Color Overlay as vectors on Vector layers
 pub mod hr_vector_paint_cmds; // fork: Pixel tools on vectors
-pub mod hr_registry; // fork: every fork command in one list
+pub mod hr_registry; // fork(search-names): every fork command in one list
 pub mod hr_vector_tools_cmds; // fork: Illustrator-style vector tools
 pub mod hr_orient_cmds; // fork: Reset Transform and turned box
 pub mod layer_list_cmds;
@@ -1481,7 +1481,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::adjust_cmds::specs());
     v.extend(crate::layer_menu_cmds::specs());
     v.extend(crate::layer_label_cmds::specs());
-    v.extend(crate::cmd::hr_registry::specs()); // fork: every fork command (UPSTREAM.md › Every feature in Search)
+    v.extend(crate::cmd::hr_registry::specs()); // fork(search-names): every fork command (UPSTREAM.md › Every feature in Search)
     v.extend(crate::layer_css_cmds::specs());
     v.extend(crate::layer_xmp_cmds::specs());
     v.extend(crate::mode_cmds::specs());

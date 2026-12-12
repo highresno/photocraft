@@ -60,7 +60,7 @@ pub mod layer_filter_ui;
 pub mod layer_menu_ui;
 pub mod layer_props_ui;
 pub(super) mod layer_reveal;
-pub(crate) mod layer_row; // fork: shared adjustment icons (UPSTREAM.md › Command search with favorites)
+pub(crate) mod layer_row; // fork(search-names): shared adjustment icons (UPSTREAM.md › Command search with favorites)
 pub mod layer_row_ui;
 pub(super) mod layer_transfer;
 pub mod layer_tree_ui;

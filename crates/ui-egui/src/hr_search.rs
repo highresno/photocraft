@@ -1,4 +1,4 @@
-//! fork: every feature in the command search (Ctrl+Space) (UPSTREAM.md › Every feature in Search).
+//! fork(search-names): every feature in the command search (Ctrl+Space) (UPSTREAM.md › Every feature in Search).
 //!
 //! Search lists the menus and the tools. Commands this fork adds without a menu place (vector
 //! effects, Generative Fill, Shy Layer, …) come from the engine's one list,

@@ -474,8 +474,8 @@ pub(crate) fn handle_forwarded(app: &mut PhotocraftApp, ctx: &egui::Context, eve
 /// once the main window or no window of the app has the keyboard, or one of its widgets takes
 /// keyboard focus, so the keys count as released then.
 pub fn handle(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    crate::input::hr_search_tap::tick(app, ctx); // fork: UPSTREAM.md › Search on Ctrl+Space
-    crate::dialogs::hr_palette::claim_keys(app, ctx); // fork: UPSTREAM.md › Command search with favorites
+    crate::input::hr_search_tap::tick(app, ctx); // fork(search-names): UPSTREAM.md › Search on Ctrl+Space
+    crate::dialogs::hr_palette::claim_keys(app, ctx); // fork(search-names): UPSTREAM.md › Command search with favorites
     crate::panels::hr_anim::claim_keys(app, ctx); // fork: UPSTREAM.md › Animation mode
     let held = !ctx.input(|i| i.focused) && crate::panel_docking::other_window_keyboard(ctx) == Some(false);
     if !held {

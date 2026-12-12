@@ -1,4 +1,4 @@
-//! fork: Ctrl+Space (⌘Space on a Mac) tapped opens Search (UPSTREAM.md › Search on Ctrl+Space).
+//! fork(search-names): Ctrl+Space (⌘Space on a Mac) tapped opens Search (UPSTREAM.md › Search on Ctrl+Space).
 //!
 //! The same key held is Photoshop's temporary Zoom In (`hold_keys`), so the key can't be an
 //! ordinary shortcut: that would open Search on every zoom. Instead a tap opens it: the key went

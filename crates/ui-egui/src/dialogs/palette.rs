@@ -1,4 +1,4 @@
-//! ⌘Space command palette (fork: was ⌘F): fuzzy search over every menu command and tool.
+//! ⌘Space command palette (fork(search-names): was ⌘F): fuzzy search over every menu command and tool.
 
 use egui::{Align2, Color32, CornerRadius, RichText, Sense, Stroke, vec2};
 
@@ -135,11 +135,11 @@ fn menu_hits(menus: Vec<crate::menus::MenuItem>, q: &str, lang: crate::i18n::Lan
 }
 
 pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    // fork: the redesigned search with favorites (UPSTREAM.md › Command search with favorites).
+    // fork(search-names): the redesigned search with favorites (UPSTREAM.md › Command search with favorites).
     if crate::dialogs::hr_palette::ENABLED {
         return crate::dialogs::hr_palette::show(app, ctx);
     }
-    // fork: Search opens at the mouse pointer (UPSTREAM.md › Search on Ctrl+Space).
+    // fork(search-names): Search opens at the mouse pointer (UPSTREAM.md › Search on Ctrl+Space).
     let was_open_id = egui::Id::unique("hr-palette-was-open");
     let opened = app.ui.palette_open && !ctx.data(|d| d.get_temp::<bool>(was_open_id).unwrap_or(false));
     ctx.data_mut(|d| d.insert_temp(was_open_id, app.ui.palette_open));

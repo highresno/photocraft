@@ -148,7 +148,7 @@ pub(super) fn keyboard_shortcuts(s: &mut Session, p: &Value) -> Result<Value> {
     let conflicts: Vec<Value> = conflicts(bindings.iter().map(|(id, k)| (*id, k.as_str())))
         .into_iter()
         .filter(|(_, ids)| !ids.iter().all(|id| is_tool(id)))
-        // fork: Search shares Zoom In's key on purpose: a tap searches, a hold zooms (UPSTREAM.md › Search on Ctrl+Space).
+        // fork(search-names): Search shares Zoom In's key on purpose: a tap searches, a hold zooms (UPSTREAM.md › Search on Ctrl+Space).
         .filter(|(_, ids)| !(ids.len() == 2 && ids.iter().any(|i| i == "edit.search") && ids.iter().any(|i| i == "tools.temporary.zoomIn")))
         .map(|(sc, ids)| json!({"shortcut": sc, "commands": ids}))
         .collect();

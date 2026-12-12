@@ -77,7 +77,7 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("window.togglePanels", "Show/Hide All Panels", &[], None), // fork: Tab is Focus Mode
     ("window.toggle.dock", "Show/Hide Panels", &[], Some("Shift+Tab")),
     ("window.hrFocusMode", "Focus Mode", &[], Some("Tab")), // fork: UPSTREAM.md › Focus mode
-    // fork: the Pixel / Vector / Animation switch as commands, for Search and shortcuts (UPSTREAM.md › Every feature in Search).
+    // fork(search-names): the Pixel / Vector / Animation switch as commands, for Search and shortcuts (UPSTREAM.md › Every feature in Search).
     ("view.hrPixelMode", "Pixel Mode", &[], None),
     ("view.hrVectorMode", "Vector Mode", &[], None),
     ("view.hrAnimationMode", "Animation Mode", &[], None),
@@ -103,7 +103,7 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("window.theme.breezeLight", "Breeze", &["Window", "Theme", "Light Theme"], None),
     ("window.theme.softLight", "Soft", &["Window", "Theme", "Light Theme"], None),
     ("window.theme.system", "Sync with system", &["Window", "Theme"], None),
-    ("edit.search", "Search…", &["Edit"], Some("Cmd+Space")), // fork: UPSTREAM.md › Search on Ctrl+Space
+    ("edit.search", "Search…", &["Edit"], Some("Cmd+Space")), // fork(search-names): UPSTREAM.md › Search on Ctrl+Space
     ("help.discord", "Join the ArtCraft Discord…", &["Help"], None),
     ("help.website", "PhotoCraft Website", &["Help"], None),
     ("help.artcraftWebsite", "ArtCraft Website", &["Help"], None),

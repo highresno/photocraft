@@ -1,4 +1,4 @@
-//! fork: every engine command this fork adds, registered from ONE list (UPSTREAM.md › Every
+//! fork(search-names): every engine command this fork adds, registered from ONE list (UPSTREAM.md › Every
 //! feature in Search).
 //!
 //! A new fork command module goes in [`specs`]. The command search (Ctrl+Space,

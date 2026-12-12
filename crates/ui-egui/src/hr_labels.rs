@@ -1,4 +1,4 @@
-//! fork: the ONE table of Magnus's display names (UPSTREAM.md › One label table; `GLOSSARY.md` at
+//! fork(search-names): the ONE table of Magnus's display names (UPSTREAM.md › One label table; `GLOSSARY.md` at
 //! the repository root lists every concept with its UI name and code name).
 //!
 //! Code, command ids, menu paths used for logic, files and settings keep upstream's (generic)

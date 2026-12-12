@@ -1,4 +1,4 @@
-//! fork: the command search (Ctrl+Space), redesigned for Magnus (UPSTREAM.md › Command search with
+//! fork(search-names): the command search (Ctrl+Space), redesigned for Magnus (UPSTREAM.md › Command search with
 //! favorites). One list of rows with an icon, the command's real name, its menu path as a muted
 //! breadcrumb and its shortcut as key caps; favorites (star, Ctrl+D) and recent commands when
 //! nothing is typed; fuzzy matching that marks the matched letters; group headers.
@@ -209,7 +209,7 @@ fn score_entry(lang: Lang, query: &str, e: &Entry) -> Option<Match> {
             .or_else(|| fuzzy(Lang::EN, query, &format!("{} {}", e.path_en, e.name_en)))
             .map(|m| Match { score: m.score - 6, marks: Vec::new() })
     };
-    // fork: other names (UPSTREAM.md › Feature names and search aliases).
+    // fork(search-names): other names (UPSTREAM.md › Feature names and search aliases).
     let on_alias = e.aliases.iter().filter_map(|a| fuzzy(Lang::EN, query, a)).max_by_key(|m| m.score).map(|m| Match { score: m.score - 8, marks: Vec::new() });
     let mut best = [on_name, on_path, on_en, on_alias].into_iter().flatten().max_by_key(|m| m.score)?;
     let q = lang.lowercase(query.trim());
@@ -414,7 +414,7 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
     let mut seen = std::collections::HashSet::new();
     let mut items: Vec<_> =
         menus.into_iter().filter(|m| m.label != "---" && m.id != "edit.search" && crate::menus::is_live(&m.id) && seen.insert(m.id.clone())).collect();
-    // fork: every command we added without a menu place (UPSTREAM.md › Every feature in Search).
+    // fork(search-names): every command we added without a menu place (UPSTREAM.md › Every feature in Search).
     for x in crate::hr_search::extras(&seen) {
         let path = x.path.iter().map(|p| (*p).to_string()).collect();
         let enabled = crate::menus::is_enabled(app, x.id);
@@ -429,7 +429,7 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
         .into_iter()
         .map(|m| {
             let ambiguous = counts.get(&clean(&m.label)).copied().unwrap_or(0) > 1;
-            // fork: Magnus's names in English too (UPSTREAM.md › Feature names and search aliases).
+            // fork(search-names): Magnus's names in English too (UPSTREAM.md › Feature names and search aliases).
             let name_en = display_name_en(crate::i18n::tr_id(Lang::EN, &m.id, &m.label), &m.path, ambiguous);
             let local_label = clean(crate::i18n::tr_id(lang, &m.id, &m.label));
             let local_path: Vec<String> = m.path.iter().map(|p| crate::i18n::tr(lang, crate::menus::top_title(p)).to_string()).collect(); // fork(live-effects, search-names): top_title
@@ -878,7 +878,7 @@ fn row(ui: &mut egui::Ui, t: &Tokens, w: f32, r: &Row, selected: bool, i: usize)
         let f = if r.marks.contains(&ci) { marked.clone() } else { plain.clone() };
         job.append(&ch.to_string(), 0.0, f);
     }
-    // fork: a greyed row says why instead of where (UPSTREAM.md › Every feature in Search).
+    // fork(search-names): a greyed row says why instead of where (UPSTREAM.md › Every feature in Search).
     if let Some(hint) = r.entry.hint.as_ref().filter(|_| !enabled) {
         job.append(hint, 10.0, TextFormat { font_id: FontId::proportional(12.0), color: t.text_dim, valign: Align::Center, ..Default::default() });
     } else if !r.entry.path.is_empty() {

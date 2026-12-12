@@ -1,4 +1,4 @@
-//! fork: Imagine's own colour tokens with a fixed meaning, the same in every theme (UPSTREAM.md ›
+//! fork(search-names): Imagine's own colour tokens with a fixed meaning, the same in every theme (UPSTREAM.md ›
 //! One label table, glossary and component map). Everything else comes from `theme::Tokens`.
 //! Use these instead of colour literals, so a colour is changed once for the whole app.
 

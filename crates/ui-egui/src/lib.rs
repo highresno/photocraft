@@ -41,10 +41,10 @@ pub mod gpu_memo;
 pub mod gpu_status;
 pub mod home_recent_ui;
 pub(crate) mod hr_app_name; // fork: UPSTREAM.md › No PhotoCraft branding
-pub(crate) mod hr_labels; // fork: UPSTREAM.md › One label table (GLOSSARY.md)
+pub(crate) mod hr_labels; // fork(search-names): UPSTREAM.md › One label table (GLOSSARY.md)
 pub(crate) mod hr_lock_toast; // fork: UPSTREAM.md › Locked layers stay locked
-pub(crate) mod hr_search; // fork: UPSTREAM.md › Every feature in Search
-pub(crate) mod hr_tokens; // fork: UPSTREAM.md › One label table, glossary and component map
+pub(crate) mod hr_search; // fork(search-names): UPSTREAM.md › Every feature in Search
+pub(crate) mod hr_tokens; // fork(search-names): UPSTREAM.md › One label table, glossary and component map
 pub mod i18n;
 mod icon_data;
 mod icon_huge; // fork: UPSTREAM.md › Hugeicons
