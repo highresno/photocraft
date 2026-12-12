@@ -1383,6 +1383,11 @@ the same commit. Format:
   `hr_genfill_cmds.rs` (`generate_work` count/seed offset, `cache_append`, spec),
   `ui-egui/src/hr_genfill_ui.rs` (`tick`, `making_label`), `hr_search.rs` (INTERNAL row).
   On sync: nothing upstream.
+- Expand checks first (2026-12-12, feature review #12): Generative Expand refuses before the
+  canvas grows when the chosen model can't run (AI off, local model missing/downloading/failed,
+  cloud model without a key), so there is no grown, empty canvas to undo. Files:
+  `hr_genfill_cmds.rs` (`model_unavailable`, `expand_canvas` split out of `generative_expand`,
+  test). On sync: nothing upstream.
 
 ### AI Remove tool with LaMa (since 2026-12-06)
 - Area: [docs/fork/generative-fill.md](docs/fork/generative-fill.md)

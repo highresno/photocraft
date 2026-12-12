@@ -688,7 +688,44 @@ fn generative_expand(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => v.as_u64().filter(|n| *n <= 256).ok_or_else(|| bad(EXPAND, "`overlap` must be 0 to 256 pixels"))? as i32,
     };
     // Check the fill's own params before anything changes.
-    model_param(EXPAND, p)?;
+    let model = model_param(EXPAND, p)?.unwrap_or_else(|| LOCAL.to_string());
+    // fork(generative-fill): and that the model can run, so a missing model or key never leaves a grown,
+    // empty canvas to undo (feature review 2026-12-12 #12).
+    if let Some(why) = model_unavailable(&model) {
+        return Err(EngineError::Other(why));
+    }
+    let canvas = expand_canvas(s, (l, t, r, b), overlap)?;
+    let mut fill = p.clone();
+    if let Some(o) = fill.as_object_mut() {
+        for k in ["left", "top", "right", "bottom", "overlap"] {
+            o.remove(k);
+        }
+    }
+    let mut out = generative_fill(s, &fill)?;
+    out["canvas"] = json!([canvas.width(), canvas.height()]);
+    Ok(out)
+}
+
+/// fork(generative-fill): why `model` can't make images right now (`None`: it can).
+fn model_unavailable(model: &str) -> Option<String> {
+    if !photocraft_ml::enabled() {
+        return Some("Generative Fill is not available here (AI models are off)".into());
+    }
+    if model != LOCAL {
+        let name = photocraft_ml::CLOUD_PROVIDERS.iter().find(|(id, _)| *id == model).map_or(model, |(_, n)| *n);
+        return (!photocraft_ml::cloud_has_key(model)).then(|| format!("{name} needs an API key: add it with Add API key next to the model menu"));
+    }
+    match photocraft_ml::gen_setup() {
+        photocraft_ml::GenSetup::Ready => None,
+        photocraft_ml::GenSetup::Missing { .. } => Some("the Generative Fill model is not downloaded yet: download it first (about 9 GB)".into()),
+        photocraft_ml::GenSetup::Downloading { .. } => Some("the Generative Fill model is still downloading".into()),
+        photocraft_ml::GenSetup::Failed(why) => Some(format!("the Generative Fill model could not be downloaded ({why})")),
+    }
+}
+
+/// Grows the canvas by (`left`, `top`, `right`, `bottom`) and selects the new area plus a soft band
+/// `overlap` wide inside the old edges. Returns the new canvas.
+fn expand_canvas(s: &mut Session, (l, t, r, b): (u32, u32, u32, u32), overlap: i32) -> Result<Rect> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     if d.doc.pixel_format().mode != ColorMode::Rgb {
         return Err(bad(EXPAND, "Generative Expand needs an RGB document (Image › Mode › RGB Color)"));
@@ -718,15 +755,7 @@ fn generative_expand(s: &mut Session, p: &Value) -> Result<Value> {
         let feather = (overlap / 2).max(0);
         s.execute("select.rect", json!({"x": keep.x0, "y": keep.y0, "width": keep.width(), "height": keep.height(), "mode": "subtract", "feather": feather}))?;
     }
-    let mut fill = p.clone();
-    if let Some(o) = fill.as_object_mut() {
-        for k in ["left", "top", "right", "bottom", "overlap"] {
-            o.remove(k);
-        }
-    }
-    let mut out = generative_fill(s, &fill)?;
-    out["canvas"] = json!([canvas.width(), canvas.height()]);
-    Ok(out)
+    Ok(canvas)
 }
 
 #[path = "hr_genfill_more.rs"]
@@ -880,8 +909,14 @@ mod tests {
         assert!(s.execute(EXPAND, json!({})).is_err(), "nothing to expand");
         assert!(s.execute(EXPAND, json!({"left": -5})).is_err());
         assert!(s.execute(EXPAND, json!({"right": 99999})).is_err());
-        // Tests never switch the AI models on: the fill fails, but the canvas and selection are set.
-        let _ = s.execute(EXPAND, json!({"left": 20, "bottom": 30, "prompt": "sky"}));
+        // Tests never switch the AI models on: Expand refuses before the canvas changes.
+        assert!(s.execute(EXPAND, json!({"left": 20, "bottom": 30, "prompt": "sky"})).is_err());
+        let b = s.active().unwrap().doc.bounds();
+        assert_eq!((b.width(), b.height()), (100, 80), "no grown, empty canvas to undo");
+        assert!(s.execute(EXPAND, json!({"left": 20, "model": "flux-fill"})).is_err(), "no API key");
+        assert_eq!(s.active().unwrap().doc.bounds().width(), 100);
+        // The canvas part on its own.
+        expand_canvas(&mut s, (20, 0, 0, 30), 16).unwrap();
         let d = s.active().unwrap();
         assert_eq!((d.doc.bounds().width(), d.doc.bounds().height()), (120, 110));
         let sel = d.doc.selection.as_ref().expect("the new area is selected");

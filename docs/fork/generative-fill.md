@@ -23,7 +23,8 @@ Slug: `generative-fill` · Code tag: `fork(generative-fill)` · Last reviewed: 2
 - **Generative Expand.** Image › Generative Expand… (and Expand… on a Generative layer): pixels to
   add on each side; the canvas grows (its own History step), the new area plus a 16 px feathered
   band inside the old edge is selected and filled. (Cloud models and Generative Expand; No black
-  frame on Expand)
+  frame on Expand) If the model or its API key is missing, Expand says so before the canvas
+  changes.
 - **Cloud models** with Magnus's own API key: FLUX Fill (Black Forest Labs) and Nano Banana
   (Google Gemini). Keys are pasted with Add API key and saved on this PC only.
 - **Remove tool Mode: Local AI / Cloud AI / Native.** Local AI = LaMa on this PC (downloaded at
@@ -167,8 +168,6 @@ the AI call in front of `remove_with` and the wider window when the model is rea
 
 ## Known weaknesses
 
-- Generative Expand grows the canvas before it knows the model can run: with no model or key the
-  canvas is bigger and the fill fails (two steps to undo).
 - Local runtime download picks Windows builds only: no Mac (his brother's planned Mac build).
 - Variants live in memory only: after a restart only the chosen one is left.
 - The variant time tooltips assume the local model, also for cloud models.
@@ -188,4 +187,5 @@ the AI call in front of `remove_with` and the wider window when the model is rea
   by one (`f3453ffa1`, `b04b3bc43`, `b0ae7b934`); soft zone reverted (`9ec883e68`).
 - 2026-12-12: area review: tags, this file; Regenerate always draws a new seed; Add API key next
   to the Remove tool's Mode; a failed download no longer hides other status messages.
-- 2026-12-12 (fix jobs): downloads checksum-checked (models pinned, runtime by GitHub's digest).
+- 2026-12-12 (fix jobs): downloads checksum-checked (models pinned, runtime by GitHub's digest);
+  Generative Expand checks the model or API key before the canvas grows (`model_unavailable`).
