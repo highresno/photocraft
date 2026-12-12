@@ -64,7 +64,12 @@ pub fn open_edit(app: &mut PhotocraftApp, name: &str) {
     if app.ui.dialogs.iter().any(|d| owns(&d.fields)) {
         return;
     }
-    let Some(group) = app.session.presets.swatches.iter().find(|g| g.items.iter().any(|s| s.name == name)) else { return };
+    // Names are unique per folder only: the open folder's swatch first.
+    let open = app.ui.presets_ui.hr_swatch_open.clone();
+    let has = |g: &&photocraft_engine::presets::Group<photocraft_engine::presets::swatches::Swatch>| g.items.iter().any(|s| s.name == name);
+    let Some(group) = app.session.presets.swatches.iter().filter(has).find(|g| g.name == open).or_else(|| app.session.presets.swatches.iter().find(has)) else {
+        return;
+    };
     let Some(sw) = group.items.iter().find(|s| s.name == name) else { return };
     let conv = photocraft_engine::presets::swatches::SwatchConv::new(&app.session);
     let color = crate::color_picker_ui::hex(conv.rgb(&sw.color));
@@ -79,6 +84,8 @@ pub fn open_edit(app: &mut PhotocraftApp, name: &str) {
         "__origColor": color,
         "name": name,
         "folder": group.name,
+        // The folder it is in (names are unique per folder only).
+        "__group": group.name,
         "newFolder": "Swatches",
     });
     app.ui.open_dialog(crate::state::DialogKind::Command, fields.as_object().cloned().unwrap_or_default());
@@ -242,7 +249,11 @@ fn confirm_edit(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value
     let swatch = s("swatch");
     let color = parse_hex(&s("color")).ok_or_else(|| tl!("Type a color as six hex digits, like #3366FF").to_string())?;
     let name = Some(s("name")).filter(|n| !n.is_empty()).unwrap_or_else(|| swatch.clone());
+    let from = s("__group");
     let mut params = json!({"swatch": swatch, "name": name});
+    if !from.is_empty() {
+        params["group"] = json!(from);
+    }
     if Some(color.as_str()) != f.get("__origColor").and_then(Value::as_str) {
         params["color"] = json!(color);
     }
@@ -256,9 +267,18 @@ fn confirm_edit(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value
     } else {
         folder
     };
-    let current = app.session.presets.swatches.iter().find(|g| g.items.iter().any(|x| x.name == name)).map(|g| g.name.clone());
-    if current.as_deref() != Some(to.as_str()) && !to.is_empty() {
-        app.run("swatches.move", json!({"swatch": name, "to": to}))?;
+    let current = if from.is_empty() {
+        app.session.presets.swatches.iter().find(|g| g.items.iter().any(|x| x.name == name)).map(|g| g.name.clone())
+    } else {
+        Some(from.clone())
+    };
+    let mut name = name;
+    if let Some(cur) = current.as_deref().filter(|c| *c != to.as_str() && !to.is_empty()) {
+        let moved = app.run("swatches.move", json!({"swatch": name, "group": cur, "to": to}))?;
+        // A name taken in the new folder gets a number there.
+        if let Some(n) = moved["name"].as_str() {
+            name = n.to_string();
+        }
         if !app.ui.presets_ui.hr_swatch_open.is_empty() {
             app.ui.presets_ui.hr_swatch_open = to;
         }

@@ -1894,7 +1894,11 @@ the same commit. Format:
   a segmented control with drawn grid glyphs, New Folder (created, opened and named
   in place), Add the foreground colour (into the open folder), Delete. The open folder is saved
   (`PresetUi::hr_swatch_open`). The Swatch Picker suggests the open folder first and the panel
-  follows the folder chosen there. Replaces the old flat list with the size slider.
+  follows the folder chosen there. Replaces the old flat list with the size slider. Since
+  2026-12-12 swatch names only need to be unique inside their folder (upstream: across the whole
+  library), so two client folders can each have a "Primary"; a swatch moved into a folder that
+  has its name gets " 2" there. Commands take `group` to say which one; the panel, Edit Swatch
+  and the picker's swatch clicks pass the open folder.
 - Why: Magnus keeps one folder per client and only wants to see that client's colours, laid out
   so they are easy to pick, in a more modern panel.
 - Files: `ui-egui/src/panels/swatches_ui/hr_view.rs` (new), `panels/swatches_ui.rs` (mod +
@@ -1903,7 +1907,10 @@ the same commit. Format:
   question, `open_delete_folder`), `dialogs/hr_card_prompt.rs` (its card arm),
   `engine/src/cmd/swatch_cmds.rs` (`swatches.edit`).
 - On sync: upstream's `swatches_ui::panel` (shared preset browser) stays untouched and its tests
-  still use it; if upstream adds Swatches features there, port them to `hr_view.rs`. Folder
+  still use it; if upstream adds Swatches features there, port them to `hr_view.rs`. Per-folder
+  names are `fork(colour)` lines in `swatch_cmds.rs` (`unique_in`, add, rename, edit, move,
+  newGroup, import, reset-append); if upstream touches those, keep the per-folder rule and its test
+  `swatch_names_are_unique_per_folder_only`. Folder
   drag-reordering is not in the new view (the stored order is still honoured).
 
 ### Swatches feed the open Color Picker (since 2026-12-05)

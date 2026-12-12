@@ -53,10 +53,21 @@ fn colors(app: &PhotocraftApp, ctx: &egui::Context) -> Arc<Vec<Vec<Color32>>> {
     v
 }
 
+/// fork(colour): swatch names are unique per folder only, so a name is looked up in the open
+/// folder (the folder Photo's Swatches panel shows) when one is open.
+pub fn in_open_folder(app: &PhotocraftApp, mut p: serde_json::Value) -> serde_json::Value {
+    let open = &app.ui.presets_ui.hr_swatch_open;
+    if !open.is_empty() && app.session.presets.swatches.iter().any(|g| &g.name == open) {
+        p["group"] = json!(open);
+    }
+    p
+}
+
 /// Set the foreground (or background) colour from a swatch.
 pub fn use_swatch(app: &mut PhotocraftApp, name: &str, background: bool) {
     let target = if background { "background" } else { "foreground" };
-    let used = run(app, "swatches.use", json!({"swatch": name, "target": target})).is_some(); // fork(colour): `used`
+    let p = in_open_folder(app, json!({"swatch": name, "target": target})); // fork(colour): per-folder names
+    let used = run(app, "swatches.use", p).is_some(); // fork(colour): `used`
     if used && !background {
         // Clicking a swatch recolours the selected characters (#364), or the selected type and
         // shape layers whatever the tool, as in Photoshop (#9238).
@@ -69,7 +80,9 @@ pub fn use_swatch(app: &mut PhotocraftApp, name: &str, background: bool) {
 /// fork(colour): a swatch clicked while the Color Picker is open becomes the picker's new colour (a CMYK
 /// swatch with its inks), as in Photoshop; the foreground stays as it is.
 pub fn use_swatch_in_picker(app: &mut PhotocraftApp, name: &str) {
-    let Some(sw) = app.session.presets.swatches.iter().flat_map(|g| g.items.iter()).find(|s| s.name == name) else { return };
+    let open = app.ui.presets_ui.hr_swatch_open.clone();
+    let mut groups = app.session.presets.swatches.iter().filter(|g| open.is_empty() || g.name == open);
+    let Some(sw) = groups.find_map(|g| g.items.iter().find(|s| s.name == name)) else { return };
     let rgb = photocraft_engine::presets::swatches::SwatchConv::new(&app.session).rgb(&sw.color);
     let inks = match sw.color {
         photocraft_engine::presets::swatches::SwatchColor::Cmyk(k) if k.iter().all(|v| v.is_finite()) => Some(k.map(|v| v.clamp(0.0, 1.0))),
@@ -118,16 +131,21 @@ fn handle(app: &mut PhotocraftApp, e: Ev, background: bool) {
         // Swatches don't drop onto the canvas.
         Ev::Drop(..) => {}
         Ev::Rename(k, n) => {
-            if run(app, "swatches.rename", json!({"swatch": k, "name": n})).is_some() && app.ui.presets_ui.selected.get(PANEL) == Some(&k) {
+            let p = in_open_folder(app, json!({"swatch": k, "name": n})); // fork(colour): per-folder names
+            if run(app, "swatches.rename", p).is_some() && app.ui.presets_ui.selected.get(PANEL) == Some(&k) {
                 sel(app, &n);
             }
         }
         Ev::Delete(k) => {
-            if run(app, "swatches.delete", json!({"swatch": k})).is_some() {
+            let p = in_open_folder(app, json!({"swatch": k})); // fork(colour): per-folder names
+            if run(app, "swatches.delete", p).is_some() {
                 app.ui.presets_ui.selected.remove(PANEL);
             }
         }
-        Ev::Move(k, g) => drop(run(app, "swatches.move", json!({"swatch": k, "to": g}))),
+        Ev::Move(k, g) => {
+            let p = in_open_folder(app, json!({"swatch": k, "to": g})); // fork(colour): per-folder names
+            drop(run(app, "swatches.move", p));
+        }
         Ev::RenameGroup(g, n) => drop(run(app, "swatches.renameGroup", json!({"group": g, "name": n}))),
         Ev::DeleteGroup(g) => drop(run(app, "swatches.deleteGroup", json!({"group": g}))),
         Ev::NewGroup => new_group(app),

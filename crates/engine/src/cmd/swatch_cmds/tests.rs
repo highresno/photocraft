@@ -37,9 +37,11 @@ fn add_from_foreground_and_explicit_models() {
     assert_eq!(r["group"], "Print");
     let g = s.presets.swatches.last().unwrap();
     assert_eq!(g.items[0], Swatch { name: "Ink".into(), color: SwatchColor::Cmyk([1.0, 0.0, 0.0, 0.0]), kind: SwatchKind::Spot });
-    // Names stay unique.
-    let r = s.execute("swatches.add", json!({"name": "Ink"})).unwrap();
+    // fork(colour): names stay unique within a folder, and only there.
+    let r = s.execute("swatches.add", json!({"name": "Ink", "group": "Print"})).unwrap();
     assert_eq!(r["name"], "Ink 2");
+    let r = s.execute("swatches.add", json!({"name": "Ink"})).unwrap();
+    assert_eq!(r["name"], "Ink", "another folder may have the same name");
 }
 
 #[test]
@@ -86,7 +88,7 @@ fn rename_delete_move_and_groups() {
     s.execute("swatches.move", json!({"swatch": "White", "position": 0})).unwrap();
     assert_eq!(s.presets.swatches[0].items[0].name, "White");
     let r = s.execute("swatches.move", json!({"swatch": "White", "to": "Dark", "position": 1})).unwrap();
-    assert_eq!(r, json!({"group": "Dark", "position": 1}));
+    assert_eq!(r, json!({"group": "Dark", "position": 1, "name": "White"}));
     assert_eq!(s.presets.swatches[4].items[1].name, "White");
     // Out-of-range positions clamp.
     let r = s.execute("swatches.move", json!({"swatch": "White", "position": 999_999})).unwrap();
@@ -108,12 +110,12 @@ fn rename_delete_move_and_groups() {
     let r = s.execute("swatches.delete", json!({"index": 0})).unwrap();
     assert_eq!(r["deleted"], json!(["Ink Black"]));
     assert_eq!(names(&s).len(), 43);
-    // Reset restores the defaults; append adds them again with unique names.
+    // Reset restores the defaults; append adds them again in new folders (fork(colour): same names).
     s.execute("swatches.reset", json!({})).unwrap();
     assert_eq!(names(&s).len(), 46);
     s.execute("swatches.reset", json!({"append": true})).unwrap();
     assert_eq!(names(&s).len(), 92);
-    assert!(names(&s).contains(&"Black 2".to_string()));
+    assert_eq!(names(&s).iter().filter(|n| *n == "Black").count(), 2);
     assert_eq!(s.presets.swatches[5].name, "Grays 1");
 }
 
@@ -157,7 +159,7 @@ fn aco_round_trip_keeps_16_bit_values_and_books() {
     std::fs::write(&path, &file).unwrap();
     let r = s.execute("swatches.import", json!({"path": path.to_string_lossy()})).unwrap();
     assert_eq!(r["groups"], json!(["Brand Colors"]));
-    assert_eq!(names(&s).iter().filter(|n| n.starts_with("R")).count(), 2, "imported names are made unique");
+    assert_eq!(names(&s).iter().filter(|n| n.starts_with("R")).count(), 2, "each folder keeps its own names");
     let out = dir.join("out.ase");
     let r = s.execute("swatches.export", json!({"path": out.to_string_lossy(), "group": "Pro"})).unwrap();
     assert_eq!((r["format"].as_str(), r["count"].as_u64()), (Some("ase"), Some(5)), "the book can't go to .ase");
@@ -437,4 +439,23 @@ fn values_beyond_f32_range_are_rejected_so_presets_survive_a_restart() {
     t.load_prefs_json(&s.prefs_to_json()).unwrap();
     assert_eq!(t.presets.swatches, s.presets.swatches, "user swatches survive a save and reload");
     assert!(names(&t).contains(&"Keep me".to_string()));
+}
+
+/// fork(colour): two client folders can each have a "Primary", addressed by folder.
+#[test]
+fn swatch_names_are_unique_per_folder_only() {
+    let mut s = Session::new();
+    for g in ["Client A", "Client B"] {
+        let r = s.execute("swatches.add", json!({"name": "Primary", "group": g, "color": "#ff0000"})).unwrap();
+        assert_eq!(r["name"], "Primary");
+    }
+    s.execute("swatches.edit", json!({"swatch": "Primary", "group": "Client B", "color": "#0000ff"})).unwrap();
+    let a = s.presets.swatches.iter().find(|g| g.name == "Client A").unwrap();
+    assert_eq!(a.items[0].color, SwatchColor::Rgb([1.0, 0.0, 0.0]), "only Client B's Primary changed");
+    // Renaming into a name the folder already has is refused; another folder's name is fine.
+    s.execute("swatches.add", json!({"name": "Accent", "group": "Client B"})).unwrap();
+    assert!(s.execute("swatches.rename", json!({"swatch": "Accent", "group": "Client B", "name": "Primary"})).is_err());
+    // Moving into a folder that has the name numbers it there.
+    let r = s.execute("swatches.move", json!({"swatch": "Primary", "group": "Client B", "to": "Client A"})).unwrap();
+    assert_eq!(r["name"], "Primary 2");
 }

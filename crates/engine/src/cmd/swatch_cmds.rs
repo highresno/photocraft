@@ -4,8 +4,9 @@
 //!
 //! The library is [`PresetState::swatches`](crate::presets::PresetState) (model and colour
 //! conversions in [`crate::presets::swatches`]); file parsing is `photocraft_psd::{aco, ase}`.
-//! Swatches are addressed by name (names are kept unique across the library, as for the other
-//! presets), optionally narrowed by `group`, or by `index` (position across all groups, in
+//! Swatches are addressed by name, optionally narrowed by `group` (fork(colour): names are kept
+//! unique within a group only, so two client folders can each have a "Primary"; without `group`
+//! a name means its first match), or by `index` (position across all groups, in
 //! panel order). Like the other preset commands they change the preferences document, not a
 //! document's history.
 
@@ -15,7 +16,7 @@ use serde_json::{Value, json};
 
 use crate::commands::CommandSpec;
 use crate::presets::swatches::{Swatch, SwatchColor, SwatchConv, SwatchKind, builtin, hex, hsb_to_rgb};
-use crate::presets::{Group, bad, find, str_param, unique_name};
+use crate::presets::{Group, bad, find, str_param};
 use crate::{Result, Session};
 
 /// Most swatches the library holds (imports beyond it are refused).
@@ -103,6 +104,15 @@ fn group_of(s: &Session, name: &str, cmd: &str) -> Result<usize> {
     s.presets.swatches.iter().position(|g| g.name == name).ok_or_else(|| bad(cmd, format!("no swatch group \"{name}\"")))
 }
 
+/// fork(colour): `base`, or `base 2`, `base 3`… so it is unique among `items` (one folder).
+fn unique_in(items: &[Swatch], base: &str) -> String {
+    let taken = |n: &str| items.iter().any(|i| i.name == n);
+    if !taken(base) {
+        return base.to_string();
+    }
+    (2..).map(|i| format!("{base} {i}")).find(|n| !taken(n)).unwrap_or_else(|| base.to_string())
+}
+
 fn unique_group(groups: &[Group<Swatch>], base: &str) -> String {
     crate::presets::gradients::unique_group(groups, base)
 }
@@ -145,14 +155,6 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
     let group = name_param(p, "group", CMD)?;
     let explicit = name_param(p, "name", CMD)?;
     let groups = &mut s.presets.swatches;
-    let name = match explicit {
-        Some(n) => unique_name(groups, &n),
-        // Photoshop's default: "Color Swatch 1", "Color Swatch 2"…
-        None => {
-            let taken = |n: &str| groups.iter().any(|g| g.items.iter().any(|i| i.name == n));
-            (1..).map(|i| format!("Color Swatch {i}")).find(|n| !taken(n)).unwrap_or_default()
-        }
-    };
     let gi = match group {
         Some(g) => match groups.iter().position(|x| x.name == g) {
             Some(i) => i,
@@ -172,6 +174,12 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
         }
     };
     let items = &mut groups[gi].items;
+    // fork(colour): names unique within the folder.
+    let name = match explicit {
+        Some(n) => unique_in(items, &n),
+        // Photoshop's default: "Color Swatch 1", "Color Swatch 2"…
+        None => (1..).map(|i| format!("Color Swatch {i}")).find(|n| !items.iter().any(|i| &i.name == n)).unwrap_or_default(),
+    };
     let at = match p.get("index") {
         None | Some(Value::Null) => items.len(),
         Some(v) => usize::try_from(v.as_u64().ok_or_else(|| bad(CMD, "`index` must be a non-negative integer"))?).unwrap_or(usize::MAX).min(items.len()),
@@ -218,8 +226,9 @@ fn rename(s: &mut Session, p: &Value) -> Result<Value> {
     let (gi, ii) = locate(s, p, CMD)?;
     let to = name_param(p, "name", CMD)?.ok_or_else(|| bad(CMD, "missing `name`"))?;
     let groups = &mut s.presets.swatches;
-    if groups[gi].items[ii].name != to && find(groups, &to, None).is_some() {
-        return Err(bad(CMD, format!("a swatch named \"{to}\" already exists")));
+    if groups[gi].items[ii].name != to && groups[gi].items.iter().any(|x| x.name == to) {
+        // fork(colour): names unique within the folder.
+        return Err(bad(CMD, format!("a swatch named \"{to}\" already exists in \"{}\"", groups[gi].name)));
     }
     groups[gi].items[ii].name = to.clone();
     s.presets_changed();
@@ -238,9 +247,9 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     let groups = &mut s.presets.swatches;
     if let Some(to) = &to
         && groups[gi].items[ii].name != *to
-        && find(groups, to, None).is_some()
+        && groups[gi].items.iter().any(|x| x.name == *to)
     {
-        return Err(bad(CMD, format!("a swatch named \"{to}\" already exists")));
+        return Err(bad(CMD, format!("a swatch named \"{to}\" already exists in \"{}\"", groups[gi].name)));
     }
     let item = &mut groups[gi].items[ii];
     if let Some(c) = color {
@@ -266,13 +275,18 @@ fn move_swatch(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => Some(usize::try_from(v.as_u64().ok_or_else(|| bad(CMD, "`position` must be a non-negative integer"))?).unwrap_or(usize::MAX)),
     };
     let groups = &mut s.presets.swatches;
-    let item = groups[gi].items.remove(ii);
+    let mut item = groups[gi].items.remove(ii);
     let items = &mut groups[ti].items;
+    // fork(colour): a name taken in the target folder gets a number there.
+    if ti != gi {
+        item.name = unique_in(items, &item.name);
+    }
+    let name = item.name.clone();
     let at = at.unwrap_or(items.len()).min(items.len());
     items.insert(at, item);
     let gname = groups[ti].name.clone();
     s.presets_changed();
-    Ok(json!({"group": gname, "position": at}))
+    Ok(json!({"group": gname, "position": at, "name": name}))
 }
 
 fn new_group(s: &mut Session, p: &Value) -> Result<Value> {
@@ -300,6 +314,13 @@ fn new_group(s: &mut Session, p: &Value) -> Result<Value> {
         items.push(groups[gi].items.remove(ii));
     }
     items.reverse();
+    // fork(colour): swatches from different folders may share a name; number them in the new one.
+    for i in 0..items.len() {
+        let (before, rest) = items.split_at_mut(i);
+        if let Some(sw) = rest.first_mut() {
+            sw.name = unique_in(before, &sw.name);
+        }
+    }
     let n = items.len();
     groups.push(Group::new(&name, items));
     s.presets_changed();
@@ -379,9 +400,6 @@ fn reset(s: &mut Session, p: &Value) -> Result<Value> {
         }
         for g in &mut b {
             g.name = unique_group(&s.presets.swatches, &g.name);
-            for sw in &mut g.items {
-                sw.name = unique_name(&s.presets.swatches, &sw.name);
-            }
             s.presets.swatches.push(g.clone());
         }
     } else {
@@ -695,9 +713,8 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
     let mut lib = base;
     let count = total(&groups);
     let mut names = Vec::with_capacity(groups.len());
-    // Names stay unique across the library (agents address swatches by name).
-    let mut next: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    let mut taken: std::collections::HashSet<String> = lib.iter().flat_map(|g| g.items.iter().map(|i| i.name.clone())).collect();
+    // fork(colour): names stay unique within each folder (an imported group is always a new
+    // folder, so only its own names count).
     // Group names are numbered from 1 as in `unique_group` ("Grays 1"), and the numbering
     // resumes per base name.
     let mut group_next: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
@@ -710,6 +727,8 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
             g.name = n;
         }
         group_taken.insert(g.name.clone());
+        let mut next: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        let mut taken: std::collections::HashSet<String> = std::collections::HashSet::new();
         for sw in &mut g.items {
             if taken.contains(&sw.name) {
                 // Resume numbering per base name, so a file of identical names stays linear.
@@ -777,7 +796,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
 pub fn specs() -> Vec<CommandSpec> {
     const COLOR: &str = r##""#rrggbb"|{"model":"rgb|hsb|cmyk|lab|gray","values":[rgb 0..255 | hue°,s%,b% | c%,m%,y%,k% | L,a,b | k%]}"##;
     let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
-    let target = r##""swatch":name (or "index":n across all groups),"group":name? (narrows the name lookup)"##;
+    let target = r##""swatch":name (or "index":n across all groups),"group":name? (names are unique per group; without it the first match)"##;
     vec![
         CommandSpec {
             id: "swatches.list",
@@ -837,7 +856,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Move Swatch",
             menu: &[],
             shortcut: None,
-            params: leak(format!(r##"{{{target},"to":group?=its own group,"position":n?=end}} → {{group,position}}"##)),
+            params: leak(format!(r##"{{{target},"to":group?=its own group,"position":n?=end}} → {{group,position,name}} (name numbered when taken in "to")"##)),
             enabled: has_swatches,
             run: move_swatch,
             journal: true,

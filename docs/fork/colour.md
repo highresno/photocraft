@@ -20,7 +20,8 @@ Slug: `colour` · Code tag: `fork(colour)` · Last reviewed: 2026-12-12
   (name, count, colour strip); a click opens one, with a "Folders" back row and the colours as
   tiles in three sizes. Edit… (or double-click) opens Edit Swatch (colour, hex, name, folder);
   right-click: Rename, Copy Hex, Move to, Delete; folders: Open, Rename Folder, Delete Folder
-  (asks first on a small card, since swatches have no undo).
+  (asks first on a small card, since swatches have no undo). Names only need to be unique inside
+  a folder: every client folder can have its own "Primary".
   Footer: tile size, New Folder, add the foreground colour, Delete.
 - **Swatches feed the open Color Picker** (UPSTREAM.md › Swatches feed the open Color Picker):
   while a picker is open, a click on a swatch sets the picker's new colour (CMYK with its inks)
@@ -66,7 +67,12 @@ is the one HSB wheel, also used by `tools/hr_brush_wheel.rs`. Upstream's `color_
 is no longer called (its tests that click it are `#[ignore]`d, UPSTREAM.md › Tests).
 
 **Swatches.** All edits go through upstream's `swatches.*` commands; the fork adds
-`swatches.edit` (colour and/or name in place, in `engine/src/cmd/swatch_cmds.rs`). The panel face
+`swatches.edit` (colour and/or name in place, in `engine/src/cmd/swatch_cmds.rs`). Names are
+unique per folder (`swatch_cmds::unique_in`; `fork(colour)` lines in add, rename, edit, move,
+newGroup, import and reset-append), so a name alone means its first match and the UI passes
+`group`: `swatches_ui::in_open_folder` adds the open folder to the panel's commands,
+`use_swatch_in_picker` looks there first, and Edit Swatch keeps the folder it opened in
+(`__group`). The panel face
 is `panels/swatches_ui/hr_view.rs` (`hr_panel`), called from `panels/dock.rs`. While a picker is
 open, the modal layer hides the panel from egui's pointer, so `picker_click`/`picker_hover` read
 raw input and `swatches_ui::use_swatch_in_picker` calls `color_picker_ui::set_new_color`.
@@ -193,8 +199,8 @@ Eyedropper click picks `cursors::eyedropper_pick`.
 
 ## Known weaknesses
 
-- Swatch names are unique across ALL folders (upstream rule): a second client's "Primary"
-  becomes "Primary 2".
+- Swatch names are unique per folder only; a command (or agent) that names a swatch without
+  `group` gets the first folder's match.
 - Swatches have no undo; Delete Folder asks first (2026-12-12), deleting single swatches doesn't.
 - The panel's grid and the picker's row share one tile (`widgets/hr_swatch_cell.rs`), but keep
   their own look per `Place` (rings, edge), sizes and tooltips; making them identical is a
@@ -216,4 +222,4 @@ Eyedropper click picks `cursors::eyedropper_pick`.
   `screen_picker::hr_icon_button` removed, ATTRIBUTION row for the two tool icons.
 - 2026-12-12: invisible cleanup: one swatch tile component (`widgets/hr_swatch_cell.rs`) for the
   Swatches panel and the picker's row.
-- 2026-12-12 (fix round J5): Delete Folder asks on a card.
+- 2026-12-12 (fix round J5): Delete Folder asks on a card; swatch names unique per folder.
