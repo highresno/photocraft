@@ -4548,6 +4548,8 @@ the same commit. Format:
   `cmd/hr_vector_fx.rs` (Op, op_of, pieces, stage_params, new_params, specs) and
   `cmd/hr_anim_cmds.rs`; doc `hr_anim.rs` (Loc, vector slots); UI
   `panels/hr_vector_fx_more_ui.rs`, lines in `panels/hr_vector_fx_ui.rs` and `panels.rs`.
+- 2026-12-12: the Blend Steps slider goes to 500 and Repeat's Radial Copies to 100, as far as the
+  engine clamps (`hr_vector_fx_more_ui.rs` field table).
 - On sync: nothing upstream knows about it.
 
 ### Vector Effects test notes (since 2026-12-08)

@@ -83,7 +83,7 @@ const PUCKER: &[Field] = &[f("amount", "Amount", Kind::Num(-200.0, 200.0, "%", f
 const TWIST: &[Field] = &[f("angle", "Angle", Kind::Num(-720.0, 720.0, "°", false)), f("resolution", "Smoothness", Kind::Num(2.0, 200.0, "", true))];
 const REPEAT: &[Field] = &[
     f("mode", "Type", Kind::Pick(&[("radial", "Radial"), ("grid", "Grid"), ("path", "Along a Path")])),
-    w("count", "Copies", Kind::Num(1.0, 64.0, "", true), ("mode", "radial")),
+    w("count", "Copies", Kind::Num(1.0, 100.0, "", true), ("mode", "radial")), // as far as the engine goes (2026-12-12)
     w("count", "Copies", Kind::Num(1.0, 100.0, "", true), ("mode", "path")),
     w("rotate", "Rotate Copies", Kind::Check, ("mode", "path")),
     w("radius", "Radius", Kind::Num(-2000.0, 2000.0, "px", false), ("mode", "radial")),
@@ -93,7 +93,7 @@ const REPEAT: &[Field] = &[
     w("spacing", "Spacing X", Kind::NumAt(0, -2000.0, 2000.0, "px"), ("mode", "grid")),
     w("spacing", "Spacing Y", Kind::NumAt(1, -2000.0, 2000.0, "px"), ("mode", "grid")),
 ];
-const BLEND: &[Field] = &[f("steps", "Steps", Kind::Num(1.0, 100.0, "", true))];
+const BLEND: &[Field] = &[f("steps", "Steps", Kind::Num(1.0, 500.0, "", true))]; // as far as the engine goes (2026-12-12)
 const HALFTONE: &[Field] = &[
     f("fill", "Apply To", Kind::Targets),
     f("pattern", "Pattern", Kind::Pick(&[("dots", "Dots"), ("squares", "Squares"), ("diamonds", "Diamonds")])),

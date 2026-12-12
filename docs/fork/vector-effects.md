@@ -214,3 +214,4 @@ Upstream knows nothing about it; results are ordinary shape layers. Watch upstre
   files (pure moves), `refresh` split into small functions (clippy's complexity limit passes).
 - 2026-12-12: a single shape's menu row reads "Apply Vector Effects" (`layer_menu_ui::apply_label`,
   `hr_apply_effects::bakes_shape_only`).
+- 2026-12-12: sliders reach the engine's limits: Blend Steps 1–500, Repeat Radial Copies 1–100.
