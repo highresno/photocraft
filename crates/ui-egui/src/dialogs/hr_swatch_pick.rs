@@ -62,7 +62,7 @@ pub fn open(app: &mut PhotocraftApp, rgb: Option<[f32; 3]>) {
         return;
     }
     let Some(rgb) = rgb else {
-        app.ui.status = tl!("Click on a colour in the image to add it as a swatch").into();
+        app.ui.status = tl!("Click on a color in the image to add it as a swatch").into();
         app.ui.status_error = false;
         return;
     };
@@ -119,8 +119,8 @@ pub fn body(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) 
         ui.painter().rect_filled(r, t.radius_sm, c);
         let edge = if resp.hovered() { t.accent } else { t.field_border };
         ui.painter().rect_stroke(r, t.radius_sm, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Choose colour")));
-        if resp.on_hover_text(tl!("Choose colour")).clicked() {
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Choose color")));
+        if resp.on_hover_text(tl!("Choose color")).clicked() {
             crate::color_picker_ui::request(f, &crate::color_picker_ui::title_for("Swatch"));
         }
         // The hex as text: a valid value replaces the colour; the picker's choice shows here.
@@ -191,7 +191,7 @@ pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value,
 fn confirm_edit(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value, String> {
     let s = |k: &str| f.get(k).and_then(Value::as_str).map(str::trim).unwrap_or_default().to_string();
     let swatch = s("swatch");
-    let color = parse_hex(&s("color")).ok_or_else(|| tl!("Type a colour as six hex digits, like #3366FF").to_string())?;
+    let color = parse_hex(&s("color")).ok_or_else(|| tl!("Type a color as six hex digits, like #3366FF").to_string())?;
     let name = Some(s("name")).filter(|n| !n.is_empty()).unwrap_or_else(|| swatch.clone());
     let mut params = json!({"swatch": swatch, "name": name});
     if Some(color.as_str()) != f.get("__origColor").and_then(Value::as_str) {

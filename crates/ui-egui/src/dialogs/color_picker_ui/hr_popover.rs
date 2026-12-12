@@ -504,7 +504,8 @@ fn swatch_folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String,
             app.ui.presets_ui.hr_swatch_open = folder.clone();
         }
         let count = app.session.presets.swatches.iter().find(|g| g.name == folder).map_or(0, |g| g.items.len());
-        ui.label(egui::RichText::new(crate::i18n::fmt(tl!("{n} colors"), &[("n", &count.to_string())])).size(11.5).color(t.text_dim));
+        let n = crate::i18n::trn(crate::i18n::current(), count as u64, "{n} color", "{n} colors");
+        ui.label(egui::RichText::new(crate::i18n::fmt(&n, &[("n", &count.to_string())])).size(11.5).color(t.text_dim));
     });
     let conv = photocraft_engine::presets::swatches::SwatchConv::new(&app.session);
     let items: Vec<(String, [f32; 3])> = app
