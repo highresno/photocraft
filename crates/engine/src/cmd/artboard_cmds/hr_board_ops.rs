@@ -1,4 +1,4 @@
-//! fork: Image › Image Rotation, Trim and Reveal All work on the active artboard, as they would
+//! fork(artboards): Image › Image Rotation, Trim and Reveal All work on the active artboard, as they would
 //! on a canvas (UPSTREAM.md › The active artboard is the canvas). Other boards are left alone.
 //! Each returns `None` when upstream's whole-document command already does the same thing: the
 //! model is off, there is no board, or the only board covers the whole document.

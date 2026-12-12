@@ -202,7 +202,7 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
     if let Some(s) = layer.surface() {
         let bb = frame(layer, app.layer_frame_bounds(layer, s));
         let u = LenUnit::of(app);
-        // fork: X/Y count from the active artboard's corner, percent of its size (UPSTREAM.md › The
+        // fork(artboards): X/Y count from the active artboard's corner, percent of its size (UPSTREAM.md › The
         // active artboard is the canvas). Moves are deltas, so they need no change.
         let (dw, dh, zx, zy) = app.session.active().map_or((1.0, 1.0, 0.0, 0.0), |s| {
             let [w, h] = crate::canvas::hr_canvas::size(app, &s.doc);

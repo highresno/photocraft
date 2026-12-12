@@ -1334,7 +1334,7 @@ impl Session {
     /// index and a report (`action`, `mismatch`, `ask`) the UI can turn into a prompt.
     pub fn open_document(&mut self, mut doc: Document, path: Option<String>) -> (usize, Value) {
         let report = self.color.open_policy(&mut doc, self.prefs().file_handling.ignore_exif_profile_tag);
-        crate::artboard_cmds::hr_model::ensure_if_enabled(&mut doc); // fork: opens on Artboard 1 (UPSTREAM.md › Illustrator-style artboards)
+        crate::artboard_cmds::hr_model::ensure_if_enabled(&mut doc); // fork(artboards): opens on Artboard 1 (UPSTREAM.md › Illustrator-style artboards)
         (self.add_document(doc, path), report)
     }
 }

@@ -317,7 +317,7 @@ fn nearest(f: &Map<String, Value>) -> bool {
 /// The document as exported: scaled (engine Image Size, with the dialog's Resample method) and
 /// flattened over white when transparency is off or the format has no alpha.
 fn export_document(doc: &Document, f: &Map<String, Value>, max_side: Option<u32>, source_profile: &Profile) -> Result<Document, String> {
-    // fork: the board, not the pasteboard (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): the board, not the pasteboard (UPSTREAM.md › Illustrator-style artboards).
     let board = photocraft_engine::artboard_cmds::hr_model::flat_view(doc);
     let doc: &Document = &board;
     let resample = resample_method(f, max_side)?;

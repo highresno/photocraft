@@ -218,7 +218,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Image"], "Auto Color", Some("Cmd+Shift+B"), "image.autoColor"),
     (&["Image"], "---", None, "---"),
     (&["Image"], "Image Size…", Some("Cmd+Alt+I"), "image.imageSize"),
-    (&["Image"], "Artboard Size…", None, "image.canvasSize"), // fork: UPSTREAM.md › Illustrator-style artboards; its Cmd+Alt+C went to Copy Full Layers
+    (&["Image"], "Artboard Size…", None, "image.canvasSize"), // fork(artboards): UPSTREAM.md › Illustrator-style artboards; its Cmd+Alt+C went to Copy Full Layers
     (&["Image"], "Generative Expand…", None, "image.generativeExpand"), // fork: UPSTREAM.md › Generative Fill
     (&["Image", "Image Rotation"], "180°", None, "image.imageRotation.180"),
     (&["Image", "Image Rotation"], "90° Clockwise", None, "image.imageRotation.90cw"),
@@ -698,7 +698,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["View"], "Fit on Screen", Some("F"), "view.fitOnScreen"), // fork: UPSTREAM.md › F fits the canvas
     (&["View"], "Fit Layer(s) on Screen", None, "view.fitLayersOnScreen"),
     (&["View"], "Fit Artboard on Screen", None, "view.fitArtboardOnScreen"),
-    (&["View"], "Fit All Artboards on Screen", Some("Shift+F"), "view.hrFitAllArtboards"), // fork: UPSTREAM.md › The active artboard is the canvas
+    (&["View"], "Fit All Artboards on Screen", Some("Shift+F"), "view.hrFitAllArtboards"), // fork(artboards): UPSTREAM.md › The active artboard is the canvas
     (&["View"], "100%", Some("Cmd+1"), "view.actualPixels"),
     (&["View"], "200%", None, "view.twoHundredPercent"),
     (&["View"], "Print Size", None, "view.printSize"),
@@ -795,7 +795,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Window"], "Actions", Some("Alt+F9"), "window.panel.actions"),
     (&["Window"], "Adjustments", None, "window.panel.adjustments"),
     (&["Window"], "Align", None, "window.panel.align"),         // fork: UPSTREAM.md › Merge Shapes panel
-    (&["Window"], "Artboards", None, "window.panel.artboards"), // fork: UPSTREAM.md › Artboards panel
+    (&["Window"], "Artboards", None, "window.panel.artboards"), // fork(artboards): UPSTREAM.md › Artboards panel
     (&["Window"], "Brush Settings", Some("F5"), "window.panel.brushSettings"),
     (&["Window"], "Brushes", None, "window.panel.brushes"),
     (&["Window"], "Channels", None, "window.panel.channels"),

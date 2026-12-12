@@ -27,9 +27,9 @@ mod filter_preview;
 mod gesture;
 pub mod gpu_canvas;
 pub mod guide_select;
-mod hr_board_origin; // fork: artboards past the top and left
-pub mod hr_canvas; // fork: UPSTREAM.md › The active artboard is the canvas
-mod hr_off_board; // fork: UPSTREAM.md › The active artboard is the canvas
+mod hr_board_origin; // fork(artboards): artboards past the top and left
+pub mod hr_canvas; // fork(artboards): UPSTREAM.md › The active artboard is the canvas
+mod hr_off_board; // fork(artboards): UPSTREAM.md › The active artboard is the canvas
 mod hr_sharp_zoom; // fork(vector-layers): sharp type and shapes when zoomed in
 pub mod layer_pick_ui;
 pub mod move_ui;
@@ -384,7 +384,7 @@ fn paint_canvas(
     let pixel_grid = input.pixel_grid;
 
     let point_zoom = view.zoom / ppp;
-    // fork: no canvas shadow in an artboard document (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): no canvas shadow in an artboard document (UPSTREAM.md › Illustrator-style artboards).
     let drop_shadow =
         border == photocraft_engine::prefs::CanvasBorder::DropShadow && !(photocraft_engine::artboard_cmds::hr_model::enabled() && doc.has_artboards());
     // Drop shadow, checkerboard, document image.
@@ -1036,9 +1036,9 @@ fn handle_primary_canvas_input(app: &mut PhotocraftApp, ui: &mut egui::Ui, view:
     let idx = input.idx;
     let under_dialog = input.under_dialog;
     let mods = ui.input(|i| i.modifiers);
-    // fork: another tool ends Edit Artboards (UPSTREAM.md › Edit Artboards toggle).
+    // fork(artboards): another tool ends Edit Artboards (UPSTREAM.md › Edit Artboards toggle).
     crate::tools::hr_edit_artboards::sync(app);
-    // fork: a press inside another artboard works there (UPSTREAM.md › Artboards panel).
+    // fork(artboards): a press inside another artboard works there (UPSTREAM.md › Artboards panel).
     if !under_dialog && !input.menu_dismiss_press && !input.space_hand && !input.hand_pan && !input.transform_owns_pointer {
         crate::panels::hr_artboards::canvas_press(app, ctx, response, xf, rect, tool);
     }
@@ -1753,7 +1753,7 @@ fn paint_primary_overlays(app: &mut PhotocraftApp, ui: &mut egui::Ui, view: &mut
     // So are Puppet Warp's, Perspective Warp's and Vanishing Point's warped pixels (#7781).
     crate::distort_ui::draw_content(app, painter, xf);
     if app.session.active_index() == Some(idx) {
-        hr_off_board::draw(app, painter, xf); // fork: a layer dragged off its board
+        hr_off_board::draw(app, painter, xf); // fork(artboards): a layer dragged off its board
     }
     if app.ui.extras.grid && app.ui.view.extras {
         crate::rulers::draw_grid(app, painter, xf, doc);
@@ -1795,7 +1795,7 @@ fn paint_primary_overlays(app: &mut PhotocraftApp, ui: &mut egui::Ui, view: &mut
     crate::move_distance::draw(app, painter, xf, idx, response.hover_pos());
     // The canvas edge isn't outlined while the pixels past it show (Photoshop's crop preview),
     // nor while the Crop tool hides everything outside its box (Show Cropped Area off).
-    // fork: no canvas edge in an artboard document; only the boards show (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): no canvas edge in an artboard document; only the boards show (UPSTREAM.md › Illustrator-style artboards).
     let board_doc = photocraft_engine::artboard_cmds::hr_model::enabled() && app.session.documents().get(idx).is_some_and(|st| st.doc.has_artboards());
     if border == photocraft_engine::prefs::CanvasBorder::Line && !beyond && !board_doc && !crate::crop_shield::hides_outside(app) {
         painter.rect_stroke(edge_rect, 0.0, Stroke::new(1.0, Color32::from_gray(20)), egui::StrokeKind::Outside);
@@ -2365,7 +2365,7 @@ fn layer_picker_eyedropper(app: &mut PhotocraftApp, ui: &egui::Ui, ctx: &egui::C
 /// and the overscroll clamp. Returns the pixel aspect the view is drawn with.
 fn sync_view_to_document(app: &PhotocraftApp, ctx: &egui::Context, view: &mut View, doc: &Document, rect: Rect, ppp: f32) -> f32 {
     let size = [doc.size.width, doc.size.height];
-    hr_board_origin::follow(ctx, view, doc); // fork: UPSTREAM.md › Artboards past the top and left
+    hr_board_origin::follow(ctx, view, doc); // fork(artboards): UPSTREAM.md › Artboards past the top and left
     if view.doc_size != size {
         // Like Photoshop: keep the zoom level, re-centre the resized document. fork: not an
         // artboard document, whose canvas just grows round the boards.
@@ -2377,7 +2377,7 @@ fn sync_view_to_document(app: &PhotocraftApp, ctx: &egui::Context, view: &mut Vi
     // View › Pixel Aspect Ratio Correction: document pixels are shown this much wider.
     let aspect = app.ui.view.display_aspect();
     if view.fit_pending && rect.width() > 50.0 {
-        // fork: F fits the active artboard (UPSTREAM.md › The active artboard is the canvas).
+        // fork(artboards): F fits the active artboard (UPSTREAM.md › The active artboard is the canvas).
         view_xform::fit_view_in(view, doc, hr_canvas::rect(app, doc), rect.size(), ppp, aspect);
     }
     if view.fill_pending && rect.width() > 50.0 {
@@ -2625,7 +2625,7 @@ pub fn canvas_view(app: &mut PhotocraftApp, ui: &mut egui::Ui, idx: usize, rect:
     // (Space) and a middle-button drag still pan, and a secondary window's Hand never stops, as the
     // box is only drawn and driven on the primary canvas.
     let transform_owns_pointer =
-        primary && app.ui.transform.is_some() && temporary.is_none() && !middle && !crate::transform_tool::hr_move_live::hand_press_off_box(app, &ctx, &xf); // fork: UPSTREAM.md › Illustrator-style artboards
+        primary && app.ui.transform.is_some() && temporary.is_none() && !middle && !crate::transform_tool::hr_move_live::hand_press_off_box(app, &ctx, &xf); // fork(artboards): UPSTREAM.md › Illustrator-style artboards
     let hand_pan = tool == Tool::Hand && !transform_owns_pointer;
     // A press outside an open canvas tool menu dismisses it (`canvas_tool_menu::show`, after this
     // input pass) and the whole gesture is consumed until its release, as in Photoshop: no tool

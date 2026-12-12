@@ -71,7 +71,7 @@ pub struct GalleryDialog {
     pub layer: LayerId,
     layer_name: String,
     canvas: Rect,
-    /// fork: the part the preview shows, the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
+    /// fork(artboards): the part the preview shows, the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
     hr_view: Rect,
     src: Surface,
     target: Value,
@@ -512,7 +512,7 @@ pub fn keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
 /// The preview's zoom (screen px per document px), the visible document rect and the factor the
 /// texture is reduced by. Fit in View also recentres the view.
 fn view(d: &mut GalleryDialog, area: ERect) -> (f32, Rect, u32) {
-    // fork: fit and show the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): fit and show the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
     let shown = if d.hr_view.is_empty() { d.canvas } else { d.hr_view };
     let (cw, ch) = (shown.width().max(1) as f32, shown.height().max(1) as f32);
     let zoom = if d.zoom > 0.0 { d.zoom } else { ((area.width() - 24.0) / cw).min((area.height() - 24.0) / ch).clamp(0.005, 1.0) };

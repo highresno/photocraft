@@ -173,7 +173,7 @@ pub fn init(app: &mut PhotocraftApp, fields: &mut Map<String, Value>) {
         return super::hr_flare_pins::init(app, fields); // fork: UPSTREAM.md › Lens Flare
     }
     reset(fields);
-    // fork: the active artboard is the canvas (UPSTREAM.md › The active artboard is the canvas).
+    // fork(artboards): the active artboard is the canvas (UPSTREAM.md › The active artboard is the canvas).
     let bounds = app.session.active().map(|st| (st.doc.id, crate::canvas::hr_canvas::rect(app, &st.doc), st.doc.selection.clone()));
     if let Some((doc, canvas, selection)) = bounds {
         let b = selection.map(|s| app.cached_bounds(u64::MAX - doc.0, &s)).filter(|b| !b.is_empty()).unwrap_or(canvas);

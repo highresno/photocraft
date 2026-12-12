@@ -53,7 +53,7 @@ pub(super) fn align(s: &mut Session, p: &Value, kind: &str) -> Result<Value> {
     let sel = selected(s);
     let to = p.get("to").and_then(Value::as_str).unwrap_or("auto").to_string();
     let before = s.active().ok_or(EngineError::NoDocument)?.doc.clone();
-    let canvas = crate::artboard_cmds::hr_canvas::rect_of(s); // fork: UPSTREAM.md › The active artboard is the canvas
+    let canvas = crate::artboard_cmds::hr_canvas::rect_of(s); // fork(artboards): UPSTREAM.md › The active artboard is the canvas
     let moved = s.edit("Align", |doc, _| {
         let items = bounded_selection(doc, &sel);
         if items.is_empty() {

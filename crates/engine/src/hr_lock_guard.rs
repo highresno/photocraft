@@ -91,7 +91,7 @@ pub(crate) fn violation(id: &str, before: &Document, after: &Document) -> Option
     if before.id != after.id || !checked(id) {
         return None;
     }
-    // fork: an artboard placed above or left of the canvas origin moves the whole document
+    // fork(artboards): an artboard placed above or left of the canvas origin moves the whole document
     // right/down (UPSTREAM.md › Artboards past the top and left). That isn't an edit of the
     // locked layers: compare them with the same shift applied.
     let shifted;
@@ -182,7 +182,7 @@ fn xform_same(a: &Layer, b: &Layer) -> bool {
     }
 }
 
-/// fork: the whole-document shift between `before` and `after` ([`Document::hr_origin`]).
+/// fork(artboards): the whole-document shift between `before` and `after` ([`Document::hr_origin`]).
 fn origin_shift(before: &Document, after: &Document) -> Option<(i32, i32)> {
     let d = [after.hr_origin[0].checked_sub(before.hr_origin[0])?, after.hr_origin[1].checked_sub(before.hr_origin[1])?];
     if d == [0, 0] {

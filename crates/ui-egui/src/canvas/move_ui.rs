@@ -424,7 +424,7 @@ pub(crate) fn finish(app: &mut PhotocraftApp, dx: f64, dy: f64, pointer: Option<
     // `nest`: a layer dropped on another artboard joins it (Photoshop's auto-nesting).
     let mut args = json!({"dx": dx, "dy": dy, "selection": carries_selection(app), "nest": app.ui.artboard_tool.auto_nest});
     if let Some(pointer) = pointer {
-        args["at"] = json!(pointer); // fork: UPSTREAM.md › Artboards work like canvases
+        args["at"] = json!(pointer); // fork(artboards): UPSTREAM.md › Artboards work like canvases
     }
     let Ok(result) = app.run("layer.translate", pattern_wrap(app, args)) else {
         return;
@@ -435,7 +435,7 @@ pub(crate) fn finish(app: &mut PhotocraftApp, dx: f64, dy: f64, pointer: Option<
     crate::canvas::shown_as_document(app, p.doc, is_preview_key);
 }
 
-/// fork: the artboard a Move drag would drop its layers on, while the pointer is over a board
+/// fork(artboards): the artboard a Move drag would drop its layers on, while the pointer is over a board
 /// other than the active layer's: the canvas outlines it as a warning before the release
 /// (UPSTREAM.md › Artboards work like canvases). `None` with the artboard model off, Auto-Nest
 /// off, or the pointer over the layer's own board or off every board.

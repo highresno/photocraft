@@ -17,13 +17,13 @@ mod align;
 mod damage;
 pub mod hr_align; // fork: UPSTREAM.md › Align panel like Vector's
 mod moves;
-pub(crate) use moves::clip_to_rect; // fork: Adjustment Layers stop at their board
+pub(crate) use moves::clip_to_rect; // fork(artboards): Adjustment Layers stop at their board
 mod selection;
 mod structure;
 
 use align::{align, distribute};
 pub(crate) use damage::grow_hint;
-pub(crate) use damage::align_bounds; // fork: UPSTREAM.md › Illustrator-style artboards
+pub(crate) use damage::align_bounds; // fork(artboards): UPSTREAM.md › Illustrator-style artboards
 #[cfg(any(test, debug_assertions))]
 pub(crate) use damage::{hint_misses, small_change_pct};
 pub use damage::{layer_bounds, same_pixels, selection_only_change, step_damage};
@@ -32,7 +32,7 @@ use moves::link_groups;
 pub(crate) use moves::shift_surface;
 #[cfg(test)]
 pub(crate) use moves::with_links;
-pub(crate) use moves::nest_into; // fork: UPSTREAM.md › Artboards work like canvases
+pub(crate) use moves::nest_into; // fork(artboards): UPSTREAM.md › Artboards work like canvases
 pub use moves::{move_targets, move_to, moved, moved_target, moved_wrapping, moves_mask_alone, preview_move, translate, wrapped_delta};
 pub(crate) use moves::{wrap_path, wrap_surface, wraps_linked_masks};
 use selection::{doc_state, find_layers, select_all_layers, select_linked};

@@ -249,7 +249,7 @@ pub struct ToolOptions {
     pub crop_custom_ratio_width: f32,
     #[serde(default)]
     pub crop_custom_ratio_height: f32,
-    /// fork: off by default, so pixels past the crop stay, hidden (UPSTREAM.md › The active
+    /// fork(artboards): off by default, so pixels past the crop stay, hidden (UPSTREAM.md › The active
     /// artboard is the canvas). Saved under a new key so an earlier saved "on" (upstream's
     /// default) doesn't carry over.
     #[serde(default, rename = "hr_crop_delete")]
@@ -620,7 +620,7 @@ impl Default for ToolOptions {
             crop_ratio: String::new(),
             crop_custom_ratio_width: 0.0,
             crop_custom_ratio_height: 0.0,
-            crop_delete: false, // fork: off by default (UPSTREAM.md › The active artboard is the canvas)
+            crop_delete: false, // fork(artboards): off by default (UPSTREAM.md › The active artboard is the canvas)
             crop_content_aware: false,
             crop_width: String::new(),
             crop_height: String::new(),

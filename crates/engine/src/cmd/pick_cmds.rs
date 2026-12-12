@@ -54,13 +54,13 @@ fn layers_hit_near(doc: &Document, x: i32, y: i32, type_bounds: bool, near: Opti
             continue;
         }
         if l.artboard().is_some() {
-            // fork: boards are picked only while Edit Artboards is on (UPSTREAM.md › Edit Artboards toggle).
+            // fork(artboards): boards are picked only while Edit Artboards is on (UPSTREAM.md › Edit Artboards toggle).
             if !crate::artboard_cmds::hr_model::boards_locked() {
                 out.push(l.id);
             }
             continue;
         }
-        // fork: while Edit Artboards is on, a click picks only boards (UPSTREAM.md › Edit Artboards toggle).
+        // fork(artboards): while Edit Artboards is on, a click picks only boards (UPSTREAM.md › Edit Artboards toggle).
         if crate::artboard_cmds::hr_model::editing() {
             continue;
         }
@@ -219,7 +219,7 @@ fn pick(s: &mut Session, p: &Value) -> Result<Value> {
             None => all.first().copied(),
         }
     } else {
-        // fork: a selected layer dragged wholly off its board is still picked where it lies, so
+        // fork(artboards): a selected layer dragged wholly off its board is still picked where it lies, so
         // it can be dragged back (UPSTREAM.md › The active artboard is the canvas).
         pick_target(&doc, x, y, group, move_auto_select, near).or_else(|| crate::artboard_cmds::hr_canvas::off_board_at(s, x, y))
     };
@@ -251,7 +251,7 @@ fn layers_in_rect_with_locks(doc: &Document, r: Rect, group: bool, skip_position
     if r.is_empty() {
         return out;
     }
-    // fork: while Edit Artboards is on, the marquee picks boards only (UPSTREAM.md › Edit Artboards toggle).
+    // fork(artboards): while Edit Artboards is on, the marquee picks boards only (UPSTREAM.md › Edit Artboards toggle).
     if crate::artboard_cmds::hr_model::editing() {
         return doc.artboards().iter().rev().filter(|b| !b.2.rect.intersect(&r).is_empty()).map(|b| b.0).collect();
     }

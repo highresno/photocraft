@@ -162,7 +162,7 @@ pub fn fit_view(view: &mut View, doc: &Document, area: Vec2, ppp: f32, aspect: f
     fit_view_in(view, doc, doc.bounds(), area, ppp, aspect);
 }
 
-/// fork: [`fit_view`] onto `r` (document pixels), the active artboard for Fit on Screen
+/// fork(artboards): [`fit_view`] onto `r` (document pixels), the active artboard for Fit on Screen
 /// (UPSTREAM.md › The active artboard is the canvas).
 pub fn fit_view_in(view: &mut View, doc: &Document, r: photocraft_geom::Rect, area: Vec2, ppp: f32, aspect: f32) {
     let r = if r.is_empty() { doc.bounds() } else { r };

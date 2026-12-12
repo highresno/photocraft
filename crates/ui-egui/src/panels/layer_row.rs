@@ -364,7 +364,7 @@ pub(super) fn layer_row(
     } else if let Some(cmd) = mask_toggle {
         actions.push(cmd);
     } else if resp.clicked() && !frame_clicked && !eye_resp.clicked() && !toggled && !fx_toggled && !masks.clicked && l.artboard().is_none() {
-        // fork: an artboard row isn't selected by a click (UPSTREAM.md › Artboard row in Layers).
+        // fork(artboards): an artboard row isn't selected by a click (UPSTREAM.md › Artboard row in Layers).
         if l.frame.is_some() {
             app.ui.frame_tool.selected = Some(l.id.0);
             app.ui.frame_tool.target =
@@ -379,7 +379,7 @@ pub(super) fn layer_row(
     // anywhere else on the row opens Layer Style (#350, #537).
     // The first click already made this the active layer.
     if l.artboard().is_some() {
-        // fork: double-clicking an artboard row opens Artboard Size for it (UPSTREAM.md › Artboard row in Layers).
+        // fork(artboards): double-clicking an artboard row opens Artboard Size for it (UPSTREAM.md › Artboard row in Layers).
         if resp.double_clicked() {
             actions.extend(super::hr_artboards::size_dialog_actions(l));
         }
@@ -718,7 +718,7 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
             LayerContent::Adjustment(a) => tl!(a.label()).to_string(),
             // fork(live-effects): an effect layer is its own kind, not a smart object (UPSTREAM.md › Effect layers).
             LayerContent::Smart(sm) if photocraft_engine::fx_layer_cmds::is_effect(sm) => "Effects".to_string(),
-            // fork: a Smart Object whose contents other layers share (UPSTREAM.md › Artboards panel).
+            // fork(artboards): a Smart Object whose contents other layers share (UPSTREAM.md › Artboards panel).
             LayerContent::Smart(sm) if super::hr_artboards::linked_count(rc.doc, sm) > 1 => {
                 format!("{} · {} ×{}", tl!("Smart Object"), tl!("linked"), super::hr_artboards::linked_count(rc.doc, sm))
             }
@@ -883,7 +883,7 @@ fn row_context_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, rc: &RowCtx<'_>,
             {
                 actions.push(done);
             }
-            super::hr_artboards::duplicate_to_menu(ui, rc.doc, l, on_set, actions); // fork: UPSTREAM.md › Artboards panel
+            super::hr_artboards::duplicate_to_menu(ui, rc.doc, l, on_set, actions); // fork(artboards): UPSTREAM.md › Artboards panel
         });
     }
 }

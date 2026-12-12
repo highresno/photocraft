@@ -1,4 +1,4 @@
-//! fork: artboards past the top and left (UPSTREAM.md › Artboards past the top and left).
+//! fork(artboards): artboards past the top and left (UPSTREAM.md › Artboards past the top and left).
 //!
 //! The canvas starts at (0, 0), so an artboard moved or added above or left of it moves the whole
 //! document right/down (`artboard_cmds::fit_canvas`) and adds the shift to

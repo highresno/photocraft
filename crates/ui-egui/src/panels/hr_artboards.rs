@@ -1,4 +1,4 @@
-//! fork: the Artboards panel, and a Layers panel that shows one artboard at a time
+//! fork(artboards): the Artboards panel, and a Layers panel that shows one artboard at a time
 //! (UPSTREAM.md › Artboards panel).
 //!
 //! In a document with artboards, the Layers panel lists only the layers of the *active artboard*
@@ -211,7 +211,7 @@ pub(crate) fn all_button_width(app: &PhotocraftApp) -> f32 {
 
 /// The All button in the Layers header line, beside the view button: every artboard's layers instead of the active one's.
 pub(crate) fn all_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, side: f32) {
-    // fork: drawn like the Finder's fold button above it, same size and box (UPSTREAM.md › Layers header grid).
+    // fork(artboards): drawn like the Finder's fold button above it, same size and box (UPSTREAM.md › Layers header grid).
     let t = crate::theme::Tokens::get(ui.ctx());
     let on = app.ui.layers_panel_options.hr_all_artboards;
     let tip = tl!("All Artboards: show the layers of every artboard");
@@ -363,7 +363,7 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let mut clicked: Option<Scope> = None;
     let mut zoom: Option<LayerId> = None;
     let mut command: Option<(&'static str, Value)> = None;
-    // fork: the list fills the panel so + and trash sit at its bottom.
+    // fork(artboards): the list fills the panel so + and trash sit at its bottom.
     egui::ScrollArea::vertical()
         .id_salt("hr-artboards")
         .max_height(list_h)
@@ -414,7 +414,7 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                     }
                     ctx.data_mut(|d| d.remove::<(u64, String)>(rename_id()));
                 } else {
-                    // fork: keep what was typed for the next frame (it was lost before, so a
+                    // fork(artboards): keep what was typed for the next frame (it was lost before, so a
                     // rename never stuck).
                     let typed = (id.0, text.clone());
                     ctx.data_mut(|d| d.insert_temp(rename_id(), typed));
@@ -436,7 +436,7 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             } else if resp.clicked() {
                 clicked = Some(r.scope);
             }
-            // fork: a middle-click deletes the board with its layers, as a middle-click deletes a
+            // fork(artboards): a middle-click deletes the board with its layers, as a middle-click deletes a
             // layer in Layers (UPSTREAM.md › The active artboard is the canvas). The last stays.
             if let Scope::Board(id) = r.scope
                 && crate::input::hr_layers_delete::middle_clicked(&resp)
@@ -490,9 +490,9 @@ fn footer_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, current: Option<Scope>
         Some(Scope::Board(id)) => Some(id),
         _ => None,
     };
-    // fork: the same footer bar as Layers, so it sits fully at the panel's bottom.
+    // fork(artboards): the same footer bar as Layers, so it sits fully at the panel's bottom.
     crate::widgets::panel_footer(ui, |ui| {
-        // fork: the last artboard stays (UPSTREAM.md › Illustrator-style artboards).
+        // fork(artboards): the last artboard stays (UPSTREAM.md › Illustrator-style artboards).
         let can_delete = board.is_some() && app.session.active().is_some_and(|st| st.doc.artboards().len() > 1);
         if ui.add_enabled_ui(can_delete, |ui| icons::button(ui, "trash", 24.0, false, tl!("Delete Artboard"))).inner.clicked()
             && let Some(id) = board
@@ -510,7 +510,7 @@ fn footer_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, current: Option<Scope>
             };
             report(app, r);
         }
-        // fork: UPSTREAM.md › Edit Artboards toggle
+        // fork(artboards): UPSTREAM.md › Edit Artboards toggle
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| crate::tools::hr_edit_artboards::footer_button(app, ui));
     });
 }

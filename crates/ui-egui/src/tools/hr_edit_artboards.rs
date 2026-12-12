@@ -1,4 +1,4 @@
-//! fork: Edit Artboards (UPSTREAM.md › Edit Artboards toggle).
+//! fork(artboards): Edit Artboards (UPSTREAM.md › Edit Artboards toggle).
 //!
 //! Artboards are locked on the canvas: no other tool moves or resizes them, and a click never
 //! picks one. The Artboard tool is the way to edit them, as in Illustrator: picking it (toolbar,

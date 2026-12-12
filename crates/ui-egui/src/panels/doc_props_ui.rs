@@ -130,7 +130,7 @@ fn dim_field(ui: &mut egui::Ui, text: &str) {
 pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     let Some(st) = app.session.active() else { return };
-    // fork: the size of the active artboard, which Artboard Size changes (UPSTREAM.md › The active artboard is the canvas).
+    // fork(artboards): the size of the active artboard, which Artboard Size changes (UPSTREAM.md › The active artboard is the canvas).
     let board = crate::canvas::hr_canvas::rect(app, &st.doc);
     let (w, h, mode, depth, dpi) = (board.width(), board.height(), st.doc.mode, st.doc.depth, st.doc.resolution_dpi);
     let has_bg = st.doc.layers.first().is_some_and(|l| is_background(&st.doc, l));

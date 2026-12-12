@@ -43,7 +43,7 @@ pub(crate) fn live(app: &PhotocraftApp) -> bool {
     app.ui.tool == Tool::Move && app.ui.frame_tool.auto_transform && app.ui.transform.is_some()
 }
 
-/// fork: the selected Hand pans with a box open when the press is off the box (UPSTREAM.md ›
+/// fork(artboards): the selected Hand pans with a box open when the press is off the box (UPSTREAM.md ›
 /// Illustrator-style artboards). Upstream's Hand yields to an open box everywhere, so after a
 /// paste (which opens one) the Hand did nothing until a click elsewhere closed it.
 pub(crate) fn hand_press_off_box(app: &PhotocraftApp, ctx: &egui::Context, xf: &crate::canvas::ViewXform) -> bool {

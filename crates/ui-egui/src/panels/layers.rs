@@ -109,7 +109,7 @@ fn inactive_blend_rows(ui: &mut egui::Ui, pro: bool) {
 pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // A new active layer opens its parent groups and is scrolled into view (#152).
     let reveal = crate::layer_reveal::track(app, ui.ctx());
-    super::hr_artboards::prepare_layers(app, ui.ctx()); // fork: UPSTREAM.md › Artboards panel
+    super::hr_artboards::prepare_layers(app, ui.ctx()); // fork(artboards): UPSTREAM.md › Artboards panel
     crate::input::hr_layers_delete::note_panel(ui); // fork(layers-panel): UPSTREAM.md › Delete layers without asking
     let Some(st) = app.session.active() else {
         empty(ui, tl!("No document"));
@@ -251,7 +251,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // fork: shapes a live Symmetry or Offset Path draws are the effect's output, not layers of
     // their own: only the shapes drawn by hand show (UPSTREAM.md › Live Symmetry and Offset Path).
     let rows: Vec<_> = rows.into_iter().filter(|(_, l)| !photocraft_engine::cmd::hr_vector_fx::is_generated(l)).collect();
-    // fork: only the active artboard's layers, under a line naming it (UPSTREAM.md › Artboards panel).
+    // fork(artboards): only the active artboard's layers, under a line naming it (UPSTREAM.md › Artboards panel).
     let rows = super::hr_artboards::scope_rows(app, ui.ctx(), rows);
     super::hr_artboards::layers_header(app, ui);
     let ctx = ui.ctx().clone();

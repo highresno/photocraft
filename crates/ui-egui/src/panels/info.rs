@@ -39,7 +39,7 @@ pub(super) fn info_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         empty(ui, tl!("No document"));
         return;
     };
-    // fork: sizes and positions of the active artboard (UPSTREAM.md › The active artboard is the canvas).
+    // fork(artboards): sizes and positions of the active artboard (UPSTREAM.md › The active artboard is the canvas).
     let board = crate::canvas::hr_canvas::rect(app, &st.doc);
     let (size, origin) = (board.size(), crate::canvas::hr_canvas::ruler_zero(app, &st.doc));
     let cmyk_space = photocraft_compose::cmyk_space(&st.doc);

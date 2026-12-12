@@ -1,4 +1,4 @@
-//! fork: a selected layer dragged wholly off its board (UPSTREAM.md › The active artboard is the
+//! fork(artboards): a selected layer dragged wholly off its board (UPSTREAM.md › The active artboard is the
 //! canvas). It stays on that board, which hides it; while it is selected it shows faintly where it
 //! lies, with a box, and a Move press there picks it (engine `hr_canvas::off_board_at`), so it can
 //! be dragged back.

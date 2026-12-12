@@ -1,4 +1,4 @@
-//! fork: the shell's view of "the canvas" (UPSTREAM.md › The active artboard is the canvas): the
+//! fork(artboards): the shell's view of "the canvas" (UPSTREAM.md › The active artboard is the canvas): the
 //! active artboard of a document, from the engine's `artboard_cmds::hr_canvas`. Rulers, grid,
 //! guides, Info and Properties ask here instead of reading `doc.size`.
 

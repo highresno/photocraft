@@ -293,7 +293,7 @@ pub(crate) fn transform_doc_marks(doc: &mut Document, a: &Affine) {
             c.position = if c.vertical { m0 * c.position + tx } else { m3 * c.position + ty };
         }
         for c in &mut g.hr_boards {
-            c.position = if c.vertical { m0 * c.position + tx } else { m3 * c.position + ty }; // fork: guide boards
+            c.position = if c.vertical { m0 * c.position + tx } else { m3 * c.position + ty }; // fork(artboards): guide boards
         }
     } else if m0.abs() < EPS && m3.abs() < EPS {
         // A horizontal guide at y becomes a vertical one at x' = m2·y + tx, and vice versa.
@@ -306,14 +306,14 @@ pub(crate) fn transform_doc_marks(doc: &mut Document, a: &Affine) {
             c.vertical = !c.vertical;
         }
         for c in &mut g.hr_boards {
-            c.position = if c.vertical { m1 * c.position + ty } else { m2 * c.position + tx }; // fork: guide boards
+            c.position = if c.vertical { m1 * c.position + ty } else { m2 * c.position + tx }; // fork(artboards): guide boards
             c.vertical = !c.vertical;
         }
     } else {
         g.horizontal.clear();
         g.vertical.clear();
         g.colors.clear();
-        g.hr_boards.clear(); // fork: guide boards
+        g.hr_boards.clear(); // fork(artboards): guide boards
     }
 }
 

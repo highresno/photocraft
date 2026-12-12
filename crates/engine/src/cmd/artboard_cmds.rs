@@ -17,10 +17,10 @@ use crate::commands::{CommandSpec, color_param, int, int_i32};
 use crate::file_cmds::{SaveOpts, encode, f64_param, join, native_doc, sanitize, save_doc, stem, str_param, write_file};
 use crate::{EngineError, Result, Session};
 
-// fork: Illustrator-style artboards (UPSTREAM.md › Illustrator-style artboards).
+// fork(artboards): Illustrator-style artboards (UPSTREAM.md › Illustrator-style artboards).
 pub mod hr_model;
-pub mod hr_canvas; // fork: UPSTREAM.md › The active artboard is the canvas
-pub mod hr_board_ops; // fork: UPSTREAM.md › The active artboard is the canvas
+pub mod hr_canvas; // fork(artboards): UPSTREAM.md › The active artboard is the canvas
+pub mod hr_board_ops; // fork(artboards): UPSTREAM.md › The active artboard is the canvas
 
 /// Artboard size presets (name, width, height) in pixels, Photoshop's common devices and pages.
 pub const PRESETS: &[(&str, u32, u32)] = &[
@@ -216,7 +216,7 @@ pub(crate) fn recorded_duplicate(s: &Session, mut p: Value) -> Value {
 pub(crate) fn fit_canvas(doc: &mut Document) -> (i32, i32) {
     let max = i64::from(crate::document_preset_cmds::MAX_DIMENSION);
     let mut boards: Vec<Rect> = doc.artboards().iter().map(|b| b.2.rect).collect();
-    // fork: layers off every board show on the pasteboard, so the canvas grows to them too
+    // fork(artboards): layers off every board show on the pasteboard, so the canvas grows to them too
     // (UPSTREAM.md › Illustrator-style artboards).
     boards.extend(hr_model::loose_bounds(doc));
     // The canvas and every board, per axis (`lo` ≤ 0 is the canvas origin or a board past it).
@@ -231,7 +231,7 @@ pub(crate) fn fit_canvas(doc: &mut Document) -> (i32, i32) {
     if (sx, sy) != (0, 0) && crate::image_cmds::translate_doc(doc, "artboard", sx, sy).is_err() {
         (sx, sy) = (0, 0);
     }
-    hr_model::note_shift(doc, sx, sy); // fork: the canvas follows (UPSTREAM.md › Artboards past the top and left)
+    hr_model::note_shift(doc, sx, sy); // fork(artboards): the canvas follows (UPSTREAM.md › Artboards past the top and left)
     let size = Size::new((x1 + i64::from(sx)).clamp(1, max) as u32, (y1 + i64::from(sy)).clamp(1, max) as u32);
     if size != doc.size {
         doc.size = size;
@@ -542,7 +542,7 @@ fn add_beside(s: &mut Session, p: &Value) -> Result<Value> {
     let src = d.doc.layer(id).and_then(Layer::artboard).cloned().ok_or_else(|| bad(cmd, "the layer is not an artboard"))?;
     let side = p.get("side").and_then(Value::as_str).unwrap_or("right");
     let duplicate = p.get("duplicate").and_then(Value::as_bool).unwrap_or(false);
-    // fork: the Artboard tool's background for a new board, as a drawn board gets it (UPSTREAM.md
+    // fork(artboards): the Artboard tool's background for a new board, as a drawn board gets it (UPSTREAM.md
     // › The active artboard is the canvas).
     let background = background_param(p, cmd)?.unwrap_or(src.background);
     let [x0, y0, w, h] = xywh(src.rect);
@@ -582,7 +582,7 @@ fn add_beside(s: &mut Session, p: &Value) -> Result<Value> {
     let (nid, rect, (fx, fy)) = s.edit(label, |doc, active| {
         if (sx, sy) != (0, 0) {
             crate::image_cmds::translate_doc(doc, cmd, sx, sy)?;
-            hr_model::note_shift(doc, sx, sy); // fork: UPSTREAM.md › Artboards past the top and left
+            hr_model::note_shift(doc, sx, sy); // fork(artboards): UPSTREAM.md › Artboards past the top and left
             doc.size = Size::new(grown(doc.size.width, sx), grown(doc.size.height, sy));
             crate::canvas_geom::refresh(doc, crate::canvas_geom::Refresh::Shapes);
         }
@@ -822,7 +822,7 @@ pub fn specs() -> Vec<CommandSpec> {
             has_active_artboard,
             set_props
         ),
-        // fork: Delete Artboard takes its layers along (UPSTREAM.md › Artboards work like canvases).
+        // fork(artboards): Delete Artboard takes its layers along (UPSTREAM.md › Artboards work like canvases).
         spec!(
             "layer.artboard.delete",
             "Delete Artboard",

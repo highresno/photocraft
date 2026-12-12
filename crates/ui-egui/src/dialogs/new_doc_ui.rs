@@ -819,7 +819,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                     }
                 }
             });
-            // fork: no Artboards checkbox; every document is an artboard (UPSTREAM.md › Illustrator-style artboards).
+            // fork(artboards): no Artboards checkbox; every document is an artboard (UPSTREAM.md › Illustrator-style artboards).
             ui.add_space(4.0);
             small_label(ui, tl!("Resolution"));
             ui.horizontal(|ui| {

@@ -76,7 +76,7 @@ fn outline(doc: &Document, id: LayerId) -> Option<Rect> {
         .iter()
         .filter(|(p, _, _)| p.starts_with(prefix) && (prefix.len()..=p.len()).all(|n| p.get(..n).and_then(|q| doc.layer_at(q)).is_some_and(|l| l.visible)))
         .fold(Rect::EMPTY, |acc, (_, _, l)| acc.union(&bounds(doc, l)));
-    // fork: what is shown of a layer on an artboard ends at the board (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): what is shown of a layer on an artboard ends at the board (UPSTREAM.md › Illustrator-style artboards).
     let b = match doc.artboard_of(id).and_then(|a| doc.layer(a)).and_then(Layer::artboard) {
         Some(board) => b.intersect(&board.rect),
         None => b,

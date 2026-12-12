@@ -802,7 +802,7 @@ pub fn print_pdf(page: &PrintPage) -> Vec<u8> {
 
 /// The flattened, colour-handled document as 8-bit samples in its print colour space.
 fn print_image(doc: &Document, p: &Value, cmd: &str) -> Result<(PrintImage, Value)> {
-    let doc = &*crate::artboard_cmds::hr_model::flat_view(doc); // fork: UPSTREAM.md › The active artboard is the canvas
+    let doc = &*crate::artboard_cmds::hr_model::flat_view(doc); // fork(artboards): UPSTREAM.md › The active artboard is the canvas
     let mut t = Session::new();
     t.add_document(doc.clone(), None);
     let handling = p.get("colorHandling").and_then(Value::as_str).unwrap_or("printerManages");
@@ -916,7 +916,7 @@ pub const MAX_POSITION_INCHES: f64 = 10000.0;
 /// Returns an error for malformed manual offsets or offsets beyond [`MAX_POSITION_INCHES`],
 /// nonfinite geometry, geometry magnitudes above 1e9, or nonpositive image dimensions.
 pub fn layout(doc: &Document, p: &Value, cmd: &str) -> Result<PrintLayout> {
-    let doc = &*crate::artboard_cmds::hr_model::flat_view(doc); // fork: UPSTREAM.md › The active artboard is the canvas
+    let doc = &*crate::artboard_cmds::hr_model::flat_view(doc); // fork(artboards): UPSTREAM.md › The active artboard is the canvas
     let (pw, ph) = paper(p, cmd)?;
     let dpi = f64::from(doc.resolution_dpi.max(1.0));
     let (iw, ih) = (f64::from(doc.size.width) * 72.0 / dpi, f64::from(doc.size.height) * 72.0 / dpi);

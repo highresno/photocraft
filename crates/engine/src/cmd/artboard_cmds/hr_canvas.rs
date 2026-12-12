@@ -1,4 +1,4 @@
-//! fork: the active artboard is the canvas (UPSTREAM.md › The active artboard is the canvas).
+//! fork(artboards): the active artboard is the canvas (UPSTREAM.md › The active artboard is the canvas).
 //!
 //! With the Illustrator-style model on ([`super::hr_model::enabled`]) the document's own canvas
 //! (`Document::bounds`, `Document::size`) is only the hidden area that holds every board. What

@@ -195,7 +195,7 @@ pub(crate) fn grid_major_px(g: &GuidesGridAndSlices, dpi: f64, size: [f64; 2], p
 /// View › Show › Grid, from Preferences › Guides, Grid & Slices (spacing, subdivisions, colour,
 /// style). Photoshop's default is a gridline every inch with 4 subdivisions.
 pub fn draw_grid(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform, doc: &Document) {
-    // fork: every artboard gets its own grid from its own top-left corner, and none is drawn
+    // fork(artboards): every artboard gets its own grid from its own top-left corner, and none is drawn
     // outside the boards (UPSTREAM.md › The active artboard is the canvas).
     let boards: Vec<photocraft_geom::Rect> = if photocraft_engine::artboard_cmds::hr_model::enabled() && doc.has_artboards() {
         doc.artboards().iter().map(|b| b.2.rect).filter(|r| !r.is_empty()).collect()
@@ -262,7 +262,7 @@ pub fn guide_cursor(xf: &ViewXform, vertical: bool) -> egui::CursorIcon {
     crate::tool_cursor::resize(if vertical { [1.0, 0.0] } else { [0.0, 1.0] }, xf)
 }
 
-/// fork: the artboard a guide is drawn across and can be grabbed on: its own, else the active
+/// fork(artboards): the artboard a guide is drawn across and can be grabbed on: its own, else the active
 /// board. `None` without the artboard model (the whole view).
 fn guide_board_rect(app: &PhotocraftApp, doc: &Document, vertical: bool, pos: f64) -> Option<photocraft_geom::Rect> {
     use photocraft_engine::artboard_cmds::{hr_canvas, hr_model};
@@ -281,7 +281,7 @@ pub fn draw_guides(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform,
     let guides = edit.or_else(|| preview.as_ref().map(|(guides, _)| guides)).unwrap_or(&doc.guides);
     let (guide, style) =
         (preview.as_ref().map(|(_, color)| *color).unwrap_or_else(|| pref_color(&g.guide_color, Color32::from_rgb(74, 255, 255))), g.guide_style);
-    // fork: a guide runs across its own artboard only (UPSTREAM.md › The active artboard is the
+    // fork(artboards): a guide runs across its own artboard only (UPSTREAM.md › The active artboard is the
     // canvas); one with no board yet (new, previewed) across the active board.
     let line = |vertical: bool, pos: f64, color: Color32| {
         let [a, b] = match guide_board_rect(app, doc, vertical, pos) {
@@ -323,7 +323,7 @@ pub fn guide_drag_readout(app: &PhotocraftApp, d: GuideDrag) -> Option<(&'static
     let doc = &app.session.active()?.doc;
     let ur = &app.session.prefs().units_and_rulers;
     let axis = usize::from(!d.shows_vertical());
-    // fork: measured from the active artboard (UPSTREAM.md › The active artboard is the canvas).
+    // fork(artboards): measured from the active artboard (UPSTREAM.md › The active artboard is the canvas).
     let px = d.pos - crate::canvas::hr_canvas::ruler_zero(app, doc).get(axis).copied().unwrap_or(0.0);
     let extent = crate::canvas::hr_canvas::size(app, doc).get(axis).copied().unwrap_or(1.0);
     let value = match ur.rulers {
@@ -350,7 +350,7 @@ pub fn guide_at(app: &PhotocraftApp, x: f64, y: f64) -> Option<(bool, usize)> {
     }
     let doc = &app.session.active()?.doc;
     let tol = 4.0 / app.point_zoom().max(0.01) as f64;
-    // fork: a guide is grabbed only on its own artboard (UPSTREAM.md › The active artboard is the canvas).
+    // fork(artboards): a guide is grabbed only on its own artboard (UPSTREAM.md › The active artboard is the canvas).
     let on_board = |vertical: bool, g: f64| {
         guide_board_rect(app, doc, vertical, g).is_none_or(|r| {
             let along = if vertical { y } else { x };
@@ -483,7 +483,7 @@ fn ruler_scale(app: &PhotocraftApp, xf: &ViewXform, y_axis: bool) -> (f64, f64) 
 fn ruler_scale_of(app: &PhotocraftApp, doc: Option<&photocraft_doc::Document>, xf: &ViewXform, y_axis: bool) -> (f64, f64) {
     let ur = &app.session.prefs().units_and_rulers;
     let (unit, ppi) = (ur.rulers, ur.point_size.per_inch());
-    let (dpi, size) = doc.map_or((72.0, [1.0, 1.0]), |d| (d.resolution_dpi.max(1.0) as f64, crate::canvas::hr_canvas::size(app, d))); // fork: UPSTREAM.md › The active artboard is the canvas
+    let (dpi, size) = doc.map_or((72.0, [1.0, 1.0]), |d| (d.resolution_dpi.max(1.0) as f64, crate::canvas::hr_canvas::size(app, d))); // fork(artboards): UPSTREAM.md › The active artboard is the canvas
     let px_per_unit = unit.to_px(1.0, dpi, if y_axis { size[1] } else { size[0] }, ppi).max(1e-9);
     // The top ruler runs along document x, which pixel aspect correction stretches.
     let zoom = if y_axis { xf.zoom } else { xf.zoom_x() };
@@ -506,7 +506,7 @@ fn snap_to_tick(app: &PhotocraftApp, xf: &ViewXform, vertical: bool, pos: f64) -
     // A vertical guide sits at an x position, which the top ruler measures.
     let (px_per_unit, step) = ruler_scale(app, xf, !vertical);
     // Ticks count from the zero point (#2955), which a vertical guide measures along x.
-    let origin = app.session.active().map_or(0.0, |d| crate::canvas::hr_canvas::ruler_zero(app, &d.doc)[usize::from(!vertical)]); // fork: UPSTREAM.md › The active artboard is the canvas
+    let origin = app.session.active().map_or(0.0, |d| crate::canvas::hr_canvas::ruler_zero(app, &d.doc)[usize::from(!vertical)]); // fork(artboards): UPSTREAM.md › The active artboard is the canvas
     snap_px_to_tick(pos, origin, snap_tick(app.session.prefs().units_and_rulers.rulers, px_per_unit, step))
 }
 
@@ -545,7 +545,7 @@ fn paint(
     let unit = app.session.prefs().units_and_rulers.rulers;
     let whole = unit == Unit::Pixels;
     // The zero point (#2955): rulers read 0 there and count the distance from it.
-    let origin = crate::canvas::hr_canvas::ruler_zero(app, doc); // fork: UPSTREAM.md › The active artboard is the canvas
+    let origin = crate::canvas::hr_canvas::ruler_zero(app, doc); // fork(artboards): UPSTREAM.md › The active artboard is the canvas
     let mut ticks = [1.0; 2];
     for vertical in [false, true] {
         let p = p.with_clip_rect(if vertical { left } else { top });

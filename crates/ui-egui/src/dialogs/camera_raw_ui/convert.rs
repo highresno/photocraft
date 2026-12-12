@@ -115,7 +115,7 @@ pub(super) fn open_pixels(
     target: Target,
 ) -> Result<(), String> {
     let st = app.session.active().ok_or("no document")?;
-    // fork: preview the layer's artboard, not the hidden canvas (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): preview the layer's artboard, not the hidden canvas (UPSTREAM.md › Illustrator-style artboards).
     let canvas = photocraft_engine::artboard_cmds::hr_model::preview_bounds(&st.doc, layer);
     let name = st.doc.layer(layer).map(|l| l.name.clone()).unwrap_or_default();
     let mut params = params;
@@ -123,7 +123,7 @@ pub(super) fn open_pixels(
         params.encoding_gamma = photocraft_engine::lens_cmds::encoding_gamma(&st.doc);
     }
     let (area, w, h) = preview_area(canvas, &surf)?;
-    // fork: only the artboard, not the rest of the layer's pixels (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): only the artboard, not the rest of the layer's pixels (UPSTREAM.md › Illustrator-style artboards).
     let (area, w, h) = if canvas != st.doc.bounds() && !canvas.is_empty() { (canvas, canvas.width() as usize, canvas.height() as usize) } else { (area, w, h) };
     let (proxy, pw, ph, k) = box_proxy(&surf, area, w, h);
     // Coverage at the centre of each proxy block.

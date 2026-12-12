@@ -228,7 +228,7 @@ pub struct LiquifyDialog {
     pub layer: LayerId,
     layer_name: String,
     canvas: Rect,
-    /// fork: the part the preview shows, the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
+    /// fork(artboards): the part the preview shows, the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
     hr_view: Rect,
     cell: f64,
     pub field: LiquifyField,
@@ -1371,7 +1371,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         // Preview.
         let area = ERect::from_min_max(pos2(left.right(), body.top()), pos2(right.left(), body.bottom()));
         painter.rect_filled(area, 0.0, t.canvas);
-        // fork: fit and show the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
+        // fork(artboards): fit and show the layer's artboard (UPSTREAM.md › Illustrator-style artboards).
         let shown = if d.hr_view.is_empty() { d.canvas } else { d.hr_view };
         let (cw, ch) = (shown.width() as f32, shown.height() as f32);
         if d.zoom <= 0.0 {
@@ -1389,7 +1389,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             to_screen(d, area, [f64::from(d.canvas.x0), f64::from(d.canvas.y0)]),
             to_screen(d, area, [f64::from(d.canvas.x1), f64::from(d.canvas.y1)]),
         );
-        // fork: only the artboard shows.
+        // fork(artboards): only the artboard shows.
         let board =
             ERect::from_min_max(to_screen(d, area, [f64::from(shown.x0), f64::from(shown.y0)]), to_screen(d, area, [f64::from(shown.x1), f64::from(shown.y1)]));
         let clip = painter.with_clip_rect(area.intersect(board));

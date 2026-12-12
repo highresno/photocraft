@@ -812,7 +812,7 @@ impl Loader<'_> {
             layers,
             channels,
             guides: {
-                // fork: guide boards follow their boards through id remapping; a dangling one is
+                // fork(artboards): guide boards follow their boards through id remapping; a dangling one is
                 // dropped and the engine gives the guide a board again (UPSTREAM.md › The active
                 // artboard is the canvas).
                 let mut g = m.guides.clone();
@@ -836,7 +836,7 @@ impl Loader<'_> {
             variables,
             timeline,
             file_encoding: m.file_encoding,
-            hr_origin: [0, 0], // fork: not saved (UPSTREAM.md › Artboards past the top and left)
+            hr_origin: [0, 0], // fork(artboards): not saved (UPSTREAM.md › Artboards past the top and left)
             layer_comps,
             last_applied_comp: m.last_applied_comp,
             last_document_state,

@@ -337,7 +337,7 @@ fn copy(s: &mut Session, merged: bool) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let canvas = d.doc.bounds();
     let clip = if merged {
-        // fork: with no selection, Copy Merged copies the active artboard (UPSTREAM.md › The
+        // fork(artboards): with no selection, Copy Merged copies the active artboard (UPSTREAM.md › The
         // active artboard is the canvas).
         let board = crate::artboard_cmds::hr_canvas::rect(&d.doc, d.active_layer);
         lift(&merged_surface(&d.doc), d.doc.selection.as_ref(), if d.doc.selection.is_none() { board } else { canvas })?
@@ -349,7 +349,7 @@ fn copy(s: &mut Session, merged: bool) -> Result<Value> {
             copy_linked_sources(&d.doc, copies)?;
         }
         match (d.doc.layer(id).and_then(Layer::surface).filter(|_| several.is_empty()), &layers) {
-            // fork: one layer's pixels are cut at its artboard, as the canvas shows them
+            // fork(artboards): one layer's pixels are cut at its artboard, as the canvas shows them
             // (UPSTREAM.md › Layers render only inside their artboard); Copy Full Layers keeps all.
             (Some(surf), _) => {
                 Clip { components: None, layers, ..lift(surf, d.doc.selection.as_ref(), crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id))? }
@@ -522,7 +522,7 @@ fn join_board(doc: &mut Document, id: LayerId, board: LayerId, clipped: bool) {
 fn copy_mask(s: &mut Session, filter: bool) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let id = d.active_layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
-    let canvas = crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id); // fork: its board
+    let canvas = crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id); // fork(artboards): its board
     let layer = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let mask = crate::mask_view_cmds::viewed_mask(layer, filter)
         .ok_or_else(|| EngineError::Other(if filter { "the active layer has no filter mask" } else { "the active layer has no layer mask" }.into()))?;
@@ -594,7 +594,7 @@ pub(crate) fn clear_area(doc: &mut Document, id: LayerId, area: Rect, sel: Optio
 /// Paste as a new layer (or into the targeted mask or channel: [`paste_to_target`]). `in_place` keeps the original position; otherwise the pixels are centred
 /// on `center` (the view centre from the UI) or the canvas, unless they already overlap the canvas.
 fn paste(s: &mut Session, p: &Value, in_place: bool) -> Result<Value> {
-    // fork: Paste in Place keeps its spot off the boards (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): Paste in Place keeps its spot off the boards (UPSTREAM.md › Illustrator-style artboards).
     crate::artboard_cmds::hr_model::note_paste_in_place(in_place);
     let r = paste_inner(s, p, in_place);
     crate::artboard_cmds::hr_model::note_paste_in_place(false);
@@ -829,7 +829,7 @@ fn new_from_clipboard(s: &mut Session) -> Result<Value> {
     let mut l = Layer::raster(doc.next_layer_name("Layer"), target);
     *crate::pixels_mut(&mut l)? = if moved.format() == target { moved } else { moved.convert(target) };
     doc.layers.push(l);
-    crate::artboard_cmds::hr_model::ensure_if_enabled(&mut doc); // fork: UPSTREAM.md › Illustrator-style artboards
+    crate::artboard_cmds::hr_model::ensure_if_enabled(&mut doc); // fork(artboards): UPSTREAM.md › Illustrator-style artboards
     let i = s.add_document(doc, None);
     // Clipboard content has never been saved; closing this tab must ask before discarding it.
     if let Some(st) = s.active_mut() {
@@ -862,7 +862,7 @@ fn layer_via(s: &mut Session, cut: bool) -> Result<Value> {
         return Ok(json!({"layer": nid.0}));
     }
     let surf = d.doc.layer(id).and_then(Layer::surface).ok_or(EngineError::Other("the active layer has no pixels".into()))?;
-    let clip = lift(surf, d.doc.selection.as_ref(), crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id))?; // fork: its board
+    let clip = lift(surf, d.doc.selection.as_ref(), crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id))?; // fork(artboards): its board
     if clip.bounds.is_empty() {
         return Err(EngineError::Other("Could not complete the command: the selected area is empty".into()));
     }
@@ -972,7 +972,7 @@ fn auto_adjust(s: &mut Session, kind: &str) -> Result<Value> {
     let id = active_id(s)?;
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let surf = d.doc.layer(id).and_then(Layer::surface).ok_or(EngineError::Other("the active layer has no pixels".into()))?;
-    let board = crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id); // fork: its board, not the hidden canvas
+    let board = crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id); // fork(artboards): its board, not the hidden canvas
     let area = d.doc.selection.as_ref().map_or(board, |m| m.content_bounds()).intersect(&board);
     let h = histograms(surf, area);
     let clip = 0.001;
@@ -1336,7 +1336,7 @@ fn ruler_origin_cmd(s: &mut Session, p: Option<&Value>) -> Result<Value> {
         }
     };
     let label = if p.is_some() { "Set Ruler Origin" } else { "Reset Ruler Origin" };
-    // fork: the zero point is kept relative to the active artboard's corner (UPSTREAM.md › The
+    // fork(artboards): the zero point is kept relative to the active artboard's corner (UPSTREAM.md › The
     // active artboard is the canvas); `x`/`y` stay document pixels.
     let corner = s.active().map_or([0.0, 0.0], |d| crate::artboard_cmds::hr_canvas::corner(&d.doc, d.active_layer));
     let origin = if p.is_some() { [origin[0] - corner[0], origin[1] - corner[1]] } else { origin };

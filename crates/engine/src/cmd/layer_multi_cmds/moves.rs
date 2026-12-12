@@ -176,7 +176,7 @@ pub fn translate(s: &mut Session, p: &Value) -> Result<Value> {
         move_layers_wrapped(doc, &before, &moves, tile)?;
         crate::cmd::hr_flare_follow::translate(&before, doc, &ids, dx, dy); // fork: effect points move with the layer, empty or not
         // In the same step, so Undo takes the move and the change of board back together.
-        // fork: with the artboard model on, only the board under the pointer at release counts
+        // fork(artboards): with the artboard model on, only the board under the pointer at release counts
         // (UPSTREAM.md › Artboards work like canvases).
         let nested = match (nest, crate::artboard_cmds::hr_model::drop_board(doc, p)) {
             (false, _) => Vec::new(),
@@ -250,7 +250,7 @@ pub(crate) fn auto_nest(doc: &mut Document, ids: &[LayerId]) -> Vec<LayerId> {
     nest_with(doc, ids, &|b| b.map(|b| board_under(&boards, b)))
 }
 
-/// fork: the layers `ids` join board `board` whatever their position (UPSTREAM.md › Artboards
+/// fork(artboards): the layers `ids` join board `board` whatever their position (UPSTREAM.md › Artboards
 /// work like canvases): the board under the pointer at a Move release, the board in view for a
 /// paste, or the board a layer on no board is given. Same rules as [`auto_nest`] otherwise.
 pub(crate) fn nest_into(doc: &mut Document, ids: &[LayerId], board: LayerId) -> Vec<LayerId> {
@@ -276,7 +276,7 @@ fn nest_with(doc: &mut Document, ids: &[LayerId], pick: &dyn Fn(Option<photocraf
         if l.clipped && crate::clip_group::base_of(doc, l.id).is_some() {
             continue;
         }
-        // fork: an effect layer has no place of its own (UPSTREAM.md › Illustrator-style artboards).
+        // fork(artboards): an effect layer has no place of its own (UPSTREAM.md › Illustrator-style artboards).
         let bounds = crate::artboard_cmds::hr_model::nest_bounds(l).filter(|b| !b.is_empty());
         let Some(to) = pick(bounds) else { continue };
         let from = doc.artboard_of(l.id);
@@ -311,7 +311,7 @@ fn nest_with(doc: &mut Document, ids: &[LayerId], pick: &dyn Fn(Option<photocraf
             },
             None => {
                 let above = from.and_then(|b| doc.layers.iter().position(|t| t.id == b)).map_or(doc.layers.len(), |i| i + 1);
-                // fork: off every board goes above every board, so no board's background hides it
+                // fork(artboards): off every board goes above every board, so no board's background hides it
                 // (UPSTREAM.md › Illustrator-style artboards).
                 let above = if crate::artboard_cmds::hr_model::enabled() { doc.layers.len() } else { above };
                 let count = left.iter_mut().find(|(b, _)| Some(*b) == from);

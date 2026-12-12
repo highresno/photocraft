@@ -42,7 +42,7 @@ pub struct LayersPanelOptions {
     pub add_copy_to_copied_layers_and_groups: bool,
     pub preview_on_canvas_when_reordering_layers: bool,
     pub show_layer_mask_badges: bool,
-    /// fork: the Layers panel lists every artboard's layers, not only the active artboard's
+    /// fork(artboards): the Layers panel lists every artboard's layers, not only the active artboard's
     /// (UPSTREAM.md › Artboards panel).
     pub hr_all_artboards: bool,
     /// fork(layers-panel): the Finder's search text (not saved) and type chip ("" = All) (UPSTREAM.md › Finder Layers panel).

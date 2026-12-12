@@ -29,7 +29,7 @@ pub struct CommandSpec {
 
 /// Image › Image Rotation by a right angle or a flip (pixels, vectors, guides, … all move).
 fn turn(s: &mut Session, label: &str, t: crate::canvas_geom::Turn) -> Result<Value> {
-    // fork: the active artboard turns alone (UPSTREAM.md › The active artboard is the canvas).
+    // fork(artboards): the active artboard turns alone (UPSTREAM.md › The active artboard is the canvas).
     if let Some(r) = crate::artboard_cmds::hr_board_ops::turn(s, label, t) {
         return r;
     }
@@ -336,10 +336,10 @@ fn build() -> Vec<CommandSpec> {
                         Some(Color::rgba(c[0], c[1], c[2], c[3]))
                     }
                 };
-                // fork: every new document is an artboard (UPSTREAM.md › Illustrator-style artboards).
+                // fork(artboards): every new document is an artboard (UPSTREAM.md › Illustrator-style artboards).
                 let mut doc = if crate::artboard_cmds::hr_model::enabled() || p.get("artboard").and_then(Value::as_bool).unwrap_or(false) {
                     let mut d = crate::artboard_cmds::new_artboard_document(name, Size::new(w, h), mode, depth, background);
-                    // fork: with a background colour the new board holds only its Background fill
+                    // fork(artboards): with a background colour the new board holds only its Background fill
                     // layer, no empty Layer 1 (UPSTREAM.md › New documents get only the Background).
                     if crate::artboard_cmds::hr_model::enabled() && background.is_some() {
                         for board in &mut d.layers {
@@ -363,7 +363,7 @@ fn build() -> Vec<CommandSpec> {
                     d
                 };
                 doc.resolution_dpi = res;
-                crate::artboard_cmds::hr_model::ensure_if_enabled(&mut doc); // fork: background as a fill layer (UPSTREAM.md › Illustrator-style artboards)
+                crate::artboard_cmds::hr_model::ensure_if_enabled(&mut doc); // fork(artboards): background as a fill layer (UPSTREAM.md › Illustrator-style artboards)
                 // Photoshop's New Document › Color Profile: tag the document with another profile
                 // than the working space (#321). Checked before the document opens.
                 if let Some(spec) = p.get("profile").and_then(Value::as_str).filter(|spec| !matches!(*spec, "working" | "none")) {
@@ -462,7 +462,7 @@ fn build() -> Vec<CommandSpec> {
         ),
         // Select
         cmd!("select.all", "All", ["Select"], Some("Cmd+A"), "{}", has_doc, |s, _| {
-            // fork: the active artboard (UPSTREAM.md › The active artboard is the canvas).
+            // fork(artboards): the active artboard (UPSTREAM.md › The active artboard is the canvas).
             let canvas = crate::artboard_cmds::hr_canvas::rect_of(s);
             s.edit("Select All", |doc, _| {
                 let mut m = Surface::new(photocraft_color::PixelFormat::GRAY8);
@@ -484,7 +484,7 @@ fn build() -> Vec<CommandSpec> {
             Ok(Value::Null)
         }),
         cmd!("select.inverse", "Inverse", ["Select"], Some("Cmd+Shift+I"), "{}", has_selection, |s, _| {
-            let canvas = crate::artboard_cmds::hr_canvas::rect_of(s); // fork: UPSTREAM.md › The active artboard is the canvas
+            let canvas = crate::artboard_cmds::hr_canvas::rect_of(s); // fork(artboards): UPSTREAM.md › The active artboard is the canvas
             s.edit("Inverse", |doc, _| {
                 let old = doc.selection.take().unwrap_or_else(|| Surface::new(photocraft_color::PixelFormat::GRAY8));
                 doc.selection = Some(photocraft_algo::selection::inverse_surface(&old, canvas.unwrap_or_else(|| doc.bounds())));

@@ -326,7 +326,7 @@ pub(crate) fn dock_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, group: crate
         (Group::Navigator, 0) => navigator(app, ui),
         (Group::Navigator, 1) => crate::histogram_panel::show(app, ui),
         (Group::Navigator, 2) => info_panel(app, ui),
-        (Group::Navigator, _) => super::hr_artboards::panel(app, ui), // fork: UPSTREAM.md › Artboards panel
+        (Group::Navigator, _) => super::hr_artboards::panel(app, ui), // fork(artboards): UPSTREAM.md › Artboards panel
         (Group::History, 0) => history(app, ui),
         (Group::History, 1) => crate::actions::panel(app, ui),
         (Group::History, _) => crate::comps_ui::panel(app, ui),

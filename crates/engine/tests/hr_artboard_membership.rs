@@ -1,4 +1,4 @@
-//! fork: Illustrator-style artboards (UPSTREAM.md › Illustrator-style artboards): which board a
+//! fork(artboards): Illustrator-style artboards (UPSTREAM.md › Illustrator-style artboards): which board a
 //! layer belongs to after an edit. Its own binary, since the model is a process-wide switch.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -172,7 +172,7 @@ fn image_size_is_the_active_boards() {
     assert!(c.width() < 40, "and is smaller: {c:?}");
 }
 
-// fork: the active artboard is the canvas (UPSTREAM.md › The active artboard is the canvas).
+// fork(artboards): the active artboard is the canvas (UPSTREAM.md › The active artboard is the canvas).
 
 /// A document with board A (100×80) and board B beside it; the active layer is a square on B.
 fn two_boards() -> (Session, LayerId, LayerId) {

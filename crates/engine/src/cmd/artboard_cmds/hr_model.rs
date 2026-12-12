@@ -1,4 +1,4 @@
-//! fork: Illustrator-style artboards (UPSTREAM.md › Illustrator-style artboards).
+//! fork(artboards): Illustrator-style artboards (UPSTREAM.md › Illustrator-style artboards).
 //!
 //! In Magnus's Photo there is no Photoshop canvas any more: the work is always on an artboard.
 //! While [`set_enabled`] is on (the desktop app turns it on; tests and the CLI leave it off):
@@ -53,7 +53,7 @@ pub fn boards_locked() -> bool {
     enabled() && !EDITING.load(Ordering::Relaxed)
 }
 
-/// fork: the document was moved by (`dx`, `dy`) to keep every board right of and below the canvas
+/// fork(artboards): the document was moved by (`dx`, `dy`) to keep every board right of and below the canvas
 /// origin; the canvas follows [`Document::hr_origin`] so nothing jumps on screen.
 pub(crate) fn note_shift(doc: &mut Document, dx: i32, dy: i32) {
     doc.hr_origin = [doc.hr_origin[0].saturating_add(i64::from(dx)), doc.hr_origin[1].saturating_add(i64::from(dy))];
@@ -471,7 +471,7 @@ pub(crate) fn transparent_boards(doc: &mut Document) {
     }
 }
 
-/// fork: a new board's "Background" Solid Color fill layer, fully locked so clicks on the canvas
+/// fork(artboards): a new board's "Background" Solid Color fill layer, fully locked so clicks on the canvas
 /// reach the layers above it (Magnus 2026-12-10; UPSTREAM.md › Locked layers stay locked). The
 /// padlock on its row unlocks it.
 pub(crate) fn locked_background(colour: photocraft_color::Color) -> Layer {

@@ -231,7 +231,7 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) ->
         return false;
     }
     let Some(doc) = app.session.active().map(|d| d.doc.clone()) else { return true };
-    // fork: the Artboard tool itself unlocks the boards (UPSTREAM.md › Edit Artboards toggle).
+    // fork(artboards): the Artboard tool itself unlocks the boards (UPSTREAM.md › Edit Artboards toggle).
     crate::tools::hr_edit_artboards::sync(app);
     match ev {
         ToolEvent::Down { x, y, .. } => {
@@ -239,7 +239,7 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) ->
             // A "+" button: a board the size of the selected one on that side (⌥: a copy).
             if let Some((id, side)) = plus_at(app, p) {
                 app.ui.artboard_tool.drag = None;
-                // fork: a new empty board gets the bar's background, as a drawn one does.
+                // fork(artboards): a new empty board gets the bar's background, as a drawn one does.
                 let params = json!({"layer": id.0, "side": side, "duplicate": mods.alt});
                 let params = if mods.alt { params } else { bar::with_background(app, params) };
                 let r = app.run("layer.artboard.addBeside", params);
@@ -312,7 +312,7 @@ fn press_selects(app: &PhotocraftApp, doc: &Document, id: LayerId) -> Option<Lay
     Some(doc.layer(id).and_then(Layer::children).and_then(<[Layer]>::last).map_or(id, |c| c.id))
 }
 
-/// fork: the press the tool hit-tests. Snapping can pull a press off a "+" button or a handle
+/// fork(artboards): the press the tool hit-tests. Snapping can pull a press off a "+" button or a handle
 /// onto the board's edge, and the click then did nothing (or started a new board); a press that
 /// hits one unsnapped keeps its own spot, as Free Transform's handles do.
 pub(crate) fn press_event(app: &PhotocraftApp, raw: ToolEvent, snapped: ToolEvent) -> ToolEvent {
@@ -383,7 +383,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
         let r = app.run("layer.artboard.set", p);
         report(app, r);
     }
-    // fork: artboards are transparent; the background is a layer (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): artboards are transparent; the background is a layer (UPSTREAM.md › Illustrator-style artboards).
     if !photocraft_engine::artboard_cmds::hr_model::enabled() {
         bar::background(app, ui);
     }

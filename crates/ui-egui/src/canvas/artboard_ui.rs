@@ -29,7 +29,7 @@ pub fn pasteboard_quads(xf: &ViewXform, doc: &Document) -> Vec<[Pos2; 4]> {
         .filter(|b| !b.is_empty() && !b.contains_rect(&canvas))
         .collect();
     let boards: Vec<photocraft_geom::Rect> = doc.artboards().iter().map(|b| b.2.rect.intersect(&canvas)).filter(|r| !r.is_empty()).collect();
-    // fork: the pasteboard reaches a few screen pixels past the canvas edge, so no seam of the
+    // fork(artboards): the pasteboard reaches a few screen pixels past the canvas edge, so no seam of the
     // canvas (a thin light line) shows along it (UPSTREAM.md › Illustrator-style artboards).
     let m = (4.0 / xf.zoom.max(0.001)).ceil().clamp(1.0, 1_000_000.0) as i32;
     let canvas = photocraft_geom::Rect::new(canvas.x0.saturating_sub(m), canvas.y0.saturating_sub(m), canvas.x1.saturating_add(m), canvas.y1.saturating_add(m));
@@ -117,7 +117,7 @@ pub fn fit_artboard(app: &mut PhotocraftApp) -> Result<Value, String> {
     })
 }
 
-/// fork: View › Fit All Artboards on Screen (Shift+F): every board in view (UPSTREAM.md › The
+/// fork(artboards): View › Fit All Artboards on Screen (Shift+F): every board in view (UPSTREAM.md › The
 /// active artboard is the canvas); F fits the active board.
 pub fn fit_all_artboards(app: &mut PhotocraftApp) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document")?;
@@ -191,7 +191,7 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
             edit = Some(json!({"layer": layer.id.0, "x": x.round(), "y": y.round(), "coalesce": key("xy")}));
         }
     });
-    // fork: artboards are transparent; the background is a layer (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): artboards are transparent; the background is a layer (UPSTREAM.md › Illustrator-style artboards).
     let hr = photocraft_engine::artboard_cmds::hr_model::enabled();
     if !hr {
         ui.add_space(4.0);
@@ -324,7 +324,7 @@ mod tests {
         assert!((area - (5000.0 + EDGE - 2000.0)).abs() < 0.5);
     }
 
-    /// fork: at zoom 1 the pasteboard reaches 4 px past each canvas edge (no seam), so a
+    /// fork(artboards): at zoom 1 the pasteboard reaches 4 px past each canvas edge (no seam), so a
     /// 100×50 canvas gains this much pasteboard around it.
     const EDGE: f32 = 108.0 * 58.0 - 5000.0;
 

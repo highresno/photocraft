@@ -269,7 +269,7 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
         pw = scaled_dimension(p, "width", scale, "image.imageSize")?;
         ph = scaled_dimension(p, "height", scale, "image.imageSize")?;
     }
-    // fork: with Illustrator-style artboards the sizes are the active artboard's: the whole
+    // fork(artboards): with Illustrator-style artboards the sizes are the active artboard's: the whole
     // document scales by the same factor, so that board gets exactly the size asked for and the
     // others keep their proportions to it (UPSTREAM.md › Illustrator-style artboards).
     let board = crate::artboard_cmds::hr_model::image_size_board(s);
@@ -341,7 +341,7 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
             Method::Automatic => Resample::BicubicSharper,
         };
         resample_doc_with_styles(doc, "image.imageSize", nw, nh, filter, scale_styles)?;
-        // fork: the active artboard gets exactly the size asked for, past rounding.
+        // fork(artboards): the active artboard gets exactly the size asked for, past rounding.
         if let Some((id, r)) = board {
             crate::artboard_cmds::hr_model::snap_board_size(doc, id, r, (ow, oh), (nw, nh), typed);
         }
@@ -350,7 +350,7 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
     // The size the document has now: without resampling `width`/`height` are ignored (#1815).
     let st = s.active().ok_or(EngineError::NoDocument)?;
     if let Some(r) = board.and_then(|(id, _)| st.doc.layer(id)).and_then(|l| l.artboard()).map(|a| a.rect) {
-        return Ok(json!({ "width": r.width(), "height": r.height() })); // fork: the artboard's size
+        return Ok(json!({ "width": r.width(), "height": r.height() })); // fork(artboards): the artboard's size
     }
     let size = st.doc.size;
     Ok(json!({ "width": size.width, "height": size.height }))
@@ -725,7 +725,7 @@ fn extension_color(s: &Session, p: &Value) -> [f32; 4] {
 fn canvas_size(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let (ow, oh) = (d.doc.size.width as f64, d.doc.size.height as f64);
-    // fork: sizes are the active artboard's (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): sizes are the active artboard's (UPSTREAM.md › Illustrator-style artboards).
     let (ow, oh) = crate::artboard_cmds::hr_model::active_board(s)
         .filter(|_| crate::artboard_cmds::hr_model::enabled())
         .map_or((ow, oh), |(_, r)| (f64::from(r.width()), f64::from(r.height())));
@@ -747,7 +747,7 @@ fn canvas_size(s: &mut Session, p: &Value) -> Result<Value> {
     let (nw, nh) = if relative { (ow + w, oh + h) } else { (w, h) };
     let (nw, nh) = (nw.round().clamp(1.0, 300_000.0) as u32, nh.round().clamp(1.0, 300_000.0) as u32);
     let (ax, ay) = anchor_factors("image.canvasSize", p.get("anchor").and_then(Value::as_str).unwrap_or("center"))?;
-    // fork: Image › Artboard Size changes the active artboard (UPSTREAM.md › Illustrator-style artboards).
+    // fork(artboards): Image › Artboard Size changes the active artboard (UPSTREAM.md › Illustrator-style artboards).
     if let Some(r) = crate::artboard_cmds::hr_model::artboard_size(s, (nw, nh), (ax, ay)) {
         return r;
     }
@@ -869,7 +869,7 @@ fn crop_with(s: &mut Session, p: &Value, keep_background: bool) -> Result<Value>
     if r.is_empty() {
         return Err(EngineError::Other("nothing to crop: pass x/y/width/height or make a selection".into()));
     }
-    // fork: the Crop tool's frame resizes the active artboard when the canvas crop wouldn't
+    // fork(artboards): the Crop tool's frame resizes the active artboard when the canvas crop wouldn't
     // (several boards, or a board that no longer fills the canvas) (UPSTREAM.md › Illustrator-style artboards).
     if explicit.is_some()
         && target.size.is_none()
@@ -1142,7 +1142,7 @@ fn turned_crop_source(old: Size, new: Size, angle: f64, target: Rect) -> Rect {
 
 /// Image → Trim.
 fn trim(s: &mut Session, p: &Value) -> Result<Value> {
-    // fork: the active artboard is trimmed (UPSTREAM.md › The active artboard is the canvas).
+    // fork(artboards): the active artboard is trimmed (UPSTREAM.md › The active artboard is the canvas).
     if let Some(r) = crate::artboard_cmds::hr_board_ops::trim(s, p) {
         return r;
     }
@@ -1290,7 +1290,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         spec!(
             "image.canvasSize",
-            "Artboard Size…", // fork: was Canvas Size (UPSTREAM.md › Illustrator-style artboards)
+            "Artboard Size…", // fork(artboards): was Canvas Size (UPSTREAM.md › Illustrator-style artboards)
             ["Image"],
             r##"{"width":number,"height":number,"units":"px|percent"="px" (percent uses each current side; absolute sizes only),"relative":bool=false,"anchor":"topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight"="center","extensionColor":"background|foreground|white|black|transparent|#rrggbb"="background"}"##,
             has_doc,

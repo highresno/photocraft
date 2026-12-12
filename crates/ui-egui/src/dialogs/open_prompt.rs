@@ -337,7 +337,7 @@ fn open(app: &mut PhotocraftApp, held: Held, action: Option<&str>) -> Result<Val
         if smart_object {
             photocraft_engine::file_cmds::admit_as_smart_object(&mut app.session, doc)
         } else {
-            photocraft_engine::artboard_cmds::hr_model::ensure_if_enabled(&mut doc); // fork: UPSTREAM.md › Illustrator-style artboards
+            photocraft_engine::artboard_cmds::hr_model::ensure_if_enabled(&mut doc); // fork(artboards): UPSTREAM.md › Illustrator-style artboards
             app.session.add_document(doc, None)
         }
     } else if smart_object {

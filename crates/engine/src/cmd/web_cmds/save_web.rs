@@ -231,7 +231,7 @@ fn save_for_web_impl(s: &mut Session, p: &Value, write: &mut dyn FnMut(&str, &[u
     // just as Session::execute does before dispatching the native command.
     crate::float_cmds::before_command(s, cmd)?;
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let doc = crate::artboard_cmds::hr_model::flat_view(&d.doc).into_owned(); // fork: UPSTREAM.md › The active artboard is the canvas
+    let doc = crate::artboard_cmds::hr_model::flat_view(&d.doc).into_owned(); // fork(artboards): UPSTREAM.md › The active artboard is the canvas
     let (wdoc, sx, sy) = web_document(&doc, p, &st)?;
     let buf = photocraft_compose::flatten(&wdoc);
     let bw = wdoc.size.width as usize;

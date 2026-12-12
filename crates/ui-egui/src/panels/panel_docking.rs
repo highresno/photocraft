@@ -39,7 +39,7 @@ const PANELS: &[(&str, &str, Group)] = &[
     ("navigator", "Navigator", Group::Navigator),
     ("histogram", "Histogram", Group::Navigator),
     ("info", "Info", Group::Navigator),
-    ("artboards", "Artboards", Group::Navigator), // fork: UPSTREAM.md › Artboards panel
+    ("artboards", "Artboards", Group::Navigator), // fork(artboards): UPSTREAM.md › Artboards panel
     ("history", "History", Group::History),
     ("actions", "Actions", Group::History),
     ("layerComps", "Layer Comps", Group::History),
