@@ -2269,6 +2269,11 @@ the same commit. Format:
   card follows size changes. Same file, `home_presets`.
 - Arrow keys (2026-12-07): arrow keys move the selected preset card (two per row) and fill the
   details, while no field or dropdown has the keyboard. Same file, `body`.
+- Save prompt (2026-12-12): closing an unsaved document from the strip kept its save prompt but
+  then lost the New Document tab (Home clears itself when the document count changes). The strip
+  now remembers the count (`PhotocraftApp::hr_keep_new_tab`, `lib.rs` + `app.rs` `fork(shell)`
+  lines) and `hr_new_tab::follow_close`, called at the top of `home_screen_up` (`app/frame.rs`,
+  one `fork(shell)` line), opens the tab again once the document has closed; Cancel leaves it.
 
 ### Centred Home screen (since 2026-12-05)
 - Area: [docs/fork/shell.md](docs/fork/shell.md)

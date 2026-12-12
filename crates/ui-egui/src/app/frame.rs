@@ -26,6 +26,7 @@ impl PhotocraftApp {
     /// draws no tool strip, options bar, status bar or docks under Home, and the canvas area
     /// draws Home itself; both ask here so they cannot disagree.
     pub(crate) fn home_screen_up(&mut self) -> bool {
+        crate::canvas::tabs::hr_new_tab::follow_close(self); // fork(shell): keep the New Document tab
         let opening = !self.jobs.opens.is_empty();
         let n = self.session.documents().len();
         !opening && self.ui.chrome.shows_home(n, self.session.prefs().general.auto_show_home_screen)

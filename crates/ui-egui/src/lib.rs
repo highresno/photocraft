@@ -776,6 +776,9 @@ pub struct PhotocraftApp {
     /// fork(menus-prompts): where a document tab's × or middle click was, so its save prompt opens there
     /// (UPSTREAM.md › Save prompt at the pointer). Taken by `discard_ui::intercept`.
     pub(crate) discard_at: Option<egui::Pos2>,
+    /// fork(shell): a document closed from the New Document tab's strip, waiting on its save prompt
+    /// (the document count then); the tab comes back once it closes (`hr_new_tab::follow_close`).
+    pub(crate) hr_keep_new_tab: Option<usize>,
     /// The Open or Save dialog in progress, and the action waiting on it (see `file_dialog`).
     pub(crate) file_dialog: Option<file_dialog::Pending>,
     /// A Save As or Save a Copy to a TIFF parked behind the TIFF Options prompt (see `tiff_options_ui`).

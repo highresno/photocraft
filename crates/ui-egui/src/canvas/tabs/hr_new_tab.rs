@@ -141,8 +141,27 @@ fn finish(app: &mut PhotocraftApp, ctx: &egui::Context, (activate, close, dismis
         open_tab_clicks(app, activate, None, None);
     }
     if let Some(i) = close {
+        let before = app.session.documents().len();
         super::close_at_pointer(app, ctx, i); // fork(menus-prompts): save prompt at the pointer
-        // Closing another document keeps the New Document tab open.
+        // Closing another document keeps the New Document tab open: now when it closed at once,
+        // or once its save prompt (and any save it starts) is done.
+        if app.discard.is_some() {
+            app.hr_keep_new_tab = Some(before);
+        }
         open(app);
+    }
+}
+
+/// Once per frame, before Home is judged: brings the New Document tab back after a document closed
+/// from its strip went through the save prompt (the count change would otherwise dismiss it).
+/// A cancelled prompt leaves the count, and the tab, as they were.
+pub(crate) fn follow_close(app: &mut PhotocraftApp) {
+    let Some(before) = app.hr_keep_new_tab else { return };
+    let now = app.session.documents().len();
+    if now < before {
+        app.hr_keep_new_tab = None;
+        open(app);
+    } else if app.discard.is_none() && !app.saving() && app.file_dialog.is_none() {
+        app.hr_keep_new_tab = None;
     }
 }

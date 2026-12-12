@@ -215,6 +215,7 @@ impl PhotocraftApp {
             hr_rt: Default::default(),
             discard: None,
             discard_at: None, // fork(menus-prompts): save prompt at the pointer
+            hr_keep_new_tab: None, // fork(shell): New Document tab survives a save prompt
             file_dialog: None,
             tiff_options: None,
             tiff_remembered: Default::default(),

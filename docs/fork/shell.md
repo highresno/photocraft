@@ -27,7 +27,8 @@ Slug: `shell` · Code tag: `fork(shell)` · Last reviewed: 2026-12-12
   (when an image is copied), Last used, Square 1024 x 1024, Full HD 1920 x 1080, then presets
   saved with **Add** beside the Name field (right-click › Delete). Click picks, double-click,
   Create or Enter makes the document; arrow keys move between cards; a newly copied image
-  selects Clipboard when Imagine gets focus back. (Short New Document dialog and Home presets;
+  selects Clipboard when Imagine gets focus back. Closing another document from the strip keeps the New Document
+  tab, also after its save prompt. (Short New Document dialog and Home presets;
   New Document tab on Ctrl+N; New Document tab keeps the tab look)
 - **Background as a fill layer.** New documents get a Solid Color fill layer "Background" in the
   chosen colour (locked since 2026-12-10, see `locks`), not upstream's pixel Background.
@@ -173,8 +174,6 @@ Slug: `shell` · Code tag: `fork(shell)` · Last reviewed: 2026-12-12
 
 - `hr_new_tab::studio_strip` is a copy of upstream's Studio tab drawing; it drifts when upstream
   restyles tabs.
-- Closing an unsaved document from the New Document tab strip: after the save prompt the tab
-  closes too (the Home flag clears when the document count changes later).
 - Upstream's theme code (other themes, pickers, pro tab strip branch in `hr_new_tab::strip`) stays
   as dead weight so syncs merge.
 - Upstream's New Document / Preferences UI tests are ignored, so the fork's dialog has little test
@@ -185,3 +184,5 @@ Slug: `shell` · Code tag: `fork(shell)` · Last reviewed: 2026-12-12
 - 2026-12-04..09: built (see UPSTREAM.md entries named above).
 - 2026-12-12: area review: retagged `fork(shell)`, Darken / Lighten Interface step UI Brightness,
   UI Brightness box takes math, search aliases, engine test updated to the locked Background.
+- 2026-12-12: closing an unsaved document from the New Document tab's strip keeps the tab after
+  the save prompt (`PhotocraftApp::hr_keep_new_tab`, `hr_new_tab::follow_close`).
