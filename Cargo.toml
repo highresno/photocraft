@@ -126,7 +126,7 @@ opt-level = 0
 lto = "thin"
 codegen-units = 1
 
-# fork: the builds Magnus's update button makes on his PC (FORK.md): release speed without LTO,
+# fork(updater): the builds Magnus's update button makes on his PC (FORK.md): release speed without LTO,
 # incremental, so a small change rebuilds in tens of seconds.
 [profile.hr]
 inherits = "release"

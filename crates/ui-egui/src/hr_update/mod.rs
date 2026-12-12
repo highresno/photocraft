@@ -1,5 +1,5 @@
-//! fork: Magnus's standard update system (see FORK.md): the round button beside the theme toggle,
-//! its popover, two channels (Stable = `main`, Experimental = `experimental`), local incremental
+//! fork(updater): Magnus's standard update system (see FORK.md, docs/fork/updater.md): the round
+//! button at the right end of the title bar, its popover, two channels (Stable = `main`, Experimental = `experimental`), local incremental
 //! builds, crash rollback through the `photocraft-hr` launcher.
 //!
 //! Active only when the app was started by the launcher (`PHOTOCRAFT_HR_HOME` is set); a plain
@@ -100,7 +100,7 @@ struct Hr {
     overlay: Option<Overlay>,
     countdown: Option<Instant>,
     close_at: Option<Instant>,
-    /// fork: a restart waiting on the save prompt (commit, whether the prompt has shown). The
+    /// fork(updater): a restart waiting on the save prompt (commit, whether the prompt has shown). The
     /// overlay waits until every document is answered, so it never covers the prompt.
     close_wait: Option<(String, bool, Instant)>,
     /// Heads a toast was already shown for.
@@ -133,12 +133,12 @@ impl Hr {
             }
         };
         let running = photocraft_engine::build_info::git_sha().map(str::to_string).unwrap_or_else(|| state.installed.commit.clone());
-        // fork: the shortcuts are named "Imagine" now; replace old ones once, off the UI thread.
+        // fork(updater): the shortcuts are named "Imagine" now; replace old ones once, off the UI thread.
         let shortcut_home = home.clone();
         if let Err(e) = std::thread::Builder::new().name("hr-shortcuts".into()).spawn(move || engine::rename_shortcuts(&shortcut_home)) {
             log::warn!("Updates: {e}");
         }
-        // fork: ffmpeg for video, downloaded once in the background (UPSTREAM.md › Animation mode).
+        // fork(animation): ffmpeg for video, downloaded once in the background (UPSTREAM.md › Animation mode).
         let ffmpeg_home = home.clone();
         if let Err(e) = std::thread::Builder::new().name("hr-ffmpeg".into()).spawn(move || engine::ensure_ffmpeg(&ffmpeg_home)) {
             log::warn!("Updates: {e}");
@@ -474,7 +474,7 @@ impl Hr {
         });
     }
 
-    /// fork: follows the save prompt a restart opened. All answered: show the overlay while the
+    /// fork(updater): follows the save prompt a restart opened. All answered: show the overlay while the
     /// app closes. Cancelled: keep the app, and the helper installs at the next exit.
     fn follow_close_wait(&mut self, unsaved: bool, asking: bool) {
         let Some((commit, seen, since)) = self.close_wait.as_mut() else { return };
@@ -609,7 +609,7 @@ pub(crate) fn open_and_check(app: &mut PhotocraftApp, ctx: &egui::Context) -> bo
 /// Once per frame.
 pub(crate) fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let unsaved = app.has_unsaved_work();
-    let asking = app.discard.is_some(); // fork: the save prompt is up
+    let asking = app.discard.is_some(); // fork(updater): the save prompt is up
     if let Some(h) = hr(app) {
         h.tick(ctx, unsaved, asking);
     }
@@ -621,7 +621,7 @@ pub(crate) fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
 pub(crate) fn button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let Some(h) = hr(app) else { return };
     let t = Tokens::get(ui.ctx());
-    // fork: the options bar's control height, with the progress ring on the button's own edge so
+    // fork(updater): the options bar's control height, with the progress ring on the button's own edge so
     // nothing reaches outside it (UPSTREAM.md › Title bar: layout menu and update button).
     let side = crate::widgets::bar::CONTROL_H;
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());

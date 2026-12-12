@@ -937,7 +937,7 @@ fn about_tab_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, tab: &str) {
         "contributors" => crate::credits::contributors_ui(app, ui),
         "models" => crate::credits::models_ui(ui),
         _ => {
-            // fork: app name, no upstream branding or links (UPSTREAM.md › No PhotoCraft branding)
+            // fork(updater): app name, no upstream branding or links (UPSTREAM.md › No PhotoCraft branding)
             ui.label(format!("{} — {}", crate::APP_NAME, "a personal native image editor written in Rust."));
             ui.label(crate::i18n::fmt(tl!("Version {version}"), &[("version", &photocraft_engine::build_info::long_version())]));
             ui.add_space(10.0);
@@ -972,7 +972,7 @@ pub fn title(d: &Dialog) -> String {
     match d.kind {
         DialogKind::NewDocument => "New Document".into(),
         DialogKind::About if d.fields.get("systemInfo").and_then(Value::as_bool) == Some(true) => "System Info".into(),
-        DialogKind::About => format!("About {}", crate::APP_NAME), // fork: app name
+        DialogKind::About => format!("About {}", crate::APP_NAME), // fork(updater): app name
         // fork(live-effects): called Effects; a one-effect editor is titled by its effect (UPSTREAM.md › Live Effects).
         DialogKind::LayerStyle => crate::layer_style::single_title(&d.fields).filter(|_| crate::layer_style::is_single(&d.fields)).unwrap_or("Effects").into(),
         DialogKind::Command => d.fields.get("__label").and_then(Value::as_str).unwrap_or("Command").trim_end_matches('…').to_string(),

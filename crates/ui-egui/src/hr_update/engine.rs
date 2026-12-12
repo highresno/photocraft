@@ -1,4 +1,4 @@
-//! fork: the update engine (no UI): the state file shared with the launcher, git checks, and the
+//! fork(updater): the update engine (no UI): the state file shared with the launcher, git checks, and the
 //! update job that fetches, builds, smoke-tests and stages a new build. See FORK.md.
 
 use std::io::{BufRead, BufReader, Write as _};
@@ -165,7 +165,7 @@ pub fn hide_window(c: &mut Command) {
     let _ = c;
 }
 
-/// fork: ffmpeg for opening and exporting video (UPSTREAM.md › Animation mode). Downloaded once
+/// fork(animation): ffmpeg for opening and exporting video (UPSTREAM.md › Animation mode). Downloaded once
 /// into `<home>/tools/ffmpeg/bin` (the engine looks there through `PHOTOCRAFT_HR_HOME`), a
 /// release "essentials" build; ffmpeg is a separate program the app runs, never linked in.
 /// Windows only; a failure is logged and retried at the next start.

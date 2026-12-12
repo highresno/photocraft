@@ -9,7 +9,7 @@
 #![recursion_limit = "256"]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-/// fork: the name Magnus sees (window title, Home, About). Crates, binaries and ids keep
+/// fork(updater): the name Magnus sees (window title, Home, About). Crates, binaries and ids keep
 /// `photocraft` so upstream syncs stay clean; see UPSTREAM.md "App name".
 pub const APP_NAME: &str = "Imagine";
 
@@ -40,7 +40,7 @@ pub mod frame_stages;
 pub mod gpu_memo;
 pub mod gpu_status;
 pub mod home_recent_ui;
-pub(crate) mod hr_app_name; // fork: UPSTREAM.md › No PhotoCraft branding
+pub(crate) mod hr_app_name; // fork(updater): UPSTREAM.md › No PhotoCraft branding
 pub(crate) mod hr_labels; // fork(search-names): UPSTREAM.md › One label table (GLOSSARY.md)
 pub(crate) mod hr_lock_toast; // fork(locks): UPSTREAM.md › Locked layers stay locked
 pub(crate) mod hr_search; // fork(search-names): UPSTREAM.md › Every feature in Search
@@ -72,7 +72,7 @@ pub mod theme;
 pub use titlebar::{Caption, CaptionFamily, CaptionIcon, CaptionIcons, CaptionStyle, MIN_WINDOW_SIZE, RenderIconFn};
 pub(crate) mod tool_memory;
 pub mod updates_ui;
-// fork: Magnus's standard update system (FORK.md).
+// fork(updater): Magnus's standard update system (FORK.md).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod hr_update;
 pub mod widgets;
@@ -763,7 +763,7 @@ pub struct PhotocraftApp {
     /// Preferences, autosave and snapping runtime state (see `prefs_ui`, `snap_ui`).
     pub(crate) prefs_rt: prefs_ui::Runtime,
     pub(crate) updates_rt: updates_ui::Runtime,
-    /// fork: the update button's runtime (`hr_update`).
+    /// fork(updater): the update button's runtime (`hr_update`).
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) hr_rt: hr_update::Runtime,
     /// Close, Revert or Exit parked behind the unsaved-changes prompt (see `discard_ui`).

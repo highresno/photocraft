@@ -1,6 +1,6 @@
 # PhotoCraft app icon
 
-<!-- fork: Magnus's own branding. Keep this icon when syncing with upstream, even if upstream
+<!-- fork(updater): Magnus's own branding. Keep this icon when syncing with upstream, even if upstream
 changes its icon. -->
 
 **Aperture**: six camera-aperture blades around an open centre, on a soft lavender tile. It is

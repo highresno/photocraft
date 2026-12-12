@@ -47,7 +47,7 @@ fn release_of(found: &photocraft_engine::updates_cmds::Release) -> craft_update:
 }
 
 pub(crate) fn check(app: &mut PhotocraftApp, _ctx: &egui::Context, params: Value) -> Result<Value, String> {
-    // fork: Help ▸ Check for Updates opens our update popover (FORK.md).
+    // fork(updater): Help ▸ Check for Updates opens our update popover (FORK.md).
     #[cfg(not(target_arch = "wasm32"))]
     if crate::hr_update::open_and_check(app, _ctx) {
         return Ok(serde_json::json!({"status": "checking"}));

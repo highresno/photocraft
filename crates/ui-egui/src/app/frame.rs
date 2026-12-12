@@ -82,7 +82,7 @@ impl PhotocraftApp {
         prefs_ui::tick(self, ctx);
         updates_ui::tick(self, ctx);
         #[cfg(not(target_arch = "wasm32"))]
-        crate::hr_update::tick(self, ctx); // fork
+        crate::hr_update::tick(self, ctx); // fork(updater)
         crate::tool_cursor::hr_icon::set_crosshair(self.session.prefs().cursors.crosshair_tool_pointer); // fork(toolbar)
         // fork: an AI model that couldn't be used says so instead of falling back silently
         // (UPSTREAM.md › AI Object Selection and Select Subject).
@@ -423,7 +423,7 @@ impl PhotocraftApp {
         notices::show(self, &ctx);
         updates_ui::show(self, &ctx);
         #[cfg(not(target_arch = "wasm32"))]
-        crate::hr_update::show(self, &ctx); // fork
+        crate::hr_update::show(self, &ctx); // fork(updater)
         gpu_status::show_fallback(self, &ctx);
         kys_import::show_offer(self, &ctx);
         if self.titlebar_modal_drag(chrome) {

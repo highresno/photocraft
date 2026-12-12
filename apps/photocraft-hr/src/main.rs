@@ -1,4 +1,4 @@
-//! fork: the launcher and update swap helper for Magnus's PhotoCraft (see FORK.md).
+//! fork(updater): the launcher and update swap helper for Magnus's PhotoCraft (see FORK.md).
 //!
 //! It lives in the update home (`%LOCALAPPDATA%\PhotoCraftHR`) beside `state.json`:
 //!

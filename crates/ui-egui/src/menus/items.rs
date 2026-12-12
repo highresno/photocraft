@@ -192,7 +192,7 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
         }
     }
     hr_workspace_items(app, &mut items); // fork(panels): UPSTREAM.md › Layouts: one Default plus my own
-    // fork: no links to the original PhotoCraft's website, Discord, GitHub or issue tracker
+    // fork(updater): no links to the original PhotoCraft's website, Discord, GitHub or issue tracker
     // (UPSTREAM.md › No PhotoCraft branding).
     items.retain(|i| !matches!(i.id.as_str(), "help.discord" | "help.website" | "help.artcraftWebsite" | "help.github" | "help.reportIssue"));
     // Keep the update command with the links, ahead of System Info and About.

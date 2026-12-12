@@ -435,7 +435,7 @@ pub fn tr(lang: Lang, s: &str) -> &str {
         return v;
     }
     let out = lang.i18n().t(lang.lang, s);
-    crate::hr_app_name::interned(out).unwrap_or(out) // fork: UPSTREAM.md › No PhotoCraft branding
+    crate::hr_app_name::interned(out).unwrap_or(out) // fork(updater): UPSTREAM.md › No PhotoCraft branding
 }
 
 /// Like [`tr`], for an English string that needs a disambiguating `context`.
@@ -447,7 +447,7 @@ pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
         return v;
     }
     let out = lang.i18n().tc(lang.lang, context, s);
-    crate::hr_app_name::interned(out).unwrap_or(out) // fork: UPSTREAM.md › No PhotoCraft branding
+    crate::hr_app_name::interned(out).unwrap_or(out) // fork(updater): UPSTREAM.md › No PhotoCraft branding
 }
 
 /// A string keyed by its command id, falling back to the translation of the English `label`. Only
@@ -460,7 +460,7 @@ pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
         return v;
     }
     let out = if own_id(lang, id, label) { lang.i18n().tid(lang.lang, id, label) } else { tr(lang, label) };
-    crate::hr_app_name::interned(out).unwrap_or(out) // fork: UPSTREAM.md › No PhotoCraft branding
+    crate::hr_app_name::interned(out).unwrap_or(out) // fork(updater): UPSTREAM.md › No PhotoCraft branding
 }
 
 /// Whether `lang` has PhotoCraft's own `@id` row for `id` ([`Lang::owns`]: command ids are each
@@ -500,7 +500,7 @@ pub fn fmt(template: &str, args: &[(&str, &str)]) -> String {
 /// isolate marks, as PhotoCraft always has.
 pub fn trn(lang: Lang, n: u64, one: &str, other: &str) -> String {
     let out = lang.i18n().trn_plain(lang.lang, n, one, other);
-    crate::hr_app_name::display(&out).into_owned() // fork: UPSTREAM.md › No PhotoCraft branding
+    crate::hr_app_name::display(&out).into_owned() // fork(updater): UPSTREAM.md › No PhotoCraft branding
 }
 
 /// A test language whose PhotoCraft catalog is `source` (catalog format), so tests of lookup code

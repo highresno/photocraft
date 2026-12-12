@@ -1,4 +1,4 @@
-//! fork: no PhotoCraft branding in Magnus's Photo (UPSTREAM.md › No PhotoCraft branding). Text
+//! fork(updater): no PhotoCraft branding in Magnus's Photo (UPSTREAM.md › No PhotoCraft branding). Text
 //! shown to him says [`crate::APP_NAME`] where upstream says "PhotoCraft": every translated UI
 //! string, the status bar and notices. Ids, files, settings folders and logs are unchanged.
 

@@ -1,4 +1,4 @@
-//! fork: one Imagine at a time under Magnus's update home (UPSTREAM.md › One Imagine window).
+//! fork(updater): one Imagine at a time under Magnus's update home (UPSTREAM.md › One Imagine window).
 //!
 //! Upstream's single-instance (`single_instance`) keys its lock on the settings folder and stays
 //! out of the way when `PHOTOCRAFT_CONFIG_DIR` is set. Our launcher sets that variable for the

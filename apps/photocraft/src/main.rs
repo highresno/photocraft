@@ -42,7 +42,7 @@ mod cursor;
 mod file_dialog_probe;
 mod gpu_startup;
 #[cfg(not(target_os = "macos"))]
-mod hr_instance; // fork: one Imagine window (UPSTREAM.md › One Imagine window)
+mod hr_instance; // fork(updater): one Imagine window (UPSTREAM.md › One Imagine window)
 #[cfg(target_os = "linux")]
 mod icon_theme;
 mod launch_args;
@@ -74,7 +74,7 @@ mod startup_report;
 // Tablet support (macOS AppKit monitor, Linux X11/Wayland, Windows barrel button).
 mod tablet;
 mod ui_state;
-// fork: the original updater is off (FORK.md); its module stays for upstream syncs.
+// fork(updater): the original updater is off (FORK.md); its module stays for upstream syncs.
 #[allow(dead_code)]
 mod updates;
 mod window_frame;
@@ -155,7 +155,7 @@ fn native_options(custom_titlebar: bool) -> eframe::NativeOptions {
     eframe::NativeOptions {
         viewport: viewport
             .with_app_id(APP_ID)
-            .with_title(photocraft_ui_egui::APP_NAME) // fork: app name
+            .with_title(photocraft_ui_egui::APP_NAME) // fork(updater): app name
             .with_inner_size([1440.0, 900.0])
             .with_min_inner_size(photocraft_ui_egui::MIN_WINDOW_SIZE)
             .with_drag_and_drop(true)
@@ -228,7 +228,7 @@ fn claim_single_instance(
     // launch that sets only `PHOTOCRAFT_PRESENT_MODE` (say) has per-process options too, so it
     // keeps its own process instead of handing its files over and being ignored.
     launch_options.extend_from_slice(&single_instance::env_launch_options());
-    // fork: under the update home every build shares one lock folder, whatever channel settings it
+    // fork(updater): under the update home every build shares one lock folder, whatever channel settings it
     // has; the launcher's `--new-instance` after an update only meant "the old one has closed"
     // (UPSTREAM.md › One Imagine window).
     let hr_lock_dir = hr_instance::lock_dir();
@@ -375,7 +375,7 @@ fn main() -> eframe::Result {
     // option, a missing or bad value, a bad PHOTOCRAFT_CONTROL_PORT: issues #701, #6429, #6431)
     // names the argument on standard error and exits 2, so a launcher sees the failure. Neither
     // panics when the stream is closed or a pipe (`photocraft --help | head -1`).
-    // fork: a file opened straight on the installed build goes through the launcher (UPSTREAM.md › One Imagine window).
+    // fork(updater): a file opened straight on the installed build goes through the launcher (UPSTREAM.md › One Imagine window).
     #[cfg(not(target_os = "macos"))]
     if hr_instance::hand_to_launcher() {
         return Ok(());
@@ -516,7 +516,7 @@ fn main() -> eframe::Result {
     let created_in_callback = app_created.clone();
     let started_sentinel = sentinel.clone();
     let result = eframe::run_native(
-        photocraft_ui_egui::APP_NAME, // fork: UPSTREAM.md › No PhotoCraft branding
+        photocraft_ui_egui::APP_NAME, // fork(updater): UPSTREAM.md › No PhotoCraft branding
         options,
         Box::new(move |cc| {
             created_in_callback.store(true, std::sync::atomic::Ordering::Relaxed);

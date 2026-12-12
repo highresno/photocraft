@@ -42,7 +42,7 @@ fn open_filter_extensions(extensions: &[&str]) -> Vec<String> {
 /// picker defaults to another filter.
 const OPEN_FILTERS: &[(&str, &[&str])] = &[
     ("Photoshop", &["psd", "psb", "psdt"]),
-    ("Imagine (*.pcraft)", &["pcraft"]), // fork: UPSTREAM.md › No PhotoCraft branding
+    ("Imagine (*.pcraft)", &["pcraft"]), // fork(updater): UPSTREAM.md › No PhotoCraft branding
     ("Affinity", &["af", "afdesign", "afphoto", "afpub"]),
     ("Amiga IFF", &["iff", "lbm", "ilbm"]),
     ("BMP", &["bmp", "dib"]),
@@ -821,7 +821,7 @@ pub fn native(automation: Option<photocraft_automation::AuthorizedWorkspace>) ->
         inbox: None,
         open_url: Some(Box::new(|url: &str| open::that(url).map_err(|e| e.to_string()))),
         beep: Some(platform_beep),
-        // fork: the original updater is off; ours is hr_update (FORK.md).
+        // fork(updater): the original updater is off; ours is hr_update (FORK.md).
         check_updates: None,
         last_update: None,
         clipboard_set_image: Some({
