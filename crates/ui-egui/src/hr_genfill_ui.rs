@@ -104,6 +104,17 @@ fn key_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, provider: &str) {
     });
 }
 
+/// fork: the Remove tool's Cloud AI without a key: Add API key for the cloud model chosen for
+/// Generative Fill (FLUX Fill when that is This PC), so the key can be added right there.
+pub(crate) fn remove_key_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    if photocraft_ml::CLOUD_PROVIDERS.iter().any(|(id, _)| photocraft_ml::cloud_has_key(id)) {
+        return;
+    }
+    let chosen = app.ui.tool_options.hr_gen_model.clone();
+    let provider = photocraft_ml::CLOUD_PROVIDERS.iter().map(|(id, _)| *id).find(|id| *id == chosen).unwrap_or("flux-fill");
+    key_button(app, ui, provider);
+}
+
 /// Generate / Download / progress, depending on the model's state. Returns whether Generate was
 /// pressed.
 fn go_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, label: &str) -> bool {

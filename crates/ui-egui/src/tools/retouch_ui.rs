@@ -926,7 +926,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
                     (
                         "cloud".to_string(),
                         tl!("Cloud AI"),
-                        tl!("A cloud model with your API key (FLUX Fill or Nano Banana; add the key in the Generative Fill bar)."),
+                        tl!("A cloud model with your API key (FLUX Fill or Nano Banana; Add API key appears here when none is saved)."),
                     ),
                     ("native".to_string(), tl!("Native"), tl!("The classic fill: copies texture from around the stroke. No AI.")),
                 ],
@@ -935,6 +935,10 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
             if o.remove_mode == "local" && !photocraft_algo::remove_ai::ready() {
                 ui.label(egui::RichText::new(tl!("AI model not ready: using Native")).small().weak());
             }
+            if o.remove_mode == "cloud" {
+                crate::hr_genfill_ui::remove_key_button(app, ui); // fork: Add API key here
+            }
+            let o = &mut app.ui.tool_options;
             crate::widgets::vline(ui, 22.0);
             crate::widgets::checkbox(ui, &mut o.sample_all.remove, tl!("Sample All Layers"));
             ui.add_enabled_ui(composite, |ui| crate::widgets::checkbox(ui, &mut o.remove_new_layer, tl!("Create a new layer")));

@@ -292,7 +292,7 @@ fn ready(provider: &str) -> Result<String, Error> {
     if !PROVIDERS.iter().any(|(id, _)| *id == provider) {
         return Err(Error::Failed(format!("unknown cloud model \"{provider}\"")));
     }
-    key(provider).ok_or_else(|| Error::Failed(format!("{provider} needs an API key (set it in the Generative Fill bar's model menu)")))
+    key(provider).ok_or_else(|| Error::Failed(format!("{provider} needs an API key (Add API key next to the model menu)")))
 }
 
 /// Generative Fill with a cloud model: `req.count` images (one request each, seeds counting up).

@@ -154,7 +154,7 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
     let mode = parse_mode(p)?; // fork
     // fork: Cloud AI needs a cloud model with an API key; say so instead of quietly using another fill.
     if mode == Mode::Cloud && !photocraft_algo::remove_ai::cloud_ready() {
-        return Err(bad(CMD, "Cloud AI needs an API key: add one in the Generative Fill bar's model menu, or choose Local AI or Native"));
+        return Err(bad(CMD, "Cloud AI needs an API key: press Add API key next to Mode, or choose Local AI or Native"));
     }
     // fork: the AI fill understands more of the scene with more around the hole.
     let margin = if mode == Mode::Local && photocraft_algo::remove_ai::ready() {
