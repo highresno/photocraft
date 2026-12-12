@@ -2385,6 +2385,11 @@ the same commit. Format:
   asks per document before the restart (as since 2026-12-08). The "A change is waiting" toast's
   button says "Update and restart" (was "Save and update", which saved nothing). One question
   instead of two. Gone: `unsaved_dialog`, `press_update` (`mod.rs`), `unsaved_dialog` (`ui.rs`).
+- Since 2026-12-12 the button updates the launcher too: `run_job` builds `-p photocraft -p
+  photocraft-hr` and stages `photocraft-hr.exe` beside the app in `app/staged`; once the new
+  build is healthy, the app (`engine::refresh_launcher`, called after the health marker) swaps it
+  into the update home when it differs (Windows lets a running exe be renamed: the old one goes to
+  `photocraft-hr.exe.old`, deleted at a later start). Launcher fixes no longer need `setup.ps1`.
 - Files: `crates/ui-egui/src/hr_update/` (`mod.rs` logic, `engine.rs`, `ui.rs` drawing), `apps/photocraft-hr/`, `[profile.hr]` in `Cargo.toml`,
   `scripts/fork/setup.ps1`, and the `// fork:` lines in `crates/ui-egui/src/lib.rs`, `app.rs`,
   `app/frame.rs`, `panels/title_bar.rs`, `updates_ui.rs`, `apps/photocraft/src/services.rs`

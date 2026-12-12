@@ -510,6 +510,15 @@ impl Hr {
             }
             // One marker per started build: keep the newest few, not every build since setup.
             engine::prune(&dir, "", 20);
+            // A healthy build brings its launcher along (no setup.ps1 run for launcher fixes).
+            let home = self.home.clone();
+            if let Err(e) = std::thread::Builder::new().name("hr-launcher".into()).spawn(move || {
+                if engine::refresh_launcher(&home) {
+                    log::info!("Updates: the launcher was updated");
+                }
+            }) {
+                log::warn!("Updates: {e}");
+            }
         }
         if now.duration_since(self.started) < HEALTH_AFTER + Duration::from_secs(10) && now >= self.event_poll {
             self.event_poll = now + Duration::from_millis(500);

@@ -25,6 +25,9 @@ Slug: `updater` · Code tag: `fork(updater)` · Last reviewed: 2026-12-12
   working meanwhile); after the build, the app's own Save / Don't Save prompt asks per document,
   and the "Restarting" overlay comes only once all are answered. Cancel there keeps the app open
   and the build installs when the app closes. One question, not two (2026-12-12).
+- **The launcher updates itself**: the button builds the launcher (`photocraft-hr.exe`) with the
+  app, and a healthy new build puts a changed launcher in place. No `setup.ps1` run for launcher
+  fixes (2026-12-12).
 - **Crash rollback**: a new build that doesn't start healthy within 30 s is swapped back; the app
   shows "Crashed on launch / Going back to the previous version", a notice, and files a GitHub
   issue. A failed build is reported the same way and the app stays on the build it has.
@@ -58,6 +61,7 @@ Slug: `updater` · Code tag: `fork(updater)` · Last reviewed: 2026-12-12
 - 2026-12-07: one Imagine open at all times.
 - 2026-12-08: the restart overlay must never cover the save prompt.
 - 2026-12-12: one unsaved-work question, not two: the app's own save prompt is enough.
+- 2026-12-12: the update button brings launcher changes too (`refresh_launcher`).
 
 ## How it works
 
@@ -77,8 +81,10 @@ launcher, read once by the app), `history` (50 newest installs with their commit
 - `engine.rs` (no UI): `Channel` (branch + test hook env vars), `State`, `check` (`git
   ls-remote`, then fetch + `rev-list`/`log` when the head moved), `readable` (strips `[skip ci]`
   and `area:` prefixes), `run_job` (fetch → checkout → `cargo build --profile hr -p photocraft
-  --message-format=json` counting only non-fresh artefacts → `--version` smoke test → copy to
-  `app\staged` + `stage.json`), `report` (GitHub issue in `highresno/photocraft` through `gh`, once
+  -p photocraft-hr --message-format=json` counting only non-fresh artefacts → `--version` smoke
+  test → copy app and launcher to `app\staged` + `stage.json`), `refresh_launcher` (after the
+  health marker: a changed `app\current\photocraft-hr.exe` replaces the one in the home; the old
+  one is renamed to `photocraft-hr.exe.old`, removed at a later start), `report` (GitHub issue in `highresno/photocraft` through `gh`, once
   per open title), `rename_shortcuts` (old "Photo" / "PhotoCraft (Magnus)" → "Imagine", once),
   `prune`, and `ensure_ffmpeg` (owned by the animation area, only hosted here).
 - `mod.rs`: `Hr`, the runtime (`PhotocraftApp::hr_rt`): timers per channel, health marker after
@@ -180,8 +186,10 @@ with its own settings folder. `[profile.hr]` in `Cargo.toml`: release without LT
 - Logic goes in `mod.rs` (`Hr`) or `engine.rs` (blocking work, runs on threads); drawing in
   `ui.rs`. Use the shared buttons, toast and tokens; no own button styles.
 - New state fields: add to `engine::State` with `#[serde(default)]`; the launcher keeps unknown
-  fields because it edits `state.json` as JSON. A launcher change only reaches his PC when he runs
-  `setup.ps1` again (the button builds only `photocraft`): say so in the commit body.
+  fields because it edits `state.json` as JSON. A launcher change reaches his PC with the button
+  (since 2026-12-12): it is built with the app and swapped in by the new build once it is
+  healthy, so the swap that installs it still runs the old launcher's code. Keep `--swap`
+  compatible with what older apps stage.
 - Test with `cargo test -p photocraft-ui-egui --lib hr_update` and `cargo test -p photocraft --bin
   photocraft hr_instance`; end-to-end only in a scratch home and branch (test hook env vars).
 - Every commit's first line is a release note in the popover: plain English, no prefixes.
@@ -198,8 +206,6 @@ with its own settings folder. `[profile.hr]` in `Cargo.toml`: release without LT
 
 ## Known weaknesses
 
-- A launcher fix needs `setup.ps1` again; nothing tells Magnus when `photocraft-hr` changed.
-  In the review report.
 - The popover draws with literal sizes (372 pt wide, 13/12/15 pt text, 34 pt rows) instead of
   tokens; it matches the skill's prototype.
 - `report` needs `gh` logged in on the PC; without it failures are only logged.

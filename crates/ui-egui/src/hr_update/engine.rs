@@ -415,7 +415,8 @@ fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBoo
     let target = home.join("target");
     let mut cmd = Command::new("cargo");
     cmd.current_dir(&src)
-        .args(["build", "--profile", "hr", "-p", "photocraft", "--message-format=json-render-diagnostics"])
+        // The launcher too, so a launcher change arrives with the button (`refresh_launcher`).
+        .args(["build", "--profile", "hr", "-p", "photocraft", "-p", "photocraft-hr", "--message-format=json-render-diagnostics"])
         .env("CARGO_TARGET_DIR", &target)
         .env("PHOTOCRAFT_BUILD_SHA", &commit)
         .stdin(Stdio::null())
@@ -512,10 +513,49 @@ fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBoo
     let _ = std::fs::remove_dir_all(&staged);
     std::fs::create_dir_all(&staged).map_err(|e| JobMsg::Failed(e.to_string()))?;
     std::fs::copy(&built, staged.join(exe_name("photocraft"))).map_err(|e| JobMsg::Failed(format!("could not stage the build: {e}")))?;
+    // The launcher travels with the build; the new app puts it in place (`refresh_launcher`).
+    let launcher = target.join("hr").join(exe_name("photocraft-hr"));
+    if launcher.exists()
+        && let Err(e) = std::fs::copy(&launcher, staged.join(exe_name("photocraft-hr")))
+    {
+        log::warn!("Updates: could not stage the launcher: {e}");
+    }
     let stage = serde_json::json!({ "channel": channel, "commit": commit, "message": message });
     std::fs::write(staged.join("stage.json"), stage.to_string()).map_err(|e| JobMsg::Failed(e.to_string()))?;
     send(TEST, 3, 98.0, String::new());
     Ok(JobMsg::Ready { commit, message })
+}
+
+/// Puts the launcher that came with the installed build (`app/current/photocraft-hr`) in the update
+/// home when it differs from the one there, so launcher fixes arrive through the update button
+/// instead of a new `setup.ps1` run. Windows lets a running program be renamed but not
+/// overwritten: the old one moves to `photocraft-hr.old` (deleted at a later start), the new one
+/// is copied in, and a failed copy puts the old one back. Best effort; returns whether it changed.
+pub fn refresh_launcher(home: &Path) -> bool {
+    let name = exe_name("photocraft-hr");
+    let live = home.join(&name);
+    let old = home.join(format!("{name}.old"));
+    let _ = std::fs::remove_file(&old);
+    let Ok(new) = std::fs::read(home.join("app").join("current").join(&name)) else { return false };
+    if new.is_empty() || std::fs::read(&live).is_ok_and(|cur| cur == new) {
+        return false;
+    }
+    if live.exists()
+        && let Err(e) = std::fs::rename(&live, &old)
+    {
+        log::warn!("Updates: could not move the old launcher aside: {e}");
+        return false;
+    }
+    let tmp = home.join(format!("{name}.new"));
+    match std::fs::write(&tmp, &new).and_then(|()| std::fs::rename(&tmp, &live)) {
+        Ok(()) => true,
+        Err(e) => {
+            log::warn!("Updates: could not install the new launcher: {e}");
+            let _ = std::fs::remove_file(&tmp);
+            let _ = std::fs::rename(&old, &live);
+            false
+        }
+    }
 }
 
 /// How many build logs `logs/` keeps (one is written per update).
@@ -644,5 +684,22 @@ mod tests {
         assert_eq!(state.installed.channel, Channel::Stable);
         let back = serde_json::to_string(&state).unwrap();
         assert!(back.contains("\"future\":42"));
+    }
+
+    #[test]
+    fn refresh_launcher_installs_a_changed_launcher_once() {
+        let home = std::env::temp_dir().join(format!("hr-launcher-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let current = home.join("app").join("current");
+        std::fs::create_dir_all(&current).unwrap();
+        let name = exe_name("photocraft-hr");
+        std::fs::write(home.join(&name), b"old").unwrap();
+        std::fs::write(current.join(&name), b"new").unwrap();
+        assert!(refresh_launcher(&home));
+        assert_eq!(std::fs::read(home.join(&name)).unwrap(), b"new");
+        // Same launcher: nothing to do, and the set-aside copy is cleaned up.
+        assert!(!refresh_launcher(&home));
+        assert!(!home.join(format!("{name}.old")).exists());
+        let _ = std::fs::remove_dir_all(&home);
     }
 }

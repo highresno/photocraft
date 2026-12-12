@@ -121,7 +121,8 @@ swap helper), `[profile.hr]` in `Cargo.toml`, and the `// fork(updater):` lines 
 `target\` (build cache), `app\current\`, `app\previous\`, `photocraft-hr.exe` (the Start
 menu and desktop shortcut "Imagine" points here), `state.json`, `health\`, `logs\`.
 
-One-time setup, or to refresh the launcher after it changed (PowerShell):
+One-time setup (PowerShell; since 2026-12-12 the update button also brings launcher changes, so
+this is needed only on a new PC or to repair the install):
 
 ```powershell
 irm https://raw.githubusercontent.com/highresno/photocraft/experimental/scripts/fork/setup.ps1 | iex
