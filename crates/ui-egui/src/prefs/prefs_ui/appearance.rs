@@ -32,7 +32,7 @@ pub fn pasteboard_color(app: &PhotocraftApp) -> Option<Color32> {
 }
 
 pub(super) fn selected_theme(interface: &prefs::Interface, system: Option<egui::Theme>) -> ThemeKind {
-    // fork: Magnus uses one theme only (UPSTREAM.md › One dark theme). Saved theme prefs are ignored.
+    // fork(shell): Magnus uses one theme only (UPSTREAM.md › One dark theme). Saved theme prefs are ignored.
     if let Some(kind) = crate::theme::FIXED_THEME {
         return kind;
     }
@@ -88,8 +88,15 @@ const BRIGHTNESSES: [ThemeKind; 4] = [ThemeKind::Pro, ThemeKind::ProMedium, Them
 /// Photoshop. Another theme steps from the nearest brightness: Medium Gray for a dark one, Light
 /// Gray for a light one. The choice is saved like picking it in Preferences › Interface.
 pub(crate) fn step_brightness(app: &mut PhotocraftApp, ctx: &egui::Context, lighter: bool) -> Result<(), String> {
-    // fork: one fixed theme, nothing to step through (UPSTREAM.md › One dark theme).
+    // fork(shell): one fixed theme, so Darken / Lighten Interface step its UI Brightness instead
+    // (UPSTREAM.md › One dark theme).
     if crate::theme::FIXED_THEME.is_some() {
+        let now = app.session.prefs().interface.ui_brightness.clamp(1, 10);
+        let next = if lighter { (now + 1).min(10) } else { now.saturating_sub(1).max(1) };
+        if next != now {
+            app.run("prefs.set", json!({"path": "interface.uiBrightness", "value": next}))?;
+            sync_appearance(app, ctx);
+        }
         return Ok(());
     }
     let current = app.ui.theme;
@@ -195,7 +202,7 @@ pub(super) fn sync_tooltips(app: &PhotocraftApp, ctx: &egui::Context) {
 
 /// Resolve the saved appearance mode without changing it or either theme slot.
 pub(crate) fn sync_appearance(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    // fork: UI Brightness changes the one theme's colours live (UPSTREAM.md › One dark theme).
+    // fork(shell): UI Brightness changes the one theme's colours live (UPSTREAM.md › One dark theme).
     if crate::theme::set_studio_level(app.session.prefs().interface.ui_brightness) {
         let kind = app.ui.theme;
         app.apply_theme(ctx, kind);
@@ -291,7 +298,7 @@ pub(super) struct AppearanceRows {
 impl AppearanceRows {
     /// `query` is lowercased; empty shows every row.
     pub(super) fn matching(query: &str) -> Self {
-        // fork: no theme or appearance choices in Preferences (UPSTREAM.md › One dark theme).
+        // fork(shell): no theme or appearance choices in Preferences (UPSTREAM.md › One dark theme).
         if crate::theme::FIXED_THEME.is_some() {
             return Self { mode: false, light: false, dark: false };
         }
@@ -331,7 +338,7 @@ pub(super) fn appearance_rows(ui: &mut egui::Ui, obj: &mut Map<String, Value>, s
     obj.insert("favoriteThemes".into(), json!(favorites));
 }
 
-/// fork: a 1 (darker) to 10 (lighter) slider row for the Appearance grid, 5 = the default look:
+/// fork(shell, layers-panel): a 1 (darker) to 10 (lighter) slider row for the Appearance grid, 5 = the default look:
 /// UI Brightness (UPSTREAM.md › One dark theme) and Layer Stripes (UPSTREAM.md › Layer Stripes).
 pub(super) fn level_row(ui: &mut egui::Ui, obj: &mut Map<String, Value>, key: &str, label: &str) {
     let t = Tokens::get(ui.ctx());
@@ -341,7 +348,7 @@ pub(super) fn level_row(ui: &mut egui::Ui, obj: &mut Map<String, Value>, key: &s
         ui.label(RichText::new(tl!("Darker")).color(t.text_faint).small());
         // The slider and its number box each carry the row's name, for screen readers.
         ui.add(egui::Slider::new(&mut level, 1..=10).step_by(1.0).show_value(false)).accessible_name(tl!(label));
-        ui.add(egui::DragValue::new(&mut level).range(1..=10).speed(0.1)).accessible_name(tl!(label));
+        ui.add(egui::DragValue::new(&mut level).range(1..=10).speed(0.1).custom_parser(crate::widgets::parse_num)).accessible_name(tl!(label));
         ui.label(RichText::new(tl!("Lighter")).color(t.text_faint).small());
     });
     ui.end_row();
