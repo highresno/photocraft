@@ -3845,6 +3845,18 @@ the same commit. Format:
 - On sync: uses upstream's `jobs::run`, `JobCtx::{progress, check, cancelled}`; follow renames.
 - Area: [docs/fork/image-trace.md](docs/fork/image-trace.md)
 
+### Image Trace traces what you see (since 2026-12-12)
+- What: Image Trace traces the layer as the canvas shows it: live effects (stroke, shadow, glow…),
+  live filters, masks and fill opacity included, at full opacity and Normal blending.
+- Why: 2026-12-12 feature review (Q13): before, it traced only the layer's own pixels; Magnus
+  approved "trace what you see".
+- Files: `crates/engine/src/cmd/hr_trace_cmds.rs` (`trace_layer`); upstream
+  `crates/engine/src/cmd/rasterize_style_cmds.rs`: the "render this layer alone" part of
+  `bake_one` moved into `pub fn render_alone` (tagged `fork(image-trace)`), used by both.
+- On sync: if upstream changes `bake_one`'s render, take theirs and move it into `render_alone`
+  again (or call theirs from `trace_layer`).
+- Area: [docs/fork/image-trace.md](docs/fork/image-trace.md)
+
 ### Paint on a new layer above (since 2026-12-06)
 - Area: [docs/fork/vector-panels.md](docs/fork/vector-panels.md)
 - What: painting a Smart Object, type layer or fill layer no longer asks "must be rasterized".

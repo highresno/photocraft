@@ -5,7 +5,8 @@ Slug: `image-trace` · Code tag: `fork(image-trace)` · Last reviewed: 2026-12-1
 ## What Magnus sees
 
 - **Layer › Image Trace…** (`image.trace`; UPSTREAM.md › Image Trace, Simplify and Smooth): traces
-  the active layer as it looks without its live effects (pixel layer, Smart Object, shape or type
+  the active layer as it shows on the canvas, live effects, live filters, masks and fill opacity
+  included, at full opacity (UPSTREAM.md › Image Trace traces what you see) (pixel layer, Smart Object, shape or type
   layer; only the selected part when there is a selection) into a new Vector layer "Image Trace N"
   right above it, and hides the source. One History step. The dialog previews live on the canvas
   at full resolution. Presets (Default, Auto Color, High/Low Fidelity Photo, 3/6/16 Colors, Shades
@@ -54,8 +55,9 @@ copy of the document, reporting progress (`READ_DONE`/`CLEAN_DONE`/`TRACE_DONE`)
 Cancel between stages, per colour layer inside the tracer (`trace_watched`) and per tile in AI
 Clean-Up (`photocraft_ml::upscale`'s `tick`); `put_trace` adds the result as one History step on
 the UI thread. Inline (tests, CLI, the dialog preview's own session) the same code runs at once.
-`trace_layer` reads the layer's `source_surface()` over its content bounds
-(clipped to the canvas), masks alpha with the selection, builds a `vectorcraft_trace::Raster` and
+`trace_layer` renders the layer alone as the canvas shows it
+(`rasterize_style_cmds::render_alone`, shared with Rasterize › Layer Style) over its bounds plus
+its effects' reach, crops to the content (clipped to the canvas), masks alpha with the selection, builds a `vectorcraft_trace::Raster` and
 calls `trace_within` (budget `MAX_ANCHORS` 3,000,000). `trace_params` starts from the preset and
 lays every given field on top (`CUSTOM` = start from defaults); auto grouping is off (the Vector
 layer is the group). Then:
@@ -107,8 +109,10 @@ Field labels come from the param keys; the two that read wrong are fixed in `hr_
   - `Cargo.toml` - `craft-image-codecs` workspace dep (the tracer decodes through it).
   - `crates/engine/Cargo.toml` - `vectorcraft-trace`, `photocraft-hr-fit` deps.
   - `crates/engine/src/cmd.rs` - `pub mod hr_trace_cmds`; `cmd/hr_registry.rs` - `specs()`.
+  - `crates/engine/src/cmd/rasterize_style_cmds.rs` - `render_alone` (moved out of `bake_one`,
+    shared with Rasterize › Layer Style).
   - `crates/ml/src/lib.rs` - `mod upscale`, `upscale_ready`, `upscale`; `crates/ml/src/native.rs` -
-    `UPSCALE_URL`/`UPSCALE_DIR`, slot 3 in `SLOT_NAMES`, `fetch` and the model names (shared rows
+    `UPSCALE_URL`/`UPSCALE_DIR`, slot 3 in `SLOT_NAMES`, `fetch`, `noted` skipping a cancel, and the model names (shared rows
     with `ai-selection` / `generative-fill`).
   - `crates/ui-egui/src/dialogs/filter_dialog.rs` - `FULL_RESOLUTION_PREVIEW`, `PREVIEWED`,
     `apply_command_defaults`, `body` (`sync_preset`, `hidden`).
@@ -162,7 +166,6 @@ upstream's; if it changes, re-add the tab. kurbo stays at the workspace's 0.13.
 
 ## Known weaknesses
 
-- Live effects are not traced (`source_surface`, not what the layer shows with its effects).
 - AI Clean-Up on images over 2048 px still upscales ×4 in memory (hundreds of MB) before averaging;
   over 4.2 MP it fails and traces without clean-up.
 - The model is downloaded from a third-party Hugging Face mirror with no checksum.
@@ -179,4 +182,5 @@ upstream's; if it changes, re-add the tab. kurbo stays at the workspace's 0.13.
   Image Trace panel; panel settings saved at once (audit).
 - 2026-12-12: area review: tags, this doc, Overlapping stacking fix, no raster copy per preview,
   search aliases, field labels.
-- 2026-12-12 (fix jobs): Trace as a background job with progress and Cancel.
+- 2026-12-12 (fix jobs): Trace as a background job with progress and Cancel; traces what you
+  see (live effects included).

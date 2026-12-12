@@ -284,20 +284,25 @@ fn image_trace(s: &mut Session, p: &Value) -> Result<Value> {
     crate::jobs::run(s, "Image Trace", true, move |ctx| trace_layer(&base, source, &params, opts, ctx), move |s, t| put_trace(s, source, hide, t))
 }
 
-/// fork(image-trace): traces layer `source` of `base`. Checks `ctx` between stages and inside the
-/// tracer and AI Clean-Up.
+/// fork(image-trace): traces layer `source` of `base` as it shows on the canvas: with its live
+/// effects, live filters, masks and fill opacity (Q13 of the 2026-12-12 review: "trace what you
+/// see"), at full opacity. Checks `ctx` between stages and inside the tracer and AI Clean-Up.
 fn trace_layer(base: &photocraft_doc::Document, source: LayerId, params: &TraceParams, o: Opts, ctx: &crate::jobs::JobCtx) -> Result<Traced> {
     ctx.progress(0.0, "Reading the layer");
-    let layer = base.layer(source).ok_or(EngineError::NoLayer(source))?;
-    let surf = layer.source_surface().ok_or_else(|| bad(TRACE, "Image Trace needs a layer with pixels"))?;
-    let area = surf.content_bounds().intersect(&base.bounds());
+    let mut doc = base.clone();
+    let layer = doc.layer(source).cloned().ok_or(EngineError::NoLayer(source))?;
+    let canvas = doc.bounds();
+    let reach = photocraft_compose::layer_bounds(&layer, canvas).inflate(photocraft_compose::effects::margin(&layer).max(0)).intersect(&canvas);
+    let shown = crate::rasterize_style_cmds::render_alone(&mut doc, &layer, reach);
+    let area = shown.content_bounds().intersect(&canvas);
     if area.is_empty() {
         return Err(bad(TRACE, "the layer is empty"));
     }
     let (w, h) = (area.width(), area.height());
-    let mut px = photocraft_algo::selection::rgba8_image(surf, area);
+    let mut px = photocraft_algo::selection::rgba8_image(&shown, area);
+    drop(shown);
     // With a selection, only what it selects (its partial pixels partly).
-    if let Some(sel) = base.selection.as_ref() {
+    if let Some(sel) = doc.selection.as_ref() {
         let mask = photocraft_algo::selection::mask_from_surface(Some(sel), area);
         for (q, m) in px.iter_mut().zip(mask) {
             q[3] = (f32::from(q[3]) * m.clamp(0.0, 1.0)).round() as u8;
@@ -349,7 +354,6 @@ fn trace_layer(base: &photocraft_doc::Document, source: LayerId, params: &TraceP
         return Err(bad(TRACE, "nothing to trace with these settings"));
     }
     let separate = o.separate;
-    let canvas = base.bounds();
     let (dx, dy) = (f64::from(area.x0), f64::from(area.y0));
     let photo = |pd: &PathData| -> Path {
         let mut path = to_photo(pd);
@@ -889,6 +893,26 @@ mod tests {
         assert!(s.active().unwrap().doc.walk().len() > before);
         s.execute("edit.undo", json!({})).unwrap();
         assert_eq!(s.active().unwrap().doc.walk().len(), before);
+    }
+
+    /// fork(image-trace): what the layer shows is traced, live effects included (a red stroke
+    /// effect around a black square gives a red shape).
+    #[test]
+    fn trace_includes_live_effects() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 160, "height": 160, "background": "white"})).unwrap();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        s.execute("select.rect", json!({"x": 40, "y": 40, "width": 80, "height": 80})).unwrap();
+        s.execute("edit.fill", json!({"contents": "color", "color": "#000000"})).unwrap();
+        s.execute("select.deselect", json!({})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"size": 8, "position": "outside", "color": "#ff0000"})).unwrap();
+        s.execute("image.trace", json!({"preset": "Custom", "mode": "Color", "palette": "Limited", "colors": 3})).unwrap();
+        let d = s.active().unwrap();
+        let reddish = d.doc.walk().iter().any(|(_, _, l)| {
+            matches!(&l.content, photocraft_doc::LayerContent::Shape(sh)
+                if matches!(sh.fill, Some(photocraft_doc::Fill::Solid(c)) if c.c[0] > 0.6 && c.c[1] < 0.4 && c.c[2] < 0.4))
+        });
+        assert!(reddish, "the stroke effect was not traced");
     }
 
     /// fork(image-trace): an empty layer can't be traced, so the command (and the panel's Trace
