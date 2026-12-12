@@ -22,6 +22,10 @@ Slug: `smart-objects-io` · Code tag: `fork(smart-objects-io)` · Last reviewed:
   its shapes in one Vector layer ("Vector 1"); Save or closing the tab writes it back **as SVG**
   and updates every instance, one undo step. AI/PDF/EPS open in Illustrator straight away; without
   Illustrator the dialog asks for another application. The retired Vector app is never offered.
+  When Illustrator saves an AI or PDF, Imagine reads it itself and updates the layer: plain
+  shapes stay sharp vectors, anything else (images, gradients, text) shows as a 300 dpi picture.
+  EPS needs the old Vector CLI; without it the status bar asks to save with PDF compatibility.
+  (Smart Object previews without Vector)
 - **Copy gives other apps editable vectors.** Copy (and Copy Full Layers) of vector shapes,
   Vector layers or groups of shapes puts SVG and PDF on the Windows clipboard next to the picture.
   With a path tool and a path selected, Copy copies the path as one vector shape (Pen's Fill and
@@ -85,9 +89,12 @@ valid `as` (`app/commands.rs`). Windows clipboard readers: `apps/photocraft/src/
 `updateVectorSource`) is kept. Fork: SVG returns early so the engine's internal editor runs
 (`smart_cmds/contents.rs` `edit_contents` builds one Vector layer via
 `vector_clipboard::hr_vector_layer_of`; `commit_child` writes SVG back with `export_svg`);
-AI/PDF/EPS go to `open_preferred` (Illustrator, else the dialog on "Other application"). AI/PDF
-display previews still need `vectorcraft-cli` from Vector's install (`external_svg.rs`,
-`vector_conversion.rs`).
+AI/PDF/EPS go to `open_preferred` (Illustrator, else the dialog on "Other application"). The
+watcher (`external_svg.rs`) turns each save into a display SVG with
+`vector_conversion::render_preview`: PDF and PDF-compatible AI through
+`io::hr_pdf_preview::svg` (craft-pdf: `pdf_editable::page` shapes when the page has only painted
+paths, else a transparent raster; written by `hr_vector_export::export_svg`, wrapped page-sized
+in CSS px); EPS / PostScript-only AI through `vectorcraft-cli` when installed (`needs_cli`).
 
 **Export Vector.** `io/src/hr_vector_export.rs`: `rows` (per layer: effective choice, why not
 vector, forced reason), `preview`, `export_svg_with`, `export_ai_with` (one PDF page through
@@ -110,7 +117,8 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 - **Own files** (delete on removal):
   - engine: `src/hr_smart_unpack.rs`, `src/cmd/vector_clipboard/hr_multi.rs`,
     `src/cmd/edit_cmds/hr_path_copy.rs`, `src/cmd/smart_cmds/hr_fx_outside.rs`.
-  - io: `src/hr_vector_export.rs`; shared with live-effects: `src/hr_psd_layers.rs`.
+  - io: `src/hr_vector_export.rs`, `src/pdf_import/hr_pdf_preview.rs`; shared with
+    live-effects: `src/hr_psd_layers.rs`.
   - ui-egui: `src/smart_svg_ui/paste_as.rs`, `src/hr_vector_copy.rs`, `src/hr_path_clipboard.rs`,
     `src/hr_vector_export_ui.rs`, `src/dialogs/hr_smart_fx_prompt.rs`.
 - **Hook points in upstream files** (`git grep -n "fork(smart-objects-io"`):
@@ -123,7 +131,8 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
     `prefs.rs` + `prefs/validate.rs` (`SmartObjectEffects`), `shell_commands.rs`
     (`file.export.hrVector`, `edit.pasteSpecial.hrPasteAsSmartObject`); tests in
     `edit_cmds/tests.rs`.
-  - io: `lib.rs` (mod, svg/ai export), `pdf.rs` (`hr_vector_page`); `psd_export/document.rs`
+  - io: `lib.rs` (mod, svg/ai export, `pub use pdf_import::hr_pdf_preview`), `pdf.rs`
+    (`hr_vector_page`), `pdf_import.rs` (`pub mod hr_pdf_preview`); `psd_export/document.rs`
     and `psd_import.rs` lines tagged `fork(live-effects, smart-objects-io)`.
   - ui-egui: `lib.rs` (mods), `app/commands.rs` (path copy intercept, `vector` paste mode,
     after-copy SVG/PDF), `app/files.rs` (default `.pcraft`), `app/frame.rs` (Export Vector
@@ -137,8 +146,8 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
     (labels), `input/shortcut_dispatch/tests.rs`, `app/clipboard_tests.rs`, `smart_svg_ui/tests.rs`
     (`.svg` after save-back).
   - apps/photocraft: `services.rs` (`SAVE_FILTERS` order, Windows clipboard read/write),
-    `external_svg.rs` (Vector HR paths, `vectorcraft-cli` beside `app\current`); `clipboard-win`
-    in `Cargo.toml`.
+    `external_svg.rs` (Vector HR paths, `vectorcraft-cli` only for EPS), `vector_conversion.rs`
+    (in-app AI/PDF preview); `clipboard-win` and io's `pdf-editable` feature in `Cargo.toml`.
 - **Data and settings**: preference `general.smartObjectEffects` (askEachTime /
   keepOnSmartObject / moveInside). PSD private block `phLy` (with live-effects). Smart Object
   sources stay upstream's `SmartSource::Embedded` (SVG keeps `.svg`). No `.pcraft` manifest field
@@ -180,7 +189,7 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 - Paste of foreign art: extend `paste_as::offer` / `hr_multi`; Paste must never ask (Magnus
   2026-12-07). Smart Object stays only in Paste Special.
 - Smart Object editors: extend `open_preferred`; SVG is always edited in Imagine.
-- Tests: `edit_cmds/tests.rs` (copy what the canvas shows, Copy Full Layers),
+- Tests: `hr_pdf_preview` unit tests, `vector_conversion.rs` tests, `edit_cmds/tests.rs` (copy what the canvas shows, Copy Full Layers),
   `engine/tests/vector_paste_options.rs`, `app/clipboard_tests.rs`, `smart_svg_ui/tests.rs`,
   `hr_smart_unpack` unit test, `hr_psd_layers` unit tests.
 - Update this file, the UPSTREAM.md entry, `GLOSSARY.md` and `hr_labels.rs` aliases in the same
@@ -200,8 +209,10 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 
 ## Known weaknesses
 
-- AI/PDF/EPS Edit Contents needs `vectorcraft-cli` from the Vector app's install for the preview;
-  when Vector is retired, Illustrator round trips stop updating (report item 1).
+- EPS (and PostScript-only AI) Edit Contents still needs `vectorcraft-cli` for the preview; save
+  as AI/PDF with PDF compatibility instead. AI/PDF previews with images, gradients, clips or text
+  are a 300 dpi picture, not vectors (the editable PDF reader can't hold them yet); only the
+  first page/artboard is shown.
 - Export Vector: type goes in as an image; `.ai` is a PDF page (solid paint only); RGB and
   Grayscale documents only.
 - Clipboard vectors are Windows only (macOS/Linux shells have no `clipboard_add_vector`).
@@ -216,4 +227,4 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 - 2026-12-07: Paste never asks; SVG Smart Objects edited in Imagine.
 - 2026-12-08: Copy what the canvas shows; Copy Full Layers. 2026-12-09: path copy.
 - 2026-12-12: area review: tags, this doc, Copy Full Layers adds SVG/PDF, Export Vector buttons,
-  search aliases.
+  search aliases. Later: AI/PDF Smart Object previews read in Imagine (no Vector CLI).

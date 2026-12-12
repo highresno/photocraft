@@ -11,25 +11,50 @@ use std::time::{Duration, Instant};
 
 /// Validate the source using a private preview, then expose only an original-format copy.
 /// `regenerate_ai` is true only when the interactive editor is VectorCraft: other editors
-/// (Illustrator, a chosen program) get the original AI bytes.
-pub(super) fn prepare(editor: &Path, source: &ExternalVectorSource, stop: &Receiver<()>, regenerate_ai: bool) -> Result<(OwnedSvg, Vec<u8>), String> {
-    render_preview(editor, source, stop)?;
+/// (Illustrator, a chosen program) get the original AI bytes. `cli` is the VectorCraft editor
+/// whose adjacent `vectorcraft-cli` is used; only EPS and non-PDF AI still need it.
+pub(super) fn prepare(cli: Option<&Path>, source: &ExternalVectorSource, stop: &Receiver<()>, regenerate_ai: bool) -> Result<(OwnedSvg, Vec<u8>), String> {
+    render_preview(cli, source, stop)?;
     // Foreign AI opens read-only for ordinary Save in VectorCraft. Regenerate only this
     // private AI working copy with editable AI data; never weaken that source-file protection.
     // Comparing the watcher with this initial copy prevents an open-only/no-op replacement.
     let regenerate = regenerate_ai && source.extension == "ai";
-    let initial = if regenerate { run_export(editor, source, stop, "ai")? } else { source.bytes.as_ref().clone() };
-    if regenerate {
+    let initial = match cli {
+        Some(cli) if regenerate => run_export(cli, source, stop, "ai")?,
+        _ => source.bytes.as_ref().clone(),
+    };
+    if let Some(cli) = cli.filter(|_| regenerate) {
+        // VectorCraft's own working copy is checked by the same CLI that wrote it.
         let prepared = ExternalVectorSource { bytes: std::sync::Arc::new(initial.clone()), extension: source.extension.clone(), size: source.size };
-        render_preview(editor, &prepared, stop)?;
+        source_svg(&run_export(cli, &prepared, stop, "svg")?, prepared.size)?;
     }
     let owned = OwnedSvg::create_format(&initial, &source.extension)?;
     Ok((owned, initial))
 }
 
+/// True when the source's preview can only come from VectorCraft's CLI: EPS and PostScript-only
+/// AI. SVG needs no conversion; PDF and PDF-compatible AI are read by Imagine itself.
+pub(super) fn needs_cli(source: &ExternalVectorSource) -> bool {
+    source.extension != "svg" && !photocraft_io::hr_pdf_preview::is_readable(&source.bytes)
+}
+
 /// Render a stable source snapshot inside private MCP roots; never rewrite the editor's file.
-pub(super) fn render_preview(editor: &Path, source: &ExternalVectorSource, stop: &Receiver<()>) -> Result<Vec<u8>, String> {
-    let converted = if source.extension == "svg" { source.bytes.as_ref().clone() } else { run_export(editor, source, stop, "svg")? };
+pub(super) fn render_preview(cli: Option<&Path>, source: &ExternalVectorSource, stop: &Receiver<()>) -> Result<Vec<u8>, String> {
+    let converted = if source.extension == "svg" {
+        source.bytes.as_ref().clone()
+    } else if !needs_cli(source) {
+        // fork(smart-objects-io): AI/PDF previews are read in Imagine; no Vector install needed.
+        if !matches!(source.extension.as_str(), "pdf" | "ai") {
+            return Err("The saved bytes do not match the original vector format".into());
+        }
+        if stop.try_recv().is_ok() {
+            return Err("Vector editing cancelled".into());
+        }
+        photocraft_io::hr_pdf_preview::svg(&source.bytes, &photocraft_raster::Interrupt::NONE).map_err(|e| format!("Imagine could not read the saved artwork: {e}"))?
+    } else {
+        let cli = cli.ok_or("EPS and older AI files need to be saved with PDF compatibility (in Illustrator: Save As › Illustrator or PDF) so Imagine can show them")?;
+        run_export(cli, source, stop, "svg")?
+    };
     source_svg(&converted, source.size)
 }
 
@@ -281,17 +306,42 @@ printf '{"id":1,"result":{"isError":false}}\n{"id":2,"result":{"isError":false}}
         let cli = directory.path().join("vectorcraft-cli");
         std::fs::write(&cli, FAKE_CLI).unwrap();
         std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let original = b"%PDF-1.7\noriginal AI".to_vec();
+        // A PostScript-only AI: Imagine reads PDF-compatible AI itself, so only this kind uses the CLI.
+        let original = b"%!PS-Adobe-3.0\noriginal AI".to_vec();
         let source = ExternalVectorSource { bytes: std::sync::Arc::new(original.clone()), extension: "ai".into(), size: None };
         let (_send, stop) = std::sync::mpsc::channel();
-        let (owned, initial) = prepare(&editor, &source, &stop, false).unwrap();
+        let (owned, initial) = prepare(Some(&editor), &source, &stop, false).unwrap();
         assert_eq!(initial, original);
         assert_eq!(std::fs::read(&owned.file).unwrap(), original, "the other editor opens the original AI");
         let log = std::fs::read_to_string(directory.path().join("requests.log")).unwrap();
         assert!(log.contains(r#""format":"svg""#), "the preview is still converted: {log}");
         assert!(!log.contains(r#""format":"ai""#), "no AI re-export for another editor: {log}");
-        let (_owned, regenerated) = prepare(&editor, &source, &stop, true).unwrap();
+        let (_owned, regenerated) = prepare(Some(&editor), &source, &stop, true).unwrap();
         assert_eq!(regenerated, b"%PDF-1.7 regenerated");
+    }
+
+    /// fork(smart-objects-io): a PDF-compatible AI or PDF gets its preview without any
+    /// VectorCraft install; EPS without one says how to save it instead.
+    #[test]
+    fn pdf_compatible_sources_need_no_vectorcraft_cli() {
+        let mut doc = photocraft_doc::Document::new("A", photocraft_geom::Size::new(20, 10), photocraft_color::ColorMode::Rgb, photocraft_color::SampleType::U8);
+        let mut surface = photocraft_raster::Surface::new(photocraft_color::PixelFormat::new(photocraft_color::ColorMode::Rgb, photocraft_color::SampleType::U8, true));
+        surface.write_region(photocraft_geom::Rect::from_xywh(0, 0, 10, 10), &[0.0, 0.0, 1.0, 1.0].repeat(100));
+        doc.layers.push(photocraft_doc::Layer::new("A", photocraft_doc::LayerContent::Raster(surface)));
+        let pdf = photocraft_io::pdf::export(&doc, false, &photocraft_raster::Interrupt::NONE).unwrap().bytes;
+        let (_send, stop) = std::sync::mpsc::channel();
+        for extension in ["ai", "pdf"] {
+            let source = ExternalVectorSource { bytes: std::sync::Arc::new(pdf.clone()), extension: extension.into(), size: Some((40.0, 20.0)) };
+            assert!(!needs_cli(&source));
+            let (owned, initial) = prepare(None, &source, &stop, false).unwrap();
+            assert_eq!(initial, pdf, "the editor gets the original bytes");
+            drop(owned);
+            let svg = render_preview(None, &source, &stop).unwrap();
+            assert!(photocraft_io::svg::is_svg(&svg));
+        }
+        let eps = ExternalVectorSource { bytes: std::sync::Arc::new(b"%!PS-Adobe-3.0 EPSF-3.0\n".to_vec()), extension: "eps".into(), size: None };
+        assert!(needs_cli(&eps));
+        assert!(render_preview(None, &eps, &stop).unwrap_err().contains("PDF compatibility"));
     }
 
     #[test]
@@ -325,16 +375,16 @@ mod live_vectorcraft_tests {
         let (_send, stop) = mpsc::channel();
         let eps = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 8 6\n0 0 1 setrgbcolor 0 0 8 6 rectfill\nshowpage\n%%EOF\n";
         let source = ExternalVectorSource { bytes: Arc::new(eps.to_vec()), extension: "eps".into(), size: Some((16.0, 12.0)) };
-        let (owned, initial) = prepare(editor, &source, &stop, true).unwrap();
+        let (owned, initial) = prepare(Some(editor), &source, &stop, true).unwrap();
         assert_eq!(initial, *source.bytes);
         assert_eq!(owned.file.extension().unwrap(), "eps");
         assert_eq!(std::fs::read(&owned.file).unwrap(), *source.bytes);
-        let svg = render_preview(editor, &source, &stop).unwrap();
+        let svg = render_preview(Some(editor), &source, &stop).unwrap();
         assert!(owned.file.exists());
         let raster = photocraft_io::svg::rasterize_bounded(&svg, 1.0, 24_000_000).unwrap();
         assert_eq!((raster.rect.width(), raster.rect.height()), (16, 12));
         let invalid = ExternalVectorSource { bytes: Arc::new(b"%PDF-1.6\nnot a PDF".to_vec()), extension: "pdf".into(), size: None };
-        assert!(prepare(editor, &invalid, &stop, true).is_err());
+        assert!(prepare(Some(editor), &invalid, &stop, true).is_err());
         let root = owned.root.clone();
         drop(owned);
         assert!(!root.exists());

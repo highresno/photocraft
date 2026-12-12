@@ -1114,6 +1114,28 @@ the same commit. Format:
 - On sync: if upstream changes `Timeline` or its commands, keep `hr_tracks` and the `apply`
   call in `with_timeline`; if upstream reworks `value_field_box`, move the three tag lines.
 
+### Smart Object previews without Vector (since 2026-12-12)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
+- What: when an AI or PDF Smart Object is edited in Illustrator and saved, Imagine makes the
+  layer's new preview itself with its own PDF reader (the one File › Open uses), instead of
+  running `vectorcraft-cli` from the Vector app's install. Plain painted shapes stay vector
+  shapes in the preview; a page with images, clips, gradients or text becomes one transparent
+  picture (300 dpi, lowered to fit 15 MB). The preview SVG is page-sized in CSS pixels, as the
+  CLI gave. EPS and PostScript-only AI still use the CLI when one is installed; without it the
+  error says to save with PDF compatibility.
+- Why: Magnus is retiring the Vector app; without it Illustrator round trips stopped updating
+  (feature review 2026-12-12, item 1, option A approved).
+- Files: new `crates/io/src/pdf_import/hr_pdf_preview.rs` (child of `pdf_import.rs` so it reuses
+  its private renderer helpers; one `pub mod` line there and a `pub use` in `io/src/lib.rs`);
+  `apps/photocraft/src/vector_conversion.rs` (`prepare`/`render_preview` take an optional CLI,
+  `needs_cli`), `external_svg.rs` (CLI looked up only for EPS / PostScript AI, never required);
+  `apps/photocraft/Cargo.toml` turns on io's `pdf-editable` feature (only this preview uses it in
+  the app; File › Open keeps raster PDF import). Tests: `hr_pdf_preview` unit tests,
+  `vector_conversion::pdf_compatible_sources_need_no_vectorcraft_cli`.
+- On sync: if upstream changes `pdf_import.rs` helpers (`render_page`, `open_error`,
+  `effective_dpi`), adapt the preview module; if upstream makes VectorCraft's converter optional
+  itself, compare and keep the in-app path for PDF/AI.
+
 ### Edit SVG Smart Objects in Imagine; Paste › Vector works (since 2026-12-07)
 - Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: (1) The Paste dialog's Vector button works: SVG code copied as text (or SVG from

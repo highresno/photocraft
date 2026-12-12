@@ -33,6 +33,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
+// fork(smart-objects-io): AI/PDF Smart Object previews read in Imagine (UPSTREAM.md › Smart Object previews without Vector)
+#[cfg(not(target_arch = "wasm32"))]
+pub mod hr_pdf_preview;
+
 /// `%PDF-` magic. `.ai` files that start with it are PDFs and render through this importer.
 pub fn is_pdf(bytes: &[u8]) -> bool {
     bytes.starts_with(b"%PDF-")

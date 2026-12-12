@@ -69,7 +69,7 @@ fn original_format_real_editor_save_watcher_and_psd_roundtrip() {
     };
     let before = photo.active().unwrap().doc.clone();
     let (_send, stop) = mpsc::channel();
-    let (owned, initial) = vector_conversion::prepare(editor, &source, &stop, true).unwrap();
+    let (owned, initial) = vector_conversion::prepare(Some(editor), &source, &stop, true).unwrap();
     assert_eq!(owned.file.extension().unwrap().to_str().unwrap(), source.extension);
     assert!(photo.active().unwrap().doc == before, "preparation must not change the embedded original");
     let file = owned.file.clone();

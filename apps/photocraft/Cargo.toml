@@ -23,7 +23,8 @@ photocraft-geom = { workspace = true }
 photocraft-compose = { workspace = true }
 photocraft-engine = { workspace = true }
 photocraft-codecs = { workspace = true }
-photocraft-io = { workspace = true }
+# fork(smart-objects-io): pdf-editable lets AI/PDF Smart Object previews stay vector shapes.
+photocraft-io = { workspace = true, features = ["pdf-editable"] }
 photocraft-format = { workspace = true }
 photocraft-automation = { workspace = true }
 photocraft-ui-egui = { workspace = true }

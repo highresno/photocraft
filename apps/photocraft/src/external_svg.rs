@@ -42,10 +42,13 @@ mod native {
         // Only VectorCraft's own working copy of an AI is regenerated (it opens foreign AI
         // read-only); Illustrator and other editors get the original bytes.
         let regenerate_ai = chosen_vectorcraft || executable.as_ref().is_some_and(|resolved| is_vectorcraft(resolved, chosen_bundle));
-        // Display conversion is always performed by VectorCraft's CLI, even when the user
-        // chooses a different interactive editor. A VectorCraft build with an adjacent CLI keeps
-        // its matching CLI; for a macOS bundle that is the bundle's own `Contents/MacOS`.
-        let converter = if source.extension == "svg" { None } else { Some(resolve_converter(executable.as_ref().map(|e| e.program.as_path()))?) };
+        // fork(smart-objects-io): Imagine reads AI/PDF previews itself; only EPS and PostScript-only
+        // AI still use VectorCraft's CLI, when one is installed (a missing CLI is reported on read).
+        // A VectorCraft build with an adjacent CLI keeps its matching CLI; for a macOS bundle that
+        // is the bundle's own `Contents/MacOS`.
+        let converter =
+            if super::vector_conversion::needs_cli(&source) { resolve_converter(executable.as_ref().map(|e| e.program.as_path())).ok() } else { None };
+        let converts = source.extension != "svg";
         if source.bytes.is_empty() || source.bytes.len() > MAX_BYTES || !matches!(source.extension.as_str(), "svg" | "pdf" | "ai" | "eps") {
             return Err("Unsupported embedded vector source or source exceeds 16 MiB".into());
         }
@@ -56,9 +59,10 @@ mod native {
         thread::Builder::new()
             .name("photocraft-vector-editor".into())
             .spawn(move || {
-                let prepared = match converter.as_deref() {
-                    Some(executable) => super::vector_conversion::prepare(executable, &source, &stopped, regenerate_ai),
-                    None => OwnedSvg::create(&source.bytes).map(|owned| (owned, source.bytes.as_ref().clone())),
+                let prepared = if converts {
+                    super::vector_conversion::prepare(converter.as_deref(), &source, &stopped, regenerate_ai)
+                } else {
+                    OwnedSvg::create(&source.bytes).map(|owned| (owned, source.bytes.as_ref().clone()))
                 };
                 match prepared {
                     Ok((owned, initial)) => {
@@ -68,7 +72,7 @@ mod native {
                         #[cfg(target_os = "linux")]
                         if portal {
                             match super::portal::open(&owned, &stopped) {
-                                Ok(()) => watch(owned, initial, None, stopped, send, (POLL_INTERVAL, SAVE_SETTLE), converter.as_deref().map(|e| (e, &source))),
+                                Ok(()) => watch(owned, initial, None, stopped, send, (POLL_INTERVAL, SAVE_SETTLE), converts.then_some((converter.as_deref(), &source))),
                                 Err(error) => {
                                     let _ = send.try_send(Err(error));
                                 }
@@ -78,7 +82,7 @@ mod native {
                         if let Some(executable) = executable.as_ref() {
                             match executable.launch(&owned.file) {
                                 Ok(child) => {
-                                    watch(owned, initial, Some(child), stopped, send, (POLL_INTERVAL, SAVE_SETTLE), converter.as_deref().map(|e| (e, &source)))
+                                    watch(owned, initial, Some(child), stopped, send, (POLL_INTERVAL, SAVE_SETTLE), converts.then_some((converter.as_deref(), &source)))
                                 }
                                 Err(error) => {
                                     let _ = send.try_send(Err(format!("Could not open the vector editor: {error}")));
@@ -742,7 +746,7 @@ mod native {
         let (send, updates) = mpsc::sync_channel(2);
         thread::Builder::new()
             .name("native-vector-test-watcher".into())
-            .spawn(move || watch(owned, initial, None, stopped, send, (Duration::from_millis(30), Duration::from_millis(100)), Some((&editor, &source))))
+            .spawn(move || watch(owned, initial, None, stopped, send, (Duration::from_millis(30), Duration::from_millis(100)), Some((Some(editor.as_path()), &source))))
             .map_err(|e| e.to_string())?;
         Ok(Session { stop, updates, finished: false })
     }
@@ -792,7 +796,7 @@ mod native {
         stopped: Receiver<()>,
         send: SyncSender<Result<ExternalVectorSave, String>>,
         timing: (Duration, Duration),
-        converter: Option<(&Path, &photocraft_ui_egui::ExternalVectorSource)>,
+        converter: Option<(Option<&Path>, &photocraft_ui_egui::ExternalVectorSource)>,
     ) {
         let (interval, settle) = timing;
         // The editor may save before the watcher starts. First settled read must compare bytes.

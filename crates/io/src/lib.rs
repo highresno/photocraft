@@ -69,6 +69,8 @@ pub mod pdf;
 #[cfg(all(feature = "pdf-editable", not(target_arch = "wasm32")))]
 mod pdf_editable;
 mod pdf_import;
+#[cfg(not(target_arch = "wasm32"))]
+pub use pdf_import::hr_pdf_preview; // fork(smart-objects-io): UPSTREAM.md › Smart Object previews without Vector
 mod pdn;
 pub use pcraft_cache::PcraftExportCache;
 mod hr_psd_layers; // fork(live-effects, smart-objects-io): UPSTREAM.md › Live Effects
