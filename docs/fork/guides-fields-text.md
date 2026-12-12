@@ -8,7 +8,7 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   number is mm, other units and sums work) and a colour (the guide colour boxes, magenta by
   default), then adds four guides that far in from each edge of the active artboard in one undo
   step ("New Bleed Guides"). The board edge is the outer bleed edge; the guides mark the trim.
-  The last values come back while the app runs. (UPSTREAM.md › New Bleed Guide)
+  The last values come back next time, also after a restart. (UPSTREAM.md › New Bleed Guide)
 - **Guide colours as boxes.** New Guide, Edit Selected Guides, New Guide Layout and New Bleed
   Guide show Color as a row of boxes (the nine guide colours, then "+" for Custom… which opens
   the Color Picker); the chosen box is ringed. (UPSTREAM.md › Guide colours as clickable boxes)
@@ -95,7 +95,9 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
     (row order, arrow tools).
 - **Data and settings**: no doc or `.pcraft` fields of its own (bleed guides are ordinary guides;
   their board link is artboards' `Guides::hr_boards`). New Guide keeps upstream's remembered
-  values (`prefs.dialogs["view.newGuide"]`); the bleed dialog's last values live only in memory.
+  values (`prefs.dialogs["view.newGuide"]`, its `positionPx` counted from the ruler zero since
+  2026-12-12); the bleed dialog keeps its last values in `prefs.dialogs["view.newBleedGuide"]`
+  (`bleed`, `color`, `customColor`).
 - **Shared maps**: `hr_labels.rs` FEATURES rows for `view.newBleedGuide`,
   `view.editSelectedGuides`, `type.convertToPointText`, `type.convertToParagraphText`;
   `GLOSSARY.md` rows Bleed Guide, Guide colour boxes, Math in number fields, Point Text /
@@ -151,13 +153,9 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
 
 ## Known weaknesses
 
-- New Guide / Edit Selected Guides positions are document pixels from the hidden canvas's corner,
-  and % is of the document, not the active artboard: on a second board "100 px" lands on the
-  first. Rulers count from the board. (Report item 1.)
 - Bleed guides never get tidied: a second bleed leaves the old four; there is no "bleed" kind of
   guide or bleed preview outside the board. (Report item 2.)
-- New Bleed Guide's dialog: the bleed is always mm, whatever the ruler unit; its last values are
-  lost on restart.
+- New Bleed Guide's dialog: the bleed is always mm, whatever the ruler unit (on purpose: print).
 - `color_swatch_row` uses fixed sizes (6 px gap, 18 px box) and black/white ink for "+".
 - No engine test for `view.newBleedGuide` yet (cloud runs cargo check only).
 
@@ -167,3 +165,6 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
 - 2026-12-07: point/paragraph toggle in the type layer menu and context bar.
 - 2026-12-12: area review: tags, this page; bleed guides follow the active artboard; Bleed field
   takes math like every number field; Search aliases.
+- 2026-12-12 (fix round J1): New Guide / Edit Selected Guides count from the active artboard's
+  ruler zero, % of the board (`hr_canvas::guide_zero`; `"absolute": true` for ruler drags and
+  ⌥-click turns); the Bleed dialog remembers its values across restarts.

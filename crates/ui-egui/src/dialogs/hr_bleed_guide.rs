@@ -20,12 +20,16 @@ pub fn owns(fields: &Map<String, Value>) -> bool {
     fields.contains_key(MARK)
 }
 
-/// The bleed, colour and custom colour this session last confirmed, so the next opens the same.
-static LAST: std::sync::Mutex<Option<(String, String, String)>> = std::sync::Mutex::new(None);
+/// The bleed, colour and custom colour last confirmed, kept in Preferences (`dialogs` under the
+/// command id, as New Guide keeps its own), so the dialog opens with them after a restart too.
+fn last(app: &PhotocraftApp) -> (String, String, String) {
+    let saved = app.session.prefs().dialogs.get(COMMAND).and_then(Value::as_object).cloned().unwrap_or_default();
+    let s = |k: &str, d: &str| saved.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty()).unwrap_or(d).to_string();
+    (s("bleed", "3 mm"), s("color", DEFAULT_COLOR), s("customColor", "#ff00ff"))
+}
 
 pub fn open(app: &mut PhotocraftApp) -> u64 {
-    let last = LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
-    let (bleed, color, custom) = last.unwrap_or_else(|| ("3 mm".into(), DEFAULT_COLOR.into(), "#ff00ff".into()));
+    let (bleed, color, custom) = last(app);
     let fields = json!({
         MARK: true,
         "__command": COMMAND,
@@ -75,7 +79,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     f.insert("color".into(), json!(color));
 }
 
-/// OK: add the four guides and remember the values for the next time.
+/// OK: add the four guides and remember the values for the next time (also after a restart).
 pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value, String> {
     let s = |k: &str, d: &str| f.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty()).unwrap_or(d).to_string();
     let bleed = s("bleed", "3 mm");
@@ -84,7 +88,8 @@ pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value,
     let sent = if color == CUSTOM { custom.clone() } else { color.clone() };
     let amount = in_mm(app, &bleed).map_or_else(|| json!(bleed), |mm| json!(mm));
     let r = app.run(COMMAND, json!({"bleed": amount, "color": sent}))?;
-    *LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((bleed, color, custom));
+    let remembered = json!({"bleed": bleed, "color": color, "customColor": custom});
+    app.session.prefs.edit(|prefs| prefs.dialogs.insert(COMMAND.into(), remembered));
     Ok(r)
 }
 

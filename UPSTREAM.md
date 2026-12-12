@@ -1797,7 +1797,7 @@ the same commit. Format:
   is mm, other units and arithmetic work) and a colour (the guide colour boxes, magenta by
   default), then adds four guides that far in from each canvas edge in one undo step
   ("New Bleed Guides"). The canvas edge is the outer bleed edge; the guides mark the trim. The
-  last values are remembered while the app runs. Command: `view.newBleedGuide`
+  last values are remembered (since 2026-12-12 also across restarts). Command: `view.newBleedGuide`
   `{"bleed", "color"}`.
 - Why: Magnus prepares print files and wants trim lines for a given bleed in one go.
 - Files: `engine/src/cmd/edit_cmds.rs` (`new_bleed_guides`, spec next to `view.newGuide`),
@@ -1811,6 +1811,8 @@ the same commit. Format:
 - 2026-12-12: the Bleed field is read by the number fields' parser in the dialog (`in_mm`), so
   brackets, powers and an unfinished `3+` work as in every other number field; the engine reads
   only what that parser can't (a percentage).
+- 2026-12-12: the last bleed and colour are kept in Preferences (`prefs.dialogs["view.newBleedGuide"]`),
+  so they come back after a restart (Magnus said yes in the feature review).
 
 ### Guide colours as clickable boxes (since 2026-12-05)
 - Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
