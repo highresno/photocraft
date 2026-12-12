@@ -3699,6 +3699,8 @@ the same commit. Format:
   Auto-Simplify's level) and Smooth… (`vector.smooth {level}`) refit the selected vector shapes (or
   the shapes of a selected Vector layer). All three dialogs preview live on the canvas at full
   resolution. Gradients and Auto Grouping of the tracer are not used yet.
+  2026-12-12: with Method Overlapping, only a run of one colour in stacking order is joined (each
+  path its own part), so a colour traced above others no longer drops under them or cuts holes.
 - Why: Magnus calls Image Trace the most important feature to get right, and wants Simplify and
   Smooth with it; Photo becomes his one app (Vector will be retired), so Vector's tracer and path
   refits move here.

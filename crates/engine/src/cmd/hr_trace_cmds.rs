@@ -300,19 +300,28 @@ fn image_trace(s: &mut Session, p: &Value) -> Result<Value> {
     let mut made: Vec<(String, ShapeLayer)> = Vec::new();
     let joined = !separate || result.paths.len() > MAX_SEPARATE;
     if joined {
-        // One shape per look, in the order each look first appears; a look's paths never overlap
-        // each other (each colour's own areas), so they make one even-odd path.
+        // Abutting: one shape per look, in the order each look first appears; a look's paths never
+        // overlap each other (each colour's own areas), so they make one even-odd path.
+        // fork(image-trace): Overlapping stacks paths that are filled whole, so only a run of one
+        // look in a row joins, each path its own part (a union): joining further would drop a
+        // later path under the colours between, and nested paths of one colour would cut holes.
+        let stacked = params.method == Method::Overlapping;
         let mut groups: Vec<(Look, Vec<Subpath>, Option<Fill>)> = Vec::new();
         for (ti, t) in result.paths.iter().enumerate() {
             let l = look(ti, t);
-            let i = match groups.iter().position(|(g, _, _)| *g == l) {
+            let found = if stacked { groups.last().filter(|(g, _, _)| *g == l).map(|_| groups.len() - 1) } else { groups.iter().position(|(g, _, _)| *g == l) };
+            let i = match found {
                 Some(i) => i,
                 None => {
                     groups.push((l, Vec::new(), paint(t)));
                     groups.len() - 1
                 }
             };
-            let subs = t.path.subpaths.iter().filter(|sp| sp.anchors.len() >= 2).map(|sp| sub_from(sp, photocraft_doc::PathOp::Join, dx, dy));
+            let mut subs: Vec<Subpath> =
+                t.path.subpaths.iter().filter(|sp| sp.anchors.len() >= 2).map(|sp| sub_from(sp, photocraft_doc::PathOp::Join, dx, dy)).collect();
+            if stacked && let Some(first) = subs.first_mut() {
+                first.op = photocraft_doc::PathOp::Combine;
+            }
             if let Some((_, v, _)) = groups.get_mut(i) {
                 v.extend(subs);
             }
