@@ -336,8 +336,13 @@ fn transparency_shapes_off_spreads_effects_over_the_whole_layer() {
 }
 
 fn inside_stroke() -> Effect {
+    // fork(upstream-fixes, live-effects): upstream's oracles stroke the canvas edge, so these
+    // tests switch off Ignore Artboard Edges (on by default here; UPSTREAM.md › Effects ignore
+    // artboard edges).
+    let mut common = FxCommon::new(BlendMode::Normal, 1.0);
+    common.ignore_canvas_edges = false;
     Effect::Stroke(StrokeFx {
-        common: FxCommon::new(BlendMode::Normal, 1.0),
+        common,
         size: 2.0,
         position: StrokePosition::Inside,
         paint: FxPaint::Color(Color::rgb(1.0, 0.0, 0.0)),
