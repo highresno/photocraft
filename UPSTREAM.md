@@ -3279,6 +3279,7 @@ the same commit. Format:
   also puts SVG (`image/svg+xml`) and PDF (`Portable Document Format`) on the Windows clipboard
   next to the image, so Vector and Illustrator paste editable vectors. Photo's own Paste keeps
   using its internal copy.
+  Since 2026-12-12 Copy Full Layers (Ctrl+Alt+C) does the same (it ignores a pixel selection).
 - Why: phase 1 of the vector + pixel plan (Photo → Vector/Illustrator without losing vectors).
 - Files: `crates/ui-egui/src/hr_vector_copy.rs` (new, uses `io::hr_vector_export`),
   `// fork:` lines in `ui-egui/src/services.rs` (`clipboard_add_vector`), `app/commands.rs`,

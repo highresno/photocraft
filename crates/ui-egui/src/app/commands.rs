@@ -365,8 +365,9 @@ impl PhotocraftApp {
             self.clip_external = false;
             self.export_os_clipboard();
             // fork(smart-objects-io): copied vector shapes go out as SVG and PDF too (UPSTREAM.md › Copy vector art).
-            if id == "edit.copy" {
-                crate::hr_vector_copy::after_copy(self);
+            // Copy Full Layers takes the same layers whole, so it carries their vectors too.
+            if matches!(id, "edit.copy" | "edit.copyFullLayers") {
+                crate::hr_vector_copy::after_copy(self, id == "edit.copyFullLayers");
             } else if id == crate::hr_path_clipboard::COMMAND {
                 crate::hr_path_clipboard::after_copy(self); // fork(vector-tools, smart-objects-io): the copied path as SVG and PDF
             }

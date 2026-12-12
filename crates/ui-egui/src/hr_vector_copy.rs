@@ -1,7 +1,7 @@
 //! fork(smart-objects-io): Edit › Copy of vector shapes puts them on the OS clipboard as vector art too (UPSTREAM.md
 //! › Copy vector art).
 //!
-//! When the copied layers (no pixel selection) are all vector shapes, Vector layers or groups of
+//! When the copied layers (no pixel selection; Copy Full Layers ignores one) are all vector shapes, Vector layers or groups of
 //! shapes, the image Copy put on the clipboard gets their SVG and PDF next to it, the formats
 //! Vector and Illustrator put there themselves. Pasting in Vector or Illustrator then gives
 //! editable shapes; Photo's own Paste keeps pasting its internal copy.
@@ -25,10 +25,10 @@ fn is_vector(l: &Layer, depth: usize) -> bool {
 }
 
 /// A document with only the copied vector layers, in their stacking order, or `None` when the
-/// copy is not all vector.
-fn vector_document(app: &PhotocraftApp) -> Option<Document> {
+/// copy is not all vector. `full`: Copy Full Layers, which ignores a pixel selection.
+fn vector_document(app: &PhotocraftApp, full: bool) -> Option<Document> {
     let st = app.session.active()?;
-    if st.doc.selection.is_some() {
+    if st.doc.selection.is_some() && !full {
         return None;
     }
     let mut ids = photocraft_engine::layer_multi_cmds::selected(&app.session);
@@ -59,12 +59,13 @@ fn vector_document(app: &PhotocraftApp) -> Option<Document> {
     Some(doc)
 }
 
-/// After an Edit › Copy that reached the OS clipboard: add the SVG and PDF of copied vectors.
-pub(crate) fn after_copy(app: &mut PhotocraftApp) {
+/// After an Edit › Copy (or Copy Full Layers, `full`) that reached the OS clipboard: add the SVG
+/// and PDF of copied vectors.
+pub(crate) fn after_copy(app: &mut PhotocraftApp, full: bool) {
     if app.clip_unmirrored || app.services.clipboard_add_vector.is_none() {
         return;
     }
-    let Some(doc) = vector_document(app) else { return };
+    let Some(doc) = vector_document(app, full) else { return };
     add_document(app, &doc);
 }
 
