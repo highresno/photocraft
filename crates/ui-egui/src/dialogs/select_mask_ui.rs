@@ -1675,7 +1675,9 @@ fn properties(ui: &mut egui::Ui, w: &mut SelectMaskWorkspace, t: &Tokens) -> Opt
                 tl!("New Layer With Mask"),
                 tl!("New Document"),
                 tl!("New Document With Mask"),
-                tl!("Effect Mask"),
+                // fork(masks): every pixel mask is a Layer Mask now, so name whose it is (else
+                // "Layer Mask" shows twice).
+                tl!("Layer Mask of This Effect"),
             ];
             let effect = w.effect_stage.is_some();
             // Decontaminating makes new pixels: only the new layer and document targets apply.

@@ -42,7 +42,7 @@ pub(crate) fn ghost(app: &PhotocraftApp, idx: usize, doc: &Document, revision: u
     };
     let layer = doc.layer(LayerId(id))?;
     // A clipped pixel layer's hidden part is clipped again by the base: show it as it is.
-    // Layers without pixels of their own (adjustment, group, Vector layer) get a canvas-wide
+    // Layers without pixels of their own (adjustment, group) get a canvas-wide
     // tint instead, which follows the clip like the layer does. A pixel mask on those keeps the
     // rubylith over the canvas (`hr_mask_overlay`), which shows the same thing.
     if (layer.clipped && !covers_canvas(&layer.content)) || !layer.visible {
