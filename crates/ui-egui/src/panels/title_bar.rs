@@ -42,7 +42,7 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 let max = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
             }
-            // fork: no centred document title; the tab names the file (UPSTREAM.md › Tool options in the title bar).
+            // fork(toolbar): no centred document title; the tab names the file (UPSTREAM.md › Tool options in the title bar).
             // The menus and the far-end controls are laid out first; the title is centred in
             // whatever room is left between them (`free`, left to right: menus then controls, or
             // controls then menus in a right-to-left UI), shortened or dropped rather than drawn
@@ -101,14 +101,14 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         button.context_menu(|ui| crate::prefs_ui::appearance_context_menu(app, ui));
                     }
                     if crate::workspace_ui::HR_LAYOUTS {
-                        // fork: the Pixel / Vector switch sits left of the layout switcher when
+                        // fork(toolbar): the Pixel / Vector switch sits left of the layout switcher when
                         // both fit (UPSTREAM.md › Pixel / Vector toolbar switch).
-                        let switch_room = crate::panels::hr_anim::SWITCH_W + 6.0 /* fork: Animation mode */;
+                        let switch_room = crate::panels::hr_anim::SWITCH_W + 6.0 /* fork(toolbar, animation): Animation mode */;
                         let both = ui.available_width() - 6.0 - switch_room >= crate::panels::hr_layout_switcher::MIN_W;
                         let room = ui.available_width() - 6.0 - if both { switch_room } else { 0.0 };
                         crate::panels::hr_layout_switcher::switcher(app, ui, room);
                         if both {
-                            crate::panels::hr_anim::switch(app, ui); // fork: Pixel / Vector / Animation
+                            crate::panels::hr_anim::switch(app, ui); // fork(toolbar, animation): Pixel / Vector / Animation
                         }
                     } else {
                         let mut ws = app.ui.workspace.clone();
@@ -126,7 +126,7 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 free = if rtl { (controls_end, menus_end) } else { (menus_end, controls_end) };
             });
             ui.ctx().data_mut(|d| d.insert_temp(span_id, free));
-            // fork: the tool options fill the room between the menus and the far-end controls,
+            // fork(toolbar): the tool options fill the room between the menus and the far-end controls,
             // where the document title was (the tab names the file). UPSTREAM.md › Tool options in
             // the title bar.
             if app.ui.panels.options_bar && !app.home_screen_up() {
@@ -185,7 +185,7 @@ pub fn sync_window_title(app: &mut PhotocraftApp, ctx: &egui::Context) {
 
 /// The in-app title line. It reads left to right as a whole, so a right-to-left document name keeps
 /// "— PhotoCraft" after it, at the right; egui orders the name's own words.
-#[allow(dead_code)] // fork: the title is no longer drawn
+#[allow(dead_code)] // fork(toolbar): the title is no longer drawn
 pub(crate) fn title_job(title: &str, font: egui::FontId, color: egui::Color32) -> egui::text::LayoutJob {
     let mut job = egui::text::LayoutJob::simple_singleline(title.to_owned(), font, color);
     job.direction = egui::epaint::text::TextDirection::LeftToRight;
@@ -201,7 +201,7 @@ const WORKSPACE_MIN: f32 = 90.0;
 /// Left edge for a title `width` wide: centred on `center` when it fits in the free gap from
 /// `left` to `right` (the menus' and the controls' facing edges, whichever side each is on),
 /// else slid into that gap; None when the gap is too small for the whole title.
-#[allow(dead_code)] // fork: the title is no longer drawn
+#[allow(dead_code)] // fork(toolbar): the title is no longer drawn
 pub(super) fn title_x(center: f32, left: f32, right: f32, width: f32) -> Option<f32> {
     let (lo, hi) = (left + TITLE_GAP, right - TITLE_GAP - width);
     if !(lo.is_finite() && hi.is_finite() && width.is_finite()) || hi < lo {

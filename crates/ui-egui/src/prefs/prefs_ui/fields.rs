@@ -34,7 +34,7 @@ pub(super) fn humanize(key: &str) -> String {
         "darkTheme" => return "Dark Theme".into(),
         "lightTheme" => return "Light Theme".into(),
         "automaticallyCheckUpdates" => return "Automatically Check for Updates".into(),
-        "crosshairToolPointer" => return "Crosshair Pointer with Tool Icon".into(),              // fork
+        "crosshairToolPointer" => return "Crosshair Pointer with Tool Icon".into(),              // fork(toolbar)
         "keepQualityOnTransform" => return "Keep Quality When Transforming".into(),              // fork(transform)
         "smartObjectEffects" => return "Effects When Converting to Smart Object".into(),         // fork(smart-objects-io)
         "focusWindowOpacity" => return "Focus Mode Window Background Opacity (%)".into(),        // fork

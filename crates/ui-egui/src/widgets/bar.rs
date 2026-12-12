@@ -1,4 +1,4 @@
-//! fork: one set of metrics for the tool options bar under the menu (UPSTREAM.md › Options bar
+//! fork(toolbar): one set of metrics for the tool options bar under the menu (UPSTREAM.md › Options bar
 //! metrics). Every tool's options use the shared widgets (value fields, dropdowns, buttons, icon
 //! buttons, separators, labels); while the bar draws, those widgets read their size from here, so
 //! every control in the bar has the same height, radius and spacing whatever the tool asked for.

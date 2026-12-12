@@ -152,7 +152,7 @@ pub struct ToolOptions {
     /// the pointer. fork(vector-tools): on by default, as in Vector (UPSTREAM.md › Vector-style path tools).
     #[serde(default = "yes")]
     pub pen_rubber_band: bool,
-    /// fork: the toolbar shows the Vector tools instead of the Pixel ones, and the tool each side
+    /// fork(toolbar): the toolbar shows the Vector tools instead of the Pixel ones, and the tool each side
     /// had last (UPSTREAM.md › Pixel / Vector toolbar switch).
     #[serde(default)]
     pub hr_vector_toolbar: bool,
@@ -174,13 +174,13 @@ pub struct ToolOptions {
     pub hr_pixel_tool: Option<Tool>,
     #[serde(default)]
     pub hr_vector_tool: Option<Tool>,
-    /// fork: the Pen and shape tools' Path/Vector choice (`vector_mode`, `shape_mode`) made in the
+    /// fork(toolbar): the Pen and shape tools' Path/Vector choice (`vector_mode`, `shape_mode`) made in the
     /// options bar on each side of the switch, kept across switches and restarts.
     #[serde(default)]
     pub hr_pixel_modes: Option<(String, String)>,
     #[serde(default)]
     pub hr_vector_modes: Option<(String, String)>,
-    /// fork: Edit › Toolbar's Vector tab: Vector-set tools hidden, and other tools added to the
+    /// fork(toolbar): Edit › Toolbar's Vector tab: Vector-set tools hidden, and other tools added to the
     /// Vector toolbar (UPSTREAM.md › Toolbar editor per mode). The Pixel toolbar keeps
     /// `prefs.toolbar.hidden`.
     #[serde(default)]

@@ -1,4 +1,4 @@
-//! fork: Next / Previous Tool in Group, and mouse buttons 4 and 5 as shortcuts (UPSTREAM.md ›
+//! fork(toolbar): Next / Previous Tool in Group, and mouse buttons 4 and 5 as shortcuts (UPSTREAM.md ›
 //! Cycle tools with mouse buttons). The badge by the pointer was removed 2026-12-09 (Magnus).
 //!
 //! A "group" is a toolbar slot (its flyout), so tools without a letter (Blur, Sharpen, Smudge)
@@ -131,7 +131,7 @@ pub fn run(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str) -> Result<Val
     if next != from {
         crate::tool_memory::select(app, next);
     }
-    super::hr_tool_flash::note(ctx, next); // fork: UPSTREAM.md › Tool letters follow the toolbar
+    super::hr_tool_flash::note(ctx, next); // fork(toolbar): UPSTREAM.md › Tool letters follow the toolbar
     Ok(json!({ "tool": next }))
 }
 

@@ -11,7 +11,7 @@ pub fn shortcut_items(app: &PhotocraftApp) -> Vec<(String, String, Vec<String>, 
         if it.label == "---" || !seen.insert(it.id.clone()) {
             continue;
         }
-        // fork: Next / Previous Tool in Group sit under Tools (UPSTREAM.md › Cycle tools with mouse buttons).
+        // fork(toolbar): Next / Previous Tool in Group sit under Tools (UPSTREAM.md › Cycle tools with mouse buttons).
         if crate::input::hr_tool_cycle::handles(&it.id) {
             tools.push((it.id.clone(), it.label, vec!["Tools".to_string()], default_shortcut(&it.id)));
             continue;
@@ -270,7 +270,7 @@ pub(super) fn shortcuts_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut
     if capture && tab == 0 && !selected.is_empty() {
         let (next_mods, pressed) = ui.input(|i| capture_key_press(capture_mods, i));
         capture_mods = next_mods;
-        // fork: mouse buttons 4 and 5 are recorded too (UPSTREAM.md › Cycle tools with mouse
+        // fork(toolbar): mouse buttons 4 and 5 are recorded too (UPSTREAM.md › Cycle tools with mouse
         // buttons). `F35` only carries the press through the branches below to the binding text.
         let button = ui.input(crate::input::hr_tool_cycle::pressed_button);
         let pressed = pressed.or(button.as_ref().map(|_| (egui::Key::F35, egui::Modifiers::NONE)));

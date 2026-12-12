@@ -162,7 +162,7 @@ pub(super) fn settings_height(available: f32, item_spacing: f32, button_height: 
 pub fn width(fields: &Map<String, Value>, available: f32) -> Option<f32> {
     match fields.get("__prefsui").and_then(Value::as_str)? {
         "prefs" => Some(available.max(380.0)),
-        "shortcuts" => Some(980.0), // fork: room for the Toolbar tab's columns (was 720)
+        "shortcuts" => Some(980.0), // fork(toolbar): room for the Toolbar tab's columns (was 720)
         _ => Some(460.0),
     }
 }
@@ -228,7 +228,7 @@ pub fn open_mismatch(app: &mut PhotocraftApp, message: &str, action: &str, missi
     open_kind(app, "mismatch", tl!("Embedded Profile Mismatch"), fields)
 }
 
-// fork: the Toolbar tab is a visual editor that applies live (UPSTREAM.md › Toolbar editor).
+// fork(toolbar): the Toolbar tab is a visual editor that applies live (UPSTREAM.md › Toolbar editor).
 pub(super) fn toolbar_tab(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     super::toolbar_editor::toolbar_editor(app, ui, f);
 }

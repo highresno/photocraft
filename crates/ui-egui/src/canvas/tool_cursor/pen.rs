@@ -61,7 +61,7 @@ impl PenVariant {
         }
     }
 
-    /// fork: where each icon's point is in its 24-unit box, on the Hugeicons pens (UPSTREAM.md ›
+    /// fork(toolbar): where each icon's point is in its 24-unit box, on the Hugeicons pens (UPSTREAM.md ›
     /// Hugeicons): their nibs at the lower left; the Freeform pen (still upstream's glyph) draws its
     /// nib at 0.68 × from (7, 7); Convert Point's middle anchor.
     pub fn hotspot_in_box(self) -> Vec2 {

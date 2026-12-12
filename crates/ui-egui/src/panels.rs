@@ -53,7 +53,7 @@ pub(crate) mod hr_vector_fx_ui; // fork(vector-effects): UPSTREAM.md › Live Sy
 pub(crate) mod hr_vector_fx_more_ui; // fork(vector-effects): UPSTREAM.md › More live vector effects
 pub(crate) mod hr_vector_fx_list; // fork(vector-effects): UPSTREAM.md › Feature names and search aliases
 pub(crate) mod hr_vector_panels; // fork: UPSTREAM.md › Merge Shapes panel
-pub(crate) mod hr_vector_toolbar; // fork: UPSTREAM.md › Pixel / Vector toolbar switch
+pub(crate) mod hr_vector_toolbar; // fork(toolbar): UPSTREAM.md › Pixel / Vector toolbar switch
 pub(crate) mod info;
 mod layer_drag;
 pub mod layer_filter_ui;

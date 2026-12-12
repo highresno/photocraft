@@ -1939,17 +1939,17 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
     }) {
         ui.ctx().set_cursor_icon(c);
     } else if let Some((p, c)) = response.hover_pos().filter(|_| tool == Tool::Frame).and_then(|p| Some((p, crate::frame_tool::cursor(app, xf.to_doc(p))?))) {
-        // fork: the tool's icon as its pointer (UPSTREAM.md › Tool icon cursors).
+        // fork(toolbar): the tool's icon as its pointer (UPSTREAM.md › Tool icon cursors).
         let c = hr_tool_icon(app, input.painter, tool, p, c);
         ui.ctx().set_cursor_icon(c);
     } else if let Some((p, c)) =
         response.hover_pos().filter(|_| tool == Tool::Artboard).and_then(|p| Some((p, crate::artboard_tool::cursor(app, xf, xf.to_doc(p))?)))
     {
-        // fork: the tool's icon as its pointer (UPSTREAM.md › Tool icon cursors).
+        // fork(toolbar): the tool's icon as its pointer (UPSTREAM.md › Tool icon cursors).
         let c = hr_tool_icon(app, input.painter, tool, p, c);
         ui.ctx().set_cursor_icon(c);
     } else if let Some((p, c)) = response.hover_pos().filter(|_| tool == Tool::Crop).and_then(|p| Some((p, crate::crop_ui::cursor(app, xf.to_doc(p))?))) {
-        // fork: the tool's icon as its pointer (UPSTREAM.md › Tool icon cursors).
+        // fork(toolbar): the tool's icon as its pointer (UPSTREAM.md › Tool icon cursors).
         let c = hr_tool_icon(app, input.painter, tool, p, c);
         ui.ctx().set_cursor_icon(c);
         let d = xf.to_doc(p);
@@ -2010,7 +2010,7 @@ fn pencil_outline_cursor(painter: &egui::Painter, xf: &ViewXform, p: Pos2, size:
     egui::CursorIcon::None
 }
 
-/// fork: `tool`'s icon as its pointer in place of a plain `icon`, unless Other Cursors asks for
+/// fork(toolbar): `tool`'s icon as its pointer in place of a plain `icon`, unless Other Cursors asks for
 /// the precise crosshair; painting tools keep their tip outline (UPSTREAM.md › Tool icon cursors).
 fn hr_tool_icon(app: &PhotocraftApp, painter: &egui::Painter, tool: Tool, p: Pos2, icon: egui::CursorIcon) -> egui::CursorIcon {
     if precise_other_cursor(app) || tool.is_brushlike() { icon } else { crate::tool_cursor::hr_icon::apply(painter, tool, p, icon) }
@@ -2211,12 +2211,12 @@ fn draw_default_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &
         }
         _ => egui::CursorIcon::Crosshair,
     };
-    // fork: the tool's own icon as its pointer, unless Other Cursors asks for the precise
+    // fork(toolbar): the tool's own icon as its pointer, unless Other Cursors asks for the precise
     // crosshair (UPSTREAM.md › Tool icon cursors).
     let icon = hr_tool_icon(app, painter, tool, p, icon);
     let icon = visible_crosshair(icon, painter, p, cfg!(not(target_arch = "wasm32")));
     ui.ctx().set_cursor_icon(icon);
-    draw_cursor_badges(app, ui, painter, xf, tool, p); // fork: split out (clippy cognitive_complexity)
+    draw_cursor_badges(app, ui, painter, xf, tool, p); // fork(toolbar): split out (clippy cognitive_complexity)
 }
 
 /// The cursor's mode badge and the ⇧ straight-line preview (part of [`draw_default_tool_cursor`]).

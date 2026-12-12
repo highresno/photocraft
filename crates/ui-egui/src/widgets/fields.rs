@@ -158,7 +158,7 @@ pub(super) fn value_field_in(
     opts: FieldOpts,
     name: Option<&str>,
 ) -> (Response, Rect) {
-    // fork: the options bar gives every number field one height and one of two widths.
+    // fork(toolbar): the options bar gives every number field one height and one of two widths.
     let size =
         if super::bar::active(ui) { vec2(super::bar::field_width(width - trailing) + trailing, super::bar::CONTROL_H) } else { vec2(width, VALUE_FIELD_H) };
     value_field_box(ui, value, range, suffix, size, trailing, opts, name)

@@ -14,7 +14,7 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     // Right-click the options bar's tool icon (#2825); `tool.resetAll` asks first.
     ("tool.reset", "Reset Tool", &[], None),
     ("tool.resetAll", "Reset All Tools", &[], None),
-    // fork: UPSTREAM.md › Cycle tools with mouse buttons (mouse button 4 is Next by default, in ui-egui).
+    // fork(toolbar): UPSTREAM.md › Cycle tools with mouse buttons (mouse button 4 is Next by default, in ui-egui).
     ("tool.nextInGroup", "Next Tool in Group", &[], None),
     ("tool.previousInGroup", "Previous Tool in Group", &[], None),
     ("window.panel.group", "Change Panel Group", &[], None),
@@ -85,7 +85,7 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("window.toggle.contextualTaskBar", "Contextual Task Bar", &["Window"], None),
     // Photoshop's Ctrl+Tab and Ctrl+Shift+Tab, on macOS too (⌘Tab belongs to the system, #2340).
     ("window.nextDocument", "Next Document", &[], Some("Ctrl+Tab")),
-    ("tools.hrToolWheel", "Tool Wheel (hold)", &[], Some("Q")), // fork: UPSTREAM.md › Tool wheel
+    ("tools.hrToolWheel", "Tool Wheel (hold)", &[], Some("Q")), // fork(toolbar): UPSTREAM.md › Tool wheel
     ("window.previousDocument", "Previous Document", &[], Some("Ctrl+Shift+Tab")),
     ("window.theme.toggle", "Next Appearance Mode", &["Window"], None),
     ("window.theme.pro", "Pro", &["Window", "Theme", "Dark Theme"], None),

@@ -1,4 +1,4 @@
-//! fork: on the canvas every tool shows a small modern arrow, or a crosshair (Preferences ›
+//! fork(toolbar): on the canvas every tool shows a small modern arrow, or a crosshair (Preferences ›
 //! Cursors › Crosshair Pointer with Tool Icon), with the tool's toolbar icon in a white box below
 //! and to the right of it (UPSTREAM.md › Tool icon cursors). The click lands on the arrow's tip
 //! (the crosshair's centre), whatever the tool. Picked by Magnus in the cursor lab

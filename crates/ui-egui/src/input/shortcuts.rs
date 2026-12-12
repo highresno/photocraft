@@ -68,7 +68,7 @@ pub fn pretty(s: &str) -> String {
             ("Alt", true) => "⌥".to_string(),
             ("Enter", true) => "↩".to_string(),
             ("Delete", true) => "⌫".to_string(),
-            // fork: UPSTREAM.md › Cycle tools with mouse buttons
+            // fork(toolbar): UPSTREAM.md › Cycle tools with mouse buttons
             (button, _) if crate::input::hr_tool_cycle::pretty_button(button).is_some() => {
                 crate::input::hr_tool_cycle::pretty_button(button).unwrap_or(button).to_string()
             }
@@ -113,7 +113,7 @@ pub fn effective_alternates(app: &PhotocraftApp, id: &str) -> Vec<String> {
 /// Default (unmodified) shortcut of a command id.
 pub fn default_shortcut(id: &str) -> Option<String> {
     if let Some(button) = crate::input::hr_tool_cycle::default(id) {
-        return Some(button.to_string()); // fork: UPSTREAM.md › Cycle tools with mouse buttons
+        return Some(button.to_string()); // fork(toolbar): UPSTREAM.md › Cycle tools with mouse buttons
     }
     crate::menus::UI_COMMANDS
         .iter()
@@ -695,7 +695,7 @@ fn handle_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     {
         return;
     }
-    // fork: mouse buttons 4 and 5 run their commands (UPSTREAM.md › Cycle tools with mouse buttons).
+    // fork(toolbar): mouse buttons 4 and 5 run their commands (UPSTREAM.md › Cycle tools with mouse buttons).
     if focus != crate::shortcut_dispatch::Focus::Text && crate::input::hr_tool_cycle::dispatch_buttons(app, ctx) {
         return;
     }
@@ -1026,7 +1026,7 @@ fn handle_escape_and_view_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     crate::opacity_keys::handle(app, ctx);
 }
 
-/// Selects a tool from its letter key. fork: entering a group always picks its main (first
+/// Selects a tool from its letter key. fork(toolbar): entering a group always picks its main (first
 /// toolbar) tool, and pressing the group's letter again, with or without ⇧, steps to the next tool
 /// in toolbar order, so a letter always means the same tool (UPSTREAM.md › A tool key always picks
 /// the main tool). Returns true when a tool key was handled.
@@ -1041,7 +1041,7 @@ fn select_tool_by_key(app: &mut PhotocraftApp, ctx: &egui::Context, pressed: &im
             let before = app.ui.tool;
             let mut group: Vec<Tool> = Tool::ALL.iter().copied().filter(|x| x.key() == t.key() && crate::tool_shortcuts::uses_default(app, *x)).collect();
             group.sort_by_key(|x| crate::panels::toolbar::toolbar_position(*x));
-            // fork: a letter steps only through the tools the toolbar shows now; when it shows
+            // fork(toolbar): a letter steps only through the tools the toolbar shows now; when it shows
             // none of them (B in Vector mode) the letter picks the group's main tool and stays
             // in the mode (UPSTREAM.md › Tool letters follow the toolbar).
             let shown = crate::input::hr_tool_flash::shown_of(app, &group);
@@ -1054,7 +1054,7 @@ fn select_tool_by_key(app: &mut PhotocraftApp, ctx: &egui::Context, pressed: &im
                 crate::type_path_placement::cancel(app);
             }
             app.ui.tool = next_tool;
-            crate::input::hr_tool_flash::note(ctx, next_tool); // fork: UPSTREAM.md › Tool letters follow the toolbar
+            crate::input::hr_tool_flash::note(ctx, next_tool); // fork(toolbar): UPSTREAM.md › Tool letters follow the toolbar
             crate::tool_memory::ended_by_tool(app);
             // `consume_key` ignores extra ⇧ and ⌥: a ⇧/⌥ switch is never spring-loaded.
             let (plain, now) = ctx.input(|i| (!cycle_shift && !i.modifiers.shift && !i.modifiers.alt, i.time));

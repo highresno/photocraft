@@ -88,7 +88,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 // Include its gutter in the container layout, including right-aligned actions.
                 egui::Frame::NONE.inner_margin(egui::Margin { right: 2, ..Default::default() }).show(ui, |ui| {
                     crate::direction::horizontal_centered(ui, |ui| {
-                        contents(app, ui); // fork: shared with the title bar (UPSTREAM.md › Tool options in the title bar)
+                        contents(app, ui); // fork(toolbar): shared with the title bar (UPSTREAM.md › Tool options in the title bar)
                     });
                     reveal_focused_control(ui);
                 });
@@ -847,7 +847,7 @@ pub(crate) fn opt_label(ui: &mut egui::Ui, s: &str) {
     let text = if t.pro && !s.ends_with(':') { format!("{s}:") } else { s.to_string() };
     let label = ui.add(egui::Label::new(RichText::new(tl!(&text)).color(t.text_dim)).selectable(false));
     widgets::scrub_option_label(ui, &label);
-    // fork: a label sits closer to its field than two controls sit to each other.
+    // fork(toolbar): a label sits closer to its field than two controls sit to each other.
     if widgets::bar::active(ui) {
         ui.add_space(widgets::bar::LABEL_GAP - ui.spacing().item_spacing.x);
     }
@@ -940,21 +940,21 @@ fn whole_percent_field(ui: &mut egui::Ui, label: &str, value: &mut f32, range: s
     r
 }
 
-/// fork: no help text at the end of the tool options; Magnus wants the room (UPSTREAM.md › Tool
+/// fork(toolbar): no help text at the end of the tool options; Magnus wants the room (UPSTREAM.md › Tool
 /// options in the title bar).
 fn hint(_ui: &mut egui::Ui, _s: &str) {}
 
-/// The options bar's controls for the active tool, laid out left to right in `ui`. fork: also
+/// The options bar's controls for the active tool, laid out left to right in `ui`. fork(toolbar): also
 /// drawn in the title bar (UPSTREAM.md › Tool options in the title bar).
 fn contents(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
-    // fork: every control in the bar takes the standard metrics (UPSTREAM.md › Options bar metrics).
+    // fork(toolbar): every control in the bar takes the standard metrics (UPSTREAM.md › Options bar metrics).
     widgets::bar::begin(ui);
     if t.pro {
         crate::chrome_ui::home_button(app, ui);
         widgets::vline(ui, 22.0);
     }
-    // fork: no tool icon or group chevron at the start; Magnus never used them (UPSTREAM.md › Options bar without tool icon).
+    // fork(toolbar): no tool icon or group chevron at the start; Magnus never used them (UPSTREAM.md › Options bar without tool icon).
     // fork(transform): a Move tool box drag keeps the Move bar (UPSTREAM.md › Move tool transform box).
     if app.ui.transform.is_some() && !crate::transform_tool::hr_move_live::live(app) {
         crate::transform_tool::options_bar(app, ui);
@@ -1023,7 +1023,7 @@ fn contents(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     crate::brush_panel::commit_gesture(app, ui.ctx(), &brush_before, &brush);
 }
 
-/// fork: the tool options in the title bar, in `rect` (the room between the menus and the
+/// fork(toolbar): the tool options in the title bar, in `rect` (the room between the menus and the
 /// far-end controls), scrolling sideways when they do not fit (UPSTREAM.md › Tool options in the
 /// title bar). Empty space in it still drags the window: nothing here senses a drag.
 pub(crate) fn in_title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, rect: egui::Rect) {

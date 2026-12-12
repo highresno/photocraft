@@ -83,7 +83,7 @@ impl PhotocraftApp {
         updates_ui::tick(self, ctx);
         #[cfg(not(target_arch = "wasm32"))]
         crate::hr_update::tick(self, ctx); // fork
-        crate::tool_cursor::hr_icon::set_crosshair(self.session.prefs().cursors.crosshair_tool_pointer); // fork
+        crate::tool_cursor::hr_icon::set_crosshair(self.session.prefs().cursors.crosshair_tool_pointer); // fork(toolbar)
         // fork: an AI model that couldn't be used says so instead of falling back silently
         // (UPSTREAM.md › AI Object Selection and Select Subject).
         if let Some(msg) = photocraft_ml::take_notice() {
@@ -323,7 +323,7 @@ impl PhotocraftApp {
         let home = self.home_screen_up();
         // fork: no status bar row; its contents float over the canvas (canvas/canvas_overlay.rs).
         // (was: `if chrome && self.ui.panels.status_bar && !home { panels::status_bar(self, ui); }`)
-        let toolbar_shown = ((chrome && self.ui.panels.toolbar) || tabbed_in) && !home && crate::tools::hr_tool_wheel::show_toolbar(self); // fork: UPSTREAM.md › Tool wheel
+        let toolbar_shown = ((chrome && self.ui.panels.toolbar) || tabbed_in) && !home && crate::tools::hr_tool_wheel::show_toolbar(self); // fork(toolbar): UPSTREAM.md › Tool wheel
         // craft-ui's layout holds the canvas as its protected `canvas` panel.
         let docking = ((chrome && self.ui.panels.dock) || tabbed_in) && !home;
         let toolbar_side = self.ui.panels.toolbar_side.resolve();
@@ -343,7 +343,7 @@ impl PhotocraftApp {
             let backdrop = prefs_ui::pasteboard_color(self).unwrap_or(theme::Tokens::get(&ctx).canvas);
             panels::hr_focus_mode::show(self, ui, focus, toolbar_shown, docking, backdrop);
         }
-        // fork: the toolbar runs from the title bar down, beside the options bar (UPSTREAM.md › Toolbar up to the title bar).
+        // fork(toolbar): the toolbar runs from the title bar down, beside the options bar (UPSTREAM.md › Toolbar up to the title bar).
         let toolbar_first = toolbar_shown && !dock_edge_layout;
         // fork: Animation mode's timeline across the bottom (UPSTREAM.md › Animation mode).
         panels::hr_anim::frame(self, &ctx);
@@ -353,7 +353,7 @@ impl PhotocraftApp {
         if toolbar_first && !focus_layout {
             panels::toolbar(self, ui);
         }
-        // fork: with the title bar shown the tool options live in it (UPSTREAM.md › Tool options in the title bar).
+        // fork(toolbar): with the title bar shown the tool options live in it (UPSTREAM.md › Tool options in the title bar).
         let options_in_title = (chrome || tabbed_in) && self.ui.panels.menu_bar;
         if ((chrome && self.ui.panels.options_bar) || tabbed_in) && !home && !options_in_title && !focus_layout {
             panels::options_bar(self, ui);
@@ -401,7 +401,7 @@ impl PhotocraftApp {
             workspace_ui::windows(self, &ctx);
         }
         palette::show(self, &ctx);
-        crate::tools::hr_tool_wheel::show(self, &ctx); // fork: UPSTREAM.md › Tool wheel
+        crate::tools::hr_tool_wheel::show(self, &ctx); // fork(toolbar): UPSTREAM.md › Tool wheel
         dialogs::show(self, &ctx);
         layers_panel_ui::show_dialog(self, &ctx);
         rasterize_prompt::run_pending(self, &ctx);

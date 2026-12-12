@@ -321,7 +321,7 @@ impl Tool {
     pub fn key(self) -> char {
         match self {
             Tool::Move => 'V',
-            Tool::Artboard => '\0', // fork: V is only Move (UPSTREAM.md › A tool key always picks the main tool)
+            Tool::Artboard => '\0', // fork(toolbar): V is only Move (UPSTREAM.md › A tool key always picks the main tool)
             Tool::RectMarquee | Tool::EllipseMarquee => 'M',
             Tool::Brush | Tool::Pencil | Tool::MixerBrush | Tool::ColorReplacement => 'B',
             Tool::Eraser | Tool::BackgroundEraser | Tool::MagicEraser => 'E',
@@ -340,7 +340,7 @@ impl Tool {
             Tool::HistoryBrush | Tool::ArtHistoryBrush => 'Y',
             Tool::Blur | Tool::Sharpen | Tool::Smudge => '\0',
             Tool::ShapeBuilder | Tool::Scissors => '\0', // fork(vector-tools): no key of their own
-            // fork: no keys yet (one key set for every mode; Magnus decides them later).
+            // fork(toolbar): no keys yet (one key set for every mode; Magnus decides them later).
             Tool::VectorPencil | Tool::Smooth | Tool::Knife | Tool::VectorEraser | Tool::Rotate | Tool::Reflect | Tool::Scale | Tool::Shear => '\0',
             // In the Marquee flyout, but M cycles only the Rectangular and Elliptical Marquee.
             Tool::SingleRowMarquee | Tool::SingleColumnMarquee => '\0',
@@ -349,7 +349,7 @@ impl Tool {
             Tool::Pen | Tool::FreeformPen | Tool::CurvaturePen => 'P',
             // In the Pen flyout, but P never reaches them.
             Tool::AddAnchorPoint | Tool::DeleteAnchorPoint | Tool::ConvertPoint => ' ',
-            // fork: A is only Direct Selection, as in Illustrator; Move covers Path Selection's job (UPSTREAM.md › A tool key always picks the main tool).
+            // fork(toolbar): A is only Direct Selection, as in Illustrator; Move covers Path Selection's job (UPSTREAM.md › A tool key always picks the main tool).
             Tool::DirectSelection => 'A',
             Tool::PathSelection => '\0',
             Tool::Rectangle | Tool::EllipseShape | Tool::Triangle | Tool::Polygon | Tool::Star | Tool::Line | Tool::CustomShape => 'U',

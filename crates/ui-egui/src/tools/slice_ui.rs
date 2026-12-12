@@ -467,7 +467,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
             let _ = open_options(app);
         }
     }
-    // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
+    // fork(toolbar): no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
     true
 }
 

@@ -113,7 +113,7 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
         return Some(r);
     }
     if crate::input::hr_tool_cycle::handles(id) {
-        return Some(crate::input::hr_tool_cycle::run(app, ctx, id)); // fork: UPSTREAM.md › Cycle tools with mouse buttons
+        return Some(crate::input::hr_tool_cycle::run(app, ctx, id)); // fork(toolbar): UPSTREAM.md › Cycle tools with mouse buttons
     }
     // fork(menus-prompts): anchor commands (Make Smooth/Corner, Shape to Path, Join, Cut) from menus and the
     // task bar (UPSTREAM.md › Contextual task bar).
@@ -450,7 +450,7 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
             app.ui.palette_open = !app.ui.palette_open;
             Ok(Value::Null)
         }
-        // fork: UPSTREAM.md › Tool wheel
+        // fork(toolbar): UPSTREAM.md › Tool wheel
         crate::tools::hr_tool_wheel::COMMAND => {
             crate::tools::hr_tool_wheel::invoke(app, ctx);
             Ok(Value::Null)
@@ -928,7 +928,7 @@ fn toggle_panel(app: &mut PhotocraftApp, id: &str) -> Result<Value, String> {
         crate::dock::reveal(app, group);
         return Ok(Value::Null);
     }
-    // fork: with Preferences › Tools › Show Toolbar off, Window › Tools turns it on (UPSTREAM.md › Tool wheel).
+    // fork(toolbar): with Preferences › Tools › Show Toolbar off, Window › Tools turns it on (UPSTREAM.md › Tool wheel).
     if key == "toolbar" && !crate::tools::hr_tool_wheel::show_toolbar(app) {
         app.run("prefs.set", json!({"values": {"tools.showEdgeToolbar": true}}))?;
         app.ui.panels.toolbar = true;

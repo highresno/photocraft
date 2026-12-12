@@ -92,7 +92,7 @@ pub fn mode_dropdown(ui: &mut egui::Ui, mode: &mut String) -> bool {
     widgets::dropdown(ui, "eraser-mode", tl!("Mode"), mode, &modes, 96.0)
 }
 
-// fork: the options bar's one label style and label-to-field gap (UPSTREAM.md › Options bar metrics).
+// fork(toolbar): the options bar's one label style and label-to-field gap (UPSTREAM.md › Options bar metrics).
 fn opt(ui: &mut egui::Ui, text: &str) {
     crate::panels::opt_label(ui, text);
 }

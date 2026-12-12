@@ -513,11 +513,11 @@ pub struct Tools {
     /// The longest pause, in milliseconds, between two nudges that still bundle into one state.
     /// Longer than a key's auto-repeat delay (about half a second), so a held key is one state.
     pub nudge_bundle_pause_ms: u32,
-    /// fork: the toolbar at the window's edge (off: the tool wheel replaces it; UPSTREAM.md › Tool wheel).
+    /// fork(toolbar): the toolbar at the window's edge (off: the tool wheel replaces it; UPSTREAM.md › Tool wheel).
     /// On by default; a new key, so the old hidden default saved as `showToolbar` is dropped.
     #[serde(rename = "showEdgeToolbar")]
     pub show_toolbar: bool,
-    /// fork: holding the Tool Wheel key (Q) opens the tool wheel at the pointer (UPSTREAM.md › Tool wheel).
+    /// fork(toolbar): holding the Tool Wheel key (Q) opens the tool wheel at the pointer (UPSTREAM.md › Tool wheel).
     pub tool_wheel: bool,
 }
 
@@ -887,7 +887,7 @@ pub struct Cursors {
     pub other: OtherCursor,
     /// Brush preview (HUD) colour.
     pub brush_preview_color: String,
-    /// fork: tool pointers on the canvas are a small crosshair instead of the arrow, beside the
+    /// fork(toolbar): tool pointers on the canvas are a small crosshair instead of the arrow, beside the
     /// tool's icon in a box (UPSTREAM.md › Tool icon cursors).
     pub crosshair_tool_pointer: bool,
 }

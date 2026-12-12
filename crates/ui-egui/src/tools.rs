@@ -38,7 +38,7 @@ pub(crate) mod hr_scissors; // fork(vector-tools): UPSTREAM.md › Scissors tool
 pub(crate) mod hr_shape_builder; // fork(vector-tools): UPSTREAM.md › Shape Builder tool
 pub(crate) mod hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) mod hr_style_picker; // fork: UPSTREAM.md › Style Picker tool
-pub(crate) mod hr_tool_wheel; // fork: UPSTREAM.md › Tool wheel
+pub(crate) mod hr_tool_wheel; // fork(toolbar): UPSTREAM.md › Tool wheel
 pub(crate) mod hr_vector_mask_view; // fork(masks): UPSTREAM.md › Vector-style path tools
 pub(crate) mod hr_vector_paint; // fork: UPSTREAM.md › Pixel tools on vectors
 pub(crate) mod hr_vector_tools; // fork(vector-tools): UPSTREAM.md › Illustrator-style vector tools

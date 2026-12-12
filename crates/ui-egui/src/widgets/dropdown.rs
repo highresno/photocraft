@@ -477,7 +477,7 @@ fn combo_button(ui: &mut Ui, id: egui::Id, text: &egui::WidgetText, width: f32, 
     let response = ui.interact(outer, id, Sense::click());
     if ui.is_rect_visible(outer) {
         let visuals = if open { &ui.visuals().widgets.open } else { ui.style().interact(&response) };
-        // fork: in the options bar a dropdown looks like the number fields beside it.
+        // fork(toolbar): in the options bar a dropdown looks like the number fields beside it.
         let (fill, stroke, radius) = if super::bar::active(ui) {
             let t = Tokens::get(ui.ctx());
             let fill = if open || response.hovered() { t.hover } else { t.field };

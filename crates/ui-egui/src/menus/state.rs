@@ -11,7 +11,7 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
         return on;
     }
     if crate::tool_shortcuts::tool(id).is_some() || crate::input::hr_tool_cycle::handles(id) {
-        return true; // fork: hr_tool_cycle (UPSTREAM.md › Cycle tools with mouse buttons)
+        return true; // fork(toolbar): hr_tool_cycle (UPSTREAM.md › Cycle tools with mouse buttons)
     }
     if id == "ui.symmetryTransform" {
         return crate::symmetry_ui::can_transform(app);
@@ -75,7 +75,7 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
         "view.darkenInterface" | "view.lightenInterface" => true,
         crate::hr_vector_export_ui::ID => app.session.active().is_some(), // fork(smart-objects-io): UPSTREAM.md › Vector export
         crate::smart_svg_ui::PASTE_AS_SMART_OBJECT => app.session.active().is_some(), // fork(smart-objects-io): UPSTREAM.md › Vector art into Photo as a Smart Object
-        crate::tools::hr_tool_wheel::COMMAND => crate::tools::hr_tool_wheel::enabled(app), // fork: UPSTREAM.md › Tool wheel
+        crate::tools::hr_tool_wheel::COMMAND => crate::tools::hr_tool_wheel::enabled(app), // fork(toolbar): UPSTREAM.md › Tool wheel
         "file.save" | "file.saveAs" | "file.export.exportAs" | "file.export.quickExportAsPng" => {
             app.session.active().is_some() && app.services.export.is_some()
         }
@@ -217,7 +217,7 @@ pub(super) fn checked(app: &PhotocraftApp, id: &str) -> Option<bool> {
         "window.toggle.properties" => p.properties,
         "window.toggle.color" => p.color,
         "window.toggle.navigator" => p.navigator,
-        "window.toggle.toolbar" => p.toolbar && crate::tools::hr_tool_wheel::show_toolbar(app), // fork: UPSTREAM.md › Tool wheel
+        "window.toggle.toolbar" => p.toolbar && crate::tools::hr_tool_wheel::show_toolbar(app), // fork(toolbar): UPSTREAM.md › Tool wheel
         "window.toggle.dock" => p.dock,
         "window.togglePanels" => p.toolbar || p.options_bar || p.dock,
         crate::panels::hr_focus_mode::ID => p.hr_focus, // fork

@@ -28,7 +28,7 @@ fn white_icons() -> &'static SvgIconSet {
     MAP.get_or_init(|| SvgIconSet::new(all, SvgStyle { current_color: "#ffffff", stroke_width: Some("1.75") }, "bytes://icons/", "square"))
 }
 
-/// fork: the toolbar's icons, each scaled and centred so they all read the same size
+/// fork(toolbar): the toolbar's icons, each scaled and centred so they all read the same size
 /// (UPSTREAM.md › Even toolbar icons). Same names and style as [`white_icons`].
 fn toolbar_icons() -> &'static SvgIconSet {
     static MAP: OnceLock<SvgIconSet> = OnceLock::new();
@@ -40,12 +40,12 @@ fn toolbar_icons() -> &'static SvgIconSet {
     MAP.get_or_init(|| SvgIconSet::new(all.as_slice(), SvgStyle { current_color: "#ffffff", stroke_width: Some("1.75") }, "bytes://icons-toolbar/", "square"))
 }
 
-/// fork: a toolbar icon's image source, untinted (UPSTREAM.md › Even toolbar icons).
+/// fork(toolbar): a toolbar icon's image source, untinted (UPSTREAM.md › Even toolbar icons).
 pub(crate) fn toolbar_source(name: &str) -> egui::ImageSource<'static> {
     toolbar_icons().source(name)
 }
 
-/// fork: paint a toolbar icon centred in `rect` (UPSTREAM.md › Even toolbar icons).
+/// fork(toolbar): paint a toolbar icon centred in `rect` (UPSTREAM.md › Even toolbar icons).
 pub fn paint_tool(ui: &egui::Ui, rect: Rect, name: &str, size: f32, tint: Color32) {
     let r = Rect::from_center_size(rect.center(), Vec2::splat(size));
     egui::Image::new(toolbar_source(name)).fit_to_exact_size(Vec2::splat(size)).tint(tint).paint_at(ui, r);
@@ -270,7 +270,7 @@ pub fn button_with_icon_size_tip(ui: &mut egui::Ui, name: &str, box_size: f32, i
     icon_button(ui, name, (box_size, icon_size), selected, tooltip, show_tip, paint)
 }
 
-/// fork: [`button_with_icon_size_tip`] drawn with the evened-out toolbar glyphs (UPSTREAM.md › Even toolbar icons).
+/// fork(toolbar): [`button_with_icon_size_tip`] drawn with the evened-out toolbar glyphs (UPSTREAM.md › Even toolbar icons).
 pub fn tool_button_tip(ui: &mut egui::Ui, name: &str, box_size: f32, icon_size: f32, selected: bool, tooltip: &str, show_tip: bool) -> Response {
     icon_button(ui, name, (box_size, icon_size), selected, tooltip, show_tip, paint_tool)
 }
@@ -285,7 +285,7 @@ fn icon_button(
     draw: fn(&egui::Ui, Rect, &str, f32, Color32),
 ) -> Response {
     let t = Tokens::get(ui.ctx());
-    // fork: icon buttons in the options bar share one size and glyph (UPSTREAM.md › Options bar metrics).
+    // fork(toolbar): icon buttons in the options bar share one size and glyph (UPSTREAM.md › Options bar metrics).
     let (box_size, icon_size) = if crate::widgets::bar::active(ui) { crate::widgets::bar::icon_button(box_size, icon_size) } else { (box_size, icon_size) };
     let style = IconButtonStyle {
         normal: ButtonVisuals { fill: Color32::TRANSPARENT, stroke: egui::Stroke::NONE, icon: t.icon },

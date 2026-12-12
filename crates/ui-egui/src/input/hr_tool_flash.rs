@@ -1,4 +1,4 @@
-//! fork: Tool letters follow the toolbar (UPSTREAM.md › Tool letters follow the toolbar).
+//! fork(toolbar): Tool letters follow the toolbar (UPSTREAM.md › Tool letters follow the toolbar).
 //!
 //! A tool letter (or Mouse 4 / 5) steps only through tools the toolbar shows now, and the toolbar
 //! slot it lands on flashes briefly, so what the pointer has is what the toolbar shows

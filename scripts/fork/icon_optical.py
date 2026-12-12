@@ -155,7 +155,7 @@ def sheets(out):
         im.save(os.path.join(out, 'icons-after.png' if after else 'icons-before.png'))
     print('sheets written to', out)
 
-OPTICAL_RS_HEAD = '''//! fork: optical size correction for toolbar icons (UPSTREAM.md › Even toolbar icons).
+OPTICAL_RS_HEAD = '''//! fork(toolbar): optical size correction for toolbar icons (UPSTREAM.md › Even toolbar icons).
 //! Icons from different sets fill their 24-unit box differently (Tabler leaves 2 units of margin,
 //! our own and Lucide's reach the edge; a square looks bigger than a circle of the same width).
 //! Each toolbar icon gets a scale and the centre of its ink, measured by

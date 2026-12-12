@@ -44,7 +44,7 @@ fn fresh_tool_letters_pick_the_first_tool_in_toolbar_order() {
     }
 }
 
-/// fork: a letter always enters its group at the main tool, even after another tool of the
+/// fork(toolbar): a letter always enters its group at the main tool, even after another tool of the
 /// group was used (V after the Artboard tool gave the Artboard tool again).
 #[test]
 fn plain_w_enters_at_the_main_tool_after_magic_wand() {

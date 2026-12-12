@@ -1,4 +1,4 @@
-//! fork: Edit › Keyboard Shortcuts and Menus › Toolbar as a visual editor (UPSTREAM.md ›
+//! fork(toolbar): Edit › Keyboard Shortcuts and Menus › Toolbar as a visual editor (UPSTREAM.md ›
 //! Toolbar editor). A live preview of the toolbar on top, then every flyout slot as a card of
 //! its tools (check box, icon, name, key), grouped by the toolbar's sections and laid out in as
 //! many columns as the dialog is wide. A change goes to the preferences at once, so the real

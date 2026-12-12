@@ -40,19 +40,19 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
     }
     let o = &mut app.ui.tool_options;
     if tool == Tool::PathSelection && target.is_none() {
-        // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
+        // fork(toolbar): no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
         return true;
     }
     if tool == Tool::DirectSelection && target.is_none() {
-        // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
+        // fork(toolbar): no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
         return true;
     }
     if tool == Tool::AddAnchorPoint {
-        // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
+        // fork(toolbar): no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
         return true;
     }
     if tool == Tool::DeleteAnchorPoint {
-        // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
+        // fork(toolbar): no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
         return true;
     }
     if matches!(tool, Tool::Pen | Tool::FreeformPen | Tool::CurvaturePen) {
@@ -77,7 +77,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
             pen_gear(o, ui);
             crate::widgets::checkbox(ui, &mut o.pen_auto_add_delete, tl!("Auto Add/Delete"));
         }
-        // fork: no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
+        // fork(toolbar): no help text in the tool options (UPSTREAM.md › Tool options in the title bar).
         if tool == Tool::FreeformPen {
             crate::widgets::vline(ui, 22.0);
             lbl(ui, tl!("Curve Fit:"));

@@ -6,7 +6,7 @@ use crate::state::ToolbarSide;
 
 /// The toolbar's single-column width and its second column's button width, in points.
 pub(crate) fn toolbar_columns(pro: bool) -> (f32, f32) {
-    if pro { (40.0, 30.0) } else { (40.0, 32.0) } // fork: slimmer, near Photoshop's (UPSTREAM.md › Slimmer toolbar)
+    if pro { (40.0, 30.0) } else { (40.0, 32.0) } // fork(toolbar): slimmer, near Photoshop's (UPSTREAM.md › Slimmer toolbar)
 }
 
 /// The toolbar panel's width in points: one column, or two when the header chevron asks for them.
@@ -79,7 +79,7 @@ pub(super) fn visible_sections(hidden: &[String]) -> Vec<Vec<(usize, Vec<Tool>)>
     visible_sections_in(TOOL_SECTIONS, hidden)
 }
 
-/// fork: [`visible_sections`] of `all`, the Pixel or Vector toolbar (`hr_vector_toolbar.rs`).
+/// fork(toolbar): [`visible_sections`] of `all`, the Pixel or Vector toolbar (`hr_vector_toolbar.rs`).
 pub(super) fn visible_sections_in(all: &[&[&[Tool]]], hidden: &[String]) -> Vec<Vec<(usize, Vec<Tool>)>> {
     let hidden: Vec<Tool> = hidden.iter().map(String::as_str).filter_map(Tool::from_name).collect();
     let mut index = 0usize;
@@ -176,17 +176,17 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     }
     let t = Tokens::get(ui.ctx());
     let (_, bx) = toolbar_columns(t.pro);
-    let m = if t.pro { 5i8 } else { 4i8 }; // fork: (40 - 32) / 2, UPSTREAM.md › Slimmer toolbar
-    let sections = super::hr_vector_toolbar::visible(app); // fork: Pixel / Vector, own tools per mode
+    let m = if t.pro { 5i8 } else { 4i8 }; // fork(toolbar): (40 - 32) / 2, UPSTREAM.md › Slimmer toolbar
+    let sections = super::hr_vector_toolbar::visible(app); // fork(toolbar): Pixel / Vector, own tools per mode
     // Two columns when the header chevron asks for them; a column that doesn't fit scrolls.
-    // fork: one column always, now that the header button that switched it is gone.
+    // fork(toolbar): one column always, now that the header button that switched it is gone.
     app.ui.panels.toolbar_double = false;
     let double = false;
     let w = toolbar_width(t.pro, double);
     let side = app.ui.panels.toolbar_side.resolve();
     let panel = if side == ToolbarSide::Right { egui::Panel::right("toolbar") } else { egui::Panel::left("toolbar") };
     panel.resizable(false).exact_size(w).frame(egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin::symmetric(m, 8))).show(ui, |ui| {
-        // fork: no header row (two-column and move-to-other-side buttons); the colour chips come first (UPSTREAM.md › Toolbar colour chips on top).
+        // fork(toolbar): no header row (two-column and move-to-other-side buttons); the colour chips come first (UPSTREAM.md › Toolbar colour chips on top).
         // Subtle violet wash at the bottom of the toolbar.
         let full = ui.max_rect();
         if !t.bevel && !t.pro && t.dark() {
@@ -202,7 +202,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             mesh.add_triangle(0, 2, 3);
             ui.painter().add(mesh);
         }
-        // fork: colour chips on top, in the same place in Pixel and Vector mode (UPSTREAM.md › Toolbar colour chips on top).
+        // fork(toolbar): colour chips on top, in the same place in Pixel and Vector mode (UPSTREAM.md › Toolbar colour chips on top).
         color_chips(app, ui, double, full.width());
         ui.add_space(8.0);
         ui.spacing_mut().item_spacing = vec2(2.0, 3.0);
@@ -216,7 +216,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         // doesn't hide them.)
         let tool_tips = ui.data(|d| d.get_temp::<(egui::Id, Rect)>(flyout_id)).is_none() && !ui.input(|i| i.pointer.primary_down());
         let ctx = ui.ctx().clone();
-        // fork: the chips are at the top now, so the tools take the rest of the column and scroll
+        // fork(toolbar): the chips are at the top now, so the tools take the rest of the column and scroll
         // when it is too short.
         let footer = 6.0;
         egui::ScrollArea::vertical()
@@ -246,12 +246,12 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                                     Some(sc) => format!("{}  ({})", tl!(tool.label()), crate::shortcuts::pretty(&sc)),
                                     None => tl!(tool.label()).to_string(),
                                 };
-                                // fork: the slot shows its group's standard icon, and the active tool's own icon while it
+                                // fork(toolbar): the slot shows its group's standard icon, and the active tool's own icon while it
                                 // is active, so the toolbar shows what the pointer has (UPSTREAM.md › Toolbar shows each
                                 // group's standard icon, › Tool letters follow the toolbar).
                                 let shown = if sel { app.ui.tool } else { slot.first().copied().unwrap_or(tool) };
-                                let resp = icons::tool_button_tip(ui, icons::tool_icon(shown), bx, toolbar_icon_size(bx, t.pro), sel, &tip, tool_tips); // fork: UPSTREAM.md › Even toolbar icons
-                                crate::input::hr_tool_flash::paint(ui, resp.rect, slot); // fork: UPSTREAM.md › Tool letters follow the toolbar
+                                let resp = icons::tool_button_tip(ui, icons::tool_icon(shown), bx, toolbar_icon_size(bx, t.pro), sel, &tip, tool_tips); // fork(toolbar): UPSTREAM.md › Even toolbar icons
+                                crate::input::hr_tool_flash::paint(ui, resp.rect, slot); // fork(toolbar): UPSTREAM.md › Tool letters follow the toolbar
                                 if slot.len() > 1 {
                                     paint_toolbar_flyout_indicator(ui, &t, &resp, side);
                                 }
@@ -425,7 +425,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         });
                     }
                 }
-                let more = icons::tool_button_tip(ui, "ellipsis", bx, toolbar_icon_size(bx, t.pro), false, tl!("Edit Toolbar…"), true); // fork: UPSTREAM.md › Even toolbar icons
+                let more = icons::tool_button_tip(ui, "ellipsis", bx, toolbar_icon_size(bx, t.pro), false, tl!("Edit Toolbar…"), true); // fork(toolbar): UPSTREAM.md › Even toolbar icons
                 if more.clicked()
                     && let Err(e) = crate::menus::invoke(app, &ctx, "edit.toolbar", json!({}))
                 {
@@ -435,7 +435,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 more_slot_flyout(app, ui, &more, &t, side);
                 reveal_focused_control(ui);
             });
-        // fork: the colour chips sit at the top (above); no Quick Mask or Screen Mode buttons, Q and
+        // fork(toolbar): the colour chips sit at the top (above); no Quick Mask or Screen Mode buttons, Q and
         // F and the Select / View menus still run them (UPSTREAM.md › Toolbar colour chips on top).
     });
 }
@@ -443,7 +443,7 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 /// Glyph size of a toolbar tool button. Pro fills two thirds of the button, close to Photoshop's
 /// toolbar glyphs (#2665); the other themes keep the general icon-button proportion.
 pub(super) fn toolbar_icon_size(box_size: f32, pro: bool) -> f32 {
-    (box_size * if pro { 2.0 / 3.0 } else { 0.56 }).round() // fork: 18 pt glyphs in the 32 pt slots
+    (box_size * if pro { 2.0 / 3.0 } else { 0.56 }).round() // fork(toolbar): 18 pt glyphs in the 32 pt slots
 }
 
 /// Paints a triangle on the bottom corner of an icon button that faces the canvas (bottom right,
@@ -461,7 +461,7 @@ pub fn paint_toolbar_flyout_indicator(ui: &mut egui::Ui, tokens: &Tokens, resp: 
 
 /// Colour chips: chip size and the background chip's offset (points).
 fn chip_metrics(pro: bool) -> (f32, f32) {
-    if pro { (18.0, 10.0) } else { (19.0, 11.0) } // fork: fits the slimmer column
+    if pro { (18.0, 10.0) } else { (19.0, 11.0) } // fork(toolbar): fits the slimmer column
 }
 
 /// Height of the default-colours and swap icons over the chips.

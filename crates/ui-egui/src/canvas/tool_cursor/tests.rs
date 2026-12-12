@@ -861,7 +861,7 @@ fn the_pointer_belongs_to_another_window_from_its_report_until_this_one_hears_it
 /// Check glyph bounds, contrast and the fixed Convert Point apex across display scales.
 #[test]
 fn pen_bitmaps_render_all_six_variants_with_exact_outline_and_hotspots_at_each_scale() {
-    // fork: the Hugeicons pens have their nib at the lower left and Convert Point its anchor in
+    // fork(toolbar): the Hugeicons pens have their nib at the lower left and Convert Point its anchor in
     // the middle (UPSTREAM.md › Hugeicons); upstream's glyph and its <rect> anchor are not drawn.
     let anchor = super::PenVariant::ConvertPoint.hotspot_in_box();
     let nib = super::PenVariant::Standard.hotspot_in_box();

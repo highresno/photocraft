@@ -1,4 +1,4 @@
-//! fork: the tool wheel (UPSTREAM.md › Tool wheel). Holding its key (Q by default, Edit ›
+//! fork(toolbar): the tool wheel (UPSTREAM.md › Tool wheel). Holding its key (Q by default, Edit ›
 //! Keyboard Shortcuts › Tool Wheel) opens a pie of the toolbar's slots around the pointer, Pixel or
 //! Vector as the switch says. Move toward a tool and let go of the key to pick it; a slot with a
 //! group opens its tools as an outer arc. A quick tap leaves the wheel open until a click picks a
@@ -75,8 +75,8 @@ fn put(ctx: &egui::Context, w: Option<Wheel>) {
     ctx.data_mut(|d| d.insert_temp(id(), w));
 }
 
-/// Preferences › Tools › Show Toolbar. Unit tests keep upstream's visible toolbar: they drive its
-/// buttons (the Hand tool's double-click, flyouts), so the fork's hidden default would fail them.
+/// Preferences › Tools › Show Toolbar (on by default, saved as `showEdgeToolbar`). Unit tests
+/// always see the toolbar: they drive its buttons (the Hand tool's double-click, flyouts).
 pub fn show_toolbar(app: &PhotocraftApp) -> bool {
     cfg!(test) || app.session.prefs().tools.show_toolbar
 }
@@ -318,7 +318,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             let a = (pp - c).y.atan2((pp - c).x).to_degrees();
             if on_modes {
                 // Pixel | Vector above the wheel: the same switch as the title bar's.
-                // fork: the nearest of Pixel | Vector | Animation.
+                // fork(toolbar, animation): the nearest of Pixel | Vector | Animation.
                 let pick =
                     modes.iter().enumerate().min_by(|a, b| (a.1.center().x - pp.x).abs().total_cmp(&(b.1.center().x - pp.x).abs())).map_or(0, |(i, _)| i);
                 if let Some(m) = crate::panels::hr_anim::Mode::ALL.get(pick) {
@@ -393,7 +393,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
 
 /// The Pixel and Vector halves of the switch centred above the wheel (as the name is below it).
 fn mode_rects(c: Pos2, k: f32) -> [Rect; 3] {
-    // fork: Pixel | Vector | Animation (UPSTREAM.md › Animation mode).
+    // fork(toolbar, animation): Pixel | Vector | Animation (UPSTREAM.md › Animation mode).
     let widths = [58.0, 64.0, 88.0];
     let h = 24.0;
     let total: f32 = widths.iter().sum();
