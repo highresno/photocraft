@@ -135,7 +135,9 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("tools.select.knife", &["Cut Tool", "Knife Cut"]),
     aka("tools.select.reflect", &["Mirror Tool", "Flip Tool"]),
     aka("tools.select.shear", &["Skew", "Skew Tool"]),
-    aka("tools.select.stylePicker", &["Copy Appearance", "Paste Style"]),
+    // fork(colour): the picker tools (docs/fork/colour.md)
+    aka("tools.select.stylePicker", &["Copy Appearance", "Paste Style", "Format Painter", "Match Style"]),
+    aka("tools.select.swatchPicker", &["Add Swatch from Image", "Sample to Swatches", "Palette Picker"]),
 ];
 
 fn feature(id: &str) -> Option<&'static Feature> {
