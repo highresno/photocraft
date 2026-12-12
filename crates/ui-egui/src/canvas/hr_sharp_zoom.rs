@@ -153,7 +153,7 @@ pub(super) fn paint(app: &mut PhotocraftApp, input: SharpInput<'_>, plain: bool)
                 // What is shown may be as sharp as the budget allows here.
                 && !v.shown.as_ref().is_some_and(|s| s.want.region.contains_rect(&visible) && s.want.scale >= want.scale)
             {
-                if hr_sharp_view::worth_it(&doc, want.region) {
+                if hr_sharp_view::worth_it(&doc, want.region, want.scale) {
                     v.job = start(ctx, doc.clone(), want);
                 } else {
                     v.skip = Some(want);

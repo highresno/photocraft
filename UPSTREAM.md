@@ -2780,14 +2780,18 @@ the same commit. Format:
   data, as Image Size does) and draws it over the canvas. Edges stay crisp at any zoom. Any edit
   or live preview hides it until the new render is ready (about 0.1 s after the view settles).
   The document and exports are unchanged. Off for turned, flipped or pixel-aspect views, live
-  previews, 32-bit HDR preview, and documents with effect layers or smart filters (those keep
-  sizes in pixels, so they would look different scaled up). Capped at 6 MP per render, scale
+  previews and 32-bit HDR preview. Since 2026-12-12 effect layers, live effects (Vector layers
+  too) and smart filters whose filters are all colour changes or blurs (Gaussian, Box, Motion,
+  High Pass) render again at the zoom's scale with their blur sizes scaled (`hr_sharp_fx.rs`);
+  only a stack with another filter, where it reaches the view, turns the sharp view off (those
+  keep sizes in pixels and would look different scaled up). Capped at 6 MP per render, scale
   2 to 16. Since 2026-12-07 the overlay draws the pixel grid again on top when View › Show ›
   Pixel Grid is on (it used to cover the canvas's grid, which then flashed in only during a
   drag, when the overlay is down; with the grid off nothing is drawn).
 - Why: Magnus felt type and shapes looked rasterized, not vector. They already re-render from
   vector after every transform; only the zoomed-in display showed document pixels.
 - Files: `crates/engine/src/hr_sharp_view.rs` (new: builds and composites the scaled region),
+  `crates/engine/src/hr_sharp_fx.rs` (new: which filter stacks scale, and rendering them again),
   `crates/ui-egui/src/canvas/hr_sharp_zoom.rs` (new: background render and overlay), `// fork:`
   lines in `crates/engine/src/lib.rs` (mod) and `crates/ui-egui/src/canvas.rs` (mod, the
   `sharp_plain` flag in `paint_canvas` and the call before the channel overlays).

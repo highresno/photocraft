@@ -14,6 +14,9 @@ use photocraft_raster::Surface;
 
 use crate::image_cmds::{crop_doc, for_each_layer, for_each_surface, resample_doc};
 
+#[path = "hr_sharp_fx.rs"]
+mod hr_sharp_fx;
+
 /// Most pixels the scaled region may have (the composite holds 16 bytes per pixel).
 pub const MAX_PIXELS: u64 = 6_000_000;
 /// Most pixels the vector layers in the region may cover once scaled (type is rendered whole,
@@ -35,11 +38,13 @@ fn bounds(l: &Layer, canvas: Rect) -> Rect {
     photocraft_compose::layer_bounds(l, canvas)
 }
 
-/// Whether the region `r` of `doc` shows vector content that [`sharp_view`] would sharpen, and
-/// nothing it can't scale faithfully (effect layers and smart filters keep their sizes in
-/// pixels, so they would look different scaled up).
-pub fn worth_it(doc: &Document, r: Rect) -> bool {
-    fn walk(layers: &[Layer], canvas: Rect, r: Rect, found: &mut bool, depth: usize) -> bool {
+/// Whether the region `r` of `doc` shows vector content that [`sharp_view`] would sharpen at
+/// `scale`, and nothing near it that it can't scale faithfully. Effect layers, smart filters and
+/// live effects are fine when every filter in their stack is a colour change or a blur whose size
+/// scales with the view (`hr_sharp_fx`); any other filter keeps its sizes in pixels and would look
+/// different scaled up, so a stack holding one turns the sharp view off where it reaches.
+pub fn worth_it(doc: &Document, r: Rect, scale: u32) -> bool {
+    fn walk(layers: &[Layer], canvas: Rect, r: Rect, scale: u32, found: &mut bool, depth: usize) -> bool {
         if depth > 64 {
             return false;
         }
@@ -47,16 +52,16 @@ pub fn worth_it(doc: &Document, r: Rect) -> bool {
             if !l.visible {
                 continue;
             }
-            if let LayerContent::Smart(sm) = &l.content
-                && (crate::fx_layer_cmds::is_effect(sm) || (sm.filters_enabled && !sm.smart_filters.is_empty()))
-            {
+            let near = !bounds(l, canvas).intersect(&r.inflate(REACH)).is_empty();
+            // fork(vector-layers): only a stack that reaches the region and can't scale turns it off.
+            if near && !hr_sharp_fx::layer_scales(l, scale) {
                 return false;
             }
             if is_vector(l) && !bounds(l, canvas).intersect(&r).is_empty() {
                 *found = true;
             }
             if let Some(ch) = l.children()
-                && !walk(ch, canvas, r, found, depth + 1)
+                && !walk(ch, canvas, r, scale, found, depth + 1)
             {
                 return false;
             }
@@ -64,7 +69,7 @@ pub fn worth_it(doc: &Document, r: Rect) -> bool {
         true
     }
     let mut found = false;
-    walk(&doc.layers, doc.bounds(), r, &mut found, 0) && found
+    walk(&doc.layers, doc.bounds(), r, scale, &mut found, 0) && found
 }
 
 /// The scale [`sharp_view`] would use for region `r` at `zoom` (screen pixels per document
@@ -121,7 +126,15 @@ pub fn sharp_view(doc: &Document, r: Rect, scale: u32) -> Result<photocraft_comp
     d.selection = None;
     // Live filters' render stands in for its layer, scaled up like pixels (UPSTREAM.md › Live
     // Effects); its vectors would otherwise show unfiltered.
+    // fork(vector-layers): stacks that scale are rendered again after the resample, at the view's scale,
+    // with their blur sizes scaled (`hr_sharp_fx`); the rest stand in with their render as before.
+    let mut rerender = Vec::new();
     for_each_layer(&mut d.layers, &mut |l| {
+        if hr_sharp_fx::rerenders(l, scale) {
+            hr_sharp_fx::scale_stack(l, scale);
+            rerender.push(l.id);
+            return;
+        }
         if let Some(shown) = l.live_view().cloned() {
             // fork(live-effects): the render already shows the layer at its Fill (hr_fill_split).
             if l.fill_in_stack() {
@@ -159,6 +172,7 @@ pub fn sharp_view(doc: &Document, r: Rect, scale: u32) -> Result<photocraft_comp
     if d.size != Size::new(nw, nh) {
         return Err("unexpected size".into());
     }
+    hr_sharp_fx::render_stacks(&mut d, &rerender)?;
     Ok(photocraft_compose::render(&d, d.bounds()))
 }
 

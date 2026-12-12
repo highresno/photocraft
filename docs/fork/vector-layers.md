@@ -17,7 +17,10 @@ Slug: `vector-layers` · Code tag: `fork(vector-layers)` · Last reviewed: 2026-
   move out the last shape and the Vector layer goes too, in the same step.
 - **Sharp type and shapes when zoomed in** (UPSTREAM.md › Sharp type and shapes when zoomed in):
   past 100 % the part in view is re-rendered at the zoom's scale in the background (~0.1 s after
-  the view settles) and drawn over the canvas. Exports never change.
+  the view settles) and drawn over the canvas. Exports never change. Effect layers, live effects
+  and smart filters made of colour changes and blurs (Gaussian, Box, Motion, High Pass) render
+  again at the zoom's scale, with the blur sizes scaled, so they look the same, only sharp; any
+  other filter keeps the sharp view off where its layer reaches.
 - **Vector layer thumbnails** (UPSTREAM.md › Vector layer thumbnails): a shape or Vector layer
   shows its whole shape(s), fitted into the square over a checkerboard; shapes inside a Vector
   layer show at their own Opacity and Fill (2026-12-12). An empty Vector layer shows the spline
@@ -73,8 +76,12 @@ string; keep the two in step).
 turned/flipped/pixel-aspect, view settled 0.12 s), plans a region (visible + 1/8 margin, snapped
 to 32 px) and renders it on a thread with engine `hr_sharp_view::sharp_view`: a doc copy cropped
 to the region, scaled by Image Size's `resample_doc` (Nearest for pixels, vectors re-rendered),
-composited. Limits: 6 MP per render, scale 2–16, 48 MP of vector layers. `worth_it` refuses
-documents with effect layers or smart filters. `canvas.rs` clears `sharp_plain` when anything but
+composited. Limits: 6 MP per render, scale 2–16, 48 MP of vector layers. Filter stacks:
+`hr_sharp_fx.rs` (a `#[path]` module of `hr_sharp_view`): `POINTWISE` colour filters and `SIZED`
+blurs (their size param × scale, within the filter's max) make a stack that scales; those layers
+keep their stack (`scale_stack`) and render again after the resample (`render_stacks`, children
+and lower layers first, via `smart_cmds::refresh`). `worth_it(doc, region, scale)` refuses only
+when a stack that doesn't scale reaches the region (+512 px). `canvas.rs` clears `sharp_plain` when anything but
 the plain document is shown.
 
 **Thumbnails.** `ui-egui/src/app/hr_vector_thumbs.rs` composites the cached rasters of the
@@ -184,9 +191,10 @@ Vector layers (only after removing the areas that use them):
 
 ## Known weaknesses
 
-- Sharp zoom is off for the whole document as soon as it has one effect layer or smart filter
-  anywhere, even outside the view; and a Vector layer with pixel effects is shown from its live
-  render, so it stays pixelated when zoomed in.
+- Sharp zoom is still off near a stack with a filter outside `POINTWISE`/`SIZED` (Sharpen, Noise,
+  Stylize, the Compositor effects…); effect layers usually cover the whole canvas, so then it is
+  off for the whole view. Adding a filter: its size param goes in `SIZED` once its look at scale
+  is checked. Never compared side by side in the app yet (cloud: cargo check only).
 - Sharp zoom hides on every edit and returns ~0.1 s after; a long drag shows the pixel canvas.
 - `adopt_loose` and `drop_emptied` walk the whole document after every edit (cheap today; watch
   with very large layer counts).
@@ -200,3 +208,5 @@ Vector layers (only after removing the areas that use them):
 - 2026-12-07: sharp zoom redraws the pixel grid on top.
 - 2026-12-12: review; code tagged `fork(vector-layers)`; thumbnails respect shape Opacity/Fill.
 - 2026-12-12: the Vector layer marker test moved into the document model; PSD export uses it.
+- 2026-12-12: sharp zoom keeps working with effect layers, live effects (also on Vector layers)
+  and smart filters made of colour changes and blurs (`hr_sharp_fx.rs`).
