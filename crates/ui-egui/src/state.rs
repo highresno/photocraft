@@ -89,7 +89,7 @@ pub struct Panels {
     /// or malformed value reads as `Start`, so it never discards the other panel flags.
     #[serde(default, deserialize_with = "toolbar_side_or_default")]
     pub toolbar_side: ToolbarSide,
-    /// fork: each panel's width when it flies out of a column collapsed to icons (UPSTREAM.md ›
+    /// fork(panels): each panel's width when it flies out of a column collapsed to icons (UPSTREAM.md ›
     /// Icon panel flyouts).
     #[serde(default)]
     pub hr_flyout_widths: std::collections::BTreeMap<String, f32>,
@@ -134,7 +134,7 @@ pub struct Panels {
     /// (docs/fork/panels.md). A view of the moment, not saved.
     #[serde(skip)]
     pub hr_focus: bool,
-    /// fork: per layout profile (workspace name), the windows Focus mode shows and where.
+    /// fork(panels): per layout profile (workspace name), the windows Focus mode shows and where.
     #[serde(default)]
     pub hr_focus_windows: std::collections::BTreeMap<String, Vec<crate::panels::hr_focus_mode::FocusWindow>>,
 }
@@ -179,8 +179,8 @@ impl Default for Panels {
             task_bar: TaskBarPlace::default(),
             hr_task_bar_icons_only: false,           // fork(menus-prompts)
             hr_task_bar_actions: Default::default(), // fork(menus-prompts)
-            hr_focus: false,                         // fork
-            hr_focus_windows: Default::default(),    // fork
+            hr_focus: false,                         // fork(panels)
+            hr_focus_windows: Default::default(),    // fork(panels)
         }
     }
 }

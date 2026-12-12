@@ -314,7 +314,7 @@ impl PhotocraftApp {
         }
         // In Full Screen Mode, Tab shows the menu bar, options bar, toolbar and dock (#6760).
         let tabbed_in = !chrome && self.ui.panels.full_screen_chrome;
-        // fork: Focus mode (Tab) draws the title bar itself, sliding away (UPSTREAM.md › Focus mode).
+        // fork(panels): Focus mode (Tab) draws the title bar itself, sliding away (UPSTREAM.md › Focus mode).
         let focus = if chrome && !self.home_screen_up() { panels::hr_focus_mode::progress(self, &ctx) } else { 0.0 };
         if (chrome || tabbed_in) && self.ui.panels.menu_bar && focus <= 0.0 {
             panels::title_bar(self, ui);
@@ -336,7 +336,7 @@ impl PhotocraftApp {
         // layout so it stays visible and dockable. The layout must not change once a drag starts:
         // craft-ui records the areas on the press, and swapping the shape cancels the drag.
         let dock_edge_layout = toolbar_shown && docking && toolbar_at_dock_edge && crate::panel_docking::canvas_alone(self);
-        // fork: Tab slides the toolbar and the dock out, leaving the canvas and floating windows;
+        // fork(panels): Tab slides the toolbar and the dock out, leaving the canvas and floating windows;
         // while it does, it draws this area itself (UPSTREAM.md › Focus mode).
         let focus_layout = focus > 0.0;
         if focus_layout {

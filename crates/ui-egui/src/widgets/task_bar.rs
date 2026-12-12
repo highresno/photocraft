@@ -132,7 +132,7 @@ pub fn show<R>(
     let mut menu = MoreMenu { place: *place, shown: false, hide: false, picked: None, hr_rows: Vec::new(), hr_picked: None };
     let out = egui::Area::new(area_id()).order(egui::Order::Middle).fixed_pos(at).constrain(false).show(ctx, |ui| {
         egui::Frame::NONE
-            .fill(crate::panels::hr_focus_mode::bar_fill(ctx, t.card)) // fork: UPSTREAM.md › Focus mode
+            .fill(crate::panels::hr_focus_mode::bar_fill(ctx, t.card)) // fork(panels): UPSTREAM.md › Focus mode
             .stroke(Stroke::new(1.0, t.field_border))
             .corner_radius(t.radius)
             .inner_margin(egui::Margin::symmetric(4, 4))

@@ -33,7 +33,7 @@ pub fn is_live(id: &str) -> bool {
         || crate::preset_panels::handles(id)
         || crate::type_panels_ui::handles(id)
         || crate::timeline_ui::handles(id)
-        // fork: every docked panel's Window item, our own included (UPSTREAM.md › Window menu opens fork panels).
+        // fork(panels): every docked panel's Window item, our own included (UPSTREAM.md › Window menu opens fork panels).
         || id.strip_prefix("window.panel.").and_then(crate::panel_docking::normalize).is_some()
 }
 
@@ -191,7 +191,7 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
             items.insert(after + 1 + k, it);
         }
     }
-    hr_workspace_items(app, &mut items); // fork: UPSTREAM.md › Layouts: one Default plus my own
+    hr_workspace_items(app, &mut items); // fork(panels): UPSTREAM.md › Layouts: one Default plus my own
     // fork: no links to the original PhotoCraft's website, Discord, GitHub or issue tracker
     // (UPSTREAM.md › No PhotoCraft branding).
     items.retain(|i| !matches!(i.id.as_str(), "help.discord" | "help.website" | "help.artcraftWebsite" | "help.github" | "help.reportIssue"));

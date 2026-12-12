@@ -406,7 +406,7 @@ pub struct Interface {
     /// fork(layers-panel): Layer Stripes, 1 (darker) to 10 (lighter): how much every other top-level item's band
     /// in the Layers panel differs; 5 = no stripes (UPSTREAM.md › Layer Stripes).
     pub layer_stripes: u32,
-    /// fork: the background opacity (40–100 %) of Focus mode's floating windows; their content
+    /// fork(panels): the background opacity (40–100 %) of Focus mode's floating windows; their content
     /// stays opaque (UPSTREAM.md › Focus mode).
     pub focus_window_opacity: f32,
 }
@@ -439,7 +439,7 @@ impl Default for Interface {
             notification_duration_seconds: 6,
             ui_brightness: 5,
             layer_stripes: 5, // fork(layers-panel)
-            focus_window_opacity: 100.0, // fork
+            focus_window_opacity: 100.0, // fork(panels)
         }
     }
 }

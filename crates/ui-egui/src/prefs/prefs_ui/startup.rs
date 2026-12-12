@@ -42,7 +42,7 @@ pub fn load(app: &mut PhotocraftApp) {
     }
     // Applies Memory Usage and the scratch disks even when the stored preferences were reset.
     app.session.apply_prefs();
-    // fork: no icon rail beside the dock; panels open from the Window menu and dock where Magnus
+    // fork(panels): no icon rail beside the dock; panels open from the Window menu and dock where Magnus
     // drags them (UPSTREAM.md › Dockable panels, no icon rail).
     app.ui.panels.rail = false;
     crate::dock::restore(app);

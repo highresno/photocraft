@@ -37,7 +37,7 @@ pub struct ShellUi {
 
 const IDS: [&str; 8] = [
     "window.panel.modifierKeys",
-    // fork: Rename Layout… (UPSTREAM.md › Layouts: one Default plus my own).
+    // fork(panels): Rename Layout… (UPSTREAM.md › Layouts: one Default plus my own).
     HR_RENAME,
     "window.workspace.newWorkspace",
     "window.workspace.deleteWorkspace",
@@ -176,7 +176,7 @@ pub fn menu(app: &mut PhotocraftApp, id: &str, params: &Value) -> Option<Result<
             open(app, "deleteWorkspace", json!({"name": first}))
         }
         "window.workspace.deleteWorkspace" => delete_workspace(app, params),
-        // fork: Rename Layout… (UPSTREAM.md › Layouts: one Default plus my own).
+        // fork(panels): Rename Layout… (UPSTREAM.md › Layouts: one Default plus my own).
         HR_RENAME if no_params(params) => {
             let name = hr_current_or_first(app);
             open(app, "renameWorkspace", json!({"name": name, "newName": name}))
@@ -217,7 +217,7 @@ fn new_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
     if name.is_empty() {
         return Err("a workspace needs a name".into());
     }
-    // fork: "Default" is the built-in layout's name here.
+    // fork(panels): "Default" is the built-in layout's name here.
     if PRESETS.contains(&name.as_str()) || (HR_LAYOUTS && name.eq_ignore_ascii_case(HR_DEFAULT_LABEL)) {
         return Err(format!("\"{name}\" is a built-in workspace"));
     }
@@ -368,7 +368,7 @@ pub fn dialog_command(kind: &str, f: &Map<String, Value>) -> Option<(&'static st
     Some(match kind {
         "newWorkspace" => ("window.workspace.newWorkspace", Value::Object(f.clone())),
         "deleteWorkspace" => ("window.workspace.deleteWorkspace", json!({"name": f.get("name")})),
-        // fork: Rename Layout….
+        // fork(panels): Rename Layout….
         "renameWorkspace" => (HR_RENAME, json!({"name": f.get("name"), "newName": f.get("newName")})),
         "customPar" => ("view.pixelAspectRatio.custom", json!({"name": f.get("name"), "ratio": f.get("ratio")})),
         "preview32" => ("view.thirtyTwoBitPreviewOptions", Value::Object(f.clone())),
@@ -380,7 +380,7 @@ pub fn dialog_command(kind: &str, f: &Map<String, Value>) -> Option<(&'static st
 /// The title of a dialog kind.
 pub fn title(kind: &str) -> &'static str {
     match kind {
-        // fork: layouts, not workspaces (UPSTREAM.md › Layouts: one Default plus my own).
+        // fork(panels): layouts, not workspaces (UPSTREAM.md › Layouts: one Default plus my own).
         "newWorkspace" if HR_LAYOUTS => "Save Layout",
         "deleteWorkspace" if HR_LAYOUTS => "Delete Layout",
         "renameWorkspace" => "Rename Layout",
@@ -481,7 +481,7 @@ fn dialog(app: &mut PhotocraftApp, ctx: &egui::Context) {
                     check(ui, &mut f, "menus", tl!("Menus"));
                     check(ui, &mut f, "toolbar", tl!("Toolbar"));
                 }
-                // fork: Rename Layout…: which layout, and its new name.
+                // fork(panels): Rename Layout…: which layout, and its new name.
                 "renameWorkspace" => {
                     let mut cur = f.get("name").and_then(Value::as_str).unwrap_or("").to_string();
                     let opts: Vec<(String, &str)> = names.iter().map(|n| (n.clone(), n.as_str())).collect();
@@ -648,17 +648,17 @@ fn hr_rename(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
     Ok(json!({"renamed": name, "to": new_name}))
 }
 
-/// fork: a switcher key for a layout action (`new`, `update`, `revert`, `rename`, `delete`,
+/// fork(panels): a switcher key for a layout action (`new`, `update`, `revert`, `rename`, `delete`,
 /// `reset`), for [`hr_pick`].
 pub fn hr_action_key(action: &str) -> String {
     format!("{HR_ACTION}{action}")
 }
 
-/// fork: the Default layout's key and label.
+/// fork(panels): the Default layout's key and label.
 pub const HR_DEFAULT_KEY: &str = "Essentials";
 pub const HR_DEFAULT_NAME: &str = HR_DEFAULT_LABEL;
 
-/// fork: Save Changes to the current saved layout: the panels as they are now, keeping the
+/// fork(panels): Save Changes to the current saved layout: the panels as they are now, keeping the
 /// keyboard shortcuts, menus and toolbar the layout already carried.
 fn hr_update_layout(app: &mut PhotocraftApp, name: &str) -> Result<Value, String> {
     let saved = app.session.prefs().workspaces.get(name).cloned().unwrap_or_default();

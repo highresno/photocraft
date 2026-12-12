@@ -74,9 +74,9 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("window.toggle.navigator", "Navigator", &["Window"], None),
     ("window.toggle.toolbar", "Tools", &["Window"], None),
     // Photoshop's Tab and ⇧Tab: all panels (Tools, options bar and the dock), or only the dock.
-    ("window.togglePanels", "Show/Hide All Panels", &[], None), // fork: Tab is Focus Mode
+    ("window.togglePanels", "Show/Hide All Panels", &[], None), // fork(panels): Tab is Focus Mode
     ("window.toggle.dock", "Show/Hide Panels", &[], Some("Shift+Tab")),
-    ("window.hrFocusMode", "Focus Mode", &[], Some("Tab")), // fork: UPSTREAM.md › Focus mode
+    ("window.hrFocusMode", "Focus Mode", &[], Some("Tab")), // fork(panels): UPSTREAM.md › Focus mode
     // fork(search-names): the Pixel / Vector / Animation switch as commands, for Search and shortcuts (UPSTREAM.md › Every feature in Search).
     ("view.hrPixelMode", "Pixel Mode", &[], None),
     ("view.hrVectorMode", "Vector Mode", &[], None),

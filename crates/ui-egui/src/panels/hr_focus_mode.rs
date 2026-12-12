@@ -1,4 +1,4 @@
-//! fork: Focus mode (UPSTREAM.md › Focus mode). `window.hrFocusMode` (Tab) slides the toolbar,
+//! fork(panels): Focus mode (UPSTREAM.md › Focus mode). `window.hrFocusMode` (Tab) slides the toolbar,
 //! the dock and the title bar out to their own sides, leaving the canvas and the panels chosen
 //! for the layout profile as floating windows (Layers on the right and Properties on the left by
 //! default). Tools come from the Q wheel unless Tools is one of the chosen windows. Ctrl-click a

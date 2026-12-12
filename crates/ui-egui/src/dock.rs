@@ -340,7 +340,7 @@ pub(crate) fn close_tab(app: &mut PhotocraftApp, g: Group, tab: usize, pro: bool
 /// What `prefs.panelLayout` holds: the live layout and open panels.
 pub(crate) fn snapshot(app: &PhotocraftApp) -> Value {
     let mut layout = json!({"workspace": app.ui.workspace, "panels": app.ui.panels, "dockTabs": app.ui.dock_tabs, "dock": app.ui.dock, "timelineOpen": app.ui.timeline.open, "docking": app.ui.docking, "dockingReturns": app.ui.docking_returns, "dockingCollapsed": app.ui.docking_collapsed});
-    // fork: marks a layout saved after the icon rail was removed (see `restore`).
+    // fork(panels): marks a layout saved after the icon rail was removed (see `restore`).
     if let Some(map) = layout.as_object_mut() {
         map.insert(HR_DOCK_KEY.into(), json!(HR_DOCK_VERSION));
     }
@@ -485,7 +485,7 @@ pub fn restore(app: &mut PhotocraftApp) {
     }
     let saved = app.session.prefs().panel_layout.clone();
     apply(app, &saved);
-    // fork: a layout saved while the icon rail switched panels starts over once from the default
+    // fork(panels): a layout saved while the icon rail switched panels starts over once from the default
     // dock (Color, Properties, Layers docked on the right); later changes are remembered.
     if saved.get(HR_DOCK_KEY).and_then(Value::as_u64) != Some(HR_DOCK_VERSION) {
         hr_default_dock(app);
@@ -497,15 +497,15 @@ pub fn restore(app: &mut PhotocraftApp) {
     if let Some(ws) = saved.get("workspace").and_then(Value::as_str) {
         app.ui.workspace = ws.to_string();
     }
-    // fork: a workspace from upstream's hidden presets reads as Default (UPSTREAM.md › Layouts).
+    // fork(panels): a workspace from upstream's hidden presets reads as Default (UPSTREAM.md › Layouts).
     crate::workspace_ui::hr_known_workspace(app);
 }
 
-/// fork: key and version that mark a layout saved with dockable panels and no icon rail.
+/// fork(panels): key and version that mark a layout saved with dockable panels and no icon rail.
 const HR_DOCK_KEY: &str = "hrDock";
 const HR_DOCK_VERSION: u64 = 1;
 
-/// fork: the default dock: the native column with its default groups, nothing floating or
+/// fork(panels): the default dock: the native column with its default groups, nothing floating or
 /// collapsed. Toolbar, options bar and status bar flags are kept.
 fn hr_default_dock(app: &mut PhotocraftApp) {
     let d = Panels::default();

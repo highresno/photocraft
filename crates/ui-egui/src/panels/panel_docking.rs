@@ -357,7 +357,7 @@ fn legacy_layout(app: &PhotocraftApp, all: bool) -> Layout<String> {
         }
         let selected = *group.tab_mut(&mut app.ui.dock_tabs.clone());
         let active = labels.get(selected).and_then(|label| normalize(label)).and_then(|id| panels.iter().position(|p| p == id)).unwrap_or(0);
-        // fork: Properties docks in the column like every other panel instead of floating over the
+        // fork(panels): Properties docks in the column like every other panel instead of floating over the
         // canvas (UPSTREAM.md › Dockable panels, no icon rail).
         if group == Group::Properties && !pro && HR_FLOAT_PROPERTIES {
             floating.push(Floating::single(panels, active, studio_properties_rect(app)).with_id(PROPERTIES_WINDOW));
@@ -370,7 +370,7 @@ fn legacy_layout(app: &PhotocraftApp, all: bool) -> Layout<String> {
     Layout { root: Some(with_canvas(Node::Dock { side: Side::End, columns }, width)), floating }
 }
 
-/// fork: Studio's floating Properties card is off; `true` brings upstream's card back.
+/// fork(panels): Studio's floating Properties card is off; `true` brings upstream's card back.
 const HR_FLOAT_PROPERTIES: bool = false;
 
 /// Where the Studio themes' Properties card floats: inside the canvas's top right corner.
@@ -811,7 +811,7 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
     let layout = if dock_only { without_canvas(layout) } else { layout };
     let collapsed = collapsed_members(app, &layout);
     let layout = presented(layout, &collapsed);
-    // fork: an icon's flyout fills the dock's height and opens at that panel's own width (UPSTREAM.md › Icon panel flyouts).
+    // fork(panels): an icon's flyout fills the dock's height and opens at that panel's own width (UPSTREAM.md › Icon panel flyouts).
     let flyout_before = craft_ui::docking::flyout::<String>(ui.ctx(), area);
     let flyout = flyout_before.clone().filter(|panel| in_iconic_column(&layout, panel));
     let layout = match &flyout {
@@ -882,7 +882,7 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
     if let Some(error) = output.error.take() {
         app.ui.status = error.to_string();
     }
-    // fork: a click on another icon (or a first open) switches the flyout during this pass, after
+    // fork(panels): a click on another icon (or a first open) switches the flyout during this pass, after
     // its layout was drawn for the old panel: one frame at the column's width and the old group's
     // panel. Redo the pass, so the new panel shows at once at its own size (UPSTREAM.md › Icon
     // panel flyouts).
@@ -896,7 +896,7 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
     let forwarded = std::mem::take(&mut output.forwarded_events);
     crate::shortcuts::handle_forwarded(app, ui.ctx(), forwarded, output.forwarded_modifiers.unwrap_or_default());
     let mut actions = output.actions;
-    // fork: the flyout's height is the dock's, so a height drag on it is not kept; its width is
+    // fork(panels): the flyout's height is the dock's, so a height drag on it is not kept; its width is
     // remembered for that panel (UPSTREAM.md › Icon panel flyouts).
     if let Some(open) = &flyout {
         actions.retain(|action| !matches!(action, Action::ResizeGroup { panel, .. } if panel == open));
@@ -934,7 +934,7 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
     }
 }
 
-/// fork: whether `panel` is drawn as an icon (its column is collapsed to icons).
+/// fork(panels): whether `panel` is drawn as an icon (its column is collapsed to icons).
 fn in_iconic_column(layout: &Layout<String>, panel: &str) -> bool {
     let mut pending: Vec<&Node<String>> = layout.root.iter().collect();
     while let Some(node) = pending.pop() {
@@ -949,7 +949,7 @@ fn in_iconic_column(layout: &Layout<String>, panel: &str) -> bool {
     false
 }
 
-/// fork: the layout as drawn while `panel` flies out of its icon: its group as tall as the dock
+/// fork(panels): the layout as drawn while `panel` flies out of its icon: its group as tall as the dock
 /// (craft-ui clamps it to the room and then starts it at the top) and at `width` when the panel
 /// has one (UPSTREAM.md › Icon panel flyouts). Only the drawn copy changes, never the saved one.
 fn hr_flyout_layout(mut layout: Layout<String>, panel: &str, width: Option<f32>) -> Layout<String> {
@@ -1668,7 +1668,7 @@ fn panel_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, panel: &str) {
 }
 
 impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
-    /// fork: each panel's own icon in a column collapsed to icons, instead of its initial in a box
+    /// fork(panels): each panel's own icon in a column collapsed to icons, instead of its initial in a box
     /// (UPSTREAM.md › Dockable panels, no icon rail).
     fn icon(&self, panel: &String) -> Option<egui::ImageSource<'static>> {
         let name = match panel.as_str() {
@@ -1680,10 +1680,10 @@ impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
             "adjustments" => "adjustment-layer",
             "character" => "type",
             "paragraph" => "align-left",
-            "align" => "align-edge-left",       // fork(vector-panels)
-            "mergeShapes" => "path-op-combine", // fork(vector-panels)
-            "stroke" => "dc-stroke",            // fork(vector-panels)
-            "imageTrace" => "spline",           // fork
+            "align" => "align-edge-left",       // fork(vector-panels, panels)
+            "mergeShapes" => "path-op-combine", // fork(vector-panels, panels)
+            "stroke" => "dc-stroke",            // fork(vector-panels, panels)
+            "imageTrace" => "spline",           // fork(panels)
             "navigator" => "navigation",
             "histogram" => "gauge",
             "info" => "info",
@@ -1699,7 +1699,7 @@ impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
         };
         crate::icons::exists(name).then(|| crate::icons::source(name))
     }
-    /// fork: the icon whose panel is flying out gets the accent tile of the active tool in the
+    /// fork(panels): the icon whose panel is flying out gets the accent tile of the active tool in the
     /// toolbar (UPSTREAM.md › Icon panel flyouts). craft-ui then paints the icon over it.
     fn paint_icon(&mut self, painter: &egui::Painter, rect: egui::Rect, panel: &String, _color: egui::Color32) -> bool {
         if craft_ui::docking::flyout::<String>(painter.ctx(), area_id()).as_ref() == Some(panel) {
@@ -1838,7 +1838,7 @@ fn panel_active(layout: &Layout<String>, panel: &str) -> bool {
         .is_some_and(|group| group.panels.get(group.active).is_some_and(|id| id == panel))
 }
 
-/// fork: every registered panel can be opened from Window, our own included. Twice a fork panel
+/// fork(panels): every registered panel can be opened from Window, our own included. Twice a fork panel
 /// came out greyed (UPSTREAM.md › Window menu opens fork panels): the menu treats an id the engine
 /// and the shell don't know as not live.
 #[cfg(test)]

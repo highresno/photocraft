@@ -2351,6 +2351,7 @@ the same commit. Format:
   false`), `crates/ui-egui/src/dock.rs` (`HR_DOCK_KEY`, `hr_default_dock`, marker in
   `snapshot`, reset in `restore`), `crates/ui-egui/src/panels/panel_docking.rs`
   (`HR_FLOAT_PROPERTIES`).
+- Area: [docs/fork/panels.md](docs/fork/panels.md)
 - On sync: keep the rail off and Properties docked whatever upstream does to the rail or the
   Studio layout. Bump `HR_DOCK_VERSION` only if a saved layout must be reset again. If upstream
   removes the rail itself, drop the `rail = false` line.
@@ -2813,6 +2814,7 @@ the same commit. Format:
   `panels/title_bar.rs` (order, no search), `panels.rs` (module), `hr_update/mod.rs` (`button`),
   `menus/workspace_ui.rs` (`hr_pick` actions `new`/`update`/`revert`, `hr_action_key`,
   `HR_DEFAULT_*`, `hr_update_layout`), `panels/panel_docking.rs` (`hr_label`).
+- Area: [docs/fork/panels.md](docs/fork/panels.md)
 - On sync: if upstream changes the title bar's control group, keep our order and leave search
   out. The pictures read craft-ui's docking `Layout`/`Node`; if those change shape, adapt
   `paint_thumb` (a match arm per node kind, `_` draws a plain panel).
@@ -3541,6 +3543,7 @@ the same commit. Format:
   `menus/items.rs` (`is_live`: a catalogue item that is not live is always greyed; the first fix
   missed this). Guard test `hr_window_menu_tests` in `panels/panel_docking.rs` checks every
   `PANELS` entry is live and enabled.
+- Area: [docs/fork/panels.md](docs/fork/panels.md)
 - On sync: if upstream rewrites `is_enabled` or `is_live`, keep both rules for `window.panel.<registered
   panel>`.
 
@@ -3582,6 +3585,7 @@ the same commit. Format:
 - Files: `crates/ui-egui/src/panels/panel_docking.rs` (`show_layout` draws a copy of the layout
   with the flyout's group at full height and its saved width, drops height drags and stores width
   drags; `in_iconic_column`, `hr_flyout_layout`; `PanelContent::paint_icon`), `state.rs` (field).
+- Area: [docs/fork/panels.md](docs/fork/panels.md)
 - On sync: craft-ui places the flyout (`render/iconic.rs`); if it changes how `group.height` or
   `flyout_width` are used, adapt `hr_flyout_layout`.
 - 2026-12-06: switching between icons in different groups (Character → Align) flashed one frame:

@@ -70,7 +70,7 @@ pub(super) fn render_level_rows(ui: &mut egui::Ui, items: &[&MenuItem], depth: u
             }
             let hit = nav.row(ui, depth - 1, it.enabled, Some(&it.id), mnemonic, |ui, _| {
                 let r = ui.add_enabled(it.enabled, b);
-                crate::panels::hr_focus_mode::menu_marker(ui, &it.id, it.shortcut.as_deref(), &r); // fork: UPSTREAM.md › Focus mode
+                crate::panels::hr_focus_mode::menu_marker(ui, &it.id, it.shortcut.as_deref(), &r); // fork(panels): UPSTREAM.md › Focus mode
                 let r = match it.id.as_str() {
                     "image.mode.bits8" | "image.mode.bits16" => r.on_hover_text(crate::i18n::tr(lang, "Integer")),
                     "image.mode.bits32" => r.on_hover_text(crate::i18n::tr(lang, "Floating point")),
@@ -81,7 +81,7 @@ pub(super) fn render_level_rows(ui: &mut egui::Ui, items: &[&MenuItem], depth: u
             });
             if hit {
                 *clicked = Some(it.id.clone());
-                // fork: a Ctrl-click that picks a Focus mode panel keeps the menu open (UPSTREAM.md › Focus mode).
+                // fork(panels): a Ctrl-click that picks a Focus mode panel keeps the menu open (UPSTREAM.md › Focus mode).
                 if !crate::panels::hr_focus_mode::keeps_menu_open(ui.ctx(), &it.id) {
                     ui.close();
                 }

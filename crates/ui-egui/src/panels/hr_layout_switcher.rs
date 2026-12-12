@@ -1,4 +1,4 @@
-//! fork: the layout switcher at the right of the title bar (UPSTREAM.md › Title bar: layout menu
+//! fork(panels): the layout switcher at the right of the title bar (UPSTREAM.md › Title bar: layout menu
 //! and update button). A compact 26 pt control (layout icon, name, chevron) like the options bar's
 //! controls, and a menu with a small picture of each layout, which panels it holds, a check on the
 //! active one, an "Edited" mark when the panels have moved since it was saved, and the layout
@@ -114,7 +114,7 @@ pub(crate) fn switcher(app: &mut PhotocraftApp, ui: &mut Ui, room: f32) {
         if open { t.accent } else { t.icon },
     );
     x += 16.0 + 6.0;
-    // fork: capitals centred, level with the Pixel / Vector switch's labels.
+    // fork(panels): capitals centred, level with the Pixel / Vector switch's labels.
     let name_y = super::hr_vector_toolbar::cap_centred_y(p, crate::theme::medium(12.5), rect.center().y);
     p.galley(pos2(x, name_y), galley.clone(), t.text);
     x += galley.size().x;

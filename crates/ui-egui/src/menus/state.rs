@@ -81,12 +81,12 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
         }
         i if i.starts_with("window.toggle.") => true,
         "window.togglePanels" => true,
-        crate::panels::hr_focus_mode::ID => true, // fork: UPSTREAM.md › Focus mode
+        crate::panels::hr_focus_mode::ID => true, // fork(panels): UPSTREAM.md › Focus mode
         i if crate::hr_search::is_enabled(i).is_some() => true, // fork(search-names): Pixel / Vector / Animation mode
         // With one document open the key stays quiet, as in Photoshop, rather than reporting why.
         "window.nextDocument" | "window.previousDocument" => app.session.active().is_some(),
         i if panel_alias(i).is_some() || workspace_name(i).is_some() => true,
-        // fork: every docked panel can be opened from Window, including our own Align, Merge Shapes
+        // fork(panels): every docked panel can be opened from Window, including our own Align, Merge Shapes
         // and Artboards, which the engine does not know (UPSTREAM.md › Window menu opens fork panels).
         i if i.strip_prefix("window.panel.").and_then(crate::panel_docking::normalize).is_some() => true,
         i if proof_preset(i).is_some() => app.session.active().is_some(),
@@ -220,7 +220,7 @@ pub(super) fn checked(app: &PhotocraftApp, id: &str) -> Option<bool> {
         "window.toggle.toolbar" => p.toolbar && crate::tools::hr_tool_wheel::show_toolbar(app), // fork(toolbar): UPSTREAM.md › Tool wheel
         "window.toggle.dock" => p.dock,
         "window.togglePanels" => p.toolbar || p.options_bar || p.dock,
-        crate::panels::hr_focus_mode::ID => p.hr_focus, // fork
+        crate::panels::hr_focus_mode::ID => p.hr_focus, // fork(panels)
         "window.toggle.options" => p.options_bar,
         "window.toggle.contextualTaskBar" => p.context_task_bar,
         "window.toggle.brushSettings" => p.brush_settings,

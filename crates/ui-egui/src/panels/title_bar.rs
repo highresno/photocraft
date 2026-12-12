@@ -81,7 +81,7 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 let controls_end = {
                     let ui = &mut group_ui;
                     ui.spacing_mut().item_spacing.x = 6.0;
-                    // fork: Magnus's order, from the window controls inwards: the update button,
+                    // fork(shell, panels): Magnus's order, from the window controls inwards: the update button,
                     // then the layout switcher. No search button (Ctrl+Space opens Search) and no
                     // theme toggle (one fixed theme). UPSTREAM.md › Title bar: layout menu and
                     // update button.

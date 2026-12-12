@@ -37,7 +37,7 @@ pub(crate) mod hr_anim; // fork: UPSTREAM.md › Animation mode
 pub(crate) mod hr_anim_ease; // fork: UPSTREAM.md › Animation mode
 pub(crate) mod hr_anim_rows; // fork: UPSTREAM.md › Animation mode (timeline rows)
 pub(crate) mod hr_artboards; // fork(artboards): UPSTREAM.md › Artboards panel
-pub(crate) mod hr_focus_mode; // fork: UPSTREAM.md › Focus mode
+pub(crate) mod hr_focus_mode; // fork(panels): UPSTREAM.md › Focus mode
 pub(crate) mod hr_fx_handles; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_props; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_xform_props; // fork(transform): UPSTREAM.md › Reset Transform and turned box
@@ -46,7 +46,7 @@ pub(crate) mod hr_layers_finder; // fork(layers-panel): UPSTREAM.md › Finder L
 pub(crate) mod hr_layer_stripes; // fork(layers-panel): UPSTREAM.md › Layer Stripes
 pub(crate) mod hr_layers_controls; // fork(layers-panel): UPSTREAM.md › Shy layers
 pub(crate) mod hr_props_blend; // fork(layers-panel): UPSTREAM.md › Layers panel header
-pub(crate) mod hr_layout_switcher; // fork: UPSTREAM.md › Title bar: layout menu and update button
+pub(crate) mod hr_layout_switcher; // fork(panels): UPSTREAM.md › Title bar: layout menu and update button
 pub(crate) mod hr_stroke_panel; // fork(vector-panels): UPSTREAM.md › Stroke panel
 pub(crate) mod hr_trace_panel; // fork: UPSTREAM.md › Image Trace panel
 pub(crate) mod hr_vector_fx_ui; // fork(vector-effects): UPSTREAM.md › Live Symmetry and Offset Path

@@ -73,7 +73,7 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
                     // click on the Effects menu's tabs (UPSTREAM.md › Effects menu tabs).
                     egui::PopupCloseBehavior::CloseOnClickOutside
                 } else if *top == "Window" && ui.input(|i| i.modifiers.command) {
-                    // fork: Ctrl-clicks pick Focus mode panels; the menu stays open for more (UPSTREAM.md › Focus mode).
+                    // fork(panels): Ctrl-clicks pick Focus mode panels; the menu stays open for more (UPSTREAM.md › Focus mode).
                     egui::PopupCloseBehavior::CloseOnClickOutside
                 } else {
                     config.close_behavior
@@ -139,7 +139,7 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
     if ui.input(|i| i.pointer.primary_released() || !i.pointer.primary_down()) {
         ui.ctx().data_mut(|d| d.remove::<bool>(press_gesture_id()));
     }
-    // fork: Ctrl-click a Window panel picks it for Focus mode (UPSTREAM.md › Focus mode).
+    // fork(panels): Ctrl-click a Window panel picks it for Focus mode (UPSTREAM.md › Focus mode).
     let clicked = clicked.filter(|id| !crate::panels::hr_focus_mode::menu_click(app, ui.ctx(), id));
     // fork(live-effects): a vector effect from the Effects menu's Vector tab (UPSTREAM.md › Effects menu tabs).
     let clicked = clicked.filter(|id| !super::hr_effects_tabs::run_vector(app, ui.ctx(), id));

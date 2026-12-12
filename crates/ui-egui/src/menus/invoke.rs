@@ -256,7 +256,7 @@ fn invoke_shell_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
     if let Some(ws) = workspace_name(id) {
         // Reset re-applies the current workspace; Essentials is the default layout.
         match (ws, id) {
-            // fork: Reset to Default always goes back to the Default layout (UPSTREAM.md › Layouts).
+            // fork(panels): Reset to Default always goes back to the Default layout (UPSTREAM.md › Layouts).
             (_, "window.workspace.resetWorkspace") if crate::workspace_ui::HR_LAYOUTS => app.ui.workspace = "Essentials".into(),
             (_, "window.workspace.resetWorkspace") => {}
             ("", _) => app.ui.workspace = "Essentials".into(),
@@ -874,7 +874,7 @@ fn invoke_window_command(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str)
             }
         }
         "window.togglePanels" => Some(toggle_panels(app)),
-        // fork: UPSTREAM.md › Focus mode; in Full Screen Mode Tab still shows the chrome.
+        // fork(panels): UPSTREAM.md › Focus mode; in Full Screen Mode Tab still shows the chrome.
         crate::panels::hr_focus_mode::ID if app.ui.view.hides_chrome() => Some(toggle_panels(app)),
         crate::panels::hr_focus_mode::ID => Some(Ok(crate::panels::hr_focus_mode::toggle(app))),
         "window.nextDocument" | "window.previousDocument" => Some((|| {
