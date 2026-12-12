@@ -216,15 +216,14 @@ fn mask_thumbnail_context_menu_acts_on_the_clicked_mask() {
     assert!(sel.sample_channel(10, 30, 0) > 0.99, "the selection is kept");
     assert!(sel.sample_channel(80, 30, 0) > 0.99, "the clicked layer's mask is added");
     assert!(sel.sample_channel(40, 30, 0) < 0.01, "nothing else is selected");
-    // Mask Options…: Layer Mask Display Options (the rubylith's colour and opacity).
+    // fork(masks): Mask Options… opens Properties for every mask, the layer's own too (2026-12-12),
+    // not the Layer Mask Display Options dialog.
     let (thumbs, _) = crate::mask_thumbs_ui::recorded(&h.ctx, masked.0).expect("mask thumbnail drawn");
     let at = thumbs.iter().find(|(k, _)| *k == crate::mask_thumbs_ui::MaskKind::Pixel).unwrap().1.center();
     click(&mut h, at, PointerButton::Secondary);
     let at = h.get_by_label("Mask Options…").rect().center();
     click(&mut h, at, PointerButton::Primary);
-    let d = h.state().ui.dialogs.last().expect("Mask Options… opens a dialog");
-    assert!(crate::channel_options_ui::owns(&d.fields) && d.fields["channel"] == json!("mask"), "{:?}", d.fields);
-    assert_eq!(d.fields["__label"], json!("Layer Mask Display Options…"));
+    assert!(!h.state().ui.dialogs.iter().any(|d| crate::channel_options_ui::owns(&d.fields)), "Properties, not the display options dialog");
 }
 
 #[test]

@@ -848,6 +848,10 @@ the same commit. Format:
   entry below.
 - On sync: if upstream changes the layer-mask menu or mask drag (#10485, #4575), keep ours and
   add any new item to `hr_mask_kit::menu` for all kinds.
+- 2026-12-12: Mask Options… opens Properties for every mask kind, the layer mask too (it opened
+  upstream's Layer Mask Display Options dialog, the only exception). `hr_mask_kit::menu`; the
+  upstream test in `panels/layer_menu_ui/tests.rs` now checks that no display-options dialog
+  opens. The dialog still opens from the Channels row (double-click the layer mask channel).
 
 ### One Imagine window (since 2026-12-07)
 - What: files opened from Explorer (double-click, Open with, drag onto the shortcut) while

@@ -27,6 +27,8 @@ Slug: `masks` · Code tag: `fork(masks)` · Last reviewed: 2026-12-12
   thumbnails, effect rows, trash). (One mask behaviour everywhere; replaces Vector mask menu)
 - **Select and Mask on an effect's mask**: opens on that mask, OK writes back into it. (Select
   and Mask on effect masks)
+- **Mask Options…** in any mask's menu opens Properties, where every mask shows its overlay
+  colour and opacity (2026-12-12; the layer mask's used to open Layer Mask Display Options).
 - **Effect masks on Vector layers** work as on pixel layers (vector Stroke, Color Overlay, every
   vector effect, a shape's own effects, the overall Effects mask). (Effect masks on Vector layers)
 - **Mask colours**: entering any pixel mask sets black/white every time; the pixel colours come
@@ -175,8 +177,6 @@ vector side `hr_vector_fx_masks.rs`.
 
 - Menu names still say "Delete/Disable Shared Effects Mask" for the Effects list's mask (Layer
   menu), while Properties says "Layer Mask" (see review report).
-- Mask Options… on a layer mask opens the old Layer Mask Display Options dialog; on every other
-  mask it opens Properties (same settings, two places).
 - A vector mask on a clipped pixel layer shows no overlay at all.
 - At most 5 masked effects per shape on Vector layers are drawn per on/off combination; more
   show everywhere (`hr_vector_fx_masks.rs`).
@@ -192,3 +192,4 @@ vector side `hr_vector_fx_masks.rs`.
 - 2026-12-09: one mask system (`01d2d7f`); mask colours; layer mask overlay like vector mask (`bf5681f`).
 - 2026-12-10: overlay during brush strokes (`97b4d92`); no default mask on adjustment layers.
 - 2026-12-12: area review: tags, this doc, Select and Mask output label, effect mask tooltips.
+- 2026-12-12: Mask Options… opens Properties for every mask, the layer's own too.

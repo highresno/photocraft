@@ -301,13 +301,10 @@ pub fn menu(app: &PhotocraftApp, ui: &mut egui::Ui, l: &Layer, r: MaskRef, actio
         }
         ui.separator();
         item(ui, actions, tl!("Mask Properties…").to_string(), Some(target(l, r).into_iter().chain([("ui.properties".to_string(), json!(true))]).collect()));
-        // The overlay's colour and opacity are one setting for every mask: the Layer Mask
-        // Display Options dialog, or Properties, where every mask shows them.
-        let options = match r {
-            MaskRef::Layer => vec![("ui.maskTarget".to_string(), json!(true)), ("channel.options".to_string(), Value::Null)],
-            _ => target(l, r).into_iter().chain([("ui.properties".to_string(), json!(true))]).collect(),
-        };
-        let options = Some(options);
+        // The overlay's colour and opacity are one setting for every mask, shown in Properties:
+        // Mask Options opens it for every mask, the layer's own too (Magnus 2026-12-12; before,
+        // that one opened the Layer Mask Display Options dialog).
+        let options = Some(target(l, r).into_iter().chain([("ui.properties".to_string(), json!(true))]).collect());
         item(ui, actions, tl!("Mask Options…").to_string(), options);
     });
 }
