@@ -14,6 +14,12 @@ use crate::i18n::Lang;
 use crate::theme::{self, Tokens};
 use crate::{PhotocraftApp, icons};
 
+mod fuzzy;
+mod names;
+
+use fuzzy::{Match, fuzzy};
+use names::{clean, command_icon, display_name_en, key_caps};
+
 /// Off brings upstream's search back.
 pub const ENABLED: bool = true;
 
@@ -88,116 +94,6 @@ struct Row {
     favorite: bool,
 }
 
-// ---------------------------------------------------------------------------------------------
-// Matching
-
-/// A fuzzy match: higher scores are better; `marks` are char indices into the matched text.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Match {
-    pub score: i32,
-    pub marks: Vec<usize>,
-}
-
-/// Best subsequence alignment of `query` in `text`, case-insensitive in `lang`. Rewards letters
-/// at word starts (after a space, punctuation or a lower-to-upper case change), runs of
-/// consecutive letters and a match at the very start; each skipped letter costs a little.
-/// Spaces in the query are ignored. `None` when the letters don't all appear in order.
-pub(crate) fn fuzzy(lang: Lang, query: &str, text: &str) -> Option<Match> {
-    let q: Vec<char> = lang.lowercase(query).chars().filter(|c| !c.is_whitespace()).collect();
-    if q.is_empty() {
-        return Some(Match { score: 0, marks: Vec::new() });
-    }
-    // Lowercase per character, remembering which original character each lowered one came from,
-    // so the marks point into `text` even where lowercasing changes the length.
-    let src: Vec<char> = text.chars().collect();
-    let mut t: Vec<char> = Vec::new();
-    let mut orig: Vec<usize> = Vec::new();
-    for (i, c) in src.iter().enumerate() {
-        for lc in lang.lowercase(&c.to_string()).chars() {
-            t.push(lc);
-            orig.push(i);
-        }
-    }
-    let (n, m) = (q.len(), t.len());
-    if n > m || m > 400 {
-        return None;
-    }
-    let word_start = |j: usize| -> bool {
-        if j == 0 {
-            return true;
-        }
-        let (Some(&prev), Some(&oi), Some(&pi)) = (t.get(j - 1), orig.get(j), orig.get(j - 1)) else { return false };
-        if !prev.is_alphanumeric() {
-            return true;
-        }
-        let cur = src.get(oi).copied().unwrap_or(' ');
-        let before = src.get(pi).copied().unwrap_or(' ');
-        oi != pi && cur.is_uppercase() && before.is_lowercase()
-    };
-    const NONE: i32 = i32::MIN / 4;
-    let mut sc = vec![NONE; n * m];
-    let mut from = vec![usize::MAX; n * m];
-    for (i, &qc) in q.iter().enumerate() {
-        // The best earlier match of the previous query letter at k <= j - 2, stored as score + k
-        // so the gap penalty (j - 1 - k skipped letters) is one subtraction.
-        let mut best = NONE;
-        let mut best_k = usize::MAX;
-        for j in i..m {
-            if i > 0 && j >= 2 {
-                let k = j - 2;
-                let v = sc[(i - 1) * m + k];
-                if v > NONE && v + k as i32 > best {
-                    best = v + k as i32;
-                    best_k = k;
-                }
-            }
-            if t[j] != qc {
-                continue;
-            }
-            let bonus = 1 + if word_start(j) { 8 } else { 0 };
-            if i == 0 {
-                sc[j] = bonus + if j == 0 { 6 } else { -(j.min(6) as i32) };
-                continue;
-            }
-            let mut cand = NONE;
-            let mut ck = usize::MAX;
-            let cons = sc[(i - 1) * m + j - 1];
-            if cons > NONE {
-                cand = cons + 6;
-                ck = j - 1;
-            }
-            if best > NONE {
-                let g = best - (j as i32 - 1);
-                if g > cand {
-                    cand = g;
-                    ck = best_k;
-                }
-            }
-            if cand > NONE {
-                sc[i * m + j] = cand + bonus;
-                from[i * m + j] = ck;
-            }
-        }
-    }
-    let last = (n - 1) * m;
-    let (mut j, score) = (0..m).map(|j| (j, sc[last + j])).filter(|(_, s)| *s > NONE).max_by_key(|(j, s)| (*s, std::cmp::Reverse(*j)))?;
-    let mut marks = Vec::with_capacity(n);
-    for i in (0..n).rev() {
-        if let Some(&o) = orig.get(j) {
-            marks.push(o);
-        }
-        if i > 0 {
-            j = from[i * m + j];
-            if j == usize::MAX {
-                return None;
-            }
-        }
-    }
-    marks.reverse();
-    marks.dedup();
-    Some(Match { score: score - (m as i32 / 10), marks })
-}
-
 /// The score of `entry` for `query` and the matched characters of its name.
 fn score_entry(lang: Lang, query: &str, e: &Entry) -> Option<Match> {
     let on_name = fuzzy(lang, query, &e.name);
@@ -239,174 +135,6 @@ fn score_entry(lang: Lang, query: &str, e: &Entry) -> Option<Match> {
     Some(best)
 }
 
-// ---------------------------------------------------------------------------------------------
-// Names, icons and key caps
-
-/// Submenus whose items read as "<submenu> <item>": Layer › Delete › Layer is "Delete Layer".
-const VERB_SUBMENUS: &[&str] = &["Delete", "Rasterize", "Align", "Distribute", "Purge", "Snap To", "Show", "New", "Paste Special"];
-
-/// The name a command is listed under, from its English label and menu path.
-fn display_name_en(label: &str, path: &[String], ambiguous: bool) -> String {
-    let label = clean(label);
-    let Some(sub) = path.get(1..).and_then(|p| p.last()).map(String::as_str) else { return label };
-    if sub == "New Adjustment Layer" || sub == "New Fill Layer" {
-        return if label.ends_with("Layer") { label } else { format!("{label} Layer") };
-    }
-    if sub == "Transform" && label == "Again" {
-        return "Transform Again".into();
-    }
-    if VERB_SUBMENUS.contains(&sub) {
-        let first = sub.split(' ').next().unwrap_or(sub);
-        if sub == "Paste Special" || label.starts_with(first) {
-            return label;
-        }
-        return format!("{sub} {label}");
-    }
-    if ambiguous { format!("{sub}: {label}") } else { label }
-}
-
-fn clean(label: &str) -> String {
-    label.trim().trim_end_matches('…').trim_end_matches("...").trim().to_string()
-}
-
-/// The icon of a panel, by its `window.panel.<name>` id.
-fn panel_icon(name: &str) -> &'static str {
-    match name {
-        "color" => "palette",
-        "swatches" => "swatch-book",
-        "gradients" => "gradient",
-        "patterns" => "grid-2x2",
-        "properties" => "sliders-horizontal",
-        "adjustments" => "adjustment-layer",
-        "character" | "characterStyles" | "glyphs" => "type",
-        "paragraph" | "paragraphStyles" => "align-left",
-        "navigator" => "navigation",
-        "histogram" => "gauge",
-        "info" => "info",
-        "history" => "clock",
-        "actions" => "play",
-        "layerComps" => "copy",
-        "layers" => "layers",
-        "channels" => "blend",
-        "paths" => "pen-tool",
-        "brushes" | "brushSettings" => "brush",
-        "cloneSource" => "stamp",
-        "styles" => "sparkles",
-        "shapes" => "pentagon",
-        "notes" => "message-square",
-        "timeline" => "play",
-        "tools" => "pointer",
-        "options" => "settings",
-        "measurementLog" => "ruler",
-        _ => "panel-right",
-    }
-}
-
-/// The icon of a menu command: the most specific rule wins, then its menu's.
-fn command_icon(id: &str, label: &str, path: &[String]) -> &'static str {
-    let l = id.to_ascii_lowercase();
-    let has = |s: &str| l.contains(s);
-    if let Some(p) = id.strip_prefix("window.panel.") {
-        return panel_icon(p);
-    }
-    let sub = path.get(1).map(String::as_str).unwrap_or("");
-    if sub == "Adjustments" || sub == "New Adjustment Layer" {
-        return crate::panels::layer_row::adjustment_icon(&clean(label));
-    }
-    let rules: &[(&str, &str)] = &[
-        ("undo", "undo-2"),
-        ("redo", "redo-2"),
-        ("stepbackward", "undo-2"),
-        ("stepforward", "redo-2"),
-        ("search", "search"),
-        ("preferences", "settings"),
-        ("shortcut", "settings"),
-        ("file.new", "file-plus"),
-        ("file.open", "folder-open"),
-        ("file.close", "x"),
-        ("file.export", "file"),
-        ("file.save", "file"),
-        ("place", "image"),
-        ("cut", "scissors"),
-        ("copy", "copy"),
-        ("paste", "copy"),
-        ("fill", "paint-bucket"),
-        ("stroke", "square"),
-        ("freetransform", "scaling"),
-        ("transform", "scaling"),
-        ("rotat", "rotate-cw"),
-        ("flip", "arrow-left-right"),
-        ("crop", "crop"),
-        ("trim", "crop"),
-        ("imagesize", "scaling"),
-        ("canvassize", "scaling"),
-        ("image.mode", "palette"),
-        ("layer.delete", "trash"),
-        ("delete", "trash"),
-        ("group", "folder"),
-        ("layer.new", "square-plus"),
-        ("duplicate", "copy"),
-        ("vectormask", "vector-shape"),
-        ("mask", "layer-mask"),
-        ("layerstyle", "sparkles"),
-        ("align", "align-edge-left"),
-        ("distribute", "distribute-horizontal"),
-        ("arrange", "layers"),
-        ("merge", "layers"),
-        ("flatten", "layers"),
-        ("rasterize", "grid-2x2"),
-        ("smartobject", "frame-placeholder"),
-        ("lock", "lock"),
-        ("link", "link"),
-        ("hide", "eye-off"),
-        ("show", "eye"),
-        ("subject", "wand-sparkles"),
-        ("select.all", "square-dashed"),
-        ("deselect", "square-dashed"),
-        ("select.", "square-dashed"),
-        ("zoomin", "zoom-in"),
-        ("zoomout", "zoom-out"),
-        ("fit", "maximize-2"),
-        ("zoom", "zoom-in"),
-        ("guide", "ruler"),
-        ("ruler", "ruler"),
-        ("grid", "grid-3x3"),
-        ("snap", "magnet"),
-        ("screenmode", "app-window"),
-        ("panels", "panels-top-left"),
-        ("workspace", "panels-top-left"),
-        ("filter.blur", "droplet"),
-        ("filter.sharpen", "triangle"),
-        ("filter.noise", "sparkles"),
-        ("filter.render", "cloud"),
-        ("filter.distort", "spline"),
-        ("filter.", "wand-sparkles"),
-        ("image.", "image"),
-        ("layer.", "layers"),
-        ("type.", "type"),
-        ("text", "type"),
-        ("view.", "eye"),
-        ("window.", "app-window"),
-        ("help.", "info"),
-        ("file.", "file"),
-        ("edit.", "pencil"),
-    ];
-    rules.iter().find(|(k, icon)| has(k) && icons::exists(icon)).map_or("circle-dot", |(_, icon)| icon)
-}
-
-/// A shortcut as separate key caps in the platform's notation: `Cmd+Shift+N` → Ctrl, Shift, N.
-fn key_caps(raw: &str) -> Vec<String> {
-    let mut parts: Vec<&str> = raw.split('+').collect();
-    if raw.ends_with('+') {
-        parts.pop();
-        if parts.last().copied() == Some("") {
-            parts.pop();
-        }
-        parts.push("+");
-    }
-    parts.into_iter().filter(|p| !p.is_empty()).map(crate::shortcuts::pretty).collect()
-}
-
 /// Every command, panel and tool the search can list. Separators, Edit › Search itself and
 /// Photoshop menu items PhotoCraft doesn't implement are left out.
 fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
@@ -442,7 +170,11 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
             };
             let panel = m.id.starts_with("window.panel.");
             let shortcut = crate::shortcuts::effective_shortcut(app, &m.id, m.shortcut.as_deref());
-            let icon = if crate::panels::hr_vector_fx_list::contains(&m.id) { crate::panels::hr_vector_fx_list::icon(&m.id) } else { command_icon(&m.id, &m.label, &m.path) };
+            let icon = if crate::panels::hr_vector_fx_list::contains(&m.id) {
+                crate::panels::hr_vector_fx_list::icon(&m.id)
+            } else {
+                command_icon(&m.id, &m.label, &m.path)
+            };
             Entry {
                 hint: if m.enabled { None } else { crate::hr_search::hint(app, &m.id) },
                 icon,
@@ -968,32 +700,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn word_starts_beat_scattered_letters() {
-        let a = fuzzy(Lang::EN, "gb", "Gaussian Blur").map(|m| m.score);
-        let b = fuzzy(Lang::EN, "gb", "Debug Settings").map(|m| m.score);
-        assert!(a > b);
-        assert_eq!(fuzzy(Lang::EN, "gblur", "Gaussian Blur").map(|m| m.marks), Some(vec![0, 9, 10, 11, 12]));
-        assert!(fuzzy(Lang::EN, "xyz", "Gaussian Blur").is_none());
-    }
-
-    #[test]
-    fn marks_follow_the_best_alignment() {
-        // "lay" should mark "Lay" of "Layer", not scattered letters.
-        let m = fuzzy(Lang::EN, "lay", "Delete Layer").map(|m| m.marks);
-        assert_eq!(m, Some(vec![7, 8, 9]));
-    }
-
-    #[test]
-    fn submenu_items_get_their_real_name() {
-        let p = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-        assert_eq!(display_name_en("Layer", &p(&["Layer", "Delete"]), true), "Delete Layer");
-        assert_eq!(display_name_en("Type", &p(&["Layer", "Rasterize"]), true), "Rasterize Type");
-        assert_eq!(display_name_en("Levels…", &p(&["Layer", "New Adjustment Layer"]), true), "Levels Layer");
-        assert_eq!(display_name_en("Delete", &p(&["Layer", "Layer Mask"]), true), "Layer Mask: Delete");
-        assert_eq!(display_name_en("Undo", &p(&["Edit"]), true), "Undo");
-    }
-
-    #[test]
     fn an_exact_other_name_beats_scattered_letters() {
         let entry = |name: &str, path: &str, aliases: Vec<&'static str>| Entry {
             id: name.into(),
@@ -1014,11 +720,5 @@ mod tests {
         let a = score_entry(Lang::EN, q, &raw).map(|m| m.score);
         let b = score_entry(Lang::EN, q, &mixer).map_or(i32::MIN, |m| m.score);
         assert!(a.is_some_and(|a| a > b + 500), "{a:?} vs {b}");
-    }
-
-    #[test]
-    fn key_caps_split_modifiers_and_plus() {
-        assert_eq!(key_caps("Cmd++").last().map(String::as_str), Some("+"));
-        assert_eq!(key_caps("Shift+F5").len(), 2);
     }
 }
