@@ -2047,6 +2047,7 @@ the same commit. Format:
 - Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### AI Object Selection and Select Subject (since 2026-12-04)
+- Area: [docs/fork/ai-selection.md](docs/fork/ai-selection.md)
 - What: Object Selection (box, click and the hover Object Finder) uses SAM 2.1 Hiera-Small, and
   Select Subject / Remove Background use BiRefNet lite, both run locally on the CPU through ONNX
   Runtime (`ort` crate, prebuilt runtime linked statically at build time). The weights (about
@@ -2073,6 +2074,8 @@ the same commit. Format:
   can't open there (`native.rs` `open`/`open_with`; `ort` feature `directml` for Windows in
   `crates/ml/Cargo.toml`; pyke's Windows binaries already contain DirectML).
   `PHOTOCRAFT_AI_CPU=1` keeps them on the CPU.
+- 2026-12-12: Cancel during Remove Background is honoured after the model run; Search finds
+  Object Selection, Select Subject and Remove Background by other apps' names (`hr_labels.rs`).
 
 ### Canvas right-click layer actions (since 2026-12-04)
 - Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
