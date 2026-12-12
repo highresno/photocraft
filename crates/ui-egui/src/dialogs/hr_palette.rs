@@ -650,7 +650,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let screen = ctx.content_rect();
     egui::Area::new(egui::Id::unique("palette-scrim")).order(egui::Order::Foreground).fixed_pos(screen.min).show(ctx, |ui| {
         let r = ui.allocate_exact_size(screen.size(), Sense::click()).1;
-        ui.painter().rect_filled(screen, 0.0, Color32::from_black_alpha(90));
+        ui.painter().rect_filled(screen, 0.0, t.scrim);
         if r.clicked() {
             app.ui.palette_open = false;
         }
