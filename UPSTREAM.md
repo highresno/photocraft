@@ -302,6 +302,12 @@ the same commit. Format:
   Selection, lasso and Object Selection clicks (a click on another board must still work; they
   would need the press to pick that board first), Lens Correction (its filter frame and render
   canvas must move together), Symmetry and gradient fill layers (engine and UI together).
+- 2026-12-12 hidden-canvas clean-up, round 2: the Gradient tool without a selection fills the
+  layer's artboard, and the Paint Bucket floods only there (`paint_cmds.rs` `layer_canvas`); layer
+  mask and vector mask thumbnails in Layers frame the layer's artboard instead of the whole hidden
+  canvas (`app/thumbs.rs` `mask_thumb`, `panels/mask_thumbs_ui.rs` `vector_thumb_image_in`; cache
+  keys include the board). Ratchet baseline 516 → 509. Left: the Histogram panel (its proxy
+  cache is per document), Generative Fill (AI thread), New Layer's neutral fill.
 - 2026-12-12 (Magnus, feature review: yes): Image › Image Rotation › Arbitrary turns only the
   active board too (`hr_board_ops::rotate_arbitrary`, hook at the top of `mode_cmds.rs`
   `rotate_arbitrary`: upstream's rotation runs on the board as its own document and the result

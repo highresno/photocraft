@@ -95,8 +95,10 @@ fn bucket(s: &mut Session, p: &Value) -> Result<Value> {
     let layer = if p.get("layer").is_some() { Some(crate::commands::layer_param(s, p)?) } else { s.active().and_then(|st| st.active_layer) };
     // A click off the canvas, or on a pixel the selection leaves out, fills nothing and adds no
     // history state (#12535). A partly selected pixel still fills, clipped to the selection.
-    let fills_nothing =
-        s.active().is_some_and(|d| !d.doc.bounds().contains(x, y) || d.doc.selection.as_ref().is_some_and(|m| m.sample_channel(x, y, 0) <= 0.0));
+    // fork(artboards): "the canvas" is the target layer's artboard (hr_canvas::layer_rect).
+    let fills_nothing = s
+        .active()
+        .is_some_and(|d| !layer_canvas(&d.doc, layer).contains(x, y) || d.doc.selection.as_ref().is_some_and(|m| m.sample_channel(x, y, 0) <= 0.0));
     if fills_nothing {
         // The target's refusals (a locked layer, a missing mask) stay errors: it is resolved on a copy.
         let mut probe = (*s.active().ok_or(EngineError::NoDocument)?.doc).clone();
@@ -104,7 +106,7 @@ fn bucket(s: &mut Session, p: &Value) -> Result<Value> {
         return Ok(json!({ "filled": false }));
     }
     let filled = s.edit("Paint Bucket", |doc, _| {
-        let area = doc.bounds();
+        let area = layer_canvas(doc, layer); // fork(artboards): the fill stays on the layer's artboard
         let sel = doc.selection.clone();
         let (surf, lock) = crate::channel_cmds::target_surface(doc, layer, p)?;
         let ok = if all && region.is_none() {
@@ -191,7 +193,10 @@ fn gradient(s: &mut Session, p: &Value) -> Result<Value> {
     let layer = if p.get("layer").is_some() { Some(crate::commands::layer_param(s, p)?) } else { s.active().and_then(|st| st.active_layer) };
     s.edit("Gradient", |doc, _| {
         let sel = doc.selection.clone();
-        let area = sel.as_ref().map(|m| m.content_bounds()).filter(|r| !r.is_empty()).unwrap_or_else(|| doc.bounds()).intersect(&doc.bounds());
+        // fork(artboards): without a selection the gradient covers the layer's artboard, not the
+        // hidden area behind every artboard.
+        let canvas = layer_canvas(doc, layer);
+        let area = sel.as_ref().map(|m| m.content_bounds()).filter(|r| !r.is_empty()).unwrap_or(canvas).intersect(&canvas);
         let (surf, lock) = crate::channel_cmds::target_surface(doc, layer, p)?;
         paint_gradient(surf, area, from, to, shape, &stops, reverse, opacity, blend, dither, sel.as_ref(), lock);
         Ok(())
@@ -291,3 +296,10 @@ mod bucket_no_op_history_tests;
 
 #[cfg(test)]
 mod bucket_bitmap_tests;
+
+/// fork(artboards): the canvas a paint command works in: the artboard of `layer` (the active one
+/// when it is a mask or channel target), else the active board; the document's canvas with the
+/// artboard model off (UPSTREAM.md › The active artboard is the canvas).
+fn layer_canvas(doc: &photocraft_doc::Document, layer: Option<photocraft_doc::LayerId>) -> photocraft_geom::Rect {
+    layer.map_or_else(|| crate::artboard_cmds::hr_canvas::area(doc), |id| crate::artboard_cmds::hr_canvas::layer_rect(doc, id))
+}

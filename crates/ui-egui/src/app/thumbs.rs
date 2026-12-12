@@ -109,7 +109,11 @@ impl PhotocraftApp {
         mask: &photocraft_doc::LayerMask,
         kind: u8,
     ) -> egui::TextureId {
-        let rev = surface_fingerprint(&mask.surface) ^ (doc.size.width as u64) << 40 ^ (doc.size.height as u64) << 16 ^ 1 << 62; // fork(layers-panel): cover-cropped
+        // fork(artboards): a mask thumbnail frames the layer's own artboard, not the hidden area behind
+        // every artboard (UPSTREAM.md › The active artboard is the canvas).
+        let area = photocraft_engine::artboard_cmds::hr_canvas::layer_rect(doc, id);
+        let place = (u64::from(area.x0 as u32) << 32) | u64::from(area.y0 as u32);
+        let rev = surface_fingerprint(&mask.surface) ^ (u64::from(area.width())) << 40 ^ (u64::from(area.height())) << 16 ^ place.rotate_left(7) ^ 1 << 62; // fork(layers-panel): cover-cropped
         let key = (id, kind);
         if let Some((r, tex)) = self.thumbs.get(&key)
             && *r == rev
@@ -118,7 +122,7 @@ impl PhotocraftApp {
         }
         let mut v = [0.0f32; 1];
         // fork(layers-panel): mask thumbnails cover their box too (cropped, never letterboxed).
-        let img = thumb_image_cover(doc.bounds(), 64, |x, y| {
+        let img = thumb_image_cover(area, 64, |x, y| {
             mask.surface.read_pixel(x, y, &mut v);
             [v[0], v[0], v[0], 1.0]
         });

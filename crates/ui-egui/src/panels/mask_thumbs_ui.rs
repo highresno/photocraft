@@ -291,14 +291,21 @@ pub fn vector_fingerprint(m: &VectorMask) -> u64 {
 /// hides, letterboxed to the document's aspect like the other row thumbnails. Disabled masks
 /// still show their shape (the row crosses them out).
 pub fn vector_thumb_image(doc: &Document, m: &VectorMask, side: usize) -> egui::ColorImage {
-    let (w, h) = (f64::from(doc.size.width.max(1)), f64::from(doc.size.height.max(1)));
+    vector_thumb_image_in(doc.bounds(), m, side)
+}
+
+/// fork(artboards): [`vector_thumb_image`] framing `area` (the layer's artboard) instead of the
+/// whole document.
+pub fn vector_thumb_image_in(area: photocraft_geom::Rect, m: &VectorMask, side: usize) -> egui::ColorImage {
+    let (w, h) = (f64::from(area.width().max(1)), f64::from(area.height().max(1)));
     // fork: cover the square (crop the long side), like the layer and mask thumbnails.
     let s = side as f64 / w.min(h);
-    let (ox, oy) = ((side as f64 - w * s) / 2.0, (side as f64 - h * s) / 2.0);
+    let (ox, oy) = ((side as f64 - w * s) / 2.0 - f64::from(area.x0) * s, (side as f64 - h * s) / 2.0 - f64::from(area.y0) * s);
     let shown = VectorMask { path: m.path.transform(&photocraft_geom::Affine { m: [s, 0.0, 0.0, s, ox, oy] }), enabled: true, ..m.clone() };
     let n = side as i32;
     let values = photocraft_vector::vector_mask_values(&shown, photocraft_geom::Rect::new(0, 0, n, n));
-    let (x0, y0, x1, y1) = (ox.floor() as usize, oy.floor() as usize, (ox + w * s).ceil() as usize, (oy + h * s).ceil() as usize);
+    let (ax, ay) = (ox + f64::from(area.x0) * s, oy + f64::from(area.y0) * s);
+    let (x0, y0, x1, y1) = (ax.floor() as usize, ay.floor() as usize, (ax + w * s).ceil() as usize, (ay + h * s).ceil() as usize);
     let mut px = vec![Color32::TRANSPARENT; side * side];
     for (i, p) in px.iter_mut().enumerate() {
         let (tx, ty) = (i % side, i / side);
@@ -314,14 +321,17 @@ pub fn vector_thumb_image(doc: &Document, m: &VectorMask, side: usize) -> egui::
 impl PhotocraftApp {
     /// Cached thumbnail of `l`'s vector mask (see [`vector_thumb_image`]).
     pub fn vector_mask_thumb(&mut self, ctx: &egui::Context, doc: &Document, id: LayerId, m: &VectorMask) -> egui::TextureId {
-        let rev = vector_fingerprint(m) ^ (u64::from(doc.size.width) << 40) ^ (u64::from(doc.size.height) << 20) ^ 1 << 63; // fork: cover-cropped
+        // fork(artboards): framed on the layer's own artboard.
+        let area = photocraft_engine::artboard_cmds::hr_canvas::layer_rect(doc, id);
+        let place = (u64::from(area.x0 as u32) << 32) | u64::from(area.y0 as u32);
+        let rev = vector_fingerprint(m) ^ (u64::from(area.width()) << 40) ^ (u64::from(area.height()) << 20) ^ place.rotate_left(9) ^ 1 << 63; // fork: cover-cropped
         let key = (id, THUMB_VECTOR);
         if let Some((r, tex)) = self.thumbs.get(&key)
             && *r == rev
         {
             return tex.id();
         }
-        self.store_thumb(ctx, key, rev, vector_thumb_image(doc, m, 64))
+        self.store_thumb(ctx, key, rev, vector_thumb_image_in(area, m, 64))
     }
 }
 

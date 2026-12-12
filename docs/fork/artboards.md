@@ -208,7 +208,7 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
 
 - Anything that means "the canvas" asks `hr_canvas` (engine) or `canvas/hr_canvas.rs` (shell).
   Never add `doc.bounds()` / `doc.size.` for what a person sees: the ratchet test
-  `no_new_feature_measures_the_hidden_canvas` (baseline 516 on 2026-12-12) fails. Lower the baseline when you
+  `no_new_feature_measures_the_hidden_canvas` (baseline 509 on 2026-12-12) fails. Lower the baseline when you
   remove uses.
 - "Which board" is `hr_canvas::board_of` / `hr_model::board_at` / `owner_for`; don't write another
   `artboards().rev().find(...)`.
@@ -233,10 +233,11 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
 
 ## Known weaknesses
 
-- The hidden canvas still exists: ~516 lines read `doc.bounds()`/`doc.size`; each is a possible
+- The hidden canvas still exists: ~509 lines read `doc.bounds()`/`doc.size`; each is a possible
   "measures the wrong canvas" bug (ratchet only stops new ones). Clean-up rounds (2026-12-12,
   fix round J1): round 1 moved whole-canvas analyses, Slices From Guides, the status bar size,
-  Crop's ratios and Fit Layers' fallback to the active board. Many of the rest are storage (tiles,
+  Crop's ratios and Fit Layers' fallback to the active board; round 2 the Gradient tool and Paint
+  Bucket (the layer's board) and mask thumbnails in Layers (framed on the layer's board). Many of the rest are storage (tiles,
   GPU textures, masks over the whole document) and must stay; the ones still worth moving are
   listed in the history below.
 - Three process-wide switches are left in `hr_model`/`hr_canvas`: `ENABLED` (the model is on: an
