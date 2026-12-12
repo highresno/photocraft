@@ -237,13 +237,18 @@ pub(crate) fn loose_bounds(doc: &Document) -> Vec<Rect> {
         .collect()
 }
 
-thread_local! {
-    static PASTE_IN_PLACE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+/// Where the running paste goes, kept on the session (`Session::hr_boards`) for [`settle_if_enabled`]:
+/// the centre of the view in document pixels ([`note_view_centre`]) and whether Edit › Paste in
+/// Place is running (its layer keeps its spot even off every board).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BoardHints {
+    pub(crate) view_centre: Option<(f64, f64)>,
+    pub(crate) paste_in_place: bool,
 }
 
 /// Edit › Paste in Place is running (its layer keeps its spot even off every board).
-pub(crate) fn note_paste_in_place(on: bool) {
-    PASTE_IN_PLACE.with(|c| c.set(on));
+pub(crate) fn note_paste_in_place(s: &mut Session, on: bool) {
+    s.hr_boards.paste_in_place = on;
 }
 
 /// Where a layer sits, for which board it belongs to: its own content, never what it shows of
@@ -277,7 +282,7 @@ pub(crate) fn nest_bounds(l: &Layer) -> Option<Rect> {
 ///   an older file, a command) joins the board it lies on, overlaps most or is nearest to.
 ///
 /// True when a layer changed board (effect layers then need their composite below again).
-pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &str, active: &mut Option<LayerId>) -> bool {
+pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &str, active: &mut Option<LayerId>, hints: BoardHints) -> bool {
     if !enabled() || !doc.has_artboards() {
         return false;
     }
@@ -285,10 +290,9 @@ pub(crate) fn settle_if_enabled(before: &Document, doc: &mut Document, label: &s
     let mut fresh: Vec<LayerId> = Vec::new();
     if label.contains("Paste") || label.contains("Place") {
         fresh = board_layers(doc).into_iter().filter(|id| before.layer(*id).is_none()).collect();
-        let in_place = PASTE_IN_PLACE.with(std::cell::Cell::get);
-        changed |= into_board(doc, &fresh, *active, in_place);
+        changed |= into_board(doc, &fresh, *active, hints);
     }
-    let fallback = view_board(doc, *active);
+    let fallback = view_board(doc, *active, hints.view_centre);
     changed |= adopt_loose(doc, fallback);
     super::hr_canvas::settle_guides(before, doc, *active); // guides belong to boards
     if changed {
@@ -315,10 +319,11 @@ fn board_layers(doc: &Document) -> Vec<LayerId> {
 
 /// Pasted or placed layers `ids` join the board in view (`in_place`: the board they lie on). One
 /// that doesn't touch that board is centred on it first.
-fn into_board(doc: &mut Document, ids: &[LayerId], active: Option<LayerId>, in_place: bool) -> bool {
+fn into_board(doc: &mut Document, ids: &[LayerId], active: Option<LayerId>, hints: BoardHints) -> bool {
+    let in_place = hints.paste_in_place;
     let mut changed = false;
     let mut groups: Vec<(LayerId, Vec<LayerId>)> = Vec::new();
-    let view = view_board(doc, active);
+    let view = view_board(doc, active, hints.view_centre);
     for id in ids {
         let bounds = doc.layer(*id).and_then(nest_bounds).filter(|b| !b.is_empty());
         let target = if in_place { owner_for(doc, bounds, view) } else { view };
@@ -426,22 +431,19 @@ pub(crate) fn drop_board(doc: &Document, p: &Value) -> Option<Option<LayerId>> {
     Some(at.and_then(|(x, y)| board_at(doc, x, y)))
 }
 
-static VIEW_CENTRE: std::sync::Mutex<Option<(f64, f64)>> = std::sync::Mutex::new(None);
-
 /// The UI notes the centre of the view, in document pixels, before a paste (`None` after it): the
 /// paste goes to the board there.
-pub fn note_view_centre(c: Option<[f64; 2]>) {
-    *VIEW_CENTRE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = c.map(|[x, y]| (x, y));
+pub fn note_view_centre(s: &mut Session, c: Option<[f64; 2]>) {
+    s.hr_boards.view_centre = c.map(|[x, y]| (x, y));
 }
 
 /// The board a paste or place goes to: the selected (active) board, as the active layer was when
 /// the command started (UPSTREAM.md › The active artboard is the canvas); else the one at the
 /// view centre (or nearest to it), else the active layer's board, else the top board.
-fn view_board(doc: &Document, active: Option<LayerId>) -> Option<LayerId> {
+fn view_board(doc: &Document, active: Option<LayerId>, centre: Option<(f64, f64)>) -> Option<LayerId> {
     if let Some(b) = super::hr_canvas::noted_active(doc).and_then(|a| doc.artboard_of(a)) {
         return Some(b);
     }
-    let centre = *VIEW_CENTRE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     centre
         .and_then(|(x, y)| board_at(doc, x, y).or_else(|| nearest_board(doc, x, y)))
         .or_else(|| active.and_then(|a| doc.artboard_of(a)))

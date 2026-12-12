@@ -14,9 +14,6 @@ use serde_json::json;
 use crate::PhotocraftApp;
 use crate::state::Tool;
 
-/// The tool in use before Edit Artboards switched to the Artboard tool.
-static PREVIOUS_TOOL: std::sync::Mutex<Option<Tool>> = std::sync::Mutex::new(None);
-
 /// Edit Artboards is on.
 pub(crate) fn on() -> bool {
     hr_model::editing()
@@ -28,20 +25,18 @@ pub(crate) fn set(app: &mut PhotocraftApp, enable: bool) {
         return;
     }
     hr_model::set_editing(enable);
-    let mut prev = PREVIOUS_TOOL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if enable {
         if app.ui.tool != Tool::Artboard {
-            *prev = Some(app.ui.tool);
+            app.ui.hr_board_prev_tool = Some(app.ui.tool);
             app.ui.tool = Tool::Artboard;
             crate::tool_memory::ended_by_tool(app);
         }
     } else {
         if app.ui.tool == Tool::Artboard {
-            app.ui.tool = prev.take().filter(|t| *t != Tool::Artboard).unwrap_or(Tool::Move);
+            app.ui.tool = app.ui.hr_board_prev_tool.take().filter(|t| *t != Tool::Artboard).unwrap_or(Tool::Move);
             crate::tool_memory::ended_by_tool(app);
         }
-        *prev = None;
-        drop(prev);
+        app.ui.hr_board_prev_tool = None;
         leave_board(app);
     }
 }
@@ -66,7 +61,7 @@ pub(crate) fn sync(app: &mut PhotocraftApp) {
     }
     if on() && !matches!(app.ui.tool, Tool::Hand | Tool::Zoom | Tool::RotateView) {
         hr_model::set_editing(false);
-        *PREVIOUS_TOOL.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        app.ui.hr_board_prev_tool = None;
         leave_board(app);
     }
 }

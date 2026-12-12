@@ -262,6 +262,7 @@ impl Session {
         let filter_mask_layer = self.filter_mask_layer;
         let sampler_map = self.sampler_map.take();
         let symmetry_map = self.symmetry_map.take();
+        let hr_boards = self.hr_boards; // fork(artboards)
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
         let before = st.doc.clone();
         // Only this document's pixels gate its edits: an unreadable tile elsewhere (another
@@ -290,7 +291,7 @@ impl Session {
         crate::cmd::hr_flare_follow::follow(&before, &mut doc); // fork(pixel-effects): effect points follow their layer
         crate::cmd::hr_anim_cmds::after_edit(&before, &mut doc); // fork(animation): Animation mode keys what changed
         crate::hr_vector_layer::drop_emptied_if_enabled(&before, &mut doc, &mut active); // fork(vector-layers): emptied Vector layers go
-        if crate::artboard_cmds::hr_model::settle_if_enabled(&before, &mut doc, label, &mut active) {
+        if crate::artboard_cmds::hr_model::settle_if_enabled(&before, &mut doc, label, &mut active, hr_boards) {
             crate::fx_layer_cmds::refresh_all(&mut doc); // fork(artboards): layers belong to the board they are on
         }
         crate::artboard_cmds::hr_model::transparent_boards_if_enabled(&mut doc); // fork(artboards): boards are transparent

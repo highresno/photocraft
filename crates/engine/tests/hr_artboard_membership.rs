@@ -135,9 +135,9 @@ fn layers_keep_their_board() {
     s.execute("select.all", json!({})).unwrap();
     s.execute("edit.copy", json!({})).unwrap();
     s.execute("select.deselect", json!({})).unwrap();
-    hr_model::note_view_centre(Some([f64::from(b_rect.x0) + 40.0, 40.0]));
+    hr_model::note_view_centre(&mut s, Some([f64::from(b_rect.x0) + 40.0, 40.0]));
     let pasted = id(&s.execute("edit.paste", json!({})).unwrap());
-    hr_model::note_view_centre(None);
+    hr_model::note_view_centre(&mut s, None);
     assert_eq!(board_of(&s, pasted), Some(b), "pasted into the board in view");
 
     // Deleting board B deletes its layers; one undo brings them back.

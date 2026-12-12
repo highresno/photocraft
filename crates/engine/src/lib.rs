@@ -320,6 +320,8 @@ pub struct Session {
     /// The same edit's map in edge coordinates, for the painting symmetry (Image Rotation maps the
     /// samplers' pixel centres instead). Consumed by the edit.
     symmetry_map: Option<photocraft_geom::Affine>,
+    /// fork(artboards): where the running paste goes (the view centre, Paste in Place), for the edit's artboard settle.
+    pub(crate) hr_boards: artboard_cmds::hr_model::BoardHints,
     /// Each open document's linked smart objects' files: size and modification time when last
     /// seen ([`link_watch`]).
     pub link_stamps: std::collections::HashMap<(u64, String), link_watch::Stamp>,

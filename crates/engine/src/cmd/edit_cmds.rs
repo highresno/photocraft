@@ -595,9 +595,9 @@ pub(crate) fn clear_area(doc: &mut Document, id: LayerId, area: Rect, sel: Optio
 /// on `center` (the view centre from the UI) or the canvas, unless they already overlap the canvas.
 fn paste(s: &mut Session, p: &Value, in_place: bool) -> Result<Value> {
     // fork(artboards): Paste in Place keeps its spot off the boards (UPSTREAM.md › Illustrator-style artboards).
-    crate::artboard_cmds::hr_model::note_paste_in_place(in_place);
+    crate::artboard_cmds::hr_model::note_paste_in_place(s, in_place);
     let r = paste_inner(s, p, in_place);
-    crate::artboard_cmds::hr_model::note_paste_in_place(false);
+    crate::artboard_cmds::hr_model::note_paste_in_place(s, false);
     r
 }
 

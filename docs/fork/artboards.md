@@ -103,7 +103,8 @@ Edit Artboards switch (shell sets it, `pick_cmds` reads `boards_locked`/`editing
 - Flat outputs: `hr_canvas::flat_board` (`hr_model::flat_view`), the active board as its own
   document.
 - Membership: `hr_model::settle_if_enabled` after every edit (called from `Session::edit_with`,
-  `session/execute.rs`): pastes/places go to `view_board`, loose top-level layers are adopted
+  `session/execute.rs`, with the session's `hr_boards` hints: the view centre the UI notes before a
+  paste, `note_view_centre`, and Paste in Place, `note_paste_in_place`): pastes/places go to `view_board`, loose top-level layers are adopted
   (`adopt_loose`, `owner_for`), guides settle (`hr_canvas::settle_guides`). Where a layer sits:
   `hr_model::nest_bounds` (never an effect layer's rendered pixels). Move drops: `drop_board`
   (`layer.translate`'s `at`) and `nest_into` (moves.rs). Boards stay transparent:
@@ -150,7 +151,8 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
     nest_into, drop_board), `pick_cmds.rs` (Edit Artboards gate, off-board pick), `print_cmds.rs`,
     `video_cmds.rs`, `web_cmds/quick.rs`, `web_cmds/save_web.rs` (flat view), `doc_state.rs`
     (start on a layer), `hr_lock_guard.rs` (origin shift), `jobs.rs` (`note_active`),
-    `session/execute.rs` (settle, transparent boards), `shell_commands.rs` (Artboard tool has no key).
+    `session/execute.rs` (settle with `hr_boards`, transparent boards), `lib.rs` (`Session::hr_boards`),
+    `shell_commands.rs` (Artboard tool has no key).
   - ui-egui: `canvas.rs` (mods, no canvas shadow/edge, press hook, Edit Artboards sync, off-board
     draw, origin follow, F fits the board, Hand past the transform box), `canvas/artboard_ui.rs`
     (pasteboard quads, Fit All Artboards, `fit_rect` pub(crate), transparent board background),
@@ -164,7 +166,8 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
     `panels/` (`layers.rs`, `layer_row.rs`, `info.rs`, `doc_props_ui.rs`, `layer_props_ui.rs`,
     `dock.rs`, `panel_docking.rs`), `panels.rs`, `dock.rs`, `menu_catalog.rs`, `menus/invoke.rs`
     (paste notes the view centre), `menus/view_cmds/dispatch.rs`, `app/files.rs`,
-    `state/panel_state.rs`, `state/tool_options.rs`.
+    `state/panel_state.rs`, `state/tool_options.rs`, `state.rs` (`UiState::hr_board_prev_tool`, the
+    tool Edit Artboards returns to).
 - **Data and settings**: `Guides::hr_boards` (saved in .pcraft), `Document::hr_origin` (not
   saved); preferences `layersPanelOptions.hrAllArtboards` (`hr_all_artboards`), tool option
   `hr_crop_delete` (Crop › Delete Cropped Pixels, default off). Nothing new in PSD.
@@ -227,8 +230,13 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
 
 - The hidden canvas still exists: ~528 lines read `doc.bounds()`/`doc.size`; each is a possible
   "measures the wrong canvas" bug (ratchet only stops new ones).
-- Process-wide switches (`ENABLED`, `EDITING`, `VIEW_CENTRE`, `ACTIVE`, a thread-local for Paste in
-  Place): fine for one app window, fragile for tests and parallel jobs.
+- Three process-wide switches are left in `hr_model`/`hr_canvas`: `ENABLED` (the model is on: an
+  app setting like `hr_vector_layer::set_enabled`, read by ~150 lines, many with only a
+  `Document`), `EDITING` (Edit Artboards: read by upstream's pick functions, which get only a
+  `Document`) and `ACTIVE` (each document's active layer, for flat exports, Print and jobs on
+  other threads, which get only a `Document`). Moving them means passing the session through
+  upstream signatures; not worth the merge cost now. The paste hints and Edit Artboards' previous
+  tool moved to the session and UI state on 2026-12-12.
 - Image › Rotation › Arbitrary turns the whole document; guides don't turn with a turned board.
 - A move made with Free Transform's box never changes board (only Move-tool drags do).
 - Liquify and Filter Gallery show only the board but still compute over the whole hidden canvas.
