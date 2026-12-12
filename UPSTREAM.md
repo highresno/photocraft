@@ -825,6 +825,7 @@ the same commit. Format:
 - On sync: if upstream changes `claim_single_instance` or `LaunchContext`, keep the lock folder
   from `hr_instance::lock_dir()` and the two overrides. Drop ours if upstream gains a configurable
   lock folder.
+- Area: [docs/fork/updater.md](docs/fork/updater.md)
 
 ### Free Transform opens fast on large layers (since 2026-12-07)
 - Area: [docs/fork/transform.md](docs/fork/transform.md)
@@ -2293,7 +2294,7 @@ the same commit. Format:
   content in `panels/status_bar.rs` / `chrome_ui.rs::status_bar_pro`, add it to the overlay.
 
 ### Own update system (since 2026-12-04)
-- What: the round update button left of the theme toggle with the Updates popover; Stable
+- What: the round update button at the right end of the title bar with the Updates popover; Stable
   (`main`) and Experimental (`experimental`) channels; Experimental checks every 15 s; updates
   build only what changed on Magnus's PC and restart; a build that crashes on launch is rolled
   back; each channel has its own settings folder; a folded "Update history" in the popover lists
@@ -2310,13 +2311,16 @@ the same commit. Format:
 - Why: Magnus iterates fast with AI and wants to see changes within seconds, never wait for
   GitHub builds, and never be "updated" back to the original. **Upstream's own updater must stay
   switched off**: it would offer storytold's releases and replace his version.
-- Files: `crates/ui-egui/src/hr_update/`, `apps/photocraft-hr/`, `[profile.hr]` in `Cargo.toml`,
+- Since 2026-12-12 old build logs and health markers are pruned (20 kept) and Preferences no longer
+  shows upstream's Automatically Check for Updates.
+- Files: `crates/ui-egui/src/hr_update/` (`mod.rs` logic, `engine.rs`, `ui.rs` drawing), `apps/photocraft-hr/`, `[profile.hr]` in `Cargo.toml`,
   `scripts/fork/setup.ps1`, and the `// fork:` lines in `crates/ui-egui/src/lib.rs`, `app.rs`,
   `app/frame.rs`, `panels/title_bar.rs`, `updates_ui.rs`, `apps/photocraft/src/services.rs`
   (`check_updates: None`, `last_update: None`), `apps/photocraft/src/main.rs`.
 - On sync: keep upstream's updater off, whatever it becomes, and keep ours plugged into the
   title bar and the frame loop. If upstream moves the theme toggle or rebuilds the title bar,
-  put the button back left of the theme toggle. Test: `cargo test -p photocraft-ui-egui --lib hr_update`.
+  put the button back in the far-end group, next to the window controls. Test: `cargo test -p photocraft-ui-egui --lib hr_update`.
+- Area: [docs/fork/updater.md](docs/fork/updater.md)
 
 ### One dark theme (since 2026-12-04)
 - Area: [docs/fork/shell.md](docs/fork/shell.md)
@@ -2436,6 +2440,7 @@ the same commit. Format:
 - Why: so any AI knows this is Magnus's version, works on `experimental`, and syncs safely.
 - Files: as listed. Upstream has a `CLAUDE.md` that only says `@AGENTS.md`.
 - On sync: keep ours (it includes both FORK.md and AGENTS.md). Never edit upstream's `AGENTS.md`.
+- Area: [docs/fork/updater.md](docs/fork/updater.md)
 
 ### App name "Imagine" (since 2026-12-06; "Photo" 2026-12-04 to 2026-12-06)
 - What: the app calls itself "Imagine" where Magnus sees it: window and taskbar title, the title
@@ -2456,6 +2461,7 @@ the same commit. Format:
 - On sync: keep `crate::APP_NAME` where upstream writes "PhotoCraft" in those places. If upstream
   adds a new spot that shows the app name prominently (a window title, splash, About), use
   `APP_NAME` there too and ask Magnus only if unsure.
+- Area: [docs/fork/updater.md](docs/fork/updater.md)
 
 ### No PhotoCraft branding (since 2026-12-06)
 - What: no text in the app says "PhotoCraft" any more: every UI string (menus such as About,
@@ -2472,6 +2478,7 @@ the same commit. Format:
 - On sync: new upstream strings with "PhotoCraft" are renamed automatically when they go through
   translation. Upstream tests that assert English text containing "PhotoCraft" may need "Photo".
   Keep the hooks in `i18n.rs` if upstream reshapes those functions.
+- Area: [docs/fork/updater.md](docs/fork/updater.md)
 
 ### Aperture app icon (since 2026-12-04)
 - What: our own app icon, six aperture blades on a lavender tile, in every size (`.ico` for the
@@ -2482,6 +2489,7 @@ the same commit. Format:
   `ATTRIBUTION.md`. No code changes.
 - On sync: keep our files in `assets/app-icon/` and our `ATTRIBUTION.md` row. If upstream adds new
   icon sizes or files, render them from our `photocraft.svg` (`packaging/icons.sh`).
+- Area: [docs/fork/updater.md](docs/fork/updater.md)
 
 ### Search on Ctrl+Space (since 2026-12-04)
 - Area: [docs/fork/search-names.md](docs/fork/search-names.md)
@@ -2835,6 +2843,7 @@ the same commit. Format:
 - On sync: if upstream changes the title bar's control group, keep our order and leave search
   out. The pictures read craft-ui's docking `Layout`/`Node`; if those change shape, adapt
   `paint_thumb` (a match arm per node kind, `_` draws a plain panel).
+- Area: [docs/fork/updater.md](docs/fork/updater.md) (update button)
 
 ### Tool icon cursors (since 2026-12-05)
 

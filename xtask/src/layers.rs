@@ -79,7 +79,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("web", Class::Exempt),
     ("web-boot", Class::Exempt),
     ("xtask", Class::Exempt),
-    ("hr", Class::Exempt), // fork: the update launcher (apps/photocraft-hr)
+    ("hr", Class::Exempt), // fork(updater): the update launcher (apps/photocraft-hr)
 ];
 
 /// Explicit orderings *within* a layer (earlier may be used by later).

@@ -112,15 +112,14 @@ opens the Updates popover. Two channels:
   `craft-update`) is switched off.
 
 Code: `crates/ui-egui/src/hr_update/` (engine and popover), `apps/photocraft-hr` (launcher and
-swap helper), `[profile.hr]` in `Cargo.toml`, and the `// fork:` lines that plug them in
-(`lib.rs`, `app.rs`, `app/frame.rs`, `panels/title_bar.rs`, `updates_ui.rs`,
-`apps/photocraft/src/services.rs`, `apps/photocraft/src/main.rs`).
+swap helper), `[profile.hr]` in `Cargo.toml`, and the `// fork(updater):` lines that plug them in
+(`git grep -n "fork(updater"`). Every file, hook and removal step: `docs/fork/updater.md`.
 
 ### Layout on Magnus's PC
 
 `%LOCALAPPDATA%\PhotoCraftHR`: `src\` (the checkout the button builds; never edit it),
 `target\` (build cache), `app\current\`, `app\previous\`, `photocraft-hr.exe` (the Start
-menu and desktop shortcut "Photo" points here), `state.json`, `health\`, `logs\`.
+menu and desktop shortcut "Imagine" points here), `state.json`, `health\`, `logs\`.
 
 One-time setup, or to refresh the launcher after it changed (PowerShell):
 
