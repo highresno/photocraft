@@ -1826,7 +1826,7 @@ fn mask_and_pixels_keep_their_own_colour_pair() {
     assert_eq!(pair(&s), (black, white));
     s.tools.target_mask(false);
     assert_eq!(pair(&s), (GREEN, BLUE), "a colour picked on the pixels is remembered");
-    // fork: a colour picked while the mask is targeted lasts until the mask is left; the next
+    // fork(masks): a colour picked while the mask is targeted lasts until the mask is left; the next
     // mask starts at black/white again (UPSTREAM.md › Mask colours).
     s.tools.target_mask(true);
     s.execute("tools.setColors", json!({"foreground": "#808080"})).unwrap();
@@ -2084,7 +2084,7 @@ fn the_active_layer_marker_advances_for_a_new_document_and_not_for_a_same_layer_
     assert!(s.active_layer_changes() > before, "a new active document advances the marker");
 }
 
-/// fork: Magnus's app turns "Use Default Masks on Adjustment Layers" off, so a new Curves layer
+/// fork(masks): Magnus's app turns "Use Default Masks on Adjustment Layers" off, so a new Curves layer
 /// starts without a mask; a selection still becomes its mask (UPSTREAM.md › No default mask on
 /// adjustment layers).
 #[test]

@@ -135,7 +135,7 @@ fn load_selection_from_a_vector_mask() {
     assert!(s.execute("select.loadSelection", json!({"channel": "vectorMask"})).is_err());
 }
 
-/// #1765, fork (UPSTREAM.md › One mask system): `\` (`layer.toggleMaskOverlay`) shows or hides
+/// #1765, fork(masks) (UPSTREAM.md › One mask system): `\` (`layer.toggleMaskOverlay`) shows or hides
 /// the overlay of every selected mask, a preference rather than a view of one layer; it also
 /// ends a ⇧⌥-click overlay view. Not a history step; bad params and no document are errors.
 #[test]

@@ -459,7 +459,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         if let Some(drag) = mask_footer_drag
             && dropped_on(ui, &trash)
         {
-            actions.extend(crate::hr_mask_kit::trash_action(&doc, drag)); // fork: any mask
+            actions.extend(crate::hr_mask_kit::trash_action(&doc, drag)); // fork(masks): any mask
         }
         // A click follows the selected thumbnail; name that action for screen readers even
         // though dropping a whole layer row onto the same button always deletes the layer.
@@ -560,7 +560,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             crate::type_tool::commit(app);
         }
         if id == "ui.maskTarget" {
-            super::hr_mask_kit::set_layer_mask_target(app, p.as_bool().unwrap_or(false)); // fork: shared with the timeline
+            super::hr_mask_kit::set_layer_mask_target(app, p.as_bool().unwrap_or(false)); // fork(masks): shared with the timeline
             continue;
         }
         if id == "ui.vectorMaskTarget" {
@@ -710,7 +710,7 @@ pub(super) fn channels(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 /// released (after every row has had a chance to accept the drop). Part of [`layers`].
 fn mask_ghost_and_drag_end(ctx: &egui::Context, mask_footer_drag: Option<MaskDrag>) {
     if mask_footer_drag.is_some() {
-        crate::hr_mask_kit::drag_feedback(ctx); // fork: any mask, ⌥ shows the copy cursor
+        crate::hr_mask_kit::drag_feedback(ctx); // fork(masks): any mask, ⌥ shows the copy cursor
     }
     // End any layer drag after every row has had a chance to accept the drop.
     if ctx.input(|i| i.pointer.any_released()) {

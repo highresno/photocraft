@@ -1,4 +1,4 @@
-//! fork: one behaviour for every mask in the Layers panel (UPSTREAM.md › One mask behaviour
+//! fork(masks): one behaviour for every mask in the Layers panel (UPSTREAM.md › One mask behaviour
 //! everywhere). A layer mask, a vector mask, an effect's own mask and the overall Effects mask
 //! share this file: the same thumbnail drawing, the same right-click menu (items a kind can't do
 //! are greyed, never left out), the same clicks (click targets, ⇧ disables, ⌥ views, ⌘ loads

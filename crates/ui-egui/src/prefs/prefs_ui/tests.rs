@@ -2468,7 +2468,7 @@ fn tool_colors_keep_the_pixel_pair_when_exiting_on_a_mask() {
     crate::tool_memory::save_on_exit(&mut app).unwrap();
     let (mut restored, _) = app_with_saved(store.lock().unwrap().clone());
     assert_eq!([restored.session.tools.foreground, restored.session.tools.background], pixels);
-    // fork: a mask always starts at black/white (UPSTREAM.md › Mask colours).
+    // fork(masks): a mask always starts at black/white (UPSTREAM.md › Mask colours).
     restored.session.tools.target_mask(true);
     assert_eq!([restored.session.tools.foreground, restored.session.tools.background], photocraft_engine::ToolState::MASK_COLORS);
 }

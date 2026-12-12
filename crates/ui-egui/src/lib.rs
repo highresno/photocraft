@@ -251,7 +251,7 @@ pub use panels::comps_ui;
 pub use panels::doc_props_ui;
 pub use panels::histogram_panel;
 pub use panels::history_menu_ui;
-pub use panels::hr_mask_kit; // fork: one mask behaviour everywhere
+pub use panels::hr_mask_kit; // fork(masks): one mask behaviour everywhere
 pub use panels::layer_filter_ui;
 pub use panels::layer_menu_ui;
 pub use panels::layer_props_ui;
@@ -336,7 +336,7 @@ pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path
 pub(crate) use tools::hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
 pub(crate) use tools::hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
 pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
-pub(crate) use tools::hr_vector_mask_view; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) use tools::hr_vector_mask_view; // fork(masks): UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_paint; // fork: UPSTREAM.md › Pixel tools on vectors
 pub use tools::lasso_ui;
 pub use tools::magnetic_lasso_ui;

@@ -29,7 +29,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let density = number(p, "density", 100.0)?.map(|d| d / 100.0);
     let feather = number(p, "feather", 1000.0)?;
-    let expand = expand_param(p, EDIT)?; // fork: UPSTREAM.md › Mask Expand
+    let expand = expand_param(p, EDIT)?; // fork(masks): UPSTREAM.md › Mask Expand
     if density.is_none() && feather.is_none() && expand.is_none() {
         return Err(bad("density, feather or expand is required"));
     }
@@ -44,7 +44,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
         None => st.active_layer.ok_or_else(|| bad("no layer given and no active layer"))?,
     };
     let layer = st.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-    // fork: `"mask":"effects"` edits the Effects list's own mask the same way (UPSTREAM.md › One mask system).
+    // fork(masks): `"mask":"effects"` edits the Effects list's own mask the same way (UPSTREAM.md › One mask system).
     if p.get("mask").and_then(Value::as_str) == Some("effects") {
         return crate::cmd::hr_mask_options::edit_effects_mask(s, id, (density, feather, expand));
     }
@@ -61,7 +61,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"layer": id.0, "density": density * 100.0, "feather": feather, "expand": expand}))
 }
 
-/// fork: a mask's `expand` param in px, within ±`MAX_EXPAND` (UPSTREAM.md › Mask Expand).
+/// fork(masks): a mask's `expand` param in px, within ±`MAX_EXPAND` (UPSTREAM.md › Mask Expand).
 pub(crate) fn expand_param(p: &Value, cmd: &str) -> Result<Option<f32>> {
     let max = f64::from(photocraft_compose::masks::MAX_EXPAND);
     p.get("expand")

@@ -1,4 +1,4 @@
-//! fork: Properties of the selected mask, one section for every kind (UPSTREAM.md › One mask
+//! fork(masks): Properties of the selected mask, one section for every kind (UPSTREAM.md › One mask
 //! system). A layer mask, a vector mask, an effect's own mask and the Effects list's mask all
 //! show Density, Feather and Expand, one row of mask buttons (from the mask's right-click menu,
 //! `hr_mask_kit`) and the overlay settings, which are one setting for every mask.

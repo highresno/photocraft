@@ -1,4 +1,4 @@
-//! fork: effect masks for what a Vector layer draws as vectors (UPSTREAM.md › Effect masks on
+//! fork(masks, vector-effects): effect masks for what a Vector layer draws as vectors (UPSTREAM.md › Effect masks on
 //! Vector layers).
 //!
 //! Every effect has its own mask, found through the same lookups the pixel effects use

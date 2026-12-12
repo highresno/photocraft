@@ -246,7 +246,7 @@ impl ToolState {
     }
 
     /// The colour pair a mask starts with: black foreground, white background (hide-paint first).
-    /// fork: Magnus 2026-12-09, was Photoshop's white/black (UPSTREAM.md › Mask colours).
+    /// fork(masks): Magnus 2026-12-09, was Photoshop's white/black (UPSTREAM.md › Mask colours).
     pub const MASK_COLORS: [[f32; 4]; 2] = [[0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0, 1.0]];
 
     /// Note that `brush` or `current_preset` changed. Every setter of either (commands and the
@@ -258,7 +258,7 @@ impl ToolState {
 
     /// Switch the edit target between layer pixels and a layer mask. The pixels' pair is put
     /// aside while a mask is targeted and comes back when the pixels are again (#2166).
-    /// fork (Magnus 2026-12-09, UPSTREAM.md › Mask colours): a mask always starts at
+    /// fork(masks) (Magnus 2026-12-09, UPSTREAM.md › Mask colours): a mask always starts at
     /// [`Self::MASK_COLORS`], black/white, instead of the colours last picked on a mask.
     /// Returns whether the target changed.
     pub fn target_mask(&mut self, mask: bool) -> bool {
@@ -271,7 +271,7 @@ impl ToolState {
         true
     }
 
-    /// fork: another mask became the target while one already was: start it at black/white too
+    /// fork(masks): another mask became the target while one already was: start it at black/white too
     /// (UPSTREAM.md › Mask colours).
     pub fn reset_mask_colors(&mut self) {
         if self.mask_targeted {

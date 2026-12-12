@@ -37,7 +37,7 @@ fn edits_preserve_mask_pixels_and_layer_at_all_depths_with_undo_redo() {
             let before = s.active().unwrap().doc.clone();
             let count = s.active().unwrap().history.entries().len();
             let result = s.execute(EDIT, json!({"layer": id.0, "document": before.id.0, "density": 25, "feather": 2.5})).unwrap();
-            assert_eq!(result, json!({"layer": id.0, "density": 25.0, "feather": 2.5, "expand": 0.0})); // fork: mask Expand
+            assert_eq!(result, json!({"layer": id.0, "density": 25.0, "feather": 2.5, "expand": 0.0})); // fork(masks): mask Expand
             let mut expected = (*before).clone();
             let mask = expected.layer_mut(id).unwrap().mask.as_mut().unwrap();
             (mask.density, mask.feather) = (0.25, 2.5);

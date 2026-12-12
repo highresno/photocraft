@@ -185,14 +185,14 @@ pub use photocraft_vector::feather::feather_sigma;
 use photocraft_vector::feather::gaussian;
 
 /// Whether `layer` has an enabled mask with a feather (rendered through [`combined_mask`]).
-/// fork: or an Expand, which also reaches across tiles (UPSTREAM.md › Mask Expand).
+/// fork(masks): or an Expand, which also reaches across tiles (UPSTREAM.md › Mask Expand).
 pub fn has_feather(layer: &Layer) -> bool {
     layer.mask.as_ref().is_some_and(|m| m.enabled && (feather_sigma(m.feather) > 0.0 || hr_expand::expand_px(m.expand) != 0.0))
         || layer.vector_mask.as_ref().is_some_and(|v| v.enabled && (feather_sigma(v.feather) > 0.0 || hr_expand::expand_px(v.expand) != 0.0))
 }
 
 pub use hr_expand::{MAX_EXPAND, expand_px};
-mod hr_expand; // fork: UPSTREAM.md › Mask Expand
+mod hr_expand; // fork(masks): UPSTREAM.md › Mask Expand
 
 /// The layer's mask values (pixel mask with density × vector mask, each blurred by its feather,
 /// exactly as the CPU compositor applies them) as a single-channel f32 surface over `canvas`, or
@@ -227,7 +227,7 @@ fn build_mask(layer: &Layer, canvas: Rect) -> Surface {
     // Where the product can differ from `p_def × v_out`: the path's bounds, plus the pixel
     // mask's painted tiles when the vector mask lets them through outside the path, each grown
     // by its feather.
-    // fork: an Expand moves the edge out (or in) first (UPSTREAM.md › Mask Expand).
+    // fork(masks): an Expand moves the edge out (or in) first (UPSTREAM.md › Mask Expand).
     let (ev, ep) = (vm.map_or(0.0, |v| hr_expand::expand_px(v.expand)), pixel.map_or(0.0, |m| hr_expand::expand_px(m.expand)));
     let mut area = vm.map_or(Rect::EMPTY, |vm| grow_px(photocraft_vector::feather::path_area(&vm.path, sv), ev));
     if let Some(m) = pixel
@@ -275,7 +275,7 @@ fn build_mask(layer: &Layer, canvas: Rect) -> Surface {
     s
 }
 
-/// fork: `r` grown by an Expand's reach (UPSTREAM.md › Mask Expand).
+/// fork(masks): `r` grown by an Expand's reach (UPSTREAM.md › Mask Expand).
 fn grow_px(r: Rect, px: f32) -> Rect {
     if px == 0.0 || r.is_empty() {
         return r;

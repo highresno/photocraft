@@ -688,6 +688,7 @@ the same commit. Format:
 - On sync: new upstream strings that Magnus's names replace go in `hr_labels.rs`, nowhere else.
 
 ### One mask system (since 2026-12-09)
+- Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: two kinds of mask in the UI: **Layer Mask** (every pixel mask: the layer's own, an
   effect's own, the Effects list's) and **Vector Mask**. Selecting any of them shows the same
   Properties section: Density, Feather, Expand, a row of icon buttons (Invert, Disable/Enable,
@@ -733,6 +734,7 @@ the same commit. Format:
   `display_doc`'s live-stroke branch.
 
 ### No default mask on adjustment layers (since 2026-12-10)
+- Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: a new adjustment layer (Curves, Levels, Hue/Saturation…) gets no layer mask unless a
   selection or path is active (those still become its mask). Effect layers ("Adjustment Layer",
   AE-style) and the effects inside them keep their mask from the start. Layers panel › Panel
@@ -747,6 +749,7 @@ the same commit. Format:
 - On sync: if upstream changes `new_adjustment` or the panel options, keep the option read.
 
 ### Mask colours (since 2026-12-09)
+- Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: whenever a pixel mask becomes the target (layer mask, an effect's own mask, the
   Effects mask), the colours reset to black foreground, white background; he can pick others
   while there, but the next mask starts at black/white again (also when moving straight from one
@@ -761,6 +764,7 @@ the same commit. Format:
 - On sync: if upstream changes `target_mask` or the mask colour pair, keep the reset.
 
 ### One mask behaviour everywhere (since 2026-12-07)
+- Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: every mask in the Layers panel (layer mask, vector mask, an effect's own mask, the
   overall Effects mask; on any layer kind: pixel, group, Vector, Smart, adjustment) behaves the
   same. One right-click menu for all (Disable/Enable, Delete, Clear, Apply or Rasterize, Invert,
@@ -2839,6 +2843,7 @@ the same commit. Format:
   `layers: Vec::new()`.
 
 ### Vector mask overlay controls (since 2026-12-05; replaced 2026-12-09 by One mask system)
+- Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: Properties › Vector Mask (when a layer's vector mask is targeted) has an Overlay Strength
   slider (0–100 %) and an Overlay Color swatch (opens the Color Picker) under Density and
   Feather. They set the tint over the part the mask hides while a path tool edits it (see
@@ -3806,6 +3811,7 @@ the same commit. Format:
 - On sync: nothing upstream touches; keep the `add_document` line.
 
 ### Select and Mask on effect masks (since 2026-12-06)
+- Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: an effect's own mask has "Select and Mask…" in its right-click menu. The workspace opens
   on that mask (its pixels are the starting selection) and OK writes the refined edge back into
   it, one undo step. `select.refineEdge` gained output `"effectMask"` and `"target":"effectMask"`;
@@ -3820,6 +3826,7 @@ the same commit. Format:
   `effectMask` last.
 
 ### Vector mask menu (since 2026-12-06)
+- Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: right-clicking a vector-mask thumbnail in the Layers panel opens a mask menu like the
   layer mask's: Disable/Enable Vector Mask, Delete Vector Mask, Invert Vector Mask, Rasterize
   Vector Mask, and Add/Subtract/Intersect Mask with Selection. (Select and Mask… and Mask
@@ -3889,6 +3896,7 @@ the same commit. Format:
   `// fork:` block in `press`.
 
 ### Mask Expand (since 2026-12-07)
+- Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: Properties › Vector Mask, Layer Mask and Effect Mask have an Expand slider under Density
   and Feather (-100 to +100 px). Positive grows the mask's shape, negative shrinks it, with a
   round edge, before the feather. Live and non-destructive: the path and mask pixels stay as
@@ -3908,6 +3916,7 @@ the same commit. Format:
   before each `gaussian`.
 
 ### Vector mask overlay on adjustment layers and groups (since 2026-12-07)
+- Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: the tint over the part a vector mask hides (while a path tool edits it) now also shows on
   adjustment layers (Curves, Levels…), groups and Vector layers, and on clipped adjustment
   layers. Those layers have no pixels of their own, so the whole canvas (artboard) outside the
@@ -4039,6 +4048,7 @@ the same commit. Format:
   `hr_pick_preview` keeps the status bar as it was: its per-frame sampling command would clear it.
 
 ### Gradient Fill with a white mask (since 2026-12-07)
+- Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: the Gradient tool's new Gradient Fill layer always has a layer mask; all white without a
   selection (the selection's shape with one, as before).
 - Why: Magnus asked, to paint the gradient away at once.
@@ -4132,6 +4142,7 @@ the same commit. Format:
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Effect masks on Vector layers (since 2026-12-08)
+- Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: every effect's own mask, and the "Effects" row's overall mask, now work on Vector layers
   exactly as on pixel layers (Magnus: he could not mask the Stroke effect). Before, the vector
   side only read the masks of `vector.fx.*` stages: a vector Stroke or Color Overlay ignored its

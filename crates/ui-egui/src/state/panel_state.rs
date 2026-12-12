@@ -33,7 +33,7 @@ pub struct LayersPanelOptions {
     #[serde(rename = "showFilterRow")]
     pub show_filters: bool,
     pub use_default_masks_on_fill_layers: bool,
-    /// fork: new adjustment layers (Curves, Levels…) get a white mask only when this is on; off
+    /// fork(masks): new adjustment layers (Curves, Levels…) get a white mask only when this is on; off
     /// by default (Magnus: only Effect layers and their effects start with a mask). A selection or
     /// path still becomes the mask (UPSTREAM.md › No default mask on adjustment layers).
     #[serde(rename = "useDefaultMasksOnAdjustmentLayers")]

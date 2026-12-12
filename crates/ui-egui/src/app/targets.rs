@@ -8,7 +8,7 @@ pub(crate) fn adjustment_layer_active(st: &photocraft_engine::DocState) -> bool 
 }
 
 thread_local! {
-    /// fork: the pixel mask targeted last frame (`targeted_pixel_mask`), so moving straight to
+    /// fork(masks): the pixel mask targeted last frame (`targeted_pixel_mask`), so moving straight to
     /// another mask resets its colours too (UPSTREAM.md › Mask colours).
     static MASK_KEY: std::cell::Cell<Option<(u64, u64, u64)>> = const { std::cell::Cell::new(None) };
     /// fork(live-effects): set while "Apply Filter to Mask" opens its filter (UPSTREAM.md › Live Effects).
@@ -76,7 +76,7 @@ impl PhotocraftApp {
         composite && st.doc.layer(id).and_then(|l| l.filter_stack()).is_some_and(|sm| !sm.smart_filters.is_empty()) // fork(live-effects): live effects' masks too
     }
 
-    /// fork: any mask is the target (layer mask, vector mask, an effect's own mask or the overall
+    /// fork(masks): any mask is the target (layer mask, vector mask, an effect's own mask or the overall
     /// Effects mask), so the colour chips are a mask's foreground/background pair, not a shape's
     /// Fill and Stroke (UPSTREAM.md › Fill and stroke chips).
     pub fn any_mask_targeted(&self) -> bool {
@@ -220,7 +220,7 @@ impl PhotocraftApp {
         if self.ui.filter_mask_target.is_some() && !self.filter_mask_targeted() {
             self.ui.filter_mask_target = None;
         }
-        // fork: every pixel mask (layer, effect, Effects) starts at black/white each time it
+        // fork(masks): every pixel mask (layer, effect, Effects) starts at black/white each time it
         // becomes the target, and the pixels' colours come back on leaving (UPSTREAM.md › Mask
         // colours).
         let key = self.targeted_pixel_mask();
@@ -231,7 +231,7 @@ impl PhotocraftApp {
         MASK_KEY.with(|c| c.set(key));
     }
 
-    /// fork: which pixel mask is the target, as (document, layer, kind): kind 0 = layer mask,
+    /// fork(masks): which pixel mask is the target, as (document, layer, kind): kind 0 = layer mask,
     /// 1 = the overall Effects mask, 2 + stage = an effect's own mask. `None`: the pixels.
     fn targeted_pixel_mask(&self) -> Option<(u64, u64, u64)> {
         let st = self.session.active()?;

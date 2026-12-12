@@ -212,7 +212,7 @@ fn the_canvas_preview_and_redraw_match_a_full_render() {
     }
 }
 
-/// fork(live-effects): Select and Mask writes its refined edge into the targeted effect mask
+/// fork(live-effects, masks): Select and Mask writes its refined edge into the targeted effect mask
 /// (UPSTREAM.md › Select and Mask on effect masks).
 #[test]
 fn select_and_mask_refines_an_effect_mask() {

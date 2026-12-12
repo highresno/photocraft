@@ -571,7 +571,7 @@ fn view_key(v: &ChannelView, look: Look) -> u64 {
 pub fn ensure(app: &mut PhotocraftApp, ctx: &egui::Context, idx: usize, display: Option<u32>) -> Option<egui::TextureId> {
     let st = app.session.documents().get(idx)?;
     let mut view = st.channel_view.clone();
-    // fork: a selected pixel mask shows the overlay where it hides (UPSTREAM.md › One mask system).
+    // fork(masks): a selected pixel mask shows the overlay where it hides (UPSTREAM.md › One mask system).
     if view.layer_mask.is_none() && app.session.active_index() == Some(idx) {
         view.layer_mask = crate::panels::hr_mask_overlay::auto_view(app);
     }

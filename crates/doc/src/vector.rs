@@ -195,7 +195,7 @@ pub struct VectorMask {
     /// Feather radius in px (Properties panel); the compositor blurs the rasterised path by it
     /// (`photocraft_compose::masks::feather_sigma`), as it does a pixel mask's feather.
     pub feather: f32,
-    /// fork: Expand in px (Properties panel): grows (positive) or shrinks (negative) the shape
+    /// fork(masks): Expand in px (Properties panel): grows (positive) or shrinks (negative) the shape
     /// before the feather; `photocraft_compose::masks` applies it (UPSTREAM.md › Mask Expand).
     #[serde(default)]
     pub expand: f32,

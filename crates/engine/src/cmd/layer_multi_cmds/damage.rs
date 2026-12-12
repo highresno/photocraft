@@ -722,7 +722,7 @@ pub(crate) fn grow_hint(doc: &Document, hint: Rect) -> Rect {
             if !l.visible || !base_visible {
                 continue;
             }
-            // fork: an Expand carries a mask change that far too (UPSTREAM.md › Mask Expand).
+            // fork(masks): an Expand carries a mask change that far too (UPSTREAM.md › Mask Expand).
             let feather = l.mask.as_ref().map_or(0.0, |m| m.feather + photocraft_compose::masks::expand_px(m.expand).abs());
             *out = out.union(&grow_in_layer(l, hint, feather).inflate(reach));
             if let Some(children) = l.children() {

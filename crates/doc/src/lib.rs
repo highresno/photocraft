@@ -256,7 +256,7 @@ pub struct LayerMask {
     pub linked: bool,
     pub density: f32,
     pub feather: f32,
-    /// fork: Expand in px, like [`VectorMask::expand`] (UPSTREAM.md › Mask Expand).
+    /// fork(masks): Expand in px, like [`VectorMask::expand`] (UPSTREAM.md › Mask Expand).
     pub expand: f32,
 }
 

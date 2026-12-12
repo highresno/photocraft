@@ -563,7 +563,7 @@ fn adjustment_mask_bounds(layer: &Layer) -> Option<Rect> {
     let sigma = photocraft_vector::feather::feather_sigma(m.feather).max(vector);
     let tiles = m.surface.tile_bounds();
     let tiles = if sigma > 0.0 { photocraft_vector::feather::grow(tiles, sigma) } else { tiles };
-    // fork: an Expand reaches past the painted tiles too (UPSTREAM.md › Mask Expand).
+    // fork(masks): an Expand reaches past the painted tiles too (UPSTREAM.md › Mask Expand).
     let reach = masks::expand_px(m.expand).max(layer.vector_mask.as_ref().map_or(0.0, |v| masks::expand_px(v.expand)));
     Some(if reach > 0.0 && !tiles.is_empty() { tiles.inflate(reach.ceil() as i32 + 2) } else { tiles })
 }

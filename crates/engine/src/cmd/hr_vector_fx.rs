@@ -45,7 +45,7 @@ pub mod more;
 pub mod shape;
 #[path = "hr_vector_fx_copy.rs"]
 mod copy;
-// fork: every effect's own mask on what the layer draws as vectors (UPSTREAM.md › Effect masks on
+// fork(masks, vector-effects): every effect's own mask on what the layer draws as vectors (UPSTREAM.md › Effect masks on
 // Vector layers).
 #[path = "hr_vector_fx_masks.rs"]
 mod masks;
@@ -988,7 +988,7 @@ pub fn refresh(doc: &mut Document) {
         for id in old {
             doc.remove(id);
         }
-        // fork: every effect's own mask, and the overall Effects mask, as for pixel effects
+        // fork(masks, vector-effects): every effect's own mask, and the overall Effects mask, as for pixel effects
         // (UPSTREAM.md › Effect masks on Vector layers; hr_vector_fx_masks).
         let o_mask = v.effects.live.as_deref().and_then(crate::fx_layer_cmds::effects_mask);
         let stages = staged_ops(v);

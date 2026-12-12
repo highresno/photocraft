@@ -196,7 +196,7 @@ fn paint_chain(painter: &Painter, c: Pos2, color: Color32) {
 /// replaces the normal click: ⇧ toggles the mask on/off; ⌥ views a layer mask alone in
 /// grayscale and ⇧⌥ as a rubylith overlay (again: back to the composite), like Photoshop.
 pub fn click_command(l: &Layer, kind: MaskKind, m: egui::Modifiers) -> Option<(String, Value)> {
-    // fork: the same modifier clicks as every other mask (UPSTREAM.md › One mask behaviour everywhere).
+    // fork(masks): the same modifier clicks as every other mask (UPSTREAM.md › One mask behaviour everywhere).
     if m.command {
         return None;
     }

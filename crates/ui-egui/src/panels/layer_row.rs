@@ -398,7 +398,7 @@ fn fork_middle_delete(l: &Layer, resp: &egui::Response, masks: &crate::mask_thum
     if !crate::input::hr_layers_delete::middle_clicked(resp) {
         return;
     }
-    // fork: a mask goes the way every mask does (UPSTREAM.md › One mask behaviour everywhere).
+    // fork(masks): a mask goes the way every mask does (UPSTREAM.md › One mask behaviour everywhere).
     match resp.interact_pointer_pos().and_then(|p| masks.hit(p)) {
         Some(kind) => actions.extend(crate::hr_mask_kit::remove(l, kind.into())),
         None => actions.push(("layer.delete".into(), json!({"layer": l.id.0}))),
@@ -848,7 +848,7 @@ fn row_context_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, rc: &RowCtx<'_>,
     if resp.secondary_clicked() {
         let pos = resp.interact_pointer_pos();
         let on_mask = pos.and_then(|p| masks.hit(p)) == Some(crate::mask_thumbs_ui::MaskKind::Pixel);
-        let on_vmask = pos.and_then(|p| masks.hit(p)) == Some(crate::mask_thumbs_ui::MaskKind::Vector); // fork: vector mask menu
+        let on_vmask = pos.and_then(|p| masks.hit(p)) == Some(crate::mask_thumbs_ui::MaskKind::Vector); // fork(masks): vector mask menu
         // A pixel layer's thumbnail; not the Background's, which has no transparency to load.
         // Type, shape, smart object, fill, adjustment and group thumbnails keep the layer menu
         // with their own items (Rasterize, Edit Contents…).
@@ -857,7 +857,7 @@ fn row_context_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, rc: &RowCtx<'_>,
         ctx.data_mut(|d| {
             d.insert_temp(on_mask_id, on_mask);
             d.insert_temp(on_thumb_id, on_thumb);
-            d.insert_temp(on_mask_id.with("vector"), on_vmask); // fork: vector mask menu
+            d.insert_temp(on_mask_id.with("vector"), on_vmask); // fork(masks): vector mask menu
         });
     }
     if !eye_resp.secondary_clicked() && !eye_resp.context_menu_opened() {
@@ -867,7 +867,7 @@ fn row_context_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, rc: &RowCtx<'_>,
                 crate::layer_menu_ui::show_mask(app, ui, l, actions);
                 return;
             }
-            // fork: the vector-mask thumbnail gets its own mask menu (UPSTREAM.md › Vector mask menu).
+            // fork(masks): the vector-mask thumbnail gets its own mask menu (UPSTREAM.md › Vector mask menu).
             if ui.ctx().data(|d| d.get_temp::<bool>(on_mask_id.with("vector"))).unwrap_or(false) {
                 crate::layer_menu_ui::show_vector_mask(app, ui, l, actions);
                 return;

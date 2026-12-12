@@ -47,7 +47,7 @@ pub fn viewed_mask(l: &photocraft_doc::Layer, filter: bool) -> Option<&photocraf
     if !filter {
         return l.mask.as_ref();
     }
-    // fork: the targeted effect's own mask, else the Effects mask of any Effects list (live
+    // fork(masks): the targeted effect's own mask, else the Effects mask of any Effects list (live
     // effects too), so ⌥-click views every kind of mask (UPSTREAM.md › One mask behaviour everywhere).
     if let Some(stage) = crate::fx_layer_cmds::stage_mask_target(l.id)
         && let Some((_, m)) = l.effects.stage_masks.iter().find(|(s, _)| *s == stage)
@@ -161,7 +161,7 @@ fn toggle_overlay(s: &mut Session, p: &Value) -> Result<Value> {
     if !matches!(p, Value::Object(_) | Value::Null) {
         return Err(EngineError::BadParams { cmd: OVERLAY_ID.into(), msg: "expected an object".into() });
     }
-    // fork: `\` shows or hides the overlay of every selected mask, globally (UPSTREAM.md › One mask system).
+    // fork(masks): `\` shows or hides the overlay of every selected mask, globally (UPSTREAM.md › One mask system).
     let out = crate::cmd::hr_mask_options::toggle_overlay(s);
     // Hiding also ends a ⇧⌥-click overlay view, so one press always hides it.
     if !s.prefs().layer_mask_overlay.show
@@ -190,7 +190,7 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: Some("\\"),
             params: r##"{} (fork: shows or hides the overlay a selected mask of any kind shows where it hides, for every mask, the `\` key; preference layerMaskOverlay.show; colour and opacity in layerMaskOverlay; not an undo step)"##,
-            enabled: has_doc, // fork: every mask kind (UPSTREAM.md › One mask system)
+            enabled: has_doc, // fork(masks): every mask kind (UPSTREAM.md › One mask system)
             run: toggle_overlay,
             journal: false,
         },

@@ -69,9 +69,9 @@ mod layers_empty_menu;
 pub mod layers_panel_ui;
 pub(super) mod mask_props_ui;
 pub mod mask_thumbs_ui;
-pub mod hr_mask_kit; // fork: one mask behaviour everywhere
-pub mod hr_mask_props; // fork: one mask system
-pub(crate) mod hr_mask_overlay; // fork: one mask system
+pub mod hr_mask_kit; // fork(masks): one mask behaviour everywhere
+pub mod hr_mask_props; // fork(masks): one mask system
+pub(crate) mod hr_mask_overlay; // fork(masks): one mask system
 mod navigator;
 pub(crate) mod options_bar;
 pub(super) mod panel_docking;

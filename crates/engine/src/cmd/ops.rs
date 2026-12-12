@@ -73,7 +73,7 @@ pub(super) fn set_mask(s: &mut Session, p: &Value, label: &str, mask: Option<Lay
     set_mask_with(s, p, label, mask, false)
 }
 
-/// fork: `layer.layerMask.clear`: the layer's mask turns all white (shows everything), keeping
+/// fork(masks, layers-panel): `layer.layerMask.clear`: the layer's mask turns all white (shows everything), keeping
 /// its other settings, in one history step (UPSTREAM.md › Finder Layers panel).
 pub(super) fn clear_mask(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;

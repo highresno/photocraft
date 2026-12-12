@@ -31,7 +31,7 @@ pub(super) fn new_adjustment(s: &mut Session, adj: Adjustment, p: &Value, cmd: &
         None | Some(Value::Null) => false,
         Some(v) => v.as_bool().ok_or_else(|| bad("`clipToPrevious` must be true or false".into()))?,
     };
-    // fork: Layers panel options › Use Default Masks on Adjustment Layers (the app turns it off;
+    // fork(masks): Layers panel options › Use Default Masks on Adjustment Layers (the app turns it off;
     // UPSTREAM.md › No default mask on adjustment layers).
     let default_mask = crate::commands::layer_panel_option(s, "useDefaultMasksOnAdjustmentLayers", true);
     let label = format!("New {} Layer", adj.label());

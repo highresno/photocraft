@@ -240,7 +240,7 @@ impl PhotocraftApp {
         // Saved preferences are in place before the first frame; recovery starts in upkeep.
         prefs_ui::load(&mut app);
         layers_panel_ui::restore_options(&mut app);
-        // fork: the engine reads "Use Default Masks on Adjustment Layers" from the saved options,
+        // fork(masks): the engine reads "Use Default Masks on Adjustment Layers" from the saved options,
         // so the app's default (off) is written there even before the panel options change.
         // Only with saved preferences: tests keep the engine's Photoshop default (UPSTREAM.md ›
         // No default mask on adjustment layers).

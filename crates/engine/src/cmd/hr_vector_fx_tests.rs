@@ -260,7 +260,7 @@ fn hide_stage(s: &mut Session, v: LayerId, stage: u64) {
     .unwrap();
 }
 
-/// One vector effect's mask hides only that effect, as in the pixel stack (fork: UPSTREAM.md ›
+/// One vector effect's mask hides only that effect, as in the pixel stack (fork(masks, vector-effects): UPSTREAM.md ›
 /// Effect masks on Vector layers).
 #[test]
 fn each_vector_effect_has_its_own_mask() {

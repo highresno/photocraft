@@ -80,7 +80,7 @@ pub(super) fn vector_mask_edit(s: &mut Session, p: &Value) -> Result<Value> {
                 .ok_or_else(|| bad(CMD, "`density` must be a finite number within 0..100 (%)"))
         })
         .transpose()?;
-    // fork: Expand (UPSTREAM.md › Mask Expand).
+    // fork(masks): Expand (UPSTREAM.md › Mask Expand).
     let expand = crate::layer_mask_props_cmds::expand_param(p, CMD)?;
     // A shape layer's path is its vector mask (Photoshop's Properties › Masks): Density and
     // Feather soften its fill; the path itself is edited with the shape and path commands.

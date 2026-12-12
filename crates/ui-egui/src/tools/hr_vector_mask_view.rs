@@ -1,4 +1,4 @@
-//! fork: while a vector mask or a layer (pixel) mask is selected, the part of the layer the mask
+//! fork(masks): while a vector mask or a layer (pixel) mask is selected, the part of the layer the mask
 //! hides shows tinted, in the overlay colour and opacity every mask shares (red at 50 % by
 //! default; Properties of any mask, UPSTREAM.md › One mask system). Both kinds use this one
 //! view, so they look the same. Display only: the canvas shows
@@ -28,7 +28,7 @@ pub(crate) fn ghost(app: &PhotocraftApp, idx: usize, doc: &Document, revision: u
     if app.session.active_index() != Some(idx) {
         return None;
     }
-    // fork: a selected vector mask shows its overlay with any tool, in the colour and opacity
+    // fork(masks): a selected vector mask shows its overlay with any tool, in the colour and opacity
     // every mask shares (UPSTREAM.md › One mask system).
     let o = &app.session.prefs().layer_mask_overlay;
     if !o.show {

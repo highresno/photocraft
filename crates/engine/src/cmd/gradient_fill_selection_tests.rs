@@ -71,7 +71,7 @@ fn create_masks_with_the_selection_drops_it_and_undo_restores_it() {
     }
 }
 
-/// fork: `gradient.fill.create` without an active selection gives the new layer an all-white mask.
+/// fork(masks): `gradient.fill.create` without an active selection gives the new layer an all-white mask.
 #[test]
 fn create_without_a_selection_adds_a_white_masked_fill_layer() {
     for depth in [8, 16, 32] {

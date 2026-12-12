@@ -51,7 +51,7 @@ const UNDO_LIMIT: usize = 100;
 const REMEMBERED: &str = "select.refineEdge.workspace";
 const CMD: &str = crate::select_mask_view::COMMAND;
 /// The Output To targets, in Photoshop's order.
-/// fork: plus "effectMask", the effect mask targeted in Layers (UPSTREAM.md › Select and Mask on
+/// fork(masks): plus "effectMask", the effect mask targeted in Layers (UPSTREAM.md › Select and Mask on
 /// effect masks).
 const OUTPUTS: [&str; 7] = ["selection", "layerMask", "newLayer", "newLayerWithMask", "newDocument", "newDocumentWithMask", "effectMask"];
 /// Photoshop's brush sizes (px).
@@ -421,7 +421,7 @@ pub struct SelectMaskWorkspace {
     revision: u64,
     /// The targeted layer mask is what is refined (`"target": "mask"`).
     target_mask: bool,
-    /// fork: the effect mask targeted in Layers is what is refined (`"target": "effectMask"`).
+    /// fork(masks): the effect mask targeted in Layers is what is refined (`"target": "effectMask"`).
     effect_stage: Option<u64>,
     pub opts: SmOpts,
     pub tool: SmTool,
@@ -777,7 +777,7 @@ pub fn open(app: &mut PhotocraftApp) -> Result<(), String> {
         _ if mask_only || target_mask => opts.output = "layerMask".into(),
         _ => {}
     }
-    // fork: opened on an effect mask, the result goes back into it.
+    // fork(masks): opened on an effect mask, the result goes back into it.
     if effect_stage.is_some() && !opts.decontaminate {
         opts.output = "effectMask".into();
     } else if effect_stage.is_none() && opts.output == "effectMask" {
@@ -1221,7 +1221,7 @@ fn compute(job: Job, cancel: Option<&photocraft_engine::jobs::JobCtx>) -> Result
     let mut params = job.params;
     let start = || {
         let l = layer.and_then(|id| doc.layer(id));
-        // fork: the targeted effect mask stands in for the layer mask.
+        // fork(masks): the targeted effect mask stands in for the layer mask.
         let effect = l.zip(job.effect_stage).and_then(|(l, k)| l.effects.stage_masks.iter().find(|(m, _)| *m == k)).map(|(_, m)| m.surface.clone());
         let mask = effect.or_else(|| l.and_then(|l| l.mask.as_ref()).map(|m| m.surface.clone()));
         if job.target_mask { mask.or_else(|| doc.selection.clone()) } else { doc.selection.clone().or(mask) }

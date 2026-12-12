@@ -702,7 +702,7 @@ fn select_and_mask_remembers_settings_only_when_asked() {
     assert_eq!(opened(&mut app)["smooth"], json!(0.0));
 }
 
-/// Select and Mask's Output To lists all six output targets, plus Photo's Effect Mask (fork:
+/// Select and Mask's Output To lists all six output targets, plus Photo's Effect Mask (fork(masks):
 /// UPSTREAM.md › Select and Mask on effect masks).
 #[test]
 fn select_and_mask_output_lists_all_six_targets() {

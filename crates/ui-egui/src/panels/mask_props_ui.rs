@@ -18,7 +18,7 @@ pub fn vector_targeted(app: &PhotocraftApp, layer: &Layer) -> bool {
     app.ui.vector_mask_target && layer.vector_mask.is_some()
 }
 
-// fork: the layer, vector and effect mask sections and the overlay controls moved to
+// fork(masks): the layer, vector and effect mask sections and the overlay controls moved to
 // `hr_mask_props`, one section for every mask (UPSTREAM.md › One mask system).
 
 /// A shape layer's path is its vector mask (Photoshop's Properties › Masks): its Density and
@@ -83,7 +83,7 @@ pub(crate) fn sliders_with(
         g.0
     });
     // Feather's track is curved like Photoshop's, so a few px can be dragged to (#6545).
-    // fork: Expand grows (or, negative, shrinks) the mask's edge before the feather (UPSTREAM.md › Mask Expand).
+    // fork(masks): Expand grows (or, negative, shrinks) the mask's edge before the feather (UPSTREAM.md › Mask Expand).
     let max_expand = photocraft_compose::masks::MAX_EXPAND;
     let rows = [
         Some(("density", tl!("Density"), density * 100.0, 0.0, 100.0, "%", None)),
@@ -120,7 +120,7 @@ pub(crate) fn sliders_with(
 /// mask. Invert names its target itself (`"target":"mask"`) rather than leaning on the shell's
 /// target routing, so it edits the mask and never the layer's pixels (#1137).
 pub(crate) fn refine_row(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
-    // fork: Invert is in the mask button row (UPSTREAM.md › One mask system).
+    // fork(masks): Invert is in the mask button row (UPSTREAM.md › One mask system).
     let refine: [(&str, &str); 2] = [(tl!("Select and Mask…"), "select.selectAndMask"), (tl!("Color Range…"), "select.colorRange")];
     ui.add_space(theme::ROW_GAP / 2.0);
     ui.label(egui::RichText::new(tl!("Refine")).color(Tokens::get(ui.ctx()).text_dim));

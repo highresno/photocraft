@@ -194,7 +194,7 @@ pub(crate) fn display_doc(app: &mut PhotocraftApp, idx: usize) -> (std::sync::Ar
     let st = &app.session.documents()[idx];
     if let Some(l) = live_stroke(app, idx) {
         let (live, key) = (l.doc().clone(), l.display_key());
-        // fork: painting a mask keeps its overlay on during the stroke, under the stroke's own
+        // fork(masks): painting a mask keeps its overlay on during the stroke, under the stroke's own
         // key, so the stroke and its commit repaint only what they touched and the canvas never
         // mixes overlay and plain pixels (UPSTREAM.md › One mask system).
         let revision = app.session.documents()[idx].revision;
@@ -256,7 +256,7 @@ pub(crate) fn display_doc(app: &mut PhotocraftApp, idx: usize) -> (std::sync::Ar
             return (doc, key);
         }
     }
-    // fork: a vector mask being edited shows the part it hides, tinted (UPSTREAM.md › Vector-style path tools).
+    // fork(masks): a vector mask being edited shows the part it hides, tinted (UPSTREAM.md › Vector-style path tools).
     if let Some(ghost) = crate::hr_vector_mask_view::ghost(app, idx, &snapshot, revision)
         && let Some(shown) = memo_display(app, &snapshot, ghost.key, || ghost.build(&snapshot))
     {

@@ -1330,7 +1330,7 @@ pub struct LayerMaskOverlay {
     pub color: String,
     /// Percent, 0..=100.
     pub opacity: f32,
-    /// fork: a selected mask of any kind shows this overlay where it hides, until turned off
+    /// fork(masks): a selected mask of any kind shows this overlay where it hides, until turned off
     /// here, in Properties or with `\` (UPSTREAM.md › One mask system).
     pub show: bool,
 }

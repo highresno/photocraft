@@ -170,7 +170,7 @@ fn properties_body_inner(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         return;
     };
     let doc = st.doc.clone();
-    // fork: the targeted mask, any kind, gets one section (UPSTREAM.md › One mask system).
+    // fork(masks): the targeted mask, any kind, gets one section (UPSTREAM.md › One mask system).
     if let Some(layer) = st.active_layer.and_then(|id| doc.layer(id))
         && let Some(mask) = crate::panels::hr_mask_props::targeted(app, layer)
     {

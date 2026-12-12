@@ -1,4 +1,4 @@
-//! fork: the overlay a selected pixel mask shows where it hides (UPSTREAM.md › One mask
+//! fork(masks): the overlay a selected pixel mask shows where it hides (UPSTREAM.md › One mask
 //! system). It reuses the layer mask rubylith (`\`, ⇧⌥-click) as a display-only view: nothing is
 //! stored in the document's channel view, so painting, pasting and the menus behave as with the
 //! overlay off. Colour, opacity and on/off are one preference for every mask

@@ -1,4 +1,4 @@
-//! fork: a mask's Expand (Properties › Density, Feather, Expand): grows (positive) or shrinks
+//! fork(masks): a mask's Expand (Properties › Density, Feather, Expand): grows (positive) or shrinks
 //! (negative) the mask's shape by a number of pixels with a round edge, before its feather. Its
 //! soft parts stay as they are; only the edge moves (UPSTREAM.md › Mask Expand).
 

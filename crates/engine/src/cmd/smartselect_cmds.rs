@@ -450,14 +450,14 @@ fn refine_edge(s: &mut Session, p: &Value) -> Result<Value> {
     let active = d.active_layer.filter(|id| d.doc.layer(*id).is_some());
     let effect_stage = active.and_then(crate::fx_layer_cmds::stage_mask_target);
     let default_output = if d.doc.selection.is_none() && effect_stage.is_some() {
-        "effectMask" // fork: Select and Mask on effect masks
+        "effectMask" // fork(masks): Select and Mask on effect masks
     } else if d.doc.selection.is_none() && active.and_then(|id| d.doc.layer(id)).and_then(|l| l.mask.as_ref()).is_some() {
         "layerMask"
     } else {
         "selection"
     };
     let mut output = p.get("output").and_then(Value::as_str).unwrap_or(default_output).to_string();
-    // fork: "effectMask" writes into the effect mask targeted on the active layer (UPSTREAM.md ›
+    // fork(masks): "effectMask" writes into the effect mask targeted on the active layer (UPSTREAM.md ›
     // Select and Mask on effect masks).
     if !matches!(output.as_str(), "selection" | "layerMask" | "newLayer" | "newLayerWithMask" | "newDocument" | "newDocumentWithMask" | "effectMask") {
         return Err(bad("select.refineEdge", "output must be selection|layerMask|newLayer|newLayerWithMask|newDocument|newDocumentWithMask|effectMask"));
@@ -474,7 +474,7 @@ fn refine_edge(s: &mut Session, p: &Value) -> Result<Value> {
     select_mask_edits::check_strokes(&strokes, d.doc.bounds())?;
     let region = with_sampler(s, b(p, "sampleAllLayers", false), |smp, doc| {
         let layer_mask = active.and_then(|id| doc.layer(id)).and_then(|l| l.mask.as_ref()).map(|m| &m.surface);
-        // fork: the targeted effect mask stands in for the layer mask (UPSTREAM.md › Select and Mask
+        // fork(masks): the targeted effect mask stands in for the layer mask (UPSTREAM.md › Select and Mask
         // on effect masks).
         let effect_mask = active
             .and_then(|id| doc.layer(id))
@@ -493,7 +493,7 @@ fn refine_edge(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let active = d.active_layer.filter(|id| d.doc.layer(*id).is_some());
     match output.as_str() {
-        // fork: back into the targeted effect mask (white where nothing is selected stays the
+        // fork(masks): back into the targeted effect mask (white where nothing is selected stays the
         // mask's own default: the refined selection replaces its pixels).
         "effectMask" => {
             let id = active.ok_or_else(|| EngineError::Other("no active layer".into()))?;

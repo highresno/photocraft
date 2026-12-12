@@ -241,7 +241,7 @@ pub(super) fn layer_drop_zone(
 /// row, all of them).
 pub(super) type FxDrag = (u64, Option<usize>);
 
-/// A mask thumbnail being dragged: the layer and which of its masks (#3113, #3119). fork: any
+/// A mask thumbnail being dragged: the layer and which of its masks (#3113, #3119). fork(masks): any
 /// kind of mask (UPSTREAM.md › One mask behaviour everywhere).
 pub(super) use crate::hr_mask_kit::MaskDrag;
 
@@ -316,7 +316,7 @@ pub(super) fn fx_drop(ctx: &egui::Context, ui: &egui::Ui, l: &Layer, rect: Rect,
 }
 
 /// A mask's thumbnail dropped on another layer or group moves the mask there, ⌥ copies it, as in
-/// Photoshop (#10485). fork: every kind of mask, the same way (UPSTREAM.md › One mask behaviour
+/// Photoshop (#10485). fork(masks): every kind of mask, the same way (UPSTREAM.md › One mask behaviour
 /// everywhere): dropped on one of the row's mask thumbnails it replaces that mask; elsewhere on
 /// the row it goes to the row's free layer-mask (vector: vector-mask) place. Only the part of the
 /// row the list shows takes it: a row scrolled out of view still lies under the panel's header or

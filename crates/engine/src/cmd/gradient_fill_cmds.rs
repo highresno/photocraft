@@ -328,7 +328,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
         let d = s.active().ok_or(EngineError::NoDocument)?;
         new_layer(s, &d.doc, p)?
     };
-    // fork: the Gradient tool's fill layer always comes with a mask, all white without a selection,
+    // fork(masks): the Gradient tool's fill layer always comes with a mask, all white without a selection,
     // ready to paint into (UPSTREAM.md › Gradient Fill with a white mask).
     if layer.mask.is_none() {
         layer.mask = Some(photocraft_doc::LayerMask::reveal_all());

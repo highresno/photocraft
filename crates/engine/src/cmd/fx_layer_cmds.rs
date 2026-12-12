@@ -1128,7 +1128,7 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         })?;
         return Ok(json!({"selected": selected}));
     }
-    // fork(live-effects): Mask Options for an effect's mask: Density (percent) and Feather (px), applied when
+    // fork(live-effects, masks): Mask Options for an effect's mask: Density (percent) and Feather (px), applied when
     // the effect is mixed, the pixels stay as painted.
     if action == "options" {
         let num = |k: &str, max: f64| -> Result<Option<f32>> {
@@ -1168,7 +1168,7 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         "toggle" if mask.enabled => "Disable Effect Mask",
         "toggle" => "Enable Effect Mask",
         "delete" => "Delete Effect Mask",
-        "clear" => "Clear Effect Mask", // fork(live-effects): all white, as for a layer mask
+        "clear" => "Clear Effect Mask", // fork(live-effects, masks): all white, as for a layer mask
         "invert" => "Invert Effect Mask",
         "fromSelection" if selection.is_some() => "Effect Mask from Selection",
         "fromSelection" => return Err(EngineError::Other("there is no selection".into())),
@@ -1303,7 +1303,7 @@ pub(crate) fn stage_mask<'a>(doc: &'a Document, sm: &SmartObject, f: &photocraft
     layer_stage_mask(stack_owner(&doc.layers, sm)?, f)
 }
 
-/// fork(live-effects): the mask of stage `f` in layer `l`'s own Effects list, unless it shows everything. The
+/// fork(live-effects, masks): the mask of stage `f` in layer `l`'s own Effects list, unless it shows everything. The
 /// one lookup every effect uses, drawn in pixels or as vectors (`hr_vector_fx_masks`), so an
 /// effect mask works the same on every layer kind (UPSTREAM.md › Effect masks on Vector layers).
 pub(crate) fn layer_stage_mask<'a>(l: &'a Layer, f: &photocraft_doc::SmartFilter) -> Option<&'a photocraft_doc::LayerMask> {
@@ -1312,19 +1312,19 @@ pub(crate) fn layer_stage_mask<'a>(l: &'a Layer, f: &photocraft_doc::SmartFilter
     hides_somewhere(m).then_some(m)
 }
 
-/// fork(live-effects): the overall Effects mask of live stack `sm` (the "Effects" row's mask), unless it shows
+/// fork(live-effects, masks): the overall Effects mask of live stack `sm` (the "Effects" row's mask), unless it shows
 /// everything. Pixel and vector effects both read it here.
 pub(crate) fn effects_mask(sm: &SmartObject) -> Option<&photocraft_doc::LayerMask> {
     sm.filter_mask.as_ref().filter(|m| hides_somewhere(m))
 }
 
-/// fork(live-effects): whether mask `m` is on and hides something somewhere (not plain white at full density).
+/// fork(live-effects, masks): whether mask `m` is on and hides something somewhere (not plain white at full density).
 pub(crate) fn hides_somewhere(m: &photocraft_doc::LayerMask) -> bool {
     let white = m.surface.tile_count() == 0 && m.surface.default_pixel().first().is_some_and(|v| *v >= 1.0);
     m.enabled && !(white && m.density >= 1.0)
 }
 
-/// fork(live-effects): an effect mask as the mix uses it: its Feather blurred in (Density is read by
+/// fork(live-effects, masks): an effect mask as the mix uses it: its Feather blurred in (Density is read by
 /// `LayerMask::values_into` itself).
 pub(crate) fn effective_stage_mask<'a>(m: &'a photocraft_doc::LayerMask, canvas: Rect) -> std::borrow::Cow<'a, photocraft_doc::LayerMask> {
     if m.feather <= 0.0 && m.expand == 0.0 {
@@ -1366,7 +1366,7 @@ pub fn set_stage_mask_target(layer: LayerId, stage: Option<u64>) {
     *MASK_TARGET.lock().unwrap_or_else(PoisonError::into_inner) = stage.map(|s| (layer.0, s));
 }
 
-/// fork(live-effects): replaces effect mask `stage` on layer `id` with `sel`'s values (black outside), keeping
+/// fork(live-effects, masks): replaces effect mask `stage` on layer `id` with `sel`'s values (black outside), keeping
 /// its options, and re-renders the stack (UPSTREAM.md › Select and Mask on effect masks).
 pub(crate) fn write_stage_mask(doc: &mut Document, id: LayerId, stage: u64, sel: &Surface) -> Result<()> {
     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;

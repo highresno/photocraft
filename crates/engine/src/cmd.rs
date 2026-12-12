@@ -126,8 +126,8 @@ pub(crate) mod hr_genfill_prep; // fork: Generative Fill input (no black frame)
 pub mod hr_live_async; // fork(live-effects): slow live Effects render in the background
 pub mod hr_live_draft; // fork(live-effects): rough Effects while dragging
 pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
-pub mod hr_mask_transfer; // fork: one mask behaviour everywhere
-pub mod hr_mask_options; // fork: one mask system
+pub mod hr_mask_transfer; // fork(masks): one mask behaviour everywhere
+pub mod hr_mask_options; // fork(masks): one mask system
 pub mod hr_pathfinder_cmds;
 pub mod hr_shape_builder_cmds; // fork: Shape Builder
 pub mod hr_linked; // fork: Linked Duplicate (UPSTREAM.md › Linked Duplicate)

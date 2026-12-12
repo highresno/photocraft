@@ -208,13 +208,13 @@ pub fn show(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, on_set: bo
     })
 }
 
-/// The menu of `l`'s layer-mask thumbnail (#4575). fork: the one mask menu every kind of mask
+/// The menu of `l`'s layer-mask thumbnail (#4575). fork(masks): the one mask menu every kind of mask
 /// shares (UPSTREAM.md › One mask behaviour everywhere).
 pub fn show_mask(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, actions: &mut Vec<(String, Value)>) {
     crate::hr_mask_kit::menu(app, ui, l, crate::hr_mask_kit::MaskRef::Layer, actions);
 }
 
-/// fork: the menu of `l`'s vector-mask thumbnail: the same mask menu (UPSTREAM.md › One mask
+/// fork(masks): the menu of `l`'s vector-mask thumbnail: the same mask menu (UPSTREAM.md › One mask
 /// behaviour everywhere).
 pub fn show_vector_mask(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, actions: &mut Vec<(String, Value)>) {
     crate::hr_mask_kit::menu(app, ui, l, crate::hr_mask_kit::MaskRef::Vector, actions);

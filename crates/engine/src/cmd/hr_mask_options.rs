@@ -1,4 +1,4 @@
-//! fork: one mask system (UPSTREAM.md › One mask system). Every mask, whatever it sits on (the
+//! fork(masks): one mask system (UPSTREAM.md › One mask system). Every mask, whatever it sits on (the
 //! layer, one effect, the whole Effects list) or is (pixels, a path), has the same Density,
 //! Feather and Expand and shows the same overlay while selected. This file holds the pieces the
 //! upstream commands lack: the Effects list's own mask options and the global overlay switch.

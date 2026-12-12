@@ -1,4 +1,4 @@
-//! fork: `layer.mask.transfer`, one way to move or copy ANY mask (UPSTREAM.md › One mask
+//! fork(masks): `layer.mask.transfer`, one way to move or copy ANY mask (UPSTREAM.md › One mask
 //! behaviour everywhere). A layer mask, a vector mask, an effect's own mask and the overall
 //! Effects mask are all "slots"; dragging a mask thumbnail onto another slot in the Layers panel
 //! moves it there, ⌥ copies it, like Photoshop's layer-mask drag. Pixel masks go to any pixel
