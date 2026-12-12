@@ -450,7 +450,7 @@ fn canvas_size(pv: &TransformPreview) -> [f32; 2] {
     [pv.doc.size.width as f32, pv.doc.size.height as f32]
 }
 
-/// Paints the moving pixels clipped to the canvas. fork: in an artboard document the canvas is
+/// Paints the moving pixels clipped to the canvas. fork(artboards): in an artboard document the canvas is
 /// the active board, and the part outside it shows faintly in full while transforming, so it
 /// is not cut at the hidden canvas edge (UPSTREAM.md › The active artboard is the canvas).
 fn add_clipped(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform, pv: &TransformPreview, mesh: egui::Mesh) {
@@ -459,7 +459,7 @@ fn add_clipped(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform, pv:
         let r = crate::canvas::hr_canvas::rect(app, &pv.doc);
         let mut faint = mesh.clone();
         for v in &mut faint.vertices {
-            v.color = v.color.gamma_multiply(0.35);
+            v.color = v.color.gamma_multiply(crate::canvas::hr_off_board::GHOST_ALPHA);
             v.pos = to_screen(v.pos);
         }
         painter.add(faint);

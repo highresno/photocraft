@@ -29,7 +29,7 @@ pub mod gpu_canvas;
 pub mod guide_select;
 mod hr_board_origin; // fork(artboards): artboards past the top and left
 pub mod hr_canvas; // fork(artboards): UPSTREAM.md › The active artboard is the canvas
-mod hr_off_board; // fork(artboards): UPSTREAM.md › The active artboard is the canvas
+pub(crate) mod hr_off_board; // fork(artboards): UPSTREAM.md › The active artboard is the canvas
 mod hr_sharp_zoom; // fork(vector-layers): sharp type and shapes when zoomed in
 pub mod layer_pick_ui;
 pub mod move_ui;

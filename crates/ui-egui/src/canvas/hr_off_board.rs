@@ -9,8 +9,8 @@ use photocraft_engine::artboard_cmds::hr_canvas;
 use super::ViewXform;
 use crate::PhotocraftApp;
 
-/// How strongly the hidden layer shows.
-const GHOST_ALPHA: f32 = 0.35;
+/// How strongly art past its board shows (here, and while transforming in `transform_tool/draw.rs`).
+pub(crate) const GHOST_ALPHA: f32 = 0.35;
 /// The longest side of the faint picture, in texels.
 const GHOST_SIDE: i32 = 512;
 
