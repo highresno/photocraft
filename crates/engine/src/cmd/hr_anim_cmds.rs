@@ -97,6 +97,35 @@ fn set_object_pose(doc: &mut Document, id: LayerId, pose: [f64; 4]) {
     }
 }
 
+/// fork(animation): Free Transform of shapes, text, smart objects and groups moves their
+/// remembered pose with them (position through the box's map, scale by its area, rotation by its
+/// turn), so the timeline keys the new Scale and Rotation the way a Move keys Position instead of
+/// putting the old pose back on the next frame. Pixel layers read their pose from their original's
+/// map and need nothing here. Only layers that already have a pose (animated, or keyed with K)
+/// change; a non-affine box (Distort, Perspective) keeps the pose it had.
+pub(crate) fn after_transform(doc: &mut Document, ids: &[LayerId], affine: Option<photocraft_geom::Affine>) {
+    let Some(a) = affine else { return };
+    let [ma, mb, _, _, _, _] = a.m;
+    let det = a.determinant();
+    if !det.is_finite() || det.abs() < 1e-12 {
+        return;
+    }
+    let ds = det.abs().sqrt();
+    let dr = mb.atan2(ma).to_degrees();
+    for &id in ids {
+        let Some(l) = doc.layer_mut(id) else { continue };
+        if matches!(l.content, photocraft_doc::LayerContent::Raster(_)) {
+            continue;
+        }
+        let Some(p) = hr_anim::stored_pose(l) else { continue };
+        let c = a.apply(photocraft_geom::Point::new(p[0], p[1]));
+        let pose = [c.x, c.y, p[2] * ds, p[3] + dr];
+        if pose.iter().all(|v| v.is_finite()) {
+            hr_anim::set_stored_pose(l, pose);
+        }
+    }
+}
+
 /// Make a layer's pose readable: pixel layers get an original and pivot, others remember their
 /// pose from now on (unmoved, centred on their content). `false` when there is nothing to move.
 fn ensure_pose(l: &mut photocraft_doc::Layer) -> bool {
@@ -732,5 +761,27 @@ mod tests {
         // Back at frame 0 it is where it started.
         s.execute("timeline.setFrame", json!({"frame": 0})).unwrap();
         assert!(width(&s).abs_diff(w0) <= 1);
+    }
+
+    /// fork(animation): Free Transform of an animated shape keys its new Scale and Rotation at the
+    /// playhead, and the next frame keeps them instead of putting the old pose back.
+    #[test]
+    fn free_transform_keys_scale_and_rotation_of_a_shape() {
+        let (mut s, _) = session();
+        let shape = s.execute("shape.create", json!({"kind": "rect", "rect": [8, 8, 8, 8], "fill": "#ff8800"})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("anim.setKey", json!({"layer": shape, "prop": "scale", "frame": 0, "value": 100.0})).unwrap();
+        s.execute("anim.setKey", json!({"layer": shape, "prop": "rotation", "frame": 0, "value": 0.0})).unwrap();
+        s.execute("timeline.setFrame", json!({"frame": 10})).unwrap();
+        s.execute("edit.transform", json!({"layers": [shape], "scaleX": 200.0, "scaleY": 200.0, "rotate": 30.0})).unwrap();
+        let pose = |s: &crate::Session| photocraft_doc::hr_anim::pose(s.active().unwrap().doc.layer(photocraft_doc::LayerId(shape)).unwrap());
+        let p = pose(&s);
+        assert!(p[2] > 150.0, "scale grew: {p:?}");
+        assert!(p[3].abs() > 10.0, "it turned: {p:?}");
+        // Off the frame and back: the keyed pose comes back, halfway is in between.
+        s.execute("timeline.setFrame", json!({"frame": 0})).unwrap();
+        assert!((pose(&s)[2] - 100.0).abs() < 1.0);
+        s.execute("timeline.setFrame", json!({"frame": 10})).unwrap();
+        let back = pose(&s);
+        assert!((back[2] - p[2]).abs() < 1.0 && (back[3] - p[3]).abs() < 1.0, "{back:?} vs {p:?}");
     }
 }

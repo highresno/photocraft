@@ -1042,6 +1042,8 @@ fn transform_doc(
             }
         }
         crate::smart_cmds::restore_unrendered(doc, taken, |c| warp_surface(c, c.content_bounds(), h, interp))?;
+        // fork(animation): animated shapes, text, smart objects and groups key the new scale and turn (UPSTREAM.md › Animation mode).
+        crate::cmd::hr_anim_cmds::after_transform(doc, ids, affine);
         // The selection outline moves with the pixels.
         if let Some(sel) = &doc.selection {
             doc.selection = Some(warp_gray(sel, h, Interp::Bilinear)?).filter(|s| !s.content_bounds().is_empty());
