@@ -1,4 +1,4 @@
-//! fork: Fill Opacity hides a layer's own pixels, not its Effects (UPSTREAM.md › Fill hides the
+//! fork(live-effects): Fill Opacity hides a layer's own pixels, not its Effects (UPSTREAM.md › Fill hides the
 //! layer, not its Effects).
 //!
 //! As in Photoshop, a layer effect (shadow, glow, stroke, bevel, satin, overlays, inner effects)

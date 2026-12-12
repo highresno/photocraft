@@ -1,4 +1,4 @@
-//! fork: Fill hides the layer, not its Effects (UPSTREAM.md › Fill hides the layer, not its
+//! fork(live-effects): Fill hides the layer, not its Effects (UPSTREAM.md › Fill hides the layer, not its
 //! Effects).
 //!
 //! When a live stack holds an effect that keeps its strength at low Fill

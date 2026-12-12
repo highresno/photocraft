@@ -1014,7 +1014,7 @@ fn auto_adjust(s: &mut Session, kind: &str) -> Result<Value> {
         "color" => "Auto Color",
         _ => "Auto Tone",
     };
-    // fork: on a layer that takes live Effects, the Levels it found are added as one (UPSTREAM.md
+    // fork(live-effects): on a layer that takes live Effects, the Levels it found are added as one (UPSTREAM.md
     // › Live Effects).
     let mut live = crate::adjust_params::to_params(&adj);
     live["layer"] = json!(id.0);

@@ -144,7 +144,7 @@ pub(crate) fn take_request(app: &mut PhotocraftApp, parent: u64) -> Result<(), S
     Ok(())
 }
 
-/// fork: an effect colour asked for outside the Layer Style dialog (the Properties panel's effect
+/// fork(live-effects): an effect colour asked for outside the Layer Style dialog (the Properties panel's effect
 /// page, UPSTREAM.md › Live Effects): what to open the picker on.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PanelColor {
@@ -154,7 +154,7 @@ pub(crate) struct PanelColor {
     pub original: [f32; 3],
 }
 
-/// fork: take a swatch click's request from panel `fields`, with the colour it shows now.
+/// fork(live-effects): take a swatch click's request from panel `fields`, with the colour it shows now.
 pub(crate) fn take_panel_request(fields: &mut Map<String, Value>) -> Option<PanelColor> {
     let r = fields.remove(REQUEST)?;
     let effect = r.get("effect").and_then(Value::as_str)?.to_string();
@@ -165,7 +165,7 @@ pub(crate) fn take_panel_request(fields: &mut Map<String, Value>) -> Option<Pane
     Some(PanelColor { effect, field, stop, original })
 }
 
-/// fork: set the colour a [`PanelColor`] request is for in panel `fields`.
+/// fork(live-effects): set the colour a [`PanelColor`] request is for in panel `fields`.
 pub(crate) fn set_panel_color(fields: &mut Map<String, Value>, req: &PanelColor, rgb: [f32; 3]) -> Result<(), String> {
     let value = picked_value_for(fields, &req.effect, &req.field, req.stop, &color_picker_ui::hex(rgb))?;
     set_param(fields, &req.effect, &req.field, value);

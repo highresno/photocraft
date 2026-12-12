@@ -329,7 +329,7 @@ fn parse_one(key: &str, d: &Descriptor) -> Option<Effect> {
     })
 }
 
-/// fork: prefix of Photo's own list key for extra copies of a kind Photoshop takes once.
+/// fork(live-effects): prefix of Photo's own list key for extra copies of a kind Photoshop takes once.
 const PHOTO_MULTI: &str = "photoMulti";
 
 /// Single-instance key and multi-instance list key for each kind.
@@ -356,7 +356,7 @@ pub fn parse_lfx2(data: &[u8]) -> Option<(bool, Vec<Effect>)> {
 /// [`effects_from_descriptor`] reads, or that carry no effect of their own.
 pub fn is_known_effects_key(key: &[u8]) -> bool {
     KINDS.iter().any(|(single, multi)| single.as_bytes() == key || (!multi.is_empty() && multi.as_bytes() == key))
-        || key.starts_with(PHOTO_MULTI.as_bytes()) // fork: Photo's own lists
+        || key.starts_with(PHOTO_MULTI.as_bytes()) // fork(live-effects): Photo's own lists
         || matches!(key, b"masterFXSwitch" | b"Scl " | b"numModifyingFX")
 }
 
@@ -366,7 +366,7 @@ pub fn effects_from_descriptor(d: &Descriptor) -> (bool, Vec<Effect>) {
     let master = !matches!(d.get("masterFXSwitch"), Some(Value::Boolean(false)));
     let mut out = Vec::new();
     for (single, multi) in KINDS {
-        // fork: Photo's own list of the extra copies of a kind Photoshop takes once (UPSTREAM.md ›
+        // fork(live-effects): Photo's own list of the extra copies of a kind Photoshop takes once (UPSTREAM.md ›
         // Live Effects); Photoshop reads only the single key.
         let own = format!("{PHOTO_MULTI}{single}");
         let from_multi = if multi.is_empty() { d.get(&own) } else { d.get(multi) };
@@ -591,7 +591,7 @@ pub fn effects_descriptor(master: bool, items: &[Effect]) -> Descriptor {
             0 => {}
             1 => d = d.with(single, Value::Descriptor(of_kind.into_iter().next().unwrap_or_default())),
             _ if !multi.is_empty() => d = d.with(multi, Value::List(of_kind.into_iter().map(Value::Descriptor).collect())),
-            // Kinds without a multi key: Photoshop sees the first instance; fork: Photo keeps them
+            // Kinds without a multi key: Photoshop sees the first instance; fork(live-effects): Photo keeps them
             // all in its own list (UPSTREAM.md › Live Effects).
             _ => {
                 let first = of_kind.first().cloned().unwrap_or_default();

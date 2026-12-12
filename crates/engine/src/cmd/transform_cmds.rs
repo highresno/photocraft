@@ -574,7 +574,7 @@ fn apply_transform(
             None => warp_gray(&m.surface, h, interp)?,
         };
     }
-    // fork: each effect's own mask and a live filter mask follow the layer (UPSTREAM.md › Live
+    // fork(live-effects): each effect's own mask and a live filter mask follow the layer (UPSTREAM.md › Live
     // Effects).
     for (_, m) in &mut l.effects.stage_masks {
         m.surface = match mask_sel {

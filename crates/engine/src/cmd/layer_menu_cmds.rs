@@ -72,7 +72,7 @@ fn has_linked_smart(s: &Session) -> Enabled {
 
 fn has_effects(s: &Session) -> Enabled {
     let l = active_layer(s)?;
-    // fork: effects in the layer's filter stack count too (UPSTREAM.md › Live Effects).
+    // fork(live-effects): effects in the layer's filter stack count too (UPSTREAM.md › Live Effects).
     if l.effects.items.iter().any(Effect::enabled) || !crate::fx_layer_cmds::stage_effects(l).is_empty() {
         Ok(())
     } else {
@@ -746,7 +746,7 @@ fn scale_effects(s: &mut Session, p: &Value) -> Result<Value> {
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
         crate::image_cmds::scale_effects(&mut l.effects, k);
         l.effects.psd_raw = None;
-        // fork: and the effects in its filter stack (UPSTREAM.md › Live Effects).
+        // fork(live-effects): and the effects in its filter stack (UPSTREAM.md › Live Effects).
         if crate::fx_layer_cmds::scale_stage_effects(l, k) {
             crate::smart_cmds::refresh(doc, id)?;
         }
@@ -851,7 +851,7 @@ fn create_layer(s: &mut Session, p: &Value) -> Result<Value> {
         let fmt = doc.pixel_format();
         let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?.clone();
         let mut effects: Vec<Effect> = if l.effects.enabled { l.effects.items.iter().filter(|e| e.enabled()).cloned().collect() } else { Vec::new() };
-        // fork: the effects in the layer's filter stack become layers too, and leave the stack
+        // fork(live-effects): the effects in the layer's filter stack become layers too, and leave the stack
         // (UPSTREAM.md › Live Effects).
         let staged = crate::fx_layer_cmds::stage_effects(&l);
         effects.extend(staged.iter().cloned());
@@ -892,7 +892,7 @@ fn create_layer(s: &mut Session, p: &Value) -> Result<Value> {
             };
             alone.effects.items = vec![e1];
             alone.effects.psd_raw = None;
-            // fork: the live filters stay on the source layer (UPSTREAM.md › Live Effects).
+            // fork(live-effects): the live filters stay on the source layer (UPSTREAM.md › Live Effects).
             alone.effects.live = None;
             alone.effects.stage_masks.clear();
             let mut tmp = Document::new("fx", doc.size, doc.mode, doc.depth);
@@ -923,7 +923,7 @@ fn create_layer(s: &mut Session, p: &Value) -> Result<Value> {
         let src = &mut sib[at];
         src.effects.items.clear();
         src.effects.psd_raw = None;
-        // fork: the stack's effects left too (UPSTREAM.md › Live Effects).
+        // fork(live-effects): the stack's effects left too (UPSTREAM.md › Live Effects).
         if had_stages {
             *src = l;
             src.effects.items.clear();

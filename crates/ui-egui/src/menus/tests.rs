@@ -113,7 +113,7 @@ fn select_menu_contains_every_selection_context_action_and_more() {
     assert!(!top.iter().any(|i| i.id == "select.modify.feather"), "no extra top-level Feather");
 }
 
-/// fork: the Effects menu's Pixel tab is sorted by what an effect does (UPSTREAM.md › Effects
+/// fork(live-effects): the Effects menu's Pixel tab is sorted by what an effect does (UPSTREAM.md › Effects
 /// menu layout): Color to Alpha sits in Correct, Offset in Distort, Other is gone, Render split
 /// into Light and Generate, and the layer effects come first, in Layer Styles.
 #[test]

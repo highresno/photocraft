@@ -413,10 +413,10 @@ pub fn mode_index(m: BlendMode) -> i32 {
 /// an adjustment, or a pattern fill painted in passes.
 pub(super) fn single_content_pass(layer: &Layer) -> bool {
     match &layer.content {
-        // fork: a group with Effects draws their render in one pass (UPSTREAM.md › Live Effects).
+        // fork(live-effects): a group with Effects draws their render in one pass (UPSTREAM.md › Live Effects).
         LayerContent::Group(_) if layer.live_group() => true,
         LayerContent::Group(_) | LayerContent::Adjustment(_) => false,
-        // fork: a fill layer with Effects draws their render in one pass.
+        // fork(live-effects): a fill layer with Effects draws their render in one pass.
         LayerContent::Fill(_) if layer.live_view().is_some() => true,
         LayerContent::Fill(f @ Fill::Pattern { .. }) => layer.fill_cache.as_ref().is_some_and(|c| c.fill == *f),
         _ => true,

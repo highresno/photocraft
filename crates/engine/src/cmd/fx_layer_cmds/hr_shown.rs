@@ -1,4 +1,4 @@
-//! fork: which render a layer's Effects show, and what it was made from (UPSTREAM.md › Live
+//! fork(live-effects): which render a layer's Effects show, and what it was made from (UPSTREAM.md › Live
 //! Effects › Effects that stopped showing).
 //!
 //! Effects used to count as up to date when the global source memo ([`super::LIVE_MEMOS`]) said
@@ -60,7 +60,7 @@ pub(crate) fn stamp(doc: &Document, l: &Layer) -> [u8; 32] {
     }
     h.update(&super::masks_fingerprint(Some(l)));
     h.update(&crate::cmd::hr_live_depth::stack_key(doc, l.id));
-    // fork: Fill is applied inside the stack when an effect keeps its strength (hr_fill_split).
+    // fork(live-effects): Fill is applied inside the stack when an effect keeps its strength (hr_fill_split).
     if l.fill_in_stack() {
         h.update(format!("fill|{}|{}", l.fill_opacity.to_bits(), l.advanced.blend_interior).as_bytes());
     }

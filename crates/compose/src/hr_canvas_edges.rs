@@ -1,4 +1,4 @@
-//! fork: "Ignore Artboard Edges" (UPSTREAM.md › Effects ignore artboard edges).
+//! fork(live-effects): "Ignore Artboard Edges" (UPSTREAM.md › Effects ignore artboard edges).
 //!
 //! A layer cut off by the canvas (Magnus's artboard) has no real edge there, so an effect that
 //! asks for it (Bevel & Emboss, [`photocraft_doc::Effect::ignores_canvas_edges`]) gets a shape that carries on

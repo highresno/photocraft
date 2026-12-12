@@ -1,4 +1,4 @@
-//! fork: rough Effects while dragging (UPSTREAM.md › Effects work the same everywhere › Rough
+//! fork(live-effects): rough Effects while dragging (UPSTREAM.md › Effects work the same everywhere › Rough
 //! preview while dragging).
 //!
 //! While the pointer is held down (a slider, a point, a shape being dragged), a stack of live

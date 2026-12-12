@@ -89,7 +89,7 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
         });
     }
     for c in photocraft_engine::command_specs().iter().filter(|c| !c.menu.is_empty()) {
-        // fork: the Smart Filter submenu joined Layer Style, shown as Effects (UPSTREAM.md › Live
+        // fork(live-effects): the Smart Filter submenu joined Layer Style, shown as Effects (UPSTREAM.md › Live
         // Effects; names and paths in `hr_labels`).
         let label = c.label.to_string();
         let path = c.menu.iter().map(|s| crate::hr_labels::menu_segment(s).to_string()).collect();
@@ -110,7 +110,7 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
         }
     }
     crate::plugin_ui::insert_menu_items(app, &mut items);
-    super::hr_effects_layout::arrange(app, &mut items); // fork: UPSTREAM.md › Effects menu layout
+    super::hr_effects_layout::arrange(app, &mut items); // fork(live-effects): UPSTREAM.md › Effects menu layout
     if let Some(mask) = app.session.active().and_then(|s| s.active_layer.and_then(|id| s.doc.layer(id))).and_then(|l| l.mask.as_ref())
         && let Some(item) = items.iter_mut().find(|i| i.id == "layer.layerMask.enabled")
     {

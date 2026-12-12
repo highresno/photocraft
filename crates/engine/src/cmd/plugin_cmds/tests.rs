@@ -83,7 +83,7 @@ fn select_partial(s: &mut Session) {
 
 #[test]
 fn example_invert_matches_builtin_invert_and_round_trips_the_registry() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // One test owns the example plug-in's id (the registry is process-wide).
     let r = Session::new().execute("plugin.install", json!({"data": b64(INVERT)})).unwrap();
     assert_eq!(r["id"], INVERT_ID);
@@ -137,7 +137,7 @@ fn example_invert_matches_builtin_invert_and_round_trips_the_registry() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn installing_a_file_that_is_not_wasm_names_what_it_is() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // #10362: the Plug-ins > Install Plug-in dialog pointed at an old Photoshop plug-in (.8bt, a
     // native Windows module) failed with a message that said nothing about that file. `path` goes
     // through `registry::load_file`, so this is the exact user path.
@@ -154,7 +154,7 @@ fn installing_a_file_that_is_not_wasm_names_what_it_is() {
 
 #[test]
 fn params_are_validated_and_passed() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let bytes = wat_plugin("test.cmds.grey", r#"{"amount":{"type":"number","min":0,"max":1,"default":1}}"#, GREY);
     Session::new().execute("plugin.install", json!({"data": b64(&bytes)})).unwrap();
     let list = Session::new().execute("plugin.list", json!({})).unwrap();
@@ -180,7 +180,7 @@ fn params_are_validated_and_passed() {
 /// the command's own keys alone.
 #[test]
 fn preview_scales_the_plugin_pixel_params() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let id = "test.cmds.px";
     let params = concat!(
         r#"{"amount":{"type":"number","min":0,"max":100,"default":12,"unit":"px"},"#,
@@ -234,7 +234,7 @@ fn preview_scales_the_plugin_pixel_params() {
 
 #[test]
 fn locked_layers_refuse_plugin_filters() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // Like built-in filters: locked pixels (or Lock All) refuse the run with no undo step.
     let id = "test.cmds.locks";
     Session::new().execute("plugin.install", json!({"data": b64(&wat_plugin(id, "{}", GREY))})).unwrap();
@@ -285,7 +285,7 @@ fn locked_layers_refuse_plugin_filters() {
 
 #[test]
 fn hostile_plugins_fail_without_touching_the_document() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     for (id, body) in [
         ("test.cmds.trap", "unreachable"),
         ("test.cmds.spin", "(loop $l (br $l)) (i32.const 0)"),
@@ -306,7 +306,7 @@ fn hostile_plugins_fail_without_touching_the_document() {
 
 #[test]
 fn bad_params_are_errors_not_panics() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let mut s = doc(8);
     for (cmd, p) in [
         ("plugin.install", json!({})),
@@ -338,7 +338,7 @@ fn bad_params_are_errors_not_panics() {
 
 #[test]
 fn preference_folder_is_loaded() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let dir = std::env::temp_dir().join(format!("pc-plugin-prefs-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("grey.wasm"), wat_plugin("test.cmds.folder", "{}", GREY)).unwrap();
@@ -360,7 +360,7 @@ fn preference_folder_is_loaded() {
 
 #[test]
 fn bitmap_documents_refuse_plugin_filters_but_keep_plugin_management() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // #10484: Photoshop 2025 refuses its filter plug-in modules (Solarize, Clouds, Average) on a
     // Bitmap document and runs them on a Grayscale one. Installing, listing and removing stay.
     let id = "test.cmds.bitmap";

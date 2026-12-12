@@ -1,4 +1,4 @@
-//! fork: every Filter menu command becomes a live Effect on a pixel layer (UPSTREAM.md › Live
+//! fork(live-effects): every Filter menu command becomes a live Effect on a pixel layer (UPSTREAM.md › Live
 //! Effects › Every filter is an Effect), except the few that are destructive on purpose.
 
 use super::*;

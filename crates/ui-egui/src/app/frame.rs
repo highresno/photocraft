@@ -91,7 +91,7 @@ impl PhotocraftApp {
             self.ui.status_error = false;
         }
         crate::hr_genfill_ui::tick(self, ctx); // fork: UPSTREAM.md › Generative Fill (later variants)
-        // fork: slow live Effects render in the background; keep drawing frames until they land,
+        // fork(live-effects): slow live Effects render in the background; keep drawing frames until they land,
         // and say so when one can't render (UPSTREAM.md › Live Effects).
         if photocraft_engine::cmd::hr_live_async::busy() {
             ctx.request_repaint_after(std::time::Duration::from_millis(30));
@@ -406,8 +406,8 @@ impl PhotocraftApp {
         layers_panel_ui::show_dialog(self, &ctx);
         rasterize_prompt::run_pending(self, &ctx);
         crate::hr_vector_export_ui::show(self, &ctx); // fork: UPSTREAM.md › Vector export
-        crate::panels::hr_fx_props::show_overlay(self, &ctx); // fork: UPSTREAM.md › Live Effects
-        crate::panels::hr_fx_props::show_blending(self, &ctx); // fork: UPSTREAM.md › Live Effects
+        crate::panels::hr_fx_props::show_overlay(self, &ctx); // fork(live-effects): UPSTREAM.md › Live Effects
+        crate::panels::hr_fx_props::show_blending(self, &ctx); // fork(live-effects): UPSTREAM.md › Live Effects
         jobs_ui::dialog(self, &ctx);
         discard_ui::show(self, &ctx);
         tiff_options_ui::show(self, &ctx);

@@ -12,7 +12,7 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("vector-eraser", include_bytes!("../../../assets/icons/vector-eraser.svg")),
     ("reflect", include_bytes!("../../../assets/icons/reflect.svg")),
     ("shear", include_bytes!("../../../assets/icons/shear.svg")),
-    // fork: adjustment layer icons (UPSTREAM.md › Effect layers).
+    // fork(live-effects): adjustment layer icons (UPSTREAM.md › Effect layers).
     ("chart-no-axes-column", include_bytes!("../../../assets/icons/chart-no-axes-column.svg")),
     ("chart-spline", include_bytes!("../../../assets/icons/chart-spline.svg")),
     ("aperture", include_bytes!("../../../assets/icons/aperture.svg")),

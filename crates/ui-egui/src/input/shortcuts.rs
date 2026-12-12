@@ -688,7 +688,7 @@ fn handle_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let focus = crate::shortcut_dispatch::Focus::of(ctx);
     // fork: ⌫ / Delete after a click in Layers deletes layers (UPSTREAM.md › Delete layers without asking).
     if handle_modal_canvas_keys(app, ctx, focus)
-        || crate::panels::hr_fx_props::pin_delete_key(ctx, focus) // fork: UPSTREAM.md › Live Effects
+        || crate::panels::hr_fx_props::pin_delete_key(ctx, focus) // fork(live-effects): UPSTREAM.md › Live Effects
         || crate::input::hr_layers_delete::keys(app, ctx, focus)
         || handle_pen_and_work_path_keys(app, ctx, focus)
         || handle_object_tool_keys(app, ctx)

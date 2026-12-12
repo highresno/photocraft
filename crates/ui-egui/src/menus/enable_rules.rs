@@ -49,7 +49,7 @@ fn kind_blocks(id: &str, l: &Layer) -> bool {
             l.vector_mask.is_none() && !matches!(c, LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Fill(_) | LayerContent::Smart(_))
         }
         "layer.rasterize.layerStyle" => !photocraft_engine::rasterize_style_cmds::can_bake(l),
-        // fork: live effects count too (stages in the Effects list, vector effects included), as
+        // fork(live-effects): live effects count too (stages in the Effects list, vector effects included), as
         // the engine's Copy and Clear see them (UPSTREAM.md › Vector-native effects).
         "layer.layerStyle.copyLayerStyle" => l.effects.items.is_empty() && l.effects.live.as_deref().is_none_or(|sm| sm.smart_filters.is_empty()),
         "layer.layerStyle.clear" => l.effects.items.is_empty() && l.filter_stack().is_none_or(|sm| sm.smart_filters.is_empty()),
@@ -439,7 +439,7 @@ mod tests {
         assert!(off(&s, "layer.layerStyle.copyLayerStyle"));
     }
 
-    /// fork: a Vector layer whose effects are only live stages (a vector effect, a Stroke) can
+    /// fork(live-effects, vector-effects): a Vector layer whose effects are only live stages (a vector effect, a Stroke) can
     /// still copy, paste and clear them (UPSTREAM.md › Vector-native effects).
     #[test]
     fn live_effects_alone_enable_copy_and_clear() {

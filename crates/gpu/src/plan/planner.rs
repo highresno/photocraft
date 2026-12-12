@@ -285,7 +285,7 @@ impl<'a> Planner<'a> {
     }
 
     fn mask_use(&self, layer: &'a Layer) -> Option<MaskUse<'a>> {
-        // fork: a layer with live effects shows its masks already (UPSTREAM.md › Live Effects).
+        // fork(live-effects): a layer with live effects shows its masks already (UPSTREAM.md › Live Effects).
         if layer.masks_in_stack() {
             return None;
         }
@@ -440,7 +440,7 @@ impl<'a> Planner<'a> {
             && layer.drawn_fill() >= 1.0
             && !has_effects(layer)
             && !clip_base_adjusts
-            && !layer.live_group() // fork: Effects render the group isolated
+            && !layer.live_group() // fork(live-effects): Effects render the group isolated
             && !photocraft_compose::blend_if_active(layer, self.cx.mode)
         {
             let before = self.retain(backdrop);
@@ -640,7 +640,7 @@ impl<'a> Planner<'a> {
     /// render_content for non-adjustment layers.
     fn content(&mut self, layer: &'a Layer) -> Result<Slot, Unsupported> {
         match &layer.content {
-            // fork: a group with Effects shows their rendered pixels (UPSTREAM.md › Live Effects).
+            // fork(live-effects): a group with Effects shows their rendered pixels (UPSTREAM.md › Live Effects).
             LayerContent::Group(_) if layer.live_group() => {
                 let p = self.content_pass(layer)?;
                 Ok(self.emit(p))
@@ -696,7 +696,7 @@ impl<'a> Planner<'a> {
         let mut p = Pass::new(Kernel::Content, 0);
         p.mask = self.mask_use(layer);
         match &layer.content {
-            // fork: a fill layer with Effects shows their rendered pixels (UPSTREAM.md › Live Effects).
+            // fork(live-effects): a fill layer with Effects shows their rendered pixels (UPSTREAM.md › Live Effects).
             LayerContent::Fill(_) if layer.live_view().is_some() => {
                 if let Some(s) = layer.live_view() {
                     self.surface_tex(&mut p, layer.id, s);

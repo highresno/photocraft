@@ -112,7 +112,7 @@ pub mod image_cmds;
 pub mod layer_copy_cmds;
 pub mod layer_css_cmds;
 pub mod layer_label_cmds; // fork: UPSTREAM.md › Shy layers
-// fork: After Effects-style effect layers (UPSTREAM.md › Effect layers).
+// fork(live-effects): After Effects-style effect layers (UPSTREAM.md › Effect layers).
 pub mod fx_layer_cmds;
 // fork: Pathfinder on vector shapes (UPSTREAM.md › Merge Shapes panel).
 pub mod hr_anim_cmds; // fork: Animation mode
@@ -123,8 +123,8 @@ pub mod hr_frames_cmds; // fork: Animation mode › Frame layers
 pub mod hr_mask_frames_cmds; // fork: Animation mode › Mask per Frame
 pub mod hr_genfill_cmds; // fork: Generative Fill
 pub(crate) mod hr_genfill_prep; // fork: Generative Fill input (no black frame)
-pub mod hr_live_async; // fork: slow live Effects render in the background
-pub mod hr_live_draft; // fork: rough Effects while dragging
+pub mod hr_live_async; // fork(live-effects): slow live Effects render in the background
+pub mod hr_live_draft; // fork(live-effects): rough Effects while dragging
 pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
 pub mod hr_mask_transfer; // fork: one mask behaviour everywhere
 pub mod hr_mask_options; // fork: one mask system
@@ -802,7 +802,7 @@ fn build() -> Vec<CommandSpec> {
                             }
                         }
                     }
-                    // fork: a smart object that applies Fill inside its Effects renders again
+                    // fork(live-effects): a smart object that applies Fill inside its Effects renders again
                     // (UPSTREAM.md › Fill hides the layer, not its Effects).
                     if fill.is_some() {
                         for &id in &ids {
@@ -1094,7 +1094,7 @@ fn build() -> Vec<CommandSpec> {
                     colorize: false,
                     ranges: photocraft_doc::adjust::HueRange::defaults(),
                 };
-                // fork: on a layer that takes live Effects it is added as a Hue/Saturation Effect
+                // fork(live-effects): on a layer that takes live Effects it is added as a Hue/Saturation Effect
                 // (UPSTREAM.md › Live Effects).
                 let mut live = crate::adjust_params::to_params(&adj);
                 if let (Value::Object(m), Value::Object(given)) = (&mut live, p) {

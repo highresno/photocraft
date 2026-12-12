@@ -184,12 +184,12 @@ pub struct EffectsM {
     pub psd_raw: Option<Hash>,
     #[serde(default)]
     pub reference: Option<(f64, f64)>,
-    /// fork: live filters (UPSTREAM.md › Live Effects).
+    /// fork(live-effects): live filters (UPSTREAM.md › Live Effects).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<LiveM>,
 }
 
-/// fork: a layer's live filter stack (UPSTREAM.md › Live Effects).
+/// fork(live-effects): a layer's live filter stack (UPSTREAM.md › Live Effects).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LiveM {
     pub filters: Vec<SmartFilter>,
@@ -198,7 +198,7 @@ pub struct LiveM {
     pub cache: Option<SurfaceM>,
     #[serde(default)]
     pub mask: Option<MaskM>,
-    /// fork: each stage's own mask, by stage id.
+    /// fork(live-effects): each stage's own mask, by stage id.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stage_masks: Vec<(u64, MaskM)>,
 }

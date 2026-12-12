@@ -52,7 +52,7 @@ fn surfaces_equal(a: &photocraft_raster::Surface, b: &photocraft_raster::Surface
     surface_damage(a, b) == Some(Rect::EMPTY)
 }
 
-/// fork: [`surfaces_equal`] for live filters (`fx_layer_cmds`, UPSTREAM.md › Live Effects).
+/// fork(live-effects): [`surfaces_equal`] for live filters (`fx_layer_cmds`, UPSTREAM.md › Live Effects).
 pub(crate) fn surfaces_same(a: &photocraft_raster::Surface, b: &photocraft_raster::Surface) -> bool {
     surfaces_equal(a, b)
 }
@@ -147,7 +147,7 @@ fn layer_pixels_equal(a: &Layer, b: &Layer) -> bool {
     layer_pixels_cmp(a, b, &mut |x, y, _| surfaces_equal(x, y))
 }
 
-/// fork: whether two layer stacks composite to the same pixels ([`layer_pixels_equal`] on every
+/// fork(live-effects): whether two layer stacks composite to the same pixels ([`layer_pixels_equal`] on every
 /// layer, groups' children included). Effect layers (`fx_layer_cmds`) re-render when it is false.
 pub(crate) fn stack_pixels_equal(a: &[Layer], b: &[Layer]) -> bool {
     a.len() == b.len()
@@ -730,7 +730,7 @@ pub(crate) fn grow_hint(doc: &Document, hint: Rect) -> Rect {
             }
         }
     }
-    // fork: an effect layer's filters can carry a change anywhere (fx_layer_cmds).
+    // fork(live-effects): an effect layer's filters can carry a change anywhere (fx_layer_cmds).
     if !hint.is_empty() && crate::fx_layer_cmds::any(doc) {
         return doc.bounds().union(&hint);
     }

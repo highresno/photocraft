@@ -304,7 +304,7 @@ fn run_on_layer(s: &mut Session, cmd: &str, label: &str, p: &Value, moves: bool,
         let canvas = doc.bounds();
         let selection = doc.selection.clone();
         let group = crate::transform_cmds::group_locks(doc, id);
-        // fork: Liquify on a pixel, type, shape, fill or group layer is a live Effect, re-run from
+        // fork(live-effects): Liquify on a pixel, type, shape, fill or group layer is a live Effect, re-run from
         // the layer's pixels and re-editable (UPSTREAM.md › Live Effects). Puppet and Perspective
         // Warp are transforms and stay as before.
         if cmd == LIQUIFY

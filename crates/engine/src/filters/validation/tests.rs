@@ -318,7 +318,7 @@ fn invalid_filters_leave_floating_selection_and_background_jobs_alone() {
 
 #[test]
 fn valid_filters_keep_defaults_explicit_targets_and_undo_redo() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     for depth in [8, 16, 32] {
         let mut s = session(depth);
         let layer = s.active().unwrap().active_layer.unwrap();

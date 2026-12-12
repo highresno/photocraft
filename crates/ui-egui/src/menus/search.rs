@@ -52,14 +52,14 @@ pub fn search_items<'a>(items: &'a [MenuItem], query: &str, lang: crate::i18n::L
 
 /// Help › Search was drawn in this frame (or the last): the open menu has a text field of its own.
 pub(super) fn shown(ctx: &egui::Context) -> bool {
-    // fork: the Effects menu's search field counts too (UPSTREAM.md › Effects menu layout).
+    // fork(live-effects): the Effects menu's search field counts too (UPSTREAM.md › Effects menu layout).
     [HELP_SEARCH, super::hr_effects_tabs::SEARCH].iter().any(|key| {
         let pass_id = egui::Id::unique(*key).with("pass");
         ctx.data(|d| d.get_temp::<u64>(pass_id)).is_some_and(|p| p + 1 >= ctx.cumulative_pass_nr())
     })
 }
 
-/// fork: a menu search field (Help, Effects) is showing and empty: ← / → then open and close
+/// fork(live-effects): a menu search field (Help, Effects) is showing and empty: ← / → then open and close
 /// submenus instead of moving its cursor (UPSTREAM.md › Effects menu layout).
 pub(super) fn empty_field_shown(ctx: &egui::Context) -> bool {
     [HELP_SEARCH, super::hr_effects_tabs::SEARCH].iter().any(|key| {
@@ -79,7 +79,7 @@ pub(super) fn help_search(ui: &mut egui::Ui, items: &[MenuItem], opening: bool, 
     menu_search(ui, SearchField { key: HELP_SEARCH, hint: "Search menus", skip_top: false }, items, opening, clicked, nav);
 }
 
-/// fork: which search field [`menu_search`] draws (UPSTREAM.md › Effects menu layout).
+/// fork(live-effects): which search field [`menu_search`] draws (UPSTREAM.md › Effects menu layout).
 pub(super) struct SearchField {
     /// Names the field (its egui id).
     pub key: &'static str,
@@ -89,7 +89,7 @@ pub(super) struct SearchField {
     pub skip_top: bool,
 }
 
-/// A search field at the top of a menu over `items` (fork: shared by Help and the Effects menu,
+/// A search field at the top of a menu over `items` (fork(live-effects): shared by Help and the Effects menu,
 /// UPSTREAM.md › Effects menu layout). True while a query is typed.
 pub(super) fn menu_search(ui: &mut egui::Ui, field: SearchField, items: &[MenuItem], opening: bool, clicked: &mut Option<String>, nav: &mut crate::menu_nav::Nav) -> bool {
     let SearchField { key, hint, skip_top } = field;
@@ -109,7 +109,7 @@ pub(super) fn menu_search(ui: &mut egui::Ui, field: SearchField, items: &[MenuIt
         field.request_focus();
     }
     let results = search_items(items, &query, lang);
-    // fork: a row picked with ↑ / ↓ is run by the menu's keys instead (UPSTREAM.md › Effects menu layout).
+    // fork(live-effects): a row picked with ↑ / ↓ is run by the menu's keys instead (UPSTREAM.md › Effects menu layout).
     if field.lost_focus()
         && nav.highlighted(0).is_none()
         && ui.input(|i| i.key_pressed(egui::Key::Enter))

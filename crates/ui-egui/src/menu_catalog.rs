@@ -272,7 +272,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Layer"], "Export As…", Some("Cmd+Alt+Shift+'"), "layer.exportAs"),
     (&["Layer"], "---", None, "---"),
     (&["Layer"], "Rename Layer…", None, "layer.renameLayer"),
-    // fork: shown as Effects through `hr_labels` (UPSTREAM.md › Live Effects).
+    // fork(live-effects): shown as Effects through `hr_labels` (UPSTREAM.md › Live Effects).
     (&["Layer", "Layer Style"], "Blending Options…", None, "layer.layerStyle.blendingOptions"),
     (&["Layer", "Layer Style"], "Bevel & Emboss…", None, "layer.layerStyle.bevelEmboss"),
     (&["Layer", "Layer Style"], "Stroke…", None, "layer.layerStyle.stroke"),
@@ -293,7 +293,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Layer", "Layer Style"], "Create Layer", None, "layer.layerStyle.createLayer"),
     (&["Layer", "Layer Style"], "Hide All Effects", None, "layer.layerStyle.hideAllEffects"),
     (&["Layer", "Layer Style"], "Scale Effects…", None, "layer.layerStyle.scaleEffects"),
-    // fork: the Smart Filter menu joined Effects; Clear Effects clears filters too (UPSTREAM.md › Live Effects).
+    // fork(live-effects): the Smart Filter menu joined Effects; Clear Effects clears filters too (UPSTREAM.md › Live Effects).
     (&["Layer", "Layer Style"], "---", None, "---"),
     (&["Layer", "Layer Style"], "Disable Smart Filters", None, "layer.smartFilter.disableSmartFilters"),
     (&["Layer", "Layer Style"], "Delete Filter Mask", None, "layer.smartFilter.deleteFilterMask"),
@@ -303,7 +303,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Layer", "New Fill Layer"], "Solid Color…", None, "layer.newFillLayer.solidColor"),
     (&["Layer", "New Fill Layer"], "Gradient…", None, "layer.newFillLayer.gradient"),
     (&["Layer", "New Fill Layer"], "Pattern…", None, "layer.newFillLayer.pattern"),
-    // fork: After Effects-style Adjustment Layer (UPSTREAM.md › Effect layers).
+    // fork(live-effects): After Effects-style Adjustment Layer (UPSTREAM.md › Effect layers).
     (&["Layer", "New Adjustment Layer"], "Adjustment Layer", None, "layer.new.effectLayer"),
     (&["Layer", "New Adjustment Layer"], "---", None, "---"),
     (&["Layer", "New Adjustment Layer"], "Brightness/Contrast…", None, "layer.newAdjustmentLayer.brightnessContrast"),
@@ -584,7 +584,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Select"], "Save Selection…", None, "select.saveSelection"),
     (&["Filter"], "Last Filter", Some("Cmd+Alt+F"), "filter.lastFilter"),
     (&["Filter"], "---", None, "---"),
-    (&["Filter"], "Convert to Smart Object", None, "filter.convertForSmartFilters"), // fork: filters are live everywhere
+    (&["Filter"], "Convert to Smart Object", None, "filter.convertForSmartFilters"), // fork(live-effects): filters are live everywhere
     (&["Filter"], "---", None, "---"),
     (&["Filter"], "Filter Gallery…", None, "filter.filterGallery"),
     (&["Filter"], "RAW Develop Filter…", Some("Cmd+Shift+A"), "filter.cameraRaw"),

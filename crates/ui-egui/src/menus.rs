@@ -6,8 +6,8 @@ use crate::PhotocraftApp;
 use crate::state::DialogKind;
 
 mod bar;
-mod hr_effects_layout; // fork: UPSTREAM.md › Effects menu layout
-pub(crate) mod hr_effects_tabs; // fork: UPSTREAM.md › Effects menu tabs
+mod hr_effects_layout; // fork(live-effects): UPSTREAM.md › Effects menu layout
+pub(crate) mod hr_effects_tabs; // fork(live-effects): UPSTREAM.md › Effects menu tabs
 pub mod enable_rules;
 mod invoke;
 mod items;
@@ -55,7 +55,7 @@ pub(crate) fn modal_allows(app: &PhotocraftApp, id: &str) -> bool {
 /// Top-level menus in Photoshop order.
 pub const TOP_MENUS: [&str; 10] = ["File", "Edit", "Image", "Layer", "Type", "Select", "Filter", "View", "Window", "Help"];
 
-/// fork: the name a top-level menu shows, from the one label table (`hr_labels::top_menu`).
+/// fork(live-effects): the name a top-level menu shows, from the one label table (`hr_labels::top_menu`).
 pub fn top_title(top: &str) -> &str {
     crate::hr_labels::top_menu(top)
 }

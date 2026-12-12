@@ -39,7 +39,7 @@ fn smart(s: &Session) -> photocraft_doc::SmartObject {
 
 #[test]
 fn liquify_identity_stroke_displacement_reconstruct_and_undo() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     for depth in [8u64, 16, 32] {
         let mut s = session(depth);
         let before = active_surface(&s);
@@ -76,7 +76,7 @@ fn worst_px(a: &[f32], b: &[f32]) -> f32 {
 
 #[test]
 fn liquify_respects_the_selection() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let mut s = session(8);
     let before = active_surface(&s);
     s.execute("select.all", json!({})).ok();
@@ -95,7 +95,7 @@ fn liquify_respects_the_selection() {
 
 #[test]
 fn liquify_elapsed_time_is_wasm_safe() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let mut s = session(8);
     let r = s.execute(LIQUIFY, json!({"strokes": [{"tool": "forwardWarp", "size": 30, "points": [[30, 25], [42, 25]]}]})).unwrap();
     assert_eq!(r["changed"], true);
@@ -107,7 +107,7 @@ fn liquify_elapsed_time_is_wasm_safe() {
 
 #[test]
 fn puppet_identity_translation_and_undo() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     for depth in [8u64, 16, 32] {
         let mut s = session(depth);
         let before = active_surface(&s);
@@ -150,7 +150,7 @@ fn masked_session(depth: u64, stripes: &[(i32, i32)]) -> Session {
 
 #[test]
 fn puppet_moves_a_linked_mask_with_the_pixels() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // #4910: Puppet Warp warped only the pixels and left a linked mask behind. A one-pin rigid
     // warp moves the block by (6, 4); the stripe the mask hides (x 20..24) must move with it.
     for depth in [8u64, 16, 32] {
@@ -172,7 +172,7 @@ fn puppet_moves_a_linked_mask_with_the_pixels() {
 
 #[test]
 fn puppet_leaves_an_unlinked_mask_in_place() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let mut s = masked_session(8, &[(20, 24)]);
     s.execute("layer.layerMask.linked", json!({"linked": false})).unwrap();
     s.execute(PUPPET, json!({"pins": [{"src": [30, 25], "dst": [36, 29]}], "mode": "rigid"})).unwrap();
@@ -182,7 +182,7 @@ fn puppet_leaves_an_unlinked_mask_in_place() {
 
 #[test]
 fn puppet_with_a_selection_moves_only_the_selected_part_of_a_linked_mask() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // The selection lifts the block's left part (x 10..30): the stripe hidden there moves with
     // it, the one outside (x 40..44) stays over its pixels.
     let mut s = masked_session(8, &[(20, 24), (40, 44)]);
@@ -195,7 +195,7 @@ fn puppet_with_a_selection_moves_only_the_selected_part_of_a_linked_mask() {
 
 #[test]
 fn puppet_with_an_expansion_that_empties_the_mesh_keeps_the_layer() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // #951: a pinned warp over an empty mesh panicked in the solver; it must not erase the layer
     // either (the rasterizer keeps only pixels inside the mesh).
     let mut s = session(8);
@@ -206,7 +206,7 @@ fn puppet_with_an_expansion_that_empties_the_mesh_keeps_the_layer() {
 
 #[test]
 fn puppet_refuses_pins_that_stretch_the_content_too_far() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // #1019: a pin dragged to (2^20, 2^20) stretched the mesh over ~17.6 million tiles, and the
     // renderer allocated bookkeeping for every one before drawing anything.
     let far = json!({"pins": [{"src": [20, 20], "dst": [20, 20]}, {"src": [50, 30], "dst": [1048576, 1048576]}]});
@@ -243,7 +243,7 @@ fn puppet_refuses_pins_that_stretch_the_content_too_far() {
 
 #[test]
 fn puppet_two_pins_bend_the_block() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let mut s = session(8);
     // Hold the left end, lift the right end: the right side rises, the left stays.
     s.execute(PUPPET, json!({"pins": [{"src": [15, 25], "dst": [15, 25]}, {"src": [55, 25], "dst": [55, 10]}], "mode": "normal", "density": "more"})).unwrap();
@@ -254,7 +254,7 @@ fn puppet_two_pins_bend_the_block() {
 
 #[test]
 fn puppet_mesh_follows_the_outline_so_separate_shapes_move_separately() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // #3105: the mesh was every grid cell touching opaque pixels, so two bars 24 px apart (more
     // than a mesh cell at Fewer Points) shared cells and a pin on one dragged the other along.
     // The mesh now follows the outline grown by the expansion: two meshes, and the unpinned one
@@ -291,7 +291,7 @@ fn puppet_mesh_follows_the_outline_so_separate_shapes_move_separately() {
 
 #[test]
 fn perspective_identity_known_homography_and_mask() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     for depth in [8u64, 16, 32] {
         let mut s = session(depth);
         let before = active_surface(&s);
@@ -327,7 +327,7 @@ fn perspective_identity_known_homography_and_mask() {
 
 #[test]
 fn perspective_with_a_selection_moves_only_the_selected_part_of_a_linked_mask() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // #3083: the mask hides a stripe inside the selection (x 12..16) and one outside it (x 40..44).
     let mask_at = |s: &Session, x, y| {
         let st = s.active().unwrap();
@@ -364,7 +364,7 @@ fn perspective_with_a_selection_moves_only_the_selected_part_of_a_linked_mask() 
 
 #[test]
 fn smart_objects_store_distortions_as_smart_filters_losslessly() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     for depth in [8u64, 16, 32] {
         let mut s = session(depth);
         s.execute("layer.smartObjects.convertToSmartObject", json!({})).unwrap();
@@ -393,7 +393,7 @@ fn smart_objects_store_distortions_as_smart_filters_losslessly() {
 
 #[test]
 fn enabled_states() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let mut s = session(8);
     assert!(s.is_enabled(LIQUIFY) && s.is_enabled(PUPPET) && s.is_enabled(PERSPECTIVE));
     assert!(!s.is_enabled(PUPPET_SMART) && !s.is_enabled(PERSPECTIVE_SMART));
@@ -406,7 +406,7 @@ fn enabled_states() {
 
 #[test]
 fn background_layer_is_floated_by_geometric_warps() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 40, "height": 30, "depth": 8})).unwrap();
     s.execute(PUPPET, json!({"pins": [{"src": [20, 15], "dst": [25, 15]}], "mode": "rigid"})).unwrap();
@@ -419,7 +419,7 @@ fn background_layer_is_floated_by_geometric_warps() {
 
 #[test]
 fn liquify_with_a_far_off_stroke_point_returns() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // #937: the issue's request walked ~3.3e14 dab steps along a segment to (1e15, 0).
     for depth in [8u64, 16, 32] {
         let mut s = session(depth);
@@ -444,7 +444,7 @@ fn smart_distortions() -> [(&'static str, Value); 3] {
 
 #[test]
 fn locked_smart_objects_refuse_distortions() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // As filters do: a pixel or full lock (the layer's own or its group's) refuses the smart
     // filter, leaving the layer and the history as they were.
     for lock in [json!({"all": true}), json!({"pixels": true})] {
@@ -476,7 +476,7 @@ fn locked_smart_objects_refuse_distortions() {
 
 #[test]
 fn unlocked_or_position_locked_smart_objects_take_distortions() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // Filters don't check the position lock, so neither do the smart-filter distortions.
     for lock in [None, Some(json!({"position": true})), Some(json!({"transparency": true}))] {
         for (cmd, p) in smart_distortions() {
@@ -495,7 +495,7 @@ fn unlocked_or_position_locked_smart_objects_take_distortions() {
 
 #[test]
 fn a_stored_puppet_mesh_is_drawn_while_its_pins_hold() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // A Photoshop file's Puppet Warp carries its solved mesh: it is drawn as it is (here a whole
     // move by (2, 1), although one pin alone would move the block by (6, 4)), until the pins
     // change; then the pins are solved.
@@ -536,7 +536,7 @@ fn a_stored_puppet_mesh_is_drawn_while_its_pins_hold() {
 
 #[test]
 fn a_stored_puppet_mesh_is_drawn_only_on_the_placement_it_was_made_for() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // The mesh sits in document pixels where the layer was on import (`mesh.placement`); once the
     // smart object is moved, transformed or warped, its pins are solved instead.
     let surf = active_surface(&session(8));

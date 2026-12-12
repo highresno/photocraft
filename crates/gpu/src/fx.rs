@@ -497,7 +497,7 @@ pub(crate) fn shape_sources(layer: &Layer) -> (Option<&Surface>, Option<&Surface
 pub(crate) fn shape_key(layer: &Layer, canvas: Rect) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     layer.id.0.hash(&mut h);
-    // fork: Ignore Artboard Edges changes the shape past the canvas.
+    // fork(live-effects): Ignore Artboard Edges changes the shape past the canvas.
     photocraft_compose::hr_canvas_edges::ignores_canvas_edges(layer).hash(&mut h);
     let (content, mask) = shape_sources(layer);
     match &layer.content {
@@ -585,7 +585,7 @@ pub(crate) fn group_key(layer: &Layer, light: &GlobalLight, pin: &mut dyn FnMut(
     }
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (light.angle.to_bits(), light.altitude.to_bits()).hash(&mut h);
-    // fork: Ignore Artboard Edges changes the shape past the canvas.
+    // fork(live-effects): Ignore Artboard Edges changes the shape past the canvas.
     photocraft_compose::hr_canvas_edges::ignores_canvas_edges(layer).hash(&mut h);
     match &layer.content {
         LayerContent::Group(g) => {

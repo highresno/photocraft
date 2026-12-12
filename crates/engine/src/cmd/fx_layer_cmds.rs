@@ -1,4 +1,4 @@
-//! fork: After Effects-style effect layers (UPSTREAM.md › Effect layers).
+//! fork(live-effects): After Effects-style effect layers (UPSTREAM.md › Effect layers).
 //!
 //! An effect layer is a smart object whose source is the live composite of the layers below it:
 //! its siblings, so inside a group it only reaches the group's own layers. Its smart filters are
@@ -65,7 +65,7 @@ struct Memo {
 /// Most recently used last. A few entries: the document itself and a filter dialog's reduced
 /// preview copy have their own.
 static MEMOS: Mutex<Vec<Memo>> = Mutex::new(Vec::new());
-/// fork: one entry per effect layer (and per preview copy). The layers kept share their tiles
+/// fork(live-effects): one entry per effect layer (and per preview copy). The layers kept share their tiles
 /// with the document, so a large cap is cheap; with 8, a file with more effect layers
 /// re-rendered them all after every edit.
 const MEMO_ENTRIES: usize = 256;
@@ -97,9 +97,9 @@ pub(crate) struct FxSource {
     below: Vec<Layer>,
     /// A live filter stack's source: its layer's own pixels (UPSTREAM.md › Live Effects).
     raw: Option<Surface>,
-    /// fork: the layer whose masks cut `raw` before the effects run.
+    /// fork(live-effects): the layer whose masks cut `raw` before the effects run.
     owner: Option<Box<Layer>>,
-    /// fork: where the layers below are rendered: the effect layer's artboard, not the hidden
+    /// fork(live-effects, artboards): where the layers below are rendered: the effect layer's artboard, not the hidden
     /// canvas behind every board (UPSTREAM.md › Layers render only inside their artboard).
     area: Rect,
 }
@@ -120,7 +120,7 @@ impl FxSource {
     }
 }
 
-/// fork: the area effect stack `sm` renders over: its layer's artboard (the document's canvas
+/// fork(live-effects, artboards): the area effect stack `sm` renders over: its layer's artboard (the document's canvas
 /// with the artboard model off or no layer found).
 fn stack_area(doc: &Document, sm: &SmartObject) -> Rect {
     stack_owner(&doc.layers, sm).map_or_else(|| doc.bounds(), |l| crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id))
@@ -136,7 +136,7 @@ pub(crate) fn source(doc: &Document, sm: &SmartObject) -> Option<FxSource> {
         return None;
     }
     let below = below_of(doc, sm.contents_id).unwrap_or(&[]);
-    let (canvas, fmt) = (stack_area(doc, sm), doc.pixel_format()); // fork: its artboard
+    let (canvas, fmt) = (stack_area(doc, sm), doc.pixel_format()); // fork(live-effects, artboards): its artboard
     let mut memos = MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(i) = memos.iter().position(|m| m.contents == sm.contents_id && m.canvas == canvas && m.fmt == fmt) {
         let m = memos.remove(i);
@@ -163,7 +163,7 @@ pub(crate) fn source(doc: &Document, sm: &SmartObject) -> Option<FxSource> {
 /// now below it in `doc`.
 fn stale(doc: &Document, id: LayerId, contents: SmartContentsId) -> bool {
     let below = below_of(doc, contents).unwrap_or(&[]);
-    let (canvas, fmt) = (crate::artboard_cmds::hr_canvas::layer_rect(doc, id), doc.pixel_format()); // fork: its artboard
+    let (canvas, fmt) = (crate::artboard_cmds::hr_canvas::layer_rect(doc, id), doc.pixel_format()); // fork(live-effects, artboards): its artboard
     let memos = MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
     !memos.iter().any(|m| m.contents == contents && m.canvas == canvas && m.fmt == fmt && crate::layer_multi_cmds::stack_pixels_equal(&m.below, below))
 }
@@ -263,7 +263,7 @@ fn enabled(s: &Session) -> std::result::Result<(), String> {
 /// Register the effect layer command.
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        // fork: free order (UPSTREAM.md › Live Effects).
+        // fork(live-effects): free order (UPSTREAM.md › Live Effects).
         CommandSpec {
             id: STACK_STYLE,
             label: "Move Effect Into Live Stack",
@@ -284,7 +284,7 @@ pub fn specs() -> Vec<CommandSpec> {
             run: duplicate_cmd,
             journal: true,
         },
-        // fork: drag effects between layers (UPSTREAM.md › Live Effects).
+        // fork(live-effects): drag effects between layers (UPSTREAM.md › Live Effects).
         CommandSpec {
             id: hr_transfer::TRANSFER,
             label: "Move or Copy Effects",
@@ -343,13 +343,13 @@ struct LiveMemo {
     contents: SmartContentsId,
     fmt: PixelFormat,
     raw: Surface,
-    /// fork: a group's children, by [`group_fingerprint`] (`raw` is then not compared).
+    /// fork(live-effects): a group's children, by [`group_fingerprint`] (`raw` is then not compared).
     group: Option<[u8; 32]>,
     /// The tiles the group fingerprint identifies by address: held weakly, so no other tile can
     /// take that address and match it while the entry lives.
     #[allow(dead_code)] // held, never read: see above
     pins: Vec<std::sync::Weak<photocraft_raster::Tile>>,
-    /// fork: the layer's masks the pixels were cut with.
+    /// fork(live-effects): the layer's masks the pixels were cut with.
     masks: [u8; 32],
     key: [u8; 32],
 }
@@ -362,7 +362,7 @@ pub(crate) fn masks_fingerprint(l: Option<&Layer>) -> [u8; 32] {
             h.update(&mask_fingerprint(m));
         }
         h.update(format!("{:?}", l.vector_mask).as_bytes());
-        // fork: Lock Transparency changes what live filters leave (rendering.rs › lock_alpha).
+        // fork(live-effects): Lock Transparency changes what live filters leave (rendering.rs › lock_alpha).
         h.update(&[u8::from(l.locks.transparency)]);
     }
     *h.finalize().as_bytes()
@@ -380,7 +380,7 @@ pub(crate) fn masked_source(doc: &Document, l: &Layer, raw: Surface) -> Surface 
 }
 
 static LIVE_MEMOS: Mutex<Vec<LiveMemo>> = Mutex::new(Vec::new());
-/// fork: one entry per layer with live effects in every open document. An entry holds no pixels
+/// fork(live-effects): one entry per layer with live effects in every open document. An entry holds no pixels
 /// of its own (the tiles are shared with the layer), so a large cap is cheap; with too few, a
 /// file with more such layers re-rendered them all after every edit.
 const LIVE_MEMO_ENTRIES: usize = 1024;
@@ -533,7 +533,7 @@ pub(crate) fn group_source(doc: &Document, l: &Layer) -> Option<Surface> {
     Some(photocraft_compose::composite_to_surface(&solo, rect, fmt, None))
 }
 
-/// fork: the fingerprint of what a group or fill layer's Effects start from (rendered, not kept
+/// fork(live-effects): the fingerprint of what a group or fill layer's Effects start from (rendered, not kept
 /// on the layer), with the tiles it identifies.
 fn composed_fingerprint(l: &Layer, canvas: Rect) -> Option<([u8; 32], Vec<std::sync::Weak<photocraft_raster::Tile>>)> {
     match &l.content {
@@ -543,7 +543,7 @@ fn composed_fingerprint(l: &Layer, canvas: Rect) -> Option<([u8; 32], Vec<std::s
     }
 }
 
-/// fork: what fill layer `l` paints, by its settings (its fill, Photoshop's cached render, the
+/// fork(live-effects): what fill layer `l` paints, by its settings (its fill, Photoshop's cached render, the
 /// canvas it spans).
 pub(crate) fn fill_fingerprint(l: &Layer, canvas: Rect) -> [u8; 32] {
     let mut h = blake3::Hasher::new();
@@ -555,7 +555,7 @@ pub(crate) fn fill_fingerprint(l: &Layer, canvas: Rect) -> [u8; 32] {
     *h.finalize().as_bytes()
 }
 
-/// fork: fill layer `l`'s fill rendered over the canvas, alone (its masks, opacity, blend mode
+/// fork(live-effects): fill layer `l`'s fill rendered over the canvas, alone (its masks, opacity, blend mode
 /// and effects are left to the stack and the compositor): what its Effects start from.
 fn fill_source(doc: &Document, l: &Layer) -> Surface {
     let mut solo = Document::new(doc.name.clone(), doc.size, doc.mode, doc.depth);
@@ -564,7 +564,7 @@ fn fill_source(doc: &Document, l: &Layer) -> Surface {
     let mut only = Layer::new(l.name.clone(), l.content.clone());
     only.fill_cache = l.fill_cache.clone();
     solo.layers = vec![only];
-    // fork: over its artboard, not the hidden canvas (UPSTREAM.md › Layers render only inside their artboard).
+    // fork(live-effects, artboards): over its artboard, not the hidden canvas (UPSTREAM.md › Layers render only inside their artboard).
     photocraft_compose::composite_to_surface(&solo, crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id), doc.pixel_format(), None)
 }
 
@@ -584,14 +584,14 @@ fn live_owner(layers: &[Layer], contents: SmartContentsId) -> Option<&Layer> {
 fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
     let fmt = doc.pixel_format();
     let owner = live_owner(&doc.layers, sm.contents_id);
-    // fork: a group's source is its children's composite, rendered only when they changed.
+    // fork(live-effects): a group's source is its children's composite, rendered only when they changed.
     let group = owner.and_then(|l| composed_fingerprint(l, crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id)));
     let fresh_raw = || match owner {
         Some(l) if l.is_group() => group_source(doc, l).unwrap_or_else(|| Surface::new(fmt)),
         Some(l) if matches!(l.content, LayerContent::Fill(_)) => fill_source(doc, l),
         _ => owner.and_then(Layer::source_surface).cloned().unwrap_or_else(|| Surface::new(fmt)),
     };
-    // fork: a live Lens Blur's depth is part of what the stack shows (hr_live_depth).
+    // fork(live-effects, pixel-effects): a live Lens Blur's depth is part of what the stack shows (hr_live_depth).
     let masks = crate::cmd::hr_live_depth::mix(masks_fingerprint(owner), owner.map_or([0; 32], |l| crate::cmd::hr_live_depth::stack_key(doc, l.id)));
     let shown = |raw: Surface| (Some(raw), owner.map(|l| Box::new(l.clone())));
     let mut memos = LIVE_MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
@@ -635,7 +635,7 @@ fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
 /// A duplicated layer gets a stack of its own first. Never fails the edit it follows: a stack
 /// that can't render keeps its previous pixels.
 pub(crate) fn refresh_live(doc: &mut Document) {
-    // fork: a smart object's filters get ids and masks too (one Effects list everywhere).
+    // fork(live-effects): a smart object's filters get ids and masks too (one Effects list everywhere).
     fn smart_untidy(layers: &[Layer], out: &mut Vec<LayerId>) {
         for l in layers {
             if let Some(ch) = l.children() {
@@ -673,7 +673,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
         return;
     }
     let mut seen = std::collections::HashSet::new();
-    let mut deferred = Vec::new(); // fork: slow stacks render in the background (hr_live_async)
+    let mut deferred = Vec::new(); // fork(live-effects): slow stacks render in the background (hr_live_async)
     for id in ids {
         let mut fresh = false;
         let Some(l) = doc.layer_mut(id) else { continue };
@@ -689,7 +689,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
             l.effects.stage_masks.clear();
             continue;
         }
-        // fork: ids and masks for stages made elsewhere (smart filter commands, old files).
+        // fork(live-effects): ids and masks for stages made elsewhere (smart filter commands, old files).
         let ids_ok = {
             let ids: Vec<u64> = sm.smart_filters.iter().filter_map(stage_id).collect();
             let unique: std::collections::HashSet<_> = ids.iter().collect();
@@ -700,21 +700,21 @@ pub(crate) fn refresh_live(doc: &mut Document) {
             fresh = true;
         }
         let Some(sm) = l.effects.live.as_deref_mut() else { continue };
-        // fork: only vector effects: nothing to render (hr_vector_fx draws them as shapes).
+        // fork(live-effects): only vector effects: nothing to render (hr_vector_fx draws them as shapes).
         if !pixel_stages(sm) {
             sm.cache = None;
             continue;
         }
         let (contents, missing) = (sm.contents_id, sm.cache.is_none());
-        // fork: up to date only when the render shown now was made from the inputs the layer has
+        // fork(live-effects): up to date only when the render shown now was made from the inputs the layer has
         // now (hr_shown), not when a render of them was merely started.
         let Some(l) = doc.layer(id) else { continue };
         let stale = !hr_shown::shows_current(doc, l);
         if l.visible && (fresh || missing || stale) {
-            // fork: a slow stack keeps its last render while a worker makes the new one; a stack
+            // fork(live-effects): a slow stack keeps its last render while a worker makes the new one; a stack
             // that can't render says so in the status bar (UPSTREAM.md › Live Effects).
             if !missing && crate::cmd::hr_live_async::defer(contents) {
-                // fork: while dragging, a rough render shows at once; the full one follows on
+                // fork(live-effects): while dragging, a rough render shows at once; the full one follows on
                 // release (hr_live_draft).
                 if let Some(px) = crate::cmd::hr_live_draft::render(doc, id) {
                     if let Some(live) = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()) {
@@ -738,7 +738,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
     }
 }
 
-/// fork: the visible layers of `doc` whose Effects show an older render than their pixels,
+/// fork(live-effects): the visible layers of `doc` whose Effects show an older render than their pixels,
 /// masks or filters call for (what [`refresh_live`] would render), without rendering them.
 pub(crate) fn stale_live(doc: &Document) -> Vec<LayerId> {
     let mut out = Vec::new();
@@ -754,7 +754,7 @@ pub(crate) fn stale_live(doc: &Document) -> Vec<LayerId> {
     out
 }
 
-/// fork: whether stack `sm` holds anything that draws pixels (not only vector effects).
+/// fork(live-effects): whether stack `sm` holds anything that draws pixels (not only vector effects).
 pub(crate) fn pixel_stages(sm: &SmartObject) -> bool {
     sm.smart_filters.iter().any(|f| !photocraft_doc::is_vector_filter(f))
 }
@@ -767,7 +767,7 @@ pub(crate) fn refresh_live_layer(doc: &mut Document, id: LayerId) -> Result<bool
 /// [`refresh_live_layer`] under a job's cancellation context.
 pub(crate) fn refresh_live_layer_in(doc: &mut Document, id: LayerId, ctx: &crate::jobs::JobCtx) -> Result<bool> {
     let Some(sm) = doc.layer(id).and_then(|l| l.effects.live.as_deref()).cloned() else { return Ok(false) };
-    // fork: only vector effects: they are shapes, there is nothing to render (hr_vector_fx).
+    // fork(live-effects): only vector effects: they are shapes, there is nothing to render (hr_vector_fx).
     if !pixel_stages(&sm) {
         if let Some(live) = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()) {
             live.cache = None;
@@ -778,7 +778,7 @@ pub(crate) fn refresh_live_layer_in(doc: &mut Document, id: LayerId, ctx: &crate
     if let Some(live) = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()) {
         live.cache = Some(px);
     }
-    hr_shown::note(doc, id); // fork: this render is what the layer shows now
+    hr_shown::note(doc, id); // fork(live-effects): this render is what the layer shows now
     Ok(true)
 }
 
@@ -793,7 +793,7 @@ pub(crate) fn add_live_filter_in(
 ) -> Result<()> {
     ctx.check()?;
     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-    // fork: free order: the layer's effects join the stack under the new filter, so it applies
+    // fork(live-effects): free order: the layer's effects join the stack under the new filter, so it applies
     // to them too, in list order (UPSTREAM.md › Live Effects).
     stack_styles(l, None);
     let sm = l.effects.live.get_or_insert_with(|| Box::new(SmartObject::live()));
@@ -888,9 +888,9 @@ pub(crate) fn live_params(params: &serde_json::Value, colors: Option<crate::colo
 pub fn takes_live_filters(l: &Layer) -> bool {
     !upstream_test()
         && (matches!(l.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_))
-            // fork: a group (a Vector layer too) takes Effects on its children's composite.
+            // fork(live-effects): a group (a Vector layer too) takes Effects on its children's composite.
             || matches!(&l.content, LayerContent::Group(g) if g.artboard.is_none())
-            // fork: a fill layer (a new document's Background) takes Effects on its fill.
+            // fork(live-effects): a fill layer (a new document's Background) takes Effects on its fill.
             || matches!(l.content, LayerContent::Fill(_)))
 }
 
@@ -957,7 +957,7 @@ pub(crate) fn stack_styles(l: &mut Layer, index: Option<usize>) {
         return;
     }
     moved.sort_by_key(stage_rank);
-    // fork: Photoshop's raw block stays: PSD export writes it back verbatim while the stack still
+    // fork(live-effects): Photoshop's raw block stays: PSD export writes it back verbatim while the stack still
     // holds exactly its effects (`psd_export/document.rs` `bake_live_filters`).
     // A smart object's own filter stack holds them too: one Effects list for every layer.
     let sm = match &mut l.content {
@@ -989,7 +989,7 @@ pub(crate) fn render_scratch(doc: &Document, layers: Vec<Layer>, area: Rect) -> 
     if area.is_empty() {
         return Ok(out);
     }
-    // fork: the effect is drawn into dense buffers over its area: refuse a huge one up front.
+    // fork(live-effects): the effect is drawn into dense buffers over its area: refuse a huge one up front.
     crate::allocation::check_dense(area, 16u64.saturating_add(4u64.saturating_mul(fmt.channels() as u64)), "the live effect")?;
     let mut scratch = doc.clone();
     scratch.layers = layers;
@@ -1128,7 +1128,7 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         })?;
         return Ok(json!({"selected": selected}));
     }
-    // fork: Mask Options for an effect's mask: Density (percent) and Feather (px), applied when
+    // fork(live-effects): Mask Options for an effect's mask: Density (percent) and Feather (px), applied when
     // the effect is mixed, the pixels stay as painted.
     if action == "options" {
         let num = |k: &str, max: f64| -> Result<Option<f32>> {
@@ -1143,7 +1143,7 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let density = num("density", 100.0)?.map(|d| d / 100.0).unwrap_or(mask.density);
         let feather = num("feather", 1000.0)?.unwrap_or(mask.feather);
-        let expand = crate::layer_mask_props_cmds::expand_param(p, STAGE_MASK)?.unwrap_or(mask.expand); // fork: Mask Expand
+        let expand = crate::layer_mask_props_cmds::expand_param(p, STAGE_MASK)?.unwrap_or(mask.expand); // fork(live-effects, masks): Mask Expand
         if (density, feather, expand) != (mask.density, mask.feather, mask.expand) {
             s.edit("Effect Mask Options", |doc, _| {
                 let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
@@ -1168,7 +1168,7 @@ fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         "toggle" if mask.enabled => "Disable Effect Mask",
         "toggle" => "Enable Effect Mask",
         "delete" => "Delete Effect Mask",
-        "clear" => "Clear Effect Mask", // fork: all white, as for a layer mask
+        "clear" => "Clear Effect Mask", // fork(live-effects): all white, as for a layer mask
         "invert" => "Invert Effect Mask",
         "fromSelection" if selection.is_some() => "Effect Mask from Selection",
         "fromSelection" => return Err(EngineError::Other("there is no selection".into())),
@@ -1303,7 +1303,7 @@ pub(crate) fn stage_mask<'a>(doc: &'a Document, sm: &SmartObject, f: &photocraft
     layer_stage_mask(stack_owner(&doc.layers, sm)?, f)
 }
 
-/// fork: the mask of stage `f` in layer `l`'s own Effects list, unless it shows everything. The
+/// fork(live-effects): the mask of stage `f` in layer `l`'s own Effects list, unless it shows everything. The
 /// one lookup every effect uses, drawn in pixels or as vectors (`hr_vector_fx_masks`), so an
 /// effect mask works the same on every layer kind (UPSTREAM.md › Effect masks on Vector layers).
 pub(crate) fn layer_stage_mask<'a>(l: &'a Layer, f: &photocraft_doc::SmartFilter) -> Option<&'a photocraft_doc::LayerMask> {
@@ -1312,19 +1312,19 @@ pub(crate) fn layer_stage_mask<'a>(l: &'a Layer, f: &photocraft_doc::SmartFilter
     hides_somewhere(m).then_some(m)
 }
 
-/// fork: the overall Effects mask of live stack `sm` (the "Effects" row's mask), unless it shows
+/// fork(live-effects): the overall Effects mask of live stack `sm` (the "Effects" row's mask), unless it shows
 /// everything. Pixel and vector effects both read it here.
 pub(crate) fn effects_mask(sm: &SmartObject) -> Option<&photocraft_doc::LayerMask> {
     sm.filter_mask.as_ref().filter(|m| hides_somewhere(m))
 }
 
-/// fork: whether mask `m` is on and hides something somewhere (not plain white at full density).
+/// fork(live-effects): whether mask `m` is on and hides something somewhere (not plain white at full density).
 pub(crate) fn hides_somewhere(m: &photocraft_doc::LayerMask) -> bool {
     let white = m.surface.tile_count() == 0 && m.surface.default_pixel().first().is_some_and(|v| *v >= 1.0);
     m.enabled && !(white && m.density >= 1.0)
 }
 
-/// fork: an effect mask as the mix uses it: its Feather blurred in (Density is read by
+/// fork(live-effects): an effect mask as the mix uses it: its Feather blurred in (Density is read by
 /// `LayerMask::values_into` itself).
 pub(crate) fn effective_stage_mask<'a>(m: &'a photocraft_doc::LayerMask, canvas: Rect) -> std::borrow::Cow<'a, photocraft_doc::LayerMask> {
     if m.feather <= 0.0 && m.expand == 0.0 {
@@ -1366,7 +1366,7 @@ pub fn set_stage_mask_target(layer: LayerId, stage: Option<u64>) {
     *MASK_TARGET.lock().unwrap_or_else(PoisonError::into_inner) = stage.map(|s| (layer.0, s));
 }
 
-/// fork: replaces effect mask `stage` on layer `id` with `sel`'s values (black outside), keeping
+/// fork(live-effects): replaces effect mask `stage` on layer `id` with `sel`'s values (black outside), keeping
 /// its options, and re-renders the stack (UPSTREAM.md › Select and Mask on effect masks).
 pub(crate) fn write_stage_mask(doc: &mut Document, id: LayerId, stage: u64, sel: &Surface) -> Result<()> {
     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
@@ -1395,7 +1395,7 @@ pub(crate) fn stage_mask_surface(l: &mut Layer) -> Option<&mut Surface> {
     l.effects.stage_masks.iter_mut().find(|(m, _)| *m == id).map(|(_, m)| &mut m.surface)
 }
 
-/// fork: the layer effects shown from `l`'s filter stack (visible stages, effect on), in order.
+/// fork(live-effects): the layer effects shown from `l`'s filter stack (visible stages, effect on), in order.
 pub fn stage_effects(l: &Layer) -> Vec<photocraft_doc::Effect> {
     let Some(sm) = l.filter_stack() else { return Vec::new() };
     if !sm.filters_enabled {
@@ -1404,13 +1404,13 @@ pub fn stage_effects(l: &Layer) -> Vec<photocraft_doc::Effect> {
     sm.smart_filters.iter().filter(|f| f.visible).filter_map(stage_effect).filter(photocraft_doc::Effect::enabled).collect()
 }
 
-/// fork: whether `l` has layer effects anywhere: its own list or its filter stack (Hide All
+/// fork(live-effects): whether `l` has layer effects anywhere: its own list or its filter stack (Hide All
 /// Effects, Scale Effects and Create Layer see both).
 pub fn has_any_effects(l: &Layer) -> bool {
     !l.effects.items.is_empty() || l.filter_stack().is_some_and(|sm| sm.smart_filters.iter().any(|f| f.command == STYLE_STAGE))
 }
 
-/// fork: take the layer effects out of `l`'s filter stack (their masks go with them).
+/// fork(live-effects): take the layer effects out of `l`'s filter stack (their masks go with them).
 pub(crate) fn remove_style_stages(l: &mut Layer) {
     let Some(sm) = l.filter_stack_mut() else { return };
     let gone: Vec<u64> = sm.smart_filters.iter().filter(|f| f.command == STYLE_STAGE).filter_map(stage_id).collect();
@@ -1418,7 +1418,7 @@ pub(crate) fn remove_style_stages(l: &mut Layer) {
     l.effects.stage_masks.retain(|(id, _)| !gone.contains(id));
 }
 
-/// fork: scale the layer effects in `l`'s filter stack by `k`, as Scale Effects and Image Size
+/// fork(live-effects): scale the layer effects in `l`'s filter stack by `k`, as Scale Effects and Image Size
 /// scale the layer's own list. True when there was one (the stack then needs a re-render).
 pub(crate) fn scale_stage_effects(l: &mut Layer, k: f32) -> bool {
     let Some(sm) = l.filter_stack_mut() else { return false };
@@ -1483,9 +1483,9 @@ pub(crate) fn stack_owner<'a>(layers: &'a [Layer], sm: &SmartObject) -> Option<&
     None
 }
 
-mod hr_transfer; // fork: drag effects between layers
-pub(crate) mod hr_shown; // fork: which render Effects show (UPSTREAM.md › Effects that stopped showing)
-pub(crate) mod hr_fill_split; // fork: Fill hides the layer, not its Effects
+mod hr_transfer; // fork(live-effects): drag effects between layers
+pub(crate) mod hr_shown; // fork(live-effects): which render Effects show (UPSTREAM.md › Effects that stopped showing)
+pub(crate) mod hr_fill_split; // fork(live-effects): Fill hides the layer, not its Effects
 #[cfg(test)]
 mod hr_audit_tests;
 #[cfg(test)]
@@ -1497,4 +1497,4 @@ mod hr_stage_mask_tests;
 #[cfg(test)]
 mod hr_canvas_edges_tests;
 #[cfg(test)]
-mod hr_everywhere_tests; // fork: every effect on every kind of layer
+mod hr_everywhere_tests; // fork(live-effects): every effect on every kind of layer

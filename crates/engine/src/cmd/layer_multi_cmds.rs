@@ -27,7 +27,7 @@ pub(crate) use damage::align_bounds; // fork: UPSTREAM.md › Illustrator-style 
 #[cfg(any(test, debug_assertions))]
 pub(crate) use damage::{hint_misses, small_change_pct};
 pub use damage::{layer_bounds, same_pixels, selection_only_change, step_damage};
-pub(crate) use damage::{stack_pixels_equal, surfaces_same}; // fork: effect layers, live filters
+pub(crate) use damage::{stack_pixels_equal, surfaces_same}; // fork(live-effects): effect layers, live filters
 use moves::link_groups;
 pub(crate) use moves::shift_surface;
 #[cfg(test)]

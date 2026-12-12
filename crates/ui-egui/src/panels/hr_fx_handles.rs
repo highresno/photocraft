@@ -1,4 +1,4 @@
-//! fork: on-image handles for a live effect's points (UPSTREAM.md › Live Effects).
+//! fork(live-effects): on-image handles for a live effect's points (UPSTREAM.md › Live Effects).
 //!
 //! While an effect's settings window is open, the points its settings place on the image get a
 //! handle there: Radial Blur's and Lens Flare's centre, Lighting Effects' light and target, and

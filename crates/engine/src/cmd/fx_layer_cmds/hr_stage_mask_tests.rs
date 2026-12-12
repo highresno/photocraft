@@ -1,4 +1,4 @@
-//! fork: a live effect's own mask (UPSTREAM.md › Live Effects): the layer shows
+//! fork(live-effects): a live effect's own mask (UPSTREAM.md › Live Effects): the layer shows
 //! mix(unfiltered, filtered, mask) per pixel, across tiles, after every stroke.
 
 use super::*;
@@ -212,7 +212,7 @@ fn the_canvas_preview_and_redraw_match_a_full_render() {
     }
 }
 
-/// fork: Select and Mask writes its refined edge into the targeted effect mask
+/// fork(live-effects): Select and Mask writes its refined edge into the targeted effect mask
 /// (UPSTREAM.md › Select and Mask on effect masks).
 #[test]
 fn select_and_mask_refines_an_effect_mask() {

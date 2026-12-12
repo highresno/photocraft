@@ -355,7 +355,7 @@ impl Nav {
         // clicked (zoom_field.rs), but is not in the menu: the menu takes the keys, unless it has
         // a text field of its own (Help › Search, which the zoom field keeps out).
         let typing = ctx.text_edit_focused() && !(crate::zoom_field::is_focused(ctx) && !super::search::shown(ctx));
-        // fork: an empty menu search field gives ← / → to the menu (UPSTREAM.md › Effects menu layout).
+        // fork(live-effects): an empty menu search field gives ← / → to the menu (UPSTREAM.md › Effects menu layout).
         let arrows_edit = typing && !super::search::empty_field_shown(ctx);
         let press = |k: Key| !((arrows_edit && matches!(k, Key::ArrowLeft | Key::ArrowRight)) || (typing && k == Key::Space)) && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, k));
         let current = self.highlighted(level).and_then(|i| self.rows.get(level)?.get(i)).cloned();
@@ -402,7 +402,7 @@ impl Nav {
         ctx.request_repaint();
     }
 
-    /// fork: a menu outside the menu bar (the Layers panel's Add Effect menu) is open this frame:
+    /// fork(live-effects): a menu outside the menu bar (the Layers panel's Add Effect menu) is open this frame:
     /// shortcuts leave the keys to it, as [`is_open`] reads (UPSTREAM.md › Effects menu layout).
     pub(crate) fn mark_open(ctx: &egui::Context) {
         let pass = ctx.cumulative_pass_nr();

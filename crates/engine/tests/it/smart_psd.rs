@@ -106,7 +106,7 @@ fn smart_objects_and_filters_survive_psd() {
         assert_eq!(after.smart_filters.len(), before.smart_filters.len());
         for (a, b) in after.smart_filters.iter().zip(&before.smart_filters) {
             assert_eq!((&a.command, a.blend, a.opacity, a.visible), (&b.command, b.blend, b.opacity, b.visible), "depth {depth}");
-            // fork: the fork's private stage keys (`__hr*`) are not written to Photoshop's descriptor.
+            // fork(live-effects): the fork's private stage keys (`__hr*`) are not written to Photoshop's descriptor.
             for (k, v) in b.params.as_object().unwrap().iter().filter(|(k, _)| !k.starts_with("__hr")) {
                 let w = &a.params[k];
                 assert!(w == v || w.as_f64().zip(v.as_f64()).is_some_and(|(x, y)| x == y), "{}: {k} {v} came back as {w}", b.command);

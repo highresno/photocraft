@@ -161,7 +161,7 @@ fn embed_all_linked(s: &mut Session, _p: &Value) -> Result<Value> {
 fn has_doc(s: &Session) -> std::result::Result<(), String> {
     s.active().map(|_| ()).ok_or_else(|| "no document open".into())
 }
-/// fork: the active layer's filter stack: a smart object's, or any layer's live effects
+/// fork(live-effects): the active layer's filter stack: a smart object's, or any layer's live effects
 /// (UPSTREAM.md › Live Effects).
 fn active_stack(s: &Session) -> std::result::Result<&SmartObject, String> {
     let d = s.active().ok_or("no document open")?;
@@ -228,7 +228,7 @@ pub(crate) use rendering::source_box;
 #[cfg(test)]
 use rendering::{NativeDigests, blend_surfaces, place, render_in};
 
-/// fork: render a smart filter stack (a layer's live filters) under a job's context
+/// fork(live-effects): render a smart filter stack (a layer's live filters) under a job's context
 /// (UPSTREAM.md › Live Effects).
 pub(crate) fn render_in_ctx(doc: &Document, sm: &SmartObject, ctx: &crate::jobs::JobCtx) -> Result<Option<Surface>> {
     rendering::render_in(doc, sm, ctx)

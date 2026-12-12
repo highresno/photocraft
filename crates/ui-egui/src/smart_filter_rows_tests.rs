@@ -142,7 +142,7 @@ fn a_camera_raw_filter_copies_and_its_copy_opens_on_the_target() {
     let (from, to) = (at(&h, "RAW Develop Filter"), at(&h, "Smart B"));
     drag(&mut h, from, to, Modifiers::ALT);
     let raw = |h: &egui_kittest::Harness<'static, PhotocraftApp>, id: u64| match &h.state().session.active().unwrap().doc.layer(LayerId(id)).unwrap().content {
-        // fork: each copy gets its own live-effect id (`__hrId`); the settings are what must match.
+        // fork(live-effects): each copy gets its own live-effect id (`__hrId`); the settings are what must match.
         LayerContent::Smart(sm) => sm.smart_filters.iter().find(|f| f.command == "filter.cameraRaw").map(|f| {
             let mut p = f.params.clone();
             if let Some(o) = p.as_object_mut() {

@@ -219,7 +219,7 @@ fn cached_control(before: &Document, ids: &[LayerId], active: Option<LayerId>) -
 
 /// Rasterization freezes nested and unselected caches without rebaking masks or transforms.
 #[test]
-#[ignore = "fork: the control document puts layer effects in the Effects list when opened, the converted one keeps them on the layer; same look (UPSTREAM.md › Live Effects)"]
+#[ignore = "fork(live-effects): the control document puts layer effects in the Effects list when opened, the converted one keeps them on the layer; same look (UPSTREAM.md › Live Effects)"]
 fn rasterize_placed_freezes_displayed_caches_and_restores_models_on_undo() {
     let first = placed(missing_source(), Some(shown_pixels()), true);
     let mut second = placed(embedded(), Some(shown_pixels()), false);

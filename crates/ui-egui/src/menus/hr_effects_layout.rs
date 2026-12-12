@@ -1,4 +1,4 @@
-//! fork: the Effects menu's Pixel tab, sorted by what an effect does (UPSTREAM.md › Effects menu
+//! fork(live-effects): the Effects menu's Pixel tab, sorted by what an effect does (UPSTREAM.md › Effects menu
 //! layout). Upstream's menu catalogue and the engine keep their Filter submenus ("Render",
 //! "Other", "Blur Gallery"); [`arrange`] moves each Filter row into Magnus's groups once, where
 //! the menu items are built, so the menu bar, the Layers panel's Add Effect menu, Help search and

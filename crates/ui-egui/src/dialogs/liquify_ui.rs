@@ -711,7 +711,7 @@ pub fn open(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String> 
 pub fn open_smart_filter(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerId, index: usize) -> Result<(), String> {
     use photocraft_engine::distort_cmds::{LIQUIFY, liquify_params};
     let st = app.session.active().ok_or("no document")?;
-    // fork: a layer's live Effects too (UPSTREAM.md › Live Effects).
+    // fork(live-effects): a layer's live Effects too (UPSTREAM.md › Live Effects).
     let Some(sm) = st.doc.layer(layer).and_then(|l| l.filter_stack()) else {
         return Err("the layer has no effects".into());
     };

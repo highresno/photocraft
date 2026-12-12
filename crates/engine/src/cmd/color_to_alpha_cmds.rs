@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn removes_white_at_every_depth_and_undoes_in_one_step() {
-        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
         for (depth, mode) in [(8, "rgb"), (16, "rgb"), (32, "rgb"), (8, "gray"), (16, "gray"), (32, "gray")] {
             let mut s = session(depth, mode, true);
             let before = pixels(&s);
@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn thresholds_and_colour_params_apply() {
-        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
         let mut s = session(16, "rgb", true);
         s.execute(ID, json!({"color": "#000000", "transparencyThreshold": 0.25, "opacityThreshold": 0.75})).unwrap();
         // Black key: dark greys (opacity ≤ 0.25) vanish, light ones (≥ 0.75) stay as they were.
@@ -197,7 +197,7 @@ mod tests {
 
     #[test]
     fn respects_the_selection() {
-        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
         let mut s = session(8, "rgb", true);
         s.execute("select.rect", json!({"x": W / 2, "y": 0, "width": W / 2, "height": H / 2})).unwrap();
         s.execute(ID, json!({})).unwrap();
@@ -207,7 +207,7 @@ mod tests {
 
     #[test]
     fn the_background_becomes_a_normal_layer_and_undo_restores_it() {
-        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
         let mut s = session(8, "rgb", false);
         assert!(s.is_enabled(ID));
         s.execute(ID, json!({})).unwrap();
@@ -279,7 +279,7 @@ mod tests {
 
     #[test]
     fn smart_objects_get_a_smart_filter_and_last_filter_repeats() {
-        crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+        crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
         let mut s = session(8, "rgb", true);
         s.execute("layer.smartObjects.convertToSmartObject", json!({})).unwrap();
         s.execute(ID, json!({"color": "#ffffff"})).unwrap();

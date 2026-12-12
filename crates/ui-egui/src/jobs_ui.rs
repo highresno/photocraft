@@ -486,7 +486,7 @@ fn close_after_saves(app: &mut PhotocraftApp, ctx: &egui::Context) {
 /// Per frame: apply finished jobs and react to them; keep frames coming while jobs run; Esc
 /// cancels the job in view.
 pub fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    // fork: rough Effects while the pointer is held down, full ones on release (UPSTREAM.md ›
+    // fork(live-effects): rough Effects while the pointer is held down, full ones on release (UPSTREAM.md ›
     // Effects work the same everywhere › Rough preview while dragging). Follows Preferences ›
     // Performance › Low Resolution Previews.
     photocraft_engine::cmd::hr_live_draft::register(photocraft_engine::cmd::hr_live_draft::Scaler {
@@ -1153,7 +1153,7 @@ pub fn bytes(b: &[u8]) -> OpenSource {
 mod tests;
 
 /// Placements keep the canvas accessible when progress and Cancel are visible in the status bar.
-/// fork: so does every effect render, the Filter menu's effects and every edit of a layer's
+/// fork(live-effects): so does every effect render, the Filter menu's effects and every edit of a layer's
 /// effects (Lens Flare's values, a slider in Properties, Show/Hide, reorder, …): one rule for all
 /// of them, so an effect never pops a dialog over the image while you work on it; its progress
 /// shows in the canvas info pill (UPSTREAM.md › Effect renders show no progress dialog).
@@ -1161,7 +1161,7 @@ pub(crate) fn progress_in_canvas(command: &str, status_bar_visible: bool) -> boo
     status_bar_visible && (matches!(command, "file.placeEmbedded" | "file.placeLinked") || is_effect_render(command))
 }
 
-/// fork: a job that renders effects: a Filter-menu effect, or an edit of a layer's effects.
+/// fork(live-effects): a job that renders effects: a Filter-menu effect, or an edit of a layer's effects.
 pub(crate) fn is_effect_render(command: &str) -> bool {
     command.starts_with("filter.") || command.starts_with("layer.smartFilter.")
 }

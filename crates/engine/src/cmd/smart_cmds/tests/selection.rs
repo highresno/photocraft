@@ -21,7 +21,7 @@ fn contents(s: &Session) -> Document {
 
 #[test]
 fn selected_pixels_become_one_editable_smart_object_in_every_mode_and_depth() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     for mode in [ColorMode::Rgb, ColorMode::Grayscale, ColorMode::Cmyk, ColorMode::Lab] {
         for depth in SampleType::ALL {
             let mut doc = Document::new("Selected", Size::new(W as u32, H as u32), mode, depth);

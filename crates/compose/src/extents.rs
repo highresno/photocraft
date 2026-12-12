@@ -21,7 +21,7 @@ pub fn layer_bounds(layer: &Layer, canvas: Rect) -> Rect {
     }
     match &layer.content {
         LayerContent::Group(g) if g.artboard.is_some() => g.artboard.as_ref().map_or(Rect::EMPTY, |a| a.rect),
-        // fork: a group with Effects draws their render (UPSTREAM.md › Live Effects).
+        // fork(live-effects): a group with Effects draws their render (UPSTREAM.md › Live Effects).
         LayerContent::Group(_) if layer.live_group() => layer.surface().map_or(Rect::EMPTY, bounds::content_bounds),
         LayerContent::Group(g) => g.children.iter().filter(|c| c.visible).fold(frame_stroke_bounds(layer, canvas), |acc, c| {
             let b = layer_bounds(c, canvas);
@@ -116,7 +116,7 @@ pub fn effect_outline(layer: &Layer) -> Option<&photocraft_doc::vector::Path> {
 /// fill is opaque (it can differ from ours by a fraction of a pixel: psd-tools shape-fx2), the
 /// path where the fill fades out (psd-tools stroke-effects).
 pub(crate) fn effect_shape(layer: &Layer, rect: Rect, cx: &Ctx) -> Vec<f32> {
-    // fork: Ignore Artboard Edges: the shape carries on past the canvas (UPSTREAM.md › Effects
+    // fork(live-effects): Ignore Artboard Edges: the shape carries on past the canvas (UPSTREAM.md › Effects
     // ignore artboard edges).
     if crate::hr_canvas_edges::ignores_canvas_edges(layer) {
         return crate::hr_canvas_edges::extend_past(rect, cx.canvas, |r| effect_shape_on_canvas(layer, r, cx));
@@ -304,7 +304,7 @@ pub fn shape_bounds(sh: &photocraft_doc::ShapeLayer) -> Option<Rect> {
 /// The layer's effective mask over `rect` (row-major), read once per tile: the pixel mask
 /// times the rasterized vector mask.
 pub(crate) fn mask_vals(layer: &Layer, rect: Rect, cx: &Ctx) -> Option<Vec<f32>> {
-    // fork: a layer with live effects shows its masks already: they cut its pixels before the
+    // fork(live-effects): a layer with live effects shows its masks already: they cut its pixels before the
     // effects, so a shadow falls outside them (UPSTREAM.md › Live Effects).
     if layer.masks_in_stack() {
         return None;

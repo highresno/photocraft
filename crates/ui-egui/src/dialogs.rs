@@ -52,7 +52,7 @@ fn rects(ctx: &egui::Context) -> Vec<egui::Rect> {
     ctx.data(|m| m.get_temp(egui::Id::unique(RECTS))).unwrap_or_default()
 }
 
-/// fork: a window that is not a dialog (a live effect's settings) but sits over the image like one
+/// fork(live-effects): a window that is not a dialog (a live effect's settings) but sits over the image like one
 /// this frame, so a press on it is not a press on the image (UPSTREAM.md › Live Effects).
 pub(crate) fn add_free_rect(ctx: &egui::Context, rect: egui::Rect) {
     ctx.data_mut(|m| m.get_temp_mut_or_default::<Vec<egui::Rect>>(egui::Id::unique(RECTS)).push(rect));
@@ -722,7 +722,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             (remembered.unwrap_or(size), min, resizable_max(ctx, &fields, min))
         });
         let mut given = None;
-        // fork: a one-effect editor is narrower (UPSTREAM.md › Live Effects).
+        // fork(live-effects): a one-effect editor is narrower (UPSTREAM.md › Live Effects).
         let (full, floor) = if crate::layer_style::is_single(&fields) {
             (egui::vec2(470.0, 540.0), egui::vec2(360.0, 360.0))
         } else {
@@ -973,7 +973,7 @@ pub fn title(d: &Dialog) -> String {
         DialogKind::NewDocument => "New Document".into(),
         DialogKind::About if d.fields.get("systemInfo").and_then(Value::as_bool) == Some(true) => "System Info".into(),
         DialogKind::About => format!("About {}", crate::APP_NAME), // fork: app name
-        // fork: called Effects; a one-effect editor is titled by its effect (UPSTREAM.md › Live Effects).
+        // fork(live-effects): called Effects; a one-effect editor is titled by its effect (UPSTREAM.md › Live Effects).
         DialogKind::LayerStyle => crate::layer_style::single_title(&d.fields).filter(|_| crate::layer_style::is_single(&d.fields)).unwrap_or("Effects").into(),
         DialogKind::Command => d.fields.get("__label").and_then(Value::as_str).unwrap_or("Command").trim_end_matches('…').to_string(),
         DialogKind::Error => "Error".into(),

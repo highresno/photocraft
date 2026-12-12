@@ -47,7 +47,7 @@ pub(crate) fn layer_identity(layer: &Layer, h: &mut std::collections::hash_map::
             format!("{:?}{:?}", g.artboard, g.frame_stroke).hash(h);
             format!("{:?}", layer.frame).hash(h);
         }
-        // fork: a fill layer with Effects is fingerprinted by their render (the `_` arm).
+        // fork(live-effects): a fill layer with Effects is fingerprinted by their render (the `_` arm).
         LayerContent::Fill(f) if layer.live_view().is_none() => {
             format!("{f:?}").hash(h);
             // The cached pixels are what shapes the maps while they match the fill: a

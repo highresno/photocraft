@@ -1,4 +1,4 @@
-//! fork: Bevel & Emboss › Ignore Artboard Edges on real layers (UPSTREAM.md › Effects ignore
+//! fork(live-effects): Bevel & Emboss › Ignore Artboard Edges on real layers (UPSTREAM.md › Effects ignore
 //! artboard edges): a shape cut off by the canvas gets no bevel along the canvas edge.
 
 use photocraft_doc::LayerId;

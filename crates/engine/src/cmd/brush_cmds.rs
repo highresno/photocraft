@@ -577,7 +577,7 @@ pub struct LiveStroke {
     points: Vec<StrokePoint>,
     /// The document and revision the stroke started on.
     base: (photocraft_doc::DocId, u64),
-    /// fork: pushes so far, for re-rendering a layer's live effects under the stroke.
+    /// fork(live-effects): pushes so far, for re-rendering a layer's live effects under the stroke.
     live_pushes: u32,
 }
 
@@ -779,7 +779,7 @@ impl LiveStroke {
         Ok(self.refresh_live_effects(dmg))
     }
 
-    /// fork: a layer with live effects shows them under the stroke (UPSTREAM.md › Live Effects):
+    /// fork(live-effects): a layer with live effects shows them under the stroke (UPSTREAM.md › Live Effects):
     /// painting an effect's mask mixes that effect again at every step (its own output is cached),
     /// painting pixels runs the stack every few steps. Returns the area to redraw.
     fn refresh_live_effects(&mut self, dmg: Rect) -> Rect {
@@ -787,7 +787,7 @@ impl LiveStroke {
         self.refresh_group_effects(own)
     }
 
-    /// fork: groups with Effects around the painted layer show the stroke through them too,
+    /// fork(live-effects): groups with Effects around the painted layer show the stroke through them too,
     /// every few steps (UPSTREAM.md › Live Effects).
     fn refresh_group_effects(&mut self, dmg: Rect) -> Rect {
         let Some(id) = self.layer else { return dmg };
@@ -798,7 +798,7 @@ impl LiveStroke {
         let doc = std::sync::Arc::make_mut(&mut self.doc);
         let mut out = dmg;
         for g in groups {
-            // fork: a slow stack waits for the stroke's end (hr_live_async) instead of stalling it.
+            // fork(live-effects): a slow stack waits for the stroke's end (hr_live_async) instead of stalling it.
             if doc.layer(g).and_then(|l| l.effects.live.as_deref()).is_some_and(|sm| crate::cmd::hr_live_async::defer(sm.contents_id)) {
                 continue;
             }
@@ -816,7 +816,7 @@ impl LiveStroke {
         let Some(id) = self.layer else { return dmg };
         let Some(l) = self.doc.layer(id) else { return dmg };
         let Some(sm) = l.effects.live.as_deref().filter(|_| l.visible) else {
-            // fork: still count the step for the groups around it.
+            // fork(live-effects): still count the step for the groups around it.
             self.live_pushes = self.live_pushes.saturating_add(1);
             return dmg;
         };
@@ -829,7 +829,7 @@ impl LiveStroke {
         if !mask && self.live_pushes % 4 != 1 {
             return dmg;
         }
-        // fork: a slow stack waits for the stroke's end (hr_live_async) instead of stalling it.
+        // fork(live-effects): a slow stack waits for the stroke's end (hr_live_async) instead of stalling it.
         if crate::cmd::hr_live_async::defer(sm.contents_id) {
             return dmg;
         }

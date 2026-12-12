@@ -128,7 +128,7 @@ pub fn occludes_below(layer: &Layer, mode: photocraft_color::ColorMode) -> bool 
         && !layer.mask.as_ref().is_some_and(|m| m.enabled)
         && !layer.vector_mask.as_ref().is_some_and(|m| m.enabled)
         && !effects::has_effects(layer)
-        && !layer.live_active() // fork: Effects (UPSTREAM.md › Live Effects)
+        && !layer.live_active() // fork(live-effects): Effects (UPSTREAM.md › Live Effects)
         && layer.excluded_channels == 0
         && !blend_if_active(layer, mode)
 }
@@ -369,7 +369,7 @@ pub(crate) fn composite_layer_plain(layer: &Layer, clipped: &[Layer], backdrop: 
         && layer.drawn_fill() >= 1.0
         && !effects::has_effects(layer)
         && !clip_base_adjusts
-        && !layer.live_group() // fork: Effects render the group isolated
+        && !layer.live_group() // fork(live-effects): Effects render the group isolated
         && !blend_if_active(layer, cx.mode)
     {
         let needs_mix = opacity < 1.0 || layer.mask.is_some() || layer.vector_mask.is_some();

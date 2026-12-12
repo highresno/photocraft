@@ -333,7 +333,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 if reveal == Some(l.id) {
                     crate::layer_reveal::scroll_to_row(ui, top);
                 }
-                // fork: folded effects hide like a group's contents, Effects row too; a new effect
+                // fork(live-effects): folded effects hide like a group's contents, Effects row too; a new effect
                 // opens the list (UPSTREAM.md › Effects fold like a group).
                 let added = super::hr_layers_finder::open_on_new_effect(ui.ctx(), l, fx_collapsed.contains(&l.id), &mut actions);
                 let folded = fx_collapsed.contains(&l.id) && !added;
@@ -505,7 +505,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         // Opens on the press like Photoshop's: drag onto an item and release to choose it (#2071).
         crate::press_menu::show(&adj, |ui, menu| {
             ui.set_min_width(190.0);
-            fork_effect_layer_item(ui, menu, &mut actions); // fork: UPSTREAM.md › Effect layers
+            fork_effect_layer_item(ui, menu, &mut actions); // fork(live-effects): UPSTREAM.md › Effect layers
             ui.separator();
             for c in photocraft_engine::command_specs().iter().filter(|c| c.id.starts_with("layer.newAdjustmentLayer.")) {
                 if menu.item(ui, tl!(c.label).trim_end_matches('…')) {
@@ -544,9 +544,9 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 None => actions.push((cmd.into(), json!({}))),
             }
         }
-        // fork: the fx button opens the Effects menu, both tabs (UPSTREAM.md › Effects menu layout).
+        // fork(live-effects): the fx button opens the Effects menu, both tabs (UPSTREAM.md › Effects menu layout).
         let fx = fx_button(ui, bs, tl!("Add an effect"));
-        // fork: the Effects menu itself; each item adds a new effect and opens only its settings (UPSTREAM.md › Effects menu layout).
+        // fork(live-effects): the Effects menu itself; each item adds a new effect and opens only its settings (UPSTREAM.md › Effects menu layout).
         crate::layer_style::show_add_effect_menu(&fx, app, None);
         // Photoshop's footer starts with Link Layers (enabled with two or more layers selected).
         let can_link = app.session.is_enabled("layer.linkLayers");
@@ -573,14 +573,14 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             continue;
         }
         if id == "ui.filterMaskTarget" {
-            // fork: the Effects mask itself, not one effect's own (UPSTREAM.md › One mask behaviour everywhere).
+            // fork(live-effects, masks): the Effects mask itself, not one effect's own (UPSTREAM.md › One mask behaviour everywhere).
             if let Some(layer) = p.as_u64() {
                 photocraft_engine::fx_layer_cmds::set_stage_mask_target(LayerId(layer), None);
             }
             app.select_filter_mask_target(p.as_u64());
             continue;
         }
-        // fork: an effect mask's "Apply Filter to Mask": the filter edits the targeted mask
+        // fork(live-effects, masks): an effect mask's "Apply Filter to Mask": the filter edits the targeted mask
         // (UPSTREAM.md › Live Effects).
         if id == "ui.hrMaskFilter" {
             let Some(cmd) = p.get("command").and_then(Value::as_str) else { continue };
@@ -591,7 +591,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             }
             continue;
         }
-        // fork: a layer row's click goes back to the layer's properties; an effect row's click
+        // fork(live-effects): a layer row's click goes back to the layer's properties; an effect row's click
         // selects its layer and shows that effect in Properties (UPSTREAM.md › Live Effects).
         if id == "layer.select" {
             crate::panels::hr_fx_props::clear(ui.ctx());
@@ -722,7 +722,7 @@ fn mask_ghost_and_drag_end(ctx: &egui::Context, mask_footer_drag: Option<MaskDra
     }
 }
 
-/// fork: After Effects-style effect layer at the top of the adjustment menu.
+/// fork(live-effects): After Effects-style effect layer at the top of the adjustment menu.
 fn fork_effect_layer_item(ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu, actions: &mut Vec<(String, Value)>) {
     if menu.item(ui, "Adjustment Layer") {
         actions.push((photocraft_engine::fx_layer_cmds::NEW.into(), json!({})));

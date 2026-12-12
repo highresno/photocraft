@@ -55,7 +55,7 @@ fn sliders(
     sliders_with(app, ui, layer, document, command, prefix, density, feather, expand, &serde_json::Value::Null);
 }
 
-/// [`sliders`] with `extra` params merged into each command (fork: effect masks).
+/// [`sliders`] with `extra` params merged into each command (fork(live-effects, masks): effect masks).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn sliders_with(
     app: &mut PhotocraftApp,

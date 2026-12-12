@@ -47,7 +47,7 @@ impl Compositor {
                 damage = if damage.is_empty() { d } else { damage.union(&d) };
             }
             damage = damage.intersect(&region);
-            // fork: with Ignore Artboard Edges, a change on the canvas edge carries on past it.
+            // fork(live-effects): with Ignore Artboard Edges, a change on the canvas edge carries on past it.
             if photocraft_compose::hr_canvas_edges::ignores_canvas_edges(layer) {
                 damage = photocraft_compose::hr_canvas_edges::grow_damage(damage, canvas, region);
             }

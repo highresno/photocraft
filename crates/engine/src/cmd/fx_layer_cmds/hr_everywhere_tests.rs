@@ -1,4 +1,4 @@
-//! fork: every effect works the same on a pixel layer, a Vector layer and one shape inside it
+//! fork(live-effects): every effect works the same on a pixel layer, a Vector layer and one shape inside it
 //! (UPSTREAM.md › Effects work the same everywhere). A new effect joins the lists below; one that
 //! can't work on a kind of layer is listed with the reason.
 

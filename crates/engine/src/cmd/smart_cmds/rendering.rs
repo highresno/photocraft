@@ -156,7 +156,7 @@ fn renders_in_object(f: &SmartFilter) -> bool {
 /// requesting session's authority denies the filter's params: callers surface the error instead of
 /// rendering (and caching) unfiltered pixels.
 fn apply_smart_filter(f: &SmartFilter, sm: &SmartObject, cur: &Surface, canvas: Rect, extent: Rect, ctx: &JobCtx) -> Result<Surface> {
-    let own = crate::fx_layer_cmds::run_params(&f.params); // fork: live stage ids
+    let own = crate::fx_layer_cmds::run_params(&f.params); // fork(live-effects): live stage ids
     let params = crate::distort_cmds::placed_puppet_params(&f.command, &own, sm);
     let out = match crate::filters::apply_filter_to_surface_in(&f.command, &params, cur, canvas, None, extent, ctx)? {
         // Unknown ids (e.g. Photoshop filters we don't implement) leave the pixels alone.
@@ -324,10 +324,10 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     let Some((name, bytes)) = source_bytes(&doc.metadata, &sm.source) else { return Ok(None) };
     let bytes = display_source(sm, &bytes);
     let (fmt, canvas) = (doc.pixel_format(), doc.bounds());
-    // fork: an effect layer starts from the composite of the layers below it (fx_layer_cmds).
+    // fork(live-effects): an effect layer starts from the composite of the layers below it (fx_layer_cmds).
     let fx = crate::fx_layer_cmds::source(doc, sm);
     let mut placed_key = fx.as_ref().map_or_else(|| stack_cache::placed_key(&bytes, fmt, sm, canvas), |f| f.key);
-    // fork: a smart object whose stack holds a layer effect starts from its masked pixels, as live
+    // fork(live-effects): a smart object whose stack holds a layer effect starts from its masked pixels, as live
     // effects do (UPSTREAM.md › Live Effects).
     let mask_owner = if fx.is_none() { crate::fx_layer_cmds::stack_owner(&doc.layers, sm).filter(|l| l.masks_in_stack()) } else { None };
     if let Some(l) = mask_owner {
@@ -336,10 +336,10 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         h.update(&crate::fx_layer_cmds::masks_fingerprint(Some(l)));
         placed_key = *h.finalize().as_bytes();
     }
-    // fork: centred and canvas-sized filters (Lens Flare, Radial Blur, Clouds…) use the layer's
+    // fork(live-effects): centred and canvas-sized filters (Lens Flare, Radial Blur, Clouds…) use the layer's
     // artboard as the canvas, so they stay put when other boards change the hidden canvas
     // (UPSTREAM.md › The active artboard is the canvas).
-    // fork: the stack's edges are its artboard's too (UPSTREAM.md › Layers render only inside their artboard).
+    // fork(live-effects, artboards): the stack's edges are its artboard's too (UPSTREAM.md › Layers render only inside their artboard).
     let board = crate::fx_layer_cmds::stack_owner(&doc.layers, sm).map_or(canvas, |l| crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id));
     if board != canvas {
         let mut h = blake3::Hasher::new();
@@ -358,30 +358,30 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             return Ok(stage);
         }
         let surface = match &fx {
-            Some(f) => f.render(doc), // fork: effect layers
+            Some(f) => f.render(doc), // fork(live-effects): effect layers
             None => match mask_owner {
                 Some(l) => crate::fx_layer_cmds::masked_source(doc, l, place(&name, &bytes, doc, sm)?),
                 None => place(&name, &bytes, doc, sm)?,
             },
         };
         // Edge pixels repeat at the canvas ∪ placed-content edge, as for layer filters.
-        let stage = Stage { extent: board.union(&surface.content_bounds()), surface }; // fork: board edge
+        let stage = Stage { extent: board.union(&surface.content_bounds()), surface }; // fork(live-effects, artboards): board edge
         stack_cache::put(placed_key, &stage);
         Ok(stage)
     };
-    // fork: vector effects change the Vector layer's shapes, not pixels (hr_vector_fx).
+    // fork(live-effects): vector effects change the Vector layer's shapes, not pixels (hr_vector_fx).
     let filters: Vec<&SmartFilter> = sm.smart_filters.iter().filter(|f| sm.filters_enabled && f.visible && !photocraft_doc::is_vector_filter(f)).collect();
     if filters.is_empty() {
         return Ok(Some(placed()?.surface));
     }
-    // fork: `unmasked[i]` keys stage i's own output before its mask, so painting the mask only
+    // fork(live-effects): `unmasked[i]` keys stage i's own output before its mask, so painting the mask only
     // mixes again (UPSTREAM.md › Live Effects).
     let mut unmasked: Vec<StageKey> = Vec::with_capacity(filters.len());
     let keys: Vec<StageKey> = filters
         .iter()
         .scan(placed_key, |key, f| {
             *key = stack_cache::filter_key(key, f);
-            // fork: a live stage's own mask is part of its result (UPSTREAM.md › Live Effects).
+            // fork(live-effects): a live stage's own mask is part of its result (UPSTREAM.md › Live Effects).
             if let Some(m) = crate::fx_layer_cmds::stage_mask(doc, sm, f) {
                 let mut h = blake3::Hasher::new();
                 h.update(key);
@@ -397,7 +397,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             Some(*key)
         })
         .collect();
-    // fork: Fill hides the layer, not its Effects: the shown track (fx_layer_cmds::hr_fill_split).
+    // fork(live-effects): Fill hides the layer, not its Effects: the shown track (fx_layer_cmds::hr_fill_split).
     let owner = crate::fx_layer_cmds::stack_owner(&doc.layers, sm).filter(|l| l.fill_in_stack());
     let fill = owner.map_or(1.0, |l| if l.fill_opacity.is_finite() { l.fill_opacity.clamp(0.0, 1.0) } else { 1.0 });
     let blend_interior = owner.is_some_and(|l| l.advanced.blend_interior);
@@ -412,7 +412,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             *h.finalize().as_bytes()
         })
         .collect();
-    // fork: the shown track at stage `i` (0-based, after it), when it is split there.
+    // fork(live-effects): the shown track at stage `i` (0-based, after it), when it is split there.
     let split_at = |i: usize| first_split.is_some_and(|s| s <= i);
     let deepest = keys.iter().enumerate().rev().find_map(|(i, key)| {
         let stage = stack_cache::get(key)?;
@@ -424,7 +424,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         None => (0, placed()?, None),
     };
     let n = filters.len() as f32;
-    // fork: a pixel layer with Lock Transparency: its live filters leave alpha alone.
+    // fork(live-effects): a pixel layer with Lock Transparency: its live filters leave alpha alone.
     let lock_alpha = sm.is_live()
         && crate::fx_layer_cmds::stack_owner(&doc.layers, sm).is_some_and(|l| l.locks.transparency && matches!(l.content, LayerContent::Raster(_)));
     // The object's bounds, found once: the placed stage may have been evicted from the cache, and
@@ -434,27 +434,27 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         ctx.check()?;
         ctx.progress(i as f32 / n, "");
         let bounds = match object_bounds {
-            _ if !renders_in_object(f) => board, // fork: the layer's artboard
+            _ if !renders_in_object(f) => board, // fork(live-effects, artboards): the layer's artboard
             Some(b) => b,
             None => *object_bounds.insert(filter_bounds(f, &placed()?.surface, canvas)),
         };
         // A pixel filter on `input`.
         let run_filter = |input: &Surface, extent: Rect| -> Result<Surface> {
-            // fork: a live Lens Blur's depth channel or mask (hr_live_depth).
+            // fork(live-effects, pixel-effects): a live Lens Blur's depth channel or mask (hr_live_depth).
             let _depth = crate::cmd::hr_live_depth::scope(crate::cmd::hr_live_depth::depth_for(doc, crate::fx_layer_cmds::stack_owner(&doc.layers, sm), f));
             let mut out = apply_smart_filter(f, sm, input, bounds, extent, ctx)?;
-            // fork: Lock Transparency keeps a live filter's alpha, as for a destructive filter.
+            // fork(live-effects): Lock Transparency keeps a live filter's alpha, as for a destructive filter.
             if lock_alpha {
                 crate::filters::keep_alpha(input, &mut out, &|| ctx.cancelled())?;
             }
-            // fork: a filter run on some colour channels leaves the others as they were.
+            // fork(live-effects): a filter run on some colour channels leaves the others as they were.
             if let Some(bits) = f.params.get(crate::fx_layer_cmds::STAGE_CHANNELS).and_then(Value::as_u64) {
-                let extent = board.union(&input.content_bounds()); // fork: board edge
+                let extent = board.union(&input.content_bounds()); // fork(live-effects, artboards): board edge
                 crate::color_channels::restrict_surface_in(input, &mut out, crate::color_channels::ColorChannels::from_bits(bits), extent)?;
             }
             Ok(out)
         };
-        // fork: a layer effect stage in a live stack (UPSTREAM.md › Live Effects).
+        // fork(live-effects): a layer effect stage in a live stack (UPSTREAM.md › Live Effects).
         let mask = crate::fx_layer_cmds::stage_mask(doc, sm, f);
         let raw_key = unmasked.get(i).copied().filter(|_| mask.is_some());
         let cached = raw_key.and_then(|k| stack_cache::get(&k));
@@ -476,7 +476,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             },
             None => (run_filter(&cur.surface, cur.extent)?, cur.extent),
         };
-        // fork: the shown track (hr_fill_split): split at the first effect that keeps its
+        // fork(live-effects): the shown track (hr_fill_split): split at the first effect that keeps its
         // strength, then follows every stage.
         let shown_out = if split_at(i) {
             let base = shown.as_ref().map(|st| st.surface.clone());
@@ -525,18 +525,18 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         }
     }
     ctx.progress(1.0, "");
-    // fork: what the layer shows at its Fill (hr_fill_split); the compositor draws it at 100 %.
+    // fork(live-effects): what the layer shows at its Fill (hr_fill_split); the compositor draws it at 100 %.
     let (result, start) = match (owner.is_some() && fill < 1.0, shown) {
         (true, Some(st)) => (st.surface, crate::fx_layer_cmds::hr_fill_split::fade(&placed()?.surface, fill)),
         (true, None) => (crate::fx_layer_cmds::hr_fill_split::fade(&cur.surface, fill), crate::fx_layer_cmds::hr_fill_split::fade(&placed()?.surface, fill)),
         (false, _) => (cur.surface, placed()?.surface),
     };
     let mut out = match crate::fx_layer_cmds::effects_mask(sm) {
-        // fork: Feather and Expand of the Effects mask too (UPSTREAM.md › One mask system).
+        // fork(live-effects, masks): Feather and Expand of the Effects mask too (UPSTREAM.md › One mask system).
         Some(m) => photocraft_compose::filter_mask::mix(&start, &result, &crate::fx_layer_cmds::effective_stage_mask(m, canvas)),
         None => result,
     };
-    // fork: an Adjustment Layer is a picture of its board: an effect that spreads (a shadow, a
+    // fork(live-effects, artboards): an Adjustment Layer is a picture of its board: an effect that spreads (a shadow, a
     // glow) stops at the board's edge (UPSTREAM.md › Layers render only inside their artboard).
     if !sm.is_live() && crate::fx_layer_cmds::is_effect(sm) {
         crate::layer_multi_cmds::clip_to_rect(&mut out, board);
@@ -599,7 +599,7 @@ pub fn refresh(doc: &mut Document, id: LayerId) -> Result<bool> {
 
 fn refresh_in(doc: &mut Document, id: LayerId, ctx: &JobCtx) -> Result<bool> {
     let mut l = doc.layer(id).cloned().ok_or(EngineError::NoLayer(id))?;
-    // fork: a layer's live filters re-render from its own pixels (UPSTREAM.md › Live Effects).
+    // fork(live-effects): a layer's live filters re-render from its own pixels (UPSTREAM.md › Live Effects).
     if !matches!(l.content, LayerContent::Smart(_)) && l.effects.live.is_some() {
         return crate::fx_layer_cmds::refresh_live_layer_in(doc, id, ctx);
     }

@@ -244,7 +244,7 @@ pub fn indicators(
         if as_image.is_some() {
             items.push((Indicator::VectorAsImage, ICON_W));
         }
-        // fork: the Effects rings sit at the row's far right, past the lock (Magnus 2026-12-06).
+        // fork(live-effects): the Effects rings sit at the row's far right, past the lock (Magnus 2026-12-06).
         if has_smart {
             items.push((Indicator::SmartFilters, ICON_W));
         }
@@ -307,7 +307,7 @@ pub fn indicators(
             Indicator::SmartFilters => {
                 let enabled = matches!(&l.content, photocraft_doc::LayerContent::Smart(sm) if sm.filters_enabled);
                 crate::smart_ui::paint_badge(painter, r.center(), if enabled { t.icon } else { t.text_faint });
-                ui.interact(r, ui.scope_id().with(("smart-filters-badge", l.id.0)), Sense::hover()).on_hover_text(tl!("Effects")); // fork: one Effects list
+                ui.interact(r, ui.scope_id().with(("smart-filters-badge", l.id.0)), Sense::hover()).on_hover_text(tl!("Effects")); // fork(live-effects): one Effects list
             }
             Indicator::FxTriangle => {
                 let resp = ui.interact(r, ui.scope_id().with(("fx-disclosure", l.id.0)), Sense::click());
@@ -318,7 +318,7 @@ pub fn indicators(
                     actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": !fx_open, "all": all})));
                 }
                 let (verb, name) = (if fx_open { tl!("Collapse") } else { tl!("Expand") }, l.name.clone());
-                // fork: one Effects list (UPSTREAM.md › Live Effects).
+                // fork(live-effects): one Effects list (UPSTREAM.md › Live Effects).
                 let tip = if fx_open {
                     tl!("Hide the layer's effects  ({key}-click: all layers)")
                 } else {

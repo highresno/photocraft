@@ -721,7 +721,7 @@ fn overlay_common(c: &mut FxCommon, p: &Value) {
     if let Some(x) = f_of(p, "opacity") {
         c.opacity = (x / 100.0).clamp(0.0, 1.0);
     }
-    // fork: Ignore Artboard Edges (UPSTREAM.md › Effects ignore artboard edges).
+    // fork(live-effects): Ignore Artboard Edges (UPSTREAM.md › Effects ignore artboard edges).
     overlay_bool(p, "ignoreCanvasEdges", &mut c.ignore_canvas_edges);
 }
 
@@ -886,7 +886,7 @@ fn overlay_bevel(bv: &mut Bevel, p: &Value) {
     }
     overlay_contour(p, "glossContour", &mut bv.gloss_contour);
     overlay_bool(p, "glossAntiAlias", &mut bv.gloss_anti_alias);
-    // fork: Ignore Artboard Edges (UPSTREAM.md › Effects ignore artboard edges).
+    // fork(live-effects): Ignore Artboard Edges (UPSTREAM.md › Effects ignore artboard edges).
     overlay_bool(p, "ignoreCanvasEdges", &mut bv.ignore_canvas_edges);
     if let Some(blend) = p.get("highlightBlend").and_then(Value::as_str).and_then(blend_from_str) {
         bv.highlight.blend = blend;
@@ -980,7 +980,7 @@ pub fn kind_of(e: &Effect) -> &'static str {
 }
 
 /// One `layer.layerStyle.replace` entry (`{kind, params, fx?}`) as an effect, with the pattern it
-/// needs added to the document (fork: also builds live effect stages, UPSTREAM.md › Live Effects).
+/// needs added to the document (fork(live-effects): also builds live effect stages, UPSTREAM.md › Live Effects).
 pub(crate) fn build_entry(s: &Session, e: &Value, cmd: &str) -> Result<(Effect, Option<photocraft_doc::Pattern>)> {
     let kind = e.get("kind").and_then(Value::as_str).ok_or_else(|| bad(cmd, "each effect needs a `kind` string"))?;
     let mut params = match e.get("params") {
@@ -1042,7 +1042,7 @@ fn replace_effects(s: &mut Session, p: &Value) -> Result<Value> {
     let mut list = Vec::with_capacity(entries.len());
     let mut pats = Vec::new();
     for e in entries {
-        let (fx, pat) = build_entry(s, e, CMD)?; // fork: shared with live effect stages
+        let (fx, pat) = build_entry(s, e, CMD)?; // fork(live-effects): shared with live effect stages
         if let Some(pat) = pat {
             pats.push(pat);
         }
@@ -1237,7 +1237,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 if let Some(effect) = p.get("effect").filter(|v| !v.is_null()) {
                     return delete_effect(s, p, effect);
                 }
-                // fork: one Effects list: live effects and a smart object's filters clear too
+                // fork(live-effects): one Effects list: live effects and a smart object's filters clear too
                 // (UPSTREAM.md › Live Effects).
                 let ids =
                     crate::extra_cmds::style_targets(s, p, |l| !l.effects.items.is_empty() || l.filter_stack().is_some_and(|sm| !sm.smart_filters.is_empty()))?;

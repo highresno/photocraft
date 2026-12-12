@@ -1662,7 +1662,7 @@ fn native_digest_cache_misses_after_copy_on_write_and_keeps_recently_used_source
 /// applying; without it the params merge, as partial edits rely on. Either way it is one undo.
 #[test]
 fn set_params_replace_drops_the_keys_it_leaves_out() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let mut s = session(8);
     paint(&mut s);
     convert(&mut s);

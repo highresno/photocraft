@@ -220,7 +220,7 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
             items: l.effects.items.clone(),
             psd_raw: opt_blob(&l.effects.psd_raw, sink),
             reference: l.effects.reference,
-            live: live_m(&l.effects, sink), // fork: UPSTREAM.md › Live Effects
+            live: live_m(&l.effects, sink), // fork(live-effects): UPSTREAM.md › Live Effects
         },
         label: l.label,
         content,
@@ -331,7 +331,7 @@ fn effects_m(e: &Effects, sink: &mut dyn Sink) -> EffectsM {
     EffectsM { enabled: e.enabled, items: e.items.clone(), psd_raw: opt_blob(&e.psd_raw, sink), reference: e.reference, live: live_m(e, sink) }
 }
 
-/// fork: a layer's live filters (UPSTREAM.md › Live Effects).
+/// fork(live-effects): a layer's live filters (UPSTREAM.md › Live Effects).
 fn live_m(e: &Effects, sink: &mut dyn Sink) -> Option<LiveM> {
     let sm = e.live.as_deref()?;
     Some(LiveM {
@@ -446,7 +446,7 @@ impl Loader<'_> {
         m.as_ref().map(|s| self.surface(s)).transpose()
     }
 
-    /// fork: a layer's live filters (UPSTREAM.md › Live Effects).
+    /// fork(live-effects): a layer's live filters (UPSTREAM.md › Live Effects).
     fn live(&mut self, m: &Option<LiveM>) -> Result<Option<Box<SmartObject>>> {
         let Some(m) = m else { return Ok(None) };
         let mut sm = SmartObject::live();
@@ -480,7 +480,7 @@ impl Loader<'_> {
         Ok(out)
     }
 
-    /// fork: the live stages' own masks (UPSTREAM.md › Live Effects).
+    /// fork(live-effects): the live stages' own masks (UPSTREAM.md › Live Effects).
     fn stage_masks(&mut self, m: &Option<LiveM>) -> Result<Vec<(u64, LayerMask)>> {
         let Some(m) = m else { return Ok(Vec::new()) };
         m.stage_masks
@@ -526,7 +526,7 @@ impl Loader<'_> {
                         items: a.effects.items.clone(),
                         psd_raw: self.opt_blob(&a.effects.psd_raw)?,
                         reference: a.effects.reference,
-                        live: self.live(&a.effects.live)?, // fork: UPSTREAM.md › Live Effects
+                        live: self.live(&a.effects.live)?, // fork(live-effects): UPSTREAM.md › Live Effects
                         stage_masks: self.stage_masks(&a.effects.live)?,
                     },
                 }),
@@ -692,7 +692,7 @@ impl Loader<'_> {
                 items: m.effects.items.clone(),
                 psd_raw: self.opt_blob(&m.effects.psd_raw)?,
                 reference: m.effects.reference,
-                live: self.live(&m.effects.live)?, // fork: UPSTREAM.md › Live Effects
+                live: self.live(&m.effects.live)?, // fork(live-effects): UPSTREAM.md › Live Effects
                 stage_masks: self.stage_masks(&m.effects.live)?,
             },
             label: m.label,

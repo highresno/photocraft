@@ -358,7 +358,7 @@ fn main() -> eframe::Result {
     photocraft_engine::hr_vector_layer::set_enabled(true);
     // fork: Illustrator-style artboards, no Photoshop canvas (UPSTREAM.md › Illustrator-style artboards).
     photocraft_engine::artboard_cmds::hr_model::set_enabled(true);
-    // fork: slow live Effects render in the background (UPSTREAM.md › Live Effects).
+    // fork(live-effects): slow live Effects render in the background (UPSTREAM.md › Live Effects).
     photocraft_engine::cmd::hr_live_async::set_enabled(true);
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(done) = craft_update::self_update::finish(&photocraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>()) {

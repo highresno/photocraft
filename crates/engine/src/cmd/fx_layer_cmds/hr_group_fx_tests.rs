@@ -1,4 +1,4 @@
-//! fork: Effects on a group run on its children's composite (UPSTREAM.md › Live Effects).
+//! fork(live-effects): Effects on a group run on its children's composite (UPSTREAM.md › Live Effects).
 
 use super::*;
 use crate::Session;
@@ -164,7 +164,7 @@ fn a_group_with_a_blur_goes_to_psd_as_a_smart_object_with_its_filter() {
     assert!(back.layers.iter().any(|l| l.is_group() && l.live_group()), "Photo opens its own group again");
 }
 
-/// fork: a fill layer (a new document's Background) takes filters as Effects on its fill.
+/// fork(live-effects): a fill layer (a new document's Background) takes filters as Effects on its fill.
 #[test]
 fn a_filter_on_a_fill_layer_is_a_live_effect_on_its_fill() {
     let mut s = Session::new();

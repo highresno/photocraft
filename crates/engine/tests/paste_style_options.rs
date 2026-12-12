@@ -58,7 +58,7 @@ fn layer(s: &Session, id: LayerId) -> &Layer {
 }
 
 fn assert_style(actual: &Layer, source: &Layer) {
-    // fork: a pasted Effects list is its own copy of the stack, with its own contents id.
+    // fork(live-effects): a pasted Effects list is its own copy of the stack, with its own contents id.
     let mut effects = actual.effects.clone();
     if let (Some(a), Some(b)) = (effects.live.as_mut(), source.effects.live.as_ref()) {
         a.contents_id = b.contents_id;

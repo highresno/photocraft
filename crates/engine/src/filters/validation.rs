@@ -167,7 +167,7 @@ pub(crate) fn validate_params(id: &str, params: &Value) -> Result<()> {
                 "shapeOriginType" if id == "filter.blur.shapeBlur" => (value.as_i64() == Some(9), "the recorded custom-shape origin 9".into()),
                 "layer" => (value.as_u64().is_some() || value.is_string(), "an unsigned layer id or layer name".into()),
                 "coalesce" => (value.is_string(), "a string".into()),
-                // fork: apply to the pixels instead of as a live filter (UPSTREAM.md › Live Effects).
+                // fork(live-effects): apply to the pixels instead of as a live filter (UPSTREAM.md › Live Effects).
                 "destructive" => (value.is_boolean(), "true or false".into()),
                 "target" => (
                     value.as_str().is_some_and(|s| matches!(s, "pixels" | "mask" | "filterMask" | "quickMask"))

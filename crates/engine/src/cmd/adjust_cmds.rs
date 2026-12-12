@@ -331,7 +331,7 @@ pub(crate) fn has_adjustable(s: &Session) -> std::result::Result<(), String> {
     match &l.content {
         LayerContent::Raster(_) => Ok(()),
         LayerContent::Smart(sm) if sm.cache.is_some() => Ok(()),
-        // fork: type, shape, fill and group layers take it as a live Effect (UPSTREAM.md › Live Effects).
+        // fork(live-effects): type, shape, fill and group layers take it as a live Effect (UPSTREAM.md › Live Effects).
         _ if crate::fx_layer_cmds::takes_live_filters(l) => Ok(()),
         other => Err(format!("active layer is {} {} layer, not a pixel layer", other.article(), other.kind_name())),
     }
@@ -348,7 +348,7 @@ pub(crate) fn adjust_as_smart_filter(s: &mut Session, kind: &str, label: &str, p
     }
     let Ok(id) = crate::commands::layer_param(s, p) else { return Ok(false) };
     let smart = s.active().is_some_and(|d| matches!(d.doc.layer(id).map(|l| &l.content), Some(LayerContent::Smart(_))));
-    // fork: on a pixel, type, shape, fill or group layer the adjustment is a live Effect
+    // fork(live-effects): on a pixel, type, shape, fill or group layer the adjustment is a live Effect
     // (UPSTREAM.md › Live Effects); `"destructive": true` edits the pixels as before.
     let live = !smart && crate::fx_layer_cmds::adjustments_go_live() && !crate::channel_cmds::edits_channel(s) && s.active().and_then(|d| d.doc.layer(id)).is_some_and(|l| crate::fx_layer_cmds::goes_live(l, p));
     if !smart && !live {

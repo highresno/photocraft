@@ -53,7 +53,7 @@ fn document_to_psd_sized_with_patterns(
     size_limit: u64,
     patterns: Option<&[photocraft_doc::PsdGlobalBlock]>,
 ) -> (PsdFile, Vec<String>) {
-    // fork: layers with live filters are written as they look (UPSTREAM.md › Live Effects).
+    // fork(live-effects, smart-objects-io): layers with live filters are written as they look (UPSTREAM.md › Live Effects).
     let baked = bake_live_filters(doc);
     let doc = baked.as_ref().unwrap_or(doc);
     let layerless_limit = opts.size_limit_psb.then_some(size_limit);
@@ -503,7 +503,7 @@ pub(super) fn mask_parameters(user: Option<(f32, f32)>, vector: Option<(f32, f32
     (flags != 0).then_some(MaskParameters { flags, ..p })
 }
 
-/// fork: `doc` with every layer whose live filters show baked into a pixel layer of what it shows,
+/// fork(live-effects, smart-objects-io): `doc` with every layer whose live filters show baked into a pixel layer of what it shows,
 /// so Photoshop sees the same picture; `None` when no layer has any (UPSTREAM.md › Live Effects).
 fn bake_live_filters(doc: &Document) -> Option<Document> {
     fn any(layers: &[photocraft_doc::Layer]) -> bool {
@@ -558,10 +558,10 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
     }
     fn bake(doc: &Document, layers: &mut [photocraft_doc::Layer]) {
         for l in layers {
-            // fork: a baked render already shows the layer at its Fill (UPSTREAM.md › Fill hides
+            // fork(live-effects, smart-objects-io): a baked render already shows the layer at its Fill (UPSTREAM.md › Fill hides
             // the layer, not its Effects).
             let fill_baked = l.fill_in_stack();
-            // fork: a group with Effects is written as their pixels; Photo keeps the group as it
+            // fork(live-effects, smart-objects-io): a group with Effects is written as their pixels; Photo keeps the group as it
             // is, children unbaked (UPSTREAM.md › Live Effects).
             let pristine = (l.is_group() && l.live_view().is_some() && styles_only(l).is_none()).then(|| l.clone());
             if let Some(ch) = l.children_mut() {
@@ -608,7 +608,7 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
                 keep_original(doc, &original, l);
                 continue;
             }
-            // fork: filters Photoshop knows go to it as a Smart Object with Smart Filters, its
+            // fork(live-effects, smart-objects-io): filters Photoshop knows go to it as a Smart Object with Smart Filters, its
             // contents the layer (or the group's layers) as they are: still editable there.
             if let Some(shown) = l.live_view().cloned()
                 && !(fill_baked && l.fill_opacity < 1.0)
@@ -663,12 +663,12 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
             }
         }
     }
-    /// fork: layer `l` (live filters only, each one Photoshop has, no effect masks painted, no
+    /// fork(live-effects, smart-objects-io): layer `l` (live filters only, each one Photoshop has, no effect masks painted, no
     /// channel limits) as a Smart Object whose contents are the layer itself (a group: its
     /// layers), the filters its Smart Filters and `shown` its pixels. `None` when Photoshop
     /// couldn't show the same stack.
     ///
-    /// fork: layer effects before the first filter go on the layer inside (Photoshop draws them
+    /// fork(live-effects, smart-objects-io): layer effects before the first filter go on the layer inside (Photoshop draws them
     /// before the Smart Filters), effects after the last one are returned for the Smart Object
     /// layer itself (drawn after them), so a type layer with a shadow and a blur stays editable
     /// text in Photoshop. Effects between filters can't be written that way: `None`.

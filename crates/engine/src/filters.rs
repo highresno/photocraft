@@ -239,7 +239,7 @@ pub(crate) fn apply_filter_to_surface_in(
     let sel_bounds = selection.map(photocraft_raster::Surface::content_bounds);
     let content = surf.content_bounds();
     let area = algo::output_area(&fp, content, bounds, sel_bounds);
-    // fork: live and smart filters are admitted like a destructive filter, so a filter on a huge
+    // fork(live-effects): live and smart filters are admitted like a destructive filter, so a filter on a huge
     // layer is refused with an error instead of running out of memory (UPSTREAM.md › Live Effects).
     let _working =
         photocraft_raster::memory::try_reserve_operation(algo::working_bytes(&fp, area, bounds, surf.format().channels())).map_err(EngineError::Other)?;
@@ -262,11 +262,11 @@ pub(crate) fn has_filterable_layer(s: &Session) -> std::result::Result<(), Strin
     match &l.content {
         LayerContent::Raster(_) => Ok(()),
         LayerContent::Smart(sm) if sm.cache.is_some() => Ok(()),
-        // fork: filters on type and shape layers are live filters (UPSTREAM.md › Live Effects).
+        // fork(live-effects): filters on type and shape layers are live filters (UPSTREAM.md › Live Effects).
         LayerContent::Text(_) | LayerContent::Shape(_) if crate::fx_layer_cmds::takes_live_filters(l) => Ok(()),
-        // fork: a group or Vector layer takes the filter as an Effect on its composite.
+        // fork(live-effects): a group or Vector layer takes the filter as an Effect on its composite.
         LayerContent::Group(_) if crate::fx_layer_cmds::takes_live_filters(l) => Ok(()),
-        // fork: a fill layer takes it as an Effect on its fill.
+        // fork(live-effects): a fill layer takes it as an Effect on its fill.
         LayerContent::Fill(_) if crate::fx_layer_cmds::takes_live_filters(l) => Ok(()),
         other => Err(format!("filters need a pixel layer (active layer is {} {} layer)", other.article(), other.kind_name())),
     }
@@ -349,10 +349,10 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
             }
             let mut fp = fp.clone();
             crate::filters_ext::resolve_in_layer(&mut fp, l, bounds);
-            // fork: on a pixel, type or shape layer a filter is live: kept as a live filter on the
+            // fork(live-effects): on a pixel, type or shape layer a filter is live: kept as a live filter on the
             // layer and re-run from its own pixels, so its settings can change at any time; params
             // `"destructive": true` apply it to the pixels instead (UPSTREAM.md › Live Effects).
-            // fork: a filter on some colour channels is live too; the channels go in its params.
+            // fork(live-effects): a filter on some colour channels is live too; the channels go in its params.
             let live = crate::fx_layer_cmds::takes_live_filters(l)
                 && (colors.is_none() || !changes_alpha)
                 && p.get("destructive").and_then(Value::as_bool) != Some(true);

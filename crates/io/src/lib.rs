@@ -71,7 +71,7 @@ mod pdf_editable;
 mod pdf_import;
 mod pdn;
 pub use pcraft_cache::PcraftExportCache;
-mod hr_psd_layers; // fork: UPSTREAM.md › Live Effects
+mod hr_psd_layers; // fork(live-effects, smart-objects-io): UPSTREAM.md › Live Effects
 pub mod pixels;
 pub mod psd_budget;
 mod psd_export;

@@ -58,7 +58,7 @@ pub fn preview_page(doc: &Document, source: Rect, factor: u32, interrupt: Interr
         if let Some(c) = &mut l.fill_cache {
             c.surface = shrink(&c.surface, r, k, last, i)?;
         }
-        // fork: live filters' render, which the layer shows (UPSTREAM.md › Live Effects).
+        // fork(live-effects): live filters' render, which the layer shows (UPSTREAM.md › Live Effects).
         if let Some(c) = l.effects.live.as_mut().and_then(|sm| sm.cache.as_mut()) {
             *c = shrink(c, r, k, last, i)?;
         }

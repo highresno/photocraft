@@ -118,7 +118,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
             return Ok(());
         }
         crate::commands::check_pixels_unlocked(doc, layer)?;
-        // fork: on a pixel, type, shape, fill or group layer a plug-in filter is a live Effect
+        // fork(live-effects): on a pixel, type, shape, fill or group layer a plug-in filter is a live Effect
         // (UPSTREAM.md › Live Effects).
         if doc.layer(layer).is_some_and(|l| crate::fx_layer_cmds::goes_live(l, p)) {
             let sf = SmartFilter {

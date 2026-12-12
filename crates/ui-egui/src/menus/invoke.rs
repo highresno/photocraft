@@ -466,7 +466,7 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
             let st = app.session.active().ok_or("no document open")?;
             let layer = params.get("layer").and_then(Value::as_u64).map(photocraft_doc::LayerId).or(st.active_layer).ok_or("no layer selected")?;
             let Some(sm) = st.doc.layer(layer).and_then(|l| l.filter_stack()) else {
-                return Err("the layer has no effects".into()); // fork: live effects
+                return Err("the layer has no effects".into()); // fork(live-effects): live effects
             };
             let index = match params.get("index") {
                 Some(v) => v.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or("invalid Smart Filter index")?,
@@ -475,7 +475,7 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
             crate::smart_filter_dialog::open(app, layer, index).map(|id| json!({"dialog": id}))
         }
         "layer.layerStyle.blendingOptions" if params.as_object().is_none_or(|o| o.is_empty()) => {
-            // fork: the small Blending Options overlay, not the old Effects window (UPSTREAM.md ›
+            // fork(live-effects): the small Blending Options overlay, not the old Effects window (UPSTREAM.md ›
             // Live Effects).
             app.session.active().and_then(|s| s.active_layer).ok_or("no active layer")?;
             crate::panels::hr_fx_props::open_blending(app, ctx);
@@ -616,7 +616,7 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
             && ls.strip_prefix("layer.layerStyle.").is_some_and(|k| crate::layer_style::KINDS.iter().any(|(kind, _)| *kind == k)) =>
         {
             let kind = &ls["layer.layerStyle.".len()..];
-            // fork: adds a new effect and opens only its settings (UPSTREAM.md › Live Effects).
+            // fork(live-effects): adds a new effect and opens only its settings (UPSTREAM.md › Live Effects).
             crate::layer_style::add_effect(app, ctx, None, kind)
         }
         "layer.videoLayers.reloadFrame" => {

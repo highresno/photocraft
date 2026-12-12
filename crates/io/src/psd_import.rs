@@ -1391,7 +1391,7 @@ fn finish_import(mut doc: Document, mut cx: Ctx<'_>, ctl: &photocraft_raster::In
     cx.warnings.extend(warnings);
     crate::slices_map::import(&mut doc);
     cx.warnings.extend(crate::text_styles_map::import(&mut doc));
-    cx.warnings.extend(crate::hr_psd_layers::restore(&mut doc)); // fork: UPSTREAM.md › Live Effects
+    cx.warnings.extend(crate::hr_psd_layers::restore(&mut doc)); // fork(live-effects, smart-objects-io): UPSTREAM.md › Live Effects
     if ctl.cancelled() {
         return None;
     }

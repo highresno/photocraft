@@ -16,7 +16,7 @@ pub mod comps;
 pub mod effects;
 pub mod frame;
 pub mod hr_anim; // fork: UPSTREAM.md › Animation mode
-pub mod hr_fill; // fork: UPSTREAM.md › Fill hides the layer, not its Effects
+pub mod hr_fill; // fork(live-effects): UPSTREAM.md › Fill hides the layer, not its Effects
 pub mod hr_mask_frames; // fork: UPSTREAM.md › Animation mode (Mask per Frame)
 pub mod hr_xform; // fork: UPSTREAM.md › Non-destructive layer transforms
 pub mod import_conversion;
@@ -311,19 +311,19 @@ pub struct Effects {
     /// strokes and glows) anchor their tiling. It moves with the layer. `None` = the layer's
     /// top-left.
     pub reference: Option<(f64, f64)>,
-    /// fork: live filters (UPSTREAM.md › Live Effects): a stand-in smart object (source
+    /// fork(live-effects): live filters (UPSTREAM.md › Live Effects): a stand-in smart object (source
     /// [`LIVE_SOURCE`], no bytes) whose smart filters run on the layer's own pixels
     /// ([`Layer::source_surface`]); its `cache` is what the layer shows ([`Layer::surface`]).
     pub live: Option<Box<SmartObject>>,
-    /// fork: each live stage's own mask, by the stage's id (the `"__hrId"` key in its params), so
+    /// fork(live-effects): each live stage's own mask, by the stage's id (the `"__hrId"` key in its params), so
     /// it moves with the stage (UPSTREAM.md › Live Effects).
     pub stage_masks: Vec<(u64, LayerMask)>,
 }
 
-/// fork: the embedded "file name" of a layer's live filter stack ([`Effects::live`]).
+/// fork(live-effects): the embedded "file name" of a layer's live filter stack ([`Effects::live`]).
 pub const LIVE_SOURCE: &str = "photocraft-live-filters";
 
-/// fork: the command id of a layer effect (shadow, stroke...) inside a filter stack.
+/// fork(live-effects): the command id of a layer effect (shadow, stroke...) inside a filter stack.
 pub const STYLE_STAGE: &str = "layer.liveEffects.style";
 
 /// fork: command ids of vector effects (Symmetry, Offset Path) in a Vector layer's Effects list
@@ -347,12 +347,12 @@ pub fn is_vector_filter(f: &SmartFilter) -> bool {
 }
 
 impl SmartObject {
-    /// fork: an empty live filter stack for [`Effects::live`].
+    /// fork(live-effects): an empty live filter stack for [`Effects::live`].
     pub fn live() -> SmartObject {
         SmartObject::new(SmartSource::Embedded { file_name: LIVE_SOURCE.into(), bytes: Arc::new(Vec::new()) }, Affine::IDENTITY, None)
     }
 
-    /// fork: whether this is a layer's live filter stack.
+    /// fork(live-effects): whether this is a layer's live filter stack.
     pub fn is_live(&self) -> bool {
         matches!(&self.source, SmartSource::Embedded { file_name, bytes } if file_name == LIVE_SOURCE && bytes.is_empty())
     }
@@ -812,13 +812,13 @@ impl Layer {
             _ => None,
         }
     }
-    /// What the layer shows: its live filters' result when it has any (fork: UPSTREAM.md › Live
+    /// What the layer shows: its live filters' result when it has any (fork(live-effects): UPSTREAM.md › Live
     /// Effects), else [`Layer::source_surface`]. Renderers read this; edits read the source.
     pub fn surface(&self) -> Option<&Surface> {
         self.live_view().or_else(|| self.source_surface())
     }
 
-    /// fork: the live filter stack (on and with a visible filter) and its rendered pixels.
+    /// fork(live-effects): the live filter stack (on and with a visible filter) and its rendered pixels.
     pub fn live_view(&self) -> Option<&Surface> {
         if !self.live_active() {
             return None;
@@ -826,8 +826,8 @@ impl Layer {
         self.effects.live.as_ref()?.cache.as_ref()
     }
 
-    /// fork: whether the layer's live filters change what it shows.
-    /// fork: whether the layer's masks cut its pixels before its effects run, inside its filter
+    /// fork(live-effects): whether the layer's live filters change what it shows.
+    /// fork(live-effects): whether the layer's masks cut its pixels before its effects run, inside its filter
     /// stack (so the compositor must not apply them again): live effects, or a smart object whose
     /// stack holds a layer effect (UPSTREAM.md › Live Effects).
     pub fn masks_in_stack(&self) -> bool {
@@ -836,7 +836,7 @@ impl Layer {
     }
 
     pub fn live_active(&self) -> bool {
-        // fork: a group (a Vector layer too) takes Effects on its children's composite, a fill
+        // fork(live-effects): a group (a Vector layer too) takes Effects on its children's composite, a fill
         // layer on its fill.
         let group = matches!(&self.content, LayerContent::Group(g) if g.artboard.is_none());
         (group || matches!(self.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Smart(_) | LayerContent::Fill(_)))
@@ -845,13 +845,13 @@ impl Layer {
             && self.effects.live.as_ref().is_some_and(|sm| sm.filters_enabled && sm.smart_filters.iter().any(|f| f.visible && !is_vector_filter(f)))
     }
 
-    /// fork: a group whose Effects list renders: the compositor draws its rendered pixels
+    /// fork(live-effects): a group whose Effects list renders: the compositor draws its rendered pixels
     /// ([`Layer::live_view`]) instead of compositing its children (UPSTREAM.md › Live Effects).
     pub fn live_group(&self) -> bool {
         self.is_group() && self.live_view().is_some()
     }
 
-    /// fork: the smart filter stack the Layers panel and the smart filter commands edit: a smart
+    /// fork(live-effects): the smart filter stack the Layers panel and the smart filter commands edit: a smart
     /// object's own, else the layer's live filters.
     pub fn filter_stack(&self) -> Option<&SmartObject> {
         match &self.content {
@@ -860,7 +860,7 @@ impl Layer {
         }
     }
 
-    /// fork: [`Layer::filter_stack`], for editing.
+    /// fork(live-effects): [`Layer::filter_stack`], for editing.
     pub fn filter_stack_mut(&mut self) -> Option<&mut SmartObject> {
         match &mut self.content {
             LayerContent::Smart(sm) => Some(sm),

@@ -24,7 +24,7 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
     let mut keys = crate::menu_keys::Keys::load(ui.ctx());
     keys.take_first_row(&mut nav);
     nav.underline = keys.show_underlines(ui.ctx());
-    let translated: Vec<String> = TOP_MENUS.iter().map(|top| crate::i18n::tr(lang, crate::menus::top_title(top)).to_string()).collect(); // fork: top_title
+    let translated: Vec<String> = TOP_MENUS.iter().map(|top| crate::i18n::tr(lang, crate::menus::top_title(top)).to_string()).collect(); // fork(live-effects): top_title
     let preferred: Vec<Option<char>> = TOP_MENUS.iter().map(|top| crate::menu_keys::TOP_PREFERRED.iter().find(|(t, _)| t == top).map(|(_, c)| *c)).collect();
     // A title with no Latin letter shows its English key: "文件(F)" (#5863).
     let (top_labels, top_mnemonics) = crate::menu_keys::localized(&translated, &TOP_MENUS, &preferred);
@@ -105,7 +105,7 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
                                 render_level_rows(ui, &mine, 1, &mut clicked, nav);
                             });
                         } else if *top == "Filter" {
-                            // fork: search, Pixel and Vector tabs (UPSTREAM.md › Effects menu tabs, › Effects menu layout).
+                            // fork(live-effects): search, Pixel and Vector tabs (UPSTREAM.md › Effects menu tabs, › Effects menu layout).
                             super::hr_effects_tabs::content(app_ref, ui, &mine, opening, &mut clicked, &mut nav);
                         } else {
                             render_level(ui, &mine, 1, &mut clicked, &mut nav);
@@ -141,7 +141,7 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
     }
     // fork: Ctrl-click a Window panel picks it for Focus mode (UPSTREAM.md › Focus mode).
     let clicked = clicked.filter(|id| !crate::panels::hr_focus_mode::menu_click(app, ui.ctx(), id));
-    // fork: a vector effect from the Effects menu's Vector tab (UPSTREAM.md › Effects menu tabs).
+    // fork(live-effects): a vector effect from the Effects menu's Vector tab (UPSTREAM.md › Effects menu tabs).
     let clicked = clicked.filter(|id| !super::hr_effects_tabs::run_vector(app, ui.ctx(), id));
     if let Some(id) = clicked {
         let ctx = ui.ctx().clone();

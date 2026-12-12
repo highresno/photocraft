@@ -12,13 +12,13 @@ pub(super) fn smart(doc: &Document, id: LayerId) -> Result<&SmartObject> {
     }
 }
 
-/// fork: the smart filter stack of layer `id`: a smart object's, else its live filters
+/// fork(live-effects): the smart filter stack of layer `id`: a smart object's, else its live filters
 /// (UPSTREAM.md › Live Effects).
 pub(super) fn stack(doc: &Document, id: LayerId) -> Result<&SmartObject> {
     doc.layer(id).ok_or(EngineError::NoLayer(id))?.filter_stack().ok_or_else(|| other("the layer has no effects"))
 }
 
-/// fork: [`stack`], for editing.
+/// fork(live-effects): [`stack`], for editing.
 pub(super) fn stack_mut(doc: &mut Document, id: LayerId) -> Result<&mut SmartObject> {
     doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.filter_stack_mut().ok_or_else(|| other("the layer has no effects"))
 }
@@ -35,7 +35,7 @@ pub(super) fn smart_mut(doc: &mut Document, id: LayerId) -> Result<&mut SmartObj
 /// Photoshop adds with the first smart filter.
 pub(crate) fn filter_mask_paintable(l: &Layer) -> std::result::Result<(), String> {
     match &l.content {
-        // fork: live filters have a filter mask too (UPSTREAM.md › Live Effects).
+        // fork(live-effects): live filters have a filter mask too (UPSTREAM.md › Live Effects).
         _ if !matches!(l.content, LayerContent::Smart(_)) && l.effects.live.as_ref().is_some_and(|sm| !sm.smart_filters.is_empty()) => Ok(()),
         LayerContent::Smart(sm) if !sm.smart_filters.is_empty() => Ok(()),
         LayerContent::Smart(_) => Err(format!("smart object \"{}\" has no smart filters, so no filter mask", l.name)),
@@ -49,7 +49,7 @@ pub(crate) fn filter_mask_paintable(l: &Layer) -> std::result::Result<(), String
 pub(crate) fn filter_mask_surface(doc: &mut Document, id: LayerId) -> Result<&mut Surface> {
     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
     filter_mask_paintable(l).map_err(EngineError::Other)?;
-    // fork: the targeted live stage's own mask (UPSTREAM.md › Live Effects).
+    // fork(live-effects): the targeted live stage's own mask (UPSTREAM.md › Live Effects).
     if crate::fx_layer_cmds::stage_mask_target(id).is_some() {
         return crate::fx_layer_cmds::stage_mask_surface(l).ok_or_else(|| other("that effect has no mask"));
     }
@@ -60,7 +60,7 @@ pub(crate) fn filter_mask_surface(doc: &mut Document, id: LayerId) -> Result<&mu
 /// Re-renders smart object `id` after its filter mask was painted, filled or filtered, so the
 /// stroke shows (where the mask is black the smart filters don't). Part of the same history step.
 pub(crate) fn refresh_after_filter_mask_edit(doc: &mut Document, id: LayerId) -> Result<()> {
-    // fork: and live filters (UPSTREAM.md › Live Effects).
+    // fork(live-effects): and live filters (UPSTREAM.md › Live Effects).
     if matches!(doc.layer(id).map(|l| &l.content), Some(LayerContent::Smart(_))) || doc.layer(id).is_some_and(|l| l.effects.live.is_some()) {
         refresh_or_fail(doc, id)
     } else {
@@ -69,7 +69,7 @@ pub(crate) fn refresh_after_filter_mask_edit(doc: &mut Document, id: LayerId) ->
 }
 
 fn smart_mut_of(l: &mut Layer) -> Result<&mut SmartObject> {
-    // fork: live filters' mask too (UPSTREAM.md › Live Effects).
+    // fork(live-effects): live filters' mask too (UPSTREAM.md › Live Effects).
     l.filter_stack_mut().ok_or_else(|| other("the layer is not a smart object"))
 }
 
@@ -103,7 +103,7 @@ pub(crate) fn add_smart_filter_in(
             sm.filter_mask = Some(mask_from_selection(sel));
         }
         sm.smart_filters.push(sf);
-        // fork: the new stage gets its id before the render, so the render's cache keys match
+        // fork(live-effects): the new stage gets its id before the render, so the render's cache keys match
         // every later render (UPSTREAM.md › Live Effects).
         if let Some(l) = doc.layer_mut(id) {
             crate::fx_layer_cmds::tidy_stages(l);
@@ -127,15 +127,15 @@ pub(crate) fn add_smart_filter_in(
 /// a long filter stack recomputes.
 pub(super) fn edit_filters(s: &mut Session, p: &Value, label: &str, f: impl FnOnce(&mut SmartObject) -> Result<()>) -> Result<Value> {
     let id = layer_param(s, p)?;
-    let mut edited = stack(&s.active().ok_or(EngineError::NoDocument)?.doc, id)?.clone(); // fork: live filters
+    let mut edited = stack(&s.active().ok_or(EngineError::NoDocument)?.doc, id)?.clone(); // fork(live-effects): live filters
     f(&mut edited)?;
     crate::jobs::edit_job(
         s,
         label,
         move |doc, _, ctx| {
-            *stack_mut(doc, id)? = edited; // fork: live filters
+            *stack_mut(doc, id)? = edited; // fork(live-effects): live filters
             if let Some(l) = doc.layer_mut(id) {
-                crate::fx_layer_cmds::tidy_stages(l); // fork: ids before the render (see above)
+                crate::fx_layer_cmds::tidy_stages(l); // fork(live-effects): ids before the render (see above)
             }
             refresh_or_fail_in(doc, id, ctx)
         },
@@ -211,7 +211,7 @@ pub(super) fn set_filter_params(s: &mut Session, p: &Value) -> Result<Value> {
     let new_path = crate::filters_ext::map_path(&new).is_some();
     let (displace, shape_params) = {
         let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
-        let sm = stack(doc, layer_param(s, p)?)?; // fork: live filters
+        let sm = stack(doc, layer_param(s, p)?)?; // fork(live-effects): live filters
         let f = sm.smart_filters.get(filter_index(CMD, p, sm)?).ok_or_else(|| bad(CMD, "no smart filter at this index"))?;
         let nothing = json!({});
         let previous = if replace { &nothing } else { &f.params };
@@ -242,7 +242,7 @@ pub(super) fn set_filter_params(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(params) = shape_params {
             f.params = params;
         } else if replace {
-            let keep = crate::fx_layer_cmds::stage_id(f); // fork: live stage ids survive
+            let keep = crate::fx_layer_cmds::stage_id(f); // fork(live-effects): live stage ids survive
             f.params = new;
             if let (Some(k), Some(o)) = (keep, f.params.as_object_mut()) {
                 o.insert(crate::fx_layer_cmds::STAGE_ID.into(), json!(k));

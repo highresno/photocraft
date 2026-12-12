@@ -15,7 +15,7 @@ fn bad(msg: impl Into<String>) -> EngineError {
 
 fn has_effects(s: &Session) -> std::result::Result<(), String> {
     let d = s.active().ok_or("no document open")?;
-    // fork: effects in a layer's filter stack count too (UPSTREAM.md › Live Effects).
+    // fork(live-effects): effects in a layer's filter stack count too (UPSTREAM.md › Live Effects).
     if d.doc.walk().iter().any(|(_, _, l)| crate::fx_layer_cmds::has_any_effects(l)) { Ok(()) } else { Err("no layer has effects".into()) }
 }
 
@@ -53,7 +53,7 @@ fn set_visible(s: &mut Session, p: &Value) -> Result<Value> {
                 Some(i) => l.effects.items.get_mut(i).ok_or_else(|| bad(format!("layer {} has no effect at index {i}", id.0)))?.set_enabled(visible),
                 None => {
                     l.effects.enabled = visible;
-                    // fork: a smart object's effects are in its own stack (UPSTREAM.md › Live Effects).
+                    // fork(live-effects): a smart object's effects are in its own stack (UPSTREAM.md › Live Effects).
                     if let photocraft_doc::LayerContent::Smart(sm) = &mut l.content
                         && sm.smart_filters.iter().any(|f| f.command == crate::fx_layer_cmds::STYLE_STAGE)
                     {

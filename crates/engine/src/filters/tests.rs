@@ -154,7 +154,7 @@ fn enormous_global_filter_is_refused_before_allocating_and_preserves_document() 
 
 #[test]
 fn every_filter_command_runs_changes_pixels_and_undoes() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     for id in ALL {
         let mut s = session();
         paint_pattern(&mut s);
@@ -220,7 +220,7 @@ fn disabled_without_pixel_layer() {
 
 #[test]
 fn selection_limits_the_filter() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let mut s = session();
     paint_pattern(&mut s);
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
@@ -278,7 +278,7 @@ fn solarize_and_add_noise_process_untouched_reveal_all_masks() {
 
 #[test]
 fn minimum_signed_offset_matches_its_wrapped_distance() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     for depth in [8, 16, 32] {
         let make_session = || {
             let mut s = Session::new();
@@ -314,7 +314,7 @@ fn huge_offsets_clamp_instead_of_wrapping() {
 
 #[test]
 fn last_filter_repeats_with_same_params() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let mut s = session();
     paint_pattern(&mut s);
     assert!(!s.is_enabled("filter.lastFilter"));
@@ -357,7 +357,7 @@ fn recorded_last_filter_replays_the_filter_it_repeated() {
 
 #[test]
 fn last_filter_applies_to_the_active_layer() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     let mut s = session();
     paint_pattern(&mut s);
     let first = s.active().unwrap().active_layer.unwrap();
@@ -391,7 +391,7 @@ fn params_map_to_algorithm_units() {
 
 #[test]
 fn minimum_maximum_preserve_roundness() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     for depth in [8, 16, 32] {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 48, "height": 32, "depth": depth})).unwrap();

@@ -1,4 +1,4 @@
-//! fork: one effect's settings in the Properties panel (UPSTREAM.md › Live Effects).
+//! fork(live-effects): one effect's settings in the Properties panel (UPSTREAM.md › Live Effects).
 //!
 //! Clicking an effect's row in the Layers panel selects it; Properties then shows that effect's
 //! page (the same controls as the Effects dialog) instead of the layer's properties, with its
@@ -176,7 +176,7 @@ pub(crate) fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     true
 }
 
-/// fork: an edit made while the document's last effect render still runs waits for it and then
+/// fork(live-effects): an edit made while the document's last effect render still runs waits for it and then
 /// applies the newest values, instead of being refused: no progress dialog blocks the panel any
 /// more (UPSTREAM.md › Effect renders show no progress dialog).
 fn wait_for_render(app: &PhotocraftApp, ctx: &egui::Context) -> bool {
@@ -228,7 +228,7 @@ pub(crate) fn reveal_filter(app: &mut PhotocraftApp, ctx: &egui::Context, layer:
     app.ui.dock.collapsed.retain(|g| *g != crate::dock::Group::Properties);
 }
 
-/// fork: the live filter (or vector effect) whose settings are shown: (layer, index).
+/// fork(live-effects): the live filter (or vector effect) whose settings are shown: (layer, index).
 pub(crate) fn selected_filter(ctx: &egui::Context) -> Option<(u64, usize)> {
     ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id()))
 }
@@ -261,7 +261,7 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         clear_filter(&ctx);
         return false;
     };
-    // fork: Symmetry and Offset Path (UPSTREAM.md › Live Symmetry and Offset Path).
+    // fork(live-effects): Symmetry and Offset Path (UPSTREAM.md › Live Symmetry and Offset Path).
     if photocraft_doc::is_vector_stage(&filter.command) {
         return crate::panels::hr_vector_fx_ui::stage_page(app, ui, layer_id, index, &filter);
     }
@@ -272,7 +272,7 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     let mut new = false;
     let mut state = match ctx.data(|d| d.get_temp::<FilterState>(filter_state_id())) {
         Some(s) if s.layer == layer_id && s.index == index && s.synced == filter.params => s,
-        // fork: an edit's render landing mid-drag (a pin or flare on the image) must not reset the
+        // fork(live-effects): an edit's render landing mid-drag (a pin or flare on the image) must not reset the
         // form under the pointer: keep the fields, take the new params as synced (UPSTREAM.md ›
         // Lens Flare).
         Some(mut s) if s.layer == layer_id && s.index == index && stage.is_none() && ctx.input(|i| i.pointer.any_down()) => {
@@ -311,7 +311,7 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
                     fields
                 }
             };
-            // fork: the same effect re-read (undo, a render landing): keep which pin or flare is
+            // fork(live-effects): the same effect re-read (undo, a render landing): keep which pin or flare is
             // selected (UPSTREAM.md › Lens Flare).
             let mut fields = fields;
             if let Some(p) = prev.as_ref().filter(|p| p.layer == layer_id && p.index == index)
@@ -380,7 +380,7 @@ fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     } else {
         egui::ScrollArea::vertical().id_salt("hr-fx-props-filter").auto_shrink([false, true]).show(ui, |ui| {
             if crate::blur_pins::owns(&state.fields) {
-                // fork: Lens Flare's values can be keyframed (UPSTREAM.md › Lens Flare).
+                // fork(live-effects): Lens Flare's values can be keyframed (UPSTREAM.md › Lens Flare).
                 if crate::dialogs::hr_flare_pins::owns(&state.fields)
                     && let Some(stage) = filter.params.get(photocraft_engine::fx_layer_cmds::STAGE_ID).and_then(Value::as_u64)
                 {

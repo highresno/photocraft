@@ -27,7 +27,7 @@ pub(crate) fn for_each_surface(layers: &mut [Layer], masks: bool, f: &mut dyn Fn
         if masks && let Some(m) = &mut l.mask {
             f(&mut m.surface, true);
         }
-        // fork: Effects masks and the live render follow every canvas change (UPSTREAM.md ›
+        // fork(live-effects): Effects masks and the live render follow every canvas change (UPSTREAM.md ›
         // Live Effects).
         if masks {
             for (_, m) in &mut l.effects.stage_masks {
@@ -408,7 +408,7 @@ fn resample_doc_with_styles(doc: &mut Document, cmd: &str, nw: u32, nh: u32, fil
     for_each_layer(&mut doc.layers, &mut |l| {
         if scale_styles {
             scale_effects(&mut l.effects, k);
-            // fork: the effects in a filter stack too; the stack re-renders from the resampled
+            // fork(live-effects): the effects in a filter stack too; the stack re-renders from the resampled
             // pixels (UPSTREAM.md › Live Effects).
             crate::fx_layer_cmds::scale_stage_effects(l, k);
         }

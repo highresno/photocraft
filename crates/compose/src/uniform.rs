@@ -34,7 +34,7 @@ impl<'a> UniformAreas<'a> {
         let mut surfaces = Vec::new();
         // Hidden layers are not composited: one with an effect must not rule the shortcut out.
         for l in crate::visible_layers(&doc.layers) {
-            // fork: `live_active`: live filters show their own render (UPSTREAM.md › Live Effects).
+            // fork(live-effects): `live_active`: live filters show their own render (UPSTREAM.md › Live Effects).
             let effects = l.effects.enabled && !l.effects.items.is_empty() || l.live_active();
             if effects || l.vector_mask.is_some() || l.video.is_some() || l.blend == BlendMode::Dissolve {
                 return None;

@@ -342,7 +342,7 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
     let indent = 30.0 + depth as f32 * 14.0 + 34.0 + super::hr_layers_finder::clip_shift(ui.ctx()); // fork: clip column
     // English `Effect::label` keys stay for kind matching; display goes through `tl!` (catalogs
     // already have Drop Shadow → 投影, Effects → 效果, …).
-    // fork: folded, only the "Effects" row stays, with the count (UPSTREAM.md › Folded effects keep their Effects row).
+    // fork(live-effects): folded, only the "Effects" row stays, with the count (UPSTREAM.md › Folded effects keep their Effects row).
     let header = if folded { crate::smart_ui::folded_name(tl!("Effects"), l.effects.items.len()) } else { tl!("Effects").into() };
     let mut rows: Vec<(String, bool, Option<&'static str>)> = vec![(header, l.effects.enabled, None)];
     for e in l.effects.items.iter().filter(|_| !folded) {
@@ -358,7 +358,7 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
         if !ui.is_rect_visible(rect) {
             continue;
         }
-        // fork: the effect shown in Properties is highlighted; a click shows it there
+        // fork(live-effects): the effect shown in Properties is highlighted; a click shows it there
         // (UPSTREAM.md › Live Effects).
         let picked = i.checked_sub(1).is_some_and(|index| crate::panels::hr_fx_props::selected(ui.ctx()) == Some((l.id.0, index)));
         if picked {
@@ -371,7 +371,7 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
         {
             actions.push(("ui.hrFxSelect".into(), json!({"layer": l.id.0, "index": index})));
         }
-        // fork: a middle-click deletes this effect (the Effects row: all of them).
+        // fork(live-effects): a middle-click deletes this effect (the Effects row: all of them).
         if crate::input::hr_layers_delete::middle_clicked(&resp) {
             crate::panels::hr_fx_props::clear(ui.ctx());
             let params = match i.checked_sub(1) {
@@ -412,15 +412,15 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
             if on { t.text_dim } else { t.text_faint },
         );
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
-        // fork: an effect's row opens only that effect's settings; "Effects" opens them all
+        // fork(live-effects): an effect's row opens only that effect's settings; "Effects" opens them all
         // (UPSTREAM.md › Live Effects).
-        // fork: a folded "Effects" row unfolds on a double-click.
+        // fork(live-effects): a folded "Effects" row unfolds on a double-click.
         if folded && resp.double_clicked() {
             actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": true})));
         } else if resp.double_clicked() {
             match i.checked_sub(1) {
                 Some(index) => {
-                    // fork: the effect's settings in the overlay (UPSTREAM.md › Live Effects).
+                    // fork(live-effects): the effect's settings in the overlay (UPSTREAM.md › Live Effects).
                     if app.session.active().is_some_and(|s| s.active_layer != Some(l.id)) {
                         let _ = app.run("layer.select", json!({"layer": l.id.0}));
                     }
@@ -428,7 +428,7 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
                     crate::panels::hr_fx_props::open_item_overlay(app, &ctx, l.id, index);
                 }
                 None => {
-                    // fork: no old Effects window: the layer's blending overlay.
+                    // fork(live-effects): no old Effects window: the layer's blending overlay.
                     let _ = kind;
                     if app.session.active().is_some_and(|s| s.active_layer != Some(l.id)) {
                         let _ = app.run("layer.select", json!({"layer": l.id.0}));
@@ -438,7 +438,7 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
                 }
             }
         }
-        // fork: a plus at the end of the "Effects" row adds another effect.
+        // fork(live-effects): a plus at the end of the "Effects" row adds another effect.
         if i == 0 {
             let plus = Rect::from_center_size(pos2(right - 8.0, rect.center().y), vec2(18.0, 18.0));
             let plus_resp = ui.interact(plus, ui.scope_id().with(("fx-add", l.id.0)), Sense::click());
@@ -449,7 +449,7 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
             let plus_resp = plus_resp.on_hover_text(tl!("Add an effect"));
             plus_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Add an effect")));
             let id = l.id;
-            crate::layer_style::show_add_effect_menu(&plus_resp, app, Some(id)); // fork: UPSTREAM.md › Effects menu layout
+            crate::layer_style::show_add_effect_menu(&plus_resp, app, Some(id)); // fork(live-effects): UPSTREAM.md › Effects menu layout
         }
         // #2846: right-click opens the layer style menu (Create Layer, Copy Layer Style…), as in Photoshop.
         resp.context_menu(|ui| {

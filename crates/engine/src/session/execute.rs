@@ -284,7 +284,7 @@ impl Session {
         crate::cmd::hr_vector_fx::follow_layer_move(&before, &mut doc, active); // fork: effect points follow a moved Vector layer
         crate::cmd::hr_vector_fx::refresh(&mut doc); // fork: live Symmetry and Offset Path
         crate::cmd::hr_vector_fx::not_generated(&doc, &mut active); // fork: a live effect's result is never the target
-        // fork: effect layers follow the layers below them (fx_layer_cmds).
+        // fork(live-effects): effect layers follow the layers below them (fx_layer_cmds).
         crate::fx_layer_cmds::refresh_all(&mut doc);
         crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork: one vector layer type
         crate::cmd::hr_flare_follow::follow(&before, &mut doc); // fork: effect points follow their layer
@@ -391,7 +391,7 @@ impl Session {
             }
         }
         let Some(st) = self.active_mut() else { return };
-        // fork: live effects (a blur's reach, an effect mask's whole stage) change pixels past a
+        // fork(live-effects): live effects (a blur's reach, an effect mask's whole stage) change pixels past a
         // dab's rect; their edit keeps its own damage (UPSTREAM.md › Live Effects).
         if st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| l.effects.live.is_some()) {
             return;

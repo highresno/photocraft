@@ -192,7 +192,7 @@ fn properties_body_inner(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         return;
     }
     let active = st.active_layer;
-    // fork: a clicked effect shows its own settings (UPSTREAM.md › Live Effects).
+    // fork(live-effects): a clicked effect shows its own settings (UPSTREAM.md › Live Effects).
     if crate::panels::hr_fx_props::show(app, ui) {
         return;
     }
@@ -239,7 +239,7 @@ pub(super) fn adjustments_grid(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     ui.label(RichText::new(tl!("Add an adjustment")).color(t.text_dim));
     ui.add_space(4.0);
-    // fork: the same icons as the Layers panel (UPSTREAM.md › Effect layers).
+    // fork(live-effects): the same icons as the Layers panel (UPSTREAM.md › Effect layers).
     let items: [(&str, &str, &str); 16] = [
         ("brightnessContrast", super::layer_row::adjustment_icon("Brightness/Contrast"), tl!("Brightness/Contrast")),
         ("levels", super::layer_row::adjustment_icon("Levels"), tl!("Levels")),

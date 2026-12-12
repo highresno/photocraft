@@ -1,4 +1,4 @@
-//! fork: live Effects that take long to render run on a worker thread (UPSTREAM.md › Live
+//! fork(live-effects): live Effects that take long to render run on a worker thread (UPSTREAM.md › Live
 //! Effects › Background renders).
 //!
 //! After an edit, [`crate::fx_layer_cmds::refresh_live`] renders every stale Effects stack before
@@ -95,7 +95,7 @@ pub(crate) fn defer(contents: SmartContentsId) -> bool {
     enabled() && lock(&TIMES).as_ref().and_then(|t| t.get(&contents)).is_some_and(|d| *d >= SLOW)
 }
 
-/// What layer `l`'s Effects render from (fork: shared with the up-to-date check, hr_shown).
+/// What layer `l`'s Effects render from (fork(live-effects): shared with the up-to-date check, hr_shown).
 fn stamp(doc: &Document, l: &Layer) -> [u8; 32] {
     fx::hr_shown::stamp(doc, l)
 }
@@ -160,7 +160,7 @@ pub(crate) fn install(s: &mut Session) {
         });
     }
     for (doc_id, layer, st, r) in done {
-        // fork: a render that can't go in now is not lost: the next poll looks for stale stacks
+        // fork(live-effects): a render that can't go in now is not lost: the next poll looks for stale stacks
         // again (before, the stack counted as rendered and its effects stayed missing).
         if s.job_on(doc_id).is_some() {
             *lock(&LAST_SCAN) = None;
@@ -186,7 +186,7 @@ pub(crate) fn install(s: &mut Session) {
         if let Some(live) = doc.layer_mut(layer).and_then(|l| l.effects.live.as_deref_mut()) {
             live.cache = Some(px);
         }
-        fx::hr_shown::note(&doc, layer); // fork: the layer shows this render now
+        fx::hr_shown::note(&doc, layer); // fork(live-effects): the layer shows this render now
         let doc = std::sync::Arc::new(doc);
         let clean = state.saved_revision == state.revision;
         let before = std::mem::replace(&mut state.doc, doc);
@@ -201,7 +201,7 @@ pub(crate) fn install(s: &mut Session) {
     if s.job_on(state.doc.id).is_some() {
         return;
     }
-    // fork: rough renders while dragging stay until the pointer is let go (hr_live_draft); the
+    // fork(live-effects): rough renders while dragging stay until the pointer is let go (hr_live_draft); the
     // scan after that brings the full ones.
     if super::hr_live_draft::dragging() {
         return;

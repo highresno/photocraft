@@ -1044,7 +1044,7 @@ fn cancel_takes_effect_within_200_ms_on_24_mp() {
 
 #[test]
 fn an_inline_job_ctx_lets_another_thread_cancel_inline_work() {
-    crate::fx_layer_cmds::upstream_filters_for_test(); // fork: tests filters without Live Effects
+    crate::fx_layer_cmds::upstream_filters_for_test(); // fork(live-effects): tests filters without Live Effects
     // A live filter preview runs the filter inline in a private session; when the dialog's
     // parameters change, the stale computation is cancelled through this context.
     let mut s = session(96, 64);

@@ -716,7 +716,7 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
     if !is_pixel {
         let sub = match &l.content {
             LayerContent::Adjustment(a) => tl!(a.label()).to_string(),
-            // fork: an effect layer is its own kind, not a smart object (UPSTREAM.md › Effect layers).
+            // fork(live-effects): an effect layer is its own kind, not a smart object (UPSTREAM.md › Effect layers).
             LayerContent::Smart(sm) if photocraft_engine::fx_layer_cmds::is_effect(sm) => "Effects".to_string(),
             // fork: a Smart Object whose contents other layers share (UPSTREAM.md › Artboards panel).
             LayerContent::Smart(sm) if super::hr_artboards::linked_count(rc.doc, sm) > 1 => {
@@ -818,12 +818,12 @@ fn handle_row_double_click(app: &mut PhotocraftApp, ctx: &egui::Context, rc: &Ro
                 actions.push(("ui.properties".into(), json!(true)));
             }
         } else if photocraft_engine::fx_layer_cmds::is_effect_layer(l) && super::hr_layers_finder::has_effects(l) {
-            // fork: double-click an effect layer folds or unfolds its effects (UPSTREAM.md › Double-click folds effects).
+            // fork(live-effects): double-click an effect layer folds or unfolds its effects (UPSTREAM.md › Double-click folds effects).
             actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0})));
         } else if pos.and_then(|p| masks.hit(p)).is_none() {
             let id = match &l.content {
                 LayerContent::Adjustment(_) | LayerContent::Fill(_) | LayerContent::Shape(_) if ts > 0.0 && on(thumb) => "layer.layerContentOptions",
-                // fork: an effect layer has no contents to edit (UPSTREAM.md › Effect layers).
+                // fork(live-effects): an effect layer has no contents to edit (UPSTREAM.md › Effect layers).
                 LayerContent::Smart(_) if ts > 0.0 && on(thumb) && !photocraft_engine::fx_layer_cmds::is_effect_layer(l) => "layer.smartObjects.editContents",
                 LayerContent::Text(_) if ts > 0.0 && on(thumb) => "type.editText",
                 _ => "layer.layerStyle.blendingOptions",
@@ -938,14 +938,14 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
         return;
     }
     match &l.content {
-        // fork: effect layers show their own icon, not the composite below (UPSTREAM.md › Effect layers).
+        // fork(live-effects): effect layers show their own icon, not the composite below (UPSTREAM.md › Effect layers).
         LayerContent::Smart(_) if photocraft_engine::fx_layer_cmds::is_effect_layer(l) => {
             p.rect_filled(rect, 0.0, /* fork: square corners */ t.field);
             icons::paint(ui, rect, "sparkles", 18.0, t.icon);
         }
         LayerContent::Adjustment(_) | LayerContent::Group(_) => {
             p.rect_filled(rect, 0.0, /* fork: square corners */ t.field);
-            // fork: each adjustment has its own icon (UPSTREAM.md › Effect layers).
+            // fork(live-effects): each adjustment has its own icon (UPSTREAM.md › Effect layers).
             let icon = match &l.content {
                 LayerContent::Adjustment(a) => adjustment_icon(a.label()),
                 _ if photocraft_engine::hr_vector_layer::is_vector_layer(l) => "spline", // fork: Vector layers
@@ -987,7 +987,7 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
     crate::smart_ui::thumb_badge(ui, l, rect);
 }
 
-/// fork: the icon of an adjustment, by its English label (Layers panel tile and Adjustments grid).
+/// fork(live-effects): the icon of an adjustment, by its English label (Layers panel tile and Adjustments grid).
 pub(crate) fn adjustment_icon(label: &str) -> &'static str {
     match label {
         "Brightness/Contrast" => "sun",

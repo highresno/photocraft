@@ -71,7 +71,7 @@ pub(crate) fn active_pixels(app: &PhotocraftApp) -> Result<(LayerId, Surface, bo
     }
 }
 
-/// fork: what the active layer shows (its pixels after its live Effects), where a full-window
+/// fork(live-effects): what the active layer shows (its pixels after its live Effects), where a full-window
 /// filter becomes a live Effect on top of them; otherwise [`active_pixels`] (UPSTREAM.md › Live Effects).
 pub(crate) fn active_shown_pixels(app: &PhotocraftApp) -> Result<(LayerId, Surface, bool), String> {
     if let Some(st) = app.session.active()

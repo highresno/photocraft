@@ -1,4 +1,4 @@
-//! fork: Photo's own layer kept inside a PSD (UPSTREAM.md › Live Effects).
+//! fork(live-effects, smart-objects-io): Photo's own layer kept inside a PSD (UPSTREAM.md › Live Effects).
 //!
 //! Photoshop can't show a layer whose effects and filters run in free order, so PSD export writes
 //! such a layer as the pixels it shows (`psd_export/document.rs` `bake_live_filters`). So that

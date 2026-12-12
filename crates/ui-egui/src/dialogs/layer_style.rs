@@ -72,7 +72,7 @@ const MULTI: &[&str] = &["stroke", "dropShadow", "innerShadow", "colorOverlay", 
 const USER_DEFAULTS: &str = "userDefaults";
 
 fn multi(kind: &str) -> bool {
-    // fork: every effect can be added several times (UPSTREAM.md › Live Effects). Kinds Photoshop
+    // fork(live-effects): every effect can be added several times (UPSTREAM.md › Live Effects). Kinds Photoshop
     // takes only once keep their extra copies in Photo's own PSD key.
     MULTI.contains(&kind) || KINDS.iter().any(|(k, _)| *k == kind)
 }
@@ -138,7 +138,7 @@ fn spec(kind: &str) -> &'static [(&'static str, &'static str, P)] {
             ("size", "Size", P::Slider(0.0, 250.0, "px")),
             ("contour", "Contour", CONTOUR),
             ("noise", "Noise", P::Slider(0.0, 100.0, "%")),
-            // fork: UPSTREAM.md › Effects ignore artboard edges.
+            // fork(live-effects): UPSTREAM.md › Effects ignore artboard edges.
             ("ignoreCanvasEdges", "Ignore Artboard Edges", P::Check),
         ],
         // Photoshop's order (#6698): Technique before the spread or choke, Range after the contour.
@@ -164,7 +164,7 @@ fn spec(kind: &str) -> &'static [(&'static str, &'static str, P)] {
             ("contour", "Contour", CONTOUR),
             ("range", "Range", P::Slider(1.0, 100.0, "%")),
             ("noise", "Noise", P::Slider(0.0, 100.0, "%")),
-            // fork: UPSTREAM.md › Effects ignore artboard edges.
+            // fork(live-effects): UPSTREAM.md › Effects ignore artboard edges.
             ("ignoreCanvasEdges", "Ignore Artboard Edges", P::Check),
         ],
         "stroke" => &[
@@ -174,7 +174,7 @@ fn spec(kind: &str) -> &'static [(&'static str, &'static str, P)] {
             ("opacity", "Opacity", P::Slider(0.0, 100.0, "%")),
             ("overprint", "Overprint", P::Check),
             ("color", "Color", P::Color),
-            // fork: UPSTREAM.md › Effects ignore artboard edges.
+            // fork(live-effects): UPSTREAM.md › Effects ignore artboard edges.
             ("ignoreCanvasEdges", "Ignore Artboard Edges", P::Check),
         ],
         "colorOverlay" => &[("blend", "Blend Mode", P::Blend), ("color", "Color", P::Color), ("opacity", "Opacity", P::Slider(0.0, 100.0, "%"))],
@@ -217,7 +217,7 @@ fn spec(kind: &str) -> &'static [(&'static str, &'static str, P)] {
             ("contour", "Contour", P::Check),
             ("contourName", "", P::Contour(Some("contourAntiAlias"))),
             ("contourRange", "Range", P::Slider(1.0, 100.0, "%")),
-            // fork: UPSTREAM.md › Effects ignore artboard edges.
+            // fork(live-effects): UPSTREAM.md › Effects ignore artboard edges.
             ("ignoreCanvasEdges", "Ignore Artboard Edges", P::Check),
         ],
         "satin" => &[
@@ -229,7 +229,7 @@ fn spec(kind: &str) -> &'static [(&'static str, &'static str, P)] {
             ("size", "Size", P::Slider(0.0, 250.0, "px")),
             ("contour", "Contour", CONTOUR),
             ("invert", "Invert", P::Check),
-            // fork: UPSTREAM.md › Effects ignore artboard edges.
+            // fork(live-effects): UPSTREAM.md › Effects ignore artboard edges.
             ("ignoreCanvasEdges", "Ignore Artboard Edges", P::Check),
         ],
         BLENDING => &[
@@ -416,7 +416,7 @@ fn values_of(e: &Effect, light: f32) -> Value {
             }
         }
     }
-    // fork: Ignore Artboard Edges (UPSTREAM.md › Effects ignore artboard edges).
+    // fork(live-effects): Ignore Artboard Edges (UPSTREAM.md › Effects ignore artboard edges).
     if e.has_canvas_edge_setting() {
         set(&mut v, "ignoreCanvasEdges", json!(e.ignores_canvas_edges()));
     }
@@ -678,7 +678,7 @@ pub fn initial_fields_with(layer: &Layer, select: Option<&str>, light: f32, user
     f
 }
 
-/// fork: which effect a one-effect editor ([`open_single`]) shows (UPSTREAM.md › Live Effects).
+/// fork(live-effects): which effect a one-effect editor ([`open_single`]) shows (UPSTREAM.md › Live Effects).
 pub enum Single<'a> {
     /// The layer's effect at this index of `Layer::effects.items`.
     Instance(usize),
@@ -686,23 +686,23 @@ pub enum Single<'a> {
     New(&'a str),
 }
 
-/// fork: the field that turns Layer Style into a one-effect editor: only that effect's settings,
+/// fork(live-effects): the field that turns Layer Style into a one-effect editor: only that effect's settings,
 /// OK, Cancel and Preview (UPSTREAM.md › Live Effects).
 pub const SINGLE: &str = "single";
 
-/// fork: whether these dialog fields are a one-effect editor.
+/// fork(live-effects): whether these dialog fields are a one-effect editor.
 pub fn is_single(f: &Map<String, Value>) -> bool {
     f.get(SINGLE).and_then(Value::as_bool) == Some(true)
 }
 
-/// fork: the one-effect editor's title: the effect's name ("Drop Shadow").
+/// fork(live-effects): the one-effect editor's title: the effect's name ("Drop Shadow").
 pub fn single_title(f: &Map<String, Value>) -> Option<&'static str> {
     let selected = f.get("selected").and_then(Value::as_str)?;
     let kind = entry(f, selected).and_then(|e| e.get("kind").and_then(Value::as_str))?;
     KINDS.iter().find(|(k, _)| *k == kind).map(|(_, label)| *label)
 }
 
-/// fork: open the settings of one effect of `layer` (selected first when it isn't the active
+/// fork(live-effects): open the settings of one effect of `layer` (selected first when it isn't the active
 /// layer), or of a new one, instead of the whole Layer Style dialog (UPSTREAM.md › Live Effects).
 pub fn open_single(app: &mut PhotocraftApp, layer: Option<photocraft_doc::LayerId>, which: Single<'_>) -> Option<u64> {
     if let Some(layer) = layer {
@@ -729,7 +729,7 @@ pub fn open_single(app: &mut PhotocraftApp, layer: Option<photocraft_doc::LayerI
     Some(app.ui.open_dialog(crate::state::DialogKind::LayerStyle, f))
 }
 
-/// fork: the Add Effect menu (Layers footer fx button, the "Effects" row's plus) under `button`:
+/// fork(live-effects): the Add Effect menu (Layers footer fx button, the "Effects" row's plus) under `button`:
 /// the Effects menu itself, search, Pixel and Vector tabs, for `layer` (the active layer when
 /// `None`) (UPSTREAM.md › Effects menu layout). It closes on a click outside or a chosen row, so
 /// the tabs and the search field keep it open.
@@ -740,7 +740,7 @@ pub fn show_add_effect_menu(button: &egui::Response, app: &mut PhotocraftApp, la
     });
 }
 
-/// fork: the layer effects' order in the Effects menu's Layer Styles group: the effects people
+/// fork(live-effects): the layer effects' order in the Effects menu's Layer Styles group: the effects people
 /// add most first.
 pub(crate) const ADD_ORDER: &[(&str, &str)] = &[
     ("dropShadow", "Drop Shadow"),
@@ -755,7 +755,7 @@ pub(crate) const ADD_ORDER: &[(&str, &str)] = &[
     ("patternOverlay", "Pattern Overlay"),
 ];
 
-/// fork: add a new `kind` effect to `layer` (the active layer when `None`) in one History step and
+/// fork(live-effects): add a new `kind` effect to `layer` (the active layer when `None`) in one History step and
 /// show its settings in the Properties panel (UPSTREAM.md › Live Effects).
 pub fn add_effect(app: &mut PhotocraftApp, ctx: &egui::Context, layer: Option<photocraft_doc::LayerId>, kind: &str) -> Result<Value, String> {
     if !KINDS.iter().any(|(k, _)| *k == kind) {
@@ -801,12 +801,12 @@ pub fn open(app: &mut PhotocraftApp, select: Option<&str>) -> Option<u64> {
     Some(app.ui.open_dialog(crate::state::DialogKind::LayerStyle, f))
 }
 
-/// fork: the Blending Options fields for the active layer (the blending overlay).
+/// fork(live-effects): the Blending Options fields for the active layer (the blending overlay).
 pub(crate) fn blending_fields(app: &mut PhotocraftApp) -> Option<Map<String, Value>> {
     open_fields(app, Some(BLENDING))
 }
 
-/// The dialog's fields for the active layer (fork: split out of [`open`] for [`open_single`]).
+/// The dialog's fields for the active layer (fork(live-effects): split out of [`open`] for [`open_single`]).
 fn open_fields(app: &mut PhotocraftApp, select: Option<&str>) -> Option<Map<String, Value>> {
     // An open Free Transform box is applied first, as in Photoshop (#4821): the canvas shows the
     // box's preview while it is open, so the dialog's preview would not show until Enter.
@@ -855,7 +855,7 @@ pub fn pattern_list(app: &PhotocraftApp) -> Value {
 /// Apply the dialog: replace the layer's effects with the dialog's instances.
 pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value, String> {
     let r = apply(f, |id, p| app.run(id, p))?;
-    // fork: free order from the start: on a pixel, type or shape layer the effects join its one
+    // fork(live-effects): free order from the start: on a pixel, type or shape layer the effects join its one
     // Effects list (UPSTREAM.md › Live Effects).
     let stack = app
         .session
@@ -1087,7 +1087,7 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Valu
 pub fn body_with_response(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, interactive: bool) -> Option<bool> {
     let selected = f.get("selected").and_then(Value::as_str).unwrap_or("dropShadow").to_string();
     if is_single(f) {
-        return single_body(app, ui, f, &selected, interactive); // fork: one-effect editor
+        return single_body(app, ui, f, &selected, interactive); // fork(live-effects): one-effect editor
     }
     let mut style_click: Option<String> = None;
     let mut new_style = false;
@@ -1129,7 +1129,7 @@ pub fn body_with_response(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Ma
     outcome
 }
 
-/// fork: one effect's page for the Properties panel (`panels/hr_fx_props.rs`, UPSTREAM.md › Live
+/// fork(live-effects): one effect's page for the Properties panel (`panels/hr_fx_props.rs`, UPSTREAM.md › Live
 /// Effects).
 pub(crate) fn properties_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, selected: &str) {
     let invalid = validate_params(f).err();
@@ -1141,7 +1141,7 @@ pub(crate) fn properties_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mu
     contour::editor(app, ui, f);
 }
 
-/// fork: an effect's colour swatch (or gradient stop) on a page outside the Layer Style dialog
+/// fork(live-effects): an effect's colour swatch (or gradient stop) on a page outside the Layer Style dialog
 /// opens the compact Color Picker through the swatch-widget route; its colour previews on the
 /// page while it is open, and Cancel puts the old one back (UPSTREAM.md › Live Effects).
 fn panel_color(ctx: &egui::Context, f: &mut Map<String, Value>, selected: &str) {
@@ -1172,7 +1172,7 @@ fn panel_color(ctx: &egui::Context, f: &mut Map<String, Value>, selected: &str) 
     }
 }
 
-/// fork: apply the fields at once, every command coalesced under `key` into one History step
+/// fork(live-effects): apply the fields at once, every command coalesced under `key` into one History step
 /// (UPSTREAM.md › Live Effects).
 pub(crate) fn apply_coalesced(app: &mut PhotocraftApp, f: &Map<String, Value>, key: &str) -> Result<Value, String> {
     apply(f, |id, mut p| {
@@ -1183,7 +1183,7 @@ pub(crate) fn apply_coalesced(app: &mut PhotocraftApp, f: &Map<String, Value>, k
     })
 }
 
-/// fork: the first effect of `f` as a `layer.layerStyle.replace` entry, plus the global light
+/// fork(live-effects): the first effect of `f` as a `layer.layerStyle.replace` entry, plus the global light
 /// angle to set when the page changed it (a live effect stage's editor, UPSTREAM.md › Live Effects).
 pub(crate) fn first_entry(f: &Map<String, Value>) -> Result<(Value, Option<Value>), String> {
     let mut entry = None;
@@ -1199,7 +1199,7 @@ pub(crate) fn first_entry(f: &Map<String, Value>) -> Result<(Value, Option<Value
     Ok((entry.ok_or("no effect")?, light))
 }
 
-/// fork: the one-effect editor's body: the effect's page, then Preview, Cancel and OK on one row
+/// fork(live-effects): the one-effect editor's body: the effect's page, then Preview, Cancel and OK on one row
 /// (UPSTREAM.md › Live Effects). Enter is OK.
 fn single_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, selected: &str, interactive: bool) -> Option<bool> {
     let invalid = validate_params(f).err();
@@ -1632,7 +1632,7 @@ const SIDE_W: f32 = 112.0;
 const LABEL_W: f32 = 104.0;
 
 thread_local! {
-    /// fork: the page is drawn narrow, in the Properties panel or the overlay (UPSTREAM.md › Live
+    /// fork(live-effects): the page is drawn narrow, in the Properties panel or the overlay (UPSTREAM.md › Live
     /// Effects): shorter label column, no page heading.
     static COMPACT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -1887,7 +1887,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
         entry(f, selected).and_then(|e| e.get("kind").and_then(Value::as_str)).unwrap_or("").to_string()
     };
     let label = KINDS.iter().find(|k| k.0 == sel_kind).map(|k| k.1).unwrap_or(if selected == BLENDING { "Blending Options" } else { "" });
-    // fork: the compact page's header row already names the effect.
+    // fork(live-effects): the compact page's header row already names the effect.
     if !COMPACT.with(std::cell::Cell::get) {
         ui.label(RichText::new(tl!(&label)).font(crate::theme::semibold(14.0)).color(t.text));
         ui.add_space(6.0);
@@ -2054,7 +2054,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
     // Wrap: translated labels (ru, de) can be wider than the page column.
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Min).with_main_wrap(true), |ui| {
         ui.add_enabled_ui(page_kind, |ui| {
-            let compact = COMPACT.with(std::cell::Cell::get); // fork: narrow pages
+            let compact = COMPACT.with(std::cell::Cell::get); // fork(live-effects): narrow pages
             if crate::widgets::secondary_button(ui, tl!("Reset to Default"), if compact { 0.0 } else { 130.0 }).clicked()
                 && let Ok(v) = app.run("layer.layerStyle.defaultFor", json!({"kind": sel_kind}))
                 && let Some(e) = entry_mut(f, selected)

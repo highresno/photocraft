@@ -11,11 +11,11 @@ thread_local! {
     /// fork: the pixel mask targeted last frame (`targeted_pixel_mask`), so moving straight to
     /// another mask resets its colours too (UPSTREAM.md › Mask colours).
     static MASK_KEY: std::cell::Cell<Option<(u64, u64, u64)>> = const { std::cell::Cell::new(None) };
-    /// fork: set while "Apply Filter to Mask" opens its filter (UPSTREAM.md › Live Effects).
+    /// fork(live-effects): set while "Apply Filter to Mask" opens its filter (UPSTREAM.md › Live Effects).
     static FILTER_ON_MASK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// fork: run `f` (opening or running a filter) so the filter edits the targeted effect mask
+/// fork(live-effects): run `f` (opening or running a filter) so the filter edits the targeted effect mask
 /// instead of adding a new effect: the effect mask's "Apply Filter to Mask" menu.
 pub(crate) fn filter_on_mask<R>(f: impl FnOnce() -> R) -> R {
     FILTER_ON_MASK.with(|c| c.set(true));
@@ -55,7 +55,7 @@ impl PhotocraftApp {
         }
     }
 
-    /// fork: whether command `id` edits the targeted effect mask. A filter (Filter menu, Effects
+    /// fork(live-effects): whether command `id` edits the targeted effect mask. A filter (Filter menu, Effects
     /// menu, the Effects +) always adds a new live effect to the stack instead, unless the mask is
     /// shown on its own (⌥-click); painting, fills and adjustments still edit the mask
     /// (UPSTREAM.md › Live Effects).
@@ -73,7 +73,7 @@ impl PhotocraftApp {
             || (matches!(st.channel_view.target, photocraft_engine::channel_cmds::ChannelTarget::Color(_))
                 && photocraft_engine::mask_view_cmds::current(st).is_some_and(|v| v.filter)))
             && st.doc.quick_mask.is_none();
-        composite && st.doc.layer(id).and_then(|l| l.filter_stack()).is_some_and(|sm| !sm.smart_filters.is_empty()) // fork: live effects' masks too
+        composite && st.doc.layer(id).and_then(|l| l.filter_stack()).is_some_and(|sm| !sm.smart_filters.is_empty()) // fork(live-effects): live effects' masks too
     }
 
     /// fork: any mask is the target (layer mask, vector mask, an effect's own mask or the overall

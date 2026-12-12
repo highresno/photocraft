@@ -44,7 +44,7 @@ fn layer_supported(l: &Layer, depth: u32) -> bool {
     let effects = !crate::effects::has_effects(l)
         || (!matches!(l.content, LayerContent::Adjustment(_)) && l.effects.items.iter().filter(|e| e.enabled()).all(effect_supported));
     let content = match &l.content {
-        // fork: a group with Effects stays on the RGB compositor (UPSTREAM.md › Live Effects).
+        // fork(live-effects): a group with Effects stays on the RGB compositor (UPSTREAM.md › Live Effects).
         LayerContent::Group(g) => g.artboard.is_none() && !l.live_group() && (separable(l.blend) || l.blend == BlendMode::PassThrough) && stack_supported(&g.children, depth + 1),
         LayerContent::Adjustment(a) => ink_adjustment(a) && separable(l.blend),
         // A stroked shape can draw its stroke from the vector, in its own colour.
@@ -232,7 +232,7 @@ fn stand_in_layer(l: &mut Layer, planes: Planes, depth: SampleType, canvas: Rect
             *s = stand_in_surface(s, planes);
         }
     };
-    // fork: live filters' render, which the layer shows (UPSTREAM.md › Live Effects).
+    // fork(live-effects): live filters' render, which the layer shows (UPSTREAM.md › Live Effects).
     if let Some(live) = &mut l.effects.live {
         cache(&mut live.cache);
     }

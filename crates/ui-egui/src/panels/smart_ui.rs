@@ -43,7 +43,7 @@ const SHAPE_ANCHOR: f32 = 3.0;
 
 /// Smart-object or shape-layer badge in the bottom-right corner of a layer thumbnail.
 pub fn thumb_badge(ui: &egui::Ui, l: &Layer, thumb: Rect) {
-    // fork: no smart object badge on an effect layer (UPSTREAM.md › Effect layers).
+    // fork(live-effects): no smart object badge on an effect layer (UPSTREAM.md › Effect layers).
     if photocraft_engine::fx_layer_cmds::is_effect_layer(l) {
         return;
     }
@@ -96,7 +96,7 @@ fn paint_smart_badge(p: &egui::Painter, thumb: Rect) {
 /// filter PhotoCraft doesn't implement shows its own name and is marked as kept as is.
 pub(crate) fn filter_label(f: &photocraft_doc::SmartFilter) -> String {
     let command = f.command.as_str();
-    // fork: a layer effect in a live stack shows its own name (UPSTREAM.md › Live Effects).
+    // fork(live-effects): a layer effect in a live stack shows its own name (UPSTREAM.md › Live Effects).
     if let Some(fx) = photocraft_engine::fx_layer_cmds::stage_effect(f) {
         return tl!(fx.label()).to_string();
     }
@@ -122,7 +122,7 @@ pub(crate) fn smart_filters_header_geometry(size: LayerThumbnailSize, pro: bool)
 /// Smart Filters header + one row per filter (top filter first, as in Photoshop) under a smart
 /// layer. Edits are queued in `actions` as engine commands.
 pub fn has_filters(l: &Layer) -> bool {
-    // fork: live filters too (UPSTREAM.md › Live Effects).
+    // fork(live-effects): live filters too (UPSTREAM.md › Live Effects).
     l.filter_stack().is_some_and(|sm| !sm.smart_filters.is_empty())
 }
 
@@ -146,25 +146,25 @@ fn select_before_editor(app: &mut PhotocraftApp, layer: u64, actions: &mut Vec<(
 }
 
 /// Paint the Smart Filters header and one row per filter of Smart Object `l` (top filter first), with their drag, drop and click handling; actions go to `actions`.
-/// fork: `collapsed` draws only the "Effects" row, with the effect count (UPSTREAM.md › Folded
+/// fork(live-effects): `collapsed` draws only the "Effects" row, with the effect count (UPSTREAM.md › Folded
 /// effects keep their Effects row).
 pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l: &Layer, depth: usize, collapsed: bool, actions: &mut Vec<(String, Value)>) {
-    let Some(sm) = l.filter_stack() else { return }; // fork: live filters
+    let Some(sm) = l.filter_stack() else { return }; // fork(live-effects): live filters
     if sm.smart_filters.is_empty() {
         return;
     }
     let t = Tokens::get(ui.ctx());
     let (header_height, mask_size) = smart_filters_header_geometry(app.ui.layers_panel_options.thumbnail_size, t.pro);
-    // fork: an effect layer's header is a plain "Effects" row; its mask thumbnail shows only once it
+    // fork(live-effects): an effect layer's header is a plain "Effects" row; its mask thumbnail shows only once it
     // has a filter mask (UPSTREAM.md › Effect layers).
-    // fork: one Effects list on every layer, smart objects included (UPSTREAM.md › Live Effects).
+    // fork(live-effects): one Effects list on every layer, smart objects included (UPSTREAM.md › Live Effects).
     let one_list = sm.is_live() || matches!(l.content, LayerContent::Smart(_));
     let (header_height, mask_size) = fork_header_geometry(sm, one_list, (header_height, mask_size));
     let indent = 30.0 + crate::layer_row_ui::indent(depth, ui.available_width(), 130.0) + crate::panels::hr_layers_finder::clip_shift(ui.ctx()); // fork: clip column
     let Some(st) = app.session.active() else { return };
     let active = st.active_layer == Some(l.id);
     let picked = ui.ctx().data(|d| d.get_temp::<FilterDrag>(selected_key(doc.id)));
-    let shown_rows = if collapsed { 0 } else { sm.smart_filters.len() }; // fork: folded = header only
+    let shown_rows = if collapsed { 0 } else { sm.smart_filters.len() }; // fork(live-effects): folded = header only
     let rows = std::iter::once(None).chain((0..shown_rows).rev().map(Some));
     for index in rows {
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), if index.is_none() { header_height } else { SUB_ROW_H }), Sense::click_and_drag());
@@ -214,7 +214,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         let x = filter_label_x(rect.left(), indent, mask_size, index);
         if index.is_none() && mask_size > 0.0 {
             let sw = crate::mask_thumbs_ui::snap(ui.ctx(), Rect::from_min_size(pos2(mask_left, rect.center().y - mask_size / 2.0), vec2(mask_size, mask_size))); // fork: whole pixels
-            // fork: drawn, clicked, dragged and right-clicked like every other mask
+            // fork(live-effects, masks): drawn, clicked, dragged and right-clicked like every other mask
             // (UPSTREAM.md › One mask behaviour everywhere).
             let r = crate::hr_mask_kit::MaskRef::Effects;
             let tex = sm.filter_mask.as_ref().map(|mask| app.mask_thumb_kind(ui.ctx(), doc, l.id, mask, crate::mask_thumbs_ui::THUMB_SMART_MASK));
@@ -228,7 +228,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         }
         let blend = index.map(|_| Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0)));
         let right = blend.map_or(rect.right() - crate::layer_row_ui::RIGHT_PAD, |r| r.left() - 4.0);
-        // fork: a live effect's own mask, left of its name; a click paints into it
+        // fork(live-effects, masks): a live effect's own mask, left of its name; a click paints into it
         // (UPSTREAM.md › Live Effects).
         let x = fork_stage_mask_thumb(app, ui, (doc, l, sm), (index.filter(|_| one_list), x, rect), actions);
         crate::layer_row_ui::label(
@@ -269,12 +269,12 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         {
             fork_open_effect(app, ui.ctx(), (l, sm, i), one_list, actions); // fork
         }
-        // fork: double-click the "Effects" row folds its effects away, and again brings them back
+        // fork(live-effects): double-click the "Effects" row folds its effects away, and again brings them back
         // (UPSTREAM.md › Double-click folds effects).
         if index.is_none() && resp.double_clicked() && !eye_resp.hovered() {
             actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": collapsed})));
         }
-        fork_add_effect_plus(app, ui, l, rect, index.is_none() && one_list); // fork: the "Effects" row's plus
+        fork_add_effect_plus(app, ui, l, rect, index.is_none() && one_list); // fork(live-effects): the "Effects" row's plus
         if let (Some(i), Some(r)) = (index, blend) {
             let blend_resp = ui.interact(r, ui.scope_id().with(("sf-blend", l.id.0, i)), Sense::click());
             icons::paint(ui, r, "sliders-horizontal", 13.0, if blend_resp.hovered() { t.text } else { t.icon });
@@ -296,7 +296,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     }
 }
 
-/// fork: a middle-click on an effect's row deletes that effect; on the Effects row, all of them
+/// fork(live-effects): a middle-click on an effect's row deletes that effect; on the Effects row, all of them
 /// (UPSTREAM.md › Delete in Layers deletes only what is selected).
 fn fork_middle_delete(
     ctx: &egui::Context,
@@ -311,7 +311,7 @@ fn fork_middle_delete(
     }
 }
 
-/// fork: a live effect's own mask, left of its name; a click paints into it (UPSTREAM.md › Live
+/// fork(live-effects, masks): a live effect's own mask, left of its name; a click paints into it (UPSTREAM.md › Live
 /// Effects). Returns where the name starts (`x` without a thumbnail).
 fn fork_stage_mask_thumb(
     app: &mut PhotocraftApp,
@@ -326,7 +326,7 @@ fn fork_stage_mask_thumb(
     let mask = stage.and_then(|id| l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m));
     let thumb = crate::mask_thumbs_ui::snap(ui.ctx(), Rect::from_min_size(pos2(x, rect.center().y - 8.0), vec2(16.0, 16.0)));
     if let (Some(stage), Some(mask)) = (stage, mask) {
-        // fork: drawn, clicked, dragged and right-clicked like every other mask (UPSTREAM.md ›
+        // fork(live-effects, masks): drawn, clicked, dragged and right-clicked like every other mask (UPSTREAM.md ›
         // One mask behaviour everywhere).
         let r = crate::hr_mask_kit::MaskRef::Effect { stage, index: i };
         let tex = app.mask_thumb_kind(ui.ctx(), doc, l.id, mask, 100u8.saturating_add((i % 150) as u8));
@@ -340,18 +340,18 @@ fn fork_stage_mask_thumb(
         let thumb_resp = thumb_resp.on_hover_text(tl!("Effect mask: click, then paint black on the canvas to hide the effect there"));
         thumb_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Effect mask")));
     }
-    // fork: a mask dragged onto an effect's row goes into that effect's mask.
+    // fork(live-effects, masks): a mask dragged onto an effect's row goes into that effect's mask.
     if let Some(stage) = stage {
         crate::hr_mask_kit::drop_on(ui.ctx(), ui, l, (crate::hr_mask_kit::MaskRef::Effect { stage, index: i }, true), (rect, rect), actions);
     }
     thumb.right() + 6.0
 }
 
-/// fork: an effect layer's or live stack's "Effects" header is a plain row: every effect has its
+/// fork(live-effects): an effect layer's or live stack's "Effects" header is a plain row: every effect has its
 /// own mask, so it shows no shared one unless the layer already has it (UPSTREAM.md › Live Effects).
 fn fork_header_geometry(sm: &SmartObject, one_list: bool, (header_height, mask_size): (f32, f32)) -> (f32, f32) {
     let effect = photocraft_engine::fx_layer_cmds::is_effect(sm) || sm.is_live();
-    // fork: one Effects list always shows its overall Effects mask, as small as an effect's own
+    // fork(live-effects): one Effects list always shows its overall Effects mask, as small as an effect's own
     // mask (UPSTREAM.md › Live Effects).
     if one_list && mask_size > 0.0 {
         return (SUB_ROW_H, 16.0);
@@ -359,7 +359,7 @@ fn fork_header_geometry(sm: &SmartObject, one_list: bool, (header_height, mask_s
     if (effect || one_list) && sm.filter_mask.is_none() { (SUB_ROW_H, 0.0) } else { (header_height, mask_size) }
 }
 
-/// fork: a live filter's settings show in Properties (UPSTREAM.md › Live Effects).
+/// fork(live-effects): a live filter's settings show in Properties (UPSTREAM.md › Live Effects).
 fn fork_select_effect(l: &Layer, index: Option<usize>, one_list: bool, actions: &mut Vec<(String, Value)>) {
     if let Some(i) = index
         && one_list
@@ -368,7 +368,7 @@ fn fork_select_effect(l: &Layer, index: Option<usize>, one_list: bool, actions: 
     }
 }
 
-/// fork: a live effect's settings open in the overlay (UPSTREAM.md › Live Effects); anything else
+/// fork(live-effects): a live effect's settings open in the overlay (UPSTREAM.md › Live Effects); anything else
 /// in its editor, as upstream.
 fn fork_open_effect(
     app: &mut PhotocraftApp,
@@ -384,7 +384,7 @@ fn fork_open_effect(
     }
 }
 
-/// fork: the "Effects" row of live effects has a plus that adds another one.
+/// fork(live-effects): the "Effects" row of live effects has a plus that adds another one.
 fn fork_add_effect_plus(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, rect: Rect, shown: bool) {
     if !shown {
         return;
@@ -399,10 +399,10 @@ fn fork_add_effect_plus(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, r
     let plus_resp = plus_resp.on_hover_text(tl!("Add an effect"));
     plus_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Add an effect")));
     let id = l.id;
-    crate::layer_style::show_add_effect_menu(&plus_resp, app, Some(id)); // fork: UPSTREAM.md › Effects menu layout
+    crate::layer_style::show_add_effect_menu(&plus_resp, app, Some(id)); // fork(live-effects): UPSTREAM.md › Effects menu layout
 }
 
-/// fork: a click, drag, middle-click or right-click on any mask thumbnail in the Effects rows,
+/// fork(live-effects, masks): a click, drag, middle-click or right-click on any mask thumbnail in the Effects rows,
 /// the same as on a layer row (UPSTREAM.md › One mask behaviour everywhere).
 fn fork_mask_thumb_input(
     app: &PhotocraftApp,
@@ -429,10 +429,10 @@ fn fork_mask_thumb_input(
 
 fn filter_row_label(sm: &SmartObject, index: Option<usize>) -> (String, bool, bool) {
     match index {
-        // fork: effect layers call their stack "Effects".
+        // fork(live-effects): effect layers call their stack "Effects".
         None if photocraft_engine::fx_layer_cmds::is_effect(sm) => ("Effects".to_string(), sm.filters_enabled, sm.filters_enabled),
-        // fork: a layer's live effects are just "Effects" (UPSTREAM.md › Live Effects).
-        None => (tl!("Effects").to_string(), sm.filters_enabled, sm.filters_enabled), // fork: one name everywhere
+        // fork(live-effects): a layer's live effects are just "Effects" (UPSTREAM.md › Live Effects).
+        None => (tl!("Effects").to_string(), sm.filters_enabled, sm.filters_enabled), // fork(live-effects): one name everywhere
         Some(i) => {
             let filter = &sm.smart_filters[i];
             (filter_label(filter), filter.visible && sm.filters_enabled, filter.visible)
@@ -440,7 +440,7 @@ fn filter_row_label(sm: &SmartObject, index: Option<usize>) -> (String, bool, bo
     }
 }
 
-/// fork: a folded "Effects" row says how many effects it holds ("Effects 3").
+/// fork(live-effects): a folded "Effects" row says how many effects it holds ("Effects 3").
 pub(crate) fn folded_name(name: &str, count: usize) -> String {
     format!("{name} {count}")
 }
@@ -490,7 +490,7 @@ pub(crate) fn selected(ctx: &egui::Context, doc: &Document, active: Option<Layer
     if drawn + 1 < ctx.cumulative_pass_nr() {
         return None;
     }
-    let sm = doc.layer(LayerId(layer))?.filter_stack()?; // fork: live filters
+    let sm = doc.layer(LayerId(layer))?.filter_stack()?; // fork(live-effects): live filters
     let exists = match filter {
         Some(i) => i < sm.smart_filters.len(),
         None => !sm.smart_filters.is_empty(),
@@ -521,10 +521,10 @@ pub(crate) fn drag_feedback(ctx: &egui::Context, doc: &Document) {
     let Some(p) = ctx.input(|i| i.pointer.interact_pos()) else { return };
     let label = match (filter, doc.layer(LayerId(from)).and_then(|l| l.filter_stack())) {
         (Some(i), Some(sm)) => sm.smart_filters.get(i).map_or_else(String::new, filter_label),
-        _ => "Effects".to_string(), // fork: one Effects list
+        _ => "Effects".to_string(), // fork(live-effects): one Effects list
     };
     crate::layer_transfer::ghost(ctx, p, &label);
-    // fork: a vector effect (Roughen…) only lands on Vector layers and their shapes (UPSTREAM.md ›
+    // fork(live-effects, vector-effects): a vector effect (Roughen…) only lands on Vector layers and their shapes (UPSTREAM.md ›
     // Effects work the same everywhere).
     let vector = filter.and_then(|i| doc.layer(LayerId(from))?.filter_stack()?.smart_filters.get(i).map(|f| photocraft_doc::is_vector_stage(&f.command)));
     ctx.data_mut(|d| d.insert_temp(vector_drag_key(), vector.unwrap_or(false)));
@@ -540,12 +540,12 @@ pub(crate) fn drop_action(from: u64, filter: Option<usize>, target: LayerId, cop
     if let (Some(i), Some(o)) = (filter, payload.as_object_mut()) {
         o.insert("filter".into(), json!(i));
     }
-    // fork: one Effects list on every layer: effects move with their own masks, onto any layer
+    // fork(live-effects): one Effects list on every layer: effects move with their own masks, onto any layer
     // that takes effects (UPSTREAM.md › Live Effects › Drag effects between layers).
     ("layer.liveEffects.transfer".into(), payload)
 }
 
-/// fork: whether `l` accepts effects dragged from another layer: any layer with an Effects list.
+/// fork(live-effects): whether `l` accepts effects dragged from another layer: any layer with an Effects list.
 fn takes_dropped_effects(l: &Layer) -> bool {
     photocraft_engine::fx_layer_cmds::takes_effect_stack(l) && !l.locks.all
 }
@@ -554,7 +554,7 @@ fn vector_drag_key() -> egui::Id {
     egui::Id::unique("hr-fx-drag-vector")
 }
 
-/// fork: whether the effect being dragged can land on `l`: a vector effect (Roughen…) only on a
+/// fork(live-effects, vector-effects): whether the effect being dragged can land on `l`: a vector effect (Roughen…) only on a
 /// Vector layer or a drawn shape (UPSTREAM.md › Effects work the same everywhere). A refused drop
 /// still goes to the engine, which says why in the status bar.
 fn lands_on(ctx: &egui::Context, l: &Layer) -> bool {
@@ -562,7 +562,7 @@ fn lands_on(ctx: &egui::Context, l: &Layer) -> bool {
     !vector || (photocraft_engine::hr_vector_layer::is_vector_kind(l) && !photocraft_engine::cmd::hr_vector_fx::is_generated(l))
 }
 
-/// fork: effects from another layer dragged over a row of `l`'s Effects list: a line marks where
+/// fork(live-effects): effects from another layer dragged over a row of `l`'s Effects list: a line marks where
 /// they land (above or below that row; the Effects row: on top), the release moves them there, or
 /// copies them with ⌥ (UPSTREAM.md › Live Effects › Drag effects between layers).
 fn cross_drop(ui: &egui::Ui, l: &Layer, n: usize, row: Option<usize>, rect: Rect) -> Option<(String, Value)> {
@@ -592,11 +592,11 @@ fn cross_drop(ui: &egui::Ui, l: &Layer, n: usize, row: Option<usize>, rect: Rect
 }
 
 /// Another layer's row accepts the effects being dragged: outlined while the pointer is over it,
-/// dropped on release (fork: any layer that takes effects, not only smart objects).
+/// dropped on release (fork(live-effects): any layer that takes effects, not only smart objects).
 pub(crate) fn drop_on_row(ctx: &egui::Context, ui: &egui::Ui, l: &Layer, rect: Rect, actions: &mut Vec<(String, Value)>) {
     let Some((from, filter)) = ctx.data(|d| d.get_temp::<FilterDrag>(drag_key())) else { return };
     let Some(p) = ctx.input(|i| i.pointer.interact_pos()) else { return };
-    // fork: every layer that takes effects accepts them, not only smart objects.
+    // fork(live-effects): every layer that takes effects accepts them, not only smart objects.
     if from == l.id.0 || !takes_dropped_effects(l) || !rect.contains(p) {
         return;
     }
@@ -701,7 +701,7 @@ pub(crate) fn keys(app: &mut PhotocraftApp, ctx: &egui::Context) -> bool {
 /// `layer.smartFilter.setParams` instead of adding another filter (see `dialogs::confirm`).
 pub fn open_editor(app: &mut PhotocraftApp, ctx: &egui::Context, layer: u64, sm: &SmartObject, index: usize) {
     let Some(f) = sm.smart_filters.get(index) else { return };
-    // fork: a layer effect stage is edited in Properties (UPSTREAM.md › Live Effects).
+    // fork(live-effects): a layer effect stage is edited in Properties (UPSTREAM.md › Live Effects).
     if f.command == photocraft_engine::fx_layer_cmds::STYLE_STAGE {
         return;
     }
@@ -855,7 +855,7 @@ mod tests {
         app.sync_views();
         assert!(app.filter_mask_targeted());
         assert_eq!(crate::canvas::paint_target(&app), json!("filterMask"));
-        // fork: a filter adds a new effect, it doesn't filter the mask (UPSTREAM.md › Live Effects).
+        // fork(live-effects): a filter adds a new effect, it doesn't filter the mask (UPSTREAM.md › Live Effects).
         assert!(app.with_mask_target("filter.blur.gaussianBlur", json!({})).get("target").is_none());
         assert!(crate::rasterize_prompt::needed(&app).is_none(), "painting the filter mask needs no rasterizing");
         app.run(
@@ -1140,7 +1140,7 @@ mod tests {
             "filter.lastFilter",
             "image.adjustments.desaturate",
             "filter.render.flame",
-            // fork: filters add a new effect instead (UPSTREAM.md › Live Effects).
+            // fork(live-effects): filters add a new effect instead (UPSTREAM.md › Live Effects).
             "filter.blur.gaussianBlur",
             "filter.blur.average",
         ] {

@@ -213,7 +213,7 @@ pub fn reset(fields: &mut Map<String, Value>) {
     select(fields, Some(0));
 }
 
-/// fork: a live effect's recorded settings as the workspace edits them (UPSTREAM.md › Live
+/// fork(live-effects): a live effect's recorded settings as the workspace edits them (UPSTREAM.md › Live
 /// Effects). Bounds are the filter's own (the canvas, for a live stack); flat single-shape params
 /// (`centerX`, `centerY`, …) become the one pin, and a pin is selected.
 pub(crate) fn adopt_live(fields: &mut Map<String, Value>, b: [f64; 4]) {
@@ -571,7 +571,7 @@ pub fn canvas(app: &mut PhotocraftApp, ctx: &egui::Context, xf: &ViewXform, over
     if let Some(d) = app.ui.dialogs.last_mut().filter(|d| owns(&d.fields)) {
         return canvas_on(&mut d.fields, ctx, xf, over, press);
     }
-    // fork: a live effect's settings window edits the same pins (UPSTREAM.md › Live Effects).
+    // fork(live-effects): a live effect's settings window edits the same pins (UPSTREAM.md › Live Effects).
     crate::panels::hr_fx_props::with_canvas_fields(ctx, |f| owns(f) && canvas_on(f, ctx, xf, over, press)).unwrap_or(false)
 }
 
@@ -737,7 +737,7 @@ pub fn draw(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) {
     if let Some(d) = app.ui.dialogs.last().filter(|d| owns(&d.fields)) {
         draw_fields(&d.fields, painter, xf);
     } else if let Some(f) = crate::panels::hr_fx_props::canvas_fields(painter.ctx()).filter(owns) {
-        // fork: a live effect's settings window (UPSTREAM.md › Live Effects).
+        // fork(live-effects): a live effect's settings window (UPSTREAM.md › Live Effects).
         draw_fields(&f, painter, xf);
     }
 }

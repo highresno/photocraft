@@ -587,12 +587,12 @@ pub fn reset_fields(app: &PhotocraftApp, fields: &mut Map<String, Value>) {
 
 /// Open the command's schema dialog using current settings and editing target.
 pub fn open(app: &mut PhotocraftApp, command: &str) -> Option<u64> {
-    let fields = fields_for(app, command)?; // fork: split out for the Properties panel (UPSTREAM.md › Live Effects)
+    let fields = fields_for(app, command)?; // fork(live-effects): split out for the Properties panel (UPSTREAM.md › Live Effects)
     let id = app.ui.open_dialog(crate::state::DialogKind::Command, fields);
     Some(id)
 }
 
-/// fork: the fields [`open`] starts the command's dialog with, without opening it.
+/// fork(live-effects): the fields [`open`] starts the command's dialog with, without opening it.
 pub(crate) fn fields_for(app: &mut PhotocraftApp, command: &str) -> Option<Map<String, Value>> {
     let spec = photocraft_engine::commands::find(command)?;
     let mut fields = Map::new();
@@ -612,7 +612,7 @@ pub(crate) fn fields_for(app: &mut PhotocraftApp, command: &str) -> Option<Map<S
     apply_command_defaults(app, command, &mut fields);
     if photocraft_engine::channel_cmds::follows_target(command) {
         if app.filter_mask_targeted() && app.follows_effect_mask(command) {
-            // fork: filters add an effect
+            // fork(live-effects): filters add an effect
             fields.insert("target".into(), json!("filterMask"));
         } else if app.layer_mask_targeted() {
             fields.insert("target".into(), json!("mask"));
@@ -788,7 +788,7 @@ pub fn open_with_spec(app: &mut PhotocraftApp, command: &str, label: &str, spec:
     }
     if !fields.contains_key("target") && !fields.contains_key("__smartFilter") {
         if app.follows_effect_mask(command) && app.filter_mask_targeted() {
-            // fork: filters add an effect
+            // fork(live-effects): filters add an effect
             fields.insert("target".into(), json!("filterMask"));
         } else if photocraft_engine::channel_cmds::follows_target(command) && app.layer_mask_targeted() {
             fields.insert("target".into(), json!("mask"));
@@ -800,7 +800,7 @@ pub fn open_with_spec(app: &mut PhotocraftApp, command: &str, label: &str, spec:
 }
 
 pub(crate) fn label(key: &str) -> String {
-    // fork: a numbered setting reads "Angle 2", not "Angle2" (UPSTREAM.md › Effects menu tabs).
+    // fork(live-effects): a numbered setting reads "Angle 2", not "Angle2" (UPSTREAM.md › Effects menu tabs).
     let base = key.trim_end_matches(|c: char| c.is_ascii_digit());
     if base.len() < key.len() && base.ends_with(|c: char| c.is_ascii_alphabetic()) {
         return format!("{} {}", tl!(&source_label(base)), &key[base.len()..]);
@@ -1221,7 +1221,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 let unit = if is_pixel_param_of(&cmd, &p.key) {
                     "px"
                 } else if p.key.starts_with("angle") || p.key.ends_with("Angle") {
-                    // fork: every angle shows degrees (angle2, rampAngle…; UPSTREAM.md › Effects menu tabs)
+                    // fork(live-effects): every angle shows degrees (angle2, rampAngle…; UPSTREAM.md › Effects menu tabs)
                     "°"
                 } else if p.key == "amount" && max <= 500.0 {
                     "%"

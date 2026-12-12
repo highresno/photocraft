@@ -1,4 +1,4 @@
-//! fork: commands that must see layer effects in the filter stack (2026-12-06 audit,
+//! fork(live-effects): commands that must see layer effects in the filter stack (2026-12-06 audit,
 //! UPSTREAM.md › Live Effects › Audit fixes).
 
 use super::*;
@@ -68,7 +68,7 @@ fn create_layer_takes_stacked_effects_out() {
     assert!(stage_effects(d.doc.layer(id).unwrap()).is_empty(), "the shadow left the stack");
 }
 
-/// fork: a type layer with a shadow first and a blur after goes to PSD as a Smart Object holding
+/// fork(live-effects): a type layer with a shadow first and a blur after goes to PSD as a Smart Object holding
 /// the text (shadow on it) with the blur as a Smart Filter, so the text stays editable in
 /// Photoshop instead of becoming pixels (UPSTREAM.md › Live Effects).
 #[test]

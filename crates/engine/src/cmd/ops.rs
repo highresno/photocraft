@@ -196,7 +196,7 @@ pub(crate) fn translate_layer_wrapped(doc: &Document, l: &mut Layer, dx: i32, dy
     {
         m.surface = move_px(&m.surface, mask_wrap);
     }
-    // fork: each effect's own mask and a live filter mask move with the layer (UPSTREAM.md ›
+    // fork(live-effects): each effect's own mask and a live filter mask move with the layer (UPSTREAM.md ›
     // Live Effects).
     for (_, m) in &mut l.effects.stage_masks {
         m.surface = move_px(&m.surface, mask_wrap);

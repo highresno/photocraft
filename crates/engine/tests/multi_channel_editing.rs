@@ -851,7 +851,7 @@ fn small_filter_selections_preserve_shared_tiles_outside_the_selection() {
     subset(&mut s);
     s.execute("select.rect", json!({"x":0,"y":0,"width":16,"height":16})).unwrap();
     let before = surface(&s);
-    // fork: Photo keeps filters live; this checks the pixel-changing path (UPSTREAM.md › Live Effects).
+    // fork(live-effects): Photo keeps filters live; this checks the pixel-changing path (UPSTREAM.md › Live Effects).
     s.execute("filter.noise.addNoise", json!({"amount":50,"seed":42,"destructive":true})).unwrap();
     let after = surface(&s);
     let distant = photocraft_geom::TileCoord { tx: 1, ty: 1 };
@@ -1203,7 +1203,7 @@ fn selections_with_a_selected_default_and_stored_holes_edit_the_remaining_compon
 #[test]
 fn geometric_filters_on_colour_sets_preserve_background_identity_and_linked_masks() {
     for (command, params) in [
-        // fork: destructive, as these check the pixel edit; by default they are live Effects.
+        // fork(live-effects): destructive, as these check the pixel edit; by default they are live Effects.
         ("filter.lensCorrection", json!({"distortion":20,"destructive":true})),
         ("filter.liquify", json!({"strokes":[{"tool":"forwardWarp","size":12,"points":[[10,10],[15,13]]}],"destructive":true})),
     ] {

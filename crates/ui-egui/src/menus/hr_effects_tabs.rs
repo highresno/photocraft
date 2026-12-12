@@ -1,4 +1,4 @@
-//! fork: the Effects menu (UPSTREAM.md › Effects menu tabs, › Effects menu layout): a search field
+//! fork(live-effects): the Effects menu (UPSTREAM.md › Effects menu tabs, › Effects menu layout): a search field
 //! over both tabs, then two tabs, Pixel and Vector. Pixel lists the effects sorted by what they do
 //! (`hr_effects_layout`: Layer Styles, Blur, Sharpen, Light … Classic), Vector the live vector
 //! effects (Symmetry, Offset Path and the rest). The tab that opens follows the active layer.

@@ -215,7 +215,7 @@ macro_rules! type_layer_menu {
             None,
             Some(("Warp Text…", "type.warpText")),
             None,
-            Some(("Blending Options…", LAYER_STYLE)) /* fork: Effects */,
+            Some(("Blending Options…", LAYER_STYLE)) /* fork(live-effects): Effects */,
         ]
     };
 }

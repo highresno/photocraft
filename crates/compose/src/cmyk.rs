@@ -99,7 +99,7 @@ fn cmyk_pixels(l: &Layer) -> bool {
     match &l.content {
         LayerContent::Raster(s) => cmyk(s),
         LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Smart(_) => l.surface().is_none_or(cmyk),
-        // fork: a fill layer with Effects stays on the RGB compositor, like a group's.
+        // fork(live-effects): a fill layer with Effects stays on the RGB compositor, like a group's.
         LayerContent::Fill(_) if l.live_view().is_some() => false,
         LayerContent::Fill(f) => match &l.fill_cache {
             Some(c) if c.fill == *f => cmyk(&c.surface),
@@ -123,7 +123,7 @@ fn layer_supported(l: &Layer, clipped: &[Layer], depth: u32) -> bool {
         }
         LayerContent::Group(g) => {
             g.artboard.is_none()
-                && !l.live_group() // fork: Effects on the group stay on the RGB compositor
+                && !l.live_group() // fork(live-effects): Effects on the group stay on the RGB compositor
                 && (separable(l.blend) || l.blend == BlendMode::PassThrough)
                 // A pass-through group with clipped layers mixes them through its isolated rendering.
                 && !(passes_through(l) && clipped.iter().any(|c| c.visible))

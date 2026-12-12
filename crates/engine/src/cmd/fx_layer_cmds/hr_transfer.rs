@@ -1,4 +1,4 @@
-//! fork: drag effects between layers in the Layers panel (UPSTREAM.md › Live Effects › Drag
+//! fork(live-effects): drag effects between layers in the Layers panel (UPSTREAM.md › Live Effects › Drag
 //! effects between layers). `layer.liveEffects.transfer` moves one effect, or the whole Effects
 //! list, from one layer to another that takes an Effects list (pixel, type, vector, group, fill,
 //! smart object, Adjustment Layer), or copies it (⌥-drag). Each effect keeps its own mask; the
@@ -30,7 +30,7 @@ fn stack_mut(l: &mut Layer) -> Option<&mut SmartObject> {
     l.filter_stack_mut()
 }
 
-/// fork: whether vector effects can run on layer `id`: a Vector layer, or a drawn shape inside
+/// fork(live-effects): whether vector effects can run on layer `id`: a Vector layer, or a drawn shape inside
 /// one.
 pub(crate) fn takes_vector_effects(doc: &Document, id: LayerId) -> bool {
     doc.layer(id).is_some_and(|l| {

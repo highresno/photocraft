@@ -23,7 +23,7 @@ fn has_effects(s: &Session) -> std::result::Result<(), String> {
 
 /// Whether the layer has a list to disclose: effects, or Smart Filters on a Smart Object.
 fn has_children(l: &Layer) -> bool {
-    // fork: live effects on any layer count too (UPSTREAM.md › Finder Layers panel).
+    // fork(live-effects, layers-panel): live effects on any layer count too (UPSTREAM.md › Finder Layers panel).
     !l.effects.items.is_empty() || l.filter_stack().is_some_and(|sm| !sm.smart_filters.is_empty())
 }
 
