@@ -12,8 +12,14 @@
 use crate::{Layer, LayerContent, STYLE_STAGE, SmartFilter, is_vector_filter};
 
 /// Live filters that add light on top of the picture: at low Fill their light stays.
-pub const FILL_FREE_LIGHTS: [&str; 4] =
-    ["filter.stylize.hrSmartGlow", "filter.render.hrRimLight", "filter.render.hrVolumetricLight", "filter.render.lensFlare"];
+/// fork(pixel-effects): both Lens Flares, ours (`hrLensFlare`) and the classic one.
+pub const FILL_FREE_LIGHTS: [&str; 5] = [
+    "filter.stylize.hrSmartGlow",
+    "filter.render.hrRimLight",
+    "filter.render.hrVolumetricLight",
+    "filter.render.hrLensFlare",
+    "filter.render.lensFlare",
+];
 
 /// Whether stage `f` stays at full strength when Fill goes down: a layer effect drawn in pixels, or
 /// a light ([`FILL_FREE_LIGHTS`]).
