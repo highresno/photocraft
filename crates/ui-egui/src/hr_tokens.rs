@@ -71,3 +71,13 @@ pub(crate) const CUT: Color32 = Color32::from_rgb(230, 70, 70);
 /// fork(vector-effects): the cyan of a vector effect's guides on the image (the Symmetry axis and
 /// its handles, the Lattice Warp grid and points).
 pub(crate) const EFFECT_GUIDE: Color32 = Color32::from_rgb(0, 190, 255);
+
+/// fork(vector-panels): Fill and Stroke chips (docs/fork/vector-panels.md): the paper behind None's
+/// slash and the "?" of differing selected shapes, and the "?"'s ink. Illustrator's look, the same
+/// in every theme.
+pub(crate) mod chip {
+    use egui::Color32;
+
+    pub(crate) const PAPER: Color32 = Color32::WHITE;
+    pub(crate) const MIXED_INK: Color32 = Color32::from_gray(40);
+}

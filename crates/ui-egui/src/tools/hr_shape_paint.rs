@@ -421,9 +421,8 @@ pub(crate) fn mark_mixed(ui: &egui::Ui, mixed: bool) {
 pub(crate) fn paint_mixed(ui: &egui::Ui, r: egui::Rect, radius: f32) {
     let on = ui.data_mut(|d| d.remove_temp::<bool>(mixed_flag())).unwrap_or(false);
     if on {
-        let p = ui.painter();
-        p.rect_filled(r, radius, egui::Color32::WHITE);
-        p.text(r.center(), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional(14.0), egui::Color32::from_gray(40));
+        // The same "?" as the toolbar chips draw.
+        paint_chip(ui.painter(), r, radius, false, &Shown::Mixed, egui::Color32::TRANSPARENT);
     }
 }
 
@@ -515,14 +514,15 @@ pub(crate) fn paint_chip(p: &egui::Painter, r: egui::Rect, radius: f32, round: b
         }
         Shown::Gradient(_) => fill(Color32::GRAY),
         Shown::None => {
-            fill(Color32::WHITE);
+            fill(crate::hr_tokens::chip::PAPER);
             let s = r.shrink(r.width() * 0.12);
             p.line_segment([s.left_bottom(), s.right_top()], Stroke::new(1.5, danger));
         }
         // Illustrator's "?" for selected objects whose paints differ.
         Shown::Mixed => {
-            fill(Color32::WHITE);
-            p.text(r.center(), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional((r.height() * 0.6).max(8.0)), Color32::from_gray(40));
+            fill(crate::hr_tokens::chip::PAPER);
+            let ink = crate::hr_tokens::chip::MIXED_INK;
+            p.text(r.center(), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional((r.height() * 0.6).max(8.0)), ink);
         }
     }
 }
