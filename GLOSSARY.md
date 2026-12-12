@@ -47,8 +47,11 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Fill layer | `LayerContent::Fill` | `crates/doc` | kind chip FIL |
 | Fill (Fill Opacity) | `Layer::fill_opacity`; `drawn_fill`, `fill_in_stack` | `crates/doc/src/hr_fill.rs` | fades the layer's own pixels; Effects and light effects keep their strength |
 | Layer kinds PIX / VEC / TXT / ADJ / SMO / FIL | `hr_layers_finder::kind_of` / `kind_color` | `panels/hr_layers_finder.rs` | one place for kind names and colours |
-| Artboard | `Layer::frame`, `hr_model` | `crates/engine/src/hr_model*`, `panels/hr_artboards.rs` | |
-| Artboard Size | `image.canvasSize` | menu catalog | Canvas Size |
+| Artboard | top-level group with `Layer::artboard()` (`photocraft_doc::Artboard`); model `artboard_cmds::hr_model` | `crates/engine/src/cmd/artboard_cmds/hr_model.rs`; area doc `docs/fork/artboards.md` | Illustrator: Artboard; Figma: Frame |
+| Active artboard (= "the canvas") | `artboard_cmds::hr_canvas` (`board_of`, `rect`, `layer_rect`, `flat_board`); shell `canvas/hr_canvas.rs` | `crates/engine/src/cmd/artboard_cmds/hr_canvas.rs` | never `doc.bounds()` / `doc.size` for what Magnus sees as the canvas |
+| Artboard Size | `image.canvasSize` (code label "Canvas Size…", shown name in `hr_labels.rs` FEATURES) | `artboard_cmds/hr_model.rs::artboard_size` | Canvas Size (Photoshop) |
+| Artboards panel, All Artboards (Layers) | `panels/hr_artboards.rs`, `window.panel.artboards`, `LayersPanelOptions::hr_all_artboards` | `crates/ui-egui/src/panels/hr_artboards.rs` | |
+| Fit All Artboards on Screen (Shift+F) | `view.hrFitAllArtboards`, `artboard_ui::fit_all_artboards` | `canvas/artboard_ui.rs` | Illustrator: Fit All in Window |
 | Finder (Layers search) | `hr_layers_finder` | `panels/hr_layers_finder.rs` | |
 | Expand all / Collapse all (Layers header toggle) | `hr_layers_finder::fold_button`; `layer.setExpanded` + `layer.setEffectsExpanded` with `all` | `panels/hr_layers_finder.rs` | Photoshop: Alt-click a group triangle; folds groups and effects lists alike |
 | Standard / Controls view (Layers) | `LayersPanelOptions::hr_controls` | `panels/hr_layers_controls.rs` | new 2026-12-08; Controls = row switches in the eye column |

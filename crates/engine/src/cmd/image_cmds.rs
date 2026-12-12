@@ -1290,7 +1290,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         spec!(
             "image.canvasSize",
-            "Artboard Size…", // fork(artboards): was Canvas Size (UPSTREAM.md › Illustrator-style artboards)
+            "Canvas Size…", // fork(artboards): shown as "Artboard Size…" (hr_labels.rs FEATURES)
             ["Image"],
             r##"{"width":number,"height":number,"units":"px|percent"="px" (percent uses each current side; absolute sizes only),"relative":bool=false,"anchor":"topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight"="center","extensionColor":"background|foreground|white|black|transparent|#rrggbb"="background"}"##,
             has_doc,

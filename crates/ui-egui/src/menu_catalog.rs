@@ -218,7 +218,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Image"], "Auto Color", Some("Cmd+Shift+B"), "image.autoColor"),
     (&["Image"], "---", None, "---"),
     (&["Image"], "Image Size…", Some("Cmd+Alt+I"), "image.imageSize"),
-    (&["Image"], "Artboard Size…", None, "image.canvasSize"), // fork(artboards): UPSTREAM.md › Illustrator-style artboards; its Cmd+Alt+C went to Copy Full Layers
+    (&["Image"], "Canvas Size…", None, "image.canvasSize"), // fork(artboards): shown as "Artboard Size…" (hr_labels.rs); its Cmd+Alt+C went to Copy Full Layers
     (&["Image"], "Generative Expand…", None, "image.generativeExpand"), // fork: UPSTREAM.md › Generative Fill
     (&["Image", "Image Rotation"], "180°", None, "image.imageRotation.180"),
     (&["Image", "Image Rotation"], "90° Clockwise", None, "image.imageRotation.90cw"),

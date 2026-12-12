@@ -49,7 +49,6 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("filter.cameraRaw", &["Camera Raw Filter", "Camera Raw", "Develop"]),
     aka("edit.preferences.rawDefaults", &["Camera Raw Defaults"]),
     aka("select.selectAndMask", &["Refine Edge", "Refine Mask"]),
-    aka("image.canvasSize", &["Canvas Size"]),
     aka("layer.setShy", &["Shy", "Hide Shy Layers", "Collapse Layer"]),
     aka("layer.lockLayers", &["Lock", "Lock Selection", "Lock Layer", "Lock All", "Disable Selection"]),
     aka("layer.unlockAll", &["Unlock All", "Unlock", "Unlock Layers", "Enable Selection"]),
@@ -87,6 +86,10 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("layer.hrLinkedDuplicate", &["Instance", "Create Instance", "Symbol", "Linked Copy", "Linked Data", "Clone", "Component"]),
     aka("layer.hrUnlinkShape", &["Make Single User", "Detach Instance", "Break Link to Symbol", "Detach"]),
     named("layer.hrLinkFollow", "Reset Position", &["Follow Position", "Reset Instance"]),
+    // Artboards (docs/fork/artboards.md): the active artboard is the canvas, so Canvas Size is Artboard Size
+    named("image.canvasSize", "Artboard Size…", &["Canvas Size", "Artboard Options", "Resize Artboard", "Frame Size"]),
+    aka("window.panel.artboards", &["Frames", "Pages", "Boards"]),
+    aka("view.hrFitAllArtboards", &["Fit All in Window", "Zoom to Fit All", "Show All Artboards"]),
     // Reset Transform (UPSTREAM.md › Reset Transform and turned box)
     aka("layer.smartObjects.resetTransform", &["Reset Image", "Reset Rotation", "Reset Scale", "Original Size", "Restore Original"]),
     // Tools, by their `tools.select.*` id: what Illustrator, Figma, Affinity or Procreate call them
