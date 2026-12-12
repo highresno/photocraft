@@ -97,7 +97,15 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("tools.select.hand", &["Pan"]),
     aka("tools.select.rotateView", &["Rotate Canvas"]),
     aka("tools.select.remove", &["AI Remove", "Content-Aware Remove", "Object Removal"]),
-    aka("tools.select.vectorEraser", &["Path Eraser"]),
+    aka("tools.select.vectorEraser", &["Path Eraser", "Erase Shape"]),
+    // fork(vector-tools): the other vector tools (docs/fork/vector-tools.md)
+    aka("tools.select.shapeBuilder", &["Combine Tool", "Merge Tool"]),
+    aka("tools.select.scissors", &["Split Path Tool", "Cut Path Tool"]),
+    aka("tools.select.vectorPencil", &["Freehand", "Pencil (Vector)"]),
+    aka("tools.select.smooth", &["Smooth Path", "Simplify Brush"]),
+    aka("tools.select.knife", &["Cut Tool", "Knife Cut"]),
+    aka("tools.select.reflect", &["Mirror Tool", "Flip Tool"]),
+    aka("tools.select.shear", &["Skew", "Skew Tool"]),
     aka("tools.select.stylePicker", &["Copy Appearance", "Paste Style"]),
 ];
 
