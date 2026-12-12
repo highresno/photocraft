@@ -108,7 +108,7 @@ pub fn tip_sig(tip: &TipShape, hardness: f32, angle: f32, roundness: f32, flip: 
 pub fn preview_pixels(b: &BrushSettings, w: u32, h: u32, color: [f32; 4]) -> Vec<u8> {
     use photocraft_color::{ColorMode, PixelFormat, SampleType};
     let mut brush = b.clone();
-    // fork: a soft round tip reaches well past its radius (UPSTREAM.md › Brush previews): size the
+    // fork(brushes): a soft round tip reaches well past its radius (UPSTREAM.md › Brush previews): size the
     // stroke and its wave so that whole falloff fits the preview, not just the nominal radius.
     let reach_k = if matches!(brush.tip, TipShape::Round) { paint::tip_reach(100.0, brush.hardness) / 100.0 } else { 1.0 };
     let reach_k = if reach_k.is_finite() { reach_k.max(1.0) } else { 1.0 };
@@ -169,7 +169,7 @@ pub fn tip_alpha(tip: &TipShape, hardness: f32, angle: f32, roundness: f32, flip
     let n = n.clamp(2, 512);
     let c = n as f32 / 2.0;
     let r = c - 1.0;
-    // fork: a soft round tip's falloff fits the cell instead of being cut flat at its edge
+    // fork(brushes): a soft round tip's falloff fits the cell instead of being cut flat at its edge
     // (UPSTREAM.md › Brush previews).
     let r = if tip.bitmap().is_none() { r * r / paint::tip_reach(r, hardness).max(r) } else { r };
     let (sin, cos) = angle.to_radians().sin_cos();

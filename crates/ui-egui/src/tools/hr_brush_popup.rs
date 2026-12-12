@@ -1,4 +1,4 @@
-//! fork: Magnus's additions to the Brush Preset picker (UPSTREAM.md › Brush shortcuts and popup).
+//! fork(brushes): Magnus's additions to the Brush Preset picker (UPSTREAM.md › Brush shortcuts and popup).
 //!
 //! - An active brush row under Size and Hardness: the current brush's tip and stroke previews
 //!   and its preset name, drawn from the live settings (so they follow Size and Hardness). A
@@ -72,6 +72,12 @@ pub fn active() -> bool {
     }
 }
 
+/// Does the picker show at its full (dragged) size? With the library unfolded, and always for the
+/// Background Eraser, whose own popup has no library to fold.
+pub fn library_shown(ctx: &egui::Context, tool: crate::state::Tool) -> bool {
+    library_open(ctx) || tool == crate::state::Tool::BackgroundEraser
+}
+
 /// Fold or unfold the preset library (tests and the control channel's view of it).
 pub fn set_library_open(ctx: &egui::Context, open: bool) {
     ctx.data_mut(|d| d.insert_temp(library_id(), open));
@@ -107,25 +113,25 @@ pub fn colors_row(ui: &mut egui::Ui, fg: [f32; 4], bg: [f32; 4], picks: &mut Vec
     ui.add_space(6.0);
     let t = Tokens::get(ui.ctx());
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Colors").color(t.text_dim));
+        ui.label(RichText::new(tl!("Colors")).color(t.text_dim));
         ui.add_space(8.0);
-        if chip(ui, fg, "Set foreground color") {
+        if chip(ui, fg, tl!("Set foreground color")) {
             picks.push(Pick::Color(ColorPick::Foreground));
         }
-        if chip(ui, bg, "Set background color") {
+        if chip(ui, bg, tl!("Set background color")) {
             picks.push(Pick::Color(ColorPick::Background));
         }
         ui.add_space(4.0);
         let swap = crate::brush_picker::named(
-            icons::button(ui, "arrow-left-right", 24.0, false, "Switch Foreground and Background Colors (X)"),
-            "Switch Foreground and Background Colors",
+            icons::button(ui, "arrow-left-right", 24.0, false, tl!("Switch Foreground and Background Colors (X)")),
+            tl!("Switch Foreground and Background Colors"),
         );
         if swap.clicked() {
             picks.push(Pick::Color(ColorPick::Swap));
         }
         let defaults = crate::brush_picker::named(
-            icons::button(ui, "rotate-ccw", 24.0, false, "Default Foreground and Background Colors (D)"),
-            "Default Foreground and Background Colors",
+            icons::button(ui, "rotate-ccw", 24.0, false, tl!("Default Foreground and Background Colors (D)")),
+            tl!("Default Foreground and Background Colors"),
         );
         if defaults.clicked() {
             picks.push(Pick::Color(ColorPick::Defaults));
@@ -172,7 +178,7 @@ pub fn library_toggle(ui: &mut egui::Ui, presets: &[BrushPreset], st: &mut Brush
         12.0,
         t.text_dim,
     );
-    ui.painter().text(pos2(r.left() + 22.0, r.center().y), egui::Align2::LEFT_CENTER, "Brushes", egui::FontId::proportional(12.0), t.text);
+    ui.painter().text(pos2(r.left() + 22.0, r.center().y), egui::Align2::LEFT_CENTER, tl!("Brushes"), egui::FontId::proportional(12.0), t.text);
     if !open {
         ui.painter().text(
             pos2(r.right() - 8.0, r.center().y),
@@ -182,7 +188,7 @@ pub fn library_toggle(ui: &mut egui::Ui, presets: &[BrushPreset], st: &mut Brush
             t.text_faint,
         );
     }
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::DisclosureTriangle, true, "Brushes"));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::DisclosureTriangle, true, tl!("Brushes")));
     if resp.clicked() {
         open = !open;
         if open {
@@ -220,7 +226,7 @@ pub fn active_row(ui: &mut egui::Ui, b: &photocraft_engine::BrushSettings, prese
     }
     ui.add_space(6.0);
     let t = Tokens::get(ui.ctx());
-    let name = current.unwrap_or("Current Brush");
+    let name = current.unwrap_or(tl!("Current Brush"));
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ACTIVE_H), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(r, t.radius_sm, t.hover);
@@ -232,11 +238,12 @@ pub fn active_row(ui: &mut egui::Ui, b: &photocraft_engine::BrushSettings, prese
     ui.painter().image(tip.id(), tr, full_uv(), Color32::WHITE);
     // The stroke, then the name in what is left.
     let w = ((r.width() - cell.width() - 140.0).clamp(40.0, 100.0)).round();
-    let stroke = brush_preview::stroke_texture(ui.ctx(), &format!("hr-active-stroke-{w}"), b, w as u32, 32, t.text);
+    // One slot: its signature holds the width, so a new width re-renders it in place.
+    let stroke = brush_preview::stroke_texture(ui.ctx(), "hr-active-stroke", b, w as u32, 32, t.text);
     let sr = Rect::from_min_size(pos2(cell.right() + 8.0, r.center().y - 16.0), vec2(w, 32.0));
     ui.painter().image(stroke.id(), sr, full_uv(), Color32::WHITE);
     crate::layer_row_ui::label(ui.painter(), sr.right() + 10.0, r.center().y, r.right() - 6.0, name, egui::FontId::proportional(12.0), t.text);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Active brush: {name}")));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{} {name}", tl!("Active brush:"))));
     if resp.clicked() {
         let open = path_keys(presets, current);
         st.collapsed = all_folder_keys(presets).into_iter().filter(|k| !open.contains(k)).collect();

@@ -320,7 +320,7 @@ pub use tools::eyedropper_ui;
 pub use tools::frame_tool;
 pub use tools::gradient_ui;
 pub(crate) use tools::hr_anchor_edit; // fork(vector-tools): UPSTREAM.md › Vector-style path tools
-pub use tools::hr_brush_popup; // fork: brush popup additions (UPSTREAM.md).
+pub use tools::hr_brush_popup; // fork(brushes): brush popup additions (UPSTREAM.md).
 pub use tools::hr_brush_wheel; // fork(colour): UPSTREAM.md › Compact color picker
 pub(crate) use tools::hr_live_corners; // fork(vector-tools): UPSTREAM.md › Live corners on paths
 pub(crate) use tools::hr_live_shape; // fork(vector-tools): UPSTREAM.md › Shapes follow point edits live
@@ -853,7 +853,7 @@ mod cam_no_pixels_alert_tests;
 #[cfg(test)]
 mod eyedropper_context_menu_tests;
 #[cfg(test)]
-mod hr_brush_tests; // fork: brush shortcuts and popup (UPSTREAM.md).
+mod hr_brush_tests; // fork(brushes): brush shortcuts and popup (UPSTREAM.md).
 #[cfg(test)]
 mod patch_shift_constrain_tests;
 #[cfg(test)]

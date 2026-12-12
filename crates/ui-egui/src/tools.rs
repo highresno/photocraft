@@ -7,7 +7,6 @@ pub(crate) mod brush_cursor;
 pub mod brush_picker;
 pub mod brush_refusal;
 pub mod brush_resize;
-// fork: Magnus's brush popup additions (UPSTREAM.md › Brush shortcuts and popup).
 pub(super) mod cam_transform;
 pub mod cas_transform;
 pub mod corner_radius;
@@ -25,7 +24,7 @@ pub mod eyedropper_ui;
 pub mod frame_tool;
 pub mod gradient_ui;
 pub(crate) mod hr_anchor_edit; // fork(vector-tools): UPSTREAM.md › Vector-style path tools
-pub mod hr_brush_popup;
+pub mod hr_brush_popup; // fork(brushes): UPSTREAM.md › Brush shortcuts and popup
 pub mod hr_brush_wheel; // fork(colour): UPSTREAM.md › Compact color picker
 pub mod hr_context_bar; // fork(menus-prompts): UPSTREAM.md › Contextual task bar
 pub(crate) mod hr_edit_artboards; // fork(artboards): UPSTREAM.md › Edit Artboards toggle

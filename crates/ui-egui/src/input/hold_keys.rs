@@ -120,7 +120,7 @@ fn cmd_move_held(app: &PhotocraftApp, i: &InputState) -> bool {
     i.modifiers.command && cmd_moves(app.ui.tool) && app.ui.transform.is_none() && app.ui.text_edit.is_none() && !hr_right_with_brush(app, i)
 }
 
-// fork: Ctrl+right-drag changes the brush hardness (UPSTREAM.md › Brush shortcuts and popup), so
+// fork(brushes): Ctrl+right-drag changes the brush hardness (UPSTREAM.md › Brush shortcuts and popup), so
 // while the right button is down (or a brush drag is under way) Ctrl leaves the brush in effect
 // instead of turning it into the Move tool.
 fn hr_right_with_brush(app: &PhotocraftApp, i: &InputState) -> bool {

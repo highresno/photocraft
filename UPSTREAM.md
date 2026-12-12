@@ -1106,6 +1106,7 @@ the same commit. Format:
   steps around them; if upstream adds its own prompt for this, drop ours.
 
 ### Brush resize keeps the brush in place (since 2026-12-06)
+- Area: [docs/fork/brushes.md](docs/fork/brushes.md)
 - What: after an Alt+right-drag (size) or Ctrl+right-drag (hardness) brush resize, the mouse
   pointer jumps back to where the drag began, as in Photoshop. The brush circle already stayed
   there during the drag; before, the pointer ended wherever the drag let go, so the brush
@@ -2392,6 +2393,7 @@ the same commit. Format:
   upstream's `Preferences::workspaces`; if upstream changes that storage, migrate his layouts.
 
 ### Brush shortcuts and popup (since 2026-12-04)
+- Area: [docs/fork/brushes.md](docs/fork/brushes.md)
 - What: (1) **Ctrl+right-drag** with a painting tool changes the brush **hardness** only (left
   softer, right harder, the size stays), the way Alt+right-drag changes the size; a plain
   Ctrl+right-click without dragging still lists the layers under the pointer, and while the right
@@ -2418,6 +2420,7 @@ the same commit. Format:
   `cargo test -p photocraft-ui-egui --lib hr_brush`.
 
 ### Brush previews show the whole soft edge (since 2026-12-05)
+- Area: [docs/fork/brushes.md](docs/fork/brushes.md)
 - What: brush tip thumbnails and stroke previews (Brushes panel, brush popup, Brush Tip Shape)
   fit a soft round tip's whole falloff, which reaches up to ~1.7 times its radius, instead of
   cutting it flat at the preview's edges. The stroke's wave is a little lower and its ends are
@@ -4206,6 +4209,7 @@ the same commit. Format:
 - On sync: keep the clip clamp in `panel_footer` and the size variable in the Layers footer.
 
 ### Brush cursor filled with the colour (since 2026-12-07)
+- Area: [docs/fork/brushes.md](docs/fork/brushes.md)
 - What: the Brush's (and Color Replacement's) round cursor circle is filled with the foreground
   colour, half see-through. Shaped tips keep their outline only.
 - Why: Magnus wanted to see the colour he paints with in the circle.

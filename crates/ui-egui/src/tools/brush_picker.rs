@@ -65,7 +65,7 @@ pub enum Pick {
     NewPreset,
     /// Import brushes (.abr) with the file dialog.
     Import,
-    // fork: the Colors row (UPSTREAM.md › Brush shortcuts and popup).
+    // fork(brushes): the Colors row (UPSTREAM.md › Brush shortcuts and popup).
     /// The Colors row: edit, switch or reset the foreground and background colours.
     Color(crate::hr_brush_popup::ColorPick),
 }
@@ -75,7 +75,7 @@ impl Pick {
     /// anything that opens another panel or dialog.
     pub fn closes(&self) -> bool {
         matches!(self, Pick::List(Action::Choose(_)) | Pick::OpenSettings | Pick::Import)
-            // fork: the Colors row's chips open the Color Picker.
+            // fork(brushes): the Colors row's chips open the Color Picker.
             || matches!(self, Pick::Color(crate::hr_brush_popup::ColorPick::Foreground | crate::hr_brush_popup::ColorPick::Background))
     }
 }
@@ -89,7 +89,7 @@ pub(crate) fn open(ui: &mut crate::state::UiState, ctx: &egui::Context, at: [f32
     ui.brush_picker = Some(at);
     // A new opening takes the brush as it is then, not an earlier opening's.
     ctx.data_mut(|d| d.remove_temp::<Opened>(opened_id()));
-    crate::hr_brush_popup::reset(ctx); // fork: the library starts folded.
+    crate::hr_brush_popup::reset(ctx); // fork(brushes): the library starts folded.
     crate::canvas_popup::mark_open(ctx, picker_id());
 }
 
@@ -229,7 +229,7 @@ pub fn apply(app: &mut PhotocraftApp, ctx: &egui::Context, picks: Vec<Pick>) {
             Pick::Import => {
                 let _ = crate::preset_files_ui::import_brushes(app);
             }
-            Pick::Color(c) => crate::hr_brush_popup::apply(app, c), // fork: the Colors row.
+            Pick::Color(c) => crate::hr_brush_popup::apply(app, c), // fork(brushes): the Colors row.
         }
     }
 }
@@ -279,14 +279,14 @@ pub fn body(
     current: Option<&str>,
     st: &mut BrushesPanelState,
     size: egui::Vec2,
-    colors: Option<[[f32; 4]; 2]>, // fork: foreground and background for the Colors row.
+    colors: Option<[[f32; 4]; 2]>, // fork(brushes): foreground and background for the Colors row.
 ) -> Vec<Pick> {
     let t = Tokens::get(ui.ctx());
     let mut picks = Vec::new();
     // The picker is its dragged (or remembered) size: at least that tall even when every group
     // is closed, so reopening one has the room to show it.
     ui.set_width(size.x);
-    // fork: only with the library unfolded (UPSTREAM.md › Brush shortcuts and popup).
+    // fork(brushes): only with the library unfolded (UPSTREAM.md › Brush shortcuts and popup).
     if crate::hr_brush_popup::library_open(ui.ctx()) {
         ui.set_min_height(size.y);
     }
@@ -331,7 +331,7 @@ pub fn body(
             }
         });
     });
-    // fork: the active brush row, the Colors row and the folding library (UPSTREAM.md › Brush
+    // fork(brushes): the active brush row, the Colors row and the folding library (UPSTREAM.md › Brush
     // shortcuts and popup).
     crate::hr_brush_popup::active_row(ui, b, presets, current, st);
     if let Some([fg, bg]) = colors {

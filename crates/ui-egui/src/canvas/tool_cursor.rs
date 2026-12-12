@@ -39,7 +39,7 @@ enum Shape {
         radius: f32,
         centre: bool,
     },
-    /// fork: the Brush's circle filled with the colour it paints, straight RGBA (UPSTREAM.md ›
+    /// fork(brushes): the Brush's circle filled with the colour it paints, straight RGBA (UPSTREAM.md ›
     /// Brush cursor filled with the colour).
     FilledCircle {
         radius: f32,
@@ -180,7 +180,7 @@ pub(crate) fn circle(painter: &Painter, at: Pos2, radius: f32, centre: bool) -> 
     show(painter, at, Shape::Circle { radius, centre })
 }
 
-/// fork: [`circle`] filled with `fill` (UPSTREAM.md › Brush cursor filled with the colour).
+/// fork(brushes): [`circle`] filled with `fill` (UPSTREAM.md › Brush cursor filled with the colour).
 pub(crate) fn filled_circle(painter: &Painter, at: Pos2, radius: f32, centre: bool, fill: egui::Color32) -> CursorIcon {
     show(painter, at, Shape::FilledCircle { radius, centre, fill: fill.to_srgba_unmultiplied() })
 }
@@ -754,10 +754,7 @@ fn splat_cross(dist: &mut [f32], side: usize, hot: f32, arm: f32) {
     }
 }
 
-/// One bitmap pixel from its distance to the stroke centre, in straight RGBA (winit form).
-/// A pixel with light `fill` over a dark `outline` (coverages 0 to 1), in straight RGBA as winit
-/// requires (not egui's premultiplied). No coverage is `[0; 4]`.
-/// fork: straight-alpha `top` over `fill` scaled by `inside` (its coverage at this pixel).
+/// fork(brushes): straight-alpha `top` over `fill` scaled by `inside` (its coverage at this pixel).
 fn over(top: [u8; 4], fill: [u8; 4], inside: f32) -> [u8; 4] {
     let ta = f32::from(top[3]) / 255.0;
     let ba = f32::from(fill[3]) / 255.0 * inside;
@@ -769,6 +766,9 @@ fn over(top: [u8; 4], fill: [u8; 4], inside: f32) -> [u8; 4] {
     [mix(top[0], fill[0]), mix(top[1], fill[1]), mix(top[2], fill[2]), (a * 255.0).round() as u8]
 }
 
+/// One bitmap pixel from its distance to the stroke centre, in straight RGBA (winit form).
+/// A pixel with light `fill` over a dark `outline` (coverages 0 to 1), in straight RGBA as winit
+/// requires (not egui's premultiplied). No coverage is `[0; 4]`.
 fn stroke_pixel((fill, outline): (f32, f32), dark: egui::Color32, light: egui::Color32) -> [u8; 4] {
     let a_dark = outline * f32::from(dark.a()) / 255.0;
     let a_light = fill * f32::from(light.a()) / 255.0;
@@ -819,7 +819,7 @@ fn rasterize(shape: &Shape, scale: f32) -> Option<CustomCursorImage> {
     let n = usize::from(side);
     let hotf = f32::from(hot);
     if let Shape::FilledCircle { radius, fill, .. } = shape {
-        // fork: every pixel of the disc: the fill, with the outline over it.
+        // fork(brushes): every pixel of the disc: the fill, with the outline over it.
         let r = radius * scale;
         for row in 0..n {
             for col in 0..n {

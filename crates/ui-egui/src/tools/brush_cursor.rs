@@ -100,7 +100,7 @@ fn on_screen(rings: &[Vec<[f32; 2]>], axes: [Vec2; 2]) -> Vec<Vec<Vec2>> {
 /// for the plain circle; `axes` comes from [`tip_axes`], for a traced outline. `normal` is
 /// Preferences › Cursors "Normal Brush Tip" (the 50 % contour, not the full tip).
 ///
-/// fork: `fill` fills a plain round tip's circle with the colour it paints (UPSTREAM.md › Brush
+/// fork(brushes): `fill` fills a plain round tip's circle with the colour it paints (UPSTREAM.md › Brush
 /// cursor filled with the colour).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn cursor(

@@ -125,6 +125,9 @@ pub(crate) const FEATURES: &[Feature] = &[
     named("window.workspace.deleteWorkspace", "Delete Layout…", &["Delete Workspace"]),
     named("window.workspace.lockWorkspace", "Lock Layout", &["Lock Workspace", "Lock Panels"]),
     aka("window.hrFocusMode", &["Zen Mode", "Distraction Free", "Hide Panels", "Hide UI", "Toggle UI", "Clean Screen"]),
+    // fork(brushes): the brush panels by other apps' names (docs/fork/brushes.md)
+    aka("window.panel.brushes", &["Brush Library", "Brush Presets", "Brush Preset Picker"]),
+    aka("window.panel.brushSettings", &["Brush Studio", "Brush Editor", "Brush Engine", "Brush Options"]),
     // Tools, by their `tools.select.*` id: what Illustrator, Figma, Affinity or Procreate call them
     aka("tools.select.move", &["Selection Tool"]),
     aka("tools.select.hand", &["Pan"]),

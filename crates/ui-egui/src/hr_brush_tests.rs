@@ -1,4 +1,4 @@
-//! fork: Magnus's brush shortcuts and popup (UPSTREAM.md › Brush shortcuts and popup).
+//! fork(brushes): Magnus's brush shortcuts and popup (UPSTREAM.md › Brush shortcuts and popup).
 //! Ctrl+right-drag with the Brush changes its hardness (and nothing else), a plain Ctrl+right-click
 //! still lists the layers, and the Brush Preset picker shows the colours and starts folded.
 
