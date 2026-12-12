@@ -202,6 +202,7 @@ the same commit. Format:
 - On sync: if upstream changes filter preview scaling (`preview_factor`,
   `scale_preview_params`), the rough render follows it by itself. If upstream changes
   `proxy_document` (what it shrinks), check that live stacks still render on it.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### A tool key always picks the main tool (since 2026-12-09)
 - What: a tool letter enters its group at the group's main (first toolbar) tool, never the last
@@ -414,6 +415,7 @@ the same commit. Format:
   `effect_shape` or the GPU shape damage, keep the wrapper and the damage growth. The free
   Transform preview (`tools/transform_fx.rs`) builds its own shape and still shows the edge while
   dragging.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Artboards work like canvases (since 2026-12-08)
 - What: an artboard is a Photoshop canvas, and you can have many. Nothing lives outside an
@@ -531,6 +533,7 @@ the same commit. Format:
 - On sync: if upstream changes `dialog`'s skip rules or `place_uses_status_bar`, keep effect
   commands out of the modal. Other long jobs (Content-Aware Fill, saves in the foreground, …)
   keep upstream's dialog.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Copy Full Layers (since 2026-12-08)
 - What: Edit › Copy Full Layers (Ctrl+Alt+C, also in the layer right-click menu next to a new
@@ -594,6 +597,7 @@ the same commit. Format:
   it, ↩ picks (also a search result picked with ↑ / ↓); with the search field empty ← / → go to
   the menu (`menu_nav.rs` fork lines: `empty_field_shown`, `mark_open`; the fx menu calls
   `Nav::keys` with its own popup as the one top menu).
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Effects menu tabs (since 2026-12-08)
 - What: the Effects (Filter) menu opens with two tabs at the top, **Pixel Effects** (the whole
@@ -622,6 +626,7 @@ the same commit. Format:
   in `label` and the unit choice). Vector side: `panels/hr_vector_fx_ui.rs`,
   `panels/hr_vector_fx_more_ui.rs`.
 - On sync: if upstream rewrites the unit choice or `label` in `filter_dialog.rs`, keep both rules.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Prompts as menu cards (since 2026-12-07)
 - What: the small yes/no questions look like the save prompt: a card in the middle of the window
@@ -1464,8 +1469,8 @@ the same commit. Format:
   work as for filters; Properties shows the effect's page (`layer.liveEffects.setStyle`) with a
   duplicate button (`layer.liveEffects.duplicate`). Effects still in `Effects::items` (old files,
   or added in the full Effects dialog) draw on top in Photoshop's order as before. PSD: such layers
-  are baked as before. Known gap: a stage's cache key ignores the document's global light, so
-  changing it alone does not redraw stacked bevels/shadows until the stack is edited.
+  are baked as before. A stage's cache key includes the document's global light (2026-12-12; before,
+  changing it alone did not redraw stacked bevels/shadows).
   Files: `crates/engine/src/cmd/fx_layer_cmds.rs` (free order section, 3 commands),
   `crates/engine/src/layer_style.rs` (`build_entry` split out of `replace_effects`),
   `smart_cmds/rendering.rs`, `ui-egui` `panels/hr_fx_props.rs`, `panels/smart_ui.rs` (labels),
@@ -1677,6 +1682,7 @@ the same commit. Format:
   `cross_drop`, `drop_on_row`). On sync: if upstream changes `layer.smartFilter.transfer` or the
   Smart Filter drag, keep sending `layer.liveEffects.transfer`. Vector effects (Symmetry,
   Offset Path) never move: they generate their Vector layer's shapes.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Effects that stopped showing (since 2026-12-08)
 - What: live Effects no longer go silently inactive. A stack counts as up to date only when the
@@ -1695,6 +1701,7 @@ the same commit. Format:
   picks the stage-cache key), `hr_live_async.rs` (`stamp` shared, `install` notes the installed
   render and rescans after a dropped one).
 - On sync: upstream has none of this (fork-only Live Effects).
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Tests (since 2026-12-06)
 - What: 504 of upstream's interface tests (`photocraft-ui-egui` lib) carry
@@ -1958,6 +1965,7 @@ the same commit. Format:
   keep.
 - 2026-12-06: the render memo keeps up to 256 effect layers (was 8), so files with many effect
   layers no longer re-render all of them after every edit.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Toolbar editor with icons (since 2026-12-04)
 - What: Edit > Keyboard Shortcuts and Menus > Toolbar is a visual editor. A live preview of the
@@ -3862,6 +3870,7 @@ the same commit. Format:
   `camera_raw_ui/open.rs`, `gallery_ui.rs`, `liquify_ui.rs` (`open_smart_filter` reads
   `Layer::filter_stack`).
 - On sync: if upstream changes these commands' pixel-layer path, keep the live branch before it.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Join in the anchor right-click menu (since 2026-12-07)
 - What: the path right-click menu has Join and Cut Path at Selected Anchor Points right after Make
@@ -3998,6 +4007,7 @@ the same commit. Format:
 - Files: `panels/layer_row.rs` (`handle_row_double_click`), `panels/smart_ui.rs` (`filter_rows`),
   marked `// fork:`.
 - On sync: keep the branches if upstream changes the row double-click handling.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Effects fold like a group (since 2026-12-09; was "Folded effects keep their Effects row", 12-08)
 - What: a layer's effects list folds like a group's contents: the triangle (drawn by the same
@@ -4013,6 +4023,7 @@ the same commit. Format:
   (`paint_disclosure`). The header-only branches in `smart_ui.rs` `filter_rows` and
   `layer_drag.rs` `effect_rows` (`folded`) stay but are no longer reached.
 - On sync: if upstream changes how folded effects are drawn, keep the skip in the row loop.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### One color picker pointer (since 2026-12-07)
 - What: Alt with the Brush and other painting tools shows exactly the Eyedropper tool's hover
@@ -4118,6 +4129,7 @@ the same commit. Format:
   `dialogs/hr_palette.rs`, `dialogs/layer_style.rs` (`all_effects_menu`); UI tests that click the
   menu by its label now say "Effects".
 - On sync: if upstream renames `TOP_MENUS`, keep `top_title` for "Filter".
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Effect masks on Vector layers (since 2026-12-08)
 - What: every effect's own mask, and the "Effects" row's overall mask, now work on Vector layers
@@ -4291,6 +4303,7 @@ the same commit. Format:
   `layer.drawn_fill()`.
 - On sync: upstream code that reads `fill_opacity` in `compose`/`gpu` must read `drawn_fill()`
   instead (a plain `sed` over those crates); if upstream changes `render_in`, keep the shown track.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Gradient chips stay inside their box (since 2026-12-09)
 - What: a gradient in a Fill or Stroke chip (Properties › Appearance, the contextual task bar,

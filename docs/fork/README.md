@@ -34,7 +34,7 @@ log for upstream syncs; each of its entries belongs to one area below.
 | 11 | Vector layers and vector engine (one layer type, sharp zoom, `hr-*` geometry crates) | `vector-layers` | [vector-layers.md](vector-layers.md) | 2026-12-12 |
 | 12 | Vector tools (pen/path, Shape Builder, Scissors, Live Corners, Join, linked shapes) | `vector-tools` | [vector-tools.md](vector-tools.md) | no |
 | 13 | Vector panels (Stroke, Align, Merge Shapes, fill/stroke chips, gradients) | `vector-panels` | [vector-panels.md](vector-panels.md) | no |
-| 14 | Live Effects core (effect list, effect layers, Effects menu, live adjustments, async renders) | `live-effects` | [live-effects.md](live-effects.md) | no |
+| 14 | Live Effects core (effect list, effect layers, Effects menu, live adjustments, async renders) | `live-effects` | [live-effects.md](live-effects.md) | 2026-12-12 |
 | 15 | Pixel effects (Lens Flare, Smart Glow, light/retro, Flame/Tree/Frame, Lens Blur depth) | `pixel-effects` | [pixel-effects.md](pixel-effects.md) | no |
 | 16 | Vector effects (Symmetry, Offset, Lattice, Trim, Halftone, Apply All) | `vector-effects` | [vector-effects.md](vector-effects.md) | no |
 | 17 | Artboards | `artboards` | [artboards.md](artboards.md) | no |

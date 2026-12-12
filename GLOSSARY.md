@@ -40,7 +40,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Linked Duplicate, linked shape, Follow Position, Reset Position, Unlink | `hr_linked` (XMP `hrphoto:linkedShape` / `linkedFree`); commands `layer.hrLinkedDuplicate`, `layer.hrUnlinkShape`, `layer.hrLinkFollow` | `crates/engine/src/cmd/hr_linked.rs`, `panels/hr_linked_ui.rs` | Blender: linked data / Alt+D; Illustrator: symbol instance; Figma: component instance. Not a Smart Object (those share whole contents) |
 | Pixel layer | `LayerContent::Raster` | `crates/doc` | |
 | Type layer | `LayerContent::Text` | `crates/doc` | Text layer |
-| Adjustment Layer (After Effects style) | effect layer, `fx_layer_cmds::is_effect`, `layer.new.effectLayer` | `crates/engine/src/fx_layer_cmds.rs` | |
+| Adjustment Layer (After Effects style) | effect layer, `fx_layer_cmds::is_effect`, `layer.new.effectLayer` | `crates/engine/src/cmd/fx_layer_cmds.rs` | |
 | Adjustment layer (Photoshop kind) | `LayerContent::Adjustment` | `crates/doc` | kind chip ADJ |
 | Smart Object | `LayerContent::Smart` | `crates/doc` | kind chip SMO |
 | Reset Transform (also for images) | `layer.smartObjects.resetTransform`, `hr_orient_cmds` | Properties › Transform, right-click, Layer › Smart Objects | search: Reset Image, Reset Rotation |
@@ -75,7 +75,8 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Copy Shape | vector effect `vector.fx.copyShape` (`more::CopyShape`) | `cmd/hr_vector_fx_copy.rs` | new 2026-12-08 |
 | Each Path Separately | Trim Path's `individually` | `cmd/hr_vector_fx_more.rs` | Each subpath on its own (until 2026-12-08) |
 | Apply To (Fill, Stroke) | fill patterns' `fill` / `stroke` (`more::Targets`) | `cmd/hr_vector_fx_more.rs` | new 2026-12-08 |
-| Add Effect menu | layer styles only (Drop Shadow to Pattern Overlay) | `dialogs/layer_style.rs` `add_effect_menu` | |
+| Add Effect menu (Layers fx button, the "Effects" row's +) | the Effects menu itself, `dialogs/layer_style.rs` `show_add_effect_menu` → `menus/hr_effects_tabs.rs` `add_effect_menu` | `menus/hr_effects_tabs.rs` | layer styles only (2026-12-08 to 2026-12-09) |
+| Effect settings window (double-click an effect) | effect overlay, `hr_fx_props::show_overlay`, on-image points `hr_fx_handles` | `panels/hr_fx_props.rs` | Layer Style dialog (upstream, retired 2026-12-06) |
 | Apply All Effects | `cmd::hr_apply_effects` | engine | Rasterize Layer Style |
 | Layer mask | `Layer::mask`, `MaskRef::Layer`, mask kind `"layer"` | `crates/doc`, `panels/hr_mask_kit.rs` | |
 | Vector mask | `Layer::vector_mask`, `MaskRef::Vector`, mask kind `"vector"` | `crates/doc`, `panels/hr_mask_kit.rs` | |

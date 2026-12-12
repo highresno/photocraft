@@ -699,7 +699,7 @@ pub fn is_single(f: &Map<String, Value>) -> bool {
 pub fn single_title(f: &Map<String, Value>) -> Option<&'static str> {
     let selected = f.get("selected").and_then(Value::as_str)?;
     let kind = entry(f, selected).and_then(|e| e.get("kind").and_then(Value::as_str))?;
-    KINDS.iter().find(|(k, _)| *k == kind).map(|(_, label)| *label)
+    kind_label(kind)
 }
 
 /// fork(live-effects): open the settings of one effect of `layer` (selected first when it isn't the active
@@ -741,19 +741,14 @@ pub fn show_add_effect_menu(button: &egui::Response, app: &mut PhotocraftApp, la
 }
 
 /// fork(live-effects): the layer effects' order in the Effects menu's Layer Styles group: the effects people
-/// add most first.
-pub(crate) const ADD_ORDER: &[(&str, &str)] = &[
-    ("dropShadow", "Drop Shadow"),
-    ("stroke", "Stroke"),
-    ("outerGlow", "Outer Glow"),
-    ("innerShadow", "Inner Shadow"),
-    ("innerGlow", "Inner Glow"),
-    ("bevelEmboss", "Bevel & Emboss"),
-    ("satin", "Satin"),
-    ("colorOverlay", "Color Overlay"),
-    ("gradientOverlay", "Gradient Overlay"),
-    ("patternOverlay", "Pattern Overlay"),
-];
+/// add most first. Names come from [`KINDS`], so each is written once.
+pub(crate) const ADD_ORDER: &[&str] =
+    &["dropShadow", "stroke", "outerGlow", "innerShadow", "innerGlow", "bevelEmboss", "satin", "colorOverlay", "gradientOverlay", "patternOverlay"];
+
+/// fork(live-effects): the English name of effect `kind` ("dropShadow" → "Drop Shadow").
+pub(crate) fn kind_label(kind: &str) -> Option<&'static str> {
+    KINDS.iter().find(|k| k.0 == kind).map(|k| k.1)
+}
 
 /// fork(live-effects): add a new `kind` effect to `layer` (the active layer when `None`) in one History step and
 /// show its settings in the Properties panel (UPSTREAM.md › Live Effects).

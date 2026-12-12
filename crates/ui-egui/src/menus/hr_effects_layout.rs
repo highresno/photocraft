@@ -114,7 +114,8 @@ pub(crate) fn arrange(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
         };
         placed.push((rank(&group), from, it));
     }
-    for &(kind, label) in crate::layer_style::ADD_ORDER {
+    for &kind in crate::layer_style::ADD_ORDER {
+        let Some(label) = crate::layer_style::kind_label(kind) else { continue };
         let id = format!("layer.layerStyle.{kind}");
         let enabled = super::state::is_enabled(app, &id);
         placed.push((rank(LAYER_STYLES), String::new(), row(&id, label, top(LAYER_STYLES), enabled)));
