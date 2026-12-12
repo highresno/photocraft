@@ -200,7 +200,8 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
             }
             Kind::NumAt(i, lo, hi, unit) => {
                 let mut v = o.get(fd.key).and_then(|a| a.get(i)).and_then(Value::as_f64).unwrap_or(0.0) as f32;
-                if widgets::slider_row(ui, tl!(fd.label), &mut v, lo..=hi, unit, None).changed()
+                let g = widgets::RowGestures { reset: defaults.get(fd.key).and_then(|a| a.get(i)).and_then(Value::as_f64).map(|d| d as f32), ..Default::default() };
+                if widgets::slider_row_with(ui, tl!(fd.label), &mut v, lo..=hi, unit, None, g).changed()
                     && let Some(slot) = o.get_mut(fd.key).and_then(|a| a.get_mut(i))
                 {
                     *slot = json!(f64::from(v));
@@ -235,7 +236,8 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
             }
             Kind::Both(lo, hi, unit) => {
                 let mut v = o.get("max").and_then(Value::as_f64).unwrap_or(0.0) as f32;
-                if widgets::slider_row(ui, tl!(fd.label), &mut v, lo..=hi, unit, None).changed() {
+                let g = widgets::RowGestures { reset: defaults.get("max").and_then(Value::as_f64).map(|d| d as f32), ..Default::default() };
+                if widgets::slider_row_with(ui, tl!(fd.label), &mut v, lo..=hi, unit, None, g).changed() {
                     o.insert("min".into(), json!(f64::from(v)));
                     o.insert("max".into(), json!(f64::from(v)));
                 }
@@ -292,8 +294,10 @@ fn lattice_form(ui: &mut egui::Ui, params: &mut Value) {
     let l: Lattice = more::lattice_safe(serde_json::from_value(params.clone()).unwrap_or_default());
     let mut next = l.clone();
     let (mut cols, mut rows) = (l.cols as f32, l.rows as f32);
-    let c = widgets::slider_row(ui, tl!("Columns"), &mut cols, 1.0..=16.0, "", None).changed();
-    let r = widgets::slider_row(ui, tl!("Rows"), &mut rows, 1.0..=16.0, "", None).changed();
+    let d = Lattice::default();
+    let reset = |n: u32| widgets::RowGestures { reset: Some(n as f32), ..Default::default() };
+    let c = widgets::slider_row_with(ui, tl!("Columns"), &mut cols, 1.0..=16.0, "", None, reset(d.cols)).changed();
+    let r = widgets::slider_row_with(ui, tl!("Rows"), &mut rows, 1.0..=16.0, "", None, reset(d.rows)).changed();
     if c || r {
         let (nc, nr) = (cols.round().clamp(1.0, 16.0) as u32, rows.round().clamp(1.0, 16.0) as u32);
         next.points = more::lattice_resampled(&l, nc, nr);
