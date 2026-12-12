@@ -249,7 +249,7 @@ pub struct LayerM {
     /// The layer's own XMP packet (missing in older files = none).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xmp: Option<String>,
-    /// fork: a transformed pixel layer's original pixels and map (UPSTREAM.md › Non-destructive
+    /// fork(transform): a transformed pixel layer's original pixels and map (UPSTREAM.md › Non-destructive
     /// layer transforms); missing in older files = none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hr_xform: Option<PixelXformM>,
@@ -270,7 +270,7 @@ pub struct MaskCellM {
     pub mask: Option<MaskM>,
 }
 
-/// fork: [`photocraft_doc::hr_xform::PixelXform`] without its `rendered` copy (the content).
+/// fork(transform): [`photocraft_doc::hr_xform::PixelXform`] without its `rendered` copy (the content).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PixelXformM {
     pub source: SurfaceM,

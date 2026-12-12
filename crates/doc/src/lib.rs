@@ -18,7 +18,7 @@ pub mod frame;
 pub mod hr_anim; // fork: UPSTREAM.md › Animation mode
 pub mod hr_fill; // fork(live-effects): UPSTREAM.md › Fill hides the layer, not its Effects
 pub mod hr_mask_frames; // fork: UPSTREAM.md › Animation mode (Mask per Frame)
-pub mod hr_xform; // fork: UPSTREAM.md › Non-destructive layer transforms
+pub mod hr_xform; // fork(transform): UPSTREAM.md › Non-destructive layer transforms
 pub mod import_conversion;
 pub mod mode;
 pub mod pattern;
@@ -741,7 +741,7 @@ pub struct Layer {
     /// embedding apps keep data about the layer under their own namespaces. Copied by
     /// [`Layer::duplicate`], as in Photoshop. PSD `shmd` › `cust` › `layerXMP`.
     pub xmp: Option<Arc<str>>,
-    /// fork: a transformed pixel layer's original pixels and map (UPSTREAM.md › Non-destructive
+    /// fork(transform): a transformed pixel layer's original pixels and map (UPSTREAM.md › Non-destructive
     /// layer transforms). `None` for layers never scaled or rotated, and for every other kind.
     pub hr_xform: Option<Box<hr_xform::PixelXform>>,
     /// fork(layers-panel): shy (UPSTREAM.md › Shy layers): the Layers panel folds the layer into a thin line.

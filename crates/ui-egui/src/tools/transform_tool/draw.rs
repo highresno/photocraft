@@ -162,7 +162,7 @@ pub fn draw_content(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
 /// where the frame's transform takes the texture's rect.
 pub(super) fn texture_quad(t: &TransformSession, pv: &TransformPreview) -> [[f64; 2]; 4] {
     if pv.hr_space.is_some() {
-        return super::hr_space::doc_box(t, pv).1; // fork: a turned layer's box (hr_space.rs)
+        return super::hr_space::doc_box(t, pv).1; // fork(transform): a turned layer's box (hr_space.rs)
     }
     let Some(sv) = pv.several.as_ref().filter(|sv| sv.rect != sv.frame) else { return t.quad };
     let Some(h) = Homography::rect_to_quad(t.rect, t.quad) else { return t.quad };
@@ -702,7 +702,7 @@ fn draw_warp_overlay(painter: &egui::Painter, xf: &ViewXform, w: &Warp, pv: &Tra
 #[path = "warp_handles_visible_tests.rs"]
 mod warp_handles_visible_tests;
 
-/// fork: [`quad_scale`] of the box in document space, against the texture it draws (hr_space.rs).
+/// fork(transform): [`quad_scale`] of the box in document space, against the texture it draws (hr_space.rs).
 fn texel_scale(t: &TransformSession, pv: &TransformPreview) -> f32 {
     if pv.hr_space.is_none() {
         return quad_scale(t);

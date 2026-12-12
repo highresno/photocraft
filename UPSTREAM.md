@@ -823,6 +823,7 @@ the same commit. Format:
   lock folder.
 
 ### Free Transform opens fast on large layers (since 2026-12-07)
+- Area: [docs/fork/transform.md](docs/fork/transform.md)
 - What: the Free Transform preview reads the layer about one tile row (256 pixel rows) at a time
   instead of one pixel row at a time, so each tile is read once instead of up to 256 times. The
   preparing job logs how long it took (`Free Transform prepare took …`, a warning from 1 s).
@@ -2529,6 +2530,7 @@ the same commit. Format:
   button works in both modes (Magnus: no mode-specific shortcuts).
 
 ### Non-destructive layer transforms (since 2026-12-07; replaces Keep quality when transforming)
+- Area: [docs/fork/transform.md](docs/fork/transform.md)
 - What: a pixel layer that is scaled, rotated, skewed or distorted (Free Transform, Transform
   Again, Image Rotation › Arbitrary) keeps its original pixels plus a map (3×3, source → document)
   in `Layer::hr_xform`. Every new transform renders the layer from the original through the
@@ -2739,6 +2741,7 @@ the same commit. Format:
   Otherwise keep the two calls in `paste()` and drop upstream's one-shape checks again.
 
 ### Move tool transform box (since 2026-12-05)
+- Area: [docs/fork/transform.md](docs/fork/transform.md)
 - What: the Move tool works like Vector's (Illustrator's) Selection tool. The selected layers
   always show a box with handles (Show Transform Controls, now on by default and stored under a
   new key so an old saved "off" is ignored; the options bar checkbox still turns it off). Dragging
@@ -3674,6 +3677,7 @@ the same commit. Format:
   `toolbar_icon_size`) fail here.
 
 ### Reset Transform on the canvas menu (since 2026-12-06)
+- Area: [docs/fork/transform.md](docs/fork/transform.md)
 - What: right-clicking the canvas on a smart object (Move tool, or a selection tool with nothing
   selected) shows Reset Transform under Free Transform. It runs upstream's
   `layer.smartObjects.resetTransform` (100 % of the contents' own size, no rotation, skew or warp,
@@ -4381,6 +4385,7 @@ the same commit. Format:
   `gradient_rounded` call there.
 
 ### Reset Transform and turned box (since 2026-12-09)
+- Area: [docs/fork/transform.md](docs/fork/transform.md)
 - Why: Magnus (2026-12-08): images remember their original size, but after a rotation the box
   went upright again, so he couldn't see how the image was turned, and there was no way back to
   the original. Agreed in a grill: name "Reset Transform" (search: Reset Image, Reset Rotation),

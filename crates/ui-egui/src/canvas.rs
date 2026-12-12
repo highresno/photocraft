@@ -1928,7 +1928,7 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
     {
         // The Move tool draws handles without opening a Free Transform session.
         // Give them their resize/rotate cursors before the first pointer press (#2871).
-        // fork: as a quad, for a turned layer's box (UPSTREAM.md › Reset Transform and turned box).
+        // fork(transform): as a quad, for a turned layer's box (UPSTREAM.md › Reset Transform and turned box).
         ui.ctx().set_cursor_icon(c);
         if let Some(toward) = transform_controls::transform_controls_turn_q(&q, p) {
             crate::crop_ui::draw_turn_cursor(ctx, p, toward);

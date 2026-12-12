@@ -1724,7 +1724,7 @@ impl Session {
         let live_commit = self.live_commit.take();
         self.sync_scratch_state();
         crate::artboard_cmds::hr_canvas::note_active(self); // fork(artboards): UPSTREAM.md › The active artboard is the canvas
-        // fork: edits a job made since the last command reach the originals first (UPSTREAM.md ›
+        // fork(transform): edits a job made since the last command reach the originals first (UPSTREAM.md ›
         // Non-destructive layer transforms).
         self.hr_xform_sync();
         let spec = crate::commands::find(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
@@ -1853,7 +1853,7 @@ impl Session {
             Some(why) => Err(EngineError::Other(why)),
             None => r,
         };
-        // fork: this command's edits reach the originals (UPSTREAM.md › Non-destructive layer transforms).
+        // fork(transform): this command's edits reach the originals (UPSTREAM.md › Non-destructive layer transforms).
         if r.is_ok() && pending.is_none() {
             self.hr_xform_sync();
         }

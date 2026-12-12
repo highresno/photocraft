@@ -112,7 +112,7 @@ impl AbovePlan {
         Self { ids, up, rect }
     }
 
-    /// fork: no covering layers (a quick Move-tool box preview, `hr_move_live::quick`).
+    /// fork(transform): no covering layers (a quick Move-tool box preview, `hr_move_live::quick`).
     pub(super) fn hr_none(doc: &Document) -> Self {
         Self { ids: Vec::new(), up: doc.clone(), rect: photocraft_geom::Rect::EMPTY }
     }

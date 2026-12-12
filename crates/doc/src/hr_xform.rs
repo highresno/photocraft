@@ -1,4 +1,4 @@
-//! fork: non-destructive pixel layer transforms (UPSTREAM.md › Non-destructive layer transforms).
+//! fork(transform): non-destructive pixel layer transforms (UPSTREAM.md › Non-destructive layer transforms).
 //!
 //! A pixel layer that has been scaled, rotated, skewed or distorted keeps its original pixels
 //! (`source`) plus the map from those pixels to the document (`map`). The layer's ordinary

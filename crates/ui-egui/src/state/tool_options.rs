@@ -213,7 +213,7 @@ pub struct ToolOptions {
     pub move_auto_select: bool,
     #[serde(default = "default_move_target")]
     pub move_target: String,
-    /// fork: Move tool transform box (UPSTREAM.md). On by default; stored under a new key so the
+    /// fork(transform): Move tool transform box (UPSTREAM.md). On by default; stored under a new key so the
     /// old saved "off" doesn't keep it hidden.
     #[serde(default = "yes", rename = "hr_move_show_transform")]
     pub move_show_transform: bool,
@@ -386,7 +386,7 @@ fn default_crop_resolution_unit() -> String {
 }
 
 fn default_move_target() -> String {
-    "group".into() // fork: picks whole groups, like Vector's Selection tool (UPSTREAM.md › Move tool transform box)
+    "group".into() // fork(transform): picks whole groups, like Vector's Selection tool (UPSTREAM.md › Move tool transform box)
 }
 
 fn default_pen_path_op() -> String {
@@ -610,7 +610,7 @@ impl Default for ToolOptions {
             slice_height: 1.0,
             move_auto_select: true,
             move_target: default_move_target(),
-            move_show_transform: true, // fork: Move tool transform box
+            move_show_transform: true, // fork(transform): Move tool transform box
             move_show_hover_bounds: true,
             move_expand_group_on_click: true,
             move_show_layers_hover_bounds: true,

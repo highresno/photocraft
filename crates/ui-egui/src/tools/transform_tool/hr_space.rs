@@ -1,4 +1,4 @@
-//! fork: the box of a turned layer follows its own edges (UPSTREAM.md › Reset Transform and turned
+//! fork(transform): the box of a turned layer follows its own edges (UPSTREAM.md › Reset Transform and turned
 //! box).
 //!
 //! A pixel layer that remembers its original, or a smart object, opens Free Transform (and the

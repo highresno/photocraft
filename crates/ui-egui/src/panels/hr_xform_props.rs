@@ -1,4 +1,4 @@
-//! fork: Properties › Transform for a layer that remembers its original (UPSTREAM.md › Reset
+//! fork(transform): Properties › Transform for a layer that remembers its original (UPSTREAM.md › Reset
 //! Transform and turned box): its size in % of the original (W, H, linked), its angle, and Reset
 //! Transform. A pixel layer with a kept original or a smart object; edits run
 //! `layer.hrSetTransform` and `layer.smartObjects.resetTransform`, about the layer's centre.
@@ -7,12 +7,10 @@ use photocraft_doc::Layer;
 use photocraft_engine::cmd::hr_orient_cmds;
 use serde_json::{Value, json};
 
+use super::layer_props_ui::LINK_W;
 use crate::props_layout::{LABEL_GAP, LABEL_W, stacked_label};
 use crate::theme::ROW_GAP;
 use crate::{PhotocraftApp, widgets};
-
-/// Width of the link toggle between W and H (the box row above uses the same).
-const LINK_W: f32 = 20.0;
 
 /// The rows, under the box's W/H/X/Y. Commands go onto `run`.
 pub(crate) fn rows(app: &PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, run: &mut Vec<(String, Value)>) {

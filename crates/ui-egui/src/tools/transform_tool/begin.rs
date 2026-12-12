@@ -57,7 +57,7 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
     }
     crate::type_tool::commit(app);
     let rect = [b.x0 as f64, b.y0 as f64, b.x1 as f64, b.y1 as f64];
-    // fork: UPSTREAM.md › Reset Transform and turned box (the whole layer only, not its frame or a selection).
+    // fork(transform): UPSTREAM.md › Reset Transform and turned box (the whole layer only, not its frame or a selection).
     let turned = (!frame_only && doc.selection.is_none()).then(|| super::hr_space::open(&doc, layer, rect)).flatten();
     let session = app.ui.alloc_id();
     // Preview document: the moving pixels removed (layer hidden, or the selection lifted out).
@@ -77,7 +77,7 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
     let max_side = ctx.input(|i| i.max_texture_side).max(app.gpu.as_ref().map_or(1, |g| g.max_texture_side()));
     // The layers covering the moving pixels draw over them instead of under them.
     let plan = AbovePlan::new(&doc, id);
-    // fork: a Move-tool handle press on a large layer opens at once with a quick preview: the
+    // fork(transform): a Move-tool handle press on a large layer opens at once with a quick preview: the
     // covering layers stay under the moving ones while it drags, and its own pixels are read at a
     // capped size (UPSTREAM.md › Move tool transform box).
     let quick = super::hr_move_live::is_quick() && plan_pixels(&plan).saturating_add(b.size().area()) >= PREPARE_IN_BACKGROUND_PX / 4;
@@ -152,7 +152,7 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
             several: None,
             hr_space: None,
         });
-        // fork: a turned layer's box follows its own edges (UPSTREAM.md › Reset Transform and turned box).
+        // fork(transform): a turned layer's box follows its own edges (UPSTREAM.md › Reset Transform and turned box).
         let (rect, quad, hr_space) = match turned {
             Some((r, q, space)) => (r, q, Some(space)),
             None => (rect, corners(rect), None),
@@ -183,14 +183,14 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
     };
     // `canceled` is asked between the two images, so a canceled job doesn't make the second.
     let prepare = move |canceled: &dyn Fn() -> bool| -> Option<Prepared> {
-        // fork: how long each half took goes to the log (UPSTREAM.md › Free Transform opens fast on large layers).
+        // fork(transform): how long each half took goes to the log (UPSTREAM.md › Free Transform opens fast on large layers).
         let started = web_time::Instant::now();
         let above = plan.image(max_side);
         let above_took = started.elapsed();
         if canceled() {
             return None;
         }
-        // fork: the quick preview reads the layer's own rendered pixels (type, shape, smart object).
+        // fork(transform): the quick preview reads the layer's own rendered pixels (type, shape, smart object).
         let own =
             source.layer(id).filter(|l| quick && lifted.is_none() && !styled && !matches!(l.content, LayerContent::Raster(_))).and_then(|l| l.source_surface());
         let image = match own {
@@ -895,7 +895,7 @@ pub fn enter_warp(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
     let existing =
         app.session.active().and_then(|d| d.doc.layer(LayerId(app.ui.transform.as_ref()?.layer)).and_then(photocraft_engine::warp_cmds::smart_warp_doc_space));
-    // fork: Warp works on document areas: a turned layer's box goes upright first (hr_space.rs).
+    // fork(transform): Warp works on document areas: a turned layer's box goes upright first (hr_space.rs).
     if let (Some(t), Some(pv)) = (app.ui.transform.as_mut(), app.transform_preview.as_mut())
         && t.warp.is_none()
     {

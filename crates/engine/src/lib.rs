@@ -33,7 +33,7 @@ pub mod hr_sharp_view; // fork(vector-layers): sharp type and shapes when zoomed
 pub mod hr_smart_unpack; // fork(smart-objects-io): vector export unpacks vector Smart Objects
 pub mod hr_stream; // fork: video frames read from the file as needed (UPSTREAM.md › Animation mode)
 pub mod hr_vector_layer; // fork(vector-layers): Vector layers (UPSTREAM.md › Vector layers)
-pub mod hr_xform; // fork: non-destructive layer transforms (UPSTREAM.md)
+pub mod hr_xform; // fork(transform): non-destructive layer transforms (UPSTREAM.md)
 pub mod inspect;
 pub mod installed_profiles;
 pub mod jobs;

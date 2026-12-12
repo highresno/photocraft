@@ -45,6 +45,8 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Adjustment layer (Photoshop kind) | `LayerContent::Adjustment` | `crates/doc` | kind chip ADJ |
 | Smart Object | `LayerContent::Smart` | `crates/doc` | kind chip SMO |
 | Reset Transform (also for images) | `layer.smartObjects.resetTransform`, `hr_orient_cmds` | Properties › Transform, right-click, Layer › Smart Objects | search: Reset Image, Reset Rotation |
+| Original (an image keeps its original) / Keep Quality When Transforming | `Layer::hr_xform` (`PixelXform`), `general.keepQualityOnTransform` | `crates/engine/src/hr_xform.rs`, docs/fork/transform.md | Affinity: non-destructive pixel layer transforms; replaced auto Smart Object on Free Transform (2026-12-07) |
+| Move tool box (Show Transform Controls) | `hr_move_live`, `hr_move_show_transform` | `tools/transform_tool/hr_move_live.rs` | Illustrator: Selection tool bounding box |
 | Fill layer | `LayerContent::Fill` | `crates/doc` | kind chip FIL |
 | Fill (Fill Opacity) | `Layer::fill_opacity`; `drawn_fill`, `fill_in_stack` | `crates/doc/src/hr_fill.rs` | fades the layer's own pixels; Effects and light effects keep their strength |
 | Layer kinds PIX / VEC / TXT / ADJ / SMO / FIL | `hr_layers_finder::kind_of` / `kind_color` | `panels/hr_layers_finder.rs` | one place for kind names and colours |

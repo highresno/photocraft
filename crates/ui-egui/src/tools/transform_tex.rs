@@ -338,7 +338,7 @@ pub fn read_surface(surf: &photocraft_raster::Surface, mask: Option<&PreviewMask
     let k = w.max(h).div_ceil(max_side.max(1)).max(1);
     let (tw, th) = (w.div_ceil(k), h.div_ceil(k));
     let mut px = vec![Color32::TRANSPARENT; tw * th];
-    // fork: a group of output rows reads its source rows in one go, about one tile row
+    // fork(transform): a group of output rows reads its source rows in one go, about one tile row
     // (UPSTREAM.md › Free Transform opens fast on large layers). Reading one output row at a time
     // touched every tile of the layer once per pixel row, 256 times over, which gets slow when
     // tiles are contended or have to come back from the scratch disk.
@@ -405,7 +405,7 @@ pub fn read_surface(surf: &photocraft_raster::Surface, mask: Option<&PreviewMask
 #[cfg(test)]
 mod tests {
 
-    /// fork: the preview reads its source rows a group at a time (UPSTREAM.md › Free Transform
+    /// fork(transform): the preview reads its source rows a group at a time (UPSTREAM.md › Free Transform
     /// opens fast on large layers): every output texel still comes from its own source pixels,
     /// across tile rows, with a box that starts off the tile grid and a factor that doesn't
     /// divide a tile.

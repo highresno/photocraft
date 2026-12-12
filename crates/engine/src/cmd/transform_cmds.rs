@@ -507,7 +507,7 @@ fn apply_transform(
             return Err(bad("invalid frame transform"));
         }
     }
-    // fork: UPSTREAM.md › Non-destructive layer transforms.
+    // fork(transform): UPSTREAM.md › Non-destructive layer transforms.
     let hr = matches!(l.content, LayerContent::Raster(_)) && doc_sel.is_none() && crate::hr_xform::transform(l, h, interp, ctl)?;
     match &mut l.content {
         LayerContent::Group(g) => {
@@ -543,7 +543,7 @@ fn apply_transform(
                 m.surface = warp_gray(&m.surface, h, interp)?;
             }
         }
-        // fork: a whole pixel layer renders from its original (UPSTREAM.md › Non-destructive
+        // fork(transform): a whole pixel layer renders from its original (UPSTREAM.md › Non-destructive
         // layer transforms); moving only selected pixels is written back after the command.
         _ if hr => {}
         _ => {

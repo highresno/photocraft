@@ -121,7 +121,7 @@ pub(super) fn transform_controls_hit(r: Rect, p: Pos2) -> bool {
     }
 }
 
-// fork: the controls as a screen quad, so a turned layer's box follows its own edges (UPSTREAM.md ›
+// fork(transform): the controls as a screen quad, so a turned layer's box follows its own edges (UPSTREAM.md ›
 // Reset Transform and turned box). An upright box is its rectangle's quad and behaves as above.
 
 /// The controls' corners on screen, clockwise from the top-left: a turned layer's own edges when
@@ -234,10 +234,10 @@ pub(super) fn begin_transform_controls_at(app: &mut PhotocraftApp, ctx: &egui::C
         app.ui.open_dialog(crate::state::DialogKind::Error, message.as_object().cloned().unwrap_or_default());
         return ControlsPress::Refused;
     }
-    // fork: a quick preview, so a large layer's box opens under the press (UPSTREAM.md › Move tool transform box).
+    // fork(transform): a quick preview, so a large layer's box opens under the press (UPSTREAM.md › Move tool transform box).
     match crate::transform_tool::hr_move_live::quick(|| crate::transform_tool::begin(app, ctx)) {
         Ok(()) => {
-            crate::transform_tool::hr_move_live::started(app); // fork: Move tool transform box
+            crate::transform_tool::hr_move_live::started(app); // fork(transform): Move tool transform box
             ControlsPress::Started
         }
         Err(e) => {
@@ -258,7 +258,7 @@ pub(super) fn draw_transform_controls(app: &mut PhotocraftApp, painter: &egui::P
             crate::vector_ui::draw_outline(painter, &sh.path, &to_scr, accent);
         }
     }
-    // fork: drawn as a quad, so a turned layer's box shows turned (UPSTREAM.md › Reset Transform and turned box).
+    // fork(transform): drawn as a quad, so a turned layer's box shows turned (UPSTREAM.md › Reset Transform and turned box).
     let pt = |c: [f64; 2]| Pos2::new(c[0] as f32, c[1] as f32);
     let mid = |a: [f64; 2], b: [f64; 2]| Pos2::new(((a[0] + b[0]) / 2.0) as f32, ((a[1] + b[1]) / 2.0) as f32);
     painter.add(egui::Shape::closed_line(q.iter().map(|c| pt(*c)).collect(), Stroke::new(1.0, accent)));

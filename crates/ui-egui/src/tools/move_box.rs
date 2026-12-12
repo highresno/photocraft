@@ -57,7 +57,7 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent) -> bool {
             app.layer_box = None;
             let (w, h) = (b.end[0] - b.start[0], b.end[1] - b.start[1]);
             if w == 0.0 && h == 0.0 && !b.add {
-                // fork: a click on any empty spot clears the layer target, on the canvas too, as in
+                // fork(transform): a click on any empty spot clears the layer target, on the canvas too, as in
                 // Vector (UPSTREAM.md › Move tool transform box); upstream only did it on the pasteboard.
                 let _ = app.run("select.deselectLayers", json!({}));
             }
@@ -128,7 +128,7 @@ mod tests {
         assert_eq!(sel, ids);
     }
 
-    /// #4923: clicking the pasteboard clears layer targets; fork: so does a click on empty canvas
+    /// #4923: clicking the pasteboard clears layer targets; fork(transform): so does a click on empty canvas
     /// pixels, as in Vector. A Shift-click preserves the selection, and a pasteboard drag remains
     /// a marquee.
     #[test]
@@ -150,7 +150,7 @@ mod tests {
         let st = app.session.active().unwrap();
         assert!(st.selected_layers().is_empty() && st.active_layer.is_none());
         assert!(app.layer_box.is_none());
-        // fork: an empty spot inside the canvas clears them too.
+        // fork(transform): an empty spot inside the canvas clears them too.
         app.run("layer.select", json!({"layer": layer.0})).unwrap();
         click(&mut app, [30.0, 30.0], egui::Modifiers::NONE);
         assert!(app.session.active().unwrap().selected_layers().is_empty(), "empty canvas pixels deselect, as in Vector");

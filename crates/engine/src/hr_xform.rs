@@ -1,4 +1,4 @@
-//! fork: non-destructive pixel layer transforms (UPSTREAM.md › Non-destructive layer transforms).
+//! fork(transform): non-destructive pixel layer transforms (UPSTREAM.md › Non-destructive layer transforms).
 //!
 //! Replaces "Keep Quality When Transforming" turning a layer into a smart object. A pixel layer
 //! that is scaled, rotated, skewed or distorted keeps its original pixels and the map to the
@@ -291,7 +291,7 @@ fn bilinear(buf: &[f32], w: usize, n: usize, alpha: Option<usize>, u: f64, v: f6
     }
 }
 
-/// Every layer of `layers` (groups included) that has an original.
+/// Whether any layer of `layers` (groups included) has edits its original hasn't taken yet.
 fn any_behind(layers: &[Layer]) -> bool {
     layers.iter().any(|l| behind(l) || l.children().is_some_and(any_behind))
 }

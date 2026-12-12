@@ -192,7 +192,7 @@ fn frame(layer: &Layer, px: photocraft_geom::Rect) -> [f64; 4] {
 }
 
 /// Width of the link toggle between the W and H fields (the X/Y row leaves the same gap).
-const LINK_W: f32 = 20.0;
+pub(super) const LINK_W: f32 = 20.0;
 
 /// Pro Properties body for a non-adjustment layer: Transform, Align and Distribute, the kind's own
 /// sections (Character/Paragraph/Type Options for type, Appearance/Shape for shapes), then Quick
@@ -245,7 +245,7 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
                 }
             });
             ui.add_space(ROW_GAP);
-            crate::panels::hr_xform_props::rows(app, ui, layer, &mut run); // fork: Reset Transform and turned box
+            crate::panels::hr_xform_props::rows(app, ui, layer, &mut run); // fork(transform): Reset Transform and turned box
             crate::panels::hr_linked_ui::rows(app, ui, layer, &mut run); // fork(vector-tools): UPSTREAM.md › Linked Duplicate
         }
     }

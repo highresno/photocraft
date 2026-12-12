@@ -30,7 +30,7 @@ log for upstream syncs; each of its entries belongs to one area below.
 | 7 | Right-click menus and prompt cards (canvas menu, save prompt, card prompts) | `menus-prompts` | [menus-prompts.md](menus-prompts.md) | no |
 | 8 | Layer locks | `locks` | [locks.md](locks.md) | 2026-12-12 |
 | 9 | Masks (vector-mask overlay, Expand, Select and Mask on effect masks) | `masks` | [masks.md](masks.md) | 2026-12-12 |
-| 10 | Transform (non-destructive layers, Move tool box, Reset Transform) | `transform` | [transform.md](transform.md) | no |
+| 10 | Transform (non-destructive layers, Move tool box, Reset Transform) | `transform` | [transform.md](transform.md) | 2026-12-12 |
 | 11 | Vector layers and vector engine (one layer type, sharp zoom, `hr-*` geometry crates) | `vector-layers` | [vector-layers.md](vector-layers.md) | 2026-12-12 |
 | 12 | Vector tools (pen/path, Shape Builder, Scissors, Live Corners, Join, linked shapes) | `vector-tools` | [vector-tools.md](vector-tools.md) | 2026-12-12 |
 | 13 | Vector panels (Stroke, Align, Merge Shapes, fill/stroke chips, gradients) | `vector-panels` | [vector-panels.md](vector-panels.md) | no |

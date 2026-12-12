@@ -91,7 +91,7 @@ pub fn commit(app: &mut PhotocraftApp) {
         }
         app.run("edit.transform.warp", json!({"layer": t.layer, "rect": t.rect, "warp": w, "interpolation": t.interpolation}))
     } else {
-        // fork: a turned layer's box commits in document space (hr_space.rs).
+        // fork(transform): a turned layer's box commits in document space (hr_space.rs).
         if super::hr_space::untouched(&t, preview.as_ref()) {
             return; // untouched: nothing to do and no history step; a ⌥⌘T copy or a place stays
         }

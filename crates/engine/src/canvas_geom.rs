@@ -203,7 +203,7 @@ pub(crate) fn transform_layer_geometry(l: &mut Layer, a: &Affine, content: bool,
     } else if let Some(fc) = &mut l.fill_cache {
         map_fill(a, &mut fc.fill);
     }
-    // fork: the original's map follows the document (UPSTREAM.md › Non-destructive layer transforms).
+    // fork(transform): the original's map follows the document (UPSTREAM.md › Non-destructive layer transforms).
     if content {
         crate::hr_xform::geometry(l, a);
     }

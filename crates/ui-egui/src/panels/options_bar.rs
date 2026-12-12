@@ -955,7 +955,7 @@ fn contents(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         widgets::vline(ui, 22.0);
     }
     // fork: no tool icon or group chevron at the start; Magnus never used them (UPSTREAM.md › Options bar without tool icon).
-    // fork: a Move tool box drag keeps the Move bar (UPSTREAM.md › Move tool transform box).
+    // fork(transform): a Move tool box drag keeps the Move bar (UPSTREAM.md › Move tool transform box).
     if app.ui.transform.is_some() && !crate::transform_tool::hr_move_live::live(app) {
         crate::transform_tool::options_bar(app, ui);
         return;

@@ -318,7 +318,7 @@ pub struct General {
     pub auto_show_home_screen: bool,
     /// Desktop: check published stable releases once in the background at launch.
     pub automatically_check_updates: bool,
-    /// fork: a pixel layer that is scaled, rotated or distorted keeps its original pixels, so no
+    /// fork(transform): a pixel layer that is scaled, rotated or distorted keeps its original pixels, so no
     /// detail is lost (UPSTREAM.md › Non-destructive layer transforms). On by default (Magnus,
     /// 2026-12-07), under a new key so the "off" the 2026-12-06 default saved doesn't carry over.
     pub keep_quality_on_transform: bool,
@@ -1608,7 +1608,7 @@ impl Session {
             st.trim_history();
         }
         photocraft_compose::set_effect_cache_budget(budget);
-        crate::hr_xform::set_enabled(self.prefs().general.keep_quality_on_transform); // fork
+        crate::hr_xform::set_enabled(self.prefs().general.keep_quality_on_transform); // fork(transform)
         crate::transform_cmds::set_budget(u64::from(self.prefs().performance.effective_memory_usage_mb()) << 20);
         // Without waiting for the system font scan: this runs on the UI thread at launch.
         photocraft_text::set_shared_missing_glyph_protection(self.prefs().type_.missing_glyph_protection());

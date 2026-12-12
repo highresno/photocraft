@@ -1,4 +1,4 @@
-//! fork: Move tool transform box (UPSTREAM.md › Move tool transform box).
+//! fork(transform): Move tool transform box (UPSTREAM.md › Move tool transform box).
 //!
 //! With the Move tool, the selected layers always show a box with handles (Show Transform
 //! Controls, on by default). Dragging a handle, or just outside a corner to turn, opens the

@@ -233,13 +233,13 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
         advanced: l.advanced,
         video: l.video.as_ref().map(|v| video_m(v, sink)),
         xmp: l.xmp.as_deref().map(str::to_string),
-        hr_xform: hr_xform_m(l, sink), // fork: UPSTREAM.md › Non-destructive layer transforms
+        hr_xform: hr_xform_m(l, sink), // fork(transform): UPSTREAM.md › Non-destructive layer transforms
         hr_shy: l.hr_shy,              // fork(layers-panel): UPSTREAM.md › Shy layers
         hr_mask_frames: hr_mask_frames_m(l, sink), // fork: UPSTREAM.md › Animation mode (Mask per Frame)
     }
 }
 
-/// fork: a transformed pixel layer's original, when it still matches what the layer shows (the
+/// fork(transform): a transformed pixel layer's original, when it still matches what the layer shows (the
 /// engine writes edits back after every command; an unmatched one is left out, so the file loads
 /// as the plain pixels it shows).
 /// fork: Mask per Frame cells (UPSTREAM.md › Animation mode).
@@ -662,7 +662,7 @@ impl Loader<'_> {
             Some(fc) => Some(FillCache { fill: fc.fill.clone(), surface: self.surface(&fc.surface)? }),
             None => None,
         };
-        // fork: UPSTREAM.md › Non-destructive layer transforms. A damaged original drops back to
+        // fork(transform): UPSTREAM.md › Non-destructive layer transforms. A damaged original drops back to
         // the plain pixels the layer shows.
         let hr_xform = match (&m.hr_xform, &content) {
             (Some(x), LayerContent::Raster(shown)) => self.surface(&x.source).ok().and_then(|source| {
