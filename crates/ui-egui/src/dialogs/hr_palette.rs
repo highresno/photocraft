@@ -471,7 +471,7 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
             keys,
             icon: icons::tool_icon(tool),
             hint: None,
-            aliases: crate::hr_labels::aliases(&format!("tool:{tool:?}")),
+            aliases: crate::hr_labels::aliases(&crate::tool_shortcuts::id(tool)),
             enabled: true,
             kind: Group::Tools,
         });

@@ -6,8 +6,8 @@
 //! plus one row in `GLOSSARY.md`, never a hunt through the code. Only English is renamed; other
 //! languages show their own translation.
 //!
-//! - [`FEATURES`]: one row per feature, by its command id (the code name, never renamed): the
-//!   name Magnus sees when it differs from the code's label, and the other names search finds it
+//! - [`FEATURES`]: one row per feature, by its command id (the code name, never renamed; tools by
+//!   their `tools.select.*` id): the name Magnus sees when it differs from the code's label, and the other names search finds it
 //!   by (other apps' names). [`english_id`] and [`aliases`] read it; a renamed feature's code label
 //!   is also renamed wherever it shows as text (menus, Search, Layers rows, dialog titles).
 //! - [`english`]: whole strings and renamed words (every `tr`/`tr_ctx`/`tr_id` lookup checks
@@ -89,6 +89,13 @@ pub(crate) const FEATURES: &[Feature] = &[
     named("layer.hrLinkFollow", "Reset Position", &["Follow Position", "Reset Instance"]),
     // Reset Transform (UPSTREAM.md › Reset Transform and turned box)
     aka("layer.smartObjects.resetTransform", &["Reset Image", "Reset Rotation", "Reset Scale", "Original Size", "Restore Original"]),
+    // Tools, by their `tools.select.*` id: what Illustrator, Figma, Affinity or Procreate call them
+    aka("tools.select.move", &["Selection Tool"]),
+    aka("tools.select.hand", &["Pan"]),
+    aka("tools.select.rotateView", &["Rotate Canvas"]),
+    aka("tools.select.remove", &["AI Remove", "Content-Aware Remove", "Object Removal"]),
+    aka("tools.select.vectorEraser", &["Path Eraser"]),
+    aka("tools.select.stylePicker", &["Copy Appearance", "Paste Style"]),
 ];
 
 fn feature(id: &str) -> Option<&'static Feature> {
@@ -236,7 +243,9 @@ mod tests {
     #[test]
     fn every_feature_row_names_a_real_command() {
         for f in super::FEATURES {
-            let known = photocraft_engine::commands::find(f.id).is_some() || crate::menu_catalog::CATALOG.iter().any(|r| r.3 == f.id);
+            let known = photocraft_engine::commands::find(f.id).is_some()
+                || crate::menu_catalog::CATALOG.iter().any(|r| r.3 == f.id)
+                || photocraft_engine::shell_commands::TOOLS.iter().any(|t| t.0 == f.id);
             assert!(known, "{} is not a command", f.id);
         }
         assert!(super::aliases("filter.cameraRaw").contains(&"Camera Raw Filter"));
