@@ -3832,6 +3832,19 @@ the same commit. Format:
   renames.
 - Area: [docs/fork/image-trace.md](docs/fork/image-trace.md)
 
+### Image Trace in the background (since 2026-12-12)
+- What: Layer › Image Trace and the panel's Trace run as a background job: progress window with
+  the stage and Cancel (Esc), the app keeps drawing, Cancel leaves the document unchanged. AI
+  Clean-Up reports progress per tile and stops on Cancel.
+- Why: 2026-12-12 feature review (#2): a big photo or AI Clean-Up froze the app with no progress
+  and no way out. Magnus: "Fiks opp alt".
+- Files: `crates/engine/src/cmd/hr_trace_cmds.rs` (`image_trace` → `jobs::run` with
+  `trace_layer`/`put_trace`); `crates/ml/src/upscale.rs` + `lib.rs` (`upscale` takes a `tick`);
+  one `// fork(image-trace)` condition in `crates/ml/src/native.rs` (`noted` doesn't report a
+  cancel as a failure).
+- On sync: uses upstream's `jobs::run`, `JobCtx::{progress, check, cancelled}`; follow renames.
+- Area: [docs/fork/image-trace.md](docs/fork/image-trace.md)
+
 ### Paint on a new layer above (since 2026-12-06)
 - Area: [docs/fork/vector-panels.md](docs/fork/vector-panels.md)
 - What: painting a Smart Object, type layer or fill layer no longer asks "must be rasterized".

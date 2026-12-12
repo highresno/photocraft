@@ -192,12 +192,13 @@ pub fn upscale_ready() -> bool {
 /// fork(image-trace): Real-ESRGAN: `img` four times as wide and high, de-noised and sharpened (JPEG blocks,
 /// blur and scan noise cleaned up), returned as `(w, h, pixels)`. Run in tiles, so any size
 /// works; callers keep the input to about a megapixel (the output is sixteen times that).
-pub fn upscale(img: Image<'_>) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
+/// `tick` gets the share done after each tile; `false` stops it with `Failed("cancelled")`.
+pub fn upscale(img: Image<'_>, tick: &dyn Fn(f32) -> bool) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
     #[cfg(not(target_arch = "wasm32"))]
-    return native::noted(3, upscale::upscale(img));
+    return native::noted(3, upscale::upscale(img, tick));
     #[cfg(target_arch = "wasm32")]
     {
-        let _ = img;
+        let _ = (img, tick);
         Err(Error::Off)
     }
 }
@@ -347,6 +348,6 @@ mod tests {
         assert_eq!(subject(img), Err(Error::Off));
         assert_eq!(segment(img, &Prompt::default()), Err(Error::Off));
         assert_eq!(inpaint(img, &[true; 4]), Err(Error::Off));
-        assert_eq!(upscale(img).map(|_| ()), Err(Error::Off));
+        assert_eq!(upscale(img, &|_| true).map(|_| ()), Err(Error::Off));
     }
 }

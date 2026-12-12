@@ -123,6 +123,7 @@ pub(crate) fn note(slot: usize, why: &str) {
 pub(crate) fn noted<T>(slot: usize, res: Result<T, Error>) -> Result<T, Error> {
     if let Err(Error::Failed(why)) = &res
         && why != "empty prompt"
+        && why != "cancelled" // fork(image-trace): a cancel is not a failure to report
     {
         note(slot, &format!("the AI model failed ({why})."));
     }

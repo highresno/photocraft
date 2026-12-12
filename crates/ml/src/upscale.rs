@@ -40,7 +40,9 @@ fn crop(img: Image<'_>, x0: usize, y0: usize, x1: usize, y1: usize) -> Vec<f32> 
     t
 }
 
-pub(crate) fn upscale(img: Image<'_>) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
+/// `tick(done)` gets the share of tiles done (`0..=1`) after each tile; once it answers `false`
+/// the upscale stops with `Failed("cancelled")` (as Generative Fill's cancel) (Image Trace's Cancel).
+pub(crate) fn upscale(img: Image<'_>, tick: &dyn Fn(f32) -> bool) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
     let dir = crate::native::wanted(3)?;
     let n = img.w.checked_mul(img.h).ok_or_else(|| fail("image too large"))?;
     if n == 0 || img.px.len() < n {
@@ -59,6 +61,8 @@ pub(crate) fn upscale(img: Image<'_>) -> Result<(usize, usize, Vec<[f32; 3]>), E
     let scale = 4usize;
     let (ow, oh) = (img.w * scale, img.h * scale);
     let mut out = vec![[0.0f32; 3]; ow.checked_mul(oh).ok_or_else(|| fail("image too large"))?];
+    let tiles = (img.w.div_ceil(TILE) * img.h.div_ceil(TILE)).max(1);
+    let mut done = 0usize;
     let mut ty = 0;
     while ty < img.h {
         let mut tx = 0;
@@ -88,6 +92,10 @@ pub(crate) fn upscale(img: Image<'_>) -> Result<(usize, usize, Vec<[f32; 3]>), E
                 }
             }
             tx = tx1;
+            done += 1;
+            if !tick(done as f32 / tiles as f32) {
+                return Err(fail("cancelled"));
+            }
         }
         ty = (ty + TILE).min(img.h);
     }

@@ -230,34 +230,92 @@ fn shape_for(look: &Look, path: Path, gradient: Option<Fill>) -> ShapeLayer {
     }
 }
 
+/// The options of a trace that are not the tracer's own.
+#[derive(Clone, Copy)]
+struct Opts {
+    separate: bool,
+    optimal: bool,
+    snap_arcs: bool,
+    ai_cleanup: bool,
+}
+
+/// fork(image-trace): what a trace made on its worker, put into the document as one History step.
+struct Traced {
+    made: Vec<(String, ShapeLayer)>,
+    anchors: usize,
+    traced_anchors: usize,
+    colors: usize,
+    joined_by_color: bool,
+    cleanup: &'static str,
+}
+
+/// Where the trace's stages end on the progress bar: reading the layer, AI Clean-Up, tracing (the
+/// curve fitting and shapes take the rest).
+const READ_DONE: f32 = 0.05;
+const CLEAN_DONE: f32 = 0.35;
+const TRACE_DONE: f32 = 0.9;
+
+/// fork(image-trace): whether `l` can be traced (the panel's Trace button and the menu item are
+/// off otherwise): a layer with pixels of its own that has any.
+pub fn traceable(l: &Layer) -> std::result::Result<(), String> {
+    let surf = l.source_surface().ok_or("Image Trace needs a layer with pixels: select a pixel layer, Smart Object, shape or type layer")?;
+    if surf.tile_bounds().is_empty() {
+        return Err("the layer is empty".into());
+    }
+    Ok(())
+}
+
+/// fork(image-trace): `image.trace` runs as a background job (progress and Cancel in the status
+/// bar, like the other heavy commands): the work reads a copy of the document on a worker and the
+/// result lands as one History step. Inline (tests, CLI, the dialog's preview) it runs at once.
 fn image_trace(s: &mut Session, p: &Value) -> Result<Value> {
     let params = trace_params(p)?;
-    let separate = flag(TRACE, p, "separateShapes")?.unwrap_or(false);
-    let optimal = flag(TRACE, p, "optimalCurves")?.unwrap_or(true);
-    let snap_arcs = flag(TRACE, p, "snapArcs")?.unwrap_or(true);
-    let ai_cleanup = flag(TRACE, p, "aiCleanup")?.unwrap_or(false);
+    let opts = Opts {
+        separate: flag(TRACE, p, "separateShapes")?.unwrap_or(false),
+        optimal: flag(TRACE, p, "optimalCurves")?.unwrap_or(true),
+        snap_arcs: flag(TRACE, p, "snapArcs")?.unwrap_or(true),
+        ai_cleanup: flag(TRACE, p, "aiCleanup")?.unwrap_or(false),
+    };
     let hide = flag(TRACE, p, "hideSource")?.unwrap_or(true);
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let source = d.active_layer.ok_or_else(|| bad(TRACE, "select the layer to trace"))?;
-    let layer = d.doc.layer(source).ok_or(EngineError::NoLayer(source))?;
-    let surf =
-        layer.source_surface().ok_or_else(|| bad(TRACE, "Image Trace needs a layer with pixels: select a pixel layer, Smart Object, shape or type layer"))?;
-    let area = surf.content_bounds().intersect(&d.doc.bounds());
+    traceable(d.doc.layer(source).ok_or(EngineError::NoLayer(source))?).map_err(|e| bad(TRACE, e))?;
+    let base = d.doc.clone();
+    crate::jobs::run(s, "Image Trace", true, move |ctx| trace_layer(&base, source, &params, opts, ctx), move |s, t| put_trace(s, source, hide, t))
+}
+
+/// fork(image-trace): traces layer `source` of `base`. Checks `ctx` between stages and inside the
+/// tracer and AI Clean-Up.
+fn trace_layer(base: &photocraft_doc::Document, source: LayerId, params: &TraceParams, o: Opts, ctx: &crate::jobs::JobCtx) -> Result<Traced> {
+    ctx.progress(0.0, "Reading the layer");
+    let layer = base.layer(source).ok_or(EngineError::NoLayer(source))?;
+    let surf = layer.source_surface().ok_or_else(|| bad(TRACE, "Image Trace needs a layer with pixels"))?;
+    let area = surf.content_bounds().intersect(&base.bounds());
     if area.is_empty() {
         return Err(bad(TRACE, "the layer is empty"));
     }
     let (w, h) = (area.width(), area.height());
     let mut px = photocraft_algo::selection::rgba8_image(surf, area);
     // With a selection, only what it selects (its partial pixels partly).
-    if let Some(sel) = d.doc.selection.as_ref() {
+    if let Some(sel) = base.selection.as_ref() {
         let mask = photocraft_algo::selection::mask_from_surface(Some(sel), area);
         for (q, m) in px.iter_mut().zip(mask) {
             q[3] = (f32::from(q[3]) * m.clamp(0.0, 1.0)).round() as u8;
         }
     }
     let raster = Raster { width: w, height: h, rgba: px.into_iter().flatten().collect() };
+    ctx.check()?;
     // fork(image-trace): AI clean-up traces an upscaled, de-noised copy (Real-ESRGAN), then scales back.
-    let (cleanup, cleaned) = if ai_cleanup { ai_upscaled(&raster) } else { ("off", None) };
+    let (cleanup, cleaned) = if o.ai_cleanup {
+        ctx.progress(READ_DONE, "Cleaning up with AI");
+        ai_upscaled(&raster, &|f| {
+            ctx.progress(READ_DONE + (CLEAN_DONE - READ_DONE) * f, "");
+            !ctx.cancelled()
+        })
+    } else {
+        ("off", None)
+    };
+    ctx.check()?;
     let mut tparams = params.clone();
     let factor = cleaned.as_ref().map_or(1.0, |(f, _)| *f);
     if factor > 1.0 {
@@ -265,17 +323,33 @@ fn image_trace(s: &mut Session, p: &Value) -> Result<Value> {
         tparams.stroke_width = params.stroke_width * factor;
     }
     let traced_from = cleaned.as_ref().map_or(&raster, |(_, r)| &**r);
-    let mut result = vectorcraft_trace::trace_within(traced_from, &tparams, MAX_ANCHORS).map_err(|e| bad(TRACE, e.to_string()))?;
+    ctx.progress(CLEAN_DONE, "Tracing");
+    let steps = |done: u64, total: u64| {
+        if total > 0 {
+            ctx.progress(CLEAN_DONE + (TRACE_DONE - CLEAN_DONE) * (done.min(total) as f32 / total as f32), "");
+        }
+        !ctx.cancelled()
+    };
+    let mut result = match vectorcraft_trace::trace_watched(traced_from, &tparams, MAX_ANCHORS, &steps) {
+        Ok(r) => r,
+        Err(vectorcraft_trace::TraceError::Cancelled) => return Err(EngineError::Cancelled),
+        Err(e) => return Err(bad(TRACE, e.to_string())),
+    };
+    drop(cleaned);
     if factor > 1.0 {
         scale_result(&mut result, 1.0 / factor);
     }
     let traced_anchors = result.anchor_count();
-    if optimal || snap_arcs {
-        refit_traced(&mut result, &params, optimal, snap_arcs);
+    ctx.progress(TRACE_DONE, "Fitting curves");
+    if o.optimal || o.snap_arcs {
+        refit_traced(&mut result, params, o.optimal, o.snap_arcs);
     }
+    ctx.check()?;
     if result.paths.is_empty() {
         return Err(bad(TRACE, "nothing to trace with these settings"));
     }
+    let separate = o.separate;
+    let canvas = base.bounds();
     let (dx, dy) = (f64::from(area.x0), f64::from(area.y0));
     let photo = |pd: &PathData| -> Path {
         let mut path = to_photo(pd);
@@ -289,7 +363,6 @@ fn image_trace(s: &mut Session, p: &Value) -> Result<Value> {
         }
         path
     };
-    let canvas = d.doc.bounds();
     let look = |i: usize, t: &vectorcraft_trace::TracedPath| Look {
         color: t.color,
         stroke: t.stroke.map(|w| (w.to_bits(), t.square_caps)),
@@ -347,10 +420,25 @@ fn image_trace(s: &mut Session, p: &Value) -> Result<Value> {
     for (_, sh) in &made {
         photocraft_vector::flatten::validate_shape(&sh.path, sh.stroke.as_ref()).map_err(|e| bad(TRACE, e))?;
     }
-    let anchors = result.anchor_count();
-    let colors = result.palette.len();
-    let count = made.len();
+    Ok(Traced {
+        made,
+        anchors: result.anchor_count(),
+        traced_anchors,
+        colors: result.palette.len(),
+        joined_by_color: joined && separate,
+        cleanup,
+    })
+}
+
+/// fork(image-trace): puts a finished trace into the document: a new Vector layer above
+/// `source`, which is hidden when `hide`. One History step.
+fn put_trace(s: &mut Session, source: LayerId, hide: bool, t: Traced) -> Result<Value> {
+    let count = t.made.len();
+    let made = t.made;
     let vector = s.edit("Image Trace", |doc, active| {
+        if doc.layer(source).is_none() {
+            return Err(EngineError::NoLayer(source));
+        }
         let snapshot = doc.clone();
         let name = doc.next_layer_name("Image Trace");
         let mut group = crate::hr_vector_layer::new_layer(name);
@@ -368,7 +456,7 @@ fn image_trace(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(id)
     })?;
     crate::layer_multi_cmds::reselect(s, vec![vector], Some(vector));
-    Ok(json!({"layer": vector.0, "shapes": count, "anchors": anchors, "tracedAnchors": traced_anchors, "colors": colors, "joinedByColor": joined && separate, "aiCleanup": cleanup}))
+    Ok(json!({"layer": vector.0, "shapes": count, "anchors": t.anchors, "tracedAnchors": t.traced_anchors, "colors": t.colors, "joinedByColor": t.joined_by_color, "aiCleanup": t.cleanup}))
 }
 
 /// The last AI clean-up: the source's hash, the factor and the upscaled raster (the live preview
@@ -381,7 +469,8 @@ const CLEAN_MAX_SIDE: u32 = 4096;
 /// fork(image-trace): `raster` upscaled and cleaned by Real-ESRGAN, as `(status, Some((factor, raster)))`; the
 /// factor is 4, 2 or 1 (four times, box-averaged down to fit [`CLEAN_MAX_SIDE`]). Without the
 /// model (downloading, AI off, too large) the status says why and nothing is cleaned.
-fn ai_upscaled(raster: &Raster) -> (&'static str, Option<(f64, std::sync::Arc<Raster>)>) {
+/// `tick` gets the share done (`0..=1`) and answers whether to go on.
+fn ai_upscaled(raster: &Raster, tick: &dyn Fn(f32) -> bool) -> (&'static str, Option<(f64, std::sync::Arc<Raster>)>) {
     use std::hash::{Hash, Hasher};
     if !photocraft_ml::upscale_ready() {
         return ("not ready", None);
@@ -415,7 +504,7 @@ fn ai_upscaled(raster: &Raster) -> (&'static str, Option<(f64, std::sync::Arc<Ra
             [0, 1, 2].map(|c| f32::from(q[c]) / 255.0 * a + (1.0 - a))
         })
         .collect();
-    let Ok((uw, uh, up)) = photocraft_ml::upscale(photocraft_ml::Image { w, h, px: &rgb }) else {
+    let Ok((uw, uh, up)) = photocraft_ml::upscale(photocraft_ml::Image { w, h, px: &rgb }, tick) else {
         return ("failed", None);
     };
     if uw != w * 4 || uh != h * 4 {
@@ -658,7 +747,8 @@ fn smooth(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn has_layer(s: &Session) -> std::result::Result<(), String> {
     let d = s.active().ok_or("no document open")?;
-    d.active_layer.and_then(|id| d.doc.layer(id)).and_then(Layer::surface).map(|_| ()).ok_or_else(|| "select a layer with pixels".into())
+    let l = d.active_layer.and_then(|id| d.doc.layer(id)).ok_or("select the layer to trace")?;
+    traceable(l) // fork(image-trace): the same check the trace makes
 }
 
 /// The trace dialog's preset list, in panel order, then Custom.
@@ -783,6 +873,33 @@ mod tests {
         }
         assert!(s.execute("vector.simplify", json!({"method": "magic"})).is_err());
         assert!(s.execute("vector.smooth", json!({"level": 40})).is_ok());
+    }
+
+    /// fork(image-trace): Trace runs as a background job (progress, Cancel) and lands as one step.
+    #[test]
+    fn trace_runs_as_a_background_job() {
+        let mut s = art();
+        let before = s.active().unwrap().doc.walk().len();
+        let id = match s.start("image.trace", json!({"preset": "6 Colors"})).unwrap() {
+            crate::jobs::Started::Job(id) => id,
+            crate::jobs::Started::Done(v) => panic!("ran inline: {v}"),
+        };
+        let r = s.wait_job(id).unwrap();
+        assert!(r["shapes"].as_u64().unwrap() >= 2, "{r}");
+        assert!(s.active().unwrap().doc.walk().len() > before);
+        s.execute("edit.undo", json!({})).unwrap();
+        assert_eq!(s.active().unwrap().doc.walk().len(), before);
+    }
+
+    /// fork(image-trace): an empty layer can't be traced, so the command (and the panel's Trace
+    /// button) is off.
+    #[test]
+    fn trace_is_off_on_an_empty_layer() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 64, "height": 64, "background": "white"})).unwrap();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        assert!(!s.is_enabled("image.trace"));
+        assert!(s.execute("image.trace", json!({})).is_err());
     }
 
     #[test]

@@ -14,6 +14,10 @@ Slug: `image-trace` · Code tag: `fork(image-trace)` · Last reviewed: 2026-12-1
   mode does not use are hidden. Result: one shape per colour (Abutting), one shape per run of a
   colour in stacking order (Overlapping), or one shape per traced path with Separate Shapes (up to
   3,000, then joined by colour again).
+- **Trace runs in the background** (UPSTREAM.md › Image Trace in the background): the app keeps
+  drawing while it traces; after a moment a progress window shows the stage (Reading the layer,
+  Cleaning up with AI, Tracing, Fitting curves) with Cancel (or Esc). Cancel leaves the document
+  as it was. The dialog's live preview stops a running preview as soon as a field changes.
 - **Optimal curves, arc snapping, gradients, AI Clean-Up** (UPSTREAM.md › Optimal curve fitting,
   gradients and AI clean-up): on by default the traced curves are refitted with fewer anchors and
   snapped to exact lines and circular arcs, without opening gaps between shapes that share an
@@ -44,7 +48,13 @@ share an edge stay gap-free after any refit; a missing AI model never blocks a t
 ## How it works
 
 **Engine.** `crates/engine/src/cmd/hr_trace_cmds.rs` registers the three commands (through
-`hr_registry.rs`). `image.trace` reads the layer's `source_surface()` over its content bounds
+`hr_registry.rs`). `image.trace` checks its params and the layer (`traceable`), then runs as a
+background job (`jobs::run`, document locked): `trace_layer` does the work on a worker against a
+copy of the document, reporting progress (`READ_DONE`/`CLEAN_DONE`/`TRACE_DONE`) and checking
+Cancel between stages, per colour layer inside the tracer (`trace_watched`) and per tile in AI
+Clean-Up (`photocraft_ml::upscale`'s `tick`); `put_trace` adds the result as one History step on
+the UI thread. Inline (tests, CLI, the dialog preview's own session) the same code runs at once.
+`trace_layer` reads the layer's `source_surface()` over its content bounds
 (clipped to the canvas), masks alpha with the selection, builds a `vectorcraft_trace::Raster` and
 calls `trace_within` (budget `MAX_ANCHORS` 3,000,000). `trace_params` starts from the preset and
 lays every given field on top (`CUSTOM` = start from defaults); auto grouping is off (the Vector
@@ -152,8 +162,6 @@ upstream's; if it changes, re-add the tab. kurbo stays at the workspace's 0.13.
 
 ## Known weaknesses
 
-- Trace runs on the UI thread (not a background job): a big photo or AI Clean-Up freezes the app
-  for the duration.
 - Live effects are not traced (`source_surface`, not what the layer shows with its effects).
 - AI Clean-Up on images over 2048 px still upscales ×4 in memory (hundreds of MB) before averaging;
   over 4.2 MP it fails and traces without clean-up.
@@ -171,3 +179,4 @@ upstream's; if it changes, re-add the tab. kurbo stays at the workspace's 0.13.
   Image Trace panel; panel settings saved at once (audit).
 - 2026-12-12: area review: tags, this doc, Overlapping stacking fix, no raster copy per preview,
   search aliases, field labels.
+- 2026-12-12 (fix jobs): Trace as a background job with progress and Cancel.
