@@ -26,6 +26,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | 1–10 Darker/Lighter preference slider (5 = default look) | `prefs/prefs_ui/appearance.rs` `level_row` | UI Brightness, Layer Stripes |
 | Dropdown | `widgets/dropdown.rs` `dropdown*` | keyboard type-ahead built in |
 | Toggle, primary button | `widgets/buttons.rs` | |
+| Box of a header control (Layers header: type menu, view, All Artboards, fold) | `panels/hr_layers_finder.rs` `field_box`; size/gap `layers::HR_GRID_BTN`, `HR_GRID_GAP` | looks like the search field beside it |
 | Angle | `widgets/angle_dial.rs` | |
 | Swap Fill and Stroke button (options bar, Properties) | `hr_shape_paint::swap_button` + `swap_if` | one button, one action, wherever Fill and Stroke chips sit |
 | Colour well → picker | `widgets/color.rs` → `dialogs/color_picker_ui/hr_popover.rs` | ONE picker look everywhere |

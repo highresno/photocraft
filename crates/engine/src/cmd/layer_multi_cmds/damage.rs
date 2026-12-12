@@ -190,7 +190,7 @@ fn layer_pixels_cmp(a: &Layer, b: &Layer, surf: SurfaceCmp) -> bool {
         video: _,
         xmp: _,
         hr_xform: _, // fork: the original isn't drawn
-        hr_shy: _,   // fork: panel-only (UPSTREAM.md › Shy layers)
+        hr_shy: _,   // fork(layers-panel): panel-only (UPSTREAM.md › Shy layers)
         hr_mask_frames: _, // fork: the frame's mask is in `mask` (UPSTREAM.md › Animation mode)
     } = a;
     *id == b.id

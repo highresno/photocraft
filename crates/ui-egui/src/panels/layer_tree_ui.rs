@@ -53,7 +53,7 @@ pub fn triangle_rect(row: Rect, x: f32) -> Rect {
     Rect::from_min_size(pos2(x - 2.0, row.top()), vec2(TRIANGLE_W + 2.0, row.height()))
 }
 
-/// A disclosure triangle centred on `c`: a group's, and (fork) a layer's effects list's.
+/// A disclosure triangle centred on `c`: a group's, and (fork(layers-panel)) a layer's effects list's.
 pub fn paint_disclosure(painter: &egui::Painter, c: egui::Pos2, open: bool, color: egui::Color32) {
     let s = 3.5;
     let pts = if open {

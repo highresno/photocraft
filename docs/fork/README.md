@@ -26,7 +26,7 @@ log for upstream syncs; each of its entries belongs to one area below.
 | 3 | Panels and layouts (docking, layouts, Window menu, flyouts, Focus Mode) | `panels` | [panels.md](panels.md) | no |
 | 4 | Toolbar and tool switching (Pixel/Vector, editor, tool wheel, shortcuts, options bar, cursors) | `toolbar` | [toolbar.md](toolbar.md) | no |
 | 5 | Search and names (Ctrl+Space, favourites, `hr_labels.rs`, glossary, aliases) | `search-names` | [search-names.md](search-names.md) | no |
-| 6 | Layers panel (Finder Layers, header, shy layers, rename, delete, thumbnails) | `layers-panel` | [layers-panel.md](layers-panel.md) | no |
+| 6 | Layers panel (Finder Layers, header, shy layers, rename, delete, thumbnails) | `layers-panel` | [layers-panel.md](layers-panel.md) | 2026-12-12 |
 | 7 | Right-click menus and prompt cards (canvas menu, save prompt, card prompts) | `menus-prompts` | [menus-prompts.md](menus-prompts.md) | no |
 | 8 | Layer locks | `locks` | [locks.md](locks.md) | no |
 | 9 | Masks (vector-mask overlay, Expand, Select and Mask on effect masks) | `masks` | [masks.md](masks.md) | no |

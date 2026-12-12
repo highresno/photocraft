@@ -678,7 +678,7 @@ fn build() -> Vec<CommandSpec> {
                 let before = crate::clip_group::Before::read(doc, &[id]);
                 doc.remove(id).ok_or(EngineError::NoLayer(id))?;
                 crate::clip_group::settle(doc, &[], &before, false);
-                crate::new_layer::refill_if_empty(doc, active); // fork
+                crate::new_layer::refill_if_empty(doc, active); // fork(layers-panel)
                 if active.is_some_and(|current| doc.layer(current).is_none()) {
                     *active = neighbours.into_iter().find(|candidate| doc.layer(*candidate).is_some());
                 }

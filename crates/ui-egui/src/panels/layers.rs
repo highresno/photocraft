@@ -110,7 +110,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // A new active layer opens its parent groups and is scrolled into view (#152).
     let reveal = crate::layer_reveal::track(app, ui.ctx());
     super::hr_artboards::prepare_layers(app, ui.ctx()); // fork: UPSTREAM.md › Artboards panel
-    crate::input::hr_layers_delete::note_panel(ui); // fork: UPSTREAM.md › Delete layers without asking
+    crate::input::hr_layers_delete::note_panel(ui); // fork(layers-panel): UPSTREAM.md › Delete layers without asking
     let Some(st) = app.session.active() else {
         empty(ui, tl!("No document"));
         return;
@@ -127,8 +127,8 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     if !ui.input(|i| i.pointer.primary_down()) || !app.ui.layers_panel_options.preview_on_canvas_when_reordering_layers {
         app.reorder_preview = None;
     }
-    super::hr_layers_finder::migrate(app); // fork: UPSTREAM.md › Finder Layers panel
-    super::hr_layers_finder::bar(app, ui, &doc); // fork: search, type chips, view buttons and count
+    super::hr_layers_finder::migrate(app); // fork(layers-panel): UPSTREAM.md › Finder Layers panel
+    super::hr_layers_finder::bar(app, ui, &doc); // fork(layers-panel): search, type chips, view buttons and count
     // Every theme draws the filter row: Filter Options › Show is in every theme's panel menu.
     if app.ui.layers_panel_options.show_filters {
         crate::layer_filter_ui::bar(app, ui);
@@ -139,13 +139,13 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         // of them, as in Photoshop; the controls show the active layer's values.
         // The Background stays out of a several-layer change until Photoshop's behaviour is
         // confirmed (#5856): Opacity, Fill or a blend mode would turn it into Layer 0.
-        let (ids, targets) = header_targets(app, &doc, l, &selection); // fork: shared with Properties
+        let (ids, targets) = header_targets(app, &doc, l, &selection); // fork(layers-panel): shared with Properties
         // Photoshop greys blend mode, Opacity and Fill for the Background layer. (With the
         // Background among several selected, what Photoshop does awaits a check: #5856.)
         let bg = crate::doc_props_ui::is_background(&doc, l);
         // Pass Through is a group's mode: offered only when every target is a group.
         let all_groups = ids.iter().all(|id| doc.layer(*id).is_some_and(|x| x.is_group()));
-        // fork: Photo shows blend mode, Opacity and Fill in Properties, not here (UPSTREAM.md ›
+        // fork(layers-panel): Photo shows blend mode, Opacity and Fill in Properties, not here (UPSTREAM.md ›
         // Layers panel header).
         if t.pro {
             ui.horizontal(|ui| {
@@ -242,12 +242,12 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             ui.add_space(2.0);
         }
     } else if t.pro {
-        inactive_blend_rows(ui, t.pro); // fork: Photo has no blend line here (UPSTREAM.md › Layers panel header)
+        inactive_blend_rows(ui, t.pro); // fork(layers-panel): Photo has no blend line here (UPSTREAM.md › Layers panel header)
     }
 
     // Top of the stack first, groups above their contents, closed groups' contents hidden (#126).
     let rows = crate::layer_tree_ui::panel_rows(app, &doc);
-    let rows = super::hr_layers_finder::rows(app, &doc, rows); // fork: UPSTREAM.md › Finder Layers panel
+    let rows = super::hr_layers_finder::rows(app, &doc, rows); // fork(layers-panel): UPSTREAM.md › Finder Layers panel
     // fork: shapes a live Symmetry or Offset Path draws are the effect's output, not layers of
     // their own: only the shapes drawn by hand show (UPSTREAM.md › Live Symmetry and Offset Path).
     let rows: Vec<_> = rows.into_iter().filter(|(_, l)| !photocraft_engine::cmd::hr_vector_fx::is_generated(l)).collect();
@@ -257,7 +257,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     let footer = widgets::footer_height(ui) + ui.spacing().item_spacing.y;
     let fill = ui.available_height() > footer + 60.0;
-    // fork: a short panel keeps its footer in view too; the rows scroll (UPSTREAM.md › Footer buttons fit narrow panels).
+    // fork(layers-panel, panels): a short panel keeps its footer in view too; the rows scroll (UPSTREAM.md › Footer buttons fit narrow panels).
     let rows_h = if fill {
         ui.available_height() - footer
     } else if ui.available_height().is_finite() {
@@ -272,7 +272,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         .min_scrolled_height(if fill { rows_h } else { 0.0 })
         .auto_shrink([false, !fill])
         .show(ui, |ui| {
-            // fork: no gap between rows, so each row's divider meets the next row and the eye
+            // fork(layers-panel): no gap between rows, so each row's divider meets the next row and the eye
             // column's line runs on unbroken (the gap also put more room above a row than below).
             ui.spacing_mut().item_spacing.y = 0.0;
             // The drag keys are set only by actual layer-row and fx drags, not clicks or
@@ -302,11 +302,11 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             // The drawn rows, top to bottom (#1721): the space between them and below the last
             // one is a drop zone too.
             let mut drawn: Vec<(LayerId, Rect)> = Vec::new();
-            // fork: shy layers fold into a line in the Standard view (UPSTREAM.md › Shy layers).
+            // fork(layers-panel): shy layers fold into a line in the Standard view (UPSTREAM.md › Shy layers).
             let shy = super::hr_layers_controls::shy_rows(app, &rows);
             let controls = super::hr_layers_controls::on(app);
             let mut shy_open = false;
-            // fork: alternating bands per top-level item (UPSTREAM.md › Layer Stripes).
+            // fork(layers-panel): alternating bands per top-level item (UPSTREAM.md › Layer Stripes).
             let mut stripes = super::hr_layer_stripes::Stripes::new(app.session.prefs().interface.layer_stripes);
             for (i, &(depth, l)) in rows.iter().enumerate() {
                 if shy.get(i).copied().unwrap_or(false) {
@@ -327,20 +327,20 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 }
                 let row = RowSel { selected: selection.contains(&l.id), primary: active == Some(l.id), multi: selection.len() > 1 };
                 let top = ui.cursor().top();
-                stripes.row(ui, depth, l); // fork
+                stripes.row(ui, depth, l); // fork(layers-panel)
                 let row_rect = layer_row(app, &ctx, ui, &doc, l, depth, row, &mut actions);
                 drawn.push((l.id, row_rect));
                 if reveal == Some(l.id) {
                     crate::layer_reveal::scroll_to_row(ui, top);
                 }
-                // fork(live-effects): folded effects hide like a group's contents, Effects row too; a new effect
+                // fork(layers-panel, live-effects): folded effects hide like a group's contents, Effects row too; a new effect
                 // opens the list (UPSTREAM.md › Effects fold like a group).
                 let added = super::hr_layers_finder::open_on_new_effect(ui.ctx(), l, fx_collapsed.contains(&l.id), &mut actions);
                 let folded = fx_collapsed.contains(&l.id) && !added;
                 if folded {
                     continue;
                 }
-                // fork: the Controls view shows no effects lists (UPSTREAM.md › Shy layers).
+                // fork(layers-panel): the Controls view shows no effects lists (UPSTREAM.md › Shy layers).
                 if !controls && !l.effects.items.is_empty() {
                     effect_rows(app, ui, l, depth, folded, &mut actions);
                 }
@@ -348,7 +348,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                     crate::smart_ui::filter_rows(app, ui, &doc, l, depth, folded, &mut actions);
                 }
             }
-            stripes.finish(ui); // fork
+            stripes.finish(ui); // fork(layers-panel)
             // The bottom of everything drawn: the last layer's effect and Smart Filter rows sit
             // under its own row (#8764).
             let rows_bottom = ui.min_rect().bottom();
@@ -371,7 +371,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         actions.push(("select.deselectLayers".into(), json!({})));
                     }
                     // A right-click there opens the thumbnail size and clipping choices (#11404).
-                    response.context_menu(|ui| super::layers_empty_menu::show_empty(app, ui, &mut actions)); // fork
+                    response.context_menu(|ui| super::layers_empty_menu::show_empty(app, ui, &mut actions)); // fork(layers-panel)
                 }
             } else {
                 // No row drawn (a filter that matches no layer): the whole list is empty space,
@@ -379,7 +379,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 let empty = Rect::from_min_max(pos2(ui.max_rect().left(), rows_bottom), pos2(ui.max_rect().right(), ui.clip_rect().bottom()));
                 if empty.height() > 0.0 && empty.width() > 0.0 {
                     let response = ui.interact(empty, ui.scope_id().with("layers-empty-space"), Sense::click());
-                    response.context_menu(|ui| super::layers_empty_menu::show_empty(app, ui, &mut actions)); // fork
+                    response.context_menu(|ui| super::layers_empty_menu::show_empty(app, ui, &mut actions)); // fork(layers-panel)
                 }
             }
             // Tab / ⇧Tab in a rename: rename the layer below / above next, as in Photoshop. The
@@ -425,7 +425,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let mask_footer_drag = ctx.data(|d| d.get_temp::<MaskDrag>(mask_drag_key()));
     mask_ghost_and_drag_end(&ctx, mask_footer_drag); // fork: split out (clippy cognitive_complexity)
     widgets::panel_footer(ui, |ui| {
-        // fork: the buttons shrink to fit a narrow panel; Delete, New Layer and Group sit on the
+        // fork(layers-panel, panels): the buttons shrink to fit a narrow panel; Delete, New Layer and Group sit on the
         // right and stay in view longest (UPSTREAM.md › Footer buttons fit narrow panels).
         let bs = hr_footer_button_size(ui.available_width());
         let active_layer = active.and_then(|id| doc.layer(id));
@@ -445,7 +445,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             actions.push(crate::smart_ui::trash_action(picked));
             crate::smart_ui::deselect(&ctx, doc.id);
         } else if trash.clicked() {
-            // fork: never asks; Undo brings the layer back (UPSTREAM.md › Delete layers without asking).
+            // fork(layers-panel): never asks; Undo brings the layer back (UPSTREAM.md › Delete layers without asking).
             actions.push((delete.into(), json!({})));
         }
         actions.extend(footer_drop(ui, &trash, footer_drag, "layer.delete"));
@@ -672,7 +672,7 @@ fn footer_menu_arrow(ui: &egui::Ui, rect: Rect) {
     icons::paint(ui, arrow, "chevron-down", 8.0, t.text_dim);
 }
 
-/// fork: the Layers footer's button size for a bar `width` wide: 26 pt when all eight fit,
+/// fork(layers-panel, panels): the Layers footer's button size for a bar `width` wide: 26 pt when all eight fit,
 /// smaller down to 16 pt in a narrow panel.
 fn hr_footer_button_size(width: f32) -> f32 {
     const BUTTONS: f32 = 8.0;
@@ -729,12 +729,12 @@ fn fork_effect_layer_item(ui: &mut egui::Ui, menu: &crate::press_menu::PressMenu
     }
 }
 
-/// fork: gap between the controls of the Layers header line (UPSTREAM.md › Layers header grid).
+/// fork(layers-panel): gap between the controls of the Layers header line (UPSTREAM.md › Layers header grid).
 pub(super) const HR_GRID_GAP: f32 = 6.0;
-/// fork: side of the header line's square buttons (view, All Artboards, fold).
+/// fork(layers-panel): side of the header line's square buttons (view, All Artboards, fold).
 pub(super) const HR_GRID_BTN: f32 = crate::widgets::TEXT_FIELD_H;
 
-/// fork: the layers the blend mode, Opacity and Fill controls change (Layers panel or Properties):
+/// fork(layers-panel): the layers the blend mode, Opacity and Fill controls change (Layers panel or Properties):
 /// every selected layer when the active one is among several, as in Photoshop, plus shapes picked
 /// on the canvas with Direct Selection (UPSTREAM.md › Fill and stroke chips). The Background stays
 /// out of a several-layer change until Photoshop's behaviour is confirmed (#5856): Opacity, Fill

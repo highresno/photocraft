@@ -28,7 +28,7 @@ pub struct LayersPanelOptions {
     /// which the panel menu's Clip Thumbnails to Layer Bounds toggles too.
     #[serde(skip)]
     pub thumbnail_contents: LayerThumbnailContents,
-    // fork: hidden by default (Magnus never uses the filter row); a new key so the old saved
+    // fork(layers-panel): hidden by default (Magnus never uses the filter row); a new key so the old saved
     // `showFilters: true` doesn't bring it back. The panel menu's Filter Options › Show still works.
     #[serde(rename = "showFilterRow")]
     pub show_filters: bool,
@@ -45,13 +45,13 @@ pub struct LayersPanelOptions {
     /// fork: the Layers panel lists every artboard's layers, not only the active artboard's
     /// (UPSTREAM.md › Artboards panel).
     pub hr_all_artboards: bool,
-    /// fork: the Finder's search text (not saved) and type chip ("" = All) (UPSTREAM.md › Finder Layers panel).
+    /// fork(layers-panel): the Finder's search text (not saved) and type chip ("" = All) (UPSTREAM.md › Finder Layers panel).
     #[serde(skip)]
     pub hr_find_text: String,
     pub hr_find_kind: String,
-    /// fork: the one-time switch to compact rows for the Finder has run.
+    /// fork(layers-panel): the one-time switch to compact rows for the Finder has run.
     pub hr_finder_migrated: bool,
-    /// fork: the list shows the Controls view (shy switches) instead of Standard rows
+    /// fork(layers-panel): the list shows the Controls view (shy switches) instead of Standard rows
     /// (UPSTREAM.md › Shy layers).
     pub hr_controls: bool,
 }
@@ -62,7 +62,7 @@ impl LayersPanelOptions {
         Self {
             thumbnail_size: LayerThumbnailSize::Medium,
             thumbnail_contents: LayerThumbnailContents::EntireDocument,
-            show_filters: false, // fork
+            show_filters: false, // fork(layers-panel)
             use_default_masks_on_fill_layers: true,
             hr_masks_on_adjustment_layers: false, // fork
             expand_new_effects: true,
@@ -70,10 +70,10 @@ impl LayersPanelOptions {
             preview_on_canvas_when_reordering_layers: true,
             show_layer_mask_badges: false,
             hr_all_artboards: false,     // fork
-            hr_find_text: String::new(), // fork
-            hr_find_kind: String::new(), // fork
-            hr_finder_migrated: false,   // fork
-            hr_controls: false,          // fork
+            hr_find_text: String::new(), // fork(layers-panel)
+            hr_find_kind: String::new(), // fork(layers-panel)
+            hr_finder_migrated: false,   // fork(layers-panel)
+            hr_controls: false,          // fork(layers-panel)
         }
     }
 }

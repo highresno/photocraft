@@ -39,7 +39,7 @@ impl PhotocraftApp {
     /// Cached 64px thumbnail of a pixel-ish layer, letterboxed in a square, and the document
     /// area it frames: the canvas, or with Clip Thumbnails to Layer Bounds the layer's pixels.
     pub fn layer_thumb(&mut self, ctx: &egui::Context, doc: &Document, layer: &photocraft_doc::Layer) -> (egui::TextureId, photocraft_geom::Rect) {
-        // fork: thumbnails always frame the layer's own pixels, so its content fills the box.
+        // fork(layers-panel): thumbnails always frame the layer's own pixels, so its content fills the box.
         let clip = true;
         // Key by content, not document revision: COW tiles change pointer only when their pixels
         // change, so unrelated edits (e.g. painting another layer) don't rebuild this thumbnail.
@@ -54,7 +54,7 @@ impl PhotocraftApp {
         let canvas = doc.bounds();
         let frame = layer_thumb_frame(layer, canvas, clip);
         let mut px = [0.0f32; 8];
-        // fork: the layer thumbnail covers its whole box (cropped, never letterboxed).
+        // fork(layers-panel): the layer thumbnail covers its whole box (cropped, never letterboxed).
         let img = thumb_image_cover(frame, 64, |x, y| {
             let Some(s) = layer.surface() else { return [0.0; 4] };
             let n = s.channels();
@@ -109,7 +109,7 @@ impl PhotocraftApp {
         mask: &photocraft_doc::LayerMask,
         kind: u8,
     ) -> egui::TextureId {
-        let rev = surface_fingerprint(&mask.surface) ^ (doc.size.width as u64) << 40 ^ (doc.size.height as u64) << 16 ^ 1 << 62; // fork: cover-cropped
+        let rev = surface_fingerprint(&mask.surface) ^ (doc.size.width as u64) << 40 ^ (doc.size.height as u64) << 16 ^ 1 << 62; // fork(layers-panel): cover-cropped
         let key = (id, kind);
         if let Some((r, tex)) = self.thumbs.get(&key)
             && *r == rev
@@ -117,7 +117,7 @@ impl PhotocraftApp {
             return tex.id();
         }
         let mut v = [0.0f32; 1];
-        // fork: mask thumbnails cover their box too (cropped, never letterboxed).
+        // fork(layers-panel): mask thumbnails cover their box too (cropped, never letterboxed).
         let img = thumb_image_cover(doc.bounds(), 64, |x, y| {
             mask.surface.read_pixel(x, y, &mut v);
             [v[0], v[0], v[0], 1.0]
@@ -169,7 +169,7 @@ pub(crate) fn layer_thumb_frame(layer: &photocraft_doc::Layer, canvas: photocraf
 
 /// Square thumbnail of the document area `frame`, letterboxed, sampling `f(x, y)` in document
 /// space.
-#[allow(dead_code)] // fork: layer and mask thumbnails use `thumb_image_cover`.
+#[allow(dead_code)] // fork(layers-panel): layer and mask thumbnails use `thumb_image_cover`.
 fn thumb_image(frame: photocraft_geom::Rect, side: usize, mut f: impl FnMut(i32, i32) -> [f32; 4]) -> egui::ColorImage {
     let (w, h) = (frame.width().max(1) as f32, frame.height().max(1) as f32);
     let scale = w.max(h) / side as f32;
@@ -190,7 +190,7 @@ fn thumb_image(frame: photocraft_geom::Rect, side: usize, mut f: impl FnMut(i32,
     egui::ColorImage::new([side, side], px)
 }
 
-/// fork: like `thumb_image`, but scales `frame` to cover the whole square and crops the
+/// fork(layers-panel): like `thumb_image`, but scales `frame` to cover the whole square and crops the
 /// overflow (centred), so the thumbnail has no empty bands.
 fn thumb_image_cover(frame: photocraft_geom::Rect, side: usize, mut f: impl FnMut(i32, i32) -> [f32; 4]) -> egui::ColorImage {
     let (w, h) = (frame.width().max(1) as f32, frame.height().max(1) as f32);

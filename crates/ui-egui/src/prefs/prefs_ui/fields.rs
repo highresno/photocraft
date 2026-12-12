@@ -365,7 +365,7 @@ fn interface_groups(ui: &mut egui::Ui, obj: &mut Map<String, Value>, keys: &[Str
                     super::appearance::level_row(ui, obj, "uiBrightness", "UI Brightness");
                 }
                 if stripes {
-                    super::appearance::level_row(ui, obj, "layerStripes", "Layer Stripes"); // fork
+                    super::appearance::level_row(ui, obj, "layerStripes", "Layer Stripes"); // fork(layers-panel)
                 }
                 field_rows(ui, "interface", obj, appearance, lang);
             });

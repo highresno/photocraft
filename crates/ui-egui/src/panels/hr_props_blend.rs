@@ -1,4 +1,4 @@
-//! fork: blend mode, Opacity and Fill in the Properties panel (UPSTREAM.md › Layers panel header).
+//! fork(layers-panel): blend mode, Opacity and Fill in the Properties panel (UPSTREAM.md › Layers panel header).
 //! Photo's Layers panel no longer shows them; they change the same layers the Layers header did
 //! (every selected layer, `layers::header_targets`).
 

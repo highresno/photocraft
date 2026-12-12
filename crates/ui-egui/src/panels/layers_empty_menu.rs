@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::PhotocraftApp;
 use crate::state::LayerThumbnailSize;
 
-/// fork: the clip choices are hidden; thumbnails always frame the layer's pixels.
+/// fork(layers-panel): the clip choices are hidden; thumbnails always frame the layer's pixels.
 const SHOW_CLIP_CHOICES: bool = false;
 
 /// The four sizes, in menu order.
@@ -31,7 +31,7 @@ pub(super) fn show_thumbnail(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: 
     show(app, ui);
 }
 
-/// fork: the empty-area menu leads with adding layers (new layer, group, Adjustment Layer, the
+/// fork(layers-panel): the empty-area menu leads with adding layers (new layer, group, Adjustment Layer, the
 /// adjustment and fill layers, the same list as the footer's button); the thumbnail settings sit
 /// in a Thumbnails submenu at the bottom.
 pub(super) fn show_empty(app: &mut PhotocraftApp, ui: &mut egui::Ui, actions: &mut Vec<(String, serde_json::Value)>) {
@@ -68,7 +68,7 @@ pub(super) fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             ui.close();
         }
     }
-    // fork: thumbnails always frame the layer's pixels (app/thumbs.rs), so no clip choice.
+    // fork(layers-panel): thumbnails always frame the layer's pixels (app/thumbs.rs), so no clip choice.
     if !SHOW_CLIP_CHOICES {
         return;
     }

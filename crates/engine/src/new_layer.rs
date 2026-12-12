@@ -61,7 +61,7 @@ pub fn run(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "layer": id.0 }))
 }
 
-/// fork: deleting the last layer leaves an empty transparent layer in its place (one undo step
+/// fork(layers-panel): deleting the last layer leaves an empty transparent layer in its place (one undo step
 /// with the delete) instead of refusing with "a document must keep at least one layer".
 pub(crate) fn refill_if_empty(doc: &mut photocraft_doc::Document, active: &mut Option<photocraft_doc::LayerId>) {
     if doc.layers.is_empty() {

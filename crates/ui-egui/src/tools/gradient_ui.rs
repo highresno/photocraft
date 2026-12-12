@@ -617,7 +617,7 @@ pub fn paint_thumbnail(ui: &egui::Ui, layer: LayerId, f: &Fill, rect: Rect) -> b
     };
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
-        // fork: the gradient fills the square (no checkerboard), with the fill marker band.
+        // fork(layers-panel): the gradient fills the square (no checkerboard), with the fill marker band.
         crate::solid_fill_ui::thumbnail_frame(ui, rect, |swatch| {
             p.image(tex.id(), swatch, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
         });

@@ -2,7 +2,7 @@ pub(super) mod alt_grab;
 pub(super) mod blend_keys;
 pub(super) mod control_click;
 pub mod hold_keys;
-pub(crate) mod hr_layers_delete; // fork: UPSTREAM.md › Delete layers without asking
+pub(crate) mod hr_layers_delete; // fork(layers-panel): UPSTREAM.md › Delete layers without asking
 pub(crate) mod hr_search_tap; // fork: UPSTREAM.md › Search on Ctrl+Space
 pub(crate) mod hr_tool_cycle; // fork: UPSTREAM.md › Cycle tools with mouse buttons
 pub(crate) mod hr_tool_flash; // fork: UPSTREAM.md › Tool letters follow the toolbar

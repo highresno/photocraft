@@ -22,10 +22,10 @@ pub const RIGHT_PAD: f32 = 10.0;
 const GAP: f32 = 4.0;
 /// Width of an icon indicator (lock, link).
 pub(crate) const ICON_W: f32 = 14.0;
-/// fork: the lock's slot, sized like the eye (15 pt icon) rather than the 12 pt indicators.
+/// fork(layers-panel, locks): the lock's slot, sized like the eye (15 pt icon) rather than the 12 pt indicators.
 const LOCK_W: f32 = 18.0;
 
-/// fork: the row's lock. Fully locked: a filled lock in the accent colour. Partly locked
+/// fork(layers-panel, locks): the row's lock. Fully locked: a filled lock in the accent colour. Partly locked
 /// (transparency, pixels, position or artboard only): the outline lock in the accent colour.
 /// Unlocked: a faint open lock that brightens under the pointer; a click locks all.
 fn paint_lock(ui: &egui::Ui, painter: &Painter, r: Rect, l: &Layer) {
@@ -43,7 +43,7 @@ fn paint_lock(ui: &egui::Ui, painter: &Painter, r: Rect, l: &Layer) {
     ui.interact(r, ui.scope_id().with(("row-lock-tip", l.id.0)), Sense::hover()).on_hover_text(tip);
 }
 
-/// fork: a solid padlock `size` pt tall centred on `c`: a filled body and a thick shackle.
+/// fork(layers-panel, locks): a solid padlock `size` pt tall centred on `c`: a filled body and a thick shackle.
 fn paint_filled_lock(painter: &Painter, c: egui::Pos2, size: f32, color: egui::Color32) {
     let body = Rect::from_min_size(pos2(c.x - size * 0.36, c.y - size * 0.05), vec2(size * 0.72, size * 0.5));
     painter.rect_filled(body, 2.0, color);
@@ -75,9 +75,9 @@ pub enum Indicator {
     Blend,
     /// fork: a vector shape or Vector layer that Export Vector will write as an image.
     VectorAsImage,
-    /// fork: the Finder's kind column (PIX, VEC…), painted by `hr_layers_finder::kind_label`.
+    /// fork(layers-panel): the Finder's kind column (PIX, VEC…), painted by `hr_layers_finder::kind_label`.
     Kind,
-    /// fork: the Finder's blend-mode icon (one per blend group; the mode's name on hover).
+    /// fork(layers-panel): the Finder's blend-mode icon (one per blend group; the mode's name on hover).
     BlendIcon,
 }
 
@@ -129,7 +129,7 @@ pub fn reserved_width(l: &Layer) -> f32 {
     if unsupported_key(l).is_some() {
         w += ICON_W + GAP;
     }
-    // fork: the lock slot is always there (faint open lock when unlocked), as wide as the eye.
+    // fork(layers-panel, locks): the lock slot is always there (faint open lock when unlocked), as wide as the eye.
     w += LOCK_W + GAP;
     let smart = crate::smart_ui::has_filters(l);
     if !l.effects.items.is_empty() || smart {
@@ -209,7 +209,7 @@ pub fn indicators(
     let unsupported = unsupported_key(l);
     // fork: vector that SVG/Illustrator export would write as an image (UPSTREAM.md › Vector export).
     let as_image = vector_as_image(l);
-    // fork: Finder rows use one fixed order from the right, in fixed columns so they line up:
+    // fork(layers-panel): Finder rows use one fixed order from the right, in fixed columns so they line up:
     // lock, kind, Effects rings, blend-mode icon (UPSTREAM.md › Finder Layers panel).
     let finder = crate::panels::hr_layers_finder::compact(ui.ctx());
     if finder {
@@ -244,13 +244,13 @@ pub fn indicators(
         if as_image.is_some() {
             items.push((Indicator::VectorAsImage, ICON_W));
         }
-        // fork(live-effects): the Effects rings sit at the row's far right, past the lock (Magnus 2026-12-06).
+        // fork(layers-panel, live-effects): the Effects rings sit at the row's far right, past the lock (Magnus 2026-12-06).
         if has_smart {
             items.push((Indicator::SmartFilters, ICON_W));
         }
-        // fork: every row has its lock, so a layer can be locked from the row (UPSTREAM.md › Lock icon).
+        // fork(layers-panel, locks): every row has its lock, so a layer can be locked from the row (UPSTREAM.md › Lock icon).
         items.push((Indicator::Lock, LOCK_W));
-        // fork: Finder rows put this triangle in the slot left of the thumbnail (UPSTREAM.md › Finder Layers panel).
+        // fork(layers-panel): Finder rows put this triangle in the slot left of the thumbnail (UPSTREAM.md › Finder Layers panel).
         if (has_fx || has_smart) && !crate::panels::hr_layers_finder::compact(ui.ctx()) {
             items.push((Indicator::FxTriangle, TRIANGLE_W));
         }
@@ -332,7 +332,7 @@ pub fn indicators(
     (name_right, rects, clicked)
 }
 
-/// fork: one small icon per blend-mode group (darken, lighten, contrast, compare, colour,
+/// fork(layers-panel): one small icon per blend-mode group (darken, lighten, contrast, compare, colour,
 /// dissolve), so a row shows that a mode is set without its long name.
 fn paint_blend_icon(ui: &egui::Ui, painter: &Painter, r: Rect, mode: BlendMode, color: egui::Color32) {
     use BlendMode as B;
@@ -561,7 +561,7 @@ pub fn take_next_rename(ctx: &egui::Context) -> Option<(u64, bool)> {
 /// Draw the rename field of `layer` in `rect` when it is the one being renamed, and handle its
 /// keys and focus. Returns the rename command when it was committed this frame. Tab and ⇧Tab
 /// commit too and ask for the next rename ([`take_next_rename`]).
-/// fork: the field has no box: the name's own text, in its own `font`, turns editable where it
+/// fork(layers-panel): the field has no box: the name's own text, in its own `font`, turns editable where it
 /// stands, with a thin accent line under it (UPSTREAM.md › Rename layers in place).
 pub fn rename_field(ui: &mut egui::Ui, layer: u64, rect: Rect, font: FontId) -> Option<(String, Value)> {
     let ctx = ui.ctx().clone();

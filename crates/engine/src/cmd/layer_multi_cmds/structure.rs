@@ -256,7 +256,7 @@ pub fn delete_selected(s: &mut Session) -> Result<Value> {
         }
         crate::clip_group::settle(doc, &[], &before, false);
         *active = neighbours.into_iter().find(|candidate| doc.layer(*candidate).is_some());
-        crate::new_layer::refill_if_empty(doc, active); // fork
+        crate::new_layer::refill_if_empty(doc, active); // fork(layers-panel)
         Ok(())
     })?;
     Ok(json!({"deleted": sel.len()}))

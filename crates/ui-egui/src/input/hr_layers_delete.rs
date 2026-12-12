@@ -1,4 +1,4 @@
-//! fork: UPSTREAM.md › Delete layers without asking. After a click in the Layers panel, ⌫ / Delete
+//! fork(layers-panel): UPSTREAM.md › Delete layers without asking. After a click in the Layers panel, ⌫ / Delete
 //! deletes the selected layers (one History step), ahead of the path tools' anchor and work-path
 //! routes, which would otherwise take the key while a path tool is active, unless anchors or a
 //! path are selected and the pointer is over the canvas. A pixel selection keeps Edit › Clear, as
@@ -63,7 +63,7 @@ pub(crate) fn keys(app: &mut PhotocraftApp, ctx: &egui::Context, focus: Focus) -
     if !pressed {
         return false;
     }
-    // fork: a selected effect, effect mask or Effects row goes alone, never its whole layer
+    // fork(layers-panel): a selected effect, effect mask or Effects row goes alone, never its whole layer
     // (UPSTREAM.md › Delete in Layers deletes only what is selected).
     if let Some((id, params)) = selected_effect_item(app, ctx) {
         if let Err(e) = app.run(&id, params) {

@@ -180,7 +180,7 @@ pub(crate) fn display_doc(app: &mut PhotocraftApp, idx: usize) -> Option<(Arc<Do
 }
 
 /// Clean-room drawing of Photoshop's Solid Color thumbnail.
-/// fork: the colour fills the whole square, with the fill marker on a dark band along the bottom,
+/// fork(layers-panel): the colour fills the whole square, with the fill marker on a dark band along the bottom,
 /// so it lines up with the other thumbnails and still reads as a fill layer.
 pub(crate) fn paint_thumbnail(ui: &egui::Ui, color: Color, rect: Rect) {
     thumbnail_frame(ui, rect, |swatch| {
@@ -194,7 +194,7 @@ pub(crate) fn paint_thumbnail(ui: &egui::Ui, color: Color, rect: Rect) {
 
 /// Shared fill-layer thumbnail: `contents` paints the whole square, then the fill marker (a
 /// line with a small triangle) goes on a dark band along the bottom.
-/// fork: edge to edge and square, instead of an inset sample on a rounded tile.
+/// fork(layers-panel): edge to edge and square, instead of an inset sample on a rounded tile.
 pub(crate) fn thumbnail_frame(ui: &egui::Ui, rect: Rect, contents: impl FnOnce(Rect)) {
     let t = Tokens::get(ui.ctx());
     let p = ui.painter();

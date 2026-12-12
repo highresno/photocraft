@@ -130,7 +130,7 @@ fn layer_controls(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
         });
         ui.add_space(6.0);
     }
-    super::hr_props_blend::controls(app, ui, layer); // fork: blend mode, Opacity, Fill (UPSTREAM.md › Layers panel header)
+    super::hr_props_blend::controls(app, ui, layer); // fork(layers-panel): blend mode, Opacity, Fill (UPSTREAM.md › Layers panel header)
 }
 
 /// An Opacity or Fill (`key`) slider, applied as it moves: a drag is one history step, as with the

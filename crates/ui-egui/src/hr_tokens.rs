@@ -35,6 +35,9 @@ pub(crate) mod anim {
     pub(crate) const KEY_OUTLINE: Color32 = Color32::from_rgb(13, 13, 15);
 }
 
+/// The soft highlight behind the part of a layer name the Layers search matched (fork(layers-panel)).
+pub(crate) const FIND_MATCH: Color32 = with_alpha(Color32::from_rgb(242, 184, 75), 80);
+
 /// Layer kinds (PIX, VEC, TXT, ADJ, SMO, FIL), in the Layers rows, chips and Finder menu.
 pub(crate) mod kind {
     use egui::Color32;
@@ -47,7 +50,7 @@ pub(crate) mod kind {
     pub(crate) const FILL: Color32 = Color32::from_rgb(0x3F, 0xD0, 0xC9);
 }
 
-/// fork: Layer Stripes (UPSTREAM.md › Layer Stripes): the colours every other band in the Layers
+/// fork(layers-panel): Layer Stripes (UPSTREAM.md › Layer Stripes): the colours every other band in the Layers
 /// panel moves toward, and how far one slider step moves it (alpha out of 255).
 pub(crate) mod stripes {
     use egui::Color32;

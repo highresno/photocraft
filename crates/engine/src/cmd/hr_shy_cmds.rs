@@ -1,4 +1,4 @@
-//! fork: shy layers (UPSTREAM.md › Shy layers). Shy is a Layers-panel flag only: the panel folds
+//! fork(layers-panel): shy layers (UPSTREAM.md › Shy layers). Shy is a Layers-panel flag only: the panel folds
 //! a shy layer into a thin line in its Standard view. It never changes visibility or rendering,
 //! and is allowed on locked layers (the lock guard ignores it).
 

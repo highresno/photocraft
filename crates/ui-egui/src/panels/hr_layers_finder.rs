@@ -1,6 +1,6 @@
-//! fork: the Layers panel's Finder (UPSTREAM.md › Finder Layers panel). One line above
-//! blend/Opacity/Fill: a search field, a type menu (All, PIX, VEC, TXT, ADJ, SMO, FIL), the count
-//! and one Expand all / Collapse all toggle button; one row layout at every thumbnail size with each row's kind on its right in its
+//! fork(layers-panel): the Layers panel's Finder (UPSTREAM.md › Finder Layers panel; docs/fork/layers-panel.md).
+//! The header line: a search field, a type menu (All, PIX, VEC, TXT, ADJ, SMO, FIL), the view and
+//! All Artboards buttons, the count and one Expand all / Collapse all toggle button; one row layout at every thumbnail size with each row's kind on its right in its
 //! kind's colour, and the matched part of a name highlighted. While searching or filtering, a row shows when it
 //! matches or holds a match, with every group open. The criteria live in `LayersPanelOptions`
 //! (`hrFindText` is not saved, `hrFindKind` is), so the control channel can read and set them.
@@ -118,7 +118,7 @@ pub(crate) fn has_effects(l: &Layer) -> bool {
     !l.effects.items.is_empty() || crate::smart_ui::has_filters(l)
 }
 
-/// fork: true when `l`'s effects list got a new effect since the last frame (it opens a folded list),
+/// fork(layers-panel, live-effects): true when `l`'s effects list got a new effect since the last frame (it opens a folded list),
 /// so an added effect shows even in a folded list (UPSTREAM.md › Effects fold like a group).
 pub(crate) fn open_on_new_effect(ctx: &egui::Context, l: &Layer, folded: bool, actions: &mut Vec<(String, serde_json::Value)>) -> bool {
     let count = l.effects.items.len() + l.filter_stack().map_or(0, |sm| sm.smart_filters.len());
@@ -190,8 +190,7 @@ pub(crate) fn rows<'a>(app: &PhotocraftApp, doc: &'a Document, rows: Vec<(usize,
     crate::layer_tree_ui::display_rows(doc, true).into_iter().filter(|(_, l)| Some(l.id.0) != working && keeps(app, l, 0)).collect()
 }
 
-/// The row's kind on its right, ending at `right`, in compact rows with room to spare. Returns
-/// where the name must now end.
+/// The row's kind (PIX, VEC…) right-aligned in its column `slot`, in Finder rows.
 pub(crate) fn kind_label(painter: &egui::Painter, t: &Tokens, (doc, l): (&Document, &Layer), slot: Rect) {
     if !compact(painter.ctx()) || l.artboard().is_some() {
         return;
@@ -237,7 +236,7 @@ pub(crate) fn paint_match(painter: &egui::Painter, name: &str, font: egui::FontI
     let w = |s: &str| painter.layout_no_wrap(s.to_string(), font.clone(), Color32::WHITE).size().x;
     let x0 = pos.x + w(pre);
     let r = Rect::from_min_size(pos2(x0 - 1.0, pos.y), vec2(w(hit) + 2.0, h));
-    painter.rect_filled(r, 2.0, Color32::from_rgba_unmultiplied(242, 184, 75, 80));
+    painter.rect_filled(r, 2.0, crate::hr_tokens::FIND_MATCH);
 }
 
 /// The full name of a type filter, shown beside its code in the type menu.
@@ -371,8 +370,9 @@ fn first_group(layers: &[Layer]) -> Option<LayerId> {
     layers.iter().find_map(|l| if l.is_group() && l.frame.is_none() { Some(l.id) } else { l.children().and_then(first_group) })
 }
 
-/// Draw the Finder on one line: the search field, the type menu, a divider, the count, and
-/// Expand all / Collapse all as icon buttons. Blend mode, Opacity and Fill follow on the next line.
+/// Draw the Finder on one line: the search field, the type menu, the view and All Artboards
+/// buttons, a divider, the count, and the Expand all / Collapse all toggle. (Blend mode, Opacity
+/// and Fill are in Properties: `hr_props_blend`.)
 pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
     let t = Tokens::get(ui.ctx());
     let small = !t.pro;
@@ -391,7 +391,7 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        // fork: one header line (UPSTREAM.md › Layers header grid): search, type menu, view button,
+        // fork(layers-panel): one header line (UPSTREAM.md › Layers header grid): search, type menu, view button,
         // All Artboards (when the document has artboards), the count, and the fold button at the
         // right edge. The search field takes what is left; the count gives way first.
         let gap = super::layers::HR_GRID_GAP;

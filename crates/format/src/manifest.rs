@@ -253,7 +253,7 @@ pub struct LayerM {
     /// layer transforms); missing in older files = none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hr_xform: Option<PixelXformM>,
-    /// fork: shy in the Layers panel (UPSTREAM.md › Shy layers); missing in older files = not shy.
+    /// fork(layers-panel): shy in the Layers panel (UPSTREAM.md › Shy layers); missing in older files = not shy.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hr_shy: bool,
     /// fork: Mask per Frame cells (UPSTREAM.md › Animation mode); missing in older files = none.

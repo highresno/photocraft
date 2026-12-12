@@ -114,6 +114,7 @@ the same commit. Format:
   for Vector layers and route path-only pastes to theirs.
 
 ### Layer Stripes (since 2026-12-09)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: every other top-level item in the Layers panel sits on a lighter or darker band. A layer
   with its Effects rows, a Vector layer with its shapes, a group with all it holds, share one
   band; inside a group (not a Vector layer) its direct items alternate again at half strength.
@@ -360,6 +361,7 @@ the same commit. Format:
 - Area: [docs/fork/README.md](docs/fork/README.md)
 
 ### Shy layers and the Controls view (since 2026-12-08)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: a button beside the Layers panel's type menu ("All") switches the list between Standard
   and Controls. Controls keeps only the layers themselves (thumbnail and name): the right side
   (lock, kind, effects, blend icon) and effects lists go, and the eye column holds a Shy switch
@@ -1305,6 +1307,7 @@ the same commit. Format:
 <!-- community-fixes-end -->
 
 ### Layers header grid (since 2026-12-07, one line since 2026-12-09)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: the Layers panel's header is one line: search field (takes the free width), type menu,
   view button, All Artboards (only when the document has artboards), the layer count (gives way
   first on a narrow panel) and the fold button at the right edge; 6 pt gaps, 24 pt square buttons.
@@ -1316,6 +1319,7 @@ the same commit. Format:
 - On sync: fork-only code.
 
 ### Finder Layers panel (since 2026-12-05)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: the Layers panel opens with a Finder: a "Find a layer" search field (Esc or the x clears
   it), a type menu "All ⌄" (items All / PIX / VEC / TXT / ADJ / SMO / FIL in their kinds' colours),
   a divider, the count ("12 layers", "3 of 12 layers" while finding; hidden first on a narrow
@@ -1714,6 +1718,7 @@ the same commit. Format:
   New upstream tests that fail here: check whether they show a real fault before ignoring them.
 
 ### Delete layers without asking (since 2026-12-05)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: the Layers panel's trash button deletes the selected layers at once, no "Delete layer?"
   prompt (Undo brings them back). After a click in the Layers panel, Delete or Backspace deletes
   the selected layers in one History step, even while a path tool has anchors or a work path
@@ -1730,6 +1735,7 @@ the same commit. Format:
   `hr_layers_delete::keys` call before the pen/work-path key handlers.
 
 ### Delete in Layers deletes only what is selected (since 2026-12-06)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: a middle-click in Layers deletes exactly the item under the pointer, at once (Undo brings
   it back): a layer row, its layer or vector mask thumbnail, one effect row, an effect's own mask
   (made white again), the Effects row (all effects) or the shared effects mask. Delete/Backspace
@@ -2063,6 +2069,7 @@ the same commit. Format:
   for Recent, wheel forwarding).
 
 ### Tidier Layers panel (since 2026-12-04)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: the filter row (Kind dropdown and type icons) is hidden by default. The selected layer's thumbnail has no white border or white corner
   brackets; the targeted thumbnail (layer, mask or vector mask) always gets a purple outline round
   the whole box instead. Every row has Photoshop's dividers (a line under it and one beside the
@@ -2099,7 +2106,7 @@ the same commit. Format:
   (add layers first, thumbnail choices in a Thumbnails submenu), called from `panels/layers.rs`;
   `open_menu` in `layers_empty_area_menu_tests.rs` opens the submenu.
   Thumbnails: `let clip = true` and `thumb_image_cover` in `app/thumbs.rs` (`layer_thumb`,
-  `mask_thumb_kind`), `draw_layer_thumb`, `edge_to_edge_geometry`, `thumb_top`,
+  `mask_thumb_kind`), `draw_layer_thumb`, `edge_to_edge_geometry`, `thumb_rect`,
   `paint_row_dividers`, `paint_selected_outline` and `EYE_GAP` in `panels/layer_row.rs`
   (`layer_thumb_fit` is kept only for upstream's test); `paint`, `paint_brackets` and
   `vector_thumb_image` in `panels/mask_thumbs_ui.rs` (its vector test now expects the cover crop);
@@ -2146,6 +2153,7 @@ the same commit. Format:
   column calling `render_start_content`; keep the icon block in place of the heading row.
 
 ### Lock icon on every layer row (since 2026-12-04)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: each layer row has a lock as big as the eye (15 pt). Unlocked: a faint open lock that
   brightens under the pointer; a click locks the layer (Lock All). Fully locked: a filled lock in
   the accent colour; partly locked (transparency, pixels, position): the outline lock in the
@@ -2161,6 +2169,7 @@ the same commit. Format:
 - On sync: if upstream changes the indicators, keep the lock always present.
 
 ### Layers panel header: blend mode, Opacity and Fill moved to Properties (since 2026-12-09)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: in the Studio theme the Layers panel has no blend mode, Opacity, Fill or Lock rows. The
   Properties panel shows the blend mode menu (full width) above its Opacity and Fill sliders, for
   layers and for adjustment layers; they change every selected layer, as the Layers header did,
@@ -2177,6 +2186,7 @@ the same commit. Format:
   controls in `hr_props_blend`.
 
 ### Deleting the last layer leaves an empty one (since 2026-12-04)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: deleting the only layer (or a group holding every layer) no longer fails with "a document
   must keep at least one layer"; it is deleted and a fresh empty transparent layer takes its
   place, in the same undo step.
@@ -2947,6 +2957,7 @@ the same commit. Format:
   `VECTOR_SECTIONS` too.
 
 ### Rename layers in place (since 2026-12-05)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: renaming a layer in the Layers panel edits the name text where it stands, in the row's
   own font and position, with no box: only a thin accent line under it. The name is no longer
   drawn behind the field, and the field no longer covers the kind label under it. Keys are
@@ -4032,6 +4043,7 @@ the same commit. Format:
 - On sync: if upstream restyles `tabs()`, copy the change into `studio_strip`.
 
 ### Footer buttons fit narrow panels (since 2026-12-07)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
 - What: a panel footer never runs past the panel's visible right edge; the Layers footer buttons
   shrink (26 to 16 pt) in a narrow panel, Delete, New Layer and Group stay in view longest, and a
   short Layers panel keeps its footer visible (the rows scroll).

@@ -1,4 +1,4 @@
-//! fork: the Layers panel's two views and shy layers (UPSTREAM.md › Shy layers).
+//! fork(layers-panel): the Layers panel's two views and shy layers (UPSTREAM.md › Shy layers).
 //!
 //! A button beside the Finder's type menu switches the list between **Standard** (the normal
 //! rows) and **Controls**: rows keep only the layer itself (thumbnail and name), the right side

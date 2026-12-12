@@ -1,4 +1,4 @@
-//! fork: Layer Stripes (UPSTREAM.md › Layer Stripes). Every other top-level item in the Layers
+//! fork(layers-panel): Layer Stripes (UPSTREAM.md › Layer Stripes). Every other top-level item in the Layers
 //! panel sits on a lighter or darker band: a layer with its Effects rows, a Vector layer with its
 //! shapes, a group with everything in it. Inside a group (not a Vector layer) its direct items
 //! alternate again at half strength, each with what it holds. Preferences › Appearance › Layer
