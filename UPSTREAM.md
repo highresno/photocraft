@@ -1816,6 +1816,9 @@ the same commit. Format:
   command dialogs, move the arms along.
 - 2026-12-12: the guides go around the active artboard (`hr_canvas::rect`), not the hidden area
   that holds every board.
+- 2026-12-12: the Bleed field is read by the number fields' parser in the dialog (`in_mm`), so
+  brackets, powers and an unfinished `3+` work as in every other number field; the engine reads
+  only what that parser can't (a percentage).
 
 ### Guide colours as clickable boxes (since 2026-12-05)
 - What: New Guide / Edit Selected Guides and New Guide Layout show Color as a row of boxes

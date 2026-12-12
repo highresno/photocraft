@@ -1,5 +1,5 @@
-//! fork: View › Guides › New Bleed Guide… (UPSTREAM.md › New Bleed Guide). Bleed in mm (math
-//! allowed, a bare number is mm) and the guide colour as a row of boxes. OK runs
+//! fork(guides-fields-text): View › Guides › New Bleed Guide… (docs/fork/guides-fields-text.md). Bleed in mm
+//! (math as in every number field, a bare number is mm) and the guide colour as a row of boxes. OK runs
 //! `view.newBleedGuide`: four guides that far in from each canvas edge, marking the trim.
 //!
 //! An ordinary command dialog: `ui.dialog.set` changes `bleed` and `color` (a guide colour name,
@@ -82,7 +82,23 @@ pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value,
     let color = s("color", DEFAULT_COLOR);
     let custom = s("customColor", "#ff00ff");
     let sent = if color == CUSTOM { custom.clone() } else { color.clone() };
-    let r = app.run(COMMAND, json!({"bleed": bleed, "color": sent}))?;
+    let amount = in_mm(app, &bleed).map_or_else(|| json!(bleed), |mm| json!(mm));
+    let r = app.run(COMMAND, json!({"bleed": amount, "color": sent}))?;
     *LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((bleed, color, custom));
     Ok(r)
+}
+
+/// The typed bleed in millimetres, read by the number fields' own parser (brackets, powers, units
+/// and an unfinished `3+`), so this field takes sums like every other. `None` (a percentage, text
+/// it can't read) leaves the text to the engine, which reads it or explains why not.
+fn in_mm(app: &PhotocraftApp, typed: &str) -> Option<f64> {
+    let d = &app.session.active()?.doc;
+    let units = crate::numeric_expression::Units {
+        unit: Some(photocraft_engine::prefs::Unit::Millimeters),
+        suffix: "",
+        dpi: f64::from(d.resolution_dpi.max(1.0)),
+        ppi: app.session.prefs().units_and_rulers.point_size.per_inch(),
+        extent: None,
+    };
+    crate::numeric_expression::parse_with_units(typed, Some(units)).filter(|mm| mm.is_finite())
 }
