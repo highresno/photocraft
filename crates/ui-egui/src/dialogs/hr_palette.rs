@@ -771,7 +771,8 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         });
         if let Some(tool) = id.strip_prefix("tool:") {
             if let Some(tl) = crate::state::Tool::from_name(tool) {
-                app.ui.tool = tl;
+                // The same switch as the toolbar and the tool keys (ends Frame, type-on-path, …).
+                crate::tool_memory::select(app, tl);
                 crate::palette::note_recent(ctx, &id);
             }
         } else if let Err(e) = crate::menus::invoke(app, ctx, &id, json!({})) {
