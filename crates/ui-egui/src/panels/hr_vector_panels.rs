@@ -161,7 +161,15 @@ pub(crate) fn merge_shapes_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     });
     if n < 2 {
         ui.add_space(4.0);
-        hint(ui, tl!("Select two or more vector shapes, or a Vector layer."));
+        // One shape: Divide and Outline already work on it (minimum_operands), so say so.
+        hint(
+            ui,
+            if n == 1 {
+                tl!("One shape: Divide and Outline. Select two or more for the rest.")
+            } else {
+                tl!("Select two or more vector shapes, or a Vector layer.")
+            },
+        );
     }
 }
 
