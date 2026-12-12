@@ -94,11 +94,7 @@ pub fn render(base: photocraft_doc::Document, p: &Value, progress: &dyn Fn(usize
         c.args(["-vf", &vf]);
     }
     c.args(args).arg(&out).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        c.creation_flags(0x0800_0000);
-    }
+    crate::hr_ffmpeg::hide(&mut c);
     let mut child = c.spawn().map_err(|e| EngineError::Other(format!("ffmpeg: {e}")))?;
     let mut stdin = child.stdin.take().ok_or_else(|| EngineError::Other("ffmpeg: no input pipe".into()))?;
     let mut px = vec![[0.0f32; 4]; w * h];

@@ -9,16 +9,9 @@ use photocraft_doc::hr_mask_frames::{HrMaskCell, is_on, owner_of, resolve, shown
 use photocraft_doc::{Document, Layer, LayerId};
 use serde_json::{Value, json};
 
+use super::hr_anim_cmds::{bad, current};
 use crate::commands::CommandSpec;
 use crate::{EngineError, Result, Session};
-
-fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
-    EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
-}
-
-fn current(doc: &Document) -> u32 {
-    doc.timeline.as_ref().map_or(0, |t| u32::try_from(t.current).unwrap_or(u32::MAX))
-}
 
 fn duration(doc: &Document) -> u32 {
     doc.timeline.as_ref().map_or(1, |t| u32::try_from(t.duration).unwrap_or(u32::MAX)).max(1)

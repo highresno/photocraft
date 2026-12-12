@@ -8,27 +8,12 @@ use photocraft_doc::hr_anim::{cell, cell_covers, copies_drawings, is_frames, mar
 use photocraft_doc::{Document, Layer, LayerId};
 use serde_json::{Value, json};
 
+use super::hr_anim_cmds::{bad, current, has_timeline, unlocked};
 use crate::commands::CommandSpec;
 use crate::{EngineError, Result, Session};
 
 /// Most cells one command changes, bounding hostile input.
 const MAX_CELLS: usize = 100_000;
-
-fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
-    EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
-}
-
-fn has_timeline(s: &Session) -> std::result::Result<(), String> {
-    match s.active() {
-        Some(d) if d.doc.timeline.is_some() => Ok(()),
-        Some(_) => Err("no timeline (switch to Animation mode first)".into()),
-        None => Err("no document".into()),
-    }
-}
-
-fn current(doc: &Document) -> u32 {
-    doc.timeline.as_ref().map_or(0, |t| u32::try_from(t.current).unwrap_or(u32::MAX))
-}
 
 fn work_end(doc: &Document) -> u32 {
     doc.timeline.as_ref().map_or(1, |t| u32::try_from(t.work_end.max(t.current + 1)).unwrap_or(u32::MAX))
@@ -47,10 +32,6 @@ pub fn frames_of(doc: &Document, id: LayerId) -> Option<LayerId> {
 
 fn cells(doc: &Document, group: LayerId) -> Vec<(LayerId, (u32, u32))> {
     doc.layer(group).and_then(Layer::children).map(|ch| ch.iter().filter_map(|d| cell(d).map(|c| (d.id, c))).collect()).unwrap_or_default()
-}
-
-fn unlocked(cmd: &str, doc: &Document, id: LayerId) -> Result<()> {
-    crate::hr_lock_guard::refuse_if_locked(cmd, doc, id)
 }
 
 /// A new empty drawing in `group` at `start` for `len` frames, on top of its drawings.

@@ -274,11 +274,12 @@ fn set_key(t: &mut Timeline, layer: LayerId, prop: HrProp, frame: u32, value: f6
     }
 }
 
-fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
+/// Shared by the Animation mode command modules (`hr_frames_cmds`, `hr_mask_frames_cmds`).
+pub(crate) fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
     EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
 }
 
-fn has_timeline(s: &Session) -> std::result::Result<(), String> {
+pub(crate) fn has_timeline(s: &Session) -> std::result::Result<(), String> {
     match s.active() {
         Some(d) if d.doc.timeline.is_some() => Ok(()),
         Some(_) => Err("no timeline (switch to Animation mode first)".into()),
@@ -323,8 +324,13 @@ fn keys_param(cmd: &str, p: &Value, doc: &Document) -> Result<Vec<(LayerId, HrPr
 }
 
 /// Locked layers keep their animation as it is (it still plays): refuse to change their keys.
-fn unlocked(cmd: &str, doc: &Document, layer: LayerId) -> Result<()> {
+pub(crate) fn unlocked(cmd: &str, doc: &Document, layer: LayerId) -> Result<()> {
     crate::hr_lock_guard::refuse_if_locked(cmd, doc, layer)
+}
+
+/// The playhead's frame (0 without a timeline).
+pub(crate) fn current(doc: &Document) -> u32 {
+    doc.timeline.as_ref().map_or(0, |t| u32::try_from(t.current).unwrap_or(u32::MAX))
 }
 
 fn track_mut(t: &mut Timeline, layer: LayerId, prop: HrProp) -> Option<&mut HrTrack> {
