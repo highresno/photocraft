@@ -12,7 +12,7 @@
 //! Everything here is drawn by [`crate::brush_picker::body`] and runs as [`Pick`]s through
 //! [`crate::brush_picker::apply`], so each change is a journaled command (Rule 1).
 
-use egui::{Color32, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
+use egui::{Color32, Rect, RichText, Sense, pos2, vec2};
 use photocraft_engine::paint::BrushPreset;
 
 use crate::brush_panel::{BrushesPanelState, full_uv};
@@ -93,16 +93,14 @@ fn c32(c: [f32; 4]) -> Color32 {
     Color32::from_rgb(u(c[0]), u(c[1]), u(c[2]))
 }
 
-/// One colour chip: a filled square with a thin frame. Clicked: true.
+/// One colour chip: the app's shared colour well ([`crate::widgets::color_swatch_button`]) at
+/// [`CHIP`] size. Clicked: true.
 fn chip(ui: &mut egui::Ui, color: [f32; 4], name: &str) -> bool {
-    let t = Tokens::get(ui.ctx());
-    let (r, resp) = ui.allocate_exact_size(vec2(CHIP, CHIP), Sense::click());
-    let p = ui.painter();
-    p.rect_filled(r, t.radius_sm, c32(color));
-    let edge = if resp.hovered() { t.accent } else { t.text_faint };
-    p.rect_stroke(r, t.radius_sm, Stroke::new(1.0, edge), StrokeKind::Inside);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
-    resp.on_hover_text(name).clicked()
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size = vec2(CHIP, CHIP);
+        crate::widgets::color_swatch_button(ui, c32(color), name).clicked()
+    })
+    .inner
 }
 
 /// The Colors row: label, foreground and background chips, Switch and Default buttons.
