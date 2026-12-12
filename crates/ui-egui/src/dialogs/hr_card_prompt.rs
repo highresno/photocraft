@@ -100,6 +100,19 @@ fn card(fields: &Map<String, Value>) -> Option<Card> {
             skip: true,
         });
     }
+    // fork(colour): the Swatches panel's Delete Folder.
+    if super::hr_swatch_pick::owns_delete_folder(fields) {
+        let delete = Row {
+            icon: "trash",
+            label: tl!("Delete Folder"),
+            hint: Hint::Enter,
+            look: Look::Primary { danger: true },
+            key: None,
+            answer: Answer::Confirm(None),
+        };
+        let detail = fields.get("detail").and_then(Value::as_str).map(str::to_string);
+        return Some(Card { title: None, icon: "trash", question: message(fields), detail, rows: vec![delete, cancel(tl!("Cancel"))], skip: false });
+    }
     if super::rasterize_prompt::owns(fields) {
         return Some(rasterize_card(fields));
     }
@@ -233,6 +246,12 @@ mod tests {
         let f = json!({"__rasterize": "shape", "filter": "filter.blur.gaussianBlur", "smartObject": true, "hrVector": "layer"});
         let c = super::card(&f.as_object().cloned().unwrap_or_default()).expect("the rasterize prompt is a card");
         assert!(matches!(c.rows.first().map(|r| r.answer), Some(super::Answer::Confirm(Some("smartObject")))));
+    }
+
+    #[test]
+    fn deleting_a_swatch_folder_is_a_card() {
+        let f = json!({"__hrSwatchDeleteFolder": true, "folder": "Client", "message": "Delete?"}).as_object().cloned().unwrap_or_default();
+        assert!(super::card(&f).is_some());
     }
 
     #[test]

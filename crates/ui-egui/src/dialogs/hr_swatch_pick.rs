@@ -16,11 +16,46 @@ const MARK: &str = "__hrSwatchPick";
 /// Edit Swatch (the Swatches panel's Edit… and double-click): same fields plus `swatch`, the
 /// swatch being edited.
 const EDIT: &str = "__hrSwatchEdit";
+/// Delete Folder (the Swatches panel's folder menu): `folder`, the folder to delete. Drawn as a
+/// card by `hr_card_prompt`; OK runs `swatches.deleteGroup`.
+const DELETE_FOLDER: &str = "__hrSwatchDeleteFolder";
 /// The folder menu's "New Folder…" entry (no real folder has an empty name).
 const NEW: &str = "";
 
 pub fn owns(fields: &Map<String, Value>) -> bool {
-    fields.contains_key(MARK) || fields.contains_key(EDIT)
+    fields.contains_key(MARK) || fields.contains_key(EDIT) || owns_delete_folder(fields)
+}
+
+/// The Delete Folder question (a card in `hr_card_prompt`).
+pub fn owns_delete_folder(fields: &Map<String, Value>) -> bool {
+    fields.contains_key(DELETE_FOLDER)
+}
+
+/// Asks before deleting the Swatches folder `folder` and its colours (swatches have no undo).
+pub fn open_delete_folder(app: &mut PhotocraftApp, folder: &str) {
+    if app.ui.dialogs.iter().any(|d| owns(&d.fields)) {
+        return;
+    }
+    let count = app.session.presets.swatches.iter().find(|g| g.name == folder).map_or(0, |g| g.items.len());
+    let message = crate::i18n::fmt(tl!("Delete the folder “{name}”?"), &[("name", folder)]);
+    let detail = crate::i18n::fmt(
+        &crate::i18n::trn(
+            crate::i18n::current(),
+            count as u64,
+            "Its {n} color is deleted too. This can't be undone.",
+            "Its {n} colors are deleted too. This can't be undone.",
+        ),
+        &[("n", &count.to_string())],
+    );
+    let fields = json!({
+        DELETE_FOLDER: true,
+        "__command": "swatches.deleteGroup",
+        "__label": "Delete Folder",
+        "folder": folder,
+        "message": message,
+        "detail": detail,
+    });
+    app.ui.open_dialog(crate::state::DialogKind::Command, fields.as_object().cloned().unwrap_or_default());
 }
 
 /// Edit Swatch for the swatch called `name`: its colour (the Color Picker on a click), name and
@@ -108,6 +143,12 @@ fn text_field(ui: &mut egui::Ui, f: &mut Map<String, Value>, key: &str, focus_fl
 }
 
 pub fn body(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) {
+    if owns_delete_folder(f) {
+        // Normally drawn as a card (`hr_card_prompt`); this is the plain window's text.
+        ui.label(f.get("message").and_then(Value::as_str).unwrap_or_default());
+        ui.label(f.get("detail").and_then(Value::as_str).unwrap_or_default());
+        return;
+    }
     let t = Tokens::get(ui.ctx());
     ui.spacing_mut().item_spacing.y = 8.0;
     let color = f.get("color").and_then(Value::as_str).unwrap_or("#000000").to_string();
@@ -165,6 +206,14 @@ pub fn body(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) 
 pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value, String> {
     if f.contains_key(EDIT) {
         return confirm_edit(app, f);
+    }
+    if owns_delete_folder(f) {
+        let folder = f.get("folder").and_then(Value::as_str).unwrap_or_default().to_string();
+        let r = app.run("swatches.deleteGroup", json!({"group": folder}))?;
+        if app.ui.presets_ui.hr_swatch_open == folder {
+            app.ui.presets_ui.hr_swatch_open.clear();
+        }
+        return Ok(r);
     }
     let s = |k: &str| f.get(k).and_then(Value::as_str).map(str::trim).unwrap_or_default().to_string();
     let color = s("color");

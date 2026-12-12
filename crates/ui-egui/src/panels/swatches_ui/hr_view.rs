@@ -204,7 +204,8 @@ fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table:
         app.ui.presets_ui.hr_swatch_open = n;
     }
     if let Some(g) = delete {
-        drop(run(app, "swatches.deleteGroup", json!({"group": g})));
+        // fork(colour): asks first with a card (a whole client folder, and swatches have no undo).
+        crate::hr_swatch_pick::open_delete_folder(app, &g);
     }
 }
 

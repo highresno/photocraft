@@ -19,7 +19,8 @@ Slug: `colour` · Code tag: `fork(colour)` · Last reviewed: 2026-12-12
 - **Swatches by folder** (UPSTREAM.md › Swatches by folder): the Swatches panel lists folders
   (name, count, colour strip); a click opens one, with a "Folders" back row and the colours as
   tiles in three sizes. Edit… (or double-click) opens Edit Swatch (colour, hex, name, folder);
-  right-click: Rename, Copy Hex, Move to, Delete; folders: Open, Rename Folder, Delete Folder.
+  right-click: Rename, Copy Hex, Move to, Delete; folders: Open, Rename Folder, Delete Folder
+  (asks first on a small card, since swatches have no undo).
   Footer: tile size, New Folder, add the foreground colour, Delete.
 - **Swatches feed the open Color Picker** (UPSTREAM.md › Swatches feed the open Color Picker):
   while a picker is open, a click on a swatch sets the picker's new colour (CMYK with its inks)
@@ -74,6 +75,10 @@ raw input and `swatches_ui::use_swatch_in_picker` calls `color_picker_ui::set_ne
 with `cursors::eyedropper_color` and opens a Command dialog (`__hrSwatchPick`, or `__hrSwatchEdit`
 for Edit Swatch); `dialogs.rs` `fork_command_body` / `fork_confirm_command` route body and OK.
 OK runs `swatches.add` (Edit: `swatches.edit`, colour only when changed, then `swatches.move`).
+Delete Folder opens the same kind of Command dialog (`__hrSwatchDeleteFolder`,
+`hr_swatch_pick::open_delete_folder`), drawn as an `hr_menu_prompt` card by
+`dialogs/hr_card_prompt.rs` (its `card` arm); OK runs `swatches.deleteGroup`. Automation sees an
+ordinary dialog (`ui.dialog.confirm` deletes).
 
 **Style Picker**: UI `tools/hr_style_picker.rs` (`pointer`), engine
 `engine/src/cmd/hr_style_picker_cmds.rs` (`vector.copyStyle`, registered in `cmd/hr_registry.rs`,
@@ -105,6 +110,7 @@ Eyedropper click picks `cursors::eyedropper_pick`.
 - **Hook points in upstream files** (`git grep -n "fork(colour"`):
   - `dialogs/color_picker_ui.rs` - `eyedrop_top`, disarm in `sample_at`, `set_new_color`,
     `other_param` in `confirm`, `mod hr_popover`.
+  - `dialogs/hr_card_prompt.rs` - the Delete Folder card arm (the file is menus-prompts').
   - `dialogs.rs` - popover body, opens at the pointer, 12 pt margin, own width, no title band,
     centred over the brush picker, outside press confirms; `fork_command_body` /
     `fork_confirm_command` and the `owns` list (Swatch Picker; shared with
@@ -189,7 +195,7 @@ Eyedropper click picks `cursors::eyedropper_pick`.
 
 - Swatch names are unique across ALL folders (upstream rule): a second client's "Primary"
   becomes "Primary 2".
-- Delete Folder deletes a whole client folder at once without asking, and swatches have no undo.
+- Swatches have no undo; Delete Folder asks first (2026-12-12), deleting single swatches doesn't.
 - The panel's grid and the picker's row share one tile (`widgets/hr_swatch_cell.rs`), but keep
   their own look per `Place` (rings, edge), sizes and tooltips; making them identical is a
   visible change for Magnus to decide.
@@ -210,3 +216,4 @@ Eyedropper click picks `cursors::eyedropper_pick`.
   `screen_picker::hr_icon_button` removed, ATTRIBUTION row for the two tool icons.
 - 2026-12-12: invisible cleanup: one swatch tile component (`widgets/hr_swatch_cell.rs`) for the
   Swatches panel and the picker's row.
+- 2026-12-12 (fix round J5): Delete Folder asks on a card.

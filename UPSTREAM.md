@@ -1888,7 +1888,9 @@ the same commit. Format:
   (colour through the Color Picker or typed hex, name, folder; `swatches.edit` command added in
   `engine/src/cmd/swatch_cmds.rs`; since 2026-12-12 the colour is only sent when changed, so a
   CMYK swatch keeps its inks on a rename or move). Right-click also: Rename, Copy Hex, Move to, Delete; on folders
-  Open, Rename Folder, Delete Folder. Footer (pinned to the panel's bottom edge): tile size as
+  Open, Rename Folder, Delete Folder (since 2026-12-12 it asks first on a small card: "Delete the
+  folder “X”?", with how many colours go and that it can't be undone; Delete Folder / Cancel).
+  Footer (pinned to the panel's bottom edge): tile size as
   a segmented control with drawn grid glyphs, New Folder (created, opened and named
   in place), Add the foreground colour (into the open folder), Delete. The open folder is saved
   (`PresetUi::hr_swatch_open`). The Swatch Picker suggests the open folder first and the panel
@@ -1897,8 +1899,9 @@ the same commit. Format:
   so they are easy to pick, in a more modern panel.
 - Files: `ui-egui/src/panels/swatches_ui/hr_view.rs` (new), `panels/swatches_ui.rs` (mod +
   `hr_panel`), `panels/dock.rs` (calls `hr_panel`), `panels/preset_panels.rs`
-  (`hr_swatch_open`), `dialogs/hr_swatch_pick.rs` (also Edit Swatch), `engine/src/cmd/swatch_cmds.rs`
-  (`swatches.edit`).
+  (`hr_swatch_open`), `dialogs/hr_swatch_pick.rs` (also Edit Swatch and the Delete Folder
+  question, `open_delete_folder`), `dialogs/hr_card_prompt.rs` (its card arm),
+  `engine/src/cmd/swatch_cmds.rs` (`swatches.edit`).
 - On sync: upstream's `swatches_ui::panel` (shared preset browser) stays untouched and its tests
   still use it; if upstream adds Swatches features there, port them to `hr_view.rs`. Folder
   drag-reordering is not in the new view (the stored order is still honoured).
