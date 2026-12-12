@@ -112,3 +112,14 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Color Picker (popover) | `color_picker_ui::hr_popover` | `dialogs/color_picker_ui/hr_popover.rs` | |
 | Bleed Guide | `hr_bleed_guide` | `dialogs/hr_bleed_guide.rs` | |
 | Edit Artboards | `hr_edit_artboards` | `tools/hr_edit_artboards.rs` | |
+
+## Files, import and export
+
+| UI name | Code name | Where | Old UI names / notes |
+|---|---|---|---|
+| Imagine file (`.pcraft`, "Imagine (*.pcraft)") | native format, `photocraft-format` | `crates/format`; default in `app/files.rs` | "Photo" (Save As list until 2026-12-07); the default save format since 2026-12-06 |
+| Export Vector (SVG, Illustrator) | `file.export.hrVector`, `hr_vector_export` | `crates/io/src/hr_vector_export.rs`, `ui-egui/src/hr_vector_export_ui.rs` | search: Export SVG, Save as AI; docs/fork/smart-objects-io.md |
+| Paste (SVG from another app) | `edit.paste {"as":"vector"}`, `hr_multi::vector_layer`; `smart_svg_ui::offer_paste_as` | `crates/engine/src/cmd/vector_clipboard/hr_multi.rs`, `smart_svg_ui/paste_as.rs` | Paste dialog (2026-12-05 to 12-07) |
+| Paste as Smart Object | `edit.pasteSpecial.hrPasteAsSmartObject`, `edit.paste {"as":"smartObject"}` | `smart_svg_ui/paste_as.rs` | Photoshop: Paste as Vector Smart Object |
+| Vector Smart Object | `LayerContent::Smart` with an SVG/AI/PDF/EPS source | `crates/doc`, `smart_svg_ui.rs` | Edit Contents: SVG opens in an Imagine tab, AI/PDF/EPS in Illustrator |
+| Copy (vectors to other apps) | `hr_vector_copy`, `hr_path_clipboard`, `path.hrCopy` | `ui-egui/src/hr_vector_copy.rs`, `hr_path_clipboard.rs`, `engine/src/cmd/edit_cmds/hr_path_copy.rs` | SVG + PDF next to the image on the Windows clipboard |

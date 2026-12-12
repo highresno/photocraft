@@ -97,7 +97,7 @@ the same commit. Format:
   format manifest. If upstream adds its own mask animation, map ours onto it.
 
 ### Copy and paste paths as vector shapes (since 2026-12-09)
-- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md) (main); clipboard side also [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: with a path tool (Pen, Path Selection, Direct Selection) and a path selected (anchors or
   components on the Work Path, a saved path or a vector mask, or a Work/saved path selected in the
   Paths panel), Edit › Copy copies the selected components (whole path when no anchors are
@@ -546,6 +546,7 @@ the same commit. Format:
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Copy Full Layers (since 2026-12-08)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: Edit › Copy Full Layers (Ctrl+Alt+C, also in the layer right-click menu next to a new
   plain Copy row) copies the selected layers whole, with everything they hold: art moved past
   their artboard's edge or off the canvas is kept, not cut. Hidden layers among several stay
@@ -562,6 +563,7 @@ the same commit. Format:
   own command rendering in place with the ancestor boards turned into plain groups.
 
 ### Copying layers copies what the canvas shows (since 2026-12-08)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: Copy with several layers selected (or a group, fill or other layer without pixels of its
   own) puts on the clipboard what those layers show on the canvas: still inside their artboard
   (cut at its edge), under their groups' opacity and blending, and with a hidden layer among them
@@ -1045,6 +1047,7 @@ the same commit. Format:
   call in `with_timeline`; if upstream reworks `value_field_box`, move the three tag lines.
 
 ### Edit SVG Smart Objects in Imagine; Paste › Vector works (since 2026-12-07)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: (1) The Paste dialog's Vector button works: SVG code copied as text (or SVG from
   Figma/Illustrator/Vector) becomes one Vector layer of editable shapes, centred on the active
   layer's artboard, else in the view; one undo step; errors show in the status bar. The shell
@@ -1069,6 +1072,7 @@ the same commit. Format:
   adds `vector` to the shell's paste modes, drop our line.
 
 ### Effects on Convert to Smart Object (since 2026-12-06)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: converting a layer (or several) with live effects to a Smart Object asks where the
   effects go: "Keep on Smart Object" (the effects, their masks and the Effects mask move to the
   Smart Object's own Effects list and apply outside) or "Move Inside" (as before: the layer keeps
@@ -2671,6 +2675,7 @@ the same commit. Format:
   assert Photoshop's Enter-deselects or Rubber Band-off behaviour stay changed to ours.
 
 ### Vector art into Photo as a Smart Object (since 2026-12-05)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - 2026-12-07 (Magnus: never ask, always Vector): Edit › Paste no longer opens the dialog. SVG
   (also SVG code copied as text) pastes as Vector at once; art with no shapes, or PDF-only art
   (Illustrator), goes in as a Smart Object. Smart Object is now Edit › Paste Special › Paste as
@@ -2708,6 +2713,7 @@ the same commit. Format:
   editor-choice flow (`confirm`, `Pending`) or the clipboard services, re-apply the hooks.
 
 ### Paste vector logos as Shape or Path (since 2026-12-05)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: Paste › Shape Layer and Path accept copied art with several shapes, groups and clip
   paths (a logo of several letters). Shape: neighbouring shapes with the same solid fill, stroke
   and opacity join into one shape layer with compound subpaths; different looks become separate
@@ -3202,6 +3208,7 @@ the same commit. Format:
   Object as the default for vector layers.
 
 ### Vector export (SVG, Illustrator) (since 2026-12-05)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: File › Export › Export Vector (SVG, Illustrator)… opens a window: format (SVG, or
   Illustrator .ai = a PDF page Illustrator opens), a preview of the file with two toggles (Show
   Vector / Show Images), and every visible top-level layer with Vector / Image / Omit (Vector
@@ -3275,6 +3282,7 @@ the same commit. Format:
   Gradient menu item lays one gradient across the selected shapes.
 
 ### Copy vector art (since 2026-12-05)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: Edit › Copy of vector shapes, Vector layers or groups of shapes (no pixel selection)
   also puts SVG (`image/svg+xml`) and PDF (`Portable Document Format`) on the Windows clipboard
   next to the image, so Vector and Illustrator paste editable vectors. Photo's own Paste keeps
@@ -3379,6 +3387,7 @@ the same commit. Format:
   re-apply the two hooks; if upstream adds its own artboard filter, prefer theirs for the rows and
   keep the panel.
 ### Smart Objects unpack on vector export (since 2026-12-05)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: File › Export › Export Vector writes a Smart Object whose contents are vectors (SVG,
   Illustrator/PDF through its SVG preview or editable PDF import, nested Photo/PSD documents of
   shapes, also Smart Objects inside them) as real vector paths, placed with the Smart Object's
@@ -3671,6 +3680,7 @@ the same commit. Format:
   the layer menu"), which already has Reset Transform for smart objects.
 
 ### Photo files by default (since 2026-12-06)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: Save / Save As on a new document, or on a file whose format can't keep everything
   (JPEG with layers, etc.), suggests Photo's own `.pcraft` instead of PSD; the "Photo" type is
   first in the Save As list. A document opened from a PSD still saves back to its PSD.
