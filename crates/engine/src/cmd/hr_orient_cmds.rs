@@ -1,4 +1,4 @@
-//! fork: Reset Transform and the turned box for transformed layers (UPSTREAM.md › Reset Transform
+//! fork(transform): Reset Transform and the turned box for transformed layers (UPSTREAM.md › Reset Transform
 //! and turned box).
 //!
 //! A pixel layer with a kept original ([`crate::hr_xform`]) and a smart object both know where
@@ -137,23 +137,34 @@ fn smart_box(doc: &Document, sm: &SmartObject) -> Option<[f64; 4]> {
 /// Where `l`'s original lands, for a pixel layer with a kept original or an unwarped smart
 /// object; `None` for anything else.
 pub fn of(doc: &Document, l: &Layer) -> Option<Orientation> {
-    let o = match &l.content {
-        LayerContent::Raster(_) => {
-            let (src, map) = crate::hr_xform::original(l)?;
-            let r = src.content_bounds();
-            if r.is_empty() {
-                return None;
-            }
-            Orientation { rect: [r.x0, r.y0, r.x1, r.y1].map(f64::from), map }
-        }
+    match &l.content {
+        LayerContent::Raster(_) => of_pixels(l),
         LayerContent::Smart(sm) if sm.warp.as_ref().is_none_or(|w| w.is_identity()) => {
             let rect = smart_box(doc, sm)?;
-            Orientation { rect, map: crate::smart_cmds::placement(sm).0 }
+            usable(Orientation { rect, map: crate::smart_cmds::placement(sm).0 })
         }
-        _ => return None,
-    };
+        _ => None,
+    }
+}
+
+/// [`of`] for a pixel layer with a kept original (needs no document).
+fn of_pixels(l: &Layer) -> Option<Orientation> {
+    let (src, map) = crate::hr_xform::original(l)?;
+    let r = src.content_bounds();
+    usable(Orientation { rect: [r.x0, r.y0, r.x1, r.y1].map(f64::from), map })
+}
+
+/// `o` when its frame has an area and its map is finite and invertible.
+fn usable(o: Orientation) -> Option<Orientation> {
     let ok = o.rect[2] > o.rect[0] && o.rect[3] > o.rect[1] && o.map.iter().all(|v| v.is_finite()) && o.h().inverse().is_some();
     ok.then_some(o)
+}
+
+/// Whether Reset Transform would change this pixel layer: it remembers its original and is
+/// scaled, turned, skewed or bent (only moved, or already reset, it has nothing to undo). The
+/// layer menu and Reset Transform's `enabled` both ask this.
+pub fn pixels_resettable(l: &Layer) -> bool {
+    of_pixels(l).is_some_and(|o| o.transformed())
 }
 
 fn target(s: &Session, p: &Value) -> Result<LayerId> {
@@ -161,13 +172,14 @@ fn target(s: &Session, p: &Value) -> Result<LayerId> {
     explicit_layer(s, p)?.or(st.active_layer).ok_or_else(|| EngineError::Other("no active layer".into()))
 }
 
-/// Reset Transform's `enabled`: a smart object, or a pixel layer that remembers its original.
+/// Reset Transform's `enabled`: a smart object, or a pixel layer [`pixels_resettable`].
 pub(crate) fn can_reset(s: &Session) -> std::result::Result<(), String> {
     let st = s.active().ok_or("no document open")?;
     let l = st.active_layer.and_then(|id| st.doc.layer(id)).ok_or("no active layer")?;
     match &l.content {
         LayerContent::Smart(_) => Ok(()),
-        LayerContent::Raster(_) if crate::hr_xform::original(l).is_some() => Ok(()),
+        LayerContent::Raster(_) if pixels_resettable(l) => Ok(()),
+        LayerContent::Raster(_) if crate::hr_xform::original(l).is_some() => Err("the image is already at its original size and angle".into()),
         _ => Err("the layer is not a smart object or a transformed image".into()),
     }
 }
@@ -264,6 +276,19 @@ mod tests {
         let p = turned(30.0, 0.5).parts();
         assert!((p.angle - 30.0).abs() < 1e-9 && (p.scale_x - 0.5).abs() < 1e-9 && (p.scale_y - 0.5).abs() < 1e-9, "{p:?}");
         assert!(turned(30.0, 0.5).turned() && !turned(0.0, 0.5).turned() && turned(0.0, 0.5).transformed());
+    }
+
+    #[test]
+    fn reset_is_offered_only_while_a_pixel_layer_is_scaled_or_turned() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 120, "height": 120})).unwrap();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[20, 60], [100, 60]], "size": 8, "hardness": 1.0})).unwrap();
+        assert!(!s.is_enabled("layer.smartObjects.resetTransform"), "no original yet");
+        s.execute("edit.transform", json!({"scaleX": 50, "scaleY": 50})).unwrap();
+        assert!(s.is_enabled("layer.smartObjects.resetTransform"), "scaled: Reset has something to undo");
+        s.execute("layer.smartObjects.resetTransform", json!({})).unwrap();
+        assert!(!s.is_enabled("layer.smartObjects.resetTransform"), "back at its original: nothing to reset");
     }
 
     #[test]
