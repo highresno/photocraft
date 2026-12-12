@@ -192,3 +192,4 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
 - 2026-12-09: every feature in Search (`9610e9a`).
 - 2026-12-12: area review: tags, this doc; tool rows show the user's key and switch tools like the
   toolbar; tool aliases; scrim from the theme; `hr_palette.rs` split.
+- 2026-12-12: Lock Others shows "Layers" as its place in Search.

@@ -63,6 +63,7 @@ const PLACES: &[(&str, &[&str])] = &[
     ("layer.effects.", &["Effects"]),
     ("image.generative", &["Contextual Task Bar"]),
     ("layer.setShy", &["Layers"]),
+    ("layer.lockOthers", &["Layers"]), // ⌥-click a row's padlock
     ("layer.hrLinkedDuplicate", &["Layers"]),
     ("layer.hrUnlinkShape", &["Layers"]),
     ("layer.hrLinkFollow", &["Properties", "Transform"]),
@@ -152,7 +153,9 @@ mod tests {
     #[test]
     fn every_listed_fork_command_has_a_place() {
         for id in photocraft_engine::cmd::hr_registry::ids() {
-            if !internal(id) && photocraft_engine::commands::find(id).is_some_and(|c| c.menu.is_empty()) {
+            // A menu row in `menu_catalog` (Unlock All Layers) is a place too: Search shows its menu path.
+            let in_catalog = crate::menu_catalog::CATALOG.iter().any(|r| r.3 == id);
+            if !internal(id) && !in_catalog && photocraft_engine::commands::find(id).is_some_and(|c| c.menu.is_empty()) {
                 assert!(place(id).is_some(), "{id}: add its place to PLACES in hr_search.rs, or to INTERNAL with the reason");
             }
         }

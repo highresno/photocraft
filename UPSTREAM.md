@@ -242,6 +242,9 @@ the same commit. Format:
 - On sync: a new upstream command with a menu is found as before. If upstream registers commands
   in `cmd.rs` near our `hr_registry` line, keep the one line. A new fork command module goes in
   `hr_registry::specs`, never in `cmd.rs`.
+- 2026-12-12 (J9 tests): Lock Others (⌥-click a row's padlock) shows "Layers" as its place in
+  Search (`PLACES` in `hr_search.rs`); the place test skips commands a `menu_catalog` row holds
+  (Unlock All Layers shows its Layer menu path).
 
 ### Layers render only inside their artboard (since 2026-12-09)
 - Area: [docs/fork/artboards.md](docs/fork/artboards.md)
