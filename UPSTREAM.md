@@ -4390,6 +4390,9 @@ the same commit. Format:
   (`hr_lock_press::before_transform` in `transform_tool/begin.rs`).
   On sync: keep the `hr_lock_press::press` block in `tool_event_with_view` and the cursor arm in
   `draw_canvas_tool_cursor`.
+- 2026-12-12 (J9 tests): Lock Image Pixels leaves a Smart Object's effect (filter) mask editable,
+  like the layer mask: `content_same` ignores `filter_mask` (Edit › Stroke on the targeted effect
+  mask of a pixel-locked Smart Object was rolled back).
 - 2026-12-12: the guard also keeps Lock Transparent Pixels on pixel layers
   (`hr_lock_guard::transparency_kept`: alpha must not change, a move or transform is allowed), so
   our own tools can't paint outside the pixels of such a layer either.

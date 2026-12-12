@@ -196,3 +196,5 @@ upstream's `Layer::locks`.
 - 2026-12-12: refused at the press with a no-entry pointer (`hr_lock_press.rs`) for painting,
   Move, Direct/Path Selection and the Vector reshape tools; Free Transform skips locked layers.
 - 2026-12-12: Lock Transparent Pixels in the guard (`transparency_kept`).
+- 2026-12-12: Lock Image Pixels no longer refuses edits to a Smart Object's effect (filter) mask;
+  it is a mask, like the layer mask (`content_same` in `hr_lock_guard.rs`).

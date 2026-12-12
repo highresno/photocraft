@@ -291,6 +291,9 @@ fn content_same(a: &LayerContent, b: &LayerContent) -> bool {
         (LayerContent::Smart(x), LayerContent::Smart(y)) => {
             let (mut x, mut y) = (x.clone(), y.clone());
             (x.cache, y.cache, x.psd_raw, y.psd_raw, x.vector_preview, y.vector_preview) = (None, None, None, None, None, None);
+            // The filter mask is a mask, not the layer's pixels: Lock Image Pixels leaves it
+            // editable, as it does the layer mask.
+            (x.filter_mask, y.filter_mask) = (None, None);
             x == y
         }
         _ => false,
