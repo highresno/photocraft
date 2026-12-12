@@ -133,6 +133,10 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("tools.select.hand", &["Pan"]),
     aka("tools.select.rotateView", &["Rotate Canvas"]),
     aka("tools.select.remove", &["AI Remove", "Content-Aware Remove", "Object Removal"]),
+    // fork(ai-selection): AI selection by other apps' names (docs/fork/ai-selection.md)
+    aka("tools.select.objectSelection", &["AI Select", "Smart Select", "Magic Select", "Segment Anything"]),
+    aka("select.subject", &["Select Object", "Subject Selection", "Auto Select Subject"]),
+    aka("layer.removeBackground", &["Remove BG", "Background Remover", "Cut Out Subject", "Lift Subject"]),
     aka("tools.select.vectorEraser", &["Path Eraser", "Erase Shape"]),
     // fork(vector-tools): the other vector tools (docs/fork/vector-tools.md)
     aka("tools.select.shapeBuilder", &["Combine Tool", "Merge Tool"]),

@@ -125,6 +125,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Image Trace | `hr_trace` | `hr_trace_ui.rs`, `panels/hr_trace_panel.rs` | |
 | Generative Fill / Expand | `image.generativeFill`, `image.generativeExpand` | `hr_genfill_ui.rs` | |
 | Remove tool (Local / Cloud / Native) | `remove_ai`, LaMa | `crates/algo/src/remove_ai.rs` | |
+| Object Selection (AI), Select Subject, Remove Background | `tools.select.objectSelection`, `select.subject`, `layer.removeBackground`; models SAM 2.1 / BiRefNet in `photocraft_ml` | `crates/algo/src/segment/ai.rs`, `crates/ml`, docs/fork/ai-selection.md | Object Finder = hover highlight; search: Magic Select, Remove BG |
 | Swatch Picker / Style Picker | `hr_swatch_pick`, `hr_style_picker` | `dialogs/hr_swatch_pick.rs`, `tools/hr_style_picker.rs` | |
 | Contextual task bar | `hr_context_bar`, `widgets::task_bar` | `tools/hr_context_bar.rs` | |
 | Save prompt | discard prompt, `hr_menu_prompt` | `dialogs/discard_ui/hr_popover.rs` | Unsaved changes dialog |
