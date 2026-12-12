@@ -250,6 +250,7 @@ fn items(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, on_set: bool,
                 // selected first when clicked, so its items stay available.
                 let is_active = app.session.active().is_some_and(|s| s.active_layer == Some(l.id));
                 let enabled = !(on_set && single_layer_only(id)) && if on_set || is_active { crate::menus::is_enabled(app, id) } else { true };
+                let label = apply_label(app, l, id, label);
                 if ui.add_enabled(enabled, egui::Button::new(tl!(&label))).clicked() {
                     if !on_set {
                         actions.push(("layer.select".into(), json!({"layer": l.id.0})));
@@ -260,6 +261,14 @@ fn items(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, on_set: bool,
             }
         }
     }
+}
+
+/// fork(vector-effects): Apply All Effects on a single shape in a Vector layer bakes only its vector
+/// effects, so the row says "Apply Vector Effects" there (the command stays the same).
+pub(crate) fn apply_label<'a>(app: &crate::PhotocraftApp, l: &Layer, id: &str, label: &'a str) -> &'a str {
+    let shape_only = id == photocraft_engine::cmd::hr_apply_effects::ID
+        && app.session.active().is_some_and(|st| photocraft_engine::cmd::hr_apply_effects::bakes_shape_only(&st.doc, l));
+    if shape_only { "Apply Vector Effects" } else { label }
 }
 
 pub(crate) fn color_name(color: LabelColor) -> &'static str {

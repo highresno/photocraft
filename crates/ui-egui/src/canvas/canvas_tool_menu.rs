@@ -867,6 +867,10 @@ fn layer_menu_rows(app: &PhotocraftApp) -> Vec<Row> {
     let Some(l) = st.active_layer.and_then(|id| st.doc.layer(id)) else { return Vec::new() };
     let multi = st.selected_layers().len() > 1;
     let mut v = crate::layer_menu_ui::canvas_entries(l, multi, st.doc.selection.is_some());
+    // fork(vector-effects): the same row name as the Layers panel's menu (`layer_menu_ui::apply_label`)
+    for (label, id) in v.iter_mut().flatten() {
+        *label = crate::layer_menu_ui::apply_label(app, l, id, *label);
+    }
     v.extend([
         None,
         Some(("Free Transform", "edit.freeTransform")),

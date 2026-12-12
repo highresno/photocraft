@@ -38,7 +38,9 @@ Slug: `vector-effects` · Code tag: `fork(vector-effects)` · Last reviewed: 202
   Overlay (Normal, 100 %) recolours the shapes; elsewhere they stay pixel effects.
 - **Apply All Effects / Apply Vector Effects** (layer and effect-row right-click; Search):
   Vector layer: vector effects become shapes, then shown pixel effects merge the layer into
-  pixels (Apply Vector Effects keeps it vectors); any other layer: Rasterize Layer Style.
+  pixels (Apply Vector Effects keeps it vectors); any other layer: Rasterize Layer Style. On a
+  single shape inside a Vector layer the row says **Apply Vector Effects** (it bakes only the
+  shape's vector effects; its pixel effects stay live), since 2026-12-12.
 - **Effects work the same everywhere** (› Effects work the same everywhere): a shape's pixel
   effects show at once and run once on all its results (one generated "(Effects)" group).
 
@@ -194,7 +196,6 @@ Upstream knows nothing about it; results are ordinary shape layers. Watch upstre
 ## Known weaknesses
 
 - Every edit rebuilds all Vector layers' keys (`refresh` walks the document); fine so far.
-- Apply All Effects on a single shape bakes only its vector effects; its pixel effects stay live.
 - Not built: picking another guide shape in the UI (param `guide`), Blend along a curved spine,
   Halftone toned by the shape's own gradient, live lattice drag preview (updates on release).
 
@@ -211,3 +212,5 @@ Upstream knows nothing about it; results are ordinary shape layers. Watch upstre
   baked names, hidden pixel effects no longer rasterize on Apply All, search aliases.
 - 2026-12-12: invisible cleanup: `hr_vector_fx.rs` and `hr_vector_fx_more.rs` split into focused
   files (pure moves), `refresh` split into small functions (clippy's complexity limit passes).
+- 2026-12-12: a single shape's menu row reads "Apply Vector Effects" (`layer_menu_ui::apply_label`,
+  `hr_apply_effects::bakes_shape_only`).

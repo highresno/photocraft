@@ -4498,6 +4498,10 @@ the same commit. Format:
 - Copy Effects and Clear Effects are enabled for a layer whose effects are only live stages
   (vector effects, a vector Stroke): `menus/enable_rules.rs` `kind_blocks` looks at the live
   list too. On sync: keep that check if upstream rewrites the rule.
+- 2026-12-12: on a single shape in a Vector layer the menu row reads "Apply Vector Effects" (the
+  same command, which bakes only the shape's vector effects there): `layer_menu_ui::apply_label`
+  (Layers panel menu) and one `fork(vector-effects)` loop in `canvas/canvas_tool_menu.rs`
+  `layer_menu_rows`; `hr_apply_effects::bakes_shape_only` decides.
 - On sync: nothing upstream knows about it.
 
 ### More live vector effects (since 2026-12-07)

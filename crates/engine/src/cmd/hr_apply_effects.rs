@@ -33,6 +33,13 @@ pub fn applies(l: &Layer) -> bool {
     pixel_effects(l) || vector_effects(l)
 }
 
+/// Whether applying `l`'s effects bakes only its vector effects into the shape itself (a shape in a
+/// Vector layer with vector effects of its own; [`run`]'s first case). Menus then name it "Apply
+/// Vector Effects", since its pixel effects stay live (Magnus 2026-12-12).
+pub fn bakes_shape_only(doc: &photocraft_doc::Document, l: &Layer) -> bool {
+    super::hr_vector_fx::shape::is_source(l) && crate::hr_vector_layer::owner(doc, l.id).is_some() && vector_effects(l)
+}
+
 fn target(s: &Session, p: &Value) -> Result<LayerId> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     match p.get("layer") {
