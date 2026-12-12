@@ -73,7 +73,7 @@ with `"destructive": true` edits pixels.
   `fx_layer_cmds.rs` and `hr_shown.rs`).
 - **UI.** Lens Flare's canvas handles and settings: `dialogs/hr_flare_pins.rs`, reached through
   early returns in upstream `dialogs/blur_pins.rs` (so it shares the Blur Gallery pin plumbing and
-  the live effect window, `panels/hr_fx_props.rs`). Other effects use the generic
+  the live effect window, `panels/hr_fx_window.rs`). Other effects use the generic
   `filter_dialog::fields_for` page from their params doc; their on-image points (Volumetric
   centre) come from `panels/hr_fx_handles.rs`. Full-resolution preview and angle dials:
   `filter_dialog.rs` `FULL_RESOLUTION_PREVIEW`, `ANGLE_DIAL`. Menu place: `menus/items.rs`
@@ -164,8 +164,9 @@ with `"destructive": true` edits pixels.
 
 ## Known weaknesses
 
-- Lens Flare's canvas handles repeat Blur Gallery's handle drawing (constants, strokes) instead
-  of sharing it; `hr_fx_handles` draws a third style of point handle.
+- Lens Flare's handles share their look with effect points (`hr_fx_handles::strokes`/`ring`/
+  `segment`, `hr_tokens::handle`) since 2026-12-12; Blur Gallery pins (upstream `blur_pins`) keep
+  their own drawing.
 - Depth Anything was never run on the real model in the cloud; Volumetric haze quality unverified.
 - Rim Light/Volumetric run the AI model inside a filter run: the first render after download is
   slow, and the result depends on whether the model is there (same file looks different on

@@ -356,12 +356,8 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
         // fork(live-effects): the effect shown in Properties is highlighted; a click shows it there
         // (UPSTREAM.md › Live Effects).
         let picked = i.checked_sub(1).is_some_and(|index| crate::panels::hr_fx_props::selected(ui.ctx()) == Some((l.id.0, index)));
-        if picked {
-            // fork(live-effects): the same highlight as a row of the one Effects list (smart_ui).
-            ui.painter().rect_filled(rect, 0.0, if t.pro { t.row_selected } else { t.hover });
-        } else if resp.hovered() {
-            ui.painter().rect_filled(rect, 0.0, t.hover.gamma_multiply(0.35));
-        }
+        // fork(live-effects): painted as a row of the one Effects list (hr_fx_rows).
+        crate::panels::hr_fx_rows::paint_background(ui, rect, picked, resp.hovered());
         if resp.clicked()
             && let Some(index) = i.checked_sub(1)
         {
@@ -398,15 +394,7 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
             icons::paint(ui, Rect::from_center_size(pos2(x - 12.0, rect.center().y), vec2(14.0, 14.0)), "sparkles", 11.0, t.text_dim);
         }
         let right = rect.right() - crate::layer_row_ui::RIGHT_PAD;
-        crate::layer_row_ui::label(
-            ui.painter(),
-            x,
-            rect.center().y,
-            right,
-            &name,
-            egui::FontId::proportional(11.5),
-            if on { t.text_dim } else { t.text_faint },
-        );
+        crate::panels::hr_fx_rows::paint_name(ui, rect, x, right, &name, on); // fork(live-effects): shared row painter
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
         // fork(live-effects): an effect's row opens only that effect's settings, in the overlay; a
         // double-click on "Effects" folds the list, as on every layer (UPSTREAM.md › Live Effects,
@@ -426,15 +414,7 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
         // fork(live-effects): a plus at the end of the "Effects" row adds another effect.
         if i == 0 {
             let plus = Rect::from_center_size(pos2(right - 8.0, rect.center().y), vec2(18.0, 18.0));
-            let plus_resp = ui.interact(plus, ui.scope_id().with(("fx-add", l.id.0)), Sense::click());
-            if plus_resp.hovered() {
-                ui.painter().rect_filled(plus, t.radius_sm, t.hover);
-            }
-            icons::paint(ui, plus, "plus", 12.0, if plus_resp.hovered() { t.icon } else { t.text_dim });
-            let plus_resp = plus_resp.on_hover_text(tl!("Add an effect"));
-            plus_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Add an effect")));
-            let id = l.id;
-            crate::layer_style::show_add_effect_menu(&plus_resp, app, Some(id)); // fork(live-effects): UPSTREAM.md › Effects menu layout
+            crate::panels::hr_fx_rows::add_effect_plus(app, ui, l, plus, "fx-add");
         }
         // #2846: right-click opens the layer style menu (Create Layer, Copy Layer Style…), as in Photoshop.
         resp.context_menu(|ui| {

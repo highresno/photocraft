@@ -9,7 +9,7 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use egui::{Color32, Pos2, RichText, Stroke, vec2};
+use egui::{Color32, Pos2, RichText, Stroke};
 use photocraft_doc::{LayerId, SmartFilter};
 use photocraft_engine::cmd::hr_vector_fx::{Offset, Op, Symmetry, op_of, symmetry_stages};
 use serde_json::{Value, json};
@@ -85,33 +85,13 @@ fn steps_id() -> egui::Id {
 pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64, index: usize, filter: &SmartFilter) -> bool {
     let Some(op) = op_of(filter) else { return false };
     let ctx = ui.ctx().clone();
-    let t = Tokens::get(&ctx);
     let label = crate::smart_ui::filter_label(filter);
-    let mut action: Option<&str> = None;
-    ui.horizontal(|ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), egui::Sense::hover());
-        crate::icons::paint(ui, r, icon(&filter.command), 14.0, t.icon);
-        ui.label(RichText::new(&label).strong().color(t.text));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if crate::icons::button(ui, "trash", 24.0, false, tl!("Delete effect")).clicked() {
-                action = Some("delete");
-            }
-            if crate::icons::button(ui, "copy", 24.0, false, tl!("Duplicate effect")).clicked() {
-                action = Some("duplicate");
-            }
-            let eye = if filter.visible { "eye" } else { "eye-off" };
-            if crate::icons::button(ui, eye, 24.0, false, tl!("Show or hide this effect")).clicked() {
-                action = Some("visible");
-            }
-        });
-    });
-    ui.add_space(4.0);
-    widgets::hairline(ui);
-    ui.add_space(6.0);
-    if let Some(what) = action {
+    // fork(vector-effects): the header every effect page shares (hr_fx_props::effect_header).
+    if let Some(what) = crate::panels::hr_fx_props::effect_header(ui, icon(&filter.command), &label, filter.visible, false) {
+        use crate::panels::hr_fx_props::HeaderAction;
         let r = match what {
-            "visible" => app.run("layer.smartFilter.setVisible", json!({"layer": layer, "index": index})),
-            "duplicate" => {
+            HeaderAction::Visible => app.run("layer.smartFilter.setVisible", json!({"layer": layer, "index": index})),
+            HeaderAction::Duplicate => {
                 let r = app.run("layer.liveEffects.duplicate", json!({"layer": layer, "index": index}));
                 if r.is_ok() {
                     crate::panels::hr_fx_props::reveal_filter(app, &ctx, LayerId(layer), index + 1);

@@ -39,6 +39,22 @@ pub(crate) mod anim {
 /// Illustrator dims what is not isolated.
 pub(crate) const ISOLATION_VEIL: Color32 = with_alpha(Color32::WHITE, 140);
 
+/// fork(live-effects): on-image handles of effects (Lens Flare's flares, an effect's centre, light and path
+/// points): a dark outline under a light line, so they read on any image.
+pub(crate) mod handle {
+    use egui::Color32;
+
+    /// The dark outline under every handle line.
+    pub(crate) const SHADOW: Color32 = Color32::from_black_alpha(150);
+    /// The light line over it, and a held handle's fill.
+    pub(crate) const LINE: Color32 = Color32::from_rgba_premultiplied(235, 235, 235, 235);
+    /// The thin edge round a solid white handle.
+    pub(crate) const EDGE: Color32 = Color32::from_black_alpha(180);
+    /// Widths of the outline and the line over it.
+    pub(crate) const SHADOW_WIDTH: f32 = 3.0;
+    pub(crate) const LINE_WIDTH: f32 = 1.5;
+}
+
 /// The soft highlight behind the part of a layer name the Layers search matched (fork(layers-panel)).
 pub(crate) const FIND_MATCH: Color32 = with_alpha(Color32::from_rgb(242, 184, 75), 80);
 

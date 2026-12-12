@@ -635,8 +635,10 @@ fn axis_reach(fl: &HrFlare, c: [f64; 2], doc: [f64; 2], along: bool) -> f64 {
 pub(crate) fn draw_fields(fields: &Map<String, Value>, painter: &egui::Painter, xf: &ViewXform) {
     let Some(b) = bounds(fields) else { return };
     let sel = selected(fields);
-    let (dark, light) = (Stroke::new(3.0, Color32::from_black_alpha(150)), Stroke::new(1.5, Color32::from_white_alpha(235)));
-    let handle_stroke = Stroke::new(1.0, Color32::from_black_alpha(180));
+    // fork(live-effects): the shared on-image handle look (hr_fx_handles, hr_tokens::handle).
+    use crate::panels::hr_fx_handles as look;
+    let (dark, light) = look::strokes();
+    let handle_stroke = Stroke::new(1.0, crate::hr_tokens::handle::EDGE);
     let screen = |d: [f64; 2]| xf.to_screen(d[0] as f32, d[1] as f32);
     let list = flares(fields);
     // The optical centre, with faint lines to each flare (the axis its ghosts lie on).
@@ -652,8 +654,7 @@ pub(crate) fn draw_fields(fields: &Map<String, Value>, painter: &egui::Painter, 
     for (i, fl) in list.iter().enumerate() {
         let c = screen(to_doc(b, f64::from(fl.x), f64::from(fl.y)));
         if sel != Some(i) {
-            painter.circle_stroke(c, DOT, dark);
-            painter.circle_stroke(c, DOT, light);
+            look::ring(painter, c, DOT);
             continue;
         }
         let (a, r) = oval(b, fl, xf);
@@ -673,8 +674,7 @@ pub(crate) fn draw_fields(fields: &Map<String, Value>, painter: &egui::Painter, 
         // Rotation: a line out of the oval and a square at its end.
         let h = turn_handle(c, a, fl.angle);
         let from = c + u * (a + HANDLE);
-        painter.line_segment([from, h], dark);
-        painter.line_segment([from, h], light);
+        look::segment(painter, from, h);
         painter.rect(egui::Rect::from_center_size(h, vec2(HANDLE * 2.0, HANDLE * 2.0)), 1.0, Color32::WHITE, handle_stroke, egui::StrokeKind::Middle);
         // Intensity: the arc on the small ring, from the top.
         painter.circle_stroke(c, RING, dark);

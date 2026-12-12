@@ -54,7 +54,10 @@ open with their effects moved into the list.
   stand-in's `filter_mask`. Channel-limited filters keep `"__hrChannels"`. Smart objects use their
   own `smart_filters` the same way (`Layer::filter_stack`, `takes_effect_stack`, `stack_owner`).
   `Effects::items` (Photoshop's fixed-order list) is only left for old files/groups and draws on top.
-- **Engine.** `crates/engine/src/cmd/fx_layer_cmds.rs` is the centre: adding (`add_live_filter`,
+- **Engine.** `crates/engine/src/cmd/fx_layer_cmds.rs` is the centre (Adjustment Layers and the
+  command list; it re-exports its parts so callers use one path: `fx_layer_cmds/hr_live.rs` live
+  filters and group/fill sources, `hr_free_order.rs` layer effects as stages, `hr_stage_ids.rs`
+  stage ids and effect masks): adding (`add_live_filter`,
   `goes_live`, `adjustments_go_live`), adopting old effects (`adopt_styles` from
   `Session::add_document`), sources (`masked_source`, `group_source`, `fill_source`),
   `refresh_live` after every edit (`session/execute.rs`), stage masks (`stage_mask`,
@@ -75,9 +78,12 @@ open with their effects moved into the list.
   `live_group`, `masks_in_stack`); every CPU fast path and the GPU planner skip or fall back for
   them. Every `fill_opacity` read in compose/gpu is `drawn_fill()`.
 - **UI.** Layers rows: `panels/smart_ui.rs` `filter_rows` (the one list) and `layer_drag.rs`
-  `effect_rows` (legacy `Effects::items`). Properties and the settings window:
-  `panels/hr_fx_props.rs` (+ `hr_fx_handles.rs` for on-image points, upstream `blur_pins` for
-  pins). Effect pages: `dialogs/layer_style.rs` (`single_body`, `properties_page`, `COMPACT`,
+  `effect_rows` (legacy `Effects::items`), both painted by `panels/hr_fx_rows.rs` (background,
+  name, the "Effects" row's plus). Properties: `panels/hr_fx_props.rs` (`effect_header` is the one
+  page header, also used by vector effects); the settings window, its canvas hooks and Blending
+  Options: `panels/hr_fx_window.rs` (re-exported through `hr_fx_props`). On-image points:
+  `hr_fx_handles.rs` (also the shared handle look `strokes`/`segment`/`ring`, colours in
+  `hr_tokens::handle`, used by Lens Flare); upstream `blur_pins` for pins. Effect pages: `dialogs/layer_style.rs` (`single_body`, `properties_page`, `COMPACT`,
   `add_effect`, `ADD_ORDER`, `kind_label`) and `filter_dialog.rs` `fields_for`. Menu:
   `menus/hr_effects_tabs.rs` (search, tabs, `add_effect_menu`) and `menus/hr_effects_layout.rs`
   (groups by command id). Names: `hr_labels.rs` (`WORDS`, `exact`, `top_menu`). Progress:
@@ -86,11 +92,12 @@ open with their effects moved into the list.
 ## Files
 
 - **Own files** (delete on removal):
-  - engine: `cmd/fx_layer_cmds.rs`, `cmd/fx_layer_cmds/{hr_shown,hr_transfer,hr_fill_split}.rs`,
+  - engine: `cmd/fx_layer_cmds.rs`, `cmd/fx_layer_cmds/{hr_live,hr_free_order,hr_stage_ids,hr_shown,hr_transfer,hr_fill_split}.rs`,
     tests `cmd/fx_layer_cmds/{hr_audit_tests,hr_canvas_edges_tests,hr_everywhere_tests,hr_group_fx_tests,hr_live_audit_tests,hr_stage_mask_tests}.rs`,
     `cmd/hr_live_async.rs`, `cmd/hr_live_draft.rs`.
   - doc: `src/hr_fill.rs`. compose: `src/hr_canvas_edges.rs`.
-  - ui-egui: `panels/hr_fx_props.rs`, `panels/hr_fx_handles.rs`, `menus/hr_effects_tabs.rs`,
+  - ui-egui: `panels/hr_fx_props.rs`, `panels/hr_fx_window.rs`, `panels/hr_fx_rows.rs`,
+    `panels/hr_fx_handles.rs`, `menus/hr_effects_tabs.rs`,
     `menus/hr_effects_layout.rs`.
   - shared with smart-objects-io: `crates/io/src/hr_psd_layers.rs` (Photo's layer in PSD `phLy`).
 - **Hook points in upstream files** (`git grep -n "fork(live-effects"`; 130+ files):
@@ -186,9 +193,9 @@ open with their effects moved into the list.
 
 ## Known weaknesses
 
-- `fx_layer_cmds.rs` is ~1500 lines (rule: split past ~800); `hr_fx_props.rs` ~820.
-- Two row drawers for effects (`smart_ui::filter_rows` for the one list, `layer_drag::effect_rows`
-  for legacy `Effects::items` on groups/old files): a parallel copy of one concept.
+- Two row drawers for effects remain (`smart_ui::filter_rows` for the one list,
+  `layer_drag::effect_rows` for legacy `Effects::items` on groups/old files). Their painting is
+  shared (`hr_fx_rows`, 2026-12-12); the data is not converted, so the clicks still differ.
 - PSD export bakes anything Photoshop can't express (effects between filters, painted effect
   masks, channel limits) into pixels; Photo restores it from `phLy` only.
 - An Adjustment Layer is unknown to PSD export (empty placed layer) and Edit Contents.

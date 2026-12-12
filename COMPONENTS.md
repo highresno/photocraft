@@ -67,6 +67,10 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | New dockable panel | `PANELS` row + `dock.rs` group + `panels/dock.rs` `dock_body` + `menu_catalog` row + icon; Window menu needs `menus/items.rs` `is_live` and `menus/state.rs` | see project notes |
 | Layer row (thumb, mask thumbs, effects rows) | `panels/layer_row.rs`, `panels/mask_thumbs_ui.rs` | masks of every kind use the same row |
 | Effect settings in Properties | `panels/hr_fx_props.rs` | |
+| Effect page header (icon, name, delete, duplicate, Blending Options, eye) | `panels/hr_fx_props.rs` `effect_header` | layer, pixel and vector effects |
+| Effect settings window + Blending Options window | `panels/hr_fx_window.rs` | |
+| Effect rows in Layers (background, name, Add Effect plus) | `panels/hr_fx_rows.rs` | both effect row drawers |
+| On-image effect handles (outline + line, ring, segment) | `panels/hr_fx_handles.rs` `strokes`, `ring`, `segment`; colours `hr_tokens::handle` | effect points and Lens Flare (not Blur Gallery pins) |
 | Live shape while its geometry is dragged + old-outline ghost | `tools/hr_live_shape.rs` (`display_doc`, `ghost`, `current_outline`) | any new tool that reshapes a shape feeds its path here instead of an outline-only preview |
 
 ## Engine side

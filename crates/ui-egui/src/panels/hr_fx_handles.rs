@@ -6,7 +6,7 @@
 //! nearest one there. The numeric fields stay in the window and follow along. Blur Gallery
 //! filters use their own pins (`blur_pins`).
 
-use egui::{Color32, Pos2, Stroke};
+use egui::{Pos2, Stroke};
 use serde_json::{Map, Value, json};
 
 use crate::canvas::ViewXform;
@@ -84,25 +84,43 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
     true
 }
 
+/// fork(live-effects): the one look of on-image effect handles, shared with Lens Flare (`hr_flare_pins`):
+/// (dark outline, light line), from `hr_tokens::handle`.
+pub(crate) fn strokes() -> (Stroke, Stroke) {
+    use crate::hr_tokens::handle;
+    (Stroke::new(handle::SHADOW_WIDTH, handle::SHADOW), Stroke::new(handle::LINE_WIDTH, handle::LINE))
+}
+
+/// A handle line from `a` to `b`: the light line over its dark outline.
+pub(crate) fn segment(painter: &egui::Painter, a: Pos2, b: Pos2) {
+    let (dark, light) = strokes();
+    painter.line_segment([a, b], dark);
+    painter.line_segment([a, b], light);
+}
+
+/// A handle ring of radius `r` round `c`.
+pub(crate) fn ring(painter: &egui::Painter, c: Pos2, r: f32) {
+    let (dark, light) = strokes();
+    painter.circle_stroke(c, r, dark);
+    painter.circle_stroke(c, r, light);
+}
+
 /// Draw the handles over the image.
 pub(crate) fn draw(fields: &Map<String, Value>, painter: &egui::Painter, xf: &ViewXform) {
     let Some(b) = bounds(fields) else { return };
     let pts = points(fields);
     let at = |i: usize| pts.iter().find(|p| p.0 == i).map(|(_, x, y)| screen(xf, to_doc(b, *x, *y)));
-    let (dark, light) = (Stroke::new(3.0, Color32::from_black_alpha(150)), Stroke::new(1.5, Color32::from_white_alpha(235)));
+    let (_, light) = strokes();
     for (from, to) in LINES {
         if let (Some(a), Some(c)) = (at(from), at(to)) {
-            painter.line_segment([a, c], dark);
-            painter.line_segment([a, c], light);
+            segment(painter, a, c);
             // An arrow head at the end it points to.
             let dir = (c - a).normalized();
             if dir.length() > 0.5 {
                 let n = egui::vec2(-dir.y, dir.x);
                 let tip = c - dir * DOT;
                 for side in [n, -n] {
-                    let wing = tip - dir * 9.0 + side * 5.0;
-                    painter.line_segment([tip, wing], dark);
-                    painter.line_segment([tip, wing], light);
+                    segment(painter, tip, tip - dir * 9.0 + side * 5.0);
                 }
             }
         }
@@ -110,10 +128,9 @@ pub(crate) fn draw(fields: &Map<String, Value>, painter: &egui::Painter, xf: &Vi
     let held = fields.get("__hrHandle").and_then(Value::as_u64).map(|i| i as usize);
     for (i, _, _) in &pts {
         let Some(c) = at(*i) else { continue };
-        painter.circle_stroke(c, DOT, dark);
-        painter.circle_stroke(c, DOT, light);
+        ring(painter, c, DOT);
         if held == Some(*i) {
-            painter.circle_filled(c, DOT - 2.5, Color32::from_white_alpha(235));
+            painter.circle_filled(c, DOT - 2.5, crate::hr_tokens::handle::LINE);
         }
         // A small cross marks the exact point.
         for d in [egui::vec2(DOT + 4.0, 0.0), egui::vec2(0.0, DOT + 4.0)] {

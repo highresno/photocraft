@@ -183,11 +183,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         actions.extend(cross_drop(ui, l, sm.smart_filters.len(), index, rect)); // fork
         // Selected as in Photoshop: the row stays highlighted while its smart object is active.
         let selected = active && picked == Some((l.id.0, index));
-        if selected {
-            ui.painter().rect_filled(rect, 0.0, if t.pro { t.row_selected } else { t.hover });
-        } else if resp.contains_pointer() {
-            ui.painter().rect_filled(rect, 0.0, t.hover.gamma_multiply(0.35));
-        }
+        crate::panels::hr_fx_rows::paint_background(ui, rect, selected, resp.contains_pointer()); // fork(live-effects): shared row painter
         // fork: every theme continues the eye column's divider through the sub-rows.
         crate::panels::paint_eye_divider(ui.painter(), &t, rect);
         let (name, on, shown) = filter_row_label(sm, index);
@@ -226,15 +222,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         // fork(live-effects, masks): a live effect's own mask, left of its name; a click paints into it
         // (UPSTREAM.md › Live Effects).
         let x = fork_stage_mask_thumb(app, ui, (doc, l, sm), (index.filter(|_| one_list), x, rect), actions);
-        crate::layer_row_ui::label(
-            ui.painter(),
-            x,
-            rect.center().y,
-            right,
-            &name,
-            egui::FontId::proportional(11.5),
-            if on { t.text_dim } else { t.text_faint },
-        );
+        crate::panels::hr_fx_rows::paint_name(ui, rect, x, right, &name, on); // fork(live-effects): shared row painter
         // A filter's name is its own target, apart from the Blending Options icon (#3283): it
         // selects, drags (#4271) and opens the filter's editor on a double-click. The row around
         // it does the same, but only the name carries the row's label and selected state.
@@ -381,20 +369,10 @@ fn fork_open_effect(
 
 /// fork(live-effects): the "Effects" row of live effects has a plus that adds another one.
 fn fork_add_effect_plus(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, rect: Rect, shown: bool) {
-    if !shown {
-        return;
+    if shown {
+        let plus = Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0));
+        crate::panels::hr_fx_rows::add_effect_plus(app, ui, l, plus, "fx-live-add");
     }
-    let t = Tokens::get(ui.ctx());
-    let plus = Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0));
-    let plus_resp = ui.interact(plus, ui.scope_id().with(("fx-live-add", l.id.0)), Sense::click());
-    if plus_resp.hovered() {
-        ui.painter().rect_filled(plus, t.radius_sm, t.hover);
-    }
-    icons::paint(ui, plus, "plus", 12.0, if plus_resp.hovered() { t.icon } else { t.text_dim });
-    let plus_resp = plus_resp.on_hover_text(tl!("Add an effect"));
-    plus_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Add an effect")));
-    let id = l.id;
-    crate::layer_style::show_add_effect_menu(&plus_resp, app, Some(id)); // fork(live-effects): UPSTREAM.md › Effects menu layout
 }
 
 /// fork(live-effects, masks): a click, drag, middle-click or right-click on any mask thumbnail in the Effects rows,

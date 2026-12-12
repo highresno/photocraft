@@ -93,7 +93,7 @@ when the whole Vector layer moved; `not_generated` keeps a result from becoming 
 
 **UI.** `panels/hr_vector_fx_list.rs` is the ONE list (command id, icon, group); names come from
 the engine label through `hr_labels::FEATURES`. `hr_vector_fx_ui::stage_page` draws an effect's
-page (called by `hr_fx_props::show_filter`) with `pick_row`, `number_row`, `hint`;
+page (called by `hr_fx_props::show_filter`) under the shared `hr_fx_props::effect_header`, with `pick_row`, `number_row`, `hint`;
 `hr_vector_fx_more_ui::form` draws the newer effects from field tables, and the lattice page.
 On-canvas: Symmetry axis (`hr_vector_fx_ui::draw` / `pointer`) and lattice grid
 (`hr_vector_fx_more_ui`), colour `hr_tokens::EFFECT_GUIDE`.
@@ -187,7 +187,6 @@ Upstream knows nothing about it; results are ordinary shape layers. Watch upstre
   `refresh` trips clippy's cognitive-complexity limit (report).
 - Every edit rebuilds all Vector layers' keys (`refresh` walks the document); fine so far.
 - Apply All Effects on a single shape bakes only its vector effects; its pixel effects stay live.
-- Effect page header (icon, name, delete, duplicate, eye) is a third copy of `hr_fx_props`'s.
 - Not built: picking another guide shape in the UI (param `guide`), Blend along a curved spine,
   Halftone toned by the shape's own gradient, live lattice drag preview (updates on release).
 

@@ -41,6 +41,8 @@ pub(crate) mod hr_artboards; // fork(artboards): UPSTREAM.md › Artboards panel
 pub(crate) mod hr_focus_mode; // fork(panels): UPSTREAM.md › Focus mode
 pub(crate) mod hr_fx_handles; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_props; // fork(live-effects): UPSTREAM.md › Live Effects
+pub(crate) mod hr_fx_rows; // fork(live-effects): one painter for effect rows
+pub(crate) mod hr_fx_window; // fork(live-effects): effect settings window, Blending Options
 pub(crate) mod hr_xform_props; // fork(transform): UPSTREAM.md › Reset Transform and turned box
 pub(crate) mod hr_linked_ui; // fork(vector-tools): UPSTREAM.md › Linked Duplicate
 pub(crate) mod hr_layers_finder; // fork(layers-panel): UPSTREAM.md › Finder Layers panel
