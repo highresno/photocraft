@@ -1,4 +1,4 @@
-//! fork: rounding chosen corner anchors of any path, as Vector's Live Corners do (UPSTREAM.md ›
+//! fork(vector-tools): rounding chosen corner anchors of any path, as Vector's Live Corners do (UPSTREAM.md ›
 //! Live corners on paths).
 //!
 //! A corner is an anchor with a segment on each side whose tangents meet at an angle (not a smooth

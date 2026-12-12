@@ -65,7 +65,7 @@ pub fn commit(app: &mut PhotocraftApp) {
                 }
             },
         }
-        // fork: UPSTREAM.md › Free Transform Path box on selected anchors
+        // fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
         if p.get("anchors").is_some() {
             if p.get("warp").is_some() {
                 keep_open(app, t, preview, "Warp works on the whole path: deselect the anchors first".into());

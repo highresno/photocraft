@@ -59,3 +59,7 @@ pub(crate) mod stripes {
     pub(crate) const DARKER: Color32 = Color32::BLACK;
     pub(crate) const STEP_ALPHA: f32 = 7.0;
 }
+
+/// fork(vector-tools): the red of a cut or erase in progress (Shape Builder ⌥-delete, Knife trail,
+/// Vector Eraser trail at [`with_alpha`]).
+pub(crate) const CUT: Color32 = Color32::from_rgb(230, 70, 70);

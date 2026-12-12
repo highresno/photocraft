@@ -1,4 +1,4 @@
-//! fork: UPSTREAM.md › Shapes follow point edits live
+//! fork(vector-tools): UPSTREAM.md › Shapes follow point edits live
 //!
 //! While a shape's geometry is dragged (anchors, handles, segments, Live Corners, the Free
 //! Transform Path box), the canvas shows the shape as it will be: fill, stroke and the Vector

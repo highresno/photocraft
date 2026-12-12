@@ -616,7 +616,7 @@ fn is_eyedropper(menu: &CanvasToolMenu) -> bool {
 /// Photoshop's Pen context menu order. Rows whose operation is not applicable to the current
 /// path or layer stay visible and disabled.
 pub const PEN_MENU: &[Row] = &[
-    // fork: a shape layer from the path, filled with the foreground colour (UPSTREAM.md ›
+    // fork(vector-tools): a shape layer from the path, filled with the foreground colour (UPSTREAM.md ›
     // Vector-style path tools).
     Some(("Path to Shape", "path.toShape")),
     Some(("Shape to Path", crate::hr_anchor_edit::SHAPE_TO_PATH)),
@@ -1774,7 +1774,7 @@ pub(crate) fn make_selection(app: &mut PhotocraftApp) -> Result<(), String> {
 }
 
 fn choose_pen(app: &mut PhotocraftApp, ctx: &Context, menu: &CanvasToolMenu, command: &str) -> Result<(), String> {
-    // fork: UPSTREAM.md › Vector-style path tools.
+    // fork(vector-tools): UPSTREAM.md › Vector-style path tools.
     if command == crate::hr_anchor_edit::SHAPE_TO_PATH {
         return crate::hr_anchor_edit::shape_to_path(app);
     }
@@ -1800,7 +1800,7 @@ fn choose_pen(app: &mut PhotocraftApp, ctx: &Context, menu: &CanvasToolMenu, com
     let name = if pending { Some(if pending_layer { "layer" } else { "work" }.to_string()) } else { menu.path_name.clone() }
         .ok_or_else(|| "No path is available for this action".to_string())?;
     match command {
-        // fork: UPSTREAM.md › Free Transform Path box on selected anchors (the box, not a dialog)
+        // fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors (the box, not a dialog)
         "path.transform" => crate::hr_path_transform::begin_from_menu(app, ctx)?,
         "edit.defineCustomShape" | "path.toSelection" | "path.fill" | "path.stroke" | "path.clippingPath.set" => {
             let label = PEN_MENU.iter().flatten().find(|(_, id)| *id == command).map_or(command, |(label, _)| *label);

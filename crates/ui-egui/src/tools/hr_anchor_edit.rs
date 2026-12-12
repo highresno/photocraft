@@ -1,4 +1,4 @@
-//! fork: anchor edits the way Vector does them (UPSTREAM.md › Vector-style path tools).
+//! fork(vector-tools): anchor edits the way Vector does them (UPSTREAM.md › Vector-style path tools).
 //!
 //! * ⌫ / Delete with selected anchors (Direct Selection, the anchor tools, the idle Pen, or Path
 //!   Selection's selected components) deletes them with their segments, as one History step; what
@@ -329,7 +329,7 @@ pub(crate) fn drop_work_path(app: &mut PhotocraftApp, key: &str) {
     app.ui.selected_path = Some("layer".into());
 }
 
-// fork: Join and Cut at Selected Anchor Points (UPSTREAM.md › Contextual task bar).
+// fork(vector-tools): Join and Cut at Selected Anchor Points (UPSTREAM.md › Contextual task bar).
 
 /// Layer › Vector › Join: two selected end points connect, else the selected open paths close.
 pub(crate) const JOIN: &str = "hr.path.join";

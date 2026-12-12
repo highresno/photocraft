@@ -697,7 +697,7 @@ fn begin_lone(
     Ok(())
 }
 
-// fork: UPSTREAM.md › Free Transform Path box on selected anchors
+// fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
 /// The canvas menu's Free Transform Path: the box, from any path tool (the Pen too).
 pub(crate) fn begin_path_any_tool(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String> {
     if app.transform_preparing.is_some() {
@@ -710,7 +710,7 @@ pub(crate) fn begin_path_any_tool(app: &mut PhotocraftApp, ctx: &egui::Context) 
 /// Edit › Free Transform Path: the box frames the path's anchors and handles and draws the
 /// path through it; OK commits one `path.transform` step.
 fn begin_path(app: &mut PhotocraftApp, ctx: &egui::Context, params: serde_json::Value, path: photocraft_doc::vector::Path) -> Result<(), String> {
-    // fork: UPSTREAM.md › Free Transform Path box on selected anchors (the box frames them)
+    // fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors (the box frames them)
     let bounds = match crate::hr_path_transform::anchors_of(&params) {
         Some(anchors) => crate::hr_path_transform::anchor_bounds(&path, &anchors),
         None => path.control_bounds(),

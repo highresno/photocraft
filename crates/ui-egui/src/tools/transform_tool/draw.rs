@@ -172,7 +172,7 @@ pub(super) fn texture_quad(t: &TransformSession, pv: &TransformPreview) -> [[f64
     })
 }
 
-/// fork: a Free Transform Path box on a shape layer (or a layer's vector mask): the layer and its
+/// fork(vector-tools): a Free Transform Path box on a shape layer (or a layer's vector mask): the layer and its
 /// path as the box shapes it now, for the canvas to render live (UPSTREAM.md › Shapes follow point
 /// edits live). `None` for work and saved paths, Type Paths, and while nothing has moved.
 pub(crate) fn hr_live_path(app: &PhotocraftApp) -> Option<(u64, photocraft_doc::vector::Path)> {
@@ -225,9 +225,9 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
         return;
     }
     let accent = crate::theme::Tokens::get(painter.ctx()).accent;
-    // fork: UPSTREAM.md › Free Transform Path box on selected anchors (only they move)
+    // fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors (only they move)
     let subset = t.path.as_ref().and_then(crate::hr_path_transform::anchors_of);
-    // fork: the shape's old outline stays behind (UPSTREAM.md › Shapes follow point edits live).
+    // fork(vector-tools): the shape's old outline stays behind (UPSTREAM.md › Shapes follow point edits live).
     if let (Some((id, _)), Some(path)) = (hr_live_path(app), pv.path.as_ref()) {
         let old = app.session.active().and_then(|st| st.doc.layer(LayerId(id))).and_then(|l| photocraft_engine::hr_live_corners::rounded_like(l, path));
         crate::hr_live_shape::ghost(painter, old.as_ref().unwrap_or(path), &|q| xf.to_screen(q[0] as f32, q[1] as f32), accent);

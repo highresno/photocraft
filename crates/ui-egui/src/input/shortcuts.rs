@@ -744,7 +744,7 @@ fn handle_pen_and_work_path_keys(app: &mut PhotocraftApp, ctx: &egui::Context, f
         crate::shape_bounds_box::cancel(app);
         return true;
     }
-    // fork: selected anchors, or a path or shape selected whole, go as in Vector (UPSTREAM.md ›
+    // fork(vector-tools): selected anchors, or a path or shape selected whole, go as in Vector (UPSTREAM.md ›
     // Vector-style path tools).
     if focus != crate::shortcut_dispatch::Focus::DeletingWidget && crate::hr_anchor_edit::delete_applies(app) {
         let mods = ctx.input(|i| i.modifiers);
@@ -999,15 +999,15 @@ fn handle_escape_and_view_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     // A held tool letter is a spring-loaded tool (#2672), not a burst of presses: its key
     // repeats are dropped rather than cycling the group.
     ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key { key, pressed: true, repeat: true, .. } if crate::spring_tools::is_tool_key(*key))));
-    // fork: ⇧M is the Shape Builder, as in Illustrator and Vector, on the objects already selected
-    // (Photoshop's ⇧M marquee cycling gives way; M still picks the marquees) (UPSTREAM.md › Shape
-    // Builder tool).
-    // With a marquee tool active, ⇧M still cycles the marquees, as in Photoshop (2026-12-06 audit).
     // fork: Esc leaves isolation mode (UPSTREAM.md › Select behind and isolation mode).
     if crate::tools::hr_move_select::isolation::name(app).is_some() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
         crate::tools::hr_move_select::isolation::exit(app);
         return;
     }
+    // fork(vector-tools): ⇧M is the Shape Builder, as in Illustrator and Vector, on the objects already selected
+    // (Photoshop's ⇧M marquee cycling gives way; M still picks the marquees) (UPSTREAM.md › Shape
+    // Builder tool).
+    // With a marquee tool active, ⇧M still cycles the marquees, as in Photoshop (2026-12-06 audit).
     let marquee = matches!(app.active_tool(), Tool::RectMarquee | Tool::EllipseMarquee | Tool::SingleRowMarquee | Tool::SingleColumnMarquee);
     if !marquee && crate::tool_shortcuts::uses_default(app, Tool::ShapeBuilder) && ctx.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::M)) {
         crate::panels::hr_vector_toolbar::set_mode(app, true);

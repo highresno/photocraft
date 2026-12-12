@@ -100,7 +100,7 @@ pub struct DirectSelection {
     /// the anchor's subpath (`anchor_tools`).
     #[serde(skip)]
     pub(crate) subpath_press: Option<[f64; 2]>,
-    /// fork: anchors selected on other paths too (a marquee over several shapes, as in Vector):
+    /// fork(vector-tools): anchors selected on other paths too (a marquee over several shapes, as in Vector):
     /// they show and move with `target`'s (UPSTREAM.md › Move tool like Vector's Selection tool).
     #[serde(skip)]
     pub hr_more: Vec<(PathRef, Vec<[usize; 2]>)>,
@@ -187,7 +187,7 @@ pub(crate) fn still_valid(app: &PhotocraftApp, ds: &DirectSelection) -> bool {
         || component_selection_matches(app, ds)
 }
 
-// fork: UPSTREAM.md › Free Transform Path box on selected anchors
+// fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
 /// Is `ds` still about the active path, from any path tool (the Pen's canvas menu included)? The
 /// Free Transform Path box then frames only its anchors.
 pub(crate) fn still_valid_for_transform(app: &PhotocraftApp, ds: &DirectSelection) -> bool {
@@ -200,7 +200,7 @@ pub(crate) fn path_of<'a>(app: &'a PhotocraftApp, target: &PathRef) -> Option<st
     let st = app.session.active()?;
     match target {
         PathRef::Layer(id) => st.doc.layer(photocraft_doc::LayerId(*id)).and_then(|l| match &l.content {
-            // fork: a shape with Live Corners is edited by its sharp path (UPSTREAM.md › Live corners on paths).
+            // fork(vector-tools): a shape with Live Corners is edited by its sharp path (UPSTREAM.md › Live corners on paths).
             photocraft_doc::LayerContent::Shape(sh) => {
                 Some(photocraft_engine::hr_live_corners::source(l).map_or(std::borrow::Cow::Borrowed(&sh.path), |(p, _)| std::borrow::Cow::Owned(p)))
             }
@@ -374,7 +374,7 @@ pub fn shows(app: &PhotocraftApp, mods: Modifiers) -> bool {
     direct(app.ui.tool, mods)
         || curvature_idle(app, mods)
         || ds.drag.is_some()
-        || matches!(app.ui.tool, Tool::AddAnchorPoint | Tool::DeleteAnchorPoint | Tool::ConvertPoint | Tool::Scissors) // fork: + Scissors
+        || matches!(app.ui.tool, Tool::AddAnchorPoint | Tool::DeleteAnchorPoint | Tool::ConvertPoint | Tool::Scissors) // fork(vector-tools): + Scissors
         || (app.ui.tool == Tool::Pen && app.ui.pen.is_none() && !ds.anchors.is_empty() && still_valid(app, ds))
 }
 
@@ -420,7 +420,7 @@ pub(crate) fn candidates(app: &PhotocraftApp) -> Vec<(PathRef, Path)> {
                 && !photocraft_engine::cmd::hr_vector_fx::is_generated(l)
                 && !out.iter().any(|(r, _)| *r == PathRef::Layer(l.id.0))
             {
-                // fork: the sharp path of a shape with Live Corners (UPSTREAM.md › Live corners on paths).
+                // fork(vector-tools): the sharp path of a shape with Live Corners (UPSTREAM.md › Live corners on paths).
                 out.push((PathRef::Layer(l.id.0), photocraft_engine::hr_live_corners::source(l).map_or_else(|| sh.path.clone(), |(p, _)| p)));
             }
         }
@@ -431,7 +431,7 @@ pub(crate) fn candidates(app: &PhotocraftApp) -> Vec<(PathRef, Path)> {
     out
 }
 
-/// fork: the paths that show their anchors and can be hit, as in Vector, where a shape shows its
+/// fork(vector-tools): the paths that show their anchors and can be hit, as in Vector, where a shape shows its
 /// anchors only once it is selected: the Pen path being drawn, the active paths (the active shape
 /// layer's among them), the path being edited and the work path and saved paths. Other shapes are
 /// picked first by a press inside or on them (`fill_hit`) (UPSTREAM.md › Move tool like Vector's
@@ -465,7 +465,7 @@ pub(crate) fn hit_target(app: &PhotocraftApp, p: [f64; 2], handles: bool) -> Opt
     let tol = 6.0 / f64::from(app.point_zoom().max(0.01));
     let ds = &app.ui.direct_selection;
     let valid = handles && still_valid(app, ds);
-    // fork: only the paths that show their anchors (UPSTREAM.md › Move tool like Vector's Selection tool).
+    // fork(vector-tools): only the paths that show their anchors (UPSTREAM.md › Move tool like Vector's Selection tool).
     hr_shown(app).into_iter().filter(|(r, _)| writable(app, r)).find_map(|(r, path)| {
         let shown = if valid && ds.target.as_ref() == Some(&r) { shown_handles(ds, &path) } else { Vec::new() };
         edit::hit(&path, Point::new(p[0], p[1]), tol, &shown).map(|h| (r, path, h))
@@ -560,7 +560,7 @@ fn retracted(k: &photocraft_doc::Knot, h: Handle) -> bool {
 }
 
 /// The handles shown on `path`: both of every selected anchor and the two of a clicked segment
-/// (retracted handles sit on their anchor and don't show). fork: also the handles of the
+/// (retracted handles sit on their anchor and don't show). fork(vector-tools): also the handles of the
 /// neighbouring anchors that shape the segments at a selected anchor, as in Vector
 /// (UPSTREAM.md › Vector-style path tools).
 fn shown_handles(ds: &DirectSelection, path: &Path) -> Vec<([usize; 2], Handle)> {
@@ -611,7 +611,7 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
                 return curvature_press(app, [x, y]);
             }
             let pen_idle = app.ui.pen.is_none();
-            // Pen + ⌥ is Convert Point only while no path is being drawn. fork: or on an anchor of
+            // Pen + ⌥ is Convert Point only while no path is being drawn. fork(vector-tools): or on an anchor of
             // the path being drawn, as in Vector (UPSTREAM.md › Vector-style path tools).
             let convert = converting(tool, mods, pen_idle) || crate::hr_path_guides::pen_alt_converts(app, tool, mods, [x, y]);
             if !(direct(tool, mods) || convert) {
@@ -637,7 +637,7 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
             press(app, [x, y], mods, convert)
         }
         ToolEvent::Move { x, y, .. } => {
-            // fork: Smart Guides snap the anchor or handle dragged (UPSTREAM.md › Vector-style path tools).
+            // fork(vector-tools): Smart Guides snap the anchor or handle dragged (UPSTREAM.md › Vector-style path tools).
             let guided = match &app.ui.direct_selection.drag {
                 Some(Drag::Edit { target, base, edit, start, .. }) => {
                     Some(crate::hr_path_guides::snap_drag(app, *target, base, edit, *start, edit.constrain(*start, [x, y], mods.shift), mods.shift).0)
@@ -658,7 +658,7 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
         ToolEvent::Up { x, y } => match app.ui.direct_selection.drag.take() {
             Some(Drag::Edit { target, base, edit, start, .. }) => {
                 let end = edit.constrain(start, [x, y], mods.shift);
-                // fork: UPSTREAM.md › Vector-style path tools.
+                // fork(vector-tools): UPSTREAM.md › Vector-style path tools.
                 let end = crate::hr_path_guides::snap_drag(app, target, &base, &edit, start, end, mods.shift).0;
                 release(app, target, &base, &edit, start, end, mods);
                 app.ui.direct_selection.coalesce = None;
@@ -683,7 +683,7 @@ fn hits_pen(app: &PhotocraftApp, p: [f64; 2]) -> bool {
 fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -> bool {
     let own_tool = app.ui.tool == Tool::ConvertPoint;
     // The tool's ⌘ is Direct Selection, which still reaches every visible shape layer.
-    // fork: a press on any selected anchor, when several are selected, drags them all, before
+    // fork(vector-tools): a press on any selected anchor, when several are selected, drags them all, before
     // a handle or another shape's segment nearby (UPSTREAM.md › Move tool like Vector's Selection tool).
     let hit = if own_tool && convert {
         hit_converting(app, p)
@@ -744,7 +744,7 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
     {
         let _ = app.run("layer.select", json!({"layer": id}));
     }
-    // fork: a double-click on an anchor toggles corner / smooth (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): a double-click on an anchor toggles corner / smooth (UPSTREAM.md › Vector-style path tools).
     if let Hit::Anchor(k) = hit
         && !convert
         && !mods.alt
@@ -753,7 +753,7 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
     {
         return true;
     }
-    // fork: ⌘/Ctrl + double-click on a handle removes just that handle (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): ⌘/Ctrl + double-click on a handle removes just that handle (UPSTREAM.md › Vector-style path tools).
     if let Hit::Handle(k, h) = hit
         && mods.command
         && !convert
@@ -763,7 +763,7 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
     }
     let owner = Owner::current(app);
     let ds = &mut app.ui.direct_selection;
-    // fork: a press on a selected anchor of another selected path makes that path the one dragged,
+    // fork(vector-tools): a press on a selected anchor of another selected path makes that path the one dragged,
     // keeping the rest selected (UPSTREAM.md › Move tool like Vector's Selection tool).
     let picked = |a: &Vec<[usize; 2]>| match hit {
         Hit::Anchor(k) => a.contains(&k),
@@ -781,7 +781,7 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
         }
         ds.segment = None;
     }
-    // fork: ⇧-click on an anchor of another shape adds it, keeping the anchors selected on the
+    // fork(vector-tools): ⇧-click on an anchor of another shape adds it, keeping the anchors selected on the
     // others, as in Vector, so end points on two shapes can be joined (UPSTREAM.md › Join in the
     // anchor right-click menu).
     if mods.shift
@@ -855,7 +855,7 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
             ds.anchors = edit::subpath_anchors(&base, k[0]);
             Edit::Anchors(ds.anchors.clone())
         }
-        // fork: a segment between two selected anchors drags the whole selection, as in Vector
+        // fork(vector-tools): a segment between two selected anchors drags the whole selection, as in Vector
         // (UPSTREAM.md › Move tool like Vector's Selection tool).
         Hit::Segment(k, _) if !mods.shift && seg_ends(&base, k).is_some_and(|(a, b)| ds.anchors.contains(&a) && ds.anchors.contains(&b)) => {
             ds.segment = None;
@@ -872,13 +872,13 @@ fn press(app: &mut PhotocraftApp, p: [f64; 2], mods: Modifiers, convert: bool) -
     true
 }
 
-/// fork: the two anchors segment `k` runs between (UPSTREAM.md › Move tool like Vector's Selection tool).
+/// fork(vector-tools): the two anchors segment `k` runs between (UPSTREAM.md › Move tool like Vector's Selection tool).
 fn seg_ends(path: &Path, [s, k]: [usize; 2]) -> Option<([usize; 2], [usize; 2])> {
     let n = path.subpaths.get(s)?.knots.len();
     (k < n && n > 1).then(|| ([s, k], [s, (k + 1) % n]))
 }
 
-/// fork: with anchors selected on several shapes (or several on one), the selected anchor nearest
+/// fork(vector-tools): with anchors selected on several shapes (or several on one), the selected anchor nearest
 /// `p` within reach, on any of them. Handles and segments of the frontmost shape otherwise took the
 /// press, so only that one point or handle moved (UPSTREAM.md › Move tool like Vector's Selection tool).
 fn hr_selected_anchor_at(app: &PhotocraftApp, p: [f64; 2]) -> Option<(PathRef, Path, Hit)> {
@@ -907,7 +907,7 @@ fn hr_selected_anchor_at(app: &PhotocraftApp, p: [f64; 2]) -> Option<(PathRef, P
     Some((r, path, Hit::Anchor(k)))
 }
 
-/// fork: the vector shape whose pixels are under `p` (the topmost visible, unlocked layer there),
+/// fork(vector-tools): the vector shape whose pixels are under `p` (the topmost visible, unlocked layer there),
 /// with its path (UPSTREAM.md › Move tool like Vector's Selection tool).
 fn fill_hit(app: &PhotocraftApp, p: [f64; 2]) -> Option<(PathRef, Path)> {
     let st = app.session.active()?;
@@ -1063,7 +1063,7 @@ fn release(app: &mut PhotocraftApp, target: PathRef, base: &Path, edit: &Edit, s
     if let (Some(p), Some(t)) = (params.as_object_mut(), target.params(app).as_object()) {
         p.extend(t.clone());
     }
-    // fork: anchors selected on other paths move by the same amount, in the same History step
+    // fork(vector-tools): anchors selected on other paths move by the same amount, in the same History step
     // (UPSTREAM.md › Move tool like Vector's Selection tool).
     let more = if matches!(edit, Edit::Anchors(_)) { app.ui.direct_selection.hr_more.clone() } else { Vec::new() };
     if !more.is_empty() && app.ui.direct_selection.coalesce.is_none() {
@@ -1112,7 +1112,7 @@ fn release(app: &mut PhotocraftApp, target: PathRef, base: &Path, edit: &Edit, s
 /// A click on empty canvas deselects.
 fn marquee(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2], add: bool) {
     let rect = [start[0], start[1], end[0], end[1]];
-    // fork: the shown (selected) shape's anchors first, then any path's (UPSTREAM.md › Move tool
+    // fork(vector-tools): the shown (selected) shape's anchors first, then any path's (UPSTREAM.md › Move tool
     // like Vector's Selection tool).
     let mut all: Vec<(PathRef, Vec<[usize; 2]>)> = Vec::new();
     for (r, path) in hr_shown(app).into_iter().chain(candidates(app)) {
@@ -1122,7 +1122,7 @@ fn marquee(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2], add: bool) {
         }
     }
     let owner = Owner::current(app);
-    // fork: a marquee over several paths selects the anchors inside on every one of them, as in
+    // fork(vector-tools): a marquee over several paths selects the anchors inside on every one of them, as in
     // Vector (UPSTREAM.md › Move tool like Vector's Selection tool).
     if all.len() > 1 || (add && !app.ui.direct_selection.hr_more.is_empty() && !all.is_empty()) {
         let ds = &mut app.ui.direct_selection;
@@ -1155,7 +1155,7 @@ fn marquee(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2], add: bool) {
     let ds = &mut app.ui.direct_selection;
     match hits {
         Some((r, anchors)) if add && ds.target.as_ref() == Some(&r) => {
-            // fork: ⇧ toggles the anchors inside, as in Vector (UPSTREAM.md › Vector-style path tools).
+            // fork(vector-tools): ⇧ toggles the anchors inside, as in Vector (UPSTREAM.md › Vector-style path tools).
             for a in anchors {
                 if let Some(i) = ds.anchors.iter().position(|x| *x == a) {
                     ds.anchors.remove(i);
@@ -1170,7 +1170,7 @@ fn marquee(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2], add: bool) {
         None => {
             ds.anchors.clear();
             ds.segment = None;
-            // fork: a click on empty canvas deselects the shape, so its anchors go, as in Vector
+            // fork(vector-tools): a click on empty canvas deselects the shape, so its anchors go, as in Vector
             // (UPSTREAM.md › Move tool like Vector's Selection tool).
             if matches!(ds.target, Some(PathRef::Layer(_))) {
                 ds.target = None;
@@ -1256,11 +1256,11 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn F
     } else if curvature_idle(app, painter.ctx().input(|i| i.modifiers)) {
         active_paths(app)
     } else {
-        hr_shown(app) // fork: UPSTREAM.md › Move tool like Vector's Selection tool
+        hr_shown(app) // fork(vector-tools): UPSTREAM.md › Move tool like Vector's Selection tool
     };
     for (r, path) in shown {
-        let more = ds.hr_more.iter().find(|(m, _)| *m == r).map(|(_, a)| a); // fork: UPSTREAM.md › Move tool like Vector's Selection tool
-        // fork: the old shape stays as a thin outline while it is dragged (UPSTREAM.md › Shapes
+        let more = ds.hr_more.iter().find(|(m, _)| *m == r).map(|(_, a)| a); // fork(vector-tools): UPSTREAM.md › Move tool like Vector's Selection tool
+        // fork(vector-tools): the old shape stays as a thin outline while it is dragged (UPSTREAM.md › Shapes
         // follow point edits live).
         let dragged = matches!(&ds.drag, Some(Drag::Edit { target, start, end, .. }) if start != end && (*target == r || (more.is_some() && matches!(ds.drag, Some(Drag::Edit { edit: Edit::Anchors(_), .. })))));
         if dragged && let Some(old) = crate::hr_live_shape::current_outline(app, r) {
@@ -1273,7 +1273,7 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn F
             }
             _ => path,
         };
-        // fork: a shape with Live Corners shows its rounded outline round the sharp anchors
+        // fork(vector-tools): a shape with Live Corners shows its rounded outline round the sharp anchors
         // (UPSTREAM.md › Live corners on paths).
         let outline = match r {
             PathRef::Layer(id) => app
@@ -1305,7 +1305,7 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn F
             }
         }
     }
-    // fork: the Smart Guides of the drag (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): the Smart Guides of the drag (UPSTREAM.md › Vector-style path tools).
     if paths && let Some(Drag::Edit { target, base, edit, start, end, .. }) = &ds.drag {
         let shift = painter.ctx().input(|i| i.modifiers.shift);
         let (_, marks) = crate::hr_path_guides::snap_drag(app, *target, base, edit, *start, *end, shift);

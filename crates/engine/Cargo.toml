@@ -35,7 +35,7 @@ vectorcraft-geom = { path = "../hr-vgeom" }
 vectorcraft-pathops = { path = "../hr-pathops" }
 vectorcraft-trace = { path = "../hr-trace" } # fork: Image Trace
 photocraft-hr-fit = { path = "../hr-fit" } # fork: optimal curve fitting (Trace, Simplify, Smooth)
-kurbo = { workspace = true } # fork: Illustrator-style vector tools (cutting curves)
+kurbo = { workspace = true } # fork(vector-tools): Illustrator-style vector tools (cutting curves)
 photocraft-io = { workspace = true }
 photocraft-psd = { workspace = true }
 photocraft-format = { workspace = true }

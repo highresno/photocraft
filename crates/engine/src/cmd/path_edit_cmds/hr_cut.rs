@@ -1,4 +1,4 @@
-//! fork: `path.cut`, Vector's (Illustrator's) Scissors on any path (UPSTREAM.md › Scissors tool).
+//! fork(vector-tools): `path.cut`, Vector's (Illustrator's) Scissors on any path (UPSTREAM.md › Scissors tool).
 //! Cuts a path at an anchor, or at a point on a segment (an anchor is added there first): a closed
 //! subpath opens there, an open one splits in two (the second part stays in the same component,
 //! so a shape keeps drawing as before). One History step.
@@ -55,7 +55,7 @@ pub(super) fn cut(path: &mut Path, [s, k]: [usize; 2]) -> std::result::Result<()
 }
 
 fn path_cut(s: &mut Session, p: &Value) -> Result<Value> {
-    let _linked = crate::cmd::hr_linked::scope(crate::cmd::hr_linked::Mode::Detach); // fork: UPSTREAM.md › Linked Duplicate
+    let _linked = crate::cmd::hr_linked::scope(crate::cmd::hr_linked::Mode::Detach); // fork(vector-tools): UPSTREAM.md › Linked Duplicate
     let k = knot(CMD, p)?;
     let t = match p.get("t") {
         None | Some(Value::Null) => None,

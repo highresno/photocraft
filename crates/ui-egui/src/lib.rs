@@ -319,22 +319,22 @@ pub use tools::eraser_ui;
 pub use tools::eyedropper_ui;
 pub use tools::frame_tool;
 pub use tools::gradient_ui;
-pub(crate) use tools::hr_anchor_edit; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) use tools::hr_anchor_edit; // fork(vector-tools): UPSTREAM.md › Vector-style path tools
 pub use tools::hr_brush_popup; // fork: brush popup additions (UPSTREAM.md).
 pub use tools::hr_brush_wheel; // fork: UPSTREAM.md › Compact color picker
-pub(crate) use tools::hr_live_corners; // fork: UPSTREAM.md › Live corners on paths
-pub(crate) use tools::hr_live_shape; // fork: UPSTREAM.md › Shapes follow point edits live
-pub(crate) use tools::hr_scissors; // fork: UPSTREAM.md › Scissors tool
-pub(crate) use tools::hr_vector_tools; // fork: UPSTREAM.md › Illustrator-style vector tools
+pub(crate) use tools::hr_live_corners; // fork(vector-tools): UPSTREAM.md › Live corners on paths
+pub(crate) use tools::hr_live_shape; // fork(vector-tools): UPSTREAM.md › Shapes follow point edits live
+pub(crate) use tools::hr_scissors; // fork(vector-tools): UPSTREAM.md › Scissors tool
+pub(crate) use tools::hr_vector_tools; // fork(vector-tools): UPSTREAM.md › Illustrator-style vector tools
 mod hr_genfill_ui; // fork: UPSTREAM.md › Generative Fill
-mod hr_path_clipboard; // fork: UPSTREAM.md › Copy and paste paths as vector shapes
+mod hr_path_clipboard; // fork(vector-tools): UPSTREAM.md › Copy and paste paths as vector shapes
 mod hr_selection_options; // fork: UPSTREAM.md › Slim selection bar
 mod hr_trace_ui; // fork: UPSTREAM.md › Image Trace, Simplify and Smooth
 mod hr_vector_copy;
 mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export // fork: UPSTREAM.md › Copy vector art
-pub(crate) use tools::hr_path_guides; // fork: UPSTREAM.md › Vector-style path tools
-pub(crate) use tools::hr_path_transform; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
-pub(crate) use tools::hr_shape_builder; // fork: UPSTREAM.md › Shape Builder tool
+pub(crate) use tools::hr_path_guides; // fork(vector-tools): UPSTREAM.md › Vector-style path tools
+pub(crate) use tools::hr_path_transform; // fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
+pub(crate) use tools::hr_shape_builder; // fork(vector-tools): UPSTREAM.md › Shape Builder tool
 pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_mask_view; // fork(masks): UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_paint; // fork: UPSTREAM.md › Pixel tools on vectors

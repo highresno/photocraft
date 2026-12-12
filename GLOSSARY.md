@@ -97,6 +97,12 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 |---|---|---|---|
 | Pathfinder panel | `window.panel.mergeShapes`, `vector.pathfinder` | `panels/hr_vector_panels.rs`, `engine/src/cmd/hr_pathfinder_cmds.rs` | Merge Shapes panel (until 2026-12) |
 | Shape Builder | `hr_shape_builder` | `tools/hr_shape_builder.rs` | |
+| Scissors | `Tool::Scissors`, `path.cut` | `tools/hr_scissors.rs`, `cmd/path_edit_cmds/hr_cut.rs` | |
+| Vector Pencil, Smooth, Knife, Vector Eraser, Rotate, Reflect, Scale, Shear | `Tool::VectorPencil` … `Tool::Shear`, `vector.pencil/smoothAlong/knife/erase/transformTool` | `tools/hr_vector_tools.rs`, `cmd/hr_vector_tools_cmds.rs` | Vector Brush (removed 2026-12-09) |
+| Live Corners (corner widget, Corner: field) | `path.roundCorners`, XMP `hrphoto:liveCorners` | `tools/hr_live_corners.rs`, `engine/src/hr_live_corners.rs`, `vector/src/hr_round.rs` | |
+| Smart Guides (path tools) | `hr_path_guides` | `tools/hr_path_guides.rs` | |
+| Join, Cut Path at Selected Anchor Points | `path.join`, `path.cutAtAnchors` | `cmd/path_edit_cmds/hr_join.rs`, `tools/hr_anchor_edit.rs` | |
+| Free Transform Path (box on selected anchors) | `path.transformAnchors` | `tools/hr_path_transform.rs` | |
 | Image Trace | `hr_trace` | `hr_trace_ui.rs`, `panels/hr_trace_panel.rs` | |
 | Generative Fill / Expand | `image.generativeFill`, `image.generativeExpand` | `hr_genfill_ui.rs` | |
 | Remove tool (Local / Cloud / Native) | `remove_ai`, LaMa | `crates/algo/src/remove_ai.rs` | |

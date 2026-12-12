@@ -1,4 +1,4 @@
-//! fork: Live Corners that last, as in Vector / Illustrator (UPSTREAM.md › Live corners on paths).
+//! fork(vector-tools): Live Corners that last, as in Vector / Illustrator (UPSTREAM.md › Live corners on paths).
 //!
 //! A shape layer with rounded corners keeps its sharp path and each corner's radius in its own
 //! XMP packet (`hrphoto:liveCorners`), next to the rounded path it draws (`ShapeLayer::path`,

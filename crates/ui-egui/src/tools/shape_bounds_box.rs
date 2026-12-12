@@ -55,13 +55,13 @@ pub struct Drag {
     start: [f64; 2],
     /// The scale so far, per axis.
     scale: [f64; 2],
-    /// fork: the Vector-style box (UPSTREAM.md › Vector-style path tools): the turn so far in
+    /// fork(vector-tools): the Vector-style box (UPSTREAM.md › Vector-style path tools): the turn so far in
     /// degrees while the press was just outside a corner, and whether Alt scales from the centre.
     rotate: Option<f64>,
     from_center: bool,
 }
 
-// fork: the Vector-style box (UPSTREAM.md › Vector-style path tools). A corner scales freely
+// fork(vector-tools): the Vector-style box (UPSTREAM.md › Vector-style path tools). A corner scales freely
 // (Shift keeps the proportions, Alt scales from the centre), and a press just outside a corner
 // turns the shapes round the box's centre (Shift: 45° steps), as Vector's Selection tool does.
 
@@ -320,7 +320,7 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
             if mods.command {
                 return false;
             }
-            // fork: just outside a corner the press turns the shapes (UPSTREAM.md › Vector-style path tools).
+            // fork(vector-tools): just outside a corner the press turns the shapes (UPSTREAM.md › Vector-style path tools).
             let turning = rotate_hit(app, [x, y]).is_some();
             let Some(handle) = hit(app, [x, y]).or(turning.then_some([0, 0])) else { return false };
             let Some((layers, rect)) = selection(app) else { return false };
@@ -336,7 +336,7 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
         }
         ToolEvent::Move { x, y, .. } => {
             let Some(d) = app.ui.shape_box.as_mut() else { return false };
-            // fork: UPSTREAM.md › Vector-style path tools.
+            // fork(vector-tools): UPSTREAM.md › Vector-style path tools.
             if d.rotate.is_some() {
                 d.rotate = Some(turn(d, [x, y], mods.shift));
             } else {
@@ -359,7 +359,7 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: Modifiers) -> bool 
             if d.scale == [1.0, 1.0] && d.rotate.is_none_or(|a| a == 0.0) {
                 return true;
             }
-            // fork: a turn, or a scale about the centre with Alt (UPSTREAM.md › Vector-style path tools).
+            // fork(vector-tools): a turn, or a scale about the centre with Alt (UPSTREAM.md › Vector-style path tools).
             let fixed = if d.rotate.is_some() { center(d.rect) } else { anchor_of(&d) };
             let params = json!({
                 "layers": d.layers,
@@ -388,7 +388,7 @@ pub fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn([f64; 
     }
     let Some((_, rect)) = selection(app) else { return };
     let mut shown = rect;
-    // fork: a turn shows the shapes and the box turned (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): a turn shows the shapes and the box turned (UPSTREAM.md › Vector-style path tools).
     if let Some(d) = app.ui.shape_box.as_ref()
         && let Some(deg) = d.rotate
     {

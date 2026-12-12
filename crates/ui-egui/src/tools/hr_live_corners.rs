@@ -1,4 +1,4 @@
-//! fork: Live Corners on any path, as in Vector / Illustrator (UPSTREAM.md › Live corners on paths).
+//! fork(vector-tools): Live Corners on any path, as in Vector / Illustrator (UPSTREAM.md › Live corners on paths).
 //!
 //! With Direct Selection, every selected corner anchor (not a smooth point, not an open end) shows a
 //! round widget just inside the corner. Dragging one rounds all selected corners together with one
@@ -271,7 +271,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
         },
     };
     if let Some(r) = r {
-        // fork: the old outline stays behind (UPSTREAM.md › Shapes follow point edits live).
+        // fork(vector-tools): the old outline stays behind (UPSTREAM.md › Shapes follow point edits live).
         if let Some(old) = crate::hr_live_shape::current_outline(app, a.target) {
             crate::hr_live_shape::ghost(painter, &old, to_scr, accent);
         }

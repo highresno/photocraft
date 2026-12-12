@@ -41,7 +41,7 @@ fn make_buttons_enabled(h: &Harness<'static, PhotocraftApp>) -> [bool; 2] {
 #[test]
 #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn enter_keeps_the_work_path_selected_and_the_next_path_joins_it() {
-    // fork: as in Vector, a finished path stays selected (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): as in Vector, a finished path stays selected (UPSTREAM.md › Vector-style path tools).
     let mut h = harness(Tool::Pen);
     draw_path(&mut h, [[20.0, 20.0], [120.0, 20.0]], Key::Enter);
     assert!(h.state().ui.pen.is_none(), "drawing ended");

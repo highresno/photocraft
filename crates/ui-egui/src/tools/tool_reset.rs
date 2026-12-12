@@ -268,16 +268,16 @@ pub fn option_keys(tool: Tool) -> &'static [&'static str] {
             reset!(shape_mode, shape_fill, stroke_width, shape_stroke, shape_fill_gradient, shape_stroke_gradient, corner_radius, polygon_sides, line_weight)
         }
         Tool::MixerBrush => reset!(mixer_combination),
-        // fork: Illustrator-style vector tools.
+        // fork(vector-tools): Illustrator-style vector tools.
         Tool::VectorPencil => reset!(hr_pencil_fidelity, hr_pencil_fill),
         Tool::Smooth => reset!(hr_smooth_strength, hr_vtool_size),
         Tool::VectorEraser => reset!(hr_vtool_size),
         Tool::ColorSampler
         | Tool::SwatchPicker // fork
         | Tool::StylePicker // fork
-        | Tool::ShapeBuilder // fork
-        | Tool::Scissors // fork
-        | Tool::Knife // fork: Illustrator-style vector tools
+        | Tool::ShapeBuilder // fork(vector-tools)
+        | Tool::Scissors // fork(vector-tools)
+        | Tool::Knife // fork(vector-tools): Illustrator-style vector tools
         | Tool::Rotate
         | Tool::Reflect
         | Tool::Scale

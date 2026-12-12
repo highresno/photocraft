@@ -139,9 +139,9 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
     let tool = app.ui.tool;
     let accent = Tokens::get(painter.ctx()).accent;
     let to_scr = |q: [f64; 2]| xf.to_screen(q[0] as f32, q[1] as f32);
-    crate::hr_shape_builder::draw(app, painter, &to_scr, accent); // fork: UPSTREAM.md › Shape Builder tool
-    crate::hr_scissors::draw(app, painter, &to_scr, accent); // fork: UPSTREAM.md › Scissors tool
-    crate::hr_vector_tools::draw(app, painter, &to_scr, accent); // fork: UPSTREAM.md › Illustrator-style vector tools
+    crate::hr_shape_builder::draw(app, painter, &to_scr, accent); // fork(vector-tools): UPSTREAM.md › Shape Builder tool
+    crate::hr_scissors::draw(app, painter, &to_scr, accent); // fork(vector-tools): UPSTREAM.md › Scissors tool
+    crate::hr_vector_tools::draw(app, painter, &to_scr, accent); // fork(vector-tools): UPSTREAM.md › Illustrator-style vector tools
     crate::tools::hr_move_select::isolation::draw(painter, &to_scr, doc, accent); // fork: UPSTREAM.md › Select behind and isolation mode
     crate::panels::hr_vector_fx_ui::draw(app, painter, &to_scr, accent); // fork: UPSTREAM.md › Live Symmetry and Offset Path
     let draw_path = |p: &Path, anchors: bool| {
@@ -163,7 +163,7 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
         crate::direct_select::draw_overlay(app, painter, &to_scr, accent, paths);
         if paths {
             crate::anchor_tools::draw_hover(app, painter, &to_scr, accent, painter.ctx().input(|i| i.modifiers));
-            crate::hr_live_corners::draw(app, painter, &to_scr, accent); // fork: UPSTREAM.md › Live corners on paths
+            crate::hr_live_corners::draw(app, painter, &to_scr, accent); // fork(vector-tools): UPSTREAM.md › Live corners on paths
         }
     } else if paths {
         // The shape's or vector mask's path stays visible as an outline with any tool. Path
@@ -263,7 +263,7 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
             } else {
                 // The rubber band ends where a ⇧-click would put the next anchor.
                 let shift = painter.ctx().input(|i| i.modifiers.shift);
-                // fork: it ends where Smart Guides put the anchor (UPSTREAM.md › Vector-style path tools).
+                // fork(vector-tools): it ends where Smart Guides put the anchor (UPSTREAM.md › Vector-style path tools).
                 let guided = if pen.curvature { None } else { crate::hr_path_guides::pen_point(app, h, shift).map(|(p, _)| p) };
                 let h = guided.unwrap_or_else(|| if pen.curvature { h } else { shift_45(last[0], h, shift) });
                 painter.add(egui::Shape::dashed_line(&[to_scr(last[0]), to_scr(h)], Stroke::new(1.0, accent), 4.0, 3.0));
@@ -298,7 +298,7 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
     if paths || app.ui.pen.is_some() {
         crate::anchor_tools::draw_pen_hover(app, painter, &to_scr, accent, painter.ctx().input(|i| i.modifiers));
     }
-    // fork: the Smart Guides where the next Pen click goes (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): the Smart Guides where the next Pen click goes (UPSTREAM.md › Vector-style path tools).
     if app.session.active().is_some_and(|st| st.doc.id == doc.id) && app.ui.pen_doc.is_none_or(|d| d == doc.id) {
         crate::hr_path_guides::draw_pen_hover(app, painter, &to_scr);
         crate::hr_path_guides::draw_path_move(app, painter, &to_scr);

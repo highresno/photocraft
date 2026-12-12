@@ -28,7 +28,7 @@ pub struct ToolOptions {
     pub hr_gen_model: String,
     /// fork: how many Generative Fill variants to make (1–8), shared by the task bar and Properties.
     pub hr_gen_variants: u32,
-    /// fork: Illustrator-style vector tools: the Vector Pencil's Fidelity (0 accurate … 100
+    /// fork(vector-tools): Illustrator-style vector tools: the Vector Pencil's Fidelity (0 accurate … 100
     /// smooth), the Smooth tool's strength, and the Vector Eraser's / Smooth tool's size (px).
     pub hr_pencil_fidelity: f32,
     pub hr_smooth_strength: f32,
@@ -149,7 +149,7 @@ pub struct ToolOptions {
     #[serde(default = "yes")]
     pub pen_auto_add_delete: bool,
     /// Pen › gear › Rubber Band: while drawing, preview the next segment from the last anchor to
-    /// the pointer. fork: on by default, as in Vector (UPSTREAM.md › Vector-style path tools).
+    /// the pointer. fork(vector-tools): on by default, as in Vector (UPSTREAM.md › Vector-style path tools).
     #[serde(default = "yes")]
     pub pen_rubber_band: bool,
     /// fork: the toolbar shows the Vector tools instead of the Pixel ones, and the tool each side
@@ -524,7 +524,7 @@ impl Default for ToolOptions {
             hr_gen_refs: Vec::new(),
             hr_gen_model: "local".into(),
             hr_gen_variants: 2,
-            hr_pencil_fidelity: 50.0, // fork: Illustrator-style vector tools
+            hr_pencil_fidelity: 50.0, // fork(vector-tools): Illustrator-style vector tools
             hr_smooth_strength: 50.0,
             hr_vtool_size: 20.0,
             hr_pencil_fill: false,
@@ -571,7 +571,7 @@ impl Default for ToolOptions {
             finger_painting: false,
             smudge_mode: photocraft_color::BlendMode::Normal,
             enhance_edge: false,
-            vector_mode: "shape".into(), // fork: vector-first Pen (UPSTREAM.md › Vector-style path tools)
+            vector_mode: "shape".into(), // fork(vector-tools): vector-first Pen (UPSTREAM.md › Vector-style path tools)
             pen_path_op: default_pen_path_op(),
             shape_mode: "shape".into(),
             shape_fill: true,
@@ -589,7 +589,7 @@ impl Default for ToolOptions {
             arrow_concavity: 0.0,
             curve_fit: default_curve_fit(),
             pen_auto_add_delete: true,
-            pen_rubber_band: true, // fork: on, as in Vector (UPSTREAM.md › Vector-style path tools)
+            pen_rubber_band: true, // fork(vector-tools): on, as in Vector (UPSTREAM.md › Vector-style path tools)
             hr_vector_toolbar: false,
             hr_anim_mode: false,
             hr_anim_key_on_change: true,

@@ -1,4 +1,4 @@
-//! fork: the Shape Builder tool, as in Vector / Illustrator (UPSTREAM.md › Shape Builder tool).
+//! fork(vector-tools): the Shape Builder tool, as in Vector / Illustrator (UPSTREAM.md › Shape Builder tool).
 //!
 //! Works on the selected vector shapes, and on every shape of a Vector layer that is selected or
 //! holds a selected shape. Hovering shows the region under the pointer (the shapes' filled areas
@@ -170,7 +170,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
     }
     let st = state();
     let erase = painter.ctx().input(|i| i.modifiers.alt);
-    let delete = Color32::from_rgb(230, 70, 70);
+    let delete = crate::hr_tokens::CUT;
     match &st.drag {
         Some((pts, held)) => {
             let color = if *held || erase { delete } else { accent };

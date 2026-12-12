@@ -700,7 +700,7 @@ fn paste_layers(s: &mut Session, layers: &Document, dx: i32, dy: i32, board: Opt
         let mut pasted = Vec::with_capacity(copies.layers.len());
         for l in copies.layers {
             let clipped = l.clipped;
-            // fork: a shape pasted while a Vector layer is being worked in goes inside it, on top,
+            // fork(vector-tools): a shape pasted while a Vector layer is being worked in goes inside it, on top,
             // as in Illustrator (UPSTREAM.md › Copy and paste paths as vector shapes).
             let vector = active.filter(|_| board.is_none()).and_then(|a| crate::hr_vector_layer::owner(doc, a));
             if let (Some(v), LayerContent::Shape(_)) = (vector, &l.content) {
@@ -1521,6 +1521,6 @@ pub fn specs() -> Vec<CommandSpec> {
 
 #[cfg(test)]
 mod tests;
-// fork: Copy of a path as a vector shape (UPSTREAM.md › Copy and paste paths as vector shapes).
+// fork(vector-tools): Copy of a path as a vector shape (UPSTREAM.md › Copy and paste paths as vector shapes).
 mod hr_path_copy;
 pub(crate) use hr_path_copy::specs as hr_path_copy_specs;

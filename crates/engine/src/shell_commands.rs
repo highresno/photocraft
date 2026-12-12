@@ -178,9 +178,9 @@ pub const TOOLS: &[(&str, &str, Option<&str>)] = &[
     ("tools.select.convertPoint", "Convert Point Tool", None),
     ("tools.select.pathSelection", "Path Selection Tool", None), // fork: A is only Direct Selection
     ("tools.select.directSelection", "Direct Selection Tool", Some("A")),
-    ("tools.select.shapeBuilder", "Shape Builder Tool", None), // fork: Shape Builder tool
-    ("tools.select.scissors", "Scissors Tool", None),          // fork: Scissors tool
-    // fork: Illustrator-style vector tools (keys only in Vector mode).
+    ("tools.select.shapeBuilder", "Shape Builder Tool", None), // fork(vector-tools): Shape Builder tool
+    ("tools.select.scissors", "Scissors Tool", None),          // fork(vector-tools): Scissors tool
+    // fork(vector-tools): Illustrator-style vector tools (no keys yet; Magnus picks them later).
     ("tools.select.vectorPencil", "Vector Pencil Tool", None),
     ("tools.select.smooth", "Smooth Tool", None),
     ("tools.select.knife", "Knife Tool", None),

@@ -202,7 +202,7 @@ pub(crate) fn active_shape_path(app: &PhotocraftApp) -> Option<(u64, Path)> {
         return None;
     }
     match &l.content {
-        // fork: the sharp path of a shape with Live Corners (UPSTREAM.md › Live corners on paths).
+        // fork(vector-tools): the sharp path of a shape with Live Corners (UPSTREAM.md › Live corners on paths).
         LayerContent::Shape(sh) => Some((l.id.0, photocraft_engine::hr_live_corners::source(l).map_or_else(|| sh.path.clone(), |(p, _)| p))),
         _ => None,
     }
@@ -273,7 +273,7 @@ pub(crate) fn free_transform_path(app: &PhotocraftApp) -> Option<(Value, Path)> 
 }
 
 /// [`free_transform_path`] whichever tool is active (the canvas menu's Free Transform Path).
-// fork: UPSTREAM.md › Free Transform Path box on selected anchors (selected anchors only)
+// fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors (selected anchors only)
 pub(crate) fn free_transform_path_any_tool(app: &PhotocraftApp) -> Option<(Value, Path)> {
     let (target, path) = target_path(app)?;
     path.control_bounds()?;
@@ -412,7 +412,7 @@ pub(crate) fn path_selection_preview(app: &PhotocraftApp, doc: &Document) -> Opt
         return None;
     }
     let end = d.points.last().map_or(d.start, |p| [p[0], p[1]]);
-    // fork: Smart Guides snap the move (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): Smart Guides snap the move (UPSTREAM.md › Vector-style path tools).
     let end = crate::hr_path_guides::snap_path_move(app, d.start, end).0;
     let [dx, dy] = path_selection_offset(d.start, end).filter(|o| o.iter().all(|v| v.is_finite()))?;
     if let Some((r, path)) = crate::path_components::moved_selected(app, [dx, dy]) {
@@ -432,7 +432,7 @@ pub(crate) fn path_selection_preview(app: &PhotocraftApp, doc: &Document) -> Opt
 }
 
 pub fn path_selection_finish(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2]) {
-    // fork: Smart Guides snap the move (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): Smart Guides snap the move (UPSTREAM.md › Vector-style path tools).
     let end = crate::hr_path_guides::snap_path_move(app, start, end).0;
     let tol = 6.0 / f64::from(app.point_zoom().max(0.01));
     let Some([dx, dy]) = path_selection_offset(start, end) else {
@@ -474,7 +474,7 @@ pub fn path_selection_finish(app: &mut PhotocraftApp, start: [f64; 2], end: [f64
     };
 }
 
-/// fork: what a Path Selection drag moves, for its Smart Guides (UPSTREAM.md › Vector-style path
+/// fork(vector-tools): what a Path Selection drag moves, for its Smart Guides (UPSTREAM.md › Vector-style path
 /// tools): the path, as Direct Selection names it, and the anchors that move (the selected
 /// components', else all of them).
 pub(crate) fn hr_moving_path(app: &PhotocraftApp) -> Option<(crate::direct_select::PathRef, Path, Vec<[usize; 2]>)> {

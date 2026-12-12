@@ -76,7 +76,7 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
         }
         crate::hr_shape_paint::mark_mixed(ui, mix_fill);
         fill_color = swatch(ui, &lib, fill.as_ref(), fg, tl!("Fill color"), &mut gradients);
-        // fork: swap fill and stroke, as in Vector (UPSTREAM.md › Vector-style path tools).
+        // fork(vector-tools): swap fill and stroke, as in Vector (UPSTREAM.md › Vector-style path tools).
         swap_clicked = crate::hr_shape_paint::swap_button(ui);
         lbl(ui, tl!("Stroke:"));
         crate::hr_shape_paint::mark_mixed(ui, mix_stroke);

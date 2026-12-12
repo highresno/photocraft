@@ -56,7 +56,7 @@ fn dashes(app: &PhotocraftApp) -> usize {
 
 #[test]
 fn on_by_default_the_pen_draws_a_line_to_the_pointer() {
-    // fork: on by default, as in Vector (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): on by default, as in Vector (UPSTREAM.md › Vector-style path tools).
     let mut app = drawing(Tool::Pen);
     assert!(app.ui.tool_options.pen_rubber_band, "on by default, as in Vector");
     assert!(dashes(&app) > 5, "Rubber Band on: the dashed preview line");

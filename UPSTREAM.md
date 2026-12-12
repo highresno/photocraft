@@ -97,6 +97,7 @@ the same commit. Format:
   format manifest. If upstream adds its own mask animation, map ours onto it.
 
 ### Copy and paste paths as vector shapes (since 2026-12-09)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
 - What: with a path tool (Pen, Path Selection, Direct Selection) and a path selected (anchors or
   components on the Work Path, a saved path or a vector mask, or a Work/saved path selected in the
   Paths panel), Edit › Copy copies the selected components (whole path when no anchors are
@@ -135,6 +136,7 @@ the same commit. Format:
   `stripes.row` call before each drawn row and `finish` after the loop.
 
 ### Linked Duplicate (since 2026-12-09)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
 - What: Linked Duplicate (layer right-click, Search) copies the selected vector shapes, or the
   shapes of a selected Vector layer, into a new Vector layer just above. The copies share ONE
   geometry (points and live shape settings, like Blender's linked data): edit the points of any
@@ -2587,6 +2589,7 @@ the same commit. Format:
   itself (not through these widgets) should read `widgets::bar` too.
 
 ### Vector-style path tools (since 2026-12-05)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
 - What: the Pen and Direct Selection work like the Pen and Direct Selection in Magnus's Vector
   app (Illustrator-style) instead of Photoshop's, on Photo's own path data (Paths panel, shape
   layers, vector masks and PSD export are unchanged). Pen: Smart Guides place each anchor onto
@@ -2872,6 +2875,7 @@ the same commit. Format:
   from the vector-mask section.
 
 ### Free Transform Path box on selected anchors (since 2026-12-05)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
 - What: Free Transform Path in the path right-click menu (Pen, Path Selection, Direct Selection)
   opens the on-canvas box instead of the Translate/Scale/Angle dialog. When only some anchors
   are selected, the box frames those anchors and scaling, turning and moving move just them,
@@ -2889,6 +2893,7 @@ the same commit. Format:
   box route and the `anchors` param; upstream's numeric dialog stays reachable through MCP.
 
 ### Live corners on paths (since 2026-12-05)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
 - What: Direct Selection shows a small round widget just inside every selected corner anchor
   of any path (Work Path, saved paths, shape layers, vector masks, pen-drawn or not), as in
   Vector / Illustrator. Dragging it rounds all selected corners together with one radius (each
@@ -3141,6 +3146,7 @@ the same commit. Format:
   with them.
 
 ### Shape Builder tool (since 2026-12-05)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
 - What: a Shape Builder tool in the Vector toolbar (own slot after Line; no key). It works on the
   selected vector shapes and every shape of a Vector layer that is selected or holds a selected
   shape. Hover highlights the region under the pointer (filled areas cut where they overlap);
@@ -3163,6 +3169,7 @@ the same commit. Format:
 - On sync: if upstream adds tools, keep `Tool::ALL` and `shell_commands::TOOLS` in the same order.
 
 ### Scissors tool (since 2026-12-05)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
 - What: a Scissors tool in the Vector toolbar (own slot after Shape Builder; no key). A click on a
   segment or anchor of the active path (selected vector shape, vector mask, Work Path or selected
   saved path) cuts it there: a closed path opens, an open path splits in two (the second part
@@ -3764,6 +3771,7 @@ the same commit. Format:
 - On sync: upstream's double-click-into-group behaviour is replaced by isolation for groups.
 
 ### Illustrator-style vector tools (since 2026-12-06)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
 - What: new tools on the Vector toolbar: Vector Pencil (smooth shapes from a freehand drag,
   Fidelity, continues the selected open path from its end, closes near the start or with Alt),
   Smooth (refits the part of the selected shapes it is dragged over), Knife (cuts filled shapes
@@ -3789,6 +3797,7 @@ the same commit. Format:
 - On sync: if upstream adds tools to `Tool`, keep ours in `Tool::ALL` and bump its length.
 
 ### Shapes follow point edits live (since 2026-12-09)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
 - What: while a shape's geometry is dragged (Direct Selection anchors, handles, segments, the
   Curvature/Convert Point drags, anchors on other selected shapes, Live Corners widgets, the Free
   Transform Path box), the canvas shows the shape itself changing: fill, stroke and the Vector
@@ -3814,6 +3823,7 @@ the same commit. Format:
   check first and adapt the field names.
 
 ### Vector Brush tool removed (2026-12-09)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
 - What: the Vector Brush tool (added 2026-12-07) is gone: tool, toolbar slot, options, icon,
   engine commands `vector.brush` / `vector.brushEdit`. Strokes it drew (shape layers with
   `hrphoto:vectorBrush` in their XMP) are removed quietly when a document opens, with any Vector
@@ -3895,6 +3905,7 @@ the same commit. Format:
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Join in the anchor right-click menu (since 2026-12-07)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
 - What: the path right-click menu has Join and Cut Path at Selected Anchor Points right after Make
   Corner (greyed when they can't run). Join is enabled with two selected end points of open paths
   (same place: they merge, else a straight segment joins them) or a whole open path (it closes),

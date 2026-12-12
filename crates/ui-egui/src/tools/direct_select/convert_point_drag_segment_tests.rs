@@ -141,7 +141,7 @@ fn direct_selection_segment_drags_keep_their_behaviour() {
             select_all(&mut app);
         }
         let before = path(&app);
-        // fork: with every point selected, dragging a segment moves the whole selection, as in
+        // fork(vector-tools): with every point selected, dragging a segment moves the whole selection, as in
         // Illustrator (UPSTREAM.md › Vector-style path tools).
         let (step, which): (&str, Option<&[[usize; 2]]>) = if all { ("Drag Anchor Points", None) } else { ("Drag Segment", Some(&[[0, 2], [0, 3]])) };
         assert_eq!(added(&mut app, |a| drag(a, BOTTOM_EDGE, [200.0, 540.0], Modifiers::NONE)), [step]);

@@ -1,4 +1,4 @@
-//! fork: the Vector Brush tool is gone (UPSTREAM.md › Vector Brush tool removed). Magnus chose
+//! fork(vector-tools): the Vector Brush tool is gone (UPSTREAM.md › Vector Brush tool removed). Magnus chose
 //! (2026-12-09) that strokes it drew leave a document quietly when it opens: no message, no undo
 //! step. A Vector layer left empty by that goes too. The file on disk changes only on save.
 

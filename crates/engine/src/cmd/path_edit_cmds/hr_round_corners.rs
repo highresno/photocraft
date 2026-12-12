@@ -1,4 +1,4 @@
-//! fork: `path.roundCorners`, Vector's Live Corners on any path (UPSTREAM.md › Live corners on
+//! fork(vector-tools): `path.roundCorners`, Vector's Live Corners on any path (UPSTREAM.md › Live corners on
 //! paths). Direct Selection's corner widgets and the options bar's Corner radius field run it.
 
 use serde_json::{Value, json};

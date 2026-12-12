@@ -40,7 +40,7 @@ use overlay::{MAX_CURVE_PIECES, bezier};
 #[cfg(test)]
 pub(crate) use overlay::{curve_points, path_lines, selected_saved_path, shows_anchors};
 pub(crate) use overlay::{draw_anchor, draw_handle, draw_outline};
-pub(crate) use path_ops::hr_moving_path; // fork: UPSTREAM.md › Vector-style path tools
+pub(crate) use path_ops::hr_moving_path; // fork(vector-tools): UPSTREAM.md › Vector-style path tools
 #[cfg(test)]
 use path_ops::target_path;
 pub use path_ops::{
@@ -321,7 +321,7 @@ use std::sync::{Arc, Weak};
 
 use path_ops::{selected_document_geometry, targeted_vector_mask_id};
 pub(crate) use pen::{finish_pen_if_left, freeform_finish_owned};
-pub(crate) use shapes::{fill_param, stroke_param}; // fork: pub(crate) for Illustrator-style vector tools
+pub(crate) use shapes::{fill_param, stroke_param}; // fork(vector-tools): pub(crate) for Illustrator-style vector tools
 
 /// Commit a valid source-owned draft on a tab switch; otherwise cancel with an actionable diagnostic.
 pub(crate) fn cancel_stale_pen(app: &mut PhotocraftApp) -> bool {

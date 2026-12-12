@@ -105,7 +105,7 @@ impl PhotocraftApp {
         if let Some(result) = smart_svg_ui::intercept(self, id, &params) {
             return result;
         }
-        // fork: ⌘C with a path selected copies the path (UPSTREAM.md › Copy and paste paths as vector shapes).
+        // fork(vector-tools): ⌘C with a path selected copies the path (UPSTREAM.md › Copy and paste paths as vector shapes).
         if let Some(result) = crate::hr_path_clipboard::intercept(self, id, &params) {
             return result;
         }
@@ -186,7 +186,7 @@ impl PhotocraftApp {
         // Long commands become background jobs when enabled (`jobs_ui`); the rest run inline.
         let params = self.with_mask_target(id, params);
         let params = vector_ui::with_active_path(self, id, params);
-        // fork: a vector mask made from the Work Path uses it up (UPSTREAM.md › Vector-style path tools).
+        // fork(vector-tools): a vector mask made from the Work Path uses it up (UPSTREAM.md › Vector-style path tools).
         let (params, hr_used_path) = crate::hr_anchor_edit::mask_uses_work_path(self, id, params);
         let path_mask = vector_ui::takes_path_mask(id) && params.get("path").is_some_and(|v| !v.is_null());
         let on_active_layer = self
@@ -226,7 +226,7 @@ impl PhotocraftApp {
                     self.ui.status_error = false;
                 }
                 self.sync_views();
-                // fork: copies a command combined or baked left their link (UPSTREAM.md › Linked Duplicate).
+                // fork(vector-tools): copies a command combined or baked left their link (UPSTREAM.md › Linked Duplicate).
                 let unlinked = photocraft_engine::cmd::hr_linked::take_unlinked();
                 if unlinked > 0 {
                     self.ui.status = crate::i18n::trn(crate::i18n::current(), unlinked as u64, "{n} linked copy unlinked", "{n} linked copies unlinked");
@@ -368,7 +368,7 @@ impl PhotocraftApp {
             if id == "edit.copy" {
                 crate::hr_vector_copy::after_copy(self);
             } else if id == crate::hr_path_clipboard::COMMAND {
-                crate::hr_path_clipboard::after_copy(self); // fork: the copied path as SVG and PDF
+                crate::hr_path_clipboard::after_copy(self); // fork(vector-tools): the copied path as SVG and PDF
             }
         }
     }

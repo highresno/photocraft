@@ -1,4 +1,4 @@
-//! fork: Smart Guides for the path tools, the way Magnus's Vector app has them (UPSTREAM.md ›
+//! fork(vector-tools): Smart Guides for the path tools, the way Magnus's Vector app has them (UPSTREAM.md ›
 //! Vector-style path tools).
 //!
 //! The Pen places each anchor onto the anchors and segments of the paths on the canvas, into line
@@ -132,7 +132,7 @@ impl Targets {
     /// layers, the work path); on `skip`'s path, without its anchors being dragged.
     fn of_app(app: &PhotocraftApp, skip: Option<(PathRef, &[[usize; 2]])>) -> Self {
         let mut t = Targets::default();
-        // fork: a linked shape's copies move with the points being dragged, so their copies of
+        // fork(vector-tools): a linked shape's copies move with the points being dragged, so their copies of
         // those points are no targets either: snapping to them made the point jump (UPSTREAM.md ›
         // Linked Duplicate).
         let linked: Vec<u64> = match (skip, app.session.active()) {

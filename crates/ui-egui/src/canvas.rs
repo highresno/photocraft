@@ -1779,7 +1779,7 @@ fn paint_primary_overlays(app: &mut PhotocraftApp, ui: &mut egui::Ui, view: &mut
     let resizing = crate::brush_resize::draw(app, painter, xf);
     draw_transform_controls(app, painter, xf);
     crate::move_hover::draw(app, painter, xf, idx, response.hover_pos());
-    crate::panels::hr_linked_ui::draw_siblings(app, painter, xf, idx); // fork: UPSTREAM.md › Linked Duplicate
+    crate::panels::hr_linked_ui::draw_siblings(app, painter, xf, idx); // fork(vector-tools): UPSTREAM.md › Linked Duplicate
     crate::object_finder::draw(app, painter, xf, idx, response.hover_pos());
     crate::layer_pick_ui::show(app, ctx);
     let shown = app.ui.views.get(idx).cloned();
@@ -1905,7 +1905,7 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
     {
         ui.ctx().set_cursor_icon(egui::CursorIcon::None);
         crate::type_path_placement::draw_cursor(ctx, p, grab);
-    // fork: Live Corners widgets on paths too (UPSTREAM.md › Live corners on paths).
+    // fork(vector-tools): Live Corners widgets on paths too (UPSTREAM.md › Live corners on paths).
     } else if let Some(p) =
         response.hover_pos().filter(|p| crate::corner_radius::hovers(app, xf.to_doc(*p)) || crate::hr_live_corners::hovers(app, xf.to_doc(*p)))
     {
@@ -1914,7 +1914,7 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
         ui.ctx().set_cursor_icon(egui::CursorIcon::Default);
         crate::icons::cursor_badge(ctx, "scan", p);
     } else if let Some((p, k)) = response.hover_pos().and_then(|p| crate::shape_bounds_box::rotate_dir(app, xf.to_doc(p)).map(|k| (p, k))) {
-        // fork: the turn cursor just outside a corner of the shapes' box (UPSTREAM.md › Vector-style path tools).
+        // fork(vector-tools): the turn cursor just outside a corner of the shapes' box (UPSTREAM.md › Vector-style path tools).
         ui.ctx().set_cursor_icon(egui::CursorIcon::None);
         let d = xf.to_doc(p);
         let toward = xf.to_screen((d[0] + k[0] * 16.0) as f32, (d[1] + k[1] * 16.0) as f32) - p;
@@ -2303,7 +2303,7 @@ fn finish_canvas_view(app: &mut PhotocraftApp, ui: &mut egui::Ui, view: &mut Vie
         app.perf.span("scrollbars", crate::gpu_canvas::now_ms() - t0);
         app.hover_doc = response.hover_pos().map(|p| xf.to_doc(p));
         if app.active_tool() == Tool::ShapeBuilder {
-            crate::hr_shape_builder::refresh(app); // fork: UPSTREAM.md › Shape Builder tool
+            crate::hr_shape_builder::refresh(app); // fork(vector-tools): UPSTREAM.md › Shape Builder tool
         }
     }
     if primary && app.ui.extras.rulers {

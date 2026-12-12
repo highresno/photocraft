@@ -1,4 +1,4 @@
-//! fork: Linked Duplicate in the UI (UPSTREAM.md › Linked Duplicate): the link badge on a linked
+//! fork(vector-tools): Linked Duplicate in the UI (UPSTREAM.md › Linked Duplicate): the link badge on a linked
 //! shape's Layers row, the faint outline of the other copies on the canvas, and Properties ›
 //! Transform's Follow Position and Reset Position. The rule itself is the engine's
 //! (`photocraft_engine::cmd::hr_linked`).

@@ -1,4 +1,4 @@
-//! fork: Join and Cut at Selected Anchor Points, as in Vector (Illustrator) (UPSTREAM.md ›
+//! fork(vector-tools): Join and Cut at Selected Anchor Points, as in Vector (Illustrator) (UPSTREAM.md ›
 //! Contextual task bar).
 //!
 //! - `path.join`: two selected open end points are connected (the two ends of one subpath close

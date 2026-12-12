@@ -72,7 +72,7 @@ fn the_measured_drag_gives_the_reference_bounds_with_every_tool() {
     for tool in [Tool::Rectangle, Tool::PathSelection, Tool::EllipseShape, Tool::Triangle, Tool::Polygon, Tool::Line] {
         let (mut app, a, b) = app_with_two_shapes(tool);
         let steps = app.session.active().unwrap().history.past_len();
-        // fork: Shift keeps the proportions, as in Vector (UPSTREAM.md › Vector-style path tools).
+        // fork(vector-tools): Shift keeps the proportions, as in Vector (UPSTREAM.md › Vector-style path tools).
         drag_with(&mut app, [723.0, 451.0], [623.0, 391.0], Modifiers::SHIFT);
         near(bounds(&app, a), [100.0, 98.0, 354.0, 268.0]);
         near(bounds(&app, b), [368.0, 282.0, 621.0, 394.0]);
@@ -502,7 +502,7 @@ fn the_pick_still_finds_shapes_just_past_their_path_bounds() {
     assert_eq!(pick([550.0, 378.5], 1.0), None);
 }
 
-/// fork: Vector's box (UPSTREAM.md › Vector-style path tools): a corner scales each way on its
+/// fork(vector-tools): Vector's box (UPSTREAM.md › Vector-style path tools): a corner scales each way on its
 /// own, Alt from the centre, and a press just outside a corner turns the shapes.
 #[test]
 #[ignore = "fork: checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]

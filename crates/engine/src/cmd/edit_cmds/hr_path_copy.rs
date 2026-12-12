@@ -1,4 +1,4 @@
-//! fork: Copy of a path as a vector shape (UPSTREAM.md › Copy and paste paths as vector shapes).
+//! fork(vector-tools): Copy of a path as a vector shape (UPSTREAM.md › Copy and paste paths as vector shapes).
 //!
 //! `path.hrCopy {path, fill?, stroke?}` puts a path (the Work Path, a saved path, a vector mask or
 //! the components selected on one) on the clipboard as one shape layer, the way Illustrator copies

@@ -1,4 +1,4 @@
-//! fork: tests for Linked Duplicate (UPSTREAM.md › Linked Duplicate).
+//! fork(vector-tools): tests for Linked Duplicate (UPSTREAM.md › Linked Duplicate).
 
 use photocraft_doc::{LayerContent, LayerId, Path};
 use photocraft_geom::{Affine, Point};

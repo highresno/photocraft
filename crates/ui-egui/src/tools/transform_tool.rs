@@ -35,7 +35,7 @@ mod preview;
 mod warp;
 
 pub(crate) use begin::begin_content_aware;
-pub(crate) use begin::begin_path_any_tool; // fork: UPSTREAM.md › Free Transform Path box on selected anchors
+pub(crate) use begin::begin_path_any_tool; // fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
 pub(crate) use begin::moving_layers;
 #[cfg(test)]
 pub(crate) use begin::moving_texel;
@@ -51,7 +51,7 @@ pub(crate) use drag_modes::{apply_drag, corner_distorts, legacy_mods};
 #[cfg(test)]
 pub(crate) use drag_modes::{apply_mode_drag, unlinked_mods};
 pub(crate) use draw::draw_handle_cursor;
-pub(crate) use draw::hr_live_path; // fork: UPSTREAM.md › Shapes follow point edits live
+pub(crate) use draw::hr_live_path; // fork(vector-tools): UPSTREAM.md › Shapes follow point edits live
 #[cfg(test)]
 use draw::scale_values;
 #[cfg(test)]

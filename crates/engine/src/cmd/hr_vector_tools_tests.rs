@@ -1,4 +1,4 @@
-//! fork: tests for the Illustrator-style vector tools (UPSTREAM.md › Illustrator-style vector tools).
+//! fork(vector-tools): tests for the Illustrator-style vector tools (UPSTREAM.md › Illustrator-style vector tools).
 
 use photocraft_doc::{LayerContent, LayerId};
 use serde_json::json;

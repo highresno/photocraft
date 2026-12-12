@@ -73,15 +73,15 @@ pub enum Tool {
     ConvertPoint,
     PathSelection,
     DirectSelection,
-    /// fork: merges and deletes the areas where vector shapes overlap, by dragging across them
+    /// fork(vector-tools): merges and deletes the areas where vector shapes overlap, by dragging across them
     /// (Vector's / Illustrator's Shape Builder; UPSTREAM.md › Shape Builder tool).
     ShapeBuilder,
-    /// fork: cuts a path at the clicked point (Vector's / Illustrator's Scissors;
+    /// fork(vector-tools): cuts a path at the clicked point (Vector's / Illustrator's Scissors;
     /// UPSTREAM.md › Scissors tool).
     Scissors,
-    /// fork: Illustrator-style vector tools (UPSTREAM.md › Illustrator-style vector tools): a
+    /// fork(vector-tools): Illustrator-style vector tools (UPSTREAM.md › Illustrator-style vector tools): a
     /// freehand Pencil that makes smooth vector shapes and continues open ones.
-    #[serde(alias = "VectorBrush")] // fork: the retired Vector Brush, as it was saved
+    #[serde(alias = "VectorBrush")] // fork(vector-tools): the retired Vector Brush, as it was saved
     VectorPencil,
     /// fork: smooths the part of the selected shapes it is dragged over.
     Smooth,
@@ -173,9 +173,9 @@ impl Tool {
         Tool::ConvertPoint,
         Tool::PathSelection,
         Tool::DirectSelection,
-        Tool::ShapeBuilder, // fork
-        Tool::Scissors,     // fork
-        Tool::VectorPencil, // fork: Illustrator-style vector tools
+        Tool::ShapeBuilder, // fork(vector-tools)
+        Tool::Scissors,     // fork(vector-tools)
+        Tool::VectorPencil, // fork(vector-tools): Illustrator-style vector tools
         Tool::Smooth,       // fork
         Tool::Knife,        // fork
         Tool::VectorEraser, // fork
@@ -261,9 +261,9 @@ impl Tool {
             Tool::ConvertPoint => "Convert Point Tool",
             Tool::PathSelection => "Path Selection Tool",
             Tool::DirectSelection => "Direct Selection Tool",
-            Tool::ShapeBuilder => "Shape Builder Tool", // fork
-            Tool::Scissors => "Scissors Tool",          // fork
-            Tool::VectorPencil => "Vector Pencil Tool", // fork: Illustrator-style vector tools
+            Tool::ShapeBuilder => "Shape Builder Tool", // fork(vector-tools)
+            Tool::Scissors => "Scissors Tool",          // fork(vector-tools)
+            Tool::VectorPencil => "Vector Pencil Tool", // fork(vector-tools): Illustrator-style vector tools
             Tool::Smooth => "Smooth Tool",
             Tool::Knife => "Knife Tool",
             Tool::VectorEraser => "Vector Eraser Tool",
@@ -339,7 +339,7 @@ impl Tool {
             Tool::CloneStamp | Tool::PatternStamp => 'S',
             Tool::HistoryBrush | Tool::ArtHistoryBrush => 'Y',
             Tool::Blur | Tool::Sharpen | Tool::Smudge => '\0',
-            Tool::ShapeBuilder | Tool::Scissors => '\0', // fork: no key of their own
+            Tool::ShapeBuilder | Tool::Scissors => '\0', // fork(vector-tools): no key of their own
             // fork: no keys yet (one key set for every mode; Magnus decides them later).
             Tool::VectorPencil | Tool::Smooth | Tool::Knife | Tool::VectorEraser | Tool::Rotate | Tool::Reflect | Tool::Scale | Tool::Shear => '\0',
             // In the Marquee flyout, but M cycles only the Rectangular and Elliptical Marquee.

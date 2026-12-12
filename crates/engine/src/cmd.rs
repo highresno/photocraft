@@ -129,15 +129,15 @@ pub(crate) mod hr_live_depth; // fork: live Lens Blur depth
 pub mod hr_mask_transfer; // fork(masks): one mask behaviour everywhere
 pub mod hr_mask_options; // fork(masks): one mask system
 pub mod hr_pathfinder_cmds;
-pub mod hr_shape_builder_cmds; // fork: Shape Builder
-pub mod hr_linked; // fork: Linked Duplicate (UPSTREAM.md › Linked Duplicate)
+pub mod hr_shape_builder_cmds; // fork(vector-tools): Shape Builder
+pub mod hr_linked; // fork(vector-tools): Linked Duplicate (UPSTREAM.md › Linked Duplicate)
 pub mod hr_style_picker_cmds; // fork: Style Picker tool
 pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
 pub mod hr_vector_fx; // fork: live Symmetry and Offset Path
 pub mod hr_vector_native; // fork: Stroke and Color Overlay as vectors on Vector layers
 pub mod hr_vector_paint_cmds; // fork: Pixel tools on vectors
 pub mod hr_registry; // fork(search-names): every fork command in one list
-pub mod hr_vector_tools_cmds; // fork: Illustrator-style vector tools
+pub mod hr_vector_tools_cmds; // fork(vector-tools): Illustrator-style vector tools
 pub mod hr_orient_cmds; // fork: Reset Transform and turned box
 pub mod layer_list_cmds;
 pub mod layer_mask_props_cmds;

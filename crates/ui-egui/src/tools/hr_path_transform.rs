@@ -1,4 +1,4 @@
-//! fork: UPSTREAM.md › Free Transform Path box on selected anchors
+//! fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
 //!
 //! Free Transform Path the way Magnus's Vector app (Illustrator) does it: the canvas menu's Free
 //! Transform Path opens the on-canvas box (never the numeric dialog), from the Pen too, and when

@@ -214,7 +214,7 @@ fn filter_event_before_tool(
     {
         return None;
     }
-    // fork: Live Corners widgets on selected corner anchors (UPSTREAM.md › Live corners on paths).
+    // fork(vector-tools): Live Corners widgets on selected corner anchors (UPSTREAM.md › Live corners on paths).
     if crate::hr_live_corners::pointer(app, raw, mods) {
         return None;
     }
@@ -531,11 +531,11 @@ fn fork_tool_event(app: &mut PhotocraftApp, tool: Tool, ev: ToolEvent, mods: egu
         return true;
     }
     match tool {
-        // UPSTREAM.md › Shape Builder tool.
+        // fork(vector-tools): UPSTREAM.md › Shape Builder tool.
         Tool::ShapeBuilder => crate::hr_shape_builder::pointer(app, ev, mods),
-        // UPSTREAM.md › Scissors tool.
+        // fork(vector-tools): UPSTREAM.md › Scissors tool.
         Tool::Scissors => crate::hr_scissors::pointer(app, ev),
-        // UPSTREAM.md › Illustrator-style vector tools.
+        // fork(vector-tools): UPSTREAM.md › Illustrator-style vector tools.
         t if crate::hr_vector_tools::is_tool(t) => crate::hr_vector_tools::pointer(app, ev, mods),
         _ => return false,
     }

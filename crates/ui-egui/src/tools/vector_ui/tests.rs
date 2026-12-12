@@ -145,7 +145,7 @@ fn paths_context_menu_uses_the_clicked_row_and_dispatches_commands() {
     let doc = &app.session.active().unwrap().doc;
     let first = path_rows(doc, None).into_iter().find(|r| r.name == "First").unwrap();
     let entries = path_context_actions(&first, doc, None);
-    // fork: Path to Shape comes first (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): Path to Shape comes first (UPSTREAM.md › Vector-style path tools).
     assert_eq!(entries[0].1, "path.toShape");
     assert_eq!(entries[1].1, "path.toSelection");
     assert_eq!(entries[1].2["name"], "First");

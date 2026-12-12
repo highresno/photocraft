@@ -19,13 +19,13 @@ use crate::commands::CommandSpec;
 use crate::vector_cmds::{bad, has_doc, layer_id, nums, path_json, path_mut, pt, with_shape};
 use crate::{Result, Session};
 
-// fork: Live corners on paths (UPSTREAM.md).
+// fork(vector-tools): Live corners on paths (UPSTREAM.md).
 mod hr_round_corners;
 pub(crate) use hr_round_corners::specs as hr_round_corners_specs;
-// fork: Scissors tool (UPSTREAM.md).
+// fork(vector-tools): Scissors tool (UPSTREAM.md).
 mod hr_cut;
 pub(crate) use hr_cut::specs as hr_cut_specs;
-// fork: Join and Cut at Selected Anchor Points (UPSTREAM.md › Contextual task bar).
+// fork(vector-tools): Join and Cut at Selected Anchor Points (UPSTREAM.md › Contextual task bar).
 mod hr_join;
 pub(crate) use hr_join::specs as hr_join_specs;
 
@@ -98,7 +98,7 @@ fn edit_path(s: &mut Session, cmd: &str, p: &Value, label: &str, f: impl FnOnce(
     let shape = layer.filter(|id| s.active().and_then(|d| d.doc.layer(*id)).is_some_and(|l| matches!(l.content, LayerContent::Shape(_))));
     let path = match shape {
         Some(id) => with_shape(s, id, label, |sh, l| {
-            // fork: with Live Corners the sharp path is edited and rounded again (UPSTREAM.md ›
+            // fork(vector-tools): with Live Corners the sharp path is edited and rounded again (UPSTREAM.md ›
             // Live corners on paths).
             let edited = crate::hr_live_corners::edit(sh, l, f).map_err(|e| bad(cmd, e))?;
             sh.live = None;
@@ -283,7 +283,7 @@ fn set_operation(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
-// fork: UPSTREAM.md › Free Transform Path box on selected anchors
+// fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
 /// Free Transform Path on selected anchors (Vector/Illustrator style): only the listed knots
 /// move, each with both handles, through `matrix` (affine) or the box `rect` → `quad`.
 fn transform_anchors(s: &mut Session, p: &Value) -> Result<Value> {
@@ -349,7 +349,7 @@ pub fn specs() -> Vec<CommandSpec> {
         journal: true,
     };
     vec![
-        // fork: UPSTREAM.md › Free Transform Path box on selected anchors
+        // fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
         spec("path.transformAnchors", "Transform Path", r#""anchors":[[subpath,knot],…],"matrix":[a,b,c,d,e,f]? | "rect":[x0,y0,x1,y1]+"quad":[[x,y]×4] (only these knots move, each with its handles; Free Transform Path's box on selected anchors)"#.into(), transform_anchors),
         spec("path.moveAnchors", "Drag Anchor Points", r#""anchors":[[subpath,knot],…],"move":[dx,dy],"curvature":bool=false (anchors move with their handles; Direct Selection drag. curvature = the Curvature Pen's drag: every smooth knot of the touched subpaths gets its handles recomputed so the curve flows through the anchors),"stepName":"Drag Path"? (History step name; the Convert Point tool sends it when it drags a whole path; default "Drag Anchor Points"; any other value is refused)"#.into(), move_anchors),
         spec(

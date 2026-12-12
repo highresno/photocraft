@@ -164,7 +164,7 @@ fn options(p: &Value) -> Result<(f64, bool, bool)> {
 }
 
 fn pathfinder(s: &mut Session, p: &Value) -> Result<Value> {
-    let _linked = super::hr_linked::scope(super::hr_linked::Mode::Detach); // fork: UPSTREAM.md › Linked Duplicate
+    let _linked = super::hr_linked::scope(super::hr_linked::Mode::Detach); // fork(vector-tools): UPSTREAM.md › Linked Duplicate
     let name = p.get("op").and_then(Value::as_str).ok_or_else(|| bad(CMD, "missing `op`"))?;
     let &(_, op, label) = OPS.iter().find(|(n, _, _)| *n == name).ok_or_else(|| bad(CMD, format!("unknown `op` \"{name}\"")))?;
     let (precision, remove_redundant, remove_unpainted) = options(p)?;

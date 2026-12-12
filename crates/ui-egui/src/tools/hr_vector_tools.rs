@@ -1,4 +1,4 @@
-//! fork: the Illustrator-style vector tools (UPSTREAM.md › Illustrator-style vector tools), each
+//! fork(vector-tools): the Illustrator-style vector tools (UPSTREAM.md › Illustrator-style vector tools), each
 //! a drag turned into one engine command (one History step):
 //!
 //! - Vector Pencil (N): `vector.pencil`, a smooth shape from a freehand drag; starting at an end
@@ -336,7 +336,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
         }
         if let Some(t) = &trail {
             let line: Vec<Pos2> = t.iter().map(|q| to_scr(*q)).collect();
-            painter.add(egui::Shape::line(line, Stroke::new((2.0 * r).max(1.0), Color32::from_rgba_unmultiplied(230, 70, 70, 70))));
+            painter.add(egui::Shape::line(line, Stroke::new((2.0 * r).max(1.0), crate::hr_tokens::with_alpha(crate::hr_tokens::CUT, 70))));
         }
         return;
     }
@@ -346,7 +346,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
         painter.circle_stroke(to_scr(h), app.ui.tool_options.hr_vtool_size / 2.0, Stroke::new(1.0, accent.gamma_multiply(0.6)));
     }
     if let Some(t) = trail {
-        let color = if tool == Tool::Knife { Color32::from_rgb(230, 70, 70) } else { accent };
+        let color = if tool == Tool::Knife { crate::hr_tokens::CUT } else { accent };
         let mut pts = t;
         if tool == Tool::Knife
             && alt

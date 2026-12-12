@@ -1,4 +1,4 @@
-//! fork: Linked Duplicate, linked vector shapes (UPSTREAM.md › Linked Duplicate), like Blender's
+//! fork(vector-tools): Linked Duplicate, linked vector shapes (UPSTREAM.md › Linked Duplicate), like Blender's
 //! linked data: several shape layers share ONE geometry (path and live shape settings) while each
 //! keeps its own fill, stroke, effects, opacity and blending.
 //!

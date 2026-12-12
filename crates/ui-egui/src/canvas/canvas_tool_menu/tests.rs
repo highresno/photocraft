@@ -963,7 +963,7 @@ fn pen_menu_has_all_reference_rows_in_order_and_guards_unavailable_actions() {
     assert_eq!(
         labels,
         vec![
-            // fork: UPSTREAM.md › Vector-style path tools.
+            // fork(vector-tools): UPSTREAM.md › Vector-style path tools.
             Some("Path to Shape"),
             Some("Shape to Path"),
             None,
@@ -1024,7 +1024,7 @@ fn pen_menu_creates_mask_deletes_path_and_opens_named_path_dialogs() {
     assert!(st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| l.vector_mask.is_some()));
     // The new vector mask's path becomes the active one (#4728); pick the Work Path again.
     assert_eq!(app.ui.selected_path.as_deref(), Some("layer"));
-    // fork: the mask uses the Work Path up, in the same undo step (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): the mask uses the Work Path up, in the same undo step (UPSTREAM.md › Vector-style path tools).
     assert!(app.session.active().unwrap().doc.work_path.is_none());
     work_path(&mut app);
     app.ui.selected_path = Some("work".into());

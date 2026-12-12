@@ -61,7 +61,7 @@ pub fn pen_down(app: &mut PhotocraftApp, x: f64, y: f64, shift: bool) {
         resuming = true;
     }
     let Some(owner) = capture_pen_owner(app) else { return };
-    // fork: Smart Guides place a new anchor, as in Vector (UPSTREAM.md › Vector-style path tools).
+    // fork(vector-tools): Smart Guides place a new anchor, as in Vector (UPSTREAM.md › Vector-style path tools).
     let guided = crate::hr_path_guides::pen_point(app, [x, y], shift).map(|(p, _)| p);
     let pen = app.ui.pen.get_or_insert_with(PenPath::default);
     if pen.owner.is_none() {
@@ -346,14 +346,14 @@ pub fn pen_enter(app: &mut PhotocraftApp) {
     let work_path = |app: &PhotocraftApp| app.session.active().and_then(|st| st.doc.work_path.clone());
     let curvature = app.ui.pen.as_ref().is_some_and(|p| p.curvature);
     let before = work_path(app);
-    // fork: the finished path stays selected and shown, as in Vector, so the next one joins it
+    // fork(vector-tools): the finished path stays selected and shown, as in Vector, so the next one joins it
     // instead of replacing it (UPSTREAM.md › Vector-style path tools).
     if pen_commit(app, false) && !curvature && work_path(app) != before && !KEEP_FINISHED_PATH {
         deselect_finished_work_path(app);
     }
 }
 
-/// fork: Enter leaves the finished path selected (UPSTREAM.md › Vector-style path tools).
+/// fork(vector-tools): Enter leaves the finished path selected (UPSTREAM.md › Vector-style path tools).
 const KEEP_FINISHED_PATH: bool = true;
 
 /// Deselect and hide the Work Path a finished path just went into. Callers check that it did: a

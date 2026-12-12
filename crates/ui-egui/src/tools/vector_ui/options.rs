@@ -64,7 +64,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
         };
         crate::widgets::dropdown_enabled(ui, "pen-mode", tl!("Mode"), &mut o.vector_mode, &opts, 80.0, |m| m != "pixels");
         crate::widgets::vline(ui, 22.0);
-        // fork: Shape mode shows the shape tools' Fill, swap, Stroke colour, width and dashes, as
+        // fork(vector-tools): Shape mode shows the shape tools' Fill, swap, Stroke colour, width and dashes, as
         // Vector's Pen does (UPSTREAM.md › Vector-style path tools).
         if o.vector_mode == "shape" {
             crate::shape_options::options_bar(app, ui, tool, true);
@@ -105,7 +105,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
     let paint = !(is_shape_tool(tool) && draws_path(&app.ui.tool_options));
     crate::shape_options::options_bar(app, ui, tool, paint);
     if tool == Tool::DirectSelection {
-        crate::hr_live_corners::options_field(app, ui); // fork: UPSTREAM.md › Live corners on paths
+        crate::hr_live_corners::options_field(app, ui); // fork(vector-tools): UPSTREAM.md › Live corners on paths
     }
     // Photoshop-style arrowhead settings at the right of Line options.
     if tool == Tool::Line {
@@ -283,7 +283,7 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
                 }
                 picks.push((false, change));
             }
-            // fork: the options bar's Swap Fill and Stroke button here too (UPSTREAM.md › Vector-style path tools).
+            // fork(vector-tools): the options bar's Swap Fill and Stroke button here too (UPSTREAM.md › Vector-style path tools).
             swap_clicked = crate::hr_shape_paint::swap_button(ui);
             ui.label(egui::RichText::new(tl!("Stroke")).color(t.text_dim).size(12.0));
             crate::hr_shape_paint::mark_mixed(ui, mix_stroke);
@@ -335,7 +335,7 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
                 PaintChange::None | PaintChange::Gradient(_) => {}
             }
         }
-        crate::hr_shape_paint::swap_if(app, swap_clicked); // fork: UPSTREAM.md › Vector-style path tools
+        crate::hr_shape_paint::swap_if(app, swap_clicked); // fork(vector-tools): UPSTREAM.md › Vector-style path tools
     }
     if let Some(live) = &sh.live
         && crate::props_layout::section(ui, "liveShape", tl!("Shape"))

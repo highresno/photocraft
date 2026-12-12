@@ -1,4 +1,4 @@
-//! fork: the Shape Builder, Vector's (Illustrator's) way of merging and deleting the areas where
+//! fork(vector-tools): the Shape Builder, Vector's (Illustrator's) way of merging and deleting the areas where
 //! vector shapes overlap (UPSTREAM.md › Shape Builder tool). The shapes it works on are the
 //! selected vector shapes, and every shape of a Vector layer that is selected or holds a selected
 //! shape. Their filled areas are cut into regions wherever coverage changes (Vector's planar
@@ -124,7 +124,7 @@ fn region_at(regions: &[(po::Region, Rect)], q: Point) -> Option<usize> {
 }
 
 fn shape_builder(s: &mut Session, p: &Value) -> Result<Value> {
-    let _linked = super::hr_linked::scope(super::hr_linked::Mode::Detach); // fork: UPSTREAM.md › Linked Duplicate
+    let _linked = super::hr_linked::scope(super::hr_linked::Mode::Detach); // fork(vector-tools): UPSTREAM.md › Linked Duplicate
     let pts = points(p)?;
     let erase = p.get("erase").and_then(Value::as_bool).unwrap_or(false);
     let b = build(s, CMD)?;

@@ -119,7 +119,7 @@ pub(crate) const GPU_OUTPUT: u32 = u32::MAX;
 
 /// The document to render: the committed one, or a clone with the live adjustment preview applied.
 pub(crate) fn display_doc(app: &mut PhotocraftApp, idx: usize) -> (std::sync::Arc<Document>, u64) {
-    // fork: a shape follows its points while they are dragged (UPSTREAM.md › Shapes follow point edits live).
+    // fork(vector-tools): a shape follows its points while they are dragged (UPSTREAM.md › Shapes follow point edits live).
     if let Some(shown) = crate::hr_live_shape::display_doc(app, idx) {
         return shown;
     }
