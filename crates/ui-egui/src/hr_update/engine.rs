@@ -248,7 +248,7 @@ pub fn rename_shortcuts(home: &Path) {
 }
 
 fn run(c: &mut Command) -> Result<String, String> {
-    let out = c.output().map_err(|e| format!("could not run git: {e}"))?;
+    let out = c.output().map_err(|e| format!("could not run {}: {e}", c.get_program().to_string_lossy()))?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     } else {
@@ -410,6 +410,7 @@ fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBoo
     send(BUILD, 2, 8.0, String::new());
     let logs = home.join("logs");
     let _ = std::fs::create_dir_all(&logs);
+    prune(&logs, "build-", KEEP_BUILD_LOGS);
     let log_path = logs.join(format!("build-{}.log", short(&commit)));
     let target = home.join("target");
     let mut cmd = Command::new("cargo");
@@ -517,6 +518,23 @@ fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBoo
     Ok(JobMsg::Ready { commit, message })
 }
 
+/// How many build logs `logs/` keeps (one is written per update).
+const KEEP_BUILD_LOGS: usize = 20;
+
+/// Deletes all but the `keep` newest files in `dir` whose names start with `prefix`. Best effort.
+pub fn prune(dir: &Path, prefix: &str, keep: usize) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = entries
+        .filter_map(Result::ok)
+        .filter(|e| e.file_name().to_string_lossy().starts_with(prefix) && e.file_type().is_ok_and(|t| t.is_file()))
+        .map(|e| (e.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH), e.path()))
+        .collect();
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    for (_, path) in files.into_iter().skip(keep) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 /// Files a GitHub issue in [`REPO`] (the AI reads them) with `body`; best effort, on its own thread.
 pub fn report(title: String, body: String) {
     let _ = std::thread::Builder::new().name("report".into()).spawn(move || {
@@ -601,6 +619,22 @@ mod tests {
         assert_eq!(ago(0, 26 * 60), "26 min ago");
         assert_eq!(ago(0, 3 * 3600), "3 h ago");
         assert_eq!(ago(0, 2 * 86_400), "2 d ago");
+    }
+
+    #[test]
+    fn prune_keeps_only_the_newest_matching_files() {
+        let dir = std::env::temp_dir().join(format!("hr-prune-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for i in 0..5 {
+            std::fs::write(dir.join(format!("build-{i}.log")), b"").unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        std::fs::write(dir.join("hr.log"), b"").unwrap();
+        prune(&dir, "build-", 2);
+        let mut left: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, ["build-3.log", "build-4.log", "hr.log"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

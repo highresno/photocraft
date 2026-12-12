@@ -510,6 +510,8 @@ impl Hr {
             if let Err(e) = std::fs::write(dir.join(&self.running), b"ok") {
                 log::warn!("Updates: could not write the health marker: {e}");
             }
+            // One marker per started build: keep the newest few, not every build since setup.
+            engine::prune(&dir, "", 20);
         }
         if now.duration_since(self.started) < HEALTH_AFTER + Duration::from_secs(10) && now >= self.event_poll {
             self.event_poll = now + Duration::from_millis(500);
