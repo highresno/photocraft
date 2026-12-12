@@ -1,4 +1,4 @@
-//! fork: Lens Flare with any number of flares, each placed, sized, turned and tuned on its own
+//! fork(pixel-effects): Lens Flare with any number of flares, each placed, sized, turned and tuned on its own
 //! (UPSTREAM.md › Lens Flare). Upstream's single-flare Photoshop match is `lens_flare.rs`.
 //!
 //! Each flare is drawn from procedural elements:
@@ -131,7 +131,7 @@ impl HrDirt {
     }
 }
 
-/// fork: a group of a flare's settings that its section header's check box turns off as a whole,
+/// fork(pixel-effects): a group of a flare's settings that its section header's check box turns off as a whole,
 /// keeping the values for when it is turned back on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -158,7 +158,7 @@ pub struct HrFlare {
     pub y: f32,
     /// Size in %, 100 = a quarter of the bounds' shorter side (10–400).
     pub size: f32,
-    /// fork: width along the angle against the height, in % (25–400, 100 = round): squashes the
+    /// fork(pixel-effects): width along the angle against the height, in % (25–400, 100 = round): squashes the
     /// whole flare, its ghosts included, into an oval turned with the angle.
     pub stretch: f32,
     /// Brightness in % (0–300).

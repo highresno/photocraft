@@ -1,4 +1,4 @@
-//! fork: Tonal Contrast: local contrast raised (or lowered) separately in the shadows, midtones and
+//! fork(pixel-effects): Tonal Contrast: local contrast raised (or lowered) separately in the shadows, midtones and
 //! highlights. Detail is the difference from a blur of `radius`; each pixel's tone (from the blur)
 //! picks how much of the three amounts it gets. Colours shift together, so hues stay.
 

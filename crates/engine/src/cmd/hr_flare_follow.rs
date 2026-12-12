@@ -1,4 +1,4 @@
-//! fork: points an effect places on the image follow its layer (UPSTREAM.md › Lens Flare). Lens
+//! fork(pixel-effects): points an effect places on the image follow its layer (UPSTREAM.md › Lens Flare). Lens
 //! Flare's flares and optical centre, Blur Gallery pins and the centres, lights and ends of other
 //! live effects are stored as fractions of the canvas. When an edit moves, scales or turns the
 //! layer, they are carried along by the same transform (sizes scale, angles turn) and the layer's

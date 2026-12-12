@@ -387,7 +387,7 @@ fn fx_tags_id() -> egui::Id {
     egui::Id::unique("hr-anim-fx-tags")
 }
 
-/// fork: tags for an effect's values (UPSTREAM.md › Lens Flare), for an editor that only knows
+/// fork(pixel-effects, animation): tags for an effect's values (UPSTREAM.md › Lens Flare), for an editor that only knows
 /// its fields: [`fx_tag`] hands them out by slot this frame.
 pub(crate) fn set_fx_tags(app: &PhotocraftApp, ctx: &egui::Context, layer: LayerId, stage: u64, slots: &[u16]) {
     let n = ctx.cumulative_pass_nr();

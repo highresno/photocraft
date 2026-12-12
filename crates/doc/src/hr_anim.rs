@@ -20,7 +20,7 @@ pub enum HrProp {
     Scale,
     /// Turn, in degrees (clockwise on screen).
     Rotation,
-    /// fork: one value of a live effect (UPSTREAM.md › Lens Flare): the effect is the layer's
+    /// fork(pixel-effects, animation): one value of a live effect (UPSTREAM.md › Lens Flare): the effect is the layer's
     /// Effects stage with id `stage` (its `"__hrId"`), the value is `slot` (see [`fx_value`]).
     Fx {
         stage: u64,
@@ -119,7 +119,7 @@ impl HrProp {
 }
 
 // ---------------------------------------------------------------------------------------------
-// fork: animated effect values (UPSTREAM.md › Lens Flare). A slot names one number in an Effects
+// fork(pixel-effects, animation): animated effect values (UPSTREAM.md › Lens Flare). A slot names one number in an Effects
 // stage's params: Lens Flare's flare `slot / 16`, field `slot % 16` (more fields from [`FX_MORE`],
 // stage-level Light from Image values from [`FX_IMAGE`]), or the optical centre
 // ([`FX_OPTICAL_X`], [`FX_OPTICAL_Y`]).

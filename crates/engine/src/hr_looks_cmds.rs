@@ -1,4 +1,4 @@
-//! fork: the commands of Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and
+//! fork(pixel-effects): the commands of Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and
 //! Volumetric Light (UPSTREAM.md › Light and retro effects), and Smart Glow (UPSTREAM.md › Smart
 //! Glow). They run through
 //! [`crate::filters::run_filter`] like every filter, so they become live Effects.

@@ -1,4 +1,4 @@
-//! fork: Progressive Blur: sharp at one side of the picture, growing to a full blur at the other.
+//! fork(pixel-effects): Progressive Blur: sharp at one side of the picture, growing to a full blur at the other.
 //! The direction is a document angle (counter-clockwise from three o'clock); `start` and `end`
 //! (0–100 % along it) are where the blur begins and where it reaches `radius`.
 

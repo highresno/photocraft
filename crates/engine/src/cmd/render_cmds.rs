@@ -99,13 +99,13 @@ fn flame_paths(s: &Session, p: &Value) -> Option<Vec<Vec<(f32, f32)>>> {
     (!polys.is_empty()).then_some(polys)
 }
 
-/// Draws `prims` onto the target layer as one undo step. fork: on a pixel layer it is a live
+/// Draws `prims` onto the target layer as one undo step. fork(pixel-effects): on a pixel layer it is a live
 /// Effect with params `live_p`, unless `"destructive": true` (UPSTREAM.md › Effects menu).
 fn draw(s: &mut Session, cmd: &str, label: &str, p: &Value, live_p: &Value, prims: Vec<Prim>, extra: Value) -> Result<Value> {
     let want_new = p.get("newLayer").and_then(Value::as_bool).unwrap_or(false);
     let target = p.get("layer").map(|_| crate::commands::layer_param(s, p)).transpose()?;
     let count = prims.len();
-    // fork: a targeted channel or some colour channels keep drawing pixels, as before.
+    // fork(pixel-effects): a targeted channel or some colour channels keep drawing pixels, as before.
     let destructive = p.get("destructive").and_then(Value::as_bool) == Some(true)
         || crate::channel_cmds::edits_channel(s)
         || crate::color_channels::target(s, p).ok().flatten().is_some();
@@ -166,7 +166,7 @@ fn run_flame(s: &mut Session, p: &Value) -> Result<Value> {
     let found = flame_paths(s, p);
     let used_path = found.is_some();
     let prims = flame_prims(p, found.clone(), canvas(s)?)?;
-    // fork: a live Flame keeps the path it followed (UPSTREAM.md › Effects menu).
+    // fork(pixel-effects): a live Flame keeps the path it followed (UPSTREAM.md › Effects menu).
     let mut live_p = p.clone();
     if let (Some(o), Some(paths)) = (live_p.as_object_mut(), found) {
         o.insert(LIVE_PATHS.into(), json!(paths.iter().map(|pl| pl.iter().map(|(x, y)| [*x, *y]).collect::<Vec<_>>()).collect::<Vec<_>>()));
@@ -174,7 +174,7 @@ fn run_flame(s: &mut Session, p: &Value) -> Result<Value> {
     draw(s, "filter.render.flame", "Flame…", p, &live_p, prims, json!({ "usedPath": used_path }))
 }
 
-/// fork: the polylines a live Flame follows, kept in its params.
+/// fork(pixel-effects): the polylines a live Flame follows, kept in its params.
 const LIVE_PATHS: &str = "__paths";
 
 /// Flame's primitives for `p` along `paths` (else the default path over `c`).
@@ -239,7 +239,7 @@ fn frame_prims(p: &Value, c: Rect) -> Result<(Vec<Prim>, &'static str)> {
     Ok((prims, name))
 }
 
-/// fork: a live Flame, Tree or Picture Frame drawn again onto `surf` (the layer's pixels in its
+/// fork(pixel-effects): a live Flame, Tree or Picture Frame drawn again onto `surf` (the layer's pixels in its
 /// Effects list) over `canvas` (UPSTREAM.md › Effects menu). `None` for other ids or bad params.
 pub(crate) fn apply_to_surface(id: &str, params: &Value, surf: &Surface, canvas: Rect) -> Option<Surface> {
     let prims = match id {

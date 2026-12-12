@@ -1431,7 +1431,7 @@ pub mod guide_layout_ui;
 pub mod history_options_ui;
 pub mod hr_bleed_guide; // fork: UPSTREAM.md › New Bleed Guide
 pub(crate) mod hr_card_prompt; // fork: UPSTREAM.md › Prompts as menu cards
-pub(crate) mod hr_flare_pins; // fork: UPSTREAM.md › Lens Flare
+pub(crate) mod hr_flare_pins; // fork(pixel-effects): UPSTREAM.md › Lens Flare
 pub(crate) mod hr_menu_prompt; // fork: UPSTREAM.md › Save prompt as a menu
 pub mod hr_palette; // fork(search-names): UPSTREAM.md › Command search with favorites
 pub mod hr_smart_fx_prompt; // fork(smart-objects-io): UPSTREAM.md › Effects on Convert to Smart Object

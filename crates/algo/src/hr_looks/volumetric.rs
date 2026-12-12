@@ -1,4 +1,4 @@
-//! fork: Volumetric Light: a light placed in the picture, its beams through the air and the haze
+//! fork(pixel-effects): Volumetric Light: a light placed in the picture, its beams through the air and the haze
 //! it lights. The haze thickens with distance (Depth Anything when it is downloaded, else a guess
 //! that the top of the picture is farther), and the subject can stay clear of it. Beams come from
 //! the bright, open parts of the picture streaming away from the light.

@@ -1,4 +1,4 @@
-//! fork: lens dirt (UPSTREAM.md › Lens Flare). Dust, smudges and scratches on the front glass are
+//! fork(pixel-effects): lens dirt (UPSTREAM.md › Lens Flare). Dust, smudges and scratches on the front glass are
 //! invisible until a bright light falls on them; then they glow with its colour. The textures are
 //! procedural (our own), in image coordinates, so the dirt stays put on the "glass" while the flare
 //! moves over it, like on a real lens.
@@ -66,7 +66,7 @@ fn dust(x: f32, y: f32, cell: f32, seed: u32) -> f32 {
     v
 }
 
-/// fork: how many octaves of fractal noise with a base period of `period` pixels it takes to
+/// fork(pixel-effects): how many octaves of fractal noise with a base period of `period` pixels it takes to
 /// reach fine detail of about two pixels, so the noise stays sharp on large images (at least
 /// `min`, at most 12).
 pub(crate) fn octaves(period: f32, min: u32) -> u32 {

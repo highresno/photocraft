@@ -1,4 +1,4 @@
-//! fork: a small whole-picture analysis shared by every tile of one run (UPSTREAM.md › Light and
+//! fork(pixel-effects): a small whole-picture analysis shared by every tile of one run (UPSTREAM.md › Light and
 //! retro effects), and the subject finder Rim Light and Volumetric Light use.
 
 use std::sync::{Arc, Mutex, PoisonError};

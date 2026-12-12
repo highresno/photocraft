@@ -43,13 +43,13 @@ pub fn is_live(id: &str) -> bool {
 const PLACE_AFTER: &[(&str, &str)] = &[
     ("file.newFromClipboard", "file.new"),
     ("filter.render.relight", "filter.render.lightingEffects"),
-    ("filter.render.hrLensFlare", "filter.render.fibers"), // fork: UPSTREAM.md › Lens Flare
-    // fork: UPSTREAM.md › Light and retro effects
+    ("filter.render.hrLensFlare", "filter.render.fibers"), // fork(pixel-effects): UPSTREAM.md › Lens Flare
+    // fork(pixel-effects): UPSTREAM.md › Light and retro effects
     ("filter.blur.hrProgressiveBlur", "filter.blur.motionBlur"),
     ("filter.sharpen.hrTonalContrast", "filter.sharpen.smartSharpen"),
     ("filter.render.hrRimLight", "filter.render.lightingEffects"),
     ("filter.render.hrVolumetricLight", "filter.render.hrRimLight"),
-    ("filter.stylize.hrSmartGlow", "filter.stylize.wind"), // fork: UPSTREAM.md › Smart Glow
+    ("filter.stylize.hrSmartGlow", "filter.stylize.wind"), // fork(pixel-effects): UPSTREAM.md › Smart Glow
     ("view.resetView", "view.flipHorizontal"),
     ("filter.other.colorToAlpha", "filter.other.offset"),
 ];

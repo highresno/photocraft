@@ -1,4 +1,4 @@
-//! fork: Lens Flare's flares, placed and tuned on the image like Field Blur's pins (UPSTREAM.md ›
+//! fork(pixel-effects): Lens Flare's flares, placed and tuned on the image like Field Blur's pins (UPSTREAM.md ›
 //! Lens Flare). While the filter's dialog or the live effect's settings window is open:
 //!
 //! - a click on the image adds a flare (with the selected one's look), and selects it;
@@ -111,7 +111,7 @@ fn circle_radius(b: [f64; 4], f: &HrFlare, xf: &ViewXform) -> f32 {
     ((unit(b, f) * 1.15) as f32 * xf.zoom_x()).max(MIN_CIRCLE)
 }
 
-/// fork: the size oval's screen half-axes: along the flare's angle (the stretch) and across it.
+/// fork(pixel-effects): the size oval's screen half-axes: along the flare's angle (the stretch) and across it.
 fn oval(b: [f64; 4], f: &HrFlare, xf: &ViewXform) -> (f32, f32) {
     let r = circle_radius(b, f, xf);
     (r * f.stretch / 100.0, r)
@@ -265,7 +265,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             for (label, key, v, range, unit) in rows {
                 value_row(ui, label, flare_slot(i, key), v, range, unit, false);
             }
-            // fork: each part of the flare is a group its header's box turns off (UPSTREAM.md ›
+            // fork(pixel-effects): each part of the flare is a group its header's box turns off (UPSTREAM.md ›
             // Section headers with on/off); a setting sits in the group it changes most.
             part_section(ui, fl, HrFlarePart::Core, "hr-flare-core", tl!("Core"), false, |ui, fl| {
                 value_row(ui, "Core Brightness", flare_slot(i, "core"), &mut fl.core, 0.0..=300.0, "%", false);

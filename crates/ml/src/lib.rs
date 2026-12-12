@@ -198,7 +198,7 @@ pub fn upscale(img: Image<'_>) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
     }
 }
 
-/// fork: Depth Anything V2 (small): how near each pixel is, `0..=1` (1 = nearest), over the
+/// fork(pixel-effects): Depth Anything V2 (small): how near each pixel is, `0..=1` (1 = nearest), over the
 /// whole image at the model's resolution. Volumetric Light's haze follows it.
 pub fn depth(img: Image<'_>) -> Result<Mask, Error> {
     #[cfg(not(target_arch = "wasm32"))]

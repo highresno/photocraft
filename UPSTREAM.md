@@ -482,6 +482,7 @@ the same commit. Format:
   its search aliases, keep ours in `FEATURES` and add theirs.
 
 ### Smart Glow (since 2026-12-08)
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
 - What: Effects › Stylize › Smart Glow (Pixel Effects tab; live like every filter, so it works on
   pixel, Vector, type and group layers). Light from an emissive surface, like a 3D renderer's
   compositor glare: **Style** Bloom (hot and tight near the source, fading wide and smooth) or Fog
@@ -837,6 +838,7 @@ the same commit. Format:
   can go if upstream adds its own.
 
 ### Lens Flare (since 2026-12-07)
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
 - What: Filter › Render › Lens Flare… (and the Add Effect menu) is a new live effect with any
   number of flares, edited on the image like Field Blur: click adds a flare, drag moves it (Alt
   copies), the dashed circle sizes it, the small ring sets intensity (one turn = 300 %), the square
@@ -904,6 +906,8 @@ the same commit. Format:
     already changed, or whose artboard moved with it (points are board fractions).
   - On sync: if upstream changes `translate` in `moves.rs`, keep the fork line after
     `move_layers_wrapped`.
+- 2026-12-12: at low Fill the flare's light stays, like Smart Glow's (`doc/src/hr_fill.rs`
+  `FILL_FREE_LIGHTS` listed only the classic flare).
 
 ### Edit Artboards toggle (since 2026-12-07)
 - Area: [docs/fork/artboards.md](docs/fork/artboards.md)
@@ -3874,6 +3878,7 @@ the same commit. Format:
 - On sync: if upstream gives the vector mask its own thumbnail menu, drop ours.
 
 ### Live Lens Blur depth (since 2026-12-06)
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
 - What: Lens Blur stays a live effect when its depth comes from an alpha channel or the layer
   mask (it used to refuse to be live). The depth is read from the document at render time and the
   effect re-renders when that channel or mask changes.
@@ -4137,6 +4142,7 @@ the same commit. Format:
   the arrow tools in `type_layer_at`.
 
 ### Light and retro effects (since 2026-12-07)
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
 - What: six new effects, all live (Effects list, Adjustment Layers) or destructive like any filter,
   ideas taken from Compositor's feature list (MIT, Swift; no code copied, written from scratch):
   Effects › Blur › Progressive Blur… (sharp to blurred along a direction), Effects › Sharpen ›
@@ -4160,8 +4166,11 @@ the same commit. Format:
   `dialogs/filter_dialog.rs` (full-resolution preview, angle dials), `menus/items.rs` (`PLACE_AFTER`).
 - On sync: new `FilterParams` matches in `crates/algo/src/lib.rs` need the `HrLook` arm; keep the
   `hr_prepared` lines in `apply_tiled_with_impl`.
+- 2026-12-12: Search finds each of them (and Lens Flare) by other apps' names (`hr_labels.rs`
+  FEATURES: Light Rays, God Rays, Clarity, Gradient Blur, 1-Bit, CRT…).
 
 ### Flame, Tree and Picture Frame are live (since 2026-12-07)
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
 - What: Effects › Render › Flame…, Tree… and Picture Frame… on a pixel layer add a live Effect
   (changeable later) instead of drawing into the pixels. A live Flame keeps the path it followed
   (`__paths` in its params). New layer, a locked layer, a targeted channel or some colour

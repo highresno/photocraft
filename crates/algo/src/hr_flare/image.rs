@@ -1,4 +1,4 @@
-//! fork: light from the image (UPSTREAM.md › Lens Flare). With it on, the image's own highlights
+//! fork(pixel-effects): light from the image (UPSTREAM.md › Lens Flare). With it on, the image's own highlights
 //! flare too, as the screen-space technique John Chapman describes: the parts brighter than the
 //! threshold are bloomed, mirrored through the optical centre as ghosts (each the lens's ghost
 //! magnification, blurred by its size and tinted by its coating), and smeared sideways into a

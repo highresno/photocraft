@@ -243,7 +243,7 @@ pub(crate) fn after_edit(before: &Document, doc: &mut Document) {
                     sets.push((l.id, prop, v));
                 }
             }
-            // fork: effect values (Lens Flare) key the same way (UPSTREAM.md › Lens Flare).
+            // fork(pixel-effects, animation): effect values (Lens Flare) key the same way (UPSTREAM.md › Lens Flare).
             for (stage, slot) in hr_anim::fx_slots(l) {
                 let prop = HrProp::Fx { stage, slot };
                 let animated = t.hr_tracks.iter().any(|tr| tr.layer == l.id && tr.prop == prop && !tr.keys.is_empty());

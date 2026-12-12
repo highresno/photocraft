@@ -1,4 +1,4 @@
-//! fork: Dither: the picture in a few tones of chunky pixels, as old computers and 1-bit games drew
+//! fork(pixel-effects): Dither: the picture in a few tones of chunky pixels, as old computers and 1-bit games drew
 //! it. Error diffusion (Atkinson, Floyd–Steinberg), ordered Bayer matrices, halftone screens, 8 × 8
 //! fill patterns and ASCII characters. The patterns and the character bitmaps are our own.
 
@@ -375,7 +375,7 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
                     };
                     let i = ((y - out.y0) as usize * ow + (x - out.x0) as usize) * n;
                     if let Some(px) = data.get_mut(i..i + n) {
-                        let a = if ctx.alpha { px[n - 1] } else { 1.0 };
+                        let a = if ctx.alpha { px.last().copied().unwrap_or(1.0) } else { 1.0 };
                         set_rgba(ctx, px, [colour[0], colour[1], colour[2], a]);
                     }
                 }

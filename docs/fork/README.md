@@ -35,7 +35,7 @@ log for upstream syncs; each of its entries belongs to one area below.
 | 12 | Vector tools (pen/path, Shape Builder, Scissors, Live Corners, Join, linked shapes) | `vector-tools` | [vector-tools.md](vector-tools.md) | 2026-12-12 |
 | 13 | Vector panels (Stroke, Align, Merge Shapes, fill/stroke chips, gradients) | `vector-panels` | [vector-panels.md](vector-panels.md) | no |
 | 14 | Live Effects core (effect list, effect layers, Effects menu, live adjustments, async renders) | `live-effects` | [live-effects.md](live-effects.md) | 2026-12-12 |
-| 15 | Pixel effects (Lens Flare, Smart Glow, light/retro, Flame/Tree/Frame, Lens Blur depth) | `pixel-effects` | [pixel-effects.md](pixel-effects.md) | no |
+| 15 | Pixel effects (Lens Flare, Smart Glow, light/retro, Flame/Tree/Frame, Lens Blur depth) | `pixel-effects` | [pixel-effects.md](pixel-effects.md) | 2026-12-12 |
 | 16 | Vector effects (Symmetry, Offset, Lattice, Trim, Halftone, Apply All) | `vector-effects` | [vector-effects.md](vector-effects.md) | no |
 | 17 | Artboards | `artboards` | [artboards.md](artboards.md) | 2026-12-12 |
 | 18 | Smart Objects, import and export (SVG, PSD, Photo files, copy layers) | `smart-objects-io` | [smart-objects-io.md](smart-objects-io.md) | 2026-12-12 |

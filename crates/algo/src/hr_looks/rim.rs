@@ -1,4 +1,4 @@
-//! fork: Rim Light: up to three coloured lights behind the subject, lighting its edges on their
+//! fork(pixel-effects): Rim Light: up to three coloured lights behind the subject, lighting its edges on their
 //! side, with a glow that wraps past the edge. The subject is a cut-out layer's own shape, else the
 //! Select Subject model's answer; without either the pixels stay as they are.
 

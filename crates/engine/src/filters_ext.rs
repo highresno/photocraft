@@ -182,7 +182,7 @@ const PARAMS: &[(&str, Build)] = &[
         background: colour(p, "background", WHITE),
     }),
     ("filter.render.lensFlare", lens_flare),
-    ("filter.render.hrLensFlare", hr_lens_flare), // fork: UPSTREAM.md › Lens Flare
+    ("filter.render.hrLensFlare", hr_lens_flare), // fork(pixel-effects): UPSTREAM.md › Lens Flare
     ("filter.render.relight", |p| FilterParams::Relight {
         angle: f(p, "angle", 45.0).clamp(-180.0, 180.0),
         elevation: f(p, "elevation", 40.0).clamp(0.0, 90.0),
@@ -238,7 +238,7 @@ const PARAMS: &[(&str, Build)] = &[
 pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
     match PARAMS.iter().find(|(k, _)| *k == id) {
         Some((_, build)) => Some(build(p)),
-        // fork: UPSTREAM.md › Light and retro effects
+        // fork(pixel-effects): UPSTREAM.md › Light and retro effects
         None => crate::hr_looks_cmds::params_for(id, p).or_else(|| crate::gallery_cmds::params_for(id, p)),
     }
 }
@@ -319,7 +319,7 @@ fn lens_flare(p: &Value) -> FilterParams {
     }
 }
 
-/// fork: Lens Flare with any number of flares (UPSTREAM.md › Lens Flare). Without `flares`, one
+/// fork(pixel-effects): Lens Flare with any number of flares (UPSTREAM.md › Lens Flare). Without `flares`, one
 /// Zoom flare up and left of the centre.
 fn hr_lens_flare(p: &Value) -> FilterParams {
     use photocraft_algo::hr_flare::{HrFlare, HrFlareLens, MAX_FLARES};
@@ -818,7 +818,7 @@ pub fn specs() -> Vec<CommandSpec> {
             ["Filter", "Render"],
             r##"{"brightness":10..300=100,"centerX":0..1=0.5,"centerY":0..1=0.5,"lens":"zoom|prime35|prime105|moviePrime"} (normalized centre: 0..1 is the canvas; agents and actions may pass values outside it, which place the flare off the canvas unclamped)"##
         ),
-        // fork: UPSTREAM.md › Lens Flare
+        // fork(pixel-effects): UPSTREAM.md › Lens Flare
         cmd!(
             "filter.render.hrLensFlare",
             "Lens Flare…",

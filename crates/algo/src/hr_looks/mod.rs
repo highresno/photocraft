@@ -1,4 +1,4 @@
-//! fork: effects learned from Compositor's list (UPSTREAM.md › Light and retro effects):
+//! fork(pixel-effects): effects learned from Compositor's list (UPSTREAM.md › Light and retro effects):
 //! Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and Volumetric Light; and
 //! Smart Glow (UPSTREAM.md › Smart Glow).
 //!

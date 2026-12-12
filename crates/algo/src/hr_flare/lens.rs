@@ -1,4 +1,4 @@
-//! fork: ghosts from lens data (UPSTREAM.md › Lens Flare). Each lens is a small prescription of
+//! fork(pixel-effects): ghosts from lens data (UPSTREAM.md › Lens Flare). Each lens is a small prescription of
 //! our own (curvature, thickness, glass index per surface). A ghost is light reflected twice,
 //! back at surface `j` and forward again at surface `i`, before reaching the sensor. Tracing two
 //! paraxial rays along that path (the matrix method of Lee & Eisemann 2013, from the paper) gives

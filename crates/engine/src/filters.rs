@@ -215,7 +215,7 @@ pub(crate) fn apply_filter_to_surface_in(
     if let Some(kind) = id.strip_prefix("image.adjustments.") {
         return crate::adjust_cmds::adjust_as_filter(kind, params, surf);
     }
-    // fork: live Flame, Tree and Picture Frame (UPSTREAM.md › Effects menu).
+    // fork(pixel-effects): live Flame, Tree and Picture Frame (UPSTREAM.md › Effects menu).
     if let Some(out) = crate::render_cmds::apply_to_surface(id, params, surf, canvas) {
         return Ok(Some(out));
     }
@@ -224,7 +224,7 @@ pub(crate) fn apply_filter_to_surface_in(
         return Ok(crate::plugin_cmds::apply_to_surface(id, params, surf, selection, canvas));
     }
     let Some(mut fp) = params_for(id, params) else { return Ok(None) };
-    crate::cmd::hr_live_depth::fill(&mut fp); // fork: live Lens Blur depth
+    crate::cmd::hr_live_depth::fill(&mut fp); // fork(pixel-effects): live Lens Blur depth
     // A map that can no longer be read (moved or deleted since) leaves the pixels alone, like an
     // unknown filter; the command itself already refused an unreadable map when it was added.
     // The stack owns progress across filters; this operation only inherits cancellation.
@@ -357,7 +357,7 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
                 && (colors.is_none() || !changes_alpha)
                 && p.get("destructive").and_then(Value::as_bool) != Some(true);
             if live {
-                // fork: a live Lens Blur reads its alpha-channel depth at every render (hr_live_depth).
+                // fork(pixel-effects): a live Lens Blur reads its alpha-channel depth at every render (hr_live_depth).
                 let params = match &fp {
                     FilterParams::Displace { map: Some(map), .. }
                         if photocraft_io::smart_map::displace_embedded_map(&params).is_none() && crate::filters_ext::map_path(&params).is_none() =>

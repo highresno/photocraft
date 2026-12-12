@@ -1,4 +1,4 @@
-//! fork: Smart Glow (UPSTREAM.md › Smart Glow): a glow that behaves like light from an emissive
+//! fork(pixel-effects): Smart Glow (UPSTREAM.md › Smart Glow): a glow that behaves like light from an emissive
 //! surface in a 3D renderer's compositor. Two styles:
 //!
 //! - **Bloom**: a bright pass (threshold with a soft knee), then a blur pyramid: the light is

@@ -84,12 +84,12 @@ fn kind(fields: &Map<String, Value>) -> Option<Kind> {
 }
 
 pub fn owns(fields: &Map<String, Value>) -> bool {
-    kind(fields).is_some() || super::hr_flare_pins::owns(fields) // fork: Lens Flare's flares (UPSTREAM.md › Lens Flare)
+    kind(fields).is_some() || super::hr_flare_pins::owns(fields) // fork(pixel-effects): Lens Flare's flares (UPSTREAM.md › Lens Flare)
 }
 
 /// The Blur Gallery filters that open as this workspace.
 pub fn handles(command: &str) -> bool {
-    matches!(command, COMMAND | IRIS | SPIN | TILT) || super::hr_flare_pins::handles(command) // fork: UPSTREAM.md › Lens Flare
+    matches!(command, COMMAND | IRIS | SPIN | TILT) || super::hr_flare_pins::handles(command) // fork(pixel-effects): UPSTREAM.md › Lens Flare
 }
 
 /// An Iris or Spin pin's shape, as the command takes it.
@@ -170,7 +170,7 @@ impl Tilt {
 /// filter's bounds with the remembered settings, selected.
 pub fn init(app: &mut PhotocraftApp, fields: &mut Map<String, Value>) {
     if super::hr_flare_pins::owns(fields) {
-        return super::hr_flare_pins::init(app, fields); // fork: UPSTREAM.md › Lens Flare
+        return super::hr_flare_pins::init(app, fields); // fork(pixel-effects): UPSTREAM.md › Lens Flare
     }
     reset(fields);
     // fork(artboards): the active artboard is the canvas (UPSTREAM.md › The active artboard is the canvas).
@@ -185,7 +185,7 @@ pub fn init(app: &mut PhotocraftApp, fields: &mut Map<String, Value>) {
 /// alone, so the bounds captured on opening stay.
 pub fn reset(fields: &mut Map<String, Value>) {
     if super::hr_flare_pins::owns(fields) {
-        return super::hr_flare_pins::reset(fields); // fork: UPSTREAM.md › Lens Flare
+        return super::hr_flare_pins::reset(fields); // fork(pixel-effects): UPSTREAM.md › Lens Flare
     }
     let Some(k) = kind(fields) else { return };
     let num = |key: &str, d: f64| fields.get(key).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d);
@@ -218,7 +218,7 @@ pub fn reset(fields: &mut Map<String, Value>) {
 /// (`centerX`, `centerY`, …) become the one pin, and a pin is selected.
 pub(crate) fn adopt_live(fields: &mut Map<String, Value>, b: [f64; 4]) {
     if super::hr_flare_pins::owns(fields) {
-        return super::hr_flare_pins::adopt_live(fields, b); // fork: UPSTREAM.md › Lens Flare
+        return super::hr_flare_pins::adopt_live(fields, b); // fork(pixel-effects): UPSTREAM.md › Lens Flare
     }
     let Some(k) = kind(fields) else { return };
     fields.insert("__bounds".into(), json!(b));
@@ -415,7 +415,7 @@ pub fn tilt_turn_handle(b: [f64; 4], p: Pin, t: Tilt, xf: &ViewXform, side: f64)
 /// band stays.
 pub fn remove_selected(fields: &mut Map<String, Value>) -> bool {
     if super::hr_flare_pins::owns(fields) {
-        return super::hr_flare_pins::remove_selected(fields); // fork: UPSTREAM.md › Lens Flare
+        return super::hr_flare_pins::remove_selected(fields); // fork(pixel-effects): UPSTREAM.md › Lens Flare
     }
     if kind(fields) == Some(Kind::Tilt) {
         return false;
@@ -431,7 +431,7 @@ pub fn remove_selected(fields: &mut Map<String, Value>) -> bool {
 /// The dialog body: the selected pin's amount, how to edit the pins, and Preview.
 pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     if super::hr_flare_pins::owns(f) {
-        return super::hr_flare_pins::body(ui, f); // fork: UPSTREAM.md › Lens Flare
+        return super::hr_flare_pins::body(ui, f); // fork(pixel-effects): UPSTREAM.md › Lens Flare
     }
     let t = crate::theme::Tokens::get(ui.ctx());
     let k = kind(f).unwrap_or(Kind::Field);
@@ -578,7 +578,7 @@ pub fn canvas(app: &mut PhotocraftApp, ctx: &egui::Context, xf: &ViewXform, over
 /// [`canvas`] on the given fields.
 pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &ViewXform, over: Pos2, press: Option<Pos2>) -> bool {
     if super::hr_flare_pins::owns(f) {
-        return super::hr_flare_pins::canvas_on(f, ctx, xf, over, press); // fork: UPSTREAM.md › Lens Flare
+        return super::hr_flare_pins::canvas_on(f, ctx, xf, over, press); // fork(pixel-effects): UPSTREAM.md › Lens Flare
     }
     let Some(b) = bounds(f) else { return false };
     let Some(k) = kind(f) else { return false };
@@ -745,7 +745,7 @@ pub fn draw(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) {
 /// [`draw`] for the given fields.
 fn draw_fields(fields: &Map<String, Value>, painter: &egui::Painter, xf: &ViewXform) {
     if super::hr_flare_pins::owns(fields) {
-        return super::hr_flare_pins::draw_fields(fields, painter, xf); // fork: UPSTREAM.md › Lens Flare
+        return super::hr_flare_pins::draw_fields(fields, painter, xf); // fork(pixel-effects): UPSTREAM.md › Lens Flare
     }
     let Some(b) = bounds(fields) else { return };
     let Some(k) = kind(fields) else { return };

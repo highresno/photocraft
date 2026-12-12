@@ -1,4 +1,4 @@
-//! fork: Scanlines: the picture drawn as a CRT draws it, in horizontal lines of light on a dark
+//! fork(pixel-effects): Scanlines: the picture drawn as a CRT draws it, in horizontal lines of light on a dark
 //! screen. Brighter parts draw thicker lines; lines can break into dots in the dark, waver
 //! sideways, rise with the brightness (each line hiding the ones behind it), stop below a
 //! threshold, glow, and split their red and blue apart.
@@ -183,7 +183,7 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
             }
             let i = ((y - out.y0) as usize * ow + (x - out.x0) as usize) * n;
             if let Some(px) = data.get_mut(i..i + n) {
-                let a = if ctx.alpha { px[n - 1] } else { 1.0 };
+                let a = if ctx.alpha { px.last().copied().unwrap_or(1.0) } else { 1.0 };
                 set_rgba(ctx, px, [c[0], c[1], c[2], a]);
             }
         }

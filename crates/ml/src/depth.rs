@@ -1,4 +1,4 @@
-//! fork: Depth Anything V2 (small, Apache-2.0; ONNX export by onnx-community): relative depth for
+//! fork(pixel-effects): Depth Anything V2 (small, Apache-2.0; ONNX export by onnx-community): relative depth for
 //! Volumetric Light's haze. Its output is inverse depth (larger = nearer), per image only, so it is
 //! stretched here to `0..=1` (1 = nearest).
 

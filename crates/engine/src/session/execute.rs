@@ -287,7 +287,7 @@ impl Session {
         // fork(live-effects): effect layers follow the layers below them (fx_layer_cmds).
         crate::fx_layer_cmds::refresh_all(&mut doc);
         crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork(vector-layers): one vector layer type
-        crate::cmd::hr_flare_follow::follow(&before, &mut doc); // fork: effect points follow their layer
+        crate::cmd::hr_flare_follow::follow(&before, &mut doc); // fork(pixel-effects): effect points follow their layer
         crate::cmd::hr_anim_cmds::after_edit(&before, &mut doc); // fork: Animation mode keys what changed
         crate::hr_vector_layer::drop_emptied_if_enabled(&before, &mut doc, &mut active); // fork(vector-layers): emptied Vector layers go
         if crate::artboard_cmds::hr_model::settle_if_enabled(&before, &mut doc, label, &mut active) {

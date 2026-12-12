@@ -1,4 +1,4 @@
-//! fork: live Lens Blur with a depth map (UPSTREAM.md › Live Lens Blur depth).
+//! fork(pixel-effects): live Lens Blur with a depth map (UPSTREAM.md › Live Lens Blur depth).
 //!
 //! A destructive Lens Blur reads its depth from an alpha channel or the layer mask when it runs
 //! (`filters_ext::resolve`, `resolve_in_layer`). A live stage runs inside the stack renderer,

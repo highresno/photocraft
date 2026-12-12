@@ -1,4 +1,4 @@
-//! fork: the diffraction starburst (UPSTREAM.md › Lens Flare). A bright light seen through a lens
+//! fork(pixel-effects): the diffraction starburst (UPSTREAM.md › Lens Flare). A bright light seen through a lens
 //! spreads into the far-field diffraction pattern of the aperture: the squared magnitude of its
 //! Fourier transform. Straight blade edges give the spikes (two per blade for an odd count),
 //! rounded blades soften them, dust and nicks on the blades break them into fine uneven rays.
@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use rustfft::{FftPlanner, num_complex::Complex};
 
-/// fork: the grid sizes of the transform and the stored pattern: the smallest for the preview,
+/// fork(pixel-effects): the grid sizes of the transform and the stored pattern: the smallest for the preview,
 /// the largest for a huge starburst (one pattern pixel per one to two image pixels up to there,
 /// so the spikes stay sharp instead of a small pattern stretched).
 const MIN_N: usize = 256;

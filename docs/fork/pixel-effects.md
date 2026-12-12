@@ -1,0 +1,185 @@
+# Pixel effects
+
+Slug: `pixel-effects` · Code tag: `fork(pixel-effects)` · Last reviewed: 2026-12-12
+
+The effects of our own on the **Pixel** tab of the Effects menu, and the upstream render filters
+we made live. They are ordinary filters: the [Live Effects core](live-effects.md) makes each one a
+stage in a layer's Effects list (eye, own mask, order, Adjustment Layers), and the same command
+with `"destructive": true` edits pixels.
+
+## What Magnus sees
+
+- **Lens Flare** (Effects › Light): any number of flares, placed and tuned on the image. Click
+  adds a flare, drag moves (Alt copies), the dashed oval sizes and stretches it, the small ring
+  sets intensity (one turn = 300 %), the square turns it (Shift 15°), the diamond is the optical
+  centre the ghosts line up through. Per flare: lens preset (Zoom, 35mm, 105mm, Anamorphic), tint,
+  size, stretch, intensity, angle, and folding groups with an on/off box each: Core, Glow,
+  Starburst (FFT diffraction from the aperture), Ghosts (ray-traced from lens data, coatings),
+  Streak, Aperture, Lens Dirt. Light from Image makes the picture's own highlights flare. Every
+  value and the optical centre can be keyframed. Flares follow their layer when it moves, scales
+  or turns, also on an empty layer. Upstream's single flare is "Classic Lens Flare…" (Classic
+  group). (UPSTREAM.md › Lens Flare)
+- **Smart Glow** (Effects › Light): glow like a 3D renderer's glare on an emissive surface;
+  Style Bloom / Fog Glow, Glow From Shape / Bright Areas (Threshold, Softness), Size, Strength
+  (0–2000 %, runs to white past 100), Color + Tint, Light Over Shape. (› Smart Glow)
+- **Rim Light** (Light): up to three coloured lights behind the subject, lighting its edge; the
+  subject is a cut-out layer's alpha, else the Select Subject model. **Volumetric Light** (Light):
+  a light with beams and haze by depth; centre handle on the image; depth from the Depth Anything
+  model when downloaded, else "the top is farther". (› Light and retro effects)
+- **Progressive Blur** (Blur): sharp to blurred along a direction. **Tonal Contrast** (Sharpen):
+  local contrast per shadows/midtones/highlights. **Dither** and **Scanlines** (Retro): 1-bit /
+  halftone / ASCII looks and CRT lines. (› Light and retro effects)
+- **Flame, Tree, Picture Frame** (Generate) are live: changeable later; a live Flame keeps the path
+  it followed. (› Flame, Tree and Picture Frame are live)
+- **Lens Blur with a depth map** (alpha channel or layer mask) stays live and re-renders when the
+  depth is painted. (› Live Lens Blur depth)
+- At **Fill 0 %** the lights (Smart Glow, Rim Light, Volumetric Light, both Lens Flares) keep
+  their light; only the layer's own pixels fade (live-effects › Fill hides the layer…).
+- **Search** finds them by other apps' names too (Light Rays, God Rays, Clarity, CRT, 1-Bit…).
+
+## Why
+
+- Lens Flare (2026-12-07): After Effects-style flares he can place, scale and animate, never
+  destructive. Realism picks (starburst, lens ghosts, dirt, light from image) and core/stretch
+  (2026-12-09) were his grill choices.
+- Light and retro effects (2026-12-07): picked from Compositor's feature list (MIT; ideas only,
+  no code copied). Smart Glow (2026-12-08): "Blender Bloom/Fog Glow on emission look much
+  better" than the first version.
+- Every filter must be usable as an effect (2026-12-07); effects behave natively per layer kind.
+- Must keep: old saved params load (Smart Glow `spread` → `size`; new flare slots appended so old
+  keyframes keep meaning; core/stretch default 100 %).
+
+## How it works
+
+- **Kernels (algo).** `FilterParams::HrLensFlare` (`hr_flare.rs` renders; `hr_flare/{star,lens,dirt,image}.rs`)
+  and `FilterParams::HrLook(Look)` (`hr_looks/`, one file per look). They are normal tiled
+  kernels; looks that must see the whole picture (error diffusion, subject, depth, beams, glow
+  pyramid) build a `Guide` once per run in `hr_looks::prepare`, called from the `hr_prepared` hook
+  at the top of `apply_tiled_with_impl`. Rim Light/Volumetric Light call `photocraft_ml::subject`
+  and `photocraft_ml::depth` directly (`guide.rs`, `volumetric.rs`); without the model they fall
+  back.
+- **Commands (engine).** Looks: `hr_looks_cmds.rs` (`filter.blur.hrProgressiveBlur`,
+  `filter.sharpen.hrTonalContrast`, `filter.retro.hrDither`, `filter.retro.hrScanlines`,
+  `filter.render.hrRimLight`, `filter.render.hrVolumetricLight`, `filter.stylize.hrSmartGlow`),
+  each `run_filter`, params built in `params_for` (reached from `filters_ext::params_for`).
+  Lens Flare: `filter.render.hrLensFlare` in `filters_ext.rs` (`hr_lens_flare` param builder +
+  spec). Flame/Tree/Picture Frame: `render_cmds.rs` `draw` adds a live stage; `apply_to_surface`
+  redraws it from params (`__paths` for Flame), called from `filters::apply_filter_to_surface_in`.
+- **Points follow the layer.** `cmd/hr_flare_follow.rs`: `follow` after every edit
+  (`session/execute.rs`), `translate` for a Move (`layer_multi_cmds/moves.rs`). Handles every
+  `*X/*Y` point pair (centre, light, target, start, end, optical) and Lens Flare's flares.
+- **Live Lens Blur depth.** `cmd/hr_live_depth.rs`: `depth_for` + `scope` (thread-local depth
+  during one stage, `smart_cmds/rendering.rs`), `fill` (filters.rs), `stack_key` (freshness in
+  `fx_layer_cmds.rs` and `hr_shown.rs`).
+- **UI.** Lens Flare's canvas handles and settings: `dialogs/hr_flare_pins.rs`, reached through
+  early returns in upstream `dialogs/blur_pins.rs` (so it shares the Blur Gallery pin plumbing and
+  the live effect window, `panels/hr_fx_props.rs`). Other effects use the generic
+  `filter_dialog::fields_for` page from their params doc; their on-image points (Volumetric
+  centre) come from `panels/hr_fx_handles.rs`. Full-resolution preview and angle dials:
+  `filter_dialog.rs` `FULL_RESOLUTION_PREVIEW`, `ANGLE_DIAL`. Menu place: `menus/items.rs`
+  `PLACE_AFTER` (catalogue submenu), then `menus/hr_effects_layout.rs` `MOVES` (Light, Generate,
+  Classic).
+- **Animation.** Flare values are keyable through `HrProp::Fx { stage, slot }` (`doc/hr_anim.rs`
+  `FLARE_FIELDS`, `FLARE_MORE` from `FX_MORE`, `IMAGE_FIELDS` from `FX_IMAGE`, optical centre).
+  New slots are always appended. Owned by [animation](animation.md); used here.
+
+## Files
+
+- **Own files** (delete on removal):
+  - algo: `src/hr_flare.rs`, `src/hr_flare/{star,lens,dirt,image}.rs`,
+    `src/hr_looks/{mod,guide,progressive,tonal,dither,scanlines,rim,volumetric,glow}.rs`.
+  - engine: `src/hr_looks_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`.
+  - ml: `src/depth.rs` (Depth Anything V2 small).
+  - ui-egui: `src/dialogs/hr_flare_pins.rs`.
+- **Hook points in upstream files** (`git grep -n "fork(pixel-effects"`):
+  - algo `lib.rs`: module lines, `FilterParams::{HrLook, HrLensFlare}`, `renders_from_nothing`,
+    `label`, `halo_ext`, `kernel` arms, `hr_prepared` in `apply_tiled_with_impl`.
+  - doc `hr_anim.rs` (Fx slots, shared with animation), `hr_fill.rs` `FILL_FREE_LIGHTS`.
+  - engine `cmd.rs` (mods, `hr_looks_cmds::specs()`), `lib.rs`, `filters_ext.rs` (Lens Flare
+    spec/params, `params_for` → looks), `filters.rs` (render_cmds live, depth `fill`, alpha depth),
+    `render_cmds.rs` (live `draw`, `__paths`, `apply_to_surface`), `session/execute.rs` (`follow`),
+    `layer_multi_cmds/moves.rs` (`translate`), `hr_anim_cmds.rs` (auto-key effect values),
+    `smart_cmds/rendering.rs` + `fx_layer_cmds.rs` (depth, tagged with live-effects).
+  - ml `lib.rs` (`depth`); `native.rs` slot 4 "Volumetric Light" (file tagged by ai-selection).
+  - ui-egui `dialogs.rs` (mod), `dialogs/blur_pins.rs` (9 early returns to `hr_flare_pins`),
+    `dialogs/filter_dialog.rs` (preview, dials), `menu_catalog.rs` (Classic Lens Flare label),
+    `menus/items.rs` (`PLACE_AFTER`), `panels/hr_anim.rs` (`set_fx_tags`), `hr_labels.rs` (aliases).
+- **Data and settings**: only filter-stage params (saved with the layer's Effects list): Lens
+  Flare `flares` (array, see the command's params doc), `opticalX/Y`, `fromImage`, `image*`;
+  looks by their params doc (Smart Glow also reads old `spread`); Flame `__paths`. No
+  preferences. Model files: `depth-anything-v2-small/model.onnx` (~99 MB) in the AI model folder,
+  downloaded with the other models (slot 4).
+- **Shared maps**: `hr_labels.rs` FEATURES (one row per effect, aliases), `GLOSSARY.md` › Effects
+  and masks (Lens Flare, Smart Glow, Rim/Volumetric, Progressive/Tonal, Dither/Scanlines),
+  `COMPONENTS.md` (`widgets/hr_section.rs` toggle section, used by Lens Flare).
+
+## Depends on / used by
+
+- Needs: [live-effects](live-effects.md) (stages, settings window, `hr_fx_handles`, Fill split),
+  [ai-selection](ai-selection.md) (model download, `subject`), [artboards](artboards.md) (points
+  are board fractions), [animation](animation.md) (Fx slots).
+- Used by: [animation](animation.md) (keyed flare values), [vector-effects](vector-effects.md)
+  (pixel effects on Vector layers run through the same stage).
+- Removing this area breaks: saved files with these stages (they would render as unknown filters,
+  i.e. untouched pixels).
+
+## Removing it entirely
+
+1. Delete the own files and their `mod` lines (`algo/lib.rs`, `engine/cmd.rs`, `engine/lib.rs`,
+   `ui-egui/dialogs.rs`, `ml/lib.rs` `depth`).
+2. Revert every `fork(pixel-effects` hook (`git grep -n "fork(pixel-effects"`): `FilterParams`
+   variants and their match arms, `hr_prepared`, `PLACE_AFTER`/`MOVES` rows, `blur_pins` early
+   returns, `filter_dialog` rows, the `hrLensFlare` spec in `filters_ext.rs`, the Classic label in
+   `menu_catalog.rs`, `render_cmds` live branch (back to drawing pixels), the depth hooks.
+3. Drop slot 4 from `ml/native.rs` (`SLOTS`, names) and the Fx slot code in `doc/hr_anim.rs`
+   only if animation goes too (else keep it and let unknown stages ignore keys).
+4. Files: stages with these command ids stay in the list but render nothing; bake them first if
+   the look must be kept.
+5. Check: `cargo check -p photocraft-algo -p photocraft-doc -p photocraft-engine -p photocraft-ml -p photocraft-ui-egui`;
+   `git grep "fork(pixel-effects"` and `git grep "hrLensFlare\|hr_looks"` return nothing.
+
+## Building on it
+
+- A new look: a file in `algo/src/hr_looks/`, a `Look` variant (label, halo, `renders_from_nothing`,
+  optional `prepare`), its command + params doc in `engine/src/hr_looks_cmds.rs` (add to `IDS`,
+  the hostile-params test covers it), a group in `menus/hr_effects_layout.rs`, aliases in
+  `hr_labels.rs`, a `GLOSSARY.md` row. If it adds light on top, add it to `FILL_FREE_LIGHTS`. If it
+  places points, use `*X/*Y` param pairs so `hr_fx_handles` and `hr_flare_follow` pick them up.
+- Settings pages come from the params doc (`filter_dialog::fields_for`); don't write a custom
+  dialog unless it needs canvas interaction like Lens Flare.
+- New flare fields: append to `FLARE_MORE`/`IMAGE_FIELDS` (never reorder: keyed slots are saved).
+- Tests: kernel tests in each `hr_looks/*.rs` and `hr_flare*.rs`, `hr_looks_cmds` hostile params,
+  `hr_flare_follow` tests, `render_cmds` live tests, `hr_live_audit_tests` (every filter goes live).
+- Update this file, the UPSTREAM.md entry and GLOSSARY.md in the same commit.
+
+## On upstream sync
+
+- New `FilterParams` variants or matches in `algo/lib.rs` need `HrLook`/`HrLensFlare` arms; keep
+  the `hr_prepared` lines in `apply_tiled_with_impl`.
+- If upstream changes `blur_pins.rs`, keep the early returns to `hr_flare_pins`. If it renames
+  `filter.render.lensFlare`, only the Classic label is ours.
+- If upstream changes `render_cmds.rs`, keep the prims builders separate from `draw`.
+- If upstream changes `translate` in `moves.rs`, keep the line after `move_layers_wrapped`.
+- If upstream makes Lens Blur depth live itself, drop `hr_live_depth.rs` and its hooks.
+
+## Known weaknesses
+
+- Lens Flare's canvas handles repeat Blur Gallery's handle drawing (constants, strokes) instead
+  of sharing it; `hr_fx_handles` draws a third style of point handle.
+- Depth Anything was never run on the real model in the cloud; Volumetric haze quality unverified.
+- Rim Light/Volumetric run the AI model inside a filter run: the first render after download is
+  slow, and the result depends on whether the model is there (same file looks different on
+  another machine).
+- Effect names in the Pixel tab keep the trailing "…" (Magnus's no-"…" rule was stated for
+  vector effects; unclear for pixel ones).
+- None of them is in `fx_layer_cmds/hr_everywhere_tests.rs` `FILTERS` yet (FORK.md rule); add
+  them and run the test once (Tonal/Rim/Volumetric need a real picture, not a flat square).
+- PSD: these stages are baked to pixels on export (live-effects).
+
+## History
+
+- 2026-12-07: Lens Flare, light and retro effects, Flame/Tree/Picture Frame live (`bc98fcb`).
+- 2026-12-08: Smart Glow (`7d2d532`), reworked Blender-style (`b11e826`); flare groups with on/off.
+- 2026-12-09: flare core/stretch/sharper starburst (`cc19c05`), flares follow a Move (`3724fc2`).
+- 2026-12-12: area review: tags, this doc, both Lens Flares keep their light at low Fill, search
+  aliases for every pixel effect.
