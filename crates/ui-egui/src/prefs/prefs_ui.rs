@@ -5,7 +5,7 @@
 //!
 //! The values live in the engine ([`photocraft_engine::prefs::Preferences`], so agents read and
 //! change them with `prefs.get` / `prefs.set`); this module only edits a working copy in a dialog
-//! and commits it with those commands on Apply or OK. fork: Preferences commits each change at
+//! and commits it with those commands on Apply or OK. fork(shell): Preferences commits each change at
 //! once (`apply_live`) and has only a Close button.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};

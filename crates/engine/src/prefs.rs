@@ -400,7 +400,7 @@ pub struct Interface {
     pub notification_auto_hide: bool,
     /// Seconds a notice stays on screen before it hides itself (Auto Hide Notifications).
     pub notification_duration_seconds: u32,
-    /// fork: Magnus's UI Brightness for the one theme, 1 (darker) to 10 (lighter); see
+    /// fork(shell): Magnus's UI Brightness for the one theme, 1 (darker) to 10 (lighter); see
     /// UPSTREAM.md › One dark theme.
     pub ui_brightness: u32,
     /// fork(layers-panel): Layer Stripes, 1 (darker) to 10 (lighter): how much every other top-level item's band

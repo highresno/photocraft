@@ -1,11 +1,11 @@
-//! fork: floating canvas info and Fit, in place of the full-width status bar (Magnus, 2026-12-04).
+//! fork(shell): floating canvas info and Fit, in place of the full-width status bar (Magnus, 2026-12-04).
 //!
 //! The status bar's contents (zoom field, colour mode and depth, size, layer count, status
 //! messages, background jobs) float in a small pill at the canvas's bottom-left corner, and it
 //! shrinks to just the zoom % by itself, showing the rest while the pointer is over it. Fit is
 //! a single icon at the bottom-right corner. Neither takes a row away from the canvas. Window › Status Bar still shows or hides them.
 
-use egui::{Align2, Color32, CornerRadius, Id, Margin, Rect, RichText, Stroke, vec2};
+use egui::{Align2, CornerRadius, Id, Margin, Rect, RichText, Stroke, vec2};
 
 use crate::PhotocraftApp;
 use crate::theme::Tokens;
@@ -20,7 +20,7 @@ const SHOW_AFTER_CHANGE: f64 = 2.0;
 
 fn frame(t: &Tokens) -> egui::Frame {
     egui::Frame::NONE
-        .fill(Color32::from_rgba_unmultiplied(t.chrome.r(), t.chrome.g(), t.chrome.b(), 235))
+        .fill(crate::hr_tokens::with_alpha(t.chrome, 235))
         .stroke(Stroke::new(1.0, t.separator))
         .corner_radius(CornerRadius::same(7))
         .inner_margin(Margin::symmetric(4, 3))
@@ -90,7 +90,7 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
                 if !app.ui.status.is_empty() {
                     widgets::vline(ui, 14.0);
                     let is_err = app.ui.status_error || app.ui.status.starts_with("Couldn");
-                    ui.label(RichText::new(crate::hr_app_name::display(&app.ui.status)).color(if is_err { t.warning } else { t.text_dim }).size(12.0)); // fork: UPSTREAM.md › No PhotoCraft branding
+                    ui.label(RichText::new(crate::hr_app_name::display(&app.ui.status)).color(if is_err { t.warning } else { t.text_dim }).size(12.0)); // fork(shell, updater): UPSTREAM.md › No PhotoCraft branding
                 }
                 if app.session.has_jobs() {
                     crate::jobs_ui::status_progress(app, ui);
@@ -107,7 +107,7 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
         &ctx,
         |ui| {
             frame(&t).show(ui, |ui| {
-                if icons::button(ui, "scan", CONTROL_H, false, "Fit on Screen (F)").clicked() {
+                if icons::button(ui, "scan", CONTROL_H, false, &format!("{} (F)", tl!("Fit on Screen"))).clicked() {
                     app.ui.views[i].fit_pending = true;
                 }
             });

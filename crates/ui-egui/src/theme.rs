@@ -155,7 +155,7 @@ impl ThemeKind {
     }
 }
 
-// fork: Magnus's version has one theme, Studio (dark), lightened a notch; every theme choice in
+// fork(shell): Magnus's version has one theme, Studio (dark), lightened a notch; every theme choice in
 // the UI resolves to it (UPSTREAM.md › One dark theme). `None` would restore upstream's pickers.
 pub const FIXED_THEME: Option<ThemeKind> = Some(ThemeKind::Studio);
 
@@ -217,20 +217,20 @@ pub struct Tokens {
     pub scrim: Color32,
 }
 
-// fork: the Studio theme at UI Brightness `level` (1 to 10): step 5 sits between the darker and the
+// fork(shell): the Studio theme at UI Brightness `level` (1 to 10): step 5 sits between the darker and the
 // mid-dark grey, each step moves twice as far as a plain blend would, and every surface, border and text colour moves between the two together so
 // contrast holds (UPSTREAM.md › One dark theme).
 static STUDIO_LEVEL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(STUDIO_DEFAULT_LEVEL);
 
-/// fork: UI Brightness when nothing is saved.
+/// fork(shell): UI Brightness when nothing is saved.
 pub const STUDIO_DEFAULT_LEVEL: u32 = 5;
 
-/// fork: the UI Brightness the Studio tokens are built at.
+/// fork(shell): the UI Brightness the Studio tokens are built at.
 pub fn studio_level() -> u32 {
     STUDIO_LEVEL.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// fork: set the UI Brightness (clamped to 1..=10); true when it changed. Re-apply the theme after.
+/// fork(shell): set the UI Brightness (clamped to 1..=10); true when it changed. Re-apply the theme after.
 pub fn set_studio_level(level: u32) -> bool {
     let level = level.clamp(1, 10);
     STUDIO_LEVEL.swap(level, std::sync::atomic::Ordering::Relaxed) != level
@@ -257,7 +257,7 @@ fn studio_tokens(kind: ThemeKind, level: u32) -> Tokens {
         histogram_bg: Color32::from_rgb(22, 22, 24),
         ..light
     };
-    // fork: step 5 stays where it was (f = 4/9); every other step moves twice as far from it, so
+    // fork(shell): step 5 stays where it was (f = 4/9); every other step moves twice as far from it, so
     // 1 extrapolates past the darker grey and 10 past the old lightest. Clamped off pure black/white.
     let d = STUDIO_DEFAULT_LEVEL as f32;
     let f = ((d - 1.0) + 2.0 * (level.clamp(1, 10) as f32 - d)) / 9.0;
@@ -286,7 +286,7 @@ fn studio_tokens(kind: ThemeKind, level: u32) -> Tokens {
     }
 }
 
-/// fork: Studio at UI Brightness 10.
+/// fork(shell): Studio at UI Brightness 10.
 fn studio_lightest(kind: ThemeKind) -> Tokens {
     Tokens {
         kind,
@@ -323,7 +323,7 @@ fn studio_lightest(kind: ThemeKind) -> Tokens {
         // chips rather than the large stacked circles (#3494).
         round_chips: false,
         tab_strip: Color32::TRANSPARENT,
-        // fork: selected list rows were invisible (transparent); a clear accent tint instead.
+        // fork(shell): selected list rows were invisible (transparent); a clear accent tint instead.
         row_selected: Color32::from_rgba_unmultiplied(139, 124, 246, 72),
         histogram_bg: Color32::from_rgb(38, 38, 41),
         histogram_level: 225,
@@ -452,7 +452,7 @@ impl Tokens {
                 caption_close_text: Color32::WHITE,
                 scrim: Color32::from_black_alpha(110),
             },
-            // fork: Magnus's one theme, its brightness set by Preferences › Interface › UI
+            // fork(shell): Magnus's one theme, its brightness set by Preferences › Interface › UI
             // Brightness (UPSTREAM.md › One dark theme).
             ThemeKind::Studio => studio_tokens(kind, studio_level()),
             ThemeKind::StudioLight => Tokens {

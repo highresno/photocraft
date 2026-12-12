@@ -1596,9 +1596,10 @@ fn file_new_resolution_and_background_color() {
     assert!(p[0] > 0.99 && p[1] < 0.01, "{p:?}");
 }
 
-// fork: New Document's background as an unlocked Solid Color fill layer.
+// fork(shell, locks): New Document's background as a locked Solid Color fill layer (locked since
+// 2026-12-10, UPSTREAM.md › Locked layers stay locked).
 #[test]
-fn file_new_fill_background_is_an_unlocked_fill_layer() {
+fn file_new_fill_background_is_a_locked_fill_layer() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 8, "height": 8, "background": "#ff0000", "backgroundLayer": "fill"})).unwrap();
     let doc = &s.active().unwrap().doc;
@@ -1606,7 +1607,7 @@ fn file_new_fill_background_is_an_unlocked_fill_layer() {
     let bg = &doc.layers[0];
     assert_eq!(bg.name, "Background");
     assert!(matches!(bg.content, photocraft_doc::LayerContent::Fill(photocraft_doc::Fill::Solid(_))));
-    assert_eq!(bg.locks, photocraft_doc::Locks::default());
+    assert!(bg.locks.all, "the Background starts locked");
     assert!(doc.background().is_none());
     let p = px(&mut s, 2, 2);
     assert!(p[0] > 0.99 && p[1] < 0.01, "{p:?}");

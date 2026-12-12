@@ -1,4 +1,4 @@
-//! fork: File › New (Ctrl+N) opens a "New Document" tab right away instead of the dialog
+//! fork(shell): File › New (Ctrl+N) opens a "New Document" tab right away instead of the dialog
 //! (UPSTREAM.md › New Document tab). The tab shows the Home screen (cards, Preset Details,
 //! Create); creating a document replaces it. While it is up with documents open, this strip
 //! shows their tabs beside it, so another tab is one click away.

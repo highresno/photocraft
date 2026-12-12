@@ -261,7 +261,7 @@ fn profile_options(
 /// Fields `file.new` takes (drops the dialog's `__` UI keys).
 pub fn command_params(f: &Map<String, Value>) -> Value {
     let mut p: Map<String, Value> = f.iter().filter(|(k, _)| !k.starts_with("__")).map(|(k, v)| (k.clone(), v.clone())).collect();
-    // fork: the background is an unlocked Solid Color fill layer (UPSTREAM.md › Fill background).
+    // fork(shell): the background is a Solid Color fill layer (UPSTREAM.md › Fill background in new documents).
     p.entry("backgroundLayer").or_insert_with(|| json!("fill"));
     Value::Object(p)
 }
@@ -387,7 +387,7 @@ fn holds(f: &Map<String, Value>, settings: &DocumentSettings) -> bool {
 enum Card {
     Builtin(Preset),
     Recent(DocumentSettings),
-    /// fork: a preset Magnus saved with Add in Preset Details.
+    /// fork(shell): a preset Magnus saved with Add in Preset Details.
     Saved(DocumentPreset),
 }
 
@@ -403,7 +403,7 @@ impl Card {
         }
     }
 
-    /// fork: the name shown on the card ("Last used" for the last document, a saved preset's own name).
+    /// fork(shell): the name shown on the card ("Last used" for the last document, a saved preset's own name).
     fn label(&self) -> String {
         match self {
             Card::Builtin(_) => tl!(self.title()).to_string(),
@@ -439,11 +439,11 @@ impl Card {
     }
 }
 
-// fork: Magnus's New Document shows one short list instead of the category tabs: these two
+// fork(shell): Magnus's New Document shows one short list instead of the category tabs: these two
 // sizes, then the Clipboard preset (when an image is copied) and the last document created.
 pub const FORK_PRESETS: &[Preset] = &[("Square", 1024, 1024, 72.0), ("Full HD", 1920, 1080, 72.0)];
 
-/// fork: the cards of the single preset list (see [`FORK_PRESETS`]), then the presets saved with Add.
+/// fork(shell): the cards of the single preset list (see [`FORK_PRESETS`]), then the presets saved with Add.
 fn fork_cards(f: &Map<String, Value>, recent: &[DocumentSettings], saved: &[DocumentPreset]) -> Vec<Card> {
     // Clipboard and Last used first (Magnus, 2026-12-06), then the fixed sizes and his own.
     let mut cards: Vec<Card> = clipboard_preset(f).map(Card::Builtin).into_iter().collect();
@@ -453,7 +453,7 @@ fn fork_cards(f: &Map<String, Value>, recent: &[DocumentSettings], saved: &[Docu
     cards
 }
 
-/// fork: Preset Details › Add: save the dialog's settings as a preset named after the Name field.
+/// fork(shell): Preset Details › Add: save the dialog's settings as a preset named after the Name field.
 /// A preset of the same name is replaced.
 fn add_preset(app: &mut crate::PhotocraftApp, f: &mut Map<String, Value>) {
     let name = get_s(f, "name", "Untitled-1").trim().to_string();
@@ -479,7 +479,7 @@ fn add_preset(app: &mut crate::PhotocraftApp, f: &mut Map<String, Value>) {
     }
 }
 
-/// fork: right-click › Delete on a saved preset's card.
+/// fork(shell): right-click › Delete on a saved preset's card.
 fn delete_menu(resp: &egui::Response, name: &str, delete: &mut Option<String>) {
     resp.context_menu(|ui| {
         if ui.button(tl!("Delete")).clicked() {
@@ -491,7 +491,7 @@ fn delete_menu(resp: &egui::Response, name: &str, delete: &mut Option<String>) {
 
 /// The Recent category: the Clipboard preset, the documents recently created here (newest
 /// first), then the built-in defaults they don't already cover.
-#[allow(dead_code)] // fork: the category tabs are gone (see `FORK_PRESETS`)
+#[allow(dead_code)] // fork(shell): the category tabs are gone (see `FORK_PRESETS`)
 fn recent_cards(f: &Map<String, Value>, recent: &[DocumentSettings], units: &UnitsAndRulers) -> Vec<Card> {
     let mut cards: Vec<Card> = clipboard_preset(f).map(Card::Builtin).into_iter().collect();
     cards.extend(recent.iter().cloned().map(Card::Recent));
@@ -503,7 +503,7 @@ fn recent_cards(f: &Map<String, Value>, recent: &[DocumentSettings], units: &Uni
     cards
 }
 
-#[allow(dead_code)] // fork: no Saved tab
+#[allow(dead_code)] // fork(shell): no Saved tab
 fn saved_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) -> bool {
     let presets = app.session.presets.documents.clone();
     if presets.is_empty() {
@@ -546,7 +546,7 @@ fn saved_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<
     create
 }
 
-#[allow(dead_code)] // fork: no Save Preset button
+#[allow(dead_code)] // fork(shell): no Save Preset button
 fn save_preset(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     ui.add_space(12.0);
     if f.get("__savingPreset").and_then(Value::as_bool) != Some(true) {
@@ -599,7 +599,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
     // drag-selecting them (#8331). Text fields keep theirs.
     ui.style_mut().interaction.selectable_labels = false;
     let mut create = false;
-    // fork: no category tabs and no Saved presets: one list (see `FORK_PRESETS`).
+    // fork(shell): no category tabs and no Saved presets: one list (see `FORK_PRESETS`).
     let units = app.session.prefs().units_and_rulers.clone();
     let presets: Vec<Card> = fork_cards(f, &app.session.presets.recent_documents, &app.session.presets.documents)
         .into_iter()
@@ -609,7 +609,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
         })
         .collect();
     let mut delete: Option<String> = None;
-    // fork: opens on Clipboard when an image is copied (`set_clipboard`), else on Last used.
+    // fork(shell): opens on Clipboard when an image is copied (`set_clipboard`), else on Last used.
     if !f.contains_key("__forkPicked") {
         f.insert("__forkPicked".into(), json!(true));
         if clipboard_preset(f).is_none()
@@ -618,7 +618,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
             apply_settings(f, last);
         }
     }
-    // fork: arrow keys move the selection through the cards (two per row), as a click does,
+    // fork(shell): arrow keys move the selection through the cards (two per row), as a click does,
     // while no field or dropdown has the keyboard (UPSTREAM.md › New Document tab).
     let selected_card = |f: &Map<String, Value>, c: &Card| match c {
         Card::Builtin(p) => get_s(f, "__preset", "") == p.0,
@@ -646,7 +646,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
         }
     }
     let chosen = get_s(f, "__preset", "");
-    // fork: cards on the left, two by two, as tall as the Preset Details column beside them
+    // fork(shell): cards on the left, two by two, as tall as the Preset Details column beside them
     // (measured last frame).
     const GAP: f32 = 16.0;
     let details_h_id = ui.scope_id().with("nd-details-height");
@@ -656,7 +656,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
         ui.vertical(|ui| {
             ui.set_width(560.0);
             ui.spacing_mut().item_spacing.y = 0.0;
-            // fork: two rows of cards, three once saved presets are added (more rows grow taller).
+            // fork(shell): two rows of cards, three once saved presets are added (more rows grow taller).
             // No scroll area: inside Home's own scroll area a nested one collapsed to a sliver.
             let rows = presets.len().div_ceil(2).clamp(2, 3) as f32;
             let card = vec2((560.0 - GAP) / 2.0, ((details_h - GAP * (rows - 1.0)) / rows).floor());
@@ -673,7 +673,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                             let (w, h, _) = c.size(&units);
                             let on = match c {
                                 Card::Builtin(p) => chosen == p.0,
-                                // fork: only the card clicked shows selected, not Clipboard and
+                                // fork(shell): only the card clicked shows selected, not Clipboard and
                                 // Last used both when they have the same size.
                                 Card::Recent(settings) => holds(f, settings) && !f.contains_key("__preset") && !f.contains_key("__savedPreset"),
                                 Card::Saved(p) => get_s(f, "__savedPreset", "") == p.name,
@@ -694,13 +694,13 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                             }
                             let mid = r.center().y;
                             let icon_r = Rect::from_center_size(pos2(r.center().x, mid - 30.0), vec2(40.0, 40.0));
-                            // fork: Clipboard and Last used show what they are, not a page shape.
+                            // fork(shell): Clipboard and Last used show what they are, not a page shape.
                             match c {
                                 Card::Builtin(p) if p.0 == CLIPBOARD => icons::paint(ui, icon_r, "clipboard", 32.0, t.text_dim),
                                 Card::Recent(_) => icons::paint(ui, icon_r, "history", 32.0, t.text_dim),
                                 _ => page_icon(ui, icon_r, w, h, &t),
                             }
-                            // fork: the last document created is "Last used", whatever its size.
+                            // fork(shell): the last document created is "Last used", whatever its size.
                             let shown_title = c.label();
                             let title = card_title(ui.painter(), &shown_title, card.x - 12.0, t.text);
                             let elided = title.elided;
@@ -750,7 +750,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
             // Keep the canonical English default in state; only the TextEdit shows a translation.
             let raw = get_s(f, "name", "Untitled-1");
             let mut name = if raw == "Untitled-1" { tl!("Untitled-1").to_string() } else { raw };
-            // fork: Add beside the name saves these settings as a preset with that name.
+            // fork(shell): Add beside the name saves these settings as a preset with that name.
             let (r, add) = ui
                 .horizontal(|ui| {
                     let r =
@@ -966,7 +966,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
     create
 }
 
-/// fork: the New Document dialog's contents on the Home screen: the preset cards and Preset
+/// fork(shell): the New Document dialog's contents on the Home screen: the preset cards and Preset
 /// Details (with Add), and Create under them. A card click fills the details, a double-click or
 /// Create makes the document. The fields live in egui memory while Home is shown.
 pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f32) {
@@ -981,7 +981,7 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
             f
         }
     };
-    // fork: when Photo gets focus back (an image was copied in a browser or another app), read
+    // fork(shell): when Photo gets focus back (an image was copied in a browser or another app), read
     // the OS clipboard again; a new image selects the Clipboard card at its size (UPSTREAM.md ›
     // New Document tab).
     let focus_id = id.with("window-focused");
@@ -1015,7 +1015,7 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
     const BODY_W: f32 = 560.0 + 24.0 + 270.0;
     let indent = ((width - BODY_W) / 2.0).max(0.0);
     let mut create = false;
-    // fork: Enter creates the selected preset, as Create does (UPSTREAM.md › New Document tab).
+    // fork(shell): Enter creates the selected preset, as Create does (UPSTREAM.md › New Document tab).
     // Not while a dropdown or a dialog (colour picker, preferences) has the keyboard.
     let popup_before = egui::Popup::is_any_open(ui.ctx());
     ui.horizontal(|ui| {

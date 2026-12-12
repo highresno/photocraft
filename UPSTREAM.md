@@ -2088,6 +2088,7 @@ the same commit. Format:
   held alone" in `show_underlines`.
 
 ### Short New Document dialog and Home presets (since 2026-12-04)
+- Area: [docs/fork/shell.md](docs/fork/shell.md)
 - What: File > New shows no category tabs and no Saved presets, only four big cards (two by
   two): Square (1024 x 1024), Full HD (1920 x 1080), Clipboard (when an image is copied) and
   Last used (the last document created). Since 2026-12-06 Clipboard and Last used come first, and only
@@ -2113,6 +2114,7 @@ the same commit. Format:
   Preset no longer match our dialog.
 
 ### Home: presets stay on top, Recent scrolls (since 2026-12-09)
+- Area: [docs/fork/shell.md](docs/fork/shell.md)
 - What: on Home the app icon and New Document presets stay fixed at the top; only Recent (or the
   first-run drop area) scrolls. Its scroll area spans the page's full width, so the scrollbar sits
   against the window's right edge, and the mouse wheel scrolls Recent wherever the pointer is on
@@ -2177,6 +2179,7 @@ the same commit. Format:
 - On sync: keep the default off. If upstream renames or reworks the filter row, ask Magnus.
 
 ### New Document tab on Ctrl+N (since 2026-12-06)
+- Area: [docs/fork/shell.md](docs/fork/shell.md)
 - What: File > New (Ctrl+N) no longer opens the New Document dialog. It opens a "New Document"
   tab at once: the Home screen (cards, Preset Details, Create) with, when documents are open, a
   tab strip showing their tabs and the selected New Document tab. Creating a document replaces
@@ -2199,6 +2202,7 @@ the same commit. Format:
   details, while no field or dropdown has the keyboard. Same file, `body`.
 
 ### Centred Home screen (since 2026-12-05)
+- Area: [docs/fork/shell.md](docs/fork/shell.md)
 - What: Home has no left rail (New/Open buttons, Home, Learn, Website/Discord/GitHub) and no
   heading row. The app icon and name sit centred on top, with the New Document cards and Recent
   in a centred column (four cards wide) under them.
@@ -2256,6 +2260,7 @@ the same commit. Format:
 - On sync: keep the two calls after upstream's delete; if upstream changes the guard, keep ours.
 
 ### Preferences apply instantly (since 2026-12-04)
+- Area: [docs/fork/shell.md](docs/fork/shell.md)
 - What: every change in Edit > Preferences applies and saves as soon as it is made (a text or
   number field when it loses focus, a slider when it is let go). The OK / Cancel / Apply row is
   replaced by one Close button; Esc and the close box keep changes too. Reset Section and the
@@ -2270,6 +2275,7 @@ the same commit. Format:
   that click OK / Apply / Cancel on Preferences may need adjusting.
 
 ### Canvas fills the window: no scrollbars, floating info (since 2026-12-04)
+- Area: [docs/fork/shell.md](docs/fork/shell.md)
 - What: the canvas has no scrollbars (and so no frame/gutter along its right and bottom edges),
   and the full-width status bar is gone. Its contents (zoom %, colour mode and depth, size,
   layer count, status messages, background jobs) float in a small pill at the canvas's
@@ -2312,6 +2318,7 @@ the same commit. Format:
   put the button back left of the theme toggle. Test: `cargo test -p photocraft-ui-egui --lib hr_update`.
 
 ### One dark theme (since 2026-12-04)
+- Area: [docs/fork/shell.md](docs/fork/shell.md)
 - What: the app has exactly one look: upstream's **Studio (Dark)** theme (the restyled UI that
   came with v0.23), lightened, with a **UI Brightness** slider (1 to 10, default 5) in Preferences ›
   Interface › Appearance that moves every surface and text colour together between a darker
@@ -2320,7 +2327,8 @@ the same commit. Format:
   moves twice as far from it (step 1 panels about #1B1B1D, step 10 about #414145), clamped off
   pure black and white; Magnus wanted a much bigger range. No light
   mode, no other dark themes, no theme toggle in the title bar, no Window › Theme menu, no theme
-  rows in Preferences › Interface, Darken/Lighten Interface do nothing. Saved theme prefs are
+  rows in Preferences › Interface. View › Darken / Lighten Interface (Ctrl+Shift+F1 / F2) step
+  UI Brightness down / up by one (since 2026-12-12; they did nothing before). Saved theme prefs are
   ignored. Selected states are made visible: the active dock panel tab is bright, underlined in
   the accent colour and joins its panel over a darker strip; selected list rows (layers,
   channels, presets, actions, paths, Preferences sections...) get an accent tint.
@@ -2805,6 +2813,7 @@ the same commit. Format:
 
 ### Title bar: layout menu and update button (since 2026-12-05)
 
+- Area: [docs/fork/shell.md](docs/fork/shell.md)
 - What: the right end of the title bar reads, from the window controls inwards: the **update
   button**, then the **layout switcher**. Both are 26 pt tall like the options bar (the update
   button's progress ring now runs on its own edge, inside the 26 pt). The **search button is
@@ -2988,11 +2997,14 @@ the same commit. Format:
   rounding for paths, compare and keep one.
 
 ### Fill background in new documents (since 2026-12-05)
+- Area: [docs/fork/shell.md](docs/fork/shell.md)
 - What: New Document (dialog and Home presets) makes the bottom layer a Solid Color fill layer
-  named "Background" in the chosen Background Contents colour (white by default), unlocked and
-  shown as a normal layer, instead of upstream's locked pixel Background. Transparent still gives
+  named "Background" in the chosen Background Contents colour (white by default), shown as a
+  normal layer, instead of upstream's locked pixel Background. It was unlocked until 2026-12-10;
+  since then it starts locked (padlock on its row; UPSTREAM.md › Locked layers stay locked). Transparent still gives
   an empty "Layer 1"; artboard documents are unchanged.
-- Why: Magnus wants the background editable as a colour and never locked.
+- Why: Magnus wants the background editable as a colour (2026-12-05: "never locked"; on
+  2026-12-10 he chose a locked start so painting on it makes a new layer).
 - Files: `file.new` takes `"backgroundLayer":"pixel"|"fill"` (default `pixel`, so actions,
   scripts, CLI and tests keep upstream's Background) in `crates/engine/src/cmd.rs`, validated in
   `cmd/document_preset_cmds.rs`; the dialog passes `fill` in `new_doc_ui::command_params`
@@ -3054,6 +3066,7 @@ the same commit. Format:
   frameless at the name's rect and font, and skip painting the name while it is edited.
 
 ### Compact window buttons (since 2026-12-05)
+- Area: [docs/fork/shell.md](docs/fork/shell.md)
 - What: the Windows minimize / maximize / close buttons are 34 pt slots instead of the native
   46 pt, with a rounded 28 x 26 pt hover face (close turns red) and thinner 9 pt glyphs. The whole
   slot, full bar height, still takes the click, so the maximized corner still hits Close. The
@@ -4175,6 +4188,7 @@ the same commit. Format:
 - On sync: keep the mask step in `create`.
 
 ### New Document tab keeps the tab look (since 2026-12-07)
+- Area: [docs/fork/shell.md](docs/fork/shell.md)
 - What: with the New Document tab (Ctrl+N) open, the open documents' tabs look exactly as
   without it (Studio cards with mode/depth); the New Document tab is a selected card.
 - Why: Magnus saw every tab change look when pressing Ctrl+N.

@@ -24,7 +24,7 @@ impl PhotocraftApp {
 
 impl PhotocraftApp {
     pub fn set_theme(&mut self, ctx: &egui::Context, kind: theme::ThemeKind) {
-        // fork: one fixed theme (UPSTREAM.md › One dark theme).
+        // fork(shell): one fixed theme (UPSTREAM.md › One dark theme).
         let kind = theme::FIXED_THEME.unwrap_or(kind);
         if let Err(e) = self.run("prefs.set", serde_json::json!({"path": "interface.theme", "value": kind.id()})) {
             self.ui.status = e;

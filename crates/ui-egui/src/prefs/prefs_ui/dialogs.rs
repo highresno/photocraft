@@ -130,7 +130,7 @@ pub fn apply(app: &mut PhotocraftApp, id: u64) -> Result<Value, String> {
     Ok(result)
 }
 
-/// fork: apply Preferences as they change, without an Apply button. Waits while a text or number
+/// fork(shell): apply Preferences as they change, without an Apply button. Waits while a text or number
 /// field is being typed in (it applies when the field loses focus) and while the mouse button is
 /// held (a slider applies when it is let go), so a half-typed value is never normalised under the
 /// cursor. A failure (say, a colour picker still open) leaves the draft to try again next frame.

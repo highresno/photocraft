@@ -525,7 +525,7 @@ fn button_row(
         };
         let cancel = DialogButton::new(ButtonRole::Cancel, cancel_label, 84.0);
         let clicked = if d.kind == DialogKind::Command && crate::prefs_ui::is_preferences(fields) {
-            // fork: settings apply as they change (prefs_ui::apply_live), so Preferences has one
+            // fork(shell): settings apply as they change (prefs_ui::apply_live), so Preferences has one
             // Close button instead of OK / Cancel / Apply. Close commits anything still pending.
             dialog_buttons(ui, &[DialogButton::new(ButtonRole::Default, tl!("Close"), 84.0)])
         } else if crate::mask_trash_prompt::owns(fields) && !crate::mask_trash_prompt::is_vector(fields) {
@@ -619,7 +619,7 @@ fn ok_label(d: &Dialog) -> &'static str {
 /// The widest a dialog grows when its body names no width of its own.
 fn default_max_width(d: &Dialog, compact: bool, curves: bool, about_tabs: bool, available: f32) -> f32 {
     if d.kind == DialogKind::NewDocument {
-        860.0 // fork: big cards beside the full Preset Details (new_doc_ui `FORK_PRESETS`)
+        860.0 // fork(shell): big cards beside the full Preset Details (new_doc_ui `FORK_PRESETS`)
     } else if about_tabs {
         700.0
     } else if d.kind == DialogKind::LayerStyle || d.fields.contains_key("__export") || crate::color_picker_ui::owns(&d.fields) {
@@ -749,7 +749,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 ui.set_min_width(w.min(460.0));
             }
             if d.kind == DialogKind::NewDocument {
-                ui.set_min_width(860.0); // fork: big cards beside the full Preset Details
+                ui.set_min_width(860.0); // fork(shell): big cards beside the full Preset Details
             }
             // The About window: room for the contributor table, the same width on every tab.
             let about_tabs = d.kind == DialogKind::About && d.fields.get("systemInfo").and_then(Value::as_bool) != Some(true);
@@ -888,7 +888,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         if apply_requested && outcome.is_none() {
             let _ = crate::prefs_ui::apply(app, d.id);
         }
-        // fork: Preferences apply every change at once, and Esc or the close box keeps them.
+        // fork(shell): Preferences apply every change at once, and Esc or the close box keeps them.
         if d.kind == DialogKind::Command && crate::prefs_ui::is_preferences(&d.fields) {
             if outcome.is_none() {
                 crate::prefs_ui::apply_live(app, ctx, d.id);

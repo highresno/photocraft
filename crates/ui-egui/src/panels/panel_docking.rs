@@ -829,7 +829,7 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
     // Studio themes leave the strip transparent over the dock's card; a floating group has no
     // card behind it, so the canvas showed through its titles (#4509).
     style.tab_background = if t.tab_strip.a() == 0 { t.card } else { t.tab_strip };
-    // fork: in the fixed Studio theme the active tab joins its panel (card) over a darker strip,
+    // fork(shell): in the fixed Studio theme the active tab joins its panel (card) over a darker strip,
     // so the shown tab stands out (UPSTREAM.md › One dark theme).
     if crate::theme::FIXED_THEME.is_some() && t.tab_strip.a() == 0 {
         style.tab_background = t.dock;
@@ -1714,7 +1714,7 @@ impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
         }
         false
     }
-    /// fork: the tab label in the colour the dock asks for (the theme's text override made every
+    /// fork(shell): the tab label in the colour the dock asks for (the theme's text override made every
     /// tab look the same), and the active tab underlined in the accent colour, so Magnus can see
     /// which panel tab is shown (UPSTREAM.md › One dark theme).
     fn label(&mut self, ui: &egui::Ui, _panel: &String, logical: &str, font: &egui::FontId, color: egui::Color32) -> egui::WidgetText {

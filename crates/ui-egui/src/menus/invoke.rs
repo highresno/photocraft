@@ -300,7 +300,7 @@ fn invoke_file_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, 
         }
         "layer.duplicate" if params.as_object().is_none_or(|o| o.is_empty()) => crate::duplicate_layer_ui::open(app),
         "file.new" if params.as_object().is_none_or(|o| o.is_empty()) => {
-            // fork: a New Document tab (the Home screen) instead of the dialog.
+            // fork(shell): a New Document tab (the Home screen) instead of the dialog.
             crate::canvas::tabs::hr_new_tab::open(app);
             Ok(json!({"newDocumentTab": true}))
         }

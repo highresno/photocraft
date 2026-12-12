@@ -44,7 +44,7 @@ pub fn paint_mark(ui: &Ui, r: Rect) {
     ui.ctx().data_mut(|d| d.insert_temp(rect_id(), r));
 }
 
-/// fork: paint the icon into `r` (square) elsewhere than the title bar (the Home screen), without
+/// fork(shell): paint the icon into `r` (square) elsewhere than the title bar (the Home screen), without
 /// recording it as the title-bar mark.
 pub fn paint_icon(ui: &Ui, r: Rect) {
     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));

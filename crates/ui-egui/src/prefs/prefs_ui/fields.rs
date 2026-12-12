@@ -349,7 +349,7 @@ fn interface_groups(ui: &mut egui::Ui, obj: &mut Map<String, Value>, keys: &[Str
     let pick = |names: &[&str]| names.iter().filter(|n| shown(n)).map(|n| n.to_string()).collect::<Vec<_>>();
     let appearance = pick(&APPEARANCE);
     let presentation = pick(&PRESENTATION);
-    // fork: UI Brightness gets its own slider row in Appearance, not a generic field.
+    // fork(shell): UI Brightness gets its own slider row in Appearance, not a generic field.
     let brightness = keys.iter().any(|k| k == "uiBrightness") && (query.is_empty() || "ui brightness lighter darker theme".contains(query));
     let stripes = keys.iter().any(|k| k == "layerStripes") && (query.is_empty() || "layer stripes zebra alternating rows lighter darker".contains(query));
     let rest = keys.iter().filter(|k| k.as_str() != "uiBrightness" && k.as_str() != "layerStripes" && !APPEARANCE.contains(&k.as_str()) && !PRESENTATION.contains(&k.as_str()) && shown(k));

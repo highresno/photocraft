@@ -11,11 +11,11 @@ pub(super) fn start_screen(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let recent: Vec<String> =
         if cfg!(target_arch = "wasm32") || !show_recent { Vec::new() } else { app.ui.recent_files.iter().take(HOME_RECENT).cloned().collect() };
 
-    // fork: Magnus's Home is one centred column (app icon, New Document presets, Recent): no
+    // fork(shell): Magnus's Home is one centred column (app icon, New Document presets, Recent): no
     // side rail (New/Open, Home, Learn, links) and no heading row.
     let pad_x = if area.width() < 640.0 { 16.0 } else { 36.0 };
     let column_w = (area.width() - pad_x * 2.0).clamp(0.0, HOME_COLUMN);
-    // fork: the logo and New Document presets stay at the top; only Recent scrolls, in a scroll
+    // fork(shell): the logo and New Document presets stay at the top; only Recent scrolls, in a scroll
     // area as wide as the page so its bar sits against the window's right edge. The mouse wheel
     // scrolls Recent wherever the pointer is on Home. A window too short for the fixed top (less
     // than HOME_MIN_SCROLL left under it last frame) scrolls the whole page instead.
@@ -60,14 +60,14 @@ pub(super) fn start_screen(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     ui.ctx().data_mut(|d| d.insert_temp(offset_id, out.inner.state.clamped_offset().y));
 }
 
-/// fork: below this much room under the fixed top, Home scrolls as one page instead.
+/// fork(shell): below this much room under the fixed top, Home scrolls as one page instead.
 const HOME_MIN_SCROLL: f32 = 180.0;
 
-/// fork: width of the Home column: the New Document cards (560), gap (24) and Preset Details
+/// fork(shell): width of the Home column: the New Document cards (560), gap (24) and Preset Details
 /// (270), so the cards, details and Recent line up.
 const HOME_COLUMN: f32 = 560.0 + 24.0 + 270.0;
 
-#[allow(dead_code)] // fork: no New/Open buttons on Home
+#[allow(dead_code)] // fork(shell): no New/Open buttons on Home
 fn render_start_actions_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, avail_w: f32) {
     let t = crate::theme::Tokens::get(ui.ctx());
     let btn_w = ((avail_w - 12.0) / 2.0).clamp(0.0, 150.0);
@@ -104,7 +104,7 @@ fn render_start_actions_row(app: &mut PhotocraftApp, ui: &mut egui::Ui, avail_w:
     });
 }
 
-#[allow(dead_code)] // fork: no side rail on Home
+#[allow(dead_code)] // fork(shell): no side rail on Home
 fn render_start_rail(app: &mut PhotocraftApp, ui: &mut egui::Ui, rail_w: f32) {
     let t = crate::theme::Tokens::get(ui.ctx());
 
@@ -219,12 +219,12 @@ fn render_rail_link(app: &mut PhotocraftApp, ui: &mut egui::Ui, rail_w: f32, lab
     }
 }
 
-/// fork: the fixed top of Home: app icon and name, then the New Document presets.
+/// fork(shell): the fixed top of Home: app icon and name, then the New Document presets.
 fn render_start_top(app: &mut PhotocraftApp, ui: &mut egui::Ui, content_w: f32) {
     let t = crate::theme::Tokens::get(ui.ctx());
     ui.add_space(8.0);
 
-    // fork: the app icon and name, centred, instead of upstream's heading row and rule.
+    // fork(shell): the app icon and name, centred, instead of upstream's heading row and rule.
     ui.vertical_centered(|ui| {
         let (icon_r, _) = ui.allocate_exact_size(egui::vec2(72.0, 72.0), Sense::hover());
         crate::brand::paint_icon(ui, icon_r);
@@ -233,12 +233,12 @@ fn render_start_top(app: &mut PhotocraftApp, ui: &mut egui::Ui, content_w: f32) 
     });
     ui.add_space(24.0);
 
-    // fork: Magnus's New Document presets, one click to create.
+    // fork(shell): Magnus's New Document presets, one click to create.
     crate::new_doc_ui::home_presets(app, ui, content_w);
     ui.add_space(32.0);
 }
 
-/// fork: the scrolling part of Home: Recent (or the first-run drop area).
+/// fork(shell): the scrolling part of Home: Recent (or the first-run drop area).
 fn render_start_recent(app: &mut PhotocraftApp, ui: &mut egui::Ui, recent: &[String], content_w: f32) {
     if recent.is_empty() {
         render_first_run_content(app, ui, content_w);

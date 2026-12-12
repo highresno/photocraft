@@ -48,7 +48,7 @@ pub mod rotate_view;
 pub mod rulers;
 pub mod scroll_all_windows;
 pub mod scrollbars;
-// fork: floating zoom/info pill and Fit icon instead of the status bar.
+// fork(shell): floating zoom/info pill and Fit icon instead of the status bar.
 pub mod canvas_overlay;
 pub mod select_mask_view;
 mod selection;

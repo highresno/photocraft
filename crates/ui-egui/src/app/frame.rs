@@ -321,7 +321,7 @@ impl PhotocraftApp {
         }
         // Home is only the menu bar and the Home content; the saved panel prefs are untouched.
         let home = self.home_screen_up();
-        // fork: no status bar row; its contents float over the canvas (canvas/canvas_overlay.rs).
+        // fork(shell): no status bar row; its contents float over the canvas (canvas/canvas_overlay.rs).
         // (was: `if chrome && self.ui.panels.status_bar && !home { panels::status_bar(self, ui); }`)
         let toolbar_shown = ((chrome && self.ui.panels.toolbar) || tabbed_in) && !home && crate::tools::hr_tool_wheel::show_toolbar(self); // fork(toolbar): UPSTREAM.md › Tool wheel
         // craft-ui's layout holds the canvas as its protected `canvas` panel.

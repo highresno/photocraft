@@ -16,10 +16,10 @@ use serde_json::json;
 use crate::PhotocraftApp;
 use crate::theme::Tokens;
 
-/// One Windows caption button's slot. fork: narrower than the native 46 pt, with a rounded face
+/// One Windows caption button's slot. fork(shell): narrower than the native 46 pt, with a rounded face
 /// inside (UPSTREAM.md › Compact window buttons).
 pub const BUTTON_WIDTH: f32 = 34.0;
-/// fork: the rounded face drawn inside each Windows caption slot, as tall as the title bar's
+/// fork(shell): the rounded face drawn inside each Windows caption slot, as tall as the title bar's
 /// other controls. The whole slot (full bar height) still takes the click.
 const FACE: Vec2 = vec2(28.0, crate::widgets::bar::CONTROL_H);
 /// Resize zone thickness along an edge, and the side of a corner zone. 5 pt was hard to find
@@ -289,7 +289,7 @@ pub fn caption_buttons(app: &mut PhotocraftApp, ui: &mut Ui, bar: Rect) {
                 (_, true) => t.hover,
                 _ => Color32::TRANSPARENT,
             };
-            // fork: a rounded face instead of the full-height block (Compact window buttons).
+            // fork(shell): a rounded face instead of the full-height block (Compact window buttons).
             let face = Rect::from_center_size(r.center(), FACE);
             ui.painter().rect_filled(face, egui::CornerRadius::same(t.radius_sm as u8), fill);
             let ink = if close && resp.hovered() { t.caption_close_text } else { t.icon };
@@ -322,7 +322,7 @@ pub fn caption_buttons(app: &mut PhotocraftApp, ui: &mut Ui, bar: Rect) {
     }
 }
 
-/// The Windows caption glyphs. fork: 9 pt, with a softly rounded square (Compact window buttons).
+/// The Windows caption glyphs. fork(shell): 9 pt, with a softly rounded square (Compact window buttons).
 fn paint_windows_glyph(ui: &Ui, c: Caption, maximized: bool, at: egui::Pos2, s: Stroke) {
     let p = ui.painter();
     let at = pos2(at.x.round() + 0.5, at.y.round() + 0.5);

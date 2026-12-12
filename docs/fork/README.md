@@ -22,7 +22,7 @@ log for upstream syncs; each of its entries belongs to one area below.
 | # | Area | Slug | Doc | Reviewed |
 |---|------|------|-----|----------|
 | 1 | Update system and fork setup (updater, launcher, name Imagine, icon, branding) | `updater` | [updater.md](updater.md) | no |
-| 2 | Window and theme (dark theme, brightness, title bar, window buttons, Home, New Document) | `shell` | [shell.md](shell.md) | no |
+| 2 | Window and theme (dark theme, brightness, title bar, window buttons, Home, New Document) | `shell` | [shell.md](shell.md) | 2026-12-12 |
 | 3 | Panels and layouts (docking, layouts, Window menu, flyouts, Focus Mode) | `panels` | [panels.md](panels.md) | 2026-12-12 |
 | 4 | Toolbar and tool switching (Pixel/Vector, editor, tool wheel, shortcuts, options bar, cursors) | `toolbar` | [toolbar.md](toolbar.md) | 2026-12-12 |
 | 5 | Search and names (Ctrl+Space, favourites, `hr_labels.rs`, glossary, aliases) | `search-names` | [search-names.md](search-names.md) | 2026-12-12 |
