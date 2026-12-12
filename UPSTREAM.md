@@ -225,6 +225,7 @@ the same commit. Format:
 - On sync: keep our `select_tool_by_key` (upstream's uses the group memory and the Shift
   preference). If upstream adds tools to a letter, check the group's first toolbar tool is the
   one Magnus expects.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Every feature in Search (since 2026-12-09)
 - Area: [docs/fork/search-names.md](docs/fork/search-names.md)
@@ -1119,7 +1120,8 @@ the same commit. Format:
   the pointer; move toward a tool and let go of Q to pick it, a group opens its tools as an outer
   arc. A quick tap of Q leaves it open until a click. The hub is a colour wheel (hue/saturation)
   in a dark-to-light ring, with small foreground/background chips and a swap button. Preferences
-  › Tools: Show Toolbar (off by default, so the classic toolbar is hidden) and Tool Wheel (on).
+  › Tools: Show Toolbar (on by default since the evening of 2026-12-06, key `showEdgeToolbar`)
+  and Tool Wheel (on).
   The key is Edit › Keyboard Shortcuts › Tool Wheel (hold). Window › Tools turns Show Toolbar on.
   Quick Mask lost its Q key (Select › Edit in Quick Mask Mode, no default key).
   A Pixel | Vector switch sits centred above the wheel (the tool name is below it); it is the
@@ -1136,6 +1138,7 @@ the same commit. Format:
 - On sync: keep Quick Mask without Q if upstream touches it; upstream tests that expect Q for
   Quick Mask or a visible toolbar need our defaults. If upstream changes the toolbar sections,
   the wheel follows them (it reads `hr_vector_toolbar::visible`).
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Focus mode (since 2026-12-06)
 - What: Tab (`window.hrFocusMode`, rebindable; N is free again) slides the toolbar, the dock and
@@ -1940,6 +1943,7 @@ the same commit. Format:
   until it gets a line in the script's `RENAME` map (or has a Hugeicons twin of the same name)
   and the script is rerun; then rerun `icon_optical.py` if it is a tool icon. If upstream changes
   the Pen cursor tests, keep our nib positions.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Tabler icons (since 2026-12-04)
 - What: the app draws Tabler Icons (MIT) instead of upstream's Lucide icons: 150 of the 196 in
@@ -1959,6 +1963,7 @@ the same commit. Format:
 - On sync: nothing to merge by hand. An icon upstream adds keeps its Lucide look until it gets a
   line in the script's `RENAME` map (or has a Tabler twin of the same name) and the script is
   rerun. If upstream renames an icon, its old name's line in the map just stops matching.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Effect layers (since 2026-12-04)
 - What: Layer › New Adjustment Layer › Adjustment Layer (first in that submenu and in the Layers
@@ -2012,6 +2017,7 @@ the same commit. Format:
 - On sync: if upstream changes `TOOL_SECTIONS`, the editor follows (check the five section names
   in `SECTION_NAMES`). If upstream reworks its Toolbar tab, keep ours and drop theirs, or adopt
   theirs if it already shows icons and applies live.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### AI Object Selection and Select Subject (since 2026-12-04)
 - What: Object Selection (box, click and the hover Object Finder) uses SAM 2.1 Hiera-Small, and
@@ -2514,6 +2520,7 @@ the same commit. Format:
   slot, `visible_own` is the old `visible`).
 - On sync: if upstream reworks `select_tool_by_key` or the slot button, keep the filter to
   `shown_of` and the `note`/`paint` calls.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Cycle tools with mouse buttons (since 2026-12-04)
 - What: two commands, Next Tool in Group and Previous Tool in Group (Keyboard Shortcuts › Tools,
@@ -2534,6 +2541,7 @@ the same commit. Format:
 - 2026-12-06: in Vector mode, a tool the Vector toolbar doesn't show (a marquee picked with M)
   still cycles through its Pixel toolbar slot (`hr_vector_toolbar::pixel_slot`), so the same
   button works in both modes (Magnus: no mode-specific shortcuts).
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Non-destructive layer transforms (since 2026-12-07; replaces Keep quality when transforming)
 - Area: [docs/fork/transform.md](docs/fork/transform.md)
@@ -2603,6 +2611,7 @@ the same commit. Format:
   only change while `bar::active(ui)`, so panels, dialogs and popups keep upstream's sizes.
 - On sync: keep the `bar::active` checks in those widgets. A new options-bar control that draws
   itself (not through these widgets) should read `widgets::bar` too.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Vector-style path tools (since 2026-12-05)
 - Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
@@ -2825,6 +2834,7 @@ the same commit. Format:
   Frame/Artboard/Crop branches and after the `icon` match in `draw_default_tool_cursor`).
 - On sync: if upstream gives a tool its own cursor, drop it from `hr_icon::has_box`. Upstream's Pen
   cursor code (`tool_cursor::pen`, `pen.rs`) stays as the fallback and is otherwise unused.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Eyedropper colour preview (since 2026-12-05)
 
@@ -2860,6 +2870,7 @@ the same commit. Format:
 - On sync: if upstream adds a tool or changes a tool's icon, rerun the script (the Rust test
   `every_toolbar_icon_is_corrected_and_resolves` fails until then). If upstream changes the
   toolbar's button calls, keep them on `tool_button_tip` / `paint_tool`.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Move tool right-click menu (since 2026-12-05)
 - Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
@@ -2984,6 +2995,7 @@ the same commit. Format:
   wants the toolbar to show what the pointer has); see "Tool letters follow the toolbar".
 - On sync: if upstream reworks the slot button, keep `shown` (the active tool, else the first tool
   of the slot) for the slot icon.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Pixel / Vector toolbar switch (since 2026-12-05)
 - What: a two-part switch (Pixel | Vector) in the title bar, left of the layout switcher. Vector
@@ -3006,6 +3018,7 @@ the same commit. Format:
 - On sync: if upstream changes `TOOL_SECTIONS` or how the toolbar reads it, keep the toolbar
   reading `hr_vector_toolbar::sections(app)`. New upstream vector tools may belong in
   `VECTOR_SECTIONS` too.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Rename layers in place (since 2026-12-05)
 - Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
@@ -3528,11 +3541,12 @@ the same commit. Format:
   `state/tool_options.rs` (two fields), `// fork:` lines in `panels/toolbar.rs`,
   `input/hr_tool_cycle.rs`.
 - On sync: if upstream changes `TOOL_SECTIONS` or the toolbar editor, keep both tabs.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Toolbar colour chips on top (since 2026-12-05)
 - What: the colour chips (foreground/background, or fill/stroke) sit at the top of the toolbar,
   under its header, in both modes. The Quick Mask and Screen Mode buttons are gone from the
-  toolbar; Q, F and the Select / View menus still run them. Later the same day: the header row
+  toolbar; F and the Select / View menus still run them (Q is the tool wheel). Later the same day: the header row
   (two-column and move-to-other-side buttons) is gone too, so the chips are at the very top; the
   toolbar is always one column (`toolbar_double` forced off).
 - Why: Magnus wants the colours in the same place in both modes and found the two buttons
@@ -3542,6 +3556,7 @@ the same commit. Format:
 - On sync: upstream's changes to the bottom block (quick mask / screen mode buttons) can be
   dropped. Upstream tests that click those buttons (`panels.rs` around "Edit in Quick Mask Mode",
   `panels/type_flyout_tests.rs` screen mode tests) fail here; skip or adapt them.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Icon panel flyouts (since 2026-12-05)
 - What: a panel that flies out of a column collapsed to icons fills the dock's height, top to
@@ -3602,6 +3617,7 @@ the same commit. Format:
   module `panels/hr_tool_group_menu.rs` was deleted (2026-12-06 audit).
 - On sync: drop upstream changes to that icon block; upstream tests that use the options bar's
   tool icon fail here.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Image Trace, Simplify and Smooth (since 2026-12-05)
 - What: Layer › Image Trace… (`image.trace`) traces the active layer (pixel layer, Smart Object,
@@ -3656,6 +3672,7 @@ the same commit. Format:
 - Files: `crates/ui-egui/src/app/frame.rs` (`toolbar_first`, the toolbar/dock flags computed
   before the options bar).
 - On sync: if upstream reorders the panels in `frame.rs`, keep the toolbar before the options bar.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Tool options in the title bar (since 2026-12-05)
 - What: the tool options sit in the title bar, after the Help menu, up to the Pixel/Vector switch;
@@ -3674,6 +3691,7 @@ the same commit. Format:
   unused), `app/frame.rs` (`options_in_title`), `tools/analysis_ui.rs` (one hint).
 - On sync: upstream edits to `options_bar`'s inner block go into `contents`. Upstream tests that
   look for the title text or the options bar row fail here.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Slimmer toolbar (since 2026-12-05)
 - What: the toolbar column is 40 pt wide (was 50) with 32 pt tool slots, 4 pt side margins,
@@ -3683,6 +3701,7 @@ the same commit. Format:
   `toolbar_icon_size`).
 - On sync: keep our numbers; upstream tests on the old sizes (`type_flyout_tests.rs`
   `toolbar_icon_size`) fail here.
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Reset Transform on the canvas menu (since 2026-12-06)
 - Area: [docs/fork/transform.md](docs/fork/transform.md)

@@ -14,7 +14,7 @@ use crate::icon_data::ICONS;
 use crate::state::Tool;
 use crate::theme::Tokens;
 
-// fork: Hugeicons glyphs replace the Lucide ones by name, Tabler where Hugeicons has no match
+// fork(toolbar): Hugeicons glyphs replace the Lucide ones by name, Tabler where Hugeicons has no match
 // (UPSTREAM.md › Hugeicons, › Tabler icons).
 fn white_icons_raw() -> &'static [(&'static str, &'static [u8])] {
     static ALL: OnceLock<Vec<(&'static str, &'static [u8])>> = OnceLock::new();

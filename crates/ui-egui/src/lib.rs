@@ -47,9 +47,9 @@ pub(crate) mod hr_search; // fork(search-names): UPSTREAM.md › Every feature i
 pub(crate) mod hr_tokens; // fork(search-names): UPSTREAM.md › One label table, glossary and component map
 pub mod i18n;
 mod icon_data;
-mod icon_huge; // fork: UPSTREAM.md › Hugeicons
+mod icon_huge; // fork(toolbar): UPSTREAM.md › Hugeicons
 mod icon_optical; // fork(toolbar): UPSTREAM.md › Even toolbar icons
-mod icon_tabler; // fork: UPSTREAM.md › Tabler icons
+mod icon_tabler; // fork(toolbar): UPSTREAM.md › Tabler icons
 pub mod icons;
 pub mod jobs_ui;
 pub(crate) mod last_brush;
