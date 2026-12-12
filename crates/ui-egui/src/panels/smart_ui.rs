@@ -218,8 +218,8 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
             let sw_resp = ui.interact(sw.expand(2.0), ui.scope_id().with(("sf-mask", l.id.0)), Sense::click_and_drag());
             fork_mask_thumb_input(app, ui, l, r, &sw_resp, actions);
             crate::hr_mask_kit::drop_on(ui.ctx(), ui, l, (r, true), (rect, rect), actions);
-            let sw_resp = sw_resp.on_hover_text(tl!("Effects mask: hides all the effects where it is black. Click, then paint on the canvas"));
-            sw_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Effects mask")));
+            let sw_resp = sw_resp.on_hover_text(tl!("Layer mask of all the effects: hides them where it is black. Click, then paint on the canvas"));
+            sw_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Layer mask of all the effects")));
         }
         let blend = index.map(|_| Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0)));
         let right = blend.map_or(rect.right() - crate::layer_row_ui::RIGHT_PAD, |r| r.left() - 4.0);
@@ -332,8 +332,8 @@ fn fork_stage_mask_thumb(
             ui.ctx().data_mut(|d| d.insert_temp::<FilterDrag>(selected_key(doc.id), (l.id.0, Some(i))));
         }
         fork_mask_thumb_input(app, ui, l, r, &thumb_resp, actions);
-        let thumb_resp = thumb_resp.on_hover_text(tl!("Effect mask: click, then paint black on the canvas to hide the effect there"));
-        thumb_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Effect mask")));
+        let thumb_resp = thumb_resp.on_hover_text(tl!("Layer mask of this effect: click, then paint black on the canvas to hide the effect there"));
+        thumb_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Layer mask of this effect")));
     }
     // fork(live-effects, masks): a mask dragged onto an effect's row goes into that effect's mask.
     if let Some(stage) = stage {
