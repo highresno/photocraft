@@ -39,6 +39,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Section label, hairline, panel footer, pill tab | `widgets/panel.rs` | |
 | Folding group of settings, optional on/off box in its header | `widgets/hr_section.rs` `toggle_section` | Lens Flare's groups; use for any effect's groups |
 | Tabs that fit any width | `widgets/tab_strip.rs` | |
+| Pixel / Vector / Animation switch (title bar, tool wheel) | `panels/hr_mode_switch.rs` `switch`, `widths`, `sides`, `paint` | one look in both places; modes in `hr_anim::Mode` |
 
 ## Menus, prompts, popovers
 

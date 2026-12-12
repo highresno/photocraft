@@ -261,7 +261,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let ease = 1.0 - (1.0 - open).powi(3);
     let k = 0.9 + 0.1 * ease;
     let pointer = ctx.input(|i| i.pointer.latest_pos());
-    let modes = mode_rects(w.center, k);
+    let modes = mode_rects(ctx, w.center, k);
     let on_modes = pointer.is_some_and(|p| modes[0].union(modes[2]).expand(2.0).contains(p));
     let mut here = pointer.map_or(Hit::None, |p| hit(&w, &slots, p, k));
     if let Hit::Slot(i) = here {
@@ -389,43 +389,20 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     put(ctx, if close { None } else { Some(w) });
 }
 
-/// The Pixel and Vector halves of the switch centred above the wheel (as the name is below it).
-fn mode_rects(c: Pos2, k: f32) -> [Rect; 3] {
-    // fork(toolbar, animation): Pixel | Vector | Animation (UPSTREAM.md › Animation mode).
-    let widths = [58.0, 64.0, 88.0];
-    let h = 24.0;
+/// Pixel | Vector | Animation centred above the wheel (as the name is below it).
+// fork(toolbar, animation): one switch look with the title bar's (`hr_mode_switch`).
+fn mode_rects(ctx: &egui::Context, c: Pos2, k: f32) -> [Rect; 3] {
+    let widths = crate::panels::hr_mode_switch::widths(ctx);
     let total: f32 = widths.iter().sum();
     let mid = c - vec2(0.0, (R4 + 22.0) * k);
-    let mut x = mid.x - total / 2.0;
-    widths.map(|w| {
-        let r = Rect::from_min_size(pos2(x, mid.y - h / 2.0), vec2(w, h));
-        x += w;
-        r
-    })
+    crate::panels::hr_mode_switch::sides(mid.x - total / 2.0, mid.y, 24.0, widths)
 }
 
 fn paint_modes(app: &PhotocraftApp, p: &egui::Painter, t: &Tokens, rects: [Rect; 3], pointer: Option<Pos2>, ease: f32) {
-    let all = rects[0].union(rects[2]).expand(3.0);
-    p.rect(all, all.height() / 2.0, alpha(t.chrome, 0.94 * ease), Stroke::new(1.0, alpha(t.card_border, ease)), egui::StrokeKind::Inside);
     let now = crate::panels::hr_anim::mode(app);
-    for (r, m) in rects.into_iter().zip(crate::panels::hr_anim::Mode::ALL) {
-        let on = m == now;
-        let label = m.label();
-        let hot = pointer.is_some_and(|q| r.contains(q));
-        if on {
-            p.rect_filled(r, r.height() / 2.0, alpha(t.accent, ease));
-        } else if hot {
-            p.rect_filled(r, r.height() / 2.0, alpha(t.hover, ease));
-        }
-        let ink = if on {
-            Color32::WHITE
-        } else if hot {
-            t.text
-        } else {
-            t.text_dim
-        };
-        p.text(r.center(), egui::Align2::CENTER_CENTER, tl!(label), egui::FontId::proportional(13.0), alpha(ink, ease));
-    }
+    let on = crate::panels::hr_anim::Mode::ALL.iter().position(|m| *m == now).unwrap_or(0);
+    let hot = rects.iter().position(|r| pointer.is_some_and(|q| r.contains(q)));
+    crate::panels::hr_mode_switch::paint(p, t, &rects, rects[on.min(2)], now, hot, ease);
 }
 
 /// Foreground chip, background chip and swap button, in the brightness ring's gap.

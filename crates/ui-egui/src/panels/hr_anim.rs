@@ -15,6 +15,7 @@ use photocraft_doc::hr_anim::{HrFieldState, HrKey, HrProp};
 use serde_json::{Value, json};
 
 use super::hr_anim_rows::{MASK_LINE, Row, collect};
+pub(crate) use super::hr_mode_switch::{SWITCH_W, switch};
 use crate::PhotocraftApp;
 use crate::theme::{self, Tokens};
 
@@ -2054,81 +2055,6 @@ fn paint_key(p: &egui::Painter, c: Pos2, key: &HrKey, prev_hold: bool, fill: Col
     let mut outline = l;
     outline.extend(r);
     p.add(Shape::closed_line(outline, stroke));
-}
-
-// ---------------------------------------------------------------------------------------------
-// The mode switch
-
-/// Most the switch can be wide, for the title bar to leave room for it.
-pub(crate) const SWITCH_W: f32 = 236.0;
-const PAD: f32 = 13.0;
-const INSET: f32 = 2.0;
-
-/// Pixel | Vector | Animation: the tool wheel's capsule look, text only, with one accent pill
-/// that slides to the active side.
-pub(crate) fn switch(app: &mut PhotocraftApp, ui: &mut Ui) {
-    let t = Tokens::get(ui.ctx());
-    let h = super::hr_layout_switcher::H;
-    let now = mode(app);
-    let font = theme::medium(12.5);
-    let galleys = Mode::ALL.map(|m| ui.painter().layout_no_wrap(tl!(m.label()).to_string(), font.clone(), t.text));
-    let widths = galleys.clone().map(|g| (PAD + ink_w(&g) + PAD).round());
-    let total = (widths.iter().sum::<f32>() + 2.0 * INSET).min(SWITCH_W);
-    let (rect, _) = ui.allocate_exact_size(vec2(total, h), Sense::hover());
-    ui.painter().rect(rect, h / 2.0, t.card, Stroke::new(1.0, t.card_border), StrokeKind::Inside);
-    let mut x = rect.left() + INSET;
-    let halves: Vec<Rect> = widths
-        .iter()
-        .map(|w| {
-            let r = Rect::from_min_size(pos2(x, rect.top() + INSET), vec2(*w, h - 2.0 * INSET));
-            x += w;
-            r
-        })
-        .collect();
-    let on_i = Mode::ALL.iter().position(|m| *m == now).unwrap_or(0);
-    let Some(on_r) = halves.get(on_i).copied() else { return };
-    let anim = |key: &str, v: f32| ui.ctx().animate_value_with_time(egui::Id::unique(("hr-mode-pill", key)), v, 0.2);
-    let (pl, pr) = (anim("l", on_r.left()), anim("r", on_r.right()));
-    let pill = Rect::from_min_max(pos2(pl, on_r.top()), pos2(pr.max(pl), on_r.bottom()));
-    let mut clicked = None;
-    let mut hovered = None;
-    for (i, m) in Mode::ALL.into_iter().enumerate() {
-        let Some(r) = halves.get(i) else { continue };
-        let resp = ui.interact(*r, egui::Id::unique(("hr-mode-switch", i)), Sense::click());
-        let on = m == now;
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, tl!(m.label())));
-        let resp = resp.on_hover_text(tl!(m.tip()));
-        if resp.hovered() && !on {
-            hovered = Some(i);
-        }
-        if resp.clicked() && !on {
-            clicked = Some(m);
-        }
-        if resp.has_focus() {
-            ui.painter().rect_stroke(*r, r.height() / 2.0, Stroke::new(1.0, t.accent_border), StrokeKind::Inside);
-        }
-    }
-    ui.painter().rect_filled(pill, pill.height() / 2.0, t.accent);
-    for (i, m) in Mode::ALL.into_iter().enumerate() {
-        let (Some(r), Some(g)) = (halves.get(i), galleys.get(i)) else { continue };
-        let ink = if m == now {
-            Color32::WHITE
-        } else if hovered == Some(i) {
-            t.text
-        } else {
-            t.text_dim
-        };
-        let gx = (r.center().x - ink_w(g) / 2.0 - if g.mesh_bounds.is_positive() { g.mesh_bounds.left() } else { 0.0 }).round();
-        let gy = super::hr_vector_toolbar::cap_centred_y(ui.painter(), font.clone(), r.center().y);
-        ui.painter().galley_with_override_text_color(pos2(gx, gy), g.clone(), ink);
-    }
-    if let Some(m) = clicked {
-        set_mode(app, m);
-    }
-}
-
-fn ink_w(g: &egui::Galley) -> f32 {
-    if g.mesh_bounds.is_positive() { g.mesh_bounds.width() } else { g.size().x }
 }
 
 #[cfg(test)]
