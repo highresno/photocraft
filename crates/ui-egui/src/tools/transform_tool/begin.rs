@@ -13,6 +13,9 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
     if app.transform_preparing.is_some() {
         return Err("Free Transform is still preparing the layer".into());
     }
+    // fork(locks): locked layers leave a mixed selection; only locked ones refuse with the toast
+    // (UPSTREAM.md › Locked layers stay locked).
+    crate::hr_lock_press::before_transform(app)?;
     if let Some((params, path)) = crate::vector_ui::free_transform_path(app) {
         return begin_path(app, ctx, params, path);
     }

@@ -558,6 +558,20 @@ pub(super) fn tool_event_with_view(app: &mut PhotocraftApp, ev: ToolEvent, mods:
     if handle_eyedropper_event(app, tool, ev, mods) {
         return;
     }
+    // fork(locks): a press that would edit a locked layer is refused before anything starts (UPSTREAM.md ›
+    // Locked layers stay locked); its drag and release are swallowed too.
+    match ev {
+        ToolEvent::Down { x, y, .. } if crate::hr_lock_press::press(app, tool, [x, y]) => {
+            app.hr_lock_refused = true;
+            return;
+        }
+        ToolEvent::Move { .. } if app.hr_lock_refused => return,
+        ToolEvent::Up { .. } if app.hr_lock_refused => {
+            app.hr_lock_refused = false;
+            return;
+        }
+        _ => {}
+    }
     if fork_tool_event(app, tool, ev, mods) {
         return;
     }

@@ -58,6 +58,7 @@ impl PhotocraftApp {
             drag: None,
             cancelled_vector_drag: false,
             move_blocked: false,
+            hr_lock_refused: false, // fork(locks)
             tool_override: None,
             live_stroke: None,
             committed_stroke: None,

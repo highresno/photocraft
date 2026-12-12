@@ -44,6 +44,7 @@ pub(crate) mod hr_ai_guess_note; // fork(pixel-effects): UPSTREAM.md › Light a
 pub(crate) mod hr_app_name; // fork(updater): UPSTREAM.md › No PhotoCraft branding
 pub(crate) mod hr_labels; // fork(search-names): UPSTREAM.md › One label table (GLOSSARY.md)
 pub(crate) mod hr_lock_toast; // fork(locks): UPSTREAM.md › Locked layers stay locked
+pub(crate) mod hr_lock_press; // fork(locks): UPSTREAM.md › Locked layers stay locked
 pub(crate) mod hr_search; // fork(search-names): UPSTREAM.md › Every feature in Search
 pub(crate) mod hr_tokens; // fork(search-names): UPSTREAM.md › One label table, glossary and component map
 pub mod i18n;
@@ -420,6 +421,9 @@ pub struct PhotocraftApp {
     /// A Move-tool press landed on a locked layer: the first pointer move shows Photoshop's
     /// message (`move_lock`), a plain click shows nothing.
     pub(crate) move_blocked: bool,
+    /// fork(locks): a press refused because its layer is locked (`hr_lock_press`): the drag and
+    /// release that follow go nowhere.
+    pub(crate) hr_lock_refused: bool,
     /// The tool pointer events go to this frame when it isn't the selected one: the Move tool
     /// while ⌘ is held (`hold_keys::cmd_moves`). Set by the canvas for its gestures, never saved.
     pub(crate) tool_override: Option<state::Tool>,

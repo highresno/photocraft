@@ -18,6 +18,12 @@ Slug: `locks` · Code tag: `fork(locks)` · Last reviewed: 2026-12-12
   makes it a normal layer, as the padlock does.
 - **Mixed selections.** With locked and unlocked layers selected, a command skips the locked ones
   (they leave the selection) and runs on the rest. Select All Layers leaves locked layers out.
+- **Stopped at the press, with a no-entry pointer.** Over a locked layer that a press would edit,
+  the pointer is a no-entry sign, and the press does nothing but show the locked toast: painting
+  tools (Lock All or Lock Image Pixels), the Move tool over selected layers that are all locked in
+  place, Direct/Path Selection on a locked shape's path, and the Vector tools that reshape the
+  selected shapes. Free Transform with several layers leaves the locked ones out, or refuses when
+  they are all locked.
 - **Clicks go through locked layers** on the canvas (auto-select, marquee, the Vector pick), as in
   Illustrator; a locked layer is only selected in the Layers panel.
 - **Locked Background in new documents and new artboards**: the Solid Color "Background" fill
@@ -68,6 +74,15 @@ see it). `hr_lock_toast::refuse(app, id)` is for refusals the shell makes itself
 `paint_above_locked_background` runs first in `canvas/tool_input.rs::press_refused`. The card
 itself is the shared toast `widgets/hr_toast.rs` (also the Updates toasts).
 
+**Press refusal** (`crates/ui-egui/src/hr_lock_press.rs`). `locked_target(app, tool, p)` is the
+one rule for "this press would edit a locked layer"; `shows_locked_cursor` feeds the no-entry
+pointer (`canvas.rs::draw_canvas_tool_cursor`, `cursors::no_entry_cursor`, the Mixer Brush's
+sign) and `press` the refusal in `tool_event_with_view` (`canvas/tool_input.rs`, before
+`fork_tool_event`; `PhotocraftApp::hr_lock_refused` swallows the drag and release). `press`
+leaves the Move tool and Lock All painting to upstream's own press refusals (`move_lock`,
+`brush_refusal`; their alerts become the toast). `before_transform` runs first in
+`transform_tool::begin`.
+
 **Commands**: `layer.unlockAll`, `layer.lockOthers` (`cmd/hr_lock_cmds.rs`, registered in
 `cmd/hr_registry.rs`, menu row in `menu_catalog.rs`). No saved data of its own: locks are
 upstream's `Layer::locks`.
@@ -80,6 +95,7 @@ upstream's `Layer::locks`.
   - `crates/engine/src/cmd/hr_lock_cmds.rs` - Unlock All Layers, Lock Others; tests.
   - `crates/ui-egui/src/hr_lock_toast.rs` - the toast, `adopt`, `refuse`, Unlock, paint above
     the locked Background.
+  - `crates/ui-egui/src/hr_lock_press.rs` - refusal at the press and the no-entry pointer.
   - `crates/ui-egui/src/widgets/hr_toast.rs` - the shared toast card (shared with `updater`;
     keep it if only this area goes).
 - **Hook points in upstream files** (`git grep -n "fork(locks"`):
@@ -92,7 +108,11 @@ upstream's `Layer::locks`.
   - `crates/ui-egui/src/lib.rs` - `mod hr_lock_toast`; `widgets.rs` - `mod hr_toast`.
   - `crates/ui-egui/src/app.rs` - `take` + `show` each frame.
   - `crates/ui-egui/src/dialogs.rs` - `adopt` in `show`.
-  - `crates/ui-egui/src/canvas/tool_input.rs` - `paint_above_locked_background` in `press_refused`.
+  - `crates/ui-egui/src/canvas/tool_input.rs` - `paint_above_locked_background` in `press_refused`;
+    the `hr_lock_press::press` block in `tool_event_with_view`.
+  - `crates/ui-egui/src/canvas.rs` - the no-entry arm in `draw_canvas_tool_cursor`.
+  - `crates/ui-egui/src/tools/transform_tool/begin.rs` - `before_transform` in `begin`.
+  - `crates/ui-egui/src/lib.rs` / `app.rs` - field `hr_lock_refused`.
   - `crates/ui-egui/src/menu_catalog.rs` - Layer › Unlock All Layers.
   - `crates/ui-egui/src/tools/vector_ui/path_ops.rs` - `pick_shape_at` skips locked layers.
 - **Hooks in other areas' fork files**: `cmd/hr_registry.rs` (specs), `cmd/artboard_cmds/hr_model.rs`
@@ -149,8 +169,9 @@ upstream's `Layer::locks`.
 
 ## Known weaknesses
 
-- The guard checks after the command runs: a drag on a locked layer is undone step by step rather
-  than blocked at the press, and no "locked" cursor shows (the 2026-12-10 plan wanted both).
+- Tools outside `hr_lock_press::locked_target` (other fork tools) still rely on the guard taking
+  the step back after the fact. The Move tool's no-entry pointer shows over the locked layers'
+  bounds even where a click would pass through to a layer below.
 - Lock Transparency is not checked by the guard; it relies on upstream's per-command checks.
 - Every checked command compares the whole layer tree (cheap: tiles compare by pointer), and
   `apply_job` clones the document before a job lands.
@@ -165,3 +186,5 @@ upstream's `Layer::locks`.
   locks, jobs, mixed selections, clicks through locked layers.
 - 2026-12-12: review: tags, this doc; toasts stack, toast stays under the pointer and always names
   the layer, timeline refusals use the toast, per-frame masks compared.
+- 2026-12-12: refused at the press with a no-entry pointer (`hr_lock_press.rs`) for painting,
+  Move, Direct/Path Selection and the Vector reshape tools; Free Transform skips locked layers.

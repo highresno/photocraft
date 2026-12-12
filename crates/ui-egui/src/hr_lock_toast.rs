@@ -142,6 +142,10 @@ pub(crate) fn paint_above_locked_background(app: &mut PhotocraftApp, tool: crate
 }
 
 /// Whether `id` is a fully locked Solid Color fill at the bottom of the document or of its board.
+pub(crate) fn is_locked_background(doc: &photocraft_doc::Document, id: LayerId) -> bool {
+    locked_background(doc, id)
+}
+
 fn locked_background(doc: &photocraft_doc::Document, id: LayerId) -> bool {
     let Some(path) = doc.path_of(id) else { return false };
     let Some(l) = doc.layer_at(&path) else { return false };

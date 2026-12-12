@@ -4320,6 +4320,21 @@ the same commit. Format:
   layer ("Layer "X" is locked", also for upstream's alerts); locked keyframes and drawings in the
   timeline show the same toast with Unlock (`hr_lock_toast::refuse`, `panels/hr_anim.rs`) instead
   of a status-bar line; the guard also compares a locked layer's per-frame masks.
+- 2026-12-12 (Magnus approved the review: "Fiks opp alt"): locked layers are refused at the press,
+  not rolled back after. `crates/ui-egui/src/hr_lock_press.rs` (new) holds one rule,
+  `locked_target`, for: painting tools on Lock All or Lock Image Pixels (not the locked Background
+  of a new document, which paints on a new layer above), the Move tool over selected layers that
+  are all locked in place, Direct/Path Selection on the active locked shape's path, and the Vector
+  tools Smooth, Knife, Vector Eraser, Rotate, Reflect, Scale, Shear when every selected layer is
+  locked. The pointer shows the no-entry sign there (`canvas.rs`, before the transform cursors),
+  and the press is refused with the locked toast (`canvas/tool_input.rs`, before
+  `fork_tool_event`; drag and release swallowed via `PhotocraftApp::hr_lock_refused`). Upstream's
+  own press refusals (Move `move_lock`, Lock All painting `brush_refusal`, one-layer Free
+  Transform) stay and already end in the same toast. Free Transform with several layers drops
+  locked ones from a mixed selection and refuses when all are locked
+  (`hr_lock_press::before_transform` in `transform_tool/begin.rs`).
+  On sync: keep the `hr_lock_press::press` block in `tool_event_with_view` and the cursor arm in
+  `draw_canvas_tool_cursor`.
 
 ### Save prompt at the pointer (since 2026-12-06)
 - Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)

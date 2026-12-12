@@ -1877,6 +1877,11 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
         // it is stale, so no tool cursor or brush outline is painted at it.
     } else if let Some((vertical, _)) = guide_hover {
         ui.ctx().set_cursor_icon(crate::rulers::guide_cursor(xf, vertical));
+    } else if let Some(p) = response.hover_pos().filter(|p| crate::hr_lock_press::shows_locked_cursor(app, tool, xf.to_doc(*p))) {
+        // fork(locks): over a locked layer a press can't edit, the no-entry sign (UPSTREAM.md › Locked layers
+        // stay locked).
+        let c = cursors::no_entry_cursor(input.painter, p);
+        ui.ctx().set_cursor_icon(c);
     } else if let Some((p, mods, c)) = response.hover_pos().and_then(|p| {
         let mods = crate::workspace_ui::sticky_mods(app, ui.input(|i| i.modifiers));
         let c = crate::transform_tool::cursor(app, xf, xf.to_doc(p), mods)?;

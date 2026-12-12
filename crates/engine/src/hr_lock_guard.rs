@@ -65,7 +65,7 @@ pub(crate) fn refuse_if_locked(cmd: &str, doc: &Document, id: LayerId) -> crate:
 /// With locked and unlocked layers selected: drops the locked ones (Lock All, on themselves or a
 /// group around them) from the selection and says so. False when there is nothing to drop or
 /// nothing would be left.
-pub(crate) fn narrow_selection(s: &mut crate::Session) -> bool {
+pub fn narrow_selection(s: &mut crate::Session) -> bool {
     let Some(st) = s.active() else { return false };
     let selected = st.selected_layers();
     let (locked, free): (Vec<LayerId>, Vec<LayerId>) = selected.iter().partition(|id| st.doc.effective_locks(**id).all);
