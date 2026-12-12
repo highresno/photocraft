@@ -53,7 +53,10 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("layer.lockLayers", &["Lock", "Lock Selection", "Lock Layer", "Lock All", "Disable Selection"]),
     aka("layer.unlockAll", &["Unlock All", "Unlock", "Unlock Layers", "Enable Selection"]),
     aka("layer.lockOthers", &["Lock Others", "Lock Other Layers", "Lock All Others"]),
-    aka("window.panel.mergeShapes", &["Shape Modes", "Boolean"]),
+    // Vector panels (docs/fork/vector-panels.md)
+    aka("window.panel.mergeShapes", &["Shape Modes", "Boolean", "Boolean Operations", "Combine Shapes", "Union"]),
+    aka("window.panel.align", &["Align Objects", "Distribute", "Distribute Spacing", "Key Object"]),
+    aka("window.panel.stroke", &["Stroke Weight", "Line Weight", "Dashed Line", "Dashes", "Arrowheads", "Line Caps"]),
     // fork(pixel-effects): the pixel effects (docs/fork/pixel-effects.md)
     aka("filter.stylize.hrSmartGlow", &["Glow", "Neon", "Bloom", "Fog Glow", "Glare", "Light Streak"]),
     aka("filter.render.hrLensFlare", &["Flare", "Lens Flares", "Anamorphic Flare", "Light Flare"]),

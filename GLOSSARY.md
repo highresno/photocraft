@@ -106,6 +106,10 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | UI name | Code name | Where | Old UI names / notes |
 |---|---|---|---|
 | Pathfinder panel | `window.panel.mergeShapes`, `vector.pathfinder` | `panels/hr_vector_panels.rs`, `engine/src/cmd/hr_pathfinder_cmds.rs` | Merge Shapes panel (until 2026-12) |
+| Align panel (Align To: Selection, Key Object, Artboard) | `window.panel.align`, `align.objects/distribute/distributeSpacing` | `panels/hr_vector_panels.rs`, `cmd/layer_multi_cmds/hr_align.rs` | key object = the active layer; upstream's `layer.align.*` stay |
+| Stroke panel | `window.panel.stroke`, `shape.edit` `stroke` | `panels/hr_stroke_panel.rs` | |
+| Fill and Stroke chips | foreground / background in a vector context, `hr_shape_paint` | `tools/hr_shape_paint.rs`, `panels/toolbar.rs` | the colour chips outside a vector context |
+| Gradient fill (on a vector shape) | `Fill::Gradient` on `ShapeLayer.fill`, `vector.gradientFill` | `cmd/hr_vector_paint_cmds.rs`, `tools/gradient_ui.rs` | edited like a Gradient Fill layer |
 | Shape Builder | `hr_shape_builder` | `tools/hr_shape_builder.rs` | |
 | Scissors | `Tool::Scissors`, `path.cut` | `tools/hr_scissors.rs`, `cmd/path_edit_cmds/hr_cut.rs` | |
 | Vector Pencil, Smooth, Knife, Vector Eraser, Rotate, Reflect, Scale, Shear | `Tool::VectorPencil` … `Tool::Shear`, `vector.pencil/smoothAlong/knife/erase/transformTool` | `tools/hr_vector_tools.rs`, `cmd/hr_vector_tools_cmds.rs` | Vector Brush (removed 2026-12-09) |
