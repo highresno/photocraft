@@ -12,15 +12,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use photocraft_doc::{Document, Layer, LayerContent, LayerId};
 
-/// The XMP attribute that marks a group as a Vector layer.
-const MARK: &str = "hrphoto:layerType=\"vector\"";
-
-/// The marker packet a new Vector layer carries.
-const PACKET: &str = concat!(
-    "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">",
-    "<rdf:Description rdf:about=\"\" xmlns:hrphoto=\"https://github.com/highresno/photocraft/ns/1.0/\" hrphoto:layerType=\"vector\"/>",
-    "</rdf:RDF></x:xmpmeta>"
-);
+// fork(vector-layers): the marker and its test live in the document model (`photocraft_doc::hr_vector_layer`),
+// shared with PSD export.
+use photocraft_doc::hr_vector_layer::PACKET;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
@@ -31,7 +25,7 @@ pub fn set_enabled(on: bool) {
 
 /// Whether `layer` is a Vector layer.
 pub fn is_vector_layer(layer: &Layer) -> bool {
-    layer.is_group() && layer.xmp.as_deref().is_some_and(|x| x.contains(MARK))
+    photocraft_doc::hr_vector_layer::is_vector_layer(layer)
 }
 
 /// Whether `layer` shows as "Vector" to Magnus: a Vector layer or a single vector shape layer. The

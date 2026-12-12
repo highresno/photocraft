@@ -1128,7 +1128,7 @@ pub(crate) use smart::EMBED_HASHED_SOURCE_BYTES;
 /// a Vector layer with effects, a mask, opacity or several objects stays a group.
 fn hr_single_shape(l: &Layer) -> Option<Layer> {
     let [child] = l.children()? else { return None };
-    let vector = l.xmp.as_deref().is_some_and(|x| x.contains("hrphoto:layerType=\"vector\""));
+    let vector = photocraft_doc::hr_vector_layer::is_vector_layer(l);
     let neutral = matches!(l.blend, photocraft_color::BlendMode::PassThrough | photocraft_color::BlendMode::Normal)
         && l.opacity >= 1.0
         && l.fill_opacity >= 1.0

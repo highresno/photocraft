@@ -50,9 +50,11 @@ PSD, PSB and `.pcraft` keep the XMP, so the marker survives every format that ke
 Children are ordinary `LayerContent::Shape` layers (or groups of them, and the generated shapes
 of vector effects).
 
-**The one place for the rules** is `crates/engine/src/hr_vector_layer.rs`:
+**The one place for the rules** is `crates/engine/src/hr_vector_layer.rs`; the marker itself and
+its test sit one level down, in `crates/doc/src/hr_vector_layer.rs` (`MARK`, `PACKET`,
+`is_vector_layer`), so PSD export uses the same test:
 
-- `is_vector_layer(l)` = the marker test; `is_vector_kind(l)` = "shows as Vector to Magnus"
+- `is_vector_layer(l)` = the marker test (calls the doc one); `is_vector_kind(l)` = "shows as Vector to Magnus"
   (a Vector layer or a shape layer). Use these, never repeat the checks.
 - `owner(doc, id)` = the Vector layer `id` is or is in; `object_of(doc, id)` = the object a click
   picks inside a Vector layer; `outline_near` = click near a thin stroke (used by `pick_cmds`).
@@ -87,7 +89,9 @@ takes this branch first.
 ## Files
 
 - **Own files** (delete on removal):
-  - `crates/engine/src/hr_vector_layer.rs` - marker, rules, tests.
+  - `crates/engine/src/hr_vector_layer.rs` - rules, tests.
+  - `crates/doc/src/hr_vector_layer.rs` - the marker (`MARK`, `PACKET`) and `is_vector_layer`,
+    shared by engine and PSD export (`pub mod` line in `crates/doc/src/lib.rs`).
   - `crates/engine/src/hr_sharp_view.rs` - scaled region composite.
   - `crates/ui-egui/src/canvas/hr_sharp_zoom.rs` - background render and overlay.
   - `crates/ui-egui/src/app/hr_vector_thumbs.rs` - fitted thumbnails.
@@ -184,8 +188,6 @@ Vector layers (only after removing the areas that use them):
   anywhere, even outside the view; and a Vector layer with pixel effects is shown from its live
   render, so it stays pixelated when zoomed in.
 - Sharp zoom hides on every edit and returns ~0.1 s after; a long drag shows the pixel canvas.
-- The marker is a string test on the XMP packet; `psd_export.rs` repeats it (io can't use
-  engine). A doc-level helper would make it one place.
 - `adopt_loose` and `drop_emptied` walk the whole document after every edit (cheap today; watch
   with very large layer counts).
 - Thumbnails are 64 px like the rest of the panel, soft at Large size on a HiDPI screen.
@@ -197,3 +199,4 @@ Vector layers (only after removing the areas that use them):
 - 2026-12-06: one vector layer type (`adopt_loose`, PSD single shape), emptied Vector layers go.
 - 2026-12-07: sharp zoom redraws the pixel grid on top.
 - 2026-12-12: review; code tagged `fork(vector-layers)`; thumbnails respect shape Opacity/Fill.
+- 2026-12-12: the Vector layer marker test moved into the document model; PSD export uses it.
