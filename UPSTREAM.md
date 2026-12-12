@@ -2368,6 +2368,10 @@ the same commit. Format:
   `menus/items.rs`, `menus/invoke.rs`, `dock.rs` (`hr_known_workspace` in `restore`).
   (2026-12-12: the old switcher dropdown's `hr_switcher_options`/`hr_starts_group` were removed;
   `dropdown_grouped` now serves the Swatch Picker only.)
+- 2026-12-12: the Window › Workspace names live in `hr_labels.rs` FEATURES (Default, Reset to
+  Default, Save as New Layout…, Delete Layout…, Lock Layout, with Photoshop's Workspace names as
+  search aliases), so the menu, Search and the title-bar switcher say the same; the switcher's
+  "Reset Default" reads "Reset to Default".
 - Area: [docs/fork/panels.md](docs/fork/panels.md)
 - On sync: keep the switcher to Default + saved layouts + actions. If upstream adds presets,
   hide them too. `HR_LAYOUTS = false` brings upstream's switcher back. Saved layouts live in

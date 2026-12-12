@@ -25,9 +25,11 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Pixel / Vector (switch) | `ToolOptions::hr_vector_toolbar`; commands `view.hrPixelMode`, `view.hrVectorMode` | `panels/hr_vector_toolbar.rs` | toolbar mode |
 | Animation mode | `hr_anim`; command `view.hrAnimationMode` | `panels/hr_anim.rs`, `crates/engine/src/cmd/hr_anim*` | third mode |
 | Mask per Frame | `Layer::hr_mask_frames` (`HrMaskCell`); commands `anim.maskPerFrame`, `anim.maskDrawing` | `doc/src/hr_mask_frames.rs`, `panels/hr_anim_rows.rs` | mask button on a timeline row; AE: animated mask / roto |
-| Focus mode | `window.hrFocusMode` | `panels/hr_focus_mode.rs` | Tab key |
+| Focus Mode | `window.hrFocusMode`, `Panels::hr_focus`, `hr_focus_windows` (per layout) | `panels/hr_focus_mode.rs`, docs/fork/panels.md | Tab key; search: Zen Mode, Hide UI |
 | Tool wheel | `hr_tool_wheel` | `tools/hr_tool_wheel.rs` | pie toolbar (hold Q) |
-| Layouts (title bar) | workspaces, `hr_layout_switcher` | `panels/hr_layout_switcher.rs` | Photoshop: Workspaces |
+| Layouts (title bar), Window › Workspace | workspaces (`Preferences::workspaces`), `hr_layout_switcher`, `workspace_ui::hr_*` | `panels/hr_layout_switcher.rs`, `menus/workspace_ui.rs`, docs/fork/panels.md | Photoshop: Workspaces |
+| Default (layout) | `Essentials` preset, `window.workspace.essentials` | `menus/workspace_ui.rs` | Essentials (upstream) |
+| Save as New Layout…, Delete Layout…, Rename Layout…, Lock Layout, Reset to Default | `window.workspace.newWorkspace` / `deleteWorkspace` / `renameWorkspace` / `lockWorkspace` / `resetWorkspace` | names in `hr_labels.rs` FEATURES | New/Delete/Lock Workspace, Reset Workspace (upstream); Save Layout… (until 2026-12-12) |
 | Update button / Updates popover | `hr_update` | `crates/ui-egui/src/hr_update/` | Stable = `main`, Experimental = `experimental` |
 | Search (Ctrl+Space) | command palette, `hr_palette`; extras `hr_search` | `dialogs/hr_palette.rs`, `hr_search.rs`, engine `cmd/hr_registry.rs` | lists every fork command |
 | Favorites, Recent (in Search) | `Preferences::dialogs["hr.search"]` (`favorites`, `recent`); `palette-recent` | `dialogs/hr_palette.rs` | star or Ctrl+D; docs/fork/search-names.md |

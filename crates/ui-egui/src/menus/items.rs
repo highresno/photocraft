@@ -258,8 +258,8 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
     items
 }
 
-/// fork: Window › Workspace holds Default, Magnus's layouts and the layout actions; upstream's
-/// other presets are hidden (UPSTREAM.md › Layouts: one Default plus my own).
+/// fork(panels): Window › Workspace holds Default, Magnus's layouts and the layout actions;
+/// upstream's other presets are hidden (docs/fork/panels.md).
 fn hr_workspace_items(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
     if crate::workspace_ui::HR_LAYOUTS {
         const PRESETS: [&str; 5] = [
@@ -270,16 +270,7 @@ fn hr_workspace_items(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
             "window.workspace.motion",
         ];
         items.retain(|i| !PRESETS.contains(&i.id.as_str()));
-        for (id, label) in [
-            ("window.workspace.essentials", "Default"),
-            ("window.workspace.resetWorkspace", "Reset to Default"),
-            ("window.workspace.newWorkspace", "Save Layout…"),
-            ("window.workspace.deleteWorkspace", "Delete Layout…"),
-        ] {
-            if let Some(item) = items.iter_mut().find(|i| i.id == id) {
-                item.label = label.into();
-            }
-        }
+        // Their shown names (Default, Save as New Layout…, …) are rows in `hr_labels::FEATURES`.
         if let Some(at) = items.iter().position(|i| i.id == "window.workspace.deleteWorkspace") {
             let enabled = !crate::workspace_ui::saved_names(app).is_empty();
             let path = vec!["Window".into(), "Workspace".into()];

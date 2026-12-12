@@ -114,6 +114,13 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("file.export.hrVector", &["Export SVG", "Save as SVG", "Export as SVG", "Export Illustrator", "Save as AI", "Export Paths"]),
     aka("edit.pasteSpecial.hrPasteAsSmartObject", &["Paste as Vector Smart Object", "Paste Smart Object"]),
     aka("edit.copyFullLayers", &["Copy Layers", "Copy Whole Layer", "Copy Uncropped"]),
+    // fork(panels): layouts and Focus Mode (docs/fork/panels.md); Window › Workspace reads as layouts
+    named("window.workspace.essentials", "Default", &["Essentials", "Default Workspace", "Default Layout"]),
+    named("window.workspace.resetWorkspace", "Reset to Default", &["Reset Workspace", "Reset Layout", "Reset Panels"]),
+    named("window.workspace.newWorkspace", "Save as New Layout…", &["New Workspace", "Save Workspace", "Save Layout"]),
+    named("window.workspace.deleteWorkspace", "Delete Layout…", &["Delete Workspace"]),
+    named("window.workspace.lockWorkspace", "Lock Layout", &["Lock Workspace", "Lock Panels"]),
+    aka("window.hrFocusMode", &["Zen Mode", "Distraction Free", "Hide Panels", "Hide UI", "Toggle UI", "Clean Screen"]),
     // Tools, by their `tools.select.*` id: what Illustrator, Figma, Affinity or Procreate call them
     aka("tools.select.move", &["Selection Tool"]),
     aka("tools.select.hand", &["Pan"]),

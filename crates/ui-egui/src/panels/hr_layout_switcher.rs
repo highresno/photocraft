@@ -162,7 +162,7 @@ fn menu(app: &PhotocraftApp, ui: &mut Ui, t: &Tokens, custom: bool, is_edited: b
         if action(ui, t, "rotate-ccw", "Revert to Saved", is_edited).clicked() {
             picked = Some(ws::hr_action_key("revert"));
         }
-    } else if action(ui, t, "rotate-ccw", "Reset Default", is_edited).clicked() {
+    } else if action(ui, t, "rotate-ccw", "Reset to Default", is_edited).clicked() {
         picked = Some(ws::hr_action_key("reset"));
     }
     if action(ui, t, "square-plus", "Save as New Layout\u{2026}", true).clicked() {
