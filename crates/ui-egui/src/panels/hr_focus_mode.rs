@@ -52,6 +52,55 @@ fn windows_mut(app: &mut PhotocraftApp) -> &mut Vec<FocusWindow> {
     app.ui.panels.hr_focus_windows.entry(ws).or_insert_with(defaults)
 }
 
+/// What a layout switch (or Revert to Saved) must not take from a saved layout: whether Focus
+/// mode is on, every profile's Focus windows and the icon flyouts' widths. A saved layout's copy of
+/// `Panels` holds them only because it is the whole struct; the live values win.
+pub(crate) struct Live {
+    focus: bool,
+    windows: std::collections::BTreeMap<String, Vec<FocusWindow>>,
+    flyouts: std::collections::BTreeMap<String, f32>,
+}
+
+impl Live {
+    pub(crate) fn take(app: &mut PhotocraftApp) -> Self {
+        let p = &mut app.ui.panels;
+        Self { focus: p.hr_focus, windows: std::mem::take(&mut p.hr_focus_windows), flyouts: std::mem::take(&mut p.hr_flyout_widths) }
+    }
+
+    pub(crate) fn put_back(self, app: &mut PhotocraftApp) {
+        let p = &mut app.ui.panels;
+        (p.hr_focus, p.hr_focus_windows, p.hr_flyout_widths) = (self.focus, self.windows, self.flyouts);
+    }
+
+    /// Leaves them out of a layout being saved (the `panels` object of a workspace).
+    pub(crate) fn strip(panels: &mut serde_json::Map<String, serde_json::Value>) {
+        panels.remove("hr_focus_windows");
+        panels.remove("hr_flyout_widths");
+    }
+}
+
+/// A saved layout was renamed: its Focus windows go with it.
+pub(crate) fn rename_profile(app: &mut PhotocraftApp, from: &str, to: &str) {
+    if let Some(list) = app.ui.panels.hr_focus_windows.remove(from) {
+        app.ui.panels.hr_focus_windows.insert(to.to_owned(), list);
+    }
+}
+
+/// A layout was saved from `from` as `to`: a new `to` starts with `from`'s Focus windows.
+pub(crate) fn copy_profile(app: &mut PhotocraftApp, from: &str, to: &str) {
+    let map = &mut app.ui.panels.hr_focus_windows;
+    if from != to && !map.contains_key(to)
+        && let Some(list) = map.get(from).cloned()
+    {
+        map.insert(to.to_owned(), list);
+    }
+}
+
+/// A saved layout was deleted: its Focus windows go too.
+pub(crate) fn forget_profile(app: &mut PhotocraftApp, name: &str) {
+    app.ui.panels.hr_focus_windows.remove(name);
+}
+
 /// Turn Focus mode on or off.
 pub fn toggle(app: &mut PhotocraftApp) -> serde_json::Value {
     app.ui.panels.hr_focus = !app.ui.panels.hr_focus;

@@ -1167,6 +1167,12 @@ the same commit. Format:
   (title bar and `focus_layout` guards).
 - On sync: keep the guards in `app/frame.rs`; upstream tests expecting Tab for Show/Hide All
   Panels need our key.
+- 2026-12-12: switching layouts (or Revert to Saved) no longer turns Focus mode off or moves its
+  windows back to where they were when the layout was saved: `apply_custom` keeps the live
+  `hr_focus`, `hr_focus_windows` and `hr_flyout_widths` (`hr_focus_mode::Live`), and saved layouts
+  no longer store them. Renaming a layout keeps its Focus windows, deleting one drops them, and
+  Save as New Layout starts the new one with the current layout's windows.
+- Area: [docs/fork/panels.md](docs/fork/panels.md)
 
 ### Camera Raw fixes from upstream community pull requests (since 2026-12-06)
 - What: Camera Raw and raw-decoding fixes from unmerged community pull requests on

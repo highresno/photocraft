@@ -233,6 +233,7 @@ fn new_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
     if let Some(panels) = ws.get_mut("panels").and_then(Value::as_object_mut) {
         panels.remove("rail");
         panels.remove("menu_bar");
+        crate::panels::hr_focus_mode::Live::strip(panels); // fork(panels)
     }
     if p.get("keyboardShortcuts").and_then(Value::as_bool) == Some(true) {
         ws["shortcuts"] = json!(prefs.shortcuts);
@@ -245,7 +246,8 @@ fn new_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
     }
     let replaced = prefs.workspaces.contains_key(&name);
     app.session.prefs.edit(|pr| pr.workspaces.insert(name.clone(), ws));
-    app.ui.workspace = name.clone();
+    let from = std::mem::replace(&mut app.ui.workspace, name.clone());
+    crate::panels::hr_focus_mode::copy_profile(app, &from, &name); // fork(panels): a new layout starts with the Focus windows it was saved from
     Ok(json!({"workspace": name, "replaced": replaced}))
 }
 
@@ -254,9 +256,10 @@ fn delete_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String>
     if !app.session.prefs().workspaces.contains_key(&name) {
         return Err(format!("no saved workspace \"{name}\""));
     }
-    // fork: deleting the current layout goes back to Default.
+    // fork(panels): deleting the current layout goes back to Default.
     if HR_LAYOUTS && app.ui.workspace == name {
         app.session.prefs.edit(|pr| pr.workspaces.remove(&name));
+        crate::panels::hr_focus_mode::forget_profile(app, &name);
         app.ui.workspace = "Essentials".into();
         crate::menus::apply_workspace(app);
         return Ok(json!({"deleted": name}));
@@ -266,6 +269,7 @@ fn delete_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String>
         return Err(format!("\"{name}\" is the current workspace; switch to another first"));
     }
     app.session.prefs.edit(|pr| pr.workspaces.remove(&name));
+    crate::panels::hr_focus_mode::forget_profile(app, &name); // fork(panels): its Focus windows go too
     Ok(json!({"deleted": name}))
 }
 
@@ -289,7 +293,9 @@ pub fn apply_custom(app: &mut PhotocraftApp) -> bool {
     let Some(ws) = app.session.prefs().workspaces.get(&app.ui.workspace).cloned() else { return false };
     // Workspaces saved before the dock layout existed get the default heights.
     app.ui.dock = Default::default();
+    let live = crate::panels::hr_focus_mode::Live::take(app); // fork(panels): Focus mode and flyout widths aren't part of a layout
     crate::dock::apply(app, &ws);
+    live.put_back(app); // fork(panels)
     let (sc, menus, toolbar) = (ws.get("shortcuts").cloned(), ws.get("menus").cloned(), ws.get("toolbar").cloned());
     if sc.is_some() || menus.is_some() || toolbar.is_some() {
         app.session.prefs.edit(|p| {
@@ -662,6 +668,7 @@ fn hr_rename(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
     if app.ui.workspace == name {
         app.ui.workspace = new_name.clone();
     }
+    crate::panels::hr_focus_mode::rename_profile(app, &name, &new_name);
     Ok(json!({"renamed": name, "to": new_name}))
 }
 
