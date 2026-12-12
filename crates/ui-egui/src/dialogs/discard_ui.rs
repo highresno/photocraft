@@ -5,6 +5,8 @@
 //! once every affected document has been answered. Cancel at any point drops it. Documents are
 //! tracked by id, not tab index, so closing one elsewhere while the prompt is up can't retarget it.
 
+// fork(menus-prompts): only the tests use it since the save prompt's keys moved into hr_popover.
+#[cfg(test)]
 use egui::Key;
 use photocraft_doc::DocId;
 use serde_json::{Value, json};
@@ -354,17 +356,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         crate::i18n::fmt(tl!("Save “{name}”?"), &[("name", &name)])
     };
     let view = hr_popover::View { title, subtitle, reverts, offer_all, remaining, focus, at, thumb };
-    let mut pick = hr_popover::keys(ctx, &view, mac);
-    let (clicked, close) = hr_popover::show(ctx, &view);
-    pick = pick.or(clicked);
-    if pick.is_none() && close {
-        pick = Some(hr_popover::Pick::Cancel);
-    }
-    // Enter takes the default answer, unless the arrow keys or Tab focused a row: that one took
-    // the Enter as a click.
-    if pick.is_none() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter)) {
-        pick = Some(if reverts { hr_popover::Pick::Discard } else { hr_popover::Pick::Save });
-    }
+    let pick = hr_popover::ask(ctx, &view, mac);
     let Some(pick) = pick else { return };
     let answer = match pick {
         hr_popover::Pick::Save | hr_popover::Pick::SaveAll => Answer::Save,

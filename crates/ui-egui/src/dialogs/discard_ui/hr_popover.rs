@@ -5,10 +5,9 @@
 //! files are left, Don't Save, a divider, Cancel). Opened from a tab's × or the window's ×, it
 //! hangs right under the pointer with a notch pointing at it; otherwise it is centred.
 
-use egui::{Color32, Id, Key, Modifiers, Pos2, Rect, Sense, Vec2};
+use egui::{Id, Key, Modifiers, Pos2, Vec2};
 
-use crate::dialogs::hr_menu_prompt::{self as menu, Hint, Look};
-use crate::theme::Tokens;
+use crate::dialogs::hr_menu_prompt::{self as menu, CardPlace, CardRow, Hint, Look};
 
 /// The answer picked in the popover.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -39,108 +38,40 @@ pub(super) struct View {
 
 const WIDTH: f32 = 264.0;
 
-struct Row {
-    pick: Pick,
-    label: String,
-    icon: &'static str,
-    hint: Hint,
-    look: Look,
-    /// A divider is drawn above this row.
-    divider: bool,
-}
-
-fn rows(v: &View) -> Vec<Row> {
-    let row = |pick, label: String, icon, hint, look, divider| Row { pick, label, icon, hint, look, divider };
+/// The rows, the default first, with their letter keys: S (and Y) Save, D (and N) Don't Save,
+/// A Save All, C Cancel; R for Revert. macOS also takes ⌘D for Don't Save, as Photoshop's prompt
+/// does (#11282).
+fn rows(v: &View, mac: bool) -> Vec<(Pick, CardRow)> {
+    let cancel = CardRow::new("x", tl!("Cancel"), Hint::Text("Esc"), Look::Plain).key(Key::C).divider();
     if v.reverts {
-        return vec![
-            row(Pick::Discard, tl!("Revert").to_string(), "rotate-ccw", Hint::Text("R"), Look::Primary { danger: true }, false),
-            row(Pick::Cancel, tl!("Cancel").to_string(), "x", Hint::Text("Esc"), Look::Plain, true),
-        ];
+        let revert = CardRow::new("rotate-ccw", tl!("Revert"), Hint::Text("R"), Look::Primary { danger: true }).key(Key::R);
+        return vec![(Pick::Discard, revert), (Pick::Cancel, cancel)];
     }
-    let mut v2 = vec![row(Pick::Save, tl!("Save").to_string(), "save", Hint::Enter, Look::Primary { danger: false }, false)];
+    let mut rows = vec![(Pick::Save, CardRow::new("save", tl!("Save"), Hint::Enter, Look::Primary { danger: false }).key(Key::S).key(Key::Y))];
     if v.offer_all {
         let label = crate::i18n::fmt(tl!("Save All ({n})"), &[("n", &v.remaining.to_string())]);
-        v2.push(row(Pick::SaveAll, label, "save-all", Hint::Text("A"), Look::Plain, false));
+        rows.push((Pick::SaveAll, CardRow::new("save-all", label, Hint::Text("A"), Look::Plain).key(Key::A)));
     }
-    v2.push(row(Pick::Discard, tl!("Don't Save").to_string(), "trash", Hint::Text("D"), Look::Danger, false));
-    v2.push(row(Pick::Cancel, tl!("Cancel").to_string(), "x", Hint::Text("Esc"), Look::Plain, true));
-    v2
+    let mut discard = CardRow::new("trash", tl!("Don't Save"), Hint::Text("D"), Look::Danger).key(Key::D).key(Key::N);
+    if mac {
+        discard = discard.key_with(Modifiers::COMMAND, Key::D);
+    }
+    rows.push((Pick::Discard, discard));
+    rows.push((Pick::Cancel, cancel));
+    rows
 }
 
-/// The letter keys, answered bare: S (and Y) Save, D (and N) Don't Save, A Save All, C Cancel;
-/// R for Revert. macOS also takes ⌘D for Don't Save, as Photoshop's prompt does (#11282).
-/// Enter and Esc are handled by the caller and the modal.
-pub(super) fn keys(ctx: &egui::Context, v: &View, mac: bool) -> Option<Pick> {
-    let none = Modifiers::NONE;
-    ctx.input_mut(|i| {
-        if v.reverts {
-            if i.consume_key(none, Key::R) {
-                return Some(Pick::Discard);
-            }
-            return i.consume_key(none, Key::C).then_some(Pick::Cancel);
-        }
-        if i.consume_key(none, Key::S) || i.consume_key(none, Key::Y) {
-            Some(Pick::Save)
-        } else if i.consume_key(none, Key::D) || i.consume_key(none, Key::N) || (mac && i.consume_key(Modifiers::COMMAND, Key::D)) {
-            Some(Pick::Discard)
-        } else if v.offer_all && i.consume_key(none, Key::A) {
-            Some(Pick::SaveAll)
-        } else if i.consume_key(none, Key::C) {
-            Some(Pick::Cancel)
-        } else {
-            None
-        }
-    })
-}
-
-/// Draws the popover. Returns the row clicked (or pressed with Enter/Space while focused) and
-/// whether the modal asks to close (Esc or a click outside it: Cancel).
-pub(super) fn show(ctx: &egui::Context, v: &View) -> (Option<Pick>, bool) {
-    let t = Tokens::get(ctx);
-    let id = Id::unique("discard-prompt");
-    let area = match v.at {
-        Some(p) => egui::Area::new(id)
-            .kind(egui::UiKind::Modal)
-            .sense(Sense::hover())
-            .order(egui::Order::Foreground)
-            .interactable(true)
-            .fixed_pos(menu::hang_pos(ctx, p, WIDTH))
-            .constrain(true),
-        None => egui::Modal::default_area(id),
-    };
-    // Hanging under the × it reads as a menu: nothing behind it dims. Centred it dims a little.
-    let backdrop = if v.at.is_some() { Color32::TRANSPARENT } else { Color32::from_black_alpha(60) };
-    let modal = egui::Modal::new(id).area(area).frame(menu::frame(&t)).backdrop_color(backdrop).show(ctx, |ui| body(ui, v, &t));
-    let (pick, inner) = modal.inner;
-    if let Some(p) = v.at {
-        menu::paint_notch(ctx, modal.response.layer_id, inner, p.x, &t);
+/// Draws the popover and returns the answer, if one was given this frame: a row clicked, its
+/// key, Enter for the default, or Esc / a click outside for Cancel.
+pub(super) fn ask(ctx: &egui::Context, v: &View, mac: bool) -> Option<Pick> {
+    let rows = rows(v, mac);
+    let (picks, cards): (Vec<Pick>, Vec<CardRow>) = rows.into_iter().unzip();
+    // Centred it dims a little; hanging under the × it does not.
+    let place = CardPlace { id: Id::unique("discard-prompt"), width: WIDTH, at: v.at, dim: true, interactive: true, focus: v.focus };
+    let t = crate::theme::Tokens::get(ctx);
+    let answer = menu::card(ctx, &place, &cards, None, |ui, w| menu::header(ui, w, v.thumb, Some("file"), &v.title, &v.subtitle, &t));
+    if answer.cancel {
+        return Some(Pick::Cancel);
     }
-    (pick, modal.should_close())
-}
-
-/// The header and rows; returns the row picked and the content's rect.
-fn body(ui: &mut egui::Ui, v: &View, t: &Tokens) -> (Option<Pick>, Rect) {
-    let w = WIDTH - 2.0 * menu::PAD;
-    ui.set_width(w);
-    ui.spacing_mut().item_spacing = Vec2::ZERO;
-    menu::header(ui, w, v.thumb, Some("file"), &v.title, &v.subtitle, t);
-    // Explicit ids, so the default row can tell whether another row has the focus.
-    let rows = rows(v);
-    let ids: Vec<Id> = (0..rows.len()).map(|i| Id::unique(("discard-prompt-row", i))).collect();
-    let focused = ui.memory(|m| m.focused());
-    let quiet = focused.is_some_and(|f| ids.iter().skip(1).any(|&id| id == f));
-    let mut pick = None;
-    for (row, &id) in rows.iter().zip(&ids) {
-        if row.divider {
-            menu::divider(ui, w, t);
-        }
-        let resp = menu::row(ui, id, w, row.icon, &row.label, None, row.hint, row.look, quiet, t);
-        if v.focus && matches!(row.look, Look::Primary { .. }) {
-            resp.request_focus();
-        }
-        if resp.clicked() {
-            pick = Some(row.pick);
-        }
-    }
-    (pick, ui.min_rect())
+    answer.row.and_then(|i| picks.get(i).copied())
 }

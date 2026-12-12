@@ -6,8 +6,9 @@
 //! editable in its own Effects list) or move them inside its contents with the layer. "Don't ask
 //! again" remembers the answer in Preferences › General › Effects When Converting to Smart
 //! Object, where "Ask Every Time" brings the question back. Opened from the Layers panel's
-//! right-click menu it hangs under the pointer, otherwise in the middle of the window. It is drawn
-//! like the save prompt (`hr_menu_prompt`): Enter or K keeps, M moves inside, Esc cancels.
+//! right-click menu it hangs under the pointer, otherwise in the middle of the window. It is the
+//! shared prompt card (`hr_menu_prompt::card`): Enter or K keeps, M moves inside, Esc or a click
+//! outside cancels.
 //! Automation and explicit `{"effects":"inside"|"outside"}` params never ask.
 
 use photocraft_engine::prefs::SmartObjectEffects;
@@ -78,109 +79,46 @@ const WIDTH: f32 = 300.0;
 
 /// Draw the prompt while a conversion waits for it.
 pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    use crate::dialogs::hr_menu_prompt::{self as menu, Hint, Look};
+    use crate::dialogs::hr_menu_prompt::{self as menu, CardCheck, CardPlace, CardRow, Hint, Look};
     let Some(mut p) = ctx.data(|d| d.get_temp::<Pending>(pending_id())) else { return };
     if app.session.active().is_none() {
         ctx.data_mut(|d| d.remove::<Pending>(pending_id()));
         return;
     }
     let t = crate::theme::Tokens::get(ctx);
-    // Some(true) = keep outside. K keeps them on the Smart Object, M moves them inside.
-    let mut chosen: Option<bool> = ctx.input_mut(|i| {
-        if i.consume_key(egui::Modifiers::NONE, egui::Key::K) {
-            Some(true)
-        } else if i.consume_key(egui::Modifiers::NONE, egui::Key::M) {
-            Some(false)
-        } else {
-            None
-        }
-    });
-    let mut area = egui::Area::new(egui::Id::unique("hr-smart-fx-prompt-area")).order(egui::Order::Foreground).constrain(true);
-    area = match p.at {
-        Some(at) => area.fixed_pos(menu::hang_pos(ctx, at, WIDTH)),
-        None => area.anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO),
-    };
+    // Row 0 keeps the effects outside (Enter or K), row 1 moves them inside (M), row 2 cancels.
+    let rows = [
+        CardRow::new("sparkles", tl!("Keep on Smart Object"), Hint::Enter, Look::Primary { danger: false })
+            .detail(tl!("Effects stay on top, still editable"))
+            .key(egui::Key::K),
+        CardRow::new("square-dashed", tl!("Move Inside"), Hint::Text("M"), Look::Plain)
+            .detail(tl!("Effects go into its contents with the layer"))
+            .key(egui::Key::M),
+        CardRow::new("x", tl!("Cancel"), Hint::Text("Esc"), Look::Plain).divider(),
+    ];
     let focus = !p.focused;
     p.focused = true;
-    let shown = area.show(ctx, |ui| {
-        menu::frame(&t)
-            .show(ui, |ui| {
-                let w = WIDTH - 2.0 * menu::PAD;
-                ui.set_width(w);
-                ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
-                let q = if p.many { tl!("These layers have effects. Where should they go?") } else { tl!("This layer has effects. Where should they go?") };
-                menu::header(ui, w, None, Some("layers"), tl!("Convert to Smart Object"), q, &t);
-                let ids: Vec<egui::Id> = (0..3).map(|i| egui::Id::unique(("hr-smart-fx-row", i))).collect();
-                let quiet = ui.memory(|m| m.focused()).is_some_and(|f| ids[1..].contains(&f));
-                let keep = menu::row(
-                    ui,
-                    ids[0],
-                    w,
-                    "sparkles",
-                    tl!("Keep on Smart Object"),
-                    Some(tl!("Effects stay on top, still editable")),
-                    Hint::Enter,
-                    Look::Primary { danger: false },
-                    quiet,
-                    &t,
-                );
-                if focus {
-                    keep.request_focus();
-                }
-                if keep.clicked() {
-                    chosen = Some(true);
-                }
-                if menu::row(
-                    ui,
-                    ids[1],
-                    w,
-                    "square-dashed",
-                    tl!("Move Inside"),
-                    Some(tl!("Effects go into its contents with the layer")),
-                    Hint::Text("M"),
-                    Look::Plain,
-                    quiet,
-                    &t,
-                )
-                .clicked()
-                {
-                    chosen = Some(false);
-                }
-                menu::divider(ui, w, &t);
-                menu::check_row(ui, &mut p.remember, tl!("Don't ask again"))
-                    .on_hover_text(tl!("Change it later in Preferences › General › Effects When Converting to Smart Object"));
-                if menu::row(ui, ids[2], w, "x", tl!("Cancel"), None, Hint::Text("Esc"), Look::Plain, quiet, &t).clicked() {
-                    chosen = None;
-                    ctx.data_mut(|d| d.remove::<Pending>(pending_id()));
-                }
-                ui.min_rect()
-            })
-            .inner
-    });
-    if let Some(at) = p.at {
-        menu::paint_notch(ctx, shown.response.layer_id, shown.inner, at.x, &t);
-    }
-    // Still open: keep the checkbox state; Escape or a click elsewhere cancels.
-    let open = ctx.data(|d| d.get_temp::<Pending>(pending_id()).is_some());
-    if !open {
-        return;
-    }
-    let clicked_outside = ctx.input(|i| i.pointer.any_pressed())
-        && !shown.response.contains_pointer()
-        && ctx.input(|i| i.pointer.press_origin().is_some_and(|o| !shown.response.rect.contains(o)));
-    let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
-    if chosen.is_none() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)) {
-        chosen = Some(true);
-    }
-    let Some(outside) = chosen else {
-        if escape || clicked_outside {
-            ctx.data_mut(|d| d.remove::<Pending>(pending_id()));
-        } else {
+    let place = CardPlace { id: egui::Id::unique("hr-smart-fx-prompt-area"), width: WIDTH, at: p.at, dim: false, interactive: true, focus };
+    let check = CardCheck {
+        value: &mut p.remember,
+        label: tl!("Don't ask again"),
+        hover: Some(tl!("Change it later in Preferences › General › Effects When Converting to Smart Object")),
+    };
+    let q = if p.many { tl!("These layers have effects. Where should they go?") } else { tl!("This layer has effects. Where should they go?") };
+    let answer = menu::card(ctx, &place, &rows, Some(check), |ui, w| menu::header(ui, w, None, Some("layers"), tl!("Convert to Smart Object"), q, &t));
+    let outside = match answer.row {
+        _ if answer.cancel => None,
+        Some(0) => Some(true),
+        Some(1) => Some(false),
+        Some(_) => None,
+        None => {
+            // Still open: keep the checkbox state.
             ctx.data_mut(|d| d.insert_temp(pending_id(), p));
+            return;
         }
-        return;
     };
     ctx.data_mut(|d| d.remove::<Pending>(pending_id()));
+    let Some(outside) = outside else { return };
     if p.remember {
         let pick = if outside { SmartObjectEffects::Outside } else { SmartObjectEffects::Inside };
         app.session.edit_prefs(|prefs| prefs.general.smart_object_effects = pick);

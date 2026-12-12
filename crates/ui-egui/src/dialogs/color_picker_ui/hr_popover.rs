@@ -526,20 +526,19 @@ fn swatch_folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String,
     for k in 0..total {
         let (x, y) = ((k % per_row) as f32, (k / per_row) as f32);
         let r = Rect::from_min_size(area.min + vec2(x * (TILE + GAP), y * (TILE + GAP)), vec2(TILE, TILE));
-        let resp = ui.interact(r, ui.scope_id().with(("hr-tile", k)), Sense::click());
-        let p = ui.painter();
+        let id = ui.scope_id().with(("hr-tile", k));
         match items.get(k) {
             Some((name, rgb)) => {
-                p.rect_filled(r, 5.0, c32(*rgb));
-                let ring = if hex(*rgb) == now { Stroke::new(2.0, t.accent) } else { Stroke::new(1.0, Color32::from_gray(128).gamma_multiply(0.5)) };
-                p.rect_stroke(r, 5.0, ring, if hex(*rgb) == now { StrokeKind::Outside } else { StrokeKind::Inside });
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+                use crate::widgets::hr_swatch_cell::{Place, cell};
+                let resp = cell(ui, id, r, r, c32(*rgb), name, 5.0, hex(*rgb) == now, false, Place::Row);
                 let alt = ui.input(|i| i.modifiers.alt || i.modifiers.command);
                 if resp.on_hover_text(format!("{name}  {}", hex(*rgb).to_uppercase())).clicked() {
                     take = Some((*rgb, alt));
                 }
             }
             None => {
+                let resp = ui.interact(r, id, Sense::click());
+                let p = ui.painter();
                 let ink = if resp.hovered() { t.text } else { t.text_dim };
                 p.rect_stroke(r.shrink(0.5), 5.0, Stroke::new(1.0, ink), StrokeKind::Inside);
                 p.text(r.center(), egui::Align2::CENTER_CENTER, "+", egui::FontId::proportional(15.0), ink);

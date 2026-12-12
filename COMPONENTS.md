@@ -32,6 +32,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Angle | `widgets/angle_dial.rs` | |
 | Swap Fill and Stroke button (options bar, Properties) | `hr_shape_paint::swap_button` + `swap_if` | one button, one action, wherever Fill and Stroke chips sit |
 | Row of guide colour boxes (presets + Custom…) | `dialogs/new_guide_ui.rs` `color_swatch_row`, `SwatchPick` | New Guide, Edit Selected Guides, New Guide Layout, New Bleed Guide |
+| Swatch tile (colour square, ring, accessible name) | `widgets/hr_swatch_cell.rs` `cell` (`Place::Panel` / `Place::Row`) | Swatches panel grid, colour picker swatch row |
 | Colour well → picker | `widgets/color.rs` → `dialogs/color_picker_ui/hr_popover.rs` | ONE picker look everywhere |
 | Gradient in a rounded chip or circle | `widgets::gradient_rounded` | clips to the chip's corners; with `widgets::checker_rounded` under it for transparency |
 | Hex text of a colour | `color_picker_ui::hex` | |
@@ -51,11 +52,11 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Mask Properties (sliders, mask buttons, overlay settings) and the mask overlay | `panels/hr_mask_props.rs` `targeted`, `show`; `panels/hr_mask_overlay.rs`; vector: `tools/hr_vector_mask_view.rs` | ONE section for every mask kind; overlay colour/opacity/on-off is one preference (`layerMaskOverlay`) |
 | Effects menu (search, Pixel / Vector tabs) = Add Effect menu | `menus/hr_effects_tabs.rs` (`content`, `add_effect_menu`), groups in `menus/hr_effects_layout.rs`; `dialogs/layer_style.rs` `show_add_effect_menu`, `add_effect` | menu bar Effects, fx button, Effects row + |
 | Search field inside a menu | `menus/search.rs` `menu_search` (`SearchField`) | Help menu, Effects menu |
-| Small question as a menu card (Save prompt style) | `dialogs/hr_menu_prompt.rs` `frame`, `header`, `row`, `divider` | Save prompt, Convert to Smart Object prompt |
+| Small question as a menu card (Save prompt style) | `dialogs/hr_menu_prompt.rs` `card` (`CardRow`, `CardPlace`, `CardCheck`; keys, Enter/Esc, focus, click outside), pieces `frame`, `header`, `row`, `divider` | Save prompt, card prompts, Convert to Smart Object prompt |
 | Small question (delete, replace, apply, rasterize) | `dialogs/hr_card_prompt.rs`: add a `card` arm for the dialog | same look as the Save prompt; stays a normal dialog for automation |
 | Alert with "Don't show again" | `dialogs/dont_show_again.rs` | |
 | Toast card (bottom right, title, text, small buttons) | `widgets/hr_toast.rs` `show`, `button` | Updates toasts, locked-layer toast (`hr_lock_toast.rs`) |
-| Floating next-steps bar | `widgets/task_bar.rs` + `tools/hr_context_bar.rs` | add actions to the context bar, not a new bar |
+| Floating next-steps bar | `widgets/task_bar.rs` + `tools/hr_context_bar.rs` | add actions to the context bar, not a new bar; leave an action's label empty to show the command's name |
 | Command search | `dialogs/hr_palette.rs` | |
 | What Search lists beyond the menus | `hr_search.rs` (`extras`, `INTERNAL`, `PLACES`, `hint`, `invoke`); engine `cmd/hr_registry.rs` | every fork command is found automatically; see FORK.md › Everything is in Search |
 | Brush popup / brush wheel | `tools/hr_brush_popup.rs`, `tools/hr_brush_wheel.rs` | |

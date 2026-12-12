@@ -83,7 +83,9 @@ call it. `tool_memory.rs` applies `follow_mode` at start.
 
 **Letters**: `input/shortcuts.rs` `select_tool_by_key` builds the letter's group from `Tool::key`
 (`state/tool.rs`), sorts by `toolbar::toolbar_position`, filters through `shown_of`, steps, and
-calls `hr_tool_flash::note`; `hr_tool_flash::paint` draws the 0.6 s flash on the toolbar slot.
+switches through `tool_memory::switch` (the same path `tool_memory::select` uses for the toolbar,
+wheel and Mouse 4/5, minus clearing the held-key spring and pen marker), and calls
+`hr_tool_flash::note`; `hr_tool_flash::paint` draws the 0.6 s flash on the toolbar slot.
 
 **Mouse buttons**: `hr_tool_cycle.rs` owns the `tool.nextInGroup` / `tool.previousInGroup`
 commands (shell commands in the engine), the `Mouse4`/`Mouse5` names, their default (`DEFAULTS`),
@@ -133,7 +135,8 @@ arrow bitmap and the fading icon box; `has_box` lists the tools that get it; `ca
   - `input/shortcuts.rs` - Mouse names in `pretty`/`default_shortcut`, `dispatch_buttons`,
     `select_tool_by_key`. `input.rs` - modules.
   - `state/tool.rs` - `Tool::key` (Artboard, Path Selection, vector tools without keys).
-  - `state/tool_options.rs` - the `hr_*` fields below. `tool_memory.rs` - `follow_mode` at start.
+  - `state/tool_options.rs` - the `hr_*` fields below. `tool_memory.rs` - `follow_mode` at start,
+    `switch` (the shared tool-switch step letters use).
   - `menus/invoke.rs`, `menus/state.rs` - cycle commands, wheel command, Window › Tools.
   - `prefs/prefs_ui.rs`, `prefs_ui/dialogs.rs` (editor, 980 width), `prefs_ui/shortcuts.rs`
     (cycle commands under Tools, mouse capture), `prefs_ui/fields.rs` (crosshair label).
@@ -226,3 +229,5 @@ arrow bitmap and the fading icon box; `has_box` lists the tools that get it; `ca
 - 2026-12-04..10: built (see UPSTREAM.md entries named above).
 - 2026-12-12: area review: tags, this file, wheel names the tool a release picks and shows the
   active tool's icon (shared `slot_tool`), search aliases (`ce9fe00`, `c439df0`, `b7340e8`).
+- 2026-12-12: invisible cleanup: letters switch tools through `tool_memory::switch` like the
+  toolbar, wheel and mouse buttons (leaving the Frame tool by letter now also ends its drag).

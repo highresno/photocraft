@@ -32,6 +32,14 @@ pub(crate) type CmykPicks = Vec<([f32; 3], [f32; 4])>;
 pub(crate) fn select(app: &mut PhotocraftApp, tool: Tool) {
     app.stylus.tool_before_eraser = None;
     app.ui.spring = None;
+    switch(app, tool);
+}
+
+/// fork(toolbar): what every tool switch does, the letter keys included (they keep their
+/// held-key spring and pen marker, so they call this instead of [`select`]): end the Frame tool's
+/// drag and type-on-path placing when leaving them, set the tool, then [`ended_by_tool`]
+/// (UPSTREAM.md › A tool key always picks the main tool).
+pub(crate) fn switch(app: &mut PhotocraftApp, tool: Tool) {
     if app.ui.tool == Tool::Frame && tool != Tool::Frame {
         crate::frame_tool::cancel(app);
     }

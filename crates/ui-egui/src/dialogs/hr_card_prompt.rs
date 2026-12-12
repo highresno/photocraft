@@ -166,30 +166,26 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context, d: &Dialog, int
     let card = card(&d.fields)?;
     let t = crate::theme::Tokens::get(ctx);
     let mut fields = d.fields.clone();
-    let mut answer: Option<Answer> = None;
-    // Keys first, so a row's letter works before the pointer moves.
-    if interactive {
-        ctx.input_mut(|i| {
-            for r in &card.rows {
-                if let Some(k) = r.key
-                    && i.consume_key(egui::Modifiers::NONE, k)
-                {
-                    answer = Some(r.answer);
-                }
+    let focus = interactive && !ctx.data(|m| m.get_temp::<bool>(focus_id(d)).unwrap_or(false));
+    let rows: Vec<menu::CardRow> = card
+        .rows
+        .iter()
+        .map(|r| {
+            let mut row = menu::CardRow::new(r.icon, r.label, r.hint, r.look);
+            if let Some(k) = r.key {
+                row = row.key(k);
             }
-        });
-    }
-    let focus_first = interactive && !ctx.data(|m| m.get_temp::<bool>(focus_id(d)).unwrap_or(false));
-    // Modal like upstream's dialogs (transparent backdrop): the canvas and panels behind it take
-    // no clicks while the question is open, and a click outside answers Cancel.
-    let id = egui::Id::unique(("hr-card-prompt", d.id));
-    let area = egui::Modal::default_area(id).interactable(interactive);
-    let modal = egui::Modal::new(id).area(area).frame(menu::frame(&t)).backdrop_color(egui::Color32::TRANSPARENT);
-    let shown_card = modal.show(ctx, |ui| {
-        let w = WIDTH - 2.0 * menu::PAD;
-        ui.set_width(w);
-        ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
-        let title = card.title.map_or_else(|| super::display_title(d), str::to_string);
+            if r.answer == Answer::Cancel {
+                row = row.divider();
+            }
+            row
+        })
+        .collect();
+    let mut skip = fields.get("skip").and_then(Value::as_bool).unwrap_or(false);
+    let check = card.skip.then(|| menu::CardCheck { value: &mut skip, label: tl!("Don't show again"), hover: None });
+    let title = card.title.map_or_else(|| super::display_title(d), str::to_string);
+    let place = menu::CardPlace { id: egui::Id::unique(("hr-card-prompt", d.id)), width: WIDTH, at: None, dim: false, interactive, focus };
+    let shown_card = menu::card(ctx, &place, &rows, check, |ui, w| {
         menu::header(ui, w, None, Some(card.icon), &title, &card.question, &t);
         // A question too long for the header's one line shows in full under it.
         let long = card.question.chars().count() > 44;
@@ -200,42 +196,15 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context, d: &Dialog, int
             });
             ui.add_space(6.0);
         }
-        let ids: Vec<egui::Id> = (0..card.rows.len()).map(|i| egui::Id::unique(("hr-card-prompt-row", d.id, i))).collect();
-        let quiet = ui.memory(|m| m.focused()).is_some_and(|f| ids.iter().skip(1).any(|i| *i == f));
-        for (i, r) in card.rows.iter().enumerate() {
-            if r.answer == Answer::Cancel && card.skip {
-                menu::divider(ui, w, &t);
-                let mut skip = fields.get("skip").and_then(Value::as_bool).unwrap_or(false);
-                menu::check_row(ui, &mut skip, tl!("Don't show again"));
-                fields.insert("skip".into(), json!(skip));
-            } else if r.answer == Answer::Cancel {
-                menu::divider(ui, w, &t);
-            }
-            let resp = menu::row(ui, ids[i], w, r.icon, r.label, None, r.hint, r.look, quiet, &t);
-            if i == 0 && focus_first {
-                resp.request_focus();
-            }
-            if resp.clicked() {
-                answer = Some(r.answer);
-            }
-        }
     });
-    if focus_first {
+    if card.skip {
+        fields.insert("skip".into(), json!(skip));
+    }
+    if focus {
         ctx.data_mut(|m| m.insert_temp(focus_id(d), true));
     }
-    shown.push(shown_card.response.rect);
-    if interactive && answer.is_none() && shown_card.should_close() {
-        answer = Some(Answer::Cancel);
-    }
-    if interactive && answer.is_none() {
-        ctx.input_mut(|i| {
-            if i.consume_key(egui::Modifiers::NONE, egui::Key::Escape) {
-                answer = Some(Answer::Cancel);
-            } else if i.consume_key(egui::Modifiers::NONE, egui::Key::Enter) {
-                answer = card.rows.first().map(|r| r.answer);
-            }
-        });
-    }
+    shown.push(shown_card.rect);
+    let answer = if shown_card.cancel { Some(Answer::Cancel) } else { shown_card.row.and_then(|i| card.rows.get(i)).map(|r| r.answer) };
     if let Answer::Confirm(Some(choice)) = answer.unwrap_or(Answer::Cancel) {
         fields.insert("choice".into(), json!(choice));
     }

@@ -66,16 +66,20 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
 - **Menu-card look** (`dialogs/hr_menu_prompt.rs`): `frame`, `header`, `row` (icon, label,
   optional detail line, key chip, `Look::Primary/Danger/Plain`, `quiet` dims the lit row while
   another row has focus), `divider`, `check_row` (Don't show/ask again), `hang_pos` + `paint_notch`
-  for prompts opened from something under the pointer. Every small prompt uses it.
+  for prompts opened from something under the pointer, and **`card`**: the ONE prompt card
+  (window centred or hanging under a point with its notch, modal, row letter keys, Enter = first
+  row, Esc or a click outside = cancel, first row focused, optional checkbox line under the first
+  divider; `CardRow`, `CardCheck`, `CardPlace`, `CardAnswer`). The save prompt, the card prompts
+  and Convert to Smart Object's prompt all go through `card` (2026-12-12).
 - **Card prompts** (`dialogs/hr_card_prompt.rs`): `card(fields)` maps an open upstream dialog
   (by its marker field: `mask_trash_prompt`, `live_shape_prompt`, `rasterize_prompt`,
-  `disk_change_prompt`, `replace_prompt`) to rows; `show` draws it as an `egui::Modal`
+  `disk_change_prompt`, `replace_prompt`) to rows; `show` draws it with `hr_menu_prompt::card`
   (transparent backdrop, centred) and returns OK/Cancel. The hook at the top of the dialog loop in
   `dialogs.rs` then calls upstream's `confirm`/`cancel`, so automation (`ui.dialog.confirm`,
   `cancel`, `set`) is unchanged. A row's `choice` goes into the fields first.
 - **Save prompt** (`dialogs/discard_ui.rs` upstream + `discard_ui/hr_popover.rs`): `discard_ui::show`
-  builds a `View` and calls `hr_popover::show` (an `egui::Modal`; under the pointer when
-  `Prompt::at` is set) and `hr_popover::keys`. `Prompt::total` gives "2 of 3". The pointer point
+  builds a `View` and calls `hr_popover::ask` (rows and letter keys, drawn by
+  `hr_menu_prompt::card`; under the pointer when `Prompt::at` is set). `Prompt::total` gives "2 of 3". The pointer point
   comes from `PhotocraftApp::discard_at`, set by `canvas/tabs.rs::close_at_pointer` (both tab
   strips, `tabs/hr_new_tab.rs`) and the window × in `panels/titlebar.rs`, and taken by
   `discard_ui`.
@@ -97,7 +101,7 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
 ## Files
 
 - **Own files** (delete on removal):
-  - `crates/ui-egui/src/dialogs/hr_menu_prompt.rs` - the shared menu-card look.
+  - `crates/ui-egui/src/dialogs/hr_menu_prompt.rs` - the shared menu-card look and `card`.
   - `crates/ui-egui/src/dialogs/hr_card_prompt.rs` - which upstream dialogs become cards, and their rows.
   - `crates/ui-egui/src/dialogs/discard_ui/hr_popover.rs` - the save prompt's rows and keys.
   - `crates/ui-egui/src/tools/hr_context_bar.rs` - the context bar's situations and actions.
@@ -115,7 +119,7 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
   - `panels/layer_menu_ui.rs` - `canvas_entries` (and `exists`).
   - `dialogs.rs` - `hr_card_prompt::show` hook at the top of the dialog loop; module lines.
   - `dialogs/discard_ui.rs` - `Prompt::total`, `Prompt::at`, `discard_at.take()`, the call into
-    `hr_popover`; `discard_ui/tests.rs`, `discard_ui/tests/tiff_tests.rs` - row tests.
+    `hr_popover::ask`, `use egui::Key` test-only; `discard_ui/tests.rs`, `discard_ui/tests/tiff_tests.rs` - row tests.
   - `canvas/tabs.rs` - `close_at_pointer` and its two calls; `canvas/tabs/hr_new_tab.rs` one call.
   - `panels/titlebar.rs` - the window × sets `discard_at` (under the × face).
   - `lib.rs` - `PhotocraftApp::discard_at`; `app.rs` - its default.
@@ -158,15 +162,14 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
    un-ignore the three `crop_task_bar` tests; `menu_keys.rs` back to upstream's Alt tap.
 3. Drop `Panels::hr_task_bar_*` (old UI state files just ignore the keys) and
    `PhotocraftApp::discard_at`.
-4. Give `hr_smart_fx_prompt` its own frame (or remove it with smart-objects-io).
+4. Give `hr_smart_fx_prompt` its own card (or remove it with smart-objects-io).
 5. `cargo check -p photocraft-ui-egui`; `git grep "fork(menus-prompts"` returns nothing.
 
 ## Building on it
 
 - A new yes/no question: add a `card` arm in `hr_card_prompt.rs` for the upstream dialog (keep it
-  a normal dialog for automation). A new prompt of our own: draw it with `hr_menu_prompt`
-  (`frame`, `header`, `row`, `divider`, `check_row`, `hang_pos`/`paint_notch` when opened from
-  something under the pointer); never a new frame or row style.
+  a normal dialog for automation). A new prompt of our own: draw it with `hr_menu_prompt::card`
+  (header closure + `CardRow`s); never a new frame, row style or own key/close handling.
 - A new canvas right-click row for layers: add it to the Layers panel menu (`layer_menu_ui::entries`)
   so both menus get it; canvas-only rows go in `layer_menu_rows`.
 - A new context bar action: an `Action` in the situation's list, as a menu command (so it greys
@@ -198,8 +201,10 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
   tokens; one place, but not themeable.
 - Card prompts say "Don't show again", the Smart Object prompt "Don't ask again".
 - `NO_SELECTION_MENU` now only shows without an active layer, where all its layer rows are greyed.
-- Context bar action labels and icons are written in `hr_context_bar.rs`, not looked up from
-  the command (two names for the same command can drift, e.g. "Combine" vs Layer › Combine Shapes).
+- Context bar actions with an empty label show the command's own name (menu catalogue or engine
+  label through `i18n::tr_id`, so `hr_labels` renames reach the bar); about half keep a shorter
+  bar name of their own ("Apply Mask" for Layer Mask › Apply, adjustment rows without "…"), and
+  those can still drift from the menu.
 - `canvas_tool_menu.rs` is ~2000 lines (upstream file); split only with an upstream sync.
 - Upstream's `dialogs/delete_layer_prompt.rs` is never opened (the trash no longer asks); left in
   place for clean syncs.
@@ -215,3 +220,6 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
 - 2026-12-12: area review: tagged `fork(menus-prompts)`; dead Delete Layer card arm removed; card
   prompts modal (click outside cancels); `check_row` shared with the Smart Object prompt; Bar
   actions labels go through the label table.
+- 2026-12-12: invisible cleanup: one `hr_menu_prompt::card` for the three prompt cards (the Smart
+  Object prompt is now modal like the others); context bar names from the command where the bar
+  had the same name.

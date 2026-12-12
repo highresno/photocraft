@@ -9,13 +9,14 @@
 //! Every change still goes through the `swatches.*` commands, through the parent module's
 //! `handle` (clicks set the foreground, Alt/Ctrl-click the background, double-click renames).
 
-use egui::{Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
+use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use serde_json::json;
 
 use super::{PANEL, colors, handle};
 use crate::PhotocraftApp;
 use crate::preset_panels::{Ev, run};
 use crate::theme::Tokens;
+use crate::widgets::hr_swatch_cell as swatch_cell;
 
 /// Tile sizes (points) for the footer's Small, Medium and Large.
 const SIZES: [(f32, &str, &str); 3] =
@@ -278,18 +279,10 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
             let (cx, cy) = ((ii % cols) as f32, (ii / cols) as f32);
             let tile = Rect::from_min_size(area.min + vec2(INSET + cx * (side + GAP), 2.0 + cy * (side + label_h + GAP)), vec2(side, side));
             let hit = Rect::from_min_size(tile.min, vec2(side, side + label_h));
-            let resp = ui.interact(hit, ui.scope_id().with(("hr-swatch", gi, ii)), Sense::click());
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, key));
             let is_sel = selected.as_deref() == Some(key.as_str());
+            let id = ui.scope_id().with(("hr-swatch", gi, ii));
+            let resp = swatch_cell::cell(ui, id, tile, hit, c, key, radius, is_sel, picker_hover(ui, hit, picking), swatch_cell::Place::Panel);
             let p = ui.painter();
-            if is_sel {
-                p.rect_stroke(tile.expand(3.0), CornerRadius::same((radius + 3.0) as u8), Stroke::new(2.0, t.accent), StrokeKind::Inside);
-            } else if resp.hovered() || picker_hover(ui, hit, picking) {
-                p.rect_stroke(tile.expand(2.0), CornerRadius::same((radius + 2.0) as u8), Stroke::new(1.0, t.text_dim), StrokeKind::Inside);
-            }
-            p.rect_filled(tile, radius, c);
-            // A faint inner edge so dark colours keep their shape on the dark panel.
-            p.rect_stroke(tile, radius, Stroke::new(1.0, Color32::from_white_alpha(20)), StrokeKind::Inside);
             if named {
                 let lr = Rect::from_min_size(pos2(tile.left(), tile.bottom() + 2.0), vec2(side, 14.0));
                 p.with_clip_rect(lr.intersect(ui.clip_rect())).text(

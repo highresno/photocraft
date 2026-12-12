@@ -50,7 +50,10 @@ impl Situation {
     }
 }
 
-/// One action: a button running `cmd`, or a dropdown of `menu` rows (label, command).
+/// One action: a button running `cmd`, or a dropdown of `menu` rows (label, command). An empty
+/// label shows the command's own name (through the label table, `hr_labels`, like the menus), so
+/// a rename there shows here too; a label is written only where the bar says it shorter or
+/// differently from the menu (the menu's "Layer Mask › Apply" is "Apply Mask" here).
 struct Action {
     key: &'static str,
     label: &'static str,
@@ -83,13 +86,8 @@ const fn off(a: Action) -> Action {
     Action { on: false, ..a }
 }
 
-pub(crate) const MODIFY: &[(&str, &str)] = &[
-    ("Feather…", "select.modify.feather"),
-    ("Expand…", "select.modify.expand"),
-    ("Contract…", "select.modify.contract"),
-    ("Smooth…", "select.modify.smooth"),
-    ("Border…", "select.modify.border"),
-];
+pub(crate) const MODIFY: &[(&str, &str)] =
+    &[("", "select.modify.feather"), ("", "select.modify.expand"), ("", "select.modify.contract"), ("", "select.modify.smooth"), ("", "select.modify.border")];
 const ADJUST: &[(&str, &str)] = &[
     ("Levels", "layer.newAdjustmentLayer.levels"),
     ("Curves", "layer.newAdjustmentLayer.curves"),
@@ -103,26 +101,26 @@ const ADJUST: &[(&str, &str)] = &[
     ("Gradient Map", "layer.newAdjustmentLayer.gradientMap"),
 ];
 const COMBINE: &[(&str, &str)] = &[
-    ("Unite Shapes", "layer.combineShapes.unite"),
-    ("Subtract Front Shape", "layer.combineShapes.subtractFrontShape"),
-    ("Unite Shapes at Overlap", "layer.combineShapes.intersectShapeAreas"),
-    ("Subtract Shapes at Overlap", "layer.combineShapes.excludeOverlappingShapes"),
+    ("", "layer.combineShapes.unite"),
+    ("", "layer.combineShapes.subtractFrontShape"),
+    ("", "layer.combineShapes.intersectShapeAreas"),
+    ("", "layer.combineShapes.excludeOverlappingShapes"),
 ];
 const ALIGN: &[(&str, &str)] = &[
-    ("Left Edges", "layer.align.leftEdges"),
-    ("Horizontal Centers", "layer.align.horizontalCenters"),
-    ("Right Edges", "layer.align.rightEdges"),
-    ("Top Edges", "layer.align.topEdges"),
-    ("Vertical Centers", "layer.align.verticalCenters"),
-    ("Bottom Edges", "layer.align.bottomEdges"),
+    ("", "layer.align.leftEdges"),
+    ("", "layer.align.horizontalCenters"),
+    ("", "layer.align.rightEdges"),
+    ("", "layer.align.topEdges"),
+    ("", "layer.align.verticalCenters"),
+    ("", "layer.align.bottomEdges"),
 ];
 const DISTRIBUTE: &[(&str, &str)] = &[
-    ("Horizontally", "layer.distribute.horizontally"),
-    ("Vertically", "layer.distribute.vertically"),
-    ("Left Edges", "layer.distribute.leftEdges"),
-    ("Horizontal Centers", "layer.distribute.horizontalCenters"),
-    ("Top Edges", "layer.distribute.topEdges"),
-    ("Vertical Centers", "layer.distribute.verticalCenters"),
+    ("", "layer.distribute.horizontally"),
+    ("", "layer.distribute.vertically"),
+    ("", "layer.distribute.leftEdges"),
+    ("", "layer.distribute.horizontalCenters"),
+    ("", "layer.distribute.topEdges"),
+    ("", "layer.distribute.verticalCenters"),
 ];
 
 /// The Direct Selection tool's command, for Edit Anchors.
@@ -131,7 +129,7 @@ const EDIT_ANCHORS: &str = "tools.select.directSelection";
 // fork(menus-prompts): with a selection the bar holds only Generative Fill's prompt (its lead) and Deselect;
 // Fill, Content-Aware Fill, Modify, Invert, Mask, Layer via Copy and the AI settings sit in the
 // selection tools' options at the top (`hr_selection_options`, UPSTREAM.md › Slim selection bar).
-const SELECTION: &[Action] = &[ico("deselect", "Deselect", "x", "select.deselect")];
+const SELECTION: &[Action] = &[ico("deselect", "", "x", "select.deselect")];
 const MASK: &[Action] = &[
     ico("invert", "Invert Mask", "arrow-left-right", "image.adjustments.invert"),
     btn("selectAndMask", "Select and Mask", "lasso-select", "select.selectAndMask"),
@@ -140,8 +138,8 @@ const MASK: &[Action] = &[
     ico("delete", "Delete Mask", "trash", "layer.layerMask.delete"),
 ];
 const PATH: &[Action] = &[
-    btn("simplify", "Simplify…", "spline", "vector.simplify"),
-    btn("smoothPath", "Smooth…", "brush-cleaning", "vector.smooth"),
+    btn("simplify", "", "spline", "vector.simplify"),
+    btn("smoothPath", "", "brush-cleaning", "vector.smooth"),
     ico("corner", "Make Corner", "convert-point", crate::hr_anchor_edit::MAKE_CORNER),
     ico("smooth", "Make Smooth", "chart-spline", crate::hr_anchor_edit::MAKE_SMOOTH),
     Action { special: Some((remove_anchors, can_remove_anchors)), ..ico("removeAnchors", "Remove Anchor Points", "pen-delete-anchor", "") },
@@ -160,27 +158,27 @@ const SEVERAL: &[Action] = &[
     drop("align", "Align", "align-edge-left", ALIGN),
     drop("distribute", "Distribute", "distribute-horizontal", DISTRIBUTE),
     btn("group", "Group", "folder-plus", "layer.groupLayers"),
-    ico("merge", "Merge Layers", "layers", "layer.mergeLayers"),
-    ico("smart", "Convert to Smart Object", "square-dashed", "layer.smartObjects.convertToSmartObject"),
-    off(ico("link", "Link Layers", "link", "layer.linkLayers")),
+    ico("merge", "", "layers", "layer.mergeLayers"),
+    ico("smart", "", "square-dashed", "layer.smartObjects.convertToSmartObject"),
+    off(ico("link", "", "link", "layer.linkLayers")),
 ];
 const PIXEL: &[Action] = &[
     btn("subject", "Select Subject", "scan", "select.subject"),
     btn("removeBackground", "Remove Background", "eraser-background", "layer.removeBackground"),
     drop("adjust", "Adjustment Layer", "adjustment-layer", ADJUST),
     ico("addMask", "Add Mask", "layer-mask", "layer.layerMask.revealAll"),
-    ico("transform", "Free Transform", "scaling", "edit.freeTransform"),
-    off(ico("duplicate", "Duplicate Layer…", "copy", "layer.duplicate")),
-    off(ico("smart", "Convert to Smart Object", "square-dashed", "layer.smartObjects.convertToSmartObject")),
+    ico("transform", "", "scaling", "edit.freeTransform"),
+    off(ico("duplicate", "", "copy", "layer.duplicate")),
+    off(ico("smart", "", "square-dashed", "layer.smartObjects.convertToSmartObject")),
 ];
 const VECTOR: &[Action] = &[
     btn("editAnchors", "Edit Anchors", "direct-select", EDIT_ANCHORS),
     drop("combine", "Combine", "path-op-combine", COMBINE),
-    ico("simplify", "Simplify…", "spline", "vector.simplify"),
+    ico("simplify", "", "spline", "vector.simplify"),
     ico("toPath", "Shape to Path", "pen-tool", crate::hr_anchor_edit::SHAPE_TO_PATH),
     ico("join", "Join", "link", crate::hr_anchor_edit::JOIN),
-    ico("transform", "Free Transform", "scaling", "edit.freeTransform"),
-    off(ico("duplicate", "Duplicate Layer…", "copy", "layer.duplicate")),
+    ico("transform", "", "scaling", "edit.freeTransform"),
+    off(ico("duplicate", "", "copy", "layer.duplicate")),
     off(ico("rasterize", "Rasterize", "grid-3x3", "layer.rasterize.layer")),
     off(ico("addMask", "Add Mask", "layer-mask", "layer.layerMask.revealAll")),
 ];
@@ -189,18 +187,18 @@ const TYPE: &[Action] = &[
     btn("toPoint", "To Point Text", "type", "type.convertToPointText"),
     btn("toParagraph", "To Paragraph Text", "text-cursor", "type.convertToParagraphText"),
     ico("warp", "Warp Text", "text-warp", "type.warpText"),
-    btn("toShape", "Convert to Shape", "vector-shape", "type.convertToShape"),
-    ico("transform", "Free Transform", "scaling", "edit.freeTransform"),
+    btn("toShape", "", "vector-shape", "type.convertToShape"),
+    ico("transform", "", "scaling", "edit.freeTransform"),
     ico("character", "Character and Paragraph panels", "panels-top-left", "window.panel.character"),
-    off(ico("duplicate", "Duplicate Layer…", "copy", "layer.duplicate")),
+    off(ico("duplicate", "", "copy", "layer.duplicate")),
     off(ico("rasterize", "Rasterize Type", "grid-3x3", "type.rasterizeTypeLayer")),
 ];
 const SMART: &[Action] = &[
-    btn("edit", "Edit Contents", "maximize-2", "layer.smartObjects.editContents"),
-    ico("replace", "Replace Contents…", "image", "layer.smartObjects.replaceContents"),
-    ico("toLayers", "Convert to Layers", "layers", "layer.smartObjects.convertToLayers"),
-    ico("transform", "Free Transform", "scaling", "edit.freeTransform"),
-    off(ico("rasterize", "Rasterize", "grid-3x3", "layer.smartObjects.rasterize")),
+    btn("edit", "", "maximize-2", "layer.smartObjects.editContents"),
+    ico("replace", "", "image", "layer.smartObjects.replaceContents"),
+    ico("toLayers", "", "layers", "layer.smartObjects.convertToLayers"),
+    ico("transform", "", "scaling", "edit.freeTransform"),
+    off(ico("rasterize", "", "grid-3x3", "layer.smartObjects.rasterize")),
 ];
 
 fn actions(s: Situation) -> &'static [Action] {
@@ -290,12 +288,7 @@ fn path_rule(app: &PhotocraftApp, cmd: &str) -> Option<bool> {
         crate::hr_anchor_edit::SHAPE_TO_PATH => {
             !(document_path && situation(app) == Some(Situation::Path)) && crate::hr_anchor_edit::shape_to_path_enabled(app)
         }
-        "layer.vectorMask.fromPath" => {
-            has_path
-                && !pending_layer
-                && !locked
-                && layer.is_some_and(|l| !photocraft_engine::hr_vector_layer::is_vector_kind(l))
-        }
+        "layer.vectorMask.fromPath" => has_path && !pending_layer && !locked && layer.is_some_and(|l| !photocraft_engine::hr_vector_layer::is_vector_kind(l)),
         "path.fill" | "path.stroke" => has_path && !pending_layer && !locked && layer.is_some_and(|l| matches!(l.content, LayerContent::Raster(_))),
         _ => return None,
     })
@@ -338,7 +331,12 @@ pub fn draw(app: &mut PhotocraftApp, ui: &mut egui::Ui, xf: &ViewXform) {
     let icons_only = app.ui.panels.hr_task_bar_icons_only;
     let mut rows = vec![task_bar::HrRow { key: "iconsOnly".into(), label: tl!("Icons only").into(), checked: Some(icons_only), in_actions: false }];
     for a in actions(sit) {
-        rows.push(task_bar::HrRow { key: format!("action:{}", a.key), label: tl_dyn(a.label).to_owned(), checked: Some(shown(app, sit, a)), in_actions: true });
+        rows.push(task_bar::HrRow {
+            key: format!("action:{}", a.key),
+            label: name(a.label, a.cmd).to_owned(),
+            checked: Some(shown(app, sit, a)),
+            in_actions: true,
+        });
     }
     rows.push(task_bar::HrRow { key: "resetActions".into(), label: tl!("Reset bar actions").into(), checked: None, in_actions: false });
 
@@ -361,7 +359,7 @@ pub fn draw(app: &mut PhotocraftApp, ui: &mut egui::Ui, xf: &ViewXform) {
                 egui::Popup::menu(&r).show(|ui| {
                     ui.set_min_width(170.0);
                     for (label, cmd) in a.menu {
-                        if ui.add_enabled(crate::menus::is_enabled(app, cmd), egui::Button::new(tl_dyn(label))).clicked() {
+                        if ui.add_enabled(crate::menus::is_enabled(app, cmd), egui::Button::new(name(label, cmd))).clicked() {
                             menu_pick = Some(*cmd);
                             ui.close();
                         }
@@ -493,23 +491,38 @@ fn pick(app: &mut PhotocraftApp, sit: Situation, key: &str) {
 fn button(ui: &mut egui::Ui, a: &Action, icons_only: bool) -> egui::Response {
     let t = crate::theme::Tokens::get(ui.ctx());
     if (icons_only || a.icon_only) && a.menu.is_empty() {
-        return crate::icons::button_with_icon_size_tip(ui, a.icon, task_bar::BUTTON, 16.0, false, tl_dyn(a.label), true);
+        return crate::icons::button_with_icon_size_tip(ui, a.icon, task_bar::BUTTON, 16.0, false, name(a.label, a.cmd), true);
     }
     let mut atoms = egui::Atoms::default();
     atoms.push_right(crate::icons::image(a.icon, 16.0, t.icon));
     if !icons_only {
-        atoms.push_right(tl_dyn(a.label).to_owned());
+        atoms.push_right(name(a.label, a.cmd).to_owned());
     }
     if !a.menu.is_empty() {
         atoms.push_right(crate::icons::image("chevron-down", 12.0, t.icon));
     }
     let r = ui.add(egui::Button::new(atoms).min_size(egui::vec2(0.0, task_bar::BUTTON)));
-    if icons_only { r.on_hover_text(tl_dyn(a.label)) } else { r }
+    if icons_only { r.on_hover_text(name(a.label, a.cmd)) } else { r }
 }
 
 /// The label in the UI language (English is the key).
 fn tl_dyn(s: &'static str) -> &'static str {
     crate::i18n::t(s)
+}
+
+/// The name shown for a button or dropdown row: its own `label`, or when that is empty the name
+/// the menus show for `cmd`.
+fn name(label: &'static str, cmd: &'static str) -> &'static str {
+    if !label.is_empty() {
+        return tl_dyn(label);
+    }
+    let code = crate::menu_catalog::CATALOG
+        .iter()
+        .find(|c| c.3 == cmd)
+        .map(|c| c.1)
+        .or_else(|| photocraft_engine::commands::find(cmd).map(|c| c.label))
+        .unwrap_or(cmd);
+    crate::i18n::tr_id(crate::i18n::current(), cmd, code)
 }
 
 #[cfg(test)]

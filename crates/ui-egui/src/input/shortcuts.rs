@@ -1050,12 +1050,8 @@ fn select_tool_by_key(app: &mut PhotocraftApp, ctx: &egui::Context, pressed: &im
                 Some(i) => group.get((i + 1) % group.len()).copied().unwrap_or(t),
                 None => group.first().copied().unwrap_or(t),
             };
-            if before != next_tool {
-                crate::type_path_placement::cancel(app);
-            }
-            app.ui.tool = next_tool;
+            crate::tool_memory::switch(app, next_tool); // fork(toolbar): one tool-switch path (tool_memory)
             crate::input::hr_tool_flash::note(ctx, next_tool); // fork(toolbar): UPSTREAM.md › Tool letters follow the toolbar
-            crate::tool_memory::ended_by_tool(app);
             // `consume_key` ignores extra ⇧ and ⌥: a ⇧/⌥ switch is never spring-loaded.
             let (plain, now) = ctx.input(|i| (!cycle_shift && !i.modifiers.shift && !i.modifiers.alt, i.time));
             crate::spring_tools::pressed(app, t.key(), before, plain, now);

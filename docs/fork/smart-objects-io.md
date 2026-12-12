@@ -98,7 +98,7 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 
 **Convert to Smart Object with effects.** Engine `smart_cmds/hr_fx_outside.rs` (`take`/`put`,
 `convert_has_effects`, `has_movable_effects`) hooked into `placing.rs::convert` by
-`{"effects":"outside"|"inside"}`. UI `dialogs/hr_smart_fx_prompt.rs` (menu card,
+`{"effects":"outside"|"inside"}`. UI `dialogs/hr_smart_fx_prompt.rs` (the shared `hr_menu_prompt::card`,
 `intercept` from `menus/invoke.rs`, `show` from `smart_svg_ui::show`, pointer anchor from
 `panels/layers.rs`); pref `general.smartObjectEffects`.
 

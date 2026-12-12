@@ -95,6 +95,8 @@ Eyedropper click picks `cursors::eyedropper_pick`.
     `eyedrop_armed`, `other_param`, format parsing (+ tests).
   - `crates/ui-egui/src/tools/hr_brush_wheel.rs` - wheel beside the brush picker.
   - `crates/ui-egui/src/panels/swatches_ui/hr_view.rs` - the folder Swatches panel.
+  - `crates/ui-egui/src/widgets/hr_swatch_cell.rs` - one swatch tile (panel grid and picker row);
+    module line in `widgets.rs`.
   - `crates/ui-egui/src/dialogs/hr_swatch_pick.rs` - New Swatch / Edit Swatch dialog.
   - `crates/ui-egui/src/tools/hr_style_picker.rs` - Style Picker canvas logic.
   - `crates/engine/src/cmd/hr_style_picker_cmds.rs` - `vector.copyStyle` (+ tests).
@@ -188,8 +190,9 @@ Eyedropper click picks `cursors::eyedropper_pick`.
 - Swatch names are unique across ALL folders (upstream rule): a second client's "Primary"
   becomes "Primary 2".
 - Delete Folder deletes a whole client folder at once without asking, and swatches have no undo.
-- Two swatch grids: the panel's (`hr_view.rs`) and the picker's row (`hr_popover.rs`
-  `swatch_folder`) draw tiles separately (sizes, rings, tooltips differ slightly).
+- The panel's grid and the picker's row share one tile (`widgets/hr_swatch_cell.rs`), but keep
+  their own look per `Place` (rings, edge), sizes and tooltips; making them identical is a
+  visible change for Magnus to decide.
 - `hr_popover.rs` and `hr_view.rs` use literal sizes, radii and a few literal colours
   (`from_white_alpha`, `from_gray(128)`) instead of tokens.
 - Style Picker's Shift-click / "next shape" and the brush wheel set the foreground directly or
@@ -205,3 +208,5 @@ Eyedropper click picks `cursors::eyedropper_pick`.
 - 2026-12-12: area review: `fork(colour)` tags, this file, Edit Swatch keeps CMYK swatches
   (`280eb73`), "color" spelling and "1 color" (`4857745`), Search aliases (`2104183`), dead
   `screen_picker::hr_icon_button` removed, ATTRIBUTION row for the two tool icons.
+- 2026-12-12: invisible cleanup: one swatch tile component (`widgets/hr_swatch_cell.rs`) for the
+  Swatches panel and the picker's row.
