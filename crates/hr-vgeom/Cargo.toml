@@ -1,4 +1,4 @@
-# fork: VectorCraft's geometry crate, copied from highresno/vector (crates/geom, 76f7cd8) so Photo can
+# fork(vector-layers): VectorCraft's geometry crate, copied from highresno/vector (crates/geom, 76f7cd8) so Photo can
 # use Vector's path operations (UPSTREAM.md › Vector path engine). Keep the package name, so the
 # copied code compiles unchanged; refresh by copying the folder again.
 [package]

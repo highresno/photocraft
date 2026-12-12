@@ -1,3 +1,5 @@
+//! fork(vector-layers): copied from Vector's crates/geom (UPSTREAM.md › Vector path engine); now Imagine's own copy.
+//!
 //! VectorCraft geometry kernel.
 //!
 //! The editable path model is anchor based (like every Illustrator tool thinks about paths):

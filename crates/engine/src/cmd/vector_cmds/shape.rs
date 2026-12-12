@@ -469,7 +469,7 @@ pub(super) fn shape_create(s: &mut Session, p: &Value) -> Result<Value> {
     let id = s.edit(label, |doc, active| {
         refresh_shape(doc, &mut sh);
         let name = name.unwrap_or_else(|| doc.next_layer_name(default_name(kind)));
-        let id = crate::hr_vector_layer::insert_shape(doc, *active, Layer::new(name, LayerContent::Shape(sh))); // fork: Vector layers
+        let id = crate::hr_vector_layer::insert_shape(doc, *active, Layer::new(name, LayerContent::Shape(sh))); // fork(vector-layers): Vector layers
         *active = Some(id);
         Ok(id)
     })?;
@@ -533,7 +533,7 @@ pub(super) fn path_to_shape(s: &mut Session, p: &Value) -> Result<Value> {
     let id = s.edit("New Shape Layer", |doc, active| {
         refresh_shape(doc, &mut sh);
         let name = layer_name.unwrap_or_else(|| doc.next_layer_name(default_name("path")));
-        let id = crate::hr_vector_layer::insert_shape(doc, *active, Layer::new(name, LayerContent::Shape(sh))); // fork: Vector layers
+        let id = crate::hr_vector_layer::insert_shape(doc, *active, Layer::new(name, LayerContent::Shape(sh))); // fork(vector-layers): Vector layers
         if consume_work {
             doc.work_path = None;
         }

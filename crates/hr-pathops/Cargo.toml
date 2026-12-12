@@ -1,4 +1,4 @@
-# fork: VectorCraft's path operations (booleans, Shape Builder regions, offset, outline stroke,
+# fork(vector-layers): VectorCraft's path operations (booleans, Shape Builder regions, offset, outline stroke,
 # simplify), copied from highresno/vector (crates/pathops, 76f7cd8) (UPSTREAM.md › Vector path engine).
 [package]
 name = "vectorcraft-pathops"

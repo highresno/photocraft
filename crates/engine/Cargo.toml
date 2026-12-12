@@ -30,7 +30,7 @@ photocraft-paint = { workspace = true }
 photocraft-algo = { workspace = true }
 photocraft-text = { workspace = true }
 photocraft-vector = { workspace = true }
-# fork: Vector's path engine (UPSTREAM.md › Vector path engine).
+# fork(vector-layers): Vector's path engine (UPSTREAM.md › Vector path engine).
 vectorcraft-geom = { path = "../hr-vgeom" }
 vectorcraft-pathops = { path = "../hr-pathops" }
 vectorcraft-trace = { path = "../hr-trace" } # fork: Image Trace

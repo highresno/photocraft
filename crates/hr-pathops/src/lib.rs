@@ -1,3 +1,5 @@
+//! fork(vector-layers): copied from Vector's crates/pathops (UPSTREAM.md › Vector path engine); now Imagine's own copy.
+//!
 //! VectorCraft path operations: booleans (Pathfinder), shape builder regions, offset, outline stroke,
 //! simplify and the other Object → Path commands.
 //!

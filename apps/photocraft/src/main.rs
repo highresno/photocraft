@@ -354,7 +354,7 @@ fn main() -> eframe::Result {
     // Then, so the panic hook and every start-up warning are recorded (`logging`).
     let logger = logging::install();
     crash_guard::install_hook();
-    // fork: new shapes go into Vector layers in the app (UPSTREAM.md › Vector layers).
+    // fork(vector-layers): new shapes go into Vector layers in the app (UPSTREAM.md › Vector layers).
     photocraft_engine::hr_vector_layer::set_enabled(true);
     // fork: Illustrator-style artboards, no Photoshop canvas (UPSTREAM.md › Illustrator-style artboards).
     photocraft_engine::artboard_cmds::hr_model::set_enabled(true);

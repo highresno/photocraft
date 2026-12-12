@@ -846,7 +846,7 @@ fn a_cancelled_save_stops_between_the_bands_of_a_layer() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// fork: a one-shape Vector layer is written as a plain shape layer (UPSTREAM.md › One vector layer type).
+// fork(vector-layers): a one-shape Vector layer is written as a plain shape layer (UPSTREAM.md › One vector layer type).
 #[test]
 fn hr_one_shape_vector_layer_is_a_shape_layer() {
     let packet = "<x:xmpmeta><rdf:Description hrphoto:layerType=\"vector\"/></x:xmpmeta>";

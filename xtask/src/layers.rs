@@ -49,7 +49,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("tablet", Class::Standalone),
     // fork: local AI segmentation models (ONNX Runtime; stubs on wasm).
     ("ml", Class::Standalone),
-    // fork: vector geometry, path operations and Image Trace from Vector (crates/hr-*).
+    // fork(vector-layers, image-trace): vector geometry, path operations and Image Trace from Vector (crates/hr-*).
     ("vectorcraft-geom", Class::Layer(0)),
     ("doc", Class::Layer(1)),
     ("vectorcraft-pathops", Class::Layer(1)),

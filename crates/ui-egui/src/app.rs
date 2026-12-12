@@ -16,7 +16,7 @@ mod files;
 pub(crate) use files::ensure_memory_to_save;
 mod frame;
 mod gpu;
-pub(crate) mod hr_vector_thumbs; // fork: Vector layer thumbnails
+pub(crate) mod hr_vector_thumbs; // fork(vector-layers): Vector layer thumbnails
 mod ime;
 mod input;
 mod prefs;

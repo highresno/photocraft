@@ -29,10 +29,10 @@ pub mod hr_live_corners; // fork: Live Corners kept per anchor (UPSTREAM.md › 
 pub mod hr_lock_guard; // fork: locked layers stay locked (UPSTREAM.md › Locked layers stay locked)
 pub mod hr_looks_cmds; // fork: UPSTREAM.md › Light and retro effects
 pub mod hr_retired_brush; // fork: UPSTREAM.md › Vector Brush tool removed
-pub mod hr_sharp_view; // fork: sharp type and shapes when zoomed in
+pub mod hr_sharp_view; // fork(vector-layers): sharp type and shapes when zoomed in
 pub mod hr_smart_unpack; // fork: vector export unpacks vector Smart Objects
 pub mod hr_stream; // fork: video frames read from the file as needed (UPSTREAM.md › Animation mode)
-pub mod hr_vector_layer; // fork: Vector layers (UPSTREAM.md › Vector layers)
+pub mod hr_vector_layer; // fork(vector-layers): Vector layers (UPSTREAM.md › Vector layers)
 pub mod hr_xform; // fork: non-destructive layer transforms (UPSTREAM.md)
 pub mod inspect;
 pub mod installed_profiles;

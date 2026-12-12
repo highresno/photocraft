@@ -1,4 +1,4 @@
-//! fork: Layers panel thumbnails for Vector layers and their shapes (UPSTREAM.md › Vector layer
+//! fork(vector-layers): Layers panel thumbnails for Vector layers and their shapes (UPSTREAM.md › Vector layer
 //! thumbnails). Like the Vector app: a square that fits the whole shape, letterboxed over a
 //! checkerboard. A shape layer shows its own shape; a Vector layer shows all its visible shapes
 //! together.

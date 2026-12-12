@@ -1,4 +1,4 @@
-//! fork: sharp type and shapes when zoomed in (UPSTREAM.md › Sharp type and shapes when zoomed in).
+//! fork(vector-layers): sharp type and shapes when zoomed in (UPSTREAM.md › Sharp type and shapes when zoomed in).
 //!
 //! Past 100 % the canvas shows the document's pixels magnified, so type and shape edges look
 //! jagged. When the part in view holds type or shapes, it is composited again in the background

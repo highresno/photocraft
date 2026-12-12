@@ -1050,7 +1050,7 @@ impl Ex<'_> {
                 expanded = outer;
                 &expanded
             } else if let Some(single) = hr_single_shape(l) {
-                // fork: a Vector layer holding one shape is written as that shape layer
+                // fork(vector-layers): a Vector layer holding one shape is written as that shape layer
                 // (UPSTREAM.md › One vector layer type); Photo wraps it again on open.
                 expanded = single;
                 &expanded
@@ -1122,7 +1122,7 @@ mod tests;
 #[cfg(test)]
 pub(crate) use smart::EMBED_HASHED_SOURCE_BYTES;
 
-/// fork: a Vector layer (UPSTREAM.md › One vector layer type) whose only child is a shape and
+/// fork(vector-layers): a Vector layer (UPSTREAM.md › One vector layer type) whose only child is a shape and
 /// whose own properties change nothing, as the shape layer Photoshop would show for it: the
 /// shape under the Vector layer's name, with its clipping and visibility. `None` otherwise, so
 /// a Vector layer with effects, a mask, opacity or several objects stays a group.

@@ -1,4 +1,4 @@
-//! fork: sharp type and shapes when zoomed in (UPSTREAM.md › Sharp type and shapes when zoomed in).
+//! fork(vector-layers): sharp type and shapes when zoomed in (UPSTREAM.md › Sharp type and shapes when zoomed in).
 //!
 //! The canvas shows the document's own pixels, so past 100 % type and shape edges are drawn as
 //! magnified pixels. [`sharp_view`] builds a copy of one region of the document scaled up by a

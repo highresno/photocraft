@@ -169,7 +169,7 @@ impl Session {
         crate::cmd::hr_vector_fx::refresh(&mut doc); // fork: live Symmetry and Offset Path
         crate::fx_layer_cmds::adopt_styles(&mut doc); // fork(live-effects): free order from the start (UPSTREAM.md › Live Effects)
         crate::fx_layer_cmds::refresh_live(&mut doc); // fork(live-effects): stacks Photo kept in a PSD render at once
-        crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork: shape layers open as Vector layers
+        crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork(vector-layers): shape layers open as Vector layers
         // Persisted IDs can overlap the allocator, so check every replacement too.
         while self.docs.iter().any(|st| st.doc.id == doc.id) {
             doc.id = photocraft_doc::DocId::fresh();

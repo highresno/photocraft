@@ -51,7 +51,7 @@ pub fn kind_label(layer: &Layer) -> String {
         LayerContent::Group(g) if g.artboard.is_some() => "Artboard".to_string(),
         // fork(live-effects): effect layers are their own kind (UPSTREAM.md › Effect layers).
         LayerContent::Smart(sm) if photocraft_engine::fx_layer_cmds::is_effect(sm) => "Adjustment Layer".to_string(),
-        // fork: Vector layers hold vector shapes (UPSTREAM.md › Vector layers).
+        // fork(vector-layers): Vector layers hold vector shapes (UPSTREAM.md › Vector layers).
         LayerContent::Shape(_) => "Vector Shape".to_string(),
         LayerContent::Group(_) if photocraft_engine::hr_vector_layer::is_vector_layer(layer) => "Vector Layer".to_string(),
         other => format!("{} Layer", other.kind_name()),

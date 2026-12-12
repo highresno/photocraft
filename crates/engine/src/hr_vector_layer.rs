@@ -1,4 +1,4 @@
-//! fork: Vector layers (UPSTREAM.md › Vector layers). A Vector layer is a layer group marked in
+//! fork(vector-layers): Vector layers (UPSTREAM.md › Vector layers). A Vector layer is a layer group marked in
 //! its own XMP packet; it holds vector (shape) layers, each with its own fill and stroke, the way
 //! one Illustrator layer holds several objects. PSD, PSB and `.pcraft` keep it as a group of shape
 //! layers (with the marker), so Photoshop opens it as an ordinary group.
