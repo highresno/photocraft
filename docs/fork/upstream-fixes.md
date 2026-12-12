@@ -25,7 +25,7 @@ upstream tests it switched off or adapted. In the app he sees the fixes themselv
 - Magnus 2026-12-06: "take in real bug fixes others already found, so we do not hit them later".
 - Magnus 2026-12-08 (Plan C): for stability, take hand-picked fixes that upstream **merged**, a few
   rounds, only when he asks; one commit per fix; when a fix collides with our code, **ours wins**
-  and the fix is skipped with a note. A full merge of a release tag (Plan B) is on hold: Imagine
+  and the fix is skipped with a note. A full merge of a release tag (Plan B) is dropped (Magnus, 2026-12-12): Imagine
   goes its own way and does not adopt upstream's new craft UI framework (#15449).
 - Magnus 2026-12-06 on tests: "switch off the old ones, fix the real faults". A switched-off test
   must check UI Imagine replaced on purpose, never hide a real bug.

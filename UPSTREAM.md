@@ -8,49 +8,35 @@ GitHub fork: it carries the full history of the original, and the original is a 
 | Original (upstream) | https://github.com/storytold/photocraft |
 | Remote name | `upstream` |
 | Base release | **v0.23.1** (`45066c48292e92229ada3459a83453439514c83d`, 2026-11-11) |
-| Currently synced to | **v0.23.1** |
+| Currently synced to | **v0.23.1** plus single merged fixes (see the log below) |
 
 ## Branches
 
 - `main`: **Stable**, the version Magnus uses every day.
 - `experimental`: **Experimental**, where all AI work lands first. Merged into `main` only when
   Magnus asks (FORK.md › Merging to Stable).
-- `upstream-sync/<tag>`: a temporary branch for one sync (see below).
 
-## How to sync with the original (procedure for an AI)
+## How to take changes from the original (procedure for an AI)
 
-Upstream lands hundreds of commits a day, mostly from bots. **Sync by release tag, not by single
-PRs**, unless Magnus asks for one specific upstream PR.
+**Imagine goes its own way (Magnus, 2026-12-12).** We no longer plan a full merge of an upstream
+release tag: upstream rewrote its UI on the craft UI framework (#15449) and split the engine, so a
+tag merge is ~457 conflicting files, and Magnus wants his own style, not a shared base. Instead we
+take **single merged upstream fixes** (mainly engine, file formats, crashes), and only when Magnus
+asks for a round.
 
 1. `git remote add upstream https://github.com/storytold/photocraft` (if missing), then
-   `git fetch upstream --tags`.
-2. Pick the target: the newest stable tag (`vX.Y.Z`, no `-rc`, no `-nightly`) newer than
-   "Currently synced to", unless Magnus names another tag.
-3. **Read "Local changes" below first.** For each entry, look at what upstream changed between
-   "Currently synced to" and the target in that entry's files and area
-   (`git diff <synced>..<tag> -- <paths>`, `git log --oneline <synced>..<tag> -- <paths>`).
-4. `git switch -c upstream-sync/<tag> experimental` and `git merge <tag>`.
-5. Resolve conflicts. Rules:
-   - Every local change keeps doing what its **Why** says. Follow its **On sync** note.
-   - **When upstream touched the same area as a local change** (conflict or not: e.g. upstream
-     reworked the same feature, or now offers its own version of it), do not guess. Finish what
-     is clear, then ask Magnus in plain Norwegian, one short question per case: what upstream
-     changed, what his version does, and the options (keep mine / take theirs / combine), with
-     your recommendation. Leave those spots on his version until he answers.
-   - Everything else: take upstream's version.
-6. Build and test: `cargo build --profile hr -p photocraft`, plus the tests named in the local
-   changes you touched; start the app and check it opens.
-7. Append an entry to the log below: tag, commit, date, what was taken, what was skipped or
-   kept local and why, conflicts and how they were resolved, what Magnus decided. Update
-   "Currently synced to".
-8. Push the sync branch merged into `experimental` (Magnus gets it through the update button).
-   Into `main` only when he says so.
-
-Until the full merge (Magnus, 2026-12-08), rounds of merged upstream PRs are taken only when he
-asks; see the newest "merged upstream fixes" log entry for the method and where to continue.
-
-To take a single upstream PR instead: `git cherry-pick -m 1 <merge-commit>` (or the PR's commits)
-onto `experimental`, and log it as "cherry-pick" with the PR number.
+   `git fetch upstream`.
+2. List the candidate merged PRs since the last round (see the newest "merged upstream fixes" log
+   entry for where to continue) with a short note on what each fixes, and wait for Magnus's OK.
+3. Take each approved PR as its own commit on `experimental`: `git diff <merge>^1 <merge>` without
+   docs, `git apply --check`, then `git apply -3`. Engine paths after the split need remapping
+   (`crates/engine-core/src/cmd` -> `crates/engine/src/cmd`). Where it collides with a local
+   change, **our code wins**: skip it and note why.
+4. Before touching a local change's files, read its area doc in [`docs/fork/`](docs/fork/README.md)
+   and its "On sync" note below.
+5. `cargo check` (and the tests of the touched crates when they can run), then push to
+   `experimental`. Into `main` only when he says so.
+6. Log the round below: PRs taken, PRs looked at but skipped and why, where the next round starts.
 
 ## Local changes
 
