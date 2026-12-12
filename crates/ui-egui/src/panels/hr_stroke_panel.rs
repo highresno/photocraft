@@ -9,8 +9,8 @@ use egui::Ui;
 use photocraft_doc::{LayerContent, LayerId, LineCap, LineJoin, LiveShape, ShapeStroke, StrokeAlign};
 use serde_json::{Value, json};
 
-use crate::theme::Tokens;
 use crate::PhotocraftApp;
+use crate::theme::Tokens;
 
 /// Vector's pixel weight presets (`panels/stroke.rs` PX_PRESETS).
 const PRESETS: [f64; 16] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 24.0, 48.0];
@@ -67,6 +67,11 @@ fn gesture_key(ui: &Ui, field: &str, starts: bool) -> String {
     format!("hr-stroke-panel-{field}-{n}")
 }
 
+/// Whether `t` has a visible stroke.
+fn stroked(t: &Target) -> bool {
+    t.stroke.as_ref().is_some_and(|s| s.width > 0.0)
+}
+
 fn report(app: &mut PhotocraftApp, r: Result<Value, String>) {
     if let Err(e) = r {
         app.ui.status = e;
@@ -74,9 +79,10 @@ fn report(app: &mut PhotocraftApp, r: Result<Value, String>) {
     }
 }
 
-/// Sets `stroke` fields on every target (a target without a stroke gets one).
+/// Sets `stroke` fields on every stroked target. A shape without a stroke stays without one
+/// (Cap, Corner, Align and dashes would otherwise add a default stroke to it).
 fn set_stroke(app: &mut PhotocraftApp, targets: &[Target], fields: Value, key: &str) {
-    for t in targets {
+    for t in targets.iter().filter(|t| stroked(t)) {
         let r = app.run("shape.edit", json!({"layer": t.id.0, "stroke": fields.clone(), "coalesce": key}));
         report(app, r);
     }
@@ -149,6 +155,8 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
     // a toggle lights when every shape has it, a differing Weight shows "—".
     let all = |f: &dyn Fn(&ShapeStroke) -> bool| targets.iter().all(|t| t.stroke.as_ref().filter(|s| s.width > 0.0).is_some_and(f));
     let mixed_weight = targets.iter().any(|t| t.stroke.as_ref().map_or(0.0, |s| s.width) != s.width);
+    // Cap, Corner, Align and Limit change strokes only: off while no selected shape has one.
+    let any_stroked = targets.iter().any(stroked);
     ui.spacing_mut().item_spacing = egui::vec2(4.0, 6.0);
 
     egui::Grid::new("hr-stroke-panel").num_columns(2).spacing(egui::vec2(8.0, 6.0)).show(ui, |ui| {
@@ -178,7 +186,7 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
         label(ui, tl!("Cap:"));
         ui.horizontal(|ui| {
             for (cap, name, icon, tip) in CAPS {
-                if toggle(ui, icon, all(&|x| x.cap == cap), tl!(tip), enabled) {
+                if toggle(ui, icon, all(&|x| x.cap == cap), tl!(tip), any_stroked) {
                     let key = gesture_key(ui, "cap", true);
                     set_stroke(app, &targets, json!({"cap": name}), &key);
                 }
@@ -189,14 +197,14 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
         label(ui, tl!("Corner:"));
         ui.horizontal(|ui| {
             for (join, name, icon, tip) in JOINS {
-                if toggle(ui, icon, all(&|x| x.join == join), tl!(tip), enabled) {
+                if toggle(ui, icon, all(&|x| x.join == join), tl!(tip), any_stroked) {
                     let key = gesture_key(ui, "join", true);
                     set_stroke(app, &targets, json!({"join": name}), &key);
                 }
             }
             ui.add_space(6.0);
             label(ui, tl!("Limit:"));
-            let miter = enabled && s.join == LineJoin::Miter;
+            let miter = any_stroked && s.join == LineJoin::Miter;
             let (v, starts) = number(ui, f64::from(s.miter_limit), 1.0..=500.0, " x", 0.1, miter);
             let key = gesture_key(ui, "limit", starts);
             if let Some(m) = v {
@@ -208,7 +216,7 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
         label(ui, tl!("Align Stroke:"));
         ui.horizontal(|ui| {
             for (align, name, icon, tip) in ALIGNS {
-                if toggle(ui, icon, all(&|x| x.align == align), tl!(tip), enabled) {
+                if toggle(ui, icon, all(&|x| x.align == align), tl!(tip), any_stroked) {
                     let key = gesture_key(ui, "align", true);
                     set_stroke(app, &targets, json!({"align": name}), &key);
                 }
@@ -265,10 +273,14 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
 }
 
 /// Weight: the stroke width, and a live line's own weight (a line is drawn as a filled shape).
+/// A shape without a stroke gets one in the Stroke chip's colour (the background colour), not
+/// in the fill's.
 fn set_weight(app: &mut PhotocraftApp, targets: &[Target], w: f64, key: &str) {
+    let chip = app.session.tools.background;
     for t in targets {
         let p = match (&t.line, &t.stroke) {
             (Some(_), None) => json!({"layer": t.id.0, "weight": w, "coalesce": key}),
+            (None, None) => json!({"layer": t.id.0, "stroke": {"width": w, "color": chip}, "coalesce": key}),
             _ => json!({"layer": t.id.0, "stroke": {"width": w}, "coalesce": key}),
         };
         let r = app.run("shape.edit", p);
@@ -332,5 +344,32 @@ fn edit_lines(app: &mut PhotocraftApp, lines: &[&Target], fields: Value, key: &s
         p["coalesce"] = json!(key);
         let r = app.run("shape.edit", p);
         report(app, r);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Cap on a fill-only shape leaves it without a stroke; Weight gives it one in the Stroke
+    /// chip's colour.
+    #[test]
+    fn stroke_options_leave_unstroked_shapes_alone() {
+        let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
+        app.session.execute("file.new", json!({"width": 64, "height": 48})).unwrap();
+        let id = LayerId(app.run("shape.create", json!({"rect": [8, 8, 40, 30], "fill": "#ff0000"})).unwrap()["layer"].as_u64().unwrap());
+        let stroke = |app: &PhotocraftApp| match &app.session.active().unwrap().doc.layer(id).unwrap().content {
+            LayerContent::Shape(sh) => sh.stroke.clone(),
+            _ => panic!("not a shape"),
+        };
+        let ts = targets(&app);
+        set_stroke(&mut app, &ts, json!({"cap": "round"}), "t1");
+        assert!(stroke(&app).is_none_or(|s| s.width <= 0.0), "no stroke added");
+        app.session.tools.background = [0.0, 0.0, 1.0, 1.0];
+        let ts = targets(&app);
+        set_weight(&mut app, &ts, 4.0, "t2");
+        let s = stroke(&app).expect("a stroke");
+        assert!(s.width > 0.0);
+        assert_eq!(s.paint, photocraft_doc::Fill::Solid(photocraft_doc::Color::rgba(0.0, 0.0, 1.0, 1.0)));
     }
 }
