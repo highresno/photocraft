@@ -20,6 +20,12 @@ pub fn board(doc: &Document, active: Option<LayerId>) -> Option<LayerId> {
     if !enabled() {
         return None;
     }
+    board_of(doc, active)
+}
+
+/// The one rule for "the active board", model on or off: the board of `active`, else the top
+/// board.
+pub fn board_of(doc: &Document, active: Option<LayerId>) -> Option<LayerId> {
     active.and_then(|a| doc.artboard_of(a)).or_else(|| doc.artboards().last().map(|b| b.0))
 }
 

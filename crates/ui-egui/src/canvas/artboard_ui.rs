@@ -127,7 +127,8 @@ pub fn fit_all_artboards(app: &mut PhotocraftApp) -> Result<Value, String> {
 }
 
 /// Zooms and centres the view on `b` (document pixels), leaving room for the board names.
-fn fit_rect(app: &mut PhotocraftApp, b: photocraft_geom::Rect) -> Result<Value, String> {
+// fork(artboards): pub(crate) so the Artboards panel's Zoom to Artboard uses it too.
+pub(crate) fn fit_rect(app: &mut PhotocraftApp, b: photocraft_geom::Rect) -> Result<Value, String> {
     let i = app.session.active_index().ok_or("no document")?;
     let st = app.session.active().ok_or("no document")?;
     let size = [st.doc.size.width, st.doc.size.height];

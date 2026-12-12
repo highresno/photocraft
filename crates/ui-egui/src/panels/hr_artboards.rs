@@ -2,8 +2,8 @@
 //! (UPSTREAM.md › Artboards panel).
 //!
 //! In a document with artboards, the Layers panel lists only the layers of the *active artboard*
-//! (or, as "Outside Artboards", the top-level layers that are on none), unless its All button is
-//! on. The active artboard follows the work: it becomes the artboard of the active layer whenever
+//! unless its All button is on. ("Outside Artboards", the top-level layers on no board, only shows
+//! if the artboard model failed to give a layer a board; normally nothing is outside.) The active artboard follows the work: it becomes the artboard of the active layer whenever
 //! the active layer changes (a click on the canvas, a new layer, ⌥[ / ⌥], undo, automation), a
 //! press with a tool inside another artboard selects that artboard's top layer first, and a click
 //! in the Artboards panel picks one. Zooming and panning never change it. Nothing is stored in the
@@ -156,8 +156,8 @@ fn scope_name(doc: &Document, s: Scope) -> String {
     }
 }
 
-/// The line above the Layers panel's rows naming the active artboard. A click on it selects the
-/// artboard itself (its size and background are in Properties).
+/// The line above the Layers panel's rows naming the active artboard. A click never selects the
+/// board; a double-click opens Image › Artboard Size for it.
 pub(crate) fn layers_header(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let Some(s) = layers_scope(app, ui.ctx()) else { return };
     let Some(st) = app.session.active() else { return };
@@ -262,31 +262,19 @@ pub(crate) fn canvas_press(app: &mut PhotocraftApp, ctx: &egui::Context, respons
     if !x.is_finite() || !y.is_finite() {
         return;
     }
-    let (x, y) = (x.floor() as i32, y.floor() as i32);
-    let Some(board) = doc.artboards().into_iter().rev().find(|b| b.2.rect.contains(x, y)).map(|b| b.0) else { return };
+    let Some(board) = photocraft_engine::artboard_cmds::hr_model::board_at(doc, x.floor(), y.floor()) else { return };
     if st.active_layer.is_some_and(|a| scope_of(doc, a) == Scope::Board(board)) {
         return;
     }
     activate(app, ctx, Scope::Board(board));
 }
 
-/// Fit artboard `id` in the canvas (View › Fit Artboard on Screen, for any artboard).
+/// Fit artboard `id` in the canvas (double-click or Zoom to Artboard), as View › Fit Artboard on
+/// Screen does for the active one.
 fn fit(app: &mut PhotocraftApp, id: LayerId) {
-    let Some(i) = app.session.active_index() else { return };
-    let Some(st) = app.session.active() else { return };
-    let Some(b) = st.doc.layer(id).and_then(Layer::artboard).map(|a| a.rect) else { return };
-    let size = [st.doc.size.width, st.doc.size.height];
-    let area = app.last_canvas_rect.size();
-    let area = if area.x > 50.0 { area } else { vec2(1200.0, 800.0) };
-    let ppp = app.canvas_ppp();
-    let animated = app.session.prefs().general.animated_zoom;
-    let Some(v) = app.ui.views.get_mut(i) else { return };
-    v.zoom = ((area.x - 60.0) / b.width().max(1) as f32).min((area.y - 80.0) / b.height().max(1) as f32) * ppp;
-    v.zoom = crate::zoom_levels::clamp(v.zoom, size);
-    v.center = [((f64::from(b.x0) + f64::from(b.x1)) / 2.0) as f32, ((f64::from(b.y0) + f64::from(b.y1)) / 2.0) as f32];
-    v.fit_pending = false;
-    v.request_zoom_animation(animated);
-    v.zoom_anchor = None;
+    let Some(b) = app.session.active().and_then(|st| st.doc.layer(id)).and_then(Layer::artboard).map(|a| a.rect) else { return };
+    let r = crate::artboard_ui::fit_rect(app, b).map(|_| Value::Null);
+    report(app, r);
 }
 
 fn report(app: &mut PhotocraftApp, r: Result<Value, String>) {

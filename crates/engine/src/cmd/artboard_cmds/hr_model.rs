@@ -8,12 +8,14 @@
 //!   size of the canvas ([`ensure`]). No history step: the document opens that way.
 //! - Image › Artboard Size (was Canvas Size) and the Crop tool change the active artboard
 //!   ([`artboard_size`], [`crop`]). Pixels past the board are kept, only hidden.
-//! - A flat export (PNG, JPG, …) of a one-board document is that board: layers outside it, on the
-//!   pasteboard, are not exported ([`flat_view`]).
+//! - A flat export (PNG, JPG, …) is the active board ([`flat_view`]).
+//! - Every layer belongs to a board ([`settle_if_enabled`]); only a Move drag released over
+//!   another board takes it there ([`drop_board`]).
 //!
 //! Inside, an artboard is still the top-level group upstream uses (so PSD files keep Photoshop's
 //! artboards and every upstream artboard feature keeps working); the Layers panel hides that
-//! group and the Move tool moves layers between boards by where they land.
+//! group. "The canvas" a feature means is the active board: ask `hr_canvas`, never
+//! `doc.bounds()`.
 
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -35,7 +37,9 @@ pub fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
-// or resized on the canvas. On: canvas picks reach only boards. The shell sets it.
+// Edit Artboards (UPSTREAM.md › Edit Artboards toggle). Off: boards can't be picked, moved
+// or resized on the canvas. On: canvas picks reach only boards. The shell sets it (the Artboard
+// tool turns it on, other tools off).
 static EDITING: AtomicBool = AtomicBool::new(false);
 
 /// Turns Edit Artboards on or off.
@@ -96,10 +100,11 @@ pub fn ensure_if_enabled(doc: &mut Document) {
     }
 }
 
-/// The active artboard: the active layer's, else the top one. With its rect.
+/// The active artboard: the active layer's, else the top one. With its rect. The same rule as
+/// `hr_canvas::board`, but also with the model off (upstream's artboard commands).
 pub fn active_board(s: &Session) -> Option<(LayerId, Rect)> {
     let d = s.active()?;
-    let id = d.active_layer.and_then(|a| d.doc.artboard_of(a)).or_else(|| d.doc.artboards().last().map(|b| b.0))?;
+    let id = super::hr_canvas::board_of(&d.doc, d.active_layer)?;
     Some((id, d.doc.layer(id)?.artboard()?.rect))
 }
 
