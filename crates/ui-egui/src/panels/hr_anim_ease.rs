@@ -1,4 +1,4 @@
-//! fork: Animation mode's easing panel (UPSTREAM.md › Animation mode). In Animation mode it takes
+//! fork(animation): Animation mode's easing panel (UPSTREAM.md › Animation mode). In Animation mode it takes
 //! the toolbar's place: a row of the tools animation needs (Move, Brush, Eraser, Hand), then a
 //! curve editor for the selected keyframes with two handles, Out / In influence sliders, the
 //! user's own named presets (none built in) and Apply. The curve is the segment from a key to the

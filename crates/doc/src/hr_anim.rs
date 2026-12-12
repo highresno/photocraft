@@ -1,4 +1,4 @@
-//! fork: Animation mode keyframes (UPSTREAM.md › Animation mode). A track animates one property of
+//! fork(animation): Animation mode keyframes (UPSTREAM.md › Animation mode). A track animates one property of
 //! one layer over the document timeline's frames; each key holds a value and After Effects-style
 //! easing (a cubic Bézier per segment: the key's outgoing handle and the next key's incoming one,
 //! or a hold). Stored with the [`crate::Timeline`], so the native format saves it with the timeline.
@@ -666,7 +666,7 @@ pub fn apply_with(doc: &mut Document, onion: bool) {
     }
 }
 
-/// fork: the layers whose effect values the tracks set at the current frame differ from what the
+/// fork(animation): the layers whose effect values the tracks set at the current frame differ from what the
 /// layer holds (they need [`apply`] and a re-render of their Effects).
 pub fn fx_layers_due(doc: &Document) -> Vec<LayerId> {
     let Some(t) = &doc.timeline else { return Vec::new() };

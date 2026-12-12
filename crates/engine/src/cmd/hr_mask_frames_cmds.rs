@@ -1,4 +1,4 @@
-//! fork: Mask per Frame (UPSTREAM.md › Animation mode). The mask button on a timeline row switches
+//! fork(animation): Mask per Frame (UPSTREAM.md › Animation mode). The mask button on a timeline row switches
 //! a layer's mask to one mask per frame span, on every layer kind that has a layer mask
 //! (`photocraft_doc::hr_mask_frames`). Painting the mask with Auto Key on gives the playhead's
 //! frame its own mask (a copy of the one before it), like drawings on a layer drawn per frame.

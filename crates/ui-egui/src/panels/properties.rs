@@ -139,7 +139,7 @@ fn layer_controls(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
 pub(super) fn pct_slider(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, targets: &serde_json::Value, key: &str, label: &str, current: f32) {
     let mut v = current * 100.0;
     if key == "opacity" {
-        crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::field_tag(app, layer.id, photocraft_doc::hr_anim::HrProp::Opacity)); // fork: Animation mode
+        crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::field_tag(app, layer.id, photocraft_doc::hr_anim::HrProp::Opacity)); // fork(animation): Animation mode
     }
     let r = widgets::slider_row(ui, label, &mut v, 0.0..=100.0, "%", None);
     let stamp = r.id.with("drag-stamp");

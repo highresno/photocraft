@@ -1,4 +1,4 @@
-//! fork: video layers read their frames from the file as they are needed (UPSTREAM.md ›
+//! fork(animation): video layers read their frames from the file as they are needed (UPSTREAM.md ›
 //! Animation mode), the way After Effects does, so a clip of any length opens at once and only
 //! uses memory for the frames around the playhead and the frames you painted on.
 //!

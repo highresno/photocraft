@@ -1,4 +1,4 @@
-//! fork: video files through ffmpeg (UPSTREAM.md › Animation mode). MOV (ProRes and others), MP4,
+//! fork(animation): video files through ffmpeg (UPSTREAM.md › Animation mode). MOV (ProRes and others), MP4,
 //! WebM, MKV and the like open as video layers whose frames ffmpeg reads from the file as they are
 //! needed (`hr_stream`). ffmpeg is not part of the app: the update system
 //! downloads it once to `<PHOTOCRAFT_HR_HOME>/tools/ffmpeg/bin`; `PHOTOCRAFT_FFMPEG` or one on the

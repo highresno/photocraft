@@ -114,12 +114,12 @@ pub mod layer_css_cmds;
 pub mod layer_label_cmds; // fork: UPSTREAM.md › Shy layers
 // fork(live-effects): After Effects-style effect layers (UPSTREAM.md › Effect layers).
 pub mod fx_layer_cmds;
-pub mod hr_anim_cmds; // fork: Animation mode
+pub mod hr_anim_cmds; // fork(animation): Animation mode
 pub mod hr_apply_effects; // fork(vector-effects): Apply All Effects
-pub mod hr_export_cmds; // fork: Animation mode › video export
+pub mod hr_export_cmds; // fork(animation): Animation mode › video export
 pub(crate) mod hr_flare_follow; // fork(pixel-effects): effect points follow their layer
-pub mod hr_frames_cmds; // fork: Animation mode › Frame layers
-pub mod hr_mask_frames_cmds; // fork: Animation mode › Mask per Frame
+pub mod hr_frames_cmds; // fork(animation): Animation mode › Frame layers
+pub mod hr_mask_frames_cmds; // fork(animation): Animation mode › Mask per Frame
 pub mod hr_genfill_cmds; // fork(generative-fill): Generative Fill
 pub(crate) mod hr_genfill_prep; // fork(generative-fill): Generative Fill input (no black frame)
 pub mod hr_live_async; // fork(live-effects): slow live Effects render in the background

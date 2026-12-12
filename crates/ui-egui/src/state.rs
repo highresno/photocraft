@@ -503,7 +503,7 @@ pub struct UiState {
     #[serde(default)]
     pub analysis: crate::analysis_ui::AnalysisUi,
     pub timeline: crate::timeline_ui::TimelineUi,
-    /// fork: Animation mode's timeline view (UPSTREAM.md › Animation mode).
+    /// fork(animation): Animation mode's timeline view (UPSTREAM.md › Animation mode).
     #[serde(skip)]
     pub hr_anim: crate::panels::hr_anim::AnimUi,
     /// Slice and Slice Select tools (see `slice_ui`).

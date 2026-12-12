@@ -1,4 +1,4 @@
-//! fork: the Animation timeline's layer rows (UPSTREAM.md › Animation mode): which layers get a
+//! fork(animation): the Animation timeline's layer rows (UPSTREAM.md › Animation mode): which layers get a
 //! row and what each row shows on its right. Artboards get no row (their layers sit at the top
 //! level); groups, Vector layers and anything else with children fold with the same open/closed
 //! state as the Layers panel (`layer.setExpanded`). A layer with a layer mask shows the mask's

@@ -345,7 +345,7 @@ impl PhotocraftApp {
         }
         // fork(toolbar): the toolbar runs from the title bar down, beside the options bar (UPSTREAM.md › Toolbar up to the title bar).
         let toolbar_first = toolbar_shown && !dock_edge_layout;
-        // fork: Animation mode's timeline across the bottom (UPSTREAM.md › Animation mode).
+        // fork(animation): Animation mode's timeline across the bottom (UPSTREAM.md › Animation mode).
         panels::hr_anim::frame(self, &ctx);
         if !home && !focus_layout {
             panels::hr_anim::panel(self, ui);

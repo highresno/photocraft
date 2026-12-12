@@ -727,7 +727,7 @@ fn paint_row_name(painter: &egui::Painter, t: &Tokens, rc: &RowCtx<'_>, x: f32, 
                 format!("{} · {} ×{}", tl!(l.content.kind_name()), tl!("linked"), super::hr_linked_ui::count(rc.doc, l))
             }
             LayerContent::Group(_) if l.frame.is_some() => tl!("Frame").to_string(),
-            // fork: a layer drawn per frame (UPSTREAM.md › Animation mode).
+            // fork(animation): a layer drawn per frame (UPSTREAM.md › Animation mode).
             LayerContent::Group(g) if photocraft_doc::hr_anim::is_frames(l) => {
                 crate::i18n::trn(crate::i18n::current(), g.children.len() as u64, "Per frame · {n} drawing", "Per frame · {n} drawings")
             }
@@ -922,7 +922,7 @@ fn draw_layer_thumb(app: &mut PhotocraftApp, ctx: &egui::Context, ui: &egui::Ui,
         crate::smart_ui::thumb_badge(ui, l, rect);
         return;
     }
-    // fork: a layer drawn per frame shows the drawing at the playhead (UPSTREAM.md › Animation mode).
+    // fork(animation): a layer drawn per frame shows the drawing at the playhead (UPSTREAM.md › Animation mode).
     if photocraft_doc::hr_anim::is_frames(l) {
         let f = doc.timeline.as_ref().map_or(0, |t| u32::try_from(t.current).unwrap_or(u32::MAX));
         let shown =

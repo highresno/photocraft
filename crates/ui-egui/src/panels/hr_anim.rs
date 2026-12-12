@@ -1,4 +1,4 @@
-//! fork: Animation mode (UPSTREAM.md › Animation mode), the third side of the Pixel / Vector
+//! fork(animation): Animation mode (UPSTREAM.md › Animation mode), the third side of the Pixel / Vector
 //! switch. It opens a compact timeline at the bottom of the window: the layers in Layers order,
 //! and under each only the properties that are animated, with their keyframes. Value fields of
 //! animated properties are coloured like Blender's (yellow on a key, green between keys, orange
@@ -49,7 +49,7 @@ impl Mode {
         }
     }
 
-    /// fork: the shell command that switches to this mode, so Search and shortcuts reach it
+    /// fork(animation): the shell command that switches to this mode, so Search and shortcuts reach it
     /// (UPSTREAM.md › Every feature in Search).
     pub(crate) fn command(self) -> &'static str {
         match self {
@@ -396,7 +396,7 @@ pub(crate) fn set_fx_tags(app: &PhotocraftApp, ctx: &egui::Context, layer: Layer
     ctx.data_mut(|d| d.insert_temp(fx_tags_id(), (n, tags)));
 }
 
-/// fork: the tag [`set_fx_tags`] gave `slot` this frame.
+/// fork(animation): the tag [`set_fx_tags`] gave `slot` this frame.
 pub(crate) fn fx_tag(ctx: &egui::Context, slot: u16) -> Option<FieldTag> {
     let n = ctx.cumulative_pass_nr();
     ctx.data(|d| d.get_temp::<(u64, Vec<(u16, FieldTag)>)>(fx_tags_id()))
@@ -737,7 +737,7 @@ pub(crate) fn open_video(app: &mut PhotocraftApp, path: &str) -> Result<(), Stri
 pub(crate) fn frame_press(app: &mut PhotocraftApp, tool: crate::state::Tool) {
     let Some(st) = app.session.active() else { return };
     let Some(id) = st.active_layer else { return };
-    // fork: Mask per Frame: painting the mask with Auto Key gives the frame its own mask.
+    // fork(animation): Mask per Frame: painting the mask with Auto Key gives the frame its own mask.
     if st.doc.timeline.is_some()
         && st.doc.layer(id).is_some_and(photocraft_doc::hr_mask_frames::is_on)
         && crate::canvas::paint_target(app) == json!("mask")
@@ -1103,7 +1103,7 @@ fn export_with(app: &mut PhotocraftApp, fi: usize, all: bool, si: usize) -> Resu
     })
 }
 
-/// fork: Export Video from Search: the last choices of the Export video menu (UPSTREAM.md ›
+/// fork(animation): Export Video from Search: the last choices of the Export video menu (UPSTREAM.md ›
 /// Every feature in Search).
 pub(crate) fn export_video(app: &mut PhotocraftApp) -> Result<Value, String> {
     if app.ui.hr_anim.job.is_some() {
@@ -1227,7 +1227,7 @@ struct Drawn {
 fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &mut Vec<(String, Value)>) {
     let t = Tokens::get(ui.ctx());
     let ctx = ui.ctx().clone();
-    // fork: mask thumbnails of the rows with a layer mask, and whether painting goes to the mask.
+    // fork(animation): mask thumbnails of the rows with a layer mask, and whether painting goes to the mask.
     let app_mask_target = app.ui.mask_target;
     let mask_tex = super::hr_anim_rows::mask_textures(app, &ctx, &snap.rows);
     let a = &mut app.ui.hr_anim;
@@ -1258,7 +1258,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
     let ruler_track = Rect::from_min_max(pos2(track_left, ruler.top()), pos2(rows_rect.right(), ruler.bottom()));
 
     // Row layout.
-    // fork: a row folds like in Layers: a group's children follow its open state there; the mask
+    // fork(animation): a row folds like in Layers: a group's children follow its open state there; the mask
     // line and the tracks fold with the row's caret (UPSTREAM.md › Animation mode).
     let mut lines: Vec<(usize, Option<usize>)> = Vec::new();
     for (i, r) in snap.rows.iter().enumerate() {
@@ -1282,7 +1282,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
     let ruler_resp = ui.interact(ruler_track, egui::Id::unique("hr-anim-ruler"), Sense::click_and_drag());
     let hover = ui.rect_contains_pointer(area);
     let pointer = ctx.input(|i| i.pointer.hover_pos());
-    // fork: wheel over the timeline (Magnus 2026-12-08): plain scroll moves the rows (ruler too),
+    // fork(animation): wheel over the timeline (Magnus 2026-12-08): plain scroll moves the rows (ruler too),
     // sidelong scroll (trackpad, tilt wheel) or Shift + scroll pans time, Alt + scroll zooms around
     // the pointer. Ctrl + scroll steps frames everywhere (`wheel_hook`).
     if hover {
@@ -1560,7 +1560,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
                         acts.push(("anim.drawPerFrame".into(), json!({"layer": row.id.0, "on": !on})));
                     }
                 }
-                // fork: the mask's thumbnail and its Mask per Frame button (UPSTREAM.md › Animation mode).
+                // fork(animation): the mask's thumbnail and its Mask per Frame button (UPSTREAM.md › Animation mode).
                 let targeted = selected && app_mask_target;
                 super::hr_anim_rows::mask_controls(ui, (row, lc, lc.intersect(rows_rect)), (mask_tex.get(&row.id.0).copied(), targeted), acts);
                 if row.locked {
@@ -1979,7 +1979,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
 fn scrollbars(a: &mut AnimUi, ui: &mut Ui, (rows_rect, track_left): (Rect, f32), (total_frames, content_h): (f32, f32)) {
     let t = Tokens::get(ui.ctx());
     let view_frames = a.track_w / a.zoom;
-    // fork: the bars show only while the pointer is over the timeline (or one is dragged), and
+    // fork(animation): the bars show only while the pointer is over the timeline (or one is dragged), and
     // fade in and out (Magnus 2026-12-08).
     let whole = Rect::from_min_max(pos2(rows_rect.left(), rows_rect.top() - RULER_H), rows_rect.max + vec2(BAR, BAR));
     let shown = ui.rect_contains_pointer(whole) || matches!(a.drag, Drag::HBar { .. } | Drag::VBar { .. });

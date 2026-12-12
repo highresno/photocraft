@@ -1,4 +1,4 @@
-//! fork: Animation mode keyframes (UPSTREAM.md › Animation mode). Tracks live on the document
+//! fork(animation): Animation mode keyframes (UPSTREAM.md › Animation mode). Tracks live on the document
 //! timeline (`photocraft_doc::hr_anim`); every playhead move writes the animated values into the
 //! layers (`timeline_cmds::with_timeline` calls [`apply`]), so the document always shows the
 //! current frame. After any edit, [`after_edit`] keys what changed: a value that is already
@@ -50,7 +50,7 @@ pub(crate) fn apply_plain(doc: &mut Document) {
     refresh_fx(doc, &fx);
 }
 
-/// fork: re-render the Effects of layers whose animated effect values just changed
+/// fork(animation): re-render the Effects of layers whose animated effect values just changed
 /// (UPSTREAM.md › Lens Flare). A stack that can't render keeps its pixels.
 fn refresh_fx(doc: &mut Document, ids: &[LayerId]) {
     for &id in ids {

@@ -1935,7 +1935,7 @@ impl Session {
             st.last_damage = crate::layer_multi_cmds::step_damage(before, &st.doc);
             st.damage_span = Some((from, st.revision));
         }
-        crate::hr_damage_guard::check(id, before, st); // fork: Animation mode › canvas redraw safety net
+        crate::hr_damage_guard::check(id, before, st); // fork(animation): Animation mode › canvas redraw safety net
         #[cfg(any(test, debug_assertions))]
         if st.last_damage.is_none()
             && let Some(pct) = crate::layer_multi_cmds::small_change_pct(before, &st.doc)

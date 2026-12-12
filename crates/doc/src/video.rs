@@ -70,7 +70,7 @@ pub struct Timeline {
     pub work_start: usize,
     /// Work-area end frame (exclusive).
     pub work_end: usize,
-    /// fork: Animation mode keyframe tracks (UPSTREAM.md › Animation mode).
+    /// fork(animation): Animation mode keyframe tracks (UPSTREAM.md › Animation mode).
     #[serde(default, skip_serializing_if = "Vec::is_empty", rename = "hrTracks")]
     pub hr_tracks: Vec<crate::hr_anim::HrTrack>,
 }

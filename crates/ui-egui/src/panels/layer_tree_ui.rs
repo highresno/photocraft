@@ -25,7 +25,7 @@ pub fn display_rows(doc: &Document, show_all: bool) -> Vec<(usize, &Layer)> {
             out.push((depth, l));
             if let LayerContent::Group(g) = &l.content
                 && l.frame.is_none()
-                && !photocraft_doc::hr_anim::is_frames(l) // fork: a layer drawn per frame is one row (UPSTREAM.md › Animation mode)
+                && !photocraft_doc::hr_anim::is_frames(l) // fork(animation): a layer drawn per frame is one row (UPSTREAM.md › Animation mode)
                 && (g.expanded || show_all)
             {
                 rec(&g.children, depth + 1, show_all, out);

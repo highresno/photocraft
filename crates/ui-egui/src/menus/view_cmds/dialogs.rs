@@ -419,7 +419,7 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
                 Err(e) => return Some(Err(e)),
             };
             let cmd = id.to_string();
-            // fork: only the path is needed (a video is read by ffmpeg, not loaded into memory
+            // fork(animation): only the path is needed (a video is read by ffmpeg, not loaded into memory
             // first: UPSTREAM.md › Animation mode).
             let initial_dir = crate::file_dialog::last_used_dir(&app.ui.recent_files);
             let request = crate::file_dialog::FileDialogRequest::Open { multiple: false, initial_dir, extensions: None };
@@ -437,7 +437,7 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
                         crate::notices::footage_warnings(app, v, &what);
                     }
                     if r.is_ok() && app.session.active().is_some_and(|d| d.doc.timeline.is_some()) {
-                        crate::panels::hr_anim::after_video(app); // fork: video opens Animation mode's timeline
+                        crate::panels::hr_anim::after_video(app); // fork(animation): video opens Animation mode's timeline
                     }
                     app.sync_views();
                     r

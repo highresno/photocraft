@@ -1,4 +1,4 @@
-//! fork: Drawing layers for frame-by-frame drawing (UPSTREAM.md › Animation mode). A Drawing layer is
+//! fork(animation): Drawing layers for frame-by-frame drawing (UPSTREAM.md › Animation mode). A Drawing layer is
 //! a marked group; each child is one drawing with a cell (first frame, length) in its XMP, shown
 //! only on the frames its cell covers (`photocraft_doc::hr_anim::apply`). Painting asks
 //! [`drawing`] for the drawing to paint: with Auto Key on, a frame without its own drawing gets a
@@ -267,7 +267,7 @@ fn cell_params(cmd: &str, p: &Value, doc: &Document, need_len: bool) -> Result<V
     Ok(out)
 }
 
-/// fork: Mask per Frame cells go through the same commands (`hr_mask_frames_cmds`): split them
+/// fork(animation): Mask per Frame cells go through the same commands (`hr_mask_frames_cmds`): split them
 /// off `cells` as (cell, start, len?), leaving the drawings' params.
 fn split_mask_cells(cmd: &str, p: &Value, doc: &Document) -> Result<(Value, Vec<(u64, u32, Option<u32>)>)> {
     let Some(list) = p.get("cells").and_then(Value::as_array) else { return Ok((p.clone(), Vec::new())) };

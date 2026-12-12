@@ -269,7 +269,7 @@ impl PhotocraftApp {
         if self.show_if_open(path) {
             return Ok(Vec::new());
         }
-        // fork: a video file opens as a video layer (UPSTREAM.md › Animation mode).
+        // fork(animation): a video file opens as a video layer (UPSTREAM.md › Animation mode).
         if photocraft_engine::hr_ffmpeg::is_video(std::path::Path::new(path)) {
             return crate::panels::hr_anim::open_video(self, path).map(|()| Vec::new());
         }

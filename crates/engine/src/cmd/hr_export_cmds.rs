@@ -1,4 +1,4 @@
-//! fork: Animation mode's video export (UPSTREAM.md › Animation mode). Every frame of the range is
+//! fork(animation): Animation mode's video export (UPSTREAM.md › Animation mode). Every frame of the range is
 //! composited with its keyframed values, Frame layer drawings and video frames, and piped as raw
 //! RGBA into ffmpeg, which writes QuickTime ProRes 422 HQ or 4444 (with transparency), MP4 H.264,
 //! WebM VP9, an animated GIF or a PNG sequence.

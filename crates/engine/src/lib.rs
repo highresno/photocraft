@@ -23,15 +23,15 @@ pub mod filters_ext;
 mod group_options;
 pub mod guide_layout;
 pub mod hidden_target;
-mod hr_damage_guard; // fork: canvas redraw safety net (UPSTREAM.md › Animation mode)
-pub mod hr_ffmpeg; // fork: video files through ffmpeg (UPSTREAM.md › Animation mode)
+mod hr_damage_guard; // fork(animation): canvas redraw safety net (UPSTREAM.md › Animation mode)
+pub mod hr_ffmpeg; // fork(animation): video files through ffmpeg (UPSTREAM.md › Animation mode)
 pub mod hr_live_corners; // fork(vector-tools): Live Corners kept per anchor (UPSTREAM.md › Live corners on paths)
 pub mod hr_lock_guard; // fork(locks): locked layers stay locked (UPSTREAM.md › Locked layers stay locked)
 pub mod hr_looks_cmds; // fork(pixel-effects): UPSTREAM.md › Light and retro effects
 pub mod hr_retired_brush; // fork(vector-tools): UPSTREAM.md › Vector Brush tool removed
 pub mod hr_sharp_view; // fork(vector-layers): sharp type and shapes when zoomed in
 pub mod hr_smart_unpack; // fork(smart-objects-io): vector export unpacks vector Smart Objects
-pub mod hr_stream; // fork: video frames read from the file as needed (UPSTREAM.md › Animation mode)
+pub mod hr_stream; // fork(animation): video frames read from the file as needed (UPSTREAM.md › Animation mode)
 pub mod hr_vector_layer; // fork(vector-layers): Vector layers (UPSTREAM.md › Vector layers)
 pub mod hr_xform; // fork(transform): non-destructive layer transforms (UPSTREAM.md)
 pub mod inspect;

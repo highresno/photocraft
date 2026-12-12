@@ -156,18 +156,18 @@ pub struct ToolOptions {
     /// had last (UPSTREAM.md › Pixel / Vector toolbar switch).
     #[serde(default)]
     pub hr_vector_toolbar: bool,
-    /// fork: Animation mode, the third side of the switch (UPSTREAM.md › Animation mode). The
+    /// fork(animation): Animation mode, the third side of the switch (UPSTREAM.md › Animation mode). The
     /// toolbar under it stays the Pixel or Vector one `hr_vector_toolbar` names.
     #[serde(default)]
     pub hr_anim_mode: bool,
-    /// fork: an animated value that changes gets a keyframe at the playhead (UPSTREAM.md ›
+    /// fork(animation): an animated value that changes gets a keyframe at the playhead (UPSTREAM.md ›
     /// Animation mode).
     #[serde(default = "yes")]
     pub hr_anim_key_on_change: bool,
     /// fork: the user's own easing presets (name, out x, out y, in x, in y); none built in.
     #[serde(default)]
     pub hr_anim_presets: Vec<(String, [f32; 4])>,
-    /// fork: Frame layers show the drawings just before and after, faintly.
+    /// fork(animation): Frame layers show the drawings just before and after, faintly.
     #[serde(default = "yes")]
     pub hr_anim_onion: bool,
     #[serde(default)]

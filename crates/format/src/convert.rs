@@ -235,14 +235,14 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
         xmp: l.xmp.as_deref().map(str::to_string),
         hr_xform: hr_xform_m(l, sink), // fork(transform): UPSTREAM.md › Non-destructive layer transforms
         hr_shy: l.hr_shy,              // fork(layers-panel): UPSTREAM.md › Shy layers
-        hr_mask_frames: hr_mask_frames_m(l, sink), // fork: UPSTREAM.md › Animation mode (Mask per Frame)
+        hr_mask_frames: hr_mask_frames_m(l, sink), // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
     }
 }
 
 /// fork(transform): a transformed pixel layer's original, when it still matches what the layer shows (the
 /// engine writes edits back after every command; an unmatched one is left out, so the file loads
 /// as the plain pixels it shows).
-/// fork: Mask per Frame cells (UPSTREAM.md › Animation mode).
+/// fork(animation): Mask per Frame cells (UPSTREAM.md › Animation mode).
 fn hr_mask_frames_m(l: &Layer, sink: &mut dyn Sink) -> Vec<crate::manifest::MaskCellM> {
     l.hr_mask_frames
         .iter()
@@ -460,7 +460,7 @@ impl Loader<'_> {
         Ok(Some(Box::new(sm)))
     }
 
-    /// fork: Mask per Frame cells, with fresh ids (UPSTREAM.md › Animation mode).
+    /// fork(animation): Mask per Frame cells, with fresh ids (UPSTREAM.md › Animation mode).
     fn hr_mask_frames(&mut self, m: &crate::manifest::LayerM) -> Result<Vec<photocraft_doc::hr_mask_frames::HrMaskCell>> {
         let mut out = Vec::new();
         for c in m.hr_mask_frames.iter().take(100_000) {
@@ -708,7 +708,7 @@ impl Loader<'_> {
             xmp: m.xmp.as_deref().map(Arc::from),
             hr_xform,
             hr_shy: m.hr_shy, // fork(layers-panel): UPSTREAM.md › Shy layers
-            hr_mask_frames: self.hr_mask_frames(m)?, // fork: UPSTREAM.md › Animation mode (Mask per Frame)
+            hr_mask_frames: self.hr_mask_frames(m)?, // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
         })
     }
 
@@ -795,7 +795,7 @@ impl Loader<'_> {
                 vd.layer = self.id_map.get(&vd.layer.0).copied().unwrap_or(LayerId(u64::MAX - vd.layer.0.min(u64::MAX / 2)));
             }
         }
-        // fork: keyframe tracks follow their layers too; a dangling one is dropped (UPSTREAM.md › Animation mode).
+        // fork(animation): keyframe tracks follow their layers too; a dangling one is dropped (UPSTREAM.md › Animation mode).
         let mut timeline = m.timeline.clone();
         if let (false, Some(t)) = (self.preserve_ids, timeline.as_mut()) {
             t.hr_tracks.retain_mut(|tr| self.id_map.get(&tr.layer.0).map(|id| tr.layer = *id).is_some());

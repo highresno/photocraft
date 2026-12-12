@@ -1,4 +1,4 @@
-//! fork: a safety net for the canvas's redraw area in animated documents (UPSTREAM.md › Animation
+//! fork(animation): a safety net for the canvas's redraw area in animated documents (UPSTREAM.md › Animation
 //! mode). The canvas redraws only the area a command reports; a command that changes pixels it
 //! doesn't report leaves stale pixels on screen while the Layers thumbnails move on. In a
 //! document with a timeline, every command's report is checked against what really changed;

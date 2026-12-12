@@ -172,7 +172,7 @@ fn more_slot_flyout(app: &mut PhotocraftApp, ui: &mut egui::Ui, button: &egui::R
 /// toggle and Move Toolbar header buttons.
 pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     if crate::panels::hr_anim::active(app) {
-        return crate::panels::hr_anim_ease::panel(app, ui); // fork: Animation mode's easing panel replaces the toolbar
+        return crate::panels::hr_anim_ease::panel(app, ui); // fork(animation): Animation mode's easing panel replaces the toolbar
     }
     let t = Tokens::get(ui.ctx());
     let (_, bx) = toolbar_columns(t.pro);

@@ -1,4 +1,4 @@
-//! fork: Mask per Frame (UPSTREAM.md › Animation mode). Any layer with a layer mask can draw its
+//! fork(animation): Mask per Frame (UPSTREAM.md › Animation mode). Any layer with a layer mask can draw its
 //! mask frame by frame, whatever its kind (pixel, vector, type, smart object, adjustment, group).
 //! The layer keeps a list of mask cells, each a mask shown from its first frame for its length;
 //! the layer's own `mask` always holds the mask of the cell at the playhead (that is what draws and

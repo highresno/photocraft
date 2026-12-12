@@ -476,7 +476,7 @@ pub(crate) fn handle_forwarded(app: &mut PhotocraftApp, ctx: &egui::Context, eve
 pub fn handle(app: &mut PhotocraftApp, ctx: &egui::Context) {
     crate::input::hr_search_tap::tick(app, ctx); // fork(search-names): UPSTREAM.md › Search on Ctrl+Space
     crate::dialogs::hr_palette::claim_keys(app, ctx); // fork(search-names): UPSTREAM.md › Command search with favorites
-    crate::panels::hr_anim::claim_keys(app, ctx); // fork: UPSTREAM.md › Animation mode
+    crate::panels::hr_anim::claim_keys(app, ctx); // fork(animation): UPSTREAM.md › Animation mode
     let held = !ctx.input(|i| i.focused) && crate::panel_docking::other_window_keyboard(ctx) == Some(false);
     if !held {
         ctx.data_mut(|d| d.remove_temp::<std::collections::BTreeSet<Key>>(forwarded_down_id()));
