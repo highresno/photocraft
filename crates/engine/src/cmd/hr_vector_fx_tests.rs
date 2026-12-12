@@ -240,7 +240,7 @@ fn moving_the_whole_vector_layer_carries_the_axis_but_moving_one_shape_does_not(
 fn offset_path_works_on_an_open_stroke_only_line() {
     use vectorcraft_geom::{PathData, Point, SubPath};
     let line = PathData::new(vec![SubPath::polyline(&[Point::new(0.0, 0.0), Point::new(100.0, 0.0)], false)]);
-    let out = super::offset_line(&line, 10.0, vectorcraft_pathops::Join::Round, 4.0);
+    let out = super::geom::offset_line(&line, 10.0, vectorcraft_pathops::Join::Round, 4.0);
     let b = out.bounds().unwrap();
     assert!(out.subpaths.iter().all(|sp| sp.closed), "an outline round the line");
     assert!(b.y0 < -5.0 && b.y1 > 5.0 && b.x0 < -5.0, "at the distance on every side");

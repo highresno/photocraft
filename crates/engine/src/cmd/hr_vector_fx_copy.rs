@@ -54,9 +54,7 @@ pub(crate) fn map_for(doc: &Document, ops: &[Op], sources: &[&photocraft_doc::La
     let mut out = CopyMap::new();
     let own: Vec<Vec<Op>> = sources.iter().map(|l| shape::own_ops(l)).collect();
     for key in wanted(ops).chain(own.iter().flat_map(|o| wanted(o).collect::<Vec<_>>())) {
-        if !out.contains_key(&key) {
-            out.insert(key, resolve(doc, key.0, key.1));
-        }
+        out.entry(key).or_insert_with(|| resolve(doc, key.0, key.1));
     }
     out
 }

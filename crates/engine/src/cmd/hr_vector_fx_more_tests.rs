@@ -2,8 +2,10 @@
 
 use photocraft_doc::LayerId;
 use serde_json::{Value, json};
-use vectorcraft_geom::{PathData, Point, SubPath};
+use vectorcraft_geom::{FillRule, PathData, Point, SubPath};
+use vectorcraft_pathops as po;
 
+use super::paths::{cubics, len};
 use super::*;
 use crate::Session;
 

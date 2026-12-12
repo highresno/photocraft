@@ -101,8 +101,18 @@ On-canvas: Symmetry axis (`hr_vector_fx_ui::draw` / `pointer`) and lattice grid
 ## Files
 
 - **Own files** (delete on removal):
-  - `crates/engine/src/cmd/hr_vector_fx.rs` - stages, refresh, results, Apply, commands.
-  - `crates/engine/src/cmd/hr_vector_fx_more.rs` - Lattice Warp … Scribble Fill, Blend, Copy Shape params.
+  - `crates/engine/src/cmd/hr_vector_fx.rs` - stages (`Op`, `op_of`), settings, XMP markers,
+    migration, `is_generated` / `source_of`; declares the parts below and re-exports their API.
+  - `crates/engine/src/cmd/hr_vector_fx_geom.rs` - Symmetry copies and clip, Offset Path, Blend
+    looks, `pieces` / `geometry` (`Ctx`).
+  - `crates/engine/src/cmd/hr_vector_fx_regen.rs` - `refresh` (split into `needs_refresh`,
+    `vector_layers`, `layer_key`, `regenerate`, `generate_source`, `result_shape`,
+    `tidy_outside`), results placement, `follow_layer_move`.
+  - `crates/engine/src/cmd/hr_vector_fx_cmds.rs` - commands, `expand` (Apply), `specs`.
+  - `crates/engine/src/cmd/hr_vector_fx_more.rs` - Lattice Warp … Scribble Fill, Blend, Copy Shape
+    params, `parse`, `apply`; parts: `hr_vector_fx_more_paths.rs` (Trim, Roughen, Zig Zag, Pucker &
+    Bloat, Twist, Repeat, Blend steps, curve helpers), `hr_vector_fx_more_lattice.rs` (Lattice
+    Warp), `hr_vector_fx_more_fills.rs` (Halftone, Line Fill, Scribble).
   - `crates/engine/src/cmd/hr_vector_fx_copy.rs` - Copy Shape sources.
   - `crates/engine/src/cmd/hr_vector_fx_shape.rs` - effects on one shape.
   - `crates/engine/src/cmd/hr_vector_fx_masks.rs` - effect masks on vectors (shared with [masks](masks.md)).
@@ -165,8 +175,8 @@ On-canvas: Symmetry axis (`hr_vector_fx_ui::draw` / `pointer`) and lattice grid
 
 ## Building on it
 
-- A new vector effect: its params struct and geometry in `hr_vector_fx_more.rs` (`Fx` arm,
-  `parse`, `COMMANDS`), one `more_spec!` line, one row in `hr_vector_fx_list::VECTOR_EFFECTS`, a
+- A new vector effect: its params struct in `hr_vector_fx_more.rs` (`Fx` arm, `parse`,
+  `COMMANDS`), its geometry in the matching part (`_paths`, `_lattice`, `_fills`), one `more_spec!` line, one row in `hr_vector_fx_list::VECTOR_EFFECTS`, a
   field table in `hr_vector_fx_more_ui.rs` (numbers through `slider_row_with` with a reset), a
   FEATURES row with other apps' names, a GLOSSARY row. Animatable numbers go in `VECTOR_FIELDS`.
 - Results must stay out of every edit tool: use `is_generated` / `source_of`, never a new marker.
@@ -183,8 +193,6 @@ Upstream knows nothing about it; results are ordinary shape layers. Watch upstre
 
 ## Known weaknesses
 
-- `hr_vector_fx.rs` (~1580 lines) and `hr_vector_fx_more.rs` (~1460) are past the ~800-line rule;
-  `refresh` trips clippy's cognitive-complexity limit (report).
 - Every edit rebuilds all Vector layers' keys (`refresh` walks the document); fine so far.
 - Apply All Effects on a single shape bakes only its vector effects; its pixel effects stay live.
 - Not built: picking another guide shape in the UI (param `guide`), Blend along a curved spine,
@@ -201,3 +209,5 @@ Upstream knows nothing about it; results are ordinary shape layers. Watch upstre
 - 2026-12-09: effects the same everywhere (`eba9482`), Fill split (`9adcf3e`).
 - 2026-12-12: area review: tags, this page, one guide colour token, shared hint, slider resets,
   baked names, hidden pixel effects no longer rasterize on Apply All, search aliases.
+- 2026-12-12: invisible cleanup: `hr_vector_fx.rs` and `hr_vector_fx_more.rs` split into focused
+  files (pure moves), `refresh` split into small functions (clippy's complexity limit passes).
