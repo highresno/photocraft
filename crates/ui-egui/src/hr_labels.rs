@@ -100,6 +100,10 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("tool.previousInGroup", &["Previous Tool"]),
     aka("edit.toolbar", &["Customize Toolbar", "Edit Toolbar", "Toolbar Editor"]),
     aka("window.toggle.toolbar", &["Toolbar", "Tools Panel", "Show Toolbar"]),
+    // fork(shell): Window and theme (docs/fork/shell.md)
+    aka("view.darkenInterface", &["UI Brightness", "Darker UI", "Dark Mode", "Theme"]),
+    aka("view.lightenInterface", &["UI Brightness", "Lighter UI", "Theme"]),
+    aka("file.new", &["New Document", "New File", "New Canvas", "New Tab", "Home"]),
     // Linked Duplicate (UPSTREAM.md › Linked Duplicate)
     aka("layer.hrLinkedDuplicate", &["Instance", "Create Instance", "Symbol", "Linked Copy", "Linked Data", "Clone", "Component"]),
     aka("layer.hrUnlinkShape", &["Make Single User", "Detach Instance", "Break Link to Symbol", "Detach"]),
