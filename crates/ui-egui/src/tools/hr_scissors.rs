@@ -1,4 +1,4 @@
-//! fork: the Scissors tool, as in Vector / Illustrator (UPSTREAM.md › Scissors tool). A click on a
+//! fork(vector-tools): the Scissors tool, as in Vector / Illustrator (UPSTREAM.md › Scissors tool). A click on a
 //! segment or an anchor of the active path (the selected vector shape, vector mask or Work Path)
 //! cuts it there with `path.cut`: a closed path opens, an open one splits in two. Hover shows
 //! where the cut goes.
@@ -22,7 +22,11 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent) {
     let mut params = match hit {
         Hit::Segment([s, k], t) => json!({"subpath": s, "knot": k, "t": t}),
         Hit::Anchor([s, k]) => json!({"subpath": s, "knot": k}),
-        Hit::Handle(..) => return,
+        Hit::Handle(..) => {
+            app.ui.status = tl!("Scissors: click on a segment or anchor, not a handle.").into();
+            app.ui.status_error = true;
+            return;
+        }
     };
     if let (Some(o), Some(t)) = (params.as_object_mut(), r.params(app).as_object()) {
         o.extend(t.clone());
