@@ -106,7 +106,7 @@ choice!(
     TabletInput { WindowsInk = "windowsInk", WinTab = "winTab" } default WindowsInk
 );
 choice!(
-    /// fork: where a layer's effects go when it is converted to a Smart Object: ask each time,
+    /// fork(smart-objects-io): where a layer's effects go when it is converted to a Smart Object: ask each time,
     /// keep them on the Smart Object (applied outside) or move them inside its contents
     /// (UPSTREAM.md › Effects on Convert to Smart Object).
     SmartObjectEffects { Ask = "askEachTime", Outside = "keepOnSmartObject", Inside = "moveInside" } default Ask
@@ -322,7 +322,7 @@ pub struct General {
     /// detail is lost (UPSTREAM.md › Non-destructive layer transforms). On by default (Magnus,
     /// 2026-12-07), under a new key so the "off" the 2026-12-06 default saved doesn't carry over.
     pub keep_quality_on_transform: bool,
-    /// fork: [`SmartObjectEffects`] (UPSTREAM.md › Effects on Convert to Smart Object).
+    /// fork(smart-objects-io): [`SmartObjectEffects`] (UPSTREAM.md › Effects on Convert to Smart Object).
     pub smart_object_effects: SmartObjectEffects,
 }
 
@@ -343,7 +343,7 @@ impl Default for General {
             auto_show_home_screen: true,
             automatically_check_updates: true,
             keep_quality_on_transform: true,
-            smart_object_effects: SmartObjectEffects::default(), // fork
+            smart_object_effects: SmartObjectEffects::default(), // fork(smart-objects-io)
         }
     }
 }

@@ -638,7 +638,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             continue;
         }
         if id == "layer.smartObjects.convertToSmartObject" {
-            crate::hr_smart_fx_prompt::anchor_at_pointer(ui.ctx()); // fork: the prompt opens at the pointer
+            crate::hr_smart_fx_prompt::anchor_at_pointer(ui.ctx()); // fork(smart-objects-io): the prompt opens at the pointer
         }
         if p.is_null() || id == "layer.newFillLayer.solidColor" || id == photocraft_engine::pattern_fill_cmds::CREATE {
             // Context-menu items and the Layers footer's Solid Color… and Pattern… actions behave

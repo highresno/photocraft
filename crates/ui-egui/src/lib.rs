@@ -177,7 +177,7 @@ use dialogs::guide_edit;
 pub use dialogs::guide_layout_ui;
 pub use dialogs::history_options_ui;
 pub use dialogs::hr_bleed_guide; // fork
-pub use dialogs::hr_smart_fx_prompt; // fork
+pub use dialogs::hr_smart_fx_prompt; // fork(smart-objects-io)
 pub use dialogs::hr_swatch_pick; // fork
 pub use dialogs::jpeg_options_ui;
 pub use dialogs::layer_picker;
@@ -327,14 +327,14 @@ pub(crate) use tools::hr_live_shape; // fork(vector-tools): UPSTREAM.md › Shap
 pub(crate) use tools::hr_scissors; // fork(vector-tools): UPSTREAM.md › Scissors tool
 pub(crate) use tools::hr_vector_tools; // fork(vector-tools): UPSTREAM.md › Illustrator-style vector tools
 mod hr_genfill_ui; // fork: UPSTREAM.md › Generative Fill
-mod hr_path_clipboard; // fork(vector-tools): UPSTREAM.md › Copy and paste paths as vector shapes
+mod hr_path_clipboard; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Copy and paste paths as vector shapes
 mod hr_selection_options; // fork: UPSTREAM.md › Slim selection bar
 mod hr_trace_ui; // fork: UPSTREAM.md › Image Trace, Simplify and Smooth
-mod hr_vector_copy;
-mod hr_vector_export_ui; // fork: UPSTREAM.md › Vector export // fork: UPSTREAM.md › Copy vector art
-pub(crate) use tools::hr_path_guides; // fork(vector-tools): UPSTREAM.md › Vector-style path tools
-pub(crate) use tools::hr_path_transform; // fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
-pub(crate) use tools::hr_shape_builder; // fork(vector-tools): UPSTREAM.md › Shape Builder tool
+mod hr_vector_copy; // fork(smart-objects-io): UPSTREAM.md › Copy vector art
+mod hr_vector_export_ui; // fork(smart-objects-io): UPSTREAM.md › Vector export
+pub(crate) use tools::hr_path_guides; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Vector-style path tools
+pub(crate) use tools::hr_path_transform; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Free Transform Path box on selected anchors
+pub(crate) use tools::hr_shape_builder; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Shape Builder tool
 pub(crate) use tools::hr_shape_paint; // fork: UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_mask_view; // fork(masks): UPSTREAM.md › Vector-style path tools
 pub(crate) use tools::hr_vector_paint; // fork: UPSTREAM.md › Pixel tools on vectors

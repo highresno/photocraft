@@ -266,7 +266,7 @@ pub(super) fn edit_contents(s: &mut Session, p: &Value) -> Result<Value> {
     let (name, bytes) = authorized_source_bytes(s, "layer.smartObjects.editContents", &st.doc.metadata, source)?
         .ok_or_else(|| other("the smart object's contents are unavailable"))?;
     let mut child = decode_source(&name, &bytes)?;
-    // fork: SVG contents open as one Vector layer of editable shapes (UPSTREAM.md › Edit SVG
+    // fork(smart-objects-io): SVG contents open as one Vector layer of editable shapes (UPSTREAM.md › Edit SVG
     // Smart Objects in Imagine); art without shapes keeps the importer's layers.
     if photocraft_io::svg::is_svg(&bytes)
         && let Ok(mut layer) = crate::cmd::vector_clipboard::hr_vector_layer_of(&child)
@@ -294,7 +294,7 @@ pub fn commit_child(s: &mut Session, index: usize) -> Result<bool> {
     let child = st.doc.clone();
     let Some(link) = s.smart_links.iter().find(|l| l.child == child.id).copied() else { return Ok(false) };
     let parent = s.docs.iter().position(|d| d.doc.id == link.parent).ok_or_else(|| other("the smart object's document was closed"))?;
-    // fork: SVG contents are written back as SVG, so the Smart Object stays sharp at any size
+    // fork(smart-objects-io): SVG contents are written back as SVG, so the Smart Object stays sharp at any size
     // and stays an SVG (was: always a .pcraft bundle).
     let svg_source = child.name.to_ascii_lowercase().ends_with(".svg");
     let bytes = Arc::new(if svg_source {
@@ -317,7 +317,7 @@ pub fn commit_child(s: &mut Session, index: usize) -> Result<bool> {
                 SmartSource::Linked { .. } => child.name.as_str(),
             };
             let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-            let extension = if svg_source { "svg" } else { "pcraft" }; // fork: SVG stays SVG
+            let extension = if svg_source { "svg" } else { "pcraft" }; // fork(smart-objects-io): SVG stays SVG
             sm.source = SmartSource::Embedded { file_name: format!("{stem}.{extension}"), bytes: bytes.clone() };
             detach_psd(doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?);
             refresh_or_fail(doc, id)?;

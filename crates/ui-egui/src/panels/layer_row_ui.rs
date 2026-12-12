@@ -73,7 +73,7 @@ pub enum Indicator {
     SmartFilters,
     Link,
     Blend,
-    /// fork: a vector shape or Vector layer that Export Vector will write as an image.
+    /// fork(smart-objects-io): a vector shape or Vector layer that Export Vector will write as an image.
     VectorAsImage,
     /// fork(layers-panel): the Finder's kind column (PIX, VEC…), painted by `hr_layers_finder::kind_label`.
     Kind,
@@ -177,7 +177,7 @@ pub fn truncated(painter: &Painter, text: &str, font: FontId, color: egui::Color
     Some(layout(text, true))
 }
 
-/// fork: why vector shape or Vector layer `l` would be an image in Export Vector, if it would.
+/// fork(smart-objects-io): why vector shape or Vector layer `l` would be an image in Export Vector, if it would.
 fn vector_as_image(l: &Layer) -> Option<&'static str> {
     if !photocraft_engine::hr_vector_layer::is_vector_kind(l) {
         return None;
@@ -207,7 +207,7 @@ pub fn indicators(
     let blend_galley = show_blend.then(|| painter.layout_no_wrap(tl!(l.blend.label()).into(), blend_font, t.text_faint));
     let mut items = Vec::new();
     let unsupported = unsupported_key(l);
-    // fork: vector that SVG/Illustrator export would write as an image (UPSTREAM.md › Vector export).
+    // fork(smart-objects-io): vector that SVG/Illustrator export would write as an image (UPSTREAM.md › Vector export).
     let as_image = vector_as_image(l);
     // fork(layers-panel): Finder rows use one fixed order from the right, in fixed columns so they line up:
     // lock, kind, Effects rings, blend-mode icon (UPSTREAM.md › Finder Layers panel).
@@ -239,7 +239,7 @@ pub fn indicators(
         if unsupported.is_some() {
             items.push((Indicator::Unsupported, ICON_W));
         }
-        // fork: a vector that SVG/Illustrator export would write as an image says so (UPSTREAM.md ›
+        // fork(smart-objects-io): a vector that SVG/Illustrator export would write as an image says so (UPSTREAM.md ›
         // Vector export).
         if as_image.is_some() {
             items.push((Indicator::VectorAsImage, ICON_W));

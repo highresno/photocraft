@@ -53,7 +53,7 @@ pub fn single_layer_only(id: &str) -> bool {
 pub fn entries(l: &Layer, multi: bool, has_selection: bool) -> Vec<Entry> {
     let mut v: Vec<Entry> = vec![Some((tl!("Blending Options…"), "layer.layerStyle.blendingOptions"))];
     v.push(None);
-    // fork: Copy gives what the canvas shows, Copy Full Layers everything the layers hold
+    // fork(smart-objects-io): Copy gives what the canvas shows, Copy Full Layers everything the layers hold
     // (UPSTREAM.md › Copy Full Layers).
     v.push(Some((tl!("Copy"), "edit.copy")));
     v.push(Some((tl!("Copy Full Layers"), "edit.copyFullLayers")));

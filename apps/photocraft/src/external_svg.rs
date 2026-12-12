@@ -418,7 +418,7 @@ mod native {
             ExternalSvgEditor::Program(path) => validate_executable(Path::new(&path)),
             ExternalSvgEditor::VectorCraft => {
                 let mut candidates = vec![];
-                // fork: Magnus's own Vector (its launcher starts the installed channel's build).
+                // fork(smart-objects-io): Magnus's own Vector (its launcher starts the installed channel's build).
                 if let Some(root) = std::env::var_os("LOCALAPPDATA") {
                     candidates.push(PathBuf::from(root).join("VectorCraftHR/vectorcraft-hr.exe"));
                 }
@@ -469,7 +469,7 @@ mod native {
     #[cfg(windows)]
     fn vectorcraft_programs() -> Vec<PathBuf> {
         let mut programs: Vec<PathBuf> = resolve_editor(ExternalSvgEditor::VectorCraft).ok().into_iter().collect();
-        // fork: Magnus's Vector keeps `vectorcraft-cli` beside its installed build, not its launcher.
+        // fork(smart-objects-io): Magnus's Vector keeps `vectorcraft-cli` beside its installed build, not its launcher.
         if let Some(root) = std::env::var_os("LOCALAPPDATA")
             && let Ok(build) = validate_executable(&PathBuf::from(root).join("VectorCraftHR/app/current/vectorcraft.exe"))
         {

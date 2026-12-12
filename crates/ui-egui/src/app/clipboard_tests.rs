@@ -60,7 +60,7 @@ type OsClip = Arc<Mutex<Option<(u32, u32, Vec<u8>)>>>;
 
 const CLIP_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><path d="M1 1 C2 0 6 0 7 1 L7 5 L1 5 Z" fill="#e03020"/></svg>"##;
 
-/// fork: SVG code copied as text (Figma/Illustrator-style markup with groups, an icon) pastes as
+/// fork(smart-objects-io): SVG code copied as text (Figma/Illustrator-style markup with groups, an icon) pastes as
 /// Vector: one Vector layer of editable shapes, one undo step.
 #[test]
 fn svg_code_pastes_as_one_vector_layer_of_shapes() {

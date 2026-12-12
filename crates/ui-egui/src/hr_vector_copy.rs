@@ -1,4 +1,4 @@
-//! fork: Edit › Copy of vector shapes puts them on the OS clipboard as vector art too (UPSTREAM.md
+//! fork(smart-objects-io): Edit › Copy of vector shapes puts them on the OS clipboard as vector art too (UPSTREAM.md
 //! › Copy vector art).
 //!
 //! When the copied layers (no pixel selection) are all vector shapes, Vector layers or groups of

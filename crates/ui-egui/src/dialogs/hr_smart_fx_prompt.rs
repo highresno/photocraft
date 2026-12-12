@@ -1,4 +1,4 @@
-//! fork: "Where should the effects go?" when a layer with effects is converted to a Smart Object
+//! fork(smart-objects-io): "Where should the effects go?" when a layer with effects is converted to a Smart Object
 //! (UPSTREAM.md › Effects on Convert to Smart Object).
 //!
 //! Convert to Smart Object from a menu, the Layers panel, the task bar or a shortcut, on layers
@@ -24,7 +24,7 @@ struct Pending {
     at: Option<egui::Pos2>,
     remember: bool,
     many: bool,
-    /// fork: the default answer already took the keyboard focus.
+    /// fork(smart-objects-io): the default answer already took the keyboard focus.
     focused: bool,
 }
 
@@ -73,7 +73,7 @@ pub fn intercept(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, params:
     }
 }
 
-/// fork: the prompt's width; it shares the save prompt's menu look (UPSTREAM.md › Save prompt as a menu).
+/// fork(smart-objects-io): the prompt's width; it shares the save prompt's menu look (UPSTREAM.md › Save prompt as a menu).
 const WIDTH: f32 = 300.0;
 
 /// Draw the prompt while a conversion waits for it.

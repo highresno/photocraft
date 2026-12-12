@@ -1,4 +1,4 @@
-//! fork: Paste copied vector art with several shapes, groups and clip paths as Shape or Path.
+//! fork(smart-objects-io): Paste copied vector art with several shapes, groups and clip paths as Shape or Path.
 //!
 //! Upstream accepted only one ungrouped shape (Shape) or shapes with one fill rule (Path). Copied
 //! logos usually hold several letters, often in a group and under an artboard-sized clip path.

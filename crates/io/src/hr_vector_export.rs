@@ -1,4 +1,4 @@
-//! fork: SVG and Illustrator (PDF-based `.ai`) export (UPSTREAM.md › Vector export).
+//! fork(smart-objects-io): SVG and Illustrator (PDF-based `.ai`) export (UPSTREAM.md › Vector export).
 //!
 //! Nothing is thrown away: every visible top-level layer goes in as a real vector or as an image
 //! placed where it is, or is left out when the user says so ([`Choice`]). Vector shapes and groups
@@ -91,13 +91,13 @@ fn not_vector(layer: &Layer, format: Format) -> Option<&'static str> {
         return Some("layer effects");
     }
     // The Effects list (filters and effects in free order) draws pixels too.
-    // fork: vector effects (Symmetry, Offset Path) are already shapes in the layer.
+    // fork(smart-objects-io, vector-effects): vector effects (Symmetry, Offset Path) are already shapes in the layer.
     if layer.effects.live.as_ref().is_some_and(|sm| sm.smart_filters.iter().any(|f| f.visible && !photocraft_doc::is_vector_filter(f))) {
         return Some("effects");
     }
     match &layer.content {
         LayerContent::Group(g) => {
-            // fork: artboards export as a clipped group with their background (Smart Object unpack)
+            // fork(smart-objects-io, artboards): artboards export as a clipped group with their background (Smart Object unpack)
             let mut any = g.artboard.is_some();
             for c in g.children.iter().filter(|c| c.visible) {
                 not_vector(c, format)?;
@@ -480,7 +480,7 @@ impl Svg<'_> {
         let op = if opacity < 1.0 { format!(r#" opacity="{opacity}""#) } else { String::new() };
         match &l.content {
             LayerContent::Group(g) => {
-                // fork: an artboard clips its contents and paints its background
+                // fork(smart-objects-io, artboards): an artboard clips its contents and paints its background
                 let mut clip = String::new();
                 let mut back = None;
                 if let Some(ab) = &g.artboard {
@@ -631,7 +631,7 @@ fn pdf_layers(layers: &[Layer], out: &mut String, faded: &mut bool) {
             *faded = true;
         }
         match &l.content {
-            // fork: an artboard clips its contents and paints its background
+            // fork(smart-objects-io, artboards): an artboard clips its contents and paints its background
             LayerContent::Group(g) if g.artboard.is_some() => {
                 let Some(ab) = &g.artboard else { continue };
                 let r = ab.rect;

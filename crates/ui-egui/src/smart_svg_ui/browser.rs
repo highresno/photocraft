@@ -26,15 +26,15 @@ pub(crate) fn poll(_app: &mut PhotocraftApp, _ctx: &egui::Context) {}
 /// No dialog to draw.
 pub(crate) fn show(_app: &mut PhotocraftApp, _ctx: &egui::Context) {}
 
-/// fork: no external vector apps in the browser: Edit › Paste pastes as usual there.
+/// fork(smart-objects-io): no external vector apps in the browser: Edit › Paste pastes as usual there.
 pub(crate) fn offer_paste_as(_app: &mut PhotocraftApp) -> Option<Result<Value, String>> {
     None
 }
 
-/// fork: Edit › Paste Special › Paste as Smart Object (desktop only).
+/// fork(smart-objects-io): Edit › Paste Special › Paste as Smart Object (desktop only).
 pub(crate) const PASTE_AS_SMART_OBJECT: &str = "edit.pasteSpecial.hrPasteAsSmartObject";
 
-/// fork: no clipboard vector art in the browser.
+/// fork(smart-objects-io): no clipboard vector art in the browser.
 pub(crate) fn paste_as_smart_object(_app: &mut PhotocraftApp) -> Result<Value, String> {
     Err("Paste as Smart Object needs the desktop app".into())
 }

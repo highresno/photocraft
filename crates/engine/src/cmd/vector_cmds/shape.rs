@@ -477,7 +477,7 @@ pub(super) fn shape_create(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// A new shape layer's `fill` (default the foreground colour) and `stroke` (default none).
-// fork(vector-tools): pub(crate) for path.hrCopy (UPSTREAM.md › Copy and paste paths as vector shapes)
+// fork(vector-tools, smart-objects-io): pub(crate) for path.hrCopy (UPSTREAM.md › Copy and paste paths as vector shapes)
 pub(crate) fn new_fill_stroke(s: &Session, cmd: &str, p: &Value) -> Result<(Option<Fill>, Option<photocraft_doc::ShapeStroke>)> {
     let fg = s.tools.foreground;
     let fgc = Color::rgba(fg[0], fg[1], fg[2], fg[3]);

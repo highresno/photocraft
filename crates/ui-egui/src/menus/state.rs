@@ -73,8 +73,8 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
         i if i.starts_with("window.theme.") => true,
         // Interface brightness works with or without a document, as in Photoshop.
         "view.darkenInterface" | "view.lightenInterface" => true,
-        crate::hr_vector_export_ui::ID => app.session.active().is_some(), // fork: UPSTREAM.md › Vector export
-        crate::smart_svg_ui::PASTE_AS_SMART_OBJECT => app.session.active().is_some(), // fork: UPSTREAM.md › Vector art into Photo as a Smart Object
+        crate::hr_vector_export_ui::ID => app.session.active().is_some(), // fork(smart-objects-io): UPSTREAM.md › Vector export
+        crate::smart_svg_ui::PASTE_AS_SMART_OBJECT => app.session.active().is_some(), // fork(smart-objects-io): UPSTREAM.md › Vector art into Photo as a Smart Object
         crate::tools::hr_tool_wheel::COMMAND => crate::tools::hr_tool_wheel::enabled(app), // fork: UPSTREAM.md › Tool wheel
         "file.save" | "file.saveAs" | "file.export.exportAs" | "file.export.quickExportAsPng" => {
             app.session.active().is_some() && app.services.export.is_some()

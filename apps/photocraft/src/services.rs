@@ -90,7 +90,7 @@ fn open_filters() -> Vec<(&'static str, Vec<String>)> {
 /// Windows adds the selected type's extension to a name whose extension isn't one of the type's,
 /// so `art.psb` typed under the PSD type would come back as `art.psb.psd`.
 const SAVE_FILTERS: &[(&str, &[&str])] = &[
-    ("Imagine (*.pcraft)", &["pcraft"]), // fork: first, the default (UPSTREAM.md › Photo files by default; › No PhotoCraft branding)
+    ("Imagine (*.pcraft)", &["pcraft"]), // fork(smart-objects-io, updater): first, the default (UPSTREAM.md › Photo files by default; › No PhotoCraft branding)
     ("PSD Document", &["psd", "psb"]),
     ("PSB Large Document", &["psb"]),
     ("Amiga IFF", &["iff"]),
@@ -690,7 +690,7 @@ fn clipboard_text(read: Result<String, arboard::Error>) -> Result<Option<String>
     }
 }
 
-/// fork: the first of the registered Windows clipboard formats `names` that holds data of at
+/// fork(smart-objects-io): the first of the registered Windows clipboard formats `names` that holds data of at
 /// most 16 MiB, read with the clipboard open only that long. `Err` when the clipboard is busy.
 #[cfg(windows)]
 fn windows_registered_clipboard(names: &[&str]) -> Result<Option<Vec<u8>>, String> {
@@ -713,7 +713,7 @@ fn windows_registered_clipboard(names: &[&str]) -> Result<Option<Vec<u8>>, Strin
     Ok(None)
 }
 
-/// fork: add `items` (registered format name, bytes) to the Windows clipboard without emptying
+/// fork(smart-objects-io): add `items` (registered format name, bytes) to the Windows clipboard without emptying
 /// it, so they join the image arboard just put there.
 #[cfg(windows)]
 fn windows_add_clipboard(items: &[(&str, &[u8])]) -> Result<(), String> {
@@ -880,7 +880,7 @@ pub fn native(automation: Option<photocraft_automation::AuthorizedWorkspace>) ->
                     Some(c) => c,
                     None => slot.insert(arboard::Clipboard::new().map_err(|e| e.to_string())?),
                 };
-                // fork: Vector (and other Windows apps) put SVG under the registered format
+                // fork(smart-objects-io): Vector (and other Windows apps) put SVG under the registered format
                 // "image/svg+xml", not as text.
                 #[cfg(windows)]
                 if let Some(svg) = windows_registered_clipboard(&["image/svg+xml"])? {
@@ -894,12 +894,12 @@ pub fn native(automation: Option<photocraft_automation::AuthorizedWorkspace>) ->
                 svg_clipboard_source(clipboard_text(cb.get_text())?)
             })
         }),
-        // fork: PDF vector art (Illustrator's and Vector's Copy), for the Paste dialog.
+        // fork(smart-objects-io): PDF vector art (Illustrator's and Vector's Copy), for Paste (as a Smart Object).
         #[cfg(windows)]
         clipboard_get_pdf: Some(guarded_clipboard_svg(|| {
             Ok(windows_registered_clipboard(&["Portable Document Format", "application/pdf", "PDF"])?.filter(|pdf| pdf.starts_with(b"%PDF-")))
         })),
-        // fork: Copy of vector shapes adds SVG and PDF next to the image (UPSTREAM.md › Copy
+        // fork(smart-objects-io): Copy of vector shapes adds SVG and PDF next to the image (UPSTREAM.md › Copy
         // vector art), under the names Vector and Illustrator read.
         #[cfg(windows)]
         clipboard_add_vector: Some(Box::new(|svg: &[u8], pdf: &[u8]| {

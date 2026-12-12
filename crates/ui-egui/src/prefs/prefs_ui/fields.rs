@@ -36,7 +36,7 @@ pub(super) fn humanize(key: &str) -> String {
         "automaticallyCheckUpdates" => return "Automatically Check for Updates".into(),
         "crosshairToolPointer" => return "Crosshair Pointer with Tool Icon".into(),              // fork
         "keepQualityOnTransform" => return "Keep Quality When Transforming".into(),              // fork
-        "smartObjectEffects" => return "Effects When Converting to Smart Object".into(),         // fork
+        "smartObjectEffects" => return "Effects When Converting to Smart Object".into(),         // fork(smart-objects-io)
         "focusWindowOpacity" => return "Focus Mode Window Background Opacity (%)".into(),        // fork
         // Units & Rulers › Column Size (in points), as translated for New Guide Layout.
         "columnWidth" => return "Column width".into(),
@@ -111,9 +111,9 @@ pub(super) fn humanize(key: &str) -> String {
 pub(super) fn choice_label(v: &str) -> String {
     match v {
         "windowsInk" => "Windows Ink (default)".into(),
-        "askEachTime" => "Ask Every Time".into(),                 // fork: smartObjectEffects
-        "keepOnSmartObject" => "Keep on the Smart Object".into(), // fork
-        "moveInside" => "Move Inside the Smart Object".into(),    // fork
+        "askEachTime" => "Ask Every Time".into(),                 // fork(smart-objects-io): smartObjectEffects
+        "keepOnSmartObject" => "Keep on the Smart Object".into(), // fork(smart-objects-io)
+        "moveInside" => "Move Inside the Smart Object".into(),    // fork(smart-objects-io)
         "winTab" => "WinTab".into(),
         "exr" => "EXR".into(),
         "cm" => "Centimeters".into(),

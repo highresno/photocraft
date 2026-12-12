@@ -30,7 +30,7 @@ pub mod hr_lock_guard; // fork(locks): locked layers stay locked (UPSTREAM.md �
 pub mod hr_looks_cmds; // fork: UPSTREAM.md › Light and retro effects
 pub mod hr_retired_brush; // fork(vector-tools): UPSTREAM.md › Vector Brush tool removed
 pub mod hr_sharp_view; // fork(vector-layers): sharp type and shapes when zoomed in
-pub mod hr_smart_unpack; // fork: vector export unpacks vector Smart Objects
+pub mod hr_smart_unpack; // fork(smart-objects-io): vector export unpacks vector Smart Objects
 pub mod hr_stream; // fork: video frames read from the file as needed (UPSTREAM.md › Animation mode)
 pub mod hr_vector_layer; // fork(vector-layers): Vector layers (UPSTREAM.md › Vector layers)
 pub mod hr_xform; // fork: non-destructive layer transforms (UPSTREAM.md)

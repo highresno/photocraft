@@ -349,7 +349,7 @@ pub type EncodePngFn = Box<dyn Fn(u32, u32, &[u8]) -> Result<Vec<u8>, String>>;
 /// Put an RGBA8 image (width, height, pixels) on the OS clipboard.
 pub type ClipboardSetFn = Box<dyn FnMut(u32, u32, &[u8]) -> Result<(), String>>;
 
-/// fork: add vector art (SVG, then PDF) to the OS clipboard next to the image just put there,
+/// fork(smart-objects-io): add vector art (SVG, then PDF) to the OS clipboard next to the image just put there,
 /// without clearing it (UPSTREAM.md › Copy vector art).
 pub type ClipboardAddVectorFn = Box<dyn FnMut(&[u8], &[u8]) -> Result<(), String>>;
 
@@ -568,9 +568,9 @@ pub struct Services {
     /// SVG text copied by another app: imported only by an explicit pixels/path/shape paste,
     /// and read after an ordinary paste too, only to remember which SVG came with that image.
     pub clipboard_get_svg: Option<ClipboardGetSvgFn>,
-    /// fork: PDF vector art another app (Illustrator, Vector) put on the OS clipboard, for Paste As.
+    /// fork(smart-objects-io): PDF vector art another app (Illustrator, Vector) put on the OS clipboard, for Paste As.
     pub clipboard_get_pdf: Option<ClipboardGetSvgFn>,
-    /// fork: Copy of vector shapes adds their SVG and PDF, so Vector and Illustrator paste them
+    /// fork(smart-objects-io): Copy of vector shapes adds their SVG and PDF, so Vector and Illustrator paste them
     /// as editable vectors (UPSTREAM.md › Copy vector art).
     pub clipboard_add_vector: Option<ClipboardAddVectorFn>,
     /// True when the last `clipboard_get_image` read had no clipboard to read, as in a Flatpak on

@@ -134,11 +134,11 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
             }
         }));
     }
-    // fork: Edit › Paste Special › Paste as Smart Object (UPSTREAM.md › Vector art into Photo as a Smart Object).
+    // fork(smart-objects-io): Edit › Paste Special › Paste as Smart Object (UPSTREAM.md › Vector art into Photo as a Smart Object).
     if id == crate::smart_svg_ui::PASTE_AS_SMART_OBJECT {
         return Some(crate::smart_svg_ui::paste_as_smart_object(app));
     }
-    // fork: File › Export › Export Vector (UPSTREAM.md › Vector export).
+    // fork(smart-objects-io): File › Export › Export Vector (UPSTREAM.md › Vector export).
     if id == crate::hr_vector_export_ui::ID {
         return Some(crate::hr_vector_export_ui::open(app));
     }
@@ -148,7 +148,7 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
     if let Some(r) = crate::tool_reset::invoke(app, id, params) {
         return Some(r);
     }
-    // fork: Convert to Smart Object asks where the effects go (UPSTREAM.md › Effects on Convert to Smart Object).
+    // fork(smart-objects-io): Convert to Smart Object asks where the effects go (UPSTREAM.md › Effects on Convert to Smart Object).
     if let Some(r) = crate::hr_smart_fx_prompt::intercept(app, ctx, id, params) {
         return Some(r);
     }
@@ -584,9 +584,9 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
             // Photoshop: paste in place when the copied area is visible, else centred in the view;
             // images from other apps are always centred.
             app.import_os_clipboard()?;
-            // fork: vector art from Vector or Illustrator asks how to paste it, like Photoshop.
+            // fork(smart-objects-io): vector art from another app pastes as Vector (SVG with shapes), else as a Smart Object.
             if let Some(pasted) = crate::smart_svg_ui::offer_paste_as(app) {
-                return pasted; // fork: SVG always pastes as Vector (no dialog since 2026-12-07)
+                return pasted; // fork(smart-objects-io): SVG always pastes as Vector (no dialog since 2026-12-07)
             }
             app.clip_read_for_paste = true;
             let external = app.clip_external;

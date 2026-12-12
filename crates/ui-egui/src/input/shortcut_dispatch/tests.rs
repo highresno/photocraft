@@ -323,7 +323,7 @@ fn common_shortcuts_work_after_clicking_panels() {
         assert_ne!(h.state().ui.panels.layers, layers, "{place:?}: F7 toggles Layers");
         press(&mut h, "F7");
         // Dialogs: Image Size (⌥⌘I, shown in the menu but unbound before #127) and Levels (⌘L).
-        // fork: Cmd+Alt+C is Copy Full Layers, not Canvas Size.
+        // fork(smart-objects-io): Cmd+Alt+C is Copy Full Layers, not Canvas Size.
         for (sc, what) in [("Cmd+Alt+I", "Image Size"), ("Cmd+L", "Levels"), ("Cmd+M", "Curves")] {
             press(&mut h, sc);
             assert_eq!(h.state().ui.dialogs.len(), 1, "{place:?}: {sc} opens {what}");

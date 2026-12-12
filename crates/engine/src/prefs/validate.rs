@@ -69,7 +69,7 @@ pub fn choices(path: &str) -> Option<&'static [&'static str]> {
     Some(match path {
         "general.colorPicker" => ColorPicker::NAMES,
         "general.imageInterpolation" => Interpolation::NAMES,
-        "general.smartObjectEffects" => SmartObjectEffects::NAMES,       // fork
+        "general.smartObjectEffects" => SmartObjectEffects::NAMES,       // fork(smart-objects-io)
         "interface.theme" => Theme::NAMES,
         "interface.appearanceMode" => AppearanceMode::NAMES,
         "interface.darkTheme" => DarkTheme::NAMES,

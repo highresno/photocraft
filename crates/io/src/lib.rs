@@ -62,7 +62,7 @@ mod multichannel_map;
 mod ora;
 mod palette_map;
 pub use ora::losses as ora_losses;
-pub mod hr_vector_export; // fork: UPSTREAM.md › Vector export
+pub mod hr_vector_export; // fork(smart-objects-io): UPSTREAM.md › Vector export
 pub mod pattern_map;
 mod pcraft_cache;
 pub mod pdf;
@@ -1224,7 +1224,7 @@ fn export_stages_with_renderer(
         }
         return Ok(res.into());
     }
-    // fork: SVG and Illustrator export of the vector layers (UPSTREAM.md › Vector export).
+    // fork(smart-objects-io): SVG and Illustrator export of the vector layers (UPSTREAM.md › Vector export).
     if ext == "svg" {
         return Ok(hr_vector_export::export_svg(doc)?.into());
     }

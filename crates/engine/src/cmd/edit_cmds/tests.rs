@@ -2053,7 +2053,7 @@ fn select_all_copy_of_a_small_patch_has_the_patch_bounds() {
     }
 }
 
-/// fork (Magnus 2026-12-08): several layers copied from an artboard copy what the canvas shows:
+/// fork(smart-objects-io) (Magnus 2026-12-08): several layers copied from an artboard copy what the canvas shows:
 /// cut at the board's edge, and a hidden layer among them stays hidden in the pixels.
 #[test]
 fn several_layers_copied_from_a_board_show_what_the_canvas_shows() {
@@ -2083,7 +2083,7 @@ fn several_layers_copied_from_a_board_show_what_the_canvas_shows() {
     assert!(px[1] < 0.5 && px[2] > 0.5, "the hidden green layer stays hidden: {px:?}");
 }
 
-/// fork (Magnus 2026-12-08): Copy Full Layers keeps the art past the board's edge that Copy cuts,
+/// fork(smart-objects-io) (Magnus 2026-12-08): Copy Full Layers keeps the art past the board's edge that Copy cuts,
 /// and a hidden layer among the copied ones still stays hidden.
 #[test]
 fn copy_full_layers_keeps_art_past_the_board_edge() {

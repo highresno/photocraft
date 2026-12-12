@@ -1,4 +1,4 @@
-//! fork: pasting vector art copied in another app (SVG code, Vector, Illustrator, Figma).
+//! fork(smart-objects-io): pasting vector art copied in another app (SVG code, Vector, Illustrator, Figma).
 //!
 //! Edit › Paste puts SVG straight in as Vector: editable shapes in one Vector layer (Magnus,
 //! 2026-12-07: no question, always Vector). Art with no shapes, or PDF-only art (Illustrator),

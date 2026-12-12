@@ -3,17 +3,17 @@
 
 use std::sync::Arc;
 
-use photocraft_color::{ColorMode, PixelFormat, SampleType}; // fork: BlendMode moved to hr_multi
-use photocraft_doc::{Document, Layer, LayerContent, NamedPath}; // fork: Path moved to hr_multi
+use photocraft_color::{ColorMode, PixelFormat, SampleType}; // fork(smart-objects-io): BlendMode moved to hr_multi
+use photocraft_doc::{Document, Layer, LayerContent, NamedPath}; // fork(smart-objects-io): Path moved to hr_multi
 use photocraft_geom::Affine;
 use serde_json::{Value, json};
 
 use super::edit_cmds::Clip;
 use crate::{EngineError, Result, Session};
 
-mod hr_multi; // fork: several shapes, groups and clip paths paste as Shape or Path
+mod hr_multi; // fork(smart-objects-io): several shapes, groups and clip paths paste as Shape or Path
 
-/// fork: the shapes of an imported SVG document as one Vector layer (Edit Contents of an SVG
+/// fork(smart-objects-io): the shapes of an imported SVG document as one Vector layer (Edit Contents of an SVG
 /// Smart Object opens them this way).
 pub(crate) fn hr_vector_layer_of(doc: &Document) -> Result<Layer> {
     hr_multi::vector_layer(doc)
@@ -27,7 +27,7 @@ pub(super) enum Mode {
     Pixels,
     Path,
     Shape,
-    /// fork: every shape as its own object in one Vector layer (`hr_multi::vector_layer`).
+    /// fork(smart-objects-io): every shape as its own object in one Vector layer (`hr_multi::vector_layer`).
     Vector,
 }
 
@@ -43,7 +43,7 @@ pub(super) fn mode(p: &Value) -> Result<Option<Mode>> {
             "pixels" => Ok(Some(Mode::Pixels)),
             "path" => Ok(Some(Mode::Path)),
             "shape" => Ok(Some(Mode::Shape)),
-            "vector" => Ok(Some(Mode::Vector)), // fork
+            "vector" => Ok(Some(Mode::Vector)), // fork(smart-objects-io)
             _ => Err(bad("`as` must be pixels, path, shape or vector")),
         },
         Some(_) => Err(bad("`as` must be pixels, path, shape or vector")),
@@ -116,7 +116,7 @@ pub(super) fn validate(s: &Session, p: &Value, in_place: bool) -> Result<[f64; 2
     }
 }
 
-// fork: the one-shape `shape` and same-fill-rule `paths` checks moved to `hr_multi`, which
+// fork(smart-objects-io): the one-shape `shape` and same-fill-rule `paths` checks moved to `hr_multi`, which
 // accepts several shapes, groups and clip paths.
 
 /// Preflight only the destination caches that adaptation/translation will actually render.
@@ -168,7 +168,7 @@ pub(super) fn paste(s: &mut Session, p: &Value, mode: Mode) -> Result<Value> {
     }
     let (dx, dy) = (dx as i32, dy as i32);
     if mode == Mode::Path {
-        let path = hr_multi::path(&copies, &mut warnings)?.transform(&Affine::translate(f64::from(dx), f64::from(dy))); // fork: was paths(&copies)
+        let path = hr_multi::path(&copies, &mut warnings)?.transform(&Affine::translate(f64::from(dx), f64::from(dy))); // fork(smart-objects-io): was paths(&copies)
         photocraft_vector::flatten::validate_path(&path).map_err(bad)?;
         let name = (1..=destination.paths.len().saturating_add(1))
             .map(|i| format!("Pasted Path {i}"))
@@ -182,7 +182,7 @@ pub(super) fn paste(s: &mut Session, p: &Value, mode: Mode) -> Result<Value> {
     }
     layer_target(s)?;
     copies.layers = if matches!(mode, Mode::Shape | Mode::Vector) {
-        // fork: several shapes become one shape layer per look (in a group when more than one),
+        // fork(smart-objects-io): several shapes become one shape layer per look (in a group when more than one),
         // or, as Vector, one Vector layer holding every shape.
         let layer = if mode == Mode::Vector { hr_multi::vector_layer(&copies)? } else { hr_multi::shape_layer(&copies)? };
         for part in hr_multi::shapes_in(&layer) {
@@ -198,7 +198,7 @@ pub(super) fn paste(s: &mut Session, p: &Value, mode: Mode) -> Result<Value> {
     crate::layer_copy_cmds::translate_copies(&mut copies, &destination, dx, dy);
     let layer = copies.layers.pop().ok_or_else(|| bad("the SVG contains no paste output"))?;
     let id = s.edit("Paste", |doc, active| {
-        // fork: a pasted Vector layer goes beside the Vector layer being worked in, not inside it.
+        // fork(smart-objects-io): a pasted Vector layer goes beside the Vector layer being worked in, not inside it.
         let anchor = if mode == Mode::Vector { active.map(|a| crate::hr_vector_layer::owner(doc, a).unwrap_or(a)) } else { *active };
         let id = crate::layer_place::insert_new(doc, anchor, layer, crate::layer_place::Place::AutoEditable);
         *active = Some(id);

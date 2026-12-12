@@ -1,4 +1,4 @@
-//! fork: Convert to Smart Object with `{"effects":"outside"}` (UPSTREAM.md › Effects on Convert
+//! fork(smart-objects-io, live-effects): Convert to Smart Object with `{"effects":"outside"}` (UPSTREAM.md › Effects on Convert
 //! to Smart Object). The converted layers' live effects (filters and layer effects, each with its
 //! own mask, plus the overall Effects mask) leave the contents and become the Smart Object's own
 //! effect list, so they apply to the Smart Object from outside.

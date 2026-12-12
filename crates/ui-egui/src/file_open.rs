@@ -593,7 +593,7 @@ impl PhotocraftApp {
 
     /// [`PhotocraftApp::place_bytes`] with the command's `params` (a frame to fill): a job where
     /// places run in the background, else synchronously.
-    // fork: crate-visible so Paste As › Smart Object (smart_svg_ui/paste_as.rs) can place clipboard vectors.
+    // fork(smart-objects-io): crate-visible so Paste as Smart Object (smart_svg_ui/paste_as.rs) can place clipboard vectors.
     pub(crate) fn place_bytes_with(
         &mut self,
         name: &str,

@@ -152,7 +152,7 @@ fn whole_layers(d: &crate::DocState, ids: &[LayerId]) -> Option<Box<Document>> {
     Some(Box::new(copies))
 }
 
-/// fork: a scratch document that shows only layers `ids` as the canvas shows them: their
+/// fork(smart-objects-io): a scratch document that shows only layers `ids` as the canvas shows them: their
 /// ancestors kept (an artboard clips them, a group's opacity and blending apply), every other
 /// layer left out, and an artboard's background left out unless the board itself was copied.
 /// `force_visible` shows a lone copied layer even when it is hidden (Copy of a hidden group
@@ -358,7 +358,7 @@ fn copy(s: &mut Session, merged: bool) -> Result<Value> {
             // shows. Adjustment layers show nothing by themselves, so their clip spans the canvas
             // they apply to: Paste places them as a full-canvas layer, and the UI still mirrors
             // the clip to the OS clipboard (an empty clip would let a stale OS image replace it).
-            // fork: the pixels are what the layers show on the canvas: in place in the layer
+            // fork(smart-objects-io): the pixels are what the layers show on the canvas: in place in the layer
             // stack (their artboard clips them, their groups' opacity and blending apply) and
             // with a layer hidden inside a selection left hidden. Taken out of the stack they
             // showed art past the board's edge and hidden layers (Magnus 2026-12-08).
@@ -382,7 +382,7 @@ fn copy(s: &mut Session, merged: bool) -> Result<Value> {
     Ok(json!({"bounds": [b.x0, b.y0, b.width(), b.height()]}))
 }
 
-/// fork: Copy Full Layers (UPSTREAM.md › Copy Full Layers). The selected layers whole, as Copy
+/// fork(smart-objects-io): Copy Full Layers (UPSTREAM.md › Copy Full Layers). The selected layers whole, as Copy
 /// takes them, but the clipboard pixels are everything they hold: art moved past their artboard's
 /// edge or off the canvas is kept instead of cut. Hidden layers among several stay hidden, as in
 /// Copy. A selection in the pixels is ignored: this always copies whole layers.
@@ -700,7 +700,7 @@ fn paste_layers(s: &mut Session, layers: &Document, dx: i32, dy: i32, board: Opt
         let mut pasted = Vec::with_capacity(copies.layers.len());
         for l in copies.layers {
             let clipped = l.clipped;
-            // fork(vector-tools): a shape pasted while a Vector layer is being worked in goes inside it, on top,
+            // fork(vector-tools, smart-objects-io): a shape pasted while a Vector layer is being worked in goes inside it, on top,
             // as in Illustrator (UPSTREAM.md › Copy and paste paths as vector shapes).
             let vector = active.filter(|_| board.is_none()).and_then(|a| crate::hr_vector_layer::owner(doc, a));
             if let (Some(v), LayerContent::Shape(_)) = (vector, &l.content) {
@@ -1414,7 +1414,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 }
             }
         ),
-        // fork: everything the selected layers hold, not cut at the artboard (UPSTREAM.md › Copy Full Layers).
+        // fork(smart-objects-io): everything the selected layers hold, not cut at the artboard (UPSTREAM.md › Copy Full Layers).
         spec!("edit.copyFullLayers", "Copy Full Layers", &["Edit"], Some("Cmd+Alt+C"), "{}", can_copy, |s, _| copy_full(s)),
         spec!("edit.copyMerged", "Copy Merged", &["Edit"], Some("Cmd+Shift+C"), "{}", has_doc, |s, _| copy(s, true)),
         spec!(
@@ -1521,6 +1521,6 @@ pub fn specs() -> Vec<CommandSpec> {
 
 #[cfg(test)]
 mod tests;
-// fork(vector-tools): Copy of a path as a vector shape (UPSTREAM.md › Copy and paste paths as vector shapes).
+// fork(vector-tools, smart-objects-io): Copy of a path as a vector shape (UPSTREAM.md › Copy and paste paths as vector shapes).
 mod hr_path_copy;
 pub(crate) use hr_path_copy::specs as hr_path_copy_specs;

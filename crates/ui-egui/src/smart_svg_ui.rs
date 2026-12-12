@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::{ExternalSvgEditor, ExternalSvgSession, PhotocraftApp};
 
-// fork: Photoshop-style Paste dialog for vector art from Vector or Illustrator.
+// fork(smart-objects-io): Paste of vector art from other apps (as Vector, else as a Smart Object) and Paste as Smart Object.
 mod paste_as;
 pub(crate) use paste_as::{COMMAND as PASTE_AS_SMART_OBJECT, offer as offer_paste_as, paste_as_smart_object};
 
@@ -75,7 +75,7 @@ fn report(app: &mut PhotocraftApp, error: String) {
 
 /// Automation retains the engine's internal Edit Contents path; it never launches a program.
 pub(crate) fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> Option<Result<Value, String>> {
-    // fork: `edit.paste {"as":"smartObject"}` places the clipboard's vector art as a smart object.
+    // fork(smart-objects-io): `edit.paste {"as":"smartObject"}` places the clipboard's vector art as a smart object.
     if let Some(result) = paste_as::intercept(app, id, params) {
         return Some(result);
     }
@@ -102,7 +102,7 @@ pub(crate) fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> Op
     {
         return None;
     }
-    // fork: SVG contents open in Imagine itself, as editable Vector shapes in a new tab; saving
+    // fork(smart-objects-io): SVG contents open in Imagine itself, as editable Vector shapes in a new tab; saving
     // or closing the tab updates the Smart Object (engine Edit Contents). Was: the Vector app.
     if photocraft_io::svg::is_svg(bytes) {
         return None;
@@ -139,11 +139,11 @@ pub(crate) fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> Op
         let contents_id = exported.get("contentsId").filter(|v| !v.is_null()).cloned().ok_or("The Smart Object identity is missing")?;
         app.smart_svg.pending = Some(Pending {
             target: Target { doc, layer, contents_id, fingerprint, svg: Arc::new(svg), extension, size },
-            editor: Editor::Illustrator, // fork: was VectorCraft (retired)
+            editor: Editor::Illustrator, // fork(smart-objects-io): was VectorCraft (retired)
             program: None,
         });
-        // fork: open the editor straight away, like Photoshop: SVG in Vector; AI/PDF/EPS in
-        // Illustrator when it is installed, else Vector. The choice dialog shows only when none is found.
+        // fork(smart-objects-io): open the editor straight away, like Photoshop: AI/PDF/EPS in Illustrator when
+        // it is installed; without it the dialog asks for another application (SVG is edited in Imagine, above).
         if let Some(opened) = open_preferred(app) {
             return opened;
         }
@@ -155,11 +155,11 @@ pub(crate) fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> Op
     Some(result)
 }
 
-/// fork: start the preferred editor for the pending choice without asking. `None` when no
+/// fork(smart-objects-io): start the preferred editor for the pending choice without asking. `None` when no
 /// preferred editor is installed: the choice dialog stays open then.
 fn open_preferred(app: &mut PhotocraftApp) -> Option<Result<Value, String>> {
     let pending = app.smart_svg.pending.clone()?;
-    // fork: the retired Vector app is no longer opened; SVG never gets here (edited in Imagine).
+    // fork(smart-objects-io): the retired Vector app is no longer opened; SVG never gets here (edited in Imagine).
     let order: &[Editor] = if pending.target.extension == "svg" { &[Editor::Internal] } else { &[Editor::Illustrator] };
     for editor in order {
         let mut choice = pending.clone();
@@ -174,7 +174,7 @@ fn open_preferred(app: &mut PhotocraftApp) -> Option<Result<Value, String>> {
             }
         }
     }
-    // fork: no Illustrator: the dialog asks for another application.
+    // fork(smart-objects-io): no Illustrator: the dialog asks for another application.
     let mut pending = pending;
     if pending.target.extension != "svg" {
         pending.editor = Editor::Program;
@@ -300,7 +300,7 @@ fn choose_program(app: &mut PhotocraftApp) -> Result<Value, String> {
 /// Draw the editor-choice dialog while a choice is pending. The internal editor is offered
 /// only for SVG; "Stop syncing" ends a running session for the same contents.
 pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    crate::hr_smart_fx_prompt::show(app, ctx); // fork: UPSTREAM.md › Effects on Convert to Smart Object
+    crate::hr_smart_fx_prompt::show(app, ctx); // fork(smart-objects-io, live-effects): UPSTREAM.md › Effects on Convert to Smart Object
     let file_dialog_open = app.file_dialog_open();
     let can_pick = app.services.file_dialog.is_some() && !file_dialog_open;
     let Some(pending) = app.smart_svg.pending.as_mut() else { return };
@@ -333,13 +333,13 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             (Editor::VectorCraft, "VectorCraft"),
             (Editor::Illustrator, "Adobe Illustrator"),
             (Editor::Program, "Other application"),
-            (Editor::Internal, "Imagine (internal editor)"), // fork: app name
+            (Editor::Internal, "Imagine (internal editor)"), // fork(smart-objects-io): app name
         ] {
             // The desktop shell discovers Illustrator installations only on Windows and macOS.
             if choice == Editor::Illustrator && !cfg!(any(windows, target_os = "macos")) {
                 continue;
             }
-            // fork: the retired Vector app is not offered; Imagine edits SVG itself.
+            // fork(smart-objects-io): the retired Vector app is not offered; Imagine edits SVG itself.
             if choice == Editor::VectorCraft {
                 continue;
             }

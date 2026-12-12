@@ -203,7 +203,7 @@ macro_rules! spec {
 
 mod contents;
 mod filters;
-mod hr_fx_outside; // fork: UPSTREAM.md › Effects on Convert to Smart Object
+mod hr_fx_outside; // fork(smart-objects-io): UPSTREAM.md › Effects on Convert to Smart Object
 mod placing;
 mod rendering;
 mod source;
@@ -218,11 +218,11 @@ pub(crate) use placing::detach_psd;
 pub(crate) use placing::reset_transform as reset_smart_transform; // fork: hr_orient_cmds
 pub(crate) use placing::{affine_homography, set_placement, shift_smart, transform_placement};
 use placing::{convert, shift_layer, via_copy};
-pub use hr_fx_outside::{convert_has_effects, has_movable_effects}; // fork
+pub use hr_fx_outside::{convert_has_effects, has_movable_effects}; // fork(smart-objects-io)
 pub use placing::{layer_to_smart, layers_to_smart, placement};
 #[cfg(test)]
 pub(crate) use rendering::DISPLAY_NATIVE_HASH_BYTES;
-pub(crate) use rendering::display_source; // fork: Smart Object unpack on vector export
+pub(crate) use rendering::display_source; // fork(smart-objects-io): Smart Object unpack on vector export
 use rendering::refresh_or_fail;
 pub(crate) use rendering::source_box;
 #[cfg(test)]

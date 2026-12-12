@@ -270,7 +270,7 @@ pub(super) fn convert(s: &mut Session, p: &Value) -> Result<Value> {
         Some(id) => vec![id],
         None => crate::layer_multi_cmds::selected(s),
     };
-    // fork: where the converted layers' live effects go (UPSTREAM.md › Effects on Convert to
+    // fork(smart-objects-io, live-effects): where the converted layers' live effects go (UPSTREAM.md › Effects on Convert to
     // Smart Object): "inside" (default, as before) keeps them in the contents, "outside" moves
     // them, with their masks, to the Smart Object's own effect list.
     let outside = match p.get("effects") {
@@ -314,7 +314,7 @@ pub(super) fn convert(s: &mut Session, p: &Value) -> Result<Value> {
             retarget_layer_refs(doc, only, new_id);
         }
         if moved {
-            refresh_or_fail(doc, new_id)?; // fork: render the moved effects on the Smart Object
+            refresh_or_fail(doc, new_id)?; // fork(smart-objects-io, live-effects): render the moved effects on the Smart Object
         }
         *active = Some(new_id);
         Ok(new_id)

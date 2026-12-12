@@ -22,7 +22,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["File", "Export"], "Quick Export as PNG", None, "file.export.quickExportAsPng"),
     (&["File", "Export"], "Export As…", Some("Cmd+Alt+Shift+W"), "file.export.exportAs"),
     (&["File", "Export"], "Export Preferences…", None, "file.export.exportPreferences"),
-    (&["File", "Export"], "Export Vector (SVG, Illustrator)…", None, "file.export.hrVector"), // fork: UPSTREAM.md › Vector export
+    (&["File", "Export"], "Export Vector (SVG, Illustrator)…", None, "file.export.hrVector"), // fork(smart-objects-io): UPSTREAM.md › Vector export
     (&["File", "Export"], "---", None, "---"),
     (&["File", "Export"], "Save for Web (Legacy)…", Some("Cmd+Alt+Shift+S"), "file.export.saveForWebLegacy"),
     (&["File", "Export"], "---", None, "---"),
@@ -83,13 +83,13 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Edit"], "---", None, "---"),
     (&["Edit"], "Cut", None, "edit.cut"),
     (&["Edit"], "Copy", None, "edit.copy"),
-    (&["Edit"], "Copy Full Layers", Some("Cmd+Alt+C"), "edit.copyFullLayers"), // fork: UPSTREAM.md › Copy Full Layers
+    (&["Edit"], "Copy Full Layers", Some("Cmd+Alt+C"), "edit.copyFullLayers"), // fork(smart-objects-io): UPSTREAM.md › Copy Full Layers
     (&["Edit"], "Copy Merged", Some("Cmd+Shift+C"), "edit.copyMerged"),
     (&["Edit"], "Paste", None, "edit.paste"),
     (&["Edit", "Paste Special"], "Paste in Place", Some("Cmd+Shift+V"), "edit.pasteSpecial.pasteInPlace"),
     (&["Edit", "Paste Special"], "Paste Into", Some("Cmd+Alt+Shift+V"), "edit.pasteSpecial.pasteInto"),
     (&["Edit", "Paste Special"], "Paste Outside", None, "edit.pasteSpecial.pasteOutside"),
-    (&["Edit", "Paste Special"], "Paste as Smart Object", None, "edit.pasteSpecial.hrPasteAsSmartObject"), // fork: UPSTREAM.md › Vector art into Photo as a Smart Object
+    (&["Edit", "Paste Special"], "Paste as Smart Object", None, "edit.pasteSpecial.hrPasteAsSmartObject"), // fork(smart-objects-io): UPSTREAM.md › Vector art into Photo as a Smart Object
     (&["Edit"], "Clear", None, "edit.clear"),
     (&["Edit"], "---", None, "---"),
     (&["Edit"], "Search…", Some("Cmd+Space"), "edit.search"), // fork(search-names): UPSTREAM.md › Search on Ctrl+Space

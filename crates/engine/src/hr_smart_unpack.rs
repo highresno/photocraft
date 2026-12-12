@@ -1,4 +1,4 @@
-//! fork: File › Export › Export Vector unpacks Smart Objects whose contents are vectors (an SVG,
+//! fork(smart-objects-io): File › Export › Export Vector unpacks Smart Objects whose contents are vectors (an SVG,
 //! an Illustrator/PDF file with its SVG preview, or a nested Photo/PSD document of shapes) into
 //! real vector layers, placed with the Smart Object's transform, so they export as vectors with
 //! the rest. The same Smart Object placed several times (in several artboards) unpacks at each

@@ -1434,7 +1434,7 @@ pub(crate) mod hr_card_prompt; // fork: UPSTREAM.md › Prompts as menu cards
 pub(crate) mod hr_flare_pins; // fork: UPSTREAM.md › Lens Flare
 pub(crate) mod hr_menu_prompt; // fork: UPSTREAM.md › Save prompt as a menu
 pub mod hr_palette; // fork(search-names): UPSTREAM.md › Command search with favorites
-pub mod hr_smart_fx_prompt; // fork: UPSTREAM.md › Effects on Convert to Smart Object
+pub mod hr_smart_fx_prompt; // fork(smart-objects-io): UPSTREAM.md › Effects on Convert to Smart Object
 pub mod hr_swatch_pick; // fork: UPSTREAM.md › Swatch Picker tool
 pub mod jpeg_options_ui;
 #[cfg(test)]

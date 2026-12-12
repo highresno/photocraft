@@ -1,4 +1,4 @@
-//! fork: File › Export › Export Vector (SVG, Illustrator)… (UPSTREAM.md › Vector export). A
+//! fork(smart-objects-io): File › Export › Export Vector (SVG, Illustrator)… (UPSTREAM.md › Vector export). A
 //! window with the format, a preview of the file with two toggles (show the part that stays
 //! vector, show the part that becomes images), and every layer with Vector / Image / Omit. Export…
 //! asks where to save and writes the file (`photocraft_io::hr_vector_export`).
@@ -107,7 +107,7 @@ fn refresh(app: &PhotocraftApp, ctx: &egui::Context, st: &mut State) {
     if st.key == key {
         return;
     }
-    let doc = unpacked(&d.doc, d.revision); // fork: vector Smart Objects export as vectors
+    let doc = unpacked(&d.doc, d.revision); // fork(smart-objects-io): vector Smart Objects export as vectors
     st.rows = vx::rows(&doc, st.format.io(), &choices);
     let shown = vx::preview(&doc, st.format.io(), &choices, st.show_vector, st.show_image);
     let img = photocraft_compose::thumbnail(&shown, 640);

@@ -803,7 +803,7 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
 #[cfg(test)]
 mod tests;
 
-/// fork: one page for the Illustrator export (UPSTREAM.md › Vector export): an optional RGB8
+/// fork(smart-objects-io): one page for the Illustrator export (UPSTREAM.md › Vector export): an optional RGB8
 /// picture of the whole page (`(w, h, bytes)`) under `ops`, path operators in document pixels, y
 /// down.
 pub(crate) fn hr_vector_page(

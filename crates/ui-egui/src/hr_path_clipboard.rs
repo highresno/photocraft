@@ -1,4 +1,4 @@
-//! fork: Edit › Copy with a path selected copies the path as a vector shape, and Paste lands it
+//! fork(smart-objects-io): Edit › Copy with a path selected copies the path as a vector shape, and Paste lands it
 //! in place inside the active Vector layer, as in Illustrator (UPSTREAM.md › Copy and paste
 //! paths as vector shapes).
 //!
