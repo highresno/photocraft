@@ -91,7 +91,7 @@ the same commit. Format:
   `format` `manifest.rs` (`MaskCellM`) + `convert.rs`, `engine/src/cmd/hr_mask_frames_cmds.rs`
   (new: `anim.maskPerFrame`, `anim.maskDrawing`, mask cells in `anim.setCells/copyCells/
   deleteCells` via `hr_frames_cmds.rs`), `layer_multi_cmds/damage.rs` (field ignored),
-  `ui-egui/src/panels/hr_anim_rows.rs` (new: rows, artboards skipped, folding, mask controls),
+  `ui-egui/src/panels/hr_anim/rows.rs` (new: rows, artboards skipped, folding, mask controls),
   `panels/hr_anim.rs` (lines, mask line, caret, `frame_press`), `hr_mask_kit.rs`
   (`set_layer_mask_target`, shared with `layers.rs`), `hr_labels.rs`, `hr_search.rs`.
 - On sync: a new `Layer` field upstream needs `hr_mask_frames` kept in every literal and in the
@@ -1011,7 +1011,7 @@ the same commit. Format:
   VP9, GIF, PNG sequence; Start to End or whole timeline; 50/100/200 %. Engine `anim.exportVideo`
   (`cmd/hr_export_cmds.rs`) composites each frame (keys, per-frame drawings, video) and pipes raw RGBA
   into ffmpeg. Upstream's Render Video does not apply our keyframes. The timeline exports in the
-  background (`hr_export_cmds::snapshot` + `render` on a thread, `ExportJob` in `panels/hr_anim.rs`):
+  background (`hr_export_cmds::snapshot` + `render` on a thread, `ExportJob` in `panels/hr_anim/export.rs`):
   a progress bar with Cancel replaces the button, the status bar reports the result.
   Position, scale and rotation of pixel layers (`HrProp::X/Y/Scale/Rotation`): right-click a
   layer in the timeline › Add Keyframe › Position / Scale / Rotation / Opacity. Keying gives the

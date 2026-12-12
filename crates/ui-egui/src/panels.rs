@@ -34,8 +34,6 @@ pub mod histogram_panel;
 mod history;
 pub mod history_menu_ui;
 pub(crate) mod hr_anim; // fork(animation): UPSTREAM.md › Animation mode
-pub(crate) mod hr_anim_ease; // fork(animation): UPSTREAM.md › Animation mode
-pub(crate) mod hr_anim_rows; // fork(animation): UPSTREAM.md › Animation mode (timeline rows)
 pub(crate) mod hr_mode_switch; // fork(animation, toolbar): the Pixel | Vector | Animation switch
 pub(crate) mod hr_artboards; // fork(artboards): UPSTREAM.md › Artboards panel
 pub(crate) mod hr_focus_mode; // fork(panels): UPSTREAM.md › Focus mode

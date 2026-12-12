@@ -33,6 +33,28 @@ pub(crate) mod anim {
     pub(crate) const KEY_SPAN: Color32 = super::with_alpha(Color32::from_rgb(189, 189, 198), 60);
     /// The dark outline round a keyframe.
     pub(crate) const KEY_OUTLINE: Color32 = Color32::from_rgb(13, 13, 15);
+    /// fork(animation): the timeline's fixed tints, the same in every theme: a layer line's faint
+    /// band, the line under each row, the veil over a locked layer's line, the shade outside
+    /// Start..End, text on the accent (the playhead's frame number, a curve handle's ring), the
+    /// film strip's sprocket holes when on, and the easing curve's grid and frame.
+    pub(crate) fn row_tint() -> Color32 {
+        Color32::from_white_alpha(4)
+    }
+    pub(crate) fn row_line() -> Color32 {
+        Color32::from_white_alpha(8)
+    }
+    pub(crate) const LOCKED_VEIL: Color32 = Color32::from_black_alpha(40);
+    pub(crate) const OUT_OF_RANGE: Color32 = Color32::from_black_alpha(97);
+    pub(crate) const ON_ACCENT: Color32 = Color32::WHITE;
+    pub(crate) const STRIP_HOLE: Color32 = Color32::from_black_alpha(160);
+    pub(crate) fn ease_grid() -> Color32 {
+        Color32::from_white_alpha(10)
+    }
+    pub(crate) fn ease_frame() -> Color32 {
+        Color32::from_white_alpha(18)
+    }
+    /// A hovered preset's × in the easing panel.
+    pub(crate) const DELETE_HOT: Color32 = Color32::WHITE;
 }
 
 /// fork(transform): the veil over everything outside an isolated group (Move tool isolation mode), as

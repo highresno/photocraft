@@ -177,7 +177,7 @@ pub(crate) fn mask_controls(
     let tresp = ui.interact(tr.intersect(clip), egui::Id::unique(("hr-anim-mask-thumb", row.id.0)), Sense::click());
     let tresp = tresp.on_hover_text(tl!("Layer Mask: click to paint on it"));
     tresp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, targeted, tl!("Layer Mask")));
-    super::hr_mask_kit::paint_thumb(&names, &t, tr, tex, m.enabled, targeted);
+    crate::panels::hr_mask_kit::paint_thumb(&names, &t, tr, tex, m.enabled, targeted);
     if tresp.clicked() {
         acts.push(("layer.select".into(), json!({"layer": row.id.0})));
         acts.push(("ui.maskTarget".into(), json!(true)));

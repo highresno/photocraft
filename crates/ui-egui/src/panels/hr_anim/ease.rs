@@ -4,14 +4,14 @@
 //! user's own named presets (none built in) and Apply. The curve is the segment from a key to the
 //! next: the key's out handle and the next key's in handle, as `anim.setEasing` `custom` writes.
 
-use egui::{Align2, Color32, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
+use egui::{Align2, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
 use serde_json::{Value, json};
 
 use crate::PhotocraftApp;
 use crate::state::Tool;
 use crate::theme::{self, Tokens};
 
-use super::hr_anim::KeyRef;
+use super::KeyRef;
 
 pub(crate) const W: f32 = 236.0;
 const TOOLS: [Tool; 4] = [Tool::Move, Tool::Brush, Tool::Eraser, Tool::Hand];
@@ -135,13 +135,13 @@ fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
     let sq = Rect::from_min_size(box_r.min + vec2(14.0 * k, 46.0 * k), vec2(200.0 * k, 200.0 * k));
     let to = |x: f32, y: f32| pos2(sq.left() + x * sq.width(), sq.bottom() - y * sq.height());
     let from = |p: Pos2| (((p.x - sq.left()) / sq.width()).clamp(0.0, 1.0), ((sq.bottom() - p.y) / sq.height()).clamp(-0.7, 1.7));
-    let grid = Color32::from_white_alpha(10);
+    let grid = crate::hr_tokens::anim::ease_grid();
     for i in 1..4 {
         let f = i as f32 / 4.0;
         ui.painter().hline(sq.x_range(), sq.top() + f * sq.height(), Stroke::new(1.0, grid));
         ui.painter().vline(sq.left() + f * sq.width(), sq.y_range(), Stroke::new(1.0, grid));
     }
-    ui.painter().rect_stroke(sq, 0.0, Stroke::new(1.0, Color32::from_white_alpha(18)), StrokeKind::Middle);
+    ui.painter().rect_stroke(sq, 0.0, Stroke::new(1.0, crate::hr_tokens::anim::ease_frame()), StrokeKind::Middle);
     let mut apply_now = false;
     for (h, anchor) in [(0usize, (0.0, 0.0)), (1, (1.0, 1.0))] {
         let p = to(c[h * 2], c[h * 2 + 1]);
@@ -163,7 +163,7 @@ fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
     ui.painter().add(Shape::line(curve_line(c, to), Stroke::new(2.2, t.text)));
     for h in 0..2 {
         let p = to(c[h * 2], c[h * 2 + 1]);
-        ui.painter().circle(p, 5.5, t.accent, Stroke::new(1.5, Color32::WHITE));
+        ui.painter().circle(p, 5.5, t.accent, Stroke::new(1.5, crate::hr_tokens::anim::ON_ACCENT));
     }
 
     // Numbers, copyable as CSS.
@@ -286,7 +286,7 @@ fn presets(app: &mut PhotocraftApp, ui: &mut Ui, c: [f32; 4]) {
                     let x = Rect::from_center_size(pos2(r.right() - 11.0, r.top() + 11.0), vec2(18.0, 18.0));
                     let xr = ui.interact(x, egui::Id::unique(("hr-ease-preset-x", i)), Sense::click()).on_hover_text(tl!("Delete"));
                     ui.painter().circle_filled(x.center(), 9.0, if xr.hovered() { t.danger } else { t.field });
-                    ui.painter().text(x.center(), Align2::CENTER_CENTER, "×", theme::medium(13.0), if xr.hovered() { Color32::WHITE } else { t.text_dim });
+                    ui.painter().text(x.center(), Align2::CENTER_CENTER, "×", theme::medium(13.0), if xr.hovered() { crate::hr_tokens::anim::DELETE_HOT } else { t.text_dim });
                     if xr.clicked() {
                         delete = Some(i);
                     }

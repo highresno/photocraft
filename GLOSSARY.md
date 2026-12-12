@@ -24,10 +24,10 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Imagine | `photocraft` (crates, folders, settings), `APP_NAME` | `crates/ui-egui/src/lib.rs`, `hr_app_name.rs` | Photo (2026-12-04..06), PhotoCraft (upstream) |
 | Pixel / Vector / Animation (switch) | `ToolOptions::hr_vector_toolbar`, `hr_anim_mode`; `hr_anim::Mode`; commands `view.hrPixelMode`, `view.hrVectorMode`, `view.hrAnimationMode` | `panels/hr_mode_switch.rs` (look, title bar + tool wheel), `panels/hr_vector_toolbar.rs` | toolbar mode |
 | Animation mode | `hr_anim`; command `view.hrAnimationMode` | `panels/hr_anim.rs`, `crates/engine/src/cmd/hr_anim*` | third mode |
-| Mask per Frame | `Layer::hr_mask_frames` (`HrMaskCell`); commands `anim.maskPerFrame`, `anim.maskDrawing` | `doc/src/hr_mask_frames.rs`, `panels/hr_anim_rows.rs` | mask button on a timeline row; AE: animated mask / roto |
+| Mask per Frame | `Layer::hr_mask_frames` (`HrMaskCell`); commands `anim.maskPerFrame`, `anim.maskDrawing` | `doc/src/hr_mask_frames.rs`, `panels/hr_anim/rows.rs` | mask button on a timeline row; AE: animated mask / roto |
 | Draw per Frame | frames group (XMP `hrphoto:layerType="frames"`, drawings `hrphoto:cell`); commands `anim.drawPerFrame`, `anim.drawing`, `anim.setCells`/`copyCells`/`deleteCells`, `anim.newFrameLayer` | `engine/src/cmd/hr_frames_cmds.rs`, docs/fork/animation.md | Frame layer, Drawing layer (2026-12-07, dropped: no separate layer type) |
 | Keyframe, Auto Key, key on change | `HrTrack`, `HrKey` on `Timeline::hr_tracks`; `anim.setKey` etc.; `AnimUi::auto_key`, `ToolOptions::hr_anim_key_on_change` | `doc/src/hr_anim.rs`, `engine/src/cmd/hr_anim_cmds.rs` | AE stopwatch (not used) |
-| Easing panel (curve, presets) | `hr_anim_ease`; `anim.setEasing`; `ToolOptions::hr_anim_presets` | `panels/hr_anim_ease.rs` | Motion 4 style; replaces the toolbar in Animation mode |
+| Easing panel (curve, presets) | `hr_anim::ease`; `anim.setEasing`; `ToolOptions::hr_anim_presets` | `panels/hr_anim/ease.rs` | Motion 4 style; replaces the toolbar in Animation mode |
 | Onion skin | `ToolOptions::hr_anim_onion` | `doc/src/hr_anim.rs` `apply_with` | |
 | Export video… | `anim.exportVideo` | `engine/src/cmd/hr_export_cmds.rs` | Render, Render Queue (aliases) |
 | Focus Mode | `window.hrFocusMode`, `Panels::hr_focus`, `hr_focus_windows` (per layout) | `panels/hr_focus_mode.rs`, docs/fork/panels.md | Tab key; search: Zen Mode, Hide UI |

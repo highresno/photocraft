@@ -104,19 +104,25 @@ helpers (`bad`, `has_timeline`, `unlocked`, `current`) are in `hr_anim_cmds.rs`.
 forward from the playhead into a shared 3 GB frame cache (36 frames ahead, one decoder per
 thread). `video_cmds::load_frames` / `sync` / `store` hooks: an unpainted frame stays empty and
 shows the footage. Export: `hr_export_cmds::snapshot` + `render` on a thread (UI: `ExportJob` in
-`panels/hr_anim.rs`), each frame composited (`apply_plain`, `file_cmds::flattened`) and piped as
+`panels/hr_anim/export.rs`), each frame composited (`apply_plain`, `file_cmds::flattened`) and piped as
 raw RGBA into ffmpeg, clipped to the active artboard.
 
-**UI.** `panels/hr_anim.rs`: `Mode`, `mode`, `set_mode`, `active`; `frame` (every frame: engine
-flags, queued field actions, export polling, Ctrl+wheel steps, playback); `wheel_hook` (raw input,
-takes Ctrl+wheel before egui zooms); `claim_keys` (from `input/shortcuts.rs`); field tags
-(`field_tag`, `tag_next`, `take_field_tag`, `field_drawn`, `set_fx_tags`, `fx_tag`) that
-`widgets/fields.rs` `value_field_box` reads to colour a field and offer K / the key menu;
-`frame_press` (from `canvas/tool_input.rs`, before a paint press); the timeline `panel` (header,
-`tracks`, scrollbars); `open_video` / `after_video`; `export_video` (Search). `hr_anim_rows.rs`:
-which layers get a row, folding, mask thumbnails and buttons. `hr_anim_ease.rs`: the easing panel
-(`toolbar.rs` hands it the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed
-colours: `hr_tokens::anim` (KEY, ANIM, PEND, REC and inks).
+**UI.** `panels/hr_anim.rs` (the module; everything outside uses `panels::hr_anim::…`): `Mode`,
+`mode`, `set_mode`, `active`; `AnimUi`; `frame` (every frame: engine flags, queued field actions,
+export polling, Ctrl+wheel steps, playback); `wheel_hook` (raw input, takes Ctrl+wheel before egui
+zooms); `claim_keys` (from `input/shortcuts.rs`); `frame_press` (from `canvas/tool_input.rs`,
+before a paint press); `open_video` / `after_video`. Its files in `panels/hr_anim/`:
+`fields.rs` field tags (`field_tag`, `tag_next`, `take_field_tag`, `field_drawn`, `set_fx_tags`,
+`fx_tag`) that `widgets/fields.rs` `value_field_box` reads to colour a field and offer K / the key
+menu; `timeline.rs` the bottom `panel`, its header (transport, fps, Start/End, Auto Key, New
+drawing, Onion skin) and the actions loop; `tracks.rs` the rows (view, wheel, pan, each line's
+keys or drawings, ruler and range, key/drawing selection and drags, right-click menu, playhead,
+scrollbars); `names.rs` the names column (caret, name, film strip, mask, lock, ‹ ◆ ›, clicks);
+`export.rs` Export video (menu, background job, `export_video` for Search); `rows.rs` which layers
+get a row, folding, mask thumbnails and buttons; `ease.rs` the easing panel (`toolbar.rs` hands it
+the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr_tokens::anim`
+(KEY, ANIM, PEND, REC and inks, plus the timeline's tints: `row_tint`, `row_line`, `LOCKED_VEIL`,
+`OUT_OF_RANGE`, `ON_ACCENT`, `STRIP_HOLE`, `ease_grid`, `ease_frame`, `DELETE_HOT`).
 
 ## Files
 
@@ -130,9 +136,9 @@ colours: `hr_tokens::anim` (KEY, ANIM, PEND, REC and inks).
   - `crates/engine/src/cmd/hr_export_cmds.rs` - video export.
   - `crates/engine/src/hr_ffmpeg.rs`, `crates/engine/src/hr_stream.rs` - video in.
   - `crates/engine/src/hr_damage_guard.rs` - canvas redraw safety net.
-  - `crates/ui-egui/src/panels/hr_anim.rs` - mode, timeline, keys, fields, export UI.
-  - `crates/ui-egui/src/panels/hr_anim_rows.rs` - timeline rows.
-  - `crates/ui-egui/src/panels/hr_anim_ease.rs` - easing panel.
+  - `crates/ui-egui/src/panels/hr_anim.rs` - mode, view state, every-frame hooks, keys.
+  - `crates/ui-egui/src/panels/hr_anim/` - `fields.rs`, `timeline.rs`, `tracks.rs`, `names.rs`,
+    `export.rs`, `rows.rs` (timeline rows), `ease.rs` (easing panel).
   - `crates/ui-egui/src/panels/hr_mode_switch.rs` - the mode switch look (shared with `toolbar`).
 - **Hook points in upstream files** (`git grep -n "fork(animation"`; also `fork(toolbar,
   animation)`, `fork(locks, animation)`, `fork(pixel-effects, animation)`):
@@ -212,13 +218,13 @@ colours: `hr_tokens::anim` (KEY, ANIM, PEND, REC and inks).
   registered in `hr_registry.rs`); the UI only queues it. Respect locks with `unlocked`.
 - Anything per frame on a layer (drawings, masks) reuses the cell model (`cell`/`set_cell`,
   `HrMaskCell`) and `setCells`/`copyCells`/`deleteCells`, not new commands.
-- New timeline UI: put it in a new `panels/hr_anim_*.rs` file; `hr_anim.rs` is already past the
-  size limit. Colours from `hr_tokens::anim` / `Tokens`.
+- New timeline UI: put it in the `panels/hr_anim/` file it belongs to, or a new one there; keep each
+  under ~800 lines. Colours from `hr_tokens::anim` / `Tokens`, never literals.
 - Same commit: this file, `UPSTREAM.md` › Animation mode, `GLOSSARY.md`, `hr_labels.rs` aliases
   (After Effects / Blender names), `hr_search.rs` if a command is internal.
 - Tests: `hr_anim.rs`, `hr_anim_cmds.rs`, `hr_frames_cmds.rs`, `hr_mask_frames_cmds.rs`,
   `hr_export_cmds.rs`, `hr_ffmpeg.rs`, `hr_stream.rs` unit tests; UI `hr_anim.rs` (mode keeps
-  toolbar, ruler steps), `hr_anim_ease.rs`.
+  toolbar), `hr_anim/tracks.rs` (ruler steps), `hr_anim/ease.rs`.
 
 ## On upstream sync
 
@@ -237,12 +243,10 @@ colours: `hr_tokens::anim` (KEY, ANIM, PEND, REC and inks).
 - Free Transform scale/turn of shapes, text, Smart Objects and groups is not read back into their
   pose; vector masks are not per frame.
 - "White boxes" seen 2026-12-08: likely fixed by the redraw fix, unconfirmed.
-- `panels/hr_anim.rs` is ~2,100 lines and `tracks` ~750 lines (clippy cognitive complexity);
-  `doc/src/hr_anim.rs` ~920 lines.
+- `doc/src/hr_anim.rs` ~920 lines. (The timeline UI was split into `panels/hr_anim/` on
+  2026-12-12; `tracks.rs` is the largest at ~800 lines.)
 - Export clones the document per frame; slow on big documents. Cancelling a PNG sequence leaves
   the frames written so far.
-- Some literal colours in the timeline (`Color32::from_white_alpha`, `from_black_alpha`, white
-  text on accent) instead of tokens.
 - Engine tests for this area were last run 2026-12-07; this review only ran `cargo check`.
 
 ## History
