@@ -223,3 +223,5 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
   Object prompt is now modal like the others); context bar names from the command where the bar
   had the same name.
 - 2026-12-12: every "Don't show again" box reads "Don't ask again" (one `hr_labels` row).
+- 2026-12-12: a question too long for the card's header (Delete Anchor Point on a live shape)
+  shows once, in full under it, instead of also cut short in the header (found by J9's tests).

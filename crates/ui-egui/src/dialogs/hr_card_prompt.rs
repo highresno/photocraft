@@ -199,9 +199,10 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context, d: &Dialog, int
     let title = card.title.map_or_else(|| super::display_title(d), str::to_string);
     let place = menu::CardPlace { id: egui::Id::unique(("hr-card-prompt", d.id)), width: WIDTH, at: None, dim: false, interactive, focus };
     let shown_card = menu::card(ctx, &place, &rows, check, |ui, w| {
-        menu::header(ui, w, None, Some(card.icon), &title, &card.question, &t);
-        // A question too long for the header's one line shows in full under it.
+        // A question too long for the header's one line shows in full under it instead (not also
+        // cut short in the header).
         let long = card.question.chars().count() > 44;
+        menu::header(ui, w, None, Some(card.icon), &title, if long { "" } else { &card.question }, &t);
         for text in long.then_some(card.question.as_str()).into_iter().chain(card.detail.as_deref()) {
             ui.horizontal(|ui| {
                 ui.add_space(10.0);

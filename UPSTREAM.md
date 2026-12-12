@@ -731,6 +731,8 @@ the same commit. Format:
   questions.
 - Files: `crates/ui-egui/src/dialogs/hr_card_prompt.rs` (new: which dialogs, their rows),
   `dialogs.rs` (module and the `hr_card_prompt::show` hook at the top of the dialog loop).
+- 2026-12-12: a question longer than the header's one line shows only in full under it (it was also
+  shown cut short in the header).
 - On sync: if upstream adds a new small confirmation, add it to `hr_card_prompt::card`. If upstream
   changes these prompts' fields (`message`, `choice`, `skip`, `canApply`), update `card`.
 - 2026-12-12: one wording: every "Don't show again" box (cards, alerts, TIFF Options, Delete Note)
