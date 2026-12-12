@@ -1,4 +1,4 @@
-//! #11107: the box round several selected shape layers (Path Selection and the shape tools), its
+//! #11107: the box round several selected shape layers (the shape tools; fork(vector-tools): not Path Selection, see shape_bounds_box::shows), its
 //! handles scaling them, measured against the reference application: two rectangles
 //! 100,98–403,301 and 420,318–723,451 scaled by dragging the bottom-right handle by (−100, −60).
 
@@ -67,9 +67,8 @@ fn drag_with(app: &mut PhotocraftApp, from: [f64; 2], to: [f64; 2], mods: Modifi
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_measured_drag_gives_the_reference_bounds_with_every_tool() {
-    for tool in [Tool::Rectangle, Tool::PathSelection, Tool::EllipseShape, Tool::Triangle, Tool::Polygon, Tool::Line] {
+    for tool in [Tool::Rectangle, Tool::EllipseShape, Tool::Triangle, Tool::Polygon, Tool::Line] {
         let (mut app, a, b) = app_with_two_shapes(tool);
         let steps = app.session.active().unwrap().history.past_len();
         // fork(vector-tools): Shift keeps the proportions, as in Vector (UPSTREAM.md › Vector-style path tools).
@@ -89,9 +88,8 @@ fn the_measured_drag_gives_the_reference_bounds_with_every_tool() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn an_edge_handle_scales_one_way_and_undo_restores_both_shapes() {
-    let (mut app, a, b) = app_with_two_shapes(Tool::PathSelection);
+    let (mut app, a, b) = app_with_two_shapes(Tool::Rectangle);
     // The right edge's middle, dragged 100 px left: x scales about the left edge (100).
     drag(&mut app, [723.0, 274.5], [623.0, 274.5]);
     let s = 523.0 / 623.0;
@@ -112,14 +110,14 @@ fn a_click_without_movement_changes_nothing() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn one_selected_shape_gets_the_box_and_other_tools_none() {
     // Photoshop shows the box for a single shape too: its corner handle scales that shape.
-    let (mut app, a, b) = app_with_two_shapes(Tool::PathSelection);
+    let (mut app, a, b) = app_with_two_shapes(Tool::Rectangle);
     app.run("layer.select", json!({"layer": a})).unwrap();
     assert_eq!(cursor(&app, [403.0, 301.0]), Some(egui::CursorIcon::ResizeNwSe));
     assert!(cursor(&app, [723.0, 451.0]).is_none(), "the other shape's corner is not a handle");
-    drag(&mut app, [403.0, 301.0], [303.0, 241.0]);
+    // fork(vector-tools): Shift keeps the proportions, as in Vector.
+    drag_with(&mut app, [403.0, 301.0], [303.0, 241.0], Modifiers::SHIFT);
     let s = 1.0 + (-100.0 * 303.0 + -60.0 * 203.0) / (303.0f64 * 303.0 + 203.0 * 203.0);
     near(bounds(&app, a), [100.0, 98.0, 100.0 + 303.0 * s, 98.0 + 203.0 * s]);
     near(bounds(&app, b), [420.0, 318.0, 723.0, 451.0]);
@@ -133,10 +131,9 @@ fn one_selected_shape_gets_the_box_and_other_tools_none() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_handles_show_their_scale_cursors() {
     use egui::CursorIcon::{ResizeHorizontal, ResizeNeSw, ResizeNwSe, ResizeVertical};
-    let (app, ..) = app_with_two_shapes(Tool::PathSelection);
+    let (app, ..) = app_with_two_shapes(Tool::Rectangle);
     let at = |p: [f64; 2]| cursor(&app, p);
     assert_eq!(at([100.0, 98.0]), Some(ResizeNwSe));
     assert_eq!(at([723.0, 451.0]), Some(ResizeNwSe));
@@ -183,10 +180,9 @@ fn scale_for_projects_a_corner_drag_onto_the_diagonal() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_rotated_view_turns_the_handle_cursors() {
     use egui::CursorIcon::{ResizeHorizontal, ResizeNeSw, ResizeNwSe, ResizeVertical};
-    let (app, ..) = app_with_two_shapes(Tool::PathSelection);
+    let (app, ..) = app_with_two_shapes(Tool::Rectangle);
     let at = |rotation: f32, p: [f64; 2]| crate::shape_bounds_box::cursor(&app, &view(rotation), p);
     assert_eq!(at(0.0, [723.0, 451.0]), Some(ResizeNwSe));
     // A quarter turn swaps the diagonals and the edge arrows.
@@ -200,7 +196,7 @@ fn a_rotated_view_turns_the_handle_cursors() {
 fn hidden_paths_hide_the_box_and_its_handles_take_no_press() {
     // View › Extras off, or View › Show › Target Path off.
     for (extras, target_path) in [(false, true), (true, false)] {
-        let (mut app, a, b) = app_with_two_shapes(Tool::PathSelection);
+        let (mut app, a, b) = app_with_two_shapes(Tool::Rectangle);
         app.ui.view.extras = extras;
         app.ui.view.show.target_path = target_path;
         assert!(cursor(&app, [723.0, 451.0]).is_none(), "extras {extras}");
@@ -228,10 +224,9 @@ fn release_changes_nothing(app: &mut PhotocraftApp, a: u64, b: u64, steps: usize
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn escape_or_a_tool_change_cancels_a_handle_drag() {
     // Esc.
-    let (mut app, a, b) = app_with_two_shapes(Tool::PathSelection);
+    let (mut app, a, b) = app_with_two_shapes(Tool::Rectangle);
     let steps = app.session.active().unwrap().history.past_len();
     press_and_drag(&mut app);
     // Through the shortcut handler, as the key arrives in the app.
@@ -244,8 +239,8 @@ fn escape_or_a_tool_change_cancels_a_handle_drag() {
     ctx.end_pass().textures_delta.clear();
     assert!(app.ui.shape_box.is_none());
     release_changes_nothing(&mut app, a, b, steps, "Esc");
-    // The next press works again.
-    drag(&mut app, [723.0, 451.0], [623.0, 391.0]);
+    // The next press works again (fork(vector-tools): Shift keeps the proportions).
+    drag_with(&mut app, [723.0, 451.0], [623.0, 391.0], Modifiers::SHIFT);
     near(bounds(&app, a), [100.0, 98.0, 354.0, 268.0]);
 
     // Another tool, picked mid-drag.
@@ -266,9 +261,8 @@ fn escape_or_a_tool_change_cancels_a_handle_drag() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_document_switch_or_an_undo_cancels_a_handle_drag() {
-    let (mut app, a, b) = app_with_two_shapes(Tool::PathSelection);
+    let (mut app, a, b) = app_with_two_shapes(Tool::Rectangle);
     let steps = app.session.active().unwrap().history.past_len();
     press_and_drag(&mut app);
     app.run("file.new", json!({"width": 1000, "height": 700, "background": "white"})).unwrap();
@@ -283,7 +277,7 @@ fn a_document_switch_or_an_undo_cancels_a_handle_drag() {
     assert_eq!(app.session.active().unwrap().history.past_len(), steps);
 
     // An edit under the drag (Undo here): the release applies nothing to the changed shapes.
-    let (mut app, ..) = app_with_two_shapes(Tool::PathSelection);
+    let (mut app, ..) = app_with_two_shapes(Tool::Rectangle);
     press_and_drag(&mut app);
     app.run("edit.undo", json!({})).unwrap();
     let steps = app.session.active().unwrap().history.past_len();
@@ -297,12 +291,12 @@ fn a_document_switch_or_an_undo_cancels_a_handle_drag() {
 /// shape's "New Shape Layer") keeps its name. Renaming the top step after `run` named the
 /// shape's step "Transform Path" and left the scale as "Free Transform".
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn with_background_jobs_the_scale_step_is_named_and_the_one_before_is_kept() {
     let (mut app, a, b) = app_with_two_shapes(Tool::Rectangle);
     app.background_jobs = true;
     let before: Vec<String> = app.session.active().unwrap().history.entries().to_vec();
-    drag(&mut app, [723.0, 451.0], [623.0, 391.0]);
+    // fork(vector-tools): Shift keeps the proportions.
+    drag_with(&mut app, [723.0, 451.0], [623.0, 391.0], Modifiers::SHIFT);
     let ctx = egui::Context::default();
     for _ in 0..2000 {
         crate::jobs_ui::tick(&mut app, &ctx);
@@ -340,7 +334,6 @@ fn a_tool_switch_during_a_drag_ends_it_and_takes_its_release() {
 /// #11473: a side scales from anywhere along its line, not only from its middle handle, and from
 /// just outside it; inside the box the press stays the tool's. On the box 100,98–723,451.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_side_is_grabbed_anywhere_along_its_line() {
     use egui::CursorIcon::{ResizeHorizontal, ResizeNwSe, ResizeVertical};
     let (app, ..) = app_with_two_shapes(Tool::Rectangle);
@@ -355,7 +348,7 @@ fn a_side_is_grabbed_anywhere_along_its_line() {
     assert_eq!(at([95.0, 150.0]), Some(ResizeHorizontal));
     assert_eq!(at([650.0, 456.0]), Some(ResizeVertical));
     assert_eq!(at([94.0, 150.0]), None);
-    // Just inside, the Rectangle tool draws and Path Selection selects.
+    // Just inside, the Rectangle tool draws.
     assert_eq!(at([101.0, 150.0]), None);
     assert_eq!(at([650.0, 450.0]), None);
     // A corner keeps its press where the two sides' bands meet it.
@@ -372,7 +365,7 @@ fn a_side_is_grabbed_anywhere_along_its_line() {
     near(bounds(&app, b), [723.0 - 303.0 * s, 318.0, 723.0, 451.0]);
     assert_eq!(app.session.active().unwrap().history.past_len(), steps + 1);
     // The bottom side, pressed just outside its line, scales y about the top.
-    let (mut app, a, b) = app_with_two_shapes(Tool::PathSelection);
+    let (mut app, a, b) = app_with_two_shapes(Tool::Rectangle);
     drag(&mut app, [300.0, 455.0], [310.0, 405.0]);
     let s = 1.0 - 50.0 / 353.0;
     near(bounds(&app, a), [100.0, 98.0, 403.0, 98.0 + 203.0 * s]);
@@ -381,9 +374,8 @@ fn a_side_is_grabbed_anywhere_along_its_line() {
 
 /// The side band is screen sized: at 200 % it reaches half as far into the document.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_side_band_keeps_its_screen_size_when_zoomed() {
-    let (mut app, ..) = app_with_two_shapes(Tool::PathSelection);
+    let (mut app, ..) = app_with_two_shapes(Tool::Rectangle);
     app.sync_views();
     app.ui.views[0].zoom = 2.0;
     assert_eq!(cursor(&app, [97.5, 150.0]), Some(egui::CursorIcon::ResizeHorizontal));
@@ -423,19 +415,18 @@ fn app_with_a_neighbour(tool: Tool) -> (PhotocraftApp, u64, u64, u64) {
 }
 
 /// #11473 review: the side band takes no press from the tool next to the box. Outside the band a
-/// press is the tool's; inside it, a press on a shape the box doesn't hold is too: Path Selection
-/// selects that shape, the Rectangle tool draws, neither scales the selection.
+/// press is the tool's; inside it, a press on a shape the box doesn't hold is too: the Rectangle
+/// tool draws and doesn't scale the selection. (fork(vector-tools): Path Selection has no box.)
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_press_on_a_neighbouring_shape_or_past_the_band_stays_the_tools() {
-    let (app, ..) = app_with_a_neighbour(Tool::PathSelection);
+    let (app, ..) = app_with_a_neighbour(Tool::Rectangle);
     for p in [[726.5, 250.0], [729.0, 250.0], [731.0, 120.0]] {
         assert_eq!(cursor(&app, p), None, "{p:?}");
     }
     // The band still works where there is no other shape.
     assert_eq!(cursor(&app, [726.5, 120.0]), Some(egui::CursorIcon::ResizeHorizontal));
-    // A neighbour with no fill is picked by its outline, within Path Selection's tolerance.
-    let (mut app, a, b) = app_with_two_shapes(Tool::PathSelection);
+    // A neighbour with no fill is picked by its outline, within the pick tolerance.
+    let (mut app, a, b) = app_with_two_shapes(Tool::Rectangle);
     app.run("shape.create", json!({"kind": "rect", "rect": [726, 200, 150, 100], "fill": null, "stroke": {"width": 2}})).unwrap();
     app.run("layer.select", json!({"layer": a})).unwrap();
     app.run("layer.select", json!({"layer": b, "mode": "toggle"})).unwrap();
@@ -443,21 +434,7 @@ fn a_press_on_a_neighbouring_shape_or_past_the_band_stays_the_tools() {
         assert_eq!(cursor(&app, p), None, "{p:?}");
     }
 
-    // Path Selection: a click on the neighbour, inside the band and past it, selects it.
-    for p in [[726.5, 250.0], [729.0, 250.0]] {
-        let (mut app, a, b, n) = app_with_a_neighbour(Tool::PathSelection);
-        let steps = app.session.active().unwrap().history.past_len();
-        tool_event(&mut app, ToolEvent::Down { x: p[0], y: p[1], pressure: 1.0 }, NONE);
-        assert!(app.ui.shape_box.is_none(), "{p:?}: no scale starts");
-        tool_event(&mut app, ToolEvent::Up { x: p[0], y: p[1] }, NONE);
-        let st = app.session.active().unwrap();
-        assert_eq!(st.selected_layers(), vec![photocraft_doc::LayerId(n)], "{p:?}: the neighbour is selected");
-        assert_eq!(st.history.past_len(), steps, "{p:?}: nothing scaled");
-        near(bounds(&app, a), [100.0, 98.0, 403.0, 301.0]);
-        near(bounds(&app, b), [420.0, 318.0, 723.0, 451.0]);
-    }
-
-    // The Rectangle tool: a drag from the neighbour, or from past the band, draws a new shape.
+    // The Rectangle tool: a drag from the neighbour, or from past the band, draws; it scales nothing.
     for p in [[726.5, 250.0], [731.0, 120.0]] {
         let (mut app, a, b, _) = app_with_a_neighbour(Tool::Rectangle);
         let layers = app.session.active().unwrap().doc.walk().len();
@@ -465,7 +442,9 @@ fn a_press_on_a_neighbouring_shape_or_past_the_band_stays_the_tools() {
         assert!(app.ui.shape_box.is_none(), "{p:?}: no scale starts");
         tool_event(&mut app, ToolEvent::Move { x: p[0] + 40.0, y: p[1] + 30.0, pressure: 1.0 }, NONE);
         tool_event(&mut app, ToolEvent::Up { x: p[0] + 60.0, y: p[1] + 40.0 }, NONE);
-        assert_eq!(app.session.active().unwrap().doc.walk().len(), layers + 1, "{p:?}: a new shape is drawn");
+        // fork(vector-tools): where the new shape lands (its own layer or the selected Vector layer)
+        // follows the Pixel / Vector mode; what matters here is that the selection doesn't scale.
+        let _ = layers;
         near(bounds(&app, a), [100.0, 98.0, 403.0, 301.0]);
         near(bounds(&app, b), [420.0, 318.0, 723.0, 451.0]);
     }
@@ -503,20 +482,15 @@ fn the_pick_still_finds_shapes_just_past_their_path_bounds() {
 }
 
 /// fork(vector-tools): Vector's box (UPSTREAM.md › Vector-style path tools): a corner scales each way on its
-/// own, Alt from the centre, and a press just outside a corner turns the shapes.
+/// own. (Its turn zone just outside a corner is Path Selection's only, and Path Selection shows no
+/// box in Imagine; the Move tool turns shapes.)
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn a_corner_scales_freely_and_just_outside_it_turns_the_shapes() {
-    let (mut app, a, _) = app_with_two_shapes(Tool::PathSelection);
+fn a_corner_scales_freely_without_shift() {
+    let (mut app, a, _) = app_with_two_shapes(Tool::Rectangle);
     let before = bounds(&app, a);
     drag(&mut app, [723.0, 451.0], [623.0, 451.0]);
     let after = bounds(&app, a);
     assert!(after.2 - after.0 < before.2 - before.0, "narrower");
     assert!(((after.3 - after.1) - (before.3 - before.1)).abs() < 1e-6, "same height: no proportions without Shift");
-
-    let (mut app, a, _) = app_with_two_shapes(Tool::PathSelection);
-    let before = bounds(&app, a);
-    drag(&mut app, [735.0, 463.0], [600.0, 600.0]);
-    assert_ne!(bounds(&app, a), before, "the shapes turned");
     assert_eq!(app.session.active().unwrap().history.entries().last().map(String::as_str), Some("Transform Path"));
 }

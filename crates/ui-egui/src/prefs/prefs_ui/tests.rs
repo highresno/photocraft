@@ -159,7 +159,6 @@ fn azerbaijani_preferences_search_keeps_dotted_i_and_schema_aliases() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn preferences_dialog_width_follows_its_resizable_area() {
     let prefs = serde_json::json!({"__prefsui": "prefs"});
     let prefs = prefs.as_object().unwrap();
@@ -167,10 +166,12 @@ fn preferences_dialog_width_follows_its_resizable_area() {
     assert_eq!(super::width(prefs, 800.0), Some(800.0));
     // A dialog resized wider than it opens is filled, not left with empty space (#7420).
     assert_eq!(super::width(prefs, 3000.0), Some(3000.0));
+    // fork(toolbar): Keyboard Shortcuts is wider for the Toolbar tab's columns, and stays fixed.
     let shortcuts = serde_json::json!({"__prefsui": "shortcuts"});
-    assert_eq!(super::width(shortcuts.as_object().unwrap(), 3000.0), Some(720.0));
+    let w = super::width(shortcuts.as_object().unwrap(), 3000.0).unwrap();
+    assert!(w > 720.0 && w < 3000.0, "{w}");
+    assert_eq!(super::width(shortcuts.as_object().unwrap(), 400.0), Some(w));
 }
-
 #[test]
 fn preferences_settings_fill_the_dialog_down_to_the_buttons() {
     // The settings area plus the button row (spacing, 8 pt gap, buttons) stays inside what the
@@ -187,109 +188,31 @@ fn preferences_settings_fill_the_dialog_down_to_the_buttons() {
 use super::*;
 use std::sync::{Arc, Mutex};
 
+/// fork(shell): one fixed theme, so Darken / Lighten Interface step its UI Brightness (1 to 10)
+/// and stop at the ends, saved like the slider in Preferences › Interface (UPSTREAM.md › One dark theme).
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn appearance_resolves_both_saved_themes_and_follows_system() {
-    let mut interface = prefs::Interface { appearance_mode: AppearanceMode::Auto, ..prefs::Interface::default() };
-    assert_eq!(selected_theme(&interface, Some(egui::Theme::Dark)), ThemeKind::ProMedium);
-    assert_eq!(selected_theme(&interface, Some(egui::Theme::Light)), ThemeKind::ProLight);
-    interface.dark_theme = DarkTheme::Studio;
-    interface.light_theme = LightTheme::Classic;
-    assert_eq!(selected_theme(&interface, Some(egui::Theme::Dark)), ThemeKind::Studio);
-    assert_eq!(selected_theme(&interface, Some(egui::Theme::Light)), ThemeKind::Classic);
-    interface.appearance_mode = AppearanceMode::Dark;
-    assert_eq!(selected_theme(&interface, Some(egui::Theme::Light)), ThemeKind::Studio);
-    interface.appearance_mode = AppearanceMode::Light;
-    assert_eq!(selected_theme(&interface, Some(egui::Theme::Dark)), ThemeKind::Classic);
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn breeze_themes_are_chosen_by_preference_and_fix_the_matching_mode() {
-    let ctx = egui::Context::default();
-    let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
-    for (id, kind, mode) in [
-        ("breezeLight", ThemeKind::BreezeLight, AppearanceMode::Light),
-        ("breezeDark", ThemeKind::BreezeDark, AppearanceMode::Dark),
-        ("softLight", ThemeKind::SoftLight, AppearanceMode::Light),
-        ("softDark", ThemeKind::SoftDark, AppearanceMode::Dark),
-    ] {
-        app.run("prefs.set", json!({"path": "interface.theme", "value": id})).unwrap();
-        tick(&mut app, &ctx);
-        let interface = app.session.prefs().interface.clone();
-        assert_eq!(interface.appearance_mode, mode, "{id}");
-        assert_eq!(selected_theme(&interface, None), kind, "{id}");
-        assert_eq!(app.ui.theme, kind, "{id}");
-    }
-    // The two slots are independent: choosing the dark one left the light choice alone.
-    assert_eq!(app.session.prefs().interface.light_theme, LightTheme::SoftLight);
-    assert_eq!(app.session.prefs().interface.dark_theme, DarkTheme::SoftDark);
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn auto_uses_native_system_theme_when_egui_does_not_report_one() {
-    let (mut app, _) = app_with_store();
-    app.services.system_theme = Some(Box::new(|_| Some(egui::Theme::Light)));
-    app.run("prefs.set", json!({"path": "interface.appearanceMode", "value": "auto"})).unwrap();
-    app.run("prefs.set", json!({"path": "interface.appearanceMode", "value": "auto"})).unwrap();
-    let ctx = egui::Context::default();
-    tick(&mut app, &ctx);
-    assert_eq!(app.ui.theme, ThemeKind::ProLight);
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn appearance_button_cycles_modes_without_losing_theme_choices() {
-    let ctx = egui::Context::default();
-    let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
-    app.run("prefs.set", json!({"values": {"interface.darkTheme": "studio", "interface.lightTheme": "classic"}})).unwrap();
-    for (mode, visible) in [(AppearanceMode::Auto, ThemeKind::Studio), (AppearanceMode::Light, ThemeKind::Classic), (AppearanceMode::Dark, ThemeKind::Studio)] {
-        cycle_appearance(&mut app, &ctx);
-        assert_eq!(app.session.prefs().interface.appearance_mode, mode);
-        assert_eq!(app.ui.theme, visible);
-        assert_eq!(app.session.prefs().interface.dark_theme, DarkTheme::Studio);
-        assert_eq!(app.session.prefs().interface.light_theme, LightTheme::Classic);
-    }
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn darken_and_lighten_interface_step_through_photoshops_brightnesses_and_stop_at_the_ends() {
+fn darken_and_lighten_interface_step_ui_brightness_and_stop_at_the_ends() {
     let ctx = egui::Context::default();
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     sync_appearance(&mut app, &ctx);
-    assert_eq!(app.ui.theme, ThemeKind::ProMedium, "Photoshop's default brightness");
+    let fixed = app.ui.theme;
+    let level = |app: &PhotocraftApp| app.session.prefs().interface.ui_brightness;
+    let start = level(&app);
+    assert!((1..=10).contains(&start));
     let press = |app: &mut PhotocraftApp, id: &str| crate::menus::invoke(app, &ctx, id, json!({})).unwrap();
-    for expected in [ThemeKind::ProLightGray, ThemeKind::ProLight, ThemeKind::ProLight] {
+    press(&mut app, "view.lightenInterface");
+    assert_eq!(level(&app), start + 1);
+    for _ in 0..12 {
         press(&mut app, "view.lightenInterface");
-        assert_eq!(app.ui.theme, expected);
     }
-    // Saved like a choice in Preferences › Interface: the light slot and the Light appearance.
-    let i = &app.session.prefs().interface;
-    assert_eq!((i.appearance_mode, i.light_theme), (AppearanceMode::Light, LightTheme::ProLight));
-    for expected in [ThemeKind::ProLightGray, ThemeKind::ProMedium, ThemeKind::Pro, ThemeKind::Pro] {
+    assert_eq!(level(&app), 10, "stops at the lightest");
+    for _ in 0..12 {
         press(&mut app, "view.darkenInterface");
-        assert_eq!(app.ui.theme, expected);
     }
-    let i = &app.session.prefs().interface;
-    assert_eq!((i.appearance_mode, i.dark_theme), (AppearanceMode::Dark, DarkTheme::Pro));
-    // Another theme steps from the nearest brightness.
-    for (theme, id, expected) in [
-        ("studio", "view.darkenInterface", ThemeKind::Pro),
-        ("studio", "view.lightenInterface", ThemeKind::ProLightGray),
-        ("classic", "view.darkenInterface", ThemeKind::ProMedium),
-        ("classic", "view.lightenInterface", ThemeKind::ProLight),
-    ] {
-        app.run("prefs.set", json!({"path": "interface.theme", "value": theme})).unwrap();
-        sync_appearance(&mut app, &ctx);
-        press(&mut app, id);
-        assert_eq!(app.ui.theme, expected, "{theme} {id}");
-    }
+    assert_eq!(level(&app), 1, "stops at the darkest");
+    assert_eq!(app.ui.theme, fixed, "the theme itself never changes");
 }
-
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn ctrl_shift_f1_and_f2_darken_and_lighten_the_interface() {
     for (id, shortcut) in [("view.darkenInterface", "Cmd+Shift+F1"), ("view.lightenInterface", "Cmd+Shift+F2")] {
         assert_eq!(crate::shortcuts::default_shortcut(id).as_deref(), Some(shortcut), "{id}");
@@ -297,6 +220,7 @@ fn ctrl_shift_f1_and_f2_darken_and_lighten_the_interface() {
     let ctx = egui::Context::default();
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     sync_appearance(&mut app, &ctx);
+    let start = app.session.prefs().interface.ui_brightness;
     let press = |app: &mut PhotocraftApp, key| {
         let modifiers = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
         let raw = egui::RawInput {
@@ -307,255 +231,18 @@ fn ctrl_shift_f1_and_f2_darken_and_lighten_the_interface() {
         crate::shortcuts::handle(app, &ctx);
         ctx.end_pass().textures_delta.clear();
     };
+    // fork(shell): the keys step the one theme's UI Brightness (UPSTREAM.md › One dark theme).
     press(&mut app, egui::Key::F1);
-    assert_eq!(app.ui.theme, ThemeKind::Pro);
+    assert_eq!(app.session.prefs().interface.ui_brightness, start - 1);
     press(&mut app, egui::Key::F2);
     press(&mut app, egui::Key::F2);
-    assert_eq!(app.ui.theme, ThemeKind::ProLightGray);
+    assert_eq!(app.session.prefs().interface.ui_brightness, start + 1);
 }
-
-fn appearance_frame(app: &mut PhotocraftApp, ctx: &egui::Context, appearance: Option<egui::Theme>) {
-    ctx.run_ui(egui::RawInput { system_theme: appearance, ..Default::default() }, |ui| tick(app, ui.ctx())).textures_delta.clear();
-}
-
-fn assert_palette(ctx: &egui::Context, kind: ThemeKind) {
-    let t = Tokens::get(ctx);
-    assert_eq!(t.kind, kind);
-    for style in [ctx.global_style(), ctx.style_of(egui::Theme::Light), ctx.style_of(egui::Theme::Dark)] {
-        assert_eq!(style.visuals.panel_fill, t.chrome);
-        assert_eq!(style.visuals.window_fill, t.card);
-        assert_eq!(style.visuals.override_text_color, Some(t.text));
-        assert_eq!(style.visuals.widgets.inactive.bg_fill, t.field);
-        assert_eq!(style.visuals.dark_mode, t.dark());
-        assert_eq!(style.text_styles[&egui::TextStyle::Body].size, if t.pro { 12.0 } else { 12.5 });
-    }
-    assert_eq!(ctx.options(|o| o.theme_preference), egui::ThemePreference::System);
-}
-
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn auto_appearance_follows_live_changes_without_saving_resolved_palettes() {
-    for (dark, light) in [(ThemeKind::ProMedium, ThemeKind::StudioLight), (ThemeKind::SolarizedDark, ThemeKind::Adwaita)] {
-        let (mut app, store) = app_with_store();
-        let ctx = egui::Context::default();
-        PhotocraftApp::setup_context(&ctx, Default::default());
-        app.run("prefs.set", json!({"values": {"interface.appearanceMode": "auto", "interface.darkTheme": dark.id(), "interface.lightTheme": light.id()}}))
-            .unwrap();
-        appearance_frame(&mut app, &ctx, Some(egui::Theme::Light));
-        let revision = app.session.prefs.rev();
-        let interface = app.session.prefs().interface.clone();
-        let saved = store.lock().unwrap().clone().unwrap();
-        assert_eq!(stored(&store)["interface"]["appearanceMode"], "auto");
-        let gpu_style = canvas_style(&app);
-        for (appearance, expected) in [(Some(egui::Theme::Light), light), (Some(egui::Theme::Dark), dark), (Some(egui::Theme::Light), light), (None, dark)] {
-            appearance_frame(&mut app, &ctx, appearance);
-            assert_palette(&ctx, expected);
-            assert_eq!(app.ui.theme, expected);
-            assert_eq!(app.session.prefs().interface, interface);
-            assert_eq!(app.session.prefs.rev(), revision);
-            assert_eq!(store.lock().unwrap().as_ref(), Some(&saved));
-            assert_eq!(canvas_style(&app), gpu_style);
-            assert_eq!(pasteboard_color(&app), None);
-        }
-        // A fresh launch resolves its saved Auto choice against the new OS input.
-        for (appearance, expected) in [(Some(egui::Theme::Light), light), (Some(egui::Theme::Dark), dark), (None, dark)] {
-            let (mut restarted, store) = app_with_saved(Some(saved.clone()));
-            let fresh = egui::Context::default();
-            PhotocraftApp::setup_context(&fresh, Default::default());
-            appearance_frame(&mut restarted, &fresh, appearance);
-            assert_palette(&fresh, expected);
-            assert_eq!(restarted.ui.theme, expected);
-            assert_eq!(restarted.session.prefs().interface, interface);
-            assert_eq!(store.lock().unwrap().as_ref(), Some(&saved));
-        }
-        app.run("prefs.set", json!({"values": {"interface.canvasColor": "custom", "interface.canvasCustomColor": "#123456"}})).unwrap();
-        for appearance in [Some(egui::Theme::Light), Some(egui::Theme::Dark)] {
-            appearance_frame(&mut app, &ctx, appearance);
-            assert_eq!(pasteboard_color(&app), Some(Color32::from_rgb(0x12, 0x34, 0x56)));
-            assert_eq!(canvas_style(&app), gpu_style);
-        }
-    }
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn manual_theme_tokens_and_global_styles_stay_fixed_across_os_changes() {
-    let (mut app, store) = app_with_store();
-    let ctx = egui::Context::default();
-    PhotocraftApp::setup_context(&ctx, Default::default());
-    for kind in ThemeKind::ALL {
-        app.run("prefs.set", json!({"path": "interface.theme", "value": kind.id()})).unwrap();
-        appearance_frame(&mut app, &ctx, Some(egui::Theme::Dark));
-        let interface = app.session.prefs().interface.clone();
-        let revision = app.session.prefs.rev();
-        let saved = store.lock().unwrap().clone().unwrap();
-        assert_eq!(interface.appearance_mode, if Tokens::for_kind(kind).dark() { AppearanceMode::Dark } else { AppearanceMode::Light });
-        for appearance in [Some(egui::Theme::Dark), Some(egui::Theme::Light), Some(egui::Theme::Dark), None] {
-            appearance_frame(&mut app, &ctx, appearance);
-            assert_palette(&ctx, kind);
-            assert_eq!(Tokens::get(&ctx), Tokens::for_kind(kind));
-            assert_eq!(app.ui.theme, kind);
-            assert_eq!(app.session.prefs().interface, interface);
-            assert_eq!(app.session.prefs.rev(), revision);
-            assert_eq!(store.lock().unwrap().as_ref(), Some(&saved));
-        }
-    }
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn auto_appearance_replaces_a_restored_egui_dark_pin() {
-    let (mut app, _) = app_with_saved(Some(json!({"interface": {"appearanceMode": "auto"}}).to_string()));
-    let ctx = egui::Context::default();
-    ctx.set_theme(egui::ThemePreference::Dark);
-    assert_eq!(ctx.options(|o| o.theme_preference), egui::ThemePreference::Dark);
-    appearance_frame(&mut app, &ctx, Some(egui::Theme::Light));
-    assert_palette(&ctx, ThemeKind::ProLight);
-    assert_eq!(app.session.prefs().interface.appearance_mode, AppearanceMode::Auto);
-    // A restored pin must also clear when the concrete PhotoCraft palette stays the same.
-    ctx.set_theme(egui::ThemePreference::Dark);
-    appearance_frame(&mut app, &ctx, Some(egui::Theme::Light));
-    assert_eq!(ctx.options(|o| o.theme_preference), egui::ThemePreference::System);
-    assert_palette(&ctx, ThemeKind::ProLight);
-    appearance_frame(&mut app, &ctx, Some(egui::Theme::Dark));
-    assert_palette(&ctx, ThemeKind::ProMedium);
-    assert_eq!(app.session.prefs().interface.appearance_mode, AppearanceMode::Auto);
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn system_theme_menu_choice_stays_checked_as_the_appearance_changes() {
-    let (mut app, store) = app_with_store();
-    let ctx = egui::Context::default();
-    PhotocraftApp::setup_context(&ctx, Default::default());
-    app.run("prefs.set", json!({"values": {"interface.darkTheme": "solarizedDark", "interface.lightTheme": "adwaita"}})).unwrap();
-    appearance_frame(&mut app, &ctx, Some(egui::Theme::Light));
-    crate::menus::invoke(&mut app, &ctx, "window.theme.system", json!({})).unwrap();
-    appearance_frame(&mut app, &ctx, Some(egui::Theme::Light));
-    let interface = app.session.prefs().interface.clone();
-    let saved = store.lock().unwrap().clone().unwrap();
-    let revision = app.session.prefs.rev();
-    for appearance in [Some(egui::Theme::Light), Some(egui::Theme::Dark), None] {
-        appearance_frame(&mut app, &ctx, appearance);
-        let items = crate::menus::menu_items(&app);
-        let item = |id: &str| items.iter().find(|i| i.id == id).unwrap();
-        assert_eq!(item("window.theme.system").checked, Some(true));
-        assert!(item("window.theme.system").enabled);
-        assert_eq!(item("window.theme.system").path, ["Window", "Theme"]);
-        for kind in ThemeKind::ALL {
-            assert_eq!(item(&format!("window.theme.{}", kind.id())).checked, Some(false));
-        }
-        assert_eq!(app.session.prefs().interface.appearance_mode, AppearanceMode::Auto);
-        assert_eq!(app.session.prefs().interface, interface);
-        assert_eq!(app.session.prefs.rev(), revision);
-        assert_eq!(store.lock().unwrap().as_ref(), Some(&saved));
-    }
-    crate::menus::invoke(&mut app, &ctx, "window.theme.solarizedDark", json!({})).unwrap();
-    for appearance in [Some(egui::Theme::Light), Some(egui::Theme::Dark)] {
-        appearance_frame(&mut app, &ctx, appearance);
-        assert_palette(&ctx, ThemeKind::SolarizedDark);
-        let items = crate::menus::menu_items(&app);
-        let item = |id: &str| items.iter().find(|i| i.id == id).unwrap();
-        assert_eq!(item("window.theme.solarizedDark").checked, Some(true));
-        assert_eq!(item("window.theme.system").checked, Some(false));
-        assert_eq!(stored(&store)["interface"]["appearanceMode"], "dark");
-        assert_eq!(app.session.prefs().interface.light_theme, LightTheme::Adwaita);
-    }
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn preferences_interface_offers_and_applies_sync_with_system() {
-    use egui_kittest::{Harness, kittest::Queryable};
-    let (mut app, store) = app_with_store();
-    app.run("prefs.set", json!({"values": {"interface.language": "en", "interface.darkTheme": "solarizedDark", "interface.lightTheme": "adwaita"}})).unwrap();
-    let interface = app.session.prefs().interface.clone();
-    open_preferences(&mut app, "interface");
-    let mut h = Harness::builder().with_size(vec2(1280.0, 800.0)).build_eframe(move |cc| {
-        PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());
-        app
-    });
-    h.input_mut().system_theme = Some(egui::Theme::Light);
-    h.run_steps(4);
-    for label in ["Adwaita", "Adwaita dark", "Solarized dark"] {
-        assert!(h.query_by_label(label).is_some(), "missing theme choice {label}");
-    }
-    h.get_by_value("Dark").click();
-    h.run_steps(2);
-    h.get_by_label("Sync with system").click();
-    h.run_steps(2);
-    h.get_by_label("Apply").click();
-    h.run_steps(4);
-    assert_eq!(h.state().session.prefs().interface.appearance_mode, AppearanceMode::Auto);
-    assert_eq!(h.state().session.prefs().interface.dark_theme, interface.dark_theme);
-    assert_eq!(h.state().session.prefs().interface.light_theme, interface.light_theme);
-    assert_eq!(h.state().session.prefs().interface.theme, interface.theme);
-    assert_palette(&h.ctx, ThemeKind::Adwaita);
-    assert_eq!(stored(&store)["interface"]["appearanceMode"], "auto");
-    let saved = store.lock().unwrap().clone().unwrap();
-    let (mut restarted, reloaded) = app_with_saved(Some(saved.clone()));
-    let fresh = egui::Context::default();
-    PhotocraftApp::setup_context(&fresh, Default::default());
-    appearance_frame(&mut restarted, &fresh, Some(egui::Theme::Dark));
-    assert_palette(&fresh, ThemeKind::SolarizedDark);
-    assert_eq!(restarted.session.prefs().interface.appearance_mode, AppearanceMode::Auto);
-    assert_eq!(restarted.session.prefs().interface.dark_theme, interface.dark_theme);
-    assert_eq!(restarted.session.prefs().interface.light_theme, interface.light_theme);
-    assert_eq!(restarted.session.prefs().interface.theme, interface.theme);
-    assert_eq!(reloaded.lock().unwrap().as_ref(), Some(&saved));
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn theme_star_saves_favorite_and_menu_groups_it() {
-    use egui_kittest::{Harness, kittest::Queryable};
-    let (mut app, _) = app_with_store();
-    open_preferences(&mut app, "interface");
-    let mut h = Harness::builder().with_size(vec2(1280.0, 800.0)).build_eframe(move |cc| {
-        PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());
-        app
-    });
-    h.run_steps(4);
-    h.get_by_label("Classic").hover();
-    h.run_steps(2);
-    h.get_by_label("Add to favorites: Classic").click();
-    h.run_steps(2);
-    h.get_by_label("Apply").click();
-    h.run_steps(2);
-    assert_eq!(h.state().session.prefs().interface.favorite_themes, vec![SavedTheme::Classic]);
-    assert!(h.query_by_label("Remove from favorites: Classic").is_some());
-    let (light, dark) = favorite_theme_groups(&[SavedTheme::Studio, SavedTheme::Classic, SavedTheme::Adwaita]);
-    assert_eq!(light, vec![ThemeKind::Classic, ThemeKind::Adwaita]);
-    assert_eq!(dark, vec![ThemeKind::Studio]);
-}
-
-/// The favourite star badge overhangs its swatch; showing it on hover must not move the swatches
-/// after it, or the row would shift under the pointer.
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn theme_star_badge_on_hover_does_not_move_the_next_swatch() {
-    use egui_kittest::{Harness, kittest::Queryable};
-    let (mut app, _) = app_with_store();
-    open_preferences(&mut app, "interface");
-    let mut h = Harness::builder().with_size(vec2(1280.0, 800.0)).build_eframe(move |cc| {
-        PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());
-        app
-    });
-    h.run_steps(4);
-    let first = h.get_by_label("Classic").rect();
-    let next = h.get_by_label("Adwaita").rect();
-    h.hover_at(first.right_top() + vec2(-3.0, 3.0));
-    h.run_steps(3);
-    assert!(h.query_by_label("Add to favorites: Classic").is_some(), "the badge shows while the swatch is hovered");
-    assert_eq!(h.get_by_label("Classic").rect(), first);
-    assert_eq!(h.get_by_label("Adwaita").rect(), next);
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn preferences_interface_shows_language_without_scrolling() {
-    // #2532: in a small window the theme cards filled the page and Language sat out of view
-    // below them. Like Photoshop, Presentation follows Appearance and both fit.
+    // #2532: in a small window the theme cards filled the page and Language sat out of view.
+    // fork(shell): Photo has no theme cards (UPSTREAM.md › One dark theme); Language still shows
+    // above the dialog's button without scrolling, after the UI Brightness row.
     use egui_kittest::{Harness, kittest::Queryable};
     let (mut app, _) = app_with_store();
     app.run("prefs.set", json!({"values": {"interface.language": "en"}})).unwrap();
@@ -566,20 +253,15 @@ fn preferences_interface_shows_language_without_scrolling() {
     });
     h.run_steps(4);
     let language = h.query_all_by_label("Language").next().expect("the Language row").rect();
-    let dark = h.query_all_by_label("Dark Theme").next().expect("the dark theme row").rect();
-    let ok = h.get_by_label("OK").rect();
-    assert!(dark.bottom() < language.top(), "Presentation {language:?} follows the theme swatches {dark:?}");
-    assert!(language.bottom() < ok.top() - 20.0, "Language {language:?} must show above the buttons {ok:?} without scrolling");
-    // Every theme in the option lists gets a swatch, Breeze included.
-    for (id, _) in LIGHT_THEME_OPTIONS.iter().chain(DARK_THEME_OPTIONS) {
-        let label = choice_label(id);
-        assert!(h.query_by_label(&label).is_some(), "missing theme swatch {label}");
+    let brightness = h.query_all_by_label("UI Brightness").next().expect("the UI Brightness row").rect();
+    let close = close_button(&h).rect();
+    assert!(brightness.bottom() < language.top(), "Presentation {language:?} follows Appearance {brightness:?}");
+    assert!(language.bottom() < close.top() - 20.0, "Language {language:?} must show above the button {close:?} without scrolling");
+    for gone in ["Light Theme", "Dark Theme", "Appearance Mode"] {
+        assert!(h.query_all_by_label(gone).next().is_none(), "no {gone} row");
     }
-    assert!(h.query_by_label("Breeze light").is_some() && h.query_by_label("Breeze dark").is_some());
 }
-
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn preferences_interface_search_hides_rows_and_skips_empty_groups() {
     use egui_kittest::{Harness, kittest::Queryable};
     let render = |search: &str| {
@@ -598,22 +280,22 @@ fn preferences_interface_search_hides_rows_and_skips_empty_groups() {
 
     let h = render("language");
     assert!(shown(&h, "Language") && shown(&h, "Presentation"));
-    for gone in ["Appearance", "Appearance Mode", "Dark Theme", "Options", "UI scale"] {
+    for gone in ["UI Brightness", "Options", "UI scale"] {
         assert!(!shown(&h, gone), "\"language\" must not show {gone}");
     }
 
-    let h = render("theme");
-    assert!(shown(&h, "Appearance") && shown(&h, "Light Theme") && shown(&h, "Dark Theme") && shown(&h, "Breeze dark"));
-    for gone in ["Appearance Mode", "Presentation", "Language", "Options"] {
-        assert!(!shown(&h, gone), "\"theme\" must not show {gone}");
+    // fork(shell): the one theme's UI Brightness replaces the theme rows (UPSTREAM.md › One dark theme).
+    let h = render("brightness");
+    assert!(shown(&h, "UI Brightness"));
+    for gone in ["Presentation", "Language", "Options"] {
+        assert!(!shown(&h, gone), "\"brightness\" must not show {gone}");
     }
 
     let h = render("");
-    for group in ["Appearance", "Appearance Mode", "Presentation", "Options", "UI scale"] {
+    for group in ["UI Brightness", "Presentation", "Options", "UI scale"] {
         assert!(shown(&h, group), "an empty search shows {group}");
     }
 }
-
 fn app_with_store() -> (PhotocraftApp, Arc<Mutex<Option<String>>>) {
     app_with_saved(None)
 }
@@ -638,6 +320,40 @@ fn app_on(store: &Arc<Mutex<Option<String>>>, fail: Arc<std::sync::atomic::Atomi
         ..Default::default()
     };
     PhotocraftApp::new(photocraft_engine::Session::new(), services)
+}
+
+/// fork(toolbar): the Pen and shape tools' path/shape mode follows the Pixel / Vector switch at
+/// start (UPSTREAM.md › Pixel / Vector toolbar switch), so it is not upstream's default. Tests of
+/// upstream's remembered tool options compare everything else.
+fn without_pen_modes(o: &crate::state::ToolOptions) -> crate::state::ToolOptions {
+    let d = crate::state::ToolOptions::default();
+    crate::state::ToolOptions {
+        vector_mode: d.vector_mode,
+        shape_mode: d.shape_mode,
+        hr_pixel_modes: d.hr_pixel_modes,
+        hr_vector_modes: d.hr_vector_modes,
+        ..o.clone()
+    }
+}
+
+/// `stored(..)["toolOptions"]` without the pen modes the Pixel / Vector switch sets (see above).
+fn stored_tool_options(store: &Arc<Mutex<Option<String>>>) -> Value {
+    let mut v = stored(store)["toolOptions"].clone();
+    if let Some(o) = v.as_object_mut() {
+        for k in ["vector_mode", "shape_mode", "hr_pixel_modes", "hr_vector_modes"] {
+            o.remove(k);
+        }
+        if o.is_empty() {
+            return Value::Null;
+        }
+    }
+    v
+}
+
+/// fork(shell): Preferences' own Close button (the window's close box carries the same name).
+fn close_button<'a>(h: &'a egui_kittest::Harness<'_, PhotocraftApp>) -> egui_kittest::Node<'a> {
+    use egui_kittest::kittest::Queryable;
+    h.query_all_by_label("Close").max_by(|a, b| a.rect().bottom().total_cmp(&b.rect().bottom())).expect("the Close button")
 }
 
 fn stored(store: &Arc<Mutex<Option<String>>>) -> Value {
@@ -838,25 +554,28 @@ fn saving_keeps_preferences_another_instance_changed() {
 fn failed_preference_saves_are_retried() {
     use std::sync::atomic::{AtomicBool, Ordering};
     let store = Arc::new(Mutex::new(None));
-    let fail = Arc::new(AtomicBool::new(true));
+    let fail = Arc::new(AtomicBool::new(false));
     let mut app = app_on(&store, fail.clone());
+    // fork(shell): Photo's first frame saves the preferences it settles at start (the one fixed
+    // theme, the pen modes); that write goes through before the storage fails.
     tick(&mut app, &egui::Context::default());
-    app.run("prefs.set", json!({"values": {"interface.theme": "studio"}})).unwrap();
+    fail.store(true, Ordering::Relaxed);
+    app.run("prefs.set", json!({"values": {"performance.historyStates": 12}})).unwrap();
     // The write fails: reported, and retried after a backoff rather than marked saved.
     assert_eq!(persist(&mut app, 100.0), Some(SAVE_RETRY_S));
     assert!(app.ui.status.starts_with("Couldn't save preferences: storage is full") && app.ui.status_error);
-    assert!(store.lock().unwrap().is_none());
+    assert_ne!(stored(&store)["performance"]["historyStates"], 12, "not written");
     assert_eq!(persist(&mut app, 101.0), Some(1.0), "not due yet");
     // Storage works again: the pending change is written without another edit.
     fail.store(false, Ordering::Relaxed);
     assert_eq!(persist(&mut app, 102.0), None);
-    assert_eq!(stored(&store)["interface"]["theme"], "studio");
+    assert_eq!(stored(&store)["performance"]["historyStates"], 12);
     assert_eq!(app.ui.status, "Preferences saved");
     assert_eq!(persist(&mut app, 103.0), None, "nothing left to save");
 
     // A persistent failure backs off up to a cap and raises a notice once.
     fail.store(true, Ordering::Relaxed);
-    app.run("prefs.set", json!({"values": {"interface.theme": "classic"}})).unwrap();
+    app.run("prefs.set", json!({"values": {"performance.historyStates": 13}})).unwrap();
     let mut now = 200.0;
     let mut delays = Vec::new();
     for _ in 0..6 {
@@ -867,11 +586,11 @@ fn failed_preference_saves_are_retried() {
     assert_eq!(delays, [2.0, 4.0, 8.0, 16.0, SAVE_RETRY_MAX_S, SAVE_RETRY_MAX_S]);
     assert_eq!(app.ui.notices.iter().filter(|n| n.error && n.title == "Preferences can't be saved").count(), 1);
     // A newer change retries sooner than the backoff, but not on every frame.
-    app.run("prefs.set", json!({"values": {"interface.theme": "pro"}})).unwrap();
+    app.run("prefs.set", json!({"values": {"performance.historyStates": 14}})).unwrap();
     assert_eq!(persist(&mut app, now - 29.0), Some(1.0));
     fail.store(false, Ordering::Relaxed);
     assert_eq!(persist(&mut app, now - 28.0), None);
-    assert_eq!(stored(&store)["interface"]["theme"], "pro");
+    assert_eq!(stored(&store)["performance"]["historyStates"], 14);
     assert!(app.ui.notices.is_empty(), "the notice goes once preferences are saved");
 }
 
@@ -941,7 +660,6 @@ fn scale_preferences_and_monitor_changes_apply_live() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn intermediate_ui_scale_choices_can_be_applied_from_preferences() {
     use egui_kittest::{Harness, kittest::Queryable};
     let (mut app, store) = app_with_store();
@@ -957,8 +675,7 @@ fn intermediate_ui_scale_choices_can_be_applied_from_preferences() {
         h.get_by_value(current).click();
         h.run_steps(2);
         h.get_by_label(label).click();
-        h.run_steps(2);
-        h.get_by_label("Apply").click();
+        // fork(shell): applied as it is picked, no Apply button.
         h.run_steps(4);
         assert_eq!(h.state().session.prefs().interface.ui_scale.name(), value);
         assert_eq!(stored(&store)["interface"]["uiScale"], value);
@@ -1051,7 +768,6 @@ fn brush_picker_view_survives_a_restart() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn selected_tool_survives_a_restart_without_option_changes() {
     use crate::state::Tool;
     let (mut app, store) = app_with_store();
@@ -1073,7 +789,7 @@ fn selected_tool_survives_a_restart_without_option_changes() {
         let (app2, _) = app_with_saved(store.lock().unwrap().clone());
         assert_eq!(app2.ui.tool, tool, "restored before the first frame");
         assert_eq!(app2.ui.group_tool(tool.key()), Some(tool));
-        assert_eq!(app2.ui.tool_options, crate::state::ToolOptions::default());
+        assert_eq!(without_pen_modes(&app2.ui.tool_options), crate::state::ToolOptions::default());
     }
 }
 
@@ -1280,7 +996,6 @@ fn damaged_group_tools_keep_what_reads_back() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn tool_options_survive_a_restart() {
     let (mut app, store) = app_with_store();
     let ctx = egui::Context::default();
@@ -1291,7 +1006,7 @@ fn tool_options_survive_a_restart() {
     crate::tool_memory::persist(&mut app, &ctx);
     tick(&mut app, &ctx);
     // Only what differs from the defaults is stored.
-    assert_eq!(stored(&store)["toolOptions"], json!({"move_auto_select": false, "feather": 12.0, "transform_interpolation": "nearestNeighbor"}));
+    assert_eq!(stored_tool_options(&store), json!({"move_auto_select": false, "feather": 12.0, "transform_interpolation": "nearestNeighbor"}));
     let saved = store.lock().unwrap().clone().unwrap();
     let (mut app2, _) = app_with_saved(Some(saved));
     tick(&mut app2, &ctx);
@@ -1312,7 +1027,6 @@ fn tool_options_survive_a_restart() {
 /// #6212: a remembered value its options-bar field could never hold is clamped to the
 /// field's range (or takes the default) rather than reaching the tool.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn remembered_tool_options_are_clamped_to_their_fields() {
     let ctx = egui::Context::default();
     let hostile = json!({"toolOptions": {
@@ -1331,7 +1045,7 @@ fn remembered_tool_options_are_clamped_to_their_fields() {
     // A good value is left alone, and in-range defaults never change (nothing to save).
     let (mut app2, _) = app_with_saved(Some(json!({"toolOptions": {"feather": 12.5}}).to_string()));
     tick(&mut app2, &ctx);
-    assert_eq!(app2.ui.tool_options, crate::state::ToolOptions { feather: 12.5, ..d.clone() });
+    assert_eq!(without_pen_modes(&app2.ui.tool_options), crate::state::ToolOptions { feather: 12.5, ..d.clone() });
     let mut def = d.clone();
     crate::tool_memory::sanitize(&mut def);
     assert_eq!(def, d);
@@ -1426,7 +1140,6 @@ fn the_saved_brush_owner_follows_the_saved_last_brush() {
 /// #6212: a damaged or hand-edited `toolBrushes` never panics: what reads back loads (clamped
 /// to the options bar's ranges), the rest is skipped and those tools start from the brush.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn remembered_tool_brushes_survive_damage() {
     use crate::state::Tool;
     let ctx = egui::Context::default();
@@ -1452,13 +1165,12 @@ fn remembered_tool_brushes_survive_damage() {
     let (mut app, _) = app_with_saved(Some("{not json".into()));
     tick(&mut app, &ctx);
     assert!(app.ui.tool_brushes.is_empty());
-    assert_eq!(app.ui.tool_options, crate::state::ToolOptions::default());
+    assert_eq!(without_pen_modes(&app.ui.tool_options), crate::state::ToolOptions::default());
 }
 
 /// #6212: Reset Tool forgets that tool's remembered options and brush; Reset All Tools
 /// forgets every tool's: each painting tool keeps only its own starting brush (#11810).
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn reset_tools_clear_the_remembered_options_and_brushes() {
     use crate::state::Tool;
     let (mut app, store) = app_with_store();
@@ -1495,12 +1207,12 @@ fn reset_tools_clear_the_remembered_options_and_brushes() {
     crate::tool_memory::persist(&mut app, &ctx);
     tick(&mut app, &ctx);
     let saved = stored(&store);
-    assert!(saved["toolOptions"].is_null(), "{saved}");
+    assert!(stored_tool_options(&store).is_null(), "{saved}");
     let starting =
         |brushes: &[(Tool, photocraft_engine::BrushSettings)]| brushes.iter().all(|(t, b)| *b == crate::paint_mouse::fresh_brush(*t, b) && b.size != 77.0);
     assert!(starting(&app.ui.tool_brushes), "{saved}");
     let (app2, _) = app_with_saved(store.lock().unwrap().clone());
-    assert_eq!(app2.ui.tool_options, crate::state::ToolOptions::default());
+    assert_eq!(without_pen_modes(&app2.ui.tool_options), crate::state::ToolOptions::default());
     assert!(!app2.ui.tool_brushes.is_empty() && starting(&app2.ui.tool_brushes), "remembered across a restart");
 }
 
@@ -1641,28 +1353,24 @@ fn unimplemented_preferences_are_hidden_from_the_dialog() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn preferences_persist_through_services_and_theme_follows() {
+fn preferences_persist_through_services() {
+    // fork(shell): one fixed theme (UPSTREAM.md › One dark theme): upstream's theme half of this
+    // test is gone; the settings still save and load, and a saved theme name changes nothing.
     let (mut app, store) = app_with_store();
     let ctx = egui::Context::default();
     tick(&mut app, &ctx);
+    let fixed = app.ui.theme;
     app.run("prefs.set", json!({"values": {"interface.theme": "studioLight", "performance.historyStates": 12}})).unwrap();
     tick(&mut app, &ctx);
-    assert_eq!(app.ui.theme, ThemeKind::StudioLight);
+    assert_eq!(app.ui.theme, fixed);
     let saved = store.lock().unwrap().clone().unwrap();
     assert!(saved.contains("\"historyStates\": 12"));
     // A new app instance loads them.
-    let (mut app2, store2) = app_with_saved(Some(saved));
+    let (mut app2, _) = app_with_saved(Some(saved));
     tick(&mut app2, &ctx);
     assert_eq!(app2.session.prefs().performance.history_states, 12);
-    assert_eq!(app2.ui.theme, ThemeKind::StudioLight);
-    // Picking a theme from the Window menu becomes the preference.
-    crate::menus::invoke(&mut app2, &ctx, "window.theme.classic", json!({})).unwrap();
-    tick(&mut app2, &ctx);
-    assert_eq!(app2.session.prefs().interface.theme, Theme::Classic);
-    assert!(store2.lock().unwrap().as_ref().unwrap().contains("classic"));
+    assert_eq!(app2.ui.theme, fixed);
 }
-
 #[test]
 fn preset_export_dialog_offers_tool_presets() {
     use egui_kittest::{Harness, kittest::Queryable};
@@ -1726,13 +1434,11 @@ fn preferences_dialog_round_trip() {
     assert_eq!(app.session.prefs().performance.history_states, 50);
 }
 
+/// fork(shell): Preferences apply each change as it is made and save it, with one Close button
+/// instead of OK / Cancel / Apply (UPSTREAM.md › Preferences apply instantly).
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn preferences_apply_button_saves_without_closing_and_cancel_keeps_applied_values() {
-    use egui_kittest::{
-        Harness,
-        kittest::{NodeT, Queryable},
-    };
+fn preferences_apply_each_change_live_and_close_keeps_them() {
+    use egui_kittest::{Harness, kittest::Queryable};
 
     let (mut app, store) = app_with_store();
     app.run("prefs.set", json!({"values": {"interface.language": "en", "type.smartQuotes": false}})).unwrap();
@@ -1742,58 +1448,43 @@ fn preferences_apply_button_saves_without_closing_and_cancel_keeps_applied_value
         app
     });
     h.run_steps(4);
-    assert!(h.get_by_label("Apply").accesskit_node().is_disabled());
+    for gone in ["OK", "Cancel", "Apply"] {
+        assert!(h.query_by_label(gone).is_none(), "no {gone} button");
+    }
 
     let values = h.state_mut().ui.dialog_mut(id).unwrap().fields.get_mut("values").unwrap();
-    values["interface"]["appearanceMode"] = json!("light");
-    values["interface"]["lightTheme"] = json!("studioLight");
     values["interface"]["uiFontSize"] = json!("large");
     values["performance"]["historyStates"] = json!(12);
-    h.run_steps(2);
-    assert!(!h.get_by_label("Apply").accesskit_node().is_disabled());
-    h.get_by_label("Apply").click();
     h.run_steps(4);
 
-    assert_eq!(h.state().session.prefs().performance.history_states, 12);
-    assert_eq!(h.state().ui.theme, ThemeKind::StudioLight);
+    assert_eq!(h.state().session.prefs().performance.history_states, 12, "applied without a button");
     assert_eq!(h.ctx.fonts(|f| f.definitions().font_data["Inter"].tweak.scale), 16.0 / 12.0);
     assert!(!h.state().session.prefs().type_.smart_quotes, "hidden settings round-trip unchanged");
     let d = h.state().ui.dialogs.iter().find(|d| d.id == id).unwrap();
-    assert_eq!(d.fields["section"], "interface");
-    assert_eq!(d.fields["values"]["performance"]["historyStates"], 12);
-    assert!(h.get_by_label("Apply").accesskit_node().is_disabled());
+    assert_eq!(d.fields["section"], "interface", "the dialog stays open");
+    assert!(!preferences_changed(h.state(), &d.fields), "nothing is left pending");
     let saved: Value = serde_json::from_str(store.lock().unwrap().as_ref().unwrap()).unwrap();
     assert_eq!(saved["performance"]["historyStates"], 12);
-    assert_eq!(saved["interface"]["appearanceMode"], "light");
-    assert_eq!(saved["interface"]["lightTheme"], "studioLight");
     assert_eq!(saved["interface"]["uiFontSize"], "large");
 
-    // Repeated Apply starts from the validated values, not the dialog's original snapshot.
+    // The next change starts from the applied values, and Close keeps everything.
     h.state_mut().ui.dialog_mut(id).unwrap().fields.get_mut("values").unwrap()["performance"]["historyStates"] = json!(22);
-    h.run_steps(2);
-    h.get_by_label("Apply").click();
     h.run_steps(4);
-    assert_eq!(h.state().session.prefs().performance.history_states, 22);
-    h.state_mut().ui.dialog_mut(id).unwrap().fields.get_mut("values").unwrap()["performance"]["historyStates"] = json!(33);
-    h.state_mut().ui.dialog_mut(id).unwrap().fields.get_mut("values").unwrap()["interface"]["uiFontSize"] = json!("tiny");
-    h.run_steps(2);
-    h.get_by_label("Cancel").click();
+    close_button(&h).click();
     h.run_steps(4);
     assert!(h.state().ui.dialogs.iter().all(|d| d.id != id));
     assert_eq!(h.state().session.prefs().performance.history_states, 22);
-    assert_eq!(h.ctx.fonts(|f| f.definitions().font_data["Inter"].tweak.scale), 16.0 / 12.0);
     let saved = store.lock().unwrap().clone().unwrap();
     let (mut restarted, _) = app_with_saved(Some(saved));
     tick(&mut restarted, &egui::Context::default());
     assert_eq!(restarted.session.prefs().performance.history_states, 22);
-    assert_eq!(restarted.ui.theme, ThemeKind::StudioLight);
     assert_eq!(restarted.session.prefs().interface.ui_font_size, prefs::UiFontSize::Large);
 }
-
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn system_title_bar_explains_next_launch_and_preserves_apply_and_cancel() {
+fn system_title_bar_explains_next_launch_and_saves_at_once() {
+    // fork(shell): the setting applies and saves as it is clicked (no Apply), but the window
+    // itself only changes at the next launch.
     use egui_kittest::{Harness, kittest::Queryable};
 
     let (mut app, store) = app_with_store();
@@ -1812,10 +1503,6 @@ fn system_title_bar_explains_next_launch_and_preserves_apply_and_cancel() {
         h.get_by_label("System title bar").click();
         h.run_steps(4);
         assert_eq!(h.state().ui.dialogs.iter().find(|d| d.id == id).unwrap().fields["values"]["interface"]["systemTitleBar"], desired);
-        assert_eq!(h.state().session.prefs().interface.system_title_bar, !desired, "the draft is not applied yet");
-        h.get_by_label("Applies at next launch.");
-        h.get_by_label("Apply").click();
-        h.run_steps(4);
         assert_eq!(h.state().session.prefs().interface.system_title_bar, desired);
         assert_eq!(stored(&store)["interface"]["systemTitleBar"], desired);
         assert!(h.state().custom_titlebar, "do not change the current window or restart it");
@@ -1823,16 +1510,11 @@ fn system_title_bar_explains_next_launch_and_preserves_apply_and_cancel() {
         assert_eq!(reloaded.session.prefs().interface.system_title_bar, desired);
         h.get_by_label("Applies at next launch.");
     }
-    h.get_by_label("System title bar").click();
-    h.run_steps(4);
-    h.get_by_label("Cancel").click();
+    close_button(&h).click();
     h.run_steps(4);
     assert!(h.state().ui.dialogs.iter().all(|d| d.id != id));
-    assert!(!h.state().session.prefs().interface.system_title_bar);
-    assert_eq!(stored(&store)["interface"]["systemTitleBar"], false);
     assert!(h.state().custom_titlebar);
 }
-
 /// #7939: switching Rendering Mode waits for the next launch, and says so next to the setting.
 #[test]
 fn rendering_mode_explains_next_launch() {
@@ -1896,18 +1578,15 @@ fn preferences_confirm_after_apply_commits_later_edits() {
     assert_eq!(app.session.prefs().units_and_rulers.rulers, prefs::Unit::Inches);
 }
 
-/// #11120: a live theme change made while Preferences is open survives Apply (and OK) of an
-/// unrelated setting, and the next draft shows it.
+/// #11120: a change made elsewhere while Preferences is open survives Apply (and OK) of an
+/// unrelated setting, and the next draft shows it. fork(shell): live apply relies on this merge;
+/// the theme is fixed here, so History States (by command) is the setting changed elsewhere.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn preferences_apply_keeps_a_live_theme_change_made_while_open() {
-    let ctx = egui::Context::default();
+fn preferences_apply_keeps_a_live_change_made_while_open() {
     for ok in [false, true] {
         let (mut app, store) = app_with_store();
-        app.set_theme(&ctx, ThemeKind::Studio);
         let id = open_preferences(&mut app, "interface");
-        assert_eq!(app.ui.dialog_mut(id).unwrap().fields["values"]["interface"]["theme"], "studio");
-        app.set_theme(&ctx, ThemeKind::Classic);
+        app.run("prefs.set", json!({"path": "performance.historyStates", "value": 30})).unwrap();
         assert!(!preferences_changed(&app, &app.ui.dialogs.iter().find(|d| d.id == id).unwrap().fields), "a change made elsewhere is not a dialog edit");
         app.ui.dialog_mut(id).unwrap().fields.get_mut("values").unwrap()["interface"]["uiScale"] = json!("200");
         assert!(preferences_changed(&app, &app.ui.dialogs.iter().find(|d| d.id == id).unwrap().fields));
@@ -1917,79 +1596,46 @@ fn preferences_apply_keeps_a_live_theme_change_made_while_open() {
         } else {
             apply(&mut app, id).unwrap();
             let d = app.ui.dialogs.iter().find(|d| d.id == id).unwrap();
-            assert_eq!(d.fields["values"]["interface"]["theme"], "classic", "the next draft follows the live theme");
+            assert_eq!(d.fields["values"]["performance"]["historyStates"], 30, "the next draft follows the live change");
             assert!(!preferences_changed(&app, &d.fields));
         }
         let p = app.session.prefs();
-        assert_eq!((p.interface.theme, p.interface.ui_scale), (Theme::Classic, prefs::UiScale::P200), "ok: {ok}");
-        assert_eq!(app.ui.theme, ThemeKind::Classic);
-        tick(&mut app, &ctx);
+        assert_eq!((p.performance.history_states, p.interface.ui_scale), (30, prefs::UiScale::P200), "ok: {ok}");
+        tick(&mut app, &egui::Context::default());
         let saved = stored(&store);
-        assert_eq!((saved["interface"]["theme"].as_str(), saved["interface"]["uiScale"].as_str()), (Some("classic"), Some("200")));
+        assert_eq!((saved["performance"]["historyStates"].as_u64(), saved["interface"]["uiScale"].as_str()), (Some(30), Some("200")));
     }
 }
-
 /// A setting edited both in the dialog and elsewhere while it is open takes the dialog's value.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn preferences_apply_prefers_the_dialog_edit_of_a_setting_changed_elsewhere() {
-    let ctx = egui::Context::default();
     let (mut app, store) = app_with_store();
-    app.set_theme(&ctx, ThemeKind::Studio);
     let id = open_preferences(&mut app, "interface");
-    app.set_theme(&ctx, ThemeKind::Classic);
-    app.ui.dialog_mut(id).unwrap().fields.get_mut("values").unwrap()["interface"]["theme"] = json!("studioLight");
+    app.run("prefs.set", json!({"path": "performance.historyStates", "value": 30})).unwrap();
+    app.ui.dialog_mut(id).unwrap().fields.get_mut("values").unwrap()["performance"]["historyStates"] = json!(12);
     apply(&mut app, id).unwrap();
-    assert_eq!(app.session.prefs().interface.theme, Theme::StudioLight);
-    // The dialog's value is the one shown (from the next frame) and saved, not only the one held.
-    tick(&mut app, &ctx);
-    assert_eq!(app.ui.theme, ThemeKind::StudioLight);
-    assert_eq!(stored(&store)["interface"]["theme"].as_str(), Some("studioLight"));
+    assert_eq!(app.session.prefs().performance.history_states, 12);
+    tick(&mut app, &egui::Context::default());
+    assert_eq!(stored(&store)["performance"]["historyStates"].as_u64(), Some(12));
 }
-
-/// Apply makes the committed values the next base: a live change made after one Apply survives
-/// the next one too.
+/// Apply makes the committed values the next base: a change made elsewhere after one Apply
+/// survives the next one too.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn preferences_apply_twice_keeps_each_live_change() {
-    let ctx = egui::Context::default();
     let (mut app, store) = app_with_store();
-    app.set_theme(&ctx, ThemeKind::Studio);
     let id = open_preferences(&mut app, "interface");
-    app.set_theme(&ctx, ThemeKind::Classic);
+    app.run("prefs.set", json!({"path": "performance.historyStates", "value": 30})).unwrap();
     app.ui.dialog_mut(id).unwrap().fields.get_mut("values").unwrap()["interface"]["uiScale"] = json!("200");
     apply(&mut app, id).unwrap();
-    app.set_theme(&ctx, ThemeKind::StudioLight);
+    app.run("prefs.set", json!({"path": "performance.historyStates", "value": 40})).unwrap();
     app.ui.dialog_mut(id).unwrap().fields.get_mut("values").unwrap()["interface"]["uiScale"] = json!("150");
     apply(&mut app, id).unwrap();
     let p = app.session.prefs();
-    assert_eq!((p.interface.theme, p.interface.ui_scale), (Theme::StudioLight, prefs::UiScale::P150));
-    assert_eq!(app.ui.theme, ThemeKind::StudioLight);
-    tick(&mut app, &ctx);
+    assert_eq!((p.performance.history_states, p.interface.ui_scale), (40, prefs::UiScale::P150));
+    tick(&mut app, &egui::Context::default());
     let saved = stored(&store);
-    assert_eq!((saved["interface"]["theme"].as_str(), saved["interface"]["uiScale"].as_str()), (Some("studioLight"), Some("150")));
+    assert_eq!((saved["performance"]["historyStates"].as_u64(), saved["interface"]["uiScale"].as_str()), (Some(40), Some("150")));
 }
-
-/// The merge is not about the theme: a setting changed elsewhere (History States, by command)
-/// survives Apply of a theme edited in the dialog.
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn preferences_apply_keeps_a_setting_changed_elsewhere_beside_a_dialog_theme_edit() {
-    let ctx = egui::Context::default();
-    let (mut app, store) = app_with_store();
-    app.set_theme(&ctx, ThemeKind::Studio);
-    let id = open_preferences(&mut app, "interface");
-    app.run("prefs.set", json!({"path": "performance.historyStates", "value": 30})).unwrap();
-    app.ui.dialog_mut(id).unwrap().fields.get_mut("values").unwrap()["interface"]["theme"] = json!("classic");
-    apply(&mut app, id).unwrap();
-    let p = app.session.prefs();
-    assert_eq!((p.interface.theme, p.performance.history_states), (Theme::Classic, 30));
-    tick(&mut app, &ctx);
-    assert_eq!(app.ui.theme, ThemeKind::Classic);
-    let saved = stored(&store);
-    assert_eq!((saved["interface"]["theme"].as_str(), saved["performance"]["historyStates"].as_u64()), (Some("classic"), Some(30)));
-}
-
 /// A Preferences dialog without `__base` (opened before it was kept) commits its draft as it is:
 /// a change made elsewhere meanwhile is not kept.
 #[test]
@@ -2493,7 +2139,6 @@ fn tool_colors_ignore_invalid_swatches_without_losing_valid_preferences() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn reset_section_on_type_keeps_the_favourite_fonts() {
     // The favourites are the font menu's library, not a Type setting.
     use egui_kittest::{Harness, kittest::Queryable};
@@ -2508,7 +2153,8 @@ fn reset_section_on_type_keeps_the_favourite_fonts() {
     h.run_steps(4);
     h.get_by_label("Reset Section").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    // fork(shell): Preferences has one Close button (settings apply as they change).
+    close_button(&h).click();
     h.run_steps(4);
     let prefs = h.state().session.prefs().type_.clone();
     assert!(prefs.smart_quotes, "the Type settings are reset");

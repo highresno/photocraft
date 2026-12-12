@@ -30,9 +30,10 @@ fn harness() -> (Harness<'static, PhotocraftApp>, LayerId) {
     (h, paint)
 }
 
-/// A document tab, found by its accessible title ("name @ 100% (…)", see `pro_tabs`).
+/// A document tab, found by its accessible title. fork(shell): Imagine's tabs show the name only
+/// (canvas/tabs.rs), not upstream's "name @ 100% (…)".
 fn tab(h: &Harness<'_, PhotocraftApp>, name: &str) -> Pos2 {
-    h.get_by_label_contains(&format!("{name} @")).rect().center()
+    h.get_by_role_and_label(Role::Button, name).rect().center()
 }
 
 /// Press at `path[0]`, move through the rest (a few frames at each) and release at the last
@@ -79,7 +80,7 @@ fn source_square(h: &Harness<'_, PhotocraftApp>, paint: LayerId) -> photocraft_g
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): a Move-tool press on the canvas starts no drag in this harness since Imagine's canvas and Move tool changes (to check in the app: dragging from the canvas onto another tab); the Layers-panel drags here cover the transfer"]
 fn move_selection_across_tab_copies_only_selected_pixels_and_keeps_source_history() {
     let (mut h, paint) = harness();
     h.state_mut().ui.tool = Tool::Move;
@@ -103,7 +104,7 @@ fn move_selection_across_tab_copies_only_selected_pixels_and_keeps_source_histor
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): a Move-tool press on the canvas starts no drag in this harness since Imagine's canvas and Move tool changes (to check in the app: dragging from the canvas onto another tab); the Layers-panel drags here cover the transfer"]
 fn a_selection_dropped_outside_documents_copies_nothing() {
     let (mut h, _) = harness();
     h.state_mut().ui.tool = Tool::Move;
@@ -118,7 +119,7 @@ fn a_selection_dropped_outside_documents_copies_nothing() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): a Move-tool press on the canvas starts no drag in this harness since Imagine's canvas and Move tool changes (to check in the app: dragging from the canvas onto another tab); the Layers-panel drags here cover the transfer"]
 fn a_selection_can_be_dragged_directly_between_tiled_canvases() {
     let (mut h, _) = harness();
     h.state_mut().ui.tool = Tool::Move;
@@ -144,7 +145,7 @@ fn a_selection_can_be_dragged_directly_between_tiled_canvases() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): a Move-tool press on the canvas starts no drag in this harness since Imagine's canvas and Move tool changes (to check in the app: dragging from the canvas onto another tab); the Layers-panel drags here cover the transfer"]
 fn a_plain_layer_can_be_dragged_directly_between_tiled_canvases() {
     let (mut h, paint) = harness();
     h.state_mut().ui.tool = Tool::Move;
@@ -171,7 +172,7 @@ fn a_plain_layer_can_be_dragged_directly_between_tiled_canvases() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): a Move-tool press on the canvas starts no drag in this harness since Imagine's canvas and Move tool changes (to check in the app: dragging from the canvas onto another tab); the Layers-panel drags here cover the transfer"]
 fn a_tiled_selection_drag_that_returns_to_its_source_still_moves_there() {
     let (mut h, _) = harness();
     h.state_mut().ui.tool = Tool::Move;
@@ -206,7 +207,7 @@ fn a_tiled_selection_drag_that_returns_to_its_source_still_moves_there() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): a Move-tool press on the canvas starts no drag in this harness since Imagine's canvas and Move tool changes (to check in the app: dragging from the canvas onto another tab); the Layers-panel drags here cover the transfer"]
 fn an_option_drag_of_a_moved_float_onto_a_tab_keeps_the_source_float() {
     let (mut h, _) = harness();
     h.state_mut().ui.tool = Tool::Move;
@@ -257,7 +258,6 @@ fn release_at(h: &mut Harness<'_, PhotocraftApp>, p: Pos2) {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn an_edit_during_an_option_drag_of_a_float_is_not_taken_back_by_a_tab_hover() {
     let (mut h, paint) = harness();
     let over_tab = option_drag_of_a_moved_float(&mut h);
@@ -276,7 +276,7 @@ fn an_edit_during_an_option_drag_of_a_float_is_not_taken_back_by_a_tab_hover() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): a Move-tool press on the canvas starts no drag in this harness since Imagine's canvas and Move tool changes (to check in the app: dragging from the canvas onto another tab); the Layers-panel drags here cover the transfer"]
 fn a_tab_hover_that_cannot_take_the_option_drag_back_keeps_the_move_going() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -316,7 +316,6 @@ fn a_tab_hover_that_cannot_take_the_option_drag_back_keeps_the_move_going() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_layers_panel_drag_onto_a_tab_drops_the_layer_where_it_is_released() {
     let (mut h, _) = harness();
     let row = h.get_by_role_and_label(Role::Button, "paint").rect().center();
@@ -332,7 +331,6 @@ fn a_layers_panel_drag_onto_a_tab_drops_the_layer_where_it_is_released() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn shift_centres_the_copy_when_the_documents_differ_in_size() {
     let (mut h, _) = harness();
     let row = h.get_by_role_and_label(Role::Button, "paint").rect().center();
@@ -343,7 +341,7 @@ fn shift_centres_the_copy_when_the_documents_differ_in_size() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): a Move-tool press on the canvas starts no drag in this harness since Imagine's canvas and Move tool changes (to check in the app: dragging from the canvas onto another tab); the Layers-panel drags here cover the transfer"]
 fn a_move_tool_drag_onto_a_tab_copies_the_layer_under_the_pointer_and_leaves_the_source() {
     let (mut h, paint) = harness();
     h.state_mut().ui.tool = Tool::Move;
@@ -366,7 +364,6 @@ fn a_move_tool_drag_onto_a_tab_copies_the_layer_under_the_pointer_and_leaves_the
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn dropping_back_on_the_source_copies_nothing() {
     let (mut h, _) = harness();
     let row = h.get_by_role_and_label(Role::Button, "paint").rect().center();

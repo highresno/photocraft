@@ -48,12 +48,14 @@ upstream tests it switched off or adapted. In the app he sees the fixes themselv
   `/mnt/project-files/upstream/upstream-prs-siden-v0.23.1.md` (project files, not in the repo);
   round 1 proposal: `/mnt/project-files/upstream/runde1-forslag.md`.
 - **Switched-off tests**: an `#[ignore = "fork(upstream-fixes): <reason>"]` on the upstream test.
-  Two reasons are used: "checks upstream UI that Photo replaced or changed on purpose (2026-12-06
-  audit, UPSTREAM.md › Tests)" (479) and "needs fonts or a GPU adapter the cloud test machine
-  lacks (2026-12-06 audit)" (26). Tests of one specific feature name that feature's area too
-  (`fork(upstream-fixes, shell)`, `fork(upstream-fixes, live-effects)`). Other areas own a few of
-  their own (`fork(menus-prompts)`: 3 crop task bar tests; `fork(live-effects)`: 1 convert
-  profile test).
+  The generic reason "checks upstream UI that Photo replaced or changed on purpose (2026-12-06
+  audit, UPSTREAM.md › Tests)" is left on ~315 tests in the smaller files; the 10 biggest files
+  were gone through on 2026-12-12 and every ignore left there says its own reason (CJK font,
+  GPU adapter, geometry to re-measure, Move drag in the harness). "needs fonts or a GPU adapter
+  the cloud test machine lacks (2026-12-06 audit)" stays on ~11 tests elsewhere. Tests of one
+  specific feature name that feature's area too (`fork(upstream-fixes, shell)`,
+  `fork(upstream-fixes, live-effects)`). Other areas own a few of their own
+  (`fork(menus-prompts)`: 3 crop task bar tests; `fork(live-effects)`: 1 convert profile test).
 - **Adapted tests**: where Imagine changes behaviour on purpose and the test still guards
   something, the upstream test is changed to the new behaviour with a
   `// fork(upstream-fixes, <area>):` comment, rather than ignored.
@@ -134,10 +136,16 @@ compose test helper turns off. Removing this area breaks nothing in the app.
 
 ## Known weaknesses
 
-- 479 upstream UI tests are switched off with one generic reason, so nobody can tell per test
-  which fork change replaced it, and a later real regression in that upstream UI would not show.
-- 26 tests are off everywhere because the cloud lacks fonts/GPU, although they could run on
-  Magnus's PC.
+- ~315 upstream UI tests in the smaller files still carry the one generic reason, so nobody can
+  tell per test which fork change replaced it (the next files to go through: vector_ui/tests,
+  smart_filter_rows, file_dialog, shape_dialog, transform_controls_pointer, props_layout…).
+- ~25 tests need a CJK font or a GPU the cloud lacks, although they could run on Magnus's PC.
+- 8 Layer transfer tests: a Move-tool press on the canvas starts no drag in the test harness;
+  whether dragging from the canvas onto another tab still works in the app is unchecked.
+- The Vector-style shape box's turn zone (`rotate_hit`) needs Path Selection, which shows no box
+  in Imagine, so that code can't run (the Move tool turns shapes instead).
+- 68 UI lib tests failed on 2026-12-12 in files this area didn't touch (blend dropdowns, menus,
+  shortcuts, mask thumbnails, layer % sliders…), from fork changes since 2026-12-06.
 - Full sync is far behind (v0.23.1; upstream v0.24.3+, ~457 conflicting files at #22005), so each
   round of fixes gets harder to port as upstream's code moves on.
 - `compose` `advanced_tests::layer_mask_hides_effects` failed from 2026-12-08 to 2026-12-12
@@ -153,3 +161,5 @@ compose test helper turns off. Removing this area breaks nothing in the app.
   `experimental` first (tag `stable-20261208-1958`).
 - 2026-12-12: area review: ignore reasons and adapted-test comments tagged `fork(upstream-fixes)`,
   compose stroke test fixed, wrong "upstream titles" in the community lists corrected.
+- 2026-12-12: the 10 biggest switched-off test files gone through (179 ignores → 31 with their
+  own reasons, 27 tests of gone UI deleted, the rest adapted); UPSTREAM.md › Tests.

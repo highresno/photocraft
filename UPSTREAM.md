@@ -1890,6 +1890,23 @@ the same commit. Format:
   and Mask outputs test lists Effect Mask; the save-progress tab test finds any of the tab's
   accessibility nodes (Photo lists it twice). Engine lib + integration + panic_hunt green, UI lib
   green.
+- 2026-12-12 (feature review job J8, "fix everything"): the 10 biggest switched-off files gone
+  through: Preferences, SVG Smart Object, Vector paint, Rasterize prompt, New Document, Shape box,
+  Type canvas, Layer transfer, Layer rows, Docking, plus `panels.rs` (toolbar/title). 179 ignores
+  there → 31; 27 tests of UI that is gone deleted (themes and Apply in Preferences, the Studio
+  lock button, Layer Style from the fx button, toolbar header/Quick Mask buttons, Studio floating
+  Properties, the drawn document title, choose-an-editor and Convert-to-Smart-Object prompts,
+  preset-resolution cards, screen pick in the colour popover); ~120 adapted to Imagine and running
+  again (UI Brightness, live Preferences with Close, Vector/AI/PDF Smart Objects editing in
+  Imagine/Illustrator, painting a type/SO/fill layer on a new layer, filters live on type, the card
+  prompts, New Document cards and Add/Delete presets, compact colour picker, Shift for proportions
+  in the shape box, the fork's tab labels and toolbar slots). The 31 left each say why: a CJK
+  font the cloud lacks (14), a GPU (1), upstream row/dock geometry to re-measure (8), and canvas
+  Move drags onto another tab (8: the press starts no drag in the test harness; check in the app).
+  Also fixed: `failed_preference_saves_are_retried` and `the_eyes_on_the_effects_rows_...` (failing
+  since earlier fork changes). Production code: only `prefs_ui.rs` test-only imports.
+  Whole UI lib 2026-12-12: 6670 pass; 68 failures in other files came from other fork changes
+  before this job (listed to the feature-docs thread).
 - Why: Magnus 2026-12-06 picked "switch off the old ones, fix the real faults".
 - Files: the test files themselves (`git grep -n 'ignore = "fork(upstream-fixes' crates`).
 - On sync: upstream changes to an ignored test merge as usual; if upstream deletes one, drop it.

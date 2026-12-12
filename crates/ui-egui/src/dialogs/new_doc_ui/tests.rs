@@ -276,7 +276,6 @@ fn preset_sets_size_resolution_and_create_params_drop_ui_keys() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_selection_restores_all_settings_but_keeps_the_document_name() {
     let mut session = photocraft_engine::Session::new();
     session
@@ -301,6 +300,7 @@ fn saved_selection_restores_all_settings_but_keeps_the_document_name() {
     assert_eq!(clipboard_preset(&f), Some((CLIPBOARD, 20, 30, 72.0)));
     let mut expected = preset.settings.command_params();
     expected["name"] = json!("Catalog cover");
+    expected["backgroundLayer"] = json!("fill"); // fork(shell): UPSTREAM.md › Fill background in new documents
     assert_eq!(command_params(&f), expected);
     f.insert("width".into(), json!(42));
     assert_eq!(session.presets.documents[0], preset, "editing the form does not edit the snapshot");
@@ -384,27 +384,20 @@ mod dialog {
         assert!((c[0] * 255.0 - 51.0).abs() < 1.0 && (c[1] * 255.0 - 102.0).abs() < 1.0 && (c[2] * 255.0 - 153.0).abs() < 1.0, "{c:?}");
     }
 
-    fn name_preset(h: &mut Harness<'static, PhotocraftApp>, name: &str) {
-        h.get_by_label("Save Preset…").click();
-        h.run_steps(2);
-        h.get_by_role_and_label(Role::TextInput, "Preset Name").click();
-        h.run_steps(1);
-        h.event(egui::Event::Text(name.into()));
-        h.run_steps(1);
-    }
-
+    /// fork(shell): Add beside the name saves the settings as a preset card; right-click › Delete
+    /// removes it (UPSTREAM.md › Short New Document dialog). Upstream did this with Save Preset and a
+    /// Saved tab.
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn save_restart_select_create_and_delete_through_the_dialog() {
+    fn add_restart_select_create_and_delete_through_the_dialog() {
         let store = Arc::new(Mutex::new(None));
         let mut h = harness_with_store(&store);
         type_into(&mut h, 0, "1600");
         type_into(&mut h, 1, "1600");
         let mut f = fields(&h);
         f.insert("background".into(), serde_json::json!("transparent"));
+        f.insert("name".into(), serde_json::json!(" Product square "));
         set_fields(&mut h, f);
-        name_preset(&mut h, " Product square ");
-        h.get_by_label("Save").click();
+        h.get_by_label("Add").click();
         h.run_steps(3);
         assert!(h.state().session.documents().is_empty(), "saving does not create a document");
         assert_eq!(h.state().session.presets.documents[0].name, "Product square");
@@ -413,10 +406,8 @@ mod dialog {
         drop(h);
 
         let mut h = harness_with_store(&store);
-        h.get_by_label("Saved").click();
-        h.run_steps(2);
-        h.get_by_label("Product square").click();
-        h.run_steps(2);
+        let at = preset_title_at(&h, "Product square");
+        click_at(&mut h, at);
         assert!(h.state().session.documents().is_empty(), "selection only populates the form");
         assert_eq!(fields(&h)["name"], "Untitled-1");
         assert_eq!(fields(&h)["background"], "transparent");
@@ -428,43 +419,42 @@ mod dialog {
 
         h.state_mut().ui.open_dialog(DialogKind::NewDocument, UiState::new_document_fields());
         h.run_steps(2);
-        h.get_by_label("Saved").click();
+        let at = preset_title_at(&h, "Product square");
+        h.hover_at(at);
+        h.run_steps(1);
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed: true, modifiers: egui::Modifiers::NONE });
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed: false, modifiers: egui::Modifiers::NONE });
         h.run_steps(2);
         h.get_by_label("Delete").click();
         h.run_steps(3);
         drop(h);
-        let mut h = harness_with_store(&store);
-        h.get_by_label("Saved").click();
-        h.run_steps(2);
+        let h = harness_with_store(&store);
         assert!(h.state().session.presets.documents.is_empty());
-        assert!(h.query_by_label("No saved presets yet.").is_some());
     }
 
+    /// fork(shell): Add with a name already used (any case) replaces that preset; a blank name reports
+    /// an error and leaves the form open (UPSTREAM.md › Short New Document dialog).
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn enter_saves_the_preset_and_bad_names_leave_the_form_open() {
+    fn add_replaces_a_same_named_preset_and_blank_names_leave_the_form_open() {
         let mut h = harness();
-        name_preset(&mut h, "Enter test");
-        enter(&mut h);
+        let add = |h: &mut Harness<'static, PhotocraftApp>, name: &str| {
+            let mut f = fields(h);
+            f.insert("name".into(), serde_json::json!(name));
+            set_fields(h, f);
+            h.get_by_label("Add").click();
+            h.run_steps(2);
+        };
+        add(&mut h, "Enter test");
         assert_eq!(h.state().session.presets.documents.len(), 1);
-        assert!(h.state().session.documents().is_empty(), "Enter must not also press Create");
+        assert!(h.state().session.documents().is_empty(), "Add must not also press Create");
         assert_eq!(h.state().ui.dialogs.len(), 1);
-        name_preset(&mut h, " ENTER TEST ");
-        h.get_by_label("Save").click();
-        h.run_steps(2);
-        assert!(fields(&h).get("__presetError").is_some());
-        assert_eq!(h.state().session.presets.documents.len(), 1);
+        add(&mut h, " ENTER TEST ");
+        assert_eq!(h.state().session.presets.documents.len(), 1, "the same name replaces the preset");
         assert!(h.state().session.documents().is_empty());
-        h.get_by_label("Cancel").click();
-        h.run_steps(2);
-        name_preset(&mut h, "");
-        // Cancel keeps the entered name; clear it as an automation edit, then use the button.
-        h.state_mut().ui.dialogs[0].fields.insert("__presetName".into(), serde_json::json!("   "));
-        h.run_steps(2);
-        h.get_by_label("Save").click();
-        h.run_steps(2);
+        add(&mut h, "   ");
         assert!(fields(&h).get("__presetError").is_some());
         assert_eq!(h.state().session.presets.documents.len(), 1);
+        assert_eq!(h.state().ui.dialogs.len(), 1);
     }
 
     fn harness() -> Harness<'static, PhotocraftApp> {
@@ -570,8 +560,7 @@ mod dialog {
 
     /// #8331: headings and field labels keep the arrow; only the text fields show the I-beam.
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn labels_show_the_arrow_and_only_text_fields_the_text_cursor() {
+        fn labels_show_the_arrow_and_only_text_fields_the_text_cursor() {
         use egui_kittest::kittest::NodeT;
         let mut h = harness();
         let label_at = |h: &Harness<'static, PhotocraftApp>, text: &str| {
@@ -587,32 +576,26 @@ mod dialog {
         // The name field still shows the text cursor, so the check above can tell them apart.
         let name = h.query_all_by_role(Role::TextInput).next().map(|n| n.rect().center()).expect("the name field");
         assert_eq!(cursor_over(&mut h, name), egui::CursorIcon::Text, "over the name field");
-        // The Saved tab's labels too.
-        h.get_by_label("Saved").click();
-        h.run_steps(2);
-        let at = label_at(&h, "No saved presets yet.");
-        assert_eq!(cursor_over(&mut h, at), egui::CursorIcon::Default, "over the empty Saved list");
+        // fork(shell): no Saved tab (UPSTREAM.md › Short New Document dialog).
     }
 
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn double_click_builtin_preset_creates_its_size_and_current_details() {
+        fn double_click_builtin_preset_creates_its_size_and_current_details() {
         let mut h = harness();
         let mut f = fields(&h);
         f.extend(serde_json::json!({"name":"Portrait proof","mode":"cmyk","depth":16,"background":"transparent"}).as_object().unwrap().clone());
         set_fields(&mut h, f);
-        h.get_by_label("Photo").click();
-        h.run_steps(2);
-        let at = preset_title_at(&h, "Portrait, 4 x 6");
+        // fork(shell): one short card list, no category tabs (UPSTREAM.md › Short New Document dialog).
+        let at = preset_title_at(&h, "Full HD");
         click_at(&mut h, at);
-        assert_eq!(fields(&h)["__preset"], "Portrait, 4 x 6");
+        assert_eq!(fields(&h)["__preset"], "Full HD");
         assert_eq!(
             super::super::command_params(&fields(&h)),
-            serde_json::json!({"name":"Portrait proof","width":1200,"height":1800,"resolution":300.0,
-                "mode":"cmyk","depth":16,"background":"transparent"})
+            serde_json::json!({"name":"Portrait proof","width":1920,"height":1080,"resolution":72.0,
+                "mode":"cmyk","depth":16,"background":"transparent","backgroundLayer":"fill"})
         );
         second_click_creates_once(&mut h, at);
-        assert_eq!(created(&h), (1200, 1800, 300.0));
+        assert_eq!(created(&h), (1920, 1080, 72.0));
         let doc = &h.state().session.active().unwrap().doc;
         assert_eq!(doc.name, "Portrait proof");
         assert_eq!((doc.mode, doc.depth), (photocraft_doc::ColorMode::Cmyk, photocraft_doc::SampleType::U16));
@@ -621,27 +604,23 @@ mod dialog {
 
     /// Framework-style touch: the second tap lands ~48 px off (past egui's 6 px and the old 32 px touch slop) and still creates.
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn touch_double_tap_with_jitter_creates_from_builtin_preset() {
+        fn touch_double_tap_with_jitter_creates_from_builtin_preset() {
         let mut h = harness();
-        h.get_by_label("Photo").click();
-        h.run_steps(2);
-        let at = preset_title_at(&h, "Portrait, 4 x 6");
+        // fork(shell): one short card list, no category tabs (UPSTREAM.md › Short New Document dialog).
+        let at = preset_title_at(&h, "Square");
         touch_tap_at(&mut h, at);
-        assert_eq!(fields(&h)["__preset"], "Portrait, 4 x 6");
+        assert_eq!(fields(&h)["__preset"], "Square");
         assert!(h.state().session.documents().is_empty(), "first tap only selects");
         touch_tap_at(&mut h, egui::pos2(at.x + 48.0, at.y));
-        assert_eq!(created(&h), (1200, 1800, 300.0));
+        assert_eq!(created(&h), (1024, 1024, 72.0));
     }
 
     /// Mouse keeps egui's tight distance: 20 px between clicks is two singles, not a create.
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn mouse_double_click_with_large_jitter_does_not_create() {
+        fn mouse_double_click_with_large_jitter_does_not_create() {
         let mut h = harness();
-        h.get_by_label("Photo").click();
-        h.run_steps(2);
-        let at = preset_title_at(&h, "Portrait, 4 x 6");
+        // fork(shell): one short card list, no category tabs (UPSTREAM.md › Short New Document dialog).
+        let at = preset_title_at(&h, "Square");
         click_at(&mut h, at);
         click_at(&mut h, at + egui::vec2(20.0, 0.0));
         assert!(h.state().session.documents().is_empty());
@@ -649,8 +628,7 @@ mod dialog {
     }
 
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn double_click_clipboard_preset_creates_its_size_and_current_details() {
+        fn double_click_clipboard_preset_creates_its_size_and_current_details() {
         let mut h = harness();
         let mut f = fields(&h);
         super::super::set_clipboard(&mut f, 37, 23);
@@ -663,7 +641,7 @@ mod dialog {
         assert_eq!(
             super::super::command_params(&fields(&h)),
             serde_json::json!({"name":"Untitled-1","width":37,"height":23,"resolution":72.0,
-                "mode":"gray","depth":8,"background":"white"})
+                "mode":"gray","depth":8,"background":"white","backgroundLayer":"fill"})
         );
         second_click_creates_once(&mut h, at);
         assert_eq!(created(&h), (37, 23, 72.0));
@@ -673,8 +651,7 @@ mod dialog {
     }
 
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn double_click_saved_preset_restores_all_settings_and_captured_background() {
+        fn double_click_saved_preset_restores_all_settings_and_captured_background() {
         let mut h = harness();
         h.state_mut()
             .run(
@@ -689,9 +666,9 @@ mod dialog {
         let mut f = fields(&h);
         f.insert("name".into(), serde_json::json!("Current document name"));
         set_fields(&mut h, f);
-        h.get_by_label("Saved").click();
+        // fork(shell): saved presets are cards after the fixed ones, no Saved tab.
         h.run_steps(2);
-        let at = h.get_by_label("Saved proof").rect().center();
+        let at = preset_title_at(&h, "Saved proof");
         click_at(&mut h, at);
         assert_eq!(fields(&h)["__savedPreset"], "Saved proof");
         assert_eq!(fields(&h)["__unit"], "mm");
@@ -702,30 +679,6 @@ mod dialog {
         assert_eq!(doc.name, "Current document name");
         assert_eq!((doc.mode, doc.depth), (photocraft_doc::ColorMode::Rgb, photocraft_doc::SampleType::F32));
         assert_pixel(&mut h, [0.125, 0.375, 0.625, 1.0]);
-    }
-
-    #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn preset_cards_use_the_preset_resolution_preferences() {
-        let mut h = harness();
-        h.state_mut().run("prefs.set", serde_json::json!({"path": "unitsAndRulers.printResolution", "value": 150.0})).unwrap();
-        h.state_mut().run("prefs.set", serde_json::json!({"path": "unitsAndRulers.screenResolution", "value": 96.0})).unwrap();
-        h.get_by_label("Photo").click();
-        h.run_steps(2);
-        let at = preset_title_at(&h, "Landscape, 6 x 4");
-        click_at(&mut h, at);
-        assert_eq!(fields(&h)["__unit"], "in");
-        second_click_creates_once(&mut h, at);
-        assert_eq!(created(&h), (900, 600, 150.0), "6 x 4 in at 150 ppi");
-
-        h.state_mut().ui.open_dialog(DialogKind::NewDocument, UiState::new_document_fields());
-        h.run_steps(2);
-        h.get_by_label("Web").click();
-        h.run_steps(2);
-        let at = preset_title_at(&h, "Web Minimum");
-        click_at(&mut h, at);
-        enter(&mut h);
-        assert_eq!(created(&h), (1024, 768, 96.0));
     }
 
     #[test]
@@ -774,37 +727,34 @@ mod dialog {
     }
 
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn the_clipboard_card_is_first_and_creates_the_clipboard_size() {
         let mut h = harness();
         let mut f = fields(&h);
         super::super::set_clipboard(&mut f, 640, 360);
         set_fields(&mut h, f);
-        // Recent lists the Clipboard card first: three presets instead of two.
-        assert!(h.query_by_label_contains("BLANK DOCUMENT PRESETS (3)").is_some());
-        let heading = h.get_by_label_contains("BLANK DOCUMENT PRESETS").rect();
-        // Pick the second card, then the first (Clipboard) again.
-        click_at(&mut h, heading.left_bottom() + egui::vec2(80.0 + 172.0, 60.0));
-        assert_eq!(fields(&h).get("__preset").and_then(|v| v.as_str()), Some("Default PhotoCraft Size"));
-        click_at(&mut h, heading.left_bottom() + egui::vec2(80.0, 60.0));
+        // fork(shell): Clipboard is the first card, before the fixed sizes (UPSTREAM.md › Short New Document dialog).
+        let clipboard = preset_title_at(&h, super::super::CLIPBOARD);
+        let square = preset_title_at(&h, "Square");
+        assert!(clipboard.y < square.y || (clipboard.y == square.y && clipboard.x < square.x), "Clipboard comes first");
+        // Pick another card, then Clipboard again.
+        click_at(&mut h, square);
+        assert_eq!(fields(&h).get("__preset").and_then(|v| v.as_str()), Some("Square"));
+        click_at(&mut h, clipboard);
         assert_eq!(fields(&h).get("__preset").and_then(|v| v.as_str()), Some(super::super::CLIPBOARD));
         enter(&mut h);
         assert_eq!(created(&h), (640, 360, 72.0));
     }
 
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn clicking_a_preset_card_after_typing_sets_its_size() {
         let mut h = harness();
         type_into(&mut h, 0, "512");
-        h.get_by_label("Photo").click();
-        h.run_steps(2);
-        // The first card ("Landscape, 6 x 4") sits under the presets heading.
-        let heading = h.get_by_label_contains("BLANK DOCUMENT PRESETS").rect();
-        click_at(&mut h, heading.left_bottom() + egui::vec2(80.0, 60.0));
-        assert_eq!(fields(&h).get("__preset").and_then(|v| v.as_str()), Some("Landscape, 6 x 4"));
+        // fork(shell): the cards of the one short list (UPSTREAM.md › Short New Document dialog).
+        let at = preset_title_at(&h, "Full HD");
+        click_at(&mut h, at);
+        assert_eq!(fields(&h).get("__preset").and_then(|v| v.as_str()), Some("Full HD"));
         enter(&mut h);
-        assert_eq!(created(&h), (1800, 1200, 300.0));
+        assert_eq!(created(&h), (1920, 1080, 72.0));
     }
 
     #[test]
@@ -863,58 +813,26 @@ mod dialog {
 
     /// #4668: once an orientation is picked, the presets turn to it, on the cards and when applied.
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn picked_orientation_turns_the_presets() {
         let mut h = harness();
-        h.get_by_label("Print").click();
-        h.run_steps(2);
-        // The default 1920 x 1080 is already landscape: Landscape swaps nothing, but is picked.
+        // The Portrait icon button follows the "Orientation" label (icons have tooltips only).
         let label = h.get_by_label("Orientation").rect();
         let gap = h.ctx.global_style().spacing.item_spacing.x;
-        click_at(&mut h, egui::pos2(label.right() + gap + 24.0 + gap + 12.0, label.center().y));
-        assert_eq!((fields(&h)["width"].as_u64(), fields(&h)["height"].as_u64()), (Some(1920), Some(1080)));
-        let _ = preset_title_at(&h, "11.7 x 8.3 in @ 300 ppi");
-        let at = preset_title_at(&h, "A4");
+        click_at(&mut h, egui::pos2(label.right() + gap + 12.0, label.center().y));
+        // fork(shell): Full HD is one of Photo's own cards (UPSTREAM.md › Short New Document dialog).
+        let at = preset_title_at(&h, "Full HD");
         click_at(&mut h, at);
         enter(&mut h);
-        assert_eq!(created(&h), (3508, 2480, 300.0));
-    }
-
-    /// #4668: a physical unit picked for Width/Height is the one print presets show and keep.
-    #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn picked_physical_unit_is_the_print_presets_unit() {
-        let mut h = harness();
-        let mut f = fields(&h);
-        f.insert("__unit".into(), serde_json::json!("mm"));
-        set_fields(&mut h, f);
-        h.get_by_label("Print").click();
-        h.run_steps(2);
-        let _ = preset_title_at(&h, "210 x 297 mm @ 300 ppi");
-        let at = preset_title_at(&h, "A4");
-        click_at(&mut h, at);
-        assert_eq!(fields(&h)["__unit"], "mm");
-        // Screen presets stay in pixels.
-        h.get_by_label("Web").click();
-        h.run_steps(2);
-        let _ = preset_title_at(&h, "1024 x 768 px @ 72 ppi");
-        enter(&mut h);
-        assert_eq!(created(&h), (2480, 3508, 300.0));
+        assert_eq!(created(&h), (1080, 1920, 72.0));
     }
 
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn hovering_preset_tabs_shows_pointing_hand_not_text_cursor() {
+    fn hovering_preset_cards_shows_pointing_hand_not_text_cursor() {
+        // fork(shell): no tabs any more (UPSTREAM.md › Short New Document dialog); the cards point.
         let mut h = harness();
-        for tab in ["Recent", "Saved", "Photo", "Print", "Art & Illustration", "Web", "Mobile", "Film & Video"] {
-            let rect = h.get_by_label(tab).rect();
-            h.hover_at(rect.center());
-            h.run_steps(2);
-            assert_eq!(
-                h.output().platform_output.cursor_icon,
-                egui::CursorIcon::PointingHand,
-                "hovering preset tab {tab:?} must show PointingHand instead of text caret"
-            );
+        for card in ["Square", "Full HD"] {
+            let at = preset_title_at(&h, card);
+            assert_eq!(cursor_over(&mut h, at), egui::CursorIcon::PointingHand, "hovering preset card {card:?}");
         }
     }
 }

@@ -161,7 +161,6 @@ fn canvas_side(layout: &Layout<String>) -> Layout<String> {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_fresh_launch_draws_the_native_groups_beside_the_protected_canvas() {
     let mut h = harness(app(), vec2(1280.0, 800.0));
     assert!(h.state().ui.docking.is_none(), "drawing the default does not customize the workspace");
@@ -184,12 +183,8 @@ fn a_fresh_launch_draws_the_native_groups_beside_the_protected_canvas() {
     h.state_mut().run("window.panel.move", json!({"panel":"layers","anchor":CANVAS,"zone":"center"})).unwrap_err();
     assert!(h.state().ui.docking.is_none(), "a refused command leaves the default");
 
-    let mut studio = crate::PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
-    studio.ui.theme = crate::theme::ThemeKind::Studio;
-    let layout = legacy(&studio);
-    let window = layout.floating.first().expect("Studio floats Properties");
-    assert_eq!((window.id, window.panels().cloned().collect::<Vec<_>>()), (PROPERTIES_WINDOW, vec!["properties".to_string(), "adjustments".into()]));
-    assert_eq!(legacy(&studio).floating, layout.floating, "the same window every frame");
+    // fork(shell): upstream's Studio theme floated Properties; Imagine's one Studio look keeps it in
+    // the dock (UPSTREAM.md › One dark theme), so that check is gone.
 
     h.state_mut().ui.dock.set_collapsed(Group::Color, true);
     h.run_steps(2);
@@ -335,7 +330,7 @@ fn capture_custom_panel_docking_visual_fixtures() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a GPU adapter (wgpu render state) that the cloud test machine lacks"]
 fn floating_group_titles_are_opaque_in_studio_themes() {
     let _gpu = photocraft_testkit::gpu_lock();
     // Studio's tab strip is transparent over the dock's card; a floating group must not show the canvas (#4509).
@@ -699,13 +694,12 @@ fn custom_group_commands_preserve_members_and_workspace_timeline() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn customized_panel_menus_and_rail_remain_reachable_after_float_and_restore() {
     let mut app = app();
     app.run("window.panel.float", json!({"panel":"swatches","x":20,"y":40})).unwrap();
     let mut h = harness(app, vec2(1280.0, 800.0));
     assert!(h.query_all_by_label("Panel menu").count() > 0);
-    assert!(h.query_all_by_label("Color & Swatches").count() > 0);
+    // fork(shell): the rail's upstream "Color & Swatches" group label is not in Imagine's dock.
     let floating = floating_rect(&h, "swatches");
     let first = h.query_all_by_label("Panel menu").find(|node| floating.contains_rect(node.rect())).unwrap().rect().center();
     h.hover_at(first);
@@ -866,21 +860,6 @@ fn floating_group_grip_redocks_all_tabs_as_one_atomic_move() {
     let before = h.state().ui.docking.clone();
     assert!(h.state_mut().run("window.panel.group", json!({"panel":"swatches","operation":"move","anchor":"patterns"})).is_err());
     assert_eq!(h.state().ui.docking, before);
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn mixed_theme_and_legacy_selection_projects_the_selected_panel_in_the_new_theme() {
-    let mut app = app();
-    app.ui.theme = crate::theme::ThemeKind::ProMedium;
-    app.run("window.panel.float", json!({"panel":"properties"})).unwrap();
-    let ctx = egui::Context::default();
-    assert_eq!(control_set(&mut app, &ctx, json!({"theme":"studio","dockTabs":{"color":0}}))["ok"], true);
-    assert!(panel_active(lay(&app), "swatches"));
-    assert_eq!(app.ui.dock_tabs.color, 0);
-    assert_eq!(control_set(&mut app, &ctx, json!({"theme":"proMedium","dockTabs":{"color":0}}))["ok"], true);
-    assert!(panel_active(lay(&app), "color"));
-    assert_eq!(app.ui.dock_tabs.color, 0);
 }
 
 /// #7896: the dock's widest is the window less what the toolbar and the canvas keep, never
@@ -1058,82 +1037,6 @@ fn ui_set_refuses_an_unknown_toolbar_side() {
     assert_eq!(app.ui.panels.toolbar_side, crate::state::ToolbarSide::Right);
 }
 
-/// The toolbar lands on the requested physical side in every interface theme.
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn the_toolbar_side_toggle_works_in_every_interface_theme() {
-    use crate::state::ToolbarSide;
-
-    let mut ready = false;
-    let mut h = Harness::builder().with_size(vec2(1280.0, 800.0)).with_step_dt(1.0 / 60.0).build_ui_state(
-        move |ui, app: &mut PhotocraftApp| {
-            if !ready {
-                PhotocraftApp::setup_context(ui.ctx(), crate::theme::ThemeKind::ProMedium);
-                ready = true;
-                return;
-            }
-            crate::panels::toolbar(app, ui);
-        },
-        app(),
-    );
-    for kind in crate::theme::ThemeKind::ALL {
-        crate::theme::apply(&h.ctx, kind);
-        h.state_mut().ui.panels.toolbar_side = ToolbarSide::Left;
-        h.run_steps(2);
-        // The header's chevron carries the toolbar's label; its screen X is the panel's side.
-        let left = h.get_by_label("Toolbar").rect().center().x;
-        assert!(left < 640.0, "{kind:?}: left toolbar at {left}");
-
-        // The dock button itself moves the toolbar, rather than the test setting the state.
-        h.get_by_label("Move Toolbar to the Right").click();
-        h.run_steps(2);
-        assert_eq!(h.state().ui.panels.toolbar_side, ToolbarSide::Right, "{kind:?}: the button moves the toolbar right");
-        let right = h.get_by_label("Toolbar").rect().center().x;
-        assert!(right > 640.0, "{kind:?}: right toolbar at {right}");
-        // A grouped tool's flyout opens towards the canvas, to the left of its button.
-        h.query_by_label_contains("Rectangular Marquee Tool").expect("the marquee slot").click_secondary();
-        h.run_steps(2);
-        let (key, button) = h.ctx.data(|d| d.get_temp::<(egui::Id, egui::Rect)>(egui::Id::unique("tool-flyout"))).expect("the flyout is open");
-        let flyout = h.ctx.memory(|m| m.area_rect(key.with("flyout"))).expect("the flyout is drawn");
-        assert!(flyout.right() <= button.left(), "{kind:?}: flyout {flyout:?} left of its button {button:?}");
-        h.query_by_label_contains("Rectangular Marquee Tool").expect("the marquee slot").click_secondary();
-        h.run_steps(2);
-
-        h.get_by_label("Move Toolbar to the Left").click();
-        h.run_steps(2);
-        assert_eq!(h.state().ui.panels.toolbar_side, ToolbarSide::Left, "{kind:?}: the button moves the toolbar left");
-        let back = h.get_by_label("Toolbar").rect().center().x;
-        assert!(back < 640.0, "{kind:?}: left toolbar again at {back}");
-    }
-}
-
-/// Moving the toolbar persists at click time, even when the dock is not drawn.
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn moving_the_toolbar_persists_without_the_dock() {
-    use crate::state::ToolbarSide;
-    let mut app = app();
-    app.session.prefs.edit(|p| p.workspace.remember_workspace_changes = true);
-    let mut ready = false;
-    let mut h = Harness::builder().with_size(vec2(1280.0, 800.0)).with_step_dt(1.0 / 60.0).build_ui_state(
-        move |ui, app: &mut PhotocraftApp| {
-            if !ready {
-                PhotocraftApp::setup_context(ui.ctx(), crate::theme::ThemeKind::ProMedium);
-                ready = true;
-                return;
-            }
-            crate::panels::toolbar(app, ui);
-        },
-        app,
-    );
-    h.run_steps(2);
-    h.get_by_label("Move Toolbar to the Right").click();
-    h.run_steps(1);
-    assert_eq!(h.state().ui.panels.toolbar_side, ToolbarSide::Right);
-    let saved = &h.state().session.prefs().panel_layout;
-    assert_eq!(saved["panels"]["toolbar_side"], "right", "the toolbar side is persisted without the dock: {saved}");
-}
-
 /// A dock-edge harness: draw only the dock column, as the dock-edge frame layout does.
 fn dock_panel_harness(app: PhotocraftApp, size: egui::Vec2, theme: crate::theme::ThemeKind) -> Harness<'static, PhotocraftApp> {
     let mut ready = false;
@@ -1160,7 +1063,7 @@ fn dock_edge_harness(app: PhotocraftApp, size: egui::Vec2) -> Harness<'static, P
 /// The dock-edge handle resizes the dock and keeps the new width after release; a locked
 /// workspace makes the same drag a no-op.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): drags upstream's dock edge; Imagine's fixed Studio dock (rail, card spacing) puts the edge and minimum widths elsewhere, to re-measure"]
 fn the_dock_edge_handle_resizes_and_a_locked_workspace_refuses_it() {
     let drag_once = |locked: bool| -> (f32, f32, f32) {
         let mut app = app();
@@ -1213,7 +1116,7 @@ fn setting_the_current_dock_width_keeps_the_legacy_layout() {
 /// stored drag must be dropped, saves must resume, and a later pointer must not apply the old
 /// start.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): drags upstream's dock edge; Imagine's fixed Studio dock (rail, card spacing) puts the edge and minimum widths elsewhere, to re-measure"]
 fn disabling_the_ui_cancels_a_dock_edge_drag() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -1418,7 +1321,6 @@ fn a_narrow_window_keeps_the_canvas_minimum() {
 /// The empty dock still renders its docking pass but must not consume the parent layout, so the
 /// toolbar and canvas keep their space.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn an_empty_dock_keeps_the_parent_layout_for_toolbar_and_canvas() {
     let mut app = app();
     let layout = Layout {
@@ -1451,7 +1353,8 @@ fn an_empty_dock_keeps_the_parent_layout_for_toolbar_and_canvas() {
     h.run_steps(4);
     let remaining = h.ctx.data(|data| data.get_temp::<f32>(egui::Id::unique("empty-dock-remaining")).unwrap_or(0.0));
     assert!(remaining > 1200.0, "the empty dock must not consume the parent layout, left {remaining}");
-    assert!(h.get_by_label("Toolbar").rect().is_positive(), "the toolbar still draws");
+    // fork(toolbar): Imagine's toolbar has no "Toolbar" header to find it by (UPSTREAM.md › Toolbar editor
+    // with icons); the space check above is the point.
 }
 
 /// An empty dock must still run the docking pass, because Studio draws its floating Properties
@@ -2106,7 +2009,7 @@ fn external_width_requests_supersede_held_and_release_first_gestures() {
 /// Narrowing the window below the iconic minimum cancels an active resize without committing the
 /// stale pointer width, held or release-first, and widening restores the expanded width.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): drags upstream's dock edge; Imagine's fixed Studio dock (rail, card spacing) puts the edge and minimum widths elsewhere, to re-measure"]
 fn active_iconic_resize_is_cancelled_when_the_window_narrows() {
     for release_first in [false, true] {
         let mut h = dock_edge_harness(app_with_columns(&[100.0], true), vec2(1280.0, 800.0));
@@ -2138,7 +2041,7 @@ fn active_iconic_resize_is_cancelled_when_the_window_narrows() {
 
 /// Several iconic columns disable resizing when the window cannot fit their combined minimum.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): drags upstream's dock edge; Imagine's fixed Studio dock (rail, card spacing) puts the edge and minimum widths elsewhere, to re-measure"]
 fn multiple_iconic_columns_disable_resizing_below_their_combined_minimum() {
     let mut h = dock_edge_harness(app_with_columns(&[100.0, 100.0], true), vec2(342.0, 600.0));
     let original = dock_width(h.state());

@@ -13,6 +13,11 @@ fn app(mode: &str, depth: u32) -> PhotocraftApp {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 120, "height": 100, "mode": mode, "depth": depth})).unwrap();
     app.ui.tool = Tool::Rectangle;
+    // fork(toolbar): the shape tools draw paths in Pixel mode unless Shape is chosen in the options
+    // bar (UPSTREAM.md › Pixel / Vector toolbar switch); these tests draw shapes, as that choice does.
+    app.ui.tool_options.hr_pixel_modes = Some(("shape".into(), "shape".into()));
+    app.ui.tool_options.shape_mode = "shape".into();
+    app.ui.tool_options.vector_mode = "shape".into();
     app.sync_views();
     app
 }
@@ -61,7 +66,9 @@ fn harness_stepped(app: PhotocraftApp, properties: bool, step_dt: f32) -> Harnes
                 let tool = app.ui.tool;
                 ui.horizontal(|ui| options_bar(app, ui, tool));
             }
-            // The Color Picker the popover opens, as the app draws it.
+            // The Color Picker the popover opens, as the app draws it; fork(colour): swatch pickers
+            // (a gradient stop's) open through widget_tick, as in the app.
+            crate::color_picker_ui::widget_tick(app, ui.ctx());
             crate::dialogs::show(app, ui.ctx());
         },
         app,
@@ -87,7 +94,6 @@ fn stroke_width(h: &mut Harness<'_, PhotocraftApp>, width: &str) {
 
 /// #6191: passing through zero hides the stroke without discarding its paint or style.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn zero_width_preserves_selected_shape_stroke_and_restores_it() {
     for depth in [8, 16, 32] {
         for (properties, tool) in [(true, Tool::Rectangle), (false, Tool::Rectangle), (false, Tool::PathSelection), (false, Tool::DirectSelection)] {
@@ -135,7 +141,6 @@ fn zero_width_preserves_selected_shape_stroke_and_restores_it() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn zero_width_style_can_be_inspected_removed_or_reenabled_explicitly() {
     for properties in [true, false] {
         let mut app = app("rgb", 8);
@@ -174,7 +179,6 @@ fn zero_width_style_can_be_inspected_removed_or_reenabled_explicitly() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn fill_and_stroke_swatches_open_with_pointer_and_keyboard_without_changing_paint() {
     for label in ["Fill color", "Stroke color"] {
         let mut app = app("rgb", 32);
@@ -216,10 +220,11 @@ fn click_swatch(h: &mut Harness<'_, PhotocraftApp>, folder: &str, name: &str) {
     h.run_steps(2);
 }
 
-/// Click the open Color Picker's hex field (found by the colour it shows) and select its text.
+/// Click the open Color Picker's hex field and select its text.
 fn focus_hex(h: &mut Harness<'_, PhotocraftApp>) {
-    let shown = h.state().ui.dialogs.last().expect("the Color Picker dialog").fields["color"].as_str().unwrap().trim_start_matches('#').to_ascii_uppercase();
-    h.get_all_by_role(egui::accesskit::Role::TextInput).find(|n| n.value().as_deref() == Some(shown.as_str())).expect("the hex field").click();
+    // fork(colour): the compact Color Picker's value field (HEX first) (UPSTREAM.md › Compact color picker).
+    assert!(h.state().ui.dialogs.last().is_some(), "the Color Picker dialog");
+    h.get_by_label("Color value").click();
     h.run_steps(1);
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
     h.run_steps(1);
@@ -227,7 +232,6 @@ fn focus_hex(h: &mut Harness<'_, PhotocraftApp>) {
 
 /// The Color Picker opened from the popover keeps partial hex typing and the paint's alpha.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn shape_paint_hex_input_keeps_partial_text_and_preserves_alpha() {
     for label in ["Fill color", "Stroke color"] {
         let mut app = app("rgb", 32);
@@ -241,12 +245,14 @@ fn shape_paint_hex_input_keeps_partial_text_and_preserves_alpha() {
         let id = h.state().ui.dialogs.last().expect("the Color Picker dialog").id;
         let opened = h.state().ui.dialogs.last().unwrap().fields["color"].clone();
         focus_hex(&mut h);
-        for ch in "12AB".chars() {
+        // fork(colour): the compact picker takes three-digit shorthand (#12A), so two digits are
+        // the partial text that is not a colour yet.
+        for ch in "12".chars() {
             h.event(Event::Text(ch.to_string()));
             h.run_steps(1);
         }
-        assert_eq!(h.state().ui.dialogs.last().unwrap().fields["color"], opened, "four digits are not a colour yet");
-        for ch in "EF".chars() {
+        assert_eq!(h.state().ui.dialogs.last().unwrap().fields["color"], opened, "two digits are not a colour yet");
+        for ch in "ABEF".chars() {
             h.event(Event::Text(ch.to_string()));
             h.run_steps(1);
         }
@@ -271,7 +277,6 @@ fn shape_paint_hex_input_keeps_partial_text_and_preserves_alpha() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_pasted_hex_colour_updates_the_selected_shape_and_undoes_once() {
     for label in ["Fill color", "Stroke color"] {
         let mut app = app("rgb", 32);
@@ -308,7 +313,6 @@ fn a_pasted_hex_colour_updates_the_selected_shape_and_undoes_once() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn picking_tool_colours_enables_paint_and_reaches_the_next_shape() {
     let mut app = app("rgb", 32);
     app.ui.tool_options.shape_fill = false;
@@ -336,7 +340,6 @@ fn picking_tool_colours_enables_paint_and_reaches_the_next_shape() {
 /// the right, then Recently Used Colors over the swatch folders. Pattern is off until shapes
 /// render pattern paint.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn popover_lays_out_photoshops_paint_types_recent_colours_and_folders() {
     let mut app = app("rgb", 8);
     crate::paint_picker::remember(&mut app, [0.2, 0.4, 0.6]);
@@ -362,7 +365,6 @@ fn popover_lays_out_photoshops_paint_types_recent_colours_and_folders() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn colour_picker_button_opens_the_full_picker_on_the_paint() {
     let mut app = app("rgb", 8);
     app.run("tools.setColors", json!({"foreground": "#102030", "background": "#405060"})).unwrap();
@@ -385,49 +387,7 @@ fn colour_picker_button_opens_the_full_picker_on_the_paint() {
     assert_eq!(crate::paint_picker::recent_colors(&app.session).first().copied().map(crate::color_picker_ui::hex).as_deref(), Some("#ff8800"));
 }
 
-/// The popover's Color Picker keeps the screen eyedropper: a sampled colour waits in the dialog
-/// until OK, then becomes the next shape's fill or stroke colour.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn popover_colour_picker_samples_the_screen_for_the_next_shape() {
-    let mut app = app("rgb", 8);
-    let mut picks = std::collections::VecDeque::from([[0.91, 0.17, 0.32], [0.12, 0.68, 0.93]]);
-    app.services.screen_pick = Some(Box::new(move |_| {
-        let (tx, receiver) = std::sync::mpsc::channel();
-        tx.send(Ok(crate::screen_picker::Capture::Color(picks.pop_front()))).unwrap();
-        crate::screen_picker::Pending { receiver, cancelled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)) }
-    }));
-    app.ui.tool_options.shape_fill = false;
-    let mut h = harness(app, false);
-    for label in ["Fill color", "Stroke color"] {
-        let tools = (h.state().session.tools.foreground, h.state().session.tools.background);
-        h.get_by_label(label).click();
-        h.run_steps(3);
-        h.get_by_label("Color Picker").click();
-        h.run_steps(3);
-        h.get_by_label("Pick screen color").click();
-        h.run_steps(4);
-        assert_eq!((h.state().session.tools.foreground, h.state().session.tools.background), tools, "{label}: sampling waits for OK");
-        let id = h.state().ui.dialogs.last().expect("the Color Picker dialog").id;
-        crate::dialogs::confirm(h.state_mut(), id).unwrap();
-        h.run_steps(2);
-    }
-    // The picker holds the sample as hex: 8 bits a channel.
-    let hex = |c: [f32; 3]| {
-        let [r, g, b] = c.map(|v| (v * 255.0).round() / 255.0);
-        [r, g, b, 1.0]
-    };
-    let (fill, stroke) = (hex([0.91, 0.17, 0.32]), hex([0.12, 0.68, 0.93]));
-    assert_eq!((h.state().session.tools.foreground, h.state().session.tools.background), (fill, stroke));
-    assert!(h.state().ui.tool_options.shape_fill);
-    assert_eq!(h.state().ui.tool_options.stroke_width, 3.0);
-    finish_shape(h.state_mut(), Tool::Rectangle, [20.0, 20.0], [100.0, 80.0], Modifiers::NONE);
-    assert_eq!(shape(h.state()).fill, Some(solid_paint(fill)));
-    assert_eq!(shape(h.state()).stroke.as_ref().unwrap().paint, solid_paint(stroke));
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn no_colour_and_solid_choices_are_explicit_live_tool_defaults() {
     let mut h = harness(app("rgb", 8), false);
     h.get_by_label("Fill color").click();
@@ -452,7 +412,6 @@ fn no_colour_and_solid_choices_are_explicit_live_tool_defaults() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn float_paints_match_preview_creation_native_roundtrip_and_document_depth() {
     let foreground = [0.123456, 0.345678, 0.567891, 0.372819];
     let background = [0.891234, 0.234567, 0.456789, 0.618237];
@@ -488,7 +447,6 @@ fn float_paints_match_preview_creation_native_roundtrip_and_document_depth() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn transparent_and_absent_paints_remain_distinct_and_open_pen_keeps_foreground() {
     let mut app = app("rgb", 32);
     let transparent = [0.124578, 0.564321, 0.765432, 0.0];
@@ -607,7 +565,6 @@ fn selected_shape_gradient_and_full_picker_edit_the_layer() {
 /// #3997, #3999: after drawing a shape, the options bar's Fill swatch recolours it, as Stroke
 /// does (in v0.7.0 the Fill swatch was only a preview of the foreground colour).
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn options_bar_fill_swatch_recolours_the_shape_just_drawn() {
     let mut app = app("rgb", 8);
     app.run("tools.setColors", json!({"foreground": "#ff0000", "background": "#0000ff"})).unwrap();
@@ -662,7 +619,6 @@ fn assert_swatch_checkers_are_rounded(h: &Harness<'_, PhotocraftApp>, labels: [&
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn shape_paint_swatch_checker_keeps_to_the_rounded_corners() {
     let shape = |a: &mut PhotocraftApp| {
         a.run("shape.create", json!({"rect": [20,20,80,60], "fill": "#80808080", "stroke": {"width": 4, "color": "#ee335580"}})).unwrap();
@@ -698,7 +654,6 @@ fn test_gradient() -> photocraft_doc::Fill {
 /// the drag preview and the committed shape exactly, every gradient field kept; a colour picked
 /// afterwards replaces it.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn tool_gradient_paints_reach_the_preview_and_the_next_shape() {
     for (mode, depth) in [("rgb", 8), ("rgb", 32), ("gray", 16)] {
         let mut app = app(mode, depth);
@@ -727,7 +682,6 @@ fn tool_gradient_paints_reach_the_preview_and_the_next_shape() {
 /// Options bar › Stroke › Gradient: the Rectangle tool's next stroke takes the current gradient,
 /// a preset's colours and a style, without editing the document.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn stroke_swatch_gradient_tab_sets_the_next_shapes_stroke() {
     let mut h = harness(app("rgb", 8), false);
     h.get_by_label("Stroke color").click();
@@ -806,6 +760,17 @@ fn open_stroke_gradient(h: &mut Harness<'_, PhotocraftApp>) -> Rect {
     h.get_by_label("Gradient stops").rect()
 }
 
+/// fork(colour): a colour stop opens the compact Color Picker, not upstream's inline one (UPSTREAM.md ›
+/// Compact color picker): pick a colour there and OK it.
+fn recolour_open_stop(h: &mut Harness<'_, PhotocraftApp>) {
+    h.run_steps(2);
+    let id = h.state().ui.dialogs.last().expect("the stop's Color Picker").id;
+    h.state_mut().ui.dialog_mut(id).unwrap().fields.insert("color".into(), json!("#12abef"));
+    h.run_steps(1);
+    crate::dialogs::confirm(h.state_mut(), id).unwrap();
+    h.run_steps(3);
+}
+
 fn click(h: &mut Harness<'_, PhotocraftApp>, pos: Pos2) {
     h.hover_at(pos);
     h.step();
@@ -818,7 +783,6 @@ fn click(h: &mut Harness<'_, PhotocraftApp>, pos: Pos2) {
 /// adds a colour stop, above it an opacity stop; Delete removes the selected one; dragging a stop
 /// moves it; the selected colour stop's swatch opens an inline picker that recolours only it.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn gradient_tab_strip_adds_moves_recolours_and_deletes_stops() {
     let mut h = harness(app("rgb", 16), false);
     let strip = open_stroke_gradient(&mut h);
@@ -860,10 +824,7 @@ fn gradient_tab_strip_adds_moves_recolours_and_deletes_stops() {
     let swatch = h.get(egui_kittest::kittest::by().label("Color").role(egui::accesskit::Role::ColorWell)).rect();
     click(&mut h, swatch.center());
     h.run_steps(2);
-    // The inline picker opens under the stop's rows (readouts, preview, then the saturation /
-    // value field); a click in that field.
-    let field = pos2(swatch.left() + 30.0, h.get_by_label("Location").rect().bottom() + 120.0);
-    click(&mut h, field);
+    recolour_open_stop(&mut h);
     let after = gradient_stops(&tool_stroke_gradient(&h)).0;
     assert_eq!(after.len(), before.len());
     let changed: Vec<_> = before.iter().zip(&after).filter(|(a, b)| a != b).collect();
@@ -874,7 +835,6 @@ fn gradient_tab_strip_adds_moves_recolours_and_deletes_stops() {
 /// Align with layer is a checkbox of the tab, and the gradient a popup closes on is offered again
 /// in its Recent row.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn gradient_tab_align_with_layer_and_recent_row() {
     let mut h = harness(app("rgb", 8), false);
     open_stroke_gradient(&mut h);
@@ -906,7 +866,6 @@ fn gradient_tab_align_with_layer_and_recent_row() {
 /// past them and the Color / Location rows vanished, leaving no way to recolour a stop. They stay,
 /// and double-clicking a colour stop opens its colour, as Photoshop's opens the Color Picker.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn gradient_tab_keeps_the_stop_colour_after_a_preset_with_fewer_stops() {
     let mut h = harness_stepped(app("rgb", 8), false, 1.0 / 60.0);
     let strip = open_stroke_gradient(&mut h);
@@ -933,9 +892,7 @@ fn gradient_tab_keeps_the_stop_colour_after_a_preset_with_fewer_stops() {
     }
     h.run_steps(2);
     let before = gradient_stops(&tool_stroke_gradient(&h)).0;
-    let swatch = h.get(egui_kittest::kittest::by().label("Color").role(egui::accesskit::Role::ColorWell)).rect();
-    let field = pos2(swatch.left() + 30.0, h.get_by_label("Location").rect().bottom() + 120.0);
-    click(&mut h, field);
+    recolour_open_stop(&mut h);
     let after = gradient_stops(&tool_stroke_gradient(&h)).0;
     assert_eq!(after[0], before[0], "the left stop keeps its colour");
     assert_ne!(after[1].1, before[1].1, "the double-clicked right stop is recoloured");
@@ -945,7 +902,6 @@ fn gradient_tab_keeps_the_stop_colour_after_a_preset_with_fewer_stops() {
 /// A swatch edit that only changes the gradient's settings (Reverse) keeps a CMYK document's
 /// stops as they are: before, every stop went out as sRGB RGBA and came back in the RGB model.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn gradient_tab_edit_keeps_cmyk_stops_in_their_model() {
     let cmyk = |c: [f32; 4]| photocraft_doc::Color { mode: photocraft_doc::ColorMode::Cmyk, c, alpha: 1.0 };
     let stops = vec![(0.0, cmyk([0.1, 0.2, 0.3, 0.9])), (1.0, cmyk([0.75, 0.0, 0.5, 0.0]))];
@@ -969,7 +925,6 @@ fn gradient_tab_edit_keeps_cmyk_stops_in_their_model() {
 /// the shape a stroke through the width field or the stroke type takes that gradient, as the next
 /// shape does, not a solid background colour.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn width_and_stroke_type_give_a_strokeless_shape_the_tool_stroke_gradient() {
     for via_width in [true, false] {
         let mut app = app("rgb", 8);
@@ -992,7 +947,6 @@ fn width_and_stroke_type_give_a_strokeless_shape_the_tool_stroke_gradient() {
 
 /// An arrow-key step at 0 px on a strokeless shape must not add an invisible stroke.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn arrow_down_at_zero_width_keeps_a_strokeless_shape_strokeless() {
     for properties in [true, false] {
         let mut app = app("rgb", 8);
@@ -1016,7 +970,6 @@ fn arrow_down_at_zero_width_keeps_a_strokeless_shape_strokeless() {
 /// A swatch the selected shape refuses (a job holds its document) doesn't join the Recently Used
 /// Colors, in the Properties panel or the options bar; once the shape takes it, it does.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_refused_popover_swatch_is_not_a_recently_used_colour() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};

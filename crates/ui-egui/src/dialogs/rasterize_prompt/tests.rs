@@ -47,12 +47,14 @@ pub(super) fn prompt(app: &PhotocraftApp) -> Option<&crate::state::Dialog> {
 }
 
 /// #8806: OK on the prompt rasterizes and adds one history state; the held click is not
-/// replayed, and the next click paints with no prompt.
+/// replayed, and the next click paints with no prompt. fork(vector-panels): the Brush and Pencil
+/// no longer ask (they paint on a new layer above, or inside a shape); Sponge and Color
+/// Replacement, which only change existing pixels, still ask on every kind (UPSTREAM.md › Paint
+/// on a new layer above, Pixel tools on vectors).
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn ok_rasterizes_without_replaying_the_click() {
     for kind in Kind::ALL {
-        for tool in [Tool::Brush, Tool::Pencil] {
+        for tool in [Tool::Sponge, Tool::ColorReplacement] {
             let mut app = app_with(kind);
             app.ui.tool = tool;
             let before = past(&app);
@@ -65,15 +67,12 @@ fn ok_rasterizes_without_replaying_the_click() {
             assert!(r.get("rasterized").is_some());
             assert_eq!(active_content(&app), "Pixel");
             assert_eq!(past(&app), before + 1, "{kind:?}/{tool:?}: rasterize only, the held click is not replayed");
-            // The held click left no paint; the next click paints.
-            let st = app.session.active().unwrap();
-            let c = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap().rgba(30, 20);
-            assert!(c[2] < 0.5 || c[0] > 0.5, "{kind:?}/{tool:?}: nothing painted by the held click: {c:?}");
             click(&mut app, 30.0, 20.0);
-            assert!(prompt(&app).is_none());
-            assert_eq!(past(&app), before + 2, "{kind:?}/{tool:?}: the next click paints");
-            // One undo takes the paint back; the layer stays rasterized.
-            app.session.undo();
+            assert!(prompt(&app).is_none(), "{kind:?}/{tool:?}: the next click asks nothing");
+            // One undo after another takes the layer back to what it was.
+            while past(&app) > before + 1 {
+                app.session.undo();
+            }
             assert_eq!(active_content(&app), "Pixel");
             app.session.undo();
             assert_eq!(active_content(&app), kind_name(kind));
@@ -81,6 +80,28 @@ fn ok_rasterizes_without_replaying_the_click() {
     }
 }
 
+/// fork(vector-panels): the Brush and Pencil paint a type layer, Smart Object or fill layer on a
+/// new pixel layer right above it, and a shape on a new layer clipped to it, without asking; the
+/// layer itself is untouched (UPSTREAM.md › Paint on a new layer above, Pixel tools on vectors).
+#[test]
+fn painting_a_type_smart_object_fill_or_shape_layer_paints_on_a_new_layer_without_asking() {
+    for kind in Kind::ALL {
+        for tool in [Tool::Brush, Tool::Pencil] {
+            let mut app = app_with(kind);
+            app.ui.tool = tool;
+            let st = app.session.active().unwrap();
+            let (layer, count) = (st.active_layer.unwrap(), st.doc.walk().len());
+            let original = st.doc.layer(layer).unwrap().content.clone();
+            click(&mut app, 30.0, 20.0);
+            assert!(prompt(&app).is_none(), "{kind:?}/{tool:?} asks nothing");
+            let st = app.session.active().unwrap();
+            assert_eq!(st.doc.walk().len(), count + 1, "{kind:?}/{tool:?}: one new layer");
+            assert_ne!(st.active_layer, Some(layer), "{kind:?}/{tool:?}: the new layer is the one painted");
+            assert_eq!(active_content(&app), "Pixel");
+            assert_eq!(st.doc.layer(layer).unwrap().content, original, "{kind:?}/{tool:?}: the layer itself is untouched");
+        }
+    }
+}
 fn kind_name(k: Kind) -> &'static str {
     match k {
         Kind::Type => "Type",
@@ -91,10 +112,10 @@ fn kind_name(k: Kind) -> &'static str {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn cancel_does_nothing() {
     let mut app = app_with(Kind::Type);
-    app.ui.tool = Tool::Brush;
+    // fork(vector-panels): a tool that still asks (the Brush paints on a new layer instead).
+    app.ui.tool = Tool::Sponge;
     let before = (past(&app), app.session.active().unwrap().doc.clone());
     click(&mut app, 30.0, 20.0);
     let id = prompt(&app).unwrap().id;
@@ -106,9 +127,7 @@ fn cancel_does_nothing() {
     assert!(std::sync::Arc::ptr_eq(&app.session.active().unwrap().doc, &before.1) || *app.session.active().unwrap().doc == *before.1);
     assert_eq!(active_content(&app), "Type");
 }
-
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn only_pixel_painting_asks() {
     let mut app = app_with(Kind::Type);
     for tool in [Tool::Move, Tool::RectMarquee, Tool::Eyedropper, Tool::Hand, Tool::Type] {
@@ -117,11 +136,19 @@ fn only_pixel_painting_asks() {
         assert!(prompt(&app).is_none(), "{tool:?} must not ask");
         app.ui.text_edit = None;
     }
-    for tool in [Tool::Eraser, Tool::CloneStamp, Tool::PaintBucket, Tool::Smudge] {
+    // fork(vector-panels): the tools that only change existing pixels ask; the ones that add
+    // paint use a new layer above (UPSTREAM.md › Paint on a new layer above).
+    for tool in [Tool::Eraser, Tool::Dodge, Tool::Burn, Tool::Sponge] {
         app.ui.tool = tool;
         click(&mut app, 30.0, 20.0);
         let id = prompt(&app).unwrap_or_else(|| panic!("{tool:?} asks")).id;
         app.ui.close_dialog(id);
+    }
+    for tool in [Tool::CloneStamp, Tool::PaintBucket, Tool::Smudge] {
+        let mut app = app_with(Kind::Type);
+        app.ui.tool = tool;
+        click(&mut app, 30.0, 20.0);
+        assert!(prompt(&app).is_none(), "{tool:?} paints on a new layer");
     }
     // ⌥-click with the Clone Stamp sets the source.
     app.ui.tool = Tool::CloneStamp;
@@ -135,14 +162,12 @@ fn only_pixel_painting_asks() {
     assert!(prompt(&app).is_none());
     assert!(app.session.active().unwrap().doc.layers.iter().any(|l| matches!(l.content, LayerContent::Text(_))));
 }
-
 /// A prompt with missing, stale or malformed fields returns an error instead of panicking; a
 /// bad tool or point still just rasterizes.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn a_stale_or_bad_prompt_fails_gracefully() {
     let mut app = app_with(Kind::Type);
-    app.ui.tool = Tool::Brush;
+    app.ui.tool = Tool::Sponge; // fork(vector-panels): still asks (the Brush paints on a new layer)
     click(&mut app, 30.0, 20.0);
     let id = prompt(&app).unwrap().id;
     // The layer was rasterized elsewhere meanwhile: OK reports the error, nothing panics.
@@ -164,11 +189,10 @@ fn a_stale_or_bad_prompt_fails_gracefully() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_control_channel_sees_and_confirms_the_prompt() {
     let mut app = app_with(Kind::Shape);
     let ctx = egui::Context::default();
-    app.ui.tool = Tool::Pencil;
+    app.ui.tool = Tool::Sponge; // fork(vector-panels): the Pencil paints inside a shape without asking
     let call = |app: &mut PhotocraftApp, method: &str, params: serde_json::Value| {
         let (req, _rx) = crate::control::ControlRequest::new(method, params);
         match crate::control::handle(app, &ctx, &req) {
@@ -199,37 +223,33 @@ fn filter_dialog(app: &PhotocraftApp) -> Option<u64> {
     app.ui.dialogs.iter().find(|d| d.fields.get("__command") == Some(&json!(BLUR)) && !owns(&d.fields)).map(|d| d.id)
 }
 
-/// #4303: Filter › Gaussian Blur… on a type layer is live and asks to rasterize first.
+/// #4303 upstream: Gaussian Blur on a type layer asked to rasterize first. fork(live-effects): a
+/// type layer takes the filter directly as a live effect: no prompt, the text stays editable
+/// (UPSTREAM.md › Live Effects).
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn a_filter_on_a_type_layer_asks_then_opens_on_the_rasterized_layer() {
+fn a_filter_on_a_type_layer_opens_without_asking_and_keeps_the_text() {
     let mut app = app_with(Kind::Type);
-    assert!(!app.session.is_enabled(BLUR), "the engine itself still needs pixels");
+    assert!(app.session.is_enabled(BLUR), "the engine takes the filter on the type layer");
     assert!(crate::menus::is_enabled(&app, BLUR));
     let before = past(&app);
     menu(&mut app, BLUR).unwrap();
-    let d = prompt(&app).expect("the prompt");
-    assert_eq!(d.fields["message"], json!(Kind::Type.message()));
-    assert!(filter_dialog(&app).is_none(), "the filter waits for the answer");
-    assert_eq!((past(&app), active_content(&app)), (before, "Type"));
-    let id = d.id;
-    answer(&mut app, id);
-    assert_eq!(active_content(&app), "Pixel");
-    assert_eq!(past(&app), before + 1);
-    let blur = filter_dialog(&app).expect("Gaussian Blur opens on the rasterized layer");
+    assert!(prompt(&app).is_none(), "no rasterize question");
+    let blur = filter_dialog(&app).expect("Gaussian Blur opens on the type layer");
     crate::dialogs::confirm(&mut app, blur).unwrap();
-    assert_eq!(past(&app), before + 2, "rasterize, then blur");
+    assert_eq!(active_content(&app), "Type");
+    assert_eq!(past(&app), before + 1, "the blur only");
     assert_eq!(app.session.journal.last().map(|(id, _)| id.as_str()), Some(BLUR));
 }
-
+/// fork(live-effects): only a filter the engine still refuses on a type layer asks (Vanishing
+/// Point); cancelling that prompt changes nothing.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn cancelling_the_filter_prompt_keeps_the_type_layer() {
+    const VP: &str = "filter.vanishingPoint";
     let mut app = app_with(Kind::Type);
     let before = (past(&app), app.session.active().unwrap().doc.clone());
-    menu(&mut app, BLUR).unwrap();
+    menu(&mut app, VP).unwrap();
     // The menu again while it is up doesn't stack another prompt.
-    menu(&mut app, BLUR).unwrap();
+    menu(&mut app, VP).unwrap();
     assert_eq!(app.ui.dialogs.len(), 1);
     let id = prompt(&app).unwrap().id;
     crate::dialogs::cancel(&mut app, id).unwrap();
@@ -238,53 +258,37 @@ fn cancelling_the_filter_prompt_keeps_the_type_layer() {
     assert_eq!(*app.session.active().unwrap().doc, *before.1);
     assert_eq!(active_content(&app), "Type");
 }
-
-/// Convert to Smart Object keeps the text editable and applies the filter as a smart filter.
+/// A filter without a dialog runs at once. fork(live-effects): on the type layer itself, which
+/// stays a type layer (upstream rasterized it first).
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn convert_to_smart_object_applies_a_smart_filter() {
-    let mut app = app_with(Kind::Type);
-    menu(&mut app, BLUR).unwrap();
-    let id = prompt(&app).unwrap().id;
-    app.ui.dialog_mut(id).unwrap().fields.insert("choice".into(), json!("smartObject"));
-    answer(&mut app, id);
-    assert_eq!(active_content(&app), "Smart Object");
-    let blur = filter_dialog(&app).expect("Gaussian Blur opens on the Smart Object");
-    crate::dialogs::confirm(&mut app, blur).unwrap();
-    let st = app.session.active().unwrap();
-    let LayerContent::Smart(sm) = &st.doc.layer(st.active_layer.unwrap()).unwrap().content else { panic!("a Smart Object") };
-    assert_eq!(sm.smart_filters.iter().map(|f| f.command.as_str()).collect::<Vec<_>>(), [BLUR]);
-}
-
-/// A filter without a dialog runs straight after rasterizing.
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn a_filter_without_a_dialog_runs_after_rasterizing() {
+fn a_filter_without_a_dialog_runs_on_a_type_layer_at_once() {
     let mut app = app_with(Kind::Type);
     let before = past(&app);
     menu(&mut app, "filter.blur.blurMore").unwrap();
-    let id = prompt(&app).unwrap().id;
-    answer(&mut app, id);
+    assert!(prompt(&app).is_none());
     assert!(app.ui.dialogs.is_empty());
-    assert_eq!(past(&app), before + 2);
-    assert_eq!(active_content(&app), "Pixel");
+    assert!(!app.ui.status_error, "{}", app.ui.status);
+    assert_eq!(past(&app), before + 1);
+    assert_eq!(active_content(&app), "Type");
 }
-
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn filters_stay_grey_where_rasterizing_would_not_help() {
-    // A locked type layer can't be rasterized either.
+fn filter_menu_items_follow_the_engine_on_type_and_shape_layers() {
+    // fork(live-effects): type and shape layers take filters as live effects, so the menu shows
+    // what the engine allows, with no prompt in between (UPSTREAM.md › Live Effects).
+    for kind in [Kind::Type, Kind::Shape] {
+        let app = app_with(kind);
+        assert!(app.session.is_enabled(BLUR), "{kind:?}");
+        assert!(crate::menus::is_enabled(&app, BLUR), "{kind:?}");
+    }
+    // A locked type layer: no prompt can help either, so the menu follows the engine.
     let mut app = app_with(Kind::Type);
     app.run("layer.lockLayers", json!({"pixels": true})).unwrap();
-    assert!(!crate::menus::is_enabled(&app, BLUR));
-    // Only type layers ask: a shape layer's filters stay grey, as before.
-    let app = app_with(Kind::Shape);
-    assert!(!crate::menus::is_enabled(&app, BLUR));
+    assert!(filter_needs(&app, BLUR).is_none());
+    assert_eq!(crate::menus::is_enabled(&app, BLUR), app.session.is_enabled(BLUR));
     // Non-filter commands a type layer greys are untouched.
     let app = app_with(Kind::Type);
     assert_eq!(crate::menus::is_enabled(&app, "edit.fill"), app.session.is_enabled("edit.fill"));
 }
-
 /// The dialogs, and the filter a prompt queued, frame by frame.
 pub(super) fn harness(app: PhotocraftApp) -> egui_kittest::Harness<'static, PhotocraftApp> {
     let h = egui_kittest::Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_ui_state(
@@ -298,41 +302,10 @@ pub(super) fn harness(app: PhotocraftApp) -> egui_kittest::Harness<'static, Phot
     h
 }
 
-/// The prompt's buttons, clicked: Rasterize, then the filter.
+/// The filters with their own window or mode open on a type layer. fork(live-effects): directly
+/// where the engine takes them on the layer; through the Rasterize prompt where it doesn't.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn the_filter_prompt_offers_convert_rasterize_and_cancel() {
-    use egui_kittest::kittest::Queryable;
-    let app = app_with(Kind::Type);
-    let mut h = harness(app);
-    menu(h.state_mut(), BLUR).unwrap();
-    h.run_steps(4);
-    h.get_by_label("Convert to Smart Object");
-    h.get_by_label("Cancel");
-    h.get_by_label("Rasterize").click();
-    h.run_steps(4);
-    assert_eq!(active_content(h.state()), "Pixel");
-    assert!(filter_dialog(h.state()).is_some());
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn the_convert_button_converts_to_a_smart_object() {
-    use egui_kittest::kittest::Queryable;
-    let app = app_with(Kind::Type);
-    let mut h = harness(app);
-    menu(h.state_mut(), BLUR).unwrap();
-    h.run_steps(4);
-    h.get_by_label("Convert to Smart Object").click();
-    h.run_steps(4);
-    assert_eq!(active_content(h.state()), "Smart Object");
-    assert!(filter_dialog(h.state()).is_some());
-}
-
-/// The filters with their own window or mode open on the rasterized layer, or on the Smart Object.
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn filters_with_their_own_window_open_after_the_prompt() {
+fn filters_with_their_own_window_open_on_a_type_layer() {
     type IsOpen = fn(&PhotocraftApp) -> bool;
     let open: [(&str, IsOpen); 4] = [
         ("filter.liquify", |a| a.distort.liquify.is_some()),
@@ -341,24 +314,21 @@ fn filters_with_their_own_window_open_after_the_prompt() {
         ("filter.adaptiveWideAngle", |a| a.wide_angle.is_some()),
     ];
     for (filter, is_open) in open {
-        for choice in ["rasterize", "smartObject"] {
-            let mut app = app_with(Kind::Type);
-            assert!(crate::menus::is_enabled(&app, filter), "{filter}");
-            menu(&mut app, filter).unwrap();
+        let mut app = app_with(Kind::Type);
+        assert!(crate::menus::is_enabled(&app, filter), "{filter}");
+        menu(&mut app, filter).unwrap();
+        if let Some(id) = prompt(&app).map(|d| d.id) {
             assert!(!is_open(&app), "{filter}: waits for the answer");
-            let id = prompt(&app).unwrap_or_else(|| panic!("{filter}: no prompt")).id;
-            app.ui.dialog_mut(id).unwrap().fields.insert("choice".into(), json!(choice));
             answer(&mut app, id);
-            assert!(!app.ui.status_error, "{filter}/{choice}: {}", app.ui.status);
-            assert_eq!(active_content(&app), if choice == "rasterize" { "Pixel" } else { "Smart Object" }, "{filter}");
-            assert!(is_open(&app), "{filter}/{choice}: its window opens");
+            assert_eq!(active_content(&app), "Pixel", "{filter}");
         }
+        assert!(!app.ui.status_error, "{filter}: {}", app.ui.status);
+        assert!(is_open(&app), "{filter}: its window opens");
     }
 }
-
-/// Last Filter asks only when there is a filter to repeat, then repeats it on the rasterized layer.
+/// Last Filter is live only when there is a filter to repeat. fork(live-effects): it repeats it on
+/// the type layer itself, with no prompt.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn last_filter_on_a_type_layer_needs_a_filter_to_repeat() {
     let mut app = app_with(Kind::Type);
     assert!(!crate::menus::is_enabled(&app, "filter.lastFilter"), "nothing to repeat yet");
@@ -371,29 +341,31 @@ fn last_filter_on_a_type_layer_needs_a_filter_to_repeat() {
     assert!(crate::menus::is_enabled(&app, "filter.lastFilter"));
     let before = past(&app);
     menu(&mut app, "filter.lastFilter").unwrap();
-    let id = prompt(&app).expect("the prompt").id;
-    answer(&mut app, id);
+    assert!(prompt(&app).is_none());
     assert!(!app.ui.status_error, "{}", app.ui.status);
-    assert_eq!(active_content(&app), "Pixel");
-    assert_eq!(past(&app), before + 2, "rasterize, then Blur More again");
+    assert_eq!(active_content(&app), "Type");
+    assert_eq!(past(&app), before + 1, "Blur More again");
     assert_eq!(app.session.journal.iter().filter(|(id, _)| id == "filter.blur.blurMore").count(), 2);
 }
-
-/// Every Filter menu item live on a pixel layer is live on a type layer and gets there through the
-/// prompt (Flame, Tree, Picture Frame already run on a type layer: they render on a new layer).
+/// Every Filter menu item live on a pixel layer is live on a type layer. fork(live-effects): most
+/// run on the type layer directly; the few the engine still refuses there get there through the
+/// Rasterize prompt.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn every_filter_live_on_pixels_asks_on_a_type_layer() {
+fn every_filter_live_on_pixels_is_live_on_a_type_layer() {
     let ids: Vec<&str> = crate::menu_catalog::CATALOG.iter().filter(|e| e.3.starts_with("filter.")).map(|e| e.3).collect();
     let mut pixels = app_with(Kind::Type);
     pixels.run("layer.rasterize.type", json!({})).unwrap();
-    let mut asked = 0;
+    let (mut direct, mut asked) = (0, 0);
     for id in ids {
-        let mut app = app_with(Kind::Type);
-        if !crate::menus::is_enabled(&pixels, id) || app.session.is_enabled(id) {
+        if !crate::menus::is_enabled(&pixels, id) {
             continue;
         }
+        let mut app = app_with(Kind::Type);
         assert!(crate::menus::is_enabled(&app, id), "{id}");
+        if app.session.is_enabled(id) {
+            direct += 1;
+            continue;
+        }
         menu(&mut app, id).unwrap();
         let d = prompt(&app).unwrap_or_else(|| panic!("{id}: no prompt")).id;
         answer(&mut app, d);
@@ -401,9 +373,9 @@ fn every_filter_live_on_pixels_asks_on_a_type_layer() {
         assert_eq!(active_content(&app), "Pixel", "{id}");
         asked += 1;
     }
-    assert!(asked > 40, "{asked} filters");
+    assert!(direct > 40, "{direct} filters run on the type layer itself");
+    assert!(direct > asked, "{direct} direct, {asked} through the prompt");
 }
-
 /// Vanishing Point edits pixels only: its prompt offers Rasterize, not Convert to Smart Object.
 #[test]
 fn vanishing_point_offers_only_rasterize() {
@@ -420,7 +392,8 @@ fn vanishing_point_offers_only_rasterize() {
     assert_eq!(active_content(h.state()), "Type");
     menu(h.state_mut(), "filter.vanishingPoint").unwrap();
     h.run_steps(4);
-    h.get_by_label("Rasterize").click();
+    // fork(upstream-fixes): the prompt is a card titled "Rasterize"; its row is the button.
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Rasterize").click();
     h.run_steps(4);
     assert_eq!(active_content(h.state()), "Pixel");
     assert!(h.state().distort.vanishing.is_some(), "Vanishing Point opens");

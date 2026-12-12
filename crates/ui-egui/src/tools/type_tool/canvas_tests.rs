@@ -211,7 +211,6 @@ mod panel_defaults {
     }
 
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn extended_defaults_merge_serialize_and_reset_without_replacing_legacy_options() {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         let ctx = egui::Context::default();
@@ -247,7 +246,16 @@ mod panel_defaults {
         let mut restarted = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         restarted.session.prefs.edit(|p| p.tool_options = remembered);
         crate::tool_memory::restore(&mut restarted);
-        assert_eq!(restarted.ui.tool_options, restored, "the real preference restore path retains panel defaults");
+        // fork(vector-tools): the pen/shape modes follow the Pixel / Vector switch at restore, so compare
+        // without them (UPSTREAM.md › Pixel/Vector toggle).
+        let no_modes = |o: &ToolOptions| ToolOptions {
+            vector_mode: String::new(),
+            shape_mode: String::new(),
+            hr_pixel_modes: None,
+            hr_vector_modes: None,
+            ..o.clone()
+        };
+        assert_eq!(no_modes(&restarted.ui.tool_options), no_modes(&restored), "the real preference restore path retains panel defaults");
         let mut legacy = saved;
         legacy.as_object_mut().unwrap().remove("type_style_defaults");
         let legacy: ToolOptions = serde_json::from_value(legacy).unwrap();
@@ -1085,7 +1093,7 @@ fn text_color_dialog_without_a_selection_edits_the_whole_layer() {
 /// nothing being composed that must leave the text and the selection alone; a real composition
 /// still replaces the selection, and clearing it removes only the composed text.
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn empty_ime_events_never_delete_the_selection() {
     let mut app = new_app();
     let id = LayerId(app.run("type.create", json!({"text": "Hello", "size": 40, "x": 300, "y": 420})).unwrap()["layer"].as_u64().unwrap());
@@ -1179,7 +1187,7 @@ fn assert_affine(a: Affine, b: Affine) {
 /// #5956: while typing, a plain drag from just outside the text moves it (Photoshop's Move cursor
 /// there), and typing carries on; a press further out commits the text, as before.
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn a_drag_just_outside_the_typed_text_moves_it() {
     let (app, id) = transform_app(false, false, Affine::translate(500.0, 350.0));
     let mut h = harness(1.0, app);
@@ -1211,7 +1219,7 @@ fn a_drag_just_outside_the_typed_text_moves_it() {
 /// #5956 review: the reach is screen points as the view draws them, so a pixel-aspect stretch
 /// doesn't widen it, and a press on another type layer near the text is still the Type tool's.
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn the_move_reach_is_on_screen_and_leaves_other_type_alone() {
     let (mut app, id) = transform_app(false, false, Affine::translate(500.0, 350.0));
     app.ui.view.pixel_aspect_correction = true;
@@ -1258,7 +1266,7 @@ fn a_press_on_other_type_near_the_text_does_not_move_it() {
 
 /// #1091: modifier changes alone draw/hide the oriented frame without touching editing/history.
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn temporary_type_transform_visibility_and_cursors() {
     let (app, id) = transform_app(false, false, Affine::translate(500.0, 350.0));
     let mut h = harness(1.0, app);
@@ -1303,7 +1311,7 @@ fn temporary_type_transform_visibility_and_cursors() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn type_selection_highlight_visible_with_command_held() {
     let (app, _id) = transform_app(false, false, Affine::IDENTITY);
     let mut h = harness(1.0, app);
@@ -1322,7 +1330,7 @@ fn type_selection_highlight_visible_with_command_held() {
 
 /// Real canvas input: layer-local scaling stays correct across orientation, zoom, HiDPI and flip.
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn temporary_type_transform_scales_without_reflow_or_leaving_type() {
     for ppp in [1.0, 2.0] {
         for zoom in [0.25, 1.0, 2.0, 8.0] {
@@ -1378,7 +1386,7 @@ fn temporary_type_transform_scales_without_reflow_or_leaving_type() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn temporary_type_transform_free_scale_center_scale_move_skew_and_rotation() {
     use crate::canvas::{ToolEvent, tool_event};
     for gesture in ["free", "center", "move", "skew", "rotate", "snap"] {
@@ -1478,7 +1486,7 @@ fn click_inside_the_paragraph_box_off_the_glyphs_moves_the_caret() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn temporary_type_transform_noop_cancel_and_stale_capture() {
     use crate::canvas::{ToolEvent, tool_event};
     for stop in ["noop", "escape", "focus", "tool", "undo", "delete", "document", "close"] {
@@ -1600,7 +1608,7 @@ fn temporary_type_transform_preserves_depth_and_color_model() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn temporary_type_transform_preserves_paragraph_resize_pivot_ime_and_shortcuts() {
     use crate::canvas::{ToolEvent, tool_event};
     let (app, id) = transform_app(true, false, Affine::translate(350.0, 300.0));
@@ -1660,7 +1668,7 @@ fn temporary_type_transform_preserves_paragraph_resize_pivot_ime_and_shortcuts()
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn temporary_type_transform_captures_press_and_rejects_collapsed_geometry() {
     let (app, id) = transform_app(false, false, Affine::translate(450.0, 350.0));
     let mut h = harness(1.0, app);
@@ -1748,7 +1756,6 @@ fn temporary_type_transform_visual_evidence() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn temporary_type_transform_imported_psd_retains_editability_and_styles() {
     let (mut app, original_id) = transform_app(false, false, Affine { m: [1.5, 0.2, 0.1, 0.8, 400.0, 350.0] });
     app.run("type.setStyle", json!({"layer": original_id.0, "range": [0, 5], "fauxBold": true, "color": "#3366cc", "tracking": 25, "align": "center"}))
@@ -1766,7 +1773,8 @@ fn temporary_type_transform_imported_psd_retains_editability_and_styles() {
     let before = text(&app, id);
     assert!(before.runs.len() > 1, "mixed character styles were imported");
     let layer_before = app.session.active().unwrap().doc.layer(id).unwrap().clone();
-    assert!(!layer_before.effects.items.is_empty());
+    // fork(live-effects): the drop shadow may live in the layer's effect list or its live stack.
+    assert!(photocraft_engine::cmd::fx_layer_cmds::has_any_effects(&layer_before));
     let f = crate::type_transform::frame(&mut app).unwrap();
     use crate::canvas::{ToolEvent, tool_event};
     let a = f.quad[2];
@@ -1777,7 +1785,9 @@ fn temporary_type_transform_imported_psd_retains_editability_and_styles() {
     assert!(after.psd_raw.is_some());
     let layer_after = app.session.active().unwrap().doc.layer(id).unwrap();
     assert_eq!(layer_after.name, layer_before.name);
-    assert_eq!(layer_after.effects, layer_before.effects);
+    // fork(live-effects): the effect list itself is unchanged; its imported PSD block may be rewritten.
+    assert_eq!(layer_after.effects.items, layer_before.effects.items);
+    assert!(photocraft_engine::cmd::fx_layer_cmds::has_any_effects(layer_after));
     assert!(app.ui.text_edit.is_some());
     assert!(app.ui.transform.is_none());
     super::cancel(&mut app);

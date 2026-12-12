@@ -75,7 +75,7 @@ mod startup;
 mod toolbar_editor; // fork(toolbar): UPSTREAM.md › Toolbar editor
 
 #[cfg(test)]
-use appearance::{DARK_THEME_OPTIONS, LIGHT_THEME_OPTIONS, display_scale, favorite_theme_groups, selected_theme};
+use appearance::display_scale;
 pub(crate) use appearance::{appearance_context_menu, cycle_appearance, step_brightness, sync_appearance};
 pub use appearance::{canvas_style, pasteboard_color};
 pub use dialogs::{
@@ -86,7 +86,7 @@ use dialogs::{preference_values, presets_io_body, settings_height};
 pub use fields::body;
 #[cfg(test)]
 use fields::{
-    choice_label, export_field_visible, field_visible, has_visible_fields, hex_field, humanize, preference_sections, section_fields, tools_field_visible,
+    export_field_visible, field_visible, has_visible_fields, hex_field, humanize, preference_sections, section_fields, tools_field_visible,
 };
 #[cfg(test)]
 use graphics::{gpu_status_rows, rendering_mode_value};

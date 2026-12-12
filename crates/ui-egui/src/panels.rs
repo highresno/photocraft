@@ -224,30 +224,6 @@ mod title_tests {
     }
 
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn hidden_file_name_leaves_the_app_name_in_the_drawn_title() {
-        let mut app = app(true);
-        open_named(&mut app, "foo.psd");
-        let texts = |app: &mut crate::PhotocraftApp| {
-            let ctx = egui::Context::default();
-            crate::PhotocraftApp::setup_context(&ctx, crate::theme::ThemeKind::ALL[0]);
-            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| super::title_bar(app, ui));
-            out.textures_delta.clear();
-            let mut texts = Vec::new();
-            for shape in &out.shapes {
-                collect_text(&shape.shape, &mut texts);
-            }
-            texts
-        };
-        assert!(texts(&mut app).iter().any(|t| t.contains("foo.psd")), "shown by default");
-        app.session.prefs.edit(|p| p.interface.show_file_name_in_title = false);
-        let hidden = texts(&mut app);
-        assert!(!hidden.iter().any(|t| t.contains("foo.psd")), "file name hidden: {hidden:?}");
-        assert!(hidden.iter().any(|t| t.contains("Imagine")), "app name kept: {hidden:?}");
-    }
-
-    #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn system_mode_hides_the_mark_and_the_centred_title() {
         for custom in [true, false] {
             let mut app = app(custom);
@@ -264,7 +240,9 @@ mod title_tests {
             let system = system_title_bar(&app);
             assert_eq!(system, !custom && !cfg!(target_os = "macos"));
             assert_eq!(crate::brand::mark_rect(&ctx).is_some(), !system, "mark in system mode (custom={custom})");
-            assert_eq!(texts.iter().any(|t| t.contains("foo.psd")), !system, "centred title in system mode (custom={custom}): {texts:?}");
+            // fork(toolbar): no centred document title in either mode; the tab names the file
+            // (UPSTREAM.md › Tool options in the title bar).
+            assert!(!texts.iter().any(|t| t.contains("foo.psd")), "no centred title (custom={custom}): {texts:?}");
         }
     }
 
@@ -1438,104 +1416,6 @@ mod properties_card_tests {
 #[cfg(test)]
 mod toolbar_tests {
     use super::*;
-    use egui_kittest::kittest::Queryable;
-
-    /// #1197 / #3469: every theme can toggle the toolbar without changing its selection.
-    #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn header_chevron_toggles_two_columns_in_every_layout() {
-        for theme in [
-            crate::theme::ThemeKind::Pro,
-            crate::theme::ThemeKind::Studio,
-            crate::theme::ThemeKind::StudioLight,
-            crate::theme::ThemeKind::Classic,
-            crate::theme::ThemeKind::AdwaitaDark,
-            crate::theme::ThemeKind::SolarizedDark,
-            crate::theme::ThemeKind::BreezeDark,
-        ] {
-            let app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
-            let mut h = egui_kittest::Harness::builder().with_size(vec2(800.0, 1400.0)).build_ui_state(
-                |ui, app: &mut PhotocraftApp| {
-                    if ui.ctx().fonts(|f| f.families().contains(&egui::FontFamily::Name("medium".into()))) {
-                        toolbar(app, ui);
-                        let left = ui.available_rect_before_wrap().left();
-                        ui.data_mut(|d| d.insert_temp(egui::Id::unique("toolbar-test-left"), left));
-                    }
-                },
-                app,
-            );
-            PhotocraftApp::setup_context(&h.ctx, theme);
-            h.run_steps(2);
-            let left = |h: &egui_kittest::Harness<'_, PhotocraftApp>| h.ctx.data(|d| d.get_temp::<f32>(egui::Id::unique("toolbar-test-left"))).unwrap_or(0.0);
-            let single = left(&h);
-            assert!(!h.state().ui.panels.toolbar_double, "{theme:?}");
-
-            h.get_by_label("Toolbar").click();
-            h.run_steps(2);
-            assert!(h.state().ui.panels.toolbar_double, "{theme:?}");
-            assert!(left(&h) > single + 20.0, "{theme:?}: the toolbar did not widen: {single} -> {}", left(&h));
-
-            h.get_by_label("Toolbar").click();
-            h.run_steps(2);
-            assert!(!h.state().ui.panels.toolbar_double, "{theme:?}");
-            assert_eq!(left(&h), single, "{theme:?}");
-        }
-    }
-
-    /// #4653: every theme draws Edit Toolbar, Quick Mask and Screen Mode, not only Pro.
-    #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn every_theme_has_the_toolbar_controls() {
-        for kind in crate::theme::ThemeKind::ALL {
-            let app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
-            let mut h = egui_kittest::Harness::builder().with_size(vec2(800.0, 1400.0)).build_ui_state(
-                |ui, app: &mut PhotocraftApp| {
-                    if ui.ctx().fonts(|f| f.families().contains(&egui::FontFamily::Name("medium".into()))) {
-                        toolbar(app, ui);
-                    }
-                },
-                app,
-            );
-            PhotocraftApp::setup_context(&h.ctx, kind);
-            h.run_steps(2);
-            for label in ["Edit Toolbar…", "Edit in Quick Mask Mode  (Q)", "Change Screen Mode  (Ctrl+F)"] {
-                assert!(h.query_by_label(label).is_some(), "{kind:?}: no {label:?} button");
-            }
-        }
-    }
-
-    // Regression test for #2241: Quick Mask and Screen Mode ignored the two-column toolbar and
-    // stayed stacked in one column; in two columns they sit side by side.
-    #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-    fn quick_mask_and_screen_mode_follow_the_toolbar_columns() {
-        for theme in [crate::theme::ThemeKind::Pro, crate::theme::ThemeKind::Studio, crate::theme::ThemeKind::Classic] {
-            let app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
-            let mut h = egui_kittest::Harness::builder().with_size(vec2(800.0, 1400.0)).build_ui_state(
-                |ui, app: &mut PhotocraftApp| {
-                    if ui.ctx().fonts(|f| f.families().contains(&egui::FontFamily::Name("medium".into()))) {
-                        toolbar(app, ui);
-                    }
-                },
-                app,
-            );
-            PhotocraftApp::setup_context(&h.ctx, theme);
-            h.run_steps(2);
-            let modes = |h: &egui_kittest::Harness<'_, PhotocraftApp>| {
-                (h.get_by_label("Edit in Quick Mask Mode  (Q)").rect(), h.get_by_label("Change Screen Mode  (Ctrl+F)").rect())
-            };
-            let (quick, screen) = modes(&h);
-            assert_eq!(quick.left(), screen.left(), "{theme:?}: one column stacks them");
-            assert!(screen.top() >= quick.bottom(), "{theme:?}: Screen Mode below Quick Mask: {quick:?} {screen:?}");
-
-            h.get_by_label("Toolbar").click();
-            h.run_steps(2);
-            assert!(h.state().ui.panels.toolbar_double, "{theme:?}");
-            let (quick, screen) = modes(&h);
-            assert_eq!(quick.top(), screen.top(), "{theme:?}: two columns put them on one row: {quick:?} {screen:?}");
-            assert!(screen.left() >= quick.right(), "{theme:?}: Screen Mode beside Quick Mask: {quick:?} {screen:?}");
-        }
-    }
 
     fn click(h: &mut egui_kittest::Harness<'_, PhotocraftApp>, p: egui::Pos2) {
         h.hover_at(p);
@@ -1547,12 +1427,15 @@ mod toolbar_tests {
     }
 
     /// A tool's toolbar button: tool buttons have no label, so find it by slot order.
+    /// fork(toolbar): Imagine's slimmer slots (`toolbar_columns`) and the slots its toolbar shows now
+    /// (`hr_vector_toolbar::visible`), not upstream's sizes and `TOOL_SECTIONS`.
     fn tool_button(h: &egui_kittest::Harness<'_, PhotocraftApp>, tool: Tool) -> egui::Pos2 {
-        let size = egui::Vec2::splat(if Tokens::get(&h.ctx).pro { 30.0 } else { 36.0 });
-        let buttons: Vec<Rect> = h.ctx.viewport(|v| {
+        let size = egui::Vec2::splat(super::toolbar::toolbar_columns(Tokens::get(&h.ctx).pro).1);
+        let mut buttons: Vec<Rect> = h.ctx.viewport(|v| {
             v.prev_pass.widgets.layers().flat_map(|(_, w)| w.iter()).filter(|w| w.rect.size() == size && w.sense.senses_click()).map(|w| w.rect).collect()
         });
-        let index = TOOL_SECTIONS.iter().flat_map(|section| section.iter()).position(|slot| slot.contains(&tool)).unwrap();
+        buttons.sort_by(|a, b| a.top().total_cmp(&b.top()).then(a.left().total_cmp(&b.left())));
+        let index = super::hr_vector_toolbar::visible(h.state()).into_iter().flatten().position(|(_, slot)| slot.contains(&tool)).unwrap();
         buttons[index].center()
     }
 
@@ -1578,7 +1461,6 @@ mod toolbar_tests {
     /// Double-clicking the Hand tool fits the image on screen (Photoshop); a single click only
     /// picks the tool.
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn double_clicking_the_hand_tool_fits_on_screen() {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         app.run("file.new", json!({"width": 64, "height": 64})).unwrap();
@@ -1599,7 +1481,6 @@ mod toolbar_tests {
 
     /// With no document open the double-click still picks the tool and doesn't panic.
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn double_clicking_the_hand_tool_without_a_document_is_harmless() {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         app.ui.tool = Tool::Move;
@@ -1613,7 +1494,6 @@ mod toolbar_tests {
 
     /// Double-clicking the Zoom tool zooms to 100% (Photoshop); a single click only picks the tool.
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn double_clicking_the_zoom_tool_zooms_to_actual_pixels() {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         app.run("file.new", json!({"width": 64, "height": 64})).unwrap();
@@ -1636,7 +1516,6 @@ mod toolbar_tests {
 
     /// With no document open the double-click still picks the tool and doesn't panic.
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn double_clicking_the_zoom_tool_without_a_document_is_harmless() {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         app.ui.tool = Tool::Move;
@@ -1651,7 +1530,6 @@ mod toolbar_tests {
     /// A press and release with no pointer move before it (first click after focus, a pen or
     /// touch tap) picks the tool: the button doesn't need to have been hovered (#2603).
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn a_click_without_a_prior_hover_picks_the_tool() {
         for tool in [Tool::Brush, Tool::Type] {
             let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
@@ -2042,7 +1920,6 @@ mod layer_click_type_commit_tests {
     }
 
     #[test]
-    #[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
     fn layer_click_commits_without_breaking_modifier_selection_or_double_click_editing() {
         for kind in theme::ThemeKind::ALL {
             let (mut h, text, other) = harness(kind);
@@ -2054,8 +1931,14 @@ mod layer_click_type_commit_tests {
             preserved(h.state(), text);
 
             let (mut h, text, _) = harness(kind);
-            let row = h.get_by_label("Edited type").rect();
-            let thumb = pos2(row.left() + 43.0, row.center().y);
+            // fork(layers-panel): the thumbnail where Imagine's Finder row paints it, not upstream's
+            // row left + 43 (UPSTREAM.md › Finder Layers panel).
+            let thumb = crate::layer_row_ui::recorded(&h.ctx)
+                .into_iter()
+                .find(|r| r.layer == text.0)
+                .and_then(|r| r.thumbnail)
+                .expect("the type row's thumbnail")
+                .center();
             click(&mut h, thumb, egui::Modifiers::NONE);
             assert!(h.state().ui.text_edit.is_none());
             click(&mut h, thumb, egui::Modifiers::NONE);

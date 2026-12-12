@@ -53,11 +53,78 @@ fn open(app: &mut PhotocraftApp) {
     assert!(intercept(app, "layer.smartObjects.editContents", &json!({})).unwrap().unwrap()["deferred"].as_bool().unwrap());
 }
 
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn control_menu_invoke_preserves_svg_editor_choice_and_rejects_other_dialogs() {
+/// fork(smart-objects-io): SVG contents are edited in Imagine itself (UPSTREAM.md › Smart Objects),
+/// so upstream's external-editor tests run on an AI (PDF-compatible) Smart Object, the contents that
+/// still open in another app. Illustrator is "not installed" here, so Edit Contents leaves the editor
+/// choice open on Other application, as on a PC without it.
+const AI: &[u8] = b"%PDF-1.6\nsynthetic vector";
+
+/// What the external app saves for `svg`: the AI file (PDF-compatible) with `svg` as its preview.
+fn native(svg: &[u8]) -> Vec<u8> {
+    [b"%PDF-1.6\n".as_slice(), svg].concat()
+}
+
+struct VectorTestSession(Saves);
+impl ExternalSvgSession for VectorTestSession {
+    fn poll(&mut self) -> Option<Result<Vec<u8>, String>> {
+        self.0.borrow_mut().pop_front()
+    }
+    fn poll_vector(&mut self) -> Option<Result<crate::ExternalVectorSave, String>> {
+        self.poll().map(|r| r.map(|svg| crate::ExternalVectorSave { bytes: native(&svg), preview_svg: Some(svg) }))
+    }
+}
+
+/// `open` for every editor but Illustrator, which is not found.
+fn no_illustrator(
+    mut open: impl FnMut(ExternalSvgEditor, crate::ExternalVectorSource) -> Result<Box<dyn ExternalSvgSession>, String> + 'static,
+) -> crate::OpenExternalSvgFn {
+    Box::new(move |editor, source| if editor == ExternalSvgEditor::Illustrator { Err("Adobe Illustrator was not found".into()) } else { open(editor, source) })
+}
+
+/// Turns the active Smart Object's contents into AI artwork.
+fn make_vector(app: &mut PhotocraftApp) {
+    let st = app.session.active_mut().unwrap();
+    let id = st.active_layer.unwrap();
+    let LayerContent::Smart(sm) = &mut Arc::make_mut(&mut st.doc).layer_mut(id).unwrap().content else { panic!("smart") };
+    sm.source = SmartSource::Embedded { file_name: "Artwork.ai".into(), bytes: Arc::new(AI.to_vec()) };
+}
+
+fn vector_fixture() -> (PhotocraftApp, Saves, Calls) {
     let (mut app, saves, calls) = fixture();
-    open(&mut app);
+    make_vector(&mut app);
+    let (queue, launched) = (saves.clone(), calls.clone());
+    app.services.open_external_svg = Some(no_illustrator(move |editor, source| {
+        assert_eq!(&*source.bytes, AI);
+        launched.borrow_mut().push(editor);
+        Ok(Box::new(VectorTestSession(queue.clone())))
+    }));
+    (app, saves, calls)
+}
+
+/// Edit Contents, then pick a program in the choice that stays open without Illustrator.
+fn vopen(app: &mut PhotocraftApp) {
+    open(app);
+    let pending = app.smart_svg.pending.as_mut().unwrap();
+    assert!(pending.editor == Editor::Program, "Other application is chosen when Illustrator is missing");
+    pending.program.get_or_insert_with(|| "C:/synthetic/editor.exe".into());
+}
+
+/// The AI contents changed elsewhere (as by another save) to `svg`.
+fn change_vector(app: &mut PhotocraftApp, target: &Target, svg: &str) {
+    use base64::Engine as _;
+    let source = base64::engine::general_purpose::STANDARD.encode(native(svg.as_bytes()));
+    app.session
+        .execute(
+            "layer.smartObjects.updateVectorSource",
+            json!({"document": target.doc.0, "layer": target.layer.0, "contentsId": target.contents_id, "fingerprint": target.fingerprint, "previewSvg": svg, "sourceBase64": source, "extension": "ai"}),
+        )
+        .unwrap();
+}
+
+#[test]
+fn control_menu_invoke_preserves_svg_editor_choice_and_rejects_other_dialogs() {
+    let (mut app, saves, calls) = vector_fixture();
+    vopen(&mut app);
     let pending = app.smart_svg.pending.as_mut().unwrap();
     pending.editor = Editor::Program;
     pending.program = Some("synthetic-editor".into());
@@ -107,7 +174,7 @@ fn control_menu_invoke_preserves_svg_editor_choice_and_rejects_other_dialogs() {
         let pending = app.smart_svg.pending.as_ref().unwrap();
         assert_eq!((pending.target.doc, pending.target.layer, pending.target.contents_id.clone(), pending.target.fingerprint.clone()), target);
         assert!(Arc::ptr_eq(&pending.target.svg, &svg));
-        assert_eq!(&**pending.target.svg, SVG.as_bytes());
+        assert_eq!(&**pending.target.svg, AI);
         assert!(pending.editor == Editor::Program);
         assert_eq!(pending.program, program);
     }
@@ -130,25 +197,25 @@ fn routing_keeps_automation_non_svg_and_unrelated_commands_internal() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn svg_source_without_svg_filename_still_opens_editor_choice() {
+fn svg_source_without_svg_filename_still_edits_in_imagine() {
+    // fork(smart-objects-io): SVG contents always open in Imagine, never the external editor choice.
     let (mut app, _, calls) = fixture();
     let st = app.session.active_mut().unwrap();
     let layer = st.active_layer.unwrap();
     let LayerContent::Smart(smart) = &mut Arc::make_mut(&mut st.doc).layer_mut(layer).unwrap().content else { panic!("smart") };
     let SmartSource::Embedded { file_name, .. } = &mut smart.source else { panic!("embedded") };
     *file_name = "Unknown clipboard object".into();
-    open(&mut app);
+    assert!(intercept(&mut app, "layer.smartObjects.editContents", &json!({})).is_none());
+    assert!(!app.smart_svg.modal_open());
     assert!(calls.borrow().is_empty());
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn prompt_and_escape_never_launch_or_change_document() {
-    let (mut app, _, calls) = fixture();
+    let (mut app, _, calls) = vector_fixture();
     let before = app.session.active().unwrap().doc.clone();
-    open(&mut app);
-    open(&mut app);
+    vopen(&mut app);
+    vopen(&mut app);
     let ctx = egui::Context::default();
     PhotocraftApp::setup_context(&ctx, Default::default());
     let mut input = egui::RawInput::default();
@@ -161,15 +228,15 @@ fn prompt_and_escape_never_launch_or_change_document() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn manual_internal_choice_uses_existing_child_document_flow() {
+fn svg_contents_open_in_imagine_even_with_an_external_editor() {
+    // fork(smart-objects-io): Edit Contents on SVG opens an Imagine tab (the internal child-document
+    // flow), with no choice and no external app, even where one could be launched.
     let (mut app, _, calls) = fixture();
     let parent = app.session.active().unwrap().doc.id;
-    open(&mut app);
-    app.smart_svg.pending.as_mut().unwrap().editor = Editor::Internal;
-    confirm(&mut app).unwrap();
+    app.run("layer.smartObjects.editContents", json!({})).unwrap();
     assert_ne!(app.session.active().unwrap().doc.id, parent);
     assert_eq!(app.session.smart_links.len(), 1);
+    assert!(!app.smart_svg.modal_open());
     assert!(calls.borrow().is_empty());
     assert!(!app.smart_svg.internal_once);
 }
@@ -177,13 +244,11 @@ fn manual_internal_choice_uses_existing_child_document_flow() {
 /// Edit Contents again on contents already open in the internal editor switches to that
 /// document, as it does for any smart object, instead of an error.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn edit_contents_again_switches_to_the_open_internal_copy() {
     let (mut app, _, calls) = fixture();
     let parent = app.session.active_index().unwrap();
-    open(&mut app);
-    app.smart_svg.pending.as_mut().unwrap().editor = Editor::Internal;
-    confirm(&mut app).unwrap();
+    // fork(smart-objects-io): SVG opens in Imagine straight away, no editor choice.
+    app.run("layer.smartObjects.editContents", json!({})).unwrap();
     let child = app.session.active().unwrap().doc.id;
     app.session.set_active(parent);
     app.run("layer.smartObjects.editContents", json!({})).unwrap();
@@ -238,41 +303,24 @@ fn missing_external_service_keeps_internal_edit_and_save_back() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn choosing_internal_editor_ends_existing_external_session() {
-    let (mut app, _, _) = fixture();
-    open(&mut app);
-    confirm(&mut app).unwrap();
-    assert_eq!(app.smart_svg.editing.len(), 1);
-    open(&mut app);
-    app.smart_svg.pending.as_mut().unwrap().editor = Editor::Internal;
-    confirm(&mut app).unwrap();
-    assert!(app.smart_svg.editing.is_empty());
-    assert_eq!(app.session.smart_links.len(), 1);
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn failed_launch_is_visible_and_keeps_source_unchanged() {
-    let (mut app, _, _) = fixture();
-    app.services.open_external_svg = Some(Box::new(|_, _| Err("Editor not installed".into())));
+    let (mut app, _, _) = vector_fixture();
+    app.services.open_external_svg = Some(no_illustrator(|_, _| Err("Editor not installed".into())));
     let before = app.session.active().unwrap().doc.clone();
-    open(&mut app);
+    vopen(&mut app);
     assert_eq!(confirm(&mut app).unwrap_err(), "Editor not installed");
     assert!(app.smart_svg.editing.is_empty());
     assert_eq!(app.session.active().unwrap().doc, before);
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn selected_editor_and_repeated_saves_update_with_undo_and_preserve_selection() {
-    let (mut app, saves, calls) = fixture();
+    let (mut app, saves, calls) = vector_fixture();
     let before = app.session.active().unwrap().doc.clone();
     let target = app.session.active().unwrap().active_layer;
-    open(&mut app);
-    app.smart_svg.pending.as_mut().unwrap().editor = Editor::Illustrator;
+    vopen(&mut app);
     confirm(&mut app).unwrap();
-    assert!(matches!(calls.borrow().first(), Some(ExternalSvgEditor::Illustrator)));
+    assert!(matches!(calls.borrow().first(), Some(ExternalSvgEditor::Program(_))));
     app.session.execute("layer.new.layer", json!({})).unwrap();
     let selection = app.session.active().unwrap().active_layer;
     let ctx = egui::Context::default();
@@ -294,11 +342,10 @@ fn selected_editor_and_repeated_saves_update_with_undo_and_preserve_selection() 
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_on_document_switch_and_active_preview() {
-    let (mut app, saves, _) = fixture();
+    let (mut app, saves, _) = vector_fixture();
     let parent = app.session.active().unwrap().doc.id;
-    open(&mut app);
+    vopen(&mut app);
     confirm(&mut app).unwrap();
     app.session.execute("file.new", json!({"width":32,"height":32})).unwrap();
     let other = app.session.active().unwrap().doc.clone();
@@ -318,13 +365,12 @@ fn saved_changes_wait_on_document_switch_and_active_preview() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn changed_source_stops_syncing_instead_of_overwriting_user_edit() {
-    let (mut app, saves, _) = fixture();
-    open(&mut app);
+    let (mut app, saves, _) = vector_fixture();
+    vopen(&mut app);
     confirm(&mut app).unwrap();
-    let target = &app.smart_svg.editing.first().unwrap().target;
-    app.session.execute("layer.smartObjects.updateSvg", json!({"document": target.doc.0,"layer": target.layer.0,"contentsId":target.contents_id,"fingerprint":target.fingerprint,"svg":SVG.replace("red","yellow")})).unwrap();
+    let target = app.smart_svg.editing.first().unwrap().target.clone();
+    change_vector(&mut app, &target, &SVG.replace("red", "yellow"));
     let before = app.session.active().unwrap().doc.clone();
     saves.borrow_mut().push_back(Ok(SVG.replace("red", "blue").into_bytes()));
     poll(&mut app, &egui::Context::default());
@@ -334,16 +380,15 @@ fn changed_source_stops_syncing_instead_of_overwriting_user_edit() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn stale_prompt_never_launches_into_another_document_or_changed_source() {
     for switched in [false, true] {
-        let (mut app, _, calls) = fixture();
-        open(&mut app);
+        let (mut app, _, calls) = vector_fixture();
+        vopen(&mut app);
         if switched {
             app.session.execute("file.new", json!({"width":32,"height":32})).unwrap();
         } else {
-            let target = &app.smart_svg.pending.as_ref().unwrap().target;
-            app.session.execute("layer.smartObjects.updateSvg", json!({"document":target.doc.0,"layer":target.layer.0,"contentsId":target.contents_id,"fingerprint":target.fingerprint,"svg":SVG.replace("red","blue")})).unwrap();
+            let target = app.smart_svg.pending.as_ref().unwrap().target.clone();
+            change_vector(&mut app, &target, &SVG.replace("red", "blue"));
         }
         assert!(confirm(&mut app).is_err());
         assert!(calls.borrow().is_empty());
@@ -351,10 +396,9 @@ fn stale_prompt_never_launches_into_another_document_or_changed_source() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn malformed_and_transient_saves_can_recover_and_deleted_layer_stops_session() {
-    let (mut app, saves, _) = fixture();
-    open(&mut app);
+    let (mut app, saves, _) = vector_fixture();
+    vopen(&mut app);
     confirm(&mut app).unwrap();
     let before = app.session.active().unwrap().doc.clone();
     saves.borrow_mut().push_back(Ok(vec![255]));
@@ -378,9 +422,8 @@ fn malformed_and_transient_saves_can_recover_and_deleted_layer_stops_session() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn custom_executable_requires_explicit_selection() {
-    let (mut app, _, calls) = fixture();
+    let (mut app, _, calls) = vector_fixture();
     open(&mut app);
     app.smart_svg.pending.as_mut().unwrap().editor = Editor::Program;
     assert!(confirm(&mut app).is_err());
@@ -394,21 +437,19 @@ fn custom_executable_requires_explicit_selection() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn idle_gradient_tool_does_not_block_svg_editing() {
-    let (mut app, _, calls) = fixture();
+    let (mut app, _, calls) = vector_fixture();
     app.ui.tool = crate::state::Tool::Gradient;
-    open(&mut app);
+    vopen(&mut app);
     confirm(&mut app).unwrap();
     assert_eq!(calls.borrow().len(), 1);
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_on_idle_cam_box_then_resume_after_cancel() {
-    let (mut app, saves, calls) = fixture();
+    let (mut app, saves, calls) = vector_fixture();
     let smart_layer = app.session.active().unwrap().active_layer.unwrap();
-    open(&mut app);
+    vopen(&mut app);
     confirm(&mut app).unwrap();
     app.session.execute("layer.new.layer", json!({})).unwrap();
     app.session.execute("select.rect", json!({"x":8,"y":8,"width":12,"height":8})).unwrap();
@@ -437,7 +478,7 @@ fn saved_changes_wait_on_idle_cam_box_then_resume_after_cancel() {
     let st = app.session.active().unwrap();
     let LayerContent::Smart(smart) = &st.doc.layer(smart_layer).unwrap().content else { panic!("smart") };
     let SmartSource::Embedded { bytes, .. } = &smart.source else { panic!("embedded") };
-    assert_eq!(&**bytes, blue.as_bytes());
+    assert_eq!(&**bytes, native(blue.as_bytes()).as_slice());
     assert_eq!(st.doc.layer(raster_layer), before.layer(raster_layer));
     assert_eq!(st.doc.selection, before.selection);
     assert_eq!(st.history.past_len(), history + 1);
@@ -448,10 +489,9 @@ fn saved_changes_wait_on_idle_cam_box_then_resume_after_cancel() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_on_mask_target_then_apply_without_another_save() {
-    let (mut app, saves, _) = fixture();
-    open(&mut app);
+    let (mut app, saves, _) = vector_fixture();
+    vopen(&mut app);
     confirm(&mut app).unwrap();
     let before = app.session.active().unwrap().doc.clone();
     app.ui.mask_target = true;
@@ -466,10 +506,9 @@ fn saved_changes_wait_on_mask_target_then_apply_without_another_save() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_on_implicit_mask_then_resume_without_another_save() {
-    let (mut app, saves, calls) = fixture();
-    open(&mut app);
+    let (mut app, saves, calls) = vector_fixture();
+    vopen(&mut app);
     confirm(&mut app).unwrap();
     let st = app.session.active_mut().unwrap();
     let layer = st.active_layer.unwrap();
@@ -501,17 +540,16 @@ fn saved_changes_wait_on_implicit_mask_then_resume_without_another_save() {
     assert_eq!(st.doc.layer(layer).unwrap().mask, before.layer(layer).unwrap().mask);
     let LayerContent::Smart(smart) = &st.doc.layer(layer).unwrap().content else { panic!("smart") };
     let SmartSource::Embedded { bytes, .. } = &smart.source else { panic!("embedded") };
-    assert_eq!(&**bytes, blue.as_bytes());
+    assert_eq!(&**bytes, native(blue.as_bytes()).as_slice());
     assert!(app.smart_svg.editing.first().unwrap().saved.is_none());
     assert_eq!(calls.borrow().len(), 1);
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn explicit_mask_channel_roundtrip_resumes_queued_svg_save_with_masks_preserved() {
     for channel in ["mask", "vectorMask"] {
-        let (mut app, saves, calls) = fixture();
-        open(&mut app);
+        let (mut app, saves, calls) = vector_fixture();
+        vopen(&mut app);
         confirm(&mut app).unwrap();
         app.session.execute("layer.layerMask.revealAll", json!({})).unwrap();
         app.session.execute("layer.vectorMask.revealAll", json!({})).unwrap();
@@ -540,7 +578,7 @@ fn explicit_mask_channel_roundtrip_resumes_queued_svg_save_with_masks_preserved(
         assert_eq!(updated.vector_mask, before.layer(layer).unwrap().vector_mask);
         let LayerContent::Smart(smart) = &updated.content else { panic!("smart") };
         let SmartSource::Embedded { bytes, .. } = &smart.source else { panic!("embedded") };
-        assert_eq!(&**bytes, blue.as_bytes());
+        assert_eq!(&**bytes, native(blue.as_bytes()).as_slice());
         assert!(app.smart_svg.editing.first().unwrap().saved.is_none());
         assert_eq!(app.smart_svg.editing.len(), 1);
         assert_eq!(calls.borrow().len(), 1);
@@ -548,10 +586,9 @@ fn explicit_mask_channel_roundtrip_resumes_queued_svg_save_with_masks_preserved(
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn active_gradient_preview_defers_save_until_gesture_ends() {
-    let (mut app, saves, _) = fixture();
-    open(&mut app);
+    let (mut app, saves, _) = vector_fixture();
+    vopen(&mut app);
     confirm(&mut app).unwrap();
     let before = app.session.active().unwrap().doc.clone();
     app.ui.tool = crate::state::Tool::Gradient;
@@ -568,16 +605,18 @@ fn active_gradient_preview_defers_save_until_gesture_ends() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn bounded_sessions_require_reuse_or_closing_a_document() {
-    let (mut app, _, calls) = fixture();
+    let (mut app, _, calls) = vector_fixture();
     for _ in 0..MAX_SESSIONS {
-        open(&mut app);
+        vopen(&mut app);
         confirm(&mut app).unwrap();
         photocraft_engine::file_cmds::place_bytes(&mut app.session, "Artwork.svg", SVG.as_bytes().to_vec(), None, &json!({"smartObject":true})).unwrap();
+        make_vector(&mut app);
     }
-    open(&mut app);
-    assert!(confirm(&mut app).unwrap_err().contains("limit: 8"));
+    // fork(smart-objects-io): Edit Contents tries the preferred editor at once, so the limit is
+    // reported there, before any choice.
+    let refused = intercept(&mut app, "layer.smartObjects.editContents", &json!({})).unwrap();
+    assert!(refused.unwrap_err().contains("limit: 8"));
     assert_eq!(calls.borrow().len(), MAX_SESSIONS);
     assert_eq!(app.smart_svg.editing.len(), MAX_SESSIONS);
 }
@@ -612,7 +651,6 @@ fn capture_smart_svg_visual_fixtures() {
 /// An AI payload in the PSD link table must reach explicit editor selection without becoming
 /// a filesystem path. A saved SVG replaces it through the normal optimistic transaction.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn embedded_ai_link_table_handoff_preserves_source_until_saved_and_undo_restores_it() {
     let (mut app, saves, calls) = fixture();
     let id = app.session.active().unwrap().active_layer.unwrap();
@@ -630,13 +668,13 @@ fn embedded_ai_link_table_handoff_preserves_source_until_saved_and_undo_restores
     }
     let before = app.session.active().unwrap().doc.clone();
     let queue = saves.clone();
-    app.services.open_external_svg = Some(Box::new(move |editor, source| {
-        assert_eq!(editor, ExternalSvgEditor::VectorCraft);
+    app.services.open_external_svg = Some(no_illustrator(move |editor, source| {
+        assert!(matches!(editor, ExternalSvgEditor::Program(_)), "fork(smart-objects-io): the retired Vector app is not offered");
         assert_eq!(*source.bytes, original);
         assert_eq!(source.extension, "ai");
         Ok(Box::new(NativeTestSession(queue.clone())))
     }));
-    open(&mut app);
+    vopen(&mut app);
     assert!(calls.borrow().is_empty());
     confirm(&mut app).unwrap();
     assert_eq!(app.session.active().unwrap().doc, before);
@@ -681,10 +719,9 @@ fn capture_embedded_vector_conversion_prompt() {
 
 /// Filter Gallery owns a document preview even though `distort.active()` excludes it.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_for_filter_gallery_and_resume_after_cancel() {
-    let (mut app, saves, _) = fixture();
-    open(&mut app);
+    let (mut app, saves, _) = vector_fixture();
+    vopen(&mut app);
     confirm(&mut app).unwrap();
     crate::gallery_ui::open(&mut app).unwrap();
     assert!(app.distort.gallery.is_some());
@@ -702,14 +739,13 @@ fn saved_changes_wait_for_filter_gallery_and_resume_after_cancel() {
     let state = app.session.active().unwrap();
     let LayerContent::Smart(smart) = &state.doc.layer(state.active_layer.unwrap()).unwrap().content else { panic!("smart object") };
     let photocraft_doc::SmartSource::Embedded { bytes, .. } = &smart.source else { panic!("embedded") };
-    assert_eq!(bytes.as_slice(), changed.as_bytes());
+    assert_eq!(bytes.as_slice(), native(changed.as_bytes()));
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_through_quick_mask_and_resume_without_another_save() {
-    let (mut app, saves, _) = fixture();
-    open(&mut app);
+    let (mut app, saves, _) = vector_fixture();
+    vopen(&mut app);
     confirm(&mut app).unwrap();
     app.run("select.editInQuickMaskMode", json!({"on":true})).unwrap();
     let before = app.session.active().unwrap().doc.clone();
@@ -724,14 +760,13 @@ fn saved_changes_wait_through_quick_mask_and_resume_without_another_save() {
     let st = app.session.active().unwrap();
     let photocraft_doc::LayerContent::Smart(sm) = &st.doc.layer(st.active_layer.unwrap()).unwrap().content else { panic!("smart object") };
     let photocraft_doc::SmartSource::Embedded { bytes, .. } = &sm.source else { panic!("embedded") };
-    assert_eq!(bytes.as_slice(), SVG.replace("red", "blue").as_bytes());
+    assert_eq!(bytes.as_slice(), native(SVG.replace("red", "blue").as_bytes()));
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn saved_changes_wait_for_layers_panel_dialog_before_first_modal_frame() {
-    let (mut app, saves, _) = fixture();
-    open(&mut app);
+    let (mut app, saves, _) = vector_fixture();
+    vopen(&mut app);
     confirm(&mut app).unwrap();
     let before = app.session.active().unwrap().doc.clone();
     app.ui.layers_panel_dialog = Some(crate::state::LayersPanelDialog::NewGroup("New group".into()));
@@ -752,20 +787,22 @@ impl ExternalSvgSession for FinishedSession {
     fn poll(&mut self) -> Option<Result<Vec<u8>, String>> {
         self.0.take()
     }
+    fn poll_vector(&mut self) -> Option<Result<crate::ExternalVectorSave, String>> {
+        self.poll().map(|r| r.map(|svg| crate::ExternalVectorSave { bytes: native(&svg), preview_svg: Some(svg) }))
+    }
     fn finished(&self) -> bool {
         true
     }
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn cancelled_desktop_choosers_release_session_capacity_without_changing_content() {
-    let (mut app, _, _) = fixture();
-    app.services.open_external_svg = Some(Box::new(|_, _| Ok(Box::new(FinishedSession(Some(Err("Editor selection cancelled".into())))))));
+    let (mut app, _, _) = vector_fixture();
+    app.services.open_external_svg = Some(no_illustrator(|_, _| Ok(Box::new(FinishedSession(Some(Err("Editor selection cancelled".into())))))));
     let before = app.session.active().unwrap().doc.clone();
     let ctx = egui::Context::default();
     for _ in 0..MAX_SESSIONS + 1 {
-        open(&mut app);
+        vopen(&mut app);
         confirm(&mut app).unwrap();
         poll(&mut app, &ctx);
         assert!(app.smart_svg.editing.is_empty());
@@ -774,11 +811,10 @@ fn cancelled_desktop_choosers_release_session_capacity_without_changing_content(
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn finished_session_retains_final_save_until_target_is_safe() {
-    let (mut app, _, _) = fixture();
-    app.services.open_external_svg = Some(Box::new(|_, _| Ok(Box::new(FinishedSession(Some(Ok(SVG.replace("red", "blue").into_bytes())))))));
-    open(&mut app);
+    let (mut app, _, _) = vector_fixture();
+    app.services.open_external_svg = Some(no_illustrator(|_, _| Ok(Box::new(FinishedSession(Some(Ok(SVG.replace("red", "blue").into_bytes())))))));
+    vopen(&mut app);
     confirm(&mut app).unwrap();
     let ctx = egui::Context::default();
     app.run("select.editInQuickMaskMode", json!({"on":true})).unwrap();

@@ -3,7 +3,7 @@
 
 use egui::{Modifiers, PointerButton, Pos2, Rect, pos2, vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 use photocraft_doc::{Effect, LayerContent};
 use serde_json::json;
 
@@ -95,7 +95,7 @@ fn layout_gives_the_name_what_the_indicators_leave() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn long_names_never_run_under_the_indicators() {
     for ppp in [1.0, 1.5, 2.0] {
         for width in [250.0, 290.0, 520.0] {
@@ -112,7 +112,7 @@ fn long_names_never_run_under_the_indicators() {
 /// A layer inside a group sits one step right of the group's row, so the hierarchy shows: its
 /// name used to start where the group's did. Top-level layers stay where they were.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): measures upstream's row geometry; Imagine's Finder rows have their own columns and heights (UPSTREAM.md › Finder Layers panel), to re-measure"]
 fn a_groups_layers_indent_past_the_group() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 64, "height": 48})).unwrap();
@@ -141,7 +141,7 @@ fn click(h: &mut Harness<'_, PhotocraftApp>, at: Pos2) {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn the_fx_triangle_hides_and_shows_the_effects_rows() {
     let mut h = harness(busy(), 1.0, "promedium", 290.0);
     let top = h.state().session.active().unwrap().doc.layers.last().unwrap().clone();
@@ -196,7 +196,8 @@ fn the_eyes_on_the_effects_rows_hide_and_show_effects() {
     };
     let steps = |h: &Harness<'_, PhotocraftApp>| h.state().session.active().unwrap().history.past_len();
     let eye = |h: &Harness<'_, PhotocraftApp>, row: &str| {
-        let r = h.get_by_label(row).rect();
+        // fork(live-effects): "Effects" also names the row's Effects badge; the row is the widest.
+        let r = h.get_all_by_label(row).map(|n| n.rect()).max_by(|a, b| a.width().total_cmp(&b.width())).expect("the row");
         pos2(r.left() + 45.0, r.center().y)
     };
     let (settings, n) = (h.state().session.active().unwrap().doc.layer(photocraft_doc::LayerId(id)).unwrap().effects.items.clone(), steps(&h));
@@ -230,7 +231,7 @@ fn groups_open(s: &photocraft_engine::Session) -> Vec<bool> {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn collapse_all_groups_from_the_panel_menu_and_it_is_saved() {
     let mut h = harness(busy(), 1.0, "promedium", 290.0);
     assert!(groups_open(&h.state().session).iter().all(|o| *o));
@@ -257,7 +258,7 @@ fn collapse_all_groups_from_the_panel_menu_and_it_is_saved() {
 /// Photoshop's panel menu has New Group… and New Group from Layers… just above Collapse All
 /// Groups; both open the New Group dialog.
 #[test]
-#[ignore = "fork(upstream-fixes): needs fonts or a GPU adapter the cloud test machine lacks (2026-12-06 audit)"]
+#[ignore = "fork(upstream-fixes): needs a CJK font (craft-fonts via CRAFT_FONTS_DIR) that the cloud test machine lacks; run where the fonts are"]
 fn new_group_items_in_the_panel_menu_open_the_dialog() {
     for (label, command) in [("New Group…", "layer.new.group"), ("New Group from Layers…", "layer.new.groupFromLayers")] {
         let mut h = harness(busy(), 1.0, "promedium", 290.0);
@@ -555,40 +556,11 @@ fn press_drag_release_on_the_adjustment_button_adds_that_layer() {
     assert!(h.query_by_label("Curves").is_some(), "and keeps the menu open");
 }
 
-/// #2071: the fx (Add a layer style) footer button is the same kind of menu, and runs after the
-/// adjustment button's in the frame: press it, drag to Drop Shadow… and release to open Layer
-/// Style on Drop Shadow.
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn press_drag_release_on_the_fx_button_opens_that_style() {
-    let mut s = photocraft_engine::Session::new();
-    s.execute("file.new", json!({"width": 64, "height": 48})).unwrap();
-    s.execute("layer.new.layer", json!({})).unwrap();
-    let mut h = harness(s, 1.0, "promedium", 290.0);
-    let styles =
-        |h: &Harness<'_, PhotocraftApp>| h.state().ui.dialogs.iter().filter(|d| d.kind == crate::state::DialogKind::LayerStyle).cloned().collect::<Vec<_>>();
-    let button = h.get_by_label("Add a layer style").rect().center();
-    h.event(egui::Event::PointerMoved(button));
-    h.run_steps(1);
-    h.event(egui::Event::PointerButton { pos: button, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
-    h.run_steps(2);
-    let item = h.get_by_label("Drop Shadow…").rect().center();
-    for k in 1..=8 {
-        h.event(egui::Event::PointerMoved(button + (item - button) * (k as f32 / 8.0)));
-        h.run_steps(1);
-    }
-    h.event(egui::Event::PointerButton { pos: item, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
-    h.run_steps(2);
-    let open = styles(&h);
-    assert_eq!(open.len(), 1, "releasing on Drop Shadow… opened Layer Style");
-    let effects = open[0].fields["effects"].as_array().unwrap();
-    assert!(effects.iter().any(|e| e["kind"] == json!("dropShadow")), "on Drop Shadow: {effects:?}");
-}
-
 /// Integration regression: a display preference must resize the *actual painted*
-/// thumbnails and row hitboxes, not only its Preview dialog.
+/// thumbnails and row hitboxes, not only its Preview dialog. fork(layers-panel): Imagine's rows have
+/// their own heights (UPSTREAM.md › Finder Layers panel), so this checks that each size step grows
+/// the row and the thumbnail rather than upstream's measured points.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn panel_thumbnail_sizes_change_real_row_geometry() {
     use crate::state::LayerThumbnailSize;
     let mut session = photocraft_engine::Session::new();
@@ -597,24 +569,26 @@ fn panel_thumbnail_sizes_change_real_row_geometry() {
     session.execute("edit.fill", json!({"color": "#9acb32"})).unwrap();
     let layer = session.active().unwrap().active_layer.unwrap();
     let mut h = harness(session, 1.0, "promedium", 290.0);
-    for (size, expected_thumb, expected_row) in [
-        (LayerThumbnailSize::None, 0.0, 23.0),
-        (LayerThumbnailSize::Small, 18.0, 32.0),
-        (LayerThumbnailSize::Medium, 24.0, 32.0),
-        (LayerThumbnailSize::Large, 48.0, 56.0),
-    ] {
+    let mut last: Option<(f32, f32)> = None;
+    for size in [LayerThumbnailSize::None, LayerThumbnailSize::Small, LayerThumbnailSize::Medium, LayerThumbnailSize::Large] {
         h.state_mut().ui.layers_panel_options.thumbnail_size = size;
         h.run_steps(5);
         let found = recorded(&h.ctx).into_iter().find(|r| r.layer == layer.0).expect("visible layer row");
-        assert!((found.row.height() - expected_row).abs() < 0.1, "{size:?}: row {}", found.row.height());
-        match found.thumbnail {
-            Some(rect) => assert!((rect.width() - expected_thumb).abs() < 0.1, "{size:?}: thumbnail {}", rect.width()),
-            None => assert_eq!(expected_thumb, 0.0, "{size:?} should display a thumbnail"),
+        let thumb = found.thumbnail.map_or(0.0, |r| r.width());
+        assert_eq!(thumb > 0.0, size != LayerThumbnailSize::None, "{size:?}: thumbnail shown {thumb}");
+        if let Some((row, w)) = last {
+            assert!(found.row.height() >= row, "{size:?}: row {} not lower than {row}", found.row.height());
+            assert!(thumb > w, "{size:?}: thumbnail {thumb} larger than {w}");
         }
         assert!(found.name.is_some(), "{size:?}: layer name still visible");
+        last = Some((found.row.height(), thumb));
     }
+    let (large_row, _) = last.unwrap();
+    h.state_mut().ui.layers_panel_options.thumbnail_size = LayerThumbnailSize::None;
+    h.run_steps(5);
+    let none = recorded(&h.ctx).into_iter().find(|r| r.layer == layer.0).unwrap();
+    assert!(large_row > none.row.height(), "Large rows are taller than rows without thumbnails");
 }
-
 /// One layer per lock, each with only that lock set (#4158).
 fn one_lock_each() -> (photocraft_engine::Session, Vec<(&'static str, u64)>) {
     let mut s = photocraft_engine::Session::new();
@@ -629,7 +603,6 @@ fn one_lock_each() -> (photocraft_engine::Session, Vec<(&'static str, u64)>) {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn every_lock_shows_the_lock_icon_on_the_row() {
     // #4158: "Lock image pixels" and the artboard lock left the row without its lock icon.
     // Photoshop shows it whenever any lock is set.
@@ -637,28 +610,13 @@ fn every_lock_shows_the_lock_icon_on_the_row() {
     let doc = &s.active().unwrap().doc;
     for &(key, id) in &ids {
         let l = doc.layers.iter().find(|l| l.id.0 == id).unwrap();
-        assert_eq!(super::reserved_width(l), super::RIGHT_PAD + super::ICON_W + super::GAP, "{key}: room for the lock icon");
+        assert_eq!(super::reserved_width(l), super::RIGHT_PAD + super::LOCK_W + super::GAP, "{key}: room for the lock icon"); // fork(layers-panel, locks): the lock slot is as wide as the eye
     }
     let h = harness(s, 1.0, "promedium", 290.0);
     let rows = recorded(&h.ctx);
     for &(key, id) in &ids {
         let r = rows.iter().find(|r| r.layer == id).unwrap_or_else(|| panic!("{key}: row drawn"));
         assert!(r.indicators.iter().any(|(k, _)| *k == Indicator::Lock), "{key}: lock icon drawn ({:?})", r.indicators);
-    }
-}
-
-#[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
-fn the_studio_lock_button_shows_every_lock() {
-    // #4158: the simple themes' lock button drew "unlocked" for a pixels or artboard lock, though
-    // clicking it then unlocked the layer.
-    for key in ["transparency", "pixels", "position", "artboard", "all"] {
-        let mut s = photocraft_engine::Session::new();
-        s.execute("file.new", json!({"width": 64, "height": 48})).unwrap();
-        s.execute("layer.new.layer", json!({"name": key})).unwrap();
-        s.execute("layer.setProps", json!({"locks": {key: true}})).unwrap();
-        let h = harness(s, 1.0, "studio", 290.0);
-        assert_eq!(h.get_by_label("Lock layer").accesskit_node().toggled(), Some(egui::accesskit::Toggled::True), "{key}");
     }
 }
 
@@ -755,7 +713,7 @@ fn a_hidden_layers_eye_box_paints_nothing() {
 /// #10218: an artboard's row is set apart from layers and groups, as in Photoshop: shorter, with no
 /// thumbnail (a board isn't a folder), while a plain group keeps its folder thumbnail.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): measures upstream's row geometry; Imagine's Finder rows have their own columns and heights (UPSTREAM.md › Finder Layers panel), to re-measure"]
 fn artboard_rows_have_no_thumbnail_and_a_shorter_row() {
     // A board holding a layer, and a plain group beside it; returns their ids.
     let make = || {
@@ -786,7 +744,7 @@ fn artboard_rows_have_no_thumbnail_and_a_shorter_row() {
 /// A board with a mask keeps its usual row, thumbnail and all, so the mask thumbnail and
 /// everything the board's thumbnail does on a masked layer still work there (#10218).
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): measures upstream's row geometry; Imagine's Finder rows have their own columns and heights (UPSTREAM.md › Finder Layers panel), to re-measure"]
 fn a_masked_artboard_row_keeps_its_thumbnail_and_mask_thumbnail() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 200, "height": 100})).unwrap();
@@ -812,7 +770,7 @@ fn a_masked_artboard_row_keeps_its_thumbnail_and_mask_thumbnail() {
 /// On a masked board, as on any masked layer: ⌥-clicking the mask thumbnail shows the mask, and
 /// clicking the board's thumbnail ends the mask view and targets the board.
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
+#[ignore = "fork(upstream-fixes): measures upstream's row geometry; Imagine's Finder rows have their own columns and heights (UPSTREAM.md › Finder Layers panel), to re-measure"]
 fn a_masked_artboards_thumbnail_retargets_it_and_ends_the_mask_view() {
     let mut s = photocraft_engine::Session::new();
     s.execute("file.new", json!({"width": 200, "height": 100})).unwrap();
