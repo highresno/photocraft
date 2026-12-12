@@ -351,18 +351,16 @@ fn any_open(layers: &[Layer], fx_closed: &[LayerId], depth: usize) -> bool {
     })
 }
 
-fn count(app: &PhotocraftApp, layers: &[Layer], depth: usize, all: &mut usize, hits: &mut usize) {
-    for l in layers {
-        *all += 1;
-        if matches(app, l) {
-            *hits += 1;
-        }
-        if depth < 64
-            && let Some(kids) = l.children()
-        {
-            count(app, kids, depth + 1, all, hits);
-        }
-    }
+/// The count on the Finder line: (layers the list can show, how many of them match). It counts
+/// what the rows count: the active artboard's layers (every board's under All Artboards), never
+/// an artboard itself, the shapes a live effect draws, or what a frame or a per-frame layer holds.
+fn count(app: &PhotocraftApp, ctx: &egui::Context, doc: &Document) -> (usize, usize) {
+    let rows: Vec<_> = crate::layer_tree_ui::display_rows(doc, true)
+        .into_iter()
+        .filter(|(_, l)| !photocraft_engine::cmd::hr_vector_fx::is_generated(l))
+        .collect();
+    let rows = super::hr_artboards::scope_rows(app, ctx, rows);
+    rows.iter().filter(|(_, l)| l.artboard().is_none()).fold((0, 0), |(all, hits), (_, l)| (all + 1, hits + usize::from(matches(app, l))))
 }
 
 fn any_effects(layers: &[Layer], depth: usize) -> bool {
@@ -382,8 +380,7 @@ pub(crate) fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document) {
         d.insert_temp(query_id(), app.ui.layers_panel_options.hr_find_text.clone());
         d.insert_temp(compact_id(), small);
     });
-    let (mut all, mut hits) = (0, 0);
-    count(app, &doc.layers, 0, &mut all, &mut hits);
+    let (all, hits) = count(app, ui.ctx(), doc);
     let lang = crate::i18n::current();
     let text = if active(app) {
         crate::i18n::fmt(tl!("{hits} of {all} layers"), &[("hits", &hits.to_string()), ("all", &all.to_string())])
