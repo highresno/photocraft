@@ -3,7 +3,7 @@ name = "photocraft-ml"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "fork: local AI models (SAM 2.1, BiRefNet, LaMa, FLUX Klein) for Object Selection, Select Subject, Remove and Generative Fill"
+description = "fork(ai-selection, generative-fill): local AI models (SAM 2.1, BiRefNet, LaMa, FLUX Klein) for Object Selection, Select Subject, Remove and Generative Fill"
 
 [lints]
 workspace = true
@@ -20,7 +20,7 @@ serde_json = { workspace = true }
 base64 = "0.22"
 image = { workspace = true, features = ["png", "jpeg", "webp"] }
 
-# fork: the models run on the graphics card through DirectML on Windows (native.rs `open`).
+# fork(ai-selection): the models run on the graphics card through DirectML on Windows (native.rs `open`).
 # pyke's prebuilt Windows ONNX Runtime already includes DirectML and links D3D12/DirectML.
 [target.'cfg(windows)'.dependencies]
 ort = { version = "=2.0.0-rc.12", features = ["directml"] }

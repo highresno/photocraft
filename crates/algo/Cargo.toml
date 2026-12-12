@@ -15,7 +15,7 @@ photocraft-color = { workspace = true }
 photocraft-raster = { workspace = true }
 serde = { workspace = true }
 rustfft = "6.4.1"
-# fork: local AI models for Object Selection and Select Subject (segment/ai.rs).
+# fork(ai-selection): local AI models for Object Selection and Select Subject (segment/ai.rs).
 photocraft-ml = { workspace = true }
 
 # Parallel tiles on native; wasm builds stay single-threaded.

@@ -1,6 +1,8 @@
-//! fork: local AI segmentation models for Object Selection and Select Subject.
+//! fork(ai-selection): local AI models (docs/fork/ai-selection.md). Selection is this crate's core;
+//! Generative Fill, Image Trace and the pixel effects reuse its download and runtime.
 //!
-//! Two open models run on the CPU through ONNX Runtime:
+//! Open models run through ONNX Runtime (on the graphics card through DirectML on Windows, else
+//! on the CPU; see `native::open`):
 //!
 //! - **SAM 2.1** (Meta, Hiera-Small, Apache-2.0): "select the thing I clicked or boxed". The
 //!   image encoder runs once per image (cached by pixel hash); each click or box then only runs
@@ -9,6 +11,8 @@
 //!   around hair and fur.
 //! - **LaMa** (big-lama, Samsung AI, Apache-2.0): the Remove tool's fill. It understands
 //!   structure (lines, edges, repeating shapes) that the classical patch fill can't continue.
+//! - **Real-ESRGAN** (Image Trace clean-up) and **Depth Anything V2** (Volumetric Light), see
+//!   `upscale.rs` and `depth.rs`.
 //!
 //! Nothing here runs until the app calls [`enable`] (the desktop app does at start-up; tests,
 //! the CLI and the web build never do). The weights are not in the repository: [`enable`]
@@ -110,7 +114,7 @@ pub fn enable() {
     native::enable();
 }
 
-/// fork: the latest message about an AI model that could not be used (still downloading, failed),
+/// fork(ai-selection): the latest message about an AI model that could not be used (still downloading, failed),
 /// once, for the status bar. The caller fell back to the classic method.
 pub fn take_notice() -> Option<String> {
     #[cfg(not(target_arch = "wasm32"))]

@@ -397,7 +397,7 @@ fn main() -> eframe::Result {
     } = launch;
 
     attach_log_file(logger);
-    // fork: AI Object Selection / Select Subject; downloads the models once, in the background.
+    // fork(ai-selection): AI Object Selection / Select Subject; downloads the models once, in the background.
     photocraft_ml::enable();
 
     // An adapter named in the environment is chosen at startup, which a forwarded launch never reaches.

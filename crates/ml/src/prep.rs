@@ -1,4 +1,4 @@
-//! fork: image preparation shared by both models.
+//! fork(ai-selection): image preparation shared by both models.
 
 use crate::{INPUT, Image};
 

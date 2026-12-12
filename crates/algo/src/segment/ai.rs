@@ -1,4 +1,4 @@
-//! fork: AI models in front of the classical Object Selection and Select Subject.
+//! fork(ai-selection): AI models in front of the classical Object Selection and Select Subject.
 //!
 //! [`photocraft_ml`] runs SAM 2.1 (clicks and boxes) and BiRefNet (the main subject) locally.
 //! Each function here answers `None` when the models are off or not downloaded yet, and the

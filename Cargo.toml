@@ -37,7 +37,7 @@ photocraft-ui-egui = { path = "crates/ui-egui" }
 photocraft-testkit = { path = "crates/testkit" }
 photocraft-tablet = { path = "crates/tablet" }
 photocraft-ipp = { path = "crates/ipp" }
-# fork: local AI segmentation models (SAM 2.1, BiRefNet).
+# fork(ai-selection): local AI segmentation models (SAM 2.1, BiRefNet).
 photocraft-ml = { path = "crates/ml" }
 
 # external

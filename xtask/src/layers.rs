@@ -47,7 +47,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("adobe-assets", Class::Standalone),
     // Pen tablet input (the one isolated `unsafe` helper: AppKit interop on macOS).
     ("tablet", Class::Standalone),
-    // fork: local AI segmentation models (ONNX Runtime; stubs on wasm).
+    // fork(ai-selection): local AI segmentation models (ONNX Runtime; stubs on wasm).
     ("ml", Class::Standalone),
     // fork(vector-layers, image-trace): vector geometry, path operations and Image Trace from Vector (crates/hr-*).
     ("vectorcraft-geom", Class::Layer(0)),

@@ -1,4 +1,4 @@
-//! fork: model download and ONNX Runtime inference (native only).
+//! fork(ai-selection): model download and ONNX Runtime inference (native only).
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -88,12 +88,14 @@ pub fn enable() {
 
 /// Number of model slots (see [`SLOT_NAMES`]).
 const SLOTS: usize = 5;
-/// fork: what each slot's model is for, as the user knows it.
+/// fork(ai-selection): what each slot's model is for, as the user knows it.
 const SLOT_NAMES: [&str; SLOTS] = ["Select Subject", "Object Selection", "Remove", "Image Trace clean-up", "Volumetric Light"];
+/// The model in each slot, for [`status`].
+const MODEL_NAMES: [&str; SLOTS] = ["BiRefNet lite", "SAM 2.1 small", "LaMa", "Real-ESRGAN", "Depth Anything V2 small"];
 /// A failed download is tried again when the model is wanted, at most this often.
 const RETRY_AFTER: std::time::Duration = std::time::Duration::from_secs(60);
 static LAST_TRY: Mutex<[Option<std::time::Instant>; SLOTS]> = Mutex::new([None; SLOTS]);
-/// fork: the latest "the AI model wasn't used" message, for the app's status bar.
+/// fork(ai-selection): the latest "the AI model wasn't used" message, for the app's status bar.
 static NOTICE: Mutex<Option<String>> = Mutex::new(None);
 
 /// Downloads model `slot` into `dir` unless it is already there.
@@ -111,13 +113,13 @@ fn fetch_slot(slot: usize, dir: &Path) {
     }
 }
 
-/// fork: tell the user (through [`take_notice`]) that the model for `slot` was not used.
+/// fork(ai-selection): tell the user (through [`take_notice`]) that the model for `slot` was not used.
 pub(crate) fn note(slot: usize, why: &str) {
     let name = SLOT_NAMES.get(slot).copied().unwrap_or("AI");
     *lock(&NOTICE) = Some(format!("{name}: {why} The classic method was used this time."));
 }
 
-/// fork: `res`, noting a model that ran but failed (see [`note`]).
+/// fork(ai-selection): `res`, noting a model that ran but failed (see [`note`]).
 pub(crate) fn noted<T>(slot: usize, res: Result<T, Error>) -> Result<T, Error> {
     if let Err(Error::Failed(why)) = &res
         && why != "empty prompt"
@@ -127,7 +129,7 @@ pub(crate) fn noted<T>(slot: usize, res: Result<T, Error>) -> Result<T, Error> {
     res
 }
 
-/// fork: the latest message about an AI model that couldn't be used, once.
+/// fork(ai-selection): the latest message about an AI model that couldn't be used, once.
 pub fn take_notice() -> Option<String> {
     lock(&NOTICE).take()
 }
@@ -183,9 +185,11 @@ pub fn status() -> String {
         return "AI models: off".into();
     }
     let st = lock(&STATUS).clone();
-    let name = ["Select Subject (BiRefNet lite)", "Object Selection (SAM 2.1 small)", "Remove (LaMa)", "Image Trace clean-up (Real-ESRGAN)", "Volumetric Light depth (Depth Anything V2 small)"];
-    name.iter()
+    SLOT_NAMES
+        .iter()
+        .zip(MODEL_NAMES)
         .zip(st.iter())
+        .map(|((slot, model), s)| (format!("{slot} ({model})"), s))
         .map(|(n, s)| match s {
             Status::Missing => format!("{n}: not downloaded"),
             Status::Downloading => format!("{n}: downloading"),
@@ -307,7 +311,7 @@ pub(crate) fn fail(e: impl std::fmt::Display) -> Error {
     Error::Failed(e.to_string())
 }
 
-/// fork: opens a model on the graphics card (DirectML, on Windows) when it can, else on the CPU.
+/// fork(ai-selection): opens a model on the graphics card (DirectML, on Windows) when it can, else on the CPU.
 /// `PHOTOCRAFT_AI_CPU=1` keeps every model on the CPU.
 pub(crate) fn open(path: &Path) -> Result<Session, Error> {
     let gpu = cfg!(windows) && !std::env::var("PHOTOCRAFT_AI_CPU").is_ok_and(|v| v == "1");

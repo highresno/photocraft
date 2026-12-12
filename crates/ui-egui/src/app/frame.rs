@@ -84,7 +84,7 @@ impl PhotocraftApp {
         #[cfg(not(target_arch = "wasm32"))]
         crate::hr_update::tick(self, ctx); // fork(updater)
         crate::tool_cursor::hr_icon::set_crosshair(self.session.prefs().cursors.crosshair_tool_pointer); // fork(toolbar)
-        // fork: an AI model that couldn't be used says so instead of falling back silently
+        // fork(ai-selection): an AI model that couldn't be used says so instead of falling back silently
         // (UPSTREAM.md › AI Object Selection and Select Subject).
         if let Some(msg) = photocraft_ml::take_notice() {
             self.ui.status = msg;
