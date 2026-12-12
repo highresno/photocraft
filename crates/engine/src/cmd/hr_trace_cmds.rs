@@ -264,7 +264,7 @@ fn image_trace(s: &mut Session, p: &Value) -> Result<Value> {
         tparams.noise = ((f64::from(params.noise) * factor * factor).round() as u32).max(1);
         tparams.stroke_width = params.stroke_width * factor;
     }
-    let traced_from = cleaned.as_ref().map_or(&raster, |(_, r)| r);
+    let traced_from = cleaned.as_ref().map_or(&raster, |(_, r)| &**r);
     let mut result = vectorcraft_trace::trace_within(traced_from, &tparams, MAX_ANCHORS).map_err(|e| bad(TRACE, e.to_string()))?;
     if factor > 1.0 {
         scale_result(&mut result, 1.0 / factor);
@@ -381,7 +381,7 @@ const CLEAN_MAX_SIDE: u32 = 4096;
 /// fork: `raster` upscaled and cleaned by Real-ESRGAN, as `(status, Some((factor, raster)))`; the
 /// factor is 4, 2 or 1 (four times, box-averaged down to fit [`CLEAN_MAX_SIDE`]). Without the
 /// model (downloading, AI off, too large) the status says why and nothing is cleaned.
-fn ai_upscaled(raster: &Raster) -> (&'static str, Option<(f64, Raster)>) {
+fn ai_upscaled(raster: &Raster) -> (&'static str, Option<(f64, std::sync::Arc<Raster>)>) {
     use std::hash::{Hash, Hasher};
     if !photocraft_ml::upscale_ready() {
         return ("not ready", None);
@@ -403,7 +403,8 @@ fn ai_upscaled(raster: &Raster) -> (&'static str, Option<(f64, Raster)>) {
     if let Some((k, f, r)) = memo.as_ref()
         && *k == key
     {
-        return ("on", Some((*f, (**r).clone())));
+        // fork(image-trace): shared, not copied (up to 4096 × 4096 px on every preview change).
+        return ("on", Some((*f, std::sync::Arc::clone(r))));
     }
     // Straight RGB over white where transparent (the model has no alpha).
     let rgb: Vec<[f32; 3]> = raster
@@ -441,8 +442,8 @@ fn ai_upscaled(raster: &Raster) -> (&'static str, Option<(f64, Raster)>) {
             rgba.push(a);
         }
     }
-    let out = Raster { width: ow as u32, height: oh as u32, rgba };
-    *memo = Some((key, factor as f64, std::sync::Arc::new(out.clone())));
+    let out = std::sync::Arc::new(Raster { width: ow as u32, height: oh as u32, rgba });
+    *memo = Some((key, factor as f64, std::sync::Arc::clone(&out)));
     ("on", Some((factor as f64, out)))
 }
 
