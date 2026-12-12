@@ -1,4 +1,4 @@
-//! fork: LaMa (a local AI inpainting model) in front of the Remove tool's classical fill.
+//! fork(generative-fill): LaMa (a local AI inpainting model) in front of the Remove tool's classical fill.
 //!
 //! The classical fill ([`crate::remove::remove_with`]) copies patches from around the hole, so it
 //! can't continue a structure that isn't repeated nearby (a fence line, a window frame, a horizon
@@ -40,7 +40,7 @@ pub fn ai_fill(w: usize, h: usize, ch: usize, img: &[f32], hole: &[bool], seed: 
     fill_with((w, h, ch), img, hole, seed, ctl, Model::Local)
 }
 
-/// fork: [`ai_fill`] with a cloud model (the Remove tool's Cloud AI; the user's own API key).
+/// fork(generative-fill): [`ai_fill`] with a cloud model (the Remove tool's Cloud AI; the user's own API key).
 /// `None` when it can't run or the model fails.
 pub fn cloud_fill(w: usize, h: usize, ch: usize, img: &[f32], hole: &[bool], seed: u64, ctl: &Interrupt) -> Result<Option<Vec<f32>>, Cancelled> {
     fill_with((w, h, ch), img, hole, seed, ctl, Model::Cloud)

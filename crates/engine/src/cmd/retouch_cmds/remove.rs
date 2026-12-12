@@ -60,11 +60,11 @@ struct Plan {
     all_layers: bool,
     /// The fill goes to a new layer above the target instead of into it.
     new_layer: bool,
-    /// fork: which fill: the local AI model (LaMa), a cloud model, or the classical patch fill.
+    /// fork(generative-fill): which fill: the local AI model (LaMa), a cloud model, or the classical patch fill.
     mode: Mode,
 }
 
-/// fork: the Remove tool's fill method (options bar: Local AI / Cloud AI / Native).
+/// fork(generative-fill): the Remove tool's fill method (options bar: Local AI / Cloud AI / Native).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     Local,
@@ -72,7 +72,7 @@ enum Mode {
     Native,
 }
 
-/// fork: `"mode"` (`"local"` default, `"cloud"`, `"native"`); the older `"ai": false` means native.
+/// fork(generative-fill): `"mode"` (`"local"` default, `"cloud"`, `"native"`); the older `"ai": false` means native.
 fn parse_mode(p: &Value) -> Result<Mode> {
     match p.get("mode").and_then(Value::as_str) {
         Some("local") => Ok(Mode::Local),
@@ -151,12 +151,12 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
     if area.is_empty() {
         return Err(bad(CMD, "the stroke is outside the canvas"));
     }
-    let mode = parse_mode(p)?; // fork
-    // fork: Cloud AI needs a cloud model with an API key; say so instead of quietly using another fill.
+    let mode = parse_mode(p)?; // fork(generative-fill)
+    // fork(generative-fill): Cloud AI needs a cloud model with an API key; say so instead of quietly using another fill.
     if mode == Mode::Cloud && !photocraft_algo::remove_ai::cloud_ready() {
         return Err(bad(CMD, "Cloud AI needs an API key: press Add API key next to Mode, or choose Local AI or Native"));
     }
-    // fork: the AI fill understands more of the scene with more around the hole.
+    // fork(generative-fill): the AI fill understands more of the scene with more around the hole.
     let margin = if mode == Mode::Local && photocraft_algo::remove_ai::ready() {
         sampling_margin(area).max(photocraft_algo::remove_ai::CONTEXT)
     } else {
@@ -224,7 +224,7 @@ fn run_remove(doc: &mut Document, plan: &Plan, p: &Value, ctx: &crate::jobs::Job
         return Ok(None);
     }
     let (w, h) = (win.width() as usize, win.height() as usize);
-    // fork: LaMa (local AI) first on RGB pixels, the classical fill when it's off or can't help.
+    // fork(generative-fill): LaMa (local AI) first on RGB pixels, the classical fill when it's off or can't help.
     let rgb = plan.mode != Mode::Native
         && matches!(fmt.mode, photocraft_color::ColorMode::Rgb | photocraft_color::ColorMode::Indexed)
         && (img.ch == 3 || (img.ch == 4 && fmt.alpha));
@@ -324,7 +324,7 @@ pub(super) fn remove(s: &mut Session, p: &Value) -> Result<Value> {
 #[path = "remove_new_layer_name_tests.rs"]
 mod remove_new_layer_name_tests;
 
-// fork: the Remove tool's mode parameter.
+// fork(generative-fill): the Remove tool's mode parameter.
 #[cfg(test)]
 mod hr_mode_tests {
     use super::*;

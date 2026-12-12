@@ -201,7 +201,7 @@ fn properties_body_inner(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let Some(layer) = doc.layer(id) else { return };
     // Header: kind icon, layer name and kind (#155); sections below draw their own separators.
     crate::props_layout::header(ui, layer);
-    // fork: a Generative layer's prompt, variants and Regenerate (UPSTREAM.md › Generative Fill).
+    // fork(generative-fill): a Generative layer's prompt, variants and Regenerate (UPSTREAM.md › Generative Fill).
     crate::hr_genfill_ui::properties(app, ui, layer);
     let is_adjustment = matches!(layer.content, LayerContent::Adjustment(_));
     if is_adjustment || layer.artboard().is_some() || !t.pro {

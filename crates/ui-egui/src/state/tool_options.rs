@@ -18,15 +18,15 @@ pub struct ToolOptions {
     /// Remove tool: each stroke is filled when released (Photoshop's default). Off, the strokes
     /// collect as a tint on the canvas and ↩ applies them together (Esc drops them).
     pub remove_after_each_stroke: bool,
-    /// fork: Remove tool fill: "local" (AI model on this PC), "cloud" or "native" (patch fill).
+    /// fork(generative-fill): Remove tool fill: "local" (AI model on this PC), "cloud" or "native" (patch fill).
     pub remove_mode: String,
-    /// fork: Generative Fill's prompt, quality ("fast" | "best") and reference layer ids.
+    /// fork(generative-fill): Generative Fill's prompt, quality ("fast" | "best") and reference layer ids.
     pub hr_gen_prompt: String,
     pub hr_gen_quality: String,
     pub hr_gen_refs: Vec<u64>,
-    /// fork: Generative Fill's model: "local" (this PC) or a cloud model id ("flux-fill", "nano-banana").
+    /// fork(generative-fill): Generative Fill's model: "local" (this PC) or a cloud model id ("flux-fill", "nano-banana").
     pub hr_gen_model: String,
-    /// fork: how many Generative Fill variants to make (1–8), shared by the task bar and Properties.
+    /// fork(generative-fill): how many Generative Fill variants to make (1–8), shared by the task bar and Properties.
     pub hr_gen_variants: u32,
     /// fork(vector-tools): Illustrator-style vector tools: the Vector Pencil's Fidelity (0 accurate … 100
     /// smooth), the Smooth tool's strength, and the Vector Eraser's / Smooth tool's size (px).
@@ -518,8 +518,8 @@ impl Default for ToolOptions {
             object_finder: true,
             remove_new_layer: false,
             remove_after_each_stroke: true,
-            remove_mode: "local".into(),  // fork
-            hr_gen_prompt: String::new(), // fork: Generative Fill
+            remove_mode: "local".into(),  // fork(generative-fill)
+            hr_gen_prompt: String::new(), // fork(generative-fill): Generative Fill
             hr_gen_quality: "fast".into(),
             hr_gen_refs: Vec::new(),
             hr_gen_model: "local".into(),

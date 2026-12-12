@@ -1,4 +1,4 @@
-//! fork: what Generative Fill hands the model (UPSTREAM.md › Generative Fill).
+//! fork(generative-fill): what Generative Fill hands the model (UPSTREAM.md › Generative Fill).
 //!
 //! Transparent pixels (the new canvas of Generative Expand, or an empty layer) have no colour: as
 //! plain RGB they read as black, and the model, which sees the crop as its reference image, keeps

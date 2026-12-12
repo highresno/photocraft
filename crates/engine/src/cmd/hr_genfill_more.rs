@@ -1,4 +1,4 @@
-//! fork: Generative Fill's later variants (Magnus 2026-12-09: "vis fortløpende", and Esc keeps
+//! fork(generative-fill): Generative Fill's later variants (Magnus 2026-12-09: "vis fortløpende", and Esc keeps
 //! the variants already made). `image.generativeFill` makes the first variant and queues the
 //! rest here; the app starts `image.generativeMore` for the queued layer ([`take_queued`]), which
 //! makes them one at a time and adds each to the layer's variants as soon as it is ready. The

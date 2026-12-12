@@ -1,4 +1,4 @@
-//! fork: Generative Fill in the contextual task bar and the Properties panel (UPSTREAM.md ›
+//! fork(generative-fill): Generative Fill in the contextual task bar and the Properties panel (UPSTREAM.md ›
 //! Generative Fill). The engine does the work (`image.generativeFill`, `image.generativeVariant`,
 //! `image.generativeSetup`); this draws:
 //!
@@ -30,7 +30,7 @@ fn report(app: &mut PhotocraftApp, r: Result<Value, String>) {
     }
 }
 
-/// fork: once a frame: starts the job that makes a new Generative layer's remaining variants
+/// fork(generative-fill): once a frame: starts the job that makes a new Generative layer's remaining variants
 /// (the first shows at once), and keeps frames coming while it adds them.
 pub fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let Some(doc) = app.session.active().map(|d| d.doc.id) else { return };
@@ -104,8 +104,8 @@ fn key_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, provider: &str) {
     });
 }
 
-/// fork: the Remove tool's Cloud AI without a key: Add API key for the cloud model chosen for
-/// Generative Fill (FLUX Fill when that is This PC), so the key can be added right there.
+/// fork(generative-fill): the Remove tool's Cloud AI without a key: Add API key for the cloud model
+/// chosen for Generative Fill (FLUX Fill when that is This PC), so the key can be added right there.
 pub(crate) fn remove_key_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     if photocraft_ml::CLOUD_PROVIDERS.iter().any(|(id, _)| photocraft_ml::cloud_has_key(id)) {
         return;
@@ -118,7 +118,7 @@ pub(crate) fn remove_key_button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 /// Generate / Download / progress, depending on the model's state. Returns whether Generate was
 /// pressed.
 fn go_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, label: &str) -> bool {
-    // fork: a cloud model needs only its key.
+    // fork(generative-fill): a cloud model needs only its key.
     let model = app.ui.tool_options.hr_gen_model.clone();
     if model != LOCAL {
         if photocraft_ml::cloud_has_key(&model) {
@@ -151,7 +151,7 @@ fn go_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, label: &str) -> bool {
                 let r = app.run("image.generativeSetup", json!({"download": true}));
                 report(app, r);
             }
-            // fork: said once per failure, so the status bar's other messages still show.
+            // fork(generative-fill): said once per failure, so the status bar's other messages still show.
             let told = egui::Id::unique("hr-gen-download-failed");
             if ui.ctx().data(|d| d.get_temp::<String>(told)).as_deref() != Some(why.as_str()) {
                 app.ui.status = format!("{}: {why}", tl!("Generative Fill download failed"));
@@ -218,7 +218,7 @@ pub(crate) fn quality(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     );
 }
 
-/// fork: how many variants to make, 1–8 (one setting for the task bar and Properties).
+/// fork(generative-fill): how many variants to make, 1–8 (one setting for the task bar and Properties).
 pub(crate) fn variants_picker(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let fast = app.ui.tool_options.hr_gen_quality != "best";
     let options: Vec<(u32, String, String)> = (1..=8u32)
@@ -300,7 +300,7 @@ pub fn bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, selection: bool) -> bool 
         }
         return true;
     }
-    // fork: with a selection the bar keeps only the prompt; Reference, model, quality and the
+    // fork(generative-fill): with a selection the bar keeps only the prompt; Reference, model, quality and the
     // model's setup sit in the selection tools' options (`hr_selection_options`). The sparkle (before
     // the field) and Enter generate.
     let go = crate::icons::button_with_icon_size_tip(ui, "sparkles", crate::widgets::task_bar::BUTTON, 16.0, false, tl!("Generate (Enter)"), true).clicked();
@@ -327,7 +327,7 @@ fn ready(app: &PhotocraftApp) -> bool {
     matches!(photocraft_ml::gen_setup(), GenSetup::Ready)
 }
 
-/// fork: the model's setup in the selection tools' options: Add API key, Download model, its
+/// fork(generative-fill): the model's setup in the selection tools' options: Add API key, Download model, its
 /// progress or Retry; nothing once Generate can run (the task bar's sparkle generates).
 pub(crate) fn setup_controls(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     if !ready(app) {

@@ -364,7 +364,7 @@ pub fn has_dialog(command: &str) -> bool {
                 | "edit.definePattern"
                 | "select.convertToShape"
                 | "layer.new.artboardFromLayers"
-                | "image.generativeExpand" // fork: UPSTREAM.md › Generative Fill
+                | "image.generativeExpand" // fork(generative-fill): UPSTREAM.md › Generative Fill
         ))
         && photocraft_engine::commands::find(command).is_some_and(|c| !parse_spec(c.params).is_empty())
 }

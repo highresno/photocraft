@@ -326,7 +326,7 @@ pub(crate) use tools::hr_live_corners; // fork(vector-tools): UPSTREAM.md › Li
 pub(crate) use tools::hr_live_shape; // fork(vector-tools): UPSTREAM.md › Shapes follow point edits live
 pub(crate) use tools::hr_scissors; // fork(vector-tools): UPSTREAM.md › Scissors tool
 pub(crate) use tools::hr_vector_tools; // fork(vector-tools): UPSTREAM.md › Illustrator-style vector tools
-mod hr_genfill_ui; // fork: UPSTREAM.md › Generative Fill
+mod hr_genfill_ui; // fork(generative-fill): UPSTREAM.md › Generative Fill
 mod hr_path_clipboard; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Copy and paste paths as vector shapes
 mod hr_selection_options; // fork: UPSTREAM.md › Slim selection bar
 mod hr_trace_ui; // fork: UPSTREAM.md › Image Trace, Simplify and Smooth

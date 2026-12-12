@@ -16,7 +16,7 @@ ureq = "3"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 png = "0.18"
 serde_json = { workspace = true }
-# fork: cloud models (cloud.rs): base64 bodies, decode JPEG/PNG/WebP answers.
+# fork(generative-fill): cloud models (cloud.rs): base64 bodies, decode JPEG/PNG/WebP answers.
 base64 = "0.22"
 image = { workspace = true, features = ["png", "jpeg", "webp"] }
 

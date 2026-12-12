@@ -1212,6 +1212,7 @@ the same commit. Format:
   the one `hr_selection_options::draw` call after the button.
 
 ### Generative Fill (since 2026-12-06)
+- Area: [docs/fork/generative-fill.md](docs/fork/generative-fill.md)
 - What: with a selection, the contextual task bar has a prompt field, Reference (layers that guide
   the look), Fast/Best and Generate. FLUX 3 Image Klein runs locally through stable-diffusion.cpp
   (`sd-cli`, prebuilt from its latest GitHub release: CUDA 12 build when `nvidia-smi` answers,
@@ -1294,6 +1295,7 @@ the same commit. Format:
   On sync: nothing upstream.
 
 ### AI Remove tool with LaMa (since 2026-12-06)
+- Area: [docs/fork/generative-fill.md](docs/fork/generative-fill.md)
 - What: the Remove tool fills with LaMa (big-lama, Apache-2.0, ONNX export `Carve/LaMa-ONNX`
   `lama_fp32.onnx`, ~200 MB, downloaded at start-up next to SAM/BiRefNet) when the model is
   ready and the pixels are RGB. A square crop around the hole (2× its size, ≥ 512 px) goes to the

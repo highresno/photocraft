@@ -1,4 +1,4 @@
-//! fork: cloud image models with the user's own API key (Generative Fill's Cloud models, the
+//! fork(generative-fill): cloud image models with the user's own API key (Generative Fill's Cloud models, the
 //! Remove tool's Cloud AI).
 //!
 //! - **FLUX Fill** (Black Forest Labs, `flux-pro-1.0-fill`): a true inpainting model; takes the

@@ -58,7 +58,7 @@ pub(crate) fn draw(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         app.ui.status = e;
         app.ui.status_error = true;
     }
-    // Generative Fill's settings (its prompt and Generate are in the floating bar).
+    // fork(generative-fill): Generative Fill's settings (its prompt and Generate are in the floating bar).
     widgets::vline(ui, 22.0);
     let t = crate::theme::Tokens::get(ui.ctx());
     ui.add(crate::icons::image("sparkles", 16.0, t.accent)).on_hover_text(tl!("Generative Fill: type what to add in the floating bar"));

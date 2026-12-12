@@ -18,7 +18,7 @@ const SAM_DIR: &str = "sam2.1-hiera-small";
 /// BiRefNet lite (1024 × 1024), ONNX export by onnx-community.
 const SUBJECT_URL: &str = "https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/main/onnx/model.onnx";
 const SUBJECT_DIR: &str = "birefnet-lite";
-/// LaMa (big-lama, Apache-2.0) inpainting at 512 × 512, ONNX export by Carve (opset 17).
+/// fork(generative-fill): LaMa (big-lama, Apache-2.0) inpainting at 512 × 512, ONNX export by Carve (opset 17).
 const LAMA_URL: &str = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx";
 const LAMA_DIR: &str = "lama";
 /// LaMa's fixed input side.

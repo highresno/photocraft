@@ -300,7 +300,7 @@ pub(crate) fn finish_stroke_with(app: &mut PhotocraftApp, tool: Tool, points: &[
 
 /// `paint.remove` params from the options bar (without the strokes).
 fn remove_params(o: &crate::state::ToolOptions, composite: bool) -> Value {
-    json!({"sampleAllLayers": o.sample_all.remove, "newLayer": o.remove_new_layer && composite, "mode": o.remove_mode}) // fork: mode
+    json!({"sampleAllLayers": o.sample_all.remove, "newLayer": o.remove_new_layer && composite, "mode": o.remove_mode}) // fork(generative-fill): mode
 }
 
 /// The selection a queued Remove stroke was drawn against. A later selection must not
@@ -915,7 +915,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
         Tool::Remove => {
             // Photoshop's options bar: Sample All Layers, Create a new layer, Remove after each
             // stroke; with strokes waiting, ✓ applies them and ⊘ drops them.
-            // fork: which fill: Local AI (LaMa on this PC), Cloud AI or Native (the patch fill).
+            // fork(generative-fill): which fill: Local AI (LaMa on this PC), Cloud AI or Native (the patch fill).
             crate::widgets::dropdown_with_tooltips(
                 ui,
                 "hr-remove-mode",
@@ -936,7 +936,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
                 ui.label(egui::RichText::new(tl!("AI model not ready: using Native")).small().weak());
             }
             if o.remove_mode == "cloud" {
-                crate::hr_genfill_ui::remove_key_button(app, ui); // fork: Add API key here
+                crate::hr_genfill_ui::remove_key_button(app, ui); // fork(generative-fill): Add API key here
             }
             let o = &mut app.ui.tool_options;
             crate::widgets::vline(ui, 22.0);

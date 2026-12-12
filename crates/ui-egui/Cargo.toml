@@ -24,7 +24,7 @@ photocraft-engine = { workspace = true }
 photocraft-io = { workspace = true }
 photocraft-plugins = { workspace = true }
 photocraft-algo = { workspace = true }
-photocraft-ml = { workspace = true } # fork: Generative Fill
+photocraft-ml = { workspace = true } # fork(generative-fill): Generative Fill
 photocraft-text = { workspace = true }
 photocraft-vector = { workspace = true }
 # Only MAX_BRUSH_SIZE: `ui.set brushSize` validates against the Brush Settings range up front.

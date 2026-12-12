@@ -1,4 +1,4 @@
-//! fork: Generative Fill (UPSTREAM.md › Generative Fill).
+//! fork(generative-fill): Generative Fill (UPSTREAM.md › Generative Fill).
 //!
 //! - `image.generativeFill` repaints the selection from a prompt with a local AI model (FLUX 3
 //!   Image Klein through stable-diffusion.cpp, `photocraft_ml::generate`). An empty prompt removes
@@ -66,7 +66,7 @@ struct Meta {
     best: bool,
     crop: Rect,
     pick: usize,
-    /// fork: "local" or a cloud model id.
+    /// fork(generative-fill): "local" or a cloud model id.
     model: String,
 }
 
@@ -346,7 +346,7 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
         if crop.is_empty() {
             return Err(bad(FILL, "the Generative layer's area is outside the canvas"));
         }
-        // fork: the area is the layer's mask (the selection it was made from, as the user may have
+        // fork(generative-fill): the area is the layer's mask (the selection it was made from, as the user may have
         // painted it); layers made before the soft edge keep it in their alpha.
         let coverage: Vec<f32> = if let Some(m) = l.mask.as_ref() {
             let n = m.surface.channels().max(1);
@@ -456,7 +456,7 @@ fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx, count: u32, seed_offset
     ctx.progress(0.02, "Generative Fill");
     let full = rgba_of(&plan.doc, plan.replace, plan.crop);
     let (mw, mh) = model_size(plan.crop.width(), plan.crop.height(), if plan.meta.best { BEST_PX } else { FAST_PX });
-    // fork: colour and alpha resized apart, then transparent and selected pixels pre-filled from
+    // fork(generative-fill): colour and alpha resized apart, then transparent and selected pixels pre-filled from
     // the photo around them, so the model never sees (and copies) a black frame.
     // Premultiplied while resizing, so empty pixels don't darken the photo's edge.
     let rgb: Vec<[f32; 3]> = full.iter().map(|p| [p[0] * p[3], p[1] * p[3], p[2] * p[3]]).collect();
@@ -488,7 +488,7 @@ fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx, count: u32, seed_offset
     };
     let cancel = || ctx.cancelled();
     let progress = |f: f32| ctx.progress(0.05 + 0.9 * f, "");
-    // fork: a cloud model with the user's own API key, or the local model.
+    // fork(generative-fill): a cloud model with the user's own API key, or the local model.
     let made = if plan.meta.model == LOCAL {
         photocraft_ml::generate(&req, &cancel, &progress)
     } else {
@@ -525,7 +525,7 @@ fn layer_pixels(v: &Variants, crop: Rect, k: usize, fmt: &PixelFormat) -> Option
     Some(out)
 }
 
-/// fork: the Generative layer's Layer Mask (Magnus 2026-12-09): the selection, so the layer keeps
+/// fork(generative-fill): the Generative layer's Layer Mask (Magnus 2026-12-09): the selection, so the layer keeps
 /// the whole generated crop and the mask decides what shows (Feather, Expand and painting stay
 /// live in Properties like on any mask). The soft zone and colour matching tried first made
 /// results worse and were taken out the same day.
@@ -544,7 +544,7 @@ fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
         label,
         true,
         move |ctx| {
-            // fork: the first variant alone, so it shows as soon as it is ready; the rest follow
+            // fork(generative-fill): the first variant alone, so it shows as soon as it is ready; the rest follow
             // in their own job (`more`), which Esc can stop without losing what is done.
             let made = generate_work(&plan, ctx, 1, 0)?;
             Ok((plan, made))
@@ -649,12 +649,12 @@ fn generative_setup(_s: &mut Session, p: &Value) -> Result<Value> {
     Ok(v)
 }
 
-/// fork: the cloud models and whether each has a key (never the key itself).
+/// fork(generative-fill): the cloud models and whether each has a key (never the key itself).
 fn cloud_models() -> Value {
     Value::Array(photocraft_ml::CLOUD_PROVIDERS.iter().map(|(id, name)| json!({"id": id, "name": name, "hasKey": photocraft_ml::cloud_has_key(id)})).collect())
 }
 
-/// fork: saves or forgets a cloud model's API key (on this computer only; not journaled).
+/// fork(generative-fill): saves or forgets a cloud model's API key (on this computer only; not journaled).
 fn generative_cloud_key(_s: &mut Session, p: &Value) -> Result<Value> {
     let provider = p.get("provider").and_then(Value::as_str).ok_or_else(|| bad(CLOUD_KEY, "`provider` is required"))?;
     let key = match p.get("key") {
@@ -669,7 +669,7 @@ fn generative_cloud_key(_s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"provider": provider, "hasKey": photocraft_ml::cloud_has_key(provider), "cloud": cloud_models()}))
 }
 
-/// fork: Generative Expand: the canvas grows by `left`/`top`/`right`/`bottom` pixels and
+/// fork(generative-fill): Generative Expand: the canvas grows by `left`/`top`/`right`/`bottom` pixels and
 /// Generative Fill paints the new area (and a soft band just inside the old edge, so no seam
 /// shows) into a Generative layer. The canvas change is its own History step.
 fn generative_expand(s: &mut Session, p: &Value) -> Result<Value> {

@@ -157,7 +157,7 @@ pub fn segment(img: Image<'_>, prompt: &Prompt) -> Result<Mask, Error> {
     }
 }
 
-/// Whether LaMa is downloaded and switched on (so callers can give it more context).
+/// fork(generative-fill): whether LaMa is downloaded and switched on (so callers can give it more context).
 pub fn inpaint_ready() -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     return native::ready(2).is_ok();
@@ -165,7 +165,7 @@ pub fn inpaint_ready() -> bool {
     false
 }
 
-/// LaMa: `img` with the `hole` (`w × h`, true = remove) filled in, at `img`'s size. The model
+/// fork(generative-fill): LaMa: `img` with the `hole` (`w × h`, true = remove) filled in, at `img`'s size. The model
 /// works at 512 × 512, so callers hand it a window around the hole and keep only the hole.
 pub fn inpaint(img: Image<'_>, hole: &[bool]) -> Result<Vec<[f32; 3]>, Error> {
     #[cfg(not(target_arch = "wasm32"))]
@@ -210,10 +210,10 @@ pub fn depth(img: Image<'_>) -> Result<Mask, Error> {
     }
 }
 
-/// fork: the cloud models (id, name) Generative Fill and the Remove tool can use with an API key.
+/// fork(generative-fill): the cloud models (id, name) Generative Fill and the Remove tool can use with an API key.
 pub const CLOUD_PROVIDERS: &[(&str, &str)] = &[("flux-fill", "FLUX Fill (Black Forest Labs)"), ("nano-banana", "Nano Banana (Google Gemini)")];
 
-/// fork: whether cloud model `provider` has an API key (saved, or `BFL_API_KEY` / `GEMINI_API_KEY`).
+/// fork(generative-fill): whether cloud model `provider` has an API key (saved, or `BFL_API_KEY` / `GEMINI_API_KEY`).
 pub fn cloud_has_key(provider: &str) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     return cloud::has_key(provider);
@@ -224,7 +224,7 @@ pub fn cloud_has_key(provider: &str) -> bool {
     }
 }
 
-/// fork: saves (empty: forgets) the API key of cloud model `provider`, on this computer only.
+/// fork(generative-fill): saves (empty: forgets) the API key of cloud model `provider`, on this computer only.
 pub fn cloud_set_key(provider: &str, key: &str) -> Result<(), String> {
     #[cfg(not(target_arch = "wasm32"))]
     return cloud::set_key(provider, key);
@@ -235,7 +235,7 @@ pub fn cloud_set_key(provider: &str, key: &str) -> Result<(), String> {
     }
 }
 
-/// fork: Generative Fill with cloud model `provider` (see [`generate`]).
+/// fork(generative-fill): Generative Fill with cloud model `provider` (see [`generate`]).
 pub fn cloud_generate(provider: &str, req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn Fn(f32)) -> Result<Vec<Vec<[f32; 3]>>, Error> {
     #[cfg(not(target_arch = "wasm32"))]
     return cloud::generate(provider, req, cancel, progress);
@@ -246,7 +246,7 @@ pub fn cloud_generate(provider: &str, req: &GenRequest<'_>, cancel: &dyn Fn() ->
     }
 }
 
-/// fork: whether the Remove tool's Cloud AI can run (AI on and a cloud model with a key).
+/// fork(generative-fill): whether the Remove tool's Cloud AI can run (AI on and a cloud model with a key).
 pub fn cloud_inpaint_ready() -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     return enabled() && cloud::default_provider().is_some();
@@ -254,7 +254,7 @@ pub fn cloud_inpaint_ready() -> bool {
     false
 }
 
-/// fork: the Remove tool's Cloud AI: `img` with `hole` filled by a cloud model (see [`inpaint`]).
+/// fork(generative-fill): the Remove tool's Cloud AI: `img` with `hole` filled by a cloud model (see [`inpaint`]).
 pub fn cloud_inpaint(img: Image<'_>, hole: &[bool]) -> Result<Vec<[f32; 3]>, Error> {
     #[cfg(not(target_arch = "wasm32"))]
     return cloud::inpaint(img, hole);
@@ -265,7 +265,7 @@ pub fn cloud_inpaint(img: Image<'_>, hole: &[bool]) -> Result<Vec<[f32; 3]>, Err
     }
 }
 
-/// fork: what Generative Fill needs before it can run.
+/// fork(generative-fill): what Generative Fill needs before it can run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GenSetup {
     /// Not downloaded: about `bytes` to fetch.
@@ -276,7 +276,7 @@ pub enum GenSetup {
     Failed(String),
 }
 
-/// fork: one Generative Fill request: a crop (`w × h`, a multiple of 16 each side, about one
+/// fork(generative-fill): one Generative Fill request: a crop (`w × h`, a multiple of 16 each side, about one
 /// megapixel), the area to repaint, the prompt and optional reference images.
 #[derive(Clone, Debug)]
 pub struct GenRequest<'a> {
@@ -295,7 +295,7 @@ pub struct GenRequest<'a> {
     pub steps: u32,
 }
 
-/// fork: the Generative Fill setup state (nothing is downloaded until [`gen_download`]).
+/// fork(generative-fill): the Generative Fill setup state (nothing is downloaded until [`gen_download`]).
 pub fn gen_setup() -> GenSetup {
     #[cfg(not(target_arch = "wasm32"))]
     return genfill::setup();
@@ -303,13 +303,13 @@ pub fn gen_setup() -> GenSetup {
     GenSetup::Failed("not available in the browser".into())
 }
 
-/// fork: starts downloading the Generative Fill runtime and model (about 9 GB) in the background.
+/// fork(generative-fill): starts downloading the Generative Fill runtime and model (about 9 GB) in the background.
 pub fn gen_download() {
     #[cfg(not(target_arch = "wasm32"))]
     genfill::download();
 }
 
-/// fork: runs Generative Fill: `count` images at the request's size. `cancel` is polled; the
+/// fork(generative-fill): runs Generative Fill: `count` images at the request's size. `cancel` is polled; the
 /// run stops when it answers true. `progress` gets `0..1`.
 pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn Fn(f32)) -> Result<Vec<Vec<[f32; 3]>>, Error> {
     #[cfg(not(target_arch = "wasm32"))]

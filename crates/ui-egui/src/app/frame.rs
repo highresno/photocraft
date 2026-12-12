@@ -90,7 +90,7 @@ impl PhotocraftApp {
             self.ui.status = msg;
             self.ui.status_error = false;
         }
-        crate::hr_genfill_ui::tick(self, ctx); // fork: UPSTREAM.md › Generative Fill (later variants)
+        crate::hr_genfill_ui::tick(self, ctx); // fork(generative-fill): UPSTREAM.md › Generative Fill (later variants)
         // fork(live-effects): slow live Effects render in the background; keep drawing frames until they land,
         // and say so when one can't render (UPSTREAM.md › Live Effects).
         if photocraft_engine::cmd::hr_live_async::busy() {

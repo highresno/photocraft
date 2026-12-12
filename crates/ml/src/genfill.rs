@@ -1,4 +1,4 @@
-//! fork: local Generative Fill through stable-diffusion.cpp (MIT) and FLUX 3 Image Klein.
+//! fork(generative-fill): local Generative Fill through stable-diffusion.cpp (MIT) and FLUX 3 Image Klein.
 //!
 //! Nothing is downloaded until the user asks ([`download`]): about 9 GB in the models folder's
 //! `generative/` subfolder:
@@ -299,7 +299,7 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
 
     let count = req.count.clamp(1, 8);
     let prompt = if req.prompt.trim().is_empty() { "remove the object, continue the background naturally" } else { req.prompt.trim() };
-    // fork: FLUX Klein follows an instruction only as a reference edit (`-r` + prompt, no init
+    // fork(generative-fill): FLUX Klein follows an instruction only as a reference edit (`-r` + prompt, no init
     // image): that is stable-diffusion.cpp's documented use. A selection that covers (almost) the
     // whole crop is such an edit; a smaller one repaints only the masked area (init + mask) and
     // still sees the crop as a reference, so the prompt steers what is drawn there.
@@ -461,7 +461,7 @@ fn run(mut c: Command, count: u32, cancel: &dyn Fn() -> bool, progress: &dyn Fn(
 /// Lines of `sd-cli` output kept in the log per run.
 const LOG_LINES: usize = 4000;
 
-/// fork: `generative-fill.log` in the app's data folder (next to `models`): the exact `sd-cli`
+/// fork(generative-fill): `generative-fill.log` in the app's data folder (next to `models`): the exact `sd-cli`
 /// command, every line it printed and how it ended, for the last run (the one before is kept as
 /// `generative-fill.old.log`), so a bad or failed result can be diagnosed.
 pub fn log_path() -> Option<PathBuf> {
