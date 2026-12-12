@@ -1,4 +1,4 @@
-//! fork: a change refused because a layer is locked shows a toast with Unlock (Magnus 2026-12-10;
+//! fork(locks): a change refused because a layer is locked shows a toast with Unlock (Magnus 2026-12-10;
 //! UPSTREAM.md › Locked layers stay locked). The engine refuses it (`hr_lock_guard`); this only
 //! tells the user and offers the way out.
 
@@ -55,8 +55,13 @@ pub(crate) fn adopt(app: &mut PhotocraftApp, ctx: &egui::Context, d: &crate::sta
             out
         })
         .unwrap_or_default();
+    // The same words as every other refusal: which layer is locked.
+    let why = layers
+        .first()
+        .and_then(|id| app.session.active().and_then(|st| st.doc.layer(*id)).map(|l| photocraft_engine::hr_lock_guard::locked_message(&l.name)))
+        .unwrap_or(message);
     let _ = crate::dialogs::confirm(app, d.id);
-    photocraft_engine::hr_lock_guard::note_refusal_for(&message, layers);
+    photocraft_engine::hr_lock_guard::note_refusal_for(&why, layers);
     take(app, ctx);
     true
 }
@@ -72,7 +77,7 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let t = Tokens::get(ctx);
     let (mut unlock, mut close) = (false, false);
     let can_unlock = !refusal.layers.is_empty();
-    crate::widgets::hr_toast::show(ctx, egui::Id::unique("hr-lock-toast"), &t, &refusal.why, "", |ui| {
+    let card = crate::widgets::hr_toast::show(ctx, egui::Id::unique("hr-lock-toast"), &t, &refusal.why, "", |ui| {
         if can_unlock && crate::widgets::hr_toast::button(ui, &t, "Unlock") {
             unlock = true;
         }
@@ -87,10 +92,25 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
     if unlock || close {
         TOAST.lock().unwrap_or_else(PoisonError::into_inner).take();
+    } else if card.contains_pointer() {
+        // It stays while the pointer is on it, so it doesn't leave just before Unlock is clicked.
+        if let Some((_, since)) = TOAST.lock().unwrap_or_else(PoisonError::into_inner).as_mut() {
+            *since = Instant::now();
+        }
+        ctx.request_repaint_after(SHOWN_FOR);
     } else {
         // Repaint when it is time to go, also with no input.
         ctx.request_repaint_after(SHOWN_FOR.saturating_sub(since.elapsed()));
     }
+}
+
+/// A change the shell refuses itself because `id` is locked (a keyframe or drawing in the
+/// timeline, say): the same toast, words and Unlock as the engine's refusals.
+pub(crate) fn refuse(session: &photocraft_engine::Session, id: LayerId) {
+    let Some(st) = session.active() else { return };
+    let owner = photocraft_engine::hr_lock_guard::lock_owner_of(&st.doc, id);
+    let name = st.doc.layer(owner).map(|l| l.name.clone()).unwrap_or_default();
+    photocraft_engine::hr_lock_guard::note_refusal_for(&photocraft_engine::hr_lock_guard::locked_message(&name), vec![owner]);
 }
 
 /// Same as a click on the row's padlock: the Background becomes a normal layer, any other layer

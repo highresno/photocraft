@@ -1766,8 +1766,8 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
     if let Some((p, c)) = press_cell {
         let at = (p.x - track_left) / zoom + sx;
         if c.locked {
-            app.ui.status = tl!("This layer is locked in Layers. Unlock it to change its drawings.").to_string();
-            app.ui.status_error = true;
+            // fork(locks): the locked toast with Unlock, as everywhere else.
+            crate::hr_lock_toast::refuse(&app.session, LayerId(c.id));
         } else if (p.x - c.rect.right()).abs() <= 4.0 && !mods.shift {
             a.drag = Drag::Edge { id: c.id, start: c.start, len: c.len, from: at, delta: 0 };
         } else if mods.shift {
@@ -1786,10 +1786,7 @@ fn tracks(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap, area: Rect, acts: &
     }
     if let Some(p) = press.filter(|_| press_cell.is_none()) {
         match hit(p) {
-            Some(d) if d.locked => {
-                app.ui.status = tl!("This layer is locked in Layers. Unlock it to change its keyframes.").to_string();
-                app.ui.status_error = true;
-            }
+            Some(d) if d.locked => crate::hr_lock_toast::refuse(&app.session, LayerId(d.key.layer)),
             Some(d) => {
                 let k = d.key;
                 if mods.command {
