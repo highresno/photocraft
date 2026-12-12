@@ -88,9 +88,15 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("anim.exportVideo", &["Render", "Render Video", "Render Queue", "Export Animation"]),
     aka("anim.newFrameLayer", &["Frame by Frame", "Cel Animation"]),
     aka("anim.maskPerFrame", &["Animate Mask", "Mask Animation", "Rotoscope", "Roto Mask"]),
-    aka("view.hrPixelMode", &["Pixel Tools", "Raster Mode"]),
-    aka("view.hrVectorMode", &["Vector Tools", "Illustrator Mode"]),
+    aka("view.hrPixelMode", &["Pixel Tools", "Raster Mode", "Pixel Persona"]),
+    aka("view.hrVectorMode", &["Vector Tools", "Illustrator Mode", "Designer Persona"]),
     aka("view.hrAnimationMode", &["Timeline", "Animate", "Motion"]),
+    // Toolbar and tool switching (docs/fork/toolbar.md)
+    aka("tools.hrToolWheel", &["Pie Menu", "Radial Menu", "Tool Pie", "Quick Tools"]),
+    aka("tool.nextInGroup", &["Cycle Tools", "Next Tool"]),
+    aka("tool.previousInGroup", &["Previous Tool"]),
+    aka("edit.toolbar", &["Customize Toolbar", "Edit Toolbar", "Toolbar Editor"]),
+    aka("window.toggle.toolbar", &["Toolbar", "Tools Panel", "Show Toolbar"]),
     // Linked Duplicate (UPSTREAM.md › Linked Duplicate)
     aka("layer.hrLinkedDuplicate", &["Instance", "Create Instance", "Symbol", "Linked Copy", "Linked Data", "Clone", "Component"]),
     aka("layer.hrUnlinkShape", &["Make Single User", "Detach Instance", "Break Link to Symbol", "Detach"]),
