@@ -3824,6 +3824,8 @@ the same commit. Format:
   as Layer › Image Trace… (preset, mode, only the fields the mode uses), Trace (runs `image.trace`
   on the active layer), Preview… (opens the dialog with live preview from these settings) and Reset.
   Its settings are saved as soon as they change, so they survive a restart (2026-12-06 audit).
+  Trace and Preview… are off, with the reason on hover, when the command is (layer can't be
+  traced, empty, or a job runs on the document) (2026-12-12 review).
 - Why: Magnus asked where the Image Trace panel was (Vector/Illustrator have one).
 - Files: `crates/ui-egui/src/panels/hr_trace_panel.rs` (new); `// fork:` lines in `panels.rs`,
   `panels/dock.rs` (body), `dock.rs` (Character tabs), `panels/panel_docking.rs` (PANELS, icon),

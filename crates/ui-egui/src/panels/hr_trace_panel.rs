@@ -30,13 +30,21 @@ pub(crate) fn trace_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     ui.add_space(4.0);
     filter_dialog::body(ui, &mut fields);
     ui.add_space(8.0);
-    let doc = app.session.active().is_some();
+    // Trace and Preview… are off when the active layer can't be traced (or a job is running on
+    // the document), with the reason on hover, instead of failing in the status bar (2026-12-12
+    // review).
+    let why = app.session.disabled_reason(TRACE);
+    let can = why.is_none();
     let mut run = false;
     let mut preview = false;
     let mut reset = false;
     ui.horizontal(|ui| {
-        run = ui.add_enabled_ui(doc, |ui| crate::widgets::primary_button(ui, tl!("Trace"), 72.0)).inner.clicked();
-        preview = ui.add_enabled_ui(doc, |ui| crate::widgets::secondary_button(ui, tl!("Preview…"), 0.0)).inner.clicked();
+        let hint = |r: egui::Response| match &why {
+            Some(w) => r.on_disabled_hover_text(w.as_str()),
+            None => r,
+        };
+        run = hint(ui.add_enabled_ui(can, |ui| crate::widgets::primary_button(ui, tl!("Trace"), 72.0)).inner).clicked();
+        preview = hint(ui.add_enabled_ui(can, |ui| crate::widgets::secondary_button(ui, tl!("Preview…"), 0.0)).inner).clicked();
         reset = crate::widgets::secondary_button(ui, tl!("Reset"), 0.0).clicked();
     });
     if reset && let Some(f) = filter_dialog::fields_for(app, TRACE) {

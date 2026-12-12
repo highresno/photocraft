@@ -27,7 +27,9 @@ Slug: `image-trace` · Code tag: `fork(image-trace)` · Last reviewed: 2026-12-1
   the model it traces as usual.
 - **Window › Image Trace** (UPSTREAM.md › Image Trace panel): a dockable panel (6th tab of the
   Character group) with the same fields, Trace, Preview… (opens the dialog from these settings)
-  and Reset. Its settings are saved as soon as they change and shared with the dialog.
+  and Reset. Its settings are saved as soon as they change and shared with the dialog. Trace and
+  Preview… are off (reason on hover) when the active layer can't be traced or a job runs on the
+  document.
 - **Layer › Vector › Simplify… / Smooth…** (`vector.simplify`, `vector.smooth`): refit the
   selected vector shapes (or the shapes of a selected Vector layer) with live preview. Simplify
   opens at Auto-Simplify's level and has Method Best/Optimal/Classic, Corner Angle, Straight
@@ -171,8 +173,6 @@ upstream's; if it changes, re-add the tab. kurbo stays at the workspace's 0.13.
 - The model is downloaded from a third-party Hugging Face mirror with no checksum.
 - No auto grouping, symmetry detection or SAM object grouping; gradients are linear only.
 - The result is not a live trace: changing settings later means undo and trace again.
-- Panel Trace is enabled with any open document, even when the active layer cannot be traced (the
-  error shows in the status bar).
 - The Overlapping fix (2026-12-12) has no test yet (cloud runs only `cargo check`).
 
 ## History
@@ -183,4 +183,4 @@ upstream's; if it changes, re-add the tab. kurbo stays at the workspace's 0.13.
 - 2026-12-12: area review: tags, this doc, Overlapping stacking fix, no raster copy per preview,
   search aliases, field labels.
 - 2026-12-12 (fix jobs): Trace as a background job with progress and Cancel; traces what you
-  see (live effects included).
+  see (live effects included); panel Trace off when it can't trace.
