@@ -451,6 +451,12 @@ the same commit. Format:
 - On sync: if upstream changes `auto_nest` or `layer.translate`'s nest, keep `nest_with`'s picker
   and the `drop_board` branch. With the model off (tests, CLI) upstream's behaviour is unchanged.
   Not covered yet: a move made with Free Transform's box stays on its board (no pointer rule).
+- 2026-12-12 (Magnus, feature review: yes): a drag inside the Free Transform box released over
+  another board takes the layers there too, as a Move drag does. The box remembers where the last
+  drag inside it ended (`tools/transform_tool/hr_board_drop.rs`, hook in `pointer.rs`), the commit
+  sends it as `edit.transform`'s `at` (`commit.rs`), and `transform_cmds.rs` `transform_doc` ends
+  with `hr_model::drop_board` + `nest_into`. Handle drags and a release off every board keep the
+  board. On sync: keep the `at` hook at the end of `transform_doc` and in the commit params.
 
 ### Feature names and search aliases (since 2026-12-08)
 - Area: [docs/fork/search-names.md](docs/fork/search-names.md)

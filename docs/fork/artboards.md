@@ -21,9 +21,9 @@ Slug: `artboards` · Code tag: `fork(artboards)` · Last reviewed: 2026-12-12
   typed size. **Crop** frames the active board; Delete Cropped Pixels is off by default
   (`hr_crop_delete`).
 - **Artboards work like canvases** (UPSTREAM.md › Artboards work like canvases): every layer
-  belongs to a board. Moving or transforming never changes board; only a Move drag released with
-  the pointer over another board moves the layers there (that board gets an accent outline while
-  dragging). Paste goes to the active board (centred if it lies off it); Paste in Place joins the
+  belongs to a board. Moving or transforming never changes board by itself; a Move drag, or a
+  drag inside the Free Transform box, released with the pointer over another board moves the
+  layers there (a Move drag also gives that board an accent outline while dragging). Paste goes to the active board (centred if it lies off it); Paste in Place joins the
   board it lies on. Delete Artboard deletes the board with its layers (one undo step); the last
   board can't be deleted.
 - **Layers render only inside their artboard** (UPSTREAM.md › Layers render only inside their
@@ -107,7 +107,9 @@ Edit Artboards switch (shell sets it, `pick_cmds` reads `boards_locked`/`editing
   paste, `note_view_centre`, and Paste in Place, `note_paste_in_place`): pastes/places go to `view_board`, loose top-level layers are adopted
   (`adopt_loose`, `owner_for`), guides settle (`hr_canvas::settle_guides`). Where a layer sits:
   `hr_model::nest_bounds` (never an effect layer's rendered pixels). Move drops: `drop_board`
-  (`layer.translate`'s `at`) and `nest_into` (moves.rs). Boards stay transparent:
+  (`layer.translate`'s `at`; `edit.transform`'s `at`, sent by
+  `tools/transform_tool/hr_board_drop.rs` from the last drag inside the box) and `nest_into`
+  (moves.rs, also called at the end of `transform_cmds.rs` `transform_doc`). Boards stay transparent:
   `transparent_boards_if_enabled` after every edit.
 - Opening: `hr_model::ensure_if_enabled` (wrap in Artboard 1, adopt loose layers and guides) in
   `color_cmds::open_document`, `cmd.rs` file.new, `edit_cmds` New from Clipboard, `app/files.rs`,
@@ -135,6 +137,7 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
   - `crates/ui-egui/src/canvas/hr_canvas.rs` - shell view of the canvas.
   - `crates/ui-egui/src/canvas/hr_off_board.rs` - faint off-board layers, `GHOST_ALPHA`.
   - `crates/ui-egui/src/canvas/hr_board_origin.rs` - view follows `hr_origin`.
+  - `crates/ui-egui/src/tools/transform_tool/hr_board_drop.rs` - Free Transform box dropped on another board.
 - **Hook points in upstream files** (`git grep -n "fork(artboards"` lists every line; a few are
   shared `fork(live-effects, artboards)`):
   - App: `apps/photocraft/src/main.rs` (turns the model on).
@@ -160,7 +163,8 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
     (rulers, grid, guides per board), `canvas/tool_input.rs` (unsnapped "+"/handle press),
     `canvas/view_xform.rs` (`fit_view_in`), `tools/artboard_tool.rs`, `tools/crop_ui.rs`,
     `tools/move_hover.rs`, `tools/transform_tool/draw.rs` (`add_clipped`),
-    `tools/transform_tool/hr_move_live.rs`, `tools.rs`, `dialogs/` (`sizing.rs`, `new_doc_ui.rs`,
+    `tools/transform_tool/hr_move_live.rs`, `tools/transform_tool.rs` + `pointer.rs` + `commit.rs`
+    (box drop), `tools.rs`, `dialogs/` (`sizing.rs`, `new_doc_ui.rs`,
     `open_prompt.rs`, `export_dialog.rs`, `blur_pins.rs`, `hr_flare_pins.rs`,
     `filter_preview_ui.rs`, `camera_raw_ui/convert.rs`, `gallery_ui.rs`, `liquify_ui.rs`),
     `panels/` (`layers.rs`, `layer_row.rs`, `info.rs`, `doc_props_ui.rs`, `layer_props_ui.rs`,
@@ -238,7 +242,8 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
   upstream signatures; not worth the merge cost now. The paste hints and Edit Artboards' previous
   tool moved to the session and UI state on 2026-12-12.
 - Image › Rotation › Arbitrary turns the whole document; guides don't turn with a turned board.
-- A move made with Free Transform's box never changes board (only Move-tool drags do).
+- A drag inside the Free Transform box shows no accent outline on the board it will drop on
+  (the Move drag does); the board is picked when the box is applied.
 - Liquify and Filter Gallery show only the board but still compute over the whole hidden canvas.
 - Live effects whose centre was stored against the old hidden canvas may sit elsewhere once.
 - The Artboards panel draws its rows with literal sizes, not a shared row component; "Outside

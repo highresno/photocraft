@@ -104,6 +104,8 @@ pub fn commit(app: &mut PhotocraftApp) {
         }
         if let Some(target) = &t.target {
             p["target"] = target.clone();
+        } else {
+            super::hr_board_drop::add_to(t.session, &mut p); // fork(artboards): dropped on another board
         }
         app.run("edit.transform", p)
     };

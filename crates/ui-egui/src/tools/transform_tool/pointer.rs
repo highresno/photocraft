@@ -243,6 +243,10 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) ->
             let g = pv.gesture;
             if matches!(ev, ToolEvent::Up { .. }) {
                 pv.gesture = None;
+                // fork(artboards): where a drag inside the box ends picks the board (hr_board_drop.rs).
+                if g.is_some_and(|g| g.hit == Hit::Inside) {
+                    super::hr_board_drop::released(t.session, [x, y]);
+                }
             }
             // Clicking the pasteboard (outside the document) or another layer's pixels commits; a
             // click outside the box where only the Background has pixels does nothing and the box

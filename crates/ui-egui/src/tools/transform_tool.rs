@@ -23,6 +23,7 @@ use crate::canvas::{ToolEvent, ViewXform};
 use crate::state::{MadeLayer, Tool, TransformMode, TransformSession};
 
 mod begin;
+mod hr_board_drop; // fork(artboards): UPSTREAM.md › Artboards work like canvases
 mod commit;
 mod cylinder;
 mod drag_modes;
