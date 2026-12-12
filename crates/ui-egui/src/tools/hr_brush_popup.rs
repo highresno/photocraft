@@ -244,7 +244,7 @@ pub fn active_row(ui: &mut egui::Ui, b: &photocraft_engine::BrushSettings, prese
     }
 }
 
-/// fork: the Color Picker opened from the brush picker's chips lies centred over where the brush
+/// fork(colour): the Color Picker opened from the brush picker's chips lies centred over where the brush
 /// picker was (UPSTREAM.md › Compact color picker; `dialogs.rs` reads `__hrOverBrush`).
 fn over_picker(app: &mut crate::PhotocraftApp, dialog: u64) {
     if let Some(d) = app.ui.dialog_mut(dialog) {

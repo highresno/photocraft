@@ -326,7 +326,7 @@ pub fn top(app: &PhotocraftApp) -> Option<u64> {
     app.ui.dialogs.last().filter(|d| owns(&d.fields)).map(|d| d.id)
 }
 
-/// fork: the top Color Picker, when its eyedropper icon is on: only then is the image its
+/// fork(colour): the top Color Picker, when its eyedropper icon is on: only then is the image its
 /// eyedropper (UPSTREAM.md › Compact color picker).
 pub fn eyedrop_top(app: &PhotocraftApp) -> Option<u64> {
     app.ui.dialogs.last().filter(|d| owns(&d.fields) && hr_popover::eyedrop_armed(&d.fields)).map(|d| d.id)
@@ -339,11 +339,11 @@ pub fn sample_at(app: &mut PhotocraftApp, x: f64, y: f64) {
     let Some(rgb) = crate::canvas::composite_color(app, x, y) else { return };
     if let Some(d) = app.ui.dialog_mut(id) {
         set_rgb(&mut d.fields, rgb, Keep::Nothing);
-        d.fields.remove("__hrEyedrop"); // fork: one sample, then the icon is off
+        d.fields.remove("__hrEyedrop"); // fork(colour): one sample, then the icon is off
     }
 }
 
-/// fork: the top Color Picker's new colour becomes `rgb`, keeping `inks` when the colour was
+/// fork(colour): the top Color Picker's new colour becomes `rgb`, keeping `inks` when the colour was
 /// picked as CMYK (a swatch clicked in the Swatches panel while the picker is open).
 pub fn set_new_color(app: &mut PhotocraftApp, rgb: [f32; 3], inks: Option<[f32; 4]>) {
     let Some(id) = top(app) else { return };
@@ -1049,7 +1049,7 @@ fn confirm_target(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Val
     if let Some(cmyk) = parse_hex(color).and_then(|rgb| kept::<4>(f, "__cmyk", rgb, photocraft_color::convert::cmyk_to_rgb)) {
         params[format!("{target}Cmyk")] = json!(cmyk);
     }
-    let also = hr_popover::other_param(app, f, &mut params); // fork: UPSTREAM.md › Compact color picker
+    let also = hr_popover::other_param(app, f, &mut params); // fork(colour): UPSTREAM.md › Compact color picker
     let r = app.run("tools.setColors", params)?;
     if target == "foreground" || also == Some("foreground") {
         crate::apply_color::foreground_changed(app, None);
@@ -1060,8 +1060,8 @@ fn confirm_target(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Val
     Ok(r)
 }
 
-pub(crate) mod hr_popover;
-pub(crate) mod live_preview; // fork: UPSTREAM.md › Compact color picker
+pub(crate) mod hr_popover; // fork(colour): UPSTREAM.md › Compact color picker
+pub(crate) mod live_preview;
 
 #[cfg(test)]
 mod tests;

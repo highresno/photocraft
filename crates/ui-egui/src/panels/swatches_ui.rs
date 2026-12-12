@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use crate::PhotocraftApp;
 use crate::preset_panels::{Ev, GroupView, ItemView, Place, browser, run};
 
-// fork: the panel as folders opened one at a time (UPSTREAM.md › Swatches by folder).
+// fork(colour): the panel as folders opened one at a time (UPSTREAM.md › Swatches by folder).
 mod hr_view;
 pub use hr_view::panel as hr_panel;
 
@@ -56,7 +56,7 @@ fn colors(app: &PhotocraftApp, ctx: &egui::Context) -> Arc<Vec<Vec<Color32>>> {
 /// Set the foreground (or background) colour from a swatch.
 pub fn use_swatch(app: &mut PhotocraftApp, name: &str, background: bool) {
     let target = if background { "background" } else { "foreground" };
-    let used = run(app, "swatches.use", json!({"swatch": name, "target": target})).is_some(); // fork: `used`
+    let used = run(app, "swatches.use", json!({"swatch": name, "target": target})).is_some(); // fork(colour): `used`
     if used && !background {
         // Clicking a swatch recolours the selected characters (#364), or the selected type and
         // shape layers whatever the tool, as in Photoshop (#9238).
@@ -66,7 +66,7 @@ pub fn use_swatch(app: &mut PhotocraftApp, name: &str, background: bool) {
     }
 }
 
-/// fork: a swatch clicked while the Color Picker is open becomes the picker's new colour (a CMYK
+/// fork(colour): a swatch clicked while the Color Picker is open becomes the picker's new colour (a CMYK
 /// swatch with its inks), as in Photoshop; the foreground stays as it is.
 pub fn use_swatch_in_picker(app: &mut PhotocraftApp, name: &str) {
     let Some(sw) = app.session.presets.swatches.iter().flat_map(|g| g.items.iter()).find(|s| s.name == name) else { return };

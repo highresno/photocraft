@@ -615,7 +615,7 @@ fn stroke_controls(ui: &mut egui::Ui, value: &mut Option<photocraft_doc::ShapeSt
             photocraft_doc::Fill::Solid(c) => c,
             _ => photocraft_doc::Color::BLACK,
         };
-        // fork: the compact Color Picker, as every other colour (UPSTREAM.md › Compact color picker).
+        // fork(colour): the compact Color Picker, as every other colour (UPSTREAM.md › Compact color picker).
         let [r, g, b] = c.to_rgb();
         let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
         let mut swatch = egui::Color32::from_rgba_unmultiplied(byte(r), byte(g), byte(b), byte(c.alpha));

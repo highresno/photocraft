@@ -273,8 +273,8 @@ pub fn option_keys(tool: Tool) -> &'static [&'static str] {
         Tool::Smooth => reset!(hr_smooth_strength, hr_vtool_size),
         Tool::VectorEraser => reset!(hr_vtool_size),
         Tool::ColorSampler
-        | Tool::SwatchPicker // fork
-        | Tool::StylePicker // fork
+        | Tool::SwatchPicker // fork(colour)
+        | Tool::StylePicker // fork(colour)
         | Tool::ShapeBuilder // fork(vector-tools)
         | Tool::Scissors // fork(vector-tools)
         | Tool::Knife // fork(vector-tools): Illustrator-style vector tools

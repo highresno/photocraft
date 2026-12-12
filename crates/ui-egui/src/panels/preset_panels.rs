@@ -54,7 +54,7 @@ pub struct PresetUi {
     /// In-place rename: (panel, preset or "group:<name>", text).
     #[serde(skip)]
     pub renaming: Option<(String, String, String)>,
-    /// fork: the Swatches folder open in the panel, empty for the folder list (UPSTREAM.md ›
+    /// fork(colour): the Swatches folder open in the panel, empty for the folder list (UPSTREAM.md ›
     /// Swatches by folder).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub hr_swatch_open: String,

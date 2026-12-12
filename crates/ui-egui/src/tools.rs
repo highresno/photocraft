@@ -26,7 +26,7 @@ pub mod frame_tool;
 pub mod gradient_ui;
 pub(crate) mod hr_anchor_edit; // fork(vector-tools): UPSTREAM.md › Vector-style path tools
 pub mod hr_brush_popup;
-pub mod hr_brush_wheel; // fork: UPSTREAM.md › Compact color picker
+pub mod hr_brush_wheel; // fork(colour): UPSTREAM.md › Compact color picker
 pub mod hr_context_bar; // fork(menus-prompts): UPSTREAM.md › Contextual task bar
 pub(crate) mod hr_edit_artboards; // fork(artboards): UPSTREAM.md › Edit Artboards toggle
 pub(crate) mod hr_live_corners; // fork(vector-tools): UPSTREAM.md › Live corners on paths
@@ -37,7 +37,7 @@ pub(crate) mod hr_path_transform; // fork(vector-tools): UPSTREAM.md › Free Tr
 pub(crate) mod hr_scissors; // fork(vector-tools): UPSTREAM.md › Scissors tool
 pub(crate) mod hr_shape_builder; // fork(vector-tools): UPSTREAM.md › Shape Builder tool
 pub(crate) mod hr_shape_paint; // fork(vector-panels): UPSTREAM.md › Vector-style path tools
-pub(crate) mod hr_style_picker; // fork: UPSTREAM.md › Style Picker tool
+pub(crate) mod hr_style_picker; // fork(colour): UPSTREAM.md › Style Picker tool
 pub(crate) mod hr_tool_wheel; // fork(toolbar): UPSTREAM.md › Tool wheel
 pub(crate) mod hr_vector_mask_view; // fork(masks): UPSTREAM.md › Vector-style path tools
 pub(crate) mod hr_vector_paint; // fork(vector-panels): UPSTREAM.md › Pixel tools on vectors

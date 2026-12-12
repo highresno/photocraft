@@ -511,9 +511,9 @@ fn clear_off_on_background(app: &mut PhotocraftApp, tool: Tool) {
     }
 }
 
-/// fork: the fork's own tools and canvas handles take their events here. True when one did.
+/// fork(colour, vector-effects, vector-tools): the fork's own tools and canvas handles take their events here. True when one did.
 fn fork_tool_event(app: &mut PhotocraftApp, tool: Tool, ev: ToolEvent, mods: egui::Modifiers) -> bool {
-    // The Swatch Picker samples like the Eyedropper and asks for the swatch's name and folder.
+    // fork(colour): the Swatch Picker samples like the Eyedropper and asks for the swatch's name and folder.
     if tool == Tool::SwatchPicker {
         if let ToolEvent::Down { x, y, .. } = ev {
             let rgb = super::cursors::eyedropper_color(app, x, y);
@@ -521,7 +521,7 @@ fn fork_tool_event(app: &mut PhotocraftApp, tool: Tool, ev: ToolEvent, mods: egu
         }
         return true;
     }
-    // The Style Picker copies a vector object's style (UPSTREAM.md › Style Picker tool).
+    // fork(colour): the Style Picker copies a vector object's style (UPSTREAM.md › Style Picker tool).
     if tool == Tool::StylePicker {
         crate::tools::hr_style_picker::pointer(app, ev, mods, super::cursors::eyedropper_color);
         return true;

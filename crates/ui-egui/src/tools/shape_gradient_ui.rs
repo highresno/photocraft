@@ -256,7 +256,7 @@ fn picker_key(id: egui::Id) -> egui::Id {
     id.with("stop-picker-open")
 }
 
-/// fork: the swatch-widget id colour stop `i`'s Color Picker reports to.
+/// fork(colour): the swatch-widget id colour stop `i`'s Color Picker reports to.
 fn stop_picker_id(id: egui::Id, i: usize) -> egui::Id {
     id.with(("stop-picker", i))
 }
@@ -498,7 +498,7 @@ fn stop_fields(ui: &mut egui::Ui, fill: &Fill, id: egui::Id, fg: [f32; 4], bg: [
             }
         });
     }
-    // fork: a colour stop opens the compact Color Picker, as every other colour does
+    // fork(colour): a colour stop opens the compact Color Picker, as every other colour does
     // (UPSTREAM.md › Compact color picker); it previews on the stop while open.
     if let Marker::Color(i) = selected
         && let Some((_, c)) = cs.get(i)

@@ -1,4 +1,4 @@
-//! fork: the Color Picker as a compact popover (UPSTREAM.md › Compact color picker).
+//! fork(colour): the Color Picker as a compact popover (UPSTREAM.md › Compact color picker).
 //!
 //! Every place that opens the Color Picker (foreground/background, type, layer styles, fills,
 //! strokes, gradient stops, other dialogs' colour fields) shows this body instead of Photoshop's

@@ -1,9 +1,9 @@
 //! Icons embedded and tinted at runtime; sources and licences are listed in `ATTRIBUTION.md`.
 
 pub static ICONS: &[(&str, &[u8])] = &[
-    // fork: Swatch Picker tool (UPSTREAM.md › Swatch Picker tool).
+    // fork(colour): Swatch Picker tool (UPSTREAM.md › Swatch Picker tool).
     ("swatch-picker", include_bytes!("../../../assets/icons/swatch-picker.svg")),
-    ("style-picker", include_bytes!("../../../assets/icons/style-picker.svg")), // fork: Style Picker tool
+    ("style-picker", include_bytes!("../../../assets/icons/style-picker.svg")), // fork(colour): Style Picker tool
     ("shape-builder", include_bytes!("../../../assets/icons/shape-builder.svg")), // fork(vector-tools): Shape Builder tool
     // fork(vector-tools): Illustrator-style vector tools (UPSTREAM.md).
     ("vector-pencil", include_bytes!("../../../assets/icons/vector-pencil.svg")),

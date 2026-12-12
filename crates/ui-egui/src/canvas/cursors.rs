@@ -207,7 +207,7 @@ pub(super) fn alt_pick_cursor(app: &mut PhotocraftApp, painter: &egui::Painter, 
     } else if precise {
         egui::CursorIcon::Crosshair
     } else {
-        // fork: the Eyedropper tool's own pointer, its colour chip included (UPSTREAM.md › One
+        // fork(colour): the Eyedropper tool's own pointer, its colour chip included (UPSTREAM.md › One
         // color picker pointer).
         let [x, y] = xf.to_doc(p);
         let color = hr_pick_preview(app, tool, x, y);
@@ -345,7 +345,7 @@ fn eyedropper_pick(app: &mut PhotocraftApp, x: f64, y: f64) -> Option<[f32; 3]> 
     }
 }
 
-/// fork: the colour a click with the Eyedropper or the Swatch Picker would pick at document point
+/// fork(colour): the colour a click with the Eyedropper or the Swatch Picker would pick at document point
 /// (x, y), shown live in the pointer's colour chip (UPSTREAM.md › Eyedropper colour preview).
 /// `None` off the image or over transparency.
 pub(crate) fn hr_pick_preview(app: &mut PhotocraftApp, tool: Tool, x: f64, y: f64) -> Option<Color32> {

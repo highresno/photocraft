@@ -1,4 +1,4 @@
-//! fork: the Style Picker tool's engine side (UPSTREAM.md › Style Picker tool), Illustrator's
+//! fork(colour): the Style Picker tool's engine side (UPSTREAM.md › Style Picker tool), Illustrator's
 //! Eyedropper on objects.
 //!
 //! `vector.copyStyle` copies the look of one layer onto others in one History step:

@@ -171,7 +171,7 @@ fn the_brush_shows_its_ring_while_an_alt_click_is_held() {
     if !has_fonts(&h) {
         return;
     }
-    h.state_mut().ui.tool_options.eyedropper_ring = true; // fork: the ring is off by default (UPSTREAM.md › One color picker pointer)
+    h.state_mut().ui.tool_options.eyedropper_ring = true; // fork(colour): the ring is off by default (UPSTREAM.md › One color picker pointer)
     hover(&mut h, Modifiers::ALT);
     assert!(!ring_drawn(&h), "no ring on hover");
     let p = centre(&h);

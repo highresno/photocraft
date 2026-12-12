@@ -1,4 +1,4 @@
-//! fork: the Style Picker tool (UPSTREAM.md › Style Picker tool), Illustrator's Eyedropper on
+//! fork(colour): the Style Picker tool (UPSTREAM.md › Style Picker tool), Illustrator's Eyedropper on
 //! objects. In the Eyedropper group (key I) of both toolbars.
 //!
 //! - Click a vector shape or type layer: the selected shapes (and type layers) take its fill,

@@ -26,7 +26,7 @@ pub(crate) const TOOL_SECTIONS: &[&[&[Tool]]] = &[
         &[Tool::ObjectSelection, Tool::QuickSelection, Tool::MagicWand],
         &[Tool::Crop, Tool::PerspectiveCrop, Tool::Slice, Tool::SliceSelect],
         &[Tool::Frame],
-        &[Tool::Eyedropper, Tool::SwatchPicker, Tool::StylePicker, Tool::ColorSampler, Tool::Ruler, Tool::Note, Tool::Count], // fork: + Swatch Picker, Style Picker
+        &[Tool::Eyedropper, Tool::SwatchPicker, Tool::StylePicker, Tool::ColorSampler, Tool::Ruler, Tool::Note, Tool::Count], // fork(colour): + Swatch Picker, Style Picker
     ],
     &[
         &[Tool::SpotHealing, Tool::Remove, Tool::Healing, Tool::Patch, Tool::ContentAwareMove, Tool::RedEye],

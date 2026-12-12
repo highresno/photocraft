@@ -226,7 +226,7 @@ fn rename(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"name": to}))
 }
 
-/// fork: change a swatch's colour and/or name in place (UPSTREAM.md › Swatches by folder).
+/// fork(colour): change a swatch's colour and/or name in place (UPSTREAM.md › Swatches by folder).
 fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "swatches.edit";
     let (gi, ii) = locate(s, p, CMD)?;
@@ -821,7 +821,7 @@ pub fn specs() -> Vec<CommandSpec> {
             run: rename,
             journal: true,
         },
-        // fork: UPSTREAM.md › Swatches by folder
+        // fork(colour): UPSTREAM.md › Swatches by folder
         CommandSpec {
             id: "swatches.edit",
             label: "Edit Swatch…",

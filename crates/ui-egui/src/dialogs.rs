@@ -342,12 +342,12 @@ fn command_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: 
         _ if crate::stack_dialog::owns(fields) => crate::stack_dialog::body(app, ui, fields, d.id),
         _ if crate::tool_reset::owns(fields) => crate::tool_reset::body(ui),
         _ if crate::crop_presets::owns(fields) => crate::crop_presets::body(app, ui, fields),
-        _ => return fork_command_body(app, ui, d, fields, id), // fork: Photo's own dialogs, then the rest
+        _ => return fork_command_body(app, ui, d, fields, id), // fork(colour, guides-fields-text): Photo's own dialogs, then the rest
     }
     outcome
 }
 
-/// fork: Photo's own command dialogs (Swatch Picker, bleed guides), else [`command_body_more`].
+/// fork(colour, guides-fields-text): Photo's own command dialogs (Swatch Picker, bleed guides), else [`command_body_more`].
 fn fork_command_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: &mut Fields, id: egui::Id) -> Option<bool> {
     if crate::hr_swatch_pick::owns(fields) {
         crate::hr_swatch_pick::body(app, ui, fields);
@@ -368,7 +368,7 @@ fn command_body_more(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fie
         _ if merge_channels_ui::owns(fields) => merge_channels_ui::body(ui, fields),
         _ if crate::file_ui::owns(fields) => crate::file_ui::body(app, ui, fields, d.id),
         _ if crate::color_picker_ui::owns(fields) => {
-            outcome = crate::color_picker_ui::hr_popover::body(app, ui, fields); // fork: UPSTREAM.md › Compact color picker
+            outcome = crate::color_picker_ui::hr_popover::body(app, ui, fields); // fork(colour): UPSTREAM.md › Compact color picker
             crate::color_picker_ui::take_add_swatch(app, fields);
             if let Some(web) = fields.get("__webOnly").and_then(Value::as_bool) {
                 app.ui.color_panel.web_only = web;
@@ -685,7 +685,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         let mut drag = egui::Vec2::ZERO;
         let mut close_clicked = false;
         let mut sizing = false;
-        // fork: the compact Color Picker opens beside the pointer (the chip or swatch that was
+        // fork(colour): the compact Color Picker opens beside the pointer (the chip or swatch that was
         // clicked), not where it was last left (UPSTREAM.md › Compact color picker).
         let start = if pinned.is_none() && crate::color_picker_ui::owns(&d.fields) {
             ctx.input(|i| i.pointer.latest_pos()).map(|p| (p - ctx.content_rect().min) + egui::vec2(14.0, 14.0)).or(start)
@@ -707,7 +707,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         let color_picker = crate::color_picker_ui::owns(&fields);
         let mut modal = egui::Modal::new(id).area(area).backdrop_color(egui::Color32::TRANSPARENT);
         if color_picker {
-            modal = modal.frame(egui::Frame::popup(&ctx.global_style()).inner_margin(12)); // fork: compact popover
+            modal = modal.frame(egui::Frame::popup(&ctx.global_style()).inner_margin(12)); // fork(colour): compact popover
         }
         // Tab / ⇧Tab walk the topmost dialog's text fields, not every widget (field_tab.rs).
         let tab = if top == Some(d.id) && !egui::Popup::is_any_open(ctx) { crate::field_tab::take_step(ctx) } else { 0 };
@@ -739,7 +739,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             // The curve editor's graph is as wide as the dialog lets it be (#5113, #8984).
             let curves = is_curves(&fields);
             if !compact && !color_picker {
-                // fork: `!color_picker`: the compact picker is its own width
+                // fork(colour): `!color_picker`: the compact picker is its own width
                 ui.set_min_width(if curves { 300.0 } else { 380.0 });
             }
             // A resizable dialog's contents fill its resizable area (#7420), the others the window.
@@ -771,9 +771,9 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 ui.set_max_width(360.0);
             }
             if color_picker {
-                ui.set_width(crate::color_picker_ui::hr_popover::WIDTH); // fork: UPSTREAM.md › Compact color picker
+                ui.set_width(crate::color_picker_ui::hr_popover::WIDTH); // fork(colour): UPSTREAM.md › Compact color picker
             }
-            // fork: the compact Color Picker has no title band (UPSTREAM.md › Compact color picker).
+            // fork(colour): the compact Color Picker has no title band (UPSTREAM.md › Compact color picker).
             if !color_picker {
                 let label = egui::Label::new(egui::RichText::new(&title).font(crate::theme::semibold(15.0))).selectable(false);
                 let t =
@@ -843,7 +843,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             let screen = ctx.content_rect();
             // Keep the whole dialog (and so its title bar) on screen.
             let room = (screen.size() - modal.response.rect.size()).max(egui::Vec2::ZERO);
-            // fork: a Color Picker opened from the brush picker's chips is centred over it.
+            // fork(colour): a Color Picker opened from the brush picker's chips is centred over it.
             let first = (color_picker && fields.contains_key("__hrOverBrush"))
                 .then(|| ctx.data(|m| m.get_temp::<egui::Rect>(crate::hr_brush_popup::picker_rect_id())))
                 .flatten()
@@ -866,7 +866,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         {
             outcome = Some(false);
         }
-        // fork: the compact Color Picker closes on a press outside it and keeps the colour (as OK),
+        // fork(colour): the compact Color Picker closes on a press outside it and keeps the colour (as OK),
         // unless its eyedropper is on (UPSTREAM.md › Compact color picker).
         if color_picker
             && interactive
@@ -1007,7 +1007,7 @@ const ROUTES: &[fn(&Fields) -> bool] = &[
     crate::actions::playback::owns,
     crate::new_layer_ui::owns,
     crate::new_group_ui::owns,
-    crate::hr_swatch_pick::owns, // fork
+    crate::hr_swatch_pick::owns, // fork(colour)
     crate::hr_bleed_guide::owns, // fork
     crate::mask_trash_prompt::owns,
     crate::rasterize_prompt::owns,
@@ -1237,11 +1237,11 @@ fn confirm_command(app: &mut PhotocraftApp, d: Dialog) -> Result<Value, String> 
         _ if crate::tool_reset::owns(&d.fields) => crate::tool_reset::confirm(app),
         _ if crate::crop_presets::owns(&d.fields) => crate::crop_presets::confirm(app, &d.fields),
         _ if crate::variables_ui::owns(&d.fields) => crate::variables_ui::confirm(app, &d.fields),
-        _ => fork_confirm_command(app, d), // fork: Photo's own dialogs, then the rest
+        _ => fork_confirm_command(app, d), // fork(colour, guides-fields-text): Photo's own dialogs, then the rest
     }
 }
 
-/// fork: Photo's own command dialogs (Swatch Picker, bleed guides), else [`confirm_command_more`].
+/// fork(colour, guides-fields-text): Photo's own command dialogs (Swatch Picker, bleed guides), else [`confirm_command_more`].
 fn fork_confirm_command(app: &mut PhotocraftApp, d: Dialog) -> Result<Value, String> {
     if crate::hr_swatch_pick::owns(&d.fields) {
         crate::hr_swatch_pick::confirm(app, &d.fields)
@@ -1435,7 +1435,7 @@ pub(crate) mod hr_flare_pins; // fork(pixel-effects): UPSTREAM.md › Lens Flare
 pub(crate) mod hr_menu_prompt; // fork(menus-prompts): UPSTREAM.md › Save prompt as a menu
 pub mod hr_palette; // fork(search-names): UPSTREAM.md › Command search with favorites
 pub mod hr_smart_fx_prompt; // fork(smart-objects-io): UPSTREAM.md › Effects on Convert to Smart Object
-pub mod hr_swatch_pick; // fork: UPSTREAM.md › Swatch Picker tool
+pub mod hr_swatch_pick; // fork(colour): UPSTREAM.md › Swatch Picker tool
 pub mod jpeg_options_ui;
 #[cfg(test)]
 mod label_column_tests;

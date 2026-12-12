@@ -44,7 +44,7 @@ log for upstream syncs; each of its entries belongs to one area below.
 | 21 | AI selection (SAM, BiRefNet, Select Subject) | `ai-selection` | [ai-selection.md](ai-selection.md) | no |
 | 22 | Animation Mode | `animation` | [animation.md](animation.md) | no |
 | 23 | Brushes (shortcuts, hardness, previews, cursor, resize) | `brushes` | [brushes.md](brushes.md) | no |
-| 24 | Colour (colour picker, swatches, eyedropper, Style/Swatch Picker) | `colour` | [colour.md](colour.md) | no |
+| 24 | Colour (colour picker, swatches, eyedropper, Style/Swatch Picker) | `colour` | [colour.md](colour.md) | 2026-12-12 |
 | 25 | Guides, number fields and type (bleed guide, math in fields, point/paragraph) | `guides-fields-text` | [guides-fields-text.md](guides-fields-text.md) | no |
 | 26 | Upstream fixes and tests (cherry-picks, community fixes, switched-off tests) | `upstream-fixes` | [upstream-fixes.md](upstream-fixes.md) | no |
 

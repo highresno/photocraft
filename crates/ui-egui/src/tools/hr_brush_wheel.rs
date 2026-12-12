@@ -1,4 +1,4 @@
-//! fork: a small colour wheel beside the brush picker (right-click with a painting tool), for
+//! fork(colour): a small colour wheel beside the brush picker (right-click with a painting tool), for
 //! quick foreground changes while painting (UPSTREAM.md › Compact color picker). It edits the
 //! foreground live; the wheel itself is the Color Picker's [`wheel_hsv`].
 

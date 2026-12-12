@@ -19,10 +19,10 @@ pub enum Tool {
     PerspectiveCrop,
     Eyedropper,
     ColorSampler,
-    /// fork: samples a colour like the Eyedropper and asks for a swatch name and folder
+    /// fork(colour): samples a colour like the Eyedropper and asks for a swatch name and folder
     /// (UPSTREAM.md › Swatch Picker tool).
     SwatchPicker,
-    /// fork: copies a vector object's fill and stroke onto the selection, like Illustrator's
+    /// fork(colour): copies a vector object's fill and stroke onto the selection, like Illustrator's
     /// Eyedropper on objects (UPSTREAM.md › Style Picker tool).
     StylePicker,
     Ruler,
@@ -126,8 +126,8 @@ impl Tool {
         Tool::PerspectiveCrop,
         Tool::Eyedropper,
         Tool::ColorSampler,
-        Tool::SwatchPicker, // fork
-        Tool::StylePicker,  // fork
+        Tool::SwatchPicker, // fork(colour)
+        Tool::StylePicker,  // fork(colour)
         Tool::Ruler,
         Tool::Note,
         Tool::Count,
@@ -212,8 +212,8 @@ impl Tool {
             Tool::MagicEraser => "Magic Eraser Tool",
             Tool::Eyedropper => "Eyedropper Tool",
             Tool::ColorSampler => "Color Sampler Tool",
-            Tool::SwatchPicker => "Swatch Picker Tool", // fork
-            Tool::StylePicker => "Style Picker Tool",   // fork
+            Tool::SwatchPicker => "Swatch Picker Tool", // fork(colour)
+            Tool::StylePicker => "Style Picker Tool",   // fork(colour)
             Tool::Ruler => "Ruler Tool",
             Tool::Note => "Note Tool",
             Tool::Count => "Count Tool",
@@ -325,7 +325,7 @@ impl Tool {
             Tool::RectMarquee | Tool::EllipseMarquee => 'M',
             Tool::Brush | Tool::Pencil | Tool::MixerBrush | Tool::ColorReplacement => 'B',
             Tool::Eraser | Tool::BackgroundEraser | Tool::MagicEraser => 'E',
-            Tool::Eyedropper | Tool::ColorSampler | Tool::SwatchPicker | Tool::StylePicker | Tool::Ruler | Tool::Note | Tool::Count => 'I', // fork: + Swatch Picker, Style Picker
+            Tool::Eyedropper | Tool::ColorSampler | Tool::SwatchPicker | Tool::StylePicker | Tool::Ruler | Tool::Note | Tool::Count => 'I', // fork(colour): + Swatch Picker, Style Picker
             Tool::Lasso | Tool::PolygonLasso | Tool::MagneticLasso => 'L',
             Tool::MagicWand => 'W',
             Tool::Crop | Tool::PerspectiveCrop | Tool::Slice | Tool::SliceSelect => 'C',

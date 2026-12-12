@@ -28,7 +28,7 @@ const BOX_RADIUS: f32 = 6.0;
 const BOX_ICON: f32 = 19.0;
 const BOX_DISTANCE: f32 = 6.0;
 const INK: &str = "#111111";
-/// fork: the Eyedropper's and Swatch Picker's colour chip, right of the icon box and centred on
+/// fork(colour): the Eyedropper's and Swatch Picker's colour chip, right of the icon box and centred on
 /// it: side, corner radius, gap to the box, and the white mat between its edge and the colour.
 const CHIP: f32 = 20.0;
 const CHIP_RADIUS: f32 = 5.0;
@@ -94,7 +94,7 @@ pub(crate) fn has_box(tool: Tool) -> bool {
             | Tool::Gradient
             | Tool::Note
             | Tool::SwatchPicker
-            | Tool::StylePicker // fork: Style Picker tool
+            | Tool::StylePicker // fork(colour): Style Picker tool
             | Tool::ShapeBuilder // fork(vector-tools): Shape Builder tool
             | Tool::Scissors // fork(vector-tools): Scissors tool
             | Tool::VectorPencil // fork(vector-tools): Illustrator-style vector tools
@@ -133,7 +133,7 @@ fn show(ctx: &egui::Context, tool: Tool, at: Pos2) -> Option<CursorIcon> {
     show_with(ctx, tool, at, None)
 }
 
-/// fork: the Eyedropper's and Swatch Picker's pointer: the arrow and icon box, with a chip of
+/// fork(colour): the Eyedropper's and Swatch Picker's pointer: the arrow and icon box, with a chip of
 /// `color` (what a click would pick) beside the box; no chip where there is nothing to pick.
 pub(crate) fn picker(ctx: &egui::Context, tool: Tool, at: Pos2, color: Option<Color32>) -> Option<CursorIcon> {
     if !matches!(tool, Tool::Eyedropper | Tool::SwatchPicker) {

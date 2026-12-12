@@ -1834,12 +1834,14 @@ the same commit. Format:
   `view.editSelectedGuides` and the Guide Preferences… row.
 
 ### Swatches by folder (since 2026-12-05)
+- Area: [docs/fork/colour.md](docs/fork/colour.md)
 - What: the Swatches panel lists folders (name, colour count, a strip of its colours); a click
   opens one, and it fills the panel with a "Folders" back row and its colours as rounded tiles
   that stretch to the panel width (Small, Medium, Large with names; tooltip with name and hex;
   accent ring on the selected one). Double-click or right-click › Edit… opens Edit Swatch
   (colour through the Color Picker or typed hex, name, folder; `swatches.edit` command added in
-  `engine/src/cmd/swatch_cmds.rs`). Right-click also: Rename, Copy Hex, Move to, Delete; on folders
+  `engine/src/cmd/swatch_cmds.rs`; since 2026-12-12 the colour is only sent when changed, so a
+  CMYK swatch keeps its inks on a rename or move). Right-click also: Rename, Copy Hex, Move to, Delete; on folders
   Open, Rename Folder, Delete Folder. Footer (pinned to the panel's bottom edge): tile size as
   a segmented control with drawn grid glyphs, New Folder (created, opened and named
   in place), Add the foreground colour (into the open folder), Delete. The open folder is saved
@@ -1856,6 +1858,7 @@ the same commit. Format:
   drag-reordering is not in the new view (the stored order is still honoured).
 
 ### Swatches feed the open Color Picker (since 2026-12-05)
+- Area: [docs/fork/colour.md](docs/fork/colour.md)
 - What: while a Color Picker is open (Solid Color, foreground, any colour swatch), clicking a
   swatch in the Swatches panel sets the picker's new colour (a CMYK swatch with its inks); the
   foreground stays. Folders and the "Folders" back row also work then, so any folder can be
@@ -1868,6 +1871,7 @@ the same commit. Format:
   picker path, drop ours and keep the behaviour.
 
 ### Swatch Picker tool (since 2026-12-05)
+- Area: [docs/fork/colour.md](docs/fork/colour.md)
 - What: a new tool in the Eyedropper group (key I, own row in Keyboard Shortcuts). Each click
   on the canvas samples the colour like the Eyedropper (same Sample Size and Sample settings)
   and opens a small "New Swatch" dialog: Name (the hex to start with) and Folder (the Swatches
@@ -1887,6 +1891,7 @@ the same commit. Format:
   next to `Tool::ColorSampler`). Keep `Tool::ALL` and `shell_commands::TOOLS` in the same order.
 
 ### Style Picker tool (since 2026-12-07)
+- Area: [docs/fork/colour.md](docs/fork/colour.md)
 - What: a new tool in the Eyedropper group of both toolbars (key I, own row in Keyboard
   Shortcuts), Illustrator's Eyedropper on objects. With shapes selected, a click on another
   vector shape gives them its fill (colour or gradient), stroke (paint, width, dashes, caps,
@@ -2851,6 +2856,7 @@ the same commit. Format:
 - Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Eyedropper colour preview (since 2026-12-05)
+- Area: [docs/fork/colour.md](docs/fork/colour.md)
 
 - What: the Eyedropper and the Swatch Picker use the standard tool pointer (arrow + icon box, see
   Tool icon cursors) instead of upstream's pipette, and a small rounded colour chip (20 pt, white
@@ -3500,6 +3506,7 @@ the same commit. Format:
   `move_auto_select`/`move_target`, keep the calls to `hr_move_select`.
 
 ### Compact color picker (since 2026-12-05)
+- Area: [docs/fork/colour.md](docs/fork/colour.md)
 - What: every Color Picker (foreground/background, type, layer styles, fills, strokes, gradient
   stops, other dialogs' colour fields) is a compact popover instead of Photoshop's big dialog,
   with no title band. It opens beside the pointer and closes on a press outside it, keeping the
@@ -3524,7 +3531,7 @@ the same commit. Format:
   `dialogs.rs` (body call, width, no min width, no title band, margin, opens at the pointer,
   outside press confirms), `canvas.rs` and `control/dispatch.rs` (`eyedrop_top` instead of `top`
   for the image eyedropper), `canvas/paint_mouse.rs` (wheel beside the brush picker),
-  `dialogs/screen_picker.rs` (`hr_icon_button`, unused now), `tools.rs`, `lib.rs`.
+  `tools.rs`, `lib.rs`. (`screen_picker::hr_icon_button` was unused and is gone since 2026-12-12.)
 - On sync: upstream's `color_picker_ui::body` is no longer called; keep the host calling
   `hr_popover::body`. If upstream changes the picker's fields (`color`, `__hsv`, `__lab`, `__cmyk`,
   `__mode`, `__orig`), update `hr_popover.rs`. Upstream tests that click the old dialog's
@@ -4145,6 +4152,7 @@ the same commit. Format:
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### One color picker pointer (since 2026-12-07)
+- Area: [docs/fork/colour.md](docs/fork/colour.md)
 - What: Alt with the Brush and other painting tools shows exactly the Eyedropper tool's hover
   pointer (arrow, Eyedropper icon box, live colour chip). Photoshop's big sampling ring is off by
   default (Eyedropper options bar › Show Sampling Ring turns it back on; saved as

@@ -168,8 +168,8 @@ pub fn tool_icon(t: Tool) -> &'static str {
         Tool::MagicEraser => "eraser-magic",
         Tool::Eyedropper => "pipette",
         Tool::ColorSampler => "sampler",
-        Tool::SwatchPicker => "swatch-picker", // fork
-        Tool::StylePicker => "style-picker",   // fork
+        Tool::SwatchPicker => "swatch-picker", // fork(colour)
+        Tool::StylePicker => "style-picker",   // fork(colour)
         Tool::ShapeBuilder => "shape-builder", // fork(vector-tools)
         Tool::Scissors => "scissors",          // fork(vector-tools)
         // fork(vector-tools): Illustrator-style vector tools

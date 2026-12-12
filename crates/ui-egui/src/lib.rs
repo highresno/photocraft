@@ -178,7 +178,7 @@ pub use dialogs::guide_layout_ui;
 pub use dialogs::history_options_ui;
 pub use dialogs::hr_bleed_guide; // fork
 pub use dialogs::hr_smart_fx_prompt; // fork(smart-objects-io)
-pub use dialogs::hr_swatch_pick; // fork
+pub use dialogs::hr_swatch_pick; // fork(colour)
 pub use dialogs::jpeg_options_ui;
 pub use dialogs::layer_picker;
 pub use dialogs::layer_style;
@@ -321,7 +321,7 @@ pub use tools::frame_tool;
 pub use tools::gradient_ui;
 pub(crate) use tools::hr_anchor_edit; // fork(vector-tools): UPSTREAM.md › Vector-style path tools
 pub use tools::hr_brush_popup; // fork: brush popup additions (UPSTREAM.md).
-pub use tools::hr_brush_wheel; // fork: UPSTREAM.md › Compact color picker
+pub use tools::hr_brush_wheel; // fork(colour): UPSTREAM.md › Compact color picker
 pub(crate) use tools::hr_live_corners; // fork(vector-tools): UPSTREAM.md › Live corners on paths
 pub(crate) use tools::hr_live_shape; // fork(vector-tools): UPSTREAM.md › Shapes follow point edits live
 pub(crate) use tools::hr_scissors; // fork(vector-tools): UPSTREAM.md › Scissors tool

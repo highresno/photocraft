@@ -1,4 +1,4 @@
-//! fork: the Swatches panel as folders you open one at a time (UPSTREAM.md › Swatches by folder).
+//! fork(colour): the Swatches panel as folders you open one at a time (UPSTREAM.md › Swatches by folder).
 //!
 //! With no folder open the panel lists the folders, each with its name, count and a strip of its
 //! colours; a click opens it. An open folder fills the panel: a back row ("Folders" and the
@@ -147,7 +147,7 @@ fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table:
             let (r, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
             let row = r.shrink2(vec2(4.0, 0.0));
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
-            // fork: folders open while the Color Picker is open too, to pick a swatch from them.
+            // fork(colour): folders open while the Color Picker is open too, to pick a swatch from them.
             let hovered = resp.hovered() || picker_hover(ui, r, picking);
             if picker_click(ui, r, picking) {
                 open_now = Some(name.clone());
@@ -220,7 +220,7 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
     let back = Rect::from_min_size(pos2(r.left() + 4.0, r.top() + 3.0), vec2(back_w, 24.0));
     let br = ui.interact(back, ui.scope_id().with("hr-swatch-back"), Sense::click());
     br.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, back_text));
-    // fork: while the Color Picker is open a swatch click sets its new colour (see [`picker_click`]).
+    // fork(colour): while the Color Picker is open a swatch click sets its new colour (see [`picker_click`]).
     let picking = crate::color_picker_ui::top(app).is_some();
     let back_hovered = br.hovered() || picker_hover(ui, back, picking);
     if picker_click(ui, back, picking) {

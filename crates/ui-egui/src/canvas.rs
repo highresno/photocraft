@@ -832,7 +832,7 @@ fn handle_dialog_canvas_input(app: &mut PhotocraftApp, input: DialogCanvasInput<
     // or Curves/Levels' targeted gray plane), never the reduced adjustment preview.
     let curves_picking = crate::adjust_dialog::picker_armed(app);
     let replace_picking = crate::filter_dialog::color_eyedropper_armed(app);
-    let picking = input.primary && (crate::color_picker_ui::eyedrop_top(app).is_some() || curves_picking || replace_picking); // fork: eyedrop_top
+    let picking = input.primary && (crate::color_picker_ui::eyedrop_top(app).is_some() || curves_picking || replace_picking); // fork(colour): eyedrop_top
     let range_picking =
         input.primary && app.ui.dialogs.last().is_some_and(|d| crate::color_range_ui::owns(&d.fields) && crate::color_range_ui::controls(&d.fields).sampling);
     // Select and Mask's Refine Edge Brush paints on the image.
@@ -1843,7 +1843,7 @@ fn paint_primary_overlays(app: &mut PhotocraftApp, ui: &mut egui::Ui, view: &mut
 fn eyedropper_owns_image(app: &PhotocraftApp) -> bool {
     crate::adjust_dialog::picker_armed(app)
         || crate::filter_dialog::color_eyedropper_armed(app)
-        || crate::color_picker_ui::eyedrop_top(app).is_some() // fork: eyedrop_top
+        || crate::color_picker_ui::eyedrop_top(app).is_some() // fork(colour): eyedrop_top
         || crate::layer_picker::armed(app).is_some()
 }
 
@@ -2027,7 +2027,7 @@ fn hr_brush_fill(app: &PhotocraftApp, tool: Tool) -> Option<egui::Color32> {
     Some(egui::Color32::from_rgba_unmultiplied(b(fg[0]), b(fg[1]), b(fg[2]), 128))
 }
 
-/// fork: the Eyedropper's and Swatch Picker's pointer: the arrow with the tool's icon box and,
+/// fork(colour): the Eyedropper's and Swatch Picker's pointer: the arrow with the tool's icon box and,
 /// beside it, a chip filled with the colour a click would pick (UPSTREAM.md › Eyedropper colour
 /// preview).
 fn hr_picker_cursor(app: &mut PhotocraftApp, ctx: &egui::Context, xf: &ViewXform, p: Pos2, tool: Tool) -> Option<egui::CursorIcon> {
@@ -2120,7 +2120,7 @@ fn draw_default_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &
                 hr_picker_cursor(app, ui.ctx(), xf, p, tool).unwrap_or_else(|| pipette_cursor(ui.ctx(), p))
             }
         }
-        // fork: the Swatch Picker too: the arrow with its icon box and the live colour chip.
+        // fork(colour): the Swatch Picker too: the arrow with its icon box and the live colour chip.
         Tool::SwatchPicker if !precise_other_cursor(app) => hr_picker_cursor(app, ui.ctx(), xf, p, tool).unwrap_or(egui::CursorIcon::Crosshair),
         // The Count tool (#11773): an arrow with "1+", "1" over a marker (the click's own hit
         // test) or "1−" with ⌥ there. Precise Other Cursors keeps today's crosshair.

@@ -55,7 +55,7 @@ fn setup(h: &mut Harness) -> Pos2 {
         app.run("edit.fill", json!({"color": format!("#{BG:02x}{BG:02x}{BG:02x}")})).expect("fill");
         app.sync_views();
     }
-    // fork: the ring is off by default (UPSTREAM.md › One color picker pointer).
+    // fork(colour): the ring is off by default (UPSTREAM.md › One color picker pointer).
     control(h, "ui.set", json!({"tool": "eyedropper", "zoom": 1.0, "center": [200.0, 200.0], "eyedropperRing": true}));
     h.run_steps(3);
     let r = h.state().last_canvas_rect;

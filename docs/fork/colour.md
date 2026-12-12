@@ -1,0 +1,207 @@
+# Colour
+
+Slug: `colour` · Code tag: `fork(colour)` · Last reviewed: 2026-12-12
+
+## What Magnus sees
+
+- **Compact Color Picker** (UPSTREAM.md › Compact color picker): every Color Picker (foreground,
+  background, type, effects, fills, strokes, gradient stops, other dialogs' colour fields) is one
+  small popover with no title, opened beside the pointer. A press outside closes it and keeps the
+  colour (like OK); Esc cancels. Top: foreground/background chips when it edits a tool colour
+  (click one to edit it; both apply on OK), swap, default black/white. Tabs: **Square** (field +
+  the chosen component as a track, with H also S and B tracks, a value field cycling HEX / RGB /
+  HSL / OKLCH with Copy, and the open Swatches folder as tiles with +) and **Values** (an HSB
+  wheel over all of Photoshop's numbers and radios, Only Web Colors, print gamut warning). The
+  pipette icon makes the image the eyedropper for one sample.
+- **Brush wheel** (same entry): right-click with a painting tool shows a small HSB wheel beside
+  the brush picker that edits the foreground live. The brush picker's FG/BG chips open the Color
+  Picker centred over the brush picker.
+- **Swatches by folder** (UPSTREAM.md › Swatches by folder): the Swatches panel lists folders
+  (name, count, colour strip); a click opens one, with a "Folders" back row and the colours as
+  tiles in three sizes. Edit… (or double-click) opens Edit Swatch (colour, hex, name, folder);
+  right-click: Rename, Copy Hex, Move to, Delete; folders: Open, Rename Folder, Delete Folder.
+  Footer: tile size, New Folder, add the foreground colour, Delete.
+- **Swatches feed the open Color Picker** (UPSTREAM.md › Swatches feed the open Color Picker):
+  while a picker is open, a click on a swatch sets the picker's new colour (CMYK with its inks)
+  and folders can still be opened.
+- **Swatch Picker tool** (UPSTREAM.md › Swatch Picker tool): Eyedropper group, key I. A click
+  samples like the Eyedropper and asks for name and folder ("New Swatch"); the last folder (or
+  the panel's open one) is chosen again, so Enter adds the next colour to the same set.
+- **Style Picker tool** (UPSTREAM.md › Style Picker tool): Eyedropper group of both toolbars,
+  key I. Click a shape or type layer: the selected shapes take its fill, stroke and opacity (one
+  History step, "Copy Style"). Alt-click: the other way round. Shift-click: only the colour under
+  the pointer as fill. Nothing selected: the clicked style becomes the next shape's chips.
+- **Eyedropper colour preview** (UPSTREAM.md › Eyedropper colour preview) and **One color picker
+  pointer** (UPSTREAM.md › One color picker pointer): the Eyedropper, Swatch Picker and Alt with
+  painting tools show the arrow + tool icon box with a live colour chip of what a click picks.
+  Photoshop's big sampling ring is off by default (Eyedropper options › Show Sampling Ring).
+
+## Why
+
+- 2026-12-05: Magnus picked the compact picker from the "Color picker options" comparison and
+  wants ONE picker everywhere, changed in one place; then narrower, no title, S/B tracks, close
+  on outside click, no automatic eyedropper, the wheel next to the brush popup.
+- 2026-12-05: one Swatches folder per client, only that client's colours shown; picks client
+  colours from the panel into fills as in Photoshop; builds swatch sets straight from images
+  fast (click, Enter, click).
+- 2026-12-05/07: see the colour before clicking; one picker look everywhere (Alt stays Alt: Ctrl
+  is the temporary Move tool).
+- 2026-12-07: select an object and eyedrop another to copy fill, stroke colour and size, as in
+  Illustrator.
+
+Must keep working: one picker face for every caller, OK/Cancel/outside-press semantics, the open
+Swatches folder shared by panel, picker and Swatch Picker, the Style Picker as one History step.
+
+## How it works
+
+**Color Picker.** Upstream's `color_picker_ui` keeps the state (`color`, `__hsv`, `__lab`,
+`__cmyk`, `__mode`, `__orig`), OK (`confirm`) and live preview; only the face is ours:
+`hr_popover::body` (called from `dialogs.rs` instead of upstream's `body`). Fork-only dialog
+fields: `__hrEyedrop` (pipette armed; `eyedrop_top` makes the canvas and the control channel
+sample only then, `sample_at` disarms after one sample), `__hrOther` (the other tool colour,
+applied on OK by `hr_popover::other_param` into the same `tools.setColors`), `__hrOverBrush`
+(centre over the brush picker, rect from `hr_brush_popup::picker_rect_id`). `hr_popover::wheel_hsv`
+is the one HSB wheel, also used by `tools/hr_brush_wheel.rs`. Upstream's `color_picker_ui::body`
+is no longer called (its tests that click it are `#[ignore]`d, UPSTREAM.md › Tests).
+
+**Swatches.** All edits go through upstream's `swatches.*` commands; the fork adds
+`swatches.edit` (colour and/or name in place, in `engine/src/cmd/swatch_cmds.rs`). The panel face
+is `panels/swatches_ui/hr_view.rs` (`hr_panel`), called from `panels/dock.rs`. While a picker is
+open, the modal layer hides the panel from egui's pointer, so `picker_click`/`picker_hover` read
+raw input and `swatches_ui::use_swatch_in_picker` calls `color_picker_ui::set_new_color`.
+
+**Swatch Picker** (`dialogs/hr_swatch_pick.rs`): `canvas/tool_input.rs` `fork_tool_event` samples
+with `cursors::eyedropper_color` and opens a Command dialog (`__hrSwatchPick`, or `__hrSwatchEdit`
+for Edit Swatch); `dialogs.rs` `fork_command_body` / `fork_confirm_command` route body and OK.
+OK runs `swatches.add` (Edit: `swatches.edit`, colour only when changed, then `swatches.move`).
+
+**Style Picker**: UI `tools/hr_style_picker.rs` (`pointer`), engine
+`engine/src/cmd/hr_style_picker_cmds.rs` (`vector.copyStyle`, registered in `cmd/hr_registry.rs`,
+INTERNAL in `hr_search.rs`). Next-shape paint goes through `hr_shape_paint::adopt`
+([vector-panels](vector-panels.md)).
+
+**Pointer chip**: `canvas/cursors.rs` `eyedropper_pick` (split from `sample_eyedropper`),
+`hr_pick_preview` (keeps the status bar), `alt_pick_cursor`; `canvas.rs` `hr_picker_cursor`;
+drawing in `canvas/tool_cursor/hr_icon.rs` `picker` and `CHIP*` (the file is the toolbar area's).
+
+One place per rule: picker face `hr_popover.rs`; HSB wheel `wheel_hsv`; hex text
+`color_picker_ui::hex`; the swatch the picker shows `swatches_ui::use_swatch_in_picker`; what an
+Eyedropper click picks `cursors::eyedropper_pick`.
+
+## Files
+
+- **Own files** (delete on removal):
+  - `crates/ui-egui/src/dialogs/color_picker_ui/hr_popover.rs` - the picker face, `wheel_hsv`,
+    `eyedrop_armed`, `other_param`, format parsing (+ tests).
+  - `crates/ui-egui/src/tools/hr_brush_wheel.rs` - wheel beside the brush picker.
+  - `crates/ui-egui/src/panels/swatches_ui/hr_view.rs` - the folder Swatches panel.
+  - `crates/ui-egui/src/dialogs/hr_swatch_pick.rs` - New Swatch / Edit Swatch dialog.
+  - `crates/ui-egui/src/tools/hr_style_picker.rs` - Style Picker canvas logic.
+  - `crates/engine/src/cmd/hr_style_picker_cmds.rs` - `vector.copyStyle` (+ tests).
+  - `assets/icons/swatch-picker.svg`, `assets/icons/style-picker.svg` (Hugeicons copies;
+    ATTRIBUTION.md row), `assets/icons/hugeicons/swatch.svg`, `paint-roller.svg` (shared folder).
+- **Hook points in upstream files** (`git grep -n "fork(colour"`):
+  - `dialogs/color_picker_ui.rs` - `eyedrop_top`, disarm in `sample_at`, `set_new_color`,
+    `other_param` in `confirm`, `mod hr_popover`.
+  - `dialogs.rs` - popover body, opens at the pointer, 12 pt margin, own width, no title band,
+    centred over the brush picker, outside press confirms; `fork_command_body` /
+    `fork_confirm_command` and the `owns` list (Swatch Picker; shared with
+    guides-fields-text's bleed guide), `mod hr_swatch_pick`.
+  - `canvas.rs` - `eyedrop_top` (2), `hr_picker_cursor`, Swatch Picker cursor arm.
+  - `canvas/cursors.rs` - Eyedropper pointer in `alt_pick_cursor`, `hr_pick_preview`,
+    `eyedropper_pick` split. `canvas/tool_cursor/hr_icon.rs` - `picker`, chip, StylePicker arm.
+  - `canvas/tool_input.rs` - Swatch/Style Picker in `fork_tool_event`.
+  - `canvas/paint_mouse.rs` - wheel beside the brush picker, picker rect.
+  - `tools/hr_brush_popup.rs` - `picker_rect_id` doc (brushes' file).
+  - `control/dispatch.rs` - `eyedrop_top` for automation sampling.
+  - `panels/swatches_ui.rs` - `mod hr_view`, `hr_panel`, `used`, `use_swatch_in_picker`.
+    `panels/dock.rs` - calls `hr_panel`. `panels/preset_panels.rs` - `hr_swatch_open`.
+  - `panels/options_bar.rs` - Swatch Picker uses the Eyedropper options.
+  - `panels/toolbar.rs`, `state/tool.rs` (variants, `ALL`, labels, key I), `icons.rs`,
+    `icon_data.rs`, `tools/tool_reset.rs`, `tools.rs`, `lib.rs` - the two tools and modules.
+    (Also untagged `Tool::SwatchPicker`/`StylePicker` arms in other areas' files:
+    `panels/hr_vector_toolbar.rs`, `panels/hr_artboards.rs`, `icon_huge.rs`, `icon_optical.rs`.)
+  - `tools/frame_tool.rs`, `tools/shape_gradient_ui.rs` - last egui pickers replaced by ours.
+  - Engine: `cmd.rs` (module), `cmd/swatch_cmds.rs` (`swatches.edit`), `shell_commands.rs`
+    (`tools.select.swatchPicker`, `.stylePicker`), `cmd/hr_registry.rs` (one line).
+  - Tests: `tools/eyedropper_ui.rs`, `mixer_cursor_tests.rs`, `tests/it/eyedropper_ring.rs`
+    (ring default off). `scripts/fork/hugeicons.py` (RENAME rows).
+- **Data and settings**: no doc or `.pcraft` fields. Swatches live in upstream's presets.
+  UI state: `PresetUi::hr_swatch_open` (open folder), `presets_ui.sizes["swatches"]` (tile size).
+  Tool options: `hr_eyedropper_ring` (field `eyedropper_ring`, default off), `hr_swatch_folder`.
+  egui persisted: `hr-color-popover-tab`, `hr-color-popover-format`. Dialog fields listed above.
+- **Shared maps**: `hr_labels.rs` aliases for `tools.select.stylePicker` and
+  `tools.select.swatchPicker`; GLOSSARY.md rows "Swatch Picker / Style Picker", "Color Picker
+  (popover)"; COMPONENTS.md rows "Colour well → picker", "Hex text of a colour".
+
+## Depends on / used by
+
+- Needs: [vector-panels](vector-panels.md) (`hr_shape_paint` for chips, `background_changed`
+  hooks in `confirm` and `swatches_ui`), [toolbar](toolbar.md) (`hr_icon` pointer box, tool
+  groups), [transform](transform.md) (`hr_move_select::tolerance` for picking), brushes
+  (`hr_brush_popup`).
+- Used by: everything that opens a colour (live-effects' effect colour swatches, masks' overlay
+  colour, guides' colour boxes) through upstream's `request*` functions; removing the popover
+  gives them upstream's dialog back.
+
+## Removing it entirely
+
+1. Delete the own files above; drop `mod hr_popover`, `mod hr_view`/`hr_panel`,
+   `mod hr_swatch_pick`, `hr_brush_wheel`, `hr_style_picker`, `hr_style_picker_cmds` and their
+   `lib.rs`/`tools.rs`/`cmd.rs`/`hr_registry.rs` lines.
+2. Revert every `fork(colour)` hook to upstream v0.23.1 (`dialogs.rs` back to
+   `color_picker_ui::body`, `top` instead of `eyedrop_top`, pipette cursor). In shared lines
+   (`fork(colour, guides-fields-text)`) remove only the Swatch Picker branch.
+3. Remove `Tool::SwatchPicker`/`StylePicker` everywhere (`git grep -n "SwatchPicker\|StylePicker"`)
+   and their shell commands, icons, aliases and GLOSSARY rows.
+4. Keep `swatches.edit` only if something else uses it. Saved UI state with `hr_swatch_open` /
+   `hr_swatch_folder` / `hr_eyedropper_ring` still loads (serde ignores unknown keys).
+5. Un-ignore the upstream Color Picker tests; restore upstream's `eyedropper_ring` default (on)
+   and its tests. `cargo check -p photocraft-engine -p photocraft-ui-egui`;
+   `git grep "fork(colour"` returns nothing.
+
+## Building on it
+
+- A new colour control: use `widgets::color_edit_button_srgba` or `color_picker_ui::request*`
+  (COMPONENTS.md); never an inline egui picker or a second picker face.
+- A change to the picker's look goes in `hr_popover.rs` only; new fields are `__hr*` keys.
+- Swatch features go in `hr_view.rs` and through `swatches.*` commands (new engine behaviour in
+  `swatch_cmds.rs` behind a `fork(colour)` line, or a new `hr_*` module).
+- A new picker tool: a `Tool` variant with arms where SwatchPicker has them, an icon, a
+  `tools.select.*` shell command and its aliases in `hr_labels.rs`.
+- Update this file, the UPSTREAM.md entry, GLOSSARY.md and COMPONENTS.md in the same commit.
+
+## On upstream sync
+
+- Upstream's `color_picker_ui::body` stays unused; if upstream changes the picker's fields,
+  update `hr_popover.rs`. Upstream tests that click the old dialog may fail.
+- New exhaustive `match tool` blocks need `SwatchPicker`/`StylePicker` arms (next to
+  `ColorSampler`); keep `Tool::ALL` and `shell_commands::TOOLS` in the same order.
+- If upstream lets panels take input under dialogs, drop `picker_click`/`picker_hover`.
+- If upstream changes the Eyedropper cursor or `sample_eyedropper`, keep `hr_picker_cursor`
+  before the pipette fallback and re-split `eyedropper_pick`; keep the ring default off.
+- Upstream Swatches features land in `swatches_ui::panel`, which we no longer show: port them
+  to `hr_view.rs`.
+
+## Known weaknesses
+
+- Swatch names are unique across ALL folders (upstream rule): a second client's "Primary"
+  becomes "Primary 2".
+- Delete Folder deletes a whole client folder at once without asking, and swatches have no undo.
+- Two swatch grids: the panel's (`hr_view.rs`) and the picker's row (`hr_popover.rs`
+  `swatch_folder`) draw tiles separately (sizes, rings, tooltips differ slightly).
+- `hr_popover.rs` and `hr_view.rs` use literal sizes, radii and a few literal colours
+  (`from_white_alpha`, `from_gray(128)`) instead of tokens.
+- Style Picker's Shift-click / "next shape" and the brush wheel set the foreground directly or
+  per frame, not through one command per gesture.
+- Folder drag-reordering is gone from the new panel (stored order still honoured).
+
+## History
+
+- 2026-12-05: compact Color Picker, folder Swatches, Swatches feed the picker, Swatch Picker,
+  Eyedropper colour preview.
+- 2026-12-06: last egui pickers replaced (Frame tool, shape gradient stops).
+- 2026-12-07: Style Picker tool; one picker pointer (ring off by default).
+- 2026-12-12: area review: `fork(colour)` tags, this file, Edit Swatch keeps CMYK swatches
+  (`280eb73`), "color" spelling and "1 color" (`4857745`), Search aliases (`2104183`), dead
+  `screen_picker::hr_icon_button` removed, ATTRIBUTION row for the two tool icons.

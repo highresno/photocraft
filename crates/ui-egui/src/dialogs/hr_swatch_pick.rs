@@ -1,4 +1,4 @@
-//! fork: the Swatch Picker tool's dialog (UPSTREAM.md › Swatch Picker tool). Each click with the
+//! fork(colour): the Swatch Picker tool's dialog (UPSTREAM.md › Swatch Picker tool). Each click with the
 //! tool samples the colour as the Eyedropper does (its Sample Size and Sample settings) and asks
 //! for the swatch's name (the hex value to start with) and its Swatches folder. The folder last
 //! used is chosen again, so ↩ alone adds the next colour to the same set; "New Folder…" names a
