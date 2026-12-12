@@ -79,21 +79,14 @@ pub(crate) fn button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 
 // ------------------------------------------------------------------------------------ the popover
 
-fn primary(ui: &mut egui::Ui, t: &Tokens, label: &str, width: f32, enabled: bool) -> bool {
-    let b = egui::Button::new(RichText::new(label).color(t.primary_text).font(crate::theme::medium(13.0)))
-        .fill(t.primary_bg)
-        .corner_radius(t.radius)
-        .min_size(vec2(width, 34.0));
-    ui.add_enabled(enabled, b).clicked()
+/// The app's shared primary button (`widgets/buttons.rs`), `width` wide.
+fn primary(ui: &mut egui::Ui, label: &str, width: f32) -> bool {
+    crate::widgets::primary_button(ui, label, width).clicked()
 }
 
-fn secondary(ui: &mut egui::Ui, t: &Tokens, label: &str, width: f32) -> bool {
-    let b = egui::Button::new(RichText::new(label).color(t.text).font(crate::theme::medium(13.0)))
-        .fill(t.field)
-        .stroke(Stroke::new(1.0, t.field_border))
-        .corner_radius(t.radius)
-        .min_size(vec2(width, 34.0));
-    ui.add(b).clicked()
+/// The app's shared secondary button, `width` wide, greyed out unless `enabled`.
+fn secondary(ui: &mut egui::Ui, label: &str, width: f32, enabled: bool) -> bool {
+    ui.add_enabled_ui(enabled, |ui| crate::widgets::secondary_button(ui, label, width)).inner.clicked()
 }
 
 fn ghost(ui: &mut egui::Ui, t: &Tokens, label: &str, width: f32) -> bool {
@@ -289,12 +282,7 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens, unsaved: bool) {
                     }
                     progress_block(ui, t, &job.progress);
                     let can_cancel = job.progress.step != engine::RESTART;
-                    let b = egui::Button::new(RichText::new("Cancel").color(t.text).font(crate::theme::medium(13.0)))
-                        .fill(t.field)
-                        .stroke(Stroke::new(1.0, t.field_border))
-                        .corner_radius(t.radius)
-                        .min_size(vec2(w, 34.0));
-                    if ui.add_enabled(can_cancel, b).clicked() {
+                    if secondary(ui, "Cancel", w, can_cancel) {
                         act = Act::Cancel;
                     }
                 } else if let Some(p) = h.shown_pending().cloned() {
@@ -304,7 +292,7 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens, unsaved: bool) {
                         ui.label(RichText::new(title).color(t.text).font(crate::theme::semibold(13.0)));
                     }
                     change_list(ui, t, &p, &h.state.flagged, now);
-                    if primary(ui, t, if switch { "Switch and restart" } else { "Update and restart" }, w, true) {
+                    if primary(ui, if switch { "Switch and restart" } else { "Update and restart" }, w) {
                         act = Act::Update;
                     }
                     if ghost(ui, t, "Not now", w) {
@@ -331,7 +319,7 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens, unsaved: bool) {
                             }
                         });
                     });
-                    if secondary(ui, t, "Check for updates", w) {
+                    if secondary(ui, "Check for updates", w, true) {
                         act = Act::Check;
                     }
                 }
@@ -423,7 +411,7 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens, unsaved: bool) {
     }
 }
 
-fn toast_ui(h: &mut Hr, ctx: &egui::Context, t: &Tokens, unsaved: bool) {
+fn toast_ui(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
     let Some(toast) = &h.toast else { return };
     let kind = toast.kind;
     let mut close = false;
@@ -469,7 +457,6 @@ fn toast_ui(h: &mut Hr, ctx: &egui::Context, t: &Tokens, unsaved: bool) {
     if update {
         h.toast = None;
         // "Save and update": the app's own close prompt saves the documents before the restart.
-        let _ = unsaved;
         h.start_job(ctx);
     }
 }
@@ -485,11 +472,12 @@ fn unsaved_dialog(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
         ui.label(RichText::new("You have unsaved work").color(t.text).font(crate::theme::semibold(15.0)));
         ui.add_space(12.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if primary(ui, t, "Save and update", 140.0, true) {
-                go = true;
-            }
-            if secondary(ui, t, "Cancel", 90.0) {
-                cancel = true;
+            use crate::widgets::{ButtonRole, DialogButton};
+            let buttons = [DialogButton::new(ButtonRole::Default, "Save and update", 84.0), DialogButton::new(ButtonRole::Cancel, "Cancel", 84.0)];
+            match crate::widgets::dialog_buttons(ui, &buttons) {
+                Some(ButtonRole::Default) => go = true,
+                Some(_) => cancel = true,
+                None => {}
             }
         });
     });
@@ -533,7 +521,7 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     if h.open {
         popover(h, ctx, &t, unsaved);
     }
-    toast_ui(h, ctx, &t, unsaved);
+    toast_ui(h, ctx, &t);
     unsaved_dialog(h, ctx, &t);
     overlay(h, ctx, &t);
 }
