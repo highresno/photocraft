@@ -155,28 +155,24 @@ pub(crate) fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> Op
     Some(result)
 }
 
-/// fork(smart-objects-io): start the preferred editor for the pending choice without asking. `None` when no
-/// preferred editor is installed: the choice dialog stays open then.
+/// fork(smart-objects-io): start Illustrator for the pending AI/PDF/EPS contents without asking. `None`
+/// when Illustrator is not installed: the choice dialog stays open then, on "Other application".
+/// The retired Vector app is no longer opened, and SVG never gets here (edited in Imagine).
 fn open_preferred(app: &mut PhotocraftApp) -> Option<Result<Value, String>> {
-    let pending = app.smart_svg.pending.clone()?;
-    // fork(smart-objects-io): the retired Vector app is no longer opened; SVG never gets here (edited in Imagine).
-    let order: &[Editor] = if pending.target.extension == "svg" { &[Editor::Internal] } else { &[Editor::Illustrator] };
-    for editor in order {
-        let mut choice = pending.clone();
-        choice.editor = *editor;
-        app.smart_svg.pending = Some(choice);
-        match confirm(app) {
-            Ok(value) => return Some(Ok(value)),
-            Err(error) if error.contains("was not found") => continue,
-            Err(error) => {
-                app.smart_svg.pending = None;
-                return Some(Err(error));
-            }
+    let mut pending = app.smart_svg.pending.clone()?;
+    let svg = pending.target.extension == "svg";
+    if let Some(p) = app.smart_svg.pending.as_mut() {
+        p.editor = if svg { Editor::Internal } else { Editor::Illustrator };
+    }
+    match confirm(app) {
+        Ok(value) => return Some(Ok(value)),
+        Err(error) if error.contains("was not found") => {}
+        Err(error) => {
+            app.smart_svg.pending = None;
+            return Some(Err(error));
         }
     }
-    // fork(smart-objects-io): no Illustrator: the dialog asks for another application.
-    let mut pending = pending;
-    if pending.target.extension != "svg" {
+    if !svg {
         pending.editor = Editor::Program;
     }
     app.smart_svg.pending = Some(pending);
