@@ -145,6 +145,11 @@ pub(crate) const FEATURES: &[Feature] = &[
     // fork(colour): the picker tools (docs/fork/colour.md)
     aka("tools.select.stylePicker", &["Copy Appearance", "Paste Style", "Format Painter", "Match Style"]),
     aka("tools.select.swatchPicker", &["Add Swatch from Image", "Sample to Swatches", "Palette Picker"]),
+    // fork(guides-fields-text): guides and type (docs/fork/guides-fields-text.md)
+    aka("view.newBleedGuide", &["Bleed", "Document Bleed", "Print Bleed", "Trim Guides", "Trim Marks"]),
+    aka("view.editSelectedGuides", &["Edit Guide", "Guide Position", "Guide Options"]),
+    aka("type.convertToPointText", &["Point Type", "Convert to Point Type", "Auto Width", "Artistic Text"]),
+    aka("type.convertToParagraphText", &["Area Type", "Convert to Area Type", "Text Box", "Fixed Width", "Frame Text"]),
 ];
 
 fn feature(id: &str) -> Option<&'static Feature> {
