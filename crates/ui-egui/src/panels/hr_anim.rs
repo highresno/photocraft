@@ -1083,8 +1083,11 @@ fn export_button(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap) {
             ui.close();
         }
     });
-    if let Some((fi, all, si)) = go {
-        let _ = export_with(app, fi, all, si);
+    if let Some((fi, all, si)) = go
+        && let Err(e) = export_with(app, fi, all, si)
+    {
+        app.ui.status = e;
+        app.ui.status_error = true;
     }
 }
 
