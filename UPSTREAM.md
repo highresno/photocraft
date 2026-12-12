@@ -1186,15 +1186,16 @@ the same commit. Format:
   v0.23.1. When syncing, take upstream's Camera Raw and drop these; check that each listed fix
   exists there (or ask Magnus before losing one).
 - Ported:
-  - #10413 (marshiyar): Broken lossless DNG files are refused instead of misread. Upstream title: "raw: bound lossless-JPEG DNG decoding by its data and reject shared tile bytes".
-  - #10530 (lucas persson): DNG files use the tone curve stored in the file. Upstream title: "[ai] raw: keep ProfileToneCurve spline samples between their knots".
-  - #13334 (rgoza1996): Camera Raw noise reduction keeps bright HDR highlights, and its filters run faster. Upstream title: "fix(algo): preserve HDR highlights in Camera Raw noise reduction".
-  - #13868 (Dominic Anaeto): Raw files with broken sensor sizes are refused safely. Upstream title: "Stop per-occurrence scans of shared Affinity arrays; check raw sensor-area arithmetic".
-  - #20663 (logikacl): Canon EOS 800D raw files get measured colours. Upstream title: "Raw: measured Canon EOS 800D colour profile (ForwardMatrix + tone curve)".
-  - #7237 (nrq6993-a11y): The Camera Raw vignette fits the frame like Photoshop at midpoint 0 and roundness 100. Upstream title: "Fix rustfmt on vignette roundness regression test.".
-  - #7378 (Yorgos S.): Raw photos from cameras without a built-in profile get natural colours instead of washed-out ones. Upstream title: "Address review: sync the table with LightCraft, NOTICE commit, calibration precedence, rustfmt".
-  - #6167 (Harrison O'Connor-Hoover): Olympus raw files with compact packing now open. Upstream title: "raw: update ORF compatibility and provenance notes".
+  - #10413 (marshiyar): Broken lossless DNG files are refused instead of misread. Last commit on the PR: "raw: bound lossless-JPEG DNG decoding by its data and reject shared tile bytes".
+  - #10530 (lucas persson): DNG files use the tone curve stored in the file. Last commit on the PR: "[ai] raw: keep ProfileToneCurve spline samples between their knots".
+  - #13334 (rgoza1996): Camera Raw noise reduction keeps bright HDR highlights, and its filters run faster. Last commit on the PR: "fix(algo): preserve HDR highlights in Camera Raw noise reduction".
+  - #13868 (Dominic Anaeto): Raw files with broken sensor sizes are refused safely. Last commit on the PR: "Stop per-occurrence scans of shared Affinity arrays; check raw sensor-area arithmetic".
+  - #20663 (logikacl): Canon EOS 800D raw files get measured colours. Last commit on the PR: "Raw: measured Canon EOS 800D colour profile (ForwardMatrix + tone curve)".
+  - #7237 (nrq6993-a11y): The Camera Raw vignette fits the frame like Photoshop at midpoint 0 and roundness 100. Last commit on the PR: "Fix rustfmt on vignette roundness regression test.".
+  - #7378 (Yorgos S.): Raw photos from cameras without a built-in profile get natural colours instead of washed-out ones. Last commit on the PR: "Address review: sync the table with LightCraft, NOTICE commit, calibration precedence, rustfmt".
+  - #6167 (Harrison O'Connor-Hoover): Olympus raw files with compact packing now open. Last commit on the PR: "raw: update ORF compatibility and provenance notes".
 <!-- camera-raw-fixes-end -->
+- Area: [docs/fork/upstream-fixes.md](docs/fork/upstream-fixes.md)
 
 ### Slim selection bar (since 2026-12-06)
 - What: with a selection, the floating task bar holds only Generative Fill's prompt (a sparkle
@@ -1326,32 +1327,33 @@ the same commit. Format:
   version and drop ours. Upstream has since split `crates/engine` into `engine-core` etc., so
   expect these to conflict by path, not by meaning.
 - Ported:
-  - #9060 (David Huu Pham): CMYK values typed in the Color panel stay as typed. Upstream title: "fix(engine): protect both target colour pairs from CMYK eviction".
-  - #9214 (DuBearte): Color Lookup no longer adds grain to 16- and 32-bit images. Upstream title: "fix(compose, gpu): Color Lookup dithers only 8-bit documents (#9115)".
-  - #9873 (NetterSilver): Progress bars no longer get stuck at 0%. Upstream title: "Fix job progress getting stuck at 0% after a -0.0 report".
-  - #9949 (denstu473): Converting point text to paragraph text no longer wraps lines when indents are set. Upstream title: "fix(type): include paragraph indents in converted frame width".
-  - #10038 (Finn Newick): Save for Web fits in small windows. Upstream title: "fix(ui): Save for Web fits windows smaller than its minimum size (#9965)".
-  - #10123 (athulsreekumar): The Levels histogram stretches with the dialog. Upstream title: "fix(ui): stretch the Levels histogram with the panel".
-  - #10181 (Hugobert): Rasterizing a pattern or fill layer keeps the document's colours. Upstream title: "test: add pixel assertions for pattern fill layer test".
-  - #10244 (Max Mittelstädt): PFM images with out-of-range values open without broken pixels. Upstream title: "fix: clamp overflowing PFM samples".
-  - #10374 (DuBearte): Gradients and Patterns lists fill their panel. Upstream title: "fix(ui): Gradients and Patterns lists fill the panel (#10339)".
-  - #10634 (geneing): Auto-Align no longer bends layers that were already lined up. Upstream title: "fix(align): stop bending aligned brackets".
-  - #10650 (Martinus): Placed JPEGs with broken headers are refused instead of read wrongly. Upstream title: "fix(io): reject incomplete JPEG frame component records".
-  - #11139 (Dylan M. Taylor): The Camera Raw window fits short screens. Upstream title: "Updates: take craft-update from craft-libs main at 6e03f65bf".
-  - #11610 (Dylan M. Taylor): Select All then Copy gives File > New the right clipboard size. Upstream title: "deps: bump tar, zip, roxmltree, rustls-webpki and symphonia to their latest versions (#15209)".
-  - #11625 (FredApps): Replace Contents fits new contents into the Smart Object's frame. Upstream title: "Cover Move selection and transform clicks before the UI split (#15970)".
-  - #11727 (Dylan M. Taylor): The brush resize readout stays next to the circle. Upstream title: "Merge pull request #15125 from storytold/dot/photo-plist-shared".
-  - #13154 (wwewtech): Copy and Cut during Free Transform apply the transform first. Upstream title: "fix(ui): Edit > Copy/Cut during Free Transform commits the transform first (#12876)".
-  - #13394 (Dylan M. Taylor): Large point text from PSD files opens in the right place. Upstream title: "deps: bump tar, zip, roxmltree, rustls-webpki and symphonia to their latest versions (#15209)".
-  - #13483 (Dylan M. Taylor): Combining selections no longer drops a whole-canvas selection. Upstream title: "ci(release): forward ARTCRAFT_SERVICES_DISPATCH_TOKEN secret (#16535)".
-  - #13539 (Daniel Alejandro Coll Tejeda): Levels and Curves histograms show only the selected area. Upstream title: "fix(ui-egui): apply selection masking to HistSource::Colors".
-  - #13556 (Finn Newick): Gradients no longer band on NVIDIA graphics cards. Upstream title: "fix(gpu): gradient fills and overlays take the CPU's sine and cosine (#13555)".
-  - #13837 (NaufalDzz): Pressing OK in File Info without changes adds no undo step. Upstream title: "File Info: OK without changes adds no history step (#13820)".
-  - #15475 (crastinator): Exposure's darkest tones match Photoshop. Upstream title: "fix(compose): Exposure's darkest results follow the reference's linear toe (#14635)".
-  - #15823 (hnoerenberg): Quick Selection no longer cuts off the edge of the object you click. Upstream title: "fix(segment): a Quick Selection click reads the ring outside its footprint".
-  - #17935 (KEEP_DARK [-อาร์ต-]): Word jumps in Thai text keep vowels and tone marks with their word. Upstream title: "fix(text): keep Thai vowels and tone marks in their word".
-  - #18750 (Sandip Patel): The Layer menu has a separator between Combine Shapes and Align. Upstream title: "Fix #18448: add separator between Combine Shapes and Align in Layer menu".
+  - #9060 (David Huu Pham): CMYK values typed in the Color panel stay as typed. Last commit on the PR: "fix(engine): protect both target colour pairs from CMYK eviction".
+  - #9214 (DuBearte): Color Lookup no longer adds grain to 16- and 32-bit images. Last commit on the PR: "fix(compose, gpu): Color Lookup dithers only 8-bit documents (#9115)".
+  - #9873 (NetterSilver): Progress bars no longer get stuck at 0%. Last commit on the PR: "Fix job progress getting stuck at 0% after a -0.0 report".
+  - #9949 (denstu473): Converting point text to paragraph text no longer wraps lines when indents are set. Last commit on the PR: "fix(type): include paragraph indents in converted frame width".
+  - #10038 (Finn Newick): Save for Web fits in small windows. Last commit on the PR: "fix(ui): Save for Web fits windows smaller than its minimum size (#9965)".
+  - #10123 (athulsreekumar): The Levels histogram stretches with the dialog. Last commit on the PR: "fix(ui): stretch the Levels histogram with the panel".
+  - #10181 (Hugobert): Rasterizing a pattern or fill layer keeps the document's colours. Last commit on the PR: "test: add pixel assertions for pattern fill layer test".
+  - #10244 (Max Mittelstädt): PFM images with out-of-range values open without broken pixels. Last commit on the PR: "fix: clamp overflowing PFM samples".
+  - #10374 (DuBearte): Gradients and Patterns lists fill their panel. Last commit on the PR: "fix(ui): Gradients and Patterns lists fill the panel (#10339)".
+  - #10634 (geneing): Auto-Align no longer bends layers that were already lined up. Last commit on the PR: "fix(align): stop bending aligned brackets".
+  - #10650 (Martinus): Placed JPEGs with broken headers are refused instead of read wrongly. Last commit on the PR: "fix(io): reject incomplete JPEG frame component records".
+  - #11139 (Dylan M. Taylor): The Camera Raw window fits short screens. Upstream branch: `fix/camera-raw-window-size` (its last commit is a merge).
+  - #11610 (Dylan M. Taylor): Select All then Copy gives File > New the right clipboard size. Upstream branch: `fix/select-all-copy-new-size-11605` (its last commit is a merge).
+  - #11625 (FredApps): Replace Contents fits new contents into the Smart Object's frame. Upstream branch: `fix/smartobject-replace-fit-11529` (its last commit is a merge).
+  - #11727 (Dylan M. Taylor): The brush resize readout stays next to the circle. Upstream branch: `fix/11702-brush-resize-readout` (its last commit is a merge).
+  - #13154 (wwewtech): Copy and Cut during Free Transform apply the transform first. Last commit on the PR: "fix(ui): Edit > Copy/Cut during Free Transform commits the transform first (#12876)".
+  - #13394 (Dylan M. Taylor): Large point text from PSD files opens in the right place. Upstream branch: `fix/psd-point-text-origin-11615` (its last commit is a merge).
+  - #13483 (Dylan M. Taylor): Combining selections no longer drops a whole-canvas selection. Upstream branch: `fix/13183-combine-keeps-full-default-selection` (its last commit is a merge).
+  - #13539 (Daniel Alejandro Coll Tejeda): Levels and Curves histograms show only the selected area. Last commit on the PR: "fix(ui-egui): apply selection masking to HistSource::Colors".
+  - #13556 (Finn Newick): Gradients no longer band on NVIDIA graphics cards. Last commit on the PR: "fix(gpu): gradient fills and overlays take the CPU's sine and cosine (#13555)".
+  - #13837 (NaufalDzz): Pressing OK in File Info without changes adds no undo step. Last commit on the PR: "File Info: OK without changes adds no history step (#13820)".
+  - #15475 (crastinator): Exposure's darkest tones match Photoshop. Last commit on the PR: "fix(compose): Exposure's darkest results follow the reference's linear toe (#14635)".
+  - #15823 (hnoerenberg): Quick Selection no longer cuts off the edge of the object you click. Last commit on the PR: "fix(segment): a Quick Selection click reads the ring outside its footprint".
+  - #17935 (KEEP_DARK [-อาร์ต-]): Word jumps in Thai text keep vowels and tone marks with their word. Last commit on the PR: "fix(text): keep Thai vowels and tone marks in their word".
+  - #18750 (Sandip Patel): The Layer menu has a separator between Combine Shapes and Align. Last commit on the PR: "Fix #18448: add separator between Combine Shapes and Align in Layer menu".
 <!-- community-fixes-end -->
+- Area: [docs/fork/upstream-fixes.md](docs/fork/upstream-fixes.md)
 
 ### Layers header grid (since 2026-12-07, one line since 2026-12-09)
 - Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
@@ -1747,8 +1749,8 @@ the same commit. Format:
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Tests (since 2026-12-06)
-- What: 504 of upstream's interface tests (`photocraft-ui-egui` lib) carry
-  `#[ignore = "fork: ..."]`: they check UI Photo replaced or changed on purpose (old colour
+- What: 507 of upstream's interface tests (504 at the audit) (`photocraft-ui-egui` lib) carry
+  `#[ignore = "fork(upstream-fixes): ..."]` (`"fork: ..."` until 2026-12-12): they check UI Photo replaced or changed on purpose (old colour
   picker and Layer Style dialogs, New Document tabs, toolbar and options-bar icon, themes and
   Apply in Preferences, rasterize prompts, vector tools, Layers rows...), or need fonts or a GPU
   the cloud test machine lacks (26, own reason text). Real faults they showed were fixed instead:
@@ -1763,9 +1765,10 @@ the same commit. Format:
   accessibility nodes (Photo lists it twice). Engine lib + integration + panic_hunt green, UI lib
   green.
 - Why: Magnus 2026-12-06 picked "switch off the old ones, fix the real faults".
-- Files: the test files themselves (`grep -rn 'ignore = "fork:' crates/ui-egui/src`).
+- Files: the test files themselves (`git grep -n 'ignore = "fork(upstream-fixes' crates`).
 - On sync: upstream changes to an ignored test merge as usual; if upstream deletes one, drop it.
   New upstream tests that fail here: check whether they show a real fault before ignoring them.
+- Area: [docs/fork/upstream-fixes.md](docs/fork/upstream-fixes.md)
 
 ### Delete layers without asking (since 2026-12-05)
 - Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)

@@ -46,7 +46,7 @@ log for upstream syncs; each of its entries belongs to one area below.
 | 23 | Brushes (shortcuts, hardness, previews, cursor, resize) | `brushes` | [brushes.md](brushes.md) | 2026-12-12 |
 | 24 | Colour (colour picker, swatches, eyedropper, Style/Swatch Picker) | `colour` | [colour.md](colour.md) | 2026-12-12 |
 | 25 | Guides, number fields and type (bleed guide, math in fields, point/paragraph) | `guides-fields-text` | [guides-fields-text.md](guides-fields-text.md) | 2026-12-12 |
-| 26 | Upstream fixes and tests (cherry-picks, community fixes, switched-off tests) | `upstream-fixes` | [upstream-fixes.md](upstream-fixes.md) | no |
+| 26 | Upstream fixes and tests (cherry-picks, community fixes, switched-off tests) | `upstream-fixes` | [upstream-fixes.md](upstream-fixes.md) | 2026-12-12 |
 
 Shared maps that every area uses: `GLOSSARY.md` (names), `COMPONENTS.md` (shared widgets),
 `crates/ui-egui/src/hr_labels.rs` (shown names and search aliases), `crates/ui-egui/src/hr_tokens.rs`
