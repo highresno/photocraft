@@ -415,7 +415,7 @@ pub(crate) fn candidates(app: &PhotocraftApp) -> Vec<(PathRef, Path)> {
             if !l.visible || !(1..=path.len()).all(|n| st.doc.layer_at(&path[..n]).is_some_and(|a| a.visible)) {
                 continue;
             }
-            // fork: a live vector effect's result has no points of its own to edit (UPSTREAM.md › More live vector effects).
+            // fork(vector-effects): a live vector effect's result has no points of its own to edit (UPSTREAM.md › More live vector effects).
             if let photocraft_doc::LayerContent::Shape(sh) = &l.content
                 && !photocraft_engine::cmd::hr_vector_fx::is_generated(l)
                 && !out.iter().any(|(r, _)| *r == PathRef::Layer(l.id.0))
@@ -452,7 +452,7 @@ pub(crate) fn writable(app: &PhotocraftApp, target: &PathRef) -> bool {
         PathRef::Layer(id) | PathRef::TypePath(id) => app.session.active().is_some_and(|st| {
             let id = photocraft_doc::LayerId(*id);
             let locks = st.doc.effective_locks(id);
-            // fork: nor a live vector effect's result, until Apply (UPSTREAM.md › More live vector effects).
+            // fork(vector-effects): nor a live vector effect's result, until Apply (UPSTREAM.md › More live vector effects).
             st.doc.layer(id).is_some_and(|l| !photocraft_engine::cmd::hr_vector_fx::is_generated(l)) && !locks.all && !locks.pixels
         }),
         _ => app.session.active().is_some(),
@@ -509,7 +509,7 @@ fn targeted(app: &PhotocraftApp) -> Vec<(PathRef, Path)> {
         .map(|p| (PathRef::Pen, crate::vector_ui::pen_path(p)));
     let mut out: Vec<(PathRef, Path)> = pen.into_iter().chain(active_paths(app)).collect();
     let layers = st.doc.walk();
-    // fork: not a live vector effect's result (UPSTREAM.md › More live vector effects).
+    // fork(vector-effects): not a live vector effect's result (UPSTREAM.md › More live vector effects).
     let grouped = layers.iter().rev().filter(|(at, depth, l)| *depth > 0 && st.doc.shown_at(at) && !photocraft_engine::cmd::hr_vector_fx::is_generated(l)).filter_map(|(_, _, l)| match &l.content {
         photocraft_doc::LayerContent::Shape(sh) => Some((PathRef::Layer(l.id.0), sh.path.clone())),
         _ => None,

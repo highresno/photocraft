@@ -3736,6 +3736,7 @@ the same commit. Format:
   and fill layers now see a new layer instead; adapt them if upstream changes the prompt.
 
 ### Live Symmetry and Offset Path (since 2026-12-06)
+- Area: [docs/fork/vector-effects.md](docs/fork/vector-effects.md)
 - What: a Vector layer can carry live vector effects, set in Properties › Vector Effects (for the
   Vector layer or any shape in it). Symmetry: Vertical, Horizontal, Both, or Radial with 2–32
   copies and optional mirroring; centre and angle; Weld (each shape and its mirror images become
@@ -4233,6 +4234,7 @@ the same commit. Format:
   `effects_mask` call.
 
 ### Vector-native effects and Apply All Effects (since 2026-12-07)
+- Area: [docs/fork/vector-effects.md](docs/fork/vector-effects.md)
 - What: an effect behaves natively for the layer it is on (Magnus: a rule for all effects from
   now on). On a Vector layer **Stroke** is a real vector stroke round everything the layer shows
   (a generated shape on top, crisp, exported as a vector) and **Color Overlay** (Normal, 100 %)
@@ -4258,6 +4260,7 @@ the same commit. Format:
 - On sync: nothing upstream knows about it.
 
 ### More live vector effects (since 2026-12-07)
+- Area: [docs/fork/vector-effects.md](docs/fork/vector-effects.md)
 - What: eleven more vector effects for a Vector layer's Effects list (Layers' vector-effects
   button and the fx menu's Vector section), live like Symmetry and Offset Path: **Lattice Warp**
   (a grid of points round the layer's shapes; 1–16 columns and rows, Smooth or Straight bending,
@@ -4303,6 +4306,7 @@ the same commit. Format:
 - On sync: nothing upstream knows about it.
 
 ### Vector Effects test notes (since 2026-12-08)
+- Area: [docs/fork/vector-effects.md](docs/fork/vector-effects.md)
 - Why: Magnus's test notes on the vector effects (2026-12-08). Core rule: a live effect's
   generated shapes and points are never edited before Apply; the drawn shape stays editable.
 - Live results can't be edited (fix): a press on a generated shape with Direct Selection (fill
@@ -4358,6 +4362,13 @@ the same commit. Format:
   `more::COPY`/`CopyShape`, `Ctx::copies` and the Copy arm in `hr_vector_fx::geometry`, spec in
   `hr_vector_fx::specs`, UI `Kind::Layer` and `COPY` fields in `hr_vector_fx_more_ui.rs`; glossary rows.
 - On sync: nothing upstream knows about it.
+- 2026-12-12 review: every vector effect slider resets on double-click (Spacing X/Y, Size/Width
+  with an Even ramp, Lattice Warp Columns/Rows too); applied results keep the shape's own name
+  (`hr_vector_fx::baked_name`, also " (Effects)" groups and shape-level Apply); Apply All Effects
+  merges a Vector layer into pixels only for pixel effects that show (`has_pixel_effects`);
+  Search aliases Array (Repeat), Wiggle Paths (Roughen), Offset Paths (Offset Path); one guide
+  colour `hr_tokens::EFFECT_GUIDE`, one hint helper; params docs list Twist `resolution` and the
+  fill patterns' `fill` / `stroke`.
 
 ### Fill hides the layer, not its Effects (since 2026-12-09)
 - What: Fill Opacity (Blending Options › Advanced Blending, the Fill field in Layers/Properties)

@@ -1,4 +1,4 @@
-//! fork: Copy Shape, a vector effect that draws a live copy of another shape layer in place of
+//! fork(vector-effects): Copy Shape, a vector effect that draws a live copy of another shape layer in place of
 //! each shape it gets (UPSTREAM.md › Vector Effects test notes). The picked shape is read with
 //! its own and its Vector layer's vector effects ("effects") or as drawn ("original"); Sample
 //! takes its fill, its stroke or both. Copies of copies are not followed (no loops).

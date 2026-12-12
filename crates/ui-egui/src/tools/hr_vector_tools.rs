@@ -80,7 +80,7 @@ fn selected_outlines(app: &PhotocraftApp) -> Vec<Vec<[f64; 2]>> {
     for (_, _, l) in st.doc.walk() {
         let inside = sel.contains(&l.id)
             || st.doc.path_of(l.id).is_some_and(|p| (1..p.len()).any(|n| p.get(..n).and_then(|q| st.doc.layer_at(q)).is_some_and(|a| sel.contains(&a.id))));
-        // fork: not a live vector effect's result (UPSTREAM.md › More live vector effects).
+        // fork(vector-effects): not a live vector effect's result (UPSTREAM.md › More live vector effects).
         if !inside || l.is_group() || photocraft_engine::cmd::hr_vector_fx::is_generated(l) {
             continue;
         }

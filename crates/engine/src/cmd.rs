@@ -116,7 +116,7 @@ pub mod layer_label_cmds; // fork: UPSTREAM.md › Shy layers
 pub mod fx_layer_cmds;
 // fork: Pathfinder on vector shapes (UPSTREAM.md › Merge Shapes panel).
 pub mod hr_anim_cmds; // fork: Animation mode
-pub mod hr_apply_effects; // fork: Apply All Effects
+pub mod hr_apply_effects; // fork(vector-effects): Apply All Effects
 pub mod hr_export_cmds; // fork: Animation mode › video export
 pub(crate) mod hr_flare_follow; // fork(pixel-effects): effect points follow their layer
 pub mod hr_frames_cmds; // fork: Animation mode › Frame layers
@@ -133,8 +133,8 @@ pub mod hr_shape_builder_cmds; // fork(vector-tools): Shape Builder
 pub mod hr_linked; // fork(vector-tools): Linked Duplicate (UPSTREAM.md › Linked Duplicate)
 pub mod hr_style_picker_cmds; // fork: Style Picker tool
 pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
-pub mod hr_vector_fx; // fork: live Symmetry and Offset Path
-pub mod hr_vector_native; // fork: Stroke and Color Overlay as vectors on Vector layers
+pub mod hr_vector_fx; // fork(vector-effects): live Symmetry and Offset Path
+pub mod hr_vector_native; // fork(vector-effects): Stroke and Color Overlay as vectors on Vector layers
 pub mod hr_vector_paint_cmds; // fork: Pixel tools on vectors
 pub mod hr_registry; // fork(search-names): every fork command in one list
 pub mod hr_vector_tools_cmds; // fork(vector-tools): Illustrator-style vector tools

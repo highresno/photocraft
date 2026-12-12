@@ -1,4 +1,4 @@
-//! fork: live vector effects on Vector layers (UPSTREAM.md › Live Symmetry and Offset Path).
+//! fork(vector-effects): live vector effects on Vector layers (UPSTREAM.md › Live Symmetry and Offset Path).
 //!
 //! A Vector layer's Effects list can hold Symmetry (mirror across a vertical, horizontal or both
 //! axes, or radial copies with or without mirroring, about a centre and angle; optional Weld
@@ -35,11 +35,11 @@ use crate::commands::CommandSpec;
 use crate::vector_cmds::{bad, refresh_shape};
 use crate::{EngineError, Result, Session};
 
-// fork: Lattice Warp, Trim Path, Roughen, Zig Zag, Round Corners, Pucker & Bloat, Twist, Repeat,
+// fork(vector-effects): Lattice Warp, Trim Path, Roughen, Zig Zag, Round Corners, Pucker & Bloat, Twist, Repeat,
 // Halftone, Line Fill, Scribble (UPSTREAM.md › More live vector effects).
 #[path = "hr_vector_fx_more.rs"]
 pub mod more;
-// fork: vector effects on single shapes in a Vector layer, and Copy Shape (UPSTREAM.md › Vector
+// fork(vector-effects): vector effects on single shapes in a Vector layer, and Copy Shape (UPSTREAM.md › Vector
 // Effects test notes).
 #[path = "hr_vector_fx_shape.rs"]
 pub mod shape;
@@ -298,7 +298,7 @@ pub fn source_of(doc: &Document, id: LayerId) -> Option<LayerId> {
     doc.layer(src).is_some().then_some(src)
 }
 
-/// fork: `active` moved off a live effect's result onto the shape it came from (or cleared when
+/// fork(vector-effects): `active` moved off a live effect's result onto the shape it came from (or cleared when
 /// that is gone), so nothing edits a result before Apply.
 pub fn not_generated(doc: &Document, active: &mut Option<LayerId>) {
     if let Some(id) = *active
@@ -422,17 +422,17 @@ fn nz() -> vectorcraft_geom::FillRule {
     vectorcraft_geom::FillRule::NonZero
 }
 
-/// fork: what a source's effects need from the rest of its Vector layer (UPSTREAM.md › More live
+/// fork(vector-effects): what a source's effects need from the rest of its Vector layer (UPSTREAM.md › More live
 /// vector effects): the outline Repeat along a path follows, and the next shape up, which Blend
 /// blends into.
 #[derive(Clone, Copy, Default)]
 struct Ctx<'a> {
     guide: Option<&'a PathData>,
     next: Option<&'a ShapeLayer>,
-    /// fork: Trim Path over all the layer's shapes as one run: (the Trim stage's index, how far
+    /// fork(vector-effects): Trim Path over all the layer's shapes as one run: (the Trim stage's index, how far
     /// into the run this shape starts, the run's length) (UPSTREAM.md › Vector Effects test notes).
     trim: Option<(usize, f64, f64)>,
-    /// fork: the shapes Copy Shape stages copy (UPSTREAM.md › Vector Effects test notes).
+    /// fork(vector-effects): the shapes Copy Shape stages copy (UPSTREAM.md › Vector Effects test notes).
     copies: Option<&'a copy::CopyMap>,
 }
 
@@ -478,7 +478,7 @@ fn lerp_stroke(a: &Option<ShapeStroke>, b: &Option<ShapeStroke>, t: f32) -> Opti
 fn pieces(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> Vec<(Path, Option<Look>)> {
     let filled = sh.fill.is_some() && sh.path.subpaths.iter().all(|sp| sp.closed);
     let (geoms, looks) = geometry(sh, ops, ctx);
-    // fork: a filled shape cut open (Trim Path, often after Offset Path made it one closed area)
+    // fork(vector-effects): a filled shape cut open (Trim Path, often after Offset Path made it one closed area)
     // shows as a line: a fill would close the cut again. With no stroke the line takes the fill's
     // paint (UPSTREAM.md › Vector Effects test notes).
     let cut_look = || -> Look {
@@ -520,7 +520,7 @@ fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>, Vec<Option
                 };
                 let d = if o.inside { -o.distance } else { o.distance };
                 let ml = o.miter_limit.clamp(1.0, 500.0);
-                // fork: stroke-only shapes are offset too: a closed outline grows or shrinks, an
+                // fork(vector-effects): stroke-only shapes are offset too: a closed outline grows or shrinks, an
                 // open one becomes the outline round it at that distance (UPSTREAM.md › Vector
                 // Effects test notes).
                 geoms = geoms.iter().map(|g| if as_area { po::try_offset_path(g, d, join, ml).unwrap_or_default() } else { offset_line(g, d, join, ml) }).collect();
@@ -580,7 +580,7 @@ fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>, Vec<Option
                 let all = PathData::new(geoms.iter().flat_map(|g| g.subpaths.iter().cloned()).collect());
                 geoms = vec![more::trim_run(&all, t, before, total)];
             }
-            // fork: fill patterns replace the fill, the stroke or both; the other paint is drawn
+            // fork(vector-effects): fill patterns replace the fill, the stroke or both; the other paint is drawn
             // as it is (UPSTREAM.md › Vector Effects test notes).
             Op::More(fx) if more::pattern_targets(fx).is_some() => {
                 let on = more::pattern_targets(fx).cloned().unwrap_or_default();
@@ -670,7 +670,7 @@ fn anchor_box(l: &Layer) -> Option<[f64; 4]> {
     b
 }
 
-/// fork: when an edit moves every shape of a Vector layer by the same amount (the layer itself
+/// fork(vector-effects): when an edit moves every shape of a Vector layer by the same amount (the layer itself
 /// was moved: it is the active layer, or it has more than one shape and all moved together), the
 /// points its effects place on the image (Symmetry's axis, Repeat's centre, Lattice Warp's grid)
 /// move with them. A move of one shape inside the layer leaves the axis where it is, so the shape
@@ -725,7 +725,7 @@ pub fn follow_layer_move(before: &Document, doc: &mut Document, active: Option<L
     }
 }
 
-/// fork: what shape `l`'s pixel effects are (settings, switches, masks), for [`key_of`].
+/// fork(vector-effects): what shape `l`'s pixel effects are (settings, switches, masks), for [`key_of`].
 fn pixel_effects_print(l: &Layer) -> String {
     let mut out = format!("{}|{:?}", l.effects.enabled, l.effects.items);
     if let Some(sm) = l.effects.live.as_deref() {
@@ -749,7 +749,7 @@ fn key_of(ops: &[Op], masks: &[[u8; 32]], srcs: &[&Layer], remembered: &std::col
             l.id.0.hash(&mut h);
             format!("{:?}{:?}{:?}{}{}{:?}{}", sh.path, sh.fill, sh.stroke, l.visible, l.opacity, l.blend, own_fill(l, remembered)).hash(&mut h);
             format!("{:?}", shape::own_ops(l)).hash(&mut h);
-            // fork: the shape's pixel effects too: their results carry them, so a blur added to a
+            // fork(vector-effects): the shape's pixel effects too: their results carry them, so a blur added to a
             // shape under Roughen shows at once (UPSTREAM.md › Effects work the same everywhere).
             pixel_effects_print(l).hash(&mut h);
         }
@@ -787,7 +787,7 @@ impl<'s> LayerVariant<'s> {
 }
 
 fn layer_variant<'s>(srcs: &[&'s Layer], ops: Vec<Op>, overlay: Option<Color>, copies: &copy::CopyMap) -> LayerVariant<'s> {
-    // fork: Repeat along a path follows the guide shape (the top one unless chosen), which only
+    // fork(vector-effects): Repeat along a path follows the guide shape (the top one unless chosen), which only
     // guides; Blend blends each shape into the next one up (UPSTREAM.md › More live vector effects).
     let shown: Vec<&Layer> = srcs.iter().copied().filter(|l| l.visible && matches!(l.content, LayerContent::Shape(_))).collect();
     let guide_id = ops
@@ -799,7 +799,7 @@ fn layer_variant<'s>(srcs: &[&'s Layer], ops: Vec<Op>, overlay: Option<Color>, c
     let guide_pd = guide_id.and_then(|g| shown.iter().find(|l| l.id == g)).and_then(|l| if let LayerContent::Shape(sh) = &l.content { Some(path_data(&sh.path)) } else { None });
     let blends = ops.iter().any(|op| matches!(op, Op::More(more::Fx::Blend(_))));
     let chain: Vec<&Layer> = shown.iter().copied().filter(|l| Some(l.id) != guide_id).collect();
-    // fork: Trim Path with "each path on its own" off runs over all the shapes one after another:
+    // fork(vector-effects): Trim Path with "each path on its own" off runs over all the shapes one after another:
     // where each one starts in that run, measured where the Trim stage gets them (UPSTREAM.md ›
     // Vector Effects test notes).
     let trim_at = ops.iter().position(|op| matches!(op, Op::More(more::Fx::Trim(t)) if !t.individually));
@@ -850,9 +850,7 @@ fn add_strokes<'a>(
     }
 }
 
-/// A generated copy of source shape `src` as drawn, without its vector effects, showing through
-/// `mask`: where effects are masked away.
-/// fork: whether drawn shape `src` has pixel effects (blur, shadow…) that show: its results then
+/// fork(vector-effects): whether drawn shape `src` has pixel effects (blur, shadow…) that show: its results then
 /// share one run of them ([`finish_held`]).
 fn has_pixel_effects(src: &Layer) -> bool {
     src.effects.enabled
@@ -871,7 +869,7 @@ fn place(doc: &mut Document, below: &mut LayerId, held: &mut Option<Vec<Layer>>,
     }
 }
 
-/// fork: the results of shape `src` (which has pixel effects) go in, above `below`. One result
+/// fork(vector-effects): the results of shape `src` (which has pixel effects) go in, above `below`. One result
 /// keeps the shape's effects itself; several (Repeat, Symmetry, an effect mask's split) go in one
 /// generated group that carries the shape's pixel effects, so a blur or shadow runs once on all of
 /// them together, as in Vector, instead of once per copy (UPSTREAM.md › Effects work the same
@@ -906,6 +904,8 @@ fn finish_held(doc: &mut Document, src: &Layer, fill: f32, below: LayerId, resul
     keep.extend(ids);
 }
 
+/// A generated copy of source shape `src` as drawn, without its vector effects, showing through
+/// `mask`: where effects are masked away.
 fn original_copy(src: &Layer, fill: f32, mask: Option<LayerMask>) -> Layer {
     let mut g = src.duplicate();
     shape::strip_vector(&mut g);
@@ -919,7 +919,7 @@ fn original_copy(src: &Layer, fill: f32, mask: Option<LayerMask>) -> Layer {
 /// Brings every Vector layer's generated shapes up to date with its vector effects and sources,
 /// and gives shapes outside such layers their Fill back. Cheap when nothing uses them.
 pub fn refresh(doc: &mut Document) {
-    // fork: Stroke and Color Overlay on a Vector layer are drawn as vectors (UPSTREAM.md ›
+    // fork(vector-effects): Stroke and Color Overlay on a Vector layer are drawn as vectors (UPSTREAM.md ›
     // Vector-native effects).
     let natives = super::hr_vector_native::mark(doc);
     let rows = doc.walk();
@@ -941,7 +941,7 @@ pub fn refresh(doc: &mut Document) {
         .walk()
         .into_iter()
         .filter(|(_, _, l)| crate::hr_vector_layer::is_vector_layer(l))
-        // fork: or a shape in it has vector effects of its own (UPSTREAM.md › Vector Effects test notes).
+        // fork(vector-effects): or a shape in it has vector effects of its own (UPSTREAM.md › Vector Effects test notes).
         .map(|(_, _, l)| (l.id, ops_of(l), !super::hr_vector_native::effects_of(l).is_empty() || shape::any_own(l)))
         .filter(|(_, ops, native)| *native || ops.iter().any(Op::does_something))
         .map(|(id, ops, _)| (id, ops))
@@ -955,7 +955,7 @@ pub fn refresh(doc: &mut Document) {
         let srcs = sources(v);
         live_sources.extend(srcs.iter().map(|l| l.id));
         let native_fx = super::hr_vector_native::effects_of(v);
-        // fork: Copy Shape's picked shapes, read now; a change to them regenerates.
+        // fork(vector-effects): Copy Shape's picked shapes, read now; a change to them regenerates.
         let copies = copy::map_for(&snapshot, ops, &srcs);
         let key = key_of(ops, &masks::key(v, &srcs), &srcs, &remembered) + &format!("{:016x}", {
             let mut h = DefaultHasher::new();
@@ -971,7 +971,7 @@ pub fn refresh(doc: &mut Document) {
             fn gen_ids(layers: &[Layer], out: &mut Vec<LayerId>) {
                 for l in layers {
                     if is_generated(l) {
-                        out.push(l.id); // fork: a generated group too (finish_held)
+                        out.push(l.id); // fork(vector-effects): a generated group too (finish_held)
                     }
                     if let Some(c) = l.children() {
                         gen_ids(c, out);
@@ -1011,7 +1011,7 @@ pub fn refresh(doc: &mut Document) {
             }
             let fill = own_fill(src, &remembered);
             let mut below = src.id;
-            // fork: results held back to share the shape's pixel effects (see `finish_held`).
+            // fork(vector-effects): results held back to share the shape's pixel effects (see `finish_held`).
             let mut held: Option<Vec<Layer>> = has_pixel_effects(src).then(Vec::new);
             // Where the overall Effects mask hides the effects, the drawn shape shows as it is.
             if let Some(o) = o_mask {
@@ -1037,7 +1037,7 @@ pub fn refresh(doc: &mut Document) {
                 if Some(src.id) == lv.guide_id {
                     continue;
                 }
-                // fork: the shape's own vector effects run first, then the layer's.
+                // fork(vector-effects): the shape's own vector effects run first, then the layer's.
                 let own: Vec<Op> = own_stages.iter().filter(|(f, _)| !masks::off(&own_sw, ob, f)).map(|(_, op)| op.clone()).collect();
                 if own.is_empty() && lv.ops.is_empty() && lv.overlay.is_none() {
                     // Every effect is masked away here: the drawn shape as it is.
@@ -1083,7 +1083,7 @@ pub fn refresh(doc: &mut Document) {
                     made += 1;
                 }
             }
-            // fork: the shape's pixel effects run once on all its results together (UPSTREAM.md ›
+            // fork(vector-effects): the shape's pixel effects run once on all its results together (UPSTREAM.md ›
             // Effects work the same everywhere).
             if let Some(results) = held.take() {
                 finish_held(doc, src, fill, below, results, &mut keep_generated);
@@ -1094,7 +1094,7 @@ pub fn refresh(doc: &mut Document) {
                 l.fill_opacity = HIDDEN;
             }
         }
-        // fork: vector Stroke effects on top of the layer (UPSTREAM.md › Vector-native effects).
+        // fork(vector-effects): vector Stroke effects on top of the layer (UPSTREAM.md › Vector-native effects).
         add_strokes(doc, &snapshot, v, &native_staged, o_mask, &mut mask_set, &covered, &mut keep_generated);
         if let Some(l) = doc.layer_mut(*vid) {
             let x = l.xmp.as_deref().unwrap_or_default().to_string();
@@ -1206,7 +1206,7 @@ fn target(s: &Session, p: &Value) -> Result<LayerId> {
     crate::hr_vector_layer::owner(&d.doc, id).ok_or_else(|| bad(CMD, "vector effects go on a Vector layer: select one, or a shape in one"))
 }
 
-/// fork: what a new vector effect goes on: the selected shape when one in a Vector layer is
+/// fork(vector-effects): what a new vector effect goes on: the selected shape when one in a Vector layer is
 /// selected (its own Effects list), else the Vector layer. Symmetry and Blend always go on the
 /// layer: shapes drawn later are mirrored, and Blend needs several shapes (UPSTREAM.md › Vector
 /// Effects test notes).
@@ -1327,7 +1327,7 @@ fn add_cmd(s: &mut Session, p: &Value, command: &'static str, label: &str) -> Re
 /// Expand: the generated shapes of `v` become plain shapes; the drawn ones and the vector
 /// effects go.
 ///
-/// fork: with `upto` (an index in the Effects list) only that vector effect and the shown ones
+/// fork(vector-effects): with `upto` (an index in the Effects list) only that vector effect and the shown ones
 /// below it are applied, like applying a modifier: the effects above it stay live, now on the
 /// applied shapes (UPSTREAM.md › More live vector effects).
 pub(crate) fn expand(s: &mut Session, v: LayerId, upto: Option<usize>) -> Result<Value> {
@@ -1411,10 +1411,10 @@ fn effects_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     if expand_it {
         return expand(s, v, None);
     }
-    // fork: apply one vector effect (and the shown ones below it).
+    // fork(vector-effects): apply one vector effect (and the shown ones below it).
     if let Some(i) = p.get("apply").filter(|a| !a.is_null()) {
         let i = i.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| bad(CMD, "`apply` must be an index in the Effects list"))?;
-        // fork: a vector effect on one shape applies to that shape only (UPSTREAM.md › Vector
+        // fork(vector-effects): a vector effect on one shape applies to that shape only (UPSTREAM.md › Vector
         // Effects test notes).
         let given = p.get("layer").and_then(Value::as_u64).map(LayerId);
         if let Some(src) = given
@@ -1546,13 +1546,13 @@ pub fn specs() -> Vec<CommandSpec> {
         more_spec!(more::WAVE, "Zig Zag", r#"{"layer":id?,"size":px=10,"ridges":0..100=4 (per segment),"smooth":bool=false (true: waves)} (adds a live Zig Zag) → {layer,index}"#),
         more_spec!(more::ROUND, "Round Corners", r#"{"layer":id?,"radius":px=10} (adds a live Round Corners) → {layer,index}"#),
         more_spec!(more::PUCKER, "Pucker & Bloat", r#"{"layer":id?,"amount":-200..200=50 (% ; negative puckers)} (adds a live Pucker & Bloat) → {layer,index}"#),
-        more_spec!(more::TWIST, "Twist", r#"{"layer":id?,"angle":deg=90} (adds a live Twist) → {layer,index}"#),
+        more_spec!(more::TWIST, "Twist", r#"{"layer":id?,"angle":deg=90,"resolution":2..200=24 (Smoothness: pieces per radius)} (adds a live Twist) → {layer,index}"#),
         more_spec!(more::REPEAT, "Repeat", r#"{"layer":id?,"mode":"radial"|"grid"|"path"="radial" (path: along the top shape of the Vector layer, or "guide"),"count":1..100=6,"radius":px,"center":[x,y]=middle of the shapes,"rotate":bool=true,"cols":1..50=3,"rows":1..50=3,"spacing":[dx,dy],"guide":layer id=0 (0: the top shape)} (adds a live Repeat) → {layer,index}"#),
         more_spec!(more::BLEND, "Blend", r#"{"layer":id?,"steps":1..500=5} (adds a live Blend: steps that turn each shape of the Vector layer into the next one up, shape and colour) → {layer,index}"#),
-        more_spec!(more::HALFTONE, "Halftone", r#"{"layer":id?,"pattern":"dots"|"squares"|"diamonds"="dots","spacing":2..2000=12,"angle":deg=45,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=100,"invert":bool=false} (adds a live Halftone: filled shapes become real dots) → {layer,index}"#),
-        more_spec!(more::LINES, "Line Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"wave":px=0,"wavelength":px=60,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=90,"invert":bool=false} (adds a live Line Fill: engraving lines) → {layer,index}"#),
+        more_spec!(more::HALFTONE, "Halftone", r#"{"layer":id?,"fill":bool=true,"stroke":bool=false (Apply To: which paints the pattern replaces),"pattern":"dots"|"squares"|"diamonds"="dots","spacing":2..2000=12,"angle":deg=45,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=100,"invert":bool=false} (adds a live Halftone: filled shapes become real dots) → {layer,index}"#),
+        more_spec!(more::LINES, "Line Fill", r#"{"layer":id?,"fill":bool=true,"stroke":bool=false (Apply To: which paints the pattern replaces),"spacing":2..2000=8,"angle":deg=30,"wave":px=0,"wavelength":px=60,"ramp":"none"|"linear"|"radial"="linear","rampAngle":deg=90,"min":0..100=10,"max":0..100=90,"invert":bool=false} (adds a live Line Fill: engraving lines) → {layer,index}"#),
         more_spec!(more::COPY, "Copy Shape", r#"{"layer":id?,"source":layer id (a shape layer anywhere; 0 = none),"sample":"fill"|"stroke"|"both"="both","appearance":"effects"|"original"="effects" (with the picked shape's vector effects, or as drawn),"position":"center"|"source"="center" (centred on each shape, or where the picked shape is)} (adds a live Copy Shape: each shape is drawn as a copy of the picked one) → {layer,index}"#),
-        more_spec!(more::SCRIBBLE, "Scribble Fill", r#"{"layer":id?,"spacing":2..2000=8,"angle":deg=30,"width":px=2,"variation":0..100=30,"overshoot":px=4,"smooth":bool=true,"seed":int=1} (adds a live Scribble Fill) → {layer,index}"#),
+        more_spec!(more::SCRIBBLE, "Scribble Fill", r#"{"layer":id?,"fill":bool=true,"stroke":bool=false (Apply To: which paints the pattern replaces),"spacing":2..2000=8,"angle":deg=30,"width":px=2,"variation":0..100=30,"overshoot":px=4,"smooth":bool=true,"seed":int=1} (adds a live Scribble Fill) → {layer,index}"#),
         CommandSpec {
             id: CMD,
             label: "Vector Effects",

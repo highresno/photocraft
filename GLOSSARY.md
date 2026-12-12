@@ -81,6 +81,11 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Rim Light, Volumetric Light | `filter.render.hrRimLight`, `filter.render.hrVolumetricLight`, `Look::RimLight`/`VolumetricLight` | `crates/algo/src/hr_looks/{rim,volumetric}.rs` | Effects › Light; aliases Back Light, Light Rays, God Rays |
 | Progressive Blur, Tonal Contrast | `filter.blur.hrProgressiveBlur`, `filter.sharpen.hrTonalContrast` | `crates/algo/src/hr_looks/{progressive,tonal}.rs` | aliases Gradient Blur, Clarity, Local Contrast |
 | Dither, Scanlines (Retro) | `filter.retro.hrDither`, `filter.retro.hrScanlines` | `crates/algo/src/hr_looks/{dither,scanlines}.rs` | aliases 1-Bit, Pixel Art, CRT |
+| Vector effect (Symmetry, Offset Path, Lattice Warp, Trim Path, Roughen, Zig Zag, Round Corners, Pucker & Bloat, Twist, Repeat, Blend, Copy Shape, Halftone, Line Fill, Scribble Fill) | live stage `vector.fx.*` (`is_vector_stage`), `hr_vector_fx::Op`, `more::Fx` | `cmd/hr_vector_fx*.rs`, `panels/hr_vector_fx*.rs`; area doc `docs/fork/vector-effects.md` | Lattice Warp was Warp (2026-12-07); never "Envelope Distort" |
+| (an effect's result shapes) | generated shapes, XMP `hrphoto:fxOf`, `hr_vector_fx::is_generated` / `source_of` | `cmd/hr_vector_fx.rs` | never listed, picked or edited; the drawn shape is the *source* |
+| Apply (on a vector effect) | `vector.effects {"apply": index}`, `hr_vector_fx::expand` | `panels/hr_vector_fx_ui.rs` | Expand (until 2026-12-07) |
+| Apply Vector Effects | `layer.effects.applyVector` | `cmd/hr_apply_effects.rs` | |
+| (Stroke / Color Overlay drawn as vectors) | vector-native stage, params `__hrVector`, `is_vector_filter` | `cmd/hr_vector_native.rs` | |
 | Copy Shape | vector effect `vector.fx.copyShape` (`more::CopyShape`) | `cmd/hr_vector_fx_copy.rs` | new 2026-12-08 |
 | Each Path Separately | Trim Path's `individually` | `cmd/hr_vector_fx_more.rs` | Each subpath on its own (until 2026-12-08) |
 | Apply To (Fill, Stroke) | fill patterns' `fill` / `stroke` (`more::Targets`) | `cmd/hr_vector_fx_more.rs` | new 2026-12-08 |

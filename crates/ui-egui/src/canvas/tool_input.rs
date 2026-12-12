@@ -526,7 +526,7 @@ fn fork_tool_event(app: &mut PhotocraftApp, tool: Tool, ev: ToolEvent, mods: egu
         crate::tools::hr_style_picker::pointer(app, ev, mods, super::cursors::eyedropper_color);
         return true;
     }
-    // The Symmetry axis handles (UPSTREAM.md › Live Symmetry and Offset Path).
+    // fork(vector-effects): the Symmetry axis handles (UPSTREAM.md › Live Symmetry and Offset Path).
     if crate::panels::hr_vector_fx_ui::pointer(app, ev, mods) {
         return true;
     }

@@ -326,21 +326,21 @@ pub const LIVE_SOURCE: &str = "photocraft-live-filters";
 /// fork(live-effects): the command id of a layer effect (shadow, stroke...) inside a filter stack.
 pub const STYLE_STAGE: &str = "layer.liveEffects.style";
 
-/// fork: command ids of vector effects (Symmetry, Offset Path) in a Vector layer's Effects list
+/// fork(vector-effects): command ids of vector effects (Symmetry, Offset Path) in a Vector layer's Effects list
 /// start with this. They change the layer's shapes, not its pixels, so the pixel stack skips them
 /// (UPSTREAM.md › Live Symmetry and Offset Path).
 pub const VECTOR_STAGE_PREFIX: &str = "vector.fx.";
 
-/// fork: whether a stage with this command is a vector effect (see [`VECTOR_STAGE_PREFIX`]).
+/// fork(vector-effects): whether a stage with this command is a vector effect (see [`VECTOR_STAGE_PREFIX`]).
 pub fn is_vector_stage(command: &str) -> bool {
     command.starts_with(VECTOR_STAGE_PREFIX)
 }
 
-/// fork: on a pixel effect of a Vector layer that is drawn as real vectors there (Stroke, Color
+/// fork(vector-effects): on a pixel effect of a Vector layer that is drawn as real vectors there (Stroke, Color
 /// Overlay), set by the engine after every edit (UPSTREAM.md › Vector-native effects).
 pub const VECTOR_NATIVE: &str = "__hrVector";
 
-/// fork: whether stage `f` changes a Vector layer's shapes instead of its pixels: a vector effect,
+/// fork(vector-effects): whether stage `f` changes a Vector layer's shapes instead of its pixels: a vector effect,
 /// or a pixel effect drawn as vectors there ([`VECTOR_NATIVE`]). The pixel stack skips these.
 pub fn is_vector_filter(f: &SmartFilter) -> bool {
     is_vector_stage(&f.command) || (f.command == STYLE_STAGE && f.params.get(VECTOR_NATIVE).and_then(serde_json::Value::as_bool) == Some(true))
@@ -841,7 +841,7 @@ impl Layer {
         let group = matches!(&self.content, LayerContent::Group(g) if g.artboard.is_none());
         (group || matches!(self.content, LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Smart(_) | LayerContent::Fill(_)))
             && self.effects.enabled
-            // fork: vector effects alone draw no pixels (UPSTREAM.md › Live Symmetry and Offset Path).
+            // fork(vector-effects): vector effects alone draw no pixels (UPSTREAM.md › Live Symmetry and Offset Path).
             && self.effects.live.as_ref().is_some_and(|sm| sm.filters_enabled && sm.smart_filters.iter().any(|f| f.visible && !is_vector_filter(f)))
     }
 

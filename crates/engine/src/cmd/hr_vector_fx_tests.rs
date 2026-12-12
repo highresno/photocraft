@@ -1,4 +1,4 @@
-//! fork: tests for live Symmetry and Offset Path (UPSTREAM.md › Live Symmetry and Offset Path).
+//! fork(vector-effects): tests for live Symmetry and Offset Path (UPSTREAM.md › Live Symmetry and Offset Path).
 
 use photocraft_doc::{LayerContent, LayerId};
 use serde_json::json;

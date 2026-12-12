@@ -1,4 +1,4 @@
-//! fork: the ONE list of live vector effects (UPSTREAM.md › Feature names and search aliases).
+//! fork(vector-effects): the ONE list of live vector effects (UPSTREAM.md › Feature names and search aliases).
 //!
 //! Every place that lists vector effects (the Effects menu's Vector Effects tab, the icons in the
 //! Layers rows) reads this list, in this order. A row holds only the command id (the code name),

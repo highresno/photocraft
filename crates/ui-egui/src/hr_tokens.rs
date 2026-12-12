@@ -67,3 +67,7 @@ pub(crate) mod stripes {
 /// fork(vector-tools): the red of a cut or erase in progress (Shape Builder ⌥-delete, Knife trail,
 /// Vector Eraser trail at [`with_alpha`]).
 pub(crate) const CUT: Color32 = Color32::from_rgb(230, 70, 70);
+
+/// fork(vector-effects): the cyan of a vector effect's guides on the image (the Symmetry axis and
+/// its handles, the Lattice Warp grid and points).
+pub(crate) const EFFECT_GUIDE: Color32 = Color32::from_rgb(0, 190, 255);

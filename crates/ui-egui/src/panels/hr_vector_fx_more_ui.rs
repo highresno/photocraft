@@ -1,4 +1,4 @@
-//! fork: settings and on-canvas grid of the more live vector effects (UPSTREAM.md › More live
+//! fork(vector-effects): settings and on-canvas grid of the more live vector effects (UPSTREAM.md › More live
 //! vector effects). [`form`] draws a stage's settings from a small field table (numbers can be
 //! keyframed in Animation mode); Lattice Warp has its own page with grid size, presets and Reset.
 //! On the canvas Lattice Warp shows its grid while its settings are open, or with the Move,
@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use crate::PhotocraftApp;
 use crate::canvas::ToolEvent;
+use crate::panels::hr_vector_fx_ui::hint;
 use crate::theme::Tokens;
 use crate::widgets;
 
@@ -27,12 +28,12 @@ enum Kind {
     Check,
     /// A button that picks another random pattern.
     Seed,
-    /// fork: "Apply To" with a Fill and a Stroke checkbox (keys `fill`, `stroke`) (UPSTREAM.md ›
+    /// fork(vector-effects): "Apply To" with a Fill and a Stroke checkbox (keys `fill`, `stroke`) (UPSTREAM.md ›
     /// Vector Effects test notes).
     Targets,
-    /// fork: one number that sets both `min` and `max` (an Even ramp).
+    /// fork(vector-effects): one number that sets both `min` and `max` (an Even ramp).
     Both(f32, f32, &'static str),
-    /// fork: a shape layer of the document, picked by name (Copy Shape).
+    /// fork(vector-effects): a shape layer of the document, picked by name (Copy Shape).
     Layer,
 }
 
@@ -129,7 +130,7 @@ const SCRIBBLE: &[Field] = &[
     f("seed", "", Kind::Seed),
 ];
 
-// fork: Copy Shape (UPSTREAM.md › Vector Effects test notes).
+// fork(vector-effects): Copy Shape (UPSTREAM.md › Vector Effects test notes).
 const COPY: &[Field] = &[
     f("source", "Shape", Kind::Layer),
     f("sample", "Sample", Kind::Pick(&[("both", "Fill and Stroke"), ("fill", "Fill"), ("stroke", "Stroke")])),
@@ -172,7 +173,7 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
         lattice_form(ui, params);
         return;
     }
-    // fork: a double-click on a slider puts its default back (UPSTREAM.md › Vector Effects test notes).
+    // fork(vector-effects): a double-click on a slider puts its default back (UPSTREAM.md › Vector Effects test notes).
     let defaults = more::parse(command, &json!({})).map(|f| f.to_value()).unwrap_or(Value::Null);
     let Some(o) = params.as_object_mut() else { return };
     for fd in fields(command) {
@@ -270,7 +271,7 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
     if command == more::REPEAT && o.get("mode").and_then(Value::as_str) == Some("path") {
         hint(ui, tl!("The top shape in the Vector layer is the path; the other shapes are spread along it."));
     }
-    // fork: what the Trim checkbox does (UPSTREAM.md › Vector Effects test notes).
+    // fork(vector-effects): what the Trim checkbox does (UPSTREAM.md › Vector Effects test notes).
     if command == more::TRIM {
         let each = o.get("individually").and_then(Value::as_bool).unwrap_or(false);
         hint(ui, if each { tl!("Every path is trimmed on its own, from its own start.") } else { tl!("All paths in the layer are trimmed as one long path, one after the other.") });
@@ -286,11 +287,6 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
     }
 }
 
-fn hint(ui: &mut egui::Ui, text: &str) {
-    let t = Tokens::get(ui.ctx());
-    ui.add_space(2.0);
-    ui.add(egui::Label::new(RichText::new(text).color(t.text_dim).size(11.5)).wrap());
-}
 
 fn lattice_form(ui: &mut egui::Ui, params: &mut Value) {
     let l: Lattice = more::lattice_safe(serde_json::from_value(params.clone()).unwrap_or_default());
@@ -371,7 +367,7 @@ fn pick(app: &PhotocraftApp, ctx: &egui::Context) -> Option<(LayerId, usize, Lat
     }
     let id = st.active_layer?;
     let id = photocraft_engine::cmd::hr_vector_fx::source_of(&st.doc, id).unwrap_or(id);
-    // fork: the selected shape's own lattice first (UPSTREAM.md › Vector Effects test notes).
+    // fork(vector-effects): the selected shape's own lattice first (UPSTREAM.md › Vector Effects test notes).
     if let Some((i, _, lat)) = st.doc.layer(id).and_then(|l| lattices(l).into_iter().find(|(_, on, _)| *on)) {
         return Some((id, i, lat));
     }
@@ -446,7 +442,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
     *shown() = picked.clone();
     let Some((_, _, lat)) = picked else { return };
     let lat = live(&lat);
-    let color = Color32::from_rgb(0, 190, 255);
+    let color = crate::hr_tokens::EFFECT_GUIDE;
     let (x0, y0, x1, y1) = (lat.rect[0], lat.rect[1], lat.rect[2], lat.rect[3]);
     // Grid lines, through the warp, 8 steps per cell.
     let steps = 8;

@@ -1,4 +1,4 @@
-//! fork: Apply All Effects (a layer's right-click menu): make every effect on a layer permanent
+//! fork(vector-effects): Apply All Effects (a layer's right-click menu): make every effect on a layer permanent
 //! (UPSTREAM.md › Vector-native effects).
 //!
 //! On a Vector layer the vector effects (and Stroke / Color Overlay, drawn as vectors there) are
@@ -50,7 +50,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     if !applies(l) {
         return Err(bad(ID, "this layer has no effects to apply"));
     }
-    // fork: a shape in a Vector layer with vector effects of its own bakes them into itself
+    // fork(vector-effects): a shape in a Vector layer with vector effects of its own bakes them into itself
     // (UPSTREAM.md › Vector Effects test notes).
     if super::hr_vector_fx::shape::is_source(l) && crate::hr_vector_layer::owner(&d.doc, id).is_some() && vector_effects(l) {
         return super::hr_vector_fx::shape::expand_shape(s, id, None);

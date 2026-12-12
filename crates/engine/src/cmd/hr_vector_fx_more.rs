@@ -1,4 +1,4 @@
-//! fork: more live vector effects on Vector layers (UPSTREAM.md › More live vector effects).
+//! fork(vector-effects): more live vector effects on Vector layers (UPSTREAM.md › More live vector effects).
 //!
 //! They are stages of a Vector layer's Effects list like Symmetry and Offset Path
 //! (`hr_vector_fx`), and run the same way: each one turns the geometry it gets into new geometry,
@@ -34,13 +34,13 @@ pub const HALFTONE: &str = "vector.fx.halftone";
 pub const LINES: &str = "vector.fx.lineFill";
 pub const SCRIBBLE: &str = "vector.fx.scribble";
 pub const BLEND: &str = "vector.fx.blend";
-/// fork: Copy Shape (UPSTREAM.md › Vector Effects test notes).
+/// fork(vector-effects): Copy Shape (UPSTREAM.md › Vector Effects test notes).
 pub const COPY: &str = "vector.fx.copyShape";
 
 /// Every command of this module.
 pub const COMMANDS: [&str; 13] = [LATTICE, TRIM, ROUGHEN, WAVE, ROUND, PUCKER, TWIST, REPEAT, BLEND, HALFTONE, LINES, SCRIBBLE, COPY];
 
-/// fork: Copy Shape: each shape (or copy) the effect gets is replaced by a live copy of another
+/// fork(vector-effects): Copy Shape: each shape (or copy) the effect gets is replaced by a live copy of another
 /// shape layer, picked by name from any layer, centred on it or left where the picked shape is
 /// (UPSTREAM.md › Vector Effects test notes). Run by `hr_vector_fx`, which knows the document.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -149,7 +149,7 @@ impl Default for Pucker {
 pub struct Twist {
     /// Turn at the middle, degrees (none at the outside).
     pub angle: f64,
-    /// fork: pieces per radius the outline is cut into before it turns: more is smoother
+    /// fork(vector-effects): pieces per radius the outline is cut into before it turns: more is smoother
     /// (UPSTREAM.md › Vector Effects test notes).
     pub resolution: f64,
 }
@@ -252,7 +252,7 @@ pub struct Halftone {
     pub angle: f64,
     #[serde(flatten)]
     pub ramp: Ramp,
-    /// fork: which of the shape's paints become the pattern (UPSTREAM.md › Vector Effects test notes).
+    /// fork(vector-effects): which of the shape's paints become the pattern (UPSTREAM.md › Vector Effects test notes).
     #[serde(flatten)]
     pub on: Targets,
 }
@@ -263,7 +263,7 @@ impl Default for Halftone {
     }
 }
 
-/// fork: which of a shape's paints a fill pattern replaces: its fill area, its stroke's area, or
+/// fork(vector-effects): which of a shape's paints a fill pattern replaces: its fill area, its stroke's area, or
 /// both; the other one is drawn as it is (UPSTREAM.md › Vector Effects test notes).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -555,7 +555,7 @@ pub fn defaults(command: &str, bounds: [f64; 4]) -> Option<Value> {
     v.ok()
 }
 
-/// fork: for a fill pattern (Halftone, Line Fill, Scribble Fill), which paints it replaces.
+/// fork(vector-effects): for a fill pattern (Halftone, Line Fill, Scribble Fill), which paints it replaces.
 pub fn pattern_targets(fx: &Fx) -> Option<&Targets> {
     match fx {
         Fx::Halftone(h) => Some(&h.on),
@@ -565,7 +565,7 @@ pub fn pattern_targets(fx: &Fx) -> Option<&Targets> {
     }
 }
 
-/// fork: fill pattern `fx` in `area`.
+/// fork(vector-effects): fill pattern `fx` in `area`.
 pub fn pattern_in(fx: &Fx, area: &PathData) -> PathData {
     one(fx, area)
 }
@@ -810,7 +810,7 @@ pub fn path_length(g: &PathData) -> f64 {
     g.subpaths.iter().flat_map(|sp| cubics(sp).iter().map(len).collect::<Vec<_>>()).sum()
 }
 
-/// fork: Trim Path over one long run made of several shapes (UPSTREAM.md › Vector Effects test
+/// fork(vector-effects): Trim Path over one long run made of several shapes (UPSTREAM.md › Vector Effects test
 /// notes): `g` is the part of the run that starts `before` px in, of a run `total` px long; the
 /// result is what of `g` the start, end and offset leave visible.
 pub fn trim_run(g: &PathData, t: &Trim, before: f64, total: f64) -> PathData {
@@ -1311,7 +1311,7 @@ impl Frame {
 
 /// The size at `q` (fraction of the spacing) under `r` over a box `b`.
 fn tone(r: &Ramp, b: [f64; 4], q: Point) -> f64 {
-    // fork: Even is one size (its one slider sets both ends) (UPSTREAM.md › Vector Effects test notes).
+    // fork(vector-effects): Even is one size (its one slider sets both ends) (UPSTREAM.md › Vector Effects test notes).
     if r.ramp == "none" {
         return r.max / 100.0;
     }

@@ -1,4 +1,4 @@
-//! fork: tests for the more live vector effects (UPSTREAM.md › More live vector effects).
+//! fork(vector-effects): tests for the more live vector effects (UPSTREAM.md › More live vector effects).
 
 use photocraft_doc::LayerId;
 use serde_json::{Value, json};

@@ -1,4 +1,4 @@
-//! fork: live Symmetry and Offset Path as entries of a Vector layer's Effects list (UPSTREAM.md ›
+//! fork(vector-effects): live Symmetry and Offset Path as entries of a Vector layer's Effects list (UPSTREAM.md ›
 //! Live Symmetry and Offset Path). Clicking one in Layers shows its settings in Properties
 //! ([`stage_page`], called by `hr_fx_props::show_filter`), double-click opens them in the
 //! settings window, and every change is one History step (`layer.smartFilter.setParams`). On the
@@ -127,15 +127,11 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
         report(app, r);
         return true;
     }
-    let before = serde_json::to_value(
-        match &op {
-            Op::Symmetry(s) => serde_json::to_value(s),
-            Op::Offset(o) => serde_json::to_value(o),
-            Op::More(fx) => Ok(fx.to_value()),
-        }
-        .unwrap_or(Value::Null),
-    )
-    .unwrap_or(Value::Null);
+    let before = match &op {
+        Op::Symmetry(s) => serde_json::to_value(s).unwrap_or(Value::Null),
+        Op::Offset(o) => serde_json::to_value(o).unwrap_or(Value::Null),
+        Op::More(fx) => fx.to_value(),
+    };
     let after = match op {
         Op::Symmetry(mut s) => {
             symmetry_form(ui, &mut s);
@@ -153,7 +149,7 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
         }
     };
     ui.add_space(6.0);
-    // fork: Apply bakes this effect (and the shown vector effects below it) into the shapes, like
+    // fork(vector-effects): Apply bakes this effect (and the shown vector effects below it) into the shapes, like
     // applying a modifier; until then the drawn shapes stay as drawn (UPSTREAM.md › More live
     // vector effects).
     let expand = widgets::secondary_button(ui, tl!("Apply"), 0.0)
@@ -181,7 +177,7 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
     true
 }
 
-/// fork: one row of a vector effect's settings: a dim label, then the control, like the pixel
+/// fork(vector-effects): one row of a vector effect's settings: a dim label, then the control, like the pixel
 /// effects' rows (UPSTREAM.md › Vector Effects test notes).
 pub(crate) fn pick_row<T: Clone + PartialEq>(ui: &mut egui::Ui, id: &str, label: &str, value: &mut T, options: &[(T, &str)]) -> bool {
     let t = Tokens::get(ui.ctx());
@@ -192,7 +188,7 @@ pub(crate) fn pick_row<T: Clone + PartialEq>(ui: &mut egui::Ui, id: &str, label:
     .inner
 }
 
-/// fork: a number row with a double-click reset to `default`.
+/// fork(vector-effects): a number row with a double-click reset to `default`.
 pub(crate) fn number_row(ui: &mut egui::Ui, label: &str, value: &mut f64, range: std::ops::RangeInclusive<f32>, unit: &str, default: f64) -> bool {
     let mut v = *value as f32;
     let g = widgets::RowGestures { reset: Some(default as f32), ..Default::default() };
@@ -227,9 +223,13 @@ fn symmetry_form(ui: &mut egui::Ui, s: &mut Symmetry) {
         widgets::checkbox(ui, &mut s.weld, tl!("Weld")).on_hover_text(tl!("Join each shape with its mirror images into one shape"));
         widgets::checkbox(ui, &mut s.clip, tl!("Clip")).on_hover_text(tl!("Cut shapes at the axis, so only one side is mirrored"));
     });
+    hint(ui, tl!("Drag the axis handles on the image to move or turn it."));
+}
+
+/// A dim hint under a vector effect's settings (the shared panel hint, `hr_vector_panels::hint`).
+pub(crate) fn hint(ui: &mut egui::Ui, text: &str) {
     ui.add_space(2.0);
-    let t = Tokens::get(ui.ctx());
-    ui.add(egui::Label::new(RichText::new(tl!("Drag the axis handles on the image to move or turn it.")).color(t.text_dim).size(11.5)).wrap());
+    crate::panels::hr_vector_panels::hint(ui, text);
 }
 
 fn offset_form(ui: &mut egui::Ui, o: &mut Offset) {
@@ -255,7 +255,7 @@ enum Grab {
 }
 
 static GRAB: Mutex<Option<Grab>> = Mutex::new(None);
-/// fork: counts axis drags, so each drag is one History step while the shapes follow it live
+/// fork(vector-effects): counts axis drags, so each drag is one History step while the shapes follow it live
 /// (UPSTREAM.md › Vector Effects test notes).
 static DRAG_NO: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -358,7 +358,7 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifi
                 None => return false,
             };
             drop(g);
-            // fork: the shapes follow the axis while it is dragged (one History step per drag),
+            // fork(vector-effects): the shapes follow the axis while it is dragged (one History step per drag),
             // instead of jumping when the mouse is let go (UPSTREAM.md › Vector Effects test notes).
             let key = format!("hr-sym-axis:{}:{index}:{}", v.0, DRAG_NO.load(std::sync::atomic::Ordering::Relaxed));
             let r = app.run("layer.smartFilter.setParams", json!({"layer": v.0, "index": index, "params": params, "coalesce": key}));
@@ -406,7 +406,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
             Grab::Turn { angle } => s.angle = angle,
         }
     }
-    let axis_color = Color32::from_rgb(0, 190, 255);
+    let axis_color = crate::hr_tokens::EFFECT_GUIDE;
     let line = |deg: f64| {
         let t = deg.to_radians();
         let d = 100_000.0;

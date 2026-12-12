@@ -56,7 +56,7 @@ fn refresh_fx(doc: &mut Document, ids: &[LayerId]) {
     for &id in ids {
         let _ = crate::fx_layer_cmds::refresh_live_layer(doc, id);
     }
-    // fork: animated vector effects regenerate their shapes (UPSTREAM.md › More live vector effects).
+    // fork(vector-effects): animated vector effects regenerate their shapes (UPSTREAM.md › More live vector effects).
     if ids.iter().any(|id| doc.layer(*id).is_some_and(crate::cmd::hr_vector_fx::has_vector_stages)) {
         crate::cmd::hr_vector_fx::refresh(doc);
     }

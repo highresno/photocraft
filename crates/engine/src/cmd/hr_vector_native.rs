@@ -1,4 +1,4 @@
-//! fork: pixel effects that are drawn as real vectors on a Vector layer (UPSTREAM.md ›
+//! fork(vector-effects): pixel effects that are drawn as real vectors on a Vector layer (UPSTREAM.md ›
 //! Vector-native effects).
 //!
 //! An effect should behave natively for the layer it is on. On a Vector layer:
@@ -34,7 +34,7 @@ pub fn mark(doc: &mut Document) -> bool {
         .walk()
         .into_iter()
         .filter(|(_, _, l)| l.effects.live.as_deref().is_some_and(|sm| sm.smart_filters.iter().any(|f| f.command == photocraft_doc::STYLE_STAGE)))
-        // fork: below Fill 100 % they are drawn in pixels, so they keep their strength while the
+        // fork(vector-effects): below Fill 100 % they are drawn in pixels, so they keep their strength while the
         // shapes fade (UPSTREAM.md › Fill hides the layer, not its Effects).
         .map(|(_, _, l)| (l.id, crate::hr_vector_layer::is_vector_layer(l) && l.fill_opacity >= 1.0))
         .collect();

@@ -693,7 +693,7 @@ fn bake_live_filters(doc: &Document) -> Option<Document> {
         let (mut before, mut after) = (Vec::new(), Vec::new());
         let mut filters = Vec::new();
         for f in &live.smart_filters {
-            // fork: drawn as real shapes already (UPSTREAM.md › Vector-native effects).
+            // fork(vector-effects): drawn as real shapes already (UPSTREAM.md › Vector-native effects).
             if photocraft_doc::is_vector_filter(f) {
                 continue;
             }

@@ -93,7 +93,7 @@ fn layers_hit_near(doc: &Document, x: i32, y: i32, type_bounds: bool, near: Opti
 /// The outermost group containing `id` (the layer itself when it isn't in a group). An artboard
 /// is not a group here: Group mode stops at the outermost group on the board.
 fn top_group(doc: &Document, id: LayerId) -> LayerId {
-    // fork: a shape a live vector effect drew stands for the shape it came from (UPSTREAM.md ›
+    // fork(vector-effects): a shape a live vector effect drew stands for the shape it came from (UPSTREAM.md ›
     // Live Symmetry and Offset Path).
     let id = crate::cmd::hr_vector_fx::source_of(doc, id).unwrap_or(id);
     // fork(transform): in isolation mode a click picks the isolated group's own children (UPSTREAM.md ›
@@ -148,7 +148,7 @@ fn pick_targets(doc: &Document, x: i32, y: i32, group: bool, move_auto_select: b
     let iso = isolated(doc);
     let mut out = Vec::new();
     for hit in layers_hit_near(doc, x, y, true, near) {
-        // fork: a live vector effect's result is never picked itself, only the shape it came
+        // fork(vector-effects): a live vector effect's result is never picked itself, only the shape it came
         // from, so its points can't be edited before Apply (UPSTREAM.md › More live vector effects).
         let hit = crate::cmd::hr_vector_fx::source_of(doc, hit).unwrap_or(hit);
         let locks = doc.effective_locks(hit);

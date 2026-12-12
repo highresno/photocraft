@@ -186,7 +186,7 @@ pub const FX_OPTICAL_Y: u16 = 0xFFF1;
 const OPTICAL_X: FxField = field("opticalX", "Optical Center X", "", true, 1e-5);
 const OPTICAL_Y: FxField = field("opticalY", "Optical Center Y", "", true, 1e-5);
 
-/// fork: a vector effect's animatable numbers (UPSTREAM.md › More live vector effects): stage-level
+/// fork(vector-effects): a vector effect's animatable numbers (UPSTREAM.md › More live vector effects): stage-level
 /// keys, slot `FX_VECTOR + index` here. Only the keys a stage's params hold as numbers count.
 pub const FX_VECTOR: u16 = 0x6000;
 pub const VECTOR_FIELDS: [FxField; 18] = [
@@ -245,7 +245,7 @@ enum Loc {
     Stage(&'static FxField),
     /// Flare `i`'s params.
     Flare(usize, &'static FxField),
-    /// fork: Lattice Warp point `i`'s axis (UPSTREAM.md › More live vector effects).
+    /// fork(vector-effects): Lattice Warp point `i`'s axis (UPSTREAM.md › More live vector effects).
     Point(usize, usize, &'static FxField),
 }
 
@@ -300,7 +300,7 @@ pub fn fx_slots(layer: &Layer) -> Vec<(u64, u16)> {
         out.extend([(stage, FX_OPTICAL_X), (stage, FX_OPTICAL_Y)]);
         out.extend(IMAGE_FIELDS.iter().filter_map(|fd| image_slot(fd.key)).map(|s| (stage, s)));
     }
-    // fork: vector effects' numbers and Lattice Warp's points (UPSTREAM.md › More live vector effects).
+    // fork(vector-effects): vector effects' numbers and Lattice Warp's points (UPSTREAM.md › More live vector effects).
     for f in sm.smart_filters.iter().filter(|f| crate::is_vector_stage(&f.command)) {
         let Some(stage) = f.params.get("__hrId").and_then(serde_json::Value::as_u64) else { continue };
         out.extend(

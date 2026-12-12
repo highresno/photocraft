@@ -145,7 +145,7 @@ pub(crate) fn draw_hover_paths(app: &PhotocraftApp, painter: &egui::Painter, xf:
             continue;
         }
         match &l.content {
-            // fork: the drawn shapes, not a live vector effect's result (UPSTREAM.md › More live vector effects).
+            // fork(vector-effects): the drawn shapes, not a live vector effect's result (UPSTREAM.md › More live vector effects).
             LayerContent::Shape(_) if photocraft_engine::cmd::hr_vector_fx::is_generated(l) => {}
             LayerContent::Shape(sh) => paths.push(&sh.path),
             LayerContent::Group(_) => {}

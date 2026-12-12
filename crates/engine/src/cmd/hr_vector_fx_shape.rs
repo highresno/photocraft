@@ -1,4 +1,4 @@
-//! fork: vector effects on one shape inside a Vector layer (UPSTREAM.md › Vector Effects test
+//! fork(vector-effects): vector effects on one shape inside a Vector layer (UPSTREAM.md › Vector Effects test
 //! notes).
 //!
 //! A drawn shape in a Vector layer (a *source*) can hold vector effect stages in its own Effects
@@ -90,7 +90,7 @@ pub(crate) fn expand_shape(s: &mut Session, src: LayerId, upto: Option<usize>) -
                 g.xmp = None;
                 g.name = g.name.trim_end_matches(" (Effect)").trim_end_matches(" (Copy)").trim_end_matches(" (Original)").to_string();
                 g.mask = None;
-                // fork: a group holding several results with the shape's pixel effects keeps only
+                // fork(vector-effects): a group holding several results with the shape's pixel effects keeps only
                 // those; its shapes take the vector effects that stay live (hr_vector_fx::finish_held).
                 let shape_like = !g.is_group();
                 if let Some(sm) = g.effects.live.as_deref_mut() {

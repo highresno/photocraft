@@ -264,7 +264,7 @@ fn selected_shapes(app: &PhotocraftApp) -> Option<(Vec<LayerId>, Value)> {
     let mut path: Option<Path> = None;
     for (_, _, l) in st.doc.walk() {
         let LayerContent::Shape(sh) = &l.content else { continue };
-        // fork: not a live vector effect's result (UPSTREAM.md › More live vector effects).
+        // fork(vector-effects): not a live vector effect's result (UPSTREAM.md › More live vector effects).
         if photocraft_engine::cmd::hr_vector_fx::is_generated(l) {
             continue;
         }

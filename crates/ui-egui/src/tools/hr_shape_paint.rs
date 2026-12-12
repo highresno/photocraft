@@ -51,7 +51,7 @@ pub(crate) fn targets(app: &PhotocraftApp) -> Vec<(LayerId, Option<Fill>, Option
     let mut out = Vec::new();
     for (_, _, l) in doc.walk() {
         let LayerContent::Shape(sh) = &l.content else { continue };
-        // fork: not a live vector effect's result (UPSTREAM.md › More live vector effects).
+        // fork(vector-effects): not a live vector effect's result (UPSTREAM.md › More live vector effects).
         if photocraft_engine::cmd::hr_vector_fx::is_generated(l) {
             continue;
         }
