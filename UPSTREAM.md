@@ -290,6 +290,12 @@ the same commit. Format:
   `cmd.rs` (Select All, Inverse), `layer_multi_cmds/align.rs`; ui-egui `canvas/rulers.rs`
   (rulers, guide readout, `draw_grid`, `draw_guides`, `guide_at`), `panels/info.rs`,
   `panels/doc_props_ui.rs`, `panels/layer_props_ui.rs`, `canvas.rs` (mod).
+- 2026-12-12 (Magnus, feature review: yes): Image › Image Rotation › Arbitrary turns only the
+  active board too (`hr_board_ops::rotate_arbitrary`, hook at the top of `mode_cmds.rs`
+  `rotate_arbitrary`: upstream's rotation runs on the board as its own document and the result
+  goes back centred, grown to fit; the board's guides go). A 90°/180° turn or flip now turns the
+  board's guides with it (`hr_board_ops::turn_guides`; before, they stayed put). On sync: keep
+  the hook in `rotate_arbitrary` before upstream's code.
 - 2026-12-12: New Guide and Edit Selected Guides count typed positions from the active board's
   ruler zero, and % is of that board (`hr_canvas::guide_zero`, used by `edit_cmds.rs`
   `guide_position` and `dialogs/new_guide_ui.rs` `frame`). Before, "100 px" was measured from

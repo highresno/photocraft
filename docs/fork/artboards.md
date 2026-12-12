@@ -14,7 +14,8 @@ Slug: `artboards` · Code tag: `fork(artboards)` · Last reviewed: 2026-12-12
   Rulers count from its corner, the grid is drawn per board, each guide belongs to one board,
   Info / Properties › Document / layer X-Y measure from it, Select All and Inverse, Align to
   Canvas, F / Ctrl+0 (fit), flat exports (Save As PNG/JPG…, Export, Quick Export, Save for Web,
-  Print, Render Video), Copy Merged, filter centres, Image Rotation, Trim and Reveal All use it.
+  Print, Render Video), Copy Merged, filter centres, Image Rotation (also Arbitrary), Trim and
+  Reveal All use it. A 90°/180° turn or flip turns the board's guides with it.
   View › Fit All Artboards on Screen (Shift+F) shows every board.
 - **Image › Artboard Size** (Photoshop's Canvas Size, renamed) resizes the active board around
   the anchor; layers stay. **Image Size** scales the whole document so the active board gets the
@@ -115,7 +116,7 @@ Edit Artboards switch (shell sets it, `pick_cmds` reads `boards_locked`/`editing
   `color_cmds::open_document`, `cmd.rs` file.new, `edit_cmds` New from Clipboard, `app/files.rs`,
   `dialogs/open_prompt.rs`.
 - Board operations: `hr_model::artboard_size`, `crop`, `image_size_board`/`snap_board_size`,
-  `delete_keep_layers` (`layer.artboard.delete`); `hr_board_ops::turn`, `trim`, `reveal_all`.
+  `delete_keep_layers` (`layer.artboard.delete`); `hr_board_ops::turn` (with `turn_guides`), `rotate_arbitrary`, `trim`, `reveal_all`.
 - Shell: Layers scope and the Artboards panel `panels/hr_artboards.rs` (scope is egui temp data
   per document, following the active layer; never saved); Edit Artboards
   `tools/hr_edit_artboards.rs` (`sync` each frame); off-board ghost `canvas/hr_off_board.rs`;
@@ -130,7 +131,7 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
 - **Own files** (delete on removal):
   - `crates/engine/src/cmd/artboard_cmds/hr_model.rs` - the model: switch, membership, open, board ops.
   - `crates/engine/src/cmd/artboard_cmds/hr_canvas.rs` - active board = canvas, guides per board, flat board, off-board.
-  - `crates/engine/src/cmd/artboard_cmds/hr_board_ops.rs` - Image Rotation, Trim, Reveal All on the active board.
+  - `crates/engine/src/cmd/artboard_cmds/hr_board_ops.rs` - Image Rotation (incl. Arbitrary, guides follow), Trim, Reveal All on the active board.
   - `crates/engine/tests/hr_artboard_membership.rs` - the model's own test binary (global switch), incl. the `doc.bounds()` ratchet.
   - `crates/ui-egui/src/panels/hr_artboards.rs` - Artboards panel, Layers scope, All button, linked label, Duplicate to Artboard.
   - `crates/ui-egui/src/tools/hr_edit_artboards.rs` - Edit Artboards switch and footer button.
@@ -241,7 +242,8 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
   other threads, which get only a `Document`). Moving them means passing the session through
   upstream signatures; not worth the merge cost now. The paste hints and Edit Artboards' previous
   tool moved to the session and UI state on 2026-12-12.
-- Image › Rotation › Arbitrary turns the whole document; guides don't turn with a turned board.
+- Image Rotation › Arbitrary drops the board's guides (as upstream's canvas loses all guides at
+  an arbitrary angle); Color Sampler points don't follow a board turn.
 - A drag inside the Free Transform box shows no accent outline on the board it will drop on
   (the Move drag does); the board is picked when the box is applied.
 - Liquify and Filter Gallery show only the board but still compute over the whole hidden canvas.

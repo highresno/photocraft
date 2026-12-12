@@ -1,5 +1,7 @@
-//! fork(artboards): Image › Image Rotation, Trim and Reveal All work on the active artboard, as they would
-//! on a canvas (UPSTREAM.md › The active artboard is the canvas). Other boards are left alone.
+//! fork(artboards): Image › Image Rotation (90°, 180°, flips and Arbitrary), Trim and Reveal All work on
+//! the active artboard, as they would on a canvas (UPSTREAM.md › The active artboard is the canvas).
+//! Other boards are left alone. The board's guides turn with a 90°/180° turn or flip, and go (as on
+//! upstream's canvas) with an Arbitrary angle.
 //! Each returns `None` when upstream's whole-document command already does the same thing: the
 //! model is off, there is no board, or the only board covers the whole document.
 
@@ -37,6 +39,61 @@ fn turn_in(doc: &mut Document, id: LayerId, t: crate::canvas_geom::Turn) -> Resu
     let r = doc.layer(id).and_then(Layer::artboard).map(|a| a.rect).ok_or_else(|| EngineError::Other("no artboard".into()))?;
     let mut one = super::artboard_document(doc, id)?.ok_or_else(|| EngineError::Other("no artboard".into()))?;
     crate::canvas_geom::turn_canvas(&mut one, t);
+    let [x0, y0] = put_back(doc, id, r, one)?;
+    // The board's guides turn with it: the turn about the board's own corner, then to where the
+    // turned board now sits.
+    let local = t.affine(f64::from(r.width()), f64::from(r.height())).m;
+    let (ox, oy) = (f64::from(r.x0), f64::from(r.y0));
+    let m = [
+        local[0],
+        local[1],
+        local[2],
+        local[3],
+        local[4] - local[0] * ox - local[2] * oy + f64::from(x0),
+        local[5] - local[1] * ox - local[3] * oy + f64::from(y0),
+    ];
+    turn_guides(&mut doc.guides, id, m);
+    Ok(())
+}
+
+/// Maps the guides of `board` by the axis-aligned affine `m` (`[a, b, c, d, e, f]`: (x, y) →
+/// (a·x + c·y + e, b·x + d·y + f)); a 90° map turns a vertical guide into a horizontal one. Their
+/// colours and board go along.
+fn turn_guides(g: &mut photocraft_doc::Guides, board: LayerId, m: [f64; 6]) {
+    let swaps = m[0].abs() < 1e-12 && m[3].abs() < 1e-12;
+    let owned: Vec<(bool, f64)> = g.hr_boards.iter().filter(|b| b.board == board).map(|b| (b.vertical, b.position)).collect();
+    let mut moved = Vec::new();
+    for (vertical, pos) in owned {
+        let list = if vertical { &mut g.vertical } else { &mut g.horizontal };
+        let Some(i) = list.iter().position(|p| *p == pos) else { continue };
+        list.remove(i);
+        let colour = g.color(vertical, pos);
+        g.colors.retain(|c| !(c.vertical == vertical && c.position == pos));
+        g.hr_boards.retain(|b| !(b.vertical == vertical && b.position == pos && b.board == board));
+        // A vertical guide is the line x = pos; a horizontal one y = pos.
+        let (to_vertical, to) = match (vertical, swaps) {
+            (true, false) => (true, m[0] * pos + m[4]),
+            (false, false) => (false, m[3] * pos + m[5]),
+            (true, true) => (false, m[1] * pos + m[5]),
+            (false, true) => (true, m[2] * pos + m[4]),
+        };
+        moved.push((to_vertical, to, colour));
+    }
+    for (vertical, to, colour) in moved {
+        if !to.is_finite() {
+            continue;
+        }
+        if vertical { g.vertical.push(to) } else { g.horizontal.push(to) }
+        if colour.is_some() {
+            g.set_color(vertical, to, colour);
+        }
+        g.set_board(vertical, to, board);
+    }
+}
+
+/// Puts board `id`, worked on as its own document `one` (from [`super::artboard_document`]), back
+/// into `doc` centred where its old rect `r` was, at `one`'s size. Returns the new top-left.
+fn put_back(doc: &mut Document, id: LayerId, r: Rect, one: Document) -> Result<[i32; 2]> {
     let (w, h) = (one.size.width, one.size.height);
     // The turned board keeps its centre.
     let x0 = i32::try_from((i64::from(r.x0) + i64::from(r.x1) - i64::from(w)) / 2).map_err(|_| EngineError::Other("the artboard is too far out".into()))?;
@@ -49,7 +106,39 @@ fn turn_in(doc: &mut Document, id: LayerId, t: crate::canvas_geom::Turn) -> Resu
     }
     let slot = doc.layers.iter_mut().find(|l| l.id == id).ok_or_else(|| EngineError::Other("no artboard".into()))?;
     *slot = group;
-    Ok(())
+    Ok([x0, y0])
+}
+
+/// Image › Image Rotation › Arbitrary on the active board: upstream's rotation on the board alone,
+/// as its own document (no recursion back here), put back centred where the board was and grown
+/// to the rotated size. Its guides go, as upstream's canvas loses them at an arbitrary angle.
+pub(crate) fn rotate_arbitrary(s: &mut Session, p: &Value) -> Option<Result<Value>> {
+    // A whole turn (or a bad angle) is upstream's to answer: it changes nothing.
+    let angle = p.get("angle").and_then(Value::as_f64).filter(|a| a.is_finite() && a.abs() <= 3600.0)?;
+    if angle.rem_euclid(360.0).abs() < 1e-9 {
+        return None;
+    }
+    let (id, r) = own_board(s)?;
+    Some((|| {
+        let doc = s.active().ok_or(EngineError::NoDocument)?.doc.clone();
+        let one = super::artboard_document(&doc, id)?.ok_or_else(|| EngineError::Other("no artboard".into()))?;
+        let mut t = Session::new();
+        t.tools.background = s.tools.background;
+        t.add_document(one, None);
+        let got = crate::mode_cmds::rotate_arbitrary(&mut t, p)?;
+        let turned = (*t.active().ok_or(EngineError::NoDocument)?.doc).clone();
+        s.edit("Rotate Canvas", |doc, _| {
+            put_back(doc, id, r, turned)?;
+            let owned: Vec<(bool, f64)> = doc.guides.hr_boards.iter().filter(|b| b.board == id).map(|b| (b.vertical, b.position)).collect();
+            for (vertical, pos) in owned {
+                (if vertical { &mut doc.guides.vertical } else { &mut doc.guides.horizontal }).retain(|g| *g != pos);
+            }
+            doc.guides.prune_colors();
+            let _shift = super::fit_canvas(doc);
+            Ok(())
+        })?;
+        Ok(got)
+    })())
 }
 
 /// Image › Trim on the active board: the board shrinks to its own content (pixels past it stay,
