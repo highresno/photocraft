@@ -904,6 +904,18 @@ fn finish_held(doc: &mut Document, src: &Layer, fill: f32, below: LayerId, resul
     keep.extend(ids);
 }
 
+/// The name a generated layer keeps once Apply makes it the user's: its source's name, without
+/// the suffix it was generated with (" (Effect)", " (Copy)", " (Blend)", " (Original)", and the
+/// " (Effects)" of a group sharing a shape's pixel effects).
+pub(crate) fn baked_name(name: &str) -> String {
+    const SUFFIXES: [&str; 5] = [" (Effects)", " (Effect)", " (Copy)", " (Blend)", " (Original)"];
+    let mut n = name;
+    while let Some(rest) = SUFFIXES.iter().find_map(|s| n.strip_suffix(s)) {
+        n = rest;
+    }
+    n.to_string()
+}
+
 /// A generated copy of source shape `src` as drawn, without its vector effects, showing through
 /// `mask`: where effects are masked away.
 fn original_copy(src: &Layer, fill: f32, mask: Option<LayerMask>) -> Layer {
@@ -1362,7 +1374,7 @@ pub(crate) fn expand(s: &mut Session, v: LayerId, upto: Option<usize>) -> Result
         for id in &generated {
             if let Some(g) = doc.layer_mut(*id) {
                 g.xmp = None;
-                g.name = g.name.trim_end_matches(" (Effect)").trim_end_matches(" (Copy)").trim_end_matches(" (Blend)").trim_end_matches(" (Effect)").trim_end_matches(" (Original)").to_string();
+                g.name = baked_name(&g.name);
             }
         }
         for id in srcs {

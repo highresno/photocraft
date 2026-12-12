@@ -88,7 +88,7 @@ pub(crate) fn expand_shape(s: &mut Session, src: LayerId, upto: Option<usize>) -
         for id in &generated {
             if let Some(g) = doc.layer_mut(*id) {
                 g.xmp = None;
-                g.name = g.name.trim_end_matches(" (Effect)").trim_end_matches(" (Copy)").trim_end_matches(" (Original)").to_string();
+                g.name = super::baked_name(&g.name);
                 g.mask = None;
                 // fork(vector-effects): a group holding several results with the shape's pixel effects keeps only
                 // those; its shapes take the vector effects that stay live (hr_vector_fx::finish_held).
