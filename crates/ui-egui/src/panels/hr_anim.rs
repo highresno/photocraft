@@ -1098,7 +1098,7 @@ fn export_with(app: &mut PhotocraftApp, fi: usize, all: bool, si: usize) -> Resu
     let scale = SCALES.get(si).map_or(1.0, |s| s.0);
     let name = app.session.active().map_or_else(|| "Animation".to_string(), |st| st.doc.name.clone());
     let stem = std::path::Path::new(&name).file_stem().and_then(|s| s.to_str()).unwrap_or("Animation").to_string();
-    app.pick_save(&format!("{stem}.{ext}"), move |app, path| {
+    app.pick_export(&format!("{stem}.{ext}"), move |app, path| {
         start_export(app, json!({"path": path, "format": format, "range": if all { "all" } else { "work" }, "scale": scale})).map(|()| Value::Null)
     })
 }
