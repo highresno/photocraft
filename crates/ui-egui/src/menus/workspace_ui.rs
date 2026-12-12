@@ -68,10 +68,6 @@ fn saved_name(app: &PhotocraftApp, id: &str) -> Option<String> {
 
 /// The top-bar workspace switcher's options as (key, label): the presets, then saved workspaces.
 pub fn switcher_options(app: &PhotocraftApp) -> Vec<(String, String)> {
-    // fork: one Default layout, Magnus's saved layouts, then the layout actions.
-    if HR_LAYOUTS {
-        return hr_switcher_options(app);
-    }
     // Keys stay English (`apply_workspace` matches them); the dropdown shows the preset labels
     // in the UI language.
     let presets = [
@@ -566,31 +562,13 @@ fn dialog(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
 }
 
-// fork: Magnus's layouts (UPSTREAM.md › Layouts: one Default plus my own). The top-bar switcher
-// lists one Default layout (upstream's Essentials preset), his saved layouts, and Save / Rename /
-// Delete / Reset to Default. Upstream's other presets are hidden. `false` brings them back.
+// fork(panels): Magnus's layouts (docs/fork/panels.md). One Default layout (upstream's Essentials
+// preset) and his saved layouts; the title-bar switcher (`panels/hr_layout_switcher.rs`) runs its
+// actions through `hr_pick`. Upstream's other presets are hidden. `false` brings them back.
 pub const HR_LAYOUTS: bool = true;
 const HR_RENAME: &str = "window.workspace.renameWorkspace";
 const HR_DEFAULT_LABEL: &str = "Default";
 const HR_ACTION: char = '\u{1}';
-
-fn hr_switcher_options(app: &PhotocraftApp) -> Vec<(String, String)> {
-    let saved = saved_names(app);
-    let mut opts = vec![("Essentials".to_string(), HR_DEFAULT_LABEL.to_string())];
-    opts.extend(saved.iter().map(|n| (n.clone(), n.clone())));
-    opts.push((format!("{HR_ACTION}save"), "Save Layout…".into()));
-    if !saved.is_empty() {
-        opts.push((format!("{HR_ACTION}rename"), "Rename Layout…".into()));
-        opts.push((format!("{HR_ACTION}delete"), "Delete Layout…".into()));
-    }
-    opts.push((format!("{HR_ACTION}reset"), "Reset to Default".into()));
-    opts
-}
-
-/// Whether a switcher key starts a new block (the saved layouts, then the actions).
-pub fn hr_starts_group(app: &PhotocraftApp, key: &str) -> bool {
-    key.starts_with(HR_ACTION) && key.ends_with("save") || saved_names(app).first().is_some_and(|first| first == key)
-}
 
 /// Runs the switcher's pick: an action, or a layout to switch to.
 pub fn hr_pick(app: &mut PhotocraftApp, key: String) {
@@ -601,8 +579,6 @@ pub fn hr_pick(app: &mut PhotocraftApp, key: String) {
     };
     let custom = app.session.prefs().workspaces.contains_key(&app.ui.workspace).then(|| app.ui.workspace.clone());
     let result = match action {
-        "save" => open(app, "newWorkspace", json!({"name": custom.unwrap_or_default(), "keyboardShortcuts": false, "menus": false, "toolbar": false})),
-        // fork: the title-bar layout menu (UPSTREAM.md › Title bar: layout menu and update button).
         "new" => open(app, "newWorkspace", json!({"name": "", "keyboardShortcuts": false, "menus": false, "toolbar": false})),
         "update" => match custom {
             Some(name) => hr_update_layout(app, &name),

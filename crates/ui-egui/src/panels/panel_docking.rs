@@ -1216,13 +1216,13 @@ fn fillers(layout: &Layout<String>) -> std::collections::HashSet<String> {
     out
 }
 
-/// fork: a dock panel's body and title outside the dock, for Focus mode's floating windows
-/// (UPSTREAM.md › Focus mode).
+/// fork(panels): a dock panel's body and title outside the dock, for Focus mode's floating
+/// windows and the title-bar layout menu (docs/fork/panels.md).
 pub(crate) fn hr_panel_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: &str) {
     body(app, ui, id);
 }
 
-/// fork: see [`hr_panel_body`].
+/// fork(panels): a panel's English name (see [`hr_panel_body`]).
 pub(crate) fn hr_panel_title(id: &str) -> Option<&'static str> {
     PANELS.iter().find(|p| p.0 == id).map(|p| p.1)
 }
@@ -1836,12 +1836,6 @@ fn panel_active(layout: &Layout<String>, panel: &str) -> bool {
         .flat_map(tree_groups)
         .find(|group| group.panels.iter().any(|id| id == panel))
         .is_some_and(|group| group.panels.get(group.active).is_some_and(|id| id == panel))
-}
-
-/// fork: a panel's display name, for the title-bar layout menu (UPSTREAM.md › Title bar: layout
-/// menu and update button).
-pub(crate) fn hr_label(id: &str) -> Option<&'static str> {
-    PANELS.iter().find(|p| p.0 == id).map(|p| p.1)
 }
 
 /// fork: every registered panel can be opened from Window, our own included. Twice a fork panel

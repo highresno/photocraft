@@ -130,8 +130,8 @@ pub struct Panels {
     /// More options › Bar actions, against their default.
     #[serde(default)]
     pub hr_task_bar_actions: std::collections::BTreeMap<String, std::collections::BTreeMap<String, bool>>,
-    /// fork: focus mode (N): only the canvas and a floating Layers card (UPSTREAM.md › Focus mode).
-    /// A view of the moment, not saved.
+    /// fork(panels): Focus mode (Tab): the canvas and the layout profile's floating windows
+    /// (docs/fork/panels.md). A view of the moment, not saved.
     #[serde(skip)]
     pub hr_focus: bool,
     /// fork: per layout profile (workspace name), the windows Focus mode shows and where.

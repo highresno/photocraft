@@ -7,8 +7,8 @@ pub fn dropdown<T: PartialEq + Clone>(ui: &mut Ui, id: &str, name: &str, current
     dropdown_hovered(ui, id, name, current, options, width).0
 }
 
-/// fork: [`dropdown`] with lines between groups and no mouse-wheel stepping (the layout switcher,
-/// whose last entries are actions: UPSTREAM.md › Layouts). Labels are shown as given.
+/// fork: [`dropdown`] with lines between groups and no mouse-wheel stepping (the Swatch Picker's
+/// folder list; first made for the old layout dropdown). Labels are shown as given.
 pub fn dropdown_grouped<T: PartialEq + Clone>(
     ui: &mut Ui,
     id: &str,

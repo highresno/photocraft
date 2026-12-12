@@ -9,7 +9,7 @@ use craft_ui::layout::{SplitAxis, SplitSize};
 use egui::{Align2, CornerRadius, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use crate::PhotocraftApp;
-use crate::panel_docking::{CANVAS, hr_label};
+use crate::panel_docking::{CANVAS, hr_panel_title};
 use crate::theme::Tokens;
 use crate::workspace_ui as ws;
 
@@ -42,7 +42,7 @@ fn entries(app: &PhotocraftApp) -> Vec<Entry> {
 
 /// "Layers, Color, History +2 · 1 floating".
 fn describe(layout: &Layout<String>) -> String {
-    let names: Vec<&str> = layout.panels().into_iter().filter(|p| p.as_str() != CANVAS).filter_map(|p| hr_label(p)).collect();
+    let names: Vec<&str> = layout.panels().into_iter().filter(|p| p.as_str() != CANVAS).filter_map(|p| hr_panel_title(p)).collect();
     let mut s = if names.is_empty() { "Canvas only".to_string() } else { names.iter().take(3).copied().collect::<Vec<_>>().join(", ") };
     if names.len() > 3 {
         s.push_str(&format!(" +{}", names.len() - 3));

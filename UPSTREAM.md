@@ -2365,8 +2365,10 @@ the same commit. Format:
 - Why: Magnus wants one default and his own layouts, not a list of presets he never chose.
 - Files: `crates/ui-egui/src/menus/workspace_ui.rs` (`HR_LAYOUTS`, `hr_*`, rename command
   `window.workspace.renameWorkspace`), `// fork:` lines in `panels/title_bar.rs`,
-  `menus/items.rs`, `menus/invoke.rs`, `dock.rs` (`hr_known_workspace` in `restore`),
-  `widgets/dropdown.rs` + `widgets.rs` (`dropdown_grouped`).
+  `menus/items.rs`, `menus/invoke.rs`, `dock.rs` (`hr_known_workspace` in `restore`).
+  (2026-12-12: the old switcher dropdown's `hr_switcher_options`/`hr_starts_group` were removed;
+  `dropdown_grouped` now serves the Swatch Picker only.)
+- Area: [docs/fork/panels.md](docs/fork/panels.md)
 - On sync: keep the switcher to Default + saved layouts + actions. If upstream adds presets,
   hide them too. `HR_LAYOUTS = false` brings upstream's switcher back. Saved layouts live in
   upstream's `Preferences::workspaces`; if upstream changes that storage, migrate his layouts.

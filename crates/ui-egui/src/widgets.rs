@@ -50,7 +50,7 @@ pub use color::{
 };
 #[cfg(test)]
 use color::{checker_tile_id, checker_uv};
-// fork: dropdown_grouped for the layout switcher (UPSTREAM.md › Layouts).
+// fork: dropdown_grouped (the Swatch Picker's folder list).
 pub use dropdown::{
     combo_list, dropdown, dropdown_enabled, dropdown_grouped, dropdown_hovered, dropdown_literal, dropdown_wheel_grouped, dropdown_wheel_grouped_enabled,
     dropdown_wheel_hovered, dropdown_with_tooltips, menu_scroll, swatch_popup,
