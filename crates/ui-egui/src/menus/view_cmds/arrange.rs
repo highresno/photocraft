@@ -11,7 +11,7 @@ pub(super) fn fit_layers(app: &mut PhotocraftApp) -> Result<Value, String> {
         }
     }
     if b.is_empty() {
-        b = st.doc.bounds();
+        b = crate::canvas::hr_canvas::rect(app, &st.doc); // fork(artboards): nothing selected: the active artboard
     }
     let size = [st.doc.size.width, st.doc.size.height];
     let area = app.last_canvas_rect.size();

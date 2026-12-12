@@ -325,6 +325,8 @@ pub struct SubjectCache {
     doc_id: Option<photocraft_doc::DocId>,
     /// The sampled layer; `None` = the composite.
     target: Option<LayerId>,
+    /// fork(artboards): the board (canvas) it looked at; another board is another answer.
+    area: Rect,
     region: Option<std::sync::Arc<Region>>,
 }
 
@@ -343,14 +345,16 @@ fn select_subject(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     // What `with_doc_sampler` samples: the active layer's pixels, else the composite.
     let target = d.active_layer.filter(|id| !all_layers && d.doc.layer(*id).and_then(Layer::surface).is_some());
+    // fork(artboards): the active board is the canvas Select Subject looks at (hr_canvas::area).
+    let area = crate::artboard_cmds::hr_canvas::area(&d.doc);
     let c = &s.subject_cache;
-    let hit = c.target == target && c.doc.upgrade().is_some_and(|old| crate::layer_multi_cmds::same_pixels(&old, &d.doc));
+    let hit = c.target == target && c.area == area && c.doc.upgrade().is_some_and(|old| crate::layer_multi_cmds::same_pixels(&old, &d.doc));
     let region = if hit {
         c.region.clone()
     } else {
         let doc = std::sync::Arc::clone(&d.doc);
-        let region = with_doc_sampler(&doc, d.active_layer, all_layers, |smp, doc| subject::select_subject(smp, doc.bounds())).map(std::sync::Arc::new);
-        s.subject_cache = SubjectCache { doc: std::sync::Arc::downgrade(&doc), doc_id: Some(doc.id), target, region: region.clone() };
+        let region = with_doc_sampler(&doc, d.active_layer, all_layers, |smp, _| subject::select_subject(smp, area)).map(std::sync::Arc::new);
+        s.subject_cache = SubjectCache { doc: std::sync::Arc::downgrade(&doc), doc_id: Some(doc.id), target, area, region: region.clone() };
         region
     };
     let out = apply(s, "Select Subject", region.as_deref(), mode(p, "replace"))?;
@@ -367,7 +371,7 @@ fn select_subject(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn focus_area(s: &mut Session, p: &Value) -> Result<Value> {
     let (range, noise) = (f(p, "range", 0.5).clamp(0.0, 1.0), f(p, "noise", 0.0).clamp(0.0, 1.0));
-    let region = with_sampler(s, b(p, "sampleAllLayers", true), |smp, doc| focus::focus_area(smp, doc.bounds(), range, noise))?;
+    let region = with_sampler(s, b(p, "sampleAllLayers", true), |smp, doc| focus::focus_area(smp, crate::artboard_cmds::hr_canvas::area(doc), range, noise))?; // fork(artboards): the active board
     apply(s, "Focus Area", region.as_ref(), mode(p, "replace"))
 }
 

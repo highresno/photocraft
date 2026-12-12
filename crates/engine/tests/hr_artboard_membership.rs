@@ -298,7 +298,7 @@ fn image_rotation_turns_only_the_active_board_and_its_guides() {
 /// storage area can stay, and the baseline is raised by that many.
 #[test]
 fn no_new_feature_measures_the_hidden_canvas() {
-    const BASELINE: usize = 528;
+    const BASELINE: usize = 516;
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut n = 0;
     let mut stack = vec![root.join("engine/src"), root.join("ui-egui/src")];

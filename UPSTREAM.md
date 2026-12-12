@@ -290,6 +290,18 @@ the same commit. Format:
   `cmd.rs` (Select All, Inverse), `layer_multi_cmds/align.rs`; ui-egui `canvas/rulers.rs`
   (rulers, guide readout, `draw_grid`, `draw_guides`, `guide_at`), `panels/info.rs`,
   `panels/doc_props_ui.rs`, `panels/layer_props_ui.rs`, `canvas.rs` (mod).
+- 2026-12-12 hidden-canvas clean-up, round 1 (Magnus, feature review #8: route "the canvas"
+  through one rule, in rounds): Select Subject (Select menu and the layer menu's mask from
+  subject), Focus Area and Color Range look only at the active board; Slices From Guides cuts the
+  active board; the status bar's document size, Crop's ratio/size presets and Fixed Size % and
+  Fit Layers on Screen with nothing selected use the active board. New `hr_canvas::area(doc)`
+  (active board for code with only a `Document`). Files: `smartselect_cmds.rs` (`SubjectCache`
+  keeps the board it looked at), `layer_menu_cmds.rs`, `selection_cmds.rs` `color_range_area`,
+  `slice_cmds.rs` `from_guides`; ui-egui `panels/chrome_ui.rs`, `panels/options_bar.rs`,
+  `menus/view_cmds/arrange.rs`. Ratchet baseline 528 → 516. Left on purpose: Magic Wand, Quick
+  Selection, lasso and Object Selection clicks (a click on another board must still work; they
+  would need the press to pick that board first), Lens Correction (its filter frame and render
+  canvas must move together), Symmetry and gradient fill layers (engine and UI together).
 - 2026-12-12 (Magnus, feature review: yes): Image › Image Rotation › Arbitrary turns only the
   active board too (`hr_board_ops::rotate_arbitrary`, hook at the top of `mode_cmds.rs`
   `rotate_arbitrary`: upstream's rotation runs on the board as its own document and the result

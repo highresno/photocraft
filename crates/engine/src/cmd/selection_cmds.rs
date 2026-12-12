@@ -343,7 +343,7 @@ impl ColorRangeSamples {
 
 /// Replace refines the existing selection; no output outside its nonzero bounds survives.
 fn color_range_area(doc: &Document, m: SelectionMode) -> Rect {
-    let canvas = doc.bounds();
+    let canvas = crate::artboard_cmds::hr_canvas::area(doc); // fork(artboards): Color Range looks at the active board
     let Some(selection) = doc.selection.as_ref().filter(|_| m == SelectionMode::Replace) else { return canvas };
     // content_bounds describes differences from the default, not implicit selected pixels.
     if selection.default_pixel().first().is_some_and(|v| *v != 0.0) {

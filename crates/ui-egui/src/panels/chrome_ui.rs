@@ -112,13 +112,18 @@ fn status_info_text_with_units(doc: &Document, key: &str, tool: &str, profile: &
             let n = doc.layer_count();
             crate::i18n::trn(crate::i18n::current(), n as u64, "{n} Layer", "{n} Layers")
         }
-        _ if units.rulers == photocraft_engine::prefs::Unit::Pixels => crate::i18n::fmt(
-            tl!("{w} px x {h} px ({ppi} ppi)"),
-            &[("w", &doc.size.width.to_string()), ("h", &doc.size.height.to_string()), ("ppi", &widgets::fmt_num(doc.resolution_dpi as f64))],
-        ),
+        // fork(artboards): the size shown is the active artboard's (the canvas you work on).
+        _ if units.rulers == photocraft_engine::prefs::Unit::Pixels => {
+            let board = photocraft_engine::artboard_cmds::hr_canvas::area(doc);
+            crate::i18n::fmt(
+                tl!("{w} px x {h} px ({ppi} ppi)"),
+                &[("w", &board.width().to_string()), ("h", &board.height().to_string()), ("ppi", &widgets::fmt_num(doc.resolution_dpi as f64))],
+            )
+        }
         _ => {
             let dpi = doc.resolution_dpi as f64;
-            let (w, h) = (doc.size.width as f64, doc.size.height as f64);
+            let board = photocraft_engine::artboard_cmds::hr_canvas::area(doc);
+            let (w, h) = (f64::from(board.width()), f64::from(board.height()));
             crate::i18n::fmt(
                 tl!("{w} {unit} x {h} {unit} ({ppi} ppi)"),
                 &[("w", &units.format(w, dpi, w)), ("h", &units.format(h, dpi, h)), ("unit", units.rulers.suffix()), ("ppi", &widgets::fmt_num(dpi))],

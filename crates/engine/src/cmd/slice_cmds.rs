@@ -305,7 +305,7 @@ fn new_slice(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn from_guides(s: &mut Session) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let b = d.doc.bounds();
+    let b = crate::artboard_cmds::hr_canvas::rect(&d.doc, d.active_layer); // fork(artboards): the active board's guides cut it
     let mut xs: Vec<i32> = vec![b.x0, b.x1];
     let mut ys: Vec<i32> = vec![b.y0, b.y1];
     xs.extend(d.doc.guides.vertical.iter().map(|g| g.round() as i32).filter(|x| *x > b.x0 && *x < b.x1));

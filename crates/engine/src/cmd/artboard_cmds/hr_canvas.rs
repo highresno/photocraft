@@ -49,6 +49,15 @@ pub fn layer_rect(doc: &Document, id: LayerId) -> Rect {
     doc.artboard_of(id).and_then(|b| doc.layer(b)).and_then(Layer::artboard).map(|a| a.rect.intersect(&doc.bounds())).filter(|r| !r.is_empty()).unwrap_or_else(|| doc.bounds())
 }
 
+/// The canvas for code that has only a `Document` (inside an edit, on a worker): [`rect`] of the
+/// active layer recorded at the start of the command ([`noted_active`]), kept inside the
+/// document. The document's canvas with the model off. Part of the hidden-canvas clean-up (fix
+/// round J1, 2026-12-12): whole-canvas analyses (Select Subject, Focus Area, Color Range) and
+/// Slices From Guides look at the active board through this.
+pub fn area(doc: &Document) -> Rect {
+    rect(doc, noted_active(doc)).intersect(&doc.bounds()).non_empty_or(doc.bounds())
+}
+
 /// [`rect`] for the session's active document (`None` without one).
 pub fn rect_of(s: &Session) -> Option<Rect> {
     let d = s.active()?;
@@ -261,4 +270,15 @@ pub fn off_board_at(s: &Session, x: i32, y: i32) -> Option<LayerId> {
     let doc = &st.doc;
     let selected = st.selected_layers();
     doc.walk().iter().rev().map(|(_, _, l)| l.id).filter(|id| selected.contains(id)).find(|id| off_board(doc, *id).is_some_and(|b| b.contains(x, y)))
+}
+
+/// `r`, or `fallback` when `r` is empty.
+trait NonEmptyOr {
+    fn non_empty_or(self, fallback: Rect) -> Rect;
+}
+
+impl NonEmptyOr for Rect {
+    fn non_empty_or(self, fallback: Rect) -> Rect {
+        if self.is_empty() { fallback } else { self }
+    }
 }

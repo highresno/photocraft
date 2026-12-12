@@ -491,7 +491,11 @@ fn selection_specific_options(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: 
         Tool::PerspectiveCrop => crate::perspective_crop_ui::options_bar(app, ui),
         Tool::Crop => {
             let before_ratio = crate::crop_ui::preset_ratio(app);
-            let doc_size = app.session.active().map_or((0.0, 0.0), |s| (f64::from(s.doc.size.width), f64::from(s.doc.size.height)));
+            // fork(artboards): Crop's ratios and sizes are of the active artboard.
+            let doc_size = app.session.active().map_or((0.0, 0.0), |s| {
+                let [w, h] = crate::canvas::hr_canvas::size(app, &s.doc);
+                (w, h)
+            });
             // Ratios, sizes, saved presets, New / Delete Crop Preset… (#2443, #1919).
             ui.scope(|ui| crate::crop_presets::dropdown(app, ui)).response.on_hover_text(tl!("Select a preset aspect ratio or crop size"));
             let o = &mut app.ui.tool_options;
@@ -863,7 +867,7 @@ fn fixed_size_units(app: &PhotocraftApp) -> (widgets::FieldUnits, [f64; 2]) {
     let (dpi, size) = app
         .session
         .active()
-        .map_or((72.0, [1.0, 1.0]), |d| (f64::from(d.doc.resolution_dpi.max(1.0)), [f64::from(d.doc.size.width), f64::from(d.doc.size.height)]));
+        .map_or((72.0, [1.0, 1.0]), |d| (f64::from(d.doc.resolution_dpi.max(1.0)), crate::canvas::hr_canvas::size(app, &d.doc))); // fork(artboards): % of the active artboard
     (widgets::FieldUnits { unit: photocraft_engine::prefs::Unit::Pixels, dpi, ppi }, size)
 }
 
