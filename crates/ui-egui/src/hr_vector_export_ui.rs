@@ -148,7 +148,7 @@ fn row(ui: &mut egui::Ui, t: &Tokens, r: &Row, choices: &mut HashMap<LayerId, Ch
         let (dot, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
         let color = match r.effective {
             Choice::Vector => t.accent,
-            Choice::Image => Color32::from_rgb(230, 160, 60),
+            Choice::Image => t.warning,
             Choice::Omit => t.text_dim,
         };
         ui.painter().circle_filled(dot.center(), 3.5, color);
@@ -251,12 +251,13 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 });
                 st.choices = Some(choices);
                 ui.add_space(8.0);
-                ui.horizontal(|ui| {
+                // OK-style footer like every other dialog: the main button on the right.
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let can = st.rows.iter().any(|r| r.effective != Choice::Omit);
-                    if ui.add_enabled(can, egui::Button::new(tl!("Export…"))).clicked() {
+                    if ui.add_enabled_ui(can, |ui| crate::widgets::primary_button(ui, tl!("Export…"), 84.0)).inner.clicked() {
                         go = Some((st.format, st.choices.clone().unwrap_or_default()));
                     }
-                    if ui.button(tl!("Cancel")).clicked() {
+                    if crate::widgets::secondary_button(ui, tl!("Cancel"), 84.0).clicked() {
                         st.open = false;
                     }
                 });
