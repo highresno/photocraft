@@ -156,15 +156,26 @@ fn factor_has_unit(mut rest: &str) -> bool {
     false
 }
 
-/// `px` (document pixels) in the ruler unit, as the field shows it: "14.11 cm". Percent is of the
-/// active document's width for a vertical guide and its height for a horizontal one.
+/// fork(artboards): what typed positions are measured against on one axis: `(zero, extent, dpi)`,
+/// the active artboard's ruler zero and size (the document's top-left and size without artboards),
+/// as the engine's `guide_position` reads them.
+fn frame(app: &PhotocraftApp, vertical: bool) -> (f64, f64, f64) {
+    use photocraft_engine::artboard_cmds::hr_canvas;
+    app.session.active().map_or((0.0, 1.0, 72.0), |st| {
+        let zero = hr_canvas::guide_zero(&st.doc, st.active_layer);
+        let size = hr_canvas::size(&st.doc, st.active_layer);
+        let axis = usize::from(!vertical);
+        (zero[axis], size[axis], f64::from(st.doc.resolution_dpi.max(1.0)))
+    })
+}
+
+/// `px` (document pixels) in the ruler unit, as the field shows it: "14.11 cm". fork(artboards):
+/// measured from the active artboard's ruler zero; percent is of its width for a vertical guide and
+/// its height for a horizontal one.
 fn in_ruler_unit(app: &PhotocraftApp, px: f64, vertical: bool) -> String {
     let units = &app.session.prefs().units_and_rulers;
-    let (dpi, extent) = app.session.active().map_or((72.0, 1.0), |st| {
-        let d = &st.doc;
-        (f64::from(d.resolution_dpi), f64::from(if vertical { d.size.width } else { d.size.height }))
-    });
-    with_unit(&units.format(px, dpi, extent), units.rulers)
+    let (zero, extent, dpi) = frame(app, vertical);
+    with_unit(&units.format(px - zero, dpi, extent), units.rulers)
 }
 
 /// Open the dialog with the last successful guide's orientation, position (in the current ruler
@@ -172,8 +183,10 @@ fn in_ruler_unit(app: &PhotocraftApp, px: f64, vertical: bool) -> String {
 pub fn open(app: &mut PhotocraftApp) -> u64 {
     let saved = app.session.prefs().dialogs.get(COMMAND).and_then(Value::as_object).cloned().unwrap_or_default();
     let orientation = saved.get("orientation").and_then(Value::as_str).filter(|o| matches!(*o, "horizontal" | "vertical")).unwrap_or("horizontal");
-    let px = saved.get("positionPx").and_then(Value::as_f64).filter(|p| p.is_finite()).unwrap_or(0.0);
-    let position = in_ruler_unit(app, px, orientation == "vertical");
+    // fork(artboards): remembered from the ruler zero, so it reopens at the same place on any board.
+    let from_zero = saved.get("positionPx").and_then(Value::as_f64).filter(|p| p.is_finite()).unwrap_or(0.0);
+    let vertical = orientation == "vertical";
+    let position = in_ruler_unit(app, from_zero + frame(app, vertical).0, vertical);
     let color = saved.get("color").and_then(Value::as_str).filter(|c| is_color_name(c)).unwrap_or(DEFAULT_COLOR).to_string();
     let custom = custom_color(&saved);
     let mut f = Map::new();
@@ -286,14 +299,11 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
 }
 
 /// fork(guides-fields-text): the typed position worked out in the ruler unit ("1024-" → "1024 px", "(300+20)/2" →
-/// "160 px", "1in + 10" in cm rulers → its centimetres), percent taken of the document's width
-/// for a vertical guide and its height for a horizontal one. `None` when it doesn't read.
+/// "160 px", "1in + 10" in cm rulers → its centimetres), percent taken of the active artboard's
+/// width for a vertical guide and its height for a horizontal one. `None` when it doesn't read.
 fn evaluated(app: &PhotocraftApp, typed: &str, vertical: bool) -> Option<String> {
     let rulers = &app.session.prefs().units_and_rulers;
-    let (dpi, extent) = app.session.active().map_or((72.0, 1.0), |st| {
-        let d = &st.doc;
-        (f64::from(d.resolution_dpi.max(1.0)), f64::from(if vertical { d.size.width } else { d.size.height }))
-    });
+    let (_, extent, dpi) = frame(app, vertical); // fork(artboards): % of the active artboard
     let unit = rulers.rulers;
     let units = crate::numeric_expression::Units { unit: Some(unit), suffix: "", dpi, ppi: rulers.point_size.per_inch(), extent: Some(extent) };
     let v = crate::numeric_expression::parse_with_units(typed, Some(units))?;
@@ -351,7 +361,7 @@ pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value,
             let landed = app.session.active().and_then(|st| if vertical { st.doc.guides.vertical.last() } else { st.doc.guides.horizontal.last() }.copied());
             let remembered = json!({
                 "orientation": params["orientation"],
-                "positionPx": landed.unwrap_or(0.0),
+                "positionPx": landed.map_or(0.0, |px| px - frame(app, vertical).0), // fork(artboards): from the ruler zero
                 "color": f.get("color").cloned().unwrap_or(json!(DEFAULT_COLOR)),
                 "customColor": custom_color(f),
             });

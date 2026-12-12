@@ -69,6 +69,14 @@ pub fn ruler_zero(doc: &Document, active: Option<LayerId>) -> [f64; 2] {
     [c[0] + doc.ruler_origin[0], c[1] + doc.ruler_origin[1]]
 }
 
+/// fork(artboards): where typed guide positions count from (New Guide, Edit Selected Guides): the
+/// rulers' zero point of the active board while the model is on, so "100 px" lands 100 px from
+/// the ruler's 0 on the board you work on; the document's top-left with the model off, as
+/// upstream. Guides themselves stay stored in document pixels.
+pub fn guide_zero(doc: &Document, active: Option<LayerId>) -> [f64; 2] {
+    if enabled() { ruler_zero(doc, active) } else { [0.0, 0.0] }
+}
+
 /// The canvas size `[w, h]` in pixels (for percent units and size readouts).
 pub fn size(doc: &Document, active: Option<LayerId>) -> [f64; 2] {
     let r = rect(doc, active);

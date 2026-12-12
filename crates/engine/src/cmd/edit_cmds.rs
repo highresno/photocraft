@@ -1120,16 +1120,29 @@ const MAX_GUIDE_PX: f64 = 1_000_000.0;
 /// New Guide dialog ("50%", "2.5 cm", "12 pt"). Percent is of the document's width for a vertical
 /// guide and its height for a horizontal one; points and picas follow Units & Rulers › Point Size.
 /// `None` when there is no `position`.
+///
+/// fork(artboards): with the artboard model on, the position counts from the active board's ruler
+/// zero and percent is of the board (`hr_canvas::guide_zero`/`size`), as the rulers show it; the
+/// result is still document pixels. `"absolute": true` (and Move Guide, always) takes the position
+/// as document pixels: a guide dragged from a ruler or turned with ⌥-click on the canvas.
 fn guide_position(s: &Session, p: &Value, vertical: bool) -> Result<Option<f64>> {
+    guide_position_in(s, p, vertical, false)
+}
+
+fn guide_position_in(s: &Session, p: &Value, vertical: bool, absolute: bool) -> Result<Option<f64>> {
     let Some(v) = p.get("position") else { return Ok(None) };
+    let d = s.active().ok_or(EngineError::NoDocument)?;
+    let absolute = absolute || p.get("absolute").and_then(Value::as_bool).unwrap_or(false);
+    let zero = if absolute { [0.0, 0.0] } else { crate::artboard_cmds::hr_canvas::guide_zero(&d.doc, d.active_layer) };
+    let board = crate::artboard_cmds::hr_canvas::size(&d.doc, d.active_layer);
     let px = match (v.as_f64(), v.as_str()) {
         (Some(n), _) => n,
         (None, Some(text)) => {
-            let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
-            let extent = if vertical { doc.size.width } else { doc.size.height };
+            let doc = &d.doc;
+            let extent = if vertical { board[0] } else { board[1] };
             let per_inch = s.prefs().units_and_rulers.point_size.per_inch();
             // A length, or arithmetic on lengths as Photoshop's field takes ("100% / 3", #10440).
-            let to_px = |n: f64, unit: crate::prefs::Unit| unit.to_px(n, doc.resolution_dpi as f64, extent as f64, per_inch);
+            let to_px = |n: f64, unit: crate::prefs::Unit| unit.to_px(n, doc.resolution_dpi as f64, extent, per_inch);
             crate::prefs::Unit::eval_length(text, crate::prefs::Unit::Pixels, to_px).ok_or_else(|| {
                 EngineError::Other(format!(
                     "`position` {text:?} is not a length: give a number of pixels, a number with px, in, cm, mm, pt, pc or %, or arithmetic on them (+ - * /)"
@@ -1138,6 +1151,7 @@ fn guide_position(s: &Session, p: &Value, vertical: bool) -> Result<Option<f64>>
         }
         _ => return Err(EngineError::Other("`position` must be a number of pixels or text with a unit".into())),
     };
+    let px = px + if vertical { zero[0] } else { zero[1] };
     if !px.is_finite() || px.abs() > MAX_GUIDE_PX {
         return Err(EngineError::Other(format!("`position` is out of range (at most {MAX_GUIDE_PX} px from the canvas origin)")));
     }
@@ -1264,8 +1278,9 @@ fn guide_cmd(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
     if to_vertical != vertical && op != "move" {
         return Err(EngineError::Other("`toOrientation` applies to view.moveGuide only".into()));
     }
-    // A % position is of the axis the guide ends up on.
-    let pos = guide_position(s, p, to_vertical)?;
+    // A % position is of the axis the guide ends up on. fork(artboards): a drag (Move Guide) sends
+    // document pixels; New Guide counts from the active board's ruler zero.
+    let pos = guide_position_in(s, p, to_vertical, op == "move")?;
     let color = if op == "new" { guide_color(p)? } else { None };
     let index = p.get("index").and_then(Value::as_u64).map(|v| v as usize);
     let label = match op {
@@ -1474,7 +1489,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Guide…",
             &["View"],
             None,
-            r##"{"orientation":"horizontal|vertical","position":px or "<number><unit>","color":"lightBlue|lightRed|green|mediumBlue|yellow|magenta|cyan|lightGray|black" or "#rrggbb"?} (units px, in, cm, mm, pt, pc or %; % is of the width for a vertical guide, the height for a horizontal one; without a color the guide uses the guide colour in Preferences)"##,
+            r##"{"orientation":"horizontal|vertical","position":px or "<number><unit>","color":"lightBlue|lightRed|green|mediumBlue|yellow|magenta|cyan|lightGray|black" or "#rrggbb"?} (units px, in, cm, mm, pt, pc or %; % is of the width for a vertical guide, the height for a horizontal one; without a color the guide uses the guide colour in Preferences. With artboards the position counts from the active artboard's ruler zero and % is of that artboard; "absolute":true takes document pixels)"##,
             has_doc,
             |s, p| guide_cmd(s, p, "new")
         ),
@@ -1502,7 +1517,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Guide",
             &[],
             None,
-            r##"{"orientation":"horizontal|vertical","index":n,"newOrientation":"horizontal|vertical"?,"position":px or "<number><unit>"?,"color":name or "#rrggbb"?} (Edit Selected Guides: units and colours as for view.newGuide; % is of the new orientation's extent; whatever is left out stays as it was)"##,
+            r##"{"orientation":"horizontal|vertical","index":n,"newOrientation":"horizontal|vertical"?,"position":px or "<number><unit>"?,"color":name or "#rrggbb"?} (Edit Selected Guides: units and colours as for view.newGuide; % is of the new orientation's extent; whatever is left out stays as it was; positions count from the active artboard's ruler zero like view.newGuide, "absolute":true takes document pixels)"##,
             has_doc,
             edit_guide
         ),

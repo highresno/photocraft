@@ -110,6 +110,7 @@ fn prepare(app: &PhotocraftApp, draft: &mut Draft, fields: &Map<String, Value>) 
         && (params.get("newOrientation").and_then(Value::as_str) == Some("vertical")) == draft.edit.original().vertical
     {
         params["position"] = serde_json::json!(draft.edit.original().position);
+        params["absolute"] = serde_json::json!(true); // fork(artboards): the stored document pixels
     }
     if draft.params.as_ref() == Some(&params) {
         return draft.error.clone().map_or(Ok(()), Err);
@@ -120,6 +121,10 @@ fn prepare(app: &PhotocraftApp, draft: &mut Draft, fields: &Map<String, Value>) 
     let mut preview = photocraft_engine::Session::new();
     preview.prefs = app.session.prefs.clone();
     preview.add_document((*st.doc).clone(), None);
+    // fork(artboards): the same active layer, so positions count from the same board's ruler zero.
+    if let Some(d) = preview.active_mut() {
+        d.active_layer = st.active_layer;
+    }
     let result = preview.execute("view.editGuide", params.clone()).map_err(|e| e.to_string()).and_then(|_| {
         let g = &preview.active().ok_or("no preview document")?.doc.guides;
         let (from, old_index) = target(&draft.target).ok_or("invalid guide target")?;

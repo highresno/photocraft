@@ -12,6 +12,10 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
 - **Guide colours as boxes.** New Guide, Edit Selected Guides, New Guide Layout and New Bleed
   Guide show Color as a row of boxes (the nine guide colours, then "+" for Custom… which opens
   the Color Picker); the chosen box is ringed. (UPSTREAM.md › Guide colours as clickable boxes)
+- **New Guide counts from the active artboard.** New Guide's and Edit Selected Guides' Position
+  is measured from the rulers' zero point of the active artboard (its corner, or where the zero
+  point was dragged), and % is of that board, as the rulers show it. A guide dragged from a ruler
+  lands where it is dropped. (UPSTREAM.md › The active artboard is the canvas)
 - **Double-click a guide** with the Move tool: it is selected and Edit Selected Guides opens. The
   guide's right-click menu ends with "Guide Preferences…". (UPSTREAM.md › Double-click a guide to
   edit it)

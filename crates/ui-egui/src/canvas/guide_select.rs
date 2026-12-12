@@ -75,7 +75,7 @@ pub fn delete_params(vertical: bool, index: usize) -> serde_json::Value {
 pub fn flip(app: &mut PhotocraftApp, vertical: bool, index: usize, at: [f64; 2]) {
     let (from, to) = if vertical { ("vertical", "horizontal") } else { ("horizontal", "vertical") };
     let position = if vertical { at[1] } else { at[0] };
-    let params = json!({"orientation": from, "index": index, "newOrientation": to, "position": (position * 1000.0).round() / 1000.0});
+    let params = json!({"orientation": from, "index": index, "newOrientation": to, "position": (position * 1000.0).round() / 1000.0, "absolute": true}); // fork(artboards): document pixels
     match app.run("view.editGuide", params) {
         Ok(_) => {
             let last = app.session.active().map(|st| if vertical { st.doc.guides.horizontal.len() } else { st.doc.guides.vertical.len() });

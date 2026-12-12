@@ -290,6 +290,14 @@ the same commit. Format:
   `cmd.rs` (Select All, Inverse), `layer_multi_cmds/align.rs`; ui-egui `canvas/rulers.rs`
   (rulers, guide readout, `draw_grid`, `draw_guides`, `guide_at`), `panels/info.rs`,
   `panels/doc_props_ui.rs`, `panels/layer_props_ui.rs`, `canvas.rs` (mod).
+- 2026-12-12: New Guide and Edit Selected Guides count typed positions from the active board's
+  ruler zero, and % is of that board (`hr_canvas::guide_zero`, used by `edit_cmds.rs`
+  `guide_position` and `dialogs/new_guide_ui.rs` `frame`). Before, "100 px" was measured from
+  the hidden canvas's corner and landed on another board. `view.newGuide`/`view.editGuide` take
+  `"absolute": true` for document pixels (a ruler drag in `canvas/rulers.rs`, ⌥-click turn in
+  `canvas/guide_select.rs`, an untouched position in `dialogs/guide_edit.rs`); `view.moveGuide`
+  is always document pixels. With the model off nothing changes (zero = the document's corner).
+  On sync: if upstream changes `guide_position`, keep the zero offset and the `absolute` flag.
 - Fit on Screen (F, Ctrl+0, a newly opened document) fits the active board
   (`view_xform::fit_view_in`, called in `canvas.rs` `sync_view_to_document`); View › Fit All
   Artboards on Screen (Shift+F, new `view.hrFitAllArtboards`: `menu_catalog.rs`,

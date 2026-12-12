@@ -225,7 +225,9 @@ fn a_guide_belongs_to_its_board_and_moves_with_it() {
     let (mut s, _, b) = two_boards();
     let rb = rect_of(&s, b);
     let x = f64::from(rb.x0) + 20.0;
-    s.execute("view.newGuide", json!({"orientation": "vertical", "position": x})).unwrap();
+    // New Guide counts from the active board's ruler zero (its corner).
+    s.execute("view.newGuide", json!({"orientation": "vertical", "position": 20})).unwrap();
+    assert!(s.active().unwrap().doc.guides.vertical.contains(&x), "20 px from board B's ruler zero");
     assert_eq!(s.active().unwrap().doc.guides.board(true, x), Some(b), "a new guide joins the board it is made on");
     let moved = [i64::from(rb.x0) + 40, i64::from(rb.y0) + 30, i64::from(rb.width()), i64::from(rb.height())];
     s.execute("layer.artboard.set", json!({"layer": b.0, "rect": moved, "moveContents": true})).unwrap();
@@ -234,6 +236,59 @@ fn a_guide_belongs_to_its_board_and_moves_with_it() {
     let gx = f64::from(nb.x0) + 20.0;
     assert!(doc.guides.vertical.contains(&gx), "the guide moved with its board: {:?} vs board at {}", doc.guides.vertical, nb.x0);
     assert_eq!(doc.guides.board(true, gx), Some(b));
+}
+
+#[test]
+fn new_guide_positions_count_from_the_active_boards_ruler() {
+    let (mut s, _, b) = two_boards();
+    let rb = rect_of(&s, b);
+    let guides = |s: &Session| s.active().unwrap().doc.guides.clone();
+    s.execute("view.newGuide", json!({"orientation": "horizontal", "position": "50%"})).unwrap();
+    let mid = f64::from(rb.y0) + f64::from(rb.height()) / 2.0;
+    assert!(guides(&s).horizontal.contains(&mid), "50% is half of board B, from its top: {:?}", guides(&s).horizontal);
+    // A moved ruler zero moves where typed positions land.
+    s.execute("view.setRulerOrigin", json!({"x": f64::from(rb.x0) + 10.0, "y": f64::from(rb.y0)})).unwrap();
+    s.execute("view.newGuide", json!({"orientation": "vertical", "position": 5})).unwrap();
+    assert!(guides(&s).vertical.contains(&(f64::from(rb.x0) + 15.0)));
+    // Document pixels on request (a guide dragged from the ruler).
+    s.execute("view.newGuide", json!({"orientation": "vertical", "position": 7, "absolute": true})).unwrap();
+    assert!(guides(&s).vertical.contains(&7.0));
+}
+
+#[test]
+fn a_free_transform_released_over_another_board_moves_the_layer_there() {
+    let (mut s, a, b) = two_boards();
+    let layer = s.active().unwrap().active_layer.unwrap();
+    assert_eq!(board_of(&s, layer), Some(b));
+    let (ra, rb) = (rect_of(&s, a), rect_of(&s, b));
+    let dx = f64::from(ra.x0 - rb.x0);
+    // Without a release point the layer keeps its board, wherever the box ends.
+    s.execute("edit.transform", json!({"layer": layer.0, "matrix": [1, 0, 0, 1, dx, 0]})).unwrap();
+    assert_eq!(board_of(&s, layer), Some(b), "a box never changes board by itself");
+    s.execute("edit.transform", json!({"layer": layer.0, "matrix": [1, 0, 0, 1, 0, 0.5], "at": [f64::from(ra.x0) + 20.0, f64::from(ra.y0) + 20.0]}))
+        .unwrap();
+    assert_eq!(board_of(&s, layer), Some(a), "released over board A: the layer joins A, as a Move drag does");
+}
+
+#[test]
+fn image_rotation_turns_only_the_active_board_and_its_guides() {
+    let (mut s, a, b) = two_boards();
+    let (ra, rb) = (rect_of(&s, a), rect_of(&s, b));
+    s.execute("view.newGuide", json!({"orientation": "vertical", "position": 10})).unwrap();
+    s.execute("image.imageRotation.90cw", json!({})).unwrap();
+    let nb = rect_of(&s, b);
+    assert_eq!((nb.width(), nb.height()), (rb.height(), rb.width()), "board B turned");
+    assert_eq!(rect_of(&s, a).width(), ra.width(), "board A stays as it was");
+    let g = s.active().unwrap().doc.guides.clone();
+    assert!(g.vertical.is_empty(), "the vertical guide turned with the board: {g:?}");
+    assert_eq!(g.horizontal.len(), 1);
+    assert_eq!(g.board(false, g.horizontal[0]), Some(b));
+    assert!(g.horizontal[0] > f64::from(nb.y0) && g.horizontal[0] < f64::from(nb.y1), "still on board B");
+
+    s.execute("image.rotation.arbitrary", json!({"angle": 30})).unwrap();
+    let turned = rect_of(&s, b);
+    assert!(turned.width() > nb.width() && turned.height() > nb.height(), "board B grew to hold the turned picture");
+    assert_eq!((rect_of(&s, a).width(), rect_of(&s, a).height()), (ra.width(), ra.height()), "board A is untouched by Arbitrary");
 }
 
 /// A ratchet against the bug this fork had: features measuring "the canvas" with the hidden

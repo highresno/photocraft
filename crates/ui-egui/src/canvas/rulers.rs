@@ -391,7 +391,7 @@ pub fn finish_drag(app: &mut PhotocraftApp, d: GuideDrag) {
     let inside = !d.over_ruler && d.pointer >= 0.0 && d.pointer <= extent;
     let pos = (d.pos * 1000.0).round() / 1000.0;
     let _ = match (d.index, inside) {
-        (None, true) => app.run("view.newGuide", json!({"orientation": if shows {"vertical"}else{"horizontal"}, "position": pos})),
+        (None, true) => app.run("view.newGuide", json!({"orientation": if shows {"vertical"}else{"horizontal"}, "position": pos, "absolute": true})), // fork(artboards): document pixels
         (Some(i), true) => app
             .run("view.moveGuide", json!({"orientation": orientation,"toOrientation":if shows {"vertical"}else{"horizontal"}, "index": i, "position": pos}))
             .inspect(|_| {
