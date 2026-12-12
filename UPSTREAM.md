@@ -3047,6 +3047,7 @@ the same commit. Format:
   smaller slot; Linux (round) buttons are upstream's.
 
 ### Fill and stroke chips (since 2026-12-05)
+- Area: [docs/fork/vector-panels.md](docs/fork/vector-panels.md)
 - What: in Vector mode, or with a shape tool, a Pen or a path selection tool, the toolbar's
   foreground / background chips are Vector's Fill and Stroke: the front chip is the fill, the back
   one the stroke (drawn as a ring), None shows as a red slash. They show the selected shape's fill
@@ -3163,6 +3164,7 @@ the same commit. Format:
   (`xtask/src/layers.rs`, `// fork:` rows). On sync: keep those rows in `TABLE`.
 
 ### Merge Shapes panel (since 2026-12-05)
+- Area: [docs/fork/vector-panels.md](docs/fork/vector-panels.md)
 - What: `vector.pathfinder {op}` (engine, `cmd/hr_pathfinder_cmds.rs`): Unite, Minus Front,
   Intersect, Exclude, Divide, Trim, Merge, Crop, Outline, Minus Back on the selected vector shapes
   (or the shapes in a selected Vector layer), replaced by the results, each keeping its source's
@@ -3264,6 +3266,7 @@ the same commit. Format:
   and the per-layer choice.
 
 ### Pixel tools on vectors (since 2026-12-05)
+- Area: [docs/fork/vector-panels.md](docs/fork/vector-panels.md)
 - What: pixel tools on a vector shape or Vector layer no longer ask "Rasterize?". Brush, Pencil,
   Mixer Brush, Clone/Pattern Stamp, Healing, Spot Healing, Remove, Blur, Sharpen and Smudge paint
   on a new pixel layer right above, clipped to the shape (`vector.paintInside`); the sampling
@@ -3577,6 +3580,7 @@ the same commit. Format:
   the discard can go.
 
 ### Stroke panel (since 2026-12-05)
+- Area: [docs/fork/vector-panels.md](docs/fork/vector-panels.md)
 - What: Window › Stroke, a dockable panel (tab 5 of the Character group) laid out like Vector's
   Stroke panel: Weight with Vector's preset list, Cap, Corner + Limit, Align Stroke, Dashed Line
   with three dash/gap pairs (in px; stored in widths as Photo does), and for line shapes
@@ -3589,8 +3593,13 @@ the same commit. Format:
   `menu_catalog.rs` (Window row). Icons `assets/icons/dc-*.svg` copied from Vector
   (`icon_data.rs`, ATTRIBUTION.md).
 - On sync: if upstream adds its own stroke panel or changes `ShapeStroke`, map the panel to it.
+- 2026-12-12 (area review): Cap, Corner, Align, Limit and dashes change only shapes that already
+  have a stroke (greyed out while none does); before, they gave fill-only shapes a default 3 px
+  stroke in the fill's colour. Weight on a shape without a stroke adds one in the Stroke chip's
+  colour (`set_stroke`, `set_weight`, test in `hr_stroke_panel.rs`).
 
 ### Align panel like Vector's (since 2026-12-05)
+- Area: [docs/fork/vector-panels.md](docs/fork/vector-panels.md)
 - What: Window › Align now matches Vector's Align panel: Align Objects (with Horizontal &
   Vertical Align Center), Distribute Objects, Distribute Spacing with a spacing value, and Align
   To Selection / Key Object / Artboard. The key object is the active layer (last clicked) and
@@ -3741,6 +3750,7 @@ the same commit. Format:
   renames.
 
 ### Paint on a new layer above (since 2026-12-06)
+- Area: [docs/fork/vector-panels.md](docs/fork/vector-panels.md)
 - What: painting a Smart Object, type layer or fill layer no longer asks "must be rasterized".
   Brush, Pencil, Mixer Brush, Clone/Pattern Stamp, Healing, Spot Healing, Remove, Blur, Sharpen,
   Smudge, Paint Bucket and classic Gradient add an empty pixel layer right above
@@ -4415,6 +4425,7 @@ the same commit. Format:
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Gradient chips stay inside their box (since 2026-12-09)
+- Area: [docs/fork/vector-panels.md](docs/fork/vector-panels.md)
 - What: a gradient in a Fill or Stroke chip (Properties › Appearance, the contextual task bar,
   the options bar, the toolbar's Fill/Stroke chips) is clipped to the chip's rounded box or
   circle, like a colour chip; before, the ramp was a square drawn past the rounded border.
