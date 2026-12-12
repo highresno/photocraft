@@ -225,6 +225,7 @@ the same commit. Format:
   one Magnus expects.
 
 ### Every feature in Search (since 2026-12-09)
+- Area: [docs/fork/search-names.md](docs/fork/search-names.md)
 - What: Search (Ctrl+Space) lists every command the fork adds, not only menu items: the 15
   vector effects (Roughen, Symmetry, Offset Path…, under "Effects › Vector Effects"), Generative
   Fill (opens its dialog), Apply All Effects / Apply Vector Effects, Shy Layer, Paint Inside,
@@ -454,6 +455,7 @@ the same commit. Format:
   Not covered yet: a move made with Free Transform's box stays on its board (no pointer rule).
 
 ### Feature names and search aliases (since 2026-12-08)
+- Area: [docs/fork/search-names.md](docs/fork/search-names.md)
 - What: one row per feature in `FEATURES` (`crates/ui-egui/src/hr_labels.rs`): command id, the
   name Magnus sees when it differs from the code's label, and search aliases (other apps' names:
   Camera Raw Filter, Layer Style, Refine Edge, Canvas Size, Trim Paths, Repeater…). A renamed
@@ -471,6 +473,9 @@ the same commit. Format:
   English names via `tr_id`), `panels/hr_vector_fx_list.rs` (new), `panels/hr_vector_fx_ui.rs`,
   `panels/hr_vector_fx_more_ui.rs` (their tables removed), `menus/hr_effects_tabs.rs`; engine
   `cmd/hr_vector_fx.rs` (`more_spec!`). `FORK.md`, `GLOSSARY.md`, `COMPONENTS.md`.
+- Tools (2026-12-12): tool rows read their aliases by `tools.select.*` id (rows in `FEATURES`:
+  Selection Tool, Pan, Rotate Canvas, AI Remove…), show the key set in Keyboard Shortcuts, and a
+  pick switches tools through `tool_memory::select` like the toolbar.
 - On sync: if upstream extends `SEARCH_KEYWORDS`, Search picks it up by itself. If upstream gives
   its search aliases, keep ours in `FEATURES` and add theirs.
 
@@ -663,6 +668,7 @@ the same commit. Format:
   for layers, add it to the Layers panel menu instead.
 
 ### One label table, glossary and component map (since 2026-12-07)
+- Area: [docs/fork/search-names.md](docs/fork/search-names.md)
 - What: every display name that differs from upstream lives in one table,
   `crates/ui-egui/src/hr_labels.rs` (whole-string renames like Shape → Vector, the Filter menu
   shown as Effects, Layer Style / Smart Filter → Effects in menus and Search). `GLOSSARY.md` lists
@@ -2426,6 +2432,7 @@ the same commit. Format:
   icon sizes or files, render them from our `photocraft.svg` (`packaging/icons.sh`).
 
 ### Search on Ctrl+Space (since 2026-12-04)
+- Area: [docs/fork/search-names.md](docs/fork/search-names.md)
 - What: Edit › Search (the command search box) opens with a tap of Ctrl+Space instead of Ctrl+F,
   and appears at the mouse pointer (kept on screen) instead of top centre. Ctrl+Space held while
   clicking or dragging is still the temporary Zoom In, as in Photoshop. A tap is press and release
@@ -2442,6 +2449,7 @@ the same commit. Format:
   Magnus only if upstream gives Ctrl+Space a new meaning.
 
 ### Command search with favorites (since 2026-12-05)
+- Area: [docs/fork/search-names.md](docs/fork/search-names.md)
 - What: the Ctrl+Space search is redesigned. A proper search field (centred icon and text,
   accent border while typing, Esc key cap). Each row has an icon, the command's real name
   ("Delete Layer", not "Layer"), its menu path as a muted breadcrumb, and its shortcut as key

@@ -30,6 +30,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Layouts (title bar) | workspaces, `hr_layout_switcher` | `panels/hr_layout_switcher.rs` | Photoshop: Workspaces |
 | Update button / Updates popover | `hr_update` | `crates/ui-egui/src/hr_update/` | Stable = `main`, Experimental = `experimental` |
 | Search (Ctrl+Space) | command palette, `hr_palette`; extras `hr_search` | `dialogs/hr_palette.rs`, `hr_search.rs`, engine `cmd/hr_registry.rs` | lists every fork command |
+| Favorites, Recent (in Search) | `Preferences::dialogs["hr.search"]` (`favorites`, `recent`); `palette-recent` | `dialogs/hr_palette.rs` | star or Ctrl+D; docs/fork/search-names.md |
 | New Document tab | `hr_new_tab` | `canvas/tabs/hr_new_tab.rs` | New dialog |
 
 ## Layers
