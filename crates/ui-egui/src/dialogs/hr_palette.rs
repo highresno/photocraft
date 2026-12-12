@@ -163,7 +163,15 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
             // fork(search-names): Magnus's names in English too (UPSTREAM.md › Feature names and search aliases).
             let name_en = display_name_en(crate::i18n::tr_id(Lang::EN, &m.id, &m.label), &m.path, ambiguous);
             let local_label = clean(crate::i18n::tr_id(lang, &m.id, &m.label));
-            let local_path: Vec<String> = m.path.iter().map(|p| crate::i18n::tr(lang, crate::menus::top_title(p)).to_string()).collect(); // fork(live-effects, search-names): top_title
+            let local_path: Vec<String> = m
+                .path
+                .iter()
+                .enumerate()
+                .map(|(i, p)| {
+                    let parent = i.checked_sub(1).and_then(|j| m.path.get(j)).map(String::as_str);
+                    crate::i18n::tr(lang, crate::hr_labels::submenu(parent, crate::menus::top_title(p))).to_string()
+                })
+                .collect(); // fork(live-effects, search-names): top_title, submenu names
             let name = if lang == Lang::EN {
                 name_en.clone()
             } else if m.path.len() > 1 && (ambiguous || name_en != clean(&m.label)) {

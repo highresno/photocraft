@@ -32,7 +32,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Export video… | `anim.exportVideo` | `engine/src/cmd/hr_export_cmds.rs` | Render, Render Queue (aliases) |
 | Focus Mode | `window.hrFocusMode`, `Panels::hr_focus`, `hr_focus_windows` (per layout) | `panels/hr_focus_mode.rs`, docs/fork/panels.md | Tab key; search: Zen Mode, Hide UI |
 | Tool wheel | `hr_tool_wheel` | `tools/hr_tool_wheel.rs` | pie toolbar (hold Q) |
-| Layouts (title bar), Window › Workspace | workspaces (`Preferences::workspaces`), `hr_layout_switcher`, `workspace_ui::hr_*` | `panels/hr_layout_switcher.rs`, `menus/workspace_ui.rs`, docs/fork/panels.md | Photoshop: Workspaces |
+| Layouts (title bar), Window › Layouts | workspaces (`Preferences::workspaces`), `hr_layout_switcher`, `workspace_ui::hr_*` | `panels/hr_layout_switcher.rs`, `menus/workspace_ui.rs`, `hr_labels::submenu`, docs/fork/panels.md | Photoshop: Workspaces; Window › Workspace (until 2026-12-12) |
 | Default (layout) | `Essentials` preset, `window.workspace.essentials` | `menus/workspace_ui.rs` | Essentials (upstream) |
 | Save as New Layout…, Delete Layout…, Rename Layout…, Lock Layout, Reset to Default | `window.workspace.newWorkspace` / `deleteWorkspace` / `renameWorkspace` / `lockWorkspace` / `resetWorkspace` | names in `hr_labels.rs` FEATURES | New/Delete/Lock Workspace, Reset Workspace (upstream); Save Layout… (until 2026-12-12) |
 | Update button / Updates popover | `hr_update` | `crates/ui-egui/src/hr_update/` | Stable = `main`, Experimental = `experimental` |

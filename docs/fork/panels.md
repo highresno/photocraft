@@ -17,7 +17,8 @@ Slug: `panels` · Code tag: `fork(panels)` · Last reviewed: 2026-12-12
 - **Layouts.** The title-bar switcher (layout icon, name, chevron, accent dot when the panels
   moved since saving) lists **Default** (upstream's Essentials preset) and Magnus's saved layouts,
   each with a small picture and the panels it holds, then Save Changes to "name", Revert to Saved
-  (or Reset to Default), Save as New Layout…, Rename…, Delete…. Window › Workspace has the same:
+  (or Reset to Default), Save as New Layout…, Rename…, Delete…. Window › Layouts (upstream's
+  Workspace submenu, renamed 2026-12-12) has the same:
   Default, his layouts, Reset to Default, Save as New Layout…, Rename Layout…, Delete Layout…,
   Lock Layout. Upstream's other presets are hidden. Deleting the current layout goes back to
   Default. UPSTREAM.md › Layouts: one Default plus my own, › Title bar: layout menu and update
@@ -197,3 +198,4 @@ Slug: `panels` · Code tag: `fork(panels)` · Last reviewed: 2026-12-12
 - 2026-12-12: area review: layout switches keep Focus Mode and its windows; rename/delete/save-as
   carry them (`82bffc04f`); dead switcher code removed (`b1930e4ce`); Window › Workspace names
   in FEATURES (`30ea2ddc9`); hooks tagged `fork(panels)`.
+- 2026-12-12: Window › Workspace shows as Window › Layouts (`hr_labels::submenu`).

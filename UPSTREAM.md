@@ -2477,6 +2477,10 @@ the same commit. Format:
   Default, Save as New Layout…, Delete Layout…, Lock Layout, with Photoshop's Workspace names as
   search aliases), so the menu, Search and the title-bar switcher say the same; the switcher's
   "Reset Default" reads "Reset to Default".
+- 2026-12-12: the submenu itself reads **Window › Layouts** (Magnus approved the review). Code,
+  ids and menu paths keep "Workspace"; `hr_labels::submenu` / `shown_path` rename it where menu
+  paths are shown (`menus/render.rs` two `fork(search-names)` lines, `menus/search.rs` two,
+  `dialogs/hr_palette.rs` breadcrumb). Search still finds it by "Workspace".
 - Area: [docs/fork/panels.md](docs/fork/panels.md)
 - On sync: keep the switcher to Default + saved layouts + actions. If upstream adds presets,
   hide them too. `HR_LAYOUTS = false` brings upstream's switcher back. Saved layouts live in

@@ -37,7 +37,8 @@ pub(super) fn render_level_rows(ui: &mut egui::Ui, items: &[&MenuItem], depth: u
                     let name = it.path.get(depth).map(String::as_str)?;
                     (!subs.contains(&name)).then(|| {
                         subs.push(name);
-                        (crate::i18n::tr(lang, name).to_string(), name)
+                        let parent = depth.checked_sub(1).and_then(|d| it.path.get(d)).map(String::as_str);
+                        (crate::i18n::tr(lang, crate::hr_labels::submenu(parent, name)).to_string(), name) // fork(search-names): submenu names
                     })
                 }
             })
@@ -96,7 +97,8 @@ pub(super) fn render_level_rows(ui: &mut egui::Ui, items: &[&MenuItem], depth: u
             let child: Vec<&MenuItem> = items.iter().copied().filter(|c| c.path.len() > depth && c.path[depth] == name).collect();
             let enabled = submenu_enabled(&child);
             let mnemonic = mnemonics.get(next_row).copied().flatten();
-            let shown = shown_labels.get(next_row).cloned().unwrap_or_else(|| crate::i18n::tr(lang, name).to_string());
+            let parent = depth.checked_sub(1).and_then(|d| it.path.get(d)).map(String::as_str);
+            let shown = shown_labels.get(next_row).cloned().unwrap_or_else(|| crate::i18n::tr(lang, crate::hr_labels::submenu(parent, name)).to_string()); // fork(search-names)
             next_row += 1;
             let title = crate::menu_keys::menu_row_text(ui, false, &shown, mnemonic.filter(|_| nav.underline));
             ui.add_enabled_ui(enabled, |ui| {

@@ -288,6 +288,26 @@ pub(crate) fn top_menu(top: &str) -> &str {
     }
 }
 
+/// The name a submenu shows, by its parent menu: Window › Workspace reads "Layouts", like
+/// everything else about layouts (Magnus 2026-12-12). Code and menu paths keep "Workspace".
+pub(crate) fn submenu<'a>(parent: Option<&str>, name: &'a str) -> &'a str {
+    match (parent, name) {
+        (Some("Window"), "Workspace") => "Layouts",
+        _ => name,
+    }
+}
+
+/// Every segment of a menu path as shown (translated, with [`submenu`]'s names).
+pub(crate) fn shown_path(lang: crate::i18n::Lang, path: &[String]) -> Vec<String> {
+    path.iter()
+        .enumerate()
+        .map(|(i, seg)| {
+            let parent = i.checked_sub(1).and_then(|p| path.get(p)).map(String::as_str);
+            crate::i18n::tr(lang, submenu(parent, seg)).to_string()
+        })
+        .collect()
+}
+
 /// One segment of an engine command's menu path: the Smart Filter menu joined Layer Style (shown
 /// as Effects), so its commands land in the same submenu as the catalogue's rows.
 pub(crate) fn menu_segment(s: &str) -> &str {
@@ -328,5 +348,7 @@ mod tests {
         assert_eq!(super::english("Drop Shadow"), None);
         assert_eq!(super::top_menu("Filter"), "Effects");
         assert_eq!(super::top_menu("Layer"), "Layer");
+        assert_eq!(super::submenu(Some("Window"), "Workspace"), "Layouts");
+        assert_eq!(super::submenu(None, "Workspace"), "Workspace");
     }
 }

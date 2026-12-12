@@ -39,7 +39,7 @@ pub fn search_items<'a>(items: &'a [MenuItem], query: &str, lang: crate::i18n::L
     }
     let rank = |it: &MenuItem| {
         let english = search_rank(q, &it.label, &it.path);
-        let path: Vec<String> = it.path.iter().map(|p| crate::i18n::tr(lang, p).to_string()).collect();
+        let path: Vec<String> = crate::hr_labels::shown_path(lang, &it.path); // fork(search-names): submenu names
         let local = search_rank_in(lang, q, &translated_menu_label(lang, it), &path);
         english.into_iter().chain(local).min()
     };
@@ -125,7 +125,7 @@ pub(super) fn menu_search(ui: &mut egui::Ui, field: SearchField, items: &[MenuIt
             ui.weak(crate::i18n::tr(lang, "No matching commands"));
         }
         for it in results {
-            let mut trail: Vec<String> = it.path.iter().skip(usize::from(skip_top)).map(|p| crate::i18n::tr(lang, p).to_string()).collect();
+            let mut trail: Vec<String> = crate::hr_labels::shown_path(lang, &it.path).into_iter().skip(usize::from(skip_top)).collect(); // fork(search-names)
             trail.push(translated_menu_label(lang, it));
             let mut b = egui::Button::new(trail.join(" › "));
             if let Some(sc) = &it.shortcut {
