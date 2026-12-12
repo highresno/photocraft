@@ -2512,6 +2512,7 @@ the same commit. Format:
   the original; `hr_xform::original(layer)` gives the source and map.
 
 ### Sharp type and shapes when zoomed in (since 2026-12-05)
+- Area: [docs/fork/vector-layers.md](docs/fork/vector-layers.md)
 - What: past 100 % zoom, when the part in view holds type, shape layers or vector masks, Photo
   composites that part again in the background at the zoom's scale (pixel layers as they are,
   Nearest Neighbor; type, shapes, smart objects and layer styles re-rendered from their vector
@@ -3023,6 +3024,7 @@ the same commit. Format:
   makes (history names, default layer names) are not renamed.
 
 ### One vector layer type (since 2026-12-06)
+- Area: [docs/fork/vector-layers.md](docs/fork/vector-layers.md)
 - What: in the app every shape layer lives in a Vector layer. A shape layer outside one (from an
   opened PSD/SVG/PDF/Affinity file, dragged out of a group, Ungroup, Type to Shape, Pathfinder on
   loose shapes...) is wrapped in its own Vector layer named after it, in the same History step
@@ -3043,6 +3045,7 @@ the same commit. Format:
   `add_document`; tests and the CLI leave it off (only the app calls `set_enabled`).
 
 ### Emptied Vector layers go away (since 2026-12-06)
+- Area: [docs/fork/vector-layers.md](docs/fork/vector-layers.md)
 - What: in the app, a Vector layer whose last shape is deleted, cut or moved out is removed in
   the same History step (Undo brings both back). If it was the active layer, the layer below it
   (else above, else its parent) becomes active. A Vector layer that was already empty stays.
@@ -3053,6 +3056,7 @@ the same commit. Format:
 - On sync: keep the call next to `adopt_loose_if_enabled` if upstream reworks `edit_with`.
 
 ### Vector layers (since 2026-12-05)
+- Area: [docs/fork/vector-layers.md](docs/fork/vector-layers.md)
 - What: a Vector layer is a layer group marked in its own XMP packet
   (`hrphoto:layerType="vector"`), shown in the Layers panel with the spline icon and the kind
   "Vector Layer", collapsed. In the app, every new shape (shape tools, Pen in Vector mode, Path to
@@ -3069,6 +3073,7 @@ the same commit. Format:
   `insert_shape` call. Next steps: merge shapes inside a Vector layer, Align and Shape Builder.
 
 ### Vector path engine (since 2026-12-05)
+- Area: [docs/fork/vector-layers.md](docs/fork/vector-layers.md)
 - What: Vector's geometry and path-operation crates, copied from highresno/vector
   (`crates/geom`, `crates/pathops`) into `crates/hr-vgeom` and `crates/hr-pathops`, package names
   kept (`vectorcraft-geom`, `vectorcraft-pathops`) so the code is unchanged. Their property tests
@@ -3344,10 +3349,12 @@ the same commit. Format:
   `place`), check the mapping in `hr_smart_unpack::contents`.
 
 ### Vector layer thumbnails (since 2026-12-05)
+- Area: [docs/fork/vector-layers.md](docs/fork/vector-layers.md)
 - What: in the Layers panel a shape layer's thumbnail shows its whole shape (fill and stroke),
   fitted into the square with a small margin over a checkerboard, instead of a cover-cropped crop
   of its bounds (a rectangle filled the box). A Vector layer shows all its visible shapes together
-  the same way, instead of the spline icon (kept for an empty Vector layer).
+  the same way, instead of the spline icon (kept for an empty Vector layer). Since 2026-12-12 the
+  shapes inside show at their own Opacity and Fill (and their groups' Opacity).
 - Why: Magnus wants the thumbnails of his Vector app (fitted, whole shape).
 - Files: `crates/ui-egui/src/app/hr_vector_thumbs.rs` (new; `pub(crate) mod` in `app.rs`), and a
   `// fork:` early branch at the top of `draw_layer_thumb` in `ui-egui/src/panels/layer_row.rs`.

@@ -31,7 +31,7 @@ log for upstream syncs; each of its entries belongs to one area below.
 | 8 | Layer locks | `locks` | [locks.md](locks.md) | no |
 | 9 | Masks (vector-mask overlay, Expand, Select and Mask on effect masks) | `masks` | [masks.md](masks.md) | no |
 | 10 | Transform (non-destructive layers, Move tool box, Reset Transform) | `transform` | [transform.md](transform.md) | no |
-| 11 | Vector layers and vector engine (one layer type, sharp zoom, `hr-*` geometry crates) | `vector-layers` | [vector-layers.md](vector-layers.md) | no |
+| 11 | Vector layers and vector engine (one layer type, sharp zoom, `hr-*` geometry crates) | `vector-layers` | [vector-layers.md](vector-layers.md) | 2026-12-12 |
 | 12 | Vector tools (pen/path, Shape Builder, Scissors, Live Corners, Join, linked shapes) | `vector-tools` | [vector-tools.md](vector-tools.md) | no |
 | 13 | Vector panels (Stroke, Align, Merge Shapes, fill/stroke chips, gradients) | `vector-panels` | [vector-panels.md](vector-panels.md) | no |
 | 14 | Live Effects core (effect list, effect layers, Effects menu, live adjustments, async renders) | `live-effects` | [live-effects.md](live-effects.md) | no |

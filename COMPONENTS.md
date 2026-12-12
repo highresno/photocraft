@@ -70,6 +70,6 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 |---|---|---|
 | Every user action | a command in `crates/engine` (`*_cmds.rs` / `cmd/hr_*.rs`) | UI dispatches by id |
 | Layer locks | engine central guard `hr_lock_guard` (Lock All, Pixels, Position; jobs too; mixed selections skip locked layers) | don't re-check locks in tools; refusals show the locked toast with Unlock |
-| Vector layer test | `photocraft_engine::hr_vector_layer::is_vector_layer` | |
+| Vector layer test | `photocraft_engine::hr_vector_layer::is_vector_layer` (Vector layer), `is_vector_kind` (Vector layer or shape), `owner`, `object_of`, `insert_shape` | never repeat the XMP or Shape checks; area doc `docs/fork/vector-layers.md` |
 | Adjustment Layer test | `fx_layer_cmds::is_effect` | |
 | A layer's original size and angle | `photocraft_engine::cmd::hr_orient_cmds::of` / `parts` | pixel layers with a kept original, smart objects; the turned box and Properties read it |
