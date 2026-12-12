@@ -698,6 +698,10 @@ the same commit. Format:
   `dialogs.rs` (module and the `hr_card_prompt::show` hook at the top of the dialog loop).
 - On sync: if upstream adds a new small confirmation, add it to `hr_card_prompt::card`. If upstream
   changes these prompts' fields (`message`, `choice`, `skip`, `canApply`), update `card`.
+- 2026-12-12: one wording: every "Don't show again" box (cards, alerts, TIFF Options, Delete Note)
+  shows "Don't ask again", like the Smart Object prompt. One `exact` row in `hr_labels.rs`; the
+  code keeps upstream's text. Two kittest label lookups updated (`delete_anchor_live_shape_tests`,
+  `tiff_options_tests`).
 
 ### Canvas menus use the layer menu (since 2026-12-07)
 - Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)

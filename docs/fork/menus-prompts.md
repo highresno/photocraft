@@ -21,7 +21,7 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
   prompt at the pointer.
 - **Small questions as menu cards** in the middle of the window, same look as the save prompt:
   a mask dropped on the trash (Apply / Delete (D) / Cancel, or Delete / Cancel), Delete Anchor
-  Point on a live shape (Yes / No, Don't show again), Save's two "Replace?" questions, and the
+  Point on a live shape (Yes / No, Don't ask again), Save's two "Replace?" questions, and the
   Rasterize question (Rasterize / Convert to Smart Object, R / S; Convert first on vector
   layers). Enter = first row, Esc or a click outside = Cancel; the card is modal like every other
   dialog. UPSTREAM.md › Prompts as menu cards.
@@ -199,7 +199,6 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
   Same result, different code.
 - `hr_menu_prompt` has literal colours (white-alpha key chips, shadow) and sizes instead of
   tokens; one place, but not themeable.
-- Card prompts say "Don't show again", the Smart Object prompt "Don't ask again".
 - `NO_SELECTION_MENU` now only shows without an active layer, where all its layer rows are greyed.
 - Context bar actions with an empty label show the command's own name (menu catalogue or engine
   label through `i18n::tr_id`, so `hr_labels` renames reach the bar); about half keep a shorter
@@ -223,3 +222,4 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
 - 2026-12-12: invisible cleanup: one `hr_menu_prompt::card` for the three prompt cards (the Smart
   Object prompt is now modal like the others); context bar names from the command where the bar
   had the same name.
+- 2026-12-12: every "Don't show again" box reads "Don't ask again" (one `hr_labels` row).

@@ -59,7 +59,7 @@ fn a_click_on_a_live_shape_anchor_asks_with_yes_no_and_an_unticked_box() {
     h.get_by_label(QUESTION);
     h.get_by_label("Yes");
     h.get_by_label("No");
-    h.get_by_label("Don't show again");
+    h.get_by_label("Don't ask again");
     // Enter is Yes.
     h.key_press(egui::Key::Enter);
     h.run_steps(5);

@@ -146,7 +146,7 @@ fn dont_show_again_clears_the_layered_tiff_preference() {
     h.state_mut().run("layer.new.layer", json!({})).unwrap();
     h.state_mut().save_as(Some("t.tif".into())).unwrap();
     h.run_steps(4);
-    h.get_by_label("Don't show again").click();
+    h.get_by_label("Don't ask again").click();
     h.run_steps(2);
     h.key_press(Key::Enter);
     h.run_steps(3);

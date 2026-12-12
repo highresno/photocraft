@@ -272,6 +272,8 @@ fn exact(s: &str) -> Option<&'static str> {
         // Every pixel mask is a Layer Mask, wherever it sits (UPSTREAM.md › One mask system)
         "Effect Mask" => "Layer Mask",
         "Effects Mask" => "Layer Mask",
+        // One word for every "don't bring this up again" box (Magnus 2026-12-12)
+        "Don't show again" => "Don't ask again",
         // fork(image-trace): Image Trace dialog fields whose key reads wrong as words
         "Ai Cleanup" => "AI Clean-Up",
         "Snap Curves To Lines" => "Snap Curves to Lines",

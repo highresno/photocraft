@@ -21,6 +21,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 
 | UI name | Code name | Where | Old UI names / notes |
 |---|---|---|---|
+| Don't ask again (box on prompts and alerts) | upstream's "Don't show again", `dont_show_again.rs`, `skip` fields | `hr_labels.rs` `exact` | Don't show again (until 2026-12-12) |
 | Imagine | `photocraft` (crates, folders, settings), `APP_NAME` | `crates/ui-egui/src/lib.rs`, `hr_app_name.rs` | Photo (2026-12-04..06), PhotoCraft (upstream) |
 | Pixel / Vector / Animation (switch) | `ToolOptions::hr_vector_toolbar`, `hr_anim_mode`; `hr_anim::Mode`; commands `view.hrPixelMode`, `view.hrVectorMode`, `view.hrAnimationMode` | `panels/hr_mode_switch.rs` (look, title bar + tool wheel), `panels/hr_vector_toolbar.rs` | toolbar mode |
 | Animation mode | `hr_anim`; command `view.hrAnimationMode` | `panels/hr_anim.rs`, `crates/engine/src/cmd/hr_anim*` | third mode |
