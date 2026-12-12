@@ -460,14 +460,15 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
         .collect();
     for tool in crate::state::Tool::ALL {
         let label = tl!(tool.label()).to_string();
-        let key = tool.key();
+        // The tool's key as Keyboard Shortcuts has it now, not only its default letter.
+        let keys = crate::tool_shortcuts::shortcut(app, tool).as_deref().map(key_caps).unwrap_or_default();
         out.push(Entry {
             id: format!("tool:{tool:?}"),
             name: label,
             name_en: tool.label().to_string(),
             path: String::new(),
             path_en: String::new(),
-            keys: if key == '\0' { Vec::new() } else { vec![key.to_string()] },
+            keys,
             icon: icons::tool_icon(tool),
             hint: None,
             aliases: crate::hr_labels::aliases(&format!("tool:{tool:?}")),
