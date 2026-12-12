@@ -1,7 +1,8 @@
 //! fork(vector-panels): Window › Stroke, Vector's Stroke panel on Photo's shape strokes (UPSTREAM.md › Stroke
 //! panel). Weight (with Vector's preset list), Cap, Corner and Limit, Align Stroke, Dashed Line
 //! with three dash/gap pairs, and arrowheads for line shapes. It edits the selected vector shapes
-//! (and every shape in a selected Vector layer) through `shape.edit`, one History step per
+//! (and every shape in a selected Vector layer) through `shape.edit` (the shared
+//! `hr_shape_paint::edit_each`, as the chips and options bar do), one History step per
 //! gesture, and shows the top one's values. Photo has no width profiles or arrowhead library, so
 //! Vector's Profile row and arrowhead picker are left out.
 
@@ -11,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::PhotocraftApp;
 use crate::theme::Tokens;
+use crate::tools::hr_shape_paint::edit_each;
 
 /// Vector's pixel weight presets (`panels/stroke.rs` PX_PRESETS).
 const PRESETS: [f64; 16] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 24.0, 48.0];
@@ -72,7 +74,7 @@ fn stroked(t: &Target) -> bool {
     t.stroke.as_ref().is_some_and(|s| s.width > 0.0)
 }
 
-fn report(app: &mut PhotocraftApp, r: Result<Value, String>) {
+fn report<T>(app: &mut PhotocraftApp, r: Result<T, String>) {
     if let Err(e) = r {
         app.ui.status = e;
         app.ui.status_error = true;
@@ -82,10 +84,8 @@ fn report(app: &mut PhotocraftApp, r: Result<Value, String>) {
 /// Sets `stroke` fields on every stroked target. A shape without a stroke stays without one
 /// (Cap, Corner, Align and dashes would otherwise add a default stroke to it).
 fn set_stroke(app: &mut PhotocraftApp, targets: &[Target], fields: Value, key: &str) {
-    for t in targets.iter().filter(|t| stroked(t)) {
-        let r = app.run("shape.edit", json!({"layer": t.id.0, "stroke": fields.clone(), "coalesce": key}));
-        report(app, r);
-    }
+    let r = edit_each(app, targets, key, |t| stroked(t).then(|| (t.id, json!({"stroke": fields.clone()}))));
+    report(app, r);
 }
 
 /// A number field that accepts math (Magnus's rule for every number field). Returns the new
@@ -277,15 +277,15 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
 /// in the fill's.
 fn set_weight(app: &mut PhotocraftApp, targets: &[Target], w: f64, key: &str) {
     let chip = app.session.tools.background;
-    for t in targets {
+    let r = edit_each(app, targets, key, |t| {
         let p = match (&t.line, &t.stroke) {
-            (Some(_), None) => json!({"layer": t.id.0, "weight": w, "coalesce": key}),
-            (None, None) => json!({"layer": t.id.0, "stroke": {"width": w, "color": chip}, "coalesce": key}),
-            _ => json!({"layer": t.id.0, "stroke": {"width": w}, "coalesce": key}),
+            (Some(_), None) => json!({"weight": w}),
+            (None, None) => json!({"stroke": {"width": w, "color": chip}}),
+            _ => json!({"stroke": {"width": w}}),
         };
-        let r = app.run("shape.edit", p);
-        report(app, r);
-    }
+        Some((t.id, p))
+    });
+    report(app, r);
 }
 
 /// Arrowheads for line shapes: start and end on or off, swap, and their width and length scale.
@@ -337,14 +337,12 @@ fn arrowheads(app: &mut PhotocraftApp, ui: &mut Ui, targets: &[Target]) {
 }
 
 fn edit_lines(app: &mut PhotocraftApp, lines: &[&Target], fields: Value, key: &str) {
-    for t in lines {
+    let r = edit_each(app, lines, key, |t| {
         let mut p = fields.clone();
-        p["layer"] = json!(t.id.0);
         p["kind"] = json!("line");
-        p["coalesce"] = json!(key);
-        let r = app.run("shape.edit", p);
-        report(app, r);
-    }
+        Some((t.id, p))
+    });
+    report(app, r);
 }
 
 #[cfg(test)]

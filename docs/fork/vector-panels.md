@@ -68,7 +68,7 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
 **One place per rule.**
 - What "selected shapes" are, the vector context, chips' shown paint, swap/default/None, and the
   multi-shape `shape.edit`: `tools/hr_shape_paint.rs` (`vector_context`, `targets`,
-  `direct_picks`, `sync`, `adopt`, `paint_changed`, `edit_all`, `swap`, `defaults`, `set_none`,
+  `direct_picks`, `sync`, `adopt`, `paint_changed`, `edit_all`, `edit_each`, `swap`, `defaults`, `set_none`,
   `shown`, `mixed`, `paint_chip`). Every caller (toolbar, apply_color, options bar, Properties,
   Color Picker, tool wheel, Style Picker, shortcuts) goes through it.
 - Panel buttons and hints: `panels/hr_vector_panels.rs` `icon_button`, `hint` (COMPONENTS.md; also
@@ -80,7 +80,8 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
 ## Files
 
 - **Own files** (delete on removal):
-  - `crates/ui-egui/src/panels/hr_stroke_panel.rs` - Stroke panel (+ test).
+  - `crates/ui-egui/src/panels/hr_stroke_panel.rs` - Stroke panel (+ test); edits through
+    `hr_shape_paint::edit_each`, the loop `edit_all` uses too.
   - `crates/ui-egui/src/panels/hr_vector_panels.rs` - Align and Pathfinder panels, shared
     `icon_button`/`hint`.
   - `crates/ui-egui/src/tools/hr_shape_paint.rs` - Fill/Stroke chips logic, drawing, tests.
@@ -157,7 +158,8 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
 - A new stroke option goes in `hr_stroke_panel.rs` through `set_stroke` (stroked shapes only) and
   upstream `shape.edit` params; a new paint behaviour in `hr_shape_paint.rs` so every surface
   (chips, options bar, Properties, Color Picker) gets it at once. Never call `shape.edit` for
-  fill/stroke from a new place without `edit_all`.
+  fill/stroke from a new place without `edit_all` (or `edit_each` when each shape needs its own
+  fields, as the Stroke panel does).
 - New Align or Pathfinder operations: engine first (`hr_align.rs`, `hr_pathfinder_cmds.rs`, with
   a graceful-failure test), then a button through `icon_button`.
 - Shape gradients: extend `hr_vector_paint_cmds.rs` helpers, not `gradient_ui.rs`.
@@ -185,8 +187,6 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
 - Pathfinder Options and Align To live in egui UI memory, not Preferences (lost if that resets).
 - The chips copy the selected shape's paint into the foreground/background colours, so in Vector
   mode the pixel colours are overwritten; leaving Vector mode does not restore them.
-- Stroke panel edits each shape with its own `shape.edit` (coalesced into one step) while chips
-  use `edit_all`; two paths for "edit every selected shape".
 - The name "Pathfinder" is Illustrator's feature name (Magnus's choice; upstream's naming rule
   would avoid it).
 
@@ -198,3 +198,5 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
 - 2026-12-09: chips follow a targeted mask; gradient chips clipped to their box.
 - 2026-12-12: area review: tags, this doc, Stroke panel no longer adds strokes from Cap/Corner/
   Align, Pathfinder one-shape hint, chip tokens, search aliases.
+- 2026-12-12: invisible cleanup: the Stroke panel and `edit_all` share one "edit every selected
+  shape" loop (`edit_each`).

@@ -365,11 +365,11 @@ pub(crate) fn edit_all(app: &mut PhotocraftApp, mut p: Value) -> Result<Value, S
     };
     p["coalesce"] = json!(key);
     let out = app.run("shape.edit", p)?;
-    for (id, _, stroke) in &shapes {
+    edit_each(app, &shapes, &key, |(id, _, stroke)| {
         if id.0 == primary {
-            continue;
+            return None;
         }
-        let mut q = json!({"layer": id.0, "coalesce": key});
+        let mut q = json!({});
         for (k, v) in &shared {
             q[*k] = v.clone();
         }
@@ -380,9 +380,23 @@ pub(crate) fn edit_all(app: &mut PhotocraftApp, mut p: Value) -> Result<Value, S
         {
             s.remove("width");
         }
+        Some((*id, q))
+    })?;
+    Ok(out)
+}
+
+/// fork(vector-panels): one edit on several selected shapes, as one History step `key`. `params` gives a
+/// shape's `shape.edit` fields (`layer` and `coalesce` are added here), or `None` to leave that
+/// shape alone. [`edit_all`] (options bar, Properties, Fill/Stroke chips) and the Stroke panel
+/// both edit through here; stops at the first error.
+pub(crate) fn edit_each<T>(app: &mut PhotocraftApp, shapes: &[T], key: &str, params: impl Fn(&T) -> Option<(LayerId, Value)>) -> Result<(), String> {
+    for t in shapes {
+        let Some((id, mut q)) = params(t) else { continue };
+        q["layer"] = json!(id.0);
+        q["coalesce"] = json!(key);
         app.run("shape.edit", q)?;
     }
-    Ok(out)
+    Ok(())
 }
 
 /// Whether the selected shapes' stroke widths differ (the options bar and Properties then show an

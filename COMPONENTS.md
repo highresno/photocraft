@@ -31,6 +31,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Box of a header control (Layers header: type menu, view, All Artboards, fold) | `panels/hr_layers_finder.rs` `field_box`; size/gap `layers::HR_GRID_BTN`, `HR_GRID_GAP` | looks like the search field beside it |
 | Angle | `widgets/angle_dial.rs` | |
 | Swap Fill and Stroke button (options bar, Properties) | `hr_shape_paint::swap_button` + `swap_if` | one button, one action, wherever Fill and Stroke chips sit |
+| Edit every selected shape | `hr_shape_paint::edit_all` (paint fields follow the edited shape) and `edit_each` (each shape its own `shape.edit` fields, one History step) | options bar, Properties, Fill/Stroke chips, Stroke panel; never loop `shape.edit` yourself |
 | Row of guide colour boxes (presets + Custom…) | `dialogs/new_guide_ui.rs` `color_swatch_row`, `SwatchPick` | New Guide, Edit Selected Guides, New Guide Layout, New Bleed Guide |
 | Swatch tile (colour square, ring, accessible name) | `widgets/hr_swatch_cell.rs` `cell` (`Place::Panel` / `Place::Row`) | Swatches panel grid, colour picker swatch row |
 | Colour well → picker | `widgets/color.rs` → `dialogs/color_picker_ui/hr_popover.rs` | ONE picker look everywhere |
@@ -80,6 +81,6 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 |---|---|---|
 | Every user action | a command in `crates/engine` (`*_cmds.rs` / `cmd/hr_*.rs`) | UI dispatches by id |
 | Layer locks | engine central guard `hr_lock_guard` (Lock All, Pixels, Position; jobs too; mixed selections skip locked layers) | don't re-check locks in tools; refusals show the locked toast with Unlock |
-| Vector layer test | `photocraft_engine::hr_vector_layer::is_vector_layer` (Vector layer), `is_vector_kind` (Vector layer or shape), `owner`, `object_of`, `insert_shape` | never repeat the XMP or Shape checks; area doc `docs/fork/vector-layers.md` |
+| Vector layer test | `photocraft_engine::hr_vector_layer::is_vector_layer` (Vector layer; the marker and test itself: `photocraft_doc::hr_vector_layer`, used by PSD export), `is_vector_kind` (Vector layer or shape), `owner`, `object_of`, `insert_shape` | never repeat the XMP or Shape checks; area doc `docs/fork/vector-layers.md` |
 | Adjustment Layer test | `fx_layer_cmds::is_effect` | |
 | A layer's original size and angle | `photocraft_engine::cmd::hr_orient_cmds::of` / `parts` | pixel layers with a kept original, smart objects; the turned box and Properties read it |
