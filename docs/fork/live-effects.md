@@ -20,7 +20,8 @@ Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12
   (the tab follows the active layer), the Pixel tab grouped by purpose (Last Effect, Layer Styles,
   Blur, Sharpen, Light, Distort, Stylize, Retro, Pixelate, Noise, Generate, Correct, Classic,
   Plug-ins). The Layers fx button and the "Effects" **+** open the very same menu. Arrow keys
-  work. (› Effects menu; › Effects menu tabs; › Effects menu layout)
+  work. Effect names show without a trailing "…", on both tabs and in its search results
+  (2026-12-12). (› Effects menu; › Effects menu tabs; › Effects menu layout)
 - **Nothing destructive**: Filter menu items, RAW Develop, Lens Correction, Adaptive Wide Angle,
   Liquify, plug-ins and Image › Adjustments (incl. Desaturate, Auto Tone/Contrast/Color) add a
   live effect. A targeted mask/channel still gets edited directly. (› RAW Develop … as live Effects)
@@ -213,3 +214,4 @@ open with their effects moved into the list.
 - 2026-12-12: area review: tags, this doc; global light change re-renders stacked effects;
   dead folded-row code removed; Effects-row double-click folds on every layer; one highlight for
   a selected effect row; effect names written once (`ADD_ORDER` → `KINDS`).
+- 2026-12-12: no "…" after effect names in the Effects menu (`hr_effects_tabs::plain_name`).

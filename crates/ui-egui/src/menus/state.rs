@@ -254,5 +254,5 @@ pub(super) fn translated_menu_label(lang: crate::i18n::Lang, item: &MenuItem) ->
     {
         return crate::i18n::tr_id(lang, &item.id, "Quick Export as PNG").replace("PNG", fmt);
     }
-    crate::i18n::tr_id(lang, &item.id, &item.label).to_string()
+    super::hr_effects_tabs::plain_name(crate::i18n::tr_id(lang, &item.id, &item.label)) // fork(live-effects): no "…" in the Effects menu
 }

@@ -14,6 +14,17 @@ use crate::theme::Tokens;
 /// The menu's tabs, as English keys (shown translated). The menu is called Effects already.
 const TABS: [&str; 2] = ["Pixel", "Vector"];
 
+std::thread_local! {
+    /// Set while the Effects menu draws: its rows show effect names without a trailing "…"
+    /// (Magnus 2026-12-12: no "…" on effect names, on the Pixel tab as on the Vector tab).
+    static PLAIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A menu row's shown name: without the trailing "…" while the Effects menu draws.
+pub(super) fn plain_name(label: &str) -> String {
+    if PLAIN.with(std::cell::Cell::get) { label.trim_end_matches('…').trim_end_matches("...").trim_end().to_string() } else { label.to_string() }
+}
+
 /// The search field's key (its egui id).
 pub(super) const SEARCH: &str = "hr-effects-menu-search";
 
@@ -105,6 +116,7 @@ pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem
         .collect();
     let field = SearchField { key: SEARCH, hint: "Search effects", skip_top: true };
     // One level for the keys (↑ ↓ → ← ↩): the results while searching, else the tab's rows.
+    PLAIN.with(|p| p.set(true));
     crate::menu_nav::level(ui, 1, nav, |ui, nav| {
         if menu_search(ui, field, &found, opening, clicked, nav) {
             return;
@@ -117,6 +129,7 @@ pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem
             render_level_rows(ui, items, 1, clicked, nav);
         }
     });
+    PLAIN.with(|p| p.set(false));
 }
 
 /// Runs an id picked in the Effects menu: a vector effect is added to the active Vector layer

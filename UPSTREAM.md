@@ -666,6 +666,10 @@ the same commit. Format:
   removed), `panels/hr_vector_fx_ui.rs` (`menu_items`, `vector_fx_menu` removed).
 - On sync: if upstream rewrites `menus/bar.rs`'s popup, put the Filter branch back. The macOS
   native menu has no tabs and still lists the filter catalogue only.
+- No "…" (2026-12-12, Magnus: no "…" on effect names, Pixel tab like Vector): while the Effects
+  menu draws, `hr_effects_tabs::plain_name` drops a trailing "…" from row names (rows, submenus,
+  search results). Hook: one `fork(live-effects)` line at the end of `menus/state.rs`
+  `translated_menu_label`. The labels in the catalogue keep their "…".
 - One look for effect settings (same feature, Magnus 2026-12-08: Pixel and Vector Effects should
   feel like one program): every number is a slider row (double-click resets), a choice is a dim
   label + dropdown, labels are short Title Case with the same word for the same idea. Pixel side:
