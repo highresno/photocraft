@@ -372,7 +372,9 @@ mod tests {
     fn a_refusal_names_the_locked_layer() {
         let (mut s, id) = locked_layer();
         let _ = super::take_refusal();
-        assert!(s.execute("layer.translate", json!({"layer": id, "dx": 5, "dy": 0})).is_err());
+        // A change the guard refuses (upstream's own position lock already stops layer.translate
+        // before the guard runs, with its own error).
+        assert!(s.execute("layer.setProps", json!({"layer": id, "opacity": 0.5})).is_err());
         let r = super::take_refusal().unwrap();
         assert_eq!(r.layers, [photocraft_doc::LayerId(id)]);
     }
