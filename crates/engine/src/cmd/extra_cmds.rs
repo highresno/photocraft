@@ -81,7 +81,7 @@ fn map_pixels_in(s: &mut Session, label: &str, p: &Value, whole: bool, f: impl F
     let id = layer_param(s, p)?;
     let channel = crate::channel_cmds::target_of(p) != crate::channel_cmds::Target::Pixels;
     s.edit(label, |doc, _| {
-        let canvas = doc.bounds();
+        let canvas = crate::artboard_cmds::hr_canvas::layer_rect(doc, id); // fork(artboards): the layer's board is its canvas
         let selection = doc.selection.clone();
         let area = if whole { canvas } else { selection.as_ref().map_or(canvas, |m| m.content_bounds().intersect(&canvas)) };
         let (surf, lock_alpha) = if channel {
@@ -173,7 +173,7 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
     let pixels = Value::Null;
     let target = if crate::commands::is_mask_target(p) { p } else { &pixels };
     s.edit("Stroke", |doc, _| {
-        let canvas = doc.bounds();
+        let canvas = crate::artboard_cmds::hr_canvas::layer_rect(doc, id); // fork(artboards): the layer's board is its canvas
         let (w, h) = (canvas.width() as usize, canvas.height() as usize);
         let edge = match &doc.selection {
             Some(m) => sel::mask_from_surface(Some(m), canvas),
@@ -361,7 +361,7 @@ fn can_reselect(s: &Session) -> std::result::Result<(), String> {
 fn paste_into(s: &mut Session, p: &Value, outside: bool) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let selection = d.doc.selection.clone().ok_or(EngineError::Other("Paste Into needs a selection".into()))?;
-    let canvas = d.doc.bounds();
+    let canvas = crate::artboard_cmds::hr_canvas::rect(&d.doc, d.active_layer); // fork(artboards): the active board is the canvas
     let b = selection.content_bounds();
     // Where the paste shows: the selection, or everything but it (default reveal, the
     // selection's area inverted).
@@ -729,7 +729,7 @@ fn content_pixels(doc: &Document, l: &Layer) -> photocraft_raster::Surface {
     tmp.blend = photocraft_color::BlendMode::Normal;
     tmp.clipped = false;
     tmp.visible = true;
-    let canvas = doc.bounds();
+    let canvas = crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id); // fork(artboards): the layer's board
     let buf = photocraft_compose::render_layer_in(doc, &tmp, canvas);
     let fmt = doc.pixel_format();
     let n = fmt.channels();

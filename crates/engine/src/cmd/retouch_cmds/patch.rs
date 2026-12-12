@@ -167,7 +167,7 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
     let (dx, dy) = offset(CMD, p)?;
     let id = target_layer(s, p)?;
     let d = s.active().ok_or(EngineError::Other("no document open".into()))?;
-    let canvas = d.doc.bounds();
+    let canvas = crate::artboard_cmds::hr_canvas::rect_in(&d.doc, id); // fork(artboards): the layer's board is the canvas
     let sel = d.doc.selection.as_ref().ok_or_else(|| bad(CMD, "select the area to patch first"))?;
     let area = selection_area(sel, canvas);
     if area.is_empty() {

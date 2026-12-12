@@ -484,7 +484,7 @@ fn replace_color(s: &mut Session, p: &Value) -> Result<Value> {
         if points.is_empty() {
             return Err(bad(CMD, "localized clusters need eyedropper `points` (where the colour was picked)"));
         }
-        let canvas = s.active().ok_or(EngineError::NoDocument)?.doc.bounds();
+        let canvas = crate::artboard_cmds::hr_canvas::rect_of(s).ok_or(EngineError::NoDocument)?; // fork(artboards): the active board
         Some(num(p, "range", 100.0).clamp(0.0, 100.0) / 100.0 * canvas.width().max(canvas.height()) as f32)
     } else {
         None

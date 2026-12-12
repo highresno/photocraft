@@ -562,7 +562,7 @@ fn copy_mask(s: &mut Session, filter: bool) -> Result<Value> {
 
 fn clear_selected(doc: &mut Document, id: LayerId, background: [f32; 4]) -> Result<()> {
     let sel = doc.selection.clone();
-    let canvas = doc.bounds();
+    let canvas = crate::artboard_cmds::hr_canvas::layer_rect(doc, id); // fork(artboards): the layer's board
     let area = sel.as_ref().map_or(canvas, |m| m.content_bounds().intersect(&canvas));
     clear_area(doc, id, area, sel.as_ref(), background)
 }
@@ -570,7 +570,7 @@ fn clear_selected(doc: &mut Document, id: LayerId, background: [f32; 4]) -> Resu
 /// Clear/Cut fill the selected mask samples with background gray, preserving layer pixels.
 pub(crate) fn clear_mask(doc: &mut Document, id: LayerId, background: [f32; 4], params: &Value) -> Result<()> {
     let sel = doc.selection.clone();
-    let canvas = doc.bounds();
+    let canvas = crate::artboard_cmds::hr_canvas::layer_rect(doc, id); // fork(artboards): the layer's board
     let area = sel.as_ref().map_or(canvas, |m| m.content_bounds().intersect(&canvas));
     let mask = crate::commands::paint_surface(doc, id, params)?;
     crate::fill_cmds::fill_color(mask, area, [background[0], background[1], background[2], 1.0], sel.as_ref())

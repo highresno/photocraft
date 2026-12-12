@@ -122,7 +122,7 @@ pub(super) fn apply(s: &mut Session, p: &Value) -> Result<Option<Value>> {
         return Ok(Some(Value::Null));
     }
     s.edit("Replace Color", |doc, _| {
-        let canvas = doc.bounds();
+        let canvas = crate::artboard_cmds::hr_canvas::layer_rect(doc, id); // fork(artboards): the layer's board
         let selected = doc.selection.clone();
         let surface = crate::commands::paint_surface(doc, id, &Value::Null)?;
         let transparent_default = format.alpha && surface.default_pixel().last().is_some_and(|a| a.is_nan() || *a <= 0.0);

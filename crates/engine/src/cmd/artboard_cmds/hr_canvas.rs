@@ -31,10 +31,13 @@ pub fn board_of(doc: &Document, active: Option<LayerId>) -> Option<LayerId> {
 
 /// The canvas rect in document pixels: the active artboard, else the document's canvas.
 pub fn rect(doc: &Document, active: Option<LayerId>) -> Rect {
-    board(doc, active)
-        .and_then(|id| doc.layer(id)?.artboard().map(|a| a.rect))
-        .filter(|r| !r.is_empty())
-        .unwrap_or_else(|| doc.bounds())
+    board(doc, active).and_then(|id| doc.layer(id)?.artboard().map(|a| a.rect)).filter(|r| !r.is_empty()).unwrap_or_else(|| doc.bounds())
+}
+
+/// [`rect`] kept inside the document's storage (a board never lies past it; this guards odd
+/// files): what selection and sampling code reads pixels over.
+pub fn rect_in(doc: &Document, active: Option<LayerId>) -> Rect {
+    rect(doc, active).intersect(&doc.bounds()).non_empty_or(doc.bounds())
 }
 
 /// The area layer `id` lives in: its own artboard while the model is on, else the document's
@@ -46,7 +49,12 @@ pub fn layer_rect(doc: &Document, id: LayerId) -> Rect {
     if !enabled() {
         return doc.bounds();
     }
-    doc.artboard_of(id).and_then(|b| doc.layer(b)).and_then(Layer::artboard).map(|a| a.rect.intersect(&doc.bounds())).filter(|r| !r.is_empty()).unwrap_or_else(|| doc.bounds())
+    doc.artboard_of(id)
+        .and_then(|b| doc.layer(b))
+        .and_then(Layer::artboard)
+        .map(|a| a.rect.intersect(&doc.bounds()))
+        .filter(|r| !r.is_empty())
+        .unwrap_or_else(|| doc.bounds())
 }
 
 /// The canvas for code that has only a `Document` (inside an edit, on a worker): [`rect`] of the
@@ -56,6 +64,21 @@ pub fn layer_rect(doc: &Document, id: LayerId) -> Rect {
 /// Slices From Guides look at the active board through this.
 pub fn area(doc: &Document) -> Rect {
     rect(doc, noted_active(doc)).intersect(&doc.bounds()).non_empty_or(doc.bounds())
+}
+
+/// The canvas a click at document point `(x, y)` works in: the artboard under the point while the
+/// model is on (a press on another board makes that board active before the tool acts, and the
+/// Object Finder hovers boards that aren't active yet), else [`area`]. Point-based selections
+/// (Quick Selection, Object Selection, Select and Mask's Quick brush) look only here. Fix round
+/// J1b, 2026-12-12.
+pub fn at_point(doc: &Document, x: f64, y: f64) -> Rect {
+    if !enabled() {
+        return doc.bounds();
+    }
+    super::hr_model::board_at(doc, x.floor(), y.floor())
+        .and_then(|id| doc.layer(id)?.artboard().map(|a| a.rect.intersect(&doc.bounds())))
+        .filter(|r| !r.is_empty())
+        .unwrap_or_else(|| area(doc))
 }
 
 /// [`rect`] for the session's active document (`None` without one).
@@ -180,7 +203,13 @@ fn owner_for(boards: &[(LayerId, Rect)], act: Option<LayerId>, vertical: bool, p
     let span = |r: &Rect| if vertical { (f64::from(r.x0), f64::from(r.x1)) } else { (f64::from(r.y0), f64::from(r.y1)) };
     let dist = |r: &Rect| {
         let (a, b) = span(r);
-        if pos < a { a - pos } else if pos > b { pos - b } else { 0.0 }
+        if pos < a {
+            a - pos
+        } else if pos > b {
+            pos - b
+        } else {
+            0.0
+        }
     };
     if let Some((id, _)) = boards.iter().find(|(id, r)| Some(*id) == act && dist(r) == 0.0) {
         return Some(*id);

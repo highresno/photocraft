@@ -137,7 +137,7 @@ fn draw(s: &mut Session, cmd: &str, label: &str, p: &Value, live_p: &Value, prim
             (id.ok_or(EngineError::Other("no active layer".into()))?, false)
         };
         let selection = doc.selection.clone();
-        let mut clip = doc.bounds();
+        let mut clip = crate::artboard_cmds::hr_canvas::layer_rect(doc, id); // fork(artboards): the layer's board
         if let Some(sel) = &selection {
             clip = clip.intersect(&sel.content_bounds());
         }
@@ -159,7 +159,8 @@ fn draw(s: &mut Session, cmd: &str, label: &str, p: &Value, live_p: &Value, prim
 }
 
 fn canvas(s: &Session) -> Result<Rect> {
-    Ok(s.active().ok_or(EngineError::NoDocument)?.doc.bounds())
+    // fork(artboards): drawn over the active board (UPSTREAM.md › The active artboard is the canvas).
+    crate::artboard_cmds::hr_canvas::rect_of(s).ok_or(EngineError::NoDocument)
 }
 
 fn run_flame(s: &mut Session, p: &Value) -> Result<Value> {

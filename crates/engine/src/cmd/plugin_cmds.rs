@@ -112,7 +112,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let id = plugin.id().to_string();
     s.edit(&label, |doc, _| {
         let selection = doc.selection.clone();
-        let canvas = doc.bounds();
+        let canvas = crate::artboard_cmds::hr_canvas::layer_rect(doc, layer); // fork(artboards): the layer's board
         if let Some(surf) = crate::channel_cmds::channel_surface_for_filter(doc, Some(layer), p)? {
             *surf = plugin.apply(surf, canvas, selection.as_ref(), &resolved).map_err(err)?;
             return Ok(());

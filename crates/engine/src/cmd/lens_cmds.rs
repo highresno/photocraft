@@ -295,7 +295,7 @@ fn run_filter(s: &mut Session, cmd: &str, label: &str, p: &Value, stored: Value,
         m.remove("layer");
     }
     s.edit(label, |doc: &mut Document, _| {
-        let canvas = doc.bounds();
+        let canvas = crate::artboard_cmds::hr_canvas::layer_rect(doc, id); // fork(artboards): the layer's board is the frame
         let selection = doc.selection.clone();
         let locks = doc.effective_locks(id);
         let background = doc.is_background(id);
@@ -336,7 +336,8 @@ fn run_filter(s: &mut Session, cmd: &str, label: &str, p: &Value, stored: Value,
 
 fn lens_correction(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.active().ok_or(EngineError::NoDocument)?;
-    let frame = st.doc.bounds();
+    // fork(artboards): the lens frame is the target layer's board, as `run_filter`'s canvas.
+    let frame = crate::artboard_cmds::hr_canvas::layer_rect(&st.doc, target(s, p)?);
     let info = camera_info(&st.doc);
     let lc = lens_params(LENS, p, frame, info.as_ref())?;
     let stored = resolved_lens_params(p, &lc, profile_focal(LENS, p, info.as_ref())?);
@@ -348,7 +349,8 @@ fn lens_correction(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn adaptive_wide_angle(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.active().ok_or(EngineError::NoDocument)?;
-    let frame = st.doc.bounds();
+    // fork(artboards): the lens frame is the target layer's board, as `run_filter`'s canvas.
+    let frame = crate::artboard_cmds::hr_canvas::layer_rect(&st.doc, target(s, p)?);
     let info = camera_info(&st.doc);
     let wa = wide_params(WIDE, p, info.as_ref())?;
     let t0 = Stopwatch::start();

@@ -848,7 +848,7 @@ fn effect_common_mut(e: &mut Effect) -> Option<&mut photocraft_doc::FxCommon> {
 fn create_layer(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
     let made = s.edit("Create Layers", |doc, active| {
-        let canvas = doc.bounds();
+        let canvas = crate::artboard_cmds::hr_canvas::layer_rect(doc, id); // fork(artboards): the layer's board
         let fmt = doc.pixel_format();
         let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?.clone();
         let mut effects: Vec<Effect> = if l.effects.enabled { l.effects.items.iter().filter(|e| e.enabled()).cloned().collect() } else { Vec::new() };

@@ -83,7 +83,7 @@ fn bake_one(s: &mut Session, id: LayerId, key: &str) -> Result<bool> {
         if !matches!(l.content, LayerContent::Raster(_)) {
             return Err(EngineError::Other("the layer could not be rasterized".into()));
         }
-        let canvas = doc.bounds();
+        let canvas = crate::artboard_cmds::hr_canvas::layer_rect(doc, id); // fork(artboards): the layer's board
         // The pixels (also those past the canvas) and everything the effects reach from them.
         let area = photocraft_compose::layer_bounds(&l, canvas).inflate(photocraft_compose::effects::margin(&l).max(0));
         let px = render_alone(doc, &l, area);

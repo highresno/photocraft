@@ -96,7 +96,8 @@ fn magic_eraser(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(e);
         }
         // Clicking off the canvas erases nothing (and records no history step).
-        if !d.doc.bounds().contains(x, y) {
+        if !crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id).contains(x, y) {
+            // fork(artboards): off the layer's board
             return Ok(damage(s, Rect::EMPTY, false));
         }
     }
@@ -105,7 +106,8 @@ fn magic_eraser(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         let d = s.active().ok_or(EngineError::NoDocument)?;
         let surf = d.doc.layer(id).and_then(Layer::surface).ok_or(EngineError::NoLayer(id))?;
-        (d.doc.bounds(), sel::rgba8_image(surf, d.doc.bounds()))
+        let board = crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id); // fork(artboards): the layer's board
+        (board, sel::rgba8_image(surf, board))
     };
     // The reference's colour distance is measured for 8-bit RGB only (#11995).
     let rgb8 = s.active().is_some_and(|d| d.doc.mode == ColorMode::Rgb && d.doc.depth == SampleType::U8);

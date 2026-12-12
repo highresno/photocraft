@@ -54,7 +54,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     check(doc, layer).map_err(EngineError::Other)?;
     let sample_all = p.get("sampleAllLayers").and_then(Value::as_bool).unwrap_or(false);
     let refine = p.get("refine").and_then(Value::as_bool).unwrap_or(true);
-    let area = subject_area(layer, doc.bounds(), sample_all);
+    let area = subject_area(layer, crate::artboard_cmds::hr_canvas::layer_rect(doc, id), sample_all); // fork(artboards): the layer's board
     crate::jobs::edit_job(
         s,
         "Remove Background",

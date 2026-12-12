@@ -141,7 +141,7 @@ fn parse_strokes(s: &Session, p: &Value) -> Result<(Vec<Stroke>, Option<LayerId>
 fn plan(s: &Session, p: &Value) -> Result<Plan> {
     let (strokes, id) = parse_strokes(s, p)?;
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let canvas = d.doc.bounds();
+    let canvas = crate::artboard_cmds::hr_canvas::rect_in(&d.doc, id); // fork(artboards): never samples another board
     let bounds = strokes.iter().map(stroke_bounds).reduce(|a, b| a.union(&b)).ok_or_else(|| bad(CMD, "`strokes` is empty"))?;
     let pixels = u64::from(bounds.width()) * u64::from(bounds.height());
     if pixels > MAX_PIXELS {

@@ -127,7 +127,7 @@ pub fn open(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String> 
     photocraft_engine::commands::find("filter.adaptiveWideAngle").map(|c| (c.enabled)(&app.session)).unwrap_or(Err("unknown command".into()))?;
     let (layer, surf, _) = crate::distort_ui::active_filter_target(app)?;
     let st = app.session.active().ok_or("no document")?;
-    let frame = st.doc.bounds();
+    let frame = photocraft_engine::artboard_cmds::hr_canvas::layer_rect(&st.doc, layer); // fork(artboards): the layer's board, as the engine
     let name = st.doc.layer(layer).map(|l| l.name.clone()).unwrap_or_default();
     let (w, h) = (frame.width() as usize, frame.height() as usize);
     let k = w.max(h).div_ceil(PROXY_SIDE).max(1);
