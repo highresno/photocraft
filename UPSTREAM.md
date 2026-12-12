@@ -70,6 +70,7 @@ the same commit. Format:
 ```
 
 ### Timeline layer list: no artboards, folding, Mask per Frame (since 2026-12-10)
+- Area: [docs/fork/animation.md](docs/fork/animation.md)
 - What: the Animation timeline's layer list has no artboard rows (their layers sit at the top
   level). Groups, Vector layers and anything with layers inside fold with a caret, using the same
   open/closed state as the Layers panel (Alt-click: all groups). A layer with a layer mask shows
@@ -962,6 +963,7 @@ the same commit. Format:
   `note_shift` next to every `translate_doc` that keeps boards past the origin.
 
 ### Animation mode (since 2026-12-07)
+- Area: [docs/fork/animation.md](docs/fork/animation.md)
 - What: a third side of the title bar switch, Pixel | Vector | Animation (capsule look of the
   tool wheel, text only; the tool wheel has the same three). Animation keeps the Pixel or Vector
   toolbar and opens a timeline across the bottom: layers in Layers order, under each only its

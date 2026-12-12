@@ -1182,7 +1182,6 @@ fn tick_step(zoom: f32) -> usize {
     step
 }
 
-/// One drawn key, for hit tests and the marquee.
 /// A small film strip: a frame with sprocket holes; filled when Draw per Frame is on.
 fn paint_strip(p: &egui::Painter, c: Pos2, on: bool, ink: Color32) {
     let r = Rect::from_center_size(c, vec2(14.0, 11.0));
@@ -1218,6 +1217,7 @@ struct DrawnCell {
     len: u32,
 }
 
+/// One drawn key, for hit tests and the marquee.
 struct Drawn {
     key: KeyRef,
     at: Pos2,
