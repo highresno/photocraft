@@ -344,6 +344,7 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         return;
     }
     let rows = rows(&st.doc);
+    let deletable = rows.iter().filter(|r| matches!(r.scope, Scope::Board(_))).count() > 1;
     let current = scope(app, &ctx);
     let mut renaming = ctx.data(|d| d.get_temp::<(u64, String)>(rename_id()));
     let footer = crate::widgets::footer_height(ui) + ui.spacing().item_spacing.y;
@@ -451,7 +452,8 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button(tl!("Delete")).clicked() {
+                    // fork(artboards): greyed out for the last board, as the footer's trash is (it can't go).
+                    if ui.add_enabled(deletable, egui::Button::new(tl!("Delete"))).clicked() {
                         command = Some(("layer.artboard.delete", json!({"layer": id.0})));
                         ui.close();
                     }
