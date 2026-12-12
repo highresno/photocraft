@@ -6,7 +6,7 @@
 //! two commands an agent would run. Painting tools keep their plain right-click (the Brush
 //! Preset picker, #268); the ⌘/Ctrl variant reaches the layer list from them too.
 //!
-//! fork: a plain right-click with the Move tool opens the full layer menu instead, with these
+//! fork(menus-prompts): a plain right-click with the Move tool opens the full layer menu instead, with these
 //! layers in its "Layers" submenu (`canvas_tool_menu`, UPSTREAM.md › Move tool right-click menu).
 
 use egui::{Color32, Context, Modifiers};
@@ -26,7 +26,7 @@ pub struct LayerMenu {
 
 /// Does a right-click with `tool` and `mods` open the layer menu (rather than the tool's own)?
 pub fn is_gesture(_tool: Tool, mods: Modifiers) -> bool {
-    // fork: not the Move tool's plain right-click any more (UPSTREAM.md › Move tool right-click menu).
+    // fork(menus-prompts): not the Move tool's plain right-click any more (UPSTREAM.md › Move tool right-click menu).
     mods.command
 }
 
@@ -198,7 +198,7 @@ mod tests {
         h.run_steps(2);
     }
 
-    /// fork: the Move tool's plain right-click opens the layer menu, with the layers under the
+    /// fork(menus-prompts): the Move tool's plain right-click opens the layer menu, with the layers under the
     /// pointer in its Layers submenu; ⌘/Ctrl+right-click still opens the plain list.
     #[test]
     fn move_tool_right_click_opens_the_layer_menu_with_a_layers_submenu() {

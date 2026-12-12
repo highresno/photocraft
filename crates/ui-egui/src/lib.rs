@@ -768,7 +768,7 @@ pub struct PhotocraftApp {
     pub(crate) hr_rt: hr_update::Runtime,
     /// Close, Revert or Exit parked behind the unsaved-changes prompt (see `discard_ui`).
     pub(crate) discard: Option<discard_ui::Prompt>,
-    /// fork: where a document tab's × or middle click was, so its save prompt opens there
+    /// fork(menus-prompts): where a document tab's × or middle click was, so its save prompt opens there
     /// (UPSTREAM.md › Save prompt at the pointer). Taken by `discard_ui::intercept`.
     pub(crate) discard_at: Option<egui::Pos2>,
     /// The Open or Save dialog in progress, and the action waiting on it (see `file_dialog`).

@@ -122,11 +122,11 @@ pub struct Panels {
     /// Where that bar sits: following its frame, or dragged or pinned (`widgets::task_bar`).
     #[serde(default)]
     pub task_bar: TaskBarPlace,
-    /// fork: the contextual task bar shows its buttons as icons only (UPSTREAM.md › Contextual
+    /// fork(menus-prompts): the contextual task bar shows its buttons as icons only (UPSTREAM.md › Contextual
     /// task bar).
     #[serde(default)]
     pub hr_task_bar_icons_only: bool,
-    /// fork: per situation (`hr_context_bar::Situation::key`), the actions turned on or off in
+    /// fork(menus-prompts): per situation (`hr_context_bar::Situation::key`), the actions turned on or off in
     /// More options › Bar actions, against their default.
     #[serde(default)]
     pub hr_task_bar_actions: std::collections::BTreeMap<String, std::collections::BTreeMap<String, bool>>,
@@ -177,8 +177,8 @@ impl Default for Panels {
             gradient_editor: false,
             context_task_bar: true,
             task_bar: TaskBarPlace::default(),
-            hr_task_bar_icons_only: false,           // fork
-            hr_task_bar_actions: Default::default(), // fork
+            hr_task_bar_icons_only: false,           // fork(menus-prompts)
+            hr_task_bar_actions: Default::default(), // fork(menus-prompts)
             hr_focus: false,                         // fork
             hr_focus_windows: Default::default(),    // fork
         }

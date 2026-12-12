@@ -161,7 +161,7 @@ pub fn entries(l: &Layer, multi: bool, has_selection: bool) -> Vec<Entry> {
     v
 }
 
-/// fork: [`entries`] without the commands this build doesn't have, for the canvas layer menu
+/// fork(menus-prompts): [`entries`] without the commands this build doesn't have, for the canvas layer menu
 /// (UPSTREAM.md › Canvas menus use the layer menu): one menu for a layer, wherever it opens.
 pub fn canvas_entries(l: &Layer, multi: bool, has_selection: bool) -> Vec<Entry> {
     entries(l, multi, has_selection).into_iter().filter(|e| e.is_none_or(|(_, id)| exists(id))).collect()

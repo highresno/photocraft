@@ -428,7 +428,7 @@ fn selection_menus_follow_photoshop_order() {
     let app = app();
     let items = crate::menus::menu_items(&app);
     for (label, id) in [SELECTION_MENU, NO_SELECTION_MENU, PEN_MENU, TRANSFORM_MENU].into_iter().flatten().flatten() {
-        // fork: `hr.*` rows are Photo's own UI actions, run by the canvas menu itself.
+        // fork(menus-prompts): `hr.*` rows are Photo's own UI actions, run by the canvas menu itself.
         let fork_ui = id.starts_with("hr.");
         assert!(fork_ui || items.iter().any(|i| i.id == *id) || photocraft_engine::commands::find(id).is_some(), "{label}: unknown command {id}");
     }

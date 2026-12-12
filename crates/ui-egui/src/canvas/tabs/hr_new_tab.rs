@@ -141,7 +141,7 @@ fn finish(app: &mut PhotocraftApp, ctx: &egui::Context, (activate, close, dismis
         open_tab_clicks(app, activate, None, None);
     }
     if let Some(i) = close {
-        super::close_at_pointer(app, ctx, i); // fork: save prompt at the pointer
+        super::close_at_pointer(app, ctx, i); // fork(menus-prompts): save prompt at the pointer
         // Closing another document keeps the New Document tab open.
         open(app);
     }

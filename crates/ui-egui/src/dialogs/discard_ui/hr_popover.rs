@@ -1,4 +1,4 @@
-//! fork: the unsaved-changes prompt as a small menu (UPSTREAM.md › Save prompt as a menu).
+//! fork(menus-prompts): the unsaved-changes prompt as a small menu (UPSTREAM.md › Save prompt as a menu).
 //!
 //! Magnus picked version "A · Menu" from the prototype: the file's thumbnail and the question on
 //! top, then the answers as menu rows with their key on the right (Save lit, Save All when several

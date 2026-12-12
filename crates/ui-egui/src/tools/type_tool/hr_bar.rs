@@ -1,4 +1,4 @@
-//! fork: the type controls of the contextual task bar (UPSTREAM.md › Contextual task bar): font,
+//! fork(menus-prompts): the type controls of the contextual task bar (UPSTREAM.md › Contextual task bar): font,
 //! style, size, colour and alignment of the selected type, the same controls (and the same
 //! edits) as the Type options bar, without its orientation, anti-aliasing, direction and commit
 //! buttons.

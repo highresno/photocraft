@@ -1488,7 +1488,7 @@ fn secondary_transform_or_crop_took(app: &mut PhotocraftApp, ctx: &egui::Context
         }
         return true;
     }
-    // ⌘/Ctrl+right-click: list the layers there (fork: the Move tool's plain right-click opens its layer menu).
+    // ⌘/Ctrl+right-click: list the layers there (fork(menus-prompts): the Move tool's plain right-click opens its layer menu).
     let held = held_tool(app, ctx, g);
     if crate::layer_pick_ui::is_gesture(held, g.mods) {
         if down {

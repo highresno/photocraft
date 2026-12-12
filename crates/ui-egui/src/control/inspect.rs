@@ -31,7 +31,7 @@ pub fn inspect(app: &PhotocraftApp, ctx: &egui::Context) -> Value {
     dialogs.extend(crate::discard_ui::inspect(app));
     // Last frame's task bar rect, unless the bar can't show now (hidden by `ui.set` before the
     // next draw).
-    // fork: the contextual task bar shows for more than the Crop tool (UPSTREAM.md › Contextual task bar).
+    // fork(menus-prompts): the contextual task bar shows for more than the Crop tool (UPSTREAM.md › Contextual task bar).
     let task_bar_rect = app.ui.task_bar_shown.filter(|_| crate::crop_task_bar::eligible(app) || crate::tools::hr_context_bar::situation(app).is_some());
     json!({
         "window": {"width": screen.width(), "height": screen.height(), "pixelsPerPoint": ctx.pixels_per_point()},

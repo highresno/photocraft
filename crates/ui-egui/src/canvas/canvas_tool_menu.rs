@@ -72,11 +72,11 @@ pub struct CanvasToolMenu {
     /// Opened with the Content-Aware Move tool inside the active selection (#12194).
     #[serde(default)]
     pub inside_selection: bool,
-    /// fork: the Move tool's menu (UPSTREAM.md › Move tool right-click menu): the layers under
+    /// fork(menus-prompts): the Move tool's menu (UPSTREAM.md › Move tool right-click menu): the layers under
     /// the pointer, topmost first, as (layer id, name). They fill the "Layers" submenu at the top.
     #[serde(default)]
     pub layers: Vec<(u64, String)>,
-    /// fork: the Layers panel's own menu for the active layer, then the canvas rows (Free
+    /// fork(menus-prompts): the Layers panel's own menu for the active layer, then the canvas rows (Free
     /// Transform, selection), when the menu is the layer menu (UPSTREAM.md › Canvas menus use the
     /// layer menu). Built when it opens; empty without an active layer.
     #[serde(skip)]
@@ -517,7 +517,7 @@ pub const SELECTION_MENU: &[Row] = selection_menu![
 
 /// The selection tools' context menu with nothing selected: the active layer's actions, then
 /// making a selection. Each layer row greys out like its Layer menu twin.
-// fork: layer actions on the canvas right-click (UPSTREAM.md › Canvas right-click layer actions).
+// fork(menus-prompts): layer actions on the canvas right-click (UPSTREAM.md › Canvas right-click layer actions).
 pub const NO_SELECTION_MENU: &[Row] = &[
     Some(("Blending Options…", "layer.layerStyle.blendingOptions")),
     None,
@@ -784,7 +784,7 @@ pub fn applies(tool: Tool) -> bool {
             | Tool::ContentAwareMove
             // The layer or selection menu, where measured (#12577).
             | Tool::RedEye
-            // fork: the layer menu with a Layers submenu (UPSTREAM.md › Move tool right-click menu).
+            // fork(menus-prompts): the layer menu with a Layers submenu (UPSTREAM.md › Move tool right-click menu).
             | Tool::Move
     ) || path_menu(tool)
 }
@@ -840,7 +840,7 @@ pub fn rows(menu: &CanvasToolMenu) -> &'static [Row] {
     } else if menu.tool == Tool::Count {
         COUNT_MENU
     } else if menu.tool == Tool::Move {
-        // fork: always the layer menu, selection or not.
+        // fork(menus-prompts): always the layer menu, selection or not.
         NO_SELECTION_MENU
     } else if menu.tool == Tool::RedEye {
         if menu.has_selection { MEASURED_SELECTION_MENU } else { COUNT_MENU }
@@ -860,7 +860,7 @@ pub fn shown_rows(menu: &CanvasToolMenu) -> Cow<'static, [Row]> {
     if menu.layer_menu.is_empty() { Cow::Borrowed(rows(menu)) } else { Cow::Owned(menu.layer_menu.clone()) }
 }
 
-/// fork: the Layers panel's menu for the active layer (`layer_menu_ui::canvas_entries`), then the
+/// fork(menus-prompts): the Layers panel's menu for the active layer (`layer_menu_ui::canvas_entries`), then the
 /// canvas's own rows. Empty without an active layer.
 fn layer_menu_rows(app: &PhotocraftApp) -> Vec<Row> {
     let Some(st) = app.session.active() else { return Vec::new() };
@@ -1300,7 +1300,7 @@ pub fn entry_enabled(app: &PhotocraftApp, menu: &CanvasToolMenu, command: &str) 
     }
 }
 
-// fork: the Move tool's Layers submenu (UPSTREAM.md › Move tool right-click menu).
+// fork(menus-prompts): the Move tool's Layers submenu (UPSTREAM.md › Move tool right-click menu).
 /// A Layers submenu row's id: `layer.pick.<layer id>` selects that layer.
 pub const LAYER_PICK: &str = "layer.pick.";
 
@@ -1416,7 +1416,7 @@ pub fn open_at(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 2]
     let sampler_at = sampler.and_then(|i| Some((app.session.active_index()?, *app.session.active()?.color_samplers.get(i)?)));
     // The Eyedropper reads the colour now, under the right-click: all layers, with the Sample
     // Size, whatever its Sample setting (#11747). Picking a row later copies this colour.
-    // fork: the Move tool's Layers submenu lists the layers under the pointer.
+    // fork(menus-prompts): the Move tool's Layers submenu lists the layers under the pointer.
     ctx.data_mut(|d| d.insert_temp::<Option<egui::Rect>>(layers_flyout_id(), None));
     let layers =
         if tool == Tool::Move && !text && !type_layer { doc.map(|d| crate::layer_pick_ui::layers_at(app, d[0], d[1])).unwrap_or_default() } else { Vec::new() };
@@ -1444,7 +1444,7 @@ pub fn open_at(app: &mut PhotocraftApp, ctx: &Context, tool: Tool, pos: [f32; 2]
         layers,
         layer_menu: Vec::new(),
     });
-    // fork: the layer menu is the Layers panel's (UPSTREAM.md › Canvas menus use the layer menu).
+    // fork(menus-prompts): the layer menu is the Layers panel's (UPSTREAM.md › Canvas menus use the layer menu).
     let layer_rows = layer_menu_rows(app);
     if let Some(m) = app.ui.canvas_tool_menu.as_mut().filter(|m| std::ptr::eq(rows(m), NO_SELECTION_MENU)) {
         m.layer_menu = layer_rows;
@@ -1870,7 +1870,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &Context) {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.set_width(200.0);
             crate::widgets::menu_scroll(ui, |ui| {
-                // fork: the Move tool's Layers submenu, opened by hovering its row.
+                // fork(menus-prompts): the Move tool's Layers submenu, opened by hovering its row.
                 if !menu.layers.is_empty() {
                     let open = layers_flyout_rect(ui.ctx()).is_some();
                     let inactive = ui.style().visuals.widgets.inactive;
@@ -1929,7 +1929,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &Context) {
             });
         });
     });
-    // fork: the Layers submenu stays open while the pointer is on its row or inside it, and
+    // fork(menus-prompts): the Layers submenu stays open while the pointer is on its row or inside it, and
     // closes when the pointer moves to another row of the menu.
     let flyout = layers_flyout_rect(ctx);
     let pointer = ctx.pointer_hover_pos();
@@ -1968,7 +1968,7 @@ pub fn menu_rect_if_open(app: &PhotocraftApp, ctx: &Context) -> Option<egui::Rec
     let size = ctx.memory(|m| m.area_rect(id)).map_or(egui::vec2(210.0, 140.0), |r| r.size());
     let pos = egui::pos2(menu.pos[0].min(screen.right() - size.x).max(screen.left()), menu.pos[1].min(screen.bottom() - size.y).max(screen.top()));
     let rect = egui::Rect::from_min_size(pos, size);
-    // fork: an open Layers submenu counts as part of the menu.
+    // fork(menus-prompts): an open Layers submenu counts as part of the menu.
     Some(if menu.layers.is_empty() { rect } else { layers_flyout_rect(ctx).map_or(rect, |r| rect.union(r)) })
 }
 

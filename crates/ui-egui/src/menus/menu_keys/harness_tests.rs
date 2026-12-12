@@ -23,12 +23,12 @@ fn bar() -> Harness<'static, PhotocraftApp> {
     );
     PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::ALL[0]);
     h.run_steps(3);
-    // fork: these tests cover upstream's Alt tap; the app itself has it off.
+    // fork(menus-prompts): these tests cover upstream's Alt tap; the app itself has it off.
     Keys::allow_alt_tap_focus(&h.ctx);
     h
 }
 
-/// fork: the menu bar without upstream's Alt tap, as the app runs it.
+/// fork(menus-prompts): the menu bar without upstream's Alt tap, as the app runs it.
 fn plain_bar() -> Harness<'static, PhotocraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1280.0, 720.0)).build_ui_state(
         |ui, app| {
@@ -41,7 +41,7 @@ fn plain_bar() -> Harness<'static, PhotocraftApp> {
     h
 }
 
-/// fork: Alt alone, tapped or held, neither focuses File nor underlines the letters. F10 and
+/// fork(menus-prompts): Alt alone, tapped or held, neither focuses File nor underlines the letters. F10 and
 /// Alt+letter still reach the menus.
 #[test]
 fn fork_alt_alone_leaves_the_menu_bar_alone() {
@@ -581,7 +581,7 @@ fn whole_app() -> Harness<'static, PhotocraftApp> {
         app()
     });
     h.run_steps(4);
-    Keys::allow_alt_tap_focus(&h.ctx); // fork: upstream's Alt tap, for these tests
+    Keys::allow_alt_tap_focus(&h.ctx); // fork(menus-prompts): upstream's Alt tap, for these tests
     h
 }
 
@@ -695,7 +695,7 @@ fn alt_in_a_zoom_field_only_alerts() {
     );
     PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::ALL[0]);
     h.run_steps(3);
-    Keys::allow_alt_tap_focus(&h.ctx); // fork: upstream's Alt tap, for these tests
+    Keys::allow_alt_tap_focus(&h.ctx); // fork(menus-prompts): upstream's Alt tap, for these tests
     h.get_by_role(egui::accesskit::Role::SpinButton).click();
     h.run_steps(2);
     for c in "200".chars() {
@@ -733,7 +733,7 @@ fn bar_and_zoom_field(beep: fn()) -> Harness<'static, (PhotocraftApp, f32)> {
     );
     PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::ALL[0]);
     h.run_steps(3);
-    Keys::allow_alt_tap_focus(&h.ctx); // fork: upstream's Alt tap, for these tests
+    Keys::allow_alt_tap_focus(&h.ctx); // fork(menus-prompts): upstream's Alt tap, for these tests
     h.get_by_role(egui::accesskit::Role::SpinButton).click();
     h.run_steps(2);
     for c in "300".chars() {
@@ -793,7 +793,7 @@ fn help_letters_stay_typing_while_a_zoom_is_typed() {
     assert!(is_open(&h.ctx), "{c} ran no row: Help stays open");
 }
 
-// fork: Alt held through a wheel zoom, long enough to auto-repeat, is no tap. The platform's raw
+// fork(menus-prompts): Alt held through a wheel zoom, long enough to auto-repeat, is no tap. The platform's raw
 // repeats say `repeat: false`, which used to re-arm the tap: letting go focused File and
 // underlined every menu. The letters also go away as soon as the wheel turns.
 #[test]

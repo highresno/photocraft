@@ -208,7 +208,7 @@ fn prompt_on(os: egui::os::OperatingSystem) -> Prompted {
     prompt_for(app, "file.closeAll", os)
 }
 
-/// fork: the rows of the prompt for two unsaved documents, top to bottom (UPSTREAM.md › Save prompt as a menu).
+/// fork(menus-prompts): the rows of the prompt for two unsaved documents, top to bottom (UPSTREAM.md › Save prompt as a menu).
 const ROWS: [&str; 4] = ["Save", "Save All (2)", "Don't Save", "Cancel"];
 
 /// The rows named `labels`, sorted by where they are drawn, top to bottom.
@@ -250,7 +250,7 @@ fn each_question_comes_up_with_the_default_answer_focused() {
     assert_eq!(focused(&h, &["Save", "Don't Save", "Cancel"]), Some("Save"), "the next question starts on the default again");
 }
 
-/// fork: every platform lists Save, Save All, Don't Save and Cancel top to bottom; the letters
+/// fork(menus-prompts): every platform lists Save, Save All, Don't Save and Cancel top to bottom; the letters
 /// answer bare (N and D Don't Save, C Cancel).
 #[test]
 fn the_prompt_lists_its_answers_as_rows_on_every_platform() {
@@ -268,7 +268,7 @@ fn the_prompt_lists_its_answers_as_rows_on_every_platform() {
     }
 }
 
-/// fork: A answers Save All, which starts with saving the document asked about.
+/// fork(menus-prompts): A answers Save All, which starts with saving the document asked about.
 #[test]
 fn save_all_saves_the_rest_without_asking_again() {
     let mut h = prompt_on(egui::os::OperatingSystem::Windows);

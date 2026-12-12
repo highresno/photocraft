@@ -134,7 +134,7 @@ fn window_item_checked(h: &mut Harness) -> Option<bool> {
 }
 
 #[test]
-#[ignore = "fork: the bar stands in one place, no Pin (UPSTREAM.md › Contextual task bar)"]
+#[ignore = "fork(menus-prompts): the bar stands in one place, no Pin (UPSTREAM.md › Contextual task bar)"]
 fn sits_centred_eleven_points_under_the_frame_and_follows_it() {
     let mut h = harness();
     // The untouched default frame (the whole canvas).
@@ -173,7 +173,7 @@ fn shows_only_with_the_crop_tool() {
 }
 
 #[test]
-#[ignore = "fork: the bar stands in one place, no Pin (UPSTREAM.md › Contextual task bar)"]
+#[ignore = "fork(menus-prompts): the bar stands in one place, no Pin (UPSTREAM.md › Contextual task bar)"]
 fn a_dragged_bar_stays_put_and_reset_brings_it_back() {
     let mut h = harness();
     draw_frame(&mut h, [40.0, 30.0], [260.0, 200.0]);
@@ -192,7 +192,7 @@ fn a_dragged_bar_stays_put_and_reset_brings_it_back() {
 }
 
 #[test]
-#[ignore = "fork: the bar stands in one place, no Pin (UPSTREAM.md › Contextual task bar)"]
+#[ignore = "fork(menus-prompts): the bar stands in one place, no Pin (UPSTREAM.md › Contextual task bar)"]
 fn pin_keeps_the_bar_where_it_is() {
     let mut h = harness();
     draw_frame(&mut h, [40.0, 30.0], [260.0, 200.0]);

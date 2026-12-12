@@ -39,13 +39,13 @@ pub struct MoreMenu {
     shown: bool,
     hide: bool,
     picked: Option<TaskBarPlace>,
-    /// fork: extra rows the contents add to the menu (UPSTREAM.md › Contextual task bar).
+    /// fork(menus-prompts): extra rows the contents add to the menu (UPSTREAM.md › Contextual task bar).
     pub hr_rows: Vec<HrRow>,
-    /// fork: the key of the extra row picked this frame.
+    /// fork(menus-prompts): the key of the extra row picked this frame.
     pub hr_picked: Option<String>,
 }
 
-/// fork: an extra row of the ⋯ menu: a checkbox, at the top level or in the Bar actions submenu,
+/// fork(menus-prompts): an extra row of the ⋯ menu: a checkbox, at the top level or in the Bar actions submenu,
 /// or (`checked: None`) a plain item.
 pub struct HrRow {
     pub key: String,
@@ -75,7 +75,7 @@ pub struct Shown<R> {
     pub hide: bool,
     /// What the context's contents returned.
     pub inner: R,
-    /// fork: the key of the extra ⋯ menu row picked this frame ([`MoreMenu::hr_rows`]).
+    /// fork(menus-prompts): the key of the extra ⋯ menu row picked this frame ([`MoreMenu::hr_rows`]).
     pub hr_picked: Option<String>,
 }
 
@@ -84,17 +84,17 @@ fn last_size(ctx: &egui::Context) -> Vec2 {
     ctx.memory(|m| m.area_rect(area_id())).map_or(vec2(300.0, BUTTON + 8.0), |r| r.size())
 }
 
-/// fork: the bar's left edge before it is dragged sits this far left of the canvas area's centre,
+/// fork(menus-prompts): the bar's left edge before it is dragged sits this far left of the canvas area's centre,
 /// so the bar starts near the middle and its left edge never moves when its width changes.
 pub const HR_HOME_LEFT: f32 = 220.0;
 
-/// fork: the bar's bottom edge before it is dragged, this far above the canvas area's bottom.
+/// fork(menus-prompts): the bar's bottom edge before it is dragged, this far above the canvas area's bottom.
 pub const HR_HOME_BOTTOM: f32 = 18.0;
 
 /// Where the bar's top-left goes: dragged at `place.at`, else its home near the bottom centre of
 /// the canvas area; clamped so a bar of `size` stays inside `area`. A non-finite saved place (a
 /// hand-edited preferences file, `ui.set`) counts as not placed.
-// fork: the bar always stands in one place and no longer follows `anchor` (UPSTREAM.md ›
+// fork(menus-prompts): the bar always stands in one place and no longer follows `anchor` (UPSTREAM.md ›
 // Contextual task bar): Magnus found a bar that jumps from object to object distracting.
 pub fn position(place: &TaskBarPlace, _anchor: Rect, area: Rect, size: Vec2) -> Pos2 {
     let at = place.at.filter(|p| p.iter().all(|v| v.is_finite())).map(|[x, y]| area.min + vec2(x, y));
@@ -208,7 +208,7 @@ fn more_menu(ui: &mut Ui, _place: &TaskBarPlace, hr_rows: &[HrRow]) -> (bool, Op
             out.1 = Some(TaskBarPlace::default());
             ui.close();
         }
-        // fork: no Pin bar position: the bar always stays where it is (UPSTREAM.md › Contextual
+        // fork(menus-prompts): no Pin bar position: the bar always stays where it is (UPSTREAM.md › Contextual
         // task bar). The extra rows the contents asked for follow.
         if !hr_rows.is_empty() {
             ui.separator();
@@ -233,7 +233,7 @@ fn more_menu(ui: &mut Ui, _place: &TaskBarPlace, hr_rows: &[HrRow]) -> (bool, Op
     out
 }
 
-/// fork: one extra ⋯ menu row; whether it was clicked. A checkbox row leaves the menu open.
+/// fork(menus-prompts): one extra ⋯ menu row; whether it was clicked. A checkbox row leaves the menu open.
 fn hr_row(ui: &mut Ui, row: &HrRow) -> bool {
     match row.checked {
         Some(on) => {
@@ -257,7 +257,7 @@ mod tests {
     const AREA: Rect = Rect { min: pos2(0.0, 40.0), max: pos2(800.0, 640.0) };
     const SIZE: Vec2 = vec2(300.0, 34.0);
 
-    // fork: the bar has one home and ignores its anchor (UPSTREAM.md › Contextual task bar).
+    // fork(menus-prompts): the bar has one home and ignores its anchor (UPSTREAM.md › Contextual task bar).
     #[test]
     fn stands_at_its_home_whatever_the_anchor() {
         let a = Rect::from_min_max(pos2(100.0, 100.0), pos2(500.0, 400.0));

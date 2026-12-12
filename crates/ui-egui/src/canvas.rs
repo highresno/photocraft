@@ -1152,7 +1152,7 @@ fn handle_canvas_tool_menus(app: &mut PhotocraftApp, input: &CanvasToolInput<'_>
         && !lasso_retracted
         && !transforming
         && right_at.is_some_and(|p| crate::canvas_tool_menu::open_guide(app, ctx, tool, mods, [p.x, p.y], xf.to_doc(p)));
-    // ⌘/Ctrl+right-click: the layers under the pointer. fork: the Move tool's plain right-click
+    // ⌘/Ctrl+right-click: the layers under the pointer. fork(menus-prompts): the Move tool's plain right-click
     // opens the layer menu below (UPSTREAM.md › Move tool right-click menu).
     if right_click
         && !lasso_retracted
@@ -1822,7 +1822,7 @@ fn paint_primary_overlays(app: &mut PhotocraftApp, ui: &mut egui::Ui, view: &mut
         // above, the stored camera wins over this frame's copy, or the write-back drops it.
         let before = app.ui.views.get(idx).cloned();
         crate::crop_task_bar::draw(app, ui, xf);
-        crate::tools::hr_context_bar::draw(app, ui, xf); // fork: UPSTREAM.md › Contextual task bar
+        crate::tools::hr_context_bar::draw(app, ui, xf); // fork(menus-prompts): UPSTREAM.md › Contextual task bar
         if let Some(now) = app.ui.views.get(idx)
             && Some(now) != before.as_ref()
         {

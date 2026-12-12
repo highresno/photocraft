@@ -6,7 +6,7 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
     if id == "layer.selectUnderCursor" {
         return app.session.active().is_some() && app.drag.is_none() && app.brush_resize.is_none();
     }
-    // fork: anchor commands (UPSTREAM.md › Contextual task bar).
+    // fork(menus-prompts): anchor commands (UPSTREAM.md › Contextual task bar).
     if let Some(on) = crate::hr_anchor_edit::enabled(app, id) {
         return on;
     }

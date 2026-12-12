@@ -500,7 +500,7 @@ fn size_field(ui: &mut egui::Ui, display: &mut f32, unit: f32, label: &str) -> O
     preset.or(typed.then_some(MetricChoice::Typed(*display)))
 }
 
-// fork: the contextual task bar's type controls (UPSTREAM.md › Contextual task bar).
+// fork(menus-prompts): the contextual task bar's type controls (UPSTREAM.md › Contextual task bar).
 #[path = "hr_bar.rs"]
 mod hr_bar;
 pub use hr_bar::compact_bar as hr_compact_bar;

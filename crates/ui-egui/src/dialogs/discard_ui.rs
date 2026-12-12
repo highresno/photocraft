@@ -22,7 +22,7 @@ pub struct Prompt {
     docs: Vec<DocId>,
     /// The document whose question has already put keyboard focus on its default answer.
     focused: Option<DocId>,
-    /// fork: how many documents the prompt asks about in all, for "2 of 3" (UPSTREAM.md › Save prompt as a menu).
+    /// fork(menus-prompts): how many documents the prompt asks about in all, for "2 of 3" (UPSTREAM.md › Save prompt as a menu).
     total: usize,
     /// The answer given to every document still to ask about, once "Apply to All" was used.
     auto: Option<Answer>,
@@ -30,7 +30,7 @@ pub struct Prompt {
     auto_answered: Option<DocId>,
     /// `auto` came from a control client (`saveAll`): its Saves are judged as automation.
     auto_control: bool,
-    /// fork: open at this point (a tab's × or middle click) instead of centred.
+    /// fork(menus-prompts): open at this point (a tab's × or middle click) instead of centred.
     at: Option<egui::Pos2>,
 }
 
@@ -76,7 +76,7 @@ fn discarded(app: &PhotocraftApp, id: &str, params: &Value) -> (Option<DocId>, V
 
 /// Park `id` behind a prompt if it would discard unsaved work. Returns whether it did.
 pub fn intercept(app: &mut PhotocraftApp, id: &str, params: &Value) -> bool {
-    let at = app.discard_at.take(); // fork: save prompt at the pointer
+    let at = app.discard_at.take(); // fork(menus-prompts): save prompt at the pointer
     let (target, docs) = discarded(app, id, params);
     if docs.is_empty() {
         return false;
@@ -295,7 +295,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let Some(p) = &app.discard else { return };
     let Some(&doc) = p.docs.first() else { return };
     let (exits, reverts) = (p.id == EXIT, p.id == "file.revert");
-    let at = p.at; // fork: save prompt at the pointer
+    let at = p.at; // fork(menus-prompts): save prompt at the pointer
     let (focus, offer_all) = (p.focused != Some(doc), p.docs.len() > 1 && !reverts);
     let Some(name) = index_of(app, doc).map(|i| app.session.documents()[i].doc.name.clone()) else {
         // Closed by something else while the prompt was up: nothing left to ask about.
@@ -333,7 +333,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         p.focused = Some(doc);
     }
     let mac = ctx.os() == egui::os::OperatingSystem::Mac;
-    // fork: drawn as a small menu with the keys on the right (UPSTREAM.md › Save prompt as a menu).
+    // fork(menus-prompts): drawn as a small menu with the keys on the right (UPSTREAM.md › Save prompt as a menu).
     let (remaining, total) = app.discard.as_ref().map_or((1, 1), |p| (p.docs.len(), p.total.max(p.docs.len())));
     let thumb = index_of(app, doc).and_then(|i| {
         let size = app.session.documents().get(i).map(|d| egui::vec2(d.doc.size.width as f32, d.doc.size.height as f32))?;
@@ -520,7 +520,7 @@ enum Answer {
     Cancel,
 }
 
-mod hr_popover; // fork: UPSTREAM.md › Save prompt as a menu
+mod hr_popover; // fork(menus-prompts): UPSTREAM.md › Save prompt as a menu
 
 #[cfg(test)]
 mod tests;

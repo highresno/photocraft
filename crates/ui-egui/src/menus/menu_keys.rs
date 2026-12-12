@@ -48,7 +48,7 @@ pub struct Keys {
     buttons_held: u8,
     /// A menu was just opened from the keyboard: light its first row once it is drawn.
     first_row: bool,
-    /// fork: Alt alone never touches the menu bar (no focus on File, no underlined letters).
+    /// fork(menus-prompts): Alt alone never touches the menu bar (no focus on File, no underlined letters).
     /// Upstream's Windows behaviour (an Alt tap focuses the bar) is kept only where this is set:
     /// upstream's own tests, through [`Keys::allow_alt_tap_focus`]. F10 and Alt+letter still work.
     alt_tap_focus: bool,
@@ -352,7 +352,7 @@ impl Keys {
         Self::load(ctx)
     }
 
-    /// fork: let an Alt tap focus the bar as upstream does (upstream's menu-key tests only).
+    /// fork(menus-prompts): let an Alt tap focus the bar as upstream does (upstream's menu-key tests only).
     #[cfg(test)]
     pub fn allow_alt_tap_focus(ctx: &egui::Context) {
         let mut k = Self::load(ctx);
@@ -374,9 +374,9 @@ impl Keys {
 
     /// Underline the mnemonics this frame?
     pub fn show_underlines(&self, _ctx: &egui::Context) -> bool {
-        // fork: Alt shows the letters only while it is held alone. Alt used as a modifier (wheel
+        // fork(menus-prompts): Alt shows the letters only while it is held alone. Alt used as a modifier (wheel
         // zoom, brush drags, Alt+click) leaves the menu bar alone.
-        // fork: and Alt held alone shows nothing unless the upstream Alt tap is on.
+        // fork(menus-prompts): and Alt held alone shows nothing unless the upstream Alt tap is on.
         self.underline || self.focus.is_some() || (self.alt_tap_focus && self.alt_down && self.alt_tap)
     }
 
@@ -407,7 +407,7 @@ impl Keys {
                 // A held Alt auto-repeats (after about half a second on Windows): only its first
                 // press starts a tap. A repeat must neither re-arm a tap that Alt+wheel or a key
                 // already spent, nor spend one itself (holding Alt alone is still a tap).
-                // fork: the platform's raw events always say `repeat: false` (egui works repeats
+                // fork(menus-prompts): the platform's raw events always say `repeat: false` (egui works repeats
                 // out later, for `i.events` only), so a press while Alt is already down is a repeat.
                 // Without this a held Alt re-armed the tap after Alt+wheel zoom, and letting go
                 // put the keyboard on File with every letter underlined.
@@ -439,7 +439,7 @@ impl Keys {
                 // Alt going to the desktop is no tap, and a button let go out there is up.
                 Event::WindowFocused(false) => {
                     self.alt_tap = false;
-                    self.alt_down = false; // fork: Alt let go out there must not count as held
+                    self.alt_down = false; // fork(menus-prompts): Alt let go out there must not count as held
                     self.buttons_held = 0;
                 }
                 // Alt+wheel (zoom, brush size…) is no tap either.
@@ -449,7 +449,7 @@ impl Keys {
         }
         // Typing a zoom: Alt only answers with the system alert. The menu bar stays off and the
         // field keeps its focus and its text.
-        // fork: Alt alone leaves the menu bar alone (see `alt_tap_focus`).
+        // fork(menus-prompts): Alt alone leaves the menu bar alone (see `alt_tap_focus`).
         if !self.alt_tap_focus {
             tap = false;
         }
