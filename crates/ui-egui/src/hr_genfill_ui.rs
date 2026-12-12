@@ -151,7 +151,13 @@ fn go_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, label: &str) -> bool {
                 let r = app.run("image.generativeSetup", json!({"download": true}));
                 report(app, r);
             }
-            app.ui.status = format!("{}: {why}", tl!("Generative Fill download failed"));
+            // fork: said once per failure, so the status bar's other messages still show.
+            let told = egui::Id::unique("hr-gen-download-failed");
+            if ui.ctx().data(|d| d.get_temp::<String>(told)).as_deref() != Some(why.as_str()) {
+                app.ui.status = format!("{}: {why}", tl!("Generative Fill download failed"));
+                app.ui.status_error = true;
+                ui.ctx().data_mut(|d| d.insert_temp(told, why));
+            }
             false
         }
     }
