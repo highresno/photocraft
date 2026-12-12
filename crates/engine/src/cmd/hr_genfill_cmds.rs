@@ -358,7 +358,9 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
         };
         let meta = Meta {
             prompt: prompt.unwrap_or(old.prompt),
-            seed: if p.get("seed").is_some() || p.get("prompt").is_none() { seed_from(p) } else { old.seed },
+            // fork(generative-fill): a new seed unless one is given (the UI always sends the prompt,
+            // so keeping the old seed then made Regenerate repeat the same images).
+            seed: seed_from(p),
             count: count.unwrap_or(old.count),
             best: best.unwrap_or(old.best),
             crop,
