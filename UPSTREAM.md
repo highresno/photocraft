@@ -250,6 +250,7 @@ the same commit. Format:
   `hr_registry::specs`, never in `cmd.rs`.
 
 ### Layers render only inside their artboard (since 2026-12-09)
+- Area: [docs/fork/artboards.md](docs/fork/artboards.md)
 - What: an After Effects-style Adjustment Layer (effect layer) renders the layers below it only
   over its own artboard, and its effects stop at the board's edge, so its box, Copy and every
   export are the board's size. A fill layer's Effects start from its fill over its board. Live
@@ -271,6 +272,7 @@ the same commit. Format:
   single-layer arm, route the area through `hr_canvas::layer_rect` again.
 
 ### The active artboard is the canvas (since 2026-12-08)
+- Area: [docs/fork/artboards.md](docs/fork/artboards.md)
 - What: the artboard you work in (the active layer's board, picked in Layers or on the canvas)
   behaves like a Photoshop canvas, and switching board switches everything with it. Rulers count
   from its top-left corner (a dragged zero point is kept relative to the board); the grid is drawn
@@ -418,6 +420,7 @@ the same commit. Format:
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Artboards work like canvases (since 2026-12-08)
+- Area: [docs/fork/artboards.md](docs/fork/artboards.md)
 - What: an artboard is a Photoshop canvas, and you can have many. Nothing lives outside an
   artboard: a layer that ends up on the top level (Layers panel, an older file, a command) joins
   the board it lies on, overlaps most or is nearest to, without moving. A layer belongs to its
@@ -893,6 +896,7 @@ the same commit. Format:
     `move_layers_wrapped`.
 
 ### Edit Artboards toggle (since 2026-12-07)
+- Area: [docs/fork/artboards.md](docs/fork/artboards.md)
 - What: artboards are locked on the canvas. No tool moves or resizes them and a click never picks
   one (the Move tool's empty-spot click no longer grabs the board; the Artboard tool shows no
   handles). The "Edit Artboards" button (Artboards panel footer, first item of the Artboard tool
@@ -920,6 +924,7 @@ the same commit. Format:
   pull the click off the button onto the board edge.
 
 ### Artboards past the top and left (since 2026-12-08)
+- Area: [docs/fork/artboards.md](docs/fork/artboards.md)
 - What: artboards can be dragged up and left, and the top and left "+" buttons work. The canvas
   still starts at (0, 0), so a board placed above or left of it shifts the whole document
   right/down (upstream `fit_canvas`); now the shift is recorded in `Document::hr_origin` and the
@@ -3266,6 +3271,7 @@ the same commit. Format:
 - On sync: if upstream writes SVG on Copy itself, drop ours.
 
 ### Illustrator-style artboards (since 2026-12-06)
+- Area: [docs/fork/artboards.md](docs/fork/artboards.md)
 - What: no Photoshop canvas any more; the work is always on an artboard. File › New always makes
   "Artboard 1" (the Artboards checkbox is gone), and a file that opens without artboards (JPG, PNG,
   plain PSD, older .pcraft, New from Clipboard) is wrapped in "Artboard 1" the size of the image
@@ -3332,6 +3338,7 @@ the same commit. Format:
 - On sync: if upstream changes `canvas_size`, `crop`, `encode` or `open_document`, re-apply the
   one-line hooks. If upstream ever stores artboards outside layer groups, move `hr_model` onto it.
 ### Artboards panel (since 2026-12-05)
+- Area: [docs/fork/artboards.md](docs/fork/artboards.md)
 - What: Window › Artboards, a dockable panel (tab 4 of the Navigator group) listing the artboards
   top first (shape in its background colour, name, size, layer count) and "Outside Artboards" when
   top-level layers are on no board. Click = that artboard is active (its top layer selected);
@@ -4002,6 +4009,7 @@ the same commit. Format:
   behaviour into its rows; upstream's mnemonic tests for this prompt stay dropped.
 
 ### Start on a layer (since 2026-12-07)
+- Area: [docs/fork/artboards.md](docs/fork/artboards.md)
 - What: a new or opened document starts with the top layer inside its artboard active, not the
   artboard itself.
 - Why: Magnus could not paint or draw on a new document before picking a layer.
@@ -4357,6 +4365,7 @@ the same commit. Format:
   the fork enabled/run wrapper.
 
 ### Artboard row in Layers; new documents get only the Background (since 2026-12-08)
+- Area: [docs/fork/artboards.md](docs/fork/artboards.md)
 - Why: Magnus (2026-12-08): a new document got two layers (empty Layer 1 + the Background fill);
   he wants only the Background. The artboard row in Layers got highlighted by mistake when
   clicked; he wants it not selectable, and a double-click to open Artboard Size.

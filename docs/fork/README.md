@@ -37,7 +37,7 @@ log for upstream syncs; each of its entries belongs to one area below.
 | 14 | Live Effects core (effect list, effect layers, Effects menu, live adjustments, async renders) | `live-effects` | [live-effects.md](live-effects.md) | 2026-12-12 |
 | 15 | Pixel effects (Lens Flare, Smart Glow, light/retro, Flame/Tree/Frame, Lens Blur depth) | `pixel-effects` | [pixel-effects.md](pixel-effects.md) | no |
 | 16 | Vector effects (Symmetry, Offset, Lattice, Trim, Halftone, Apply All) | `vector-effects` | [vector-effects.md](vector-effects.md) | no |
-| 17 | Artboards | `artboards` | [artboards.md](artboards.md) | no |
+| 17 | Artboards | `artboards` | [artboards.md](artboards.md) | 2026-12-12 |
 | 18 | Smart Objects, import and export (SVG, PSD, Photo files, copy layers) | `smart-objects-io` | [smart-objects-io.md](smart-objects-io.md) | no |
 | 19 | Image Trace | `image-trace` | [image-trace.md](image-trace.md) | no |
 | 20 | Generative Fill and AI Remove | `generative-fill` | [generative-fill.md](generative-fill.md) | no |
