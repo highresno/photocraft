@@ -107,7 +107,7 @@ Slug: `layers-panel` · Code tag: `fork(layers-panel)` · Last reviewed: 2026-12
     `cmd/layer_multi_cmds/damage.rs` (`hr_shy` ignored), `new_layer.rs` (`refill_if_empty`),
     `prefs.rs` (`layer_stripes`).
   - doc `lib.rs` (`Layer::hr_shy`); format `manifest.rs`, `convert.rs` (`hr_shy`).
-- **Not tagged here (other areas' files, shared lines still `// fork:`)**: `mask_thumbs_ui.rs`
+- **Layers-panel behaviour in other areas' files (tagged by those areas)**: `mask_thumbs_ui.rs`
   (square thumbs, `snap`, `paint_brackets`; masks area), `smart_ui.rs` and `layer_drag.rs`
   (effect sub-row dividers, clip column indent, middle-click on effect rows; live-effects area),
   `engine/src/cmd/fx_view_cmds.rs` (effects expand on live effects), `app/hr_vector_thumbs.rs` and
