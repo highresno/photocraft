@@ -47,7 +47,9 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("image.generativeMore", "started by itself after Generative Fill makes its first variant"),
     ("image.generativeSetup", "the model's Download button in the tool options"),
     ("anim.info", "a query for agents"),
-    ("anim.drawing", "painting on a Drawing layer"),
+    ("anim.drawing", "painting a layer drawn per frame"),
+    // fork(animation): kept for automation; Draw per Frame replaced the separate layer type (2026-12-07).
+    ("anim.newFrameLayer", "automation only; Draw per Frame (anim.drawPerFrame) is the feature"),
     ("anim.setCells", "dragging drawings in the timeline"),
     ("anim.copyCells", "the timeline's copy"),
     ("anim.deleteCells", "the timeline's delete"),

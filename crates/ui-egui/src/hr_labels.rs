@@ -89,7 +89,7 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("path.join", &["Join Paths", "Connect"]),
     aka("path.cutAtAnchors", &["Split Path", "Break"]),
     aka("anim.exportVideo", &["Render", "Render Video", "Render Queue", "Export Animation"]),
-    aka("anim.newFrameLayer", &["Frame by Frame", "Cel Animation"]),
+    aka("anim.drawPerFrame", &["Frame by Frame", "Cel Animation", "Stop Motion", "Frame Animation", "Hand-drawn Animation"]),
     aka("anim.maskPerFrame", &["Animate Mask", "Mask Animation", "Rotoscope", "Roto Mask"]),
     aka("view.hrPixelMode", &["Pixel Tools", "Raster Mode", "Pixel Persona"]),
     aka("view.hrVectorMode", &["Vector Tools", "Illustrator Mode", "Designer Persona"]),
