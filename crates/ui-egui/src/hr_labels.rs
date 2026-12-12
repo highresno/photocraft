@@ -142,6 +142,11 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("tools.select.knife", &["Cut Tool", "Knife Cut"]),
     aka("tools.select.reflect", &["Mirror Tool", "Flip Tool"]),
     aka("tools.select.shear", &["Skew", "Skew Tool"]),
+    // fork(image-trace): Image Trace, Simplify and Smooth (docs/fork/image-trace.md)
+    aka("image.trace", &["Live Trace", "Vectorize", "Vectorise", "Trace Bitmap", "Auto Trace", "Convert to Vector"]),
+    aka("window.panel.imageTrace", &["Trace Panel", "Live Trace Panel"]),
+    aka("vector.simplify", &["Simplify Path", "Reduce Points", "Remove Points"]),
+    aka("vector.smooth", &["Smooth Path", "Smooth Curves"]),
     // fork(colour): the picker tools (docs/fork/colour.md)
     aka("tools.select.stylePicker", &["Copy Appearance", "Paste Style", "Format Painter", "Match Style"]),
     aka("tools.select.swatchPicker", &["Add Swatch from Image", "Sample to Swatches", "Palette Picker"]),
@@ -263,6 +268,9 @@ fn exact(s: &str) -> Option<&'static str> {
         // Every pixel mask is a Layer Mask, wherever it sits (UPSTREAM.md › One mask system)
         "Effect Mask" => "Layer Mask",
         "Effects Mask" => "Layer Mask",
+        // fork(image-trace): Image Trace dialog fields whose key reads wrong as words
+        "Ai Cleanup" => "AI Clean-Up",
+        "Snap Curves To Lines" => "Snap Curves to Lines",
         _ => return None,
     })
 }
