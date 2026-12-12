@@ -269,7 +269,17 @@ pub fn apply_one(doc: &Document, layer: Option<LayerId>, base: Option<Surface>, 
     };
     match edit {
         SelectionEdit::Quick { points, size, add, sample_all_layers } => {
-            let region = with_doc_sampler(doc, layer, *sample_all_layers, |smp, doc| quick::quick_select(smp, doc.bounds(), points, *size));
+            let region = with_doc_sampler(doc, layer, *sample_all_layers, |smp, doc| {
+                quick::quick_select(
+                    smp,
+                    points.first().map_or_else(
+                        || crate::artboard_cmds::hr_canvas::area(doc),
+                        |&(x, y)| crate::artboard_cmds::hr_canvas::at_point(doc, f64::from(x), f64::from(y)),
+                    ),
+                    points,
+                    *size,
+                )
+            });
             combine(region, mode(*add))
         }
         SelectionEdit::Brush { points, size, hardness, add } => paint(matting::brush_surface(points, *size, *hardness, canvas), *add),

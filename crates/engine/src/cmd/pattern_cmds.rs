@@ -333,7 +333,8 @@ fn define(s: &mut Session, p: &Value) -> Result<Value> {
             let v: Vec<i32> = a.iter().map(|x| x.as_f64().unwrap_or(0.0).round() as i32).collect();
             Rect::new(v[0], v[1], v[2], v[3])
         }
-        _ => doc.selection.as_ref().map_or(doc.bounds(), |m| m.content_bounds()),
+        // fork(artboards): without a selection, the active board (UPSTREAM.md › The active artboard is the canvas).
+        _ => doc.selection.as_ref().map_or_else(|| crate::artboard_cmds::hr_canvas::rect(doc, st.active_layer), |m| m.content_bounds()),
     }
     .intersect(&doc.bounds());
     if r.is_empty() {

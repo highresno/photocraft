@@ -362,7 +362,7 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifi
 /// Snaps a dragged centre to the canvas middle within 8 screen px.
 fn snap_centre(app: &PhotocraftApp, p: [f64; 2], z: f64) -> [f64; 2] {
     let Some(st) = app.session.active() else { return p };
-    let c = st.doc.bounds();
+    let c = crate::canvas::hr_canvas::rect(app, &st.doc); // fork(artboards): the active board's middle
     let canvas = [f64::from(c.x0 + c.x1) / 2.0, f64::from(c.y0 + c.y1) / 2.0];
     let mut out = p;
     for i in 0..2 {

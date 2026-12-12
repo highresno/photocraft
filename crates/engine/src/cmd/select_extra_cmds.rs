@@ -49,7 +49,7 @@ impl Sampler for CompositeSampler<'_> {
 fn select_sky(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let doc = d.doc.clone();
-    let canvas = doc.bounds();
+    let canvas = crate::artboard_cmds::hr_canvas::rect_in(&doc, d.active_layer); // fork(artboards): the active board's sky
     let params = SkyParams { threshold: f(p, "threshold", 50.0) as f32, softness: f(p, "softness", 50.0) as f32 };
     let all = p.get("sampleAllLayers").and_then(Value::as_bool).unwrap_or(true);
     let layer = d.active_layer.and_then(|id| doc.layer(id)).and_then(|l| l.source_surface());

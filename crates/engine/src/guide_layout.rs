@@ -95,7 +95,7 @@ fn targets(s: &Session, p: &Value) -> Result<Vec<Rect>> {
         Some(v) => v.as_str().ok_or_else(|| bad("target must be a string"))?,
     };
     match target {
-        "document" => Ok(vec![st.doc.bounds()]),
+        "document" => Ok(vec![crate::artboard_cmds::hr_canvas::rect(&st.doc, st.active_layer)]), // fork(artboards): the active board
         "selectedArtboards" => {
             let boards = selected_artboards(s);
             if boards.is_empty() { Err(bad("select an artboard or a layer inside one")) } else { Ok(boards) }

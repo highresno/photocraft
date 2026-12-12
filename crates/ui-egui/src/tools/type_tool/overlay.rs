@@ -175,7 +175,7 @@ pub(super) const CARET_STROKES: [Stroke; 2] = [Stroke { width: 3.0, color: Color
 /// as Photoshop shows the selection-to-be. The glyphs come from the hidden working layer's pixels.
 fn draw_mask_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform, id: LayerId) {
     let Some(st) = app.session.active() else { return };
-    let canvas = st.doc.bounds();
+    let canvas = crate::canvas::hr_canvas::rect(app, &st.doc); // fork(artboards): over the active board
     let opts = app.session.quick_mask_options;
     let rgb = opts.color.to_rgb();
     let tint = |a: f32| {

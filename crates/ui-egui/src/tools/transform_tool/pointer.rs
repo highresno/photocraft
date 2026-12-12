@@ -182,7 +182,7 @@ pub(super) fn accepts_outside_click(g: Gesture, end: [f64; 2], tol: f64) -> bool
 
 /// Whether a document point is outside the document, on the pasteboard around the canvas.
 fn on_pasteboard(app: &PhotocraftApp, p: [f64; 2]) -> bool {
-    app.session.active().is_some_and(|st| p[0] < 0.0 || p[1] < 0.0 || p[0] >= f64::from(st.doc.size.width) || p[1] >= f64::from(st.doc.size.height))
+    app.session.active().is_some_and(|st| crate::canvas::hr_canvas::on_pasteboard(&st.doc, p)) // fork(artboards): off every board
 }
 
 /// Whether a document point lands on pixels of a layer the box doesn't move: the frontmost hit

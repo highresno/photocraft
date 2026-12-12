@@ -1441,7 +1441,7 @@ fn crop_and_straighten(s: &mut Session, _p: &Value) -> Result<Value> {
     let doc = st.doc.clone();
     let fmt = doc.pixel_format();
     let flat = flattened(&doc, fmt);
-    let canvas = doc.bounds();
+    let canvas = crate::artboard_cmds::hr_canvas::rect_in(&doc, st.active_layer); // fork(artboards): the active board
     // Like Photoshop, only the selected area is searched when there is a selection.
     let area = doc.selection.as_ref().map_or(canvas, |m| m.content_bounds().intersect(&canvas));
     if area.is_empty() {

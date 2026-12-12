@@ -363,7 +363,8 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
     let name = req_str(p, "preset", CMD)?;
     let shape = lookup(s, name, str_param(p, "group"), CMD)?;
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let (w, h) = (d.doc.size.width as f64, d.doc.size.height as f64);
+    let board = crate::artboard_cmds::hr_canvas::rect(&d.doc, d.active_layer); // fork(artboards): placed on the active board
+    let (bx, by, w, h) = (f64::from(board.x0), f64::from(board.y0), f64::from(board.width()), f64::from(board.height()));
     let keep = p.get("keepAspect").and_then(Value::as_bool).unwrap_or(true);
     let rect = match p.get("rect").and_then(Value::as_array) {
         Some(a) if a.len() == 4 => {
@@ -378,7 +379,7 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
         }
         _ => {
             let side = w.min(h) * 0.5;
-            [(w - side) / 2.0, (h - side) / 2.0, side, side]
+            [bx + (w - side) / 2.0, by + (h - side) / 2.0, side, side]
         }
     };
     let path = fit(&shape.path, rect, keep);

@@ -316,7 +316,8 @@ pub fn shapes_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 app.ui.presets_ui.custom_shape = k.clone();
                 let mut p = json!({"preset": k, "fill": fill});
                 if let (Some(c), Some(d)) = (crate::canvas::doc_point_at(app, *pos), app.session.active()) {
-                    let side = (d.doc.size.width.min(d.doc.size.height) as f64 * 0.3).max(8.0);
+                    let [bw, bh] = crate::canvas::hr_canvas::size(app, &d.doc); // fork(artboards): the active board
+                    let side = (bw.min(bh) * 0.3).max(8.0);
                     p["rect"] = json!([c[0] - side / 2.0, c[1] - side / 2.0, side, side]);
                 }
                 run(app, "shape.presets.place", p);

@@ -114,7 +114,9 @@ impl SnapTargets {
         let (w, h) = (doc.size.width as f64, doc.size.height as f64);
         let mut t = SnapTargets { extent: [0.0, 0.0, w, h], ..Default::default() };
         if opts.document {
-            t.add_rect([0.0, 0.0, w, h], SnapKind::DocumentEdge, SnapKind::DocumentCenter);
+            // fork(artboards): the document's edges are the active board's (UPSTREAM.md › The active artboard is the canvas).
+            let b = crate::artboard_cmds::hr_canvas::area(doc);
+            t.add_rect([f64::from(b.x0), f64::from(b.y0), f64::from(b.x1), f64::from(b.y1)], SnapKind::DocumentEdge, SnapKind::DocumentCenter);
         }
         if opts.guides {
             for g in &doc.guides.vertical {

@@ -103,7 +103,11 @@ fn set_preset(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let mode = p.get("mode").and_then(Value::as_str).and_then(SymmetryMode::from_id).ok_or_else(fail)?;
     let center = match p.get("center") {
-        None => [f64::from(st.doc.size.width) / 2.0, f64::from(st.doc.size.height) / 2.0],
+        // fork(artboards): the active board's centre (UPSTREAM.md › The active artboard is the canvas).
+        None => {
+            let b = crate::artboard_cmds::hr_canvas::rect(&st.doc, st.active_layer);
+            [(f64::from(b.x0) + f64::from(b.x1)) / 2.0, (f64::from(b.y0) + f64::from(b.y1)) / 2.0]
+        }
         Some(v) => {
             let values = v.as_array().filter(|v| v.len() == 2).ok_or_else(fail)?;
             [values.first().and_then(Value::as_f64).ok_or_else(fail)?, values.get(1).and_then(Value::as_f64).ok_or_else(fail)?]

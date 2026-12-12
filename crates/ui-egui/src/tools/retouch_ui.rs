@@ -529,7 +529,7 @@ const CAM_NO_PIXELS_PREF: &str = "contentAwareMove.noPixelsSelected";
 /// are selected." with "Don't show again" (#12192). Returns whether this drag was such a one. With
 /// a selection, or a lasso that selects pixels, it is the tool's lasso as before.
 pub fn content_aware_move_no_pixels(app: &mut PhotocraftApp, points: &[[f64; 2]]) -> bool {
-    let Some(canvas) = app.session.active().filter(|s| s.doc.selection.is_none()).map(|s| s.doc.bounds()) else { return false };
+    let Some(canvas) = app.session.active().filter(|s| s.doc.selection.is_none()).map(|s| crate::canvas::hr_canvas::rect(app, &s.doc)) else { return false }; // fork(artboards): the active board
     if lasso_selects_pixels(points, canvas, app.ui.tool_options.anti_alias) {
         return false;
     }

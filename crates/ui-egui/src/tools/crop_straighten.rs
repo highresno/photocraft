@@ -139,16 +139,19 @@ pub fn fitted(w: f64, h: f64, cw: f64, ch: f64, deg: f64) -> Option<[f64; 4]> {
 fn apply(app: &mut PhotocraftApp, a: [f64; 2], b: [f64; 2], zoom: f64, fit: bool) {
     let min_len = if zoom.is_finite() && zoom > 0.0 { MIN_LINE_PX / zoom } else { MIN_LINE_PX };
     let Some(deg) = frame_angle(a, b, min_len) else { return };
-    let Some(size) = app.session.active().map(|st| (f64::from(st.doc.size.width), f64::from(st.doc.size.height))) else { return };
+    // fork(artboards): the active board is the image the frame fits (UPSTREAM.md › The active artboard is the canvas).
+    let Some(board) = crate::canvas::hr_canvas::active_rect(app) else { return };
+    let (bx, by) = (f64::from(board.x0), f64::from(board.y0));
+    let size = (f64::from(board.width()), f64::from(board.height()));
     let frame = app.ui.crop_rect.filter(|r| r.iter().all(|v| v.is_finite()));
     let r = if fit {
         // The frame keeps its proportions (an options-bar ratio is already the frame's); no frame
         // takes the canvas's.
         let (w, h) = frame.map_or(size, |r| (r[2] - r[0], r[3] - r[1]));
         let Some(r) = fitted(w, h, size.0, size.1, deg) else { return };
-        r
+        [r[0] + bx, r[1] + by, r[2] + bx, r[3] + by]
     } else {
-        frame.unwrap_or([0.0, 0.0, size.0, size.1])
+        frame.unwrap_or([bx, by, bx + size.0, by + size.1])
     };
     if app.ui.crop_rect == Some(r) && crate::crop_ui::angle(app) == deg {
         return;

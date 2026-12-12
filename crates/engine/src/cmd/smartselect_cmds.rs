@@ -113,7 +113,10 @@ fn quick_selection(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let enhance = b(p, "enhanceEdge", false);
     let region = with_sampler(s, b(p, "sampleAllLayers", false), |smp, doc| {
-        let canvas = doc.bounds();
+        // fork(artboards): the board the stroke starts on is the canvas.
+        let canvas = pts
+            .first()
+            .map_or_else(|| crate::artboard_cmds::hr_canvas::area(doc), |&(x, y)| crate::artboard_cmds::hr_canvas::at_point(doc, f64::from(x), f64::from(y)));
         let Some(r) = quick::quick_select(smp, canvas, &pts, size) else { return Ok(None) };
         let surface = matting::region_surface(&r);
         if enhance { matting::refine_surface(smp, &surface, canvas, &ENHANCE, None).map_err(|e| EngineError::Other(e.to_string())) } else { Ok(Some(surface)) }
@@ -167,7 +170,9 @@ pub fn sampled_target(doc: &Document, layer: Option<LayerId>, all_layers: bool) 
 /// sampling `layer` (or the composite). Pure, so the UI can run it on a worker thread while the
 /// pointer hovers; `select.object` with `"point"` commits the same result.
 pub fn find_object(doc: &Document, layer: Option<LayerId>, all_layers: bool, x: f32, y: f32) -> Option<Region> {
-    with_doc_sampler(doc, layer, all_layers, |smp, doc| grabcut::object_at(smp, doc.bounds(), x, y, grabcut::OBJECT_AT_WORK_PX))
+    with_doc_sampler(doc, layer, all_layers, |smp, doc| {
+        grabcut::object_at(smp, crate::artboard_cmds::hr_canvas::at_point(doc, f64::from(x), f64::from(y)), x, y, grabcut::OBJECT_AT_WORK_PX)
+    })
 }
 
 /// Most objects remembered by [`ObjectFinderCache`].
@@ -318,7 +323,9 @@ fn object_selection(s: &mut Session, p: &Value) -> Result<Value> {
     let all_layers = b(p, "sampleAllLayers", false);
     let d = s.active().ok_or(EngineError::NoDocument)?;
     check_sampled_pixels(&d.doc, d.active_layer, all_layers, rect)?;
-    let region = with_sampler(s, all_layers, |smp, doc| grabcut::object_select(smp, doc.bounds(), rect, 160_000))?;
+    // fork(artboards): the board under the box's centre is the canvas.
+    let centre = (f64::from(rect.x0) + f64::from(rect.width()) / 2.0, f64::from(rect.y0) + f64::from(rect.height()) / 2.0);
+    let region = with_sampler(s, all_layers, |smp, doc| grabcut::object_select(smp, crate::artboard_cmds::hr_canvas::at_point(doc, centre.0, centre.1), rect, 160_000))?;
     let before = hr_object_refine::selection_before(s); // fork(ai-selection): the box's object stays refinable
     let out = apply(s, "Object Selection", region.as_ref(), mode(p, "replace"))?;
     hr_object_refine::remember(s, p, &out, before, mode(p, "replace"), (Vec::new(), Some(rect)), region.map(std::sync::Arc::new));

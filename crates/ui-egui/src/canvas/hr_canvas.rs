@@ -33,6 +33,20 @@ pub fn corner(app: &PhotocraftApp, doc: &Document) -> [f64; 2] {
     hr_canvas::corner(doc, active_layer(app, doc))
 }
 
+/// Whether document point `p` lies on the pasteboard: off every artboard while the model is on,
+/// else outside the document's canvas (upstream). Right-click menus, the Magic Wand's deselect
+/// click and Free Transform's outside click ask this (fix round J1b, 2026-12-12).
+pub fn on_pasteboard(doc: &Document, p: [f64; 2]) -> bool {
+    if !p.iter().all(|v| v.is_finite()) {
+        return false;
+    }
+    if photocraft_engine::artboard_cmds::hr_model::enabled() && doc.has_artboards() {
+        return photocraft_engine::artboard_cmds::hr_model::board_at(doc, p[0], p[1]).is_none();
+    }
+    let b = doc.bounds();
+    !(p[0] >= f64::from(b.x0) && p[1] >= f64::from(b.y0) && p[0] < f64::from(b.x1) && p[1] < f64::from(b.y1))
+}
+
 /// The canvas size `[w, h]` of `doc` in pixels.
 pub fn size(app: &PhotocraftApp, doc: &Document) -> [f64; 2] {
     hr_canvas::size(doc, active_layer(app, doc))

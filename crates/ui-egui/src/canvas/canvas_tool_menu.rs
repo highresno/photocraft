@@ -1117,8 +1117,7 @@ fn spelling_call(menu: &CanvasToolMenu, command: &str) -> (String, Value) {
 /// Preset picker or right-button erase), the Pen (its path menu) or text being edited.
 pub fn pasteboard_at(app: &PhotocraftApp, tool: Tool, doc: [f64; 2]) -> bool {
     let Some(st) = app.session.active() else { return false };
-    let (w, h) = (f64::from(st.doc.size.width), f64::from(st.doc.size.height));
-    let outside = doc.iter().all(|v| v.is_finite()) && (doc[0] < 0.0 || doc[1] < 0.0 || doc[0] >= w || doc[1] >= h);
+    let outside = doc.iter().all(|v| v.is_finite()) && crate::canvas::hr_canvas::on_pasteboard(&st.doc, doc); // fork(artboards): off every board
     outside && !path_menu(tool) && !crate::paint_mouse::has_brush_picker(tool) && !crate::paint_mouse::right_erases(app, tool) && !editing_text(app, tool)
 }
 

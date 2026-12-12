@@ -948,7 +948,7 @@ fn covers(sel: &photocraft_raster::Surface, p: [f64; 2]) -> bool {
 /// A New-mode Magic Wand click on the pasteboard deselects, as Photoshop's step "Deselect"
 /// (#11782), instead of a "Magic Wand" step that selects nothing. True when it handled the click.
 fn wand_pasteboard_click(app: &mut PhotocraftApp, x: f64, y: f64, mode: &str) -> bool {
-    let on_canvas = app.session.active().is_some_and(|st| st.doc.bounds().contains(x.floor() as i32, y.floor() as i32));
+    let on_canvas = app.session.active().is_some_and(|st| !crate::canvas::hr_canvas::on_pasteboard(&st.doc, [x, y])); // fork(artboards): on a board
     if mode != "replace" || on_canvas {
         return false;
     }

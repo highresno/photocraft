@@ -136,7 +136,7 @@ pub(super) fn middle(doc: &Document, v: LayerId) -> [f64; 2] {
     match b {
         Some(r) => [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0],
         None => {
-            let c = doc.bounds();
+            let c = crate::artboard_cmds::hr_canvas::area(doc); // fork(artboards): the active board
             [f64::from(c.x0 + c.x1) / 2.0, f64::from(c.y0 + c.y1) / 2.0]
         }
     }
@@ -157,7 +157,7 @@ pub(super) fn shapes_box(doc: &Document, v: LayerId) -> [f64; 4] {
         }
     }
     b.unwrap_or_else(|| {
-        let c = doc.bounds();
+        let c = crate::artboard_cmds::hr_canvas::area(doc); // fork(artboards): the active board
         [f64::from(c.x0), f64::from(c.y0), f64::from(c.x1), f64::from(c.y1)]
     })
 }

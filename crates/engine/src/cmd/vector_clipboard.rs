@@ -103,7 +103,11 @@ pub(super) fn validate(s: &Session, p: &Value, in_place: bool) -> Result<[f64; 2
         return Err(bad("the destination has a running background job"));
     }
     match p.get("center") {
-        None => Ok([f64::from(state.doc.size.width) / 2.0, f64::from(state.doc.size.height) / 2.0]),
+        // fork(artboards): the active board's centre (UPSTREAM.md › The active artboard is the canvas).
+        None => {
+            let b = crate::artboard_cmds::hr_canvas::rect(&state.doc, state.active_layer);
+            Ok([(f64::from(b.x0) + f64::from(b.x1)) / 2.0, (f64::from(b.y0) + f64::from(b.y1)) / 2.0])
+        }
         Some(Value::Array(a)) if a.len() == 2 => {
             let x = a.first().and_then(Value::as_f64);
             let y = a.get(1).and_then(Value::as_f64);

@@ -54,7 +54,8 @@ fn scope_color_range(mask: &mut [f32], doc: &Document, area: Rect, m: SelectionM
 /// RGBA pixels the tools sample: the composite, or the active layer.
 fn sample_pixels(s: &Session, all_layers: bool, window: Option<Rect>) -> Result<(Rect, Vec<[f32; 4]>)> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let area = window.map_or(d.doc.bounds(), |r| r.intersect(&d.doc.bounds()));
+    let board = crate::artboard_cmds::hr_canvas::rect_in(&d.doc, d.active_layer); // fork(artboards): the active board
+    let area = window.map_or(board, |r| r.intersect(&board));
     // Match the decoders' raster budget before either the layer or composite path allocates.
     let len = area.size().area();
     let max_bytes: u64 = if cfg!(target_pointer_width = "64") { 8 << 30 } else { 2 << 30 };
@@ -100,7 +101,7 @@ fn current_mask(doc: &Document) -> (Rect, Vec<f32>) {
 fn shown_gray(s: &Session) -> Option<(Rect, Vec<[u8; 4]>)> {
     let st = s.active()?;
     let doc = &st.doc;
-    let area = doc.bounds();
+    let area = crate::artboard_cmds::hr_canvas::rect_in(doc, st.active_layer); // fork(artboards): the active board
     let v = &st.channel_view;
     let colors_off = v.visible_colors(crate::channel_cmds::color_count(doc)) == 0;
     let surf = if let Some((mask, crate::mask_view_cmds::MaskViewMode::Gray)) = v.shown_layer_mask(doc) {
@@ -124,7 +125,7 @@ fn shown_gray(s: &Session) -> Option<(Rect, Vec<[u8; 4]>)> {
 /// 8-bit RGBA of the active layer (or the composite with `all_layers`) over the canvas.
 pub(crate) fn sample_rgba8(s: &Session, all_layers: bool) -> Result<(Rect, Vec<[u8; 4]>)> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let area = d.doc.bounds();
+    let area = crate::artboard_cmds::hr_canvas::rect_in(&d.doc, d.active_layer); // fork(artboards): the active board
     let layer = d.active_layer.and_then(|id| d.doc.layer(id)).and_then(|l| l.source_surface());
     match (all_layers, layer) {
         (false, Some(surf)) => Ok((area, sel::rgba8_image(surf, area))),
@@ -665,7 +666,8 @@ pub(crate) fn polygon_selection(s: &mut Session, cmd: &str, label: &str, pts: &[
     if !(0.0..=1000.0).contains(&feather) {
         return Err(EngineError::BadParams { cmd: cmd.into(), msg: "feather must be a number in 0..1000".into() });
     }
-    let area = s.active().ok_or(EngineError::NoDocument)?.doc.bounds();
+    // fork(artboards): a lasso selects inside the active board, as inside a canvas.
+    let area = s.active().map(|d| crate::artboard_cmds::hr_canvas::rect_in(&d.doc, d.active_layer)).ok_or(EngineError::NoDocument)?;
     if feather > 0.0 {
         let (mut lo, mut hi) = ((f32::INFINITY, f32::INFINITY), (f32::NEG_INFINITY, f32::NEG_INFINITY));
         for &(x, y) in pts {

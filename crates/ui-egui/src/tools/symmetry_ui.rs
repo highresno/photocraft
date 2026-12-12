@@ -110,7 +110,7 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
 /// since a press there doesn't paint (#4495). `None` when no transform is open on this document.
 pub fn cursor(app: &PhotocraftApp, xf: &ViewXform, p: [f64; 2]) -> Option<egui::CursorIcon> {
     let t = app.ui.symmetry_transform.as_ref().filter(|t| app.session.active_index() == Some(t.document))?;
-    let size = app.session.active().map(|s| [f64::from(s.doc.size.width), f64::from(s.doc.size.height)]).unwrap_or([1.0, 1.0]);
+    let size = app.session.active().map(|s| crate::canvas::hr_canvas::size(app, &s.doc)).unwrap_or([1.0, 1.0]); // fork(artboards): the active board
     let tol = 8.0 / f64::from(xf.zoom.max(0.001));
     let distance = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
     Some(match t.gesture {
@@ -227,6 +227,17 @@ pub fn menu(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     });
 }
 
+/// fork(artboards): the symmetry axes clipped to `board` (document pixels): `segments` clips to a
+/// canvas at the origin, so the centre is shifted into the board's own space and back.
+fn board_segments(p: PresetSymmetry, board: photocraft_geom::Rect) -> Vec<[[f64; 2]; 2]> {
+    let o = [f64::from(board.x0), f64::from(board.y0)];
+    let local = PresetSymmetry { center: [p.center[0] - o[0], p.center[1] - o[1]], ..p };
+    local
+        .segments([f64::from(board.width()), f64::from(board.height())])
+        .into_iter()
+        .map(|[a, b]| [[a[0] + o[0], a[1] + o[1]], [b[0] + o[0], b[1] + o[1]]])
+        .collect()
+}
 fn rotation_handle(p: PresetSymmetry, size: [f64; 2]) -> [f64; 2] {
     let d = p.directions().into_iter().next().unwrap_or([1.0, 0.0]);
     let r = (size[0].min(size[1]) * 0.35).max(1.0);
@@ -243,7 +254,7 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) ->
     let Some(xf) = ViewXform::active(app) else {
         return true;
     };
-    let size = app.session.active().map(|s| [f64::from(s.doc.size.width), f64::from(s.doc.size.height)]).unwrap_or([1.0, 1.0]);
+    let size = app.session.active().map(|s| crate::canvas::hr_canvas::size(app, &s.doc)).unwrap_or([1.0, 1.0]); // fork(artboards): the active board
     let Some(t) = &mut app.ui.symmetry_transform else {
         return false;
     };
@@ -292,11 +303,13 @@ pub fn draw(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) {
     let Some(p) = preview else {
         return;
     };
-    let size = [f64::from(st.doc.size.width), f64::from(st.doc.size.height)];
+    // fork(artboards): the axes cross the active board, not the hidden canvas behind every board.
+    let board = crate::canvas::hr_canvas::rect(app, &st.doc);
+    let size = [f64::from(board.width()), f64::from(board.height())];
     let painter = painter.with_clip_rect(painter.clip_rect().intersect(xf.rect));
     let screen = |p: [f64; 2]| xf.to_screen(p[0] as f32, p[1] as f32);
     let t = Tokens::get(painter.ctx());
-    for [a, b] in p.segments(size) {
+    for [a, b] in board_segments(p, board) {
         painter.line_segment([screen(a), screen(b)], Stroke::new(1.0, t.accent));
     }
     if edit.is_some() {
