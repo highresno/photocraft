@@ -852,6 +852,11 @@ the same commit. Format:
   upstream's Layer Mask Display Options dialog, the only exception). `hr_mask_kit::menu`; the
   upstream test in `panels/layer_menu_ui/tests.rs` now checks that no display-options dialog
   opens. The dialog still opens from the Channels row (double-click the layer mask channel).
+- 2026-12-12: one name in menus and History too: Layer › Effects shows "Delete / Disable Layer
+  Mask of All Effects" (was "… Shared Effects Mask", `hr_labels.rs` `exact`), and the History
+  steps say Layer Mask: our `fx_layer_cmds/hr_free_order.rs` ("Delete Layer Mask", "Layer Mask
+  Options", …), the `fx_layer_cmds.rs` label "Edit Effect's Layer Mask", and two `fork(masks)`
+  lines in upstream's `smart_cmds.rs` (`edit_filters` names). On sync: keep those two names.
 
 ### One Imagine window (since 2026-12-07)
 - What: files opened from Explorer (double-click, Open with, drag onto the shortcut) while

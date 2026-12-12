@@ -228,7 +228,7 @@ pub(super) fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         let area = d.doc.bounds();
         let on = photocraft_doc::LayerMask { enabled: true, ..mask };
         on.values_into(area, &mut vals);
-        let selected = s.edit("Load Effect Mask", |doc, _| {
+        let selected = s.edit("Load Layer Mask", |doc, _| {
             doc.selection = photocraft_algo::selection::combine(doc.selection.as_ref(), &vals, doc.bounds(), mode);
             Ok(doc.selection.is_some())
         })?;
@@ -251,7 +251,7 @@ pub(super) fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         let feather = num("feather", 1000.0)?.unwrap_or(mask.feather);
         let expand = crate::layer_mask_props_cmds::expand_param(p, STAGE_MASK)?.unwrap_or(mask.expand); // fork(live-effects, masks): Mask Expand
         if (density, feather, expand) != (mask.density, mask.feather, mask.expand) {
-            s.edit("Effect Mask Options", |doc, _| {
+            s.edit("Layer Mask Options", |doc, _| {
                 let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
                 let m = l
                     .effects
@@ -269,14 +269,14 @@ pub(super) fn stage_mask_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let selection = d.doc.selection.clone();
     let label = match action.as_str() {
-        "enable" => "Enable Effect Mask",
-        "disable" => "Disable Effect Mask",
-        "toggle" if mask.enabled => "Disable Effect Mask",
-        "toggle" => "Enable Effect Mask",
-        "delete" => "Delete Effect Mask",
-        "clear" => "Clear Effect Mask", // fork(live-effects, masks): all white, as for a layer mask
-        "invert" => "Invert Effect Mask",
-        "fromSelection" if selection.is_some() => "Effect Mask from Selection",
+        "enable" => "Enable Layer Mask",
+        "disable" => "Disable Layer Mask",
+        "toggle" if mask.enabled => "Disable Layer Mask",
+        "toggle" => "Enable Layer Mask",
+        "delete" => "Delete Layer Mask",
+        "clear" => "Clear Layer Mask", // fork(live-effects, masks): all white, as for a layer mask
+        "invert" => "Invert Layer Mask",
+        "fromSelection" if selection.is_some() => "Layer Mask from Selection",
         "fromSelection" => return Err(EngineError::Other("there is no selection".into())),
         other => return Err(EngineError::Other(format!("unknown action `{other}`"))),
     };

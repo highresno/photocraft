@@ -262,8 +262,9 @@ fn exact(s: &str) -> Option<&'static str> {
         "Path and Shape Layer need SVG on the clipboard" => "Path and Vector Layer need SVG on the clipboard",
         // The Smart Filter menu joined Effects (UPSTREAM.md › Live Effects)
         "Disable Smart Filters" => "Turn Off Layer's Effects",
-        "Delete Filter Mask" => "Delete Shared Effects Mask",
-        "Disable Filter Mask" => "Disable Shared Effects Mask",
+        // The Effects list's shared mask is a Layer Mask too (Magnus 2026-12-12: one name)
+        "Delete Filter Mask" => "Delete Layer Mask of All Effects",
+        "Disable Filter Mask" => "Disable Layer Mask of All Effects",
         // The Filter menu is Effects (UPSTREAM.md › Effects menu layout)
         "Last Filter" => "Last Effect",
         // Magnus's name for the Effects menu's group Drop Shadow … Blending Options: kept as is,

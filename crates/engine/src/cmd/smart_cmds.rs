@@ -389,7 +389,8 @@ pub fn specs() -> Vec<CommandSpec> {
                         return Ok(Value::Null);
                     }
                 }
-                edit_filters(s, p, "Delete Filter Mask", |sm| {
+                // fork(masks): the History name matches the menu's (hr_labels: one Layer Mask name)
+                edit_filters(s, p, "Delete Layer Mask of All Effects", |sm| {
                     sm.filter_mask = None;
                     Ok(())
                 })
@@ -402,7 +403,8 @@ pub fn specs() -> Vec<CommandSpec> {
             r##"{"layer":id?,"enabled":bool? (default: toggle)}"##,
             has_filter_mask,
             |s, p| {
-                edit_filters(s, p, "Disable Filter Mask", |sm| {
+                // fork(masks): the History name matches the menu's (hr_labels: one Layer Mask name)
+                edit_filters(s, p, "Disable Layer Mask of All Effects", |sm| {
                     if let Some(m) = &mut sm.filter_mask {
                         m.enabled = p.get("enabled").and_then(Value::as_bool).unwrap_or(!m.enabled);
                     }

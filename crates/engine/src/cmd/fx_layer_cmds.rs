@@ -297,7 +297,7 @@ pub fn specs() -> Vec<CommandSpec> {
         },
         CommandSpec {
             id: STAGE_MASK,
-            label: "Edit Effect Mask",
+            label: "Edit Effect's Layer Mask",
             menu: &[],
             shortcut: None,
             params: r#"{"layer":id?,"stage":u64 (the effect's id, "__hrId"),"action":"enable"|"disable"|"toggle"|"delete"|"clear" (white again)|"invert"|"fromSelection"|"toSelection"|"options","density":0..100? (options),"feather":0..1000 px? (options),"expand":-100..100 px? (options),"operation":"new|add|subtract|intersect"="new" (toSelection)} (one effect's own mask, as a layer mask's menu does it)"#,
