@@ -336,16 +336,15 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 // fork(layers-panel, live-effects): folded effects hide like a group's contents, Effects row too; a new effect
                 // opens the list (UPSTREAM.md › Effects fold like a group).
                 let added = super::hr_layers_finder::open_on_new_effect(ui.ctx(), l, fx_collapsed.contains(&l.id), &mut actions);
-                let folded = fx_collapsed.contains(&l.id) && !added;
-                if folded {
+                if fx_collapsed.contains(&l.id) && !added {
                     continue;
                 }
                 // fork(layers-panel): the Controls view shows no effects lists (UPSTREAM.md › Shy layers).
                 if !controls && !l.effects.items.is_empty() {
-                    effect_rows(app, ui, l, depth, folded, &mut actions);
+                    effect_rows(app, ui, l, depth, &mut actions);
                 }
                 if !controls {
-                    crate::smart_ui::filter_rows(app, ui, &doc, l, depth, folded, &mut actions);
+                    crate::smart_ui::filter_rows(app, ui, &doc, l, depth, &mut actions);
                 }
             }
             stripes.finish(ui); // fork(layers-panel)

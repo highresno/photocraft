@@ -337,19 +337,14 @@ pub(super) fn mask_drop(ctx: &egui::Context, ui: &egui::Ui, l: &Layer, rect: Rec
 
 /// Photoshop shows a layer's effects as indented sub-rows ("Effects", then each effect). The eye
 /// on "Effects" shows or hides them all, the eye on an effect's row just that one (#1622).
-pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, depth: usize, folded: bool, actions: &mut Vec<(String, Value)>) {
+pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, depth: usize, actions: &mut Vec<(String, Value)>) {
     let t = Tokens::get(ui.ctx());
     let indent = 30.0 + depth as f32 * 14.0 + 34.0 + super::hr_layers_finder::clip_shift(ui.ctx()); // fork: clip column
-    // English `Effect::label` keys stay for kind matching; display goes through `tl!` (catalogs
-    // already have Drop Shadow → 投影, Effects → 效果, …).
-    // fork(live-effects): folded, only the "Effects" row stays, with the count (UPSTREAM.md › Folded effects keep their Effects row).
-    let header = if folded { crate::smart_ui::folded_name(tl!("Effects"), l.effects.items.len()) } else { tl!("Effects").into() };
-    let mut rows: Vec<(String, bool, Option<&'static str>)> = vec![(header, l.effects.enabled, None)];
-    for e in l.effects.items.iter().filter(|_| !folded) {
-        let kind = crate::layer_style::KINDS.iter().find(|k| k.1 == e.label()).map(|k| k.0);
-        rows.push((tl!(e.label()).into(), e.enabled(), kind));
-    }
-    for (i, (name, on, kind)) in rows.into_iter().enumerate() {
+    // Display goes through `tl!` (catalogs already have Drop Shadow → 投影, Effects → 效果, …).
+    // fork(live-effects): a folded list is skipped whole by the caller (UPSTREAM.md › Effects fold like a group).
+    let mut rows: Vec<(String, bool)> = vec![(tl!("Effects").into(), l.effects.enabled)];
+    rows.extend(l.effects.items.iter().map(|e| (tl!(e.label()).to_string(), e.enabled())));
+    for (i, (name, on)) in rows.into_iter().enumerate() {
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::click_and_drag());
         // Drag the row onto another layer to move its effects there, ⌥-drag to copy them.
         if resp.drag_started() {
@@ -412,30 +407,19 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
             if on { t.text_dim } else { t.text_faint },
         );
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
-        // fork(live-effects): an effect's row opens only that effect's settings; "Effects" opens them all
-        // (UPSTREAM.md › Live Effects).
-        // fork(live-effects): a folded "Effects" row unfolds on a double-click.
-        if folded && resp.double_clicked() {
-            actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": true})));
-        } else if resp.double_clicked() {
+        // fork(live-effects): an effect's row opens only that effect's settings, in the overlay; a
+        // double-click on "Effects" folds the list, as on every layer (UPSTREAM.md › Live Effects,
+        // › Double-click folds effects).
+        if resp.double_clicked() {
             match i.checked_sub(1) {
                 Some(index) => {
-                    // fork(live-effects): the effect's settings in the overlay (UPSTREAM.md › Live Effects).
                     if app.session.active().is_some_and(|s| s.active_layer != Some(l.id)) {
                         let _ = app.run("layer.select", json!({"layer": l.id.0}));
                     }
                     let ctx = ui.ctx().clone();
                     crate::panels::hr_fx_props::open_item_overlay(app, &ctx, l.id, index);
                 }
-                None => {
-                    // fork(live-effects): no old Effects window: the layer's blending overlay.
-                    let _ = kind;
-                    if app.session.active().is_some_and(|s| s.active_layer != Some(l.id)) {
-                        let _ = app.run("layer.select", json!({"layer": l.id.0}));
-                    }
-                    let ctx = ui.ctx().clone();
-                    crate::panels::hr_fx_props::open_blending(app, &ctx);
-                }
+                None => actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": false}))),
             }
         }
         // fork(live-effects): a plus at the end of the "Effects" row adds another effect.
