@@ -852,7 +852,7 @@ fn add_strokes<'a>(
 
 /// fork(vector-effects): whether drawn shape `src` has pixel effects (blur, shadow…) that show: its results then
 /// share one run of them ([`finish_held`]).
-fn has_pixel_effects(src: &Layer) -> bool {
+pub(crate) fn has_pixel_effects(src: &Layer) -> bool {
     src.effects.enabled
         && (src.effects.items.iter().any(photocraft_doc::Effect::enabled)
             || src.effects.live.as_deref().is_some_and(|sm| sm.filters_enabled && sm.smart_filters.iter().any(|f| f.visible && !photocraft_doc::is_vector_filter(f))))

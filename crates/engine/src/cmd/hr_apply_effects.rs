@@ -61,7 +61,9 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         }
         return s.execute("layer.rasterize.layerStyle", json!({"layer": id.0}));
     }
-    let (vector, pixel) = (vector_effects(l), pixel_effects(l));
+    // fork(vector-effects): only pixel effects that show merge the layer into pixels; hidden ones stay in the
+    // list, hidden, and never turn the shapes to pixels.
+    let (vector, pixel) = (vector_effects(l), super::hr_vector_fx::has_pixel_effects(l));
     if vector {
         super::hr_vector_fx::expand(s, id, None)?;
     }
