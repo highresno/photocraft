@@ -1,4 +1,4 @@
-//! fork: Window › Image Trace, a dockable panel like Vector's / Illustrator's (UPSTREAM.md › Image
+//! fork(image-trace): Window › Image Trace, a dockable panel like Vector's / Illustrator's (UPSTREAM.md › Image
 //! Trace panel). It shows the same fields as Layer › Image Trace… (preset, mode, threshold,
 //! colours and the rest, only those the mode uses), then Trace runs `image.trace` on the active
 //! layer. Preview… opens the dialog with its live canvas preview, starting from these settings.

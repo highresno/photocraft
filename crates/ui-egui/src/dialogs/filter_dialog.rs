@@ -232,7 +232,7 @@ const FULL_RESOLUTION_PREVIEW: &[&str] = &[
     "filter.retro.hrScanlines",
     "filter.render.hrRimLight",
     "filter.render.hrVolumetricLight",
-    // fork: traced and refitted paths depend on the pixel size (UPSTREAM.md › Image Trace).
+    // fork(image-trace): traced and refitted paths depend on the pixel size (UPSTREAM.md › Image Trace).
     "image.trace",
     "vector.simplify",
     "vector.smooth",
@@ -322,7 +322,7 @@ pub fn preview_factor(command: &str, params: &Value, k: u32) -> u32 {
 
 /// Commands outside `filter.*` that get the schema dialog *with* live preview.
 pub const PREVIEWED: &[&str] = &[
-    // fork: Image Trace, Simplify and Smooth (UPSTREAM.md › Image Trace, Simplify and Smooth).
+    // fork(image-trace): Image Trace, Simplify and Smooth (UPSTREAM.md › Image Trace, Simplify and Smooth).
     "image.trace",
     "vector.simplify",
     "vector.smooth",
@@ -452,7 +452,7 @@ fn default_value(app: &PhotocraftApp, command: &str, p: &Param) -> Option<Value>
 
 /// Command-specific open defaults (ruler straighten, warp from layer, …), not remembered prefs.
 fn apply_command_defaults(app: &PhotocraftApp, command: &str, fields: &mut Map<String, Value>) {
-    crate::hr_trace_ui::defaults(app, command, fields); // fork: Image Trace, Simplify
+    crate::hr_trace_ui::defaults(app, command, fields); // fork(image-trace): Image Trace, Simplify
     if command == "image.mode.indexedColor" {
         indexed_matte_defaults(app, fields);
     }
@@ -1180,10 +1180,10 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     if crate::select_mask_view::owns(f) {
         crate::select_mask_view::controls(ui, f);
     }
-    crate::hr_trace_ui::sync_preset(&cmd, f); // fork: Image Trace presets fill the fields
+    crate::hr_trace_ui::sync_preset(&cmd, f); // fork(image-trace): Image Trace presets fill the fields
     for p in parse_spec(&spec) {
         if crate::hr_trace_ui::hidden(&cmd, &p.key, f) {
-            continue; // fork: Image Trace shows only the fields its mode uses
+            continue; // fork(image-trace): Image Trace shows only the fields its mode uses
         }
         if cmd == "image.mode.indexedColor" && p.key == "matte" {
             indexed_matte_row(ui, f);

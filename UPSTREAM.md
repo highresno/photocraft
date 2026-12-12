@@ -3711,7 +3711,8 @@ the same commit. Format:
   (PREVIEWED, FULL_RESOLUTION_PREVIEW, `apply_command_defaults`, `body`), `menu_catalog.rs`
   (Layer rows), `lib.rs` (mod).
 - On sync: if upstream renames `filter_dialog::body`/`PREVIEWED` or adds its own Image Trace,
-  move the hooks or drop ours. Refresh `crates/hr-trace` by copying Vector's folder again.
+  move the hooks or drop ours. `crates/hr-trace` is now Imagine's own copy (Vector is retired).
+- Area: [docs/fork/image-trace.md](docs/fork/image-trace.md)
 
 ### Optimal curve fitting, gradients and AI clean-up in Image Trace (since 2026-12-06)
 - What: one shared curve-fitting core, `crates/hr-fit` (`photocraft-hr-fit`): Raph Levien's optimal
@@ -3733,6 +3734,7 @@ the same commit. Format:
   `crates/engine/src/cmd/hr_trace_cmds.rs`, `crates/engine/Cargo.toml`,
   `crates/ui-egui/src/hr_trace_ui.rs` (gradients hidden for B&W and Flat Logo).
 - On sync: nothing upstream touches; kurbo is the workspace's 0.13.
+- Area: [docs/fork/image-trace.md](docs/fork/image-trace.md)
 
 ### Toolbar up to the title bar (since 2026-12-05)
 - What: the toolbar column starts right under the title bar; the options bar starts to its right
@@ -3809,6 +3811,7 @@ the same commit. Format:
   `menu_catalog.rs` (Window row).
 - On sync: reuses `filter_dialog::{fields_for, body, params_of, remember, open}`; follow their
   renames.
+- Area: [docs/fork/image-trace.md](docs/fork/image-trace.md)
 
 ### Paint on a new layer above (since 2026-12-06)
 - Area: [docs/fork/vector-panels.md](docs/fork/vector-panels.md)

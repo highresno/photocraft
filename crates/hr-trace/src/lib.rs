@@ -1,3 +1,5 @@
+//! fork(image-trace): copied from Vector's crates/trace (76f7cd8; UPSTREAM.md › Image Trace); now Imagine's own copy.
+//!
 //! VectorCraft Image Trace: raster → vector.
 //!
 //! A clean-room tracer built from the published ideas behind bitmap tracers (the potrace paper

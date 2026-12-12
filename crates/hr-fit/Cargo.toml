@@ -1,4 +1,4 @@
-# fork: one curve-fitting core for Image Trace, Simplify and Smooth (UPSTREAM.md › Optimal curve fitting):
+# fork(image-trace): one curve-fitting core for Image Trace, Simplify and Smooth (UPSTREAM.md › Optimal curve fitting):
 # Raph Levien's optimal Bézier fitting (kurbo's simplify), snapping to exact lines and circular arcs,
 # and a seam-aware refit that keeps shapes that share an edge sharing it exactly.
 [package]

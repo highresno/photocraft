@@ -1,4 +1,4 @@
-//! fork: Real-ESRGAN (general x4v3) upscaling for Image Trace's AI clean-up, run in tiles.
+//! fork(image-trace): Real-ESRGAN (general x4v3) upscaling for Image Trace's AI clean-up, run in tiles.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

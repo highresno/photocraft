@@ -59,7 +59,7 @@ serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 # fork(vector-layers): Vector's path engine (crates/hr-vgeom, crates/hr-pathops; UPSTREAM.md › Vector path engine).
 kurbo = { version = "0.13", features = ["serde"] }
-# fork: Image Trace (crates/hr-trace; UPSTREAM.md › Image Trace) decodes through craft-image-codecs.
+# fork(image-trace): Image Trace (crates/hr-trace; UPSTREAM.md › Image Trace) decodes through craft-image-codecs.
 craft-image-codecs = { git = "https://github.com/storytold/craft-libs", rev = "052344f6f86bbcbf44d97259a5720bf7049b2637" }
 linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "052344f6f86bbcbf44d97259a5720bf7049b2637" }
 clap = { version = "4", features = ["derive", "env"] }

@@ -27,7 +27,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
     v.extend(super::hr_apply_effects::specs()); // Apply All Effects
     v.extend(super::layer_multi_cmds::hr_align::specs()); // Align panel like Vector's
     v.extend(super::hr_shape_builder_cmds::specs()); // Shape Builder
-    v.extend(super::hr_trace_cmds::specs()); // Image Trace, Simplify, Smooth
+    v.extend(super::hr_trace_cmds::specs()); // fork(image-trace): Image Trace, Simplify, Smooth
     v.extend(super::hr_genfill_cmds::specs()); // Generative Fill
     v.extend(super::hr_vector_paint_cmds::specs()); // Pixel tools on vectors
     v.extend(super::hr_style_picker_cmds::specs()); // Style Picker tool

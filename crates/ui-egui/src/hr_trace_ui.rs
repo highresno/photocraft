@@ -1,4 +1,4 @@
-//! fork: the Image Trace and Simplify dialogs' own rules (UPSTREAM.md › Image Trace, Simplify and
+//! fork(image-trace): the Image Trace and Simplify dialogs' own rules (UPSTREAM.md › Image Trace, Simplify and
 //! Smooth). The dialogs themselves are the generated command dialogs with live canvas preview
 //! (`filter_dialog`); this picks the fields a trace preset sets, switches the preset to Custom when
 //! a field is changed by hand, hides the fields the chosen mode doesn't use, and opens Simplify at

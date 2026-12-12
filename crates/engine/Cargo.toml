@@ -33,8 +33,8 @@ photocraft-vector = { workspace = true }
 # fork(vector-layers): Vector's path engine (UPSTREAM.md › Vector path engine).
 vectorcraft-geom = { path = "../hr-vgeom" }
 vectorcraft-pathops = { path = "../hr-pathops" }
-vectorcraft-trace = { path = "../hr-trace" } # fork: Image Trace
-photocraft-hr-fit = { path = "../hr-fit" } # fork: optimal curve fitting (Trace, Simplify, Smooth)
+vectorcraft-trace = { path = "../hr-trace" } # fork(image-trace): Image Trace
+photocraft-hr-fit = { path = "../hr-fit" } # fork(image-trace): optimal curve fitting (Trace, Simplify, Smooth)
 kurbo = { workspace = true } # fork(vector-tools): Illustrator-style vector tools (cutting curves)
 photocraft-io = { workspace = true }
 photocraft-psd = { workspace = true }

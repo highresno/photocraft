@@ -1,4 +1,4 @@
-//! fork: one curve-fitting core for Image Trace, Simplify and Smooth.
+//! fork(image-trace): one curve-fitting core for Image Trace, Simplify and Smooth.
 //!
 //! - [`fit_run`] refits a chain of cubic segments with Raph Levien's optimal Bézier fitting
 //!   (kurbo's `simplify_bezpath`, area- and moment-preserving), then snaps pieces that are within

@@ -329,7 +329,7 @@ pub(crate) use tools::hr_vector_tools; // fork(vector-tools): UPSTREAM.md › Il
 mod hr_genfill_ui; // fork(generative-fill): UPSTREAM.md › Generative Fill
 mod hr_path_clipboard; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Copy and paste paths as vector shapes
 mod hr_selection_options; // fork: UPSTREAM.md › Slim selection bar
-mod hr_trace_ui; // fork: UPSTREAM.md › Image Trace, Simplify and Smooth
+mod hr_trace_ui; // fork(image-trace): UPSTREAM.md › Image Trace, Simplify and Smooth
 mod hr_vector_copy; // fork(smart-objects-io): UPSTREAM.md › Copy vector art
 mod hr_vector_export_ui; // fork(smart-objects-io): UPSTREAM.md › Vector export
 pub(crate) use tools::hr_path_guides; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Vector-style path tools

@@ -35,7 +35,7 @@ const PANELS: &[(&str, &str, Group)] = &[
     ("align", "Align", Group::Character),
     ("mergeShapes", "Pathfinder", Group::Character), // id kept so saved layouts still find it
     ("stroke", "Stroke", Group::Character),          // fork(vector-panels): UPSTREAM.md › Stroke panel
-    ("imageTrace", "Image Trace", Group::Character), // fork: UPSTREAM.md › Image Trace panel
+    ("imageTrace", "Image Trace", Group::Character), // fork(image-trace): UPSTREAM.md › Image Trace panel
     ("navigator", "Navigator", Group::Navigator),
     ("histogram", "Histogram", Group::Navigator),
     ("info", "Info", Group::Navigator),

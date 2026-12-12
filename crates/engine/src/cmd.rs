@@ -131,7 +131,7 @@ pub mod hr_pathfinder_cmds; // fork(vector-panels): Pathfinder on vector shapes 
 pub mod hr_shape_builder_cmds; // fork(vector-tools): Shape Builder
 pub mod hr_linked; // fork(vector-tools): Linked Duplicate (UPSTREAM.md › Linked Duplicate)
 pub mod hr_style_picker_cmds; // fork(colour): Style Picker tool
-pub mod hr_trace_cmds; // fork: Image Trace, Simplify, Smooth
+pub mod hr_trace_cmds; // fork(image-trace): Image Trace, Simplify, Smooth
 pub mod hr_vector_fx; // fork(vector-effects): live Symmetry and Offset Path
 pub mod hr_vector_native; // fork(vector-effects): Stroke and Color Overlay as vectors on Vector layers
 pub mod hr_vector_paint_cmds; // fork(vector-panels): Pixel tools on vectors

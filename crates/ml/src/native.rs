@@ -23,7 +23,7 @@ const LAMA_URL: &str = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama
 const LAMA_DIR: &str = "lama";
 /// LaMa's fixed input side.
 const LAMA_INPUT: usize = 512;
-/// fork: Real-ESRGAN general x4v3 (xinntao, BSD-3-Clause; SRVGGNetCompact, about 5 MB): Image
+/// fork(image-trace): Real-ESRGAN general x4v3 (xinntao, BSD-3-Clause; SRVGGNetCompact, about 5 MB): Image
 /// Trace's AI clean-up (upscale and de-noise before tracing). ONNX export mirrored on Hugging Face.
 pub(crate) const UPSCALE_URL: &str = "https://huggingface.co/OwlMaster/AllFilesRope/resolve/main/realesr-general-x4v3.onnx";
 pub(crate) const UPSCALE_DIR: &str = "realesr-general-x4v3";

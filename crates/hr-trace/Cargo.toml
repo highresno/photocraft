@@ -1,4 +1,4 @@
-# fork: VectorCraft's Image Trace crate, copied from highresno/vector (crates/trace, 76f7cd8) so Photo
+# fork(image-trace): VectorCraft's Image Trace crate, copied from highresno/vector (crates/trace, 76f7cd8) so Photo
 # has Vector's tracer (UPSTREAM.md › Image Trace). Keep the package name, so the copied code
 # compiles unchanged; refresh by copying the folder again.
 [package]

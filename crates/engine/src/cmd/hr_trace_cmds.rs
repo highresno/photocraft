@@ -1,4 +1,4 @@
-//! fork: Image Trace, Simplify and Smooth (UPSTREAM.md › Image Trace, Simplify and Smooth).
+//! fork(image-trace): Image Trace, Simplify and Smooth (UPSTREAM.md › Image Trace, Simplify and Smooth).
 //!
 //! - `image.trace` traces the active layer's pixels (a pixel layer, Smart Object, shape or type
 //!   layer, as it looks) with Vector's tracer (`vectorcraft-trace`, copied in `crates/hr-trace`) and
@@ -185,7 +185,7 @@ struct Look {
     gradient: Option<usize>,
 }
 
-/// fork: a traced linear gradient as a shape fill, laid out over the canvas (`align` off) so its
+/// fork(image-trace): a traced linear gradient as a shape fill, laid out over the canvas (`align` off) so its
 /// start and end land where the tracer found them.
 fn gradient_fill(g: &vectorcraft_trace::TracedGradient, dx: f64, dy: f64, canvas: photocraft_geom::Rect) -> Fill {
     let from = [(g.start.x + dx) as f32, (g.start.y + dy) as f32];
@@ -256,7 +256,7 @@ fn image_trace(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     let raster = Raster { width: w, height: h, rgba: px.into_iter().flatten().collect() };
-    // fork: AI clean-up traces an upscaled, de-noised copy (Real-ESRGAN), then scales back.
+    // fork(image-trace): AI clean-up traces an upscaled, de-noised copy (Real-ESRGAN), then scales back.
     let (cleanup, cleaned) = if ai_cleanup { ai_upscaled(&raster) } else { ("off", None) };
     let mut tparams = params.clone();
     let factor = cleaned.as_ref().map_or(1.0, |(f, _)| *f);
@@ -378,7 +378,7 @@ static CLEANED: std::sync::Mutex<Option<(u64, f64, std::sync::Arc<Raster>)>> = s
 /// Upscaled source pixels at most this many on the longer side.
 const CLEAN_MAX_SIDE: u32 = 4096;
 
-/// fork: `raster` upscaled and cleaned by Real-ESRGAN, as `(status, Some((factor, raster)))`; the
+/// fork(image-trace): `raster` upscaled and cleaned by Real-ESRGAN, as `(status, Some((factor, raster)))`; the
 /// factor is 4, 2 or 1 (four times, box-averaged down to fit [`CLEAN_MAX_SIDE`]). Without the
 /// model (downloading, AI off, too large) the status says why and nothing is cleaned.
 fn ai_upscaled(raster: &Raster) -> (&'static str, Option<(f64, std::sync::Arc<Raster>)>) {
@@ -447,7 +447,7 @@ fn ai_upscaled(raster: &Raster) -> (&'static str, Option<(f64, std::sync::Arc<Ra
     ("on", Some((factor as f64, out)))
 }
 
-/// fork: scales a trace's geometry by `k` (back from an upscaled trace).
+/// fork(image-trace): scales a trace's geometry by `k` (back from an upscaled trace).
 fn scale_result(result: &mut vectorcraft_trace::TraceResult, k: f64) {
     let sc = |p: &mut Point| {
         p.x *= k;
@@ -473,13 +473,13 @@ fn scale_result(result: &mut vectorcraft_trace::TraceResult, k: f64) {
     }
 }
 
-/// fork: the tolerance (px) the optimal refit of a trace may stray, from its Paths fidelity:
+/// fork(image-trace): the tolerance (px) the optimal refit of a trace may stray, from its Paths fidelity:
 /// tight at 100 %, looser at 0 %.
 fn trace_tolerance(params: &TraceParams) -> f64 {
     0.3 + (100.0 - params.paths.clamp(0.0, 100.0)) / 100.0 * 1.2
 }
 
-/// fork: refits every traced path with optimal curves and snaps pieces to exact lines and arcs
+/// fork(image-trace): refits every traced path with optimal curves and snaps pieces to exact lines and arcs
 /// (`photocraft-hr-fit`), keeping the edges abutting shapes share identical. Exact shapes (the
 /// Shapes option) stay as they are.
 fn refit_traced(result: &mut vectorcraft_trace::TraceResult, params: &TraceParams, optimal: bool, snap_arcs: bool) {
@@ -623,7 +623,7 @@ fn simplify(s: &mut Session, p: &Value) -> Result<Value> {
     let tolerance = po::simplify_level_tolerance(level).clamp(1e-4, 1e4);
     let opts = po::SimplifyOptions { tolerance, corner_angle_deg: corner, straight_lines: straight, ..Default::default() };
     let fit = photocraft_hr_fit::Fit { tolerance, corner_angle_deg: corner, snap_lines: snap, snap_arcs: snap, refit: true };
-    // fork: Best keeps whichever of the classic and the optimal fit has fewer anchors (both stay
+    // fork(image-trace): Best keeps whichever of the classic and the optimal fit has fewer anchors (both stay
     // within the tolerance); Convert to Straight Lines is classic only.
     let pick = |pd: &PathData| -> PathData {
         let classic = || po::simplify_with(pd, &opts);
@@ -645,7 +645,7 @@ fn simplify(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn smooth(s: &mut Session, p: &Value) -> Result<Value> {
     let level = num(SMOOTH, p, "level", 0.0, 100.0)?.unwrap_or(po::SMOOTH_AUTO_LEVEL).round();
-    // fork: the smoothed path is refitted with optimal curves (fewer anchors, no visible change).
+    // fork(image-trace): the smoothed path is refitted with optimal curves (fewer anchors, no visible change).
     let fit = photocraft_hr_fit::Fit { tolerance: 0.25, corner_angle_deg: 30.0, snap_lines: false, snap_arcs: false, refit: true };
     let smoothed = |pd: &PathData| {
         let sm = po::smooth_level(pd, level);
