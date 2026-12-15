@@ -748,7 +748,7 @@ fn scale_effects(s: &mut Session, p: &Value) -> Result<Value> {
         crate::image_cmds::scale_effects(&mut l.effects, k);
         l.effects.psd_raw = None;
         // fork(live-effects): and the effects in its filter stack (UPSTREAM.md › Live Effects).
-        if crate::fx_layer_cmds::scale_stage_effects(l, k) {
+        if crate::fx_layer_cmds::scale_live_effects(l, k) {
             crate::smart_cmds::refresh(doc, id)?;
         }
         Ok(())

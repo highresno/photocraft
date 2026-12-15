@@ -1682,6 +1682,31 @@ pub(crate) fn smart_preview_factor(doc: &Document, command: &str, params: &Value
 }
 
 /// Scale the pixel-sized parameters of `command` down by the preview proxy factor `k`, keeping each above its minimum and negative lengths negative.
+/// fork(live-effects): `params`' pixel lengths times `k`, kept in their range: a live pixel effect's
+/// sizes follow Scale Effects and Image Size like Layer Styles do (UPSTREAM.md › Effect fixes from
+/// the 2026-12-15 rating). Plug-ins and Blur Gallery pins keep theirs.
+pub(crate) fn scale_params_by(command: &str, params: &mut Value, k: f64) {
+    if !k.is_finite() || k <= 0.0 || command == photocraft_engine::plugin_cmds::RUN {
+        return;
+    }
+    let Some(o) = params.as_object_mut() else { return };
+    let spec = photocraft_engine::commands::find(command).map(|c| parse_spec(c.params)).unwrap_or_default();
+    for (key, v) in o.iter_mut() {
+        if !is_pixel_param_of(command, key) {
+            continue;
+        }
+        let Some(x) = v.as_f64() else { continue };
+        let range = spec.iter().find(|p| p.key == key.as_str()).and_then(|p| match &p.kind {
+            Kind::Range { min, max, .. } => Some((f64::from(*min), f64::from(*max))),
+            _ => None,
+        });
+        let y = x * k;
+        let y = range.map_or(y, |(lo, hi)| y.clamp(lo, hi));
+        // Whole numbers stay whole (Mosaic's cell size, Median's radius).
+        *v = if v.is_i64() || v.is_u64() { json!(y.round() as i64) } else { json!((y * 100.0).round() / 100.0) };
+    }
+}
+
 pub(crate) fn scale_preview_params(command: &str, params: &mut Value, k: u32) {
     if command == photocraft_engine::plugin_cmds::RUN {
         // A plug-in declares its pixel lengths (`"unit": "px"` in its manifest), and only those
@@ -1929,5 +1954,22 @@ mod multi_channel_dialog_tests {
         let preview = preview_document(&st.doc, Some(layer), command, &params, 1).unwrap();
         app.session.execute(command, params).unwrap();
         assert_eq!(preview.layer(layer).unwrap().surface(), app.session.active().unwrap().doc.layer(layer).unwrap().surface());
+    }
+}
+
+/// fork(live-effects): Scale Effects reaches pixel effects' sizes.
+#[cfg(test)]
+mod hr_scale_tests {
+    use super::*;
+
+    #[test]
+    fn pixel_lengths_scale_within_their_range_and_others_stay() {
+        let mut p = json!({"radius": 10.0, "threshold": 5});
+        scale_params_by("filter.sharpen.unsharpMask", &mut p, 2.5);
+        assert_eq!(p["radius"], json!(25.0));
+        assert_eq!(p["threshold"], json!(5), "not a length");
+        let mut p = json!({"radius": 900.0});
+        scale_params_by("filter.blur.gaussianBlur", &mut p, 10.0);
+        assert!(p["radius"].as_f64().unwrap() <= 1000.0, "kept in range: {}", p["radius"]);
     }
 }

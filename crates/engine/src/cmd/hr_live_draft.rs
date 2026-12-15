@@ -26,6 +26,17 @@ use crate::fx_layer_cmds as fx;
 pub struct Scaler {
     pub factor: fn(&str, &Value, u32) -> u32,
     pub scale: fn(&str, &mut Value, u32),
+    /// fork(live-effects): the params with their pixel lengths times `k` (any factor), for Scale
+    /// Effects and Image Size (UPSTREAM.md › Effect fixes from the 2026-12-15 rating).
+    pub scale_by: fn(&str, &mut Value, f64),
+}
+
+/// The pixel lengths of filter `command`'s `params` times `k`, when the app has said which they
+/// are; `false` when it hasn't (CLI, scripts, tests).
+pub(crate) fn scale_filter_params(command: &str, params: &mut Value, k: f64) -> bool {
+    let Some(s) = SCALER.get() else { return false };
+    (s.scale_by)(command, params, k);
+    true
 }
 
 static SCALER: OnceLock<Scaler> = OnceLock::new();

@@ -210,6 +210,20 @@ pub(crate) fn scale_stage_effects(l: &mut Layer, k: f32) -> bool {
     any
 }
 
+/// fork(live-effects): [`scale_stage_effects`] and the pixel effects' own sizes (blur radius, distance…)
+/// too, for Scale Effects and Image Size › Scale Styles. True when anything changed.
+pub(crate) fn scale_live_effects(l: &mut Layer, k: f32) -> bool {
+    let mut any = scale_stage_effects(l, k);
+    let Some(sm) = l.filter_stack_mut() else { return any };
+    for f in sm.smart_filters.iter_mut().filter(|f| f.command != STYLE_STAGE && !photocraft_doc::is_vector_stage(&f.command)) {
+        let before = f.params.clone();
+        if crate::cmd::hr_live_draft::scale_filter_params(&f.command, &mut f.params, f64::from(k)) {
+            any |= f.params != before;
+        }
+    }
+    any
+}
+
 /// Free order from the start: move the effects of every pixel, type and shape layer of `doc` (an
 /// opened file, a pasted style) into its live stack, and render it.
 pub fn adopt_styles(doc: &mut Document) {

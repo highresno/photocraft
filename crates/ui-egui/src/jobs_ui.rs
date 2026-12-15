@@ -492,6 +492,7 @@ pub fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
     photocraft_engine::cmd::hr_live_draft::register(photocraft_engine::cmd::hr_live_draft::Scaler {
         factor: crate::filter_dialog::preview_factor,
         scale: crate::filter_dialog::scale_preview_params,
+        scale_by: crate::filter_dialog::scale_params_by,
     });
     photocraft_engine::cmd::hr_live_draft::set_dragging(crate::proxy::reduced_previews(app) && ctx.input(|i| i.pointer.any_down()));
     for e in app.session.poll_jobs() {

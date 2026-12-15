@@ -1010,7 +1010,8 @@ the same commit. Format:
   several lights (chips pick which one the fields and handles edit); High Pass blurs like
   Gaussian Blur (box passes for wide radii) and Ripple re-renders only around an edit; Lattice
   Warp's shapes follow while a point is dragged; Twist has a centre and Repeat (Radial) a circle
-  handle on the image.
+  handle on the image; Scale Effects and Image Size › Scale Styles also scale live pixel effects'
+  sizes (blur radius, distance…), not only Layer Styles.
 - Why: Magnus's effect rating (report 2026-12-15): settings that did nothing or were hidden, and
   effects that duplicate better ones.
 - Files: `crates/compose/src/effects/paint.rs` (`paint_glow` jitter), `crates/gpu/src/plan/planner.rs`
@@ -1023,7 +1024,9 @@ the same commit. Format:
   + `hr_lights.rs` (new; arms in `filter_dialog.rs`), `algo/src/distort2.rs` (`shear_curve_at`),
   `algo/src/sharpen.rs` (`high_pass`), `algo/src/lib.rs` (Ripple halo),
   `ui-egui/src/panels/hr_vector_fx_more_ui.rs` (lattice drag), `panels/hr_vector_fx_points.rs`
-  (new), `engine/src/cmd/hr_vector_fx_more.rs` (`Twist::center`). `// fork(live-effects)`,
+  (new), `engine/src/cmd/hr_vector_fx_more.rs` (`Twist::center`),
+  `fx_layer_cmds/hr_stage_ids.rs` (`scale_live_effects`), `hr_live_draft.rs` (`Scaler::scale_by`),
+  `ui-egui/src/dialogs/filter_dialog.rs` (`scale_params_by`). `// fork(live-effects)`,
   `// fork(pixel-effects)`.
 - On sync: if upstream implements jitter or overprint itself, drop ours; if it removes or renames
   one of the hidden commands, drop it from `REMOVED`.
