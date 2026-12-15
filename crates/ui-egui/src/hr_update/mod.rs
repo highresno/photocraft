@@ -7,6 +7,7 @@
 //! `cargo run` shows no button.
 
 pub mod engine;
+mod file_type;
 mod ui;
 
 pub(crate) use ui::{button, show};
@@ -135,6 +136,11 @@ impl Hr {
         // fork(updater): the shortcuts are named "Imagine" now; replace old ones once, off the UI thread.
         let shortcut_home = home.clone();
         if let Err(e) = std::thread::Builder::new().name("hr-shortcuts".into()).spawn(move || engine::rename_shortcuts(&shortcut_home)) {
+            log::warn!("Updates: {e}");
+        }
+        // fork(updater): .pcraft files show the Imagine icon and open in Imagine; registered once.
+        let file_type_home = home.clone();
+        if let Err(e) = std::thread::Builder::new().name("hr-file-type".into()).spawn(move || file_type::register(&file_type_home)) {
             log::warn!("Updates: {e}");
         }
         // fork(animation): ffmpeg for video, downloaded once in the background (UPSTREAM.md › Animation mode).

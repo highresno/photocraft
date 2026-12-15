@@ -904,6 +904,21 @@ the same commit. Format:
   Options", …), the `fx_layer_cmds.rs` label "Edit Effect's Layer Mask", and two `fork(masks)`
   lines in upstream's `smart_cmds.rs` (`edit_filters` names). On sync: keep those two names.
 
+### Imagine icon on .pcraft files (since 2026-12-15)
+- What: at its first start after this update, the app registers `.pcraft` for the current
+  Windows user (`HKCU\Software\Classes`, no admin): file type `Imagine.Document` with the app
+  icon (`app\current\photocraft.exe,0`) and open command (`photocraft-hr.exe "%1"`), plus
+  `Applications\photocraft-hr.exe` with the same icon and the name "Imagine", since an earlier
+  "Open with" choice of the launcher wins over the file type. Then it tells Explorer the
+  associations changed (SHChangeNotify through PowerShell). Runs once (marker
+  `file-type-pcraft-v1` in the update home); bump the marker to rerun.
+- Why: Magnus saw .pcraft files with a blank icon and "Opens with photocraft-hr".
+- Files: `crates/ui-egui/src/hr_update/file_type.rs` (new), `hr_update/mod.rs` (`mod file_type`
+  and one `// fork(updater):` spawn in `from_env`).
+- On sync: nothing upstream touches; if upstream adds its own installer file association, keep
+  ours for the launcher (it points at the update home, which upstream's installer does not know).
+- Area: [docs/fork/updater.md](docs/fork/updater.md)
+
 ### One Imagine window (since 2026-12-07)
 - What: files opened from Explorer (double-click, Open with, drag onto the shortcut) while
   Imagine runs open as new tabs in the running window, which comes to the front, on both
