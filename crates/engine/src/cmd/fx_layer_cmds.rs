@@ -114,9 +114,8 @@ impl FxSource {
                 None => raw.clone(),
             };
         }
-        let mut d = doc.clone();
-        d.layers = self.below.clone();
-        photocraft_compose::composite_to_surface(&d, self.area, doc.pixel_format(), None)
+        // fork(live-effects): only where the layers below changed (hr_below_memo).
+        hr_below_memo::composite(doc, &self.below, self.area)
     }
 }
 
@@ -330,6 +329,7 @@ pub fn specs() -> Vec<CommandSpec> {
 
 // fork(live-effects): the rest of the Effects engine, one file per concern (UPSTREAM.md › Live Effects).
 mod hr_live; // live filters on pixel, type, shape, group and fill layers
+mod hr_below_memo; // the picture under an Adjustment Layer, redrawn where it changed
 mod hr_free_order; // layer effects as stages between filters
 mod hr_stage_ids; // stage ids and per-effect masks
 pub use hr_free_order::*;
@@ -352,3 +352,10 @@ mod hr_stage_mask_tests;
 mod hr_canvas_edges_tests;
 #[cfg(test)]
 mod hr_everywhere_tests; // fork(live-effects): every effect on every kind of layer
+#[cfg(test)]
+mod hr_perf_tests; // fork(live-effects): timing runs for long Effects lists
+
+/// fork(live-effects): forget the remembered pictures under Adjustment Layers (Edit › Purge).
+pub(crate) fn purge_below() {
+    hr_below_memo::purge();
+}

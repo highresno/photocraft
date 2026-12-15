@@ -84,6 +84,22 @@ pub(crate) fn stack_key(doc: &Document, id: LayerId) -> [u8; 32] {
 }
 
 /// `a` and `b` as one fingerprint (`a` alone when `b` is all zeros).
+/// fork(live-effects): the depth stage `f` reads, as a fingerprint for its stage key, so a
+/// partial re-render (hr_incremental) never reuses a result from another depth.
+pub(crate) fn filter_depth_key(doc: &Document, owner: Option<&Layer>, f: &SmartFilter) -> Option<[u8; 32]> {
+    let s = depth_surface(doc, owner, f)?;
+    let mut h = blake3::Hasher::new();
+    h.update(s.default_bytes());
+    let mut tiles: Vec<_> = s.tiles().collect();
+    tiles.sort_by_key(|(c, _)| (c.ty, c.tx));
+    for (c, t) in tiles {
+        h.update(&c.tx.to_le_bytes());
+        h.update(&c.ty.to_le_bytes());
+        h.update(&t.bytes());
+    }
+    Some(*h.finalize().as_bytes())
+}
+
 pub(crate) fn mix(a: [u8; 32], b: [u8; 32]) -> [u8; 32] {
     if b == [0; 32] {
         return a;

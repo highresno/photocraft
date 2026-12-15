@@ -127,7 +127,7 @@ impl<'a> Ctx<'a> {
             vector_masks: RenderVectorMasks::default(),
             fx_maps: Default::default(),
             fx_clip: Default::default(),
-            fx_over_budget: fx_over_budget(&doc.layers, doc.bounds()),
+            fx_over_budget: fx_over_budget(&doc.layers, doc.bounds()) || super::fx_cache::hr_local_now(), // fork(live-effects): hr_with_local_effects
             layer_keys: Default::default(),
             tone_luts: prepare_tones(&doc.layers, 0),
         }

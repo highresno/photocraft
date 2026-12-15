@@ -117,7 +117,7 @@ pub const MAX_REACH: f32 = 512.0;
 /// zero, so it would pick up the blur's float noise, which depends on where the region starts).
 /// Dissolve is not local for the same reason: it turns any coverage above zero into a chance of
 /// a full pixel.
-pub(crate) fn maps_are_local(layer: &Layer) -> bool {
+pub fn maps_are_local(layer: &Layer) -> bool { // fork(live-effects): pub for hr_incremental
     layer.effects.items.iter().filter(|e| e.enabled()).all(|e| {
         !dissolves(e)
             && match e {

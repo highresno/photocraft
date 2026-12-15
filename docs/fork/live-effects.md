@@ -66,6 +66,14 @@ open with their effects moved into the list.
   `stage_effects`, `scale_stage_effects`, `remove_style_stages`). Rendering is
   `smart_cmds/rendering.rs` `render_in` (stage cache keys, unmasked keys, the Fill "shown" track,
   Lock Transparency, artboard edges) calling `fx_layer_cmds::style_stage_in` for layer effects.
+  Partial re-renders (2026-12-15): `smart_cmds/hr_incremental.rs` remembers each list's last
+  render (start + every stage) and, when only some pixels changed, re-runs each stage over the
+  changed rectangle grown by its reach (`FilterParams::halo`, `effects::margin`), pasting into the
+  remembered result; a move shifts the stages that move with the layer; global stages fall back
+  to the normal loop. Layer effects there render with `photocraft_compose::hr_with_local_effects`
+  (maps over the rect only). Under an Adjustment Layer `fx_layer_cmds/hr_below_memo.rs`
+  composites only what `step_damage` says changed below. Guards: the `*_looks_like_a_full_render`
+  tests in `fx_layer_cmds/hr_perf_tests.rs` (also the ignored timing runs).
   Up-to-date check: `hr_shown` (stamp of every input). Background: `hr_live_async` (switched on
   only in `apps/photocraft/src/main.rs`; tests/CLI render inline). Rough drag preview:
   `hr_live_draft`. Fill split: `hr_fill_split` + doc `hr_fill`. Effect drag between layers:
@@ -93,9 +101,9 @@ open with their effects moved into the list.
 ## Files
 
 - **Own files** (delete on removal):
-  - engine: `cmd/fx_layer_cmds.rs`, `cmd/fx_layer_cmds/{hr_live,hr_free_order,hr_stage_ids,hr_shown,hr_transfer,hr_fill_split}.rs`,
-    tests `cmd/fx_layer_cmds/{hr_audit_tests,hr_canvas_edges_tests,hr_everywhere_tests,hr_group_fx_tests,hr_live_audit_tests,hr_stage_mask_tests}.rs`,
-    `cmd/hr_live_async.rs`, `cmd/hr_live_draft.rs`.
+  - engine: `cmd/fx_layer_cmds.rs`, `cmd/fx_layer_cmds/{hr_live,hr_free_order,hr_stage_ids,hr_shown,hr_transfer,hr_fill_split,hr_below_memo}.rs`,
+    tests `cmd/fx_layer_cmds/{hr_audit_tests,hr_canvas_edges_tests,hr_everywhere_tests,hr_group_fx_tests,hr_live_audit_tests,hr_stage_mask_tests,hr_perf_tests}.rs`,
+    `cmd/hr_live_async.rs`, `cmd/hr_live_draft.rs`, `cmd/smart_cmds/hr_incremental.rs`.
   - doc: `src/hr_fill.rs`. compose: `src/hr_canvas_edges.rs`.
   - ui-egui: `panels/hr_fx_props.rs`, `panels/hr_fx_window.rs`, `panels/hr_fx_rows.rs`,
     `panels/hr_fx_handles.rs`, `menus/hr_effects_tabs.rs`,
@@ -131,7 +139,8 @@ open with their effects moved into the list.
   (`#[serde(default)]`, `LiveM::stage_masks`); stage params `__hrId`, `__hrChannels`, `__hrVector`;
   smart-object marker `photocraft-effect-layer`; PSD private keys `photoMulti<key>` (in `lfx2`) and
   block `phLy`. No preferences of its own (the background render switch is code, in `main.rs`).
-  Memos: `MEMOS` (256 Adjustment Layers), `LIVE_MEMOS` (1024 layers).
+  Memos: `MEMOS` (256 Adjustment Layers), `LIVE_MEMOS` (1024 layers), `hr_incremental::MEMOS`
+  (last render of 8 lists, 3 GB), `hr_below_memo::BELOW` (4 pictures); Edit › Purge clears them.
 - **Shared maps**: `hr_labels.rs` (`FEATURES` Effects rows, `WORDS` Layer Style/Smart Filter →
   Effects, `exact`, `top_menu` Filter → Effects), `GLOSSARY.md` › Effects and masks,
   `COMPONENTS.md` (Effects menu, effect settings in Properties, Adjustment Layer test).
@@ -201,6 +210,9 @@ open with their effects moved into the list.
   masks, channel limits) into pixels; Photo restores it from `phLy` only.
 - An Adjustment Layer is unknown to PSD export (empty placed layer) and Edit Contents.
 - A brush stroke under an Adjustment Layer shows when the stroke ends.
+- Partial re-renders use one changed rectangle: two dabs far apart re-run the box around both.
+  A stage that reads the whole picture (centred distortions, Gradient/Pattern Overlay, Rim Light,
+  Shadows/Highlights…) runs whole, and everything above it too.
 - The macOS native menu has no Pixel/Vector tabs or search.
 - No Select and Mask straight on an effect mask from its own menu (masks area).
 
@@ -215,3 +227,5 @@ open with their effects moved into the list.
   dead folded-row code removed; Effects-row double-click folds on every layer; one highlight for
   a selected effect row; effect names written once (`ADD_ORDER` → `KINDS`).
 - 2026-12-12: no "…" after effect names in the Effects menu (`hr_effects_tabs::plain_name`).
+- 2026-12-15: partial re-renders (`hr_incremental`, `hr_below_memo`): a dab under 20 Effects
+  1.9 s → 0.14 s, under an Adjustment Layer 3.7 s → 0.19 s (3 MP, test build).

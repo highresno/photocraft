@@ -55,6 +55,23 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Fast edits under Effects (since 2026-12-15)
+- What: painting on, moving or editing a layer with many live Effects (or a layer under an
+  Adjustment Layer) re-runs each Effect only around what changed, pasting into its last result,
+  instead of the whole list over the whole layer. A move shifts the Effects that move with the
+  layer. Same pixels as a full render (tests compare them).
+- Why: Magnus wants many stacked Effects and to keep moving and adding things under them at full
+  speed (target: 20 Effects on 24 MP fluid).
+- Files: `crates/engine/src/cmd/smart_cmds/hr_incremental.rs` (new), `smart_cmds/rendering.rs`
+  `render_in` (`chain`, `rel`, `resume`/`known`/`remember`), `fx_layer_cmds/hr_below_memo.rs`
+  (new) + `FxSource::render`, `crates/compose/src/fx_cache.rs` (`hr_with_local_effects`),
+  `compose/src/ctx.rs`, `compose/src/effects.rs` (`maps_are_local` made `pub`),
+  `crates/algo/src/hr_looks/mod.rs` (`reads_whole_picture`), tests
+  `fx_layer_cmds/hr_perf_tests.rs`. All `// fork(live-effects)`.
+- On sync: if upstream changes `render_in`'s stage loop, keep `resume` before it and the `outs`
+  push in it. If `FilterParams::halo` or `effects::margin` change meaning, the reach used here
+  follows them. If upstream makes the CPU effect maps local by itself, drop `hr_with_local_effects`.
+
 ### Timeline layer list: no artboards, folding, Mask per Frame (since 2026-12-10)
 - Area: [docs/fork/animation.md](docs/fork/animation.md)
 - What: the Animation timeline's layer list has no artboard rows (their layers sit at the top

@@ -71,6 +71,12 @@ impl Look {
     }
 }
 
+/// Whether `look` reads the whole picture before its tiles ([`prepare`] gives it a guide), so a
+/// change anywhere can change it everywhere. fork(live-effects): partial re-renders skip these.
+pub fn reads_whole_picture(look: &Look) -> bool {
+    matches!(look, Look::Dither(s) if s.style.diffuses()) || matches!(look, Look::RimLight(_) | Look::VolumetricLight(_) | Look::SmartGlow(_))
+}
+
 /// The run's [`Guide`] filled in, for the looks that need one. `None`: use the params as they are.
 pub fn prepare(look: &Look, surface: &Surface, bounds: Rect, ctl: &Interrupt) -> Option<Look> {
     if bounds.is_empty() || ctl.cancelled() {

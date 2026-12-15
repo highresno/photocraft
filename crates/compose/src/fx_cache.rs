@@ -144,6 +144,28 @@ fn fx_cache() -> &'static std::sync::Mutex<FxCache> {
     C.get_or_init(|| std::sync::Mutex::new(FxCache { map: Default::default(), order: Default::default(), bytes: 0 }))
 }
 
+// fork(live-effects): partial re-renders of a live Effects list (engine hr_incremental).
+thread_local! {
+    static HR_LOCAL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// fork(live-effects): run `f` (a render on this thread) with layer-effect maps built over the rendered rect
+/// grown by twice the reach, not the layer's whole region, for effects whose maps are local
+/// ([`effects::maps_are_local`]): the same pixels, for a few tiles of a big layer. Used by the
+/// engine's partial re-render of a live Effects list.
+pub fn hr_with_local_effects<R>(f: impl FnOnce() -> R) -> R {
+    let was = HR_LOCAL.replace(true);
+    let out = f();
+    HR_LOCAL.set(was);
+    out
+}
+
+/// fork(live-effects): whether this thread is inside [`hr_with_local_effects`]: a render context made now
+/// builds local maps on every thread it uses (it counts as over the cache budget).
+pub(crate) fn hr_local_now() -> bool {
+    HR_LOCAL.get()
+}
+
 /// Where `layer`'s effect maps are built (see [`effect_maps`]) and whether that is clipped to the
 /// rectangle being rendered rather than the whole region.
 ///

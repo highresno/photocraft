@@ -353,8 +353,14 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         h.update(&crate::color_cmds::document_profile(doc).to_bytes());
         placed_key = *h.finalize().as_bytes();
     }
+    // fork(live-effects): found once per render; the partial re-render keeps it (hr_incremental).
+    let placed_once: std::cell::OnceCell<Stage> = std::cell::OnceCell::new();
     let placed = || -> Result<Stage> {
+        if let Some(stage) = placed_once.get() {
+            return Ok(stage.clone());
+        }
         if let Some(stage) = stack_cache::get(&placed_key) {
+            let _ = placed_once.set(stage.clone());
             return Ok(stage);
         }
         let surface = match &fx {
@@ -367,6 +373,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         // Edge pixels repeat at the canvas ∪ placed-content edge, as for layer filters.
         let stage = Stage { extent: board.union(&surface.content_bounds()), surface }; // fork(live-effects, artboards): board edge
         stack_cache::put(placed_key, &stage);
+        let _ = placed_once.set(stage.clone());
         Ok(stage)
     };
     // fork(live-effects): vector effects change the Vector layer's shapes, not pixels (hr_vector_fx).
@@ -376,11 +383,18 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     }
     // fork(live-effects): `unmasked[i]` keys stage i's own output before its mask, so painting the mask only
     // mixes again (UPSTREAM.md › Live Effects).
+    // fork(live-effects): the chain of stage keys from `seed`: from the placed stage (`keys`), and from a fixed
+    // start (`rel`, what the partial re-render compares; hr_incremental).
+    let chain = |seed: StageKey| -> (Vec<StageKey>, Vec<StageKey>) {
     let mut unmasked: Vec<StageKey> = Vec::with_capacity(filters.len());
     let keys: Vec<StageKey> = filters
         .iter()
-        .scan(placed_key, |key, f| {
+        .scan(seed, |key, f| {
             *key = stack_cache::filter_key(key, f);
+            // fork(live-effects): a Lens Blur's depth channel or mask is part of its result (hr_live_depth).
+            if let Some(d) = crate::cmd::hr_live_depth::filter_depth_key(doc, crate::fx_layer_cmds::stack_owner(&doc.layers, sm), f) {
+                *key = crate::cmd::hr_live_depth::mix(*key, d);
+            }
             // fork(live-effects): a layer effect stage draws with the document's global light, so a
             // change of it alone renders the stage again (UPSTREAM.md › Live Effects › Free order).
             if f.command == crate::fx_layer_cmds::STYLE_STAGE {
@@ -405,6 +419,13 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             Some(*key)
         })
         .collect();
+    (keys, unmasked)
+    };
+    let (keys, unmasked) = chain(placed_key);
+    // fork(live-effects): a pixel layer with Lock Transparency: its live filters leave alpha alone.
+    let lock_alpha = sm.is_live()
+        && crate::fx_layer_cmds::stack_owner(&doc.layers, sm).is_some_and(|l| l.locks.transparency && matches!(l.content, LayerContent::Raster(_)));
+    let rel = chain(*blake3::hash(format!("hr-rel|{board:?}|{canvas:?}|{fmt:?}|{lock_alpha}").as_bytes()).as_bytes()).0;
     // fork(live-effects): Fill hides the layer, not its Effects: the shown track (fx_layer_cmds::hr_fill_split).
     let owner = crate::fx_layer_cmds::stack_owner(&doc.layers, sm).filter(|l| l.fill_in_stack());
     let fill = owner.map_or(1.0, |l| if l.fill_opacity.is_finite() { l.fill_opacity.clamp(0.0, 1.0) } else { 1.0 });
@@ -431,10 +452,29 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         Some(hit) => hit,
         None => (0, placed()?, None),
     };
+    // fork(live-effects): the stages the list's last render still gives, patched where its start changed
+    // (hr_incremental); `outs` collects every stage's result for the next render.
+    let mut done = done;
+    let incremental = first_split.is_none() && !(owner.is_some() && fill < 1.0);
+    let mut outs: Vec<Stage> = Vec::new();
+    if incremental && done < filters.len() {
+        let run = super::hr_incremental::Run { doc, sm, filters: &filters, rel: &rel, placed_key, board, canvas, lock_alpha, ctx };
+        if let Some((k, got)) = super::hr_incremental::resume(&run, &placed)?
+            && k > done
+            && let Some(last) = got.last()
+        {
+            cur = last.clone();
+            done = k;
+            outs = got;
+        }
+    }
+    if incremental && outs.len() < done {
+        outs = super::hr_incremental::known(sm, placed_key, &rel, done);
+    }
+    if incremental && outs.len() < done {
+        outs = keys.iter().take(done).map_while(stack_cache::get).collect();
+    }
     let n = filters.len() as f32;
-    // fork(live-effects): a pixel layer with Lock Transparency: its live filters leave alpha alone.
-    let lock_alpha = sm.is_live()
-        && crate::fx_layer_cmds::stack_owner(&doc.layers, sm).is_some_and(|l| l.locks.transparency && matches!(l.content, LayerContent::Raster(_)));
     // The object's bounds, found once: the placed stage may have been evicted from the cache, and
     // placing it again for every render filter would decode the source each time.
     let mut object_bounds: Option<Rect> = None;
@@ -527,6 +567,9 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         let extent = if style { cur.extent.union(&out.content_bounds()).union(&extent) } else { cur.extent };
         cur = Stage { surface: out, extent };
         stack_cache::put(*key, &cur);
+        if incremental && outs.len() == i {
+            outs.push(cur.clone()); // fork(live-effects): hr_incremental
+        }
         if let (Some(surface), Some(k)) = (shown_out, shown_keys.get(i)) {
             let st = Stage { surface, extent: cur.extent };
             stack_cache::put(*k, &st);
@@ -534,6 +577,9 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         }
     }
     ctx.progress(1.0, "");
+    if incremental {
+        super::hr_incremental::remember(sm, placed_key, placed_once.get().cloned(), &rel, outs); // fork(live-effects)
+    }
     // fork(live-effects): what the layer shows at its Fill (hr_fill_split); the compositor draws it at 100 %.
     let (result, start) = match (owner.is_some() && fill < 1.0, shown) {
         (true, Some(st)) => (st.surface, crate::fx_layer_cmds::hr_fill_split::fade(&placed()?.surface, fill)),
@@ -560,7 +606,8 @@ pub fn stack_cache_bytes() -> usize {
 
 /// Drop every rendered smart filter stage (Edit › Purge › All). Returns the bytes released.
 pub fn purge_stack_cache() -> usize {
-    stack_cache::purge()
+    crate::fx_layer_cmds::purge_below(); // fork(live-effects)
+    stack_cache::purge() + super::hr_incremental::purge() // fork(live-effects)
 }
 
 /// The smart object's pixels below smart filter `index` (the input that filter edits): the placed

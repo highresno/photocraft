@@ -456,6 +456,7 @@ pub fn specs() -> Vec<CommandSpec> {
     ]
 }
 
+mod hr_incremental; // fork(live-effects): partial re-renders of long Effects lists
 mod stack_cache;
 mod unpack;
 
