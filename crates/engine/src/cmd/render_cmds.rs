@@ -112,7 +112,11 @@ fn draw(s: &mut Session, cmd: &str, label: &str, p: &Value, live_p: &Value, prim
     let (layer, created, used) = s.edit(label, |doc, active| {
         let id = target.or(*active);
         let raster = id.and_then(|i| doc.layer(i)).is_some_and(|l| matches!(l.content, LayerContent::Raster(_)));
-        if let Some(lid) = id.filter(|_| raster && !want_new && !destructive)
+        // fork(pixel-effects): on every layer kind that takes Effects (Vector, shape, type, Smart
+        // Object too), not only pixel layers; a group still gets a new layer (UPSTREAM.md › Effect
+        // fixes from the 2026-12-15 rating).
+        let group = id.and_then(|i| doc.layer(i)).is_some_and(|l| matches!(l.content, LayerContent::Group(_)) && !crate::hr_vector_layer::is_vector_layer(l));
+        if let Some(lid) = id.filter(|_| !want_new && !destructive && !group)
             && doc.layer(lid).is_some_and(crate::fx_layer_cmds::takes_live_filters)
             && !doc.effective_locks(lid).pixels
             && !doc.effective_locks(lid).all

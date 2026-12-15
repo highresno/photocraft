@@ -100,6 +100,23 @@ fn every_pixel_effect_shows_on_every_kind_of_layer() {
     assert!(missing.is_empty(), "effects that showed nothing: {missing:?}");
 }
 
+/// Picture Frame, Tree and Flame join the layer's Effects on every kind of layer, instead of
+/// drawing on a new pixel layer above a Vector layer or shape.
+#[test]
+fn drawn_render_effects_stay_live_on_every_kind_of_layer() {
+    for kind in [Kind::Pixel, Kind::Vector, Kind::Shape] {
+        for cmd in ["filter.render.pictureFrame", "filter.render.tree"] {
+            let (mut s, id) = square(kind);
+            let layers = s.active().unwrap().doc.layers.len();
+            let r = s.execute(cmd, json!({})).unwrap_or_else(|e| panic!("{cmd} on {kind:?}: {e}"));
+            assert_eq!(r["newLayer"], json!(false), "{cmd} on {kind:?}");
+            let doc = &s.active().unwrap().doc;
+            assert_eq!(doc.layers.len(), layers, "{cmd} on {kind:?} added a layer");
+            assert!(doc.layer(id).and_then(|l| l.filter_stack()).is_some_and(|sm| sm.smart_filters.iter().any(|f| f.command == cmd)), "{cmd} on {kind:?}");
+        }
+    }
+}
+
 /// Vector effects that change a lone square with their defaults (Symmetry, Trim, Lattice, Blend
 /// and Copy Shape need a second shape or settings first). On a pixel layer they can't run: they
 /// change outlines.
