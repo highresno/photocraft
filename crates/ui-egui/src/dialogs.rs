@@ -1418,6 +1418,7 @@ pub mod export_dialog;
 pub mod file_ui;
 pub mod fill_ui;
 pub mod filter_dialog;
+pub(crate) mod hr_json_colour; // fork(pixel-effects): effect colours kept as swatches
 pub(super) mod filter_preview_ui;
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) mod filter_preview_worker;

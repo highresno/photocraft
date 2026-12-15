@@ -1405,6 +1405,8 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 f.insert(p.key, json!(vals.iter().map(|v| v.round() as i64).collect::<Vec<_>>()));
             }
             Kind::Json if cmd == MATCH_COLOR && p.key == "sourceLayer" => match_color_layer(ui, f),
+            // fork(pixel-effects): Clouds, Fibers, Tiles and Pointillize colours get a swatch (hr_json_colour).
+            Kind::Json if crate::dialogs::hr_json_colour::is_colour(&p.key) => crate::dialogs::hr_json_colour::row(ui, f, &p.key, &label(&p.key)),
             Kind::Json => {}
             Kind::Color(default) => {
                 let set = f.get(&p.key).and_then(Value::as_str).and_then(crate::color_picker_ui::parse_hex);
