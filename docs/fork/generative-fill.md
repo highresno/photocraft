@@ -53,8 +53,10 @@ Slug: `generative-fill` · Code tag: `fork(generative-fill)` · Last reviewed: 2
 only). Every download is checked: the model files against the SHA-256 in `FILES`, the runtime zips
 against the `digest` GitHub publishes for each release file (a file without one is not picked). A selection covering ≥ 90 % of its crop runs as a reference edit (`-r` + prompt), a
 smaller one as inpaint (`-i` + `--mask`, the crop also as reference); if inpaint exits with an
-error it retries as a reference edit. Each run is logged to `<app data>/logs/generative-fill.log`
-(previous: `.old.log`). `cloud.rs` calls BFL `flux-pro-1.0-fill` (polled job) or Gemini
+error it retries as a reference edit. Before a local run the app drops its own AI models from the
+graphics card (`native::release_gpu`) so `sd-cli` has all its memory; the decode is tiled
+(`--vae-tiling`). Each run is logged to `<app data>/logs/generative-fill.log` (previous:
+`.old.log`), written every 3 s while it runs, with an `nvidia-smi` snapshot before and after. `cloud.rs` calls BFL `flux-pro-1.0-fill` (polled job) or Gemini
 `generateContent` (`gemini-3.1-flash-image`, overridable by the `geminiModel` key). LaMa
 (`native.rs` slot 2, `inpaint`) is the Remove tool's local model. `lib.rs` exposes
 `GenRequest`, `GenSetup`, `generate`, `gen_setup`, `gen_download`, `cloud_*`, `inpaint*`.
@@ -189,3 +191,5 @@ the AI call in front of `remove_with` and the wider window when the model is rea
   to the Remove tool's Mode; a failed download no longer hides other status messages.
 - 2026-12-12 (fix jobs): downloads checksum-checked (models pinned, runtime by GitHub's digest);
   Generative Expand checks the model or API key before the canvas grows (`model_unavailable`).
+- 2026-12-15: slow / stuck local run: free the app's AI models from the graphics card first, tiled
+  decode, live log with graphics card snapshot.

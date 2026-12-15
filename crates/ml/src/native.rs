@@ -347,6 +347,18 @@ fn sam_files(dir: &Path) -> Option<(PathBuf, PathBuf)> {
 // ---------------------------------------------------------------------------------------------
 // Inference
 
+/// fork(generative-fill): drops every model this process holds on the graphics card (AI selection, AI Remove,
+/// depth, upscale), so Generative Fill's own runtime gets all of its memory. Without this, a model loaded
+/// earlier in the session keeps gigabytes there, the runtime spills into shared system memory and runs
+/// several times slower. Each model loads again the next time it is used.
+pub(crate) fn release_gpu() {
+    *lock(&SAM) = None;
+    *lock(&SUBJECT) = None;
+    *lock(&LAMA) = None;
+    crate::depth::release();
+    crate::upscale::release();
+}
+
 pub(crate) fn fail(e: impl std::fmt::Display) -> Error {
     Error::Failed(e.to_string())
 }

@@ -25,6 +25,11 @@ static MODEL: Mutex<Option<Session>> = Mutex::new(None);
 /// The last image's hash and its answer: re-rendering a live effect asks again for the same image.
 static CACHE: Mutex<Option<(u64, Mask)>> = Mutex::new(None);
 
+/// fork(generative-fill): frees the model's graphics card memory (see `native::release_gpu`).
+pub(crate) fn release() {
+    *crate::native::lock(&MODEL) = None;
+}
+
 pub(crate) fn file(dir: &Path) -> Option<PathBuf> {
     let p = dir.join(DIR).join(FILE);
     p.is_file().then_some(p)

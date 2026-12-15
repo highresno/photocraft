@@ -23,6 +23,11 @@ const MAX_INPUT: usize = 4_200_000;
 
 static MODEL: Mutex<Option<Session>> = Mutex::new(None);
 
+/// fork(generative-fill): frees the model's graphics card memory (see `native::release_gpu`).
+pub(crate) fn release() {
+    *crate::native::lock(&MODEL) = None;
+}
+
 pub(crate) fn file(dir: &Path) -> Option<PathBuf> {
     let p = dir.join(UPSCALE_DIR).join(FILE);
     p.is_file().then_some(p)

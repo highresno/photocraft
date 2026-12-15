@@ -1418,6 +1418,16 @@ the same commit. Format:
   `crates/engine/src/cmd/hr_genfill_prep.rs` (new), `rgba_of` + `generate_work` in
   `hr_genfill_cmds.rs`, `// fork:` line in `cmd.rs`, tooltips in `ui-egui/src/hr_genfill_ui.rs`.
   On sync: nothing upstream.
+- Slow / stuck local runs (2026-12-15): Magnus's Best run (1552x1040, 15 % selection, 1 variant)
+  sat at 94 % for over 10 minutes; the same settings took 56 s on 2026-12-09. Likely cause: the
+  app's own AI models (SAM, subject, LaMa, depth, upscale; ONNX Runtime on DirectML) stay loaded
+  on the graphics card all session, so sd-cli (≈10–12 GB at Best) spills into shared system memory
+  and crawls. Now Generative Fill drops those models first (`native::release_gpu`; they reload on
+  next use), decodes with `--vae-tiling` (the full-size decode needed ~4 GB more), writes the log
+  every 3 s while it runs ("still running after …", latest progress line), and logs an
+  `nvidia-smi` snapshot (memory, power, clocks, throttle reasons) before and after. Files:
+  `crates/ml/src/genfill.rs`, `native.rs` (`release_gpu`), `depth.rs` and `upscale.rs` (`release`).
+  On sync: nothing upstream.
 - Variants menu (2026-12-09, Magnus via grill): a 1–8 "variants" dropdown (time per count in its
   tooltip) next to the prompt in the task bar (selection and Generative layer) and under Quality
   in Properties; one remembered setting `hr_gen_variants` (default 2; the engine default is 2

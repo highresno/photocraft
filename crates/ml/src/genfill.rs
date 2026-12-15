@@ -340,6 +340,8 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
             c.arg("-i").arg(&init).arg("--mask").arg(&mask).arg("--strength").arg("1.0");
         }
         c.args(["--cfg-scale", "1.0", "--sampling-method", "euler"]);
+        // fork(generative-fill): decode in tiles: a full-size decode needs about 4 GB more graphics memory.
+        c.arg("--vae-tiling");
         c.arg("--steps").arg(req.steps.clamp(1, 60).to_string());
         c.arg("-W").arg(req.w.to_string()).arg("-H").arg(req.h.to_string());
         c.arg("-s").arg((req.seed & 0x7fff_ffff).to_string());
@@ -360,7 +362,11 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
         req.seed & 0x7fff_ffff,
         refs.len()
     ));
+    // fork(generative-fill): the runtime needs about 10–12 GB of graphics memory at Best; free ours first.
+    crate::native::release_gpu();
+    log.line(&gpu_snapshot("graphics card before"));
     let res = run(base(!edit), count, cancel, progress, &mut log);
+    log.line(&gpu_snapshot("graphics card after"));
     if !edit
         && let Err(Error::Failed(why)) = &res
         && why.contains("exit")
@@ -452,6 +458,7 @@ fn run(mut c: Command, count: u32, cancel: &dyn Fn() -> bool, progress: &dyn Fn(
             }
         }));
     }
+    let mut last_flush = std::time::Instant::now();
     let status = loop {
         if cancel() {
             let _ = child.kill();
@@ -466,6 +473,11 @@ fn run(mut c: Command, count: u32, cancel: &dyn Fn() -> bool, progress: &dyn Fn(
         }
         let (done, f) = *lock(&frac);
         progress(((done as f32 + f) / count.max(1) as f32).clamp(0.0, 0.99));
+        // fork(generative-fill): the log shows the run so far, so a slow or stuck run can be read while it runs.
+        if last_flush.elapsed() >= Duration::from_secs(3) {
+            last_flush = std::time::Instant::now();
+            log.live(&lock(&all), &lock(&tail), started.elapsed());
+        }
         std::thread::sleep(Duration::from_millis(150));
     };
     for r in readers {
@@ -533,6 +545,22 @@ impl RunLog {
         self.line(&s);
     }
 
+    /// Writes the log with the output so far (and the latest progress line) without keeping it.
+    fn live(&self, lines: &[String], tail: &[String], took: Duration) {
+        let Some(p) = log_path() else { return };
+        let mut s = self.text.clone();
+        for l in lines {
+            s.push_str("  ");
+            s.push_str(l);
+            s.push('\n');
+        }
+        if let Some(t) = tail.last() {
+            s.push_str(&format!("  latest: {t}\n"));
+        }
+        s.push_str(&format!("still running after {:.0} s\n", took.as_secs_f32()));
+        let _ = std::fs::write(p, s);
+    }
+
     /// Logs the error and adds where the log is to its message.
     fn fail(&mut self, e: Error) -> Error {
         match e {
@@ -549,6 +577,23 @@ impl RunLog {
         if let Some(p) = log_path() {
             let _ = std::fs::write(p, &self.text);
         }
+    }
+}
+
+/// fork(generative-fill): graphics card memory, load, power and clock from `nvidia-smi`, so a log shows whether
+/// the card was short of memory or held back (on battery, too hot) when a run was slow.
+fn gpu_snapshot(label: &str) -> String {
+    let mut c = Command::new("nvidia-smi");
+    c.args(["--query-gpu=memory.used,memory.total,utilization.gpu,power.draw,power.limit,clocks.sm,clocks.max.sm,temperature.gpu,pstate,clocks_throttle_reasons.active", "--format=csv"]);
+    c.stdin(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    match c.output() {
+        Ok(o) if o.status.success() => format!("{label}:\n{}", String::from_utf8_lossy(&o.stdout).trim_end()),
+        _ => format!("{label}: nvidia-smi not available"),
     }
 }
 
