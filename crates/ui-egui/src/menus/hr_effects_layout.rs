@@ -46,12 +46,6 @@ const MOVES: &[(&str, &str)] = &[
     ("filter.render.pictureFrame", "Generate"),
     // Old effects
     ("filter.filterGallery", CLASSIC),
-    ("filter.render.lensFlare", CLASSIC),
-    ("filter.blur.blur", CLASSIC),
-    ("filter.blur.blurMore", CLASSIC),
-    ("filter.sharpen.sharpen", CLASSIC),
-    ("filter.sharpen.sharpenMore", CLASSIC),
-    ("filter.sharpen.sharpenEdges", CLASSIC),
     ("filter.pixelate.facet", CLASSIC),
     ("filter.pixelate.fragment", CLASSIC),
     ("filter.other.custom", CLASSIC),
@@ -66,8 +60,20 @@ const MOVES: &[(&str, &str)] = &[
 const SUBMENUS: &[(&str, &str)] = &[("Blur Gallery", "Blur"), ("Render", "Light"), ("Other", CLASSIC), ("Video", CLASSIC)];
 
 /// Rows that leave the Effects menu: every effect is live already, so Convert to Smart Object
-/// (still in Layer › Smart Objects and Search) only confused here.
-const REMOVED: &[&str] = &["filter.convertForSmartFilters"];
+/// (still in Layer › Smart Objects and Search) only confused here. The fixed versions of other
+/// effects (Blur = a small Gaussian Blur, Sharpen = a small Unsharp Mask, Despeckle = a small
+/// Surface Blur) and Classic Lens Flare (the new Lens Flare does all it did) are gone from the menu
+/// and Search too (Magnus, 2026-12-15); files that use them still render them.
+const REMOVED: &[&str] = &[
+    "filter.convertForSmartFilters",
+    "filter.blur.blur",
+    "filter.blur.blurMore",
+    "filter.sharpen.sharpen",
+    "filter.sharpen.sharpenMore",
+    "filter.sharpen.sharpenEdges",
+    "filter.noise.despeckle",
+    "filter.render.lensFlare",
+];
 
 /// The group `item` (a Filter row) belongs to; `""` = the top of the tab.
 fn group_of(item: &MenuItem) -> String {
