@@ -1002,13 +1002,20 @@ the same commit. Format:
   offers Overprint (kept in files, no visible effect); Blur, Blur More, Sharpen, Sharpen More,
   Sharpen Edges, Despeckle and the classic Lens Flare left the Effects menu and Search (old files
   still render them); Clouds, Difference Clouds, Fibers, Tiles and Pointillize show colour swatches
-  instead of hidden values; Iris Blur's radius no longer scales like a pixel size.
+  instead of hidden values; Iris Blur's radius no longer scales like a pixel size; Progressive
+  Blur has start/end handles on the image; Adaptive Wide Angle re-opens its window on
+  double-click and updates the same effect; Picture Frame, Tree and Flame stay live Effects on
+  Vector layers, shapes, type and Smart Objects; Roughen keeps its wiggle when one segment is
+  reshaped.
 - Why: Magnus's effect rating (report 2026-12-15): settings that did nothing or were hidden, and
   effects that duplicate better ones.
 - Files: `crates/compose/src/effects/paint.rs` (`paint_glow` jitter), `crates/gpu/src/plan/planner.rs`
   (jittered glow falls back to CPU), `ui-egui/src/dialogs/layer_style.rs` (spec),
   `ui-egui/src/menus/hr_effects_layout.rs` (`REMOVED`), `ui-egui/src/dialogs/hr_json_colour.rs`
-  (new) + `filter_dialog.rs` arm, `engine/src/cmd/hr_flare_follow.rs`. `// fork(live-effects)`,
+  (new) + `filter_dialog.rs` arm, `engine/src/cmd/hr_flare_follow.rs`,
+  `ui-egui/src/panels/hr_fx_handles.rs` (Progressive), `dialogs/wide_angle_ui.rs`
+  (`open_smart_filter`) + `panels/smart_ui.rs`, `engine/src/cmd/render_cmds.rs` (`draw`),
+  `engine/src/cmd/hr_vector_fx_more_paths.rs` (`roughen`). `// fork(live-effects)`,
   `// fork(pixel-effects)`.
 - On sync: if upstream implements jitter or overprint itself, drop ours; if it removes or renames
   one of the hidden commands, drop it from `REMOVED`.

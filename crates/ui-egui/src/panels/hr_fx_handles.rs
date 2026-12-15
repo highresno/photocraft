@@ -2,7 +2,7 @@
 //!
 //! While an effect's settings window is open, the points its settings place on the image get a
 //! handle there: Radial Blur's and Lens Flare's centre, Lighting Effects' light and target, and
-//! Path Blur's start and end. Drag a handle to move it; a press away from every handle moves the
+//! Path Blur's start and end, Progressive Blur's start and end. Drag a handle to move it; a press away from every handle moves the
 //! nearest one there. The numeric fields stay in the window and follow along. Blur Gallery
 //! filters use their own pins (`blur_pins`).
 
@@ -25,6 +25,9 @@ fn points(fields: &Map<String, Value>) -> Vec<(usize, f64, f64)> {
         return Vec::new();
     }
     let num = |k: &str| fields.get(k).and_then(Value::as_f64).filter(|v| v.is_finite());
+    if let Some([s, e]) = progressive_points(fields) {
+        return vec![(3, s[0], s[1]), (4, e[0], e[1])];
+    }
     PAIRS.iter().enumerate().filter_map(|(i, (x, y))| Some((i, num(x)?, num(y)?))).collect()
 }
 
@@ -78,10 +81,66 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
     let fy = ((d[1] - b[1]) / (b[3] - b[1])).clamp(0.0, 1.0);
     // Two decimals, as the numeric fields show them.
     let round = |v: f64| (v * 1000.0).round() / 1000.0;
+    if let Some([s, e]) = progressive_points(f) {
+        let (s, e) = if i == 3 { ([fx, fy], e) } else { (s, [fx, fy]) };
+        set_progressive(f, b, s, e);
+        ctx.request_repaint();
+        return true;
+    }
     f.insert((*kx).into(), json!(round(fx)));
     f.insert((*ky).into(), json!(round(fy)));
     ctx.request_repaint();
     true
+}
+
+/// fork(pixel-effects): Progressive Blur keeps a direction and where along it the blur starts and
+/// ends (0–100 %); its handles are those two places on the line through the middle of its bounds.
+const PROGRESSIVE: &str = "filter.blur.hrProgressiveBlur";
+
+/// The direction's unit vector and its span over `b` (lowest and highest projection).
+fn progressive_axis(b: [f64; 4], angle: f64) -> ([f64; 2], f64, f64) {
+    let a = angle.to_radians();
+    let d = [a.cos(), -a.sin()];
+    let proj = |x: f64, y: f64| x * d[0] + y * d[1];
+    let c = [proj(b[0], b[1]), proj(b[2], b[1]), proj(b[0], b[3]), proj(b[2], b[3])];
+    let lo = c.iter().copied().fold(f64::MAX, f64::min);
+    let hi = c.iter().copied().fold(f64::MIN, f64::max);
+    (d, lo, (hi - lo).max(1.0))
+}
+
+/// Progressive Blur's start and end handles, as fractions of its bounds.
+fn progressive_points(f: &Map<String, Value>) -> Option<[[f64; 2]; 2]> {
+    if f.get("__command").and_then(Value::as_str) != Some(PROGRESSIVE) {
+        return None;
+    }
+    let b = bounds(f)?;
+    let num = |k: &str, d: f64| f.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d);
+    let (d, lo, span) = progressive_axis(b, num("angle", -90.0));
+    let mid = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+    let at_mid = mid[0] * d[0] + mid[1] * d[1];
+    let point = |pct: f64| {
+        let s = lo + pct.clamp(0.0, 100.0) / 100.0 * span - at_mid;
+        let p = [mid[0] + d[0] * s, mid[1] + d[1] * s];
+        [(p[0] - b[0]) / (b[2] - b[0]), (p[1] - b[1]) / (b[3] - b[1])]
+    };
+    Some([point(num("start", 30.0)), point(num("end", 100.0))])
+}
+
+/// Progressive Blur's settings from its two handles (fractions of `b`).
+fn set_progressive(f: &mut Map<String, Value>, b: [f64; 4], s: [f64; 2], e: [f64; 2]) {
+    let doc = |p: [f64; 2]| to_doc(b, p[0], p[1]);
+    let (ps, pe) = (doc(s), doc(e));
+    let (dx, dy) = (pe[0] - ps[0], pe[1] - ps[1]);
+    if dx.hypot(dy) < 1.0 {
+        return;
+    }
+    let angle = (-dy).atan2(dx).to_degrees();
+    let (d, lo, span) = progressive_axis(b, angle);
+    let pct = |p: [f64; 2]| (((p[0] * d[0] + p[1] * d[1]) - lo) / span * 100.0).clamp(0.0, 100.0);
+    let round = |v: f64| (v * 10.0).round() / 10.0;
+    f.insert("angle".into(), json!(round(angle)));
+    f.insert("start".into(), json!(round(pct(ps))));
+    f.insert("end".into(), json!(round(pct(pe))));
 }
 
 /// fork(live-effects): the one look of on-image effect handles, shared with Lens Flare (`hr_flare_pins`):
@@ -136,6 +195,28 @@ pub(crate) fn draw(fields: &Map<String, Value>, painter: &egui::Painter, xf: &Vi
         for d in [egui::vec2(DOT + 4.0, 0.0), egui::vec2(0.0, DOT + 4.0)] {
             painter.line_segment([c - d, c - d * 0.55], light);
             painter.line_segment([c + d * 0.55, c + d], light);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// fork(pixel-effects): Progressive Blur's handles give back the settings they show.
+    #[test]
+    fn progressive_handles_round_trip_their_settings() {
+        let mut f = Map::new();
+        f.insert("__command".into(), json!(PROGRESSIVE));
+        f.insert("__bounds".into(), json!([0.0, 0.0, 400.0, 200.0]));
+        f.insert("angle".into(), json!(-90.0));
+        f.insert("start".into(), json!(30.0));
+        f.insert("end".into(), json!(80.0));
+        let [s, e] = progressive_points(&f).unwrap();
+        assert!(e[1] > s[1], "blur grows downward: {s:?} {e:?}");
+        set_progressive(&mut f, [0.0, 0.0, 400.0, 200.0], s, e);
+        for (k, v) in [("angle", -90.0), ("start", 30.0), ("end", 80.0)] {
+            assert!((f[k].as_f64().unwrap() - v).abs() < 0.2, "{k}: {}", f[k]);
         }
     }
 }
