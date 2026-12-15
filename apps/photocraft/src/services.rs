@@ -900,11 +900,10 @@ pub fn native(automation: Option<photocraft_automation::AuthorizedWorkspace>) ->
             Ok(windows_registered_clipboard(&["Portable Document Format", "application/pdf", "PDF"])?.filter(|pdf| pdf.starts_with(b"%PDF-")))
         })),
         // fork(smart-objects-io): Copy of vector shapes adds SVG and PDF next to the image (UPSTREAM.md › Copy
-        // vector art), under the names Vector and Illustrator read.
+        // vector art), under the names Vector and Illustrator read, and the After Effects plan
+        // (UPSTREAM.md › Copy vector art for After Effects).
         #[cfg(windows)]
-        clipboard_add_vector: Some(Box::new(|svg: &[u8], pdf: &[u8]| {
-            crate::crash_guard::guard("Copy", || windows_add_clipboard(&[("image/svg+xml", svg), ("Portable Document Format", pdf)]))
-        })),
+        clipboard_add_vector: Some(Box::new(|items: &[(&str, &[u8])]| crate::crash_guard::guard("Copy", || windows_add_clipboard(items)))),
         clipboard_unreadable: Some(Box::new(move || clip_unreadable.get())),
         load_prefs: Some(Box::new(|| std::fs::read_to_string(prefs_file()?).ok())),
         photoshop_shortcuts: Some(Box::new(|| crate::photoshop_settings::live_keyboard_shortcuts(&|k| std::env::var_os(k)))),

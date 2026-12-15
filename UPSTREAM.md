@@ -3639,6 +3639,27 @@ the same commit. Format:
   per-shape: select that shape alone (Shift stays 45°, Alt the eyedropper). The fill chip's
   Gradient menu item lays one gradient across the selected shapes.
 
+### Copy vector art for After Effects (since 2026-12-15)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
+- What: the same Copy of vector layers also puts an After Effects shape plan on the Windows
+  clipboard (format `Imagine.AEShapes`, JSON `imagine-ae-shapes` v1), next to PNG, SVG and PDF.
+  Magnus's Vector Paste panel for After Effects (highresno/vector-paste) builds it as native
+  shape layers: one AE layer per copied layer (a Vector layer's shapes become groups), names and
+  stacking kept, coordinates relative to the source artboard (its centre goes to the comp
+  centre), live rectangles/ellipses as parametric shapes, path operations merged, linear/radial
+  gradients, inside/outside strokes, and a list of what AE won't get (effects, masks, blend
+  modes). Other apps ignore the format, so Copy to Illustrator/Vector/Figma is unchanged.
+- Why: Magnus 2026-12-15: "paste inn vector filer ... direkte inn til After Effects" with the
+  same position and layer structure as in Imagine.
+- Files: `crates/engine/src/hr_ae_shapes.rs` + `hr_ae_shapes_tests.rs` (new),
+  `crates/engine/src/lib.rs` (mod line); `crates/io/src/hr_vector_export.rs` (`gradient_line`,
+  `gradient_frame`, `rgb` made shared, SVG export uses them);
+  `crates/ui-egui/src/hr_vector_copy.rs` (artboard of the copy, third format),
+  `ui-egui/src/services.rs` (`ClipboardAddVectorFn` takes `(format, bytes)` entries),
+  `apps/photocraft/src/services.rs` (passes them to `windows_add_clipboard`).
+- On sync: nothing upstream touches. Changing the plan format means changing
+  `lib/plan.js` in highresno/vector-paste in the same go and bumping `VERSION`.
+
 ### Copy vector art (since 2026-12-05)
 - Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: Edit › Copy of vector shapes, Vector layers or groups of shapes (no pixel selection)

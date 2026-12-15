@@ -5,10 +5,15 @@
 //! shapes, the image Copy put on the clipboard gets their SVG and PDF next to it, the formats
 //! Vector and Illustrator put there themselves. Pasting in Vector or Illustrator then gives
 //! editable shapes; Photo's own Paste keeps pasting its internal copy.
+//!
+//! The same Copy adds the art as an After Effects shape plan (`Imagine.AEShapes`, see
+//! `photocraft_engine::hr_ae_shapes`) for Magnus's Vector Paste panel (UPSTREAM.md › Copy vector
+//! art for After Effects). Other apps ignore that format.
 
 use std::sync::Arc;
 
 use photocraft_doc::{Document, Layer, LayerContent};
+use photocraft_engine::hr_ae_shapes::{self, Board};
 
 use crate::PhotocraftApp;
 
@@ -24,9 +29,10 @@ fn is_vector(l: &Layer, depth: usize) -> bool {
     }
 }
 
-/// A document with only the copied vector layers, in their stacking order, or `None` when the
-/// copy is not all vector. `full`: Copy Full Layers, which ignores a pixel selection.
-fn vector_document(app: &PhotocraftApp, full: bool) -> Option<Document> {
+/// A document with only the copied vector layers, in their stacking order, and the artboard they
+/// came from (the canvas when none), or `None` when the copy is not all vector. `full`: Copy Full
+/// Layers, which ignores a pixel selection.
+fn vector_document(app: &PhotocraftApp, full: bool) -> Option<(Document, Board)> {
     let st = app.session.active()?;
     if st.doc.selection.is_some() && !full {
         return None;
@@ -37,6 +43,7 @@ fn vector_document(app: &PhotocraftApp, full: bool) -> Option<Document> {
     }
     let mut picked: Vec<Vec<usize>> = Vec::new();
     let mut layers = Vec::new();
+    let mut board = None;
     for (path, _, l) in st.doc.walk() {
         if !ids.contains(&l.id) || picked.iter().any(|p| path.starts_with(p)) {
             continue;
@@ -48,6 +55,7 @@ fn vector_document(app: &PhotocraftApp, full: bool) -> Option<Document> {
         l.visible = true;
         l.clipped = false;
         layers.push(l);
+        board.get_or_insert_with(|| Board::of(&st.doc, &path));
         picked.push(path);
     }
     if layers.is_empty() {
@@ -56,7 +64,8 @@ fn vector_document(app: &PhotocraftApp, full: bool) -> Option<Document> {
     let mut doc = (*st.doc).clone();
     doc.layers = layers;
     doc.selection = None;
-    Some(doc)
+    let board = board.unwrap_or_else(|| Board::of(&doc, &[]));
+    Some((doc, board))
 }
 
 /// After an Edit › Copy (or Copy Full Layers, `full`) that reached the OS clipboard: add the SVG
@@ -65,20 +74,26 @@ pub(crate) fn after_copy(app: &mut PhotocraftApp, full: bool) {
     if app.clip_unmirrored || app.services.clipboard_add_vector.is_none() {
         return;
     }
-    let Some(doc) = vector_document(app, full) else { return };
-    add_document(app, &doc);
+    let Some((doc, board)) = vector_document(app, full) else { return };
+    add_document_on(app, &doc, &board);
 }
 
-/// Put `doc`'s vectors on the OS clipboard as SVG and PDF, next to the image Copy put there
-/// (a copied path uses this too: `hr_path_clipboard`).
+/// Put `doc`'s vectors on the OS clipboard as SVG, PDF and an After Effects plan, next to the
+/// image Copy put there (a copied path uses this too: `hr_path_clipboard`).
 pub(crate) fn add_document(app: &mut PhotocraftApp, doc: &Document) {
+    add_document_on(app, doc, &Board::of(doc, &[]));
+}
+
+/// [`add_document`] with the artboard whose centre is the After Effects comp centre.
+fn add_document_on(app: &mut PhotocraftApp, doc: &Document, board: &Board) {
     if app.clip_unmirrored {
         return;
     }
     let Ok(svg) = photocraft_io::hr_vector_export::export_svg(doc) else { return };
     let Ok(pdf) = photocraft_io::hr_vector_export::export_ai(doc, &photocraft_raster::Interrupt::NONE) else { return };
+    let ae = hr_ae_shapes::plan(doc, &doc.layers, board);
     let Some(add) = app.services.clipboard_add_vector.as_mut() else { return };
-    if add(&svg.bytes, &pdf.bytes).is_ok() {
+    if add(&[("image/svg+xml", &svg.bytes), ("Portable Document Format", &pdf.bytes), (hr_ae_shapes::CLIPBOARD_FORMAT, &ae)]).is_ok() {
         // Ours: Photo's next Paste keeps its internal copy instead of offering this SVG back.
         app.os_clip_svg = Some(Arc::new(svg.bytes));
     }

@@ -23,6 +23,7 @@ pub mod filters_ext;
 mod group_options;
 pub mod guide_layout;
 pub mod hidden_target;
+pub mod hr_ae_shapes; // fork(smart-objects-io): copied vectors for After Effects (UPSTREAM.md › Copy vector art for After Effects)
 mod hr_damage_guard; // fork(animation): canvas redraw safety net (UPSTREAM.md › Animation mode)
 pub mod hr_ffmpeg; // fork(animation): video files through ffmpeg (UPSTREAM.md › Animation mode)
 pub mod hr_live_corners; // fork(vector-tools): Live Corners kept per anchor (UPSTREAM.md › Live corners on paths)

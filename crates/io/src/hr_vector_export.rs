@@ -286,7 +286,8 @@ fn png(w: u32, h: u32, rgba: Vec<u8>) -> Result<Vec<u8>, IoError> {
 
 // ---- SVG -------------------------------------------------------------------------------------
 
-fn rgb(c: &Color) -> [f32; 3] {
+/// `c` as sRGB `0..=1` (greyscale spread to three channels).
+pub fn rgb(c: &Color) -> [f32; 3] {
     let v = |x: f32| if x.is_finite() { x.clamp(0.0, 1.0) } else { 0.0 };
     match c.mode {
         ColorMode::Grayscale => [v(c.c[0]); 3],
@@ -348,8 +349,28 @@ fn lerp_at<const N: usize>(pts: &[(f32, [f32; N])], t: f32) -> [f32; N] {
     pts.last().map_or([1.0; N], |p| p.1)
 }
 
-/// An SVG gradient element for `f` on a shape whose frame is `frame`; returns its id.
-fn svg_gradient(f: &Fill, frame: (f64, f64, f64, f64), id: &str, defs: &mut String) -> Option<String> {
+/// A linear or radial gradient laid out in user space (fork(smart-objects-io): shared by SVG export
+/// and the After Effects copy, `photocraft_engine::hr_ae_shapes`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct GradientLine {
+    pub radial: bool,
+    /// Linear: from `start` to `end`. Radial: centre `start`, `end` on the circle.
+    pub start: (f64, f64),
+    pub end: (f64, f64),
+    /// `(offset 0..=1, rgb, alpha)`, sorted, reverse and opacity stops applied, a stop at each
+    /// moved midpoint.
+    pub stops: Vec<(f32, [f32; 3], f32)>,
+}
+
+/// The frame a gradient fill on `sh` is laid out in: the shape's frame when aligned with the
+/// layer, else the canvas.
+pub fn gradient_frame(doc: &Document, f: &Fill, sh: &ShapeLayer) -> (f64, f64, f64, f64) {
+    let canvas = (0.0, 0.0, f64::from(doc.size.width), f64::from(doc.size.height));
+    if matches!(f, Fill::Gradient { align: true, .. }) { sh.path.control_bounds().unwrap_or(canvas) } else { canvas }
+}
+
+/// `f` as a [`GradientLine`] in a frame `frame`; `None` for solid, pattern, angle and diamond.
+pub fn gradient_line(f: &Fill, frame: (f64, f64, f64, f64)) -> Option<GradientLine> {
     let Fill::Gradient { stops, angle, scale, style, reverse, opacity_stops, midpoints, offset, align: _, dither: _ } = f else { return None };
     let w = (frame.2 - frame.0).max(1.0);
     let h = (frame.3 - frame.1).max(1.0);
@@ -384,35 +405,43 @@ fn svg_gradient(f: &Fill, frame: (f64, f64, f64, f64), id: &str, defs: &mut Stri
     let mut positions: Vec<f32> = col.iter().map(|c| c.0).chain(op.iter().map(|o| o.0)).collect();
     positions.sort_by(f32::total_cmp);
     positions.dedup_by(|a, b| (*a - *b).abs() < 1e-4);
-    let (x1, y1, x2, y2, r) = match style {
+    let (start, end, radial) = match style {
         GradientStyle::Linear => {
             let corner = 0.5 * (c - s);
             let (ux, uy) = (c, -s);
             let (t0, t1) = (corner - chord / 2.0, corner + chord / 2.0);
-            (cx + ux * t0, cy + uy * t0, cx + ux * t1, cy + uy * t1, 0.0)
+            ((cx + ux * t0, cy + uy * t0), (cx + ux * t1, cy + uy * t1), false)
         }
-        GradientStyle::Radial => (cx, cy, cx, cy, len / 2.0),
+        GradientStyle::Radial => ((cx, cy), (cx + len / 2.0, cy), true),
         _ => return None,
     };
-    if *style == GradientStyle::Radial {
-        let _ = writeln!(defs, r#"    <radialGradient id="{id}" gradientUnits="userSpaceOnUse" cx="{x1}" cy="{y1}" r="{r}">"#);
-    } else {
-        let _ = writeln!(defs, r#"    <linearGradient id="{id}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">"#);
-    }
-    let mut out: Vec<(f32, String)> = positions
+    let mut out: Vec<(f32, [f32; 3], f32)> = positions
         .iter()
         .map(|&p| {
             let c4 = lerp_at(&col, p);
             let o = if op.is_empty() { 1.0 } else { lerp_at(&op, p)[0] };
             let pos = if *reverse { 1.0 - p } else { p };
-            (pos, format!(r#"stop-color="{}" stop-opacity="{}""#, hex_rgb([c4[0], c4[1], c4[2]]), (c4[3] * o).clamp(0.0, 1.0)))
+            (pos, [c4[0], c4[1], c4[2]], (c4[3] * o).clamp(0.0, 1.0))
         })
         .collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0));
-    for (pos, attrs) in out {
-        let _ = writeln!(defs, r#"      <stop offset="{pos}" {attrs}/>"#);
+    Some(GradientLine { radial, start, end, stops: out })
+}
+
+/// An SVG gradient element for `f` on a shape whose frame is `frame`; returns its id.
+fn svg_gradient(f: &Fill, frame: (f64, f64, f64, f64), id: &str, defs: &mut String) -> Option<String> {
+    let g = gradient_line(f, frame)?;
+    let ((x1, y1), (x2, y2)) = (g.start, g.end);
+    if g.radial {
+        let r = x2 - x1;
+        let _ = writeln!(defs, r#"    <radialGradient id="{id}" gradientUnits="userSpaceOnUse" cx="{x1}" cy="{y1}" r="{r}">"#);
+    } else {
+        let _ = writeln!(defs, r#"    <linearGradient id="{id}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">"#);
     }
-    defs.push_str(if *style == GradientStyle::Radial { "    </radialGradient>\n" } else { "    </linearGradient>\n" });
+    for (pos, c, a) in &g.stops {
+        let _ = writeln!(defs, r#"      <stop offset="{pos}" stop-color="{}" stop-opacity="{a}"/>"#, hex_rgb(*c));
+    }
+    defs.push_str(if g.radial { "    </radialGradient>\n" } else { "    </linearGradient>\n" });
     Some(id.to_string())
 }
 
@@ -428,12 +457,7 @@ impl Svg<'_> {
         if let Some(c) = solid(f) {
             return (hex(c), c.alpha.clamp(0.0, 1.0));
         }
-        let align = matches!(f, Fill::Gradient { align: true, .. });
-        let frame = if align {
-            sh.path.control_bounds().unwrap_or((0.0, 0.0, f64::from(self.doc.size.width), f64::from(self.doc.size.height)))
-        } else {
-            (0.0, 0.0, f64::from(self.doc.size.width), f64::from(self.doc.size.height))
-        };
+        let frame = gradient_frame(self.doc, f, sh);
         self.next += 1;
         let id = format!("g{}", self.next);
         match svg_gradient(f, frame, &id, &mut self.defs) {

@@ -26,6 +26,9 @@ Slug: `smart-objects-io` · Code tag: `fork(smart-objects-io)` · Last reviewed:
   shapes stay sharp vectors, anything else (images, gradients, text) shows as a 300 dpi picture.
   EPS needs the old Vector CLI; without it the status bar asks to save with PDF compatibility.
   (Smart Object previews without Vector)
+- **Copy also goes to After Effects.** The same Copy adds an After Effects shape plan
+  (`Imagine.AEShapes`) that the Vector Paste panel in AE (highresno/vector-paste) builds as shape
+  layers in the same place and stacking. (Copy vector art for After Effects)
 - **Copy gives other apps editable vectors.** Copy (and Copy Full Layers) of vector shapes,
   Vector layers or groups of shapes puts SVG and PDF on the Windows clipboard next to the picture.
   With a path tool and a path selected, Copy copies the path as one vector shape (Pen's Fill and
@@ -115,7 +118,7 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 ## Files
 
 - **Own files** (delete on removal):
-  - engine: `src/hr_smart_unpack.rs`, `src/cmd/vector_clipboard/hr_multi.rs`,
+  - engine: `src/hr_smart_unpack.rs`, `src/hr_ae_shapes.rs` (+ `_tests.rs`), `src/cmd/vector_clipboard/hr_multi.rs`,
     `src/cmd/edit_cmds/hr_path_copy.rs`, `src/cmd/smart_cmds/hr_fx_outside.rs`.
   - io: `src/hr_vector_export.rs`, `src/pdf_import/hr_pdf_preview.rs`; shared with
     live-effects: `src/hr_psd_layers.rs`.
@@ -228,3 +231,4 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 - 2026-12-08: Copy what the canvas shows; Copy Full Layers. 2026-12-09: path copy.
 - 2026-12-12: area review: tags, this doc, Copy Full Layers adds SVG/PDF, Export Vector buttons,
   search aliases. Later: AI/PDF Smart Object previews read in Imagine (no Vector CLI).
+- 2026-12-15: Copy adds the After Effects shape plan (`Imagine.AEShapes`) for Vector Paste.

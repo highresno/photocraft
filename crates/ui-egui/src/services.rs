@@ -349,9 +349,10 @@ pub type EncodePngFn = Box<dyn Fn(u32, u32, &[u8]) -> Result<Vec<u8>, String>>;
 /// Put an RGBA8 image (width, height, pixels) on the OS clipboard.
 pub type ClipboardSetFn = Box<dyn FnMut(u32, u32, &[u8]) -> Result<(), String>>;
 
-/// fork(smart-objects-io): add vector art (SVG, then PDF) to the OS clipboard next to the image just put there,
-/// without clearing it (UPSTREAM.md › Copy vector art).
-pub type ClipboardAddVectorFn = Box<dyn FnMut(&[u8], &[u8]) -> Result<(), String>>;
+/// fork(smart-objects-io): add vector art as `(format name, bytes)` entries (SVG, PDF, the After Effects plan)
+/// to the OS clipboard next to the image just put there, without clearing it (UPSTREAM.md › Copy
+/// vector art).
+pub type ClipboardAddVectorFn = Box<dyn FnMut(&[(&str, &[u8])]) -> Result<(), String>>;
 
 /// Read an RGBA8 image from the OS clipboard. `Ok(None)` means no image is available;
 /// `Err` means the contents could not be read and must not invalidate the internal copy.
@@ -571,7 +572,8 @@ pub struct Services {
     /// fork(smart-objects-io): PDF vector art another app (Illustrator, Vector) put on the OS clipboard, for Paste As.
     pub clipboard_get_pdf: Option<ClipboardGetSvgFn>,
     /// fork(smart-objects-io): Copy of vector shapes adds their SVG and PDF, so Vector and Illustrator paste them
-    /// as editable vectors (UPSTREAM.md › Copy vector art).
+    /// as editable vectors (UPSTREAM.md › Copy vector art), and an After Effects plan
+    /// (UPSTREAM.md › Copy vector art for After Effects).
     pub clipboard_add_vector: Option<ClipboardAddVectorFn>,
     /// True when the last `clipboard_get_image` read had no clipboard to read, as in a Flatpak on
     /// Wayland (#5031), rather than a clipboard that holds no image. `None` where that can't happen.

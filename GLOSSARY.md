@@ -153,4 +153,5 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Paste (SVG from another app) | `edit.paste {"as":"vector"}`, `hr_multi::vector_layer`; `smart_svg_ui::offer_paste_as` | `crates/engine/src/cmd/vector_clipboard/hr_multi.rs`, `smart_svg_ui/paste_as.rs` | Paste dialog (2026-12-05 to 12-07) |
 | Paste as Smart Object | `edit.pasteSpecial.hrPasteAsSmartObject`, `edit.paste {"as":"smartObject"}` | `smart_svg_ui/paste_as.rs` | Photoshop: Paste as Vector Smart Object |
 | Vector Smart Object | `LayerContent::Smart` with an SVG/AI/PDF/EPS source | `crates/doc`, `smart_svg_ui.rs` | Edit Contents: SVG opens in an Imagine tab, AI/PDF/EPS in Illustrator |
+| Copy (vectors to After Effects) | `hr_ae_shapes` (plan `imagine-ae-shapes`, clipboard `Imagine.AEShapes`) | `crates/engine/src/hr_ae_shapes.rs`, `ui-egui/src/hr_vector_copy.rs` | read by the Vector Paste panel in AE (highresno/vector-paste) |
 | Copy (vectors to other apps) | `hr_vector_copy`, `hr_path_clipboard`, `path.hrCopy` | `ui-egui/src/hr_vector_copy.rs`, `hr_path_clipboard.rs`, `engine/src/cmd/edit_cmds/hr_path_copy.rs` | SVG + PDF next to the image on the Windows clipboard |
