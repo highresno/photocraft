@@ -292,14 +292,28 @@ pub(super) fn roughen(g: &PathData, r: &Roughen) -> PathData {
         .iter()
         .enumerate()
         .map(|(si, sp)| {
-            let pts: Vec<Point> = samples(sp, |_, l| (l / step).ceil() as usize)
-                .into_iter()
-                .enumerate()
-                .map(|(i, (p, _))| {
-                    let (dx, dy) = rand2(r.seed, si, i);
-                    Point::new(p.x + dx * r.size, p.y + dy * r.size)
-                })
-                .collect();
+            // fork(vector-effects): each point's wiggle is keyed by its segment and its place in
+            // it, so reshaping one segment leaves the rest of the outline as it was.
+            let cs = cubics(sp);
+            let mut pts: Vec<Point> = Vec::new();
+            for (ci, c) in cs.iter().enumerate() {
+                let l = len(c);
+                let k = ((l / step).ceil() as usize).max(1);
+                for j in 0..k {
+                    let p = c.eval(t_at(c, l * j as f64 / k as f64, l));
+                    let (dx, dy) = rand2(r.seed, si.wrapping_mul(0x1_0000).wrapping_add(ci), j);
+                    pts.push(Point::new(p.x + dx * r.size, p.y + dy * r.size));
+                }
+                if pts.len() > MAX_POINTS {
+                    break;
+                }
+            }
+            if !sp.closed
+                && let Some(c) = cs.last()
+            {
+                let (dx, dy) = rand2(r.seed, si.wrapping_mul(0x1_0000).wrapping_add(cs.len()), 0);
+                pts.push(Point::new(c.p3.x + dx * r.size, c.p3.y + dy * r.size));
+            }
             rebuilt(pts, sp.closed, r.smooth)
         })
         .collect();
@@ -546,4 +560,30 @@ pub fn blend_paths(a: &PathData, b: &PathData, steps: u32) -> Vec<(PathData, f64
             (PathData::new(subs), t)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod hr_roughen_tests {
+    use super::*;
+
+    fn square(x1: f64) -> PathData {
+        let pts = [Point::new(0.0, 0.0), Point::new(x1, 0.0), Point::new(x1, 100.0), Point::new(0.0, 100.0)];
+        let anchors = pts.iter().map(|&p| Anchor { p, h_in: p, h_out: p, kind: AnchorKind::Corner }).collect();
+        PathData::new(vec![SubPath::new(anchors, true)])
+    }
+
+    /// fork(vector-effects): moving one corner keeps the wiggle on the sides it doesn't touch.
+    #[test]
+    fn reshaping_one_side_keeps_the_others_roughened_the_same() {
+        let r = Roughen::default();
+        let (a, b) = (roughen(&square(100.0), &r), roughen(&square(100.0), &r));
+        assert_eq!(a, b, "same input, same result");
+        // The left side (from (0,100) back to (0,0)) is the same in both squares.
+        let left = |g: &PathData| -> Vec<(i64, i64)> {
+            g.subpaths[0].anchors.iter().map(|a| a.p).filter(|p| p.x < 30.0 && p.y > 20.0 && p.y < 80.0).map(|p| ((p.x * 1e6) as i64, (p.y * 1e6) as i64)).collect()
+        };
+        let wide = roughen(&square(160.0), &r);
+        assert!(!left(&a).is_empty());
+        assert_eq!(left(&a), left(&wide));
+    }
 }
