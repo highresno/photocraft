@@ -177,6 +177,10 @@ fn check_effect_gradients(items: &[&Effect]) -> Result<(), Unsupported> {
                 FxPaint::Gradient(g) => Some(g),
                 _ => None,
             },
+            // fork(live-effects): a jittered gradient glow draws on the CPU (UPSTREAM.md › Glow Jitter).
+            Effect::OuterGlow(glow) | Effect::InnerGlow(glow) if glow.jitter > 0.0 && matches!(glow.paint, FxPaint::Gradient(_)) => {
+                return Err(Unsupported("glow jitter".into()));
+            }
             Effect::OuterGlow(glow) | Effect::InnerGlow(glow) => match &glow.paint {
                 FxPaint::Gradient(g) => Some(g),
                 _ => None,

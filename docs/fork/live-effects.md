@@ -229,3 +229,7 @@ open with their effects moved into the list.
 - 2026-12-12: no "…" after effect names in the Effects menu (`hr_effects_tabs::plain_name`).
 - 2026-12-15: partial re-renders (`hr_incremental`, `hr_below_memo`): a dab under 20 Effects
   1.9 s → 0.14 s, under an Adjustment Layer 3.7 s → 0.19 s (3 MP, test build).
+- 2026-12-15: Scale Effects / Image Size scale live pixel effects' pixel sizes too
+  (`scale_live_effects`, `hr_live_draft::Scaler::scale_by`); Lens Blur's depth is part of its
+  stage key (`hr_live_depth::filter_depth_key`); keyframes for every Effect value (see
+  animation.md).

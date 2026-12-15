@@ -985,6 +985,22 @@ the same commit. Format:
 - On sync: if upstream gives these filters their own centre params, map them onto
   `centerX/centerY` and drop ours.
 
+### Effect fixes from the 2026-12-15 rating (since 2026-12-15)
+- What: Outer/Inner Glow Jitter works (gradient glows scatter their colours); Stroke no longer
+  offers Overprint (kept in files, no visible effect); Blur, Blur More, Sharpen, Sharpen More,
+  Sharpen Edges, Despeckle and the classic Lens Flare left the Effects menu and Search (old files
+  still render them); Clouds, Difference Clouds, Fibers, Tiles and Pointillize show colour swatches
+  instead of hidden values; Iris Blur's radius no longer scales like a pixel size.
+- Why: Magnus's effect rating (report 2026-12-15): settings that did nothing or were hidden, and
+  effects that duplicate better ones.
+- Files: `crates/compose/src/effects/paint.rs` (`paint_glow` jitter), `crates/gpu/src/plan/planner.rs`
+  (jittered glow falls back to CPU), `ui-egui/src/dialogs/layer_style.rs` (spec),
+  `ui-egui/src/menus/hr_effects_layout.rs` (`REMOVED`), `ui-egui/src/dialogs/hr_json_colour.rs`
+  (new) + `filter_dialog.rs` arm, `engine/src/cmd/hr_flare_follow.rs`. `// fork(live-effects)`,
+  `// fork(pixel-effects)`.
+- On sync: if upstream implements jitter or overprint itself, drop ours; if it removes or renames
+  one of the hidden commands, drop it from `REMOVED`.
+
 ### Lens Flare (since 2026-12-07)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
 - What: Filter › Render › Lens Flare… (and the Add Effect menu) is a new live effect with any

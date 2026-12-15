@@ -197,3 +197,11 @@ with `"destructive": true` edits pixels.
   aliases for every pixel effect.
 - 2026-12-12 (fix jobs): Rim Light / Volumetric Light settings say when they guess (no model).
 - 2026-12-15: centred distortions on their layer with a centre handle (`hr_fx_centre`).
+- 2026-12-15: effect rating fixes: Glow Jitter works; Stroke Overprint hidden; 7 duplicate
+  effects (Blur, Blur More, Sharpen, Sharpen More, Sharpen Edges, Despeckle, classic Lens Flare)
+  out of menu/Search (`hr_effects_layout::REMOVED`); colour swatches for Clouds/Fibers/Tiles/
+  Pointillize (`dialogs/hr_json_colour.rs`); Shear curve editor (`dialogs/hr_shear_curve.rs`);
+  Lighting light chips (`dialogs/hr_lights.rs`); Progressive Blur handles (`hr_fx_handles.rs`);
+  Adaptive Wide Angle re-opens (`wide_angle_ui::open_smart_filter`); Picture Frame/Tree/Flame
+  live on every non-group layer; High Pass via Gaussian Blur's box passes; Ripple local halo;
+  Rim/Volumetric keep 8 subject/depth answers matched by thumbnail (`hr_looks/guide.rs`).

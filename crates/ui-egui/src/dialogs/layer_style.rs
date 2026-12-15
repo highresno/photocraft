@@ -172,7 +172,7 @@ fn spec(kind: &str) -> &'static [(&'static str, &'static str, P)] {
             ("position", "Position", P::Choice(POS)),
             ("blend", "Blend Mode", P::Blend),
             ("opacity", "Opacity", P::Slider(0.0, 100.0, "%")),
-            ("overprint", "Overprint", P::Check),
+            // fork(live-effects): Overprint is kept for Photoshop files but not offered: it has no on-screen effect here.
             ("color", "Color", P::Color),
             // fork(live-effects): UPSTREAM.md › Effects ignore artboard edges.
             ("ignoreCanvasEdges", "Ignore Artboard Edges", P::Check),

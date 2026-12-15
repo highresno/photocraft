@@ -516,5 +516,16 @@ pub(super) fn paint_glow(dst: &mut Buffer, m: &Map, g: &Glow, shape_bounds: Rect
     let prepared = PreparedGradient::new(gradient);
     let gain = glow_gradient_gain(g.range);
     let strength = Map { w: m.w, h: m.h, v: m.v.iter().map(|v| (v * gain).min(1.0)).collect() };
-    paint(dst, &strength, |i| prepared.sample(1.0 - m.v.get(i).copied().unwrap_or(0.0).clamp(0.0, 1.0)), g.common.blend, g.common.opacity);
+    // fork(live-effects): Jitter scatters where along the gradient each pixel samples (UPSTREAM.md › Glow Jitter).
+    let jitter = if g.jitter.is_finite() { g.jitter.clamp(0.0, 1.0) } else { 0.0 };
+    let w = big.width().max(1) as usize;
+    let at = |i: usize| {
+        let t = 1.0 - m.v.get(i).copied().unwrap_or(0.0).clamp(0.0, 1.0);
+        if jitter <= 0.0 {
+            return t;
+        }
+        let (x, y) = (i64::from(big.x0) + (i % w) as i64, i64::from(big.y0) + (i / w) as i64);
+        (t + (hash_noise(x, y) - 0.5) * jitter).clamp(0.0, 1.0)
+    };
+    paint(dst, &strength, |i| prepared.sample(at(i)), g.common.blend, g.common.opacity);
 }
