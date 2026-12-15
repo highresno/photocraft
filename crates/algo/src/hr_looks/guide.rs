@@ -70,25 +70,96 @@ pub(crate) fn read(surface: &Surface, rect: Rect, max_side: usize) -> (Vec<[f32;
     (px, w, h, step)
 }
 
-/// FNV-1a over size and 8-bit pixels: the subject cache's key.
-fn hash(w: usize, h: usize, px: &[[f32; 3]]) -> u64 {
-    let mut k: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut eat = |b: u8| {
-        k ^= u64::from(b);
-        k = k.wrapping_mul(0x0000_0100_0000_01b3);
-    };
-    for b in (w as u64).to_le_bytes().into_iter().chain((h as u64).to_le_bytes()) {
-        eat(b);
-    }
-    for p in px {
-        for c in p {
-            eat((c.clamp(0.0, 1.0) * 255.0).round() as u8);
-        }
-    }
-    k
+/// fork(pixel-effects): what the subject and depth answers are kept under: the guide's size and a
+/// 32 × 32 thumbnail. A brush dab or a small edit below the effect barely changes the thumbnail,
+/// so the answer is reused instead of running the model again (seconds); a real change of the
+/// picture doesn't match (UPSTREAM.md › Effect fixes from the 2026-12-15 rating).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Thumb {
+    w: usize,
+    h: usize,
+    cells: Vec<[f32; 3]>,
 }
 
-static SUBJECT: Mutex<Option<(u64, Arc<Vec<f32>>)>> = Mutex::new(None);
+const CELLS: usize = 32;
+
+pub(crate) fn thumb(w: usize, h: usize, px: &[[f32; 3]]) -> Thumb {
+    let mut cells = Vec::with_capacity(CELLS * CELLS);
+    if w > 0 && h > 0 {
+        for j in 0..CELLS {
+            for i in 0..CELLS {
+                let (x0, x1) = (i * w / CELLS, ((i + 1) * w / CELLS).max(i * w / CELLS + 1).min(w));
+                let (y0, y1) = (j * h / CELLS, ((j + 1) * h / CELLS).max(j * h / CELLS + 1).min(h));
+                let mut acc = [0.0f32; 3];
+                let mut n = 0.0f32;
+                for y in y0..y1 {
+                    for x in x0..x1 {
+                        if let Some(p) = px.get(y * w + x) {
+                            for c in 0..3 {
+                                acc[c] += p[c];
+                            }
+                            n += 1.0;
+                        }
+                    }
+                }
+                cells.push(acc.map(|v| v / n.max(1.0)));
+            }
+        }
+    }
+    Thumb { w, h, cells }
+}
+
+impl Thumb {
+    /// Close enough that the model would answer the same: on average within 1 %, and no cell
+    /// more than a fifth of the range away.
+    fn matches(&self, o: &Thumb) -> bool {
+        if (self.w, self.h) != (o.w, o.h) || self.cells.len() != o.cells.len() || self.cells.is_empty() {
+            return false;
+        }
+        let mut sum = 0.0f32;
+        for (a, b) in self.cells.iter().zip(&o.cells) {
+            for c in 0..3 {
+                let d = (a[c] - b[c]).abs();
+                if d > 0.2 {
+                    return false;
+                }
+                sum += d;
+            }
+        }
+        sum / (self.cells.len() * 3) as f32 <= 0.01
+    }
+}
+
+/// Answers kept, newest last.
+const KEEP: usize = 8;
+
+/// A small most-recently-used store of model answers.
+pub(crate) struct Answers(Mutex<Vec<(Thumb, Arc<Vec<f32>>)>>);
+
+impl Answers {
+    pub(crate) const fn new() -> Self {
+        Answers(Mutex::new(Vec::new()))
+    }
+
+    pub(crate) fn get(&self, key: &Thumb) -> Option<Arc<Vec<f32>>> {
+        let mut v = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let i = v.iter().rposition(|(k, _)| k.matches(key))?;
+        let e = v.remove(i);
+        let m = e.1.clone();
+        v.push(e);
+        Some(m)
+    }
+
+    pub(crate) fn put(&self, key: Thumb, m: Arc<Vec<f32>>) {
+        let mut v = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if v.len() >= KEEP {
+            v.remove(0);
+        }
+        v.push((key, m));
+    }
+}
+
+static SUBJECT: Answers = Answers::new();
 
 /// How much each guide pixel belongs to the main subject, `0..=1`: a cut-out layer's own alpha
 /// when it has one (no AI needed), else the Select Subject model. `None` when neither is there.
@@ -103,11 +174,9 @@ pub(crate) fn subject(px: &[[f32; 4]], w: usize, h: usize) -> Option<Arc<Vec<f32
         return Some(Arc::new(px.iter().map(|p| p[3]).collect()));
     }
     let rgb: Vec<[f32; 3]> = px.iter().take(n).map(|p| [p[0] * p[3], p[1] * p[3], p[2] * p[3]]).collect();
-    let key = hash(w, h, &rgb);
-    if let Some((k, m)) = SUBJECT.lock().unwrap_or_else(PoisonError::into_inner).as_ref()
-        && *k == key
-    {
-        return Some(m.clone());
+    let key = thumb(w, h, &rgb);
+    if let Some(m) = SUBJECT.get(&key) {
+        return Some(m);
     }
     let mask = photocraft_ml::subject(photocraft_ml::Image { w, h, px: &rgb }).ok()?;
     let mut v = Vec::with_capacity(n);
@@ -117,7 +186,7 @@ pub(crate) fn subject(px: &[[f32; 4]], w: usize, h: usize) -> Option<Arc<Vec<f32
         }
     }
     let m = Arc::new(v);
-    *SUBJECT.lock().unwrap_or_else(PoisonError::into_inner) = Some((key, m.clone()));
+    SUBJECT.put(key, m.clone());
     Some(m)
 }
 
@@ -148,5 +217,25 @@ mod tests {
         let v = sample_plane(&p, 2, 2, 0.5, f32::NAN);
         assert!((0.0..=1.0).contains(&v));
         assert_eq!(sample_plane(&p, 3, 3, 0.0, 0.0), 0.0);
+    }
+}
+
+#[cfg(test)]
+mod hr_key_tests {
+    use super::*;
+
+    #[test]
+    fn a_small_edit_matches_and_a_new_picture_does_not() {
+        let (w, h) = (256, 192);
+        let base: Vec<[f32; 3]> = (0..w * h).map(|i| [(i % w) as f32 / w as f32, (i / w) as f32 / h as f32, 0.3]).collect();
+        let mut dab = base.clone();
+        for y in 50..53 {
+            for x in 60..63 {
+                dab[y * w + x] = [1.0, 0.0, 0.0];
+            }
+        }
+        let other: Vec<[f32; 3]> = base.iter().map(|p| [p[1], p[0], 0.8]).collect();
+        assert!(thumb(w, h, &base).matches(&thumb(w, h, &dab)));
+        assert!(!thumb(w, h, &base).matches(&thumb(w, h, &other)));
     }
 }

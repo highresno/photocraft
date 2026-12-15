@@ -63,6 +63,12 @@ impl Default for Settings {
 fn farness(px: &[[f32; 4]], w: usize, h: usize) -> Vec<f32> {
     let n = w * h;
     let rgb: Vec<[f32; 3]> = px.iter().take(n).map(|p| [p[0] * p[3], p[1] * p[3], p[2] * p[3]]).collect();
+    // fork(pixel-effects): the depth model's answer is kept like the subject's (guide::thumb).
+    static DEPTH: super::guide::Answers = super::guide::Answers::new();
+    let key = super::guide::thumb(w, h, &rgb);
+    if let Some(v) = DEPTH.get(&key).filter(|v| v.len() == n) {
+        return v.as_ref().clone();
+    }
     if let Ok(m) = photocraft_ml::depth(photocraft_ml::Image { w, h, px: &rgb }) {
         let mut v = Vec::with_capacity(n);
         for y in 0..h {
@@ -70,6 +76,7 @@ fn farness(px: &[[f32; 4]], w: usize, h: usize) -> Vec<f32> {
                 v.push(1.0 - m.sample((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32));
             }
         }
+        DEPTH.put(key, std::sync::Arc::new(v.clone()));
         return v;
     }
     (0..n).map(|i| 1.0 - (i / w.max(1)) as f32 / h.max(1) as f32).collect()
