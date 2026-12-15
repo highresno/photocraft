@@ -646,6 +646,17 @@ impl FilterParams {
             FilterParams::Mosaic { cell_size } => Halo::Radius((cell_size.max(1.0).ceil() as i32).saturating_add(1)),
             FilterParams::Emboss { height, .. } => Halo::Radius(height.abs().ceil() as i32 + 2),
             FilterParams::FindEdges => Halo::Radius(1),
+            // fork(pixel-effects): Ripple moves pixels at most its amplitude, so an edit re-renders
+            // only around itself (UPSTREAM.md › Effect fixes from the 2026-12-15 rating).
+            FilterParams::Ripple { amount, size } => {
+                let len = match size {
+                    RippleSize::Small => 8.0,
+                    RippleSize::Medium => 16.0,
+                    RippleSize::Large => 32.0,
+                };
+                let amp = if amount.is_finite() { (amount / 100.0 * len / 8.0).abs().min(4096.0) } else { 0.0 };
+                Halo::Radius(amp.ceil() as i32 + 2)
+            }
             FilterParams::AddNoise { .. } | FilterParams::Solarize | FilterParams::Invert | FilterParams::Desaturate => Halo::Radius(0),
             FilterParams::Average
             | FilterParams::RadialBlur { .. }
@@ -654,7 +665,6 @@ impl FilterParams {
             | FilterParams::Pinch { .. }
             | FilterParams::Spherize { .. }
             | FilterParams::Wave { .. }
-            | FilterParams::Ripple { .. }
             | FilterParams::PolarCoordinates { .. }
             | FilterParams::SetAlpha { .. }
             | FilterParams::AlphaCurve { .. }

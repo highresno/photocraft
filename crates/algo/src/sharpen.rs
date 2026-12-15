@@ -50,5 +50,23 @@ pub(crate) fn smart(src: &Image, out: Rect, ctx: &Ctx, amount: f32, radius: f32,
 }
 
 pub(crate) fn high_pass(src: &Image, out: Rect, ctx: &Ctx, radius: f32) -> Vec<f32> {
-    with_blur(src, out, ctx, radius, |o, b| 0.5 + (o - b))
+    // fork(pixel-effects): the blur is Gaussian Blur's own, whose wide radii run as box passes
+    // (cost independent of the radius) instead of a full kernel per pixel; a 250 px High Pass was
+    // the slowest live effect (UPSTREAM.md › Effect fixes from the 2026-12-15 rating).
+    let blurred = crate::blur::gaussian(src, out, ctx, radius);
+    let mut res = src.crop(out);
+    let n = src.ch;
+    if blurred.len() != res.len() || n == 0 {
+        return with_blur(src, out, ctx, radius, |o, b| 0.5 + (o - b));
+    }
+    let cc = if ctx.alpha { n - 1 } else { n };
+    for (px, bl) in res.chunks_exact_mut(n).zip(blurred.chunks_exact(n)) {
+        if ctx.alpha && px[n - 1] <= 0.0 {
+            continue;
+        }
+        for c in 0..cc {
+            px[c] = 0.5 + (px[c] - bl[c]);
+        }
+    }
+    res
 }
