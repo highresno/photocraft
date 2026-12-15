@@ -16,7 +16,8 @@ Slug: `animation` · Code tag: `fork(animation)` · Last reviewed: 2026-12-12
   "…" (Animated values key on change). Playback loops Start..End and the view follows it.
   (Animation mode; Timeline layer list)
 - **Keyframes.** Opacity, Position, Scale, Rotation of any layer (pixel, shape, Vector, type,
-  Smart Object, group) and effect values (Lens Flare, vector effects, Lattice Warp points).
+  Smart Object, group) and effect values: every number and colour of every Effect (pixel effects,
+  Layer Styles; `hr_anim_params`), plus Lens Flare, vector effects and Lattice Warp points.
   Fields of animated values are coloured like Blender's (yellow on a key, green between keys,
   orange changed but not keyed). K over a field keys it, Alt+K deletes, right-click Add/Delete
   Keyframe and Clear Animation; timeline row right-click › Add Keyframe › Position/Scale/
@@ -132,6 +133,8 @@ the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr
 - **Own files** (delete on removal):
   - `crates/doc/src/hr_anim.rs` - tracks, keys, easing, evaluation, poses, effect slots, frames
     marks and cells, onion skin, field state.
+  - `crates/doc/src/hr_anim_params.rs` - slots for any Effect's numbers and colours: a path in
+    its params hashed into the `0x2000..0x6000` slot block, read/write, labels.
   - `crates/doc/src/hr_mask_frames.rs` - Mask per Frame cells.
   - `crates/engine/src/cmd/hr_anim_cmds.rs` - key commands, `apply`, `after_edit`, poses, flags.
   - `crates/engine/src/cmd/hr_frames_cmds.rs` - Draw per Frame commands.
@@ -264,3 +267,5 @@ the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr
   status bar; export starts in the last export folder; "drawn per frame" wording; Search aliases
   moved to Draw per Frame; shared engine helpers; `fork(animation)` tags. Later: Render Video…
   opens Export video; Free Transform keys Scale/Rotation of shapes, type, Smart Objects, groups.
+- 2026-12-15: keyframes for every Effect's numbers and colours (`hr_anim_params`; Properties
+  fields of filters and Layer Styles are tagged through `set_fx_param_tags` / `fx_key_tag`).

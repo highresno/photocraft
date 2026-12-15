@@ -985,6 +985,18 @@ the same commit. Format:
 - On sync: if upstream gives these filters their own centre params, map them onto
   `centerX/centerY` and drop ours.
 
+### Keyframes for every Effect (since 2026-12-15)
+- Area: [docs/fork/animation.md](docs/fork/animation.md)
+- What: in Animation mode every number and colour of every Effect (pixel effects, Layer Styles)
+  can be keyframed from its Properties field, like Lens Flare's values already could.
+- Why: Magnus chose keyframes for numbers, colours and points in all effects (2026-12-15 grill).
+- Files: `crates/doc/src/hr_anim_params.rs` (new), `hr_anim.rs` (`fx_slots`, `fx_value`,
+  `set_fx_value`, labels), `ui-egui/src/panels/hr_anim/fields.rs` (`set_fx_param_tags`,
+  `fx_key_tag`), `panels/hr_fx_props.rs`, `dialogs/filter_dialog.rs`, `dialogs/layer_style.rs`
+  (one `tag_next` line each). `// fork(animation)`.
+- On sync: none of this touches upstream logic; if upstream renames a filter param, keys on the
+  old name stop finding their value (they are kept, but do nothing).
+
 ### Effect fixes from the 2026-12-15 rating (since 2026-12-15)
 - What: Outer/Inner Glow Jitter works (gradient glows scatter their colours); Stroke no longer
   offers Overprint (kept in files, no visible effect); Blur, Blur More, Sharpen, Sharpen More,

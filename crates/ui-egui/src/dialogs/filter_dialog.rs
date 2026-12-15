@@ -1243,6 +1243,8 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                     if !enabled {
                         ui.disable();
                     }
+                    // fork(animation): in Properties the field can be keyframed (UPSTREAM.md › Keyframes for every Effect).
+                    crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::fx_key_tag(ui.ctx(), &p.key));
                     if uses_angle_dial(&cmd, &p.key) {
                         crate::widgets::angle_dial_row(ui, &label(&p.key), &mut v, min..=max);
                         ui.add_space(4.0);

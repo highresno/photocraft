@@ -16,6 +16,7 @@ pub mod comps;
 pub mod effects;
 pub mod frame;
 pub mod hr_anim; // fork(animation): UPSTREAM.md › Animation mode
+pub mod hr_anim_params; // fork(animation, live-effects): UPSTREAM.md › Keyframes for every Effect
 pub mod hr_fill; // fork(live-effects): UPSTREAM.md › Fill hides the layer, not its Effects
 pub mod hr_mask_frames; // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
 pub mod hr_vector_layer; // fork(vector-layers): UPSTREAM.md › Vector layers (the Vector layer marker)

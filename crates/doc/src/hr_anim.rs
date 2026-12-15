@@ -98,6 +98,8 @@ impl HrProp {
         match self {
             HrProp::Opacity => 5e-4,
             HrProp::X | HrProp::Y | HrProp::Scale | HrProp::Rotation => 5e-3,
+            // fork(animation): a colour channel steps by 1/255.
+            HrProp::Fx { slot, .. } if crate::hr_anim_params::is_param_slot(slot) => 1e-3,
             HrProp::Fx { slot, .. } => fx_field(slot).map_or(5e-3, |f| f.epsilon),
         }
     }
@@ -259,6 +261,7 @@ impl Loc {
 
 fn locate(slot: u16) -> Option<Loc> {
     match slot {
+        s if crate::hr_anim_params::is_param_slot(s) => None,
         FX_OPTICAL_X => Some(Loc::Stage(&OPTICAL_X)),
         FX_OPTICAL_Y => Some(Loc::Stage(&OPTICAL_Y)),
         s if s >= FX_IMAGE => IMAGE_FIELDS.get(usize::from(s - FX_IMAGE)).map(Loc::Stage),
@@ -277,6 +280,10 @@ fn fx_field(slot: u16) -> Option<&'static FxField> {
 }
 
 fn fx_label(slot: u16) -> String {
+    // fork(animation): any other Effect's value, named from its params path (hr_anim_params).
+    if crate::hr_anim_params::is_param_slot(slot) {
+        return param_label(slot);
+    }
     match locate(slot) {
         Some(Loc::Stage(f)) if f.key.starts_with("optical") => format!("Flare {}", f.label),
         Some(Loc::Stage(f)) => f.label.to_string(),
@@ -313,7 +320,32 @@ pub fn fx_slots(layer: &Layer) -> Vec<(u64, u16)> {
         let n = f.params.get("points").and_then(serde_json::Value::as_array).map_or(0, Vec::len).min(1024);
         out.extend((0..n).flat_map(|i| [lattice_slot(i, 0), lattice_slot(i, 1)]).flatten().map(|s| (stage, s)));
     }
+    // fork(animation, live-effects): every other stage's numbers and colours (hr_anim_params).
+    for f in sm.smart_filters.iter().filter(|f| f.command != "filter.render.hrLensFlare" && !crate::is_vector_stage(&f.command)) {
+        let Some(stage) = f.params.get("__hrId").and_then(serde_json::Value::as_u64) else { continue };
+        for path in crate::hr_anim_params::paths(&f.params) {
+            let slot = crate::hr_anim_params::slot_of(&path);
+            remember_label(slot, &path);
+            out.push((stage, slot));
+        }
+    }
     out
+}
+
+/// fork(animation): names of params slots seen (a slot's name needs its stage's params, which
+/// [`HrProp::label`] doesn't have): filled by [`fx_slots`] and [`fx_value`].
+static PARAM_LABELS: std::sync::Mutex<Vec<(u16, String)>> = std::sync::Mutex::new(Vec::new());
+
+fn remember_label(slot: u16, path: &str) {
+    let mut l = PARAM_LABELS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !l.iter().any(|(s, _)| *s == slot) && l.len() < 4096 {
+        l.push((slot, crate::hr_anim_params::label(path)));
+    }
+}
+
+fn param_label(slot: u16) -> String {
+    let l = PARAM_LABELS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    l.iter().find(|(s, _)| *s == slot).map_or_else(|| "Effect".into(), |(_, n)| n.clone())
 }
 
 /// The params of stage `stage` in `layer`'s Effects list.
@@ -328,6 +360,11 @@ fn stage_params_mut(layer: &mut Layer, stage: u64) -> Option<&mut serde_json::Va
 /// The number at `slot` in the stage's params.
 pub fn fx_value(layer: &Layer, stage: u64, slot: u16) -> Option<f64> {
     let p = stage_params(layer, stage)?;
+    if crate::hr_anim_params::is_param_slot(slot) {
+        let path = crate::hr_anim_params::path_of(p, slot)?;
+        remember_label(slot, &path);
+        return crate::hr_anim_params::read(p, &path);
+    }
     let loc = locate(slot)?;
     let f = loc.field();
     let v = match loc {
@@ -345,6 +382,12 @@ pub fn fx_value(layer: &Layer, stage: u64, slot: u16) -> Option<f64> {
 pub fn set_fx_value(layer: &mut Layer, stage: u64, slot: u16, v: f64) -> bool {
     if !v.is_finite() {
         return false;
+    }
+    // fork(animation): any other Effect's value (hr_anim_params).
+    if crate::hr_anim_params::is_param_slot(slot) {
+        let Some(p) = stage_params_mut(layer, stage) else { return false };
+        let Some(path) = crate::hr_anim_params::path_of(p, slot) else { return false };
+        return crate::hr_anim_params::write(p, &path, v);
     }
     let Some(loc) = locate(slot) else { return false };
     let f = loc.field();

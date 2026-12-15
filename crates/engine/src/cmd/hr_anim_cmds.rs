@@ -663,6 +663,29 @@ mod tests {
         assert_eq!(opacity(&s, l), 1.0, "frame 0 keeps its key");
     }
 
+    /// fork(animation): any Effect's number animates, not only Lens Flare's (UPSTREAM.md › Keyframes for every Effect).
+    #[test]
+    fn a_blur_radius_animates_as_the_playhead_moves() {
+        let (mut s, l) = session();
+        s.execute("filter.blur.gaussianBlur", json!({"layer": l, "radius": 3})).unwrap();
+        let radius = |s: &Session| {
+            let layer = s.active().unwrap().doc.layer(photocraft_doc::LayerId(l)).unwrap();
+            layer.filter_stack().unwrap().smart_filters[0].params.clone()
+        };
+        let stage = radius(&s)["__hrId"].as_u64().expect("live stage");
+        let slot = photocraft_doc::hr_anim_params::slot_of("/radius");
+        let layer = s.active().unwrap().doc.layer(photocraft_doc::LayerId(l)).unwrap();
+        assert!(photocraft_doc::hr_anim::fx_slots(layer).contains(&(stage, slot)));
+        let prop = format!("fx:{stage}:{slot}");
+        s.execute("anim.setKey", json!({"layer": l, "prop": prop, "frame": 0, "value": 2.0})).unwrap();
+        s.execute("anim.setKey", json!({"layer": l, "prop": prop, "frame": 20, "value": 10.0})).unwrap();
+        s.execute("timeline.setFrame", json!({"frame": 10})).unwrap();
+        let mid = radius(&s)["radius"].as_f64().unwrap();
+        assert!(mid > 2.0 && mid < 10.0, "{mid}");
+        s.execute("timeline.setFrame", json!({"frame": 20})).unwrap();
+        assert!((radius(&s)["radius"].as_f64().unwrap() - 10.0).abs() < 1e-6);
+    }
+
     #[test]
     fn deleting_the_last_key_leaves_the_value_static() {
         let (mut s, l) = session();

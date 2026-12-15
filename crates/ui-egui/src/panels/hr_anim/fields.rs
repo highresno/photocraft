@@ -93,6 +93,38 @@ pub(crate) fn fx_tag(ctx: &egui::Context, slot: u16) -> Option<FieldTag> {
         .and_then(|(_, v)| v.into_iter().find(|(s, _)| *s == slot).map(|(_, t)| t))
 }
 
+fn fx_paths_id() -> egui::Id {
+    egui::Id::unique("hr-anim-fx-paths")
+}
+
+/// fork(animation, live-effects): tags for every number and colour in an effect's `params`
+/// (UPSTREAM.md › Keyframes for every Effect): a form then asks [`fx_key_tag`] by its field key.
+pub(crate) fn set_fx_param_tags(app: &PhotocraftApp, ctx: &egui::Context, layer: LayerId, stage: u64, params: &serde_json::Value) {
+    use photocraft_doc::hr_anim_params as ap;
+    let paths = ap::paths(params);
+    let slots: Vec<u16> = paths.iter().map(|p| ap::slot_of(p)).collect();
+    set_fx_tags(app, ctx, layer, stage, &slots);
+    let n = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(fx_paths_id(), (n, paths)));
+}
+
+/// fork(animation): the tag for the form field `key` of the effect [`set_fx_param_tags`] set up
+/// this frame: its own top-level value, else the one deeper in that ends in `key` (a Layer
+/// Style's `distance` is `/fx/DropShadow/distance`, its `opacity` `/fx/…/common/opacity`).
+pub(crate) fn fx_key_tag(ctx: &egui::Context, key: &str) -> Option<FieldTag> {
+    let n = ctx.cumulative_pass_nr();
+    let (at, paths) = ctx.data(|d| d.get_temp::<(u64, Vec<String>)>(fx_paths_id()))?;
+    if at != n {
+        return None;
+    }
+    // Inner Shadow's Choke and Inner Glow's Choke are stored as spread.
+    let key = if key == "choke" { "spread" } else { key };
+    let top = format!("/{key}");
+    let end = format!("/{key}");
+    let path = paths.iter().find(|p| **p == top).or_else(|| paths.iter().find(|p| p.ends_with(&end)))?;
+    fx_tag(ctx, photocraft_doc::hr_anim_params::slot_of(path))
+}
+
 /// Called by the value field: the tag meant for it, if any.
 pub(crate) fn take_field_tag(ui: &Ui) -> Option<FieldTag> {
     let n = ui.ctx().cumulative_pass_nr();

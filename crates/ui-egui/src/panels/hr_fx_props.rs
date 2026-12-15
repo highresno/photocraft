@@ -369,6 +369,12 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         ctx.data_mut(|d| d.remove::<FilterState>(filter_state_id()));
         return true;
     }
+    // fork(animation): every number and colour of the effect can be keyframed (UPSTREAM.md › Keyframes for every Effect).
+    if let Some(stage) = filter.params.get(photocraft_engine::fx_layer_cmds::STAGE_ID).and_then(Value::as_u64)
+        && !crate::dialogs::hr_flare_pins::owns(&state.fields)
+    {
+        crate::panels::hr_anim::set_fx_param_tags(app, &ctx, LayerId(layer_id), stage, &filter.params);
+    }
     if is_stage {
         crate::layer_style::properties_page(app, ui, &mut state.fields, "fx1");
     } else {

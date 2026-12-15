@@ -1921,6 +1921,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
         match kind_p {
             P::Angle => {
                 let mut v = disp.get(key).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+                crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::fx_key_tag(ui.ctx(), key)); // fork(animation)
                 if widgets::angle_dial_line(ui, label, Some(label_w()), &mut v, -180.0..=180.0).changed() {
                     let value = json!(v);
                     disp[key] = value.clone();
@@ -1929,6 +1930,7 @@ fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, 
             }
             P::Slider(min, max, unit) => {
                 let mut v = disp.get(key).and_then(Value::as_f64).unwrap_or(min as f64) as f32;
+                crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::fx_key_tag(ui.ctx(), key)); // fork(animation)
                 if widgets::slider_line(ui, label, label_w(), &mut v, min..=max, unit).changed() {
                     let value = json!(v.round());
                     disp[key] = value.clone();
