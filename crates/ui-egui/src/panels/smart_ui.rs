@@ -699,6 +699,14 @@ pub fn open_editor(app: &mut PhotocraftApp, ctx: &egui::Context, layer: u64, sm:
         }
         return;
     }
+    // fork(pixel-effects): and Adaptive Wide Angle, with its constraints (UPSTREAM.md › Effect fixes from the 2026-12-15 rating).
+    if f.command == "filter.adaptiveWideAngle" {
+        if let Err(e) = crate::wide_angle_ui::open_smart_filter(app, ctx, photocraft_doc::LayerId(layer), index) {
+            app.ui.status = e;
+            app.ui.status_error = true;
+        }
+        return;
+    }
     let target = match crate::smart_filter_dialog::target(app, photocraft_doc::LayerId(layer), index) {
         Ok(target) => target,
         Err(e) => {

@@ -262,7 +262,10 @@ fn clear_filter(ctx: &egui::Context) {
 /// Filters with their own full window (Camera Raw, Filter Gallery, Liquify) or no parameter form
 /// keep opening their dialog on a double-click; Properties shows nothing special for them.
 pub(super) fn has_form(command: &str) -> bool {
-    command != photocraft_engine::lens_cmds::RAW && command != photocraft_engine::distort_cmds::LIQUIFY && crate::filter_dialog::has_dialog(command)
+    command != photocraft_engine::lens_cmds::RAW
+        && command != photocraft_engine::distort_cmds::LIQUIFY
+        && command != "filter.adaptiveWideAngle" // fork(pixel-effects): its own window
+        && crate::filter_dialog::has_dialog(command)
 }
 
 pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {

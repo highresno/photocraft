@@ -49,6 +49,9 @@ pub struct WideAngleDialog {
     pub residual: f64,
     pub render_ms: f64,
     history: EditHistory<WideAngle>,
+    /// fork(pixel-effects): the live effect being edited (its index in the layer's Effects), so OK
+    /// updates it instead of adding another (UPSTREAM.md › Effect fixes from the 2026-12-15 rating).
+    smart_filter: Option<usize>,
 }
 
 fn tex_image(s: &Surface, w: usize, h: usize) -> egui::ColorImage {
@@ -126,6 +129,26 @@ impl WideAngleDialog {
 pub fn open(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String> {
     photocraft_engine::commands::find("filter.adaptiveWideAngle").map(|c| (c.enabled)(&app.session)).unwrap_or(Err("unknown command".into()))?;
     let (layer, surf, _) = crate::distort_ui::active_filter_target(app)?;
+    open_on(app, ctx, layer, surf, None)
+}
+
+/// fork(pixel-effects): re-opens the Adaptive Wide Angle effect `index` of `layer` with its
+/// constraints, over the pixels below it; OK updates that effect (`layer.smartFilter.setParams`).
+pub fn open_smart_filter(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerId, index: usize) -> Result<(), String> {
+    let st = app.session.active().ok_or("no document")?;
+    let sm = st.doc.layer(layer).and_then(|l| l.filter_stack()).ok_or("the layer has no effects")?;
+    let filter = sm.smart_filters.get(index).ok_or("no such effect")?;
+    if filter.command != "filter.adaptiveWideAngle" {
+        return Err("the effect is not Adaptive Wide Angle".into());
+    }
+    let recorded = filter.params.clone();
+    let surf = photocraft_engine::smart_cmds::render_below_filter(&st.doc, sm, index)
+        .map_err(|e| e.to_string())?
+        .ok_or("the layer's pixels are unavailable")?;
+    open_on(app, ctx, layer, surf, Some((index, recorded)))
+}
+
+fn open_on(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerId, surf: Surface, smart_filter: Option<(usize, Value)>) -> Result<(), String> {
     let st = app.session.active().ok_or("no document")?;
     let frame = photocraft_engine::artboard_cmds::hr_canvas::layer_rect(&st.doc, layer); // fork(artboards): the layer's board, as the engine
     let name = st.doc.layer(layer).map(|l| l.name.clone()).unwrap_or_default();
@@ -148,7 +171,8 @@ pub fn open(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String> 
     px.write_region(Rect::new(0, 0, pw as i32, ph as i32), &proxy.read_region(src_r));
     // EXIF focal length / crop factor, as the engine would resolve them.
     let info = st.doc.metadata.exif.as_ref().map(|e| photocraft_algo::exif::read(e));
-    let params = photocraft_engine::lens_cmds::wide_params("filter.adaptiveWideAngle", &json!({}), info.as_ref()).unwrap_or_default();
+    let recorded = smart_filter.as_ref().map_or_else(|| json!({}), |(_, p)| p.clone());
+    let params = photocraft_engine::lens_cmds::wide_params("filter.adaptiveWideAngle", &recorded, info.as_ref()).unwrap_or_default();
     let mut d = WideAngleDialog {
         layer,
         layer_name: name,
@@ -169,6 +193,7 @@ pub fn open(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String> 
         menu_for: None,
         residual: 0.0,
         render_ms: 0.0,
+        smart_filter: smart_filter.map(|(i, _)| i),
     };
     d.render(ctx);
     app.wide_angle = Some(d);
@@ -244,6 +269,10 @@ pub fn menu(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, params: &Val
 
 fn commit(app: &mut PhotocraftApp) -> Result<Value, String> {
     let d = app.wide_angle.take().ok_or(tl!("Adaptive Wide Angle isn't open"))?;
+    if let Some(index) = d.smart_filter {
+        let params = serde_json::to_value(&d.params).unwrap_or(json!({}));
+        return app.run("layer.smartFilter.setParams", json!({"layer": d.layer.0, "index": index, "params": params}));
+    }
     app.run("filter.adaptiveWideAngle", d.command_params())
 }
 
