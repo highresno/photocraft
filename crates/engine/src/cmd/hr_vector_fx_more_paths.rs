@@ -362,8 +362,10 @@ pub(super) fn pucker(g: &PathData, p: &Pucker) -> PathData {
 
 pub(super) fn twist(g: &PathData, t: &Twist) -> PathData {
     let Some(b) = bounds(g) else { return g.clone() };
-    let c = Point::new((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
-    let r = ((b[2] - b[0]).hypot(b[3] - b[1]) / 2.0).max(1e-6);
+    let mid = Point::new((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+    let c = t.center.filter(|p| p.iter().all(|v| v.is_finite())).map_or(mid, |p| Point::new(p[0], p[1]));
+    // The reach grows with how far the centre sits from the middle, so the whole shape still turns.
+    let r = ((b[2] - b[0]).hypot(b[3] - b[1]) / 2.0 + (c - mid).hypot()).max(1e-6);
     let angle = t.angle.to_radians();
     let f = move |q: Point| {
         let d = q - c;

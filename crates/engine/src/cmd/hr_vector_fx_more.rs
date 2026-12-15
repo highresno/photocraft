@@ -150,11 +150,14 @@ pub struct Twist {
     /// fork(vector-effects): pieces per radius the outline is cut into before it turns: more is smoother
     /// (UPSTREAM.md › Vector Effects test notes).
     pub resolution: f64,
+    /// fork(vector-effects): the point it turns round (document px; none = the middle of the
+    /// shapes), set by its handle on the image (UPSTREAM.md › Effect fixes from the 2026-12-15 rating).
+    pub center: Option<[f64; 2]>,
 }
 
 impl Default for Twist {
     fn default() -> Self {
-        Twist { angle: 90.0, resolution: 24.0 }
+        Twist { angle: 90.0, resolution: 24.0, center: None }
     }
 }
 

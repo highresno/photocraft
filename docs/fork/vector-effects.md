@@ -215,3 +215,6 @@ Upstream knows nothing about it; results are ordinary shape layers. Watch upstre
 - 2026-12-12: a single shape's menu row reads "Apply Vector Effects" (`layer_menu_ui::apply_label`,
   `hr_apply_effects::bakes_shape_only`).
 - 2026-12-12: sliders reach the engine's limits: Blend Steps 1–500, Repeat Radial Copies 1–100.
+- 2026-12-15: Lattice Warp shapes follow a dragged point live (one undo step per drag); Twist
+  `center` param + handle and Repeat (Radial) circle handle (`panels/hr_vector_fx_points.rs`);
+  Roughen's wiggle is keyed per segment.

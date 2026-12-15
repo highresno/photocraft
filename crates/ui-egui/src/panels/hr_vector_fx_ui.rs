@@ -292,7 +292,7 @@ fn knob(s: &Symmetry, angle: f64, z: f64) -> [f64; 2] {
 
 /// Canvas pointer events: true when the axis handles took the event.
 pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers) -> bool {
-    if crate::panels::hr_vector_fx_more_ui::pointer(app, ev, mods) {
+    if crate::panels::hr_vector_fx_more_ui::pointer(app, ev, mods) || crate::panels::hr_vector_fx_points::pointer(app, ev) {
         return true;
     }
     let Some((v, index, s)) = shown_now().clone() else {
@@ -376,6 +376,7 @@ fn snap_centre(app: &PhotocraftApp, p: [f64; 2], z: f64) -> [f64; 2] {
 /// The axis, its centre and turn handles, and a mirrored preview of a Pen path being drawn.
 pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn([f64; 2]) -> Pos2, accent: Color32) {
     crate::panels::hr_vector_fx_more_ui::draw(app, painter, to_scr);
+    crate::panels::hr_vector_fx_points::draw(app, painter, to_scr); // fork(vector-effects): Twist centre, Repeat circle
     let picked = pick(app, painter.ctx());
     *shown_now() = picked.as_ref().map(|(v, i, s, _)| (*v, *i, s.clone()));
     let Some((_, _, mut s, _)) = picked else { return };

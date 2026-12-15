@@ -52,6 +52,7 @@ pub(crate) mod hr_stroke_panel; // fork(vector-panels): UPSTREAM.md › Stroke p
 pub(crate) mod hr_trace_panel; // fork(image-trace): UPSTREAM.md › Image Trace panel
 pub(crate) mod hr_vector_fx_ui; // fork(vector-effects): UPSTREAM.md › Live Symmetry and Offset Path
 pub(crate) mod hr_vector_fx_more_ui; // fork(vector-effects): UPSTREAM.md › More live vector effects
+pub(crate) mod hr_vector_fx_points; // fork(vector-effects): Twist centre and Repeat circle handles
 pub(crate) mod hr_vector_fx_list; // fork(vector-effects): UPSTREAM.md › Feature names and search aliases
 pub(crate) mod hr_vector_panels; // fork(vector-panels): UPSTREAM.md › Merge Shapes panel
 pub(crate) mod hr_vector_toolbar; // fork(toolbar): UPSTREAM.md › Pixel / Vector toolbar switch
