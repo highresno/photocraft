@@ -74,6 +74,15 @@ fn curve_at(pts: &[[f32; 2]], t: f32) -> f32 {
     }
 }
 
+/// fork(pixel-effects): Shear's curve at `t` (0 top, 1 bottom) for `points` as the filter reads
+/// them, so its editor draws the same curve the filter applies.
+pub fn shear_curve_at(points: &[[f32; 2]], t: f32) -> f32 {
+    let mut pts: Vec<[f32; 2]> = points.iter().map(|p| [p[0].clamp(0.0, 1.0), p[1].clamp(-1.0, 1.0)]).collect();
+    pts.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    pts.dedup_by(|a, b| (a[0] - b[0]).abs() < 1e-6);
+    curve_at(&pts, t)
+}
+
 /// Shear: each row shifts horizontally by the curve through `points`
 /// (`[t, offset]`, t top→bottom, offset in half-widths).
 pub(crate) fn shear(src: &Image, out: Rect, ctx: &Ctx, points: &[[f32; 2]], undefined: UndefinedAreas) -> Vec<f32> {

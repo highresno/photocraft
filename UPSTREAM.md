@@ -1006,7 +1006,9 @@ the same commit. Format:
   Blur has start/end handles on the image; Adaptive Wide Angle re-opens its window on
   double-click and updates the same effect; Picture Frame, Tree and Flame stay live Effects on
   Vector layers, shapes, type and Smart Objects; Roughen keeps its wiggle when one segment is
-  reshaped.
+  reshaped; Shear's curve has an editor (replaces the Amount slider); Lighting Effects can hold
+  several lights (chips pick which one the fields and handles edit); High Pass blurs like
+  Gaussian Blur (box passes for wide radii) and Ripple re-renders only around an edit.
 - Why: Magnus's effect rating (report 2026-12-15): settings that did nothing or were hidden, and
   effects that duplicate better ones.
 - Files: `crates/compose/src/effects/paint.rs` (`paint_glow` jitter), `crates/gpu/src/plan/planner.rs`
@@ -1015,7 +1017,9 @@ the same commit. Format:
   (new) + `filter_dialog.rs` arm, `engine/src/cmd/hr_flare_follow.rs`,
   `ui-egui/src/panels/hr_fx_handles.rs` (Progressive), `dialogs/wide_angle_ui.rs`
   (`open_smart_filter`) + `panels/smart_ui.rs`, `engine/src/cmd/render_cmds.rs` (`draw`),
-  `engine/src/cmd/hr_vector_fx_more_paths.rs` (`roughen`). `// fork(live-effects)`,
+  `engine/src/cmd/hr_vector_fx_more_paths.rs` (`roughen`), `ui-egui/src/dialogs/hr_shear_curve.rs`
+  + `hr_lights.rs` (new; arms in `filter_dialog.rs`), `algo/src/distort2.rs` (`shear_curve_at`),
+  `algo/src/sharpen.rs` (`high_pass`), `algo/src/lib.rs` (Ripple halo). `// fork(live-effects)`,
   `// fork(pixel-effects)`.
 - On sync: if upstream implements jitter or overprint itself, drop ours; if it removes or renames
   one of the hidden commands, drop it from `REMOVED`.

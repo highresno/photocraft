@@ -36,6 +36,7 @@ pub mod dff;
 pub mod direct;
 mod distort;
 mod distort2;
+pub use distort2::shear_curve_at; // fork(pixel-effects): Shear's curve editor
 pub mod erase;
 pub mod exif;
 pub mod faces;

@@ -1192,9 +1192,15 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         crate::select_mask_view::controls(ui, f);
     }
     crate::hr_trace_ui::sync_preset(&cmd, f); // fork(image-trace): Image Trace presets fill the fields
+    if cmd == crate::dialogs::hr_lights::LIGHTING {
+        crate::dialogs::hr_lights::chooser(ui, f); // fork(pixel-effects): pick which light the fields edit
+    }
     for p in parse_spec(&spec) {
         if crate::hr_trace_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(image-trace): Image Trace shows only the fields its mode uses
+        }
+        if cmd == crate::dialogs::hr_shear_curve::SHEAR && p.key == "amount" {
+            continue; // fork(pixel-effects): the curve editor below does what Amount did, and more
         }
         if cmd == "image.mode.indexedColor" && p.key == "matte" {
             indexed_matte_row(ui, f);
@@ -1408,6 +1414,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             }
             Kind::Json if cmd == MATCH_COLOR && p.key == "sourceLayer" => match_color_layer(ui, f),
             // fork(pixel-effects): Clouds, Fibers, Tiles and Pointillize colours get a swatch (hr_json_colour).
+            // fork(pixel-effects): Shear's curve gets its editor (hr_shear_curve).
+            Kind::Json if cmd == crate::dialogs::hr_lights::LIGHTING && p.key == "lights" => crate::dialogs::hr_lights::sync(f),
+            Kind::Json if cmd == crate::dialogs::hr_shear_curve::SHEAR && p.key == "points" => crate::dialogs::hr_shear_curve::row(ui, f),
             Kind::Json if crate::dialogs::hr_json_colour::is_colour(&p.key) => crate::dialogs::hr_json_colour::row(ui, f, &p.key, &label(&p.key)),
             Kind::Json => {}
             Kind::Color(default) => {
