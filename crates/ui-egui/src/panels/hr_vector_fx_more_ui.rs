@@ -330,8 +330,9 @@ fn lattice_form(ui: &mut egui::Ui, params: &mut Value) {
 
 /// The Lattice Warp the canvas shows: (Vector layer, stage index, settings), set by [`draw`].
 static SHOWN: Mutex<Option<(LayerId, usize, Lattice)>> = Mutex::new(None);
-/// A point being dragged: its index, where it started (document) and where it is now.
-type Drag = (usize, [f64; 2], [f64; 2]);
+/// A point being dragged: its index, where the pointer started (document), where it is now, and
+/// where the point was when the drag started.
+type Drag = (usize, [f64; 2], [f64; 2], [f64; 2]);
 static GRAB: Mutex<Option<Drag>> = Mutex::new(None);
 
 fn shown() -> std::sync::MutexGuard<'static, Option<(LayerId, usize, Lattice)>> {
@@ -381,13 +382,20 @@ fn pick(app: &PhotocraftApp, ctx: &egui::Context) -> Option<(LayerId, usize, Lat
 }
 
 /// The lattice with the dragged point where the pointer is.
+/// One undo step per drag: the key names this drag (its point and where it began).
+fn drag_key() -> String {
+    grab().map_or_else(String::new, |(i, from, _, _)| format!("hr-lattice-drag:{i}:{:.3}:{:.3}", from[0], from[1]))
+}
+
 fn live(lat: &Lattice) -> Lattice {
     let mut lat = lat.clone();
-    if let Some((i, from, to)) = *grab()
+    // From where the point started, so a lattice the shapes already follow (live drag) doesn't
+    // move twice.
+    if let Some((i, from, to, start)) = *grab()
         && let Some(p) = lat.points.get_mut(i)
     {
-        p[0] += to[0] - from[0];
-        p[1] += to[1] - from[1];
+        p[0] = start[0] + to[0] - from[0];
+        p[1] = start[1] + to[1] - from[1];
     }
     lat
 }
@@ -405,23 +413,30 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifi
             let hit = grid.iter().enumerate().map(|(i, q)| (i, (q[0] - x).hypot(q[1] - y) * z)).filter(|(_, d)| *d <= 8.0).min_by(|a, b| a.1.total_cmp(&b.1));
             match hit {
                 Some((i, _)) => {
-                    *grab() = Some((i, [x, y], [x, y]));
+                    let start = lat.points.get(i).copied().unwrap_or([x, y]);
+                    *grab() = Some((i, [x, y], [x, y], start));
                     true
                 }
                 None => false,
             }
         }
         ToolEvent::Move { x, y, .. } => {
-            let mut g = grab();
-            let Some((_, from, to)) = g.as_mut() else { return false };
-            *to = [x, y];
-            if mods.shift {
-                if (x - from[0]).abs() > (y - from[1]).abs() {
-                    to[1] = from[1];
-                } else {
-                    to[0] = from[0];
+            {
+                let mut g = grab();
+                let Some((_, from, to, _)) = g.as_mut() else { return false };
+                *to = [x, y];
+                if mods.shift {
+                    if (x - from[0]).abs() > (y - from[1]).abs() {
+                        to[1] = from[1];
+                    } else {
+                        to[0] = from[0];
+                    }
                 }
             }
+            // fork(vector-effects): the shapes follow while the point is dragged, as one undo step
+            // with the release (UPSTREAM.md › Effect fixes from the 2026-12-15 rating).
+            let moved = live(&lat);
+            let _ = app.run("layer.smartFilter.setParams", json!({"layer": v.0, "index": index, "params": {"points": moved.points}, "coalesce": drag_key()}));
             true
         }
         ToolEvent::Up { .. } => {
@@ -429,8 +444,9 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifi
                 return false;
             }
             let moved = live(&lat);
+            let key = drag_key();
             *grab() = None;
-            let r = app.run("layer.smartFilter.setParams", json!({"layer": v.0, "index": index, "params": {"points": moved.points}}));
+            let r = app.run("layer.smartFilter.setParams", json!({"layer": v.0, "index": index, "params": {"points": moved.points}, "coalesce": key}));
             if let Err(e) = r {
                 app.ui.status = e;
                 app.ui.status_error = true;
@@ -462,7 +478,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
         let pts: Vec<Pos2> = (0..=n).map(|k| to_scr(more::lattice_point(&lat, [x, y0 + (y1 - y0) * f64::from(k) / f64::from(n)]))).collect();
         painter.add(egui::Shape::line(pts, Stroke::new(1.0, color.gamma_multiply(0.8))));
     }
-    let dragged = grab().map(|(i, _, _)| i);
+    let dragged = grab().map(|(i, _, _, _)| i);
     for (i, q) in more::lattice_grid(&lat).iter().enumerate() {
         let c = to_scr(*q);
         let fill = if Some(i) == dragged { color } else { Color32::WHITE };
