@@ -204,6 +204,10 @@ fn is_pixel_param(key: &str) -> bool {
 /// Correction's perspective `horizontal` / `vertical` (-100..100). Scaled by the proxy factor,
 /// their preview drew a quarter-size tree and a quarter of the perspective (#2063).
 fn is_pixel_param_of(command: &str, key: &str) -> bool {
+    // fork(pixel-effects): the centred distortions' ellipse is in pixels too (hr_fx_centre).
+    if matches!(key, "radiusX" | "radiusY") && photocraft_engine::cmd::hr_fx_centre::is_centred(command) {
+        return true;
+    }
     is_pixel_param(key)
         && !matches!((command, key), ("filter.render.tree" | "filter.render.pictureFrame", "size") | ("filter.lensCorrection", "horizontal" | "vertical"))
 }
@@ -610,6 +614,13 @@ pub(crate) fn fields_for(app: &mut PhotocraftApp, command: &str) -> Option<Map<S
     }
     restore_remembered(app, command, spec.params, &mut fields);
     apply_command_defaults(app, command, &mut fields);
+    // fork(pixel-effects): a centred distortion starts on the active layer (UPSTREAM.md › Effect centres follow the layer).
+    if let Some(st) = app.session.active()
+        && let Some(id) = st.active_layer
+        && let Some(centre) = photocraft_engine::cmd::hr_fx_centre::defaults(&st.doc, id, command)
+    {
+        fields.extend(centre);
+    }
     if photocraft_engine::channel_cmds::follows_target(command) {
         if app.filter_mask_targeted() && app.follows_effect_mask(command) {
             // fork(live-effects): filters add an effect

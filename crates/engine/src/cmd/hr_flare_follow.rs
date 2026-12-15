@@ -116,6 +116,12 @@ fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
             obj.insert(k.into(), json!((v * d.scale).clamp(lo, hi)));
         }
     };
+    // A centred distortion's ellipse (hr_fx_centre) scales with its layer (Iris Blur's radii are
+    // fractions, below).
+    if crate::cmd::hr_fx_centre::is_centred(command) {
+        scale(o, "radiusX", 1.0, 30_000.0);
+        scale(o, "radiusY", 1.0, 30_000.0);
+    }
     let turned = |v: f64| ((v + d.turn + 180.0).rem_euclid(360.0) - 180.0) * 10.0;
     for key in ["flares", "pins"] {
         if let Some(list) = o.get_mut(key).and_then(Value::as_array_mut) {

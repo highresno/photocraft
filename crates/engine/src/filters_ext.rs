@@ -801,7 +801,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.distort.zigZag",
             "ZigZag…",
             ["Filter", "Distort"],
-            r##"{"amount":-100..100=10,"ridges":0..20=5,"style":"pondRipples|outFromCenter|aroundCenter"}"##
+            r##"{"amount":-100..100=10,"ridges":0..20=5,"style":"pondRipples|outFromCenter|aroundCenter","centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":1..30000=500,"radiusY":1..30000=500}"##
         ),
         // Render
         cmd!("filter.render.clouds", "Clouds", ["Filter", "Render"], r##"{"seed":u32=0,"foreground":json,"background":json}"##),

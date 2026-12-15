@@ -955,6 +955,19 @@ the same commit. Format:
   `read_rgba8_into` per group); drop ours if upstream already reads by tile rows. The timing lines
   can go if upstream adds its own.
 
+### Distortions centred on their layer (since 2026-12-15)
+- What: live Twirl, Pinch, Spherize, Zig Zag, Polar Coordinates and Radial Blur start at the
+  centre of their layer, sized to it, with a centre handle on the image and Radius X/Y; old saved
+  ones move to the layer's centre once.
+- Why: they centred on the canvas/artboard, so on a small layer they did nothing visible
+  (Magnus chose: all, old files too).
+- Files: `crates/engine/src/cmd/hr_fx_centre.rs` (new), `smart_cmds/rendering.rs` (`bounds_for`),
+  `fx_layer_cmds/hr_live.rs` (`settle_all`), `hr_flare_follow.rs` (radius scales),
+  `filters.rs`/`filters_ext.rs` params docs, `ui-egui/src/dialogs/filter_dialog.rs` (defaults).
+  `// fork(pixel-effects)`.
+- On sync: if upstream gives these filters their own centre params, map them onto
+  `centerX/centerY` and drop ours.
+
 ### Lens Flare (since 2026-12-07)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
 - What: Filter › Render › Lens Flare… (and the Add Effect menu) is a new live effect with any

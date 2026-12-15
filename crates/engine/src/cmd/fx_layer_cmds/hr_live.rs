@@ -322,6 +322,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
             }
         }
     }
+    crate::cmd::hr_fx_centre::settle_all(doc); // fork(pixel-effects): centred effects sit on their layer
     let mut untidy = Vec::new();
     smart_untidy(&doc.layers, &mut untidy);
     for id in untidy {

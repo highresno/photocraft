@@ -442,7 +442,8 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         ctx.check()?;
         ctx.progress(i as f32 / n, "");
         let bounds = match object_bounds {
-            _ if !renders_in_object(f) => board, // fork(live-effects, artboards): the layer's artboard
+            // fork(live-effects, artboards, pixel-effects): the layer's artboard; a centred distortion's own ellipse (hr_fx_centre)
+            _ if !renders_in_object(f) => crate::cmd::hr_fx_centre::bounds_for(f, board),
             Some(b) => b,
             None => *object_bounds.insert(filter_bounds(f, &placed()?.surface, canvas)),
         };

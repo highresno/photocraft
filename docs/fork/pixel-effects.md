@@ -36,6 +36,9 @@ with `"destructive": true` edits pixels.
 - At **Fill 0 %** the lights (Smart Glow, Rim Light, Volumetric Light, both Lens Flares) keep
   their light; only the layer's own pixels fade (live-effects › Fill hides the layer…).
 - **Search** finds them by other apps' names too (Light Rays, God Rays, Clarity, CRT, 1-Bit…).
+- **Twirl, Pinch, Spherize, Zig Zag, Polar Coordinates and Radial Blur** (live) sit on their
+  layer: they start at the layer's centre, sized to it, with a centre point to drag on the image
+  and Radius X/Y settings; old files move to the layer's centre once (2026-12-15).
 
 ## Why
 
@@ -69,7 +72,12 @@ with `"destructive": true` edits pixels.
   redraws it from params (`__paths` for Flame), called from `filters::apply_filter_to_surface_in`.
 - **Points follow the layer.** `cmd/hr_flare_follow.rs`: `follow` after every edit
   (`session/execute.rs`), `translate` for a Move (`layer_multi_cmds/moves.rs`). Handles every
-  `*X/*Y` point pair (centre, light, target, start, end, optical) and Lens Flare's flares.
+  `*X/*Y` point pair (centre, light, target, start, end, optical) and Lens Flare's flares, and
+  scales `radiusX`/`radiusY` with the layer.
+- **Centred distortions.** `cmd/hr_fx_centre.rs`: `CENTRED` ids; `settle_all` (from
+  `refresh_live`) puts a stage's centre on its layer's content box once (marker `__hrCentre`),
+  `bounds_for` gives the render its ellipse box (`smart_cmds/rendering.rs`), `defaults` fills a
+  new effect's page (`filter_dialog::fields_for`). Params docs got `centerX/centerY/radiusX/radiusY`.
 - **Live Lens Blur depth.** `cmd/hr_live_depth.rs`: `depth_for` + `scope` (thread-local depth
   during one stage, `smart_cmds/rendering.rs`), `fill` (filters.rs), `stack_key` (freshness in
   `fx_layer_cmds.rs` and `hr_shown.rs`).
@@ -90,7 +98,8 @@ with `"destructive": true` edits pixels.
 - **Own files** (delete on removal):
   - algo: `src/hr_flare.rs`, `src/hr_flare/{star,lens,dirt,image}.rs`,
     `src/hr_looks/{mod,guide,progressive,tonal,dither,scanlines,rim,volumetric,glow}.rs`.
-  - engine: `src/hr_looks_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`.
+  - engine: `src/hr_looks_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`,
+    `src/cmd/hr_fx_centre.rs`.
   - ml: `src/depth.rs` (Depth Anything V2 small).
   - ui-egui: `src/dialogs/hr_flare_pins.rs`.
 - **Hook points in upstream files** (`git grep -n "fork(pixel-effects"`):
@@ -187,3 +196,4 @@ with `"destructive": true` edits pixels.
 - 2026-12-12: area review: tags, this doc, both Lens Flares keep their light at low Fill, search
   aliases for every pixel effect.
 - 2026-12-12 (fix jobs): Rim Light / Volumetric Light settings say when they guess (no model).
+- 2026-12-15: centred distortions on their layer with a centre handle (`hr_fx_centre`).
