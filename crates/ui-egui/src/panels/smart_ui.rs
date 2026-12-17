@@ -166,6 +166,8 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     let folded = st.fx_rows_folded.contains(&l.id);
     let picked = ui.ctx().data(|d| d.get_temp::<FilterDrag>(selected_key(doc.id)));
     let shown = if folded { 0 } else { sm.smart_filters.len() };
+    // fork(live-effects): every selected effect of this layer, Ctrl/Shift-clicked ones too (UPSTREAM.md › Effect rows in Layers).
+    let multi = crate::panels::hr_fx_select::indices(ui.ctx(), doc.id, l.id.0, sm.smart_filters.len());
     let rows = std::iter::once(None).chain((0..shown).rev().map(Some));
     for index in rows {
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), if index.is_none() { header_height } else { SUB_ROW_H }), Sense::click_and_drag());
@@ -175,17 +177,17 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         if !ui.is_rect_visible(rect) {
             continue;
         }
-        if let Some((to, action)) = reorder_drop(ui, l, sm.smart_filters.len(), index, rect) {
+        if let Some((to, acts)) = reorder_drop(ui, doc.id, l, sm.smart_filters.len(), index, rect) {
             // The moved filter ends up selected, with its smart object active, as after a click.
-            ui.ctx().data_mut(|d| d.insert_temp::<FilterDrag>(selected_key(doc.id), (l.id.0, Some(to))));
-            actions.push(action);
+            crate::panels::hr_fx_select::select(ui.ctx(), doc.id, l.id.0, &to); // fork(live-effects): all moved rows
+            actions.extend(acts);
             if !active {
                 actions.push(("layer.select".into(), json!({"layer": l.id.0})));
             }
         }
-        actions.extend(cross_drop(ui, l, sm.smart_filters.len(), index, rect)); // fork
+        actions.extend(cross_drop(ui, doc, l, sm.smart_filters.len(), index, rect)); // fork
         // Selected as in Photoshop: the row stays highlighted while its smart object is active.
-        let selected = active && picked == Some((l.id.0, index));
+        let selected = active && (picked == Some((l.id.0, index)) || index.is_some_and(|i| multi.contains(&i))); // fork(live-effects): several
         crate::panels::hr_fx_rows::paint_background(ui, rect, selected, resp.contains_pointer()); // fork(live-effects): shared row painter
         // fork: every theme continues the eye column's divider through the sub-rows.
         crate::panels::paint_eye_divider(ui.painter(), &t, rect);
@@ -199,7 +201,14 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
             icons::paint(ui, eye, "eye", 12.0, if on { t.icon } else { t.text_faint });
         }
         eye_resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, shown, format!("{} {name}", tl!("Visibility"))));
-        if eye_resp.clicked() {
+        if eye_resp.clicked()
+            && let Some(i) = index
+            && multi.len() > 1
+            && multi.contains(&i)
+        {
+            // fork(live-effects): the eye of one of several selected effects shows or hides them all.
+            actions.extend(crate::panels::hr_fx_select::toggle_visible(ui.ctx(), sm, l.id.0, &multi));
+        } else if eye_resp.clicked() {
             actions.push(match index {
                 None => ("layer.smartFilter.disableSmartFilters".into(), json!({"layer": l.id.0})),
                 Some(i) => ("layer.smartFilter.setVisible".into(), json!({"layer": l.id.0, "index": i})),
@@ -246,7 +255,9 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         }
         fork_middle_delete(ui.ctx(), doc.id, (l.id.0, index), [Some(&resp), name_resp.as_ref()], actions); // fork
         if hit(egui::Response::clicked) {
-            ui.ctx().data_mut(|d| d.insert_temp::<FilterDrag>(selected_key(doc.id), (l.id.0, index)));
+            // fork(live-effects): Ctrl-click adds, Shift-click takes a range (UPSTREAM.md › Effect rows in Layers).
+            let mods = ui.input(|i| i.modifiers);
+            crate::panels::hr_fx_select::click(ui.ctx(), doc.id, l.id.0, index, mods, sm.smart_filters.len());
             if !active {
                 actions.push(("layer.select".into(), json!({"layer": l.id.0})));
             }
@@ -323,7 +334,7 @@ fn fork_stage_mask_thumb(
         crate::hr_mask_kit::paint_thumb(ui.painter(), &t, thumb, Some(tex), mask.enabled, targeted);
         let thumb_resp = ui.interact(thumb.expand(2.0), ui.scope_id().with(("fx-stage-mask", l.id.0, i)), Sense::click_and_drag());
         if thumb_resp.clicked() && !ui.input(|i| i.modifiers.any()) {
-            ui.ctx().data_mut(|d| d.insert_temp::<FilterDrag>(selected_key(doc.id), (l.id.0, Some(i))));
+            crate::panels::hr_fx_select::select(ui.ctx(), doc.id, l.id.0, &[i]); // fork(live-effects)
         }
         fork_mask_thumb_input(app, ui, l, r, &thumb_resp, actions);
         let thumb_resp = thumb_resp.on_hover_text(tl!("Layer mask of this effect: click, then paint black on the canvas to hide the effect there"));
@@ -446,7 +457,7 @@ pub(crate) fn drag_key() -> egui::Id {
 }
 
 /// The selected smart filter row of a document.
-fn selected_key(doc: photocraft_doc::DocId) -> egui::Id {
+pub(crate) fn selected_key(doc: photocraft_doc::DocId) -> egui::Id {
     egui::Id::unique(("smart-filter-selected", doc))
 }
 
@@ -541,7 +552,11 @@ fn lands_on(ctx: &egui::Context, l: &Layer) -> bool {
 /// fork(live-effects): effects from another layer dragged over a row of `l`'s Effects list: a line marks where
 /// they land (above or below that row; the Effects row: on top), the release moves them there, or
 /// copies them with ⌥ (UPSTREAM.md › Live Effects › Drag effects between layers).
-fn cross_drop(ui: &egui::Ui, l: &Layer, n: usize, row: Option<usize>, rect: Rect) -> Option<(String, Value)> {
+fn cross_drop(ui: &egui::Ui, doc: &Document, l: &Layer, n: usize, row: Option<usize>, rect: Rect) -> Vec<(String, Value)> {
+    cross_drop_one(ui, doc, l, n, row, rect).unwrap_or_default()
+}
+
+fn cross_drop_one(ui: &egui::Ui, doc: &Document, l: &Layer, n: usize, row: Option<usize>, rect: Rect) -> Option<Vec<(String, Value)>> {
     let ctx = ui.ctx();
     let (from, filter) = ctx.data(|d| d.get_temp::<FilterDrag>(drag_key()))?;
     let p = ctx.input(|i| i.pointer.interact_pos())?;
@@ -560,16 +575,21 @@ fn cross_drop(ui: &egui::Ui, l: &Layer, n: usize, row: Option<usize>, rect: Rect
     if !ctx.input(|i| i.pointer.any_released()) {
         return None;
     }
-    let (id, mut payload) = drop_action(from, filter, l.id, ctx.input(|i| i.modifiers.alt));
+    let copy = ctx.input(|i| i.modifiers.alt);
+    // fork(live-effects): several selected effects go together (UPSTREAM.md › Effect rows in Layers).
+    if let Some(rows) = filter.and_then(|i| crate::panels::hr_fx_select::dragged_rows(ctx, doc, from, i)) {
+        return Some(crate::panels::hr_fx_select::transfer(ctx, from, &rows, l.id.0, Some(at), copy));
+    }
+    let (id, mut payload) = drop_action(from, filter, l.id, copy);
     if let Some(o) = payload.as_object_mut() {
         o.insert("at".into(), json!(at));
     }
-    Some((id, payload))
+    Some(vec![(id, payload)])
 }
 
 /// Another layer's row accepts the effects being dragged: outlined while the pointer is over it,
 /// dropped on release (fork(live-effects): any layer that takes effects, not only smart objects).
-pub(crate) fn drop_on_row(ctx: &egui::Context, ui: &egui::Ui, l: &Layer, rect: Rect, actions: &mut Vec<(String, Value)>) {
+pub(crate) fn drop_on_row(ctx: &egui::Context, ui: &egui::Ui, doc: &Document, l: &Layer, rect: Rect, actions: &mut Vec<(String, Value)>) {
     let Some((from, filter)) = ctx.data(|d| d.get_temp::<FilterDrag>(drag_key())) else { return };
     let Some(p) = ctx.input(|i| i.pointer.interact_pos()) else { return };
     // fork(live-effects): every layer that takes effects accepts them, not only smart objects.
@@ -581,7 +601,12 @@ pub(crate) fn drop_on_row(ctx: &egui::Context, ui: &egui::Ui, l: &Layer, rect: R
         ui.painter().rect_stroke(rect.shrink(1.0), t.radius_sm, Stroke::new(2.0, t.accent), StrokeKind::Inside);
     }
     if ctx.input(|i| i.pointer.any_released()) {
-        actions.push(drop_action(from, filter, l.id, ctx.input(|i| i.modifiers.alt)));
+        let copy = ctx.input(|i| i.modifiers.alt);
+        // fork(live-effects): several selected effects go together (UPSTREAM.md › Effect rows in Layers).
+        match filter.and_then(|i| crate::panels::hr_fx_select::dragged_rows(ctx, doc, from, i)) {
+            Some(rows) => actions.extend(crate::panels::hr_fx_select::transfer(ctx, from, &rows, l.id.0, None, copy)),
+            None => actions.push(drop_action(from, filter, l.id, copy)),
+        }
     }
 }
 
@@ -617,7 +642,7 @@ fn reorder_target(src: usize, row: Option<usize>, above: bool, n: usize) -> Opti
 /// and the release moves it there. The bottom filter is applied first, so the order changes the
 /// result (Unsharp Mask over a blur sharpens the blurred image; under it, the sharpening is
 /// blurred). Returns the filter's new index and the command.
-fn reorder_drop(ui: &egui::Ui, l: &Layer, n: usize, row: Option<usize>, rect: Rect) -> Option<(usize, (String, Value))> {
+fn reorder_drop(ui: &egui::Ui, doc: photocraft_doc::DocId, l: &Layer, n: usize, row: Option<usize>, rect: Rect) -> Option<(Vec<usize>, Vec<(String, Value)>)> {
     let ctx = ui.ctx();
     let (from, src) = ctx.data(|d| d.get_temp::<FilterDrag>(drag_key()))?;
     let (src, p) = (src?, ctx.input(|i| i.pointer.interact_pos())?);
@@ -627,11 +652,31 @@ fn reorder_drop(ui: &egui::Ui, l: &Layer, n: usize, row: Option<usize>, rect: Re
         return None;
     }
     let above = p.y < rect.center().y;
+    // fork(live-effects): several selected effects move together (UPSTREAM.md › Effect rows in Layers).
+    let rows = crate::panels::hr_fx_select::indices(ctx, doc, from, n);
+    if rows.len() > 1 && rows.contains(&src) {
+        let slot = match row {
+            None => n,
+            Some(i) if above => i + 1,
+            Some(i) => i,
+        };
+        if row.is_some_and(|i| rows.contains(&i)) {
+            return None;
+        }
+        let t = Tokens::get(ctx);
+        let y = if above && row.is_some() { rect.top() } else { rect.bottom() };
+        ui.painter().line_segment([pos2(rect.left() + 30.0, y), pos2(rect.right(), y)], Stroke::new(2.0, t.accent));
+        if !ctx.input(|i| i.pointer.any_released()) {
+            return None;
+        }
+        let (acts, at) = crate::panels::hr_fx_select::drop_rows(ctx, from, &rows, n, slot);
+        return Some((at, acts));
+    }
     let to = reorder_target(src, row, above, n)?;
     let t = Tokens::get(ctx);
     let y = if above && row.is_some() { rect.top() } else { rect.bottom() };
     ui.painter().line_segment([pos2(rect.left() + 30.0, y), pos2(rect.right(), y)], Stroke::new(2.0, t.accent));
-    ctx.input(|i| i.pointer.any_released()).then(|| (to, ("layer.smartFilter.move".into(), json!({"layer": l.id.0, "index": src, "to": to}))))
+    ctx.input(|i| i.pointer.any_released()).then(|| (vec![to], vec![("layer.smartFilter.move".into(), json!({"layer": l.id.0, "index": src, "to": to}))]))
 }
 
 /// Smart filters dropped on the footer's Delete button: a filter's row deletes that filter, the
@@ -655,6 +700,19 @@ pub(crate) fn keys(app: &mut PhotocraftApp, ctx: &egui::Context) -> bool {
     let Some(st) = app.session.active() else { return false };
     let Some(picked) = selected(ctx, &st.doc, st.active_layer) else { return false };
     let doc = st.doc.id;
+    // fork(live-effects): Ctrl+D duplicates the selected effects while an effect row was the last thing clicked;
+    // otherwise it stays Deselect (UPSTREAM.md › Effect rows in Layers).
+    let armed = crate::panels::hr_fx_select::armed(ctx);
+    if let (true, (layer, Some(_))) = (armed, picked)
+        && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::D))
+    {
+        let n = st.doc.layer(LayerId(layer)).and_then(Layer::filter_stack).map_or(0, |sm| sm.smart_filters.len());
+        let rows = crate::panels::hr_fx_select::indices(ctx, doc, layer, n);
+        let (acts, copies) = crate::panels::hr_fx_select::duplicate(ctx, layer, &rows);
+        run_all(app, acts);
+        crate::panels::hr_fx_select::select(ctx, doc, layer, &copies);
+        return true;
+    }
     // Only where the key would delete the smart object: Quick Mask, a single channel, a targeted
     // mask or a selection keep their own Delete.
     if crate::shortcut_dispatch::delete_key_command(app, "edit.clear".into()) != "layer.delete" {
@@ -664,13 +722,34 @@ pub(crate) fn keys(app: &mut PhotocraftApp, ctx: &egui::Context) -> bool {
     if !mods.is_none() || !ctx.input_mut(|i| i.consume_key(mods, egui::Key::Delete) || i.consume_key(mods, egui::Key::Backspace)) {
         return false;
     }
-    let (command, params) = trash_action(picked);
+    // fork(live-effects): Delete removes every selected effect (UPSTREAM.md › Effect rows in Layers).
+    let acts = multi_trash(ctx, &st.doc, picked);
     deselect(ctx, doc);
-    if let Err(e) = app.run(&command, params) {
-        app.ui.status = e;
-        app.ui.status_error = true;
-    }
+    run_all(app, acts);
     true
+}
+
+/// fork(live-effects): what Delete removes: every selected effect of the picked row's layer, else
+/// [`trash_action`] (UPSTREAM.md › Effect rows in Layers).
+pub(crate) fn multi_trash(ctx: &egui::Context, doc: &Document, picked: FilterDrag) -> Vec<(String, Value)> {
+    let (layer, index) = picked;
+    let n = doc.layer(LayerId(layer)).and_then(Layer::filter_stack).map_or(0, |sm| sm.smart_filters.len());
+    let rows = crate::panels::hr_fx_select::indices(ctx, doc.id, layer, n);
+    if index.is_some() && rows.len() > 1 {
+        return crate::panels::hr_fx_select::delete(ctx, layer, &rows);
+    }
+    vec![trash_action(picked)]
+}
+
+/// fork(live-effects): runs `acts` in order, stopping at the first error (shown in the status bar).
+pub(crate) fn run_all(app: &mut PhotocraftApp, acts: Vec<(String, Value)>) {
+    for (command, params) in acts {
+        if let Err(e) = app.run(&command, params) {
+            app.ui.status = e;
+            app.ui.status_error = true;
+            return;
+        }
+    }
 }
 
 /// Re-opens a smart filter's dialog with its recorded parameters; OK runs

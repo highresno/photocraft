@@ -444,7 +444,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         if trash.clicked()
             && let Some(picked) = picked_filter
         {
-            actions.push(crate::smart_ui::trash_action(picked));
+            actions.extend(crate::smart_ui::multi_trash(&ctx, &doc, picked)); // fork(live-effects): every selected effect
             crate::smart_ui::deselect(&ctx, doc.id);
         } else if trash.clicked() {
             // fork(layers-panel): never asks; Undo brings the layer back (UPSTREAM.md › Delete layers without asking).

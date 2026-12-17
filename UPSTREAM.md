@@ -4621,8 +4621,16 @@ the same commit. Format:
   `panels/layer_drag.rs` (`effect_rows`), `panels/layers.rs` (group closed hides its Effects row),
   `panels/hr_layers_finder.rs` (`group_closed`, new effect opens a closed group),
   `panels/layer_tree_ui.rs` (`disclosure`: the group's arrow sets its Effects row too).
-- On sync: keep the `rows` branch if upstream touches `fx_view_cmds.rs`; the group arrow's extra
-  action is one line in `layer_tree_ui::disclosure`.
+- Selecting several (same day): Ctrl-click adds or removes an effect row, Shift-click takes the
+  range from the last clicked one (one layer's list). The eye, Delete (key, footer bin), dragging
+  (reorder or onto another layer, ⌥ copies) act on all selected, as one Undo step (`coalesce`).
+  **Ctrl+D** duplicates the selected effects (each copy right above its original, the copies
+  selected) while an effect row was the last thing clicked; after a click elsewhere Ctrl+D is
+  Deselect again. Files: `panels/hr_fx_select.rs` (new: the set, Ctrl+D arming, multi-row
+  commands), `panels/smart_ui.rs` (`filter_rows` clicks/eye, `reorder_drop`, `cross_drop`,
+  `drop_on_row` take the doc, `keys` Ctrl+D, `multi_trash`, `run_all`), `panels/layer_row.rs`
+  (passes the doc), `panels/layers.rs` (footer bin), `input/hr_layers_delete.rs`.
+- On sync: keep the branches if upstream changes `smart_ui.rs`'s selection, drops or `keys`.
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Effects fold like a group (since 2026-12-09; was "Folded effects keep their Effects row", 12-08)

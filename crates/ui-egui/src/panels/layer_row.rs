@@ -216,7 +216,7 @@ pub(super) fn layer_row(
     layer_drag_and_drop(app, ctx, ui, l, rect, &resp, actions);
     fx_drop(ctx, ui, l, rect, actions);
     mask_drop(ctx, ui, l, rect, actions);
-    crate::smart_ui::drop_on_row(ctx, ui, l, rect, actions);
+    crate::smart_ui::drop_on_row(ctx, ui, doc, l, rect, actions);
     if resp.drag_started() && !mask_drag {
         crate::layer_transfer::begin_from_panel(app, ctx, l.id);
     }

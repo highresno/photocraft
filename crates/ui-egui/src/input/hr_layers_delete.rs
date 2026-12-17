@@ -65,11 +65,8 @@ pub(crate) fn keys(app: &mut PhotocraftApp, ctx: &egui::Context, focus: Focus) -
     }
     // fork(layers-panel): a selected effect, effect mask or Effects row goes alone, never its whole layer
     // (UPSTREAM.md › Delete in Layers deletes only what is selected).
-    if let Some((id, params)) = selected_effect_item(app, ctx) {
-        if let Err(e) = app.run(&id, params) {
-            app.ui.status = e;
-            app.ui.status_error = true;
-        }
+    if let Some(acts) = selected_effect_item(app, ctx) {
+        crate::smart_ui::run_all(app, acts);
         return true;
     }
     // A targeted mask still goes first, as the key does elsewhere (`delete_key_command`).
@@ -85,29 +82,31 @@ pub(crate) fn keys(app: &mut PhotocraftApp, ctx: &egui::Context, focus: Focus) -
 /// The command that deletes the effect-side item selected in Layers, if one is: a targeted effect
 /// mask (made white again), the targeted shared effects mask, a selected effect row or the
 /// Effects row (all effects), or a selected layer-style effect row.
-fn selected_effect_item(app: &PhotocraftApp, ctx: &egui::Context) -> Option<(String, Value)> {
+fn selected_effect_item(app: &PhotocraftApp, ctx: &egui::Context) -> Option<Vec<(String, Value)>> {
     let st = app.session.active()?;
     let layer = st.active_layer?;
     let l = st.doc.layer(layer)?;
     if app.filter_mask_targeted() {
         if let Some(stage) = photocraft_engine::fx_layer_cmds::stage_mask_target(layer) {
-            return Some(stage_mask_delete(layer.0, stage));
+            return Some(vec![stage_mask_delete(layer.0, stage)]);
         }
         if l.filter_stack().is_some_and(|sm| sm.filter_mask.is_some()) {
-            return Some(("layer.smartFilter.deleteFilterMask".into(), json!({"layer": layer.0})));
+            return Some(vec![("layer.smartFilter.deleteFilterMask".into(), json!({"layer": layer.0}))]);
         }
     }
     if let Some(picked) = crate::smart_ui::selected(ctx, &st.doc, Some(layer)) {
+        // fork(live-effects): every selected effect (UPSTREAM.md › Effect rows in Layers).
+        let acts = crate::smart_ui::multi_trash(ctx, &st.doc, picked);
         crate::smart_ui::deselect(ctx, st.doc.id);
         crate::panels::hr_fx_props::clear(ctx);
-        return Some(crate::smart_ui::trash_action(picked));
+        return Some(acts);
     }
     if let Some((on, index)) = crate::panels::hr_fx_props::selected(ctx)
         && on == layer.0
         && index < l.effects.items.len()
     {
         crate::panels::hr_fx_props::clear(ctx);
-        return Some(("layer.layerStyle.clear".into(), json!({"layer": layer.0, "effect": index})));
+        return Some(vec![("layer.layerStyle.clear".into(), json!({"layer": layer.0, "effect": index}))]);
     }
     None
 }

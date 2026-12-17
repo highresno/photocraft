@@ -232,6 +232,7 @@ open with their effects moved into the list.
 - 2026-12-17: Layer Styles is its own Effects menu tab (after Pixel and Vector).
 - 2026-12-17: double-click on "Effects" folds only the effect rows (`fx_rows_folded`, param
   `rows`); a group's arrow opens and closes its Effects row with its contents.
+- 2026-12-17: several effects selected (Ctrl/Shift-click, `hr_fx_select`); Ctrl+D duplicates them.
 - 2026-12-15: partial re-renders (`hr_incremental`, `hr_below_memo`): a dab under 20 Effects
   1.9 s → 0.14 s, under an Adjustment Layer 3.7 s → 0.19 s (3 MP, test build).
 - 2026-12-15: Scale Effects / Image Size scale live pixel effects' pixel sizes too
