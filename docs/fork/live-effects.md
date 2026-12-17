@@ -16,9 +16,9 @@ Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12
   outside keeps, Cancel/Esc restores); effects that place points on the image (Blur Gallery,
   Radial Blur, Lens Flare, Lighting Effects, Path Blur) get on-image handles while it is open.
   Blending Options is a small overlay; the old big Layer Style window is gone. (› Live Effects)
-- **Effects menu** (the old Filter menu): search field on top, tabs **Pixel** and **Vector**
-  (the tab follows the active layer), the Pixel tab grouped by purpose (Last Effect, Layer Styles,
-  Blur, Sharpen, Light, Distort, Stylize, Retro, Pixelate, Noise, Generate, Correct, Classic,
+- **Effects menu** (the old Filter menu): search field on top, tabs **Pixel**, **Vector** and
+  **Layer Styles** (the tab follows the active layer; Layer Styles since 2026-12-17), the Pixel
+  tab grouped by purpose (Last Effect, Blur, Sharpen, Light, Distort, Stylize, Retro, Pixelate, Noise, Generate, Correct, Classic,
   Plug-ins). The Layers fx button and the "Effects" **+** open the very same menu. Arrow keys
   work. Effect names show without a trailing "…", on both tabs and in its search results
   (2026-12-12). (› Effects menu; › Effects menu tabs; › Effects menu layout)
@@ -227,6 +227,7 @@ open with their effects moved into the list.
   dead folded-row code removed; Effects-row double-click folds on every layer; one highlight for
   a selected effect row; effect names written once (`ADD_ORDER` → `KINDS`).
 - 2026-12-12: no "…" after effect names in the Effects menu (`hr_effects_tabs::plain_name`).
+- 2026-12-17: Layer Styles is its own Effects menu tab (after Pixel and Vector).
 - 2026-12-15: partial re-renders (`hr_incremental`, `hr_below_memo`): a dab under 20 Effects
   1.9 s → 0.14 s, under an Adjustment Layer 3.7 s → 0.19 s (3 MP, test build).
 - 2026-12-15: Scale Effects / Image Size scale live pixel effects' pixel sizes too

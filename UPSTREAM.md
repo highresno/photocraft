@@ -721,6 +721,11 @@ the same commit. Format:
   removed), `panels/hr_vector_fx_ui.rs` (`menu_items`, `vector_fx_menu` removed).
 - On sync: if upstream rewrites `menus/bar.rs`'s popup, put the Filter branch back. The macOS
   native menu has no tabs and still lists the filter catalogue only.
+- Layer Styles tab (2026-12-17, Magnus): a third tab, **Layer Styles**, after Pixel and Vector,
+  holds Drop Shadow … Pattern Overlay and Blending Options; the Layer Styles submenu left the
+  Pixel tab. The rows keep their place in `hr_effects_layout` (Filter › Layer Styles, so Search
+  shows the same path); `hr_effects_tabs::content` splits them out by that group. Files:
+  `menus/hr_effects_tabs.rs`.
 - No "…" (2026-12-12, Magnus: no "…" on effect names, Pixel tab like Vector): while the Effects
   menu draws, `hr_effects_tabs::plain_name` drops a trailing "…" from row names (rows, submenus,
   search results). Hook: one `fork(live-effects)` line at the end of `menus/state.rs`

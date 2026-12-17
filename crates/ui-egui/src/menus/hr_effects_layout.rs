@@ -4,8 +4,8 @@
 //! the menu items are built, so the menu bar, the Layers panel's Add Effect menu, Help search and
 //! Search (Ctrl+Space) all show the same places.
 //!
-//! The layer effects (Drop Shadow … Pattern Overlay) join as the first group, Layer Styles, by
-//! their `layer.layerStyle.*` command ids (Layer › Effects keeps them too).
+//! The layer effects (Drop Shadow … Pattern Overlay) form the Layer Styles group, by
+//! their `layer.layerStyle.*` command ids (Layer › Effects keeps them too); the menu shows that group as its own tab (`hr_effects_tabs`).
 
 use super::items::MenuItem;
 use crate::PhotocraftApp;

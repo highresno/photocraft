@@ -1,7 +1,8 @@
 //! fork(live-effects): the Effects menu (UPSTREAM.md › Effects menu tabs, › Effects menu layout): a search field
-//! over both tabs, then two tabs, Pixel and Vector. Pixel lists the effects sorted by what they do
-//! (`hr_effects_layout`: Layer Styles, Blur, Sharpen, Light … Classic), Vector the live vector
-//! effects (Symmetry, Offset Path and the rest). The tab that opens follows the active layer.
+//! over all tabs, then three tabs, Pixel, Vector and Layer Styles. Pixel lists the effects sorted by
+//! what they do (`hr_effects_layout`: Blur, Sharpen, Light … Classic), Vector the live vector
+//! effects (Symmetry, Offset Path and the rest), Layer Styles the layer effects (Drop Shadow …
+//! Pattern Overlay, Blending Options). The tab that opens follows the active layer.
 //!
 //! The same menu is the Layers panel's Add Effect menu ([`add_effect_menu`]): one list, one look.
 
@@ -12,7 +13,11 @@ use crate::PhotocraftApp;
 use crate::theme::Tokens;
 
 /// The menu's tabs, as English keys (shown translated). The menu is called Effects already.
-const TABS: [&str; 2] = ["Pixel", "Vector"];
+const TABS: [&str; 3] = ["Pixel", "Vector", "Layer Styles"];
+/// The Vector tab's index in [`TABS`].
+const VECTOR_TAB: usize = 1;
+/// The Layer Styles tab's index in [`TABS`] (Magnus 2026-12-17: its own tab, last).
+const STYLES_TAB: usize = 2;
 
 std::thread_local! {
     /// Set while the Effects menu draws: its rows show effect names without a trailing "…"
@@ -41,7 +46,7 @@ fn current_tab(app: &PhotocraftApp, ctx: &egui::Context) -> usize {
     let reopened = ctx.data(|d| d.get_temp::<u64>(pass_id)).is_none_or(|p| p + 1 < pass);
     ctx.data_mut(|d| d.insert_temp(pass_id, pass));
     if reopened {
-        usize::from(crate::panels::hr_vector_fx_ui::applies(app, None))
+        if crate::panels::hr_vector_fx_ui::applies(app, None) { VECTOR_TAB } else { 0 }
     } else {
         ctx.data(|d| d.get_temp::<usize>(tab_id())).unwrap_or(0)
     }
@@ -99,7 +104,7 @@ fn vector_hint(app: &PhotocraftApp, ui: &mut egui::Ui) {
     }
 }
 
-/// The Effects menu's content: the search field (over both tabs, focused at once), then the tabs
+/// The Effects menu's content: the search field (over all tabs, focused at once), then the tabs
 /// and the showing tab's rows, or the results while a query is typed. `items`: the menu's items
 /// (the Filter rows, as `hr_effects_layout` placed them). A click leaves the id in `clicked`; run
 /// it with [`run`].
@@ -121,12 +126,22 @@ pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem
         if menu_search(ui, field, &found, opening, clicked, nav) {
             return;
         }
-        if tabs(app, ui) == 1 {
-            let rows: Vec<&MenuItem> = vector.iter().collect();
-            render_level_rows(ui, &rows, 1, clicked, nav);
-            vector_hint(app, ui);
-        } else {
-            render_level_rows(ui, items, 1, clicked, nav);
+        let is_style = |i: &MenuItem| i.path.get(1).is_some_and(|g| g == super::hr_effects_layout::LAYER_STYLES);
+        match tabs(app, ui) {
+            VECTOR_TAB => {
+                let rows: Vec<&MenuItem> = vector.iter().collect();
+                render_level_rows(ui, &rows, 1, clicked, nav);
+                vector_hint(app, ui);
+            }
+            STYLES_TAB => {
+                // The Layer Styles group's rows, one level up (they sit in Filter › Layer Styles).
+                let rows: Vec<&MenuItem> = items.iter().copied().filter(|i| is_style(i)).collect();
+                render_level_rows(ui, &rows, 2, clicked, nav);
+            }
+            _ => {
+                let rows: Vec<&MenuItem> = items.iter().copied().filter(|i| !is_style(i)).collect();
+                render_level_rows(ui, &rows, 1, clicked, nav);
+            }
         }
     });
     PLAIN.with(|p| p.set(false));
