@@ -174,6 +174,10 @@ pub(crate) fn render_fill(f: &Fill, rect: Rect, canvas: Rect, patterns: &pattern
 /// could reach in from outside). Clipped layers depend on the base, so they
 /// vanish with it.
 pub(crate) fn empty_in(layer: &Layer, rect: Rect) -> bool {
+    // fork(live-effects): an empty render still replaces the picture below (UPSTREAM.md › Adjustment Layers replace what is below).
+    if photocraft_doc::hr_effect_layer::is_effect_layer(layer) {
+        return false;
+    }
     if effects::has_effects(layer) {
         // Effects reach at most `margin` beyond the layer's pixels (when it is transparent
         // outside them; a group's from its children with their effects): render tiles away from a

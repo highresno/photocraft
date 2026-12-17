@@ -497,6 +497,11 @@ impl<'a> Planner<'a> {
             return Ok(self.emit(p));
         }
 
+        // fork(live-effects): an Adjustment Layer replaces the picture below (UPSTREAM.md › Adjustment Layers replace what is below).
+        if photocraft_doc::hr_effect_layer::is_effect_layer(layer) {
+            return self.hr_effect_layer(layer, visible_clipped, backdrop, opacity);
+        }
+
         if let LayerContent::Adjustment(adj) = &layer.content {
             let before = self.retain(backdrop);
             let mut adjusted = self.adjust(adj, backdrop)?;
@@ -781,6 +786,25 @@ impl<'a> Planner<'a> {
 
     fn atop_any(&mut self, layer: &'a Layer, base: Slot) -> Result<Slot, Unsupported> {
         let opacity = layer.opacity * layer.drawn_fill();
+        // fork(live-effects): an Adjustment Layer clipped to a base: its colour adjustments as a clipped
+        // adjustment; a rendered one on the CPU (compose::hr_effect_layer::composite_atop).
+        if photocraft_doc::hr_effect_layer::is_effect_layer(layer) {
+            let Some(adjs) = photocraft_doc::hr_effect_layer::pointwise(layer, self.cx.mode) else {
+                return Err(Unsupported(format!("Adjustment Layer `{}` clipped to a layer (composited on the CPU)", layer.name)));
+            };
+            let before = self.retain(base);
+            let mut adjusted = base;
+            for a in adjs.iter() {
+                adjusted = self.adjust(a, adjusted)?;
+            }
+            let mut p = Pass::new(Kernel::AdjMix, 0);
+            p.a = Some(before);
+            p.b = Some(adjusted);
+            p.mode = layer.blend;
+            (p.opacity, p.fill) = (opacity, 1.0);
+            p.mask = self.mask_use(layer);
+            return Ok(self.emit(p));
+        }
         if let LayerContent::Adjustment(adj) = &layer.content {
             let before = self.retain(base);
             let adjusted = self.adjust(adj, base)?;
@@ -804,6 +828,45 @@ impl<'a> Planner<'a> {
         p.opacity = opacity;
         p.flags = gamma_flag(layer);
         p.extra[3] = photocraft_compose::text_gamma(layer);
+        Ok(self.emit(p))
+    }
+
+    /// fork(live-effects): compose::hr_effect_layer::composite on the GPU: plain colour adjustments run
+    /// here as adjustment layers do; a rendered stack replaces the picture below by a premultiplied
+    /// mix (Normal only; other modes composite on the CPU).
+    fn hr_effect_layer(&mut self, layer: &'a Layer, clipped: Vec<&'a Layer>, backdrop: Slot, opacity: f32) -> Result<Slot, Unsupported> {
+        let before = self.retain(backdrop);
+        let mut out = match photocraft_doc::hr_effect_layer::pointwise(layer, self.cx.mode) {
+            Some(adjs) => {
+                let mut adjusted = backdrop;
+                for a in adjs.iter() {
+                    adjusted = self.adjust(a, adjusted)?;
+                }
+                for c in clipped {
+                    adjusted = self.atop(c, adjusted)?;
+                }
+                let mut p = Pass::new(Kernel::AdjMix, 0);
+                p.a = Some(before);
+                p.b = Some(adjusted);
+                p.mode = layer.blend;
+                (p.opacity, p.fill) = adjustment_fill(layer, opacity);
+                p.mask = self.mask_use(layer);
+                return Ok(self.emit(p));
+            }
+            None if layer.blend == BlendMode::Normal => {
+                self.release(backdrop);
+                self.content(layer)?
+            }
+            None => return Err(Unsupported(format!("Adjustment Layer `{}` in a blend mode (composited on the CPU)", layer.name))),
+        };
+        for c in clipped {
+            out = self.atop(c, out)?;
+        }
+        let mut p = Pass::new(Kernel::Lerp, 0);
+        p.a = Some(before);
+        p.b = Some(out);
+        p.opacity = opacity;
+        p.mask = self.mask_use(layer);
         Ok(self.emit(p))
     }
 

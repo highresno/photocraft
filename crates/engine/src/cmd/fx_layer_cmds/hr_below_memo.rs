@@ -10,33 +10,37 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use photocraft_doc::{Document, Layer};
+use photocraft_doc::{Document, Layer, SmartContentsId};
 use photocraft_geom::Rect;
 use photocraft_raster::Surface;
 
 struct Below {
+    /// fork(live-effects): the Adjustment Layer it was made for: each keeps its own, so two stacked ones
+    /// don't take each other's (they did, and every dab composited the whole board twice).
+    contents: SmartContentsId,
     doc: Document,
     area: Rect,
     surface: Surface,
 }
 
 static BELOW: Mutex<Vec<Below>> = Mutex::new(Vec::new());
-const KEPT: usize = 4;
+/// At most this many pictures, within `smart_cmds::hr_budget::below` bytes (sized by the RAM).
+const KEPT: usize = 16;
 
 /// `below` composited over `area` in `doc`'s pixel format, as `photocraft_compose::composite_to_surface`.
-pub(super) fn composite(doc: &Document, below: &[Layer], area: Rect) -> Surface {
+pub(super) fn composite(doc: &Document, below: &[Layer], area: Rect, contents: SmartContentsId) -> Surface {
     let fmt = doc.pixel_format();
     let mut d = doc.clone();
     d.layers = below.to_vec();
     let found = {
-        let mut kept = BELOW.lock().unwrap_or_else(PoisonError::into_inner);
-        let best = kept
-            .iter()
-            .enumerate()
-            .filter(|(_, m)| m.area == area && m.surface.format() == fmt)
-            .filter_map(|(i, m)| Some((i, crate::layer_multi_cmds::step_damage(&m.doc, &d)?.intersect(&area))))
-            .min_by_key(|(_, r)| r.size().area());
-        best.map(|(i, r)| (kept.remove(i).surface, r))
+        let kept = BELOW.lock().unwrap_or_else(PoisonError::into_inner);
+        // Its own picture first (the usual case: something below it changed a little), else the
+        // nearest other one (a new or duplicated Adjustment Layer). Shared tiles: no copy.
+        let own = kept.iter().find(|m| m.contents == contents && m.area == area && m.surface.format() == fmt);
+        let near = |m: &Below| Some((m.surface.clone(), crate::layer_multi_cmds::step_damage(&m.doc, &d)?.intersect(&area)));
+        own.and_then(near).or_else(|| {
+            kept.iter().filter(|m| m.contents != contents && m.area == area && m.surface.format() == fmt).filter_map(near).min_by_key(|(_, r)| r.size().area())
+        })
     };
     let surface = match found {
         // Most of the picture changed: composite it whole.
@@ -50,8 +54,10 @@ pub(super) fn composite(doc: &Document, below: &[Layer], area: Rect) -> Surface 
         None => photocraft_compose::composite_to_surface(&d, area, fmt, None),
     };
     let mut kept = BELOW.lock().unwrap_or_else(PoisonError::into_inner);
-    kept.push(Below { doc: d, area, surface: surface.clone() });
-    while kept.len() > KEPT {
+    kept.retain(|m| m.contents != contents);
+    kept.push(Below { contents, doc: d, area, surface: surface.clone() });
+    let bytes = |m: &Below| m.surface.tile_count().saturating_mul(m.surface.format().bytes_per_pixel()).saturating_mul(photocraft_geom::TILE_SIZE as usize * photocraft_geom::TILE_SIZE as usize);
+    while kept.len() > 1 && (kept.len() > KEPT || kept.iter().map(bytes).sum::<usize>() > crate::smart_cmds::hr_budget::below()) {
         kept.remove(0);
     }
     surface

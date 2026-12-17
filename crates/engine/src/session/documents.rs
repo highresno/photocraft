@@ -17,6 +17,7 @@ pub fn move_item<T>(v: &mut Vec<T>, i: usize, to: usize) -> Option<usize> {
 
 impl Session {
     pub fn new() -> Self {
+        crate::fx_layer_cmds::hr_pointwise::register(); // fork(live-effects): Adjustment Layers of colour adjustments draw per tile
         Self::default()
     }
 
@@ -167,6 +168,7 @@ impl Session {
     pub fn add_document(&mut self, mut doc: Document, path: Option<String>) -> usize {
         crate::hr_retired_brush::drop_strokes(&mut doc); // fork(vector-tools): Vector Brush strokes leave quietly
         crate::cmd::hr_vector_fx::refresh(&mut doc); // fork(vector-effects): live Symmetry and Offset Path
+        crate::fx_layer_cmds::hr_pointwise::register(); // fork(live-effects)
         crate::fx_layer_cmds::adopt_styles(&mut doc); // fork(live-effects): free order from the start (UPSTREAM.md › Live Effects)
         crate::fx_layer_cmds::hr_adjust_layers::adopt_on_open(&mut doc); // fork(live-effects): adjustment layers open as Adjustment Layers (UPSTREAM.md › Adjustments are live effects)
         crate::cmd::hr_blur::adopt(&mut doc); // fork(pixel-effects): old blurs open as Blur types (UPSTREAM.md › One Blur effect)

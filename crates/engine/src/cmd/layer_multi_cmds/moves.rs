@@ -548,11 +548,31 @@ pub(crate) fn clip_to_rect(s: &mut photocraft_raster::Surface, dest: photocraft_
             s.fill_rect(tr, &px);
         } else if hit != tr {
             for r in rect_minus(tr, dest) {
-                s.fill_rect(r, &px);
+                // fork(live-effects): a tile already clear outside keeps its pointer, so a re-render
+                // of an Adjustment Layer differs from the last one only where it changed
+                // (UPSTREAM.md › Stacked Adjustment Layers redraw only what changed).
+                if !clear_in(s, c, r) {
+                    s.fill_rect(r, &px);
+                }
             }
         }
     }
     s.prune();
+}
+
+/// fork(live-effects): whether tile `c` of `s` holds only the empty pixel within `r` (inside the tile).
+fn clear_in(s: &photocraft_raster::Surface, c: photocraft_geom::TileCoord, r: photocraft_geom::Rect) -> bool {
+    let Some(t) = s.tile(c) else { return true };
+    let blank = s.default_bytes();
+    let (bpp, size) = (blank.len(), photocraft_geom::TILE_SIZE);
+    let tr = c.rect();
+    let r = r.intersect(&tr);
+    let bytes = t.bytes();
+    (r.y0..r.y1).all(|y| {
+        let (ly, lx0, lx1) = ((y - tr.y0) as usize, (r.x0 - tr.x0) as usize, (r.x1 - tr.x0) as usize);
+        let row = (ly * size as usize + lx0) * bpp..(ly * size as usize + lx1) * bpp;
+        bytes.get(row).is_some_and(|row| row.chunks_exact(bpp.max(1)).all(|p| p == blank))
+    })
 }
 
 /// Copy `r` from stored source tiles (at most one 256×256 buffer at a time). Empty source tiles stay default.

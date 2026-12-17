@@ -76,6 +76,11 @@ pub(crate) fn branchless_floor(x: f32) -> f32 {
 /// 100% the special eight ([`psblend::fill_is_special`]) blend a result pulled toward the mode's
 /// neutral colour, as a pixel layer does (#9501); for every other mode Fill is in `ks`.
 fn blend_back(backdrop: &mut [[f32; 4]], adjusted: &[[f32; 4]], ks: impl Iterator<Item = f32>, mode: BlendMode, fill: f32) {
+    blend_back_rgb(backdrop, adjusted, ks, mode, fill);
+}
+
+/// fork(live-effects): [`blend_back`] for the Adjustment Layer's colour adjustments (hr_effect_layer).
+pub(crate) fn blend_back_rgb(backdrop: &mut [[f32; 4]], adjusted: &[[f32; 4]], ks: impl Iterator<Item = f32>, mode: BlendMode, fill: f32) {
     for ((b, a), k) in backdrop.iter_mut().zip(adjusted).zip(ks) {
         if k <= 0.0 {
             continue;
@@ -345,6 +350,10 @@ pub(crate) fn composite_pixel_layer(layer: &Layer, surf: &Surface, backdrop: &mu
 
 pub(crate) fn composite_layer_plain(layer: &Layer, clipped: &[Layer], backdrop: &mut Buffer, cx: &Ctx, scope: advanced::Scope) {
     let rect = backdrop.rect;
+    // fork(live-effects): an Adjustment Layer replaces the picture below (UPSTREAM.md › Adjustment Layers replace what is below).
+    if super::hr_effect_layer::is(layer) {
+        return super::hr_effect_layer::composite(layer, clipped, backdrop, cx);
+    }
     // A TSL-off stroke base that is transparent here can still have visible clipped siblings;
     // keep the full clipping path for it instead of the stroke-bounds shortcut. Other bases keep
     // the usual skip (their clipped layers vanish with them).
@@ -595,6 +604,10 @@ pub(crate) fn composite_atop(layer: &Layer, base: &mut Buffer, cx: &Ctx) {
 
 fn composite_atop_any(layer: &Layer, base: &mut Buffer, cx: &Ctx) {
     let rect = base.rect;
+    // fork(live-effects): an Adjustment Layer clipped to a base (UPSTREAM.md › Adjustment Layers replace what is below).
+    if super::hr_effect_layer::is(layer) {
+        return super::hr_effect_layer::composite_atop(layer, base, cx);
+    }
     if let LayerContent::Adjustment(adj) = &layer.content {
         let mut adjusted = base.clone();
         cx.apply_adjustment(adj, &mut adjusted);

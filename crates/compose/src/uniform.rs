@@ -35,7 +35,7 @@ impl<'a> UniformAreas<'a> {
         // Hidden layers are not composited: one with an effect must not rule the shortcut out.
         for l in crate::visible_layers(&doc.layers) {
             // fork(live-effects): `live_active`: live filters show their own render (UPSTREAM.md › Live Effects).
-            let effects = l.effects.enabled && !l.effects.items.is_empty() || l.live_active();
+            let effects = l.effects.enabled && !l.effects.items.is_empty() || l.live_active() || photocraft_doc::hr_effect_layer::is_effect_layer(l); // fork(live-effects): Adjustment Layers
             if effects || l.vector_mask.is_some() || l.video.is_some() || l.blend == BlendMode::Dissolve {
                 return None;
             }

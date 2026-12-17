@@ -28,7 +28,11 @@ Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12
   Liquify, plug-ins and Image › Adjustments (incl. Desaturate, Auto Tone/Contrast/Color) add a
   live effect. A targeted mask/channel still gets edited directly. (› RAW Develop … as live Effects)
 - **Adjustment Layer** (After Effects style; Layer › New Adjustment Layer):
-  a layer whose Effects run on the composite of everything below it. (› Effect layers)
+  a layer whose Effects run on the composite of everything below it and replace it (opacity and
+  mask mix the result with what is below, as in After Effects). Clipped: it sees only its base.
+  In a Pass Through group it sees below the group; in any other group only the group. Colour-only
+  ones draw per tile like Photoshop's adjustment layers; slow ones render in the background; a
+  brush stroke under one shows while painting. (› Adjustment Layers replace what is below)
 - **Adjustments are effects** (2026-12-17): Curves, Levels … are in Effects › Pixel › Adjustments
   only; no Image › Adjustments, no Photoshop adjustment layer kinds, no Adjustments panel, no
   adjustment keys. Levels/Curves have an Auto menu (Tone, Contrast, Color). Alt-click on an effect
@@ -80,12 +84,23 @@ open with their effects moved into the list.
   remembered result; a move shifts the stages that move with the layer; global stages fall back
   to the normal loop. Layer effects there render with `photocraft_compose::hr_with_local_effects`
   (maps over the rect only). Under an Adjustment Layer `fx_layer_cmds/hr_below_memo.rs`
-  composites only what `step_damage` says changed below. Guards: the `*_looks_like_a_full_render`
+  composites only what `step_damage` says changed below, one remembered picture per Adjustment
+  Layer (by contents id; stacked ones used to take each other's). Guards: the `*_looks_like_a_full_render`
   tests in `fx_layer_cmds/hr_perf_tests.rs` (also the ignored timing runs).
   Up-to-date check: `hr_shown` (stamp of every input). Background: `hr_live_async` (switched on
   only in `apps/photocraft/src/main.rs`; tests/CLI render inline). Rough drag preview:
   `hr_live_draft`. Fill split: `hr_fill_split` + doc `hr_fill`. Effect drag between layers:
   `hr_transfer` (`layer.liveEffects.transfer`).
+  Adjustment Layers (2026-12-17): doc `hr_effect_layer.rs` (marker, `is_effect_layer`, the
+  per-tile resolver registry), compose `hr_effect_layer.rs` (replace mix, hooked at the top of
+  `composite_layer_plain` and `composite_atop_any`; guards in `native*.rs`, `uniform.rs`,
+  `cmyk*.rs`, `extents.rs`, `content.rs`), gpu `plan/planner.rs` `hr_effect_layer` (LUT passes +
+  AdjMix per tile, else Lerp; CPU fallback otherwise), engine `fx_layer_cmds/hr_pointwise.rs`
+  (which stacks draw per tile), `hr_below.rs` (what a layer sees: clip base, Pass Through),
+  `hr_psd_bake.rs` (PSD), `refresh_effect_layers_while_painting` (from `brush_cmds.rs`), cache
+  sizes `smart_cmds/hr_budget.rs`. `layer_multi_cmds/moves.rs` `clip_to_rect` keeps tiles that
+  are already clear (so a re-render changes tile pointers only where it changed).
+  Guards: `fx_layer_cmds/hr_effect_layer_tests.rs` (+ ignored timing run).
 - **Commands.** `layer.new.effectLayer`, `layer.liveEffects.stackStyle`, `.setStyle`,
   `.duplicate`, `.stageMask` (actions enable/disable/toggle/clear/invert/fromSelection/add/
   subtract/intersect/options), `.transfer`; existing `layer.smartFilter.*` and
@@ -148,7 +163,10 @@ open with their effects moved into the list.
   smart-object marker `photocraft-effect-layer`; PSD private keys `photoMulti<key>` (in `lfx2`) and
   block `phLy`. No preferences of its own (the background render switch is code, in `main.rs`).
   Memos: `MEMOS` (256 Adjustment Layers), `LIVE_MEMOS` (1024 layers), `hr_incremental::MEMOS`
-  (last render of 8 lists, 3 GB), `hr_below_memo::BELOW` (4 pictures); Edit › Purge clears them.
+  (last render of 16 lists), `hr_below_memo::BELOW` (one per Adjustment Layer, up to 16),
+  `stack_cache` (64 stages), `hr_pointwise::MEMO` (64 resolved lists); byte budgets from the RAM
+  (`smart_cmds/hr_budget.rs`: stages 1/16, partial re-renders 1/8, pictures below 1/32, never
+  below the old fixed sizes). Edit › Purge clears them.
 - **Shared maps**: `hr_labels.rs` (`FEATURES` Effects rows, `WORDS` Layer Style/Smart Filter →
   Effects, `exact`, `top_menu` Filter → Effects), `GLOSSARY.md` › Effects and masks,
   `COMPONENTS.md` (Effects menu, effect settings in Properties, Adjustment Layer test).
@@ -216,12 +234,14 @@ open with their effects moved into the list.
   shared (`hr_fx_rows`, 2026-12-12); the data is not converted, so the clicks still differ.
 - PSD export bakes anything Photoshop can't express (effects between filters, painted effect
   masks, channel limits) into pixels; Photo restores it from `phLy` only.
-- An Adjustment Layer is unknown to PSD export (empty placed layer) and Edit Contents, unless its
-  effects are all Photoshop adjustments (then written as adjustment layers).
-- An Adjustment Layer renders on the CPU through the effect stack: Curves/Levels on everything
-  below are slower than Photoshop's adjustment layers were (those ran per tile and on the GPU).
-  Fast path for pure colour adjustments is the open next step (2026-12-17).
-- A brush stroke under an Adjustment Layer shows when the stroke ends.
+- PSD export writes an Adjustment Layer that isn't all Photoshop adjustments as its rendered
+  pixels (Photoshop can't change it live); Imagine restores it from `phLy`. Edit Contents does
+  nothing on one.
+- An Adjustment Layer with a blur or other non-colour effect renders the whole stack on the CPU
+  (partially after the first render). 24 MP test build: 1 layer ~35 ms per dab, 2 stacked ~80 ms,
+  3 stacked ~110 ms. Colour-only ones are per tile (~11 ms per dab with 5 of them).
+- The GPU path for Adjustment Layers (`planner.rs` `hr_effect_layer`) was planned but not run in
+  the cloud (no GPU); a non-Normal blend on a rendered one falls back to the CPU compositor.
 - Partial re-renders use one changed rectangle: two dabs far apart re-run the box around both.
   A stage that reads the whole picture (centred distortions, Gradient/Pattern Overlay, Rim Light,
   Shadows/Highlights…) runs whole, and everything above it too.
@@ -246,6 +266,11 @@ open with their effects moved into the list.
   `rows`); a group's arrow opens and closes its Effects row with its contents.
 - 2026-12-17: several effects selected (Ctrl/Shift-click, `hr_fx_select`); Ctrl+D duplicates them.
 - 2026-12-17: right-click menus on effect rows and the "Effects" row (`hr_fx_menu`).
+- 2026-12-17: Adjustment Layers replace what is below (was drawn over it: 50 % alpha became
+  75 %), clipped = base only, Pass Through groups reach below, colour-only ones per tile (old
+  adjustment layers convert on open again), background/rough renders, stroke shows while painting,
+  stacked ones redraw only around the edit (2 stacked at 24 MP 1.65 s → ~80 ms per dab), caches
+  by RAM, Global Light refreshes them, PSD bakes the rest.
 - 2026-12-15: partial re-renders (`hr_incremental`, `hr_below_memo`): a dab under 20 Effects
   1.9 s → 0.14 s, under an Adjustment Layer 3.7 s → 0.19 s (3 MP, test build).
 - 2026-12-15: Scale Effects / Image Size scale live pixel effects' pixel sizes too

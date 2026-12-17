@@ -71,7 +71,12 @@ pub(crate) fn render(doc: &Document, id: LayerId) -> Option<Surface> {
     }
     let scaler = SCALER.get()?;
     let l = doc.layer(id)?;
-    let sm = l.effects.live.as_deref()?;
+    // fork(live-effects): an Adjustment Layer's own list too (UPSTREAM.md › Adjustment Layers render in the background).
+    let effect_layer = fx::is_effect_layer(l);
+    let sm = match &l.content {
+        photocraft_doc::LayerContent::Smart(sm) if effect_layer => sm,
+        _ => l.effects.live.as_deref()?,
+    };
     let shown = |f: &&photocraft_doc::SmartFilter| sm.filters_enabled && f.visible && !photocraft_doc::is_vector_filter(f);
     let k = sm
         .smart_filters
@@ -89,7 +94,10 @@ pub(crate) fn render(doc: &Document, id: LayerId) -> Option<Surface> {
             m.surface = photocraft_compose::proxy::downsample(&m.surface, k);
         }
         fx::scale_stage_effects(pl, 1.0 / k as f32);
-        let live = pl.effects.live.as_deref_mut()?;
+        let live = match &mut pl.content {
+            photocraft_doc::LayerContent::Smart(sm) if effect_layer => sm,
+            _ => pl.effects.live.as_deref_mut()?,
+        };
         if let Some(m) = live.filter_mask.as_mut() {
             m.surface = photocraft_compose::proxy::downsample(&m.surface, k);
         }
@@ -97,7 +105,10 @@ pub(crate) fn render(doc: &Document, id: LayerId) -> Option<Surface> {
             (scaler.scale)(&f.command, &mut f.params, k);
         }
     }
-    let sm = proxy.layer(id)?.effects.live.as_deref()?.clone();
+    let sm = match &proxy.layer(id)?.content {
+        photocraft_doc::LayerContent::Smart(sm) if effect_layer => sm.clone(),
+        _ => proxy.layer(id)?.effects.live.as_deref()?.clone(),
+    };
     let small = crate::smart_cmds::render_in_ctx(&proxy, &sm, &crate::jobs::JobCtx::new()).ok()??;
     let k = f64::from(k);
     Some(photocraft_algo::resample::resize_surface(&small, k, k, photocraft_algo::resample::Resample::Bilinear))

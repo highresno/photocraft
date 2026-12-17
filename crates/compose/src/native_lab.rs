@@ -33,6 +33,7 @@ fn simple(layer: &Layer) -> bool {
         && layer.vector_mask.as_ref().is_none_or(|v| !v.enabled)
         && !crate::effects::has_effects(layer)
         && !layer.live_active() // fork(live-effects): live filters (UPSTREAM.md › Live Effects)
+        && !photocraft_doc::hr_effect_layer::is_effect_layer(layer) // fork(live-effects): Adjustment Layers replace what is below
         && layer.excluded_channels == 0
         && layer.blend_if.is_default()
         && layer.advanced.is_default()

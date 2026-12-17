@@ -50,6 +50,7 @@ mod content;
 mod ctx;
 mod extents;
 mod fx_cache;
+mod hr_effect_layer; // fork(live-effects): Adjustment Layers replace what is below
 pub use fx_cache::hr_with_local_effects; // fork(live-effects)
 // fork(live-effects): Ignore Artboard Edges (UPSTREAM.md › Effects ignore artboard edges).
 pub mod hr_canvas_edges;

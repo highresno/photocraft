@@ -34,6 +34,8 @@ pub fn layer_bounds(layer: &Layer, canvas: Rect) -> Rect {
             }
         }),
         LayerContent::Fill(_) => canvas,
+        // fork(live-effects): an Adjustment Layer works over the whole picture below (UPSTREAM.md › Adjustment Layers replace what is below).
+        LayerContent::Smart(_) if photocraft_doc::hr_effect_layer::is_effect_layer(layer) => canvas,
         _ => {
             let b = layer.surface().map_or(Rect::EMPTY, bounds::content_bounds);
             let b = match &layer.content {
@@ -412,6 +414,8 @@ pub fn composite_bounds(layer: &Layer, canvas: Rect) -> Option<Rect> {
             acc
         }
         LayerContent::Adjustment(_) => Rect::EMPTY,
+        // fork(live-effects): so does a colour-only Adjustment Layer (UPSTREAM.md › Adjustment Layers replace what is below).
+        LayerContent::Smart(_) if photocraft_doc::hr_effect_layer::acts_as_adjustment(layer) => Rect::EMPTY,
         _ => layer_bounds(layer, canvas),
     };
     if own.is_empty() {
@@ -478,9 +482,11 @@ fn join(a: Rect, b: Rect) -> Rect {
 /// which moves with the layer, for that.
 pub fn change_bounds_in(layers: &[Layer], k: usize, ancestors: &Ancestors, depth: photocraft_color::SampleType, canvas: Rect) -> Option<Rect> {
     let layer = layers.get(k)?;
-    if layer.clipped && matches!(layer.content, LayerContent::Adjustment(_)) {
+    // fork(live-effects): a colour-only Adjustment Layer reaches as far as an adjustment layer (UPSTREAM.md › Adjustment Layers replace what is below).
+    let adjusts = |l: &Layer| matches!(l.content, LayerContent::Adjustment(_)) || photocraft_doc::hr_effect_layer::acts_as_adjustment(l);
+    if layer.clipped && adjusts(layer) {
         let base = layers.get(..k)?.iter().rev().find(|l| !l.clipped)?;
-        if matches!(base.content, LayerContent::Adjustment(_)) {
+        if adjusts(base) {
             return None;
         }
         if let Some((outer, g)) = ancestors.last()
@@ -494,15 +500,17 @@ pub fn change_bounds_in(layers: &[Layer], k: usize, ancestors: &Ancestors, depth
         }
         return change_bounds(base, canvas);
     }
+    if adjusts(layer) {
+        return adjustment_reach(layers, k, ancestors, depth, canvas);
+    }
     match &layer.content {
-        LayerContent::Adjustment(_) => adjustment_reach(layers, k, ancestors, depth, canvas),
         LayerContent::Group(g) if layer.blend == BlendMode::PassThrough && !layer.live_group() && !layer.clipped && change_bounds(layer, canvas).is_none() => {
             // Its own pixels, plus where each adjustment inside reaches.
             let mut acc = composite_bounds(layer, canvas)?;
             let mut inner = ancestors.to_vec();
             inner.push((layers, k));
             for (j, c) in g.children.iter().enumerate() {
-                if matches!(c.content, LayerContent::Adjustment(_)) || matches!(c.content, LayerContent::Group(_)) && c.blend == BlendMode::PassThrough {
+                if adjusts(c) || matches!(c.content, LayerContent::Group(_)) && c.blend == BlendMode::PassThrough {
                     acc = join(acc, change_bounds_in(&g.children, j, &inner, depth, canvas)?);
                 }
             }
@@ -639,6 +647,8 @@ pub fn transparent_outside(layer: &Layer) -> bool {
         LayerContent::Group(g) if !layer.live_group() => g.children.iter().filter(|c| c.visible).all(transparent_outside),
         // Fill layers cover the canvas (their bounds); adjustments draw nothing of their own.
         LayerContent::Fill(_) | LayerContent::Adjustment(_) => true,
+        // fork(live-effects): an Adjustment Layer's bounds are the canvas (layer_bounds).
+        LayerContent::Smart(_) if photocraft_doc::hr_effect_layer::is_effect_layer(layer) => true,
         _ => layer.surface().is_none_or(|s| s.format().alpha && s.default_pixel().last().is_some_and(|a| *a <= 0.0)),
     }
 }

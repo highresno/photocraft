@@ -38,6 +38,10 @@ fn stack_supported(layers: &[Layer], depth: u32) -> bool {
 }
 
 fn layer_supported(l: &Layer, depth: u32) -> bool {
+    // fork(live-effects): Adjustment Layers stay on the RGB compositor (UPSTREAM.md › Adjustment Layers replace what is below).
+    if photocraft_doc::hr_effect_layer::is_effect_layer(l) {
+        return false;
+    }
     let plain = l.opacity.is_finite() && l.drawn_fill().is_finite() && l.excluded_channels == 0 && l.blend_if.is_default();
     // Effects on an adjustment layer (which has no pixels of its own to shape them) stay on the RGB
     // compositor.

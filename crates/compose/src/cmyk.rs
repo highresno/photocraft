@@ -111,7 +111,8 @@ fn cmyk_pixels(l: &Layer) -> bool {
 }
 
 fn layer_supported(l: &Layer, clipped: &[Layer], depth: u32) -> bool {
-    if !plain(l) || advanced::clips_individually(l, clipped) {
+    // fork(live-effects): Adjustment Layers stay on the RGB compositor (UPSTREAM.md › Adjustment Layers replace what is below).
+    if !plain(l) || advanced::clips_individually(l, clipped) || photocraft_doc::hr_effect_layer::is_effect_layer(l) {
         return false;
     }
     let content = match &l.content {

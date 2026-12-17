@@ -10,7 +10,7 @@ use photocraft_doc::{Adjustment, Document, Layer, LayerContent, LayerId, LayerMa
 use serde_json::{Value, json};
 
 /// The adjustments Photoshop has as adjustment layers: these round-trip through a PSD.
-const LAYER_KINDS: &[&str] = &[
+pub(super) const LAYER_KINDS: &[&str] = &[
     "brightnessContrast",
     "levels",
     "curves",

@@ -280,7 +280,7 @@ pub(super) fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
             memos.push(m);
             drop(memos);
             let (raw, owner) = shown(raw);
-            return FxSource { key, below: Vec::new(), raw, owner, area: doc.bounds() };
+            return FxSource { key, below: Vec::new(), raw, owner, area: doc.bounds(), contents: sm.contents_id };
         }
     }
     drop(memos);
@@ -300,7 +300,7 @@ pub(super) fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
     }
     drop(memos);
     let (raw, owner) = shown(raw);
-    FxSource { key, below: Vec::new(), raw, owner, area: doc.bounds() }
+    FxSource { key, below: Vec::new(), raw, owner, area: doc.bounds(), contents: sm.contents_id }
 }
 
 /// Re-render the live filters of every layer whose pixels changed (or that has no render yet).

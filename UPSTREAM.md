@@ -67,6 +67,36 @@ the same commit. Format:
   `smart_cmds/hr_incremental.rs` (`BUDGET` → `hr_budget::incremental()`, `LISTS` 16).
 - On sync: if upstream changes `stack_cache`'s budget, keep the call to `hr_budget::stages()`.
 
+### Adjustment Layers replace what is below (since 2026-12-17)
+- What: an Adjustment Layer now replaces the picture below with its Effects' version of it; its
+  opacity and mask mix the two (After Effects). It used to draw its render over the picture below,
+  so transparency counted twice (an empty one turned 50 % alpha into 75 %, a blur on a
+  transparent document kept the sharp edge). A clipped one sees only its base layer (it used to
+  see every layer below). In a Pass Through group it sees below the group; in any other group
+  only the group. One whose Effects are all plain colour adjustments (the 16 Photoshop kinds, at
+  Normal and full strength, no masks of their own) draws per tile like Photoshop's adjustment
+  layers, on the GPU through the LUT passes: nothing to render, 5 of them at 24 MP cost ~11 ms per
+  brush dab. Slow ones render in the background with a rough preview while dragging (as live
+  Effects). Stacked ones redraw only around an edit: each keeps its own picture of what is below
+  (they took each other's), and a re-render keeps the tiles that didn't change. A Global Light
+  change re-renders them. 24 MP, test build, Gaussian + Hue/Sat + Curves + Unsharp each: 2 stacked
+  1.65 s → ~80 ms per dab, 3 stacked ~110 ms.
+- Why: Magnus (2026-12-17, research "Research Adjustment Layer quality and speed", then "Kjør alle
+  fixer"): it should work like After Effects and stay fast. His choices: clipped = base only; a
+  Pass Through group reaches below; old files convert once colour-only ones are fast.
+- Files: doc `hr_effect_layer.rs` (marker, `is_effect_layer`, per-tile resolver registry,
+  `acts_as_adjustment`); compose `hr_effect_layer.rs` (replace mix), hooks in `composite.rs`
+  (`composite_layer_plain`, `composite_atop_any`, `blend_back_rgb`), guards in `native.rs`,
+  `native_lab.rs`, `uniform.rs`, `cmyk.rs`, `cmyk_split.rs`, `extents.rs` (bounds, damage reach
+  like an adjustment for colour-only ones), `content.rs`; gpu `plan/planner.rs`
+  (`hr_effect_layer`, `atop_any` arm); engine `fx_layer_cmds.rs` (`refresh_all`, `effect_stamp`,
+  Global Light in the memo, `stale_effect_layers`), `fx_layer_cmds/hr_below.rs`,
+  `hr_pointwise.rs`, `hr_below_memo.rs` (one picture per layer), `hr_live.rs`,
+  `hr_effect_layer_tests.rs`, `session/documents.rs` (register), `hr_live_async.rs`,
+  `hr_live_draft.rs`, `layer_multi_cmds/moves.rs` (`clip_to_rect` keeps clear tiles).
+- On sync: the compose hooks are at the top of two upstream functions; keep them first. If
+  upstream changes `clip_to_rect`, keep the `clear_in` check. Area doc: `docs/fork/live-effects.md`.
+
 ### Adjustments are live effects (since 2026-12-17)
 - What: Curves, Levels, Hue/Saturation and the other adjustments live only as live effects, in
   Effects › Pixel › Adjustments (first in the tab, Image › Adjustments' old order and separators;

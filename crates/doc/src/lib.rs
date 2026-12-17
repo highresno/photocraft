@@ -16,6 +16,7 @@ pub mod comps;
 pub mod effects;
 pub mod frame;
 pub mod hr_anim; // fork(animation): UPSTREAM.md › Animation mode
+pub mod hr_effect_layer; // fork(live-effects): UPSTREAM.md › Adjustment Layers replace what is below
 pub mod hr_builds; // fork(smart-objects-io): UPSTREAM.md › Imagine files (.imagine) with build stamp
 pub mod hr_anim_params; // fork(animation, live-effects): UPSTREAM.md › Keyframes for every Effect
 pub mod hr_fill; // fork(live-effects): UPSTREAM.md › Fill hides the layer, not its Effects

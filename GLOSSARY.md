@@ -49,7 +49,9 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Linked Duplicate, linked shape, Follow Position, Reset Position, Unlink | `hr_linked` (XMP `hrphoto:linkedShape` / `linkedFree`); commands `layer.hrLinkedDuplicate`, `layer.hrUnlinkShape`, `layer.hrLinkFollow` | `crates/engine/src/cmd/hr_linked.rs`, `panels/hr_linked_ui.rs` | Blender: linked data / Alt+D; Illustrator: symbol instance; Figma: component instance. Not a Smart Object (those share whole contents) |
 | Pixel layer | `LayerContent::Raster` | `crates/doc` | |
 | Type layer | `LayerContent::Text` | `crates/doc` | Text layer |
-| Adjustment Layer (After Effects style) | effect layer, `fx_layer_cmds::is_effect`, `layer.new.effectLayer` | `crates/engine/src/cmd/fx_layer_cmds.rs` | |
+| Adjustment Layer (After Effects style) | effect layer, `photocraft_doc::hr_effect_layer::is_effect_layer`, `layer.new.effectLayer`; replaces the picture below (`compose::hr_effect_layer`) | `crates/engine/src/cmd/fx_layer_cmds.rs` | |
+| Colour-only Adjustment Layer (draws per tile) | `fx_layer_cmds::hr_pointwise::resolve` | compositor + GPU LUT passes, no render kept | |
+| What an Adjustment Layer sees | `fx_layer_cmds::hr_below::below` (clip base; Pass Through reaches below the group) | | |
 | Adjustments (Effects › Pixel group: Curves, Levels …) | `image.adjustments.*` live effects | `crates/ui-egui/src/menus/hr_adjust_menu.rs` | Image › Adjustments (gone 2026-12-17) |
 | Adjustment layer (Photoshop kind) | `LayerContent::Adjustment` (only while a file opens and in PSD saves; opened ones become Adjustment Layers, `hr_adjust_layers`) | `crates/doc` | Curves Layer, Levels Layer … (gone 2026-12-17) |
 | Smart Object | `LayerContent::Smart` | `crates/doc` | kind chip SMO |

@@ -97,7 +97,8 @@ pub(crate) fn defer(contents: SmartContentsId) -> bool {
 
 /// What layer `l`'s Effects render from (fork(live-effects): shared with the up-to-date check, hr_shown).
 fn stamp(doc: &Document, l: &Layer) -> [u8; 32] {
-    fx::hr_shown::stamp(doc, l)
+    // fork(live-effects): an Adjustment Layer's render follows the layers below it too.
+    fx::effect_stamp(doc, l).unwrap_or_else(|| fx::hr_shown::stamp(doc, l))
 }
 
 /// Render the Effects of `ids` in `doc` on a worker, replacing any render still running for them.
@@ -125,11 +126,19 @@ pub(crate) fn schedule(doc: &Document, ids: &[LayerId]) {
             move || {
                 let mut d = (*snapshot).clone();
                 let started = web_time::Instant::now();
-                let r = fx::refresh_live_layer_in(&mut d, id, &ctx).map_err(|e| e.to_string()).map(|_| {
-                    d.layer(id).and_then(|l| l.effects.live.as_deref()).and_then(|sm| sm.cache.clone())
+                // fork(live-effects): an Adjustment Layer renders its own list over the layers below it.
+                let effect = d.layer(id).and_then(|l| match &l.content {
+                    photocraft_doc::LayerContent::Smart(sm) if fx::is_effect(sm) => Some(sm.clone()),
+                    _ => None,
                 });
-                if let Some(sm) = d.layer(id).and_then(|l| l.effects.live.as_deref()) {
-                    timed(sm.contents_id, started.elapsed());
+                let r = match &effect {
+                    Some(sm) => crate::smart_cmds::render_in_ctx(&d, sm, &ctx).map_err(|e| e.to_string()),
+                    None => fx::refresh_live_layer_in(&mut d, id, &ctx).map_err(|e| e.to_string()).map(|_| {
+                        d.layer(id).and_then(|l| l.effects.live.as_deref()).and_then(|sm| sm.cache.clone())
+                    }),
+                };
+                if let Some(c) = effect.as_ref().map(|sm| sm.contents_id).or_else(|| d.layer(id).and_then(|l| l.effects.live.as_deref()).map(|sm| sm.contents_id)) {
+                    timed(c, started.elapsed());
                 }
                 let _ = tx.send(r);
             }
@@ -183,10 +192,18 @@ pub(crate) fn install(s: &mut Session) {
             }
         };
         let mut doc = (*state.doc).clone();
-        if let Some(live) = doc.layer_mut(layer).and_then(|l| l.effects.live.as_deref_mut()) {
-            live.cache = Some(px);
+        match doc.layer_mut(layer).map(|l| (&mut l.content, &mut l.effects)) {
+            // fork(live-effects): an Adjustment Layer shows its render as its contents.
+            Some((photocraft_doc::LayerContent::Smart(sm), _)) if fx::is_effect(sm) => sm.cache = Some(px),
+            Some((_, effects)) => {
+                if let Some(live) = effects.live.as_deref_mut() {
+                    live.cache = Some(px);
+                }
+            }
+            None => {}
         }
         fx::hr_shown::note(&doc, layer); // fork(live-effects): the layer shows this render now
+        fx::note_effect_shown(&doc, layer); // fork(live-effects): an Adjustment Layer too
         let doc = std::sync::Arc::new(doc);
         let clean = state.saved_revision == state.revision;
         let before = std::mem::replace(&mut state.doc, doc);
@@ -214,7 +231,8 @@ pub(crate) fn install(s: &mut Session) {
         }
         *last = Some(now);
     }
-    let stale = fx::stale_live(&state.doc);
+    let mut stale = fx::stale_live(&state.doc);
+    stale.extend(fx::stale_effect_layers(&state.doc)); // fork(live-effects): Adjustment Layers too
     if !stale.is_empty() {
         let doc = state.doc.clone();
         schedule(&doc, &stale);

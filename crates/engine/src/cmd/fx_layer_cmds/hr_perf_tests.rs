@@ -56,7 +56,7 @@ fn add_stack(s: &mut Session, id: LayerId) -> usize {
 }
 
 /// A layer with a picture on it (soft shapes and noise) filling the canvas.
-fn picture_layer(s: &mut Session, w: i32, h: i32) -> LayerId {
+pub(super) fn picture_layer(s: &mut Session, w: i32, h: i32) -> LayerId {
     s.execute("layer.new.layer", json!({})).unwrap();
     let id = s.active().unwrap().active_layer.unwrap();
     s.edit("picture", |doc, _| {
@@ -77,7 +77,7 @@ fn picture_layer(s: &mut Session, w: i32, h: i32) -> LayerId {
     id
 }
 
-fn timed(label: &str, f: impl FnOnce()) -> f64 {
+pub(super) fn timed(label: &str, f: impl FnOnce()) -> f64 {
     let t = Instant::now();
     f();
     let ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -85,7 +85,7 @@ fn timed(label: &str, f: impl FnOnce()) -> f64 {
     ms
 }
 
-fn dab(s: &mut Session, id: LayerId, x: i32, y: i32) {
+pub(super) fn dab(s: &mut Session, id: LayerId, x: i32, y: i32) {
     s.edit("dab", |doc, _| {
         let surf = doc.layer_mut(id).unwrap().surface_mut().unwrap();
         let fmt = surf.format();
@@ -160,7 +160,7 @@ fn shown_and_full(s: &Session, id: LayerId) -> (Vec<f32>, Vec<f32>) {
     (now, full)
 }
 
-fn assert_close(a: &[f32], b: &[f32], what: &str) {
+pub(super) fn assert_close(a: &[f32], b: &[f32], what: &str) {
     assert_eq!(a.len(), b.len());
     let worst = a.iter().zip(b).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
     assert!(worst < 2.0 / 255.0, "{what}: a partial re-render differs from a full one by {worst}");
