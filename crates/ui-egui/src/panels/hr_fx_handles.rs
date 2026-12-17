@@ -2,7 +2,7 @@
 //!
 //! While an effect's settings window is open, the points its settings place on the image get a
 //! handle there: Radial Blur's and Lens Flare's centre, Lighting Effects' light and target, and
-//! Path Blur's start and end, Progressive Blur's start and end. Drag a handle to move it; a press away from every handle moves the
+//! Path Blur's start and end, Progressive Blur's start and end, Motion Blur's arrow. Drag a handle to move it; a press away from every handle moves the
 //! nearest one there. The numeric fields stay in the window and follow along. Blur Gallery
 //! filters use their own pins (`blur_pins`).
 
@@ -25,7 +25,7 @@ fn points(fields: &Map<String, Value>) -> Vec<(usize, f64, f64)> {
         return Vec::new();
     }
     let num = |k: &str| fields.get(k).and_then(Value::as_f64).filter(|v| v.is_finite());
-    if let Some([s, e]) = progressive_points(fields) {
+    if let Some([s, e]) = progressive_points(fields).or_else(|| motion_points(fields)) {
         return vec![(3, s[0], s[1]), (4, e[0], e[1])];
     }
     PAIRS.iter().enumerate().filter_map(|(i, (x, y))| Some((i, num(x)?, num(y)?))).collect()
@@ -94,6 +94,14 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
         ctx.request_repaint();
         return true;
     }
+    if let Some([s, _]) = motion_points(f) {
+        // The arrow starts in the middle; its tip sets the direction and the length.
+        if i == 4 {
+            set_motion(f, b, s, [fx, fy]);
+            ctx.request_repaint();
+        }
+        return true;
+    }
     f.insert((*kx).into(), json!(round(fx)));
     f.insert((*ky).into(), json!(round(fy)));
     ctx.request_repaint();
@@ -148,6 +156,36 @@ fn set_progressive(f: &mut Map<String, Value>, b: [f64; 4], s: [f64; 2], e: [f64
     f.insert("angle".into(), json!(round(angle)));
     f.insert("start".into(), json!(round(pct(ps))));
     f.insert("end".into(), json!(round(pct(pe))));
+}
+
+/// fork(pixel-effects): Motion Blur's arrow (UPSTREAM.md › One Blur effect): from the middle of its
+/// bounds (the layer's pixels), pointing along its angle, as long as its Blur.
+const MOTION: &str = "filter.blur.motionBlur";
+
+fn motion_points(f: &Map<String, Value>) -> Option<[[f64; 2]; 2]> {
+    if f.get("__command").and_then(Value::as_str) != Some(MOTION) {
+        return None;
+    }
+    let b = bounds(f)?;
+    let num = |k: &str, d: f64| f.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d);
+    let (a, len) = (num("angle", 0.0).to_radians(), num("distance", 10.0));
+    let mid = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+    let tip = [mid[0] + a.cos() * len, mid[1] - a.sin() * len];
+    let frac = |p: [f64; 2]| [(p[0] - b[0]) / (b[2] - b[0]), (p[1] - b[1]) / (b[3] - b[1])];
+    Some([frac(mid), frac(tip)])
+}
+
+/// Motion Blur's angle and Blur from its arrow (fractions of `b`).
+fn set_motion(f: &mut Map<String, Value>, b: [f64; 4], s: [f64; 2], e: [f64; 2]) {
+    let (ps, pe) = (to_doc(b, s[0], s[1]), to_doc(b, e[0], e[1]));
+    let (dx, dy) = (pe[0] - ps[0], pe[1] - ps[1]);
+    let len = dx.hypot(dy);
+    if len < 1.0 {
+        return;
+    }
+    let round = |v: f64| (v * 10.0).round() / 10.0;
+    f.insert("angle".into(), json!(round((-dy).atan2(dx).to_degrees())));
+    f.insert("distance".into(), json!(round(len.clamp(1.0, 1000.0))));
 }
 
 /// fork(live-effects): the one look of on-image effect handles, shared with Lens Flare (`hr_flare_pins`):
@@ -223,6 +261,24 @@ mod tests {
         assert!(e[1] > s[1], "blur grows downward: {s:?} {e:?}");
         set_progressive(&mut f, [0.0, 0.0, 400.0, 200.0], s, e);
         for (k, v) in [("angle", -90.0), ("start", 30.0), ("end", 80.0)] {
+            assert!((f[k].as_f64().unwrap() - v).abs() < 0.2, "{k}: {}", f[k]);
+        }
+    }
+
+    /// fork(pixel-effects): Motion Blur's arrow gives back the angle and Blur it shows.
+    #[test]
+    fn motion_arrow_round_trips_its_settings() {
+        let b = [0.0, 0.0, 400.0, 200.0];
+        let mut f = Map::new();
+        f.insert("__command".into(), json!(MOTION));
+        f.insert("__bounds".into(), json!(b));
+        f.insert("angle".into(), json!(30.0));
+        f.insert("distance".into(), json!(50.0));
+        let [s, e] = motion_points(&f).unwrap();
+        assert!(e[0] > s[0] && e[1] < s[1], "30° points up and right: {s:?} {e:?}");
+        f.insert("angle".into(), json!(0.0));
+        set_motion(&mut f, b, s, e);
+        for (k, v) in [("angle", 30.0), ("distance", 50.0)] {
             assert!((f[k].as_f64().unwrap() - v).abs() < 0.2, "{k}: {}", f[k]);
         }
     }
