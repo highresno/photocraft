@@ -589,6 +589,28 @@ pub fn reset_fields(app: &PhotocraftApp, fields: &mut Map<String, Value>) {
     }
 }
 
+/// fork(live-effects): `command`'s settings at their schema defaults (no remembered values), with its
+/// centre on `layer` where it has one: Reset to Defaults on an effect row (UPSTREAM.md › Effect rows in
+/// Layers).
+pub(crate) fn schema_defaults(app: &PhotocraftApp, command: &str, layer: Option<photocraft_doc::LayerId>) -> Option<Map<String, Value>> {
+    let spec = photocraft_engine::commands::find(command)?;
+    let mut fields = Map::new();
+    for p in parse_spec(spec.params) {
+        if let Some(v) = default_value(app, command, &p) {
+            fields.insert(p.key, v);
+        }
+    }
+    if let Some(st) = app.session.active()
+        && let Some(id) = layer
+        && let Some(centre) = photocraft_engine::cmd::hr_fx_centre::defaults(&st.doc, id, command)
+    {
+        fields.extend(centre);
+    }
+    // Keys a live effect keeps for itself (target, channels) are not settings to reset.
+    fields.remove("target");
+    Some(fields)
+}
+
 /// Open the command's schema dialog using current settings and editing target.
 pub fn open(app: &mut PhotocraftApp, command: &str) -> Option<u64> {
     let fields = fields_for(app, command)?; // fork(live-effects): split out for the Properties panel (UPSTREAM.md › Live Effects)

@@ -65,6 +65,8 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Fit All Artboards on Screen (Shift+F) | `view.hrFitAllArtboards`, `artboard_ui::fit_all_artboards` | `canvas/artboard_ui.rs` | Illustrator: Fit All in Window |
 | Finder (Layers search) | `hr_layers_finder` | `panels/hr_layers_finder.rs` | |
 | Expand all / Collapse all (Layers header toggle) | `hr_layers_finder::fold_button`; `layer.setExpanded` + `layer.setEffectsExpanded` with `all` | `panels/hr_layers_finder.rs` | Photoshop: Alt-click a group triangle; folds groups and effects lists alike |
+| Fold Effects (double-click on "Effects": hide the effect rows, the row stays) | `DocState::fx_rows_folded`; `layer.setEffectsExpanded` with `rows` | `panels/smart_ui.rs`, `panels/hr_fx_menu.rs` | After Effects: twirl an effect group closed |
+| Duplicate Effect (Ctrl+D on selected effect rows) | `layer.liveEffects.duplicate`, `hr_fx_select::duplicate` | `panels/hr_fx_select.rs` | After Effects: Edit › Duplicate (Ctrl+D) on effects |
 | Standard / Controls view (Layers) | `LayersPanelOptions::hr_controls` | `panels/hr_layers_controls.rs` | new 2026-12-08; Controls = row switches in the eye column |
 | Layer Stripes (Preferences › Appearance) | `interface.layerStripes` (`Interface::layer_stripes`), `hr_layer_stripes` | `panels/hr_layer_stripes.rs` | new 2026-12-09; zebra / alternating row colours; 5 = off |
 | Shy (layer) | `Layer::hr_shy`, `layer.setShy` | `crates/engine/src/cmd/hr_shy_cmds.rs`, `panels/hr_layers_controls.rs` | After Effects: Shy; panel-only, never hides on canvas |

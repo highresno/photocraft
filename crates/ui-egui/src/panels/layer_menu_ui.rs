@@ -229,6 +229,13 @@ pub fn show_effects(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, ac
     });
 }
 
+/// fork(live-effects): the layer style items of [`effects_entries`] but `skip`, for the "Effects" row's own
+/// menu, which has its own Copy/Paste/Delete/Hide (UPSTREAM.md › Effect rows in Layers).
+pub(crate) fn effects_items(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, skip: &[&str], actions: &mut Vec<(String, Value)>) {
+    let entries = effects_entries().into_iter().filter(|e| e.is_none_or(|(_, id)| !skip.contains(&id))).collect();
+    items(app, ui, l, false, entries, actions);
+}
+
 /// The command items of a layer menu, separators collapsed.
 fn items(app: &crate::PhotocraftApp, ui: &mut egui::Ui, l: &Layer, on_set: bool, entries: Vec<Entry>, actions: &mut Vec<(String, Value)>) {
     let mut last_sep = true;

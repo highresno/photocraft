@@ -4631,6 +4631,19 @@ the same commit. Format:
   `drop_on_row` take the doc, `keys` Ctrl+D, `multi_trash`, `run_all`), `panels/layer_row.rs`
   (passes the doc), `panels/layers.rs` (footer bin), `input/hr_layers_delete.rs`.
 - On sync: keep the branches if upstream changes `smart_ui.rs`'s selection, drops or `keys`.
+- Right-click menus (same day): on an effect row (acting on every selected effect): Effect
+  Settings…, Blending Options…, Duplicate (Ctrl+D), Delete, Hide/Show, Copy Effect(s), Paste
+  Effects, Move Up/Down, Edit Effect Mask, Clear Effect Mask (every live effect has its own
+  mask from the start, so "Add Mask" = edit it), Reset to Defaults (a layer style to its factory
+  settings, a filter to its schema defaults; mask and channels kept). On the "Effects" row: Add
+  Effect ▸ (the Effects menu), Copy All Effects, Paste Effects, Hide/Show All Effects, Delete All
+  Effects, Fold/Unfold Effects, then upstream's layer style items that apply to the whole list
+  (Blending Options, Apply All Effects, Global Light, Create Layer, Scale Effects). No Apply per
+  effect (destructive; Magnus). Paste onto another layer copies with `layer.liveEffects.transfer`
+  (copy), onto the same layer duplicates. Files: `panels/hr_fx_menu.rs` (new),
+  `panels/hr_fx_select.rs` (copy/paste, move steps), `panels/smart_ui.rs` (`filter_rows`
+  context menus; `fork_open_effect` pub(crate)), `dialogs/filter_dialog.rs` (`schema_defaults`),
+  `panels/layer_menu_ui.rs` (`effects_items`).
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Effects fold like a group (since 2026-12-09; was "Folded effects keep their Effects row", 12-08)

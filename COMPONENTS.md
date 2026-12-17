@@ -72,7 +72,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Effect page header (icon, name, delete, duplicate, Blending Options, eye) | `panels/hr_fx_props.rs` `effect_header` | layer, pixel and vector effects |
 | Effect settings window + Blending Options window | `panels/hr_fx_window.rs` | |
 | Effect rows in Layers (background, name, Add Effect plus) | `panels/hr_fx_rows.rs` | both effect row drawers |
-| Effect selection in Layers (several rows, Ctrl+D, multi-row commands, Copy/Paste Effect) | `panels/hr_fx_select.rs` | Effects list rows, keys, footer bin, right-click menu |
+| Effect selection in Layers (several rows, Ctrl+D, multi-row commands, Copy/Paste Effect) + its right-click menus | `panels/hr_fx_select.rs`, `panels/hr_fx_menu.rs` (`row_menu`, `header_menu`) | Effects list rows, keys, footer bin, right-click menu |
 | On-image effect handles (outline + line, ring, segment) | `panels/hr_fx_handles.rs` `strokes`, `ring`, `segment`; colours `hr_tokens::handle` | effect points and Lens Flare (not Blur Gallery pins) |
 | Live shape while its geometry is dragged + old-outline ghost | `tools/hr_live_shape.rs` (`display_doc`, `ghost`, `current_outline`) | any new tool that reshapes a shape feeds its path here instead of an outline-only preview |
 

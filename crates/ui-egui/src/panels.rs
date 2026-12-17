@@ -40,6 +40,7 @@ pub(crate) mod hr_focus_mode; // fork(panels): UPSTREAM.md › Focus mode
 pub(crate) mod hr_fx_handles; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_props; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_rows; // fork(live-effects): one painter for effect rows
+pub(crate) mod hr_fx_menu; // fork(live-effects): Effects list right-click menus (UPSTREAM.md › Effect rows in Layers)
 pub(crate) mod hr_fx_select; // fork(live-effects): several selected effects, Ctrl+D (UPSTREAM.md › Effect rows in Layers)
 pub(crate) mod hr_fx_window; // fork(live-effects): effect settings window, Blending Options
 pub(crate) mod hr_xform_props; // fork(transform): UPSTREAM.md › Reset Transform and turned box

@@ -274,6 +274,14 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         if index.is_none() && resp.double_clicked() && !eye_resp.hovered() {
             actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "rows": true})));
         }
+        // fork(live-effects): right-click menus: an effect's row acts on every selected effect, the "Effects" row on
+        // the whole list (UPSTREAM.md › Effect rows in Layers).
+        for r in std::iter::once(&resp).chain(name_resp.as_ref()) {
+            r.context_menu(|ui| match index {
+                Some(i) => crate::panels::hr_fx_menu::row_menu(app, ui, (doc, l, sm), i, one_list, actions),
+                None => crate::panels::hr_fx_menu::header_menu(app, ui, (doc, l, sm), folded, actions),
+            });
+        }
         fork_add_effect_plus(app, ui, l, rect, index.is_none() && one_list); // fork(live-effects): the "Effects" row's plus
         if let (Some(i), Some(r)) = (index, blend) {
             let blend_resp = ui.interact(r, ui.scope_id().with(("sf-blend", l.id.0, i)), Sense::click());
@@ -370,7 +378,7 @@ fn fork_select_effect(l: &Layer, index: Option<usize>, one_list: bool, actions: 
 
 /// fork(live-effects): a live effect's settings open in the overlay (UPSTREAM.md › Live Effects); anything else
 /// in its editor, as upstream.
-fn fork_open_effect(
+pub(crate) fn fork_open_effect(
     app: &mut PhotocraftApp,
     ctx: &egui::Context,
     (l, sm, i): (&Layer, &SmartObject, usize),
