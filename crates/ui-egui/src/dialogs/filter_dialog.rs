@@ -577,7 +577,8 @@ pub fn reset_fields(app: &PhotocraftApp, fields: &mut Map<String, Value>) {
     fields.retain(|k, _| k.starts_with("__") || !schema_keys.contains(k));
     // The eyedroppers' click order goes with the samples just dropped (Replace Color, #6280).
     fields.remove("__order");
-    for p in parse_spec(&spec) {
+    for p in crate::panels::hr_blur_ui::arrange(&command, parse_spec(&spec)) {
+        // fork(pixel-effects): a Blur type's own defaults (UPSTREAM.md › One Blur effect)
         if let Some(v) = default_value(app, &command, &p) {
             fields.insert(p.key, v);
         }
@@ -595,7 +596,8 @@ pub fn reset_fields(app: &PhotocraftApp, fields: &mut Map<String, Value>) {
 pub(crate) fn schema_defaults(app: &PhotocraftApp, command: &str, layer: Option<photocraft_doc::LayerId>) -> Option<Map<String, Value>> {
     let spec = photocraft_engine::commands::find(command)?;
     let mut fields = Map::new();
-    for p in parse_spec(spec.params) {
+    for p in crate::panels::hr_blur_ui::arrange(command, parse_spec(spec.params)) {
+        // fork(pixel-effects): a Blur type's own form (UPSTREAM.md › One Blur effect)
         if let Some(v) = default_value(app, command, &p) {
             fields.insert(p.key, v);
         }
@@ -632,7 +634,8 @@ pub(crate) fn fields_for(app: &mut PhotocraftApp, command: &str) -> Option<Map<S
     if command.starts_with("filter.") || PREVIEWED.contains(&command) || command == crate::select_mask_view::COMMAND {
         fields.insert("__preview".into(), json!(true));
     }
-    for p in parse_spec(spec.params) {
+    for p in crate::panels::hr_blur_ui::arrange(command, parse_spec(spec.params)) {
+        // fork(pixel-effects): a Blur type's own form (UPSTREAM.md › One Blur effect)
         if let Some(v) = default_value(app, command, &p) {
             fields.insert(p.key, v);
         }
@@ -1221,12 +1224,17 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     if cmd == crate::dialogs::hr_lights::LIGHTING {
         crate::dialogs::hr_lights::chooser(ui, f); // fork(pixel-effects): pick which light the fields edit
     }
-    for p in parse_spec(&spec) {
+    // fork(pixel-effects): a Blur type's form: its order, ranges and names (UPSTREAM.md › One Blur effect)
+    let label = |key: &str| crate::panels::hr_blur_ui::label(&cmd, key).unwrap_or_else(|| label(key));
+    for p in crate::panels::hr_blur_ui::arrange(&cmd, parse_spec(&spec)) {
         if crate::hr_trace_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(image-trace): Image Trace shows only the fields its mode uses
         }
         if crate::panels::hr_blur_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(pixel-effects): a Blur type's fixed setting (UPSTREAM.md › One Blur effect)
+        }
+        if !crate::panels::hr_blur_ui::section(ui, &cmd, &p.key) {
+            continue; // fork(pixel-effects): Lens's folded groups (UPSTREAM.md › One Blur effect)
         }
         if cmd == crate::dialogs::hr_shear_curve::SHEAR && p.key == "amount" {
             continue; // fork(pixel-effects): the curve editor below does what Amount did, and more
@@ -1274,16 +1282,17 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 } else {
                     ""
                 };
+                let unit = crate::panels::hr_blur_ui::unit(&cmd, &p.key).unwrap_or(unit); // fork(pixel-effects): One Blur effect
                 ui.scope(|ui| {
                     if !enabled {
                         ui.disable();
                     }
                     // fork(animation): in Properties the field can be keyframed (UPSTREAM.md › Keyframes for every Effect).
                     crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::fx_key_tag(ui.ctx(), &p.key));
-                    if uses_angle_dial(&cmd, &p.key) {
+                    if uses_angle_dial(&cmd, &p.key) || crate::panels::hr_blur_ui::dial(&cmd, &p.key) {
                         crate::widgets::angle_dial_row(ui, &label(&p.key), &mut v, min..=max);
                         ui.add_space(4.0);
-                    } else if uses_logarithmic_slider(min, max) {
+                    } else if uses_logarithmic_slider(min, max) || crate::panels::hr_blur_ui::log(&cmd, &p.key) {
                         // Keep one numeric field for direct entry and one log-scaled slider for
                         // wide ranges. slider_row would add a second, linear slider (#146).
                         ui.horizontal(|ui| {

@@ -43,3 +43,15 @@ pub fn toggle_section(ui: &mut Ui, id: &str, title: &str, on: Option<&mut bool>,
     }
     toggled
 }
+
+/// A [`toggle_section`] header with nothing inside: for a form drawn as one flat list (the Lens
+/// type of Blur), whose rows ask [`section_open`] whether to show. True while it is open.
+pub fn section_header(ui: &mut Ui, id: &str, title: &str, default_open: bool) -> bool {
+    toggle_section(ui, id, title, None, default_open, |_| {});
+    section_open(ui, id, default_open)
+}
+
+/// Whether the [`section_header`] `id`, drawn earlier in this `ui`, is open.
+pub fn section_open(ui: &Ui, id: &str, default_open: bool) -> bool {
+    egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), ui.make_persistent_id(id), default_open).is_open()
+}

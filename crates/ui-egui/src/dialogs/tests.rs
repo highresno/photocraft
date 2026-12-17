@@ -106,8 +106,8 @@ fn the_close_box_and_the_title_drag_keep_apart() {
     if !CLOSE_BOX {
         return;
     }
-    let mut h = dialog_harness(egui::vec2(1280.0, 800.0), "filter.blur.gaussianBlur");
-    let title = h.get_by_label("Gaussian Blur").rect();
+    let mut h = dialog_harness(egui::vec2(1280.0, 800.0), "filter.other.highPass"); // fork(pixel-effects): Gaussian is now "Blur", a word its field shares
+    let title = h.get_by_label("High Pass").rect();
     let x = h.get_by_label("Close").rect();
     let frame = rects(&h.ctx)[0];
     assert!((x.center().y - title.center().y).abs() < 2.0 && x.left() > title.right(), "the × is on the title row: {x:?}, {title:?}");
@@ -125,12 +125,12 @@ fn the_close_box_and_the_title_drag_keep_apart() {
     };
     drag(&mut h, x.center(), x.center() + egui::vec2(-80.0, 60.0));
     assert_eq!(h.state().ui.dialogs.len(), 1, "a drag from the × doesn't close the dialog");
-    assert!((h.get_by_label("Gaussian Blur").rect().min - title.min).length() < 1.0, "nor move it");
+    assert!((h.get_by_label("High Pass").rect().min - title.min).length() < 1.0, "nor move it");
     let x = h.get_by_label("Close").rect();
     let beside = x.left_center() - egui::vec2(4.0, 0.0);
     drag(&mut h, beside, beside + egui::vec2(-120.0, 40.0));
     assert_eq!(h.state().ui.dialogs.len(), 1, "a title drag doesn't close the dialog");
-    let moved = h.get_by_label("Gaussian Blur").rect().min - title.min;
+    let moved = h.get_by_label("High Pass").rect().min - title.min;
     assert!((moved - egui::vec2(-120.0, 40.0)).length() < 2.0, "the band beside the × moved the dialog: {moved:?}");
 }
 
@@ -428,10 +428,10 @@ fn motion_blur_angle_dial_sets_the_angle_by_click_and_drag() {
         h.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
     };
     assert_eq!(angle(&h), Some(0.0));
-    // The dial's field is the dialog's first number, so it opens focused (#1757).
+    // fork(pixel-effects): Motion's Blur (its distance) comes first, above the dial, and opens
+    // focused as the dialog's first number (#1757; UPSTREAM.md › One Blur effect).
     let first = h.get_all_by_role(egui::accesskit::Role::SpinButton).next().unwrap();
-    let distance = h.query_all_by_label("Distance").next().expect("the Distance field").rect();
-    assert!(first.is_focused() && first.rect().center().y < distance.center().y, "the Angle field has focus");
+    assert!(first.is_focused() && first.rect().center().y < centre(&h).y, "the Blur field has focus, above the dial");
     // Click above the centre: straight up is 90°.
     let up = centre(&h) + egui::vec2(0.0, -15.0);
     h.event(egui::Event::PointerMoved(up));
@@ -478,8 +478,8 @@ fn a_tall_filter_dialog_keeps_its_title_and_buttons_in_a_small_window() {
 fn a_moved_dialog_reopens_where_it_was_left() {
     use egui_kittest::kittest::Queryable;
     let size = egui::vec2(1280.0, 800.0);
-    let mut h = dialog_harness(size, "filter.blur.gaussianBlur");
-    let centred = h.get_by_label("Gaussian Blur").rect();
+    let mut h = dialog_harness(size, "filter.other.highPass"); // fork(pixel-effects): Gaussian is now "Blur", a word its field shares
+    let centred = h.get_by_label("High Pass").rect();
     // Drag the title bar up and to the left.
     let (from, by) = (centred.center(), egui::vec2(-240.0, -150.0));
     h.event(egui::Event::PointerMoved(from));
@@ -490,23 +490,23 @@ fn a_moved_dialog_reopens_where_it_was_left() {
     }
     h.event(egui::Event::PointerButton { pos: from + by, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() });
     h.run_steps(3);
-    let moved = h.get_by_label("Gaussian Blur").rect();
+    let moved = h.get_by_label("High Pass").rect();
     assert!((moved.min - (centred.min + by)).length() < 2.0, "dragged: {centred:?} → {moved:?}");
     h.get_by_label("Cancel").click();
     h.run_steps(3);
     assert!(h.state().ui.dialogs.is_empty());
     // Reopened: where it was left.
-    crate::filter_dialog::open(h.state_mut(), "filter.blur.gaussianBlur").unwrap();
+    crate::filter_dialog::open(h.state_mut(), "filter.other.highPass").unwrap();
     h.run_steps(4);
-    let reopened = h.get_by_label("Gaussian Blur").rect();
+    let reopened = h.get_by_label("High Pass").rect();
     assert!((reopened.min - moved.min).length() < 2.0, "reopened at {reopened:?}, left at {moved:?}");
     h.get_by_label("Cancel").click();
     h.run_steps(3);
     // Another dialog keeps its own place: never moved, it opens centred.
-    crate::filter_dialog::open(h.state_mut(), "filter.blur.motionBlur").unwrap();
+    crate::filter_dialog::open(h.state_mut(), "filter.stylize.emboss").unwrap();
     h.run_steps(4);
-    let other = h.get_by_label("Motion Blur").rect();
-    assert!(other.min.x > moved.min.x + 100.0, "Motion Blur opened centred: {other:?}");
+    let other = h.get_by_label("Emboss").rect();
+    assert!(other.min.x > moved.min.x + 100.0, "Emboss opened centred: {other:?}");
 }
 
 /// #1757: like Photoshop, a value dialog opens on its first number with the text selected, so
@@ -518,11 +518,11 @@ fn a_value_dialog_opens_on_its_first_number_selected_and_remembers_it() {
     const BLUR: &str = "filter.blur.gaussianBlur";
     let mut h = dialog_harness(egui::vec2(1280.0, 800.0), BLUR);
     let radius = |h: &egui_kittest::Harness<'static, PhotocraftApp>| h.state().ui.dialogs.last().and_then(|d| d.fields["radius"].as_f64());
-    assert_eq!(radius(&h), Some(1.0), "the default the first time");
+    assert_eq!(radius(&h), Some(10.0), "the default the first time"); // fork(pixel-effects): Blur starts at 10 px
     assert!(h.get_by_role(egui::accesskit::Role::SpinButton).is_focused(), "the Radius field has focus");
     h.event(egui::Event::Text("5".into()));
     h.run_steps(1);
-    assert_eq!(radius(&h), Some(5.0), "typing replaced the selected 1");
+    assert_eq!(radius(&h), Some(5.0), "typing replaced the selected 10");
     h.key_press(egui::Key::Enter);
     h.run_steps(3);
     assert!(h.state().ui.dialogs.is_empty(), "Enter is OK");

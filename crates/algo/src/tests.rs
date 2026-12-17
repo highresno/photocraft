@@ -736,8 +736,9 @@ fn mix_selection_reads_the_selection_once_per_tile() {
 #[test]
 fn blur_halos_follow_the_clamped_radius_and_never_overflow() {
     let smart = |radius| FilterParams::SmartBlur { radius, threshold: 25.0, quality: BlurQuality::default(), mode: SmartBlurMode::default() };
-    assert_eq!(smart(1e9).halo(), Halo::Radius(101));
-    assert_eq!(smart(f32::INFINITY).halo(), Halo::Radius(101));
+    // fork(pixel-effects): Smart Blur reaches 1000 px (UPSTREAM.md › One Blur effect).
+    assert_eq!(smart(1e9).halo(), Halo::Radius(1001));
+    assert_eq!(smart(f32::INFINITY).halo(), Halo::Radius(1001));
     let gaussian = FilterParams::GaussianBlur { radius: f32::INFINITY };
     assert_eq!(gaussian.halo(), Halo::Radius(i32::MAX));
 }

@@ -10,7 +10,7 @@ use crate::Ctx;
 use crate::fxutil::{premul_window, smoothstep, unpremul_px};
 use crate::image::Image;
 
-pub const MAX_RADIUS: f32 = 250.0;
+pub const MAX_RADIUS: f32 = 1000.0; // every Blur type goes to 1000 px (UPSTREAM.md › One Blur effect)
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]

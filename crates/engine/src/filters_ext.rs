@@ -245,7 +245,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
 
 /// The blur amount the Blur Gallery filters share.
 fn gallery_blur(p: &Value) -> f32 {
-    f(p, "blur", 15.0).clamp(0.0, 500.0)
+    f(p, "blur", 15.0).clamp(0.0, 1000.0) // fork(pixel-effects): every Blur type goes to 1000 px (UPSTREAM.md › One Blur effect)
 }
 
 /// Filter › Stylize › Extrude parameters.
@@ -388,7 +388,7 @@ fn lighting_effects(p: &Value) -> FilterParams {
 /// Filter › Blur › Smart Blur parameters.
 fn smart_blur(p: &Value) -> FilterParams {
     FilterParams::SmartBlur {
-        radius: f(p, "radius", 3.0).clamp(0.1, 100.0),
+        radius: f(p, "radius", 3.0).clamp(0.1, 1000.0), // fork(pixel-effects): every Blur type goes to 1000 px (UPSTREAM.md › One Blur effect)
         threshold: f(p, "threshold", 25.0).clamp(0.1, 100.0),
         quality: choice(p, "quality", "high", BLUR_QUALITIES, BlurQuality::High),
         mode: choice(p, "mode", "normal", SMART_BLUR_MODES, SmartBlurMode::Normal),
@@ -398,7 +398,7 @@ fn smart_blur(p: &Value) -> FilterParams {
 /// Filter › Blur › Lens Blur parameters, with the depth map resolved later.
 fn lens_blur(p: &Value) -> FilterParams {
     FilterParams::LensBlur {
-        radius: f(p, "radius", 15.0).clamp(0.0, 100.0),
+        radius: f(p, "radius", 15.0).clamp(0.0, 1000.0), // fork(pixel-effects): every Blur type goes to 1000 px (UPSTREAM.md › One Blur effect)
         blades: choice(p, "shape", "hexagon", IRIS_BLADES, 6),
         curvature: f(p, "bladeCurvature", 0.0).clamp(0.0, 100.0),
         rotation: f(p, "rotation", 0.0),
@@ -481,14 +481,14 @@ fn path_blur(p: &Value) -> FilterParams {
             .map(|mut v| {
                 // The halo casts speeds to i32, so unclamped entries overflow (#708).
                 for b in &mut v {
-                    b.speed = b.speed.clamp(0.0, 500.0);
+                    b.speed = b.speed.clamp(0.0, 1000.0); // fork(pixel-effects): every Blur type goes to 1000 px (UPSTREAM.md › One Blur effect)
                 }
                 v
             })
             .unwrap_or_else(|| {
                 vec![BlurPath {
                     points: vec![[f(p, "startX", 0.2), f(p, "startY", 0.5)], [f(p, "endX", 0.8), f(p, "endY", 0.5)]],
-                    speed: f(p, "speed", 50.0).clamp(0.0, 500.0),
+                    speed: f(p, "speed", 50.0).clamp(0.0, 1000.0),
                     taper: f(p, "taper", 0.0).clamp(0.0, 100.0),
                 }]
             }),
@@ -848,18 +848,18 @@ pub fn specs() -> Vec<CommandSpec> {
             ["Filter", "Noise"],
             r##"{"strength":0..10=6,"preserveDetails":0..100=60,"reduceColorNoise":0..100=45,"sharpenDetails":0..100=25,"removeJpegArtifact":bool}"##
         ),
-        // Blur
+        // Blur (fork(pixel-effects): radii and the Blur Gallery reach 1000 px, UPSTREAM.md › One Blur effect)
         cmd!(
             "filter.blur.smartBlur",
             "Smart Blur…",
             ["Filter", "Blur"],
-            r##"{"radius":0.1..100=3,"threshold":0.1..100=25,"quality":"high|medium|low","mode":"normal|edgeOnly|overlayEdge"}"##
+            r##"{"radius":0.1..1000=3,"threshold":0.1..100=25,"quality":"high|medium|low","mode":"normal|edgeOnly|overlayEdge"}"##
         ),
         cmd!(
             "filter.blur.lensBlur",
             "Lens Blur…",
             ["Filter", "Blur"],
-            r##"{"radius":0..100=15,"shape":"hexagon|triangle|square|pentagon|heptagon|octagon","bladeCurvature":0..100=0,"rotation":0..360=0,"depthMap":"none|transparency|layerMask|channel","depthChannel":index|name?,"focalDistance":0..255=0,"invert":bool,"brightness":0..100=0,"threshold":0..255=255,"noise":0..100=0,"distribution":"uniform|gaussian","monochromatic":bool,"seed":u32=0}"##
+            r##"{"radius":0..1000=15,"shape":"hexagon|triangle|square|pentagon|heptagon|octagon","bladeCurvature":0..100=0,"rotation":0..360=0,"depthMap":"none|transparency|layerMask|channel","depthChannel":index|name?,"focalDistance":0..255=0,"invert":bool,"brightness":0..100=0,"threshold":0..255=255,"noise":0..100=0,"distribution":"uniform|gaussian","monochromatic":bool,"seed":u32=0}"##
         ),
         cmd!(
             "filter.blur.shapeBlur",
@@ -872,19 +872,19 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.blurGallery.tiltShift",
             "Tilt-Shift…",
             ["Filter", "Blur Gallery"],
-            r##"{"blur":0..500=15,"centerX":0..1=0.5,"centerY":0..1=0.5,"angle":-90..90=0,"focus":0..1=0.1,"transition":0.01..1=0.15}"##
+            r##"{"blur":0..1000=15,"centerX":0..1=0.5,"centerY":0..1=0.5,"angle":-90..90=0,"focus":0..1=0.1,"transition":0.01..1=0.15}"##
         ),
         cmd!(
             "filter.blurGallery.irisBlur",
             "Iris Blur…",
             ["Filter", "Blur Gallery"],
-            r##"{"blur":0..500=15,"centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":0.01..1=0.35,"radiusY":0.01..1=0.25,"angle":-180..180=0,"roundness":0..100=0,"feather":0..0.99=0.5,"pins":json}"##
+            r##"{"blur":0..1000=15,"centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":0.01..1=0.35,"radiusY":0.01..1=0.25,"angle":-180..180=0,"roundness":0..100=0,"feather":0..0.99=0.5,"pins":json}"##
         ),
         cmd!(
             "filter.blurGallery.fieldBlur",
             "Field Blur…",
             ["Filter", "Blur Gallery"],
-            r##"{"blur":0..500=15,"centerX":0..1=0.5,"centerY":0..1=0.5,"pins":json}"##
+            r##"{"blur":0..1000=15,"centerX":0..1=0.5,"centerY":0..1=0.5,"pins":json}"##
         ),
         cmd!(
             "filter.blurGallery.spinBlur",
@@ -896,7 +896,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.blurGallery.pathBlur",
             "Path Blur…",
             ["Filter", "Blur Gallery"],
-            r##"{"speed":0..500=50,"taper":0..100=0,"startX":0..1=0.2,"startY":0..1=0.5,"endX":0..1=0.8,"endY":0..1=0.5,"paths":json}"##
+            r##"{"speed":0..1000=50,"taper":0..100=0,"startX":0..1=0.2,"startY":0..1=0.5,"endX":0..1=0.8,"endY":0..1=0.5,"paths":json}"##
         ),
         // Other
         cmd!("filter.other.custom", "Custom…", ["Filter", "Other"], r##"{"kernel":int[25],"scale":1..9999=1,"offset":-9999..9999=0}"##),

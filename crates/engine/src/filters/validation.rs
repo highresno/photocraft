@@ -49,7 +49,7 @@ fn fields(id: &str) -> Option<&'static [(&'static str, Rule)]> {
             ("centerY", Number(0.0, 1.0)),
         ],
         "filter.blur.smartBlur" => &[
-            ("radius", Number(0.1, 100.0)),
+            ("radius", Number(0.1, 1000.0)) /* fork(pixel-effects): One Blur effect */,
             ("threshold", Number(0.1, 100.0)),
             ("quality", Choice("high|medium|low")),
             ("mode", Choice("normal|edgeOnly|overlayEdge")),
@@ -62,7 +62,8 @@ fn fields(id: &str) -> Option<&'static [(&'static str, Rule)]> {
             ("sharpenDetails", Number(0.0, 100.0)),
             ("removeJpegArtifact", Bool),
         ],
-        "filter.blur.surfaceBlur" => &[("radius", Number(1.0, 100.0)), ("threshold", Number(2.0, 255.0))],
+        "filter.blur.surfaceBlur" => &[("radius", Number(1.0, 1000.0)), // fork(pixel-effects): UPSTREAM.md › One Blur effect
+            ("threshold", Number(2.0, 255.0))],
         "filter.sharpen.unsharpMask" => &[("amount", Number(1.0, 500.0)), ("radius", Number(0.1, 1000.0)), ("threshold", Number(0.0, 255.0))],
         "filter.sharpen.smartSharpen" => &[("amount", Number(1.0, 500.0)), ("radius", Number(0.1, 64.0)), ("reduceNoise", Number(0.0, 100.0))],
         "filter.noise.addNoise" => {

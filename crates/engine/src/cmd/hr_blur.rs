@@ -26,7 +26,8 @@ pub struct BlurType {
     pub command: &'static str,
     /// Its group in the dropdown (a line between groups): 0 Soft, 1 Motion, 2 Camera.
     pub group: u8,
-    /// Params the type always sets (Zoom is Radial Blur's zoom method).
+    /// Params the type always sets, never shown: Zoom is Radial Blur's zoom method; Zoom and Smart
+    /// always render at their best quality (a live effect previews fast anyway; Magnus 2026-12-17).
     pub fixed: &'static [(&'static str, &'static str)],
 }
 
@@ -39,12 +40,12 @@ pub const TYPES: &[BlurType] = &[
     t("gaussian", "Gaussian", GAUSSIAN, 0),
     t("box", "Box", "filter.blur.boxBlur", 0),
     t("surface", "Surface", "filter.blur.surfaceBlur", 0),
-    t("smart", "Smart", "filter.blur.smartBlur", 0),
+    BlurType { key: "smart", label: "Smart", command: "filter.blur.smartBlur", group: 0, fixed: &[("quality", "high")] },
     t("average", "Average", "filter.blur.average", 0),
     t("motion", "Motion", "filter.blur.motionBlur", 1),
     t("path", "Path", "filter.blurGallery.pathBlur", 1),
     t("spin", "Spin", SPIN, 1),
-    BlurType { key: "zoom", label: "Zoom", command: RADIAL, group: 1, fixed: &[("method", "zoom")] },
+    BlurType { key: "zoom", label: "Zoom", command: RADIAL, group: 1, fixed: &[("method", "zoom"), ("quality", "best")] },
     t("lens", "Lens", "filter.blur.lensBlur", 2),
     t("shape", "Shape", "filter.blur.shapeBlur", 2),
     t("field", "Field", "filter.blurGallery.fieldBlur", 2),
@@ -168,7 +169,7 @@ fn convert(f: &mut SmartFilter) -> bool {
             SPIN,
             json!({"blurAngle": num("amount", 10.0).clamp(0.0, 360.0), "centerX": num("centerX", 0.5), "centerY": num("centerY", 0.5), "radiusX": 1.0, "radiusY": 1.0, "angle": 0.0}),
         ),
-        _ => return false,
+        _ => return fix(f),
     };
     if let Some(o) = params.as_object_mut() {
         o.extend(keep(&f.params));
@@ -176,6 +177,21 @@ fn convert(f: &mut SmartFilter) -> bool {
     f.command = command.into();
     f.params = params;
     true
+}
+
+/// A Blur stage's fixed params set (old files: Zoom and Smart at a lower quality).
+fn fix(f: &mut SmartFilter) -> bool {
+    let Some(t) = type_of(&f.command) else { return false };
+    let Some(o) = f.params.as_object_mut() else { return false };
+    let mut changed = false;
+    for (k, v) in t.fixed {
+        // Radial Blur's Spin is handled above; only a zooming one is the Zoom type.
+        if o.get(*k).and_then(Value::as_str) != Some(*v) {
+            o.insert((*k).into(), json!(v));
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// Old blur stages of an opened document become Blur types (live stacks re-render right after,
@@ -207,6 +223,101 @@ pub fn adopt(doc: &mut Document) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use photocraft_geom::Rect;
+
+    /// A blue square on an opaque grey pixel layer.
+    fn square() -> (Session, LayerId) {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 120, "height": 120, "background": "#808080"})).unwrap();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        let id = s.active().unwrap().active_layer.unwrap();
+        s.edit("square", |doc, _| {
+            let surf = doc.layer_mut(id).unwrap().surface_mut().unwrap();
+            let fmt = surf.format();
+            // Opaque, with fine grey stripes: Surface and Smart Blur keep strong edges (and edges
+            // against transparency) and smooth only low-contrast detail, as they should.
+            let all = Rect::new(0, 0, 120, 120);
+            let grey: Vec<f32> = (0..all.width() * all.height())
+                .flat_map(|i| photocraft_raster::from_rgba(&fmt, if (i / 2) % 2 == 0 { [0.5, 0.5, 0.5, 1.0] } else { [0.56, 0.56, 0.56, 1.0] }))
+                .collect();
+            surf.write_region(all, &grey);
+            let r = Rect::new(40, 30, 80, 90);
+            let px: Vec<f32> = (0..r.width() * r.height()).flat_map(|_| photocraft_raster::from_rgba(&fmt, [0.1, 0.3, 0.8, 1.0])).collect();
+            surf.write_region(r, &px);
+            Ok(())
+        })
+        .unwrap();
+        (s, id)
+    }
+
+    fn picture(s: &Session) -> Vec<[f32; 4]> {
+        let b = photocraft_compose::flatten(&s.active().unwrap().doc);
+        (0..120).flat_map(|y| (0..120).map(move |x| (x, y))).map(|(x, y)| b.get(x, y)).map(|p| [p[0], p[1], p[2], p[3]]).collect()
+    }
+
+    fn changed(a: &[[f32; 4]], b: &[[f32; 4]]) -> usize {
+        a.iter().zip(b).filter(|(p, q)| p.iter().zip(q.iter()).any(|(x, y)| (x - y).abs() > 1.0 / 255.0)).count()
+    }
+
+    fn first_settings(t: &BlurType) -> Value {
+        let mut p: Map<String, Value> = t.fixed.iter().map(|(k, v)| ((*k).to_string(), json!(v))).collect();
+        // A visible amount for the types whose default is small.
+        match t.key {
+            "gaussian" | "box" => p.insert("radius".into(), json!(6)),
+            "surface" => p.insert("threshold".into(), json!(200)),
+            "smart" => p.insert("threshold".into(), json!(100)),
+            _ => None,
+        };
+        Value::Object(p)
+    }
+
+    #[test]
+    fn every_type_shows_as_a_live_effect() {
+        let mut silent = Vec::new();
+        for t in TYPES {
+            let (mut s, id) = square();
+            let before = picture(&s);
+            s.execute(t.command, first_settings(t)).unwrap_or_else(|e| panic!("{}: {e}", t.key));
+            let sm = s.active().unwrap().doc.layer(id).unwrap().filter_stack().cloned();
+            assert!(sm.is_some_and(|sm| sm.smart_filters.iter().any(|f| f.command == t.command)), "{} is a live effect", t.key);
+            if changed(&before, &picture(&s)) == 0 {
+                silent.push(t.key);
+            }
+        }
+        assert!(silent.is_empty(), "Blur types that changed nothing: {silent:?}");
+    }
+
+    #[test]
+    fn switching_type_changes_the_picture_and_back_restores_it() {
+        let mut same = Vec::new();
+        for t in TYPES.iter().skip(1) {
+            let (mut s, id) = square();
+            s.execute(GAUSSIAN, json!({"radius": 6})).unwrap();
+            let gaussian = picture(&s);
+            s.execute(SET_TYPE, json!({"layer": id.0, "index": 0, "type": t.key, "params": first_settings(t)})).unwrap_or_else(|e| panic!("{}: {e}", t.key));
+            let f = s.active().unwrap().doc.layer(id).unwrap().filter_stack().unwrap().smart_filters[0].clone();
+            assert_eq!(f.command, t.command);
+            if changed(&gaussian, &picture(&s)) == 0 {
+                same.push(t.key);
+            }
+            s.execute(SET_TYPE, json!({"layer": id.0, "index": 0, "type": "gaussian"})).unwrap();
+            assert_eq!(changed(&gaussian, &picture(&s)), 0, "back to Gaussian from {} looks as before", t.key);
+            s.execute("edit.undo", json!({})).unwrap();
+            assert_eq!(s.active().unwrap().doc.layer(id).unwrap().filter_stack().unwrap().smart_filters[0].command, t.command, "undo steps back one switch");
+        }
+        assert!(same.is_empty(), "types that looked like Gaussian 6 px: {same:?}");
+    }
+
+    #[test]
+    fn old_blurs_open_as_blur_types() {
+        let (mut s, id) = square();
+        s.execute(RADIAL, json!({"amount": 20, "method": "spin"})).unwrap();
+        s.execute("filter.blur.blurMore", json!({})).unwrap();
+        let mut doc = (*s.active().unwrap().doc).clone();
+        adopt(&mut doc);
+        let stages: Vec<String> = doc.layer(id).unwrap().filter_stack().unwrap().smart_filters.iter().map(|f| f.command.clone()).collect();
+        assert_eq!(stages, [SPIN.to_string(), GAUSSIAN.to_string()]);
+    }
 
     fn stage(command: &str, params: Value) -> SmartFilter {
         SmartFilter { command: command.into(), params, blend: photocraft_color::BlendMode::Normal, opacity: 1.0, visible: true }
@@ -238,5 +349,27 @@ mod tests {
         assert_eq!(type_of(&spin.command).map(|t| t.key), Some("spin"));
         assert_eq!(spin.params.get("__hrId"), Some(&json!(9)));
         assert!(!convert(&mut f), "a zoom stays as it is");
+    }
+
+    /// Look check, not a gate: writes each type's default look on a test picture as PPMs to
+    /// `$HR_BLUR_SHEET` (run with `--ignored`).
+    #[test]
+    #[ignore]
+    fn sheet() {
+        let Ok(dir) = std::env::var("HR_BLUR_SHEET") else { return };
+        for t in TYPES {
+            let (mut s, _) = square();
+            let defaults: Value = t.fixed.iter().map(|(k, v)| ((*k).to_string(), json!(v))).collect::<Map<String, Value>>().into();
+            s.execute(t.command, defaults).unwrap();
+            let b = photocraft_compose::flatten(&s.active().unwrap().doc);
+            let mut out = format!("P6 120 120 255\n").into_bytes();
+            for y in 0..120 {
+                for x in 0..120 {
+                    let p = b.get(x, y);
+                    out.extend((0..3).map(|c| (p[c].clamp(0.0, 1.0) * 255.0).round() as u8));
+                }
+            }
+            std::fs::write(format!("{dir}/{:02}-{}.ppm", TYPES.iter().position(|o| o.key == t.key).unwrap_or(0), t.key), out).unwrap();
+        }
     }
 }

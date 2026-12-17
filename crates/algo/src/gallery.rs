@@ -22,7 +22,7 @@ mod tilt_shift_tests;
 
 /// Gaussian σ for a gallery blur amount in px.
 fn sigma_of(blur: f32) -> f32 {
-    blur.clamp(0.0, 500.0) * 0.6
+    blur.clamp(0.0, 1000.0) * 0.6 // fork(pixel-effects): every Blur type goes to 1000 px (UPSTREAM.md › One Blur effect)
 }
 
 /// Pixels read beyond an output tile for a maximum blur amount.

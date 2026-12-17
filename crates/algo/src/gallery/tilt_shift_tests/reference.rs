@@ -2,7 +2,7 @@
 use super::*;
 /// Gaussian σ for a gallery blur amount in px.
 fn sigma_of(blur: f32) -> f32 {
-    blur.clamp(0.0, 500.0) * 0.6
+    blur.clamp(0.0, 1000.0) * 0.6 // fork(pixel-effects): Blur reaches 1000 px
 }
 
 const LEVELS: usize = 6;

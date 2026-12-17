@@ -91,7 +91,7 @@ fn on_screen(h: &Harness<'static, PhotocraftApp>, p: Pin, bounds: [f64; 4]) -> P
 fn it_opens_with_one_selected_pin_in_the_middle_of_the_bounds() {
     let h = harness(false);
     let f = fields(&h);
-    assert_eq!(pins(&f), vec![Pin { x: 0.5, y: 0.5, blur: 15.0, iris: None, tilt: None }]);
+    assert_eq!(pins(&f), vec![Pin { x: 0.5, y: 0.5, blur: 10.0, iris: None, tilt: None }]);
     assert_eq!(selected(&f), Some(0));
     assert_eq!(f["__bounds"], json!([0, 0, 400, 300]));
     assert!(!f.contains_key("centerX") && !f.contains_key("centerY"), "the pins replace the single centre");
@@ -116,19 +116,19 @@ fn pins_are_added_moved_tuned_and_removed_on_the_image() {
     assert_eq!(selected(&f), Some(1));
     let at = xf(&h).to_doc(a);
     assert!((list[1].x - at[0] / 400.0).abs() < 1e-3 && (list[1].y - at[1] / 300.0).abs() < 1e-3, "{:?} vs {at:?}", list[1]);
-    assert_eq!(list[1].blur, 15.0, "a new pin takes the selected pin's blur");
+    assert_eq!(list[1].blur, 10.0, "a new pin takes the selected pin's blur");
     // Dragging the pin moves it by the pointer's movement (4 screen points per pixel at 400 %).
     let b = a + vec2(40.0, -20.0);
     drag(&mut h, &[a, a + vec2(20.0, -10.0), b]);
     let moved = pins(&fields(&h))[1];
     assert!((moved.x - (list[1].x + 10.0 / 400.0)).abs() < 1e-3 && (moved.y - (list[1].y - 5.0 / 300.0)).abs() < 1e-3, "{moved:?}");
     assert!(fields(&h).get("__drag").is_none(), "the drag ends on release");
-    // A quarter turn clockwise on its ring adds a quarter of the 0–500 px range.
+    // A quarter turn clockwise on its ring adds a quarter of the 0–1000 px range (fork(pixel-effects)).
     let c = on_screen(&h, moved, [0.0, 0.0, 400.0, 300.0]);
     let ring: Vec<Pos2> = (0..=6).map(|k| c + vec2(24.0 * (k as f32 * 0.2618).cos(), 24.0 * (k as f32 * 0.2618).sin())).collect();
     drag(&mut h, &ring);
     let tuned = pins(&fields(&h))[1];
-    assert!((tuned.blur - 140.0).abs() < 2.0, "15 + 125 px: {}", tuned.blur);
+    assert!((tuned.blur - 260.0).abs() < 2.0, "10 + 250 px: {}", tuned.blur);
     assert!((tuned.x - moved.x).abs() < 1e-9, "the ring doesn't move the pin");
     assert_eq!(fields(&h)["blur"], json!(tuned.blur), "the dialog's Blur follows the selected pin");
     // The preview runs the filter with the pins (computed by the canvas's GPU path in the app;
@@ -146,7 +146,7 @@ fn pins_are_added_moved_tuned_and_removed_on_the_image() {
     crate::dialogs::confirm(h.state_mut(), id).unwrap();
     let (cmd, p) = h.state().session.journal.last().cloned().unwrap();
     assert_eq!(cmd, COMMAND);
-    assert_eq!(p["pins"], json!([{"x": 0.5, "y": 0.5, "blur": 15.0}]), "{p}");
+    assert_eq!(p["pins"], json!([{"x": 0.5, "y": 0.5, "blur": 10.0}]), "{p}");
     assert_eq!(h.state().session.active().unwrap().history.past_len(), steps + 1);
 }
 
@@ -166,7 +166,7 @@ fn pins_stay_inside_the_bounds_and_are_capped() {
     h.state_mut().ui.dialogs.last_mut().unwrap().fields.insert("pins".into(), json!(many));
     let list = pins(&fields(&h));
     assert_eq!(list.len(), crate::blur_pins::MAX_PINS);
-    assert!(list.iter().all(|p| p.blur == 500.0));
+    assert!(list.iter().all(|p| p.blur == 1000.0)); // fork(pixel-effects): Blur reaches 1000 px
 }
 
 #[test]
@@ -199,7 +199,7 @@ fn iris_opens_with_its_shape_as_a_pin() {
     let list = pins(&f);
     assert_eq!(list.len(), 1);
     let (p, s, d) = (list[0], list[0].iris.unwrap(), Iris::default());
-    assert_eq!((p.x, p.y, p.blur), (0.5, 0.5, 15.0));
+    assert_eq!((p.x, p.y, p.blur), (0.5, 0.5, 10.0));
     // The dialog's defaults come from the command spec (f32), so compare loosely.
     for (got, want) in [(s.rx, d.rx), (s.ry, d.ry), (s.angle, d.angle), (s.roundness, d.roundness), (s.feather, d.feather)] {
         assert!((got - want).abs() < 1e-6, "{s:?}");
@@ -331,7 +331,7 @@ fn tilt_shift_lines_and_dots_shape_the_band() {
     crate::dialogs::confirm(h.state_mut(), id).unwrap();
     let (cmd, params) = h.state().session.journal.last().cloned().unwrap();
     assert_eq!(cmd, TILT);
-    for (k, want) in [("centerX", 0.55), ("angle", t.angle), ("focus", t.focus), ("transition", t.transition), ("blur", 15.0)] {
+    for (k, want) in [("centerX", 0.55), ("angle", t.angle), ("focus", t.focus), ("transition", t.transition), ("blur", 10.0)] {
         assert!(params[k].as_f64().is_some_and(|v| (v - want).abs() < 1e-3), "{k}: {params}");
     }
     assert!(params.get("pins").is_none(), "{params}");
@@ -393,7 +393,7 @@ fn alt_reset_starts_again_from_one_pin() {
     fields.insert("__selected".into(), json!(1));
     assert!(crate::dialog_alt_reset::supported(&fields));
     crate::dialog_alt_reset::apply(&mut app, &egui::Context::default(), &mut fields);
-    assert_eq!(pins(&fields), [Pin { x: 0.5, y: 0.5, blur: 15.0, iris: None, tilt: None }]);
+    assert_eq!(pins(&fields), [Pin { x: 0.5, y: 0.5, blur: 10.0, iris: None, tilt: None }]);
     assert_eq!(selected(&fields), Some(0));
     assert_eq!(fields["__bounds"], bounds);
     assert!(!fields.contains_key("centerX") && !fields.contains_key("centerY"), "{fields:?}");
@@ -404,7 +404,7 @@ fn alt_reset_starts_again_from_one_pin() {
     crate::dialog_alt_reset::apply(&mut app, &egui::Context::default(), &mut fields);
     let list = pins(&fields);
     assert_eq!(list.len(), 1);
-    assert_eq!((list[0].x, list[0].y, list[0].blur), (0.5, 0.5, 15.0));
+    assert_eq!((list[0].x, list[0].y, list[0].blur), (0.5, 0.5, 10.0));
     // The dialog's defaults come from the command spec (f32), so compare loosely.
     let (s, d) = (list[0].iris.unwrap(), Iris::default());
     for (got, want) in [(s.rx, d.rx), (s.ry, d.ry), (s.angle, d.angle), (s.roundness, d.roundness), (s.feather, d.feather)] {

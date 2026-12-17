@@ -224,8 +224,8 @@ fn alt_reset_restores_schema_defaults_not_remembered() {
     reset_fields(&app, &mut fields);
     app.ui.dialog_mut(id).unwrap().fields = fields;
     let f = &app.ui.dialog_mut(id).unwrap().fields;
-    // Registry default for gaussian blur radius is 1.
-    assert_eq!(f["radius"], json!(1.0));
+    // fork(pixel-effects): Blur's default is 10 px (UPSTREAM.md › One Blur effect).
+    assert_eq!(f["radius"], json!(10.0));
     assert!(f.contains_key("__filter"));
     assert!(app.ui.dialogs.iter().any(|d| d.id == id));
 }

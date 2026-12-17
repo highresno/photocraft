@@ -39,7 +39,8 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Hex text of a colour | `color_picker_ui::hex` | |
 | Text field right-click menu | `widgets/text_field_menu.rs` | automatic |
 | Section label, hairline, panel footer, pill tab | `widgets/panel.rs` | |
-| Folding group of settings, optional on/off box in its header | `widgets/hr_section.rs` `toggle_section` | Lens Flare's groups; use for any effect's groups |
+| Folding group of settings, optional on/off box in its header | `widgets/hr_section.rs` `toggle_section`; `section_header` + `section_open` for a flat list of rows | Lens Flare's groups, Lens Blur's groups; use for any effect's groups |
+| Number with a log slider from 0 (wide pixel ranges) | `widgets/hr_log_row.rs` `log_row` | Blur's strength on the pins (0–1000 px) |
 | Tabs that fit any width | `widgets/tab_strip.rs` | |
 | Pixel / Vector / Animation switch (title bar, tool wheel) | `panels/hr_mode_switch.rs` `switch`, `widths`, `sides`, `paint` | one look in both places; modes in `hr_anim::Mode` |
 

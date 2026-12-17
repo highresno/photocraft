@@ -84,6 +84,12 @@ with `"destructive": true` edits pixels.
   (`session/execute.rs`), `translate` for a Move (`layer_multi_cmds/moves.rs`). Handles every
   `*X/*Y` point pair (centre, light, target, start, end, optical) and Lens Flare's flares, and
   scales `radiusX`/`radiusY` with the layer.
+- **One Blur's form.** `panels/hr_blur_ui.rs` `FORMS`: per type the main key (shown as "Blur",
+  first), its range (10 px default, 1000 px, log slider via `widgets::log_row`), the order of the
+  rest; `arrange` is used by `filter_dialog::body`, `fields_for` and `schema_defaults`. Lens's
+  folding groups: `LENS_SECTIONS` + `widgets::section_header`. Pin numbers:
+  `dialogs/blur_pins/hr_fields.rs`. Motion's arrow: `hr_fx_handles` `motion_points`. Keyframes
+  follow their type: `hr_blur::move_keys` (keys parked under `__hrBlurKeys` in the type's memory).
 - **One Blur.** `cmd/hr_blur.rs`: `TYPES` (key, label, command, group, fixed params), `SET_TYPE`
   (`layer.liveEffects.setBlurType`: stores the old type's settings in the stage's `__hrBlurTypes`,
   brings the new type's back or its defaults, keeps `__hrId`/target; `exact` for the window's

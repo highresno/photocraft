@@ -4838,6 +4838,24 @@ the same commit. Format:
 - On sync: upstream changes to a blur filter's params flow through unchanged (the type runs that
   command). A new upstream blur: add it to `TYPES` and `REMOVED`. If upstream renames a blur id,
   update `TYPES` and `adopt` for old files.
+- One form for every type (2026-12-17, Magnus's review grill): the main strength is called
+  "Blur" in every type and sits right under Type (px; ° for Spin; % for Zoom and Path); then
+  direction, shape, details, points last. Pixel strengths start at 10 px, reach 1000 px (engine
+  clamps raised: Surface, Smart, Lens, the Blur Gallery, Path, Progressive) on a log slider;
+  Quality left Zoom and Smart (always best/high; `TYPES.fixed`, old files set on open). Every
+  angle is one dial −180°…180° (Motion, Lens rotation, the pins). Lens folds into Iris,
+  Highlights, Noise, Depth. Field, Iris, Spin and Tilt-Shift show the selected pin's numbers
+  (Blur, Angle, Width/Height, Roundness, Feather; Focus, Transition) beside its handles. Motion
+  gets an arrow on the image (direction = angle, length = Blur). Keyframes follow their type: a
+  switch parks the effect's keys in the type's memory (`__hrBlurKeys`) and brings back the new
+  type's. Only what the form shows changed: param keys stay, so files, PSD and actions read them.
+  Files: `panels/hr_blur_ui.rs` (`FORMS`, `arrange`, `label`, `log`, `dial`, `section`),
+  `dialogs/filter_dialog.rs` (body, `fields_for`, `schema_defaults` use `arrange`),
+  `dialogs/blur_pins/hr_fields.rs` (own), `widgets/hr_log_row.rs` (own), `widgets/hr_section.rs`
+  (`section_header`), `panels/hr_fx_handles.rs` (Motion arrow), `panels/hr_fx_props.rs` (Motion
+  bounds = the layer's pixels), engine `filters.rs`, `filters_ext.rs`, `filters/validation.rs`,
+  `hr_looks_cmds.rs`, algo `blur2.rs`, `gallery.rs`, `lib.rs`, `hr_looks/progressive.rs` (1000 px
+  clamps, each `// fork(pixel-effects)`). On sync: an upstream change to those clamps keeps ours.
 
 ### Effects menu (since 2026-12-07)
 - What: the Filter menu is called **Effects** in the menu bar, the macOS menu and Search (every

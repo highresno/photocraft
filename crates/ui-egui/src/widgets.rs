@@ -24,7 +24,7 @@ mod fields;
 mod hr_section; // fork: section header with an on/off box
 pub(crate) mod hr_swatch_cell; // fork(colour): one swatch tile (Swatches panel, colour picker)
 pub mod hr_toast; // fork(locks, updater): toast card (Updates, locked layers)
-pub use hr_section::toggle_section;
+pub use hr_section::{section_header, section_open, toggle_section};
 mod label_column;
 pub(super) mod numeric_expression;
 mod panel;

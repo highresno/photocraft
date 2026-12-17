@@ -196,7 +196,7 @@ mod shape_tests;
 pub(crate) fn smart_blur(src: &Image, out: Rect, ctx: &Ctx, radius: f32, threshold: f32, quality: BlurQuality, mode: SmartBlurMode) -> Vec<f32> {
     let n = src.ch;
     let cc = ncol(ctx, n);
-    let r = radius.clamp(0.1, 100.0);
+    let r = radius.clamp(0.1, 1000.0); // fork(pixel-effects): every Blur type goes to 1000 px (UPSTREAM.md › One Blur effect)
     let t = threshold.clamp(0.1, 100.0) / 255.0;
     let ri = r.ceil() as i32;
     let target = match quality {
@@ -394,7 +394,7 @@ pub(crate) fn lens_blur(src: &Image, out: Rect, ctx: &Ctx, spec: &LensSpec) -> V
     let cc = ncol(ctx, n);
     let win = src.rect;
     let (ww, wh) = (win.width() as usize, win.height() as usize);
-    let rmax = spec.radius.clamp(0.0, 100.0);
+    let rmax = spec.radius.clamp(0.0, 1000.0); // fork(pixel-effects): every Blur type goes to 1000 px (UPSTREAM.md › One Blur effect)
     let blades = spec.blades.clamp(3, 8);
     let curv = spec.curvature.clamp(0.0, 100.0) / 100.0;
     let rot = spec.rotation.to_radians();

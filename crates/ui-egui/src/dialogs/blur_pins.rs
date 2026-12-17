@@ -33,11 +33,11 @@ pub const IRIS: &str = "filter.blurGallery.irisBlur";
 pub const SPIN: &str = "filter.blurGallery.spinBlur";
 pub const TILT: &str = "filter.blurGallery.tiltShift";
 /// The blur range, in pixels.
-const MAX_BLUR: f64 = 500.0;
+const MAX_BLUR: f64 = 1000.0; // fork(pixel-effects): every Blur type goes to 1000 px (UPSTREAM.md › One Blur effect)
 /// Spin Blur's blur angle range, in degrees.
 const MAX_SPIN: f64 = 360.0;
 /// Photoshop's first pin.
-const DEFAULT_BLUR: f64 = 15.0;
+const DEFAULT_BLUR: f64 = 10.0; // fork(pixel-effects): every Blur starts at 10 px (UPSTREAM.md › One Blur effect)
 /// More pins than anyone places by hand; keeps the params and the per-pixel loop bounded.
 pub const MAX_PINS: usize = 64;
 /// Screen radii (points): the pin's dot, how near a press must be to grab it, and its ring.

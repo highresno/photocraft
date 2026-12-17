@@ -863,9 +863,10 @@ fn halo_ext(p: &FilterParams) -> Halo {
         FilterParams::Relight { intensity, .. } if *intensity == 0.0 => Halo::Radius(0),
         FilterParams::Relight { .. } => Halo::Radius(relight::halo_radius_max()),
         FilterParams::ReduceNoise { .. } => r(denoise::reach()),
-        // The kernels clamp the radius to 100 px: size the source window by what they use.
-        FilterParams::SmartBlur { radius, .. } => r(radius.min(100.0)),
-        FilterParams::LensBlur { radius, .. } => r(radius.min(100.0)),
+        // The kernels clamp the radius to 1000 px: size the source window by what they use.
+        // fork(pixel-effects): every Blur type goes to 1000 px (UPSTREAM.md › One Blur effect)
+        FilterParams::SmartBlur { radius, .. } => r(radius.min(1000.0)),
+        FilterParams::LensBlur { radius, .. } => r(radius.min(1000.0)),
         FilterParams::ShapeBlur { radius, .. } | FilterParams::CustomShapeBlur { radius, .. } => r(shape_blur::radius(*radius)),
         FilterParams::TiltShift { blur, .. } => r(gallery::reach(*blur)),
         FilterParams::IrisBlur { pins } => r(gallery::reach(pins.iter().map(|p| p.blur).fold(0.0, f32::max))),

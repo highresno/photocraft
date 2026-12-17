@@ -200,7 +200,7 @@ pub fn specs() -> Vec<CommandSpec> {
             PROGRESSIVE,
             "Progressive Blur…",
             ["Filter", "Blur"],
-            r##"{"angle":-180..180=-90,"start":0..100=30,"end":0..100=100,"radius":0..250=30} (angle: the direction the blur grows toward; start/end: % along it)"##
+            r##"{"angle":-180..180=-90,"start":0..100=30,"end":0..100=100,"radius":0..1000=30} (angle: the direction the blur grows toward; start/end: % along it)"##
         ),
         cmd!(
             TONAL,

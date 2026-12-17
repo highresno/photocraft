@@ -56,7 +56,7 @@ fn core_filter_numbers_reject_wrong_types_and_documented_range_violations() {
         ("blur.radialBlur", "amount", 1.0, 100.0),
         ("blur.radialBlur", "centerX", 0.0, 1.0),
         ("blur.radialBlur", "centerY", 0.0, 1.0),
-        ("blur.surfaceBlur", "radius", 1.0, 100.0),
+        ("blur.surfaceBlur", "radius", 1.0, 1000.0), // fork(pixel-effects): Blur reaches 1000 px
         ("blur.surfaceBlur", "threshold", 2.0, 255.0),
         ("sharpen.unsharpMask", "amount", 1.0, 500.0),
         ("sharpen.unsharpMask", "radius", 0.1, 1000.0),
@@ -186,7 +186,7 @@ const STRICT_EXTENDED: [&str; 3] = ["filter.blur.smartBlur", "filter.blur.shapeB
 #[test]
 fn strict_extended_filters_reject_bad_fields_without_editing() {
     let numbers = [
-        ("filter.blur.smartBlur", "radius", 0.1, 100.0),
+        ("filter.blur.smartBlur", "radius", 0.1, 1000.0), // fork(pixel-effects): Blur reaches 1000 px
         ("filter.blur.smartBlur", "threshold", 0.1, 100.0),
         ("filter.blur.shapeBlur", "radius", 5.0, 1000.0),
         ("filter.noise.reduceNoise", "strength", 0.0, 10.0),

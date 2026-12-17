@@ -33,9 +33,138 @@ pub(crate) fn row_label(command: &str) -> Option<String> {
     hr_blur::type_of(command).map(|t| format!("{} {}", crate::i18n::t(t.label), crate::i18n::t("Blur")))
 }
 
-/// Fields the Blur form leaves out: Zoom is Radial Blur's zoom method, so its Method choice goes.
-pub(crate) fn hidden(command: &str, key: &str, fields: &Map<String, Value>) -> bool {
-    hr_blur::type_of(command).is_some_and(|t| t.fixed.iter().any(|(k, v)| *k == key && fields.get(key).and_then(Value::as_str) == Some(*v)))
+/// Fields the Blur form leaves out: a type's fixed settings (Zoom's method, Zoom's and Smart's
+/// quality, always the best).
+pub(crate) fn hidden(command: &str, key: &str, _fields: &Map<String, Value>) -> bool {
+    hr_blur::type_of(command).is_some_and(|t| t.fixed.iter().any(|(k, _)| *k == key))
+}
+
+// ---- One form for every type (Magnus, 2026-12-17) ----
+//
+// Every type's main strength is called "Blur" and comes first, under Type; then its direction,
+// its shape, the details, and the points on the image last. Pixel strengths start at 10 px and
+// reach 1000 px on a log slider; every angle is a dial from −180° to 180°. Only what the form
+// shows changes: the param keys stay, so files, PSD and actions read them as before.
+
+/// One type's form: its main strength, that strength's (min, max, default) when the form
+/// differs from the command's own, and the order of the rest (keys not listed follow, in the
+/// command's order: the points on the image).
+struct Form {
+    command: &'static str,
+    main: &'static str,
+    range: Option<(f32, f32, f32)>,
+    order: &'static [&'static str],
+}
+
+const PX: Option<(f32, f32, f32)> = Some((0.1, 1000.0, 10.0));
+const GALLERY: Option<(f32, f32, f32)> = Some((0.0, 1000.0, 10.0));
+
+const FORMS: &[Form] = &[
+    Form { command: hr_blur::GAUSSIAN, main: "radius", range: PX, order: &[] },
+    Form { command: "filter.blur.boxBlur", main: "radius", range: Some((1.0, 1000.0, 10.0)), order: &[] },
+    Form { command: "filter.blur.surfaceBlur", main: "radius", range: Some((1.0, 1000.0, 10.0)), order: &["threshold"] },
+    Form { command: "filter.blur.smartBlur", main: "radius", range: PX, order: &["threshold", "mode"] },
+    Form { command: "filter.blur.motionBlur", main: "distance", range: Some((1.0, 1000.0, 10.0)), order: &["angle"] },
+    Form { command: "filter.blurGallery.pathBlur", main: "speed", range: Some((1.0, 1000.0, 50.0)), order: &["taper"] },
+    Form { command: "filter.blurGallery.spinBlur", main: "blurAngle", range: None, order: &[] },
+    Form { command: "filter.blur.radialBlur", main: "amount", range: None, order: &[] },
+    Form { command: LENS, main: "radius", range: PX, order: LENS_ORDER },
+    Form { command: "filter.blur.shapeBlur", main: "radius", range: Some((5.0, 1000.0, 10.0)), order: &["shape"] },
+    Form { command: "filter.blurGallery.fieldBlur", main: "blur", range: GALLERY, order: &[] },
+    Form { command: "filter.blurGallery.irisBlur", main: "blur", range: GALLERY, order: &[] },
+    Form { command: "filter.blurGallery.tiltShift", main: "blur", range: GALLERY, order: &["angle", "focus", "transition"] },
+    Form { command: photocraft_engine::hr_looks_cmds::PROGRESSIVE, main: "radius", range: PX, order: &["angle", "start", "end"] },
+];
+
+const LENS: &str = "filter.blur.lensBlur";
+
+/// Lens's settings in its foldable groups (title, keys), after Blur.
+const LENS_SECTIONS: &[(&str, &[&str])] = &[
+    ("Iris", &["shape", "bladeCurvature", "rotation"]),
+    ("Highlights", &["brightness", "threshold"]),
+    ("Noise", &["noise", "distribution", "monochromatic", "seed"]),
+    ("Depth", &["depthMap", "depthChannel", "focalDistance", "invert"]),
+];
+const LENS_ORDER: &[&str] = &[
+    "shape",
+    "bladeCurvature",
+    "rotation",
+    "brightness",
+    "threshold",
+    "noise",
+    "distribution",
+    "monochromatic",
+    "seed",
+    "depthMap",
+    "depthChannel",
+    "focalDistance",
+    "invert",
+];
+
+/// Angles that turn on the one dial, −180°…180° (the rest already do, through the dialog's list).
+const DIALS: &[(&str, &str)] = &[("filter.blur.motionBlur", "angle"), (LENS, "rotation")];
+
+fn form(command: &str) -> Option<&'static Form> {
+    FORMS.iter().find(|f| f.command == command)
+}
+
+/// A Blur type's params in its form's order, with its ranges (`params` is the command's spec).
+pub(crate) fn arrange(command: &str, params: Vec<crate::filter_dialog::Param>) -> Vec<crate::filter_dialog::Param> {
+    use crate::filter_dialog::Kind;
+    let Some(form) = form(command) else { return params };
+    let rank = |key: &str| {
+        if key == form.main { 0 } else { form.order.iter().position(|k| *k == key).map_or(usize::MAX, |i| i + 1) }
+    };
+    let mut params: Vec<_> = params
+        .into_iter()
+        .map(|mut p| {
+            if let Kind::Range { min, max, default } = &mut p.kind {
+                if p.key == form.main
+                    && let Some((lo, hi, d)) = form.range
+                {
+                    (*min, *max, *default) = (lo, hi, d);
+                } else if DIALS.contains(&(command, p.key.as_str())) {
+                    (*min, *max) = (-180.0, 180.0);
+                    *default = default.clamp(-180.0, 180.0);
+                }
+            }
+            p
+        })
+        .collect();
+    // A stable sort keeps the unlisted keys (the points) in the command's order, last.
+    params.sort_by_key(|p| rank(&p.key));
+    params
+}
+
+/// The name a Blur form shows for `key`: the main strength is "Blur" in every type.
+pub(crate) fn label(command: &str, key: &str) -> Option<String> {
+    form(command).filter(|f| f.main == key).map(|_| tl!("Blur").to_owned())
+}
+
+/// Whether `key` is a Blur type's pixel strength, on a log slider.
+pub(crate) fn log(command: &str, key: &str) -> bool {
+    form(command).is_some_and(|f| f.main == key && f.range.is_some_and(|(lo, _, _)| lo > 0.0))
+}
+
+/// Whether `key` is an angle the Blur form shows on the dial.
+pub(crate) fn dial(command: &str, key: &str) -> bool {
+    DIALS.contains(&(command, key))
+}
+
+/// The unit a Blur form shows for `key` where the dialog's own guess is wrong (Path's speed).
+pub(crate) fn unit(command: &str, key: &str) -> Option<&'static str> {
+    (command == "filter.blurGallery.pathBlur" && key == "speed").then_some("%")
+}
+
+/// Lens's foldable groups, in its flat list of rows: draws a group's header before its first row
+/// and says whether `key`'s row shows (its group is open).
+pub(crate) fn section(ui: &mut egui::Ui, command: &str, key: &str) -> bool {
+    if command != LENS {
+        return true;
+    }
+    let Some((title, keys)) = LENS_SECTIONS.iter().find(|(_, keys)| keys.contains(&key)) else { return true };
+    let id = format!("hr-lens-{title}");
+    if keys.first() == Some(&key) { crate::widgets::section_header(ui, &id, tl!(title), false) } else { crate::widgets::section_open(ui, &id, false) }
 }
 
 /// The Type dropdown, at the top of a Blur's settings.
