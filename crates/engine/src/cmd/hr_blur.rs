@@ -125,15 +125,85 @@ fn set_type_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         l.filter_stack().ok_or_else(|| bad("the layer has no effects"))?.clone()
     };
     let f = stack.smart_filters.get_mut(index).ok_or_else(|| bad("no effect at this index"))?;
+    let from = type_of(&f.command).ok_or_else(|| bad("this effect is not a Blur"))?;
+    let stage = f.params.get(crate::fx_layer_cmds::STAGE_ID).and_then(Value::as_u64);
     if exact {
-        type_of(&f.command).ok_or_else(|| bad("this effect is not a Blur"))?;
+        let old = f.params.as_object().cloned().unwrap_or_default();
+        let mut params = defaults.unwrap_or_default();
+        if from.key != to.key {
+            // As a switch would: the type left keeps its settings, the one back gets its keys.
+            let saved = old.get(MEMORY).and_then(|m| m.get(to.key)).and_then(|t| t.get(KEYS)).cloned();
+            let settings: Map<String, Value> = old.iter().filter(|(k, _)| !stage_key(k) && k.as_str() != MEMORY).map(|(k, v)| (k.clone(), v.clone())).collect();
+            let memory = params.entry(MEMORY).or_insert_with(|| json!({}));
+            if let Some(m) = memory.as_object_mut() {
+                m.entry(from.key).or_insert(Value::Object(settings));
+            }
+            if let Some(keys) = saved {
+                params.insert(KEYS.into(), keys);
+            }
+        }
         f.command = to.command.into();
-        f.params = Value::Object(defaults.unwrap_or_default());
+        f.params = Value::Object(params);
     } else {
         switch(f, to, defaults.as_ref())?;
     }
-    crate::smart_cmds::hr_replace_stack(s, p, "Blur Type", stack)?;
+    let moved = from.key != to.key;
+    crate::smart_cmds::hr_replace_stack(s, p, "Blur Type", stack, move |doc| {
+        if moved && let Some(stage) = stage {
+            move_keys(doc, id, index, stage, from.key);
+        }
+    })?;
     Ok(json!({"layer": id.0, "index": index, "type": to.key}))
+}
+
+/// Where a type's keyframes wait while the effect is another type: `{"slot", "keys"}` per value,
+/// in the type's entry in [`MEMORY`] (and, for one step, in the stage's params as it comes back).
+const KEYS: &str = "__hrBlurKeys";
+
+/// After a switch from type `from`: the stage's keyframes go to `from`'s memory, and the keys the
+/// type switched to had come back from it. Keys follow their type, so a Gaussian's animated
+/// radius never drives a Box's.
+fn move_keys(doc: &mut Document, layer: LayerId, index: usize, stage: u64, from: &str) {
+    use photocraft_doc::hr_anim::{HrProp, HrTrack};
+    use photocraft_doc::hr_anim_params::is_param_slot;
+    let ours = |t: &HrTrack| t.layer == layer && matches!(t.prop, HrProp::Fx { stage: s, slot } if s == stage && is_param_slot(slot));
+    let mut taken = Vec::new();
+    if let Some(tl) = doc.timeline.as_mut() {
+        let (mine, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut tl.hr_tracks).into_iter().partition(|t| ours(t));
+        tl.hr_tracks = rest;
+        taken = mine;
+    }
+    let Some(f) = doc.layer_mut(layer).and_then(|l| l.filter_stack_mut()).and_then(|sm| sm.smart_filters.get_mut(index)) else { return };
+    let Some(params) = f.params.as_object_mut() else { return };
+    let back = params.remove(KEYS);
+    if !taken.is_empty() {
+        let saved: Vec<Value> = taken
+            .iter()
+            .filter_map(|t| match t.prop {
+                HrProp::Fx { slot, .. } => Some(json!({"slot": slot, "keys": serde_json::to_value(&t.keys).ok()?})),
+                _ => None,
+            })
+            .collect();
+        if let Some(entry) = params.get_mut(MEMORY).and_then(|m| m.get_mut(from)).and_then(Value::as_object_mut) {
+            entry.insert(KEYS.into(), Value::Array(saved));
+        }
+    }
+    let Some(tl) = doc.timeline.as_mut() else { return };
+    for v in back.as_ref().and_then(Value::as_array).into_iter().flatten() {
+        let slot = v.get("slot").and_then(Value::as_u64).and_then(|s| u16::try_from(s).ok());
+        let keys = v.get("keys").cloned().and_then(|k| serde_json::from_value(k).ok());
+        if let (Some(slot), Some(keys)) = (slot, keys) {
+            tl.hr_tracks.push(HrTrack { layer, prop: HrProp::Fx { stage, slot }, keys });
+        }
+    }
+    // The keys back show their value at the playhead at once (the render follows this step).
+    let frame = tl.current as f64;
+    let now: Vec<(HrProp, f64)> = tl.hr_tracks.iter().filter(|t| ours(t)).filter_map(|t| Some((t.prop, t.eval(frame)?))).collect();
+    if let Some(l) = doc.layer_mut(layer) {
+        for (prop, v) in now {
+            prop.write(l, v);
+        }
+    }
 }
 
 fn has_blur(s: &Session) -> std::result::Result<(), String> {
@@ -306,6 +376,34 @@ mod tests {
             assert_eq!(s.active().unwrap().doc.layer(id).unwrap().filter_stack().unwrap().smart_filters[0].command, t.command, "undo steps back one switch");
         }
         assert!(same.is_empty(), "types that looked like Gaussian 6 px: {same:?}");
+    }
+
+    /// Keyframes follow their type: Gaussian's animated radius does not drive Box's, and comes
+    /// back with Gaussian (also after undo).
+    #[test]
+    fn keyframes_stay_with_their_type() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 32, "height": 32, "background": "white"})).unwrap();
+        let l = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("timeline.create", json!({"duration": 48, "fps": 24.0})).unwrap();
+        s.execute(GAUSSIAN, json!({"layer": l, "radius": 3})).unwrap();
+        let stage_of = |s: &Session| s.active().unwrap().doc.layer(LayerId(l)).unwrap().filter_stack().unwrap().smart_filters[0].clone();
+        let id = stage_of(&s).params["__hrId"].as_u64().unwrap();
+        let prop = format!("fx:{id}:{}", photocraft_doc::hr_anim_params::slot_of("/radius"));
+        s.execute("anim.setKey", json!({"layer": l, "prop": prop, "frame": 0, "value": 2.0})).unwrap();
+        s.execute("anim.setKey", json!({"layer": l, "prop": prop, "frame": 20, "value": 10.0})).unwrap();
+        let tracks = |s: &Session| s.active().unwrap().doc.timeline.as_ref().unwrap().hr_tracks.len();
+        assert_eq!(tracks(&s), 1);
+        s.execute(SET_TYPE, json!({"layer": l, "index": 0, "type": "box", "params": {"radius": 4.0}})).unwrap();
+        assert_eq!(tracks(&s), 0, "Box has no keys of its own");
+        s.execute("timeline.setFrame", json!({"frame": 10})).unwrap();
+        assert_eq!(stage_of(&s).params["radius"].as_f64(), Some(4.0), "Box's radius is not driven by Gaussian's keys");
+        s.execute(SET_TYPE, json!({"layer": l, "index": 0, "type": "gaussian"})).unwrap();
+        assert_eq!(tracks(&s), 1, "Gaussian's keys come back");
+        let mid = stage_of(&s).params["radius"].as_f64().unwrap();
+        assert!(mid > 2.0 && mid < 10.0, "they animate again: {mid}");
+        s.execute("edit.undo", json!({})).unwrap();
+        assert_eq!(tracks(&s), 0, "undo steps back to Box without them");
     }
 
     #[test]

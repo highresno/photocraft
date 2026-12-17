@@ -460,11 +460,29 @@ mod hr_incremental; // fork(live-effects): partial re-renders of long Effects li
 
 /// fork(pixel-effects): put `stack` in place of the layer's filter stack, as one History step that re-renders
 /// it like any filter edit (Blur's type switch, UPSTREAM.md › One Blur effect).
-pub(crate) fn hr_replace_stack(s: &mut Session, p: &Value, label: &str, stack: SmartObject) -> Result<Value> {
-    edit_filters(s, p, label, move |sm| {
-        *sm = stack;
-        Ok(())
-    })
+/// `also` runs on the document in the same step, after the stack is in place (Blur moves the
+/// effect's keyframes to the type they belong to).
+pub(crate) fn hr_replace_stack(
+    s: &mut Session,
+    p: &Value,
+    label: &str,
+    stack: SmartObject,
+    also: impl FnOnce(&mut Document) + Send + 'static,
+) -> Result<Value> {
+    let id = layer_param(s, p)?;
+    crate::jobs::edit_job(
+        s,
+        label,
+        move |doc, _, ctx| {
+            *filters::stack_mut(doc, id)? = stack;
+            also(doc);
+            if let Some(l) = doc.layer_mut(id) {
+                crate::fx_layer_cmds::tidy_stages(l);
+            }
+            rendering::refresh_or_fail_in(doc, id, ctx)
+        },
+        move |()| json!({"layer": id.0}),
+    )
 }
 mod stack_cache;
 mod unpack;
