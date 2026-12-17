@@ -97,6 +97,9 @@ const REMOVED: &[&str] = &[
     "filter.sharpen.sharpenEdges",
     "filter.noise.despeckle",
     "filter.render.lensFlare",
+    // fork(pixel-effects): the new Film Grain (Camera) replaces it; Filter Gallery still has it
+    // (UPSTREAM.md › Camera and retro effects)
+    "filter.gallery.filmGrain",
 ];
 
 /// The group `item` (a Filter row) belongs to; `""` = the top of the tab.

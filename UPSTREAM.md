@@ -5100,7 +5100,8 @@ the same commit. Format:
   `COMPONENTS.md`, `docs/fork/pixel-effects.md`.
 - On sync: all ours; nothing upstream changes. If upstream adds a Camera or Retro submenu of its
   own, our ids keep theirs apart (`filter.camera.hr*`, `filter.retro.hr*`). Upstream's gallery
-  Film Grain stays in the Filter Gallery.
+  Film Grain leaves the Effects menu (`REMOVED` in `menus/hr_effects_layout.rs`) and stays in the
+  Filter Gallery.
 
 ### Effects menu (since 2026-12-07)
 - What: the Filter menu is called **Effects** in the menu bar, the macOS menu and Search (every
