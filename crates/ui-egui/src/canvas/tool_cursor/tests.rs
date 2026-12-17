@@ -1368,3 +1368,18 @@ fn pipette_native_and_painted_limits_are_independent_and_bounded() {
         assert!(cached_pipette(&ctx, scale, true).image.is_none());
     }
 }
+
+/// fork(brushes): the Brush's filled circle shows the paint colour inside, the outline at its
+/// edge and nothing outside (UPSTREAM.md › Brush cursor filled with the colour).
+#[test]
+fn filled_circle_shows_the_colour_inside_and_nothing_outside() {
+    let fill = [200, 40, 20, 128];
+    let image = rasterize(&Shape::FilledCircle { radius: 12.0, centre: false, fill }, 1.0).unwrap();
+    let [hx, hy] = image.hotspot;
+    let inside = rgba_at(&image, hx, hy);
+    assert!(inside[..3].iter().zip(&fill[..3]).all(|(a, b)| a.abs_diff(*b) <= 2), "centre {inside:?} is the fill {fill:?}");
+    assert!(inside[3].abs_diff(fill[3]) <= 2, "centre keeps the fill's half see-through alpha: {inside:?}");
+    assert_eq!(alpha(&image, 0, 0), 0, "the corner outside the circle stays clear");
+    let edge = rgba_at(&image, hx + 12, hy);
+    assert!(edge[3] > inside[3], "the outline at the edge is more solid than the fill: {edge:?}");
+}

@@ -2027,9 +2027,10 @@ fn hr_brush_fill(app: &PhotocraftApp, tool: Tool) -> Option<egui::Color32> {
     if !matches!(tool, Tool::Brush | Tool::ColorReplacement) {
         return None;
     }
+    // The same display colour as the colour chips and the Eyedropper ring, half see-through.
     let fg = app.session.tools.foreground;
-    let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    Some(egui::Color32::from_rgba_unmultiplied(b(fg[0]), b(fg[1]), b(fg[2]), 128))
+    let c = cursors::display_color([fg[0], fg[1], fg[2]]);
+    Some(egui::Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 128))
 }
 
 /// fork(colour): the Eyedropper's and Swatch Picker's pointer: the arrow with the tool's icon box and,
