@@ -146,7 +146,7 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("view.hrVectorMode", &["Vector Tools", "Illustrator Mode", "Designer Persona"]),
     aka("view.hrAnimationMode", &["Timeline", "Animate", "Motion"]),
     // Toolbar and tool switching (docs/fork/toolbar.md)
-    aka("tools.hrToolWheel", &["Pie Menu", "Radial Menu", "Tool Pie", "Quick Tools"]),
+    aka("tools.hrToolList", &["All Tools", "Tool Picker", "Tool Switcher", "Quick Tools"]),
     aka("tool.nextInGroup", &["Cycle Tools", "Next Tool"]),
     aka("tool.previousInGroup", &["Previous Tool"]),
     aka("edit.toolbar", &["Customize Toolbar", "Edit Toolbar", "Toolbar Editor"]),

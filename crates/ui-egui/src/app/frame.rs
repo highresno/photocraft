@@ -331,7 +331,7 @@ impl PhotocraftApp {
         let home = self.home_screen_up();
         // fork(shell): no status bar row; its contents float over the canvas (canvas/canvas_overlay.rs).
         // (was: `if chrome && self.ui.panels.status_bar && !home { panels::status_bar(self, ui); }`)
-        let toolbar_shown = ((chrome && self.ui.panels.toolbar) || tabbed_in) && !home && crate::tools::hr_tool_wheel::show_toolbar(self); // fork(toolbar): UPSTREAM.md › Tool wheel
+        let toolbar_shown = ((chrome && self.ui.panels.toolbar) || tabbed_in) && !home && crate::panels::hr_vector_toolbar::show_toolbar(self); // fork(toolbar): UPSTREAM.md › Tool list
         // craft-ui's layout holds the canvas as its protected `canvas` panel.
         let docking = ((chrome && self.ui.panels.dock) || tabbed_in) && !home;
         let toolbar_side = self.ui.panels.toolbar_side.resolve();
@@ -409,7 +409,7 @@ impl PhotocraftApp {
             workspace_ui::windows(self, &ctx);
         }
         palette::show(self, &ctx);
-        crate::tools::hr_tool_wheel::show(self, &ctx); // fork(toolbar): UPSTREAM.md › Tool wheel
+        crate::tools::hr_tool_list::show(self, &ctx); // fork(toolbar): UPSTREAM.md › Tool list
         dialogs::show(self, &ctx);
         layers_panel_ui::show_dialog(self, &ctx);
         rasterize_prompt::run_pending(self, &ctx);

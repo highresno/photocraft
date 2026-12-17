@@ -11,13 +11,11 @@ use serde_json::{Map, Value, json};
 
 use crate::PhotocraftApp;
 use crate::icons;
-use crate::panels::hr_vector_toolbar::{VECTOR_SECTION_NAMES, VECTOR_SECTIONS, in_vector_set};
+use crate::panels::hr_vector_toolbar::{PIXEL_SECTION_NAMES as SECTION_NAMES, VECTOR_SECTION_NAMES, VECTOR_SECTIONS, in_vector_set};
 use crate::panels::toolbar::TOOL_SECTIONS;
 use crate::state::Tool;
 use crate::theme::Tokens;
 
-/// The toolbar's divider-separated sections, named for their headings here.
-const SECTION_NAMES: [&str; 5] = ["Move", "Select and Crop", "Retouch and Paint", "Draw and Type", "Navigate"];
 /// Narrowest card: room for a check box, icon, the longest tool name and its key.
 const CARD_MIN_W: f32 = 250.0;
 const GAP: f32 = 10.0;

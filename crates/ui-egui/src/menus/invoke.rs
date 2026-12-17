@@ -454,9 +454,9 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
             app.ui.palette_open = !app.ui.palette_open;
             Ok(Value::Null)
         }
-        // fork(toolbar): UPSTREAM.md › Tool wheel
-        crate::tools::hr_tool_wheel::COMMAND => {
-            crate::tools::hr_tool_wheel::invoke(app, ctx);
+        // fork(toolbar): UPSTREAM.md › Tool list
+        crate::tools::hr_tool_list::COMMAND => {
+            crate::tools::hr_tool_list::invoke(app, ctx);
             Ok(Value::Null)
         }
         "help.about" => Ok(json!({"dialog": app.ui.open_dialog(DialogKind::About, Default::default())})),
@@ -921,8 +921,8 @@ fn toggle_panel(app: &mut PhotocraftApp, id: &str) -> Result<Value, String> {
         crate::dock::reveal(app, group);
         return Ok(Value::Null);
     }
-    // fork(toolbar): with Preferences › Tools › Show Toolbar off, Window › Tools turns it on (UPSTREAM.md › Tool wheel).
-    if key == "toolbar" && !crate::tools::hr_tool_wheel::show_toolbar(app) {
+    // fork(toolbar): with Preferences › Tools › Show Toolbar off, Window › Tools turns it on (UPSTREAM.md › Tool list).
+    if key == "toolbar" && !crate::panels::hr_vector_toolbar::show_toolbar(app) {
         app.run("prefs.set", json!({"values": {"tools.showEdgeToolbar": true}}))?;
         app.ui.panels.toolbar = true;
         return Ok(Value::Null);

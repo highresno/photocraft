@@ -513,12 +513,10 @@ pub struct Tools {
     /// The longest pause, in milliseconds, between two nudges that still bundle into one state.
     /// Longer than a key's auto-repeat delay (about half a second), so a held key is one state.
     pub nudge_bundle_pause_ms: u32,
-    /// fork(toolbar): the toolbar at the window's edge (off: the tool wheel replaces it; UPSTREAM.md › Tool wheel).
+    /// fork(toolbar): the toolbar at the window's edge (off: the tool list on Q is the way to tools; UPSTREAM.md › Tool list).
     /// On by default; a new key, so the old hidden default saved as `showToolbar` is dropped.
     #[serde(rename = "showEdgeToolbar")]
     pub show_toolbar: bool,
-    /// fork(toolbar): holding the Tool Wheel key (Q) opens the tool wheel at the pointer (UPSTREAM.md › Tool wheel).
-    pub tool_wheel: bool,
 }
 
 impl Default for Tools {
@@ -541,7 +539,6 @@ impl Default for Tools {
             bundle_nudges: true,
             nudge_bundle_pause_ms: 1000,
             show_toolbar: true,
-            tool_wheel: true,
         }
     }
 }

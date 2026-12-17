@@ -85,7 +85,7 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("window.toggle.contextualTaskBar", "Contextual Task Bar", &["Window"], None),
     // Photoshop's Ctrl+Tab and Ctrl+Shift+Tab, on macOS too (⌘Tab belongs to the system, #2340).
     ("window.nextDocument", "Next Document", &[], Some("Ctrl+Tab")),
-    ("tools.hrToolWheel", "Tool Wheel (hold)", &[], Some("Q")), // fork(toolbar): UPSTREAM.md › Tool wheel
+    ("tools.hrToolList", "Tool List", &[], Some("Q")), // fork(toolbar): UPSTREAM.md › Tool list
     ("window.previousDocument", "Previous Document", &[], Some("Ctrl+Shift+Tab")),
     ("window.theme.toggle", "Next Appearance Mode", &["Window"], None),
     ("window.theme.pro", "Pro", &["Window", "Theme", "Dark Theme"], None),

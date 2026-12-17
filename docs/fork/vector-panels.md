@@ -24,7 +24,7 @@ Slug: `vector-panels` · Code tag: `fork(vector-panels)` · Last reviewed: 2026-
   their box): in Vector mode or with a shape/Pen/path tool (and no mask targeted) the toolbar's
   colour chips are Fill (front) and Stroke (back, a ring). They show the selected shapes' paint
   ("?" when they differ, red slash for None), and a new colour from the Color Picker, Color panel,
-  Swatches or tool wheel recolours every selected shape. X swaps, D resets (white fill, black
+  Swatches recolours every selected shape. X swaps, D resets (white fill, black
   stroke), None button under the fill chip (Alt: stroke), right-click menu Color / Gradient / None.
   The options bar and Properties › Appearance have the same Fill, swap button, Stroke and width,
   and reach every selected shape (Direct Selection picks included).
@@ -70,7 +70,7 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
   multi-shape `shape.edit`: `tools/hr_shape_paint.rs` (`vector_context`, `targets`,
   `direct_picks`, `sync`, `adopt`, `paint_changed`, `edit_all`, `edit_each`, `swap`, `defaults`, `set_none`,
   `shown`, `mixed`, `paint_chip`). Every caller (toolbar, apply_color, options bar, Properties,
-  Color Picker, tool wheel, Style Picker, shortcuts) goes through it.
+  Color Picker, Style Picker, shortcuts) goes through it.
 - Panel buttons and hints: `panels/hr_vector_panels.rs` `icon_button`, `hint` (COMPONENTS.md; also
   used by masks, transform and linked-shape panels).
 - Gradient chip drawing: `widgets::gradient_rounded` (COMPONENTS.md).
@@ -113,7 +113,7 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
     preview, no handles without shapes), `canvas/tool_input.rs` (press: paint on shapes, new
     layer above).
   - Also calling in from other areas: `panels/layers.rs` `header_targets` (`direct_picks`,
-    layers-panel), `tools/hr_tool_wheel.rs`, `tools/hr_style_picker.rs`, `hr_mask_props.rs`,
+    layers-panel), `tools/hr_style_picker.rs`, `hr_mask_props.rs`,
     `hr_transform_panel.rs`, `hr_linked_ui.rs` (`icon_button`/`hint`).
 - **Data and settings**: no doc or `.pcraft` fields. egui-persisted UI memory under
   `hr-vector-panels`: `pf-options` (precision, remove redundant, remove unpainted), `pf-last`
@@ -136,7 +136,7 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
   upstream `shape.edit`, `gradient.fill.*`, `layer.combineShapes.*`.
 - Used by: [vector-tools](vector-tools.md) (swap button, Fill/Stroke in the Pen bar, Detach
   scopes in `hr_pathfinder_cmds`), [masks](masks.md) / transform / linked shapes (`icon_button`,
-  `hint`), [layers-panel](layers-panel.md) (`direct_picks`), Style Picker and tool wheel
+  `hint`), [layers-panel](layers-panel.md) (`direct_picks`), Style Picker
   ([colour](colour.md), [toolbar](toolbar.md)).
 
 ## Removing it entirely

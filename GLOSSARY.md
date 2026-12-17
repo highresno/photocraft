@@ -23,7 +23,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 |---|---|---|---|
 | Don't ask again (box on prompts and alerts) | upstream's "Don't show again", `dont_show_again.rs`, `skip` fields | `hr_labels.rs` `exact` | Don't show again (until 2026-12-12) |
 | Imagine | `photocraft` (crates, folders, settings), `APP_NAME` | `crates/ui-egui/src/lib.rs`, `hr_app_name.rs` | Photo (2026-12-04..06), PhotoCraft (upstream) |
-| Pixel / Vector / Animation (switch) | `ToolOptions::hr_vector_toolbar`, `hr_anim_mode`; `hr_anim::Mode`; commands `view.hrPixelMode`, `view.hrVectorMode`, `view.hrAnimationMode` | `panels/hr_mode_switch.rs` (look, title bar + tool wheel), `panels/hr_vector_toolbar.rs` | toolbar mode |
+| Pixel / Vector / Animation (switch) | `ToolOptions::hr_vector_toolbar`, `hr_anim_mode`; `hr_anim::Mode`; commands `view.hrPixelMode`, `view.hrVectorMode`, `view.hrAnimationMode` | `panels/hr_mode_switch.rs` (look, title bar), `panels/hr_vector_toolbar.rs` | toolbar mode |
 | Animation mode | `hr_anim`; command `view.hrAnimationMode` | `panels/hr_anim.rs`, `crates/engine/src/cmd/hr_anim*` | third mode |
 | Mask per Frame | `Layer::hr_mask_frames` (`HrMaskCell`); commands `anim.maskPerFrame`, `anim.maskDrawing` | `doc/src/hr_mask_frames.rs`, `panels/hr_anim/rows.rs` | mask button on a timeline row; AE: animated mask / roto |
 | Draw per Frame | frames group (XMP `hrphoto:layerType="frames"`, drawings `hrphoto:cell`); commands `anim.drawPerFrame`, `anim.drawing`, `anim.setCells`/`copyCells`/`deleteCells`, `anim.newFrameLayer` | `engine/src/cmd/hr_frames_cmds.rs`, docs/fork/animation.md | Frame layer, Drawing layer (2026-12-07, dropped: no separate layer type) |
@@ -32,7 +32,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Onion skin | `ToolOptions::hr_anim_onion` | `doc/src/hr_anim.rs` `apply_with` | |
 | Export video… | `anim.exportVideo` | `engine/src/cmd/hr_export_cmds.rs` | Render, Render Queue (aliases) |
 | Focus Mode | `window.hrFocusMode`, `Panels::hr_focus`, `hr_focus_windows` (per layout) | `panels/hr_focus_mode.rs`, docs/fork/panels.md | Tab key; search: Zen Mode, Hide UI |
-| Tool wheel | `hr_tool_wheel` | `tools/hr_tool_wheel.rs` | pie toolbar (hold Q) |
+| Tool list | `hr_tool_list`, command `tools.hrToolList` | `tools/hr_tool_list.rs`, tools from `hr_vector_toolbar::every_tool` | Tool wheel, pie toolbar (removed 2026-12-17) |
 | Layouts (title bar), Window › Layouts | workspaces (`Preferences::workspaces`), `hr_layout_switcher`, `workspace_ui::hr_*` | `panels/hr_layout_switcher.rs`, `menus/workspace_ui.rs`, `hr_labels::submenu`, docs/fork/panels.md | Photoshop: Workspaces; Window › Workspace (until 2026-12-12) |
 | Default (layout) | `Essentials` preset, `window.workspace.essentials` | `menus/workspace_ui.rs` | Essentials (upstream) |
 | Save as New Layout…, Delete Layout…, Rename Layout…, Lock Layout, Reset to Default | `window.workspace.newWorkspace` / `deleteWorkspace` / `renameWorkspace` / `lockWorkspace` / `resetWorkspace` | names in `hr_labels.rs` FEATURES | New/Delete/Lock Workspace, Reset Workspace (upstream); Save Layout… (until 2026-12-12) |

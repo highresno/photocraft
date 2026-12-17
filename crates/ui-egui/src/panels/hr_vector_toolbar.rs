@@ -1,5 +1,5 @@
 //! fork(toolbar): the Pixel / Vector toolbars (UPSTREAM.md › Pixel / Vector toolbar switch); the
-//! switch itself is drawn by `hr_anim::switch` (title bar) and the tool wheel. Vector swaps the
+//! switch itself is drawn by `hr_anim::switch` (title bar). Vector swaps the
 //! whole toolbar for a fixed, vector-focused set of tools; nothing else changes (panels,
 //! workspace and layout stay as they are). Each side remembers the tool it had, so switching
 //! back picks it up again. The choice is kept with the tool options
@@ -31,6 +31,35 @@ pub(crate) const VECTOR_SECTIONS: &[&[&[Tool]]] = &[
 
 /// Headings of [`VECTOR_SECTIONS`] in Edit › Toolbar.
 pub(crate) const VECTOR_SECTION_NAMES: [&str; 5] = ["Select", "Draw and Type", "Shapes and Paths", "Sample and Measure", "Navigate"];
+
+/// Headings of the Pixel toolbar's sections ([`super::toolbar::TOOL_SECTIONS`]), for Edit ›
+/// Toolbar and the tool list.
+pub(crate) const PIXEL_SECTION_NAMES: [&str; 5] = ["Move", "Select and Crop", "Retouch and Paint", "Draw and Type", "Navigate"];
+
+/// Every tool of both modes, grouped as the toolbars group them: the Pixel sections, then one
+/// "Vector" section with the Vector toolbar's slots of tools the Pixel toolbar has not (the tool
+/// list, `tools/hr_tool_list.rs`).
+pub(crate) fn every_tool() -> Vec<(&'static str, Vec<Vec<Tool>>)> {
+    let pixel = super::toolbar::TOOL_SECTIONS;
+    let mut out: Vec<(&'static str, Vec<Vec<Tool>>)> =
+        pixel.iter().enumerate().map(|(i, s)| (PIXEL_SECTION_NAMES.get(i).copied().unwrap_or("Tools"), s.iter().map(|slot| slot.to_vec()).collect())).collect();
+    let vector_only: Vec<Vec<Tool>> = VECTOR_SECTIONS
+        .iter()
+        .flat_map(|s| s.iter())
+        .map(|slot| slot.iter().copied().filter(|t| !contains(pixel, *t)).collect::<Vec<_>>())
+        .filter(|slot| !slot.is_empty())
+        .collect();
+    if !vector_only.is_empty() {
+        out.push(("Vector", vector_only));
+    }
+    out
+}
+
+/// Preferences › Tools › Show Toolbar (on by default, saved as `showEdgeToolbar`). Unit tests
+/// always see the toolbar: they drive its buttons (the Hand tool's double-click, flyouts).
+pub(crate) fn show_toolbar(app: &PhotocraftApp) -> bool {
+    cfg!(test) || app.session.prefs().tools.show_toolbar
+}
 
 /// Slot indexes of tools added to the Vector toolbar start here, after the Vector set's own.
 const EXTRA_INDEX: usize = 1000;

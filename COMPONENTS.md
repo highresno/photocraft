@@ -44,7 +44,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Folding group of settings, optional on/off box in its header | `widgets/hr_section.rs` `toggle_section`; `section_header` + `section_open` for a flat list of rows | Lens Flare's groups, Lens Blur's groups; use for any effect's groups |
 | Number with a log slider from 0 (wide pixel ranges) | `widgets/hr_log_row.rs` `log_row` | Blur's strength on the pins (0–1000 px) |
 | Tabs that fit any width | `widgets/tab_strip.rs` | |
-| Pixel / Vector / Animation switch (title bar, tool wheel) | `panels/hr_mode_switch.rs` `switch`, `widths`, `sides`, `paint` | one look in both places; modes in `hr_anim::Mode` |
+| Pixel / Vector / Animation switch (title bar) | `panels/hr_mode_switch.rs` `switch`, `widths`, `sides`, `paint` | one look in both places; modes in `hr_anim::Mode` |
 
 ## Menus, prompts, popovers
 
@@ -63,6 +63,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Floating next-steps bar | `widgets/task_bar.rs` + `tools/hr_context_bar.rs` | add actions to the context bar, not a new bar; leave an action's label empty to show the command's name |
 | Command search | `dialogs/hr_palette.rs` | |
 | What Search lists beyond the menus | `hr_search.rs` (`extras`, `INTERNAL`, `PLACES`, `hint`, `invoke`); engine `cmd/hr_registry.rs` | every fork command is found automatically; see FORK.md › Everything is in Search |
+| Every tool of both modes, grouped (sections, groups) | `panels/hr_vector_toolbar.rs` `every_tool`, `PIXEL_SECTION_NAMES` | Q tool list; Edit › Toolbar's Pixel headings |
 | Brush popup / brush wheel | `tools/hr_brush_popup.rs`, `tools/hr_brush_wheel.rs` | |
 
 ## Panels and docking

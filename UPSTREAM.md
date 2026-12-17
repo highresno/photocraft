@@ -1515,29 +1515,27 @@ the same commit. Format:
   `release_stale`; `// fork:` comment).
 - On sync: if upstream adds its own pointer return or pointer lock to brush_resize, drop ours.
 
-### Tool wheel (since 2026-12-06)
-- What: holding Q opens a pie of the toolbar's tools (Pixel or Vector, as the switch says) around
-  the pointer; move toward a tool and let go of Q to pick it, a group opens its tools as an outer
-  arc. A quick tap of Q leaves it open until a click. The hub is a colour wheel (hue/saturation)
-  in a dark-to-light ring, with small foreground/background chips and a swap button. Preferences
-  › Tools: Show Toolbar (on by default since the evening of 2026-12-06, key `showEdgeToolbar`)
-  and Tool Wheel (on).
-  The key is Edit › Keyboard Shortcuts › Tool Wheel (hold). Window › Tools turns Show Toolbar on.
-  Quick Mask lost its Q key (Select › Edit in Quick Mask Mode, no default key).
-  A Pixel | Vector switch sits centred above the wheel (the tool name is below it); it is the
-  same switch as the title bar's and works while the wheel is open.
-  Double-clicking the wheel's foreground or background chip opens the colour picker for it at
-  the pointer and closes the wheel.
-- Why: Magnus picked version B of the pie toolbar prototype
-  (https://claude.ai/artifact/UJiVBE6LXCy4sk5ianwmwu) as the new standard way to pick tools.
-- Files: `crates/ui-egui/src/tools/hr_tool_wheel.rs`; `// fork:` lines in `tools.rs`,
-  `app/frame.rs` (toolbar shown only with Show Toolbar; wheel drawn after the palette),
-  `menus/invoke.rs`, `menus/state.rs`; engine `prefs.rs` (`tools.showToolbar`, `tools.toolWheel`),
-  `shell_commands.rs` (`tools.hrToolWheel`, Q), `cmd/channel_cmds.rs` + `menu_catalog.rs`
+### Tool list (since 2026-12-17; replaced the tool wheel of 2026-12-06)
+- What: Q (Edit › Keyboard Shortcuts › Tool List, command `tools.hrToolList`) opens every tool
+  of both modes in one popover centred on the canvas: the Pixel toolbar's sections and groups,
+  then a "Vector" section with the Vector toolbar's own tools, each row an icon, a short name
+  (no "Tool") and its key. Groups are split by thin lines into as few balanced columns as fit
+  (at most six), so all tools show without scrolling. Type to find a tool (others fade), arrows
+  and Enter pick, a click picks, the active tool is marked. Holding Q, pointing at a tool and
+  letting go picks it; a tap leaves the list open. Esc, Q (with nothing typed) or a click
+  outside closes it. No colours in it. Preferences › Tools › Show Toolbar (on, key
+  `showEdgeToolbar`) stays; Window › Tools turns it on. Quick Mask has no default key.
+- Why: Magnus scrapped the pie wheel (and its colour hub) on 2026-12-17 for a proper list,
+  after a prototype (https://claude.ai/artifact/KzAWh3dWpKyMXLEemhj5yq) and a grill. The wheel's
+  code, command `tools.hrToolWheel` and preference `tools.toolWheel` are gone (an old
+  `toolWheel` value in a preferences file is ignored).
+- Files: `crates/ui-egui/src/tools/hr_tool_list.rs`; `panels/hr_vector_toolbar.rs`
+  (`every_tool`, `PIXEL_SECTION_NAMES`, shared with `prefs_ui/toolbar_editor.rs`,
+  `show_toolbar`); `// fork(toolbar):` lines in `tools.rs`, `app/frame.rs`, `menus/invoke.rs`,
+  `menus/state.rs`; `hr_labels.rs` (aliases); engine `prefs.rs` (`showEdgeToolbar`),
+  `shell_commands.rs` (`tools.hrToolList`, Q), `cmd/channel_cmds.rs` + `menu_catalog.rs`
   (Quick Mask key removed).
-- On sync: keep Quick Mask without Q if upstream touches it; upstream tests that expect Q for
-  Quick Mask or a visible toolbar need our defaults. If upstream changes the toolbar sections,
-  the wheel follows them (it reads `hr_vector_toolbar::visible`).
+- On sync: keep Quick Mask without Q. If upstream changes `TOOL_SECTIONS`, the list follows.
 - Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Focus mode (since 2026-12-06)

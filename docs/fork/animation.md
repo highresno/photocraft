@@ -4,7 +4,7 @@ Slug: `animation` · Code tag: `fork(animation)` · Last reviewed: 2026-12-12
 
 ## What Magnus sees
 
-- **Pixel | Vector | Animation switch.** A capsule in the title bar and above the tool wheel
+- **Pixel | Vector | Animation switch.** A capsule in the title bar
   (one look, `panels/hr_mode_switch.rs`), text only, accent pill on the active side. Animation
   keeps the Pixel or Vector toolbar it was entered from. Search: Animation Mode (Timeline,
   Animate, Motion). (UPSTREAM.md › Animation mode)
@@ -162,7 +162,7 @@ the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr
     `input/shortcuts.rs` (`claim_keys`), `widgets/fields.rs` (tag lines in `value_field_box`),
     `canvas/tool_input.rs` (`frame_press`), `file_open.rs` (video opens as a layer),
     `menus/view_cmds/dialogs.rs` (path-only picker, `after_video`), `panels/toolbar.rs` (easing
-    panel), `panels/title_bar.rs` (switch), `tools/hr_tool_wheel.rs` (switch above the wheel),
+    panel), `panels/title_bar.rs` (switch),
     `panels/properties.rs` (Opacity field tag), `panels/layer_menu_ui.rs` (Draw per Frame rows),
     `panels/layer_row.rs` and `layer_tree_ui.rs` (a layer drawn per frame is one row with the
     playhead drawing's thumbnail), `state.rs` (`UiState::hr_anim`), `state/tool_options.rs`
@@ -194,7 +194,7 @@ the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr
   `cap_centred_y`), [updater](updater.md) (ffmpeg download), [artboards](artboards.md) (export
   clips to the active artboard).
 - Used by: [pixel-effects](pixel-effects.md) (Lens Flare keyable values), [vector-effects](vector-effects.md)
-  (keyable vector effect values), [toolbar](toolbar.md) (switch in the tool wheel),
+  (keyable vector effect values), [toolbar](toolbar.md),
   [search-names](search-names.md).
 - Removing this area breaks: effect value keying in Lens Flare / vector effects pages (their
   `tag_next`/`set_fx_tags` calls), the third side of the switch, video opening.

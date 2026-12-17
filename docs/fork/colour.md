@@ -84,7 +84,7 @@ from outside, and returns the picked colour; `tool_colours` adds the chips, swap
 (`hr_brush_popup::apply`) and applies through `set_tool_colour` (`tools.setColors` with a
 per-gesture `coalesce` key, then `apply_color::foreground/background_changed`). Callers: the
 Color panel (`color_panel`, from `panels/dock.rs`), `tools/hr_brush_wheel.rs`, and
-`tools/paint_picker.rs` (Solid Color tab, via `live`). The Q wheel and the Style Picker set tool
+`tools/paint_picker.rs` (Solid Color tab, via `live`). The Style Picker sets tool
 colours through the same command. Shift+Alt+right-press with the mouse opens the Color Picker
 (`paint_mouse.rs`); the control channel's pointer still opens upstream's HUD. Upstream's `color_picker_ui::body`
 is no longer called (its tests that click it are `#[ignore]`d, UPSTREAM.md › Tests).
@@ -166,7 +166,7 @@ Eyedropper click picks `cursors::eyedropper_pick`.
     has no mode menu; `panels/color_panel_ui.rs` - `panel`/`panel_menu` made `pub` (unused, kept
     for syncs and its tests).
   - `tools/paint_picker.rs` - Solid Color tab shows the face; `Library` fields `pub(crate)`.
-  - `tools/hr_tool_wheel.rs` `set_colour`, `tools/hr_style_picker.rs` `set_foreground` -
+  - `tools/hr_style_picker.rs` `set_foreground` -
     `tools.setColors`. `panels/preset_panels.rs` - `group_drop_before` `pub(crate)` (folder drag).
   - `hr_tokens.rs` - `swatch::edge`.
   - `tools/hr_brush_popup.rs` - `ColorPick` and `apply` for the wheel's buttons (brushes' file).
@@ -255,7 +255,6 @@ Eyedropper click picks `cursors::eyedropper_pick`.
   are `#[ignore = "fork(colour): ..."]` (`color_hud.rs`, `canvas/paint_mouse/tests/right_click.rs`,
   `tools/vector_ui/paint_tests.rs`, `color_panel_tests.rs` wheel fit); the Color panel tests
   now call the unused upstream `color_panel_ui::panel`.
-- The Q wheel's hub still has its own colour disc + brightness ring (question to Magnus).
 
 ## History
 
@@ -272,5 +271,5 @@ Eyedropper click picks `cursors::eyedropper_pick`.
   Pixel and Vector keep their own colours; the brush picker's Colors row removed, Switch and
   Default under the wheel.
 - 2026-12-17: one colour picker everywhere (Color panel, brush box, shape box, Shift+Alt+right-
-  click); one swatch tile look and edge token; Style Picker and Q wheel colours through
+  click); one swatch tile look and edge token; Style Picker colours through
   `tools.setColors`; drag Swatches folders to reorder.
