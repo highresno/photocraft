@@ -35,11 +35,14 @@ fn opt_bool(p: &Value, key: &str) -> Result<Option<bool>> {
     }
 }
 
-/// `{"layer":id?,"expanded":bool?,"all":bool?}`: show or hide a layer's effects list (no
+/// `{"layer":id?,"expanded":bool?,"all":bool?,"rows":bool?}`: show or hide a layer's effects list (no
 /// `expanded`: toggle). With `all`, every layer with effects takes the new state (⌥-click).
+/// fork(live-effects): with `rows`, only the effect rows under the "Effects" row fold or unfold; the
+/// "Effects" row itself stays (double-click on it; UPSTREAM.md › Effect rows in Layers).
 fn set_expanded(s: &mut Session, p: &Value) -> Result<Value> {
     let want = opt_bool(p, "expanded")?;
     let all = opt_bool(p, "all")?.unwrap_or(false);
+    let rows = opt_bool(p, "rows")?.unwrap_or(false);
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
     let layer = match p.get("layer") {
         None | Some(Value::Null) if all => None,
@@ -47,23 +50,24 @@ fn set_expanded(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => Some(LayerId(v.as_u64().ok_or_else(|| bad("`layer` must be a layer id"))?)),
     };
     let with_fx: Vec<LayerId> = st.doc.walk().iter().filter(|(_, _, l)| has_children(l)).map(|(_, _, l)| l.id).collect();
+    let doc = st.doc.clone();
+    let set = if rows { &mut st.fx_rows_folded } else { &mut st.fx_collapsed };
     let current = match layer {
         Some(id) => {
             let l = st.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
             if !has_children(l) {
                 return Err(bad(format!("layer {} has no effects or smart filters", id.0)));
             }
-            !st.fx_collapsed.contains(&id)
+            !set.contains(&id)
         }
-        None => with_fx.iter().any(|id| !st.fx_collapsed.contains(id)),
+        None => with_fx.iter().any(|id| !set.contains(id)),
     };
     let expanded = want.unwrap_or(!current);
     let targets = if all { with_fx } else { layer.into_iter().collect() };
     // Forget ids no longer in the document so the list can't grow without bound.
-    let doc = st.doc.clone();
-    st.fx_collapsed.retain(|id| doc.layer(*id).is_some() && !targets.contains(id));
+    set.retain(|id| doc.layer(*id).is_some() && !targets.contains(id));
     if !expanded {
-        st.fx_collapsed.extend(targets.iter().copied());
+        set.extend(targets.iter().copied());
     }
     Ok(json!({"expanded": expanded, "layers": targets.len()}))
 }
@@ -75,7 +79,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Expand/Collapse Effects",
         menu: &[],
         shortcut: None,
-        params: r##"{"layer":id?,"expanded":bool?,"all":bool?} (no expanded: toggle; all: every layer with effects or smart filters; view state, not an undo step)"##,
+        params: r##"{"layer":id?,"expanded":bool?,"all":bool?,"rows":bool?} (no expanded: toggle; all: every layer with effects or smart filters; rows: fold only the effect rows, the Effects row stays; view state, not an undo step)"##,
         enabled: has_effects,
         run: set_expanded,
         journal: false,
@@ -145,6 +149,18 @@ mod tests {
         s.execute(ID, json!({"layer": b, "expanded": true})).unwrap();
         assert!(!open(&s, a) && open(&s, b));
         assert_eq!(s.active().unwrap().fx_collapsed.len(), 1, "no duplicates");
+    }
+
+    /// Folding the effect rows keeps the list's own disclosure apart: the "Effects" row stays.
+    #[test]
+    fn rows_fold_apart_from_the_list() {
+        let (mut s, a, b) = session();
+        assert_eq!(s.execute(ID, json!({"layer": a, "rows": true})).unwrap()["expanded"], false);
+        assert!(open(&s, a) && open(&s, b), "the list itself stays open");
+        assert!(s.active().unwrap().fx_rows_folded.contains(&LayerId(a)));
+        s.execute(ID, json!({"layer": a, "rows": true})).unwrap();
+        assert!(!s.active().unwrap().fx_rows_folded.contains(&LayerId(a)), "a second toggle unfolds");
+        assert!(s.execute(ID, json!({"layer": a, "rows": 1})).is_err());
     }
 
     #[test]

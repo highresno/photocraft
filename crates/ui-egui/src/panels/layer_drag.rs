@@ -342,8 +342,12 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
     let indent = 30.0 + depth as f32 * 14.0 + 34.0 + super::hr_layers_finder::clip_shift(ui.ctx()); // fork: clip column
     // Display goes through `tl!` (catalogs already have Drop Shadow → 投影, Effects → 效果, …).
     // fork(live-effects): a folded list is skipped whole by the caller (UPSTREAM.md › Effects fold like a group).
-    let mut rows: Vec<(String, bool)> = vec![(tl!("Effects").into(), l.effects.enabled)];
-    rows.extend(l.effects.items.iter().map(|e| (tl!(e.label()).to_string(), e.enabled())));
+    let folded = app.session.active().is_some_and(|d| d.fx_rows_folded.contains(&l.id)); // fork(live-effects)
+    let head = if folded { format!("{} ({})", tl!("Effects"), l.effects.items.len()) } else { tl!("Effects").to_string() };
+    let mut rows: Vec<(String, bool)> = vec![(head, l.effects.enabled)];
+    if !folded {
+        rows.extend(l.effects.items.iter().map(|e| (tl!(e.label()).to_string(), e.enabled())));
+    }
     for (i, (name, on)) in rows.into_iter().enumerate() {
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::click_and_drag());
         // Drag the row onto another layer to move its effects there, ⌥-drag to copy them.
@@ -397,8 +401,8 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
         crate::panels::hr_fx_rows::paint_name(ui, rect, x, right, &name, on); // fork(live-effects): shared row painter
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
         // fork(live-effects): an effect's row opens only that effect's settings, in the overlay; a
-        // double-click on "Effects" folds the list, as on every layer (UPSTREAM.md › Live Effects,
-        // › Double-click folds effects).
+        // double-click on "Effects" folds the effect rows under it, as on every layer (UPSTREAM.md › Live
+        // Effects, › Effect rows in Layers).
         if resp.double_clicked() {
             match i.checked_sub(1) {
                 Some(index) => {
@@ -408,7 +412,7 @@ pub(super) fn effect_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer,
                     let ctx = ui.ctx().clone();
                     crate::panels::hr_fx_props::open_item_overlay(app, &ctx, l.id, index);
                 }
-                None => actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": false}))),
+                None => actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "rows": true}))),
             }
         }
         // fork(live-effects): a plus at the end of the "Effects" row adds another effect.

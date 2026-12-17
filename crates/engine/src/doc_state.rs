@@ -42,6 +42,9 @@ pub struct DocState {
     /// Layers panel: layers whose effects list is collapsed under their row (the fx triangle;
     /// view state, not history). Effects lists start open.
     pub fx_collapsed: Vec<LayerId>,
+    /// fork(live-effects): Layers panel: layers whose "Effects" row stays but whose effect rows are folded
+    /// under it (double-click on "Effects"; view state, not history). UPSTREAM.md › Effect rows in Layers.
+    pub fx_rows_folded: Vec<LayerId>,
     /// ⌥-click on a layer's eye (`layer.showOnly`): the layer shown alone and every layer's
     /// visibility before, so the next ⌥-click restores it (view state, not history).
     pub show_only: Option<(LayerId, Vec<(LayerId, bool)>)>,
@@ -124,6 +127,7 @@ impl DocState {
             isolated_layers: Vec::new(),
             symmetry: None,
             fx_collapsed: Vec::new(),
+            fx_rows_folded: Vec::new(), // fork(live-effects)
             show_only: None,
             floating: None,
             color_samplers: Vec::new(),

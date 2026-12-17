@@ -82,6 +82,10 @@ pub fn disclosure(ui: &mut egui::Ui, row: Rect, x: &mut f32, l: &Layer, actions:
     if clicked {
         let all = ui.input(|i| i.modifiers.alt);
         actions.push(("layer.setExpanded".into(), json!({"layer": l.id.0, "expanded": !g.expanded, "all": all})));
+        // fork(layers-panel, live-effects): the group's Effects row opens and closes with its contents (UPSTREAM.md › Effect rows in Layers).
+        if crate::panels::hr_layers_finder::has_effects(l) {
+            actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": !g.expanded})));
+        }
     }
     let (verb, name) = (if g.expanded { tl!("Collapse") } else { tl!("Expand") }, l.name.clone());
     let tip = if g.expanded { tl!("Collapse group  ({key}-click: all groups)") } else { tl!("Expand group  ({key}-click: all groups)") };

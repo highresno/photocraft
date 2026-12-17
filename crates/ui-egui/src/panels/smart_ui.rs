@@ -162,8 +162,11 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     let indent = 30.0 + crate::layer_row_ui::indent(depth, ui.available_width(), 130.0) + crate::panels::hr_layers_finder::clip_shift(ui.ctx()); // fork: clip column
     let Some(st) = app.session.active() else { return };
     let active = st.active_layer == Some(l.id);
+    // fork(live-effects): a double-click on "Effects" folds the effect rows under it; the row stays (UPSTREAM.md › Effect rows in Layers).
+    let folded = st.fx_rows_folded.contains(&l.id);
     let picked = ui.ctx().data(|d| d.get_temp::<FilterDrag>(selected_key(doc.id)));
-    let rows = std::iter::once(None).chain((0..sm.smart_filters.len()).rev().map(Some));
+    let shown = if folded { 0 } else { sm.smart_filters.len() };
+    let rows = std::iter::once(None).chain((0..shown).rev().map(Some));
     for index in rows {
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), if index.is_none() { header_height } else { SUB_ROW_H }), Sense::click_and_drag());
         // Off screen: keep the row's place but skip its painting, widgets and drop (#13118), as
@@ -186,7 +189,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         crate::panels::hr_fx_rows::paint_background(ui, rect, selected, resp.contains_pointer()); // fork(live-effects): shared row painter
         // fork: every theme continues the eye column's divider through the sub-rows.
         crate::panels::paint_eye_divider(ui.painter(), &t, rect);
-        let (name, on, shown) = filter_row_label(sm, index);
+        let (mut name, on, shown) = filter_row_label(sm, index);
+        if folded && index.is_none() {
+            name = format!("{name} ({})", sm.smart_filters.len()); // fork(live-effects): folded rows show their count
+        }
         let eye = Rect::from_center_size(pos2(rect.left() + indent + if index.is_none() { 9.0 } else { 41.0 }, rect.center().y), vec2(18.0, 18.0));
         let eye_resp = ui.interact(eye, ui.scope_id().with(("sf-eye", l.id.0, index)), Sense::click());
         if shown {
@@ -252,10 +258,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         {
             fork_open_effect(app, ui.ctx(), (l, sm, i), one_list, actions); // fork
         }
-        // fork(live-effects): double-click the "Effects" row folds its effects away, and again brings them back
-        // (UPSTREAM.md › Double-click folds effects).
+        // fork(live-effects): double-click the "Effects" row folds only the effect rows under it, and again
+        // brings them back; the row itself stays (UPSTREAM.md › Effect rows in Layers).
         if index.is_none() && resp.double_clicked() && !eye_resp.hovered() {
-            actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": false})));
+            actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "rows": true})));
         }
         fork_add_effect_plus(app, ui, l, rect, index.is_none() && one_list); // fork(live-effects): the "Effects" row's plus
         if let (Some(i), Some(r)) = (index, blend) {

@@ -128,8 +128,17 @@ pub(crate) fn open_on_new_effect(ctx: &egui::Context, l: &Layer, folded: bool, a
     let grew = before.is_some_and(|b| count > b);
     if grew && folded {
         actions.push(("layer.setEffectsExpanded".into(), json!({"layer": l.id.0, "expanded": true})));
+        if group_closed(l) {
+            actions.push(("layer.setExpanded".into(), json!({"layer": l.id.0, "expanded": true})));
+        }
     }
     grew
+}
+
+/// fork(layers-panel, live-effects): whether `l` is a closed group: its Effects row closes with its contents,
+/// under the one arrow (UPSTREAM.md › Effect rows in Layers).
+pub(crate) fn group_closed(l: &Layer) -> bool {
+    matches!(&l.content, photocraft_doc::LayerContent::Group(g) if !g.expanded)
 }
 
 /// The triangle that opens and closes `l`'s effects list, in the row's slot at `x`. Alt-click sets

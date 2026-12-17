@@ -335,8 +335,11 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 }
                 // fork(layers-panel, live-effects): folded effects hide like a group's contents, Effects row too; a new effect
                 // opens the list (UPSTREAM.md › Effects fold like a group).
-                let added = super::hr_layers_finder::open_on_new_effect(ui.ctx(), l, fx_collapsed.contains(&l.id), &mut actions);
-                if fx_collapsed.contains(&l.id) && !added {
+                // fork(layers-panel, live-effects): a group's arrow opens and closes its Effects row with its contents
+                // (UPSTREAM.md › Effect rows in Layers).
+                let closed = fx_collapsed.contains(&l.id) || super::hr_layers_finder::group_closed(l);
+                let added = super::hr_layers_finder::open_on_new_effect(ui.ctx(), l, closed, &mut actions);
+                if closed && !added {
                     continue;
                 }
                 // fork(layers-panel): the Controls view shows no effects lists (UPSTREAM.md › Shy layers).

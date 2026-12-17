@@ -4603,6 +4603,26 @@ the same commit. Format:
 - Files: `panels/layer_row.rs` (`handle_row_double_click`), `panels/smart_ui.rs` (`filter_rows`),
   marked `// fork:`.
 - On sync: keep the branches if upstream changes the row double-click handling.
+- Changed 2026-12-17: a double-click on "Effects" now folds only the effect rows under it; the
+  "Effects" row stays (see Effect rows in Layers).
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
+
+### Effect rows in Layers (since 2026-12-17)
+- What: double-click on a layer's "Effects" row folds only the effect rows under it (Drop
+  Shadow…); the "Effects" row stays, shows the count ("Effects (2)"), and a second double-click
+  brings them back. The layer's own arrow shows and hides the "Effects" row: on a group the one
+  arrow opens and closes its contents and its Effects row together, so every layer with effects
+  has one arrow (groups had none for their effects, and a folded group list could not be opened
+  again).
+- Why: Magnus 2026-12-17 (grill): the double-click closed the whole list and on groups nothing
+  opened it again.
+- Files: engine `doc_state.rs` (`fx_rows_folded`, view state), `cmd/fx_view_cmds.rs`
+  (`layer.setEffectsExpanded` param `rows`); ui `panels/smart_ui.rs` (`filter_rows`),
+  `panels/layer_drag.rs` (`effect_rows`), `panels/layers.rs` (group closed hides its Effects row),
+  `panels/hr_layers_finder.rs` (`group_closed`, new effect opens a closed group),
+  `panels/layer_tree_ui.rs` (`disclosure`: the group's arrow sets its Effects row too).
+- On sync: keep the `rows` branch if upstream touches `fx_view_cmds.rs`; the group arrow's extra
+  action is one line in `layer_tree_ui::disclosure`.
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Effects fold like a group (since 2026-12-09; was "Folded effects keep their Effects row", 12-08)

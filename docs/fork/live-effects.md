@@ -9,8 +9,10 @@ Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12
   thing, live, in free (After Effects) order. Each effect has an eye, its own mask (white from the
   start), drag to reorder, drag (⌥ = copy) onto another layer, middle-click deletes. The "Effects"
   row on top has the eye for all, the overall Effects mask and a **+**. The list folds like a group
-  (triangle, double-click on the layer or on "Effects", Collapse all). (UPSTREAM.md › Live Effects;
-  › Double-click folds effects; › Effects fold like a group)
+  (the layer's one arrow, a group's together with its contents; double-click on an Adjustment
+  Layer; Collapse all). Double-click on "Effects" folds only the effect rows, the row stays.
+  (UPSTREAM.md › Live Effects; › Double-click folds effects; › Effects fold like a group; › Effect
+  rows in Layers)
 - **Settings**: a click on an effect shows its page in Properties (applies at once, a drag is one
   History step). A double-click opens a movable settings window over the image (OK / click
   outside keeps, Cancel/Esc restores); effects that place points on the image (Blur Gallery,
@@ -228,6 +230,8 @@ open with their effects moved into the list.
   a selected effect row; effect names written once (`ADD_ORDER` → `KINDS`).
 - 2026-12-12: no "…" after effect names in the Effects menu (`hr_effects_tabs::plain_name`).
 - 2026-12-17: Layer Styles is its own Effects menu tab (after Pixel and Vector).
+- 2026-12-17: double-click on "Effects" folds only the effect rows (`fx_rows_folded`, param
+  `rows`); a group's arrow opens and closes its Effects row with its contents.
 - 2026-12-15: partial re-renders (`hr_incremental`, `hr_below_memo`): a dab under 20 Effects
   1.9 s → 0.14 s, under an Adjustment Layer 3.7 s → 0.19 s (3 MP, test build).
 - 2026-12-15: Scale Effects / Image Size scale live pixel effects' pixel sizes too
