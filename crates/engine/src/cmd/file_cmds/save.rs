@@ -282,6 +282,12 @@ pub(crate) fn encode(doc: &Document, path: &str, save: impl Into<SaveOpts>) -> R
     // fork(artboards): a flat file of a one-board document is the board (UPSTREAM.md › Illustrator-style artboards).
     let ext = path.rsplit('.').next().unwrap_or(path).to_ascii_lowercase();
     let doc = if crate::file_cmds::layered_extension(&ext) { std::borrow::Cow::Borrowed(doc) } else { crate::artboard_cmds::hr_model::flat_view(doc) };
+    // fork(smart-objects-io): a PSD names the Imagine build that wrote it (UPSTREAM.md › Imagine files (.imagine)).
+    let stamped = matches!(ext.as_str(), "psd" | "psb").then(|| super::hr_build_stamp::stamped(&doc)).and_then(|d| match d {
+        std::borrow::Cow::Owned(d) => Some(d),
+        std::borrow::Cow::Borrowed(_) => None,
+    });
+    let doc = stamped.map_or(doc, std::borrow::Cow::Owned);
     photocraft_io::export(&doc, path, &opts).map(|r| (r.bytes, r.warnings)).map_err(|e| EngineError::Other(format!("{path}: {e}")))
 }
 

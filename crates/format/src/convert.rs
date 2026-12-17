@@ -300,6 +300,7 @@ pub(crate) fn doc_m(d: &Document, sink: &mut dyn Sink) -> Result<DocM> {
             text: d.metadata.text.clone(),
             psd_resources: d.metadata.psd_resources.iter().map(|(id, n, b)| (*id, n.clone(), sink.blob(b))).collect(),
             psd_global_blocks: d.metadata.psd_global_blocks.iter().map(|(s, k, b)| (hex(s), hex(k), sink.blob(b))).collect(),
+            hr_builds: d.metadata.hr_builds.stamped(), // fork(smart-objects-io): the build that saves it
         },
         global_light: d.global_light,
         paths: d.paths.iter().map(|p| NamedPathM { name: p.name.clone(), path: p.path.clone(), psd_raw: opt_blob(&p.psd_raw, sink) }).collect(),
@@ -749,6 +750,7 @@ impl Loader<'_> {
             text: m.metadata.text.clone(),
             psd_resources: Vec::new(),
             psd_global_blocks: Vec::new(),
+            hr_builds: m.metadata.hr_builds.clone(), // fork(smart-objects-io)
         };
         for (id, n, h) in &m.metadata.psd_resources {
             md.psd_resources.push((*id, n.clone(), self.fetch.blob(h)?));

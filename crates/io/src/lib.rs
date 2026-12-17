@@ -537,7 +537,7 @@ pub enum ImportPreflight {
 ///
 /// The order matches [`import_stages`]; keep the two in step.
 pub fn import_preflight(name: &str, bytes: &[u8]) -> ImportPreflight {
-    if has_extension(name, photocraft_format::EXTENSION) || photocraft_format::is_pcraft(bytes) {
+    if has_native_extension(name) || photocraft_format::is_pcraft(bytes) {
         return ImportPreflight::Unbounded;
     }
     if is_psd(bytes) {
@@ -859,7 +859,7 @@ pub fn import_file_for_open_verified(
     // the identity from it after parsing, and never from a path that may point elsewhere now.
     let watch = source.file().try_clone().map_err(read_failed)?;
     let mut magic = [0u8; 4];
-    let psd = !has_extension(name, photocraft_format::EXTENSION) && photocraft_psd::ReadAt::read_at(&source, 0, &mut magic).is_ok() && is_psd(&magic);
+    let psd = !has_native_extension(name) && photocraft_psd::ReadAt::read_at(&source, 0, &mut magic).is_ok() && is_psd(&magic);
     let result = if psd {
         import_source_with_options(name, photocraft_psd::Source::new(source), ctl, opts)
     } else {
@@ -871,7 +871,7 @@ pub fn import_file_for_open_verified(
         // A flat scanline EXR is decoded block by block straight into tiles; other EXR
         // layouts, and EXR headers the band decoder refuses, are read whole below.
         let mut streamed = None;
-        if !has_extension(name, photocraft_format::EXTENSION) && photocraft_codecs::detect(&magic) == Some(photocraft_codecs::Format::OpenExr) {
+        if !has_native_extension(name) && photocraft_codecs::detect(&magic) == Some(photocraft_codecs::Format::OpenExr) {
             let before = photocraft_raster::spill::read_error_generation();
             if let Some(mut result) = exr_native::import(&mut file, ctl)? {
                 // A rewrite in place while the blocks were read must not become the document.
@@ -967,7 +967,7 @@ pub(crate) enum Route {
 /// Which importer takes the file `name` holding `bytes`. The checks run in this order.
 pub(crate) fn route(name: &str, bytes: &[u8]) -> Route {
     // A declared native extension must reach its loader so malformed bundles retain format errors.
-    if has_extension(name, photocraft_format::EXTENSION) || photocraft_format::is_pcraft(bytes) {
+    if has_native_extension(name) || photocraft_format::is_pcraft(bytes) {
         return Route::Pcraft;
     }
     // Magic first: an Affinity file renamed .psd is still Affinity (#5258 corpus
@@ -1075,11 +1075,16 @@ fn has_format_signature(name: &str, bytes: &[u8]) -> bool {
         || has_extension(name, "pdn")
         || bytes.starts_with(b"PDN3")
         || photocraft_format::is_pcraft(bytes)
-        || has_extension(name, photocraft_format::EXTENSION)
+        || has_native_extension(name)
 }
 
 fn extension(name_or_ext: &str) -> String {
     name_or_ext.rsplit(['.', '/', '\\']).next().unwrap_or(name_or_ext).to_ascii_lowercase()
+}
+
+/// fork(smart-objects-io): `.imagine` or the older `.pcraft` (UPSTREAM.md › Imagine files (.imagine) with build stamp).
+fn has_native_extension(name: &str) -> bool {
+    has_extension(name, photocraft_format::EXTENSION) || has_extension(name, photocraft_format::LEGACY_EXTENSION)
 }
 
 fn has_extension(name: &str, expected: &str) -> bool {
@@ -1242,7 +1247,7 @@ fn export_stages_with_renderer(
         }
         return Ok(res.into());
     }
-    if ext == photocraft_format::EXTENSION {
+    if photocraft_format::is_native_extension(&ext) { // fork(smart-objects-io)
         let doc = named_for_file(doc, name_or_ext);
         let thumbnail = Some(photocraft_compose::thumbnail(doc.as_ref(), 256));
         ctl.check().map_err(|_| IoError::Cancelled)?;

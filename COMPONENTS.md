@@ -56,7 +56,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Small question as a menu card (Save prompt style) | `dialogs/hr_menu_prompt.rs` `card` (`CardRow`, `CardPlace`, `CardCheck`; keys, Enter/Esc, focus, click outside), pieces `frame`, `header`, `row`, `divider` | Save prompt, card prompts, Convert to Smart Object prompt |
 | Small question (delete, replace, apply, rasterize) | `dialogs/hr_card_prompt.rs`: add a `card` arm for the dialog | same look as the Save prompt; stays a normal dialog for automation |
 | Alert with "Don't show again" | `dialogs/dont_show_again.rs` | |
-| Toast card (bottom right, title, text, small buttons) | `widgets/hr_toast.rs` `show`, `button` | Updates toasts, locked-layer toast (`hr_lock_toast.rs`) |
+| Toast card (bottom right, title, text, small buttons) | `widgets/hr_toast.rs` `show`, `button` | Updates toasts, locked-layer toast (`hr_lock_toast.rs`), file toasts (`hr_file_format.rs`) |
 | Floating next-steps bar | `widgets/task_bar.rs` + `tools/hr_context_bar.rs` | add actions to the context bar, not a new bar; leave an action's label empty to show the command's name |
 | Command search | `dialogs/hr_palette.rs` | |
 | What Search lists beyond the menus | `hr_search.rs` (`extras`, `INTERNAL`, `PLACES`, `hint`, `invoke`); engine `cmd/hr_registry.rs` | every fork command is found automatically; see FORK.md › Everything is in Search |

@@ -5,8 +5,13 @@ Slug: `smart-objects-io` · Code tag: `fork(smart-objects-io)` · Last reviewed:
 ## What Magnus sees
 
 - **Imagine files by default.** Save / Save As on a new document, or on a file whose format
-  can't keep everything, suggests `.pcraft`; "Imagine (*.pcraft)" is first in the Save As list.
+  can't keep everything, suggests `.imagine`; "Imagine (*.imagine)" is first in the Save As list.
   A PSD still saves back to its PSD. (UPSTREAM.md › Photo files by default)
+- **`.imagine` files with a build stamp.** Old `.pcraft` files open; Save on one writes
+  `name.imagine` and moves the `.pcraft` to the Recycle Bin (toast). Each save records the build
+  that created and last saved the file; File Info › Imagine Build shows it, a file from a newer
+  build gives a toast on open, PSDs carry it in `xmp:CreatorTool`. (UPSTREAM.md › Imagine files
+  (.imagine) with build stamp)
 - **Paste of vector art from other apps never asks.** SVG (Vector, Illustrator, Figma, or SVG
   code copied as text) pastes as one Vector layer of editable shapes, centred on the active
   layer's artboard, else in the view; one undo step. Art without shapes, or PDF-only art
@@ -122,6 +127,8 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
     `src/cmd/edit_cmds/hr_path_copy.rs`, `src/cmd/smart_cmds/hr_fx_outside.rs`.
   - io: `src/hr_vector_export.rs`, `src/pdf_import/hr_pdf_preview.rs`; shared with
     live-effects: `src/hr_psd_layers.rs`.
+  - doc: `src/hr_builds.rs`; engine: `src/cmd/file_cmds/hr_build_stamp.rs`; ui-egui: `src/hr_file_format.rs`
+    (.imagine extension and build stamp; hooks listed in UPSTREAM.md › Imagine files (.imagine)).
   - ui-egui: `src/smart_svg_ui/paste_as.rs`, `src/hr_vector_copy.rs`, `src/hr_path_clipboard.rs`,
     `src/hr_vector_export_ui.rs`, `src/dialogs/hr_smart_fx_prompt.rs`.
 - **Hook points in upstream files** (`git grep -n "fork(smart-objects-io"`):
@@ -232,3 +239,5 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 - 2026-12-12: area review: tags, this doc, Copy Full Layers adds SVG/PDF, Export Vector buttons,
   search aliases. Later: AI/PDF Smart Object previews read in Imagine (no Vector CLI).
 - 2026-12-15: Copy adds the After Effects shape plan (`Imagine.AEShapes`) for Vector Paste.
+- 2026-12-17: `.imagine` extension (old `.pcraft` opens, goes to the Recycle Bin on Save) and the
+  build stamp (created/saved build, File Info, newer-build toast, PSD CreatorTool).

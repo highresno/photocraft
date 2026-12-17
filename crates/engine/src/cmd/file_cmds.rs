@@ -22,6 +22,7 @@ use crate::{EngineError, Result, Session};
 
 mod batch_run;
 mod export;
+mod hr_build_stamp; // fork(smart-objects-io): UPSTREAM.md › Imagine files (.imagine) with build stamp
 mod info;
 mod open;
 mod open_as_smart_object;

@@ -53,8 +53,18 @@ pub use noreplace::{PublishNewError, rename_noreplace, write_noreplace};
 pub use read::{read_file, read_file_limited};
 pub use store::{ByteSource, DEFAULT_REVERIFY_BUDGET, PcraftWriter, SaveStats, read_entry};
 
-/// File extension of the native format.
-pub use craft_pcraft_format::EXTENSION;
+/// fork(smart-objects-io): file extension of the native format: Imagine's own `.imagine` (Magnus
+/// 2026-12-17; UPSTREAM.md › Imagine files (.imagine) with build stamp). The bundle inside is
+/// unchanged.
+pub const EXTENSION: &str = "imagine";
+
+/// fork(smart-objects-io): the upstream extension, still opened (never written by Save).
+pub const LEGACY_EXTENSION: &str = craft_pcraft_format::EXTENSION;
+
+/// fork(smart-objects-io): whether `ext` (without the dot, any case) names a native file, new or old.
+pub fn is_native_extension(ext: &str) -> bool {
+    ext.eq_ignore_ascii_case(EXTENSION) || ext.eq_ignore_ascii_case(LEGACY_EXTENSION)
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {

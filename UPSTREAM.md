@@ -55,6 +55,37 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Imagine files (.imagine) with build stamp (since 2026-12-17)
+- What: the native file is saved as `.imagine` (same bundle as `.pcraft`, new extension); old
+  `.pcraft` files still open. Save on an old `.pcraft` writes `name.imagine` beside it and moves
+  the old file to the Recycle Bin once the new one is written (a toast says so); when
+  `name.imagine` already exists, Save As asks. Every native save stamps the Imagine build that
+  created and last saved the file (commit, commit time UTC, channel) in the manifest's
+  `metadata.hr_builds`; File › File Info shows it ("Imagine Build"), opening a file saved by a
+  newer build shows a toast, and a PSD/PSB names the build in XMP `xmp:CreatorTool`. The update
+  button registers `.imagine` (and still `.pcraft`) with the Imagine icon (marker
+  `file-type-imagine-v2`).
+- Why: Magnus wants the files to be his own (double-click opens Imagine, no mix-up with the
+  original app), and to be able to find out a year from now which build wrote a file when
+  something looks different. His rule: keep only the minimum of old things, here opening `.pcraft`.
+- Files: `crates/doc/src/hr_builds.rs` (stamp types, running build), `crates/ui-egui/src/hr_file_format.rs`
+  (Save on .pcraft, Recycle Bin, toast, File Info rows), `crates/engine/src/cmd/file_cmds/hr_build_stamp.rs`
+  (PSD CreatorTool); `// fork(smart-objects-io)` lines in `doc/src/lib.rs` (`Metadata::hr_builds`),
+  `format/src/{lib,manifest,convert}.rs` (`EXTENSION` = "imagine", `LEGACY_EXTENSION`,
+  `is_native_extension`, `MetadataM::hr_builds`), `io/src/lib.rs` (`has_native_extension`),
+  extension lists in `io/src/export_estimate.rs`, engine `file_cmds/{paths,batch_run,save}.rs`,
+  `print_cmds.rs` (package format "imagine"), `video_cmds.rs`, `smart_cmds/{placing,contents}.rs`,
+  automation `files.rs`/`workspace.rs`, ui-egui `app.rs` (tick), `app/files.rs` (`saved`, default
+  extension), `menus/invoke.rs` (`file.save`), `menus/view_cmds/dialogs.rs` (File Info),
+  `control/dispatch.rs`, `home_recent_ui.rs`, `prefs_ui/fields.rs` (label), `hr_update/{mod,engine,file_type}.rs`
+  (running build, `PHOTOCRAFT_BUILD_DATE` = commit time, registry), apps `services.rs`, `web.rs`,
+  cli `batch.rs`, `scripts/fork/setup.ps1`. `info.rs` `find_attr` became `pub(super)`.
+- On sync: upstream's `craft_pcraft_format::EXTENSION` is no longer re-exported as ours; new
+  upstream code that compares against `photocraft_format::EXTENSION` should use
+  `is_native_extension` so `.pcraft` keeps opening. A new `Metadata` field upstream: keep
+  `hr_builds` next to it. Recovery (autosave) bundles stay `.pcraft` internally on purpose.
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
+
 ### Fast edits under Effects (since 2026-12-15)
 - What: painting on, moving or editing a layer with many live Effects (or a layer under an
   Adjustment Layer) re-runs each Effect only around what changed, pasting into its last result,

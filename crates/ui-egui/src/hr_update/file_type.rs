@@ -1,9 +1,9 @@
-//! fork(updater): registers `.pcraft` as an Imagine document for the current Windows user, so
+//! fork(updater): registers `.imagine` (and the older `.pcraft`) as an Imagine document for the current Windows user, so
 //! Explorer shows the Imagine icon on the files and opens them in Imagine (UPSTREAM.md ›
 //! Imagine icon on .pcraft files).
 //!
 //! Writes only under `HKCU\Software\Classes` (no admin rights): the `Imagine.Document` file
-//! type (name, icon, open command), `.pcraft` pointing at it, and the `Applications\photocraft-hr.exe`
+//! type (name, icon, open command), `.imagine` and `.pcraft` pointing at it, and the `Applications\photocraft-hr.exe`
 //! entry that Windows uses when the user picked the launcher through "Open with" (that choice
 //! wins over the file type, so it needs the icon and the name "Imagine" too). Then Explorer
 //! is told the associations changed so the icons refresh without a restart.
@@ -17,9 +17,9 @@ use super::engine::hide_window;
 const PROG_ID: &str = "Imagine.Document";
 
 /// Bump to run the registration again on every PC (after changing what it writes).
-const MARKER: &str = "file-type-pcraft-v1";
+const MARKER: &str = "file-type-imagine-v2";
 
-/// Register the `.pcraft` file type once per update home; errors are logged and retried at the
+/// Register the `.imagine` and `.pcraft` file types once per update home; errors are logged and retried at the
 /// next start. Windows only.
 pub fn register(home: &Path) {
     let marker = home.join(MARKER);
@@ -32,10 +32,12 @@ pub fn register(home: &Path) {
     let open = format!("\"{}\" \"%1\"", launcher.display());
     let classes = r"HKCU\Software\Classes";
     let app_key = format!(r"{classes}\Applications\photocraft-hr.exe");
-    let entries: [(String, Option<&str>, &str); 8] = [
+    let entries: [(String, Option<&str>, &str); 10] = [
         (format!(r"{classes}\{PROG_ID}"), None, "Imagine Document"),
         (format!(r"{classes}\{PROG_ID}\DefaultIcon"), None, &icon),
         (format!(r"{classes}\{PROG_ID}\shell\open\command"), None, &open),
+        (format!(r"{classes}\.imagine"), None, PROG_ID),
+        (format!(r"{classes}\.imagine\OpenWithProgids"), Some(PROG_ID), ""),
         (format!(r"{classes}\.pcraft"), None, PROG_ID),
         (format!(r"{classes}\.pcraft\OpenWithProgids"), Some(PROG_ID), ""),
         (app_key.clone(), Some("FriendlyAppName"), "Imagine"),
@@ -54,11 +56,11 @@ pub fn register(home: &Path) {
         match c.output() {
             Ok(o) if o.status.success() => {}
             Ok(o) => {
-                log::warn!("Updates: registering .pcraft ({key}): {}", String::from_utf8_lossy(&o.stderr).trim());
+                log::warn!("Updates: registering file types ({key}): {}", String::from_utf8_lossy(&o.stderr).trim());
                 return;
             }
             Err(e) => {
-                log::warn!("Updates: registering .pcraft: {e}");
+                log::warn!("Updates: registering file types: {e}");
                 return;
             }
         }

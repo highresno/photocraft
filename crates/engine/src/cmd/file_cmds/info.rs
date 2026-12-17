@@ -91,7 +91,7 @@ fn li_values(inner: &str) -> Vec<String> {
 }
 
 /// Attribute form `prop="value"` on an `rdf:Description`.
-fn find_attr<'a>(xmp: &'a str, prop: &str) -> Option<(usize, usize, &'a str)> {
+pub(super) fn find_attr<'a>(xmp: &'a str, prop: &str) -> Option<(usize, usize, &'a str)> {
     let key = format!(" {prop}=\"");
     let i = xmp.find(&key)?;
     let v0 = i + key.len();

@@ -251,7 +251,7 @@ impl PhotocraftApp {
                 // work on (UPSTREAM.md › Photo files by default).
                 let ext = match photocraft_engine::file_cmds::extension(source).as_deref() {
                     Some("kra" | "krz") => "ora",
-                    _ => "pcraft",
+                    _ => photocraft_format::EXTENSION,
                 };
                 std::path::Path::new(source).with_extension(ext).to_string_lossy().into_owned()
             }
@@ -501,7 +501,7 @@ impl PhotocraftApp {
                     && photocraft_engine::file_cmds::extension(p).is_some_and(|e| photocraft_codecs::from_extension(&e).is_some_and(|f| f.caps().write))
             };
             let path = st.path.clone().filter(|p| photocraft_engine::file_cmds::holds_at(&st.doc, p) || flat_own(p)).ok_or(
-                "Save writes back only to the document's own PSD, PSB, .pcraft or OpenRaster file (OpenRaster only when it holds everything), or to its own flat file while the document is a single plain layer and the file held only that image",
+                "Save writes back only to the document's own PSD, PSB, .imagine or OpenRaster file (OpenRaster only when it holds everything), or to its own flat file while the document is a single plain layer and the file held only that image",
             )?;
             return self.save_in_place(path, choices);
         }
@@ -715,6 +715,7 @@ impl PhotocraftApp {
             if hooks {
                 self.push_recent(path);
             }
+            crate::hr_file_format::saved(self, doc, path); // fork(smart-objects-io): an old .pcraft goes to the Recycle Bin
         } else if self.disk_stamps.get(&doc).is_some_and(|(own, _)| own == path) {
             // A copy written over the document's own file is this app's change too.
             self.remember_stamp(doc, path);

@@ -403,6 +403,8 @@ fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBoo
     let commit = run(git(&src).args(["rev-parse"]).arg(format!("origin/{branch}"))).map_err(JobMsg::Failed)?;
     run(git(&src).args(["checkout", "--quiet", "--force"]).arg(&commit)).map_err(JobMsg::Failed)?;
     let message = run(git(&src).args(["log", "--no-merges", "-n", "1", "--format=%s"]).arg(&commit)).map(|m| readable(&m)).unwrap_or_default();
+    // fork(smart-objects-io): the commit time is the build's date, stamped in saved files (UPSTREAM.md › Imagine files (.imagine) with build stamp).
+    let built = run(git(&src).args(["log", "-n", "1", "--format=%ct"]).arg(&commit)).ok().and_then(|t| commit_time(&t)).unwrap_or_default();
     if stop() {
         return Err(JobMsg::Cancelled);
     }
@@ -419,6 +421,7 @@ fn job(home: &Path, channel: Channel, build_total: usize, cancel: &Arc<AtomicBoo
         .args(["build", "--profile", "hr", "-p", "photocraft", "-p", "photocraft-hr", "--message-format=json-render-diagnostics"])
         .env("CARGO_TARGET_DIR", &target)
         .env("PHOTOCRAFT_BUILD_SHA", &commit)
+        .env("PHOTOCRAFT_BUILD_DATE", &built)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -615,6 +618,12 @@ pub fn helper(home: &Path) -> PathBuf {
 }
 
 /// The first seven characters of a commit.
+/// `git log --format=%ct` (Unix seconds) as `YYYY-MM-DD HH:MM` UTC, the form a build stamp keeps.
+fn commit_time(unix: &str) -> Option<String> {
+    let secs = unix.trim().parse::<i64>().ok()?;
+    chrono::DateTime::from_timestamp(secs, 0).map(|t| t.format("%Y-%m-%d %H:%M").to_string())
+}
+
 pub fn short(commit: &str) -> &str {
     commit.get(..7).unwrap_or(commit)
 }

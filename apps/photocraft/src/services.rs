@@ -18,7 +18,7 @@ mod recovery_tests;
 /// Photoshop brushes (.abr), gradients (.grd), layer styles (.asl), swatches (.aco, .act, .ase) and keyboard shortcut sets
 /// (.kys), which go to the preset libraries and Edit › Keyboard Shortcuts.
 const OPEN_EXTS: &[&str] = &[
-    "pcraft", "pdn", "ora", "xcf", "xcfgz", "gz", "kra", "krz", "psd", "psb", "psdt", "png", "jpg", "jpeg", "tif", "tiff", "webp", "gif", "bmp", "dib", "tga",
+    "imagine", "pcraft", "pdn", "ora", "xcf", "xcfgz", "gz", "kra", "krz", "psd", "psb", "psdt", "png", "jpg", "jpeg", "tif", "tiff", "webp", "gif", "bmp", "dib", "tga",
     "ico", "qoi", "exr", "hdr", "pbm", "pgm", "ppm", "pnm", "pam", "pfm", "pcx", "dds", "xpm", "fits", "fit", "fts", "dpx", "cin", "dcm", "dicom", "dc3",
     "iff", "lbm", "ilbm", "heic", "heif", "hif", "dng", "cr2", "cr3", "nef", "nrw", "arw", "pef", "orf", "rw2", "raf", "abr", "grd", "asl", "svg", "svgz",
     "aco", "act", "ase", "kys", "af", "afdesign", "afphoto", "afpub",
@@ -42,7 +42,7 @@ fn open_filter_extensions(extensions: &[&str]) -> Vec<String> {
 /// picker defaults to another filter.
 const OPEN_FILTERS: &[(&str, &[&str])] = &[
     ("Photoshop", &["psd", "psb", "psdt"]),
-    ("Imagine (*.pcraft)", &["pcraft"]), // fork(updater): UPSTREAM.md › No PhotoCraft branding
+    ("Imagine (*.imagine, *.pcraft)", &["imagine", "pcraft"]), // fork(updater, smart-objects-io): UPSTREAM.md › No PhotoCraft branding; › Imagine files (.imagine)
     ("Affinity", &["af", "afdesign", "afphoto", "afpub"]),
     ("Amiga IFF", &["iff", "lbm", "ilbm"]),
     ("BMP", &["bmp", "dib"]),
@@ -90,7 +90,7 @@ fn open_filters() -> Vec<(&'static str, Vec<String>)> {
 /// Windows adds the selected type's extension to a name whose extension isn't one of the type's,
 /// so `art.psb` typed under the PSD type would come back as `art.psb.psd`.
 const SAVE_FILTERS: &[(&str, &[&str])] = &[
-    ("Imagine (*.pcraft)", &["pcraft"]), // fork(smart-objects-io, updater): first, the default (UPSTREAM.md › Photo files by default; › No PhotoCraft branding)
+    ("Imagine (*.imagine)", &["imagine"]), // fork(smart-objects-io, updater): first, the default (UPSTREAM.md › Photo files by default; › No PhotoCraft branding)
     ("PSD Document", &["psd", "psb"]),
     ("PSB Large Document", &["psb"]),
     ("Amiga IFF", &["iff"]),

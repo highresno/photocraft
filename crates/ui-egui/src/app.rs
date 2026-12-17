@@ -332,6 +332,7 @@ impl eframe::App for PhotocraftApp {
         self.ui_frame(ui, frame);
         crate::hr_lock_toast::take(self, ui.ctx());
         crate::hr_lock_toast::show(self, ui.ctx());
+        crate::hr_file_format::tick(self, ui.ctx()); // fork(smart-objects-io)
         self.finish_type_reset_pass(ui.ctx());
     }
 }

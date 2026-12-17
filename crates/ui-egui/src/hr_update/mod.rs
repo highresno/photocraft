@@ -133,6 +133,12 @@ impl Hr {
             }
         };
         let running = photocraft_engine::build_info::git_sha().map(str::to_string).unwrap_or_else(|| state.installed.commit.clone());
+        // fork(smart-objects-io): saved files remember this build (UPSTREAM.md › Imagine files (.imagine) with build stamp).
+        photocraft_doc::hr_builds::set_current(photocraft_doc::hr_builds::BuildStamp {
+            commit: running.clone(),
+            date: photocraft_engine::build_info::build_date().unwrap_or_default().to_string(),
+            channel: state.installed.channel.label().to_string(),
+        });
         // fork(updater): the shortcuts are named "Imagine" now; replace old ones once, off the UI thread.
         let shortcut_home = home.clone();
         if let Err(e) = std::thread::Builder::new().name("hr-shortcuts".into()).spawn(move || engine::rename_shortcuts(&shortcut_home)) {

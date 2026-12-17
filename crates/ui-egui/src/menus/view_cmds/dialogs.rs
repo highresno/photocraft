@@ -255,6 +255,7 @@ pub fn form_body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         f.insert(crate::dialogs::BROWSE_FIELD.into(), json!(key));
     }
     camera_data(ui, f);
+    crate::hr_file_format::file_info_section(ui, f); // fork(smart-objects-io)
 }
 
 /// Batch's inactive Custom quality (#3956): shell state, never a command parameter.
@@ -470,7 +471,8 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
                         "copyright": tl!("Copyright Notice"),
                         "copyrightUrl": tl!("Copyright Info URL"),
                     },
-                    "__camera": info["camera"]
+                    "__camera": info["camera"],
+                    "__imagine": crate::hr_file_format::file_info_rows(app) // fork(smart-objects-io)
                 }),
                 json!({"copyrightStatus": ["unknown", "copyrighted", "publicDomain"]}),
             )

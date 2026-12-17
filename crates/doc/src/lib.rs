@@ -16,6 +16,7 @@ pub mod comps;
 pub mod effects;
 pub mod frame;
 pub mod hr_anim; // fork(animation): UPSTREAM.md › Animation mode
+pub mod hr_builds; // fork(smart-objects-io): UPSTREAM.md › Imagine files (.imagine) with build stamp
 pub mod hr_anim_params; // fork(animation, live-effects): UPSTREAM.md › Keyframes for every Effect
 pub mod hr_fill; // fork(live-effects): UPSTREAM.md › Fill hides the layer, not its Effects
 pub mod hr_mask_frames; // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
@@ -1040,6 +1041,9 @@ pub struct Metadata {
     /// Raw PSD global additional-layer-info blocks: (signature, key, data),
     /// e.g. `lnk2` embedded smart-object files, `Patt` patterns, `Txt2`.
     pub psd_global_blocks: Vec<PsdGlobalBlock>,
+    /// fork(smart-objects-io): the Imagine builds that created and last saved the file (UPSTREAM.md ›
+    /// Imagine files (.imagine) with build stamp).
+    pub hr_builds: hr_builds::HrBuilds,
 }
 
 #[derive(Clone, Debug, PartialEq)]

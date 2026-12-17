@@ -151,7 +151,8 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 
 | UI name | Code name | Where | Old UI names / notes |
 |---|---|---|---|
-| Imagine file (`.pcraft`, "Imagine (*.pcraft)") | native format, `photocraft-format` | `crates/format`; default in `app/files.rs` | "Photo" (Save As list until 2026-12-07); the default save format since 2026-12-06 |
+| Imagine file (`.imagine`, "Imagine (*.imagine)") | native format, `photocraft-format` (`EXTENSION`; `.pcraft` = `LEGACY_EXTENSION`, opened only) | `crates/format`; default in `app/files.rs`; `ui-egui/src/hr_file_format.rs` | `.pcraft` (until 2026-12-17); "Photo" (Save As list until 2026-12-07); the default save format since 2026-12-06 |
+| Imagine Build (File Info: Created with, Last saved with) | `HrBuilds`, `BuildStamp` (`metadata.hr_builds` in the manifest) | `crates/doc/src/hr_builds.rs`, `ui-egui/src/hr_file_format.rs` | |
 | Export Vector (SVG, Illustrator) | `file.export.hrVector`, `hr_vector_export` | `crates/io/src/hr_vector_export.rs`, `ui-egui/src/hr_vector_export_ui.rs` | search: Export SVG, Save as AI; docs/fork/smart-objects-io.md |
 | Paste (SVG from another app) | `edit.paste {"as":"vector"}`, `hr_multi::vector_layer`; `smart_svg_ui::offer_paste_as` | `crates/engine/src/cmd/vector_clipboard/hr_multi.rs`, `smart_svg_ui/paste_as.rs` | Paste dialog (2026-12-05 to 12-07) |
 | Paste as Smart Object | `edit.pasteSpecial.hrPasteAsSmartObject`, `edit.paste {"as":"smartObject"}` | `smart_svg_ui/paste_as.rs` | Photoshop: Paste as Vector Smart Object |

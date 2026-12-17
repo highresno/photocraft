@@ -42,6 +42,8 @@ $Sha = (git -C $Src rev-parse HEAD).Trim()
 Write-Host "==> Building $($Sha.Substring(0,7)) (the first build takes about 10 minutes)"
 $env:CARGO_TARGET_DIR = $Target
 $env:PHOTOCRAFT_BUILD_SHA = $Sha
+# The commit time (UTC), stamped in saved files as the build's date.
+$env:PHOTOCRAFT_BUILD_DATE = [DateTimeOffset]::FromUnixTimeSeconds([int64](git -C $Src log -n 1 --format=%ct HEAD)).UtcDateTime.ToString('yyyy-MM-dd HH:mm')
 Push-Location $Src
 try {
   cargo build --profile hr -p photocraft -p photocraft-hr

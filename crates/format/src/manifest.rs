@@ -426,6 +426,10 @@ pub struct MetadataM {
     pub psd_resources: Vec<(u16, String, Hash)>,
     /// (signature hex, key hex, blob)
     pub psd_global_blocks: Vec<(String, String, Hash)>,
+    /// fork(smart-objects-io): the Imagine builds that created and last saved the file (UPSTREAM.md ›
+    /// Imagine files (.imagine) with build stamp). Absent in older files.
+    #[serde(default, skip_serializing_if = "photocraft_doc::hr_builds::HrBuilds::is_empty")]
+    pub hr_builds: photocraft_doc::hr_builds::HrBuilds,
 }
 
 /// Optional historical information. Both record and binary payloads use the normal blob store.

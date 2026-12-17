@@ -44,6 +44,7 @@ pub(crate) mod hr_ai_guess_note; // fork(pixel-effects): UPSTREAM.md › Light a
 pub(crate) mod hr_app_name; // fork(updater): UPSTREAM.md › No PhotoCraft branding
 pub(crate) mod hr_labels; // fork(search-names): UPSTREAM.md › One label table (GLOSSARY.md)
 pub(crate) mod hr_lock_toast; // fork(locks): UPSTREAM.md › Locked layers stay locked
+pub(crate) mod hr_file_format; // fork(smart-objects-io): UPSTREAM.md › Imagine files (.imagine) with build stamp
 pub(crate) mod hr_lock_press; // fork(locks): UPSTREAM.md › Locked layers stay locked
 pub(crate) mod hr_search; // fork(search-names): UPSTREAM.md › Every feature in Search
 pub(crate) mod hr_tokens; // fork(search-names): UPSTREAM.md › One label table, glossary and component map

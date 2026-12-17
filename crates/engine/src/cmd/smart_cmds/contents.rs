@@ -317,7 +317,7 @@ pub fn commit_child(s: &mut Session, index: usize) -> Result<bool> {
                 SmartSource::Linked { .. } => child.name.as_str(),
             };
             let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-            let extension = if svg_source { "svg" } else { "pcraft" }; // fork(smart-objects-io): SVG stays SVG
+            let extension = if svg_source { "svg" } else { photocraft_format::EXTENSION }; // fork(smart-objects-io): SVG stays SVG
             sm.source = SmartSource::Embedded { file_name: format!("{stem}.{extension}"), bytes: bytes.clone() };
             detach_psd(doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?);
             refresh_or_fail(doc, id)?;
