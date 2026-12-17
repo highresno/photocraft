@@ -340,6 +340,7 @@ pub use hr_stage_ids::*;
 mod hr_transfer; // fork(live-effects): drag effects between layers
 pub(crate) mod hr_shown; // fork(live-effects): which render Effects show (UPSTREAM.md › Effects that stopped showing)
 pub(crate) mod hr_fill_split; // fork(live-effects): Fill hides the layer, not its Effects
+pub mod hr_adjust_layers; // fork(live-effects): Photoshop adjustment layers open as Adjustment Layers (UPSTREAM.md › Adjustments are live effects)
 #[cfg(test)]
 mod hr_audit_tests;
 #[cfg(test)]

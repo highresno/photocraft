@@ -288,6 +288,11 @@ pub(crate) fn encode(doc: &Document, path: &str, save: impl Into<SaveOpts>) -> R
         std::borrow::Cow::Borrowed(_) => None,
     });
     let doc = stamped.map_or(doc, std::borrow::Cow::Owned);
+    // fork(live-effects): Adjustment Layers of Photoshop adjustments go to a PSD as its adjustment layers (UPSTREAM.md › Adjustments are live effects).
+    let doc = match matches!(ext.as_str(), "psd" | "psb").then(|| crate::fx_layer_cmds::hr_adjust_layers::for_psd(&doc)).flatten() {
+        Some(d) => std::borrow::Cow::Owned(d),
+        None => doc,
+    };
     photocraft_io::export(&doc, path, &opts).map(|r| (r.bytes, r.warnings)).map_err(|e| EngineError::Other(format!("{path}: {e}")))
 }
 
