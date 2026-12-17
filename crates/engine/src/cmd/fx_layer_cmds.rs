@@ -370,12 +370,13 @@ fn new_effect_layer(s: &mut Session, p: &Value) -> Result<Value> {
     if name.as_ref().is_some_and(|n| n.chars().count() > 255) {
         return Err(EngineError::BadParams { cmd: NEW.into(), msg: "`name` is longer than 255 characters".into() });
     }
-    // Made like an adjustment layer: the next free name, a mask (from the selection, else white),
-    // placed where New Adjustment Layer puts one.
+    // Made like an adjustment layer: the next free name, placed where New Adjustment Layer puts one.
+    // fork(live-effects): no white mask by default, only one from the selection or a path; every effect has its
+    // own mask already (UPSTREAM.md › Adjustments are live effects).
     let id = s.edit("New Adjustment Layer", |doc, active| {
         let name = name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| doc.next_layer_name("Adjustment Layer"));
         let mut layer = effect_layer(doc, &name);
-        crate::commands::mask_new_layer(doc, &mut layer, p, NEW, true)?;
+        crate::commands::mask_new_layer(doc, &mut layer, p, NEW, false)?;
         let id = crate::layer_place::insert_new(doc, *active, layer, crate::layer_place::Place::Auto);
         crate::smart_cmds::refresh(doc, id)?;
         *active = Some(id);
