@@ -2,7 +2,7 @@ use super::history::history;
 use super::info::info_panel;
 use super::layers::{channels, layers};
 use super::navigator::navigator;
-use super::properties::{adjustments_grid, properties_body};
+use super::properties::properties_body;
 use super::{PhotocraftApp, Stroke, Tokens, icons, pos2};
 
 // ----------------------------------------------------------------------------- dock
@@ -315,8 +315,7 @@ pub(crate) fn dock_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, group: crate
         // (#6000); only the tab order differs between themes.
         (Group::Color, tab) if group.tabs(pro).get(tab) == Some(&"Color") => crate::color_panel_ui::panel(app, ui),
         (Group::Color, _) => crate::swatches_ui::hr_panel(app, ui), // fork(colour): UPSTREAM.md › Swatches by folder
-        (Group::Properties, 0) => properties_body(app, ui),
-        (Group::Properties, _) => adjustments_grid(app, ui),
+        (Group::Properties, _) => properties_body(app, ui), // fork(live-effects): no Adjustments tab (UPSTREAM.md › Adjustments are live effects)
         // fork(vector-panels): Align and Merge Shapes (UPSTREAM.md › Merge Shapes panel).
         (Group::Character, 2) => super::hr_vector_panels::align_panel(app, ui),
         (Group::Character, 3) => super::hr_vector_panels::merge_shapes_panel(app, ui),

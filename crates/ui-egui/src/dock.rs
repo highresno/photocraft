@@ -107,7 +107,7 @@ impl Group {
             // Photoshop Essentials: Color | Swatches | Gradients | Patterns.
             Group::Color if pro => &["Color", "Swatches", "Gradients", "Patterns"],
             Group::Color => &["Swatches", "Color", "Gradients", "Patterns"],
-            Group::Properties => &["Properties", "Adjustments"],
+            Group::Properties => &["Properties"], // fork(live-effects): no Adjustments panel (UPSTREAM.md › Adjustments are live effects)
             Group::Character => &["Character", "Paragraph", "Align", "Pathfinder", "Stroke", "Image Trace"], // fork(vector-panels, image-trace): + Vector panels
             Group::Navigator => &["Navigator", "Histogram", "Info", "Artboards"],                            // fork(artboards): + Artboards panel
             Group::History => &["History", "Actions", "Layer Comps"],

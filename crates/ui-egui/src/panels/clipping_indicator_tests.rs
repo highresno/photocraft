@@ -92,8 +92,7 @@ fn adjustment_harness(kind: &str, depth: u32, theme: crate::theme::ThemeKind, sc
     session.execute("select.rect", json!({"x": 8, "y": 0, "width": 8, "height": 8})).unwrap();
     session.execute("edit.fill", json!({"color": "#208040"})).unwrap();
     session.execute("select.deselect", json!({})).unwrap();
-    let mut app = PhotocraftApp::new(session, Default::default());
-    app.ui.dock_tabs.properties = 1;
+    let app = PhotocraftApp::new(session, Default::default());
     let builder = Harness::builder().with_size(vec2(250.0, 160.0)).with_pixels_per_point(scale);
     let builder = if gpu { builder.wgpu() } else { builder };
     let mut h = builder.build_ui_state(
@@ -103,11 +102,7 @@ fn adjustment_harness(kind: &str, depth: u32, theme: crate::theme::ThemeKind, sc
             }
             crate::i18n::with_language(crate::i18n::Lang::EN, || {
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    if app.ui.dock_tabs.properties == 1 {
-                        super::adjustments_grid(app, ui);
-                    } else {
-                        super::properties_body(app, ui);
-                    }
+                    super::properties_body(app, ui);
                 });
             });
         },
@@ -115,7 +110,9 @@ fn adjustment_harness(kind: &str, depth: u32, theme: crate::theme::ThemeKind, sc
     );
     PhotocraftApp::setup_context(&h.ctx, theme);
     h.run_steps(4);
-    h.get_by_label(kind).click();
+    // fork(live-effects): no Adjustments panel grid; the adjustment layer comes from its command.
+    let id = photocraft_engine::command_specs().iter().find(|c| c.id.starts_with("layer.newAdjustmentLayer.") && c.label.trim_end_matches('…') == kind).map(|c| c.id).unwrap();
+    h.state_mut().run(id, json!({})).unwrap();
     h.run_steps(4);
     h
 }

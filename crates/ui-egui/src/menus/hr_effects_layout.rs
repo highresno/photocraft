@@ -4,6 +4,9 @@
 //! the menu items are built, so the menu bar, the Layers panel's Add Effect menu, Help search and
 //! Search (Ctrl+Space) all show the same places.
 //!
+//! The adjustments (Curves, Levels …) come first, as Image › Adjustments listed them
+//! (`hr_adjust_menu`, UPSTREAM.md › Adjustments are live effects).
+//!
 //! The layer effects (Drop Shadow … Pattern Overlay) form the Layer Styles group, by
 //! their `layer.layerStyle.*` command ids (Layer › Effects keeps them too); the menu shows that group as its own tab (`hr_effects_tabs`).
 
@@ -118,10 +121,14 @@ fn row(id: &str, label: &str, path: Vec<String>, enabled: bool) -> MenuItem {
 /// adds Layer Styles first. Rows keep their order inside a group; a separator goes between rows
 /// that came from different upstream submenus (Blur, then the Blur Gallery ones).
 pub(crate) fn arrange(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
+    super::hr_adjust_menu::arrange(items); // the adjustments join the Effects rows (UPSTREAM.md › Adjustments are live effects)
     let Some(start) = items.iter().position(|i| i.path.first().is_some_and(|p| p == "Filter")) else { return };
     let is_filter = |i: &MenuItem| i.path.first().is_some_and(|p| p == "Filter");
     let filter: Vec<MenuItem> = items.iter().filter(|i| is_filter(i)).cloned().collect();
     items.retain(|i| !is_filter(i));
+    // The Adjustments group keeps Image › Adjustments' order and separators, first in the tab.
+    let is_adjust = |i: &MenuItem| i.path.get(1).is_some_and(|g| g == super::hr_adjust_menu::ADJUSTMENTS);
+    let (adjust, filter): (Vec<MenuItem>, Vec<MenuItem>) = filter.into_iter().partition(is_adjust);
     let top = |g: &str| -> Vec<String> { if g.is_empty() { vec!["Filter".into()] } else { vec!["Filter".into(), g.into()] } };
     // (rank, upstream submenu, item) of every row that stays; separators are made anew.
     let mut placed: Vec<(usize, String, MenuItem)> = Vec::new();
@@ -146,7 +153,11 @@ pub(crate) fn arrange(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
     const BLENDING: &str = "layer.layerStyle.blendingOptions";
     placed.push((rank(LAYER_STYLES), "blend".into(), row(BLENDING, "Blending Options…", top(LAYER_STYLES), super::state::is_enabled(app, BLENDING))));
     placed.sort_by_key(|(r, _, _)| *r);
-    let mut out: Vec<MenuItem> = Vec::with_capacity(placed.len() + 16);
+    let mut out: Vec<MenuItem> = Vec::with_capacity(placed.len() + adjust.len() + 16);
+    if !adjust.is_empty() {
+        out.extend(adjust);
+        out.push(row("---", "---", top(""), false));
+    }
     let mut last: Option<(usize, String)> = None;
     for (r, from, it) in placed {
         if let Some((lr, lf)) = &last {

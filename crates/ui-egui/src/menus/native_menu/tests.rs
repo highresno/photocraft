@@ -59,13 +59,13 @@ fn clashes_are_resolved_in_photocrafts_favour() {
     let l = layout(true);
     let clash = |sc: &str| l.clashes.iter().find(|c| c.shortcut == sc).map(|c| c.command.as_str());
     assert_eq!(clash("Cmd+H"), Some("view.extras"));
-    assert_eq!(clash("Cmd+M"), Some("image.adjustments.curves"));
+    // fork(live-effects): Curves has no ⌘M any more (UPSTREAM.md › Adjustments are live effects): Minimize keeps it.
+    assert_eq!(clash("Cmd+M"), None);
     assert_eq!(clash("Cmd+W"), Some("file.close"));
     assert_eq!(clash("Cmd+,"), Some("layer.hideLayers"));
     assert_eq!(l.bar.find(HIDE).unwrap().shortcut.as_deref(), Some("Ctrl+Cmd+H"), "as in Photoshop");
-    assert_eq!(l.bar.find(MINIMIZE).unwrap().shortcut.as_deref(), Some("Ctrl+Cmd+M"));
     let window = l.bar.menu(MenuRole::Window).unwrap();
-    assert_eq!(ids(&window.children)[..3], [MINIMIZE.to_string(), "<Zoom>".into(), "---".into()]);
+    assert_eq!(ids(&window.children)[..3], ["<Minimize>".to_string(), "<Zoom>".into(), "---".into()]);
     assert!(ids(&window.children).ends_with(&["<BringAllToFront>".into(), "---".into(), "window.document.0".into()]));
     let file = l.bar.menus.iter().find(|m| m.title == "File").unwrap();
     assert!(!file.children.contains(&Node::Standard(Standard::CloseWindow)), "⌘W stays File › Close");
@@ -164,11 +164,10 @@ fn photoshop_defaults_hold_on_every_platform() {
     let binding = |key: &str| keys.iter().find(|(_, sc)| Some(*sc) == crate::shortcuts::parse(key)).map(|(id, _)| id.as_str());
     assert_eq!(binding("Cmd+K"), Some("edit.preferences.general"));
     assert_eq!(binding("Cmd+H"), Some("view.extras"));
-    assert_eq!(binding("Cmd+M"), Some("image.adjustments.curves"));
+    assert_eq!(binding("Cmd+M"), None, "fork(live-effects): Curves has no key (UPSTREAM.md › Adjustments are live effects)");
     assert_eq!(binding("Cmd+,"), Some("layer.hideLayers"));
     let l = app_layout(&a, &crate::menus::menu_items(&a), Lang::EN, "auto");
     assert_eq!(l.bar.find(HIDE).unwrap().shortcut.as_deref(), Some("Ctrl+Cmd+H"));
-    assert_eq!(l.bar.find(MINIMIZE).unwrap().shortcut.as_deref(), Some("Ctrl+Cmd+M"));
     assert_eq!(l.bar.find("edit.preferences.general").unwrap().shortcut.as_deref(), Some("Cmd+K"));
 }
 

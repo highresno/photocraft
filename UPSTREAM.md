@@ -55,6 +55,47 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Adjustments are live effects (since 2026-12-17)
+- What: Curves, Levels, Hue/Saturation and the other adjustments live only as live effects, in
+  Effects › Pixel › Adjustments (first in the tab, Image › Adjustments' old order and separators;
+  Desaturate left out, "desaturate" finds Hue/Saturation). Removed from menus, Search and the
+  Layers panel: Image › Adjustments, Image › Auto Tone/Contrast/Color, Photoshop's 16 adjustment
+  layer kinds (Curves Layer …), the Adjustments panel (Window › Adjustments; saved layouts drop it
+  on load) and every adjustment and Auto shortcut (Ctrl+L/M/U/B/I, Ctrl+Shift+U,
+  Ctrl+Alt+Shift+B, Ctrl+Shift+L, Ctrl+Alt+Shift+L, Ctrl+Shift+B). Layer › New Adjustment Layer
+  makes the After Effects-style Adjustment Layer at once (no submenu). Levels and Curves get an
+  Auto menu (Auto Tone, Auto Contrast, Auto Color) on RGB. Alt-click on an effect in the Effects
+  menu (or the Layers fx menu) puts it on a new Adjustment Layer. Opening a file turns each
+  Photoshop adjustment layer into an Adjustment Layer with that adjustment as its effect (name,
+  mask, opacity, blend, clipping kept; a Color Lookup without its file, or a kind Imagine can't
+  render, stays as it was). A PSD save writes an Adjustment Layer whose effects are all Photoshop
+  adjustments as Photoshop adjustment layers (one; several stacked; faded or masked ones in a
+  pass-through group); anything else goes as before.
+- Why: Magnus (2026-12-17): the same thing in two places is one too many; he hates destructive
+  filters; to change the layers below you use the Adjustment Layer with whatever effects you want.
+  His rule: stop keeping old things.
+- Files: `crates/ui-egui/src/menus/hr_adjust_menu.rs` (menu reshaping, called from
+  `hr_effects_layout::arrange`), `menus/hr_effects_tabs.rs` (`run_on_adjustment_layer`, hint),
+  `menus/bar.rs` (Alt-click hook), `dialogs/adjust_editors/hr_auto.rs` (+ hooks in `levels.rs`,
+  `curves.rs`), `crates/engine/src/cmd/hr_auto_tone.rs` (the one Auto implementation; `edit_cmds.rs`
+  `auto_adjust` uses it), `crates/engine/src/cmd/fx_layer_cmds/hr_adjust_layers.rs` (`adopt` on
+  open from `session/documents.rs`, `for_psd` from `file_cmds/save.rs`), `hr_labels.rs` (aliases).
+  `// fork(live-effects)` lines: engine `cmd.rs` (adjustment shortcuts None), `edit_cmds.rs` (Auto
+  shortcuts None), ui `menu_catalog.rs` (shortcuts None), `dock.rs` (Properties tabs),
+  `panels/dock.rs`, `panels/properties.rs` (Adjustments grid deleted), `panels/panel_docking.rs`
+  (`hr_drop_retired`, no `adjustments` panel), `panels/layers.rs` and `layers_empty_menu.rs` (no
+  adjustment kinds), `menus/view_cmds/options.rs`. Tests that were about the removed UI were cut:
+  `dock/tests.rs` `studio_properties_card_shows_the_adjustments_tab` (Adjustments tab) and
+  `shortcut_dispatch/tests.rs` `alt_choosing_an_adjustment_from_the_menu_reopens_the_last_settings`
+  (Alt on Image › Adjustments; Alt in the Effects menu means Adjustment Layer now); the menu-aim
+  tests in `menu_nav/tests.rs` use Type › Anti-Alias/Orientation instead of Image › Mode/Adjustments.
+- On sync: upstream's commands (`image.adjustments.*`, `layer.newAdjustmentLayer.*`,
+  `image.auto*`) and `LayerContent::Adjustment` stay (live effects run `image.adjustments.*`;
+  imports still read adjustment layers before `adopt`). New upstream adjustment kinds: add them to
+  `hr_adjust_layers::LAYER_KINDS` if Photoshop has them as layers. New upstream UI that lists
+  `layer.newAdjustmentLayer.*` or opens the Adjustments panel: leave it out the same way.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
+
 ### Imagine files (.imagine) with build stamp (since 2026-12-17)
 - What: the native file is saved as `.imagine` (same bundle as `.pcraft`, new extension); old
   `.pcraft` files still open. Save on an old `.pcraft` writes `name.imagine` beside it and moves

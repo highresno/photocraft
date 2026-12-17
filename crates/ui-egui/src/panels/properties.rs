@@ -68,10 +68,7 @@ pub fn properties_window(app: &mut PhotocraftApp, ctx: &egui::Context) {
             ui.add_space(6.0);
             widgets::hairline(ui);
             ui.add_space(8.0);
-            match indices.get(sel) {
-                Some(0) | None => properties_body(app, ui),
-                Some(_) => adjustments_grid(app, ui),
-            }
+            properties_body(app, ui); // fork(live-effects): no Adjustments tab (UPSTREAM.md › Adjustments are live effects)
         });
     });
     if drag != egui::Vec2::ZERO && canvas.is_positive() {
@@ -231,45 +228,6 @@ fn properties_body_inner(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             crate::vector_ui::shape_properties(app, ui, id);
             crate::mask_props_ui::shape_properties(app, ui, layer);
         }
-    }
-}
-
-/// Photoshop's Adjustments panel: a grid of one-click adjustment layers.
-pub(super) fn adjustments_grid(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
-    let t = Tokens::get(ui.ctx());
-    ui.label(RichText::new(tl!("Add an adjustment")).color(t.text_dim));
-    ui.add_space(4.0);
-    // fork(live-effects): the same icons as the Layers panel (UPSTREAM.md › Effect layers).
-    let items: [(&str, &str, &str); 16] = [
-        ("brightnessContrast", super::layer_row::adjustment_icon("Brightness/Contrast"), tl!("Brightness/Contrast")),
-        ("levels", super::layer_row::adjustment_icon("Levels"), tl!("Levels")),
-        ("curves", super::layer_row::adjustment_icon("Curves"), tl!("Curves")),
-        ("exposure", super::layer_row::adjustment_icon("Exposure"), tl!("Exposure")),
-        ("vibrance", super::layer_row::adjustment_icon("Vibrance"), tl!("Vibrance")),
-        ("hueSaturation", super::layer_row::adjustment_icon("Hue/Saturation"), tl!("Hue/Saturation")),
-        ("colorBalance", super::layer_row::adjustment_icon("Color Balance"), tl!("Color Balance")),
-        ("blackWhite", super::layer_row::adjustment_icon("Black & White"), tl!("Black & White")),
-        ("photoFilter", super::layer_row::adjustment_icon("Photo Filter"), tl!("Photo Filter")),
-        ("channelMixer", super::layer_row::adjustment_icon("Channel Mixer"), tl!("Channel Mixer")),
-        ("invert", super::layer_row::adjustment_icon("Invert"), tl!("Invert")),
-        ("posterize", super::layer_row::adjustment_icon("Posterize"), tl!("Posterize")),
-        ("threshold", super::layer_row::adjustment_icon("Threshold"), tl!("Threshold")),
-        ("gradientMap", super::layer_row::adjustment_icon("Gradient Map"), tl!("Gradient Map")),
-        ("selectiveColor", super::layer_row::adjustment_icon("Selective Color"), tl!("Selective Color")),
-        ("colorLookup", super::layer_row::adjustment_icon("Color Lookup"), tl!("Color Lookup")),
-    ];
-    let mut run = None;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
-        for (kind, icon, tip) in items {
-            if icons::button(ui, icon, 30.0, false, tip).clicked() {
-                run = Some(format!("layer.newAdjustmentLayer.{kind}"));
-            }
-        }
-    });
-    if let Some(id) = run {
-        let _ = app.run(&id, json!({}));
-        app.ui.dock_tabs.properties = 0;
     }
 }
 

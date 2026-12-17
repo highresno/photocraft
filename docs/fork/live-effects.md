@@ -27,8 +27,14 @@ Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12
 - **Nothing destructive**: Filter menu items, RAW Develop, Lens Correction, Adaptive Wide Angle,
   Liquify, plug-ins and Image › Adjustments (incl. Desaturate, Auto Tone/Contrast/Color) add a
   live effect. A targeted mask/channel still gets edited directly. (› RAW Develop … as live Effects)
-- **Adjustment Layer** (After Effects style; Layer › New Adjustment Layer › Adjustment Layer):
+- **Adjustment Layer** (After Effects style; Layer › New Adjustment Layer):
   a layer whose Effects run on the composite of everything below it. (› Effect layers)
+- **Adjustments are effects** (2026-12-17): Curves, Levels … are in Effects › Pixel › Adjustments
+  only; no Image › Adjustments, no Photoshop adjustment layer kinds, no Adjustments panel, no
+  adjustment keys. Levels/Curves have an Auto menu (Tone, Contrast, Color). Alt-click on an effect
+  puts it on a new Adjustment Layer. Opened adjustment layers become Adjustment Layers; a PSD save
+  writes pure-adjustment Adjustment Layers back as Photoshop adjustment layers.
+  (› Adjustments are live effects)
 - **Fill hides the layer, not its Effects** (Photoshop's Fill 0 % trick). (› Fill hides the layer…)
 - **Ignore Artboard Edges** (on by default) on Bevel & Emboss, Inner Shadow, Inner Glow, Satin,
   Stroke: the canvas edge is not an edge of the shape. (› Effects ignore artboard edges)
@@ -210,7 +216,11 @@ open with their effects moved into the list.
   shared (`hr_fx_rows`, 2026-12-12); the data is not converted, so the clicks still differ.
 - PSD export bakes anything Photoshop can't express (effects between filters, painted effect
   masks, channel limits) into pixels; Photo restores it from `phLy` only.
-- An Adjustment Layer is unknown to PSD export (empty placed layer) and Edit Contents.
+- An Adjustment Layer is unknown to PSD export (empty placed layer) and Edit Contents, unless its
+  effects are all Photoshop adjustments (then written as adjustment layers).
+- An Adjustment Layer renders on the CPU through the effect stack: Curves/Levels on everything
+  below are slower than Photoshop's adjustment layers were (those ran per tile and on the GPU).
+  Fast path for pure colour adjustments is the open next step (2026-12-17).
 - A brush stroke under an Adjustment Layer shows when the stroke ends.
 - Partial re-renders use one changed rectangle: two dabs far apart re-run the box around both.
   A stage that reads the whole picture (centred distortions, Gradient/Pattern Overlay, Rim Light,
@@ -225,6 +235,8 @@ open with their effects moved into the list.
 - 2026-12-07: adjustments and RAW/Liquify/plug-ins live; Effects menu name; effects drag between layers.
 - 2026-12-08: Effects menu tabs, no progress dialog, Ignore Artboard Edges, stale-render fix.
 - 2026-12-09: Effects menu layout (search, groups), effects everywhere, rough drag preview, Fill split, fold like a group.
+- 2026-12-17: adjustments only as effects (Image › Adjustments, Photoshop adjustment layer kinds,
+  Adjustments panel and keys gone; Auto menu; Alt-click → Adjustment Layer; open/PSD conversion).
 - 2026-12-12: area review: tags, this doc; global light change re-renders stacked effects;
   dead folded-row code removed; Effects-row double-click folds on every layer; one highlight for
   a selected effect row; effect names written once (`ADD_ORDER` → `KINDS`).

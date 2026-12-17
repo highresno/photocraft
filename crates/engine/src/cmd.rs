@@ -119,6 +119,7 @@ pub mod hr_apply_effects; // fork(vector-effects): Apply All Effects
 pub mod hr_export_cmds; // fork(animation): Animation mode › video export
 pub(crate) mod hr_flare_follow; // fork(pixel-effects): effect points follow their layer
 pub mod hr_blur; // fork(pixel-effects): one Blur effect with a type dropdown
+pub mod hr_auto_tone; // fork(live-effects): Auto Tone/Contrast/Color for the Auto buttons of Levels and Curves
 pub mod hr_fx_centre; // fork(pixel-effects): live distortions centred on their layer
 pub mod hr_frames_cmds; // fork(animation): Animation mode › Frame layers
 pub mod hr_mask_frames_cmds; // fork(animation): Animation mode › Mask per Frame
@@ -1085,7 +1086,7 @@ fn build() -> Vec<CommandSpec> {
             "image.adjustments.desaturate",
             "Desaturate",
             ["Image", "Adjustments"],
-            Some("Cmd+Shift+U"),
+            None, // fork(live-effects): no key (UPSTREAM.md › Adjustments are live effects)
             r##"{"target":"pixels"|"mask"|{"color":i}|{"colors":[i,…]}?=Channels panel target,"layer":id|name?=active}"##,
             has_pixel_layer,
             |s, p| {
@@ -1357,15 +1358,8 @@ fn build() -> Vec<CommandSpec> {
             id: image_id,
             label,
             menu: &["Image", "Adjustments"],
-            shortcut: match kind {
-                "levels" => Some("Cmd+L"),
-                "curves" => Some("Cmd+M"),
-                "hueSaturation" => Some("Cmd+U"),
-                "colorBalance" => Some("Cmd+B"),
-                "invert" => Some("Cmd+I"),
-                "blackWhite" => Some("Cmd+Alt+Shift+B"),
-                _ => None,
-            },
+            // fork(live-effects): adjustments are live effects with no keys of their own (UPSTREAM.md › Adjustments are live effects).
+            shortcut: None,
             params,
             enabled: crate::adjust_cmds::has_adjustable,
             run: |s, p| {

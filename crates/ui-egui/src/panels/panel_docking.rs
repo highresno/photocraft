@@ -28,7 +28,7 @@ const PANELS: &[(&str, &str, Group)] = &[
     ("gradients", "Gradients", Group::Color),
     ("patterns", "Patterns", Group::Color),
     ("properties", "Properties", Group::Properties),
-    ("adjustments", "Adjustments", Group::Properties),
+    // fork(live-effects): no Adjustments panel; saved layouts drop it on load (`hr_drop_retired`, UPSTREAM.md › Adjustments are live effects).
     ("character", "Character", Group::Character),
     ("paragraph", "Paragraph", Group::Character),
     // fork(vector-panels): Vector panels, tabs of the Character group (UPSTREAM.md › Merge Shapes panel).
@@ -326,9 +326,25 @@ pub(crate) fn load(saved: &Value) -> Option<(Workspace, Returns)> {
     let mut workspace: Workspace = serde_json::from_value(docking.clone()).ok()?;
     workspace.layout = beside_canvas(workspace.layout);
     workspace.saved = workspace.saved.map(beside_canvas);
+    hr_drop_retired(&mut workspace); // fork(live-effects)
     let mut returns: Returns = saved.get("dockingReturns").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
     returns.retain(|panel, at| registered(panel) && at.floating.is_none() && floats(&workspace.layout, panel));
     valid_workspace(&workspace).then_some((workspace, returns))
+}
+
+/// fork(live-effects): panels Imagine no longer has (the Adjustments panel, UPSTREAM.md ›
+/// Adjustments are live effects) leave a saved workspace, so the rest of it still loads.
+fn hr_drop_retired(workspace: &mut Workspace) {
+    const RETIRED: &[&str] = &["adjustments"];
+    for id in RETIRED {
+        let id = (*id).to_owned();
+        for layout in std::iter::once(&mut workspace.layout).chain(workspace.saved.as_mut()) {
+            if layout.contains(&id) {
+                let _ = layout.apply(Action::Close { panel: id.clone() });
+            }
+        }
+        workspace.hidden.retain(|(p, at)| *p != id && at.anchor.as_ref() != Some(&id));
+    }
 }
 
 /// The saved `docking` workspace is from a newer version than craft-ui reads.

@@ -209,7 +209,7 @@ pub(super) fn panel_tab(app: &PhotocraftApp, id: &str) -> Option<(&'static str, 
         "window.panel.channels" => ("layers", 1),
         "window.panel.paths" => ("layers", 2),
         "window.panel.layers" => ("layers", 0),
-        "window.panel.adjustments" => ("properties", 1),
+        "window.panel.adjustments" => ("properties", 0), // fork(live-effects): no Adjustments tab (UPSTREAM.md › Adjustments are live effects)
         "window.panel.properties" => ("properties", 0),
         // Their own Character | Paragraph group, so Properties stays open (#150).
         "window.panel.character" | "type.panels.character" => ("character", 0),

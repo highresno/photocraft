@@ -33,7 +33,7 @@ pub(super) fn show_thumbnail(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: 
 }
 
 /// fork(layers-panel): the empty-area menu leads with adding layers (new layer, group, Adjustment Layer, the
-/// adjustment and fill layers, the same list as the footer's button); the thumbnail settings sit
+/// fill layers, the same list as the footer's button); the thumbnail settings sit
 /// in a Thumbnails submenu at the bottom.
 pub(super) fn show_empty(app: &mut PhotocraftApp, ui: &mut egui::Ui, actions: &mut Vec<(String, serde_json::Value)>) {
     ui.set_min_width(190.0);
@@ -47,10 +47,6 @@ pub(super) fn show_empty(app: &mut PhotocraftApp, ui: &mut egui::Ui, actions: &m
     item(ui, tl!("New Group"), "layer.new.group");
     ui.separator();
     item(ui, "Adjustment Layer", photocraft_engine::fx_layer_cmds::NEW);
-    ui.separator();
-    for c in photocraft_engine::command_specs().iter().filter(|c| c.id.starts_with("layer.newAdjustmentLayer.")) {
-        item(ui, tl!(c.label).trim_end_matches('…'), c.id);
-    }
     ui.separator();
     item(ui, tl!("Solid Color…"), "layer.newFillLayer.solidColor");
     item(ui, tl!("Gradient…"), "layer.newFillLayer.gradient");

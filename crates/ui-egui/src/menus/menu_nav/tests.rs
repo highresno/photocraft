@@ -778,9 +778,10 @@ fn harness_dt(dt: f32) -> Harness<'static, PhotocraftApp> {
     h
 }
 
-/// Which of Image › Mode and Image › Adjustments has its submenu open.
+/// Which of Type › Anti-Alias ("Mode") and Type › Orientation ("Adjustments") has its submenu open
+/// (fork(live-effects): Image › Adjustments is gone, UPSTREAM.md › Adjustments are live effects).
 fn image_submenu(h: &Harness<'static, PhotocraftApp>) -> &'static str {
-    match (h.query_by_label_contains("16 Bits/Channel").is_some(), h.query_by_label_contains("Brightness/Contrast").is_some()) {
+    match (h.query_by_label_contains("Windows LCD").is_some(), h.query_by_label_contains("Horizontal").is_some()) {
         (true, false) => "Mode",
         (false, true) => "Adjustments",
         (false, false) => "none",
@@ -791,8 +792,8 @@ fn image_submenu(h: &Harness<'static, PhotocraftApp>) -> &'static str {
 /// Open Image › Mode with the pointer resting on it, at 120 frames a second; returns where the
 /// pointer is, the Adjustments row below it, and Mode's 16 Bits/Channel row.
 fn rest_on_mode(h: &mut Harness<'static, PhotocraftApp>) -> (egui::Pos2, egui::Rect, egui::Rect) {
-    open(h, "Image");
-    let mode = h.get_by_label_contains("Mode").rect();
+    open(h, "Type");
+    let mode = h.get_by_label_contains("Anti-Alias").rect();
     let from = egui::pos2(mode.right() - 40.0, mode.center().y);
     for k in 0..=12 {
         h.event(egui::Event::PointerMoved(from - egui::vec2(30.0 * (1.0 - k as f32 / 12.0), 0.0)));
@@ -800,7 +801,7 @@ fn rest_on_mode(h: &mut Harness<'static, PhotocraftApp>) -> (egui::Pos2, egui::R
     }
     h.run_steps(30);
     assert_eq!(image_submenu(h), "Mode", "resting on Mode opens it");
-    (from, h.get_by_label_contains("Adjustments").rect(), h.get_by_label_contains("16 Bits/Channel").rect())
+    (from, h.get_by_label_contains("Orientation").rect(), h.get_by_label_contains("Windows LCD").rect())
 }
 
 /// Move the pointer along `path` (0…1) in `frames` frames; `pause` holds it still for that many

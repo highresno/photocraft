@@ -322,7 +322,8 @@ fn common_shortcuts_work_after_clicking_panels() {
         press(&mut h, "F7");
         // Dialogs: Image Size (⌥⌘I, shown in the menu but unbound before #127) and Levels (⌘L).
         // fork(smart-objects-io): Cmd+Alt+C is Copy Full Layers, not Canvas Size.
-        for (sc, what) in [("Cmd+Alt+I", "Image Size"), ("Cmd+L", "Levels"), ("Cmd+M", "Curves")] {
+        // fork(live-effects): Levels and Curves have no keys (UPSTREAM.md › Adjustments are live effects).
+        for (sc, what) in [("Cmd+Alt+I", "Image Size")] {
             press(&mut h, sc);
             assert_eq!(h.state().ui.dialogs.len(), 1, "{place:?}: {sc} opens {what}");
             h.state_mut().ui.dialogs.clear();
@@ -561,6 +562,10 @@ fn shortcuts_in_one_frame_run_in_order() {
 #[test]
 fn a_shortcut_opening_a_dialog_takes_the_frames_later_keys() {
     let (mut h, _) = saving_harness();
+    // fork(live-effects): Levels has no default key; give it one (UPSTREAM.md › Adjustments are live effects).
+    h.state_mut().session.edit_prefs(|p| {
+        p.shortcuts.insert("image.adjustments.levels".into(), "Cmd+L".into());
+    });
     press_in_one_frame(&mut h, &["Cmd+L", "Cmd+Z"]);
     assert_eq!(h.state().ui.dialogs.len(), 1, "⌘L opened Levels");
     assert_eq!(layer_count(&h), 5, "⌘Z didn't undo behind the dialog");
@@ -955,6 +960,11 @@ fn alt_adjustment_shortcut_reopens_the_last_confirmed_settings() {
     use photocraft_doc::ColorMode;
     use photocraft_engine::adjust_params::{default_for, from_params, to_params};
     let mut h = harness();
+    // fork(live-effects): the adjustments have no default keys; these are the user's (UPSTREAM.md › Adjustments are live effects).
+    h.state_mut().session.edit_prefs(|p| {
+        p.shortcuts.insert("image.adjustments.levels".into(), "Cmd+L".into());
+        p.shortcuts.insert("image.adjustments.curves".into(), "Cmd+M".into());
+    });
     put_focus(&mut h, Place::Canvas);
     let top = |h: &Harness<'_, PhotocraftApp>| h.state().ui.dialogs.last().map(|d| (d.id, d.fields.clone())).expect("a dialog");
     let set = |h: &mut Harness<'_, PhotocraftApp>, id: u64, values: serde_json::Value| {
@@ -1017,45 +1027,3 @@ fn alt_adjustment_shortcut_reopens_the_last_confirmed_settings() {
     assert!(h.state().ui.dialogs.is_empty());
 }
 
-/// #8900: in Photoshop ⌥ held while choosing an Image › Adjustments item opens it at its last
-/// settings too; a plain click still opens it at the defaults.
-#[test]
-fn alt_choosing_an_adjustment_from_the_menu_reopens_the_last_settings() {
-    use photocraft_doc::ColorMode;
-    use photocraft_engine::adjust_params::{default_for, from_params, to_params};
-    let mut h = harness();
-    h.state_mut().session.edit_prefs(|p| {
-        p.dialogs.insert("image.adjustments.levels".into(), json!({"inBlack": 30, "gamma": 1.3}));
-    });
-    let levels = to_params(&from_params("levels", &json!({"inBlack": 30, "gamma": 1.3}), None, ColorMode::Rgb).unwrap());
-    let defaults = to_params(&default_for("levels", ColorMode::Rgb).unwrap());
-    let choose = |h: &mut Harness<'_, PhotocraftApp>, m: Modifiers| {
-        h.get_by_label("Image").click();
-        h.run_steps(3);
-        // The Image menu's row, not the Adjustments panel's tab in the dock on the right.
-        let adjustments = h.get_all_by_label_contains("Adjustments").map(|n| n.rect()).min_by(|a, b| a.left().total_cmp(&b.left())).unwrap().center();
-        h.hover_at(adjustments);
-        h.run_steps(30);
-        let at = h.get_by_label_contains("Levels…").rect().center();
-        h.hover_at(at);
-        h.run_steps(2);
-        h.event(egui::Event::ModifiersChanged(m));
-        h.event(egui::Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: m });
-        h.run_steps(1);
-        h.event(egui::Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: m });
-        h.run_steps(1);
-        h.event(egui::Event::ModifiersChanged(Modifiers::NONE));
-        h.run_steps(3);
-        let d = h.state().ui.dialogs.last().expect("Levels opened").clone();
-        assert_eq!(d.fields["__adjust"], json!("levels"));
-        crate::dialogs::cancel(h.state_mut(), d.id).unwrap();
-        h.run_steps(2);
-        (d.fields["inBlack"].clone(), d.fields["gamma"].clone())
-    };
-    assert_eq!(choose(&mut h, Modifiers::NONE), (defaults["inBlack"].clone(), defaults["gamma"].clone()), "a click opens at the defaults");
-    assert_eq!(choose(&mut h, Modifiers::ALT), (levels["inBlack"].clone(), levels["gamma"].clone()), "⌥-click opens at the last settings");
-    // The plain click noted Levels already: put another command in front of it first.
-    crate::palette::note_recent(&h.ctx, "file.new");
-    choose(&mut h, Modifiers::ALT);
-    assert_eq!(crate::palette::recent_ids(&h.ctx).first().map(String::as_str), Some("image.adjustments.levels"), "Edit › Search's most recent");
-}

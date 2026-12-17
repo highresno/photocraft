@@ -143,7 +143,7 @@ pub use panel_state::{migrate_panel_state, panel_state_id, remember_panel_state}
 pub use properties::properties_window;
 pub(crate) use properties::selection_mode_buttons;
 #[cfg(test)]
-use properties::{adjustments_grid, properties_body};
+use properties::properties_body;
 pub use status_bar::{status_bar, status_bar_heights};
 #[cfg(test)]
 use title_bar::title_x;

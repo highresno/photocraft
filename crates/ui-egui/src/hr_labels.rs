@@ -63,6 +63,13 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("filter.render.hrVolumetricLight", &["Light Rays", "God Rays", "Sun Rays", "Light Shafts", "Volumetric Fog"]),
     aka("filter.render.hrRimLight", &["Back Light", "Edge Light", "Light Wrap"]),
     aka("filter.sharpen.hrTonalContrast", &["Clarity", "Structure", "Local Contrast"]),
+    // fork(live-effects): the adjustments, now effects (UPSTREAM.md › Adjustments are live effects). Desaturate and
+    // Auto Tone/Contrast/Color are no rows of their own: Hue/Saturation and the Levels/Curves Auto button.
+    aka("image.adjustments.hueSaturation", &["Desaturate", "HSL", "Hue", "Saturation"]),
+    aka("image.adjustments.levels", &["Auto Tone", "Auto Contrast", "Auto Color", "Input Levels"]),
+    aka("image.adjustments.curves", &["Tone Curve", "RGB Curves", "Auto Tone", "Auto Contrast", "Auto Color"]),
+    aka("image.adjustments.colorLookup", &["LUT", "3D LUT", "Color Grade", "Look"]),
+    aka("image.adjustments.blackWhite", &["Black and White", "Monochrome", "Grayscale"]),
     // The one Blur (Gaussian Blur's id); every blur is one of its types. Other apps' names of those types find it.
     named(
         "filter.blur.gaussianBlur",
