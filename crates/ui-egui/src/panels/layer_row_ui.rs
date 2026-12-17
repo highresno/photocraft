@@ -44,7 +44,7 @@ fn paint_lock(ui: &egui::Ui, painter: &Painter, r: Rect, l: &Layer) {
 }
 
 /// fork(layers-panel, locks): a solid padlock `size` pt tall centred on `c`: a filled body and a thick shackle.
-fn paint_filled_lock(painter: &Painter, c: egui::Pos2, size: f32, color: egui::Color32) {
+pub(crate) fn paint_filled_lock(painter: &Painter, c: egui::Pos2, size: f32, color: egui::Color32) {
     let body = Rect::from_min_size(pos2(c.x - size * 0.36, c.y - size * 0.05), vec2(size * 0.72, size * 0.5));
     painter.rect_filled(body, 2.0, color);
     let (rx, top, foot) = (size * 0.22, c.y - size * 0.45, body.top() + 1.0);

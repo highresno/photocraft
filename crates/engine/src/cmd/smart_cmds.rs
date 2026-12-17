@@ -203,6 +203,7 @@ macro_rules! spec {
 
 mod contents;
 mod filters;
+pub mod hr_fx_lock; // fork(live-effects, locks): UPSTREAM.md › Effect locks
 mod hr_fx_outside; // fork(smart-objects-io): UPSTREAM.md › Effects on Convert to Smart Object
 mod placing;
 mod rendering;

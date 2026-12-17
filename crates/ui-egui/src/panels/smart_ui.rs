@@ -265,6 +265,15 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
             Some((_, kind)) => Rect::from_center_size(kind.center(), vec2(18.0, 18.0)),
             None => Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0)),
         });
+        // fork(layers-panel, locks): the lock column, as on layer rows (UPSTREAM.md › Effect locks).
+        if let Some((lock_slot, _)) = cols_right {
+            use photocraft_engine::smart_cmds::hr_fx_lock as fxl;
+            let counts = match index {
+                None => fxl::lock_count(sm),
+                Some(i) => sm.smart_filters.get(i).filter(|f| photocraft_engine::fx_layer_cmds::stage_id(f).is_some()).map_or((0, 0), |f| (1, usize::from(fxl::is_locked(f)))),
+            };
+            crate::panels::hr_fx_columns::lock(ui, lock_slot, (l, index), counts, actions);
+        }
         let right = match cols_right {
             Some((_, kind)) => kind.left() - 4.0,
             None => blend.map_or(rect.right() - crate::layer_row_ui::RIGHT_PAD, |r| r.left() - 4.0),

@@ -136,7 +136,8 @@ pub(crate) fn violation(id: &str, before: &Document, after: &Document) -> Option
             return refuse();
         }
     }
-    None
+    // fork(live-effects): a locked effect keeps its settings and place (UPSTREAM.md › Effect locks).
+    crate::smart_cmds::hr_fx_lock::violation(before, after).map(|(why, _)| Refusal { why, layers: Vec::new() })
 }
 
 /// The layer whose lock covers `id` (the outermost locked group around it, else itself): what an

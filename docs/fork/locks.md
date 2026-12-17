@@ -37,6 +37,12 @@ Slug: `locks` · Code tag: `fork(locks)` · Last reviewed: 2026-12-12
 - The row padlock itself (one full lock; right-click for partial locks) belongs to
   [layers-panel.md](layers-panel.md) (UPSTREAM.md › Lock icon on every layer row).
 
+- **Effect locks** (2026-12-17): every live effect and the "Effects" row have a lock in Layers
+  (Finder layout). `engine/src/cmd/smart_cmds/hr_fx_lock.rs` holds the command
+  `layer.effects.setLocked` and `violation`, which `hr_lock_guard::violation` calls last. The
+  lock is the `__hrLocked` params key. Remove: drop the module, its registry line, the guard
+  call and the lock slot in `smart_ui::filter_rows`. UPSTREAM.md › Effect locks.
+
 ## Why
 
 - 2026-12-07, Magnus: he could move, edit and delete locked layers; many fork tools never checked

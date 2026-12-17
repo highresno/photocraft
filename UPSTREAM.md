@@ -4817,6 +4817,21 @@ the same commit. Format:
   "Effects" row stays (see Effect rows in Layers).
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
+### Effect locks (since 2026-12-17)
+- What: in the Finder layout the "Effects" row and every live effect have a lock in the layers'
+  lock column. A locked effect can't change kind, settings, blending or place in the list, and
+  can't be deleted; showing or hiding it stays allowed (as with a locked layer). The "Effects"
+  row's lock locks or unlocks the whole list (filled = all locked, outline = some). Engine
+  command `layer.effects.setLocked {layer?, index?, locked?}` (undoable); the lock is the private
+  params key `__hrLocked` (stripped before the filter runs; no format change). Enforced by the
+  lock guard after every command.
+- Why: Magnus 2026-12-17: effect rows get locks like the other rows, each its own real lock.
+- Files: engine `cmd/smart_cmds/hr_fx_lock.rs` (new: command, `violation`, test),
+  `cmd/smart_cmds.rs` (module line), `cmd/hr_registry.rs`, `hr_lock_guard.rs` (calls the
+  effect check at the end of `violation`); ui `panels/hr_fx_columns.rs` (`lock`),
+  `panels/smart_ui.rs` (lock slot), `panels/layer_row_ui.rs` (`paint_filled_lock` `pub(crate)`).
+- On sync: nothing upstream has this; keep the `__hr` key convention (`run_params`).
+
 ### Effect rows line up (since 2026-12-17)
 - What: in the Finder layout an Effects list reads like a group inside its layer. The "Effects"
   row sits one level in with its own fold arrow (a click folds the effects under it; the

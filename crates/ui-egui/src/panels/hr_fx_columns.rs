@@ -101,6 +101,38 @@ pub(crate) fn right_columns(row: Rect, painter: &egui::Painter) -> (Rect, Rect) 
     (lock, kind)
 }
 
+/// The lock of an effect row in `slot`, drawn like a layer's: `locked` of `lockable` effects (1 of 1 for one
+/// effect, the whole list for the "Effects" row). A click toggles it with `layer.effects.setLocked`.
+pub(crate) fn lock(ui: &mut egui::Ui, slot: Rect, (l, index): (&Layer, Option<usize>), (lockable, locked): (usize, usize), actions: &mut Vec<(String, Value)>) {
+    if lockable == 0 {
+        return;
+    }
+    let t = Tokens::get(ui.ctx());
+    let resp = ui.interact(slot, ui.scope_id().with(("hr-fx-lock", l.id.0, index)), Sense::click());
+    let icon = Rect::from_center_size(slot.center(), vec2(crate::layer_row_ui::LOCK_W, crate::layer_row_ui::LOCK_W));
+    if locked == lockable {
+        crate::layer_row_ui::paint_filled_lock(ui.painter(), slot.center(), 15.0, t.accent);
+    } else if locked > 0 {
+        crate::icons::paint(ui, icon, "lock", 15.0, t.accent);
+    } else {
+        crate::icons::paint(ui, icon, "lock-open", 15.0, if resp.hovered() { t.text_dim } else { t.text_faint.gamma_multiply(0.5) });
+    }
+    if resp.clicked() {
+        let mut p = json!({"layer": l.id.0});
+        if let Some(i) = index {
+            p["index"] = json!(i);
+        }
+        actions.push(("layer.effects.setLocked".into(), p));
+    }
+    let tip = match (index, locked == lockable) {
+        (Some(_), true) => tl!("Unlock effect"),
+        (Some(_), false) => tl!("Lock effect: its settings, blending and place can't change"),
+        (None, true) => tl!("Unlock all effects"),
+        (None, false) => tl!("Lock all effects"),
+    };
+    resp.on_hover_text(tip).widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, locked == lockable, tip));
+}
+
 /// The eye column's cell of a row (the same 30 pt as a layer's eye).
 pub(crate) fn eye_cell(rect: Rect) -> Rect {
     Rect::from_min_max(rect.left_top(), pos2((rect.left() + 30.0).min(rect.right()), rect.bottom()))

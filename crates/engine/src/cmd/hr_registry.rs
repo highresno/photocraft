@@ -37,6 +37,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
     v.extend(super::edit_cmds::hr_path_copy_specs()); // Copy paths as vector shapes
     v.extend(super::hr_blur::specs()); // one Blur effect
     v.extend(crate::fx_layer_cmds::hr_look_group::specs()); // Looks
+    v.extend(super::smart_cmds::hr_fx_lock::specs()); // Effect locks
     v
 }
 
