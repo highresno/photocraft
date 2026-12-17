@@ -149,6 +149,21 @@ fn mode_note(blend: Option<&str>) -> Option<&'static str> {
 
 /// The Blending Options form: Mode (with the Dissolve note), Opacity, Preview and the result viewport.
 pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
+    blend_form(ui, fields);
+    let mut preview = fields.get("__preview").and_then(Value::as_bool).unwrap_or(true);
+    if widgets::checkbox(ui, &mut preview, tl!("Preview")).changed() {
+        fields.insert("__preview".into(), json!(preview));
+    }
+    if let Err(e) = fields.get(TARGET).ok_or("no Smart Filter target").map_err(str::to_string).and_then(|t| validate_target(app, t)) {
+        ui.colored_label(Tokens::get(ui.ctx()).danger, e);
+        return;
+    }
+    viewport(app, ui, fields, preview);
+}
+
+/// fork(live-effects): Mode (with the Dissolve note) and Opacity, shared by this dialog and the live
+/// effect Blending Options overlay (`panels/hr_fx_blend.rs`, UPSTREAM.md › Live Effects).
+pub(crate) fn blend_form(ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
     ui.horizontal(|ui| {
         ui.label(tl!("Mode"));
         let mut blend = fields.get("blend").and_then(Value::as_str).unwrap_or("Normal").to_string();
@@ -164,15 +179,6 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &mut Map<String,
     if widgets::slider_row(ui, tl!("Opacity"), &mut opacity, 0.0..=100.0, "%", None).changed() {
         fields.insert("opacity".into(), json!(opacity));
     }
-    let mut preview = fields.get("__preview").and_then(Value::as_bool).unwrap_or(true);
-    if widgets::checkbox(ui, &mut preview, tl!("Preview")).changed() {
-        fields.insert("__preview".into(), json!(preview));
-    }
-    if let Err(e) = fields.get(TARGET).ok_or("no Smart Filter target").map_err(str::to_string).and_then(|t| validate_target(app, t)) {
-        ui.colored_label(Tokens::get(ui.ctx()).danger, e);
-        return;
-    }
-    viewport(app, ui, fields, preview);
 }
 
 #[derive(Clone)]

@@ -2142,6 +2142,24 @@ the same commit. Format:
   Offset Path) never move: they generate their Vector layer's shapes.
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
+### Effect Blending Options apply live (since 2026-12-17)
+
+- What: an effect's Blending Options (Mode and Opacity per effect, from the sliders icon, the
+  effect's right-click menu, the Properties header or Search) open a small movable overlay that
+  changes the image while you drag, for every effect kind (pixel, vector, layer styles). OK,
+  Enter or a click outside keeps it (one History step), Cancel/Esc puts it back. No preview
+  thumbnail or spinner any more.
+- Why: Magnus: upstream's Smart Filter Blending Options dialog only changed the image after OK
+  (its preview rendered a second copy of the whole live stack that never reached the canvas)
+  and showed an empty area with a spinner.
+- Files: `crates/ui-egui/src/panels/hr_fx_blend.rs` (new), `panels.rs` (mod line), `app/frame.rs`
+  (draws it), callers in `panels/smart_ui.rs`, `panels/hr_fx_menu.rs`, `panels/hr_fx_props.rs`,
+  `menus/invoke.rs` (`layer.smartFilter.blendingOptions` without values now opens the overlay and
+  returns `{"overlay": "blendingOptions"}`), `panels/hr_fx_window.rs` (`clicked_outside` shared),
+  `dialogs/smart_filter_dialog.rs` (Mode/Opacity form split out as `blend_form`, `// fork(live-effects)`).
+- On sync: upstream's `smart_filter_dialog` stays in place (its tests still use it); if upstream
+  changes its form, keep `blend_form` as the shared piece.
+
 ### Effects that stopped showing (since 2026-12-08)
 - What: live Effects no longer go silently inactive. A stack counts as up to date only when the
   render the layer shows right now was made from the inputs it has now (filters and settings,

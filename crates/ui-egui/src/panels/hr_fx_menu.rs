@@ -76,7 +76,7 @@ pub(crate) fn row_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, (doc, l, sm):
             crate::smart_ui::fork_open_effect(app, &ctx, (l, sm, i), one_list, actions);
         }
         if item(ui, one, tl!("Blending Options…"), None)
-            && let Err(e) = crate::smart_filter_dialog::open(app, l.id, i)
+            && let Err(e) = crate::panels::hr_fx_blend::open(app, &ctx, l.id, i)
         {
             crate::notices::error(app, e);
         }

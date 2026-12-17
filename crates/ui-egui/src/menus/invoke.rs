@@ -476,7 +476,8 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
                 Some(v) => v.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or("invalid Smart Filter index")?,
                 None => sm.smart_filters.len().checked_sub(1).ok_or("the layer has no effects")?,
             };
-            crate::smart_filter_dialog::open(app, layer, index).map(|id| json!({"dialog": id}))
+            // fork(live-effects): the live Blending Options overlay (UPSTREAM.md › Live Effects)
+            crate::panels::hr_fx_blend::open(app, ctx, layer, index).map(|_| json!({"overlay": "blendingOptions"}))
         }
         "layer.layerStyle.blendingOptions" if params.as_object().is_none_or(|o| o.is_empty()) => {
             // fork(live-effects): the small Blending Options overlay, not the old Effects window (UPSTREAM.md ›

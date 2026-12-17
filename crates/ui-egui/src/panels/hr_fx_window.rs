@@ -267,7 +267,7 @@ pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
 }
 
 /// A press outside the overlay window (not on a menu or picker it opened), after its first frames.
-fn clicked_outside(ctx: &egui::Context, window: Option<egui::LayerId>, opened: u64) -> bool {
+pub(super) fn clicked_outside(ctx: &egui::Context, window: Option<egui::LayerId>, opened: u64) -> bool {
     if ctx.cumulative_frame_nr() <= opened.saturating_add(1) {
         return false;
     }

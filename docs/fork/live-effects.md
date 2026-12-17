@@ -18,6 +18,9 @@ Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12
   outside keeps, Cancel/Esc restores); effects that place points on the image (Blur Gallery,
   Radial Blur, Lens Flare, Lighting Effects, Path Blur) get on-image handles while it is open.
   Blending Options is a small overlay; the old big Layer Style window is gone. (› Live Effects)
+  One effect's Blending Options (Mode, Opacity) is a small movable overlay that changes the image
+  while you drag (`panels/hr_fx_blend.rs`, since 2026-12-17; before, upstream's Smart Filter
+  dialog only showed the change after OK).
   Every effect has a page: adjustments show their own editor (`hr_fx_adjust_props.rs`), effects
   with a big window an Open Settings button, the rest "no settings". A click on the "Effects" row
   shows the list's page (`hr_fx_list_props.rs`). (› Adjustments are live effects)
@@ -131,7 +134,7 @@ open with their effects moved into the list.
     tests `cmd/fx_layer_cmds/{hr_audit_tests,hr_canvas_edges_tests,hr_everywhere_tests,hr_group_fx_tests,hr_live_audit_tests,hr_stage_mask_tests,hr_perf_tests}.rs`,
     `cmd/hr_live_async.rs`, `cmd/hr_live_draft.rs`, `cmd/smart_cmds/hr_incremental.rs`.
   - doc: `src/hr_fill.rs`. compose: `src/hr_canvas_edges.rs`.
-  - ui-egui: `panels/hr_fx_props.rs`, `panels/hr_fx_window.rs`, `panels/hr_fx_rows.rs`,
+  - ui-egui: `panels/hr_fx_props.rs`, `panels/hr_fx_window.rs`, `panels/hr_fx_blend.rs`, `panels/hr_fx_rows.rs`,
     `panels/hr_fx_handles.rs`, `menus/hr_effects_tabs.rs`,
     `menus/hr_effects_layout.rs`.
   - shared with smart-objects-io: `crates/io/src/hr_psd_layers.rs` (Photo's layer in PSD `phLy`).
@@ -280,3 +283,6 @@ open with their effects moved into the list.
   (`scale_live_effects`, `hr_live_draft::Scaler::scale_by`); Lens Blur's depth is part of its
   stage key (`hr_live_depth::filter_depth_key`); keyframes for every Effect value (see
   animation.md).
+- 2026-12-17: an effect's Blending Options apply live while dragging (`hr_fx_blend.rs`), for
+  every effect kind; upstream's Smart Filter Blending Options dialog (preview thumbnail with a
+  spinner, change only on OK) is no longer opened from the UI.

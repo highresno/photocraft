@@ -291,8 +291,9 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
             icons::paint(ui, r, "sliders-horizontal", 13.0, if blend_resp.hovered() { t.text } else { t.icon });
             let label = crate::i18n::fmt(tl!("Blending Options ({filter})"), &[("filter", &name)]);
             blend_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
+            // fork(live-effects): the live Blending Options overlay (UPSTREAM.md › Live Effects)
             if blend_resp.double_clicked()
-                && let Err(e) = crate::smart_filter_dialog::open(app, l.id, i)
+                && let Err(e) = crate::panels::hr_fx_blend::open(app, ui.ctx(), l.id, i)
             {
                 crate::notices::error(app, e);
             }

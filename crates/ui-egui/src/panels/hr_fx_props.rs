@@ -441,7 +441,7 @@ pub(super) fn filter_header(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer_id
     if let Some(what) = effect_header(ui, "sparkles", &label, filter.visible, true) {
         let r = match what {
             HeaderAction::Visible => app.run("layer.smartFilter.setVisible", json!({"layer": layer_id, "index": index})),
-            HeaderAction::Blend => crate::smart_filter_dialog::open(app, LayerId(layer_id), index).map(|_| Value::Null),
+            HeaderAction::Blend => crate::panels::hr_fx_blend::open(app, &ctx, LayerId(layer_id), index).map(|_| Value::Null),
             HeaderAction::Duplicate => {
                 let r = app.run("layer.liveEffects.duplicate", json!({"layer": layer_id, "index": index}));
                 if r.is_ok() {
