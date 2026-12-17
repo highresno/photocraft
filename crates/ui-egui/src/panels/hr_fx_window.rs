@@ -17,8 +17,12 @@ pub(super) fn overlay_open(ctx: &egui::Context) -> bool {
 
 /// The open settings window's filter fields, when they place something on the image.
 pub(crate) fn canvas_fields(ctx: &egui::Context) -> Option<Map<String, Value>> {
-    let ov = ctx.data(|d| d.get_temp::<Overlay>(overlay_id()))?;
     let st = ctx.data(|d| d.get_temp::<FilterState>(filter_state_id()))?;
+    let Some(ov) = ctx.data(|d| d.get_temp::<Overlay>(overlay_id())) else {
+        // fork(pixel-effects): a Blur selected in Layers shows its handles without its window (UPSTREAM.md › One Blur effect).
+        let sel = ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id()))?;
+        return (sel == (st.layer, st.index) && crate::panels::hr_blur_ui::owns(&st.fields)).then_some(st.fields);
+    };
     (ov.items.is_none() && st.layer == ov.layer && st.index == ov.index).then_some(st.fields)
 }
 
@@ -35,7 +39,11 @@ pub(crate) fn with_canvas_fields<R>(ctx: &egui::Context, edit: impl FnOnce(&mut 
 /// Whether the open settings window has handles on the image (the image then takes the pointer
 /// for them, as under a dialog; pan and zoom still work).
 pub(crate) fn canvas_handles_active(ctx: &egui::Context) -> bool {
-    canvas_fields(ctx).is_some_and(|f| crate::blur_pins::owns(&f) || crate::panels::hr_fx_handles::owns(&f))
+    canvas_fields(ctx).is_some_and(|f| {
+        (crate::blur_pins::owns(&f) || crate::panels::hr_fx_handles::owns(&f))
+            // fork(pixel-effects): without the window, only on a handle (UPSTREAM.md › One Blur effect)
+            && (overlay_open(ctx) || crate::panels::hr_blur_ui::passive_hot(ctx, &f))
+    })
 }
 
 /// The pointer on the free image while the window's handles own it (Blur Gallery pins go through
@@ -46,6 +54,7 @@ pub(crate) fn handles_canvas(ctx: &egui::Context, xf: &crate::canvas::ViewXform,
 
 /// Draw the window's handles (not Blur Gallery pins: `blur_pins::draw`).
 pub(crate) fn draw_handles(painter: &egui::Painter, xf: &crate::canvas::ViewXform) {
+    crate::panels::hr_blur_ui::note_view(painter.ctx(), xf); // fork(pixel-effects): UPSTREAM.md › One Blur effect
     if let Some(f) = canvas_fields(painter.ctx()).filter(crate::panels::hr_fx_handles::owns) {
         crate::panels::hr_fx_handles::draw(&f, painter, xf);
     }
@@ -54,7 +63,8 @@ pub(crate) fn draw_handles(painter: &egui::Painter, xf: &crate::canvas::ViewXfor
 /// ⌫ / Delete with a Blur Gallery effect's window open removes the selected pin, not the effect
 /// or the layer.
 pub(crate) fn pin_delete_key(ctx: &egui::Context, focus: crate::shortcut_dispatch::Focus) -> bool {
-    if focus == crate::shortcut_dispatch::Focus::Text || !canvas_fields(ctx).is_some_and(|f| crate::blur_pins::owns(&f)) {
+    // fork(pixel-effects): a selected Blur without its window leaves Delete to the Effects list (UPSTREAM.md › One Blur effect).
+    if focus == crate::shortcut_dispatch::Focus::Text || !overlay_open(ctx) || !canvas_fields(ctx).is_some_and(|f| crate::blur_pins::owns(&f)) {
         return false;
     }
     let pressed = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete) || i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace));

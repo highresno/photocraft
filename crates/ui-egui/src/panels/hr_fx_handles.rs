@@ -31,6 +31,13 @@ fn points(fields: &Map<String, Value>) -> Vec<(usize, f64, f64)> {
     PAIRS.iter().enumerate().filter_map(|(i, (x, y))| Some((i, num(x)?, num(y)?))).collect()
 }
 
+/// fork(pixel-effects): whether screen point `at` is on one of `fields`' handles (a selected Blur's handles take
+/// the pointer only there, `hr_blur_ui`).
+pub(crate) fn hits(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> bool {
+    let Some(b) = bounds(fields) else { return false };
+    points(fields).iter().any(|(_, x, y)| screen(xf, to_doc(b, *x, *y)).distance(at) <= GRAB)
+}
+
 /// Whether `fields` has a point to place on the image.
 pub(crate) fn owns(fields: &Map<String, Value>) -> bool {
     !points(fields).is_empty() && bounds(fields).is_some()

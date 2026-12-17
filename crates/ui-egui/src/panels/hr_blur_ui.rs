@@ -5,13 +5,15 @@
 //! the settings window). Picking a type leaves a request in the fields ([`REQUEST`]); the code
 //! that owns them carries it out: a dialog swaps to the type's fields ([`apply_dialog`]), an
 //! existing effect switches type in one History step ([`apply_stage`]), each type keeping its own
-//! settings.
+//! settings. A Blur selected in Layers shows its handles on the image without its window; they
+//! take the pointer only near a handle ([`passive_hot`]), so the tools work everywhere else.
 
 use photocraft_doc::LayerId;
 use photocraft_engine::cmd::hr_blur::{self, BlurType, TYPES};
 use serde_json::{Map, Value, json};
 
 use crate::PhotocraftApp;
+use crate::canvas::ViewXform;
 
 /// Field holding the type picked in the dropdown until the owner of the fields switches to it.
 const REQUEST: &str = "__hrBlurTo";
@@ -102,4 +104,33 @@ pub(crate) fn restore_type(app: &mut PhotocraftApp, layer: u64, index: usize, or
         return Ok(false);
     }
     app.run(hr_blur::SET_TYPE, json!({"layer": layer, "index": index, "type": was.key, "params": original.params, "exact": true})).map(|_| true)
+}
+
+// ---- Handles while a Blur is selected (no window) ----
+
+fn xf_id() -> egui::Id {
+    egui::Id::unique("hr-blur-handles-xf")
+}
+
+fn grabbed_id() -> egui::Id {
+    egui::Id::unique("hr-blur-handles-grabbed")
+}
+
+/// Called where the handles are drawn: the view they were drawn in, for [`passive_hot`].
+pub(crate) fn note_view(ctx: &egui::Context, xf: &ViewXform) {
+    ctx.data_mut(|d| d.insert_temp(xf_id(), *xf));
+}
+
+/// Whether a selected Blur's handles (no window open) take the pointer now: it is over one of
+/// them, or a drag began on one and the button is still down.
+pub(crate) fn passive_hot(ctx: &egui::Context, fields: &Map<String, Value>) -> bool {
+    let (pos, pressed, down) = ctx.input(|i| (i.pointer.hover_pos(), i.pointer.primary_pressed(), i.pointer.primary_down()));
+    let grabbed = ctx.data(|d| d.get_temp::<bool>(grabbed_id())).unwrap_or(false);
+    if grabbed && down {
+        return true;
+    }
+    let Some(xf) = ctx.data(|d| d.get_temp::<ViewXform>(xf_id())) else { return false };
+    let hot = pos.is_some_and(|p| crate::blur_pins::hits(fields, &xf, p) || crate::panels::hr_fx_handles::hits(fields, &xf, p));
+    ctx.data_mut(|d| d.insert_temp(grabbed_id(), hot && pressed || (grabbed && down)));
+    hot && (!down || pressed)
 }

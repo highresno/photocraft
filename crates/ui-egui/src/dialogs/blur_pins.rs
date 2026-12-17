@@ -565,6 +565,12 @@ fn grab(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> Grab {
         .map_or(Grab::New, |(i, _)| Grab::Pin(i))
 }
 
+/// fork(pixel-effects): whether screen point `at` is on a pin or one of its handles (a selected Blur's handles take
+/// the pointer only there, `hr_blur_ui`).
+pub(crate) fn hits(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> bool {
+    kind(fields).is_some() && bounds(fields).is_some() && grab(fields, xf, at) != Grab::New
+}
+
 /// The pointer on the free image under the dialog: `over` is where it is, `press` where the
 /// primary button is held (`dialogs::free_press`), both in screen points. Returns whether the
 /// workspace took it.
