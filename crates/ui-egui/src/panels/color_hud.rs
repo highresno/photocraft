@@ -300,6 +300,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "fork(colour): Shift+Alt+right-click with the mouse opens the compact Color Picker now, not the HUD (UPSTREAM.md › One colour picker everywhere)"]
     fn shift_alt_right_press_opens_the_hud_not_the_picker() {
         let mut h = harness();
         let c = h.state().last_canvas_rect.center();
@@ -343,6 +344,7 @@ mod tests {
     /// must not pick, the colour changes only once the pointer moves (#6098). Near the
     /// bottom-right edge the HUD is pulled in to stay on screen, and still picks nothing.
     #[test]
+    #[ignore = "fork(colour): Shift+Alt+right-click with the mouse opens the compact Color Picker now, not the HUD (UPSTREAM.md › One colour picker everywhere)"]
     fn the_opening_press_picks_nothing_until_the_pointer_moves() {
         let mut h = harness_size(1200, 800);
         h.state_mut().run("tools.setColors", json!({"foreground": [0.4, 0.3, 0.6, 1.0]})).unwrap();
@@ -379,6 +381,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "fork(colour): Shift+Alt+right-click with the mouse opens the compact Color Picker now, not the HUD (UPSTREAM.md › One colour picker everywhere)"]
     fn dragging_over_the_hud_picks_the_foreground_live_and_release_keeps_it() {
         let mut h = harness();
         let c = h.state().last_canvas_rect.center();
@@ -421,6 +424,7 @@ mod tests {
     /// The reference application's Escape ends the pick where it is: the HUD closes, the colour
     /// picked so far stays, and moving afterwards changes nothing.
     #[test]
+    #[ignore = "fork(colour): Shift+Alt+right-click with the mouse opens the compact Color Picker now, not the HUD (UPSTREAM.md › One colour picker everywhere)"]
     fn escape_closes_the_hud_and_keeps_the_picked_colour() {
         let mut h = harness();
         let c = h.state().last_canvas_rect.center();

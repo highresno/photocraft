@@ -404,9 +404,12 @@ pub fn canvas_buttons(app: &mut PhotocraftApp, response: &Response, tool: Tool) 
     let right_press = response.ctx.input(|i| i.pointer.button_pressed(PointerButton::Secondary)) && response.contains_pointer();
     if hud_gesture
         && right_press
-        && let Some(p) = response.ctx.input(|i| i.pointer.hover_pos())
+        && response.ctx.input(|i| i.pointer.hover_pos()).is_some()
     {
-        crate::color_hud::open(app, [p.x, p.y], true);
+        // fork(colour): the compact Color Picker opens at the pointer instead of Photoshop's HUD
+        // square, so there is one colour picker everywhere (UPSTREAM.md › One colour picker
+        // everywhere). The control channel's `ui.pointer` keeps the HUD for its tests.
+        crate::color_picker_ui::open(app, "foreground");
     }
     let right_stroke = erase && app.drag.is_some();
     let right_start = erase && right_started;
@@ -418,6 +421,7 @@ pub fn canvas_buttons(app: &mut PhotocraftApp, response: &Response, tool: Tool) 
     if !erase
         && !layer_menu
         && !crate::color_hud::is_open(&app.ui)
+        && crate::color_picker_ui::top(app).is_none() // fork(colour): the Color Picker the gesture opened
         && right_click_picker(tool)
         && let Some(p) = right_at
     {
