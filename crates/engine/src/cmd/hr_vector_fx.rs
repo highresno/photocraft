@@ -284,6 +284,13 @@ pub fn is_generated(l: &Layer) -> bool {
     l.xmp.as_deref().is_some_and(|x| x.contains(OF))
 }
 
+/// fork(vector-effects): the shapes Repeat › Along a Path can follow for an effect on `layer` (a Vector layer or
+/// a shape in one): the drawn shapes of its Vector layer, top first, as (id, name).
+pub fn guide_choices(doc: &Document, layer: LayerId) -> Vec<(u64, String)> {
+    let Some(v) = crate::hr_vector_layer::owner(doc, layer).and_then(|v| doc.layer(v)) else { return Vec::new() };
+    sources(v).into_iter().rev().map(|l| (l.id.0, l.name.clone())).collect()
+}
+
 /// The source shape a generated shape `id` draws, while it is still there (a click on a generated
 /// shape picks it).
 pub fn source_of(doc: &Document, id: LayerId) -> Option<LayerId> {

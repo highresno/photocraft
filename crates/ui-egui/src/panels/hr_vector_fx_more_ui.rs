@@ -35,6 +35,8 @@ enum Kind {
     Both(f32, f32, &'static str),
     /// fork(vector-effects): a shape layer of the document, picked by name (Copy Shape).
     Layer,
+    /// fork(vector-effects): the shape of this Vector layer that Repeat › Along a Path follows (0 = the top one).
+    Guide,
 }
 
 struct Field {
@@ -85,6 +87,7 @@ const REPEAT: &[Field] = &[
     f("mode", "Type", Kind::Pick(&[("radial", "Radial"), ("grid", "Grid"), ("path", "Along a Path")])),
     w("count", "Copies", Kind::Num(1.0, 100.0, "", true), ("mode", "radial")), // as far as the engine goes (2026-12-12)
     w("count", "Copies", Kind::Num(1.0, 100.0, "", true), ("mode", "path")),
+    w("guide", "Path", Kind::Guide, ("mode", "path")),
     w("rotate", "Rotate Copies", Kind::Check, ("mode", "path")),
     w("radius", "Radius", Kind::Num(-2000.0, 2000.0, "px", false), ("mode", "radial")),
     w("rotate", "Rotate Copies", Kind::Check, ("mode", "radial")),
@@ -262,6 +265,18 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
                     o.insert(fd.key.into(), json!(cur));
                 }
             }
+            Kind::Guide => {
+                let mut cur = o.get(fd.key).and_then(Value::as_u64).unwrap_or(0);
+                let names = app.session.active().map(|st| photocraft_engine::cmd::hr_vector_fx::guide_choices(&st.doc, LayerId(layer))).unwrap_or_default();
+                let mut opts: Vec<(u64, &str)> = vec![(0, tl!("Top Shape"))];
+                opts.extend(names.iter().map(|(id, n)| (*id, n.as_str())));
+                if !opts.iter().any(|(id, _)| *id == cur) {
+                    cur = 0;
+                }
+                if crate::panels::hr_vector_fx_ui::pick_row(ui, "hr-vfx-guide", tl!(fd.label), &mut cur, &opts) {
+                    o.insert(fd.key.into(), json!(cur));
+                }
+            }
             Kind::Seed => {
                 if widgets::secondary_button(ui, tl!("New Random Pattern"), 0.0).clicked() {
                     let s = o.get(fd.key).and_then(Value::as_u64).unwrap_or(1);
@@ -271,7 +286,7 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
         }
     }
     if command == more::REPEAT && o.get("mode").and_then(Value::as_str) == Some("path") {
-        hint(ui, tl!("The top shape in the Vector layer is the path; the other shapes are spread along it."));
+        hint(ui, tl!("The chosen shape is the path and only guides; the other shapes are spread along it."));
     }
     // fork(vector-effects): what the Trim checkbox does (UPSTREAM.md › Vector Effects test notes).
     if command == more::TRIM {
