@@ -1,6 +1,6 @@
 //! fork(layers-panel): effect rows line up with their layer (UPSTREAM.md › Effect rows line up). In the Finder
 //! layout the Effects list reads like a group inside its layer: the "Effects" row sits one level in, with its
-//! own fold arrow, and each effect one level further, inside that arrow. Rows keep their own height; masks and
+//! own fold arrow, and its effects right under it, with a thin line under that arrow. Rows keep their own height; masks and
 //! names stand in the same columns as a layer's thumbnail and name at that level; the eye is a small circle in
 //! the layers' eye column (filled when on, outlined when off); every nesting line runs right under the arrow it
 //! belongs to.
@@ -39,9 +39,10 @@ pub(crate) fn cols(app: &PhotocraftApp, ui: &egui::Ui, depth: usize) -> Option<F
 }
 
 impl FxCols {
-    /// The level of a row: the "Effects" row one in from its layer, an effect one further.
-    fn level(&self, effect: bool) -> usize {
-        self.depth + if effect { 2 } else { 1 }
+    /// The level of a row's mask and name: one in from its layer. Effects stand right under the "Effects" row
+    /// (Magnus 2026-12-17); the line under its arrow shows they are inside it.
+    fn level(&self, _effect: bool) -> usize {
+        self.depth + 1
     }
 
     /// Where a layer row at `level` puts its thumbnail, from the row's left: slot, nesting, clip column,
@@ -66,7 +67,7 @@ impl FxCols {
     /// arrow; an effect is also inside the "Effects" row's own arrow.
     pub(crate) fn paint_lines(&self, ui: &egui::Ui, rect: Rect, effect: bool) {
         let t = Tokens::get(ui.ctx());
-        for d in 0..self.level(effect) {
+        for d in 0..self.depth + if effect { 2 } else { 1 } {
             let lx = super::hr_layers_finder::nest_line_x(rect.left(), d, self.step);
             ui.painter().line_segment([pos2(lx, rect.top()), pos2(lx, rect.bottom())], Stroke::new(1.0, t.separator));
         }

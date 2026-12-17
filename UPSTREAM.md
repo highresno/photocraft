@@ -4835,7 +4835,7 @@ the same commit. Format:
 ### Effect rows line up (since 2026-12-17)
 - What: in the Finder layout an Effects list reads like a group inside its layer. The "Effects"
   row sits one level in with its own fold arrow (a click folds the effects under it; the
-  double-click still works), each effect one level further. Every nesting line runs right under
+  double-click still works); its effects stand right under it, a thin line under its arrow. Every nesting line runs right under
   the arrow it belongs to (layer rows too: they were off by the clip column), and effect rows
   draw no eye divider. Effect rows keep their own height; masks stand in the thumbnail column of
   their level, names where a layer's name starts. The eye is a small circle in the layers' eye

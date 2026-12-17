@@ -19,7 +19,7 @@ Slug: `layers-panel` · Code tag: `fork(layers-panel)` · Last reviewed: 2026-12
 - **No blend mode / Opacity / Fill in Layers**: they are in Properties (all selected layers,
   hover previews the mode). UPSTREAM.md › Layers panel header: … moved to Properties.
 - **Effect rows line up** (2026-12-17): an Effects list reads like a group in its layer: "Effects"
-  one level in with its own fold arrow, effects one further; lines run under their arrows; masks
+  one level in with its own fold arrow, effects right under it; lines run under their arrows; masks
   and names in the layer columns of their level; eye = circle; plus and pink Blending Options in
   the kind column. `panels/hr_fx_columns.rs`, used by `smart_ui::filter_rows` (`fc`). Remove:
   drop the `fc` branches and the module. UPSTREAM.md › Effect rows line up.
