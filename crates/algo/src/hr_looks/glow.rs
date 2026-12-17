@@ -1,11 +1,19 @@
-//! fork(pixel-effects): Smart Glow (UPSTREAM.md › Smart Glow): a glow that behaves like light from an emissive
-//! surface in a 3D renderer's compositor. Two styles:
+//! fork(pixel-effects): Glow, shown as "Glow" (was Smart Glow; UPSTREAM.md › Smart Glow): a glow
+//! that behaves like light from an emissive surface in a 3D renderer's compositor. Styles:
 //!
 //! - **Bloom**: a bright pass (threshold with a soft knee), then a blur pyramid: the light is
 //!   halved in size level by level and added back up, each level as strong as the others, so the
 //!   glow is hot and tight near the source and fades out wide and smooth.
 //! - **Fog Glow**: the same pyramid with the wide levels weighted up, a very wide, foggy haze with
 //!   a soft falloff.
+//! - **Streaks**: rays of light out of every bright point (2 rays = one anamorphic line, 4 = a
+//!   cross, 6 or 8 = a star), turned by **Angle**. Each ray is a one-sided exponential streak
+//!   built in a few doubling passes (shift by 1, 2, 4… guide pixels, weighted by the decay to that
+//!   distance), so a long streak costs only log2(length) passes.
+//! - **Diffusion**: a soft, dreamy mist (like a diffusion filter on a lens): the pyramid's light is
+//!   screened over the picture instead of added, so it softens without burning to white.
+//! - **Film Halo** (halation): light from the source's brightness, tinted the red-orange of film
+//!   halation (Tint moves it toward Color), spread round bright edges.
 //!
 //! The light is the source's own colour (mixed toward **Color** by **Tint**), worked in linear
 //! light and added, never screened, so it carries energy like real light. Where the sum runs past
@@ -51,7 +59,20 @@ pub enum Style {
     Bloom,
     /// A very wide, foggy haze.
     FogGlow,
+    /// Rays out of every bright point.
+    Streaks,
+    /// A soft mist screened over the picture.
+    Diffusion,
+    /// Film halation: a red-orange halo round bright parts.
+    Halo,
 }
+
+/// Film halation's own colour (the red layer of colour film), before Tint.
+const HALO_RED: [f32; 3] = [1.0, 0.27, 0.08];
+/// The streaks' tight core, as a share of the light (the rest goes into the rays).
+const STREAK_CORE: f32 = 0.3;
+/// Streaks are drawn on a larger guide than the soft styles, so the rays stay thin.
+const STREAK_SIDE: usize = 1536;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -71,6 +92,10 @@ pub struct Settings {
     pub tint: f32,
     /// The light lies over the shape too; off, it glows only round it, behind the shape.
     pub over_shape: bool,
+    /// Streaks: how many rays (2–16).
+    pub rays: f32,
+    /// Streaks: the first ray's direction, degrees counter-clockwise from the right.
+    pub angle: f32,
     #[serde(skip)]
     pub guide: Guide,
 }
@@ -87,6 +112,8 @@ impl Default for Settings {
             color: [1.0, 0.72, 0.45],
             tint: 0.0,
             over_shape: true,
+            rays: 4.0,
+            angle: 45.0,
             guide: Guide::default(),
         }
     }
@@ -106,6 +133,23 @@ impl Settings {
     pub(crate) fn reach(&self) -> f32 {
         // The guide's step is not known here: the largest it can be for the finest level's cap.
         Self::fine_sigma(f32::MAX) * 3.0
+    }
+
+    /// The finest level's share of the light on a `w × h` guide of `step`.
+    fn fine_weight(&self, step: f32, w: usize, h: usize) -> f32 {
+        if self.style == Style::Streaks { STREAK_CORE } else { self.weights(step, w, h).first().copied().unwrap_or(1.0) }
+    }
+
+    /// The rays' unit directions (y down).
+    fn ray_dirs(&self) -> Vec<(f32, f32)> {
+        let n = clampf(self.rays, 2.0, 16.0, 4.0).round() as usize;
+        let a0 = clampf(self.angle, -360.0, 360.0, 45.0).to_radians();
+        (0..n)
+            .map(|i| {
+                let a = a0 + std::f32::consts::TAU * i as f32 / n as f32;
+                (a.cos(), -a.sin())
+            })
+            .collect()
     }
 
     /// The pyramid's levels below the finest on a `w × h` guide of `step`, and each level's
@@ -150,21 +194,31 @@ fn emission(s: &Settings, c: [f32; 4]) -> [f32; 3] {
     let lin = [to_lin(c[0].clamp(0.0, 1.0)), to_lin(c[1].clamp(0.0, 1.0)), to_lin(c[2].clamp(0.0, 1.0))];
     let tint = clampf(s.tint, 0.0, 100.0, 0.0) / 100.0;
     let col = s.color.map(|v| to_lin(clampf(v, 0.0, 1.0, 1.0)));
-    match s.source {
-        Source::Shape => std::array::from_fn(|k| a * (lin[k] * (1.0 - tint) + col[k] * tint)),
+    // Film Halo exposes the film's red layer from the light's brightness, whatever its hue: the
+    // source's light is taken untinted here and recoloured below.
+    let halo = s.style == Style::Halo;
+    let t = if halo { 0.0 } else { tint };
+    let e: [f32; 3] = match s.source {
+        Source::Shape => std::array::from_fn(|k| a * (lin[k] * (1.0 - t) + col[k] * t)),
         Source::Bright => {
             // Bright pass with a soft knee: full above threshold + knee, a quadratic ramp in it.
-            let t = to_lin(clampf(s.threshold, 0.0, 100.0, 80.0) / 100.0);
-            let knee = (t * clampf(s.softness, 0.0, 100.0, 50.0) / 100.0).max(1e-4);
+            let th = to_lin(clampf(s.threshold, 0.0, 100.0, 80.0) / 100.0);
+            let knee = (th * clampf(s.softness, 0.0, 100.0, 50.0) / 100.0).max(1e-4);
             let br = maxc(lin);
-            let soft = (br - t + knee).clamp(0.0, 2.0 * knee);
+            let soft = (br - th + knee).clamp(0.0, 2.0 * knee);
             let soft = soft * soft / (4.0 * knee);
-            let k = soft.max(br - t) / br.max(1e-4);
+            let k = soft.max(br - th) / br.max(1e-4);
             let bp = lin.map(|v| v * k.max(0.0));
             let m = maxc(bp);
-            std::array::from_fn(|i| a * (bp[i] * (1.0 - tint) + m * col[i] * tint))
+            std::array::from_fn(|i| a * (bp[i] * (1.0 - t) + m * col[i] * t))
         }
+    };
+    if !halo {
+        return e;
     }
+    let lum = 0.2126 * e[0] + 0.7152 * e[1] + 0.0722 * e[2];
+    let red = HALO_RED.map(to_lin);
+    std::array::from_fn(|k| lum * (red[k] * (1.0 - tint) + col[k] * tint))
 }
 
 /// Clamped read of a `w × h` 3-channel plane.
@@ -242,7 +296,8 @@ fn tent(p: &[f32], w: usize, h: usize) -> Vec<f32> {
 /// The wide levels, built once on a small copy and summed: planes 0–2 (linear R, G, B, weighted,
 /// before Strength).
 pub(crate) fn prepare(s: &Settings, surface: &Surface, bounds: Rect, ctl: &Interrupt) -> Guide {
-    let (px, w, h, step) = guide::read(surface, bounds, SIDE);
+    let side = if s.style == Style::Streaks { STREAK_SIDE } else { SIDE };
+    let (px, w, h, step) = guide::read(surface, bounds, side);
     if ctl.cancelled() || w == 0 || h == 0 {
         return Guide::default();
     }
@@ -250,6 +305,11 @@ pub(crate) fn prepare(s: &Settings, surface: &Surface, bounds: Rect, ctl: &Inter
     let mut e = Vec::with_capacity(w * h * 3);
     for p in &px {
         e.extend_from_slice(&emission(s, *p));
+    }
+    if s.style == Style::Streaks {
+        let Some(acc) = streaks(s, &e, w, h, step as f32, ctl) else { return Guide::default() };
+        let planes = (0..3).map(|k| acc.iter().skip(k).step_by(3).copied().collect()).collect();
+        return Guide(super::arc(GuideData { rect: bounds, step: step as f32, w, h, planes, bytes: Vec::new() }));
     }
     // The pyramid: level i is the light at 1 / 2^i size.
     let mut lv = vec![(e, w, h)];
@@ -280,6 +340,62 @@ pub(crate) fn prepare(s: &Settings, surface: &Surface, bounds: Rect, ctl: &Inter
     }
     let planes = (0..3).map(|k| acc.iter().skip(k).step_by(3).copied().collect()).collect();
     Guide(super::arc(GuideData { rect: bounds, step: step as f32, w, h, planes, bytes: Vec::new() }))
+}
+
+/// Bilinear read of a `w × h` 3-channel plane at `(fx, fy)` (pixel centres on whole numbers).
+fn bilinear(p: &[f32], w: usize, h: usize, fx: f32, fy: f32, k: usize) -> f32 {
+    let (x0, y0) = (fx.floor(), fy.floor());
+    let (tx, ty) = (fx - x0, fy - y0);
+    let (x0, y0) = (x0 as isize, y0 as isize);
+    let t = at(p, w, h, x0, y0, k) * (1.0 - tx) + at(p, w, h, x0 + 1, y0, k) * tx;
+    let b = at(p, w, h, x0, y0 + 1, k) * (1.0 - tx) + at(p, w, h, x0 + 1, y0 + 1, k) * tx;
+    t * (1.0 - ty) + b * ty
+}
+
+/// The rays (Streaks) out of the light `e` on a `w × h` guide of `step`, weighted to share
+/// `1 - STREAK_CORE` of it: each ray is a one-sided streak fading to 2 % at Size, built by
+/// doubling (pass j adds the streak so far shifted 2^j guide pixels, weighted by the decay over
+/// that distance). `None` when cancelled.
+fn streaks(s: &Settings, e: &[f32], w: usize, h: usize, step: f32, ctl: &Interrupt) -> Option<Vec<f32>> {
+    let len = (s.size_px() / step.max(1.0)).clamp(1.0, 4096.0);
+    let passes = (len + 1.0).log2().ceil().clamp(1.0, 12.0) as u32;
+    let decay = 0.02f32.powf(1.0 / len);
+    let taps = 1u32 << passes;
+    // The ray's weight past its own pixel: sum of decay^k for k in 1..taps.
+    let tail: f32 = (1..taps).map(|k| decay.powi(k as i32)).sum::<f32>().max(1e-6);
+    let dirs = s.ray_dirs();
+    let share = (1.0 - STREAK_CORE) / (dirs.len() as f32 * tail);
+    let mut acc = vec![0.0f32; e.len()];
+    for (dx, dy) in dirs {
+        let mut o = e.to_vec();
+        for j in 0..passes {
+            if ctl.cancelled() {
+                return None;
+            }
+            let d = (1u32 << j) as f32;
+            let wgt = decay.powf(d);
+            let mut next = o.clone();
+            for y in 0..h {
+                for x in 0..w {
+                    let (fx, fy) = (x as f32 - dx * d, y as f32 - dy * d);
+                    // Past the edge there is no light to streak in.
+                    if fx < -0.5 || fy < -0.5 || fx > w as f32 - 0.5 || fy > h as f32 - 0.5 {
+                        continue;
+                    }
+                    let i = (y * w + x) * 3;
+                    for k in 0..3 {
+                        if let Some(v) = next.get_mut(i + k) {
+                            *v += wgt * bilinear(&o, w, h, fx, fy, k);
+                        }
+                    }
+                }
+            }
+            o = next;
+        }
+        // The ray without the source pixel itself (the core carries that).
+        acc.iter_mut().zip(o.iter().zip(e)).for_each(|(a, (v, src))| *a += (v - src) * share);
+    }
+    Some(acc)
 }
 
 /// Linear light past white runs to white, keeping its hue on the way.
@@ -315,6 +431,25 @@ fn light_up(c: [f32; 4], light: [f32; 3], over: bool) -> [f32; 4] {
     [to_srgb(rgb[0]), to_srgb(rgb[1]), to_srgb(rgb[2]), alpha]
 }
 
+/// Straight sRGB RGBA `c` with linear `light` screened over it (Diffusion): it brightens and
+/// softens but never runs past white.
+fn mist(c: [f32; 4], light: [f32; 3]) -> [f32; 4] {
+    let a = c[3].clamp(0.0, 1.0);
+    let base = [to_lin(c[0].clamp(0.0, 1.0)), to_lin(c[1].clamp(0.0, 1.0)), to_lin(c[2].clamp(0.0, 1.0))];
+    let l = light.map(|v| v.clamp(0.0, 1.0));
+    let la = maxc(l);
+    let alpha = a + la * (1.0 - a);
+    if alpha <= 1e-6 {
+        return c;
+    }
+    // Premultiplied screen: the picture's own colour, lifted by the light.
+    let rgb: [f32; 3] = std::array::from_fn(|k| {
+        let p = base[k] * a;
+        (p + l[k] - p * l[k]) / alpha
+    });
+    [to_srgb(rgb[0]), to_srgb(rgb[1]), to_srgb(rgb[2]), alpha]
+}
+
 pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
     let n = src.ch;
     let (ow, oh) = (out.width() as usize, out.height() as usize);
@@ -323,11 +458,10 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
         return data;
     }
     let g = s.guide.0.as_deref();
-    let (step, ws) = match g {
-        Some(g) => (g.step, s.weights(g.step, g.w, g.h)),
-        None => (1.0, vec![1.0]),
+    let (step, w_fine) = match g {
+        Some(g) => (g.step, s.fine_weight(g.step, g.w, g.h)),
+        None => (1.0, 1.0),
     };
-    let w_fine = ws.first().copied().unwrap_or(1.0);
     // The finest level: the light blurred over the tile and its halo, from the real pixels.
     let (sw, sh) = (src.rect.width().max(0) as usize, src.rect.height().max(0) as usize);
     let mut fine = Vec::with_capacity(sw * sh * 3);
@@ -341,7 +475,12 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
         }
     }
     crate::fxutil::gauss_blur_n(&mut fine, sw, sh, 3, Settings::fine_sigma(step));
-    let gain = clampf(s.strength, 0.0, 2000.0, 600.0) / 100.0;
+    let mut gain = clampf(s.strength, 0.0, 2000.0, 600.0) / 100.0;
+    let diffuse = s.style == Style::Diffusion;
+    if diffuse {
+        // Screened, not added: Strength 600 % (the default) screens the light in once.
+        gain /= 6.0;
+    }
     for y in out.y0..out.y1 {
         for x in out.x0..out.x1 {
             let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
@@ -359,7 +498,8 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
                 if !ctx.alpha {
                     c[3] = 1.0;
                 }
-                set_rgba(ctx, px, light_up(c, light, s.over_shape));
+                let lit = if diffuse { mist(c, light) } else { light_up(c, light, s.over_shape) };
+                set_rgba(ctx, px, lit);
             }
         }
     }
@@ -421,6 +561,32 @@ mod tests {
         let c = px(&o, 48);
         assert!((c[0] - 1.0).abs() < 1e-3 && (c[1] - 0.1).abs() < 1e-3 && (c[3] - 1.0).abs() < 1e-3);
         assert!(px(&o, 56)[3] > 0.0, "still glows round it");
+    }
+
+    #[test]
+    fn streaks_reach_along_their_rays_further_than_across() {
+        // One horizontal line of rays (2 rays at 0°): light far along the bar's axis past its end
+        // (x = 120), little straight above it.
+        let o = glow(Settings { style: Style::Streaks, rays: 2.0, angle: 90.0, size: 40.0, ..Settings::default() });
+        let above = |y: usize| o[(y * 128 + MID) * 4 + 3];
+        let side = glow(Settings { style: Style::Streaks, rays: 2.0, angle: 0.0, size: 40.0, ..Settings::default() });
+        let side_above = |y: usize| side[(y * 128 + MID) * 4 + 3];
+        assert!(above(30) > side_above(30) + 0.01, "vertical rays reach above the bar");
+    }
+
+    #[test]
+    fn diffusion_never_burns_past_the_light() {
+        let o = glow(Settings { style: Style::Diffusion, strength: 2000.0, size: 30.0, ..Settings::default() });
+        let c = px(&o, 48);
+        assert!(c[1] < 0.9, "the red bar stays red, not white");
+        assert!(px(&o, 56)[3] > 0.0, "a mist round it");
+    }
+
+    #[test]
+    fn film_halo_is_red_whatever_the_source_colour() {
+        let s = Settings { style: Style::Halo, ..Settings::default() };
+        let e = emission(&s, [0.2, 0.4, 1.0, 1.0]);
+        assert!(e[0] > e[2] * 3.0, "a blue light gives a red halo");
     }
 
     #[test]

@@ -58,7 +58,7 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("window.panel.align", &["Align Objects", "Distribute", "Distribute Spacing", "Key Object"]),
     aka("window.panel.stroke", &["Stroke Weight", "Line Weight", "Dashed Line", "Dashes", "Arrowheads", "Line Caps"]),
     // fork(pixel-effects): the pixel effects (docs/fork/pixel-effects.md)
-    aka("filter.stylize.hrSmartGlow", &["Glow", "Neon", "Bloom", "Fog Glow", "Glare", "Light Streak"]),
+    aka("filter.stylize.hrSmartGlow", &["Neon", "Bloom", "Fog Glow", "Glare", "Light Streak", "Streaks", "Star Glow", "Starburst", "Star Filter", "Anamorphic Streak", "Diffusion", "Mist Filter", "Dreamy Glow", "Halation", "Film Halation"]),
     aka("filter.render.hrLensFlare", &["Flare", "Lens Flares", "Anamorphic Flare", "Light Flare"]),
     aka("filter.render.hrVolumetricLight", &["Light Rays", "God Rays", "Sun Rays", "Light Shafts", "Volumetric Fog"]),
     aka("filter.render.hrRimLight", &["Back Light", "Edge Light", "Light Wrap"]),

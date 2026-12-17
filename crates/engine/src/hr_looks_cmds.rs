@@ -154,15 +154,23 @@ pub(crate) fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
         GLOW => {
             let d = glow::Settings::default();
             Look::SmartGlow(glow::Settings {
-                style: if s(p, "style", "bloom") == "fogGlow" { glow::Style::FogGlow } else { glow::Style::Bloom },
+                style: match s(p, "style", "bloom") {
+                    "fogGlow" => glow::Style::FogGlow,
+                    "streaks" => glow::Style::Streaks,
+                    "diffusion" => glow::Style::Diffusion,
+                    "filmHalo" => glow::Style::Halo,
+                    _ => glow::Style::Bloom,
+                },
                 source: if s(p, "glowFrom", "shape") == "brightAreas" { glow::Source::Bright } else { glow::Source::Shape },
                 threshold: f(p, "threshold", d.threshold),
                 softness: f(p, "softness", d.softness),
-                size: f(p, "size", f(p, "spread", d.size)),
+                size: f(p, "size", d.size),
                 strength: f(p, "strength", d.strength),
                 color: rgb(p, "color", d.color),
                 tint: f(p, "tint", d.tint),
                 over_shape: p.get("lightOverShape").and_then(Value::as_bool).unwrap_or(d.over_shape),
+                rays: f(p, "rays", d.rays),
+                angle: f(p, "angle", d.angle),
                 guide: Default::default(),
             })
         }
@@ -226,9 +234,9 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!(
             GLOW,
-            "Smart Glow…",
+            "Glow…",
             ["Filter", "Stylize"],
-            r##"{"style":"bloom|fogGlow"="bloom","glowFrom":"shape|brightAreas"="shape","threshold":0..100=80,"softness":0..100=50,"size":1..1000=80,"strength":0..2000=600,"color":color=#ffb873,"tint":0..100=0,"lightOverShape":bool=true} (light from an emissive surface, like a 3D compositor: bloom = blur pyramid, hot near the source and fading wide; fogGlow = a very wide haze; threshold and softness pick the bright areas; strength above 100 makes the source act brighter than white so the core runs to white; tint mixes the light from the source's own colour toward color; lightOverShape false glows only round the shape, behind it)"##
+            r##"{"style":"bloom|fogGlow|streaks|diffusion|filmHalo"="bloom","glowFrom":"shape|brightAreas"="shape","threshold":0..100=80,"softness":0..100=50,"size":1..1000=80,"strength":0..2000=600,"color":color=#ffb873,"tint":0..100=0,"lightOverShape":bool=true,"rays":2..16=4,"angle":-180..180=45} (light from an emissive surface, like a 3D compositor: bloom = blur pyramid, hot near the source and fading wide; fogGlow = a very wide haze; streaks = rays out of every bright point (rays 2 = one line, 4 = a cross, 6 or 8 = a star; angle turns them; size = ray length); diffusion = a soft mist screened over the picture (never burns to white); filmHalo = film halation, a red-orange halo from the light's brightness (tint moves it toward color); threshold and softness pick the bright areas; strength above 100 makes the source act brighter than white so the core runs to white; tint mixes the light from the source's own colour toward color; lightOverShape false glows only round the shape, behind it)"##
         ),
     ]
 }

@@ -1,6 +1,6 @@
 //! fork(pixel-effects): effects learned from Compositor's list (UPSTREAM.md › Light and retro effects):
 //! Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and Volumetric Light; and
-//! Smart Glow (UPSTREAM.md › Smart Glow).
+//! Glow (UPSTREAM.md › Smart Glow).
 //!
 //! All six are ordinary tiled filter kernels, so they work as live Effects, on Adjustment Layers
 //! and as destructive filters alike. Those that need to see the whole picture first (error
@@ -49,7 +49,7 @@ impl Look {
             Look::Scanlines(_) => "Scanlines",
             Look::RimLight(_) => "Rim Light",
             Look::VolumetricLight(_) => "Volumetric Light",
-            Look::SmartGlow(_) => "Smart Glow",
+            Look::SmartGlow(_) => "Glow",
         }
     }
 

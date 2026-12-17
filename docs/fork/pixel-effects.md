@@ -19,9 +19,10 @@ with `"destructive": true` edits pixels.
   value and the optical centre can be keyframed. Flares follow their layer when it moves, scales
   or turns, also on an empty layer. Upstream's single flare is "Classic Lens Flare…" (Classic
   group). (UPSTREAM.md › Lens Flare)
-- **Smart Glow** (Effects › Light): glow like a 3D renderer's glare on an emissive surface;
-  Style Bloom / Fog Glow, Glow From Shape / Bright Areas (Threshold, Softness), Size, Strength
-  (0–2000 %, runs to white past 100), Color + Tint, Light Over Shape. (› Smart Glow)
+- **Glow** (Effects › Light; was Smart Glow until 2026-12-17): glow like a 3D renderer's glare on
+  an emissive surface; Style Bloom / Fog Glow / Streaks (Rays, Angle) / Diffusion / Film Halo,
+  Glow From Shape / Bright Areas (Threshold, Softness), Size, Strength (0–2000 %, runs to white
+  past 100), Color + Tint, Light Over Shape. (› Smart Glow)
 - **Rim Light** (Light): up to three coloured lights behind the subject, lighting its edge; the
   subject is a cut-out layer's alpha, else the Select Subject model. **Volumetric Light** (Light):
   a light with beams and haze by depth; centre handle on the image; depth from the Depth Anything
@@ -33,7 +34,7 @@ with `"destructive": true` edits pixels.
   it followed. (› Flame, Tree and Picture Frame are live)
 - **Lens Blur with a depth map** (alpha channel or layer mask) stays live and re-renders when the
   depth is painted. (› Live Lens Blur depth)
-- At **Fill 0 %** the lights (Smart Glow, Rim Light, Volumetric Light, both Lens Flares) keep
+- At **Fill 0 %** the lights (Glow, Rim Light, Volumetric Light, both Lens Flares) keep
   their light; only the layer's own pixels fade (live-effects › Fill hides the layer…).
 - **Search** finds them by other apps' names too (Light Rays, God Rays, Clarity, CRT, 1-Bit…).
 - **Twirl, Pinch, Spherize, Zig Zag, Polar Coordinates and Radial Blur** (live) sit on their
@@ -49,7 +50,7 @@ with `"destructive": true` edits pixels.
   no code copied). Smart Glow (2026-12-08): "Blender Bloom/Fog Glow on emission look much
   better" than the first version.
 - Every filter must be usable as an effect (2026-12-07); effects behave natively per layer kind.
-- Must keep: old saved params load (Smart Glow `spread` → `size`; new flare slots appended so old
+- Must keep: old saved params load (new flare slots appended so old
   keyframes keep meaning; core/stretch default 100 %).
 
 ## How it works
@@ -117,11 +118,11 @@ with `"destructive": true` edits pixels.
     `menus/items.rs` (`PLACE_AFTER`), `panels/hr_anim.rs` (`set_fx_tags`), `hr_labels.rs` (aliases).
 - **Data and settings**: only filter-stage params (saved with the layer's Effects list): Lens
   Flare `flares` (array, see the command's params doc), `opticalX/Y`, `fromImage`, `image*`;
-  looks by their params doc (Smart Glow also reads old `spread`); Flame `__paths`. No
+  looks by their params doc ; Flame `__paths`. No
   preferences. Model files: `depth-anything-v2-small/model.onnx` (~99 MB) in the AI model folder,
   downloaded with the other models (slot 4).
 - **Shared maps**: `hr_labels.rs` FEATURES (one row per effect, aliases), `GLOSSARY.md` › Effects
-  and masks (Lens Flare, Smart Glow, Rim/Volumetric, Progressive/Tonal, Dither/Scanlines),
+  and masks (Lens Flare, Glow, Rim/Volumetric, Progressive/Tonal, Dither/Scanlines),
   `COMPONENTS.md` (`widgets/hr_section.rs` toggle section, used by Lens Flare).
 
 ## Depends on / used by

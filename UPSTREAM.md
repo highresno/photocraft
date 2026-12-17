@@ -594,6 +594,17 @@ the same commit. Format:
 - Why: Magnus uses glow a lot and wanted a modern one for pixel and vector work.
 - Files: `crates/algo/src/hr_looks/glow.rs` (new), `hr_looks/mod.rs`; engine `hr_looks_cmds.rs`;
   ui-egui `menus/items.rs` (`PLACE_AFTER`), `hr_labels.rs` (aliases).
+- 2026-12-17: renamed **Glow** (search no longer finds "Smart Glow"; the command id stays
+  `filter.stylize.hrSmartGlow`), and three styles added: **Streaks** (rays out of every bright
+  point; **Rays** 2 = one anamorphic line, 4 = a cross, 6–8 = a star; **Angle**; Size = ray
+  length; drawn on a ≤1536 px copy as one-sided exponential streaks built in log2(length)
+  doubling passes, 30 % of the light stays a tight core), **Diffusion** (the pyramid's light
+  screened over the picture: a soft mist that never burns to white; Strength 600 screens
+  the light in once) and **Film Halo** (halation: light from the source's brightness, tinted film red
+  #ff4514, Tint moves it toward Color). The old `spread` fallback is gone (Magnus: stop keeping
+  old things). Why: the 2026-12-17 effects research (halation and star/streak glows are the
+  big 2026 film-look trend; Camera Raw Glow, Blender Glare, Resolve Film Look Creator), built
+  as modes of one Glow (same concept, same code).
 - On sync: nothing upstream knows about it.
 
 ### Section headers with on/off (since 2026-12-08)
