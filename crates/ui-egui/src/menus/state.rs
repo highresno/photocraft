@@ -81,6 +81,7 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
         i if i.starts_with("window.toggle.") => true,
         "window.togglePanels" => true,
         crate::panels::hr_focus_mode::ID => true, // fork(panels): UPSTREAM.md › Focus mode
+        crate::tools::hr_tool_list::COMMAND => true, // fork(toolbar): UPSTREAM.md › Tool list
         crate::panels::hr_looks_library::ID => true, // fork(live-effects): UPSTREAM.md › Looks
         i if crate::hr_search::is_enabled(i).is_some() => true, // fork(search-names): Pixel / Vector / Animation mode
         // With one document open the key stays quiet, as in Photoshop, rather than reporting why.
