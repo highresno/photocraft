@@ -244,6 +244,10 @@ const FULL_RESOLUTION_PREVIEW: &[&str] = &[
     "filter.retro.hrVhs",
     "filter.retro.hrTextArt",
     "filter.render.hrDepthFog",
+    // fork(pixel-effects): Bokeh's discs and Dust's specks are drawn on the pixel grid; a proxy
+    // changes how many land and how big they look (UPSTREAM.md › Light Leak, Bokeh and Dust).
+    "filter.render.hrBokeh",
+    "filter.render.hrDust",
     // fork(image-trace): traced and refitted paths depend on the pixel size (UPSTREAM.md › Image Trace).
     "image.trace",
     "vector.simplify",
