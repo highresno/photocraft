@@ -36,14 +36,26 @@ fn same(a: &Value, b: &Value) -> bool {
 }
 
 /// A newly picked preset fills the fields; a field changed by hand makes the preset Custom.
+/// fork(pixel-effects): the one preset rule of every effect with presets: Image Trace, and Light
+/// Leak, Bokeh and Dust (UPSTREAM.md › Light Leak, Bokeh and Dust).
 pub(crate) fn sync_preset(command: &str, f: &mut Map<String, Value>) {
-    if command != TRACE {
+    let light = photocraft_engine::hr_light_cmds::owns(command);
+    if command != TRACE && !light {
         return;
     }
+    let lookup = |name: &str| if light { photocraft_engine::hr_light_cmds::preset_fields(command, name) } else { preset_fields(name) };
     let cur = f.get("preset").and_then(Value::as_str).unwrap_or("Default").to_string();
-    let last = f.get(LAST).and_then(Value::as_str).unwrap_or_default().to_string();
+    let Some(last) = f.get(LAST).and_then(Value::as_str).map(str::to_string) else {
+        // The form just opened (a live effect's form is rebuilt from its params): the fields are
+        // the effect's own, so only remember what the preset holds.
+        if let Some(values) = lookup(&cur) {
+            f.insert(VALUES.into(), Value::Object(values));
+        }
+        f.insert(LAST.into(), json!(cur));
+        return;
+    };
     if cur != last {
-        if let Some(values) = preset_fields(&cur) {
+        if let Some(values) = lookup(&cur) {
             for (k, v) in &values {
                 f.insert(k.clone(), v.clone());
             }

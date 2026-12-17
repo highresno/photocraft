@@ -195,7 +195,7 @@ macro_rules! cmd {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    vec![
+    let mut v = vec![
         cmd!(
             PROGRESSIVE,
             "Progressive Blur…",
@@ -238,7 +238,9 @@ pub fn specs() -> Vec<CommandSpec> {
             ["Filter", "Stylize"],
             r##"{"style":"bloom|fogGlow|streaks|diffusion|filmHalo"="bloom","glowFrom":"brightAreas|wholeLayer"="brightAreas","threshold":0..100=85,"softness":0..100=50,"size":1..500=60,"strength":0..400=100,"rays":2..16=4,"angle":-180..180=45,"color":color=#ffb873,"tint":0..100=0,"lightOverShape":bool=true} (light from an emissive surface, like a 3D compositor. style: bloom = hot near the source, fading wide; fogGlow = a wider, foggy haze; streaks = rays out of every bright point (rays 2 = one line, 4 = a cross, 6 or 8 = a star; angle turns them; size = ray length); diffusion = a soft mist over the whole picture, its bright parts most, screened (never burns to white; no glowFrom or threshold); filmHalo = film halation, a red-orange halo round the highlights (always from bright areas; tint moves it toward color). glowFrom: brightAreas = only parts brighter than threshold (photos), wholeLayer = every pixel of the layer glows (neon type, lit shapes). strength 100 = a natural glow; past that the core runs to white. tint mixes the light from the source's own colour toward color. lightOverShape (whole layer only) false glows only round the shape, behind it)"##
         ),
-    ]
+    ];
+    v.extend(crate::hr_light_cmds::specs()); // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+    v
 }
 
 #[cfg(test)]

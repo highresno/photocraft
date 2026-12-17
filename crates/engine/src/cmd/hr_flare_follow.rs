@@ -111,6 +111,12 @@ fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
     for (kx, ky) in PAIRS {
         point(o, kx, ky);
     }
+    // fork(pixel-effects): Light Leak's leaks follow too (UPSTREAM.md › Light Leak, Bokeh and Dust).
+    if command == crate::hr_light_cmds::LIGHT_LEAK {
+        for i in 1..=5 {
+            point(o, &format!("x{i}"), &format!("y{i}"));
+        }
+    }
     let scale = |obj: &mut serde_json::Map<String, Value>, k: &str, lo: f64, hi: f64| {
         if let Some(v) = obj.get(k).and_then(Value::as_f64) {
             obj.insert(k.into(), json!((v * d.scale).clamp(lo, hi)));

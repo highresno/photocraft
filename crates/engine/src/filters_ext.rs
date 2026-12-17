@@ -239,7 +239,9 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
     match PARAMS.iter().find(|(k, _)| *k == id) {
         Some((_, build)) => Some(build(p)),
         // fork(pixel-effects): UPSTREAM.md › Light and retro effects
-        None => crate::hr_looks_cmds::params_for(id, p).or_else(|| crate::gallery_cmds::params_for(id, p)),
+        None => crate::hr_looks_cmds::params_for(id, p)
+            .or_else(|| crate::hr_light_cmds::params_for(id, p)) // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+            .or_else(|| crate::gallery_cmds::params_for(id, p)),
     }
 }
 

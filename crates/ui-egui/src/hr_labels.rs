@@ -62,6 +62,9 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("filter.render.hrLensFlare", &["Flare", "Lens Flares", "Anamorphic Flare", "Light Flare"]),
     aka("filter.render.hrVolumetricLight", &["Light Rays", "God Rays", "Sun Rays", "Light Shafts", "Volumetric Fog"]),
     aka("filter.render.hrRimLight", &["Back Light", "Edge Light", "Light Wrap"]),
+    aka("filter.render.hrLightLeak", &["Light Leaks", "Film Burn", "Film Leak", "Prism", "Prism Light", "Rainbow Flare", "Lens Leak"]),
+    aka("filter.render.hrBokeh", &["Bokeh Lights", "Bokeh Overlay", "Light Orbs", "Orbs", "Defocus Lights", "Sparkles"]),
+    aka("filter.render.hrDust", &["Dust Particles", "Floating Dust", "Particles", "Specks", "Film Dust", "Dust Overlay", "Snow"]),
     aka("filter.sharpen.hrTonalContrast", &["Clarity", "Structure", "Local Contrast"]),
     // fork(live-effects): the adjustments, now effects (UPSTREAM.md › Adjustments are live effects). Desaturate and
     // Auto Tone/Contrast/Color are no rows of their own: Hue/Saturation and the Levels/Curves Auto button.

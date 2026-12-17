@@ -43,6 +43,10 @@ const MOVES: &[(&str, &str)] = &[
     ("filter.render.lightingEffects", "Light"),
     ("filter.render.relight", "Light"),
     ("filter.stylize.hrSmartGlow", "Light"),
+    // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+    ("filter.render.hrLightLeak", "Light"),
+    ("filter.render.hrBokeh", "Light"),
+    ("filter.render.hrDust", "Light"),
     ("filter.render.clouds", "Generate"),
     ("filter.render.differenceClouds", "Generate"),
     ("filter.render.fibers", "Generate"),

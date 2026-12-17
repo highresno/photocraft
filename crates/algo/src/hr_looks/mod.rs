@@ -1,6 +1,6 @@
 //! fork(pixel-effects): effects learned from Compositor's list (UPSTREAM.md › Light and retro effects):
 //! Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and Volumetric Light; and
-//! Glow (UPSTREAM.md › Smart Glow).
+//! Glow (UPSTREAM.md › Smart Glow); Light Leak, Bokeh and Dust (UPSTREAM.md › Light Leak, Bokeh and Dust).
 //!
 //! All six are ordinary tiled filter kernels, so they work as live Effects, on Adjustment Layers
 //! and as destructive filters alike. Those that need to see the whole picture first (error
@@ -16,16 +16,21 @@ use serde::{Deserialize, Serialize};
 use crate::image::Image;
 use crate::{Ctx, Halo};
 
+pub mod bokeh;
 pub mod dither;
+pub mod dust;
 pub mod glow;
+pub mod light_leak;
 mod guide;
 pub mod progressive;
 pub mod rim;
 pub mod scanlines;
+mod sprites;
 pub mod tonal;
 pub mod volumetric;
 
 pub use guide::{Guide, GuideData};
+pub use sprites::{Prepared, Source};
 
 /// One of the effects, with its settings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -38,6 +43,10 @@ pub enum Look {
     RimLight(rim::Settings),
     VolumetricLight(volumetric::Settings),
     SmartGlow(glow::Settings),
+    // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+    LightLeak(light_leak::Settings),
+    Bokeh(bokeh::Settings),
+    Dust(dust::Settings),
 }
 
 impl Look {
@@ -50,6 +59,9 @@ impl Look {
             Look::RimLight(_) => "Rim Light",
             Look::VolumetricLight(_) => "Volumetric Light",
             Look::SmartGlow(_) => "Glow",
+            Look::LightLeak(_) => "Light Leak",
+            Look::Bokeh(_) => "Bokeh",
+            Look::Dust(_) => "Dust",
         }
     }
 
@@ -61,20 +73,20 @@ impl Look {
             Look::Dither(s) => r(s.reach()),
             Look::Scanlines(s) => r(s.reach()),
             Look::SmartGlow(s) => r(s.reach()),
-            Look::RimLight(_) | Look::VolumetricLight(_) => Halo::Radius(0),
+            Look::RimLight(_) | Look::VolumetricLight(_) | Look::LightLeak(_) | Look::Bokeh(_) | Look::Dust(_) => Halo::Radius(0),
         }
     }
 
     /// Rim Light and Volumetric Light light empty pixels too (glow past a cut-out's edge).
     pub fn renders_from_nothing(&self) -> bool {
-        matches!(self, Look::RimLight(_) | Look::VolumetricLight(_) | Look::SmartGlow(_))
+        matches!(self, Look::RimLight(_) | Look::VolumetricLight(_) | Look::SmartGlow(_) | Look::LightLeak(_) | Look::Bokeh(_) | Look::Dust(_))
     }
 }
 
 /// Whether `look` reads the whole picture before its tiles ([`prepare`] gives it a guide), so a
 /// change anywhere can change it everywhere. fork(live-effects): partial re-renders skip these.
 pub fn reads_whole_picture(look: &Look) -> bool {
-    matches!(look, Look::Dither(s) if s.style.diffuses()) || matches!(look, Look::RimLight(_) | Look::VolumetricLight(_) | Look::SmartGlow(_))
+    matches!(look, Look::Dither(s) if s.style.diffuses()) || matches!(look, Look::RimLight(_) | Look::VolumetricLight(_) | Look::SmartGlow(_) | Look::LightLeak(_) | Look::Bokeh(_) | Look::Dust(_))
 }
 
 /// The run's [`Guide`] filled in, for the looks that need one. `None`: use the params as they are.
@@ -103,6 +115,9 @@ pub fn prepare(look: &Look, surface: &Surface, bounds: Rect, ctl: &Interrupt) ->
             s.guide = glow::prepare(&s, surface, bounds, ctl);
             Some(Look::SmartGlow(s))
         }
+        Look::LightLeak(s) => Some(Look::LightLeak(light_leak::Settings { colors: light_leak::prepare(s, surface, bounds, ctl), ..s.clone() })),
+        Look::Bokeh(s) => Some(Look::Bokeh(bokeh::Settings { sprites: bokeh::prepare(s, surface, bounds, ctl), ..s.clone() })),
+        Look::Dust(s) => Some(Look::Dust(dust::Settings { sprites: dust::prepare(s, surface, bounds, ctl), ..s.clone() })),
         _ => None,
     }
 }
@@ -117,6 +132,9 @@ pub fn kernel(look: &Look, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
         Look::RimLight(s) => rim::kernel(s, src, out, ctx),
         Look::VolumetricLight(s) => volumetric::kernel(s, src, out, ctx),
         Look::SmartGlow(s) => glow::kernel(s, src, out, ctx),
+        Look::LightLeak(s) => light_leak::kernel(s, src, out, ctx),
+        Look::Bokeh(s) => bokeh::kernel(s, src, out, ctx),
+        Look::Dust(s) => dust::kernel(s, src, out, ctx),
     }
 }
 

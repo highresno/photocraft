@@ -4949,6 +4949,34 @@ the same commit. Format:
   (`ui-egui/src/hr_ai_guess_note.rs`, called from `filter_dialog::body`;
   `photocraft_ml::subject_ready` / `depth_ready`). On sync: if upstream renames `filter_dialog::body`, move the one call.
 
+### Light Leak, Bokeh and Dust (since 2026-12-17)
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
+- What: three new live pixel effects in Effects › Light (after Lens Flare), on every kind of
+  layer and on an empty layer above a picture. **Light Leak**: 1–5 leaks, each a Blob (soft glow
+  round a bright crescent, its edges split into a rainbow by the Prism section) or an Edge (warm
+  film burn from the frame's edge); size and angle per leak; Random places them anew. **Bokeh**:
+  out-of-focus discs, octagons by default (Blades), bright rim, softness, size variation.
+  **Dust**: specks, hairs and Depth (specks near the lens, big and soft). Bokeh and Dust come
+  from a Scatter over an area or from the picture's Bright Areas. All three: presets, Tint mixed
+  with the picture's colour, on-image handles while the effect is selected (leak centre + ring
+  dot to turn/size; area centre + rim), Drift for floating animation, every value keyframable.
+- Why: Magnus asked for a light leak like his prism reference photo and bokeh/dust like his
+  overlay references (grill 2026-12-17: three effects, pins on canvas, prism section, octagon +
+  blades, scatter AND bright areas, colour from image + tint, drift, Light group, Blob + Edge,
+  specks + hairs + depth, 3–4 presets each).
+- Files: `crates/algo/src/hr_looks/{sprites,light_leak,bokeh,dust}.rs` (new; `Look` variants in
+  `hr_looks/mod.rs`; `hr_flare.rs` `dirt` now `pub(crate)` for the film-burn noise),
+  `crates/engine/src/hr_light_cmds.rs` (new: commands, params, presets, leak layout; one line in
+  `hr_looks_cmds::specs` and in `filters_ext::params_for`), `crates/doc/src/hr_fill.rs`
+  (`FILL_FREE_LIGHTS`), ui-egui `panels/hr_light_ui.rs` and `panels/hr_light_handles.rs` (new),
+  hooks in `panels/hr_fx_handles.rs`, `panels/hr_fx_window.rs`, `panels/hr_fx_props.rs`,
+  `dialogs/filter_dialog.rs`, `hr_trace_ui.rs` (`sync_preset` shared), `hr_labels.rs`, engine
+  `cmd/hr_flare_follow.rs` (leaks follow their layer),
+  `menus/hr_effects_layout.rs`, `menus/items.rs`; test list in
+  `engine/src/cmd/fx_layer_cmds/hr_everywhere_tests.rs`.
+- On sync: nothing upstream owns changes behaviour; if upstream changes `filter_dialog::body`,
+  keep the `hr_light_ui::hidden`/`sync` lines next to the Glow and Trace ones.
+
 ### Flame, Tree and Picture Frame are live (since 2026-12-07)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
 - What: Effects › Render › Flame…, Tree… and Picture Frame… on a pixel layer add a live Effect

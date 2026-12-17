@@ -39,6 +39,8 @@ pub(crate) mod hr_artboards; // fork(artboards): UPSTREAM.md › Artboards panel
 pub(crate) mod hr_focus_mode; // fork(panels): UPSTREAM.md › Focus mode
 pub(crate) mod hr_blur_ui; // fork(pixel-effects): UPSTREAM.md › One Blur effect
 pub(crate) mod hr_glow_ui; // fork(pixel-effects): UPSTREAM.md › Smart Glow
+pub(crate) mod hr_light_handles; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+pub(crate) mod hr_light_ui; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
 pub(crate) mod hr_fx_handles; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_props; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_list_props; // fork(live-effects): UPSTREAM.md › Adjustments are live effects

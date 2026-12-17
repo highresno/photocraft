@@ -16,12 +16,13 @@ const PAIRS: [(&str, &str); 5] = [("centerX", "centerY"), ("lightX", "lightY"), 
 /// Pairs joined by a line (from, to).
 const LINES: [(usize, usize); 2] = [(1, 2), (3, 4)];
 /// Screen radius (points) of a handle, and how near a press must be to grab one.
-const DOT: f32 = 6.0;
-const GRAB: f32 = 12.0;
+pub(crate) const DOT: f32 = 6.0;
+pub(crate) const GRAB: f32 = 12.0;
 
 /// The handles `fields` has: (index into [`PAIRS`], x, y).
 fn points(fields: &Map<String, Value>) -> Vec<(usize, f64, f64)> {
-    if crate::blur_pins::owns(fields) {
+    // fork(pixel-effects): Light Leak, Bokeh and Dust place their own (UPSTREAM.md › Light Leak, Bokeh and Dust)
+    if crate::blur_pins::owns(fields) || super::hr_light_handles::owns(fields) {
         return Vec::new();
     }
     let num = |k: &str| fields.get(k).and_then(Value::as_f64).filter(|v| v.is_finite());
@@ -34,33 +35,39 @@ fn points(fields: &Map<String, Value>) -> Vec<(usize, f64, f64)> {
 /// fork(pixel-effects): whether screen point `at` is on one of `fields`' handles (a selected Blur's handles take
 /// the pointer only there, `hr_blur_ui`).
 pub(crate) fn hits(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> bool {
+    if super::hr_light_handles::owns(fields) {
+        return super::hr_light_handles::hits(fields, xf, at); // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+    }
     let Some(b) = bounds(fields) else { return false };
     points(fields).iter().any(|(_, x, y)| screen(xf, to_doc(b, *x, *y)).distance(at) <= GRAB)
 }
 
 /// Whether `fields` has a point to place on the image.
 pub(crate) fn owns(fields: &Map<String, Value>) -> bool {
-    !points(fields).is_empty() && bounds(fields).is_some()
+    super::hr_light_handles::owns(fields) || (!points(fields).is_empty() && bounds(fields).is_some())
 }
 
-fn bounds(fields: &Map<String, Value>) -> Option<[f64; 4]> {
+pub(crate) fn bounds(fields: &Map<String, Value>) -> Option<[f64; 4]> {
     let b = fields.get("__bounds")?.as_array()?;
     let v = |i: usize| b.get(i).and_then(Value::as_f64);
     let r = [v(0)?, v(1)?, v(2)?, v(3)?];
     (r[2] > r[0] && r[3] > r[1]).then_some(r)
 }
 
-fn to_doc(b: [f64; 4], x: f64, y: f64) -> [f64; 2] {
+pub(crate) fn to_doc(b: [f64; 4], x: f64, y: f64) -> [f64; 2] {
     [b[0] + x * (b[2] - b[0]), b[1] + y * (b[3] - b[1])]
 }
 
-fn screen(xf: &ViewXform, d: [f64; 2]) -> Pos2 {
+pub(crate) fn screen(xf: &ViewXform, d: [f64; 2]) -> Pos2 {
     xf.to_screen(d[0] as f32, d[1] as f32)
 }
 
 /// The pointer on the free image: `over` is where it is, `press` where the primary button is
 /// held. Returns whether the handles took it.
 pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &ViewXform, over: Pos2, press: Option<Pos2>) -> bool {
+    if super::hr_light_handles::owns(f) {
+        return super::hr_light_handles::canvas_on(f, ctx, xf, over, press); // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+    }
     let Some(b) = bounds(f) else { return false };
     let pts = points(f);
     if pts.is_empty() {
@@ -211,10 +218,12 @@ pub(crate) fn ring(painter: &egui::Painter, c: Pos2, r: f32) {
 
 /// Draw the handles over the image.
 pub(crate) fn draw(fields: &Map<String, Value>, painter: &egui::Painter, xf: &ViewXform) {
+    if super::hr_light_handles::owns(fields) {
+        return super::hr_light_handles::draw(fields, painter, xf); // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+    }
     let Some(b) = bounds(fields) else { return };
     let pts = points(fields);
     let at = |i: usize| pts.iter().find(|p| p.0 == i).map(|(_, x, y)| screen(xf, to_doc(b, *x, *y)));
-    let (_, light) = strokes();
     for (from, to) in LINES {
         if let (Some(a), Some(c)) = (at(from), at(to)) {
             segment(painter, a, c);
@@ -232,15 +241,20 @@ pub(crate) fn draw(fields: &Map<String, Value>, painter: &egui::Painter, xf: &Vi
     let held = fields.get("__hrHandle").and_then(Value::as_u64).map(|i| i as usize);
     for (i, _, _) in &pts {
         let Some(c) = at(*i) else { continue };
-        ring(painter, c, DOT);
-        if held == Some(*i) {
-            painter.circle_filled(c, DOT - 2.5, crate::hr_tokens::handle::LINE);
-        }
-        // A small cross marks the exact point.
-        for d in [egui::vec2(DOT + 4.0, 0.0), egui::vec2(0.0, DOT + 4.0)] {
-            painter.line_segment([c - d, c - d * 0.55], light);
-            painter.line_segment([c + d * 0.55, c + d], light);
-        }
+        dot(painter, c, held == Some(*i));
+    }
+}
+
+/// A point handle at `c`: a ring with a small cross marking the exact point, filled while held.
+pub(crate) fn dot(painter: &egui::Painter, c: Pos2, held: bool) {
+    let (_, light) = strokes();
+    ring(painter, c, DOT);
+    if held {
+        painter.circle_filled(c, DOT - 2.5, crate::hr_tokens::handle::LINE);
+    }
+    for d in [egui::vec2(DOT + 4.0, 0.0), egui::vec2(0.0, DOT + 4.0)] {
+        painter.line_segment([c - d, c - d * 0.55], light);
+        painter.line_segment([c + d * 0.55, c + d], light);
     }
 }
 

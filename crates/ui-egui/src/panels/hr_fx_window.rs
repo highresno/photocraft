@@ -21,7 +21,9 @@ pub(crate) fn canvas_fields(ctx: &egui::Context) -> Option<Map<String, Value>> {
     let Some(ov) = ctx.data(|d| d.get_temp::<Overlay>(overlay_id())) else {
         // fork(pixel-effects): a Blur selected in Layers shows its handles without its window (UPSTREAM.md › One Blur effect).
         let sel = ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id()))?;
-        return (sel == (st.layer, st.index) && crate::panels::hr_blur_ui::owns(&st.fields)).then_some(st.fields);
+        // fork(pixel-effects): Light Leak, Bokeh and Dust too (UPSTREAM.md › Light Leak, Bokeh and Dust).
+        let passive = crate::panels::hr_blur_ui::owns(&st.fields) || crate::panels::hr_light_handles::owns(&st.fields);
+        return (sel == (st.layer, st.index) && passive).then_some(st.fields);
     };
     (ov.items.is_none() && st.layer == ov.layer && st.index == ov.index).then_some(st.fields)
 }

@@ -33,6 +33,19 @@ with `"destructive": true` edits pixels.
   Glow From Bright Areas (Threshold, Softness) / Whole Layer (Light Over Shape), Size 1–500,
   Strength 0–400 % (100 = natural; past it the core runs to white), Color + Tint. The form
   shows only the fields the Style uses (`panels/hr_glow_ui.rs`). (› Smart Glow)
+- **Light Leak, Bokeh, Dust** (Effects › Light, after Lens Flare): light over the picture, also on
+  an empty layer above it. Each has a Preset menu (Light Leak: Prism, Warm Film, Cool Light; Bokeh:
+  Night City, Glitter, Soft; Dust: Fine, Heavy, Snow; changing a value by hand makes it Custom) and
+  a Seed with Random. **Light Leak**: 1–5 leaks, each Blob (soft glow round a bright crescent) or
+  Edge (warm film burn from the frame's edge), with Size and Angle; a Prism section splits the
+  crescents' edges into a rainbow (Strength, Width, Angle); Random places all five anew.
+  **Bokeh**: out-of-focus discs, octagons by default (Blades 0–12, under 3 = round), Edge (bright
+  rim), Softness, Size and Size Variation. **Dust**: specks and thin Hairs, Depth = how many specks
+  are near the lens (big and soft). Both take Source Scatter or Bright Areas (Threshold) and gather
+  in an area. Colour: Tint mixed with the picture's colour under each mark (Image Color). Selected
+  in Layers they show their handles on the image: a leak's centre (move) and a dot on its ring
+  (turn and size); the area's centre and rim. Drift moves every disc and speck along its own path:
+  key it for floating dust. Every value can be keyframed. (UPSTREAM.md › Light Leak, Bokeh and Dust)
 - **Rim Light** (Light): up to three coloured lights behind the subject, lighting its edge; the
   subject is a cut-out layer's alpha, else the Select Subject model. **Volumetric Light** (Light):
   a light with beams and haze by depth; centre handle on the image; depth from the Depth Anything
@@ -44,7 +57,7 @@ with `"destructive": true` edits pixels.
   it followed. (› Flame, Tree and Picture Frame are live)
 - **Lens Blur with a depth map** (alpha channel or layer mask) stays live and re-renders when the
   depth is painted. (› Live Lens Blur depth)
-- At **Fill 0 %** the lights (Glow, Rim Light, Volumetric Light, both Lens Flares) keep
+- At **Fill 0 %** the lights (Glow, Rim Light, Volumetric Light, both Lens Flares, Light Leak, Bokeh, Dust) keep
   their light; only the layer's own pixels fade (live-effects › Fill hides the layer…).
 - **Search** finds them by other apps' names too (Light Rays, God Rays, Clarity, CRT, 1-Bit…).
 - **Twirl, Pinch, Spherize, Zig Zag, Polar Coordinates and Radial Blur** (live) sit on their
@@ -125,11 +138,13 @@ with `"destructive": true` edits pixels.
 
 - **Own files** (delete on removal):
   - algo: `src/hr_flare.rs`, `src/hr_flare/{star,lens,dirt,image}.rs`,
-    `src/hr_looks/{mod,guide,progressive,tonal,dither,scanlines,rim,volumetric,glow}.rs`.
-  - engine: `src/hr_looks_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`,
+    `src/hr_looks/{mod,guide,progressive,tonal,dither,scanlines,rim,volumetric,glow}.rs`,
+    `src/hr_looks/{sprites,light_leak,bokeh,dust}.rs`.
+  - engine: `src/hr_looks_cmds.rs`, `src/hr_light_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`,
     `src/cmd/hr_fx_centre.rs`, `src/cmd/hr_blur.rs`.
   - ml: `src/depth.rs` (Depth Anything V2 small).
-  - ui-egui: `src/dialogs/hr_flare_pins.rs`, `src/panels/hr_blur_ui.rs`.
+  - ui-egui: `src/dialogs/hr_flare_pins.rs`, `src/panels/hr_blur_ui.rs`, `src/panels/hr_light_ui.rs`,
+    `src/panels/hr_light_handles.rs`.
 - **Hook points in upstream files** (`git grep -n "fork(pixel-effects"`):
   - algo `lib.rs`: module lines, `FilterParams::{HrLook, HrLensFlare}`, `renders_from_nothing`,
     `label`, `halo_ext`, `kernel` arms, `hr_prepared` in `apply_tiled_with_impl`.
@@ -143,6 +158,11 @@ with `"destructive": true` edits pixels.
   - ui-egui `dialogs.rs` (mod), `dialogs/blur_pins.rs` (9 early returns to `hr_flare_pins`),
     `dialogs/filter_dialog.rs` (preview, dials, guess note), `hr_ai_guess_note.rs` (own file), `menu_catalog.rs` (Classic Lens Flare label),
     `menus/items.rs` (`PLACE_AFTER`), `panels/hr_anim.rs` (`set_fx_tags`), `hr_labels.rs` (aliases).
+  - Light Leak, Bokeh and Dust: `hr_looks_cmds::specs` (one line), `filters_ext::params_for` (one
+    line), `hr_flare.rs` (`dirt` made `pub(crate)`), ui-egui `panels/hr_fx_handles.rs` (dispatch to
+    `hr_light_handles`; `dot`, `bounds`, `to_doc`, `screen` shared), `panels/hr_fx_window.rs`
+    (handles while selected), `panels/hr_fx_props.rs` (hint), `filter_dialog::body` (`hidden`,
+    `sync`), `hr_trace_ui::sync_preset` (now the shared preset rule).
 - **Data and settings**: only filter-stage params (saved with the layer's Effects list): Lens
   Flare `flares` (array, see the command's params doc), `opticalX/Y`, `fromImage`, `image*`;
   looks by their params doc ; Flame `__paths`. No
@@ -233,3 +253,4 @@ with `"destructive": true` edits pixels.
   Adaptive Wide Angle re-opens (`wide_angle_ui::open_smart_filter`); Picture Frame/Tree/Flame
   live on every non-group layer; High Pass via Gaussian Blur's box passes; Ripple local halo;
   Rim/Volumetric keep 8 subject/depth answers matched by thumbnail (`hr_looks/guide.rs`).
+- 2026-12-17: Light Leak, Bokeh and Dust (grill in thread "Add Light Leak and Bokeh/Dust effects").

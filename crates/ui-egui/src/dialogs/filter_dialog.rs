@@ -1220,6 +1220,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         crate::select_mask_view::controls(ui, f);
     }
     crate::hr_trace_ui::sync_preset(&cmd, f); // fork(image-trace): Image Trace presets fill the fields
+    crate::panels::hr_light_ui::sync(&cmd, f); // fork(pixel-effects): a new seed places the leaks (UPSTREAM.md › Light Leak, Bokeh and Dust)
     crate::panels::hr_blur_ui::type_row(ui, f); // fork(pixel-effects): UPSTREAM.md › One Blur effect
     if cmd == crate::dialogs::hr_lights::LIGHTING {
         crate::dialogs::hr_lights::chooser(ui, f); // fork(pixel-effects): pick which light the fields edit
@@ -1232,6 +1233,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         }
         if crate::panels::hr_glow_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(pixel-effects): Glow shows the fields its Style uses (UPSTREAM.md › Smart Glow)
+        }
+        if crate::panels::hr_light_ui::hidden(&cmd, &p.key, f) {
+            continue; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
         }
         if crate::panels::hr_blur_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(pixel-effects): a Blur type's fixed setting (UPSTREAM.md › One Blur effect)

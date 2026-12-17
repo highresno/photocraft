@@ -379,7 +379,10 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
                 crate::filter_dialog::body(ui, &mut state.fields);
                 if crate::panels::hr_fx_handles::owns(&state.fields) {
                     ui.add_space(4.0);
-                    let hint = if overlay_open(&ctx) {
+                    let hint = if crate::panels::hr_light_handles::owns(&state.fields) {
+                        // fork(pixel-effects): their handles show while the effect is selected (UPSTREAM.md › Light Leak, Bokeh and Dust)
+                        crate::panels::hr_light_handles::hint(&state.fields)
+                    } else if overlay_open(&ctx) {
                         tl!("Drag the handle on the image to move the point.")
                     } else {
                         tl!("Double-click the effect to place its point on the image.")

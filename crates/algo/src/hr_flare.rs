@@ -21,7 +21,7 @@
 use photocraft_geom::Rect;
 use serde::{Deserialize, Serialize};
 
-mod dirt;
+pub(crate) mod dirt; // fork(pixel-effects): its noise also makes Light Leak's film burns
 mod image;
 mod lens;
 mod star;
