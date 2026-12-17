@@ -39,7 +39,9 @@ fn open(h: &mut Harness<'static, PhotocraftApp>) {
 
 /// Type `text` into the picker's `n`th spin field (0 Size, 1 Hardness), then Tab.
 fn type_into(h: &mut Harness<'static, PhotocraftApp>, n: usize, text: &str) {
-    h.get_all_by_role(egui::accesskit::Role::SpinButton).nth(n).expect("the field").click();
+    let picker = h.ctx.memory(|m| m.area_rect(crate::brush_picker::picker_id())).expect("the picker is open");
+    // fork(upstream-fixes): only the picker's own fields; Imagine's floating zoom overlay has a spin field too.
+    h.get_all_by_role(egui::accesskit::Role::SpinButton).filter(|f| picker.contains_rect(f.rect())).nth(n).expect("the field").click();
     h.run_steps(1);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.event(egui::Event::Text(text.into()));
@@ -54,7 +56,6 @@ fn brush(h: &Harness<'static, PhotocraftApp>) -> (f32, f32) {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn escape_reverts_typed_size_and_hardness() {
     let mut h = harness();
     let steps = h.state().session.active().unwrap().history.past_len();
@@ -70,7 +71,6 @@ fn escape_reverts_typed_size_and_hardness() {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn enter_keeps_the_typed_values() {
     let mut h = harness();
     open(&mut h);

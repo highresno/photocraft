@@ -52,16 +52,17 @@ fn top(h: &Harness<'static, PhotocraftApp>, label: &str) -> f32 {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_popup_has_the_controls_in_order_and_no_presets() {
     let mut h = harness(app(Tool::BackgroundEraser));
     open(&mut h);
     let order = ["Size", "Hardness", "Spacing", "Angle", "Roundness", "Size:", "Tolerance:"];
+    let picker = h.ctx.memory(|m| m.area_rect(crate::brush_picker::picker_id())).expect("the picker is open");
     let tops: Vec<f32> = order
         .iter()
         .map(|l| match *l {
             // The Size field, the dropdowns by their combo boxes.
-            "Size" => h.get_all_by_role(Role::SpinButton).next().expect("the Size field").rect().top(),
+            // fork(upstream-fixes): only the picker's own fields; Imagine's floating zoom overlay has a spin field too.
+            "Size" => h.get_all_by_role(Role::SpinButton).find(|f| picker.contains_rect(f.rect())).expect("the Size field").rect().top(),
             "Size:" | "Tolerance:" => h.get_all_by_role(Role::ComboBox).find(|n| n.accesskit_node().label().as_deref() == Some(*l)).expect(l).rect().top(),
             "Hardness" | "Spacing" => h.query_all_by_label(l).next().expect(l).rect().top(),
             _ => top(&h, l),

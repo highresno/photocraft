@@ -68,7 +68,6 @@ fn drag(h: &mut Harness<'static, PhotocraftApp>, from: Pos2, path: &[Pos2]) {
 }
 
 #[test]
-#[ignore = "fork(upstream-fixes): checks upstream UI that Photo replaced or changed on purpose (2026-12-06 audit, UPSTREAM.md › Tests)"]
 fn the_widget_sits_at_the_pickers_top_left_left_of_size() {
     use egui_kittest::kittest::Queryable;
     let h = harness();
@@ -81,7 +80,8 @@ fn the_widget_sits_at_the_pickers_top_left_left_of_size() {
     let corner = c - vec2(42.0, 42.0);
     assert!((corner - (picker.min + inset)).length() <= 2.0, "the widget at the top left: {corner:?} vs {:?}", picker.min + inset);
     // The Size field is right of it, in the same top block.
-    let size = h.get_all_by_role(egui::accesskit::Role::SpinButton).next().expect("the Size field").rect();
+    // fork(upstream-fixes): only the picker's own fields; Imagine's floating zoom overlay has a spin field too.
+    let size = h.get_all_by_role(egui::accesskit::Role::SpinButton).find(|f| picker.contains_rect(f.rect())).expect("the Size field").rect();
     assert!(size.left() > c.x + 42.0 && size.top() < c.y + 42.0, "{size:?} vs centre {c:?}");
 }
 
