@@ -1523,6 +1523,10 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             }
         }
     }
+    // fork(pixel-effects): settle this frame's picks (a preset, Random) before the form applies them; a live
+    // effect's form is rebuilt from its params right after (UPSTREAM.md › Light Leak, Bokeh and Dust).
+    crate::hr_trace_ui::sync_preset(&cmd, f);
+    crate::panels::hr_light_ui::sync(&cmd, f);
     if cmd == REPLACE_COLOR {
         replace_color_result(ui, f);
     }

@@ -4994,6 +4994,9 @@ the same commit. Format:
   `engine/src/cmd/fx_layer_cmds/hr_everywhere_tests.rs`.
 - On sync: nothing upstream owns changes behaviour; if upstream changes `filter_dialog::body`,
   keep the `hr_light_ui::hidden`/`sync` lines next to the Glow and Trace ones.
+- 2026-12-17 fix: a picked preset jumped back to Custom and Random didn't move the leaks (the
+  form applied the pick a frame before the preset filled the values): `filter_dialog::body` runs
+  `sync_preset` and `hr_light_ui::sync` again at its end. Leaks and Blades stay whole numbers.
 
 ### Flame, Tree and Picture Frame are live (since 2026-12-07)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)

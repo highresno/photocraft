@@ -39,8 +39,16 @@ pub(crate) fn hidden(command: &str, key: &str, f: &Map<String, Value>) -> bool {
     }
 }
 
-/// A new seed (the Random button) places all five leaks anew.
+/// A new seed (the Random button) places all five leaks anew; Leaks and Blades stay whole.
 pub(crate) fn sync(command: &str, f: &mut Map<String, Value>) {
+    // Counts are whole numbers (the slider moves in fractions).
+    for key in ["leaks", "blades"] {
+        if matches!(command, LIGHT_LEAK | BOKEH)
+            && let Some(v) = f.get(key).and_then(Value::as_f64).filter(|v| v.is_finite() && v.fract() != 0.0)
+        {
+            f.insert(key.into(), json!(v.round()));
+        }
+    }
     if command != LIGHT_LEAK {
         return;
     }
@@ -72,6 +80,31 @@ mod tests {
         f.insert("seed".into(), json!(9));
         sync(LIGHT_LEAK, &mut f);
         assert_ne!(f["x1"], json!(0.123));
+    }
+
+    /// A picked preset fills its values in the same frame, so the form rebuilt from the applied
+    /// params still shows it (it jumped back to Custom when the values came a frame later).
+    #[test]
+    fn a_picked_preset_stays_picked_after_the_form_is_rebuilt() {
+        let mut f = photocraft_engine::hr_light_cmds::preset_fields(BOKEH, "Night City").unwrap();
+        f.insert("preset".into(), json!("Night City"));
+        crate::hr_trace_ui::sync_preset(BOKEH, &mut f); // the form opens
+        f.insert("preset".into(), json!("Glitter")); // the dropdown, this frame
+        crate::hr_trace_ui::sync_preset(BOKEH, &mut f); // end of the form
+        assert_eq!(f["amount"], json!(70));
+        // Applied, then rebuilt from the params (no private keys).
+        f.retain(|k, _| !k.starts_with("__"));
+        crate::hr_trace_ui::sync_preset(BOKEH, &mut f);
+        crate::hr_trace_ui::sync_preset(BOKEH, &mut f);
+        assert_eq!(f["preset"], json!("Glitter"));
+    }
+
+    #[test]
+    fn counts_stay_whole() {
+        let mut f = Map::new();
+        f.insert("leaks".into(), json!(2.66));
+        sync(LIGHT_LEAK, &mut f);
+        assert_eq!(f["leaks"], json!(3.0));
     }
 
     #[test]
