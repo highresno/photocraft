@@ -18,7 +18,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use vectorcraft_geom::PathData;
+use vectorcraft_geom::{PathData, Point};
 
 pub const TRIM: &str = "vector.fx.trimPath";
 pub const ROUGHEN: &str = "vector.fx.roughen";
@@ -227,7 +227,8 @@ impl Default for Blend {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Ramp {
-    /// "none" | "linear" | "radial".
+    /// "none" | "linear" | "radial" | "gradient" (fork(vector-effects): darker where the paint the pattern
+    /// replaces is darker, e.g. the shape's own gradient fill).
     pub ramp: String,
     /// Linear: the direction it gets lighter in, degrees.
     pub ramp_angle: f64,
@@ -349,7 +350,7 @@ fn fin(v: f64, lo: f64, hi: f64, def: f64) -> f64 {
 }
 
 fn ramp_safe(r: &mut Ramp) {
-    if !matches!(r.ramp.as_str(), "none" | "linear" | "radial") {
+    if !matches!(r.ramp.as_str(), "none" | "linear" | "radial" | "gradient") {
         r.ramp = "linear".into();
     }
     r.ramp_angle = fin(r.ramp_angle, -3600.0, 3600.0, 90.0);
@@ -566,9 +567,18 @@ pub fn pattern_targets(fx: &Fx) -> Option<&Targets> {
     }
 }
 
-/// fork(vector-effects): fill pattern `fx` in `area`.
-pub fn pattern_in(fx: &Fx, area: &PathData) -> PathData {
-    one(fx, area)
+/// fork(vector-effects): how dark the paint a pattern replaces is at a point (0 light or clear, 1 black): the
+/// "Fill's Gradient" ramp follows it.
+pub type Shade<'a> = &'a dyn Fn(Point) -> f64;
+
+/// fork(vector-effects): fill pattern `fx` in `area`; `shade` is the replaced paint's darkness, for the
+/// "Fill's Gradient" ramp.
+pub fn pattern_in(fx: &Fx, area: &PathData, shade: Option<Shade>) -> PathData {
+    match fx {
+        Fx::Halftone(h) => halftone(area, h, shade),
+        Fx::Lines(l) => line_fill(area, l, shade),
+        _ => one(fx, area),
+    }
 }
 
 /// Whether `fx` is a Repeat along a path (it needs a guide, and the guide only guides).
@@ -606,8 +616,8 @@ fn one(fx: &Fx, g: &PathData) -> PathData {
         Fx::Pucker(p) => pucker(g, p),
         Fx::Twist(t) => twist(g, t),
         Fx::Lattice(l) => lattice(g, l),
-        Fx::Halftone(h) => halftone(g, h),
-        Fx::Lines(l) => line_fill(g, l),
+        Fx::Halftone(h) => halftone(g, h, None),
+        Fx::Lines(l) => line_fill(g, l, None),
         Fx::Scribble(s) => scribble(g, s),
         Fx::Repeat(_) | Fx::Blend(_) | Fx::Copy(_) => g.clone(),
     }

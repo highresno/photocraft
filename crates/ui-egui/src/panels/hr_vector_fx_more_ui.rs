@@ -61,7 +61,7 @@ const fn u(key: &'static str, label: &'static str, kind: Kind, unless: (&'static
     Field { key, label, kind, when: None, unless: Some(unless) }
 }
 
-const RAMPS: &[(&str, &str)] = &[("linear", "Linear"), ("radial", "Radial"), ("none", "Even")];
+const RAMPS: &[(&str, &str)] = &[("linear", "Linear"), ("radial", "Radial"), ("gradient", "Fill's Gradient"), ("none", "Even")];
 
 const TRIM: &[Field] = &[
     f("start", "Start", Kind::Num(0.0, 100.0, "%", false)),

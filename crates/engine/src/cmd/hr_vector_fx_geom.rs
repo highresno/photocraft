@@ -139,6 +139,18 @@ pub(super) struct Ctx<'a> {
     pub(super) copies: Option<&'a copy::CopyMap>,
 }
 
+/// fork(vector-effects): how dark `paint` (laid out on the shape `path`, as the shape draws it) is at a point,
+/// for the fill patterns' "Fill's Gradient" ramp: 1 − luminance, times its alpha.
+fn shade_of(paint: &Fill, path: &photocraft_doc::Path) -> impl Fn(vectorcraft_geom::Point) -> f64 {
+    let pb = path.control_bounds().unwrap_or((0.0, 0.0, 0.0, 0.0));
+    let p = photocraft_vector::Paint::from_fill(paint, pb, pb);
+    move |q| {
+        let c = p.at(q.x, q.y);
+        let lum = 0.2126 * f64::from(c[0]) + 0.7152 * f64::from(c[1]) + 0.0722 * f64::from(c[2]);
+        ((1.0 - lum) * f64::from(c[3])).clamp(0.0, 1.0)
+    }
+}
+
 /// A piece's own fill and stroke, when it differs from its source's (Blend's steps).
 pub(super) type Look = (Option<Fill>, Option<ShapeStroke>);
 
@@ -305,13 +317,13 @@ pub(super) fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>,
                 for (g, look) in geoms.iter().zip(&looks) {
                     let (fill, stroke) = look.clone().unwrap_or_else(|| (sh.fill.clone(), sh.stroke.clone()));
                     if let Some(f) = fill.as_ref().filter(|_| as_area) {
-                        g2.push(if on.fill { more::pattern_in(fx, g) } else { g.clone() });
+                        g2.push(if on.fill { more::pattern_in(fx, g, Some(&shade_of(f, &sh.path))) } else { g.clone() });
                         l2.push(Some((Some(f.clone()), None)));
                     }
                     if let Some(st) = &stroke {
                         if on.stroke {
                             let ring = po::outline_stroke(g, f64::from(st.width.max(0.0)), po::Cap::Butt, po::Join::Round, 4.0);
-                            g2.push(more::pattern_in(fx, &ring));
+                            g2.push(more::pattern_in(fx, &ring, Some(&shade_of(&st.paint, &sh.path))));
                             l2.push(Some((Some(st.paint.clone()), None)));
                         } else {
                             g2.push(g.clone());

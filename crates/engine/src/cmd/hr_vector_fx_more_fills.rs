@@ -1,6 +1,6 @@
 //! fork(vector-effects): the pattern fills (Halftone, Line Fill, Scribble) (part of `hr_vector_fx_more`).
 
-use super::{Halftone, LineFill, MAX_POINTS, Ramp, Scribble, bounds, rand2, rebuilt, smooth_through};
+use super::{Halftone, LineFill, MAX_POINTS, Ramp, Scribble, Shade, bounds, rand2, rebuilt, smooth_through};
 use vectorcraft_geom::kurbo;
 use vectorcraft_geom::{Anchor, AnchorKind, FillRule, PathData, Point, SubPath};
 use vectorcraft_pathops as po;
@@ -40,8 +40,9 @@ impl Frame {
     }
 }
 
-/// The size at `q` (fraction of the spacing) under `r` over a box `b`.
-pub(super) fn tone(r: &Ramp, b: [f64; 4], q: Point) -> f64 {
+/// The size at `q` (fraction of the spacing) under `r` over a box `b`; `shade` feeds the "Fill's
+/// Gradient" ramp (without one it is even).
+pub(super) fn tone(r: &Ramp, b: [f64; 4], q: Point, shade: Option<Shade>) -> f64 {
     // fork(vector-effects): Even is one size (its one slider sets both ends) (UPSTREAM.md › Vector Effects test notes).
     if r.ramp == "none" {
         return r.max / 100.0;
@@ -49,6 +50,7 @@ pub(super) fn tone(r: &Ramp, b: [f64; 4], q: Point) -> f64 {
     let c = Point::new((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
     let t = match r.ramp.as_str() {
         "none" => 1.0,
+        "gradient" => shade.map_or(1.0, |s| s(q)).clamp(0.0, 1.0),
         "radial" => {
             let half = ((b[2] - b[0]).hypot(b[3] - b[1]) / 2.0).max(1e-6);
             1.0 - ((q - c).hypot() / half).clamp(0.0, 1.0)
@@ -70,7 +72,7 @@ pub(super) fn clipped(pattern: &PathData, area: &PathData) -> PathData {
     po::try_boolean(pattern, FillRule::NonZero, area, FillRule::NonZero, po::BoolOp::Intersect, po::DEFAULT_PRECISION).unwrap_or_default()
 }
 
-pub(super) fn halftone(area: &PathData, h: &Halftone) -> PathData {
+pub(super) fn halftone(area: &PathData, h: &Halftone, shade: Option<Shade>) -> PathData {
     let Some(b) = bounds(area) else { return PathData::default() };
     let f = frame(b, h.angle);
     let mut s = h.spacing;
@@ -85,7 +87,7 @@ pub(super) fn halftone(area: &PathData, h: &Halftone) -> PathData {
     for j in 0..nv {
         for i in 0..nu {
             let q = f.at(f.umin + (i as f64 + 0.5) * s, f.vmin + (j as f64 + 0.5) * s);
-            let size = tone(&h.ramp, b, q) * s;
+            let size = tone(&h.ramp, b, q, shade) * s;
             if size < 0.02 * s {
                 continue;
             }
@@ -129,7 +131,7 @@ pub(super) fn circle(c: Point, r: f64) -> SubPath {
     SubPath::new(anchors, true)
 }
 
-pub(super) fn line_fill(area: &PathData, l: &LineFill) -> PathData {
+pub(super) fn line_fill(area: &PathData, l: &LineFill, shade: Option<Shade>) -> PathData {
     let Some(b) = bounds(area) else { return PathData::default() };
     let f = frame(b, l.angle);
     let mut s = l.spacing;
@@ -148,7 +150,7 @@ pub(super) fn line_fill(area: &PathData, l: &LineFill) -> PathData {
         for i in 0..=nu {
             let pu = f.umin - s + i as f64 * du;
             let off = l.wave * (std::f64::consts::TAU * pu / l.wavelength).sin();
-            let w = tone(&l.ramp, b, f.at(pu, pv + off)) * s;
+            let w = tone(&l.ramp, b, f.at(pu, pv + off), shade) * s;
             any |= w > 0.01;
             let half = (w / 2.0).max(0.005);
             top.push(f.at(pu, pv + off - half));
