@@ -293,6 +293,11 @@ pub(crate) fn encode(doc: &Document, path: &str, save: impl Into<SaveOpts>) -> R
         Some(d) => std::borrow::Cow::Owned(d),
         None => doc,
     };
+    // fork(live-effects): the others as the picture they make (UPSTREAM.md › Adjustment Layers replace what is below).
+    let doc = match matches!(ext.as_str(), "psd" | "psb").then(|| crate::fx_layer_cmds::hr_psd_bake::bake(&doc)).flatten() {
+        Some(d) => std::borrow::Cow::Owned(d),
+        None => doc,
+    };
     photocraft_io::export(&doc, path, &opts).map(|r| (r.bytes, r.warnings)).map_err(|e| EngineError::Other(format!("{path}: {e}")))
 }
 

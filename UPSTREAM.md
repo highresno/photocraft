@@ -107,6 +107,16 @@ the same commit. Format:
   `fx_layer_cmds.rs` (`refresh_effect_layers_while_painting`, `changed_tiles`).
 - On sync: keep the call at the end of `refresh_live_effects`.
 
+### PSD saves bake Adjustment Layers Photoshop can't show (since 2026-12-17)
+- What: an Adjustment Layer that isn't all Photoshop adjustments (a blur, a glow, a look…) goes to
+  a PSD as a pixel layer with its rendered picture, name, opacity, blend, mask and clipping, so
+  Photoshop shows what Imagine shows. It used to be an empty placed layer. Imagine's own layer
+  goes along in the `phLy` block, so reopening the PSD in Imagine brings it back live.
+- Why: Magnus (2026-12-17, Adjustment Layer fixes): "ferdig bilde (bakt)".
+- Files: `crates/engine/src/cmd/fx_layer_cmds/hr_psd_bake.rs` (new), `fx_layer_cmds.rs` (mod
+  line), `file_cmds/save.rs` (after `for_psd`), `crates/io/src/lib.rs` (`hr_keep_layer`).
+- On sync: nothing upstream has; keep the call after `for_psd` in `save.rs`.
+
 ### Adjustments are live effects (since 2026-12-17)
 - What: Curves, Levels, Hue/Saturation and the other adjustments live only as live effects, in
   Effects › Pixel › Adjustments (first in the tab, Image › Adjustments' old order and separators;

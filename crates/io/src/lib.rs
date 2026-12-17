@@ -74,6 +74,15 @@ pub use pdf_import::hr_pdf_preview; // fork(smart-objects-io): UPSTREAM.md › S
 mod pdn;
 pub use pcraft_cache::PcraftExportCache;
 mod hr_psd_layers; // fork(live-effects, smart-objects-io): UPSTREAM.md › Live Effects
+/// fork(live-effects): keep Imagine's `original` layer inside `written`, the layer a PSD gets in its
+/// place (a baked Adjustment Layer), so reopening the PSD in Imagine brings it back
+/// (UPSTREAM.md › Adjustment Layers replace what is below).
+pub fn hr_keep_layer(doc: &photocraft_doc::Document, original: &photocraft_doc::Layer, written: &mut photocraft_doc::Layer) {
+    if let Some(block) = hr_psd_layers::embed(doc, original, written) {
+        written.psd_blocks.retain(|(k, _)| *k != hr_psd_layers::KEY);
+        written.psd_blocks.push(block);
+    }
+}
 pub mod pixels;
 pub mod psd_budget;
 mod psd_export;
