@@ -34,7 +34,8 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Swap Fill and Stroke button (options bar, Properties) | `hr_shape_paint::swap_button` + `swap_if` | one button, one action, wherever Fill and Stroke chips sit |
 | Edit every selected shape | `hr_shape_paint::edit_all` (paint fields follow the edited shape) and `edit_each` (each shape its own `shape.edit` fields, one History step) | options bar, Properties, Fill/Stroke chips, Stroke panel; never loop `shape.edit` yourself |
 | Row of guide colour boxes (presets + Custom…) | `dialogs/new_guide_ui.rs` `color_swatch_row`, `SwatchPick` | New Guide, Edit Selected Guides, New Guide Layout, New Bleed Guide |
-| Swatch tile (colour square, ring, accessible name) | `widgets/hr_swatch_cell.rs` `cell` (`Place::Panel` / `Place::Row`) | Swatches panel grid, colour picker swatch row |
+| Swatch tile (colour square, ring, accessible name) | `widgets/hr_swatch_cell.rs` `cell`, `radius`, `tip`, `add_tile`; edge `hr_tokens::swatch::edge` | Swatches panel grid and folder strips, colour picker swatch row |
+| Colour picker face, live (no dialog) | `dialogs/color_picker_ui/hr_live.rs` `live` / `tool_colours` (face = `hr_popover::face`) | Color panel, box beside the brush picker, shape Fill/Stroke Solid Color tab. Never draw another colour picker. |
 | Colour well → picker | `widgets/color.rs` → `dialogs/color_picker_ui/hr_popover.rs` | ONE picker look everywhere |
 | Gradient in a rounded chip or circle | `widgets::gradient_rounded` | clips to the chip's corners; with `widgets::checker_rounded` under it for transparency |
 | Hex text of a colour | `color_picker_ui::hex` | |

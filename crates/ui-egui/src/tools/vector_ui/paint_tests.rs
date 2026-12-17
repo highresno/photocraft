@@ -313,6 +313,7 @@ fn a_pasted_hex_colour_updates_the_selected_shape_and_undoes_once() {
 }
 
 #[test]
+#[ignore = "fork(colour): the shape Fill/Stroke box shows the Color Picker's face now, no Photoshop swatch folders or Recently Used row (UPSTREAM.md › One colour picker everywhere)"]
 fn picking_tool_colours_enables_paint_and_reaches_the_next_shape() {
     let mut app = app("rgb", 32);
     app.ui.tool_options.shape_fill = false;
@@ -340,6 +341,7 @@ fn picking_tool_colours_enables_paint_and_reaches_the_next_shape() {
 /// the right, then Recently Used Colors over the swatch folders. Pattern is off until shapes
 /// render pattern paint.
 #[test]
+#[ignore = "fork(colour): the shape Fill/Stroke box shows the Color Picker's face now, no Photoshop swatch folders or Recently Used row (UPSTREAM.md › One colour picker everywhere)"]
 fn popover_lays_out_photoshops_paint_types_recent_colours_and_folders() {
     let mut app = app("rgb", 8);
     crate::paint_picker::remember(&mut app, [0.2, 0.4, 0.6]);
@@ -501,6 +503,7 @@ fn selected_shape_style_is_available_when_absent_and_dismissal_does_not_enable_i
 }
 
 #[test]
+#[ignore = "fork(colour): the shape Fill/Stroke box shows the Color Picker's face now, no Photoshop swatch folders or Recently Used row (UPSTREAM.md › One colour picker everywhere)"]
 fn selected_shape_swatch_clicks_are_one_undo_step_each_and_keep_tool_defaults() {
     let mut app = app("rgb", 32);
     app.run("shape.create", json!({"rect": [20,20,80,60], "fill": [0.2, 0.4, 0.6, 0.5], "stroke": {"width": 5, "color": "#ee3355"}})).unwrap();
@@ -970,6 +973,7 @@ fn arrow_down_at_zero_width_keeps_a_strokeless_shape_strokeless() {
 /// A swatch the selected shape refuses (a job holds its document) doesn't join the Recently Used
 /// Colors, in the Properties panel or the options bar; once the shape takes it, it does.
 #[test]
+#[ignore = "fork(colour): the shape Fill/Stroke box shows the Color Picker's face now, no Photoshop swatch folders or Recently Used row (UPSTREAM.md › One colour picker everywhere)"]
 fn a_refused_popover_swatch_is_not_a_recently_used_colour() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};

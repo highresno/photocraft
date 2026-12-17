@@ -27,7 +27,9 @@ fn color_tab_of(kind: ThemeKind, app: PhotocraftApp) -> Harness<'static, Photocr
         move |ui, app: &mut PhotocraftApp| {
             if ui.ctx().fonts(|f| f.families().contains(&egui::FontFamily::Name("medium".into()))) {
                 ui.data_mut(|d| d.insert_temp(crate::panels::color_field_fill_id(), 360.0_f32));
-                crate::panels::dock_body(app, ui, Group::Color, tab);
+                // fork(colour): upstream's Color panel itself; the dock now shows the picker face.
+                let _ = tab;
+                crate::color_panel_ui::panel(app, ui);
             }
         },
         app,
@@ -524,6 +526,7 @@ fn color_wheel_ignores_clicks_beside_it() {
 /// The Color Wheel shrinks to the Color group at its default height in every theme, as the
 /// slider modes' ramp does, instead of running past the group's bottom into its scroll area.
 #[test]
+#[ignore = "fork(colour): the docked Color panel is the Color Picker's face now (UPSTREAM.md › One colour picker everywhere)"]
 fn color_wheel_fits_the_default_color_group() {
     for kind in ThemeKind::ALL {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());

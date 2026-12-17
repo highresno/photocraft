@@ -311,9 +311,9 @@ pub(crate) fn dock_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, group: crate
     match (group, tab) {
         (Group::Color, 2) => crate::preset_panels::gradients_panel(app, ui),
         (Group::Color, 3) => crate::preset_panels::patterns_panel(app, ui),
-        // The Color tab is the same in every theme, in the mode picked from its panel menu
-        // (#6000); only the tab order differs between themes.
-        (Group::Color, tab) if group.tabs(pro).get(tab) == Some(&"Color") => crate::color_panel_ui::panel(app, ui),
+        // fork(colour): the Color tab is the Color Picker's own face, applied live, instead of
+        // Photoshop's panel modes (UPSTREAM.md › One colour picker everywhere).
+        (Group::Color, tab) if group.tabs(pro).get(tab) == Some(&"Color") => crate::color_picker_ui::hr_live::color_panel(app, ui),
         (Group::Color, _) => crate::swatches_ui::hr_panel(app, ui), // fork(colour): UPSTREAM.md › Swatches by folder
         (Group::Properties, _) => properties_body(app, ui), // fork(live-effects): no Adjustments tab (UPSTREAM.md › Adjustments are live effects)
         // fork(vector-panels): Align and Merge Shapes (UPSTREAM.md › Merge Shapes panel).

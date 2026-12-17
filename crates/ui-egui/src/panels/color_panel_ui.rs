@@ -33,7 +33,8 @@ const UNIT_W: f32 = 14.0;
 const BOXES_W: f32 = 16.0;
 
 /// The Color tab: whatever the panel menu picked.
-pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+// fork(colour): pub, kept for upstream syncs and its tests; the dock shows `hr_live::color_panel`.
+pub fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     match app.ui.color_panel.mode {
         ColorPanelMode::HueCube | ColorPanelMode::BrightnessCube => crate::panels::color_field(app, ui),
         ColorPanelMode::ColorWheel => wheel(app, ui),
@@ -811,7 +812,8 @@ fn ramp_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 }
 
 /// The Color panel's panel menu, Photoshop's: the modes, the copy commands, the ramps.
-pub(crate) fn panel_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+// fork(colour): pub, as `panel`: no longer in the Color panel's menu.
+pub fn panel_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     // One section, as Photoshop's: no separator between Color Wheel and Grayscale Slider.
     for mode in ColorPanelMode::ALL {
         if check_item(ui, app.ui.color_panel.mode == mode, mode.label()) {

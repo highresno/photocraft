@@ -26,7 +26,9 @@ fn color_tab(kind: ThemeKind, fill: Option<f32>) -> egui_kittest::Harness<'stati
                 if let Some(fill) = fill {
                     ui.data_mut(|d| d.insert_temp(crate::panels::color_field_fill_id(), fill));
                 }
-                crate::panels::dock_body(app, ui, Group::Color, tab);
+                // fork(colour): upstream's Color panel itself; the dock now shows the picker face.
+                let _ = tab;
+                crate::color_panel_ui::panel(app, ui);
             }
         },
         app,

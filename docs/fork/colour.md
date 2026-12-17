@@ -1,6 +1,6 @@
 # Colour
 
-Slug: `colour` · Code tag: `fork(colour)` · Last reviewed: 2026-12-12
+Slug: `colour` · Code tag: `fork(colour)` · Last reviewed: 2026-12-17
 
 ## What Magnus sees
 
@@ -13,14 +13,19 @@ Slug: `colour` · Code tag: `fork(colour)` · Last reviewed: 2026-12-12
   HSL / OKLCH with Copy, and the open Swatches folder as tiles with +) and **Values** (an HSB
   wheel over all of Photoshop's numbers and radios, Only Web Colors, print gamut warning). The
   pipette icon makes the image the eyedropper for one sample.
-- **Brush wheel** (same entry): right-click with a painting tool shows a small HSB wheel beside
-  the brush picker that edits the foreground live, with Switch Colors and Default Colors under it
-  (the brush picker has no Colors row since 2026-12-12).
+- **One colour picker everywhere** (UPSTREAM.md › One colour picker everywhere, 2026-12-17):
+  every place that picks a colour shows the same picker face (square, tracks, value field,
+  swatch folder), applied live: the Color panel (with the foreground/background chips, swap and
+  default), the box beside the brush picker (right-click with a painting tool), the Solid Color
+  tab of a shape's Fill/Stroke box, and Shift+Alt+right-click on the canvas (opens the Color
+  Picker at the pointer instead of Photoshop's HUD square). Swatch tiles look the same in the
+  picker and in the Swatches panel (one tile, one edge colour token).
 - **Swatches by folder** (UPSTREAM.md › Swatches by folder): the Swatches panel lists folders
   (name, count, colour strip); a click opens one, with a "Folders" back row and the colours as
   tiles in three sizes. Edit… (or double-click) opens Edit Swatch (colour, hex, name, folder);
   right-click: Rename, Copy Hex, Move to, Delete; folders: Open, Rename Folder, Delete Folder
-  (asks first on a small card, since swatches have no undo). Names only need to be unique inside
+  (asks first on a small card, since swatches have no undo). Drag a folder row to reorder the
+  folders (2026-12-17). Names only need to be unique inside
   a folder: every client folder can have its own "Primary".
   Footer: tile size, New Folder, add the foreground colour, Delete.
 - **Swatches feed the open Color Picker** (UPSTREAM.md › Swatches feed the open Color Picker):
@@ -56,6 +61,10 @@ Slug: `colour` · Code tag: `fork(colour)` · Last reviewed: 2026-12-12
 - 2026-12-07: select an object and eyedrop another to copy fill, stroke colour and size, as in
   Illustrator.
 
+- 2026-12-17: Magnus: "every colour picker must be the one I built, always, everywhere"; he
+  still saw several kinds (Color panel modes, brush wheel, shape box, HUD). Approved all six
+  review items (names per folder, Delete Folder card, one tile, tokens, commands, drag folders).
+
 Must keep working: one picker face for every caller, OK/Cancel/outside-press semantics, the open
 Swatches folder shared by panel, picker and Swatch Picker, the Style Picker as one History step.
 
@@ -67,8 +76,17 @@ Swatches folder shared by panel, picker and Swatch Picker, the Style Picker as o
 fields: `__hrEyedrop` (pipette armed; `eyedrop_top` makes the canvas and the control channel
 sample only then, `sample_at` disarms after one sample), `__hrOther` (the other tool colour,
 applied on OK by `hr_popover::other_param` into the same `tools.setColors`).
-`hr_popover::wheel_hsv` is the one HSB wheel, also used by `tools/hr_brush_wheel.rs`, whose
-Switch/Default buttons run `hr_brush_popup::apply` (`ColorPick`). Upstream's `color_picker_ui::body`
+`hr_popover::wheel_hsv` is the one HSB wheel (Values tab). The face itself is
+`hr_popover::face` (`Face` = library, open folder, width, pipette, can add); the dialog's `body`
+and every live place call it. `dialogs/color_picker_ui/hr_live.rs` shows the face outside the
+dialog: `live` keeps a picker state Map in egui temp data, reseeded when the colour changes
+from outside, and returns the picked colour; `tool_colours` adds the chips, swap and default
+(`hr_brush_popup::apply`) and applies through `set_tool_colour` (`tools.setColors` with a
+per-gesture `coalesce` key, then `apply_color::foreground/background_changed`). Callers: the
+Color panel (`color_panel`, from `panels/dock.rs`), `tools/hr_brush_wheel.rs`, and
+`tools/paint_picker.rs` (Solid Color tab, via `live`). The Q wheel and the Style Picker set tool
+colours through the same command. Shift+Alt+right-press with the mouse opens the Color Picker
+(`paint_mouse.rs`); the control channel's pointer still opens upstream's HUD. Upstream's `color_picker_ui::body`
 is no longer called (its tests that click it are `#[ignore]`d, UPSTREAM.md › Tests).
 
 **Swatches.** All edits go through upstream's `swatches.*` commands; the fork adds
@@ -116,8 +134,9 @@ Eyedropper click picks `cursors::eyedropper_pick`.
 - **Own files** (delete on removal):
   - `crates/ui-egui/src/dialogs/color_picker_ui/hr_popover.rs` - the picker face, `wheel_hsv`,
     `eyedrop_armed`, `other_param`, format parsing (+ tests).
-  - `crates/ui-egui/src/tools/hr_brush_wheel.rs` - wheel beside the brush picker, Switch and
-    Default under it.
+  - `crates/ui-egui/src/dialogs/color_picker_ui/hr_live.rs` - the face outside the dialog
+    (Color panel, brush box, shape box), tool colours through `tools.setColors`.
+  - `crates/ui-egui/src/tools/hr_brush_wheel.rs` - the picker box beside the brush picker.
   - `crates/ui-egui/src/tools/hr_color_sides.rs` - Pixel and Vector colour pairs (+ tests).
   - `crates/ui-egui/src/panels/swatches_ui/hr_view.rs` - the folder Swatches panel.
   - `crates/ui-egui/src/widgets/hr_swatch_cell.rs` - one swatch tile (panel grid and picker row);
@@ -141,7 +160,15 @@ Eyedropper click picks `cursors::eyedropper_pick`.
   - `canvas/tool_input.rs` - Swatch/Style Picker in `fork_tool_event`.
   - `app/frame.rs` - `hr_color_sides::tick`; `state/tool_options.rs` - `hr_color_sides`;
     `tools.rs` - its module line.
-  - `canvas/paint_mouse.rs` - wheel beside the brush picker.
+  - `canvas/paint_mouse.rs` - picker box beside the brush picker; Shift+Alt+right-press opens
+    the Color Picker (no HUD), and then no brush picker.
+  - `panels/dock.rs` - Color tab = `hr_live::color_panel`; `panels/panel_docking.rs` - Color tab
+    has no mode menu; `panels/color_panel_ui.rs` - `panel`/`panel_menu` made `pub` (unused, kept
+    for syncs and its tests).
+  - `tools/paint_picker.rs` - Solid Color tab shows the face; `Library` fields `pub(crate)`.
+  - `tools/hr_tool_wheel.rs` `set_colour`, `tools/hr_style_picker.rs` `set_foreground` -
+    `tools.setColors`. `panels/preset_panels.rs` - `group_drop_before` `pub(crate)` (folder drag).
+  - `hr_tokens.rs` - `swatch::edge`.
   - `tools/hr_brush_popup.rs` - `ColorPick` and `apply` for the wheel's buttons (brushes' file).
   - `control/dispatch.rs` - `eyedrop_top` for automation sampling.
   - `panels/swatches_ui.rs` - `mod hr_view`, `hr_panel`, `used`, `use_swatch_in_picker`.
@@ -219,14 +246,16 @@ Eyedropper click picks `cursors::eyedropper_pick`.
 - Swatch names are unique per folder only; a command (or agent) that names a swatch without
   `group` gets the first folder's match.
 - Swatches have no undo; Delete Folder asks first (2026-12-12), deleting single swatches doesn't.
-- The panel's grid and the picker's row share one tile (`widgets/hr_swatch_cell.rs`), but keep
-  their own look per `Place` (rings, edge), sizes and tooltips; making them identical is a
-  visible change for Magnus to decide.
-- `hr_popover.rs` and `hr_view.rs` use literal sizes, radii and a few literal colours
-  (`from_white_alpha`, `from_gray(128)`) instead of tokens.
-- Style Picker's Shift-click / "next shape" and the brush wheel set the foreground directly or
-  per frame, not through one command per gesture.
-- Folder drag-reordering is gone from the new panel (stored order still honoured).
+- `hr_popover.rs` and `hr_view.rs` still use literal font sizes and some layout sizes (no font
+  size tokens yet); swatch edge and radii are shared.
+- The picker's folder dropdown lists folders in library order, not the panel's dragged order.
+- The control channel's `ui.pointer` Shift+Alt+right still opens upstream's HUD (its tests).
+- The shape Fill/Stroke box lost Photoshop's Recently Used Colors row (the face has none).
+- Upstream tests for the HUD (mouse), the old Color panel body and the Photoshop paint popover
+  are `#[ignore = "fork(colour): ..."]` (`color_hud.rs`, `canvas/paint_mouse/tests/right_click.rs`,
+  `tools/vector_ui/paint_tests.rs`, `color_panel_tests.rs` wheel fit); the Color panel tests
+  now call the unused upstream `color_panel_ui::panel`.
+- The Q wheel's hub still has its own colour disc + brightness ring (question to Magnus).
 
 ## History
 
@@ -242,3 +271,6 @@ Eyedropper click picks `cursors::eyedropper_pick`.
 - 2026-12-12 (fix round J5): Delete Folder asks on a card; swatch names unique per folder;
   Pixel and Vector keep their own colours; the brush picker's Colors row removed, Switch and
   Default under the wheel.
+- 2026-12-17: one colour picker everywhere (Color panel, brush box, shape box, Shift+Alt+right-
+  click); one swatch tile look and edge token; Style Picker and Q wheel colours through
+  `tools.setColors`; drag Swatches folders to reorder.

@@ -61,6 +61,7 @@ pub fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let table = colors(app, ui.ctx());
     let names: Vec<String> = app.session.presets.swatches.iter().map(|g| g.name.clone()).collect();
     let open = app.ui.presets_ui.hr_swatch_open.clone();
+    crate::color_picker_ui::hr_live::remember_folder(ui.ctx(), &open); // the shape Fill/Stroke box's swatch row
     let gi = if open.is_empty() { None } else { names.iter().position(|n| *n == open) };
     if gi.is_none() && !open.is_empty() {
         app.ui.presets_ui.hr_swatch_open.clear();
@@ -175,8 +176,9 @@ fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table:
             pc.text(pos2(x0, row.center().y + 8.0), Align2::LEFT_CENTER, count, FontId::proportional(11.0), t.text_dim);
             for (i, c) in colors.iter().take(shown).enumerate() {
                 let cr = Rect::from_min_size(pos2(strip_right - (shown - i) as f32 * (chip + 3.0) + 3.0, row.center().y - chip / 2.0), vec2(chip, chip));
-                p.rect_filled(cr, 4.0, *c);
-                p.rect_stroke(cr, 4.0, Stroke::new(1.0, Color32::from_white_alpha(22)), StrokeKind::Inside);
+                let rr = swatch_cell::radius(chip);
+                p.rect_filled(cr, rr, *c);
+                p.rect_stroke(cr, rr, Stroke::new(1.0, crate::hr_tokens::swatch::edge()), StrokeKind::Inside);
             }
             crate::icons::paint(ui, chev, "chevron-right", 14.0, if hovered { t.text } else { t.text_faint });
             let resp = resp.on_hover_text(tl!("Open folder"));
@@ -274,7 +276,7 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
         let label_h = if named { 18.0 } else { 0.0 };
         let rows = items.len().div_ceil(cols);
         let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), rows as f32 * (side + label_h + GAP) + 4.0), Sense::hover());
-        let radius = (side * 0.16).clamp(4.0, 9.0);
+        let radius = swatch_cell::radius(side);
         for (ii, key) in items.iter().enumerate() {
             let c = colors.get(ii).copied().unwrap_or(Color32::GRAY);
             let (cx, cy) = ((ii % cols) as f32, (ii / cols) as f32);
@@ -282,7 +284,7 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
             let hit = Rect::from_min_size(tile.min, vec2(side, side + label_h));
             let is_sel = selected.as_deref() == Some(key.as_str());
             let id = ui.scope_id().with(("hr-swatch", gi, ii));
-            let resp = swatch_cell::cell(ui, id, tile, hit, c, key, radius, is_sel, picker_hover(ui, hit, picking), swatch_cell::Place::Panel);
+            let resp = swatch_cell::cell(ui, id, tile, hit, c, key, radius, is_sel, picker_hover(ui, hit, picking));
             let p = ui.painter();
             if named {
                 let lr = Rect::from_min_size(pos2(tile.left(), tile.bottom() + 2.0), vec2(side, 14.0));
@@ -295,10 +297,7 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
                 );
             }
             let code = hex(c);
-            let resp = resp.on_hover_ui(|ui| {
-                ui.label(egui::RichText::new(key).color(t.text).size(12.0));
-                ui.label(egui::RichText::new(&code).font(crate::theme::mono(11.0)).color(t.text_dim));
-            });
+            let resp = swatch_cell::tip(resp, key, &code);
             if resp.double_clicked() {
                 edit = Some(key.clone());
             } else if resp.clicked() {

@@ -4085,6 +4085,29 @@ the same commit. Format:
 - On sync: if upstream changes `layer.pickAt`, `top_group` or how the Move press reads
   `move_auto_select`/`move_target`, keep the calls to `hr_move_select`.
 
+### One colour picker everywhere (since 2026-12-17)
+- Area: [docs/fork/colour.md](docs/fork/colour.md)
+- What: the compact Color Picker's face (square, tracks, value field, swatch folder) is the only
+  colour picker: the Color panel shows it (foreground/background chips, swap, default; no mode
+  menu), the box beside the brush picker shows it instead of the HSB wheel, a shape's Fill/Stroke
+  box shows it on its Solid Color tab (no Recently Used row or folder list), and
+  Shift+Alt+right-click on the canvas opens the Color Picker at the pointer instead of the HUD.
+  Swatch tiles have one look in picker and panel. Style Picker and Q wheel set colours through
+  `tools.setColors`. Swatches panel folders drag to reorder (stored in `group_order`).
+- Why: Magnus 2026-12-17: "all colour pickers must use the picker I built, always, everywhere";
+  and the six items of the colour review.
+- Files: new `dialogs/color_picker_ui/hr_live.rs`; `hr_popover.rs` (`Face`, `face`, `chip_pair`,
+  `swap_default`, `add_swatch`), `tools/hr_brush_wheel.rs`, `tools/paint_picker.rs`,
+  `widgets/hr_swatch_cell.rs`, `hr_tokens.rs` (`swatch`), `panels/swatches_ui/hr_view.rs`;
+  `// fork(colour):` lines in `panels/dock.rs`, `panels/panel_docking.rs`,
+  `panels/color_panel_ui.rs` (`pub`), `canvas/paint_mouse.rs`, `tools/hr_tool_wheel.rs`,
+  `tools/hr_style_picker.rs`, `panels/preset_panels.rs` (`group_drop_before` pub(crate)).
+- On sync: upstream's Color panel (`color_panel_ui::panel`), HUD (`color_hud`) and the shape
+  paint popover's solid list are no longer shown; port upstream improvements to the face if
+  wanted. Upstream tests of those are `#[ignore = "fork(colour): ..."]`; keep them ignored or
+  delete with the upstream code. If upstream changes `tools.setColors` params, update
+  `hr_live::set_tool_colour`.
+
 ### Compact color picker (since 2026-12-05)
 - Area: [docs/fork/colour.md](docs/fork/colour.md)
 - What: every Color Picker (foreground/background, type, layer styles, fills, strokes, gradient
@@ -4098,10 +4121,8 @@ the same commit. Format:
   image is the eyedropper only after the pipette icon is clicked (one sample, then off). A value
   field cycles HEX, RGB, HSL and OKLCH with Copy; the Swatches panel's open folder as tiles (same
   open folder as the panel; Alt-click sets the background; + adds to that folder); Cancel / OK.
-  A small HSB wheel sits beside the brush picker (right-click with a painting tool) and edits the
-  foreground live; under it Switch Foreground and Background Colors and Default Colors (since
-  2026-12-12, when the brush picker's Colors row with FG/BG chips was removed, and with it the
-  picker opening centred over the brush picker).
+  Beside the brush picker (right-click with a painting tool) sits the same face, live (since
+  2026-12-17, see One colour picker everywhere; before that an HSB wheel).
 - Why: Magnus picked it from the color picker comparison (artifact "Color picker options") and
   wants one picker everywhere, changed in one place; he then asked for it narrower, without the
   title, with S/B tracks instead of Wheel/Sliders tabs, closing on an outside click, no automatic

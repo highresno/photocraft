@@ -119,3 +119,13 @@ pub(crate) mod chip {
     pub(crate) const PAPER: Color32 = Color32::WHITE;
     pub(crate) const MIXED_INK: Color32 = Color32::from_gray(40);
 }
+
+/// fork(colour): swatch tiles (Swatches panel, colour picker row, folder strips): the faint inner
+/// edge that keeps a dark colour's shape on the dark panel.
+pub(crate) mod swatch {
+    use egui::Color32;
+
+    pub(crate) fn edge() -> Color32 {
+        Color32::from_white_alpha(20)
+    }
+}

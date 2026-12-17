@@ -11,7 +11,9 @@
 //! a value field that cycles HEX, RGB, HSL and OKLCH with a copy button; the Swatches panel's
 //! folders (the same open folder as the panel) with a + that adds the colour to that folder;
 //! Cancel / OK. A press outside closes it and keeps the colour (`dialogs.rs`).
-//! [`wheel_hsv`] is also the small wheel beside the brush picker (`hr_brush_wheel`).
+//! The face below the chips ([`face`]) is the same everywhere a colour is picked, not only in
+//! this dialog: the Color panel, beside the brush picker and in a shape's Fill/Stroke box show it
+//! live through [`super::hr_live`] (Magnus 2026-12-17: one colour picker, always, everywhere).
 
 use egui::{Color32, Mesh, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use photocraft_color::convert::{hsb_to_rgb, linear_to_srgb, srgb_to_linear};
@@ -75,21 +77,70 @@ fn switch_target(app: &PhotocraftApp, f: &mut Map<String, Value>, to: &str) {
     set_rgb(f, next, Keep::Nothing);
 }
 
+/// What the swatch row asked for: take a colour (`alt`: as the other tool colour), or add the
+/// current colour to the folder shown.
+pub(crate) enum RowEvent {
+    Take([f32; 3], bool),
+    Add(String),
+}
+
+/// The face every colour picker shows, in a dialog or not ([`super::hr_live`]): the tabs, then
+/// Square (field, tracks, value field, swatch row) or Values (wheel and every number).
+pub(crate) struct Face<'a> {
+    /// The swatch library the row shows.
+    pub lib: &'a crate::paint_picker::Library,
+    /// The Swatches panel's open folder, shown first.
+    pub open: &'a str,
+    pub width: f32,
+    /// The image-eyedropper icon (only a dialog can sample the image).
+    pub pipette: bool,
+    /// The swatch row's + tile.
+    pub can_add: bool,
+}
+
+/// Draw [`Face`] on picker state `f`, editing it in place.
+pub(crate) fn face(ui: &mut egui::Ui, f: &mut Map<String, Value>, face: &Face) -> Option<RowEvent> {
+    let t = Tokens::get(ui.ctx());
+    let tab = mode_row(ui, f, face.pipette, face.width);
+    if tab == "values" {
+        // A wheel on top and every number under it; no value row or swatches (the grid has #).
+        values(ui, f, face.width);
+        return None;
+    }
+    square(ui, f, face.width);
+    value_row(ui, f, face.width);
+    crate::widgets::hairline(ui);
+    swatch_row(ui, f, &t, face)
+}
+
+/// Add the picker's colour (with its inks when picked as CMYK) to swatch folder `folder`.
+pub(crate) fn add_swatch(app: &mut PhotocraftApp, f: &Map<String, Value>, folder: &str) {
+    let color = if let Some(c) = super::picked_cmyk(f) { json!({"model": "cmyk", "values": c.map(|v| v * 100.0)}) } else { json!(hex(current(f).rgb)) };
+    if let Some(r) = crate::preset_panels::run(app, "swatches.add", json!({"color": color, "group": folder})) {
+        let name = r["name"].as_str().unwrap_or_default().to_string();
+        app.ui.presets_ui.hr_swatch_open = folder.to_string();
+        app.ui.status_error = false;
+        app.ui.status = crate::i18n::fmt(tl!("Added swatch {name}"), &[("name", &name)]);
+    }
+}
+
 /// The popover's body. `Some(true)` confirms, `Some(false)` cancels.
 pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) -> Option<bool> {
     ui.set_width(WIDTH);
     ui.spacing_mut().item_spacing = vec2(6.0, 10.0);
     let t = Tokens::get(ui.ctx());
     top_row(app, ui, f, &t);
-    let tab = mode_row(ui, f);
-    if tab == "values" {
-        // A wheel on top and every number under it; no value row or swatches (the grid has #).
-        values(ui, f);
-    } else {
-        square(ui, f);
-        value_row(ui, f);
-        crate::widgets::hairline(ui);
-        swatch_folder(app, ui, f, &t);
+    let lib = crate::paint_picker::library(&app.session, ui.ctx());
+    let open = app.ui.presets_ui.hr_swatch_open.clone();
+    super::hr_live::remember_folder(ui.ctx(), &open);
+    match face(ui, f, &Face { lib: &lib, open: &open, width: WIDTH, pipette: true, can_add: true }) {
+        // Alt/Ctrl-click sets the background, as in the Swatches panel.
+        Some(RowEvent::Take(rgb, true)) if tool_target(f) == Some("foreground") => {
+            f.insert("__hrOther".into(), json!(hex(rgb)));
+        }
+        Some(RowEvent::Take(rgb, _)) => set_rgb(f, rgb, Keep::Nothing),
+        Some(RowEvent::Add(folder)) => add_swatch(app, f, &folder),
+        None => {}
     }
     let mut outcome = None;
     ui.add_space(2.0);
@@ -105,59 +156,78 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Valu
     outcome
 }
 
+/// The foreground/background chips (background behind, to the lower right), the one being edited
+/// ringed. Returns the chip clicked.
+pub(crate) fn chip_pair(ui: &mut egui::Ui, t: &Tokens, fg: [f32; 3], bg: [f32; 3], editing_bg: bool) -> Option<&'static str> {
+    let (area, _) = ui.allocate_exact_size(vec2(46.0, 44.0), Sense::hover());
+    let back = Rect::from_min_size(area.min + vec2(16.0, 14.0), vec2(30.0, 30.0));
+    let front = Rect::from_min_size(area.min, vec2(30.0, 30.0));
+    let mut chosen = None;
+    for (r, c, which, label) in [(back, bg, "background", tl!("Background color")), (front, fg, "foreground", tl!("Foreground color"))] {
+        let on = editing_bg == (which == "background");
+        let resp = ui.interact(r, ui.scope_id().with(("hr-chip", which)), Sense::click());
+        let p = ui.painter();
+        p.rect_filled(r.expand(2.0), t.radius, t.card);
+        p.rect_filled(r, t.radius, c32(c));
+        let ring = if on { Stroke::new(2.0, t.accent) } else { Stroke::new(1.0, t.field_border) };
+        p.rect_stroke(r, t.radius, ring, StrokeKind::Outside);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, label));
+        if resp.on_hover_text(tl!("Click to edit this color")).clicked() {
+            chosen = Some(which);
+        }
+    }
+    chosen
+}
+
+/// The "Editing foreground/background" label and the colour's hex under it.
+pub(crate) fn editing_label(ui: &mut egui::Ui, t: &Tokens, editing_bg: bool, rgb: [f32; 3]) {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let who = if editing_bg { tl!("Editing background") } else { tl!("Editing foreground") };
+        ui.label(egui::RichText::new(who).size(11.5).color(t.text_dim));
+        ui.label(egui::RichText::new(hex(rgb).to_uppercase()).monospace().size(12.5).color(t.text));
+    });
+}
+
+/// Swap and default black/white at the right end of a row: (swap clicked, default clicked).
+pub(crate) fn swap_default(ui: &mut egui::Ui, t: &Tokens) -> (bool, bool) {
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        let swap = crate::icons::button(ui, "arrow-left-right", 26.0, false, tl!("Switch Foreground and Background Colors (X)")).clicked();
+        let default = default_colors_button(ui, t).clicked();
+        (swap, default)
+    })
+    .inner
+}
+
 /// Foreground/background chips (tool colours only), the editing label and the new/current chip.
 fn top_row(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, t: &Tokens) {
     let rgb = current(f).rgb;
     let target = tool_target(f).map(str::to_string);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
-        if let Some(target) = &target {
-            let (fg, bg) = if target == "foreground" { (rgb, other_rgb(app, f, target)) } else { (other_rgb(app, f, target), rgb) };
-            let (area, _) = ui.allocate_exact_size(vec2(46.0, 44.0), Sense::hover());
-            let back = Rect::from_min_size(area.min + vec2(16.0, 14.0), vec2(30.0, 30.0));
-            let front = Rect::from_min_size(area.min, vec2(30.0, 30.0));
-            let mut chosen = None;
-            for (r, c, which, label) in [(back, bg, "background", tl!("Background color")), (front, fg, "foreground", tl!("Foreground color"))] {
-                let on = target == which;
-                let resp = ui.interact(r, ui.scope_id().with(("hr-chip", which)), Sense::click());
-                let p = ui.painter();
-                p.rect_filled(r.expand(2.0), 6.0, t.card);
-                p.rect_filled(r, 5.0, c32(c));
-                let ring = if on { Stroke::new(2.0, t.accent) } else { Stroke::new(1.0, t.field_border) };
-                p.rect_stroke(r, 5.0, ring, StrokeKind::Outside);
-                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, label));
-                if resp.on_hover_text(tl!("Click to edit this color")).clicked() {
-                    chosen = Some(which);
-                }
-            }
-            if let Some(to) = chosen {
-                switch_target(app, f, to);
-            }
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                let who = if target == "foreground" { tl!("Editing foreground") } else { tl!("Editing background") };
-                ui.label(egui::RichText::new(who).size(11.5).color(t.text_dim));
-                ui.label(egui::RichText::new(hex(current(f).rgb).to_uppercase()).monospace().size(12.5).color(t.text));
-            });
-        } else {
+        let Some(target) = &target else {
             ui.label(egui::RichText::new(hex(rgb).to_uppercase()).monospace().size(12.5).color(t.text));
+            return;
+        };
+        let (fg, bg) = if target == "foreground" { (rgb, other_rgb(app, f, target)) } else { (other_rgb(app, f, target), rgb) };
+        if let Some(to) = chip_pair(ui, t, fg, bg, target == "background") {
+            switch_target(app, f, to);
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            if let Some(target) = target.clone() {
-                if crate::icons::button(ui, "arrow-left-right", 26.0, false, tl!("Swap foreground and background")).clicked() {
-                    let now = current(f).rgb;
-                    let o = other_rgb(app, f, &target);
-                    f.insert("__hrOther".into(), json!(hex(now)));
-                    set_rgb(f, o, Keep::Nothing);
-                }
-                if default_colors_button(ui, t).clicked() {
-                    let (mine, theirs) = if target == "foreground" { ([0.0; 3], [1.0; 3]) } else { ([1.0; 3], [0.0; 3]) };
-                    f.insert("__hrOther".into(), json!(hex(theirs)));
-                    set_rgb(f, mine, Keep::Nothing);
-                }
-            }
-        });
+        editing_label(ui, t, tool_target(f) == Some("background"), current(f).rgb);
+        let (swap, default) = swap_default(ui, t);
+        let target = tool_target(f).unwrap_or("foreground").to_string();
+        if swap {
+            let now = current(f).rgb;
+            let o = other_rgb(app, f, &target);
+            f.insert("__hrOther".into(), json!(hex(now)));
+            set_rgb(f, o, Keep::Nothing);
+        }
+        if default {
+            let (mine, theirs) = if target == "foreground" { ([0.0; 3], [1.0; 3]) } else { ([1.0; 3], [0.0; 3]) };
+            f.insert("__hrOther".into(), json!(hex(theirs)));
+            set_rgb(f, mine, Keep::Nothing);
+        }
     });
 }
 
@@ -174,15 +244,16 @@ fn default_colors_button(ui: &mut egui::Ui, t: &Tokens) -> egui::Response {
     p.rect_stroke(b, 2.0, Stroke::new(1.0, t.icon), StrokeKind::Inside);
     p.rect_filled(a, 2.0, Color32::BLACK);
     p.rect_stroke(a, 2.0, Stroke::new(1.0, t.icon), StrokeKind::Inside);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Default black and white")));
-    resp.on_hover_text(tl!("Default black and white"))
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Default Foreground and Background Colors (D)")));
+    resp.on_hover_text(tl!("Default Foreground and Background Colors (D)"))
 }
 
-/// Segmented mode tabs and the screen eyedropper. Returns the active tab (remembered).
-fn mode_row(ui: &mut egui::Ui, f: &mut Map<String, Value>) -> String {
+/// Segmented mode tabs and (with `pipette`) the image eyedropper. Returns the active tab
+/// (remembered).
+fn mode_row(ui: &mut egui::Ui, f: &mut Map<String, Value>, pipette: bool, w: f32) -> String {
     let t = Tokens::get(ui.ctx());
     let mut tab: String = ui.ctx().data_mut(|d| d.get_persisted::<String>(tab_id())).unwrap_or_else(|| "square".into());
-    ui.horizontal(|ui| {
+    ui.allocate_ui_with_layout(vec2(w, 28.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
         let (bar, _) = ui.allocate_exact_size(vec2(TABS.len() as f32 * 32.0 + 4.0, 28.0), Sense::hover());
         ui.painter().rect_filled(bar, 14.0, t.field);
         for (i, (key, label)) in TABS.iter().enumerate() {
@@ -206,6 +277,9 @@ fn mode_row(ui: &mut egui::Ui, f: &mut Map<String, Value>) -> String {
                 tab = (*key).to_string();
                 ui.ctx().data_mut(|d| d.insert_persisted(tab_id(), tab.clone()));
             }
+        }
+        if !pipette {
+            return;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // The image is the eyedropper only after this is clicked (one sample, then off).
@@ -244,13 +318,13 @@ fn marker(p: &egui::Painter, at: egui::Pos2, fill: [f32; 3]) {
 
 /// The 2D field for the chosen component (`__mode`, H by default: saturation across, brightness
 /// up) with its component as a horizontal track below.
-fn square(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
+fn square(ui: &mut egui::Ui, f: &mut Map<String, Value>, w: f32) {
     let t = Tokens::get(ui.ctx());
     let mode = f.get("__mode").and_then(Value::as_str).unwrap_or("h").to_string();
     let now = current(f);
     let (rgb, hsv, lab) = (now.rgb, now.hsv, now.lab);
     let (fx, fy, fz) = locate(&mode, hsv, rgb, lab);
-    let (field, resp) = ui.allocate_exact_size(vec2(WIDTH, FIELD_H), Sense::click_and_drag());
+    let (field, resp) = ui.allocate_exact_size(vec2(w, FIELD_H), Sense::click_and_drag());
     ui.painter().add(grid_mesh(field, 32, |x, y| field_color(&mode, fz, x, y)));
     ui.painter().rect_stroke(field, 4.0, Stroke::new(1.0, t.field_border), StrokeKind::Inside);
     let at = pos2(field.left() + fx * field.width(), field.top() + fy * field.height());
@@ -266,7 +340,7 @@ fn square(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         };
         set_rgb(f, c, keep);
     }
-    if let Some(z) = track(ui, ui.scope_id().with("hr-square-track"), WIDTH, fz, |z| slider_color(&mode, z, hsv, rgb, lab)) {
+    if let Some(z) = track(ui, ui.scope_id().with("hr-square-track"), w, fz, |z| slider_color(&mode, z, hsv, rgb, lab)) {
         let h = match mode.as_str() {
             "h" => Some([z * 360.0, hsv[1], hsv[2]]),
             "s" => Some([hsv[0], z, hsv[2]]),
@@ -291,7 +365,7 @@ fn square(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 h
             };
             let v = hsv.get(i).copied().unwrap_or(0.0);
-            if let Some(z) = track(ui, ui.scope_id().with(("hr-square-sb", i)), WIDTH, v, |z| hsb_to_rgb(with(z))) {
+            if let Some(z) = track(ui, ui.scope_id().with(("hr-square-sb", i)), w, v, |z| hsb_to_rgb(with(z))) {
                 let h = with(z);
                 set_rgb(f, hsb_to_rgb(h), Keep::Hsv(h));
             }
@@ -345,13 +419,13 @@ pub fn wheel_hsv(ui: &mut egui::Ui, id: egui::Id, hsv: [f32; 3], side: f32, widt
 
 /// Every number at once (HSB, RGB, Lab, CMYK, hex), as in Photoshop's dialog; the radio picks
 /// what the square shows. Only Web Colors lives here too.
-fn values(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
+fn values(ui: &mut egui::Ui, f: &mut Map<String, Value>, w: f32) {
     let mode = f.get("__mode").and_then(Value::as_str).unwrap_or("h").to_string();
     // The dialog's own fields focus the hex box the first time they show; in a popover that
     // would steal the keyboard every time this tab opens.
     f.insert("__focused".into(), json!(true));
     let hsv = current(f).hsv;
-    if let Some(n) = wheel_hsv(ui, ui.scope_id().with("hr-values-wheel"), hsv, 140.0, WIDTH) {
+    if let Some(n) = wheel_hsv(ui, ui.scope_id().with("hr-values-wheel"), hsv, 140.0, w) {
         set_rgb(f, hsb_to_rgb(n), Keep::Hsv(n));
     }
     let now = current(f);
@@ -450,7 +524,7 @@ fn parse(text: &str, fmt: usize) -> Option<[f32; 3]> {
 }
 
 /// Format button (cycles HEX, RGB, HSL, OKLCH), the value, and Copy.
-fn value_row(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
+fn value_row(ui: &mut egui::Ui, f: &mut Map<String, Value>, w: f32) {
     let t = Tokens::get(ui.ctx());
     let mut fmt: usize = ui.ctx().data_mut(|d| d.get_persisted::<usize>(format_id())).unwrap_or(0).min(FORMATS.len() - 1);
     let rgb = current(f).rgb;
@@ -466,7 +540,7 @@ fn value_row(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         let focused = ui.memory(|m| m.has_focus(id));
         let shown = format(rgb, fmt);
         let mut text = if focused { ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| shown.clone()) } else { shown.clone() };
-        let r = widgets::text_field_ex(ui, id, &mut text, "", WIDTH - 56.0 - 26.0 - 12.0, true, Some(32)).accessible_name(tl!("Color value"));
+        let r = widgets::text_field_ex(ui, id, &mut text, "", w - 56.0 - 26.0 - 12.0, true, Some(32)).accessible_name(tl!("Color value"));
         if r.has_focus() {
             ui.data_mut(|d| d.insert_temp(id, text.clone()));
         } else {
@@ -486,87 +560,57 @@ fn value_row(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
 
 // ------------------------------------------------------------------ swatches
 
-/// The Swatches panel's open folder (else the first), as a row of tiles: a click takes the
-/// colour, Alt-click sets the other tool colour, + adds the colour to this folder.
-fn swatch_folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, t: &Tokens) {
-    let names: Vec<String> = app.session.presets.swatches.iter().map(|g| g.name.clone()).collect();
-    if names.is_empty() {
-        return;
+/// The swatch folder shown (picked in the row's menu, else the Swatches panel's open one, else the
+/// first), as a row of tiles: a click takes the colour (Alt/Ctrl: as the other tool colour), +
+/// adds the colour to this folder. The folder picked here is kept in `__hrFolder`.
+fn swatch_row(ui: &mut egui::Ui, f: &mut Map<String, Value>, t: &Tokens, face: &Face) -> Option<RowEvent> {
+    let groups = &face.lib.swatches;
+    if groups.is_empty() {
+        return None;
     }
-    let open = app.ui.presets_ui.hr_swatch_open.clone();
-    let mut folder = if names.contains(&open) { open } else { names.first().cloned().unwrap_or_default() };
-    ui.horizontal(|ui| {
+    let has = |n: &str| groups.iter().any(|g| g.name == n);
+    let picked = f.get("__hrFolder").and_then(Value::as_str).filter(|n| has(n)).map(str::to_string);
+    let mut folder = picked.or_else(|| has(face.open).then(|| face.open.to_string())).or_else(|| groups.first().map(|g| g.name.clone())).unwrap_or_default();
+    let w = face.width;
+    ui.allocate_ui_with_layout(vec2(w, 26.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         let (icon, _) = ui.allocate_exact_size(vec2(16.0, 26.0), Sense::hover());
         crate::icons::paint(ui, icon, "folder", 15.0, t.text_dim);
-        let options: Vec<(String, &str)> = names.iter().map(|n| (n.clone(), n.as_str())).collect();
-        if widgets::dropdown(ui, "hr-cp-folder", tl!("Swatch folder"), &mut folder, &options, WIDTH - 22.0 - 70.0) {
-            app.ui.presets_ui.hr_swatch_open = folder.clone();
+        let options: Vec<(String, &str)> = groups.iter().map(|g| (g.name.clone(), g.name.as_str())).collect();
+        if widgets::dropdown(ui, "hr-cp-folder", tl!("Swatch folder"), &mut folder, &options, w - 22.0 - 70.0) {
+            f.insert("__hrFolder".into(), json!(folder));
         }
-        let count = app.session.presets.swatches.iter().find(|g| g.name == folder).map_or(0, |g| g.items.len());
+        let count = groups.iter().find(|g| g.name == folder).map_or(0, |g| g.items.len());
         let n = crate::i18n::trn(crate::i18n::current(), count as u64, "{n} color", "{n} colors");
         ui.label(egui::RichText::new(crate::i18n::fmt(&n, &[("n", &count.to_string())])).size(11.5).color(t.text_dim));
     });
-    let conv = photocraft_engine::presets::swatches::SwatchConv::new(&app.session);
-    let items: Vec<(String, [f32; 3])> = app
-        .session
-        .presets
-        .swatches
-        .iter()
-        .find(|g| g.name == folder)
-        .map(|g| g.items.iter().map(|s| (s.name.clone(), conv.rgb(&s.color))).collect())
-        .unwrap_or_default();
+    let items: &[(String, Color32, [f32; 3])] = groups.iter().find(|g| g.name == folder).map_or(&[], |g| g.items.as_slice());
     let now = hex(current(f).rgb);
-    let per_row = ((WIDTH + GAP) / (TILE + GAP)).floor().max(1.0) as usize;
-    let total = items.len() + 1;
-    let rows = total.div_ceil(per_row);
-    let (area, _) = ui.allocate_exact_size(vec2(WIDTH, rows as f32 * (TILE + GAP) - GAP), Sense::hover());
-    let mut take: Option<([f32; 3], bool)> = None;
-    let mut add = false;
+    let per_row = ((w + GAP) / (TILE + GAP)).floor().max(1.0) as usize;
+    let total = items.len() + usize::from(face.can_add);
+    let rows = total.div_ceil(per_row).max(1);
+    let (area, _) = ui.allocate_exact_size(vec2(w, rows as f32 * (TILE + GAP) - GAP), Sense::hover());
+    let mut out = None;
     for k in 0..total {
         let (x, y) = ((k % per_row) as f32, (k / per_row) as f32);
         let r = Rect::from_min_size(area.min + vec2(x * (TILE + GAP), y * (TILE + GAP)), vec2(TILE, TILE));
         let id = ui.scope_id().with(("hr-tile", k));
         match items.get(k) {
-            Some((name, rgb)) => {
-                use crate::widgets::hr_swatch_cell::{Place, cell};
-                let resp = cell(ui, id, r, r, c32(*rgb), name, 5.0, hex(*rgb) == now, false, Place::Row);
+            Some((name, c, rgb)) => {
+                let resp = crate::widgets::hr_swatch_cell::cell(ui, id, r, r, *c, name, crate::widgets::hr_swatch_cell::radius(TILE), hex(*rgb) == now, false);
                 let alt = ui.input(|i| i.modifiers.alt || i.modifiers.command);
-                if resp.on_hover_text(format!("{name}  {}", hex(*rgb).to_uppercase())).clicked() {
-                    take = Some((*rgb, alt));
+                if crate::widgets::hr_swatch_cell::tip(resp, name, &hex(*rgb)).clicked() {
+                    out = Some(RowEvent::Take(*rgb, alt));
                 }
             }
             None => {
-                let resp = ui.interact(r, id, Sense::click());
-                let p = ui.painter();
-                let ink = if resp.hovered() { t.text } else { t.text_dim };
-                p.rect_stroke(r.shrink(0.5), 5.0, Stroke::new(1.0, ink), StrokeKind::Inside);
-                p.text(r.center(), egui::Align2::CENTER_CENTER, "+", egui::FontId::proportional(15.0), ink);
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Add this color to the folder")));
-                if resp.on_hover_text(tl!("Add this color to the folder")).clicked() {
-                    add = true;
+                if crate::widgets::hr_swatch_cell::add_tile(ui, id, r, tl!("Add this color to the folder")).clicked() {
+                    out = Some(RowEvent::Add(folder.clone()));
                 }
             }
         }
     }
-    if let Some((rgb, alt)) = take {
-        match tool_target(f).map(str::to_string) {
-            // Alt/Ctrl-click sets the background, as in the Swatches panel.
-            Some(target) if alt && target == "foreground" => {
-                f.insert("__hrOther".into(), json!(hex(rgb)));
-            }
-            _ => set_rgb(f, rgb, Keep::Nothing),
-        }
-    }
-    if add {
-        let color = if let Some(c) = super::picked_cmyk(f) { json!({"model": "cmyk", "values": c.map(|v| v * 100.0)}) } else { json!(now) };
-        if let Some(r) = crate::preset_panels::run(app, "swatches.add", json!({"color": color, "group": folder})) {
-            let name = r["name"].as_str().unwrap_or_default().to_string();
-            app.ui.presets_ui.hr_swatch_open = folder;
-            app.ui.status_error = false;
-            app.ui.status = crate::i18n::fmt(tl!("Added swatch {name}"), &[("name", &name)]);
-        }
-    }
+    out
 }
 
 /// OK with the foreground/background chips: the other tool colour the person changed in the

@@ -1,13 +1,13 @@
 //! Photoshop's Fill and Stroke popover for shapes (the options bar's Fill/Stroke swatches and the
 //! Properties panel's Appearance, [`crate::shape_paint_ui::swatch`]): the paint type along the top
-//! (No Color, Solid Color, Gradient, Pattern) with the Color Picker button at the right, then the
-//! Recently Used Colors row and the swatch library in folders for Solid Color, or the Gradient tab
-//! ([`crate::shape_gradient_ui`]) for Gradient.
+//! (No Color, Solid Color, Gradient, Pattern) with the Color Picker button at the right, then, for
+//! Solid Color, the face of Magnus's compact Color Picker (fork(colour): square, values and swatch
+//! folders through [`crate::color_picker_ui::hr_live`], the same face as everywhere), or the
+//! Gradient tab ([`crate::shape_gradient_ui`]) for Gradient.
 //!
-//! The Color Picker button opens the full Color Picker dialog (HSB, RGB, Lab, CMYK, hex and the
-//! eyedropper); the popover only reports it ([`PaintChange::OpenPicker`]), since opening a dialog
-//! needs the app. Recently Used Colors live in `Preferences::recent_colors`, so they survive a
-//! restart.
+//! The Color Picker button opens the full Color Picker dialog (with the eyedropper); the popover
+//! only reports it ([`PaintChange::OpenPicker`]), since opening a dialog needs the app. Recently
+//! Used Colors still live in `Preferences::recent_colors` ([`remember`]).
 
 use std::sync::Arc;
 
@@ -26,8 +26,6 @@ const CELL: f32 = 16.0;
 const GAP: f32 = 2.0;
 /// The popover's content width: fifteen cells and their gaps.
 const WIDTH: f32 = MAX_RECENT as f32 * (CELL + GAP) - GAP;
-/// Height of the swatch folders' scrolling list.
-const LIST_HEIGHT: f32 = 200.0;
 /// Height of a type button along the top.
 const TYPE_BUTTON: f32 = 26.0;
 
@@ -42,15 +40,14 @@ enum Kind {
 
 /// A folder of the library: its name and (name, display colour, sRGB) per swatch.
 pub(crate) struct SwatchGroup {
-    name: String,
-    items: Vec<(String, Color32, [f32; 3])>,
+    pub(crate) name: String,
+    pub(crate) items: Vec<(String, Color32, [f32; 3])>,
 }
 
-/// What the Solid Color tab lists, cached per library revision, colour settings and recent
-/// colours (see [`library`]).
+/// The swatch folders the colour faces list, cached per library revision and colour settings
+/// (see [`library`]).
 pub(crate) struct Library {
-    recent: Vec<[f32; 3]>,
-    swatches: Vec<SwatchGroup>,
+    pub(crate) swatches: Vec<SwatchGroup>,
 }
 
 /// The Recently Used Colors, newest first (at most [`MAX_RECENT`]; unreadable entries skipped).
@@ -82,8 +79,7 @@ fn c32(c: [f32; 3]) -> Color32 {
 /// frame costs a lookup.
 pub(crate) fn library(session: &photocraft_engine::Session, ctx: &egui::Context) -> Arc<Library> {
     let c = &session.color.settings;
-    let recent = &session.prefs().recent_colors;
-    let key = egui::Id::unique(("paint-picker-library", session.presets.rev, &c.working_rgb, &c.working_cmyk, &c.working_gray, recent));
+    let key = egui::Id::unique(("paint-picker-library", session.presets.rev, &c.working_rgb, &c.working_cmyk, &c.working_gray));
     if let Some(v) = ctx.data(|d| d.get_temp::<Arc<Library>>(key)) {
         return v;
     }
@@ -104,7 +100,7 @@ pub(crate) fn library(session: &photocraft_engine::Session, ctx: &egui::Context)
                 .collect(),
         })
         .collect();
-    let lib = Arc::new(Library { recent: recent_colors(session), swatches });
+    let lib = Arc::new(Library { swatches });
     ctx.data_mut(|d| {
         // Only the newest table is kept.
         let latest = egui::Id::unique("paint-picker-library-key");
@@ -204,49 +200,6 @@ fn picker_button(ui: &mut egui::Ui) -> bool {
     resp.on_hover_text(label).clicked()
 }
 
-/// One swatch cell; true when clicked.
-fn cell(ui: &mut egui::Ui, color: Color32, label: &str, selected: bool) -> bool {
-    let t = Tokens::get(ui.ctx());
-    let (r, resp) = ui.allocate_exact_size(vec2(CELL, CELL), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
-    ui.painter().rect_filled(r, 0.0, color);
-    if selected || resp.hovered() || resp.has_focus() {
-        ui.painter().rect_stroke(r, 0.0, Stroke::new(1.5, if selected { t.accent } else { t.text }), StrokeKind::Inside);
-    }
-    resp.on_hover_text(label).clicked()
-}
-
-/// A folder row (disclosure triangle, folder icon, name); flips `open` when clicked.
-fn folder_row(ui: &mut egui::Ui, name: &str, open: &mut bool) {
-    let t = Tokens::get(ui.ctx());
-    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::DisclosureTriangle, ui.is_enabled(), *open, name));
-    if resp.hovered() {
-        ui.painter().rect_filled(r, t.radius_sm, t.hover);
-    }
-    let chevron = Rect::from_min_size(r.min + vec2(4.0, 4.0), vec2(16.0, 16.0));
-    crate::icons::paint(ui, chevron, if *open { "chevron-down" } else { "chevron-right" }, 12.0, t.text_dim);
-    let folder = Rect::from_min_size(r.min + vec2(22.0, 3.0), vec2(18.0, 18.0));
-    crate::icons::paint(ui, folder, "folder", 16.0, t.text_dim);
-    ui.painter().text(pos2(r.left() + 46.0, r.center().y), egui::Align2::LEFT_CENTER, name, egui::FontId::proportional(12.5), t.text);
-    if resp.clicked() {
-        *open = !*open;
-    }
-}
-
-/// A wrapped grid of `n` cells drawn by `draw`, `WIDTH` wide.
-fn grid(ui: &mut egui::Ui, n: usize, mut draw: impl FnMut(&mut egui::Ui, usize)) {
-    ui.scope(|ui| {
-        ui.set_max_width(WIDTH);
-        ui.spacing_mut().item_spacing = vec2(GAP, GAP);
-        ui.horizontal_wrapped(|ui| {
-            for i in 0..n {
-                draw(ui, i);
-            }
-        });
-    });
-}
-
 /// The popover's body for a paint (`fill`; `None` is No Color) of swatch `id`. `original` is the
 /// solid colour a pick keeps the alpha of; `gradients` feeds the Gradient tab.
 pub(crate) fn body(
@@ -257,7 +210,6 @@ pub(crate) fn body(
     gradients: &GradientChoices,
     id: egui::Id,
 ) -> Option<PaintChange> {
-    let t = Tokens::get(ui.ctx());
     let mut out = None;
     let current = kind_of(fill);
     // The tab on show: the paint's own type when the popover opens, then the one clicked.
@@ -303,59 +255,24 @@ pub(crate) fn body(
                 out = Some(PaintChange::Gradient(edited));
             }
         }
-        // With No Color the colours still show, as in Photoshop: a click makes the paint solid.
+        // fork(colour): Solid Color shows the Color Picker's own face, applied live, as every
+        // colour picker in the app (UPSTREAM.md › One colour picker everywhere). With No Color it
+        // shows too: a pick makes the paint solid.
         (Kind::Solid | Kind::None, _) => {
-            ui.label(egui::RichText::new(tl!("Recently Used Colors")).color(t.text_dim).size(12.0));
-            ui.add_space(2.0);
-            // One row, kept the same height while it is still empty.
-            ui.allocate_ui(vec2(WIDTH, CELL), |ui| {
-                ui.set_min_height(CELL);
-                grid(ui, lib.recent.len(), |ui, i| {
-                    let Some(&rgb) = lib.recent.get(i) else { return };
-                    let selected = solid_now.is_some_and(|c| crate::color_picker_ui::hex(c) == crate::color_picker_ui::hex(rgb));
-                    if cell(ui, c32(rgb), &crate::color_picker_ui::hex(rgb), selected) {
-                        out = Some(PaintChange::Color([rgb[0], rgb[1], rgb[2], original[3]]));
-                    }
-                });
-            });
-            ui.add_space(6.0);
-            folders(ui, &lib.swatches, |ui, g, i| {
-                let Some((name, color, rgb)) = g.items.get(i) else { return };
-                let selected = solid_now.is_some_and(|c| crate::color_picker_ui::hex(c) == crate::color_picker_ui::hex(*rgb));
-                if cell(ui, *color, name, selected) {
-                    out = Some(PaintChange::Color([rgb[0], rgb[1], rgb[2], original[3]]));
-                }
-            });
+            use crate::color_picker_ui::{hr_live, hr_popover};
+            let open = hr_live::shown_folder(ui.ctx());
+            let cfg = hr_popover::Face { lib, open: &open, width: WIDTH, pipette: false, can_add: false };
+            let rgb = solid_now.unwrap_or([original[0], original[1], original[2]]);
+            let live = hr_live::live(ui, id.with("hr-live-face"), rgb, &cfg);
+            if let Some(c) = live.color.or(live.other) {
+                out = Some(PaintChange::Color([c[0], c[1], c[2], original[3]]));
+            }
         }
         // The Gradient type was just clicked: the gradient shows once the paint holds it.
         _ => {}
     }
     ui.data_mut(|d| d.insert_temp(tab_id, (current, tab)));
     out
-}
-
-/// The swatch library's folders in a scrolling list, each opening to a grid of its swatches.
-fn folders(ui: &mut egui::Ui, groups: &[SwatchGroup], mut item: impl FnMut(&mut egui::Ui, &SwatchGroup, usize)) {
-    let t = Tokens::get(ui.ctx());
-    egui::Frame::new().fill(t.field).corner_radius(t.radius_sm).inner_margin(4.0).show(ui, |ui| {
-        // A fixed height, as Photoshop's list: opening a folder scrolls instead of growing the
-        // popover under the pointer.
-        egui::ScrollArea::vertical().max_height(LIST_HEIGHT).min_scrolled_height(LIST_HEIGHT).auto_shrink([false, false]).show(ui, |ui| {
-            ui.set_width(WIDTH - 8.0);
-            ui.spacing_mut().item_spacing.y = 2.0;
-            for (gi, g) in groups.iter().enumerate() {
-                let (name, n) = (&g.name, g.items.len());
-                let open_id = ui.scope_id().with(("paint-picker-folder", gi, name));
-                let mut open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
-                folder_row(ui, name, &mut open);
-                ui.data_mut(|d| d.insert_temp(open_id, open));
-                if open {
-                    ui.indent(open_id, |ui| grid(ui, n, |ui, i| item(ui, g, i)));
-                    ui.add_space(4.0);
-                }
-            }
-        });
-    });
 }
 
 #[cfg(test)]

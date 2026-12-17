@@ -1655,10 +1655,10 @@ fn panel_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, panel: &str) {
             crate::swatches_ui::panel_menu(app, ui);
             ui.separator();
         }
-        "color" => {
-            crate::color_panel_ui::panel_menu(app, ui);
-            ui.separator();
-        }
+        // fork(colour): the Color panel is the Color Picker's face, so Photoshop's panel modes and
+        // ramps are gone from its menu; copying the value is the face's Copy (UPSTREAM.md › One
+        // colour picker everywhere).
+        "color" => {}
         "history" => {
             crate::history_menu_ui::panel_menu(app, ui);
             ui.separator();
