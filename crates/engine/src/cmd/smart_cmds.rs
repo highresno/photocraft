@@ -457,6 +457,7 @@ pub fn specs() -> Vec<CommandSpec> {
 }
 
 mod hr_incremental; // fork(live-effects): partial re-renders of long Effects lists
+pub(crate) mod hr_budget; // fork(live-effects): Effects caches sized by RAM
 
 /// fork(pixel-effects): put `stack` in place of the layer's filter stack, as one History step that re-renders
 /// it like any filter edit (Blur's type switch, UPSTREAM.md › One Blur effect).

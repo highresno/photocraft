@@ -55,6 +55,18 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Effect caches sized by RAM (since 2026-12-17)
+- What: the caches that keep Effects fast (rendered stages, partial re-render memory, the pictures
+  under Adjustment Layers) take a share of the computer's RAM instead of fixed sizes: stages 1/16
+  (768 MB to 6 GB), partial re-renders 1/8 (3 GB to 12 GB, 16 lists instead of 8), pictures below
+  Adjustment Layers 1/32 (400 MB to 3 GB). Never less than before.
+- Why: Magnus (2026-12-17, Adjustment Layer fixes): on a big PC several 24 MP layers with long
+  Effects lists pushed each other out of the fixed caches and rendered again from nothing.
+- Files: `crates/engine/src/cmd/smart_cmds/hr_budget.rs` (new), `smart_cmds.rs` (mod line),
+  `smart_cmds/stack_cache.rs` (`BUDGET` const → `hr_budget::stages()`),
+  `smart_cmds/hr_incremental.rs` (`BUDGET` → `hr_budget::incremental()`, `LISTS` 16).
+- On sync: if upstream changes `stack_cache`'s budget, keep the call to `hr_budget::stages()`.
+
 ### Adjustments are live effects (since 2026-12-17)
 - What: Curves, Levels, Hue/Saturation and the other adjustments live only as live effects, in
   Effects › Pixel › Adjustments (first in the tab, Image › Adjustments' old order and separators;

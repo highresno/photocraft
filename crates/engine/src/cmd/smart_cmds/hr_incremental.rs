@@ -41,11 +41,7 @@ struct Memo {
 }
 
 static MEMOS: Mutex<Vec<Memo>> = Mutex::new(Vec::new());
-const LISTS: usize = 8;
-#[cfg(not(target_arch = "wasm32"))]
-const BUDGET: usize = 3 << 30;
-#[cfg(target_arch = "wasm32")]
-const BUDGET: usize = 256 << 20;
+const LISTS: usize = 16; // fork(live-effects): one per Adjustment Layer in a stack too
 
 /// What a render of one Effects list knows: what the stages need besides their input.
 pub(super) struct Run<'a> {
@@ -168,7 +164,7 @@ fn memo(sm: &SmartObject, placed_key: StageKey, placed: Option<Stage>, rel: &[St
     let mut kept = Vec::with_capacity(outs.len());
     for st in outs {
         let b = stack_cache::surface_bytes(&st.surface);
-        if bytes.saturating_add(b) > BUDGET {
+        if bytes.saturating_add(b) > super::hr_budget::incremental() {
             break;
         }
         bytes += b;
@@ -181,7 +177,7 @@ fn memo(sm: &SmartObject, placed_key: StageKey, placed: Option<Stage>, rel: &[St
 }
 
 fn trim(memos: &mut Vec<Memo>) {
-    while memos.len() > LISTS || memos.iter().map(|m| m.bytes).sum::<usize>() > BUDGET {
+    while memos.len() > LISTS || memos.iter().map(|m| m.bytes).sum::<usize>() > super::hr_budget::incremental() {
         memos.remove(0);
     }
 }

@@ -29,11 +29,8 @@ struct Entry {
 /// Most recently used last.
 static STAGES: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
 const ENTRIES: usize = 64;
-/// Accounted tile bytes; a stage larger than this on its own isn't kept.
-#[cfg(not(target_arch = "wasm32"))]
-pub const BUDGET: usize = 768 << 20;
-#[cfg(target_arch = "wasm32")]
-pub const BUDGET: usize = 256 << 20;
+// Accounted tile bytes; a stage larger than this on its own isn't kept.
+// fork(live-effects): sized by the RAM (hr_budget, UPSTREAM.md › Effect caches sized by RAM).
 
 /// The first stage: what placing `bytes` (the source contents) through the smart object's
 /// transform, warp or perspective gives at pixel format `fmt` on `canvas`.
@@ -67,13 +64,13 @@ pub(super) fn get(key: &StageKey) -> Option<Stage> {
 
 pub(super) fn put(key: StageKey, stage: &Stage) {
     let bytes = surface_bytes(&stage.surface);
-    if bytes > BUDGET {
+    if bytes > super::hr_budget::stages() {
         return;
     }
     let mut c = STAGES.lock().unwrap_or_else(PoisonError::into_inner);
     c.retain(|e| e.key != key);
     c.push(Entry { key, stage: stage.clone(), bytes });
-    while c.len() > ENTRIES || c.iter().map(|e| e.bytes).sum::<usize>() > BUDGET {
+    while c.len() > ENTRIES || c.iter().map(|e| e.bytes).sum::<usize>() > super::hr_budget::stages() {
         c.remove(0);
     }
 }
