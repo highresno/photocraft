@@ -55,7 +55,9 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Adjustments (Effects › Pixel group: Curves, Levels …) | `image.adjustments.*` live effects | `crates/ui-egui/src/menus/hr_adjust_menu.rs` | Image › Adjustments (gone 2026-12-17) |
 | Adjustment layer (Photoshop kind) | `LayerContent::Adjustment` (only while a file opens and in PSD saves; opened ones become Adjustment Layers, `hr_adjust_layers`) | `crates/doc` | Curves Layer, Levels Layer … (gone 2026-12-17) |
 | Smart Object | `LayerContent::Smart` | `crates/doc` | kind chip SMO |
-| Reset Transform (also for images) | `layer.smartObjects.resetTransform`, `hr_orient_cmds` | Properties › Transform, right-click, Layer › Smart Objects | search: Reset Image, Reset Rotation |
+| Transform panel (Position, Rotation, Scale, Size, Pivot) | `window.panel.transform`, `layer.hrPlace`, `cmd/hr_placement.rs` | Window › Transform, `panels/hr_transform_panel.rs` | Blender: N panel › Transform (Location, Dimensions); AE: Anchor Point; was Properties › Transform until 2026-12-17 |
+| Pivot | `hrphoto:pivot` (pixel layers), the stored pose's position (others) | Transform panel, `hr_placement` | Blender: Origin; AE: Anchor Point |
+| Reset Transform (also for images) | `layer.smartObjects.resetTransform`, `hr_orient_cmds` | Transform panel, right-click, Layer › Smart Objects | search: Reset Image, Reset Rotation |
 | Original (an image keeps its original) / Keep Quality When Transforming | `Layer::hr_xform` (`PixelXform`), `general.keepQualityOnTransform` | `crates/engine/src/hr_xform.rs`, docs/fork/transform.md | Affinity: non-destructive pixel layer transforms; replaced auto Smart Object on Free Transform (2026-12-07) |
 | Move tool box (Show Transform Controls) | `hr_move_live`, `hr_move_show_transform` | `tools/transform_tool/hr_move_live.rs` | Illustrator: Selection tool bounding box |
 | Fill layer | `LayerContent::Fill` | `crates/doc` | kind chip FIL |

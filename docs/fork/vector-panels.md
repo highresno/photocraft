@@ -114,7 +114,7 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
     layer above).
   - Also calling in from other areas: `panels/layers.rs` `header_targets` (`direct_picks`,
     layers-panel), `tools/hr_tool_wheel.rs`, `tools/hr_style_picker.rs`, `hr_mask_props.rs`,
-    `hr_xform_props.rs`, `hr_linked_ui.rs` (`icon_button`/`hint`).
+    `hr_transform_panel.rs`, `hr_linked_ui.rs` (`icon_button`/`hint`).
 - **Data and settings**: no doc or `.pcraft` fields. egui-persisted UI memory under
   `hr-vector-panels`: `pf-options` (precision, remove redundant, remove unpainted), `pf-last`
   (Repeat), `align-to`, `align-spacing`. Upstream `ToolOptions` fields used as the next shape's

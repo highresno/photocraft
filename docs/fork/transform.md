@@ -1,6 +1,6 @@
 # Transform
 
-Slug: `transform` · Code tag: `fork(transform)` · Last reviewed: 2026-12-12
+Slug: `transform` · Code tag: `fork(transform)` · Last reviewed: 2026-12-17
 
 ## What Magnus sees
 
@@ -18,9 +18,16 @@ Slug: `transform` · Code tag: `fork(transform)` · Last reviewed: 2026-12-12
 - **Turned box.** A turned image or smart object shows its box along its own edges, in Free
   Transform and in the Move tool's box, so the options bar's W/H/angle are relative to the
   original. Warp first makes the box upright. (Reset Transform and turned box)
-- **Properties › Transform** on such a layer: "Original: W × H px", W and H in % of the original
-  (linked), the angle, and a **Reset Transform** button (back to 100 %, unturned, centred where it
-  is; no loss). (Reset Transform and turned box)
+- **Window › Transform** (a tab beside Properties; Search: N Panel, Location, Anchor Point…):
+  the active layer's own **Position** X/Y (where its pivot is, from the top-left of its
+  artboard, in the rulers' unit), **Rotation**, **Scale** X/Y in % of the original (linked by
+  default), **Size** W × H (typing it sets Scale), **Pivot** X/Y (offset from the layer's centre in
+  its original pixels; moving it leaves the layer still) with **Center Pivot**, then "Original: W ×
+  H px" and **Reset Transform** (back to 100 %, unturned, centred where it is; no loss). Painting,
+  filters and point edits don't change the numbers. Every layer kind but adjustment, fill,
+  artboard and frame layers. In Animation mode the Position, Rotation and Scale fields key with K
+  (both Scale fields key the one Scale track for now). Properties has no Transform section and no
+  X/Y/W/H any more. (Transform panel; Reset Transform and turned box)
 - **Reset Transform** also in the right-click menu (and Layer › Smart Objects, Search: Reset
   Image, Reset Rotation, Reset Scale, Original Size, Restore Original). On a pixel layer it is
   offered only while the layer is scaled, turned, skewed or bent. (Reset Transform and turned box;
@@ -91,8 +98,18 @@ gets document `rect`/`quad`); `flatten` before Warp. `canvas/transform_controls.
 hit-tests the Move tool's box as a quad. `tools/transform_tool/hr_move_live.rs`: a handle press
 opens upstream's Free Transform session with `quick` (capped 2048 texel preview, no covering
 layers) and sets `frame_tool.auto_transform`, so the canvas commits on release; `live()` keeps the
-Move options bar and the Illustrator-style modifiers (`drag_modes.rs`). `panels/hr_xform_props.rs`
-adds the % / angle / Reset rows under Properties › Transform.
+Move options bar and the Illustrator-style modifiers (`drag_modes.rs`). 
+
+**Transform panel** (`crates/engine/src/cmd/hr_placement.rs`, `panels/hr_transform_panel.rs`):
+`hr_placement::read` gives a `Placement` (pos, rotation, scale X/Y, base size, pivot offset).
+Pixel layers: `hr_orient_cmds::of` + `hr_anim::pivot` (original's pixels), or the content's
+centre at 100 % before they have an original. Other kinds: `hr_anim::stored_pose` (x, y, width
+scale, rotation; the pivot is the pose's position) + `stored_shape` (height scale, size at
+100 %), or, never placed, centred at 100 % (smart objects: relative to their source via `of`).
+`layer.hrPlace` moves the pivot first (layer still), then builds the target map: pixel layers
+`R·[[sx, k], [0, sy]]` around the pivot (shear kept) through `transform_by_map`; others the
+difference of two `T·R·S` matrices through `transform_by`, then stores pose and shape. The panel
+is the Properties group's second tab (`dock.rs`, `panels/dock.rs`, `panel_docking.rs`).
 
 **Move tool picking** (`tools/hr_move_select.rs`, one place for the Move tool's pick rules):
 `auto_selects` (always), `target` (always "group"), `tolerance` (4 screen pt), `vector_like`
@@ -108,7 +125,8 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
   - `crates/engine/src/hr_xform.rs` - transform, reconcile, sync, geometry, preference flag; tests.
   - `crates/engine/src/cmd/hr_orient_cmds.rs` - `of`, `Orientation`, `Parts`, Reset Transform for
     pixel layers, `layer.hrSetTransform`; tests.
-  - `crates/ui-egui/src/panels/hr_xform_props.rs` - Properties rows (Original, W/H %, angle, Reset).
+  - `crates/engine/src/cmd/hr_placement.rs` - Transform panel numbers (`read`, `layer.hrPlace`); tests.
+  - `crates/ui-egui/src/panels/hr_transform_panel.rs` - Window › Transform.
   - `crates/ui-egui/src/tools/transform_tool/hr_space.rs` - turned box in Free Transform.
   - `crates/ui-egui/src/tools/hr_move_select.rs` - Move tool picking, double-click, isolation mode.
   - `crates/ui-egui/src/tools/transform_tool/hr_move_live.rs` - Move tool box drag (also holds
@@ -129,7 +147,11 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
     (`texture_quad`, texel scale), `transform_tool/preview.rs` (`AbovePlan::hr_none`),
     `transform_tool/drag_modes.rs` (box modifiers), `transform_tex.rs` (tile-row reading + test),
     `canvas/transform_controls.rs` (quad box, quick open, auto commit), `canvas.rs` (quad hover
-    cursor), `panels/layer_props_ui.rs` (calls `hr_xform_props::rows`; `LINK_W` shared),
+    cursor), `panels/layer_props_ui.rs` (`HR_TRANSFORM_IN_PROPERTIES` hides the section; `LINK_W`
+    shared), `panels/properties.rs` (`layer_controls` X/Y/W/H hidden), `dock.rs` + `panels/dock.rs` +
+    `panels/panel_docking.rs` (Transform tab and icon), `menu_catalog.rs` (Window › Transform),
+    doc `hr_anim.rs` (`stored_shape`, `set_stored_pose`), engine `cmd.rs`/`hr_registry.rs` (mod, specs),
+    `hr_anim_cmds.rs` (`ensure_pivot` shared),
     `panels/layer_menu_ui.rs` (Reset row for pixel layers), `panels/options_bar.rs` (Move bar kept),
     `state/tool_options.rs` (`hr_move_show_transform` on, Move target "group"),
     `tools/move_box.rs` (empty click deselects; test; marquee target), `prefs/prefs_ui/fields.rs`
@@ -211,7 +233,12 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
 - A colour-mode change or a write-back past 160 MP still drops the original (now with a
   status-bar message: `"X" no longer keeps its original pixels (…)`).
 - `.pcraft` files hold both the original and the shown pixels for every transformed layer.
-- Properties › Transform shows two W/H rows on such layers (px from upstream, % of the original).
+- Transform panel, step 1 of 3: Scale X/Y key one uniform Scale track; no key diamonds yet; the
+  pivot moves only by its fields (Alt-drag on the canvas is step 3); several selected layers:
+  only the active one changes. A Vector layer's, shape's or type's "original" is how it was when
+  first placed (or keyed), and its size at 100 % is not updated by later point edits.
+- Free Transform of a shape, type or group that was never placed doesn't start a pose, so its
+  Scale stays 100 % until the panel or a key sets one.
 - The turned box is for one layer; several selected layers get an upright box.
 - Vector layers and type: no Reset Transform, no turned box yet.
 - `auto_selects` and `target` always answer the same; they are kept as the one place callers ask,

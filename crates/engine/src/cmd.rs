@@ -141,6 +141,7 @@ pub mod hr_vector_paint_cmds; // fork(vector-panels): Pixel tools on vectors
 pub mod hr_registry; // fork(search-names): every fork command in one list
 pub mod hr_vector_tools_cmds; // fork(vector-tools): Illustrator-style vector tools
 pub mod hr_orient_cmds; // fork(transform): Reset Transform and turned box
+pub mod hr_placement; // fork(transform): Transform panel (UPSTREAM.md › Transform panel)
 pub mod layer_list_cmds;
 pub mod layer_mask_props_cmds;
 pub mod layer_menu_cmds;

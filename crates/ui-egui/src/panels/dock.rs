@@ -315,7 +315,8 @@ pub(crate) fn dock_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, group: crate
         // Photoshop's panel modes (UPSTREAM.md › One colour picker everywhere).
         (Group::Color, tab) if group.tabs(pro).get(tab) == Some(&"Color") => crate::color_picker_ui::hr_live::color_panel(app, ui),
         (Group::Color, _) => crate::swatches_ui::hr_panel(app, ui), // fork(colour): UPSTREAM.md › Swatches by folder
-        (Group::Properties, _) => properties_body(app, ui), // fork(live-effects): no Adjustments tab (UPSTREAM.md › Adjustments are live effects)
+        (Group::Properties, 1) => super::hr_transform_panel::panel(app, ui), // fork(transform): UPSTREAM.md › Transform panel
+        (Group::Properties, _) => properties_body(app, ui),         // fork(live-effects): no Adjustments tab (UPSTREAM.md › Adjustments are live effects)
         // fork(vector-panels): Align and Merge Shapes (UPSTREAM.md › Merge Shapes panel).
         (Group::Character, 2) => super::hr_vector_panels::align_panel(app, ui),
         (Group::Character, 3) => super::hr_vector_panels::merge_shapes_panel(app, ui),

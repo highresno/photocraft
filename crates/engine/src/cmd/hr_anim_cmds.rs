@@ -148,7 +148,7 @@ fn ensure_pose(l: &mut photocraft_doc::Layer) -> bool {
 
 /// Give a pixel layer an original to re-render from and a pivot at the centre of its pixels, so
 /// its pose can be read and set. `false` for other layers and empty ones.
-fn ensure_pivot(l: &mut photocraft_doc::Layer) -> bool {
+pub(crate) fn ensure_pivot(l: &mut photocraft_doc::Layer) -> bool {
     let photocraft_doc::LayerContent::Raster(content) = &l.content else { return false };
     if l.hr_xform.is_none() {
         if content.content_bounds().is_empty() {

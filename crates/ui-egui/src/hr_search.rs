@@ -24,7 +24,8 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("layer.liveEffects.setStyle", "Properties while editing an effect"),
     ("layer.liveEffects.setBlurType", "Blur's Type dropdown"),
     ("filter.blur.hrProgressiveBlur", "a type of Blur (its Type dropdown)"),
-    ("layer.hrSetTransform", "Properties › Transform's W, H and angle of the original"),
+    ("layer.hrSetTransform", "W, H and angle of the original (the Transform panel now uses layer.hrPlace)"),
+    ("layer.hrPlace", "the Transform panel's fields"),
     ("layer.mask.transfer", "dragging a mask between layers"),
     ("layer.mask.selection", "the mask menus (Load Selection, Add Mask)"),
     ("vector.copyStyle", "the Style Picker tool"),
@@ -68,7 +69,7 @@ const PLACES: &[(&str, &[&str])] = &[
     ("layer.lockOthers", &["Layers"]), // ⌥-click a row's padlock
     ("layer.hrLinkedDuplicate", &["Layers"]),
     ("layer.hrUnlinkShape", &["Layers"]),
-    ("layer.hrLinkFollow", &["Properties", "Transform"]),
+    ("layer.hrLinkFollow", &["Transform"]),
     ("anim.", &["Animation"]),
     ("path.", &["Anchor Points"]),
     ("vector.", &["Vector"]),

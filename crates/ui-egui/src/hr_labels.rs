@@ -189,6 +189,8 @@ pub(crate) const FEATURES: &[Feature] = &[
     // fork(image-trace): Image Trace, Simplify and Smooth (docs/fork/image-trace.md)
     aka("image.trace", &["Live Trace", "Vectorize", "Vectorise", "Trace Bitmap", "Auto Trace", "Convert to Vector"]),
     aka("window.panel.imageTrace", &["Trace Panel", "Live Trace Panel"]),
+    // fork(transform): Blender, After Effects and Illustrator names
+    aka("window.panel.transform", &["N Panel", "Sidebar Transform", "Location", "Position", "Rotation", "Scale", "Dimensions", "Pivot", "Origin", "Anchor Point"]),
     aka("vector.simplify", &["Simplify Path", "Reduce Points", "Remove Points"]),
     aka("vector.smooth", &["Smooth Path", "Smooth Curves"]),
     // fork(colour): the picker tools (docs/fork/colour.md)

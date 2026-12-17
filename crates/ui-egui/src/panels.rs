@@ -47,7 +47,7 @@ pub(crate) mod hr_fx_rows; // fork(live-effects): one painter for effect rows
 pub(crate) mod hr_fx_menu; // fork(live-effects): Effects list right-click menus (UPSTREAM.md › Effect rows in Layers)
 pub(crate) mod hr_fx_select; // fork(live-effects): several selected effects, Ctrl+D (UPSTREAM.md › Effect rows in Layers)
 pub(crate) mod hr_fx_window; // fork(live-effects): effect settings window, Blending Options
-pub(crate) mod hr_xform_props; // fork(transform): UPSTREAM.md › Reset Transform and turned box
+pub(crate) mod hr_transform_panel; // fork(transform): UPSTREAM.md › Transform panel
 pub(crate) mod hr_linked_ui; // fork(vector-tools): UPSTREAM.md › Linked Duplicate
 pub(crate) mod hr_layers_finder; // fork(layers-panel): UPSTREAM.md › Finder Layers panel
 pub(crate) mod hr_layer_stripes; // fork(layers-panel): UPSTREAM.md › Layer Stripes

@@ -31,7 +31,7 @@ mod tracks;
 
 pub(crate) use export::{export_video, open_export_menu};
 use export::{ExportJob, poll_export};
-pub(crate) use fields::{field_drawn, field_tag, fx_key_tag, fx_tag, set_fx_param_tags, set_fx_tags, tag_next, take_field_tag};
+pub(crate) use fields::{FieldTag, field_drawn, field_tag, fx_key_tag, fx_tag, set_fx_param_tags, set_fx_tags, tag_next, take_field_tag};
 use fields::{hovered_field, queue_id};
 pub(crate) use timeline::panel;
 

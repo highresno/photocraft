@@ -795,7 +795,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Window"], "---", None, "---"),
     (&["Window"], "Actions", Some("Alt+F9"), "window.panel.actions"),
     (&["Window"], "Adjustments", None, "window.panel.adjustments"),
-    (&["Window"], "Align", None, "window.panel.align"),         // fork(vector-panels): UPSTREAM.md › Merge Shapes panel
+    (&["Window"], "Align", None, "window.panel.align"), // fork(vector-panels): UPSTREAM.md › Merge Shapes panel
     (&["Window"], "Artboards", None, "window.panel.artboards"), // fork(artboards): UPSTREAM.md › Artboards panel
     (&["Window"], "Brush Settings", Some("F5"), "window.panel.brushSettings"),
     (&["Window"], "Brushes", None, "window.panel.brushes"),
@@ -828,6 +828,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Window"], "Swatches", None, "window.panel.swatches"),
     (&["Window"], "Timeline", None, "window.panel.timeline"),
     (&["Window"], "Tool Presets", None, "window.panel.toolPresets"),
+    (&["Window"], "Transform", None, "window.panel.transform"), // fork(transform): UPSTREAM.md › Transform panel
     (&["Window"], "---", None, "---"),
     (&["Window"], "Options", None, "window.panel.options"),
     (&["Window"], "Tools", None, "window.panel.tools"),

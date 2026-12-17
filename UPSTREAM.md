@@ -5232,6 +5232,33 @@ the same commit. Format:
 - On sync: if upstream changes `shape_paint_ui::swatch`'s gradient arm, keep the
   `gradient_rounded` call there.
 
+### Transform panel (since 2026-12-17)
+- Area: [docs/fork/transform.md](docs/fork/transform.md)
+- Why: Magnus (grill 2026-12-10, changed 2026-12-17): a Blender-style Transform panel (2D only)
+  with the layer's own Position, Rotation and Scale, which painting and other edits don't change,
+  that he can also key in Animation mode. Properties was too full, so the transform fields left
+  it entirely for their own window. Decisions: numbers are the layer's own transform; Scale X/Y
+  linked by default; all layer kinds; a fixed pivot (Pivot X/Y + Center Pivot) the layer turns
+  and scales around; Size W × H editable (sets Scale); Position from the top-left of the layer's
+  artboard in the rulers' unit. Step 1 of 3 (2: Scale X/Y as separate animation tracks and key
+  diamonds on every keyable value; 3: Alt-drag the pivot on the canvas, several selected layers
+  change relatively).
+- Engine: `crates/engine/src/cmd/hr_placement.rs` (`read` → `Placement`, `layer.hrPlace`).
+  Pixel layers use their kept original's map and `hrphoto:pivot` (the numbers Animation mode
+  keys; an original is made on the first change). Other kinds use the stored pose
+  (`hrphoto:pose`) plus `hrphoto:poseShape` (height scale, size at 100 %), new in
+  `crates/doc/src/hr_anim.rs` (`stored_shape`; `set_stored_pose` keeps the height's share on a
+  uniform scale). `hr_anim_cmds::ensure_pivot` made `pub(crate)`.
+- UI: `panels/hr_transform_panel.rs`; registered as a tab of the Properties group (`dock.rs`
+  `Group::Properties` tabs, `panels/dock.rs` body, `panel_docking.rs` `PANELS` + icon), Window ›
+  Transform (`menu_catalog.rs`), search aliases (`hr_labels.rs`). Properties lost its Transform
+  section (`layer_props_ui.rs` `HR_TRANSFORM_IN_PROPERTIES`, still drawn in upstream's tests) and
+  the X/Y/W/H readout (`properties.rs` `layer_controls`). `panels/hr_xform_props.rs` deleted: its
+  Original line and Reset Transform moved to the panel, its W/H %/angle are Scale and Rotation.
+  Linked Duplicate's Follow Position rows moved to the panel too.
+- On sync: if upstream changes Properties' Transform section or `layer_controls`, keep them
+  hidden; a new tab in upstream's Properties group shifts our tab index (`(Group::Properties, 1)`).
+
 ### Reset Transform and turned box (since 2026-12-09)
 - Area: [docs/fork/transform.md](docs/fork/transform.md)
 - Why: Magnus (2026-12-08): images remember their original size, but after a rotation the box

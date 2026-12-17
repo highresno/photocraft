@@ -28,6 +28,7 @@ const PANELS: &[(&str, &str, Group)] = &[
     ("gradients", "Gradients", Group::Color),
     ("patterns", "Patterns", Group::Color),
     ("properties", "Properties", Group::Properties),
+    ("transform", "Transform", Group::Properties), // fork(transform): UPSTREAM.md › Transform panel
     // fork(live-effects): no Adjustments panel; saved layouts drop it on load (`hr_drop_retired`, UPSTREAM.md › Adjustments are live effects).
     ("character", "Character", Group::Character),
     ("paragraph", "Paragraph", Group::Character),
@@ -1700,6 +1701,7 @@ impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
             "mergeShapes" => "path-op-combine", // fork(vector-panels, panels)
             "stroke" => "dc-stroke",            // fork(vector-panels, panels)
             "imageTrace" => "spline",           // fork(panels)
+            "transform" => "scale",             // fork(transform)
             "navigator" => "navigation",
             "histogram" => "gauge",
             "info" => "info",

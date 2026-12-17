@@ -466,7 +466,26 @@ pub fn stored_pose(layer: &Layer) -> Option<[f64; 4]> {
 }
 
 pub fn set_stored_pose(layer: &mut Layer, p: [f64; 4]) {
+    // fork(transform): a uniform scale (the timeline, Free Transform) keeps the height's own share.
+    if let (Some(old), Some(mut sh)) = (stored_pose(layer), stored_shape(layer))
+        && old[2].abs() > 1e-9
+        && p[2].is_finite()
+    {
+        sh[0] *= p[2] / old[2];
+        set_stored_shape(layer, sh);
+    }
     set_attr(layer, "hrphoto:pose", &format!("{:.4},{:.4},{:.5},{:.5}", p[0], p[1], p[2], p[3]));
+}
+
+/// fork(transform): what a posed object (not pixels) adds to its pose for the Transform panel
+/// (UPSTREAM.md › Transform panel): its height scale in % (the pose's scale is the width's) and
+/// its width and height at 100 %.
+pub fn stored_shape(layer: &Layer) -> Option<[f64; 3]> {
+    get_nums::<3>(layer, "hrphoto:poseShape")
+}
+
+pub fn set_stored_shape(layer: &mut Layer, s: [f64; 3]) {
+    set_attr(layer, "hrphoto:poseShape", &format!("{:.5},{:.4},{:.4}", s[0], s[1], s[2]));
 }
 
 /// Where a layer's content is (groups: their children's), for its centre.

@@ -192,7 +192,11 @@ fn frame(layer: &Layer, px: photocraft_geom::Rect) -> [f64; 4] {
 }
 
 /// Width of the link toggle between the W and H fields (the X/Y row leaves the same gap).
-pub(super) const LINK_W: f32 = 20.0;
+pub(crate) const LINK_W: f32 = 20.0;
+
+/// fork(transform): Properties shows no Transform section in the app; Window › Transform has it
+/// (UPSTREAM.md › Transform panel). Upstream's tests still drive the section.
+const HR_TRANSFORM_IN_PROPERTIES: bool = cfg!(test);
 
 /// Pro Properties body for a non-adjustment layer: Transform, Align and Distribute, the kind's own
 /// sections (Character/Paragraph/Type Options for type, Appearance/Shape for shapes), then Quick
@@ -210,7 +214,9 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
             (w, h, x, y)
         });
         let (tw, th) = (edit_tolerance(layer, u, dw), edit_tolerance(layer, u, dh));
-        if section(ui, "transform", tl!("Transform")) {
+        // fork(transform): Transform moved to its own panel (UPSTREAM.md › Transform panel); kept for upstream
+        // syncs and its tests.
+        if HR_TRANSFORM_IN_PROPERTIES && section(ui, "transform", tl!("Transform")) {
             let link_key = egui::Id::unique("layer-props-link");
             let linked = ui.data(|d| d.get_temp::<bool>(link_key)).unwrap_or(true);
             // Two label+field columns with the link toggle between them, filling the panel.
@@ -245,8 +251,6 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
                 }
             });
             ui.add_space(ROW_GAP);
-            crate::panels::hr_xform_props::rows(app, ui, layer, &mut run); // fork(transform): Reset Transform and turned box
-            crate::panels::hr_linked_ui::rows(app, ui, layer, &mut run); // fork(vector-tools): UPSTREAM.md › Linked Duplicate
         }
     }
     // Gradient fills: their gradient first, as in Photoshop's Properties panel.
