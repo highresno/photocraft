@@ -784,7 +784,23 @@ impl LiveStroke {
     /// painting pixels runs the stack every few steps. Returns the area to redraw.
     fn refresh_live_effects(&mut self, dmg: Rect) -> Rect {
         let own = self.refresh_own_live_effects(dmg);
-        self.refresh_group_effects(own)
+        let groups = self.refresh_group_effects(own);
+        self.refresh_effect_layers_above(groups)
+    }
+
+    /// fork(live-effects): Adjustment Layers over the painted layer show the stroke too, every few
+    /// steps (UPSTREAM.md › Strokes show under Adjustment Layers while painting).
+    fn refresh_effect_layers_above(&mut self, dmg: Rect) -> Rect {
+        if self.layer.is_none() || self.live_pushes % 4 != 1 || !crate::fx_layer_cmds::any(&self.doc) {
+            return dmg;
+        }
+        let doc = std::sync::Arc::make_mut(&mut self.doc);
+        let more = crate::fx_layer_cmds::refresh_effect_layers_while_painting(doc);
+        match (dmg.is_empty(), more.is_empty()) {
+            (_, true) => dmg,
+            (true, false) => more,
+            (false, false) => dmg.union(&more),
+        }
     }
 
     /// fork(live-effects): groups with Effects around the painted layer show the stroke through them too,

@@ -97,6 +97,16 @@ the same commit. Format:
 - On sync: the compose hooks are at the top of two upstream functions; keep them first. If
   upstream changes `clip_to_rect`, keep the `clear_in` check. Area doc: `docs/fork/live-effects.md`.
 
+### Strokes show under Adjustment Layers while painting (since 2026-12-17)
+- What: painting on a layer under an Adjustment Layer with a blur or other rendered effect shows
+  the stroke through it while you paint (every 4th step, like groups with Effects; a slow one
+  shows its rough version). It used to show only when the stroke ended. Colour-only Adjustment
+  Layers follow every step already (per tile).
+- Why: Magnus (2026-12-17, Adjustment Layer fixes).
+- Files: `crates/engine/src/cmd/brush_cmds.rs` (`refresh_effect_layers_above`),
+  `fx_layer_cmds.rs` (`refresh_effect_layers_while_painting`, `changed_tiles`).
+- On sync: keep the call at the end of `refresh_live_effects`.
+
 ### Adjustments are live effects (since 2026-12-17)
 - What: Curves, Levels, Hue/Saturation and the other adjustments live only as live effects, in
   Effects › Pixel › Adjustments (first in the tab, Image › Adjustments' old order and separators;
