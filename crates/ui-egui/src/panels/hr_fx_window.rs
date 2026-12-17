@@ -227,8 +227,14 @@ pub(crate) fn show_overlay(app: &mut PhotocraftApp, ctx: &egui::Context) {
         Some(false) => {
             close_overlay(ctx);
             let o = &ov.original;
-            let r = app
-                .run("layer.smartFilter.setParams", json!({"layer": ov.layer, "index": ov.index, "params": o.params, "replace": true}))
+            let r = crate::panels::hr_blur_ui::restore_type(app, ov.layer, ov.index, o) // fork(pixel-effects): UPSTREAM.md › One Blur effect
+                .and_then(|restored| {
+                    if restored {
+                        Ok(Value::Null)
+                    } else {
+                        app.run("layer.smartFilter.setParams", json!({"layer": ov.layer, "index": ov.index, "params": o.params, "replace": true}))
+                    }
+                })
                 .and_then(|_| {
                     app.run("layer.smartFilter.blendingOptions", json!({"layer": ov.layer, "index": ov.index, "blend": o.blend.label(), "opacity": o.opacity}))
                 })

@@ -37,6 +37,7 @@ pub(crate) mod hr_anim; // fork(animation): UPSTREAM.md › Animation mode
 pub(crate) mod hr_mode_switch; // fork(animation, toolbar): the Pixel | Vector | Animation switch
 pub(crate) mod hr_artboards; // fork(artboards): UPSTREAM.md › Artboards panel
 pub(crate) mod hr_focus_mode; // fork(panels): UPSTREAM.md › Focus mode
+pub(crate) mod hr_blur_ui; // fork(pixel-effects): UPSTREAM.md › One Blur effect
 pub(crate) mod hr_fx_handles; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_props; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_rows; // fork(live-effects): one painter for effect rows

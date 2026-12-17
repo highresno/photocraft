@@ -4780,6 +4780,34 @@ the same commit. Format:
   `crates/engine/src/filters.rs` (`apply_filter_to_surface_in` hook).
 - On sync: if upstream changes `render_cmds.rs`, keep the prims builders separate from `draw`.
 
+### One Blur effect (since 2026-12-17)
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
+- What: every blur is ONE effect, "Blur", at the top of the Effects menu's Pixel tab, with a Type
+  dropdown at the top of its settings (Gaussian, Box, Surface, Smart, Average · Motion, Path, Spin,
+  Zoom · Lens, Shape, Field, Iris, Tilt-Shift, Progressive; lines between the groups). The fields
+  change with the type; each type keeps its own settings on the effect; a new Blur is Gaussian.
+  Radial Blur's Spin and Spin Blur are one type (Spin); Zoom is Radial Blur zooming (no Method
+  field). Layers rows say "Motion Blur" etc. A Blur selected in Layers shows its on-image handles
+  without its window; they take the pointer only on a handle. Every separate blur row left the
+  menu and Search; Search finds "Blur" by other apps' names. Old files: Blur and Blur More become a
+  small Gaussian, Radial Blur Spin becomes Spin (one turn, centre kept, ellipse over the picture).
+- Why: Magnus 2026-12-17 ("alle blur skal inni en master blur effekt som heter Blur"; grill: one
+  type per look, settings kept per type, start Gaussian, one Search row with aliases, handles when
+  selected, old files converted, Pixel tab only, three groups).
+- How: a stage keeps its type's own command id, so rendering, saving, PSD and actions run the old
+  filters unchanged; `engine/src/cmd/hr_blur.rs` is the type list, the switch command
+  `layer.liveEffects.setBlurType` (settings per type in the stage param `__hrBlurTypes`) and
+  `adopt` for old files. UI `panels/hr_blur_ui.rs`.
+- Files: engine `cmd/hr_blur.rs` (own), `cmd.rs` (mod), `cmd/hr_registry.rs`, `cmd/smart_cmds.rs`
+  (`hr_replace_stack`), `session/documents.rs` (`adopt`); ui-egui `panels/hr_blur_ui.rs` (own),
+  `panels.rs`, `dialogs.rs`, `dialogs/filter_dialog.rs`, `dialogs/blur_pins.rs`,
+  `panels/hr_fx_props.rs`, `panels/hr_fx_window.rs`, `panels/hr_fx_handles.rs`,
+  `panels/smart_ui.rs` (`filter_label`), `menus/hr_effects_layout.rs`, `hr_labels.rs`,
+  `hr_search.rs`, `menus/tests.rs`.
+- On sync: upstream changes to a blur filter's params flow through unchanged (the type runs that
+  command). A new upstream blur: add it to `TYPES` and `REMOVED`. If upstream renames a blur id,
+  update `TYPES` and `adopt` for old files.
+
 ### Effects menu (since 2026-12-07)
 - What: the Filter menu is called **Effects** in the menu bar, the macOS menu and Search (every
   filter in it adds a live Effect). Internally the menu path stays "Filter", so catalogue rows,

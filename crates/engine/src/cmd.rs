@@ -118,6 +118,7 @@ pub mod hr_anim_cmds; // fork(animation): Animation mode
 pub mod hr_apply_effects; // fork(vector-effects): Apply All Effects
 pub mod hr_export_cmds; // fork(animation): Animation mode › video export
 pub(crate) mod hr_flare_follow; // fork(pixel-effects): effect points follow their layer
+pub mod hr_blur; // fork(pixel-effects): one Blur effect with a type dropdown
 pub mod hr_fx_centre; // fork(pixel-effects): live distortions centred on their layer
 pub mod hr_frames_cmds; // fork(animation): Animation mode › Frame layers
 pub mod hr_mask_frames_cmds; // fork(animation): Animation mode › Mask per Frame

@@ -126,7 +126,9 @@ fn effects_menu_groups_effects_by_what_they_do() {
     };
     assert_eq!(path("filter.other.colorToAlpha"), ["Filter", "Correct"]);
     assert_eq!(path("filter.other.offset"), ["Filter", "Distort"]);
-    assert_eq!(path("filter.blurGallery.irisBlur"), ["Filter", "Blur"]);
+    // fork(pixel-effects): one Blur at the top of the tab, its types in its Type dropdown (UPSTREAM.md › One Blur effect).
+    assert_eq!(path("filter.blur.gaussianBlur"), ["Filter"]);
+    assert!(!items.iter().any(|i| i.id == "filter.blurGallery.irisBlur" && i.path.first().is_some_and(|p| p == "Filter")), "Iris is a type of Blur");
     assert_eq!(path("filter.render.hrLensFlare"), ["Filter", "Light"]);
     assert_eq!(path("filter.render.clouds"), ["Filter", "Generate"]);
     assert_eq!(path("layer.layerStyle.dropShadow"), ["Filter", "Layer Styles"]);

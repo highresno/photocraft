@@ -437,7 +437,10 @@ fn dialog_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: &
             ui.add_space(8.0);
             about_tab_body(app, ui, chosen);
         }
-        DialogKind::Command => outcome = command_body(app, ui, d, fields, id, interactive),
+        DialogKind::Command => {
+            outcome = command_body(app, ui, d, fields, id, interactive);
+            crate::panels::hr_blur_ui::apply_dialog(app, fields); // fork(pixel-effects): Blur's Type (UPSTREAM.md › One Blur effect)
+        }
         DialogKind::LayerStyle => outcome = crate::layer_style::body_with_response(app, ui, fields, interactive),
         DialogKind::Error => {
             ui.label(fields.get("message").and_then(Value::as_str).unwrap_or("Error"));

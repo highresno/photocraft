@@ -100,6 +100,9 @@ pub(crate) fn filter_label(f: &photocraft_doc::SmartFilter) -> String {
     if let Some(fx) = photocraft_engine::fx_layer_cmds::stage_effect(f) {
         return tl!(fx.label()).to_string();
     }
+    if let Some(blur) = crate::panels::hr_blur_ui::row_label(command) {
+        return blur; // fork(pixel-effects): "Motion Blur", a type of the one Blur (UPSTREAM.md › One Blur effect)
+    }
     if command == photocraft_engine::smart_cmds::UNSUPPORTED_FILTER {
         let name = f.params.get("name").and_then(Value::as_str).unwrap_or("Smart filter");
         return format!("{} (kept, not editable)", name.trim_end_matches("...").trim_end_matches('…'));

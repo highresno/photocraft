@@ -34,6 +34,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
     v.extend(super::hr_orient_cmds::specs()); // Reset Transform and turned box
     v.extend(super::hr_linked::specs()); // Linked Duplicate
     v.extend(super::edit_cmds::hr_path_copy_specs()); // Copy paths as vector shapes
+    v.extend(super::hr_blur::specs()); // one Blur effect
     v
 }
 

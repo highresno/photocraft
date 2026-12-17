@@ -9,6 +9,15 @@ with `"destructive": true` edits pixels.
 
 ## What Magnus sees
 
+- **Blur** (top of the Pixel tab): ONE effect for every blur. A **Type** dropdown at the top of its
+  settings, in three groups with lines between them: Gaussian, Box, Surface, Smart, Average ·
+  Motion, Path, Spin, Zoom · Lens, Shape, Field, Iris, Tilt-Shift, Progressive. The fields under it
+  change with the type; each type keeps its own settings when you switch away and back. A new Blur
+  starts as Gaussian. A Layers row says which ("Motion Blur"). Selected in Layers, a Blur shows
+  its handles (centre, pins, lines) on the image without opening its window; they take the mouse
+  only on a handle. Search finds the one Blur row by other apps' names (Motion Blur, Tilt-Shift,
+  Bokeh…). Old files: Blur/Blur More become a small Gaussian, Radial Blur's Spin becomes Spin.
+  (UPSTREAM.md › One Blur effect)
 - **Lens Flare** (Effects › Light): any number of flares, placed and tuned on the image. Click
   adds a flare, drag moves (Alt copies), the dashed oval sizes and stretches it, the small ring
   sets intensity (one turn = 300 %), the square turns it (Shift 15°), the diamond is the optical
@@ -75,6 +84,17 @@ with `"destructive": true` edits pixels.
   (`session/execute.rs`), `translate` for a Move (`layer_multi_cmds/moves.rs`). Handles every
   `*X/*Y` point pair (centre, light, target, start, end, optical) and Lens Flare's flares, and
   scales `radiusX`/`radiusY` with the layer.
+- **One Blur.** `cmd/hr_blur.rs`: `TYPES` (key, label, command, group, fixed params), `SET_TYPE`
+  (`layer.liveEffects.setBlurType`: stores the old type's settings in the stage's `__hrBlurTypes`,
+  brings the new type's back or its defaults, keeps `__hrId`/target; `exact` for the window's
+  Cancel; one History step through `smart_cmds::hr_replace_stack`), `adopt` (old Blur, Blur More,
+  Radial Spin, from `Session::add_document`). Each stage keeps its type's own command, so render,
+  save, PSD and actions are the old filters' code. UI: `panels/hr_blur_ui.rs` (`type_row` at the
+  top of `filter_dialog::body` and `blur_pins::body`; `apply_dialog` from `dialogs.rs`,
+  `apply_stage` from `hr_fx_props::show_filter`, `restore_type` from the window's Cancel,
+  `passive_hot` + `hr_fx_handles::hits`/`blur_pins::hits` for handles without the window via
+  `hr_fx_window::canvas_fields`). Menu: Gaussian's row moved to the top as "Blur"
+  (`hr_labels` FEATURES name + aliases), every other blur in `hr_effects_layout::REMOVED`.
 - **Centred distortions.** `cmd/hr_fx_centre.rs`: `CENTRED` ids; `settle_all` (from
   `refresh_live`) puts a stage's centre on its layer's content box once (marker `__hrCentre`),
   `bounds_for` gives the render its ellipse box (`smart_cmds/rendering.rs`), `defaults` fills a
@@ -100,9 +120,9 @@ with `"destructive": true` edits pixels.
   - algo: `src/hr_flare.rs`, `src/hr_flare/{star,lens,dirt,image}.rs`,
     `src/hr_looks/{mod,guide,progressive,tonal,dither,scanlines,rim,volumetric,glow}.rs`.
   - engine: `src/hr_looks_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`,
-    `src/cmd/hr_fx_centre.rs`.
+    `src/cmd/hr_fx_centre.rs`, `src/cmd/hr_blur.rs`.
   - ml: `src/depth.rs` (Depth Anything V2 small).
-  - ui-egui: `src/dialogs/hr_flare_pins.rs`.
+  - ui-egui: `src/dialogs/hr_flare_pins.rs`, `src/panels/hr_blur_ui.rs`.
 - **Hook points in upstream files** (`git grep -n "fork(pixel-effects"`):
   - algo `lib.rs`: module lines, `FilterParams::{HrLook, HrLensFlare}`, `renders_from_nothing`,
     `label`, `halo_ext`, `kernel` arms, `hr_prepared` in `apply_tiled_with_impl`.

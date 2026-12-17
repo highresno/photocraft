@@ -265,7 +265,7 @@ pub(super) fn has_form(command: &str) -> bool {
     command != photocraft_engine::lens_cmds::RAW
         && command != photocraft_engine::distort_cmds::LIQUIFY
         && command != "filter.adaptiveWideAngle" // fork(pixel-effects): its own window
-        && crate::filter_dialog::has_dialog(command)
+        && (crate::filter_dialog::has_dialog(command) || photocraft_engine::cmd::hr_blur::is_blur(command)) // fork(pixel-effects): Average has a Type
 }
 
 pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
@@ -404,6 +404,7 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
             }
         });
     }
+    crate::panels::hr_blur_ui::apply_stage(app, layer_id, index, &mut state.fields); // fork(pixel-effects): UPSTREAM.md › One Blur effect
     let now = form_value(is_stage, &state.fields);
     // The form may fill in a value on its first frame: that is not an edit.
     if new {

@@ -12,7 +12,7 @@ use crate::PhotocraftApp;
 
 /// The Pixel tab's groups, in menu order. A Filter submenu not placed here (a plug-in's own, or
 /// one upstream adds later) keeps its name and goes before Classic.
-const GROUPS: &[&str] = &[LAYER_STYLES, "Blur", "Sharpen", "Light", "Distort", "Stylize", "Retro", "Pixelate", "Noise", "Generate", "Correct", CLASSIC, "Plug-ins"];
+const GROUPS: &[&str] = &[LAYER_STYLES, "Sharpen", "Light", "Distort", "Stylize", "Retro", "Pixelate", "Noise", "Generate", "Correct", CLASSIC, "Plug-ins"];
 
 /// The group of the layer effects.
 pub(super) const LAYER_STYLES: &str = "Layer Styles";
@@ -22,6 +22,8 @@ const CLASSIC: &str = "Classic";
 /// Filter rows that leave upstream's submenu: `(command id, group)`. An empty group puts the row
 /// at the top of the tab; [`REMOVED`] rows leave the menu.
 const MOVES: &[(&str, &str)] = &[
+    // fork(pixel-effects): the one Blur, at the top of the tab; its types are in its Type dropdown (UPSTREAM.md › One Blur effect)
+    ("filter.blur.gaussianBlur", ""),
     // The big windows
     ("filter.cameraRaw", "Correct"),
     ("filter.lensCorrection", "Correct"),
@@ -57,17 +59,32 @@ const MOVES: &[(&str, &str)] = &[
 ];
 
 /// Filter submenus folded into a group as a whole: `(upstream submenu, group)`.
-const SUBMENUS: &[(&str, &str)] = &[("Blur Gallery", "Blur"), ("Render", "Light"), ("Other", CLASSIC), ("Video", CLASSIC)];
+const SUBMENUS: &[(&str, &str)] = &[("Render", "Light"), ("Other", CLASSIC), ("Video", CLASSIC)];
 
 /// Rows that leave the Effects menu: every effect is live already, so Convert to Smart Object
 /// (still in Layer › Smart Objects and Search) only confused here. The fixed versions of other
 /// effects (Blur = a small Gaussian Blur, Sharpen = a small Unsharp Mask, Despeckle = a small
 /// Surface Blur) and Classic Lens Flare (the new Lens Flare does all it did) are gone from the menu
-/// and Search too (Magnus, 2026-12-15); files that use them still render them.
+/// and Search too (Magnus, 2026-12-15); files that use them still render them. Every other blur is a
+/// type of the one Blur (its row is Gaussian Blur's, shown as "Blur"), so they leave too (2026-12-17).
 const REMOVED: &[&str] = &[
     "filter.convertForSmartFilters",
     "filter.blur.blur",
     "filter.blur.blurMore",
+    "filter.blur.average",
+    "filter.blur.boxBlur",
+    "filter.blur.lensBlur",
+    "filter.blur.motionBlur",
+    "filter.blur.radialBlur",
+    "filter.blur.shapeBlur",
+    "filter.blur.smartBlur",
+    "filter.blur.surfaceBlur",
+    "filter.blur.hrProgressiveBlur",
+    "filter.blurGallery.fieldBlur",
+    "filter.blurGallery.irisBlur",
+    "filter.blurGallery.tiltShift",
+    "filter.blurGallery.pathBlur",
+    "filter.blurGallery.spinBlur",
     "filter.sharpen.sharpen",
     "filter.sharpen.sharpenMore",
     "filter.sharpen.sharpenEdges",

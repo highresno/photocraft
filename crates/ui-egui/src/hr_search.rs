@@ -22,6 +22,8 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("layer.liveEffects.transfer", "dragging effects between layers"),
     ("layer.liveEffects.stageMask", "the Effects list's mask button"),
     ("layer.liveEffects.setStyle", "Properties while editing an effect"),
+    ("layer.liveEffects.setBlurType", "Blur's Type dropdown"),
+    ("filter.blur.hrProgressiveBlur", "a type of Blur (its Type dropdown)"),
     ("layer.hrSetTransform", "Properties › Transform's W, H and angle of the original"),
     ("layer.mask.transfer", "dragging a mask between layers"),
     ("layer.mask.selection", "the mask menus (Load Selection, Add Mask)"),

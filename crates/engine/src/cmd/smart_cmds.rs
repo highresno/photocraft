@@ -457,6 +457,15 @@ pub fn specs() -> Vec<CommandSpec> {
 }
 
 mod hr_incremental; // fork(live-effects): partial re-renders of long Effects lists
+
+/// fork(pixel-effects): put `stack` in place of the layer's filter stack, as one History step that re-renders
+/// it like any filter edit (Blur's type switch, UPSTREAM.md › One Blur effect).
+pub(crate) fn hr_replace_stack(s: &mut Session, p: &Value, label: &str, stack: SmartObject) -> Result<Value> {
+    edit_filters(s, p, label, move |sm| {
+        *sm = stack;
+        Ok(())
+    })
+}
 mod stack_cache;
 mod unpack;
 

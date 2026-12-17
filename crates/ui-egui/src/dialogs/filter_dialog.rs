@@ -624,6 +624,9 @@ pub(crate) fn fields_for(app: &mut PhotocraftApp, command: &str) -> Option<Map<S
     let mut fields = Map::new();
     fields.insert("__command".into(), json!(command));
     fields.insert("__label".into(), json!(spec.label));
+    if photocraft_engine::cmd::hr_blur::is_blur(command) {
+        fields.insert("__label".into(), json!("Blur")); // fork(pixel-effects): every blur type is the one Blur (UPSTREAM.md › One Blur effect)
+    }
     fields.insert("__filter".into(), json!(true));
     // Select and Mask previews in its view modes (`select_mask_view`), not as the command's result.
     if command.starts_with("filter.") || PREVIEWED.contains(&command) || command == crate::select_mask_view::COMMAND {
@@ -1214,12 +1217,16 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         crate::select_mask_view::controls(ui, f);
     }
     crate::hr_trace_ui::sync_preset(&cmd, f); // fork(image-trace): Image Trace presets fill the fields
+    crate::panels::hr_blur_ui::type_row(ui, f); // fork(pixel-effects): UPSTREAM.md › One Blur effect
     if cmd == crate::dialogs::hr_lights::LIGHTING {
         crate::dialogs::hr_lights::chooser(ui, f); // fork(pixel-effects): pick which light the fields edit
     }
     for p in parse_spec(&spec) {
         if crate::hr_trace_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(image-trace): Image Trace shows only the fields its mode uses
+        }
+        if crate::panels::hr_blur_ui::hidden(&cmd, &p.key, f) {
+            continue; // fork(pixel-effects): a Blur type's fixed setting (UPSTREAM.md › One Blur effect)
         }
         if cmd == crate::dialogs::hr_shear_curve::SHEAR && p.key == "amount" {
             continue; // fork(pixel-effects): the curve editor below does what Amount did, and more
