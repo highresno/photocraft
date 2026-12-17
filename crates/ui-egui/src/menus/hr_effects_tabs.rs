@@ -104,6 +104,34 @@ fn vector_hint(app: &PhotocraftApp, ui: &mut egui::Ui) {
     }
 }
 
+/// fork(live-effects): the hint under the Pixel and Layer Styles tabs (UPSTREAM.md › Adjustments are live
+/// effects).
+fn alt_hint(ui: &mut egui::Ui) {
+    ui.add_space(4.0);
+    let key = crate::shortcuts::pretty("Alt");
+    ui.label(egui::RichText::new(crate::i18n::fmt(tl!("{key}-click: on a new Adjustment Layer"), &[("key", &key)])).color(Tokens::get(ui.ctx()).text_dim).size(11.5));
+}
+
+/// Whether `id` is a row of the Effects menu's Pixel or Layer Styles tab.
+fn is_effect_row(id: &str) -> bool {
+    (id.starts_with("filter.") || id.starts_with("image.adjustments.") || id.starts_with("layer.layerStyle.")) && id != "layer.layerStyle.blendingOptions" && id != "filter.lastFilter"
+}
+
+/// fork(live-effects): Alt-click on an effect puts it on a new Adjustment Layer above the active
+/// layer, so it changes everything below (UPSTREAM.md › Adjustments are live effects). False when
+/// `id` wasn't Alt-clicked (the caller runs it).
+pub(super) fn run_on_adjustment_layer(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str) -> bool {
+    if !ctx.input(|i| i.modifiers.alt) || !is_effect_row(id) {
+        return false;
+    }
+    let r = app.run(photocraft_engine::fx_layer_cmds::NEW, serde_json::json!({})).and_then(|_| super::invoke(app, ctx, id, serde_json::json!({})).map(|_| ()));
+    if let Err(e) = r {
+        app.ui.status = e;
+        app.ui.status_error = true;
+    }
+    true
+}
+
 /// The Effects menu's content: the search field (over all tabs, focused at once), then the tabs
 /// and the showing tab's rows, or the results while a query is typed. `items`: the menu's items
 /// (the Filter rows, as `hr_effects_layout` placed them). A click leaves the id in `clicked`; run
@@ -137,10 +165,12 @@ pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem
                 // The Layer Styles group's rows, one level up (they sit in Filter › Layer Styles).
                 let rows: Vec<&MenuItem> = items.iter().copied().filter(|i| is_style(i)).collect();
                 render_level_rows(ui, &rows, 2, clicked, nav);
+                alt_hint(ui);
             }
             _ => {
                 let rows: Vec<&MenuItem> = items.iter().copied().filter(|i| !is_style(i)).collect();
                 render_level_rows(ui, &rows, 1, clicked, nav);
+                alt_hint(ui);
             }
         }
     });
@@ -199,7 +229,7 @@ pub(crate) fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, popup:
     crate::menu_nav::Nav::mark_open(&ctx);
     ctx.data_mut(|d| d.insert_temp(nav_id, (pass, nav)));
     let Some(id) = clicked else { return };
-    if run_vector(app, &ctx, &id) {
+    if run_vector(app, &ctx, &id) || run_on_adjustment_layer(app, &ctx, &id) {
         return;
     }
     if let Err(e) = super::invoke(app, &ctx, &id, serde_json::json!({})) {

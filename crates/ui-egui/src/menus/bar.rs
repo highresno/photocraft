@@ -143,6 +143,8 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
     let clicked = clicked.filter(|id| !crate::panels::hr_focus_mode::menu_click(app, ui.ctx(), id));
     // fork(live-effects): a vector effect from the Effects menu's Vector tab (UPSTREAM.md › Effects menu tabs).
     let clicked = clicked.filter(|id| !super::hr_effects_tabs::run_vector(app, ui.ctx(), id));
+    // fork(live-effects): Alt-click puts an effect on a new Adjustment Layer (UPSTREAM.md › Adjustments are live effects).
+    let clicked = clicked.filter(|id| !super::hr_effects_tabs::run_on_adjustment_layer(app, ui.ctx(), id));
     if let Some(id) = clicked {
         let ctx = ui.ctx().clone();
         let alt = ctx.input(|i| i.modifiers.alt);
