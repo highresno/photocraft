@@ -4686,6 +4686,9 @@ the same commit. Format:
   adjustment layers (Curves, Levels…), groups and Vector layers, and on clipped adjustment
   layers. Those layers have no pixels of their own, so the whole canvas (artboard) outside the
   mask is tinted with the chosen colour and strength, as on a pixel layer. Display only.
+  2026-12-17: After Effects-style Adjustment Layers too (`covers_canvas` takes the layer): the
+  tinted copy drawn under one showed its effects unmasked over the whole picture, so the mask
+  looked broken and no tint showed. A pixel mask on one shows the rubylith, as on adjustment layers.
 - Why: Magnus saw no tint on a Curves layer; it should work as on a pixel layer.
 - Files: `crates/ui-egui/src/tools/hr_vector_mask_view.rs` (`covers_canvas`, the tint layer in
   `Ghost::build`: a solid fill above the layer with the inverted vector mask).

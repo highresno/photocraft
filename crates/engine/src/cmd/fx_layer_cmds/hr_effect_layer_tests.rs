@@ -318,3 +318,34 @@ fn opened_adjustment_layers_look_the_same_and_draw_per_tile() {
     }
     assert_close(&composite(&s), &before, "opened adjustment layers");
 }
+
+/// A vector mask (feathered, expanded, on an artboard or not) and a pixel mask limit a colour-only
+/// Adjustment Layer to where they show it.
+#[test]
+fn masks_limit_a_colour_only_adjustment_layer() {
+    for vector in [true, false] {
+        let mut s = Session::new();
+        new_doc(&mut s, 120, 80, "white");
+        filled(&mut s, Rect::new(0, 0, 120, 80), [0.6, 0.5, 0.4, 1.0]);
+        let before = pixel(&s, 5, 5);
+        let fx = effect_layer(&mut s);
+        add(&mut s, fx, "image.adjustments.hueSaturation", json!({"hue": 120, "saturation": 40}));
+        add(&mut s, fx, "image.adjustments.invert", json!({}));
+        set(&mut s, fx, |l| {
+            if vector {
+                let mut vm = photocraft_doc::VectorMask::new(photocraft_vector::shapes::ellipse(40.0, 20.0, 40.0, 40.0));
+                vm.feather = 7.1;
+                vm.expand = -4.6;
+                l.vector_mask = Some(vm);
+            } else {
+                let mut m = photocraft_doc::LayerMask::hide_all();
+                m.surface.fill_rect(Rect::new(40, 20, 80, 60), &[1.0]);
+                l.mask = Some(m);
+            }
+        });
+        let outside = pixel(&s, 5, 5);
+        let inside = pixel(&s, 60, 40);
+        assert!((0..3).all(|c| (outside[c] - before[c]).abs() < 0.01), "vector {vector}: outside the mask changed: {outside:?} vs {before:?}");
+        assert!((0..3).any(|c| (inside[c] - before[c]).abs() > 0.1), "vector {vector}: inside the mask unchanged: {inside:?}");
+    }
+}

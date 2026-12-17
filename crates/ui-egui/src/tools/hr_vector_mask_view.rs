@@ -50,10 +50,10 @@ pub(crate) fn ghost(app: &PhotocraftApp, idx: usize, doc: &Document, revision: u
     // Layers without pixels of their own (adjustment, group) get a canvas-wide
     // tint instead, which follows the clip like the layer does. A pixel mask on those keeps the
     // rubylith over the canvas (`hr_mask_overlay`), which shows the same thing.
-    if (layer.clipped && !covers_canvas(&layer.content)) || !layer.visible {
+    if (layer.clipped && !covers_canvas(layer)) || !layer.visible {
         return None;
     }
-    if pixel && (covers_canvas(&layer.content) || !layer.mask.as_ref().is_some_and(|m| m.enabled)) {
+    if pixel && (covers_canvas(layer) || !layer.mask.as_ref().is_some_and(|m| m.enabled)) {
         return None;
     }
     // The tint is part of the key, so a colour or strength change rebuilds the preview.
@@ -75,13 +75,16 @@ fn pixel_target(app: &PhotocraftApp) -> Option<u64> {
 /// Whether a selected pixel layer mask on `layer` shows through this view (pixels drawn tinted
 /// under the layer) rather than the rubylith over the canvas.
 pub(crate) fn shows_pixel_mask(layer: &Layer) -> bool {
-    !layer.clipped && !covers_canvas(&layer.content)
+    !layer.clipped && !covers_canvas(layer)
 }
 
 /// Layers whose effect reaches the whole canvas (or artboard) rather than pixels of their own:
 /// their hidden part is everything outside the mask.
-fn covers_canvas(content: &LayerContent) -> bool {
-    matches!(content, LayerContent::Adjustment(_) | LayerContent::Group(_))
+fn covers_canvas(layer: &Layer) -> bool {
+    // fork(live-effects): an Adjustment Layer too: a copy of it without its mask drew the whole
+    // adjusted picture under it, so the mask looked as if it did nothing and no tint showed
+    // (UPSTREAM.md › Adjustment Layers replace what is below).
+    matches!(layer.content, LayerContent::Adjustment(_) | LayerContent::Group(_)) || photocraft_doc::hr_effect_layer::is_effect_layer(layer)
 }
 
 impl Ghost {
@@ -90,7 +93,7 @@ impl Ghost {
     /// masked by the inverse of its vector mask.
     pub(crate) fn build(&self, doc: &Document) -> Option<Document> {
         let layer = doc.layer(self.layer)?;
-        if !self.pixel && covers_canvas(&layer.content) {
+        if !self.pixel && covers_canvas(layer) {
             let mut mask = layer.vector_mask.clone()?;
             mask.path.inverted = !mask.path.inverted;
             // The hidden side grows where the mask's own Expand shrinks it.
