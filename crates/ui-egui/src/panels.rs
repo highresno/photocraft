@@ -38,6 +38,8 @@ pub(crate) mod hr_mode_switch; // fork(animation, toolbar): the Pixel | Vector |
 pub(crate) mod hr_artboards; // fork(artboards): UPSTREAM.md › Artboards panel
 pub(crate) mod hr_focus_mode; // fork(panels): UPSTREAM.md › Focus mode
 pub(crate) mod hr_blur_ui; // fork(pixel-effects): UPSTREAM.md › One Blur effect
+pub(crate) mod hr_film_ui; // fork(pixel-effects): UPSTREAM.md › Camera and retro effects
+pub(crate) mod hr_fx_presets; // fork(pixel-effects): one Preset rule (UPSTREAM.md › Camera and retro effects)
 pub(crate) mod hr_glow_ui; // fork(pixel-effects): UPSTREAM.md › Smart Glow
 pub(crate) mod hr_light_handles; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
 pub(crate) mod hr_light_ui; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust

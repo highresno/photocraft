@@ -52,7 +52,21 @@ with `"destructive": true` edits pixels.
   model when downloaded, else "the top is farther". (› Light and retro effects)
 - **Progressive Blur** (Blur): sharp to blurred along a direction. **Tonal Contrast** (Sharpen):
   local contrast per shadows/midtones/highlights. **Dither** and **Scanlines** (Retro): 1-bit /
-  halftone / ASCII looks and CRT lines. (› Light and retro effects)
+  halftone looks and CRT lines. (› Light and retro effects)
+- **Camera** group (2026-12-17): **Chromatic Aberration** (Type Lens with a centre handle, or
+  Straight with an angle; fringes Red/Cyan, Blue/Yellow, Green/Magenta or a Spectrum rainbow),
+  **Vignette** (an ellipse on the image: centre handle plus a handle on its edge for Midpoint;
+  Style Natural = exposure in linear light, Highlights spares bright parts; Color = paints a
+  colour; Roundness −100 rounded rectangle … 100 circle) and **Film Grain** (soft clumps of a size,
+  Roughness, Color Grain, more in the midtones; the gallery's old Film Grain is only in Classic ›
+  Filter Gallery). **Retro**: **Glitch** (Slices, RGB Split, Blocks, Jitter; each off at 0; Seed
+  with the form's Random button), **VHS** (bleed, softness, noise, tracking band, wobble, fade) and
+  **Text Art** (ASCII, Code Rain, Blocks, Custom characters; colours from the picture, one colour
+  or green; was Dither's ASCII style, old files convert). **Light**: **Depth Fog** (distance from
+  the depth model, or a gradient with near/far handles; colour from the far parts of the picture).
+  Every one has a Preset menu (picking one fills the fields; a change by hand makes it Custom).
+  Film Grain, Glitch, VHS and Text Art have Animate (on) + Animation Speed: in Animation mode they
+  change every frame. (› Camera and retro effects)
 - **Flame, Tree, Picture Frame** (Generate) are live: changeable later; a live Flame keeps the path
   it followed. (› Flame, Tree and Picture Frame are live)
 - **Lens Blur with a depth map** (alpha channel or layer mask) stays live and re-renders when the
@@ -139,12 +153,15 @@ with `"destructive": true` edits pixels.
 - **Own files** (delete on removal):
   - algo: `src/hr_flare.rs`, `src/hr_flare/{star,lens,dirt,image}.rs`,
     `src/hr_looks/{mod,guide,progressive,tonal,dither,scanlines,rim,volumetric,glow}.rs`,
-    `src/hr_looks/{sprites,light_leak,bokeh,dust}.rs`.
+    `src/hr_looks/{sprites,light_leak,bokeh,dust,kit,chroma,vignette,grain,glitch,vhs,text_art,fog}.rs`.
   - engine: `src/hr_looks_cmds.rs`, `src/hr_light_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`,
-    `src/cmd/hr_fx_centre.rs`, `src/cmd/hr_blur.rs`.
+    `src/cmd/hr_fx_centre.rs`, `src/cmd/hr_blur.rs`, `src/cmd/hr_fx_clock.rs` (Animate: frame into
+    `__hrFrame`), `src/cmd/hr_fx_presets.rs` (camera/retro presets), `src/cmd/hr_text_art.rs` (glyph
+    atlas, Dither ASCII → Text Art).
   - ml: `src/depth.rs` (Depth Anything V2 small).
   - ui-egui: `src/dialogs/hr_flare_pins.rs`, `src/panels/hr_blur_ui.rs`, `src/panels/hr_light_ui.rs`,
-    `src/panels/hr_light_handles.rs`.
+    `src/panels/hr_light_handles.rs`, `src/panels/hr_film_ui.rs` (hidden fields, which handles show),
+    `src/panels/hr_fx_presets.rs` (the one Preset rule: Image Trace, Light Leak/Bokeh/Dust, camera/retro).
 - **Hook points in upstream files** (`git grep -n "fork(pixel-effects"`):
   - algo `lib.rs`: module lines, `FilterParams::{HrLook, HrLensFlare}`, `renders_from_nothing`,
     `label`, `halo_ext`, `kernel` arms, `hr_prepared` in `apply_tiled_with_impl`.
@@ -245,6 +262,9 @@ with `"destructive": true` edits pixels.
   aliases for every pixel effect.
 - 2026-12-12 (fix jobs): Rim Light / Volumetric Light settings say when they guess (no model).
 - 2026-12-15: centred distortions on their layer with a centre handle (`hr_fx_centre`).
+- 2026-12-17: Camera and retro effects: Chromatic Aberration, Vignette, Film Grain (Camera),
+  Glitch, VHS, Text Art (Retro), Depth Fog (Light); presets; Animate per frame; Dither's ASCII
+  style became Text Art.
 - 2026-12-15: effect rating fixes: Glow Jitter works; Stroke Overprint hidden; 7 duplicate
   effects (Blur, Blur More, Sharpen, Sharpen More, Sharpen Edges, Despeckle, classic Lens Flare)
   out of menu/Search (`hr_effects_layout::REMOVED`); colour swatches for Clouds/Fibers/Tiles/

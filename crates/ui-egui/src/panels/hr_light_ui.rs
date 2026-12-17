@@ -88,14 +88,14 @@ mod tests {
     fn a_picked_preset_stays_picked_after_the_form_is_rebuilt() {
         let mut f = photocraft_engine::hr_light_cmds::preset_fields(BOKEH, "Night City").unwrap();
         f.insert("preset".into(), json!("Night City"));
-        crate::hr_trace_ui::sync_preset(BOKEH, &mut f); // the form opens
+        crate::panels::hr_fx_presets::sync(BOKEH, &mut f); // the form opens
         f.insert("preset".into(), json!("Glitter")); // the dropdown, this frame
-        crate::hr_trace_ui::sync_preset(BOKEH, &mut f); // end of the form
+        crate::panels::hr_fx_presets::sync(BOKEH, &mut f); // end of the form
         assert_eq!(f["amount"], json!(70));
         // Applied, then rebuilt from the params (no private keys).
         f.retain(|k, _| !k.starts_with("__"));
-        crate::hr_trace_ui::sync_preset(BOKEH, &mut f);
-        crate::hr_trace_ui::sync_preset(BOKEH, &mut f);
+        crate::panels::hr_fx_presets::sync(BOKEH, &mut f);
+        crate::panels::hr_fx_presets::sync(BOKEH, &mut f);
         assert_eq!(f["preset"], json!("Glitter"));
     }
 

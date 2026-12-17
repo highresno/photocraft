@@ -1,6 +1,8 @@
 //! fork(pixel-effects): effects learned from Compositor's list (UPSTREAM.md › Light and retro effects):
 //! Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and Volumetric Light; and
-//! Glow (UPSTREAM.md › Smart Glow); Light Leak, Bokeh and Dust (UPSTREAM.md › Light Leak, Bokeh and Dust).
+//! Glow (UPSTREAM.md › Smart Glow); Light Leak, Bokeh and Dust (UPSTREAM.md › Light Leak, Bokeh and Dust);
+//! Chromatic Aberration, Vignette, Film Grain, Glitch, VHS, Text Art and Depth Fog (UPSTREAM.md ›
+//! Camera and retro effects).
 //!
 //! All six are ordinary tiled filter kernels, so they work as live Effects, on Adjustment Layers
 //! and as destructive filters alike. Those that need to see the whole picture first (error
@@ -17,16 +19,24 @@ use crate::image::Image;
 use crate::{Ctx, Halo};
 
 pub mod bokeh;
+pub mod chroma;
 pub mod dither;
 pub mod dust;
+pub mod fog;
+pub mod glitch;
 pub mod glow;
+pub mod grain;
 pub mod light_leak;
 mod guide;
+pub mod kit;
 pub mod progressive;
 pub mod rim;
 pub mod scanlines;
 mod sprites;
+pub mod text_art;
 pub mod tonal;
+pub mod vhs;
+pub mod vignette;
 pub mod volumetric;
 
 pub use guide::{Guide, GuideData};
@@ -47,6 +57,14 @@ pub enum Look {
     LightLeak(light_leak::Settings),
     Bokeh(bokeh::Settings),
     Dust(dust::Settings),
+    // fork(pixel-effects): UPSTREAM.md › Camera and retro effects
+    ChromaticAberration(chroma::Settings),
+    Vignette(vignette::Settings),
+    FilmGrain(grain::Settings),
+    Glitch(glitch::Settings),
+    Vhs(vhs::Settings),
+    TextArt(text_art::Settings),
+    DepthFog(fog::Settings),
 }
 
 impl Look {
@@ -62,6 +80,13 @@ impl Look {
             Look::LightLeak(_) => "Light Leak",
             Look::Bokeh(_) => "Bokeh",
             Look::Dust(_) => "Dust",
+            Look::ChromaticAberration(_) => "Chromatic Aberration",
+            Look::Vignette(_) => "Vignette",
+            Look::FilmGrain(_) => "Film Grain",
+            Look::Glitch(_) => "Glitch",
+            Look::Vhs(_) => "VHS",
+            Look::TextArt(_) => "Text Art",
+            Look::DepthFog(_) => "Depth Fog",
         }
     }
 
@@ -73,20 +98,45 @@ impl Look {
             Look::Dither(s) => r(s.reach()),
             Look::Scanlines(s) => r(s.reach()),
             Look::SmartGlow(s) => r(s.reach()),
-            Look::RimLight(_) | Look::VolumetricLight(_) | Look::LightLeak(_) | Look::Bokeh(_) | Look::Dust(_) => Halo::Radius(0),
+            Look::ChromaticAberration(s) => r(s.reach()),
+            Look::Glitch(s) => r(s.reach()),
+            Look::Vhs(s) => r(s.reach()),
+            Look::TextArt(s) => r(s.reach()),
+            Look::RimLight(_)
+            | Look::VolumetricLight(_)
+            | Look::LightLeak(_)
+            | Look::Bokeh(_)
+            | Look::Dust(_)
+            | Look::Vignette(_)
+            | Look::FilmGrain(_)
+            | Look::DepthFog(_) => Halo::Radius(0),
         }
     }
 
     /// Rim Light and Volumetric Light light empty pixels too (glow past a cut-out's edge).
     pub fn renders_from_nothing(&self) -> bool {
-        matches!(self, Look::RimLight(_) | Look::VolumetricLight(_) | Look::SmartGlow(_) | Look::LightLeak(_) | Look::Bokeh(_) | Look::Dust(_))
+        matches!(
+            self,
+            Look::RimLight(_)
+                | Look::VolumetricLight(_)
+                | Look::SmartGlow(_)
+                | Look::LightLeak(_)
+                | Look::Bokeh(_)
+                | Look::Dust(_)
+                | Look::ChromaticAberration(_)
+                | Look::Glitch(_)
+        )
     }
 }
 
 /// Whether `look` reads the whole picture before its tiles ([`prepare`] gives it a guide), so a
 /// change anywhere can change it everywhere. fork(live-effects): partial re-renders skip these.
 pub fn reads_whole_picture(look: &Look) -> bool {
-    matches!(look, Look::Dither(s) if s.style.diffuses()) || matches!(look, Look::RimLight(_) | Look::VolumetricLight(_) | Look::SmartGlow(_) | Look::LightLeak(_) | Look::Bokeh(_) | Look::Dust(_))
+    matches!(look, Look::Dither(s) if s.style.diffuses())
+        || matches!(
+            look,
+            Look::RimLight(_) | Look::VolumetricLight(_) | Look::SmartGlow(_) | Look::LightLeak(_) | Look::Bokeh(_) | Look::Dust(_) | Look::DepthFog(_)
+        )
 }
 
 /// The run's [`Guide`] filled in, for the looks that need one. `None`: use the params as they are.
@@ -118,6 +168,11 @@ pub fn prepare(look: &Look, surface: &Surface, bounds: Rect, ctl: &Interrupt) ->
         Look::LightLeak(s) => Some(Look::LightLeak(light_leak::Settings { colors: light_leak::prepare(s, surface, bounds, ctl), ..s.clone() })),
         Look::Bokeh(s) => Some(Look::Bokeh(bokeh::Settings { sprites: bokeh::prepare(s, surface, bounds, ctl), ..s.clone() })),
         Look::Dust(s) => Some(Look::Dust(dust::Settings { sprites: dust::prepare(s, surface, bounds, ctl), ..s.clone() })),
+        Look::DepthFog(s) => {
+            let mut s = s.clone();
+            s.guide = fog::prepare(&s, surface, bounds, ctl);
+            Some(Look::DepthFog(s))
+        }
         _ => None,
     }
 }
@@ -135,6 +190,13 @@ pub fn kernel(look: &Look, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
         Look::LightLeak(s) => light_leak::kernel(s, src, out, ctx),
         Look::Bokeh(s) => bokeh::kernel(s, src, out, ctx),
         Look::Dust(s) => dust::kernel(s, src, out, ctx),
+        Look::ChromaticAberration(s) => chroma::kernel(s, src, out, ctx),
+        Look::Vignette(s) => vignette::kernel(s, src, out, ctx),
+        Look::FilmGrain(s) => grain::kernel(s, src, out, ctx),
+        Look::Glitch(s) => glitch::kernel(s, src, out, ctx),
+        Look::Vhs(s) => vhs::kernel(s, src, out, ctx),
+        Look::TextArt(s) => text_art::kernel(s, src, out, ctx),
+        Look::DepthFog(s) => fog::kernel(s, src, out, ctx),
     }
 }
 

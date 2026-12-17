@@ -1,6 +1,7 @@
 //! fork(pixel-effects): Dither: the picture in a few tones of chunky pixels, as old computers and 1-bit games drew
 //! it. Error diffusion (Atkinson, Floyd–Steinberg), ordered Bayer matrices, halftone screens, 8 × 8
-//! fill patterns and ASCII characters. The patterns and the character bitmaps are our own.
+//! fill patterns. The patterns are our own. (Its old ASCII style is Text Art now: UPSTREAM.md › Camera and
+//! retro effects.)
 
 use photocraft_geom::Rect;
 use photocraft_raster::{Interrupt, Surface};
@@ -25,7 +26,6 @@ pub enum Style {
     HalftoneLines,
     HalftoneDiamonds,
     Patterns,
-    Ascii,
 }
 
 impl Style {
@@ -62,7 +62,7 @@ pub struct Settings {
     /// Each dithered pixel covers this many layer pixels on a side.
     pub pixel_size: f32,
     pub pixel_shape: Shape,
-    /// Halftone screen cells in dithered pixels; ASCII's line height in layer pixels.
+    /// Halftone screen cells in dithered pixels.
     pub cell_size: f32,
     /// Tones per channel (2 = pure 1-bit).
     pub levels: f32,
@@ -106,13 +106,8 @@ impl Settings {
         clampf(self.levels, 2.0, 8.0, 2.0).round() as u32
     }
 
-    /// ASCII line height in layer pixels.
-    fn text_px(&self) -> i32 {
-        clampf(self.cell_size, 6.0, 64.0, 8.0).round() as i32
-    }
-
     pub(crate) fn reach(&self) -> f32 {
-        if self.style == Style::Ascii { self.text_px() as f32 + 1.0 } else { self.ps() as f32 + 1.0 }
+        self.ps() as f32 + 1.0
     }
 
     /// Brightness and contrast before the tones are picked.
@@ -225,20 +220,6 @@ const PATTERNS: [[u8; 8]; 9] = [
     [0xFF; 8],
 ];
 
-/// Our own 5 × 7 glyphs for " .:-=+*#%@", sparse to dense; bit 4 is the left column.
-const GLYPHS: [[u8; 7]; 10] = [
-    [0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0b01100, 0b01100],
-    [0, 0b01100, 0b01100, 0, 0b01100, 0b01100, 0],
-    [0, 0, 0, 0b01110, 0, 0, 0],
-    [0, 0, 0b11111, 0, 0b11111, 0, 0],
-    [0, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0],
-    [0, 0b10101, 0b01110, 0b11111, 0b01110, 0b10101, 0],
-    [0b01010, 0b01010, 0b11111, 0b01010, 0b11111, 0b01010, 0b01010],
-    [0b11001, 0b11010, 0b00010, 0b00100, 0b01000, 0b01011, 0b10011],
-    [0b01110, 0b10001, 0b10111, 0b10101, 0b10111, 0b10000, 0b01111],
-];
-
 /// Average straight RGBA of `cell` (clipped to the source window).
 fn average(src: &Image, ctx: &Ctx, cell: Rect) -> [f32; 4] {
     let r = cell.intersect(&src.rect);
@@ -275,12 +256,7 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
         Colors::BlackWhite => ([0.0; 3], [1.0; 3]),
         _ => (s.dark.map(|v| clampf(v, 0.0, 1.0, 0.0)), s.light.map(|v| clampf(v, 0.0, 1.0, 1.0))),
     };
-    let (cw, chh) = if s.style == Style::Ascii {
-        let th = s.text_px();
-        (((th as f32) * 0.6).round().max(3.0) as i32, th)
-    } else {
-        (s.ps(), s.ps())
-    };
+    let (cw, chh) = (s.ps(), s.ps());
     let q = (s.levels() - 1) as f32;
     let ps = s.ps();
     let halftone_px = clampf(s.cell_size, 4.0, 64.0, 8.0) * ps as f32;
@@ -350,24 +326,12 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
                             _ => (fu * fu + fw * fw).sqrt() < (cover / std::f32::consts::PI).sqrt(),
                         };
                         ink_on_paper(ink)
-                    } else if s.style == Style::Patterns {
+                    } else {
                         let level = ((1.0 - v) * 8.0).round().clamp(0.0, 8.0) as usize;
                         let row = PATTERNS.get(level).and_then(|p| p.get(gy.rem_euclid(8) as usize)).copied().unwrap_or(0);
                         ink_on_paper(row & (0x80 >> gx.rem_euclid(8)) != 0)
-                    } else {
-                        // ASCII: brighter cells get denser characters, drawn in the light colour.
-                        let g = ((v * 9.0).round().clamp(0.0, 9.0)) as usize;
-                        let (lx, ly) = (((x - cell.x0) * 6 / cw.max(1)) as usize, ((y - cell.y0) * 8 / chh.max(1)) as usize);
-                        let on = lx < 5 && ly < 7 && GLYPHS.get(g).and_then(|gl| gl.get(ly)).is_some_and(|row| row & (0x10 >> lx) != 0);
-                        if s.colors == Colors::Original {
-                            if on { orig } else { dark }
-                        } else if on {
-                            light
-                        } else {
-                            dark
-                        }
                     };
-                    let colour = if s.pixel_shape == Shape::Dot && ps >= 3 && s.style != Style::Ascii {
+                    let colour = if s.pixel_shape == Shape::Dot && ps >= 3 {
                         let (dx, dy) = (x as f32 + 0.5 - (cell.x0 as f32 + cw as f32 / 2.0), y as f32 + 0.5 - (cell.y0 as f32 + chh as f32 / 2.0));
                         if (dx * dx + dy * dy).sqrt() > ps as f32 * 0.45 { dark } else { colour }
                     } else {
@@ -405,7 +369,7 @@ mod tests {
     #[test]
     fn every_style_draws_only_its_two_colours() {
         let (src, ctx) = ramp();
-        for style in [Style::Bayer4, Style::HalftoneDots, Style::Patterns, Style::Ascii, Style::Atkinson] {
+        for style in [Style::Bayer4, Style::HalftoneDots, Style::Patterns, Style::Atkinson] {
             let s = Settings { style, pixel_size: 1.0, ..Settings::default() };
             let o = kernel(&s, &src, src.rect, &ctx);
             assert!(o.iter().all(|v| *v < 0.01 || *v > 0.99), "{style:?} draws only black and white");

@@ -121,6 +121,9 @@ pub(crate) mod hr_flare_follow; // fork(pixel-effects): effect points follow the
 pub mod hr_blur; // fork(pixel-effects): one Blur effect with a type dropdown
 pub mod hr_auto_tone; // fork(live-effects): Auto Tone/Contrast/Color for the Auto buttons of Levels and Curves
 pub mod hr_fx_centre; // fork(pixel-effects): live distortions centred on their layer
+pub mod hr_fx_clock; // fork(pixel-effects): effects that animate by themselves (UPSTREAM.md › Camera and retro effects)
+pub mod hr_text_art; // fork(pixel-effects): Text Art's glyphs (UPSTREAM.md › Camera and retro effects)
+pub mod hr_fx_presets; // fork(pixel-effects): presets of the camera and retro effects
 pub mod hr_frames_cmds; // fork(animation): Animation mode › Frame layers
 pub mod hr_mask_frames_cmds; // fork(animation): Animation mode › Mask per Frame
 pub mod hr_genfill_cmds; // fork(generative-fill): Generative Fill

@@ -346,7 +346,16 @@ fn moves_with_layer(run: &Run, f: &SmartFilter) -> Option<i32> {
             | F::Invert
             | F::Desaturate
             | F::Custom { .. }
-    ) || matches!(&fp, F::HrLook(photocraft_algo::hr_looks::Look::TonalContrast(_)));
+    ) || matches!(
+        &fp,
+        // fork(pixel-effects): UPSTREAM.md › Camera and retro effects
+        F::HrLook(
+            photocraft_algo::hr_looks::Look::TonalContrast(_)
+                | photocraft_algo::hr_looks::Look::Vignette(_)
+                | photocraft_algo::hr_looks::Look::FilmGrain(_)
+                | photocraft_algo::hr_looks::Look::ChromaticAberration(_)
+        )
+    );
     match fp.halo() {
         Halo::Radius(r) if local => Some(r.max(0)),
         _ => None,

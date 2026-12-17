@@ -5060,6 +5060,48 @@ the same commit. Format:
   `hr_looks_cmds.rs`, algo `blur2.rs`, `gallery.rs`, `lib.rs`, `hr_looks/progressive.rs` (1000 px
   clamps, each `// fork(pixel-effects)`). On sync: an upstream change to those clamps keeps ours.
 
+### Camera and retro effects (since 2026-12-17)
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
+- What: seven new live pixel effects. Effects › Pixel › **Camera** (new group): Chromatic
+  Aberration (Lens with a centre handle / Straight with an angle; Red/Cyan, Blue/Yellow,
+  Green/Magenta or Spectrum fringes), Vignette (ellipse on the image with a centre and an edge
+  handle; Natural = exposure in linear light with Highlights protection, or Color), Film Grain
+  (size, roughness, colour grain, midtone-weighted). **Retro**: Glitch (Slices, RGB Split, Blocks,
+  Jitter, Seed), VHS (colour bleed, softness, tape noise, tracking band, wobble, fade), Text Art
+  (ASCII, Code Rain, Blocks, Custom characters drawn from a real monospace font; colours from the
+  picture, one colour or green). **Light**: Depth Fog (depth model or a gradient with near/far
+  handles; colour from the far parts of the picture). Each has a Preset menu. Film Grain, Glitch,
+  VHS and Text Art have Animate (on) + Animation Speed: in Animation mode they change every frame.
+  Every number can be keyframed. Dither lost its ASCII style: old files open it as Text Art.
+  Search finds them by other apps' names (RGB Split, Datamosh, VCR, ASCII, Matrix, Mist…);
+  "VHS" left Scanlines' aliases.
+- Why: Magnus 2026-12-17 (/grill-me, thread "Add Film Grain, Vignette, Glitch and more"): the
+  first pack from the missing-effects research plus Glitch, VHS and an ASCII/"Matrix" look; three
+  separate effects, both CA types, new grain replaces the gallery one in the menu, ellipse
+  handles for Vignette, AI depth with gradient fallback, the four Text Art sets, named Text Art,
+  Camera/Retro/Light placement, Animate + Speed, 3–4 presets each.
+- How: ordinary `hr_looks` kernels (`FilterParams::HrLook`), so they are live, work on pixel
+  layers, Vector layers and shapes, as Adjustment Layers and destructively. Text Art's glyph atlas
+  is rendered by the engine (`cmd/hr_text_art.rs`, type engine, cached) and carried in the params
+  like a guide; without fonts it falls back to our 5 × 7 bitmaps. Animate: `cmd/hr_fx_clock.rs`
+  writes the timeline frame into each animating stage (`__hrFrame`) inside
+  `hr_anim_cmds::apply`, and those layers re-render. Presets: engine `cmd/hr_fx_presets.rs`, one
+  UI rule `panels/hr_fx_presets.rs` (Image Trace now uses it too).
+- Files: algo `hr_looks/{kit,chroma,vignette,grain,glitch,vhs,text_art,fog}.rs` (own),
+  `hr_looks/mod.rs`, `hr_looks/dither.rs` (ASCII out), `hr_looks/volumetric.rs`
+  (`model_farness`, `equalize` shared); engine `hr_looks_cmds.rs`, `cmd/hr_fx_clock.rs`,
+  `cmd/hr_fx_presets.rs`, `cmd/hr_text_art.rs` (own), `cmd.rs` (mods), `cmd/hr_anim_cmds.rs`
+  (`stamp_clock`), `cmd/hr_blur.rs` (`adopt_with` shared), `session/documents.rs` (adopt),
+  `cmd/smart_cmds/hr_incremental.rs` (local looks), `cmd/fx_layer_cmds/hr_everywhere_tests.rs`;
+  ui-egui `panels/hr_film_ui.rs`, `panels/hr_fx_presets.rs` (own), `panels.rs`,
+  `dialogs/filter_dialog.rs` (preset sync, hidden fields, full-resolution preview),
+  `panels/hr_fx_handles.rs` (Vignette ellipse, handles off by mode), `hr_ai_guess_note.rs`,
+  `hr_trace_ui.rs`, `hr_labels.rs`, `menus/hr_effects_layout.rs` (`GROUPS` Camera); `GLOSSARY.md`,
+  `COMPONENTS.md`, `docs/fork/pixel-effects.md`.
+- On sync: all ours; nothing upstream changes. If upstream adds a Camera or Retro submenu of its
+  own, our ids keep theirs apart (`filter.camera.hr*`, `filter.retro.hr*`). Upstream's gallery
+  Film Grain stays in the Filter Gallery.
+
 ### Effects menu (since 2026-12-07)
 - What: the Filter menu is called **Effects** in the menu bar, the macOS menu and Search (every
   filter in it adds a live Effect). Internally the menu path stays "Filter", so catalogue rows,

@@ -15,7 +15,7 @@ use crate::PhotocraftApp;
 
 /// The Pixel tab's groups, in menu order. A Filter submenu not placed here (a plug-in's own, or
 /// one upstream adds later) keeps its name and goes before Classic.
-const GROUPS: &[&str] = &[LAYER_STYLES, "Sharpen", "Light", "Distort", "Stylize", "Retro", "Pixelate", "Noise", "Generate", "Correct", CLASSIC, "Plug-ins"];
+const GROUPS: &[&str] = &[LAYER_STYLES, "Sharpen", "Light", "Camera", "Distort", "Stylize", "Retro", "Pixelate", "Noise", "Generate", "Correct", CLASSIC, "Plug-ins"];
 
 /// The group of the layer effects.
 pub(super) const LAYER_STYLES: &str = "Layer Styles";

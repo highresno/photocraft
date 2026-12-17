@@ -61,29 +61,33 @@ impl Default for Settings {
 
 /// Far-ness `0..=1` (1 = farthest) per guide pixel: the depth model, else a top-is-far guess.
 fn farness(px: &[[f32; 4]], w: usize, h: usize) -> Vec<f32> {
+    model_farness(px, w, h).unwrap_or_else(|| (0..w * h).map(|i| 1.0 - (i / w.max(1)) as f32 / h.max(1) as f32).collect())
+}
+
+/// fork(pixel-effects): far-ness from the depth model alone, `None` when it isn't downloaded or fails (Depth
+/// Fog then uses its gradient).
+pub(super) fn model_farness(px: &[[f32; 4]], w: usize, h: usize) -> Option<Vec<f32>> {
     let n = w * h;
     let rgb: Vec<[f32; 3]> = px.iter().take(n).map(|p| [p[0] * p[3], p[1] * p[3], p[2] * p[3]]).collect();
     // fork(pixel-effects): the depth model's answer is kept like the subject's (guide::thumb).
     static DEPTH: super::guide::Answers = super::guide::Answers::new();
     let key = super::guide::thumb(w, h, &rgb);
     if let Some(v) = DEPTH.get(&key).filter(|v| v.len() == n) {
-        return v.as_ref().clone();
+        return Some(v.as_ref().clone());
     }
-    if let Ok(m) = photocraft_ml::depth(photocraft_ml::Image { w, h, px: &rgb }) {
-        let mut v = Vec::with_capacity(n);
-        for y in 0..h {
-            for x in 0..w {
-                v.push(1.0 - m.sample((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32));
-            }
+    let m = photocraft_ml::depth(photocraft_ml::Image { w, h, px: &rgb }).ok()?;
+    let mut v = Vec::with_capacity(n);
+    for y in 0..h {
+        for x in 0..w {
+            v.push(1.0 - m.sample((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32));
         }
-        DEPTH.put(key, std::sync::Arc::new(v.clone()));
-        return v;
     }
-    (0..n).map(|i| 1.0 - (i / w.max(1)) as f32 / h.max(1) as f32).collect()
+    DEPTH.put(key, std::sync::Arc::new(v.clone()));
+    Some(v)
 }
 
 /// Each value replaced by its rank (`0..=1`) mixed in by `k`: depths bunched together spread out.
-fn equalize(v: &mut [f32], k: f32) {
+pub(super) fn equalize(v: &mut [f32], k: f32) {
     if k <= 0.0 || v.is_empty() {
         return;
     }

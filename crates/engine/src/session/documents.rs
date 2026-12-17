@@ -172,6 +172,7 @@ impl Session {
         crate::fx_layer_cmds::adopt_styles(&mut doc); // fork(live-effects): free order from the start (UPSTREAM.md › Live Effects)
         crate::fx_layer_cmds::hr_adjust_layers::adopt_on_open(&mut doc); // fork(live-effects): adjustment layers open as Adjustment Layers (UPSTREAM.md › Adjustments are live effects)
         crate::cmd::hr_blur::adopt(&mut doc); // fork(pixel-effects): old blurs open as Blur types (UPSTREAM.md › One Blur effect)
+        crate::cmd::hr_text_art::adopt(&mut doc); // fork(pixel-effects): Dither's ASCII opens as Text Art (UPSTREAM.md › Camera and retro effects)
         crate::fx_layer_cmds::refresh_live(&mut doc); // fork(live-effects): stacks Photo kept in a PSD render at once
         crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork(vector-layers): shape layers open as Vector layers
         // Persisted IDs can overlap the allocator, so check every replacement too.

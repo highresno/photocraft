@@ -1,10 +1,11 @@
 //! fork(pixel-effects): the commands of Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and
 //! Volumetric Light (UPSTREAM.md › Light and retro effects), and Smart Glow (UPSTREAM.md › Smart
-//! Glow). They run through
+//! Glow), and Chromatic Aberration, Vignette, Film Grain, Glitch, VHS, Text Art and Depth Fog
+//! (UPSTREAM.md › Camera and retro effects). They run through
 //! [`crate::filters::run_filter`] like every filter, so they become live Effects.
 
 use photocraft_algo::FilterParams;
-use photocraft_algo::hr_looks::{Look, dither, glow, progressive, rim, scanlines, tonal, volumetric};
+use photocraft_algo::hr_looks::{Look, chroma, dither, fog, glitch, glow, grain, kit, progressive, rim, scanlines, tonal, vhs, vignette, volumetric};
 use serde_json::Value;
 
 use crate::commands::CommandSpec;
@@ -16,9 +17,26 @@ pub const SCANLINES: &str = "filter.retro.hrScanlines";
 pub const RIM: &str = "filter.render.hrRimLight";
 pub const VOLUMETRIC: &str = "filter.render.hrVolumetricLight";
 pub const GLOW: &str = "filter.stylize.hrSmartGlow";
+// fork(pixel-effects): UPSTREAM.md › Camera and retro effects
+pub const CHROMA: &str = "filter.camera.hrChromaticAberration";
+pub const VIGNETTE: &str = "filter.camera.hrVignette";
+pub const GRAIN: &str = "filter.camera.hrFilmGrain";
+pub const GLITCH: &str = "filter.retro.hrGlitch";
+pub const VHS: &str = "filter.retro.hrVhs";
+pub const TEXT_ART: &str = "filter.retro.hrTextArt";
+pub const FOG: &str = "filter.render.hrDepthFog";
 
 /// Every command id here.
-pub const IDS: [&str; 7] = [PROGRESSIVE, TONAL, DITHER, SCANLINES, RIM, VOLUMETRIC, GLOW];
+pub const IDS: [&str; 14] = [PROGRESSIVE, TONAL, DITHER, SCANLINES, RIM, VOLUMETRIC, GLOW, CHROMA, VIGNETTE, GRAIN, GLITCH, VHS, TEXT_ART, FOG];
+
+/// The effects that can move by themselves in Animation mode (their `animate` switch).
+pub const ANIMATED: [&str; 4] = [GRAIN, GLITCH, VHS, TEXT_ART];
+
+/// The animation clock of `p`: its frame (`__hrFrame`, set from the timeline) times its speed.
+fn time(p: &Value) -> f32 {
+    let animate = p.get("animate").and_then(Value::as_bool).unwrap_or(true);
+    kit::clock(animate, f(p, "__hrFrame", 0.0), f(p, "animationSpeed", 100.0))
+}
 
 fn f(p: &Value, k: &str, d: f32) -> f32 {
     p.get(k).and_then(Value::as_f64).map_or(d, |v| v as f32)
@@ -83,7 +101,6 @@ pub(crate) fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
                     "halftoneLines" => Style::HalftoneLines,
                     "halftoneDiamonds" => Style::HalftoneDiamonds,
                     "patterns" => Style::Patterns,
-                    "ascii" => Style::Ascii,
                     _ => Style::Atkinson,
                 },
                 pixel_size: f(p, "pixelSize", d.pixel_size),
@@ -174,6 +191,95 @@ pub(crate) fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
                 guide: Default::default(),
             })
         }
+        CHROMA => {
+            let d = chroma::Settings::default();
+            Look::ChromaticAberration(chroma::Settings {
+                kind: if s(p, "type", "lens") == "straight" { chroma::Kind::Straight } else { chroma::Kind::Lens },
+                fringe: match s(p, "fringe", "redCyan") {
+                    "blueYellow" => chroma::Fringe::BlueYellow,
+                    "greenMagenta" => chroma::Fringe::GreenMagenta,
+                    "spectrum" => chroma::Fringe::Spectrum,
+                    _ => chroma::Fringe::RedCyan,
+                },
+                distance: f(p, "distance", d.distance),
+                angle: f(p, "angle", d.angle),
+                center_x: f(p, "centerX", d.center_x),
+                center_y: f(p, "centerY", d.center_y),
+                falloff: f(p, "falloff", d.falloff),
+            })
+        }
+        VIGNETTE => {
+            let d = vignette::Settings::default();
+            Look::Vignette(vignette::Settings {
+                style: if s(p, "style", "natural") == "color" { vignette::Style::Color } else { vignette::Style::Natural },
+                amount: f(p, "amount", d.amount),
+                size: f(p, "midpoint", d.size),
+                roundness: f(p, "roundness", d.roundness),
+                feather: f(p, "feather", d.feather),
+                center_x: f(p, "centerX", d.center_x),
+                center_y: f(p, "centerY", d.center_y),
+                color: rgb(p, "color", d.color),
+                highlights: f(p, "highlights", d.highlights),
+            })
+        }
+        GRAIN => {
+            let d = grain::Settings::default();
+            Look::FilmGrain(grain::Settings {
+                amount: f(p, "amount", d.amount),
+                size: f(p, "grainSize", d.size),
+                roughness: f(p, "roughness", d.roughness),
+                color: f(p, "colorGrain", d.color),
+                shadows: f(p, "shadows", d.shadows),
+                highlights: f(p, "highlights", d.highlights),
+                seed: f(p, "seed", d.seed),
+                time: time(p),
+            })
+        }
+        GLITCH => {
+            let d = glitch::Settings::default();
+            Look::Glitch(glitch::Settings {
+                slices: f(p, "slices", d.slices),
+                slice_height: f(p, "sliceHeight", d.slice_height),
+                shift: f(p, "shift", d.shift),
+                rgb_split: f(p, "rgbSplit", d.rgb_split),
+                blocks: f(p, "blocks", d.blocks),
+                block_size: f(p, "blockSize", d.block_size),
+                jitter: f(p, "jitter", d.jitter),
+                seed: f(p, "seed", d.seed),
+                time: time(p),
+            })
+        }
+        VHS => {
+            let d = vhs::Settings::default();
+            Look::Vhs(vhs::Settings {
+                bleed: f(p, "bleed", d.bleed),
+                softness: f(p, "softness", d.softness),
+                noise: f(p, "noise", d.noise),
+                tracking: f(p, "tracking", d.tracking),
+                wobble: f(p, "wobble", d.wobble),
+                fade: f(p, "fade", d.fade),
+                seed: f(p, "seed", d.seed),
+                time: time(p),
+            })
+        }
+        TEXT_ART => Look::TextArt(crate::cmd::hr_text_art::settings(p, time(p))),
+        FOG => {
+            let d = fog::Settings::default();
+            Look::DepthFog(fog::Settings {
+                source: if s(p, "depthFrom", "depthModel") == "gradient" { fog::Source::Gradient } else { fog::Source::DepthModel },
+                density: f(p, "density", d.density),
+                start: f(p, "start", d.start),
+                end: f(p, "end", d.end),
+                depth_contrast: f(p, "depthContrast", d.depth_contrast),
+                color: rgb(p, "color", d.color),
+                auto_color: p.get("autoColor").and_then(Value::as_bool).unwrap_or(d.auto_color),
+                start_x: f(p, "startX", d.start_x),
+                start_y: f(p, "startY", d.start_y),
+                end_x: f(p, "endX", d.end_x),
+                end_y: f(p, "endY", d.end_y),
+                guide: Default::default(),
+            })
+        }
         _ => return None,
     };
     Some(FilterParams::HrLook(look))
@@ -212,7 +318,7 @@ pub fn specs() -> Vec<CommandSpec> {
             DITHER,
             "Dither…",
             ["Filter", "Retro"],
-            r##"{"style":"atkinson|floydSteinberg|bayer2|bayer4|bayer8|halftoneDots|halftoneLines|halftoneDiamonds|patterns|ascii"="atkinson","pixelSize":1..32=2,"pixelShape":"square|dot"="square","cellSize":4..64=8,"levels":2..8=2,"colors":"blackWhite|twoColors|original"="blackWhite","dark":color=#000000,"light":color=#ffffff,"brightness":-100..100=0,"contrast":-100..100=0,"angle":-90..90=45} (cellSize: halftone cells in dithered pixels, ASCII line height in pixels; angle: halftone screen)"##
+            r##"{"style":"atkinson|floydSteinberg|bayer2|bayer4|bayer8|halftoneDots|halftoneLines|halftoneDiamonds|patterns"="atkinson","pixelSize":1..32=2,"pixelShape":"square|dot"="square","cellSize":4..64=8,"levels":2..8=2,"colors":"blackWhite|twoColors|original"="blackWhite","dark":color=#000000,"light":color=#ffffff,"brightness":-100..100=0,"contrast":-100..100=0,"angle":-90..90=45} (cellSize: halftone cells in dithered pixels; angle: halftone screen)"##
         ),
         cmd!(
             SCANLINES,
@@ -237,6 +343,50 @@ pub fn specs() -> Vec<CommandSpec> {
             "Glow…",
             ["Filter", "Stylize"],
             r##"{"style":"bloom|fogGlow|streaks|diffusion|filmHalo"="bloom","glowFrom":"brightAreas|wholeLayer"="brightAreas","threshold":0..100=85,"softness":0..100=50,"size":1..500=60,"strength":0..400=100,"rays":2..16=4,"angle":-180..180=45,"color":color=#ffb873,"tint":0..100=0,"lightOverShape":bool=true} (light from an emissive surface, like a 3D compositor. style: bloom = hot near the source, fading wide; fogGlow = a wider, foggy haze; streaks = rays out of every bright point (rays 2 = one line, 4 = a cross, 6 or 8 = a star; angle turns them; size = ray length); diffusion = a soft mist over the whole picture, its bright parts most, screened (never burns to white; no glowFrom or threshold); filmHalo = film halation, a red-orange halo round the highlights (always from bright areas; tint moves it toward color). glowFrom: brightAreas = only parts brighter than threshold (photos), wholeLayer = every pixel of the layer glows (neon type, lit shapes). strength 100 = a natural glow; past that the core runs to white. tint mixes the light from the source's own colour toward color. lightOverShape (whole layer only) false glows only round the shape, behind it)"##
+        ),
+        // fork(pixel-effects): UPSTREAM.md › Camera and retro effects. `preset` fills the fields in the app
+        // (`hr_film::preset`); the engine reads only the fields.
+        cmd!(
+            CHROMA,
+            "Chromatic Aberration…",
+            ["Filter", "Camera"],
+            r##"{"preset":"Default|Subtle Lens|Strong Lens|RGB Split|Prism"="Default","type":"lens|straight"="lens","fringe":"redCyan|blueYellow|greenMagenta|spectrum"="redCyan","distance":0..200=8,"falloff":0..100=50,"angle":-180..180=0,"centerX":0..1=0.5,"centerY":0..1=0.5} (lens: the colours drift apart away from the optical centre (centerX/centerY, fractions of the layer's area), distance px at the corners, falloff 100 = only the far edges; straight: one shift of distance px toward angle. spectrum spreads a rainbow)"##
+        ),
+        cmd!(
+            VIGNETTE,
+            "Vignette…",
+            ["Filter", "Camera"],
+            r##"{"preset":"Default|Soft|Dark Corners|Spotlight|White Fade"="Default","style":"natural|color"="natural","amount":-100..100=-50,"midpoint":0..100=50,"roundness":-100..100=0,"feather":0..100=50,"highlights":0..100=0,"color":color=#000000,"centerX":0..1=0.5,"centerY":0..1=0.5} (amount < 0 darkens the edges, > 0 lightens them. natural changes the exposure like a lens (highlights spares bright parts); color paints with color. midpoint: where the fall-off is half way (100 = only the corners); roundness 0 follows the picture's shape, 100 a circle, < 0 a rounded rectangle)"##
+        ),
+        cmd!(
+            GRAIN,
+            "Film Grain…",
+            ["Filter", "Camera"],
+            r##"{"preset":"Default|35mm|16mm|Super 8|Fine Color"="Default","amount":0..100=25,"grainSize":0..100=25,"roughness":0..100=50,"colorGrain":0..100=0,"shadows":0..100=60,"highlights":0..100=30,"seed":int=1,"animate":bool=true,"animationSpeed":0..100=100} (grain strongest in the midtones; shadows/highlights: how much they get. colorGrain 0 = mono. animate: new grain every frame in Animation mode, animationSpeed 100 = every frame)"##
+        ),
+        cmd!(
+            GLITCH,
+            "Glitch…",
+            ["Filter", "Retro"],
+            r##"{"preset":"Default|Subtle|Heavy|Data Mosh|Scan Error"="Default","slices":0..100=40,"sliceHeight":1..400=24,"shift":0..1000=40,"rgbSplit":0..200=6,"blocks":0..100=20,"blockSize":4..512=32,"jitter":0..100=0,"seed":int=1,"animate":bool=true,"animationSpeed":0..100=100} (each part is off at 0: slices = share of row bands pushed sideways up to shift px; rgbSplit px; blocks = share of broken blocks; jitter shakes every row. seed picks another glitch; animate: a new one every frame in Animation mode)"##
+        ),
+        cmd!(
+            VHS,
+            "VHS…",
+            ["Filter", "Retro"],
+            r##"{"preset":"Default|Clean|Worn|Broken"="Default","bleed":0..100=40,"softness":0..100=40,"noise":0..100=25,"tracking":0..100=30,"wobble":0..100=20,"fade":0..100=30,"seed":int=1,"animate":bool=true,"animationSpeed":0..100=100} (old video tape: colour bleeding sideways, soft picture, tape noise, a rolling tracking band, wavering rows and faded colours)"##
+        ),
+        cmd!(
+            TEXT_ART,
+            "Text Art…",
+            ["Filter", "Retro"],
+            r##"{"preset":"Default|Code Rain|Terminal|Blocks"="Default","type":"ascii|codeRain|blocks|custom"="ascii","characters":text,"cellSize":4..256=12,"colors":"original|oneColor|green"="original","color":color=#ffffff,"background":color=#000000,"brightness":-100..100=0,"contrast":-100..100=0,"invert":bool=false,"trails":0..100=60,"seed":int=1,"animate":bool=true,"animationSpeed":0..100=100} (the picture drawn in characters; cellSize = row height px. ascii: denser characters for brighter cells; codeRain: falling streams of digits and kana (trails: how much the streams decide what shows); blocks: shade blocks; custom: your own characters, sorted by ink)"##
+        ),
+        cmd!(
+            FOG,
+            "Depth Fog…",
+            ["Filter", "Render"],
+            r##"{"preset":"Default|Morning Mist|Haze|Thick Fog"="Default","depthFrom":"depthModel|gradient"="depthModel","density":0..100=60,"start":0..100=20,"end":0..100=100,"depthContrast":0..100=0,"autoColor":bool=true,"color":color=#ccd6e0,"startX":0..1=0.5,"startY":0..1=1,"endX":0..1=0.5,"endY":0..1=0.3} (fog thickening with distance. depthModel: distance from the depth model (Depth Anything), or the gradient when it isn't downloaded; gradient: from the near end (startX/startY) to the far end (endX/endY), fractions of the layer's area. start/end: % of the distance where fog begins and is full. autoColor takes the colour from the farthest parts of the picture)"##
         ),
     ];
     v.extend(crate::hr_light_cmds::specs()); // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust

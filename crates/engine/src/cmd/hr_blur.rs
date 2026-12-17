@@ -267,10 +267,17 @@ fn fix(f: &mut SmartFilter) -> bool {
 /// Old blur stages of an opened document become Blur types (live stacks re-render right after,
 /// in `refresh_live`; a smart object's own filters re-render here).
 pub fn adopt(doc: &mut Document) {
-    fn walk(layers: &mut [Layer], smart: &mut Vec<LayerId>) {
+    adopt_with(doc, convert);
+}
+
+/// fork(pixel-effects): every Effects stage of an opened document through `convert` (true = changed); a
+/// smart object whose own filters changed re-renders. Shared by every "old effect opens as the new
+/// one" step (Blur types; Dither's ASCII as Text Art, `hr_text_art`).
+pub(crate) fn adopt_with(doc: &mut Document, convert: fn(&mut SmartFilter) -> bool) {
+    fn walk(layers: &mut [Layer], smart: &mut Vec<LayerId>, convert: fn(&mut SmartFilter) -> bool) {
         for l in layers {
             if let Some(ch) = l.children_mut() {
-                walk(ch, smart);
+                walk(ch, smart, convert);
             }
             let is_smart = matches!(l.content, LayerContent::Smart(_));
             let Some(sm) = l.filter_stack_mut() else { continue };
@@ -284,7 +291,7 @@ pub fn adopt(doc: &mut Document) {
         }
     }
     let mut smart = Vec::new();
-    walk(&mut doc.layers, &mut smart);
+    walk(&mut doc.layers, &mut smart, convert);
     for id in smart {
         let _ = crate::smart_cmds::refresh(doc, id);
     }

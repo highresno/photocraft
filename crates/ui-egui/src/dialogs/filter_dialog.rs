@@ -236,6 +236,14 @@ const FULL_RESOLUTION_PREVIEW: &[&str] = &[
     "filter.retro.hrScanlines",
     "filter.render.hrRimLight",
     "filter.render.hrVolumetricLight",
+    // fork(pixel-effects): UPSTREAM.md › Camera and retro effects
+    "filter.camera.hrChromaticAberration",
+    "filter.camera.hrVignette",
+    "filter.camera.hrFilmGrain",
+    "filter.retro.hrGlitch",
+    "filter.retro.hrVhs",
+    "filter.retro.hrTextArt",
+    "filter.render.hrDepthFog",
     // fork(image-trace): traced and refitted paths depend on the pixel size (UPSTREAM.md › Image Trace).
     "image.trace",
     "vector.simplify",
@@ -1220,6 +1228,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         crate::select_mask_view::controls(ui, f);
     }
     crate::hr_trace_ui::sync_preset(&cmd, f); // fork(image-trace): Image Trace presets fill the fields
+    crate::panels::hr_fx_presets::sync(&cmd, f); // fork(pixel-effects): effect presets (Light Leak, Bokeh, Dust, camera and retro)
     crate::panels::hr_light_ui::sync(&cmd, f); // fork(pixel-effects): a new seed places the leaks (UPSTREAM.md › Light Leak, Bokeh and Dust)
     crate::panels::hr_blur_ui::type_row(ui, f); // fork(pixel-effects): UPSTREAM.md › One Blur effect
     if cmd == crate::dialogs::hr_lights::LIGHTING {
@@ -1236,6 +1245,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         }
         if crate::panels::hr_light_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+        }
+        if crate::panels::hr_film_ui::hidden(&cmd, &p.key, f) {
+            continue; // fork(pixel-effects): the fields a Type or Style uses (UPSTREAM.md › Camera and retro effects)
         }
         if crate::panels::hr_blur_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(pixel-effects): a Blur type's fixed setting (UPSTREAM.md › One Blur effect)
@@ -1524,8 +1536,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         }
     }
     // fork(pixel-effects): settle this frame's picks (a preset, Random) before the form applies them; a live
-    // effect's form is rebuilt from its params right after (UPSTREAM.md › Light Leak, Bokeh and Dust).
+    // effect's form is rebuilt from its params right after (UPSTREAM.md › Light Leak, Bokeh and Dust; Camera and retro effects).
     crate::hr_trace_ui::sync_preset(&cmd, f);
+    crate::panels::hr_fx_presets::sync(&cmd, f);
     crate::panels::hr_light_ui::sync(&cmd, f);
     if cmd == REPLACE_COLOR {
         replace_color_result(ui, f);

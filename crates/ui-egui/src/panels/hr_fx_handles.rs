@@ -2,7 +2,8 @@
 //!
 //! While an effect's settings window is open, the points its settings place on the image get a
 //! handle there: Radial Blur's and Lens Flare's centre, Lighting Effects' light and target, and
-//! Path Blur's start and end, Progressive Blur's start and end, Motion Blur's arrow. Drag a handle to move it; a press away from every handle moves the
+//! Path Blur's start and end, Progressive Blur's start and end, Motion Blur's arrow, Vignette's
+//! centre and size. Drag a handle to move it; a press away from every handle moves the
 //! nearest one there. The numeric fields stay in the window and follow along. Blur Gallery
 //! filters use their own pins (`blur_pins`).
 
@@ -22,12 +23,15 @@ pub(crate) const GRAB: f32 = 12.0;
 /// The handles `fields` has: (index into [`PAIRS`], x, y).
 fn points(fields: &Map<String, Value>) -> Vec<(usize, f64, f64)> {
     // fork(pixel-effects): Light Leak, Bokeh and Dust place their own (UPSTREAM.md › Light Leak, Bokeh and Dust)
-    if crate::blur_pins::owns(fields) || super::hr_light_handles::owns(fields) {
+    if crate::blur_pins::owns(fields) || super::hr_light_handles::owns(fields) || super::hr_film_ui::no_handles(fields) {
         return Vec::new();
     }
     let num = |k: &str| fields.get(k).and_then(Value::as_f64).filter(|v| v.is_finite());
     if let Some([s, e]) = progressive_points(fields).or_else(|| motion_points(fields)) {
         return vec![(3, s[0], s[1]), (4, e[0], e[1])];
+    }
+    if let Some([c, e]) = vignette_points(fields) {
+        return vec![(0, c[0], c[1]), (4, e[0], e[1])];
     }
     PAIRS.iter().enumerate().filter_map(|(i, (x, y))| Some((i, num(x)?, num(y)?))).collect()
 }
@@ -98,6 +102,11 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
     if let Some([s, e]) = progressive_points(f) {
         let (s, e) = if i == 3 { ([fx, fy], e) } else { (s, [fx, fy]) };
         set_progressive(f, b, s, e);
+        ctx.request_repaint();
+        return true;
+    }
+    if vignette_points(f).is_some() && i == 4 {
+        set_vignette(f, b, [fx, fy]);
         ctx.request_repaint();
         return true;
     }
@@ -195,6 +204,42 @@ fn set_motion(f: &mut Map<String, Value>, b: [f64; 4], s: [f64; 2], e: [f64; 2])
     f.insert("distance".into(), json!(round(len.clamp(1.0, 1000.0))));
 }
 
+/// fork(pixel-effects): Vignette's handles (UPSTREAM.md › Camera and retro effects): its centre, and a handle
+/// on the right of its ellipse where the fall-off is half way; dragging that one sizes it.
+const VIGNETTE: &str = photocraft_engine::hr_looks_cmds::VIGNETTE;
+
+/// Vignette's ellipse in document pixels: centre and half-axes where the fall-off is half way.
+fn vignette_ellipse(f: &Map<String, Value>) -> Option<([f64; 2], f64, f64)> {
+    if f.get("__command").and_then(Value::as_str) != Some(VIGNETTE) {
+        return None;
+    }
+    let b = bounds(f)?;
+    let num = |k: &str, d: f64| f.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d);
+    let r = photocraft_geom::Rect::new(b[0] as i32, b[1] as i32, b[2] as i32, b[3] as i32);
+    let (rx, ry, _) = photocraft_algo::hr_looks::vignette::axes(r, num("roundness", 0.0) as f32);
+    let m = f64::from(photocraft_algo::hr_looks::vignette::middle(num("midpoint", 50.0) as f32));
+    Some((to_doc(b, num("centerX", 0.5), num("centerY", 0.5)), f64::from(rx) * m, f64::from(ry) * m))
+}
+
+fn vignette_points(f: &Map<String, Value>) -> Option<[[f64; 2]; 2]> {
+    let (c, rx, _) = vignette_ellipse(f)?;
+    let b = bounds(f)?;
+    let frac = |p: [f64; 2]| [(p[0] - b[0]) / (b[2] - b[0]), (p[1] - b[1]) / (b[3] - b[1])];
+    Some([frac(c), frac([c[0] + rx, c[1]])])
+}
+
+/// Vignette's Midpoint from its edge handle dragged to `e` (fractions of `b`).
+fn set_vignette(f: &mut Map<String, Value>, b: [f64; 4], e: [f64; 2]) {
+    let Some((c, rx, _)) = vignette_ellipse(f) else { return };
+    let num = |k: &str, d: f64| f.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d);
+    let m = f64::from(photocraft_algo::hr_looks::vignette::middle(num("midpoint", 50.0) as f32));
+    let base = rx / m.max(1e-3);
+    let at = to_doc(b, e[0], e[1]);
+    let want = ((at[0] - c[0]).abs() / base.max(1.0)) as f32;
+    let size = photocraft_algo::hr_looks::vignette::size_of(want);
+    f.insert("midpoint".into(), json!((f64::from(size) * 10.0).round() / 10.0));
+}
+
 /// fork(live-effects): the one look of on-image effect handles, shared with Lens Flare (`hr_flare_pins`):
 /// (dark outline, light line), from `hr_tokens::handle`.
 pub(crate) fn strokes() -> (Stroke, Stroke) {
@@ -237,6 +282,18 @@ pub(crate) fn draw(fields: &Map<String, Value>, painter: &egui::Painter, xf: &Vi
                 }
             }
         }
+    }
+    // Vignette's ellipse where the fall-off is half way.
+    if let Some((c, rx, ry)) = vignette_ellipse(fields) {
+        let (dark, light) = strokes();
+        let pts: Vec<Pos2> = (0..=64)
+            .map(|k| {
+                let a = k as f64 / 64.0 * std::f64::consts::TAU;
+                screen(xf, [c[0] + rx * a.cos(), c[1] + ry * a.sin()])
+            })
+            .collect();
+        painter.add(egui::Shape::line(pts.clone(), dark));
+        painter.add(egui::Shape::line(pts, light));
     }
     let held = fields.get("__hrHandle").and_then(Value::as_u64).map(|i| i as usize);
     for (i, _, _) in &pts {

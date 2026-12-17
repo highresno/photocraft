@@ -11,8 +11,6 @@ use crate::PhotocraftApp;
 
 const TRACE: &str = "image.trace";
 const SIMPLIFY: &str = "vector.simplify";
-const LAST: &str = "__hrPreset";
-const VALUES: &str = "__hrPresetValues";
 
 /// Defaults when a dialog opens.
 pub(crate) fn defaults(app: &PhotocraftApp, command: &str, f: &mut Map<String, Value>) {
@@ -21,59 +19,15 @@ pub(crate) fn defaults(app: &PhotocraftApp, command: &str, f: &mut Map<String, V
     }
     if command == TRACE {
         let preset = f.get("preset").and_then(Value::as_str).unwrap_or("Default").to_string();
-        if let Some(values) = preset_fields(&preset) {
-            f.insert(VALUES.into(), Value::Object(values));
-        }
-        f.insert(LAST.into(), json!(preset));
+        crate::panels::hr_fx_presets::remember(f, &preset, preset_fields(&preset));
     }
 }
 
-fn same(a: &Value, b: &Value) -> bool {
-    match (a.as_f64(), b.as_f64()) {
-        (Some(x), Some(y)) => (x - y).abs() < 1e-3,
-        _ => a == b,
-    }
-}
-
-/// A newly picked preset fills the fields; a field changed by hand makes the preset Custom.
-/// fork(pixel-effects): the one preset rule of every effect with presets: Image Trace, and Light
-/// Leak, Bokeh and Dust (UPSTREAM.md › Light Leak, Bokeh and Dust).
+/// A newly picked preset fills the fields; a field changed by hand makes the preset Custom (the
+/// one preset rule, `hr_fx_presets`).
 pub(crate) fn sync_preset(command: &str, f: &mut Map<String, Value>) {
-    let light = photocraft_engine::hr_light_cmds::owns(command);
-    if command != TRACE && !light {
-        return;
-    }
-    let lookup = |name: &str| if light { photocraft_engine::hr_light_cmds::preset_fields(command, name) } else { preset_fields(name) };
-    let cur = f.get("preset").and_then(Value::as_str).unwrap_or("Default").to_string();
-    let Some(last) = f.get(LAST).and_then(Value::as_str).map(str::to_string) else {
-        // The form just opened (a live effect's form is rebuilt from its params): the fields are
-        // the effect's own, so only remember what the preset holds.
-        if let Some(values) = lookup(&cur) {
-            f.insert(VALUES.into(), Value::Object(values));
-        }
-        f.insert(LAST.into(), json!(cur));
-        return;
-    };
-    if cur != last {
-        if let Some(values) = lookup(&cur) {
-            for (k, v) in &values {
-                f.insert(k.clone(), v.clone());
-            }
-            f.insert(VALUES.into(), Value::Object(values));
-        } else {
-            f.remove(VALUES);
-        }
-        f.insert(LAST.into(), json!(cur));
-        return;
-    }
-    if cur == CUSTOM {
-        return;
-    }
-    let changed = f.get(VALUES).and_then(Value::as_object).is_some_and(|values| values.iter().any(|(k, v)| f.get(k).is_some_and(|now| !same(now, v))));
-    if changed {
-        f.insert("preset".into(), json!(CUSTOM));
-        f.insert(LAST.into(), json!(CUSTOM));
-        f.remove(VALUES);
+    if command == TRACE {
+        crate::panels::hr_fx_presets::sync_with(f, "Default", CUSTOM, preset_fields);
     }
 }
 

@@ -35,17 +35,28 @@ const MAX_TRACKS: usize = 10_000;
 
 /// Write the animated values of the current frame into the layers.
 pub(crate) fn apply(doc: &mut Document) {
-    let fx = hr_anim::fx_layers_due(doc);
+    let mut fx = hr_anim::fx_layers_due(doc);
     // The onion skin shows only while editing in Animation mode.
     hr_anim::apply_with(doc, ONION.load(Ordering::Relaxed) && ANIMATION_MODE.load(Ordering::Relaxed));
+    stamp_clock(doc, &mut fx);
     apply_poses(doc);
     refresh_fx(doc, &fx);
 }
 
+/// fork(pixel-effects): effects with Animate on get the frame too (UPSTREAM.md › Camera and retro effects).
+fn stamp_clock(doc: &mut Document, fx: &mut Vec<LayerId>) {
+    for id in crate::cmd::hr_fx_clock::stamp(doc) {
+        if !fx.contains(&id) {
+            fx.push(id);
+        }
+    }
+}
+
 /// [`apply`] without the onion skin, for rendering (export).
 pub(crate) fn apply_plain(doc: &mut Document) {
-    let fx = hr_anim::fx_layers_due(doc);
+    let mut fx = hr_anim::fx_layers_due(doc);
     hr_anim::apply_with(doc, false);
+    stamp_clock(doc, &mut fx);
     apply_poses(doc);
     refresh_fx(doc, &fx);
 }

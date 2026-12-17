@@ -108,7 +108,15 @@ pub(crate) const FEATURES: &[Feature] = &[
         ],
     ),
     aka("filter.retro.hrDither", &["1-Bit", "Pixel Art", "Ordered Dither", "Bitmap Look"]),
-    aka("filter.retro.hrScanlines", &["CRT", "Retro TV", "Interlace", "VHS"]),
+    aka("filter.retro.hrScanlines", &["CRT", "Retro TV", "Interlace"]),
+    // fork(pixel-effects): UPSTREAM.md › Camera and retro effects
+    aka("filter.camera.hrChromaticAberration", &["RGB Split", "Color Fringe", "Fringing", "Lens Fringe", "Channel Shift", "Prism"]),
+    aka("filter.camera.hrVignette", &["Lens Vignette", "Post-Crop Vignette", "Dark Corners", "Edge Burn"]),
+    aka("filter.camera.hrFilmGrain", &["Grain", "Add Grain", "Film Noise", "Film Look"]),
+    aka("filter.retro.hrGlitch", &["Datamosh", "Data Mosh", "Digital Glitch", "Pixel Shift", "Signal Error"]),
+    aka("filter.retro.hrVhs", &["VCR", "Tape", "Video Tape", "Analog Video", "Retro Video"]),
+    aka("filter.retro.hrTextArt", &["ASCII", "ASCII Art", "Matrix", "Code Rain", "Character Art", "Text Mosaic", "Terminal"]),
+    aka("filter.render.hrDepthFog", &["Fog", "Mist", "Haze", "Atmosphere", "Aerial Perspective", "Distance Fog", "Z-Depth Fog"]),
     // Vector effects (UPSTREAM.md › More live vector effects)
     aka("vector.fx.symmetry", &["Mirror", "Reflect"]),
     aka("vector.fx.offsetPath", &["Offset", "Outline", "Inset", "Offset Paths"]),
