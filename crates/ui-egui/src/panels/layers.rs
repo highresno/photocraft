@@ -603,6 +603,20 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             crate::panels::hr_fx_props::reveal(app, &ctx, LayerId(layer), index as usize);
             continue;
         }
+        // fork(live-effects): the "Effects" row shows the list's page in Properties (UPSTREAM.md › Adjustments are live effects).
+        if id == "ui.hrEffectsSelect" {
+            let Some(layer) = p.get("layer").and_then(Value::as_u64) else { continue };
+            if app.session.active().is_some_and(|s| s.active_layer != Some(LayerId(layer))) {
+                let _ = app.run("layer.select", json!({"layer": layer}));
+            }
+            if photocraft_engine::fx_layer_cmds::stage_mask_target(LayerId(layer)).is_some() {
+                photocraft_engine::fx_layer_cmds::set_stage_mask_target(LayerId(layer), None);
+                app.select_filter_mask_target(None);
+            }
+            let ctx = ui.ctx().clone();
+            crate::panels::hr_fx_list_props::reveal(app, &ctx, LayerId(layer));
+            continue;
+        }
         if matches!(id.as_str(), "ui.hrFilterSelect" | "ui.hrStageMask" | "ui.hrFilterOverlay") {
             let (Some(layer), Some(index)) = (p.get("layer").and_then(Value::as_u64), p.get("index").and_then(Value::as_u64)) else { continue };
             let active = app.session.active().is_some_and(|s| s.active_layer == Some(LayerId(layer)));

@@ -120,7 +120,12 @@ struct Overlay {
 pub(crate) fn overlay_fits(sm: &photocraft_doc::SmartObject, index: usize) -> bool {
     sm.smart_filters
         .get(index)
-        .is_some_and(|f| photocraft_engine::fx_layer_cmds::stage_effect(f).is_some() || has_form(&f.command) || photocraft_doc::is_vector_stage(&f.command))
+        .is_some_and(|f| {
+            photocraft_engine::fx_layer_cmds::stage_effect(f).is_some()
+                || has_form(&f.command)
+                || photocraft_doc::is_vector_stage(&f.command)
+                || crate::adjust_dialog::has_dialog(&f.command) // fork(live-effects): UPSTREAM.md › Adjustments are live effects
+        })
 }
 
 /// Open live stage `index` of `layer` in the overlay (it is selected first).

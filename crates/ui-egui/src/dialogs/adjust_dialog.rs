@@ -380,6 +380,23 @@ pub(crate) fn open_smart_filter(app: &mut PhotocraftApp, command: &str, params: 
     Some(app.ui.open_dialog(crate::state::DialogKind::Command, fields))
 }
 
+/// fork(live-effects): the field naming the layer of a live adjustment shown in Properties (no
+/// dialog, no snapshot guard: the page re-reads the stage every frame) (UPSTREAM.md › Adjustments are live effects).
+pub(crate) const HR_STAGE: &str = "__hrStage";
+
+/// fork(live-effects): the editor fields for live adjustment `command` with `params` on `layer`, as the
+/// Smart Filter dialog seeds them (UPSTREAM.md › Adjustments are live effects).
+pub(crate) fn live_stage_fields(app: &PhotocraftApp, command: &str, params: &Value, layer: u64) -> Option<Map<String, Value>> {
+    let completed = complete_params(app, command, params);
+    let mut fields = completed.as_ref().unwrap_or(params).as_object().cloned().unwrap_or_default();
+    fields.retain(|key, _| !key.starts_with("__"));
+    fields.insert(HR_STAGE.into(), json!(layer));
+    let mut fields = seeded_fields(app, command, fields)?;
+    let mode = app.session.active()?.doc.mode;
+    seed_from_recorded(&mut fields, params, mode);
+    Some(fields)
+}
+
 /// Merge target-aware defaults with supplied parameters while preserving trusted modal metadata.
 fn open_fields(app: &mut PhotocraftApp, command: &str, fields: Map<String, Value>) -> Option<u64> {
     let fields = seeded_fields(app, command, fields)?;
@@ -575,6 +592,10 @@ fn target_context(app: &PhotocraftApp, fields: &Map<String, Value>) -> photocraf
         let (layer, _) = crate::smart_filter_dialog::validate_target(app, filter).map_err(photocraft_engine::EngineError::Other)?;
         return Ok(photocraft_engine::channel_cmds::ToneTarget { layer: Some(layer), channel: None });
     }
+    // fork(live-effects): a live adjustment in Properties edits its layer's colours (UPSTREAM.md › Adjustments are live effects).
+    if let Some(layer) = fields.get(HR_STAGE).and_then(Value::as_u64) {
+        return Ok(photocraft_engine::channel_cmds::ToneTarget { layer: Some(photocraft_doc::LayerId(layer)), channel: None });
+    }
     let mut params = crate::filter_dialog::params_of(fields);
     if params.get("target").is_none()
         && app.filter_mask_targeted()
@@ -600,6 +621,20 @@ fn curve_mode(app: &PhotocraftApp, kind: &str, fields: &Map<String, Value>) -> p
 
 /// Dialog body: the kind's editor over the fields, then the Preview checkbox.
 pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
+    if !editor_body(app, ui, fields, true) {
+        return;
+    }
+    let mut preview = fields.get("__preview").and_then(Value::as_bool).unwrap_or(true);
+    ui.add_space(6.0);
+    if crate::widgets::checkbox(ui, &mut preview, tl!("Preview")).changed() {
+        fields.insert("__preview".into(), json!(preview));
+    }
+}
+
+/// The kind's editor over the fields (the dialog's [`body`] without Preview); `pickers`: Levels' and
+/// Curves' eyedroppers, which sample through the open dialog. False when the target is missing.
+/// fork(live-effects): Properties shows a live adjustment with it (UPSTREAM.md › Adjustments are live effects).
+pub(crate) fn editor_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &mut Map<String, Value>, pickers: bool) -> bool {
     let kind = fields.get("__adjust").and_then(Value::as_str).unwrap_or_default().to_string();
     let context = if matches!(kind.as_str(), "levels" | "curves") {
         match target_context(app, fields) {
@@ -607,7 +642,7 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &mut Map<String,
             Err(error) => {
                 ui.label(tl!("The adjustment target is missing or unavailable."));
                 ui.label(error.to_string());
-                return;
+                return false;
             }
         }
     } else {
@@ -627,7 +662,7 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &mut Map<String,
         adjust_editors::forget_photo_filter_mode(ui.ctx(), dialog_mem(&kind));
         fields.insert(PHOTO_FILTER_FRESH.into(), json!(false));
     }
-    if matches!(kind.as_str(), "levels" | "curves") {
+    if pickers && matches!(kind.as_str(), "levels" | "curves") {
         picker_controls(ui, fields, mode);
         ui.add_space(4.0);
     }
@@ -680,11 +715,7 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &mut Map<String,
         }
     }
     crate::levels_clipping::sync(ui.ctx(), dialog_mem(&kind), fields);
-    let mut preview = fields.get("__preview").and_then(Value::as_bool).unwrap_or(true);
-    ui.add_space(6.0);
-    if crate::widgets::checkbox(ui, &mut preview, tl!("Preview")).changed() {
-        fields.insert("__preview".into(), json!(preview));
-    }
+    true
 }
 
 #[cfg(test)]

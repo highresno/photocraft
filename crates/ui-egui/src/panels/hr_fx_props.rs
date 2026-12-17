@@ -72,7 +72,7 @@ fn effects_hash(l: &Layer) -> u64 {
 /// Draw the selected effect's settings when the active layer has it. Returns false (drawing
 /// nothing) otherwise, so Properties shows the layer as usual.
 pub(crate) fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
-    if show_filter(app, ui) {
+    if show_filter(app, ui) || super::hr_fx_list_props::show(app, ui) {
         return true;
     }
     let ctx = ui.ctx().clone();
@@ -198,7 +198,7 @@ pub(crate) fn effect_header(ui: &mut egui::Ui, icon: &str, label: &str, on: bool
 /// fork(live-effects): an edit made while the document's last effect render still runs waits for it and then
 /// applies the newest values, instead of being refused: no progress dialog blocks the panel any
 /// more (UPSTREAM.md › Effect renders show no progress dialog).
-fn wait_for_render(app: &PhotocraftApp, ctx: &egui::Context) -> bool {
+pub(super) fn wait_for_render(app: &PhotocraftApp, ctx: &egui::Context) -> bool {
     let rendering = app.session.active().is_some_and(|st| app.session.job_on(st.doc.id).is_some());
     if rendering {
         ctx.request_repaint_after(std::time::Duration::from_millis(30));
@@ -253,6 +253,7 @@ pub(crate) fn selected_filter(ctx: &egui::Context) -> Option<(u64, usize)> {
 }
 
 fn clear_filter(ctx: &egui::Context) {
+    super::hr_fx_list_props::forget(ctx); // fork(live-effects): the Effects row too
     ctx.data_mut(|d| {
         d.remove::<(u64, usize)>(filter_sel_id());
         d.remove::<FilterState>(filter_state_id());
@@ -288,8 +289,13 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         return crate::panels::hr_vector_fx_ui::stage_page(app, ui, layer_id, index, &filter);
     }
     let stage = photocraft_engine::fx_layer_cmds::stage_effect(&filter);
+    // fork(live-effects): every effect shows a page: adjustments their editor, the rest their name and
+    // buttons (UPSTREAM.md › Adjustments are live effects).
+    if stage.is_none() && crate::adjust_dialog::has_dialog(&filter.command) {
+        return super::hr_fx_adjust_props::page(app, ui, layer_id, index, &filter);
+    }
     if stage.is_none() && !has_form(&filter.command) {
-        return false;
+        return super::hr_fx_adjust_props::plain_page(app, ui, layer_id, index, &filter);
     }
     let mut new = false;
     let mut state = match ctx.data(|d| d.get_temp::<FilterState>(filter_state_id())) {
@@ -346,30 +352,9 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
             FilterState { layer: layer_id, index, synced: filter.params.clone(), fields, applied, step, fresh: true }
         }
     };
-    let label = crate::smart_ui::filter_label(&filter);
     let is_stage = stage.is_some();
     let t = Tokens::get(&ctx);
-    if let Some(what) = effect_header(ui, "sparkles", &label, filter.visible, true) {
-        let r = match what {
-            HeaderAction::Visible => app.run("layer.smartFilter.setVisible", json!({"layer": layer_id, "index": index})),
-            HeaderAction::Blend => crate::smart_filter_dialog::open(app, LayerId(layer_id), index).map(|_| Value::Null),
-            HeaderAction::Duplicate => {
-                let r = app.run("layer.liveEffects.duplicate", json!({"layer": layer_id, "index": index}));
-                if r.is_ok() {
-                    ctx.data_mut(|d| d.insert_temp(filter_sel_id(), (layer_id, index + 1)));
-                }
-                r
-            }
-            _ => {
-                clear_filter(&ctx);
-                app.run("layer.smartFilter.delete", json!({"layer": layer_id, "index": index}))
-            }
-        };
-        if let Err(e) = r {
-            app.ui.status = e;
-            app.ui.status_error = true;
-        }
-        ctx.data_mut(|d| d.remove::<FilterState>(filter_state_id()));
+    if filter_header(app, ui, layer_id, index, &filter) {
         return true;
     }
     // fork(animation): every number and colour of the effect can be keyframed (UPSTREAM.md › Keyframes for every Effect).
@@ -443,6 +428,37 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     }
     ctx.data_mut(|d| d.insert_temp(filter_state_id(), state));
     true
+}
+
+/// fork(live-effects): the header of live stage `index` of `layer` (one for every kind of effect), with its
+/// buttons handled. True when one was clicked: the page stops drawing for this frame.
+pub(super) fn filter_header(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer_id: u64, index: usize, filter: &photocraft_doc::SmartFilter) -> bool {
+    let ctx = ui.ctx().clone();
+    let label = crate::smart_ui::filter_label(filter);
+    if let Some(what) = effect_header(ui, "sparkles", &label, filter.visible, true) {
+        let r = match what {
+            HeaderAction::Visible => app.run("layer.smartFilter.setVisible", json!({"layer": layer_id, "index": index})),
+            HeaderAction::Blend => crate::smart_filter_dialog::open(app, LayerId(layer_id), index).map(|_| Value::Null),
+            HeaderAction::Duplicate => {
+                let r = app.run("layer.liveEffects.duplicate", json!({"layer": layer_id, "index": index}));
+                if r.is_ok() {
+                    ctx.data_mut(|d| d.insert_temp(filter_sel_id(), (layer_id, index + 1)));
+                }
+                r
+            }
+            _ => {
+                clear_filter(&ctx);
+                app.run("layer.smartFilter.delete", json!({"layer": layer_id, "index": index}))
+            }
+        };
+        if let Err(e) = r {
+            app.ui.status = e;
+            app.ui.status_error = true;
+        }
+        ctx.data_mut(|d| d.remove::<FilterState>(filter_state_id()));
+        return true;
+    }
+    false
 }
 
 /// What the form holds, compared between frames to see an edit.

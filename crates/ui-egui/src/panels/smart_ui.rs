@@ -372,10 +372,11 @@ fn fork_header_geometry(sm: &SmartObject, one_list: bool, (header_height, mask_s
 
 /// fork(live-effects): a live filter's settings show in Properties (UPSTREAM.md › Live Effects).
 fn fork_select_effect(l: &Layer, index: Option<usize>, one_list: bool, actions: &mut Vec<(String, Value)>) {
-    if let Some(i) = index
-        && one_list
-    {
-        actions.push(("ui.hrFilterSelect".into(), json!({"layer": l.id.0, "index": i})));
+    match index {
+        Some(i) if one_list => actions.push(("ui.hrFilterSelect".into(), json!({"layer": l.id.0, "index": i}))),
+        // The "Effects" row shows the whole list (UPSTREAM.md › Adjustments are live effects).
+        None if one_list => actions.push(("ui.hrEffectsSelect".into(), json!({"layer": l.id.0}))),
+        _ => {}
     }
 }
 

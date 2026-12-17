@@ -134,6 +134,17 @@ the same commit. Format:
   Layers drew per tile, on again since 2026-12-17 (› Adjustment Layers replace what is below). A PSD save writes an Adjustment Layer whose effects are all Photoshop
   adjustments as Photoshop adjustment layers (one; several stacked; faded or masked ones in a
   pass-through group); anything else goes as before.
+  Properties (later 2026-12-17): a click on any effect's row shows all its settings, adjustments
+  included (their own editor under the same header as every effect; changes apply at once; the
+  eyedroppers stay in the double-click window, which is now the same small window as other effects).
+  Effects with their own big window (Camera Raw, Filter Gallery, Liquify, Adaptive Wide Angle) show
+  an Open Settings button, effects without settings say so. A click on the "Effects" row shows the
+  list's own page: Add Effect, show/hide and delete all, and every effect (click to open it). A new
+  Adjustment Layer gets no white layer mask any more (a selection or path still becomes its mask).
+  Files: `panels/hr_fx_adjust_props.rs`, `panels/hr_fx_list_props.rs` (new), `panels/hr_fx_props.rs`
+  (`filter_header` shared, routes), `panels/hr_fx_window.rs` (`overlay_fits`), `panels/smart_ui.rs`
+  (`ui.hrEffectsSelect`), `panels/layers.rs`, `dialogs/adjust_dialog.rs` (`editor_body`,
+  `live_stage_fields`, `HR_STAGE` target), engine `fx_layer_cmds.rs` (`new_effect_layer` mask off).
 - Why: Magnus (2026-12-17): the same thing in two places is one too many; he hates destructive
   filters; to change the layers below you use the Adjustment Layer with whatever effects you want.
   His rule: stop keeping old things.
@@ -1020,8 +1031,9 @@ the same commit. Format:
 ### No default mask on adjustment layers (since 2026-12-10)
 - Area: [docs/fork/masks.md](docs/fork/masks.md)
 - What: a new adjustment layer (Curves, Levels, Hue/Saturation…) gets no layer mask unless a
-  selection or path is active (those still become its mask). Effect layers ("Adjustment Layer",
-  AE-style) and the effects inside them keep their mask from the start. Layers panel › Panel
+  selection or path is active (those still become its mask). The effects inside an Adjustment
+  Layer keep their mask from the start; the AE-style Adjustment Layer itself gets none since
+  2026-12-17 (Magnus: "Adjustment Layer gets a layer mask on spawn, drop it"). Layers panel › Panel
   Options has "Use Default Masks on Adjustment Layers" (off) to bring Photoshop's white mask back.
 - Why: Magnus 2026-12-10: "only Effect layers and the effects inside them get a mask from the start".
 - Files: engine `cmd/adjust_params.rs` (`useDefaultMasksOnAdjustmentLayers` in

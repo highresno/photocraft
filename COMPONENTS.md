@@ -70,7 +70,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 |---|---|---|
 | New dockable panel | `PANELS` row + `dock.rs` group + `panels/dock.rs` `dock_body` + `menu_catalog` row + icon; Window menu needs `menus/items.rs` `is_live` and `menus/state.rs` | see project notes |
 | Layer row (thumb, mask thumbs, effects rows) | `panels/layer_row.rs`, `panels/mask_thumbs_ui.rs` | masks of every kind use the same row |
-| Effect settings in Properties | `panels/hr_fx_props.rs` | |
+| Effect settings in Properties | `panels/hr_fx_props.rs` (`effect_header`, `filter_header`), adjustments `hr_fx_adjust_props.rs` (`adjust_dialog::editor_body`), the "Effects" row `hr_fx_list_props.rs` | every effect kind gets a page under the same header; never return to the layer page for an effect |
 | Effect page header (icon, name, delete, duplicate, Blending Options, eye) | `panels/hr_fx_props.rs` `effect_header` | layer, pixel and vector effects |
 | Effect settings window + Blending Options window | `panels/hr_fx_window.rs` | |
 | Effect rows in Layers (background, name, Add Effect plus) | `panels/hr_fx_rows.rs` | both effect row drawers |

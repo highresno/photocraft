@@ -41,6 +41,8 @@ pub(crate) mod hr_blur_ui; // fork(pixel-effects): UPSTREAM.md › One Blur effe
 pub(crate) mod hr_glow_ui; // fork(pixel-effects): UPSTREAM.md › Smart Glow
 pub(crate) mod hr_fx_handles; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_props; // fork(live-effects): UPSTREAM.md › Live Effects
+pub(crate) mod hr_fx_list_props; // fork(live-effects): UPSTREAM.md › Adjustments are live effects
+pub(crate) mod hr_fx_adjust_props; // fork(live-effects): UPSTREAM.md › Adjustments are live effects
 pub(crate) mod hr_fx_rows; // fork(live-effects): one painter for effect rows
 pub(crate) mod hr_fx_menu; // fork(live-effects): Effects list right-click menus (UPSTREAM.md › Effect rows in Layers)
 pub(crate) mod hr_fx_select; // fork(live-effects): several selected effects, Ctrl+D (UPSTREAM.md › Effect rows in Layers)

@@ -18,6 +18,9 @@ Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12
   outside keeps, Cancel/Esc restores); effects that place points on the image (Blur Gallery,
   Radial Blur, Lens Flare, Lighting Effects, Path Blur) get on-image handles while it is open.
   Blending Options is a small overlay; the old big Layer Style window is gone. (› Live Effects)
+  Every effect has a page: adjustments show their own editor (`hr_fx_adjust_props.rs`), effects
+  with a big window an Open Settings button, the rest "no settings". A click on the "Effects" row
+  shows the list's page (`hr_fx_list_props.rs`). (› Adjustments are live effects)
 - **Effects menu** (the old Filter menu): search field on top, tabs **Pixel**, **Vector** and
   **Layer Styles** (the tab follows the active layer; Layer Styles since 2026-12-17), the Pixel
   tab grouped by purpose (Last Effect, Blur, Sharpen, Light, Distort, Stylize, Retro, Pixelate, Noise, Generate, Correct, Classic,
