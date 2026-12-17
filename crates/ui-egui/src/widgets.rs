@@ -22,6 +22,8 @@ pub mod field_tab;
 pub mod field_wheel;
 mod fields;
 mod hr_section; // fork: section header with an on/off box
+mod hr_log_row; // fork(pixel-effects): log slider from 0 (UPSTREAM.md › One Blur effect)
+pub use hr_log_row::log_row;
 pub(crate) mod hr_swatch_cell; // fork(colour): one swatch tile (Swatches panel, colour picker)
 pub mod hr_toast; // fork(locks, updater): toast card (Updates, locked layers)
 pub use hr_section::{section_header, section_open, toggle_section};

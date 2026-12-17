@@ -216,6 +216,9 @@ fn iris_opens_with_its_shape_as_a_pin() {
 #[test]
 fn iris_handles_resize_turn_round_and_feather() {
     let mut h = harness_for(IRIS, false);
+    // fork(pixel-effects): the pin's number rows make the dialog taller: look a little to the right
+    // of the picture's middle, so the handles stay clear of it (UPSTREAM.md › One Blur effect).
+    h.state_mut().ui.views[0].center = [240.0, 150.0];
     // A small shape, so its handles sit in the free middle of the window, left of the dialog.
     let small = json!([{"x": 0.5, "y": 0.5, "blur": 15.0, "radiusX": 0.1, "radiusY": 0.08, "angle": 0.0, "roundness": 0.0, "feather": 0.5}]);
     h.state_mut().ui.dialogs.last_mut().unwrap().fields.insert("pins".into(), small);
@@ -342,6 +345,10 @@ fn tilt_shift_lines_and_dots_shape_the_band() {
 #[test]
 fn spin_blur_handles_and_its_angle_ring() {
     let mut h = harness_for(SPIN, false);
+    // fork(pixel-effects): the pin's number rows make the dialog taller: look a little to the right
+    // of the picture's middle, so the handles stay clear of it (UPSTREAM.md › One Blur effect).
+    h.state_mut().ui.views[0].center = [240.0, 150.0];
+    h.run_steps(2);
     let p = only_pin(&h);
     assert_eq!(p.blur, 15.0, "the blur angle");
     assert!(p.iris.is_some_and(|s| (s.rx - 0.3).abs() < 1e-6 && (s.ry - 0.3).abs() < 1e-6));

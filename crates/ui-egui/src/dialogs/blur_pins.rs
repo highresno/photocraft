@@ -28,6 +28,8 @@ use serde_json::{Map, Value, json};
 use crate::PhotocraftApp;
 use crate::canvas::ViewXform;
 
+mod hr_fields; // fork(pixel-effects): UPSTREAM.md › One Blur effect
+
 pub const COMMAND: &str = "filter.blurGallery.fieldBlur";
 pub const IRIS: &str = "filter.blurGallery.irisBlur";
 pub const SPIN: &str = "filter.blurGallery.spinBlur";
@@ -437,18 +439,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     let t = crate::theme::Tokens::get(ui.ctx());
     let k = kind(f).unwrap_or(Kind::Field);
     match selected(f) {
-        Some(i) => {
-            let mut list = pins(f);
-            if let Some(pin) = list.get_mut(i) {
-                let mut v = pin.blur as f32;
-                let (label, unit) = if k == Kind::Spin { (tl!("Blur Angle"), "°") } else { (tl!("Blur"), "px") };
-                if crate::widgets::slider_row(ui, label, &mut v, 0.0..=k.max() as f32, unit, None).changed() {
-                    pin.blur = f64::from(v.round()).clamp(0.0, k.max());
-                    set_pins(f, &list);
-                    select(f, Some(i));
-                }
-            }
-        }
+        Some(i) => hr_fields::rows(ui, f, k, i), // fork(pixel-effects): the pin's numbers (UPSTREAM.md › One Blur effect)
         None => {
             ui.label(egui::RichText::new(tl!("No pin selected")).color(t.text_dim));
         }
