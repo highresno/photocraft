@@ -46,7 +46,8 @@ pub(crate) mod hr_light_ui; // fork(pixel-effects): UPSTREAM.md › Light Leak, 
 pub(crate) mod hr_fx_handles; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_props; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_list_props; // fork(live-effects): UPSTREAM.md › Adjustments are live effects
-pub(crate) mod hr_fx_adjust_props; // fork(live-effects): UPSTREAM.md › Adjustments are live effects
+pub(crate) mod hr_fx_adjust_props;
+pub(crate) mod hr_fx_quick_add; // fork(live-effects): UPSTREAM.md › Effects open live // fork(live-effects): UPSTREAM.md › Adjustments are live effects
 pub(crate) mod hr_fx_rows; // fork(live-effects): one painter for effect rows
 pub(crate) mod hr_fx_columns; // fork(layers-panel): effect rows in their layer's columns (UPSTREAM.md › Effect rows line up)
 pub(crate) mod hr_fx_menu; // fork(live-effects): Effects list right-click menus (UPSTREAM.md › Effect rows in Layers)

@@ -25,6 +25,8 @@ Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12
   Every effect has a page: adjustments show their own editor (`hr_fx_adjust_props.rs`), effects
   with a big window an Open Settings button, the rest "no settings". A click on the "Effects" row
   shows the list's page (`hr_fx_list_props.rs`). (› Adjustments are live effects)
+  Adding an effect skips the old dialog: it goes on live and opens its page and small window
+  (`hr_fx_quick_add.rs`). (› Effects open live)
 - **Effects menu** (the old Filter menu): search field on top, tabs **Pixel**, **Vector** and
   **Layer Styles** (the tab follows the active layer; Layer Styles since 2026-12-17), the Pixel
   tab grouped by purpose (Last Effect, Blur, Sharpen, Light, Distort, Stylize, Retro, Pixelate, Noise, Generate, Correct, Classic,

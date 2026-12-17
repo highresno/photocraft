@@ -117,6 +117,23 @@ the same commit. Format:
   line), `file_cmds/save.rs` (after `for_psd`), `crates/io/src/lib.rs` (`hr_keep_layer`).
 - On sync: nothing upstream has; keep the call after `for_psd` in `save.rs`.
 
+### Effects open live (since 2026-12-17)
+- What: choosing an effect (Effects menu, Layers fx menu, Search) puts it on the layer at once with
+  the settings its old dialog opened at, selects it, shows its page in Properties and opens its
+  small settings window, the same as a double-click later. The old first-time dialog (preview box,
+  zoom, OK/Cancel) no longer shows for live effects. Still the old way: a targeted layer mask,
+  Effects mask, channel or Quick Mask (the filter then changes those pixels), effects with their
+  own big window (Camera Raw, Liquify, Filter Gallery, Adaptive Wide Angle) and non-effect dialogs.
+- Why: Magnus 2026-12-17: the first window looked different and had a preview, which is not
+  needed when everything is live; always use the one that comes afterwards.
+- Files: `crates/ui-egui/src/panels/hr_fx_quick_add.rs` (`intercept` builds the dialog, confirms it
+  at once, `poll` picks up the new stage, also after a background render); hooks
+  `menus/invoke.rs` (`invoke_unguarded`), `app/frame.rs` (poll), `panels.rs`.
+- On sync: upstream changes to `filter_dialog::open` / `adjust_dialog::open` / `dialogs::confirm`
+  flow through unchanged; a new upstream filter with its own window: add it to `has_form`'s
+  exclusions.
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
+
 ### Adjustments are live effects (since 2026-12-17)
 - What: Curves, Levels, Hue/Saturation and the other adjustments live only as live effects, in
   Effects › Pixel › Adjustments (first in the tab, Image › Adjustments' old order and separators;

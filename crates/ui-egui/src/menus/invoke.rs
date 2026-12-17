@@ -446,6 +446,10 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
     if let Some(result) = invoke_type_command(app, ctx, id, &params) {
         return result;
     }
+    // fork(live-effects): a new effect goes on live, no dialog (UPSTREAM.md › Effects open live).
+    if let Some(result) = crate::panels::hr_fx_quick_add::intercept(app, ctx, id, &params) {
+        return result;
+    }
     if let Some(result) = invoke_view_command(app, ctx, id, &params) {
         return result;
     }

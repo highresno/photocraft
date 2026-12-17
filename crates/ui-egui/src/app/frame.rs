@@ -414,6 +414,7 @@ impl PhotocraftApp {
         layers_panel_ui::show_dialog(self, &ctx);
         rasterize_prompt::run_pending(self, &ctx);
         crate::hr_vector_export_ui::show(self, &ctx); // fork(smart-objects-io): UPSTREAM.md › Vector export
+        crate::panels::hr_fx_quick_add::poll(self, &ctx); // fork(live-effects): UPSTREAM.md › Effects open live
         crate::panels::hr_fx_props::show_overlay(self, &ctx); // fork(live-effects): UPSTREAM.md › Live Effects
         crate::panels::hr_fx_props::show_blending(self, &ctx); // fork(live-effects): UPSTREAM.md › Live Effects
         crate::panels::hr_fx_blend::show(self, &ctx); // fork(live-effects): one effect's Blending Options, live
