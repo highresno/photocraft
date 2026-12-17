@@ -131,6 +131,8 @@ pub(super) fn nz() -> vectorcraft_geom::FillRule {
 #[derive(Clone, Copy, Default)]
 pub(super) struct Ctx<'a> {
     pub(super) guide: Option<&'a PathData>,
+    /// fork(vector-effects): the outline Blend's steps follow instead of a straight line.
+    pub(super) spine: Option<&'a PathData>,
     pub(super) next: Option<&'a ShapeLayer>,
     /// fork(vector-effects): Trim Path over all the layer's shapes as one run: (the Trim stage's index, how far
     /// into the run this shape starts, the run's length) (UPSTREAM.md › Vector Effects test notes).
@@ -289,7 +291,11 @@ pub(super) fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>,
                 let (theirs, _) = geometry(next, ops.get(..k).unwrap_or_default(), Ctx { next: None, trim: None, ..ctx });
                 let mine = PathData::new(geoms.iter().flat_map(|g| g.subpaths.iter().cloned()).collect());
                 let theirs = PathData::new(theirs.iter().flat_map(|g| g.subpaths.iter().cloned()).collect());
-                for (pd, t) in more::blend_paths(&mine, &theirs, b.steps) {
+                let mut steps = more::blend_paths(&mine, &theirs, b.steps);
+                if let Some(spine) = ctx.spine.filter(|_| b.spine != 0) {
+                    steps = more::blend_on_spine(steps, &mine, &theirs, spine);
+                }
+                for (pd, t) in steps {
                     let t = t as f32;
                     looks.push(Some((lerp_fill(&sh.fill, &next.fill, t), lerp_stroke(&sh.stroke, &next.stroke, t))));
                     geoms.push(pd);

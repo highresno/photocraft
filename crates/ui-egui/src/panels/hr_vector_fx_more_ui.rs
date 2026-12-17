@@ -35,8 +35,9 @@ enum Kind {
     Both(f32, f32, &'static str),
     /// fork(vector-effects): a shape layer of the document, picked by name (Copy Shape).
     Layer,
-    /// fork(vector-effects): the shape of this Vector layer that Repeat › Along a Path follows (0 = the top one).
-    Guide,
+    /// fork(vector-effects): a shape of this Vector layer that guides the effect (Repeat › Along a Path, Blend's
+    /// spine); the text is what 0 (none chosen) means.
+    Guide(&'static str),
 }
 
 struct Field {
@@ -87,7 +88,7 @@ const REPEAT: &[Field] = &[
     f("mode", "Type", Kind::Pick(&[("radial", "Radial"), ("grid", "Grid"), ("path", "Along a Path")])),
     w("count", "Copies", Kind::Num(1.0, 100.0, "", true), ("mode", "radial")), // as far as the engine goes (2026-12-12)
     w("count", "Copies", Kind::Num(1.0, 100.0, "", true), ("mode", "path")),
-    w("guide", "Path", Kind::Guide, ("mode", "path")),
+    w("guide", "Path", Kind::Guide("Top Shape"), ("mode", "path")),
     w("rotate", "Rotate Copies", Kind::Check, ("mode", "path")),
     w("radius", "Radius", Kind::Num(-2000.0, 2000.0, "px", false), ("mode", "radial")),
     w("rotate", "Rotate Copies", Kind::Check, ("mode", "radial")),
@@ -96,7 +97,7 @@ const REPEAT: &[Field] = &[
     w("spacing", "Spacing X", Kind::NumAt(0, -2000.0, 2000.0, "px"), ("mode", "grid")),
     w("spacing", "Spacing Y", Kind::NumAt(1, -2000.0, 2000.0, "px"), ("mode", "grid")),
 ];
-const BLEND: &[Field] = &[f("steps", "Steps", Kind::Num(1.0, 500.0, "", true))]; // as far as the engine goes (2026-12-12)
+const BLEND: &[Field] = &[f("steps", "Steps", Kind::Num(1.0, 500.0, "", true)), f("spine", "Path", Kind::Guide("Straight Line"))]; // as far as the engine goes (2026-12-12)
 const HALFTONE: &[Field] = &[
     f("fill", "Apply To", Kind::Targets),
     f("pattern", "Pattern", Kind::Pick(&[("dots", "Dots"), ("squares", "Squares"), ("diamonds", "Diamonds")])),
@@ -265,15 +266,15 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
                     o.insert(fd.key.into(), json!(cur));
                 }
             }
-            Kind::Guide => {
+            Kind::Guide(none) => {
                 let mut cur = o.get(fd.key).and_then(Value::as_u64).unwrap_or(0);
                 let names = app.session.active().map(|st| photocraft_engine::cmd::hr_vector_fx::guide_choices(&st.doc, LayerId(layer))).unwrap_or_default();
-                let mut opts: Vec<(u64, &str)> = vec![(0, tl!("Top Shape"))];
+                let mut opts: Vec<(u64, &str)> = vec![(0, tl!(none))];
                 opts.extend(names.iter().map(|(id, n)| (*id, n.as_str())));
                 if !opts.iter().any(|(id, _)| *id == cur) {
                     cur = 0;
                 }
-                if crate::panels::hr_vector_fx_ui::pick_row(ui, "hr-vfx-guide", tl!(fd.label), &mut cur, &opts) {
+                if crate::panels::hr_vector_fx_ui::pick_row(ui, &format!("hr-vfx-guide-{}", fd.key), tl!(fd.label), &mut cur, &opts) {
                     o.insert(fd.key.into(), json!(cur));
                 }
             }
@@ -297,7 +298,7 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
         hint(ui, tl!("Each shape is drawn as a live copy of the picked shape; edit that shape and the copies follow."));
     }
     if command == more::BLEND {
-        hint(ui, tl!("Each shape in the Vector layer blends into the next one above it, shape and colour."));
+        hint(ui, tl!("Each shape in the Vector layer blends into the next one above it, shape and colour. A chosen Path bends the steps along it and only guides."));
     }
     if matches!(command, more::HALFTONE | more::LINES | more::SCRIBBLE) {
         hint(ui, tl!("The pattern replaces the fill, the stroke or both, in their colour."));

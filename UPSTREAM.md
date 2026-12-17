@@ -5186,6 +5186,15 @@ the same commit. Format:
   colour `hr_tokens::EFFECT_GUIDE`, one hint helper; params docs list Twist `resolution` and the
   fill patterns' `fill` / `stroke`.
 
+- 2026-12-17 (Magnus: "fiks" on the review's open items): Repeat › Along a Path has a "Path"
+  choice (Top Shape or any drawn shape of the Vector layer; `hr_vector_fx::guide_choices`,
+  `Kind::Guide` in `hr_vector_fx_more_ui.rs`). Halftone and Line Fill have the Ramp "Fill's
+  Gradient": size follows how dark the replaced fill or stroke paint is at each spot
+  (`more::Shade`, `pattern_in(.., shade)`, `fills::tone`, `hr_vector_fx_geom::shade_of` via
+  `photocraft_vector::Paint`). Blend has a "Path" choice (`spine`): the steps follow that shape,
+  which only guides (`more::blend_on_spine`, `Ctx::spine`, regen `spine_id`). Tests in
+  `hr_vector_fx_more_tests.rs`.
+
 ### Fill hides the layer, not its Effects (since 2026-12-09)
 - What: Fill Opacity (Blending Options › Advanced Blending, the Fill field in Layers/Properties)
   fades only the layer's own pixels. Effects in the Effects list stay at full strength and are

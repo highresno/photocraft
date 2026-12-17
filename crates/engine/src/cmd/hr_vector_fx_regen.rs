@@ -141,6 +141,9 @@ pub(super) struct LayerVariant<'s> {
     overlay: Option<Color>,
     guide_id: Option<LayerId>,
     guide_pd: Option<PathData>,
+    /// fork(vector-effects): the shape Blend's steps follow (it only guides) and its outline.
+    spine_id: Option<LayerId>,
+    spine_pd: Option<PathData>,
     blends: bool,
     chain: Vec<&'s Layer>,
     trim_at: Option<usize>,
@@ -176,7 +179,16 @@ pub(super) fn layer_variant<'s>(srcs: &[&'s Layer], ops: Vec<Op>, overlay: Optio
         .and_then(|g| shown.iter().find(|l| l.id == g))
         .and_then(|l| if let LayerContent::Shape(sh) = &l.content { Some(path_data(&sh.path)) } else { None });
     let blends = ops.iter().any(|op| matches!(op, Op::More(more::Fx::Blend(_))));
-    let chain: Vec<&Layer> = shown.iter().copied().filter(|l| Some(l.id) != guide_id).collect();
+    // fork(vector-effects): Blend along a spine: the chosen shape bends the steps and only guides.
+    let spine_id = ops
+        .iter()
+        .find_map(|op| if let Op::More(fx) = op { more::blend_spine(fx) } else { None })
+        .and_then(|id| shown.iter().find(|l| l.id.0 == id && Some(l.id) != guide_id).map(|l| l.id))
+        .filter(|_| shown.len() > 2);
+    let spine_pd = spine_id
+        .and_then(|g| shown.iter().find(|l| l.id == g))
+        .and_then(|l| if let LayerContent::Shape(sh) = &l.content { Some(path_data(&sh.path)) } else { None });
+    let chain: Vec<&Layer> = shown.iter().copied().filter(|l| Some(l.id) != guide_id && Some(l.id) != spine_id).collect();
     // fork(vector-effects): Trim Path with "each path on its own" off runs over all the shapes one after another:
     // where each one starts in that run, measured where the Trim stage gets them (UPSTREAM.md ›
     // Vector Effects test notes).
@@ -189,13 +201,13 @@ pub(super) fn layer_variant<'s>(srcs: &[&'s Layer], ops: Vec<Op>, overlay: Optio
         for l in &chain {
             if let LayerContent::Shape(sh) = &l.content {
                 let upto: Vec<Op> = shape::own_ops(l).into_iter().chain(ops.get(..k).unwrap_or_default().iter().cloned()).collect();
-                let (g, _) = geometry(sh, &upto, Ctx { guide: guide_pd.as_ref(), next: None, trim: None, copies: Some(copies) });
+                let (g, _) = geometry(sh, &upto, Ctx { guide: guide_pd.as_ref(), spine: None, next: None, trim: None, copies: Some(copies) });
                 runs.push((l.id, run_total));
                 run_total += g.iter().map(more::path_length).sum::<f64>();
             }
         }
     }
-    LayerVariant { ops, overlay, guide_id, guide_pd, blends, chain, trim_at, runs, run_total }
+    LayerVariant { ops, overlay, guide_id, guide_pd, spine_id, spine_pd, blends, chain, trim_at, runs, run_total }
 }
 
 /// Vector Stroke effects of Vector layer `v` on top of it, round `covered`, each with its own
@@ -505,7 +517,7 @@ fn generate_source<'s>(doc: &mut Document, run: &LayerRun<'s>, out: &mut LayerOu
             continue;
         }
         let lv = out.variants.entry(lb).or_insert_with(|| run.variant(lb));
-        if Some(src.id) == lv.guide_id {
+        if Some(src.id) == lv.guide_id || Some(src.id) == lv.spine_id {
             continue;
         }
         // fork(vector-effects): the shape's own vector effects run first, then the layer's.
@@ -521,7 +533,7 @@ fn generate_source<'s>(doc: &mut Document, run: &LayerRun<'s>, out: &mut LayerOu
         let next = lv.next_after(src.id);
         let all_ops: Vec<Op> = own.iter().cloned().chain(lv.ops.iter().cloned()).collect();
         let trim = lv.trim_at.zip(lv.runs.iter().find(|(id, _)| *id == src.id)).map(|(k, (_, before))| (k + own.len(), *before, lv.run_total));
-        let ctx = Ctx { guide: lv.guide_pd.as_ref(), next, trim, copies: Some(&run.copies) };
+        let ctx = Ctx { guide: lv.guide_pd.as_ref(), spine: lv.spine_pd.as_ref(), next, trim, copies: Some(&run.copies) };
         let mask = shown.mask();
         for (i, (path, look)) in pieces(sh, &all_ops, ctx).into_iter().enumerate() {
             if out.made >= MAX_GENERATED {

@@ -475,6 +475,32 @@ pub(super) fn repeat_path(r: &Repeat, geoms: &[PathData], guide: &PathData) -> V
 
 // ---- Blend ----
 
+/// fork(vector-effects): Blend `steps` (from [`blend_paths`], each with its `t`) bent onto `spine`: the line from
+/// the middle of `a` to the middle of `b` takes the spine's shape, its ends pinned to those middles,
+/// and each step moves with it.
+pub fn blend_on_spine(steps: Vec<(PathData, f64)>, a: &PathData, b: &PathData, spine: &PathData) -> Vec<(PathData, f64)> {
+    let (Some(ba), Some(bb)) = (bounds(a), bounds(b)) else { return steps };
+    let Some(sp) = spine.subpaths.iter().find(|sp| sp.segment_count() > 0) else { return steps };
+    let cs = cubics(sp);
+    let lens: Vec<f64> = cs.iter().map(len).collect();
+    if lens.iter().sum::<f64>() <= 1e-6 {
+        return steps;
+    }
+    let mid = |r: [f64; 4]| Point::new((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
+    let (ca, cb) = (mid(ba), mid(bb));
+    let (Some((s0, _)), Some((s1, _))) = (along(&cs, &lens, 0.0), along(&cs, &lens, 1.0)) else { return steps };
+    steps
+        .into_iter()
+        .map(|(pd, t)| {
+            let Some((st, _)) = along(&cs, &lens, t) else { return (pd, t) };
+            // The spine at t, its ends moved onto the two shapes' middles.
+            let on = st + (ca - s0) * (1.0 - t) + (cb - s1) * t;
+            let shift = on - ca.lerp(cb, t);
+            (map_pd(&pd, &move |q| q + shift), t)
+        })
+        .collect()
+}
+
 /// `n` points evenly along `sp` (a closed one without repeating its start).
 pub(super) fn resample(sp: &SubPath, n: usize) -> Vec<Point> {
     let cs = cubics(sp);

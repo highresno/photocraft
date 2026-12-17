@@ -347,3 +347,32 @@ fn copy_shape_draws_the_picked_shape_in_place() {
     s.execute("layer.smartFilter.setParams", json!({"layer": shape, "index": 0, "params": {"sample": "stroke"}})).unwrap();
     assert!(pixel(&s, 40, 100)[0] > 0.9, "no fill sampled");
 }
+
+#[test]
+fn blend_on_a_spine_bends_the_steps_but_keeps_the_ends() {
+    let (a, b) = (square(0.0, 0.0, 10.0), square(200.0, 0.0, 10.0));
+    let straight = blend_paths(&a, &b, 3);
+    // An arch over the straight line between the two squares.
+    let spine = PathData::new(vec![SubPath::polyline(&[Point::new(5.0, 5.0), Point::new(105.0, -95.0), Point::new(205.0, 5.0)], false)]);
+    let bent = blend_on_spine(straight.clone(), &a, &b, &spine);
+    let mid_y = |g: &PathData| paths::bounds(g).map(|r| (r[1] + r[3]) / 2.0).unwrap_or(0.0);
+    let (Some((s, _)), Some((m, _))) = (straight.get(1), bent.get(1)) else { panic!("three steps") };
+    assert!(mid_y(m) < mid_y(s) - 50.0, "the middle step rises with the arch");
+    // A straight spine from middle to middle changes nothing.
+    let line = PathData::new(vec![SubPath::polyline(&[Point::new(5.0, 5.0), Point::new(205.0, 5.0)], false)]);
+    for ((p, _), (q, _)) in straight.iter().zip(blend_on_spine(straight.clone(), &a, &b, &line)) {
+        assert!((mid_y(p) - mid_y(&q)).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn halftone_follows_the_shade_it_is_given() {
+    let g = square(0.0, 0.0, 200.0);
+    let h = fx(HALFTONE, json!({"ramp": "gradient", "spacing": 20, "min": 0, "max": 100}));
+    // Dark on the left, light on the right.
+    let shade = |q: Point| 1.0 - q.x / 200.0;
+    let dots = pattern_in(&h, &g, Some(&shade));
+    let left = area(&PathData::new(dots.subpaths.iter().filter(|sp| sp.anchors.first().is_some_and(|a| a.p.x < 100.0)).cloned().collect()));
+    let right = area(&PathData::new(dots.subpaths.iter().filter(|sp| sp.anchors.first().is_some_and(|a| a.p.x >= 100.0)).cloned().collect()));
+    assert!(left > right * 2.0, "darker side gets bigger dots: {left} vs {right}");
+}

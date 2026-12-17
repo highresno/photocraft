@@ -486,7 +486,7 @@ pub fn specs() -> Vec<CommandSpec> {
         more_spec!(
             more::BLEND,
             "Blend",
-            r#"{"layer":id?,"steps":1..500=5} (adds a live Blend: steps that turn each shape of the Vector layer into the next one up, shape and colour) → {layer,index}"#
+            r#"{"layer":id?,"steps":1..500=5,"spine":layer id=0 (a shape of the Vector layer the steps follow, which then only guides; 0 = straight)} (adds a live Blend: steps that turn each shape of the Vector layer into the next one up, shape and colour) → {layer,index}"#
         ),
         more_spec!(
             more::HALFTONE,

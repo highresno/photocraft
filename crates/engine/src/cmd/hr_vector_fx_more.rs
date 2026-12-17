@@ -215,11 +215,14 @@ impl Default for Lattice {
 pub struct Blend {
     /// Shapes between each shape and the next.
     pub steps: u32,
+    /// fork(vector-effects): a shape of the Vector layer the steps follow instead of a straight line (its id;
+    /// 0 = straight). That shape then only guides, like Repeat's path.
+    pub spine: u64,
 }
 
 impl Default for Blend {
     fn default() -> Self {
-        Blend { steps: 5 }
+        Blend { steps: 5, spine: 0 }
     }
 }
 
@@ -581,6 +584,14 @@ pub fn pattern_in(fx: &Fx, area: &PathData, shade: Option<Shade>) -> PathData {
     }
 }
 
+/// fork(vector-effects): whether `fx` is a Blend along a spine shape: the spine's id.
+pub fn blend_spine(fx: &Fx) -> Option<u64> {
+    match fx {
+        Fx::Blend(b) if b.spine != 0 => Some(b.spine),
+        _ => None,
+    }
+}
+
 /// Whether `fx` is a Repeat along a path (it needs a guide, and the guide only guides).
 pub fn along_path(fx: &Fx) -> Option<&Repeat> {
     match fx {
@@ -630,7 +641,7 @@ mod paths;
 mod lattice;
 #[path = "hr_vector_fx_more_fills.rs"]
 mod fills;
-pub use paths::{blend_paths, path_length, trim_run};
+pub use paths::{blend_on_spine, blend_paths, path_length, trim_run};
 use paths::{bounds, densified, from_cubics, map_cubic, pucker, rand2, rebuilt, repeat, repeat_path, roughen, smooth_through, trim, twist, wave};
 pub use lattice::{LATTICE_PRESETS, lattice_grid, lattice_point, lattice_preset, lattice_resampled};
 use lattice::lattice;

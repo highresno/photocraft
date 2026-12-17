@@ -17,11 +17,13 @@ Slug: `vector-effects` · Code tag: `fork(vector-effects)` · Last reviewed: 202
     presets Arc … Rise, Reset; drag grid points on the image, ⇧ keeps a point on its row or column).
   - Shape: **Trim Path** (Start, End, Offset; all paths as one run, or Each Path Separately),
     **Roughen**, **Zig Zag**, **Round Corners**, **Pucker & Bloat**, **Twist** (with
-    Smoothness), **Repeat** (Radial, Grid, Along a Path = the top shape is the guide),
-    **Blend** (steps from each shape to the next one up), **Copy Shape** (each shape drawn as a
+    Smoothness), **Repeat** (Radial, Grid, Along a Path = a chosen shape of the layer, the top one by default,
+    is the guide), **Blend** (steps from each shape to the next one up, straight or along a
+    chosen Path shape), **Copy Shape** (each shape drawn as a
     live copy of a shape picked from Layers).
   - Fill: **Halftone**, **Line Fill**, **Scribble Fill** (real shapes that replace the fill, the
-    stroke or both; size follows a None / Linear / Radial ramp).
+    stroke or both; size follows an Even / Linear / Radial ramp, or the replaced paint's own
+    gradient: "Fill's Gradient").
 - **Settings** look like the pixel effects' (UPSTREAM.md › Vector Effects test notes): a click
   shows them in Properties, a double-click in the settings window; every number is a slider row
   whose double-click puts the default back, every choice a row with a dim label. Numbers and
@@ -196,8 +198,9 @@ Upstream knows nothing about it; results are ordinary shape layers. Watch upstre
 ## Known weaknesses
 
 - Every edit rebuilds all Vector layers' keys (`refresh` walks the document); fine so far.
-- Not built: picking another guide shape in the UI (param `guide`), Blend along a curved spine,
-  Halftone toned by the shape's own gradient, live lattice drag preview (updates on release).
+- Blend along a Path bends each pair's steps on the same spine (ends pinned to the two shapes'
+  middles); with three or more shapes every pair follows the whole spine. Steps are not turned
+  with it.
 
 ## History
 
@@ -218,3 +221,7 @@ Upstream knows nothing about it; results are ordinary shape layers. Watch upstre
 - 2026-12-15: Lattice Warp shapes follow a dragged point live (one undo step per drag); Twist
   `center` param + handle and Repeat (Radial) circle handle (`panels/hr_vector_fx_points.rs`);
   Roughen's wiggle is keyed per segment.
+- 2026-12-17: Repeat › Along a Path picks its path shape (`hr_vector_fx::guide_choices`,
+  `Kind::Guide`); Halftone / Line Fill ramp "Fill's Gradient" (`more::Shade`,
+  `hr_vector_fx_geom::shade_of`); Blend `spine` (`more::blend_on_spine`, `Ctx::spine`, regen
+  `spine_id`/`spine_pd`).
