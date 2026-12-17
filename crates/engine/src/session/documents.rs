@@ -168,7 +168,7 @@ impl Session {
         crate::hr_retired_brush::drop_strokes(&mut doc); // fork(vector-tools): Vector Brush strokes leave quietly
         crate::cmd::hr_vector_fx::refresh(&mut doc); // fork(vector-effects): live Symmetry and Offset Path
         crate::fx_layer_cmds::adopt_styles(&mut doc); // fork(live-effects): free order from the start (UPSTREAM.md › Live Effects)
-        crate::fx_layer_cmds::hr_adjust_layers::adopt(&mut doc); // fork(live-effects): adjustment layers open as Adjustment Layers (UPSTREAM.md › Adjustments are live effects)
+        crate::fx_layer_cmds::hr_adjust_layers::adopt_on_open(&mut doc); // fork(live-effects): adjustment layers open as Adjustment Layers (UPSTREAM.md › Adjustments are live effects)
         crate::cmd::hr_blur::adopt(&mut doc); // fork(pixel-effects): old blurs open as Blur types (UPSTREAM.md › One Blur effect)
         crate::fx_layer_cmds::refresh_live(&mut doc); // fork(live-effects): stacks Photo kept in a PSD render at once
         crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork(vector-layers): shape layers open as Vector layers

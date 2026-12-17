@@ -69,6 +69,19 @@ fn adjustment_ids(layers: &[Layer], out: &mut Vec<LayerId>) {
     }
 }
 
+/// Whether opening a file converts its adjustment layers yet: off until Adjustment Layers of plain
+/// colour adjustments draw as fast as Photoshop's adjustment layers (per tile, on the GPU). Until
+/// then several stacked Adjustment Layers re-render the whole picture per brush dab (seconds at
+/// 24 MP), so opened files keep their adjustment layers, which still render and edit as before.
+const CONVERT_ON_OPEN: bool = false;
+
+/// [`adopt`] when opening a file, once [`CONVERT_ON_OPEN`] is on.
+pub fn adopt_on_open(doc: &mut Document) {
+    if CONVERT_ON_OPEN {
+        adopt(doc);
+    }
+}
+
 /// Turns every adjustment layer of `doc` into an Adjustment Layer with that adjustment as its
 /// effect. One that can't be an effect stays as it is (it still renders).
 pub fn adopt(doc: &mut Document) {
