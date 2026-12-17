@@ -13,7 +13,12 @@ use photocraft_doc::Layer;
 pub(crate) fn paint_background(ui: &egui::Ui, rect: Rect, selected: bool, hovered: bool) {
     let t = Tokens::get(ui.ctx());
     if selected {
-        ui.painter().rect_filled(rect, 0.0, if t.pro { t.row_selected } else { t.hover });
+        // fork(layers-panel): a selected effect gets the same accent tint as a selected layer, so several selected
+        // effects are easy to see.
+        if !t.pro {
+            ui.painter().rect_filled(rect, 0.0, t.hover);
+        }
+        ui.painter().rect_filled(rect, 0.0, t.row_selected);
     } else if hovered {
         ui.painter().rect_filled(rect, 0.0, t.hover.gamma_multiply(0.35));
     }

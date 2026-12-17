@@ -134,17 +134,18 @@ pub(crate) fn duplicate(ctx: &egui::Context, layer: u64, rows: &[usize]) -> (Vec
     (acts, copies)
 }
 
-/// Deletes `rows` of `layer`, top down so the indices below stay right.
+/// Deletes `rows` of `layer` in one command: one delete per row would start a second render while the first
+/// still runs, and only the first row went.
 pub(crate) fn delete(ctx: &egui::Context, layer: u64, rows: &[usize]) -> Vec<Act> {
     let key = coalesce(ctx, "del");
-    rows.iter().rev().map(|i| with_key(("layer.smartFilter.delete".into(), json!({"layer": layer, "index": i})), &key)).collect()
+    vec![with_key(("layer.smartFilter.delete".into(), json!({"layer": layer, "indices": rows})), &key)]
 }
 
 /// Shows `rows` of `layer` when any is hidden, else hides them all.
 pub(crate) fn toggle_visible(ctx: &egui::Context, sm: &SmartObject, layer: u64, rows: &[usize]) -> Vec<Act> {
     let show = rows.iter().any(|i| sm.smart_filters.get(*i).is_some_and(|f| !f.visible));
     let key = coalesce(ctx, "eye");
-    rows.iter().map(|i| with_key(("layer.smartFilter.setVisible".into(), json!({"layer": layer, "index": i, "visible": show})), &key)).collect()
+    vec![with_key(("layer.smartFilter.setVisible".into(), json!({"layer": layer, "indices": rows, "visible": show})), &key)]
 }
 
 /// The `layer.smartFilter.move` steps that turn the stack order `0..n` into `order` (a
@@ -165,8 +166,12 @@ fn moves_to(order: &[usize]) -> Vec<(usize, usize)> {
 
 /// Reorders `layer`'s stack of `n` into `order`, as one Undo step.
 fn reorder(ctx: &egui::Context, layer: u64, order: &[usize]) -> Vec<Act> {
+    // One command for the whole order: one move per row would start a second render while the first runs.
+    if moves_to(order).is_empty() {
+        return Vec::new();
+    }
     let key = coalesce(ctx, "move");
-    moves_to(order).into_iter().map(|(i, to)| with_key(("layer.smartFilter.move".into(), json!({"layer": layer, "index": i, "to": to})), &key)).collect()
+    vec![with_key(("layer.smartFilter.move".into(), json!({"layer": layer, "order": order})), &key)]
 }
 
 /// The stack order after moving `rows` one step up (towards the top, higher index) or down; rows

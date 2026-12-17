@@ -154,9 +154,30 @@ fn filter_index(cmd: &str, p: &Value, sm: &SmartObject) -> Result<usize> {
     }
 }
 
+/// fork(live-effects): the `indices` param, ascending and without repeats, or `None` when absent.
+fn hr_indices(cmd: &str, p: &Value, sm: &SmartObject) -> Result<Option<Vec<usize>>> {
+    let Some(list) = p.get("indices").and_then(Value::as_array) else { return Ok(None) };
+    let n = sm.smart_filters.len();
+    let mut rows = list.iter().map(|v| v.as_u64().map(|i| i as usize).filter(|i| *i < n)).collect::<Option<Vec<usize>>>().ok_or_else(|| bad(cmd, format!("`indices` must be 0..{n}")))?;
+    rows.sort_unstable();
+    rows.dedup();
+    Ok(Some(rows))
+}
+
 pub(super) fn set_filter_visible(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "layer.smartFilter.setVisible";
     edit_filters(s, p, "Smart Filter Visibility", |sm| {
+        // fork(live-effects): `indices` shows or hides several selected effects in one step (UPSTREAM.md › Effect
+        // rows in Layers).
+        if let Some(rows) = hr_indices(CMD, p, sm)? {
+            let visible = p.get("visible").and_then(Value::as_bool).unwrap_or(true);
+            for i in rows {
+                if let Some(f) = sm.smart_filters.get_mut(i) {
+                    f.visible = visible;
+                }
+            }
+            return Ok(());
+        }
         let i = filter_index(CMD, p, sm)?;
         let f = &mut sm.smart_filters[i];
         f.visible = p.get("visible").and_then(Value::as_bool).unwrap_or(!f.visible);
@@ -292,6 +313,18 @@ pub(super) fn blending_options(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub(super) fn delete_filter(s: &mut Session, p: &Value) -> Result<Value> {
     edit_filters(s, p, "Delete Smart Filter", |sm| {
+        // fork(live-effects): `indices` deletes several selected effects in one step: one after another they
+        // would start a second render while the first still runs (UPSTREAM.md › Effect rows in Layers).
+        if let Some(mut rows) = hr_indices("layer.smartFilter.delete", p, sm)? {
+            rows.reverse();
+            for i in rows {
+                sm.smart_filters.remove(i);
+            }
+            if sm.smart_filters.is_empty() {
+                sm.filter_mask = None;
+            }
+            return Ok(());
+        }
         let i = filter_index("layer.smartFilter.delete", p, sm)?;
         sm.smart_filters.remove(i);
         if sm.smart_filters.is_empty() {
@@ -304,6 +337,20 @@ pub(super) fn delete_filter(s: &mut Session, p: &Value) -> Result<Value> {
 pub(super) fn move_filter(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "layer.smartFilter.move";
     edit_filters(s, p, "Move Smart Filter", |sm| {
+        // fork(live-effects): `order` (the new order of the old indices) moves several selected effects in one
+        // step (UPSTREAM.md › Effect rows in Layers).
+        if let Some(list) = p.get("order").and_then(Value::as_array) {
+            let n = sm.smart_filters.len();
+            let order = list.iter().map(|v| v.as_u64().map(|i| i as usize)).collect::<Option<Vec<usize>>>().unwrap_or_default();
+            let mut seen = order.clone();
+            seen.sort_unstable();
+            if seen != (0..n).collect::<Vec<_>>() {
+                return Err(bad(CMD, format!("`order` must list 0..{n} once each")));
+            }
+            let old = std::mem::take(&mut sm.smart_filters);
+            sm.smart_filters = order.iter().filter_map(|i| old.get(*i).cloned()).collect();
+            return Ok(());
+        }
         let i = filter_index(CMD, p, sm)?;
         let n = sm.smart_filters.len();
         let to = p.get("to").and_then(Value::as_u64).map(|t| t as usize).filter(|t| *t < n).ok_or_else(|| bad(CMD, format!("`to` must be 0..{n}")))?;

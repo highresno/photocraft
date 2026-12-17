@@ -432,7 +432,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.smartFilter.setVisible",
             "Show/Hide Smart Filter",
             &[],
-            r##"{"layer":id?,"index":u32?,"visible":bool? (default: toggle)}"##,
+            r##"{"layer":id?,"index":u32?,"visible":bool? (default: toggle),"indices":[u32]? (fork: several at once)}"##,
             has_smart_filters,
             set_filter_visible
         ),
@@ -444,8 +444,8 @@ pub fn specs() -> Vec<CommandSpec> {
             has_smart_filters,
             set_filter_params
         ),
-        spec!("layer.smartFilter.delete", "Delete Smart Filter", &[], r##"{"layer":id?,"index":u32?}"##, has_smart_filters, delete_filter),
-        spec!("layer.smartFilter.move", "Move Smart Filter", &[], r##"{"layer":id?,"index":u32?,"to":u32}"##, has_smart_filters, move_filter),
+        spec!("layer.smartFilter.delete", "Delete Smart Filter", &[], r##"{"layer":id?,"index":u32?,"indices":[u32]? (fork: several at once)}"##, has_smart_filters, delete_filter),
+        spec!("layer.smartFilter.move", "Move Smart Filter", &[], r##"{"layer":id?,"index":u32?,"to":u32,"order":[u32]? (fork: new order of the old indices, instead of index/to)}"##, has_smart_filters, move_filter),
         spec!(
             "layer.smartFilter.transfer",
             "Move or Copy Smart Filters",

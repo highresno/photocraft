@@ -4894,6 +4894,13 @@ the same commit. Format:
   `panels/layer_menu_ui.rs` (`effects_items`).
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
+- Several at once (2026-12-17, fix): Delete, hide/show and move of several selected effects run
+  as ONE command (`layer.smartFilter.delete`/`setVisible` take `indices`, `layer.smartFilter.move`
+  takes `order`): one command per row started a second render while the first still ran, so only
+  one effect went. Selected effect rows get the same accent tint as a selected layer
+  (`panels/hr_fx_rows.rs`). Files: engine `cmd/smart_cmds/filters.rs`, `cmd/smart_cmds.rs`
+  (params docs); ui `panels/hr_fx_select.rs`. On sync: keep the fork branches at the top of the
+  three closures.
 ### Effects fold like a group (since 2026-12-09; was "Folded effects keep their Effects row", 12-08)
 - What: a layer's effects list folds like a group's contents: the triangle (drawn by the same
   `layer_tree_ui::paint_disclosure` as a group's), double-click or Collapse all hides the whole
