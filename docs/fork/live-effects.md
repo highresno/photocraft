@@ -17,7 +17,8 @@ Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12
   History step). A double-click opens a movable settings window over the image (OK / click
   outside keeps, Cancel/Esc restores); effects that place points on the image (Blur Gallery,
   Radial Blur, Lens Flare, Lighting Effects, Path Blur) get on-image handles while it is open.
-  Blending Options is a small overlay; the old big Layer Style window is gone. (› Live Effects)
+  Blending Options is a small movable overlay that remembers its place (since 2026-12-17); the
+  old big Layer Style window is gone. (› Live Effects)
   One effect's Blending Options (Mode, Opacity) is a small movable overlay that changes the image
   while you drag (`panels/hr_fx_blend.rs`, since 2026-12-17; before, upstream's Smart Filter
   dialog only showed the change after OK).

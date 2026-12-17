@@ -2159,6 +2159,9 @@ the same commit. Format:
   `dialogs/smart_filter_dialog.rs` (Mode/Opacity form split out as `blend_form`, `// fork(live-effects)`).
 - On sync: upstream's `smart_filter_dialog` stays in place (its tests still use it); if upstream
   changes its form, keep `blend_form` as the shared piece.
+- 2026-12-17: the layer's Blending Options overlay (`hr_fx_window.rs` `show_blending`) is movable
+  too and opens where it was last left (it was pinned to the middle of the screen, over the image).
+  Same for both overlays: drag by the title or background; a press on them is not a press on the image.
 
 ### Effects that stopped showing (since 2026-12-08)
 - What: live Effects no longer go silently inactive. A stack counts as up to date only when the

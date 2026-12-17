@@ -298,7 +298,7 @@ struct Blending {
 }
 
 /// Open the active layer's Blending Options (blend mode, opacity, fill, knockout, Blend If...) in
-/// a small overlay in the middle of the screen.
+/// a small movable overlay, where it was last left (first time: the middle of the screen).
 pub(crate) fn open_blending(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let Some(layer) = app.session.active().and_then(|s| s.active_layer) else { return };
     let Some(fields) = crate::layer_style::blending_fields(app) else { return };
@@ -321,7 +321,12 @@ pub(crate) fn show_blending(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let mut outcome: Option<bool> = None;
     let resp = egui::Window::new(tl!("Blending Options"))
         .id(egui::Id::unique("hr-blending-overlay-window"))
-        .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        // Movable (drag it by its title or background) and opened where it was last left, like
+        // an effect's settings window, so the image under it can be seen.
+        .default_pos(ctx.content_rect().center())
+        .pivot(egui::Align2::CENTER_CENTER)
+        .movable(true)
+        .constrain(true)
         .collapsible(false)
         .resizable(false)
         .title_bar(false)
@@ -351,6 +356,10 @@ pub(crate) fn show_blending(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 });
             });
         });
+    // A press on it (to move it) is not a press on the image.
+    if let Some(r) = &resp {
+        crate::dialogs::add_free_rect(ctx, r.response.rect);
+    }
     let now = crate::layer_style::preview_hash(&b.fields);
     if now != b.applied {
         match crate::layer_style::apply_coalesced(app, &b.fields, &b.key) {
