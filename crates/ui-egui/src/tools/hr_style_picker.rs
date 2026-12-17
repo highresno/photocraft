@@ -59,14 +59,24 @@ fn adopt_from(app: &mut PhotocraftApp, id: LayerId) {
             crate::hr_shape_paint::adopt(app, fill, stroke);
         }
         LayerContent::Text(t) => {
-            let c = t.runs.first().map_or(t.color, |r| r.style.color);
-            app.session.tools.foreground = crate::shape_paint_ui::rgba_of(&c);
+            let c = crate::shape_paint_ui::rgba_of(&t.runs.first().map_or(t.color, |r| r.style.color));
+            set_foreground(app, [c[0], c[1], c[2]]);
             app.ui.tool_options.shape_fill = true;
             app.ui.tool_options.shape_fill_gradient = None;
         }
         _ => return,
     }
     status(app, tl!("Style picked for the next shape").to_string(), false);
+}
+
+/// fork(colour): the foreground goes through `tools.setColors`, like every other colour pick, so
+/// automation sees it and the Pixel/Vector sides keep their own colours (UPSTREAM.md › One colour
+/// picker everywhere).
+fn set_foreground(app: &mut PhotocraftApp, rgb: [f32; 3]) {
+    // Only the tool colour: the Style Picker sets the next shape's style, it recolours nothing.
+    if let Err(e) = app.run("tools.setColors", json!({ "foreground": crate::color_picker_ui::hex(rgb) })) {
+        status(app, e, true);
+    }
 }
 
 fn copy(app: &mut PhotocraftApp, params: Value) {
@@ -86,7 +96,7 @@ pub(crate) fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifi
         if has_targets(app, None) {
             copy(app, json!({"color": [rgb[0], rgb[1], rgb[2], 1.0]}));
         } else {
-            app.session.tools.foreground = [rgb[0], rgb[1], rgb[2], 1.0];
+            set_foreground(app, rgb);
             app.ui.tool_options.shape_fill = true;
             app.ui.tool_options.shape_fill_gradient = None;
         }

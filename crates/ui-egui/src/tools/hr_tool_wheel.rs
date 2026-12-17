@@ -123,15 +123,8 @@ fn colour(app: &PhotocraftApp, bg: bool) -> [f32; 3] {
 }
 
 fn set_colour(app: &mut PhotocraftApp, ctx: &egui::Context, bg: bool, rgb: [f32; 3]) {
-    let c = [rgb[0], rgb[1], rgb[2], 1.0];
-    let gesture = crate::apply_color::gesture(ctx);
-    if bg {
-        app.session.tools.background = c;
-        crate::apply_color::background_changed(app, gesture);
-    } else if app.session.tools.foreground != c {
-        app.session.tools.foreground = c;
-        crate::apply_color::foreground_changed(app, gesture);
-    }
+    // fork(colour): through `tools.setColors`, one undo-free gesture, like the Color Picker.
+    crate::color_picker_ui::hr_live::set_tool_colour(app, ctx, bg, rgb);
 }
 
 fn swap(app: &mut PhotocraftApp) {
