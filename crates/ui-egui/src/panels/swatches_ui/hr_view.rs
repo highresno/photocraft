@@ -134,6 +134,11 @@ fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table:
     let mut open_now: Option<String> = None;
     let mut delete: Option<String> = None;
     let picking = crate::color_picker_ui::top(app).is_some();
+    // Folder rows drag to reorder, like the other preset panels' folder headers (one stored
+    // order, `PresetUi::move_group`).
+    let mut rows: Vec<(usize, Rect, String)> = Vec::new();
+    let mut drag: Option<(usize, egui::Pos2)> = None;
+    let mut released: Option<(usize, egui::Pos2)> = None;
     egui::ScrollArea::vertical().id_salt("hr-swatch-folders").max_height(body_h).min_scrolled_height(body_h).auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
         if names.is_empty() {
@@ -146,8 +151,16 @@ fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table:
         for gi in order {
             let (Some(name), Some(colors)) = (names.get(gi), table.get(gi)) else { continue };
             let w = ui.available_width();
-            let (r, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
+            let (r, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click_and_drag());
             let row = r.shrink2(vec2(4.0, 0.0));
+            rows.push((gi, r, name.clone()));
+            if resp.dragged() {
+                drag = ui.ctx().pointer_interact_pos().map(|p| (gi, p));
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            }
+            if resp.drag_stopped() {
+                released = ui.ctx().pointer_interact_pos().map(|p| (gi, p));
+            }
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
             // fork(colour): folders open while the Color Picker is open too, to pick a swatch from them.
             let hovered = resp.hovered() || picker_hover(ui, r, picking);
@@ -201,7 +214,27 @@ fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table:
                 }
             });
         }
+        // Insertion line while a folder is dragged.
+        if let Some((from, p)) = drag {
+            let before = crate::preset_panels::group_drop_before(&rows, from, p.y);
+            let anchor = match before {
+                Some(i) => rows.iter().find(|(x, _, _)| *x == i).map(|(_, r, _)| *r),
+                None => rows.last().map(|(_, r, _)| *r),
+            };
+            if let Some(r) = anchor {
+                let y = if before.is_some() { r.top() - 1.0 } else { r.bottom() + 1.0 };
+                ui.painter().line_segment([pos2(r.left() + 4.0, y), pos2(r.right() - 4.0, y)], Stroke::new(2.0, t.accent));
+            }
+        }
     });
+    // Apply the drop now every row rect is known; the next frame draws the new order.
+    if let Some((from, p)) = released {
+        let before = crate::preset_panels::group_drop_before(&rows, from, p.y);
+        let before_name = before.and_then(|i| names.get(i).cloned());
+        if let Some(from_name) = names.get(from) {
+            app.ui.presets_ui.move_group(PANEL, names, from_name, before_name.as_deref());
+        }
+    }
     if let Some(n) = open_now {
         app.ui.presets_ui.hr_swatch_open = n;
     }

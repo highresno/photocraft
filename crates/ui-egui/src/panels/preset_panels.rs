@@ -638,8 +638,9 @@ pub(crate) fn browser(
 }
 
 /// The folder (by library index) a header dragged to `y` lands before (`None` = last). `headers`
-/// is in display order; mirrors `dock::drop_before`.
-fn group_drop_before(headers: &[(usize, Rect, String)], from: usize, y: f32) -> Option<usize> {
+/// is in display order; mirrors `dock::drop_before`. Also the Swatches panel's folder list
+/// (fork(colour): `swatches_ui::hr_view`).
+pub(crate) fn group_drop_before(headers: &[(usize, Rect, String)], from: usize, y: f32) -> Option<usize> {
     let hit = headers.iter().find(|(_, r, _)| y < r.center().y).map(|(i, _, _)| *i);
     match hit {
         Some(i) if i == from => Some(from),
