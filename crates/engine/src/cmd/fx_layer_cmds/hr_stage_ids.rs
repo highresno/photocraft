@@ -71,6 +71,7 @@ pub(crate) fn tidy_stages(l: &mut Layer) {
         }
     }
     l.effects.stage_masks.retain(|(id, _)| seen.contains(id));
+    super::hr_look_group::tidy(sm, true); // fork(live-effects): Looks stay whole (UPSTREAM.md › Looks)
 }
 
 /// The mask of stage `f` of the live stack `sm` in `doc`, unless it shows everything.

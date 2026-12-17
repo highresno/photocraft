@@ -333,6 +333,7 @@ impl eframe::App for PhotocraftApp {
         crate::hr_lock_toast::take(self, ui.ctx());
         crate::hr_lock_toast::show(self, ui.ctx());
         crate::hr_file_format::tick(self, ui.ctx()); // fork(smart-objects-io)
+        crate::panels::hr_looks_library::frame(self, ui.ctx()); // fork(live-effects): UPSTREAM.md › Looks
         self.finish_type_reset_pass(ui.ctx());
     }
 }

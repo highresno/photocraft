@@ -469,6 +469,7 @@ pub use hr_stage_ids::*;
 
 
 mod hr_transfer; // fork(live-effects): drag effects between layers
+pub mod hr_look_group; // fork(live-effects): Looks, named groups of effects (UPSTREAM.md › Looks)
 pub(crate) mod hr_shown; // fork(live-effects): which render Effects show (UPSTREAM.md › Effects that stopped showing)
 pub(crate) mod hr_fill_split; // fork(live-effects): Fill hides the layer, not its Effects
 pub(crate) mod hr_pointwise; // fork(live-effects): Adjustment Layers of colour adjustments draw per tile (UPSTREAM.md › Fast Adjustment Layers for colour adjustments)

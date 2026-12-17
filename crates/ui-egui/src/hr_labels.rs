@@ -44,6 +44,9 @@ pub(crate) const FEATURES: &[Feature] = &[
     // Effects (UPSTREAM.md › Live Effects)
     named("layer.smartFilter.blendingOptions", "Effect Blending Options…", &["Smart Filter Blending Options"]),
     aka("layer.layerStyle.blendingOptions", &["Layer Style", "Layer Effects", "fx"]),
+    // Looks: a named group of effects, saved to the Looks library (UPSTREAM.md › Looks)
+    aka("layer.liveEffects.look", &["Look", "Preset", "Effect Preset", "Effect Group", "Recipe", "Filter Preset", "Style Preset", "Effect Stack", "Group Effects"]),
+    aka("window.hrLooksLibrary", &["Presets", "Preset Library", "Effect Presets", "Looks", "Graphic Styles", "Styles Panel", "Asset Library", "Recipes"]),
     // One mask system: `\` shows or hides the overlay of every selected mask (UPSTREAM.md › One mask system)
     named("layer.toggleMaskOverlay", "Show or Hide Mask Overlay", &["Rubylith", "Mask Overlay", "Quick Mask Overlay"]),
     aka("filter.cameraRaw", &["Camera Raw Filter", "Camera Raw", "Develop"]),

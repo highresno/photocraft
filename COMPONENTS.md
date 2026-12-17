@@ -74,6 +74,8 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Layer row (thumb, mask thumbs, effects rows) | `panels/layer_row.rs`, `panels/mask_thumbs_ui.rs` | masks of every kind use the same row |
 | Effect settings in Properties | `panels/hr_fx_props.rs` (`effect_header`, `filter_header`), adjustments `hr_fx_adjust_props.rs` (`adjust_dialog::editor_body`), the "Effects" row `hr_fx_list_props.rs` | every effect kind gets a page under the same header; never return to the layer page for an effect |
 | Effect page header (icon, name, delete, duplicate, Blending Options, eye) | `panels/hr_fx_props.rs` `effect_header` | layer, pixel and vector effects |
+| A list of effect rows in Properties (eye, icon, name, click selects) | `panels/hr_fx_list_props.rs` `effect_rows` | the Effects row's page and a Look's page |
+| Look (group of effects): rows in Layers, Properties page, library | `panels/hr_look_rows.rs`, `hr_look_props.rs`, `hr_looks_library.rs` (popover, hover preview, Undo toast), files `hr_looks_store.rs`; engine `fx_layer_cmds/hr_look_group.rs` | never a second effect list: a Look's effects are ordinary stages |
 | Effect settings window + Blending Options window | `panels/hr_fx_window.rs` | |
 | Effect rows in Layers (background, name, Add Effect plus) | `panels/hr_fx_rows.rs` | both effect row drawers |
 | Effect selection in Layers (several rows, Ctrl+D, multi-row commands, Copy/Paste Effect) + its right-click menus | `panels/hr_fx_select.rs`, `panels/hr_fx_menu.rs` (`row_menu`, `header_menu`) | Effects list rows, keys, footer bin, right-click menu |

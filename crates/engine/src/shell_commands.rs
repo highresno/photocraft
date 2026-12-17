@@ -81,6 +81,7 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("view.hrPixelMode", "Pixel Mode", &[], None),
     ("view.hrVectorMode", "Vector Mode", &[], None),
     ("view.hrAnimationMode", "Animation Mode", &[], None),
+    ("window.hrLooksLibrary", "Looks Library", &[], None), // fork(live-effects): UPSTREAM.md › Looks
     ("window.toggle.options", "Options", &["Window"], None),
     ("window.toggle.contextualTaskBar", "Contextual Task Bar", &["Window"], None),
     // Photoshop's Ctrl+Tab and Ctrl+Shift+Tab, on macOS too (⌘Tab belongs to the system, #2340).

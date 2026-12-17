@@ -96,6 +96,9 @@ fn paint_smart_badge(p: &egui::Painter, thumb: Rect) {
 /// filter PhotoCraft doesn't implement shows its own name and is marked as kept as is.
 pub(crate) fn filter_label(f: &photocraft_doc::SmartFilter) -> String {
     let command = f.command.as_str();
+    if let Some(name) = crate::panels::hr_look_rows::label(f) {
+        return name; // fork(live-effects): a Look shows its own name (UPSTREAM.md › Looks)
+    }
     // fork(live-effects): a layer effect in a live stack shows its own name (UPSTREAM.md › Live Effects).
     if let Some(fx) = photocraft_engine::fx_layer_cmds::stage_effect(f) {
         return tl!(fx.label()).to_string();
@@ -172,7 +175,8 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     let shown = if folded { 0 } else { sm.smart_filters.len() };
     // fork(live-effects): every selected effect of this layer, Ctrl/Shift-clicked ones too (UPSTREAM.md › Effect rows in Layers).
     let multi = crate::panels::hr_fx_select::indices(ui.ctx(), doc.id, l.id.0, sm.smart_filters.len());
-    let rows = std::iter::once(None).chain((0..shown).rev().map(Some));
+    let fx_ctx = ui.ctx().clone();
+    let rows = std::iter::once(None).chain((0..shown).rev().map(Some)).filter(|i| crate::panels::hr_look_rows::row_shown(&fx_ctx, l.id.0, sm, *i)); // fork(live-effects): folded Looks
     for index in rows {
         let (rect, resp) = ui.allocate_exact_size(
             vec2(ui.available_width(), fc.map_or(if index.is_none() { header_height } else { SUB_ROW_H }, |c| c.row_h)),
@@ -233,7 +237,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         // The shared mask scales with the thumbnail setting (hidden at None); the header name
         // follows it, while filter names stay aligned past their eyes.
         let mask_left = rect.left() + indent + 28.0;
-        let x = fc.map_or_else(|| filter_label_x(rect.left(), indent, mask_size, index), |c| c.name_left(rect));
+        let x = fc.map_or_else(|| filter_label_x(rect.left(), indent, mask_size, index), |c| c.name_left(rect)) + crate::panels::hr_look_rows::indent(sm, index); // fork(live-effects): Looks
         let mask_size = fc.map_or(mask_size, |c| if mask_size > 0.0 { c.mask } else { 0.0 });
         if index.is_none() && mask_size > 0.0 {
             let sw = match fc {
@@ -258,8 +262,11 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         let right = blend.map_or(rect.right() - crate::layer_row_ui::RIGHT_PAD, |r| r.left() - 4.0);
         // fork(live-effects, masks): a live effect's own mask, left of its name; a click paints into it
         // (UPSTREAM.md › Live Effects).
-        let fx_thumb = fc.filter(|c| c.mask > 0.0).map(|c| c.mask_rect(ui.ctx(), rect));
-        let x = fork_stage_mask_thumb(app, ui, (doc, l, sm), (index.filter(|_| one_list), x, rect), fx_thumb, actions);
+        // fork(live-effects): a Look and its effects have no masks; a Look's row has its fold arrow (UPSTREAM.md › Looks).
+        let x = crate::panels::hr_look_rows::head(ui, rect, x, l.id.0, sm, index);
+        let maskless = index.is_some_and(|i| crate::panels::hr_look_rows::in_look(sm, i));
+        let fx_thumb = fc.filter(|c| c.mask > 0.0 && !maskless).map(|c| c.mask_rect(ui.ctx(), rect));
+        let x = fork_stage_mask_thumb(app, ui, (doc, l, sm), (index.filter(|_| one_list && !maskless), x, rect), fx_thumb, actions);
         crate::panels::hr_fx_rows::paint_name(ui, rect, x, right, &name, on); // fork(live-effects): shared row painter
         // A filter's name is its own target, apart from the Blending Options icon (#3283): it
         // selects, drags (#4271) and opens the filter's editor on a double-click. The row around
@@ -281,6 +288,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
             // fork(live-effects): Ctrl-click adds, Shift-click takes a range (UPSTREAM.md › Effect rows in Layers).
             let mods = ui.input(|i| i.modifiers);
             crate::panels::hr_fx_select::click(ui.ctx(), doc.id, l.id.0, index, mods, sm.smart_filters.len());
+            crate::panels::hr_look_rows::widen(ui.ctx(), doc.id, l.id.0, &sm.smart_filters); // fork(live-effects): a Look acts whole
             if !active {
                 actions.push(("layer.select".into(), json!({"layer": l.id.0})));
             }
@@ -742,13 +750,22 @@ pub(crate) fn keys(app: &mut PhotocraftApp, ctx: &egui::Context) -> bool {
     if let (true, (layer, Some(_))) = (armed, picked)
         && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::D))
     {
-        let n = st.doc.layer(LayerId(layer)).and_then(Layer::filter_stack).map_or(0, |sm| sm.smart_filters.len());
-        let rows = crate::panels::hr_fx_select::indices(ctx, doc, layer, n);
-        let (acts, copies) = crate::panels::hr_fx_select::duplicate(ctx, layer, &rows);
+        let filters = st.doc.layer(LayerId(layer)).and_then(Layer::filter_stack).map(|sm| sm.smart_filters.clone()).unwrap_or_default();
+        let rows = crate::panels::hr_fx_select::indices(ctx, doc, layer, filters.len());
+        // fork(live-effects): a selected Look duplicates with its effects (UPSTREAM.md › Looks).
+        let (acts, copies) = crate::panels::hr_look_rows::duplicate(ctx, layer, &filters, &rows).unwrap_or_else(|| crate::panels::hr_fx_select::duplicate(ctx, layer, &rows));
         run_all(app, acts);
         crate::panels::hr_fx_select::select(ctx, doc, layer, &copies);
         return true;
     }
+    // fork(live-effects): Ctrl+G groups the selected effects as a Look (UPSTREAM.md › Looks).
+    if let (true, (layer, Some(_))) = (armed, picked) {
+        let doc_now = st.doc.clone();
+        if crate::panels::hr_look_rows::group_key(app, ctx, &doc_now, layer) {
+            return true;
+        }
+    }
+    let Some(st) = app.session.active() else { return false };
     // Only where the key would delete the smart object: Quick Mask, a single channel, a targeted
     // mask or a selection keep their own Delete.
     if crate::shortcut_dispatch::delete_key_command(app, "edit.clear".into()) != "layer.delete" {

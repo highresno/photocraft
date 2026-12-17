@@ -46,6 +46,12 @@ Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12
   puts it on a new Adjustment Layer. Opened adjustment layers become Adjustment Layers; a PSD save
   writes pure-adjustment Adjustment Layers back as Photoshop adjustment layers.
   (› Adjustments are live effects)
+- **Looks** (2026-12-17): a named group of effects in the Effects list (one row with eye,
+  opacity, blend, fold arrow; its effects indented under it). Ctrl+G / Group as Look on selected
+  effects, Effects › Looks › New Look, Ungroup, Remove from Look; its Properties page lists its
+  effects. The Looks library (button next to fx, Effects › Looks, Search) saves Looks to
+  `Documents\Imagine\Looks` with a picture, folders, favourites, search and drag order; hover
+  previews on the canvas, click inserts a copy. (› Looks)
 - **Fill hides the layer, not its Effects** (Photoshop's Fill 0 % trick). (› Fill hides the layer…)
 - **Ignore Artboard Edges** (on by default) on Bevel & Emboss, Inner Shadow, Inner Glow, Satin,
   Stroke: the canvas edge is not an edge of the shape. (› Effects ignore artboard edges)
@@ -137,7 +143,8 @@ open with their effects moved into the list.
   - doc: `src/hr_fill.rs`. compose: `src/hr_canvas_edges.rs`.
   - ui-egui: `panels/hr_fx_props.rs`, `panels/hr_fx_window.rs`, `panels/hr_fx_blend.rs`, `panels/hr_fx_rows.rs`,
     `panels/hr_fx_handles.rs`, `menus/hr_effects_tabs.rs`,
-    `menus/hr_effects_layout.rs`.
+    `menus/hr_effects_layout.rs`; Looks: engine `cmd/fx_layer_cmds/hr_look_group.rs`, ui-egui
+    `panels/{hr_look_rows,hr_look_props,hr_looks_library,hr_looks_store}.rs`.
   - shared with smart-objects-io: `crates/io/src/hr_psd_layers.rs` (Photo's layer in PSD `phLy`).
 - **Hook points in upstream files** (`git grep -n "fork(live-effects"`; 130+ files):
   - doc `lib.rs` (`Effects::live`, `stage_masks`, `STYLE_STAGE`, `live_active`, `live_group`,
@@ -236,6 +243,9 @@ open with their effects moved into the list.
 
 ## Known weaknesses
 
+- Looks: dragging or stepping an effect out below its Look keeps it in (use Remove from Look);
+  the Fill-split shown track ignores a Look's opacity; the library's hover preview renders the
+  whole stack synchronously.
 - Two row drawers for effects remain (`smart_ui::filter_rows` for the one list,
   `layer_drag::effect_rows` for legacy `Effects::items` on groups/old files). Their painting is
   shared (`hr_fx_rows`, 2026-12-12); the data is not converted, so the clicks still differ.
@@ -262,6 +272,7 @@ open with their effects moved into the list.
 - 2026-12-07: adjustments and RAW/Liquify/plug-ins live; Effects menu name; effects drag between layers.
 - 2026-12-08: Effects menu tabs, no progress dialog, Ignore Artboard Edges, stale-render fix.
 - 2026-12-09: Effects menu layout (search, groups), effects everywhere, rough drag preview, Fill split, fold like a group.
+- 2026-12-17: Looks (groups of effects) and the Looks library.
 - 2026-12-17: adjustments only as effects (Image › Adjustments, Photoshop adjustment layer kinds,
   Adjustments panel and keys gone; Auto menu; Alt-click → Adjustment Layer; open/PSD conversion).
 - 2026-12-12: area review: tags, this doc; global light change re-renders stacked effects;

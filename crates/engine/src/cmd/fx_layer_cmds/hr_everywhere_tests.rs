@@ -211,3 +211,19 @@ fn vector_effects_move_between_vector_layers_and_shapes_only() {
     let r = s.execute("layer.liveEffects.transfer", json!({"from": shape.0, "to": px.0, "filter": 0}));
     assert!(r.is_err(), "a pixel layer can't run Roughen");
 }
+
+/// A Look (UPSTREAM.md › Looks) inserted from the library shows on every kind of layer, and its
+/// opacity at 0 hides its effects again.
+#[test]
+fn a_look_shows_on_every_kind_of_layer() {
+    let look = json!({"name": "Soft", "effects": [{"command": "filter.blur.gaussianBlur", "params": {"radius": 4}}]});
+    for kind in [Kind::Pixel, Kind::Vector, Kind::Shape] {
+        let (mut s, id) = square(kind);
+        let before = picture(&s);
+        let r = s.execute(super::hr_look_group::INSERT, json!({"layer": id.0, "look": look})).unwrap_or_else(|e| panic!("Look on {kind:?}: {e}"));
+        assert!(changed(&before, &picture(&s)) > 0, "the Look showed nothing on {kind:?}");
+        let index = r["index"].as_u64().unwrap();
+        s.execute("layer.smartFilter.blendingOptions", json!({"layer": id.0, "index": index, "opacity": 0})).unwrap_or_else(|e| panic!("{kind:?}: {e}"));
+        assert_eq!(changed(&before, &picture(&s)), 0, "a Look at 0 % still showed on {kind:?}");
+    }
+}

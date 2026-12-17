@@ -5028,6 +5028,50 @@ the same commit. Format:
   `crates/engine/src/filters.rs` (`apply_filter_to_surface_in` hook).
 - On sync: if upstream changes `render_cmds.rs`, keep the prims builders separate from `draw`.
 
+### Looks (since 2026-12-17)
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
+- What: a **Look** is a named group of effects in a layer's Effects list: one row (eye, opacity,
+  blend, fold arrow) with its effects indented under it. Select effects and press Ctrl+G (or
+  right-click › Group as Look) to make one; Effects menu › Looks › New Look adds an empty one.
+  Its Properties page shows its name, opacity, Add Effect and its effects (the Effects-list
+  code, no masks), Save to Library… and Ungroup. Selecting the Look row moves, deletes,
+  duplicates and drags the whole Look. The **Looks library** (button next to fx in Layers,
+  Effects › Looks › Looks Library, Search "Looks Library"): saved Looks as cards with a picture,
+  search over names and the effects inside, folder chips, favourites, drag to order; hovering a
+  card shows it on the canvas, a click inserts a copy (one History step, Undo toast); right-click
+  Insert, Favourite, Move to, Show in Explorer, Delete; footer saves the selected Look. Files:
+  `Documents\Imagine\Looks\<folder>\<name>.look` (JSON: the effects' values without
+  keyframes, plus a small picture), `library.json` for favourites and order; shared by Stable and
+  Experimental, untouched by updates. No built-in Looks.
+- Why: Magnus 2026-12-17 (plan + grill, 12 decisions, prototype approved: "ser veldig riktig ut,
+  vi kjører på"): presets of several effects that survive updates, one look across the app.
+- How: no new doc struct. The Look row is a stage with command `layer.liveEffects.look`
+  (`photocraft_doc::LOOK_STAGE`, params `{"name"}`; `is_vector_filter` is true for it so neither
+  renderer draws it). Its effects sit right under it, each marked `__hrLook: <Look's stage id>`;
+  a hidden Look hides them, keeping their own eyes in `__hrLookHid`. `hr_look_group::tidy` (run by
+  `tidy_stages`) relinks after every edit (copies, moves, pastes). A Look's opacity/blend: the
+  renderer (`smart_cmds/rendering.rs`, `look_key`/`look_resume`/`look_mix`) keeps the pixels
+  before its first effect and mixes the Look's result over them at its last effect. Saving goes
+  through `layer.liveEffects.lookJson`, inserting through `layer.liveEffects.insertLook`.
+- Files: doc `lib.rs` (`LOOK_STAGE`, `is_vector_filter`); engine
+  `cmd/fx_layer_cmds/hr_look_group.rs` (own: commands groupLook, ungroupLook, leaveLook,
+  insertLook, renameLook, lookJson, duplicateLook, joinLook, look), `fx_layer_cmds.rs` (mod),
+  `hr_stage_ids.rs` (tidy), `hr_live.rs` (untidy check), `hr_registry.rs`,
+  `smart_cmds/rendering.rs`, `layer_menu_cmds.rs` (`reveal` made pub), `shell_commands.rs`
+  (`window.hrLooksLibrary`), `hr_everywhere_tests.rs`; ui-egui `panels/hr_look_rows.rs`,
+  `panels/hr_look_props.rs`, `panels/hr_looks_store.rs`, `panels/hr_looks_library.rs` (own),
+  `panels.rs`, `panels/smart_ui.rs` (rows, labels, Ctrl+G/Ctrl+D), `panels/hr_fx_menu.rs`,
+  `panels/hr_fx_list_props.rs` (`effect_rows` shared), `panels/hr_fx_props.rs`,
+  `panels/layers.rs` (library button), `canvas/display.rs` (hover preview), `app.rs` (popover
+  and toast each frame), `menus/hr_effects_tabs.rs` (Looks tab), `menus/state.rs`,
+  `menus/invoke.rs`, `hr_labels.rs`, `hr_search.rs`.
+- On sync: upstream changes to `render_in` need the three Look hooks re-attached (key, resume,
+  mix). A new upstream per-stage feature works inside Looks by itself (the effects are ordinary
+  stages). If upstream gets its own effect presets, compare before keeping two.
+- Known gaps: dragging or stepping an effect out below its Look doesn't take it out (use Remove
+  from Look); the Fill-split shown track ignores a Look's opacity; the hover preview renders
+  the whole stack synchronously (slow on very big pictures).
+
 ### One Blur effect (since 2026-12-17)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
 - What: every blur is ONE effect, "Blur", at the top of the Effects menu's Pixel tab, with a Type

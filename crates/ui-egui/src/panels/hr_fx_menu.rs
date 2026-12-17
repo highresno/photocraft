@@ -82,7 +82,8 @@ pub(crate) fn row_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, (doc, l, sm):
         }
         ui.separator();
         if item(ui, true, pick(rows.len(), "Duplicate Effect", "Duplicate Effects"), Some("Ctrl+D")) {
-            let (a, copies) = sel::duplicate(&ctx, layer, &rows);
+            // fork(live-effects): a selected Look duplicates with its effects (UPSTREAM.md › Looks).
+            let (a, copies) = super::hr_look_rows::duplicate(&ctx, layer, &sm.smart_filters, &rows).unwrap_or_else(|| sel::duplicate(&ctx, layer, &rows));
             acts.extend(a);
             sel::select(&ctx, doc.id, layer, &copies);
         }
@@ -128,6 +129,7 @@ pub(crate) fn row_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, (doc, l, sm):
                 acts.push(("layer.liveEffects.stageMask".into(), json!({"layer": layer, "stage": stage, "action": "clear"})));
             }
         }
+        super::hr_look_rows::menu_items(app, ui, (doc, l, sm), i, &rows, &mut acts); // fork(live-effects): Looks
         ui.separator();
         if item(ui, rows.iter().any(|r| resettable(sm, *r)), tl!("Reset to Defaults"), None) {
             acts.extend(reset(app, &ctx, l, sm, &rows));

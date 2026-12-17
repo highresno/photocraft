@@ -13,11 +13,13 @@ use crate::PhotocraftApp;
 use crate::theme::Tokens;
 
 /// The menu's tabs, as English keys (shown translated). The menu is called Effects already.
-const TABS: [&str; 3] = ["Pixel", "Vector", "Layer Styles"];
+const TABS: [&str; 4] = ["Pixel", "Vector", "Layer Styles", "Looks"];
 /// The Vector tab's index in [`TABS`].
 const VECTOR_TAB: usize = 1;
 /// The Layer Styles tab's index in [`TABS`] (Magnus 2026-12-17: its own tab, last).
 const STYLES_TAB: usize = 2;
+/// The Looks tab (UPSTREAM.md › Looks): New Look, the library, the saved Looks.
+const LOOKS_TAB: usize = 3;
 
 std::thread_local! {
     /// Set while the Effects menu draws: its rows show effect names without a trailing "…"
@@ -96,6 +98,23 @@ fn vector_items(app: &PhotocraftApp) -> Vec<MenuItem> {
     items
 }
 
+/// fork(live-effects): the Looks tab's rows (UPSTREAM.md › Looks): an empty Look, the library, then
+/// every saved Look (a click inserts it on the active layer).
+fn looks_items(app: &PhotocraftApp) -> Vec<MenuItem> {
+    let item = |id: String, label: String, enabled: bool| MenuItem { id, label, path: vec!["Filter".into()], shortcut: None, enabled, checked: None, color: None };
+    let can = app.session.is_enabled(photocraft_engine::fx_layer_cmds::hr_look_group::LOOK);
+    let mut items = vec![
+        item(photocraft_engine::fx_layer_cmds::hr_look_group::LOOK.into(), "New Look".into(), can),
+        item(crate::panels::hr_looks_library::ID.into(), "Looks Library".into(), true),
+    ];
+    let saved = crate::panels::hr_looks_library::saved();
+    if !saved.is_empty() {
+        items.push(item("---".into(), "---".into(), true));
+    }
+    items.extend(saved.into_iter().map(|(rel, name)| item(format!("{}{rel}", crate::panels::hr_looks_library::ITEM_PREFIX), name, can)));
+    items
+}
+
 /// The hint under the vector effects when the active layer isn't a Vector layer.
 fn vector_hint(app: &PhotocraftApp, ui: &mut egui::Ui) {
     if !crate::panels::hr_vector_fx_ui::applies(app, None) {
@@ -161,6 +180,11 @@ pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem
                 render_level_rows(ui, &rows, 1, clicked, nav);
                 vector_hint(app, ui);
             }
+            LOOKS_TAB => {
+                let looks = looks_items(app);
+                let rows: Vec<&MenuItem> = looks.iter().collect();
+                render_level_rows(ui, &rows, 1, clicked, nav);
+            }
             STYLES_TAB => {
                 // The Layer Styles group's rows, one level up (they sit in Filter › Layer Styles).
                 let rows: Vec<&MenuItem> = items.iter().copied().filter(|i| is_style(i)).collect();
@@ -181,6 +205,9 @@ pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem
 /// (its settings shown in Properties), anything else runs as a menu command. False when `id` is
 /// not a vector effect (the caller runs it).
 pub(super) fn run_vector(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str) -> bool {
+    if crate::panels::hr_looks_library::run_item(app, ctx, id) {
+        return true; // fork(live-effects): a saved Look from the Looks tab (UPSTREAM.md › Looks)
+    }
     if !crate::panels::hr_vector_fx_list::contains(id) {
         return false;
     }

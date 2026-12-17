@@ -51,6 +51,10 @@ pub(crate) mod hr_fx_rows; // fork(live-effects): one painter for effect rows
 pub(crate) mod hr_fx_columns; // fork(layers-panel): effect rows in their layer's columns (UPSTREAM.md › Effect rows line up)
 pub(crate) mod hr_fx_menu; // fork(live-effects): Effects list right-click menus (UPSTREAM.md › Effect rows in Layers)
 pub(crate) mod hr_fx_select; // fork(live-effects): several selected effects, Ctrl+D (UPSTREAM.md › Effect rows in Layers)
+pub(crate) mod hr_look_rows; // fork(live-effects): Looks in Layers (UPSTREAM.md › Looks)
+pub(crate) mod hr_look_props; // fork(live-effects): a Look's Properties page (UPSTREAM.md › Looks)
+pub(crate) mod hr_looks_store; // fork(live-effects): the Looks library folder (UPSTREAM.md › Looks)
+pub(crate) mod hr_looks_library; // fork(live-effects): the Looks library popover (UPSTREAM.md › Looks)
 pub(crate) mod hr_fx_window; // fork(live-effects): effect settings window, Blending Options
 pub(crate) mod hr_fx_blend; // fork(live-effects): one effect's Blending Options, live (UPSTREAM.md › Live Effects)
 pub(crate) mod hr_transform_panel; // fork(transform): UPSTREAM.md › Transform panel

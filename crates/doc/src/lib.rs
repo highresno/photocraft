@@ -330,6 +330,10 @@ pub const LIVE_SOURCE: &str = "photocraft-live-filters";
 /// fork(live-effects): the command id of a layer effect (shadow, stroke...) inside a filter stack.
 pub const STYLE_STAGE: &str = "layer.liveEffects.style";
 
+/// fork(live-effects): the command id of a Look's own row in an Effects list: a named group of the effects
+/// right under it (their params carry `"__hrLook"`), shown and saved as one (UPSTREAM.md › Looks).
+pub const LOOK_STAGE: &str = "layer.liveEffects.look";
+
 /// fork(vector-effects): command ids of vector effects (Symmetry, Offset Path) in a Vector layer's Effects list
 /// start with this. They change the layer's shapes, not its pixels, so the pixel stack skips them
 /// (UPSTREAM.md › Live Symmetry and Offset Path).
@@ -347,7 +351,8 @@ pub const VECTOR_NATIVE: &str = "__hrVector";
 /// fork(vector-effects): whether stage `f` changes a Vector layer's shapes instead of its pixels: a vector effect,
 /// or a pixel effect drawn as vectors there ([`VECTOR_NATIVE`]). The pixel stack skips these.
 pub fn is_vector_filter(f: &SmartFilter) -> bool {
-    is_vector_stage(&f.command) || (f.command == STYLE_STAGE && f.params.get(VECTOR_NATIVE).and_then(serde_json::Value::as_bool) == Some(true))
+    // fork(live-effects): a Look's own row draws nothing, neither pixels nor shapes (UPSTREAM.md › Looks).
+    f.command == LOOK_STAGE || is_vector_stage(&f.command) || (f.command == STYLE_STAGE && f.params.get(VECTOR_NATIVE).and_then(serde_json::Value::as_bool) == Some(true))
 }
 
 impl SmartObject {

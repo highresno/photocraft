@@ -23,6 +23,15 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("layer.liveEffects.stageMask", "the Effects list's mask button"),
     ("layer.liveEffects.setStyle", "Properties while editing an effect"),
     ("layer.liveEffects.setBlurType", "Blur's Type dropdown"),
+    // fork(live-effects): Looks (UPSTREAM.md › Looks); New Look and Looks Library are in Search.
+    ("layer.liveEffects.groupLook", "Ctrl+G or the row menu on the selected effects in Layers"),
+    ("layer.liveEffects.ungroupLook", "a Look's row menu and its Properties"),
+    ("layer.liveEffects.leaveLook", "an effect's row menu inside a Look"),
+    ("layer.liveEffects.insertLook", "the Looks library and the Effects menu's Looks tab"),
+    ("layer.liveEffects.renameLook", "a Look's Name in Properties"),
+    ("layer.liveEffects.lookJson", "the Looks library's Save"),
+    ("layer.liveEffects.duplicateLook", "Ctrl+D or the row menu on a Look"),
+    ("layer.liveEffects.joinLook", "Add Effect on a Look's Properties"),
     ("filter.blur.hrProgressiveBlur", "a type of Blur (its Type dropdown)"),
     ("layer.hrSetTransform", "W, H and angle of the original (the Transform panel now uses layer.hrPlace)"),
     ("layer.hrPlace", "the Transform panel's fields"),
@@ -64,6 +73,7 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
 const PLACES: &[(&str, &[&str])] = &[
     ("vector.fx.", &["Effects", "Vector Effects"]),
     ("layer.effects.", &["Effects"]),
+    ("layer.liveEffects.look", &["Effects", "Looks"]), // fork(live-effects): New Look (UPSTREAM.md › Looks)
     ("image.generative", &["Contextual Task Bar"]),
     ("layer.setShy", &["Layers"]),
     ("layer.lockOthers", &["Layers"]), // ⌥-click a row's padlock

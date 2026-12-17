@@ -316,7 +316,8 @@ pub(crate) fn refresh_live(doc: &mut Document) {
             if let LayerContent::Smart(sm) = &l.content {
                 let ids: Vec<u64> = sm.smart_filters.iter().filter_map(stage_id).collect();
                 let unique: std::collections::HashSet<_> = ids.iter().collect();
-                if ids.len() != sm.smart_filters.len() || unique.len() != ids.len() || l.effects.stage_masks.len() != ids.len() {
+                // fork(live-effects): or a Look that needs keeping whole (UPSTREAM.md › Looks)
+                if ids.len() != sm.smart_filters.len() || unique.len() != ids.len() || l.effects.stage_masks.len() != ids.len() || super::hr_look_group::untidy(sm) {
                     out.push(l.id);
                 }
             }
@@ -366,7 +367,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
         let ids_ok = {
             let ids: Vec<u64> = sm.smart_filters.iter().filter_map(stage_id).collect();
             let unique: std::collections::HashSet<_> = ids.iter().collect();
-            ids.len() == sm.smart_filters.len() && unique.len() == ids.len() && l.effects.stage_masks.len() == ids.len()
+            ids.len() == sm.smart_filters.len() && unique.len() == ids.len() && l.effects.stage_masks.len() == ids.len() && !super::hr_look_group::untidy(sm)
         };
         if !ids_ok {
             tidy_stages(l);

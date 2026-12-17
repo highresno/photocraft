@@ -545,6 +545,7 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         let fx = fx_button(ui, bs, tl!("Add an effect"));
         // fork(live-effects): the Effects menu itself; each item adds a new effect and opens only its settings (UPSTREAM.md › Effects menu layout).
         crate::layer_style::show_add_effect_menu(&fx, app, None);
+        super::hr_looks_library::button(app, ui, bs); // fork(live-effects): the Looks library, next to fx (UPSTREAM.md › Looks)
         // Photoshop's footer starts with Link Layers (enabled with two or more layers selected).
         let can_link = app.session.is_enabled("layer.linkLayers");
         if ui.add_enabled_ui(can_link, |ui| icons::button(ui, "link-2", bs, false, tl!("Link layers"))).inner.clicked() {

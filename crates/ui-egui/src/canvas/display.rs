@@ -186,6 +186,10 @@ pub(crate) fn display_doc(app: &mut PhotocraftApp, idx: usize) -> (std::sync::Ar
     if let Some(shown) = crate::layers_panel_ui::display_reorder(app, idx) {
         return shown;
     }
+    // fork(live-effects): a Look hovered in the Looks library (UPSTREAM.md › Looks).
+    if let Some(shown) = crate::panels::hr_looks_library::display_doc(app, idx) {
+        return shown;
+    }
     // A blend mode hovered in the Layers panel.
     if let Some(shown) = crate::blend_preview::display_doc(app, idx) {
         return shown;

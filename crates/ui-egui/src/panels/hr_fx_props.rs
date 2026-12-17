@@ -72,6 +72,7 @@ fn effects_hash(l: &Layer) -> u64 {
 /// Draw the selected effect's settings when the active layer has it. Returns false (drawing
 /// nothing) otherwise, so Properties shows the layer as usual.
 pub(crate) fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
+    super::hr_look_props::tick(app, ui.ctx()); // fork(live-effects): Add Effect on a Look's page
     if show_filter(app, ui) || super::hr_fx_list_props::show(app, ui) {
         return true;
     }
@@ -284,6 +285,10 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         clear_filter(&ctx);
         return false;
     };
+    // fork(live-effects): a Look's own page (UPSTREAM.md › Looks).
+    if photocraft_engine::fx_layer_cmds::hr_look_group::is_look(&filter) {
+        return super::hr_look_props::page(app, ui, layer_id, index, &filter);
+    }
     // fork(live-effects): Symmetry and Offset Path (UPSTREAM.md › Live Symmetry and Offset Path).
     if photocraft_doc::is_vector_stage(&filter.command) {
         return crate::panels::hr_vector_fx_ui::stage_page(app, ui, layer_id, index, &filter);

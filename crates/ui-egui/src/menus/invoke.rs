@@ -870,6 +870,7 @@ fn invoke_window_command(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str)
         // fork(panels): UPSTREAM.md › Focus mode; in Full Screen Mode Tab still shows the chrome.
         crate::panels::hr_focus_mode::ID if app.ui.view.hides_chrome() => Some(toggle_panels(app)),
         crate::panels::hr_focus_mode::ID => Some(Ok(crate::panels::hr_focus_mode::toggle(app))),
+        crate::panels::hr_looks_library::ID => Some(Ok(crate::panels::hr_looks_library::toggle(app))), // fork(live-effects): UPSTREAM.md › Looks
         "window.nextDocument" | "window.previousDocument" => Some((|| {
             let count = app.session.documents().len();
             let active = app.session.active_index().ok_or("no document open")?;

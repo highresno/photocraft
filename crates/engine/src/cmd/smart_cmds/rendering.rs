@@ -312,6 +312,39 @@ pub fn render(doc: &Document, sm: &SmartObject) -> Result<Option<Surface>> {
     render_in(doc, sm, &JobCtx::new())
 }
 
+/// fork(live-effects): a Look with its own opacity or blend: (first effect, last effect, blend,
+/// opacity) in the running list (UPSTREAM.md › Looks).
+type LookMix = (usize, usize, BlendMode, f32);
+
+/// fork(live-effects): a Look's opacity and blend are part of its last effect's result.
+fn look_key(key: &mut StageKey, mixes: &[LookMix], i: usize) {
+    if let Some((_, _, m, o)) = mixes.iter().find(|(_, last, _, _)| *last == i) {
+        let mut h = blake3::Hasher::new();
+        h.update(key);
+        h.update(format!("look|{m:?}|{}", o.to_bits()).as_bytes());
+        *key = *h.finalize().as_bytes();
+    }
+}
+
+/// fork(live-effects): resuming at `done` inside a faded Look needs the pixels before it: where to
+/// start instead (the Look's first effect, or the beginning when those pixels are gone).
+fn look_resume(mixes: &[LookMix], done: usize, keys: &[StageKey], placed: &impl Fn() -> Result<Stage>) -> Result<Option<(usize, Stage)>> {
+    let Some(&(first, _, _, _)) = mixes.iter().find(|(first, last, _, _)| *first < done && done <= *last) else { return Ok(None) };
+    let before = if first == 0 { None } else { keys.get(first - 1).and_then(stack_cache::get) };
+    Ok(Some(match before {
+        Some(stage) => (first, stage),
+        None => (0, placed()?),
+    }))
+}
+
+/// fork(live-effects): a faded Look's last effect mixes the Look's whole result over `before`.
+fn look_mix(mixes: &[LookMix], i: usize, before: Option<&Surface>, out: Surface) -> Surface {
+    match (mixes.iter().find(|(_, last, _, _)| *last == i), before) {
+        (Some((_, _, m, o)), Some(before)) => blend_surfaces(before, &out, *m, *o),
+        _ => out,
+    }
+}
+
 /// [`render`], reporting progress per smart filter to `ctx` and stopping between filters once it
 /// is cancelled. Gives the same pixels as [`apply_smart_filters`] on the placed source, but
 /// starts from the deepest stage of the stack already rendered (see [`stack_cache`]).
@@ -381,6 +414,8 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     if filters.is_empty() {
         return Ok(Some(placed()?.surface));
     }
+    // fork(live-effects): Looks that mix their effects' result over the pixels before them (UPSTREAM.md › Looks).
+    let look_mixes = crate::fx_layer_cmds::hr_look_group::mixes(sm, &filters);
     // fork(live-effects): `unmasked[i]` keys stage i's own output before its mask, so painting the mask only
     // mixes again (UPSTREAM.md › Live Effects).
     // fork(live-effects): the chain of stage keys from `seed`: from the placed stage (`keys`), and from a fixed
@@ -389,8 +424,10 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     let mut unmasked: Vec<StageKey> = Vec::with_capacity(filters.len());
     let keys: Vec<StageKey> = filters
         .iter()
-        .scan(seed, |key, f| {
+        .enumerate()
+        .scan(seed, |key, (i, f)| {
             *key = stack_cache::filter_key(key, f);
+            look_key(key, &look_mixes, i); // fork(live-effects): UPSTREAM.md › Looks
             // fork(live-effects): a Lens Blur's depth channel or mask is part of its result (hr_live_depth).
             if let Some(d) = crate::cmd::hr_live_depth::filter_depth_key(doc, crate::fx_layer_cmds::stack_owner(&doc.layers, sm), f) {
                 *key = crate::cmd::hr_live_depth::mix(*key, d);
@@ -455,7 +492,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     // fork(live-effects): the stages the list's last render still gives, patched where its start changed
     // (hr_incremental); `outs` collects every stage's result for the next render.
     let mut done = done;
-    let incremental = first_split.is_none() && !(owner.is_some() && fill < 1.0);
+    let incremental = first_split.is_none() && !(owner.is_some() && fill < 1.0) && look_mixes.is_empty(); // fork(live-effects): Looks
     let mut outs: Vec<Stage> = Vec::new();
     if incremental && done < filters.len() {
         let run = super::hr_incremental::Run { doc, sm, filters: &filters, rel: &rel, placed_key, board, canvas, lock_alpha, ctx };
@@ -474,12 +511,21 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     if incremental && outs.len() < done {
         outs = keys.iter().take(done).map_while(stack_cache::get).collect();
     }
+    // fork(live-effects): resuming inside a faded Look needs the pixels before it: start at the Look instead
+    // (UPSTREAM.md › Looks).
+    let mut look_before: Option<Surface> = None;
+    if let Some((at, stage)) = look_resume(&look_mixes, done, &keys, &placed)? {
+        (done, cur, shown) = (at, stage, None);
+    }
     let n = filters.len() as f32;
     // The object's bounds, found once: the placed stage may have been evicted from the cache, and
     // placing it again for every render filter would decode the source each time.
     let mut object_bounds: Option<Rect> = None;
     for (i, (f, key)) in filters.iter().zip(&keys).enumerate().skip(done) {
         ctx.check()?;
+        if look_mixes.iter().any(|(first, _, _, _)| *first == i) {
+            look_before = Some(cur.surface.clone()); // fork(live-effects): Looks
+        }
         ctx.progress(i as f32 / n, "");
         let bounds = match object_bounds {
             // fork(live-effects, artboards, pixel-effects): the layer's artboard; a centred distortion's own ellipse (hr_fx_centre)
@@ -564,6 +610,8 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             }
             None => out,
         };
+        // fork(live-effects): a faded Look's last effect mixes the Look's whole result (UPSTREAM.md › Looks).
+        let out = look_mix(&look_mixes, i, look_before.as_ref(), out);
         let extent = if style { cur.extent.union(&out.content_bounds()).union(&extent) } else { cur.extent };
         cur = Stage { surface: out, extent };
         stack_cache::put(*key, &cur);
