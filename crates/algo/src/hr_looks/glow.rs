@@ -4,8 +4,8 @@
 //! - **Bloom**: a bright pass (threshold with a soft knee), then a blur pyramid: the light is
 //!   halved in size level by level and added back up, each level as strong as the others, so the
 //!   glow is hot and tight near the source and fades out wide and smooth.
-//! - **Fog Glow**: the same pyramid with the wide levels weighted up, a very wide, foggy haze with
-//!   a soft falloff.
+//! - **Fog Glow**: the same pyramid with the wide levels weighted up, a wide, foggy haze with a
+//!   soft falloff.
 //! - **Streaks**: rays of light out of every bright point (2 rays = one anamorphic line, 4 = a
 //!   cross, 6 or 8 = a star), turned by **Angle**. Each ray is a one-sided exponential streak
 //!   built in a few doubling passes (shift by 1, 2, 4… guide pixels, weighted by the decay to that
@@ -43,10 +43,11 @@ const MAX_LEVELS: usize = 12;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Source {
-    /// The layer's shape: every covered pixel glows in its own colour.
-    #[default]
+    /// The whole layer: every covered pixel glows in its own colour (neon type, a lit shape).
     Shape,
-    /// Only the parts brighter than the threshold (a photo, a lit line on a dark layer).
+    /// Only the parts brighter than the threshold (a photo's highlights). The default: on an
+    /// ordinary photo a whole-layer glow washes everything to white.
+    #[default]
     Bright,
 }
 
@@ -71,6 +72,11 @@ pub enum Style {
 const HALO_RED: [f32; 3] = [1.0, 0.27, 0.08];
 /// The streaks' tight core, as a share of the light (the rest goes into the rays).
 const STREAK_CORE: f32 = 0.3;
+/// Gains at Strength 100 % (see [`Settings::base_gain`]).
+const GAIN_BRIGHT: f32 = 1.5;
+const GAIN_LAYER: f32 = 6.0;
+const GAIN_HALO: f32 = 3.0;
+const DIFFUSE: f32 = 1.2;
 /// Streaks are drawn on a larger guide than the soft styles, so the rays stay thin.
 const STREAK_SIDE: usize = 1536;
 
@@ -83,9 +89,10 @@ pub struct Settings {
     pub threshold: f32,
     /// 0–100: the soft knee round the threshold.
     pub softness: f32,
-    /// How far the light reaches, pixels.
+    /// How far the light reaches, pixels (1–500).
     pub size: f32,
-    /// 0–2000 %: the light's strength (above 100 the source acts brighter than white).
+    /// 0–400 %: how strong the light is. 100 is a natural glow for the chosen Glow From; past
+    /// that the light's core runs to white.
     pub strength: f32,
     pub color: [f32; 3],
     /// 0–100: the light's colour from the source's own (0) to `color` (100).
@@ -104,11 +111,11 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             style: Style::Bloom,
-            source: Source::Shape,
-            threshold: 80.0,
+            source: Source::Bright,
+            threshold: 85.0,
             softness: 50.0,
-            size: 80.0,
-            strength: 600.0,
+            size: 60.0,
+            strength: 100.0,
             color: [1.0, 0.72, 0.45],
             tint: 0.0,
             over_shape: true,
@@ -121,7 +128,7 @@ impl Default for Settings {
 
 impl Settings {
     fn size_px(&self) -> f32 {
-        clampf(self.size, 1.0, 1000.0, 80.0) * if self.style == Style::FogGlow { 2.0 } else { 1.0 }
+        clampf(self.size, 1.0, 500.0, 60.0)
     }
 
     /// The finest level's blur (sigma, document pixels) on a guide of `step`.
@@ -133,6 +140,18 @@ impl Settings {
     pub(crate) fn reach(&self) -> f32 {
         // The guide's step is not known here: the largest it can be for the finest level's cap.
         Self::fine_sigma(f32::MAX) * 3.0
+    }
+
+    /// The light's gain at Strength 100 %: tuned so 100 % is a natural glow on an ordinary photo
+    /// (bright areas) and a hot, white-cored neon on a lit shape (whole layer). Diffusion's light is
+    /// screened, not added, so it needs less.
+    fn base_gain(&self) -> f32 {
+        match (self.style, self.source) {
+            (Style::Diffusion, _) => DIFFUSE,
+            (Style::Halo, _) => GAIN_HALO,
+            (_, Source::Bright) => GAIN_BRIGHT,
+            (_, Source::Shape) => GAIN_LAYER,
+        }
     }
 
     /// The finest level's share of the light on a `w × h` guide of `step`.
@@ -198,7 +217,15 @@ fn emission(s: &Settings, c: [f32; 4]) -> [f32; 3] {
     // source's light is taken untinted here and recoloured below.
     let halo = s.style == Style::Halo;
     let t = if halo { 0.0 } else { tint };
-    let e: [f32; 3] = match s.source {
+    if s.style == Style::Diffusion {
+        // A mist filter softens the whole picture, its brighter parts most: every pixel gives
+        // light in proportion to its own brightness, tinted like the others.
+        let lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+        return std::array::from_fn(|k| a * lum * (lin[k] * (1.0 - tint) + col[k] * tint));
+    }
+    // Halation comes from the highlights only, whatever Glow From says (a dark layer gives none).
+    let source = if halo { Source::Bright } else { s.source };
+    let e: [f32; 3] = match source {
         Source::Shape => std::array::from_fn(|k| a * (lin[k] * (1.0 - t) + col[k] * t)),
         Source::Bright => {
             // Bright pass with a soft knee: full above threshold + knee, a quadratic ramp in it.
@@ -463,7 +490,7 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
         None => (1.0, 1.0),
     };
     // The finest level: the light blurred over the tile and its halo, from the real pixels.
-    let (sw, sh) = (src.rect.width().max(0) as usize, src.rect.height().max(0) as usize);
+    let (sw, sh) = (src.rect.width() as usize, src.rect.height() as usize);
     let mut fine = Vec::with_capacity(sw * sh * 3);
     for y in src.rect.y0..src.rect.y1 {
         for x in src.rect.x0..src.rect.x1 {
@@ -475,12 +502,8 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
         }
     }
     crate::fxutil::gauss_blur_n(&mut fine, sw, sh, 3, Settings::fine_sigma(step));
-    let mut gain = clampf(s.strength, 0.0, 2000.0, 600.0) / 100.0;
     let diffuse = s.style == Style::Diffusion;
-    if diffuse {
-        // Screened, not added: Strength 600 % (the default) screens the light in once.
-        gain /= 6.0;
-    }
+    let gain = clampf(s.strength, 0.0, 400.0, 100.0) / 100.0 * s.base_gain();
     for y in out.y0..out.y1 {
         for x in out.x0..out.x1 {
             let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
@@ -530,6 +553,11 @@ mod tests {
         kernel(&s, &src, b, &Ctx { bounds: b, mode: ColorMode::Rgb, alpha: true })
     }
 
+    /// A lit shape: the whole layer glows (the tests' bar is on a transparent layer).
+    fn lit() -> Settings {
+        Settings { source: Source::Shape, ..Settings::default() }
+    }
+
     const MID: usize = 64;
     fn px(o: &[f32], y: usize) -> [f32; 4] {
         let i = (y * 128 + MID) * 4;
@@ -538,26 +566,26 @@ mod tests {
 
     #[test]
     fn light_fades_with_distance_keeps_its_hue_and_runs_white_in_the_core() {
-        let o = glow(Settings { size: 30.0, ..Settings::default() });
+        let o = glow(Settings { size: 30.0, ..lit() });
         assert!(px(&o, 52)[3] > px(&o, 62)[3] && px(&o, 62)[3] > 0.0, "glow past the bar fades outward");
         let halo = px(&o, 58);
         assert!(halo[0] > halo[1] * 2.0, "the halo keeps the bar's red");
         // Strong light runs to white in the bar itself; weak light doesn't.
         let hot = px(&o, 48)[1];
-        let weak = glow(Settings { size: 30.0, strength: 20.0, ..Settings::default() });
+        let weak = glow(Settings { size: 30.0, strength: 20.0, ..lit() });
         assert!(hot > px(&weak, 48)[1] + 0.2);
     }
 
     #[test]
     fn fog_glow_reaches_further_than_bloom() {
-        let bloom = glow(Settings { size: 30.0, ..Settings::default() });
-        let fog = glow(Settings { size: 30.0, style: Style::FogGlow, ..Settings::default() });
+        let bloom = glow(Settings { size: 30.0, ..lit() });
+        let fog = glow(Settings { size: 30.0, style: Style::FogGlow, ..lit() });
         assert!(px(&fog, 85)[3] > px(&bloom, 85)[3]);
     }
 
     #[test]
     fn behind_the_shape_keeps_its_own_colour() {
-        let o = glow(Settings { size: 30.0, over_shape: false, ..Settings::default() });
+        let o = glow(Settings { size: 30.0, over_shape: false, ..lit() });
         let c = px(&o, 48);
         assert!((c[0] - 1.0).abs() < 1e-3 && (c[1] - 0.1).abs() < 1e-3 && (c[3] - 1.0).abs() < 1e-3);
         assert!(px(&o, 56)[3] > 0.0, "still glows round it");
@@ -567,16 +595,16 @@ mod tests {
     fn streaks_reach_along_their_rays_further_than_across() {
         // One horizontal line of rays (2 rays at 0°): light far along the bar's axis past its end
         // (x = 120), little straight above it.
-        let o = glow(Settings { style: Style::Streaks, rays: 2.0, angle: 90.0, size: 40.0, ..Settings::default() });
+        let o = glow(Settings { style: Style::Streaks, rays: 2.0, angle: 90.0, size: 40.0, ..lit() });
         let above = |y: usize| o[(y * 128 + MID) * 4 + 3];
-        let side = glow(Settings { style: Style::Streaks, rays: 2.0, angle: 0.0, size: 40.0, ..Settings::default() });
+        let side = glow(Settings { style: Style::Streaks, rays: 2.0, angle: 0.0, size: 40.0, ..lit() });
         let side_above = |y: usize| side[(y * 128 + MID) * 4 + 3];
         assert!(above(30) > side_above(30) + 0.01, "vertical rays reach above the bar");
     }
 
     #[test]
     fn diffusion_never_burns_past_the_light() {
-        let o = glow(Settings { style: Style::Diffusion, strength: 2000.0, size: 30.0, ..Settings::default() });
+        let o = glow(Settings { style: Style::Diffusion, strength: 400.0, size: 30.0, ..lit() });
         let c = px(&o, 48);
         assert!(c[1] < 0.9, "the red bar stays red, not white");
         assert!(px(&o, 56)[3] > 0.0, "a mist round it");

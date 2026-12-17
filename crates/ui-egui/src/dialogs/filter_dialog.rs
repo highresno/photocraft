@@ -1230,6 +1230,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         if crate::hr_trace_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(image-trace): Image Trace shows only the fields its mode uses
         }
+        if crate::panels::hr_glow_ui::hidden(&cmd, &p.key, f) {
+            continue; // fork(pixel-effects): Glow shows the fields its Style uses (UPSTREAM.md › Smart Glow)
+        }
         if crate::panels::hr_blur_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(pixel-effects): a Blur type's fixed setting (UPSTREAM.md › One Blur effect)
         }

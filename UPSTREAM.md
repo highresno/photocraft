@@ -636,6 +636,16 @@ the same commit. Format:
   old things). Why: the 2026-12-17 effects research (halation and star/streak glows are the
   big 2026 film-look trend; Camera Raw Glow, Blender Glare, Resolve Film Look Creator), built
   as modes of one Glow (same concept, same code).
+- 2026-12-17 (later): a full pass after Magnus showed the old defaults washing a normal photo
+  to white. **Glow From** is now Bright Areas (default) or Whole Layer; the Whole Layer light
+  is what Smart Glow always did. Defaults Threshold 85, Size 60 (range 1–500, Fog Glow no
+  longer doubles it), **Strength 0–400 %, 100 = a natural glow** (gain per Glow From and
+  Style: bright areas 1.5, whole layer 6, Film Halo 3, Diffusion 1.2, tuned on renders of a
+  photo and a neon test). Diffusion now softens the whole picture by brightness (no Glow From
+  or Threshold); Film Halo always glows from the highlights (no Glow From). The form shows only
+  the fields the Style uses (`panels/hr_glow_ui.rs`: Rays/Angle for Streaks, Threshold/Softness
+  for Bright Areas, Light Over Shape for Whole Layer). Saved Glows with the old `shape` or
+  large strengths open with the new meaning (no conversion kept).
 - On sync: nothing upstream knows about it.
 
 ### Section headers with on/off (since 2026-12-08)

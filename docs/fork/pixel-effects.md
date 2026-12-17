@@ -30,8 +30,9 @@ with `"destructive": true` edits pixels.
   group). (UPSTREAM.md › Lens Flare)
 - **Glow** (Effects › Light; was Smart Glow until 2026-12-17): glow like a 3D renderer's glare on
   an emissive surface; Style Bloom / Fog Glow / Streaks (Rays, Angle) / Diffusion / Film Halo,
-  Glow From Shape / Bright Areas (Threshold, Softness), Size, Strength (0–2000 %, runs to white
-  past 100), Color + Tint, Light Over Shape. (› Smart Glow)
+  Glow From Bright Areas (Threshold, Softness) / Whole Layer (Light Over Shape), Size 1–500,
+  Strength 0–400 % (100 = natural; past it the core runs to white), Color + Tint. The form
+  shows only the fields the Style uses (`panels/hr_glow_ui.rs`). (› Smart Glow)
 - **Rim Light** (Light): up to three coloured lights behind the subject, lighting its edge; the
   subject is a cut-out layer's alpha, else the Select Subject model. **Volumetric Light** (Light):
   a light with beams and haze by depth; centre handle on the image; depth from the Depth Anything
