@@ -935,38 +935,6 @@ fn histograms(surf: &Surface, area: Rect) -> [[u64; 256]; 3] {
     h
 }
 
-/// Black and white points with `clip` (fraction) clipped at each end.
-fn clip_points(h: &[u64; 256], clip: f64) -> (f32, f32) {
-    let total: u64 = h.iter().sum();
-    if total == 0 {
-        return (0.0, 1.0);
-    }
-    let lim = (total as f64 * clip) as u64;
-    let (mut acc, mut lo) = (0u64, 0usize);
-    while lo < 254 && acc + h[lo] <= lim {
-        acc += h[lo];
-        lo += 1;
-    }
-    let (mut acc, mut hi) = (0u64, 255usize);
-    while hi > lo + 1 && acc + h[hi] <= lim {
-        acc += h[hi];
-        hi -= 1;
-    }
-    (lo as f32 / 255.0, hi as f32 / 255.0)
-}
-
-fn median(h: &[u64; 256]) -> f32 {
-    let total: u64 = h.iter().sum();
-    let mut acc = 0;
-    for (i, v) in h.iter().enumerate() {
-        acc += v;
-        if acc * 2 >= total {
-            return i as f32 / 255.0;
-        }
-    }
-    0.5
-}
-
 /// Image › Auto Tone / Auto Contrast / Auto Color (0.1% clipping, Photoshop's defaults).
 fn auto_adjust(s: &mut Session, kind: &str) -> Result<Value> {
     let id = active_id(s)?;
@@ -975,39 +943,7 @@ fn auto_adjust(s: &mut Session, kind: &str) -> Result<Value> {
     let board = crate::artboard_cmds::hr_canvas::layer_rect(&d.doc, id); // fork(artboards): its board, not the hidden canvas
     let area = d.doc.selection.as_ref().map_or(board, |m| m.content_bounds()).intersect(&board);
     let h = histograms(surf, area);
-    let clip = 0.001;
-    let mut per = [LevelsChannel::default(), LevelsChannel::default(), LevelsChannel::default()];
-    match kind {
-        "contrast" => {
-            // Same points for all channels (preserves colour), from the combined histogram.
-            let mut all = [0u64; 256];
-            for c in &h {
-                for (a, v) in all.iter_mut().zip(c) {
-                    *a += v;
-                }
-            }
-            let (lo, hi) = clip_points(&all, clip);
-            for p in &mut per {
-                (p.in_black, p.in_white) = (lo, hi);
-            }
-        }
-        _ => {
-            for (c, p) in per.iter_mut().enumerate() {
-                (p.in_black, p.in_white) = clip_points(&h[c], clip);
-            }
-            if kind == "color" {
-                // Neutralise midtones: move each channel's median onto the average median.
-                let meds: Vec<f32> = (0..3).map(|c| median(&h[c])).collect();
-                let target = meds.iter().sum::<f32>() / 3.0;
-                for (c, p) in per.iter_mut().enumerate() {
-                    let t = ((meds[c] - p.in_black) / (p.in_white - p.in_black).max(1e-3)).clamp(0.02, 0.98);
-                    let want = ((target - p.in_black) / (p.in_white - p.in_black).max(1e-3)).clamp(0.02, 0.98);
-                    // out = t^(1/g) = want  →  g = ln t / ln want
-                    p.gamma = (t.ln() / want.ln()).clamp(0.1, 9.99);
-                }
-            }
-        }
-    }
+    let per = super::hr_auto_tone::per_channel(kind, &h); // fork(live-effects): shared with the Auto buttons of Levels and Curves
     let adj = Adjustment::Levels { master: LevelsChannel::default(), per_channel: per, space: Default::default(), black: LevelsChannel::default() };
     let label = match kind {
         "contrast" => "Auto Contrast",
@@ -1470,9 +1406,10 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!("layer.new.layerViaCopy", "Layer Via Copy", &["Layer", "New"], Some("Cmd+J"), "{}", has_doc, |s, _| layer_via(s, false)),
         spec!("layer.new.layerViaCut", "Layer Via Cut", &["Layer", "New"], Some("Cmd+Shift+J"), "{}", has_pixels, |s, _| layer_via(s, true)),
         spec!("layer.mergeVisible", "Merge Visible", &["Layer"], Some("Cmd+Shift+E"), "{}", has_doc, |s, _| merge_visible(s)),
-        spec!("image.autoTone", "Auto Tone", &["Image"], Some("Cmd+Shift+L"), "{}", has_pixels, |s, _| auto_adjust(s, "tone")),
-        spec!("image.autoContrast", "Auto Contrast", &["Image"], Some("Cmd+Alt+Shift+L"), "{}", has_pixels, |s, _| auto_adjust(s, "contrast")),
-        spec!("image.autoColor", "Auto Color", &["Image"], Some("Cmd+Shift+B"), "{}", has_pixels, |s, _| auto_adjust(s, "color")),
+        // fork(live-effects): Auto Tone/Contrast/Color live in the Auto button of Levels and Curves, with no keys (UPSTREAM.md › Adjustments are live effects).
+        spec!("image.autoTone", "Auto Tone", &["Image"], None, "{}", has_pixels, |s, _| auto_adjust(s, "tone")),
+        spec!("image.autoContrast", "Auto Contrast", &["Image"], None, "{}", has_pixels, |s, _| auto_adjust(s, "contrast")),
+        spec!("image.autoColor", "Auto Color", &["Image"], None, "{}", has_pixels, |s, _| auto_adjust(s, "color")),
         spec!("edit.toggleLastState", "Toggle Last State", &["Edit"], Some("Cmd+Alt+Z"), "{}", has_doc, |s, _| toggle_last_state(s)),
         spec!("edit.transform.again", "Again", &["Edit", "Transform"], Some("Cmd+Shift+T"), "{}", has_doc, |s, _| transform_again(s)),
         spec!(

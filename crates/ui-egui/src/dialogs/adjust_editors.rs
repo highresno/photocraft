@@ -26,6 +26,7 @@ use crate::widgets::{self, hue_color};
 mod basic;
 mod curves;
 mod gradient_map;
+mod hr_auto; // fork(live-effects): Auto Tone/Contrast/Color in Levels and Curves
 mod hue_saturation;
 mod levels;
 mod selective_color;

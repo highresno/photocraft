@@ -76,16 +76,26 @@ pub(super) fn levels(ui: &mut egui::Ui, v: &mut Value, cx: &EditorCx) -> Edit {
     let channels = editor_channels(cx, space_of(v));
     let mut ch = 0;
     let mut auto = false;
+    let mut auto_rgb = false;
     ui.horizontal(|ui| {
         ch = editor_channel_picker(ui, cx.mem.with("levels-ch"), &channels);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            auto = widgets::secondary_button(ui, tl!("Auto"), 0.0).clicked();
+            // fork(live-effects): Auto Tone/Contrast/Color on RGB (UPSTREAM.md › Adjustments are live effects).
+            if super::hr_auto::available(v, cx) {
+                auto_rgb = super::hr_auto::menu(ui, v, cx, false);
+            } else {
+                auto = widgets::secondary_button(ui, tl!("Auto"), 0.0).clicked();
+            }
         });
     });
     let (chan, _, hist_i) = channels.get(ch).cloned().unwrap_or((ToneChannel { key: "", label: "" }, String::new(), 0));
     let mut l = read_levels(v, chan.key);
     let mut e = Edit::default();
     let mut changed = false;
+    if auto_rgb {
+        e.changed = true;
+        e.commit = true;
+    }
     if auto && let Some(h) = &cx.hist {
         let (lo, hi) = auto_levels(&h[hist_i]);
         l[0] = lo;

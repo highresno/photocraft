@@ -292,6 +292,14 @@ fn curves_mode_row(ui: &mut egui::Ui, v: &mut Value, key: &str, cx: &EditorCx) -
             write_map(v, key, &map);
             e.add(Edit::discrete(true));
         }
+        // fork(live-effects): Auto Tone/Contrast/Color (UPSTREAM.md › Adjustments are live effects).
+        if !pencil && super::hr_auto::available(v, cx) {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if super::hr_auto::menu(ui, v, cx, true) {
+                    e.add(Edit::discrete(true));
+                }
+            });
+        }
     });
     e
 }
