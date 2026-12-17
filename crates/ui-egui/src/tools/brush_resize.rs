@@ -165,6 +165,10 @@ fn update(app: &mut PhotocraftApp, r: Resize, x: f64, y: f64) {
     };
     // fork(brushes): Ctrl+right-drag: the horizontal screen movement sets the hardness, nothing else.
     if r.hardness_only {
+        // fork(brushes): only a round tip has a hardness; a shaped tip's drag changes nothing.
+        if app.session.tools.brush.tip != photocraft_engine::paint::TipShape::Round {
+            return;
+        }
         let hardness = hardened(r.start.1, (dx * f64::from(zoom)) as f32);
         if app.session.tools.brush.hardness == hardness {
             return;

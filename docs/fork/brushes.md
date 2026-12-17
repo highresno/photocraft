@@ -5,7 +5,8 @@ Slug: `brushes` · Code tag: `fork(brushes)` · Last reviewed: 2026-12-12
 ## What Magnus sees
 
 - **Ctrl+right-drag changes the hardness** with any painting tool (and Quick Selection): left
-  softer, right harder, the size stays. The circle stays where the drag began, with the
+  softer, right harder, the size stays. With a shaped (non-round) tip, which has no hardness, the
+  drag changes nothing. The circle stays where the drag began, with the
   Diameter/Hardness/Opacity readout. A plain Ctrl+right-click without dragging still lists the
   layers under the pointer, and while the right button is down Ctrl does not turn the brush into
   the temporary Move tool. Alt+right-drag (upstream) still changes the size.
@@ -79,7 +80,7 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
     and folding (`cargo test -p photocraft-ui-egui --lib hr_brush`).
 - **Hook points in upstream files** (`git grep -n "fork(brushes)"`):
   - `crates/ui-egui/src/tools/brush_resize.rs` - `Resize::hardness_only`, `is_hardness_gesture`,
-    `hardened`, the hardness branch in `pointer` and `update`, `warp_back`.
+    `hardened`, the hardness branch in `pointer` and `update` (round tips only), `warp_back`.
   - `crates/ui-egui/src/canvas/paint_mouse.rs` - Ctrl+right arms the resize; compact size, no grip
     while folded, colours passed to `body`.
   - `crates/ui-egui/src/input/hold_keys.rs` - `hr_right_with_brush` in `cmd_move_held`.
@@ -144,11 +145,9 @@ working beside upstream's picker.
 
 ## Known weaknesses
 
-- Four upstream brush picker tests are `#[ignore]`d (2026-12-06 audit) although
-  `hr_brush_popup::ON_IN_TESTS` exists to keep them valid; they could likely run again.
-- Ctrl+right-drag on a sampled (non-round) tip changes a hardness that does nothing for that tip.
-- The filled cursor has no test; the fill colour is the raw foreground (no colour management,
-  wrong for CMYK/Lab documents' on-screen look).
+- The colour in the filled cursor is the same display colour as the colour chips (raw
+  foreground, no colour management), so on CMYK/Lab documents it can differ slightly from the
+  painted result. Same for every colour chip in the app.
 - Popup sizes (`FOLDED_W`, `FOLDED_H`, row heights) and font sizes are local constants.
 
 ## History
@@ -158,5 +157,7 @@ working beside upstream's picker.
 - 2026-12-06: pointer returns after a resize drag.
 - 2026-12-12: Colors row removed (Switch/Default under the colour wheel, colour area).
 - 2026-12-07: Brush cursor filled with the colour.
+- 2026-12-17: shaped tips ignore the hardness drag; filled cursor uses the shared display colour
+  (`cursors::display_color`) and has a test; four upstream brush picker tests switched on again.
 - 2026-12-12: area review: retagged `fork(brushes)`, this doc, colour chips use the shared colour
   well, popup text through translation, search aliases for the brush panels.

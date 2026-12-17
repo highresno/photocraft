@@ -2928,6 +2928,8 @@ the same commit. Format:
   `Resize::hardness_only`), `tools/brush_picker.rs` (`Pick::Color`, `body`'s `colors` argument,
   the fold in `body` and `open`), `canvas/paint_mouse.rs` (`canvas_buttons`, `show_picker`),
   `input/hold_keys.rs` (`hr_right_with_brush`), `tools.rs`, `lib.rs`, `widgets/tests.rs`.
+- 2026-12-17: Ctrl+right-drag does nothing with a shaped (non-round) tip, which has no hardness
+  (`brush_resize.rs` `update`).
 - On sync: keep all four behaviours. If upstream reworks the brush picker, the right-button
   gestures or Ctrl's temporary Move tool, re-apply them on top of the new code (ask Magnus only
   if upstream now offers its own version of the same thing). Test:
@@ -4899,6 +4901,8 @@ the same commit. Format:
 - Why: Magnus wanted to see the colour he paints with in the circle.
 - Files: `canvas/tool_cursor.rs` (`Shape::FilledCircle`, `filled_circle`, `over`),
   `tools/brush_cursor.rs` (`cursor` takes `fill`), `canvas.rs` (`hr_brush_fill`).
+- 2026-12-17: the fill uses the shared display colour (`canvas/cursors.rs` `display_color`, as the
+  colour chips and Eyedropper ring); test `filled_circle_shows_the_colour_inside_and_nothing_outside`.
 - On sync: if upstream changes `Shape` or `rasterize`, keep the FilledCircle arms.
 
 ### Point/paragraph text toggle (since 2026-12-07)
