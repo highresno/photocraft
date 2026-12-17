@@ -419,7 +419,7 @@ fn finder_slot(
     let mut x = rect.left() + super::hr_layers_finder::SLOT_X;
     let step = crate::layer_row_ui::indent(1, rect.width(), fixed).min(14.0);
     for d in 0..depth {
-        let lx = (x + d as f32 * step + crate::layer_tree_ui::TRIANGLE_W / 2.0 - 1.0).round() + 0.5;
+        let lx = super::hr_layers_finder::nest_line_x(rect.left(), d, step); // fork(layers-panel): under its arrow
         painter.line_segment([pos2(lx, rect.top()), pos2(lx, rect.bottom())], Stroke::new(1.0, t.separator));
     }
     x += depth as f32 * step;

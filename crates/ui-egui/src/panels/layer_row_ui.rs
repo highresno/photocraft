@@ -23,7 +23,7 @@ const GAP: f32 = 4.0;
 /// Width of an icon indicator (lock, link).
 pub(crate) const ICON_W: f32 = 14.0;
 /// fork(layers-panel, locks): the lock's slot, sized like the eye (15 pt icon) rather than the 12 pt indicators.
-const LOCK_W: f32 = 18.0;
+pub(crate) const LOCK_W: f32 = 18.0;
 
 /// fork(layers-panel, locks): the row's lock. Fully locked: a filled lock in the accent colour. Partly locked
 /// (transparency, pixels, position or artboard only): the outline lock in the accent colour.
@@ -217,9 +217,7 @@ pub fn indicators(
         items.push((Indicator::Kind, crate::panels::hr_layers_finder::kind_column_width(painter)));
         // The Effects rings' slot is only taken when the layer has effects; without them the
         // blend-mode icon moves into it, so no gap (Magnus 2026-12-07).
-        if has_smart {
-            items.push((Indicator::SmartFilters, ICON_W));
-        }
+        // fork(layers-panel): no Effects rings here: the Effects row under the layer shows them (Magnus 2026-12-17).
         if let Some(g) = &fx_galley {
             items.push((Indicator::Fx, g.size().x));
         }

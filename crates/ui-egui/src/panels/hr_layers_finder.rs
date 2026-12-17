@@ -23,6 +23,13 @@ pub(crate) const SLOT_X: f32 = 32.0;
 /// clipped group or a clipped layer with effects shows both.
 pub(crate) const CLIP_W: f32 = 10.0;
 
+/// fork(layers-panel): where the nesting line of level `d` runs in a Finder row starting at `left`: right
+/// under the triangle of the group (or layer with effects) at that level, so a line always belongs to an
+/// arrow (UPSTREAM.md › Effect rows line up). `step` is one level's indent.
+pub(crate) fn nest_line_x(left: f32, d: usize, step: f32) -> f32 {
+    (left + SLOT_X + CLIP_W + d as f32 * step + crate::layer_tree_ui::TRIANGLE_W / 2.0 - 1.0).round() + 0.5
+}
+
 /// How far Finder rows' thumbnails moved right for [`CLIP_W`]; sub-rows (effects) follow it.
 pub(crate) fn clip_shift(ctx: &egui::Context) -> f32 {
     if compact(ctx) { CLIP_W } else { 0.0 }

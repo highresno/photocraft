@@ -90,6 +90,8 @@ pub(crate) mod kind {
     pub(crate) const ADJUST: Color32 = Color32::from_rgb(0xF2, 0xC9, 0x4B);
     pub(crate) const SMART: Color32 = Color32::from_rgb(0xC0, 0x8C, 0xFF);
     pub(crate) const FILL: Color32 = Color32::from_rgb(0x3F, 0xD0, 0xC9);
+    /// An effect row's Blending Options button (UPSTREAM.md › Effect rows line up).
+    pub(crate) const EFFECT: Color32 = Color32::from_rgb(0xF2, 0x7A, 0xC0);
 }
 
 /// fork(layers-panel): Layer Stripes (UPSTREAM.md › Layer Stripes): the colours every other band in the Layers

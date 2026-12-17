@@ -4818,20 +4818,25 @@ the same commit. Format:
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
 ### Effect rows line up (since 2026-12-17)
-- What: in the Finder layout every Effects list sits in its layer's columns: the "Effects" row
-  and each effect get a small circle in the layers' eye column (filled = on, outlined = off;
-  layers inside groups keep their eye), the mask square sits in the layer's thumbnail column,
-  the name starts where the layer's name starts, the nesting lines run through the effect rows
-  (one per level, the layer's own level included), and effect rows are as tall as layer rows at
-  every thumbnail size. Layers keep their indent per level.
-- Why: Magnus 2026-12-17 (grill + clickable prototype, he picked the variant in his screenshot):
-  the Effects lists jumped around and made nested groups look messy.
-- Files: ui `panels/hr_fx_columns.rs` (new: columns, lines, circle), `panels/smart_ui.rs`
-  (`filter_rows`, `fork_stage_mask_thumb` takes the column rect), `panels/layer_row.rs`
-  (`edge_to_edge_geometry` now `pub(crate)`), `panels.rs` (module line).
-- On sync: if upstream changes `filter_rows`' eye or mask placement, keep the `fc` branches
-  (Finder only; the Pro theme keeps upstream's layout). The Photoshop-style `effect_rows` list
-  (older files) is unchanged.
+- What: in the Finder layout an Effects list reads like a group inside its layer. The "Effects"
+  row sits one level in with its own fold arrow (a click folds the effects under it; the
+  double-click still works), each effect one level further. Every nesting line runs right under
+  the arrow it belongs to (layer rows too: they were off by the clip column), and effect rows
+  draw no eye divider. Effect rows keep their own height; masks stand in the thumbnail column of
+  their level, names where a layer's name starts. The eye is a small circle in the layers' eye
+  column (filled on, outlined off). The plus and each effect's Blending Options button (pink,
+  `hr_tokens::kind::EFFECT`) stand in the kind column under PIX/GRP. Layer rows no longer show
+  the Effects rings.
+- Why: Magnus 2026-12-17 (grill, prototype, then two rounds of feedback on the build): lines
+  that didn't belong to an arrow, effects not lining up.
+- Files: ui `panels/hr_fx_columns.rs` (new: levels, lines, fold arrow, circle, right columns),
+  `panels/smart_ui.rs` (`filter_rows`, `fork_stage_mask_thumb`, `fork_add_effect_plus`),
+  `panels/hr_layers_finder.rs` (`nest_line_x`), `panels/layer_row.rs` (`finder_slot` lines,
+  `edge_to_edge_geometry` `pub(crate)`), `panels/layer_row_ui.rs` (no rings in Finder, `LOCK_W`
+  `pub(crate)`), `hr_tokens.rs` (`EFFECT`), `panels.rs` (module line).
+- On sync: if upstream changes `filter_rows`' eye, mask or button placement, keep the `fc`
+  branches (Finder only; the Pro theme keeps upstream's layout). The Photoshop-style
+  `effect_rows` list (older files) is unchanged.
 
 ### Effect rows in Layers (since 2026-12-17)
 - What: double-click on a layer's "Effects" row folds only the effect rows under it (Drop

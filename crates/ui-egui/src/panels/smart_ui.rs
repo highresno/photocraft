@@ -179,7 +179,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     let rows = std::iter::once(None).chain((0..shown).rev().map(Some)).filter(|i| crate::panels::hr_look_rows::row_shown(&fx_ctx, l.id.0, sm, *i)); // fork(live-effects): folded Looks
     for index in rows {
         let (rect, resp) = ui.allocate_exact_size(
-            vec2(ui.available_width(), fc.map_or(if index.is_none() { header_height } else { SUB_ROW_H }, |c| c.row_h)),
+            vec2(ui.available_width(), if index.is_none() { header_height } else { SUB_ROW_H }),
             Sense::click_and_drag(),
         );
         // Off screen: keep the row's place but skip its painting, widgets and drop (#13118), as
@@ -201,9 +201,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         let selected = active && (picked == Some((l.id.0, index)) || index.is_some_and(|i| multi.contains(&i))); // fork(live-effects): several
         crate::panels::hr_fx_rows::paint_background(ui, rect, selected, resp.contains_pointer()); // fork(live-effects): shared row painter
         // fork: every theme continues the eye column's divider through the sub-rows.
-        crate::panels::paint_eye_divider(ui.painter(), &t, rect);
-        if let Some(c) = fc {
-            c.paint_lines(ui, rect, depth); // fork(layers-panel)
+        // fork(layers-panel): Finder rows draw no eye divider (as layer rows), only the nesting lines.
+        match fc {
+            Some(c) => c.paint_lines(ui, rect, index.is_some()),
+            None => crate::panels::paint_eye_divider(ui.painter(), &t, rect),
         }
         let (mut name, on, shown) = filter_row_label(sm, index);
         if folded && index.is_none() {
@@ -237,11 +238,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         // The shared mask scales with the thumbnail setting (hidden at None); the header name
         // follows it, while filter names stay aligned past their eyes.
         let mask_left = rect.left() + indent + 28.0;
-        let x = fc.map_or_else(|| filter_label_x(rect.left(), indent, mask_size, index), |c| c.name_left(rect)) + crate::panels::hr_look_rows::indent(sm, index); // fork(live-effects): Looks
-        let mask_size = fc.map_or(mask_size, |c| if mask_size > 0.0 { c.mask } else { 0.0 });
+        let x = fc.map_or_else(|| filter_label_x(rect.left(), indent, mask_size, index), |c| c.name_left(rect, index.is_some())) + crate::panels::hr_look_rows::indent(sm, index); // fork(live-effects): Looks
         if index.is_none() && mask_size > 0.0 {
             let sw = match fc {
-                Some(c) => c.mask_rect(ui.ctx(), rect), // fork(layers-panel): in the layer's thumbnail column
+                Some(c) => c.mask_rect(ui.ctx(), rect, false, mask_size), // fork(layers-panel): in the thumbnail column
                 None => {
                     crate::mask_thumbs_ui::snap(ui.ctx(), Rect::from_min_size(pos2(mask_left, rect.center().y - mask_size / 2.0), vec2(mask_size, mask_size)))
                 } // fork: whole pixels
@@ -258,14 +258,23 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
             let sw_resp = sw_resp.on_hover_text(tl!("Layer mask of all the effects: hides them where it is black. Click, then paint on the canvas"));
             sw_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Layer mask of all the effects")));
         }
-        let blend = index.map(|_| Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0)));
-        let right = blend.map_or(rect.right() - crate::layer_row_ui::RIGHT_PAD, |r| r.left() - 4.0);
+        // fork(layers-panel): in the Finder layout the Blending Options button and the plus stand in the kind
+        // column (under PIX, GRP…), the lock slot right of it (UPSTREAM.md › Effect rows line up).
+        let cols_right = fc.map(|_| crate::panels::hr_fx_columns::right_columns(rect, ui.painter()));
+        let blend = index.map(|_| match cols_right {
+            Some((_, kind)) => Rect::from_center_size(kind.center(), vec2(18.0, 18.0)),
+            None => Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0)),
+        });
+        let right = match cols_right {
+            Some((_, kind)) => kind.left() - 4.0,
+            None => blend.map_or(rect.right() - crate::layer_row_ui::RIGHT_PAD, |r| r.left() - 4.0),
+        };
         // fork(live-effects, masks): a live effect's own mask, left of its name; a click paints into it
         // (UPSTREAM.md › Live Effects).
         // fork(live-effects): a Look and its effects have no masks; a Look's row has its fold arrow (UPSTREAM.md › Looks).
         let x = crate::panels::hr_look_rows::head(ui, rect, x, l.id.0, sm, index);
         let maskless = index.is_some_and(|i| crate::panels::hr_look_rows::in_look(sm, i));
-        let fx_thumb = fc.filter(|c| c.mask > 0.0 && !maskless).map(|c| c.mask_rect(ui.ctx(), rect));
+        let fx_thumb = fc.filter(|_| !maskless).map(|c| c.mask_rect(ui.ctx(), rect, true, 16.0));
         let x = fork_stage_mask_thumb(app, ui, (doc, l, sm), (index.filter(|_| one_list && !maskless), x, rect), fx_thumb, actions);
         crate::panels::hr_fx_rows::paint_name(ui, rect, x, right, &name, on); // fork(live-effects): shared row painter
         // A filter's name is its own target, apart from the Blending Options icon (#3283): it
@@ -300,6 +309,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         {
             fork_open_effect(app, ui.ctx(), (l, sm, i), one_list, actions); // fork
         }
+        // fork(layers-panel): the "Effects" row's own fold arrow (UPSTREAM.md › Effect rows line up).
+        if let (Some(c), None) = (fc, index) {
+            c.fold_arrow(ui, rect, l, folded, actions);
+        }
         // fork(live-effects): double-click the "Effects" row folds only the effect rows under it, and again
         // brings them back; the row itself stays (UPSTREAM.md › Effect rows in Layers).
         if index.is_none() && resp.double_clicked() && !eye_resp.hovered() {
@@ -313,10 +326,12 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
                 None => crate::panels::hr_fx_menu::header_menu(app, ui, (doc, l, sm), folded, actions),
             });
         }
-        fork_add_effect_plus(app, ui, l, rect, index.is_none() && one_list); // fork(live-effects): the "Effects" row's plus
+        fork_add_effect_plus(app, ui, l, (rect, cols_right.map(|(_, k)| k.center())), index.is_none() && one_list); // fork(live-effects): the "Effects" row's plus
         if let (Some(i), Some(r)) = (index, blend) {
             let blend_resp = ui.interact(r, ui.scope_id().with(("sf-blend", l.id.0, i)), Sense::click());
-            icons::paint(ui, r, "sliders-horizontal", 13.0, if blend_resp.hovered() { t.text } else { t.icon });
+            // fork(layers-panel): coloured as effects in the Finder layout (UPSTREAM.md › Effect rows line up).
+            let ink = if fc.is_some() { crate::hr_tokens::kind::EFFECT } else { t.icon };
+            icons::paint(ui, r, "sliders-horizontal", 13.0, if blend_resp.hovered() { t.text } else { ink });
             let label = crate::i18n::fmt(tl!("Blending Options ({filter})"), &[("filter", &name)]);
             blend_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
             // fork(live-effects): the live Blending Options overlay (UPSTREAM.md › Live Effects)
@@ -429,9 +444,10 @@ pub(crate) fn fork_open_effect(
 }
 
 /// fork(live-effects): the "Effects" row of live effects has a plus that adds another one.
-fn fork_add_effect_plus(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, rect: Rect, shown: bool) {
+fn fork_add_effect_plus(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer, (rect, at): (Rect, Option<egui::Pos2>), shown: bool) {
     if shown {
-        let plus = Rect::from_center_size(pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y), vec2(18.0, 18.0));
+        let c = at.unwrap_or_else(|| pos2(rect.right() - crate::layer_row_ui::RIGHT_PAD - 9.0, rect.center().y));
+        let plus = Rect::from_center_size(c, vec2(18.0, 18.0));
         crate::panels::hr_fx_rows::add_effect_plus(app, ui, l, plus, "fx-live-add");
     }
 }
