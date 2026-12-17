@@ -130,9 +130,8 @@ the same commit. Format:
   menu (or the Layers fx menu) puts it on a new Adjustment Layer. Opening a file will turn each
   Photoshop adjustment layer into an Adjustment Layer with that adjustment as its effect (name,
   mask, opacity, blend, clipping kept; a Color Lookup without its file, or a kind Imagine can't
-  render, stays as it was); switched off (`CONVERT_ON_OPEN`) until pure colour-adjustment
-  Adjustment Layers render as fast as the old adjustment layers, since stacked Adjustment Layers
-  re-render the whole picture per edit today. A PSD save writes an Adjustment Layer whose effects are all Photoshop
+  render, stays as it was); `CONVERT_ON_OPEN`, off from 36936b3 until colour-only Adjustment
+  Layers drew per tile, on again since 2026-12-17 (› Adjustment Layers replace what is below). A PSD save writes an Adjustment Layer whose effects are all Photoshop
   adjustments as Photoshop adjustment layers (one; several stacked; faded or masked ones in a
   pass-through group); anything else goes as before.
 - Why: Magnus (2026-12-17): the same thing in two places is one too many; he hates destructive
