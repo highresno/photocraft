@@ -4817,6 +4817,22 @@ the same commit. Format:
   "Effects" row stays (see Effect rows in Layers).
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
+### Effect rows line up (since 2026-12-17)
+- What: in the Finder layout every Effects list sits in its layer's columns: the "Effects" row
+  and each effect get a small circle in the layers' eye column (filled = on, outlined = off;
+  layers inside groups keep their eye), the mask square sits in the layer's thumbnail column,
+  the name starts where the layer's name starts, the nesting lines run through the effect rows
+  (one per level, the layer's own level included), and effect rows are as tall as layer rows at
+  every thumbnail size. Layers keep their indent per level.
+- Why: Magnus 2026-12-17 (grill + clickable prototype, he picked the variant in his screenshot):
+  the Effects lists jumped around and made nested groups look messy.
+- Files: ui `panels/hr_fx_columns.rs` (new: columns, lines, circle), `panels/smart_ui.rs`
+  (`filter_rows`, `fork_stage_mask_thumb` takes the column rect), `panels/layer_row.rs`
+  (`edge_to_edge_geometry` now `pub(crate)`), `panels.rs` (module line).
+- On sync: if upstream changes `filter_rows`' eye or mask placement, keep the `fc` branches
+  (Finder only; the Pro theme keeps upstream's layout). The Photoshop-style `effect_rows` list
+  (older files) is unchanged.
+
 ### Effect rows in Layers (since 2026-12-17)
 - What: double-click on a layer's "Effects" row folds only the effect rows under it (Drop
   Shadow…); the "Effects" row stays, shows the count ("Effects (2)"), and a second double-click

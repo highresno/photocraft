@@ -163,6 +163,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     let one_list = sm.is_live() || matches!(l.content, LayerContent::Smart(_));
     let (header_height, mask_size) = fork_header_geometry(sm, one_list, (header_height, mask_size));
     let indent = 30.0 + crate::layer_row_ui::indent(depth, ui.available_width(), 130.0) + crate::panels::hr_layers_finder::clip_shift(ui.ctx()); // fork: clip column
+    let fc = crate::panels::hr_fx_columns::cols(app, ui, depth); // fork(layers-panel): rows in the layer's columns
     let Some(st) = app.session.active() else { return };
     let active = st.active_layer == Some(l.id);
     // fork(live-effects): a double-click on "Effects" folds the effect rows under it; the row stays (UPSTREAM.md › Effect rows in Layers).
@@ -173,7 +174,10 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
     let multi = crate::panels::hr_fx_select::indices(ui.ctx(), doc.id, l.id.0, sm.smart_filters.len());
     let rows = std::iter::once(None).chain((0..shown).rev().map(Some));
     for index in rows {
-        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), if index.is_none() { header_height } else { SUB_ROW_H }), Sense::click_and_drag());
+        let (rect, resp) = ui.allocate_exact_size(
+            vec2(ui.available_width(), fc.map_or(if index.is_none() { header_height } else { SUB_ROW_H }, |c| c.row_h)),
+            Sense::click_and_drag(),
+        );
         // Off screen: keep the row's place but skip its painting, widgets and drop (#13118), as
         // effect rows do. The drawn marker below still records `l`, so a selected filter that
         // scrolled away stays selected.
@@ -194,13 +198,22 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         crate::panels::hr_fx_rows::paint_background(ui, rect, selected, resp.contains_pointer()); // fork(live-effects): shared row painter
         // fork: every theme continues the eye column's divider through the sub-rows.
         crate::panels::paint_eye_divider(ui.painter(), &t, rect);
+        if let Some(c) = fc {
+            c.paint_lines(ui, rect, depth); // fork(layers-panel)
+        }
         let (mut name, on, shown) = filter_row_label(sm, index);
         if folded && index.is_none() {
             name = format!("{name} ({})", sm.smart_filters.len()); // fork(live-effects): folded rows show their count
         }
-        let eye = Rect::from_center_size(pos2(rect.left() + indent + if index.is_none() { 9.0 } else { 41.0 }, rect.center().y), vec2(18.0, 18.0));
+        // fork(layers-panel): in the Finder layout the eye is a circle in the layers' eye column.
+        let eye = match fc {
+            Some(_) => crate::panels::hr_fx_columns::eye_cell(rect),
+            None => Rect::from_center_size(pos2(rect.left() + indent + if index.is_none() { 9.0 } else { 41.0 }, rect.center().y), vec2(18.0, 18.0)),
+        };
         let eye_resp = ui.interact(eye, ui.scope_id().with(("sf-eye", l.id.0, index)), Sense::click());
-        if shown {
+        if fc.is_some() {
+            crate::panels::hr_fx_columns::paint_dot(ui, eye, shown, on);
+        } else if shown {
             icons::paint(ui, eye, "eye", 12.0, if on { t.icon } else { t.text_faint });
         }
         eye_resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, shown, format!("{} {name}", tl!("Visibility"))));
@@ -220,9 +233,15 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         // The shared mask scales with the thumbnail setting (hidden at None); the header name
         // follows it, while filter names stay aligned past their eyes.
         let mask_left = rect.left() + indent + 28.0;
-        let x = filter_label_x(rect.left(), indent, mask_size, index);
+        let x = fc.map_or_else(|| filter_label_x(rect.left(), indent, mask_size, index), |c| c.name_left(rect));
+        let mask_size = fc.map_or(mask_size, |c| if mask_size > 0.0 { c.mask } else { 0.0 });
         if index.is_none() && mask_size > 0.0 {
-            let sw = crate::mask_thumbs_ui::snap(ui.ctx(), Rect::from_min_size(pos2(mask_left, rect.center().y - mask_size / 2.0), vec2(mask_size, mask_size))); // fork: whole pixels
+            let sw = match fc {
+                Some(c) => c.mask_rect(ui.ctx(), rect), // fork(layers-panel): in the layer's thumbnail column
+                None => {
+                    crate::mask_thumbs_ui::snap(ui.ctx(), Rect::from_min_size(pos2(mask_left, rect.center().y - mask_size / 2.0), vec2(mask_size, mask_size)))
+                } // fork: whole pixels
+            };
             // fork(live-effects, masks): drawn, clicked, dragged and right-clicked like every other mask
             // (UPSTREAM.md › One mask behaviour everywhere).
             let r = crate::hr_mask_kit::MaskRef::Effects;
@@ -239,7 +258,8 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         let right = blend.map_or(rect.right() - crate::layer_row_ui::RIGHT_PAD, |r| r.left() - 4.0);
         // fork(live-effects, masks): a live effect's own mask, left of its name; a click paints into it
         // (UPSTREAM.md › Live Effects).
-        let x = fork_stage_mask_thumb(app, ui, (doc, l, sm), (index.filter(|_| one_list), x, rect), actions);
+        let fx_thumb = fc.filter(|c| c.mask > 0.0).map(|c| c.mask_rect(ui.ctx(), rect));
+        let x = fork_stage_mask_thumb(app, ui, (doc, l, sm), (index.filter(|_| one_list), x, rect), fx_thumb, actions);
         crate::panels::hr_fx_rows::paint_name(ui, rect, x, right, &name, on); // fork(live-effects): shared row painter
         // A filter's name is its own target, apart from the Blending Options icon (#3283): it
         // selects, drags (#4271) and opens the filter's editor on a double-click. The row around
@@ -330,13 +350,16 @@ fn fork_stage_mask_thumb(
     ui: &mut egui::Ui,
     (doc, l, sm): (&Document, &Layer, &SmartObject),
     (index, x, rect): (Option<usize>, f32, Rect),
+    column: Option<Rect>,
     actions: &mut Vec<(String, Value)>,
 ) -> f32 {
     let Some(i) = index else { return x };
     let t = Tokens::get(ui.ctx());
     let stage = sm.smart_filters.get(i).and_then(photocraft_engine::fx_layer_cmds::stage_id);
     let mask = stage.and_then(|id| l.effects.stage_masks.iter().find(|(m, _)| *m == id).map(|(_, m)| m));
-    let thumb = crate::mask_thumbs_ui::snap(ui.ctx(), Rect::from_min_size(pos2(x, rect.center().y - 8.0), vec2(16.0, 16.0)));
+    // fork(layers-panel): in the Finder layout the mask sits in the layer's thumbnail column (`column`) and the
+    // name keeps its place (UPSTREAM.md › Effect rows line up).
+    let thumb = column.unwrap_or_else(|| crate::mask_thumbs_ui::snap(ui.ctx(), Rect::from_min_size(pos2(x, rect.center().y - 8.0), vec2(16.0, 16.0))));
     if let (Some(stage), Some(mask)) = (stage, mask) {
         // fork(live-effects, masks): drawn, clicked, dragged and right-clicked like every other mask (UPSTREAM.md ›
         // One mask behaviour everywhere).
@@ -356,7 +379,7 @@ fn fork_stage_mask_thumb(
     if let Some(stage) = stage {
         crate::hr_mask_kit::drop_on(ui.ctx(), ui, l, (crate::hr_mask_kit::MaskRef::Effect { stage, index: i }, true), (rect, rect), actions);
     }
-    thumb.right() + 6.0
+    if column.is_some() { x } else { thumb.right() + 6.0 }
 }
 
 /// fork(live-effects): an effect layer's or live stack's "Effects" header is a plain row: every effect has its

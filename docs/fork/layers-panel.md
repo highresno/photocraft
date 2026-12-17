@@ -18,6 +18,11 @@ Slug: `layers-panel` · Code tag: `fork(layers-panel)` · Last reviewed: 2026-12
   Selected = tint only, no dividers. UPSTREAM.md › Finder Layers panel.
 - **No blend mode / Opacity / Fill in Layers**: they are in Properties (all selected layers,
   hover previews the mode). UPSTREAM.md › Layers panel header: … moved to Properties.
+- **Effect rows line up** (2026-12-17): an Effects list sits in its layer's columns: a circle in the
+  eye column (filled on, outlined off), mask in the thumbnail column, name under the layer's name,
+  nesting lines through it, as tall as a layer row. `panels/hr_fx_columns.rs`, used by
+  `smart_ui::filter_rows` (`fc`). Remove: drop the `fc` branches and the module. UPSTREAM.md ›
+  Effect rows line up.
 - **Shy layers + Controls view**: the view button switches Standard / Controls. Controls = thumb
   and name only, eye column becomes a Shy switch. In Standard, shy layers (and a shy group's
   contents) fold into a 7 pt line; consecutive ones share it; a click unfolds them for the

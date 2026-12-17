@@ -584,7 +584,7 @@ const EYE_GAP: f32 = 4.0;
 /// fork(layers-panel): the row and thumbnail size: the thumbnail is as tall as the row above its divider, so
 /// it meets the line above and below. Small gets a compact one-line row so it still differs from
 /// Medium (whose row is 40 pt either way).
-fn edge_to_edge_geometry(size: crate::state::LayerThumbnailSize, base: f32, row_h: f32) -> (f32, f32) {
+pub(crate) fn edge_to_edge_geometry(size: crate::state::LayerThumbnailSize, base: f32, row_h: f32) -> (f32, f32) {
     if base == 0.0 {
         return (base, row_h);
     }
