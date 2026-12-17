@@ -635,6 +635,11 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &mut Map<String,
 /// Curves' eyedroppers, which sample through the open dialog. False when the target is missing.
 /// fork(live-effects): Properties shows a live adjustment with it (UPSTREAM.md › Adjustments are live effects).
 pub(crate) fn editor_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &mut Map<String, Value>, pickers: bool) -> bool {
+    let kind_for_mem = fields.get("__adjust").and_then(Value::as_str).unwrap_or_default().to_string();
+    // fork(live-effects): a live adjustment can show in Properties and in its settings window in the same frame;
+    // each place keeps its own editor state (graph, drag, channel), or the two fight over it and
+    // nothing can be edited (UPSTREAM.md › Adjustments are live effects).
+    let mem = if pickers { dialog_mem(&kind_for_mem) } else { dialog_mem(&kind_for_mem).with(ui.scope_id()) };
     let kind = fields.get("__adjust").and_then(Value::as_str).unwrap_or_default().to_string();
     let context = if matches!(kind.as_str(), "levels" | "curves") {
         match target_context(app, fields) {
@@ -659,7 +664,7 @@ pub(crate) fn editor_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &m
     // Each opening starts from the settings it opened at: Photo Filter's Filter / Color choice
     // follows its colour, whatever a cancelled opening left in the editor memory.
     if kind == "photoFilter" && !fields.contains_key(PHOTO_FILTER_FRESH) {
-        adjust_editors::forget_photo_filter_mode(ui.ctx(), dialog_mem(&kind));
+        adjust_editors::forget_photo_filter_mode(ui.ctx(), mem);
         fields.insert(PHOTO_FILTER_FRESH.into(), json!(false));
     }
     if pickers && matches!(kind.as_str(), "levels" | "curves") {
@@ -690,7 +695,7 @@ pub(crate) fn editor_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &m
         _ => None,
     };
     let cx = EditorCx {
-        mem: dialog_mem(&kind),
+        mem,
         hist,
         gray,
         swatches: adjust_editors::swatches(app),
@@ -714,7 +719,7 @@ pub(crate) fn editor_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &m
             fields.insert(CURVE_PICKER_BASE.into(), base);
         }
     }
-    crate::levels_clipping::sync(ui.ctx(), dialog_mem(&kind), fields);
+    crate::levels_clipping::sync(ui.ctx(), mem, fields);
     true
 }
 

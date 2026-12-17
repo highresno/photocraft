@@ -141,6 +141,8 @@ the same commit. Format:
   an Open Settings button, effects without settings say so. A click on the "Effects" row shows the
   list's own page: Add Effect, show/hide and delete all, and every effect (click to open it). A new
   Adjustment Layer gets no white layer mask any more (a selection or path still becomes its mask).
+  The Properties page and the settings window each keep their own editor state (`editor_body`
+  salts the editor memory with its place), so an adjustment can be edited in either while both show.
   Files: `panels/hr_fx_adjust_props.rs`, `panels/hr_fx_list_props.rs` (new), `panels/hr_fx_props.rs`
   (`filter_header` shared, routes), `panels/hr_fx_window.rs` (`overlay_fits`), `panels/smart_ui.rs`
   (`ui.hrEffectsSelect`), `panels/layers.rs`, `dialogs/adjust_dialog.rs` (`editor_body`,
