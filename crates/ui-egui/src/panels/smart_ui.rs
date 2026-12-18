@@ -285,6 +285,7 @@ pub fn filter_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, doc: &Document, l
         let maskless = index.is_some_and(|i| crate::panels::hr_look_rows::in_look(sm, i));
         let fx_thumb = fc.filter(|_| !maskless).map(|c| c.mask_rect(ui.ctx(), rect, true, 16.0));
         let x = fork_stage_mask_thumb(app, ui, (doc, l, sm), (index.filter(|_| one_list && !maskless), x, rect), fx_thumb, actions);
+        let right = crate::hr_gpu_looks::row_tag(ui, rect, right, index.and_then(|i| sm.smart_filters.get(i)).map(|f| f.command.as_str())); // fork(pixel-effects): CPU/GPU tag
         crate::panels::hr_fx_rows::paint_name(ui, rect, x, right, &name, on); // fork(live-effects): shared row painter
         // A filter's name is its own target, apart from the Blending Options icon (#3283): it
         // selects, drags (#4271) and opens the filter's editor on a double-click. The row around
