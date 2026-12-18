@@ -26,11 +26,17 @@ pub enum CropOverlay {
     Triangle,
     GoldenRatio,
     GoldenSpiral,
+    /// fork(guides-fields-text): a cross through the centre (UPSTREAM.md › Grid overlays).
+    Center,
+    /// fork(guides-fields-text): both corner-to-corner diagonals.
+    CenterDiagonal,
 }
 
 impl CropOverlay {
-    /// In Photoshop's menu order (the order O cycles through).
-    pub const ALL: [CropOverlay; 6] = [Self::Thirds, Self::Grid, Self::Diagonal, Self::Triangle, Self::GoldenRatio, Self::GoldenSpiral];
+    /// In Photoshop's menu order (the order O cycles through), then the fork's two
+    /// (fork(guides-fields-text): the Grid popout shares this list, UPSTREAM.md › Grid overlays).
+    pub const ALL: [CropOverlay; 8] =
+        [Self::Thirds, Self::Grid, Self::Diagonal, Self::Triangle, Self::GoldenRatio, Self::GoldenSpiral, Self::Center, Self::CenterDiagonal];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -40,6 +46,8 @@ impl CropOverlay {
             Self::Triangle => "Triangle",
             Self::GoldenRatio => "Golden Ratio",
             Self::GoldenSpiral => "Golden Spiral",
+            Self::Center => "Center Cross",
+            Self::CenterDiagonal => "Corner Diagonals",
         }
     }
 
@@ -52,6 +60,8 @@ impl CropOverlay {
             Self::Triangle => "triangle",
             Self::GoldenRatio => "goldenRatio",
             Self::GoldenSpiral => "goldenSpiral",
+            Self::Center => "center",
+            Self::CenterDiagonal => "centerDiagonal",
         }
     }
 
@@ -65,6 +75,8 @@ impl CropOverlay {
             Self::Triangle => "crop-overlay-triangle",
             Self::GoldenRatio => "crop-overlay-golden-ratio",
             Self::GoldenSpiral => "crop-overlay-golden-spiral",
+            Self::Center => "crop-overlay-center",
+            Self::CenterDiagonal => "crop-overlay-center-diagonal",
         }
     }
 
@@ -192,6 +204,8 @@ pub fn guides(kind: CropOverlay, orient: u8, w: f32, h: f32) -> Vec<Polyline> {
             vec![seg([0.0, 0.0], [1.0, 1.0]), seg([1.0, 0.0], [t, t]), seg([0.0, 1.0], [s, s])]
         }
         CropOverlay::GoldenSpiral => vec![golden_spiral()],
+        CropOverlay::Center => cross(&[0.5]),
+        CropOverlay::CenterDiagonal => vec![seg([0.0, 0.0], [1.0, 1.0]), seg([1.0, 0.0], [0.0, 1.0])],
     };
     let o = orient % kind.orientations().max(1);
     let (fx, fy) = (o & 1 != 0, o & 2 != 0);
@@ -591,12 +605,12 @@ mod tests {
         let mut o = ToolOptions::default();
         assert_eq!((o.crop_overlay, o.crop_overlay_show, o.crop_overlay_orientation), (CropOverlay::Thirds, OverlayShow::Always, 0));
         let mut seen = vec![o.crop_overlay];
-        for _ in 0..6 {
+        for _ in 0..CropOverlay::ALL.len() {
             cycle(&mut o);
             seen.push(o.crop_overlay);
         }
-        assert_eq!(&seen[..6], &CropOverlay::ALL);
-        assert_eq!(seen[6], CropOverlay::Thirds, "wraps around");
+        assert_eq!(&seen[..CropOverlay::ALL.len()], &CropOverlay::ALL);
+        assert_eq!(seen[CropOverlay::ALL.len()], CropOverlay::Thirds, "wraps around");
         cycle_orientation(&mut o);
         assert_eq!(o.crop_overlay_orientation, 0, "thirds has one orientation");
         o.crop_overlay = CropOverlay::GoldenSpiral;

@@ -76,6 +76,8 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("copy", include_bytes!("../../../assets/icons/copy.svg")),
     ("crop", include_bytes!("../../../assets/icons/crop.svg")),
     // Original: the Crop tool's overlay glyphs (#10889), on the Lucide grid and stroke.
+    ("crop-overlay-center", include_bytes!("../../../assets/icons/crop-overlay-center.svg")),
+    ("crop-overlay-center-diagonal", include_bytes!("../../../assets/icons/crop-overlay-center-diagonal.svg")),
     ("crop-overlay-diagonal", include_bytes!("../../../assets/icons/crop-overlay-diagonal.svg")),
     ("crop-overlay-golden-ratio", include_bytes!("../../../assets/icons/crop-overlay-golden-ratio.svg")),
     ("crop-overlay-golden-spiral", include_bytes!("../../../assets/icons/crop-overlay-golden-spiral.svg")),
