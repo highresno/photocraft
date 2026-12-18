@@ -250,8 +250,10 @@ with `"destructive": true` edits pixels.
   the settings now say when it guesses, the result itself is not stored).
 - Volumetric Light speed (2026-12-18, UPSTREAM.md › Light and retro effects): analysis and beams
   kept between runs, 3-pass beam blur, edge-aware enlargement of the guide, rough preview while
-  dragging. A GPU version is not built. Full-resolution final renders still cost the per-pixel
-  framework (~1 s on 24 MP on 4 cores, any pixel effect).
+  dragging. Since 2026-12-18 Volumetric Light, Depth Fog and Rim Light draw on the graphics card
+  (`hr_looks/gpu.rs`, `gpu/src/hr_looks.{rs,wgsl}`, `ui-egui/src/hr_gpu_looks.rs`; UPSTREAM.md ›
+  Light effects on the GPU); every other pixel effect still costs the per-pixel CPU framework
+  (~1 s on 24 MP on 4 cores). Not measured on a real card yet (cloud has only a software one).
 - Effect names in the Pixel tab keep the trailing "…" (Magnus's no-"…" rule was stated for
   vector effects; unclear for pixel ones).
 - None of them is in `fx_layer_cmds/hr_everywhere_tests.rs` `FILTERS` yet (FORK.md rule); add

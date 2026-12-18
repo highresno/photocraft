@@ -293,6 +293,12 @@ impl GpuCanvas {
         &self.health
     }
 
+    /// fork(pixel-effects): the canvas's adapter, device, queue and health, for the light effects'
+    /// GPU pass (`hr_gpu_looks`).
+    pub(crate) fn hr_device(&self) -> (eframe::wgpu::Adapter, eframe::wgpu::Device, eframe::wgpu::Queue, photocraft_gpu::DeviceHealth) {
+        (self.rs.adapter.clone(), self.rs.device.clone(), self.rs.queue.clone(), self.health.clone())
+    }
+
     /// Camera Raw's GPU preview develop on this device; the first call starts building its
     /// pipeline. `None` on a software adapter, without `Rgba32Float` render targets, after a
     /// fault, or when the driver couldn't build the pipeline; the dialog then develops on the CPU.

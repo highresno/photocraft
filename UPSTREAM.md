@@ -5057,7 +5057,32 @@ the same commit. Format:
   Files: `crates/algo/src/hr_looks/{volumetric,guide,mod}.rs`, `crates/engine/src/cmd/{hr_live_async,
   hr_live_draft}.rs`, `fx_layer_cmds.rs`, `fx_layer_cmds/hr_live.rs`, `brush_cmds.rs`,
   `ui-egui/src/dialogs/filter_dialog.rs`. On sync: nothing upstream owns changes behaviour.
-  Not done: a GPU version (fix 6), see the doc.
+- **Light effects on the GPU** (2026-12-18): Magnus picked the GPU plan (fix 6): Volumetric Light,
+  Depth Fog and Rim Light drawn by the graphics card, beams on the GPU at a quarter of a 6000 px
+  picture (~1536 px), automatic fall back to the CPU, one delivery; later (07:45) a setting to
+  choose CPU or GPU and a CPU/GPU tag on every effect so a fall back shows.
+  - How: the CPU still makes the small guide (cached analysis); `hr_looks::gpu` holds a
+    `GpuLooks` trait the app installs (`set_gpu`). `apply_tiled_with_impl` (`algo/src/lib.rs`,
+    two `fork(pixel-effects)` hooks) tries it for these three looks on RGB 8/16/32-bit pixels
+    without a selection, before (Volumetric: `volumetric::prepare_gpu`, the picture read once at
+    1536 px and halved for the analysis) or after (Fog, Rim: their normal guide) `prepare`; `None`
+    runs the CPU kernel. The pass (`gpu/src/hr_looks.{rs,wgsl}`, `LightLooks`) uploads the guide,
+    runs the three beam passes, lights the picture in chunks (4096 px at 8 bits, 2048 deeper) and
+    reads them back into a copy. The shader mirrors `volumetric.rs`, `fog.rs`, `rim.rs`
+    (`Light`, `fog_plane`, `open_plane`, `shaft_noise` are the CPU side's one place for the
+    numbers); change both together. The effect's own mask, Opacity and Blend still mix on the
+    CPU after it, as for every effect (cheap next to the effect).
+  - App: `ui-egui/src/hr_gpu_looks.rs` builds the pass once on a thread on the canvas's device
+    (`GpuCanvas::hr_device`), installs it from `app/frame.rs` while Preferences › Performance ›
+    "Draw Effects on the Graphics Card (GPU)" (`performance.effectsOnGpu`, default on) is on,
+    Rendering Mode isn't CPU, `PHOTOCRAFT_CPU_EFFECTS` is unset and the card is real (not a
+    software adapter). A GPU error removes it for the session with a status-bar message.
+    `row_tag` puts a CPU/GPU tag on every pixel effect's row (`panels/smart_ui.rs`); for the three
+    it shows where the last draw happened (`hr_looks::gpu::last_on_gpu`).
+  - Tests: `crates/gpu/tests/it/hr_looks.rs` (GPU vs CPU at 8 bits with/without alpha and 16
+    bits: Fog and Rim identical, Volumetric mean < 0.005, sharper shaft edges; area pass-through).
+  - On sync: upstream doesn't have these effects; the hooks in `lib.rs`, `frame.rs`, `smart_ui.rs`,
+    `gpu_canvas.rs`, `prefs.rs` (`Performance::effects_on_gpu`) and `prefs_ui/fields.rs` are small.
 
 ### Light Leak, Bokeh and Dust (since 2026-12-17)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)

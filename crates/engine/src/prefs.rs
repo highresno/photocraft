@@ -782,6 +782,10 @@ pub struct Performance {
     /// Memory budget of the layer-effect cache, in MB.
     pub effect_cache_mb: u32,
     pub legacy_compositing: bool,
+    /// fork(pixel-effects): effects that have a graphics card version (Volumetric Light, Depth
+    /// Fog, Rim Light) draw there; off, every effect draws on the processor. Applies at once
+    /// (UPSTREAM.md › Light and retro effects › Light effects on the GPU).
+    pub effects_on_gpu: bool,
 }
 
 impl Performance {
@@ -847,6 +851,7 @@ impl Default for Performance {
             gpu_memory_mb: 0,
             effect_cache_mb: 768,
             legacy_compositing: false,
+            effects_on_gpu: true,
         }
     }
 }

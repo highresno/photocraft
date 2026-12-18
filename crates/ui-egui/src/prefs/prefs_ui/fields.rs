@@ -76,6 +76,9 @@ pub(super) fn humanize(key: &str) -> String {
     if key == "generatorEnabled" {
         return "Enable Generator".into();
     }
+    if key == "effectsOnGpu" {
+        return "Draw Effects on the Graphics Card (GPU)".into(); // fork(pixel-effects)
+    }
     if key == "lowLatencyDrawing" {
         return "Low-Latency Drawing (vsync off, applies at next launch)".into();
     }

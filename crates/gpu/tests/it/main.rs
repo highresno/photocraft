@@ -7,6 +7,7 @@ static GPU_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 mod bounded_readback;
 mod camera_raw;
 mod device_loss;
+mod hr_looks;
 mod parity;
 mod pipeline_errors;
 mod pipelines;

@@ -108,6 +108,7 @@ impl PhotocraftApp {
             self.ui.status = msg;
             self.ui.status_error = true;
         }
+        crate::hr_gpu_looks::tick(self); // fork(pixel-effects): light effects on the graphics card
         monitor_status::poll_frame(self, ctx, frame);
         // Control requests and persisted preferences can change the language in this frame.
         i18n::sync_context(ctx, &self.session.prefs().interface.language);
