@@ -107,6 +107,7 @@ pub mod history_options_cmds;
 pub mod history_select_cmds;
 pub mod history_source_cmds;
 pub mod hr_lock_cmds; // fork(locks): Unlock All Layers, Lock Others (UPSTREAM.md › Locked layers stay locked)
+pub mod hr_overlay_cmds; // fork(guides-fields-text): UPSTREAM.md › Grid overlays
 pub mod hr_shy_cmds;
 pub mod image_cmds;
 pub mod layer_copy_cmds;

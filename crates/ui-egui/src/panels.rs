@@ -35,6 +35,7 @@ mod history;
 pub mod history_menu_ui;
 pub(crate) mod hr_anim; // fork(animation): UPSTREAM.md › Animation mode
 pub(crate) mod hr_mode_switch; // fork(animation, toolbar): the Pixel | Vector | Animation switch
+pub mod hr_overlays_popout; // fork(guides-fields-text): UPSTREAM.md › Grid overlays
 pub(crate) mod hr_artboards; // fork(artboards): UPSTREAM.md › Artboards panel
 pub(crate) mod hr_focus_mode; // fork(panels): UPSTREAM.md › Focus mode
 pub(crate) mod hr_blur_ui; // fork(pixel-effects): UPSTREAM.md › One Blur effect

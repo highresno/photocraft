@@ -21,6 +21,7 @@ pub mod hr_builds; // fork(smart-objects-io): UPSTREAM.md › Imagine files (.im
 pub mod hr_anim_params; // fork(animation, live-effects): UPSTREAM.md › Keyframes for every Effect
 pub mod hr_fill; // fork(live-effects): UPSTREAM.md › Fill hides the layer, not its Effects
 pub mod hr_mask_frames; // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
+pub mod hr_overlays; // fork(guides-fields-text): UPSTREAM.md › Grid overlays
 pub mod hr_vector_layer; // fork(vector-layers): UPSTREAM.md › Vector layers (the Vector layer marker)
 pub mod hr_xform; // fork(transform): UPSTREAM.md › Non-destructive layer transforms
 pub mod import_conversion;
@@ -1122,6 +1123,9 @@ pub struct Document {
     /// undo brings back the old value with the old coordinates (UPSTREAM.md › Artboards past the
     /// top and left).
     pub hr_origin: [i64; 2],
+    /// fork(guides-fields-text): the overlays Grid shows (UPSTREAM.md › Grid overlays). Saved with the
+    /// file; outside history (undo keeps the current ones, see `Session::undo`).
+    pub hr_overlays: hr_overlays::Overlays,
 }
 
 /// The encoder settings a document's file was opened or saved with: what File › Save and the
@@ -1198,6 +1202,7 @@ impl Document {
             timeline: None,
             file_encoding: FileEncoding::default(),
             hr_origin: [0, 0],
+            hr_overlays: hr_overlays::Overlays::default(),
         }
     }
 

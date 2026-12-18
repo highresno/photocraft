@@ -91,6 +91,12 @@ pub struct DocM {
     /// Web slices (user and layer-based; layer ids are remapped on load).
     #[serde(default, skip_serializing_if = "photocraft_doc::Slices::is_empty")]
     pub slices: photocraft_doc::Slices,
+    /// fork(guides-fields-text): the overlays Grid shows (UPSTREAM.md › Grid overlays); absent when only
+    /// the plain grid is set. The template image's bytes are the blob `hr_overlay_image`.
+    #[serde(default, skip_serializing_if = "photocraft_doc::hr_overlays::Overlays::is_default")]
+    pub hr_overlays: photocraft_doc::hr_overlays::Overlays,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hr_overlay_image: Option<Hash>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

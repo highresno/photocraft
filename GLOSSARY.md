@@ -168,6 +168,8 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Math in number fields | `numeric_expression` (`completed`, `strict`), `widgets::parse_num` | `widgets/numeric_expression.rs` | |
 | Point Text / Paragraph Text | `type.convertToPointText`, `type.convertToParagraphText` | `canvas/canvas_tool_menu.rs` (`type_layer_menu!`) | Illustrator: Point Type / Area Type |
 | Edit Artboards | `hr_edit_artboards` | `tools/hr_edit_artboards.rs` | |
+| Grid Overlays (Grid popout: Composition, Frame, Safe Zones, Social Media, Overlay Image) | `Document::hr_overlays` (`photocraft_doc::hr_overlays::Overlays`); commands `view.overlays.*`, `view.overlay.<guide>` | `canvas/hr_overlays.rs`, `panels/hr_overlays_popout.rs`, docs/fork/guides-fields-text.md | AE: Proportional Grid, Title/Action Safe; Lightroom: crop overlays; Resolve: Safe Area; monitors: frame lines |
+| Center Cross, Corner Diagonals (composition guides) | `CropOverlay::Center`, `CenterDiagonal` | `tools/crop_overlay.rs` (Crop and Grid) | Blender: Center, Center Diagonal |
 
 ## Files, import and export
 

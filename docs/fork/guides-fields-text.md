@@ -26,8 +26,26 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   Selection arrow) shows "Convert to Point Text" or "Convert to Paragraph Text" right under Edit
   Type…; the contextual task bar for a text layer has the same toggle. (UPSTREAM.md ›
   Point/paragraph text toggle)
+- **Grid overlays.** A small arrow beside Properties › Rulers & Grids › Grid opens the Grid
+  popout. Grid (Ctrl+') still shows or hides everything chosen there. Grid: Spacing (the
+  Preferences grid, as before), Divided (N × M equal cells, 2–24) or Off. Composition: Rule of
+  Thirds, Diagonal, Golden Triangle, Golden Ratio (phi grid), Golden Spiral, Center Cross, Corner
+  Diagonals, several at once, with a turn button for the ones that have orientations. Frame:
+  16:9, 9:16, 4:5, 1:1, 4:3, 1.85:1, 2.39:1 or Custom, centred and as large as fits, with Dim
+  Outside. Safe Zones: Action and Title, Classic 90/80 % (default), EBU R 95 93/90 % or Custom;
+  they follow the frame when one is set. Social Media (9:16): TikTok, Instagram Reels or YouTube
+  Shorts, approximate covered margins you can adjust, drawn only on a 9:16 frame or artboard.
+  Overlay Image: any picture (PNG with transparency for templates) stretched over the frame
+  with its own opacity, kept inside the file. Look: one colour each for composition (and the
+  divided grid), safe/social zones and the frame, line opacity, Dashed. Everything is drawn on
+  every artboard, never in exports. (UPSTREAM.md › Grid overlays)
+- The overlays are saved with the file. Changing them is not an undo step and does not make the
+  file unsaved (they are saved with the next save); undo never takes them back.
+- The Crop tool's overlay menu (and O) has the same list, Center Cross and Corner Diagonals
+  included.
 - Search (Ctrl+Space) finds these by other apps' names: Bleed, Trim Marks, Area Type, Point
-  Type, Text Box, Edit Guide…
+  Type, Text Box, Edit Guide, Rule of Thirds, Safe Margins, Title Safe, Crosshair, Phi Grid,
+  Fibonacci Spiral, Aspect Ratio Guide, Passepartout, TikTok Safe Zone, Custom Overlay…
 
 ## Why
 
@@ -37,6 +55,11 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
 - 2026-12-05, he types sums in any box, like Illustrator/Figma, and must never get an error
   halfway through typing.
 - 2026-12-07, a quick point/area type toggle on text layers.
+- 2026-12-18, Magnus (research + grill): Grid gets the overlays video people, designers and
+  photographers use (thirds, safe zones, frames, social zones, golden guides, template image).
+  Decisions: arrow beside Grid; saved per file; Classic safe zones by default; one colour per
+  group; template image inside the file; same list in Crop; same overlays on every artboard;
+  social zones built in and adjustable; O stays Dodge outside Crop; no unsaved mark, no undo.
 - Must keep working: every new number field takes math; the bleed follows the active artboard
   (the artboard is the canvas, see [artboards.md](artboards.md)).
 
@@ -68,10 +91,26 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   menu for the two arrow tools (`type_layer_at`) and adds the bar buttons (`hr_context_bar`
   `TYPE`, owned by [menus-prompts.md](menus-prompts.md)).
 
+- **Grid overlays.** Data `photocraft_doc::hr_overlays::Overlays` on `Document::hr_overlays`
+  (fractions of the frame; `sanitized` clamps file and command values). Saved in the native
+  manifest (`DocM::hr_overlays`, the image as blob `hr_overlay_image`). Engine commands
+  `cmd/hr_overlay_cmds.rs` change it with `Arc::make_mut` and `view_revision`, no `s.edit`
+  (no history, revision unchanged so the file stays clean); undo, redo, rollback, Step Backward
+  and history jumps call `carry_overlays`, so a restored state keeps the current overlays.
+  Drawing: `rulers::draw_grid` calls `canvas/hr_overlays.rs` `draw_board` per artboard; the
+  composition lines are `crop_overlay::guides` (one geometry for Crop and Grid). Popout:
+  `panels/hr_overlays_popout.rs`, its edits as `view.overlays.set` patches and the toggle
+  commands; Choose Image… is a file picker then `view.overlays.image`.
+
 ## Files
 
 - **Own files** (delete on removal):
   - `crates/ui-egui/src/dialogs/hr_bleed_guide.rs` - New Bleed Guide dialog.
+  - `crates/doc/src/hr_overlays.rs` - Grid overlays data.
+  - `crates/engine/src/cmd/hr_overlay_cmds.rs` - `view.overlays.*`, `view.overlay.*` commands.
+  - `crates/ui-egui/src/canvas/hr_overlays.rs` - drawing.
+  - `crates/ui-egui/src/panels/hr_overlays_popout.rs` - the Grid popout.
+  - `assets/icons/crop-overlay-center.svg`, `crop-overlay-center-diagonal.svg`.
 - **Hook points in upstream files** (`git grep -n "fork(guides-fields-text)"`):
   - `crates/engine/src/cmd/edit_cmds.rs` - `new_bleed_guides` and its `spec!` after `view.newGuide`.
   - `crates/ui-egui/src/dialogs.rs` - `hr_bleed_guide::owns`, `open_command_dialog` arm, `pub mod
@@ -102,10 +141,20 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   values (`prefs.dialogs["view.newGuide"]`, its `positionPx` counted from the ruler zero since
   2026-12-12); the bleed dialog keeps its last values in `prefs.dialogs["view.newBleedGuide"]`
   (`bleed`, `color`, `customColor`).
+- **Grid overlays hooks**: `doc/src/lib.rs` (`hr_overlays` field, `Document::new`),
+  `format/src/manifest.rs` + `convert.rs` (save/load), `engine/src/cmd.rs` (mod),
+  `cmd/hr_registry.rs`, `session/history.rs` (`carry_overlays` + 3 calls), `session.rs`,
+  `lib.rs` (re-export), `history_options_cmds.rs`, `history_select_cmds.rs`,
+  `layer_multi_cmds/damage.rs` (field ignored), `ui-egui/src/canvas.rs` (mod),
+  `canvas/rulers.rs` (`draw_grid`), `panels.rs` (mod), `panels/doc_props_ui.rs` (arrow, Choose
+  Image), `tools/crop_overlay.rs` (Center, CenterDiagonal), `icon_data.rs`, `hr_search.rs`
+  (INTERNAL rows, PLACES row, `invoke` arm).
 - **Shared maps**: `hr_labels.rs` FEATURES rows for `view.newBleedGuide`,
   `view.editSelectedGuides`, `type.convertToPointText`, `type.convertToParagraphText`;
   `GLOSSARY.md` rows Bleed Guide, Guide colour boxes, Math in number fields, Point Text /
   Paragraph Text; `COMPONENTS.md` rows Number field (math allowed), Row of guide colour boxes.
+  Grid overlays: FEATURES rows `view.show.grid`, `view.overlay.*`, `view.overlays.*`;
+  GLOSSARY row Grid overlays; COMPONENTS row Composition guide geometry.
 
 ## Depends on / used by
 
@@ -128,7 +177,11 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
 6. Revert `numeric_expression.rs` to upstream (`strict` body inline, no `completed`) and put "2+",
    "(2*3" back in its reject list; drop the unfinished-entry block in `widgets/tests.rs`. The
    `custom_parser` lines can stay (harmless) or go.
-7. Remove the FEATURES, GLOSSARY and COMPONENTS rows and the UPSTREAM.md entries; check
+7. Grid overlays: delete its own files, the `hr_overlays` field and manifest fields, the
+   `carry_overlays` calls, the `draw_grid` block, the arrow in `doc_props_ui.rs`, the two crop
+   overlay variants and icons, and the `hr_search` rows (files saved with overlays still open:
+   the manifest field is ignored when unknown).
+8. Remove the FEATURES, GLOSSARY and COMPONENTS rows and the UPSTREAM.md entries; check
    `git grep "fork(guides-fields-text)"` is empty and `cargo check -p photocraft-engine -p
    photocraft-ui-egui`.
 
@@ -142,6 +195,10 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   that measures from `hr_canvas::rect`, colours via `guide_color`, one `s.edit`; its dialog
   reuses `color_swatch_row`.
 - A guide colour choice anywhere: `color_swatch_row`, never a dropdown.
+- A new overlay: a field on `Overlays` (with a default and a clamp in `sanitized`), its drawing
+  in `draw_board`, its row in the popout, a toggle command if it is on/off (Search finds it), a
+  FEATURES row with other apps' names. A new composition guide: a `CropOverlay` variant (Crop
+  and Grid both get it).
 - Update this file, its UPSTREAM.md entry, the FEATURES aliases and GLOSSARY in the same commit.
 
 ## On upstream sync
@@ -162,6 +219,9 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
 - New Bleed Guide's dialog: the bleed is always mm, whatever the ruler unit (on purpose: print).
 - `color_swatch_row` uses fixed sizes (6 px gap, 18 px box) and black/white ink for "+".
 - No engine test for `view.newBleedGuide` yet (cloud runs cargo check only).
+- Grid overlays: tests written but not run in the cloud (check only). Social margins are
+  third-party estimates. The popout opens from Search only when Properties shows Rulers &
+  Grids. Opening the popout from Search while Properties is hidden waits until it is shown.
 
 ## History
 
@@ -172,3 +232,4 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
 - 2026-12-12 (fix round J1): New Guide / Edit Selected Guides count from the active artboard's
   ruler zero, % of the board (`hr_canvas::guide_zero`; `"absolute": true` for ruler drags and
   ⌥-click turns); the Bleed dialog remembers its values across restarts.
+- 2026-12-18: Grid overlays (popout beside Grid, saved per file, shared with Crop).

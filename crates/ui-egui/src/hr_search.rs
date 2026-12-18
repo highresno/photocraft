@@ -66,6 +66,10 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("anim.copyCells", "the timeline's copy"),
     ("anim.deleteCells", "the timeline's delete"),
     ("anim.maskDrawing", "painting a mask drawn per frame"),
+    // fork(guides-fields-text): Grid overlays (UPSTREAM.md › Grid overlays); each guide and safe zone is in Search.
+    ("view.overlays.set", "the Grid popout's fields"),
+    ("view.overlays.get", "a query for agents"),
+    ("view.overlays.preset", "New Document presets that come with overlays"),
 ];
 
 /// Where a fork command lives, shown as its search row's muted path, by id prefix (first match).
@@ -83,6 +87,7 @@ const PLACES: &[(&str, &[&str])] = &[
     ("anim.", &["Animation"]),
     ("path.", &["Anchor Points"]),
     ("vector.", &["Vector"]),
+    ("view.overlay", &["Properties", "Rulers & Grids", "Grid Overlays"]), // fork(guides-fields-text)
 ];
 
 /// The place shown for fork command `id`.
@@ -141,6 +146,11 @@ pub(crate) fn invoke(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, par
     if hr_vector_fx_list::contains(id) {
         crate::panels::hr_vector_fx_ui::add(app, ctx, None, id);
         return Some(Ok(Value::Null));
+    }
+    // fork(guides-fields-text): the frame, social zone and image need the Grid popout's choices.
+    if crate::panels::hr_overlays_popout::opens_for(id) {
+        crate::panels::hr_overlays_popout::request_open(ctx);
+        return Some(Ok(json!({"popout": "Grid Overlays"})));
     }
     match id {
         "image.generativeFill" => Some(Ok(json!({"dialog": crate::dialogs::open_command_dialog(app, id, "Generative Fill…")}))),

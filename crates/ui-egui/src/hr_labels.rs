@@ -217,6 +217,20 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("view.editSelectedGuides", &["Edit Guide", "Guide Position", "Guide Options"]),
     aka("type.convertToPointText", &["Point Type", "Convert to Point Type", "Auto Width", "Artistic Text"]),
     aka("type.convertToParagraphText", &["Area Type", "Convert to Area Type", "Text Box", "Fixed Width", "Frame Text"]),
+    // fork(guides-fields-text): Grid overlays (docs/fork/guides-fields-text.md)
+    aka("view.show.grid", &["Grid Overlays", "Composition Guides", "Overlays", "Guides Overlay", "Proportional Grid"]),
+    aka("view.overlay.thirds", &["Rule of Thirds", "Thirds Grid", "3x3 Grid", "Composition Grid", "Crosshatch"]),
+    aka("view.overlay.center", &["Center Marker", "Crosshair", "Center Cross", "Centre Cross", "Center Guide"]),
+    aka("view.overlay.centerDiagonal", &["Center Diagonal", "X Frame", "Diagonals"]),
+    aka("view.overlay.diagonal", &["Diagonal Method", "Baroque Diagonal"]),
+    aka("view.overlay.triangle", &["Golden Triangle", "Harmonious Triangles", "Triangle Overlay"]),
+    aka("view.overlay.goldenRatio", &["Phi Grid", "Golden Section", "Golden Mean"]),
+    aka("view.overlay.goldenSpiral", &["Fibonacci Spiral", "Golden Spiral", "Divine Proportion"]),
+    aka("view.overlay.actionSafe", &["Safe Margins", "Safe Area", "Safe Zones", "Action Safe", "Safety Zone", "Overscan"]),
+    aka("view.overlay.titleSafe", &["Title Safe", "Graphics Safe", "Text Safe", "Safe Margins"]),
+    aka("view.overlays.frame", &["Aspect Ratio Guide", "Frame Guide", "Frame Lines", "Aspect Marker", "Passepartout", "Letterbox", "Crop Guide Overlay"]),
+    aka("view.overlays.social", &["TikTok Safe Zone", "Reels Safe Zone", "Shorts Safe Zone", "Social Safe Zones", "Instagram Safe Zone"]),
+    aka("view.overlays.image", &["Custom Overlay", "Image Overlay", "Template Overlay", "Overlay Tool"]),
 ];
 
 fn feature(id: &str) -> Option<&'static Feature> {

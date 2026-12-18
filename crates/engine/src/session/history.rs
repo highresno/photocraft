@@ -43,6 +43,7 @@ impl Session {
                 if d.name != st.doc.name {
                     Arc::make_mut(&mut d).name.clone_from(&st.doc.name);
                 }
+                carry_overlays(&st.doc, &mut d); // fork(guides-fields-text)
                 if keep_visibility {
                     carry_visibility(&st.doc, &mut d, &changed);
                 }
@@ -81,6 +82,7 @@ impl Session {
                 if d.name != st.doc.name {
                     Arc::make_mut(&mut d).name.clone_from(&st.doc.name);
                 }
+                carry_overlays(&st.doc, &mut d); // fork(guides-fields-text)
                 if keep_visibility {
                     // The step being redone sets the visibility it changed again.
                     let changed = st.history.current_visibility().to_vec();
@@ -132,6 +134,7 @@ impl Session {
         if d.name != st.doc.name {
             Arc::make_mut(&mut d).name.clone_from(&st.doc.name);
         }
+        carry_overlays(&st.doc, &mut d); // fork(guides-fields-text)
         if keep_visibility {
             carry_visibility(&st.doc, &mut d, &changed);
         }
@@ -143,6 +146,14 @@ impl Session {
         st.bump_revision(keep_clean);
         st.last_damage = damage;
         true
+    }
+}
+
+/// fork(guides-fields-text): Grid's overlays are a view aid outside history (UPSTREAM.md › Grid
+/// overlays): a state that undo, redo or a history jump brings back keeps the current ones.
+pub(crate) fn carry_overlays(from: &Document, to: &mut Arc<Document>) {
+    if to.hr_overlays != from.hr_overlays {
+        Arc::make_mut(to).hr_overlays = from.hr_overlays.clone();
     }
 }
 

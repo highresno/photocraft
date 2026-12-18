@@ -203,7 +203,13 @@ pub fn draw_grid(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform, d
         vec![doc.bounds()]
     };
     for r in boards {
-        draw_grid_in(app, painter, xf, doc, r);
+        // fork(guides-fields-text): the spacing grid unless the overlays pick another, then the
+        // overlays (UPSTREAM.md › Grid overlays).
+        if doc.hr_overlays.grid == photocraft_doc::hr_overlays::GridMode::Spacing {
+            draw_grid_in(app, painter, xf, doc, r);
+        }
+        let b = [r.x0 as f32, r.y0 as f32, r.x1 as f32, r.y1 as f32];
+        crate::canvas::hr_overlays::draw_board(painter, xf, doc, b);
     }
 }
 

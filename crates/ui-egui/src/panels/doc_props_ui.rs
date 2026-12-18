@@ -242,6 +242,11 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 if icons::button(ui, icon, 26.0, on, &tip).clicked() {
                     run.push((id.to_string(), Value::Null));
                 }
+                // fork(guides-fields-text): the Grid popout's arrow (UPSTREAM.md › Grid overlays).
+                if id == "view.show.grid" {
+                    ui.add_space(-6.0);
+                    crate::panels::hr_overlays_popout::arrow(app, ui, &mut run);
+                }
             }
             ui.add_space(8.0);
             let mut unit = app.session.prefs().units_and_rulers.rulers.name().to_string();
@@ -276,6 +281,14 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     }
     let ctx = ui.ctx().clone();
     for (id, params) in run {
+        // fork(guides-fields-text): Choose Image… is the popout's own step (a file picker).
+        if let Some(r) = crate::panels::hr_overlays_popout::run_local(app, &id) {
+            if let Err(e) = r {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+            continue;
+        }
         let params = if params.is_null() { json!({}) } else { params };
         if let Err(e) = crate::menus::invoke(app, &ctx, &id, params) {
             app.ui.status = e;

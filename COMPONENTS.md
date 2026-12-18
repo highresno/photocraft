@@ -18,6 +18,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | A list of features (vector effects) | `panels/hr_vector_fx_list.rs` `VECTOR_EFFECTS` | ids, icons and groups only, never names |
 | Auto Tone / Auto Contrast / Auto Color | `dialogs/adjust_editors/hr_auto.rs` `menu` (engine `cmd::hr_auto_tone`, one implementation) | Levels and Curves editors; never a second auto-levels |
 | Vector effect settings rows (choice row, number row with double-click reset, dim hint) | `panels/hr_vector_fx_ui.rs` `pick_row`, `number_row`, `hint`; field tables in `hr_vector_fx_more_ui.rs` | every vector effect page; numbers always reset to their default on double-click |
+| Composition guide geometry (thirds, golden, spiral, triangle, diagonals, centre) | `tools/crop_overlay.rs` `CropOverlay`, `guides` (unit-square polylines) | Crop tool and Grid overlays (`canvas/hr_overlays.rs`); a new guide is a variant there |
 | Guides of an effect on the image (Symmetry axis, Lattice Warp grid) | colour `hr_tokens::EFFECT_GUIDE` | `hr_vector_fx_ui::draw`, `hr_vector_fx_more_ui` |
 
 ## Controls

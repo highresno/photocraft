@@ -324,6 +324,8 @@ pub(crate) fn doc_m(d: &Document, sink: &mut dyn Sink) -> Result<DocM> {
         measurement: d.measurement.clone(),
         notes: d.notes.clone(),
         text_styles: d.text_styles.clone(),
+        hr_overlays: d.hr_overlays.clone(), // fork(guides-fields-text): UPSTREAM.md › Grid overlays
+        hr_overlay_image: d.hr_overlays.image.as_ref().filter(|i| !i.bytes.is_empty()).map(|i| sink.blob(&i.bytes)),
         slices: d.slices.clone(),
     })
 }
@@ -838,6 +840,7 @@ impl Loader<'_> {
             variables,
             timeline,
             file_encoding: m.file_encoding,
+            hr_overlays: self.hr_overlays(m)?, // fork(guides-fields-text): UPSTREAM.md › Grid overlays
             hr_origin: [0, 0], // fork(artboards): not saved (UPSTREAM.md › Artboards past the top and left)
             layer_comps,
             last_applied_comp: m.last_applied_comp,
@@ -847,6 +850,16 @@ impl Loader<'_> {
             text_styles: m.text_styles.clone(),
             slices,
         })
+    }
+
+    /// fork(guides-fields-text): the saved overlays with their template image's bytes, in range.
+    fn hr_overlays(&mut self, m: &DocM) -> Result<photocraft_doc::hr_overlays::Overlays> {
+        let mut o = m.hr_overlays.clone();
+        match (&mut o.image, &m.hr_overlay_image) {
+            (Some(img), Some(h)) => img.bytes = self.fetch.blob_bounded(h, photocraft_doc::hr_overlays::MAX_IMAGE_BYTES)?,
+            (img, _) => *img = None,
+        }
+        Ok(o.sanitized())
     }
 
     fn channel(&mut self, c: &ChannelM) -> Result<AlphaChannel> {

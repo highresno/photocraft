@@ -55,6 +55,30 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Grid overlays (since 2026-12-18)
+- Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
+- What: an arrow beside Properties › Rulers & Grids › Grid opens the Grid popout: grid mode
+  (Spacing / Divided N × M / Off), composition guides (several at once, the Crop tool's list plus
+  Center Cross and Corner Diagonals), an aspect-ratio frame with the outside dimmed, Action/Title
+  safe zones (Classic 90/80, EBU R 95, Custom), social media zones for 9:16 (TikTok, Reels,
+  Shorts; approximate, adjustable), a template image kept in the file, one colour per group,
+  line opacity, dashed. Grid (Ctrl+') shows or hides all of it. Saved per document
+  (`Document::hr_overlays`, manifest `hrOverlays` + blob), outside history: no undo step, no
+  unsaved mark, undo keeps the current overlays. Never in exports. Each guide/safe zone is a
+  `view.overlay.*` command (Search); `view.overlays.set/frame/social/image` for the rest.
+- Why: Magnus (2026-12-18, research + grill): the overlays video people, designers and
+  photographers like, in one place; Photoshop only shows thirds while cropping.
+- Files: own `doc/src/hr_overlays.rs`, `engine/src/cmd/hr_overlay_cmds.rs`,
+  `ui-egui/src/canvas/hr_overlays.rs`, `ui-egui/src/panels/hr_overlays_popout.rs`, two icons;
+  `fork(guides-fields-text)` lines in `doc/src/lib.rs`, `format/src/{manifest,convert}.rs`,
+  `engine/src/{cmd.rs,lib.rs,session.rs,session/history.rs}`, `cmd/hr_registry.rs`,
+  `cmd/{history_options_cmds,history_select_cmds}.rs`, `cmd/layer_multi_cmds/damage.rs`,
+  `ui-egui/src/{canvas.rs,canvas/rulers.rs,panels.rs,panels/doc_props_ui.rs,tools/crop_overlay.rs,icon_data.rs,hr_search.rs,hr_labels.rs}`.
+- On sync: a new upstream `Document` field must be added next to `hr_overlays` in the exhaustive
+  destructures (`damage.rs`); if upstream reshapes undo/redo or the history jump, keep the
+  `carry_overlays` call wherever a history state replaces the document; keep the `draw_grid`
+  block (per board) and the arrow after the Grid button.
+
 ### Sharp type and shapes in scaled-up Smart Objects (since 2026-12-18)
 - Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: a Smart Object scaled above 100 % whose contents hold type, shapes or vector masks (or a

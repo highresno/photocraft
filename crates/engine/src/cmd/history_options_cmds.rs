@@ -176,6 +176,7 @@ pub(crate) fn delete_state(s: &mut Session, i: usize, current: usize) -> Result<
     if d.name != st.doc.name {
         std::sync::Arc::make_mut(&mut d).name.clone_from(&st.doc.name);
     }
+    crate::carry_overlays(&st.doc, &mut d); // fork(guides-fields-text)
     if keep_visibility {
         crate::carry_visibility(&st.doc, &mut d, &changed);
     }
