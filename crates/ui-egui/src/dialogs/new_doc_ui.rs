@@ -66,6 +66,19 @@ pub const CATEGORIES: &[(&str, &[Preset])] = &[
             ("Apple Watch 45mm", 396, 484, 72.0),
         ],
     ),
+    // fork(guides-fields-text): vertical video and social posts; the first three start with their
+    // platform's safe zone (UPSTREAM.md › Grid overlays).
+    (
+        "Social",
+        &[
+            ("TikTok", 1080, 1920, 72.0),
+            ("Instagram Reels", 1080, 1920, 72.0),
+            ("YouTube Shorts", 1080, 1920, 72.0),
+            ("Instagram Post 4:5", 1080, 1350, 72.0),
+            ("Square Post", 1080, 1080, 72.0),
+            ("Video Thumbnail", 1280, 720, 72.0),
+        ],
+    ),
     (
         "Film & Video",
         &[
@@ -104,6 +117,32 @@ pub fn from_unit(v: f32, unit: &str, ppi: f32) -> f32 {
 /// the command fell back to its 1920 x 1080 default). Clamped to the command's 1–300000 range.
 pub fn px_value(px: f32) -> Value {
     json!(if px.is_finite() { px.round().clamp(1.0, 300_000.0) as u32 } else { 1 })
+}
+
+/// fork(guides-fields-text): the Grid overlays a built-in preset starts with, as `view.overlays.set`
+/// takes them (UPSTREAM.md › Grid overlays): the social presets get their platform's zone and
+/// the safe zones, Film & Video presets the safe zones, the rest none.
+pub fn hr_preset_overlays(f: &Map<String, Value>) -> Option<Value> {
+    use photocraft_doc::hr_overlays::Social;
+    let name = f.get("__preset")?.as_str()?;
+    let social = match name {
+        "TikTok" => Some(Social::TikTok),
+        "Instagram Reels" => Some(Social::Reels),
+        "YouTube Shorts" => Some(Social::Shorts),
+        _ => None,
+    };
+    if let Some(s) = social {
+        return Some(json!({"social": s, "socialMargins": s.margins(), "actionSafe": true, "titleSafe": true}));
+    }
+    let video = CATEGORIES.iter().any(|(cat, ps)| *cat == "Film & Video" && ps.iter().any(|p| p.0 == name));
+    video.then(|| json!({"actionSafe": true, "titleSafe": true}))
+}
+
+/// fork(guides-fields-text): after File › New made the document, give it its preset's overlays.
+pub fn hr_apply_preset_overlays(app: &mut crate::PhotocraftApp, f: &Map<String, Value>) {
+    if let Some(o) = hr_preset_overlays(f) {
+        let _ = app.run("view.overlays.preset", json!({"overlays": o}));
+    }
 }
 
 /// Name of the preset that takes the clipboard image's size.
@@ -1070,6 +1109,7 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
     }
     if r.is_ok() {
         crate::remember_new_document(app, &f);
+        hr_apply_preset_overlays(app, &f); // fork(guides-fields-text)
         let _ = app.run("document.recent.add", json!({"settings": document_settings(&f)}));
         app.ui.chrome.home = None;
         // Start fresh (Last used, Clipboard) the next time Home shows.

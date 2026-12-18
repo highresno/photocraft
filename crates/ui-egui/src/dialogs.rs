@@ -1283,6 +1283,7 @@ pub fn confirm(app: &mut PhotocraftApp, id: u64) -> Result<Value, String> {
             }
             if r.is_ok() {
                 crate::remember_new_document(app, &d.fields);
+                crate::new_doc_ui::hr_apply_preset_overlays(app, &d.fields); // fork(guides-fields-text)
                 // File › New › Recent. Best effort: the document exists either way.
                 let _ = app.run("document.recent.add", json!({"settings": crate::new_doc_ui::document_settings(&d.fields)}));
             }
