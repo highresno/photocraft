@@ -235,7 +235,6 @@ const FULL_RESOLUTION_PREVIEW: &[&str] = &[
     "filter.retro.hrDither",
     "filter.retro.hrScanlines",
     "filter.render.hrRimLight",
-    "filter.render.hrVolumetricLight",
     // fork(pixel-effects): UPSTREAM.md › Camera and retro effects
     "filter.camera.hrChromaticAberration",
     "filter.camera.hrVignette",
@@ -243,7 +242,9 @@ const FULL_RESOLUTION_PREVIEW: &[&str] = &[
     "filter.retro.hrGlitch",
     "filter.retro.hrVhs",
     "filter.retro.hrTextArt",
-    "filter.render.hrDepthFog",
+    // fork(pixel-effects): Volumetric Light and Depth Fog are left out: they work on a small copy of the picture
+    // anyway (768 and 512 px) and their settings are fractions, so a reduced proxy looks the same
+    // and keeps dragging fluid (UPSTREAM.md › Light and retro effects › Volumetric Light speed).
     // fork(pixel-effects): Bokeh's discs and Dust's specks are drawn on the pixel grid; a proxy
     // changes how many land and how big they look (UPSTREAM.md › Light Leak, Bokeh and Dust).
     "filter.render.hrBokeh",

@@ -109,7 +109,10 @@ pub(crate) fn render(doc: &Document, id: LayerId) -> Option<Surface> {
         photocraft_doc::LayerContent::Smart(sm) if effect_layer => sm.clone(),
         _ => proxy.layer(id)?.effects.live.as_deref()?.clone(),
     };
-    let small = crate::smart_cmds::render_in_ctx(&proxy, &sm, &crate::jobs::JobCtx::new()).ok()??;
+    // fork(pixel-effects): this runs on the app's own thread: the AI models (depth, subject) are not run here,
+    // only the answers the full render keeps (UPSTREAM.md › Light and retro effects › Volumetric
+    // Light speed).
+    let small = photocraft_algo::hr_looks::without_models(|| crate::smart_cmds::render_in_ctx(&proxy, &sm, &crate::jobs::JobCtx::new())).ok()??;
     let k = f64::from(k);
     Some(photocraft_algo::resample::resize_surface(&small, k, k, photocraft_algo::resample::Resample::Bilinear))
 }

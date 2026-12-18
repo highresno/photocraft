@@ -111,9 +111,15 @@ pub(crate) fn thumb(w: usize, h: usize, px: &[[f32; 3]]) -> Thumb {
 
 impl Thumb {
     /// Close enough that the model would answer the same: on average within 1 %, and no cell
-    /// more than a fifth of the range away.
+    /// more than a fifth of the range away. fork(pixel-effects): the same picture at another size
+    /// (a rough preview while dragging reads a reduced copy) matches too when its shape is the
+    /// same; [`Answers::get`] then stretches the answer to the size asked for.
     fn matches(&self, o: &Thumb) -> bool {
-        if (self.w, self.h) != (o.w, o.h) || self.cells.len() != o.cells.len() || self.cells.is_empty() {
+        if self.cells.len() != o.cells.len() || self.cells.is_empty() || self.w == 0 || self.h == 0 || o.w == 0 || o.h == 0 {
+            return false;
+        }
+        let (a, b) = (self.w as f32 / self.h as f32, o.w as f32 / o.h as f32);
+        if (a / b - 1.0).abs() > 0.02 {
             return false;
         }
         let mut sum = 0.0f32;
@@ -141,13 +147,21 @@ impl Answers {
         Answers(Mutex::new(Vec::new()))
     }
 
+    /// The kept answer for `key`'s picture, at `key`'s size.
     pub(crate) fn get(&self, key: &Thumb) -> Option<Arc<Vec<f32>>> {
         let mut v = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let i = v.iter().rposition(|(k, _)| k.matches(key))?;
         let e = v.remove(i);
-        let m = e.1.clone();
+        let (from, m) = (e.0.clone(), e.1.clone());
         v.push(e);
-        Some(m)
+        drop(v);
+        if (from.w, from.h) == (key.w, key.h) {
+            return Some(m);
+        }
+        let n = key.w.checked_mul(key.h)?;
+        let (sx, sy) = (from.w as f32 / key.w as f32, from.h as f32 / key.h as f32);
+        let out = (0..n).map(|i| sample_plane(&m, from.w, from.h, ((i % key.w) as f32 + 0.5) * sx - 0.5, ((i / key.w) as f32 + 0.5) * sy - 0.5)).collect();
+        Some(Arc::new(out))
     }
 
     pub(crate) fn put(&self, key: Thumb, m: Arc<Vec<f32>>) {
@@ -160,6 +174,26 @@ impl Answers {
 }
 
 static SUBJECT: Answers = Answers::new();
+
+thread_local! {
+    /// fork(pixel-effects): false while a rough preview renders on the app's own thread: the AI models
+    /// are not run there (seconds), only their kept answers are used.
+    static MODELS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+/// Runs `f` with the AI models switched off on this thread: the looks use the answers kept from
+/// earlier runs, else their guess without a model (UPSTREAM.md › Light and retro effects).
+pub fn without_models<R>(f: impl FnOnce() -> R) -> R {
+    let before = MODELS.with(|m| m.replace(false));
+    let r = f();
+    MODELS.with(|m| m.set(before));
+    r
+}
+
+/// Whether the AI models may run on this thread now ([`without_models`]).
+pub(crate) fn models_allowed() -> bool {
+    MODELS.with(std::cell::Cell::get)
+}
 
 /// How much each guide pixel belongs to the main subject, `0..=1`: a cut-out layer's own alpha
 /// when it has one (no AI needed), else the Select Subject model. `None` when neither is there.
@@ -177,6 +211,9 @@ pub(crate) fn subject(px: &[[f32; 4]], w: usize, h: usize) -> Option<Arc<Vec<f32
     let key = thumb(w, h, &rgb);
     if let Some(m) = SUBJECT.get(&key) {
         return Some(m);
+    }
+    if !models_allowed() {
+        return None;
     }
     let mask = photocraft_ml::subject(photocraft_ml::Image { w, h, px: &rgb }).ok()?;
     let mut v = Vec::with_capacity(n);
@@ -236,6 +273,12 @@ mod hr_key_tests {
         }
         let other: Vec<[f32; 3]> = base.iter().map(|p| [p[1], p[0], 0.8]).collect();
         assert!(thumb(w, h, &base).matches(&thumb(w, h, &dab)));
+        // The same picture at half size (a rough preview) finds the answer, stretched to its size.
+        let small: Vec<[f32; 3]> = (0..w / 2 * (h / 2)).map(|i| base[(i / (w / 2)) * 2 * w + (i % (w / 2)) * 2]).collect();
+        let kept = Answers::new();
+        kept.put(thumb(w, h, &base), Arc::new(vec![0.5; w * h]));
+        assert_eq!(kept.get(&thumb(w / 2, h / 2, &small)).map(|v| v.len()), Some(w / 2 * (h / 2)));
+        assert!(kept.get(&thumb(w, h, &other)).is_none());
         assert!(!thumb(w, h, &base).matches(&thumb(w, h, &other)));
     }
 }

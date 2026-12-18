@@ -39,7 +39,7 @@ pub mod vhs;
 pub mod vignette;
 pub mod volumetric;
 
-pub use guide::{Guide, GuideData};
+pub use guide::{Guide, GuideData, without_models};
 pub use sprites::{Prepared, Source};
 
 /// One of the effects, with its settings.
