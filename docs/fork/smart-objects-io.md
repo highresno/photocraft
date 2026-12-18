@@ -54,6 +54,10 @@ Slug: `smart-objects-io` · Code tag: `fork(smart-objects-io)` · Last reviewed:
 - **Convert to Smart Object with effects asks where they go**: Keep on Smart Object / Move
   Inside, as a menu card at the pointer; "Don't ask again" sets Preferences › General › Effects
   When Converting to Smart Object. (Effects on Convert to Smart Object)
+- **Sharp type and shapes in scaled-up Smart Objects**: above 100 % the contents are drawn
+  again at the new size, so type and shapes stay crisp; effects inside are not run again (their
+  finished picture is magnified), except shadow/glow/outside stroke around type, drawn sharp.
+  (Sharp type and shapes in scaled-up Smart Objects)
 - **Convert to Layers keeps the Effects**: the contents always land in a group named after the
   Smart Object; its Effects move to an Adjustment Layer clipped to the group. Search: Unpack Smart
   Object. (Convert to Layers keeps the Effects)
@@ -129,7 +133,8 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
   - engine: `src/hr_smart_unpack.rs`, `src/hr_ae_shapes.rs` (+ `_tests.rs`), `src/cmd/vector_clipboard/hr_multi.rs`,
     `src/cmd/edit_cmds/hr_path_copy.rs`, `src/cmd/smart_cmds/hr_fx_outside.rs`.
   - engine hooks: `cmd/smart_cmds/unpack.rs` (`unpacked`: always a group, Effects on a clipped
-    Adjustment Layer), `cmd/fx_layer_cmds.rs` (`effect_layer` pub(crate)).
+    Adjustment Layer), `cmd/fx_layer_cmds.rs` (`effect_layer` pub(crate)),
+    `cmd/smart_cmds/hr_sharp_contents.rs` (own file) + `smart_cmds/rendering.rs` (`place` block).
   - io: `src/hr_vector_export.rs`, `src/pdf_import/hr_pdf_preview.rs`; shared with
     live-effects: `src/hr_psd_layers.rs`.
   - doc: `src/hr_builds.rs`; engine: `src/cmd/file_cmds/hr_build_stamp.rs`; ui-egui: `src/hr_file_format.rs`
@@ -235,6 +240,10 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 - Copy (Ctrl+C) puts the board-clipped picture but the unclipped SVG on the clipboard.
 - Many upstream `smart_svg_ui/tests.rs` tests are `#[ignore]`d since the 2026-12-06 audit.
 
+- Sharp scaled-up contents: layers with other Effects, non-colour Adjustment Layers and nested
+  Smart Objects with filters stay magnified pixels; each new scale (1/16 steps) renders the
+  contents once more.
+
 ## History
 
 - 2026-12-05: Paste dialog, Smart Object paste, Copy vector art, Export Vector, unpack.
@@ -248,3 +257,4 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
   build stamp (created/saved build, File Info, newer-build toast, PSD CreatorTool).
 - 2026-12-18: Convert to Layers always makes a group and keeps the Effects on a clipped
   Adjustment Layer.
+- 2026-12-18: type and shapes inside scaled-up Smart Objects render sharp at the new size.

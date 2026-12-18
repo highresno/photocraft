@@ -189,6 +189,28 @@ pub(super) fn place(name: &str, bytes: &[u8], doc: &Document, sm: &SmartObject) 
             }
         });
     }
+    // fork(smart-objects-io): scaled up, contents with type or shapes are drawn at the new size
+    // (hr_sharp_contents), and the placement divided by that factor, as for an SVG above.
+    if sm.stack_mode.is_none()
+        && sm.warp.is_none()
+        && !photocraft_io::svg::is_svg(bytes)
+        && let Some((img, kx, ky)) = super::hr_sharp_contents::scaled(name, bytes, fmt, vector_scale(sm))
+    {
+        return Ok(match &sm.perspective {
+            Some(p) => {
+                let [h0, h1, h2, h3, h4, h5, h6, h7, h8] = *p;
+                let h = Homography([h0 / kx, h1 / ky, h2, h3 / kx, h4 / ky, h5, h6 / kx, h7 / ky, h8]);
+                crate::transform_cmds::check_budget(img.bounds, &h, "smart object", fmt)?;
+                photocraft_algo::warp::place_source_projective(&img.surface, img.bounds, &h, None)?
+            }
+            None => {
+                let [a, b, c, d, e, f] = sm.transform.m;
+                let t = Affine { m: [a / kx, b / kx, c / ky, d / ky, e, f] };
+                crate::transform_cmds::check_budget(img.bounds, &affine_homography(&t), "smart object", fmt)?;
+                photocraft_algo::warp::place_source(&img.surface, img.bounds, &t, None)?
+            }
+        });
+    }
     let img = match sm.stack_mode {
         Some(mode) if photocraft_io::svg::is_svg(bytes) => convert_svg_source(stack_image(name, bytes, PixelFormat::RGBA32F, mode)?, doc)?,
         None if photocraft_io::svg::is_svg(bytes) => svg_source_image_in(bytes, doc, 1.0)?,

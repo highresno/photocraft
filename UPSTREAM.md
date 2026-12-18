@@ -55,6 +55,24 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Sharp type and shapes in scaled-up Smart Objects (since 2026-12-18)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
+- What: a Smart Object scaled above 100 % whose contents hold type, shapes or vector masks (or a
+  nested Smart Object without filters) renders its contents at the placement's size, as Image
+  Size does: vectors drawn again sharp, pixel layers resampled (Bicubic), then placed with the
+  transform divided by that factor (the SVG path already did this). Effects are not run again:
+  a vector layer whose Effects are only Drop Shadow / Outer Glow / outside Stroke (no masks) gets
+  them as layer styles drawn around the sharp type; other Effects lists, Adjustment Layers that
+  aren't plain colour changes and nested Smart Objects with filters show their finished picture,
+  magnified. Cap 64 MP for the scaled contents; scale-down unchanged; warp and Stack Mode keep
+  the old path. While dragging the transform the preview is the stretched picture as before; the
+  sharp render comes on commit. Cached in RAM per size (source cache).
+- Why: Magnus (2026-12-18, grill): Smart Objects act as one flat picture, but type and shapes
+  inside must not go soft when scaled up; speed over re-running effects.
+- Files: `crates/engine/src/cmd/smart_cmds/hr_sharp_contents.rs` (new), `smart_cmds.rs` (mod
+  line), `smart_cmds/rendering.rs` (`place`: one `fork(smart-objects-io)` block).
+- On sync: if upstream changes `place`, keep our block before the 100 % source path.
+
 ### Convert to Layers keeps the Effects (since 2026-12-18)
 - Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: Layer › Smart Objects › Convert to Layers always gives a group named after the Smart
