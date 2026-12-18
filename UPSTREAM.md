@@ -5032,6 +5032,32 @@ the same commit. Format:
   Properties) when they guess because the subject or depth model isn't ready
   (`ui-egui/src/hr_ai_guess_note.rs`, called from `filter_dialog::body`;
   `photocraft_ml::subject_ready` / `depth_ready`). On sync: if upstream renames `filter_dialog::body`, move the one call.
+- **Volumetric Light speed** (2026-12-18): Magnus: "Volumetric Light is super slow and makes
+  everything else lag". Research doc: https://claude.ai/artifact/N76Vd2c4EqbbcxJ3ktPkM2 (24 MP:
+  ~1.1 s on 4 cores, most of it the per-pixel framework; parts on the app's own thread). He
+  approved all fixes:
+  1. Never on the app's thread: a stack with a look that reads the whole picture (Volumetric,
+     Rim, Depth Fog, Glow, Light Leak, Bokeh, Dust, diffusing Dither) renders in the background
+     even the first time, on a duplicate and on a never-timed stack (`hr_live_async::defer_first`,
+     `defer` now takes the stack; call sites in `fx_layer_cmds.rs`, `fx_layer_cmds/hr_live.rs`,
+     `brush_cmds.rs`). The layer shows without the effect until the render lands.
+  2. Background renders run in their own rayon pool of (cores − 2) threads (`hr_live_async::pool`),
+     so the compositor keeps cores; each waits 120 ms (`SETTLE`) and quits if a newer change came.
+  3. Volumetric Light and Depth Fog left `FULL_RESOLUTION_PREVIEW` (`dialogs/filter_dialog.rs`):
+     they get the rough preview while dragging. The rough render runs the AI models never, only
+     their kept answers (`hr_looks::without_models`, used by `hr_live_draft::render`); a kept
+     depth/subject answer is found at another size too and stretched (`guide::Answers::get`).
+  4. `volumetric::prepare` keeps its picture analysis (depth, subject, luma, bloom; by the guide's
+     hash, 4 kept) and its beams (per light position and length, 2 kept): colour, intensity, haze
+     and distance changes no longer march again. Beams and planes run in parallel (rayon).
+  5. Beams: three radial passes of 8 taps (coarse to fine, like a 512-sample march) instead of one
+     40-sample march: no steps in long beams. The guide (8× smaller than a 24 MP picture) is
+     enlarged edge-aware (joint bilateral on a luma plane, plane 7, `volumetric::taps`): haze and
+     light stop at the subject's edge instead of a soft halo.
+  Files: `crates/algo/src/hr_looks/{volumetric,guide,mod}.rs`, `crates/engine/src/cmd/{hr_live_async,
+  hr_live_draft}.rs`, `fx_layer_cmds.rs`, `fx_layer_cmds/hr_live.rs`, `brush_cmds.rs`,
+  `ui-egui/src/dialogs/filter_dialog.rs`. On sync: nothing upstream owns changes behaviour.
+  Not done: a GPU version (fix 6), see the doc.
 
 ### Light Leak, Bokeh and Dust (since 2026-12-17)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)

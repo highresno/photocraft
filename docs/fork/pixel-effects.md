@@ -245,8 +245,13 @@ with `"destructive": true` edits pixels.
   their own drawing.
 - Depth Anything was never run on the real model in the cloud; Volumetric haze quality unverified.
 - Rim Light/Volumetric run the AI model inside a filter run: the first render after download is
-  slow, and the result depends on whether the model is there (same file looks different on
-  another machine; the settings now say when it guesses, the result itself is not stored).
+  slow (since 2026-12-18 always in the background, never during a rough preview), and the
+  result depends on whether the model is there (same file looks different on another machine;
+  the settings now say when it guesses, the result itself is not stored).
+- Volumetric Light speed (2026-12-18, UPSTREAM.md › Light and retro effects): analysis and beams
+  kept between runs, 3-pass beam blur, edge-aware enlargement of the guide, rough preview while
+  dragging. A GPU version is not built. Full-resolution final renders still cost the per-pixel
+  framework (~1 s on 24 MP on 4 cores, any pixel effect).
 - Effect names in the Pixel tab keep the trailing "…" (Magnus's no-"…" rule was stated for
   vector effects; unclear for pixel ones).
 - None of them is in `fx_layer_cmds/hr_everywhere_tests.rs` `FILTERS` yet (FORK.md rule); add
