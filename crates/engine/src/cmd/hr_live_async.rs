@@ -90,9 +90,50 @@ pub(crate) fn timed(contents: SmartContentsId, took: Duration) {
     lock(&TIMES).get_or_insert_with(HashMap::new).insert(contents, took);
 }
 
-/// Whether stack `contents` should render in the background.
-pub(crate) fn defer(contents: SmartContentsId) -> bool {
-    enabled() && lock(&TIMES).as_ref().and_then(|t| t.get(&contents)).is_some_and(|d| *d >= SLOW)
+/// Whether stack `sm` should render in the background: it was slow last time, or it holds an
+/// effect that reads the whole picture ([`heavy`]).
+pub(crate) fn defer(sm: &photocraft_doc::SmartObject) -> bool {
+    enabled() && (heavy(sm) || lock(&TIMES).as_ref().and_then(|t| t.get(&sm.contents_id)).is_some_and(|d| *d >= SLOW))
+}
+
+/// fork(live-effects): whether stack `sm` renders in the background even the first time (no render
+/// to keep showing yet, a duplicate, a never-timed stack): it holds a light effect that reads the
+/// whole picture first and may load an AI model (Volumetric Light, Rim Light, Depth Fog…). Those
+/// never run on the app's own thread (UPSTREAM.md › Live Effects › Background renders).
+pub(crate) fn defer_first(sm: &photocraft_doc::SmartObject) -> bool {
+    enabled() && heavy(sm)
+}
+
+/// A shown stage of `sm` reads the whole picture before its tiles ([`photocraft_algo::hr_looks::reads_whole_picture`]).
+fn heavy(sm: &photocraft_doc::SmartObject) -> bool {
+    sm.filters_enabled
+        && sm.smart_filters.iter().filter(|f| f.visible).any(|f| {
+            f.command.contains(".hr")
+                && matches!(
+                    crate::filters::params_for(&f.command, &fx::run_params(&f.params)),
+                    Some(photocraft_algo::FilterParams::HrLook(l)) if photocraft_algo::hr_looks::reads_whole_picture(&l)
+                )
+        })
+}
+
+/// Waited before a background render starts: a newer change within it replaces the render
+/// before any work is done (typing a value, a key held down, a slider stepped by the wheel).
+const SETTLE: Duration = Duration::from_millis(120);
+
+/// fork(live-effects): background renders run on their own threads, a few fewer than the
+/// computer has, so the canvas and the panels always have cores to draw with while a slow effect
+/// renders (UPSTREAM.md › Live Effects › Background renders).
+fn pool() -> Option<&'static rayon::ThreadPool> {
+    static POOL: std::sync::OnceLock<Option<rayon::ThreadPool>> = std::sync::OnceLock::new();
+    POOL.get_or_init(|| {
+        let cores = std::thread::available_parallelism().map_or(4, std::num::NonZeroUsize::get);
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(cores.saturating_sub(2).max(1))
+            .thread_name(|i| format!("photo-effects-{i}"))
+            .build()
+            .ok()
+    })
+    .as_ref()
 }
 
 /// What layer `l`'s Effects render from (fork(live-effects): shared with the up-to-date check, hr_shown).
@@ -124,6 +165,15 @@ pub(crate) fn schedule(doc: &Document, ids: &[LayerId]) {
         let work = {
             let (ctx, snapshot) = (ctx.clone(), snapshot.clone());
             move || {
+                // A newer change cancels this one while it waits.
+                let settle = web_time::Instant::now();
+                while settle.elapsed() < SETTLE {
+                    if ctx.cancelled() {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                let render = || {
                 let mut d = (*snapshot).clone();
                 let started = web_time::Instant::now();
                 // fork(live-effects): an Adjustment Layer renders its own list over the layers below it.
@@ -141,6 +191,11 @@ pub(crate) fn schedule(doc: &Document, ids: &[LayerId]) {
                     timed(c, started.elapsed());
                 }
                 let _ = tx.send(r);
+                };
+                match pool() {
+                    Some(p) => p.install(render),
+                    None => render(),
+                }
             }
         };
         if std::thread::Builder::new().name("photo-live-effects".into()).spawn(work).is_err() {
@@ -281,6 +336,36 @@ mod tests {
         assert!(red_at(&s, 32, 32) > 0.5, "the background render landed");
         assert!(s.active().unwrap().revision > rev, "and the canvas was told");
         assert!(s.active().unwrap().history.undo_label() == Some("square"), "without a history step of its own");
+        TEST_ON.with(|c| c.set(false));
+    }
+
+    #[test]
+    fn a_light_effect_renders_in_the_background_even_the_first_time() {
+        TEST_ON.with(|c| c.set(true));
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 64, "height": 64, "background": "white"})).unwrap();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        let id = s.active().unwrap().active_layer.unwrap();
+        s.edit("grey", |doc, _| {
+            let surf = doc.layer_mut(id).unwrap().surface_mut().unwrap();
+            let fmt = surf.format();
+            let r = photocraft_geom::Rect::new(0, 0, 64, 64);
+            let px: Vec<f32> = (0..r.width() * r.height()).flat_map(|_| photocraft_raster::from_rgba(&fmt, [0.2, 0.2, 0.2, 1.0])).collect();
+            surf.write_region(r, &px);
+            Ok(())
+        })
+        .unwrap();
+        let before = red_at(&s, 16, 16);
+        s.execute("filter.render.hrVolumetricLight", json!({"centerX": 0.25, "centerY": 0.25})).unwrap();
+        assert!((red_at(&s, 16, 16) - before).abs() < 0.01, "the command returns before the light is rendered");
+        for _ in 0..500 {
+            s.poll_jobs();
+            if !busy() && red_at(&s, 16, 16) > before + 0.05 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(red_at(&s, 16, 16) > before + 0.05, "the background render landed");
         TEST_ON.with(|c| c.set(false));
     }
 }

@@ -103,7 +103,8 @@ open with their effects moved into the list.
   Layer (by contents id; stacked ones used to take each other's). Guards: the `*_looks_like_a_full_render`
   tests in `fx_layer_cmds/hr_perf_tests.rs` (also the ignored timing runs).
   Up-to-date check: `hr_shown` (stamp of every input). Background: `hr_live_async` (switched on
-  only in `apps/photocraft/src/main.rs`; tests/CLI render inline). Rough drag preview:
+  only in `apps/photocraft/src/main.rs`; tests/CLI render inline; since 2026-12-18 whole-picture
+  looks always go there (`defer_first`), in their own (cores − 2) rayon pool after a 120 ms settle). Rough drag preview:
   `hr_live_draft`. Fill split: `hr_fill_split` + doc `hr_fill`. Effect drag between layers:
   `hr_transfer` (`layer.liveEffects.transfer`).
   Adjustment Layers (2026-12-17): doc `hr_effect_layer.rs` (marker, `is_effect_layer`, the

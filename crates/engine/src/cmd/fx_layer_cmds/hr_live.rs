@@ -387,7 +387,9 @@ pub(crate) fn refresh_live(doc: &mut Document) {
         if l.visible && (fresh || missing || stale) {
             // fork(live-effects): a slow stack keeps its last render while a worker makes the new one; a stack
             // that can't render says so in the status bar (UPSTREAM.md › Live Effects).
-            if !missing && crate::cmd::hr_live_async::defer(contents) {
+            // A light effect that reads the whole picture never renders here, not even the first time.
+            let slow = l.effects.live.as_deref().is_some_and(|sm| (!missing || crate::cmd::hr_live_async::defer_first(sm)) && crate::cmd::hr_live_async::defer(sm));
+            if slow {
                 // fork(live-effects): while dragging, a rough render shows at once; the full one follows on
                 // release (hr_live_draft).
                 if let Some(px) = crate::cmd::hr_live_draft::render(doc, id) {
@@ -480,6 +482,11 @@ pub(crate) fn add_live_filter_in(
     tidy_stages(l);
     // Effects shown: the new filter is seen.
     l.effects.enabled = true;
+    // fork(pixel-effects): a light effect that reads the whole picture renders in the background from the start
+    // (hr_live_async); the layer shows without it until then.
+    if l.effects.live.as_deref().is_some_and(crate::cmd::hr_live_async::defer_first) {
+        return Ok(());
+    }
     if !refresh_live_layer_in(doc, id, ctx)? {
         return Err(EngineError::Other("the live filter could not be rendered".into()));
     }

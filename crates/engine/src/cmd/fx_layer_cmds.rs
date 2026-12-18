@@ -275,7 +275,9 @@ pub(crate) fn refresh_all(doc: &mut Document) {
         }
         // fork(live-effects): a slow list keeps its last render while a worker makes the new one, with a
         // rough one at once while dragging (UPSTREAM.md › Adjustment Layers render in the background).
-        if !empty && !fresh && crate::cmd::hr_live_async::defer(contents) {
+        // A light effect that reads the whole picture never renders here, not even the first time.
+        let first = crate::cmd::hr_live_async::defer_first(sm);
+        if ((!empty && !fresh) || first) && crate::cmd::hr_live_async::defer(sm) {
             if let Some(px) = crate::cmd::hr_live_draft::render(doc, id) {
                 if let Some(LayerContent::Smart(sm)) = doc.layer_mut(id).map(|l| &mut l.content) {
                     sm.cache = Some(px);
@@ -305,7 +307,7 @@ pub(crate) fn refresh_effect_layers_while_painting(doc: &mut Document) -> Rect {
     for id in stale_effect_layers(doc) {
         let Some(LayerContent::Smart(sm)) = doc.layer(id).map(|l| &l.content) else { continue };
         let (contents, before) = (sm.contents_id, sm.cache.clone());
-        if crate::cmd::hr_live_async::defer(contents) {
+        if crate::cmd::hr_live_async::defer(sm) {
             let Some(px) = crate::cmd::hr_live_draft::render(doc, id) else { continue };
             if let Some(LayerContent::Smart(sm)) = doc.layer_mut(id).map(|l| &mut l.content) {
                 sm.cache = Some(px);

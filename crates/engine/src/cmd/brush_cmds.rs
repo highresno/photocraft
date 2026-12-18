@@ -815,7 +815,7 @@ impl LiveStroke {
         let mut out = dmg;
         for g in groups {
             // fork(live-effects): a slow stack waits for the stroke's end (hr_live_async) instead of stalling it.
-            if doc.layer(g).and_then(|l| l.effects.live.as_deref()).is_some_and(|sm| crate::cmd::hr_live_async::defer(sm.contents_id)) {
+            if doc.layer(g).and_then(|l| l.effects.live.as_deref()).is_some_and(crate::cmd::hr_live_async::defer) {
                 continue;
             }
             let before = doc.layer(g).and_then(|l| l.surface()).map_or(Rect::EMPTY, |s| s.content_bounds());
@@ -846,7 +846,7 @@ impl LiveStroke {
             return dmg;
         }
         // fork(live-effects): a slow stack waits for the stroke's end (hr_live_async) instead of stalling it.
-        if crate::cmd::hr_live_async::defer(sm.contents_id) {
+        if crate::cmd::hr_live_async::defer(sm) {
             return dmg;
         }
         let before = l.surface().map_or(Rect::EMPTY, |s| s.content_bounds());
