@@ -354,7 +354,7 @@ fn changed_tiles(a: &Surface, b: &Surface) -> Rect {
 }
 
 /// A new effect layer: no effects yet, so it shows exactly the layers below.
-fn effect_layer(doc: &Document, name: &str) -> Layer {
+pub(crate) fn effect_layer(doc: &Document, name: &str) -> Layer {
     let source = SmartSource::Embedded { file_name: MARKER.into(), bytes: std::sync::Arc::new(Vec::new()) };
     let mut sm = SmartObject::new(source, Affine::IDENTITY, None);
     sm.cache = Some(Surface::new(doc.pixel_format()));

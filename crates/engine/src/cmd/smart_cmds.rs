@@ -330,7 +330,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.smartObjects.convertToLayers",
             "Convert to Layers",
             SO,
-            r##"{"layer":id?} (contents unpacked at the placement: one layer, or a group named after the smart object; smart filters are discarded)"##,
+            r##"{"layer":id?} (contents unpacked at the placement into a group named after the smart object; its Effects move to an Adjustment Layer clipped to the group, returned as effectsLayer)"##,
             has_smart,
             unpack::convert_to_layers
         ),

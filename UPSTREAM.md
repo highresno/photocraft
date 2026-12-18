@@ -55,6 +55,21 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Convert to Layers keeps the Effects (since 2026-12-18)
+- Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
+- What: Layer › Smart Objects › Convert to Layers always gives a group named after the Smart
+  Object (also for one layer inside), carrying its visibility, opacity, blend mode, layer and
+  vector masks and locks. The Smart Object's own Effects (filters, layer effects, each effect's
+  mask and the overall Effects mask) move to an Adjustment Layer "<name> Effects" clipped to the
+  group, right above it; upstream discarded them. One undo step. Result: `{"layer", "group": true,
+  "effectsLayer"}` (upstream's `discardedSmartFilters` is gone).
+- Why: Magnus (2026-12-18, grill): unpacking must not lose the look; one rule every time.
+- Files: `crates/engine/src/cmd/smart_cmds/unpack.rs` (`unpacked`, `convert_to_layers`; upstream's
+  `foldable` removed), `fx_layer_cmds.rs` (`effect_layer` pub(crate)), `smart_cmds.rs` (params
+  doc), tests in `smart_cmds/tests.rs` (fold expectations changed to the group),
+  `ui-egui/src/hr_labels.rs` (aliases).
+- On sync: if upstream changes `unpack.rs`, keep our `unpacked` (always a group + Effects layer).
+
 ### Effect caches sized by RAM (since 2026-12-17)
 - What: the caches that keep Effects fast (rendered stages, partial re-render memory, the pictures
   under Adjustment Layers) take a share of the computer's RAM instead of fixed sizes: stages 1/16

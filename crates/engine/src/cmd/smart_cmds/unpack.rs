@@ -1,15 +1,14 @@
 //! Layer › Smart Objects › Convert to Layers: unpacks a smart object's contents back into layers
-//! at its placement, as Photoshop does. Several layers land in a group named after the smart
-//! object, which carries its opacity, blend mode, masks and style; a single layer replaces the
-//! smart object directly when those fold into it without changing the look. Smart filters are
-//! discarded (the result reports how many).
+//! at its placement. fork(smart-objects-io): the layers always land in a group named after the
+//! smart object, which carries its opacity, blend mode and masks; its Effects move to an
+//! Adjustment Layer clipped to the group (UPSTREAM.md › Convert to Layers keeps the Effects).
 
 use std::sync::Arc;
 
 use photocraft_algo::transform::Interp;
 use photocraft_cms::Intent;
 use photocraft_color::BlendMode;
-use photocraft_doc::{Document, Group, Knockout, Layer, LayerContent, LayerId, Metadata, SmartObject, SmartSource};
+use photocraft_doc::{Document, Group, Layer, LayerContent, LayerId, Metadata, SmartObject, SmartSource};
 use serde_json::{Value, json};
 
 use super::{authorize_source, authorized_source_bytes, decode_source, detach_psd, other, placement, shift_layer, smart};
@@ -128,50 +127,41 @@ fn released(l: &mut Layer, f: impl FnOnce(&mut Layer) -> Result<()>) -> Result<(
     r
 }
 
-/// Whether the smart layer's own properties fold into its one unpacked layer `c` without
-/// changing the look: nothing on the smart layer acts on `c`'s composite (masks, style, fill
-/// opacity, Blend If, channel exclusions), and `c` blends normally and doesn't look at what's
-/// beneath it (alone in the smart object, it lands on transparency; a knockout there stops at
-/// the smart object's bottom instead of punching through to the Background, #9753).
-fn foldable(so: &Layer, c: &Layer) -> bool {
-    so.mask.is_none()
-        && so.vector_mask.is_none()
-        && (!so.effects.enabled || so.effects.items.is_empty())
-        && so.fill_opacity >= 1.0
-        && so.blend_if.is_default()
-        && so.excluded_channels == 0
-        && !c.clipped
-        && matches!(c.blend, BlendMode::Normal | BlendMode::PassThrough)
-        && c.blend_if.is_default()
-        && c.excluded_channels == 0
-        && c.advanced.knockout == Knockout::None
-}
-
-/// What replaces smart layer `so`: its one unpacked layer with `so`'s properties folded in, or a
-/// group named after it that carries them (isolated like the smart object, never pass-through).
-fn unpacked(so: &Layer, mut layers: Vec<Layer>) -> Layer {
+/// fork(smart-objects-io): what replaces smart layer `so` (UPSTREAM.md › Convert to Layers keeps
+/// the Effects): always a group named after it that carries its visibility, opacity, blend mode,
+/// masks and locks (isolated like the smart object, never pass-through), even for one layer, so
+/// the result is the same every time. The smart object's own Effects (filters, layer effects,
+/// their masks and the overall Effects mask) are not lost: they move to an Adjustment Layer
+/// clipped to the group, returned second, so they still apply to the contents only.
+fn unpacked(doc: &Document, so: &Layer, sm: &SmartObject, layers: Vec<Layer>) -> (Layer, Option<Layer>) {
     let blend = if so.blend == BlendMode::PassThrough { BlendMode::Normal } else { so.blend };
-    if let [c] = layers.as_slice()
-        && foldable(so, c)
-        && let Some(mut l) = layers.pop()
-    {
-        l.name = so.name.clone();
-        l.visible &= so.visible;
-        l.opacity *= so.opacity;
-        l.blend = blend;
-        l.clipped = so.clipped;
-        l.locks = so.locks;
-        l.label = so.label;
-        l.link_group = so.link_group;
-        return l;
-    }
     let mut g = so.clone();
     g.id = LayerId::fresh();
     g.psd_id = None;
     g.blend = blend;
+    g.effects = Default::default();
     g.content = LayerContent::Group(Group { children: layers, expanded: true, artboard: None, frame_stroke: None });
     detach_psd(&mut g);
-    g
+    let has_effects = !sm.smart_filters.is_empty() || !so.effects.items.is_empty();
+    if !has_effects {
+        return (g, None);
+    }
+    let mut fx = crate::fx_layer_cmds::effect_layer(doc, &format!("{} Effects", so.name));
+    if let LayerContent::Smart(dst) = &mut fx.content {
+        dst.smart_filters = sm.smart_filters.clone();
+        dst.filter_mask = sm.filter_mask.clone();
+        dst.filters_enabled = sm.filters_enabled;
+    }
+    fx.effects.stage_masks = so.effects.stage_masks.clone();
+    fx.effects.items = so.effects.items.clone();
+    fx.effects.enabled = so.effects.enabled;
+    // Layer effects (shadow, glow, stroke…) run as stages on top of the filters, as on any
+    // Adjustment Layer, where they act on the group's pixels.
+    crate::fx_layer_cmds::stack_styles(&mut fx, None);
+    fx.clipped = true;
+    fx.visible = so.visible;
+    fx.label = so.label;
+    (g, Some(fx))
 }
 
 pub(super) fn convert_to_layers(s: &mut Session, p: &Value) -> Result<Value> {
@@ -183,16 +173,19 @@ pub(super) fn convert_to_layers(s: &mut Session, p: &Value) -> Result<Value> {
     let sm = smart(doc, id)?;
     let mut layers = contents(s, doc, sm, intent, bpc)?;
     place(s, doc, sm, &mut layers)?;
-    let discarded = sm.smart_filters.len();
-    let out = unpacked(so, layers);
-    let (new_id, group) = (out.id, out.is_group());
+    let (group, fx) = unpacked(doc, so, sm, layers);
+    let (group_id, fx_id) = (group.id, fx.as_ref().map(|l| l.id));
     s.edit("Convert to Layers", |doc, active| {
         let path = doc.path_of(id).ok_or(EngineError::NoLayer(id))?;
-        *doc.layer_at_mut(&path).ok_or(EngineError::NoLayer(id))? = out;
-        *active = Some(new_id);
+        *doc.layer_at_mut(&path).ok_or(EngineError::NoLayer(id))? = group;
+        if let Some(fx) = fx {
+            let fx_id = doc.insert_above(Some(group_id), fx);
+            super::refresh(doc, fx_id)?;
+        }
+        *active = Some(group_id);
         Ok(())
     })?;
-    Ok(json!({"layer": new_id.0, "group": group, "discardedSmartFilters": discarded}))
+    Ok(json!({"layer": group_id.0, "group": true, "effectsLayer": fx_id.map(|i| i.0)}))
 }
 
 /// Preflight transformed SVG shape caches before an operation refreshes their raster caches:

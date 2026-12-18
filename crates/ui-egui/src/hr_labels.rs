@@ -49,6 +49,8 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("window.hrLooksLibrary", &["Presets", "Preset Library", "Effect Presets", "Looks", "Graphic Styles", "Styles Panel", "Asset Library", "Recipes"]),
     // One mask system: `\` shows or hides the overlay of every selected mask (UPSTREAM.md › One mask system)
     named("layer.toggleMaskOverlay", "Show or Hide Mask Overlay", &["Rubylith", "Mask Overlay", "Quick Mask Overlay"]),
+    // Convert to Layers: always a group, Effects on a clipped Adjustment Layer (UPSTREAM.md › Convert to Layers keeps the Effects)
+    aka("layer.smartObjects.convertToLayers", &["Unpack Smart Object", "Ungroup Smart Object", "Un-smart", "Explode Smart Object"]),
     aka("filter.cameraRaw", &["Camera Raw Filter", "Camera Raw", "Develop"]),
     aka("edit.preferences.rawDefaults", &["Camera Raw Defaults"]),
     aka("select.selectAndMask", &["Refine Edge", "Refine Mask"]),

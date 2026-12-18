@@ -54,6 +54,9 @@ Slug: `smart-objects-io` · Code tag: `fork(smart-objects-io)` · Last reviewed:
 - **Convert to Smart Object with effects asks where they go**: Keep on Smart Object / Move
   Inside, as a menu card at the pointer; "Don't ask again" sets Preferences › General › Effects
   When Converting to Smart Object. (Effects on Convert to Smart Object)
+- **Convert to Layers keeps the Effects**: the contents always land in a group named after the
+  Smart Object; its Effects move to an Adjustment Layer clipped to the group. Search: Unpack Smart
+  Object. (Convert to Layers keeps the Effects)
 - **PSD round trip of Imagine-only layers** (shared with live-effects): a layer Photoshop can't
   show is written as its pixels plus a private `phLy` block holding the real layer, which Imagine
   restores on open unless the PSD's layer was changed elsewhere.
@@ -125,6 +128,8 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 - **Own files** (delete on removal):
   - engine: `src/hr_smart_unpack.rs`, `src/hr_ae_shapes.rs` (+ `_tests.rs`), `src/cmd/vector_clipboard/hr_multi.rs`,
     `src/cmd/edit_cmds/hr_path_copy.rs`, `src/cmd/smart_cmds/hr_fx_outside.rs`.
+  - engine hooks: `cmd/smart_cmds/unpack.rs` (`unpacked`: always a group, Effects on a clipped
+    Adjustment Layer), `cmd/fx_layer_cmds.rs` (`effect_layer` pub(crate)).
   - io: `src/hr_vector_export.rs`, `src/pdf_import/hr_pdf_preview.rs`; shared with
     live-effects: `src/hr_psd_layers.rs`.
   - doc: `src/hr_builds.rs`; engine: `src/cmd/file_cmds/hr_build_stamp.rs`; ui-egui: `src/hr_file_format.rs`
@@ -241,3 +246,5 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 - 2026-12-15: Copy adds the After Effects shape plan (`Imagine.AEShapes`) for Vector Paste.
 - 2026-12-17: `.imagine` extension (old `.pcraft` opens, goes to the Recycle Bin on Save) and the
   build stamp (created/saved build, File Info, newer-build toast, PSD CreatorTool).
+- 2026-12-18: Convert to Layers always makes a group and keeps the Effects on a clipped
+  Adjustment Layer.

@@ -1091,12 +1091,13 @@ fn convert_to_layers_round_trips_a_layer_at_every_depth() {
         convert(&mut s);
         let smart = flat(&s);
         let r = convert_to_layers(&mut s);
-        assert_eq!(r["group"], false, "one layer replaces the smart object");
-        let l = active_layer(&s);
-        assert_eq!(l.id.0, r["layer"].as_u64().unwrap());
+        assert_eq!(r["group"], true, "fork: always a group, even for one layer");
+        let g = active_layer(&s);
+        assert_eq!(g.id.0, r["layer"].as_u64().unwrap());
+        assert_eq!((g.name.as_str(), g.blend), ("Sky", BlendMode::Multiply));
+        assert!((g.opacity - 0.6).abs() < 1e-6);
+        let l = &g.children().unwrap()[0];
         assert!(matches!(&l.content, LayerContent::Raster(px) if px.format() == s.active().unwrap().doc.pixel_format()), "depth {depth}");
-        assert_eq!((l.name.as_str(), l.blend), ("Sky", BlendMode::Multiply));
-        assert!((l.opacity - 0.6).abs() < 1e-6);
         assert_eq!(max_diff(&flat(&s), &before), 0.0, "depth {depth}: whole-pixel placement is exact");
         s.undo();
         assert!(matches!(active_layer(&s).content, LayerContent::Smart(_)), "one undoable step");
@@ -1127,7 +1128,11 @@ fn convert_to_layers_unpacks_several_layers_into_a_group_with_the_smart_layers_p
     s.execute("layer.smartFilter.disableSmartFilters", json!({})).unwrap();
     let before = flat(&s);
     let r = convert_to_layers(&mut s);
-    assert_eq!((r["group"].as_bool(), r["discardedSmartFilters"].as_u64()), (Some(true), Some(2)));
+    assert_eq!(r["group"].as_bool(), Some(true));
+    // fork: the two filters move to an Adjustment Layer clipped to the group, still switched off.
+    let fx = s.active().unwrap().doc.layer(LayerId(r["effectsLayer"].as_u64().unwrap())).unwrap().clone();
+    assert!(fx.clipped && photocraft_doc::hr_effect_layer::is_effect_layer(&fx));
+    assert!(matches!(&fx.content, LayerContent::Smart(sm) if sm.smart_filters.len() == 2 && !sm.filters_enabled));
     let g = active_layer(&s);
     assert_eq!((g.name.as_str(), g.blend), ("Placed", BlendMode::Normal), "named after the smart object, isolated");
     assert!((g.opacity - 0.5).abs() < 1e-6);
@@ -1149,6 +1154,26 @@ fn convert_to_layers_keeps_a_smart_layer_mask_on_a_group() {
     let g = active_layer(&s);
     assert!(g.mask.is_some() && g.children().unwrap()[0].mask.is_none());
     assert_eq!(max_diff(&flat(&s), &before), 0.0);
+}
+
+/// fork(smart-objects-io): the smart object's Effects are kept on an Adjustment Layer clipped to the
+/// unpacked group, and the picture stays the same.
+#[test]
+fn convert_to_layers_keeps_effects_on_a_clipped_adjustment_layer() {
+    let mut s = session(8);
+    paint(&mut s);
+    convert(&mut s);
+    s.execute("filter.blur.gaussianBlur", json!({"radius": 2})).unwrap();
+    let before = flat(&s);
+    let r = convert_to_layers(&mut s);
+    let doc = &s.active().unwrap().doc;
+    let g = doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap();
+    assert!(g.is_group() && g.effects.items.is_empty());
+    let fx_id = LayerId(r["effectsLayer"].as_u64().unwrap());
+    let (path_g, path_fx) = (doc.path_of(g.id).unwrap(), doc.path_of(fx_id).unwrap());
+    assert_eq!(path_fx.last().copied(), path_g.last().map(|i| i + 1), "right above the group");
+    assert!(doc.layer(fx_id).unwrap().clipped);
+    assert!(max_diff(&flat(&s), &before) <= 2.0 / 255.0, "{}", max_diff(&flat(&s), &before));
 }
 
 /// #9753: a smart object isolates its contents, so a knockout inside it stops at its bottom.
@@ -1182,12 +1207,6 @@ fn convert_to_layers_keeps_a_knockout_inside_a_group() {
             let g = active_layer(&s);
             assert!(max_diff(&flat(&s), &before) <= 1.0 / 255.0 + 1e-6, "{case}: the look is kept");
             assert_eq!(g.blend, mode, "{case}");
-            if knockout == "none" {
-                // Fill opacity on the one layer folds into it unchanged, as before #9753.
-                assert_eq!(r["group"], false, "{case}: folds into one layer");
-                assert!((g.opacity - opacity).abs() < 1e-6, "{case}: opacity {}", g.opacity);
-                continue;
-            }
             assert_eq!(r["group"], true, "{case}: the contents stay isolated");
             assert!((g.opacity - opacity).abs() < 1e-6, "{case}: the group's opacity {}", g.opacity);
             assert_eq!(g.children().unwrap()[0].advanced.knockout.name(), knockout, "{case}: the knockout setting survives");
@@ -1203,7 +1222,7 @@ fn convert_to_layers_applies_the_placement() {
     s.execute("edit.transform", json!({"layer": id, "matrix": [0.5, 0, 0, 0.5, 10.25, 3]})).unwrap();
     let before = flat(&s);
     convert_to_layers(&mut s);
-    let l = active_layer(&s);
+    let l = active_layer(&s).children().unwrap()[0].clone();
     assert!(matches!(l.content, LayerContent::Raster(_)));
     assert!(mean_diff(&flat(&s), &before) < 2e-3, "{}", mean_diff(&flat(&s), &before));
     // Distort keeps the projective placement for pixels.
@@ -1245,7 +1264,7 @@ fn convert_to_layers_conforms_the_contents_to_the_document_mode_and_depth() {
     s.execute("image.mode.grayscale", json!({})).unwrap();
     convert_to_layers(&mut s);
     let fmt = s.active().unwrap().doc.pixel_format();
-    assert!(matches!(&active_layer(&s).content, LayerContent::Raster(px) if px.format().mode == fmt.mode && px.format().sample == fmt.sample));
+    assert!(matches!(&active_layer(&s).children().unwrap()[0].content, LayerContent::Raster(px) if px.format().mode == fmt.mode && px.format().sample == fmt.sample));
 }
 
 fn deny_contents_paths(cmd: &str, p: &Value) -> Result<()> {
@@ -1280,7 +1299,8 @@ fn automation_smart_contents_accepts_memory_sources_and_explicit_targets() {
         assert_eq!(s.documents()[0].active_layer, Some(LayerId(raster)));
         s.close(child).unwrap();
         let r = s.execute("layer.smartObjects.convertToLayers", json!({"layer": id})).unwrap();
-        assert!(matches!(s.active().unwrap().doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap().content, LayerContent::Raster(_)));
+        let g = s.active().unwrap().doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap();
+        assert!(matches!(g.children().unwrap()[0].content, LayerContent::Raster(_)));
     }
 }
 
