@@ -265,6 +265,11 @@ the same commit. Format:
   greyed unless the layer is a Vector layer. The footer's + is a menu: New Layer, Adjustment
   Layer, Solid Color, Gradient, Pattern (no separators, no "…"); the separate fill/adjustment
   button is gone. Alt-click on + still opens the New Layer dialog, Ctrl-click adds below.
+  Effect handles on the image follow the Layers selection: they show only while that effect's
+  row is selected (or its settings window is open); before, the effect Properties last showed
+  kept them up after a click on the layer's own row. Shift while dragging a width or height
+  handle of a round effect (Spin and Iris Blur, Twirl, Pinch, Spherize …) makes it a circle
+  (`hr_fx_handles::equal_axes`).
 - Why: Magnus wants every effect page to fit and work alike, and the light effects readable.
   GPU versions of Lens Flare, Light Leak, Bokeh and Dust are a later round (his choice).
 - Files: ui `widgets/dropdown.rs` (`combo_list` width), `dialogs/hr_flare_pins.rs`,

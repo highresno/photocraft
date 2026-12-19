@@ -21,6 +21,12 @@ pub(crate) fn canvas_fields(ctx: &egui::Context) -> Option<Map<String, Value>> {
     let Some(ov) = ctx.data(|d| d.get_temp::<Overlay>(overlay_id())) else {
         // fork(pixel-effects): a Blur selected in Layers shows its handles without its window (UPSTREAM.md › One Blur effect).
         let sel = ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id()))?;
+        // fork(live-effects): and only while that effect's row is the one selected in Layers (Magnus,
+        // 2026-12-19). The effect Properties shows outlives the Layers selection (a click on the
+        // layer's own row keeps it), so it alone left handles on the image.
+        if row_pick(ctx) != Some((sel.0, Some(sel.1))) {
+            return None;
+        }
         // fork(pixel-effects): Light Leak, Bokeh and Dust too (UPSTREAM.md › Light Leak, Bokeh and Dust).
         // fork(live-effects): every effect with handles on the image shows them while it is selected
         // in Layers, window open or not (Magnus, 2026-12-19; UPSTREAM.md › Light effects review).
@@ -31,6 +37,22 @@ pub(crate) fn canvas_fields(ctx: &egui::Context) -> Option<Map<String, Value>> {
         return (sel == (st.layer, st.index) && passive).then_some(st.fields);
     };
     (ov.items.is_none() && st.layer == ov.layer && st.index == ov.index).then_some(st.fields)
+}
+
+fn row_pick_id() -> egui::Id {
+    egui::Id::unique("hr-fx-handles-row-pick")
+}
+
+/// The effect row selected in Layers (layer, effect index), as [`note_row_pick`] last saw it.
+fn row_pick(ctx: &egui::Context) -> Option<crate::smart_ui::FilterDrag> {
+    ctx.data(|d| d.get_temp::<Option<crate::smart_ui::FilterDrag>>(row_pick_id())).flatten()
+}
+
+/// Notes which effect row Layers has selected, for [`canvas_fields`] (which has no document).
+/// Called each frame the image is painted.
+pub(crate) fn note_row_pick(app: &PhotocraftApp, ctx: &egui::Context) {
+    let pick = app.session.active().and_then(|st| crate::smart_ui::selected(ctx, &st.doc, st.active_layer));
+    ctx.data_mut(|d| d.insert_temp(row_pick_id(), pick));
 }
 
 /// Edit the open settings window's filter fields from the image; the window applies the change.

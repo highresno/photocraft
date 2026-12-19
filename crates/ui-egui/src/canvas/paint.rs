@@ -545,6 +545,7 @@ pub(super) fn draw_tool_state(app: &PhotocraftApp, painter: &egui::Painter, xf: 
         crate::tool_feedback::draw_solid_path(painter, &pts, false);
     }
     crate::crop_straighten::draw(app, painter, |p| xf.to_screen(p[0] as f32, p[1] as f32), hover);
+    crate::panels::hr_fx_props::note_row_pick(app, painter.ctx()); // fork(live-effects): handles only for the selected effect row
     crate::blur_pins::draw(app, painter, xf);
     crate::panels::hr_fx_props::draw_handles(painter, xf); // fork(live-effects): UPSTREAM.md › Live Effects
     if let Some(c) = app.ui.crop_rect {
