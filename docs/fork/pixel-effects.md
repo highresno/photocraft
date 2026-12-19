@@ -281,3 +281,5 @@ with `"destructive": true` edits pixels.
   live on every non-group layer; High Pass via Gaussian Blur's box passes; Ripple local halo;
   Rim/Volumetric keep 8 subject/depth answers matched by thumbnail (`hr_looks/guide.rs`).
 - 2026-12-17: Light Leak, Bokeh and Dust (grill in thread "Add Light Leak and Bokeh/Dust effects").
+- 2026-12-19: Light review: Relight keeps flat tones (`shade / flat`); Lighting Effects shown as
+  Studio Lights with its light's reach drawn on the image (`panels/hr_studio_lights_outline.rs`).

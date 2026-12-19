@@ -222,6 +222,29 @@ the same commit. Format:
 - On sync: upstream changes to these adjustments' commands or dialogs: keep the live path first in
   each command (`adjust_as_smart_filter`) and the form hooks.
 
+### Light effects review (since 2026-12-19)
+- What: from Magnus's review of the Light effects (2026-12-19). Every effect page fits
+  Properties at any width: dropdowns never widen their row, schema forms line their labels up in
+  one column sized to the panel, Lens Flare's buttons share the width and its long hint is gone.
+  On-image handles show whenever the effect is selected in Layers (also the generic point
+  handles). Relight lights relative to a flat, face-on surface, so its defaults keep the picture's
+  tones (it washed everything out before). Lighting Effects is shown as "Studio Lights" (search
+  alias Lighting Effects) and draws the picked light's reach on the image (spot cone, point reach).
+  The Effects menu has no Layer Styles tab: Layer Styles is a group in the alphabetical Pixel
+  list. The Layers footer has a Pixel and a Vector effects button in place of the fx button; each
+  opens the Effects menu on its tab, Vector greyed unless the layer is a Vector layer.
+- Why: Magnus wants every effect page to fit and work alike, and the light effects readable.
+  GPU versions of Lens Flare, Light Leak, Bokeh and Dust are a later round (his choice).
+- Files: ui `widgets/dropdown.rs` (`combo_list` width), `dialogs/hr_flare_pins.rs`,
+  `dialogs/filter_dialog.rs` (label column), `panels/hr_fx_window.rs` (passive handles),
+  `panels/hr_studio_lights_outline.rs` (new), `panels/hr_fx_handles.rs` (draws the outline),
+  `hr_labels.rs` (Studio Lights row), `menus/hr_effects_tabs.rs` (tabs, `open_on_tab`),
+  `panels/hr_fx_footer.rs` (new), `panels/layers.rs` (footer); algo `relight.rs` (shading).
+- On sync: upstream changes to `relight.rs`'s shading: keep `shade / flat`; to the Layers footer:
+  keep the `hr_fx_footer::buttons` call.
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md),
+  [docs/fork/live-effects.md](docs/fork/live-effects.md)
+
 ### Adjustments are live effects (since 2026-12-17)
 - What: Curves, Levels, Hue/Saturation and the other adjustments live only as live effects, in
   Effects › Pixel › Adjustments (first in the tab, Image › Adjustments' old order and separators;

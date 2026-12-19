@@ -1241,7 +1241,14 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     }
     // fork(pixel-effects): a Blur type's form: its order, ranges and names (UPSTREAM.md › One Blur effect)
     let label = |key: &str| crate::panels::hr_blur_ui::label(&cmd, key).unwrap_or_else(|| label(key));
-    for p in crate::panels::hr_blur_ui::arrange(&cmd, parse_spec(&spec)) {
+    // fork(live-effects): one right-aligned label column for the rows with a label in front (choices,
+    // documents, text), so their controls line up in any panel width (Magnus, 2026-12-19).
+    let rows = crate::panels::hr_blur_ui::arrange(&cmd, parse_spec(&spec));
+    let row_labels: Vec<String> =
+        rows.iter().filter(|p| matches!(p.kind, Kind::Choice { .. } | Kind::Document | Kind::Text)).map(|p| label(&p.key)).collect();
+    let refs: Vec<&str> = row_labels.iter().map(String::as_str).collect();
+    let col = crate::widgets::label_column_width(ui, &refs, 0.0, (ui.available_width() * 0.4).max(60.0));
+    for p in rows {
         if crate::hr_trace_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(image-trace): Image Trace shows only the fields its mode uses
         }
@@ -1354,7 +1361,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             }
             Kind::Choice { options, default } => {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(label(&p.key)).color(t.text_dim));
+                    crate::widgets::column_label(ui, &label(&p.key), col);
                     let initial = default.as_deref().or_else(|| options.first().map(String::as_str)).unwrap_or("");
                     let mut cur = f.get(&p.key).and_then(Value::as_str).unwrap_or(initial).to_string();
                     let labels: Vec<String> = options.iter().map(|o| choice_label(o)).collect();
@@ -1440,8 +1447,8 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             Kind::Text => {
                 let mut v = f.get(&p.key).and_then(Value::as_str).unwrap_or_default().to_string();
                 ui.horizontal(|ui| {
-                    let lp = ui.label(egui::RichText::new(label(&p.key)).color(t.text_dim));
-                    ui.add(egui::TextEdit::singleline(&mut v).desired_width(200.0)).labelled_by(lp.id);
+                    let lp = crate::widgets::column_label(ui, &label(&p.key), col);
+                    ui.add(egui::TextEdit::singleline(&mut v).desired_width(200.0f32.min(ui.available_width()))).labelled_by(lp.id);
                     // Install Plug-in…: pick the .wasm file instead of typing its path (#7531).
                     if cmd == "plugin.install" && p.key == "path" && crate::widgets::secondary_button(ui, tl!("Browse…"), 0.0).clicked() {
                         f.insert(crate::dialogs::BROWSE_FIELD.into(), json!(p.key));
@@ -1461,7 +1468,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 let mut opts: Vec<(String, &str)> = vec![("-1".to_string(), tl!("None"))];
                 opts.extend(names.iter().enumerate().map(|(i, n)| (i.to_string(), n.as_str())));
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(label(&p.key)).color(t.text_dim));
+                    crate::widgets::column_label(ui, &label(&p.key), col);
                     crate::widgets::dropdown(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut sel, &opts, 170.0);
                 });
                 let selected = sel.parse::<i64>().ok().filter(|i| *i >= 0).unwrap_or(-1);

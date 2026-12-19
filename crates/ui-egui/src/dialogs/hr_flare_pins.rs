@@ -206,7 +206,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     let mut list = flares(f);
     let sel = selected(f);
     ui.horizontal(|ui| {
-        let w = crate::widgets::button_width(ui, &["Add Flare", "Duplicate", "Delete"]);
+        // fork(pixel-effects): the three share the row's width in a narrow panel.
+        let gaps = ui.spacing().item_spacing.x * 2.0;
+        let w = crate::widgets::button_width(ui, &["Add Flare", "Duplicate", "Delete"]).min(((ui.available_width() - gaps) / 3.0).max(40.0));
         if crate::widgets::secondary_button(ui, tl!("Add Flare"), w).clicked() && list.len() < MAX_FLARES {
             let base = sel.and_then(|i| list.get(i).cloned()).unwrap_or_default();
             let n = list.len() as f32;
@@ -325,13 +327,8 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     }
     image_light(ui, f);
     ui.add_space(4.0);
-    let hint = |ui: &mut egui::Ui, text: &str| ui.add(egui::Label::new(egui::RichText::new(text).color(t.text_dim).size(11.5)).wrap());
-    hint(
-        ui,
-        tl!(
-            "Click the image to add a flare. Drag a flare to move it (Alt-drag copies it), the dashed circle to scale it, its round handles to stretch it into an oval along or across its angle (Shift: 10 % steps), the small ring around it to change its intensity, and the square to turn it. Drag the diamond to move the optical centre the ghosts line up with. Delete removes the selected flare."
-        ),
-    );
+    // fork(pixel-effects): no help text under the settings (Magnus, 2026-12-19); the handles
+    // explain themselves by their cursors.
     let typing = ui.ctx().memory(|m| m.focused().is_some());
     if !typing && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete) || i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace)) {
         remove_selected(f);

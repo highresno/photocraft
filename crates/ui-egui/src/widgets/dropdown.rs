@@ -395,6 +395,9 @@ pub fn combo_list<R>(
     let button_id = ui.make_persistent_id(egui::IdSalt::new(id_salt));
     let popup_id = button_id.with("popup");
     let selected_text = selected_text.into();
+    // fork(live-effects): a dropdown never pushes past the room its row has left, so a narrow
+    // panel (Properties) can't widen every row after it (Magnus, 2026-12-19).
+    let width = width.min(ui.available_width()).max(48.0);
     ui.horizontal(|ui| {
         let ctx = ui.ctx().clone();
         let button = combo_button(ui, button_id, &selected_text, width, egui::Popup::is_id_open(&ctx, popup_id));
