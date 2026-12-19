@@ -152,6 +152,11 @@ fn progressive_points(f: &Map<String, Value>) -> Option<[[f64; 2]; 2]> {
     }
     let b = bounds(f)?;
     let num = |k: &str, d: f64| f.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d);
+    // fork(pixel-effects): free Start and End, where they were put (Magnus 2026-12-19).
+    let free = |k: &str| f.get(k).and_then(Value::as_f64).filter(|v| v.is_finite());
+    if let (Some(sx), Some(sy), Some(ex), Some(ey)) = (free("startX"), free("startY"), free("endX"), free("endY")) {
+        return Some([[sx, sy], [ex, ey]]);
+    }
     let (d, lo, span) = progressive_axis(b, num("angle", -90.0));
     let mid = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
     let at_mid = mid[0] * d[0] + mid[1] * d[1];
@@ -163,21 +168,19 @@ fn progressive_points(f: &Map<String, Value>) -> Option<[[f64; 2]; 2]> {
     Some([point(num("start", 30.0)), point(num("end", 100.0))])
 }
 
-/// Progressive Blur's settings from its two handles (fractions of `b`).
+/// Progressive Blur's settings from its two handles (fractions of `b`): they are stored as they
+/// are, so the one not dragged stays put (Magnus 2026-12-19; before, both sat on a line through
+/// the middle, and turning it moved the other).
 fn set_progressive(f: &mut Map<String, Value>, b: [f64; 4], s: [f64; 2], e: [f64; 2]) {
     let doc = |p: [f64; 2]| to_doc(b, p[0], p[1]);
     let (ps, pe) = (doc(s), doc(e));
-    let (dx, dy) = (pe[0] - ps[0], pe[1] - ps[1]);
-    if dx.hypot(dy) < 1.0 {
+    if (pe[0] - ps[0]).hypot(pe[1] - ps[1]) < 1.0 {
         return;
     }
-    let angle = (-dy).atan2(dx).to_degrees();
-    let (d, lo, span) = progressive_axis(b, angle);
-    let pct = |p: [f64; 2]| (((p[0] * d[0] + p[1] * d[1]) - lo) / span * 100.0).clamp(0.0, 100.0);
-    let round = |v: f64| (v * 10.0).round() / 10.0;
-    f.insert("angle".into(), json!(round(angle)));
-    f.insert("start".into(), json!(round(pct(ps))));
-    f.insert("end".into(), json!(round(pct(pe))));
+    let round = |v: f64| (v * 10000.0).round() / 10000.0;
+    for (k, v) in [("startX", s[0]), ("startY", s[1]), ("endX", e[0]), ("endY", e[1])] {
+        f.insert(k.into(), json!(round(v)));
+    }
 }
 
 /// fork(pixel-effects): Motion Blur's arrow (UPSTREAM.md › One Blur effect): from the middle of its

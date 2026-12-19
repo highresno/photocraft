@@ -277,6 +277,10 @@ the same commit. Format:
   else moves or paints, the pointer shows "not allowed" off them (except where a click adds a
   pin), pan and zoom still work, and Esc or a click on the layer's row lets go
   (`hr_fx_window::canvas_handles_active`, `locked_out`, Esc in `note_row_pick`).
+  Progressive Blur's Start and End are free points (`startX`/`startY`/`endX`/`endY`, fractions of
+  the bounds; algo `progressive::Settings::points`): the one you drag follows the pointer, the
+  other stays. Without them (older files) it renders by angle/start/end as before; the first drag
+  switches it, and the form then hides Angle, Start and End.
 - Why: Magnus wants every effect page to fit and work alike, and the light effects readable.
   GPU versions of Lens Flare, Light Leak, Bokeh and Dust are a later round (his choice).
 - Files: ui `widgets/dropdown.rs` (`combo_list` width), `dialogs/hr_flare_pins.rs`,

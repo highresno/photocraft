@@ -35,8 +35,11 @@ pub(crate) fn row_label(command: &str) -> Option<String> {
 
 /// Fields the Blur form leaves out: a type's fixed settings (Zoom's method, Zoom's and Smart's
 /// quality, always the best).
-pub(crate) fn hidden(command: &str, key: &str, _fields: &Map<String, Value>) -> bool {
-    hr_blur::type_of(command).is_some_and(|t| t.fixed.iter().any(|(k, _)| *k == key))
+pub(crate) fn hidden(command: &str, key: &str, fields: &Map<String, Value>) -> bool {
+    // fork(pixel-effects): Progressive Blur placed by its free Start and End has no direction or % fields
+    // (UPSTREAM.md › Light effects review).
+    let placed = command == photocraft_engine::hr_looks_cmds::PROGRESSIVE && fields.get("startX").is_some_and(Value::is_number);
+    (placed && matches!(key, "angle" | "start" | "end")) || hr_blur::type_of(command).is_some_and(|t| t.fixed.iter().any(|(k, _)| *k == key))
 }
 
 // ---- One form for every type (Magnus, 2026-12-17) ----

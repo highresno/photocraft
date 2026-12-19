@@ -77,6 +77,12 @@ pub(crate) fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
                 start: f(p, "start", d.start),
                 end: f(p, "end", d.end),
                 radius: f(p, "radius", d.radius),
+                // fork(pixel-effects): free Start and End on the image (UPSTREAM.md › Light effects review)
+                points: ["startX", "startY", "endX", "endY"]
+                    .iter()
+                    .map(|k| p.get(*k).and_then(Value::as_f64).filter(|v| v.is_finite()).map(|v| v.clamp(-4.0, 5.0) as f32))
+                    .collect::<Option<Vec<f32>>>()
+                    .and_then(|v| <[f32; 4]>::try_from(v).ok()),
             })
         }
         TONAL => {
@@ -306,7 +312,7 @@ pub fn specs() -> Vec<CommandSpec> {
             PROGRESSIVE,
             "Progressive Blur…",
             ["Filter", "Blur"],
-            r##"{"angle":-180..180=-90,"start":0..100=30,"end":0..100=100,"radius":0..1000=30} (angle: the direction the blur grows toward; start/end: % along it)"##
+            r##"{"angle":-180..180=-90,"start":0..100=30,"end":0..100=100,"radius":0..1000=30,"startX":json,"startY":json,"endX":json,"endY":json} (angle: the direction the blur grows toward; start/end: % along it; startX/startY/endX/endY: where it starts and is full, fractions of the bounds, used instead of angle/start/end when all four are given)"##
         ),
         cmd!(
             TONAL,
