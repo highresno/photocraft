@@ -45,6 +45,7 @@ pub(crate) mod hr_glow_ui; // fork(pixel-effects): UPSTREAM.md › Smart Glow
 pub(crate) mod hr_light_handles; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
 pub(crate) mod hr_light_ui; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
 pub(crate) mod hr_fx_handles; // fork(live-effects): UPSTREAM.md › Live Effects
+pub(crate) mod hr_studio_lights_outline; // fork(pixel-effects): UPSTREAM.md › Light effects review
 pub(crate) mod hr_fx_footer; // fork(live-effects): UPSTREAM.md › Light effects review
 pub(crate) mod hr_fx_props; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_fx_list_props; // fork(live-effects): UPSTREAM.md › Adjustments are live effects

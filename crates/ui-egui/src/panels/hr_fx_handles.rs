@@ -284,14 +284,19 @@ pub(crate) fn draw(fields: &Map<String, Value>, painter: &egui::Painter, xf: &Vi
         }
     }
     // Vignette's ellipse where the fall-off is half way.
-    if let Some((c, rx, ry)) = vignette_ellipse(fields) {
-        let (dark, light) = strokes();
-        let pts: Vec<Pos2> = (0..=64)
+    let ellipse = vignette_ellipse(fields).map(|(c, rx, ry)| {
+        (0..=64)
             .map(|k| {
                 let a = k as f64 / 64.0 * std::f64::consts::TAU;
-                screen(xf, [c[0] + rx * a.cos(), c[1] + ry * a.sin()])
+                [c[0] + rx * a.cos(), c[1] + ry * a.sin()]
             })
-            .collect();
+            .collect::<Vec<_>>()
+    });
+    // fork(pixel-effects): Studio Lights' reach (UPSTREAM.md › Light effects review)
+    let outline = ellipse.or_else(|| super::hr_studio_lights_outline::outline(fields));
+    if let Some(doc_pts) = outline {
+        let (dark, light) = strokes();
+        let pts: Vec<Pos2> = doc_pts.into_iter().map(|p| screen(xf, p)).collect();
         painter.add(egui::Shape::line(pts.clone(), dark));
         painter.add(egui::Shape::line(pts, light));
     }
