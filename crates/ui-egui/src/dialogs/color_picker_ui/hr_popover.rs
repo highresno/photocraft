@@ -216,6 +216,8 @@ fn top_row(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, t
         }
         editing_label(ui, t, tool_target(f) == Some("background"), current(f).rgb);
         let (swap, default) = swap_default(ui, t);
+        // fork(colour): D and X work while the picker is open too (UPSTREAM.md › Compact color picker).
+        let (swap, default) = (swap || key_pressed(app, ui.ctx(), "tools.swapColors"), default || key_pressed(app, ui.ctx(), "tools.defaultColors"));
         let target = tool_target(f).unwrap_or("foreground").to_string();
         if swap {
             let now = current(f).rgb;
@@ -229,6 +231,16 @@ fn top_row(app: &PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>, t
             set_rgb(f, mine, Keep::Nothing);
         }
     });
+}
+
+/// The shortcut of `id` (D / X, or what Keyboard Shortcuts set) pressed, outside a text field.
+fn key_pressed(app: &PhotocraftApp, ctx: &egui::Context, id: &str) -> bool {
+    if ctx.text_edit_focused() {
+        return false;
+    }
+    crate::shortcuts::effective_shortcut(app, id, crate::shortcuts::default_shortcut(id).as_deref())
+        .and_then(|s| crate::shortcuts::parse(&s))
+        .is_some_and(|sc| crate::shortcuts::consume(ctx, &sc))
 }
 
 /// Black and white: two small overlapping squares.

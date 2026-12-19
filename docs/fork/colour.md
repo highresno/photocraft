@@ -8,7 +8,8 @@ Slug: `colour` · Code tag: `fork(colour)` · Last reviewed: 2026-12-17
   background, type, effects, fills, strokes, gradient stops, other dialogs' colour fields) is one
   small popover with no title, opened beside the pointer. A press outside closes it and keeps the
   colour (like OK); Esc cancels. Top: foreground/background chips when it edits a tool colour
-  (click one to edit it; both apply on OK), swap, default black/white. Tabs: **Square** (field +
+  (click one to edit it; both apply on OK), swap, default black/white (D and X also work while
+  it is open). Tabs: **Square** (field +
   the chosen component as a track, with H also S and B tracks, a value field cycling HEX / RGB /
   HSL / OKLCH with Copy, and the open Swatches folder as tiles with +) and **Values** (an HSB
   wheel over all of Photoshop's numbers and radios, Only Web Colors, print gamut warning). The

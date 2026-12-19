@@ -4415,7 +4415,8 @@ the same commit. Format:
   stops, other dialogs' colour fields) is a compact popover instead of Photoshop's big dialog,
   with no title band. It opens beside the pointer and closes on a press outside it, keeping the
   colour (as OK); Esc cancels. Top: foreground and background chips when it edits a tool colour
-  (click one to edit it; both changes apply on OK), swap, black and white. Tabs: Square (the
+  (click one to edit it; both changes apply on OK), swap, black and white (D and X work while it
+  is open, 2026-12-19). Tabs: Square (the
   radio-chosen component, H by default, as a horizontal track, and with H also S and B tracks)
   and Values (a compact HSB wheel over all of Photoshop's numbers and radios, Only Web Colors,
   print gamut warning; no value row or swatches there). The
