@@ -1112,3 +1112,31 @@ mod screen_integration_tests {
         assert_eq!(h.state().session.active().unwrap().history.entries().len(), before + 1);
     }
 }
+
+/// fork(colour): a form drawn outside a dialog (an effect's Properties page) has no dialog loop to
+/// open the picker its body asked for ([`request_field`]). Call this after the body each frame:
+/// it opens the shared picker on that field and writes the picked and previewed colours back into
+/// `f`. `id` names the form (UPSTREAM.md › Light effects review).
+pub(crate) fn follow_inline(ui: &egui::Ui, id: egui::Id, f: &mut Map<String, Value>) {
+    let pending = id.with("hr-inline-pick");
+    let asked = match f.remove(REQUEST) {
+        Some(Value::Object(o)) => {
+            let get = |k: &str| o.get(k).and_then(Value::as_str).map(str::to_string);
+            get("field").map(|field| (field, get("title").unwrap_or_default()))
+        }
+        Some(Value::String(title)) => Some(("color".to_string(), title)),
+        _ => None,
+    };
+    if let Some(a) = &asked {
+        ui.ctx().data_mut(|d| d.insert_temp(pending, a.clone()));
+    }
+    let Some((field, title)) = asked.clone().or_else(|| ui.ctx().data(|d| d.get_temp::<(String, String)>(pending))) else { return };
+    let mut rgb = field_value(f, &field)
+        .and_then(parse_hex)
+        .or_else(|| f.get("__pickColorDefault").and_then(Value::as_str).and_then(parse_hex))
+        .unwrap_or([0.0; 3]);
+    f.remove("__pickColorDefault");
+    if crate::widgets::picker_for(ui, pending.with(&field), &mut rgb, asked.is_some(), &title) {
+        let _ = set_field(f, &field, json!(hex(rgb)));
+    }
+}

@@ -381,6 +381,8 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
                 crate::blur_pins::body(ui, &mut state.fields);
             } else {
                 crate::filter_dialog::body(ui, &mut state.fields);
+                // fork(colour): a colour well here opens the shared picker (UPSTREAM.md › Light effects review)
+                crate::color_picker_ui::follow_inline(ui, egui::Id::unique(("hr-fx-props-color", layer_id, index)), &mut state.fields);
                 // fork(live-effects): Color Lookup's Load LUT… writes the picked file to the effect (UPSTREAM.md › Adjustments cleanup)
                 match state.fields.remove(crate::dialogs::BROWSE_FIELD) {
                     Some(_) if filter.command == crate::dialogs::hr_lut_ui::COLOR_LOOKUP => crate::dialogs::hr_lut_ui::load_into_effect(app, layer_id, index),

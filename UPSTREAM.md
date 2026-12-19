@@ -314,6 +314,10 @@ the same commit. Format:
   keep the `hr_fx_footer::buttons` call.
 - Animate starts off (Magnus 2026-12-19): Film Grain, Glitch, VHS and Text Art add with Animate
   unchecked (engine `hr_looks_cmds.rs` spec defaults). Old stages without the key stay animated.
+- Colour wells on an effect's Properties page open the shared Color Picker (Magnus 2026-12-19,
+  Vignette's Color did nothing): `color_picker_ui::follow_inline` does for a form outside a dialog
+  what the dialog loop does for `request_field`; called in `panels/hr_fx_props.rs` after
+  `filter_dialog::body`. On sync: keep that call if upstream reworks the Properties page.
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md),
   [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
