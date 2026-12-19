@@ -232,7 +232,9 @@ the same commit. Format:
   open from `session/documents.rs`, `for_psd` from `file_cmds/save.rs`), `hr_labels.rs` (aliases).
   `// fork(live-effects)` lines: engine `cmd.rs` (adjustment shortcuts None), `edit_cmds.rs` (Auto
   shortcuts None), ui `menu_catalog.rs` (shortcuts None), `dock.rs` (Properties tabs),
-  `panels/dock.rs`, `panels/properties.rs` (Adjustments grid deleted), `panels/panel_docking.rs`
+  `panels/dock.rs`, `panels/properties.rs` (Adjustments grid deleted), engine `kys.rs` (a
+  Photoshop `.kys` row "Levels…" binds the Levels effect, never a hidden adjustment layer kind;
+  2026-12-19), `panels/panel_docking.rs`
   (`hr_drop_retired`, no `adjustments` panel), `panels/layers.rs` and `layers_empty_menu.rs` (no
   adjustment kinds), `menus/view_cmds/options.rs`. Tests that were about the removed UI were cut:
   `dock/tests.rs` `studio_properties_card_shows_the_adjustments_tab` (Adjustments tab) and

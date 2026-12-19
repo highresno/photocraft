@@ -180,6 +180,9 @@ pub fn command_candidates() -> Vec<Candidate> {
     engine
         .chain(crate::shell_commands::SHELL_COMMANDS.iter().copied())
         .filter(|c| !c.2.is_empty())
+        // fork(live-effects): Photoshop's adjustment layer kinds left the menus (UPSTREAM.md ›
+        // Adjustments are live effects), so "Levels…" means the Levels effect.
+        .filter(|c| !c.0.starts_with("layer.newAdjustmentLayer."))
         .map(|(id, label, _, default)| Candidate { id: id.to_string(), label: label.to_string(), default: default.map(str::to_string) })
         .collect()
 }
