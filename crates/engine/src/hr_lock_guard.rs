@@ -23,6 +23,10 @@ const EXEMPT_PREFIXES: &[&str] =
 // inside the new Smart Object unchanged, as Photoshop does.
 const EXEMPT: &[&str] = &["layer.flattenImage", "anim.setFps", "layer.smartObjects.convertToSmartObject"];
 
+/// Commands that erase to transparency on a layer with Lock Transparent Pixels, as the reference
+/// application's Background Eraser does (#11905; the command keeps the lock on).
+const TRANSPARENCY_FREE: &[&str] = &["paint.backgroundEraser"];
+
 /// A refused change: the message and the locked layers that stopped it (the shell's toast offers
 /// to unlock them).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -131,7 +135,7 @@ pub(crate) fn violation(id: &str, before: &Document, after: &Document) -> Option
             }
         } else if (was.pixels && now.pixels && !draws_same(old, new))
             || (was.position && now.position && moved(old, new))
-            || (was.transparency && now.transparency && !transparency_kept(old, new))
+            || (was.transparency && now.transparency && !TRANSPARENCY_FREE.contains(&id) && !transparency_kept(old, new))
         {
             return refuse();
         }
@@ -218,6 +222,11 @@ fn moved(a: &Layer, b: &Layer) -> bool {
     }
     if a.hr_xform.as_ref().map(|x| x.map) != b.hr_xform.as_ref().map(|x| x.map) {
         return true;
+    }
+    // A Smart Object's place is its placement: its smart filters (Liquify, Puppet Warp…) may move
+    // what it shows, as filters may on any position-locked layer.
+    if let (LayerContent::Smart(x), LayerContent::Smart(y)) = (&a.content, &b.content) {
+        return x.transform != y.transform || x.perspective != y.perspective || x.warp != y.warp;
     }
     match (crate::layer_multi_cmds::layer_bounds(a), crate::layer_multi_cmds::layer_bounds(b)) {
         (Some(x), Some(y)) => x != y && x.width() == y.width() && x.height() == y.height(),

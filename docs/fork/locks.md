@@ -28,7 +28,11 @@ Slug: `locks` · Code tag: `fork(locks)` · Last reviewed: 2026-12-12
   Illustrator; a locked layer is only selected in the Layers panel.
 - **Lock Transparent Pixels** is kept by every tool and command: paint that would land on the
   see-through parts of a pixel layer is taken back with the same toast. Moving and transforming the
-  layer stay allowed, as in Photoshop.
+  layer stay allowed, as in Photoshop. The Background Eraser is the exception: it erases to
+  transparency on such a layer, as in Photoshop (`TRANSPARENCY_FREE` in `hr_lock_guard.rs`).
+- **Lock Position on a Smart Object** checks its placement (transform, perspective, warp): smart
+  filters such as Liquify or Puppet Warp may still move what it shows, as filters may on any
+  position-locked layer (2026-12-19).
 - **Locked Background in new documents and new artboards**: the Solid Color "Background" fill
   layer comes fully locked. Painting on it (brushes, Paint Bucket, classic Gradient) makes a new
   empty layer above it and paints there. Opened JPG/PNG keep a paintable bottom layer.

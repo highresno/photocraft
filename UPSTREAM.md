@@ -4812,6 +4812,10 @@ the same commit. Format:
   - On sync: keep the `narrow_selection` retry in `dispatch`, the `hr_lock_violation` call in
     `apply_job`, the `adopt` line in `dialogs::show`, and the `locks_at(..).all` skip in
     `select_all_layers` and `pick_shape_at`.
+- 2026-12-19 (tests): the Background Eraser erases a Lock Transparent Pixels layer again, as
+  upstream's #11905 tests expect (`TRANSPARENCY_FREE` in `hr_lock_guard.rs`), and Lock Position on
+  a Smart Object compares its placement, not what its smart filters show, so Liquify, Puppet Warp
+  and Perspective Warp as smart filters work on it as upstream intends (`moved`). On sync: keep both.
 - 2026-12-12 review: toasts shown at once stack instead of covering each other
   (`widgets/hr_toast.rs`); the locked toast stays while the pointer is on it and always names the
   layer ("Layer "X" is locked", also for upstream's alerts); locked keyframes and drawings in the
