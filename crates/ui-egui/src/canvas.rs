@@ -971,8 +971,9 @@ fn handle_dialog_canvas_input(app: &mut PhotocraftApp, input: DialogCanvasInput<
     {
         let press = crate::dialogs::free_press(input.ctx, input.rect);
         if app.ui.dialogs.is_empty() && crate::panels::hr_fx_props::locked_out(input.ctx) {
-            // fork(live-effects): off the selected effect's handles the image does nothing (UPSTREAM.md › Light effects review)
-            input.ctx.set_cursor_icon(egui::CursorIcon::NotAllowed);
+            // fork(live-effects): off the selected effect's handles the image does nothing; the plain pointer
+            // of the effect pointer (`hr_fx_pointer`; UPSTREAM.md › Light effects review)
+            input.ctx.set_cursor_icon(egui::CursorIcon::Default);
         } else if !crate::blur_pins::canvas(app, input.ctx, input.xf, p, press) {
             crate::panels::hr_fx_props::handles_canvas(input.ctx, input.xf, p, press); // fork(live-effects): live effects
         }
@@ -1872,6 +1873,9 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
     });
     if panning {
         // The fist set with the pan above stays (#2196).
+    } else if !input.lent && crate::panels::hr_fx_pointer::active(app, ctx) {
+        // fork(live-effects): the effect pointer: the handles set the cursor, no tool's is drawn (UPSTREAM.md ›
+        // Light effects review).
     } else if !input.lent && eyedropper_owns_image(app) {
         // The eyedropper set its own cursor; the tool's isn't drawn over it (#9836). A held
         // Space or zoom key, or the middle button, still shows the tool it lends, even when

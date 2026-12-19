@@ -964,7 +964,8 @@ fn contents(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         crate::transform_tool::options_bar(app, ui);
         return;
     }
-    if crate::symmetry_ui::options_bar(app, ui) || crate::distort_ui::options_bar(app, ui) {
+    // fork(live-effects): the effect pointer stands in for the tool (UPSTREAM.md › Light effects review).
+    if crate::panels::hr_fx_pointer::options_bar(app, ui) || crate::symmetry_ui::options_bar(app, ui) || crate::distort_ui::options_bar(app, ui) {
         return;
     }
     let tool = app.ui.tool;

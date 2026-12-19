@@ -60,7 +60,14 @@ pub(crate) fn note_row_pick(app: &PhotocraftApp, ctx: &egui::Context) {
     if esc && let Some(st) = app.session.active() {
         crate::smart_ui::deselect(ctx, st.doc.id);
     }
-    let pick = app.session.active().and_then(|st| crate::smart_ui::selected(ctx, &st.doc, st.active_layer));
+    let mut pick = app.session.active().and_then(|st| crate::smart_ui::selected(ctx, &st.doc, st.active_layer));
+    // fork(live-effects): picking a tool lets go of the effect (the effect pointer, `hr_fx_pointer`).
+    if crate::panels::hr_fx_pointer::tool_changed(app, ctx, pick)
+        && let Some(st) = app.session.active()
+    {
+        crate::smart_ui::deselect(ctx, st.doc.id);
+        pick = None;
+    }
     ctx.data_mut(|d| d.insert_temp(row_pick_id(), pick));
 }
 

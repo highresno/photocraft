@@ -281,8 +281,7 @@ the same commit. Format:
   (before, only with its settings window open; `blur_pins::adds_pin_at`). Shape Blur is no longer
   a Blur type (Magnus: remove it; no search alias); a stage that uses it still renders.
   While an effect with handles is selected in Layers, the image belongs to its handles: nothing
-  else moves or paints, the pointer shows "not allowed" off them (except where a click adds a
-  pin), pan and zoom still work, and Esc or a click on the layer's row lets go
+  else moves or paints (except where a click adds a pin), pan and zoom still work, and Esc or a click on the layer's row lets go
   (`hr_fx_window::canvas_handles_active`, `locked_out`, Esc in `note_row_pick`).
   Progressive Blur's Start and End are free points (`startX`/`startY`/`endX`/`endY`, fractions of
   the bounds; algo `progressive::Settings::points`): the one you drag follows the pointer, the
@@ -297,6 +296,11 @@ the same commit. Format:
   Iris and Spin Blur pins, Lens Flare's flares (Alt-click removes; it copied before, Duplicate
   still copies), Shear's curve points (Alt-click or double-click removes, Delete removes the last
   taken; the ends stay).
+  The effect pointer (`panels/hr_fx_pointer.rs`): while an effect with handles is selected, the
+  image acts as a plain pointer tool whatever tool is picked: no tool cursor (brush outline etc.),
+  the options bar shows only the effect's name, the pointer is the plain arrow off the handles
+  (it was "not allowed"). The tool is not changed, so it is back as soon as the effect is let go;
+  picking another tool lets go of the effect.
 - Why: Magnus wants every effect page to fit and work alike, and the light effects readable.
   GPU versions of Lens Flare, Light Leak, Bokeh and Dust are a later round (his choice).
 - Files: ui `widgets/dropdown.rs` (`combo_list` width), `dialogs/hr_flare_pins.rs`,
