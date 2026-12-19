@@ -12,13 +12,13 @@ use crate::theme::Tokens;
 /// Shear's command id.
 pub(crate) const SHEAR: &str = "filter.distort.shear";
 /// Most points a curve keeps.
-const MAX_POINTS: usize = 16;
+pub(crate) const MAX_POINTS: usize = 16;
 /// How near (points) a press must be to grab a point.
 const GRAB: f32 = 8.0;
 
 /// The curve's points as the filter reads them, or its default (straight down the middle; a
 /// stored `amount` bends it as Shear's `amount` does).
-fn points(f: &Map<String, Value>) -> Vec<[f32; 2]> {
+pub(crate) fn points(f: &Map<String, Value>) -> Vec<[f32; 2]> {
     let stored: Option<Vec<[f32; 2]>> = f.get("points").and_then(Value::as_array).map(|a| {
         a.iter()
             .filter_map(|p| {
@@ -37,7 +37,7 @@ fn points(f: &Map<String, Value>) -> Vec<[f32; 2]> {
     }
 }
 
-fn store(f: &mut Map<String, Value>, mut pts: Vec<[f32; 2]>) {
+pub(crate) fn store(f: &mut Map<String, Value>, mut pts: Vec<[f32; 2]>) {
     pts.sort_by(|a, b| a[0].total_cmp(&b[0]));
     // Rounded as f64, so the stored numbers read as typed (0.4, not 0.4000000059604645).
     let round = |v: f32| (f64::from(v) * 1000.0).round() / 1000.0;

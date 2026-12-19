@@ -222,6 +222,35 @@ the same commit. Format:
 - On sync: upstream changes to these adjustments' commands or dialogs: keep the live path first in
   each command (`adjust_as_smart_filter`) and the form hooks.
 
+### Distort effects (since 2026-12-19)
+- What: Magnus's review of Effects › Pixel › Distort (2026-12-19). Twirl, Pinch, Spherize and
+  Polar Coordinates failed with "invalid parameters" (their centre and size from 2026-12-16 were
+  never allowed by the parameter check); fixed. The centred distortions and Shear get on-image
+  handles whenever selected (centre, edge dots for the ellipse's size; Shear's curve points: drag,
+  press the curve to add, double-click to remove). ZigZag is shown as "Pond Ripple" (alias ZigZag)
+  and fills its ellipse. Ripple left the menu and Search: Wave does it, and search "Ripple" finds
+  Wave; Wave gained Horizontal/Vertical Scale, Phase (keyframe it to move the waves) and
+  Transparent edges, and re-renders only around an edit unless it wraps. Displace no longer opens
+  the file picker: Properties shows a Source menu (None, the document's layers, Browse…). A layer
+  source is read live at every render (painting it re-renders the Displace; a hidden layer works);
+  a browsed image is kept inside the effect. Offset copies whole rows (much faster on big layers)
+  and its Horizontal/Vertical fields sit in the form's label column like every other row.
+- Why: Magnus wants every Distort effect to work, have clear names and be editable on the image.
+- Files: engine `filters/validation.rs` (centre/size, Wave keys), `filters.rs` (Wave params, no
+  embedded map for a source layer), `filters_ext.rs` (Displace `sourceLayer`, spec),
+  `cmd/hr_displace_source.rs` (new: map from a layer, freshness key, `with_file`),
+  `cmd/hr_live_depth.rs` (scope carries the Displace map too), `cmd/smart_cmds/filters.rs`
+  (setParams drops the kept image for a source); algo `lib.rs` + `distort.rs` (Wave scale/phase,
+  halo), `distort2.rs` (Pond Ripple ellipse), `other.rs` (Offset rows); ui
+  `dialogs/hr_displace_ui.rs` (new), `dialogs/filter_dialog.rs` (Source row, Int rows in the label
+  column, Displace's %), `panels/hr_distort_handles.rs` (new), `panels/hr_fx_handles.rs`
+  (delegates), `panels/hr_fx_props.rs` (Browse…, hint), `dialogs/hr_shear_curve.rs` (shared
+  points), `menus/hr_effects_layout.rs` (Ripple removed), `hr_labels.rs` (names and aliases).
+- On sync: upstream changes to `FilterParams::Wave` or `distort::wave`: keep `scale_x/scale_y/phase`;
+  to Offset in `other.rs`: keep the row copy; to Displace's map resolving: keep the
+  `sourceLayer` branch in `filters_ext::resolve` and setParams.
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
+
 ### Light effects review (since 2026-12-19)
 - What: from Magnus's review of the Light effects (2026-12-19). Every effect page fits
   Properties at any width: dropdowns never widen their row, schema forms line their labels up in

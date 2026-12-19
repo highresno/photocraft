@@ -77,6 +77,11 @@ with `"destructive": true` edits pixels.
 - **Twirl, Pinch, Spherize, Zig Zag, Polar Coordinates and Radial Blur** (live) sit on their
   layer: they start at the layer's centre, sized to it, with a centre point to drag on the image
   and Radius X/Y settings; old files move to the layer's centre once (2026-12-15).
+- **Distort** (2026-12-19): the centred ones and Shear have on-image handles while selected
+  (centre + edge dots of the ellipse; Shear's curve points). ZigZag is shown as **Pond Ripple**.
+  Ripple is gone from the menu and Search: **Wave** does it (search "Ripple" finds Wave) and has
+  Scale and a Phase to animate. **Displace**'s Source menu picks a layer (read live) or an image
+  (Browse…, kept in the effect); adding it opens no file picker. **Offset** copies rows (fast).
 
 ## Why
 
@@ -133,6 +138,11 @@ with `"destructive": true` edits pixels.
   `refresh_live`) puts a stage's centre on its layer's content box once (marker `__hrCentre`),
   `bounds_for` gives the render its ellipse box (`smart_cmds/rendering.rs`), `defaults` fills a
   new effect's page (`filter_dialog::fields_for`). Params docs got `centerX/centerY/radiusX/radiusY`.
+- **Displace from a layer.** `cmd/hr_displace_source.rs`: `map_for` renders the `sourceLayer` over
+  the owner's artboard (empty = mid-grey) into `hr_live_depth`'s scope; `key` joins the stage key
+  and `stack_key`; `with_file` embeds a browsed image (`mapName`). Form: `dialogs/hr_displace_ui.rs`.
+- **Distort handles.** `panels/hr_distort_handles.rs`, reached from `hr_fx_handles` like the
+  light handles; Shear shares `hr_shear_curve::{points, store}`.
 - **Live Lens Blur depth.** `cmd/hr_live_depth.rs`: `depth_for` + `scope` (thread-local depth
   during one stage, `smart_cmds/rendering.rs`), `fill` (filters.rs), `stack_key` (freshness in
   `fx_layer_cmds.rs` and `hr_shown.rs`).
@@ -154,13 +164,13 @@ with `"destructive": true` edits pixels.
   - algo: `src/hr_flare.rs`, `src/hr_flare/{star,lens,dirt,image}.rs`,
     `src/hr_looks/{mod,guide,progressive,tonal,dither,scanlines,rim,volumetric,glow}.rs`,
     `src/hr_looks/{sprites,light_leak,bokeh,dust,kit,chroma,vignette,grain,glitch,vhs,text_art,fog}.rs`.
-  - engine: `src/hr_looks_cmds.rs`, `src/hr_light_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`,
+  - engine: `src/hr_looks_cmds.rs`, `src/hr_light_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`, `src/cmd/hr_displace_source.rs`,
     `src/cmd/hr_fx_centre.rs`, `src/cmd/hr_blur.rs`, `src/cmd/hr_fx_clock.rs` (Animate: frame into
     `__hrFrame`), `src/cmd/hr_fx_presets.rs` (camera/retro presets), `src/cmd/hr_text_art.rs` (glyph
     atlas, Dither ASCII → Text Art).
   - ml: `src/depth.rs` (Depth Anything V2 small).
   - ui-egui: `src/dialogs/hr_flare_pins.rs`, `src/panels/hr_blur_ui.rs`, `src/panels/hr_light_ui.rs`,
-    `src/panels/hr_light_handles.rs`, `src/panels/hr_film_ui.rs` (hidden fields, which handles show),
+    `src/panels/hr_light_handles.rs`, `src/panels/hr_distort_handles.rs`, `src/dialogs/hr_displace_ui.rs`, `src/panels/hr_film_ui.rs` (hidden fields, which handles show),
     `src/panels/hr_fx_presets.rs` (the one Preset rule: Image Trace, Light Leak/Bokeh/Dust, camera/retro).
 - **Hook points in upstream files** (`git grep -n "fork(pixel-effects"`):
   - algo `lib.rs`: module lines, `FilterParams::{HrLook, HrLensFlare}`, `renders_from_nothing`,

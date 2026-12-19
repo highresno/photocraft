@@ -394,6 +394,8 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
                     let hint = if crate::panels::hr_light_handles::owns(&state.fields) {
                         // fork(pixel-effects): their handles show while the effect is selected (UPSTREAM.md › Light Leak, Bokeh and Dust)
                         crate::panels::hr_light_handles::hint(&state.fields)
+                    } else if crate::panels::hr_distort_handles::owns(&state.fields) {
+                        crate::panels::hr_distort_handles::hint(&state.fields) // fork(pixel-effects): UPSTREAM.md › Distort effects
                     } else if overlay_open(&ctx) {
                         tl!("Drag the handle on the image to move the point.")
                     } else {
