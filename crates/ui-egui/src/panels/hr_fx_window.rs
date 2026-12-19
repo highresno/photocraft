@@ -44,7 +44,7 @@ fn row_pick_id() -> egui::Id {
 }
 
 /// The effect row selected in Layers (layer, effect index), as [`note_row_pick`] last saw it.
-fn row_pick(ctx: &egui::Context) -> Option<crate::smart_ui::FilterDrag> {
+pub(crate) fn row_pick(ctx: &egui::Context) -> Option<crate::smart_ui::FilterDrag> {
     ctx.data(|d| d.get_temp::<Option<crate::smart_ui::FilterDrag>>(row_pick_id())).flatten()
 }
 

@@ -85,8 +85,8 @@ pub(crate) fn source_row(ui: &mut egui::Ui, f: &mut Map<String, Value>, col: f32
     }
     choices.push((-3, tl!("Browse…")));
     ui.horizontal(|ui| {
-        crate::widgets::column_label(ui, tl!("Source"), col);
-        crate::widgets::dropdown_literal(ui, "hr-displace-source", tl!("Source"), &mut cur, &choices, ui.available_width().min(190.0));
+        crate::widgets::form_label(ui, tl!("Source"), col);
+        crate::widgets::dropdown_literal(ui, "hr-displace-source", tl!("Source"), &mut cur, &choices, ui.available_width());
     });
     if cur == before {
         return;

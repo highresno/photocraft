@@ -239,6 +239,26 @@ pub(super) struct FilterState {
     pub(super) fresh: bool,
 }
 
+/// fork(live-effects): the fields of the effect page Properties shows (Replace Color's eyedropper
+/// writes its samples here; UPSTREAM.md › Light effects review).
+pub(crate) fn filter_fields(ctx: &egui::Context) -> Option<Map<String, Value>> {
+    let sel = ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id()))?;
+    // Only while that effect's row is still the one selected in Layers.
+    if crate::panels::hr_fx_window::row_pick(ctx) != Some((sel.0, Some(sel.1))) {
+        return None;
+    }
+    ctx.data(|d| d.get_temp::<FilterState>(filter_state_id())).filter(|s| (s.layer, s.index) == sel).map(|s| s.fields)
+}
+
+pub(crate) fn set_filter_fields(ctx: &egui::Context, fields: Map<String, Value>) {
+    ctx.data_mut(|d| {
+        if let Some(mut s) = d.get_temp::<FilterState>(filter_state_id()) {
+            s.fields = fields;
+            d.insert_temp(filter_state_id(), s);
+        }
+    });
+}
+
 /// Select live filter `index` of `layer` and bring the Properties panel up to show it.
 pub(crate) fn reveal_filter(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerId, index: usize) {
     clear(ctx);

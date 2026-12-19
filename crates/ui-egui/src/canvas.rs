@@ -832,7 +832,8 @@ fn handle_dialog_canvas_input(app: &mut PhotocraftApp, input: DialogCanvasInput<
     // and the middle button still pan. Pickers sample committed data (the colour composite
     // or Curves/Levels' targeted gray plane), never the reduced adjustment preview.
     let curves_picking = crate::adjust_dialog::picker_armed(app);
-    let replace_picking = crate::filter_dialog::color_eyedropper_armed(app);
+    let props_picking = crate::filter_dialog::props_eyedropper_armed(input.ctx); // fork(live-effects): Replace Color in Properties
+    let replace_picking = crate::filter_dialog::color_eyedropper_armed(app) || props_picking;
     let picking = input.primary && (crate::color_picker_ui::eyedrop_top(app).is_some() || curves_picking || replace_picking); // fork(colour): eyedrop_top
     let range_picking =
         input.primary && app.ui.dialogs.last().is_some_and(|d| crate::color_range_ui::owns(&d.fields) && crate::color_range_ui::controls(&d.fields).sampling);
@@ -960,7 +961,10 @@ fn handle_dialog_canvas_input(app: &mut PhotocraftApp, input: DialogCanvasInput<
             if curves_picking {
                 crate::adjust_dialog::sample_at(app, d[0], d[1]);
             } else if replace_picking {
-                crate::filter_dialog::color_eyedropper_sample(app, d[0], d[1], input.ctx.input(|i| i.modifiers));
+                let mods = input.ctx.input(|i| i.modifiers);
+                if !crate::filter_dialog::color_eyedropper_sample(app, d[0], d[1], mods) {
+                    crate::filter_dialog::props_eyedropper_sample(app, input.ctx, d[0], d[1], mods);
+                }
             } else {
                 crate::color_picker_ui::sample_at(app, d[0], d[1]);
             }
@@ -2538,7 +2542,7 @@ pub fn canvas_view(app: &mut PhotocraftApp, ui: &mut egui::Ui, idx: usize, rect:
     // Under an open dialog the canvas widget is inert, but the image still pans and zooms.
     // fork(live-effects): a live effect's settings window with handles on the image (UPSTREAM.md › Live Effects).
     crate::panels::hr_fx_props::note_canvas(&ctx, rect);
-    let under_dialog = !app.ui.dialogs.is_empty() || crate::panels::hr_fx_props::canvas_handles_active(&ctx);
+    let under_dialog = !app.ui.dialogs.is_empty() || crate::panels::hr_fx_props::canvas_handles_active(&ctx) || crate::filter_dialog::props_eyedropper_armed(&ctx);
     let free_hover = under_dialog && crate::dialogs::free_pointer_over(&ctx, rect).is_some();
     // A press on the canvas while a tool letter is held makes that tool temporary (#2672).
     if !under_dialog && ctx.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| rect.contains(p))) {

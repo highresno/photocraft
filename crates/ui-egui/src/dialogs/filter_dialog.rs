@@ -1023,6 +1023,33 @@ pub(crate) fn color_eyedropper_sample(app: &mut PhotocraftApp, x: f64, y: f64, m
     };
     let Some(rgb) = crate::canvas::composite_color(app, x, y) else { return true };
     let Some(mut f) = app.ui.dialogs.last().map(|d| d.fields.clone()) else { return true };
+    eyedrop_into(app, &mut f, rgb, x, y, mods);
+    if let Some(d) = app.ui.dialog_mut(id) {
+        d.fields = f;
+    }
+    true
+}
+
+/// fork(live-effects): Replace Color's eyedroppers on its Properties page: armed there, the image
+/// is the eyedropper as it is for the dialog (Magnus 2026-12-19; UPSTREAM.md › Light effects review).
+pub(crate) fn props_eyedropper_armed(ctx: &egui::Context) -> bool {
+    crate::panels::hr_fx_props::filter_fields(ctx).is_some_and(|f| props_eyedropper_owns(&f))
+}
+
+fn props_eyedropper_owns(f: &Map<String, Value>) -> bool {
+    f.get("__command").and_then(Value::as_str) == Some(REPLACE_COLOR) && f.get(COLOR_EYEDROPPER).and_then(Value::as_bool) == Some(true)
+}
+
+/// [`color_eyedropper_sample`] into the Properties page's fields.
+pub(crate) fn props_eyedropper_sample(app: &mut PhotocraftApp, ctx: &egui::Context, x: f64, y: f64, mods: egui::Modifiers) -> bool {
+    let Some(mut f) = crate::panels::hr_fx_props::filter_fields(ctx).filter(props_eyedropper_owns) else { return false };
+    let Some(rgb) = crate::canvas::composite_color(app, x, y) else { return true };
+    eyedrop_into(app, &mut f, rgb, x, y, mods);
+    crate::panels::hr_fx_props::set_filter_fields(ctx, f);
+    true
+}
+
+fn eyedrop_into(app: &mut PhotocraftApp, f: &mut Map<String, Value>, rgb: [f32; 3], x: f64, y: f64, mods: egui::Modifiers) {
     let tool = f.get("__tool").and_then(Value::as_str);
     let sample = !mods.shift && !mods.alt && tool.is_none_or(|t| t == "sample");
     // A first Add to Sample, before any sample, starts from the clicked colour too: one point
@@ -1034,14 +1061,10 @@ pub(crate) fn color_eyedropper_sample(app: &mut PhotocraftApp, x: f64, y: f64, m
     }
     // Where it was picked: Localized Color Clusters match the colour near this point (#4457);
     // added and subtracted samples go to `points` / `subtractPoints` in click order.
-    crate::color_range_ui::pick(app, &mut f, [x, y], mods);
+    crate::color_range_ui::pick(app, f, [x, y], mods);
     if let Some(order) = f.get("__order").cloned() {
         f.insert("order".into(), order);
     }
-    if let Some(d) = app.ui.dialog_mut(id) {
-        d.fields = f;
-    }
-    true
 }
 
 /// The Color Picker of Replace Color's Result swatch writes here (#6278).
@@ -1088,7 +1111,7 @@ fn replace_color_result(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
 }
 
 /// Match Color samples a layer from its Source document, or the merged image by default.
-fn match_color_layer(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
+fn match_color_layer(ui: &mut egui::Ui, f: &mut Map<String, Value>, col: f32) {
     let source = f.get("source").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok());
     let layers = source.and_then(|i| f.get("__sourceLayers")?.as_array()?.get(i)?.as_array());
     let enabled = layers.is_some();
@@ -1100,8 +1123,8 @@ fn match_color_layer(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     let changed = ui
         .add_enabled_ui(enabled, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!("Source Layer")).color(Tokens::get(ui.ctx()).text_dim));
-                crate::widgets::dropdown_literal(ui, "match-color-source-layer", tl!("Source Layer"), &mut selected, &choices, 170.0)
+                crate::widgets::form_label(ui, tl!("Source Layer"), col);
+                crate::widgets::dropdown_literal(ui, "match-color-source-layer", tl!("Source Layer"), &mut selected, &choices, ui.available_width())
             })
             .inner
         })
@@ -1236,22 +1259,29 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     crate::hr_trace_ui::sync_preset(&cmd, f); // fork(image-trace): Image Trace presets fill the fields
     crate::panels::hr_fx_presets::sync(&cmd, f); // fork(pixel-effects): effect presets (Light Leak, Bokeh, Dust, camera and retro)
     crate::panels::hr_light_ui::sync(&cmd, f); // fork(pixel-effects): a new seed places the leaks (UPSTREAM.md › Light Leak, Bokeh and Dust)
-    crate::panels::hr_blur_ui::type_row(ui, f); // fork(pixel-effects): UPSTREAM.md › One Blur effect
-    if cmd == crate::dialogs::hr_lights::LIGHTING {
-        crate::dialogs::hr_lights::chooser(ui, f); // fork(pixel-effects): pick which light the fields edit
-    }
     // fork(pixel-effects): a Blur type's form: its order, ranges and names (UPSTREAM.md › One Blur effect)
     let label = |key: &str| crate::panels::hr_blur_ui::label(&cmd, key).unwrap_or_else(|| label(key));
-    // fork(live-effects): one right-aligned label column for the rows with a label in front (choices,
+    // fork(live-effects): one label column (labels left, controls filling to the right edge) for the rows with a label in front (choices,
     // documents, text), so their controls line up in any panel width (Magnus, 2026-12-19).
     let rows = crate::panels::hr_blur_ui::arrange(&cmd, parse_spec(&spec));
-    let row_labels: Vec<String> =
+    let mut row_labels: Vec<String> =
         rows.iter()
             .filter(|p| matches!(p.kind, Kind::Choice { .. } | Kind::Document | Kind::Text | Kind::Int { .. }) || crate::dialogs::hr_displace_ui::is_source(&cmd, &p.key))
             .map(|p| if crate::dialogs::hr_displace_ui::is_source(&cmd, &p.key) { tl!("Source").to_string() } else { label(&p.key) })
             .collect();
+    // fork(live-effects): rows drawn outside the loop join the column too (Blur's Type, Match Color's Source Layer).
+    if crate::panels::hr_blur_ui::current(f).is_some() {
+        row_labels.push(tl!("Type").to_string());
+    }
+    if cmd == MATCH_COLOR {
+        row_labels.push(tl!("Source Layer").to_string());
+    }
     let refs: Vec<&str> = row_labels.iter().map(String::as_str).collect();
     let col = crate::widgets::label_column_width(ui, &refs, 0.0, (ui.available_width() * 0.4).max(60.0));
+    crate::panels::hr_blur_ui::type_row(ui, f, col); // fork(pixel-effects): UPSTREAM.md › One Blur effect
+    if cmd == crate::dialogs::hr_lights::LIGHTING {
+        crate::dialogs::hr_lights::chooser(ui, f); // fork(pixel-effects): pick which light the fields edit
+    }
     for p in rows {
         if crate::hr_trace_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(image-trace): Image Trace shows only the fields its mode uses
@@ -1368,7 +1398,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             }
             Kind::Choice { options, default } => {
                 ui.horizontal(|ui| {
-                    crate::widgets::column_label(ui, &label(&p.key), col);
+                    crate::widgets::form_label(ui, &label(&p.key), col);
                     let initial = default.as_deref().or_else(|| options.first().map(String::as_str)).unwrap_or("");
                     let mut cur = f.get(&p.key).and_then(Value::as_str).unwrap_or(initial).to_string();
                     let labels: Vec<String> = options.iter().map(|o| choice_label(o)).collect();
@@ -1434,9 +1464,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                         && !lists_installed
                         && !photocraft_engine::cmd::hr_distort_edges::is_edges(&cmd, &p.key)
                     {
-                        crate::widgets::segmented(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut cur, &opts, Some(ui.available_width().min(260.0)));
+                        crate::widgets::segmented(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut cur, &opts, Some(ui.available_width()));
                     } else {
-                        crate::widgets::dropdown(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut cur, &opts, 170.0);
+                        crate::widgets::dropdown(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut cur, &opts, ui.available_width());
                     }
                     if folder_lut {
                         cur = pick_folder_lut(f, cur, was_folder);
@@ -1461,8 +1491,8 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             Kind::Text => {
                 let mut v = f.get(&p.key).and_then(Value::as_str).unwrap_or_default().to_string();
                 ui.horizontal(|ui| {
-                    let lp = crate::widgets::column_label(ui, &label(&p.key), col);
-                    ui.add(egui::TextEdit::singleline(&mut v).desired_width(200.0f32.min(ui.available_width()))).labelled_by(lp.id);
+                    let lp = crate::widgets::form_label(ui, &label(&p.key), col);
+                    ui.add(egui::TextEdit::singleline(&mut v).desired_width(ui.available_width())).labelled_by(lp.id);
                     // Install Plug-in…: pick the .wasm file instead of typing its path (#7531).
                     if cmd == "plugin.install" && p.key == "path" && crate::widgets::secondary_button(ui, tl!("Browse…"), 0.0).clicked() {
                         f.insert(crate::dialogs::BROWSE_FIELD.into(), json!(p.key));
@@ -1482,8 +1512,8 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 let mut opts: Vec<(String, &str)> = vec![("-1".to_string(), tl!("None"))];
                 opts.extend(names.iter().enumerate().map(|(i, n)| (i.to_string(), n.as_str())));
                 ui.horizontal(|ui| {
-                    crate::widgets::column_label(ui, &label(&p.key), col);
-                    crate::widgets::dropdown(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut sel, &opts, 170.0);
+                    crate::widgets::form_label(ui, &label(&p.key), col);
+                    crate::widgets::dropdown(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut sel, &opts, ui.available_width());
                 });
                 let selected = sel.parse::<i64>().ok().filter(|i| *i >= 0).unwrap_or(-1);
                 if cmd == MATCH_COLOR && p.key == "source" && selected != cur {
@@ -1507,7 +1537,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 });
                 f.insert(p.key, json!(vals.iter().map(|v| v.round() as i64).collect::<Vec<_>>()));
             }
-            Kind::Json if cmd == MATCH_COLOR && p.key == "sourceLayer" => match_color_layer(ui, f),
+            Kind::Json if cmd == MATCH_COLOR && p.key == "sourceLayer" => match_color_layer(ui, f, col),
             // fork(pixel-effects): Clouds, Fibers, Tiles and Pointillize colours get a swatch (hr_json_colour).
             // fork(pixel-effects): Shear's curve gets its editor (hr_shear_curve).
             Kind::Json if cmd == crate::dialogs::hr_lights::LIGHTING && p.key == "lights" => crate::dialogs::hr_lights::sync(f),
@@ -1567,7 +1597,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                 // (Offset's Horizontal/Vertical; UPSTREAM.md › Distort effects).
                 let unit = if is_pixel_param_of(&cmd, &p.key) { "px" } else { "" };
                 ui.horizontal(|ui| {
-                    crate::widgets::column_label(ui, &label(&p.key), col);
+                    crate::widgets::form_label(ui, &label(&p.key), col);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         // A seed gets a fresh random value in one click (#5710): Clouds, Add Noise,
                         // Fibers… then render a new pattern, as each run of Photoshop's does.

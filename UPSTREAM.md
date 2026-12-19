@@ -344,6 +344,15 @@ the same commit. Format:
 - Text Art's Characters field shows for ASCII as well as Custom, and ASCII draws the characters
   typed there (sorted by ink), else its default set (Magnus 2026-12-19). Files: engine
   `cmd/hr_text_art.rs`, ui `panels/hr_film_ui.rs`.
+- Effect forms: labels on the left, controls lined up on the right (Magnus 2026-12-19). The
+  schema form (`filter_dialog::body`) draws its label column with `widgets::form_label`
+  (left-aligned; `column_label` stays right-aligned for upstream's dialogs) and dropdowns, segmented
+  buttons and text fields fill to the right edge. Blur's Type, Match Color's Source Layer and
+  Displace's Source join the column. Files: `widgets/label_column.rs`, `dialogs/filter_dialog.rs`,
+  `panels/hr_blur_ui.rs` (`type_row` takes the column), `dialogs/hr_displace_ui.rs`, `dialogs/blur_pins.rs`.
+- Replace Color's eyedroppers work from Properties (Magnus 2026-12-19): armed there, the image is
+  the eyedropper while that effect's row is selected (`filter_dialog::props_eyedropper_armed` /
+  `props_eyedropper_sample`, `hr_fx_props::filter_fields`, hooks in `canvas.rs`).
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md),
   [docs/fork/live-effects.md](docs/fork/live-effects.md)
 

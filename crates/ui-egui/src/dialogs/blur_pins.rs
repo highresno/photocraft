@@ -443,7 +443,7 @@ pub fn remove_selected(fields: &mut Map<String, Value>) -> bool {
 
 /// The dialog body: the selected pin's amount, how to edit the pins, and Preview.
 pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
-    crate::panels::hr_blur_ui::type_row(ui, f); // fork(pixel-effects): UPSTREAM.md › One Blur effect
+    crate::panels::hr_blur_ui::type_row(ui, f, crate::widgets::label_column_width(ui, &[tl!("Type")], 0.0, 200.0)); // fork(pixel-effects): UPSTREAM.md › One Blur effect
     if super::hr_flare_pins::owns(f) {
         return super::hr_flare_pins::body(ui, f); // fork(pixel-effects): UPSTREAM.md › Lens Flare
     }

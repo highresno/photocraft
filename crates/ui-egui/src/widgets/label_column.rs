@@ -52,3 +52,21 @@ pub fn column_label_padded(ui: &mut Ui, text: &str, width: f32, gap: f32) -> Res
     ui.painter().galley(at.min, galley, t.text_dim);
     if elided { resp.on_hover_text(text) } else { resp }
 }
+
+/// fork(live-effects): an effect form's label: left-aligned in its `width`-wide column, so the
+/// control after it starts at the same x on every row and fills to the right edge (Magnus
+/// 2026-12-19: text on the left, controls lined up on the right; UPSTREAM.md › Light effects review).
+pub fn form_label(ui: &mut Ui, text: &str, width: f32) -> Response {
+    let t = Tokens::get(ui.ctx());
+    let width = width.max(0.0);
+    let gap = LABEL_COLUMN_GAP.min(width);
+    let (r, resp) = ui.allocate_exact_size(vec2(width, ROW_H), Sense::hover());
+    if text.is_empty() {
+        return resp;
+    }
+    let galley = crate::tab_strip::elided(ui, text, label_font(), t.text_dim, width - gap);
+    let elided = galley.elided;
+    let at = Align2::LEFT_CENTER.anchor_size(pos2(r.left(), r.center().y), galley.size());
+    ui.painter().galley(at.min, galley, t.text_dim);
+    if elided { resp.on_hover_text(text) } else { resp }
+}

@@ -19,7 +19,7 @@ use crate::canvas::ViewXform;
 const REQUEST: &str = "__hrBlurTo";
 
 /// The Blur type of `fields` (by their command).
-fn current(fields: &Map<String, Value>) -> Option<&'static BlurType> {
+pub(crate) fn current(fields: &Map<String, Value>) -> Option<&'static BlurType> {
     fields.get("__command").and_then(Value::as_str).and_then(hr_blur::type_of)
 }
 
@@ -170,9 +170,8 @@ pub(crate) fn section(ui: &mut egui::Ui, command: &str, key: &str) -> bool {
 }
 
 /// The Type dropdown, at the top of a Blur's settings.
-pub(crate) fn type_row(ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
+pub(crate) fn type_row(ui: &mut egui::Ui, fields: &mut Map<String, Value>, col: f32) {
     let Some(cur) = current(fields) else { return };
-    let t = crate::theme::Tokens::get(ui.ctx());
     let mut key = cur.key.to_string();
     let options: Vec<(String, &str)> = TYPES.iter().map(|b| (b.key.to_string(), b.label)).collect();
     let starts = |k: &String| {
@@ -180,8 +179,8 @@ pub(crate) fn type_row(ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
         i > 0 && TYPES.get(i - 1).zip(TYPES.get(i)).is_some_and(|(a, b)| a.group != b.group)
     };
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(tl!("Type")).color(t.text_dim));
-        crate::widgets::dropdown_grouped(ui, "hr-blur-type", tl!("Type"), &mut key, &options, 170.0, starts);
+        crate::widgets::form_label(ui, tl!("Type"), col);
+        crate::widgets::dropdown_grouped(ui, "hr-blur-type", tl!("Type"), &mut key, &options, ui.available_width(), starts);
     });
     ui.add_space(4.0);
     if key != cur.key {
