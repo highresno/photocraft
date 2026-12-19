@@ -322,6 +322,10 @@ pub fn body(
                 }
                 dismiss_popup(&hardness);
             }
+            // fork(brushes): Flow under Hardness where the tool has one (UPSTREAM.md › Brush shortcuts and popup).
+            if let Some(flow) = crate::hr_brush_popup::flow_row(ui, b) {
+                dismiss_popup(&flow);
+            }
         });
     });
     // fork(brushes): the active brush row and the folding library (UPSTREAM.md › Brush shortcuts and

@@ -22,7 +22,8 @@ Slug: `brushes` · Code tag: `fork(brushes)` · Last reviewed: 2026-12-19
 - **The pointer returns** to where an Alt+, Shift+ or Ctrl+right-drag began when the drag ends, so the
   brush is where it was. (UPSTREAM.md › Brush resize keeps the brush in place)
 - **The brush popup** (right-click with a brush, or the options-bar brush chip; Photoshop's Brush
-  Preset picker) starts small: the tip's angle widget, Size, Hardness (round tips), an **active
+  Preset picker) starts small: the tip's angle widget, Size, Hardness (round tips), **Flow**
+  (tools with flow, since 2026-12-19), an **active
   brush row** (tip, live stroke preview and preset name) and a folded **Brushes** row with the preset count. A click on the Brushes row unfolds
   the library with every group and folder closed; a click on the active brush row unfolds it with
   only the current preset's group open. Folded, the popup is about 290 × 310 points and has no
@@ -62,10 +63,11 @@ Slug: `brushes` · Code tag: `fork(brushes)` · Last reviewed: 2026-12-19
 - 2026-12-07: he wanted to see the colour he paints with inside the brush circle.
 - 2026-12-19: he got a different brush on the Eraser than on the Brush and wants them the same.
 - 2026-12-19: he wanted hardness and flow each on their own drag (Shift and Ctrl), the size drag
-  to be the size only.
+  to be the size only, and Flow in the popup.
 - Must keep working through any sync: the four popup behaviours (folded start, active row, Colors
   row, compact size), Shift+right-drag = hardness, Ctrl+right-drag = flow without the Move tool,
-  size-only Alt drags, the one-value readout, the pointer return, the filled cursor.
+  size-only Alt drags, the one-value readout, the popup's Flow row, the pointer return, the filled
+  cursor.
 
 ## How it works
 
@@ -85,8 +87,9 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
   while the right button is down.
   `warp_back` sends `ViewportCommand::CursorPosition` to the anchor on release (and from
   `release_stale`).
-- **Popup**: upstream's `brush_picker::body` draws it; it calls `hr_brush_popup::active_row`
-  and `library_toggle`. (`hr_brush_popup::apply` and `ColorPick` now serve the colour wheel's
+- **Popup**: upstream's `brush_picker::body` draws it; it calls `hr_brush_popup::flow_row`
+  (shown when `paint_mouse.rs` `show_picker` set `set_flow_row` from `brush_resize::has_flow`),
+  `active_row` and `library_toggle`. (`hr_brush_popup::apply` and `ColorPick` now serve the colour wheel's
   Switch/Default buttons.) The fold state is an egui temp
   value (`library_id`), cleared by `brush_picker::open` (`reset`). `paint_mouse.rs` `show_picker`
   sizes the popup: `hr_brush_popup::library_shown` decides compact (`FOLDED_W`, `FOLDED_H`) or
@@ -117,12 +120,12 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
 ## Files
 
 - **Own files** (delete on removal):
-  - `crates/ui-egui/src/tools/hr_brush_popup.rs` - active brush row, folding library,
+  - `crates/ui-egui/src/tools/hr_brush_popup.rs` - Flow row, active brush row, folding library,
     compact size, `apply` for the wheel's Switch/Default; unit tests at the bottom.
   - `crates/ui-egui/src/tools/hr_shared_eraser_brush.rs` - the Eraser's brush slot and its
     tests (`cargo test -p photocraft-ui-egui --lib hr_shared_eraser`).
   - `crates/ui-egui/src/hr_brush_tests.rs` - Shift/Ctrl/Alt+right-drags, Shift/Ctrl+right-click,
-    wheel Switch/Default and folding (`cargo test -p photocraft-ui-egui --lib hr_brush`).
+    the Flow row, wheel Switch/Default and folding (`cargo test -p photocraft-ui-egui --lib hr_brush`).
 - **Hook points in upstream files** (`git grep -n "fork(brushes)"`):
   - `crates/ui-egui/src/tools/brush_resize.rs` - `Resize::value`, `DragValue`,
     `is_hardness_gesture`, `is_flow_gesture`, `drag_value`, `has_flow`, `live`, `hardened`, the
@@ -130,11 +133,11 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
     `brush_resize/tests.rs` and `brush_hud_rate_tests.rs` changed for the size-only drag (marked
     `fork(brushes)`).
   - `crates/ui-egui/src/canvas/paint_mouse.rs` - Shift/Ctrl+right arm the resize, a drag skips
-    the blend mode menu; compact size, no grip while folded, colours passed to
+    the blend mode menu; the Flow row flag; compact size, no grip while folded, colours passed to
     `body`.
   - `crates/ui-egui/src/input/hold_keys.rs` - `hr_right_with_brush` in `cmd_move_held`.
   - `crates/ui-egui/src/tools/brush_picker.rs` - `Pick::Color`, `closes`, `open` (fold), `apply`,
-    `body`'s `colors` argument, min height only when unfolded, the three popup calls.
+    `body`'s `colors` argument, min height only when unfolded, the popup calls (Flow row too).
   - `crates/ui-egui/src/panels/brush_preview.rs` - reach-based sizing in `preview_pixels`,
     `tip_alpha`.
   - `crates/ui-egui/src/tools/brush_cursor.rs` - `cursor`'s `fill` argument.
@@ -219,7 +222,7 @@ working beside upstream's picker.
 - 2026-12-07: Brush cursor filled with the colour.
 - 2026-12-17: shaped tips ignore the hardness drag; filled cursor uses the shared display colour
 - 2026-12-19: Shift+right-drag = hardness, Ctrl+right-drag = flow, Alt drags size only, one-value
-  readout.
+  readout, Flow row in the popup.
   (`cursors::display_color`) and has a test; four upstream brush picker tests switched on again.
 - 2026-12-19: Brush cursor fill fades with the hardness (test `filled_circle_fades_with_the_falloff`).
 - 2026-12-19: the brush cursor stays and changes live during a right-drag; grey fill for the other

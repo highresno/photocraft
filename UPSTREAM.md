@@ -3261,10 +3261,13 @@ the same commit. Format:
   change the size only** (upstream also changes the hardness, or opacity, vertically; so the
   "Vary Round Brush Hardness on HUD" preference no longer affects the canvas drag; Select and
   Mask and Liquify keep upstream's drag). Each drag's readout shows only its value. Plain
-  Shift/Ctrl+right-clicks keep the blend mode menu and the layer list. Files: `brush_resize.rs`
-  (`DragValue`, `is_flow_gesture`, `drag_value`, `has_flow`, `live`, `update`, `draw`) and its
-  upstream `tests.rs` (size-only expectations), `brush_hud_rate_tests.rs` (size-only readout),
-  `paint_mouse.rs`, `hold_keys.rs` (comment), `hr_brush_tests.rs`. On sync: if upstream changes its HUD drag, keep ours one value per drag.
+  Shift/Ctrl+right-clicks keep the blend mode menu and the layer list. The brush popup has a
+  **Flow** row under Hardness for the same tools. Files: `brush_resize.rs` (`DragValue`,
+  `is_flow_gesture`, `drag_value`, `has_flow`, `live`, `update`, `draw`) and its upstream
+  `tests.rs` (size-only expectations), `brush_hud_rate_tests.rs` (size-only readout),
+  `paint_mouse.rs`, `hold_keys.rs` (comment), `hr_brush_popup.rs` (`set_flow_row`,
+  `flow_row`), `brush_picker.rs` (one call), `hr_brush_tests.rs`. On sync: if upstream changes
+  its HUD drag, keep ours one value per drag.
 - On sync: keep all four behaviours. If upstream reworks the brush picker, the right-button
   gestures or Ctrl's temporary Move tool, re-apply them on top of the new code (ask Magnus only
   if upstream now offers its own version of the same thing). Test:

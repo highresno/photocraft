@@ -1,7 +1,7 @@
 //! fork(brushes): Magnus's brush shortcuts and popup (UPSTREAM.md › Brush shortcuts and popup).
 //! Shift+right-drag with the Brush changes its hardness and Ctrl+right-drag its flow (and nothing
 //! else); plain Shift/Ctrl+right-clicks keep the blend mode menu and the layer list; the Brush
-//! Preset picker starts folded.
+//! Preset picker starts folded and has a Flow row where the tool has flow.
 
 use egui::{Modifiers, PointerButton, Pos2, vec2};
 use egui_kittest::Harness;
@@ -167,6 +167,11 @@ fn drag_rate_bounds_and_gestures() {
 
 /// The picker body: folded, Size/Hardness and the active brush only; unfolded, the library too.
 fn picker(open: bool) -> Harness<'static, Vec<crate::brush_picker::Pick>> {
+    picker_with(open, false)
+}
+
+/// [`picker`], with the Flow row asked for (`flow`) as the canvas does for tools with flow.
+fn picker_with(open: bool, flow: bool) -> Harness<'static, Vec<crate::brush_picker::Pick>> {
     let size = vec2(crate::brush_picker::DEFAULT_SIZE[0], crate::brush_picker::DEFAULT_SIZE[1]);
     let mut h = Harness::builder().with_size(vec2(600.0, 700.0)).build_ui_state(
         move |ui, picks: &mut Vec<crate::brush_picker::Pick>| {
@@ -175,6 +180,7 @@ fn picker(open: bool) -> Harness<'static, Vec<crate::brush_picker::Pick>> {
                 return;
             }
             crate::hr_brush_popup::set_library_open(ui.ctx(), open);
+            crate::hr_brush_popup::set_flow_row(ui.ctx(), flow);
             let mut brush = photocraft_engine::BrushSettings::default();
             let mut list = crate::brush_picker::list_state();
             picks.extend(crate::brush_picker::body(ui, &mut brush, &[], None, &mut list, size));
@@ -195,6 +201,21 @@ fn the_picker_has_no_colours_row_and_starts_folded() {
     assert!(h.query_by_label("New Brush Preset").is_none(), "folded: no library");
     let h = picker(true);
     assert!(h.query_by_label("New Brush Preset").is_some(), "unfolded: the library");
+}
+
+#[test]
+fn the_picker_shows_flow_only_where_the_tool_has_flow() {
+    let h = picker_with(false, true);
+    assert!(h.query_all_by_label("Flow").next().is_some(), "Flow under Hardness");
+    assert!(h.query_all_by_label("Hardness").next().is_some());
+    let h = picker_with(false, false);
+    assert!(h.query_all_by_label("Flow").next().is_none(), "no Flow row without flow");
+    // The canvas asks for it by tool: the Brush has flow, the Pencil none.
+    let app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
+    assert!(crate::brush_resize::has_flow(&app, Tool::Brush));
+    assert!(crate::brush_resize::has_flow(&app, Tool::CloneStamp));
+    assert!(!crate::brush_resize::has_flow(&app, Tool::Pencil));
+    assert!(!crate::brush_resize::has_flow(&app, Tool::QuickSelection));
 }
 
 #[test]

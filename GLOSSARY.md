@@ -142,7 +142,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 
 | UI name | Code name | Where | Old UI names / notes |
 |---|---|---|---|
-| Brush popup (right-click with a brush: Size, Hardness, active brush, folding Brushes library; colour wheel with Switch/Default beside it) | Brush Preset picker, `brush_picker`, `hr_brush_popup` (`library_open`, `active_row`), `hr_brush_wheel` | `tools/brush_picker.rs`, `tools/hr_brush_popup.rs`, docs/fork/brushes.md | Photoshop: Brush Preset picker |
+| Brush popup (right-click with a brush: Size, Hardness, Flow, active brush, folding Brushes library; colour wheel with Switch/Default beside it) | Brush Preset picker, `brush_picker`, `hr_brush_popup` (`library_open`, `active_row`), `hr_brush_wheel` | `tools/brush_picker.rs`, `tools/hr_brush_popup.rs`, docs/fork/brushes.md | Photoshop: Brush Preset picker |
 | Hardness drag (Shift+right-drag) | `brush_resize::is_hardness_gesture`, `DragValue::Hardness` | `tools/brush_resize.rs` | size drag is Alt+right-drag (size only here); Ctrl+right-drag until 2026-12-19 |
 | Flow drag (Ctrl+right-drag) | `brush_resize::is_flow_gesture`, `DragValue::Flow`, `has_flow` | `tools/brush_resize.rs`, `input/hold_keys.rs` | Photoshop: none (Flow is in the options bar) |
 | Brush cursor colour fill | `Shape::FilledCircle`, `tool_cursor::filled_circle`, `canvas::hr_brush_fill` | `canvas/tool_cursor.rs`, `tools/brush_cursor.rs` | Brush and Color Replacement colour; other painting tools grey (`Tokens::hr_cursor_neutral_fill`) |

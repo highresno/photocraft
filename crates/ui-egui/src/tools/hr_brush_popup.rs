@@ -10,6 +10,9 @@
 //!   picker is small: just Size, Hardness and the active brush. A click on the "Brushes" row unfolds
 //!   it, with every group and folder closed.
 //!
+//! - A Flow row under Hardness, for the tools that paint with flow (Magnus 2026-12-19), the value
+//!   Ctrl+right-drag changes ([`flow_row`]).
+//!
 //! Everything here is drawn by [`crate::brush_picker::body`] and runs as [`Pick`]s through
 //! [`crate::brush_picker::apply`], so each change is a journaled command (Rule 1).
 
@@ -79,6 +82,30 @@ pub fn set_library_open(ctx: &egui::Context, open: bool) {
 /// A new opening of the picker starts with the library folded.
 pub fn reset(ctx: &egui::Context) {
     ctx.data_mut(|d| d.remove_temp::<bool>(library_id()));
+}
+
+fn flow_id() -> egui::Id {
+    crate::brush_picker::picker_id().with("hr-flow-row")
+}
+
+/// Show a Flow row under Hardness? The canvas sets it each frame for the tool the picker is open
+/// for ([`crate::brush_resize::has_flow`]), so it shows only where Ctrl+right-drag changes flow.
+pub fn set_flow_row(ctx: &egui::Context, shown: bool) {
+    ctx.data_mut(|d| d.insert_temp(flow_id(), shown));
+}
+
+/// The Flow row under Hardness, the same slider row (1–100 %, as the options bar's Flow field),
+/// when [`set_flow_row`] asked for it. Returns its response so the picker treats it like Hardness.
+pub fn flow_row(ui: &mut egui::Ui, b: &mut photocraft_engine::BrushSettings) -> Option<egui::Response> {
+    if !active() || !ui.ctx().data(|d| d.get_temp::<bool>(flow_id())).unwrap_or(false) {
+        return None;
+    }
+    let mut flow = b.flow * 100.0;
+    let row = crate::widgets::slider_row(ui, "Flow", &mut flow, 1.0..=100.0, "%", None);
+    if row.changed() {
+        b.flow = (flow / 100.0).clamp(0.01, 1.0);
+    }
+    Some(row)
 }
 
 /// Every group and nested folder key of the preset list, as `BrushesPanelState::collapsed` names

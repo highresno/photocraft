@@ -537,6 +537,8 @@ pub fn show_picker(app: &mut PhotocraftApp, ctx: &egui::Context) {
         egui::vec2(size.x, size.y.min(crate::hr_brush_popup::FOLDED_H))
     };
     let pos = egui::pos2(x.min(screen.right() - size.x).max(screen.left()), y.min(screen.bottom() - size.y).max(screen.top()));
+    // fork(brushes): the picker's Flow row (UPSTREAM.md › Brush shortcuts and popup).
+    let flow_row = crate::brush_resize::has_flow(app, app.ui.tool);
     let area = egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
         let before = app.session.tools.brush.clone();
         let mut b = before.clone();
@@ -547,6 +549,8 @@ pub fn show_picker(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 crate::bg_eraser_popup::body(ui, &mut b, &mut app.ui.tool_options.bg_tolerance_control);
                 Vec::new()
             } else {
+                // fork(brushes): the Flow row, for tools that have one (UPSTREAM.md › Brush shortcuts and popup).
+                crate::hr_brush_popup::set_flow_row(ui.ctx(), flow_row);
                 crate::brush_picker::body(ui, &mut b, &app.session.tools.presets, app.session.tools.current_preset.as_deref(), list, content)
             }
         });
