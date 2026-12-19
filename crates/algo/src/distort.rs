@@ -182,31 +182,42 @@ pub(crate) fn ripple(src: &Image, out: Rect, ctx: &Ctx, amount: f32, size: Rippl
 pub(crate) fn polar(src: &Image, out: Rect, ctx: &Ctx, mode: PolarMode) -> Vec<f32> {
     let b = ctx.bounds;
     let (w, h) = (b.width().max(1) as f32, b.height().max(1) as f32);
-    let (cx, cy) = (b.x0 as f32 + w / 2.0, b.y0 as f32 + h / 2.0);
-    let rmax = w.min(h) / 2.0;
-    // Photoshop 27.11: the angle runs counter-clockwise from 12 o'clock, and points past the
-    // source's edge repeat its edge pixels (the corners outside the circle are filled, not empty).
-    // Photoshop evaluates the map at pixel corners and reads the source at the resulting index
-    // (half a pixel from `remap`'s centres): within 2 levels on a whole test chart in both directions.
-    remap(src, out, ctx, Edge::Repeat, |x, y| polar_map(x - 0.5, y - 0.5, mode, b, (w, h), (cx, cy), rmax))
+    let (hx, hy) = (w / 2.0, h / 2.0);
+    let (cx, cy) = (b.x0 as f32 + hx, b.y0 as f32 + hy);
+    // Photoshop 27.11: the angle runs counter-clockwise from 12 o'clock. Photoshop evaluates the
+    // map at pixel corners and reads the source at the resulting index (half a pixel from
+    // `remap`'s centres): within 2 levels on a whole test chart in both directions.
+    // fork(pixel-effects): the disc fills the ellipse inscribed in the bounds (the area its handles
+    // show), and pixels outside the ellipse (Rectangular to Polar) or the bounds (Polar to
+    // Rectangular) stay as they are, as Twirl's do; before, the disc was a circle fitted to the
+    // shorter side and everything round it was smeared from the source's edge rows, ending in a
+    // hard cut at the bounds (UPSTREAM.md › Distort effects).
+    remap(src, out, ctx, Edge::Repeat, |x, y| polar_map(x, y, mode, b, (w, h), (cx, cy), (hx, hy)))
 }
 
-fn polar_map(x: f32, y: f32, mode: PolarMode, b: Rect, (w, h): (f32, f32), (cx, cy): (f32, f32), rmax: f32) -> (f32, f32) {
+fn polar_map(x: f32, y: f32, mode: PolarMode, b: Rect, (w, h): (f32, f32), (cx, cy): (f32, f32), (hx, hy): (f32, f32)) -> (f32, f32) {
+    let (px, py) = (x - 0.5, y - 0.5);
     let (sx, sy) = match mode {
         PolarMode::RectangularToPolar => {
             // Output is polar: angle from 12 o'clock counter-clockwise → source x, radius → source y.
-            let (dx, dy) = (x - cx, y - cy);
+            let (u, v) = ((px - cx) / hx, (py - cy) / hy);
+            let r = (u * u + v * v).sqrt();
+            if r > 1.0 {
+                return (x, y);
+            }
             // The 12 o'clock seam itself reads the source's right edge (360°, not 0°).
-            let theta = (-dx).atan2(-dy);
+            let theta = (-u).atan2(-v);
             let theta = if theta <= 0.0 { theta + std::f32::consts::TAU } else { theta };
-            let r = (dx * dx + dy * dy).sqrt();
-            (b.x0 as f32 + theta / std::f32::consts::TAU * w, b.y0 as f32 + r / rmax * h)
+            (b.x0 as f32 + theta / std::f32::consts::TAU * w, b.y0 as f32 + r * h)
         }
         PolarMode::PolarToRectangular => {
+            if px < b.x0 as f32 || px >= b.x1 as f32 || py < b.y0 as f32 || py >= b.y1 as f32 {
+                return (x, y);
+            }
             // Photoshop's angle is one column ahead of its radius row (fitted exactly).
-            let theta = (x + 1.0 - b.x0 as f32) / w * std::f32::consts::TAU;
-            let r = (y - b.y0 as f32) / h * rmax;
-            (cx - r * theta.sin(), cy - r * theta.cos())
+            let theta = (px + 1.0 - b.x0 as f32) / w * std::f32::consts::TAU;
+            let r = (py - b.y0 as f32) / h;
+            (cx - r * hx * theta.sin(), cy - r * hy * theta.cos())
         }
     };
     (sx + 0.5, sy + 0.5)
