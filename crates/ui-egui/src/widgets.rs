@@ -25,7 +25,7 @@ mod hr_section; // fork: section header with an on/off box
 pub mod hr_segmented; // fork(live-effects): segmented buttons for 2–3 choices
 pub use hr_segmented::{segmented, segmented_row};
 mod hr_log_row; // fork(pixel-effects): log slider from 0 (UPSTREAM.md › One Blur effect)
-pub use hr_log_row::log_row;
+pub use hr_log_row::{log_fraction, log_row, log_value};
 pub(crate) mod hr_swatch_cell; // fork(colour): one swatch tile (Swatches panel, colour picker)
 pub mod hr_toast; // fork(locks, updater): toast card (Updates, locked layers)
 pub use hr_section::{section_header, section_open, toggle_section};

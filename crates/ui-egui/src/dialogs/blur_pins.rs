@@ -1,7 +1,7 @@
 //! Filter › Blur Gallery as Photoshop's workspace (#3373): Field Blur, Iris Blur, Tilt-Shift and
 //! Spin Blur are edited on the image. While the dialog is open the image under it takes the
 //! pointer: a click on the image adds a pin (and selects it), a drag moves a pin, and a drag on the
-//! selected pin's ring turns its amount up or down (one turn = the full range; the arc shows it).
+//! selected pin's ring turns its amount up or down (one turn = the slider's full length, on its log scale; the arc shows where the slider is).
 //! Delete or Backspace removes the selected pin. The dialog shows the selected pin's amount and the
 //! Preview switch; OK runs the filter.
 //!
@@ -75,6 +75,17 @@ impl Kind {
     /// The dialog field the selected pin's amount is mirrored to (remembered for next time).
     fn amount_key(self) -> &'static str {
         if self == Kind::Spin { "blurAngle" } else { "blur" }
+    }
+
+    /// Where `amount` sits along the dialog's slider, 0–1: the ring's arc shows this and a turn
+    /// moves it, so ring and slider agree (Blur's slider is log-scaled, Spin's is linear).
+    fn fraction(self, amount: f64) -> f64 {
+        if self == Kind::Spin { (amount / MAX_SPIN).clamp(0.0, 1.0) } else { crate::widgets::log_fraction(amount, MAX_BLUR) }
+    }
+
+    /// The amount at slider fraction `t`: the inverse of [`Kind::fraction`].
+    fn from_fraction(self, t: f64) -> f64 {
+        if self == Kind::Spin { (t * MAX_SPIN).clamp(0.0, MAX_SPIN) } else { crate::widgets::log_value(t, MAX_BLUR) }
     }
 }
 
@@ -652,7 +663,8 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
         let a = (doc[1] - c[1]).atan2(doc[0] - c[0]);
         let last = drag.get("angle").and_then(Value::as_f64).unwrap_or(a);
         let turn = (a - last + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
-        p.blur = (p.blur + turn / std::f64::consts::TAU * k.max()).clamp(0.0, k.max());
+        // One turn = the slider's full length, on the slider's own scale.
+        p.blur = k.from_fraction(k.fraction(p.blur) + turn / std::f64::consts::TAU);
         f.insert("__drag".into(), json!({"ring": i, "angle": a}));
     } else if let Some(i) = index("axis")
         && let Some(p) = list.get_mut(i)
@@ -819,7 +831,7 @@ fn draw_fields(fields: &Map<String, Value>, painter: &egui::Painter, xf: &ViewXf
         }
         painter.circle_stroke(c, RING, dark);
         painter.circle_stroke(c, RING, Stroke::new(1.0, Color32::from_white_alpha(140)));
-        let frac = (p.blur / k.max()) as f32;
+        let frac = k.fraction(p.blur) as f32;
         let steps = (frac * 64.0).ceil().max(1.0) as usize;
         let arc: Vec<Pos2> = (0..=steps)
             .map(|n| {

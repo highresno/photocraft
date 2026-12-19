@@ -4,6 +4,19 @@
 
 use super::{Tokens, Ui};
 
+/// Where `value` sits along a log row's slider for `0..=hi`, 0–1. The Blur pins' ring arc uses
+/// the same rule, so the ring and the slider show the same place (UPSTREAM.md › One Blur effect).
+pub fn log_fraction(value: f64, hi: f64) -> f64 {
+    let top = hi.max(0.0).ln_1p();
+    if top <= 0.0 || !value.is_finite() { 0.0 } else { (value.clamp(0.0, hi).ln_1p() / top).clamp(0.0, 1.0) }
+}
+
+/// The value at fraction `t` (0–1) along a log row's slider for `0..=hi`: the inverse of [`log_fraction`].
+pub fn log_value(t: f64, hi: f64) -> f64 {
+    let hi = hi.max(0.0);
+    if !t.is_finite() { 0.0 } else { (t.clamp(0.0, 1.0) * hi.ln_1p()).exp_m1().clamp(0.0, hi) }
+}
+
 /// True when the value changed.
 pub fn log_row(ui: &mut Ui, label: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>, unit: &str) -> bool {
     let t = Tokens::get(ui.ctx());

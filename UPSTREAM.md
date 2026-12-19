@@ -5527,6 +5527,12 @@ the same commit. Format:
   bounds = the layer's pixels), engine `filters.rs`, `filters_ext.rs`, `filters/validation.rs`,
   `hr_looks_cmds.rs`, algo `blur2.rs`, `gallery.rs`, `lib.rs`, `hr_looks/progressive.rs` (1000 px
   clamps, each `// fork(pixel-effects)`). On sync: an upstream change to those clamps keeps ours.
+- Ring = slider (2026-12-19, Magnus: "the control point and the slider don't speak the same
+  language"): the Blur pins' ring arc (Field, Iris, Tilt-Shift) and a turn on it use the Blur
+  slider's log scale (`widgets/hr_log_row.rs` `log_fraction`/`log_value`, `blur_pins::Kind::
+  fraction`), so halfway round the ring is halfway along the slider (about 31 px), not 500 px.
+  Spin stays linear on both. Files: `dialogs/blur_pins.rs`, `widgets/hr_log_row.rs`,
+  `widgets.rs`, `blur_pins_tests.rs`.
 
 ### Camera and retro effects (since 2026-12-17)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)

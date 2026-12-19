@@ -123,12 +123,14 @@ fn pins_are_added_moved_tuned_and_removed_on_the_image() {
     let moved = pins(&fields(&h))[1];
     assert!((moved.x - (list[1].x + 10.0 / 400.0)).abs() < 1e-3 && (moved.y - (list[1].y - 5.0 / 300.0)).abs() < 1e-3, "{moved:?}");
     assert!(fields(&h).get("__drag").is_none(), "the drag ends on release");
-    // A quarter turn clockwise on its ring adds a quarter of the 0–1000 px range (fork(pixel-effects)).
+    // A quarter turn clockwise on its ring moves a quarter of the Blur slider's length, on the
+    // slider's log scale, so ring and slider agree (fork(pixel-effects)).
     let c = on_screen(&h, moved, [0.0, 0.0, 400.0, 300.0]);
     let ring: Vec<Pos2> = (0..=6).map(|k| c + vec2(24.0 * (k as f32 * 0.2618).cos(), 24.0 * (k as f32 * 0.2618).sin())).collect();
     drag(&mut h, &ring);
     let tuned = pins(&fields(&h))[1];
-    assert!((tuned.blur - 260.0).abs() < 2.0, "10 + 250 px: {}", tuned.blur);
+    let want = crate::widgets::log_value(crate::widgets::log_fraction(10.0, 1000.0) + 0.25, 1000.0);
+    assert!((tuned.blur - want).abs() < want * 0.02, "10 px + a quarter of the slider = {want}: {}", tuned.blur);
     assert!((tuned.x - moved.x).abs() < 1e-9, "the ring doesn't move the pin");
     assert_eq!(fields(&h)["blur"], json!(tuned.blur), "the dialog's Blur follows the selected pin");
     // The preview runs the filter with the pins (computed by the canvas's GPU path in the app;
@@ -431,4 +433,19 @@ fn alt_reset_starts_again_from_one_pin() {
     crate::dialog_alt_reset::apply(&mut app, &egui::Context::default(), &mut fields);
     let p = pins(&fields)[0];
     assert_eq!((p.x, p.y, p.tilt.map(|t| t.angle)), (0.5, 0.5, Some(0.0)));
+}
+
+/// fork(pixel-effects): the ring's arc and the Blur slider use one scale: halfway along the slider
+/// is halfway round the ring (Magnus 2026-12-19: 28 px stood at half the slider, near 0 on the ring).
+#[test]
+fn ring_and_blur_slider_share_one_scale() {
+    use crate::widgets::{log_fraction, log_value};
+    let half = log_value(0.5, 1000.0);
+    assert!((30.0..32.0).contains(&half), "half the slider is about 31 px: {half}");
+    assert!((log_fraction(half, 1000.0) - 0.5).abs() < 1e-9);
+    for v in [0.0, 1.0, 28.0, 250.0, 1000.0] {
+        assert!((log_value(log_fraction(v, 1000.0), 1000.0) - v).abs() < 1e-6, "{v} round-trips");
+    }
+    assert_eq!(log_fraction(f64::NAN, 1000.0), 0.0);
+    assert_eq!(log_value(f64::INFINITY, 1000.0), 0.0);
 }
