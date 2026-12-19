@@ -104,6 +104,7 @@ fn reset_all(app: &mut PhotocraftApp) {
     app.ui.tool_brushes = Tool::ALL
         .iter()
         .filter(|t| **t != live && crate::paint_mouse::has_brush_picker(**t))
+        .filter(|t| crate::tools::hr_shared_eraser_brush::owns_brush(**t)) // fork(brushes): not the Eraser
         .map(|t| (*t, crate::paint_mouse::fresh_brush(*t, &current)))
         .collect();
 }

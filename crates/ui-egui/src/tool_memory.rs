@@ -261,14 +261,15 @@ fn restore_brushes(app: &mut PhotocraftApp) {
     let tool = |v: Value| serde_json::from_value::<Tool>(v).ok().filter(|t| crate::paint_mouse::has_brush_picker(*t));
     if let Some(v) = saved.get("owner") {
         match tool(v.clone()) {
-            Some(owner) => app.ui.brush_tool = owner,
+            Some(owner) => app.ui.brush_tool = crate::tools::hr_shared_eraser_brush::slot(owner), // fork(brushes)
             None => log::warn!("Preferences: ignoring the remembered brush owner: {v}"),
         }
     }
     let owner = app.ui.brush_tool;
     let mut brushes: Vec<(Tool, BrushSettings)> = Vec::new();
     for (k, v) in saved.get("brushes").and_then(Value::as_object).into_iter().flatten() {
-        let Some(t) = tool(Value::String(k.clone())).filter(|t| *t != owner) else {
+        // fork(brushes): a brush the Eraser kept before it shared the Brush's is dropped.
+        let Some(t) = tool(Value::String(k.clone())).filter(|t| *t != owner && crate::tools::hr_shared_eraser_brush::owns_brush(*t)) else {
             log::warn!("Preferences: ignoring the remembered brush of `{k}`");
             continue;
         };

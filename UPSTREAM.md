@@ -55,6 +55,21 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Eraser shares the Brush's brush (since 2026-12-19)
+- Area: [docs/fork/brushes.md](docs/fork/brushes.md)
+- What: the Eraser paints with the same brush as the Brush tool: tip, size, hardness, spacing,
+  opacity, flow, pressure, smoothing and dynamics. A change made with either tool (options bar,
+  brush popup, drags, a preset, Reset Tool) shows up in the other. The Eraser's Mode (Brush,
+  Pencil, Block) stays its own; other painting tools keep their own brushes as upstream does.
+- Why: Magnus doesn't want the Eraser to end up with a different brush than the one he paints
+  with. Upstream (Photoshop, #6212) keeps one brush per tool.
+- Files: `crates/ui-egui/src/tools/hr_shared_eraser_brush.rs` (own: `slot`, `owns_brush`,
+  tests), hooks tagged `fork(brushes)` in `canvas/paint_mouse.rs` (`sync_tool_brush` uses
+  `slot`), `tool_memory.rs` (`restore_brushes`: owner mapped, an old Eraser brush dropped),
+  `tools/tool_reset.rs` (`reset_all` gives the Eraser no brush), `tools.rs` (module line).
+- On sync: keep the `slot` call first in `sync_tool_brush`. Upstream tests that use the Eraser
+  as "another tool" still run with upstream's behaviour (`ON_IN_TESTS` is off for them).
+
 ### Grid overlays (since 2026-12-18)
 - Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: an arrow beside Properties › Rulers & Grids › Grid opens the Grid popout: grid mode

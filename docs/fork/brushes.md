@@ -37,6 +37,10 @@ Slug: `brushes` · Code tag: `fork(brushes)` · Last reviewed: 2026-12-12
   to the red preview. The other painting tools (Eraser, Smudge, Dodge…) fill their circle with a
   see-through grey so the hardness shows there too. With Painting Cursors on Standard or Precise, or
   Caps Lock on, the red preview stays. (UPSTREAM.md › Brush cursor stays while dragging)
+- **The Eraser shares the Brush's brush**: tip, size, hardness, opacity, flow, smoothing and the
+  rest are one brush for both tools, so a change made with one shows in the other. The Eraser's
+  Mode (Brush, Pencil, Block) stays its own; other painting tools keep their own brushes.
+  (UPSTREAM.md › Eraser shares the Brush's brush)
 - Search (Ctrl+Space) finds the Brushes and Brush Settings panels by other apps' names too (Brush
   Library, Brush Presets, Brush Studio, Brush Editor…).
 
@@ -48,6 +52,7 @@ Slug: `brushes` · Code tag: `fork(brushes)` · Last reviewed: 2026-12-12
 - 2026-12-05: soft brushes were clipped flat at the preview edges; he wanted correct previews.
 - 2026-12-06: he resizes the brush right where he is about to paint, so it must not move.
 - 2026-12-07: he wanted to see the colour he paints with inside the brush circle.
+- 2026-12-19: he got a different brush on the Eraser than on the Brush and wants them the same.
 - Must keep working through any sync: the four popup behaviours (folded start, active row, Colors
   row, compact size), Ctrl+right-drag = hardness without the Move tool, the pointer return, the
   filled cursor.
@@ -72,6 +77,12 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
   sizes the popup: `hr_brush_popup::library_shown` decides compact (`FOLDED_W`, `FOLDED_H`) or
   the dragged size, and hides the grip while folded. In unit tests the additions are off unless a test sets
   `hr_brush_popup::ON_IN_TESTS`, so upstream's picker tests keep testing upstream's picker.
+- **Shared Eraser brush**: upstream swaps the session brush per tool in
+  `paint_mouse::sync_tool_brush` (saved per tool in `tool_brushes`, `Preferences::tool_brushes`).
+  `hr_shared_eraser_brush::slot` maps the Eraser to the Brush there, so `brush_tool` never
+  becomes the Eraser and the swap between the two is a no-op. `restore_brushes` maps a saved
+  Eraser owner to the Brush and drops a saved Eraser brush; `reset_all` gives the Eraser none.
+  Off in unit tests unless a test sets `hr_shared_eraser_brush::ON_IN_TESTS`.
 - **Previews**: `panels/brush_preview.rs` `preview_pixels` and `tip_alpha` size a round tip by
   `paint::tip_reach` instead of its radius.
 - **Filled cursor**: `canvas.rs` `hr_brush_fill` (Brush, Color Replacement) passes the colour to
@@ -93,6 +104,8 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
 - **Own files** (delete on removal):
   - `crates/ui-egui/src/tools/hr_brush_popup.rs` - active brush row, folding library,
     compact size, `apply` for the wheel's Switch/Default; unit tests at the bottom.
+  - `crates/ui-egui/src/tools/hr_shared_eraser_brush.rs` - the Eraser's brush slot and its
+    tests (`cargo test -p photocraft-ui-egui --lib hr_shared_eraser`).
   - `crates/ui-egui/src/hr_brush_tests.rs` - Ctrl+right-drag, Ctrl+right-click, wheel Switch/Default
     and folding (`cargo test -p photocraft-ui-egui --lib hr_brush`).
 - **Hook points in upstream files** (`git grep -n "fork(brushes)"`):
@@ -114,6 +127,8 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
   - `crates/ui-egui/src/canvas/tool_cursor.rs` - `hr_painted`, `hr_painting` and the check in
     `native`.
   - `crates/ui-egui/src/theme.rs` - `Tokens::hr_cursor_neutral_fill`.
+  - `crates/ui-egui/src/canvas/paint_mouse.rs` `sync_tool_brush` (`slot`), `tool_memory.rs`
+    `restore_brushes`, `tools/tool_reset.rs` `reset_all` - the shared Eraser brush.
   - `crates/ui-egui/src/lib.rs` (`pub use tools::hr_brush_popup`, `mod hr_brush_tests`),
     `tools.rs` (`pub mod hr_brush_popup`), `widgets/tests.rs` (one upstream picker test unfolds
     the library).
@@ -136,15 +151,16 @@ working beside upstream's picker.
 
 ## Removing it entirely
 
-1. Delete `tools/hr_brush_popup.rs` and `hr_brush_tests.rs`; drop their lines in `lib.rs` and
-   `tools.rs`. Move `over_picker`/`picker_rect_id` into `hr_brush_wheel.rs` first if the colour
+1. Delete `tools/hr_brush_popup.rs`, `tools/hr_shared_eraser_brush.rs` and `hr_brush_tests.rs`;
+   drop their lines in `lib.rs` and `tools.rs`. Move `over_picker`/`picker_rect_id` into `hr_brush_wheel.rs` first if the colour
    area stays.
 2. Revert every `fork(brushes)` hook to upstream: `brush_picker.rs` (no `Pick::Color`, no
    `colors` argument; update callers in `paint_mouse.rs` and `widgets/tests.rs`),
    `paint_mouse.rs`, `hold_keys.rs`, `brush_resize.rs`, `brush_preview.rs`, `brush_cursor.rs`
    (drop `fill`), `tool_cursor.rs` (drop `FilledCircle` arms, `over` and `hr_painted`),
    `canvas.rs` (inline `brush_tip_cursor` back into `draw_default_tool_cursor`), `theme.rs`
-   (`hr_cursor_neutral_fill`).
+   (`hr_cursor_neutral_fill`),
+   `tool_memory.rs` and `tool_reset.rs` (the shared Eraser brush).
 3. Remove the GLOSSARY rows, the two `hr_labels.rs` alias rows and the four UPSTREAM.md entries.
 4. `cargo check -p photocraft-ui-egui`; `git grep "fork(brushes)"` returns nothing.
 

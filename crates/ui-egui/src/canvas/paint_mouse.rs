@@ -21,7 +21,7 @@ use crate::state::Tool;
 /// session rather than to the tool, so a swap never carries them between tools: picking a colour
 /// or painting with the Eraser works with any tool's brush.
 pub fn sync_tool_brush(app: &mut PhotocraftApp) {
-    let tool = app.ui.tool;
+    let tool = crate::tools::hr_shared_eraser_brush::slot(app.ui.tool); // fork(brushes): the Eraser uses the Brush's brush
     if !has_brush_picker(tool) || app.ui.brush_tool == tool {
         return;
     }
