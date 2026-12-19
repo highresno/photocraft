@@ -106,6 +106,8 @@ struct Hr {
     /// Heads a toast was already shown for.
     announced: Vec<String>,
     history_open: bool,
+    /// Updates in Update history unfolded past "and N more" (by commit), until the app closes.
+    history_expanded: Vec<String>,
     /// Next look at `state.json` for the launcher's event: it writes "updated" only after this
     /// build's health marker, so later than the read at start.
     event_poll: Instant,
@@ -180,6 +182,7 @@ impl Hr {
             close_wait: None,
             announced: Vec::new(),
             history_open: false,
+            history_expanded: Vec::new(),
             event_poll: now,
         }))
     }

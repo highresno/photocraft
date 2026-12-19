@@ -14,7 +14,8 @@ Slug: `updater` · Code tag: `fork(updater)` · Last reviewed: 2026-12-12
   date" + Check for updates, "N new changes" (three newest + "and N older") + Update and restart
   / Not now, a channel switch (Switch and restart), or the update's progress (Fetching changes,
   Building what changed with "N changed parts", Running quick tests, Restarting) + Cancel. A
-  folded "Update history" lists every installed update with its commit lines. Experimental has
+  folded "Update history" lists the updates installed in the last 24 hours (or the newest one)
+  with five commit lines each; "and N more" unfolds the rest, "Show less" folds them. Experimental has
   "Update automatically". Esc or a click outside closes it. Help › Check for Updates opens it
   and checks at once.
 - **Toasts** bottom right: "New change on Experimental" (View / Not now), "Updating in 3 seconds"

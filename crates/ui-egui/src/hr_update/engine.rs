@@ -72,6 +72,16 @@ pub struct HistoryChange {
     pub message: String,
 }
 
+/// How far back the popover's Update history reaches (seconds).
+pub const HISTORY_SHOWN_FOR: i64 = 86_400;
+
+/// How many of `history` (newest first) the popover shows: those from the last 24 hours, or the
+/// newest one when none is that recent, so the section never opens empty.
+pub fn recent_history(history: &[HistoryEntry], now: i64) -> usize {
+    let n = history.iter().take_while(|e| now.saturating_sub(e.time) <= HISTORY_SHOWN_FOR).count();
+    n.max(history.len().min(1))
+}
+
 /// How many updates the history keeps.
 pub const HISTORY_MAX: usize = 50;
 
@@ -645,6 +655,16 @@ pub fn ago(time: i64, now: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_shows_the_last_day_or_else_the_newest_update() {
+        let at = |time| HistoryEntry { time, ..Default::default() };
+        let now = 10 * HISTORY_SHOWN_FOR;
+        let mixed = [at(now - 60), at(now - HISTORY_SHOWN_FOR + 1), at(now - 2 * HISTORY_SHOWN_FOR)];
+        assert_eq!(recent_history(&mixed, now), 2);
+        assert_eq!(recent_history(&mixed[2..], now), 1);
+        assert_eq!(recent_history(&[], now), 0);
+    }
 
     #[test]
     fn log_lines_parse_and_junk_is_skipped() {

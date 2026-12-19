@@ -12,6 +12,9 @@ use super::{Hr, NoticeKind, ToastKind, hr, idx, now_unix};
 use crate::PhotocraftApp;
 use crate::theme::Tokens;
 
+/// fork(updater): commit lines an update shows in Update history before "and N more".
+const HISTORY_LINES: usize = 5;
+
 const POPOVER_W: f32 = 372.0;
 
 // ------------------------------------------------------------------------------------- the button
@@ -336,9 +339,13 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
                         h.history_open = !h.history_open;
                     }
                     if h.history_open {
+                        let mut toggle_expanded: Option<String> = None;
                         egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 2.0;
-                            for (i, e) in h.state.history.iter().enumerate() {
+                            // fork(updater): the last 24 hours only (the newest update when none is that recent);
+                            // "and N more" unfolds that update's other lines.
+                            let recent = engine::recent_history(&h.state.history, now);
+                            for (i, e) in h.state.history.iter().take(recent).enumerate() {
                                 if i > 0 {
                                     ui.add_space(8.0);
                                 }
@@ -347,14 +354,29 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
                                         .color(t.text_dim)
                                         .size(12.0),
                                 );
-                                for ch in e.changes.iter().take(5) {
+                                let open = h.history_expanded.contains(&e.commit);
+                                let shown = if open { e.changes.len() } else { HISTORY_LINES };
+                                for ch in e.changes.iter().take(shown) {
                                     ui.label(RichText::new(&ch.message).color(t.text).size(13.0));
                                 }
-                                if e.changes.len() > 5 {
-                                    ui.label(RichText::new(format!("and {} more", e.changes.len() - 5)).color(t.text_dim).size(12.0));
+                                if e.changes.len() > HISTORY_LINES {
+                                    let text = if open { "Show less".to_owned() } else { format!("and {} more", e.changes.len() - HISTORY_LINES) };
+                                    let resp = ui.add(egui::Label::new(RichText::new(text.as_str()).color(t.text_dim).size(12.0)).sense(Sense::click()));
+                                    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text.as_str()));
+                                    if resp.clicked() {
+                                        toggle_expanded = Some(e.commit.clone());
+                                    }
                                 }
                             }
                         });
+                        if let Some(commit) = toggle_expanded {
+                            if let Some(at) = h.history_expanded.iter().position(|c| *c == commit) {
+                                h.history_expanded.remove(at);
+                            } else {
+                                h.history_expanded.push(commit);
+                            }
+                        }
                     }
                 }
                 // Footer: Experimental only.

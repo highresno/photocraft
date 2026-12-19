@@ -2992,6 +2992,11 @@ the same commit. Format:
 - Why: Magnus iterates fast with AI and wants to see changes within seconds, never wait for
   GitHub builds, and never be "updated" back to the original. **Upstream's own updater must stay
   switched off**: it would offer storytold's releases and replace his version.
+- Since 2026-12-19 (Magnus: the history went too far back) Update history shows only the last 24
+  hours (the newest update when none is that recent; `engine::recent_history`, the stored 50 are
+  kept), and "and N more" under an update is clickable: it shows that update's other lines, with
+  "Show less" to fold them again (`history_expanded` in `hr_update/mod.rs`, `ui.rs`). On sync:
+  our own code, nothing upstream touches.
 - Since 2026-12-12 old build logs and health markers are pruned (20 kept) and Preferences no longer
   shows upstream's Automatically Check for Updates.
 - Since 2026-12-12 (Magnus: "fix everything" in the review) "Update and restart" no longer asks
