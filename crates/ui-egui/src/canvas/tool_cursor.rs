@@ -45,6 +45,10 @@ enum Shape {
         radius: f32,
         centre: bool,
         fill: [u8; 4],
+        /// fork(brushes): how much of `fill` shows from the centre (first) out to `radius` (last),
+        /// so a soft tip's fill fades toward its edge as its dabs do (UPSTREAM.md › Brush cursor
+        /// shows the hardness).
+        falloff: Falloff,
     },
     Crosshair {
         length: f32,
@@ -180,9 +184,62 @@ pub(crate) fn circle(painter: &Painter, at: Pos2, radius: f32, centre: bool) -> 
     show(painter, at, Shape::Circle { radius, centre })
 }
 
-/// fork(brushes): [`circle`] filled with `fill` (UPSTREAM.md › Brush cursor filled with the colour).
-pub(crate) fn filled_circle(painter: &Painter, at: Pos2, radius: f32, centre: bool, fill: egui::Color32) -> CursorIcon {
-    show(painter, at, Shape::FilledCircle { radius, centre, fill: fill.to_srgba_unmultiplied() })
+/// fork(brushes): samples of a filled circle's fill strength, evenly from its centre to its edge
+/// (UPSTREAM.md › Brush cursor shows the hardness).
+pub(crate) const FALLOFF_SAMPLES: usize = 33;
+pub(crate) type Falloff = [u8; FALLOFF_SAMPLES];
+
+/// fork(brushes): a fill that is just as strong all the way out (a hard tip).
+pub(crate) const SOLID: Falloff = [255; FALLOFF_SAMPLES];
+
+/// fork(brushes): the fill strength (0 to 1) at `t` of the radius, between the samples.
+fn falloff_at(falloff: &Falloff, t: f32) -> f32 {
+    if !t.is_finite() || t <= 0.0 {
+        return f32::from(falloff[0]) / 255.0;
+    }
+    let x = t.min(1.0) * (FALLOFF_SAMPLES - 1) as f32;
+    let i = (x.floor() as usize).min(FALLOFF_SAMPLES - 2);
+    let (a, b) = (falloff.get(i).copied().unwrap_or(0), falloff.get(i + 1).copied().unwrap_or(0));
+    (f32::from(a) + (f32::from(b) - f32::from(a)) * (x - i as f32)) / 255.0
+}
+
+/// fork(brushes): [`circle`] filled with `fill`, fading out as `falloff` says (UPSTREAM.md › Brush
+/// cursor filled with the colour, Brush cursor shows the hardness).
+pub(crate) fn filled_circle(painter: &Painter, at: Pos2, radius: f32, centre: bool, fill: egui::Color32, falloff: Falloff) -> CursorIcon {
+    show(painter, at, Shape::FilledCircle { radius, centre, fill: fill.to_srgba_unmultiplied(), falloff })
+}
+
+/// fork(brushes): the painted (non-bitmap) filled circle: one mesh of rings, each at its falloff.
+fn paint_soft_disc(painter: &Painter, at: Pos2, radius: f32, fill: [u8; 4], falloff: &Falloff) {
+    if !radius.is_finite() || radius <= 0.0 {
+        return;
+    }
+    let n = ((radius * 0.5) as usize).clamp(24, 160);
+    let rings = FALLOFF_SAMPLES - 1;
+    let tint = |k: usize| {
+        let a = (f32::from(fill[3]) * falloff_at(falloff, k as f32 / rings as f32)).round() as u8;
+        egui::Color32::from_rgba_unmultiplied(fill[0], fill[1], fill[2], a)
+    };
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(at, tint(0));
+    for k in 1..=rings {
+        let d = radius * k as f32 / rings as f32;
+        let c = tint(k);
+        for j in 0..n {
+            let a = j as f32 / n as f32 * std::f32::consts::TAU;
+            mesh.colored_vertex(at + vec2(a.cos(), a.sin()) * d, c);
+        }
+    }
+    let n = n as u32;
+    let ix = |ring: u32, j: u32| 1 + ring * n + j % n;
+    for j in 0..n {
+        mesh.add_triangle(0, ix(0, j), ix(0, j + 1));
+        for ring in 0..(rings as u32 - 1) {
+            mesh.add_triangle(ix(ring, j), ix(ring + 1, j), ix(ring + 1, j + 1));
+            mesh.add_triangle(ix(ring, j), ix(ring + 1, j + 1), ix(ring, j + 1));
+        }
+    }
+    painter.add(mesh);
 }
 
 pub(crate) fn crosshair(painter: &Painter, at: Pos2, length: f32, gap: f32) -> CursorIcon {
@@ -569,8 +626,8 @@ fn paint(painter: &Painter, at: Pos2, shape: &Shape) -> bool {
         return true;
     }
     let [dark, light] = crate::theme::Tokens::cursor_outline();
-    if let Shape::FilledCircle { radius, fill, .. } = shape {
-        painter.circle_filled(at, *radius, egui::Color32::from_rgba_unmultiplied(fill[0], fill[1], fill[2], fill[3]));
+    if let Shape::FilledCircle { radius, fill, falloff, .. } = shape {
+        paint_soft_disc(painter, at, *radius, *fill, falloff);
     }
     for (width, color) in [(3.0, dark), (1.0, light)] {
         let stroke = Stroke::new(width, color);
@@ -818,13 +875,15 @@ fn rasterize(shape: &Shape, scale: f32) -> Option<CustomCursorImage> {
     let [dark, light] = crate::theme::Tokens::cursor_outline();
     let n = usize::from(side);
     let hotf = f32::from(hot);
-    if let Shape::FilledCircle { radius, fill, .. } = shape {
-        // fork(brushes): every pixel of the disc: the fill, with the outline over it.
+    if let Shape::FilledCircle { radius, fill, falloff, .. } = shape {
+        // fork(brushes): every pixel of the disc: the fill, faded by the tip's falloff, with the
+        // outline over it.
         let r = radius * scale;
         for row in 0..n {
             for col in 0..n {
                 let (dx, dy) = (col as f32 - hotf, row as f32 - hotf);
-                let inside = (r - dx.hypot(dy) + 0.5).clamp(0.0, 1.0);
+                let d = dx.hypot(dy);
+                let inside = (r - d + 0.5).clamp(0.0, 1.0) * if r > 0.0 { falloff_at(falloff, d / r) } else { 1.0 };
                 let line = stroke_pixel(coverage(shape, dx, dy, scale), dark, light);
                 let px = over(line, *fill, inside);
                 if let Some(dst) = row.checked_mul(n).and_then(|i| i.checked_add(col)).and_then(|i| rgba.get_mut(i * 4..i * 4 + 4)) {

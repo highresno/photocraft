@@ -1374,7 +1374,7 @@ fn pipette_native_and_painted_limits_are_independent_and_bounded() {
 #[test]
 fn filled_circle_shows_the_colour_inside_and_nothing_outside() {
     let fill = [200, 40, 20, 128];
-    let image = rasterize(&Shape::FilledCircle { radius: 12.0, centre: false, fill }, 1.0).unwrap();
+    let image = rasterize(&Shape::FilledCircle { radius: 12.0, centre: false, fill, falloff: SOLID }, 1.0).unwrap();
     let [hx, hy] = image.hotspot;
     let inside = rgba_at(&image, hx, hy);
     assert!(inside[..3].iter().zip(&fill[..3]).all(|(a, b)| a.abs_diff(*b) <= 2), "centre {inside:?} is the fill {fill:?}");
@@ -1382,4 +1382,21 @@ fn filled_circle_shows_the_colour_inside_and_nothing_outside() {
     assert_eq!(alpha(&image, 0, 0), 0, "the corner outside the circle stays clear");
     let edge = rgba_at(&image, hx + 12, hy);
     assert!(edge[3] > inside[3], "the outline at the edge is more solid than the fill: {edge:?}");
+}
+
+/// fork(brushes): a soft tip's filled circle fades toward its edge; a hard one stays even (UPSTREAM.md
+/// › Brush cursor shows the hardness).
+#[test]
+fn filled_circle_fades_with_the_falloff() {
+    let fill = [200, 40, 20, 128];
+    let mut soft = [0u8; FALLOFF_SAMPLES];
+    for (i, v) in soft.iter_mut().enumerate() {
+        *v = (255 - i * 255 / (FALLOFF_SAMPLES - 1)) as u8;
+    }
+    let hard = rasterize(&Shape::FilledCircle { radius: 20.0, centre: false, fill, falloff: SOLID }, 1.0).unwrap();
+    let faded = rasterize(&Shape::FilledCircle { radius: 20.0, centre: false, fill, falloff: soft }, 1.0).unwrap();
+    let [hx, hy] = faded.hotspot;
+    assert!(alpha(&faded, hx, hy).abs_diff(fill[3]) <= 2, "the centre keeps the full fill");
+    assert!(alpha(&faded, hx + 15, hy) < alpha(&hard, hx + 15, hy) / 2, "three quarters out, the soft fill is fainter");
+    assert!(alpha(&hard, hx + 15, hy).abs_diff(fill[3]) <= 2, "the hard fill is even");
 }

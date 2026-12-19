@@ -128,9 +128,28 @@ pub(crate) fn cursor(
     }
     let r = if normal { photocraft_paint::half_coverage_radius(radius, brush.hardness).max(1.0) } else { radius };
     match fill {
-        Some(c) => crate::tool_cursor::filled_circle(painter, at, r, centre, c),
+        Some(c) => crate::tool_cursor::filled_circle(painter, at, r, centre, c, hr_falloff(brush, radius, r)),
         None => crate::tool_cursor::circle(painter, at, r, centre),
     }
+}
+
+/// fork(brushes): the round tip's falloff across the drawn circle of `drawn` screen points, when the
+/// tip's full radius is `radius` screen points: how strongly a dab paints from the centre out to the
+/// circle, so the fill shows the hardness (UPSTREAM.md › Brush cursor shows the hardness).
+fn hr_falloff(brush: &BrushSettings, radius: f32, drawn: f32) -> crate::tool_cursor::Falloff {
+    use crate::tool_cursor::{FALLOFF_SAMPLES, SOLID};
+    let doc_r = brush.size / 2.0;
+    if !(doc_r.is_finite() && doc_r > 0.0 && radius.is_finite() && radius > 0.0 && drawn.is_finite()) {
+        return SOLID;
+    }
+    // Document pixels per point of the drawn circle.
+    let k = doc_r / radius * drawn.max(0.0);
+    let mut out = SOLID;
+    for (i, v) in out.iter_mut().enumerate() {
+        let d = k * i as f32 / (FALLOFF_SAMPLES - 1) as f32;
+        *v = (photocraft_paint::tip_falloff(d, doc_r, brush.hardness).clamp(0.0, 1.0) * 255.0).round() as u8;
+    }
+    out
 }
 
 /// The tip outline in radius units, cached across frames; `None` when the plain circle says it all

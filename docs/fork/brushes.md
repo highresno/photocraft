@@ -29,6 +29,9 @@ Slug: `brushes` · Code tag: `fork(brushes)` · Last reviewed: 2026-12-12
 - **The Brush cursor is filled with the colour**: the round cursor of the Brush and Color
   Replacement tools is filled with the foreground colour at half opacity; shaped tips keep their
   outline only. (UPSTREAM.md › Brush cursor filled with the colour)
+- **The Brush cursor shows the hardness**: that fill fades toward the circle's edge as the tip's
+  dabs do (solid for a hard tip, a soft glow for a soft one), like the Alt+right-drag preview.
+  (UPSTREAM.md › Brush cursor shows the hardness)
 - Search (Ctrl+Space) finds the Brushes and Brush Settings panels by other apps' names too (Brush
   Library, Brush Presets, Brush Studio, Brush Editor…).
 
@@ -69,7 +72,10 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
 - **Filled cursor**: `canvas.rs` `hr_brush_fill` (Brush, Color Replacement) passes the colour to
   `brush_cursor::cursor`, which draws `tool_cursor::filled_circle` (`Shape::FilledCircle`) for a
   plain round tip; `rasterize` fills every pixel of the disc under the outline (`over`), and the
-  painted fallback in `show` fills the circle first.
+  painted fallback in `show` fills the circle first. `brush_cursor::hr_falloff` samples
+  `paint::tip_falloff` across the drawn circle into `Shape::FilledCircle.falloff`
+  (`tool_cursor::Falloff`, `FALLOFF_SAMPLES`), which scales the fill per pixel (`falloff_at`) and
+  per ring in the painted fallback (`paint_soft_disc`).
 
 ## Files
 
@@ -159,5 +165,6 @@ working beside upstream's picker.
 - 2026-12-07: Brush cursor filled with the colour.
 - 2026-12-17: shaped tips ignore the hardness drag; filled cursor uses the shared display colour
   (`cursors::display_color`) and has a test; four upstream brush picker tests switched on again.
+- 2026-12-19: Brush cursor fill fades with the hardness (test `filled_circle_fades_with_the_falloff`).
 - 2026-12-12: area review: retagged `fork(brushes)`, this doc, colour chips use the shared colour
   well, popup text through translation, search aliases for the brush panels.

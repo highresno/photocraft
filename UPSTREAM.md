@@ -5254,6 +5254,16 @@ the same commit. Format:
   colour chips and Eyedropper ring); test `filled_circle_shows_the_colour_inside_and_nothing_outside`.
 - On sync: if upstream changes `Shape` or `rasterize`, keep the FilledCircle arms.
 
+### Brush cursor shows the hardness (since 2026-12-19)
+- Area: [docs/fork/brushes.md](docs/fork/brushes.md)
+- What: the filled Brush cursor fades toward its edge as the tip's falloff does, so a soft brush
+  looks soft and a hard one solid, like the Alt+right-drag preview.
+- Why: Magnus saw size and colour in the cursor but not the hardness.
+- Files: `canvas/tool_cursor.rs` (`Falloff`, `FALLOFF_SAMPLES`, `SOLID`, `falloff_at`,
+  `paint_soft_disc`, `FilledCircle.falloff`), `tools/brush_cursor.rs` (`hr_falloff`),
+  `canvas/tool_cursor/tests.rs` (`filled_circle_fades_with_the_falloff`).
+- On sync: keep the `falloff` field and its use in `rasterize` and `show`.
+
 ### Point/paragraph text toggle (since 2026-12-07)
 - Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: right-clicking a text layer shows "Convert to Point Text" (paragraph text) or "Convert to
