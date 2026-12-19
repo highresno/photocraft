@@ -51,6 +51,15 @@ fn row_pick(ctx: &egui::Context) -> Option<crate::smart_ui::FilterDrag> {
 /// Notes which effect row Layers has selected, for [`canvas_fields`] (which has no document).
 /// Called each frame the image is painted.
 pub(crate) fn note_row_pick(app: &PhotocraftApp, ctx: &egui::Context) {
+    // fork(live-effects): Esc lets go of a selected effect with handles, and gives the image back.
+    let esc = app.ui.dialogs.is_empty()
+        && !overlay_open(ctx)
+        && canvas_fields(ctx).is_some()
+        && ctx.memory(|m| m.focused().is_none())
+        && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    if esc && let Some(st) = app.session.active() {
+        crate::smart_ui::deselect(ctx, st.doc.id);
+    }
     let pick = app.session.active().and_then(|st| crate::smart_ui::selected(ctx, &st.doc, st.active_layer));
     ctx.data_mut(|d| d.insert_temp(row_pick_id(), pick));
 }
@@ -67,12 +76,17 @@ pub(crate) fn with_canvas_fields<R>(ctx: &egui::Context, edit: impl FnOnce(&mut 
 
 /// Whether the open settings window has handles on the image (the image then takes the pointer
 /// for them, as under a dialog; pan and zoom still work).
+/// fork(live-effects): one rule for every effect with handles (Magnus 2026-12-19, UPSTREAM.md › Light
+/// effects review): while it is selected in Layers, the image belongs to its handles, window open or
+/// not. Nothing else on the image moves or paints; pan, zoom and Esc still work ([`locked_out`]).
 pub(crate) fn canvas_handles_active(ctx: &egui::Context) -> bool {
-    canvas_fields(ctx).is_some_and(|f| {
-        (crate::blur_pins::owns(&f) || crate::panels::hr_fx_handles::owns(&f))
-            // fork(pixel-effects): without the window, only on a handle (UPSTREAM.md › One Blur effect)
-            && (overlay_open(ctx) || crate::panels::hr_blur_ui::passive_hot(ctx, &f))
-    })
+    canvas_fields(ctx).is_some_and(|f| crate::blur_pins::owns(&f) || crate::panels::hr_fx_handles::owns(&f))
+}
+
+/// fork(live-effects): whether the pointer, with the effect's window closed, is off its handles (and
+/// not where a click adds a pin): the press does nothing and the pointer says so. Call once a frame.
+pub(crate) fn locked_out(ctx: &egui::Context) -> bool {
+    !overlay_open(ctx) && canvas_fields(ctx).is_some_and(|f| !crate::panels::hr_blur_ui::passive_hot(ctx, &f))
 }
 
 /// The pointer on the free image while the window's handles own it (Blur Gallery pins go through

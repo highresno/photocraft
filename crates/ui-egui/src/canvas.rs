@@ -970,7 +970,10 @@ fn handle_dialog_canvas_input(app: &mut PhotocraftApp, input: DialogCanvasInput<
         && let Some(p) = crate::dialogs::free_pointer_over(input.ctx, input.rect)
     {
         let press = crate::dialogs::free_press(input.ctx, input.rect);
-        if !crate::blur_pins::canvas(app, input.ctx, input.xf, p, press) {
+        if app.ui.dialogs.is_empty() && crate::panels::hr_fx_props::locked_out(input.ctx) {
+            // fork(live-effects): off the selected effect's handles the image does nothing (UPSTREAM.md › Light effects review)
+            input.ctx.set_cursor_icon(egui::CursorIcon::NotAllowed);
+        } else if !crate::blur_pins::canvas(app, input.ctx, input.xf, p, press) {
             crate::panels::hr_fx_props::handles_canvas(input.ctx, input.xf, p, press); // fork(live-effects): live effects
         }
     } else if locating
