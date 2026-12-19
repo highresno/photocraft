@@ -235,10 +235,17 @@ the same commit. Format:
   source is read live at every render (painting it re-renders the Displace; a hidden layer works);
   a browsed image is kept inside the effect. Offset copies whole rows (much faster on big layers)
   and its Horizontal/Vertical fields sit in the form's label column like every other row.
+  Later the same day: the centred distortions got an Edges dropdown (Transparent as before,
+  Repeat Edges, Mirror Edges; Polar Coordinates defaults to Repeat Edges): the filter runs on the
+  layer extended that way over its ellipse, cut back to the layer's box
+  (`cmd/hr_distort_edges.rs`). Polar Coordinates now fills the ellipse its handles show (it was a
+  circle fitted to the shorter side, with the source's edge rows smeared round it and a hard cut
+  at the bounds) and leaves pixels outside the ellipse as they are, like Twirl.
 - Why: Magnus wants every Distort effect to work, have clear names and be editable on the image.
 - Files: engine `filters/validation.rs` (centre/size, Wave keys), `filters.rs` (Wave params, no
   embedded map for a source layer), `filters_ext.rs` (Displace `sourceLayer`, spec),
   `cmd/hr_displace_source.rs` (new: map from a layer, freshness key, `with_file`),
+  `cmd/hr_distort_edges.rs` (new: Edges), `filters.rs` (`hr_distort_edges::run` around both runs),
   `cmd/hr_live_depth.rs` (scope carries the Displace map too), `cmd/smart_cmds/filters.rs`
   (setParams drops the kept image for a source); algo `lib.rs` + `distort.rs` (Wave scale/phase,
   halo), `distort2.rs` (Pond Ripple ellipse), `other.rs` (Offset rows); ui

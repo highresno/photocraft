@@ -1426,7 +1426,14 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                     }
                     // fork(live-effects): two or three choices are segmented buttons, more a dropdown
                     // (UPSTREAM.md › Adjustments cleanup).
-                    if opts.len() <= crate::widgets::hr_segmented::MAX_SEGMENTS && opts.len() > 1 && !folder_lut && !depth && !lists_installed {
+                    // fork(pixel-effects): a distortion's Edges is a dropdown (Magnus, 2026-12-19; UPSTREAM.md › Distort effects).
+                    if opts.len() <= crate::widgets::hr_segmented::MAX_SEGMENTS
+                        && opts.len() > 1
+                        && !folder_lut
+                        && !depth
+                        && !lists_installed
+                        && !photocraft_engine::cmd::hr_distort_edges::is_edges(&cmd, &p.key)
+                    {
                         crate::widgets::segmented(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut cur, &opts, Some(ui.available_width().min(260.0)));
                     } else {
                         crate::widgets::dropdown(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut cur, &opts, 170.0);

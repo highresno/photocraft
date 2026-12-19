@@ -248,7 +248,10 @@ pub(crate) fn apply_filter_to_surface_in(
     // layer is refused with an error instead of running out of memory (UPSTREAM.md › Live Effects).
     let _working =
         photocraft_raster::memory::try_reserve_operation(algo::working_bytes(&fp, area, bounds, surf.format().channels())).map_err(EngineError::Other)?;
-    algo::try_apply_in_with(surf, &fp, area, bounds, selection, canvas.union(&content), &ctl).map(Some).map_err(filter_error)
+    // fork(pixel-effects): Repeat or Mirror Edges for the centred distortions (UPSTREAM.md › Distort effects)
+    crate::cmd::hr_distort_edges::run(id, params, surf, bounds, |s| algo::try_apply_in_with(s, &fp, area, bounds, selection, canvas.union(&content), &ctl))
+        .map(Some)
+        .map_err(filter_error)
 }
 
 /// Preserve checked native diagnostics; legacy kernels retain their working-data failure.
@@ -319,7 +322,9 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
             let filter = |surf: &photocraft_raster::Surface, fp: &FilterParams, area, bounds, sel: Option<&photocraft_raster::Surface>, extent| {
                 let _working = photocraft_raster::memory::try_reserve_operation(algo::working_bytes(fp, area, bounds, surf.format().channels()))
                     .map_err(EngineError::Other)?;
-                ctx.stage(0.1, 1.0, &msg, |ctl| algo::try_apply_in_with(surf, fp, area, bounds, sel, extent, ctl)).map_err(filter_error)
+                // fork(pixel-effects): Repeat or Mirror Edges for the centred distortions (UPSTREAM.md › Distort effects)
+                ctx.stage(0.1, 1.0, &msg, |ctl| crate::cmd::hr_distort_edges::run(&id, &p, surf, bounds, |s| algo::try_apply_in_with(s, fp, area, bounds, sel, extent, ctl)))
+                    .map_err(filter_error)
             };
             let selection = doc.selection.clone();
             let sel_bounds = selection.as_ref().map(photocraft_raster::Surface::content_bounds);
@@ -565,9 +570,9 @@ pub fn specs() -> Vec<CommandSpec> {
         filter_cmd!("filter.stylize.emboss", "Emboss…", ["Filter", "Stylize"], r##"{"angle":-180..180=135,"height":1..100=3,"amount":1..500=100}"##),
         filter_cmd!("filter.stylize.findEdges", "Find Edges", ["Filter", "Stylize"], "{}"),
         filter_cmd!("filter.stylize.solarize", "Solarize", ["Filter", "Stylize"], "{}"),
-        filter_cmd!("filter.distort.twirl", "Twirl…", ["Filter", "Distort"], r##"{"angle":-999..999=50,"centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":1..30000=500,"radiusY":1..30000=500}"##),
-        filter_cmd!("filter.distort.pinch", "Pinch…", ["Filter", "Distort"], r##"{"amount":-100..100=50,"centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":1..30000=500,"radiusY":1..30000=500}"##),
-        filter_cmd!("filter.distort.spherize", "Spherize…", ["Filter", "Distort"], r##"{"amount":-100..100=100,"mode":"normal|horizontalOnly|verticalOnly","centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":1..30000=500,"radiusY":1..30000=500}"##),
+        filter_cmd!("filter.distort.twirl", "Twirl…", ["Filter", "Distort"], r##"{"angle":-999..999=50,"centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":1..30000=500,"radiusY":1..30000=500,"edges":"transparent|repeatEdges|mirrorEdges"}"##),
+        filter_cmd!("filter.distort.pinch", "Pinch…", ["Filter", "Distort"], r##"{"amount":-100..100=50,"centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":1..30000=500,"radiusY":1..30000=500,"edges":"transparent|repeatEdges|mirrorEdges"}"##),
+        filter_cmd!("filter.distort.spherize", "Spherize…", ["Filter", "Distort"], r##"{"amount":-100..100=100,"mode":"normal|horizontalOnly|verticalOnly","centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":1..30000=500,"radiusY":1..30000=500,"edges":"transparent|repeatEdges|mirrorEdges"}"##),
         filter_cmd!(
             "filter.distort.wave",
             "Wave…",
@@ -575,7 +580,7 @@ pub fn specs() -> Vec<CommandSpec> {
             r##"{"generators":1..999=5,"wavelengthMin":1..998=10,"wavelengthMax":2..999=120,"amplitudeMin":1..998=5,"amplitudeMax":1..999=35,"type":"sine|triangle|square","horizontalScale":0..100=100,"verticalScale":0..100=100,"phase":-36000..36000=0,"undefinedAreas":"wrap|repeat|transparent","seed":u32=0}"##
         ),
         filter_cmd!("filter.distort.ripple", "Ripple…", ["Filter", "Distort"], r##"{"amount":-999..999=100,"size":"small|medium|large"}"##),
-        filter_cmd!("filter.distort.polarCoordinates", "Polar Coordinates…", ["Filter", "Distort"], r##"{"mode":"rectangularToPolar|polarToRectangular","centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":1..30000=500,"radiusY":1..30000=500}"##),
+        filter_cmd!("filter.distort.polarCoordinates", "Polar Coordinates…", ["Filter", "Distort"], r##"{"mode":"rectangularToPolar|polarToRectangular","centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":1..30000=500,"radiusY":1..30000=500,"edges":"transparent|repeatEdges|mirrorEdges"="repeatEdges"}"##),
         filter_cmd!("filter.other.highPass", "High Pass…", ["Filter", "Other"], r##"{"radius":0.1..1000=10}"##),
         filter_cmd!("filter.other.minimum", "Minimum…", ["Filter", "Other"], r##"{"radius":0.2..500=1,"preserve":"squareness|roundness"}"##),
         filter_cmd!("filter.other.maximum", "Maximum…", ["Filter", "Other"], r##"{"radius":0.2..500=1,"preserve":"squareness|roundness"}"##),

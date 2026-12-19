@@ -82,6 +82,8 @@ with `"destructive": true` edits pixels.
   Ripple is gone from the menu and Search: **Wave** does it (search "Ripple" finds Wave) and has
   Scale and a Phase to animate. **Displace**'s Source menu picks a layer (read live) or an image
   (Browse…, kept in the effect); adding it opens no file picker. **Offset** copies rows (fast).
+  The centred ones have **Edges** (Transparent, Repeat Edges, Mirror Edges; a dropdown on his
+  word); Polar Coordinates fills its ellipse and defaults to Repeat Edges.
 
 ## Why
 
@@ -141,6 +143,9 @@ with `"destructive": true` edits pixels.
 - **Displace from a layer.** `cmd/hr_displace_source.rs`: `map_for` renders the `sourceLayer` over
   the owner's artboard (empty = mid-grey) into `hr_live_depth`'s scope; `key` joins the stage key
   and `stack_key`; `with_file` embeds a browsed image (`mapName`). Form: `dialogs/hr_displace_ui.rs`.
+- **Distort Edges.** `cmd/hr_distort_edges.rs` `run` wraps the algo call in `filters.rs` (live and
+  destructive): extends the surface over the ellipse box by clamping/reflecting into the content
+  box, then zeroes what lands outside the content box.
 - **Distort handles.** `panels/hr_distort_handles.rs`, reached from `hr_fx_handles` like the
   light handles; Shear shares `hr_shear_curve::{points, store}`.
 - **Live Lens Blur depth.** `cmd/hr_live_depth.rs`: `depth_for` + `scope` (thread-local depth
@@ -164,7 +169,7 @@ with `"destructive": true` edits pixels.
   - algo: `src/hr_flare.rs`, `src/hr_flare/{star,lens,dirt,image}.rs`,
     `src/hr_looks/{mod,guide,progressive,tonal,dither,scanlines,rim,volumetric,glow}.rs`,
     `src/hr_looks/{sprites,light_leak,bokeh,dust,kit,chroma,vignette,grain,glitch,vhs,text_art,fog}.rs`.
-  - engine: `src/hr_looks_cmds.rs`, `src/hr_light_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`, `src/cmd/hr_displace_source.rs`,
+  - engine: `src/hr_looks_cmds.rs`, `src/hr_light_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`, `src/cmd/hr_displace_source.rs`, `src/cmd/hr_distort_edges.rs`,
     `src/cmd/hr_fx_centre.rs`, `src/cmd/hr_blur.rs`, `src/cmd/hr_fx_clock.rs` (Animate: frame into
     `__hrFrame`), `src/cmd/hr_fx_presets.rs` (camera/retro presets), `src/cmd/hr_text_art.rs` (glyph
     atlas, Dither ASCII → Text Art).
