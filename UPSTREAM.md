@@ -5273,6 +5273,20 @@ the same commit. Format:
   `canvas/tool_cursor/tests.rs` (`filled_circle_fades_with_the_falloff`).
 - On sync: keep the `falloff` field and its use in `rasterize` and `show`.
 
+### Brush cursor stays while dragging (since 2026-12-19)
+- Area: [docs/fork/brushes.md](docs/fork/brushes.md)
+- What: a right-drag that changes the brush (Alt for size, and the hardness and flow drags) keeps
+  the normal painting cursor where the drag began and changes it live, instead of switching to the
+  red preview. Painting tools that paint no colour (Eraser, Smudge, Dodge…) fill their cursor with
+  a see-through grey so the hardness shows. Painting Cursors on Standard or Precise, or Caps Lock,
+  keep the red preview.
+- Why: Magnus found the jump from his cursor to a different, red one distracting.
+- Files: `canvas.rs` (`brush_tip_cursor`, split out of `draw_default_tool_cursor`; `hr_brush_fill`),
+  `tools/brush_resize.rs` (`draw`, `hr_steady`), `canvas/tool_cursor.rs` (`hr_painted`,
+  `hr_painting`, the check in `native`), `theme.rs` (`Tokens::hr_cursor_neutral_fill`).
+- On sync: if upstream changes the painting cursor branch of `draw_default_tool_cursor`, carry
+  the change into `brush_tip_cursor`; keep the `hr_painted` check in `tool_cursor::native`.
+
 ### Point/paragraph text toggle (since 2026-12-07)
 - Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: right-clicking a text layer shows "Convert to Point Text" (paragraph text) or "Convert to

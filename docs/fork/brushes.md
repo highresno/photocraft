@@ -32,6 +32,11 @@ Slug: `brushes` · Code tag: `fork(brushes)` · Last reviewed: 2026-12-12
 - **The Brush cursor shows the hardness**: that fill fades toward the circle's edge as the tip's
   dabs do (solid for a hard tip, a soft glow for a soft one), like the Alt+right-drag preview.
   (UPSTREAM.md › Brush cursor shows the hardness)
+- **The brush cursor stays while dragging**: a right-drag that changes the size, hardness or flow
+  keeps the normal painting cursor where the drag began and changes it live, instead of switching
+  to the red preview. The other painting tools (Eraser, Smudge, Dodge…) fill their circle with a
+  see-through grey so the hardness shows there too. With Painting Cursors on Standard or Precise, or
+  Caps Lock on, the red preview stays. (UPSTREAM.md › Brush cursor stays while dragging)
 - Search (Ctrl+Space) finds the Brushes and Brush Settings panels by other apps' names too (Brush
   Library, Brush Presets, Brush Studio, Brush Editor…).
 
@@ -76,6 +81,12 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
   `paint::tip_falloff` across the drawn circle into `Shape::FilledCircle.falloff`
   (`tool_cursor::Falloff`, `FALLOFF_SAMPLES`), which scales the fill per pixel (`falloff_at`) and
   per ring in the painted fallback (`paint_soft_disc`).
+- **Steady cursor while dragging**: the painting cursor branch of `draw_default_tool_cursor` is its
+  own function, `canvas.rs` `brush_tip_cursor`. `brush_resize::draw` calls it at the anchor when
+  `brush_resize::hr_steady` (tip outline preferences, no Caps Lock), inside
+  `tool_cursor::hr_painted`, which makes `native` false so the shapes are painted at the anchor
+  instead of becoming the OS cursor at the pointer. Otherwise upstream's red `tip_preview` draws.
+  `hr_brush_fill` gives the other brushlike tools `Tokens::hr_cursor_neutral_fill`.
 
 ## Files
 
@@ -97,7 +108,12 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
   - `crates/ui-egui/src/tools/brush_cursor.rs` - `cursor`'s `fill` argument.
   - `crates/ui-egui/src/canvas/tool_cursor.rs` - `Shape::FilledCircle`, `filled_circle`, `over`,
     the fill in `show` and `rasterize`.
-  - `crates/ui-egui/src/canvas.rs` - `hr_brush_fill` and its call in the brush cursor branch.
+  - `crates/ui-egui/src/canvas.rs` - `hr_brush_fill` and its call in the brush cursor branch;
+    `brush_tip_cursor` (upstream's brush cursor branch moved into a function).
+  - `crates/ui-egui/src/tools/brush_resize.rs` - `hr_steady` and the steady cursor in `draw`.
+  - `crates/ui-egui/src/canvas/tool_cursor.rs` - `hr_painted`, `hr_painting` and the check in
+    `native`.
+  - `crates/ui-egui/src/theme.rs` - `Tokens::hr_cursor_neutral_fill`.
   - `crates/ui-egui/src/lib.rs` (`pub use tools::hr_brush_popup`, `mod hr_brush_tests`),
     `tools.rs` (`pub mod hr_brush_popup`), `widgets/tests.rs` (one upstream picker test unfolds
     the library).
@@ -126,7 +142,9 @@ working beside upstream's picker.
 2. Revert every `fork(brushes)` hook to upstream: `brush_picker.rs` (no `Pick::Color`, no
    `colors` argument; update callers in `paint_mouse.rs` and `widgets/tests.rs`),
    `paint_mouse.rs`, `hold_keys.rs`, `brush_resize.rs`, `brush_preview.rs`, `brush_cursor.rs`
-   (drop `fill`), `tool_cursor.rs` (drop `FilledCircle` arms and `over`), `canvas.rs`.
+   (drop `fill`), `tool_cursor.rs` (drop `FilledCircle` arms, `over` and `hr_painted`),
+   `canvas.rs` (inline `brush_tip_cursor` back into `draw_default_tool_cursor`), `theme.rs`
+   (`hr_cursor_neutral_fill`).
 3. Remove the GLOSSARY rows, the two `hr_labels.rs` alias rows and the four UPSTREAM.md entries.
 4. `cargo check -p photocraft-ui-egui`; `git grep "fork(brushes)"` returns nothing.
 
@@ -166,5 +184,7 @@ working beside upstream's picker.
 - 2026-12-17: shaped tips ignore the hardness drag; filled cursor uses the shared display colour
   (`cursors::display_color`) and has a test; four upstream brush picker tests switched on again.
 - 2026-12-19: Brush cursor fill fades with the hardness (test `filled_circle_fades_with_the_falloff`).
+- 2026-12-19: the brush cursor stays and changes live during a right-drag; grey fill for the other
+  painting tools.
 - 2026-12-12: area review: retagged `fork(brushes)`, this doc, colour chips use the shared colour
   well, popup text through translation, search aliases for the brush panels.

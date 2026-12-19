@@ -203,10 +203,16 @@ pub fn draw(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) -> boo
     let Some(r) = app.brush_resize else { return false };
     let b = &app.session.tools.brush;
     let c = xf.to_screen(r.anchor[0] as f32, r.anchor[1] as f32);
-    let radius = (b.size / 2.0 * xf.zoom).max(1.0);
-    tip_preview(painter, c, b.size / 2.0, xf.zoom, b.hardness, preview_tint(app));
-    painter.circle_stroke(c, radius + 0.5, Stroke::new(1.0, Color32::from_black_alpha(140)));
-    painter.circle_stroke(c, radius, Stroke::new(1.0, Color32::from_white_alpha(220)));
+    // fork(brushes): the painting cursor itself stays where the drag began and changes live, instead
+    // of switching to the red preview (UPSTREAM.md › Brush cursor stays while dragging).
+    if hr_steady(app) {
+        crate::tool_cursor::hr_painted(painter.ctx(), || crate::canvas::brush_tip_cursor(app, painter, xf, c, app.ui.tool, false));
+    } else {
+        let radius = (b.size / 2.0 * xf.zoom).max(1.0);
+        tip_preview(painter, c, b.size / 2.0, xf.zoom, b.hardness, preview_tint(app));
+        painter.circle_stroke(c, radius + 0.5, Stroke::new(1.0, Color32::from_black_alpha(140)));
+        painter.circle_stroke(c, radius, Stroke::new(1.0, Color32::from_white_alpha(220)));
+    }
     // Photoshop hides the pointer while the circle stays put.
     painter.ctx().set_cursor_icon(egui::CursorIcon::None);
     let percent = |v: f32| format!("{}%", (v * 100.0).round() as i64);
@@ -214,6 +220,15 @@ pub fn draw(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) -> boo
     let values = [format!("{} px", b.size.round() as i64), percent(b.hardness), percent(b.opacity)];
     crate::canvas::draw_readout(painter.ctx(), "brush-resize-readout", c, labels.each_ref().map(String::as_str), values);
     true
+}
+
+// fork(brushes): UPSTREAM.md › Brush cursor stays while dragging.
+/// Whether the drag shows the painting cursor (a tip outline, the Pencil's pixels) rather than the
+/// red preview: not with Preferences › Cursors › Painting Cursors on Standard or Precise, nor with
+/// Caps Lock's crosshair, which have no circle to keep.
+pub(crate) fn hr_steady(app: &PhotocraftApp) -> bool {
+    use photocraft_engine::prefs::PaintingCursor;
+    !app.caps_lock && matches!(app.session.prefs().cursors.painting, PaintingCursor::NormalTip | PaintingCursor::FullSizeTip)
 }
 
 /// A readout label as Photoshop's HUD shows it, with a space before the colon ("Diameter :",

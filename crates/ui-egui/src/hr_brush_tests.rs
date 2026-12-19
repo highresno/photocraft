@@ -164,3 +164,22 @@ fn the_wheel_buttons_swap_and_reset_the_colours() {
     crate::hr_brush_popup::apply(&mut app, crate::hr_brush_popup::ColorPick::Defaults);
     assert_ne!(app.session.tools.foreground, bg, "back to the default colours");
 }
+
+// fork(brushes): UPSTREAM.md › Brush cursor stays while dragging.
+#[test]
+fn the_brush_cursor_stays_while_dragging_unless_there_is_no_circle_to_keep() {
+    use crate::brush_resize::hr_steady;
+    let mut h = harness();
+    assert!(hr_steady(h.state()), "the default Normal Brush Tip keeps the painting cursor");
+    let app = h.state_mut();
+    for (value, steady) in [("fullSizeTip", true), ("standard", false), ("precise", false), ("normalTip", true)] {
+        app.run("prefs.set", json!({"path": "cursors.painting", "value": value})).unwrap();
+        assert_eq!(hr_steady(app), steady, "{value}");
+    }
+    app.caps_lock = true;
+    assert!(!hr_steady(app), "Caps Lock's crosshair has no circle: the red preview stays");
+    app.caps_lock = false;
+    // An Alt+right-drag draws without panicking and still resizes.
+    right_drag(&mut h, 20.0, Modifiers::ALT);
+    assert_ne!(h.state().session.tools.brush.size, 30.0);
+}

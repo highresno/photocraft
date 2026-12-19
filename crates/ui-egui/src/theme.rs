@@ -339,6 +339,13 @@ impl Tokens {
         [Color32::from_black_alpha(160), Color32::from_white_alpha(235)]
     }
 
+    /// fork(brushes): the fill of a painting tool's cursor that paints no colour of its own (Eraser,
+    /// Smudge, Dodge…), half see-through grey so the hardness shows on any picture (UPSTREAM.md ›
+    /// Brush cursor stays while dragging).
+    pub(crate) fn hr_cursor_neutral_fill() -> Color32 {
+        Color32::from_rgba_unmultiplied(160, 160, 160, 128)
+    }
+
     pub fn for_kind(kind: ThemeKind) -> Self {
         match kind {
             // Sampled from Photoshop 2026's default brightness (raw display values).

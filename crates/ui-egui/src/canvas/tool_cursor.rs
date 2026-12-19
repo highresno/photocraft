@@ -337,7 +337,27 @@ pub(crate) fn path_type(painter: &Painter, at: Pos2) -> CursorIcon {
 /// its centre sat 0.2 × its half-width right of and below the pointer, which is where the brush
 /// painted. Nothing tells the app which compositor does what, so the outline is painted instead.
 fn native(ctx: &egui::Context) -> bool {
-    cfg!(not(target_arch = "wasm32")) && ctx.viewport_id() == egui::ViewportId::ROOT && !scaled_wayland(ctx)
+    cfg!(not(target_arch = "wasm32")) && ctx.viewport_id() == egui::ViewportId::ROOT && !scaled_wayland(ctx) && !hr_painting(ctx) // fork(brushes)
+}
+
+/// fork(brushes): while `f` runs, the cursors it shows are painted on the canvas at the point they are
+/// given, never handed to the OS, which would draw them at the pointer. A right-drag that changes the
+/// brush keeps its cursor where the drag began this way (UPSTREAM.md › Brush cursor stays while
+/// dragging).
+pub(crate) fn hr_painted<R>(ctx: &egui::Context, f: impl FnOnce() -> R) -> R {
+    let id = hr_painting_id();
+    ctx.data_mut(|d| d.insert_temp(id, true));
+    let out = f();
+    ctx.data_mut(|d| d.remove::<bool>(id));
+    out
+}
+
+fn hr_painting_id() -> egui::Id {
+    egui::Id::unique("photocraft-hr-painted-cursor")
+}
+
+fn hr_painting(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(hr_painting_id())).unwrap_or(false)
 }
 
 /// Whether the pointer this viewport last saw has moved on to another of the app's windows,

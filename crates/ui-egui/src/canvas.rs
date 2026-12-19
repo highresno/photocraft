@@ -2004,6 +2004,48 @@ fn draw_canvas_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &C
     }
 }
 
+/// The painting tools' cursor at `p`: Preferences › Cursors' brush tip outline (normal = the 50%
+/// contour, or full size), precise crosshair, or the standard pointer. `option` is ⌥, held or sticky.
+///
+/// fork(brushes): split out of `draw_default_tool_cursor` so a right-drag that changes the brush
+/// draws this same cursor where the drag began (`brush_resize::draw`, UPSTREAM.md › Brush cursor
+/// stays while dragging).
+pub(crate) fn brush_tip_cursor(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform, p: Pos2, tool: Tool, option: bool) -> egui::CursorIcon {
+    use photocraft_engine::prefs::PaintingCursor;
+    let cur = app.session.prefs().cursors.clone();
+    // ⇪ forces the precise crosshair, whatever the cursor preference (#1758).
+    if app.caps_lock {
+        crate::tool_cursor::crosshair(painter, p, 6.0, 0.0)
+    } else {
+        let painting = app.drag.is_some();
+        let brush = &app.session.tools.brush;
+        let full = (brush.size / 2.0 * xf.zoom).max(1.0);
+        match cur.painting {
+            PaintingCursor::Standard => egui::CursorIcon::Default,
+            PaintingCursor::Precise => crate::tool_cursor::crosshair(painter, p, 6.0, 0.0),
+            _ if painting && cur.show_only_crosshair_while_painting => crate::tool_cursor::crosshair(painter, p, 5.0, 0.0),
+            // The Pencil (and the Eraser in Pencil mode): the outline of the
+            // whole pixels its dab fills, on the pixel grid. A round tip is a
+            // disc, a tiny one the whole square (#2662). The Block-mode Eraser:
+            // its square, 16 screen pixels at any zoom (#2770).
+            _ if tool == Tool::Pencil || crate::eraser_ui::pencil_mode(app, tool) || crate::eraser_ui::block_mode(app, tool) => {
+                let block = crate::eraser_ui::block_mode(app, tool);
+                let size = if block { crate::eraser_ui::block_size(app) } else { brush.size };
+                pencil_outline_cursor(painter, xf, p, size, block, cur.show_crosshair_in_brush_tip)
+            }
+            // A shaped tip (sampled bitmap, or a rotated/flattened round tip)
+            // traces its outline, turned and flipped with the view; a plain round
+            // tip keeps the circle.
+            _ => {
+                let centre = brush_tip_centre(tool, option, cur.show_crosshair_in_brush_tip);
+                let axes = crate::brush_cursor::pen_axes(xf, brush, app.stylus.sample());
+                let fill = hr_brush_fill(app, tool); // fork(brushes): circle filled with the colour
+                crate::brush_cursor::cursor(painter, p, brush, full, axes, cur.painting == PaintingCursor::NormalTip, centre, fill)
+            }
+        }
+    }
+}
+
 /// The Pencil's cursor (and the Eraser's in Pencil or Block mode): the outline of the whole pixels
 /// its dab fills, on the pixel grid. A round tip is a disc, a square or Block one its square. The
 /// hotspot is drawn as well when `crosshair` asks for it or the outline is too small to see.
@@ -2034,10 +2076,12 @@ fn hr_tool_icon(app: &PhotocraftApp, painter: &egui::Painter, tool: Tool, p: Pos
 }
 
 /// fork(brushes): the Brush's (and Color Replacement's) circle is filled, half see-through, with the
-/// foreground colour it paints (UPSTREAM.md › Brush cursor filled with the colour).
+/// foreground colour it paints (UPSTREAM.md › Brush cursor filled with the colour). The other painting
+/// tools get a neutral grey, so their cursor shows the hardness too (UPSTREAM.md › Brush cursor stays
+/// while dragging).
 fn hr_brush_fill(app: &PhotocraftApp, tool: Tool) -> Option<egui::Color32> {
     if !matches!(tool, Tool::Brush | Tool::ColorReplacement) {
-        return None;
+        return tool.is_brushlike().then(crate::theme::Tokens::hr_cursor_neutral_fill);
     }
     // The same display colour as the colour chips and the Eyedropper ring, half see-through.
     let fg = app.session.tools.foreground;
@@ -2091,41 +2135,9 @@ fn draw_default_tool_cursor(app: &mut PhotocraftApp, ui: &mut egui::Ui, input: &
         // Over a layer it can't paint (Lock All), the Mixer Brush shows a no-entry sign (#11957).
         Tool::MixerBrush if cursors::mixer_target_locked(app) => cursors::no_entry_cursor(painter, p),
         t if t.is_brushlike() || t == Tool::QuickSelection => {
-            // Preferences › Cursors: brush tip outline (normal = the 50% contour, or
-            // full size), precise crosshair, or the standard pointer.
-            use photocraft_engine::prefs::PaintingCursor;
-            let cur = app.session.prefs().cursors.clone();
-            // ⇪ forces the precise crosshair, whatever the cursor preference (#1758).
-            if app.caps_lock {
-                crate::tool_cursor::crosshair(painter, p, 6.0, 0.0)
-            } else {
-                let painting = app.drag.is_some();
-                let brush = &app.session.tools.brush;
-                let full = (brush.size / 2.0 * xf.zoom).max(1.0);
-                match cur.painting {
-                    PaintingCursor::Standard => egui::CursorIcon::Default,
-                    PaintingCursor::Precise => crate::tool_cursor::crosshair(painter, p, 6.0, 0.0),
-                    _ if painting && cur.show_only_crosshair_while_painting => crate::tool_cursor::crosshair(painter, p, 5.0, 0.0),
-                    // The Pencil (and the Eraser in Pencil mode): the outline of the
-                    // whole pixels its dab fills, on the pixel grid. A round tip is a
-                    // disc, a tiny one the whole square (#2662). The Block-mode Eraser:
-                    // its square, 16 screen pixels at any zoom (#2770).
-                    _ if tool == Tool::Pencil || crate::eraser_ui::pencil_mode(app, tool) || crate::eraser_ui::block_mode(app, tool) => {
-                        let block = crate::eraser_ui::block_mode(app, tool);
-                        let size = if block { crate::eraser_ui::block_size(app) } else { brush.size };
-                        pencil_outline_cursor(painter, xf, p, size, block, cur.show_crosshair_in_brush_tip)
-                    }
-                    // A shaped tip (sampled bitmap, or a rotated/flattened round tip)
-                    // traces its outline, turned and flipped with the view; a plain round
-                    // tip keeps the circle.
-                    _ => {
-                        let centre = brush_tip_centre(tool, alt || app.ui.shell.sticky_alt, cur.show_crosshair_in_brush_tip);
-                        let axes = crate::brush_cursor::pen_axes(xf, brush, app.stylus.sample());
-                        let fill = hr_brush_fill(app, tool); // fork(brushes): circle filled with the colour
-                        crate::brush_cursor::cursor(painter, p, brush, full, axes, cur.painting == PaintingCursor::NormalTip, centre, fill)
-                    }
-                }
-            }
+            // fork(brushes): one function, also drawn where a right-drag that changes the brush began
+            // (UPSTREAM.md › Brush cursor stays while dragging).
+            brush_tip_cursor(app, painter, xf, p, tool, alt || app.ui.shell.sticky_alt)
         }
         // The Eyedropper: the comparison ring follows the pointer while it samples (#213);
         // otherwise its pipette, or the crosshair for precise Other Cursors.

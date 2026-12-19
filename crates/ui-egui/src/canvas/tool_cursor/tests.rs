@@ -1400,3 +1400,29 @@ fn filled_circle_fades_with_the_falloff() {
     assert!(alpha(&faded, hx + 15, hy) < alpha(&hard, hx + 15, hy) / 2, "three quarters out, the soft fill is fainter");
     assert!(alpha(&hard, hx + 15, hy).abs_diff(fill[3]) <= 2, "the hard fill is even");
 }
+
+// fork(brushes): UPSTREAM.md › Brush cursor stays while dragging.
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn hr_painted_draws_the_cursor_where_asked_instead_of_at_the_pointer() {
+    let ctx = egui::Context::default();
+    ctx.add_plugin(CursorLifecycle);
+    let at = pos2(120.0, 90.0);
+    let fill = egui::Color32::from_rgba_unmultiplied(200, 40, 20, 128);
+    let native = frame(&ctx, |ui| {
+        let icon = filled_circle(ui.painter(), at, 20.0, false, fill, SOLID);
+        ui.ctx().set_cursor_icon(icon);
+    });
+    assert!(native.platform_output.cursor_image.is_some(), "normally the OS draws the cursor at the pointer");
+    let painted = frame(&ctx, |ui| {
+        let icon = hr_painted(ui.ctx(), || filled_circle(ui.painter(), at, 20.0, false, fill, SOLID));
+        ui.ctx().set_cursor_icon(icon);
+    });
+    assert!(painted.platform_output.cursor_image.is_none(), "inside hr_painted no OS cursor is set");
+    assert!(!painted.shapes.is_empty(), "the circle is painted on the canvas instead");
+    let after = frame(&ctx, |ui| {
+        let icon = filled_circle(ui.painter(), at, 20.0, false, fill, SOLID);
+        ui.ctx().set_cursor_icon(icon);
+    });
+    assert!(after.platform_output.cursor_image.is_some(), "hr_painted ends with its closure");
+}

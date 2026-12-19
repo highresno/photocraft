@@ -144,7 +144,8 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 |---|---|---|---|
 | Brush popup (right-click with a brush: Size, Hardness, active brush, folding Brushes library; colour wheel with Switch/Default beside it) | Brush Preset picker, `brush_picker`, `hr_brush_popup` (`library_open`, `active_row`), `hr_brush_wheel` | `tools/brush_picker.rs`, `tools/hr_brush_popup.rs`, docs/fork/brushes.md | Photoshop: Brush Preset picker |
 | Hardness drag (Ctrl+right-drag) | `brush_resize::is_hardness_gesture`, `Resize::hardness_only` | `tools/brush_resize.rs`, `input/hold_keys.rs` | size drag is Alt+right-drag (upstream) |
-| Brush cursor colour fill | `Shape::FilledCircle`, `tool_cursor::filled_circle`, `canvas::hr_brush_fill` | `canvas/tool_cursor.rs`, `tools/brush_cursor.rs` | Brush and Color Replacement only |
+| Brush cursor colour fill | `Shape::FilledCircle`, `tool_cursor::filled_circle`, `canvas::hr_brush_fill` | `canvas/tool_cursor.rs`, `tools/brush_cursor.rs` | Brush and Color Replacement colour; other painting tools grey (`Tokens::hr_cursor_neutral_fill`) |
+| Steady brush cursor (the cursor stays where a right-drag began and changes live) | `brush_resize::hr_steady`, `canvas::brush_tip_cursor`, `tool_cursor::hr_painted` | `tools/brush_resize.rs`, `canvas.rs` | replaces the red brush preview while dragging; the red one stays for Standard/Precise cursors |
 | Pathfinder panel | `window.panel.mergeShapes`, `vector.pathfinder` | `panels/hr_vector_panels.rs`, `engine/src/cmd/hr_pathfinder_cmds.rs` | Merge Shapes panel (until 2026-12) |
 | Align panel (Align To: Selection, Key Object, Artboard) | `window.panel.align`, `align.objects/distribute/distributeSpacing` | `panels/hr_vector_panels.rs`, `cmd/layer_multi_cmds/hr_align.rs` | key object = the active layer; upstream's `layer.align.*` stay |
 | Stroke panel | `window.panel.stroke`, `shape.edit` `stroke` | `panels/hr_stroke_panel.rs` | |
