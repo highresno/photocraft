@@ -312,6 +312,8 @@ the same commit. Format:
   `layer_row_ui/tests`); algo `relight.rs` (shading).
 - On sync: upstream changes to `relight.rs`'s shading: keep `shade / flat`; to the Layers footer:
   keep the `hr_fx_footer::buttons` call.
+- Animate starts off (Magnus 2026-12-19): Film Grain, Glitch, VHS and Text Art add with Animate
+  unchecked (engine `hr_looks_cmds.rs` spec defaults). Old stages without the key stay animated.
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md),
   [docs/fork/live-effects.md](docs/fork/live-effects.md)
 

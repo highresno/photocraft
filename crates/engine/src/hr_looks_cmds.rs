@@ -368,25 +368,25 @@ pub fn specs() -> Vec<CommandSpec> {
             GRAIN,
             "Film Grain…",
             ["Filter", "Camera"],
-            r##"{"preset":"Default|35mm|16mm|Super 8|Fine Color"="Default","amount":0..100=25,"grainSize":0..100=25,"roughness":0..100=50,"colorGrain":0..100=0,"shadows":0..100=60,"highlights":0..100=30,"seed":int=1,"animate":bool=true,"animationSpeed":0..100=100} (grain strongest in the midtones; shadows/highlights: how much they get. colorGrain 0 = mono. animate: new grain every frame in Animation mode, animationSpeed 100 = every frame)"##
+            r##"{"preset":"Default|35mm|16mm|Super 8|Fine Color"="Default","amount":0..100=25,"grainSize":0..100=25,"roughness":0..100=50,"colorGrain":0..100=0,"shadows":0..100=60,"highlights":0..100=30,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (grain strongest in the midtones; shadows/highlights: how much they get. colorGrain 0 = mono. animate: new grain every frame in Animation mode, animationSpeed 100 = every frame)"##
         ),
         cmd!(
             GLITCH,
             "Glitch…",
             ["Filter", "Retro"],
-            r##"{"preset":"Default|Subtle|Heavy|Data Mosh|Scan Error"="Default","slices":0..100=40,"sliceHeight":1..400=24,"shift":0..1000=40,"rgbSplit":0..200=6,"blocks":0..100=20,"blockSize":4..512=32,"jitter":0..100=0,"seed":int=1,"animate":bool=true,"animationSpeed":0..100=100} (each part is off at 0: slices = share of row bands pushed sideways up to shift px; rgbSplit px; blocks = share of broken blocks; jitter shakes every row. seed picks another glitch; animate: a new one every frame in Animation mode)"##
+            r##"{"preset":"Default|Subtle|Heavy|Data Mosh|Scan Error"="Default","slices":0..100=40,"sliceHeight":1..400=24,"shift":0..1000=40,"rgbSplit":0..200=6,"blocks":0..100=20,"blockSize":4..512=32,"jitter":0..100=0,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (each part is off at 0: slices = share of row bands pushed sideways up to shift px; rgbSplit px; blocks = share of broken blocks; jitter shakes every row. seed picks another glitch; animate: a new one every frame in Animation mode)"##
         ),
         cmd!(
             VHS,
             "VHS…",
             ["Filter", "Retro"],
-            r##"{"preset":"Default|Clean|Worn|Broken"="Default","bleed":0..100=40,"softness":0..100=40,"noise":0..100=25,"tracking":0..100=30,"wobble":0..100=20,"fade":0..100=30,"seed":int=1,"animate":bool=true,"animationSpeed":0..100=100} (old video tape: colour bleeding sideways, soft picture, tape noise, a rolling tracking band, wavering rows and faded colours)"##
+            r##"{"preset":"Default|Clean|Worn|Broken"="Default","bleed":0..100=40,"softness":0..100=40,"noise":0..100=25,"tracking":0..100=30,"wobble":0..100=20,"fade":0..100=30,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (old video tape: colour bleeding sideways, soft picture, tape noise, a rolling tracking band, wavering rows and faded colours)"##
         ),
         cmd!(
             TEXT_ART,
             "Text Art…",
             ["Filter", "Retro"],
-            r##"{"preset":"Default|Code Rain|Terminal|Blocks"="Default","type":"ascii|codeRain|blocks|custom"="ascii","characters":text,"cellSize":4..256=12,"colors":"original|oneColor|green"="original","color":color=#ffffff,"background":color=#000000,"brightness":-100..100=0,"contrast":-100..100=0,"invert":bool=false,"trails":0..100=60,"seed":int=1,"animate":bool=true,"animationSpeed":0..100=100} (the picture drawn in characters; cellSize = row height px. ascii: denser characters for brighter cells; codeRain: falling streams of digits and kana (trails: how much the streams decide what shows); blocks: shade blocks; custom: your own characters, sorted by ink)"##
+            r##"{"preset":"Default|Code Rain|Terminal|Blocks"="Default","type":"ascii|codeRain|blocks|custom"="ascii","characters":text,"cellSize":4..256=12,"colors":"original|oneColor|green"="original","color":color=#ffffff,"background":color=#000000,"brightness":-100..100=0,"contrast":-100..100=0,"invert":bool=false,"trails":0..100=60,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (the picture drawn in characters; cellSize = row height px. ascii: denser characters for brighter cells; codeRain: falling streams of digits and kana (trails: how much the streams decide what shows); blocks: shade blocks; custom: your own characters, sorted by ink)"##
         ),
         cmd!(
             FOG,
