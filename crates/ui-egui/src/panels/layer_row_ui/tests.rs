@@ -500,7 +500,8 @@ fn the_footer_is_a_bar_along_the_panel_bottom_with_its_buttons_centred() {
     }
 }
 
-/// #2071: like Photoshop, the "Create new fill or adjustment layer" button opens its menu on the
+/// #2071: like Photoshop, the new layer (+) button's menu (fork(layers-panel): it holds the fill and
+/// Adjustment Layer items now) opens on the
 /// press, so one gesture can press it, drag onto an item and release to add that layer. A plain
 /// click leaves the menu open, and a release on nothing adds nothing.
 #[test]
@@ -519,7 +520,7 @@ fn press_drag_release_on_the_adjustment_button_adds_that_layer() {
             h.run_steps(1);
         }
     };
-    let button = h.get_by_label("Create new fill or adjustment layer").rect().center();
+    let button = h.get_by_label("Create a new layer").rect().center();
     let before = count(&h);
 
     // Press, drag onto Adjustment Layer, release: one Adjustment Layer. fork(live-effects): the

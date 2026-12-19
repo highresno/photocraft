@@ -130,6 +130,8 @@ fn new_layer_applies_the_transform_first() {
         // The Layers panel's New Layer button (the menu item opens the New Layer dialog).
         h.get_by_label("Create a new layer").click();
         h.run_steps(4);
+        h.get_by_label("New Layer").click(); // fork(layers-panel): the + menu's first item
+        h.run_steps(4);
         assert!(h.state().ui.transform.is_none(), "placed {placed}");
         let st = h.state().session.active().unwrap();
         assert_eq!(st.doc.layers.len(), 3, "placed {placed}");

@@ -26,7 +26,10 @@ fn layers(h: &egui_kittest::Harness<'static, PhotocraftApp>) -> usize {
 #[test]
 fn click_makes_a_layer_without_asking() {
     let mut h = panel();
+    // fork(layers-panel): a plain click opens the + menu; New Layer is its first item.
     h.get_by_label("Create a new layer").click();
+    h.run_steps(4);
+    h.get_by_label("New Layer").click();
     h.run_steps(4);
     assert_eq!(layers(&h), 2);
     assert!(!h.state().ui.dialogs.iter().any(|d| crate::new_layer_ui::owns(&d.fields)));

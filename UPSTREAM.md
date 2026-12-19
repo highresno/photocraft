@@ -261,14 +261,19 @@ the same commit. Format:
   alias Lighting Effects) and draws the picked light's reach on the image (spot cone, point reach).
   The Effects menu has no Layer Styles tab: Layer Styles is a group in the alphabetical Pixel
   list. The Layers footer has a Pixel and a Vector effects button in place of the fx button; each
-  opens the Effects menu on its tab, Vector greyed unless the layer is a Vector layer.
+  shows only its own list (no tabs, no Looks: the Looks library keeps its own button), Vector
+  greyed unless the layer is a Vector layer. The footer's + is a menu: New Layer, Adjustment
+  Layer, Solid Color, Gradient, Pattern (no separators, no "…"); the separate fill/adjustment
+  button is gone. Alt-click on + still opens the New Layer dialog, Ctrl-click adds below.
 - Why: Magnus wants every effect page to fit and work alike, and the light effects readable.
   GPU versions of Lens Flare, Light Leak, Bokeh and Dust are a later round (his choice).
 - Files: ui `widgets/dropdown.rs` (`combo_list` width), `dialogs/hr_flare_pins.rs`,
   `dialogs/filter_dialog.rs` (label column), `panels/hr_fx_window.rs` (passive handles),
   `panels/hr_studio_lights_outline.rs` (new), `panels/hr_fx_handles.rs` (draws the outline),
-  `hr_labels.rs` (Studio Lights row), `menus/hr_effects_tabs.rs` (tabs, `open_on_tab`),
-  `panels/hr_fx_footer.rs` (new), `panels/layers.rs` (footer); algo `relight.rs` (shading).
+  `hr_labels.rs` (Studio Lights row), `menus/hr_effects_tabs.rs` (tabs, `effect_list_menu`),
+  `panels/hr_fx_footer.rs` (new), `panels/layers.rs` (footer, + menu; its tests updated:
+  `new_layer_button_tests`, `transform_switch_tests`, `new_group_button_tests`,
+  `layer_row_ui/tests`); algo `relight.rs` (shading).
 - On sync: upstream changes to `relight.rs`'s shading: keep `shade / flat`; to the Layers footer:
   keep the `hr_fx_footer::buttons` call.
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md),

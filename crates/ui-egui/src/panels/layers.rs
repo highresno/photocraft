@@ -467,19 +467,32 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         // A click follows the selected thumbnail; name that action for screen readers even
         // though dropping a whole layer row onto the same button always deletes the layer.
         trash.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!(label)));
-        let new_layer = icons::button(ui, icons::FOOTER_NEW, bs, false, &crate::shortcuts::tip_label(app, "Create a new layer", "layer.new.layer"));
-        if new_layer.clicked() {
-            // A click makes the layer above the selection; ⌥-click asks first (the New Layer
-            // dialog) and ⌘/Ctrl-click adds it below, as in Photoshop.
-            let (alt, below) = ui.input(|i| (i.modifiers.alt, i.modifiers.command));
-            let params = if alt {
-                Value::Null
-            } else if below {
-                json!({"position": "below"})
-            } else {
-                json!({})
-            };
-            actions.push(("layer.new.layer".into(), params));
+        // fork(layers-panel): the + is a menu (Magnus 2026-12-19, UPSTREAM.md › Light effects review): New
+        // Layer first, then the Adjustment Layer and the fill layers, which had their own button. No
+        // separators and no "…" after the names, at his wish. Opens on the press like Photoshop's
+        // menus: drag onto an item and release to choose it.
+        // ⌥-click still asks first (the New Layer dialog) and ⌘/Ctrl-click still adds the layer
+        // below, at once, as in Photoshop; a plain press opens the menu.
+        let new_layer = footer_menu_button(ui, icons::FOOTER_NEW, bs, &crate::shortcuts::tip_label(app, "Create a new layer", "layer.new.layer"));
+        let (alt, below) = ui.input(|i| (i.modifiers.alt, i.modifiers.command));
+        if new_layer.clicked() && (alt || below) {
+            actions.push(("layer.new.layer".into(), if alt { Value::Null } else { json!({"position": "below"}) }));
+        }
+        let shown = !(alt || below) || egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&new_layer));
+        if shown {
+            crate::press_menu::show(&new_layer, |ui, menu| {
+                ui.set_min_width(190.0);
+                if menu.item(ui, tl!("New Layer")) {
+                    actions.push(("layer.new.layer".into(), json!({})));
+                }
+                fork_effect_layer_item(ui, menu, &mut actions); // fork(live-effects): UPSTREAM.md › Effect layers
+                // fork(live-effects): no Photoshop adjustment layer kinds; Curves etc. are effects (UPSTREAM.md › Adjustments are live effects).
+                for (label, cmd) in [("Solid Color", "layer.newFillLayer.solidColor"), ("Gradient", "layer.newFillLayer.gradient"), ("Pattern", "layer.newFillLayer.pattern")] {
+                    if menu.item(ui, tl!(label)) {
+                        actions.push((cmd.into(), json!({})));
+                    }
+                }
+            });
         }
         actions.extend(footer_drop(ui, &new_layer, footer_drag, "layer.duplicate"));
         let group = icons::button(ui, icons::FOOTER_NEW_GROUP, bs, false, tl!("Create a new group"));
@@ -503,23 +516,6 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             }
         }
         actions.extend(footer_drop(ui, &group, footer_drag, "layer.groupLayers"));
-        let adj = footer_menu_button(ui, "adjustment-layer", bs, tl!("Create new fill or adjustment layer"));
-        // Opens on the press like Photoshop's: drag onto an item and release to choose it (#2071).
-        crate::press_menu::show(&adj, |ui, menu| {
-            ui.set_min_width(190.0);
-            fork_effect_layer_item(ui, menu, &mut actions); // fork(live-effects): UPSTREAM.md › Effect layers
-            // fork(live-effects): no Photoshop adjustment layer kinds; Curves etc. are effects (UPSTREAM.md › Adjustments are live effects).
-            ui.separator();
-            if menu.item(ui, tl!("Solid Color…")) {
-                actions.push(("layer.newFillLayer.solidColor".into(), json!({})));
-            }
-            if menu.item(ui, tl!("Gradient…")) {
-                actions.push(("layer.newFillLayer.gradient".into(), json!({})));
-            }
-            if menu.item(ui, tl!("Pattern…")) {
-                actions.push(("layer.newFillLayer.pattern".into(), json!({})));
-            }
-        });
         // Like Photoshop the button never replaces a mask (#2075): with a layer mask it adds a
         // vector mask, and with both it is greyed.
         let alt = ui.input(|i| i.modifiers.alt);
@@ -684,10 +680,10 @@ fn footer_menu_arrow(ui: &egui::Ui, rect: Rect) {
     icons::paint(ui, arrow, "chevron-down", 8.0, t.text_dim);
 }
 
-/// fork(layers-panel, panels): the Layers footer's button size for a bar `width` wide: 26 pt when all nine fit,
+/// fork(layers-panel, panels): the Layers footer's button size for a bar `width` wide: 26 pt when all eight fit,
 /// smaller down to 16 pt in a narrow panel.
 fn hr_footer_button_size(width: f32) -> f32 {
-    const BUTTONS: f32 = 9.0; // fork(live-effects): Pixel and Vector effect buttons (UPSTREAM.md › Light effects review)
+    const BUTTONS: f32 = 8.0; // fork(live-effects): Pixel and Vector effect buttons (UPSTREAM.md › Light effects review)
     ((width - (BUTTONS - 1.0) * 2.0) / BUTTONS).floor().clamp(16.0, icons::FOOTER_SIZE)
 }
 

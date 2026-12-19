@@ -142,6 +142,10 @@ fn command_click_on_new_layer_adds_it_below_the_active_layer() {
         let (mut h, a, b) = selected(false);
         h.get_by_label("Create a new layer").click_modifiers(modifiers);
         h.run_steps(4);
+        if modifiers == Modifiers::NONE {
+            h.get_by_label("New Layer").click(); // fork(layers-panel): a plain click opens the + menu
+            h.run_steps(4);
+        }
         let top: Vec<LayerId> = h.state().session.active().unwrap().doc.layers.iter().map(|l| l.id).collect();
         assert_eq!(top.len(), 4);
         let new = *top.iter().find(|id| ![a, b].contains(id) && **id != top[0]).unwrap();
