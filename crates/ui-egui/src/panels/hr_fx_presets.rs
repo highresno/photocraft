@@ -63,6 +63,30 @@ pub(crate) fn sync_with(f: &mut Map<String, Value>, default: &str, custom: &str,
 /// sees its fields it only remembers the preset (a live effect's form is rebuilt from its params,
 /// and a stage made by automation keeps its own values).
 pub(crate) fn sync(command: &str, f: &mut Map<String, Value>) {
+    // fork(pixel-effects): each Light Leak leak has its own preset (`sync_item`, from `hr_light_ui::sync`).
+    if command == hr_light_cmds::LIGHT_LEAK {
+        return;
+    }
+    sync_presets(command, f);
+}
+
+/// fork(pixel-effects): the preset rule for one item among several in the fields (a Light Leak
+/// leak): its keys are the ones ending in `suffix` (`preset2`, `intensity2` …, and this rule's
+/// own state), as if they were the whole form.
+pub(crate) fn sync_item(command: &str, f: &mut Map<String, Value>, suffix: &str) {
+    let base = |k: &str| k.strip_suffix(suffix).filter(|b| !b.is_empty() && !b.ends_with(|c: char| c.is_ascii_digit())).map(str::to_owned);
+    let mut item: Map<String, Value> = f.iter().filter_map(|(k, v)| Some((base(k)?, v.clone()))).collect();
+    let before: Vec<String> = item.keys().cloned().collect();
+    sync_presets(command, &mut item);
+    for k in before.iter().filter(|k| !item.contains_key(*k)) {
+        f.remove(&format!("{k}{suffix}"));
+    }
+    for (k, v) in item {
+        f.insert(format!("{k}{suffix}"), v);
+    }
+}
+
+fn sync_presets(command: &str, f: &mut Map<String, Value>) {
     let light = hr_light_cmds::owns(command);
     if !light && !hr_fx_presets::has_presets(command) {
         return;

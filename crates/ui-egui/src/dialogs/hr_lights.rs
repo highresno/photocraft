@@ -57,28 +57,56 @@ fn fields_from_entry(f: &mut Map<String, Value>, e: &Value) {
     }
 }
 
+/// What a row of item chips was asked to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Chip {
+    Pick(usize),
+    Add,
+    Remove,
+}
+
+/// The tooltips of a row of item chips.
+pub(crate) struct ChipHover<'a> {
+    pub pick: &'a str,
+    pub add: &'a str,
+    pub remove: &'a str,
+}
+
+/// fork(pixel-effects): one row of numbered chips for an effect with several items (Lighting
+/// Effects' lights, Light Leak's leaks): `label`, a chip per item (`cur` shown picked), + while
+/// there are fewer than `max`, − while there is more than one.
+pub(crate) fn chips(ui: &mut egui::Ui, label: &str, n: usize, cur: usize, max: usize, hover: &ChipHover) -> Option<Chip> {
+    let t = Tokens::get(ui.ctx());
+    let mut out = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(egui::RichText::new(label).color(t.text_dim));
+        for i in 0..n {
+            if ui.selectable_label(i == cur, format!("{}", i + 1)).on_hover_text(hover.pick).clicked() {
+                out = Some(Chip::Pick(i));
+            }
+        }
+        if n < max && ui.button("+").on_hover_text(hover.add).clicked() {
+            out = Some(Chip::Add);
+        }
+        if n > 1 && ui.button("−").on_hover_text(hover.remove).clicked() {
+            out = Some(Chip::Remove);
+        }
+    });
+    out
+}
+
 /// The light chips. Call before the fields are drawn.
 pub(crate) fn chooser(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
-    let t = Tokens::get(ui.ctx());
     let mut list = lights(f);
     let n = list.len().max(1);
     let cur = picked(f, n);
-    let mut pick: Option<usize> = None;
-    let (mut add, mut remove) = (false, false);
-    ui.horizontal_wrapped(|ui| {
-        ui.label(egui::RichText::new(tl!("Light")).color(t.text_dim));
-        for i in 0..n {
-            if ui.selectable_label(i == cur, format!("{}", i + 1)).on_hover_text(tl!("Edit this light")).clicked() {
-                pick = Some(i);
-            }
-        }
-        if n < MAX_LIGHTS && ui.button("+").on_hover_text(tl!("Add a light")).clicked() {
-            add = true;
-        }
-        if n > 1 && ui.button("−").on_hover_text(tl!("Remove this light")).clicked() {
-            remove = true;
-        }
-    });
+    let hover = ChipHover { pick: tl!("Edit this light"), add: tl!("Add a light"), remove: tl!("Remove this light") };
+    let chip = chips(ui, tl!("Light"), n, cur, MAX_LIGHTS, &hover);
+    let pick = match chip {
+        Some(Chip::Pick(i)) => Some(i),
+        _ => None,
+    };
+    let (add, remove) = (chip == Some(Chip::Add), chip == Some(Chip::Remove));
     if list.is_empty() && (add || pick.is_some()) {
         list.push(entry_from_fields(f, &json!({})));
     }

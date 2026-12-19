@@ -362,8 +362,11 @@ fn crescent(u: f32, v: f32, r: f32, e: f32) -> f32 {
 }
 
 fn leak_light(index: u32, q: vec2<f32>) -> vec3<f32> {
-    let l0 = recs[index * 2u];
-    let l1 = recs[index * 2u + 1u];
+    let l0 = recs[index * 4u];
+    let l1 = recs[index * 4u + 1u];
+    // The leak's own look: intensity, softness, prism strength and width; the prism's turn.
+    let l2 = recs[index * 4u + 2u];
+    let l3 = recs[index * 4u + 3u];
     let c = l0.xy;
     let r = l0.z;
     let col = l1.xyz;
@@ -380,26 +383,26 @@ fn leak_light(index: u32, q: vec2<f32>) -> vec3<f32> {
     let sa = sin(l0.w);
     let u = dx * ca + dy * sa;
     let v = -dx * sa + dy * ca;
-    let intensity = p.r[11].x;
+    let intensity = l2.x;
     var out = vec3<f32>(0.0);
     if !edge {
         let gu = u / (1.5 * r);
         let gv = v / r;
         let glow = exp(-(gu * gu + gv * gv) * 1.6) * 0.24;
         let wash = ldisc(u, v, 0.7 * r, 0.35 * r) * 0.12;
-        let e = (0.012 + p.r[11].y * 0.2) * r;
+        let e = (0.012 + l2.y * 0.2) * r;
         let core = crescent(u, v, r, e);
         var white = vec3<f32>(core);
-        let prism = p.r[11].z;
+        let prism = l2.z;
         if prism > 0.0 {
             var spectrum = array<vec3<f32>, 7>(
                 vec3<f32>(0.36, 0.0, 0.0), vec3<f32>(0.3, 0.1, 0.0), vec3<f32>(0.2, 0.22, 0.0), vec3<f32>(0.0, 0.3, 0.04),
                 vec3<f32>(0.0, 0.22, 0.24), vec3<f32>(0.04, 0.1, 0.4), vec3<f32>(0.1, 0.0, 0.32));
-            let du = cos(p.r[12].x);
-            let dv = sin(p.r[12].x);
+            let du = cos(l3.x);
+            let dv = sin(l3.x);
             var rainbow = vec3<f32>(0.0);
             for (var j = 0; j < 7; j++) {
-                let o = (f32(j) / 6.0 - 0.5) * p.r[11].w * 0.5 * r;
+                let o = (f32(j) / 6.0 - 0.5) * l2.w * 0.5 * r;
                 rainbow += spectrum[j] * crescent(u - du * o, v - dv * o, r, e);
             }
             white = white * (1.0 - prism) + rainbow * prism * 1.4;

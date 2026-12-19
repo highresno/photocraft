@@ -390,13 +390,15 @@ impl LightFx {
 }
 
 fn leak_rows(rows: &mut Rows, recs: &mut Vec<[f32; 4]>, leaks: &[LeakJob], look: &LeakLook) {
+    // Four rows a leak (see `leak_light` in the shader): place, colour, look, prism turn.
     for l in leaks {
         recs.push([l.center[0], l.center[1], l.radius, l.angle]);
         recs.push([l.color[0], l.color[1], l.color[2], if l.edge { 1.0 } else { 0.0 }]);
+        recs.push([l.intensity, l.soft, l.prism, l.width]);
+        recs.push([l.turn, 0.0, 0.0, 0.0]);
     }
     rows[2][2] = leaks.len() as f32;
-    rows[11] = [look.intensity, look.soft, look.prism, look.width];
-    rows[12] = [look.turn, bits(look.seed), 0.0, 0.0];
+    rows[12] = [0.0, bits(look.seed), 0.0, 0.0];
 }
 
 fn glow_rows(rows: &mut Rows, g: &GlowJob) {

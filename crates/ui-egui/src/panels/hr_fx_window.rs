@@ -116,18 +116,24 @@ pub(crate) fn draw_handles(painter: &egui::Painter, xf: &crate::canvas::ViewXfor
 pub(crate) fn pin_delete_key(ctx: &egui::Context, focus: crate::shortcut_dispatch::Focus) -> bool {
     // fork(pixel-effects): with a pin selected, Delete removes that pin, window open or not; with none, it
     // is left to the Effects list (Magnus 2026-12-19: deleting pins was unreliable).
-    // The shared point rule (`hr_fx_handles::POINT_REACH`): Blur pins, Lens Flare's flares, Shear's points.
+    // The shared point rule (`hr_fx_handles::POINT_REACH`): Blur pins, Lens Flare's flares, Shear's points, Light Leak's leaks.
     let picked = |f: &Map<String, Value>| {
         (crate::blur_pins::owns(f) && crate::blur_pins::pin_selected(f))
             || crate::panels::hr_distort_handles::point_selected(f)
             || crate::panels::hr_warp_handles::point_selected(f) // fork(pixel-effects): UPSTREAM.md › Puppet and Perspective Warp effects
+            || crate::panels::hr_light_handles::point_selected(f) // fork(pixel-effects): Light Leak's leaks (UPSTREAM.md › Light Leak, Bokeh and Dust)
     };
     if focus == crate::shortcut_dispatch::Focus::Text || !canvas_fields(ctx).is_some_and(|f| picked(&f)) {
         return false;
     }
     let pressed = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete) || i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace));
     if pressed {
-        with_canvas_fields(ctx, |f| crate::blur_pins::remove_selected(f) || crate::panels::hr_distort_handles::delete_selected(f) || crate::panels::hr_warp_handles::delete_selected(f));
+        with_canvas_fields(ctx, |f| {
+            crate::blur_pins::remove_selected(f)
+                || crate::panels::hr_distort_handles::delete_selected(f)
+                || crate::panels::hr_warp_handles::delete_selected(f)
+                || crate::panels::hr_light_handles::delete_selected(f)
+        });
         ctx.request_repaint();
     }
     pressed

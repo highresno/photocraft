@@ -4,15 +4,19 @@
 //! the Effects menu keeps their order.
 //!
 //! Every value is a flat number, choice or colour in the params, so each can be keyframed
-//! (`hr_anim_params`): a leak's place, size and angle are `x1`, `y1`, `size1`, `angle1` … `x5`.
-//! Presets are named sets of values ([`preset_fields`]) the form fills in.
+//! (`hr_anim_params`). Light Leak's leaks are placed by hand and each has its own settings: leak
+//! `n` (1–16) is every key of [`LEAK_KEYS`] with `n` after it (`x1`, `size1`, `intensity1` …
+//! `prismAngle16`); `leaks` says how many there are. Effects saved before 2026-12-19 have one
+//! `intensity`, `tint` … for all leaks: a leak without its own value takes that one.
+//! Presets are named sets of values ([`preset_fields`]) the form fills in (a Light Leak preset
+//! fills the selected leak's).
 
 use std::sync::OnceLock;
 
 use photocraft_algo::FilterParams;
 use photocraft_algo::hr_looks::light_leak::{self, Kind, Leak, MAX_LEAKS};
 use photocraft_algo::hr_looks::{Look, Source, bokeh, dust};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::commands::CommandSpec;
 
@@ -54,66 +58,58 @@ fn source(p: &Value) -> Source {
     if s(p, "source", "scatter") == "brightAreas" { Source::BrightAreas } else { Source::Scatter }
 }
 
-/// The leaks of a Light Leak's params: `leaks` of them, each from `x1`, `y1`, `size1`, `angle1`,
-/// `type1` …, a missing value from the seed's layout.
+/// A Light Leak leak's own settings: leak `n`'s are these keys with `n` after them, in the
+/// order its form shows them.
+pub const LEAK_KEYS: [&str; 14] =
+    ["preset", "type", "size", "angle", "intensity", "softness", "tint", "imageColor", "prism", "prismStrength", "prismWidth", "prismAngle", "x", "y"];
+
+/// The settings that were one for all leaks before each leak had its own (2026-12-19).
+pub const SHARED_BEFORE: [&str; 9] = ["preset", "intensity", "softness", "tint", "imageColor", "prism", "prismStrength", "prismWidth", "prismAngle"];
+
+/// Most leaks a Light Leak has.
+pub const MAX_LIGHT_LEAKS: usize = MAX_LEAKS;
+
+/// The leaks of a Light Leak's params: `leaks` of them, each from `x1`, `y1`, `size1`,
+/// `intensity1` …; a missing place from the seed's layout, a missing look from the effect's old
+/// shared value, else the default.
 fn leaks(p: &Value) -> Vec<Leak> {
     let layout = light_leak::layout(seed(p));
     let n = f(p, "leaks", 3.0).round().clamp(1.0, MAX_LEAKS as f32) as usize;
+    let d = Leak::default();
     layout
         .iter()
         .take(n)
         .enumerate()
-        .map(|(i, d)| {
+        .map(|(i, at)| {
             let k = |name: &str| format!("{name}{}", i + 1);
+            let own = |name: &str, def: f32| f(p, &k(name), f(p, name, def));
             Leak {
-                x: f(p, &k("x"), d.x),
-                y: f(p, &k("y"), d.y),
-                size: f(p, &k("size"), d.size),
-                angle: f(p, &k("angle"), d.angle),
+                x: f(p, &k("x"), at.x),
+                y: f(p, &k("y"), at.y),
+                size: f(p, &k("size"), at.size),
+                angle: f(p, &k("angle"), at.angle),
                 kind: match p.get(k("type")).and_then(Value::as_str) {
                     Some("edge") => Kind::Edge,
                     Some(_) => Kind::Blob,
-                    None => d.kind,
+                    None => at.kind,
                 },
+                intensity: own("intensity", d.intensity),
+                softness: own("softness", d.softness),
+                tint: rgb(p, &k("tint"), rgb(p, "tint", d.tint)),
+                image_color: own("imageColor", d.image_color),
+                prism: p.get(k("prism")).or_else(|| p.get("prism")).and_then(Value::as_bool).unwrap_or(d.prism),
+                prism_strength: own("prismStrength", d.prism_strength),
+                prism_width: own("prismWidth", d.prism_width),
+                prism_angle: own("prismAngle", d.prism_angle),
             }
         })
         .collect()
 }
 
-/// The params a new seed gives the leaks (the form's Random button): `x1`, `y1`, `size1`,
-/// `angle1`, `type1` … for all five.
-pub fn leak_fields(seed: u32) -> Map<String, Value> {
-    let mut m = Map::new();
-    for (i, l) in light_leak::layout(seed).iter().enumerate() {
-        let n = i + 1;
-        m.insert(format!("x{n}"), json!(l.x));
-        m.insert(format!("y{n}"), json!(l.y));
-        m.insert(format!("size{n}"), json!(l.size));
-        m.insert(format!("angle{n}"), json!(l.angle));
-        m.insert(format!("type{n}"), json!(if l.kind == Kind::Edge { "edge" } else { "blob" }));
-    }
-    m
-}
-
 /// The filter params for one of our ids, `None` for any other id.
 pub(crate) fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
     let look = match id {
-        LIGHT_LEAK => {
-            let d = light_leak::Settings::default();
-            Look::LightLeak(light_leak::Settings {
-                leaks: leaks(p),
-                intensity: f(p, "intensity", d.intensity),
-                softness: f(p, "softness", d.softness),
-                tint: rgb(p, "tint", d.tint),
-                image_color: f(p, "imageColor", d.image_color),
-                prism: p.get("prism").and_then(Value::as_bool).unwrap_or(d.prism),
-                prism_strength: f(p, "prismStrength", d.prism_strength),
-                prism_width: f(p, "prismWidth", d.prism_width),
-                prism_angle: f(p, "prismAngle", d.prism_angle),
-                seed: seed(p),
-                colors: Default::default(),
-            })
-        }
+        LIGHT_LEAK => Look::LightLeak(light_leak::Settings { leaks: leaks(p), seed: seed(p), colors: Default::default() }),
         BOKEH => {
             let d = bokeh::Settings::default();
             Look::Bokeh(bokeh::Settings {
@@ -210,23 +206,22 @@ pub fn owns(command: &str) -> bool {
     IDS.contains(&command)
 }
 
-/// The Light Leak params notation, with the five leaks' defaults from seed 0's layout.
+/// The Light Leak params notation: how many leaks (the canvas sets it), the seed (the film
+/// burns' unevenness) and each of the sixteen leaks' own settings, placed by seed 0's layout.
 fn light_leak_spec() -> &'static str {
     static SPEC: OnceLock<String> = OnceLock::new();
     SPEC.get_or_init(|| {
-        let mut s = String::from(
-            r##"{"preset":"Prism|Warm Film|Cool Light|Custom"="Prism","seed":u32=0,"leaks":1..5=3,"intensity":0..200=100,"softness":0..100=30,"tint":color=#ffe6c7,"imageColor":0..100=40,"prism":bool=true,"prismStrength":0..100=70,"prismWidth":0..100=40,"prismAngle":-180..180=0"##,
-        );
+        let mut s = format!(r#"{{"leaks":1..{MAX_LEAKS}=3,"seed":u32=0"#);
         for (i, l) in light_leak::layout(0).iter().enumerate() {
             let n = i + 1;
             let kind = if l.kind == Kind::Edge { "edge" } else { "blob" };
             s.push_str(&format!(
-                r#","type{n}":"blob|edge"="{kind}","size{n}":1..200={},"angle{n}":-180..180={},"x{n}":0..1={},"y{n}":0..1={}"#,
+                r##","preset{n}":"Prism|Warm Film|Cool Light|Custom"="Prism","type{n}":"blob|edge"="{kind}","size{n}":1..200={},"angle{n}":-180..180={},"intensity{n}":0..200=100,"softness{n}":0..100=30,"tint{n}":color=#ffe6c7,"imageColor{n}":0..100=40,"prism{n}":bool=true,"prismStrength{n}":0..100=70,"prismWidth{n}":0..100=40,"prismAngle{n}":-180..180=0,"x{n}":0..1={},"y{n}":0..1={}"##,
                 l.size, l.angle, l.x, l.y
             ));
         }
         s.push_str(
-            "} (stray light: up to five leaks, each a Blob (a soft glow round a bright crescent whose edges split into a rainbow with prism on) or an Edge (warm film burn from the frame's edge). x/y: fractions of the canvas; size: % of its shorter side; seed places all five at random. imageColor mixes the tint toward the picture's colour under each leak)",
+            "} (stray light: up to sixteen leaks placed by hand, each with its own settings (key n: type1, size1 … for leak 1). A Blob is a soft glow round a bright crescent whose edges split into a rainbow with prism on; an Edge is a warm film burn from the frame's edge. x/y: fractions of the canvas; size: % of its shorter side; leaks: how many. imageColor mixes the tint toward the picture's colour under the leak)",
         );
         s
     })
@@ -266,6 +261,7 @@ pub fn specs() -> Vec<CommandSpec> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn every_command_builds_its_look_from_empty_and_hostile_params() {
@@ -283,6 +279,8 @@ mod tests {
             let spec = specs().into_iter().find(|c| c.id == id).map(|c| c.params).unwrap_or_default();
             let (name, _) = presets(id)[0];
             for (k, v) in preset_fields(id, name).unwrap() {
+                // A Light Leak preset fills one leak's keys (leak 1's here).
+                let k = if id == LIGHT_LEAK { format!("{k}1") } else { k };
                 let shown = match &v {
                     Value::String(s) => s.clone(),
                     Value::Bool(b) => b.to_string(),
@@ -303,5 +301,24 @@ mod tests {
         p["x1"] = json!(0.9);
         assert_eq!(leaks(&p)[0].x, 0.9);
         assert_eq!(leaks(&p)[1], a[1]);
+    }
+
+    /// An effect saved before each leak had its own settings keeps its look: every leak takes
+    /// the old shared value; a leak's own value wins.
+    #[test]
+    fn old_shared_settings_apply_to_every_leak() {
+        let p = json!({"leaks": 2, "intensity": 150, "tint": "#ff0000", "prism": false, "intensity2": 20});
+        let l = leaks(&p);
+        assert_eq!(l[0].intensity, 150.0);
+        assert_eq!(l[0].tint, [1.0, 0.0, 0.0]);
+        assert!(!l[0].prism && !l[1].prism);
+        assert_eq!(l[1].intensity, 20.0);
+    }
+
+    #[test]
+    fn up_to_sixteen_leaks() {
+        assert_eq!(leaks(&json!({"leaks": 16})).len(), 16);
+        assert_eq!(leaks(&json!({"leaks": 40})).len(), MAX_LIGHT_LEAKS);
+        assert!(light_leak_spec().contains("\"prismAngle16\":"));
     }
 }

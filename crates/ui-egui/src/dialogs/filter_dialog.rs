@@ -1259,9 +1259,10 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     }
     crate::hr_trace_ui::sync_preset(&cmd, f); // fork(image-trace): Image Trace presets fill the fields
     crate::panels::hr_fx_presets::sync(&cmd, f); // fork(pixel-effects): effect presets (Light Leak, Bokeh, Dust, camera and retro)
-    crate::panels::hr_light_ui::sync(&cmd, f); // fork(pixel-effects): a new seed places the leaks (UPSTREAM.md › Light Leak, Bokeh and Dust)
-    // fork(pixel-effects): a Blur type's form: its order, ranges and names (UPSTREAM.md › One Blur effect)
-    let label = |key: &str| crate::panels::hr_blur_ui::label(&cmd, key).unwrap_or_else(|| label(key));
+    crate::panels::hr_light_ui::sync(&cmd, f); // fork(pixel-effects): Light Leak's leaks and their presets (UPSTREAM.md › Light Leak, Bokeh and Dust)
+    // fork(pixel-effects): a Blur type's form: its order, ranges and names (UPSTREAM.md › One Blur effect);
+    // a Light Leak leak's fields are named without its number.
+    let label = |key: &str| crate::panels::hr_blur_ui::label(&cmd, key).unwrap_or_else(|| label(crate::panels::hr_light_ui::base_key(&cmd, key).unwrap_or(key)));
     // fork(live-effects): one label column (labels left, controls filling to the right edge) for the rows with a label in front (choices,
     // documents, text), so their controls line up in any panel width (Magnus, 2026-12-19).
     let rows = crate::panels::hr_blur_ui::arrange(&cmd, parse_spec(&spec));
@@ -1282,6 +1283,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     crate::panels::hr_blur_ui::type_row(ui, f, col); // fork(pixel-effects): UPSTREAM.md › One Blur effect
     if cmd == crate::dialogs::hr_lights::LIGHTING {
         crate::dialogs::hr_lights::chooser(ui, f); // fork(pixel-effects): pick which light the fields edit
+    }
+    if cmd == photocraft_engine::hr_light_cmds::LIGHT_LEAK {
+        crate::panels::hr_light_ui::chooser(ui, f); // fork(pixel-effects): pick which leak the fields edit (UPSTREAM.md › Light Leak, Bokeh and Dust)
     }
     for p in rows {
         if crate::hr_trace_ui::hidden(&cmd, &p.key, f) {

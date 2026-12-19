@@ -9,18 +9,14 @@ use std::sync::Arc;
 use super::GuideData;
 use super::sprites::{Mark, Sprite};
 
-/// Light Leak's look settings, as its kernel uses them (0–1 amounts, radians).
+/// Light Leak's settings shared by every leak.
 #[derive(Clone, Debug)]
 pub struct LeakLook {
-    pub intensity: f32,
-    pub soft: f32,
-    pub prism: f32,
-    pub width: f32,
-    pub turn: f32,
     pub seed: u32,
 }
 
-/// One leak placed in document pixels.
+/// One leak placed in document pixels, with its own look as its kernel uses it (0–1 amounts,
+/// radians).
 #[derive(Clone, Copy, Debug)]
 pub struct LeakJob {
     pub center: [f32; 2],
@@ -29,6 +25,11 @@ pub struct LeakJob {
     pub angle: f32,
     pub edge: bool,
     pub color: [f32; 3],
+    pub intensity: f32,
+    pub soft: f32,
+    pub prism: f32,
+    pub width: f32,
+    pub turn: f32,
 }
 
 /// Glow, ready for the card: the light each pixel gives off, its finest blur and the wide

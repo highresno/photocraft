@@ -15,8 +15,9 @@ use serde_json::Value;
 pub const FX_PARAM: u16 = 0x2000;
 /// Slots in the block.
 const SPAN: u16 = 0x4000;
-/// Most values one stage lists (a layer effect has about 20).
-const MAX_VALUES: usize = 96;
+/// Most values one stage lists (a layer effect has about 20; Light Leak's sixteen leaks have 13
+/// each).
+const MAX_VALUES: usize = 256;
 
 /// Whether `slot` is in the params block.
 pub fn is_param_slot(slot: u16) -> bool {

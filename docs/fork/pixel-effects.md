@@ -37,15 +37,19 @@ with `"destructive": true` edits pixels.
 - **Light Leak, Bokeh, Dust** (Effects › Light, after Lens Flare): light over the picture, also on
   an empty layer above it. Each has a Preset menu (Light Leak: Prism, Warm Film, Cool Light; Bokeh:
   Night City, Glitter, Soft; Dust: Fine, Heavy, Snow; changing a value by hand makes it Custom) and
-  a Seed with Random. **Light Leak**: 1–5 leaks, each Blob (soft glow round a bright crescent) or
-  Edge (warm film burn from the frame's edge), with Size and Angle; a Prism section splits the
-  crescents' edges into a rainbow (Strength, Width, Angle); Random places all five anew.
+  (Bokeh, Dust) a Seed with Random. **Light Leak**: up to 16 leaks placed by hand (a press on the
+  picture adds one with the selected leak's look; Alt-click or Delete removes one; chips
+  1 2 3 + − above the fields pick, add, remove), each with its own settings shown when it is
+  selected: its own Preset, Type Blob (soft glow round a bright crescent) or Edge (warm film burn
+  from the frame's edge), Size, Angle, Intensity, Softness, Tint, Image Color and a Prism section
+  that splits the crescent's edges into a rainbow (Strength, Width, Angle). Params: leak `n`'s
+  keys are `hr_light_cmds::LEAK_KEYS` + `n`; old effects' shared values go to every leak.
   **Bokeh**: out-of-focus discs, octagons by default (Blades 0–12, under 3 = round), Edge (bright
   rim), Softness, Size and Size Variation. **Dust**: specks and thin Hairs, Depth = how many specks
   are near the lens (big and soft). Both take Source Scatter or Bright Areas (Threshold) and gather
   in an area. Colour: Tint mixed with the picture's colour under each mark (Image Color). Selected
-  in Layers they show their handles on the image: a leak's centre (move) and a dot on its ring
-  (turn and size); the area's centre and rim. Drift moves every disc and speck along its own path:
+  in Layers they show their handles on the image: every leak's centre (select, move) and the
+  selected leak's ring dot (turn and size); the area's centre and rim. Drift moves every disc and speck along its own path:
   key it for floating dust. Every value can be keyframed. (UPSTREAM.md › Light Leak, Bokeh and Dust)
 - **Rim Light** (Light): up to three coloured lights behind the subject, lighting its edge; the
   subject is a cut-out layer's alpha, else the Select Subject model. **Volumetric Light** (Light):

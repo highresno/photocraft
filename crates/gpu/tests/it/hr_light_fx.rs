@@ -35,8 +35,8 @@ fn flare(flares: Vec<HrFlare>, image: HrImageLight) -> FilterParams {
 fn cases() -> Vec<(&'static str, Result<Look, FilterParams>)> {
     let leak = light_leak::Settings {
         leaks: vec![
-            light_leak::Leak { x: 0.3, y: 0.4, size: 35.0, angle: 20.0, kind: light_leak::Kind::Blob },
-            light_leak::Leak { x: 1.0, y: 0.6, size: 30.0, angle: 180.0, kind: light_leak::Kind::Edge },
+            light_leak::Leak { x: 0.3, y: 0.4, size: 35.0, angle: 20.0, ..Default::default() },
+            light_leak::Leak { x: 1.0, y: 0.6, size: 30.0, angle: 180.0, kind: light_leak::Kind::Edge, intensity: 150.0, ..Default::default() },
         ],
         ..Default::default()
     };

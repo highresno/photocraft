@@ -1,5 +1,6 @@
 //! fork(pixel-effects): Light Leak: stray light on the picture (UPSTREAM.md › Light Leak, Bokeh and Dust).
-//! Up to five leaks, each placed on the image with a size and an angle:
+//! Up to sixteen leaks, each placed on the image by hand with its own size, angle and look
+//! (Magnus 2026-12-19: every point has its own settings):
 //!
 //! - **Blob**: light bouncing inside a lens or a prism: a wide soft glow round a bright crescent
 //!   whose edges split into a rainbow (the Prism settings: the spectrum's strength, width and
@@ -21,7 +22,7 @@ use crate::image::Image;
 use crate::noise::hash01;
 
 /// Most leaks.
-pub const MAX_LEAKS: usize = 5;
+pub const MAX_LEAKS: usize = 16;
 
 /// A leak's look.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -32,7 +33,8 @@ pub enum Kind {
     Edge,
 }
 
-/// One leak: its centre (fractions of the bounds), size (% of the shorter side) and angle (°).
+/// One leak: its centre (fractions of the bounds), size (% of the shorter side), angle (°) and
+/// its own look.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Leak {
@@ -41,16 +43,42 @@ pub struct Leak {
     pub size: f32,
     pub angle: f32,
     pub kind: Kind,
+    /// 0–200.
+    pub intensity: f32,
+    /// 0–100: how soft the bright crescent's edges are.
+    pub softness: f32,
+    pub tint: [f32; 3],
+    /// 0–100: how much of the picture's colour the leak takes.
+    pub image_color: f32,
+    pub prism: bool,
+    /// 0–100 each; angle in degrees (the spectrum's direction, from the leak's own angle).
+    pub prism_strength: f32,
+    pub prism_width: f32,
+    pub prism_angle: f32,
 }
 
 impl Default for Leak {
     fn default() -> Self {
-        Leak { x: 0.5, y: 0.5, size: 30.0, angle: 0.0, kind: Kind::Blob }
+        Leak {
+            x: 0.5,
+            y: 0.5,
+            size: 30.0,
+            angle: 0.0,
+            kind: Kind::Blob,
+            intensity: 100.0,
+            softness: 30.0,
+            tint: [1.0, 0.9, 0.78],
+            image_color: 40.0,
+            prism: true,
+            prism_strength: 70.0,
+            prism_width: 40.0,
+            prism_angle: 0.0,
+        }
     }
 }
 
-/// The five leaks seed `seed` places (what Random gives): blobs spread over the picture, now and
-/// then a film burn from an edge.
+/// The leaks seed `seed` places where the params name no place (the default effect's three):
+/// blobs spread over the picture, now and then a film burn from an edge.
 pub fn layout(seed: u32) -> [Leak; MAX_LEAKS] {
     std::array::from_fn(|i| {
         let r = |k: u32| hash01(i as i32, 0, k, seed);
@@ -71,7 +99,7 @@ pub fn layout(seed: u32) -> [Leak; MAX_LEAKS] {
             angle = a;
         }
         let round = |v: f32| (v * 1000.0).round() / 1000.0;
-        Leak { x: round(x), y: round(y), size: (18.0 + 32.0 * r(3)).round(), angle: angle.round(), kind }
+        Leak { x: round(x), y: round(y), size: (18.0 + 32.0 * r(3)).round(), angle: angle.round(), kind, ..Leak::default() }
     })
 }
 
@@ -79,18 +107,7 @@ pub fn layout(seed: u32) -> [Leak; MAX_LEAKS] {
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub leaks: Vec<Leak>,
-    /// 0–200.
-    pub intensity: f32,
-    /// 0–100: how soft the bright crescents' edges are.
-    pub softness: f32,
-    pub tint: [f32; 3],
-    /// 0–100: how much of the picture's colour the leaks take.
-    pub image_color: f32,
-    pub prism: bool,
-    /// 0–100 each; angle in degrees (the spectrum's direction, from each leak's own angle).
-    pub prism_strength: f32,
-    pub prism_width: f32,
-    pub prism_angle: f32,
+    /// Varies the film burns' unevenness.
     pub seed: u32,
     /// The leaks' colours, from the picture under them.
     #[serde(skip)]
@@ -99,19 +116,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings {
-            leaks: layout(0).iter().take(3).copied().collect(),
-            intensity: 100.0,
-            softness: 30.0,
-            tint: [1.0, 0.9, 0.78],
-            image_color: 40.0,
-            prism: true,
-            prism_strength: 70.0,
-            prism_width: 40.0,
-            prism_angle: 0.0,
-            seed: 0,
-            colors: Prepared::default(),
-        }
+        Settings { leaks: layout(0).iter().take(3).copied().collect(), seed: 0, colors: Prepared::default() }
     }
 }
 
@@ -128,14 +133,13 @@ pub(crate) fn prepare(s: &Settings, surface: &Surface, bounds: Rect, ctl: &Inter
         return Prepared::default();
     }
     let scene = sprites::scene(surface, bounds);
-    let image = clampf(s.image_color, 0.0, 100.0, 40.0) / 100.0;
     let colors = s
         .leaks
         .iter()
         .take(MAX_LEAKS)
         .map(|l| {
             let (x, y) = center(bounds, l);
-            scene.light_color(x, y, s.tint, image)
+            scene.light_color(x, y, l.tint, clampf(l.image_color, 0.0, 100.0, 40.0) / 100.0)
         })
         .collect();
     Prepared(Some(std::sync::Arc::new(colors)))
@@ -155,6 +159,7 @@ fn crescent(u: f32, v: f32, r: f32, e: f32) -> f32 {
 const SPECTRUM: [[f32; 3]; 7] =
     [[0.36, 0.0, 0.0], [0.3, 0.1, 0.0], [0.2, 0.22, 0.0], [0.0, 0.3, 0.04], [0.0, 0.22, 0.24], [0.04, 0.1, 0.4], [0.1, 0.0, 0.32]];
 
+/// A leak's look as the kernel uses it (0–1 amounts, radians).
 struct Look {
     intensity: f32,
     soft: f32,
@@ -201,27 +206,27 @@ fn light(leak: &Leak, c: (f32, f32), r: f32, col: [f32; 3], k: &Look, index: usi
     }
 }
 
-fn look(s: &Settings) -> Look {
-    let pct = |v: f32, d: f32| clampf(v, 0.0, 100.0, d) / 100.0;
+fn look(l: &Leak, seed: u32) -> Look {
+    let pct = |v: f32, d: f32| clampf(v, 0.0, 100.0, d * 100.0) / 100.0;
     Look {
-        intensity: clampf(s.intensity, 0.0, 200.0, 100.0) / 100.0,
-        soft: pct(s.softness, 0.3),
-        prism: if s.prism { pct(s.prism_strength, 0.7) } else { 0.0 },
-        width: pct(s.prism_width, 0.4),
-        turn: clampf(s.prism_angle, -360.0, 360.0, 0.0).to_radians(),
-        seed: s.seed,
+        intensity: clampf(l.intensity, 0.0, 200.0, 100.0) / 100.0,
+        soft: pct(l.softness, 0.3),
+        prism: if l.prism { pct(l.prism_strength, 0.7) } else { 0.0 },
+        width: pct(l.prism_width, 0.4),
+        turn: clampf(l.prism_angle, -360.0, 360.0, 0.0).to_radians(),
+        seed,
     }
 }
 
-/// Leak `i`'s colour: from the picture under it (prepared), else the tint.
+/// Leak `i`'s colour: from the picture under it (prepared), else its tint.
 fn color(s: &Settings, i: usize) -> [f32; 3] {
-    s.colors.0.as_deref().and_then(|v| v.get(i)).copied().unwrap_or(s.tint).map(|v| clampf(v, 0.0, 1.0, 1.0))
+    let tint = s.leaks.get(i).map_or(Leak::default().tint, |l| l.tint);
+    s.colors.0.as_deref().and_then(|v| v.get(i)).copied().unwrap_or(tint).map(|v| clampf(v, 0.0, 1.0, 1.0))
 }
 
 /// fork(pixel-effects): the leaks as the graphics card draws them (UPSTREAM.md › Light and retro
 /// effects › Light effects on the GPU); `light` in `hr_light_fx.wgsl` mirrors [`light`].
 pub(crate) fn gpu_job(s: &Settings, b: Rect) -> (Vec<super::gpu::LeakJob>, super::gpu::LeakLook) {
-    let k = look(s);
     let leaks = s
         .leaks
         .iter()
@@ -229,24 +234,30 @@ pub(crate) fn gpu_job(s: &Settings, b: Rect) -> (Vec<super::gpu::LeakJob>, super
         .enumerate()
         .map(|(i, leak)| {
             let c = center(b, leak);
+            let k = look(leak, s.seed);
             super::gpu::LeakJob {
                 center: [c.0, c.1],
                 radius: radius(b, leak),
                 angle: leak.angle.to_radians(),
                 edge: leak.kind == Kind::Edge,
                 color: color(s, i),
+                intensity: k.intensity,
+                soft: k.soft,
+                prism: k.prism,
+                width: k.width,
+                turn: k.turn,
             }
         })
         .collect();
-    (leaks, super::gpu::LeakLook { intensity: k.intensity, soft: k.soft, prism: k.prism, width: k.width, turn: k.turn, seed: k.seed })
+    (leaks, super::gpu::LeakLook { seed: s.seed })
 }
 
 pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
     let b = ctx.bounds;
     let (w, h) = (out.width().max(0) as usize, out.height().max(0) as usize);
-    let look = look(s);
     let mut buf = vec![0.0f32; w * h * 3];
     for (i, leak) in s.leaks.iter().take(MAX_LEAKS).enumerate() {
+        let look = look(leak, s.seed);
         let c = center(b, leak);
         let r = radius(b, leak);
         let col = color(s, i);
@@ -292,7 +303,7 @@ mod tests {
 
     #[test]
     fn a_leak_is_brightest_round_its_centre() {
-        let s = Settings { leaks: vec![Leak { x: 0.3, y: 0.4, size: 25.0, angle: 0.0, kind: Kind::Blob }], ..Settings::default() };
+        let s = Settings { leaks: vec![Leak { x: 0.3, y: 0.4, size: 25.0, ..Leak::default() }], ..Settings::default() };
         let (o, _) = render(&s);
         let at = |x: usize, y: usize| o[(y * 160 + x) * 3 + 1];
         assert!(at(50, 48) > at(150, 110) + 0.2);
@@ -300,13 +311,23 @@ mod tests {
 
     #[test]
     fn the_prism_colours_the_crescent_edges() {
-        let leak = Leak { x: 0.5, y: 0.5, size: 40.0, angle: 0.0, kind: Kind::Blob };
         let spread = |prism: bool| {
-            let s = Settings { leaks: vec![leak], prism, tint: [1.0; 3], image_color: 0.0, ..Settings::default() };
+            let leak = Leak { size: 40.0, prism, tint: [1.0; 3], image_color: 0.0, ..Leak::default() };
+            let s = Settings { leaks: vec![leak], ..Settings::default() };
             let (o, _) = render(&s);
             o.chunks(3).map(|p| p[0].max(p[1]).max(p[2]) - p[0].min(p[1]).min(p[2])).fold(0.0f32, f32::max)
         };
         assert!(spread(true) > spread(false) + 0.15);
+    }
+
+    /// Each leak has its own look: a strong leak beside a faint one.
+    #[test]
+    fn each_leak_has_its_own_intensity() {
+        let strong = Leak { x: 0.25, y: 0.5, size: 20.0, intensity: 200.0, prism: false, ..Leak::default() };
+        let faint = Leak { x: 0.75, intensity: 10.0, ..strong };
+        let (o, _) = render(&Settings { leaks: vec![strong, faint], ..Settings::default() });
+        let at = |x: usize, y: usize| o[(y * 160 + x) * 3 + 1];
+        assert!(at(40, 60) > at(120, 60) + 0.2, "{} {}", at(40, 60), at(120, 60));
     }
 
     #[test]

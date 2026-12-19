@@ -5455,6 +5455,27 @@ the same commit. Format:
 - 2026-12-17 fix: a picked preset jumped back to Custom and Random didn't move the leaks (the
   form applied the pick a frame before the preset filled the values): `filter_dialog::body` runs
   `sync_preset` and `hr_light_ui::sync` again at its end. Leaks and Blades stay whole numbers.
+- 2026-12-19: Light Leak's leaks are placed by hand, each with its own settings (Magnus: "points
+  I place myself, not a Leaks slider; each point has its own settings"; grill in thread "Place
+  light leak points by hand"). A press on the picture away from every leak adds one there with
+  the selected leak's look; a press on a leak selects it (drag to move, ring dot to turn/size),
+  Alt-click or Delete removes it (the last stays). Leak chips (1 2 3 + −) above the fields, the
+  same row as Lighting Effects' lights (`hr_lights::chips`). The form shows only the selected
+  leak's settings: Preset, Type, Size, Angle, Intensity, Softness, Tint, Image Color, Prism
+  (Strength, Width, Angle). Up to 16 leaks (`MAX_LEAKS`). The Leaks slider and Seed/Random are
+  gone from the form (`leaks` and `seed` stay in the params). Params: leak `n`'s keys are
+  `hr_light_cmds::LEAK_KEYS` + `n` (`intensity3`, `tint3` …), flat so every value keys through
+  `hr_anim_params` (its cap raised to 256 values). Effects saved before keep their look: a leak
+  without its own value takes the old shared `intensity`, `tint` … (engine `leaks`), and the form
+  moves those into every leak (`hr_light_ui::sync`). A preset fills the selected leak
+  (`hr_fx_presets::sync_item`). GPU: each leak's look is in its own four record rows
+  (`hr_light_fx.rs` `leak_rows`, `leak_light` in the shader). Files: the Light Leak files above,
+  `crates/algo/src/hr_looks/gpu_jobs.rs`, `crates/gpu/src/hr_light_fx.{rs,wgsl}`,
+  `crates/gpu/tests/it/hr_light_fx.rs`, `crates/doc/src/hr_anim_params.rs` (`MAX_VALUES`),
+  ui `panels/hr_fx_presets.rs` (`sync_item`), `dialogs/hr_lights.rs` (`chips`),
+  `dialogs/filter_dialog.rs` (chips call, label without the number), `panels/hr_fx_window.rs`
+  (Delete). Weak spot: removing a leak moves the later leaks' keys down one, so keyframes on a
+  later leak's values then belong to the leak before it.
 
 ### Flame, Tree and Picture Frame are live (since 2026-12-07)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
