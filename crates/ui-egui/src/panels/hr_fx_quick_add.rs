@@ -35,7 +35,9 @@ fn stage_ids(sm: Option<&SmartObject>) -> Vec<Value> {
 /// Whether `command` run now from a menu would become a new live effect with a settings form.
 fn adds_live(app: &PhotocraftApp, command: &str) -> bool {
     let adjust = crate::adjust_dialog::has_dialog(command);
-    let filter = command.starts_with("filter.") && super::hr_fx_props::has_form(command);
+    // fork(live-effects): Shadows/Highlights, HDR Toning, Match Color, Replace Color and Color
+    // Lookup (schema forms) open live too (UPSTREAM.md › Adjustments cleanup).
+    let filter = (command.starts_with("filter.") || command.starts_with("image.adjustments.")) && super::hr_fx_props::has_form(command);
     if !(adjust || filter) || photocraft_doc::is_vector_stage(command) {
         return false;
     }

@@ -9,7 +9,7 @@
 //! Quick Mask) to straight RGBA, so every colour model and bit depth is handled, and blend the
 //! result through the selection like the other Image › Adjustments commands.
 
-use photocraft_algo::tone::{self, HdrToning, MatchColor, ShadowsHighlights};
+use photocraft_algo::tone::{self, ShadowsHighlights};
 use photocraft_doc::adjust::{LutFormat, LutSource};
 use photocraft_doc::{Adjustment, Document, Layer, LayerContent, Rect};
 use photocraft_raster::{Surface, to_rgba};
@@ -19,6 +19,7 @@ use crate::commands::CommandSpec;
 use crate::{EngineError, Result, Session};
 
 mod replace_color_range;
+pub mod hr_live; // fork(live-effects): HDR Toning, Match Color, Replace Color, Equalize live
 
 /// Built-in Color Lookup looks `(id, label)`.
 pub use photocraft_cms::lutfile::BUILTIN as LOOKS;
@@ -406,6 +407,8 @@ pub(crate) fn adjust_as_filter(kind: &str, p: &Value, surf: &Surface) -> Result<
     if kind == "shadowsHighlights" {
         let sh = shadows_highlights_params(p);
         process_surface(&mut out, None, &mut |px, r| tone::shadows_highlights(px, r.width() as usize, r.height() as usize, &sh))?;
+    } else if hr_live::handles(kind) {
+        process_surface(&mut out, None, &mut |px, r| hr_live::render(kind, p, px, r.width() as usize, r.height() as usize))?;
     } else {
         let mode = surf.format().mode;
         let Ok(adj) = crate::adjust_params::from_params(kind, p, None, mode) else { return Ok(None) };
@@ -443,6 +446,12 @@ fn shadows_highlights_params(p: &Value) -> ShadowsHighlights {
 
 /// Recorded Lab bounds use native profile matching; ordinary RGB samples keep their existing path.
 fn replace_color(s: &mut Session, p: &Value) -> Result<Value> {
+    // fork(live-effects): a live effect when its settings allow (UPSTREAM.md › Adjustments cleanup)
+    if let Some(q) = hr_live::replace_color_params(s, p)?
+        && adjust_as_smart_filter(s, "replaceColor", "Replace Color", &q)?
+    {
+        return Ok(Value::Null);
+    }
     if let Some(result) = replace_color_range::apply(s, p)? {
         return Ok(result);
     }
@@ -540,12 +549,12 @@ fn stats_pixels(doc: &Document, layer: Option<u64>, use_selection: bool) -> Resu
 
 fn match_color(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "image.adjustments.matchColor";
-    let o = MatchColor {
-        luminance: num(p, "luminance", 100.0).clamp(1.0, 200.0),
-        intensity: num(p, "intensity", 100.0).clamp(1.0, 200.0),
-        fade: num(p, "fade", 0.0).clamp(0.0, 100.0),
-        neutralize: p.get("neutralize").and_then(Value::as_bool).unwrap_or(false),
-    };
+    // fork(live-effects): a live effect, the source's statistics kept in it (UPSTREAM.md › Adjustments cleanup)
+    let q = hr_live::match_color_params(s, p)?;
+    if adjust_as_smart_filter(s, "matchColor", "Match Color", &q)? {
+        return Ok(Value::Null);
+    }
+    let o = hr_live::match_params(p);
     let source = match p.get("source").and_then(Value::as_i64) {
         Some(i) if i >= 0 => {
             let d = s.documents().get(i as usize).ok_or_else(|| bad(CMD, format!("no document {i}")))?;
@@ -570,24 +579,12 @@ fn match_color(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn hdr_toning(s: &mut Session, p: &Value) -> Result<Value> {
-    let d = HdrToning::default();
-    let curve: Vec<(f32, f32)> = p
-        .get("curve")
-        .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(|v| Some((v.get(0)?.as_f64()? as f32 / 255.0, v.get(1)?.as_f64()? as f32 / 255.0))).collect())
-        .unwrap_or_default();
-    let h = HdrToning {
-        radius: num(p, "radius", d.radius).clamp(1.0, 500.0),
-        strength: num(p, "strength", d.strength).clamp(0.1, 4.0),
-        gamma: num(p, "gamma", d.gamma).clamp(0.1, 2.0),
-        exposure: num(p, "exposure", d.exposure).clamp(-5.0, 5.0),
-        detail: num(p, "detail", d.detail).clamp(-100.0, 300.0),
-        shadow: num(p, "shadow", d.shadow).clamp(-100.0, 100.0),
-        highlight: num(p, "highlight", d.highlight).clamp(-100.0, 100.0),
-        vibrance: num(p, "vibrance", d.vibrance).clamp(-100.0, 100.0),
-        saturation: num(p, "saturation", d.saturation).clamp(-100.0, 100.0),
-        curve,
-    };
+    // fork(live-effects): a live effect on the layer, nothing flattened (UPSTREAM.md › Adjustments cleanup);
+    // `"destructive": true` flattens and edits as before.
+    if adjust_as_smart_filter(s, "hdrToning", "HDR Toning", p)? {
+        return Ok(Value::Null);
+    }
+    let h = hr_live::hdr_params(p);
     // Like Photoshop, HDR Toning flattens the image first (one history step).
     s.edit("HDR Toning", |doc, active| {
         let buf = photocraft_compose::flatten(doc).over_background([1.0, 1.0, 1.0]);

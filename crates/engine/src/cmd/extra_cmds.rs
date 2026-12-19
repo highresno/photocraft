@@ -242,34 +242,12 @@ fn equalize(s: &mut Session, p: &Value) -> Result<Value> {
         Some(Value::Bool(only)) => !only,
         Some(_) => return Err(EngineError::BadParams { cmd: "image.adjustments.equalize".into(), msg: "selectedAreaOnly must be true or false".into() }),
     };
-    map_pixels_in(s, "Equalize", p, whole, |_, px, cover| {
-        let mut hist = [0f64; 256];
-        for (p, &k) in px.iter().zip(cover) {
-            if k > 0.0 && p[3] > 0.0 {
-                for &v in &p[..3] {
-                    hist[(v.clamp(0.0, 1.0) * 255.0).round() as usize] += 1.0;
-                }
-            }
-        }
-        let total: f64 = hist.iter().sum();
-        if total == 0.0 {
-            return;
-        }
-        let first = hist.iter().copied().find(|v| *v > 0.0).unwrap_or(0.0);
-        let mut lut = [0f32; 256];
-        let mut acc = 0.0;
-        for (i, h) in hist.iter().enumerate() {
-            acc += h;
-            lut[i] = if total > first { ((acc - first) / (total - first)).clamp(0.0, 1.0) as f32 } else { i as f32 / 255.0 };
-        }
-        // Same 256 bins as the histogram, at every depth (like Photoshop).
-        let map = |v: f32| lut[(v.clamp(0.0, 1.0) * 255.0).round() as usize];
-        for p in px.iter_mut() {
-            for v in &mut p[..3] {
-                *v = map(*v);
-            }
-        }
-    })
+    // fork(live-effects): a live effect on the whole layer (UPSTREAM.md › Adjustments cleanup); a
+    // selection-based equalize stays a pixel edit.
+    if p.get("selectedAreaOnly").is_none() && s.active().is_some_and(|d| d.doc.selection.is_none()) && crate::adjust_cmds::adjust_as_smart_filter(s, "equalize", "Equalize", p)? {
+        return Ok(Value::Null);
+    }
+    map_pixels_in(s, "Equalize", p, whole, |_, px, cover| crate::adjust_cmds::hr_live::equalize_pixels(px, cover))
 }
 
 // ---------- transform presets ----------
