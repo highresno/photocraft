@@ -84,8 +84,12 @@ fn fields(id: &str) -> Option<&'static [(&'static str, Rule)]> {
             ("amplitudeMin", Number(1.0, 998.0)),
             ("amplitudeMax", Number(1.0, 999.0)),
             ("type", Choice("sine|triangle|square")),
-            ("undefinedAreas", Choice("wrap|repeat")),
+            ("undefinedAreas", Choice("wrap|repeat|transparent")),
             ("seed", Unsigned(u32::MAX as u64)),
+            // fork(pixel-effects): UPSTREAM.md › Distort effects
+            ("horizontalScale", Number(0.0, 100.0)),
+            ("verticalScale", Number(0.0, 100.0)),
+            ("phase", Number(-36_000.0, 36_000.0)),
         ],
         "filter.distort.ripple" => &[("amount", Number(-999.0, 999.0)), ("size", Choice("small|medium|large"))],
         "filter.distort.polarCoordinates" => &[("mode", Choice("rectangularToPolar|polarToRectangular")), ("centerX", Number(-4.0, 5.0)), ("centerY", Number(-4.0, 5.0)), ("radiusX", Number(1.0, 30000.0)), ("radiusY", Number(1.0, 30000.0))],

@@ -124,6 +124,16 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("filter.retro.hrVhs", &["VCR", "Tape", "Video Tape", "Analog Video", "Retro Video"]),
     aka("filter.retro.hrTextArt", &["ASCII", "ASCII Art", "Matrix", "Code Rain", "Character Art", "Text Mosaic", "Terminal"]),
     aka("filter.render.hrDepthFog", &["Fog", "Mist", "Haze", "Atmosphere", "Aerial Perspective", "Distance Fog", "Z-Depth Fog"]),
+    // Distort (UPSTREAM.md › Distort effects): Ripple is part of Wave; ZigZag is shown as Pond Ripple
+    aka("filter.distort.wave", &["Ripple", "Wave Warp", "Wavy", "Wiggle", "Undulate"]),
+    named("filter.distort.zigZag", "Pond Ripple", &["ZigZag", "Zig Zag", "Water Ripple", "Water Drop", "Concentric Ripple", "Radial Ripple"]),
+    aka("filter.distort.twirl", &["Swirl", "Twist", "Vortex", "Whirl"]),
+    aka("filter.distort.pinch", &["Pucker", "Pucker & Bloat", "Bloat", "Punch"]),
+    aka("filter.distort.spherize", &["Bulge", "Fisheye", "Sphere", "Lens Bulge", "Magnify"]),
+    aka("filter.distort.polarCoordinates", &["Polar", "Tiny Planet", "Little Planet", "Polar Warp"]),
+    aka("filter.distort.displace", &["Displacement Map", "Displace Map", "Texture Displace"]),
+    aka("filter.distort.shear", &["Bend", "Curve Bend", "Shear Curve"]),
+    aka("filter.other.offset", &["Wrap Around", "Tile Offset", "Seamless Tile", "Motion Tile", "Pan Image"]),
     // Vector effects (UPSTREAM.md › More live vector effects)
     aka("vector.fx.symmetry", &["Mirror", "Reflect"]),
     aka("vector.fx.offsetPath", &["Offset", "Outline", "Inset", "Offset Paths"]),

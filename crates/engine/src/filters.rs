@@ -157,6 +157,10 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
             },
             undefined: undefined(p),
             seed: seed(p),
+            // fork(pixel-effects): UPSTREAM.md › Distort effects
+            scale_x: f(p, "horizontalScale", 100.0).clamp(0.0, 100.0),
+            scale_y: f(p, "verticalScale", 100.0).clamp(0.0, 100.0),
+            phase: f(p, "phase", 0.0).clamp(-36_000.0, 36_000.0),
         },
         "filter.distort.ripple" => FilterParams::Ripple {
             amount: f(p, "amount", 100.0).clamp(-999.0, 999.0),
@@ -566,7 +570,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.distort.wave",
             "Wave…",
             ["Filter", "Distort"],
-            r##"{"generators":1..999=5,"wavelengthMin":1..998=10,"wavelengthMax":2..999=120,"amplitudeMin":1..998=5,"amplitudeMax":1..999=35,"type":"sine|triangle|square","undefinedAreas":"wrap|repeat","seed":u32=0}"##
+            r##"{"generators":1..999=5,"wavelengthMin":1..998=10,"wavelengthMax":2..999=120,"amplitudeMin":1..998=5,"amplitudeMax":1..999=35,"type":"sine|triangle|square","horizontalScale":0..100=100,"verticalScale":0..100=100,"phase":-36000..36000=0,"undefinedAreas":"wrap|repeat|transparent","seed":u32=0}"##
         ),
         filter_cmd!("filter.distort.ripple", "Ripple…", ["Filter", "Distort"], r##"{"amount":-999..999=100,"size":"small|medium|large"}"##),
         filter_cmd!("filter.distort.polarCoordinates", "Polar Coordinates…", ["Filter", "Distort"], r##"{"mode":"rectangularToPolar|polarToRectangular","centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":1..30000=500,"radiusY":1..30000=500}"##),

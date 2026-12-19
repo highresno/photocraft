@@ -144,16 +144,21 @@ pub(crate) fn offset(src: &Image, out: Rect, ctx: &Ctx, dx: i32, dy: i32, undefi
         };
         i32::try_from(mapped).ok()
     };
-    let mut res = Vec::with_capacity(out.width() as usize * out.height() as usize * n);
-    for y in out.y0..out.y1 {
-        let sy = coordinate(y, dy, ctx.bounds.y0, ctx.bounds.y1);
-        for x in out.x0..out.x1 {
-            let sx = coordinate(x, dx, ctx.bounds.x0, ctx.bounds.x1);
-            for c in 0..n {
-                res.push(match (sx, sy) {
-                    (Some(sx), Some(sy)) => src.get(sx, sy, c),
-                    _ => 0.0,
-                });
+    // fork(pixel-effects): the column map is the same for every row, and each source row is read
+    // as one slice, so a big layer offsets at copy speed instead of a bounds check per sample
+    // (UPSTREAM.md › Distort effects).
+    let w = out.width() as usize;
+    let cols: Vec<Option<i32>> = (out.x0..out.x1).map(|x| coordinate(x, dx, ctx.bounds.x0, ctx.bounds.x1).filter(|sx| src.rect.x0 <= *sx && *sx < src.rect.x1)).collect();
+    let mut res = vec![0.0f32; w * out.height() as usize * n];
+    for (row, y) in res.chunks_exact_mut((w * n).max(1)).zip(out.y0..out.y1) {
+        let Some(sy) = coordinate(y, dy, ctx.bounds.y0, ctx.bounds.y1).filter(|sy| src.rect.y0 <= *sy && *sy < src.rect.y1) else { continue };
+        let line = src.row(Rect::new(src.rect.x0, sy, src.rect.x1, sy + 1));
+        for (px, sx) in row.chunks_exact_mut(n.max(1)).zip(&cols) {
+            if let Some(sx) = sx {
+                let i = (sx - src.rect.x0) as usize * n;
+                if let Some(from) = line.get(i..i + n) {
+                    px.copy_from_slice(from);
+                }
             }
         }
     }

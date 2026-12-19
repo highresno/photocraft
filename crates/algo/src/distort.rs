@@ -23,11 +23,6 @@ pub(crate) fn remap(src: &Image, out: Rect, ctx: &Ctx, edge: Edge, f: impl Fn(f3
     res
 }
 
-pub(crate) fn centre(b: Rect) -> (f32, f32, f32) {
-    let (w, h) = (b.width() as f32, b.height() as f32);
-    (b.x0 as f32 + w / 2.0, b.y0 as f32 + h / 2.0, w.min(h) / 2.0)
-}
-
 /// The bounds' centre and half width and height: Twirl, Pinch and Spherize act inside the ellipse
 /// inscribed in the bounds, as Photoshop's do, so on a wide or tall image the effect reaches all
 /// four edges instead of stopping at a circle fitted to the shorter side (#5643). A point maps to
@@ -124,6 +119,10 @@ pub(crate) struct WaveSpec {
     pub wave_type: WaveType,
     pub undefined: UndefinedAreas,
     pub seed: u32,
+    /// Horizontal and vertical strength, percent.
+    pub scale: (f32, f32),
+    /// Degrees added to every generator's phase.
+    pub phase: f32,
 }
 
 fn shape(t: WaveType, phase: f32) -> f32 {
@@ -152,14 +151,17 @@ pub(crate) fn wave(src: &Image, out: Rect, ctx: &Ctx, w: WaveSpec) -> Vec<f32> {
         })
         .collect();
     let b = ctx.bounds;
+    let pct = |v: f32| if v.is_finite() { v.clamp(0.0, 100.0) / 100.0 } else { 1.0 };
+    let (kx, ky) = (pct(w.scale.0) / n as f32, pct(w.scale.1) / n as f32);
+    let ph = if w.phase.is_finite() { w.phase.to_radians() } else { 0.0 };
     remap(src, out, ctx, edge_of(w.undefined), |x, y| {
         let (lx, ly) = (x - b.x0 as f32, y - b.y0 as f32);
         let (mut dx, mut dy) = (0.0, 0.0);
         for &(len, amp, p1, p2) in &gens {
-            dx += amp * shape(w.wave_type, std::f32::consts::TAU * ly / len + p1);
-            dy += amp * shape(w.wave_type, std::f32::consts::TAU * lx / len + p2);
+            dx += amp * shape(w.wave_type, std::f32::consts::TAU * ly / len + p1 + ph);
+            dy += amp * shape(w.wave_type, std::f32::consts::TAU * lx / len + p2 + ph);
         }
-        (x + dx / n as f32, y + dy / n as f32)
+        (x + dx * kx, y + dy * ky)
     })
 }
 

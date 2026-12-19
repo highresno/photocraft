@@ -325,6 +325,11 @@ pub enum FilterParams {
         wave_type: WaveType,
         undefined: UndefinedAreas,
         seed: u32,
+        /// fork(pixel-effects): horizontal and vertical strength, 0…100 % (UPSTREAM.md › Distort effects).
+        scale_x: f32,
+        scale_y: f32,
+        /// Degrees added to every generator's phase: keyframe it to make the waves move.
+        phase: f32,
     },
     /// Amount −999…999 %.
     Ripple {
@@ -657,6 +662,17 @@ impl FilterParams {
                 let amp = if amount.is_finite() { (amount / 100.0 * len / 8.0).abs().min(4096.0) } else { 0.0 };
                 Halo::Radius(amp.ceil() as i32 + 2)
             }
+            // fork(pixel-effects): Wave moves pixels at most its largest amplitude (times its scale), so an
+            // edit re-renders only around itself unless it wraps round the layer (UPSTREAM.md › Distort effects).
+            FilterParams::Wave { amplitude_max, undefined, scale_x, scale_y, .. } => {
+                if matches!(undefined, UndefinedAreas::Wrap) {
+                    Halo::Bounds
+                } else {
+                    let s = (scale_x.abs().max(scale_y.abs()) / 100.0).min(1.0);
+                    let amp = if amplitude_max.is_finite() && s.is_finite() { (amplitude_max * s).abs().min(4096.0) } else { 0.0 };
+                    Halo::Radius(amp.ceil() as i32 + 2)
+                }
+            }
             FilterParams::AddNoise { .. } | FilterParams::Solarize | FilterParams::Invert | FilterParams::Desaturate => Halo::Radius(0),
             FilterParams::Average
             | FilterParams::RadialBlur { .. }
@@ -664,7 +680,6 @@ impl FilterParams {
             | FilterParams::Twirl { .. }
             | FilterParams::Pinch { .. }
             | FilterParams::Spherize { .. }
-            | FilterParams::Wave { .. }
             | FilterParams::PolarCoordinates { .. }
             | FilterParams::SetAlpha { .. }
             | FilterParams::AlphaCurve { .. }
@@ -932,7 +947,7 @@ pub fn kernel(params: &FilterParams, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f
         FilterParams::Twirl { angle } => distort::twirl(src, out, ctx, *angle),
         FilterParams::Pinch { amount } => distort::pinch(src, out, ctx, *amount),
         FilterParams::Spherize { amount, mode } => distort::spherize(src, out, ctx, *amount, *mode),
-        FilterParams::Wave { generators, wavelength_min, wavelength_max, amplitude_min, amplitude_max, wave_type, undefined, seed } => distort::wave(
+        FilterParams::Wave { generators, wavelength_min, wavelength_max, amplitude_min, amplitude_max, wave_type, undefined, seed, scale_x, scale_y, phase } => distort::wave(
             src,
             out,
             ctx,
@@ -943,6 +958,8 @@ pub fn kernel(params: &FilterParams, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f
                 wave_type: *wave_type,
                 undefined: *undefined,
                 seed: *seed,
+                scale: (*scale_x, *scale_y),
+                phase: *phase,
             },
         ),
         FilterParams::Ripple { amount, size } => distort::ripple(src, out, ctx, *amount, *size),

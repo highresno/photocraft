@@ -106,6 +106,8 @@ const REMOVED: &[&str] = &[
     // fork(pixel-effects): the new Film Grain (Camera) replaces it; Filter Gallery still has it
     // (UPSTREAM.md › Camera and retro effects)
     "filter.gallery.filmGrain",
+    // fork(pixel-effects): Wave does all Ripple did; Search finds Wave by "Ripple" (UPSTREAM.md › Distort effects)
+    "filter.distort.ripple",
 ];
 
 /// The group `item` (a Filter row) belongs to; `""` = the top of the tab.

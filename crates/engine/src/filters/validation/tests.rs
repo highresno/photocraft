@@ -112,7 +112,7 @@ fn core_filter_choices_booleans_seeds_and_shared_fields_are_validated() {
         ("noise.addNoise", "distribution", "uniform|gaussian"),
         ("distort.spherize", "mode", "normal|horizontalOnly|verticalOnly"),
         ("distort.wave", "type", "sine|triangle|square"),
-        ("distort.wave", "undefinedAreas", "wrap|repeat"),
+        ("distort.wave", "undefinedAreas", "wrap|repeat|transparent"),
         ("distort.ripple", "size", "small|medium|large"),
         ("distort.polarCoordinates", "mode", "rectangularToPolar|polarToRectangular"),
         ("other.minimum", "preserve", "squareness|roundness"),
