@@ -8,6 +8,7 @@
 
 pub mod engine;
 mod file_type;
+mod history_ui;
 mod ui;
 
 pub(crate) use ui::{button, show};
@@ -105,9 +106,12 @@ struct Hr {
     close_wait: Option<(String, bool, Instant)>,
     /// Heads a toast was already shown for.
     announced: Vec<String>,
+    /// The Update history popover beside the Updates popover is open.
     history_open: bool,
     /// Updates in Update history unfolded past "and N more" (by commit), until the app closes.
     history_expanded: Vec<String>,
+    /// The new-changes list is unfolded past "and N older".
+    pending_expanded: bool,
     /// Next look at `state.json` for the launcher's event: it writes "updated" only after this
     /// build's health marker, so later than the read at start.
     event_poll: Instant,
@@ -183,6 +187,7 @@ impl Hr {
             announced: Vec::new(),
             history_open: false,
             history_expanded: Vec::new(),
+            pending_expanded: false,
             event_poll: now,
         }))
     }

@@ -11,11 +11,11 @@ Slug: `updater` · Code tag: `fork(updater)` · Last reviewed: 2026-12-12
   and update button)
 - **The Updates popover** under the button: "Updates" + "Checked … ago", Stable | Experimental,
   a notice (build failed, offline, crashed) when there is one, then one body: "You're up to
-  date" + Check for updates, "N new changes" (three newest + "and N older") + Update and restart
+  date" + Check for updates, "N new changes" (three newest + "and N older", which unfolds the rest) + Update and restart
   / Not now, a channel switch (Switch and restart), or the update's progress (Fetching changes,
   Building what changed with "N changed parts", Running quick tests, Restarting) + Cancel. A
-  folded "Update history" lists the updates installed in the last 24 hours (or the newest one)
-  with five commit lines each; "and N more" unfolds the rest, "Show less" folds them. Experimental has
+  "Update history" row opens its own popover beside it (`history_ui.rs`): every stored update
+  grouped by day, five commit lines each, "and N more" / "Show less". Experimental has
   "Update automatically". Esc or a click outside closes it. Help › Check for Updates opens it
   and checks at once.
 - **Toasts** bottom right: "New change on Experimental" (View / Not now), "Updating in 3 seconds"
@@ -92,6 +92,7 @@ launcher, read once by the app), `history` (50 newest installs with their commit
   4 s, the launcher's event, toasts, the job, restart (`photocraft-hr --swap`, then
   `ViewportCommand::Close` through the app's own unsaved prompt), `close_wait`. Entry points:
   `tick` (frame start), `open_and_check` (Help › Check for Updates).
+- `history_ui.rs`: the Update history popover beside the Updates popover.
 - `ui.rs`: `button` (title bar), `show` (popover, toasts, overlay). Buttons are
   the shared `widgets::primary_button` / `secondary_button` / `dialog_buttons`; toasts are
   `widgets/hr_toast.rs`.

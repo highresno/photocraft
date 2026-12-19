@@ -12,8 +12,8 @@ use super::{Hr, NoticeKind, ToastKind, hr, idx, now_unix};
 use crate::PhotocraftApp;
 use crate::theme::Tokens;
 
-/// fork(updater): commit lines an update shows in Update history before "and N more".
-const HISTORY_LINES: usize = 5;
+/// fork(updater): new changes the popover lists before "and N older".
+const PENDING_LINES: usize = 3;
 
 const POPOVER_W: f32 = 372.0;
 
@@ -101,8 +101,9 @@ fn small(ui: &mut egui::Ui, t: &Tokens, label: &str) -> bool {
     crate::widgets::hr_toast::button(ui, t, label)
 }
 
-fn change_list(ui: &mut egui::Ui, t: &Tokens, p: &Pending, flagged: &[String], now: i64) {
-    let mut list: Vec<&Change> = p.changes.iter().collect();
+fn change_list(ui: &mut egui::Ui, t: &Tokens, p: &Pending, flagged: &[String], now: i64, expanded: &mut bool) {
+    // fork(updater): three newest; "and N older" unfolds the rest the check fetched.
+    let mut list: Vec<&Change> = p.changes.iter().take(if *expanded { usize::MAX } else { PENDING_LINES }).collect();
     if list.is_empty()
         && let Some(h) = &p.head_change
     {
@@ -122,9 +123,28 @@ fn change_list(ui: &mut egui::Ui, t: &Tokens, p: &Pending, flagged: &[String], n
         }
         ui.label(RichText::new(meta).color(t.text_dim).size(12.0));
     }
-    if p.count > list.len() {
+    let hidden = p.changes.len().saturating_sub(list.len());
+    if hidden > 0 {
+        if more_link(ui, t, &format!("and {} older", p.count.saturating_sub(list.len()))) {
+            *expanded = true;
+        }
+    } else if *expanded && p.changes.len() > PENDING_LINES {
+        if p.count > list.len() {
+            ui.label(RichText::new(format!("and {} older", p.count - list.len())).color(t.text_dim).size(12.0));
+        }
+        if more_link(ui, t, "Show less") {
+            *expanded = false;
+        }
+    } else if p.count > list.len() {
         ui.label(RichText::new(format!("and {} older", p.count - list.len())).color(t.text_dim).size(12.0));
     }
+}
+
+/// fork(updater): a dim text line that unfolds or folds a list ("and N more", "Show less").
+pub(super) fn more_link(ui: &mut egui::Ui, t: &Tokens, text: &str) -> bool {
+    let resp = ui.add(egui::Label::new(RichText::new(text).color(t.text_dim).size(12.0)).sense(Sense::click()));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
 fn toggle(ui: &mut egui::Ui, t: &Tokens, on: &mut bool, label: &str) -> bool {
@@ -294,7 +314,7 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
                         let title = if p.count == 1 { "1 new change".to_string() } else { format!("{} new changes", p.count) };
                         ui.label(RichText::new(title).color(t.text).font(crate::theme::semibold(13.0)));
                     }
-                    change_list(ui, t, &p, &h.state.flagged, now);
+                    change_list(ui, t, &p, &h.state.flagged, now, &mut h.pending_expanded);
                     if primary(ui, if switch { "Switch and restart" } else { "Update and restart" }, w) {
                         act = Act::Update;
                     }
@@ -326,57 +346,17 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
                         act = Act::Check;
                     }
                 }
-                // Installed updates, newest first: read-only, folded by default.
+                // fork(updater): installed updates open in their own popover beside this one.
                 if !h.state.history.is_empty() {
                     ui.separator();
                     let (row, resp) = ui.allocate_exact_size(vec2(w, 22.0), Sense::click());
                     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, h.history_open, "Update history"));
-                    let tint = if resp.hovered() { t.text } else { t.text_dim };
+                    let tint = if resp.hovered() || h.history_open { t.text } else { t.text_dim };
                     ui.painter().text(row.left_center(), Align2::LEFT_CENTER, "Update history", crate::theme::medium(13.0), tint);
                     let chevron = Rect::from_center_size(pos2(row.right() - 8.0, row.center().y), Vec2::splat(16.0));
-                    crate::icons::paint(ui, chevron, if h.history_open { "chevron-up" } else { "chevron-down" }, 14.0, tint);
+                    crate::icons::paint(ui, chevron, "chevron-left", 14.0, tint);
                     if resp.clicked() {
                         h.history_open = !h.history_open;
-                    }
-                    if h.history_open {
-                        let mut toggle_expanded: Option<String> = None;
-                        egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
-                            ui.spacing_mut().item_spacing.y = 2.0;
-                            // fork(updater): the last 24 hours only (the newest update when none is that recent);
-                            // "and N more" unfolds that update's other lines.
-                            let recent = engine::recent_history(&h.state.history, now);
-                            for (i, e) in h.state.history.iter().take(recent).enumerate() {
-                                if i > 0 {
-                                    ui.add_space(8.0);
-                                }
-                                ui.label(
-                                    RichText::new(format!("{} · {} · {}", engine::ago(e.time, now), e.channel.label(), short(&e.commit)))
-                                        .color(t.text_dim)
-                                        .size(12.0),
-                                );
-                                let open = h.history_expanded.contains(&e.commit);
-                                let shown = if open { e.changes.len() } else { HISTORY_LINES };
-                                for ch in e.changes.iter().take(shown) {
-                                    ui.label(RichText::new(&ch.message).color(t.text).size(13.0));
-                                }
-                                if e.changes.len() > HISTORY_LINES {
-                                    let text = if open { "Show less".to_owned() } else { format!("and {} more", e.changes.len() - HISTORY_LINES) };
-                                    let resp = ui.add(egui::Label::new(RichText::new(text.as_str()).color(t.text_dim).size(12.0)).sense(Sense::click()));
-                                    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-                                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text.as_str()));
-                                    if resp.clicked() {
-                                        toggle_expanded = Some(e.commit.clone());
-                                    }
-                                }
-                            }
-                        });
-                        if let Some(commit) = toggle_expanded {
-                            if let Some(at) = h.history_expanded.iter().position(|c| *c == commit) {
-                                h.history_expanded.remove(at);
-                            } else {
-                                h.history_expanded.push(commit);
-                            }
-                        }
                     }
                 }
                 // Footer: Experimental only.
@@ -422,14 +402,20 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
             }
         }
     }
-    // Escape or a click outside closes it.
     let popup = area.response.rect;
+    let history = if h.history_open { super::history_ui::popover(h, ctx, t, popup) } else { None };
+    // Escape closes Update history first, then the popover; a click outside both closes both.
     let (esc, clicked_outside) = ctx.input(|i| {
-        let outside = i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !popup.contains(p) && !btn.contains(p));
+        let outside = i.pointer.any_pressed()
+            && i.pointer.interact_pos().is_some_and(|p| !popup.contains(p) && !btn.contains(p) && !history.is_some_and(|r| r.contains(p)));
         (i.key_pressed(egui::Key::Escape), outside)
     });
-    if esc || clicked_outside {
+    if esc && h.history_open {
+        h.history_open = false;
+    } else if esc || clicked_outside {
         h.open = false;
+        h.history_open = false;
+        h.pending_expanded = false;
     }
 }
 
