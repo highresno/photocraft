@@ -4,8 +4,9 @@
 //! the menu items are built, so the menu bar, the Layers panel's Add Effect menu, Help search and
 //! Search (Ctrl+Space) all show the same places.
 //!
-//! The adjustments (Curves, Levels …) come first, as Image › Adjustments listed them
-//! (`hr_adjust_menu`, UPSTREAM.md › Adjustments are live effects).
+//! The groups and the one Blur are in alphabetical order, Classic and Plug-ins last (Magnus,
+//! 2026-12-19); the Adjustments group keeps Image › Adjustments' order inside it (`hr_adjust_menu`,
+//! UPSTREAM.md › Adjustments are live effects).
 //!
 //! The layer effects (Drop Shadow … Pattern Overlay) form the Layer Styles group, by
 //! their `layer.layerStyle.*` command ids (Layer › Effects keeps them too); the menu shows that group as its own tab (`hr_effects_tabs`).
@@ -13,9 +14,14 @@
 use super::items::MenuItem;
 use crate::PhotocraftApp;
 
-/// The Pixel tab's groups, in menu order. A Filter submenu not placed here (a plug-in's own, or
-/// one upstream adds later) keeps its name and goes before Classic.
-const GROUPS: &[&str] = &[LAYER_STYLES, "Sharpen", "Light", "Camera", "Distort", "Stylize", "Retro", "Pixelate", "Noise", "Generate", "Correct", CLASSIC, "Plug-ins"];
+/// The groups that close the Pixel tab, in this order, after a separator. Every other group
+/// (Adjustments, Camera, Light … and one a plug-in or upstream adds later) and every row in
+/// [`ALPHABETICAL_ROWS`] sorts alphabetically above them (Magnus, 2026-12-19).
+const LAST: &[&str] = &[CLASSIC, "Plug-ins"];
+
+/// Rows at the top level of the tab that sort among the groups by the name shown: `(command id,
+/// shown name)`. The one Blur is Gaussian Blur's row, shown as "Blur".
+const ALPHABETICAL_ROWS: &[(&str, &str)] = &[("filter.blur.gaussianBlur", "Blur")];
 
 /// The group of the layer effects.
 pub(super) const LAYER_STYLES: &str = "Layer Styles";
@@ -25,7 +31,7 @@ const CLASSIC: &str = "Classic";
 /// Filter rows that leave upstream's submenu: `(command id, group)`. An empty group puts the row
 /// at the top of the tab; [`REMOVED`] rows leave the menu.
 const MOVES: &[(&str, &str)] = &[
-    // fork(pixel-effects): the one Blur, at the top of the tab; its types are in its Type dropdown (UPSTREAM.md › One Blur effect)
+    // fork(pixel-effects): the one Blur, at the top level of the tab, sorted as "Blur" ([`ALPHABETICAL_ROWS`]); its types are in its Type dropdown (UPSTREAM.md › One Blur effect)
     ("filter.blur.gaussianBlur", ""),
     // The big windows
     ("filter.cameraRaw", "Correct"),
@@ -111,13 +117,19 @@ fn group_of(item: &MenuItem) -> String {
     SUBMENUS.iter().find(|(s, _)| s == sub).map_or_else(|| sub.clone(), |(_, g)| (*g).to_string())
 }
 
-/// Where a group sorts: top rows first, then [`GROUPS`] order, unknown groups just before Classic.
-fn rank(group: &str) -> usize {
+/// Where a row sorts: `(tier, name)`. Tier 0 = the top rows (Last Effect), 1 = the alphabetical
+/// list of groups and [`ALPHABETICAL_ROWS`], 2.. = [`LAST`] in its order.
+fn rank(group: &str, id: &str) -> (usize, String) {
     if group.is_empty() {
-        return 0;
+        return match ALPHABETICAL_ROWS.iter().find(|(i, _)| *i == id) {
+            Some((_, name)) => (1, name.to_lowercase()),
+            None => (0, String::new()),
+        };
     }
-    let classic = GROUPS.iter().position(|g| *g == CLASSIC).unwrap_or(GROUPS.len());
-    1 + GROUPS.iter().position(|g| *g == group).unwrap_or(classic)
+    match LAST.iter().position(|g| *g == group) {
+        Some(i) => (2 + i, String::new()),
+        None => (1, group.to_lowercase()),
+    }
 }
 
 fn row(id: &str, label: &str, path: Vec<String>, enabled: bool) -> MenuItem {
@@ -133,13 +145,15 @@ pub(crate) fn arrange(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
     let is_filter = |i: &MenuItem| i.path.first().is_some_and(|p| p == "Filter");
     let filter: Vec<MenuItem> = items.iter().filter(|i| is_filter(i)).cloned().collect();
     items.retain(|i| !is_filter(i));
-    // The Adjustments group keeps Image › Adjustments' order and separators, first in the tab.
+    // The Adjustments group keeps Image › Adjustments' order and separators (a stable sort keeps them together).
     let is_adjust = |i: &MenuItem| i.path.get(1).is_some_and(|g| g == super::hr_adjust_menu::ADJUSTMENTS);
-    let (adjust, filter): (Vec<MenuItem>, Vec<MenuItem>) = filter.into_iter().partition(is_adjust);
     let top = |g: &str| -> Vec<String> { if g.is_empty() { vec!["Filter".into()] } else { vec!["Filter".into(), g.into()] } };
     // (rank, upstream submenu, item) of every row that stays; separators are made anew.
-    let mut placed: Vec<(usize, String, MenuItem)> = Vec::new();
-    for mut it in filter.into_iter().filter(|i| i.id != "---" && !REMOVED.contains(&i.id.as_str())) {
+    let mut placed: Vec<((usize, String), String, MenuItem)> = Vec::new();
+    for it in filter.iter().filter(|i| is_adjust(i)) {
+        placed.push((rank(super::hr_adjust_menu::ADJUSTMENTS, &it.id), super::hr_adjust_menu::ADJUSTMENTS.into(), it.clone()));
+    }
+    for mut it in filter.into_iter().filter(|i| !is_adjust(i) && i.id != "---" && !REMOVED.contains(&i.id.as_str())) {
         let from = it.path.get(1).cloned().unwrap_or_default();
         let group = group_of(&it);
         it.path = if from.is_empty() || group.is_empty() || group == from {
@@ -149,29 +163,26 @@ pub(crate) fn arrange(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
         } else {
             top(&group)
         };
-        placed.push((rank(&group), from, it));
+        placed.push((rank(&group, &it.id), from, it));
     }
     for &kind in crate::layer_style::ADD_ORDER {
         let Some(label) = crate::layer_style::kind_label(kind) else { continue };
         let id = format!("layer.layerStyle.{kind}");
         let enabled = super::state::is_enabled(app, &id);
-        placed.push((rank(LAYER_STYLES), String::new(), row(&id, label, top(LAYER_STYLES), enabled)));
+        placed.push((rank(LAYER_STYLES, &id), String::new(), row(&id, label, top(LAYER_STYLES), enabled)));
     }
     const BLENDING: &str = "layer.layerStyle.blendingOptions";
-    placed.push((rank(LAYER_STYLES), "blend".into(), row(BLENDING, "Blending Options…", top(LAYER_STYLES), super::state::is_enabled(app, BLENDING))));
-    placed.sort_by_key(|(r, _, _)| *r);
-    let mut out: Vec<MenuItem> = Vec::with_capacity(placed.len() + adjust.len() + 16);
-    if !adjust.is_empty() {
-        out.extend(adjust);
-        out.push(row("---", "---", top(""), false));
-    }
-    let mut last: Option<(usize, String)> = None;
+    placed.push((rank(LAYER_STYLES, BLENDING), "blend".into(), row(BLENDING, "Blending Options…", top(LAYER_STYLES), super::state::is_enabled(app, BLENDING))));
+    placed.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut out: Vec<MenuItem> = Vec::with_capacity(placed.len() + 16);
+    let mut last: Option<((usize, String), String)> = None;
     for (r, from, it) in placed {
         if let Some((lr, lf)) = &last {
             let new_source = *lr == r && *lf != from && it.path.get(1).is_none_or(|g| g != CLASSIC);
-            if *lr == 0 && r != 0 {
+            // A separator after the top rows, and before the groups that close the tab.
+            if lr.0 != r.0 && (lr.0 == 0 || r.0 == 2) {
                 out.push(row("---", "---", top(""), false));
-            } else if new_source && r != 0 {
+            } else if new_source && r.0 != 0 {
                 out.push(row("---", "---", top(it.path.get(1).map_or("", String::as_str)), false));
             }
         }
