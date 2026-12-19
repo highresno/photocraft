@@ -2,7 +2,7 @@
 //! Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and Volumetric Light; and
 //! Glow (UPSTREAM.md › Smart Glow); Light Leak, Bokeh and Dust (UPSTREAM.md › Light Leak, Bokeh and Dust);
 //! Chromatic Aberration, Vignette, Film Grain, Glitch, VHS, Text Art and Depth Fog (UPSTREAM.md ›
-//! Camera and retro effects).
+//! Camera and retro effects); Fractal Noise (UPSTREAM.md › Fractal Noise).
 //!
 //! All six are ordinary tiled filter kernels, so they work as live Effects, on Adjustment Layers
 //! and as destructive filters alike. Those that need to see the whole picture first (error
@@ -23,6 +23,7 @@ pub mod chroma;
 pub mod dither;
 pub mod dust;
 pub mod fog;
+pub mod fractal_noise; // fork(pixel-effects): UPSTREAM.md › Fractal Noise
 pub mod glitch;
 pub mod glow;
 pub mod gpu;
@@ -68,6 +69,8 @@ pub enum Look {
     Vhs(vhs::Settings),
     TextArt(text_art::Settings),
     DepthFog(fog::Settings),
+    // fork(pixel-effects): UPSTREAM.md › Fractal Noise
+    FractalNoise(fractal_noise::Settings),
 }
 
 impl Look {
@@ -90,6 +93,7 @@ impl Look {
             Look::Vhs(_) => "VHS",
             Look::TextArt(_) => "Text Art",
             Look::DepthFog(_) => "Depth Fog",
+            Look::FractalNoise(_) => "Fractal Noise",
         }
     }
 
@@ -112,7 +116,8 @@ impl Look {
             | Look::Dust(_)
             | Look::Vignette(_)
             | Look::FilmGrain(_)
-            | Look::DepthFog(_) => Halo::Radius(0),
+            | Look::DepthFog(_)
+            | Look::FractalNoise(_) => Halo::Radius(0),
         }
     }
 
@@ -128,6 +133,7 @@ impl Look {
                 | Look::Dust(_)
                 | Look::ChromaticAberration(_)
                 | Look::Glitch(_)
+                | Look::FractalNoise(_)
         )
     }
 }
@@ -200,6 +206,7 @@ pub fn kernel(look: &Look, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
         Look::Vhs(s) => vhs::kernel(s, src, out, ctx),
         Look::TextArt(s) => text_art::kernel(s, src, out, ctx),
         Look::DepthFog(s) => fog::kernel(s, src, out, ctx),
+        Look::FractalNoise(s) => fractal_noise::kernel(s, src, out, ctx),
     }
 }
 

@@ -1819,6 +1819,10 @@ const APPROXIMATE_AT_PROXY: &[&str] = &[
     // the detail per pixel: the light lands in the same place with the same look, but its haze
     // edge and beams differ by about 0.1 on the smooth image. Its live effect renders at full size.
     "filter.render.hrVolumetricLight",
+    // fork(pixel-effects): Fractal Noise sizes its pattern by the canvas, so a proxy shows the same
+    // noise, but its finest octaves fall below a proxy pixel: about 0.05 off on the smooth image at
+    // 1/4. Its live effect renders at full size (UPSTREAM.md › Fractal Noise).
+    "filter.render.hrFractalNoise",
 ];
 
 /// Why a preview doesn't show what OK applies, if it doesn't: a clearly different result or

@@ -54,6 +54,7 @@ const PLACE_AFTER: &[(&str, &str)] = &[
     ("filter.render.hrLightLeak", "filter.render.hrLensFlare"),
     ("filter.render.hrBokeh", "filter.render.hrLightLeak"),
     ("filter.render.hrDust", "filter.render.hrBokeh"),
+    ("filter.render.hrFractalNoise", "filter.render.differenceClouds"), // fork(pixel-effects): UPSTREAM.md › Fractal Noise
     ("view.resetView", "view.flipHorizontal"),
     ("filter.other.colorToAlpha", "filter.other.offset"),
 ];

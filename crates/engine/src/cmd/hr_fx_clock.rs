@@ -1,5 +1,5 @@
 //! fork(pixel-effects, animation): effects that move by themselves (UPSTREAM.md › Camera and retro effects).
-//! Film Grain, Glitch, VHS and Text Art with Animate on draw a new picture every frame: before a
+//! Film Grain, Glitch, VHS, Text Art and Fractal Noise with Animate on draw a new picture every frame: before a
 //! frame renders, each such stage gets the frame number as `__hrFrame` (a stage key, so it is not
 //! keyframed or shown), and the layers whose stages changed re-render with the other animated ones.
 
@@ -29,7 +29,9 @@ fn walk(layers: &mut [Layer], frame: f64, changed: &mut Vec<LayerId>, depth: usi
         let Some(sm) = l.filter_stack_mut() else { continue };
         let mut any = false;
         for f in &mut sm.smart_filters {
-            if !ANIMATED.contains(&f.command.as_str()) || f.params.get("animate").and_then(Value::as_bool) != Some(true) {
+            let own = ANIMATED.contains(&f.command.as_str()) && f.params.get("animate").and_then(Value::as_bool) == Some(true);
+            // fork(pixel-effects): Fractal Noise moves only with Animate on too (UPSTREAM.md › Fractal Noise)
+            if !own && !crate::hr_noise_cmds::animates(&f.command, &f.params) {
                 continue;
             }
             let Some(o) = f.params.as_object_mut() else { continue };

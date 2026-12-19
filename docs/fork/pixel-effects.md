@@ -73,6 +73,15 @@ with `"destructive": true` edits pixels.
   Every one has a Preset menu (picking one fills the fields; a change by hand makes it Custom).
   Film Grain, Glitch, VHS and Text Art have Animate (on) + Animation Speed: in Animation mode they
   change every frame. (› Camera and retro effects)
+- **Fractal Noise** (Generate, after Clouds; 2026-12-19): After Effects-style noise filling the
+  layer. Fractal Type (Basic, Turbulent Basic/Smooth/Sharp, Dynamic, Dynamic Twist, Max, Rocky,
+  Strings, Smeary, Swirly, Cloudy), Noise Type (Block, Linear, Soft Linear, Spline), Invert,
+  Contrast, Brightness, Overflow (Clip, Soft Clamp, Wrap Back), Complexity (octaves); colours with
+  Gradient Map's own gradient editor (presets, stops, Reverse, Dither; black to white). Folding
+  groups: Transform (Rotation, Uniform Scaling/Scale or Width/Height, Offset), Sub Settings
+  (Influence, Scaling, Rotation, Offset, Center Subscale; closed), Evolution (Evolution, Cycle
+  Evolution + Cycle in revolutions, Seed) and Animate (**off by default**; on: Evolution Speed °
+  per frame, Drift px per frame toward Drift Angle). Clouds is unchanged. (› Fractal Noise)
 - **Flame, Tree, Picture Frame** (Generate) are live: changeable later; a live Flame keeps the path
   it followed. (› Flame, Tree and Picture Frame are live)
 - **Lens Blur with a depth map** (alpha channel or layer mask) stays live and re-renders when the
@@ -186,14 +195,15 @@ with `"destructive": true` edits pixels.
 - **Own files** (delete on removal):
   - algo: `src/hr_flare.rs`, `src/hr_flare/{star,lens,dirt,image}.rs`,
     `src/hr_looks/{mod,guide,progressive,tonal,dither,scanlines,rim,volumetric,glow}.rs`,
-    `src/hr_looks/{sprites,light_leak,bokeh,dust,kit,chroma,vignette,grain,glitch,vhs,text_art,fog}.rs`.
-  - engine: `src/hr_looks_cmds.rs`, `src/hr_light_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`, `src/cmd/hr_displace_source.rs`, `src/cmd/hr_distort_edges.rs`, `src/cmd/hr_warp_fx.rs`,
+    `src/hr_looks/{sprites,light_leak,bokeh,dust,kit,chroma,vignette,grain,glitch,vhs,text_art,fog}.rs`,
+    `src/hr_looks/fractal_noise.rs`.
+  - engine: `src/hr_looks_cmds.rs`, `src/hr_light_cmds.rs`, `src/hr_noise_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`, `src/cmd/hr_displace_source.rs`, `src/cmd/hr_distort_edges.rs`, `src/cmd/hr_warp_fx.rs`,
     `src/cmd/hr_fx_centre.rs`, `src/cmd/hr_blur.rs`, `src/cmd/hr_fx_clock.rs` (Animate: frame into
     `__hrFrame`), `src/cmd/hr_fx_presets.rs` (camera/retro presets), `src/cmd/hr_text_art.rs` (glyph
     atlas, Dither ASCII → Text Art).
   - ml: `src/depth.rs` (Depth Anything V2 small).
   - ui-egui: `src/dialogs/hr_flare_pins.rs`, `src/panels/hr_blur_ui.rs`, `src/panels/hr_light_ui.rs`,
-    `src/panels/hr_light_handles.rs`, `src/panels/hr_distort_handles.rs`, `src/panels/hr_warp_handles.rs`, `src/dialogs/hr_displace_ui.rs`, `src/panels/hr_film_ui.rs` (hidden fields, which handles show),
+    `src/panels/hr_light_handles.rs`, `src/panels/hr_distort_handles.rs`, `src/panels/hr_warp_handles.rs`, `src/dialogs/hr_displace_ui.rs`, `src/panels/hr_film_ui.rs` (hidden fields, which handles show), `src/panels/hr_noise_ui.rs` (Fractal Noise's groups and gradient row),
     `src/panels/hr_fx_presets.rs` (the one Preset rule: Image Trace, Light Leak/Bokeh/Dust, camera/retro).
 - **Hook points in upstream files** (`git grep -n "fork(pixel-effects"`):
   - algo `lib.rs`: module lines, `FilterParams::{HrLook, HrLensFlare}`, `renders_from_nothing`,
@@ -213,6 +223,13 @@ with `"destructive": true` edits pixels.
     `hr_light_handles`; `dot`, `bounds`, `to_doc`, `screen` shared), `panels/hr_fx_window.rs`
     (handles while selected), `panels/hr_fx_props.rs` (hint), `filter_dialog::body` (`hidden`,
     `sync`), `hr_trace_ui::sync_preset` (now the shared preset rule).
+  - Fractal Noise: `hr_looks/mod.rs` (`Look::FractalNoise` arms), engine `lib.rs` (mod),
+    `hr_looks_cmds::specs` and `filters_ext::params_for` (one line each), `cmd/hr_fx_clock.rs`
+    (stamps the frame only with Animate on), ui-egui `panels.rs` (mod), `filter_dialog::body`
+    (`hr_noise_ui::skip`, the `gradient` row), `dialogs.rs` `filter_body` and
+    `panels/hr_fx_props.rs` (`provide`/`after`: the gradient library for the editor and its
+    Save/Delete/Import), `menus/hr_effects_layout.rs` (Generate), `menus/items.rs`
+    (`PLACE_AFTER`), `hr_labels.rs` (aliases); test row in `hr_everywhere_tests.rs`.
 - **Data and settings**: only filter-stage params (saved with the layer's Effects list): Lens
   Flare `flares` (array, see the command's params doc), `opticalX/Y`, `fromImage`, `image*`;
   looks by their params doc ; Flame `__paths`. No
@@ -318,5 +335,8 @@ with `"destructive": true` edits pixels.
   live on every non-group layer; High Pass via Gaussian Blur's box passes; Ripple local halo;
   Rim/Volumetric keep 8 subject/depth answers matched by thumbnail (`hr_looks/guide.rs`).
 - 2026-12-17: Light Leak, Bokeh and Dust (grill in thread "Add Light Leak and Bokeh/Dust effects").
+- 2026-12-19: Fractal Noise (grill in thread "Add Fractal Noise effect": own effect next to
+  Clouds, nearly all of After Effects' settings, Gradient Map's gradient, Animate off with
+  Evolution Speed + Drift + Cycle).
 - 2026-12-19: Light review: Relight keeps flat tones (`shade / flat`); Lighting Effects shown as
   Studio Lights with its light's reach drawn on the image (`panels/hr_studio_lights_outline.rs`).

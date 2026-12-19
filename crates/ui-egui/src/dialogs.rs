@@ -470,6 +470,9 @@ fn filter_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: &
     // OK / Cancel buttons stay inside a small window. The preview window below the
     // parameters reserves its own space (#3769).
     let room = (ui.ctx().content_rect().height() - DIALOG_CHROME - crate::filter_preview_ui::reserved_height(fields)).max(120.0);
+    // fork(pixel-effects): Fractal Noise's gradient presets (UPSTREAM.md › Fractal Noise)
+    let command = fields.get("__command").and_then(Value::as_str).unwrap_or_default().to_string();
+    crate::panels::hr_noise_ui::provide(app, ui.ctx(), &command);
     let body = |ui: &mut egui::Ui, fields: &mut serde_json::Map<String, Value>| {
         egui::ScrollArea::vertical().id_salt(id.with("body")).max_height(room).show(ui, |ui| {
             if crate::bitmap_dialog::owns(fields) {
@@ -488,6 +491,7 @@ fn filter_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: &
     } else {
         first_field_focused(ui, id, |ui| body(ui, fields));
     }
+    crate::panels::hr_noise_ui::after(app, ui.ctx(), &command); // fork(pixel-effects): UPSTREAM.md › Fractal Noise
 }
 
 /// The OK / Cancel row (with Apply, Alternate or Reset where the dialog has them), drawn in the

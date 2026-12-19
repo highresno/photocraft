@@ -425,6 +425,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
     ];
     v.extend(crate::hr_light_cmds::specs()); // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+    v.extend(crate::hr_noise_cmds::specs()); // fork(pixel-effects): UPSTREAM.md › Fractal Noise
     v
 }
 

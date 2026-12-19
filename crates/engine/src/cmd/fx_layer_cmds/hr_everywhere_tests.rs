@@ -77,7 +77,7 @@ fn every_layer_effect_shows_on_every_kind_of_layer() {
     assert!(missing.is_empty(), "effects that showed nothing: {missing:?}");
 }
 
-const FILTERS: [(&str, &str); 16] = [
+const FILTERS: [(&str, &str); 17] = [
     ("filter.blur.gaussianBlur", r#"{"radius": 4}"#),
     ("filter.blur.motionBlur", r#"{"distance": 12}"#),
     ("filter.distort.twirl", r#"{"angle": 200}"#),
@@ -86,6 +86,7 @@ const FILTERS: [(&str, &str); 16] = [
     ("filter.render.hrLightLeak", r#"{"leaks": 2, "x1": 0.5, "y1": 0.5, "size1": 40}"#),
     ("filter.render.hrBokeh", r#"{"amount": 80}"#),
     ("filter.render.hrDust", r#"{"amount": 90}"#),
+    ("filter.render.hrFractalNoise", r#"{}"#), // fork(pixel-effects): UPSTREAM.md › Fractal Noise
     // fork(pixel-effects): UPSTREAM.md › Camera and retro effects
     ("filter.camera.hrChromaticAberration", r#"{"type": "straight", "distance": 10}"#),
     ("filter.camera.hrVignette", r#"{"amount": -100, "midpoint": 0}"#),

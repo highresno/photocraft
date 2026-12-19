@@ -1303,6 +1303,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         if crate::panels::hr_blur_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(pixel-effects): a Blur type's fixed setting (UPSTREAM.md › One Blur effect)
         }
+        if crate::panels::hr_noise_ui::skip(ui, &cmd, &p.key, f) {
+            continue; // fork(pixel-effects): Fractal Noise's switches and groups (UPSTREAM.md › Fractal Noise)
+        }
         if !crate::panels::hr_blur_ui::section(ui, &cmd, &p.key) {
             continue; // fork(pixel-effects): Lens's folded groups (UPSTREAM.md › One Blur effect)
         }
@@ -1553,6 +1556,8 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             Kind::Json if cmd == crate::dialogs::hr_shear_curve::SHEAR && p.key == "points" => crate::dialogs::hr_shear_curve::row(ui, f),
             // fork(pixel-effects): Perspective Warp's Warp/Layout switch (UPSTREAM.md › Puppet and Perspective Warp effects)
             Kind::Json if cmd == photocraft_engine::cmd::hr_warp_fx::PERSPECTIVE && p.key == "planes" => crate::panels::hr_warp_handles::mode_row(ui, f, col),
+            // fork(pixel-effects): Fractal Noise's colours, with Gradient Map's editor (UPSTREAM.md › Fractal Noise)
+            Kind::Json if crate::panels::hr_noise_ui::is_gradient(&cmd, &p.key) => crate::panels::hr_noise_ui::gradient_row(ui, f),
             Kind::Json if crate::dialogs::hr_json_colour::is_colour(&p.key) => crate::dialogs::hr_json_colour::row(ui, f, &p.key, &label(&p.key)),
             Kind::Json => {}
             Kind::Color(default) => {

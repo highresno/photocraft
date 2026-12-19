@@ -55,6 +55,7 @@ const MOVES: &[(&str, &str)] = &[
     ("filter.render.hrDust", "Light"),
     ("filter.render.clouds", "Generate"),
     ("filter.render.differenceClouds", "Generate"),
+    ("filter.render.hrFractalNoise", "Generate"), // fork(pixel-effects): UPSTREAM.md › Fractal Noise
     ("filter.render.fibers", "Generate"),
     ("filter.render.flame", "Generate"),
     ("filter.render.tree", "Generate"),

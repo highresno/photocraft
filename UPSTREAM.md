@@ -5439,6 +5439,29 @@ the same commit. Format:
     not on a real card or in the app.
   - On sync: upstream doesn't have these effects. `Star::rgb` became `Arc<Vec<…>>` (fork file).
 
+### Fractal Noise (since 2026-12-19)
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
+- What: a new live effect, Effects › Generate › Fractal Noise (after Clouds, which is unchanged):
+  After Effects-style fractal noise filling the layer, on every kind of layer. Fractal Type (12),
+  Noise Type (Block, Linear, Soft Linear, Spline), Invert, Contrast, Brightness, Overflow,
+  Complexity; Transform (Rotation, Scale or Width/Height, Offset); Sub Settings (Influence,
+  Scaling, Rotation, Offset, Center Subscale); Evolution with Cycle Evolution and Seed; colours
+  with Gradient Map's gradient editor (reused, not copied). Animate is off by default; on, in
+  Animation mode Evolution turns Evolution Speed degrees a frame and the noise drifts Drift px a
+  frame toward Drift Angle (Cycle Evolution makes it loop). Every number can be keyframed.
+- Why: Magnus found Clouds too simple and wanted After Effects' Fractal Noise (grill 2026-12-19:
+  own effect in Generate; nearly all AE settings; colours like Gradient Map; Animate off,
+  Evolution + Drift + Cycle).
+- Files: `crates/algo/src/hr_looks/fractal_noise.rs` (new; `Look::FractalNoise` in
+  `hr_looks/mod.rs`), `crates/engine/src/hr_noise_cmds.rs` (new: command, params; one line in
+  `hr_looks_cmds::specs`, `filters_ext::params_for`, `lib.rs`), `engine/src/cmd/hr_fx_clock.rs`
+  (frame stamp), ui-egui `panels/hr_noise_ui.rs` (new), hooks in `dialogs/filter_dialog.rs`,
+  `dialogs.rs`, `panels/hr_fx_props.rs`, `panels.rs`, `menus/hr_effects_layout.rs`,
+  `menus/items.rs`, `hr_labels.rs`; test row in `engine/src/cmd/fx_layer_cmds/hr_everywhere_tests.rs`.
+- On sync: nothing upstream owns changes behaviour. If upstream changes `filter_dialog::body`,
+  keep the `hr_noise_ui::skip` line and the `gradient` row next to the other fork rows; if the
+  Gradient Map editor's `EditorCx` changes, update `hr_noise_ui::gradient_row`.
+
 ### Light Leak, Bokeh and Dust (since 2026-12-17)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
 - What: three new live pixel effects in Effects › Light (after Lens Flare), on every kind of

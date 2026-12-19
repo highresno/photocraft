@@ -407,7 +407,9 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
                 }
                 crate::blur_pins::body(ui, &mut state.fields);
             } else {
+                super::hr_noise_ui::provide(app, ui.ctx(), &filter.command); // fork(pixel-effects): UPSTREAM.md › Fractal Noise
                 crate::filter_dialog::body(ui, &mut state.fields);
+                super::hr_noise_ui::after(app, ui.ctx(), &filter.command);
                 // fork(colour): a colour well here opens the shared picker (UPSTREAM.md › Light effects review)
                 crate::color_picker_ui::follow_inline(ui, egui::Id::unique(("hr-fx-props-color", layer_id, index)), &mut state.fields);
                 // fork(live-effects): Color Lookup's Load LUT… writes the picked file to the effect (UPSTREAM.md › Adjustments cleanup)
