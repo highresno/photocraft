@@ -130,7 +130,8 @@ fn layers_keep_their_board() {
         .unwrap();
     assert_eq!(board_of(&s, loose), Some(b), "nothing lives outside an artboard");
 
-    // A paste goes to the board in view, centred on it when it doesn't touch it.
+    // A paste goes to the active board (the active layer's), whatever board is in view
+    // (UPSTREAM.md › The active artboard is the canvas).
     s.execute("layer.select", json!({"layer": base.0})).unwrap();
     s.execute("select.all", json!({})).unwrap();
     s.execute("edit.copy", json!({})).unwrap();
@@ -138,7 +139,7 @@ fn layers_keep_their_board() {
     hr_model::note_view_centre(&mut s, Some([f64::from(b_rect.x0) + 40.0, 40.0]));
     let pasted = id(&s.execute("edit.paste", json!({})).unwrap());
     hr_model::note_view_centre(&mut s, None);
-    assert_eq!(board_of(&s, pasted), Some(b), "pasted into the board in view");
+    assert_eq!(board_of(&s, pasted), Some(a), "pasted into the active board, not the one in view");
 
     // Deleting board B deletes its layers; one undo brings them back.
     s.execute("layer.artboard.delete", json!({"layer": b.0})).unwrap();
@@ -312,7 +313,10 @@ fn lasso_and_symmetry_use_the_active_board() {
 /// storage area can stay, and the baseline is raised by that many.
 #[test]
 fn no_new_feature_measures_the_hidden_canvas() {
-    const BASELINE: usize = 458;
+    // 463 since 2026-12-19: damage areas of Adjustment Layers while painting (document storage),
+    // the shape box of Vector layers clipped to storage (two places) and the AE export's board for a
+    // document without artboards (its canvas).
+    const BASELINE: usize = 463;
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut n = 0;
     let mut stack = vec![root.join("engine/src"), root.join("ui-egui/src")];
@@ -347,6 +351,9 @@ fn effect_layers_and_copy_stay_inside_their_board() {
     let wide = square(&mut s, Rect::new(ra.x0 + 10, ra.y0 + 10, ra.x1 + 15, ra.y0 + 40));
     assert_eq!(board_of(&s, wide), Some(a));
     let fx = id(&s.execute("layer.new.effectLayer", json!({})).unwrap());
+    // An empty or colour-only Adjustment Layer keeps no picture of its own (it changes the layers
+    // below as they draw); a blur renders one.
+    s.execute("filter.blur.gaussianBlur", json!({"radius": 2})).unwrap();
     let shown = s.active().unwrap().doc.layer(fx).and_then(Layer::surface).map(photocraft_raster::Surface::content_bounds).unwrap();
     assert!(!shown.is_empty(), "the effect layer shows the square below it");
     assert_eq!(shown.intersect(&ra), shown, "the effect layer stays inside its board: {shown:?} vs {ra:?}");

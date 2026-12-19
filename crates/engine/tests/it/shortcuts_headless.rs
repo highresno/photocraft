@@ -37,14 +37,15 @@ fn shell_commands_and_tools_are_bindable_without_the_ui() {
 #[test]
 fn tools_may_share_a_key_but_a_command_takes_it() {
     let mut s = Session::new();
-    // Pencil joins the V group: Move and Artboard keep V.
+    // Pencil joins the V group: Move keeps V. fork(shortcuts): the Artboard tool has no key.
     let r = ks(&mut s, json!({"set": {"tools.select.pencil": "V"}}));
     assert!(r["overrides"].get("tools.select.move").is_none(), "{}", r["overrides"]);
     // A command taking V removes it from every tool that held it.
     let r = ks(&mut s, json!({"set": {"edit.copy": "V"}}));
-    for t in ["tools.select.move", "tools.select.artboard", "tools.select.pencil"] {
+    for t in ["tools.select.move", "tools.select.pencil"] {
         assert_eq!(r["overrides"][t], json!(""), "{t}: {}", r["overrides"]);
     }
+    assert!(r["overrides"].get("tools.select.artboard").is_none(), "{}", r["overrides"]);
 }
 
 #[test]

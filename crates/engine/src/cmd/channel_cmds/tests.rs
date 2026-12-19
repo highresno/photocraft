@@ -444,13 +444,13 @@ fn layer_mask_display_options() {
     assert_eq!((o().rgb(), o().alpha()), ([1.0, 0.0, 0.0], 0.5));
     let hist = s.active().unwrap().history.entries().len();
     let r = s.execute("channel.options", json!({"channel": "mask", "color": "#00ff00", "opacity": 30})).unwrap();
-    assert_eq!(r["layerMaskOverlay"], json!({"color": "#00ff00", "opacity": 30.0}));
-    assert_eq!(s.execute("prefs.get", json!({"path": "layerMaskOverlay"})).unwrap(), json!({"color": "#00ff00", "opacity": 30.0}));
+    assert_eq!(r["layerMaskOverlay"], json!({"color": "#00ff00", "opacity": 30.0, "show": true}));
+    assert_eq!(s.execute("prefs.get", json!({"path": "layerMaskOverlay"})).unwrap(), json!({"color": "#00ff00", "opacity": 30.0, "show": true}));
     assert_eq!(s.active().unwrap().history.entries().len(), hist, "not an undo step");
     // Just one of them leaves the other; no fields reads them back; out of range clamps.
     s.execute("channel.options", json!({"channel": "mask", "opacity": 250})).unwrap();
     let r = s.execute("channel.options", json!({"channel": "layerMask"})).unwrap();
-    assert_eq!(r["layerMaskOverlay"], json!({"color": "#00ff00", "opacity": 100.0}));
+    assert_eq!(r["layerMaskOverlay"], json!({"color": "#00ff00", "opacity": 100.0, "show": true}));
     // A layer mask has no name, Color Indicates or solidity here.
     for bad in [json!({"name": "x"}), json!({"indicates": "selected"}), json!({"indicates": "spot"}), json!({"solidity": 20})] {
         let mut p = bad.clone();

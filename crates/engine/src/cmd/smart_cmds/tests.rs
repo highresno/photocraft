@@ -154,7 +154,7 @@ fn conversion_is_pixel_identical_at_every_depth() {
         assert!((l.opacity - 0.6).abs() < 1e-6, "opacity stays on the smart layer");
         let sm = active_smart(&s);
         let SmartSource::Embedded { file_name, bytes } = &sm.source else { panic!() };
-        assert!(file_name.ends_with(".pcraft"));
+        assert!(file_name.ends_with(".imagine"));
         // The nested document is cropped to the content, including the off-canvas part.
         let inner = decode_source(file_name, bytes).unwrap();
         assert_eq!((inner.size.width, inner.size.height), (46, 33));
@@ -857,7 +857,7 @@ fn export_replace_and_linked_contents() {
     let mut s = session(8);
     paint(&mut s);
     convert(&mut s);
-    let out = dir.join("contents.pcraft");
+    let out = dir.join("contents.imagine");
     let r = s.execute("layer.smartObjects.exportContents", json!({"path": out.to_str().unwrap()})).unwrap();
     assert!(photocraft_format::is_pcraft(&std::fs::read(&out).unwrap()));
     assert_eq!(r["converted"], false);
@@ -1163,7 +1163,10 @@ fn convert_to_layers_keeps_effects_on_a_clipped_adjustment_layer() {
     let mut s = session(8);
     paint(&mut s);
     convert(&mut s);
-    s.execute("filter.blur.gaussianBlur", json!({"radius": 2})).unwrap();
+    // A per-pixel effect looks exactly the same. (A blur doesn't quite: clipped to the group, it
+    // can't spread past the contents' own shape and see-through pixels, as it could on the
+    // Smart Object.)
+    s.execute("image.adjustments.invert", json!({})).unwrap();
     let before = flat(&s);
     let r = convert_to_layers(&mut s);
     let doc = &s.active().unwrap().doc;
@@ -1366,10 +1369,9 @@ fn automation_smart_contents_refuses_disk_sources_before_changes() {
             assert_eq!(smart(parent, sibling).unwrap().cache.as_ref().unwrap().rgba(1, 1), [0.0, 0.0, 1.0, 1.0]);
             s.close(child).unwrap();
         } else {
-            assert_eq!(
-                s.active().unwrap().doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap().source_surface().unwrap().rgba(-5, 6),
-                [1.0, 0.0, 0.0, 1.0]
-            );
+            // fork(smart-objects-io): Convert to Layers always makes a folder; the layer is inside it.
+            let g = s.active().unwrap().doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap();
+            assert_eq!(g.children().unwrap()[0].source_surface().unwrap().rgba(-5, 6), [1.0, 0.0, 0.0, 1.0]);
         }
     }
     assert_eq!(std::fs::read(&path).unwrap(), source_bytes, "committing contents does not overwrite the linked file");
@@ -1715,3 +1717,4 @@ fn set_params_replace_drops_a_shape_blur_radius_it_leaves_out() {
     s.execute("layer.smartFilter.setParams", json!({"params": {"shape": "circle"}, "replace": true})).unwrap();
     assert!(params(&s).get("radius").is_none(), "replaced: {}", params(&s));
 }
+
