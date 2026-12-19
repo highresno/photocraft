@@ -22,7 +22,12 @@ pub(crate) fn canvas_fields(ctx: &egui::Context) -> Option<Map<String, Value>> {
         // fork(pixel-effects): a Blur selected in Layers shows its handles without its window (UPSTREAM.md › One Blur effect).
         let sel = ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id()))?;
         // fork(pixel-effects): Light Leak, Bokeh and Dust too (UPSTREAM.md › Light Leak, Bokeh and Dust).
-        let passive = crate::panels::hr_blur_ui::owns(&st.fields) || crate::panels::hr_light_handles::owns(&st.fields);
+        // fork(live-effects): every effect with handles on the image shows them while it is selected
+        // in Layers, window open or not (Magnus, 2026-12-19; UPSTREAM.md › Light effects review).
+        let passive = crate::panels::hr_blur_ui::owns(&st.fields)
+            || crate::panels::hr_light_handles::owns(&st.fields)
+            || crate::panels::hr_fx_handles::owns(&st.fields)
+            || crate::blur_pins::owns(&st.fields);
         return (sel == (st.layer, st.index) && passive).then_some(st.fields);
     };
     (ov.items.is_none() && st.layer == ov.layer && st.index == ov.index).then_some(st.fields)
