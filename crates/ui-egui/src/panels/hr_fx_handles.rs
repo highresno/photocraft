@@ -246,6 +246,13 @@ fn set_vignette(f: &mut Map<String, Value>, b: [f64; 4], e: [f64; 2]) {
     f.insert("midpoint".into(), json!((f64::from(size) * 10.0).round() / 10.0));
 }
 
+/// fork(pixel-effects): whether a dragged width or height handle of a round effect (Spin and Iris Blur,
+/// Twirl, Pinch …) sizes both axes alike, a circle: Shift held, as in Free Transform (Magnus,
+/// 2026-12-19). Every ellipse handle asks this one place.
+pub(crate) fn equal_axes(ctx: &egui::Context) -> bool {
+    ctx.input(|i| i.modifiers.shift)
+}
+
 /// fork(live-effects): the one look of on-image effect handles, shared with Lens Flare (`hr_flare_pins`):
 /// (dark outline, light line), from `hr_tokens::handle`.
 pub(crate) fn strokes() -> (Stroke, Stroke) {

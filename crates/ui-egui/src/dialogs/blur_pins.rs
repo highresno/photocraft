@@ -659,7 +659,9 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
         let (dx, dy) = (doc[0] - c[0], doc[1] - c[1]);
         let r = (dx.hypot(dy) / ss).clamp(MIN_RADIUS, 1.0);
         let a = index("k").unwrap_or(0);
-        if a % 2 == 0 {
+        if crate::panels::hr_fx_handles::equal_axes(ctx) {
+            (s.rx, s.ry) = (r, r); // fork(pixel-effects): Shift makes it round
+        } else if a % 2 == 0 {
             s.rx = r;
         } else {
             s.ry = r;

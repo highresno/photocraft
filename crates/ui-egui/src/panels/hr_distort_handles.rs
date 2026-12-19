@@ -165,13 +165,18 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
                 f.insert("centerX".into(), json!(round(((d[0] - b[0]) / (b[2] - b[0])).clamp(-4.0, 5.0), 10000.0)));
                 f.insert("centerY".into(), json!(round(((d[1] - b[1]) / (b[3] - b[1])).clamp(-4.0, 5.0), 10000.0)));
             }
-            1 => {
-                let (c, _, _) = ellipse(f, b);
-                f.insert("radiusX".into(), json!((d[0] - c[0]).abs().clamp(1.0, 30_000.0).round()));
-            }
             _ => {
                 let (c, _, _) = ellipse(f, b);
-                f.insert("radiusY".into(), json!((d[1] - c[1]).abs().clamp(1.0, 30_000.0).round()));
+                let r = |v: f64| json!(v.abs().clamp(1.0, 30_000.0).round());
+                let (rx, ry) = (r(d[0] - c[0]), r(d[1] - c[1]));
+                // Shift sizes both axes alike, a circle (`hr_fx_handles::equal_axes`).
+                let (key, value) = if i == 1 { ("radiusX", rx) } else { ("radiusY", ry) };
+                if handles::equal_axes(ctx) {
+                    f.insert("radiusX".into(), value.clone());
+                    f.insert("radiusY".into(), value);
+                } else {
+                    f.insert(key.into(), value);
+                }
             }
         }
     }
