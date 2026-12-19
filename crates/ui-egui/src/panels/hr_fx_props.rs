@@ -416,7 +416,10 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         let r = if is_stage {
             apply_stage(app, layer_id, index, &state.fields, &key)
         } else {
-            app.run("layer.smartFilter.setParams", json!({"layer": layer_id, "index": index, "params": now, "coalesce": key}))
+            // fork(live-effects): Match Color keeps its Source's colours in the effect; a new Source
+            // measures them again (UPSTREAM.md › Adjustments cleanup).
+            let params = match_color_source(app, &filter.command, &state.applied, now.clone());
+            app.run("layer.smartFilter.setParams", json!({"layer": layer_id, "index": index, "params": params, "coalesce": key}))
         };
         match r {
             Ok(_) => {
@@ -474,6 +477,22 @@ pub(super) fn filter_header(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer_id
 }
 
 /// What the form holds, compared between frames to see an edit.
+/// Match Color's `params` with its Source's statistics measured again when the Source (document,
+/// layer or Use Selection) differs from `before`; other effects' `params` unchanged.
+fn match_color_source(app: &PhotocraftApp, command: &str, before: &Value, mut params: Value) -> Value {
+    use photocraft_engine::adjust_cmds::hr_live::{SOURCE_STATS, source_stats_for};
+    const KEYS: [&str; 3] = ["source", "sourceLayer", "useSelectionInSource"];
+    if command != "image.adjustments.matchColor" || KEYS.iter().all(|k| before.get(k) == params.get(k)) {
+        return params;
+    }
+    // A Source that can't be measured (no opaque pixels, closed) matches nothing, as Source None.
+    let stats = source_stats_for(&app.session, &params).unwrap_or(Value::Null);
+    if let Some(o) = params.as_object_mut() {
+        o.insert(SOURCE_STATS.into(), stats);
+    }
+    params
+}
+
 fn form_value(stage: bool, fields: &Map<String, Value>) -> Value {
     if stage { json!(crate::layer_style::preview_hash(fields)) } else { crate::filter_dialog::params_of(fields) }
 }
