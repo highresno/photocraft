@@ -63,6 +63,7 @@ pub(crate) struct Live {
     // fork(menus-prompts): the task bar's ⋯ choices are preferences, not part of a layout.
     bar_actions: std::collections::BTreeMap<String, std::collections::BTreeMap<String, bool>>,
     bar_icons_only: bool,
+    fx_blend_inline: bool,
 }
 
 impl Live {
@@ -74,6 +75,7 @@ impl Live {
             flyouts: std::mem::take(&mut p.hr_flyout_widths),
             bar_actions: std::mem::take(&mut p.hr_task_bar_actions),
             bar_icons_only: p.hr_task_bar_icons_only,
+            fx_blend_inline: p.hr_fx_blend_inline,
         }
     }
 
@@ -81,6 +83,7 @@ impl Live {
         let p = &mut app.ui.panels;
         (p.hr_focus, p.hr_focus_windows, p.hr_flyout_widths) = (self.focus, self.windows, self.flyouts);
         (p.hr_task_bar_actions, p.hr_task_bar_icons_only) = (self.bar_actions, self.bar_icons_only);
+        p.hr_fx_blend_inline = self.fx_blend_inline; // fork(live-effects)
     }
 
     /// Leaves them out of a layout being saved (the `panels` object of a workspace).
@@ -89,6 +92,7 @@ impl Live {
         panels.remove("hr_flyout_widths");
         panels.remove("hr_task_bar_actions");
         panels.remove("hr_task_bar_icons_only");
+        panels.remove("hr_fx_blend_inline");
     }
 }
 

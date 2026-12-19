@@ -126,6 +126,10 @@ pub struct Panels {
     /// task bar).
     #[serde(default)]
     pub hr_task_bar_icons_only: bool,
+    /// fork(live-effects): an effect's Mode and Opacity show at the top of its Properties page (the
+    /// Blending button there turns it on and off; UPSTREAM.md › Light effects review).
+    #[serde(default)]
+    pub hr_fx_blend_inline: bool,
     /// fork(menus-prompts): per situation (`hr_context_bar::Situation::key`), the actions turned on or off in
     /// More options › Bar actions, against their default.
     #[serde(default)]
@@ -178,6 +182,7 @@ impl Default for Panels {
             context_task_bar: true,
             task_bar: TaskBarPlace::default(),
             hr_task_bar_icons_only: false,           // fork(menus-prompts)
+            hr_fx_blend_inline: false,               // fork(live-effects)
             hr_task_bar_actions: Default::default(), // fork(menus-prompts)
             hr_focus: false,                         // fork(panels)
             hr_focus_windows: Default::default(),    // fork(panels)

@@ -105,7 +105,7 @@ pub(crate) fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     };
     let label = tl!(effect.label()).to_string();
     let on = effect.enabled();
-    if let Some(what) = effect_header(ui, "sparkles", &label, on, false) {
+    if let Some(what) = effect_header(ui, "sparkles", &label, on, None) {
         let mut items = layer.effects.items.clone();
         let r = match what {
             HeaderAction::Visible => app.run("layer.setEffectsVisible", json!({"layer": layer_id, "visible": !on, "index": index})),
@@ -165,9 +165,10 @@ pub(crate) enum HeaderAction {
 }
 
 /// fork(live-effects): the header of one effect's page, the same for layer effects, pixel effects and vector
-/// effects: its icon and name, then (right to left) delete, duplicate, Blending Options (`blend`) and
-/// show/hide (`on`: shown now), with the hairline below it. Returns the button clicked.
-pub(crate) fn effect_header(ui: &mut egui::Ui, icon: &str, label: &str, on: bool, blend: bool) -> Option<HeaderAction> {
+/// effects: its icon and name, then (right to left) delete, duplicate, Blending Options (`blend`:
+/// Some(whether its section shows)) and show/hide (`on`: shown now), with the hairline below it.
+/// Returns the button clicked.
+pub(crate) fn effect_header(ui: &mut egui::Ui, icon: &str, label: &str, on: bool, blend: Option<bool>) -> Option<HeaderAction> {
     let t = Tokens::get(ui.ctx());
     let mut action = None;
     ui.horizontal(|ui| {
@@ -181,7 +182,10 @@ pub(crate) fn effect_header(ui: &mut egui::Ui, icon: &str, label: &str, on: bool
             if crate::icons::button(ui, "copy", 24.0, false, tl!("Duplicate effect")).clicked() {
                 action = Some(HeaderAction::Duplicate);
             }
-            if blend && crate::icons::button(ui, "sliders-horizontal", 24.0, false, tl!("Blending Options")).clicked() {
+            // fork(live-effects): an on/off button for the Blending Options section (UPSTREAM.md › Light effects review).
+            if let Some(shown) = blend
+                && crate::icons::button(ui, "sliders-horizontal", 24.0, shown, tl!("Blending Options")).clicked()
+            {
                 action = Some(HeaderAction::Blend);
             }
             let eye = if on { "eye" } else { "eye-off" };
@@ -463,10 +467,14 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
 pub(super) fn filter_header(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer_id: u64, index: usize, filter: &photocraft_doc::SmartFilter) -> bool {
     let ctx = ui.ctx().clone();
     let label = crate::smart_ui::filter_label(filter);
-    if let Some(what) = effect_header(ui, "sparkles", &label, filter.visible, true) {
+    let shown = crate::panels::hr_fx_blend::on(app);
+    if let Some(what) = effect_header(ui, "sparkles", &label, filter.visible, Some(shown)) {
         let r = match what {
             HeaderAction::Visible => app.run("layer.smartFilter.setVisible", json!({"layer": layer_id, "index": index})),
-            HeaderAction::Blend => crate::panels::hr_fx_blend::open(app, &ctx, LayerId(layer_id), index).map(|_| Value::Null),
+            HeaderAction::Blend => {
+                crate::panels::hr_fx_blend::toggle(app);
+                Ok(Value::Null)
+            }
             HeaderAction::Duplicate => {
                 let r = app.run("layer.liveEffects.duplicate", json!({"layer": layer_id, "index": index}));
                 if r.is_ok() {
@@ -486,6 +494,7 @@ pub(super) fn filter_header(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer_id
         ctx.data_mut(|d| d.remove::<FilterState>(filter_state_id()));
         return true;
     }
+    crate::panels::hr_fx_blend::inline(app, ui, layer_id, index); // fork(live-effects): Blending Options on top
     false
 }
 

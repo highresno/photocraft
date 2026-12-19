@@ -34,13 +34,10 @@ pub(super) fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer_id: u64, in
     let mut run: Vec<(String, serde_json::Value)> = Vec::new();
     let name = look::look_name(filter);
     let kids = look::children(&sm.smart_filters, index);
-    match effect_header(ui, "layers", &name, filter.visible, true) {
+    let shown = crate::panels::hr_fx_blend::on(app);
+    match effect_header(ui, "layers", &name, filter.visible, Some(shown)) {
         Some(HeaderAction::Visible) => run.push(("layer.smartFilter.setVisible".into(), json!({"layer": layer_id, "index": index}))),
-        Some(HeaderAction::Blend) => {
-            if let Err(e) = crate::smart_filter_dialog::open(app, LayerId(layer_id), index) {
-                crate::notices::error(app, e);
-            }
-        }
+        Some(HeaderAction::Blend) => crate::panels::hr_fx_blend::toggle(app),
         Some(HeaderAction::Duplicate) => run.push((look::DUPLICATE.into(), json!({"layer": layer_id, "index": index}))),
         Some(HeaderAction::Delete) => {
             crate::smart_ui::deselect(&ctx, doc_id);
@@ -50,6 +47,7 @@ pub(super) fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer_id: u64, in
         None => {}
     }
     // Name: renames on Enter or when the field loses focus.
+    crate::panels::hr_fx_blend::inline(app, ui, layer_id, index); // fork(live-effects): Blending Options on top
     ui.horizontal(|ui| {
         ui.label(RichText::new(tl!("Name")).color(t.text_dim));
         let stage = stage_id(filter).unwrap_or(0);

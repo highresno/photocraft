@@ -1,160 +1,117 @@
-//! fork(live-effects): one effect's Blending Options (Mode and Opacity) in a small overlay that
-//! changes the image while you drag, for every kind of effect: pixel, vector and layer styles
-//! (UPSTREAM.md › Live Effects). Hovering a mode in the open Mode list previews it on the image. It replaced upstream's Smart Filter Blending Options dialog
-//! (`smart_filter_dialog`), whose preview ran a second render of the whole stack beside the
-//! live one and only reached the image on OK.
+//! fork(live-effects): one effect's Blending Options (Mode and Opacity), at the top of its Properties
+//! page, for every kind of effect: pixel, vector, Looks and layer styles (UPSTREAM.md › Light effects
+//! review). The Blending button in the page's header turns the section on and off for every effect,
+//! remembered across restarts (`Panels::hr_fx_blend_inline`); the menu item, Search and the Layers
+//! row's blend icon turn it on and show the effect in Properties. Changes reach the image at once;
+//! hovering a mode in the open Mode list previews it. It replaced the small Blending Options window
+//! (Magnus 2026-12-19), which had replaced upstream's Smart Filter Blending Options dialog.
 
-use egui::{RichText, vec2};
 use photocraft_doc::LayerId;
 use serde_json::{Map, Value, json};
 
 use crate::PhotocraftApp;
-use crate::theme::Tokens;
 
 fn id() -> egui::Id {
-    egui::Id::unique("hr-fx-blend-overlay")
+    egui::Id::unique("hr-fx-blend-inline")
 }
 
 #[derive(Clone)]
 struct State {
     layer: u64,
     index: usize,
-    title: String,
-    /// The effect's mode and opacity when the overlay opened, for Cancel.
-    original: (String, f32),
+    /// The effect's mode and opacity (0–1) as the document had them when the form last matched it.
+    synced: (String, f32),
     /// Mode and opacity (percent) as the form holds them.
     fields: Map<String, Value>,
     /// What the image shows now.
     applied: Value,
-    /// One History step per open.
-    key: String,
-    /// Whether the effect was changed since the overlay opened.
-    changed: bool,
-    opened: u64,
+    /// History steps: one per press (a drag) or pick.
+    step: u64,
 }
 
-/// Open the Blending Options of live stage `index` of `layer`.
+/// Mode and opacity of live stage `index` of `layer`.
+fn current(app: &PhotocraftApp, layer: u64, index: usize) -> Option<(String, f32)> {
+    let st = app.session.active()?;
+    let f = st.doc.layer(LayerId(layer))?.filter_stack()?.smart_filters.get(index)?;
+    Some((f.blend.label().to_string(), f.opacity))
+}
+
+/// Show stage `index` of `layer` in Properties with its Blending Options turned on (the menu item,
+/// Search, the Layers row's blend icon).
 pub(crate) fn open(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerId, index: usize) -> Result<(), String> {
     let st = app.session.active().ok_or("no document open")?;
     let sm = st.doc.layer(layer).ok_or("the layer no longer exists")?.filter_stack().ok_or("the layer has no effects")?;
-    let f = sm.smart_filters.get(index).ok_or("the effect no longer exists")?;
-    let mut fields = Map::new();
-    fields.insert("blend".into(), json!(f.blend.label()));
-    fields.insert("opacity".into(), json!(f.opacity * 100.0));
-    static OPENS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let key = format!("hr-fx-blend:{}", OPENS.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
-    let title = crate::i18n::fmt(tl!("Blending Options ({filter})"), &[("filter", &crate::smart_ui::filter_label(f))]);
-    let state = State {
-        layer: layer.0,
-        index,
-        title,
-        original: (f.blend.label().to_string(), f.opacity),
-        applied: Value::Object(fields.clone()),
-        fields,
-        key,
-        changed: false,
-        opened: ctx.cumulative_frame_nr(),
-    };
-    ctx.data_mut(|d| d.insert_temp(id(), state));
+    sm.smart_filters.get(index).ok_or("the effect no longer exists")?;
+    let (doc, n) = (st.doc.id, sm.smart_filters.len());
+    if st.active_layer != Some(layer) {
+        app.run("layer.select", json!({"layer": layer.0}))?;
+    }
+    crate::panels::hr_fx_select::click(ctx, doc, layer.0, Some(index), egui::Modifiers::NONE, n);
+    super::hr_fx_props::reveal_filter(app, ctx, layer, index);
+    app.ui.panels.hr_fx_blend_inline = true;
     ctx.request_repaint();
     Ok(())
 }
 
-/// Run the form's mode and opacity on the effect, folded into the overlay's one History step.
-fn apply(app: &mut PhotocraftApp, s: &State, blend: &str, opacity: f64) -> Result<Value, String> {
-    app.run("layer.smartFilter.blendingOptions", json!({"layer": s.layer, "index": s.index, "blend": blend, "opacity": opacity, "coalesce": s.key}))
+/// The header's Blending button: show or hide the section on every effect's page.
+pub(crate) fn toggle(app: &mut PhotocraftApp) {
+    app.ui.panels.hr_fx_blend_inline = !app.ui.panels.hr_fx_blend_inline;
 }
 
-/// Draw the overlay, if open. Changes reach the image at once; OK, Enter or a click outside keeps
-/// them, Cancel or Esc puts the effect back.
-pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
-    let Some(mut s) = ctx.data(|d| d.get_temp::<State>(id())) else { return };
-    let exists =
-        app.session.active().and_then(|st| st.doc.layer(LayerId(s.layer))).and_then(|l| l.filter_stack()).is_some_and(|sm| s.index < sm.smart_filters.len());
-    if !exists {
-        ctx.data_mut(|d| d.remove::<State>(id()));
+/// Whether the section shows (the header's Blending button is on).
+pub(crate) fn on(app: &PhotocraftApp) -> bool {
+    app.ui.panels.hr_fx_blend_inline
+}
+
+/// Draw the section for stage `index` of `layer` under the page's header, when it is on.
+pub(crate) fn inline(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64, index: usize) {
+    if !on(app) {
         return;
     }
-    let t = Tokens::get(ctx);
-    let mut outcome: Option<bool> = None;
-    let resp = egui::Window::new(s.title.clone())
-        .id(egui::Id::unique("hr-fx-blend-overlay-window"))
-        .default_pos(ctx.content_rect().center())
-        .pivot(egui::Align2::CENTER_CENTER)
-        .movable(true)
-        .constrain(true)
-        .collapsible(false)
-        .resizable(false)
-        .title_bar(false)
-        .frame(egui::Frame::new().fill(t.card).stroke(egui::Stroke::new(1.0, t.card_border)).corner_radius(t.radius_lg).inner_margin(12.0))
-        .show(ctx, |ui| {
-            ui.set_width(340.0);
-            ui.horizontal(|ui| {
-                let (icon, _) = ui.allocate_exact_size(vec2(18.0, 18.0), egui::Sense::hover());
-                crate::icons::paint(ui, icon, "sliders-horizontal", 14.0, t.icon);
-                ui.label(RichText::new(&s.title).strong().color(t.text));
-            });
-            ui.add_space(4.0);
-            crate::widgets::hairline(ui);
-            ui.add_space(6.0);
-            crate::smart_filter_dialog::blend_form(ui, &mut s.fields);
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if crate::widgets::primary_button(ui, tl!("OK"), 72.0).clicked() {
-                        outcome = Some(true);
-                    }
-                    if crate::widgets::secondary_button(ui, tl!("Cancel"), 72.0).clicked() {
-                        outcome = Some(false);
-                    }
-                });
-            });
-        });
-    // The image under it stays free for pan and zoom.
-    if let Some(r) = &resp {
-        crate::dialogs::add_free_rect(ctx, r.response.rect);
-    }
-    // Live: each change goes to the effect as soon as the previous render is done, so a drag
-    // never queues a render per step and the image follows the slider.
+    let ctx = ui.ctx().clone();
+    let Some(doc) = current(app, layer, index) else { return };
+    let same = |a: &(String, f32), b: &(String, f32)| a.0 == b.0 && (a.1 - b.1).abs() < 1e-4;
+    let mut s = match ctx.data(|d| d.get_temp::<State>(id())) {
+        Some(s) if s.layer == layer && s.index == index && same(&s.synced, &doc) => s,
+        old => {
+            let mut fields = Map::new();
+            fields.insert("blend".into(), json!(doc.0));
+            fields.insert("opacity".into(), json!(f64::from(doc.1) * 100.0));
+            State {
+                layer,
+                index,
+                synced: doc,
+                applied: Value::Object(fields.clone()),
+                fields,
+                step: old.map_or(0, |o| o.step.wrapping_add(1)),
+            }
+        }
+    };
+    crate::smart_filter_dialog::blend_form(ui, &mut s.fields);
+    ui.add_space(4.0);
+    crate::widgets::hairline(ui);
+    ui.add_space(6.0);
+    // Live: each change goes to the effect as soon as the previous render is done, so a drag never
+    // queues a render per step and the image follows the slider.
     let now = Value::Object(s.fields.clone());
-    if now != s.applied && !super::hr_fx_props::wait_for_render(app, ctx) {
-        // The mode under the pointer in the open Mode list shows on the image until the list
-        // closes (Magnus, 2026-12-19), as the Layers panel's blend menu does.
+    if now != s.applied && !super::hr_fx_props::wait_for_render(app, &ctx) {
+        // The mode under the pointer in the open Mode list shows on the image until the list closes.
         let hover = s.fields.get(crate::smart_filter_dialog::HOVER_BLEND).and_then(Value::as_str);
         let blend = hover.or_else(|| s.fields.get("blend").and_then(Value::as_str)).unwrap_or("Normal").to_string();
         let opacity = s.fields.get("opacity").and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(100.0).clamp(0.0, 100.0) / 100.0;
-        match apply(app, &s, &blend, opacity) {
-            Ok(_) => s.changed = true,
-            Err(e) => {
-                app.ui.status = e;
-                app.ui.status_error = true;
-            }
+        let key = format!("hr-fx-blend:{layer}:{index}:{}", s.step);
+        let r = app.run("layer.smartFilter.blendingOptions", json!({"layer": layer, "index": index, "blend": blend, "opacity": opacity, "coalesce": key}));
+        if let Err(e) = r {
+            crate::notices::error(app, e);
         }
         s.applied = now;
-    }
-    if outcome.is_none() && super::hr_fx_window::clicked_outside(ctx, resp.as_ref().map(|r| r.response.layer_id), s.opened) {
-        outcome = Some(true);
-    }
-    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        outcome = Some(false);
-    }
-    if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
-        outcome = Some(true);
-    }
-    match outcome {
-        Some(keep) => {
-            ctx.data_mut(|d| d.remove::<State>(id()));
-            // Cancel puts the original back in the same History step, so nothing is left behind.
-            if !keep && s.changed {
-                let (blend, opacity) = s.original.clone();
-                if let Err(e) = apply(app, &s, &blend, f64::from(opacity)) {
-                    app.ui.status = e;
-                    app.ui.status_error = true;
-                }
-            }
-        }
-        None => {
-            ctx.data_mut(|d| d.insert_temp(id(), s));
+        if let Some(d) = current(app, layer, index) {
+            s.synced = d;
         }
     }
+    // A new press or pick is a new History step.
+    if ctx.input(|i| i.pointer.any_released()) {
+        s.step = s.step.wrapping_add(1);
+    }
+    ctx.data_mut(|d| d.insert_temp(id(), s));
 }

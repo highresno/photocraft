@@ -357,6 +357,16 @@ the same commit. Format:
   effect is selected with its page in Properties; its settings window opens only with this on.
   Files: engine `prefs.rs` (`General::open_effect_settings_when_added`), ui `panels/hr_fx_quick_add.rs`
   (`poll`), `prefs/prefs_ui/fields.rs` (label).
+- Effect Blending Options live at the top of Properties (Magnus 2026-12-19, grill): the header's
+  Blending button is an on/off toggle for Mode + Opacity above the effect's settings, for every
+  effect, remembered across restarts (`Panels::hr_fx_blend_inline`, kept out of saved layouts by
+  `hr_focus_mode::Live`). The small Blending Options window is gone; the menu item, Search, the
+  Layers effect menu and blend icon select the effect, show it in Properties and turn the section
+  on. Changes apply at once (one History step per press), hover previews a mode. Files:
+  `panels/hr_fx_blend.rs` (rewritten), `panels/hr_fx_props.rs` (`effect_header` takes
+  `Option<bool>`, `filter_header` draws the section), `panels/hr_look_props.rs`,
+  `panels/hr_vector_fx_ui.rs`, `dialogs/smart_filter_dialog.rs` (`blend_form` layout), `state.rs`,
+  `panels/hr_focus_mode.rs`, `app/frame.rs` (overlay call removed).
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md),
   [docs/fork/live-effects.md](docs/fork/live-effects.md)
 

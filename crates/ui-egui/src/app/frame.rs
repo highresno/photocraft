@@ -418,7 +418,6 @@ impl PhotocraftApp {
         crate::panels::hr_fx_quick_add::poll(self, &ctx); // fork(live-effects): UPSTREAM.md › Effects open live
         crate::panels::hr_fx_props::show_overlay(self, &ctx); // fork(live-effects): UPSTREAM.md › Live Effects
         crate::panels::hr_fx_props::show_blending(self, &ctx); // fork(live-effects): UPSTREAM.md › Live Effects
-        crate::panels::hr_fx_blend::show(self, &ctx); // fork(live-effects): one effect's Blending Options, live
         jobs_ui::dialog(self, &ctx);
         discard_ui::show(self, &ctx);
         tiff_options_ui::show(self, &ctx);

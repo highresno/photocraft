@@ -87,7 +87,7 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
     let ctx = ui.ctx().clone();
     let label = crate::smart_ui::filter_label(filter);
     // fork(vector-effects): the header every effect page shares (hr_fx_props::effect_header).
-    if let Some(what) = crate::panels::hr_fx_props::effect_header(ui, icon(&filter.command), &label, filter.visible, false) {
+    if let Some(what) = crate::panels::hr_fx_props::effect_header(ui, icon(&filter.command), &label, filter.visible, None) {
         use crate::panels::hr_fx_props::HeaderAction;
         let r = match what {
             HeaderAction::Visible => app.run("layer.smartFilter.setVisible", json!({"layer": layer, "index": index})),

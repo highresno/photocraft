@@ -167,11 +167,13 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &mut Map<String,
 pub(crate) const HOVER_BLEND: &str = "__hoverBlend";
 
 pub(crate) fn blend_form(ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
+    // fork(live-effects): label left, the menu to the right edge, like every effect form (UPSTREAM.md › Light effects review).
+    let col = widgets::label_column_width(ui, &[tl!("Mode"), tl!("Opacity")], 0.0, 160.0);
     ui.horizontal(|ui| {
-        ui.label(tl!("Mode"));
+        widgets::form_label(ui, tl!("Mode"), col);
         let mut blend = fields.get("blend").and_then(Value::as_str).unwrap_or("Normal").to_string();
         let options: Vec<_> = BlendMode::LAYER_MODES.iter().map(|m| (m.label().to_string(), m.label())).collect();
-        let (chosen, hovered) = widgets::dropdown_hovered(ui, "smart-filter-blend", tl!("Blend Mode"), &mut blend, &options, 200.0);
+        let (chosen, hovered) = widgets::dropdown_hovered(ui, "smart-filter-blend", tl!("Blend Mode"), &mut blend, &options, ui.available_width());
         if chosen {
             fields.insert("blend".into(), json!(blend));
         }
