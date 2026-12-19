@@ -1,8 +1,9 @@
 //! fork(live-effects): the Effects menu (UPSTREAM.md › Effects menu tabs, › Effects menu layout): a search field
-//! over all tabs, then three tabs, Pixel, Vector and Layer Styles. Pixel lists the effects sorted by
-//! what they do (`hr_effects_layout`: Blur, Sharpen, Light … Classic), Vector the live vector
-//! effects (Symmetry, Offset Path and the rest), Layer Styles the layer effects (Drop Shadow …
-//! Pattern Overlay, Blending Options). The tab that opens follows the active layer.
+//! over all tabs, then the tabs Pixel, Vector and Looks. Pixel lists the effects in groups by what
+//! they do, alphabetically (`hr_effects_layout`: Adjustments, Blur, … Layer Styles, … then Classic),
+//! Vector the live vector effects (Symmetry, Offset Path and the rest). The tab that opens follows
+//! the active layer, or the Layers panel's Pixel or Vector button ([`open_on_tab`]). Layer Styles
+//! had a tab of its own until 2026-12-19; Magnus moved it back into Pixel as a group.
 //!
 //! The same menu is the Layers panel's Add Effect menu ([`add_effect_menu`]): one list, one look.
 
@@ -13,13 +14,11 @@ use crate::PhotocraftApp;
 use crate::theme::Tokens;
 
 /// The menu's tabs, as English keys (shown translated). The menu is called Effects already.
-const TABS: [&str; 4] = ["Pixel", "Vector", "Layer Styles", "Looks"];
+const TABS: [&str; 3] = ["Pixel", "Vector", "Looks"];
 /// The Vector tab's index in [`TABS`].
 const VECTOR_TAB: usize = 1;
-/// The Layer Styles tab's index in [`TABS`] (Magnus 2026-12-17: its own tab, last).
-const STYLES_TAB: usize = 2;
 /// The Looks tab (UPSTREAM.md › Looks): New Look, the library, the saved Looks.
-const LOOKS_TAB: usize = 3;
+const LOOKS_TAB: usize = 2;
 
 std::thread_local! {
     /// Set while the Effects menu draws: its rows show effect names without a trailing "…"
@@ -40,6 +39,16 @@ fn tab_id() -> egui::Id {
     egui::Id::unique("hr-effects-menu-tab")
 }
 
+fn forced_id() -> egui::Id {
+    tab_id().with("forced")
+}
+
+/// Opens the Effects menu next on its Vector tab (`vector`) or its Pixel tab, whatever the
+/// active layer: the Layers panel's Pixel and Vector buttons call this as they open it.
+pub(crate) fn open_on_tab(ctx: &egui::Context, vector: bool) {
+    ctx.data_mut(|d| d.insert_temp(forced_id(), vector));
+}
+
 /// The tab to show this frame: on a fresh opening the one for the active layer (Vector on a
 /// Vector layer, else Pixel); while open, the one last clicked.
 fn current_tab(app: &PhotocraftApp, ctx: &egui::Context) -> usize {
@@ -48,6 +57,10 @@ fn current_tab(app: &PhotocraftApp, ctx: &egui::Context) -> usize {
     let reopened = ctx.data(|d| d.get_temp::<u64>(pass_id)).is_none_or(|p| p + 1 < pass);
     ctx.data_mut(|d| d.insert_temp(pass_id, pass));
     if reopened {
+        // fork(live-effects): the Layers panel's Pixel and Vector buttons pick the tab (UPSTREAM.md › Light effects review)
+        if let Some(vector) = ctx.data_mut(|d| d.remove_temp::<bool>(forced_id())) {
+            return if vector { VECTOR_TAB } else { 0 };
+        }
         if crate::panels::hr_vector_fx_ui::applies(app, None) { VECTOR_TAB } else { 0 }
     } else {
         ctx.data(|d| d.get_temp::<usize>(tab_id())).unwrap_or(0)
@@ -123,7 +136,7 @@ fn vector_hint(app: &PhotocraftApp, ui: &mut egui::Ui) {
     }
 }
 
-/// fork(live-effects): the hint under the Pixel and Layer Styles tabs (UPSTREAM.md › Adjustments are live
+/// fork(live-effects): the hint under the Pixel tab (UPSTREAM.md › Adjustments are live
 /// effects).
 fn alt_hint(ui: &mut egui::Ui) {
     ui.add_space(4.0);
@@ -131,7 +144,7 @@ fn alt_hint(ui: &mut egui::Ui) {
     ui.label(egui::RichText::new(crate::i18n::fmt(tl!("{key}-click: on a new Adjustment Layer"), &[("key", &key)])).color(Tokens::get(ui.ctx()).text_dim).size(11.5));
 }
 
-/// Whether `id` is a row of the Effects menu's Pixel or Layer Styles tab.
+/// Whether `id` is a row of the Effects menu's Pixel tab.
 fn is_effect_row(id: &str) -> bool {
     (id.starts_with("filter.") || id.starts_with("image.adjustments.") || id.starts_with("layer.layerStyle.")) && id != "layer.layerStyle.blendingOptions" && id != "filter.lastFilter"
 }
@@ -173,7 +186,6 @@ pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem
         if menu_search(ui, field, &found, opening, clicked, nav) {
             return;
         }
-        let is_style = |i: &MenuItem| i.path.get(1).is_some_and(|g| g == super::hr_effects_layout::LAYER_STYLES);
         match tabs(app, ui) {
             VECTOR_TAB => {
                 let rows: Vec<&MenuItem> = vector.iter().collect();
@@ -185,15 +197,8 @@ pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem
                 let rows: Vec<&MenuItem> = looks.iter().collect();
                 render_level_rows(ui, &rows, 1, clicked, nav);
             }
-            STYLES_TAB => {
-                // The Layer Styles group's rows, one level up (they sit in Filter › Layer Styles).
-                let rows: Vec<&MenuItem> = items.iter().copied().filter(|i| is_style(i)).collect();
-                render_level_rows(ui, &rows, 2, clicked, nav);
-                alt_hint(ui);
-            }
             _ => {
-                let rows: Vec<&MenuItem> = items.iter().copied().filter(|i| !is_style(i)).collect();
-                render_level_rows(ui, &rows, 1, clicked, nav);
+                render_level_rows(ui, items, 1, clicked, nav);
                 alt_hint(ui);
             }
         }

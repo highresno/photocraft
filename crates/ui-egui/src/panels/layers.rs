@@ -541,10 +541,10 @@ pub(super) fn layers(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 None => actions.push((cmd.into(), json!({}))),
             }
         }
-        // fork(live-effects): the fx button opens the Effects menu, both tabs (UPSTREAM.md › Effects menu layout).
-        let fx = fx_button(ui, bs, tl!("Add an effect"));
-        // fork(live-effects): the Effects menu itself; each item adds a new effect and opens only its settings (UPSTREAM.md › Effects menu layout).
-        crate::layer_style::show_add_effect_menu(&fx, app, None);
+        // fork(live-effects): a Pixel and a Vector effects button (Magnus 2026-12-19, UPSTREAM.md › Light effects
+        // review): each opens the Effects menu on its own tab; Vector is greyed unless the active
+        // layer is or is in a Vector layer. Each item adds a new effect and opens only its settings.
+        super::hr_fx_footer::buttons(app, ui, bs);
         super::hr_looks_library::button(app, ui, bs); // fork(live-effects): the Looks library, next to fx (UPSTREAM.md › Looks)
         // Photoshop's footer starts with Link Layers (enabled with two or more layers selected).
         let can_link = app.session.is_enabled("layer.linkLayers");
@@ -684,14 +684,14 @@ fn footer_menu_arrow(ui: &egui::Ui, rect: Rect) {
     icons::paint(ui, arrow, "chevron-down", 8.0, t.text_dim);
 }
 
-/// fork(layers-panel, panels): the Layers footer's button size for a bar `width` wide: 26 pt when all eight fit,
+/// fork(layers-panel, panels): the Layers footer's button size for a bar `width` wide: 26 pt when all nine fit,
 /// smaller down to 16 pt in a narrow panel.
 fn hr_footer_button_size(width: f32) -> f32 {
-    const BUTTONS: f32 = 8.0;
+    const BUTTONS: f32 = 9.0; // fork(live-effects): Pixel and Vector effect buttons (UPSTREAM.md › Light effects review)
     ((width - (BUTTONS - 1.0) * 2.0) / BUTTONS).floor().clamp(16.0, icons::FOOTER_SIZE)
 }
 
-fn footer_menu_button(ui: &mut egui::Ui, icon: &str, size: f32, tip: &str) -> egui::Response {
+pub(super) fn footer_menu_button(ui: &mut egui::Ui, icon: &str, size: f32, tip: &str) -> egui::Response {
     let response = icons::button(ui, icon, size, false, tip);
     // Named for screen readers (and tests) after its tooltip.
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
