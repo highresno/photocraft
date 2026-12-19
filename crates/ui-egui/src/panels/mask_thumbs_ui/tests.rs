@@ -740,17 +740,19 @@ fn backslash_toggles_the_rubylith() {
     assert!(!crate::shortcut_dispatch::Focus::Text.allows(&sc), "typing \\ in a text field stays text");
 }
 
-/// #780: clicking the mask thumbnail targets the mask, and ⌘I (Image › Adjustments › Invert)
-/// then inverts the mask instead of the layer; on an adjustment layer the menu item is live.
+/// #780: clicking the mask thumbnail targets the mask, and Invert (fork(live-effects): Effects ›
+/// Adjustments › Invert, no ⌘I any more) then inverts the mask instead of the layer; on an
+/// adjustment layer the menu item is live.
 #[test]
-fn command_i_inverts_the_targeted_mask() {
+fn invert_inverts_the_targeted_mask() {
     let (s, masked, _) = dotted();
     let mut h = harness(s, 0, 1.0, 290.0);
     let pixels = layer(&h, masked).content;
     let r = mask_rect(&h, masked, MaskKind::Pixel);
     click_with(&mut h, r.center(), Modifiers::NONE);
     assert!(h.state().ui.mask_target);
-    h.key_press_modifiers(Modifiers::COMMAND, egui::Key::I);
+    let ctx = h.ctx.clone();
+    crate::menus::invoke(h.state_mut(), &ctx, "image.adjustments.invert", json!({})).unwrap();
     h.run_steps(2);
     let l = layer(&h, masked);
     let mask = &l.mask.as_ref().unwrap().surface;

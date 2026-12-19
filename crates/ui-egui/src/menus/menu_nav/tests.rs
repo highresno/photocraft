@@ -778,10 +778,11 @@ fn harness_dt(dt: f32) -> Harness<'static, PhotocraftApp> {
     h
 }
 
-/// Which of Type › Anti-Alias ("Mode") and Type › Orientation ("Adjustments") has its submenu open
-/// (fork(live-effects): Image › Adjustments is gone, UPSTREAM.md › Adjustments are live effects).
+/// Which of Type › Font Preview Size ("Mode") and Type › Language Options ("Adjustments") has its
+/// submenu open (fork(live-effects): Image › Adjustments is gone, UPSTREAM.md › Adjustments are
+/// live effects; two neighbouring submenus that are enabled without a type layer).
 fn image_submenu(h: &Harness<'static, PhotocraftApp>) -> &'static str {
-    match (h.query_by_label_contains("Windows LCD").is_some(), h.query_by_label_contains("Horizontal").is_some()) {
+    match (h.query_by_label_contains("Extra Large").is_some(), h.query_by_label_contains("East Asian Features").is_some()) {
         (true, false) => "Mode",
         (false, true) => "Adjustments",
         (false, false) => "none",
@@ -793,7 +794,7 @@ fn image_submenu(h: &Harness<'static, PhotocraftApp>) -> &'static str {
 /// pointer is, the Adjustments row below it, and Mode's 16 Bits/Channel row.
 fn rest_on_mode(h: &mut Harness<'static, PhotocraftApp>) -> (egui::Pos2, egui::Rect, egui::Rect) {
     open(h, "Type");
-    let mode = h.get_by_label_contains("Anti-Alias").rect();
+    let mode = h.get_by_label_contains("Font Preview Size").rect();
     let from = egui::pos2(mode.right() - 40.0, mode.center().y);
     for k in 0..=12 {
         h.event(egui::Event::PointerMoved(from - egui::vec2(30.0 * (1.0 - k as f32 / 12.0), 0.0)));
@@ -801,7 +802,7 @@ fn rest_on_mode(h: &mut Harness<'static, PhotocraftApp>) -> (egui::Pos2, egui::R
     }
     h.run_steps(30);
     assert_eq!(image_submenu(h), "Mode", "resting on Mode opens it");
-    (from, h.get_by_label_contains("Orientation").rect(), h.get_by_label_contains("Windows LCD").rect())
+    (from, h.get_by_label_contains("Language Options").rect(), h.get_by_label_contains("Extra Large").rect())
 }
 
 /// Move the pointer along `path` (0…1) in `frames` frames; `pause` holds it still for that many
@@ -980,3 +981,4 @@ fn a_scrolled_menu_reopens_and_stays_open_with_a_hidden_submenu_row_under_its_ti
         assert!(frames.iter().all(|f| f.1 == 1), "{top}: a submenu scrolled out of view opened under the title: {frames:?}");
     }
 }
+

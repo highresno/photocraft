@@ -73,8 +73,8 @@ fn floating_panel_rail_toggle_closes_the_float_window() {
     rail_click(&mut app, Group::Properties);
 
     assert!(lay(&app).floating.iter().all(|g| !g.contains("properties")));
-    assert!(lay(&app).contains(&"adjustments".into()));
-    assert!(app.ui.panels.properties, "the docked Adjustments tab keeps the group visible");
+    assert!(lay(&app).contains(&"transform".into()));
+    assert!(app.ui.panels.properties, "the docked Transform tab keeps the group visible");
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn a_fresh_launch_draws_the_native_groups_beside_the_protected_canvas() {
     assert!(valid(&layout));
     assert_eq!(
         root_groups(&layout),
-        [vec!["color", "swatches", "gradients", "patterns"], vec!["properties", "adjustments"], vec!["layers", "channels", "paths"]]
+        [vec!["color", "swatches", "gradients", "patterns"], vec!["properties", "transform"], vec!["layers", "channels", "paths"]]
     );
     assert!(in_dock_column(&layout, "layers"), "the groups are a dock column: {layout:?}");
     let canvas = canvas_rect(&h);
@@ -204,7 +204,7 @@ fn a_panel_never_laid_out_opens_in_its_default_group_and_side() {
     assert!(in_dock_column(layout, "navigator"), "{layout:?}");
     assert_eq!(
         root_groups(layout),
-        [vec!["color", "swatches", "gradients", "patterns"], vec!["properties", "adjustments"], vec!["navigator"], vec!["layers", "channels", "paths"]]
+        [vec!["color", "swatches", "gradients", "patterns"], vec!["properties", "transform"], vec!["navigator"], vec!["layers", "channels", "paths"]]
     );
     app.run("window.panel.activate", json!({"panel":"info"})).unwrap();
     app.run("window.panel.activate", json!({"panel":"histogram"})).unwrap();
@@ -232,7 +232,7 @@ fn a_tab_dropped_on_the_canvas_floats_there_and_redocks() {
     let layout = lay(h.state());
     let mut members = group_members(layout, "layers");
     members.sort();
-    assert_eq!(members, ["adjustments", "layers", "properties"]);
+    assert_eq!(members, ["layers", "properties", "transform"]);
     assert!(in_dock_column(layout, "layers") && valid(layout));
 }
 
@@ -638,29 +638,12 @@ fn explicit_reveal_activates_existing_tab_and_expands_custom_group() {
     assert_eq!(app.ui.docking, before);
 }
 
-// #2455 in a custom workspace: the pro Color field fills a tall floating group, not 120 pt.
-#[test]
-fn pro_color_field_fills_a_tall_custom_group() {
-    let mut app = app();
-    app.run("window.panel.float", json!({"panel":"color","x":40,"y":60,"width":320,"height":560})).unwrap();
-    assert!(app.ui.docking.is_some());
-    let h = harness(app, vec2(1280.0, 800.0));
-    // The SV field and the 14 pt hue strip beside it are draggable, equally tall and 8 pt apart.
-    let drags: Vec<egui::Rect> =
-        h.ctx.viewport(|v| v.this_pass.widgets.layers().flat_map(|(_, w)| w).filter(|w| w.sense.senses_drag()).map(|w| w.rect).collect());
-    let field = drags
-        .iter()
-        .find(|f| drags.iter().any(|s| s.width() == 14.0 && s.top() == f.top() && s.height() == f.height() && (s.left() - f.right() - 8.0).abs() < 0.5))
-        .expect("Color field with its hue strip");
-    assert!(field.height() > 300.0, "field stays short in a 560 pt group: {field:?}");
-}
-
 // #4028: in a custom workspace too, a new adjustment layer brings Properties to the front.
 #[test]
 fn a_new_adjustment_layer_activates_properties_in_a_custom_workspace() {
     let mut app = app();
-    app.run("window.panel.activate", json!({"panel":"adjustments"})).unwrap();
-    assert!(panel_active(lay(&app), "adjustments"));
+    app.run("window.panel.activate", json!({"panel":"transform"})).unwrap();
+    assert!(panel_active(lay(&app), "transform"));
     app.run("file.new", json!({"width":64,"height":64})).unwrap();
     app.run("layer.newAdjustmentLayer.curves", json!({})).unwrap();
     assert!(panel_active(lay(&app), "properties"));
@@ -724,26 +707,6 @@ fn customized_panel_menus_and_rail_remain_reachable_after_float_and_restore() {
     );
     menu.run_steps(2);
     assert!(menu.query_all_by_label("New Swatch…").count() > 0);
-}
-
-/// A floated Color panel's menu still picks its mode (#6000): the shared docking renderer has
-/// its own panel menu, separate from the legacy dock's.
-#[test]
-fn floated_color_panel_menu_picks_the_mode() {
-    let mut app = app();
-    app.run("window.panel.float", json!({"panel":"color","x":20,"y":40})).unwrap();
-    let mut h = harness(app, vec2(1280.0, 800.0));
-    let floating = floating_rect(&h, "color");
-    let button = h.query_all_by_label("Panel menu").find(|node| floating.contains_rect(node.rect())).unwrap().rect().center();
-    h.hover_at(button);
-    for pressed in [true, false] {
-        h.event(Event::PointerButton { pos: button, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
-        h.run_steps(1);
-    }
-    h.run_steps(2);
-    h.get_by_label("   RGB Sliders").click();
-    h.run_steps(2);
-    assert_eq!(h.state().ui.color_panel.mode, crate::state::ColorPanelMode::RgbSliders);
 }
 
 #[test]
@@ -886,7 +849,7 @@ fn main_workspace_file_loads_as_the_default_and_saves_as_a_workspace() {
     let layout = &workspace.layout;
     assert_eq!(
         root_groups(layout),
-        [vec!["color", "swatches", "gradients", "patterns"], vec!["properties", "adjustments"], vec!["history", "actions"], vec!["layers", "channels"]]
+        [vec!["color", "swatches", "gradients", "patterns"], vec!["properties", "transform"], vec!["history", "actions"], vec!["layers", "channels"]]
     );
     assert!(in_dock_column(layout, "layers") && panel_active(layout, "actions"));
     for (panel, _, _) in PANELS {

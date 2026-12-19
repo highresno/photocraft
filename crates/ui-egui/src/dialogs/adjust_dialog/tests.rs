@@ -1663,11 +1663,12 @@ fn levels_and_curves_histograms_follow_the_selection() {
         assert_eq!(hist.pixel_count, 32 * 48, "{cmd}: only the selected half should be counted");
         assert_eq!(hist.ch[0][255], 0, "{cmd}: unselected white half should not appear in the histogram");
         if cmd == "image.adjustments.levels" {
-            let auto = h.get_by_label("Auto").rect();
-            let click =
-                |pressed| egui::Event::PointerButton { pos: auto.center(), button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
-            input(&mut h, egui::Modifiers::NONE, &[egui::Event::PointerMoved(auto.center()), click(true), click(false)]);
-            let in_white = field(&h, id, "inWhite").as_f64().unwrap();
+            // fork(live-effects): Auto is a menu on RGB (UPSTREAM.md › Adjustments are live effects).
+            h.get_by_label("Auto").click();
+            h.run_steps(2);
+            h.get_by_label("Auto Contrast").click();
+            h.run_steps(2);
+            let in_white = field(&h, id, "red")["inWhite"].as_f64().unwrap();
             assert!(in_white < 200.0, "Levels Auto should snap to the selected region (max 176), got {in_white}");
         }
     }

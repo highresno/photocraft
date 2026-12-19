@@ -46,7 +46,6 @@ fn the_rows_follow_the_reference_order() {
         "Convert to Linked…",
         "Convert to Layers",
         "---",
-        "---",
         "Rasterize",
     ];
     assert_eq!(labels, expected, "{labels:?}");

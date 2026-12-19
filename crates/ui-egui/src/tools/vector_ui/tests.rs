@@ -1471,15 +1471,16 @@ fn shape_colour_picker_stays_put_while_dragging() {
         }
     };
     let before = fill(&h);
-    // Opening folders scrolls the list: the popover stays where it opened, inside the window.
-    for label in ["Pure", "Dark"] {
+    // Picking swatches (fork(colour): the Color Picker's face, UPSTREAM.md › One colour picker
+    // everywhere): the popover stays where it opened, inside the window.
+    for label in ["Black", "White"] {
         h.get_by_label(label).click();
         h.run_steps(3);
         let r = popup(&h).expect("the picker stays open");
         assert_eq!(r.left_top(), opened.left_top(), "{label}: the picker moved from {opened:?} to {r:?}");
         assert!(h.ctx.content_rect().contains_rect(r), "{label}: {r:?} runs off the window");
     }
-    h.get_by_label("Dark Red").click();
+    h.get_by_label("50% Gray").click();
     h.run_steps(2);
     assert_eq!(popup(&h).map(|r| r.left_top()), Some(opened.left_top()), "picking keeps the popover open in place");
     assert_ne!(fill(&h), before, "the swatch picked a colour");

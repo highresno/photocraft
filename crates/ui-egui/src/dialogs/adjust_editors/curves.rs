@@ -637,12 +637,15 @@ mod multi_channel_tests {
                         PhotocraftApp::setup_context(&harness.ctx, Default::default());
                         harness.ctx.data_mut(|d| d.insert_temp(cx.mem.with(format!("{kind}-ch")), choice));
                         harness.run_steps(4);
-                        if kind == "levels" {
+                        // fork(live-effects): RGB Levels has the Auto menu (Auto Tone/Contrast/Color,
+                        // tested in hr_auto_tone) instead of the one Auto button.
+                        let auto_button = kind == "levels" && mode != "rgb";
+                        if auto_button {
                             harness.get_by_label("Auto").click();
                             harness.run_steps(2);
                         }
                         drop(harness);
-                        if kind == "levels" {
+                        if auto_button {
                             let (lo, hi) = auto_levels(&hist[histogram]);
                             let levels = read_levels(&values, channel.key);
                             assert_eq!((levels[0], levels[2]), (lo, hi), "{mode}@{depth} {}", channel.key);

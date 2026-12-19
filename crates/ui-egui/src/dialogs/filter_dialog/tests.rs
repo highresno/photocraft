@@ -1814,6 +1814,11 @@ const APPROXIMATE_AT_PROXY: &[&str] = &[
     // proxy preview differs from OK's result by under 1 % (diff 0.007), but on the sharp and noisy
     // images the "acts more strongly" measure, meant for filter radii, reads 1.3 (limit 1.25).
     "filter.render.hrLensFlare",
+    // fork(pixel-effects): Volumetric Light reads the picture into a guide of a fixed size (depth,
+    // subject, highlights) and marches its beams there, so a 1/4 proxy gives the guide four times
+    // the detail per pixel: the light lands in the same place with the same look, but its haze
+    // edge and beams differ by about 0.1 on the smooth image. Its live effect renders at full size.
+    "filter.render.hrVolumetricLight",
 ];
 
 /// Why a preview doesn't show what OK applies, if it doesn't: a clearly different result or

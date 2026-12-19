@@ -59,8 +59,8 @@ fn close(a: [f32; 3], b: [f32; 3]) -> bool {
 fn filter_dialog_colours_open_the_color_picker() {
     for (cmd, key, label) in [("filter.other.colorToAlpha", "color", "Color"), ("filter.render.pictureFrame", "vineColor", "Vine Color")] {
         let mut h = harness(|_| {});
-        let ctx = h.ctx.clone();
-        let id = crate::menus::invoke(h.state_mut(), &ctx, cmd, json!({})).unwrap()["dialog"].as_u64().unwrap();
+        // fork(live-effects): the menu adds a live effect; the dialog (on a mask or channel) is opened directly.
+        let id = crate::filter_dialog::open(h.state_mut(), cmd).unwrap();
         h.run_steps(4);
         let title = pick(&mut h, label);
         assert_eq!(title, format!("Color Picker ({label})"), "{cmd}");

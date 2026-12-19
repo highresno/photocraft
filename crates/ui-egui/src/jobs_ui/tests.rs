@@ -288,8 +288,8 @@ fn menu_and_dialog_requests_wait_for_jobs_unless_asked_not_to() {
         let before = steps(&h);
         let outcome = control(&mut h, "ui.menu.invoke", json!({"id": "filter.blur.blurMore", "wait": wait}));
         land(&mut h, "Blur More", outcome, wait);
-        let crate::control::Outcome::Done(v) = control(&mut h, "ui.menu.invoke", json!({"id": "filter.blur.gaussianBlur"})) else { panic!("dialog") };
-        let dialog = v["result"]["dialog"].as_u64().expect("Gaussian Blur opens its dialog");
+        // fork(live-effects): the menu adds Gaussian Blur live; its dialog (on a mask or channel) is opened directly.
+        let dialog = crate::filter_dialog::open(h.state_mut(), "filter.blur.gaussianBlur").expect("Gaussian Blur opens its dialog");
         control(&mut h, "ui.dialog.set", json!({"dialog": dialog, "field": "radius", "value": 3}));
         let outcome = control(&mut h, "ui.dialog.confirm", json!({"dialog": dialog, "wait": wait}));
         land(&mut h, "Gaussian Blur", outcome, wait);
@@ -716,7 +716,9 @@ fn a_running_save_shows_its_percentage_in_the_status_bar_and_tab_title() {
         h.state_mut().services.save_file = Some(save);
         h.state_mut().save_as(Some("/tmp/photocraft-test/pct.psd".into())).unwrap();
         let t = Instant::now();
-        while h.query_by_label("Saving 45%").is_none() && t.elapsed() < Duration::from_secs(30) {
+        // The tab strip draws before the status bar, so its title catches up a frame later.
+        let shown = |h: &Harness<'_, PhotocraftApp>| h.query_by_label("Saving 45%").is_some() && h.query_all_by_label_contains(" - Saving 45%").next().is_some();
+        while !shown(&h) && t.elapsed() < Duration::from_secs(30) {
             h.step();
         }
         assert!(h.query_by_label("Saving 45%").is_some(), "{theme:?}: the status bar reads Saving 45%");

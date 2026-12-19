@@ -234,8 +234,8 @@ fn a_filter_on_a_type_layer_opens_without_asking_and_keeps_the_text() {
     let before = past(&app);
     menu(&mut app, BLUR).unwrap();
     assert!(prompt(&app).is_none(), "no rasterize question");
-    let blur = filter_dialog(&app).expect("Gaussian Blur opens on the type layer");
-    crate::dialogs::confirm(&mut app, blur).unwrap();
+    // fork(live-effects): the menu puts the blur on at once, no first dialog (UPSTREAM.md › Effects open live).
+    assert!(filter_dialog(&app).is_none(), "no Gaussian Blur dialog");
     assert_eq!(active_content(&app), "Type");
     assert_eq!(past(&app), before + 1, "the blur only");
     assert_eq!(app.session.journal.last().map(|(id, _)| id.as_str()), Some(BLUR));

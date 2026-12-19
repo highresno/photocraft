@@ -622,7 +622,7 @@ mod tests {
             .collect();
         assert_eq!(turns, [1, 2, 3, 0, 1]);
         cycle(&mut o);
-        assert_eq!((o.crop_overlay, o.crop_overlay_orientation), (CropOverlay::Thirds, 0));
+        assert_eq!((o.crop_overlay, o.crop_overlay_orientation), (CropOverlay::GoldenSpiral.next(), 0), "the next overlay starts unturned");
         // A stray orientation (an old or hand-edited state) still cycles in range.
         o.crop_overlay = CropOverlay::Triangle;
         o.crop_overlay_orientation = 200;

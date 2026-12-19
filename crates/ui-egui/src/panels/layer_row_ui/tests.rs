@@ -522,29 +522,30 @@ fn press_drag_release_on_the_adjustment_button_adds_that_layer() {
     let button = h.get_by_label("Create new fill or adjustment layer").rect().center();
     let before = count(&h);
 
-    // Press, drag onto Curves, release: one Curves adjustment layer.
+    // Press, drag onto Adjustment Layer, release: one Adjustment Layer. fork(live-effects): the
+    // menu has no Photoshop adjustment kinds (UPSTREAM.md › Adjustments are live effects).
     h.event(egui::Event::PointerMoved(button));
     h.run_steps(1);
     press(&mut h, button, true);
-    let curves = h.get_by_label("Curves").rect().center();
-    drag(&mut h, button, curves);
-    press(&mut h, curves, false);
+    let item = h.query_all_by_label("Adjustment Layer").next().expect("the Adjustment Layer item").rect().center();
+    drag(&mut h, button, item);
+    press(&mut h, item, false);
     h.run_steps(2);
-    assert_eq!(count(&h), before + 1, "releasing on Curves added a layer");
+    assert_eq!(count(&h), before + 1, "releasing on Adjustment Layer added a layer");
     let doc = &h.state().session.active().unwrap().doc;
     let top = doc.layers.last().unwrap();
-    assert!(matches!(top.content, LayerContent::Adjustment(_)), "an adjustment layer: {:?}", top.name);
-    assert!(h.query_by_label("Curves").is_none(), "and the menu closed");
+    assert!(photocraft_engine::fx_layer_cmds::is_effect_layer(top), "an Adjustment Layer: {:?}", top.name);
+    assert!(h.query_all_by_label("Adjustment Layer").next().is_none(), "and the menu closed");
 
     // A plain click opens the menu and leaves it open; releasing off the items adds nothing.
-    drag(&mut h, curves, button);
+    drag(&mut h, item, button);
     press(&mut h, button, true);
     press(&mut h, button, false);
     h.run_steps(2);
-    assert!(h.query_by_label("Curves").is_some(), "a click leaves the menu open");
+    assert!(h.query_all_by_label("Adjustment Layer").next().is_some(), "a click leaves the menu open");
     h.key_press(egui::Key::Escape);
     h.run_steps(2);
-    assert!(h.query_by_label("Curves").is_none(), "Esc closed it");
+    assert!(h.query_all_by_label("Adjustment Layer").next().is_none(), "Esc closed it");
 
     // Press, drag off the button to an empty spot, release: nothing is added, the menu stays open.
     press(&mut h, button, true);
@@ -553,7 +554,7 @@ fn press_drag_release_on_the_adjustment_button_adds_that_layer() {
     press(&mut h, away, false);
     h.run_steps(2);
     assert_eq!(count(&h), before + 1, "a release on nothing adds no layer");
-    assert!(h.query_by_label("Curves").is_some(), "and keeps the menu open");
+    assert!(h.query_all_by_label("Adjustment Layer").next().is_some(), "and keeps the menu open");
 }
 
 /// Integration regression: a display preference must resize the *actual painted*

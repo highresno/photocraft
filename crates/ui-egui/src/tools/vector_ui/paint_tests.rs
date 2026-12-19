@@ -575,11 +575,12 @@ fn options_bar_fill_swatch_recolours_the_shape_just_drawn() {
     finish_shape(&mut app, Tool::Rectangle, [20.0, 20.0], [100.0, 80.0], Modifiers::NONE);
     let original = shape(&app).clone();
     let history = app.session.active().unwrap().history.past_len();
-    crate::paint_picker::remember(&mut app, [0.2, 0.4, 0.6]);
     let mut h = harness(app, false);
     h.get_by_label("Fill color").click();
     h.run_steps(4);
-    h.get_by_label("#336699").click();
+    // fork(colour): the Solid Color tab is the Color Picker's face; pick one of its swatches
+    // (UPSTREAM.md › One colour picker everywhere).
+    h.get_by_label("50% Gray").click();
     h.run_steps(2);
     let edited = shape(h.state()).clone();
     assert_ne!(edited.fill, original.fill, "the Fill swatch recoloured the shape");
@@ -1079,3 +1080,4 @@ fn selection_tools_ignore_the_shape_tools_path_mode() {
         }
     }
 }
+

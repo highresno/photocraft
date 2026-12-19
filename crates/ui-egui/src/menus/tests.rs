@@ -138,7 +138,8 @@ fn effects_menu_groups_effects_by_what_they_do() {
     for gone in ["Other", "Render", "Blur Gallery", "Video"] {
         assert!(!groups.iter().any(|g| g.as_str() == gone), "{gone} is folded into a group: {groups:?}");
     }
-    assert_eq!(groups.first().map(|g| g.as_str()), Some("Layer Styles"), "the layer effects come first");
+    // fork(live-effects): Adjustments come first (UPSTREAM.md › Adjustments are live effects).
+    assert_eq!(groups.first().map(|g| g.as_str()), Some("Adjustments"), "the adjustments come first");
     assert!(
         !items.iter().any(|i| i.id == "filter.convertForSmartFilters" && i.path.first().is_some_and(|p| p == "Filter")),
         "every effect is live: no Convert to Smart Object here"

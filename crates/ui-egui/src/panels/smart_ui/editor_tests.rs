@@ -245,15 +245,18 @@ fn smart_and_layer_masks_have_separate_thumbnail_cache_entries() {
     assert_eq!(first, app.mask_thumb(&ctx, &doc, layer, mask));
 }
 
-/// ⌘I on a Smart Object adds the ordinary Invert as a smart filter, and undo/redo leave the source contents alone.
+/// Invert on a Smart Object adds the ordinary Invert as a smart filter, and undo/redo leave the
+/// source contents alone. fork(live-effects): from the menu; ⌘I is gone (UPSTREAM.md › Adjustments
+/// are live effects).
 #[test]
-fn ctrl_i_uses_existing_invert_command_and_undo_redo_keep_the_source() {
+fn invert_uses_existing_invert_command_and_undo_redo_keep_the_source() {
     let mut h = harness(290.0, 1.0, Default::default());
     let layer = h.state().session.active().unwrap().active_layer.unwrap();
     let before = smart(h.state(), layer).clone();
     let source = photocraft_engine::smart_cmds::contents_of(&h.state().session.active().unwrap().doc, layer).unwrap();
     let steps = h.state().session.active().unwrap().history.past_len();
-    h.key_press_modifiers(Modifiers::COMMAND, egui::Key::I);
+    let ctx = h.ctx.clone();
+    crate::menus::invoke(h.state_mut(), &ctx, "image.adjustments.invert", json!({})).unwrap();
     h.run_steps(4);
     let sm = smart(h.state(), layer);
     assert_eq!(sm.smart_filters.len(), 3);

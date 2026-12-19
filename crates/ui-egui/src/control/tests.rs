@@ -850,7 +850,7 @@ fn ui_inspect_reports_the_view_preferences() {
 }
 
 #[test]
-fn engine_execute_runs_with_defaults_but_menu_invoke_opens_the_dialog() {
+fn engine_execute_and_menu_invoke_both_run_an_effect_without_a_dialog() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     let ctx = egui::Context::default();
     app.run("file.new", json!({"width": 32, "height": 32})).unwrap();
@@ -860,9 +860,12 @@ fn engine_execute_runs_with_defaults_but_menu_invoke_opens_the_dialog() {
     assert!(!r.to_string().contains("\"dialog\""), "engine.execute opened a dialog: {r}");
     assert!(app.session.active().unwrap().revision > rev, "engine.execute didn't run the filter");
     let rev = app.session.active().unwrap().revision;
+    // fork(live-effects): the menu puts the effect on live at once, no first dialog (UPSTREAM.md ›
+    // Effects open live).
     let r = call(&mut app, &ctx, "ui.menu.invoke", json!({"id": "filter.blur.gaussianBlur"}));
-    assert!(r.to_string().contains("dialog"), "ui.menu.invoke should open the dialog: {r}");
-    assert_eq!(app.session.active().unwrap().revision, rev, "opening a dialog must not edit the document");
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(r["result"].get("dialog").is_none(), "ui.menu.invoke opened the old dialog: {r}");
+    assert!(app.session.active().unwrap().revision > rev, "ui.menu.invoke didn't add the effect");
 }
 
 #[test]
@@ -902,9 +905,9 @@ fn engine_execute_cannot_change_document_behind_adjustment_dialog() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     let ctx = egui::Context::default();
     app.run("file.new", json!({"width": 60, "height": 40, "background": "#3366cc"})).unwrap();
-    let opened = call(&mut app, &ctx, "ui.menu.invoke", json!({"id": "image.adjustments.hueSaturation"}));
-    assert_eq!(opened["ok"], true, "{opened}");
-    let dialog = opened["result"]["dialog"].as_u64().unwrap();
+    // fork(live-effects): the menu adds a live effect now; the dialog itself (still used on a mask,
+    // channel or Quick Mask) is opened directly.
+    let dialog = crate::adjust_dialog::open(&mut app, "image.adjustments.hueSaturation").unwrap();
     let revision = app.session.active().unwrap().revision;
     let fields = call(&mut app, &ctx, "ui.inspect", json!({}))["result"]["dialogs"][0]["fields"].clone();
 

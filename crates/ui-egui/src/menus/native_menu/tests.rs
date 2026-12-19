@@ -189,6 +189,7 @@ fn an_imported_kys_set_owns_the_system_keys_it_binds() {
     assert_eq!(r["import"]["unknown"], json!(["Hide Photoshop"]), "{r}");
     let keys = crate::shortcut_dispatch::bindings(&a);
     let owner = |key: &str| keys.iter().find(|(_, sc)| Some(*sc) == crate::shortcuts::parse(key)).map(|(id, _)| id.clone());
+    // fork(live-effects): "Levels…" is the Levels effect, never the hidden adjustment layer kind.
     assert_eq!(owner("Cmd+M").as_deref(), Some("image.adjustments.levels"));
     let fill = owner("Cmd+,").unwrap();
     assert_eq!(fill, "edit.fill");
