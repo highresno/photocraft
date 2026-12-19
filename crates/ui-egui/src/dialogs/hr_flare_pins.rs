@@ -2,7 +2,7 @@
 //! Lens Flare). While the filter's dialog or the live effect's settings window is open:
 //!
 //! - a click on the image adds a flare (with the selected one's look), and selects it;
-//! - drag a flare's dot to move it (Alt-drag moves a copy);
+//! - drag a flare's dot to move it (Alt-click removes it; Duplicate copies it);
 //! - the selected flare shows its size as a dashed circle (an oval when stretched): drag it to
 //!   resize; the handles at the ends of its axes stretch it along the angle or across it;
 //! - the small ring round its dot is its intensity: drag around it (one turn = 300 %);
@@ -441,13 +441,17 @@ fn grab(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> Grab {
         if d > DOT + 2.0 && (d - RING).abs() <= RING_BAND {
             return Grab::Intensity(i);
         }
+        // fork(pixel-effects): inside its ring takes the selected flare (the shared point rule, `hr_fx_handles::POINT_REACH`).
+        if d < RING - RING_BAND {
+            return Grab::Flare(i);
+        }
         // The dashed oval scales the flare: anywhere on it, a generous band either side.
         if oval_distance(c, a, r, fl.angle, at) <= SIZE_BAND {
             return Grab::Size(i);
         }
     }
     let (ox, oy) = optical(fields);
-    let near_flare = list.iter().enumerate().map(|(i, fl)| (i, centre(fl).distance(at))).filter(|(_, d)| *d <= GRAB).min_by(|a, c| a.1.total_cmp(&c.1));
+    let near_flare = list.iter().enumerate().map(|(i, fl)| (i, centre(fl).distance(at))).filter(|(_, d)| *d <= crate::panels::hr_fx_handles::POINT_REACH).min_by(|a, c| a.1.total_cmp(&c.1));
     if let Some((i, _)) = near_flare {
         return Grab::Flare(i);
     }
@@ -478,7 +482,6 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
                 egui::CursorIcon::ResizeNeSw
             }
         }
-        Grab::Flare(_) if alt => egui::CursorIcon::Copy,
         Grab::Flare(_) | Grab::Optical => egui::CursorIcon::Grab,
         Grab::New => egui::CursorIcon::Crosshair,
     });
@@ -508,15 +511,14 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
                 let c = to_doc(b, f64::from(fl.x), f64::from(fl.y));
                 json!({"stretch": i, "along": along, "d0": axis_reach(&fl, c, doc, along).max(1e-6), "s0": fl.size, "t0": fl.stretch})
             }
-            Grab::Flare(mut i) => {
-                if alt
-                    && list.len() < MAX_FLARES
-                    && let Some(copy) = list.get(i).cloned()
-                {
-                    list.push(copy);
-                    set_flares(f, &list);
-                    i = list.len() - 1;
-                }
+            // fork(pixel-effects): Alt-click on a flare removes it (the shared point rule; it copied it before).
+            Grab::Flare(i) if alt => {
+                select(f, Some(i));
+                remove_selected(f);
+                ctx.request_repaint();
+                return true;
+            }
+            Grab::Flare(i) => {
                 select(f, Some(i));
                 let c = list.get(i).map(|fl| to_doc(b, f64::from(fl.x), f64::from(fl.y))).unwrap_or(doc);
                 json!({"flare": i, "dx": c[0] - doc[0], "dy": c[1] - doc[1]})

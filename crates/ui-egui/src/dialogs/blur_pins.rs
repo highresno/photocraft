@@ -47,8 +47,9 @@ const DOT: f32 = 5.0;
 const GRAB: f32 = 9.0;
 const RING: f32 = 24.0;
 const RING_BAND: f32 = 5.0;
-/// fork(pixel-effects): how near (screen points) a press takes a pin rather than adding one: its ring's reach.
-const PIN_REACH: f32 = RING + RING_BAND;
+/// fork(pixel-effects): how near (screen points) a press takes a pin rather than adding one: the shared reach,
+/// at least its ring's.
+const PIN_REACH: f32 = if crate::panels::hr_fx_handles::POINT_REACH > RING + RING_BAND { crate::panels::hr_fx_handles::POINT_REACH } else { RING + RING_BAND };
 /// Screen size (points) of a shape handle.
 const HANDLE: f32 = 4.5;
 /// How near (points) a press must be to a Tilt-Shift line to drag it.
@@ -420,7 +421,7 @@ pub fn tilt_turn_handle(b: [f64; 4], p: Pin, t: Tilt, xf: &ViewXform, side: f64)
 /// fork(pixel-effects): whether a pin (or flare) is selected, so Delete is for it, not for the effect.
 pub(crate) fn pin_selected(fields: &Map<String, Value>) -> bool {
     if super::hr_flare_pins::owns(fields) {
-        return true;
+        return super::hr_flare_pins::selected(fields).is_some();
     }
     kind(fields) != Some(Kind::Tilt) && selected(fields).is_some_and(|i| i < pins(fields).len())
 }
@@ -606,7 +607,7 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
                 json!({"ring": i, "angle": (doc[1] - c[1]).atan2(doc[0] - c[0])})
             }
             // fork(pixel-effects): Alt-click on a pin removes it (Magnus 2026-12-19).
-            Grab::Pin(i) if k != Kind::Tilt && ctx.input(|inp| inp.modifiers.alt) => {
+            Grab::Pin(i) if k != Kind::Tilt && crate::panels::hr_fx_handles::removing(ctx) => {
                 select(f, Some(i));
                 remove_selected(f);
                 ctx.request_repaint();

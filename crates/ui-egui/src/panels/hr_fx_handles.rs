@@ -249,6 +249,18 @@ fn set_vignette(f: &mut Map<String, Value>, b: [f64; 4], e: [f64; 2]) {
     f.insert("midpoint".into(), json!((f64::from(size) * 10.0).round() / 10.0));
 }
 
+/// fork(pixel-effects): the one rule for effects whose points you add on the image (Blur pins, Lens Flare's
+/// flares, Shear's curve points; Magnus 2026-12-19): a press within this many screen points of a
+/// point takes it (only a press clearly away from every point adds one), Delete or Backspace
+/// removes the selected point (never the effect while one is selected), and Alt-click on a point
+/// removes it ([`removing`]).
+pub(crate) const POINT_REACH: f32 = 26.0;
+
+/// Whether a press on a point removes it: Alt held.
+pub(crate) fn removing(ctx: &egui::Context) -> bool {
+    ctx.input(|i| i.modifiers.alt)
+}
+
 /// fork(pixel-effects): whether a dragged width or height handle of a round effect (Spin and Iris Blur,
 /// Twirl, Pinch …) sizes both axes alike, a circle: Shift held, as in Free Transform (Magnus,
 /// 2026-12-19). Every ellipse handle asks this one place.

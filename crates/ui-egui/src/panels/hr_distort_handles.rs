@@ -19,6 +19,8 @@ use crate::dialogs::hr_shear_curve::{self as shear, SHEAR};
 
 /// Remembers the dragged handle between frames.
 const HELD: &str = "__hrDistortHandle";
+/// fork(pixel-effects): the Shear point last taken (index in the sorted points), which Delete removes.
+const PICKED: &str = "__hrShearPicked";
 
 fn command(f: &Map<String, Value>) -> &str {
     f.get("__command").and_then(Value::as_str).unwrap_or_default()
@@ -75,6 +77,27 @@ fn shear_line(f: &Map<String, Value>, b: [f64; 4], xf: &ViewXform) -> Vec<Pos2> 
 }
 
 /// Whether screen point `at` is on a handle (or on Shear's curve, where a press adds a point).
+/// Whether a Shear point Delete can remove is selected (not one of the two ends).
+pub(crate) fn point_selected(f: &Map<String, Value>) -> bool {
+    let n = shear::points(f).len();
+    command(f) == SHEAR && f.get(PICKED).and_then(Value::as_u64).is_some_and(|i| i > 0 && (i as usize) + 1 < n && n > 2)
+}
+
+/// Removes the selected Shear point (the ends stay). Returns whether one went.
+pub(crate) fn delete_selected(f: &mut Map<String, Value>) -> bool {
+    if !point_selected(f) {
+        return false;
+    }
+    let Some(i) = f.remove(PICKED).and_then(|v| v.as_u64()).map(|i| i as usize) else { return false };
+    let mut pts = shear::points(f);
+    pts.sort_by(|a, c| a[0].total_cmp(&c[0]));
+    if i < pts.len() {
+        pts.remove(i);
+        shear::store(f, pts);
+    }
+    true
+}
+
 pub(crate) fn hits(f: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> bool {
     let Some(b) = handles::bounds(f) else { return false };
     nearest(f, b, xf, at).is_some_and(|(_, d)| d <= GRAB) || (command(f) == SHEAR && on_line(&shear_line(f, b, xf), at))
@@ -105,21 +128,24 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
     let Some(at) = press else { return true };
     if start {
         let grabbed = nearest(f, b, xf, at).filter(|(_, d)| *d <= GRAB).map(|(i, _)| i);
+        if grabbed.is_none() {
+            f.remove(PICKED);
+        }
         match grabbed {
-            // Double-click a Shear point between the ends: remove it.
-            Some(i) if double && command(f) == SHEAR => {
-                let mut pts = shear::points(f);
-                pts.sort_by(|a, c| a[0].total_cmp(&c[0]));
-                if i > 0 && i + 1 < pts.len() && pts.len() > 2 {
-                    pts.remove(i);
-                    shear::store(f, pts);
-                }
+            // Double-click or Alt-click a Shear point between the ends: remove it (the shared point rule,
+            // `hr_fx_handles::removing`).
+            Some(i) if (double || handles::removing(ctx)) && command(f) == SHEAR => {
+                f.insert(PICKED.into(), json!(i));
+                delete_selected(f);
                 f.remove(HELD);
                 ctx.request_repaint();
                 return true;
             }
             Some(i) => {
                 f.insert(HELD.into(), json!(i));
+                if command(f) == SHEAR {
+                    f.insert(PICKED.into(), json!(i));
+                }
             }
             None if command(f) == SHEAR && on_line(&shear_line(f, b, xf), at) => {
                 let mut pts = shear::points(f);
@@ -130,6 +156,7 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
                     let i = pts.iter().position(|p| (p[0] - v[0]).abs() < 1e-6).unwrap_or(0);
                     shear::store(f, pts);
                     f.insert(HELD.into(), json!(i));
+                    f.insert(PICKED.into(), json!(i));
                 }
             }
             None => {
@@ -187,7 +214,7 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
 /// Draw the handles over the image.
 pub(crate) fn draw(f: &Map<String, Value>, painter: &egui::Painter, xf: &ViewXform) {
     let Some(b) = handles::bounds(f) else { return };
-    let held = f.get(HELD).and_then(Value::as_u64).map(|i| i as usize);
+    let held = f.get(HELD).or_else(|| f.get(PICKED)).and_then(Value::as_u64).map(|i| i as usize);
     let (dark, light) = handles::strokes();
     if command(f) == SHEAR {
         let line = shear_line(f, b, xf);

@@ -292,6 +292,11 @@ the same commit. Format:
   pin's ring drags it), so only a click clearly away from every pin adds one; Delete/Backspace
   removes the selected pin (or flare) with the window open or not, and never the effect while a
   pin is selected (`blur_pins::pin_selected`); Alt-click on a pin removes it.
+  The same rule now covers every effect whose points you add on the image, from one place
+  (`hr_fx_handles::POINT_REACH`, `removing`; Delete in `hr_fx_window::pin_delete_key`): Field,
+  Iris and Spin Blur pins, Lens Flare's flares (Alt-click removes; it copied before, Duplicate
+  still copies), Shear's curve points (Alt-click or double-click removes, Delete removes the last
+  taken; the ends stay).
 - Why: Magnus wants every effect page to fit and work alike, and the light effects readable.
   GPU versions of Lens Flare, Light Leak, Bokeh and Dust are a later round (his choice).
 - Files: ui `widgets/dropdown.rs` (`combo_list` width), `dialogs/hr_flare_pins.rs`,
