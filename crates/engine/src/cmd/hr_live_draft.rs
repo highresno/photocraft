@@ -49,7 +49,9 @@ pub fn register(s: Scaler) {
 
 /// Whether the pointer is held down now (the app tells every frame).
 pub fn set_dragging(on: bool) {
-    DRAGGING.store(on, Ordering::Relaxed);
+    if DRAGGING.swap(on, Ordering::Relaxed) && !on {
+        super::hr_live_gpu_drag::end(); // fork(pixel-effects): full-quality GPU renders while dragging
+    }
 }
 
 pub fn dragging() -> bool {
@@ -69,8 +71,16 @@ pub(crate) fn render(doc: &Document, id: LayerId) -> Option<Surface> {
     if !dragging() {
         return None;
     }
-    let scaler = SCALER.get()?;
     let l = doc.layer(id)?;
+    // fork(pixel-effects): a stack the graphics card draws entirely shows at full quality instead
+    // (hr_live_gpu_drag); until its first render lands, what shows stays.
+    if let Some(full) = super::hr_live_gpu_drag::render(doc, id) {
+        return full.or_else(|| match &l.content {
+            photocraft_doc::LayerContent::Smart(sm) if fx::is_effect_layer(l) => sm.cache.clone(),
+            _ => l.effects.live.as_deref().and_then(|sm| sm.cache.clone()),
+        });
+    }
+    let scaler = SCALER.get()?;
     // fork(live-effects): an Adjustment Layer's own list too (UPSTREAM.md › Adjustment Layers render in the background).
     let effect_layer = fx::is_effect_layer(l);
     let sm = match &l.content {

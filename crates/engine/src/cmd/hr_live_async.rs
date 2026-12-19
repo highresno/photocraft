@@ -33,7 +33,7 @@ static TIMES: Mutex<Option<HashMap<SmartContentsId, Duration>>> = Mutex::new(Non
 static PENDING: Mutex<Vec<Pending>> = Mutex::new(Vec::new());
 static NOTICE: Mutex<Option<String>> = Mutex::new(None);
 /// A worker's answer: the new render, `None` when the layer has no stack any more.
-type Rendered = Result<Option<Surface>, String>;
+pub(crate) type Rendered = Result<Option<Surface>, String>;
 /// The active document state [`install`] last looked for stale stacks in.
 static LAST_SCAN: Mutex<Option<(DocId, u64, usize)>> = Mutex::new(None);
 
@@ -142,6 +142,34 @@ fn stamp(doc: &Document, l: &Layer) -> [u8; 32] {
     fx::effect_stamp(doc, l).unwrap_or_else(|| fx::hr_shown::stamp(doc, l))
 }
 
+/// Layer `id`'s Effects rendered from `snapshot` on the effects' own threads (fork(pixel-effects):
+/// shared with the full-quality GPU renders while dragging, hr_live_gpu_drag).
+pub(crate) fn render_layer(snapshot: &Document, id: LayerId, ctx: &crate::jobs::JobCtx) -> Rendered {
+    let render = || {
+        let mut d = snapshot.clone();
+        let started = web_time::Instant::now();
+        // fork(live-effects): an Adjustment Layer renders its own list over the layers below it.
+        let effect = d.layer(id).and_then(|l| match &l.content {
+            photocraft_doc::LayerContent::Smart(sm) if fx::is_effect(sm) => Some(sm.clone()),
+            _ => None,
+        });
+        let r = match &effect {
+            Some(sm) => crate::smart_cmds::render_in_ctx(&d, sm, ctx).map_err(|e| e.to_string()),
+            None => fx::refresh_live_layer_in(&mut d, id, ctx)
+                .map_err(|e| e.to_string())
+                .map(|_| d.layer(id).and_then(|l| l.effects.live.as_deref()).and_then(|sm| sm.cache.clone())),
+        };
+        if let Some(c) = effect.as_ref().map(|sm| sm.contents_id).or_else(|| d.layer(id).and_then(|l| l.effects.live.as_deref()).map(|sm| sm.contents_id)) {
+            timed(c, started.elapsed());
+        }
+        r
+    };
+    match pool() {
+        Some(p) => p.install(render),
+        None => render(),
+    }
+}
+
 /// Render the Effects of `ids` in `doc` on a worker, replacing any render still running for them.
 pub(crate) fn schedule(doc: &Document, ids: &[LayerId]) {
     let snapshot = std::sync::Arc::new(doc.clone());
@@ -173,29 +201,7 @@ pub(crate) fn schedule(doc: &Document, ids: &[LayerId]) {
                     }
                     std::thread::sleep(Duration::from_millis(10));
                 }
-                let render = || {
-                let mut d = (*snapshot).clone();
-                let started = web_time::Instant::now();
-                // fork(live-effects): an Adjustment Layer renders its own list over the layers below it.
-                let effect = d.layer(id).and_then(|l| match &l.content {
-                    photocraft_doc::LayerContent::Smart(sm) if fx::is_effect(sm) => Some(sm.clone()),
-                    _ => None,
-                });
-                let r = match &effect {
-                    Some(sm) => crate::smart_cmds::render_in_ctx(&d, sm, &ctx).map_err(|e| e.to_string()),
-                    None => fx::refresh_live_layer_in(&mut d, id, &ctx).map_err(|e| e.to_string()).map(|_| {
-                        d.layer(id).and_then(|l| l.effects.live.as_deref()).and_then(|sm| sm.cache.clone())
-                    }),
-                };
-                if let Some(c) = effect.as_ref().map(|sm| sm.contents_id).or_else(|| d.layer(id).and_then(|l| l.effects.live.as_deref()).map(|sm| sm.contents_id)) {
-                    timed(c, started.elapsed());
-                }
-                let _ = tx.send(r);
-                };
-                match pool() {
-                    Some(p) => p.install(render),
-                    None => render(),
-                }
+                let _ = tx.send(render_layer(&snapshot, id, &ctx));
             }
         };
         if std::thread::Builder::new().name("photo-live-effects".into()).spawn(work).is_err() {
