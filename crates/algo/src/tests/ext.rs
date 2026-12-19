@@ -828,3 +828,23 @@ fn cancelled_filters_return_none_and_progress_never_regresses() {
     assert!(calls.load(Ordering::Relaxed) >= 1);
     assert_eq!(out.read_region(R), apply_tiled(&s, &p, area, R, None, 16, Some(R)).read_region(R));
 }
+
+/// fork(pixel-effects): Path Blur reaches pixels far from its path: the direction test used an absolute
+/// floor on weights of 1/(d²+1), so pixels about 1000 px away were left sharp (a hard edge across
+/// the picture, Magnus 2026-12-19).
+#[test]
+fn path_blur_reaches_far_from_its_path() {
+    let r = Rect::new(0, 0, 40, 1400);
+    let mut stripes = Surface::new(fmt(SampleType::F32));
+    for y in 0..r.y1 {
+        for x in 0..r.x1 {
+            let v = if x % 2 == 0 { 1.0 } else { 0.0 };
+            stripes.write_pixel(x, y, &[v, v, v, 1.0]);
+        }
+    }
+    let p = FilterParams::PathBlur { paths: vec![BlurPath { points: vec![[0.0, 0.0], [1.0, 0.0]], speed: 6.0, taper: 0.0 }] };
+    let area = output_area(&p, stripes.content_bounds(), r, None);
+    let out = apply(&stripes, &p, area, r, None);
+    let far = out.pixel(20, 1300)[0];
+    assert!(far > 0.05 && far < 0.95, "1300 px below the path the stripes are blurred too: {far}");
+}

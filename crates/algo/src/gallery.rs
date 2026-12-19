@@ -377,9 +377,12 @@ pub(crate) fn path(src: &Image, out: Rect, ctx: &Ctx, paths: &[BlurPath]) -> Vec
             len += w * p.speed.abs() * (1.0 - p.taper.clamp(0.0, 100.0) / 100.0 * along);
             ws += w;
         }
+        // fork(pixel-effects): compare the direction with the weights' sum, not an absolute floor:
+        // far from the path every weight is tiny (1/(d²+1)) and pixels about 1000 px away were
+        // left sharp, a hard edge across the picture (Magnus 2026-12-19, UPSTREAM.md › Light effects review).
         let m = (dx * dx + dy * dy).sqrt();
-        let len = len / ws;
-        if m < 1e-6 || len < 0.5 {
+        let len = len / ws.max(f32::MIN_POSITIVE);
+        if !(m > 1e-6 * ws) || len < 0.5 {
             continue;
         }
         let (ux, uy) = (dx / m, dy / m);

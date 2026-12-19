@@ -369,6 +369,10 @@ the same commit. Format:
   `panels/hr_focus_mode.rs`, `app/frame.rs` (overlay call removed).
 - Motion Blur's middle point is only drawn, never grabbed: a press near it takes the arrow's tip
   (`hr_fx_handles::grabbable`; Magnus 2026-12-19).
+- Path Blur blurs the whole layer: pixels about 1000 px from the path were left sharp (a hard edge)
+  because the direction test used an absolute floor on weights of 1/(d²+1); it now compares with
+  the weights' sum. Files: algo `gallery.rs` (`path`), test `tests/ext.rs`
+  `path_blur_reaches_far_from_its_path`. On sync: keep the relative test if upstream changes `path`.
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md),
   [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
