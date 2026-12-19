@@ -84,17 +84,14 @@ pub(super) fn selective_color(ui: &mut egui::Ui, v: &mut Value, cx: &EditorCx) -
         o.insert(key.into(), json!(row));
     }
     ui.add_space(4.0);
-    let method = v.get("method").and_then(Value::as_str).unwrap_or("relative").to_string();
-    ui.horizontal(|ui| {
-        for (m, text) in [("relative", tl!("Relative")), ("absolute", tl!("Absolute"))] {
-            if ui.radio(method == m, text).clicked()
-                && method != m
-                && let Some(o) = v.as_object_mut()
-            {
-                o.insert("method".into(), json!(m));
-                e.add(Edit::discrete(true));
-            }
-        }
-    });
+    let mut method = v.get("method").and_then(Value::as_str).unwrap_or("relative").to_string();
+    // fork(live-effects): segmented buttons for a choice of two (UPSTREAM.md › Adjustments cleanup).
+    let opts = [("relative".to_string(), tl!("Relative")), ("absolute".to_string(), tl!("Absolute"))];
+    if widgets::segmented(ui, "sc-method", tl!("Method"), &mut method, &opts, None)
+        && let Some(o) = v.as_object_mut()
+    {
+        o.insert("method".into(), json!(method));
+        e.add(Edit::discrete(true));
+    }
     e
 }

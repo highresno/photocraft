@@ -51,18 +51,10 @@ pub(super) fn track_stops<'a>(cx: &EditorCx, stops: &'a [Color32]) -> Option<&'a
 // Brightness/Contrast
 
 pub(super) fn brightness_contrast(ui: &mut egui::Ui, v: &mut Value) -> Edit {
-    let legacy = flag(v, "legacy", false);
-    let lo = if legacy { -100.0 } else { -50.0 };
-    let mut e = sliders(ui, v, &[("brightness", tl!("Brightness"), -150.0, 150.0, 0.0, "", None), ("contrast", tl!("Contrast"), lo, 100.0, 0.0, "", None)]);
-    let mut l = legacy;
-    if widgets::checkbox(ui, &mut l, tl!("Use Legacy")).changed() {
-        v["legacy"] = json!(l);
-        if !l {
-            v["contrast"] = json!(num(v, "contrast", 0.0).max(-50.0));
-        }
-        e.add(Edit::discrete(true));
-    }
-    e
+    // fork(live-effects): no Use Legacy checkbox (Magnus, 2026-12-19). An effect saved with
+    // `legacy` on still renders that way and keeps its wider Contrast range.
+    let lo = if flag(v, "legacy", false) { -100.0 } else { -50.0 };
+    sliders(ui, v, &[("brightness", tl!("Brightness"), -150.0, 150.0, 0.0, "", None), ("contrast", tl!("Contrast"), lo, 100.0, 0.0, "", None)])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -115,14 +107,9 @@ pub fn reset_adjustment_editor(ctx: &egui::Context, kind: &str, mem: egui::Id, v
 pub(super) fn color_balance(ui: &mut egui::Ui, v: &mut Value, cx: &EditorCx) -> Edit {
     let tone_id = color_balance_tone_id(cx.mem);
     let mut tone_ix: usize = ui.data(|d| d.get_temp(tone_id)).unwrap_or(1);
-    ui.horizontal(|ui| {
-        label(ui, tl!("Tone:"));
-        for (i, l) in [tl!("Shadows"), tl!("Midtones"), tl!("Highlights")].iter().enumerate() {
-            if ui.radio(tone_ix == i, *l).clicked() {
-                tone_ix = i;
-            }
-        }
-    });
+    // fork(live-effects): segmented buttons that fit the panel's width (UPSTREAM.md › Adjustments cleanup).
+    let tones = [(0usize, tl!("Shadows")), (1, tl!("Midtones")), (2, tl!("Highlights"))];
+    widgets::segmented(ui, "cb-tone", tl!("Tone"), &mut tone_ix, &tones, None);
     ui.data_mut(|d| d.insert_temp(tone_id, tone_ix));
     let key = ["shadows", "midtones", "highlights"][tone_ix.min(2)];
     let mut vals = nums(v, key, [0.0; 3]);
@@ -205,32 +192,30 @@ pub(super) fn photo_filter(ui: &mut egui::Ui, v: &mut Value, cx: &EditorCx) -> E
     let preset = PHOTO_FILTERS.iter().find(|f| adjust_params::hex(f.2.map(|x| f32::from(x) / 255.0)) == hex).map(|f| f.0);
     let mode_id = cx.mem.with(PHOTO_FILTER_MODE);
     let mut use_color: bool = ui.data(|d| d.get_temp(mode_id)).unwrap_or(preset.is_none());
-    ui.horizontal(|ui| {
-        if ui.radio(!use_color, tl!("Filter:")).clicked() {
-            use_color = false;
+    // fork(live-effects): Filter or Color as segmented buttons, the chosen one's control under them
+    // (UPSTREAM.md › Adjustments cleanup).
+    let modes = [(false, tl!("Filter")), (true, tl!("Color"))];
+    widgets::segmented(ui, &format!("{mode_id:?}-mode"), tl!("Photo Filter"), &mut use_color, &modes, None);
+    if use_color {
+        let r = color_button(ui, &mut c, tl!("Photo Filter"));
+        if r.changed {
+            v["color"] = json!(adjust_params::hex(c));
         }
+        e.add(r);
+    } else {
         let mut sel = preset.unwrap_or("custom").to_string();
         let mut opts: Vec<(String, &str)> = PHOTO_FILTERS.iter().map(|f| (f.0.to_string(), f.1)).collect();
         if preset.is_none() {
             opts.insert(0, ("custom".into(), "Custom"));
         }
-        let changed = ui.add_enabled_ui(!use_color, |ui| widgets::dropdown(ui, &format!("{mode_id:?}-filter"), tl!("Filter:"), &mut sel, &opts, 170.0)).inner;
-        if changed && let Some(f) = PHOTO_FILTERS.iter().find(|f| f.0 == sel) {
+        if widgets::dropdown(ui, &format!("{mode_id:?}-filter"), tl!("Filter"), &mut sel, &opts, 170.0)
+            && let Some(f) = PHOTO_FILTERS.iter().find(|f| f.0 == sel)
+        {
             c = f.2.map(|x| f32::from(x) / 255.0);
             v["color"] = json!(adjust_params::hex(c));
             e.add(Edit::discrete(true));
         }
-    });
-    ui.horizontal(|ui| {
-        if ui.radio(use_color, tl!("Color:")).clicked() {
-            use_color = true;
-        }
-        let r = ui.add_enabled_ui(use_color, |ui| color_button(ui, &mut c, tl!("Photo Filter"))).inner;
-        if r.changed {
-            v["color"] = json!(adjust_params::hex(c));
-        }
-        e.add(r);
-    });
+    }
     ui.data_mut(|d| d.insert_temp(mode_id, use_color));
     e.add(sliders(ui, v, &[("density", tl!("Density"), 0.0, 100.0, 25.0, "%", None)]));
     let mut pl = flag(v, "preserveLuminosity", true);

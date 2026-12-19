@@ -24,6 +24,15 @@ fn browse_field(app: &mut PhotocraftApp, id: u64, fields: &serde_json::Map<Strin
     let key = key.to_string();
     let r = if is_folder_field(&key) {
         app.ask_folder(move |app, path| fill_field(app, id, &key, path))
+    } else if fields.get("__command").and_then(Value::as_str) == Some(hr_lut_ui::COLOR_LOOKUP) {
+        // fork(live-effects): Color Lookup's Load LUT… (UPSTREAM.md › Adjustments cleanup)
+        hr_lut_ui::ask(app, move |app, path| {
+            let d = app.ui.dialog_mut(id).ok_or("the dialog was closed")?;
+            if let Value::Object(m) = hr_lut_ui::loaded(&path) {
+                d.fields.extend(m);
+            }
+            Ok(Value::Null)
+        })
     } else if fields.get("__command").and_then(Value::as_str) == Some("plugin.install") {
         let initial_dir = crate::file_dialog::last_used_dir(&app.ui.recent_files);
         let request = crate::file_dialog::FileDialogRequest::Open { multiple: false, initial_dir, extensions: Some(vec!["wasm".into()]) };
@@ -1424,6 +1433,7 @@ pub mod fill_ui;
 pub mod filter_dialog;
 pub(crate) mod hr_json_colour; // fork(pixel-effects): effect colours kept as swatches
 pub(crate) mod hr_lights; // fork(pixel-effects): Lighting Effects' light list
+pub(crate) mod hr_lut_ui; // fork(live-effects): Color Lookup's form and Load LUT…
 pub(crate) mod hr_shear_curve; // fork(pixel-effects): Shear's curve editor
 pub(super) mod filter_preview_ui;
 #[cfg(not(target_arch = "wasm32"))]

@@ -382,6 +382,10 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
                 crate::blur_pins::body(ui, &mut state.fields);
             } else {
                 crate::filter_dialog::body(ui, &mut state.fields);
+                // fork(live-effects): Color Lookup's Load LUT… writes the picked file to the effect (UPSTREAM.md › Adjustments cleanup)
+                if state.fields.remove(crate::dialogs::BROWSE_FIELD).is_some() && filter.command == crate::dialogs::hr_lut_ui::COLOR_LOOKUP {
+                    crate::dialogs::hr_lut_ui::load_into_effect(app, layer_id, index);
+                }
                 if crate::panels::hr_fx_handles::owns(&state.fields) {
                     ui.add_space(4.0);
                     let hint = if crate::panels::hr_light_handles::owns(&state.fields) {

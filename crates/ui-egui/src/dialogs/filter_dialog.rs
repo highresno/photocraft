@@ -1260,6 +1260,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         if !crate::panels::hr_blur_ui::section(ui, &cmd, &p.key) {
             continue; // fork(pixel-effects): Lens's folded groups (UPSTREAM.md › One Blur effect)
         }
+        if crate::dialogs::hr_lut_ui::hidden(&cmd, &p.key) {
+            continue; // fork(live-effects): Color Lookup without its text fields (UPSTREAM.md › Adjustments cleanup)
+        }
         if cmd == crate::dialogs::hr_shear_curve::SHEAR && p.key == "amount" {
             continue; // fork(pixel-effects): the curve editor below does what Amount did, and more
         }
@@ -1407,7 +1410,13 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                             opts.push((cur.clone(), gone_name.as_str()));
                         }
                     }
-                    crate::widgets::dropdown(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut cur, &opts, 170.0);
+                    // fork(live-effects): two or three choices are segmented buttons, more a dropdown
+                    // (UPSTREAM.md › Adjustments cleanup).
+                    if opts.len() <= crate::widgets::hr_segmented::MAX_SEGMENTS && opts.len() > 1 && !folder_lut && !depth && !lists_installed {
+                        crate::widgets::segmented(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut cur, &opts, Some(ui.available_width().min(260.0)));
+                    } else {
+                        crate::widgets::dropdown(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut cur, &opts, 170.0);
+                    }
                     if folder_lut {
                         cur = pick_folder_lut(f, cur, was_folder);
                     }
@@ -1419,6 +1428,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                     }
                     f.insert(p.key.clone(), json!(cur));
                 });
+                if cmd == COLOR_LOOKUP && p.key == "lut" {
+                    crate::dialogs::hr_lut_ui::load_row(ui, f); // fork(live-effects): Load LUT… (UPSTREAM.md › Adjustments cleanup)
+                }
             }
             Kind::Bool(default) => {
                 let mut b = f.get(&p.key).and_then(Value::as_bool).unwrap_or(default);
