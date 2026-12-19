@@ -267,7 +267,9 @@ with `"destructive": true` edits pixels.
   kept between runs, 3-pass beam blur, edge-aware enlargement of the guide, rough preview while
   dragging. Since 2026-12-18 Volumetric Light, Depth Fog and Rim Light draw on the graphics card
   (`hr_looks/gpu.rs`, `gpu/src/hr_looks.{rs,wgsl}`, `ui-egui/src/hr_gpu_looks.rs`; UPSTREAM.md ›
-  Light effects on the GPU); every other pixel effect still costs the per-pixel CPU framework
+  Light effects on the GPU); since 2026-12-19 also Glow, Light Leak, Bokeh, Dust and Lens Flare
+  (`hr_looks/gpu_jobs.rs`, `hr_flare/gpu.rs`, `gpu/src/hr_light_fx.{rs,wgsl}`, full quality while
+  dragging: `engine/src/cmd/hr_live_gpu_drag.rs`); every other pixel effect still costs the per-pixel CPU framework
   (~1 s on 24 MP on 4 cores). Not measured on a real card yet (cloud has only a software one).
 - Effect names in the Pixel tab keep the trailing "…" (Magnus's no-"…" rule was stated for
   vector effects; unclear for pixel ones).
@@ -283,6 +285,7 @@ with `"destructive": true` edits pixels.
 - 2026-12-12: area review: tags, this doc, both Lens Flares keep their light at low Fill, search
   aliases for every pixel effect.
 - 2026-12-12 (fix jobs): Rim Light / Volumetric Light settings say when they guess (no model).
+- 2026-12-19: Glow, Light Leak, Bokeh, Dust and Lens Flare on the GPU, full quality while dragging.
 - 2026-12-15: centred distortions on their layer with a centre handle (`hr_fx_centre`).
 - 2026-12-17: Camera and retro effects: Chromatic Aberration, Vignette, Film Grain (Camera),
   Glitch, VHS, Text Art (Retro), Depth Fog (Light); presets; Animate per frame; Dither's ASCII

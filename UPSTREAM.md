@@ -5281,6 +5281,32 @@ the same commit. Format:
     bits: Fog and Rim identical, Volumetric mean < 0.005, sharper shaft edges; area pass-through).
   - On sync: upstream doesn't have these effects; the hooks in `lib.rs`, `frame.rs`, `smart_ui.rs`,
     `gpu_canvas.rs`, `prefs.rs` (`Performance::effects_on_gpu`) and `prefs_ui/fields.rs` are small.
+- **Glow, Light Leak, Bokeh, Dust and Lens Flare on the GPU** (2026-12-19): Magnus asked why Lens
+  Flare and Light Leak showed "CPU" (they had no GPU version); grill picks: Glow joins the round;
+  full quality while dragging when the card draws the whole stack; mask/Opacity/Blend mixing stays
+  on the CPU for a later round.
+  - How: the CPU still prepares each effect (marks, leaks and their colours, flares, ghosts, the
+    starburst FFT pattern, Glow's wide levels, Lens Flare's light from the image), now handed to
+    the card as jobs (`algo/src/hr_looks/gpu_jobs.rs`, built by `light_leak::gpu_job`,
+    `glow::gpu_job`, `hr_flare/gpu.rs`). `apply_tiled_with_impl`'s hooks became one call,
+    `hr_looks::gpu::run` (GPU before or after `prepare`, else the prepared params for the CPU).
+    The pass (`gpu/src/hr_light_fx.{rs,wgsl}`, `LightFx`, built inside `LightLooks`; a driver
+    that can't build it leaves only these five on the CPU) draws per chunk: Bokeh/Dust marks as
+    instanced quads added up in half floats then screened; Light Leak and Lens Flare per pixel in
+    one pass; Glow's light over the chunk and its halo, the finest blur as 3+3 box passes (index
+    clamped like `box_line_n`), then the wide levels and `light_up`/`mist`. The shader mirrors
+    `sprites.rs`, `light_leak.rs`, `glow.rs`, `hr_flare.rs`, `hr_flare/dirt.rs` and
+    `hr_flare/star.rs`; change both together. Star patterns now live in an `Arc` (shared with
+    the job without a copy); a job too big for the card's buffers runs on the CPU.
+  - Dragging: `engine/src/cmd/hr_live_gpu_drag.rs`: when every shown pixel effect of a slow
+    stack is drawn on the GPU (`hr_looks::gpu::draws`), `hr_live_draft::render` shows full-size
+    renders from one worker that always renders the newest state (instead of the rough reduced
+    render). `hr_live_async::render_layer` is the background render, shared by both.
+  - App: `hr_gpu_looks::gpu_label` lists the five, so their rows show "GPU".
+  - Tests: `crates/gpu/tests/it/hr_light_fx.rs` (11 cases × 8 bits with/without alpha and 16
+    bits: mean 0, largest a step at 8 bits; area pass-through). Run with lavapipe in the cloud,
+    not on a real card or in the app.
+  - On sync: upstream doesn't have these effects. `Star::rgb` became `Arc<Vec<…>>` (fork file).
 
 ### Light Leak, Bokeh and Dust (since 2026-12-17)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)

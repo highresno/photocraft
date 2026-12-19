@@ -1400,26 +1400,13 @@ fn apply_tiled_with_impl(
     if ctl.cancelled() {
         return None;
     }
-    // fork(pixel-effects): Volumetric Light on the graphics card when the app installed a pass
-    // (UPSTREAM.md › Light and retro effects › Light effects on the GPU).
-    if let FilterParams::HrLook(l) = params
-        && selection.is_none()
-        && let Some(out) = hr_looks::gpu::try_volumetric(l, surface, area, bounds, ctl)
-    {
-        return Some(out);
-    }
-    // fork(pixel-effects): looks that read the whole picture first (UPSTREAM.md › Light and retro effects).
-    let hr_prepared = match params {
-        FilterParams::HrLook(l) => hr_looks::prepare(l, surface, bounds, ctl).map(FilterParams::HrLook),
-        _ => None,
+    // fork(pixel-effects): the light effects on the graphics card when the app installed a pass,
+    // and the looks that read the whole picture first prepared (UPSTREAM.md › Light and retro
+    // effects › Light effects on the GPU).
+    let hr_prepared = match hr_looks::gpu::run(params, surface, area, bounds, selection.is_none(), extent, ctl) {
+        Ok(out) => return Some(out),
+        Err(prepared) => prepared,
     };
-    // fork(pixel-effects): Depth Fog and Rim Light on the graphics card from their guide.
-    if let Some(FilterParams::HrLook(l)) = &hr_prepared
-        && selection.is_none()
-        && let Some(out) = hr_looks::gpu::try_prepared(l, surface, area, ctl)
-    {
-        return Some(out);
-    }
     let params = hr_prepared.as_ref().unwrap_or(params);
     if let FilterParams::UnsharpMask { amount, radius, threshold } = *params
         && (!sharpen::exact::valid_params(amount, radius, threshold)

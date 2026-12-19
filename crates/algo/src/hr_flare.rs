@@ -22,10 +22,12 @@ use photocraft_geom::Rect;
 use serde::{Deserialize, Serialize};
 
 pub(crate) mod dirt; // fork(pixel-effects): its noise also makes Light Leak's film burns
+mod gpu; // fork(pixel-effects): UPSTREAM.md › Light and retro effects › Light effects on the GPU
 mod image;
 mod lens;
 mod star;
 
+pub(crate) use gpu::gpu_job;
 pub use image::HrImageLight;
 
 use crate::Ctx;

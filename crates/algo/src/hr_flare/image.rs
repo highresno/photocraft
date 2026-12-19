@@ -65,6 +65,11 @@ pub(crate) struct Light {
 }
 
 impl Light {
+    /// fork(pixel-effects): size, document pixels per light pixel, origin and data, for the GPU job.
+    pub(crate) fn parts(&self) -> (usize, usize, f32, (f32, f32), &[[f32; 3]]) {
+        (self.w, self.h, self.k, self.origin, &self.data)
+    }
+
     /// The light at document point (x, y), bilinear.
     pub fn at(&self, x: f32, y: f32) -> [f32; 3] {
         let fx = (x - self.origin.0) / self.k - 0.5;

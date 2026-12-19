@@ -1,5 +1,6 @@
 //! fork(pixel-effects): Volumetric Light, Depth Fog and Rim Light drawn on the graphics card
-//! (UPSTREAM.md › Light and retro effects › Light effects on the GPU).
+//! (UPSTREAM.md › Light and retro effects › Light effects on the GPU). Glow, Light Leak, Bokeh,
+//! Dust and Lens Flare go on to `hr_light_fx.rs`.
 //!
 //! The CPU works out each effect's small guide (`photocraft_algo::hr_looks::gpu`); this pass
 //! uploads it, blurs Volumetric Light's beams toward the light in three passes at the guide's
@@ -23,19 +24,19 @@ const PARAMS_SIZE: u64 = 8 * 16;
 
 /// The texture the picture goes through the pass in: 8-bit pictures as they are, deeper ones as
 /// floats.
-fn pixel_format(sample: SampleType) -> wgpu::TextureFormat {
+pub(crate) fn pixel_format(sample: SampleType) -> wgpu::TextureFormat {
     match sample {
         SampleType::U8 => wgpu::TextureFormat::Rgba8Unorm,
         _ => wgpu::TextureFormat::Rgba32Float,
     }
 }
 
-fn texel_bytes(f: wgpu::TextureFormat) -> u32 {
+pub(crate) fn texel_bytes(f: wgpu::TextureFormat) -> u32 {
     if f == wgpu::TextureFormat::Rgba8Unorm { 4 } else { 16 }
 }
 
 /// The longest chunk side: 64 MB per texture either way.
-fn chunk_side(f: wgpu::TextureFormat, max: u32) -> u32 {
+pub(crate) fn chunk_side(f: wgpu::TextureFormat, max: u32) -> u32 {
     (if f == wgpu::TextureFormat::Rgba8Unorm { 4096 } else { 2048 }).min(max).max(1)
 }
 
@@ -83,6 +84,9 @@ pub struct LightLooks {
     beam: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     chunk: Option<Chunk>,
+    /// fork(pixel-effects): Bokeh, Dust, Light Leak, Glow and Lens Flare (`hr_light_fx.rs`); `None`
+    /// when the driver couldn't build them (they stay on the CPU, the others don't).
+    fx: Option<crate::hr_light_fx::LightFx>,
 }
 
 impl LightLooks {
@@ -102,6 +106,13 @@ impl LightLooks {
     }
 
     fn build(device: &wgpu::Device) -> Self {
+        let fx = match crate::first_error(device, || crate::hr_light_fx::LightFx::build(device)) {
+            (fx, None) => Some(fx),
+            (_, Some(e)) => {
+                log::warn!("couldn't build the GPU pipeline for Glow, Light Leak, Bokeh, Dust and Lens Flare: {e}; they draw on the CPU");
+                None
+            }
+        };
         let module =
             device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("pc_hr_looks"), source: wgpu::ShaderSource::Wgsl(HR_LOOKS_SHADER.into()) });
         let texture = |binding, view_dimension| wgpu::BindGroupLayoutEntry {
@@ -156,6 +167,7 @@ impl LightLooks {
             beam: pipeline("fs_beam", wgpu::TextureFormat::R32Float),
             layout,
             chunk: None,
+            fx,
         }
     }
 
@@ -198,6 +210,12 @@ impl LightLooks {
         area: Rect,
         ctl: &Interrupt,
     ) -> Result<Option<Surface>, Unsupported> {
+        if crate::hr_light_fx::LightFx::handles(look) {
+            return match &self.fx {
+                Some(fx) => fx.apply(device, queue, health, look, surface, area, ctl),
+                None => Ok(None),
+            };
+        }
         let mut out = surface.clone();
         if area.is_empty() {
             return Ok(Some(out));
@@ -210,6 +228,7 @@ impl LightLooks {
             GpuLook::DepthFog { guide, color } => (guide, *color, 0.0, guide.planes.len().min(1)),
             GpuLook::RimLight { guide } => (guide, [0.0; 3], 1.0, guide.planes.len().min(3)),
             GpuLook::VolumetricLight(v) => (&v.coarse, v.color, 2.0, v.coarse.planes.len().min(3)),
+            _ => return Ok(None),
         };
         let guide_tex = upload_planes(device, queue, guide, coarse)?;
         let guide_view = guide_tex.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() });
@@ -357,7 +376,7 @@ impl LightLooks {
 }
 
 /// `area` cut into chunks of at most `side` px a side.
-fn chunks_of(area: Rect, side: u32) -> Vec<Rect> {
+pub(crate) fn chunks_of(area: Rect, side: u32) -> Vec<Rect> {
     let side = i32::try_from(side).unwrap_or(2048).max(1);
     let mut out = Vec::new();
     let mut y = area.y0;
@@ -450,7 +469,7 @@ fn draw(encoder: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, gro
 }
 
 /// A surface's encoded RGB(A) samples as the pass's texels (alpha 1 where there is none).
-fn to_texels(bytes: &[u8], sample: SampleType, alpha: bool, channels: usize) -> Vec<u8> {
+pub(crate) fn to_texels(bytes: &[u8], sample: SampleType, alpha: bool, channels: usize) -> Vec<u8> {
     let ch = channels.max(1);
     match sample {
         SampleType::U8 if alpha && ch == 4 => bytes.to_vec(),
@@ -480,7 +499,7 @@ fn to_texels(bytes: &[u8], sample: SampleType, alpha: bool, channels: usize) -> 
 }
 
 /// The pass's texels (rows `row` bytes apart) back in the surface's encoding. `None` when short.
-fn from_texels(data: &[u8], row: usize, size: [u32; 2], sample: SampleType, alpha: bool, channels: usize) -> Option<Vec<u8>> {
+pub(crate) fn from_texels(data: &[u8], row: usize, size: [u32; 2], sample: SampleType, alpha: bool, channels: usize) -> Option<Vec<u8>> {
     let (w, h) = (size[0] as usize, size[1] as usize);
     let texel = if sample == SampleType::U8 { 4 } else { 16 };
     let ch = channels.max(1);

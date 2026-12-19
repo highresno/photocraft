@@ -25,7 +25,8 @@ pub(crate) struct Star {
     /// Grid size.
     pub n: usize,
     /// RGB pattern, `n × n`, centred, peak (away from the core) about 1.
-    pub rgb: Vec<[f32; 3]>,
+    /// fork(pixel-effects): shared with the GPU job without a copy.
+    pub rgb: Arc<Vec<[f32; 3]>>,
 }
 
 impl Star {
@@ -238,7 +239,7 @@ fn build(blades: u32, roundness: f32, irregular: f32, seed: u32, n: usize) -> St
     for c in &mut rgb {
         *c = c.map(|v| v / top);
     }
-    Star { n, rgb }
+    Star { n, rgb: Arc::new(rgb) }
 }
 
 #[cfg(test)]

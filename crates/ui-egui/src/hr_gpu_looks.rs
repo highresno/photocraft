@@ -1,5 +1,5 @@
-//! fork(pixel-effects): Volumetric Light, Depth Fog and Rim Light on the graphics card
-//! (UPSTREAM.md › Light and retro effects › Light effects on the GPU).
+//! fork(pixel-effects): Volumetric Light, Depth Fog, Rim Light, Glow, Light Leak, Bokeh, Dust and Lens
+//! Flare on the graphics card (UPSTREAM.md › Light and retro effects › Light effects on the GPU).
 //!
 //! [`tick`] installs the GPU pass (`photocraft_gpu::LightLooks`, built once on a thread) into
 //! `photocraft_algo::hr_looks::gpu` while Preferences › Performance › Draw Effects on the Graphics
@@ -127,6 +127,11 @@ fn gpu_label(command: &str) -> Option<&'static str> {
         "filter.render.hrVolumetricLight" => Some("Volumetric Light"),
         "filter.render.hrDepthFog" => Some("Depth Fog"),
         "filter.render.hrRimLight" => Some("Rim Light"),
+        "filter.stylize.hrSmartGlow" => Some("Glow"),
+        "filter.render.hrLightLeak" => Some("Light Leak"),
+        "filter.render.hrBokeh" => Some("Bokeh"),
+        "filter.render.hrDust" => Some("Dust"),
+        "filter.render.hrLensFlare" => Some(looks_gpu::LENS_FLARE),
         _ => None,
     }
 }

@@ -477,6 +477,43 @@ fn mist(c: [f32; 4], light: [f32; 3]) -> [f32; 4] {
     [to_srgb(rgb[0]), to_srgb(rgb[1]), to_srgb(rgb[2]), alpha]
 }
 
+/// fork(pixel-effects): Glow as the graphics card draws it (UPSTREAM.md › Light and retro effects ›
+/// Light effects on the GPU): `s` is prepared (its guide built); `emission`, the finest blur,
+/// `light_up` and `mist` are mirrored in `hr_light_fx.wgsl`.
+pub(crate) fn gpu_job(s: &Settings, extent: Option<Rect>) -> super::gpu::GlowJob {
+    let g = s.guide.0.clone();
+    let (step, w_fine) = match g.as_deref() {
+        Some(g) => (g.step, s.fine_weight(g.step, g.w, g.h)),
+        None => (1.0, 1.0),
+    };
+    let tint = clampf(s.tint, 0.0, 100.0, 0.0) / 100.0;
+    let halo_style = s.style == Style::Halo;
+    let th = to_lin(clampf(s.threshold, 0.0, 100.0, 80.0) / 100.0);
+    let source = match (s.style, if halo_style { Source::Bright } else { s.source }) {
+        (Style::Diffusion, _) => 0,
+        (_, Source::Shape) => 1,
+        (_, Source::Bright) => 2,
+    };
+    super::gpu::GlowJob {
+        guide: g,
+        radii: crate::fxutil::gauss_box_radii(Settings::fine_sigma(step)).map(|r| r as u32),
+        halo: s.reach().ceil() as i32 + 2,
+        extent,
+        w_fine,
+        gain: clampf(s.strength, 0.0, 400.0, 100.0) / 100.0 * s.base_gain(),
+        source,
+        halo_style,
+        diffuse: s.style == Style::Diffusion,
+        over: s.over_shape,
+        tint,
+        t: if halo_style { 0.0 } else { tint },
+        color: s.color.map(|v| to_lin(clampf(v, 0.0, 1.0, 1.0))),
+        red: HALO_RED.map(to_lin),
+        threshold: th,
+        knee: (th * clampf(s.softness, 0.0, 100.0, 50.0) / 100.0).max(1e-4),
+    }
+}
+
 pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
     let n = src.ch;
     let (ow, oh) = (out.width() as usize, out.height() as usize);

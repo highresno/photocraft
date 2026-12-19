@@ -165,7 +165,7 @@ struct Look {
 }
 
 /// The light (r, g, b) of `leak` at document point `(px, py)`.
-fn light(leak: &Leak, c: (f32, f32), r: f32, col: [f32; 3], k: &Look, index: usize, px: f32, py: f32) -> [f32; 3] {
+fn light(leak: &Leak, c: (f32, f32), r: f32, col: [f32; 3], k: &Look, index: usize, (px, py): (f32, f32)) -> [f32; 3] {
     let a = leak.angle.to_radians();
     let (dx, dy) = (px - c.0, py - c.1);
     let (u, v) = (dx * a.cos() + dy * a.sin(), -dx * a.sin() + dy * a.cos());
@@ -201,23 +201,55 @@ fn light(leak: &Leak, c: (f32, f32), r: f32, col: [f32; 3], k: &Look, index: usi
     }
 }
 
-pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
-    let b = ctx.bounds;
-    let (w, h) = (out.width().max(0) as usize, out.height().max(0) as usize);
+fn look(s: &Settings) -> Look {
     let pct = |v: f32, d: f32| clampf(v, 0.0, 100.0, d) / 100.0;
-    let look = Look {
+    Look {
         intensity: clampf(s.intensity, 0.0, 200.0, 100.0) / 100.0,
         soft: pct(s.softness, 0.3),
         prism: if s.prism { pct(s.prism_strength, 0.7) } else { 0.0 },
         width: pct(s.prism_width, 0.4),
         turn: clampf(s.prism_angle, -360.0, 360.0, 0.0).to_radians(),
         seed: s.seed,
-    };
+    }
+}
+
+/// Leak `i`'s colour: from the picture under it (prepared), else the tint.
+fn color(s: &Settings, i: usize) -> [f32; 3] {
+    s.colors.0.as_deref().and_then(|v| v.get(i)).copied().unwrap_or(s.tint).map(|v| clampf(v, 0.0, 1.0, 1.0))
+}
+
+/// fork(pixel-effects): the leaks as the graphics card draws them (UPSTREAM.md › Light and retro
+/// effects › Light effects on the GPU); `light` in `hr_light_fx.wgsl` mirrors [`light`].
+pub(crate) fn gpu_job(s: &Settings, b: Rect) -> (Vec<super::gpu::LeakJob>, super::gpu::LeakLook) {
+    let k = look(s);
+    let leaks = s
+        .leaks
+        .iter()
+        .take(MAX_LEAKS)
+        .enumerate()
+        .map(|(i, leak)| {
+            let c = center(b, leak);
+            super::gpu::LeakJob {
+                center: [c.0, c.1],
+                radius: radius(b, leak),
+                angle: leak.angle.to_radians(),
+                edge: leak.kind == Kind::Edge,
+                color: color(s, i),
+            }
+        })
+        .collect();
+    (leaks, super::gpu::LeakLook { intensity: k.intensity, soft: k.soft, prism: k.prism, width: k.width, turn: k.turn, seed: k.seed })
+}
+
+pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
+    let b = ctx.bounds;
+    let (w, h) = (out.width().max(0) as usize, out.height().max(0) as usize);
+    let look = look(s);
     let mut buf = vec![0.0f32; w * h * 3];
     for (i, leak) in s.leaks.iter().take(MAX_LEAKS).enumerate() {
         let c = center(b, leak);
         let r = radius(b, leak);
-        let col = s.colors.0.as_deref().and_then(|v| v.get(i)).copied().unwrap_or(s.tint).map(|v| clampf(v, 0.0, 1.0, 1.0));
+        let col = color(s, i);
         let reach = r * if leak.kind == Kind::Edge { 3.6 } else { 3.0 };
         let (x0, x1) = (((c.0 - reach).floor() as i32).max(out.x0), ((c.0 + reach).ceil() as i32).min(out.x1));
         let (y0, y1) = (((c.1 - reach).floor() as i32).max(out.y0), ((c.1 + reach).ceil() as i32).min(out.y1));
@@ -229,7 +261,7 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
                 if fade <= 0.0 {
                     continue;
                 }
-                let l = light(leak, c, r, col, &look, i, px, py).map(|v| v * fade);
+                let l = light(leak, c, r, col, &look, i, (px, py)).map(|v| v * fade);
                 let at = ((y - out.y0) as usize * w + (x - out.x0) as usize) * 3;
                 if let Some(px) = buf.get_mut(at..at + 3) {
                     for (p, v) in px.iter_mut().zip(l) {

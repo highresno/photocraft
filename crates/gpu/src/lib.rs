@@ -46,6 +46,7 @@ mod camera_raw;
 mod camera_raw_tone;
 mod fx;
 pub mod health;
+mod hr_light_fx; // fork(pixel-effects): UPSTREAM.md › Light and retro effects › Light effects on the GPU
 mod hr_looks; // fork(pixel-effects): UPSTREAM.md › Light and retro effects › Light effects on the GPU
 pub mod plan;
 mod prefix;
@@ -64,6 +65,7 @@ use photocraft_raster::{Surface, Tile};
 pub use camera_raw::{CAMERA_RAW_SHADER, CameraRawDevelop};
 pub use camera_raw_tone::{CAMERA_RAW_FILTERS_SHADER, CAMERA_RAW_TONE_SHADER};
 pub use health::{DeviceHealth, Fault};
+pub use hr_light_fx::HR_LIGHT_FX_SHADER;
 pub use hr_looks::{HR_LOOKS_SHADER, LightLooks};
 pub use plan::{Kernel, Plan, Role, Unsupported, plan};
 pub use timing::{GpuTimer, GpuTiming};

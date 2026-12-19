@@ -26,6 +26,7 @@ pub mod fog;
 pub mod glitch;
 pub mod glow;
 pub mod gpu;
+mod gpu_jobs;
 pub mod grain;
 mod guide;
 pub mod kit;

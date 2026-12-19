@@ -9,14 +9,14 @@ use photocraft_geom::Rect;
 use photocraft_gpu::LightLooks;
 use photocraft_raster::{Interrupt, Surface};
 
-struct Gpu {
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    pass: LightLooks,
+pub(crate) struct Gpu {
+    pub(crate) device: wgpu::Device,
+    pub(crate) queue: wgpu::Queue,
+    pub(crate) pass: LightLooks,
     _lock: std::sync::MutexGuard<'static, ()>,
 }
 
-fn gpu() -> Option<Gpu> {
+pub(crate) fn gpu() -> Option<Gpu> {
     let lock = crate::GPU_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let required = std::env::var_os("WGPU_BACKEND").is_some();
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
@@ -47,7 +47,7 @@ fn the_shader_validates_without_a_gpu() {
 }
 
 /// A sky-to-ground gradient with a bright patch, and (with alpha) a cut-out subject on the left.
-fn picture(sample: SampleType, alpha: bool, b: Rect) -> Surface {
+pub(crate) fn picture(sample: SampleType, alpha: bool, b: Rect) -> Surface {
     let (w, h) = (b.width() as usize, b.height() as usize);
     let n = if alpha { 4 } else { 3 };
     let mut px = vec![0.0f32; w * h * n];
@@ -72,7 +72,7 @@ fn picture(sample: SampleType, alpha: bool, b: Rect) -> Surface {
 /// Mean difference, largest difference and the share of samples more than 8/255 apart over `r`,
 /// colours premultiplied (a colour under almost
 /// no coverage doesn't show).
-fn diff(a: &Surface, b: &Surface, r: Rect) -> (f32, f32, f32) {
+pub(crate) fn diff(a: &Surface, b: &Surface, r: Rect) -> (f32, f32, f32) {
     let pm = |s: &Surface| -> Vec<f32> {
         let n = s.channels();
         let v = s.read_region(r);
