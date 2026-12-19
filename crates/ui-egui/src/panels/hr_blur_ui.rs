@@ -69,7 +69,6 @@ const FORMS: &[Form] = &[
     Form { command: "filter.blurGallery.spinBlur", main: "blurAngle", range: None, order: &[] },
     Form { command: "filter.blur.radialBlur", main: "amount", range: None, order: &[] },
     Form { command: LENS, main: "radius", range: PX, order: LENS_ORDER },
-    Form { command: "filter.blur.shapeBlur", main: "radius", range: Some((5.0, 1000.0, 10.0)), order: &["shape"] },
     Form { command: "filter.blurGallery.fieldBlur", main: "blur", range: GALLERY, order: &[] },
     Form { command: "filter.blurGallery.irisBlur", main: "blur", range: GALLERY, order: &[] },
     Form { command: "filter.blurGallery.tiltShift", main: "blur", range: GALLERY, order: &["angle", "focus", "transition"] },
@@ -259,7 +258,11 @@ pub(crate) fn passive_hot(ctx: &egui::Context, fields: &Map<String, Value>) -> b
         return true;
     }
     let Some(xf) = ctx.data(|d| d.get_temp::<ViewXform>(xf_id())) else { return false };
-    let hot = pos.is_some_and(|p| crate::blur_pins::hits(fields, &xf, p) || crate::panels::hr_fx_handles::hits(fields, &xf, p));
+    // fork(pixel-effects): Field, Iris and Spin Blur also take a click anywhere on the picture, which adds
+    // a pin there (Magnus 2026-12-19: Field Blur could only keep its one pin without the window).
+    let hot = pos.is_some_and(|p| {
+        crate::blur_pins::hits(fields, &xf, p) || crate::panels::hr_fx_handles::hits(fields, &xf, p) || crate::blur_pins::adds_pin_at(fields, &xf, p)
+    });
     ctx.data_mut(|d| d.insert_temp(grabbed_id(), hot && pressed || (grabbed && down)));
     hot && (!down || pressed)
 }

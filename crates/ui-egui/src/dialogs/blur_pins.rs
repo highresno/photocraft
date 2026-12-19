@@ -710,6 +710,14 @@ fn draw_line(painter: &egui::Painter, a: Pos2, b: Pos2, dash: bool) {
     }
 }
 
+/// fork(pixel-effects): whether a press at screen point `at` would add a pin: a Blur with pins (not
+/// Tilt-Shift's one band), room for another, and `at` on its picture.
+pub(crate) fn adds_pin_at(f: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> bool {
+    let (Some(b), Some(k)) = (bounds(f), kind(f)) else { return false };
+    let doc = xf.to_doc(at);
+    k != Kind::Tilt && pins(f).len() < MAX_PINS && (b[0]..=b[2]).contains(&doc[0]) && (b[1]..=b[3]).contains(&doc[1])
+}
+
 /// Draw the pins over the image while the workspace is open: a dot per pin (filled when
 /// selected) and, round the selected one, its ring with the amount as an arc from the top, and
 /// its outline and handles or Tilt-Shift's lines.
