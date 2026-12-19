@@ -38,7 +38,7 @@ pub(crate) fn hidden(command: &str, key: &str, f: &Map<String, Value>) -> bool {
         TEXT_ART => {
             let kind = choice(f, "type", "ascii");
             match key {
-                "characters" => kind != "custom",
+                "characters" => kind != "custom" && kind != "ascii",
                 "trails" => kind != "codeRain",
                 "color" => choice(f, "colors", "original") != "oneColor",
                 _ => false,

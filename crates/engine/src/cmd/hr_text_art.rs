@@ -42,7 +42,9 @@ pub(crate) fn settings(p: &Value, time: f32) -> text_art::Settings {
     };
     let chars: String = match kind {
         Kind::CodeRain => text_art::CODE_RAIN.into(),
-        Kind::Custom => {
+        // fork(pixel-effects): ASCII uses the characters typed in its Characters field too, when there
+        // are any (Magnus 2026-12-19, UPSTREAM.md › Light effects review).
+        Kind::Custom | Kind::Ascii => {
             let own: String = p.get("characters").and_then(Value::as_str).unwrap_or_default().chars().filter(|c| !c.is_control()).collect();
             // A space always gives the darkest cells somewhere to go.
             if own.trim().is_empty() { text_art::ASCII.into() } else { format!(" {own}") }

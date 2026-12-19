@@ -386,7 +386,7 @@ pub fn specs() -> Vec<CommandSpec> {
             TEXT_ART,
             "Text Art…",
             ["Filter", "Retro"],
-            r##"{"preset":"Default|Code Rain|Terminal|Blocks"="Default","type":"ascii|codeRain|blocks|custom"="ascii","characters":text,"cellSize":4..256=12,"colors":"original|oneColor|green"="original","color":color=#ffffff,"background":color=#000000,"brightness":-100..100=0,"contrast":-100..100=0,"invert":bool=false,"trails":0..100=60,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (the picture drawn in characters; cellSize = row height px. ascii: denser characters for brighter cells; codeRain: falling streams of digits and kana (trails: how much the streams decide what shows); blocks: shade blocks; custom: your own characters, sorted by ink)"##
+            r##"{"preset":"Default|Code Rain|Terminal|Blocks"="Default","type":"ascii|codeRain|blocks|custom"="ascii","characters":text,"cellSize":4..256=12,"colors":"original|oneColor|green"="original","color":color=#ffffff,"background":color=#000000,"brightness":-100..100=0,"contrast":-100..100=0,"invert":bool=false,"trails":0..100=60,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (the picture drawn in characters; cellSize = row height px. ascii: denser characters for brighter cells (the characters typed, when any); codeRain: falling streams of digits and kana (trails: how much the streams decide what shows); blocks: shade blocks; custom: your own characters, sorted by ink)"##
         ),
         cmd!(
             FOG,

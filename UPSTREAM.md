@@ -318,6 +318,9 @@ the same commit. Format:
   Vignette's Color did nothing): `color_picker_ui::follow_inline` does for a form outside a dialog
   what the dialog loop does for `request_field`; called in `panels/hr_fx_props.rs` after
   `filter_dialog::body`. On sync: keep that call if upstream reworks the Properties page.
+- Text Art's Characters field shows for ASCII as well as Custom, and ASCII draws the characters
+  typed there (sorted by ink), else its default set (Magnus 2026-12-19). Files: engine
+  `cmd/hr_text_art.rs`, ui `panels/hr_film_ui.rs`.
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md),
   [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
