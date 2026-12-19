@@ -1435,6 +1435,7 @@ pub(crate) mod hr_json_colour; // fork(pixel-effects): effect colours kept as sw
 pub(crate) mod hr_lights; // fork(pixel-effects): Lighting Effects' light list
 pub(crate) mod hr_lut_ui; // fork(live-effects): Color Lookup's form and Load LUT…
 pub(crate) mod hr_shear_curve; // fork(pixel-effects): Shear's curve editor
+pub(crate) mod hr_displace_ui; // fork(pixel-effects): Displace's Source menu (UPSTREAM.md › Distort effects)
 pub(super) mod filter_preview_ui;
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) mod filter_preview_worker;

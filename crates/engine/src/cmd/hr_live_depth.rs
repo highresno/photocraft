@@ -33,8 +33,9 @@ fn depth_surface<'a>(doc: &'a Document, owner: Option<&'a Layer>, f: &SmartFilte
 }
 
 /// Stage `f`'s depth image over the canvas, when it has one.
+/// fork(pixel-effects): or a Displace's map from its source layer (hr_displace_source).
 pub(crate) fn depth_for(doc: &Document, owner: Option<&Layer>, f: &SmartFilter) -> Option<Arc<algo::Image>> {
-    depth_surface(doc, owner, f).map(|s| Arc::new(algo::Image::read(s, doc.bounds())))
+    depth_surface(doc, owner, f).map(|s| Arc::new(algo::Image::read(s, doc.bounds()))).or_else(|| crate::cmd::hr_displace_source::map_for(doc, owner, f))
 }
 
 /// Restores the previous depth when dropped.
@@ -54,6 +55,11 @@ pub(crate) fn scope(depth: Option<Arc<algo::Image>>) -> Scope {
 
 /// A Lens Blur without a depth image takes the one in scope.
 pub(crate) fn fill(fp: &mut algo::FilterParams) {
+    // fork(pixel-effects): a Displace with a source layer takes its map (hr_displace_source).
+    if matches!(fp, algo::FilterParams::Displace { .. }) {
+        crate::cmd::hr_displace_source::fill(fp, DEPTH.with(|d| d.borrow().clone()));
+        return;
+    }
     if let algo::FilterParams::LensBlur { depth_map, .. } = fp
         && depth_map.is_none()
     {
@@ -68,6 +74,10 @@ pub(crate) fn stack_key(doc: &Document, id: LayerId) -> [u8; 32] {
     let mut h = blake3::Hasher::new();
     let mut any = false;
     for f in sm.smart_filters.iter().filter(|f| f.visible) {
+        if let Some(k) = crate::cmd::hr_displace_source::key(doc, Some(l), f) {
+            any = true;
+            h.update(&k);
+        }
         if let Some(s) = depth_surface(doc, Some(l), f) {
             any = true;
             h.update(s.default_bytes());
@@ -87,6 +97,9 @@ pub(crate) fn stack_key(doc: &Document, id: LayerId) -> [u8; 32] {
 /// fork(live-effects): the depth stage `f` reads, as a fingerprint for its stage key, so a
 /// partial re-render (hr_incremental) never reuses a result from another depth.
 pub(crate) fn filter_depth_key(doc: &Document, owner: Option<&Layer>, f: &SmartFilter) -> Option<[u8; 32]> {
+    if let Some(k) = crate::cmd::hr_displace_source::key(doc, owner, f) {
+        return Some(k);
+    }
     let s = depth_surface(doc, owner, f)?;
     let mut h = blake3::Hasher::new();
     h.update(s.default_bytes());

@@ -365,7 +365,9 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
                 // fork(pixel-effects): a live Lens Blur reads its alpha-channel depth at every render (hr_live_depth).
                 let params = match &fp {
                     FilterParams::Displace { map: Some(map), .. }
-                        if photocraft_io::smart_map::displace_embedded_map(&params).is_none() && crate::filters_ext::map_path(&params).is_none() =>
+                        if photocraft_io::smart_map::displace_embedded_map(&params).is_none() && crate::filters_ext::map_path(&params).is_none()
+                            // fork(pixel-effects): a source layer is read live at every render (hr_displace_source)
+                            && params.get(crate::cmd::hr_displace_source::SOURCE_LAYER).is_none() =>
                     {
                         photocraft_io::smart_map::displace_embed_map(&params, map)
                             .ok_or_else(|| EngineError::Other("Displace: the displacement map is too large to keep in a live filter".into()))?

@@ -132,6 +132,7 @@ pub(crate) mod hr_genfill_prep; // fork(generative-fill): Generative Fill input 
 pub mod hr_live_async; // fork(live-effects): slow live Effects render in the background
 pub mod hr_live_draft; // fork(live-effects): rough Effects while dragging
 pub(crate) mod hr_live_depth; // fork(pixel-effects): live Lens Blur depth
+pub mod hr_displace_source; // fork(pixel-effects): live Displace from a layer (UPSTREAM.md › Distort effects)
 pub mod hr_mask_transfer; // fork(masks): one mask behaviour everywhere
 pub mod hr_mask_options; // fork(masks): one mask system
 pub mod hr_pathfinder_cmds; // fork(vector-panels): Pathfinder on vector shapes (UPSTREAM.md › Merge Shapes panel)

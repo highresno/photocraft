@@ -230,6 +230,9 @@ pub(super) fn set_filter_params(s: &mut Session, p: &Value) -> Result<Value> {
     // negative `mapDocument` (the dialog's "None"), names no map.
     let new_map_asked = crate::filters_ext::map_document(&new).is_some();
     let new_path = crate::filters_ext::map_path(&new).is_some();
+    // fork(pixel-effects): a source layer chosen in Properties replaces any map from a file (hr_displace_source).
+    // `-1` (None) drops it too; `-2` keeps the image the form shows.
+    let new_source = new.get(crate::cmd::hr_displace_source::SOURCE_LAYER).is_some_and(|v| v.as_u64().is_some() || v.as_i64() == Some(-1));
     let (displace, shape_params) = {
         let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
         let sm = stack(doc, layer_param(s, p)?)?; // fork(live-effects): live filters
@@ -280,6 +283,13 @@ pub(super) fn set_filter_params(s: &mut Session, p: &Value) -> Result<Value> {
                     .ok_or_else(|| bad(CMD, "the displacement map is too large to keep in a Smart Object's filter"))?;
             } else if new_path {
                 f.params = photocraft_io::smart_map::displace_without_map(&f.params);
+            } else if new_source {
+                f.params = photocraft_io::smart_map::displace_without_map(&f.params);
+                if let Some(o) = f.params.as_object_mut() {
+                    for k in ["mapPath", "mapDocument", "mapLayer", "mapName"] {
+                        o.remove(k);
+                    }
+                }
             }
         }
         // Authorize the underlying command with the complete merged params, including paths

@@ -209,7 +209,7 @@ fn is_pixel_param_of(command: &str, key: &str) -> bool {
         return true;
     }
     is_pixel_param(key)
-        && !matches!((command, key), ("filter.render.tree" | "filter.render.pictureFrame", "size") | ("filter.lensCorrection", "horizontal" | "vertical"))
+        && !matches!((command, key), ("filter.render.tree" | "filter.render.pictureFrame", "size") | ("filter.lensCorrection" | "filter.distort.displace", "horizontal" | "vertical"))
 }
 
 /// Filters whose features have a fixed size in document pixels that no dialog parameter scales:
@@ -662,6 +662,7 @@ pub(crate) fn fields_for(app: &mut PhotocraftApp, command: &str) -> Option<Map<S
     {
         fields.extend(centre);
     }
+    crate::dialogs::hr_displace_ui::init(app, command, &mut fields); // fork(pixel-effects): UPSTREAM.md › Distort effects
     if photocraft_engine::channel_cmds::follows_target(command) {
         if app.filter_mask_targeted() && app.follows_effect_mask(command) {
             // fork(live-effects): filters add an effect
@@ -1245,7 +1246,10 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     // documents, text), so their controls line up in any panel width (Magnus, 2026-12-19).
     let rows = crate::panels::hr_blur_ui::arrange(&cmd, parse_spec(&spec));
     let row_labels: Vec<String> =
-        rows.iter().filter(|p| matches!(p.kind, Kind::Choice { .. } | Kind::Document | Kind::Text)).map(|p| label(&p.key)).collect();
+        rows.iter()
+            .filter(|p| matches!(p.kind, Kind::Choice { .. } | Kind::Document | Kind::Text | Kind::Int { .. }) || crate::dialogs::hr_displace_ui::is_source(&cmd, &p.key))
+            .map(|p| if crate::dialogs::hr_displace_ui::is_source(&cmd, &p.key) { tl!("Source").to_string() } else { label(&p.key) })
+            .collect();
     let refs: Vec<&str> = row_labels.iter().map(String::as_str).collect();
     let col = crate::widgets::label_column_width(ui, &refs, 0.0, (ui.available_width() * 0.4).max(60.0));
     for p in rows {
@@ -1266,6 +1270,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         }
         if !crate::panels::hr_blur_ui::section(ui, &cmd, &p.key) {
             continue; // fork(pixel-effects): Lens's folded groups (UPSTREAM.md › One Blur effect)
+        }
+        if crate::dialogs::hr_displace_ui::hidden(&cmd, &p.key) {
+            continue; // fork(pixel-effects): the Source menu stands for them (UPSTREAM.md › Distort effects)
         }
         if crate::dialogs::hr_lut_ui::hidden(&cmd, &p.key) {
             continue; // fork(live-effects): Color Lookup without its text fields (UPSTREAM.md › Adjustments cleanup)
@@ -1497,6 +1504,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             // fork(pixel-effects): Clouds, Fibers, Tiles and Pointillize colours get a swatch (hr_json_colour).
             // fork(pixel-effects): Shear's curve gets its editor (hr_shear_curve).
             Kind::Json if cmd == crate::dialogs::hr_lights::LIGHTING && p.key == "lights" => crate::dialogs::hr_lights::sync(f),
+            Kind::Json if cmd == crate::dialogs::hr_displace_ui::DISPLACE && p.key == "sourceLayer" => crate::dialogs::hr_displace_ui::source_row(ui, f, col),
             Kind::Json if cmd == crate::dialogs::hr_shear_curve::SHEAR && p.key == "points" => crate::dialogs::hr_shear_curve::row(ui, f),
             Kind::Json if crate::dialogs::hr_json_colour::is_colour(&p.key) => crate::dialogs::hr_json_colour::row(ui, f, &p.key, &label(&p.key)),
             Kind::Json => {}
@@ -1546,14 +1554,19 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             }
             Kind::Int { default } => {
                 let mut v = f.get(&p.key).and_then(Value::as_f64).unwrap_or(default as f64) as f32;
+                // fork(pixel-effects): in the label column like the other rows, field at the right
+                // (Offset's Horizontal/Vertical; UPSTREAM.md › Distort effects).
+                let unit = if is_pixel_param_of(&cmd, &p.key) { "px" } else { "" };
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(label(&p.key)).color(t.text_dim));
-                    crate::widgets::value_field(ui, &mut v, -30000.0..=30000.0, "", 80.0).accessible_name(label(&p.key));
-                    // A seed gets a fresh random value in one click (#5710): Clouds, Add Noise,
-                    // Fibers… then render a new pattern, as each run of Photoshop's does.
-                    if p.key == "seed" && ui.button(tl!("Random")).clicked() {
-                        v = random_seed(ui.input(|i| i.time).to_bits(), v as i64) as f32;
-                    }
+                    crate::widgets::column_label(ui, &label(&p.key), col);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // A seed gets a fresh random value in one click (#5710): Clouds, Add Noise,
+                        // Fibers… then render a new pattern, as each run of Photoshop's does.
+                        if p.key == "seed" && crate::widgets::secondary_button(ui, tl!("Random"), 0.0).clicked() {
+                            v = random_seed(ui.input(|i| i.time).to_bits(), v as i64) as f32;
+                        }
+                        crate::widgets::value_field(ui, &mut v, -30000.0..=30000.0, unit, 80.0).accessible_name(label(&p.key));
+                    });
                 });
                 f.insert(p.key, json!(v.round() as i64));
             }
@@ -1604,6 +1617,8 @@ pub fn params_of(f: &Map<String, Value>) -> Value {
 /// (#5806). Photoshop asks for the displacement map file after OK; so does PhotoCraft.
 pub(crate) fn needs_displace_map(command: &str, params: &Value) -> bool {
     command == "filter.distort.displace"
+        // fork(pixel-effects): a Displace with a Source menu (a layer, or none yet) asks for no file (UPSTREAM.md › Distort effects)
+        && params.get("sourceLayer").is_none()
         && params.get("mapPath").and_then(Value::as_str).is_none_or(|p| p.trim().is_empty())
         && params.get("mapDocument").and_then(Value::as_i64).is_none_or(|i| i < 0)
 }

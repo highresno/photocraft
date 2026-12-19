@@ -383,8 +383,11 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
             } else {
                 crate::filter_dialog::body(ui, &mut state.fields);
                 // fork(live-effects): Color Lookup's Load LUT… writes the picked file to the effect (UPSTREAM.md › Adjustments cleanup)
-                if state.fields.remove(crate::dialogs::BROWSE_FIELD).is_some() && filter.command == crate::dialogs::hr_lut_ui::COLOR_LOOKUP {
-                    crate::dialogs::hr_lut_ui::load_into_effect(app, layer_id, index);
+                match state.fields.remove(crate::dialogs::BROWSE_FIELD) {
+                    Some(_) if filter.command == crate::dialogs::hr_lut_ui::COLOR_LOOKUP => crate::dialogs::hr_lut_ui::load_into_effect(app, layer_id, index),
+                    // fork(pixel-effects): Displace's Source › Browse… (UPSTREAM.md › Distort effects)
+                    Some(_) if filter.command == crate::dialogs::hr_displace_ui::DISPLACE => crate::dialogs::hr_displace_ui::browse_into_effect(app, layer_id, index),
+                    _ => {}
                 }
                 if crate::panels::hr_fx_handles::owns(&state.fields) {
                     ui.add_space(4.0);

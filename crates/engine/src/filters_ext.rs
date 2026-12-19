@@ -570,6 +570,16 @@ pub(crate) fn resolve(s: &Session, fp: &mut FilterParams, p: &Value) -> Result<(
     if map.is_some() {
         return Ok(());
     }
+    // fork(pixel-effects): a Displace reading another layer renders its map from it; one whose source
+    // is not chosen yet moves nothing (UPSTREAM.md › Distort effects).
+    if p.get(crate::cmd::hr_displace_source::SOURCE_LAYER).is_some() {
+        if let Some(st) = s.active() {
+            let owner = crate::commands::layer_param(s, p).ok().and_then(|id| st.doc.layer(id));
+            let f = photocraft_doc::SmartFilter { command: "filter.distort.displace".into(), params: p.clone(), blend: photocraft_doc::BlendMode::Normal, opacity: 1.0, visible: true };
+            *map = crate::cmd::hr_displace_source::map_for(&st.doc, owner, &f);
+        }
+        return Ok(());
+    }
     let layer = p.get("mapLayer").and_then(Value::as_u64);
     let img = if let Some(path) = map_path(p) {
         map_from_path(path, layer)?
@@ -609,7 +619,7 @@ pub(crate) fn map_document(p: &Value) -> Option<&Value> {
 const MAX_MAP_FILE_BYTES: u64 = 512 << 20;
 
 /// Displace's map read from a file (flattened, or its `mapLayer`).
-fn map_from_path(path: &str, layer: Option<u64>) -> Result<Option<algo::Image>> {
+pub(crate) fn map_from_path(path: &str, layer: Option<u64>) -> Result<Option<algo::Image>> {
     let bytes =
         crate::allocation::read_file_within(path, MAX_MAP_FILE_BYTES).map_err(|e| EngineError::Other(format!("cannot read displacement map `{path}`: {e}")))?;
     let imported = crate::file_cmds::import(path, &bytes).map_err(|e| EngineError::Other(format!("cannot open displacement map `{path}`: {e}")))?;
@@ -796,7 +806,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.distort.displace",
             "Displace…",
             ["Filter", "Distort"],
-            r##"{"horizontal":-999..999=10,"vertical":-999..999=10,"fit":"stretch|tile","undefinedAreas":"repeat|wrap","mapDocument":doc,"mapPath":text,"mapLayer":json}"##
+            r##"{"horizontal":-999..999=10,"vertical":-999..999=10,"fit":"stretch|tile","undefinedAreas":"repeat|wrap","sourceLayer":json,"mapDocument":doc,"mapPath":text,"mapLayer":json,"mapName":text}"##
         ),
         cmd!("filter.distort.shear", "Shear…", ["Filter", "Distort"], r##"{"amount":-100..100=0,"undefinedAreas":"wrap|repeat","points":json}"##),
         cmd!(
