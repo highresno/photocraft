@@ -33,6 +33,9 @@ fn points(fields: &Map<String, Value>) -> Vec<(usize, f64, f64)> {
     if let Some([c, e]) = vignette_points(fields) {
         return vec![(0, c[0], c[1]), (4, e[0], e[1])];
     }
+    if let Some(y) = super::hr_film_ui::vhs_band(fields) {
+        return vec![(0, 0.5, y)]; // fork(pixel-effects): VHS's first tracking band (UPSTREAM.md › Camera and retro effects)
+    }
     PAIRS.iter().enumerate().filter_map(|(i, (x, y))| Some((i, num(x)?, num(y)?))).collect()
 }
 
@@ -122,6 +125,12 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
     if let Some([s, e]) = progressive_points(f) {
         let (s, e) = if i == 3 { ([fx, fy], e) } else { (s, [fx, fy]) };
         set_progressive(f, b, s, e);
+        ctx.request_repaint();
+        return true;
+    }
+    if super::hr_film_ui::vhs_band(f).is_some() {
+        // fork(pixel-effects): the band only moves up and down.
+        f.insert("bandPosition".into(), json!(round(fy)));
         ctx.request_repaint();
         return true;
     }
@@ -347,6 +356,10 @@ pub(crate) fn draw(fields: &Map<String, Value>, painter: &egui::Painter, xf: &Vi
         let pts: Vec<Pos2> = doc_pts.into_iter().map(|p| screen(xf, p)).collect();
         painter.add(egui::Shape::line(pts.clone(), dark));
         painter.add(egui::Shape::line(pts, light));
+    }
+    // fork(pixel-effects): VHS's tracking band, a line across the picture.
+    if let Some(y) = super::hr_film_ui::vhs_band(fields) {
+        segment(painter, screen(xf, to_doc(b, 0.0, y)), screen(xf, to_doc(b, 1.0, y)));
     }
     let held = fields.get("__hrHandle").and_then(Value::as_u64).map(|i| i as usize);
     for (i, _, _) in &pts {

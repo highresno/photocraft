@@ -38,6 +38,7 @@ mod sprites;
 pub mod text_art;
 pub mod tonal;
 pub mod vhs;
+mod vhs_osd;
 pub mod vignette;
 pub mod volumetric;
 

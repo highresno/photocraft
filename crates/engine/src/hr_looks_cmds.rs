@@ -257,13 +257,41 @@ pub(crate) fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
         }
         VHS => {
             let d = vhs::Settings::default();
+            let b = |k: &str, v: bool| p.get(k).and_then(Value::as_bool).unwrap_or(v);
             Look::Vhs(vhs::Settings {
+                mode: match s(p, "mode", "play") {
+                    "pause" => vhs::Mode::Pause,
+                    "fastForward" => vhs::Mode::FastForward,
+                    _ => vhs::Mode::Play,
+                },
+                quality: match s(p, "tapeQuality", "SP") {
+                    "LP" => vhs::Quality::Lp,
+                    "EP" => vhs::Quality::Ep,
+                    _ => vhs::Quality::Sp,
+                },
                 bleed: f(p, "bleed", d.bleed),
+                color_delay: f(p, "colorDelay", d.color_delay),
                 softness: f(p, "softness", d.softness),
-                noise: f(p, "noise", d.noise),
-                tracking: f(p, "tracking", d.tracking),
-                wobble: f(p, "wobble", d.wobble),
+                sharpen: f(p, "sharpen", d.sharpen),
+                color_noise: f(p, "colorNoise", d.color_noise),
                 fade: f(p, "fade", d.fade),
+                noise: f(p, "noise", d.noise),
+                dropouts: f(p, "dropouts", d.dropouts),
+                wobble: f(p, "wobble", d.wobble),
+                jitter: f(p, "jitter", d.jitter),
+                interlace: b("interlace", d.interlace),
+                tracking: f(p, "tracking", d.tracking),
+                bands: f(p, "bands", d.bands),
+                band_height: f(p, "bandHeight", d.band_height),
+                band_position: f(p, "bandPosition", d.band_position),
+                head_switching: f(p, "headSwitching", d.head_switching),
+                switch_height: f(p, "switchHeight", d.switch_height),
+                on_screen_text: b("onScreenText", d.on_screen_text),
+                show_counter: b("showCounter", d.show_counter),
+                show_date: b("showDate", d.show_date),
+                date: s(p, "date", "").chars().take(40).collect(),
+                clock: s(p, "clock", "").chars().take(40).collect(),
+                text_size: f(p, "textSize", d.text_size),
                 seed: f(p, "seed", d.seed),
                 time: time(p),
             })
@@ -380,7 +408,7 @@ pub fn specs() -> Vec<CommandSpec> {
             VHS,
             "VHS…",
             ["Filter", "Retro"],
-            r##"{"preset":"Default|Clean|Worn|Broken"="Default","bleed":0..100=40,"softness":0..100=40,"noise":0..100=25,"tracking":0..100=30,"wobble":0..100=20,"fade":0..100=30,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (old video tape: colour bleeding sideways, soft picture, tape noise, a rolling tracking band, wavering rows and faded colours)"##
+            r##"{"preset":"Default|Clean|Home Video|Worn|Fast Forward|Paused|Broken"="Default","mode":"play|pause|fastForward"="play","tapeQuality":"SP|LP|EP"="SP","bleed":0..100=40,"colorDelay":0..100=30,"softness":0..100=40,"sharpen":0..100=40,"colorNoise":0..100=20,"fade":0..100=30,"noise":0..100=25,"dropouts":0..100=15,"wobble":0..100=20,"jitter":0..100=10,"interlace":bool=false,"tracking":0..100=40,"bands":0..5=1,"bandHeight":0..100=30,"bandPosition":0..1=0.8,"headSwitching":0..100=50,"switchHeight":0..100=30,"onScreenText":bool=false,"showCounter":bool=true,"showDate":bool=true,"date":text,"clock":text,"textSize":1..100=40,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (old video tape. mode: play, pause (noise bars, one field shown twice) or fastForward (many thin rolling bands). tapeQuality: SP/LP/EP, slower tape = softer and noisier. Signal: bleed = colour blurred sideways, colorDelay = colour lagging right, softness, sharpen = the tape's halo at edges, colorNoise, fade. Tape: noise = grain and snow streaks, dropouts = long white lines, wobble = rows waver, jitter = the frame hops, interlace. Tracking: 0–5 bands of torn rows and snow, the first at bandPosition (0–1 down the picture), the others where seed puts them; animated they roll. headSwitching: the ragged bottom strip, switchHeight its height. onScreenText: status (PLAY/PAUSE/FF) and tape speed top left, counter top right, clock and date bottom left (empty = AM 12:00 and JAN. 01 1996). animate: everything moves every frame in Animation mode)"##
         ),
         cmd!(
             TEXT_ART,

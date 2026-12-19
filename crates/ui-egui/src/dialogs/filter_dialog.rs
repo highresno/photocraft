@@ -871,7 +871,8 @@ pub(crate) fn source_label(key: &str) -> String {
         return "Black Point Compensation".into();
     }
     // A name that already reads as text ("iPhone 14 Pro Max", "Web 1920") is not camelCase.
-    if key.contains(' ') {
+    // fork(pixel-effects): nor is an abbreviation in capitals (VHS's "SP", "LP", "EP").
+    if key.contains(' ') || (key.len() > 1 && key.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())) {
         return key.to_string();
     }
     // camelCase → "Camel Case"
@@ -1300,6 +1301,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         }
         if !crate::panels::hr_blur_ui::section(ui, &cmd, &p.key) {
             continue; // fork(pixel-effects): Lens's folded groups (UPSTREAM.md › One Blur effect)
+        }
+        if !crate::panels::hr_film_ui::section(ui, &cmd, &p.key) {
+            continue; // fork(pixel-effects): VHS's folded groups (UPSTREAM.md › Camera and retro effects)
         }
         if crate::dialogs::hr_displace_ui::hidden(&cmd, &p.key) {
             continue; // fork(pixel-effects): the Source menu stands for them (UPSTREAM.md › Distort effects)

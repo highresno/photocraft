@@ -60,7 +60,8 @@ with `"destructive": true` edits pixels.
   colour; Roundness −100 rounded rectangle … 100 circle) and **Film Grain** (soft clumps of a size,
   Roughness, Color Grain, more in the midtones; the gallery's old Film Grain is only in Classic ›
   Filter Gallery). **Retro**: **Glitch** (Slices, RGB Split, Blocks, Jitter; each off at 0; Seed
-  with the form's Random button), **VHS** (bleed, softness, noise, tracking band, wobble, fade) and
+  with the form's Random button), **VHS** (Mode Play/Pause/Fast Forward, Tape Quality SP/LP/EP; Signal, Tape, Tracking with 0–5
+  bands and a band handle, Head Switching, On-Screen Text; settings in folding groups) and
   **Text Art** (ASCII, Code Rain, Blocks, Custom characters; colours from the picture, one colour
   or green; was Dither's ASCII style, old files convert). **Light**: **Depth Fog** (distance from
   the depth model, or a gradient with near/far handles; colour from the far parts of the picture).

@@ -5567,6 +5567,29 @@ the same commit. Format:
   Film Grain leaves the Effects menu (`REMOVED` in `menus/hr_effects_layout.rs`) and stays in the
   Filter Gallery.
 
+
+### VHS made convincing (since 2026-12-19)
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
+- What: VHS rebuilt after Red Giant Universe VHS, Sapphire VHS Damage and ntsc-rs. Mode (Play,
+  Pause = noise bars and one field twice, Fast Forward = many thin rolling bands), Tape Quality
+  (SP/LP/EP). Signal: Bleed, Color Delay, Softness, Sharpen (tape halo), Color Noise, Fade. Tape:
+  Noise (stretched grain + snow streaks with tails), Dropouts, Wobble, Jitter (frame hop),
+  Interlace. Tracking: 0–5 bands, Band Height, Band Position (the first band; a line handle on the
+  image), the others placed by Seed; the picture bends into each band; animated they roll,
+  flicker and come and go. Head Switching (ragged bottom strip) + its height. On-Screen Text
+  (off by default): PLAY/PAUSE/FF and tape speed, counter, clock and date in our own 5 × 7
+  letters, recorded on the tape so they bleed and tear. Settings fold into groups. Presets:
+  Default, Clean, Home Video, Worn, Fast Forward, Paused, Broken. Old VHS effects open with the
+  new defaults (they gain head switching, sharpen etc.).
+- Why: Magnus 2026-12-19 (thread "Make the VHS effect convincing"): the old VHS was limited, its
+  tracking band always in the same place. He picked: Seed + drag handle, Play/Pause/Fast
+  Forward, on-screen text.
+- Files: algo `hr_looks/vhs.rs` (rewritten, row-based with running sums), `hr_looks/vhs_osd.rs`
+  (own), `hr_looks/mod.rs`; engine `hr_looks_cmds.rs` (params + spec), `cmd/hr_fx_presets.rs`;
+  ui-egui `panels/hr_film_ui.rs` (hidden fields, `section`, `vhs_band`), `panels/hr_fx_handles.rs`
+  (band handle + line), `dialogs/filter_dialog.rs` (section hook; all-capitals choice names such
+  as "SP" stay as written).
+- On sync: all ours except the two small hooks in `filter_dialog.rs` (`// fork(pixel-effects)`).
 ### Effects menu (since 2026-12-07)
 - What: the Filter menu is called **Effects** in the menu bar, the macOS menu and Search (every
   filter in it adds a live Effect). Internally the menu path stays "Filter", so catalogue rows,
