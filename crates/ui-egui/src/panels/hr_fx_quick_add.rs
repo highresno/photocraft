@@ -54,6 +54,17 @@ fn adds_live(app: &PhotocraftApp, command: &str) -> bool {
 /// Run `command` (asked for with no params) as a new live effect, if it becomes one; `None` leaves
 /// it to its dialog as before.
 pub(crate) fn intercept(app: &mut PhotocraftApp, ctx: &egui::Context, command: &str, params: &Value) -> Option<Result<Value, String>> {
+    intercept_as(app, ctx, command, params, None)
+}
+
+/// [`intercept`] for a new Blur that starts as type `blur_type` (Search's per-type rows).
+pub(crate) fn intercept_as(
+    app: &mut PhotocraftApp,
+    ctx: &egui::Context,
+    command: &str,
+    params: &Value,
+    blur_type: Option<&str>,
+) -> Option<Result<Value, String>> {
     if !params.as_object().is_none_or(serde_json::Map::is_empty) || !adds_live(app, command) {
         return None;
     }
@@ -62,6 +73,9 @@ pub(crate) fn intercept(app: &mut PhotocraftApp, ctx: &egui::Context, command: &
     let before = stage_ids(st.doc.layer(layer).and_then(|l| l.filter_stack()));
     let dialog = if crate::adjust_dialog::has_dialog(command) { crate::adjust_dialog::open(app, command) } else { crate::filter_dialog::open(app, command) };
     let Some(dialog) = dialog else { return Some(Err("no document".into())) };
+    if let Some(key) = blur_type {
+        super::hr_blur_ui::preset_dialog(app, dialog, key); // fork(pixel-effects): UPSTREAM.md › One Blur effect
+    }
     // The filter preview a dialog starts is never shown: the effect itself is live.
     let r = crate::dialogs::confirm(app, dialog);
     if r.is_ok() {

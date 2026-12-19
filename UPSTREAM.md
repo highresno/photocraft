@@ -5547,6 +5547,15 @@ the same commit. Format:
   fraction`), so halfway round the ring is halfway along the slider (about 31 px), not 500 px.
   Spin stays linear on both. Files: `dialogs/blur_pins.rs`, `widgets/hr_log_row.rs`,
   `widgets.rs`, `blur_pins_tests.rs`.
+- A Search row per type (2026-12-19, Magnus: "søker jeg zoom blur så er det den som blir valgt i
+  blur dropdownen"; the one row with aliases found Blur but showed only "Blur  Effects" and added
+  a Gaussian). Search lists each type as "Blur  Effects › Blur › <Type>" (id `<Blur id>#<key>`,
+  so favorites and Recent keep it); picking it adds a Blur with that type already set in the
+  dialog before it is confirmed (one History step, as if picked in the Type dropdown). The types'
+  other names moved from the Blur row to `hr_labels::BLUR_TYPES`. Files: `hr_search.rs`
+  (`type_rows`, `split_type`, `invoke`), `dialogs/hr_palette.rs` (`entries`),
+  `panels/hr_fx_quick_add.rs` (`intercept_as`), `panels/hr_blur_ui.rs` (`preset_dialog`),
+  `hr_labels.rs`. On sync: nothing upstream; a new type gets a `BLUR_TYPES` row (a test checks).
 
 ### Camera and retro effects (since 2026-12-17)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)

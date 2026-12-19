@@ -119,6 +119,42 @@ pub(crate) fn extras(in_menus: &HashSet<String>) -> Vec<Extra> {
         .collect()
 }
 
+/// fork(pixel-effects): a Blur type listed as its own Search row (UPSTREAM.md › One Blur effect).
+pub(crate) struct TypeRow {
+    /// `<Blur's id>#<type key>`, so favorites and Recent keep it apart from the Blur itself.
+    pub id: String,
+    pub key: &'static str,
+    /// The type's name, the last step of the row's path ("Effects › Blur › Zoom").
+    pub label: &'static str,
+}
+
+/// Search's rows for the types of command `id`: every Blur type for the one Blur, none otherwise.
+pub(crate) fn type_rows(id: &str) -> Vec<TypeRow> {
+    use photocraft_engine::cmd::hr_blur;
+    if id != hr_blur::GAUSSIAN {
+        return Vec::new();
+    }
+    hr_blur::TYPES.iter().map(|t| TypeRow { id: format!("{id}#{}", t.key), key: t.key, label: t.label }).collect()
+}
+
+/// The command and type key of a [`type_rows`] id.
+pub(crate) fn split_type(id: &str) -> Option<(&str, &str)> {
+    let (base, key) = id.split_once('#')?;
+    type_rows(base).iter().any(|t| t.key == key).then_some((base, key))
+}
+
+/// Runs a [`type_rows`] pick: a new Blur already of that type, as if picked in its Type dropdown.
+fn invoke_type(app: &mut PhotocraftApp, ctx: &egui::Context, base: &str, key: &str) -> Result<Value, String> {
+    let empty = json!({});
+    if let Some(r) = crate::panels::hr_fx_quick_add::intercept_as(app, ctx, base, &empty, Some(key)) {
+        return r;
+    }
+    // Not a live effect here (a mask is targeted): its dialog, set to the type.
+    let dialog = crate::filter_dialog::open(app, base).ok_or("no document is open")?;
+    crate::panels::hr_blur_ui::preset_dialog(app, dialog, key);
+    Ok(json!({"dialog": dialog}))
+}
+
 /// Why command `id` can't run now, for its greyed search row; `None` when nobody says.
 pub(crate) fn hint(app: &PhotocraftApp, id: &str) -> Option<String> {
     if hr_vector_fx_list::contains(id) {
@@ -136,6 +172,9 @@ pub(crate) fn hint(app: &PhotocraftApp, id: &str) -> Option<String> {
 /// Generative Fill (its dialog) and Export Video (the Export video menu's last choices). `None`
 /// leaves `id` to the usual dispatch.
 pub(crate) fn invoke(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
+    if let Some((base, key)) = split_type(id) {
+        return Some(invoke_type(app, ctx, base, key));
+    }
     if let Some(m) = Mode::from_command(id) {
         hr_anim::set_mode(app, m);
         return Some(Ok(json!({"mode": m.label()})));
@@ -191,6 +230,15 @@ mod tests {
             assert!(extras.iter().any(|x| x.id == e.command), "{} missing from Search", e.command);
         }
         assert!(extras.iter().any(|x| x.id == "vector.fx.roughen"));
+    }
+
+    #[test]
+    fn every_blur_type_has_a_row() {
+        let rows = type_rows(photocraft_engine::cmd::hr_blur::GAUSSIAN);
+        assert_eq!(rows.len(), photocraft_engine::cmd::hr_blur::TYPES.len());
+        assert_eq!(split_type("filter.blur.gaussianBlur#zoom"), Some(("filter.blur.gaussianBlur", "zoom")));
+        assert_eq!(split_type("filter.blur.gaussianBlur#nope"), None);
+        assert!(type_rows("filter.distort.wave").is_empty());
     }
 
     #[test]

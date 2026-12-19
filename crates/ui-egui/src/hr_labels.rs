@@ -38,6 +38,30 @@ const fn aka(id: &'static str, aliases: &'static [&'static str]) -> Feature {
     Feature { id, name: None, aliases }
 }
 
+/// fork(pixel-effects): other names of each Blur type (by `hr_blur::TYPES` key), so Search's row
+/// "Blur  Effects › Blur › Zoom" is found by "Zoom Blur", "Radial Blur" and so on.
+pub(crate) const BLUR_TYPES: &[(&str, &[&str])] = &[
+    ("gaussian", &["Gaussian Blur", "Gaussian"]),
+    ("box", &["Box Blur"]),
+    ("surface", &["Surface Blur"]),
+    ("smart", &["Smart Blur"]),
+    ("average", &["Average Blur", "Average"]),
+    ("motion", &["Motion Blur", "Motion", "Directional Blur"]),
+    ("path", &["Path Blur"]),
+    ("spin", &["Spin Blur", "Radial Blur", "Rotational Blur"]),
+    ("zoom", &["Zoom Blur", "Radial Blur", "Radial Zoom"]),
+    ("lens", &["Lens Blur", "Bokeh", "Depth of Field", "Defocus", "Camera Lens Blur"]),
+    ("field", &["Field Blur"]),
+    ("iris", &["Iris Blur"]),
+    ("tiltShift", &["Tilt-Shift", "Tilt Shift", "Tilt-Shift Blur"]),
+    ("progressive", &["Progressive Blur", "Gradient Blur", "Variable Blur"]),
+];
+
+/// The other names Search finds Blur type `key` by.
+pub(crate) fn blur_type_aliases(key: &str) -> Vec<&'static str> {
+    BLUR_TYPES.iter().find(|(k, _)| *k == key).map(|(_, a)| a.to_vec()).unwrap_or_default()
+}
+
 /// Every feature with a name of Magnus's or search aliases. Rename: change `name` (the old name of
 /// ours goes; other apps' names stay in `aliases`). Search ranks an exact alias like an exact name.
 pub(crate) const FEATURES: &[Feature] = &[
@@ -80,39 +104,9 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("image.adjustments.curves", &["Tone Curve", "RGB Curves", "Auto Tone", "Auto Contrast", "Auto Color"]),
     aka("image.adjustments.colorLookup", &["LUT", "3D LUT", "Color Grade", "Look"]),
     aka("image.adjustments.blackWhite", &["Black and White", "Monochrome", "Grayscale"]),
-    // The one Blur (Gaussian Blur's id); every blur is one of its types. Other apps' names of those types find it.
-    named(
-        "filter.blur.gaussianBlur",
-        "Blur",
-        &[
-            "Gaussian Blur",
-            "Gaussian",
-            "Box Blur",
-            "Surface Blur",
-            "Smart Blur",
-            "Average",
-            "Motion Blur",
-            "Motion",
-            "Path Blur",
-            "Spin Blur",
-            "Radial Blur",
-            "Zoom Blur",
-            "Lens Blur",
-            "Bokeh",
-            "Depth of Field",
-            "Defocus",
-            "Field Blur",
-            "Iris Blur",
-            "Tilt-Shift",
-            "Tilt Shift",
-            "Progressive Blur",
-            "Gradient Blur",
-            "Variable Blur",
-            "Compound Blur",
-            "Blur Gallery",
-            "Soften",
-        ],
-    ),
+    // The one Blur (Gaussian Blur's id). Each of its types is a Search row of its own, with the
+    // other names in BLUR_TYPES; these find the Blur itself.
+    named("filter.blur.gaussianBlur", "Blur", &["Blur Gallery", "Soften", "Compound Blur"]),
     aka("filter.retro.hrDither", &["1-Bit", "Pixel Art", "Ordered Dither", "Bitmap Look"]),
     aka("filter.retro.hrScanlines", &["CRT", "Retro TV", "Interlace"]),
     // fork(pixel-effects): UPSTREAM.md › Camera and retro effects
@@ -425,6 +419,12 @@ mod tests {
             assert!(known, "{} is not a command", f.id);
         }
         assert!(super::aliases("filter.cameraRaw").contains(&"Camera Raw Filter"));
+        for (key, _) in super::BLUR_TYPES {
+            assert!(photocraft_engine::cmd::hr_blur::by_key(key).is_some(), "{key} is not a Blur type");
+        }
+        for t in photocraft_engine::cmd::hr_blur::TYPES {
+            assert!(!super::blur_type_aliases(t.key).is_empty(), "{}: add its other names to BLUR_TYPES", t.key);
+        }
         // A label two commands share is renamed only by id.
         assert_eq!(super::english("Blending Options…"), None);
         assert_eq!(super::english_id("layer.smartFilter.blendingOptions"), Some("Effect Blending Options…"));

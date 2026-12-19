@@ -15,8 +15,9 @@ with `"destructive": true` edits pixels.
   change with the type; each type keeps its own settings when you switch away and back. A new Blur
   starts as Gaussian. A Layers row says which ("Motion Blur"). Selected in Layers, a Blur shows
   its handles (centre, pins, lines) on the image without opening its window; they take the mouse
-  only on a handle. Search finds the one Blur row by other apps' names (Motion Blur, Tilt-Shift,
-  Bokeh…). Old files: Blur/Blur More become a small Gaussian, Radial Blur's Spin becomes Spin.
+  only on a handle. Search lists every type as its own row ("Blur  Effects › Blur › Zoom"),
+  found by its name and other apps' names (Zoom Blur, Tilt-Shift, Bokeh…); picking one adds a Blur
+  already of that type. Old files: Blur/Blur More become a small Gaussian, Radial Blur's Spin becomes Spin.
   (UPSTREAM.md › One Blur effect)
 - **Lens Flare** (Effects › Light): any number of flares, placed and tuned on the image. Click
   adds a flare, drag moves (Alt copies), the dashed oval sizes and stretches it, the small ring

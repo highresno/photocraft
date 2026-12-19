@@ -201,6 +201,25 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
             }
         })
         .collect();
+    // fork(pixel-effects): each Blur type is a row of its own, "Blur  Effects › Blur › Zoom", that adds
+    // a Blur of that type (UPSTREAM.md › One Blur effect).
+    let typed: Vec<Entry> = out
+        .iter()
+        .flat_map(|e| {
+            crate::hr_search::type_rows(&e.id).into_iter().map(move |t| {
+                let under = |path: &str, name: &str, label: &str| [path, name, label].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" › ");
+                Entry {
+                    path: under(&e.path, &e.name, crate::i18n::tr(lang, t.label)),
+                    path_en: under(&e.path_en, &e.name_en, t.label),
+                    aliases: crate::hr_labels::blur_type_aliases(t.key),
+                    keys: Vec::new(),
+                    id: t.id,
+                    ..e.clone()
+                }
+            })
+        })
+        .collect();
+    out.extend(typed);
     for tool in crate::state::Tool::ALL {
         let label = tl!(tool.label()).to_string();
         // The tool's key as Keyboard Shortcuts has it now, not only its default letter.

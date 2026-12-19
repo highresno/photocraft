@@ -206,6 +206,20 @@ pub(crate) fn apply_dialog(app: &mut PhotocraftApp, fields: &mut Map<String, Val
     *fields = new;
 }
 
+/// A new Blur's dialog set to type `key` before it is confirmed, as if picked in its Type dropdown
+/// (Search's per-type rows: "Blur  Effects › Blur › Zoom").
+pub(crate) fn preset_dialog(app: &mut PhotocraftApp, dialog: u64, key: &str) {
+    if hr_blur::by_key(key).is_none() {
+        return;
+    }
+    let Some(mut fields) = app.ui.dialog_mut(dialog).map(|d| std::mem::take(&mut d.fields)) else { return };
+    fields.insert(REQUEST.into(), json!(key));
+    apply_dialog(app, &mut fields);
+    if let Some(d) = app.ui.dialog_mut(dialog) {
+        d.fields = fields;
+    }
+}
+
 /// An existing Blur effect after its Type changed in Properties or its window: switch the stage.
 /// The first time a type is picked it starts from its defaults; later it gets back its settings.
 pub(crate) fn apply_stage(app: &mut PhotocraftApp, layer: u64, index: usize, fields: &mut Map<String, Value>) {
