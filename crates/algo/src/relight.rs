@@ -276,17 +276,21 @@ fn relight_rect(src: &Image, out: Rect, ctx: &Ctx, p: Params, sig: f32, step: i3
         if !finite_all(&c) {
             continue;
         }
-        let s0 = sample_y(&sbuf, yw, yh, y_rect, x, y).max(0.04);
         let nx = (sample_y(&sbuf, yw, yh, y_rect, x - step, y) - sample_y(&sbuf, yw, yh, y_rect, x + step, y)) * SCALE;
         let ny = (sample_y(&sbuf, yw, yh, y_rect, x, y - step) - sample_y(&sbuf, yw, yh, y_rect, x, y + step)) * SCALE;
         let nrm = norm3([nx, ny, 1.0]);
         let ndl = (nrm[0] * ldir[0] + nrm[1] * ldir[1] + nrm[2] * ldir[2]).max(0.0);
         let shade = amb + inten * ndl;
+        // fork(pixel-effects): the light changes the image relative to a flat, face-on surface, so
+        // flat areas keep their tones and only the slopes get lighter or darker (Magnus,
+        // 2026-12-19: the default washed the whole picture out, because every pixel was
+        // divided by its blurred brightness and lit to the same level).
+        let flat = (amb + inten * ldir[2].max(0.0)).max(0.05);
         let mut out_c = c;
         for (k, lc) in lcol.iter().enumerate() {
             let Some(ch) = c.get(k).copied() else { continue };
             let Some(slot) = out_c.get_mut(k) else { continue };
-            *slot = (ch / s0) * shade * *lc;
+            *slot = ch * (shade / flat) * *lc;
         }
         if !finite_all(&out_c) {
             continue;
