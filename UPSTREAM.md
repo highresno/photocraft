@@ -269,10 +269,12 @@ the same commit. Format:
   a Layout/Warp switch (Layout on the left; a newly selected effect always starts in Layout, the
   same one keeps its mode while it is edited. Layout moves the planes, draws a new plane where you
   drag away from them, joins a corner dropped on another's; Warp drags corners, joined corners move
-  together; Delete or Alt-click removes a plane).
+  together; Delete or Alt-click removes a plane). Both have **Edges** like the centred distortions
+  (Transparent as before, Repeat Edges, Mirror Edges; a dropdown): what fills the gap where a pin
+  or corner pulls the picture in from the layer's edge. The layer never grows.
 - Why: Magnus wants both non-destructive like every other effect, adjustable later.
 - Files: engine `cmd/hr_warp_fx.rs` (new: commands `filter.distort.hrPuppetWarp` /
-  `hrPerspectiveWarp`, intensity, render hook), `filters.rs` (hook), `cmd.rs`, `cmd/hr_registry.rs`,
+  `hrPerspectiveWarp`, intensity, render hook, edges reach), `cmd/hr_distort_edges.rs` (`takes_edges`), `filters.rs` (hook), `cmd.rs`, `cmd/hr_registry.rs`,
   `fx_layer_cmds/hr_everywhere_tests.rs`; ui `panels/hr_warp_handles.rs` (new),
   `panels/hr_fx_handles.rs` (delegates), `panels/hr_fx_window.rs` (Delete, mesh each frame),
   `panels/hr_blur_ui.rs` (pointer hot), `panels/hr_fx_props.rs` (keeps the mode on re-read),

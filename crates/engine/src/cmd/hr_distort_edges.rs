@@ -7,6 +7,10 @@
 //! stretch outwards) or `mirrorEdges` (the layer is reflected at its edge). For the last two the
 //! filter runs on a copy of the layer extended that way over its ellipse, and the result is cut
 //! back to the layer's box, so the layer never grows.
+//!
+//! Puppet Warp and Perspective Warp have the same setting (Magnus, 2026-12-19; UPSTREAM.md ›
+//! Puppet and Perspective Warp effects): where a pin or corner pulls the picture in from its
+//! edge, the gap is transparent, the edge pixels stretched, or the picture mirrored.
 
 use photocraft_geom::Rect;
 use photocraft_raster::Surface;
@@ -22,12 +26,17 @@ const MAX_PIXELS: u64 = 400_000_000;
 /// Whether `key` of `command` is the edges setting (the form shows it as a dropdown, as Magnus
 /// asked, though it has three choices).
 pub fn is_edges(command: &str, key: &str) -> bool {
-    key == EDGES && crate::cmd::hr_fx_centre::is_centred(command)
+    key == EDGES && takes_edges(command)
+}
+
+/// Whether `command` has the edges setting: the centred distortions and the two warps.
+pub fn takes_edges(command: &str) -> bool {
+    crate::cmd::hr_fx_centre::is_centred(command) || command == crate::cmd::hr_warp_fx::PUPPET || command == crate::cmd::hr_warp_fx::PERSPECTIVE
 }
 
 /// `Some(mirror)` when `command` with `params` extends the layer past its edge.
 fn mode(command: &str, params: &Value) -> Option<bool> {
-    if !crate::cmd::hr_fx_centre::is_centred(command) {
+    if !takes_edges(command) {
         return None;
     }
     // Polar Coordinates reads its whole bounds as the source picture: by default it repeats the
@@ -55,7 +64,7 @@ fn fold(v: i32, lo: i32, hi: i32, mirror: bool) -> i32 {
 }
 
 /// Run `apply` on `surf` as the `edges` setting of `command`'s `params` asks. `bounds` is the
-/// filter's ellipse box. Without an extending setting it is just `apply(surf)`.
+/// filter's ellipse box (for the warps, the layer's box grown by how far they pull). Without an extending setting it is just `apply(surf)`.
 pub(crate) fn run<E>(
     command: &str,
     params: &Value,

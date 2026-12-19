@@ -5,6 +5,8 @@
 //! live effect. `intensity` (0–100, default 100) moves every pin and plane corner from where it
 //! started (`src`) toward where it was dragged (`dst`): 0 gives back the original picture. The
 //! warping itself is upstream's (`distort_cmds`, `photocraft_algo::puppet` / `perspective`).
+//! `edges` (Transparent, Repeat Edges, Mirror Edges; as the centred distortions,
+//! `hr_distort_edges`) fills what a pin or corner pulls in from past the layer's edge.
 
 use photocraft_algo::perspective::Plane;
 use photocraft_algo::puppet::PuppetWarp;
@@ -67,9 +69,34 @@ pub fn perspective(p: &Value) -> Option<Vec<Plane>> {
     crate::distort_cmds::perspective_params(PERSPECTIVE, &json!({"planes": planes})).ok()
 }
 
-/// Live-stack hook: the warped `surf`, or `None` for other ids. A warp that can't be drawn
-/// (degenerate plane, pins stretched too far) leaves the pixels as they are.
+/// How far past the layer's edge a warp may pull from: its longest pin or corner move, plus a
+/// little for the interpolation, capped (`hr_distort_edges` also caps the extended area).
+const MAX_REACH: f64 = 8192.0;
+
+fn reach(id: &str, params: &Value) -> i32 {
+    let moves: Vec<([f64; 2], [f64; 2])> = match id {
+        PUPPET => puppet(params).map(|w| w.pins.iter().map(|p| (p.src, p.dst)).collect()).unwrap_or_default(),
+        _ => perspective(params).unwrap_or_default().iter().flat_map(|q| q.src.into_iter().zip(q.dst)).collect(),
+    };
+    let far = moves.iter().map(|(a, b)| (b[0] - a[0]).hypot(b[1] - a[1])).filter(|d| d.is_finite()).fold(0.0, f64::max);
+    (far + 8.0).min(MAX_REACH).ceil() as i32
+}
+
+/// Live-stack hook: the warped `surf`, or `None` for other ids, with its `edges` setting.
 pub fn apply_to_surface(id: &str, params: &Value, surf: &Surface) -> Option<Surface> {
+    if id != PUPPET && id != PERSPECTIVE {
+        return None;
+    }
+    let c = surf.content_bounds();
+    let r = reach(id, params);
+    let bounds = photocraft_geom::Rect::new(c.x0.saturating_sub(r), c.y0.saturating_sub(r), c.x1.saturating_add(r), c.y1.saturating_add(r));
+    let out = crate::cmd::hr_distort_edges::run(id, params, surf, bounds, |s| warp(id, params, s).ok_or(()));
+    Some(out.unwrap_or_else(|()| surf.clone()))
+}
+
+/// The warp alone. A warp that can't be drawn (degenerate plane, pins stretched too far) leaves
+/// the pixels as they are.
+fn warp(id: &str, params: &Value, surf: &Surface) -> Option<Surface> {
     match id {
         PUPPET => {
             let Ok(w) = puppet(params) else { return Some(surf.clone()) };
@@ -137,7 +164,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Puppet Warp",
             menu: &["Filter", "Distort"],
             shortcut: None,
-            params: r##"{"intensity":0..100=100,"mode":"rigid|normal|distort"="normal","density":"fewer|normal|more"="normal","expansion":-50..50=2,"showMesh":bool=true,"pins":json} (pins: [{"src":[x,y],"dst":[x,y]}] in document pixels, src where the pin was put, dst where it was dragged; intensity 0 puts every pin back where it started)"##,
+            params: r##"{"intensity":0..100=100,"mode":"rigid|normal|distort"="normal","density":"fewer|normal|more"="normal","expansion":-50..50=2,"showMesh":bool=true,"pins":json,"edges":"transparent|repeatEdges|mirrorEdges"} (pins: [{"src":[x,y],"dst":[x,y]}] in document pixels, src where the pin was put, dst where it was dragged; intensity 0 puts every pin back where it started)"##,
             enabled: crate::filters::has_filterable_layer,
             journal: true,
             run: |s, p| run(s, p, PUPPET),
@@ -147,7 +174,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Perspective Warp",
             menu: &["Filter", "Distort"],
             shortcut: None,
-            params: r##"{"intensity":0..100=100,"planes":json} (planes: [{"src":[[x,y],[x,y],[x,y],[x,y]],"dst":[...]}] in document pixels, corners clockwise from top-left; corners at the same src are joined; none = one plane over the layer's pixels; intensity 0 puts every corner back where it started)"##,
+            params: r##"{"intensity":0..100=100,"planes":json,"edges":"transparent|repeatEdges|mirrorEdges"} (planes: [{"src":[[x,y],[x,y],[x,y],[x,y]],"dst":[...]}] in document pixels, corners clockwise from top-left; corners at the same src are joined; none = one plane over the layer's pixels; intensity 0 puts every corner back where it started)"##,
             enabled: crate::filters::has_filterable_layer,
             journal: true,
             run: |s, p| run(s, p, PERSPECTIVE),
@@ -182,5 +209,26 @@ mod tests {
             assert!(apply_to_surface(PUPPET, &p, &surf).is_some(), "{p}");
         }
         assert!(apply_to_surface(PERSPECTIVE, &json!({"planes": []}), &surf).is_some());
+    }
+
+    /// Repeat Edges fills the gap a corner pulled in from the layer's edge; Transparent leaves it.
+    #[test]
+    fn edges_fill_what_a_warp_pulls_in() {
+        let mut surf = Surface::new(photocraft_color::PixelFormat::RGBA8);
+        let b = photocraft_geom::Rect::new(0, 0, 64, 64);
+        surf.write_region(b, &vec![1.0f32; 64 * 64 * 4]);
+        let mut q = plane_over(b);
+        // The right edge pulled in to x = 40: the strip 40..64 opens up.
+        q.dst[1] = [40.0, 0.0];
+        q.dst[2] = [40.0, 64.0];
+        let alpha = |edges: &str| {
+            let out = apply_to_surface(PERSPECTIVE, &json!({"planes": [q.clone()], "edges": edges}), &surf).unwrap();
+            out.read_region(photocraft_geom::Rect::new(56, 32, 57, 33))[3]
+        };
+        assert!(alpha("transparent") < 0.5);
+        assert!(alpha("repeatEdges") > 0.5);
+        assert!(alpha("mirrorEdges") > 0.5);
+        let out = apply_to_surface(PERSPECTIVE, &json!({"planes": [q.clone()], "edges": "repeatEdges"}), &surf).unwrap();
+        assert!(b.contains_rect(&out.content_bounds()), "the layer never grows");
     }
 }

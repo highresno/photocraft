@@ -87,7 +87,8 @@ with `"destructive": true` edits pixels.
   word); Polar Coordinates fills its ellipse and defaults to Repeat Edges.
 - **Puppet Warp, Perspective Warp** (2026-12-19): live Distort effects (no longer in Edit) with
   Intensity (100 = full warp, 0 = original). Pins / plane corners on the image while selected;
-  Perspective Warp has Layout and Warp (starts in Layout).
+  Perspective Warp has Layout and Warp (starts in Layout). Both have Edges (Transparent, Repeat
+  Edges, Mirror Edges) like the centred distortions.
 
 ## Why
 
@@ -158,6 +159,8 @@ with `"destructive": true` edits pixels.
   `prepare` (called from `hr_fx_window::note_row_pick`) and kept in egui temp data; Layout is a
   `__` field, so switching it is no edit; `keep_mode` (called from `hr_fx_props`, next to
   `__selected`) keeps it while the same effect is re-read and starts any other in Layout.
+  Edges: `hr_warp_fx::apply_to_surface` runs the warp through `hr_distort_edges::run` (listed in
+  its `takes_edges`), with the layer's box grown by the longest pin or corner move.
 - **Live Lens Blur depth.** `cmd/hr_live_depth.rs`: `depth_for` + `scope` (thread-local depth
   during one stage, `smart_cmds/rendering.rs`), `fill` (filters.rs), `stack_key` (freshness in
   `fx_layer_cmds.rs` and `hr_shown.rs`).
