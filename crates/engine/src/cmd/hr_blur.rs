@@ -47,7 +47,6 @@ pub const TYPES: &[BlurType] = &[
     t("spin", "Spin", SPIN, 1),
     BlurType { key: "zoom", label: "Zoom", command: RADIAL, group: 1, fixed: &[("method", "zoom"), ("quality", "best")] },
     t("lens", "Lens", "filter.blur.lensBlur", 2),
-    t("shape", "Shape", "filter.blur.shapeBlur", 2),
     t("field", "Field", "filter.blurGallery.fieldBlur", 2),
     t("iris", "Iris", "filter.blurGallery.irisBlur", 2),
     t("tiltShift", "Tilt-Shift", "filter.blurGallery.tiltShift", 2),

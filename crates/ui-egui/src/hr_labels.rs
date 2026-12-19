@@ -101,7 +101,6 @@ pub(crate) const FEATURES: &[Feature] = &[
             "Bokeh",
             "Depth of Field",
             "Defocus",
-            "Shape Blur",
             "Field Blur",
             "Iris Blur",
             "Tilt-Shift",

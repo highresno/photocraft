@@ -270,6 +270,9 @@ the same commit. Format:
   kept them up after a click on the layer's own row. Shift while dragging a width or height
   handle of a round effect (Spin and Iris Blur, Twirl, Pinch, Spherize …) makes it a circle
   (`hr_fx_handles::equal_axes`).
+  Field, Iris and Spin Blur add a pin where you click the picture while the effect is selected
+  (before, only with its settings window open; `blur_pins::adds_pin_at`). Shape Blur is no longer
+  a Blur type (Magnus: remove it; no search alias); a stage that uses it still renders.
 - Why: Magnus wants every effect page to fit and work alike, and the light effects readable.
   GPU versions of Lens Flare, Light Leak, Bokeh and Dust are a later round (his choice).
 - Files: ui `widgets/dropdown.rs` (`combo_list` width), `dialogs/hr_flare_pins.rs`,
