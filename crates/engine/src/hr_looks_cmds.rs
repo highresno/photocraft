@@ -34,7 +34,8 @@ pub const ANIMATED: [&str; 4] = [GRAIN, GLITCH, VHS, TEXT_ART];
 
 /// The animation clock of `p`: its frame (`__hrFrame`, set from the timeline) times its speed.
 fn time(p: &Value) -> f32 {
-    let animate = p.get("animate").and_then(Value::as_bool).unwrap_or(true);
+    // fork(pixel-effects): no `animate` = off, as the form shows it (Magnus 2026-12-19: Animate starts off).
+    let animate = p.get("animate").and_then(Value::as_bool).unwrap_or(false);
     kit::clock(animate, f(p, "__hrFrame", 0.0), f(p, "animationSpeed", 100.0))
 }
 
@@ -430,6 +431,15 @@ pub fn specs() -> Vec<CommandSpec> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An effect added from the menu stores no `animate`: it stays still, as its unchecked box
+    /// says; only an explicit true moves it (Magnus 2026-12-19).
+    #[test]
+    fn animate_is_off_unless_switched_on() {
+        assert_eq!(time(&serde_json::json!({"__hrFrame": 12})), 0.0);
+        assert_eq!(time(&serde_json::json!({"__hrFrame": 12, "animate": false})), 0.0);
+        assert!(time(&serde_json::json!({"__hrFrame": 12, "animate": true})) > 0.0);
+    }
 
     #[test]
     fn every_command_builds_its_look_from_empty_and_hostile_params() {

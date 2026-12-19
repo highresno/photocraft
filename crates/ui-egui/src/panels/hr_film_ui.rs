@@ -15,7 +15,8 @@ fn on(f: &Map<String, Value>, key: &str) -> bool {
 
 /// Whether the form leaves out field `key` of `command` for the chosen options.
 pub(crate) fn hidden(command: &str, key: &str, f: &Map<String, Value>) -> bool {
-    if ANIMATED.contains(&command) && key == "animationSpeed" && !on(f, "animate") {
+    // Animate starts off: no value = off, as its checkbox shows it.
+    if ANIMATED.contains(&command) && key == "animationSpeed" && !f.get("animate").and_then(Value::as_bool).unwrap_or(false) {
         return true;
     }
     match command {

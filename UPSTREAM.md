@@ -340,7 +340,9 @@ the same commit. Format:
 - On sync: upstream changes to `relight.rs`'s shading: keep `shade / flat`; to the Layers footer:
   keep the `hr_fx_footer::buttons` call.
 - Animate starts off (Magnus 2026-12-19): Film Grain, Glitch, VHS and Text Art add with Animate
-  unchecked (engine `hr_looks_cmds.rs` spec defaults). Old stages without the key stay animated.
+  unchecked (engine `hr_looks_cmds.rs` spec defaults). A stage without the key is off too
+  (`hr_looks_cmds::time`, `hr_fx_clock`, `hr_film_ui::hidden`), as its checkbox shows it: effects
+  added from the menu store no `animate` and used to animate behind an unchecked box.
 - Colour wells on an effect's Properties page open the shared Color Picker (Magnus 2026-12-19,
   Vignette's Color did nothing): `color_picker_ui::follow_inline` does for a form outside a dialog
   what the dialog loop does for `request_field`; called in `panels/hr_fx_props.rs` after
@@ -5568,7 +5570,7 @@ the same commit. Format:
   (ASCII, Code Rain, Blocks, Custom characters drawn from a real monospace font; colours from the
   picture, one colour or green). **Light**: Depth Fog (depth model or a gradient with near/far
   handles; colour from the far parts of the picture). Each has a Preset menu. Film Grain, Glitch,
-  VHS and Text Art have Animate (on) + Animation Speed: in Animation mode they change every frame.
+  VHS and Text Art have Animate (off, Magnus 2026-12-19) + Animation Speed: in Animation mode they change every frame.
   Every number can be keyframed. Dither lost its ASCII style: old files open it as Text Art.
   Search finds them by other apps' names (RGB Split, Datamosh, VCR, ASCII, Matrix, Mist…);
   "VHS" left Scanlines' aliases.
@@ -5579,7 +5581,9 @@ the same commit. Format:
   Camera/Retro/Light placement, Animate + Speed, 3–4 presets each.
 - How: ordinary `hr_looks` kernels (`FilterParams::HrLook`), so they are live, work on pixel
   layers, Vector layers and shapes, as Adjustment Layers and destructively. Text Art's glyph atlas
-  is rendered by the engine (`cmd/hr_text_art.rs`, type engine, cached) and carried in the params
+  is rendered by the engine (`cmd/hr_text_art.rs`, type engine, cached; built on its own one-thread
+  pool with the cache unlocked, so a parallel effect render can't lock itself while the type engine
+  rasterizes, Magnus 2026-12-19: froze on Preset › Default) and carried in the params
   like a guide; without fonts it falls back to our 5 × 7 bitmaps. Animate: `cmd/hr_fx_clock.rs`
   writes the timeline frame into each animating stage (`__hrFrame`) inside
   `hr_anim_cmds::apply`, and those layers re-render. Presets: engine `cmd/hr_fx_presets.rs`, one

@@ -29,7 +29,7 @@ fn walk(layers: &mut [Layer], frame: f64, changed: &mut Vec<LayerId>, depth: usi
         let Some(sm) = l.filter_stack_mut() else { continue };
         let mut any = false;
         for f in &mut sm.smart_filters {
-            if !ANIMATED.contains(&f.command.as_str()) || f.params.get("animate").and_then(Value::as_bool) == Some(false) {
+            if !ANIMATED.contains(&f.command.as_str()) || f.params.get("animate").and_then(Value::as_bool) != Some(true) {
                 continue;
             }
             let Some(o) = f.params.as_object_mut() else { continue };
