@@ -73,9 +73,10 @@ fn fields(id: &str) -> Option<&'static [(&'static str, Rule)]> {
         "filter.noise.dustAndScratches" => &[("radius", Number(1.0, 500.0)), ("threshold", Number(0.0, 255.0))],
         "filter.pixelate.mosaic" => &[("cellSize", Number(2.0, 200.0))],
         "filter.stylize.emboss" => &[("angle", Number(-180.0, 180.0)), ("height", Number(1.0, 100.0)), ("amount", Number(1.0, 500.0))],
-        "filter.distort.twirl" => &[("angle", Number(-999.0, 999.0))],
-        "filter.distort.pinch" => &[("amount", Number(-100.0, 100.0))],
-        "filter.distort.spherize" => &[("amount", Number(-100.0, 100.0)), ("mode", Choice("normal|horizontalOnly|verticalOnly"))],
+        // fork(pixel-effects): the centre and size of the area they work in (UPSTREAM.md › Distort effects)
+        "filter.distort.twirl" => &[("angle", Number(-999.0, 999.0)), ("centerX", Number(-4.0, 5.0)), ("centerY", Number(-4.0, 5.0)), ("radiusX", Number(1.0, 30000.0)), ("radiusY", Number(1.0, 30000.0))],
+        "filter.distort.pinch" => &[("amount", Number(-100.0, 100.0)), ("centerX", Number(-4.0, 5.0)), ("centerY", Number(-4.0, 5.0)), ("radiusX", Number(1.0, 30000.0)), ("radiusY", Number(1.0, 30000.0))],
+        "filter.distort.spherize" => &[("amount", Number(-100.0, 100.0)), ("mode", Choice("normal|horizontalOnly|verticalOnly")), ("centerX", Number(-4.0, 5.0)), ("centerY", Number(-4.0, 5.0)), ("radiusX", Number(1.0, 30000.0)), ("radiusY", Number(1.0, 30000.0))],
         "filter.distort.wave" => &[
             ("generators", Number(1.0, 999.0)),
             ("wavelengthMin", Number(1.0, 998.0)),
@@ -87,7 +88,7 @@ fn fields(id: &str) -> Option<&'static [(&'static str, Rule)]> {
             ("seed", Unsigned(u32::MAX as u64)),
         ],
         "filter.distort.ripple" => &[("amount", Number(-999.0, 999.0)), ("size", Choice("small|medium|large"))],
-        "filter.distort.polarCoordinates" => &[("mode", Choice("rectangularToPolar|polarToRectangular"))],
+        "filter.distort.polarCoordinates" => &[("mode", Choice("rectangularToPolar|polarToRectangular")), ("centerX", Number(-4.0, 5.0)), ("centerY", Number(-4.0, 5.0)), ("radiusX", Number(1.0, 30000.0)), ("radiusY", Number(1.0, 30000.0))],
         "filter.other.minimum" | "filter.other.maximum" => &[("radius", Number(0.2, 500.0)), ("preserve", Choice("squareness|roundness"))],
         "filter.other.offset" => &[
             // The hint specifies pixels, with no range: keep the existing rounding/saturation.
