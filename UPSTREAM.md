@@ -1805,7 +1805,7 @@ the same commit. Format:
 
 ### Brush resize keeps the brush in place (since 2026-12-06)
 - Area: [docs/fork/brushes.md](docs/fork/brushes.md)
-- What: after an Alt+right-drag (size) or Ctrl+right-drag (hardness) brush resize, the mouse
+- What: after an Alt+right-drag (size), Shift+right-drag (hardness) or Ctrl+right-drag (flow) brush resize, the mouse
   pointer jumps back to where the drag began, as in Photoshop. The brush circle already stayed
   there during the drag; before, the pointer ended wherever the drag let go, so the brush
   "moved" on release.
@@ -3233,7 +3233,8 @@ the same commit. Format:
 ### Brush shortcuts and popup (since 2026-12-04)
 - Area: [docs/fork/brushes.md](docs/fork/brushes.md)
 - What: (1) **Ctrl+right-drag** with a painting tool changes the brush **hardness** only (left
-  softer, right harder, the size stays), the way Alt+right-drag changes the size; a plain
+  softer, right harder, the size stays), the way Alt+right-drag changes the size (since
+  2026-12-19: Shift+right-drag is the hardness and Ctrl+right-drag the flow, see below); a plain
   Ctrl+right-click without dragging still lists the layers under the pointer, and while the right
   button is down Ctrl no longer turns the brush into the temporary Move tool. (2) The **Brush
   Preset picker** (right-click with a brush, or the options-bar brush chip) had a **Colors** row
@@ -3254,6 +3255,16 @@ the same commit. Format:
   `input/hold_keys.rs` (`hr_right_with_brush`), `tools.rs`, `lib.rs`, `widgets/tests.rs`.
 - 2026-12-17: Ctrl+right-drag does nothing with a shaped (non-round) tip, which has no hardness
   (`brush_resize.rs` `update`).
+- 2026-12-19 (Magnus): **Shift+right-drag** now changes the hardness and **Ctrl+right-drag the
+  flow** (1–100 %, only in tools that paint with flow: Brush, Eraser outside Pencil/Block mode,
+  Clone Stamp, History Brush; elsewhere nothing happens). **Alt+right-drag and Ctrl+Alt+drag
+  change the size only** (upstream also changes the hardness, or opacity, vertically; so the
+  "Vary Round Brush Hardness on HUD" preference no longer affects the canvas drag; Select and
+  Mask and Liquify keep upstream's drag). Each drag's readout shows only its value. Plain
+  Shift/Ctrl+right-clicks keep the blend mode menu and the layer list. Files: `brush_resize.rs`
+  (`DragValue`, `is_flow_gesture`, `drag_value`, `has_flow`, `live`, `update`, `draw`) and its
+  upstream `tests.rs` (size-only expectations), `brush_hud_rate_tests.rs` (size-only readout),
+  `paint_mouse.rs`, `hold_keys.rs` (comment), `hr_brush_tests.rs`. On sync: if upstream changes its HUD drag, keep ours one value per drag.
 - On sync: keep all four behaviours. If upstream reworks the brush picker, the right-button
   gestures or Ctrl's temporary Move tool, re-apply them on top of the new code (ask Magnus only
   if upstream now offers its own version of the same thing). Test:

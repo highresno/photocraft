@@ -1,6 +1,7 @@
 //! fork(brushes): Magnus's brush shortcuts and popup (UPSTREAM.md › Brush shortcuts and popup).
-//! Ctrl+right-drag with the Brush changes its hardness (and nothing else), a plain Ctrl+right-click
-//! still lists the layers, and the Brush Preset picker shows the colours and starts folded.
+//! Shift+right-drag with the Brush changes its hardness and Ctrl+right-drag its flow (and nothing
+//! else); plain Shift/Ctrl+right-clicks keep the blend mode menu and the layer list; the Brush
+//! Preset picker starts folded.
 
 use egui::{Modifiers, PointerButton, Pos2, vec2};
 use egui_kittest::Harness;
@@ -66,26 +67,71 @@ fn right_drag(h: &mut Harness<'static, PhotocraftApp>, dx: f32, m: Modifiers) {
 }
 
 #[test]
-fn ctrl_right_drag_changes_only_the_hardness() {
+fn shift_right_drag_changes_only_the_hardness() {
     let mut h = harness();
     let pixels = h.state().session.active().map(|st| st.revision);
-    right_drag(&mut h, 77.0, CTRL);
+    right_drag(&mut h, 77.0, Modifiers::SHIFT);
     let b = &h.state().session.tools.brush;
     assert_eq!(b.size, 30.0, "the size stays");
+    assert_eq!(b.flow, 1.0, "the flow stays");
     assert!((b.hardness - 0.7).abs() < 0.011, "77 points right: 50 % to 70 %, got {}", b.hardness);
     assert!(h.state().brush_resize.is_none(), "the drag ended with the button");
+    assert!(h.state().ui.brush_mode_menu.is_none(), "a drag is no click: the blend mode menu stays shut");
     assert_eq!(h.state().session.active().map(|st| st.revision), pixels, "nothing painted or moved");
     // To the left: softer, never below 0 %.
-    right_drag(&mut h, -400.0, CTRL);
+    right_drag(&mut h, -400.0, Modifiers::SHIFT);
     assert_eq!(h.state().session.tools.brush.hardness, 0.0);
     assert_eq!(h.state().session.tools.brush.size, 30.0);
 }
 
 #[test]
-fn alt_right_drag_still_resizes() {
+fn ctrl_right_drag_changes_only_the_flow() {
+    let mut h = harness();
+    h.state_mut().run("tools.setBrush", json!({"brush": {"flow": 0.5}})).unwrap();
+    let pixels = h.state().session.active().map(|st| st.revision);
+    right_drag(&mut h, 77.0, CTRL);
+    let b = &h.state().session.tools.brush;
+    assert_eq!((b.size, b.hardness), (30.0, 0.5), "the size and hardness stay");
+    assert!((b.flow - 0.7).abs() < 0.011, "77 points right: 50 % to 70 %, got {}", b.flow);
+    assert!(h.state().brush_resize.is_none(), "the drag ended with the button");
+    assert!(h.state().ui.layer_menu.is_none(), "a drag is no click: no layer list");
+    assert_eq!(h.state().session.active().map(|st| st.revision), pixels, "nothing painted or moved");
+    // To the left: less, never below 1 % (0 would paint nothing).
+    right_drag(&mut h, -400.0, CTRL);
+    assert_eq!(h.state().session.tools.brush.flow, 0.01);
+}
+
+#[test]
+fn ctrl_right_drag_does_nothing_without_flow() {
+    let mut h = harness();
+    h.state_mut().ui.tool = Tool::Pencil;
+    h.run_steps(2);
+    let before = h.state().session.tools.brush.clone();
+    let pixels = h.state().session.active().map(|st| st.revision);
+    right_drag(&mut h, 77.0, CTRL);
+    assert_eq!(h.state().session.tools.brush, before, "the Pencil has no flow: nothing changes");
+    assert_eq!(h.state().session.active().map(|st| st.revision), pixels, "nothing painted");
+}
+
+#[test]
+fn alt_right_drag_changes_only_the_size() {
     let mut h = harness();
     right_drag(&mut h, 20.0, Modifiers::ALT);
     assert_ne!(h.state().session.tools.brush.size, 30.0);
+    assert_eq!(h.state().session.tools.brush.hardness, 0.5);
+}
+
+#[test]
+fn shift_right_click_still_opens_the_blend_mode_menu() {
+    let mut h = harness();
+    let c = h.state().last_canvas_rect.center();
+    mods(&mut h, Modifiers::SHIFT);
+    h.event(egui::Event::PointerMoved(c));
+    h.run_steps(1);
+    button(&mut h, c, true, Modifiers::SHIFT);
+    button(&mut h, c, false, Modifiers::SHIFT);
+    assert!(h.state().ui.brush_mode_menu.is_some(), "Shift+right-click opens the blend mode menu");
+    assert_eq!(h.state().session.tools.brush.hardness, 0.5);
 }
 
 #[test]
@@ -102,14 +148,21 @@ fn ctrl_right_click_still_lists_the_layers() {
 }
 
 #[test]
-fn hardness_drag_rate_and_bounds() {
-    use crate::brush_resize::{hardened, is_hardness_gesture};
+fn drag_rate_bounds_and_gestures() {
+    use crate::brush_resize::{DragValue, drag_value, hardened, is_flow_gesture, is_hardness_gesture};
     assert_eq!(hardened(0.5, crate::brush_resize::HARDNESS_TRAVEL / 2.0), 1.0);
     assert_eq!(hardened(0.5, f32::NAN), 0.5);
     assert_eq!(hardened(f32::INFINITY, 0.0), 1.0);
-    assert!(is_hardness_gesture(CTRL));
-    assert!(!is_hardness_gesture(CTRL | Modifiers::ALT), "Ctrl+Alt is the size and hardness resize");
+    assert!(is_hardness_gesture(Modifiers::SHIFT));
+    assert!(!is_hardness_gesture(Modifiers::SHIFT | Modifiers::ALT), "Shift+Alt+right is the colour picker");
     assert!(!is_hardness_gesture(CTRL | Modifiers::SHIFT));
+    assert!(is_flow_gesture(CTRL));
+    assert!(!is_flow_gesture(CTRL | Modifiers::ALT), "Ctrl+Alt is the size drag");
+    assert!(!is_flow_gesture(CTRL | Modifiers::SHIFT));
+    assert_eq!(drag_value(Modifiers::SHIFT, true), DragValue::Hardness);
+    assert_eq!(drag_value(CTRL, true), DragValue::Flow);
+    assert_eq!(drag_value(Modifiers::ALT, true), DragValue::Size);
+    assert_eq!(drag_value(CTRL | Modifiers::ALT, false), DragValue::Size, "Ctrl+Alt+left-drag is the size");
 }
 
 /// The picker body: folded, Size/Hardness and the active brush only; unfolded, the library too.

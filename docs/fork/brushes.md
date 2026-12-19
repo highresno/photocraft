@@ -1,17 +1,25 @@
 # Brushes
 
-Slug: `brushes` · Code tag: `fork(brushes)` · Last reviewed: 2026-12-12
+Slug: `brushes` · Code tag: `fork(brushes)` · Last reviewed: 2026-12-19
 
 ## What Magnus sees
 
-- **Ctrl+right-drag changes the hardness** with any painting tool (and Quick Selection): left
-  softer, right harder, the size stays. With a shaped (non-round) tip, which has no hardness, the
-  drag changes nothing. The circle stays where the drag began, with the
-  Diameter/Hardness/Opacity readout. A plain Ctrl+right-click without dragging still lists the
-  layers under the pointer, and while the right button is down Ctrl does not turn the brush into
-  the temporary Move tool. Alt+right-drag (upstream) still changes the size.
+- **Right-drags change one brush value each**, always sideways (right is more), with any
+  painting tool (and Quick Selection), since 2026-12-19:
+  - **Shift+right-drag: hardness.** With a shaped (non-round) tip, which has no hardness, the
+    drag changes nothing and shows nothing. A plain Shift+right-click still opens the blend mode
+    menu.
+  - **Ctrl+right-drag: flow** (1–100 %), in tools that paint with flow (Brush, Eraser outside
+    Pencil/Block mode, Clone Stamp, History Brush); elsewhere it changes nothing. A plain
+    Ctrl+right-click still lists the layers under the pointer, and while the right button is down
+    Ctrl does not turn the brush into the temporary Move tool.
+  - **Alt+right-drag and Ctrl+Alt+drag: size only.** Up/down no longer changes the hardness (or
+    the opacity with "Vary Round Brush Hardness on HUD" off), so that preference no longer affects
+    the canvas drag.
+  - The circle stays where the drag began, and the readout beside it shows only the value being
+    changed ("Diameter", "Hardness" or "Flow").
   (UPSTREAM.md › Brush shortcuts and popup)
-- **The pointer returns** to where an Alt+ or Ctrl+right-drag began when the drag ends, so the
+- **The pointer returns** to where an Alt+, Shift+ or Ctrl+right-drag began when the drag ends, so the
   brush is where it was. (UPSTREAM.md › Brush resize keeps the brush in place)
 - **The brush popup** (right-click with a brush, or the options-bar brush chip; Photoshop's Brush
   Preset picker) starts small: the tip's angle widget, Size, Hardness (round tips), an **active
@@ -53,21 +61,28 @@ Slug: `brushes` · Code tag: `fork(brushes)` · Last reviewed: 2026-12-12
 - 2026-12-06: he resizes the brush right where he is about to paint, so it must not move.
 - 2026-12-07: he wanted to see the colour he paints with inside the brush circle.
 - 2026-12-19: he got a different brush on the Eraser than on the Brush and wants them the same.
+- 2026-12-19: he wanted hardness and flow each on their own drag (Shift and Ctrl), the size drag
+  to be the size only.
 - Must keep working through any sync: the four popup behaviours (folded start, active row, Colors
-  row, compact size), Ctrl+right-drag = hardness without the Move tool, the pointer return, the
-  filled cursor.
+  row, compact size), Shift+right-drag = hardness, Ctrl+right-drag = flow without the Move tool,
+  size-only Alt drags, the one-value readout, the pointer return, the filled cursor.
 
 ## How it works
 
 No document data. Everything is UI on top of upstream's brush engine and runs through upstream
-commands, so each change is journaled (Rule 1): `tools.setBrush` (size/hardness, one `coalesce`
+commands, so each change is journaled (Rule 1): `tools.setBrush` (size/hardness/flow, one `coalesce`
 key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker dialog.
 
-- **Hardness drag**: `brush_resize::is_hardness_gesture` (Ctrl, no Alt/Shift) arms the same
-  resize upstream uses for Alt+right-drag (`canvas/paint_mouse.rs` `canvas_buttons`);
-  `Resize::hardness_only` makes `update` set only the hardness from the horizontal screen
-  movement (`hardened`, at upstream's `HARDNESS_TRAVEL` rate). `input/hold_keys.rs`
-  `hr_right_with_brush` keeps Ctrl from becoming the Move tool while the right button is down.
+- **One-value drags**: `brush_resize::is_hardness_gesture` (Shift alone) and `is_flow_gesture`
+  (Ctrl, no Alt/Shift) arm the same resize upstream uses for Alt+right-drag
+  (`canvas/paint_mouse.rs` `canvas_buttons`, which also skips the Shift blend mode menu when a
+  drag starts). `drag_value` picks `Resize::value` (`DragValue::Size`/`Hardness`/`Flow`);
+  `update` sets only that value from the horizontal screen movement (size as upstream's
+  `resized` with no vertical part; hardness and flow via `hardened` at upstream's
+  `HARDNESS_TRAVEL` rate, flow at least 1 %). `live` (round tip for hardness, `has_flow` for
+  flow) makes a drag that can change nothing change and draw nothing. `draw` shows a one-row
+  readout. `input/hold_keys.rs` `hr_right_with_brush` keeps Ctrl from becoming the Move tool
+  while the right button is down.
   `warp_back` sends `ViewportCommand::CursorPosition` to the anchor on release (and from
   `release_stale`).
 - **Popup**: upstream's `brush_picker::body` draws it; it calls `hr_brush_popup::active_row`
@@ -106,13 +121,17 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
     compact size, `apply` for the wheel's Switch/Default; unit tests at the bottom.
   - `crates/ui-egui/src/tools/hr_shared_eraser_brush.rs` - the Eraser's brush slot and its
     tests (`cargo test -p photocraft-ui-egui --lib hr_shared_eraser`).
-  - `crates/ui-egui/src/hr_brush_tests.rs` - Ctrl+right-drag, Ctrl+right-click, wheel Switch/Default
-    and folding (`cargo test -p photocraft-ui-egui --lib hr_brush`).
+  - `crates/ui-egui/src/hr_brush_tests.rs` - Shift/Ctrl/Alt+right-drags, Shift/Ctrl+right-click,
+    wheel Switch/Default and folding (`cargo test -p photocraft-ui-egui --lib hr_brush`).
 - **Hook points in upstream files** (`git grep -n "fork(brushes)"`):
-  - `crates/ui-egui/src/tools/brush_resize.rs` - `Resize::hardness_only`, `is_hardness_gesture`,
-    `hardened`, the hardness branch in `pointer` and `update` (round tips only), `warp_back`.
-  - `crates/ui-egui/src/canvas/paint_mouse.rs` - Ctrl+right arms the resize; compact size, no grip
-    while folded, colours passed to `body`.
+  - `crates/ui-egui/src/tools/brush_resize.rs` - `Resize::value`, `DragValue`,
+    `is_hardness_gesture`, `is_flow_gesture`, `drag_value`, `has_flow`, `live`, `hardened`, the
+    one-value branches in `pointer`, `update` and `draw`, `warp_back`; tests in
+    `brush_resize/tests.rs` and `brush_hud_rate_tests.rs` changed for the size-only drag (marked
+    `fork(brushes)`).
+  - `crates/ui-egui/src/canvas/paint_mouse.rs` - Shift/Ctrl+right arm the resize, a drag skips
+    the blend mode menu; compact size, no grip while folded, colours passed to
+    `body`.
   - `crates/ui-egui/src/input/hold_keys.rs` - `hr_right_with_brush` in `cmd_move_held`.
   - `crates/ui-egui/src/tools/brush_picker.rs` - `Pick::Color`, `closes`, `open` (fold), `apply`,
     `body`'s `colors` argument, min height only when unfolded, the three popup calls.
@@ -169,14 +188,15 @@ working beside upstream's picker.
 - New popup rows go in `hr_brush_popup.rs` as a function `body` calls, returning a `Pick`, never
   by running commands from the draw code. Keep `active()` checks so upstream tests stay valid.
 - Colour chips use `widgets::color_swatch_button`; icons `icons::button`; colours `Tokens`.
-- New right-button gestures go next to `is_hardness_gesture` in `brush_resize.rs` and must keep
-  Ctrl+right-click's layer list and Shift+Alt+right (HUD colour picker) working.
+- New right-button gestures go next to `is_hardness_gesture`/`is_flow_gesture` in
+  `brush_resize.rs` (a new `DragValue`) and must keep Ctrl+right-click's layer list,
+  Shift+right-click's blend mode menu and Shift+Alt+right (HUD colour picker) working.
 - Update this file, the UPSTREAM.md entry, GLOSSARY.md and hr_labels.rs in the same commit.
 
 ## On upstream sync
 
 - If upstream reworks the brush picker, the right-button gestures or Ctrl's temporary Move tool,
-  re-apply the four popup behaviours and the hardness drag on top (ask Magnus only if upstream
+  re-apply the popup behaviours and the one-value drags on top (ask Magnus only if upstream
   now has its own version).
 - If upstream adds its own pointer return or pointer lock to `brush_resize`, drop `warp_back`.
 - If upstream changes how previews are sized and soft tips are no longer clipped, keep theirs.
@@ -198,6 +218,8 @@ working beside upstream's picker.
 - 2026-12-12: Colors row removed (Switch/Default under the colour wheel, colour area).
 - 2026-12-07: Brush cursor filled with the colour.
 - 2026-12-17: shaped tips ignore the hardness drag; filled cursor uses the shared display colour
+- 2026-12-19: Shift+right-drag = hardness, Ctrl+right-drag = flow, Alt drags size only, one-value
+  readout.
   (`cursors::display_color`) and has a test; four upstream brush picker tests switched on again.
 - 2026-12-19: Brush cursor fill fades with the hardness (test `filled_circle_fades_with_the_falloff`).
 - 2026-12-19: the brush cursor stays and changes live during a right-drag; grey fill for the other

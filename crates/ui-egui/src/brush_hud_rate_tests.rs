@@ -34,8 +34,11 @@ fn labels_get_a_space_before_the_colon() {
     assert_eq!(readout_label("Size"), "Size");
 }
 
+// fork(brushes): the Alt+right-drag is the size only and its readout shows only the diameter
+// (UPSTREAM.md › Brush shortcuts and popup); upstream's test checked the vertical hardness and a
+// Diameter/Hardness/Opacity readout.
 #[test]
-fn the_readout_shows_diameter_hardness_and_opacity() {
+fn the_readout_shows_only_the_diameter() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app.run("layer.new.layer", json!({})).unwrap();
@@ -65,12 +68,11 @@ fn the_readout_shows_diameter_hardness_and_opacity() {
         h.event(egui::Event::PointerMoved(c + vec2(0.0, 10.0 * i as f32)));
         h.run_steps(1);
     }
-    let hardness = h.state().session.tools.brush.hardness;
-    assert!((hardness - 0.13).abs() <= 0.02, "{hardness}");
-    for label in ["Diameter :", "Hardness :", "Opacity :"] {
-        assert!(h.query_by_label(label).is_some(), "{label}");
+    assert_eq!(h.state().session.tools.brush.hardness, 0.0, "down changes nothing");
+    assert!(h.query_by_label("Diameter :").is_some());
+    for label in ["Hardness :", "Opacity :", "Flow :"] {
+        assert!(h.query_by_label(label).is_none(), "{label}");
     }
-    assert!(h.query_by_label("13%").is_some() && h.query_by_label("100%").is_some());
     h.event(egui::Event::PointerButton { pos: c + vec2(0.0, 50.0), button: PointerButton::Secondary, pressed: false, modifiers: alt });
     h.run_steps(2);
 }

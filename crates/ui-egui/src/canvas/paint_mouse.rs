@@ -371,12 +371,19 @@ pub fn canvas_buttons(app: &mut PhotocraftApp, response: &Response, tool: Tool) 
     // Alt+right-drag resizes the brush (brush_resize.rs); its events reach `tool_event` like a
     // left drag's, and nothing paints. A resize whose release was missed ends here.
     crate::brush_resize::release_stale(app, right_down || response.drag_stopped_by(PointerButton::Secondary) || response.drag_stopped());
-    // fork(brushes): Ctrl+right-drag changes the hardness (UPSTREAM.md › Brush shortcuts and popup).
+    // fork(brushes): Shift+right-drag changes the hardness, Ctrl+right-drag the flow (UPSTREAM.md › Brush shortcuts and popup).
     let right_mods = crate::workspace_ui::sticky_mods(app, mods);
+    // Shift/Ctrl+right keep their clicks (the blend mode menu, the layer list), so their drag
+    // starts only once the pointer is past a right-click's reach, as `right_click_at` reads one.
+    let value_gesture = crate::brush_resize::applies(tool)
+        && (crate::brush_resize::is_hardness_gesture(right_mods) || crate::brush_resize::is_flow_gesture(right_mods));
+    let reach = right_click_reach(&response.ctx);
+    let past_click = response.ctx.input(|i| i.pointer.press_origin().zip(i.pointer.latest_pos()).is_some_and(|(a, b)| a.distance(b) > reach));
     let resize_start = crate::brush_resize::applies(tool)
         && app.drag.is_none()
-        && (crate::brush_resize::is_right_gesture(right_mods) || crate::brush_resize::is_hardness_gesture(right_mods))
-        && (right_started || (physical_right && response.dragged() && app.brush_resize.is_none()));
+        && ((crate::brush_resize::is_right_gesture(right_mods)
+            && (right_started || (physical_right && response.dragged() && app.brush_resize.is_none())))
+            || (value_gesture && right_down && past_click && app.brush_resize.is_none()));
     let resizing = app.brush_resize.is_some_and(|r| r.secondary);
     app.brush_resize_armed = resize_start || (physical_right && resizing);
     // ⌘/Ctrl+right-click lists the layers under the pointer instead (layer_pick_ui.rs, #307).
@@ -384,7 +391,8 @@ pub fn canvas_buttons(app: &mut PhotocraftApp, response: &Response, tool: Tool) 
     // Decided by the modifiers held when the button went down, not by those of the release frame that reports the click.
     let mode_menu =
         crate::brush_mode_menu::opens_on(app, tool, crate::workspace_ui::sticky_mods(app, crate::brush_mode_menu::gesture_mods(&response.ctx, mods)));
-    if mode_menu && !resizing && app.drag.is_none() {
+    // fork(brushes): a Shift+right-drag is the hardness drag; only a Shift+right-click opens the menu.
+    if mode_menu && !resize_start && !resizing && app.drag.is_none() {
         app.secondary_erase = false;
         if let Some(p) = right_click_at(response) {
             crate::brush_mode_menu::open(app, &response.ctx, [p.x, p.y]);
@@ -396,7 +404,8 @@ pub fn canvas_buttons(app: &mut PhotocraftApp, response: &Response, tool: Tool) 
             clicked: response.clicked(),
         };
     }
-    let erase = right_erases(app, tool) && !resize_start && !resizing && !layer_menu;
+    // fork(brushes): a Shift/Ctrl+right press is a click or a value drag, never an erase stroke.
+    let erase = right_erases(app, tool) && !resize_start && !resizing && !layer_menu && !value_gesture;
     // Shift+Alt+right-press opens Photoshop's HUD Color Picker (#6098) instead of the picker.
     // Tools whose right-click is the canvas tool menu (Quick Selection, #7268) keep that menu.
     let sticky = crate::workspace_ui::sticky_mods(app, mods);

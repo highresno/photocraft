@@ -8,6 +8,10 @@
 //! The change is `tools.setBrush` calls sharing one `coalesce` key, so the whole drag is one
 //! journal entry (Rule 1) and, the brush being tool state, no history step. Krita's ⇧+drag (the
 //! request in #231) is not used: ⇧ is Photoshop's straight-line modifier for painting tools.
+//!
+//! fork(brushes): here each drag changes one value, sideways (UPSTREAM.md › Brush shortcuts and
+//! popup): Alt+right and Control+Alt the size only, Shift+right the hardness, Ctrl+right the
+//! flow; the readout shows only that value.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -40,9 +44,23 @@ pub struct Resize {
     key: u64,
     /// Begun by an Alt+right-drag (#297): it ends when the right button is up.
     pub secondary: bool,
-    // fork(brushes): Ctrl+right-drag changes only the hardness (UPSTREAM.md › Brush shortcuts and popup).
-    /// Begun by a Ctrl+right-drag: left and right change the hardness only, the size stays.
-    pub hardness_only: bool,
+    // fork(brushes): one value per drag (UPSTREAM.md › Brush shortcuts and popup).
+    /// What the drag changes: the size (Alt+right, Ctrl+Alt), the hardness (Shift+right) or the
+    /// flow (Ctrl+right). `start.1` is that value's start for the hardness and the flow.
+    pub value: DragValue,
+}
+
+// fork(brushes): one value per drag (UPSTREAM.md › Brush shortcuts and popup).
+/// The one brush value a resize drag changes, always with the horizontal screen movement (right
+/// is more). Magnus's choice over Photoshop's size-and-hardness HUD drag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DragValue {
+    /// Alt+right-drag and Control+Alt-drag: the diameter.
+    Size,
+    /// Shift+right-drag: the hardness (round tips only).
+    Hardness,
+    /// Ctrl+right-drag: the flow (tools that have one).
+    Flow,
 }
 
 /// Tools the gesture resizes: every painting tool, and Quick Selection (it has a brush too).
@@ -62,17 +80,59 @@ pub fn is_right_gesture(mods: egui::Modifiers) -> bool {
     mods.alt && !mods.shift
 }
 
-// fork(brushes): Ctrl+right-drag changes the hardness (UPSTREAM.md › Brush shortcuts and popup).
-/// Ctrl (Control) with the right button and no other modifier: a drag changes the brush's
-/// hardness only, left softer and right harder, as Alt+right-drag changes its size. A plain
-/// Ctrl+right-click (no drag) still lists the layers under the pointer.
+// fork(brushes): Shift+right-drag changes the hardness (UPSTREAM.md › Brush shortcuts and popup).
+/// Shift with the right button and no other modifier: a drag changes the brush's hardness only,
+/// left softer and right harder, as Alt+right-drag changes its size. A plain Shift+right-click
+/// (no drag) still opens the blend mode menu.
 pub fn is_hardness_gesture(mods: egui::Modifiers) -> bool {
+    mods.shift && !mods.alt && !mods.ctrl && !mods.command && !mods.mac_cmd
+}
+
+// fork(brushes): Ctrl+right-drag changes the flow (UPSTREAM.md › Brush shortcuts and popup).
+/// Ctrl (Control) with the right button and no other modifier: a drag changes the brush's flow
+/// only, left less and right more. A plain Ctrl+right-click (no drag) still lists the layers
+/// under the pointer.
+pub fn is_flow_gesture(mods: egui::Modifiers) -> bool {
     mods.ctrl && !mods.alt && !mods.shift
 }
 
-// fork(brushes): Ctrl+right-drag changes the hardness (UPSTREAM.md › Brush shortcuts and popup).
-/// The hardness a Ctrl+right-drag from `start` gives after `dx` screen points to the right, at
-/// the HUD's vertical rate ([`HARDNESS_TRAVEL`] points for 0–100 %), in whole percent.
+// fork(brushes): the value a right-drag with `mods` changes (UPSTREAM.md › Brush shortcuts and popup).
+/// Shift+right is the hardness, Ctrl+right the flow, every other resize gesture the size.
+pub fn drag_value(mods: egui::Modifiers, secondary: bool) -> DragValue {
+    if secondary && is_hardness_gesture(mods) {
+        DragValue::Hardness
+    } else if secondary && is_flow_gesture(mods) {
+        DragValue::Flow
+    } else {
+        DragValue::Size
+    }
+}
+
+// fork(brushes): Ctrl+right-drag and the picker's Flow row (UPSTREAM.md › Brush shortcuts and popup).
+/// Does `tool` paint with the brush's flow? The Brush, the Eraser (not in Pencil or Block mode,
+/// which are always full flow), the Clone Stamp and the History Brush, as their options bars show.
+pub fn has_flow(app: &PhotocraftApp, tool: Tool) -> bool {
+    match tool {
+        Tool::Brush | Tool::CloneStamp | Tool::HistoryBrush => true,
+        Tool::Eraser => !crate::eraser_ui::pencil_mode(app, tool) && !crate::eraser_ui::block_mode(app, tool),
+        _ => false,
+    }
+}
+
+// fork(brushes): Shift/Ctrl+right-drag (UPSTREAM.md › Brush shortcuts and popup).
+/// Can this drag change anything? A shaped tip has no hardness and some tools have no flow; such
+/// a drag changes nothing and shows nothing.
+fn live(app: &PhotocraftApp, r: Resize) -> bool {
+    match r.value {
+        DragValue::Size => true,
+        DragValue::Hardness => app.session.tools.brush.tip == photocraft_engine::paint::TipShape::Round,
+        DragValue::Flow => has_flow(app, app.ui.tool),
+    }
+}
+
+// fork(brushes): Shift/Ctrl+right-drag (UPSTREAM.md › Brush shortcuts and popup).
+/// The hardness or flow a Shift/Ctrl+right-drag from `start` gives after `dx` screen points to
+/// the right, at the HUD's vertical rate ([`HARDNESS_TRAVEL`] points for 0–100 %), in whole percent.
 pub fn hardened(start: f32, dx: f32) -> f32 {
     let dx = if dx.is_finite() { dx } else { 0.0 };
     let start = if start.is_finite() { start } else { 1.0 };
@@ -102,14 +162,13 @@ pub fn pointer(app: &mut PhotocraftApp, ev: ToolEvent, mods: egui::Modifiers, ar
             if app.drag.is_some() || !applies(app.ui.tool) || !(armed || is_gesture(mods)) {
                 return false;
             }
-            let vary = app.session.prefs().tools.vary_round_brush_hardness_on_hud;
-            // fork(brushes): Ctrl+right-drag (UPSTREAM.md › Brush shortcuts and popup).
-            let hardness_only = armed && is_hardness_gesture(mods);
+            // fork(brushes): one value per drag (UPSTREAM.md › Brush shortcuts and popup).
+            let value = drag_value(mods, armed);
             let (size, v) = {
                 let b = &app.session.tools.brush;
-                (b.size, if vary || hardness_only { b.hardness } else { b.opacity })
+                (b.size, if value == DragValue::Flow { b.flow } else { b.hardness })
             };
-            app.brush_resize = Some(Resize { anchor: [x, y], start: (size, v), key: KEY.fetch_add(1, Ordering::Relaxed), secondary: armed, hardness_only });
+            app.brush_resize = Some(Resize { anchor: [x, y], start: (size, v), key: KEY.fetch_add(1, Ordering::Relaxed), secondary: armed, value });
             true
         }
         ToolEvent::Move { x, y, .. } => match app.brush_resize {
@@ -155,7 +214,7 @@ fn warp_back(app: &PhotocraftApp, r: Resize) {
 fn update(app: &mut PhotocraftApp, r: Resize, x: f64, y: f64) {
     // Screen-relative, as in Photoshop (#4228): right is bigger and down harder on screen, however
     // the view is rotated or flipped. The screen delta over the zoom is in document pixels at 0°.
-    let (dx, dy, zoom) = match ViewXform::active(app) {
+    let (dx, _dy, zoom) = match ViewXform::active(app) {
         Some(xf) if xf.zoom.is_finite() && xf.zoom > 0.0 => {
             let d = xf.to_screen(x as f32, y as f32) - xf.to_screen(r.anchor[0] as f32, r.anchor[1] as f32);
             (f64::from(d.x / xf.zoom), f64::from(d.y / xf.zoom), xf.zoom)
@@ -163,32 +222,37 @@ fn update(app: &mut PhotocraftApp, r: Resize, x: f64, y: f64) {
         // No view: document axes, mirrored by View › Flip Horizontal.
         _ => ((x - r.anchor[0]) * if app.ui.view.flip_horizontal { -1.0 } else { 1.0 }, y - r.anchor[1], app.point_zoom()),
     };
-    // fork(brushes): Ctrl+right-drag: the horizontal screen movement sets the hardness, nothing else.
-    if r.hardness_only {
-        // fork(brushes): only a round tip has a hardness; a shaped tip's drag changes nothing.
-        if app.session.tools.brush.tip != photocraft_engine::paint::TipShape::Round {
-            return;
-        }
-        let hardness = hardened(r.start.1, (dx * f64::from(zoom)) as f32);
-        if app.session.tools.brush.hardness == hardness {
-            return;
-        }
-        let p = json!({ "brush": { "hardness": hardness }, "coalesce": format!("brush-resize:{}", r.key) });
-        if let Err(e) = app.run("tools.setBrush", p) {
-            app.ui.status = e;
-        }
+    // fork(brushes): one value per drag, from the horizontal screen movement (UPSTREAM.md › Brush
+    // shortcuts and popup). Upstream's vertical hardness (or opacity, with "Vary Round Brush
+    // Hardness on HUD" off) is gone, so that preference no longer changes the canvas drag.
+    if !live(app, r) {
         return;
     }
-    // "Vary Round Brush Hardness on HUD" (Preferences ▸ Tools, on by default): off, the vertical
-    // movement takes the opacity instead of the hardness, as in Photoshop, at its own rate.
-    let vary = app.session.prefs().tools.vary_round_brush_hardness_on_hud;
-    let dy = if vary { dy } else { dy * f64::from(HARDNESS_TRAVEL / OPACITY_TRAVEL) };
-    let (size, v) = resized(r.start, dx, dy, zoom);
     let b = &app.session.tools.brush;
-    if b.size == size && if vary { b.hardness == v } else { b.opacity == v } {
-        return;
-    }
-    let brush = if vary { json!({ "size": size, "hardness": v }) } else { json!({ "size": size, "opacity": v }) };
+    let brush = match r.value {
+        DragValue::Size => {
+            let (size, _) = resized(r.start, dx, 0.0, zoom);
+            if b.size == size {
+                return;
+            }
+            json!({ "size": size })
+        }
+        DragValue::Hardness => {
+            let hardness = hardened(r.start.1, (dx * f64::from(zoom)) as f32);
+            if b.hardness == hardness {
+                return;
+            }
+            json!({ "hardness": hardness })
+        }
+        DragValue::Flow => {
+            // 1 % at least, as the options bar's Flow field: 0 would paint nothing.
+            let flow = hardened(r.start.1, (dx * f64::from(zoom)) as f32).max(0.01);
+            if b.flow == flow {
+                return;
+            }
+            json!({ "flow": flow })
+        }
+    };
     let p = json!({ "brush": brush, "coalesce": format!("brush-resize:{}", r.key) });
     if let Err(e) = app.run("tools.setBrush", p) {
         app.ui.status = e;
@@ -201,6 +265,10 @@ fn update(app: &mut PhotocraftApp, r: Resize, x: f64, y: f64) {
 /// Returns true while a resize is in progress (the canvas then hides its cursor).
 pub fn draw(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) -> bool {
     let Some(r) = app.brush_resize else { return false };
+    // fork(brushes): a drag that can change nothing shows nothing (UPSTREAM.md › Brush shortcuts and popup).
+    if !live(app, r) {
+        return false;
+    }
     let b = &app.session.tools.brush;
     let c = xf.to_screen(r.anchor[0] as f32, r.anchor[1] as f32);
     // fork(brushes): the painting cursor itself stays where the drag began and changes live, instead
@@ -216,9 +284,14 @@ pub fn draw(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) -> boo
     // Photoshop hides the pointer while the circle stays put.
     painter.ctx().set_cursor_icon(egui::CursorIcon::None);
     let percent = |v: f32| format!("{}%", (v * 100.0).round() as i64);
-    let labels = [readout_label(tl!("Diameter:")), readout_label(tl!("Hardness:")), readout_label(tl!("Opacity:"))];
-    let values = [format!("{} px", b.size.round() as i64), percent(b.hardness), percent(b.opacity)];
-    crate::canvas::draw_readout(painter.ctx(), "brush-resize-readout", c, labels.each_ref().map(String::as_str), values);
+    // fork(brushes): the readout shows only the value the drag changes (UPSTREAM.md › Brush shortcuts and popup).
+    let (label, value) = match r.value {
+        DragValue::Size => (tl!("Diameter:"), format!("{} px", b.size.round() as i64)),
+        DragValue::Hardness => (tl!("Hardness:"), percent(b.hardness)),
+        DragValue::Flow => (tl!("Flow:"), percent(b.flow)),
+    };
+    let label = readout_label(label);
+    crate::canvas::draw_readout(painter.ctx(), "brush-resize-readout", c, [label.as_str()], [value]);
     true
 }
 

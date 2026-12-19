@@ -41,19 +41,19 @@ fn ctrl_alt_drag_resizes_every_brush_tool_without_painting_or_history() {
         // Right grows the size.
         tool_event(&mut app, ToolEvent::Move { x: 130.0, y: 100.0, pressure: 1.0 }, CTRL_ALT);
         assert_eq!(app.session.tools.brush.size, 100.0, "{tool:?}");
-        // Down raises the hardness (at 100 %, 385 points take it from 0 to 100 %, #11891).
+        // fork(brushes): down no longer changes the hardness; the drag is the size only.
         tool_event(&mut app, ToolEvent::Move { x: 130.0, y: 215.5, pressure: 1.0 }, CTRL_ALT);
-        assert_eq!(app.session.tools.brush.hardness, 0.5, "{tool:?}");
+        assert_eq!(app.session.tools.brush.hardness, 0.2, "{tool:?}");
         // Letting go of the keys mid-drag keeps resizing until the button is released.
         tool_event(&mut app, ToolEvent::Up { x: 120.0, y: 254.0 }, Modifiers::NONE);
         let b = &app.session.tools.brush;
-        assert_eq!((b.size, b.hardness), (80.0, 0.6), "{tool:?}");
+        assert_eq!((b.size, b.hardness), (80.0, 0.2), "{tool:?}");
         assert!(app.brush_resize.is_none() && app.drag.is_none());
         // No history step, no paint: one coalesced tools.setBrush in the journal.
         assert_eq!(history(&app), h0, "{tool:?}");
         let new: Vec<&str> = app.session.journal[j0..].iter().map(|(id, _)| id.as_str()).collect();
         assert_eq!(new, ["tools.setBrush"], "{tool:?}");
-        assert_eq!(app.session.journal.last().unwrap().1["brush"], json!({"size": 80.0f32, "hardness": 0.6f32}));
+        assert_eq!(app.session.journal.last().unwrap().1["brush"], json!({"size": 80.0f32}));
     }
 }
 
@@ -105,7 +105,7 @@ fn canvas_drag_shows_the_circle_and_readout() {
     }
     assert!(h.state().brush_resize.is_some());
     assert!(h.state().session.tools.brush.size > size0, "dragging right grew the brush");
-    assert!(h.state().session.tools.brush.hardness > 0.2, "dragging down hardened it");
+    assert_eq!(h.state().session.tools.brush.hardness, 0.2, "fork(brushes): dragging down leaves the hardness");
     assert!(h.ctx.memory(|m| m.area_rect(egui::Id::unique("brush-resize-readout"))).is_some(), "the readout shows mid-drag");
     assert_eq!(h.output().platform_output.cursor_icon, egui::CursorIcon::None, "the pointer hides");
     press(&mut h, c + vec2(60.0, 48.0), false);
@@ -167,7 +167,7 @@ fn alt_right_drag_resizes_with_the_readout_and_never_paints() {
         let r = h.state().brush_resize.expect("resizing");
         assert!(r.secondary);
         assert!(h.state().session.tools.brush.size > size0, "right grows the brush");
-        assert!(h.state().session.tools.brush.hardness > 0.2, "down hardens it");
+        assert_eq!(h.state().session.tools.brush.hardness, 0.2, "fork(brushes): down leaves the hardness");
         assert!(h.ctx.memory(|m| m.area_rect(egui::Id::unique("brush-resize-readout"))).is_some(), "the readout shows");
         assert_eq!(h.output().platform_output.cursor_icon, egui::CursorIcon::None);
         button(&mut h, end, PointerButton::Secondary, false, Modifiers::ALT);
@@ -314,10 +314,10 @@ fn agents_resize_with_an_alt_right_pointer_drag() {
     assert!(a.ui.brush_picker.is_some());
 }
 
-/// Preferences ▸ Tools ▸ Vary Round Brush Hardness on HUD (on by default): off, the HUD's
-/// vertical movement takes the brush opacity instead of its hardness.
+// fork(brushes): the canvas drag changes the size only (UPSTREAM.md › Brush shortcuts and popup),
+// so Preferences ▸ Tools ▸ Vary Round Brush Hardness on HUD no longer moves anything vertically.
 #[test]
-fn vary_round_brush_hardness_on_hud_switches_the_vertical_target() {
+fn vertical_movement_changes_neither_hardness_nor_opacity() {
     for vary in [true, false] {
         let mut app = app(Tool::Brush);
         app.run("tools.setBrush", json!({"brush": {"opacity": 0.5}})).unwrap();
@@ -325,19 +325,13 @@ fn vary_round_brush_hardness_on_hud_switches_the_vertical_target() {
             app.run("prefs.set", json!({"path": "tools.varyRoundBrushHardnessOnHud", "value": false})).unwrap();
         }
         let (h0, o0) = (app.session.tools.brush.hardness, app.session.tools.brush.opacity);
-        // 20 % of each travel: 77 points for the hardness, 40 for the opacity, which keeps its rate.
-        let y = if vary { 177.0 } else { 140.0 };
+        let j0 = app.session.journal.len();
         tool_event(&mut app, ToolEvent::Down { x: 100.0, y: 100.0, pressure: 1.0 }, CTRL_ALT);
-        tool_event(&mut app, ToolEvent::Move { x: 100.0, y, pressure: 1.0 }, CTRL_ALT);
-        tool_event(&mut app, ToolEvent::Up { x: 100.0, y }, CTRL_ALT);
+        tool_event(&mut app, ToolEvent::Move { x: 100.0, y: 177.0, pressure: 1.0 }, CTRL_ALT);
+        tool_event(&mut app, ToolEvent::Up { x: 100.0, y: 177.0 }, CTRL_ALT);
         let b = &app.session.tools.brush;
-        if vary {
-            assert_eq!((b.hardness, b.opacity), (h0 + 0.2, o0), "hardness moves with the drag");
-            assert_eq!(app.session.journal.last().unwrap().1["brush"], json!({"size": 40.0f32, "hardness": 0.4f32}));
-        } else {
-            assert_eq!((b.hardness, b.opacity), (h0, o0 + 0.2), "opacity moves instead");
-            assert_eq!(app.session.journal.last().unwrap().1["brush"], json!({"size": 40.0f32, "opacity": 0.7f32}));
-        }
+        assert_eq!((b.size, b.hardness, b.opacity), (40.0, h0, o0), "vary {vary}");
+        assert_eq!(app.session.journal.len(), j0, "nothing changed, nothing journaled");
     }
 }
 
@@ -354,22 +348,23 @@ fn drag_in_view(rotation: f32, flip: bool, dx: f64, dy: f64) -> (f32, f32) {
     (b.size, b.hardness)
 }
 
-/// #4228: the HUD is screen-relative, as in Photoshop: horizontal on screen is the size and
-/// vertical the hardness however the view is rotated or flipped.
+/// #4228: the HUD is screen-relative, as in Photoshop: horizontal on screen is the size however
+/// the view is rotated or flipped.
 #[test]
 fn a_rotated_view_keeps_horizontal_for_size_and_vertical_for_hardness() {
     // Unrotated, with and without View › Flip Horizontal: unchanged.
+    // fork(brushes): vertical movement changes nothing (the size-only drag).
     assert_eq!(drag_in_view(0.0, false, 30.0, 0.0), (100.0, 0.2), "right grows");
-    assert_eq!(drag_in_view(0.0, false, 0.0, 77.0), (40.0, 0.4), "down hardens");
+    assert_eq!(drag_in_view(0.0, false, 0.0, 77.0), (40.0, 0.2), "down changes nothing");
     assert_eq!(drag_in_view(0.0, true, -30.0, 0.0), (100.0, 0.2), "flipped: screen right grows");
-    assert_eq!(drag_in_view(0.0, true, 0.0, 77.0), (40.0, 0.4), "flipped: down hardens");
+    assert_eq!(drag_in_view(0.0, true, 0.0, 77.0), (40.0, 0.2), "flipped: down changes nothing");
     // 90° clockwise: document +y points screen-left and document +x screen-down.
     assert_eq!(drag_in_view(90.0, false, 0.0, 10.0), (20.0, 0.2), "screen-left shrinks, the hardness stays");
     assert_eq!(drag_in_view(90.0, false, 0.0, -30.0), (100.0, 0.2), "screen-right grows");
-    assert_eq!(drag_in_view(90.0, false, 77.0, 0.0), (40.0, 0.4), "screen-down hardens, the size stays");
+    assert_eq!(drag_in_view(90.0, false, 77.0, 0.0), (40.0, 0.2), "screen-down changes nothing");
     // 180°: document -x is screen right.
     assert_eq!(drag_in_view(180.0, false, -30.0, 0.0), (100.0, 0.2), "screen right still grows");
-    assert_eq!(drag_in_view(180.0, false, 0.0, -77.0), (40.0, 0.4), "screen down still hardens");
+    assert_eq!(drag_in_view(180.0, false, 0.0, -77.0), (40.0, 0.2), "screen down changes nothing");
     // 90° and flipped: document +y points screen-right.
     assert_eq!(drag_in_view(90.0, true, 0.0, 30.0), (100.0, 0.2), "rotated and flipped: screen right grows");
 }
@@ -445,7 +440,7 @@ fn stylus_barrel_button_resizes_with_alt_and_never_samples_color() {
     let r = h.state().brush_resize.expect("resizing via stylus barrel button");
     assert!(r.secondary);
     assert!(h.state().session.tools.brush.size > size0, "right grows the brush");
-    assert!(h.state().session.tools.brush.hardness > 0.2, "down hardens the brush");
+    assert_eq!(h.state().session.tools.brush.hardness, 0.2, "fork(brushes): down leaves the hardness");
     assert!(!h.state().alt_sampling, "eyedropper never triggered");
     assert!(!h.state().session.journal.iter().any(|(id, _)| id == "paint.stroke"), "nothing painted");
     button(&mut h, p, PointerButton::Primary, false, Modifiers::ALT);
