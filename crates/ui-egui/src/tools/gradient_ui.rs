@@ -671,8 +671,6 @@ pub fn editor_window(app: &mut PhotocraftApp, ctx: &egui::Context) {
             None => {
                 // Photoshop's editor edits the gradient the tool paints with, so with no gradient
                 // fill layer around the strip edits the current gradient in place.
-                let t = Tokens::get(ui.ctx());
-                ui.label(egui::RichText::new(tl!("The gradient the Gradient tool paints with")).color(t.text_dim));
                 ui.add_space(6.0);
                 preset_stops_editor(app, ui);
                 ui.add_space(6.0);

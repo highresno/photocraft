@@ -88,7 +88,6 @@ pub(super) fn rendering_mode_row(ui: &mut egui::Ui, obj: &mut Map<String, Value>
             obj.insert("useGpu".into(), json!(current != "cpu"));
         }
     });
-    ui.label(tl!("Automatic uses GPU acceleration when available and falls back to CPU rendering on errors."));
     // Next to the setting, as for System Title Bar (#1677): the renderer is picked when the
     // window opens, so a change otherwise looks like it did nothing (#7939).
     ui.label(RichText::new(tl!("Applies at next launch.")).color(Tokens::get(ui.ctx()).text_dim));
@@ -107,7 +106,6 @@ pub(super) fn rendering_mode_value(obj: &Map<String, Value>) -> String {
 
 /// Explain the per-document RAM limit separately from the graphics-memory preference.
 pub(super) fn memory_usage_row(ui: &mut egui::Ui, obj: &mut Map<String, Value>) {
-    let t = Tokens::get(ui.ctx());
     ui.group(|ui| {
         ui.label(RichText::new(tl!("Memory Usage")).strong());
         let mut mb = obj.get("memoryUsageMb").and_then(Value::as_u64).unwrap_or(8192);
@@ -122,9 +120,6 @@ pub(super) fn memory_usage_row(ui: &mut egui::Ui, obj: &mut Map<String, Value>) 
             let percent = mb as f64 * 100.0 / (ram as f64 / (1 << 20) as f64);
             ui.label(crate::i18n::fmt(tl!("Installed RAM: {ram} MB; this limit: {percent}%"), &[("ram", &installed.to_string()), ("percent", &format!("{percent:.1}"))]));
         }
-        ui.label(RichText::new(tl!("Limits each open document's pixels plus History. Oldest undo states are discarded when the limit is exceeded.")).color(t.text_dim));
-        ui.label(RichText::new(tl!("Applies immediately when saved. Memory is not reserved in advance.")).color(t.text_dim));
-        ui.label(RichText::new(tl!("With GPU Memory set to Automatic, this also limits the GPU layer budget. That budget is capped at one quarter of installed RAM and, when known, three eighths of the graphics card's memory, with a 512 MB minimum. Raising this limit beyond those caps does not increase the GPU budget.")).color(t.text_dim));
     });
     ui.add_space(8.0);
 }

@@ -87,9 +87,6 @@ pub(super) fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer_id: u64, in
         crate::menus::hr_effects_tabs::add_effect_menu(app, ui, id, Some(LayerId(layer_id)));
     });
     ui.add_space(6.0);
-    if kids.is_empty() {
-        ui.label(RichText::new(tl!("No effects in this Look yet. Add one here, or select effects in Layers and press Ctrl+G.")).color(t.text_dim));
-    }
     let open = super::hr_fx_list_props::effect_rows(ui, &sm, kids.clone().rev(), layer_id, &mut run);
     ui.add_space(8.0);
     crate::widgets::hairline(ui);

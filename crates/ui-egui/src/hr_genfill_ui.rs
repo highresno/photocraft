@@ -390,8 +390,6 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) -> 
             let r = app.run(VARIANT, json!({"layer": id, "index": k}));
             report(app, r);
         }
-    } else {
-        ui.label(egui::RichText::new(tl!("Kept until the app closes. Regenerate to make new ones.")).small().weak());
     }
     ui.add_space(4.0);
     ui.horizontal(|ui| {
@@ -415,6 +413,5 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) -> 
         report(app, r);
     }
     ui.add_space(4.0);
-    ui.label(egui::RichText::new(tl!("The pixels below are never changed. Hide or delete this layer to go back.")).small().weak());
     true
 }

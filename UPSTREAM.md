@@ -284,6 +284,21 @@ the same commit. Format:
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md),
   [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
+### No help texts (since 2026-12-19)
+- What: Magnus's standing rule: no help or hint texts in the app (he tests things himself). Gone:
+  the handle hints under effect pages (Blur Gallery pins, Light Leak/Bokeh/Dust, Distort, point
+  handles), the vector effects' explanations, the Effects menu's Alt-click and "Vector effects
+  work on Vector layers" lines, empty-state instructions (Swatches, Paths, Actions, Notes, Looks,
+  Align), tool option hints (Vector Pencil, Vector Eraser, Knife, transform tools), Select and
+  Mask's key hints, Grid Overlays' notes, Generative Fill's notes, Bleed Guide, Filter Gallery's
+  colours note, Print's Emulsion note, the Gradient editor caption, the stroke editor's open-path
+  note, Graphics preferences' explanations, Variables' and Insert Menu Item's intros. Kept:
+  errors, warnings, questions in prompts, values (sizes, key object), tooltips.
+- Why: they take room; he asks an AI or tries things when unsure.
+- Files: the ui files above (`git log -1 --stat` of "Help texts are gone from effect pages, panels
+  and tools").
+- On sync: new upstream hint labels: leave them out.
+
 ### Adjustments are live effects (since 2026-12-17)
 - What: Curves, Levels, Hue/Saturation and the other adjustments live only as live effects, in
   Effects › Pixel › Adjustments (first in the tab, Image › Adjustments' old order and separators;

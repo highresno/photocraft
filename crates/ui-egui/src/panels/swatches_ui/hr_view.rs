@@ -145,7 +145,6 @@ fn overview(app: &mut PhotocraftApp, ui: &mut egui::Ui, names: &[String], table:
             ui.add_space(12.0);
             ui.vertical_centered(|ui| {
                 ui.label(egui::RichText::new(tl!("No swatches yet")).color(t.text).size(12.5));
-                ui.label(egui::RichText::new(tl!("Add colors with the Swatch Picker tool (I) or the + button.")).color(t.text_dim).size(11.0));
             });
         }
         for gi in order {
@@ -298,7 +297,6 @@ fn folder(app: &mut PhotocraftApp, ui: &mut egui::Ui, gi: usize, names: &[String
             ui.add_space(12.0);
             ui.vertical_centered(|ui| {
                 ui.label(egui::RichText::new(tl!("This folder is empty")).color(t.text).size(12.5));
-                ui.label(egui::RichText::new(tl!("Pick colors with the Swatch Picker tool (I).")).color(t.text_dim).size(11.0));
             });
             return;
         }

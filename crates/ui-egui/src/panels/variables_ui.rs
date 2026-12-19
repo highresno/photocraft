@@ -186,7 +186,6 @@ fn normalize(state: &Value) -> Value {
 
 fn define_page(ui: &mut egui::Ui, _t: &Tokens, layers: &[(u64, String, bool)], state: &mut Value) {
     let Some(defs) = state.get_mut("defs").and_then(Value::as_array_mut) else { return };
-    ui.label(tl!("Variables bind a layer's visibility, text or pixels to a named data slot."));
     ui.add_space(4.0);
     let mut remove = None;
     for (i, d) in defs.iter_mut().enumerate() {

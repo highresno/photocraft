@@ -373,7 +373,6 @@ pub(crate) fn options(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             crate::widgets::value_field_named(ui, tl!("Fidelity"), &mut o.hr_pencil_fidelity, 0.0..=100.0, "", 46.0)
                 .on_hover_text(tl!("Low: follows your hand closely. High: smoother curves with fewer points."));
             crate::widgets::checkbox(ui, &mut o.hr_pencil_fill, tl!("Fill new pencil strokes"));
-            ui.label(egui::RichText::new(tl!("Start at an end of the selected path to continue it. Alt closes the path.")).weak());
         }
         Tool::Smooth => {
             ui.label(tl!("Strength"));
@@ -384,11 +383,8 @@ pub(crate) fn options(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         Tool::VectorEraser => {
             ui.label(tl!("Size"));
             crate::widgets::value_field_named(ui, tl!("Size"), &mut o.hr_vtool_size, 1.0..=2000.0, "px", 60.0);
-            ui.label(egui::RichText::new(tl!("Works on the selected shapes, or on every shape when none is selected.")).weak());
         }
-        Tool::Knife => {
-            ui.label(egui::RichText::new(tl!("Drag across filled shapes to cut them apart. Alt cuts in a straight line.")).weak());
-        }
+        Tool::Knife => {}
         _ if is_transform(tool) => transform_options(app, ui, tool),
         _ => {}
     }
@@ -453,5 +449,4 @@ fn transform_options(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) {
             }
         }
     }
-    ui.label(egui::RichText::new(tl!("Click to set the reference point, drag to transform. Alt copies.")).weak());
 }

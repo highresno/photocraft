@@ -188,9 +188,6 @@ pub fn button(
                 }
                 ui.end_row();
             });
-            if !closed {
-                ui.label(egui::RichText::new(tl!("Open paths use centered strokes")).small());
-            }
             ui.separator();
             let mut dashed = !s.dashes.is_empty();
             if crate::widgets::checkbox(ui, &mut dashed, "Dashed line").changed() {

@@ -444,27 +444,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             ui.label(egui::RichText::new(tl!("No pin selected")).color(t.text_dim));
         }
     }
-    ui.add_space(4.0);
-    let hint = |ui: &mut egui::Ui, text: &str| ui.add(egui::Label::new(egui::RichText::new(text).color(t.text_dim).size(11.5)).wrap());
-    if k == Kind::Tilt {
-        hint(
-            ui,
-            tl!(
-                "Drag the pin to move the band, or its ring to change its blur. Drag the solid lines to widen the sharp band, the dashed lines to set the transition, and the dots to turn it."
-            ),
-        );
-    } else {
-        hint(ui, tl!("Click the image to add a pin; drag a pin to move it, or its ring to change its blur. Delete removes the selected pin."));
-    }
-    if k == Kind::Iris {
-        hint(
-            ui,
-            tl!("Drag the handles on the outline to resize and turn it, the square to round its corners, and the dots inside to set where the blur starts."),
-        );
-    }
-    if k == Kind::Spin {
-        hint(ui, tl!("Drag the handles on the outline to resize and turn it; the ring sets the blur angle."));
-    }
+    // fork(pixel-effects): no help text under the form (Magnus 2026-12-19: no help texts in the app).
     // Delete removes the selected pin, unless a field is being typed in.
     let typing = ui.ctx().memory(|m| m.focused().is_some());
     if !typing && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete) || i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace)) {

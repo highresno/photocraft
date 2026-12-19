@@ -130,15 +130,6 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
     true
 }
 
-/// The line under the form saying what the handles do.
-pub(crate) fn hint(f: &Map<String, Value>) -> &'static str {
-    if command(f) == LIGHT_LEAK {
-        tl!("Drag a leak's centre on the image to move it, and the dot on its ring to turn and size it.")
-    } else {
-        tl!("Drag the circle's centre on the image to move the area, and the dot on its rim to grow or shrink it.")
-    }
-}
-
 /// Draw the handles over the image.
 pub(crate) fn draw(f: &Map<String, Value>, painter: &egui::Painter, xf: &ViewXform) {
     let Some(b) = handles::bounds(f) else { return };

@@ -352,8 +352,4 @@ pub(crate) fn align_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         ui.add_space(2.0);
         hint(ui, &format!("{} {name}", tl!("Key object:")));
     }
-    if n == 0 {
-        ui.add_space(4.0);
-        hint(ui, tl!("Select one or more layers or vector shapes."));
-    }
 }

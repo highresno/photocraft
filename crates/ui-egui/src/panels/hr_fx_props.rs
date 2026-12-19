@@ -358,7 +358,6 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
         }
     };
     let is_stage = stage.is_some();
-    let t = Tokens::get(&ctx);
     if filter_header(app, ui, layer_id, index, &filter) {
         return true;
     }
@@ -389,20 +388,7 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
                     Some(_) if filter.command == crate::dialogs::hr_displace_ui::DISPLACE => crate::dialogs::hr_displace_ui::browse_into_effect(app, layer_id, index),
                     _ => {}
                 }
-                if crate::panels::hr_fx_handles::owns(&state.fields) {
-                    ui.add_space(4.0);
-                    let hint = if crate::panels::hr_light_handles::owns(&state.fields) {
-                        // fork(pixel-effects): their handles show while the effect is selected (UPSTREAM.md › Light Leak, Bokeh and Dust)
-                        crate::panels::hr_light_handles::hint(&state.fields)
-                    } else if crate::panels::hr_distort_handles::owns(&state.fields) {
-                        crate::panels::hr_distort_handles::hint(&state.fields) // fork(pixel-effects): UPSTREAM.md › Distort effects
-                    } else if overlay_open(&ctx) {
-                        tl!("Drag the handle on the image to move the point.")
-                    } else {
-                        tl!("Double-click the effect to place its point on the image.")
-                    };
-                    ui.add(egui::Label::new(RichText::new(hint).color(t.text_dim).size(11.5)).wrap());
-                }
+                // fork(live-effects): no help text about the handles (Magnus 2026-12-19: no help texts in the app).
             }
         });
     }

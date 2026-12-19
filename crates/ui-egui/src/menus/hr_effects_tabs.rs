@@ -12,7 +12,6 @@ use super::items::MenuItem;
 use super::render::render_level_rows;
 use super::search::{SearchField, menu_search};
 use crate::PhotocraftApp;
-use crate::theme::Tokens;
 
 /// The menu's tabs, as English keys (shown translated). The menu is called Effects already.
 const TABS: [&str; 3] = ["Pixel", "Vector", "Looks"];
@@ -115,22 +114,6 @@ fn looks_items(app: &PhotocraftApp) -> Vec<MenuItem> {
     items
 }
 
-/// The hint under the vector effects when the active layer isn't a Vector layer.
-fn vector_hint(app: &PhotocraftApp, ui: &mut egui::Ui) {
-    if !crate::panels::hr_vector_fx_ui::applies(app, None) {
-        ui.add_space(4.0);
-        ui.label(egui::RichText::new(tl!("Vector effects work on Vector layers")).color(Tokens::get(ui.ctx()).text_dim).size(11.5));
-    }
-}
-
-/// fork(live-effects): the hint under the Pixel tab (UPSTREAM.md › Adjustments are live
-/// effects).
-fn alt_hint(ui: &mut egui::Ui) {
-    ui.add_space(4.0);
-    let key = crate::shortcuts::pretty("Alt");
-    ui.label(egui::RichText::new(crate::i18n::fmt(tl!("{key}-click: on a new Adjustment Layer"), &[("key", &key)])).color(Tokens::get(ui.ctx()).text_dim).size(11.5));
-}
-
 /// Whether `id` is a row of the Effects menu's Pixel tab.
 fn is_effect_row(id: &str) -> bool {
     (id.starts_with("filter.") || id.starts_with("image.adjustments.") || id.starts_with("layer.layerStyle.")) && id != "layer.layerStyle.blendingOptions" && id != "filter.lastFilter"
@@ -189,7 +172,6 @@ fn content_of(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem], openi
             VECTOR_TAB => {
                 let rows: Vec<&MenuItem> = vector.iter().collect();
                 render_level_rows(ui, &rows, 1, clicked, nav);
-                vector_hint(app, ui);
             }
             LOOKS_TAB => {
                 let looks = looks_items(app);
@@ -198,7 +180,6 @@ fn content_of(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem], openi
             }
             _ => {
                 render_level_rows(ui, items, 1, clicked, nav);
-                alt_hint(ui);
             }
         }
     });

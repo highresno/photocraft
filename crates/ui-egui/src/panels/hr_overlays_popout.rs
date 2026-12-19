@@ -63,7 +63,7 @@ pub fn arrow(app: &mut PhotocraftApp, ui: &mut egui::Ui, run: &mut Vec<(String, 
         ui.set_width(WIDTH);
         let height = (ui.ctx().content_rect().height() - 60.0).max(120.0);
         egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show(ui, |ui| {
-            close = body(app, ui, &mut o, run);
+            close = body(ui, &mut o, run);
         });
     });
     // A press outside the popout on the panels or the canvas closes it; one on another popup or
@@ -88,7 +88,7 @@ fn heading(ui: &mut egui::Ui, text: &str) {
 }
 
 /// The popout's rows. Returns true to close it.
-fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, o: &mut Overlays, run: &mut Vec<(String, Value)>) -> bool {
+fn body(ui: &mut egui::Ui, o: &mut Overlays, run: &mut Vec<(String, Value)>) -> bool {
     let t = Tokens::get(ui.ctx());
     let before = o.clone();
     let mut close = false;
@@ -100,9 +100,6 @@ fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, o: &mut Overlays, run: &mut 
             }
         });
     });
-    if !app.ui.extras.grid {
-        ui.label(RichText::new(tl!("Grid is off: turn it on (Ctrl+') to see these.")).size(11.0).color(t.text_dim));
-    }
 
     heading(ui, tl!("Grid"));
     let modes = [(GridMode::Spacing, "Spacing (Preferences)"), (GridMode::Divided, "Divided"), (GridMode::Off, "Off")];
@@ -190,7 +187,6 @@ fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, o: &mut Overlays, run: &mut 
         o.social_margins = social.map_or([0.0; 4], Social::margins);
     }
     if o.social.is_some() {
-        ui.label(RichText::new(tl!("Approximate: the apps change their layout. Shows on a 9:16 frame or artboard.")).size(11.0).color(t.text_dim));
         egui::Grid::new("hr-ov-social-margins").num_columns(4).spacing(vec2(6.0, 4.0)).show(ui, |ui| {
             for (i, side) in ["Top", "Right", "Bottom", "Left"].iter().enumerate() {
                 ui.label(tl!(side));

@@ -74,7 +74,6 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         }
         ui.end_row();
     });
-    ui.label(egui::RichText::new(tl!("Four guides this far in from each canvas edge mark where the print is trimmed.")).small().weak());
     f.insert("bleed".into(), json!(bleed));
     f.insert("color".into(), json!(color));
 }

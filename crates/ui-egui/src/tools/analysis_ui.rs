@@ -927,7 +927,6 @@ fn notes_panel(app: &mut PhotocraftApp, ctx: &egui::Context) {
         close = title_row(ui, tl!("Notes"));
         match sel {
             None => {
-                ui.label(RichText::new(tl!("Click with the Note tool to add a note.")).color(t.text_dim).size(11.0));
             }
             Some(i) => {
                 let note = &notes[i];

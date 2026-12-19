@@ -196,7 +196,6 @@ pub fn controls(ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
         crate::widgets::checkbox(ui, &mut on, label);
         fields.insert(field.into(), json!(on));
     }
-    ui.label(egui::RichText::new(tl!("F cycles the views; hold X to see the image")).color(t.text_dim).small());
     // Photoshop's Remember Settings, off by default: the next Select and Mask starts from these
     // settings instead of the defaults (#9423).
     let mut remember = remembers(fields);
@@ -233,7 +232,6 @@ fn brush_controls(ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
         let mut size = brush_size(fields);
         crate::widgets::slider_row(ui, tl!("Size"), &mut size, BRUSH_SIZES.0..=BRUSH_SIZES.1, "px", None);
         fields.insert("__brushSize".into(), json!(size.round().clamp(BRUSH_SIZES.0, BRUSH_SIZES.1)));
-        ui.label(egui::RichText::new(tl!("Paint over hair or fur on the image; Alt paints the other mode")).color(t.text_dim).small());
     }
     let painted = fields.get("refineStrokes").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
     if painted && crate::widgets::secondary_button(ui, tl!("Clear Brush Strokes"), 0.0).clicked() {

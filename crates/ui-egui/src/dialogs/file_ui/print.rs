@@ -662,9 +662,6 @@ pub(super) fn print_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map
             });
             head(ui, tl!("Functions"));
             check(ui, f, "emulsionDown", tl!("Emulsion Down"), false);
-            if b(f, "emulsionDown", false) && printers.is_some() {
-                ui.label(egui::RichText::new(tl!("Don't also tick Mirror Image in Print Settings…: the two flips cancel out.")).color(t.text_dim).size(11.0));
-            }
             head(ui, tl!("Save as PDF"));
             ui.horizontal(|ui| {
                 let mut out = s(f, "output", "");

@@ -15,7 +15,6 @@ use serde_json::{Value, json};
 
 use crate::PhotocraftApp;
 use crate::canvas::ToolEvent;
-use crate::panels::hr_vector_fx_ui::hint;
 use crate::theme::Tokens;
 use crate::widgets;
 
@@ -286,23 +285,6 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
             }
         }
     }
-    if command == more::REPEAT && o.get("mode").and_then(Value::as_str) == Some("path") {
-        hint(ui, tl!("The chosen shape is the path and only guides; the other shapes are spread along it."));
-    }
-    // fork(vector-effects): what the Trim checkbox does (UPSTREAM.md › Vector Effects test notes).
-    if command == more::TRIM {
-        let each = o.get("individually").and_then(Value::as_bool).unwrap_or(false);
-        hint(ui, if each { tl!("Every path is trimmed on its own, from its own start.") } else { tl!("All paths in the layer are trimmed as one long path, one after the other.") });
-    }
-    if command == more::COPY {
-        hint(ui, tl!("Each shape is drawn as a live copy of the picked shape; edit that shape and the copies follow."));
-    }
-    if command == more::BLEND {
-        hint(ui, tl!("Each shape in the Vector layer blends into the next one above it, shape and colour. A chosen Path bends the steps along it and only guides."));
-    }
-    if matches!(command, more::HALFTONE | more::LINES | more::SCRIBBLE) {
-        hint(ui, tl!("The pattern replaces the fill, the stroke or both, in their colour."));
-    }
 }
 
 
@@ -334,7 +316,6 @@ fn lattice_form(ui: &mut egui::Ui, params: &mut Value) {
             next.points = vec![[0.0, 0.0]; next.points.len()];
         }
     });
-    hint(ui, tl!("Drag the grid points on the image to bend the shapes. Shift keeps a point on its row or column."));
     if next != l
         && let Ok(v) = serde_json::to_value(&next)
     {

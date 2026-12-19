@@ -184,15 +184,6 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
     true
 }
 
-/// The line under the form saying what the handles do.
-pub(crate) fn hint(f: &Map<String, Value>) -> &'static str {
-    if command(f) == SHEAR {
-        tl!("Drag the curve's points on the image to bend it. Press the curve to add a point, double-click a point to remove it.")
-    } else {
-        tl!("Drag the centre on the image to move the effect, and the dots on its edge to size it.")
-    }
-}
-
 /// Draw the handles over the image.
 pub(crate) fn draw(f: &Map<String, Value>, painter: &egui::Painter, xf: &ViewXform) {
     let Some(b) = handles::bounds(f) else { return };

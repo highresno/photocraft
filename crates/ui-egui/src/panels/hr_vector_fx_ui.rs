@@ -203,13 +203,6 @@ fn symmetry_form(ui: &mut egui::Ui, s: &mut Symmetry) {
         widgets::checkbox(ui, &mut s.weld, tl!("Weld")).on_hover_text(tl!("Join each shape with its mirror images into one shape"));
         widgets::checkbox(ui, &mut s.clip, tl!("Clip")).on_hover_text(tl!("Cut shapes at the axis, so only one side is mirrored"));
     });
-    hint(ui, tl!("Drag the axis handles on the image to move or turn it."));
-}
-
-/// A dim hint under a vector effect's settings (the shared panel hint, `hr_vector_panels::hint`).
-pub(crate) fn hint(ui: &mut egui::Ui, text: &str) {
-    ui.add_space(2.0);
-    crate::panels::hr_vector_panels::hint(ui, text);
 }
 
 fn offset_form(ui: &mut egui::Ui, o: &mut Offset) {

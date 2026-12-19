@@ -190,9 +190,6 @@ pub fn paths_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     egui::ScrollArea::vertical().id_salt("path-rows").max_height(rows_h).min_scrolled_height(if fill { rows_h } else { 0.0 }).auto_shrink([false, !fill]).show(
         ui,
         |ui| {
-            if rows.is_empty() {
-                ui.label(egui::RichText::new(tl!("Draw with the Pen tool (P) or make a work path from a selection.")).color(t.text_faint).size(11.5));
-            }
             for PathEntry { name, path, kind } in &rows {
                 // What dropping the row on the trash runs; a shape layer's path is not dragged.
                 let delete = match kind {
