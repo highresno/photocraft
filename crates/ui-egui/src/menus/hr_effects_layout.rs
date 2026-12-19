@@ -110,6 +110,11 @@ const REMOVED: &[&str] = &[
     "filter.distort.ripple",
 ];
 
+/// fork(pixel-effects): Edit rows that became live effects in Effects › Pixel › Distort and leave the menus
+/// and Search, with no old name kept (Magnus 2026-12-19; UPSTREAM.md › Puppet and Perspective Warp
+/// effects). Upstream's commands stay for actions and the control channel.
+const LEFT_EDIT: &[&str] = &["edit.puppetWarp", "edit.perspectiveWarp"];
+
 /// The group `item` (a Filter row) belongs to; `""` = the top of the tab.
 fn group_of(item: &MenuItem) -> String {
     if let Some((_, g)) = MOVES.iter().find(|(id, _)| *id == item.id) {
@@ -142,6 +147,7 @@ fn row(id: &str, label: &str, path: Vec<String>, enabled: bool) -> MenuItem {
 /// adds Layer Styles first. Rows keep their order inside a group; a separator goes between rows
 /// that came from different upstream submenus (Blur, then the Blur Gallery ones).
 pub(crate) fn arrange(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
+    items.retain(|i| !LEFT_EDIT.contains(&i.id.as_str()));
     super::hr_adjust_menu::arrange(items); // the adjustments join the Effects rows (UPSTREAM.md › Adjustments are live effects)
     let Some(start) = items.iter().position(|i| i.path.first().is_some_and(|p| p == "Filter")) else { return };
     let is_filter = |i: &MenuItem| i.path.first().is_some_and(|p| p == "Filter");

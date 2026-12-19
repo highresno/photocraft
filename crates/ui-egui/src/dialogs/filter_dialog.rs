@@ -1513,6 +1513,8 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             Kind::Json if cmd == crate::dialogs::hr_lights::LIGHTING && p.key == "lights" => crate::dialogs::hr_lights::sync(f),
             Kind::Json if cmd == crate::dialogs::hr_displace_ui::DISPLACE && p.key == "sourceLayer" => crate::dialogs::hr_displace_ui::source_row(ui, f, col),
             Kind::Json if cmd == crate::dialogs::hr_shear_curve::SHEAR && p.key == "points" => crate::dialogs::hr_shear_curve::row(ui, f),
+            // fork(pixel-effects): Perspective Warp's Warp/Layout switch (UPSTREAM.md › Puppet and Perspective Warp effects)
+            Kind::Json if cmd == photocraft_engine::cmd::hr_warp_fx::PERSPECTIVE && p.key == "planes" => crate::panels::hr_warp_handles::mode_row(ui, f, col),
             Kind::Json if crate::dialogs::hr_json_colour::is_colour(&p.key) => crate::dialogs::hr_json_colour::row(ui, f, &p.key, &label(&p.key)),
             Kind::Json => {}
             Kind::Color(default) => {

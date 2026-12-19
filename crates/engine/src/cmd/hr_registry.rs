@@ -36,6 +36,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
     v.extend(super::hr_linked::specs()); // Linked Duplicate
     v.extend(super::edit_cmds::hr_path_copy_specs()); // Copy paths as vector shapes
     v.extend(super::hr_blur::specs()); // one Blur effect
+    v.extend(super::hr_warp_fx::specs()); // Puppet and Perspective Warp effects
     v.extend(crate::fx_layer_cmds::hr_look_group::specs()); // Looks
     v.extend(super::smart_cmds::hr_fx_lock::specs()); // Effect locks
     v.extend(super::hr_overlay_cmds::specs()); // fork(guides-fields-text): Grid overlays

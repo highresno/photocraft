@@ -44,6 +44,7 @@ pub(crate) mod hr_fx_presets; // fork(pixel-effects): one Preset rule (UPSTREAM.
 pub(crate) mod hr_glow_ui; // fork(pixel-effects): UPSTREAM.md › Smart Glow
 pub(crate) mod hr_light_handles; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
 pub(crate) mod hr_distort_handles; // fork(pixel-effects): UPSTREAM.md › Distort effects
+pub(crate) mod hr_warp_handles; // fork(pixel-effects): UPSTREAM.md › Puppet and Perspective Warp effects
 pub(crate) mod hr_light_ui; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
 pub(crate) mod hr_fx_handles; // fork(live-effects): UPSTREAM.md › Live Effects
 pub(crate) mod hr_studio_lights_outline; // fork(pixel-effects): UPSTREAM.md › Light effects review

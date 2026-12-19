@@ -133,6 +133,7 @@ pub mod hr_live_async; // fork(live-effects): slow live Effects render in the ba
 pub mod hr_live_draft; // fork(live-effects): rough Effects while dragging
 mod hr_live_gpu_drag; // fork(pixel-effects): full-quality Effects while dragging when all are on the GPU
 pub(crate) mod hr_live_depth; // fork(pixel-effects): live Lens Blur depth
+pub mod hr_warp_fx; // fork(pixel-effects): Puppet and Perspective Warp as live effects (UPSTREAM.md › Puppet and Perspective Warp effects)
 pub mod hr_distort_edges; // fork(pixel-effects): Repeat/Mirror Edges for the centred distortions (UPSTREAM.md › Distort effects)
 pub mod hr_displace_source; // fork(pixel-effects): live Displace from a layer (UPSTREAM.md › Distort effects)
 pub mod hr_mask_transfer; // fork(masks): one mask behaviour everywhere

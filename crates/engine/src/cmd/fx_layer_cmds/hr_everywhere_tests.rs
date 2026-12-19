@@ -77,7 +77,7 @@ fn every_layer_effect_shows_on_every_kind_of_layer() {
     assert!(missing.is_empty(), "effects that showed nothing: {missing:?}");
 }
 
-const FILTERS: [(&str, &str); 14] = [
+const FILTERS: [(&str, &str); 16] = [
     ("filter.blur.gaussianBlur", r#"{"radius": 4}"#),
     ("filter.blur.motionBlur", r#"{"distance": 12}"#),
     ("filter.distort.twirl", r#"{"angle": 200}"#),
@@ -93,6 +93,9 @@ const FILTERS: [(&str, &str); 14] = [
     ("filter.retro.hrGlitch", r#"{"slices": 100, "shift": 40}"#),
     ("filter.retro.hrVhs", r#"{}"#),
     ("filter.retro.hrTextArt", r#"{"cellSize": 8}"#),
+    // fork(pixel-effects): UPSTREAM.md › Puppet and Perspective Warp effects
+    ("filter.distort.hrPuppetWarp", r#"{"mode": "rigid", "pins": [{"src": [90, 90], "dst": [100, 96]}]}"#),
+    ("filter.distort.hrPerspectiveWarp", r#"{"planes": [{"src": [[60, 60], [120, 60], [120, 120], [60, 120]], "dst": [[40, 50], [140, 60], [120, 120], [60, 120]]}]}"#),
     ("filter.render.hrDepthFog", r##"{"depthFrom": "gradient", "density": 100, "autoColor": false, "color": "#ffffff"}"##),
 ];
 

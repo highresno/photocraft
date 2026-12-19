@@ -132,6 +132,9 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("filter.distort.polarCoordinates", &["Polar", "Tiny Planet", "Little Planet", "Polar Warp"]),
     aka("filter.distort.displace", &["Displacement Map", "Displace Map", "Texture Displace"]),
     aka("filter.distort.shear", &["Bend", "Curve Bend", "Shear Curve"]),
+    // fork(pixel-effects): UPSTREAM.md › Puppet and Perspective Warp effects
+    aka("filter.distort.hrPuppetWarp", &["Puppet Pin", "Puppet Tool", "Pin Warp", "Mesh Warp", "Mesh Deform", "Bend Tool"]),
+    aka("filter.distort.hrPerspectiveWarp", &["Corner Pin", "Perspective Distort", "Perspective Transform", "Keystone", "Four Corner Pin"]),
     aka("filter.other.offset", &["Wrap Around", "Tile Offset", "Seamless Tile", "Motion Tile", "Pan Image"]),
     // Vector effects (UPSTREAM.md › More live vector effects)
     aka("vector.fx.symmetry", &["Mirror", "Reflect"]),

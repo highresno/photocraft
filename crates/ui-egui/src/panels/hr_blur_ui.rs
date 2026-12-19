@@ -265,6 +265,8 @@ pub(crate) fn passive_hot(ctx: &egui::Context, fields: &Map<String, Value>) -> b
     // a pin there (Magnus 2026-12-19: Field Blur could only keep its one pin without the window).
     let hot = pos.is_some_and(|p| {
         crate::blur_pins::hits(fields, &xf, p) || crate::panels::hr_fx_handles::hits(fields, &xf, p) || crate::blur_pins::adds_pin_at(fields, &xf, p)
+            // fork(pixel-effects): pins, the Puppet's mesh, a new plane (UPSTREAM.md › Puppet and Perspective Warp effects)
+            || (crate::panels::hr_warp_handles::owns(fields) && crate::panels::hr_warp_handles::hits(fields, &xf, p, ctx))
     });
     ctx.data_mut(|d| d.insert_temp(grabbed_id(), hot && pressed || (grabbed && down)));
     hot && (!down || pressed)

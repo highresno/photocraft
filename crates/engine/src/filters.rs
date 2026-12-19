@@ -212,6 +212,10 @@ pub(crate) fn apply_filter_to_surface_in(
     if let Some(out) = crate::distort_cmds::apply_to_surface(id, params, surf, canvas) {
         return Ok(Some(out));
     }
+    // fork(pixel-effects): live Puppet and Perspective Warp (UPSTREAM.md › Puppet and Perspective Warp effects)
+    if let Some(out) = crate::cmd::hr_warp_fx::apply_to_surface(id, params, surf) {
+        return Ok(Some(out));
+    }
     // Lens Correction / Adaptive Wide Angle / Camera Raw smart filters (lens_cmds).
     if let Some(out) = crate::lens_cmds::apply_to_surface(id, params, surf, canvas) {
         return Ok(Some(out));

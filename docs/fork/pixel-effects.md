@@ -84,6 +84,9 @@ with `"destructive": true` edits pixels.
   (Browse…, kept in the effect); adding it opens no file picker. **Offset** copies rows (fast).
   The centred ones have **Edges** (Transparent, Repeat Edges, Mirror Edges; a dropdown on his
   word); Polar Coordinates fills its ellipse and defaults to Repeat Edges.
+- **Puppet Warp, Perspective Warp** (2026-12-19): live Distort effects (no longer in Edit) with
+  Intensity (100 = full warp, 0 = original). Pins / plane corners on the image while selected;
+  Perspective Warp has Warp and Layout.
 
 ## Why
 
@@ -148,6 +151,11 @@ with `"destructive": true` edits pixels.
   box, then zeroes what lands outside the content box.
 - **Distort handles.** `panels/hr_distort_handles.rs`, reached from `hr_fx_handles` like the
   light handles; Shear shares `hr_shear_curve::{points, store}`.
+- **Puppet and Perspective Warp.** `cmd/hr_warp_fx.rs` runs upstream's `distort_cmds` warps with
+  each `dst` moved toward its `src` by `intensity`; hooked first in `filters::apply_filter_to_surface_in`.
+  Handles `panels/hr_warp_handles.rs`: the Puppet mesh is built from the layer's own pixels in
+  `prepare` (called from `hr_fx_window::note_row_pick`) and kept in egui temp data; Layout is a
+  `__` field, so switching it is no edit.
 - **Live Lens Blur depth.** `cmd/hr_live_depth.rs`: `depth_for` + `scope` (thread-local depth
   during one stage, `smart_cmds/rendering.rs`), `fill` (filters.rs), `stack_key` (freshness in
   `fx_layer_cmds.rs` and `hr_shown.rs`).
@@ -169,13 +177,13 @@ with `"destructive": true` edits pixels.
   - algo: `src/hr_flare.rs`, `src/hr_flare/{star,lens,dirt,image}.rs`,
     `src/hr_looks/{mod,guide,progressive,tonal,dither,scanlines,rim,volumetric,glow}.rs`,
     `src/hr_looks/{sprites,light_leak,bokeh,dust,kit,chroma,vignette,grain,glitch,vhs,text_art,fog}.rs`.
-  - engine: `src/hr_looks_cmds.rs`, `src/hr_light_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`, `src/cmd/hr_displace_source.rs`, `src/cmd/hr_distort_edges.rs`,
+  - engine: `src/hr_looks_cmds.rs`, `src/hr_light_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`, `src/cmd/hr_displace_source.rs`, `src/cmd/hr_distort_edges.rs`, `src/cmd/hr_warp_fx.rs`,
     `src/cmd/hr_fx_centre.rs`, `src/cmd/hr_blur.rs`, `src/cmd/hr_fx_clock.rs` (Animate: frame into
     `__hrFrame`), `src/cmd/hr_fx_presets.rs` (camera/retro presets), `src/cmd/hr_text_art.rs` (glyph
     atlas, Dither ASCII → Text Art).
   - ml: `src/depth.rs` (Depth Anything V2 small).
   - ui-egui: `src/dialogs/hr_flare_pins.rs`, `src/panels/hr_blur_ui.rs`, `src/panels/hr_light_ui.rs`,
-    `src/panels/hr_light_handles.rs`, `src/panels/hr_distort_handles.rs`, `src/dialogs/hr_displace_ui.rs`, `src/panels/hr_film_ui.rs` (hidden fields, which handles show),
+    `src/panels/hr_light_handles.rs`, `src/panels/hr_distort_handles.rs`, `src/panels/hr_warp_handles.rs`, `src/dialogs/hr_displace_ui.rs`, `src/panels/hr_film_ui.rs` (hidden fields, which handles show),
     `src/panels/hr_fx_presets.rs` (the one Preset rule: Image Trace, Light Leak/Bokeh/Dust, camera/retro).
 - **Hook points in upstream files** (`git grep -n "fork(pixel-effects"`):
   - algo `lib.rs`: module lines, `FilterParams::{HrLook, HrLensFlare}`, `renders_from_nothing`,
@@ -287,6 +295,7 @@ with `"destructive": true` edits pixels.
 - 2026-12-12 (fix jobs): Rim Light / Volumetric Light settings say when they guess (no model).
 - 2026-12-19: Glow, Light Leak, Bokeh, Dust and Lens Flare on the GPU, full quality while dragging.
 - 2026-12-15: centred distortions on their layer with a centre handle (`hr_fx_centre`).
+- 2026-12-19: Puppet Warp and Perspective Warp as live Distort effects with Intensity.
 - 2026-12-17: Camera and retro effects: Chromatic Aberration, Vignette, Film Grain (Camera),
   Glitch, VHS, Text Art (Retro), Depth Fog (Light); presets; Animate per frame; Dither's ASCII
   style became Text Art.
