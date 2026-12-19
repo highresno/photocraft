@@ -2,7 +2,8 @@
 //! over all tabs, then the tabs Pixel, Vector and Looks. Pixel lists the effects in groups by what
 //! they do, alphabetically (`hr_effects_layout`: Adjustments, Blur, … Layer Styles, … then Classic),
 //! Vector the live vector effects (Symmetry, Offset Path and the rest). The tab that opens follows
-//! the active layer, or the Layers panel's Pixel or Vector button ([`open_on_tab`]). Layer Styles
+//! the active layer. The Layers panel's Pixel and Vector buttons show one list alone, no tabs
+//! ([`effect_list_menu`]). Layer Styles
 //! had a tab of its own until 2026-12-19; Magnus moved it back into Pixel as a group.
 //!
 //! The same menu is the Layers panel's Add Effect menu ([`add_effect_menu`]): one list, one look.
@@ -39,16 +40,6 @@ fn tab_id() -> egui::Id {
     egui::Id::unique("hr-effects-menu-tab")
 }
 
-fn forced_id() -> egui::Id {
-    tab_id().with("forced")
-}
-
-/// Opens the Effects menu next on its Vector tab (`vector`) or its Pixel tab, whatever the
-/// active layer: the Layers panel's Pixel and Vector buttons call this as they open it.
-pub(crate) fn open_on_tab(ctx: &egui::Context, vector: bool) {
-    ctx.data_mut(|d| d.insert_temp(forced_id(), vector));
-}
-
 /// The tab to show this frame: on a fresh opening the one for the active layer (Vector on a
 /// Vector layer, else Pixel); while open, the one last clicked.
 fn current_tab(app: &PhotocraftApp, ctx: &egui::Context) -> usize {
@@ -57,10 +48,6 @@ fn current_tab(app: &PhotocraftApp, ctx: &egui::Context) -> usize {
     let reopened = ctx.data(|d| d.get_temp::<u64>(pass_id)).is_none_or(|p| p + 1 < pass);
     ctx.data_mut(|d| d.insert_temp(pass_id, pass));
     if reopened {
-        // fork(live-effects): the Layers panel's Pixel and Vector buttons pick the tab (UPSTREAM.md › Light effects review)
-        if let Some(vector) = ctx.data_mut(|d| d.remove_temp::<bool>(forced_id())) {
-            return if vector { VECTOR_TAB } else { 0 };
-        }
         if crate::panels::hr_vector_fx_ui::applies(app, None) { VECTOR_TAB } else { 0 }
     } else {
         ctx.data(|d| d.get_temp::<usize>(tab_id())).unwrap_or(0)
@@ -169,7 +156,15 @@ pub(super) fn run_on_adjustment_layer(app: &mut PhotocraftApp, ctx: &egui::Conte
 /// (the Filter rows, as `hr_effects_layout` placed them). A click leaves the id in `clicked`; run
 /// it with [`run`].
 pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem], opening: bool, clicked: &mut Option<String>, nav: &mut crate::menu_nav::Nav) {
+    content_of(app, ui, items, opening, clicked, nav, None);
+}
+
+/// [`content`], or with `only` (a tab's index) that tab's list alone: no tab strip, and the
+/// search finds only its rows (the Layers panel's Pixel and Vector buttons, Magnus 2026-12-19).
+fn content_of(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem], opening: bool, clicked: &mut Option<String>, nav: &mut crate::menu_nav::Nav, only: Option<usize>) {
     let vector = vector_items(app);
+    let items: &[&MenuItem] = if only == Some(VECTOR_TAB) { &[] } else { items };
+    let vector = if only.is_some_and(|t| t != VECTOR_TAB) { Vec::new() } else { vector };
     // Search finds both tabs; a vector effect's result reads "Vector › Trim Path".
     let found: Vec<MenuItem> = items
         .iter()
@@ -186,7 +181,11 @@ pub(super) fn content(app: &PhotocraftApp, ui: &mut egui::Ui, items: &[&MenuItem
         if menu_search(ui, field, &found, opening, clicked, nav) {
             return;
         }
-        match tabs(app, ui) {
+        let tab = match only {
+            Some(t) => t,
+            None => tabs(app, ui),
+        };
+        match tab {
             VECTOR_TAB => {
                 let rows: Vec<&MenuItem> = vector.iter().collect();
                 render_level_rows(ui, &rows, 1, clicked, nav);
@@ -232,6 +231,16 @@ struct Kept {
 /// when `None`). Its press menu must close on a click outside only, so the tabs and the search
 /// field keep it open; a chosen row closes it.
 pub(crate) fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, popup: egui::Id, layer: Option<photocraft_doc::LayerId>) {
+    effect_menu(app, ui, popup, layer, None);
+}
+
+/// fork(live-effects): the Layers footer's Pixel (`vector` false) or Vector button's menu: that list alone,
+/// for the active layer (UPSTREAM.md › Light effects review).
+pub(crate) fn effect_list_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, popup: egui::Id, vector: bool) {
+    effect_menu(app, ui, popup, None, Some(if vector { VECTOR_TAB } else { 0 }));
+}
+
+fn effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, popup: egui::Id, layer: Option<photocraft_doc::LayerId>, only: Option<usize>) {
     let ctx = ui.ctx().clone();
     if let Some(layer) = layer
         && app.session.active().is_some_and(|s| s.active_layer != Some(layer))
@@ -256,7 +265,7 @@ pub(crate) fn add_effect_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui, popup:
     let rows: Vec<&MenuItem> = items.iter().collect();
     // The menu bar's keys (↑ ↓ → ← ↩, Esc) work here too: this popup is the one "top" menu.
     nav.top = Some(0);
-    content(app, ui, &rows, false, &mut clicked, &mut nav);
+    content_of(app, ui, &rows, false, &mut clicked, &mut nav, only);
     nav.keys(&ctx, &[popup], &mut clicked);
     crate::menu_nav::Nav::mark_open(&ctx);
     ctx.data_mut(|d| d.insert_temp(nav_id, (pass, nav)));
