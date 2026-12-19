@@ -353,6 +353,10 @@ the same commit. Format:
 - Replace Color's eyedroppers work from Properties (Magnus 2026-12-19): armed there, the image is
   the eyedropper while that effect's row is selected (`filter_dialog::props_eyedropper_armed` /
   `props_eyedropper_sample`, `hr_fx_props::filter_fields`, hooks in `canvas.rs`).
+- Preferences › General › Open Effect Settings When Added (off by default, Magnus 2026-12-19): a new
+  effect is selected with its page in Properties; its settings window opens only with this on.
+  Files: engine `prefs.rs` (`General::open_effect_settings_when_added`), ui `panels/hr_fx_quick_add.rs`
+  (`poll`), `prefs/prefs_ui/fields.rs` (label).
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md),
   [docs/fork/live-effects.md](docs/fork/live-effects.md)
 

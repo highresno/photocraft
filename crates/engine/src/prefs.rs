@@ -324,6 +324,9 @@ pub struct General {
     pub keep_quality_on_transform: bool,
     /// fork(smart-objects-io): [`SmartObjectEffects`] (UPSTREAM.md › Effects on Convert to Smart Object).
     pub smart_object_effects: SmartObjectEffects,
+    /// fork(live-effects): a new effect opens its settings window; off, it is only selected with its
+    /// settings in Properties. Off by default (Magnus 2026-12-19; UPSTREAM.md › Light effects review).
+    pub open_effect_settings_when_added: bool,
 }
 
 impl Default for General {
@@ -344,6 +347,7 @@ impl Default for General {
             automatically_check_updates: true,
             keep_quality_on_transform: true,
             smart_object_effects: SmartObjectEffects::default(), // fork(smart-objects-io)
+            open_effect_settings_when_added: false, // fork(live-effects)
         }
     }
 }

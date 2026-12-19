@@ -71,8 +71,8 @@ pub(crate) fn intercept(app: &mut PhotocraftApp, ctx: &egui::Context, command: &
     Some(r)
 }
 
-/// Once the new effect is on the layer, select it, show its page in Properties and open its
-/// settings window. Called every frame.
+/// Once the new effect is on the layer, select it, show its page in Properties and (when
+/// Preferences says so) open its settings window. Called every frame.
 pub(crate) fn poll(app: &mut PhotocraftApp, ctx: &egui::Context) {
     let Some(mut p) = ctx.data(|d| d.get_temp::<Pending>(pending_id())) else { return };
     let Some(st) = app.session.active() else {
@@ -90,7 +90,10 @@ pub(crate) fn poll(app: &mut PhotocraftApp, ctx: &egui::Context) {
             let doc = st.doc.id;
             crate::panels::hr_fx_select::click(ctx, doc, p.layer, Some(index), egui::Modifiers::NONE, now.len());
             super::hr_fx_props::reveal_filter(app, ctx, LayerId(p.layer), index);
-            super::hr_fx_props::open_overlay(app, ctx, LayerId(p.layer), index);
+            // fork(live-effects): only when Preferences asks for it (Magnus 2026-12-19).
+            if app.session.prefs().general.open_effect_settings_when_added {
+                super::hr_fx_props::open_overlay(app, ctx, LayerId(p.layer), index);
+            }
         }
         None if rendering && p.frames > 0 => {
             p.frames -= 1;

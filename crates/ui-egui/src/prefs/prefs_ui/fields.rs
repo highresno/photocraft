@@ -36,6 +36,7 @@ pub(super) fn humanize(key: &str) -> String {
         "automaticallyCheckUpdates" => return "Automatically Check for Updates".into(),
         "crosshairToolPointer" => return "Crosshair Pointer with Tool Icon".into(),              // fork(toolbar)
         "keepQualityOnTransform" => return "Keep Quality When Transforming".into(),              // fork(transform)
+        "openEffectSettingsWhenAdded" => return "Open Effect Settings When Added".into(),        // fork(live-effects)
         "smartObjectEffects" => return "Effects When Converting to Smart Object".into(),         // fork(smart-objects-io)
         "focusWindowOpacity" => return "Focus Mode Window Background Opacity (%)".into(),        // fork(panels)
         // Units & Rulers › Column Size (in points), as translated for New Guide Layout.
