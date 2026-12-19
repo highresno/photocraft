@@ -36,6 +36,13 @@ fn points(fields: &Map<String, Value>) -> Vec<(usize, f64, f64)> {
     PAIRS.iter().enumerate().filter_map(|(i, (x, y))| Some((i, num(x)?, num(y)?))).collect()
 }
 
+/// fork(pixel-effects): the handles a press can take: Motion Blur's start is fixed in the middle and only
+/// drawn for reference, so its tip is easy to grab near it (Magnus 2026-12-19).
+fn grabbable(fields: &Map<String, Value>) -> Vec<(usize, f64, f64)> {
+    let fixed = motion_points(fields).is_some();
+    points(fields).into_iter().filter(|(i, ..)| !(fixed && *i == 3)).collect()
+}
+
 /// fork(pixel-effects): whether screen point `at` is on one of `fields`' handles (a selected Blur's handles take
 /// the pointer only there, `hr_blur_ui`).
 pub(crate) fn hits(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> bool {
@@ -49,7 +56,7 @@ pub(crate) fn hits(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> boo
         return super::hr_light_handles::hits(fields, xf, at); // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
     }
     let Some(b) = bounds(fields) else { return false };
-    points(fields).iter().any(|(_, x, y)| screen(xf, to_doc(b, *x, *y)).distance(at) <= GRAB)
+    grabbable(fields).iter().any(|(_, x, y)| screen(xf, to_doc(b, *x, *y)).distance(at) <= GRAB)
 }
 
 /// Whether `fields` has a point to place on the image.
@@ -86,7 +93,7 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
         return super::hr_warp_handles::canvas_on(f, ctx, xf, over, press); // fork(pixel-effects): UPSTREAM.md › Puppet and Perspective Warp effects
     }
     let Some(b) = bounds(f) else { return false };
-    let pts = points(f);
+    let pts = grabbable(f);
     if pts.is_empty() {
         return false;
     }

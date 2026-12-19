@@ -367,6 +367,8 @@ the same commit. Format:
   `Option<bool>`, `filter_header` draws the section), `panels/hr_look_props.rs`,
   `panels/hr_vector_fx_ui.rs`, `dialogs/smart_filter_dialog.rs` (`blend_form` layout), `state.rs`,
   `panels/hr_focus_mode.rs`, `app/frame.rs` (overlay call removed).
+- Motion Blur's middle point is only drawn, never grabbed: a press near it takes the arrow's tip
+  (`hr_fx_handles::grabbable`; Magnus 2026-12-19).
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md),
   [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
