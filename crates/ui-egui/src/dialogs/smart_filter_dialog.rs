@@ -163,14 +163,24 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &mut Map<String,
 
 /// fork(live-effects): Mode (with the Dissolve note) and Opacity, shared by this dialog and the live
 /// effect Blending Options overlay (`panels/hr_fx_blend.rs`, UPSTREAM.md › Live Effects).
+/// The form field that holds the blend mode under the pointer in the open Mode list (not saved).
+pub(crate) const HOVER_BLEND: &str = "__hoverBlend";
+
 pub(crate) fn blend_form(ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
     ui.horizontal(|ui| {
         ui.label(tl!("Mode"));
         let mut blend = fields.get("blend").and_then(Value::as_str).unwrap_or("Normal").to_string();
         let options: Vec<_> = BlendMode::LAYER_MODES.iter().map(|m| (m.label().to_string(), m.label())).collect();
-        if widgets::dropdown(ui, "smart-filter-blend", tl!("Blend Mode"), &mut blend, &options, 200.0) {
+        let (chosen, hovered) = widgets::dropdown_hovered(ui, "smart-filter-blend", tl!("Blend Mode"), &mut blend, &options, 200.0);
+        if chosen {
             fields.insert("blend".into(), json!(blend));
         }
+        // fork(live-effects): the mode under the pointer in the open list, for a caller that
+        // previews it on the image (`hr_fx_blend`, UPSTREAM.md › Adjustments cleanup).
+        match hovered.filter(|_| !chosen) {
+            Some(h) => fields.insert(HOVER_BLEND.into(), json!(h)),
+            None => fields.remove(HOVER_BLEND),
+        };
     });
     if let Some(note) = mode_note(fields.get("blend").and_then(Value::as_str)) {
         ui.label(egui::RichText::new(note).color(Tokens::get(ui.ctx()).text_faint).size(11.0));

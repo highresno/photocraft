@@ -1,6 +1,6 @@
 //! fork(live-effects): one effect's Blending Options (Mode and Opacity) in a small overlay that
 //! changes the image while you drag, for every kind of effect: pixel, vector and layer styles
-//! (UPSTREAM.md › Live Effects). It replaced upstream's Smart Filter Blending Options dialog
+//! (UPSTREAM.md › Live Effects). Hovering a mode in the open Mode list previews it on the image. It replaced upstream's Smart Filter Blending Options dialog
 //! (`smart_filter_dialog`), whose preview ran a second render of the whole stack beside the
 //! live one and only reached the image on OK.
 
@@ -118,7 +118,10 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     // never queues a render per step and the image follows the slider.
     let now = Value::Object(s.fields.clone());
     if now != s.applied && !super::hr_fx_props::wait_for_render(app, ctx) {
-        let blend = s.fields.get("blend").and_then(Value::as_str).unwrap_or("Normal").to_string();
+        // The mode under the pointer in the open Mode list shows on the image until the list
+        // closes (Magnus, 2026-12-19), as the Layers panel's blend menu does.
+        let hover = s.fields.get(crate::smart_filter_dialog::HOVER_BLEND).and_then(Value::as_str);
+        let blend = hover.or_else(|| s.fields.get("blend").and_then(Value::as_str)).unwrap_or("Normal").to_string();
         let opacity = s.fields.get("opacity").and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(100.0).clamp(0.0, 100.0) / 100.0;
         match apply(app, &s, &blend, opacity) {
             Ok(_) => s.changed = true,
