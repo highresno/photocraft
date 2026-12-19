@@ -47,6 +47,8 @@ const DOT: f32 = 5.0;
 const GRAB: f32 = 9.0;
 const RING: f32 = 24.0;
 const RING_BAND: f32 = 5.0;
+/// fork(pixel-effects): how near (screen points) a press takes a pin rather than adding one: its ring's reach.
+const PIN_REACH: f32 = RING + RING_BAND;
 /// Screen size (points) of a shape handle.
 const HANDLE: f32 = 4.5;
 /// How near (points) a press must be to a Tilt-Shift line to drag it.
@@ -415,6 +417,14 @@ pub fn tilt_turn_handle(b: [f64; 4], p: Pin, t: Tilt, xf: &ViewXform, side: f64)
 
 /// Remove the selected pin; the one before it (or the new first) is selected. Tilt-Shift's one
 /// band stays.
+/// fork(pixel-effects): whether a pin (or flare) is selected, so Delete is for it, not for the effect.
+pub(crate) fn pin_selected(fields: &Map<String, Value>) -> bool {
+    if super::hr_flare_pins::owns(fields) {
+        return true;
+    }
+    kind(fields) != Some(Kind::Tilt) && selected(fields).is_some_and(|i| i < pins(fields).len())
+}
+
 pub fn remove_selected(fields: &mut Map<String, Value>) -> bool {
     if super::hr_flare_pins::owns(fields) {
         return super::hr_flare_pins::remove_selected(fields); // fork(pixel-effects): UPSTREAM.md › Lens Flare
@@ -513,6 +523,11 @@ fn grab(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> Grab {
         if (screen(to_doc(b, p)).distance(at) - RING).abs() <= RING_BAND {
             return Grab::Ring(i);
         }
+        // fork(pixel-effects): anywhere inside its ring takes the selected pin (Magnus 2026-12-19: a
+        // slightly-off click made a new pin).
+        if p.tilt.is_none() && screen(to_doc(b, p)).distance(at) < RING - RING_BAND {
+            return Grab::Pin(i);
+        }
         if let Some(t) = p.tilt
             && screen(to_doc(b, p)).distance(at) > GRAB
         {
@@ -531,7 +546,9 @@ fn grab(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> Grab {
     list.iter()
         .enumerate()
         .map(|(i, p)| (i, screen(to_doc(b, *p)).distance(at)))
-        .filter(|(_, d)| *d <= GRAB)
+        // fork(pixel-effects): a pin is grabbed within its ring's reach, so only a click clearly away from
+        // every pin adds a new one.
+        .filter(|(_, d)| *d <= PIN_REACH)
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map_or(Grab::New, |(i, _)| Grab::Pin(i))
 }
@@ -587,6 +604,13 @@ pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &Vi
             Grab::Ring(i) => {
                 let c = list.get(i).map(|p| to_doc(b, *p)).unwrap_or(doc);
                 json!({"ring": i, "angle": (doc[1] - c[1]).atan2(doc[0] - c[0])})
+            }
+            // fork(pixel-effects): Alt-click on a pin removes it (Magnus 2026-12-19).
+            Grab::Pin(i) if k != Kind::Tilt && ctx.input(|inp| inp.modifiers.alt) => {
+                select(f, Some(i));
+                remove_selected(f);
+                ctx.request_repaint();
+                return true;
             }
             Grab::Pin(i) => {
                 select(f, Some(i));
@@ -715,7 +739,11 @@ fn draw_line(painter: &egui::Painter, a: Pos2, b: Pos2, dash: bool) {
 pub(crate) fn adds_pin_at(f: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> bool {
     let (Some(b), Some(k)) = (bounds(f), kind(f)) else { return false };
     let doc = xf.to_doc(at);
-    k != Kind::Tilt && pins(f).len() < MAX_PINS && (b[0]..=b[2]).contains(&doc[0]) && (b[1]..=b[3]).contains(&doc[1])
+    k != Kind::Tilt
+        && pins(f).len() < MAX_PINS
+        && (b[0]..=b[2]).contains(&doc[0])
+        && (b[1]..=b[3]).contains(&doc[1])
+        && matches!(grab(f, xf, at), Grab::New)
 }
 
 /// Draw the pins over the image while the workspace is open: a dot per pin (filled when

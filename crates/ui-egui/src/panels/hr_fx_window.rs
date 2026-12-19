@@ -106,8 +106,9 @@ pub(crate) fn draw_handles(painter: &egui::Painter, xf: &crate::canvas::ViewXfor
 /// ⌫ / Delete with a Blur Gallery effect's window open removes the selected pin, not the effect
 /// or the layer.
 pub(crate) fn pin_delete_key(ctx: &egui::Context, focus: crate::shortcut_dispatch::Focus) -> bool {
-    // fork(pixel-effects): a selected Blur without its window leaves Delete to the Effects list (UPSTREAM.md › One Blur effect).
-    if focus == crate::shortcut_dispatch::Focus::Text || !overlay_open(ctx) || !canvas_fields(ctx).is_some_and(|f| crate::blur_pins::owns(&f)) {
+    // fork(pixel-effects): with a pin selected, Delete removes that pin, window open or not; with none, it
+    // is left to the Effects list (Magnus 2026-12-19: deleting pins was unreliable).
+    if focus == crate::shortcut_dispatch::Focus::Text || !canvas_fields(ctx).is_some_and(|f| crate::blur_pins::owns(&f) && crate::blur_pins::pin_selected(&f)) {
         return false;
     }
     let pressed = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete) || i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace));

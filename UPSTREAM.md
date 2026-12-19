@@ -281,6 +281,10 @@ the same commit. Format:
   the bounds; algo `progressive::Settings::points`): the one you drag follows the pointer, the
   other stays. Without them (older files) it renders by angle/start/end as before; the first drag
   switches it, and the form then hides Angle, Start and End.
+  Blur pins: a press within a pin's ring reach takes that pin (`PIN_REACH`; inside the selected
+  pin's ring drags it), so only a click clearly away from every pin adds one; Delete/Backspace
+  removes the selected pin (or flare) with the window open or not, and never the effect while a
+  pin is selected (`blur_pins::pin_selected`); Alt-click on a pin removes it.
 - Why: Magnus wants every effect page to fit and work alike, and the light effects readable.
   GPU versions of Lens Flare, Light Leak, Bokeh and Dust are a later round (his choice).
 - Files: ui `widgets/dropdown.rs` (`combo_list` width), `dialogs/hr_flare_pins.rs`,
