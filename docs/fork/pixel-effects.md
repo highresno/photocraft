@@ -87,7 +87,7 @@ with `"destructive": true` edits pixels.
   word); Polar Coordinates fills its ellipse and defaults to Repeat Edges.
 - **Puppet Warp, Perspective Warp** (2026-12-19): live Distort effects (no longer in Edit) with
   Intensity (100 = full warp, 0 = original). Pins / plane corners on the image while selected;
-  Perspective Warp has Warp and Layout.
+  Perspective Warp has Layout and Warp (starts in Layout).
 
 ## Why
 
@@ -156,7 +156,8 @@ with `"destructive": true` edits pixels.
   each `dst` moved toward its `src` by `intensity`; hooked first in `filters::apply_filter_to_surface_in`.
   Handles `panels/hr_warp_handles.rs`: the Puppet mesh is built from the layer's own pixels in
   `prepare` (called from `hr_fx_window::note_row_pick`) and kept in egui temp data; Layout is a
-  `__` field, so switching it is no edit.
+  `__` field, so switching it is no edit; `keep_mode` (called from `hr_fx_props`, next to
+  `__selected`) keeps it while the same effect is re-read and starts any other in Layout.
 - **Live Lens Blur depth.** `cmd/hr_live_depth.rs`: `depth_for` + `scope` (thread-local depth
   during one stage, `smart_cmds/rendering.rs`), `fill` (filters.rs), `stack_key` (freshness in
   `fx_layer_cmds.rs` and `hr_shown.rs`).

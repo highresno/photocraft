@@ -376,6 +376,9 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
             {
                 fields.insert("__selected".into(), sel);
             }
+            // fork(pixel-effects): and Perspective Warp's Layout or Warp; a newly selected one starts in
+            // Layout (Magnus, 2026-12-19; UPSTREAM.md › Puppet and Perspective Warp effects).
+            crate::panels::hr_warp_handles::keep_mode(prev.as_ref().filter(|p| p.layer == layer_id && p.index == index).map(|p| &p.fields), &mut fields);
             let applied = form_value(stage.is_some(), &fields);
             let step = prev.map_or(0, |p| p.step);
             FilterState { layer: layer_id, index, synced: filter.params.clone(), fields, applied, step, fresh: true }

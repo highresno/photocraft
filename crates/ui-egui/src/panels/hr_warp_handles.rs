@@ -6,9 +6,9 @@
 //!
 //! - Puppet Warp: pins on the layer's mesh. A press on the mesh away from every pin adds a pin
 //!   there; drag a pin to bend. The mesh is drawn while Show Mesh is on.
-//! - Perspective Warp: planes. Warp (the default) drags the corners; Layout drags the planes
+//! - Perspective Warp: planes. Layout (where a newly selected one starts) drags the planes
 //!   themselves, draws a new plane where you drag away from them, and joins a corner dropped on
-//!   another plane's corner. Delete or Alt-click removes a plane.
+//!   another plane's corner; Warp drags the corners. Delete or Alt-click removes a plane.
 //!
 //! Handles sit where the effect shows them, at its Intensity: a dragged point is stored so that it
 //! lands under the pointer at that Intensity.
@@ -30,7 +30,7 @@ const HELD: &str = "__hrWarpHeld";
 const PICKED: &str = "__hrWarpPicked";
 /// Perspective Warp: where a new plane is being drawn from (document pixels).
 const DRAWING: &str = "__hrWarpDrawing";
-/// Perspective Warp: Layout (true) or Warp (false, the default). A view switch, not a setting.
+/// Perspective Warp: Layout (true, the default) or Warp (false). A view switch, not a setting.
 pub(crate) const LAYOUT: &str = "__hrWarpLayout";
 /// The most planes a Perspective Warp keeps (as upstream's command).
 const MAX_PLANES: usize = 8;
@@ -174,7 +174,17 @@ fn set_planes(f: &mut Map<String, Value>, planes: &[Plane]) {
 }
 
 fn layout(f: &Map<String, Value>) -> bool {
-    f.get(LAYOUT).and_then(Value::as_bool).unwrap_or(false)
+    f.get(LAYOUT).and_then(Value::as_bool).unwrap_or(true)
+}
+
+/// The same Perspective Warp re-read (a render landing, undo) keeps its Layout or Warp; any other
+/// starts in Layout.
+pub(crate) fn keep_mode(prev: Option<&Map<String, Value>>, f: &mut Map<String, Value>) {
+    if command(f) != PERSPECTIVE {
+        return;
+    }
+    let lay = prev.is_none_or(layout);
+    f.insert(LAYOUT.into(), json!(lay));
 }
 
 /// Every corner as it shows: the layout's in Layout, else the warped one at the intensity.
@@ -424,12 +434,12 @@ pub(crate) fn draw(f: &Map<String, Value>, painter: &egui::Painter, xf: &ViewXfo
     }
 }
 
-/// Perspective Warp's row in its form: Warp or Layout.
+/// Perspective Warp's row in its form: Layout or Warp.
 pub(crate) fn mode_row(ui: &mut egui::Ui, f: &mut Map<String, Value>, col: f32) {
     let mut lay = layout(f);
     ui.horizontal(|ui| {
         crate::widgets::column_label(ui, tl!("Mode"), col);
-        crate::widgets::hr_segmented::segmented(ui, "hr-warp-mode", tl!("Mode"), &mut lay, &[(false, tl!("Warp")), (true, tl!("Layout"))], None);
+        crate::widgets::hr_segmented::segmented(ui, "hr-warp-mode", tl!("Mode"), &mut lay, &[(true, tl!("Layout")), (false, tl!("Warp"))], None);
     });
     f.insert(LAYOUT.into(), json!(lay));
 }
@@ -455,11 +465,29 @@ mod tests {
         let b = Plane::identity([[10.0, 0.0], [20.0, 0.0], [20.0, 10.0], [10.0, 10.0]]);
         let mut f = Map::new();
         f.insert("__command".into(), json!(PERSPECTIVE));
+        f.insert(LAYOUT.into(), json!(false));
         set_planes(&mut f, &[a, b]);
         let xf = ViewXform { rect: egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(100.0, 100.0)), zoom: 1.0, center: [50.0, 50.0], flip: false, rotation: 0.0, aspect: 1.0 };
         drag_corner(&mut f, &xf, 1, [12.0, -3.0]);
         let q = planes(&f);
         assert_eq!(q[0].dst[1], [12.0, -3.0]);
         assert_eq!(q[1].dst[0], [12.0, -3.0]);
+    }
+
+    /// A newly selected Perspective Warp starts in Layout; the same one re-read keeps its mode.
+    #[test]
+    fn starts_in_layout_and_keeps_the_mode_on_reread() {
+        let fresh = || Map::from_iter([("__command".to_string(), json!(PERSPECTIVE))]);
+        let mut f = fresh();
+        keep_mode(None, &mut f);
+        assert!(layout(&f));
+        let mut prev = fresh();
+        prev.insert(LAYOUT.into(), json!(false));
+        let mut f = fresh();
+        keep_mode(Some(&prev), &mut f);
+        assert!(!layout(&f), "the same effect re-read stays in Warp");
+        let mut puppet = Map::from_iter([("__command".to_string(), json!(PUPPET))]);
+        keep_mode(None, &mut puppet);
+        assert!(!puppet.contains_key(LAYOUT));
     }
 }

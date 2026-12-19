@@ -266,15 +266,17 @@ the same commit. Format:
   the image with the shared point rule: Puppet pins on the layer's mesh (click the mesh away from a
   pin to add one, drag to bend, Delete/Backspace or Alt-click removes; Mode, Density, Expansion,
   Show Mesh in Properties); Perspective Warp starts with one plane over the layer's pixels and has
-  a Warp/Layout switch (Warp drags corners, joined corners move together; Layout moves the
-  planes, draws a new plane where you drag away from them, joins a corner dropped on another's;
-  Delete or Alt-click removes a plane).
+  a Layout/Warp switch (Layout on the left; a newly selected effect always starts in Layout, the
+  same one keeps its mode while it is edited. Layout moves the planes, draws a new plane where you
+  drag away from them, joins a corner dropped on another's; Warp drags corners, joined corners move
+  together; Delete or Alt-click removes a plane).
 - Why: Magnus wants both non-destructive like every other effect, adjustable later.
 - Files: engine `cmd/hr_warp_fx.rs` (new: commands `filter.distort.hrPuppetWarp` /
   `hrPerspectiveWarp`, intensity, render hook), `filters.rs` (hook), `cmd.rs`, `cmd/hr_registry.rs`,
   `fx_layer_cmds/hr_everywhere_tests.rs`; ui `panels/hr_warp_handles.rs` (new),
   `panels/hr_fx_handles.rs` (delegates), `panels/hr_fx_window.rs` (Delete, mesh each frame),
-  `panels/hr_blur_ui.rs` (pointer hot), `dialogs/filter_dialog.rs` (Mode row),
+  `panels/hr_blur_ui.rs` (pointer hot), `panels/hr_fx_props.rs` (keeps the mode on re-read),
+  `dialogs/filter_dialog.rs` (Mode row),
   `menus/hr_effects_layout.rs` (`LEFT_EDIT`), `hr_labels.rs` (aliases), `panels.rs`.
 - On sync: upstream's `edit.puppetWarp` / `edit.perspectiveWarp` and their tools stay (actions,
   control channel); only the menu rows go. Changes to `distort_cmds::{puppet_params,
