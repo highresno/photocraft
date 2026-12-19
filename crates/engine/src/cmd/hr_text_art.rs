@@ -72,19 +72,40 @@ pub(crate) fn settings(p: &Value, time: f32) -> text_art::Settings {
 }
 
 /// The atlas for `chars`, kept between runs (a handful of sets at most).
+///
+/// fork(pixel-effects): the cache is never locked while a set renders, and a set renders on its own
+/// thread ([`build`]): effects render on rayon threads, and the type engine's rasterizer is
+/// parallel too, so a render waiting there could pick up another tile of this effect on the same
+/// thread and lock the cache again (a hang, Magnus 2026-12-19: Text Art froze on Preset › Default).
 fn atlas(chars: &str) -> Atlas {
     static CACHE: Mutex<Vec<(String, Arc<GlyphSet>)>> = Mutex::new(Vec::new());
+    let cached = |chars: &str| CACHE.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|(k, _)| k == chars).map(|(_, a)| a.clone());
+    if let Some(a) = cached(chars) {
+        return Atlas(Some(a));
+    }
+    let Some(set) = build(chars) else { return Atlas::default() };
     let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    // Another tile may have built the same set meanwhile: keep one.
     if let Some((_, a)) = cache.iter().find(|(k, _)| k == chars) {
         return Atlas(Some(a.clone()));
     }
-    let Some(set) = render(chars) else { return Atlas::default() };
     let set = Arc::new(set);
     if cache.len() >= 8 {
         cache.remove(0);
     }
     cache.push((chars.to_string(), set.clone()));
     Atlas(Some(set))
+}
+
+/// [`render`] on a one-thread pool of its own, so the type engine's parallel work never runs
+/// other jobs of the caller's pool on the caller's thread while the type engine is locked.
+fn build(chars: &str) -> Option<GlyphSet> {
+    static POOL: std::sync::OnceLock<Option<rayon::ThreadPool>> = std::sync::OnceLock::new();
+    let pool = POOL.get_or_init(|| rayon::ThreadPoolBuilder::new().num_threads(1).thread_name(|_| "photo-text-art".into()).build().ok());
+    match pool {
+        Some(p) => p.install(|| render(chars)),
+        None => render(chars),
+    }
 }
 
 /// Every character of `chars` rendered in a monospace font, cropped to a character cell
@@ -164,6 +185,28 @@ pub fn adopt(doc: &mut Document) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Many tiles of one Text Art on rayon threads, its glyphs not built yet: every tile gets the
+    /// set and none hangs (the cache was locked while the type engine rasterized in parallel).
+    #[test]
+    fn tiles_on_rayon_threads_share_one_new_atlas_without_hanging() {
+        use rayon::prelude::*;
+        // The fonts are read (the app has them once its font scan is done).
+        let _ = photocraft_text::shared();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let n: usize = (0..64usize)
+                .into_par_iter()
+                .map(|i| {
+                    let p = json!({"type": "custom", "characters": format!("aZ#@%{}", i % 3)});
+                    usize::from(settings(&p, 0.0).atlas.0.is_some())
+                })
+                .sum();
+            let _ = tx.send(n);
+        });
+        let n = rx.recv_timeout(std::time::Duration::from_secs(120)).expect("Text Art's glyphs hung");
+        assert_eq!(n, 64);
+    }
 
     #[test]
     fn dither_ascii_becomes_text_art_and_keeps_its_id() {
