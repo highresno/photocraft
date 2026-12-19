@@ -157,10 +157,34 @@ pub(crate) fn color_swatch(ui: &mut Ui, color: Color32) -> Response {
     // A swatch's meaning is the colour it edits; callers with a more specific caption use
     // `color_swatch_button` or add `labelled_by`.
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ColorWell, ui.is_enabled(), tl!("Color")));
-    checker_rounded(ui.painter(), rect, 4.0, t.radius_sm);
-    ui.painter().rect_filled(rect.shrink(1.0), t.radius_sm, color);
-    ui.painter().rect_stroke(rect, t.radius_sm, Stroke::new(1.0, t.field_border), StrokeKind::Inside);
+    paint_well(ui.painter(), &t, rect, color);
     response
+}
+
+/// fork(colour): the one look of a colour box, the toolbar's colour chips' (Magnus, 2026-12-19;
+/// UPSTREAM.md › Adjustments cleanup): the colour in a small-radius square, a light line inside a
+/// dark one so any colour reads against the panel, a checkerboard only under a see-through colour.
+/// Every colour well (`color_swatch`, `color_swatch_button`, the edit buttons) and the toolbar's
+/// chips draw through it.
+pub(crate) fn paint_well(p: &egui::Painter, t: &Tokens, rect: Rect, color: Color32) {
+    let radius = well_radius(t);
+    if color.a() < 255 {
+        checker_rounded(p, rect, 4.0, radius);
+    }
+    p.rect_filled(rect, radius, color);
+    paint_well_frame(p, t, rect);
+}
+
+/// The corner radius of a colour box.
+pub(crate) fn well_radius(t: &Tokens) -> f32 {
+    t.radius_sm.min(3.0)
+}
+
+/// The colour box's two lines (light inside, dark outside), for a box filled by its caller.
+pub(crate) fn paint_well_frame(p: &egui::Painter, t: &Tokens, rect: Rect) {
+    let radius = well_radius(t);
+    p.rect_stroke(rect, radius, Stroke::new(1.0, t.text.gamma_multiply(0.9)), StrokeKind::Inside);
+    p.rect_stroke(rect, radius, Stroke::new(1.0, t.field_border), StrokeKind::Outside);
 }
 
 /// Where a press or drag on a picking surface (a colour field, a hue strip) points, from the
@@ -180,24 +204,22 @@ pub fn color_swatch_button(ui: &mut Ui, color: Color32, label: &str) -> Response
     let t = Tokens::get(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(ui.spacing().interact_size, Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ColorWell, true, label));
-    checker_rounded(ui.painter(), rect, 4.0, t.radius_sm);
-    ui.painter().rect_filled(rect.shrink(1.0), t.radius_sm, color);
-    ui.painter().rect_stroke(rect, t.radius_sm, Stroke::new(1.0, t.field_border), StrokeKind::Inside);
+    paint_well(ui.painter(), &t, rect, color);
     response.on_hover_text(label)
 }
 
 /// Where a swatch keeps the exact colour it had when it opened its Color Picker, for Cancel.
-fn opening_id(response: &Response) -> egui::Id {
-    response.id.with("picker-opening")
+fn opening_id(response: egui::Id) -> egui::Id {
+    response.with("picker-opening")
 }
 
 /// Set once the open picker previewed a colour on the swatch.
-fn previewed_id(response: &Response) -> egui::Id {
-    response.id.with("picker-previewed")
+fn previewed_id(response: egui::Id) -> egui::Id {
+    response.with("picker-previewed")
 }
 
 /// The swatch was clicked: keep its exact colour for Cancel.
-fn stash_opening<T: Clone + Send + Sync + 'static>(ui: &Ui, response: &Response, value: &T) {
+fn stash_opening<T: Clone + Send + Sync + 'static>(ui: &Ui, response: egui::Id, value: &T) {
     ui.data_mut(|d| {
         d.insert_temp(opening_id(response), value.clone());
         d.remove::<bool>(previewed_id(response));
@@ -208,10 +230,10 @@ fn stash_opening<T: Clone + Send + Sync + 'static>(ui: &Ui, response: &Response,
 /// the colour the swatch opened it with when it closes without one. True in the frame a preview
 /// changes `value` and in the frame the picker closes after OK or a preview, so a host can commit
 /// then; a picker closed without either changes nothing (a host must not rewrite its values).
-fn follow_picker<T: Clone + PartialEq + Send + Sync + 'static>(ui: &Ui, response: &Response, value: &mut T, picked: impl Fn([f32; 3], &T) -> T) -> bool {
+fn follow_picker<T: Clone + PartialEq + Send + Sync + 'static>(ui: &Ui, response: egui::Id, value: &mut T, picked: impl Fn([f32; 3], &T) -> T) -> bool {
     use crate::color_picker_ui::{WidgetEvent, take_widget_color, take_widget_event};
     let ctx = ui.ctx();
-    if let Some(rgb) = take_widget_color(ctx, response.id) {
+    if let Some(rgb) = take_widget_color(ctx, response) {
         ctx.data_mut(|d| {
             d.remove::<T>(opening_id(response));
             d.remove::<bool>(previewed_id(response));
@@ -219,7 +241,7 @@ fn follow_picker<T: Clone + PartialEq + Send + Sync + 'static>(ui: &Ui, response
         *value = picked(rgb, value);
         return true;
     }
-    match take_widget_event(ctx, response.id) {
+    match take_widget_event(ctx, response) {
         Some(WidgetEvent::Preview(rgb)) => {
             let v = picked(rgb, value);
             let changed = v != *value;
@@ -248,11 +270,11 @@ fn follow_picker<T: Clone + PartialEq + Send + Sync + 'static>(ui: &Ui, response
 
 fn color_edit_button(ui: &mut Ui, color: &mut Color32, title: &str, opaque: bool) -> Response {
     let mut response = color_swatch_button(ui, *color, title);
-    if follow_picker(ui, &response, color, |rgb, c| picked_color(rgb, *c, opaque)) {
+    if follow_picker(ui, response.id, color, |rgb, c| picked_color(rgb, *c, opaque)) {
         response.mark_changed();
     }
     if response.clicked() {
-        stash_opening(ui, &response, color);
+        stash_opening(ui, response.id, color);
         let [r, g, b, _] = color.to_srgba_unmultiplied();
         crate::color_picker_ui::request_for_widget(ui.ctx(), response.id, title, [r, g, b].map(|v| f32::from(v) / 255.0));
     }
@@ -282,13 +304,26 @@ pub fn color_edit_button_srgb(ui: &mut Ui, rgb: &mut [u8; 3], title: &str) -> Re
 /// float value as it was.
 pub fn color_edit_button_rgb(ui: &mut Ui, rgb: &mut [f32; 3], title: &str) -> Response {
     let mut response = color_swatch_button(ui, Color32::from(egui::Rgba::from_rgb(rgb[0], rgb[1], rgb[2])), title);
-    if follow_picker(ui, &response, rgb, |color, _| color.map(egui::ecolor::linear_from_gamma)) {
+    if follow_picker(ui, response.id, rgb, |color, _| color.map(egui::ecolor::linear_from_gamma)) {
         response.mark_changed();
     }
     if response.clicked() {
-        stash_opening(ui, &response, rgb);
+        stash_opening(ui, response.id, rgb);
         let encoded = rgb.map(|c| if c.is_finite() { egui::ecolor::gamma_from_linear(c.clamp(0.0, 1.0)) } else { 0.0 });
         crate::color_picker_ui::request_for_widget(ui.ctx(), response.id, title, encoded);
     }
     response
+}
+
+/// fork(colour): the Color Picker for a colour that has no well of its own (a Gradient Map stop
+/// opened by a double-click, UPSTREAM.md › Adjustments cleanup). `open` asks for the picker this
+/// frame; call it every frame with the same `id` so the picked and previewed colours reach
+/// `rgb` (encoded sRGB, 0..1). True when `rgb` changed.
+pub(crate) fn picker_for(ui: &Ui, id: egui::Id, rgb: &mut [f32; 3], open: bool, title: &str) -> bool {
+    let changed = follow_picker(ui, id, rgb, |c, _| c);
+    if open {
+        stash_opening(ui, id, rgb);
+        crate::color_picker_ui::request_for_widget(ui.ctx(), id, title, *rgb);
+    }
+    changed
 }

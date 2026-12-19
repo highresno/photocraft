@@ -636,9 +636,9 @@ fn gradient_map_last_two_stops_cant_be_dragged_off_the_strip() {
 }
 
 #[test]
-fn gradient_map_strip_adds_selects_and_removes_stops_without_deleting_the_last_pair() {
+fn gradient_map_strip_adds_and_selects_stops() {
     let mut h = app_harness("gradientMap", "rgb", 8);
-    let (id, original) = layer(&h);
+    let (id, _) = layer(&h);
     let steps = h.state().session.active().unwrap().history.past_len();
     let middle = map_handle(&h, 0.5);
     click(&mut h, middle);
@@ -651,16 +651,8 @@ fn gradient_map_strip_adds_selects_and_removes_stops_without_deleting_the_last_p
     click(&mut h, first);
     assert_eq!(h.ctx.data(|d| d.get_temp::<usize>(crate::adjust_editors::layer_mem(id).with("gm-stop-selection"))), Some(0));
     assert_eq!(h.state().session.active().unwrap().history.past_len(), steps + 1, "selection is view state");
-    click(&mut h, middle);
-    let remove = h.get_by_label("Remove stop").rect().center();
-    click(&mut h, remove);
-    assert_eq!(layer(&h).1, original);
-    assert_eq!(h.state().session.active().unwrap().history.past_len(), steps + 2);
-    let first = map_handle(&h, 0.0);
-    click(&mut h, first);
-    let remove = h.get_by_label("Remove stop").rect().center();
-    click(&mut h, remove);
-    assert_eq!(layer(&h).1, original, "keep two stops");
+    // Stops leave by dragging them off the bar (the next test); there is no Remove button.
+    assert!(h.query_by_label("Remove stop").is_none());
 }
 
 /// #10742: a Gradient Map stop dragged down off the bar is removed on release (one history step);

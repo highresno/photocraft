@@ -65,31 +65,31 @@ pub(crate) fn swatch(
     let (r, resp) = ui.allocate_exact_size(vec2(30.0, 22.0), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ColorWell, ui.is_enabled(), tip));
     let current = fill.and_then(color_of);
+    let rad = crate::widgets::well_radius(&t);
     // Clipped to the rounded corners: square checker cells showed white past them (#8741, #3208).
-    crate::widgets::checker_rounded(ui.painter(), r.shrink(1.0), 4.0, t.radius_sm);
+    crate::widgets::checker_rounded(ui.painter(), r, 4.0, rad);
     match (current, fill) {
         (Some(c), _) => {
-            ui.painter().rect_filled(r.shrink(1.0), t.radius_sm, rgba32(c));
+            ui.painter().rect_filled(r, rad, rgba32(c));
         }
         (None, Some(photocraft_doc::Fill::Gradient { stops, .. })) if !stops.is_empty() => {
             // fork(vector-panels): clipped to the chip's rounded box, as a colour chip (UPSTREAM.md › Gradient chips).
-            crate::widgets::gradient_rounded(ui.painter(), r.shrink(1.0), t.radius_sm, &crate::hr_shape_paint::ramp_of(stops));
+            crate::widgets::gradient_rounded(ui.painter(), r, rad, &crate::hr_shape_paint::ramp_of(stops));
         }
         (None, Some(_)) => {}
         (None, None) => {
-            ui.painter().rect_filled(r.shrink(1.0), t.radius_sm, t.field);
+            ui.painter().rect_filled(r, rad, t.field);
             ui.painter().line_segment([r.shrink(3.0).left_bottom(), r.shrink(3.0).right_top()], Stroke::new(1.5, t.danger));
         }
     };
-    crate::hr_shape_paint::paint_mixed(ui, r.shrink(1.0), t.radius_sm); // fork(vector-panels): "?" for differing selected shapes
-    let border = if resp.has_focus() {
-        t.accent
-    } else if resp.hovered() {
-        t.text_dim
+    crate::hr_shape_paint::paint_mixed(ui, r, rad); // fork(vector-panels): "?" for differing selected shapes
+    // fork(colour): the shared colour box frame; focus and hover still show on it.
+    if resp.has_focus() || resp.hovered() {
+        let border = if resp.has_focus() { t.accent } else { t.text_dim };
+        ui.painter().rect_stroke(r, rad, Stroke::new(1.0, border), egui::StrokeKind::Inside);
     } else {
-        t.field_border
-    };
-    ui.painter().rect_stroke(r, t.radius_sm, Stroke::new(1.0, border), egui::StrokeKind::Inside);
+        crate::widgets::paint_well_frame(ui.painter(), &t, r);
+    }
     let resp = resp.on_hover_text(tip);
     let original = current.unwrap_or(fallback);
     let gradient = fill.filter(|f| matches!(f, photocraft_doc::Fill::Gradient { .. }));

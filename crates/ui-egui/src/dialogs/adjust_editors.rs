@@ -45,7 +45,7 @@ use curves::{CURVE_HANDLE_SIZE, curve_graph};
 pub use curves::{ToneChannel, tone_channels};
 pub(crate) use curves::{curve_side_max, read_curve};
 use gradient_map::gradient_map;
-pub use gradient_map::{gradient_presets, is_gray, swatches};
+pub use gradient_map::{gradient_presets, is_gray, swatches, take_preset_request};
 use hue_saturation::hue_saturation;
 #[cfg(test)]
 use hue_saturation::{hue_range_handle_at, hue_range_zone, lightness_track, move_hue_range_handle, move_hue_range_zone, saturation_track};

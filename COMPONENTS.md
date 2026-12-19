@@ -38,6 +38,9 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Swatch tile (colour square, ring, accessible name) | `widgets/hr_swatch_cell.rs` `cell`, `radius`, `tip`, `add_tile`; edge `hr_tokens::swatch::edge` | Swatches panel grid and folder strips, colour picker swatch row |
 | Colour picker face, live (no dialog) | `dialogs/color_picker_ui/hr_live.rs` `live` / `tool_colours` (face = `hr_popover::face`) | Color panel, box beside the brush picker, shape Fill/Stroke Solid Color tab. Never draw another colour picker. |
 | Colour well → picker | `widgets/color.rs` → `dialogs/color_picker_ui/hr_popover.rs` | ONE picker look everywhere |
+| Colour box look (fill, light inner + dark outer line, checker only when see-through) | `widgets/color.rs` `paint_well`, `paint_well_frame`, `well_radius` | every colour well and the toolbar chips; never draw a colour box yourself |
+| Color Picker for a colour with no well (double-click a gradient stop) | `widgets::picker_for` | Gradient Map stops |
+| Choice of 2–3 (segmented buttons) | `widgets/hr_segmented.rs` `segmented`, `segmented_row` | on/off = checkbox, 4+ = dropdown (Magnus 2026-12-19); every effect's settings |
 | Gradient in a rounded chip or circle | `widgets::gradient_rounded` | clips to the chip's corners; with `widgets::checker_rounded` under it for transparency |
 | Hex text of a colour | `color_picker_ui::hex` | |
 | Text field right-click menu | `widgets/text_field_menu.rs` | automatic |

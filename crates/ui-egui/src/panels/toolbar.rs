@@ -535,11 +535,8 @@ pub(super) fn color_chips(app: &mut PhotocraftApp, ui: &mut egui::Ui, two_column
             hr_chip(p, &t, fg, radius, true, crate::hr_shape_paint::shown(app, false), false);
         }
     } else {
-        let frame = |r: Rect| {
-            // A light line inside a dark one, so any colour reads against the toolbar.
-            p.rect_stroke(r, radius, Stroke::new(1.0, t.text.gamma_multiply(0.9)), StrokeKind::Inside);
-            p.rect_stroke(r, radius, Stroke::new(1.0, t.field_border), StrokeKind::Outside);
-        };
+        // fork(colour): the shared colour box frame (`widgets::color::paint_well_frame`).
+        let frame = |r: Rect| crate::widgets::paint_well_frame(p, &t, r);
         p.rect_filled(bg, radius, c32(app.session.tools.background));
         if hr {
             hr_chip(p, &t, bg, radius, false, crate::hr_shape_paint::shown(app, true), true);

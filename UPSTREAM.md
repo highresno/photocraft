@@ -191,6 +191,37 @@ the same commit. Format:
   exclusions.
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 
+### Adjustments cleanup (since 2026-12-19)
+- What: from Magnus's test of every adjustment (2026-12-19). Effects › Pixel lists its groups and
+  the one Blur alphabetically (Adjustments, Blur, Camera … Stylize), Classic and Plug-ins last.
+  Brightness/Contrast has no Use Legacy box (an effect saved with it still renders that way).
+  Blending Options' Mode list previews the hovered mode on the image. Two or three choices in an
+  effect are segmented buttons (Color Balance's Tone, Selective Color's Method, Photo Filter's
+  Filter/Color, every schema form choice of 2–3), on/off a checkbox, more a dropdown; Color Balance
+  now fits Properties. Color Lookup shows only the LUT menu, a Load LUT… button (file picker,
+  starts in the LUT folder), Interpolation and Dither; upstream's file/data/encoding/format params
+  stay for agents and old files. Every colour box looks like the toolbar's colour chips (one
+  painter). Gradient Map: no Color row and no Add Stop button; a click on the bar adds a stop, a
+  double-click on a stop opens its Color Picker, dragging it off removes it; its preset menu saves
+  the map's gradient to the shared gradient library ("My Gradients") and deletes library entries.
+  Shadows/Highlights, HDR Toning, Match Color, Replace Color and Equalize are live effects added
+  like the others (no old dialog first): HDR Toning no longer flattens the image; Match Color keeps
+  its source's colour statistics in the effect (`sourceStats`, refreshed when Source changes);
+  Replace Color with several samples, a subtraction, localized clusters or Lab bounds, and Equalize
+  with a selection, stay pixel edits.
+- Why: Magnus wants every effect live, one look and one set of controls everywhere.
+- Files: ui `menus/hr_effects_layout.rs` (`LAST`, `ALPHABETICAL_ROWS`, `rank`),
+  `widgets/hr_segmented.rs` (new), `widgets/color.rs` (`paint_well`, `paint_well_frame`,
+  `picker_for`), `dialogs/hr_lut_ui.rs` (new), `dialogs/adjust_editors/{basic,selective_color,
+  gradient_map,ui_tests}.rs`, `dialogs/adjust_dialog.rs` (preset requests), `dialogs.rs`
+  (Load LUT… browse), `dialogs/filter_dialog.rs` (segmented choices, LUT rows hidden),
+  `dialogs/smart_filter_dialog.rs` (`HOVER_BLEND`), `panels/hr_fx_blend.rs`, `panels/hr_fx_props.rs`
+  (Load LUT… in Properties), `panels/hr_fx_quick_add.rs` (image.adjustments.* with a form add live),
+  `panels/toolbar.rs`, `tools/shape_paint_ui.rs`; engine `cmd/adjust_cmds/hr_live.rs` (new),
+  `cmd/adjust_cmds.rs`, `cmd/extra_cmds.rs` (`equalize_pixels` shared).
+- On sync: upstream changes to these adjustments' commands or dialogs: keep the live path first in
+  each command (`adjust_as_smart_filter`) and the form hooks.
+
 ### Adjustments are live effects (since 2026-12-17)
 - What: Curves, Levels, Hue/Saturation and the other adjustments live only as live effects, in
   Effects › Pixel › Adjustments (first in the tab, Image › Adjustments' old order and separators;

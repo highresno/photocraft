@@ -1,6 +1,6 @@
 use super::hue_saturation::spectrum_bar;
 use super::{
-    Color32, Edit, EditorCx, GradientPreset, Group, PhotocraftApp, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Tokens, Value, adjust_params, color_button,
+    Color32, Edit, EditorCx, GradientPreset, Group, PhotocraftApp, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Tokens, Value, adjust_params,
     color32, flag, json, label, pos2, rgb_of, round, vec2, widgets,
 };
 
@@ -86,7 +86,7 @@ fn move_map_stop(stops: &mut [Stop], index: usize, location: f32) -> Option<usiz
     Some(rank)
 }
 
-fn gradient_map_strip(ui: &mut egui::Ui, stops: &mut Vec<Stop>, cx: &EditorCx, selected: &mut usize) -> Edit {
+fn gradient_map_strip(ui: &mut egui::Ui, stops: &mut Vec<Stop>, cx: &EditorCx, selected: &mut usize, open_picker: &mut bool) -> Edit {
     let t = Tokens::get(ui.ctx());
     let key = cx.mem.with("gm-stop-drag");
     let mut edit = Edit::default();
@@ -145,7 +145,14 @@ fn gradient_map_strip(ui: &mut egui::Ui, stops: &mut Vec<Stop>, cx: &EditorCx, s
             ui.data_mut(|d| d.insert_temp(key, drag));
         }
     }
-    if resp.clicked()
+    // fork(live-effects): a double-click on a stop opens its Color Picker (UPSTREAM.md › Adjustments cleanup).
+    if resp.double_clicked()
+        && let Some(pos) = resp.interact_pointer_pos()
+        && let Some(index) = hit(pos, stops)
+    {
+        *selected = index;
+        *open_picker = true;
+    } else if resp.clicked()
         && let Some(pos) = resp.interact_pointer_pos()
     {
         resp.request_focus();
@@ -182,6 +189,25 @@ fn gradient_map_strip(ui: &mut egui::Ui, stops: &mut Vec<Stop>, cx: &EditorCx, s
     edit
 }
 
+/// The group the Gradient Map saves gradients to in the shared library.
+const MY_GRADIENTS: &str = "My Gradients";
+
+fn request_id() -> egui::Id {
+    egui::Id::unique("hr-gm-preset-request")
+}
+
+/// Ask the host to run a gradient library command (`{"command", "params"}`).
+fn request(ctx: &egui::Context, r: Value) {
+    ctx.data_mut(|d| d.insert_temp(request_id(), r));
+}
+
+/// The gradient library command the Gradient Map asked for this frame, for the host to run
+/// (it has the app; the editor doesn't).
+pub fn take_preset_request(ctx: &egui::Context) -> Option<(String, Value)> {
+    let r = ctx.data_mut(|d| d.remove_temp::<Value>(request_id()))?;
+    Some((r.get("command")?.as_str()?.to_string(), r.get("params").cloned().unwrap_or(Value::Null)))
+}
+
 pub(super) fn gradient_map(ui: &mut egui::Ui, v: &mut Value, cx: &EditorCx) -> Edit {
     let t = Tokens::get(ui.ctx());
     let mut e = Edit::default();
@@ -204,6 +230,12 @@ pub(super) fn gradient_map(ui: &mut egui::Ui, v: &mut Value, cx: &EditorCx) -> E
                     ui.close();
                 }
             });
+            // fork(live-effects): save this map's gradient to the shared library (UPSTREAM.md › Adjustments cleanup)
+            if ui.button(tl!("Save Gradient")).clicked() {
+                let stops = json!(read_stops(v).iter().map(|(t, c)| json!([round(*t, 0.001), adjust_params::hex(*c)])).collect::<Vec<_>>());
+                request(ui.ctx(), json!({"command": "gradient.presets.new", "params": {"name": "Custom", "group": MY_GRADIENTS, "stops": stops}}));
+                ui.close();
+            }
             ui.separator();
             for g in &cx.gradients {
                 ui.label(RichText::new(&g.name).color(t.text_faint));
@@ -217,6 +249,10 @@ pub(super) fn gradient_map(ui: &mut egui::Ui, v: &mut Value, cx: &EditorCx) -> E
                         let name = ui.selectable_label(false, &p.name);
                         if press.chosen(ui, &swatch) | press.chosen(ui, &name) {
                             picked = Some(rgba.iter().map(|(at, c)| (*at, [c[0], c[1], c[2]])).collect::<Vec<Stop>>());
+                        }
+                        // fork(live-effects): delete a gradient from the shared library
+                        if crate::icons::button(ui, "trash", 18.0, false, tl!("Delete Gradient")).clicked() {
+                            request(ui.ctx(), json!({"command": "gradient.presets.edit", "params": {"action": "delete", "preset": p.name, "group": g.name}}));
                         }
                     });
                 }
@@ -236,23 +272,21 @@ pub(super) fn gradient_map(ui: &mut egui::Ui, v: &mut Value, cx: &EditorCx) -> E
             e.add(Edit::discrete(true));
         }
     });
-    let strip = gradient_map_strip(ui, &mut stops, cx, &mut selected);
+    let mut open_picker = false;
+    let strip = gradient_map_strip(ui, &mut stops, cx, &mut selected, &mut open_picker);
     let mut changed = strip.changed;
     e.add(strip);
-    // The selected stop's colour and location, like the Gradient Tool's compact stop editor.
+    // The selected stop's location; its colour opens with a double-click on it (Magnus,
+    // 2026-12-19: no Color row, no Add Stop button: a click on the bar adds a stop, dragging one
+    // off the bar removes it).
     let mut location = None;
-    let mut remove = false;
-    let can_remove = stops.len() > 2;
+    let picker = cx.mem.with("gm-stop-picker");
     if let Some(s) = stops.get_mut(selected) {
-        ui.horizontal(|ui| {
-            label(ui, tl!("Color:"));
-            let r = color_button(ui, &mut s.1, tl!("Stop Color"));
-            changed |= r.changed;
-            e.add(r);
-            ui.add_enabled_ui(can_remove, |ui| {
-                remove = crate::icons::button(ui, "x", 20.0, false, tl!("Remove stop")).clicked();
-            });
-        });
+        if widgets::picker_for(ui, picker, &mut s.1, open_picker, &crate::color_picker_ui::title_for(tl!("Stop Color"))) {
+            changed = true;
+            let previewing = crate::color_picker_ui::widget_picker_open(ui.ctx(), picker);
+            e.add(Edit { changed: true, commit: !previewing, ..Default::default() });
+        }
         ui.horizontal(|ui| {
             label(ui, tl!("Location:"));
             let mut loc = s.0 * 100.0;
@@ -266,23 +300,6 @@ pub(super) fn gradient_map(ui: &mut egui::Ui, v: &mut Value, cx: &EditorCx) -> E
     }
     if let Some(loc) = location {
         selected = move_map_stop(&mut stops, selected, loc).unwrap_or(0);
-    }
-    if remove && can_remove {
-        stops.remove(selected);
-        selected = selected.min(stops.len() - 1);
-        changed = true;
-        e.add(Edit::discrete(true));
-    }
-    if stops.len() < 64 && widgets::secondary_button(ui, tl!("Add Stop"), 0.0).clicked() {
-        // Halfway along the widest gap, in the gradient's colour there.
-        let mut sorted = stops.clone();
-        sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let at = sorted.windows(2).max_by(|a, b| (a[1].0 - a[0].0).total_cmp(&(b[1].0 - b[0].0))).map_or(0.5, |w| (w[0].0 + w[1].0) / 2.0);
-        stops.push((at, sample_stops(&stops, at)));
-        let index = stops.len() - 1;
-        selected = move_map_stop(&mut stops, index, at).unwrap_or(0);
-        changed = true;
-        e.add(Edit::discrete(true));
     }
     if changed {
         write_stops(v, &stops);

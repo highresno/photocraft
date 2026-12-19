@@ -301,3 +301,7 @@ open with their effects moved into the list.
 - 2026-12-17: an effect's Blending Options apply live while dragging (`hr_fx_blend.rs`), for
   every effect kind; upstream's Smart Filter Blending Options dialog (preview thumbnail with a
   spinner, change only on OK) is no longer opened from the UI.
+- 2026-12-19: adjustments cleanup (UPSTREAM.md › Adjustments cleanup): Pixel groups alphabetical,
+  segmented buttons for 2–3 choices (`widgets/hr_segmented.rs`), Color Lookup's Load LUT…
+  (`dialogs/hr_lut_ui.rs`), hover preview of blend modes, Shadows/Highlights, HDR Toning, Match
+  Color, Replace Color and Equalize live (`engine cmd/adjust_cmds/hr_live.rs`), one colour box look.

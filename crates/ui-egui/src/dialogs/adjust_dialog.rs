@@ -708,6 +708,13 @@ pub(crate) fn editor_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, fields: &m
     if e.import_gradients {
         crate::preset_files_ui::import_gradients_dialog(app);
     }
+    // fork(live-effects): Gradient Map's Save Gradient / Delete Gradient (UPSTREAM.md › Adjustments cleanup)
+    if let Some((cmd, params)) = adjust_editors::take_preset_request(ui.ctx())
+        && let Err(err) = app.run(&cmd, params)
+    {
+        app.ui.status = err;
+        app.ui.status_error = true;
+    }
     if e.changed
         && let Value::Object(v) = values
     {

@@ -22,6 +22,8 @@ pub mod field_tab;
 pub mod field_wheel;
 mod fields;
 mod hr_section; // fork: section header with an on/off box
+pub mod hr_segmented; // fork(live-effects): segmented buttons for 2–3 choices
+pub use hr_segmented::{segmented, segmented_row};
 mod hr_log_row; // fork(pixel-effects): log slider from 0 (UPSTREAM.md › One Blur effect)
 pub use hr_log_row::log_row;
 pub(crate) mod hr_swatch_cell; // fork(colour): one swatch tile (Swatches panel, colour picker)
@@ -46,7 +48,7 @@ pub use buttons::{
     ButtonRole, DialogButton, button_height, button_width, check_box, check_box_fill, checkbox, compact_button, dialog_buttons, primary_button,
     secondary_button, toggle,
 };
-pub(crate) use color::color_swatch;
+pub(crate) use color::{color_swatch, paint_well_frame, picker_for, well_radius};
 pub use color::{
     checker, checker_at, checker_rounded, color_edit_button_rgb, color_edit_button_srgb, color_edit_button_srgba, color_swatch_button, gradient_rounded,
     hue_color, hue_stops, pick_pos, rgb_histogram,
