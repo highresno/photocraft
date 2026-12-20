@@ -3268,6 +3268,9 @@ the same commit. Format:
   `paint_mouse.rs`, `hold_keys.rs` (comment), `hr_brush_popup.rs` (`set_flow_row`,
   `flow_row`), `brush_picker.rs` (one call), `hr_brush_tests.rs`. On sync: if upstream changes
   its HUD drag, keep ours one value per drag.
+- 2026-12-20: "Vary Round Brush Hardness on HUD" is hidden from Preferences (added to
+  `HIDDEN_UNTIL_IMPLEMENTED` in `crates/engine/src/prefs/validate.rs`): nothing reads it since the
+  drags above. The setting still loads and saves. On sync: keep it hidden while our drags stand.
 - On sync: keep all four behaviours. If upstream reworks the brush picker, the right-button
   gestures or Ctrl's temporary Move tool, re-apply them on top of the new code (ask Magnus only
   if upstream now offers its own version of the same thing). Test:

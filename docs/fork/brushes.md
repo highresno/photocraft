@@ -159,7 +159,8 @@ key per drag), `tools.swapColors`, `tools.defaultColors`, and the Color Picker d
   `picker_rect_id` and `dialogs.rs` (Color Picker centred over the popup).
 - **Data and settings**: none saved by this area. Egui memory: the fold flag (temp) and
   upstream's persisted picker size. Upstream preferences it reads: `tools.rightClickWithPaintingTools`
-  (`brushPicker` opens the popup), `tools.varyRoundBrushHardnessOnHud`, `cursors.brushPreviewColor`.
+  (`brushPicker` opens the popup), `cursors.brushPreviewColor`. `tools.varyRoundBrushHardnessOnHud`
+  is hidden from Preferences (`prefs/validate.rs` HIDDEN_UNTIL_IMPLEMENTED): the drag no longer varies hardness.
 - **Shared maps**: `GLOSSARY.md` rows Brush popup, Hardness drag, Brush cursor colour fill;
   `hr_labels.rs` FEATURES `window.panel.brushes`, `window.panel.brushSettings` (aliases);
   `COMPONENTS.md` row "Brush popup / brush wheel".

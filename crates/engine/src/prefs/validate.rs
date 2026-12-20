@@ -44,6 +44,9 @@ pub const HIDDEN_UNTIL_IMPLEMENTED: &[&str] = &[
     "plugIns.allowScriptsToConnect",
     "type.textEngine",
     "enhancedControls.scrubbySliderAcceleration",
+    // fork(brushes): hardness is Shift + right-drag now and the plain drag changes only the size
+    // (UPSTREAM.md › Brush shortcuts and popup), so this setting has nothing left to switch.
+    "tools.varyRoundBrushHardnessOnHud",
 ];
 
 /// Is the preference at `path` (`"section.key"`) hidden from the Preferences dialog?
