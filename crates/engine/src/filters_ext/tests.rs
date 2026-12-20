@@ -450,7 +450,17 @@ fn relight_honours_the_selection() {
     let before = pixels(&s);
     s.execute("filter.render.relight", json!({"angle": 180, "intensity": 70})).unwrap();
     let after = pixels(&s);
-    let far = (28 * 48 + 40) * 4;
-    assert_eq!(after[far..far + 4], before[far..far + 4]);
-    assert_ne!(after[..12 * 4], before[..12 * 4]);
+    // Relight changes only slopes (flat areas keep their tones), so look at the disc's edge: the
+    // selected top-left corner holds a slope, and every pixel outside the selection stays.
+    let (mut inside_changed, mut outside_changed) = (false, false);
+    for (i, (a, b)) in after.chunks_exact(4).zip(before.chunks_exact(4)).enumerate() {
+        let (x, y) = (i % 48, i / 48);
+        if x < 12 && y < 12 {
+            inside_changed |= a != b;
+        } else {
+            outside_changed |= a != b;
+        }
+    }
+    assert!(inside_changed, "Relight lights the selected slope");
+    assert!(!outside_changed, "nothing outside the selection changes");
 }

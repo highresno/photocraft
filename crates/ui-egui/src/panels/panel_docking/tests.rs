@@ -445,6 +445,10 @@ fn splitting_a_short_column_keeps_the_layers_footer_visible_and_usable() {
         h.event(Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
         h.run_steps(1);
     }
+    // fork(layers-panel): the + opens its menu; New Layer is its first item (UPSTREAM.md › Light effects review).
+    h.run_steps(3);
+    h.get_by_label("New Layer").click();
+    h.run_steps(4);
     assert_eq!(h.state().session.active().unwrap().doc.layers.len(), before + 1);
 }
 

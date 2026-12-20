@@ -74,8 +74,15 @@ fn the_warp_rows_are_gone_from_the_submenu_but_the_commands_stay() {
         assert!(photocraft_engine::cmd::command_specs().iter().any(|c| c.id == id), "{id} stays registered");
     }
     let all = menu_items(&app);
-    for id in ["edit.puppetWarp", "edit.perspectiveWarp", "edit.transform.warp"] {
-        assert!(all.iter().any(|i| i.id == id), "{id} stays in the Edit menu");
+    assert!(all.iter().any(|i| i.id == "edit.transform.warp"), "Warp stays in the Edit menu");
+    // fork(pixel-effects): Puppet and Perspective Warp are live effects in Effects › Distort now, so
+    // their Edit rows are gone too; the commands stay (UPSTREAM.md › Puppet and Perspective Warp effects).
+    for id in ["edit.puppetWarp", "edit.perspectiveWarp"] {
+        assert!(!all.iter().any(|i| i.id == id), "{id} left the Edit menu");
+        assert!(photocraft_engine::cmd::command_specs().iter().any(|c| c.id == id), "{id} stays registered");
+    }
+    for id in ["filter.distort.hrPuppetWarp", "filter.distort.hrPerspectiveWarp"] {
+        assert!(all.iter().any(|i| i.id == id), "{id} is in the Effects menu");
     }
 }
 

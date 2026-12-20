@@ -1117,8 +1117,9 @@ fn photo_filter_colour_picker_previews_live_cancel_restores_and_ok_is_one_step()
     let (id, _) = layer(&h);
     h.state_mut().run("layer.setAdjustment", json!({"layer": id.0, "color": "#336699"})).unwrap();
     h.run_steps(4);
-    // The Color: radio enables the swatch.
-    h.get_by_label("Color:").click();
+    // The Color button enables the swatch (fork(live-effects): segmented buttons, UPSTREAM.md ›
+    // Adjustments cleanup).
+    h.query_all_by_label("Color").find(|n| n.accesskit_node().role() == egui::accesskit::Role::RadioButton).expect("the Color button").click();
     h.run_steps(3);
     let start = photo_filter_color(&layer(&h).1);
     let steps = |h: &Harness<'_, PhotocraftApp>| h.state().session.active().unwrap().history.past_len();
@@ -1155,7 +1156,7 @@ fn photo_filter_colour_picker_previews_live_cancel_restores_and_ok_is_one_step()
 /// 30 % is 1229/4096) stays as it is, with no history step.
 #[test]
 fn gradient_map_stop_picker_closed_without_a_colour_changes_nothing() {
-    let mut h = app_harness("gradientMap", "rgb", 16);
+    let mut h = app_harness_stepped("gradientMap", "rgb", 16, 1.0 / 60.0); // double-clicks need real frame times
     let (id, _) = layer(&h);
     let fine = 1229.0 / 4096.0;
     h.state_mut().run("layer.setAdjustment", json!({"layer": id.0, "stops": [[0, "#000000"], [fine, "#ff0000"], [1, "#ffffff"]]})).unwrap();
@@ -1164,8 +1165,10 @@ fn gradient_map_stop_picker_closed_without_a_colour_changes_nothing() {
     let steps = |h: &Harness<'_, PhotocraftApp>| h.state().session.active().unwrap().history.past_len();
     let history = steps(&h);
     for button in ["Cancel", "OK"] {
-        h.get_by_label("Color Picker (Stop Color)").click();
-        h.run_steps(3);
+        // fork(live-effects): a double-click on the stop opens its Color Picker (no Color row;
+        // UPSTREAM.md › Adjustments cleanup).
+        let at = map_handle(&h, fine);
+        clicks_with(&mut h, at, 2, egui::Modifiers::NONE);
         assert_eq!(h.state().ui.dialogs.last().expect("the stop's Color Picker").fields["__label"], "Color Picker (Stop Color)");
         h.get_by_label(button).click();
         h.run_steps(4);

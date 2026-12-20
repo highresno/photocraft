@@ -2250,6 +2250,17 @@ fn recording_with_displace_child() -> PhotocraftApp {
     app
 }
 
+/// fork(pixel-effects): Imagine's Displace form has a Source menu and asks for no file after OK
+/// (UPSTREAM.md › Distort effects). These tests cover upstream's deferred map picker, which a form
+/// without that menu still uses, so they take the Source value out of the paused step's form.
+fn hr_pause_displace_without_source(app: &mut PhotocraftApp) -> u64 {
+    let id = pause_child(app);
+    if let Some(d) = app.ui.dialog_mut(id) {
+        d.fields.remove("sourceLayer");
+    }
+    id
+}
+
 fn assert_displace_call_finished(app: &mut PhotocraftApp, suffix_count: usize) {
     assert!(!app.file_dialog_open());
     assert!(app.ui.dialogs.is_empty());
@@ -2276,7 +2287,7 @@ fn a_displace_step_restores_recording_when_the_map_picker_fails_or_is_cancelled(
         let mut app = recording_with_displace_child();
         let (show, _) = crate::file_dialog::fake(vec![answer]);
         app.services.file_dialog = Some(show);
-        let id = pause_child(&mut app);
+        let id = hr_pause_displace_without_source(&mut app);
         crate::dialogs::confirm(&mut app, id).unwrap();
         assert!(app.file_dialog_open());
         assert!(app.session.actions.recording.is_none());
@@ -2288,7 +2299,7 @@ fn a_displace_step_restores_recording_when_the_map_picker_fails_or_is_cancelled(
 #[test]
 fn a_displace_step_restores_recording_when_the_map_picker_cannot_start() {
     let mut app = recording_with_displace_child();
-    let id = pause_child(&mut app);
+    let id = hr_pause_displace_without_source(&mut app);
     assert!(crate::dialogs::confirm(&mut app, id).is_err());
     assert_displace_call_finished(&mut app, 0);
 }
@@ -2302,7 +2313,7 @@ fn a_displace_step_resumes_and_records_its_call_once_after_choosing_a_map() {
     std::fs::write(&map, bytes).unwrap();
     let (show, _) = crate::file_dialog::fake(vec![Some(crate::file_dialog::FileDialogAnswer::Paths(vec![map.to_string_lossy().into_owned()]))]);
     app.services.file_dialog = Some(show);
-    let id = pause_child(&mut app);
+    let id = hr_pause_displace_without_source(&mut app);
     crate::dialogs::confirm(&mut app, id).unwrap();
     app.poll_file_dialog(&egui::Context::default(), None);
     assert_displace_call_finished(&mut app, 1);
@@ -2785,7 +2796,7 @@ fn a_deferred_displace_map_is_authorized_before_reading_or_resuming_history() {
     let (show, _) = crate::file_dialog::fake(vec![Some(crate::file_dialog::FileDialogAnswer::Paths(vec!["denied-map.png".into()]))]);
     app.services.file_dialog = Some(show);
     app.session.authorize = Some(deny_displace_file);
-    let dialog = pause_child(&mut app);
+    let dialog = hr_pause_displace_without_source(&mut app);
     app.session.authorize = None;
     let before = app.session.active().unwrap().doc.clone();
     let count = app.session.active().unwrap().history.past_len();

@@ -42,7 +42,7 @@ fn source<'a>(doc: &'a Document, owner: Option<&Layer>, f: &SmartFilter) -> Opti
 /// Stage `f`'s map rendered from its source layer, when it has one.
 pub(crate) fn map_for(doc: &Document, owner: Option<&Layer>, f: &SmartFilter) -> Option<Arc<algo::Image>> {
     let src = source(doc, owner, f)?;
-    let rect = owner.map_or_else(|| doc.bounds(), |o| crate::artboard_cmds::hr_canvas::layer_rect(doc, o.id));
+    let rect = owner.map_or_else(|| crate::artboard_cmds::hr_canvas::area(doc), |o| crate::artboard_cmds::hr_canvas::layer_rect(doc, o.id));
     if rect.is_empty() {
         return None;
     }

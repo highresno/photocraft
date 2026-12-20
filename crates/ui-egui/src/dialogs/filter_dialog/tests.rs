@@ -230,6 +230,15 @@ fn alt_reset_restores_schema_defaults_not_remembered() {
     assert!(app.ui.dialogs.iter().any(|d| d.id == id));
 }
 
+/// fork(pixel-effects): Imagine's Displace form has a Source menu and asks for no file after OK
+/// (UPSTREAM.md › Distort effects). [`displace_asks_for_its_map_after_ok`] covers upstream's
+/// deferred map picker, which a form without that menu still uses, so it takes the Source out.
+fn hr_open_displace_without_source(app: &mut PhotocraftApp) -> u64 {
+    let id = open(app, "filter.distort.displace").unwrap();
+    app.ui.dialog_mut(id).unwrap().fields.remove("sourceLayer");
+    id
+}
+
 /// #5806: OK in Displace with no map asks for the map file, as Photoshop does, and displaces
 /// with the chosen file; Cancel in the picker applies nothing; a map already given runs at once.
 #[test]
@@ -249,7 +258,7 @@ fn displace_asks_for_its_map_after_ok() {
     app.run("select.deselect", json!({})).unwrap();
     let steps = app.session.active().unwrap().history.past_len();
     let ctx = egui::Context::default();
-    let id = open(&mut app, "filter.distort.displace").unwrap();
+    let id = hr_open_displace_without_source(&mut app);
     crate::dialogs::confirm(&mut app, id).unwrap();
     assert!(app.file_dialog_open(), "OK leaves the map picker pending");
     // Another document activated while the picker is open is left alone.
@@ -262,7 +271,7 @@ fn displace_asks_for_its_map_after_ok() {
     assert_eq!(app.session.active().unwrap().history.past_len(), steps + 1, "Displace ran with the chosen map");
     assert_eq!(app.session.documents()[1].history.past_len(), other_steps, "not on the other document");
     // Cancelled: nothing is applied.
-    let id = open(&mut app, "filter.distort.displace").unwrap();
+    let id = hr_open_displace_without_source(&mut app);
     crate::dialogs::confirm(&mut app, id).unwrap();
     app.poll_file_dialog(&ctx, None);
     assert_eq!(asked.borrow().len(), 2);
@@ -272,6 +281,8 @@ fn displace_asks_for_its_map_after_ok() {
     assert!(!needs_displace_map("filter.distort.displace", &json!({"mapDocument": 0})));
     assert!(needs_displace_map("filter.distort.displace", &json!({"mapDocument": -1, "mapPath": " "})));
     assert!(!needs_displace_map("filter.blur.gaussianBlur", &json!({})));
+    // fork(pixel-effects): Imagine's form, with its Source menu, asks for no file.
+    assert!(!needs_displace_map("filter.distort.displace", &json!({"sourceLayer": -1})));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1823,6 +1834,11 @@ const APPROXIMATE_AT_PROXY: &[&str] = &[
     // noise, but its finest octaves fall below a proxy pixel: about 0.05 off on the smooth image at
     // 1/4. Its live effect renders at full size (UPSTREAM.md › Fractal Noise).
     "filter.render.hrFractalNoise",
+    // fork(pixel-effects): Relight changes only slopes since 2026-12-19 (flat areas keep their
+    // tones), so on the noisy image it acts on the noise itself, which a 1/4 proxy averages away:
+    // under 1 % off (diff 0.007), but the "acts more strongly" measure reads 1.5. Its live effect
+    // renders at full size (UPSTREAM.md › Light effects review).
+    "filter.render.relight",
 ];
 
 /// Why a preview doesn't show what OK applies, if it doesn't: a clearly different result or

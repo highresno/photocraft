@@ -1,5 +1,6 @@
 #[test]
-fn memory_usage_has_a_dedicated_explanation_and_keeps_its_value() {
+// fork(shell): no help texts in Imagine (Magnus, 2026-12-19), so the two explanations are gone.
+fn memory_usage_shows_its_field_without_explanations_and_keeps_its_value() {
     use egui_kittest::{Harness, kittest::Queryable};
     let values = json!({"memoryUsageMb":50000}).as_object().unwrap().clone();
     assert!(!field_visible("performance", &values, "memoryUsageMb", ""));
@@ -9,8 +10,8 @@ fn memory_usage_has_a_dedicated_explanation_and_keeps_its_value() {
     h.run_steps(2);
     h.get_by_label("Memory Usage");
     h.get_by_label("Per-document RAM limit (MB)");
-    h.get_by_label("Limits each open document's pixels plus History. Oldest undo states are discarded when the limit is exceeded.");
-    h.get_by_label("Applies immediately when saved. Memory is not reserved in advance.");
+    assert!(h.query_by_label("Limits each open document's pixels plus History. Oldest undo states are discarded when the limit is exceeded.").is_none());
+    assert!(h.query_by_label("Applies immediately when saved. Memory is not reserved in advance.").is_none());
     assert_eq!(h.state()["memoryUsageMb"], 50000);
 }
 
