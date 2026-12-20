@@ -64,6 +64,10 @@ pub fn form_label(ui: &mut Ui, text: &str, width: f32) -> Response {
     if text.is_empty() {
         return resp;
     }
+    // A label node of its own: fields name themselves with `labelled_by(form_label(..).id)`, and an
+    // id with no node behind it panics inside accesskit when the tree is read (nightly run
+    // 2026-12-20: Install Plug-in…, Flame).
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
     let galley = crate::tab_strip::elided(ui, text, label_font(), t.text_dim, width - gap);
     let elided = galley.elided;
     let at = Align2::LEFT_CENTER.anchor_size(pos2(r.left(), r.center().y), galley.size());
