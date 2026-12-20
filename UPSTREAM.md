@@ -215,7 +215,9 @@ the same commit. Format:
   Filter/Color, every schema form choice of 2–3), on/off a checkbox, more a dropdown; Color Balance
   now fits Properties. Color Lookup shows only the LUT menu, a Load LUT… button (file picker,
   starts in the LUT folder), Interpolation and Dither; upstream's file/data/encoding/format params
-  stay for agents and old files. Every colour box looks like the toolbar's colour chips (one
+  stay for agents and old files (since 2026-12-20 a new choice in the LUT menu drops LUT data kept
+  inside the effect, which the engine would read over the menu, and an emptied hidden field leaves
+  the settings: `hr_lut_ui::picked`, `drop_if_empty`). Every colour box looks like the toolbar's colour chips (one
   painter). Gradient Map: no Color row and no Add Stop button; a click on the bar adds a stop, a
   double-click on a stop opens its Color Picker, dragging it off removes it; its preset menu saves
   the map's gradient to the shared gradient library ("My Gradients") and deletes library entries.

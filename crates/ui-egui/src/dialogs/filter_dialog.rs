@@ -1316,6 +1316,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             continue; // fork(pixel-effects): the Source menu stands for them (UPSTREAM.md › Distort effects)
         }
         if crate::dialogs::hr_lut_ui::hidden(&cmd, &p.key) {
+            crate::dialogs::hr_lut_ui::drop_if_empty(f, &p.key);
             continue; // fork(live-effects): Color Lookup without its text fields (UPSTREAM.md › Adjustments cleanup)
         }
         if cmd == crate::dialogs::hr_shear_curve::SHEAR && p.key == "amount" {
@@ -1465,6 +1466,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                             opts.push((cur.clone(), gone_name.as_str()));
                         }
                     }
+                    let hr_lut_before = cur.clone(); // fork(live-effects): a new LUT choice drops a kept LUT
                     // fork(live-effects): two or three choices are segmented buttons, more a dropdown
                     // (UPSTREAM.md › Adjustments cleanup).
                     // fork(pixel-effects): a distortion's Edges is a dropdown (Magnus, 2026-12-19; UPSTREAM.md › Distort effects).
@@ -1480,6 +1482,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                         crate::widgets::dropdown(ui, &format!("flt-{cmd}-{}", p.key), &label(&p.key), &mut cur, &opts, ui.available_width());
                     }
                     if folder_lut {
+                        crate::dialogs::hr_lut_ui::picked(f, &hr_lut_before, &cur); // fork(live-effects)
                         cur = pick_folder_lut(f, cur, was_folder);
                     }
                     if let Some(i) = cur.strip_prefix("channel:").filter(|_| depth).and_then(|i| i.parse::<usize>().ok()) {

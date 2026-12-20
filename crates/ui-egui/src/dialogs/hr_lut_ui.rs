@@ -23,6 +23,28 @@ pub(crate) fn hidden(cmd: &str, key: &str) -> bool {
     cmd == COLOR_LOOKUP && matches!(key, "file" | "data" | "dataEncoding" | "fileName" | "lutFormat")
 }
 
+/// The keys that carry a LUT inside the effect (agents, old files); the engine reads them over the
+/// LUT menu.
+const INLINE: &[&str] = &["data", "dataEncoding", "fileName", "lutFormat"];
+
+/// A hidden field the form reaches: an emptied one leaves the settings, as upstream's text field
+/// did when it was drawn.
+pub(crate) fn drop_if_empty(f: &mut Map<String, Value>, key: &str) {
+    if f.get(key).and_then(Value::as_str).is_some_and(str::is_empty) {
+        f.remove(key);
+    }
+}
+
+/// A new choice in the LUT menu (`before` → `after`) drops a LUT kept inside the effect, which
+/// the engine would otherwise read over the chosen one.
+pub(crate) fn picked(f: &mut Map<String, Value>, before: &str, after: &str) {
+    if before != after {
+        for k in INLINE {
+            f.remove(*k);
+        }
+    }
+}
+
 /// The Load LUT… row under the LUT menu: the button, and the name of a loaded file.
 pub(crate) fn load_row(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     let t = Tokens::get(ui.ctx());
@@ -63,5 +85,23 @@ pub(crate) fn load_into_effect(app: &mut PhotocraftApp, layer: u64, index: usize
     {
         app.ui.status = e;
         app.ui.status_error = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A LUT kept inside the effect (old file or agent) would win over the menu: a new choice drops
+    /// it, the same choice keeps it.
+    #[test]
+    fn a_new_menu_choice_drops_the_kept_lut() {
+        let mut f = Map::new();
+        f.insert("data".into(), json!("LUT_3D_SIZE 2"));
+        f.insert("fileName".into(), json!("a.cube"));
+        picked(&mut f, "warm", "warm");
+        assert!(f.contains_key("data"));
+        picked(&mut f, "none", "warm");
+        assert!(!f.contains_key("data") && !f.contains_key("fileName"));
     }
 }
