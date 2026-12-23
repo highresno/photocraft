@@ -141,6 +141,7 @@ pub fn check_size_tracking(p: &Value) -> std::result::Result<(), String> {
     {
         return Err("baseline must be \"normal\", \"superscript\" or \"subscript\"".into());
     }
+    super::hr_text_look::check(p)?; // fork(guides-fields-text)
     for key in ["horizontalScale", "verticalScale"] {
         if let Some(v) = p.get(key) {
             match v.as_f64() {
@@ -244,6 +245,7 @@ pub fn apply_char_props(s: &mut CharStyle, p: &Value) -> bool {
     let mut any = apply_font_props(s, p);
     any |= apply_char_values(s, p);
     any |= apply_char_features(s, p);
+    any |= super::hr_text_look::apply_char(s, p); // fork(guides-fields-text)
     any
 }
 
@@ -252,6 +254,10 @@ fn apply_font_props(s: &mut CharStyle, p: &Value) -> bool {
     let mut hit = |b: bool| any |= b;
     let font_key = ["font", "family", "fontStyle", "weight", "italic"].iter().any(|k| p.get(k).is_some());
     if let Some(v) = p.get("font").or_else(|| p.get("family")).and_then(Value::as_str) {
+        // fork(guides-fields-text): another font starts at its own weight.
+        if s.font_family != v {
+            s.thickness = None;
+        }
         s.font_family = v.to_string();
         s.postscript_name = None;
         // Photoshop accepts either a family name or a face's PostScript name in the font field.
@@ -275,6 +281,7 @@ fn apply_font_props(s: &mut CharStyle, p: &Value) -> bool {
         // The style sets the weight, so a weight slider value set earlier stops overriding it
         // (`variations` in the same call apply after this).
         s.variations.retain(|f| f.axis != "wght");
+        s.thickness = None; // fork(guides-fields-text)
         let l = v.to_lowercase();
         s.italic = l.contains("italic") || l.contains("oblique");
         let g = photocraft_text::fonts::guess_from_postscript(&format!("X-{}", v.replace(' ', "")));
@@ -293,6 +300,7 @@ fn apply_font_props(s: &mut CharStyle, p: &Value) -> bool {
             s.font_style.clear();
         }
         s.variations.retain(|f| f.axis != "wght");
+        s.thickness = None; // fork(guides-fields-text)
         s.weight = weight;
         hit(true);
     }
@@ -1004,7 +1012,7 @@ pub fn name_selection_commit(s: &mut Session) {
     }
 }
 
-const CHAR_PARAMS: &str = r##""font":str,"fontStyle":str,"weight":100..900,"italic":bool,"size":0.1..=1296 pt,"color":"#rrggbb"|[r,g,b,a],"tracking":-1000..=10000 (1/1000 em),"leading":pt|"auto","baselineShift":pt,"horizontalScale":%,"verticalScale":%,"underline":bool,"strikethrough":bool,"fauxBold":bool,"fauxItalic":bool,"kerning":1/1000em (manual, after each character)|"metrics"|"optical"|"off","caps":"normal|small|all","baseline":"normal|superscript|subscript","ligatures":bool,"discretionaryLigatures":bool,"features":{"ss01":1},"variations":{"wght":650},"language":str"##;
+const CHAR_PARAMS: &str = r##""font":str,"fontStyle":str,"weight":100..900,"italic":bool,"size":0.1..=1296 pt,"color":"#rrggbb"|[r,g,b,a],"tracking":-1000..=10000 (1/1000 em),"leading":pt|"auto","baselineShift":pt,"horizontalScale":%,"verticalScale":%,"underline":bool,"strikethrough":bool,"fauxBold":bool,"fauxItalic":bool,"thickness":1..=1000|null (weight of a font without a Weight axis, drawn from its own shapes),"kerning":1/1000em (manual, after each character)|"metrics"|"optical"|"off","caps":"normal|small|all","baseline":"normal|superscript|subscript","ligatures":bool,"discretionaryLigatures":bool,"features":{"ss01":1},"variations":{"wght":650},"language":str"##;
 
 /// The Type commands: create and edit type layers, set styles, fill paths, and the queries about them.
 pub fn specs() -> Vec<CommandSpec> {

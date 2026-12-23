@@ -82,6 +82,10 @@ pub struct CharStyle {
     pub underline: bool,
     pub strikethrough: bool,
     pub faux_bold: bool,
+    /// fork(guides-fields-text): the Weight Magnus set on a font without a Weight axis, on the
+    /// 1–1000 scale: the glyph shapes get thinner or thicker from [`Self::weight`] to it.
+    /// `None` = the font as it is. A font with the axis uses `variations` instead.
+    pub thickness: Option<f32>,
     pub faux_italic: bool,
     /// Automatic (pair) kerning mode.
     pub kerning: Kerning,
@@ -112,6 +116,14 @@ pub struct CharStyle {
     pub style_sheet: Option<u32>,
 }
 
+impl CharStyle {
+    /// fork(guides-fields-text): how much heavier (or, negative, lighter) than its own font face
+    /// the text is drawn, in weight units; 0 without a set [`Self::thickness`].
+    pub fn weight_delta(&self) -> f32 {
+        self.thickness.filter(|t| t.is_finite()).map_or(0.0, |t| t.clamp(1.0, 1000.0) - f32::from(self.weight.clamp(1, 1000)))
+    }
+}
+
 impl Default for CharStyle {
     fn default() -> Self {
         Self {
@@ -130,6 +142,7 @@ impl Default for CharStyle {
             underline: false,
             strikethrough: false,
             faux_bold: false,
+            thickness: None,
             faux_italic: false,
             kerning: Kerning::Metrics,
             kern: 0.0,

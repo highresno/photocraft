@@ -15,15 +15,16 @@ enum Verb {
 
 /// A closed contour: `pts[0]` is its start, then each segment's points in order.
 #[derive(Clone, Debug, Default, PartialEq)]
-struct Contour {
+pub(crate) struct Contour {
     verbs: Vec<Verb>,
-    pts: Vec<(f64, f64)>,
+    // fork(guides-fields-text): read by `hr_weight.rs`.
+    pub(crate) pts: Vec<(f64, f64)>,
 }
 
 /// A glyph outline in font units at the drawn size (y up), recorded to be thickened and replayed.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Outline {
-    contours: Vec<Contour>,
+    pub(crate) contours: Vec<Contour>,
 }
 
 impl OutlinePen for Outline {
@@ -56,7 +57,7 @@ impl Outline {
 
     /// Twice the signed area of all contours (shoelace over every point): positive when the outer
     /// contours run counter-clockwise (y up, PostScript order), negative for TrueType's clockwise.
-    fn signed_area(&self) -> f64 {
+    pub(crate) fn signed_area(&self) -> f64 {
         let mut a = 0.0;
         for c in &self.contours {
             // Each point with the next, the last with the first.
@@ -122,7 +123,7 @@ impl Outline {
 /// How far each point of one closed contour moves (see [`Outline::embolden`]). No point moves
 /// further than [`MAX_SHIFT`] times `r`: an uncapped miter puts a long spike on every pointed tip
 /// (an A apex), and a tip past FreeType's spike threshold would not move at all.
-fn shifts(pts: &[(f64, f64)], r: f64, sign: f64) -> Vec<(f64, f64)> {
+pub(crate) fn shifts(pts: &[(f64, f64)], r: f64, sign: f64) -> Vec<(f64, f64)> {
     let n = pts.len();
     let mut out = vec![(0.0, 0.0); n];
     if n < 2 {

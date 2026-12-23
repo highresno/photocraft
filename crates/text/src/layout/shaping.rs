@@ -11,7 +11,7 @@ use photocraft_doc::text::{CharStyle, ParagraphStyle, TextAlign, TextDirection};
 use super::area::{LineMetrics, MAX_AREA_PASSES, area_metrics, break_area};
 use super::paragraphs::{TabWidth, strip_break, tab_widths};
 use super::style::{
-    SYNTHETIC_SMALL_CAPS_SCALE, SmallCapsMode, drawn_style, effective_horizontal_scale, feature_list, hangul_runs, probe_smcp, small_caps_mode, style_props,
+    SYNTHETIC_SMALL_CAPS_SCALE, SmallCapsMode, drawn_style, effective_horizontal_scale, feature_list, hangul_runs, letter_spacing, probe_smcp, small_caps_mode, style_props,
 };
 use super::vertical::vertical_class;
 use super::{Env, FORCED_LINE_BREAK, Flow, LRM, RLM, RunBrush, Slot, VClass};
@@ -277,7 +277,7 @@ impl<'a> Para<'a> {
                 let px = st.size_pt * env.k;
                 for (i, ch) in piece.char_indices() {
                     if upright_roman(ch) && !ch.is_whitespace() {
-                        roman.push(((base + i)..(base + i + ch.len_utf8()), st.tracking / 1000.0 * px, px, ri));
+                        roman.push(((base + i)..(base + i + ch.len_utf8()), letter_spacing(st, px), px, ri));
                     }
                 }
             }

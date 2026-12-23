@@ -26,6 +26,9 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   Selection arrow) shows "Convert to Point Text" or "Convert to Paragraph Text" right under Edit
   Type…; the contextual task bar for a text layer has the same toggle. (UPSTREAM.md ›
   Point/paragraph text toggle)
+- **Text Weight.** Properties › Character has a Weight slider (100–900) under Style for every font;
+  fonts without a Weight axis get their letter shapes made thinner or thicker, and the letters move
+  so the gaps stay. Works on the selected letters. (UPSTREAM.md › Text Weight and Stroke)
 - **Grid overlays.** A small arrow beside Properties › Rulers & Grids › Grid opens the Grid
   popout. Grid (Ctrl+') still shows or hides everything chosen there. Grid: Spacing (the
   Preferences grid, as before), Divided (N × M equal cells, 2–24) or Off. Composition: Rule of
@@ -55,6 +58,8 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
 - 2026-12-05, he types sums in any box, like Illustrator/Figma, and must never get an error
   halfway through typing.
 - 2026-12-07, a quick point/area type toggle on text layers.
+- 2026-12-23, Magnus (grill): change the thickness of any text easily, in Properties only, per
+  selected letters; gaps between letters stay.
 - 2026-12-18, Magnus (research + grill): Grid gets the overlays video people, designers and
   photographers use (thirds, safe zones, frames, social zones, golden guides, template image).
   Decisions: arrow beside Grid; saved per file; Classic safe zones by default; one colour per

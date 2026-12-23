@@ -203,6 +203,7 @@ pub mod transform_cmds;
 pub(super) mod trap_cmds;
 pub mod type_area_cmds;
 pub mod type_caret_cmds;
+pub(crate) mod hr_text_look; // fork(guides-fields-text)
 pub mod type_cmds;
 pub mod type_extra_cmds;
 #[cfg(test)]

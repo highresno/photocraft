@@ -22,6 +22,7 @@ use crate::state::{BoxResize, TextEdit};
 mod defaults;
 mod editing;
 mod fonts;
+mod hr_text_look_ui; // fork(guides-fields-text)
 mod ime;
 mod ime_edit;
 mod insertion_style;

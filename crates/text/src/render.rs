@@ -220,7 +220,6 @@ fn draw(layout: &TextLayout, transform: &Xform, sink: &mut impl LineSink, only: 
         None => Box::new(layout.glyphs.iter()),
     };
     for g in glyphs {
-        let st = &layout.styles[g.style as usize];
         let face = &layout.faces[g.face as usize];
         let Ok(font) = skrifa::FontRef::from_index(face.font.data.as_ref(), face.font.index) else {
             continue;
@@ -252,15 +251,8 @@ fn draw(layout: &TextLayout, transform: &Xform, sink: &mut impl LineSink, only: 
         // Faux bold thickens the outline in font units, before faux italic and scaling, so the
         // slant and proportions apply to the bold shape as they do to a real bold face. Other
         // glyphs draw straight into the pen.
-        let mut bold = None;
-        if st.faux_bold || face.embolden {
-            let mut shape = crate::embolden::Outline::default();
-            if outline.draw(settings(), &mut shape).is_err() {
-                continue;
-            }
-            shape.embolden(f64::from(faux_bold_radius(face.size_px)));
-            bold = Some(shape);
-        }
+        // fork(guides-fields-text): so does Weight on a font without a Weight axis.
+        let Ok(bold) = weighted(layout, g, &outline, settings()) else { continue };
         let settings = settings();
         match bend {
             Some(w) => {
@@ -290,6 +282,35 @@ fn draw(layout: &TextLayout, transform: &Xform, sink: &mut impl LineSink, only: 
             None => rect_to(sink, transform, d.x0 as f64, d.y0 as f64, d.x1 as f64, d.y1 as f64),
         }
     }
+}
+
+/// fork(guides-fields-text): the outline of `g` when it is not the font's own: thickened by faux
+/// bold and thinned or thickened to its Weight ([`crate::hr_weight`]). `Err` when the font's
+/// outline cannot be read.
+fn weighted(
+    layout: &TextLayout,
+    g: &PlacedGlyph,
+    outline: &skrifa::outline::OutlineGlyph,
+    settings: DrawSettings,
+) -> Result<Option<crate::embolden::Outline>, skrifa::outline::DrawError> {
+    let (Some(st), Some(face)) = (layout.styles.get(g.style as usize), layout.faces.get(g.face as usize)) else { return Ok(None) };
+    let bold = st.faux_bold || face.embolden;
+    let r = crate::hr_weight::radius(st, face.size_px);
+    if !bold && r == 0.0 {
+        return Ok(None);
+    }
+    let mut shape = crate::embolden::Outline::default();
+    outline.draw(settings, &mut shape)?;
+    if bold {
+        shape.embolden(f64::from(faux_bold_radius(face.size_px)));
+    }
+    shape.weigh(f64::from(r), f64::from(face.size_px), !matches!(g.orient, GlyphOrient::Upright));
+    Ok(Some(shape))
+}
+
+/// Whether any glyph is drawn from an outline changed by faux bold or Weight.
+pub fn has_weighted(layout: &TextLayout) -> bool {
+    layout.glyphs.iter().any(|g| is_bold(layout, g) || layout.styles.get(g.style as usize).is_some_and(|s| s.weight_delta() != 0.0))
 }
 
 /// Where a placed glyph goes: its outline map (px-scaled font units, y up → text space) and the
@@ -830,7 +851,15 @@ pub fn glyph_outlines(layout: &TextLayout, transform: &Affine, warp: Option<&War
         }
         let mut rec = Recorder { glyph, post: Xform(transform.m), warp: bend, out: Vec::new() };
         let settings = DrawSettings::unhinted(Size::new(face.size_px), LocationRef::new(&coords));
-        if outline.draw(settings, &mut rec).is_ok() && !rec.out.is_empty() {
+        // fork(guides-fields-text): the outlines carry faux bold and Weight, as drawn, so Convert
+        // to Vector keeps the look.
+        let Ok(shape) = weighted(layout, g, &outline, DrawSettings::unhinted(Size::new(face.size_px), LocationRef::new(&coords))) else { continue };
+        if let Some(shape) = shape {
+            shape.replay(&mut rec);
+        } else if outline.draw(settings, &mut rec).is_err() {
+            continue;
+        }
+        if !rec.out.is_empty() {
             glyphs.push(GlyphOutline { glyph_index: i, style: g.style, elements: rec.out });
         }
     }

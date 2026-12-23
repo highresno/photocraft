@@ -101,6 +101,7 @@ fn perturbed_char() -> CharStyle {
         underline: true,
         strikethrough: true,
         faux_bold: true,
+        thickness: Some(-1.0),
         faux_italic: true,
         kerning: Kerning::Off,
         kern: -12345.0,

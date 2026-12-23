@@ -55,6 +55,24 @@ the same commit. Format:
 - On sync: what to do when upstream changes this area.
 ```
 
+### Text Weight and Stroke (since 2026-12-23)
+- Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
+- What: Properties › Character has a Weight slider and number (100–900) right under Style for
+  every font, starting at the font's own weight. A font with a Weight axis uses the axis and its
+  own limits, as upstream does; any other font gets its letter shapes made thinner or thicker.
+  Letters move apart (or closer) so the gaps between them stay, hairlines and counters never
+  close, and the capital height stays. It works on the selected letters, else the whole layer,
+  and Convert to Vector keeps it. Picking another font or style starts at that font's own weight.
+- Why: Magnus wants to change the thickness of any text easily, not only of variable fonts.
+- Files: `crates/text/src/hr_weight.rs` (own: the shapes and the advance),
+  `crates/engine/src/cmd/hr_text_look.rs` (own: the command keys),
+  `crates/ui-egui/src/tools/type_tool/hr_text_look_ui.rs` (own: the panel rows), `CharStyle::thickness`
+  in `crates/doc/src/text.rs`, hooks tagged `fork(guides-fields-text)` in `crates/text/src/render.rs`
+  (`weighted`, `has_weighted`, used by the raster and the outlines), `layout/style.rs`
+  (`letter_spacing`), `cmd/type_cmds.rs`, `type_tool/fonts.rs` (`slider_row`) and `defaults.rs`.
+- On sync: keep every outline going through `weighted`; if upstream adds its own synthetic
+  weight, keep one of the two, with Magnus's rules above.
+
 ### Eraser shares the Brush's brush (since 2026-12-19)
 - Area: [docs/fork/brushes.md](docs/fork/brushes.md)
 - What: the Eraser paints with the same brush as the Brush tool: tip, size, hardness, spacing,

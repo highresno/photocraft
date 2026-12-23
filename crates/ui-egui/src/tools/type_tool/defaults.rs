@@ -164,6 +164,7 @@ pub(super) fn apply_defaults(app: &mut PhotocraftApp, props: &serde_json::Value)
                     o.type_style = v.into();
                     // A newly chosen named style replaces a weight-axis setting, as it does
                     // in apply_char_props. Other axes retain their independently chosen values.
+                    o.type_style_defaults.remove("thickness"); // fork(guides-fields-text)
                     if let Some(axes) = o.type_style_defaults.get_mut("variations").and_then(serde_json::Value::as_object_mut) {
                         axes.remove("wght");
                     }

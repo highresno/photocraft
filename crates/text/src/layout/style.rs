@@ -97,6 +97,12 @@ pub(super) fn variation_list(st: &CharStyle) -> Vec<String> {
     vars
 }
 
+/// The space added after each letter at `px`: the tracking, plus (fork(guides-fields-text)) what
+/// the letter grew by when its Weight was changed, so the gaps between letters stay as they were.
+pub(super) fn letter_spacing(st: &CharStyle, px: f32) -> f32 {
+    st.tracking / 1000.0 * px + crate::hr_weight::advance(st, px)
+}
+
 pub(super) fn style_props(st: &CharStyle, k: f32, fallback: &[String], idx: u32, small_caps: SmallCapsMode) -> Vec<StyleProperty<'static, RunBrush>> {
     let px = (st.size_pt * k).max(0.01);
     let mut fam: Vec<String> = Vec::new();
@@ -119,7 +125,9 @@ pub(super) fn style_props(st: &CharStyle, k: f32, fallback: &[String], idx: u32,
         StyleProperty::FontStyle(if st.italic { FontStyle::Italic } else { FontStyle::Normal }),
         StyleProperty::FontFeatures(FontFeatures::Source(Cow::Owned(feats.join(", ")))),
         StyleProperty::FontVariations(FontVariations::Source(Cow::Owned(vars.join(", ")))),
-        StyleProperty::LetterSpacing(st.tracking / 1000.0 * px),
+        StyleProperty::LetterSpacing(letter_spacing(st, px)),
+        // fork(guides-fields-text): a heavier Weight widens letters, not the spaces between words.
+        StyleProperty::WordSpacing(-crate::hr_weight::advance(st, px)),
         StyleProperty::Underline(st.underline),
         StyleProperty::Strikethrough(st.strikethrough),
         StyleProperty::Brush(RunBrush(idx, 0)),

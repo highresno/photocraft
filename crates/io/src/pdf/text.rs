@@ -34,15 +34,6 @@ fn write_fill_color(out: &mut String, color: &photocraft_color::Color, mode: Col
     Some(())
 }
 
-/// Whether any glyph is thickened by faux bold or by a face lacking the weight: rendering
-/// emboldens those glyphs, but [`photocraft_text::render::glyph_outlines`] gives the regular outline.
-fn synthetic_bold(layout: &photocraft_text::TextLayout) -> bool {
-    layout
-        .glyphs
-        .iter()
-        .any(|g| layout.faces.get(g.face as usize).is_some_and(|f| f.embolden) || layout.styles.get(g.style as usize).is_some_and(|s| s.faux_bold))
-}
-
 /// Whether `layer` is laid out in straight horizontal lines with a finite transform and `dpi`.
 /// Path text is bent along its path when rendered, and the outlines written here are not.
 fn straight_horizontal(layer: &TextLayer, dpi: f32) -> bool {
@@ -112,7 +103,7 @@ pub(super) fn prepare<'a>(layer: &'a TextLayer, mode: ColorMode, dpi: f32) -> Op
 /// candidate selection, not halfway through emission.
 fn layout_checks(layer: &TextLayer, mode: ColorMode, layout: &photocraft_text::TextLayout) -> bool {
     let Some(channels) = channels(mode) else { return false };
-    if synthetic_bold(layout) || layout.faces.iter().any(|face| !outlines_permitted(face.font.data.as_ref(), face.font.index)) {
+    if photocraft_text::render::has_weighted(layout) || layout.faces.iter().any(|face| !outlines_permitted(face.font.data.as_ref(), face.font.index)) {
         return false;
     }
     for style in &layout.styles {
@@ -407,11 +398,11 @@ mod tests {
         // A face without the requested weight is emboldened by font matching.
         let plain = TextLayer { text: "Bold".into(), ..Default::default() };
         let mut layout = photocraft_text::TextEngine::new().layout(&plain, 72.0);
-        assert!(!synthetic_bold(&layout));
+        assert!(!photocraft_text::render::has_weighted(&layout));
         for face in &mut layout.faces {
             face.embolden = true;
         }
-        assert!(synthetic_bold(&layout));
+        assert!(photocraft_text::render::has_weighted(&layout));
     }
 
     #[test]

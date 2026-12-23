@@ -26,6 +26,7 @@ pub mod engine_data;
 pub mod font_class;
 pub mod fonts;
 pub mod glyphs;
+mod hr_weight; // fork(guides-fields-text)
 pub mod layout;
 pub mod optical;
 pub mod psd;
