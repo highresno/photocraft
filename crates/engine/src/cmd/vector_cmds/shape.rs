@@ -153,7 +153,7 @@ pub(crate) fn shift_shape(doc: &Document, sh: &mut ShapeLayer, dx: f64, dy: f64)
         // An empty cache can be an off-canvas shape moving back into view.
         !b.is_empty() && b.x0 > canvas.x0 && b.y0 > canvas.y0 && b.x1 < canvas.x1 && b.y1 < canvas.y1
     });
-    let stroke_pad = sh.stroke.as_ref().filter(|s| s.opacity > 0.0).map_or(0.0, |s| f64::from(s.width.ceil()));
+    let stroke_pad = sh.stroke.as_ref().filter(|s| s.opacity > 0.0).map_or(0.0, |s| f64::from(s.reach_width().ceil())); // fork(vector-tools): the widest place
     let stays_inside = sh.path.control_bounds().is_some_and(|(x0, y0, x1, y1)| {
         (x0 - stroke_pad) > canvas.x0 as f64
             && (y0 - stroke_pad) > canvas.y0 as f64

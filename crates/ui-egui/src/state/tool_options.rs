@@ -190,6 +190,9 @@ pub struct ToolOptions {
     pub hr_vector_hidden: Vec<String>,
     #[serde(default)]
     pub hr_vector_extra: Vec<String>,
+    /// fork(vector-panels): Magnus's saved stroke width profiles (UPSTREAM.md › Width tool).
+    #[serde(default)]
+    pub hr_width_profiles: Vec<crate::panels::hr_width_profiles::SavedProfile>,
     /// Marquee options bar: "normal" | "fixedRatio" | "fixedSize", with the ratio or size.
     #[serde(default = "default_marquee_style")]
     pub marquee_style: String,
@@ -605,6 +608,7 @@ impl Default for ToolOptions {
             hr_vector_modes: None,
             hr_vector_hidden: Vec::new(),
             hr_vector_extra: Vec::new(),
+            hr_width_profiles: Vec::new(),
             marquee_style: default_marquee_style(),
             marquee_width: 1.0,
             marquee_height: 1.0,

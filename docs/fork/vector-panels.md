@@ -6,7 +6,8 @@ Slug: `vector-panels` · Code tag: `fork(vector-panels)` · Last reviewed: 2026-
 
 - **Stroke panel** (UPSTREAM.md › Stroke panel): Window › Stroke, a tab of the Character group.
   Weight with Vector's preset list, Cap, Corner + Limit, Align Stroke, Dashed Line with three
-  dash/gap pairs (px), and for line shapes arrowheads on/off, swap and width/length scale. Edits
+  dash/gap pairs (px), Profile (varying width, the same menu as the Width tool's options:
+  `panels/hr_width_profiles.rs`, saved profiles in the tool option `hr_width_profiles`), and for line shapes arrowheads on/off, swap and width/length scale. Edits
   every selected shape (and the shapes of a selected Vector layer), one History step per gesture.
   Cap/Corner/Align/Limit/dashes only change shapes that already have a stroke; Weight adds a
   stroke in the Stroke chip's colour. With differing shapes Weight shows "—" and a toggle lights
@@ -181,7 +182,7 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
 
 ## Known weaknesses
 
-- No width profiles, arrowhead library, dash alignment, Trap or Use Preview Bounds (Photo's shape
+- No arrowhead library, dash alignment, Trap or Use Preview Bounds (Photo's shape
   model lacks them); arrowheads only on line shapes.
 - The key object is not highlighted on the canvas, and changes only by clicking another layer.
 - Pathfinder Options and Align To live in egui UI memory, not Preferences (lost if that resets).
@@ -201,3 +202,4 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
   Align, Pathfinder one-shape hint, chip tokens, search aliases.
 - 2026-12-12: invisible cleanup: the Stroke panel and `edit_all` share one "edit every selected
   shape" loop (`edit_each`).
+- 2026-12-23: Profile row (UPSTREAM.md › Width tool).

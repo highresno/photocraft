@@ -46,6 +46,7 @@ impl StrokeOptions {
             miter_limit: self.miter_limit,
             dashes: self.dashes.clone(),
             dash_offset: self.dash_offset,
+            widths: Vec::new(), // fork(vector-tools): a new shape starts with an even width
             opacity: self.opacity,
         }
     }

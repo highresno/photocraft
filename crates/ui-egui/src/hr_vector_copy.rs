@@ -91,7 +91,8 @@ fn add_document_on(app: &mut PhotocraftApp, doc: &Document, board: &Board) {
     }
     let Ok(svg) = photocraft_io::hr_vector_export::export_svg(doc) else { return };
     let Ok(pdf) = photocraft_io::hr_vector_export::export_ai(doc, &photocraft_raster::Interrupt::NONE) else { return };
-    let ae = hr_ae_shapes::plan(doc, &doc.layers, board);
+    let baked = photocraft_io::hr_width_export::baked(doc); // fork(vector-tools): UPSTREAM.md › Width tool
+    let ae = hr_ae_shapes::plan(&baked, &baked.layers, board);
     let Some(add) = app.services.clipboard_add_vector.as_mut() else { return };
     if add(&[("image/svg+xml", &svg.bytes), ("Portable Document Format", &pdf.bytes), (hr_ae_shapes::CLIPBOARD_FORMAT, &ae)]).is_ok() {
         // Ours: Photo's next Paste keeps its internal copy instead of offering this SVG back.

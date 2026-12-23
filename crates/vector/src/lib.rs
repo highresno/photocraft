@@ -23,6 +23,7 @@
 pub mod edit;
 pub mod hr_round; // fork(vector-tools): Live corners on paths (UPSTREAM.md)
 pub mod feather;
+pub mod hr_width; // fork(vector-tools): variable stroke width (UPSTREAM.md › Width tool)
 pub mod flatten;
 pub mod map;
 pub mod raster;
@@ -82,6 +83,7 @@ pub fn stroke_style(s: &ShapeStroke) -> StrokeStyle {
         miter_limit: f64::from(s.miter_limit.max(1.0)),
         dashes: s.dashes.iter().map(|d| f64::from(*d) * w).collect(),
         dash_offset: f64::from(s.dash_offset) * w,
+        widths: s.widths.clone(), // fork(vector-tools)
     }
 }
 
@@ -606,6 +608,7 @@ impl CompiledShape {
             if all_closed && s.align != StrokeAlign::Center {
                 // Inside/outside strokes: a centred stroke twice as wide, clipped by the fill area.
                 st.width *= 2.0;
+                hr_width::even_sides(&mut st.widths); // fork(vector-tools): both sides' width goes on the one side drawn
                 align = Some((area.clone(), s.align == StrokeAlign::Inside));
             }
             let r = stroke_rasterizer(&shape.path, &st, tol);

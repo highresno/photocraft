@@ -3,8 +3,9 @@
 //! with three dash/gap pairs, and arrowheads for line shapes. It edits the selected vector shapes
 //! (and every shape in a selected Vector layer) through `shape.edit` (the shared
 //! `hr_shape_paint::edit_each`, as the chips and options bar do), one History step per
-//! gesture, and shows the top one's values. Photo has no width profiles or arrowhead library, so
-//! Vector's Profile row and arrowhead picker are left out.
+//! gesture, and shows the top one's values. Profile (a varying width) is the menu the Width tool
+//! has too (`hr_width_profiles`). There is no arrowhead library, so Vector's arrowhead picker is
+//! left out.
 
 use egui::Ui;
 use photocraft_doc::{LayerContent, LayerId, LineCap, LineJoin, LiveShape, ShapeStroke, StrokeAlign};
@@ -213,6 +214,10 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
         });
         ui.end_row();
 
+        // The width profile (UPSTREAM.md › Width tool).
+        label(ui, tl!("Profile:"));
+        super::hr_width_profiles::menu(app, ui, "hr-stroke-profile", 130.0);
+        ui.end_row();
         label(ui, tl!("Align Stroke:"));
         ui.horizontal(|ui| {
             for (align, name, icon, tip) in ALIGNS {

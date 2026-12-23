@@ -105,6 +105,11 @@ pub fn covered(shape: &ShapeLayer, pd: &PathData) -> Vec<PathData> {
         out.push(pd.clone());
     }
     if let Some(st) = &shape.stroke {
+        // fork(vector-tools): a variable width as drawn (UPSTREAM.md › Width tool).
+        if let Some(ring) = crate::cmd::hr_width_cmds::area(st, &shape.path, pd) {
+            out.push(ring);
+            return out;
+        }
         let w = f64::from(st.width.max(0.0));
         let w = match st.align {
             StrokeAlign::Center => w,

@@ -426,7 +426,7 @@ fn join_across(app: &mut PhotocraftApp, ((upper, ku), (lower, path, kl)): CrossJ
     let n = path_of(app, PathRef::Layer(upper)).map_or(0, |p| p.subpaths.len());
     let key = step_key(app, "join");
     let anchors = json!([ku, [n + kl[0], kl[1]]]);
-    let params = json!({"anchors": anchors, "append": photocraft_engine::vector_cmds::path_json(&path), "coalesce": key});
+    let params = json!({"anchors": anchors, "append": photocraft_engine::vector_cmds::path_json(&path), "appendLayer": lower, "coalesce": key});
     app.run("path.join", with_target(app, PathRef::Layer(upper), params))?;
     let owner = app.session.active().and_then(|st| photocraft_engine::hr_vector_layer::owner(&st.doc, LayerId(lower)));
     app.run("layer.delete", json!({"layer": lower, "coalesce": key}))?;

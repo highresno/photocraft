@@ -231,6 +231,7 @@ pub(super) fn stroke_json(s: &ShapeStroke) -> Value {
         "width": s.width, "fill": fill_json(&s.paint), "opacity": s.opacity * 100.0,
         "align": format!("{:?}", s.align).to_ascii_lowercase(), "cap": format!("{:?}", s.cap).to_ascii_lowercase(),
         "join": format!("{:?}", s.join).to_ascii_lowercase(), "miterLimit": s.miter_limit, "dashes": s.dashes, "dashOffset": s.dash_offset,
+        "widths": s.widths.iter().map(|w| &w.points).collect::<Vec<_>>(), // fork(vector-tools)
     })
 }
 
@@ -308,6 +309,10 @@ pub fn parse_stroke(v: &Value, base: Option<ShapeStroke>, fg: Color) -> std::res
     }
     if let Some(o) = f64p(v, "dashOffset") {
         s.dash_offset = o as f32;
+    }
+    // fork(vector-tools): variable width (UPSTREAM.md › Width tool).
+    if let Some(w) = v.get("widths") {
+        s.set_widths(crate::cmd::hr_width_cmds::parse_widths(w)?);
     }
     s.validate()?;
     Ok(Some(s))

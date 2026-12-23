@@ -20,50 +20,53 @@ pub struct StrokeStyle {
     /// Dash pattern in px (`on, off, on, off…`); empty = solid.
     pub dashes: Vec<f64>,
     pub dash_offset: f64,
+    /// fork(vector-tools): variable width, one profile per line (a single one is shared by all).
+    pub widths: Vec<photocraft_doc::hr_width::WidthProfile>,
 }
 
 impl Default for StrokeStyle {
     fn default() -> Self {
-        StrokeStyle { width: 1.0, cap: LineCap::Butt, join: LineJoin::Miter, miter_limit: 4.0, dashes: Vec::new(), dash_offset: 0.0 }
+        StrokeStyle { width: 1.0, cap: LineCap::Butt, join: LineJoin::Miter, miter_limit: 4.0, dashes: Vec::new(), dash_offset: 0.0, widths: Vec::new() }
     }
 }
 
-type P = (f64, f64);
+// fork(vector-tools): the pieces below are pub(crate) for hr_width.
+pub(crate) type P = (f64, f64);
 
-fn sub(a: P, b: P) -> P {
+pub(crate) fn sub(a: P, b: P) -> P {
     (a.0 - b.0, a.1 - b.1)
 }
-fn add(a: P, b: P) -> P {
+pub(crate) fn add(a: P, b: P) -> P {
     (a.0 + b.0, a.1 + b.1)
 }
-fn mul(a: P, k: f64) -> P {
+pub(crate) fn mul(a: P, k: f64) -> P {
     (a.0 * k, a.1 * k)
 }
-fn len(a: P) -> f64 {
+pub(crate) fn len(a: P) -> f64 {
     a.0.hypot(a.1)
 }
-fn norm(a: P) -> P {
+pub(crate) fn norm(a: P) -> P {
     let l = len(a);
     if l > 0.0 { (a.0 / l, a.1 / l) } else { (0.0, 0.0) }
 }
 /// Left normal in y-down coordinates.
-fn perp(a: P) -> P {
+pub(crate) fn perp(a: P) -> P {
     (a.1, -a.0)
 }
-fn cross(a: P, b: P) -> f64 {
+pub(crate) fn cross(a: P, b: P) -> f64 {
     a.0 * b.1 - a.1 * b.0
 }
-fn dot(a: P, b: P) -> f64 {
+pub(crate) fn dot(a: P, b: P) -> f64 {
     a.0 * b.0 + a.1 * b.1
 }
 
-fn signed_area(p: &[P]) -> f64 {
+pub(crate) fn signed_area(p: &[P]) -> f64 {
     let n = p.len();
     (0..n).map(|i| cross(p[i], p[(i + 1) % n])).sum::<f64>() * 0.5
 }
 
 /// Pushes `poly` with positive orientation (drops degenerate pieces).
-fn emit(out: &mut Vec<Vec<P>>, mut poly: Vec<P>) {
+pub(crate) fn emit(out: &mut Vec<Vec<P>>, mut poly: Vec<P>) {
     let a = signed_area(&poly);
     if a.abs() < 1e-12 {
         return;
@@ -75,7 +78,7 @@ fn emit(out: &mut Vec<Vec<P>>, mut poly: Vec<P>) {
 }
 
 /// Angular step so that arc chords deviate at most `tol` from a circle of radius `r`.
-fn arc_step(r: f64, tol: f64) -> f64 {
+pub(crate) fn arc_step(r: f64, tol: f64) -> f64 {
     if r <= tol {
         return std::f64::consts::FRAC_PI_2;
     }
@@ -89,12 +92,12 @@ fn area_radius(r: f64, step: f64) -> f64 {
 }
 
 /// Points a full circle needs at `tol` (at least 8).
-fn circle_points(r: f64, tol: f64) -> usize {
+pub(crate) fn circle_points(r: f64, tol: f64) -> usize {
     ((std::f64::consts::TAU / arc_step(r, tol)).ceil() as usize).max(8)
 }
 
 /// A circle of at most `arc_cap` points (`usize::MAX` = no limit, at least 4).
-fn circle(c: P, r: f64, tol: f64, arc_cap: usize) -> Vec<P> {
+pub(crate) fn circle(c: P, r: f64, tol: f64, arc_cap: usize) -> Vec<P> {
     let n = circle_points(r, tol).min(arc_cap).max(4);
     let rr = area_radius(r, std::f64::consts::TAU / n as f64);
     (0..n)
@@ -107,10 +110,10 @@ fn circle(c: P, r: f64, tol: f64, arc_cap: usize) -> Vec<P> {
 
 /// Dash steps one stroke may spend, shared by all of its lines: it bounds the number of dashes
 /// (and so of caps) for file-provided patterns. Past it, the rest is drawn solid.
-const DASH_STEP_BUDGET: usize = 100_000;
+pub(crate) const DASH_STEP_BUDGET: usize = 100_000;
 
 /// Outline points a stroke may spend before its round caps and joins get coarser (#5211).
-const OUTLINE_POINT_BUDGET: usize = 1 << 20;
+pub(crate) const OUTLINE_POINT_BUDGET: usize = 1 << 20;
 
 /// Stroke outline pieces for `lines`. Fill them with the non-zero rule.
 ///
@@ -123,6 +126,10 @@ pub fn stroke_polygons(lines: &[Polyline], style: &StrokeStyle, tol: f64) -> Vec
     let mut out = Vec::new();
     if style.width <= 0.0 || !style.width.is_finite() || !style.miter_limit.is_finite() || style.miter_limit < 1.0 {
         return out;
+    }
+    // fork(vector-tools): variable width (UPSTREAM.md › Width tool).
+    if style.widths.iter().any(|p| !p.is_uniform()) {
+        return crate::hr_width::polygons(lines, style, tol);
     }
     let mut steps_left = DASH_STEP_BUDGET;
     let mut pieces: Vec<Cow<Polyline>> = Vec::new();
@@ -283,7 +290,7 @@ fn stroke_one(pl: &Polyline, style: &StrokeStyle, tol: f64, arc_cap: usize, out:
 }
 
 #[allow(clippy::too_many_arguments)]
-fn join_piece(v: P, d1: P, d2: P, hw: f64, join: LineJoin, miter_limit: f64, tol: f64, arc_cap: usize, out: &mut Vec<Vec<P>>) {
+pub(crate) fn join_piece(v: P, d1: P, d2: P, hw: f64, join: LineJoin, miter_limit: f64, tol: f64, arc_cap: usize, out: &mut Vec<Vec<P>>) {
     let c = cross(d1, d2);
     let d = dot(d1, d2);
     if c.abs() < 1e-12 && d > 0.0 {

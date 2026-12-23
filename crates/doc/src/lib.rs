@@ -22,6 +22,7 @@ pub mod hr_anim_params; // fork(animation, live-effects): UPSTREAM.md › Keyfra
 pub mod hr_fill; // fork(live-effects): UPSTREAM.md › Fill hides the layer, not its Effects
 pub mod hr_mask_frames; // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
 pub mod hr_overlays; // fork(guides-fields-text): UPSTREAM.md › Grid overlays
+pub mod hr_width; // fork(vector-tools): UPSTREAM.md › Width tool (variable stroke width)
 pub mod hr_vector_layer; // fork(vector-layers): UPSTREAM.md › Vector layers (the Vector layer marker)
 pub mod hr_xform; // fork(transform): UPSTREAM.md › Non-destructive layer transforms
 pub mod import_conversion;

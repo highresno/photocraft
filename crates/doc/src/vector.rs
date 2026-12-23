@@ -250,6 +250,10 @@ pub struct ShapeStroke {
     pub dashes: Vec<f32>,
     /// Dash offset in multiples of the width.
     pub dash_offset: f32,
+    /// fork(vector-tools): variable width, one profile per subpath (a single one is shared by all);
+    /// empty = the plain width (UPSTREAM.md › Width tool).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub widths: Vec<crate::hr_width::WidthProfile>,
 }
 
 impl Default for ShapeStroke {
@@ -264,6 +268,7 @@ impl Default for ShapeStroke {
             miter_limit: 100.0,
             dashes: Vec::new(),
             dash_offset: 0.0,
+            widths: Vec::new(), // fork(vector-tools)
         }
     }
 }
@@ -290,6 +295,11 @@ impl ShapeStroke {
         if !self.dashes.is_empty() && self.dashes.iter().sum::<f32>() < 0.01 {
             return Err("dash pattern total must be at least 0.01 widths");
         }
+        // fork(vector-tools): variable width (UPSTREAM.md › Width tool).
+        if self.widths.len() > 4096 {
+            return Err("a stroke can have at most 4096 width profiles");
+        }
+        self.widths.iter().try_for_each(crate::hr_width::WidthProfile::validate)?;
         Ok(())
     }
 }

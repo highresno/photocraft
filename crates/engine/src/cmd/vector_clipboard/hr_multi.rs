@@ -90,7 +90,7 @@ fn content_bounds(layer: &Layer, depth: usize) -> Option<(f64, f64, f64, f64)> {
     match &layer.content {
         LayerContent::Shape(shape) => {
             let b = shape.path.control_bounds()?;
-            let r = shape.stroke.as_ref().map_or(0.0, |s| f64::from(s.width) * f64::from(s.miter_limit.max(1.0)));
+            let r = shape.stroke.as_ref().map_or(0.0, |s| f64::from(s.reach_width()) * f64::from(s.miter_limit.max(1.0)));
             Some((b.0 - r, b.1 - r, b.2 + r, b.3 + r))
         }
         LayerContent::Group(group) => {

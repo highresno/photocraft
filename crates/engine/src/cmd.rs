@@ -147,6 +147,7 @@ pub mod hr_vector_fx; // fork(vector-effects): live Symmetry and Offset Path
 pub mod hr_vector_native; // fork(vector-effects): Stroke and Color Overlay as vectors on Vector layers
 pub mod hr_vector_paint_cmds; // fork(vector-panels): Pixel tools on vectors
 pub mod hr_registry; // fork(search-names): every fork command in one list
+pub mod hr_width_cmds; // fork(vector-tools): UPSTREAM.md › Width tool (variable stroke width)
 pub mod hr_vector_tools_cmds; // fork(vector-tools): Illustrator-style vector tools
 pub mod hr_orient_cmds; // fork(transform): Reset Transform and turned box
 pub mod hr_placement; // fork(transform): Transform panel (UPSTREAM.md › Transform panel)

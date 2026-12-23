@@ -1007,6 +1007,7 @@ fn to_stroke(stroke: &craft_pdf::interpret::StrokeProps, color: Color, scale: f6
         miter_limit: stroke.miter_limit,
         dashes,
         dash_offset: stroke.dash_offset * scale as f32 / width,
+        widths: Vec::new(), // fork(vector-tools)
     })
 }
 

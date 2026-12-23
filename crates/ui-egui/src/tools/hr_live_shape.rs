@@ -116,6 +116,11 @@ pub(crate) fn display_doc(app: &mut PhotocraftApp, idx: usize) -> Option<(Arc<Do
         let Some(l) = doc.layer_mut(id) else { continue };
         match &mut l.content {
             LayerContent::Shape(sh) => {
+                // fork(vector-tools): width points stay where they were put (UPSTREAM.md › Width tool).
+                if let Some(s) = sh.stroke.as_mut().filter(|s| s.has_widths()) {
+                    let widths = photocraft_vector::hr_width::follow(&sh.path, &path, &s.widths);
+                    s.set_widths(widths);
+                }
                 sh.path = path;
                 sh.live = None;
                 photocraft_engine::vector_cmds::refresh_shape(&st.doc, sh);

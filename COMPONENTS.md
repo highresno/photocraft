@@ -33,6 +33,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Box of a header control (Layers header: type menu, view, All Artboards, fold) | `panels/hr_layers_finder.rs` `field_box`; size/gap `layers::HR_GRID_BTN`, `HR_GRID_GAP` | looks like the search field beside it |
 | Angle | `widgets/angle_dial.rs` | |
 | Swap Fill and Stroke button (options bar, Properties) | `hr_shape_paint::swap_button` + `swap_if` | one button, one action, wherever Fill and Stroke chips sit |
+| Stroke width Profile menu | `panels/hr_width_profiles.rs` `menu` | Stroke panel and the Width tool's options; presets and saved profiles in one list |
 | Edit every selected shape | `hr_shape_paint::edit_all` (paint fields follow the edited shape) and `edit_each` (each shape its own `shape.edit` fields, one History step) | options bar, Properties, Fill/Stroke chips, Stroke panel; never loop `shape.edit` yourself |
 | Row of guide colour boxes (presets + Custom…) | `dialogs/new_guide_ui.rs` `color_swatch_row`, `SwatchPick` | New Guide, Edit Selected Guides, New Guide Layout, New Bleed Guide |
 | Swatch tile (colour square, ring, accessible name) | `widgets/hr_swatch_cell.rs` `cell`, `radius`, `tip`, `add_tile`; edge `hr_tokens::swatch::edge` | Swatches panel grid and folder strips, colour picker swatch row |

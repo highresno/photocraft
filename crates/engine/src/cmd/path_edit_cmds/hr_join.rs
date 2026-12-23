@@ -151,6 +151,11 @@ fn path_join(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => Some(crate::vector_cmds::parse_path(v).map_err(|e| bad(JOIN, e))?),
         None => None,
     };
+    // fork(vector-tools): both paths keep their widths (UPSTREAM.md › Width tool).
+    let _widths = match (p.get("layer").and_then(Value::as_u64), p.get("appendLayer").and_then(Value::as_u64)) {
+        (Some(to), Some(from)) if extra.is_some() => Some(crate::cmd::hr_width_cmds::joining(s, photocraft_doc::LayerId(to), photocraft_doc::LayerId(from))),
+        _ => None,
+    };
     edit_path(s, JOIN, p, "Join", |path| {
         if let Some(extra) = extra {
             path.subpaths.extend(extra.subpaths);
@@ -171,7 +176,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
             label: "Join",
             menu: &[],
             shortcut: None,
-            params: r#"{"anchors"?:[[subpath,knot],…], "append"?:path, target as path.addAnchor} (`append`'s subpaths are added first, numbered after the target's; two open end points: connect them; else close the open subpaths holding an anchor, all without `anchors`) → {name,path}"#,
+            params: r#"{"anchors"?:[[subpath,knot],…], "append"?:path, "appendLayer"?:id of the layer `append` comes from (its stroke widths come along), target as path.addAnchor} (`append`'s subpaths are added first, numbered after the target's; two open end points: connect them; else close the open subpaths holding an anchor, all without `anchors`) → {name,path}"#,
             enabled: has_doc,
             run: path_join,
             journal: true,

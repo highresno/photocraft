@@ -275,6 +275,7 @@ fn apply(s: &mut Session, label: &str, plans: Vec<Plan>) -> Result<Vec<LayerId>>
             let mut below = plan.id;
             for (i, path) in plan.pieces.into_iter().enumerate() {
                 let mut shape = ShapeLayer { path, live: None, cache: None, psd_raw: None, ..sh.clone() };
+                super::hr_width_cmds::carry(&mut shape, &sh.path); // fork(vector-tools): each part keeps its width
                 photocraft_vector::flatten::validate_shape(&shape.path, shape.stroke.as_ref()).map_err(|e| bad(label, e))?;
                 refresh_shape(&snapshot, &mut shape);
                 if i == 0 {

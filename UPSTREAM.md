@@ -4181,6 +4181,34 @@ the same commit. Format:
   `panels/hr_vector_toolbar.rs`. Uses the existing `scissors` icon.
 - On sync: as for the Shape Builder tool (keep `Tool::ALL` and `TOOLS` in the same order).
 
+### Width tool (since 2026-12-23)
+- Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md)
+- What: a stroke can vary in width along its path, and stays editable. The Width tool (Vector
+  toolbar, own slot after Line; no key) drags the stroke's edge out or in, ⌥ on one side only; a
+  point moves along the stroke (⌥ copies it), ⇧-click picks several, Delete removes them, Esc
+  drops a drag. The tool options show the profile and the picked points' Width, Left, Right and
+  Position. The Stroke panel and the tool share the Profile menu: Uniform, Lens, Taper Start,
+  Taper End, Pinch, Teardrop, Wave and Magnus's own saved profiles.
+- Magnus's choice (2026-12-23): points stay where he put them when the path is edited, cut,
+  joined, extended or reversed (`hr_width::follow` / `carry`), they do not stretch along as in
+  Illustrator.
+- Differs from Illustrator: Inside and Outside alignment keep working on closed shapes, and a
+  closed shape shows only the points he made (the hidden helper opposite the first is `auto`).
+- Dashes, gradient and pattern strokes, vector effects (also applied) and morphing follow the
+  width. A Line tool line without arrowheads becomes a stroked path first
+  (`vector.lineToStroke`). Text needs Convert to Vector. PSD, SVG, AI, PDF and the clipboard get
+  the stroke as an outlined shape (`io/src/hr_width_export.rs`).
+- Data: `ShapeStroke.widths` (`doc/src/hr_width.rs`): one profile for all subpaths or one each,
+  widths as multiples of half the weight. Empty = as before, and then not written to the file.
+- Files: new `crates/doc/src/hr_width.rs`, `crates/vector/src/hr_width.rs` + `hr_width/`, engine
+  `cmd/hr_width_cmds.rs` + tests, `crates/io/src/hr_width_export.rs`, ui-egui
+  `tools/hr_width_tool.rs`, `panels/hr_width_profiles.rs`, `assets/icons/dc-width.svg`. `// fork:`
+  lines where strokes are drawn, measured, parsed, exported and where tools are listed
+  (`git grep -n "Width tool\|hr_width"`).
+- On sync: a new `ShapeStroke { .. }` literal needs `widths: Vec::new()`; code that measures a
+  stroke's reach uses `reach_width()`; keep `Tool::ALL` and `TOOLS` in the same order. If upstream
+  adds its own variable width, move `widths` to it and keep the points-stay-put rule.
+
 ### Filters on vector layers (since 2026-12-05)
 - What: a filter chosen on a Vector layer no longer sits greyed out. Since 2026-12-05 evening it
   asks nothing: the layer becomes a Smart Object and the filter a smart filter on it, with a
@@ -4593,8 +4621,8 @@ the same commit. Format:
   Stroke panel: Weight with Vector's preset list, Cap, Corner + Limit, Align Stroke, Dashed Line
   with three dash/gap pairs (in px; stored in widths as Photo does), and for line shapes
   arrowheads on/off, swap and width/length scale. Edits every selected vector shape (and the
-  shapes of a selected Vector layer) through `shape.edit`, one History step per gesture. No width
-  profiles or arrowhead library (Photo's shape model has neither).
+  shapes of a selected Vector layer) through `shape.edit`, one History step per gesture. No
+  arrowhead library. Since 2026-12-23 it has a Profile row (see Width tool).
 - Why: Magnus wanted Vector's Stroke panel in Photo.
 - Files: `crates/ui-egui/src/panels/hr_stroke_panel.rs` (new), `// fork:` lines in `panels.rs`,
   `panels/dock.rs`, `panels/panel_docking.rs` (PANELS, icon), `dock.rs` (Character tabs),

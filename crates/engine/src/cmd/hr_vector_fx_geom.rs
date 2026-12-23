@@ -187,6 +187,7 @@ pub(super) fn lerp_stroke(a: &Option<ShapeStroke>, b: &Option<ShapeStroke>, t: f
             let mut s = x.clone();
             s.width += (y.width - x.width) * t;
             s.opacity += (y.opacity - x.opacity) * t;
+            crate::cmd::hr_width_cmds::lerp(&mut s, x, y, f64::from(t)); // fork(vector-tools)
             if let (Fill::Solid(p), Fill::Solid(q)) = (&x.paint, &y.paint) {
                 s.paint = Fill::Solid(lerp_color(p, q, t));
             }
@@ -328,7 +329,8 @@ pub(super) fn geometry(sh: &ShapeLayer, ops: &[Op], ctx: Ctx) -> (Vec<PathData>,
                     }
                     if let Some(st) = &stroke {
                         if on.stroke {
-                            let ring = po::outline_stroke(g, f64::from(st.width.max(0.0)), po::Cap::Butt, po::Join::Round, 4.0);
+                            let ring = crate::cmd::hr_width_cmds::area(st, &sh.path, g) // fork(vector-tools)
+                                .unwrap_or_else(|| po::outline_stroke(g, f64::from(st.width.max(0.0)), po::Cap::Butt, po::Join::Round, 4.0));
                             g2.push(more::pattern_in(fx, &ring, Some(&shade_of(&st.paint, &sh.path))));
                             l2.push(Some((Some(st.paint.clone()), None)));
                         } else {

@@ -570,6 +570,7 @@ fn result_shape(snapshot: &Document, sh: &ShapeLayer, path: photocraft_doc::Path
         shape.fill = fill;
         shape.stroke = stroke;
     }
+    crate::cmd::hr_width_cmds::carry(&mut shape, &sh.path); // fork(vector-tools): UPSTREAM.md › Width tool
     if let Some(c) = overlay {
         crate::cmd::hr_vector_native::recolour(&mut shape, c);
     }

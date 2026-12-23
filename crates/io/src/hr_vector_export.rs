@@ -132,7 +132,8 @@ fn shape_reason(sh: &ShapeLayer, format: Format) -> Option<&'static str> {
         if !paint_ok(&st.paint, format) {
             return Some("gradient or pattern stroke");
         }
-        if st.align != StrokeAlign::Center {
+        // fork(vector-tools): a variable width is exported as an outline, whatever its alignment.
+        if st.align != StrokeAlign::Center && !st.has_widths() {
             return Some("inside or outside stroke");
         }
     }
@@ -612,6 +613,8 @@ fn notes(rows: &[Row]) -> Vec<String> {
 
 /// SVG of `doc` with `choices` (see [`rows`]), in document pixels.
 pub fn export_svg_with(doc: &Document, choices: &HashMap<LayerId, Choice>) -> Result<ExportResult, IoError> {
+    let baked = crate::hr_width_export::baked(doc); // fork(vector-tools): variable-width strokes as outlines
+    let doc = baked.as_ref();
     mode_supported(doc)?;
     let rows = rows(doc, Format::Svg, choices);
     let eff = effective(&rows);
@@ -734,6 +737,8 @@ fn pdf_layers(layers: &[Layer], out: &mut String, faded: &mut bool) {
 /// Illustrator (`.ai`, a PDF page) of `doc` with `choices`: the image layers as one picture
 /// under the vectors.
 pub fn export_ai_with(doc: &Document, choices: &HashMap<LayerId, Choice>, ctl: &photocraft_raster::Interrupt) -> Result<ExportResult, IoError> {
+    let baked = crate::hr_width_export::baked(doc); // fork(vector-tools): variable-width strokes as outlines
+    let doc = baked.as_ref();
     mode_supported(doc)?;
     let rows = rows(doc, Format::Ai, choices);
     let eff = effective(&rows);

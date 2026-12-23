@@ -1753,6 +1753,7 @@ impl Conv {
                 miter_limit: s.miterlimit().get(),
                 dashes: s.dasharray().map(|d| d.iter().map(|v| v * k / width).collect()).unwrap_or_default(),
                 dash_offset: s.dashoffset() * k / width,
+                widths: Vec::new(), // fork(vector-tools)
             }
         });
         let fill_rule = match p.fill().map(|f| f.rule()) {

@@ -79,6 +79,7 @@ pub(crate) mod hr_vector_fx_more_ui; // fork(vector-effects): UPSTREAM.md › Mo
 pub(crate) mod hr_vector_fx_points; // fork(vector-effects): Twist centre and Repeat circle handles
 pub(crate) mod hr_vector_fx_list; // fork(vector-effects): UPSTREAM.md › Feature names and search aliases
 pub(crate) mod hr_vector_panels; // fork(vector-panels): UPSTREAM.md › Merge Shapes panel
+pub(crate) mod hr_width_profiles; // fork(vector-panels): UPSTREAM.md › Width tool
 pub(crate) mod hr_vector_toolbar; // fork(toolbar): UPSTREAM.md › Pixel / Vector toolbar switch
 pub(crate) mod info;
 mod layer_drag;

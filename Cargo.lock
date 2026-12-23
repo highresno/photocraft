@@ -6142,8 +6142,11 @@ dependencies = [
  "photocraft-color",
  "photocraft-doc",
  "photocraft-geom",
+ "photocraft-hr-fit",
  "photocraft-raster",
  "rayon",
+ "vectorcraft-geom",
+ "vectorcraft-pathops",
 ]
 
 [[package]]

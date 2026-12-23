@@ -158,6 +158,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Gradient fill (on a vector shape) | `Fill::Gradient` on `ShapeLayer.fill`, `vector.gradientFill` | `cmd/hr_vector_paint_cmds.rs`, `tools/gradient_ui.rs` | edited like a Gradient Fill layer |
 | Shape Builder | `hr_shape_builder` | `tools/hr_shape_builder.rs` | |
 | Scissors | `Tool::Scissors`, `path.cut` | `tools/hr_scissors.rs`, `cmd/path_edit_cmds/hr_cut.rs` | |
+| Width, width point, Profile (varying stroke width) | `Tool::Width`, `ShapeStroke.widths`, `WidthPoint`, `WidthProfile`, `shape.edit` `stroke.widths` | `tools/hr_width_tool.rs`, `panels/hr_width_profiles.rs`, `doc/src/hr_width.rs`, `vector/src/hr_width.rs` | a point's `auto` = hidden helper on closed shapes |
 | Vector Pencil, Smooth, Knife, Vector Eraser, Rotate, Reflect, Scale, Shear | `Tool::VectorPencil` … `Tool::Shear`, `vector.pencil/smoothAlong/knife/erase/transformTool` | `tools/hr_vector_tools.rs`, `cmd/hr_vector_tools_cmds.rs` | Vector Brush (removed 2026-12-09) |
 | Live Corners (corner widget, Corner: field) | `path.roundCorners`, XMP `hrphoto:liveCorners` | `tools/hr_live_corners.rs`, `engine/src/hr_live_corners.rs`, `vector/src/hr_round.rs` | |
 | Smart Guides (path tools) | `hr_path_guides` | `tools/hr_path_guides.rs` | |

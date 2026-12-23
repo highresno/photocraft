@@ -23,6 +23,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
     v.extend(super::hr_mask_frames_cmds::specs()); // Animation mode › Mask per Frame
     v.extend(super::hr_export_cmds::specs()); // Animation mode › video export
     v.extend(super::hr_vector_tools_cmds::specs()); // Illustrator-style vector tools
+    v.extend(super::hr_width_cmds::specs()); // Width tool
     v.extend(super::hr_vector_fx::specs()); // live vector effects
     v.extend(super::hr_apply_effects::specs()); // Apply All Effects
     v.extend(super::layer_multi_cmds::hr_align::specs()); // Align panel like Vector's

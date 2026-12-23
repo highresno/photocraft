@@ -63,6 +63,7 @@ mod ora;
 mod palette_map;
 pub use ora::losses as ora_losses;
 pub mod hr_vector_export; // fork(smart-objects-io): UPSTREAM.md › Vector export
+pub mod hr_width_export; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Width tool
 pub mod pattern_map;
 mod pcraft_cache;
 pub mod pdf;
@@ -1247,6 +1248,9 @@ fn export_stages_with_renderer(
     if ext == "ai" {
         return Ok(hr_vector_export::export_ai(doc, ctl)?.into());
     }
+    // fork(vector-tools): these files know no variable stroke width (UPSTREAM.md › Width tool).
+    let baked = if matches!(ext.as_str(), "pdf" | "psd" | "psb" | "tif" | "tiff") { hr_width_export::baked(doc) } else { std::borrow::Cow::Borrowed(doc) };
+    let doc = baked.as_ref();
     if ext == "pdf" {
         let xmp = if opts.xmp == XmpEmbed::All { doc.metadata.xmp.as_deref() } else { None };
         let mut res = pdf::export_with(doc, opts.pdf_spot_plates, xmp, ctl)?;

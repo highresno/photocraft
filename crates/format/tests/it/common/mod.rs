@@ -155,6 +155,7 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
                 miter_limit: 4.0,
                 dashes: vec![2.0, 1.0],
                 dash_offset: 0.5,
+                widths: Vec::new(),
             }),
             live: Some(LiveShape::Rect { rect: [1.0, 2.0, 30.0, 40.0], radii: [4.0, 0.0, 4.0, 0.0] }),
             cache: Some(cache.clone()),
