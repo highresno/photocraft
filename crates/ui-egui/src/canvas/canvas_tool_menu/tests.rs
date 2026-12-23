@@ -127,13 +127,13 @@ fn type_edit_menu_rows_act_on_the_text_and_the_layer() {
     let id = editing_type(&mut app);
     let ctx = Context::default();
     let reopen = |app: &mut PhotocraftApp| assert!(open(app, &Context::default(), Tool::Type, [10.0, 10.0]));
-    // Faux Bold toggles the style of the selected characters, and shows checked.
+    // Faux Italic toggles the style of the selected characters, and shows checked.
     reopen(&mut app);
     let menu = app.ui.canvas_tool_menu.clone().unwrap();
-    assert!(!mode_checked(&app, &menu, FAUX_BOLD) && mode_checked(&app, &menu, "type.antiAlias.smooth"));
-    choose(&mut app, &ctx, FAUX_BOLD);
-    assert!(text_of(&app, id).unwrap().char_runs().iter().all(|r| r.style.faux_bold));
-    assert!(mode_checked(&app, &menu, FAUX_BOLD));
+    assert!(!mode_checked(&app, &menu, FAUX_ITALIC) && mode_checked(&app, &menu, "type.antiAlias.smooth"));
+    choose(&mut app, &ctx, FAUX_ITALIC);
+    assert!(text_of(&app, id).unwrap().char_runs().iter().all(|r| r.style.faux_italic));
+    assert!(mode_checked(&app, &menu, FAUX_ITALIC));
     // Cut takes the selection out of the text; with nothing selected Copy and Cut grey out.
     reopen(&mut app);
     choose(&mut app, &ctx, "edit.cut");

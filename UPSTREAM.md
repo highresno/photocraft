@@ -63,6 +63,9 @@ the same commit. Format:
   Letters move apart (or closer) so the gaps between them stay, hairlines and counters never
   close, and the capital height stays. It works on the selected letters, else the whole layer,
   and Convert to Vector keeps it. Picking another font or style starts at that font's own weight.
+- What (Faux Bold): the Faux Bold button, its right-click rows, its Character Styles row and
+  Ctrl+Shift+B are gone; Weight does it. Files and PSDs that have it look as before (`faux_bold`
+  and the engine's `fauxBold` stay); setting Weight on such text replaces it.
 - Why: Magnus wants to change the thickness of any text easily, not only of variable fonts.
 - Files: `crates/text/src/hr_weight.rs` (own: the shapes and the advance),
   `crates/engine/src/cmd/hr_text_look.rs` (own: the command keys),

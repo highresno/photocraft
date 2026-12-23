@@ -356,11 +356,10 @@ fn type_sections(app: &mut PhotocraftApp, ui: &mut egui::Ui, character: bool, pa
                 }
             });
         });
-        // Faux styles: T (bold)  T (italic)  TT  Tᴛ  T̲  T̶, sharing the row evenly.
+        // Faux styles (fork(guides-fields-text): Weight replaces Faux Bold): T (italic)  TT  Tᴛ  T̲  T̶, sharing the row evenly.
         let caps = c.caps;
         // Tip strings are English keys; `toggle_cell` runs them through `tl!`.
-        let toggles: [(&str, &str, bool, serde_json::Value); 6] = [
-            ("T", "Faux Bold", c.faux_bold, json!({"fauxBold": !c.faux_bold})),
+        let toggles: [(&str, &str, bool, serde_json::Value); 5] = [
             ("T", "Faux Italic", c.faux_italic, json!({"fauxItalic": !c.faux_italic})),
             (
                 "TT",
@@ -382,11 +381,10 @@ fn type_sections(app: &mut PhotocraftApp, ui: &mut egui::Ui, character: bool, pa
             ui.spacing_mut().item_spacing.x = 2.0;
             for (i, (glyph, tip, on, props)) in toggles.into_iter().enumerate() {
                 let clicked = toggle_cell(ui, cw, on, tip, |ui, r, col| {
-                    let font = if i == 0 { crate::theme::semibold(13.0) } else { egui::FontId::proportional(13.0) };
-                    let g = ui.painter().layout_no_wrap(glyph.to_string(), font, col);
+                    let g = ui.painter().layout_no_wrap(glyph.to_string(), egui::FontId::proportional(13.0), col);
                     let pos = r.center() - g.size() / 2.0;
                     let gr = egui::Rect::from_min_size(pos, g.size());
-                    if i == 1 {
+                    if i == 0 {
                         // Faux italic: a slanted T drawn as strokes (no italic face is bundled).
                         let (top, bot, cx) = (gr.top() + 3.0, gr.bottom() - 3.0, gr.center().x);
                         let slant = (bot - top) * 0.25;
@@ -395,10 +393,10 @@ fn type_sections(app: &mut PhotocraftApp, ui: &mut egui::Ui, character: bool, pa
                     } else {
                         ui.painter().galley(pos, g, col);
                     }
-                    if i == 4 {
+                    if i == 3 {
                         ui.painter().line_segment([egui::pos2(gr.left(), gr.bottom() - 2.0), egui::pos2(gr.right(), gr.bottom() - 2.0)], Stroke::new(1.0, col));
                     }
-                    if i == 5 {
+                    if i == 4 {
                         ui.painter()
                             .line_segment([egui::pos2(gr.left() - 1.0, gr.center().y), egui::pos2(gr.right() + 1.0, gr.center().y)], Stroke::new(1.0, col));
                     }

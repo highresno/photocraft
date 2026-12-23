@@ -227,12 +227,11 @@ pub(super) fn kern_pair(app: &mut PhotocraftApp, id: LayerId, caret: usize, by: 
 }
 
 /// A character style the type editor's ⇧⌘ keys toggle (Photoshop: ⇧⌘K All Caps, ⇧⌘U
-/// Underline, ⇧⌘B Faux Bold, ⇧⌘I Faux Italic, ⇧⌘/ Strikethrough).
+/// Underline, ⇧⌘I Faux Italic, ⇧⌘/ Strikethrough).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CharToggle {
     AllCaps,
     Underline,
-    FauxBold,
     FauxItalic,
     Strikethrough,
 }
@@ -242,7 +241,6 @@ impl CharToggle {
         match self {
             Self::AllCaps => st.caps == photocraft_doc::text::Caps::AllCaps,
             Self::Underline => st.underline,
-            Self::FauxBold => st.faux_bold,
             Self::FauxItalic => st.faux_italic,
             Self::Strikethrough => st.strikethrough,
         }
@@ -252,7 +250,6 @@ impl CharToggle {
         match self {
             Self::AllCaps => ("caps", json!(if on { "all" } else { "normal" })),
             Self::Underline => ("underline", json!(on)),
-            Self::FauxBold => ("fauxBold", json!(on)),
             Self::FauxItalic => ("fauxItalic", json!(on)),
             Self::Strikethrough => ("strikethrough", json!(on)),
         }

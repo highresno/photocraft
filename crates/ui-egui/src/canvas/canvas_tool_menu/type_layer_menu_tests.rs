@@ -1,5 +1,5 @@
 //! #12043: The Type tool's right-click over committed text shows the reference application's
-//! menu: Edit Type… on top, Faux Bold and Faux Italic acting on the whole layer, Layer Style…
+//! menu: Edit Type… on top, Faux Italic acting on the whole layer, Layer Style…
 //! last, and only the Convert row the text's shape allows. The menu shown while editing
 //! (`TYPE_EDIT_MENU`) is unchanged.
 
@@ -40,8 +40,8 @@ fn history_len(app: &PhotocraftApp) -> usize {
     app.session.active().unwrap().history.entries().len()
 }
 
-/// The measured entry order (#12043): Edit Type… on top, then the layer rows, Faux Bold and
-/// Faux Italic above the Convert row, and Layer Style… last.
+/// The measured entry order (#12043): Edit Type… on top, then the layer rows, Faux
+/// Italic above the Convert row, and Layer Style… last.
 #[test]
 fn point_text_menu_has_the_measured_rows_in_order() {
     let (mut app, _id) = app_with_type();
@@ -68,7 +68,6 @@ fn point_text_menu_has_the_measured_rows_in_order() {
         Some("type.antiAlias.windowsLcd"),
         Some("type.antiAlias.windows"),
         None,
-        Some(FAUX_BOLD),
         Some(FAUX_ITALIC),
         None,
         Some("type.warpText"),
@@ -92,26 +91,22 @@ fn only_the_convert_row_that_applies_is_listed() {
     assert!(ids.contains(&"type.convertToPointText") && !ids.contains(&"type.convertToParagraphText"), "paragraph text lists its one row: {ids:?}");
 }
 
-/// Faux Bold and Faux Italic toggle the style for the whole layer as one history state, and
+/// Faux Italic toggles the style for the whole layer as one history state, and
 /// the row shows a check while the layer uses it.
 #[test]
 fn faux_rows_toggle_the_whole_layer_in_one_history_state() {
     let (mut app, id) = app_with_type();
     let menu = open_over_type(&mut app);
-    assert!(entry_enabled(&app, &menu, FAUX_BOLD), "Faux Bold is a live row of the layer menu");
-    assert!(entry_enabled(&app, &menu, FAUX_ITALIC));
-    assert!(!mode_checked(&app, &menu, FAUX_BOLD), "off to start");
+    assert!(entry_enabled(&app, &menu, FAUX_ITALIC), "Faux Italic is a live row of the layer menu");
+    assert!(!mode_checked(&app, &menu, FAUX_ITALIC), "off to start");
     let before = history_len(&app);
-    choose(&mut app, &Context::default(), FAUX_BOLD);
-    assert!(text_of(&app, id).char_runs().iter().all(|r| r.style.faux_bold), "the whole layer takes Faux Bold");
+    choose(&mut app, &Context::default(), FAUX_ITALIC);
+    assert!(text_of(&app, id).char_runs().iter().all(|r| r.style.faux_italic), "the whole layer takes Faux Italic");
     assert_eq!(history_len(&app), before + 1, "one history state for the toggle");
     let menu = open_over_type(&mut app);
-    assert!(mode_checked(&app, &menu, FAUX_BOLD), "the row shows a check while the layer uses it");
-    choose(&mut app, &Context::default(), FAUX_BOLD);
-    assert!(text_of(&app, id).char_runs().iter().all(|r| !r.style.faux_bold), "and toggles back off");
-    open_over_type(&mut app);
+    assert!(mode_checked(&app, &menu, FAUX_ITALIC), "the row shows a check while the layer uses it");
     choose(&mut app, &Context::default(), FAUX_ITALIC);
-    assert!(text_of(&app, id).char_runs().iter().all(|r| r.style.faux_italic), "Faux Italic likewise");
+    assert!(text_of(&app, id).char_runs().iter().all(|r| !r.style.faux_italic), "and toggles back off");
 }
 
 /// Edit Type… starts editing the layer that was right-clicked, even inside a multiselection.
@@ -195,20 +190,20 @@ fn listed(h: &Harness<'static, PhotocraftApp>) -> Vec<String> {
 fn faux_rows_grey_only_for_what_the_command_would_reject() {
     let (mut app, id) = app_with_type();
     let menu = open_over_type(&mut app);
-    assert!(entry_enabled(&app, &menu, FAUX_BOLD), "unlocked: live");
+    assert!(entry_enabled(&app, &menu, FAUX_ITALIC), "unlocked: live");
     app.run("layer.setProps", json!({"locks": {"all": true}})).unwrap();
     let menu = open_over_type(&mut app);
-    assert!(!entry_enabled(&app, &menu, FAUX_BOLD), "Lock All is the command's rejection, so the row is greyed");
-    assert!(!available(&app, &menu, FAUX_ITALIC), "and the other faux row with it");
-    choose(&mut app, &Context::default(), FAUX_BOLD);
-    assert!(text_of(&app, id).char_runs().iter().all(|r| !r.style.faux_bold), "a greyed row changes nothing");
+    assert!(!entry_enabled(&app, &menu, FAUX_ITALIC), "Lock All is the command's rejection, so the row is greyed");
+    assert!(!available(&app, &menu, FAUX_ITALIC));
+    choose(&mut app, &Context::default(), FAUX_ITALIC);
+    assert!(text_of(&app, id).char_runs().iter().all(|r| !r.style.faux_italic), "a greyed row changes nothing");
     // `check_text_unlocked` (the command's only rejection) takes Lock Position: styling
     // re-renders the text, it does not move the layer.
     app.run("layer.setProps", json!({"locks": {"all": false, "position": true}})).unwrap();
     let menu = open_over_type(&mut app);
-    assert!(entry_enabled(&app, &menu, FAUX_BOLD), "a position lock keeps the row live, as the command does");
-    choose(&mut app, &Context::default(), FAUX_BOLD);
-    assert!(text_of(&app, id).char_runs().iter().all(|r| r.style.faux_bold), "and the style still applies");
+    assert!(entry_enabled(&app, &menu, FAUX_ITALIC), "a position lock keeps the row live, as the command does");
+    choose(&mut app, &Context::default(), FAUX_ITALIC);
+    assert!(text_of(&app, id).char_runs().iter().all(|r| r.style.faux_italic), "and the style still applies");
 }
 
 /// Review c4503573358: with the menu open, a Convert and its Undo move the Convert row along

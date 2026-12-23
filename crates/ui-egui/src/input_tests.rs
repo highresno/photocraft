@@ -864,7 +864,7 @@ fn history(h: &Harness<'static, PhotocraftApp>) -> Vec<String> {
     h.state().session.active().unwrap().history.entries()
 }
 
-/// Photoshop's ⇧⌘K/U/B/I/: toggle All Caps, Underline, Faux Bold, Faux Italic and Strikethrough
+/// Photoshop's ⇧⌘K/U/I/: toggle All Caps, Underline, Faux Italic and Strikethrough (⇧⌘B does nothing)
 /// on the selected characters while typing, one step per press, and never reach the global
 /// ⇧⌘K/U/B/I (Color Settings, Desaturate, Auto Color, Inverse).
 #[test]
@@ -877,10 +877,9 @@ fn type_tool_format_keys_toggle_character_styles() {
     edit_type(&mut h, id, 0, 5);
     let cmd_shift = Modifiers::COMMAND | Modifiers::SHIFT;
     type Has = fn(&CharStyle) -> bool;
-    let keys: [(Key, Has); 6] = [
+    let keys: [(Key, Has); 5] = [
         (Key::K, |s| s.caps == Caps::AllCaps),
         (Key::U, |s| s.underline),
-        (Key::B, |s| s.faux_bold),
         (Key::I, |s| s.faux_italic),
         (Key::Slash, |s| s.strikethrough),
         (Key::Questionmark, |s| s.strikethrough),
@@ -927,12 +926,12 @@ fn type_tool_format_keys_toggle_character_styles() {
     // Empty text: the key sets the style the next characters typed get.
     let empty = h.state_mut().run("type.create", json!({"x": 20, "y": 160, "text": "", "size": 20})).unwrap()["layer"].as_u64().unwrap();
     edit_type(&mut h, empty, 0, 0);
-    h.key_press_modifiers(cmd_shift, Key::B);
+    h.key_press_modifiers(cmd_shift, Key::U);
     h.run_steps(2);
     h.event(egui::Event::Text("ab".into()));
     h.run_steps(2);
     assert_eq!(type_layer(&h, empty).text, "ab");
-    assert!(char_style(&h, empty, 0).faux_bold && char_style(&h, empty, 1).faux_bold);
+    assert!(char_style(&h, empty, 0).underline && char_style(&h, empty, 1).underline);
 }
 
 /// Outside text editing ⇧⌘K and ⇧⌘I keep their global meanings.

@@ -309,7 +309,9 @@ fn handle_style_key(app: &mut PhotocraftApp, key: egui::Key, modifiers: &egui::M
             let style = match key {
                 Key::K => CharToggle::AllCaps,
                 Key::U => CharToggle::Underline,
-                Key::B => CharToggle::FauxBold,
+                // fork(guides-fields-text): Faux Bold is gone (Weight replaces it); the key still
+                // stays out of the global Auto Color while typing.
+                Key::B => return true,
                 Key::I => CharToggle::FauxItalic,
                 _ => CharToggle::Strikethrough,
             };

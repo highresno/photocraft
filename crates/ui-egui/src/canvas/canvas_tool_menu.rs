@@ -142,8 +142,9 @@ pub const PASTEBOARD_MENU: &[Row] = &[
 ];
 
 /// Photoshop's right-click menu inside text being edited: the edit rows act on the text (its
-/// selection, the OS clipboard), the type rows on the layer, as the Type menu's do. Faux Bold and
-/// Faux Italic are the Character panel's toggles (this menu's own ids, run as `type.setStyle`).
+/// selection, the OS clipboard), the type rows on the layer, as the Type menu's do. Faux Italic is
+/// the Character panel's toggle (this menu's own id, run as `type.setStyle`; fork(guides-fields-text):
+/// Faux Bold is gone, UPSTREAM.md › Text Weight and Stroke).
 /// Convert to Paragraph Text and Convert to Point Text are both listed; the one that doesn't apply
 /// greys out. The exact Photoshop placement is inferred (docs/context-menu-parity.md).
 pub const TYPE_EDIT_MENU: &[Row] = &[
@@ -157,7 +158,6 @@ pub const TYPE_EDIT_MENU: &[Row] = &[
     Some(("Check Spelling…", "edit.checkSpelling")),
     Some(("Find and Replace Text…", "edit.findAndReplaceText")),
     None,
-    Some(("Faux Bold", FAUX_BOLD)),
     Some(("Faux Italic", FAUX_ITALIC)),
     None,
     Some(("Rasterize Type", "type.rasterizeTypeLayer")),
@@ -181,7 +181,7 @@ pub const TYPE_EDIT_MENU: &[Row] = &[
 ];
 
 /// Right-click with a Type tool over type that isn't being edited (#7324): the type layer rows,
-/// in the reference menu's order (#12043) — Edit Type… on top, Faux Bold and Faux Italic for the
+/// in the reference menu's order (#12043) — Edit Type… on top, Faux Italic for the
 /// whole layer, Layer Style… last, and only the Convert row the layer's text shape allows. Its
 /// text-edit rows (Undo, Cut, Copy, Paste, Select All) stay in [`TYPE_EDIT_MENU`]: away from an
 /// edit they would act on the document instead of the text.
@@ -210,7 +210,6 @@ macro_rules! type_layer_menu {
             Some(("Windows LCD", "type.antiAlias.windowsLcd")),
             Some(("Windows", "type.antiAlias.windows")),
             None,
-            Some(("Faux Bold", FAUX_BOLD)),
             Some(("Faux Italic", FAUX_ITALIC)),
             None,
             Some(("Warp Text…", "type.warpText")),
@@ -252,9 +251,8 @@ fn type_layer_rows(menu: &CanvasToolMenu) -> &'static [Row] {
     }
 }
 
-/// The type edit menu's Faux Bold and Faux Italic rows. In the type layer menu they toggle the
+/// The type edit menu's Faux Italic row. In the type layer menu it toggles the
 /// style of the whole layer instead of the characters being edited (#12043).
-pub const FAUX_BOLD: &str = "type.fauxBold";
 pub const FAUX_ITALIC: &str = "type.fauxItalic";
 /// The type layer menu's Layer Style… row: the Layer Style dialog on the target layer, as the
 /// Layer menu's Blending Options… (#12043).
@@ -921,7 +919,7 @@ fn type_checked(app: &PhotocraftApp, command: &str) -> bool {
     use photocraft_doc::text::Orientation;
     let Some(t) = crate::type_tool::target_text(app) else { return false };
     match command {
-        FAUX_BOLD | FAUX_ITALIC => crate::type_tool::styles_at(app).is_some_and(|(c, _)| if command == FAUX_BOLD { c.faux_bold } else { c.faux_italic }),
+        FAUX_ITALIC => crate::type_tool::styles_at(app).is_some_and(|(c, _)| c.faux_italic),
         "type.orientation.horizontal" => t.orientation == Orientation::Horizontal,
         "type.orientation.vertical" => t.orientation == Orientation::Vertical,
         c => c.strip_prefix("type.antiAlias.") == Some(photocraft_engine::type_extra_cmds::aa_name(t.antialias)),
@@ -1093,7 +1091,7 @@ pub fn engine_call(app: &PhotocraftApp, menu: &CanvasToolMenu, command: &str) ->
     match pasteboard_choice(command) {
         Some(c) if menu.pasteboard => ("prefs.set".into(), json!({"values": {"interface.canvasColor": c.name()}})),
         _ if menu.pasteboard => ("prefs.set".into(), json!({})),
-        _ if (menu.text || menu.type_layer) && matches!(command, FAUX_BOLD | FAUX_ITALIC) => ("type.setStyle".into(), json!({})),
+        _ if (menu.text || menu.type_layer) && command == FAUX_ITALIC => ("type.setStyle".into(), json!({})),
         _ if is_spelling(menu, command) => spelling_call(menu, command),
         _ => (command.into(), json!({})),
     }
@@ -1237,7 +1235,7 @@ pub fn entry_enabled(app: &PhotocraftApp, menu: &CanvasToolMenu, command: &str) 
         return match command {
             SPELLING_NONE => false,
             c if is_spelling(menu, c) => app.ui.text_edit.is_some(),
-            FAUX_BOLD | FAUX_ITALIC => app.ui.text_edit.is_some(),
+            FAUX_ITALIC => app.ui.text_edit.is_some(),
             c => TYPE_EDIT_MENU.iter().flatten().any(|(_, id)| *id == c) && crate::menus::is_enabled(app, c),
         };
     }
@@ -1246,7 +1244,7 @@ pub fn entry_enabled(app: &PhotocraftApp, menu: &CanvasToolMenu, command: &str) 
             // #12043: over committed type the faux rows toggle the whole layer: they run as
             // `type.setStyle` on its type layers, so they are live exactly when that command
             // takes them.
-            FAUX_BOLD | FAUX_ITALIC => faux_rows_enabled(app),
+            FAUX_ITALIC => faux_rows_enabled(app),
             c => type_layer_rows(menu).iter().flatten().any(|(_, id)| *id == c) && crate::menus::is_enabled(app, c),
         };
     }
@@ -1596,14 +1594,13 @@ fn choose_spelling(app: &mut PhotocraftApp, menu: &CanvasToolMenu, command: &str
 /// which act on the text while it is being edited (Paste asks the window for the clipboard text).
 fn choose_type(app: &mut PhotocraftApp, ctx: &Context, command: &str) -> Result<(), String> {
     match command {
-        FAUX_BOLD | FAUX_ITALIC => {
-            let bold = command == FAUX_BOLD;
+        FAUX_ITALIC => {
             let on = !type_checked(app, command);
             // While editing, the selection's characters are styled; over a committed type layer
             // the same run takes the whole layer, which is what formatting_params scopes to with
             // no selection (#12043). Either way one `type.setStyle` run is one history state.
             let mut p = crate::type_tool::formatting_params(app).ok_or("No type to format")?;
-            p[if bold { "fauxBold" } else { "fauxItalic" }] = json!(on);
+            p["fauxItalic"] = json!(on);
             app.run("type.setStyle", p)?;
         }
         _ => {

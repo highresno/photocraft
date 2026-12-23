@@ -97,7 +97,8 @@ fn type_panels_show_default_controls_without_a_type_target() {
         );
         PhotocraftApp::setup_context(&h.ctx, Default::default());
         h.run_steps(4);
-        h.get_by_label("Faux Bold");
+        assert!(h.query_by_label("Faux Bold").is_none(), "Weight replaces it");
+        h.get_by_label("Faux Italic");
         h.get_by_label("Fractions");
         h.get_by_label("Center text");
         h.get_by_role_and_label(egui::accesskit::Role::SpinButton, "Font size");
@@ -170,7 +171,7 @@ mod panel_defaults {
         number(&mut h, "Tracking (1/1000 em)", "80");
         number(&mut h, "Leading (set to the font size × auto-leading when Auto)", "44");
         number(&mut h, "Indent left margin", "9");
-        for label in ["Faux Bold", "Fractions", "Standard Ligatures", "Discretionary Ligatures", "Center text"] {
+        for label in ["Faux Italic", "Fractions", "Standard Ligatures", "Discretionary Ligatures", "Center text"] {
             h.get_by_label(label).click();
             h.run();
         }
@@ -194,7 +195,7 @@ mod panel_defaults {
                 assert_eq!(c.size_pt, 36.0);
                 assert_eq!(c.tracking, 80.0);
                 assert_eq!(c.leading_pt, Some(44.0));
-                assert!(c.faux_bold && c.discretionary_ligatures && !c.ligatures);
+                assert!(c.faux_italic && c.discretionary_ligatures && !c.ligatures);
                 assert!(photocraft_engine::type_extra_cmds::feature_on(c, "frac"));
                 assert_eq!(c.color.to_rgba8(), [51, 102, 153, 255]);
                 assert_eq!(p.align, TextAlign::Center);
@@ -2372,7 +2373,7 @@ mod multi_layer_formatting {
         number(&mut h, "Font size", "60");
         // Differ from the automatic 72 pt leading so this is an actual property change.
         number(&mut h, "Leading (set to the font size × auto-leading when Auto)", "84");
-        h.get_by_label("Faux Bold").click();
+        h.get_by_label("Faux Italic").click();
         h.run();
         h.get_by_label("Center text").click();
         h.run();
@@ -2381,7 +2382,7 @@ mod multi_layer_formatting {
             let c = style(h.state(), id, 0);
             assert_eq!(c.size_pt * scale, 60.0);
             assert_eq!(c.leading_pt.unwrap() * scale, 84.0);
-            assert!(c.faux_bold);
+            assert!(c.faux_italic);
             let p = text(h.state(), id).paragraph_runs()[0].style.clone();
             assert_eq!(p.align, TextAlign::Center);
             assert_eq!(p.start_indent_pt, 9.0);
