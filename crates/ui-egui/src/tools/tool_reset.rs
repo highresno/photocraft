@@ -278,6 +278,7 @@ pub fn option_keys(tool: Tool) -> &'static [&'static str] {
         | Tool::StylePicker // fork(colour)
         | Tool::ShapeBuilder // fork(vector-tools)
         | Tool::Scissors // fork(vector-tools)
+        | Tool::Width // fork(vector-tools)
         | Tool::Knife // fork(vector-tools): Illustrator-style vector tools
         | Tool::Rotate
         | Tool::Reflect

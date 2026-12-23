@@ -149,6 +149,7 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("path-op-crop", include_bytes!("../../../assets/icons/path-op-crop.svg")),     // fork(vector-panels): Merge Shapes panel
     ("path-op-outline", include_bytes!("../../../assets/icons/path-op-outline.svg")), // fork(vector-panels): Merge Shapes panel
     ("path-op-minus-back", include_bytes!("../../../assets/icons/path-op-minus-back.svg")), // fork(vector-panels): Merge Shapes panel
+    ("dc-width", include_bytes!("../../../assets/icons/dc-width.svg")),             // fork(vector-tools): from Vector (Width tool)
     ("dc-stroke", include_bytes!("../../../assets/icons/dc-stroke.svg")),           // fork(vector-panels): from Vector (Stroke/Align panels)
     ("dc-cap-butt", include_bytes!("../../../assets/icons/dc-cap-butt.svg")),       // fork(vector-panels): from Vector (Stroke/Align panels)
     ("dc-cap-round", include_bytes!("../../../assets/icons/dc-cap-round.svg")),     // fork(vector-panels): from Vector (Stroke/Align panels)

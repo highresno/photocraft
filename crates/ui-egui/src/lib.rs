@@ -329,6 +329,7 @@ pub use tools::hr_brush_wheel; // fork(colour): UPSTREAM.md › Compact color pi
 pub(crate) use tools::hr_live_corners; // fork(vector-tools): UPSTREAM.md › Live corners on paths
 pub(crate) use tools::hr_live_shape; // fork(vector-tools): UPSTREAM.md › Shapes follow point edits live
 pub(crate) use tools::hr_scissors; // fork(vector-tools): UPSTREAM.md › Scissors tool
+pub(crate) use tools::hr_width_tool; // fork(vector-tools): UPSTREAM.md › Width tool
 pub(crate) use tools::hr_vector_tools; // fork(vector-tools): UPSTREAM.md › Illustrator-style vector tools
 mod hr_genfill_ui; // fork(generative-fill): UPSTREAM.md › Generative Fill
 mod hr_path_clipboard; // fork(vector-tools, smart-objects-io): UPSTREAM.md › Copy and paste paths as vector shapes
@@ -473,6 +474,8 @@ pub struct PhotocraftApp {
     pub(crate) hr_vector_tools: std::sync::Mutex<tools::hr_vector_tools::State>,
     /// fork(vector-tools): the Shape Builder tool's regions and drag (docs/fork/vector-tools.md).
     pub(crate) hr_shape_builder: std::sync::Mutex<tools::hr_shape_builder::State>,
+    /// fork(vector-tools): the Width tool's drag and picked width points (UPSTREAM.md › Width tool).
+    pub(crate) hr_width: std::sync::Mutex<tools::hr_width_tool::State>,
     /// The next tool `Down` is a right-button drag that erases (see `paint_mouse`).
     secondary_erase: bool,
     /// The Brush or Pencil erase key is held this frame (`hold_keys::erase_held`, #3439).

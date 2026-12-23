@@ -172,6 +172,7 @@ pub fn tool_icon(t: Tool) -> &'static str {
         Tool::StylePicker => "style-picker",   // fork(colour)
         Tool::ShapeBuilder => "shape-builder", // fork(vector-tools)
         Tool::Scissors => "scissors",          // fork(vector-tools)
+        Tool::Width => "dc-width",             // fork(vector-tools)
         // fork(vector-tools): Illustrator-style vector tools
         Tool::VectorPencil => "vector-pencil",
         Tool::Smooth => "smooth-tool",

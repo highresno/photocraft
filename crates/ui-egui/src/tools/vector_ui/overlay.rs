@@ -141,6 +141,7 @@ pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform
     let to_scr = |q: [f64; 2]| xf.to_screen(q[0] as f32, q[1] as f32);
     crate::hr_shape_builder::draw(app, painter, &to_scr, accent); // fork(vector-tools): UPSTREAM.md › Shape Builder tool
     crate::hr_scissors::draw(app, painter, &to_scr, accent); // fork(vector-tools): UPSTREAM.md › Scissors tool
+    crate::hr_width_tool::draw(app, painter, &to_scr, accent); // fork(vector-tools): UPSTREAM.md › Width tool
     crate::hr_vector_tools::draw(app, painter, &to_scr, accent); // fork(vector-tools): UPSTREAM.md › Illustrator-style vector tools
     crate::tools::hr_move_select::isolation::draw(painter, &to_scr, doc, accent); // fork(transform): UPSTREAM.md › Select behind and isolation mode
     crate::panels::hr_vector_fx_ui::draw(app, painter, &to_scr, accent); // fork(vector-effects): UPSTREAM.md › Live Symmetry and Offset Path

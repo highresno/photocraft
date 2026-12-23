@@ -181,6 +181,7 @@ pub const TOOLS: &[(&str, &str, Option<&str>)] = &[
     ("tools.select.directSelection", "Direct Selection Tool", Some("A")),
     ("tools.select.shapeBuilder", "Shape Builder Tool", None), // fork(vector-tools): Shape Builder tool
     ("tools.select.scissors", "Scissors Tool", None),          // fork(vector-tools): Scissors tool
+    ("tools.select.width", "Width Tool", None),                // fork(vector-tools): Width tool
     // fork(vector-tools): Illustrator-style vector tools (no keys yet; Magnus picks them later).
     ("tools.select.vectorPencil", "Vector Pencil Tool", None),
     ("tools.select.smooth", "Smooth Tool", None),

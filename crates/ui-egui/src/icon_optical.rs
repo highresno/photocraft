@@ -22,6 +22,7 @@ pub(crate) static OPTICAL: &[(&str, f32, f32, f32)] = &[
     ("compass", 0.902, 0.00, 0.00),
     ("convert-point", 0.917, 0.00, 0.00),
     ("crop", 0.877, 0.00, 0.00),
+    ("dc-width", 1.071, 0.00, 0.00),
     ("direct-select", 1.034, 0.00, 0.00),
     ("droplet", 0.916, 0.00, 0.00),
     ("ellipse-dashed", 0.877, 0.05, 0.00),

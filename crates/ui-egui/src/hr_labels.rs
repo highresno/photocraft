@@ -206,6 +206,8 @@ pub(crate) const FEATURES: &[Feature] = &[
     // fork(vector-tools): the other vector tools (docs/fork/vector-tools.md)
     aka("tools.select.shapeBuilder", &["Combine Tool", "Merge Tool"]),
     aka("tools.select.scissors", &["Split Path Tool", "Cut Path Tool"]),
+    aka("tools.select.width", &["Variable Width Stroke", "Width Point", "Stroke Width Tool", "Taper Stroke", "Pressure Tool"]),
+    aka("vector.lineToStroke", &["Convert Line to Path"]),
     aka("tools.select.vectorPencil", &["Freehand", "Pencil (Vector)"]),
     aka("tools.select.smooth", &["Smooth Path", "Simplify Brush"]),
     aka("tools.select.knife", &["Cut Tool", "Knife Cut"]),

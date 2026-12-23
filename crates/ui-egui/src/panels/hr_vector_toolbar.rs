@@ -20,6 +20,7 @@ pub(crate) const VECTOR_SECTIONS: &[&[&[Tool]]] = &[
     &[
         &[Tool::Rectangle, Tool::EllipseShape, Tool::Triangle, Tool::Polygon, Tool::Star, Tool::CustomShape],
         &[Tool::Line],
+        &[Tool::Width], // fork(vector-tools): Width tool
         &[Tool::ShapeBuilder],
         &[Tool::VectorEraser, Tool::Scissors, Tool::Knife],
         &[Tool::Rotate, Tool::Reflect],

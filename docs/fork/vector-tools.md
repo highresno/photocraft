@@ -31,6 +31,8 @@ Slug: `vector-tools` · Code tag: `fork(vector-tools)` · Last reviewed: 2026-12
 - **Shape Builder** (UPSTREAM.md › Shape Builder tool): Vector toolbar, Shift+M; drag merges the
   regions crossed, Alt deletes.
 - **Scissors** (UPSTREAM.md › Scissors tool): click a segment or anchor to cut the path there.
+- **Width** (UPSTREAM.md › Width tool): drag a stroke's edge to vary its width along the path;
+  width points stay where they were put when the path changes.
 - **Illustrator-style vector tools** (UPSTREAM.md › Illustrator-style vector tools): Vector Pencil
   (Fidelity, Fill new pencil strokes, continues/closes paths), Smooth, Knife, Vector Eraser,
   Rotate, Reflect, Scale, Shear (click = reference point, drag, Shift, Alt copies, exact values +
@@ -64,7 +66,7 @@ commands (`path.*`) for MCP.
 `vector.shapeBuilder`, `vector.shapeBuilderRegions`, `vector.pencil`, `vector.smoothAlong`,
 `vector.knife`, `vector.erase`, `vector.transformTool`, `layer.hrLinkedDuplicate`,
 `layer.hrUnlinkShape`, `layer.hrLinkFollow`. Tool selection ids `tools.select.shapeBuilder`,
-`.scissors`, `.vectorPencil`, `.smooth`, `.knife`, `.vectorEraser`, `.rotate`, `.reflect`,
+`.scissors`, `.width`, `.vectorPencil`, `.smooth`, `.knife`, `.vectorEraser`, `.rotate`, `.reflect`,
 `.scale`, `.shear` in `shell_commands.rs`.
 
 **One place per rule.**
@@ -97,7 +99,10 @@ values) lives on the app: `PhotocraftApp::hr_vector_tools` and `hr_shape_builder
     `cmd/path_edit_cmds/{hr_round_corners,hr_cut,hr_join}.rs`; `cmd/hr_shape_builder_cmds.rs`;
     `cmd/hr_vector_tools_cmds.rs` + `hr_vector_tools_tests.rs`; `cmd/hr_linked.rs` +
     `hr_linked_tests.rs`; `cmd/edit_cmds/hr_path_copy.rs`.
-  - Geometry: `crates/vector/src/hr_round.rs`.
+  - Geometry: `crates/vector/src/hr_round.rs`; the width
+    along a stroke: `crates/doc/src/hr_width.rs` (data, presets, curve), `crates/vector/src/hr_width.rs`
+    + `hr_width/{outline,follow,edit}.rs` (drawing, outline, points that stay put, the tool's drags);
+    engine `cmd/hr_width_cmds.rs`; export `crates/io/src/hr_width_export.rs`; UI `tools/hr_width_tool.rs`.
   - UI: `crates/ui-egui/src/tools/{hr_path_guides,hr_anchor_edit,hr_path_transform,
     hr_live_corners,hr_live_shape,hr_shape_builder,hr_scissors,hr_vector_tools}.rs`;
     `hr_path_clipboard.rs`; `panels/hr_linked_ui.rs`.
@@ -135,6 +140,8 @@ values) lives on the app: `PhotocraftApp::hr_vector_tools` and `hr_shape_builder
   with the UI state): `hr_pencil_fidelity` (50), `hr_pencil_fill` (off), `hr_smooth_strength`
   (50), `hr_vtool_size` (20), `pen_rubber_band` default on, `vector_mode` default `"shape"`. No
   preferences of its own (the vector-mask view pref belongs to [masks](masks.md)).
+  The width of a stroke is `ShapeStroke.widths` in the document (not XMP; written only when a
+  stroke varies); saved profiles are the tool option `hr_width_profiles`.
 - **Shared maps**: `GLOSSARY.md` rows Shape Builder, Scissors, the vector tools, Live Corners,
   Smart Guides, Join/Cut, Free Transform Path, Linked Duplicate; `COMPONENTS.md` row "Live shape
   while its geometry is dragged"; `hr_labels.rs` aliases for `path.join`, `path.cutAtAnchors`,
@@ -184,6 +191,9 @@ values) lives on the app: `PhotocraftApp::hr_vector_tools` and `hr_shape_builder
   `hr_labels.rs` with other apps' names, and a GLOSSARY row.
 - Anything that changes path geometry goes through `path_edit_cmds::edit_path` (so Live Corners
   stay) and, if it combines or bakes shapes, opens `hr_linked::scope(Mode::Detach)`.
+- A new command that replaces a shape's path keeps its widths by itself (`hr_width_cmds::follow`
+  runs after every edit); one that makes new shapes out of a stroked one calls
+  `hr_width_cmds::carry`.
 - A drag that reshapes geometry feeds `hr_live_shape` (live shape + ghost), never its own
   outline-only preview.
 - Snapping of anchors uses `hr_path_guides`, not a second snapping system.
@@ -215,6 +225,8 @@ values) lives on the app: `PhotocraftApp::hr_vector_tools` and `hr_shape_builder
 - Shape Builder asks the engine for all regions synchronously whenever the document changes; slow
   with many complex shapes.
 - Scissors cuts only at segments and anchors (a handle click says so in the status bar).
+- Width: arrowhead lines and live text have no varying width; the tool's own clicks have not been
+  tried in the running app.
 - The fork tools have no keyboard shortcuts (by Magnus's choice, pending his shortcut review).
 - `direct_select.rs` carries 26 fork hooks in an upstream file; it is the hardest file to sync.
 - Engine tests for the tools were written but not run in the cloud.
@@ -224,6 +236,7 @@ values) lives on the app: `PhotocraftApp::hr_vector_tools` and `hr_shape_builder
 - 2026-12-05: Vector-style path tools, Free Transform Path box, Live Corners, Shape Builder,
   Scissors.
 - 2026-12-06: Illustrator-style vector tools; Live Corners never pinch.
+- 2026-12-23: Width tool.
 - 2026-12-07: Join and Cut in the anchor menu (across shapes).
 - 2026-12-09: Shapes follow point edits live; Vector Brush removed; Linked Duplicate; copy and
   paste paths as vector shapes.

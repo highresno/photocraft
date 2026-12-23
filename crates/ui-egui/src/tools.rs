@@ -36,6 +36,7 @@ pub(crate) mod hr_move_select; // fork(transform): UPSTREAM.md › Move tool tra
 pub(crate) mod hr_path_guides; // fork(vector-tools): UPSTREAM.md › Vector-style path tools
 pub(crate) mod hr_path_transform; // fork(vector-tools): UPSTREAM.md › Free Transform Path box on selected anchors
 pub(crate) mod hr_scissors; // fork(vector-tools): UPSTREAM.md › Scissors tool
+pub(crate) mod hr_width_tool; // fork(vector-tools): UPSTREAM.md › Width tool
 pub(crate) mod hr_shape_builder; // fork(vector-tools): UPSTREAM.md › Shape Builder tool
 pub(crate) mod hr_shape_paint; // fork(vector-panels): UPSTREAM.md › Vector-style path tools
 pub(crate) mod hr_style_picker; // fork(colour): UPSTREAM.md › Style Picker tool

@@ -535,6 +535,8 @@ fn fork_tool_event(app: &mut PhotocraftApp, tool: Tool, ev: ToolEvent, mods: egu
         Tool::ShapeBuilder => crate::hr_shape_builder::pointer(app, ev, mods),
         // fork(vector-tools): UPSTREAM.md › Scissors tool.
         Tool::Scissors => crate::hr_scissors::pointer(app, ev),
+        // fork(vector-tools): UPSTREAM.md › Width tool.
+        Tool::Width => crate::hr_width_tool::pointer(app, ev, mods),
         // fork(vector-tools): UPSTREAM.md › Illustrator-style vector tools.
         t if crate::hr_vector_tools::is_tool(t) => crate::hr_vector_tools::pointer(app, ev, mods),
         _ => return false,

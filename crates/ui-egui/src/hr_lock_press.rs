@@ -52,7 +52,7 @@ pub(crate) fn locked_target(app: &PhotocraftApp, tool: Tool, p: [f64; 2]) -> Opt
             let on_path = photocraft_vector::edit::hit(&sh.path, photocraft_geom::Point::new(p[0], p[1]), tol, &[]).is_some();
             (doc.effective_locks(id).all && on_path).then_some(id)
         }
-        Tool::Smooth | Tool::Knife | Tool::VectorEraser | Tool::Rotate | Tool::Reflect | Tool::Scale | Tool::Shear => {
+        Tool::Smooth | Tool::Knife | Tool::VectorEraser | Tool::Rotate | Tool::Reflect | Tool::Scale | Tool::Shear | Tool::Width => {
             let selected = st.selected_layers();
             let all_locked = !selected.is_empty() && selected.iter().all(|id| doc.effective_locks(*id).all);
             all_locked.then(|| active.or_else(|| selected.first().copied())).flatten()

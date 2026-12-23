@@ -744,6 +744,10 @@ fn handle_pen_and_work_path_keys(app: &mut PhotocraftApp, ctx: &egui::Context, f
         crate::shape_bounds_box::cancel(app);
         return true;
     }
+    // fork(vector-tools): the Width tool's picked points and drag (UPSTREAM.md › Width tool).
+    if crate::hr_width_tool::keys(app, ctx, focus) {
+        return true;
+    }
     // fork(vector-tools): selected anchors, or a path or shape selected whole, go as in Vector (UPSTREAM.md ›
     // Vector-style path tools).
     if focus != crate::shortcut_dispatch::Focus::DeletingWidget && crate::hr_anchor_edit::delete_applies(app) {

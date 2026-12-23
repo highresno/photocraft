@@ -79,6 +79,8 @@ pub enum Tool {
     /// fork(vector-tools): cuts a path at the clicked point (Vector's / Illustrator's Scissors;
     /// UPSTREAM.md › Scissors tool).
     Scissors,
+    /// fork(vector-tools): makes a stroke wider or narrower along its path (UPSTREAM.md › Width tool).
+    Width,
     /// fork(vector-tools): Illustrator-style vector tools (UPSTREAM.md › Illustrator-style vector tools): a
     /// freehand Pencil that makes smooth vector shapes and continues open ones.
     #[serde(alias = "VectorBrush")] // fork(vector-tools): the retired Vector Brush, as it was saved
@@ -111,7 +113,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 81] = [
+    pub const ALL: [Tool; 82] = [
         Tool::Move,
         Tool::Artboard,
         Tool::RectMarquee,
@@ -175,6 +177,7 @@ impl Tool {
         Tool::DirectSelection,
         Tool::ShapeBuilder, // fork(vector-tools)
         Tool::Scissors,     // fork(vector-tools)
+        Tool::Width,        // fork(vector-tools)
         Tool::VectorPencil, // fork(vector-tools): Illustrator-style vector tools
         Tool::Smooth,       // fork
         Tool::Knife,        // fork
@@ -263,6 +266,7 @@ impl Tool {
             Tool::DirectSelection => "Direct Selection Tool",
             Tool::ShapeBuilder => "Shape Builder Tool", // fork(vector-tools)
             Tool::Scissors => "Scissors Tool",          // fork(vector-tools)
+            Tool::Width => "Width Tool",                // fork(vector-tools)
             Tool::VectorPencil => "Vector Pencil Tool", // fork(vector-tools): Illustrator-style vector tools
             Tool::Smooth => "Smooth Tool",
             Tool::Knife => "Knife Tool",
@@ -339,7 +343,7 @@ impl Tool {
             Tool::CloneStamp | Tool::PatternStamp => 'S',
             Tool::HistoryBrush | Tool::ArtHistoryBrush => 'Y',
             Tool::Blur | Tool::Sharpen | Tool::Smudge => '\0',
-            Tool::ShapeBuilder | Tool::Scissors => '\0', // fork(vector-tools): no key of their own
+            Tool::ShapeBuilder | Tool::Scissors | Tool::Width => '\0', // fork(vector-tools): no key of their own
             // fork(toolbar): no keys yet (one key set for every mode; Magnus decides them later).
             Tool::VectorPencil | Tool::Smooth | Tool::Knife | Tool::VectorEraser | Tool::Rotate | Tool::Reflect | Tool::Scale | Tool::Shear => '\0',
             // In the Marquee flyout, but M cycles only the Rectangular and Elliptical Marquee.

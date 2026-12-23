@@ -48,6 +48,7 @@ RENAME = {
     'swatch-picker': 'swatch',  # fork(colour) tool: Swatch Picker
     'style-picker': 'paint-roller',  # fork(colour) tool: Style Picker
     'knife': None,  # fork tool: Knife keeps its own drawn icon
+    'dc-width': None,  # fork tool: Width keeps Vector's icon
     'shape-builder': 'union-circle',  # fork tool: Shape Builder
     'moon': 'moon-02', 'house': 'home-01', 'lock': 'square-lock-02', 'lock-open': 'square-unlock-02',
 }
