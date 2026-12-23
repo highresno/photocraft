@@ -146,6 +146,8 @@ pub struct TextLayout {
     pub clusters: Vec<ClusterInfo>,
     /// Resolved character styles (one per run of the layer).
     pub styles: Vec<CharStyle>,
+    /// fork(guides-fields-text): the layer's stroke position and corners.
+    pub stroke: photocraft_doc::text::TextStroke,
     /// Pixels per point used (dpi / 72).
     pub px_per_pt: f32,
     /// Vertical type: line space is turned 90° clockwise into text space.
@@ -334,6 +336,7 @@ impl Layouter {
             self.layout_paragraph(fonts, &mut out, &mut flow, Para::new(&env, fonts, pi, prange, ps));
         }
         out.styles = styles;
+        out.stroke = t.stroke; // fork(guides-fields-text)
         out
     }
 

@@ -98,7 +98,8 @@ pub(super) fn default_style_params(app: &PhotocraftApp) -> serde_json::Value {
         {
             continue;
         }
-        if photocraft_engine::type_cmds::apply_char_props(&mut c, &one) | photocraft_engine::type_cmds::apply_para_props(&mut para, &one) {
+        let layer_key = photocraft_engine::hr_text_look::apply_layer(&mut Default::default(), &one); // fork(guides-fields-text)
+        if photocraft_engine::type_cmds::apply_char_props(&mut c, &one) | photocraft_engine::type_cmds::apply_para_props(&mut para, &one) | layer_key {
             p[key] = value.clone();
         }
     }

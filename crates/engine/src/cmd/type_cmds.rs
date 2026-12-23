@@ -35,7 +35,7 @@ fn f32p(p: &Value, k: &str) -> Option<f32> {
     p.get(k).and_then(Value::as_f64).map(|v| v as f32).filter(|v| v.is_finite())
 }
 
-fn color(v: &Value) -> Option<Color> {
+pub(crate) fn color(v: &Value) -> Option<Color> {
     match v {
         Value::Array(a) if a.len() >= 3 => {
             let c: Vec<f32> = a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
@@ -331,7 +331,8 @@ fn apply_char_values(s: &mut CharStyle, p: &Value) -> bool {
         s.size_pt = v.max(0.01);
         hit(true);
     }
-    if let Some(c) = p.get("color").and_then(color) {
+    // fork(guides-fields-text): the Color Picker on the stroke's colour sends it as "color" too.
+    if let Some(c) = p.get("color").filter(|_| !super::hr_text_look::color_is_stroke(p)).and_then(color) {
         s.color = c;
         hit(true);
     }
@@ -808,7 +809,7 @@ fn shown_style_params<'a>(t: &TextLayer, p: &'a Value) -> Result<std::borrow::Co
     let scale = (m[0] * m[3] - m[1] * m[2]).abs().sqrt() as f32;
     let scale = if scale.is_finite() && scale > 1e-3 { f64::from(scale) } else { 1.0 };
     let mut params = p.clone();
-    for key in ["size", "leading", "leadingBy"] {
+    for key in ["size", "leading", "leadingBy", "strokeWidth"] {
         if let Some(value) = p.get(key).and_then(Value::as_f64) {
             let value = value / scale;
             if !value.is_finite() || value.abs() > f64::from(f32::MAX) {
@@ -902,6 +903,7 @@ fn info(s: &Session, p: &Value) -> Result<Value> {
         "antialias": t.antialias,
         "orientation": t.orientation,
         "warp": t.warp,
+        "stroke": t.stroke,
         "runs": runs,
         "paragraphs": paragraphs,
         "lines": lines,
@@ -957,6 +959,7 @@ pub(crate) fn new_text_layer(s: &Session, p: &Value, cmd: &str) -> Result<TextLa
         orientation,
         ..Default::default()
     };
+    super::hr_text_look::apply_layer(&mut t.stroke, p); // fork(guides-fields-text)
     t.sync_summary();
     Ok(t)
 }
@@ -1012,7 +1015,7 @@ pub fn name_selection_commit(s: &mut Session) {
     }
 }
 
-const CHAR_PARAMS: &str = r##""font":str,"fontStyle":str,"weight":100..900,"italic":bool,"size":0.1..=1296 pt,"color":"#rrggbb"|[r,g,b,a],"tracking":-1000..=10000 (1/1000 em),"leading":pt|"auto","baselineShift":pt,"horizontalScale":%,"verticalScale":%,"underline":bool,"strikethrough":bool,"fauxBold":bool,"fauxItalic":bool,"thickness":1..=1000|null (weight of a font without a Weight axis, drawn from its own shapes),"kerning":1/1000em (manual, after each character)|"metrics"|"optical"|"off","caps":"normal|small|all","baseline":"normal|superscript|subscript","ligatures":bool,"discretionaryLigatures":bool,"features":{"ss01":1},"variations":{"wght":650},"language":str"##;
+const CHAR_PARAMS: &str = r##""font":str,"fontStyle":str,"weight":100..900,"italic":bool,"size":0.1..=1296 pt,"color":"#rrggbb"|[r,g,b,a],"tracking":-1000..=10000 (1/1000 em),"leading":pt|"auto","baselineShift":pt,"horizontalScale":%,"verticalScale":%,"underline":bool,"strikethrough":bool,"fauxBold":bool,"fauxItalic":bool,"thickness":1..=1000|null (weight of a font without a Weight axis, drawn from its own shapes),"strokeWidth":0..=1000 pt,"strokeColor":color,"strokePosition":"outside|center|inside" (whole layer),"strokeCorners":"round|miter|bevel" (whole layer),"kerning":1/1000em (manual, after each character)|"metrics"|"optical"|"off","caps":"normal|small|all","baseline":"normal|superscript|subscript","ligatures":bool,"discretionaryLigatures":bool,"features":{"ss01":1},"variations":{"wght":650},"language":str"##;
 
 /// The Type commands: create and edit type layers, set styles, fill paths, and the queries about them.
 pub fn specs() -> Vec<CommandSpec> {
@@ -1200,6 +1203,7 @@ pub fn specs() -> Vec<CommandSpec> {
                         });
                     }
                     step_char_metrics(t, a, b, &props);
+                    super::hr_text_look::apply_layer(&mut t.stroke, p); // fork(guides-fields-text)
                     let mut pprobe = ParagraphStyle::default();
                     if apply_para_props(&mut pprobe, p) {
                         style_paragraphs(t, a, b, &|st| {

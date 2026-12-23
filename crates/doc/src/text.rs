@@ -86,6 +86,10 @@ pub struct CharStyle {
     /// 1–1000 scale: the glyph shapes get thinner or thicker from [`Self::weight`] to it.
     /// `None` = the font as it is. A font with the axis uses `variations` instead.
     pub thickness: Option<f32>,
+    /// fork(guides-fields-text): the stroke round the letters, in points; 0 = none. Its position
+    /// and corners are the layer's ([`TextStroke`]).
+    pub stroke_width_pt: f32,
+    pub stroke_color: Color,
     pub faux_italic: bool,
     /// Automatic (pair) kerning mode.
     pub kerning: Kerning,
@@ -143,6 +147,8 @@ impl Default for CharStyle {
             strikethrough: false,
             faux_bold: false,
             thickness: None,
+            stroke_width_pt: 0.0,
+            stroke_color: Color::BLACK,
             faux_italic: false,
             kerning: Kerning::Metrics,
             kern: 0.0,
@@ -292,6 +298,21 @@ pub enum AntiAlias {
     /// Photoshop's "Windows LCD" (platform subpixel) anti-aliasing; rendered like `Sharp` (we
     /// never produce colour-fringed subpixel text in document pixels).
     WindowsLcd,
+}
+
+/// fork(guides-fields-text): where the letters' stroke ([`CharStyle::stroke_width_pt`]) lies and how
+/// its corners look, for the whole layer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TextStroke {
+    pub align: crate::StrokeAlign,
+    pub join: crate::LineJoin,
+}
+
+impl Default for TextStroke {
+    fn default() -> Self {
+        Self { align: crate::StrokeAlign::Outside, join: crate::LineJoin::Round }
+    }
 }
 
 /// Warp text settings (Photoshop `warp` descriptor), applied to the glyph outlines by

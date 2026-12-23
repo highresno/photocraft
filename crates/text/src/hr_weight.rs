@@ -45,8 +45,7 @@ impl Outline {
         // Thinning the ink is thickening the white around it: the same moves, the other way.
         let sign = area.signum() * r.signum();
         let mut moves: Vec<Vec<(f64, f64)>> = self.contours.iter().map(|c| shifts(&c.pts, r.abs(), sign)).collect();
-        let edges: Vec<[(f64, f64); 2]> =
-            self.contours.iter().flat_map(|c| c.pts.iter().zip(c.pts.iter().cycle().skip(1)).map(|(a, b)| [*a, *b])).collect();
+        let edges: Vec<[(f64, f64); 2]> = self.contours.iter().flat_map(|c| c.pts.iter().zip(c.pts.iter().cycle().skip(1)).map(|(a, b)| [*a, *b])).collect();
         if edges.len() <= MAX_FACING_POINTS {
             for (c, moves) in self.contours.iter().zip(&mut moves) {
                 for (p, m) in c.pts.iter().zip(moves) {

@@ -66,15 +66,31 @@ the same commit. Format:
 - What (Faux Bold): the Faux Bold button, its right-click rows, its Character Styles row and
   Ctrl+Shift+B are gone; Weight does it. Files and PSDs that have it look as before (`faux_bold`
   and the engine's `fauxBold` stay); setting Weight on such text replaces it.
-- Why: Magnus wants to change the thickness of any text easily, not only of variable fonts.
+- What (Stroke): under Weight, a Stroke width (0 = none). With a stroke come its colour, Position
+  (Outside, Center, Inside) and Corners (Round, Miter, Bevel); Outside and Round from the start.
+  Width and colour belong to the selected letters, position and corners to the layer. An
+  Outside stroke lies behind every letter, so it never covers a neighbour; Center and Inside lie
+  on the letters. A new stroke
+  takes the Stroke chip's colour, as on shapes. The Stroke effect is unchanged, beside it.
+- What (elsewhere): Convert to Vector keeps weight and stroke; text with several colours or
+  strokes becomes one Vector layer with a shape per look. PDF draws such text from its pixels.
+  PSD writes the stroke in the type engine's own keys (width and colour; it has none for position
+  and corners) and a clearly heavier Weight as Faux Bold; the saved pixels are exact.
+- Why: Magnus wants to change the thickness of any text easily, not only of variable fonts, and
+  outlines on live text as in his Create prototype.
 - Files: `crates/text/src/hr_weight.rs` (own: the shapes and the advance),
   `crates/engine/src/cmd/hr_text_look.rs` (own: the command keys),
   `crates/ui-egui/src/tools/type_tool/hr_text_look_ui.rs` (own: the panel rows), `CharStyle::thickness`
   in `crates/doc/src/text.rs`, hooks tagged `fork(guides-fields-text)` in `crates/text/src/render.rs`
   (`weighted`, `has_weighted`, used by the raster and the outlines), `layout/style.rs`
   (`letter_spacing`), `cmd/type_cmds.rs`, `type_tool/fonts.rs` (`slider_row`) and `defaults.rs`.
+  Stroke: `crates/text/src/render/hr_stroke.rs` (own: the drawing), `CharStyle::stroke_width_pt`,
+  `stroke_color`, `TextLayer::stroke` (`TextStroke`), hooks in `render.rs`, `layout.rs`,
+  `psd/build.rs`, `psd/import.rs`, `io/src/pdf/text.rs`, `format` manifest and convert,
+  `cmd/type_extra_cmds.rs` (`text_shapes`), `cmd/color_cmds.rs`, `type_tool/panel.rs`.
 - On sync: keep every outline going through `weighted`; if upstream adds its own synthetic
-  weight, keep one of the two, with Magnus's rules above.
+  weight, keep one of the two, with Magnus's rules above. The same if it adds a text stroke; map
+  the saved `stroke_width_pt`, `stroke_color` and `TextLayer::stroke` onto it.
 
 ### Eraser shares the Brush's brush (since 2026-12-19)
 - Area: [docs/fork/brushes.md](docs/fork/brushes.md)

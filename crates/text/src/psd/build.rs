@@ -30,7 +30,7 @@ pub(crate) fn style_sheet_data(s: &CharStyle, font: usize, k: f32) -> E {
     let mut dict = vec![
         ("Font".into(), E::Int(font as i64)),
         ("FontSize".into(), real(s.size_pt / k)),
-        ("FauxBold".into(), E::Bool(s.faux_bold)),
+        ("FauxBold".into(), E::Bool(psd_bold(s))),
         ("FauxItalic".into(), E::Bool(s.faux_italic)),
         ("AutoLeading".into(), E::Bool(s.leading_pt.is_none())),
         ("Leading".into(), real(s.leading_pt.unwrap_or(0.0) / k)),
@@ -66,7 +66,24 @@ pub(crate) fn style_sheet_data(s: &CharStyle, font: usize, k: f32) -> E {
         ("FillColor".into(), E::Dict(vec![("Type".into(), E::Int(color_type)), ("Values".into(), E::Array(values))])),
     ];
     dict.append(&mut opentype);
+    // fork(guides-fields-text): the letters' stroke, in the type engine's own keys. The flag is
+    // always there: a run without it takes the default style's, the first run's.
+    dict.push(("StrokeFlag".into(), E::Bool(s.stroke_width_pt > 0.0)));
+    if s.stroke_width_pt > 0.0 {
+        let (kind, values) = fill_color(&s.stroke_color);
+        dict.extend([
+            ("FillFirst".into(), E::Bool(false)),
+            ("OutlineWidth".into(), real(s.stroke_width_pt / k)),
+            ("StrokeColor".into(), E::Dict(vec![("Type".into(), E::Int(kind)), ("Values".into(), E::Array(values))])),
+        ]);
+    }
     E::Dict(dict)
+}
+
+/// fork(guides-fields-text): Photoshop has no weight of its own for a font without the axis; Faux
+/// Bold is the nearest it has to a clearly heavier Weight.
+fn psd_bold(s: &CharStyle) -> bool {
+    s.faux_bold || s.weight_delta() >= 100.0
 }
 
 pub(crate) fn paragraph_properties(p: &ParagraphStyle, k: f32) -> E {
@@ -248,7 +265,7 @@ fn txt2_style_runs(layer: &TextLayer, base: &E, fonts: &mut Vec<E>, dpi: f32, se
             style.set("0", E::Int(font));
         }
         style.set("1", real(s.size_pt * k));
-        style.set("2", E::Bool(s.faux_bold));
+        style.set("2", E::Bool(psd_bold(s)));
         style.set("3", E::Bool(s.faux_italic));
         style.set("4", E::Bool(s.leading_pt.is_none()));
         style.set("5", real(s.leading_pt.unwrap_or(0.0) * k));
@@ -360,7 +377,7 @@ fn txt2_style_agrees(s: &CharStyle, style: &E, fonts: &[E], k: f32) -> bool {
         return false;
     }
     let auto_leading = s.leading_pt.is_none();
-    if !(number("1", s.size_pt * k) && flag("2", s.faux_bold) && flag("3", s.faux_italic) && flag("4", auto_leading)) {
+    if !(number("1", s.size_pt * k) && flag("2", psd_bold(s)) && flag("3", s.faux_italic) && flag("4", auto_leading)) {
         return false;
     }
     // An automatic leading's value is Photoshop's own; only a set one is ours to compare.
@@ -442,7 +459,7 @@ fn td_style_agrees(s: &CharStyle, style: &E, fonts: &[E], k: f32) -> bool {
         return false;
     }
     let auto_leading = s.leading_pt.is_none();
-    if !(number("FontSize", s.size_pt * k) && flag("FauxBold", s.faux_bold) && flag("FauxItalic", s.faux_italic) && flag("AutoLeading", auto_leading)) {
+    if !(number("FontSize", s.size_pt * k) && flag("FauxBold", psd_bold(s)) && flag("FauxItalic", s.faux_italic) && flag("AutoLeading", auto_leading)) {
         return false;
     }
     if style.get("AutoLeading").and_then(E::as_bool) == Some(false) && !auto_leading && !number("Leading", s.leading_pt.unwrap_or(0.0) * k) {
@@ -544,7 +561,7 @@ fn td_restyled(entry: &E, layer: &TextLayer, fonts: &mut Vec<E>, dpi: f32) -> Op
             features.set("Font", E::Int(font));
         }
         features.set("FontSize", real(s.size_pt * k));
-        features.set("FauxBold", E::Bool(s.faux_bold));
+        features.set("FauxBold", E::Bool(psd_bold(s)));
         features.set("FauxItalic", E::Bool(s.faux_italic));
         features.set("AutoLeading", E::Bool(s.leading_pt.is_none()));
         // An automatic leading's value is Photoshop's own (`.01` in the files seen): kept.
@@ -1290,5 +1307,23 @@ mod copy_budget_tests {
         let runs = (0..100).map(|i| TextRun { len: 1, style: CharStyle { size_pt: if i % 2 == 0 { 30.0 } else { 40.0 }, ..Default::default() } }).collect();
         let layer = TextLayer { text, runs, ..Default::default() };
         assert_eq!(td_restyled(&entry, &layer, &mut Vec::new(), 72.0), None);
+    }
+}
+
+/// fork(guides-fields-text)
+#[cfg(test)]
+mod stroke_tests {
+    use super::{Color, CharStyle, TextLayer, build_tysh};
+    use photocraft_doc::text::TextRun;
+
+    /// The letters' stroke comes back from a PSD, only on the letters that had it.
+    #[test]
+    fn a_stroke_survives_psd() {
+        let stroked = CharStyle { stroke_width_pt: 3.0, stroke_color: Color::rgba(1.0, 0.0, 0.0, 1.0), ..Default::default() };
+        let runs = vec![TextRun { len: 1, style: stroked }, TextRun { len: 1, style: CharStyle::default() }];
+        let layer = TextLayer { text: "ab".into(), runs, ..Default::default() };
+        let back = crate::psd::text_layer_from_tysh(&build_tysh(&layer, 144.0, None), 144.0).unwrap();
+        let got: Vec<_> = back.char_runs().iter().map(|r| (r.style.stroke_width_pt, r.style.stroke_color.to_rgba8())).collect();
+        assert_eq!(got, [(3.0, [255, 0, 0, 255]), (0.0, [0, 0, 0, 255])]);
     }
 }

@@ -102,6 +102,8 @@ fn perturbed_char() -> CharStyle {
         strikethrough: true,
         faux_bold: true,
         thickness: Some(-1.0),
+        stroke_width_pt: -1.0,
+        stroke_color: photocraft_doc::Color::rgba(0.123, 0.456, 0.789, 0.5),
         faux_italic: true,
         kerning: Kerning::Off,
         kern: -12345.0,

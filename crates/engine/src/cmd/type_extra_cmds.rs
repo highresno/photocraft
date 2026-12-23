@@ -332,15 +332,47 @@ fn contours(els: &[PathEl]) -> Vec<Vec<Knot>> {
 pub fn text_path(doc: &Document, t: &TextLayer) -> Path {
     let l = layout(doc, t);
     let warp = photocraft_text::render::layout_deform(&l, t);
-    let mut subpaths = Vec::new();
-    for glyph in photocraft_text::render::outlines(&l, &t.transform, warp.as_ref()) {
-        let cs = contours(&glyph);
-        let Some(outer) = cs.iter().map(|k| signed_area(k)).max_by(|a, b| a.abs().total_cmp(&b.abs())) else { continue };
-        let (fills, holes): (Vec<_>, Vec<_>) = cs.into_iter().partition(|k| signed_area(k).signum() == outer.signum());
-        subpaths.extend(fills.into_iter().map(|knots| Subpath { closed: true, knots, op: PathOp::Combine }));
-        subpaths.extend(holes.into_iter().map(|knots| Subpath { closed: true, knots, op: PathOp::Subtract }));
+    Path::new(photocraft_text::render::outlines(&l, &t.transform, warp.as_ref()).iter().flat_map(|g| glyph_subpaths(g)).collect())
+}
+
+/// One glyph's subpaths (see [`text_path`]).
+fn glyph_subpaths(glyph: &[PathEl]) -> Vec<Subpath> {
+    let cs = contours(glyph);
+    let Some(outer) = cs.iter().map(|k| signed_area(k)).max_by(|a, b| a.abs().total_cmp(&b.abs())) else { return Vec::new() };
+    let (fills, holes): (Vec<_>, Vec<_>) = cs.into_iter().partition(|k| signed_area(k).signum() == outer.signum());
+    let subs = |v: Vec<Vec<Knot>>, op| v.into_iter().map(move |knots| Subpath { closed: true, knots, op });
+    subs(fills, PathOp::Combine).chain(subs(holes, PathOp::Subtract)).collect()
+}
+
+/// fork(guides-fields-text): the type layer as shapes, one per look (letter colour and stroke) in
+/// the order of the text; at least one, as text without outlines still converts.
+fn text_shapes(doc: &Document, t: &TextLayer) -> Vec<ShapeLayer> {
+    let l = layout(doc, t);
+    let warp = photocraft_text::render::layout_deform(&l, t);
+    let m = t.transform.m;
+    let scale = (m[0] * m[3] - m[1] * m[2]).abs().sqrt() as f32;
+    let look = |st: &photocraft_doc::text::CharStyle| ShapeLayer {
+        fill: Some(Fill::Solid(st.color)),
+        stroke: super::hr_text_look::shape_stroke(st, t.stroke, l.px_per_pt * scale),
+        ..Default::default()
+    };
+    let mut shapes: Vec<(ShapeLayer, Vec<Subpath>)> = Vec::new();
+    for glyph in photocraft_text::render::glyph_outlines(&l, &t.transform, warp.as_ref()) {
+        let Some(sh) = l.styles.get(glyph.style as usize).map(look) else { continue };
+        let subpaths = glyph_subpaths(&glyph.elements);
+        match shapes.iter_mut().find(|(s, _)| s.fill == sh.fill && s.stroke == sh.stroke) {
+            Some((_, all)) => all.extend(subpaths),
+            None => shapes.push((sh, subpaths)),
+        }
     }
-    Path::new(subpaths)
+    if shapes.is_empty() {
+        shapes.push((look(&t.char_runs().first().map(|r| r.style.clone()).unwrap_or_default()), Vec::new()));
+    }
+    // Outside strokes lie behind the other letters, as in the text.
+    if t.stroke.align == photocraft_doc::StrokeAlign::Outside {
+        shapes.sort_by_key(|(sh, _)| sh.stroke.is_none());
+    }
+    shapes.into_iter().map(|(sh, subpaths)| ShapeLayer { path: Path::new(subpaths), ..sh }).collect()
 }
 
 fn create_work_path(s: &mut Session, p: &Value) -> Result<Value> {
@@ -362,11 +394,22 @@ fn convert_to_shape(s: &mut Session, p: &Value) -> Result<Value> {
         let snapshot = doc.clone();
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
         let LayerContent::Text(t) = &l.content else { return Err(EngineError::Other("not a type layer".into())) };
-        let color = t.char_runs().first().map_or(t.color, |r| r.style.color);
-        let mut sh = ShapeLayer { path: text_path(&snapshot, t), fill: Some(Fill::Solid(color)), ..Default::default() };
-        crate::vector_cmds::refresh_shape(&snapshot, &mut sh);
-        let n = sh.path.subpaths.len();
-        l.content = LayerContent::Shape(sh);
+        // fork(guides-fields-text): letters that look different (colour, stroke) become shapes of
+        // their own, in one Vector layer.
+        let mut shapes = text_shapes(&snapshot, t);
+        shapes.iter_mut().for_each(|sh| crate::vector_cmds::refresh_shape(&snapshot, sh));
+        let n = shapes.iter().map(|sh| sh.path.subpaths.len()).sum::<usize>();
+        if shapes.len() > 1 {
+            let mut group = crate::hr_vector_layer::new_layer(l.name.clone());
+            if let Some(children) = group.children_mut() {
+                let name = &l.name;
+                children.extend(shapes.into_iter().enumerate().map(|(i, sh)| Layer::new(format!("{name} {}", i + 1), LayerContent::Shape(sh))));
+            }
+            l.content = group.content;
+            l.xmp = group.xmp;
+        } else {
+            l.content = LayerContent::Shape(shapes.pop().unwrap_or_default());
+        }
         l.psd_blocks.retain(|(k, _)| k != b"TySh");
         Ok(n)
     })?;

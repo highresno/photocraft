@@ -23,13 +23,13 @@ const CAPS: [(LineCap, &str, &str, &str); 3] = [
     (LineCap::Square, "square", "dc-cap-square", "Projecting Cap"),
 ];
 
-const JOINS: [(LineJoin, &str, &str, &str); 3] = [
+pub(crate) const JOINS: [(LineJoin, &str, &str, &str); 3] = [
     (LineJoin::Miter, "miter", "dc-join-miter", "Miter Join"),
     (LineJoin::Round, "round", "dc-join-round", "Round Join"),
     (LineJoin::Bevel, "bevel", "dc-join-bevel", "Bevel Join"),
 ];
 
-const ALIGNS: [(StrokeAlign, &str, &str, &str); 3] = [
+pub(crate) const ALIGNS: [(StrokeAlign, &str, &str, &str); 3] = [
     (StrokeAlign::Center, "center", "dc-stroke-center", "Align Stroke to Center"),
     (StrokeAlign::Inside, "inside", "dc-stroke-inside", "Align Stroke to Inside"),
     (StrokeAlign::Outside, "outside", "dc-stroke-outside", "Align Stroke to Outside"),

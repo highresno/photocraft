@@ -784,6 +784,7 @@ fn convert_layer_colors(l: &mut Layer, cc: &mut dyn FnMut(&mut Color)) {
             cc(&mut tx.color);
             for r in &mut tx.runs {
                 cc(&mut r.style.color);
+                cc(&mut r.style.stroke_color); // fork(guides-fields-text)
             }
         }
         LayerContent::Shape(sh) => {

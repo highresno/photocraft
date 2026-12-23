@@ -186,15 +186,16 @@ fn axis_label(tag: &str) -> String {
 }
 
 /// A labelled slider with its number field on the right edge: one variable-font axis, and
-/// (fork(guides-fields-text)) the text's Weight and Stroke. Returns whether `v` was changed.
-pub(super) fn slider_row(ui: &mut egui::Ui, id: &str, label: &str, v: &mut f32, (min, max): (f32, f32), unit: &str) -> bool {
+/// (fork(guides-fields-text)) the text's Weight and Stroke. The number may go past the slider's
+/// end, to `most`. Returns whether `v` was changed.
+pub(super) fn slider_row(ui: &mut egui::Ui, id: &str, label: &str, v: &mut f32, (min, max, most): (f32, f32, f32), unit: &str) -> bool {
     let t = crate::theme::Tokens::get(ui.ctx());
     let mut changed = false;
     ui.push_id(("type-axis", id), |ui| {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(label).color(t.text_dim));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                changed |= crate::widgets::value_field(ui, v, min..=max, unit, 74.0).accessible_name(label.to_string()).changed();
+                changed |= crate::widgets::value_field(ui, v, min..=most, unit, 74.0).accessible_name(label.to_string()).changed();
             });
         });
         changed |= crate::widgets::slider(ui, v, min..=max, None).changed();
@@ -218,7 +219,7 @@ pub(super) fn axis_sliders(app: &mut PhotocraftApp, ui: &mut egui::Ui, c: &photo
     for axis in &axes {
         let (min, max) = (axis.1, axis.3);
         let mut v = axis_value(c, axis);
-        let changed = slider_row(ui, &axis.0, &axis_label(&axis.0), &mut v, (min, max), "");
+        let changed = slider_row(ui, &axis.0, &axis_label(&axis.0), &mut v, (min, max, max), "");
         if changed {
             // Whole units on wide axes (weight 100–900), hundredths on narrow ones (ital 0–1).
             let v = if max - min >= 10.0 { v.round() } else { (v * 100.0).round() / 100.0 };

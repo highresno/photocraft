@@ -356,6 +356,7 @@ fn type_sections(app: &mut PhotocraftApp, ui: &mut egui::Ui, character: bool, pa
                 }
             });
         });
+        super::hr_text_look_ui::stroke_rows(app, ui, &c); // fork(guides-fields-text)
         // Faux styles (fork(guides-fields-text): Weight replaces Faux Bold): T (italic)  TT  Tᴛ  T̲  T̶, sharing the row evenly.
         let caps = c.caps;
         // Tip strings are English keys; `toggle_cell` runs them through `tl!`.

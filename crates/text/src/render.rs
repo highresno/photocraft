@@ -16,6 +16,8 @@ use crate::warp::{Placement, Warp};
 #[cfg(not(target_arch = "wasm32"))]
 use rayon::prelude::*;
 
+pub mod hr_stroke; // fork(guides-fields-text)
+
 /// Faux-italic slant in degrees (Photoshop-like).
 pub const FAUX_ITALIC_DEG: f32 = 12.0;
 /// How far faux bold grows the outline on every side, in pixels (`crate::embolden`): stems get
@@ -596,6 +598,7 @@ pub fn ink_bounds(layout: &TextLayout) -> Option<[f64; 4]> {
 pub fn ink_rect_warped(layout: &TextLayout, transform: &Affine, warp: Option<&Warp>) -> Rect {
     let mut b = Bounds::default();
     draw(layout, &Xform(transform.m), &mut b, None, warp);
+    hr_stroke::bounds(layout, &Xform(transform.m), warp, &mut b); // fork(guides-fields-text)
     b.rect.map(rect_from_bounds).unwrap_or(Rect::EMPTY)
 }
 
@@ -628,12 +631,13 @@ pub(crate) fn rasterize_passes(
         return Rendered { surface, rect: Rect::new(0, 0, 0, 0) };
     }
     let colors = visible_color_passes(layout, warp);
-    if colors.is_empty() {
+    let stroked = hr_stroke::has_stroke(layout); // fork(guides-fields-text)
+    if colors.is_empty() && !stroked {
         return Rendered { surface, rect: Rect::new(0, 0, 0, 0) };
     }
     let n = format.mode.color_channels();
     let stride = n + 1;
-    let any_bold = colors.iter().any(|(_, b, _)| *b);
+    let any_bold = stroked || colors.iter().any(|(_, b, _)| *b);
     // The accumulator (f32 per sample) is live while the output tiles are allocated.
     // u64 arithmetic: on a 32-bit target the usize product overflows before the budget check.
     let Some(acc_bytes) = (w as u64).checked_mul(h as u64).and_then(|n| n.checked_mul((stride * size_of::<f32>()) as u64)) else {
@@ -655,6 +659,12 @@ pub(crate) fn rasterize_passes(
         return nothing(format);
     }
     dirty_rows.resize(h, false);
+    // fork(guides-fields-text): a stroke outside the letters goes behind all of them.
+    let mut target =
+        hr_stroke::Target { acc: &mut acc, size: (w, h), format, antialias, dirty_rows: &mut dirty_rows, pass_pixels: &mut pass_pixels };
+    if hr_stroke::paint(layout, &xf, warp, true, &mut target).is_none() {
+        return nothing(format);
+    }
     for (c, _, pass) in &colors {
         // Rasterise each colour only over its own glyphs (faux bold's thickened outlines included):
         // a full-size pass per colour made text with many coloured runs cost colours x area
@@ -696,6 +706,12 @@ pub(crate) fn rasterize_passes(
             }
         }
         composite(&mut acc, w, sub, &cov, stride, &comps, a, antialias);
+    }
+    // fork(guides-fields-text): a centred or inside stroke goes over them.
+    let mut target =
+        hr_stroke::Target { acc: &mut acc, size: (w, h), format, antialias, dirty_rows: &mut dirty_rows, pass_pixels: &mut pass_pixels };
+    if hr_stroke::paint(layout, &xf, warp, false, &mut target).is_none() {
+        return nothing(format);
     }
     // Colour glyphs get what the plain passes left of both budgets: the bytes beside the
     // accumulator and the output surface ([`fits_raster_budget`]), and the pixel work.

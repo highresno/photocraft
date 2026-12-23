@@ -29,6 +29,9 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
 - **Text Weight.** Properties › Character has a Weight slider (100–900) under Style for every font;
   fonts without a Weight axis get their letter shapes made thinner or thicker, and the letters move
   so the gaps stay. Works on the selected letters. (UPSTREAM.md › Text Weight and Stroke)
+- **Text Stroke.** Under Weight: a stroke width, and once above 0 its colour, Position and Corners.
+  Width and colour per selected letters, position and corners per layer; an Outside stroke is drawn behind all letters.
+  (UPSTREAM.md › Text Weight and Stroke)
 - **Grid overlays.** A small arrow beside Properties › Rulers & Grids › Grid opens the Grid
   popout. Grid (Ctrl+') still shows or hides everything chosen there. Grid: Spacing (the
   Preferences grid, as before), Divided (N × M equal cells, 2–24) or Off. Composition: Rule of
@@ -59,7 +62,8 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   halfway through typing.
 - 2026-12-07, a quick point/area type toggle on text layers.
 - 2026-12-23, Magnus (grill): change the thickness of any text easily, in Properties only, per
-  selected letters; gaps between letters stay.
+  selected letters; gaps between letters stay. Outlines on live text as in his Create prototype;
+  the Stroke effect stays beside it.
 - 2026-12-18, Magnus (research + grill): Grid gets the overlays video people, designers and
   photographers use (thirds, safe zones, frames, social zones, golden guides, template image).
   Decisions: arrow beside Grid; saved per file; Classic safe zones by default; one colour per
@@ -95,6 +99,12 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   `type.convertToParagraphText`; the fork only moves the row (`type_layer_menu!`), opens the type
   menu for the two arrow tools (`type_layer_at`) and adds the bar buttons (`hr_context_bar`
   `TYPE`, owned by [menus-prompts.md](menus-prompts.md)).
+- **Text Weight and Stroke.** `type.setStyle` keys `thickness`, `strokeWidth`, `strokeColor`
+  (letters), `strokePosition`, `strokeCorners` (layer); `"colorTarget":"stroke"` makes the Color
+  Picker's `color` the stroke's. Weight: `render::weighted` moves each glyph's outline
+  (`hr_weight`), for the raster, the outlines and the advance alike. Stroke: `render/hr_stroke.rs`
+  covers the outline with boxes and joins of one winding, so wide strokes get no holes; outside
+  strokes are painted before all fills, centre and inside ones after (inside cut to the letter).
 
 - **Grid overlays.** Data `photocraft_doc::hr_overlays::Overlays` on `Document::hr_overlays`
   (fractions of the frame; `sanitized` clamps file and command values). Saved in the native
@@ -111,6 +121,9 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
 
 - **Own files** (delete on removal):
   - `crates/ui-egui/src/dialogs/hr_bleed_guide.rs` - New Bleed Guide dialog.
+  - `crates/text/src/hr_weight.rs`, `crates/text/src/render/hr_stroke.rs`,
+    `crates/engine/src/cmd/hr_text_look.rs`, `crates/ui-egui/src/tools/type_tool/hr_text_look_ui.rs`
+    - text Weight and Stroke (their hooks: UPSTREAM.md › Text Weight and Stroke).
   - `crates/doc/src/hr_overlays.rs` - Grid overlays data.
   - `crates/engine/src/cmd/hr_overlay_cmds.rs` - `view.overlays.*`, `view.overlay.*` commands.
   - `crates/ui-egui/src/canvas/hr_overlays.rs` - drawing.
@@ -186,7 +199,9 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
    `carry_overlays` calls, the `draw_grid` block, the arrow in `doc_props_ui.rs`, the two crop
    overlay variants and icons, and the `hr_search` rows (files saved with overlays still open:
    the manifest field is ignored when unknown).
-8. Remove the FEATURES, GLOSSARY and COMPONENTS rows and the UPSTREAM.md entries; check
+8. Text Weight and Stroke: delete the four own files, the `CharStyle` and `TextLayer` fields, the
+   manifest field and the tagged hooks (files saved with them open without them).
+9. Remove the FEATURES, GLOSSARY and COMPONENTS rows and the UPSTREAM.md entries; check
    `git grep "fork(guides-fields-text)"` is empty and `cargo check -p photocraft-engine -p
    photocraft-ui-egui`.
 
@@ -238,3 +253,4 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   ruler zero, % of the board (`hr_canvas::guide_zero`; `"absolute": true` for ruler drags and
   ⌥-click turns); the Bleed dialog remembers its values across restarts.
 - 2026-12-18: Grid overlays (popout beside Grid, saved per file, shared with Crop).
+- 2026-12-23: text Weight for every font, text Stroke, the Faux Bold button gone.

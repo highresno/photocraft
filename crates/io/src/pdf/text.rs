@@ -103,7 +103,9 @@ pub(super) fn prepare<'a>(layer: &'a TextLayer, mode: ColorMode, dpi: f32) -> Op
 /// candidate selection, not halfway through emission.
 fn layout_checks(layer: &TextLayer, mode: ColorMode, layout: &photocraft_text::TextLayout) -> bool {
     let Some(channels) = channels(mode) else { return false };
-    if photocraft_text::render::has_weighted(layout) || layout.faces.iter().any(|face| !outlines_permitted(face.font.data.as_ref(), face.font.index)) {
+    if photocraft_text::render::has_weighted(layout)
+        || photocraft_text::render::hr_stroke::has_stroke(layout) // fork(guides-fields-text)
+        || layout.faces.iter().any(|face| !outlines_permitted(face.font.data.as_ref(), face.font.index)) {
         return false;
     }
     for style in &layout.styles {

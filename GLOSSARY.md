@@ -152,6 +152,8 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Pathfinder panel | `window.panel.mergeShapes`, `vector.pathfinder` | `panels/hr_vector_panels.rs`, `engine/src/cmd/hr_pathfinder_cmds.rs` | Merge Shapes panel (until 2026-12) |
 | Align panel (Align To: Selection, Key Object, Artboard) | `window.panel.align`, `align.objects/distribute/distributeSpacing` | `panels/hr_vector_panels.rs`, `cmd/layer_multi_cmds/hr_align.rs` | key object = the active layer; upstream's `layer.align.*` stay |
 | Stroke panel | `window.panel.stroke`, `shape.edit` `stroke` | `panels/hr_stroke_panel.rs` | |
+| Weight (text) | `thickness`, the `wght` axis, `CharStyle::thickness` | `cmd/hr_text_look.rs`, `crates/text/src/hr_weight.rs` | Faux Bold (`faux_bold`, old files only) |
+| Stroke (text) | `strokeWidth`, `strokeColor`, `strokePosition`, `strokeCorners`, `TextStroke` | `cmd/hr_text_look.rs`, `crates/text/src/render/hr_stroke.rs` | the Stroke effect is another thing |
 | Fill and Stroke chips | foreground / background in a vector context, `hr_shape_paint` | `tools/hr_shape_paint.rs`, `panels/toolbar.rs` | the colour chips outside a vector context |
 | Gradient fill (on a vector shape) | `Fill::Gradient` on `ShapeLayer.fill`, `vector.gradientFill` | `cmd/hr_vector_paint_cmds.rs`, `tools/gradient_ui.rs` | edited like a Gradient Fill layer |
 | Shape Builder | `hr_shape_builder` | `tools/hr_shape_builder.rs` | |

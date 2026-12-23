@@ -568,6 +568,21 @@ fn lookup<'a>(run: &'a E, base: &[Option<&'a E>], key: &str) -> Option<&'a E> {
     run.get(key).or_else(|| base.iter().flatten().find_map(|b| b.get(key)))
 }
 
+/// A colour of the type engine: `Values` holds alpha, then the channels.
+fn engine_color(c: &E) -> Color {
+    // Positions matter (alpha, then the channels): a non-finite entry voids the colour.
+    let v: Vec<f64> = c.get("Values").and_then(E::as_array).map(|a| a.iter().filter_map(E::as_f64).collect()).unwrap_or_default();
+    let n_raw = c.get("Values").and_then(E::as_array).map_or(0, <[E]>::len);
+    let v = if v.len() == n_raw && v.iter().all(|x| (*x as f32).is_finite()) { v } else { Vec::new() };
+    let a = v.first().copied().unwrap_or(1.0) as f32;
+    match v.len() {
+        5 => Color { mode: ColorMode::Cmyk, c: [v[1] as f32, v[2] as f32, v[3] as f32, v[4] as f32], alpha: a },
+        2 => Color { mode: ColorMode::Grayscale, c: [v[1] as f32, 0.0, 0.0, 0.0], alpha: a },
+        4 => Color::rgba(v[1] as f32, v[2] as f32, v[3] as f32, a),
+        _ => Color::BLACK,
+    }
+}
+
 pub(crate) fn char_style(base: &[Option<&E>], d: &E, fonts: &[String], k: f32) -> CharStyle {
     let g = |key: &str| lookup(d, base, key);
     let num = |key: &str| g(key).and_then(E::as_f64);
@@ -621,17 +636,12 @@ pub(crate) fn char_style(base: &[Option<&E>], d: &E, fonts: &[String], k: f32) -
     // its own value takes the style sheet's, which Photoshop writes as 2.
     s.rotate_roman = g("BaselineDirection").and_then(E::as_i64) == Some(2);
     if let Some(c) = g("FillColor") {
-        // Positions matter (alpha, then the channels): a non-finite entry voids the colour.
-        let v: Vec<f64> = c.get("Values").and_then(E::as_array).map(|a| a.iter().filter_map(E::as_f64).collect()).unwrap_or_default();
-        let n_raw = c.get("Values").and_then(E::as_array).map_or(0, <[E]>::len);
-        let v = if v.len() == n_raw && v.iter().all(|x| (*x as f32).is_finite()) { v } else { Vec::new() };
-        let a = v.first().copied().unwrap_or(1.0) as f32;
-        s.color = match v.len() {
-            5 => Color { mode: ColorMode::Cmyk, c: [v[1] as f32, v[2] as f32, v[3] as f32, v[4] as f32], alpha: a },
-            2 => Color { mode: ColorMode::Grayscale, c: [v[1] as f32, 0.0, 0.0, 0.0], alpha: a },
-            4 => Color::rgba(v[1] as f32, v[2] as f32, v[3] as f32, a),
-            _ => Color::BLACK,
-        };
+        s.color = engine_color(c);
+    }
+    // fork(guides-fields-text): the letters' stroke.
+    if flag("StrokeFlag") == Some(true) {
+        s.stroke_width_pt = numk("OutlineWidth", k).unwrap_or(1.0).max(0.0);
+        s.stroke_color = g("StrokeColor").map_or(Color::BLACK, engine_color);
     }
     s
 }

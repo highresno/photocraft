@@ -173,6 +173,7 @@ pub use cmd::transform_cmds;
 use cmd::trap_cmds;
 pub use cmd::type_area_cmds;
 pub use cmd::type_caret_cmds;
+pub use cmd::hr_text_look; // fork(guides-fields-text)
 pub use cmd::type_cmds;
 pub use cmd::type_extra_cmds;
 pub use cmd::type_mask_cmds;

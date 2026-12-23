@@ -325,6 +325,9 @@ pub enum ContentM {
         antialias: text::AntiAlias,
         #[serde(default)]
         warp: Option<text::TextWarp>,
+        /// fork(guides-fields-text)
+        #[serde(default)]
+        stroke: text::TextStroke,
     },
     Shape {
         fill: Option<Fill>,
