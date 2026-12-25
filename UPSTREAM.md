@@ -170,6 +170,8 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   and text are written as such, with a picture only for what PDF can't hold (pdf/hr_pages.rs).
   Files: `crates/io/src/pdf/hr_pages.rs`, `crates/io/src/pdf.rs`, `crates/io/src/pdf/tests.rs`,
   `crates/io/src/lib.rs`.
+- **Imagine opens JPEG XL files.** They could be saved but not opened. Files: `crates/codecs`,
+  `apps/photocraft/src/services.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

@@ -19,7 +19,7 @@ mod recovery_tests;
 /// (.kys), which go to the preset libraries and Edit › Keyboard Shortcuts.
 const OPEN_EXTS: &[&str] = &[
     "imagine", "pcraft", "pdn", "ora", "xcf", "xcfgz", "gz", "kra", "krz", "psd", "psb", "psdt", "png", "jpg", "jpeg", "tif", "tiff", "webp", "gif", "bmp", "dib", "tga",
-    "ico", "qoi", "exr", "hdr", "pbm", "pgm", "ppm", "pnm", "pam", "pfm", "pcx", "dds", "xpm", "fits", "fit", "fts", "dpx", "cin", "dcm", "dicom", "dc3",
+    "ico", "qoi", "exr", "hdr", "pbm", "pgm", "ppm", "pnm", "pam", "pfm", "pcx", "dds", "xpm", "fits", "fit", "fts", "dpx", "cin", "dcm", "dicom", "dc3", "jxl",
     "iff", "lbm", "ilbm", "heic", "heif", "hif", "dng", "cr2", "cr3", "nef", "nrw", "arw", "pef", "orf", "rw2", "raf", "abr", "grd", "asl", "svg", "svgz",
     "aco", "act", "ase", "kys", "af", "afdesign", "afphoto", "afpub",
 ];
@@ -55,6 +55,7 @@ const OPEN_FILTERS: &[(&str, &[&str])] = &[
     ("HEIF", &["heic", "heif", "hif"]),
     ("ICO", &["ico"]),
     ("JPEG", &["jpg", "jpeg"]),
+    ("JPEG XL", &["jxl"]), // fork(smart-objects-io)
     ("Krita", &["kra", "krz"]),
     ("OpenEXR", &["exr"]),
     ("OpenRaster", &["ora"]),
@@ -497,7 +498,13 @@ fn save_through(
     let cancelled = || ctl.check().is_err();
     let progress = |f: f32| ctl.progress(f * ENCODE_SHARE, "");
     let interrupt = photocraft_raster::Interrupt::new(&cancelled, &progress);
-    let r = crate::crash_guard::guard("Save", || photocraft_io::encode_with(doc, path, &opts, &interrupt).map_err(|e| e.to_string()))?;
+    let r = crate::crash_guard::guard("Save", || {
+        // fork(smart-objects-io): the file every save writes (UPSTREAM.md › Fixes from the full app test).
+        let (doc, notes) = photocraft_engine::file_cmds::for_file(doc, path);
+        let mut r = photocraft_io::encode_with(&doc, path, &opts, &interrupt).map_err(|e| e.to_string())?;
+        r.warnings.splice(0..0, notes);
+        Ok(r)
+    })?;
     ctl.commit()?;
     ctl.progress(ENCODE_SHARE, "Writing");
     // The last bit is the flush and rename after the last chunk: 100% only once they're done.
@@ -797,7 +804,12 @@ pub fn native(automation: Option<photocraft_automation::AuthorizedWorkspace>) ->
         })),
         export: Some(Box::new(|doc: &Document, path: &str, settings: &photocraft_ui_egui::ExportSettings| {
             let opts = export_options(settings);
-            crate::crash_guard::guard("Export", || photocraft_io::export(doc, path, &opts).map(|r| (r.bytes, r.warnings)).map_err(|e| e.to_string()))
+            crate::crash_guard::guard("Export", || {
+                let (doc, mut notes) = photocraft_engine::file_cmds::for_file(doc, path); // fork(smart-objects-io)
+                let r = photocraft_io::export(&doc, path, &opts).map_err(|e| e.to_string())?;
+                notes.extend(r.warnings);
+                Ok((r.bytes, notes))
+            })
         })),
         save_file: Some(Arc::new(save_file)),
         file_dialog: Some(Box::new(show_file_dialog)),

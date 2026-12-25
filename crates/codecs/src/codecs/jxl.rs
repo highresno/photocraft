@@ -1,4 +1,4 @@
-//! Pure-Rust lossless JPEG XL (Modular) writer.
+//! Pure-Rust lossless JPEG XL (Modular) writer, and a reader (fork, [`decode`]).
 //!
 //! Currently writes a bare JPEG XL codestream. The encoder accepts 8- or 16-bit
 //! gray, RGB and RGBA samples, but does not write ICC/EXIF/XMP boxes.
@@ -144,6 +144,93 @@ pub(crate) fn encode(image: &Image, plan: Plan) -> Result<Vec<u8>, CodecError> {
         if depth == BitDepth::Sixteen && image.layout() == ChannelLayout::Rgba { correct_16_bit_alpha_header(&output, width, height) } else { Ok(output) }
     }))
     .unwrap_or_else(|_| Err(CodecError::encode(F, "the JPEG XL encoder failed")))
+}
+
+/// fork(smart-objects-io): the browser build has no decoder (it is large; see `photocraft-raw`'s
+/// `jxl.rs`).
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn decode(_bytes: &[u8], _limits: &crate::options::Limits) -> Result<Image, CodecError> {
+    Err(CodecError::unsupported(F, "JPEG XL opens in the desktop app only"))
+}
+
+/// fork(smart-objects-io): the picture upright, with its profile, EXIF and XMP; the first frame of
+/// an animation (UPSTREAM.md › Fixes from the full app test).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn decode(bytes: &[u8], limits: &crate::options::Limits) -> Result<Image, CodecError> {
+    use crate::image::{DecodeWarning, Metadata};
+    use jxl_oxide::image::BitDepth as Depth;
+    use jxl_oxide::{AllocTracker, JxlImage, PixelFormat, color::{ColourEncoding, ColourSpace, TransferFunction}};
+
+    let bad = |e: &dyn std::fmt::Display| CodecError::malformed(F, e.to_string());
+    // A decoder panic on a damaged file is an error like any other.
+    let decoded = catch_unwind(AssertUnwindSafe(|| {
+        let budget = usize::try_from(limits.max_alloc.saturating_mul(2)).unwrap_or(usize::MAX);
+        let file = JxlImage::builder().alloc_tracker(AllocTracker::with_limit(budget)).read(bytes).map_err(|e| bad(&e))?;
+        let layout = match file.pixel_format() {
+            PixelFormat::Gray => ChannelLayout::Gray,
+            PixelFormat::Graya => ChannelLayout::GrayA,
+            PixelFormat::Rgb => ChannelLayout::Rgb,
+            PixelFormat::Rgba => ChannelLayout::Rgba,
+            PixelFormat::Cmyk | PixelFormat::Cmyka => return Err(CodecError::unsupported(F, "CMYK JPEG XL can't be opened yet")),
+        };
+        let header = &file.image_header().metadata;
+        let sample = match header.bit_depth {
+            Depth::IntegerSample { bits_per_sample: 0..=8 } => SampleType::U8,
+            Depth::IntegerSample { .. } => SampleType::U16,
+            Depth::FloatSample { .. } => SampleType::F32,
+        };
+        limits.check(file.width(), file.height(), layout, sample)?;
+        // Splines are drawn into storage nothing bounds, and no photo or drawing app writes them.
+        if (0..file.num_loaded_frames()).filter_map(|i| file.frame(i)).any(|f| f.header().flags.splines()) {
+            return Err(CodecError::unsupported(F, "JPEG XL files with splines can't be opened"));
+        }
+        let render = file.render_frame(0).map_err(|e| bad(&e))?;
+        let mut stream = render.stream();
+        let (w, h) = (stream.width(), stream.height());
+        limits.check(w, h, layout, sample)?;
+        if stream.channels() as usize != layout.channels() {
+            return Err(bad(&"unexpected number of channels"));
+        }
+        let n = (w as usize).checked_mul(h as usize).and_then(|p| p.checked_mul(layout.channels())).ok_or_else(|| bad(&"image too large"))?;
+        let short = || bad(&"the picture is incomplete");
+        let mut img = match sample {
+            SampleType::U8 => {
+                let mut buf = vec![0u8; n];
+                if stream.write_to_buffer(&mut buf) != n {
+                    return Err(short());
+                }
+                Image::from_u8(w, h, layout, buf)?
+            }
+            SampleType::U16 => {
+                let mut buf = vec![0u16; n];
+                if stream.write_to_buffer(&mut buf) != n {
+                    return Err(short());
+                }
+                Image::from_u16(w, h, layout, &buf)?
+            }
+            _ => {
+                let mut buf = vec![0f32; n];
+                if stream.write_to_buffer(&mut buf) != n {
+                    return Err(short());
+                }
+                Image::from_f32(w, h, layout, &buf)?
+            }
+        };
+        // sRGB (and plain gray) is what an untagged picture is anyway.
+        let plain = matches!(&header.colour_encoding, ColourEncoding::Enum(e) if e.is_srgb() || (e.colour_space == ColourSpace::Grey && e.tf == TransferFunction::Srgb));
+        img.icc = (!plain).then(|| file.rendered_icc()).filter(|p| !p.is_empty());
+        let boxes = file.aux_boxes();
+        let exif = boxes.first_exif().ok().filter(|b| b.has_data()).map(|b| b.unwrap());
+        let exif = exif.and_then(|e| e.payload().get(e.tiff_header_offset() as usize..).map(<[u8]>::to_vec)).filter(|e| !e.is_empty());
+        let xml = boxes.first_xml();
+        let xmp = if xml.has_data() { String::from_utf8(xml.unwrap().to_vec()).ok() } else { None };
+        img.meta = Metadata { exif, xmp, ..Default::default() };
+        if file.num_loaded_keyframes() > 1 {
+            img.warnings.push(DecodeWarning::MoreFrames { total: u32::try_from(file.num_loaded_keyframes()).ok() });
+        }
+        Ok(img)
+    }));
+    decoded.unwrap_or_else(|_| Err(CodecError::malformed(F, "the JPEG XL decoder failed")))
 }
 
 #[cfg(test)]

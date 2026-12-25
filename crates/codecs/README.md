@@ -82,8 +82,7 @@ embedded table (and a PNG's transparent entry) so `photocraft-io` can open them 
   jxl-oxide decoder test checks the actual gray and alpha samples. The expansion
   is not a native GrayA layout. No ICC, EXIF, XMP or DPI container boxes are written; the
   document pipeline converts tagged images to sRGB and reports metadata loss.
-  Reading remains in the separate #2868 PR. The `ASYMMETRIC_EXCEPTIONS`
-  entry stays until import is merged.
+  Reading (fork) uses jxl-oxide, in the desktop build only.
 
 * **DDS.** The top mip level of a 2D texture: uncompressed pixels described by channel masks
   (8, 16, 24 or 32 bits, RGB or luminance, with or without alpha) or BC1/BC2/BC3 (DXT1/DXT3/DXT5),

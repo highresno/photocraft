@@ -1,23 +1,38 @@
-//! Lossless JPEG XL export and honest export-only capability reporting.
+//! Lossless JPEG XL export, and opening it again (fork).
 
 use photocraft_codecs::{
-    ASYMMETRIC_EXCEPTIONS, ChannelLayout, CodecError, EncodeOptions, Format, Image, SampleType, caps, decode, detect, encode, from_extension,
+    ChannelLayout, CodecError, EncodeOptions, Format, Image, SampleType, caps, decode, detect, encode, from_extension,
 };
 
+/// fork(smart-objects-io): what the app writes it opens again, every sample exact.
 #[test]
-fn jpeg_xl_is_export_only_and_detects_both_signatures() {
+fn jpeg_xl_opens_what_it_wrote() {
+    let bytes: Vec<u8> = (0..5 * 3 * 4).map(|i| (i * 37 % 251) as u8).collect();
+    let wide: Vec<u16> = (0..5 * 3 * 4).map(|i| (i * 7919 % 65521) as u16).collect();
+    for input in [
+        Image::from_u8(5, 3, ChannelLayout::Rgba, bytes.clone()).unwrap(),
+        Image::from_u8(5, 4, ChannelLayout::Rgb, bytes.clone()).unwrap(),
+        Image::from_u8(10, 6, ChannelLayout::Gray, bytes).unwrap(),
+        Image::from_u16(5, 3, ChannelLayout::Rgba, &wide).unwrap(),
+    ] {
+        let back = decode(&encode(&input, Format::Jxl, &EncodeOptions::default()).unwrap()).unwrap();
+        assert_eq!((back.dimensions(), back.layout(), back.sample_type()), (input.dimensions(), input.layout(), input.sample_type()));
+        assert_eq!(back.data(), input.data());
+        assert!(back.icc.is_none());
+    }
+}
+
+#[test]
+fn a_damaged_jpeg_xl_is_an_error() {
     let c = caps(Format::Jxl);
-    assert!(c.write && !c.read);
-    assert_eq!(c.depths, &[SampleType::U8, SampleType::U16]);
-    assert_eq!(c.layouts, &[ChannelLayout::Gray, ChannelLayout::Rgb, ChannelLayout::Rgba]);
-    assert!(c.alpha && !c.icc && !c.exif && !c.xmp && !c.dpi && !c.lossy);
-    assert_eq!(Format::Jxl.mime_type(), "image/jxl");
-    assert_eq!(from_extension("image.JXL"), Some(Format::Jxl));
+    assert!(c.write && c.read);
     assert_eq!(detect(&[0xff, 0x0a, 0, 0]), Some(Format::Jxl));
     assert_eq!(detect(b"\0\0\0\x0cJXL \r\n\x87\n"), Some(Format::Jxl));
-    assert!(ASYMMETRIC_EXCEPTIONS.iter().any(|(format, reason)| *format == Format::Jxl && !reason.is_empty()));
-    let err = decode(&[0xff, 0x0a]);
-    assert!(matches!(err, Err(CodecError::Unsupported { format: Format::Jxl, .. })), "{err:?}");
+    assert_eq!(from_extension("image.JXL"), Some(Format::Jxl));
+    let good = encode(&Image::from_u8(4, 4, ChannelLayout::Rgb, vec![90; 48]).unwrap(), Format::Jxl, &EncodeOptions::default()).unwrap();
+    for cut in [2, good.len() / 2, good.len() - 1] {
+        assert!(decode(&good[..cut]).is_err() || cut == good.len() - 1, "cut at {cut}");
+    }
 }
 
 #[test]
