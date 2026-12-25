@@ -203,3 +203,5 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
 - 2026-12-12: invisible cleanup: the Stroke panel and `edit_all` share one "edit every selected
   shape" loop (`edit_each`).
 - 2026-12-23: Profile row (UPSTREAM.md › Width tool).
+- 2026-12-25: retouching works on vectors, on a new layer above, in one undo step (UPSTREAM.md ›
+  Fixes from the full app test).

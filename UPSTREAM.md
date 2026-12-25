@@ -133,6 +133,10 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   are written out, and one failing effect no longer stops the rest. Files:
   `crates/gpu/src/hr_light_fx.wgsl`, `crates/gpu/src/hr_light_fx.rs`,
   `crates/gpu/tests/it/hr_light_fx.rs`.
+- **Retouching works on vectors, on a new layer above, in one undo step.** Patch and Content-Aware
+  Move did nothing on a Vector layer, Sample All Layers stayed on afterwards, and painting on text
+  or vectors took two undos. Files: `crates/ui-egui/src/tools/hr_vector_paint.rs`,
+  `crates/ui-egui/src/app/frame.rs`, `crates/ui-egui/src/tools/retouch_ui.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

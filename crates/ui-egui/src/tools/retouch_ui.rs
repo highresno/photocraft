@@ -467,6 +467,19 @@ pub fn patch_hint(app: &mut PhotocraftApp) {
     app.ui.status_error = false;
 }
 
+/// fork(vector-panels): [`crate::hr_vector_paint::patch_layer`]; `None` (said in the status bar) when
+/// no layer could be made.
+fn made_layer(app: &mut PhotocraftApp, tool: Tool) -> Option<bool> {
+    match crate::hr_vector_paint::patch_layer(app, tool) {
+        Ok(made) => Some(made),
+        Err(e) => {
+            app.ui.status = e;
+            app.ui.status_error = true;
+            None
+        }
+    }
+}
+
 /// Patch Tool: the patch was dragged from `start` to `end`.
 pub fn finish_patch(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2]) {
     let off = patch_offset(app, start, end);
@@ -475,8 +488,10 @@ pub fn finish_patch(app: &mut PhotocraftApp, start: [f64; 2], end: [f64; 2]) {
         return;
     }
     let preview = crate::patch_preview::take(app);
+    let Some(lent) = made_layer(app, Tool::Patch) else { return };
     let o = &app.ui.tool_options;
-    if o.patch_content_aware {
+    // fork(vector-panels): the plain modes copy the layer's own pixels, and the layer made for a vector has none.
+    if o.patch_content_aware || lent {
         // A background job (progress dialog, Esc cancels), like the Content-Aware Move.
         let p = json!({
             "offset": off,
@@ -509,6 +524,9 @@ pub fn finish_content_aware_move(app: &mut PhotocraftApp, start: [f64; 2], end: 
     let off = patch_offset(app, start, end);
     if off == [0, 0] {
         patch_hint(app);
+        return;
+    }
+    if made_layer(app, Tool::ContentAwareMove).is_none() {
         return;
     }
     if app.ui.tool_options.cam_transform_on_drop && crate::cam_transform::begin(app, off) {

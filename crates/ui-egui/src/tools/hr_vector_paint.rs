@@ -59,18 +59,59 @@ fn active_vector(app: &PhotocraftApp) -> Option<photocraft_doc::LayerId> {
     (vector && l.visible && !locks.all && !locks.pixels).then_some(id)
 }
 
-/// Tools that read pixels sample the layers below too, so they work on the new empty layer.
+/// Sample choices switched on for painting on one new layer: they go back once another layer is
+/// active, unless the person changed them meanwhile.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct SampleLoan {
+    layer: u64,
+    tools: Vec<Tool>,
+}
+
+/// Tools that read pixels sample the layers below too, so they work on the new empty layer
+/// `layer`: for as long as it is the active one ([`tick`]).
 fn sample_below(app: &mut PhotocraftApp, tool: Tool) {
+    let Some(layer) = app.session.active().and_then(|st| st.active_layer) else { return };
     let o = &mut app.ui.tool_options;
-    match tool {
-        Tool::CloneStamp | Tool::Healing if o.clone_sample == "current" => o.clone_sample = "currentAndBelow".into(),
-        Tool::SpotHealing => o.sample_all.spot_healing = true,
-        Tool::Remove => o.sample_all.remove = true,
-        Tool::Blur => o.sample_all.blur = true,
-        Tool::Sharpen => o.sample_all.sharpen = true,
-        Tool::Smudge => o.sample_all.smudge = true,
-        Tool::PaintBucket => o.sample_all.paint_bucket = true,
-        _ => {}
+    let lent = match tool {
+        Tool::CloneStamp | Tool::Healing if o.clone_sample == "current" => {
+            o.clone_sample = "currentAndBelow".into();
+            true
+        }
+        _ => o.sample_all.slot(tool).is_some_and(|on| !std::mem::replace(on, true)),
+    };
+    if !lent {
+        return;
+    }
+    if app.ui.hr_sample_loan.as_ref().is_some_and(|l| l.layer != layer.0) {
+        give_back(app);
+    }
+    let loan = app.ui.hr_sample_loan.get_or_insert_with(|| SampleLoan { layer: layer.0, tools: Vec::new() });
+    if !loan.tools.contains(&tool) {
+        loan.tools.push(tool);
+    }
+}
+
+fn give_back(app: &mut PhotocraftApp) {
+    let Some(loan) = app.ui.hr_sample_loan.take() else { return };
+    let o = &mut app.ui.tool_options;
+    for tool in loan.tools {
+        match tool {
+            Tool::CloneStamp | Tool::Healing if o.clone_sample == "currentAndBelow" => o.clone_sample = "current".into(),
+            _ => {
+                if let Some(on) = o.sample_all.slot(tool) {
+                    *on = false;
+                }
+            }
+        }
+    }
+}
+
+/// Each frame: another layer is active, so the tools read what the person chose again.
+pub(crate) fn tick(app: &mut PhotocraftApp) {
+    let Some(loan) = &app.ui.hr_sample_loan else { return };
+    if app.session.active().and_then(|st| st.active_layer).is_none_or(|l| l.0 != loan.layer) {
+        give_back(app);
     }
 }
 
@@ -229,6 +270,92 @@ pub(crate) fn press_new_layer(app: &mut PhotocraftApp, tool: Tool) -> Option<boo
         report(app, e);
         return Some(true);
     }
+    one_step_with_paint(app);
     sample_below(app, tool);
     Some(false)
+}
+
+/// The layer just made and the paint that follows are one undo step.
+fn one_step_with_paint(app: &mut PhotocraftApp) {
+    if let Some(st) = app.session.active_mut() {
+        st.hr_fresh_layer = st.active_layer.map(|id| (id, st.revision));
+    }
+}
+
+/// fork(vector-panels): Patch and Content-Aware Move on a layer without pixels of its own (a Vector
+/// layer, a shape, text, a Smart Object, a fill) work on a new pixel layer right above it, reading
+/// what shows, like the other retouching tools. True when they work on such a layer: made now, or
+/// still the active one.
+pub(crate) fn patch_layer(app: &mut PhotocraftApp, tool: Tool) -> Result<bool, String> {
+    if crate::canvas::paint_target(app) != json!("pixels") {
+        return Ok(false);
+    }
+    let Some((id, active)) = app.session.active().and_then(|st| st.active_layer.and_then(|id| st.doc.layer(id)).map(|l| (l.id, l))) else { return Ok(false) };
+    let has_pixels = matches!(active.content, photocraft_doc::LayerContent::Raster(_));
+    let plain_group = active.is_group() && !photocraft_engine::hr_vector_layer::is_vector_kind(active);
+    if !has_pixels && !plain_group {
+        app.run("layer.new.layer", json!({}))?;
+        one_step_with_paint(app);
+        sample_below(app, tool);
+        return Ok(true);
+    }
+    if app.ui.hr_sample_loan.as_ref().is_some_and(|l| l.layer == id.0) {
+        sample_below(app, tool);
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app_with_shape() -> PhotocraftApp {
+        let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
+        app.run("file.new", json!({"width": 64, "height": 64, "background": "white"})).unwrap();
+        app.run("shape.create", json!({"kind": "rect", "rect": [4, 4, 20, 20], "fill": "#cc3333"})).unwrap();
+        app.sync_views();
+        app
+    }
+
+    /// Retouching a vector switched the tool to Sample All Layers for good.
+    #[test]
+    fn a_retouch_tool_samples_all_layers_only_on_the_layer_made_for_it() {
+        for tool in [Tool::SpotHealing, Tool::Blur, Tool::Smudge, Tool::Remove, Tool::CloneStamp] {
+            let mut app = app_with_shape();
+            let was = app.ui.tool_options.clone();
+            assert_eq!(press(&mut app, tool, [10.0, 10.0]), Some(false));
+            assert_ne!(app.ui.tool_options, was, "{tool:?} reads the shape below");
+            tick(&mut app);
+            assert_ne!(app.ui.tool_options, was, "{tool:?}: a second stroke on the new layer too");
+            app.run("layer.new.layer", json!({})).unwrap();
+            tick(&mut app);
+            assert_eq!(app.ui.tool_options, was, "{tool:?}: back to the person's choice on another layer");
+        }
+    }
+
+    #[test]
+    fn patch_and_content_aware_move_make_a_layer_above_a_shape() {
+        for tool in [Tool::Patch, Tool::ContentAwareMove] {
+            let mut app = app_with_shape();
+            app.ui.tool = tool;
+            let before = app.session.active().unwrap().doc.walk().len();
+            app.run("select.rect", json!({"x": 8, "y": 8, "width": 8, "height": 8})).unwrap();
+            app.ui.tool_options.cam_transform_on_drop = false;
+            if tool == Tool::Patch {
+                crate::retouch_ui::finish_patch(&mut app, [10.0, 10.0], [40.0, 40.0]);
+            } else {
+                crate::retouch_ui::finish_content_aware_move(&mut app, [10.0, 10.0], [40.0, 40.0]);
+            }
+            while app.session.has_jobs() {
+                app.session.poll_jobs();
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            assert!(!app.ui.status_error, "{tool:?}: {}", app.ui.status);
+            let st = app.session.active().unwrap();
+            assert_eq!(st.doc.walk().len(), before + 1);
+            let l = st.doc.layer(st.active_layer.unwrap()).unwrap();
+            assert!(!l.surface().unwrap().content_bounds().is_empty(), "{tool:?} painted on the new layer");
+        }
+    }
 }
