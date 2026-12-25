@@ -939,7 +939,10 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
             if b.is_empty() {
                 return Err(EngineError::Other("nothing to transform".into()));
             }
-            [b.x0 as f64, b.y0 as f64, b.x1 as f64, b.y1 as f64]
+            match lone {
+                Some(_) => [b.x0 as f64, b.y0 as f64, b.x1 as f64, b.y1 as f64],
+                None => exact_box_of(&st.doc, &ids, b), // fork(transform): scale and turn about the true centre
+            }
         }
     };
     let h = if let Some(q) = quad_param(p) {
@@ -1070,6 +1073,9 @@ pub fn specs() -> Vec<CommandSpec> {
         run: transform,
     }]
 }
+
+mod hr_exact_box; // fork(transform)
+pub use hr_exact_box::exact_box_of;
 
 #[cfg(test)]
 mod tests;

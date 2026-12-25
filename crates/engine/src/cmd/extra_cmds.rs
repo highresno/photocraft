@@ -243,8 +243,11 @@ fn equalize(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) => return Err(EngineError::BadParams { cmd: "image.adjustments.equalize".into(), msg: "selectedAreaOnly must be true or false".into() }),
     };
     // fork(live-effects): a live effect on the whole layer (UPSTREAM.md › Adjustments cleanup); a
-    // selection-based equalize stays a pixel edit.
-    if p.get("selectedAreaOnly").is_none() && s.active().is_some_and(|d| d.doc.selection.is_none()) && crate::adjust_cmds::adjust_as_smart_filter(s, "equalize", "Equalize", p)? {
+    // selection-based equalize stays a pixel edit. Only a pixel layer has pixels to edit: any other
+    // kind of layer always takes the live effect, the selection as its mask.
+    let pixels = active_layer(s).is_ok_and(|l| matches!(l.content, LayerContent::Raster(_)));
+    let live = !pixels || (p.get("selectedAreaOnly").is_none() && s.active().is_some_and(|d| d.doc.selection.is_none()));
+    if live && crate::adjust_cmds::adjust_as_smart_filter(s, "equalize", "Equalize", p)? {
         return Ok(Value::Null);
     }
     map_pixels_in(s, "Equalize", p, whole, |_, px, cover| crate::adjust_cmds::hr_live::equalize_pixels(px, cover))
@@ -291,25 +294,52 @@ fn transform_preset(s: &mut Session, p: &Value, kind: &str) -> Result<Value> {
         return s.execute("path.transform", json!({"name": "layer", "layer": id.0, "vectorMask": true, "matrix": m}));
     }
     let d = s.active().ok_or(EngineError::NoDocument)?;
+    // fork(transform): shapes, type and Smart Objects turn about their true centre; pixels on the grid.
+    let whole = |doc: &photocraft_doc::Document, ids: &[LayerId]| {
+        ids.iter().filter_map(|i| doc.layer(*i)).all(|l| {
+            let mut stack = vec![l];
+            while let Some(l) = stack.pop() {
+                match l.children() {
+                    Some(ch) => stack.extend(ch),
+                    None if !crate::transform_cmds::moves_whole(l) => return false,
+                    None => {}
+                }
+            }
+            true
+        })
+    };
+    let mut exact = None;
     // A targeted alpha channel, the Quick Mask or an unlinked layer mask turns by itself (#2835).
     let (b, mut params) = match crate::transform_cmds::lone_target(&d.doc, d.active_layer, p)? {
         Some(surf) => (crate::transform_cmds::target_frame(&d.doc, surf), json!({"target": p.get("target")})),
         None => {
             let id = d.active_layer.ok_or(EngineError::Other("no active layer".into()))?;
             let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-            (crate::transform_cmds::transform_frame(&d.doc, l), json!({"layer": id.0}))
+            // fork(transform): several selected layers (and linked ones) turn and flip as one box,
+            // as Free Transform moves them.
+            let ids = crate::transform_cmds::box_targets(&d.doc, &crate::transform_cmds::selection_targets(d));
+            if ids.len() > 1 && ids.contains(&id) {
+                let b = crate::transform_cmds::transform_frame_of(&d.doc, &ids);
+                exact = whole(&d.doc, &ids).then(|| crate::transform_cmds::exact_box_of(&d.doc, &ids, b));
+                (b, json!({}))
+            } else {
+                let b = crate::transform_cmds::transform_frame(&d.doc, l);
+                exact = whole(&d.doc, &[id]).then(|| crate::transform_cmds::exact_box_of(&d.doc, &[id], b));
+                (b, json!({"layer": id.0}))
+            }
         }
     };
     if b.is_empty() {
         return Err(EngineError::Other("nothing to transform".into()));
     }
     // Integer offsets keep these exact pixel permutations on the grid (nearest sampling).
-    let (sx, sy) = ((b.x0 + b.x1) as f64, (b.y0 + b.y1) as f64);
+    let (sx, sy) = exact.map_or(((b.x0 + b.x1) as f64, (b.y0 + b.y1) as f64), |e: [f64; 4]| (e[0] + e[2], e[1] + e[3]));
     let (cx, cy) = (sx / 2.0, sy / 2.0);
+    let grid = |v: f64| if exact.is_some() { v } else { v.round() };
     let m: [f64; 6] = match kind {
         "rotate180" => [-1.0, 0.0, 0.0, -1.0, sx, sy],
-        "rotate90Cw" => [0.0, 1.0, -1.0, 0.0, (cx + cy).round(), (cy - cx).round()],
-        "rotate90Ccw" => [0.0, -1.0, 1.0, 0.0, (cx - cy).round(), (cx + cy).round()],
+        "rotate90Cw" => [0.0, 1.0, -1.0, 0.0, grid(cx + cy), grid(cy - cx)],
+        "rotate90Ccw" => [0.0, -1.0, 1.0, 0.0, grid(cx - cy), grid(cx + cy)],
         "flipHorizontal" => [-1.0, 0.0, 0.0, 1.0, sx, 0.0],
         _ => [1.0, 0.0, 0.0, -1.0, 0.0, sy],
     };
@@ -871,7 +901,9 @@ fn rasterize_layers(
 
 pub(crate) fn rasterize_all(s: &mut Session) -> Result<Value> {
     let ids: Vec<LayerId> = s.active().map(|d| d.doc.walk().into_iter().map(|(_, _, l)| l.id).collect()).unwrap_or_default();
-    let ids: Vec<LayerId> = ids.into_iter().filter(|&id| has_rasterize_work(s, id, None)).collect();
+    // fork(locks): a locked layer stays as it is and doesn't stop the rest.
+    let open = |id: LayerId| s.active().is_some_and(|d| !d.doc.effective_locks(id).all && !d.doc.effective_locks(id).pixels);
+    let ids: Vec<LayerId> = ids.into_iter().filter(|&id| open(id) && has_rasterize_work(s, id, None)).collect();
     if ids.is_empty() {
         return Ok(json!({"rasterized": 0}));
     }
@@ -962,7 +994,7 @@ pub fn specs() -> Vec<CommandSpec> {
             &["Image", "Adjustments"],
             None,
             r#"{"selectedAreaOnly":bool=true (with a selection, false equalizes the layer within the canvas by the selection's histogram)}"#,
-            has_pixels,
+            crate::adjust_cmds::has_adjustable, // fork(live-effects): every kind of layer
             equalize
         ),
         spec!("image.revealAll", "Reveal All", &["Image"], None, "{}", has_doc, |s, _| {

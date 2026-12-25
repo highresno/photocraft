@@ -59,7 +59,8 @@ pub fn begin(app: &mut PhotocraftApp, ctx: &egui::Context) -> Result<(), String>
         return Err("Could not transform: the layer is empty".into());
     }
     crate::type_tool::commit(app);
-    let rect = [b.x0 as f64, b.y0 as f64, b.x1 as f64, b.y1 as f64];
+    // fork(transform): the true box, not one rounded to pixels.
+    let rect = if frame_only { [b.x0 as f64, b.y0 as f64, b.x1 as f64, b.y1 as f64] } else { photocraft_engine::transform_cmds::exact_box_of(&doc, &[id], b) };
     // fork(transform): UPSTREAM.md › Reset Transform and turned box (the whole layer only, not its frame or a selection).
     let turned = (!frame_only && doc.selection.is_none()).then(|| super::hr_space::open(&doc, layer, rect)).flatten();
     let session = app.ui.alloc_id();
@@ -326,7 +327,7 @@ fn begin_several(app: &mut PhotocraftApp, ctx: &egui::Context, doc: Arc<Document
         return Err("Could not transform: the layers are empty".into());
     }
     crate::type_tool::commit(app);
-    let rect = [b.x0 as f64, b.y0 as f64, b.x1 as f64, b.y1 as f64];
+    let rect = tc::exact_box_of(&doc, &ids, b); // fork(transform): the true box, not one rounded to pixels
     let session = app.ui.alloc_id();
     // `under`: the canvas under the box, without the moving pixels. `moving`: those pixels alone.
     let mut under = (*doc).clone();

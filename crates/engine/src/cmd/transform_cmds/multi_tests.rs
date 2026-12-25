@@ -58,10 +58,11 @@ fn the_default_frame_is_the_selected_layers_together() {
     // 200 % about the joined frame's centre: each layer scales about that point, not its own.
     let r = s.execute("edit.transform", json!({"scaleX": 200, "scaleY": 200})).unwrap();
     let rect: Vec<f64> = serde_json::from_value(r["rect"].clone()).unwrap();
-    assert_eq!(rect, [both.x0, both.y0, both.x1, both.y1].map(f64::from));
-    let (cx, cy) = (f64::from(both.x0 + both.x1) / 2.0, f64::from(both.y0 + both.y1) / 2.0);
+    // The type's own edges are between pixels, so the frame is within a pixel of the pixel bounds.
+    assert!(rect.iter().zip([both.x0, both.y0, both.x1, both.y1]).all(|(a, b)| (a - f64::from(b)).abs() < 1.0), "{rect:?} {both:?}");
+    let (cx, cy) = ((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0);
     let p = bounds(&s, paint);
-    assert_eq!((f64::from(p.x0), f64::from(p.y0)), (2.0 * 10.0 - cx, 2.0 * 10.0 - cy));
+    assert!((f64::from(p.x0) - (20.0 - cx)).abs() <= 1.0 && (f64::from(p.y0) - (20.0 - cy)).abs() <= 1.0);
     let m = text_matrix(&s, text);
     assert!((m[0] - 2.0).abs() < 1e-9 && (m[3] - 2.0).abs() < 1e-9, "{m:?}");
     assert!((m[4] - (2.0 * m0[4] - cx)).abs() < 1e-9 && (m[5] - (2.0 * m0[5] - cy)).abs() < 1e-9, "{m:?}");
@@ -435,4 +436,19 @@ fn a_recorded_transform_of_other_layers_than_the_selection_keeps_their_ids() {
     s.execute("edit.transform", json!({"layers": [paint.0], "matrix": [1, 0, 0, 1, 5, 0]})).unwrap();
     s.execute("actions.stop", json!({})).unwrap();
     assert_eq!(s.actions.list[0].steps[0].1["layers"], json!([paint.0]));
+}
+
+/// fork(transform): Rotate 90°, 180° and the flips turned only the active one of several layers.
+#[test]
+fn turns_and_flips_take_every_selected_layer_as_one_box() {
+    let (mut s, paint, text) = two_layers();
+    let (p0, t0) = (bounds(&s, paint), bounds(&s, text));
+    let all = p0.union(&t0);
+    s.execute("edit.transform.flipHorizontal", json!({})).unwrap();
+    let p1 = bounds(&s, paint);
+    assert_eq!((p1.x0, p1.x1), (all.x0 + all.x1 - p0.x1, all.x0 + all.x1 - p0.x0));
+    assert!(bounds(&s, text).x0 < t0.x0, "the type changes sides too");
+    s.undo();
+    s.execute("edit.transform.rotate180", json!({})).unwrap();
+    assert!(bounds(&s, paint).y0 > p0.y0 && bounds(&s, text).y0 < t0.y0);
 }

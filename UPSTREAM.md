@@ -104,6 +104,12 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   nothing for content outside the board. Files:
   `crates/engine/src/cmd/artboard_cmds/hr_board_ops.rs`,
   `crates/engine/tests/hr_artboard_membership.rs`.
+- **Rotate and Flip turn all selected layers as one, and shapes and text no longer creep.** Each
+  turn used a box rounded to pixels; the exact box is used now (hr_exact_box), and 90/180 and Flip
+  take every selected layer. Files: `crates/engine/src/cmd/transform_cmds/hr_exact_box.rs`,
+  `crates/engine/src/cmd/transform_cmds.rs`, `crates/engine/src/cmd/extra_cmds.rs`,
+  `crates/ui-egui/src/tools/transform_tool/begin.rs`,
+  `crates/engine/src/cmd/transform_cmds/multi_tests.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

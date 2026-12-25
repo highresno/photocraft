@@ -256,3 +256,5 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
   area; isolation veil colour is a token.
 - 2026-12-12: a layer that loses its original says so in the status bar (colour mode, a change
   too large to write back).
+- 2026-12-25: rotate and Flip turn all selected layers as one, and shapes and text no longer creep
+  (UPSTREAM.md › Fixes from the full app test).
