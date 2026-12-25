@@ -266,3 +266,5 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
   Fixes from the full app test).
 - 2026-12-25: 32 Bits/Channel no longer makes the image darker (UPSTREAM.md › Fixes from the full
   app test).
+- 2026-12-25: pDF export keeps vectors sharp and text selectable (UPSTREAM.md › Fixes from the
+  full app test).

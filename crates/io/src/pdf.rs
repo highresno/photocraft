@@ -22,6 +22,7 @@ use photocraft_doc::Document;
 
 use crate::{ExportResult, IoError};
 
+mod hr_pages; // fork(smart-objects-io)
 mod selection;
 mod shapes;
 mod text;
@@ -184,7 +185,7 @@ fn image_object(width: u32, height: u32, colour_space: &str, data: &[u8]) -> Vec
 
 /// A one-page PDF.
 pub fn print_pdf(page: &PrintPage) -> Vec<u8> {
-    print_pdf_pages(std::slice::from_ref(page), &[String::new()], &selection::SelectionFont::default(), None, &photocraft_raster::Interrupt::NONE)
+    print_pdf_pages(std::slice::from_ref(page), &[String::new()], &selection::SelectionFont::default(), (&[], None), None, &photocraft_raster::Interrupt::NONE)
         .unwrap_or_default()
 }
 
@@ -200,6 +201,9 @@ fn print_pdf_pages(
     pages: &[PrintPage],
     vectors: &[String],
     selection_font: &selection::SelectionFont,
+    // fork(smart-objects-io): what artboard pages' operators refer to, and the document's profile
+    // with its channel count for pages without a picture.
+    (extras, page_icc): (&[hr_pages::Extras], Option<(&Vec<u8>, usize)>),
     xmp: Option<&str>,
     ctl: &photocraft_raster::Interrupt,
 ) -> std::result::Result<Vec<u8>, IoError> {
@@ -233,20 +237,24 @@ fn print_pdf_pages(
         contents: usize,
         image: Option<usize>,
         plates: Vec<usize>,
+        /// fork(smart-objects-io): each patch's picture and transparency.
+        patches: Vec<(usize, usize)>,
     }
     // Field initialisers run in this order.
     let page_objects: Vec<PageObjects> = pages
         .iter()
-        .map(|p| PageObjects {
+        .enumerate()
+        .map(|(i, p)| PageObjects {
             page: take(true).unwrap_or_default(),
             contents: take(true).unwrap_or_default(),
             image: take(p.image.is_some()),
             plates: p.plates.iter().filter_map(|_| take(true)).collect(),
+            patches: extras.get(i).map_or(&[][..], |e| &e.patches).iter().filter_map(|_| Some((take(true)?, take(true)?))).collect(),
         })
         .collect();
     let font_obj = take(true).unwrap_or_default();
     // The profile is the document's, shared by every page's image.
-    let icc = pages.iter().find_map(|p| p.image.as_ref().and_then(|i| i.icc.as_ref().map(|icc| (icc, i.channels))));
+    let icc = pages.iter().find_map(|p| p.image.as_ref().and_then(|i| i.icc.as_ref().map(|icc| (icc, i.channels)))).or(page_icc);
     let icc_obj = take(icc.is_some());
     let gs_obj = take(pages.iter().any(|p| !p.plates.is_empty()));
     let xmp_obj = take(xmp.is_some());
@@ -269,10 +277,24 @@ fn print_pdf_pages(
         for (k, o) in objects.plates.iter().enumerate() {
             xobjects.push_str(&format!("/Sp{k} {o} 0 R "));
         }
-        let ext_gstate = match gs_obj {
-            Some(o) if !page.plates.is_empty() => format!("/ExtGState << /GS0 {o} 0 R >> "),
-            _ => String::new(),
-        };
+        // fork(smart-objects-io): the artboard page's patches, opacities and gradients; colours set
+        // by operators are in the document's profile, as the pictures are.
+        let extra = extras.get(i);
+        for (k, (o, _)) in objects.patches.iter().enumerate() {
+            xobjects.push_str(&format!("/Pa{k} {o} 0 R "));
+        }
+        let states = extra.map(hr_pages::Extras::states).unwrap_or_default();
+        let overprint = gs_obj.filter(|_| !page.plates.is_empty()).map(|o| format!("/GS0 {o} 0 R ")).unwrap_or_default();
+        let mut ext_gstate = if states.is_empty() && overprint.is_empty() { String::new() } else { format!("/ExtGState << {overprint}{states}>> ") };
+        ext_gstate.push_str(&extra.map(hr_pages::Extras::shadings).unwrap_or_default());
+        if let (Some(o), Some((_, channels)), Some(_)) = (icc_obj, icc, extra) {
+            let default = match channels {
+                1 => "DefaultGray",
+                4 => "DefaultCMYK",
+                _ => "DefaultRGB",
+            };
+            ext_gstate.push_str(&format!("/ColorSpace << /{default} [/ICCBased {o} 0 R] >> "));
+        }
         obj(
             &mut out,
             format!(
@@ -331,6 +353,16 @@ fn print_pdf_pages(
             // an explicit image mask as an unknown imaging construct, and Quartz draws nothing for a
             // colour-key-masked Separation image.)
             obj(&mut out, &image_object(p.width, p.height, &cs, &p.data));
+        }
+        for (p, (_, mask)) in extras.get(i).map_or(&[][..], |e| &e.patches).iter().zip(&objects.patches) {
+            let device = match p.channels {
+                1 => "/DeviceGray",
+                4 => "/DeviceCMYK",
+                _ => "/DeviceRGB",
+            };
+            let cs = icc_obj.map_or(device.to_string(), |o| format!("[/ICCBased {o} 0 R]"));
+            obj(&mut out, &hr_pages::patch_object(p, &cs, *mask));
+            obj(&mut out, &hr_pages::mask_object(p));
         }
     }
     obj(&mut out, b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
@@ -633,7 +665,8 @@ fn rect_pixels(rect: photocraft_geom::Rect) -> u64 {
 /// the embedded profile travels with the images.
 ///
 /// On a whole-document page the topmost simple shape and text layers stay vectors over the
-/// flattened rest, with selectable text ([`collect_vectors`]); artboard pages are raster.
+/// flattened rest, with selectable text ([`collect_vectors`]); artboard pages are drawn by
+/// [`hr_pages`] (fork).
 ///
 /// With `spot_plates`, the document's spot channels follow each page's image and vectors as
 /// overprinting `/Separation` plates (FILE-215-17), an artboard page carrying its own region of
@@ -694,10 +727,11 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
         PrintPage { paper: (pw, ph), image, rect: (0.0, 0.0, pw, ph), marks: Marks::default(), description: None, label: None, page_label, plates }
     };
     let mut warnings = Vec::new();
-    if device.is_some() {
+    let artboards = doc.artboards();
+    if device.is_some() && artboards.is_empty() {
         warnings.push("PDF was saved flattened: layers, masks-as-editable and transparency are not preserved (#3401)".into());
     }
-    let artboards = doc.artboards();
+    let mut extras = Vec::new(); // fork(smart-objects-io): artboard pages' own objects
     let (pages, vectors, selection_font) = if !artboards.is_empty() {
         // Every page's encoded pixels are kept until the PDF is assembled; bound that peak.
         const MAX_PDF_EXPORT_BYTES: u64 = 1 << 30;
@@ -722,33 +756,43 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
         // clone and the per-page group clone hold no new pixel buffers, but they are outside the
         // 1 GiB estimate because they are not retained page data.
         let mut one = doc.clone();
-        let mut pages = Vec::with_capacity(artboards.len());
-        for (id, name, artboard) in &artboards {
-            ctl.check().map_err(|_| IoError::Cancelled)?;
-            let rect = artboard.rect;
-            if rect.width() == 0 || rect.height() == 0 {
+        // fork(smart-objects-io): vectors and text stay sharp on artboard pages ([`hr_pages`]).
+        let mut letters = std::collections::BTreeSet::new();
+        let boards: Vec<_> = artboards
+            .iter()
+            .filter(|(_, _, a)| a.rect.width() > 0 && a.rect.height() > 0)
+            // A hidden artboard still gets its page, drawn from its own content rather than left
+            // blank by the group's visibility.
+            .filter_map(|(id, name, a)| Some((hr_pages::parts(doc, doc.layer(*id)?, &mut letters), (*name).to_string(), a.rect)))
+            .collect();
+        let font = selection::SelectionFont::new(boards.iter().flat_map(|(p, _, _)| p.texts()));
+        let scale = 72.0 / dpi;
+        let mut pages = Vec::with_capacity(boards.len());
+        let mut vectors = Vec::with_capacity(boards.len());
+        let mut pictures = Vec::new();
+        for (parts, name, rect) in &boards {
+            let Some(device) = device else {
+                pages.push(page_of(None, *rect, Some(name.clone())));
+                vectors.push(String::new());
                 continue;
-            }
-            // A hidden artboard still gets its page, rendered from its own content rather than
-            // left blank by the group's visibility.
-            let Some(layer) = doc.layer(*id) else { continue };
-            let image = device.map(|device| {
-                let mut group = layer.clone();
-                group.visible = true;
-                one.layers.clear();
-                one.layers.push(group);
-                // Render only this artboard's rect; the surface never holds the whole document.
-                let surface = photocraft_compose::composite_to_surface(&one, rect, PixelFormat::new(fmt.mode, fmt.sample, true), None);
-                image_of(&surface.read_region(rect), rect, device)
+            };
+            let drawn = hr_pages::page(doc, &mut one, parts, *rect, &font, ctl)?;
+            pages.push(page_of(drawn.under.map(|s| image_of(&s.read_region(*rect), *rect, device)), *rect, Some(name.clone())));
+            vectors.push(if drawn.ops.is_empty() {
+                String::new()
+            } else {
+                format!("q {scale} 0 0 -{scale} {} {} cm\n{}Q\n", -f64::from(rect.x0) * scale, f64::from(rect.y1) * scale, drawn.ops)
             });
-            pages.push(page_of(image, rect, Some((*name).to_string())));
+            extras.push(drawn.extras);
+            pictures.extend(hr_pages::pixelated(parts));
         }
         if pages.is_empty() {
             return Err(IoError::Unsupported("PDF: the document's artboards have no area".into()));
         }
-        warnings.push(format!("PDF exported {} artboards as {} pages; vector/text layers on artboards are rasterised", artboards.len(), pages.len()));
-        let vectors = vec![String::new(); pages.len()];
-        (pages, vectors, selection::SelectionFont::default())
+        if !pictures.is_empty() && device.is_some() {
+            warnings.push(format!("in the PDF these layers are pictures, not vectors or text: {}", pictures.join(", ")));
+        }
+        (pages, vectors, font)
     } else {
         let canvas = photocraft_geom::Rect::new(0, 0, w as i32, h as i32);
         // Simple topmost shapes and text layers can be drawn over the flattened backdrop without
@@ -797,7 +841,7 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
     if !doc.metadata.text.is_empty() {
         warnings.push("free-form text metadata is not supported by PDF; it will be dropped".into());
     }
-    Ok(ExportResult { bytes: print_pdf_pages(&pages, &vectors, &selection_font, xmp.as_deref(), ctl)?, warnings })
+    Ok(ExportResult { bytes: print_pdf_pages(&pages, &vectors, &selection_font, (&extras, icc.as_ref().zip(device)), xmp.as_deref(), ctl)?, warnings })
 }
 
 #[cfg(test)]
@@ -827,5 +871,5 @@ pub(crate) fn hr_vector_page(
         plates: Vec::new(),
     };
     let vectors = format!("q {scale} 0 0 -{scale} 0 {ph} cm\n{ops}Q\n");
-    print_pdf_pages(&[page], &[vectors], &selection::SelectionFont::default(), None, ctl)
+    print_pdf_pages(&[page], &[vectors], &selection::SelectionFont::default(), (&[], None), None, ctl)
 }

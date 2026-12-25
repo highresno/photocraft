@@ -845,3 +845,97 @@ fn seven_us_letter_artboards_export_without_a_false_memory_limit() {
     let parsed = lopdf::Document::load_mem(&out.bytes).unwrap();
     assert_eq!(parsed.get_pages().len(), 7);
 }
+
+/// fork(smart-objects-io): shapes and type on an artboard stay vectors, whatever else is on the
+/// board: pixels above them are a picture with transparency, not a reason to flatten the page.
+fn artboard_with(mut layers: Vec<Layer>) -> Document {
+    let mut d = Document::new("board", Size { width: 300, height: 120 }, ColorMode::Rgb, SampleType::U8);
+    for l in &mut layers {
+        if let LayerContent::Shape(sh) = &mut l.content {
+            sh.cache = Some(photocraft_vector::render_shape(sh, d.pixel_format(), d.bounds()));
+        }
+    }
+    d.resolution_dpi = 72.0;
+    let rect = Rect::new(100, 0, 300, 120);
+    let group = Group { children: layers, expanded: true, artboard: Some(Artboard::new(rect)), frame_stroke: None };
+    d.layers.push(Layer::new("Board", LayerContent::Group(group)));
+    d
+}
+
+fn vector_square(x: f64) -> Layer {
+    let sh = photocraft_doc::ShapeLayer {
+        path: photocraft_doc::Path::new(vec![photocraft_doc::Subpath::polygon(&[(x, 10.0), (x + 40.0, 10.0), (x + 40.0, 50.0), (x, 50.0)])]),
+        fill: Some(photocraft_doc::Fill::Solid(photocraft_color::Color::rgb(1.0, 0.0, 0.0))),
+        ..Default::default()
+    };
+    Layer::new("Square", LayerContent::Shape(sh))
+}
+
+#[test]
+fn an_artboard_page_keeps_vectors_and_text_around_pixels() {
+    let fmt = PixelFormat::new(ColorMode::Rgb, SampleType::U8, true);
+    let pixels = Layer::new("Photo", LayerContent::Raster(solid(fmt, 150, 20, 180, 40, &[0.0, 0.0, 1.0, 0.5])));
+    let text = photocraft_doc::TextLayer {
+        text: "Hei".into(),
+        transform: photocraft_geom::Affine::translate(120.0, 100.0),
+        ..Default::default()
+    };
+    // The square sits in a Vector layer (a group), as in the app.
+    let vector = Layer::new("Vector", LayerContent::Group(Group { children: vec![vector_square(140.0)], expanded: true, artboard: None, frame_stroke: None }));
+    let d = artboard_with(vec![vector, pixels, Layer::new("Hei", LayerContent::Text(text))]);
+    let out = export(&d, true, &Interrupt::NONE).unwrap();
+    check_structure(&out.bytes);
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    let c = content(&out.bytes);
+    let (square, photo, hei) = (c.find("140 10 m").expect("the square's path"), c.find("/Pa0 Do").expect("the photo"), c.find("/ActualText").expect("the text"));
+    assert!(square < photo && photo < hei, "drawn in layer order:\n{c}");
+    assert!(!c.contains("/Im0"), "no page-wide picture");
+    let pdf = lopdf::Document::load_mem(&out.bytes).unwrap();
+    assert!(pdf.extract_text(&[1]).unwrap().contains("Hei"));
+}
+
+#[test]
+fn an_adjustment_makes_a_picture_only_of_what_is_under_it() {
+    let invert = Layer::new("Invert", LayerContent::Adjustment(photocraft_doc::Adjustment::Invert));
+    let d = artboard_with(vec![vector_square(110.0), invert, vector_square(200.0)]);
+    let out = export(&d, true, &Interrupt::NONE).unwrap();
+    let c = content(&out.bytes);
+    assert!(c.contains("/Im0 Do") && !c.contains("110 10 m") && c.contains("200 10 m"), "{c}");
+    assert!(out.warnings.iter().any(|w| w.contains("Square")), "{:?}", out.warnings);
+}
+
+/// The page read back looks like the canvas (gradient, see-through fill, inside stroke).
+#[test]
+fn an_artboard_page_looks_like_the_canvas() {
+    let mut faded = vector_square(120.0);
+    faded.opacity = 0.5;
+    let mut gradient = vector_square(180.0);
+    let mut lined = vector_square(240.0);
+    if let LayerContent::Shape(sh) = &mut gradient.content {
+        sh.fill = Some(photocraft_doc::Fill::Gradient {
+            stops: vec![(0.0, photocraft_color::Color::BLACK), (1.0, photocraft_color::Color::WHITE)],
+            angle: 0.0,
+            scale: 1.0,
+            style: photocraft_doc::effects::GradientStyle::Linear,
+            reverse: false,
+            opacity_stops: Vec::new(),
+            midpoints: Vec::new(),
+            offset: (0.0, 0.0),
+            align: true,
+            dither: false,
+        });
+    }
+    if let LayerContent::Shape(sh) = &mut lined.content {
+        sh.stroke = Some(photocraft_doc::vector::ShapeStroke { width: 8.0, align: photocraft_doc::StrokeAlign::Inside, ..Default::default() });
+    }
+    let d = artboard_with(vec![faded, gradient, lined]);
+    let out = export(&d, true, &Interrupt::NONE).unwrap();
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    let back = crate::import_with_options("page.pdf", &out.bytes, &crate::ImportOptions { pdf_dpi: 72.0, ..Default::default() }).unwrap();
+    let page = photocraft_compose::flatten(&back.document);
+    let board = photocraft_compose::flatten(&d);
+    for (x, y) in [(30, 30), (85, 30), (110, 30), (143, 30), (160, 30), (150, 80)] {
+        let (a, b) = (page.get(x, y), board.get(x + 100, y));
+        assert!((0..3).all(|i| (a[i] - b[i]).abs() < 0.04), "at {x},{y}: page {a:?}, canvas {b:?}");
+    }
+}

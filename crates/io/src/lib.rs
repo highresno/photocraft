@@ -84,6 +84,11 @@ pub fn hr_keep_layer(doc: &photocraft_doc::Document, original: &photocraft_doc::
         written.psd_blocks.push(block);
     }
 }
+pub use psd_export::{hr_as_pixels_warning, hr_as_smart_object, hr_drop_content_blocks}; // fork(live-effects)
+/// fork(live-effects): the layer effects a PSD effects block (`lfx2`) holds, top first.
+pub fn hr_effects_of_block(raw: &[u8]) -> Option<Vec<photocraft_doc::Effect>> {
+    effects_map::parse_lfx2(raw).map(|(_, items)| items)
+}
 pub mod pixels;
 pub mod psd_budget;
 mod psd_export;
@@ -811,7 +816,32 @@ fn import_psd(
     *damaged = psd_damaged;
     document.name = name.to_string();
     text_import::prepare(&mut document, txt2.as_ref());
+    tag_linear_light(&mut document);
     Ok(ImportResult { document, warnings, source_read_only: false, preview_only: false })
+}
+
+/// fork(colour): Photoshop's 32-bit files hold linear light whatever profile they carry; the
+/// document says so, so it shows (and leaves 32 bits) with the right tones.
+fn tag_linear_light(doc: &mut Document) {
+    use photocraft_cms::{Builtin, ColorSpace, Profile};
+    let space = match doc.mode {
+        photocraft_color::ColorMode::Rgb => ColorSpace::Rgb,
+        photocraft_color::ColorMode::Grayscale => ColorSpace::Gray,
+        _ => return,
+    };
+    if doc.depth != photocraft_color::SampleType::F32 {
+        return;
+    }
+    let own = doc.icc_profile.as_ref().map(|b| Profile::parse(b));
+    // A profile we can't read stays in the file as it is.
+    if matches!(own, Some(Err(_))) {
+        return;
+    }
+    let own = own.and_then(Result::ok).filter(|p| p.color_space == space);
+    let own = own.unwrap_or_else(|| if space == ColorSpace::Gray { Builtin::SGray.profile().clone() } else { Builtin::Srgb.profile().clone() });
+    if !own.is_linear_light() {
+        doc.icc_profile = Some(own.linear_light().to_bytes());
+    }
 }
 
 /// [`import_for_open_with`] for the file at `path`. A PSD/PSB is parsed from the open file

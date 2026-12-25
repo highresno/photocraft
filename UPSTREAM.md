@@ -166,6 +166,10 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/adjust_cmds.rs`, `crates/engine/src/cmd/adjust_cmds/tests.rs`,
   `crates/ui-egui/src/dialogs/equalize_ui.rs`,
   `crates/engine/src/cmd/fx_layer_cmds/hr_everywhere_tests.rs`.
+- **PDF export keeps vectors sharp and text selectable.** The whole page was one picture. Shapes
+  and text are written as such, with a picture only for what PDF can't hold (pdf/hr_pages.rs).
+  Files: `crates/io/src/pdf/hr_pages.rs`, `crates/io/src/pdf.rs`, `crates/io/src/pdf/tests.rs`,
+  `crates/io/src/lib.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)
