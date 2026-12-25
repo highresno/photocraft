@@ -37,12 +37,13 @@ pub const CONTEXT: i32 = 192;
 /// (unchanged outside the hole). Call it only on RGB pixels; a fourth channel is alpha.
 /// `None` when the model can't be used here; `Err` only when cancelled.
 pub fn ai_fill(w: usize, h: usize, ch: usize, img: &[f32], hole: &[bool], seed: u64, ctl: &Interrupt) -> Result<Option<Vec<f32>>, Cancelled> {
-    fill_with((w, h, ch), img, hole, seed, ctl, Model::Local)
+    Ok(fill_with((w, h, ch), img, hole, seed, ctl, Model::Local)?.ok())
 }
 
 /// fork(generative-fill): [`ai_fill`] with a cloud model (the Remove tool's Cloud AI; the user's own API key).
-/// `None` when it can't run or the model fails.
-pub fn cloud_fill(w: usize, h: usize, ch: usize, img: &[f32], hole: &[bool], seed: u64, ctl: &Interrupt) -> Result<Option<Vec<f32>>, Cancelled> {
+/// The inner error says why it can't run or what the model answered: the user picked the cloud, so
+/// a quiet fall back to another fill would look like the cloud's result.
+pub fn cloud_fill(w: usize, h: usize, ch: usize, img: &[f32], hole: &[bool], seed: u64, ctl: &Interrupt) -> Result<Result<Vec<f32>, String>, Cancelled> {
     fill_with((w, h, ch), img, hole, seed, ctl, Model::Cloud)
 }
 
@@ -57,16 +58,19 @@ enum Model {
     Cloud,
 }
 
-fn fill_with((w, h, ch): (usize, usize, usize), img: &[f32], hole: &[bool], seed: u64, ctl: &Interrupt, model: Model) -> Result<Option<Vec<f32>>, Cancelled> {
+fn fill_with((w, h, ch): (usize, usize, usize), img: &[f32], hole: &[bool], seed: u64, ctl: &Interrupt, model: Model) -> Result<Result<Vec<f32>, String>, Cancelled> {
     let n = w.saturating_mul(h);
-    if !ml::enabled() || !(ch == 3 || ch == 4) || hole.len() != n || img.len() != n.saturating_mul(ch) || n == 0 {
-        return Ok(None);
+    if !ml::enabled() {
+        return Ok(Err("AI models are off".into()));
+    }
+    if !(ch == 3 || ch == 4) || hole.len() != n || img.len() != n.saturating_mul(ch) || n == 0 {
+        return Ok(Err("it works on RGB pixels only".into()));
     }
     // A layer that is transparent next to the hole: the model has no idea what alpha to make.
     if ch == 4 && img.chunks_exact(4).zip(hole).any(|(p, m)| !*m && p.get(3).is_some_and(|a| *a < 0.999)) {
-        return Ok(None);
+        return Ok(Err("the layer is transparent next to the stroke".into()));
     }
-    let Some((bx0, by0, bx1, by1)) = bbox(w, h, hole) else { return Ok(None) };
+    let Some((bx0, by0, bx1, by1)) = bbox(w, h, hole) else { return Ok(Err("the stroke covers nothing".into())) };
     let (cx0, cy0, cw, chh) = crop(w, h, (bx0, by0, bx1, by1));
     ctl.check()?;
 
@@ -80,9 +84,13 @@ fn fill_with((w, h, ch): (usize, usize, usize), img: &[f32], hole: &[bool], seed
         Model::Local => ml::inpaint(ml::Image { w: cw, h: chh, px: &px }, &sub_hole),
         Model::Cloud => ml::cloud_inpaint(ml::Image { w: cw, h: chh, px: &px }, &sub_hole),
     };
-    let Ok(mut fill) = made else { return Ok(None) };
+    let mut fill = match made {
+        Ok(fill) => fill,
+        Err(ml::Error::Failed(why)) => return Ok(Err(why)),
+        Err(_) => return Ok(Err("the model is not set up: add an API key or download it first".into())),
+    };
     if fill.len() != cw * chh {
-        return Ok(None);
+        return Ok(Err("the model's picture has the wrong size".into()));
     }
     ctl.check()?;
     ctl.progress(0.5);
@@ -127,7 +135,7 @@ fn fill_with((w, h, ch): (usize, usize, usize), img: &[f32], hole: &[bool], seed
         }
     }
     ctl.progress(1.0);
-    Ok(Some(out))
+    Ok(Ok(out))
 }
 
 /// The hole's bounding box `(x0, y0, x1, y1)`, exclusive ends; `None` without a hole pixel.

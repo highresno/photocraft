@@ -228,19 +228,24 @@ fn run_remove(doc: &mut Document, plan: &Plan, p: &Value, ctx: &crate::jobs::Job
     let rgb = plan.mode != Mode::Native
         && matches!(fmt.mode, photocraft_color::ColorMode::Rgb | photocraft_color::ColorMode::Indexed)
         && (img.ch == 3 || (img.ch == 4 && fmt.alpha));
-    let mut data = ctx
+    if plan.mode == Mode::Cloud && !rgb {
+        return Err(EngineError::Other("Cloud AI could not remove this: it needs an RGB layer".into()));
+    }
+    let data = ctx
         .stage(0.0, 1.0, label, |ctl| {
             let ai = match (rgb, plan.mode) {
-                (true, Mode::Cloud) => photocraft_algo::remove_ai::cloud_fill(w, h, img.ch, &img.data, &hole, SEED, ctl)?,
+                (true, Mode::Cloud) => return photocraft_algo::remove_ai::cloud_fill(w, h, img.ch, &img.data, &hole, SEED, ctl),
                 (true, _) => photocraft_algo::remove_ai::ai_fill(w, h, img.ch, &img.data, &hole, SEED, ctl)?,
                 _ => None,
             };
             match ai {
-                Some(out) => Ok(out),
-                None => photocraft_algo::remove::remove_with(w, h, img.ch, &img.data, &hole, SEED, ctl),
+                Some(out) => Ok(Ok(out)),
+                None => photocraft_algo::remove::remove_with(w, h, img.ch, &img.data, &hole, SEED, ctl).map(Ok),
             }
         })
         .map_err(|_| EngineError::Cancelled)?;
+    // fork(generative-fill): the cloud was asked for: say why it gave nothing, never another fill's result.
+    let mut data = data.map_err(|why| EngineError::Other(format!("Cloud AI could not remove this: {why}")))?;
     // The fill's seam blending can step slightly past the storable range.
     clamp_samples(&fmt, &mut data);
     Ok(Some((Region { rect: win, ch: img.ch, data }, hole)))

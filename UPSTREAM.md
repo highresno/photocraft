@@ -110,6 +110,8 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/transform_cmds.rs`, `crates/engine/src/cmd/extra_cmds.rs`,
   `crates/ui-egui/src/tools/transform_tool/begin.rs`,
   `crates/engine/src/cmd/transform_cmds/multi_tests.rs`.
+- **Remove says why when Cloud AI fails.** It switched to Native without a word. Files:
+  `crates/algo/src/remove_ai.rs`, `crates/engine/src/cmd/retouch_cmds/remove.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)
