@@ -99,6 +99,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/smart_cmds/hr_sharp_contents.rs`,
   `crates/engine/src/cmd/smart_cmds/tests/source_flatten.rs`,
   `crates/engine/src/cmd/smart_cmds/tests/svg_profile.rs`, `crates/engine/tests/it/smart_psd.rs`.
+- **Crop, Canvas Size and Reveal All always change the artboard with the image.** A crop with a
+  selection came back on reopening, a smaller canvas exported at the old size, and Reveal All did
+  nothing for content outside the board. Files:
+  `crates/engine/src/cmd/artboard_cmds/hr_board_ops.rs`,
+  `crates/engine/tests/hr_artboard_membership.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

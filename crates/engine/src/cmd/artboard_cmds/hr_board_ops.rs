@@ -5,7 +5,7 @@
 //! Each returns `None` when upstream's whole-document command already does the same thing: the
 //! model is off, there is no board, or the only board covers the whole document.
 
-use photocraft_doc::{Document, Layer, LayerId};
+use photocraft_doc::{Document, Layer, LayerContent, LayerId};
 use photocraft_geom::Rect;
 use serde_json::{Value, json};
 
@@ -38,6 +38,8 @@ pub(crate) fn turn(s: &mut Session, label: &str, t: crate::canvas_geom::Turn) ->
 fn turn_in(doc: &mut Document, id: LayerId, t: crate::canvas_geom::Turn) -> Result<()> {
     let r = doc.layer(id).and_then(Layer::artboard).map(|a| a.rect).ok_or_else(|| EngineError::Other("no artboard".into()))?;
     let mut one = super::artboard_document(doc, id)?.ok_or_else(|| EngineError::Other("no artboard".into()))?;
+    one.timeline = None; // the keys follow below, once the board is back
+    let poses = stored_poses(doc, id);
     crate::canvas_geom::turn_canvas(&mut one, t);
     let [x0, y0] = put_back(doc, id, r, one)?;
     // The board's guides turn with it: the turn about the board's own corner, then to where the
@@ -53,7 +55,25 @@ fn turn_in(doc: &mut Document, id: LayerId, t: crate::canvas_geom::Turn) -> Resu
         local[5] - local[1] * ox - local[3] * oy + f64::from(y0),
     ];
     turn_guides(&mut doc.guides, id, m);
+    follow(doc, id, poses, &photocraft_geom::Affine { m });
     Ok(())
+}
+
+/// fork(animation): the remembered poses of the layers on board `id`.
+fn stored_poses(doc: &Document, id: LayerId) -> Vec<(LayerId, [f64; 4])> {
+    crate::cmd::hr_anim_map::inside(doc, id).into_iter().filter_map(|i| Some((i, photocraft_doc::hr_anim::stored_pose(doc.layer(i)?)?))).collect()
+}
+
+/// fork(animation): the board's layers turned by `a`: from the `poses` they had, their poses and keys
+/// follow in one step (the turn itself happened in the board's own document).
+fn follow(doc: &mut Document, id: LayerId, poses: Vec<(LayerId, [f64; 4])>, a: &photocraft_geom::Affine) {
+    for (i, p) in poses {
+        if let Some(l) = doc.layer_mut(i) {
+            photocraft_doc::hr_anim::set_stored_pose(l, p);
+        }
+    }
+    let ids = crate::cmd::hr_anim_map::inside(doc, id);
+    crate::cmd::hr_anim_map::follow(doc, a, Some(&ids));
 }
 
 /// Maps the guides of `board` by the axis-aligned affine `m` (`[a, b, c, d, e, f]`: (x, y) →
@@ -160,16 +180,29 @@ pub(crate) fn trim(s: &mut Session, p: &Value) -> Option<Result<Value>> {
     })())
 }
 
-/// Image › Reveal All on the active board: the board grows to every pixel of its layers.
+/// Image › Reveal All on the active board: the board grows to everything its layers draw: pixels,
+/// and shapes, type and Smart Objects past the edge. Also on a lone board that is the canvas.
 pub(crate) fn reveal_all(s: &mut Session) -> Option<Result<Value>> {
-    let (id, r) = own_board(s)?;
+    let (id, r) = if super::hr_model::enabled() { super::hr_model::active_board(s) } else { own_board(s) }?;
     let doc = &s.active()?.doc;
     let board = doc.layer(id)?;
     let mut all = r;
     let mut stack: Vec<&Layer> = board.children().unwrap_or_default().iter().collect();
     while let Some(l) = stack.pop() {
-        if let Some(src) = l.source_surface() {
-            all = all.union(&crate::extra_cmds::visible_bounds(src, r));
+        if crate::fx_layer_cmds::is_effect_layer(l) {
+            // An Adjustment Layer draws what is below it, nothing of its own.
+        } else if let Some(px) = l.surface() {
+            all = all.union(&crate::extra_cmds::visible_bounds(px, r));
+            // A shape's kept pixels stop at the canvas edge: its real extent.
+            if matches!(l.content, LayerContent::Shape(_))
+                && let Some(b) = crate::layer_multi_cmds::align_bounds(l, doc.bounds(), doc.depth)
+            {
+                all = all.union(&b);
+            }
+        } else if l.children().is_none()
+            && let Some(b) = crate::layer_multi_cmds::align_bounds(l, doc.bounds(), doc.depth)
+        {
+            all = all.union(&b);
         }
         stack.extend(l.children().unwrap_or_default().iter());
     }

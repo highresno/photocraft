@@ -281,3 +281,5 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
   rounds 1–4 (ratchet 528 → 458).
 - 2026-12-25: very large new documents open without freezing (UPSTREAM.md › Fixes from the full
   app test).
+- 2026-12-25: crop, Canvas Size and Reveal All always change the artboard with the image
+  (UPSTREAM.md › Fixes from the full app test).

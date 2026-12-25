@@ -315,8 +315,9 @@ fn lasso_and_symmetry_use_the_active_board() {
 fn no_new_feature_measures_the_hidden_canvas() {
     // 463 since 2026-12-19: damage areas of Adjustment Layers while painting (document storage),
     // the shape box of Vector layers clipped to storage (two places) and the AE export's board for a
-    // document without artboards (its canvas).
-    const BASELINE: usize = 463;
+    // document without artboards (its canvas). 470 since 2026-12-25: PSD export of effects (the file
+    // holds the whole storage area), its tests, 32-bit Smart Object sources and Reveal All.
+    const BASELINE: usize = 470;
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut n = 0;
     let mut stack = vec![root.join("engine/src"), root.join("ui-egui/src")];
@@ -361,4 +362,44 @@ fn effect_layers_and_copy_stay_inside_their_board() {
     let b = s.execute("edit.copy", json!({})).unwrap()["bounds"].clone();
     let x1 = b[0].as_i64().unwrap() + b[2].as_i64().unwrap();
     assert!(x1 <= i64::from(ra.x1), "Copy stops at the board's edge: {b} vs {ra:?}");
+}
+
+/// Image › Crop to a selection crops the artboard too. It kept its old size, and the crop was gone
+/// when the file was opened again.
+#[test]
+fn a_selection_crop_crops_the_artboard() {
+    hr_model::set_enabled(true);
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 100, "height": 80, "artboard": true, "background": "white"})).unwrap();
+    s.execute("select.rect", json!({"x": 20, "y": 10, "width": 50, "height": 40})).unwrap();
+    s.execute("image.crop", json!({})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    let boards = doc.artboards();
+    assert_eq!((doc.size.width, doc.size.height), (50, 40));
+    assert_eq!(doc.layer(boards[0].0).unwrap().artboard().unwrap().rect, doc.bounds());
+}
+
+/// A smaller Artboard Size is the size of a PNG, whichever way it is saved.
+#[test]
+fn a_smaller_artboard_is_the_size_of_its_png() {
+    hr_model::set_enabled(true);
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 100, "height": 80, "artboard": true, "background": "white"})).unwrap();
+    s.execute("image.canvasSize", json!({"width": 60, "height": 40})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    let (out, _) = photocraft_engine::file_cmds::for_file(doc, "a.png");
+    assert_eq!((out.size.width, out.size.height), (60, 40));
+}
+
+/// Image › Reveal All did nothing for shapes and type past the edge.
+#[test]
+fn reveal_all_shows_shapes_past_the_edge() {
+    hr_model::set_enabled(true);
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 100, "height": 80, "artboard": true, "background": "transparent"})).unwrap();
+    s.execute("shape.create", json!({"kind": "rect", "rect": [60, 20, 90, 30], "fill": "#ff0000"})).unwrap();
+    assert_eq!(s.execute("image.revealAll", json!({})).unwrap()["changed"], true);
+    let doc = &s.active().unwrap().doc;
+    let r = doc.layer(doc.artboards()[0].0).unwrap().artboard().unwrap().rect;
+    assert_eq!((r.width(), r.height()), (150, 80));
 }
