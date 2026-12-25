@@ -382,7 +382,8 @@ fn trace_layer(base: &photocraft_doc::Document, source: LayerId, params: &TraceP
         // fork(image-trace): Overlapping stacks paths that are filled whole, so only a run of one
         // look in a row joins, each path its own part (a union): joining further would drop a
         // later path under the colours between, and nested paths of one colour would cut holes.
-        let stacked = params.method == Method::Overlapping;
+        // Flat Logo stacks its shapes the same way.
+        let stacked = params.method == Method::Overlapping || params.mode == Mode::Logo;
         let mut groups: Vec<(Look, Vec<Subpath>, Option<Fill>)> = Vec::new();
         for (ti, t) in result.paths.iter().enumerate() {
             let l = look(ti, t);
@@ -858,6 +859,27 @@ mod tests {
         let d = s.active().unwrap();
         let any = d.doc.walk().iter().any(|(_, _, l)| matches!(&l.content, photocraft_doc::LayerContent::Shape(sh) if matches!(sh.fill, Some(photocraft_doc::Fill::Gradient { .. }))));
         assert!(any, "no traced gradient fill");
+    }
+
+    /// Flat Logo joined both red discs into one shape: the white ring between them went under the
+    /// big one and the small one became a hole.
+    #[test]
+    fn flat_logo_keeps_a_ring_between_two_discs_of_one_colour() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 200, "height": 200, "background": "white"})).unwrap();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        for (r, c) in [(80, "#d03020"), (55, "#ffffff"), (30, "#d03020")] {
+            s.execute("select.rect", json!({"x": 100 - r, "y": 100 - r, "width": 2 * r, "height": 2 * r, "ellipse": true})).unwrap();
+            s.execute("edit.fill", json!({"contents": "color", "color": c})).unwrap();
+        }
+        s.execute("select.deselect", json!({})).unwrap();
+        s.execute("image.trace", json!({"preset": "Flat Logo"})).unwrap();
+        let buf = photocraft_compose::flatten(&s.active().unwrap().doc);
+        let at = |x: i32| buf.px[(100 * 200 + x) as usize];
+        let (inner, ring, outer) = (at(100), at(142), at(168));
+        assert!(inner[0] > 0.7 && inner[1] < 0.3, "the small disc: {inner:?}");
+        assert!(ring[1] > 0.95 && ring[3] > 0.99, "the ring: {ring:?}");
+        assert!(outer[0] > 0.7 && outer[1] < 0.3, "the big disc: {outer:?}");
     }
 
     #[test]

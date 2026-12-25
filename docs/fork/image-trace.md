@@ -188,3 +188,5 @@ upstream's; if it changes, re-add the tab. kurbo stays at the workspace's 0.13.
 - 2026-12-12 (fix jobs): Trace as a background job with progress and Cancel; traces what you
   see (live effects included); panel Trace off when it can't trace. Clean-up model from Qualcomm AI
   Hub's official export instead of a third-party mirror, checksum-checked.
+- 2026-12-25: image Trace › Flat Logo keeps rings between shapes of the same colour (UPSTREAM.md ›
+  Fixes from the full app test).
