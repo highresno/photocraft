@@ -47,6 +47,11 @@ mod tests {
             assert!(crate::menus::is_live(&id));
             assert!(crate::menus::is_enabled(&app, &id));
             let rows: Vec<_> = items.iter().filter(|i| i.0 == id).collect();
+            // fork(toolbar): the removed tools have no row (hr_removed.rs).
+            if crate::hr_removed::tool(t) {
+                assert!(rows.is_empty());
+                continue;
+            }
             assert_eq!(rows.len(), 1);
             assert_eq!(rows[0].1, t.label());
             assert_eq!(rows[0].2, ["Tools"]);

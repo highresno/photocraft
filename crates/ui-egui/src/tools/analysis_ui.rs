@@ -598,7 +598,6 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
             readout(ui, "L1:", g("l1").map(|v| v * f));
             readout(ui, "L2:", g("l2").map(|v| v * f));
             crate::widgets::vline(ui, 22.0);
-            crate::widgets::checkbox(ui, &mut app.ui.analysis.use_measurement_scale, tl!("Use Measurement Scale"));
             let has = doc.measurement.ruler.is_some();
             // The engine decides this button's state, so it goes grey for exactly the targets
             // Straighten Layer is off for: the Background, several selected layers, a group and a

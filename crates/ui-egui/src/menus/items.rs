@@ -232,6 +232,7 @@ pub fn menu_items(app: &PhotocraftApp) -> Vec<MenuItem> {
             items.splice(last + 1..last + 1, rows);
         }
     }
+    crate::hr_removed::strip_menus(&mut items); // fork(toolbar): no Slice, Count or measurement commands
     // Edit › Keyboard Shortcuts overrides, Edit › Menus hidden items and colours.
     let prefs = app.session.prefs();
     if !prefs.shortcuts.is_empty() {

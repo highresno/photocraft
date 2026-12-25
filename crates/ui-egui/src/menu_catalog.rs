@@ -166,7 +166,7 @@ pub static CATALOG: &[(&[&str], &str, Option<&str>, &str)] = &[
     (&["Edit", "Preferences"], "Cursors…", None, "edit.preferences.cursors"),
     (&["Edit", "Preferences"], "Transparency & Gamut…", None, "edit.preferences.transparencyAndGamut"),
     (&["Edit", "Preferences"], "Units & Rulers…", None, "edit.preferences.unitsAndRulers"),
-    (&["Edit", "Preferences"], "Guides, Grid & Slices…", None, "edit.preferences.guidesGridAndSlices"),
+    (&["Edit", "Preferences"], "Guides & Grid…", None, "edit.preferences.guidesGridAndSlices"),
     (&["Edit", "Preferences"], "Plugins…", None, "edit.preferences.plugIns"),
     (&["Edit", "Preferences"], "Type…", None, "edit.preferences.type"),
     (&["Edit", "Preferences"], "Enhanced Controls…", None, "edit.preferences.enhancedControls"),

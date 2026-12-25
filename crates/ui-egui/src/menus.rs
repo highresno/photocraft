@@ -7,7 +7,7 @@ use crate::state::DialogKind;
 
 mod bar;
 mod hr_effects_layout; // fork(live-effects): UPSTREAM.md › Effects menu layout
-mod hr_adjust_menu; // fork(live-effects): UPSTREAM.md › Adjustments are live effects
+pub(crate) mod hr_adjust_menu; // fork(live-effects): UPSTREAM.md › Adjustments are live effects
 pub(crate) mod hr_effects_tabs; // fork(live-effects): UPSTREAM.md › Effects menu tabs
 pub mod enable_rules;
 mod invoke;

@@ -207,6 +207,17 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/ui-egui/src/hr_messages.rs`, `crates/ui-egui/src/canvas/canvas_overlay.rs`,
   `crates/ui-egui/src/notices.rs`, `crates/ui-egui/src/state.rs`, `crates/ui-egui/src/jobs_ui.rs`,
   `COMPONENTS.md`.
+- **The Slice, Count and Measurement tools are gone.** Made for old web pages and research.
+  hr_removed.rs is the one list; the engine keeps the commands so old files and actions work. The
+  Ruler tool stays. Files: `crates/ui-egui/src/hr_removed.rs`,
+  `crates/ui-egui/src/panels/toolbar.rs`, `crates/ui-egui/src/panels/hr_vector_toolbar.rs`,
+  `crates/ui-egui/src/input/tool_shortcuts.rs`, `crates/ui-egui/src/tools/analysis_ui.rs`,
+  `crates/ui-egui/src/tools/slice_ui.rs`, `crates/ui-egui/src/menus.rs`,
+  `crates/ui-egui/src/menus/hr_adjust_menu.rs`, `crates/ui-egui/src/menus/items.rs`,
+  `crates/ui-egui/src/menus/workspace_ui.rs`, `crates/ui-egui/src/menu_catalog.rs`,
+  `crates/ui-egui/src/preferences_submenu_tests.rs`,
+  `crates/ui-egui/src/prefs/prefs_ui/shortcuts.rs`, `crates/ui-egui/src/lib.rs`,
+  `crates/engine/src/prefs/cmds.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

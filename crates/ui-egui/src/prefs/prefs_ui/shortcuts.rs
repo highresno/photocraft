@@ -51,8 +51,7 @@ pub fn shortcut_items(app: &PhotocraftApp) -> Vec<(String, String, Vec<String>, 
     mixer.sort_by_key(|item| prefs::MIXER_BRUSH_COMMANDS.iter().position(|id| *id == item.0));
     out.extend(mixer);
     out.extend(
-        crate::state::Tool::ALL
-            .into_iter()
+        crate::hr_removed::kept_tools() // fork(toolbar)
             .map(|tool| (crate::tool_shortcuts::id(tool), tool.label().to_string(), vec!["Tools".into()], crate::tool_shortcuts::default(tool))),
     );
     for (id, label, def) in prefs::TEMPORARY_TOOLS {
@@ -351,7 +350,9 @@ pub(super) fn shortcuts_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut
         }
     }
     let needle = filter.trim();
-    egui::ScrollArea::vertical().max_height(420.0).id_salt("shortcuts-scroll").show(ui, |ui| {
+    // fork(menus-prompts): the list spans the dialog, and leaves room for OK in a low window.
+    let height = (ui.ctx().content_rect().height() - 260.0).clamp(120.0, 420.0);
+    egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).id_salt("shortcuts-scroll").show(ui, |ui| {
         let mut last_top = String::new();
         egui::Grid::new("shortcut-grid").num_columns(3).spacing([12.0, 3.0]).striped(true).show(ui, |ui| {
             for (id, label, path, def) in &items {
@@ -432,7 +433,11 @@ pub(super) fn shortcuts_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut
                     // Edit › Menus, Keyboard Shortcuts, Preferences, Save and Exit always stay (#5096).
                     let hideable = photocraft_engine::prefs::MenuCustomization::hideable(id);
                     let mut visible = !hideable || !hidden.contains(id);
-                    ui.add_enabled_ui(hideable, |ui| crate::widgets::checkbox(ui, &mut visible, tl!("Visible")));
+                    ui.add_enabled_ui(hideable, |ui| {
+                        // fork(menus-prompts): a grid cell can be narrower than the word.
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                        crate::widgets::checkbox(ui, &mut visible, tl!("Visible"))
+                    });
                     if visible {
                         hidden.retain(|h| h != id);
                     } else if !hidden.contains(id) {

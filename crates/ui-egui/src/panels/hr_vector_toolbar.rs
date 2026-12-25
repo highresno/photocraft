@@ -27,7 +27,7 @@ pub(crate) const VECTOR_SECTIONS: &[&[&[Tool]]] = &[
         &[Tool::Scale, Tool::Shear],
     ],
     &[&[Tool::Eyedropper, Tool::SwatchPicker, Tool::StylePicker, Tool::Ruler]],
-    &[&[Tool::Artboard, Tool::Slice, Tool::SliceSelect], &[Tool::Hand, Tool::RotateView], &[Tool::Zoom]],
+    &[&[Tool::Artboard], &[Tool::Hand, Tool::RotateView], &[Tool::Zoom]],
 ];
 
 /// Headings of [`VECTOR_SECTIONS`] in Edit › Toolbar.

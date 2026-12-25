@@ -247,7 +247,9 @@ fn hex(s: &str, fallback: Color32) -> Color32 {
 pub fn draw_overlay(app: &PhotocraftApp, painter: &egui::Painter, xf: &ViewXform) {
     let tool_on = is_slice_tool(app.ui.tool);
     let Some(doc) = app.session.active().map(|d| d.doc.clone()) else { return };
-    if !(tool_on || (app.ui.view.shows(app.ui.view.show.slices) && !doc.slices.is_empty())) {
+    // fork(toolbar): the Slice tools are removed and nothing could hide the outlines, so an old
+    // file's slices never show (hr_removed.rs).
+    if !tool_on {
         return;
     }
     let prefs = &app.session.prefs().guides_grid_and_slices;

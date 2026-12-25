@@ -28,7 +28,7 @@ fn preferences_submenu_reads_in_the_reference_order_with_two_separators() {
             "Cursors…",
             "Transparency & Gamut…",
             "Units & Rulers…",
-            "Guides, Grid & Slices…",
+            "Guides & Grid…",
             "Plugins…",
             "Type…",
             "Enhanced Controls…",

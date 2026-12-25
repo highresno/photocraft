@@ -184,7 +184,7 @@ pub fn specs() -> Vec<CommandSpec> {
         section!("edit.preferences.cursors", "Cursors…"),
         section!("edit.preferences.transparencyAndGamut", "Transparency & Gamut…"),
         section!("edit.preferences.unitsAndRulers", "Units & Rulers…"),
-        section!("edit.preferences.guidesGridAndSlices", "Guides, Grid & Slices…"),
+        section!("edit.preferences.guidesGridAndSlices", "Guides & Grid…"),
         section!("edit.preferences.plugIns", "Plugins…"),
         section!("edit.preferences.type", "Type…"),
         section!("edit.preferences.enhancedControls", "Enhanced Controls…"),

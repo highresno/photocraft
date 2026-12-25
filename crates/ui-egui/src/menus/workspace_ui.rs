@@ -345,15 +345,13 @@ fn custom_par(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
 
 /// The Show Extras Options… checkboxes as (field, label). The fields are the serialized
 /// [`crate::view_cmds::Show`] names, the keys the dialog is seeded with and its command accepts.
-fn extras_options() -> [(&'static str, &'static str); 13] {
+fn extras_options() -> [(&'static str, &'static str); 11] {
     [
         ("layer_edges", tl!("Layer Edges")),
         ("selection_edges", tl!("Selection Edges")),
         ("target_path", tl!("Target Path")),
         ("notes", tl!("Notes")),
         ("pixel_grid", tl!("Pixel Grid")),
-        ("slices", tl!("Slices")),
-        ("count", tl!("Count")),
         ("smart_guides", tl!("Smart Guides")),
         ("brush_preview", tl!("Brush Preview")),
         ("mesh", tl!("Mesh")),
@@ -472,11 +470,6 @@ fn dialog(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 "newWorkspace" => {
                     text(ui, &mut f, "name", tl!("Name:"));
                     ui.label(RichText::new(tl!("Capture")).color(t.text_dim).size(11.0));
-                    ui.label(
-                        RichText::new(tl!("Panel locations are saved in the workspace. Keyboard shortcuts, menus and toolbar are optional."))
-                            .color(t.text_faint)
-                            .size(10.5),
-                    );
                     check(ui, &mut f, "keyboardShortcuts", tl!("Keyboard Shortcuts"));
                     check(ui, &mut f, "menus", tl!("Menus"));
                     check(ui, &mut f, "toolbar", tl!("Toolbar"));
@@ -897,7 +890,8 @@ mod tests {
         crate::menus::invoke(&mut app, &ctx, "view.show.showExtrasOptions", json!({})).unwrap();
         let (kind, mut f) = app.ui.shell.dialog.clone().unwrap();
         // Every checkbox reads the seeded value of its flag (Selection Edges is on by default).
-        assert_eq!(extras_options().len(), f.len());
+        // Every flag has a box but the removed tools' (`hr_removed`), which keep their value.
+        assert_eq!(extras_options().len() + 2, f.len());
         for (k, _) in extras_options() {
             assert!(before[k].is_boolean(), "{k} is not a Show field");
             assert_eq!(f.get(k).and_then(Value::as_bool), before[k].as_bool(), "{k}");

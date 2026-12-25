@@ -237,3 +237,5 @@ arrow bitmap and the fading icon box; `has_box` lists the tools that get it; `ca
   toolbar, wheel and mouse buttons (leaving the Frame tool by letter now also ends its drag).
 - 2026-12-12: Preferences › Tools hides "Use Shift Key for Tool Switch" (it does nothing since
   letters enter their group and cycle, 2026-12-09); the stored value stays.
+- 2026-12-25: the Slice, Count and Measurement tools are gone (UPSTREAM.md › Fixes from the full
+  app test).

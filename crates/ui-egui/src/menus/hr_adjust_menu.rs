@@ -18,7 +18,7 @@ fn gone(id: &str) -> bool {
 }
 
 /// Drops separators that open or close a submenu or follow another one in it.
-fn tidy_separators(items: &mut Vec<MenuItem>) {
+pub(crate) fn tidy_separators(items: &mut Vec<MenuItem>) {
     let mut keep = vec![true; items.len()];
     for i in 0..items.len() {
         let Some(it) = items.get(i) else { continue };
