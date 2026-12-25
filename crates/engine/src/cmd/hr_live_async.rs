@@ -63,7 +63,24 @@ thread_local! {
     static TEST_ON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-fn enabled() -> bool {
+thread_local! {
+    /// This thread wants its renders finished when the call returns (a video export).
+    static INLINE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `f` with background renders off for this thread: every Effects stack it refreshes is final
+/// when it returns (fork(animation): exported video frames).
+pub(crate) fn inline<R>(f: impl FnOnce() -> R) -> R {
+    let was = INLINE.with(|c| c.replace(true));
+    let r = f();
+    INLINE.with(|c| c.set(was));
+    r
+}
+
+pub(crate) fn enabled() -> bool {
+    if INLINE.with(std::cell::Cell::get) {
+        return false;
+    }
     #[cfg(test)]
     if TEST_ON.with(std::cell::Cell::get) {
         return true;

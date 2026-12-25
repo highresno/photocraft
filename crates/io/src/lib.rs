@@ -1167,6 +1167,9 @@ fn checked_stages(
     ctl: &photocraft_raster::Interrupt,
     renderer: Option<&mut dyn BandRenderer>,
 ) -> Result<EncodedExport, IoError> {
+    // fork(animation): files never hold the onion skin (UPSTREAM.md › Animation mode).
+    let plain = photocraft_doc::hr_anim::without_onion(doc);
+    let doc = plain.as_ref().unwrap_or(doc);
     ctl.check().map_err(|_| IoError::Cancelled)?;
     photocraft_compose::discard_unreadable_pixel_caches();
     doc.scratch_health().map_err(IoError::Unsupported)?;

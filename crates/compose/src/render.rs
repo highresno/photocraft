@@ -203,6 +203,9 @@ pub fn band_rows_for(width: u32, requested: i32) -> i32 {
 /// the document's own profile, the one its layers were read through. A Lab document of plain
 /// layers is composited in its L, a and b ([`native_lab::flatten_lab`]).
 pub fn flatten_to_surface(doc: &Document, fmt: photocraft_color::PixelFormat, background: Option<[f32; 3]>) -> Surface {
+    // fork(animation): a flattened picture never holds the onion skin (UPSTREAM.md › Animation mode).
+    let plain = photocraft_doc::hr_anim::without_onion(doc);
+    let doc = plain.as_ref().unwrap_or(doc);
     composite_to_surface(doc, doc.bounds(), fmt, background)
 }
 

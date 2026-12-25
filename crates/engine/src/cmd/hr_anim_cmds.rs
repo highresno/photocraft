@@ -41,6 +41,11 @@ pub(crate) fn apply(doc: &mut Document) {
     stamp_clock(doc, &mut fx);
     apply_poses(doc);
     refresh_fx(doc, &fx);
+    // The app renders moved layers' Effects itself, slow ones in the background; scripts and the
+    // command line get the finished frame.
+    if !crate::cmd::hr_live_async::enabled() {
+        crate::fx_layer_cmds::refresh_all(doc);
+    }
 }
 
 /// fork(pixel-effects): effects with Animate on get the frame too (UPSTREAM.md › Camera and retro effects).
@@ -59,6 +64,9 @@ pub(crate) fn apply_plain(doc: &mut Document) {
     stamp_clock(doc, &mut fx);
     apply_poses(doc);
     refresh_fx(doc, &fx);
+    // A layer that moved, got a new drawing or lies above one shows its Effects anew: here and now,
+    // never in the background, or the frame would be written with the first frame's render.
+    crate::cmd::hr_live_async::inline(|| crate::fx_layer_cmds::refresh_all(doc));
 }
 
 /// fork(animation): re-render the Effects of layers whose animated effect values just changed
@@ -227,13 +235,16 @@ fn write_prop(doc: &mut Document, id: LayerId, prop: HrProp, v: f64) {
 
 /// Key the values an edit changed (see the module docs).
 pub(crate) fn after_edit(before: &Document, doc: &mut Document) {
+    let auto = AUTO_KEY.load(Ordering::Relaxed) && ANIMATION_MODE.load(Ordering::Relaxed);
+    key_changes(before, doc, auto, KEY_ON_CHANGE.load(Ordering::Relaxed) || auto);
+}
+
+fn key_changes(before: &Document, doc: &mut Document, auto: bool, key_changes: bool) {
     // A mask painted on a layer drawn per frame belongs to the drawing at the playhead.
     hr_anim::store_frame_masks(doc);
     let Some(t) = doc.timeline.as_ref() else { return };
     let frame = u32::try_from(t.current).unwrap_or(u32::MAX);
     let now = t.current as f64;
-    let auto = AUTO_KEY.load(Ordering::Relaxed) && ANIMATION_MODE.load(Ordering::Relaxed);
-    let key_changes = KEY_ON_CHANGE.load(Ordering::Relaxed) || auto;
     let mut sets: Vec<(LayerId, HrProp, f64)> = Vec::new();
     // A move of a layer with an original lands in its map only when written back: do that now, so
     // its position reads right.
@@ -269,11 +280,16 @@ pub(crate) fn after_edit(before: &Document, doc: &mut Document) {
         }
     }
     if auto {
+        let drawings = hr_anim::drawing_ids(doc);
         for (_, _, l) in doc.walk() {
             let Some(b) = before.layer(l.id) else { continue };
             for prop in HrProp::ALL {
                 // Position, scale and rotation start with K or Add Keyframe: a stroke also moves
                 // the centre of a layer's pixels, which is no move of the layer.
+                // A drawing's opacity is the timeline's (the onion skin), never the user's.
+                if prop == HrProp::Opacity && drawings.contains(&l.id) {
+                    continue;
+                }
                 if prop.is_pose() && hr_anim::pivot(l).is_none() && hr_anim::stored_pose(l).is_none() {
                     continue;
                 }
@@ -647,6 +663,75 @@ mod tests {
 
     fn opacity(s: &Session, layer: u64) -> f32 {
         s.active().unwrap().doc.layer(photocraft_doc::LayerId(layer)).unwrap().opacity
+    }
+
+    /// A tiny square on its own layer, for pose tests.
+    fn square(s: &mut Session) -> u64 {
+        let id = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
+        s.edit("fill", |doc, _| {
+            let photocraft_doc::LayerContent::Raster(surf) = &mut doc.layer_mut(photocraft_doc::LayerId(id)).unwrap().content else { panic!() };
+            let fmt = surf.format();
+            let r = photocraft_geom::Rect::new(4, 4, 8, 8);
+            let px: Vec<f32> = (0..16).flat_map(|_| photocraft_raster::from_rgba(&fmt, [1.0, 0.0, 0.0, 1.0])).collect();
+            surf.write_region(r, &px);
+            Ok(())
+        })
+        .unwrap();
+        id
+    }
+
+    /// An exported video stood still when the moving layer had an effect: the frame kept the first
+    /// frame's effect render.
+    #[test]
+    fn exported_frames_move_a_layer_that_has_an_effect() {
+        let (mut s, _) = session();
+        let l = square(&mut s);
+        for (frame, x) in [(0, 6.0), (20, 26.0)] {
+            s.execute("anim.setKey", json!({"layer": l, "prop": "x", "frame": frame, "value": x})).unwrap();
+        }
+        s.execute("filter.blur.gaussianBlur", json!({"layer": l, "radius": 1})).unwrap();
+        let base = crate::cmd::hr_export_cmds::snapshot(&s).unwrap();
+        let shown = |frame: usize| {
+            let mut doc = base.clone();
+            doc.timeline.as_mut().unwrap().current = frame;
+            super::apply_plain(&mut doc);
+            let layer = doc.layer(photocraft_doc::LayerId(l)).unwrap();
+            let b = layer.effects.live.as_ref().unwrap().cache.as_ref().unwrap().content_bounds();
+            f64::from(b.x0 + b.x1) / 2.0
+        };
+        assert!((shown(0) - 6.0).abs() < 1.5, "{}", shown(0));
+        assert!((shown(20) - 26.0).abs() < 1.5, "{}", shown(20));
+    }
+
+    /// Auto Key and the onion skin together left every earlier drawing at 25 % for good.
+    #[test]
+    fn auto_key_never_keys_the_onion_skin() {
+        use photocraft_doc::hr_anim;
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 32, "height": 32, "background": "transparent"})).unwrap();
+        s.execute("timeline.create", json!({"duration": 12, "fps": 12.0})).unwrap();
+        s.execute("anim.newFrameLayer", json!({})).unwrap();
+        s.execute("timeline.setFrame", json!({"frame": 4})).unwrap();
+        s.execute("anim.drawing", json!({"auto": true})).unwrap();
+        let before = (*s.active().unwrap().doc).clone();
+        let mut doc = before.clone();
+        hr_anim::apply_with(&mut doc, true);
+        let ids = hr_anim::drawing_ids(&doc);
+        assert_eq!(ids.len(), 2);
+        assert!(ids.iter().any(|id| doc.layer(*id).unwrap().opacity < 1.0), "the drawing before shows faintly");
+        super::key_changes(&before, &mut doc, true, true);
+        assert!(doc.timeline.as_ref().unwrap().hr_tracks.is_empty(), "the onion skin is no change to key");
+        let plain = hr_anim::without_onion(&doc).unwrap();
+        for id in &ids {
+            assert_eq!(plain.layer(*id).unwrap().opacity, 1.0);
+        }
+        assert_eq!(ids.iter().filter(|id| plain.layer(**id).unwrap().visible).count(), 1);
+        // A file where it was keyed before the fix plays right again.
+        for id in &ids {
+            super::set_key(doc.timeline.as_mut().unwrap(), *id, hr_anim::HrProp::Opacity, 0, 0.25);
+        }
+        hr_anim::apply_with(&mut doc, false);
+        assert!(ids.iter().all(|id| doc.layer(*id).unwrap().opacity == 1.0));
     }
 
     #[test]

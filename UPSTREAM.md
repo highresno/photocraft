@@ -40,6 +40,22 @@ asks for a round.
 
 ## Local changes
 
+### Fixes from the full app test (since 2026-12-25)
+
+The whole app was tested on 2026-12-24 (report "Testrapport og plan for hele Imagine"); Magnus
+approved fixing all of it. Each line: what changed, why, where, and what to do on a sync.
+
+- **Exported videos move layers that have effects, and onion skin no longer fades your drawings.**
+  Every exported frame kept the effect render of the first frame: each frame now re-renders the
+  Effects of what moved, on the export's own thread (hr_live_async::inline). The onion skin was
+  written into the document and Auto Key turned it into opacity keys: it is now a view only, taken
+  off before every edit (session/execute.rs), save (io checked_stages) and flatten (compose),
+  never keyed, and old files where it was keyed play right again. On sync: keep the
+  hide_onion/show_onion pair around the edit closure and the without_onion lines. Files:
+  `crates/engine/src/cmd/hr_anim_cmds.rs`, `crates/engine/src/cmd/hr_live_async.rs`,
+  `crates/engine/src/session/execute.rs`, `crates/io/src/lib.rs`, `crates/compose/src/render.rs`.
+<!-- full-test-end -->
+
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)
 (files, hook points, how to remove it); read the area doc before syncing or changing it.
 

@@ -269,3 +269,5 @@ the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr
   opens Export video; Free Transform keys Scale/Rotation of shapes, type, Smart Objects, groups.
 - 2026-12-15: keyframes for every Effect's numbers and colours (`hr_anim_params`; Properties
   fields of filters and Layer Styles are tagged through `set_fx_param_tags` / `fx_key_tag`).
+- 2026-12-25: exported videos move layers that have effects, and onion skin no longer fades your
+  drawings (UPSTREAM.md › Fixes from the full app test).

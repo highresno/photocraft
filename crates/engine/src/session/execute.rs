@@ -274,7 +274,11 @@ impl Session {
         let previous_active_layer = st.active_layer;
         let mut doc = (*before).clone();
         let mut active = st.active_layer;
+        let onion = photocraft_doc::hr_anim::hide_onion(&mut doc); // fork(animation): the onion skin is a view, never part of an edit
         let r = f(&mut doc, &mut active)?;
+        if onion {
+            photocraft_doc::hr_anim::show_onion(&mut doc);
+        }
         if let Some(restrict) = restrict {
             channel_cmds::restrict_to_color(&before, &mut doc, restrict.layer, restrict.colors)?;
         }

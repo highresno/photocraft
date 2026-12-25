@@ -720,7 +720,10 @@ pub fn apply_with(doc: &mut Document, onion: bool) {
         return;
     }
     let frame = t.current as f64;
-    let values: Vec<(LayerId, HrProp, f64)> = t.hr_tracks.iter().filter_map(|tr| tr.eval(frame).map(|v| (tr.layer, tr.prop, v))).collect();
+    // Auto Key once keyed the onion skin itself: those keys would leave drawings faint for good.
+    let drawings = drawing_ids(doc);
+    let keyed = |tr: &&HrTrack| !(tr.prop == HrProp::Opacity && drawings.contains(&tr.layer));
+    let values: Vec<(LayerId, HrProp, f64)> = t.hr_tracks.iter().filter(keyed).filter_map(|tr| tr.eval(frame).map(|v| (tr.layer, tr.prop, v))).collect();
     for (id, prop, v) in values {
         if let Some(layer) = doc.layer_mut(id) {
             prop.write(layer, v);
@@ -834,6 +837,62 @@ fn apply_frames(layers: &mut [Layer], frame: u32, onion: bool, depth: usize) {
                 m
             });
         }
+    }
+}
+
+/// fork(animation): whether a drawing somewhere in `layers` is one that `f` holds for.
+fn any_drawing(layers: &[Layer], depth: usize, f: &dyn Fn(&Layer) -> bool) -> bool {
+    layers.iter().any(|l| {
+        let Some(ch) = l.children() else { return false };
+        if is_frames(l) { ch.iter().any(|d| cell(d).is_some() && f(d)) } else { depth < 64 && any_drawing(ch, depth + 1, f) }
+    })
+}
+
+/// fork(animation): the drawings of every Drawing layer: the timeline owns their opacity and visibility.
+pub fn drawing_ids(doc: &Document) -> std::collections::HashSet<LayerId> {
+    fn rec(layers: &[Layer], depth: usize, out: &mut std::collections::HashSet<LayerId>) {
+        for l in layers {
+            let Some(ch) = l.children() else { continue };
+            if is_frames(l) {
+                out.extend(ch.iter().filter(|d| cell(d).is_some()).map(|d| d.id));
+            } else if depth < 64 {
+                rec(ch, depth + 1, out);
+            }
+        }
+    }
+    let mut out = std::collections::HashSet::new();
+    rec(&doc.layers, 0, &mut out);
+    out
+}
+
+/// fork(animation): `doc` without the onion skin: only the drawing at the playhead shows, at full
+/// strength. `None` when no onion skin shows. The onion skin is a view: edits, saved files and
+/// exports work on this (UPSTREAM.md › Animation mode).
+pub fn without_onion(doc: &Document) -> Option<Document> {
+    if doc.timeline.is_none() || !any_drawing(&doc.layers, 0, &|d| d.opacity != 1.0) {
+        return None;
+    }
+    let mut out = doc.clone();
+    hide_onion(&mut out);
+    Some(out)
+}
+
+/// fork(animation): [`without_onion`] in place. `true` when an onion skin was showing.
+pub fn hide_onion(doc: &mut Document) -> bool {
+    let Some(t) = &doc.timeline else { return false };
+    let shown = any_drawing(&doc.layers, 0, &|d| d.visible && d.opacity == ONION);
+    if any_drawing(&doc.layers, 0, &|d| d.opacity != 1.0) {
+        let frame = u32::try_from(t.current).unwrap_or(u32::MAX);
+        apply_frames(&mut doc.layers, frame, false, 0);
+    }
+    shown
+}
+
+/// fork(animation): show the drawings before and after the playhead's faintly again.
+pub fn show_onion(doc: &mut Document) {
+    if let Some(t) = &doc.timeline {
+        let frame = u32::try_from(t.current).unwrap_or(u32::MAX);
+        apply_frames(&mut doc.layers, frame, true, 0);
     }
 }
 
