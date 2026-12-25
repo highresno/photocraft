@@ -54,6 +54,8 @@ fn main() {
     let cases = [
         ("24 MP to 90 % width (P28, proxy rows)", 6000, 4000, 5400, 4000),
         ("24 MP to 90 % height (transposed, proxy rows)", 6000, 4000, 6000, 3600),
+        ("24 MP to 110 % width (proxy rows)", 6000, 4000, 6600, 4000),
+        ("24 MP to 110 % height (transposed, proxy rows)", 6000, 4000, 6000, 4400),
         ("5.4 MP to 90 % width (exact)", 3000, 1800, 2700, 1800),
         ("1.5 MP to 70 % width (exact)", 1500, 1000, 1050, 1000),
     ];

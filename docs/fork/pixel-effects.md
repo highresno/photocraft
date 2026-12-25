@@ -344,3 +344,5 @@ with `"destructive": true` edits pixels.
   Fixes from the full app test).
 - 2026-12-25: flame and Tree move with their layer, and Wave no longer brings in the far side
   (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: content-Aware Scale enlarges large images in seconds (UPSTREAM.md › Fixes from the
+  full app test).

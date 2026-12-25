@@ -517,48 +517,47 @@ pub fn carve_width_with(w: usize, h: usize, ch: usize, img: &[f32], protect: Opt
     let mut prot = protect.map(<[f32]>::to_vec);
     while cw < new_w {
         let k = (new_w - cw).min((cw / 2).max(1));
-        // Find k seams on a shrinking copy, mapping each back to original columns.
-        let mut carver = Carver::new(cw, h, ch, &cur, prot.as_deref());
-        let mut dup: Vec<Vec<usize>> = vec![Vec::with_capacity(k); h];
-        for _ in 0..k {
-            // A 1 px wide image's only seam is its one column: take it, so it is duplicated.
-            if carver.cw == 0 {
-                break;
+        let progress = |done: usize| ctl.progress((cw + done).saturating_sub(w) as f32 / seams);
+        let mut dup: Vec<Vec<usize>>;
+        if h >= PROXY_SHRINK_MIN_HEIGHT && k >= PROXY_SHRINK_MIN_SEAMS {
+            // fork(pixel-effects): a large image finds its seams on averaged rows, like shrinking does.
+            let found = ProxySeams::find(cw, h, ch, &cur, prot.as_deref(), k, ctl, &progress)?;
+            dup = vec![Vec::new(); h];
+            for (y, d) in dup.iter_mut().enumerate() {
+                found.columns(y, d);
             }
-            ctl.check()?;
-            ctl.progress((cw + (cw - carver.cw)).saturating_sub(w) as f32 / seams);
-            for (d, x) in dup.iter_mut().zip(carver.remove_seam()) {
-                d.push(x);
+        } else {
+            // Find k seams on a shrinking copy, mapping each back to original columns.
+            let mut carver = Carver::new(cw, h, ch, &cur, prot.as_deref());
+            dup = vec![Vec::with_capacity(k); h];
+            for _ in 0..k {
+                // A 1 px wide image's only seam is its one column: take it, so it is duplicated.
+                if carver.cw == 0 {
+                    break;
+                }
+                ctl.check()?;
+                progress(cw - carver.cw);
+                for (d, x) in dup.iter_mut().zip(carver.remove_seam()) {
+                    d.push(x);
+                }
             }
+            dup.iter_mut().for_each(|d| d.sort_unstable());
         }
-        let added = dup[0].len();
+        let added = dup.first().map_or(0, Vec::len);
         if added == 0 {
             break;
         }
         let nw = cw + added;
-        let mut out = Vec::with_capacity(nw * h * ch);
-        let mut nprot = prot.as_ref().map(|_| Vec::with_capacity(nw * h));
-        for (y, d) in dup.iter_mut().enumerate() {
-            d.sort_unstable();
-            let row = &cur[y * cw * ch..(y + 1) * cw * ch];
-            let mut di = 0;
-            for x in 0..cw {
-                out.extend_from_slice(&row[x * ch..(x + 1) * ch]);
-                if let (Some(np), Some(p)) = (nprot.as_mut(), prot.as_ref()) {
-                    np.push(p[y * cw + x]);
-                }
-                while di < d.len() && d[di] == x {
-                    let xr = (x + 1).min(cw - 1);
-                    for c in 0..ch {
-                        out.push((row[x * ch + c] + row[xr * ch + c]) * 0.5);
-                    }
-                    if let (Some(np), Some(p)) = (nprot.as_mut(), prot.as_ref()) {
-                        np.push(p[y * cw + x]);
-                    }
-                    di += 1;
-                }
-            }
-        }
+        let mut out = vec![0.0f32; nw * h * ch];
+        duplicate(&cur, cw, ch, &dup, &mut out, |row, x, c| {
+            let xr = (x + 1).min(cw - 1);
+            (row[x * ch + c] + row[xr * ch + c]) * 0.5
+        });
+        let nprot = prot.as_ref().map(|p| {
+            let mut np = vec![0.0f32; nw * h];
+            duplicate(p, cw, 1, &dup, &mut np, |row, x, _| row[x]);
+            np
+        });
         cur = out;
         prot = nprot;
         cw = nw;
@@ -566,50 +565,100 @@ pub fn carve_width_with(w: usize, h: usize, ch: usize, img: &[f32], protect: Opt
     Ok(cur)
 }
 
-/// Find large-image seams on vertically averaged rows, then apply those paths to the original
-/// pixels. The proxy has the same width, so each seam still removes exactly one source pixel per
-/// row. Keeping output pixels at full resolution avoids the quality loss of resizing the result;
-/// only the seam decisions use the coarser vertical signal. Small operations retain the exact
-/// full-resolution algorithm above.
-fn carve_width_proxy_height(w: usize, h: usize, ch: usize, img: &[f32], protect: Option<&[f32]>, new_w: usize, ctl: &Interrupt) -> Result<Vec<f32>, Cancelled> {
-    let step = h.div_ceil(SEAM_SEARCH_MAX_HEIGHT);
-    let proxy_h = h.div_ceil(step);
-    let row_len = w * ch;
-    let proxy = average_rows(img, row_len, h, step);
-    let proxy_protect = protect.map(|mask| average_rows(mask, w, h, step));
+/// `img` (`w × ch` values per row) with, in each row, an extra pixel after every column `dup` lists
+/// for it (rising): `extra(row, x, c)` is channel `c` of the one after column `x`. Every row of `dup`
+/// has the same length, so `out`'s rows are equally wide.
+fn duplicate(img: &[f32], w: usize, ch: usize, dup: &[Vec<usize>], out: &mut [f32], extra: impl Fn(&[f32], usize, usize) -> f32 + Sync) {
+    let row_len = (w + dup.first().map_or(0, Vec::len)) * ch;
+    let fill = |((out, row), d): ((&mut [f32], &[f32]), &Vec<usize>)| {
+        let (mut from, mut at) = (0, 0);
+        for &x in d {
+            let run = (x + 1).saturating_sub(from) * ch;
+            out[at..at + run].copy_from_slice(&row[from * ch..from * ch + run]);
+            (from, at) = (x + 1, at + run);
+            for c in 0..ch {
+                out[at + c] = extra(row, x, c);
+            }
+            at += ch;
+        }
+        out[at..].copy_from_slice(&row[from * ch..]);
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use rayon::prelude::*;
+        out.par_chunks_exact_mut(row_len).zip(img.par_chunks_exact(w * ch)).zip(dup.par_iter()).for_each(fill);
+    }
+    #[cfg(target_arch = "wasm32")]
+    out.chunks_exact_mut(row_len).zip(img.chunks_exact(w * ch)).zip(dup).for_each(fill);
+}
 
-    let seam_count = w - new_w;
-    let mut carver = Carver::new(w, proxy_h, ch, &proxy, proxy_protect.as_deref());
-    let mut removed = Vec::with_capacity(seam_count);
-    while carver.cw > new_w {
-        ctl.check()?;
-        removed.push(carver.remove_seam());
-        ctl.progress(removed.len() as f32 / seam_count as f32);
+/// The lowest seams of a large image, found on vertically averaged rows (the proxy). It has the
+/// image's width, so each seam still takes exactly one source pixel per row; only the choice of
+/// seams uses the coarser vertical signal.
+struct ProxySeams {
+    w: usize,
+    count: usize,
+    step: usize,
+    /// Per proxy row, the columns the seams take, rising.
+    by_row: Vec<Vec<usize>>,
+}
+
+impl ProxySeams {
+    /// Finds `count` seams (fewer than `w`). `progress` gets the number found so far.
+    #[allow(clippy::too_many_arguments)]
+    fn find(
+        w: usize,
+        h: usize,
+        ch: usize,
+        img: &[f32],
+        protect: Option<&[f32]>,
+        count: usize,
+        ctl: &Interrupt,
+        progress: &dyn Fn(usize),
+    ) -> Result<Self, Cancelled> {
+        let step = h.div_ceil(SEAM_SEARCH_MAX_HEIGHT);
+        let proxy = average_rows(img, w * ch, h, step);
+        let proxy_protect = protect.map(|mask| average_rows(mask, w, h, step));
+        let proxy_h = h.div_ceil(step);
+        let mut carver = Carver::new(w, proxy_h, ch, &proxy, proxy_protect.as_deref());
+        let mut by_row = vec![Vec::with_capacity(count); proxy_h];
+        for done in 0..count {
+            ctl.check()?;
+            for (row, x) in by_row.iter_mut().zip(carver.remove_seam()) {
+                row.push(x);
+            }
+            progress(done + 1);
+        }
+        by_row.iter_mut().for_each(|r| r.sort_unstable());
+        Ok(Self { w, count, step, by_row })
     }
 
-    let mut removed_by_row = Vec::with_capacity(proxy_h);
-    for proxy_y in 0..proxy_h {
-        let mut columns: Vec<usize> = removed.iter().map(|path| path[proxy_y]).collect();
-        columns.sort_unstable();
-        removed_by_row.push(columns);
-    }
-    // Each full-resolution row removes the columns interpolated between its two proxy rows'.
-    let rebuild = |columns: &mut Vec<usize>, (y, out): (usize, &mut [f32])| -> Result<(), Cancelled> {
-        ctl.check()?;
-        let proxy_y = (y / step).min(proxy_h - 1);
-        let next_proxy_y = (proxy_y + 1).min(proxy_h - 1);
-        let blend = (y % step) as f32 / step as f32;
-        let lower = &removed_by_row[proxy_y];
-        let upper = &removed_by_row[next_proxy_y];
+    /// The columns of image row `y`, rising strictly: interpolated between its two proxy rows'.
+    fn columns(&self, y: usize, columns: &mut Vec<usize>) {
+        let last = self.by_row.len().saturating_sub(1);
+        let proxy_y = (y / self.step).min(last);
+        let blend = (y % self.step) as f32 / self.step as f32;
+        let (lower, upper) = (&self.by_row[proxy_y], &self.by_row[(proxy_y + 1).min(last)]);
         columns.clear();
         let mut min_x = 0;
-        for i in 0..seam_count {
+        for i in 0..self.count {
             let interpolated = lower[i] as f32 + (upper[i] as f32 - lower[i] as f32) * blend;
-            let max_x = w - (seam_count - i);
+            let max_x = self.w - (self.count - i);
             let x = (interpolated.round() as usize).clamp(min_x, max_x);
             columns.push(x);
             min_x = x.saturating_add(1);
         }
+    }
+}
+
+/// Shrinks a large image along [`ProxySeams`], on the original pixels: that avoids the quality loss
+/// of resizing the result. Small operations retain the exact full-resolution algorithm above.
+fn carve_width_proxy_height(w: usize, h: usize, ch: usize, img: &[f32], protect: Option<&[f32]>, new_w: usize, ctl: &Interrupt) -> Result<Vec<f32>, Cancelled> {
+    let (row_len, seam_count) = (w * ch, w - new_w);
+    let found = ProxySeams::find(w, h, ch, img, protect, seam_count, ctl, &|n| ctl.progress(n as f32 / seam_count as f32))?;
+    let rebuild = |columns: &mut Vec<usize>, (y, out): (usize, &mut [f32])| -> Result<(), Cancelled> {
+        ctl.check()?;
+        found.columns(y, columns);
         // The columns rise strictly within the row: copy the runs between them.
         let row = &img[y * row_len..(y + 1) * row_len];
         let (mut from, mut at) = (0, 0);

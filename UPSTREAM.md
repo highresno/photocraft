@@ -192,6 +192,9 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   Files: `crates/ui-egui/src/panels/hr_transform_panel.rs`.
 - **AI models give their memory back after two minutes, so effects stay fast.** They held up to 12
   GB until the app closed. Files: `crates/ml`.
+- **Content-Aware Scale enlarges large images in seconds.** Enlarging found every seam at full
+  height; it uses the averaged rows shrinking already used. Files: `crates/algo/src/seam.rs`,
+  `crates/algo/src/seam/tests.rs`, `crates/algo/examples/bench_seam_cas.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

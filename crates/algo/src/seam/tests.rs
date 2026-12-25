@@ -548,6 +548,25 @@ fn tall_proxy_output_bits_are_pinned() {
 
 const TALL_PINNED: [u64; 5] = [0x5657_83ac_cb26_56a5, 0x81a6_b5f7_e299_fdfb, 0xcdf2_9df9_9b83_def5, 0xa713_544a_4dcc_d8d8, 0x3557_de9f_ffb0_881e];
 
+/// fork(pixel-effects): a tall image enlarged on averaged rows keeps every original pixel, in order,
+/// and leaves protected columns alone.
+#[test]
+fn tall_enlarging_keeps_every_pixel() {
+    let (w, h, nw) = (160usize, PROXY_SHRINK_MIN_HEIGHT, 230usize);
+    // Rising values, so an added pixel (the mean of its neighbours) can be told from the originals.
+    let img: Vec<f32> = (0..h).flat_map(|_| (0..w).map(|x| x as f32)).collect();
+    let protect: Vec<f32> = (0..h).flat_map(|_| (0..w).map(|x| if x < 40 { 1.0 } else { 0.0 })).collect();
+    let out = carve(w, h, 1, &img, Some(&protect), nw, h);
+    assert_eq!(out.len(), nw * h);
+    for row in out.chunks_exact(nw) {
+        assert!(row.is_sorted());
+        let mut distinct: Vec<f32> = row.iter().copied().filter(|v| v.fract() == 0.0).collect();
+        distinct.dedup();
+        assert_eq!(distinct.len(), w);
+        assert!(row[..40].iter().enumerate().all(|(x, v)| *v == x as f32), "protected columns stay");
+    }
+}
+
 #[test]
 fn one_pixel_lines_enlarge_by_repeating() {
     // Width 1 has no seam to spare: its one column is repeated. Height 1 likewise (through
