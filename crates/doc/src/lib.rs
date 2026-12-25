@@ -20,6 +20,7 @@ pub mod hr_effect_layer; // fork(live-effects): UPSTREAM.md › Adjustment Layer
 pub mod hr_builds; // fork(smart-objects-io): UPSTREAM.md › Imagine files (.imagine) with build stamp
 pub mod hr_anim_params; // fork(animation, live-effects): UPSTREAM.md › Keyframes for every Effect
 pub mod hr_fill; // fork(live-effects): UPSTREAM.md › Fill hides the layer, not its Effects
+pub mod hr_variants; // fork(generative-fill): UPSTREAM.md › Fixes from the full app test
 pub mod hr_mask_frames; // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
 pub mod hr_overlays; // fork(guides-fields-text): UPSTREAM.md › Grid overlays
 pub mod hr_width; // fork(vector-tools): UPSTREAM.md › Width tool (variable stroke width)
@@ -763,6 +764,8 @@ pub struct Layer {
     pub hr_shy: bool,
     /// fork(animation): Mask per Frame cells (UPSTREAM.md › Animation mode); empty = one mask on every frame.
     pub hr_mask_frames: Vec<hr_mask_frames::HrMaskCell>,
+    /// fork(generative-fill): a Generative layer's variants.
+    pub hr_variants: Option<Arc<hr_variants::HrVariants>>,
 }
 
 impl Layer {
@@ -801,6 +804,7 @@ impl Layer {
             hr_xform: None,
             hr_shy: false,
             hr_mask_frames: Vec::new(),
+            hr_variants: None,
         }
     }
     pub fn raster(name: impl Into<String>, format: PixelFormat) -> Self {
@@ -1130,6 +1134,9 @@ pub struct Document {
     /// fork(guides-fields-text): the overlays Grid shows (UPSTREAM.md › Grid overlays). Saved with the
     /// file; outside history (undo keeps the current ones, see `Session::undo`).
     pub hr_overlays: hr_overlays::Overlays,
+    /// fork(layers-panel): the selected layers as the file was saved, the active one first. Filled in
+    /// only for a save (`DocState::doc_to_save`) and emptied when the file opens; no part of an edit.
+    pub hr_selected: Vec<LayerId>,
 }
 
 /// The encoder settings a document's file was opened or saved with: what File › Save and the
@@ -1207,6 +1214,7 @@ impl Document {
             file_encoding: FileEncoding::default(),
             hr_origin: [0, 0],
             hr_overlays: hr_overlays::Overlays::default(),
+            hr_selected: Vec::new(),
         }
     }
 

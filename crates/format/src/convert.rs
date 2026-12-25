@@ -237,6 +237,7 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
         hr_xform: hr_xform_m(l, sink), // fork(transform): UPSTREAM.md › Non-destructive layer transforms
         hr_shy: l.hr_shy,              // fork(layers-panel): UPSTREAM.md › Shy layers
         hr_mask_frames: hr_mask_frames_m(l, sink), // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
+        hr_variants: l.hr_variants.as_ref().map(|v| crate::manifest::VariantsM { seed: v.seed, images: v.images.iter().map(|i| sink.blob(i)).collect() }), // fork(generative-fill)
     }
 }
 
@@ -328,6 +329,7 @@ pub(crate) fn doc_m(d: &Document, sink: &mut dyn Sink) -> Result<DocM> {
         hr_overlays: d.hr_overlays.clone(), // fork(guides-fields-text): UPSTREAM.md › Grid overlays
         hr_overlay_image: d.hr_overlays.image.as_ref().filter(|i| !i.bytes.is_empty()).map(|i| sink.blob(&i.bytes)),
         slices: d.slices.clone(),
+        hr_selected: d.hr_selected.iter().map(|id| id.0).collect(), // fork(layers-panel)
     })
 }
 
@@ -482,6 +484,14 @@ impl Loader<'_> {
             out.push(photocraft_doc::hr_mask_frames::HrMaskCell::new(c.start, c.len, mask));
         }
         Ok(out)
+    }
+
+    /// fork(generative-fill): a Generative layer's variants.
+    fn hr_variants(&mut self, m: &crate::manifest::LayerM) -> Result<Option<Arc<photocraft_doc::hr_variants::HrVariants>>> {
+        use photocraft_doc::hr_variants::{HrVariants, MAX, MAX_BYTES};
+        let Some(v) = &m.hr_variants else { return Ok(None) };
+        let images = v.images.iter().take(MAX).map(|h| self.fetch.blob_bounded(h, MAX_BYTES)).collect::<Result<_>>()?;
+        Ok(Some(Arc::new(HrVariants { seed: v.seed, images })))
     }
 
     /// fork(live-effects): the live stages' own masks (UPSTREAM.md › Live Effects).
@@ -713,6 +723,7 @@ impl Loader<'_> {
             xmp: m.xmp.as_deref().map(Arc::from),
             hr_xform,
             hr_shy: m.hr_shy, // fork(layers-panel): UPSTREAM.md › Shy layers
+            hr_variants: self.hr_variants(m)?, // fork(generative-fill)
             hr_mask_frames: self.hr_mask_frames(m)?, // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
         })
     }
@@ -843,6 +854,7 @@ impl Loader<'_> {
             timeline,
             file_encoding: m.file_encoding,
             hr_overlays: self.hr_overlays(m)?, // fork(guides-fields-text): UPSTREAM.md › Grid overlays
+            hr_selected: m.hr_selected.iter().filter_map(|raw| if self.preserve_ids { Some(LayerId(*raw)) } else { self.id_map.get(raw).copied() }).collect(), // fork(layers-panel)
             hr_origin: [0, 0], // fork(artboards): not saved (UPSTREAM.md › Artboards past the top and left)
             layer_comps,
             last_applied_comp: m.last_applied_comp,

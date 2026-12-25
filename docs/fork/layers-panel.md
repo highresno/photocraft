@@ -200,3 +200,5 @@ Slug: `layers-panel` · Code tag: `fork(layers-panel)` · Last reviewed: 2026-12
 - 2026-12-12: area review: tags, this doc, count fixed to match the list.
 - 2026-12-12: Panel Options › Thumbnail Contents and the panel menu's Clip Thumbnails to Layer
   Bounds are hidden (thumbnails always frame the layer's pixels), like the right-click choices.
+- 2026-12-25: the selected layers are remembered in the file (UPSTREAM.md › Fixes from the full
+  app test).

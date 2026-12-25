@@ -97,6 +97,9 @@ pub struct DocM {
     pub hr_overlays: photocraft_doc::hr_overlays::Overlays,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hr_overlay_image: Option<Hash>,
+    /// fork(layers-panel): the selected layers, the active one first; missing in older files.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hr_selected: Vec<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -265,6 +268,16 @@ pub struct LayerM {
     /// fork(animation): Mask per Frame cells (UPSTREAM.md › Animation mode); missing in older files = none.
     #[serde(default, skip_serializing_if = "Vec::is_empty", rename = "hrMaskFrames")]
     pub hr_mask_frames: Vec<MaskCellM>,
+    /// fork(generative-fill): a Generative layer's variants; missing in older files = none.
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "hrVariants")]
+    pub hr_variants: Option<VariantsM>,
+}
+
+/// fork(generative-fill): [`photocraft_doc::hr_variants::HrVariants`], each picture a blob.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VariantsM {
+    pub seed: u64,
+    pub images: Vec<Hash>,
 }
 
 /// fork(animation): one Mask per Frame cell: its frames and its mask (none = no mask there).

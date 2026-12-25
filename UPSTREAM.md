@@ -177,6 +177,10 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/timeline_cmds.rs`, `crates/ui-egui/src/panels/hr_anim.rs`,
   `crates/engine/src/doc_state.rs`, `crates/engine/src/session`,
   `crates/engine/src/hr_doc_state_tests.rs`, `crates/engine/src/lib.rs`.
+- **The selected layers are remembered in the file.** A reopened or recovered file starts with the
+  layers that were selected when it was saved. Files: `crates/doc/src/lib.rs`, `crates/format`,
+  `crates/engine/src/cmd/layer_multi_cmds/damage.rs`, `crates/ui-egui/src/prefs/prefs_ui/save.rs`,
+  `crates/doc/src/hr_variants.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

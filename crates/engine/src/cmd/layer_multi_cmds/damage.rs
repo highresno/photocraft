@@ -191,6 +191,7 @@ fn layer_pixels_cmp(a: &Layer, b: &Layer, surf: SurfaceCmp) -> bool {
         xmp: _,
         hr_xform: _, // fork(transform): the original isn't drawn
         hr_shy: _,   // fork(layers-panel): panel-only (UPSTREAM.md › Shy layers)
+        hr_variants: _, // fork(generative-fill): what shows is in `content`
         hr_mask_frames: _, // fork(animation): the frame's mask is in `mask` (UPSTREAM.md › Animation mode)
     } = a;
     *id == b.id
@@ -276,6 +277,7 @@ fn doc_pixels_equal(a: &Document, b: &Document) -> bool {
         file_encoding: _,
         hr_origin: _,
         hr_overlays: _, // fork(guides-fields-text): a view aid, never pixels
+        hr_selected: _, // fork(layers-panel)
     } = a;
     *size == b.size
         && resolution_dpi.to_bits() == b.resolution_dpi.to_bits()
@@ -426,6 +428,7 @@ pub fn selection_only_change(a: &Document, b: &Document) -> bool {
         file_encoding,
         hr_origin,
         hr_overlays: _, // fork(guides-fields-text): outside history and the saved state
+        hr_selected: _, // fork(layers-panel)
     } = a;
     // The ignored fields above are the pixel ones `pixels_equal_with` already compares.
     pixels_equal_with(a, b, video_frames_equal)
