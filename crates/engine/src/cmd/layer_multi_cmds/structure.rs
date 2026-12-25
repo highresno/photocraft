@@ -284,6 +284,7 @@ pub fn duplicate_selected(s: &mut Session, in_place: bool, label: &str) -> Resul
                 let (dx, dy) = crate::artboard_cmds::place_copy(doc, nid)?;
                 shift = (shift.0.saturating_add(dx), shift.1.saturating_add(dy));
             }
+            crate::cmd::hr_anim_map::copy_tracks(doc, None, id, nid); // fork(animation): the copy moves too
             if Some(id) == old_active {
                 new_active = Some(nid);
             }

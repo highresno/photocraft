@@ -307,11 +307,13 @@ pub(super) fn convert(s: &mut Session, p: &Value) -> Result<Value> {
         // As with Group Layers, place the result in the top selected root's parent. Insert
         // before removal so paths shifting in other parents cannot discard unselected content.
         doc.insert_above(Some(top), so);
+        let mut was = None;
         for id in &ids {
-            doc.remove(*id).ok_or(EngineError::NoLayer(*id))?;
+            was = Some(doc.remove(*id).ok_or(EngineError::NoLayer(*id))?);
         }
-        if let [only] = ids[..] {
-            retarget_layer_refs(doc, only, new_id);
+        if let ([only], Some(was)) = (&ids[..], &was) {
+            retarget_layer_refs(doc, *only, new_id);
+            crate::cmd::hr_anim_map::hand_over(doc, was, new_id); // fork(animation): the motion goes on on the Smart Object
         }
         if moved {
             refresh_or_fail(doc, new_id)?; // fork(smart-objects-io, live-effects): render the moved effects on the Smart Object
@@ -361,6 +363,7 @@ pub(super) fn via_copy(s: &mut Session, p: &Value) -> Result<Value> {
         }
         detach_psd(&mut copy);
         let new_id = doc.insert_above(Some(id), copy);
+        crate::cmd::hr_anim_map::copy_tracks(doc, None, id, new_id); // fork(animation): the copy moves too
         *active = Some(new_id);
         Ok(json!({"layer": new_id.0}))
     })

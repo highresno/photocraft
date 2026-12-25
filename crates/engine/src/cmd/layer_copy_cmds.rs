@@ -329,6 +329,11 @@ fn copy_to_document(s: &mut Session, p: &Value) -> Result<Value> {
             new.push(id);
         }
         *active = above;
+        if !selection_only {
+            for (from, to) in ids.iter().zip(&new) {
+                crate::cmd::hr_anim_map::copy_tracks(doc, Some(&sdoc), *from, *to); // fork(animation): with its keys
+            }
+        }
         // Copied groups keep their own depth: repeated copies would otherwise nest without end.
         crate::layer_multi_cmds::check_group_depth(doc, "Copy Layers")?;
         Ok(new)
@@ -405,6 +410,13 @@ pub(crate) fn duplicate_to_new_document(s: &mut Session, p: &Value) -> Result<Va
     // Its own Basic Paragraph is the source's: type that inherits from it must not gain overrides.
     nd.text_styles.basic.clone_from(&sdoc.text_styles.basic);
     let new_ids: Vec<LayerId> = nd.layers.iter().map(|l| l.id).collect();
+    // fork(animation): an animated layer keeps moving in its new document.
+    if let Some(t) = sdoc.timeline.as_ref().filter(|t| !t.hr_tracks.is_empty()) {
+        nd.timeline = Some(photocraft_doc::Timeline { hr_tracks: Vec::new(), ..t.clone() });
+        for (from, to) in ids.iter().zip(&new_ids) {
+            crate::cmd::hr_anim_map::copy_tracks(&mut nd, Some(&sdoc), *from, *to);
+        }
+    }
     let index = s.add_document(nd, None);
     if let (Some(name), [id]) = (typed, new_ids.as_slice()) {
         crate::type_cmds::note_typed_name(s, *id, &name);

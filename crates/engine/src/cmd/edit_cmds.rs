@@ -119,6 +119,7 @@ fn whole_layer(d: &crate::DocState, id: LayerId) -> Option<Box<Document>> {
     let l = d.doc.layer(id).filter(|_| takes_whole(d, id))?;
     let mut copies = scratch_doc(&d.doc);
     copies.layers.push(l.clone());
+    copies.timeline.clone_from(&d.doc.timeline); // fork(animation): Paste brings the keys along
     Some(Box::new(copies))
 }
 
@@ -149,6 +150,7 @@ fn whole_layers(d: &crate::DocState, ids: &[LayerId]) -> Option<Box<Document>> {
         }
         copies.layers.push(l);
     }
+    copies.timeline.clone_from(&d.doc.timeline); // fork(animation): Paste brings the keys along
     Some(Box::new(copies))
 }
 
@@ -721,6 +723,9 @@ fn paste_layers(s: &mut Session, layers: &Document, dx: i32, dy: i32, board: Opt
                 join_board(doc, id, b, clipped);
             }
         }
+        for (src, &(id, _)) in layers.layers.iter().zip(&pasted) {
+            crate::cmd::hr_anim_map::copy_tracks(doc, Some(layers), src.id, id); // fork(animation): with its keys
+        }
         crate::cmd::layer_multi_cmds::check_group_depth(doc, "Paste")?;
         doc.selection = None;
         let id = active.ok_or(EngineError::Other("nothing to paste".into()))?;
@@ -856,6 +861,7 @@ fn layer_via(s: &mut Session, cut: bool) -> Result<Value> {
             let nid = doc.insert_above(Some(id), dup);
             // A lone copy joins its original's link group, as in the reference application (#11217).
             crate::layer_multi_cmds::relink_copies(doc, &[nid])?;
+            crate::cmd::hr_anim_map::copy_tracks(doc, None, id, nid); // fork(animation): the copy moves too
             *active = Some(nid);
             Ok(nid)
         })?;

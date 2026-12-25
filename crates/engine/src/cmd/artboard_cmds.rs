@@ -610,6 +610,9 @@ fn add_beside(s: &mut Session, p: &Value) -> Result<Value> {
             doc.insert_above(Some(id), g)
         };
         let fitted = fit_canvas(doc);
+        if duplicate {
+            crate::cmd::hr_anim_map::copy_tracks(doc, None, id, nid); // fork(animation): the copy moves too
+        }
         *active = Some(nid);
         Ok((nid, rect, fitted))
     })?;

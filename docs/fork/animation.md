@@ -275,3 +275,5 @@ the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr
   Fixes from the full app test).
 - 2026-12-25: image Size, Rotate Canvas and Flip Canvas keep animated layers on their path
   (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: copied layers and new Smart Objects keep their animation (UPSTREAM.md › Fixes from
+  the full app test).

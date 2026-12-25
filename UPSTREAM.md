@@ -116,6 +116,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   mapped with the picture (hr_anim_map). Files: `crates/engine/src/cmd/hr_anim_map.rs`,
   `crates/engine/src/cmd/hr_anim_map`, `crates/engine/src/hr_xform.rs`,
   `crates/engine/src/canvas_geom.rs`, `crates/engine/src/cmd/mode_cmds.rs`.
+- **Copied layers and new Smart Objects keep their animation.** Ctrl+J dropped the keys and
+  Convert to Smart Object froze the movement. Files: `crates/engine/src/cmd.rs`,
+  `crates/engine/src/cmd/artboard_cmds.rs`, `crates/engine/src/cmd/layer_multi_cmds/moves.rs`,
+  `crates/engine/src/cmd/layer_multi_cmds/structure.rs`, `crates/engine/src/cmd/edit_cmds.rs`,
+  `crates/engine/src/cmd/layer_copy_cmds.rs`, `crates/engine/src/cmd/smart_cmds/placing.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

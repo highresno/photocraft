@@ -875,6 +875,9 @@ fn apply_move(doc: &mut Document, moved_ids: &[LayerId], target: LayerId, pos: &
     }
     crate::background_cmds::keep_background_at_bottom(background, doc)?;
     crate::clip_group::settle(doc, landed, &before, false);
+    for (&from, &to) in moved_ids.iter().zip(&copies) {
+        crate::cmd::hr_anim_map::copy_tracks(doc, None, from, to); // fork(animation): the copies move too
+    }
     Ok(copies)
 }
 

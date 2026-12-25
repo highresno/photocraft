@@ -116,6 +116,7 @@ pub mod layer_label_cmds; // fork: UPSTREAM.md › Shy layers
 // fork(live-effects): After Effects-style effect layers (UPSTREAM.md › Effect layers).
 pub mod fx_layer_cmds;
 pub mod hr_anim_cmds; // fork(animation): Animation mode
+pub(crate) mod hr_anim_map; // fork(animation): keys follow the document and copies
 pub mod hr_apply_effects; // fork(vector-effects): Apply All Effects
 pub mod hr_export_cmds; // fork(animation): Animation mode › video export
 pub(crate) mod hr_flare_follow; // fork(pixel-effects): effect points follow their layer
@@ -231,6 +232,7 @@ pub use layer_params::blend_from_str;
 pub(crate) use layer_params::{NEW_LAYER_PATH, explicit_layer, layer_listing, layer_panel_option, layer_param, mask_at_depth, mask_new_layer, selection_mask};
 pub(crate) use layer_references::{recorded_drop, recorded_layer};
 use ops::{arrange, clear_mask, merge_group, move_mask, set_mask, set_mask_and_deselect};
+pub use ops::arrange_at_end; // fork(menus-prompts): greys Bring Forward and Send Backward at the ends
 pub(crate) use ops::{layer_copy, translate_layer, translate_layer_wrapped};
 use params::{bad, set_clipped};
 pub(crate) use params::{check_f32_values, cmyk_param, color_param, int, int_i32, parse_hex, u32_id, u32_id_param};
@@ -671,6 +673,7 @@ fn build() -> Vec<CommandSpec> {
                     if !in_place {
                         shift = crate::artboard_cmds::place_copy(doc, nid)?;
                     }
+                    crate::cmd::hr_anim_map::copy_tracks(doc, None, id, nid); // fork(animation): the copy moves too
                     *active = Some(nid);
                     Ok(nid)
                 })?;
