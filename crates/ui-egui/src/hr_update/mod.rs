@@ -131,13 +131,16 @@ fn now_unix() -> i64 {
 impl Hr {
     fn from_env() -> Option<Box<Self>> {
         let home = PathBuf::from(std::env::var_os("PHOTOCRAFT_HR_HOME")?);
-        let state = match State::load(&home) {
-            Ok(s) => s,
-            Err(e) => {
-                log::warn!("Updates: {e}");
-                return None;
-            }
-        };
+        let mut state = State::load(&home).unwrap_or_else(|e| {
+            // fork(updater): a damaged file costs the history, never the update button.
+            log::warn!("Updates: {e}");
+            State::default()
+        });
+        if state.installed.commit.is_empty()
+            && let Some(sha) = photocraft_engine::build_info::git_sha()
+        {
+            state.installed.commit = sha.to_string();
+        }
         let running = photocraft_engine::build_info::git_sha().map(str::to_string).unwrap_or_else(|| state.installed.commit.clone());
         // fork(smart-objects-io): saved files remember this build (UPSTREAM.md › Imagine files (.imagine) with build stamp).
         photocraft_doc::hr_builds::set_current(photocraft_doc::hr_builds::BuildStamp {

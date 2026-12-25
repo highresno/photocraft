@@ -45,9 +45,32 @@ fn exe(stem: &str) -> String {
     format!("{stem}{}", std::env::consts::EXE_SUFFIX)
 }
 
-fn read_state(home: &Path) -> Result<Value, String> {
-    let bytes = fs::read(home.join("state.json")).map_err(|e| format!("state.json: {e}"))?;
-    serde_json::from_slice(&bytes).map_err(|e| format!("state.json: {e}"))
+/// `state.json`. A missing or damaged file never keeps the app from starting: it is written again
+/// from what is installed (the damaged one stays beside it as `state.damaged.json`).
+fn read_state(home: &Path) -> Value {
+    let path = home.join("state.json");
+    let read = fs::read(&path).map_err(|e| e.to_string()).and_then(|b| serde_json::from_slice::<Value>(&b).map_err(|e| e.to_string()));
+    let why = match read {
+        Ok(state) if state["installed"]["channel"].is_string() => return state,
+        Ok(_) => "it does not name the installed build".to_string(),
+        Err(e) => e,
+    };
+    log(home, &format!("state.json: {why}; writing a new one"));
+    let _ = fs::rename(&path, home.join("state.damaged.json"));
+    let state = json!({ "installed": installed_build(home), "selected": installed_build(home)["channel"] });
+    if let Err(e) = write_state(home, &state) {
+        log(home, &e);
+    }
+    state
+}
+
+/// The channel and commit of `app/current`, from the note the update left in it. Without one
+/// (the first setup): Experimental when it has its own settings, else Stable.
+fn installed_build(home: &Path) -> Value {
+    let stage: Option<Value> = fs::read(home.join("app").join("current").join("stage.json")).ok().and_then(|b| serde_json::from_slice(&b).ok());
+    let text = |k: &str| stage.as_ref().and_then(|s| s[k].as_str()).map(str::to_string);
+    let guess = if home.join("data").join("experimental").exists() { "experimental" } else { "stable" };
+    json!({ "channel": text("channel").unwrap_or_else(|| guess.into()), "commit": text("commit").unwrap_or_default() })
 }
 
 fn write_state(home: &Path, state: &Value) -> Result<(), String> {
@@ -108,7 +131,7 @@ fn start(home: &Path, channel: &str, args: &[String], new_instance: bool) -> Res
 
 fn launch(home: &Path, args: &[String]) -> Result<Child, String> {
     heal(home);
-    let state = read_state(home)?;
+    let state = read_state(home);
     let channel = state["installed"]["channel"].as_str().unwrap_or("stable").to_string();
     start(home, &channel, args, false)
 }
@@ -166,8 +189,17 @@ fn swap(home: &Path) -> Result<(), String> {
     }
     let result = swap_locked(home);
     heal(home);
+    if result.is_err() && !running(home) {
+        // The app closed for this update: open the installed build again, whatever went wrong.
+        launch(home, &[])?;
+    }
     drop(swap_lock);
     result
+}
+
+/// Whether the app is open (it holds this lock until it exits).
+fn running(home: &Path) -> bool {
+    File::create(home.join("running.lock")).is_ok_and(|f| f.try_lock().is_err())
 }
 
 fn swap_locked(home: &Path) -> Result<(), String> {
@@ -202,6 +234,9 @@ fn swap_locked(home: &Path) -> Result<(), String> {
     }
     log(home, &format!("swap to {channel} {commit}"));
 
+    // Before anything moves: a damaged one is written again from the build in `app/current`.
+    let state = read_state(home);
+
     // Swap: one previous build is kept for the rollback.
     remove_dir(&previous).map_err(|e| format!("could not remove the old previous build: {e}"))?;
     retry(|| fs::rename(&current, &previous)).map_err(|e| format!("could not move the current build aside: {e}"))?;
@@ -209,7 +244,7 @@ fn swap_locked(home: &Path) -> Result<(), String> {
         let _ = retry(|| fs::rename(&previous, &current));
         return Err(format!("could not install the new build: {e}"));
     }
-    let mut state = read_state(home)?;
+    let mut state = state;
     let before = state["installed"].clone();
     state["previous"] = before.clone();
     state["installed"] = json!({ "channel": channel, "commit": commit });
@@ -264,4 +299,47 @@ fn swap_locked(home: &Path) -> Result<(), String> {
     start(home, &back_channel, &[], true)?;
     let _ = remove_dir(&failed);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn home(name: &str) -> PathBuf {
+        let home = std::env::temp_dir().join(format!("photocraft-hr-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        fs::create_dir_all(home.join("app").join("current")).unwrap();
+        home
+    }
+
+    #[test]
+    fn a_damaged_state_is_written_again_from_the_installed_build() {
+        for damaged in ["", "{\"installed\": {\"chan", "[]", "{}"] {
+            let home = home("state");
+            fs::write(home.join("state.json"), damaged).unwrap();
+            fs::write(home.join("app/current/stage.json"), r#"{"channel":"experimental","commit":"abc"}"#).unwrap();
+            assert_eq!(read_state(&home)["installed"], json!({"channel": "experimental", "commit": "abc"}), "{damaged:?}");
+            let saved: Value = serde_json::from_slice(&fs::read(home.join("state.json")).unwrap()).unwrap();
+            assert_eq!(saved["installed"]["commit"], "abc");
+            let _ = fs::remove_dir_all(&home);
+        }
+    }
+
+    /// The update closed the app; whatever stops the swap, the installed build opens again.
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_swap_starts_the_installed_build() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let home = home("swap");
+        let app = home.join("app/current/photocraft");
+        fs::write(&app, "#!/bin/sh\ntouch \"$PHOTOCRAFT_HR_HOME/started\"\n").unwrap();
+        fs::set_permissions(&app, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(swap(&home).is_err(), "nothing is staged");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !home.join("started").exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(home.join("started").exists());
+        let _ = fs::remove_dir_all(&home);
+    }
 }

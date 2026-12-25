@@ -222,3 +222,5 @@ with its own settings folder. `[profile.hr]` in `Cargo.toml`: release without LT
 - 2026-12-08: restart asks about unsaved documents first (`09af455`).
 - 2026-12-12: area review: tags, `ui.rs` split (`ff6b3d2`), shared buttons (`e1bf0a5`), log and
   marker pruning (`4034885`), Automatically Check for Updates hidden.
+- 2026-12-25: imagine always starts, also with damaged settings or after a failed swap
+  (UPSTREAM.md › Fixes from the full app test).

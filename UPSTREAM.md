@@ -83,6 +83,9 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
 - **Very large new documents open without freezing.** The first draw of an empty document grew
   with its area. Even areas are reduced as one colour (compose uniform). Files:
   `crates/compose/src/uniform.rs`, `crates/compose/src/tests.rs`.
+- **Imagine always starts, also with damaged settings or after a failed swap.** The launcher
+  starts the build that is there and falls back to the one before. Files:
+  `apps/photocraft-hr/src/main.rs`, `crates/ui-egui/src/hr_update/mod.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)
