@@ -111,7 +111,7 @@ pub(super) fn render_stacks(doc: &mut Document, ids: &[LayerId]) -> Result<(), S
     let mut todo = Vec::new();
     order(&doc.layers, ids, &mut todo, 0);
     for id in todo {
-        match crate::smart_cmds::refresh(doc, id) {
+        match crate::cmd::hr_live_async::inline(|| crate::smart_cmds::refresh(doc, id)) {
             Ok(true) => {}
             Ok(false) => return Err("an effect stack could not render".into()),
             Err(e) => return Err(e.to_string()),

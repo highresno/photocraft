@@ -248,6 +248,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   fx_layer_cmds/hr_psd_bake.rs, test in hr_psd_split.rs. Files: `crates/io/src/hr_psd_layers.rs`,
   `crates/io/src/lib.rs`, `crates/engine/src/cmd/fx_layer_cmds/hr_psd_bake.rs`,
   `crates/engine/src/cmd/fx_layer_cmds/hr_psd_split.rs`.
+- **Rim Light and Volumetric Light on an Adjustment Layer no longer freeze the window.** The first
+  render, which runs the AI subject model, always goes to the background, also for effects added
+  after it on the same Adjustment Layer. Files: smart_cmds/rendering.rs, hr_sharp_fx.rs,
+  hr_live_async.rs (with test). Files: `crates/engine/src/cmd/smart_cmds/rendering.rs`,
+  `crates/engine/src/hr_sharp_fx.rs`, `crates/engine/src/cmd/hr_live_async.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

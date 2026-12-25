@@ -725,6 +725,15 @@ pub fn refresh(doc: &mut Document, id: LayerId) -> Result<bool> {
 
 fn refresh_in(doc: &mut Document, id: LayerId, ctx: &JobCtx) -> Result<bool> {
     let mut l = doc.layer(id).cloned().ok_or(EngineError::NoLayer(id))?;
+    // fork(live-effects): a light effect that may load an AI model never renders on the app's own thread;
+    // the next poll finds the stack stale and renders it in the background (hr_live_async).
+    let stack = match &l.content {
+        LayerContent::Smart(sm) => Some(sm).filter(|sm| crate::fx_layer_cmds::is_effect(sm)),
+        _ => l.effects.live.as_deref(),
+    };
+    if stack.is_some_and(crate::cmd::hr_live_async::defer_first) {
+        return Ok(true);
+    }
     // fork(live-effects): a layer's live filters re-render from its own pixels (UPSTREAM.md › Live Effects).
     if !matches!(l.content, LayerContent::Smart(_)) && l.effects.live.is_some() {
         return crate::fx_layer_cmds::refresh_live_layer_in(doc, id, ctx);

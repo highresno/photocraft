@@ -316,3 +316,5 @@ open with their effects moved into the list.
   Fixes from the full app test).
 - 2026-12-25: a PSD with Color to Alpha on an Adjustment Layer opens with its picture again
   (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: rim Light and Volumetric Light on an Adjustment Layer no longer freeze the window
+  (UPSTREAM.md › Fixes from the full app test).

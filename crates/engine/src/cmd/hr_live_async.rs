@@ -391,4 +391,31 @@ mod tests {
         assert!(red_at(&s, 16, 16) > before + 0.05, "the background render landed");
         TEST_ON.with(|c| c.set(false));
     }
+
+    /// Rim Light and Volumetric Light on an Adjustment Layer, or an effect added after one, rendered on the
+    /// app's own thread: loading the AI model froze the window.
+    #[test]
+    fn a_light_effect_never_renders_in_the_command_on_an_adjustment_layer() {
+        TEST_ON.with(|c| c.set(true));
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 64, "height": 64, "background": "#333333"})).unwrap();
+        s.execute("layer.new.effectLayer", json!({})).unwrap();
+        s.execute("filter.render.hrVolumetricLight", json!({"centerX": 0.25, "centerY": 0.25})).unwrap();
+        s.execute("layer.layerStyle.bevelEmboss", json!({})).unwrap();
+        let id = s.active().unwrap().active_layer.unwrap();
+        let shown = |s: &Session| {
+            let doc = &s.active().unwrap().doc;
+            fx::stale_effect_layers(doc).is_empty() && fx::stale_live(doc).is_empty()
+        };
+        assert!(!shown(&s), "the command returns before the light is rendered");
+        for _ in 0..500 {
+            s.poll_jobs();
+            if !busy() && shown(&s) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(shown(&s), "the background render of {id:?} landed");
+        TEST_ON.with(|c| c.set(false));
+    }
 }
