@@ -143,6 +143,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
 - **Drawing an open line keeps the fill for your next shapes.** An open Pen path turned Fill off
   for everything after it. Files: `crates/ui-egui/src/tools/hr_shape_paint.rs`,
   `crates/ui-egui/src/tools/hr_color_sides.rs`.
+- **Flame and Tree move with their layer, and Wave no longer brings in the far side.** They were
+  placed by the canvas, and Wave wrapped around by default. Files: `crates/algo/src/render2.rs`,
+  `crates/engine/src/cmd/render_cmds.rs`, `crates/engine/src/cmd/hr_flare_follow.rs`,
+  `crates/engine/src/filters.rs`, `crates/engine/src/cmd/atn_cmds/steps_distort.rs`,
+  `crates/engine/src/cmd/atn_cmds/tests.rs`, `crates/io/src/smart_map/export.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

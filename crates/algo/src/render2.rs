@@ -61,6 +61,23 @@ impl Prim {
     pub fn disc(c: (f32, f32), r: f32, col: [f32; 4]) -> Prim {
         Prim::ellipse(c, r, r, 0.0, col, col)
     }
+    /// fork(pixel-effects): this primitive carried by the affine map `x' = m0·x + m1·y + m4`,
+    /// `y' = m2·x + m3·y + m5`; radii and softness take its mean scale.
+    #[must_use]
+    pub fn placed(mut self, m: [f32; 6]) -> Prim {
+        let at = |(x, y): (f32, f32)| (m[0] * x + m[1] * y + m[4], m[2] * x + m[3] * y + m[5]);
+        let det = m[0] * m[3] - m[1] * m[2];
+        let k = det.abs().sqrt();
+        self.shape = match self.shape {
+            Shape::Capsule { a, b, ra, rb } => Shape::Capsule { a: at(a), b: at(b), ra: ra * k, rb: rb * k },
+            Shape::Ellipse { c, rx, ry, angle } => {
+                let turn = m[2].atan2(m[0]);
+                Shape::Ellipse { c: at(c), rx: rx * k, ry: ry * k, angle: turn + if det < 0.0 { -angle } else { angle } }
+            }
+        };
+        self.soft = (self.soft * k).max(1.0);
+        self
+    }
     fn with_soft(mut self, s: f32) -> Prim {
         self.soft = s;
         self

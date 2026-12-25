@@ -342,3 +342,5 @@ with `"destructive": true` edits pixels.
   Studio Lights with its light's reach drawn on the image (`panels/hr_studio_lights_outline.rs`).
 - 2026-12-25: glow, Light Leak, Bokeh, Dust and Lens Flare run on the graphics card (UPSTREAM.md ›
   Fixes from the full app test).
+- 2026-12-25: flame and Tree move with their layer, and Wave no longer brings in the far side
+  (UPSTREAM.md › Fixes from the full app test).

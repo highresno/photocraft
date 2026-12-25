@@ -34,8 +34,8 @@ fn seed(p: &Value) -> u32 {
     // New calls accept the entire documented u32 range; keep legacy record decoding otherwise.
     p.get("seed").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).unwrap_or_else(|| i(p, "seed", 0) as u32)
 }
-fn undefined(p: &Value) -> UndefinedAreas {
-    match s(p, "undefinedAreas", "wrap") {
+fn undefined(p: &Value, default: &str) -> UndefinedAreas {
+    match s(p, "undefinedAreas", default) {
         "repeat" => UndefinedAreas::Repeat,
         "transparent" => UndefinedAreas::Transparent,
         _ => UndefinedAreas::Wrap,
@@ -127,7 +127,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
         }
         "filter.other.minimum" => FilterParams::Minimum { radius: f(p, "radius", 1.0).clamp(0.2, 500.0), preserve: preserve(p) },
         "filter.other.maximum" => FilterParams::Maximum { radius: f(p, "radius", 1.0).clamp(0.2, 500.0), preserve: preserve(p) },
-        "filter.other.offset" => FilterParams::Offset { horizontal: i(p, "horizontal", 0), vertical: i(p, "vertical", 0), undefined: undefined(p) },
+        "filter.other.offset" => FilterParams::Offset { horizontal: i(p, "horizontal", 0), vertical: i(p, "vertical", 0), undefined: undefined(p, "wrap") },
         "filter.pixelate.mosaic" => FilterParams::Mosaic { cell_size: f(p, "cellSize", 10.0).clamp(2.0, 200.0) },
         "filter.stylize.emboss" => {
             FilterParams::Emboss { angle: f(p, "angle", 135.0), height: f(p, "height", 3.0).clamp(1.0, 100.0), amount: f(p, "amount", 100.0).clamp(1.0, 500.0) }
@@ -155,7 +155,8 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
                 "square" => WaveType::Square,
                 _ => WaveType::Sine,
             },
-            undefined: undefined(p),
+            // fork(pixel-effects): Photoshop's default. Wrapping brought the far side of the canvas in at the edges.
+            undefined: undefined(p, "repeat"),
             seed: seed(p),
             // fork(pixel-effects): UPSTREAM.md › Distort effects
             scale_x: f(p, "horizontalScale", 100.0).clamp(0.0, 100.0),
@@ -581,7 +582,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.distort.wave",
             "Wave…",
             ["Filter", "Distort"],
-            r##"{"generators":1..999=5,"wavelengthMin":1..998=10,"wavelengthMax":2..999=120,"amplitudeMin":1..998=5,"amplitudeMax":1..999=35,"type":"sine|triangle|square","horizontalScale":0..100=100,"verticalScale":0..100=100,"phase":-36000..36000=0,"undefinedAreas":"wrap|repeat|transparent","seed":u32=0}"##
+            r##"{"generators":1..999=5,"wavelengthMin":1..998=10,"wavelengthMax":2..999=120,"amplitudeMin":1..998=5,"amplitudeMax":1..999=35,"type":"sine|triangle|square","horizontalScale":0..100=100,"verticalScale":0..100=100,"phase":-36000..36000=0,"undefinedAreas":"wrap|repeat|transparent"="repeat","seed":u32=0}"##
         ),
         filter_cmd!("filter.distort.ripple", "Ripple…", ["Filter", "Distort"], r##"{"amount":-999..999=100,"size":"small|medium|large"}"##),
         filter_cmd!("filter.distort.polarCoordinates", "Polar Coordinates…", ["Filter", "Distort"], r##"{"mode":"rectangularToPolar|polarToRectangular","centerX":0..1=0.5,"centerY":0..1=0.5,"radiusX":1..30000=500,"radiusY":1..30000=500,"edges":"transparent|repeatEdges|mirrorEdges"="repeatEdges"}"##),

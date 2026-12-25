@@ -182,6 +182,19 @@ fn run_flame(s: &mut Session, p: &Value) -> Result<Value> {
 /// fork(pixel-effects): the polylines a live Flame follows, kept in its params.
 const LIVE_PATHS: &str = "__paths";
 
+/// fork(pixel-effects): where a live Flame or Tree has been carried by its layer since it was
+/// added (`hr_flare_follow`): the map's linear part, then the move as fractions of the canvas.
+pub(crate) const LIVE_PLACE: &str = "__place";
+
+/// [`LIVE_PLACE`] as a map of document points over canvas `c`.
+fn place(p: &Value, c: Rect) -> Option<[f32; 6]> {
+    let v: Vec<f64> = p.get(LIVE_PLACE)?.as_array()?.iter().filter_map(Value::as_f64).filter(|v| v.is_finite()).collect();
+    let [a, b, cc, d, tx, ty] = v[..] else { return None };
+    let (x0, y0) = (f64::from(c.x0), f64::from(c.y0));
+    let (tx, ty) = (x0 + tx * f64::from(c.width()) - a * x0 - b * y0, y0 + ty * f64::from(c.height()) - cc * x0 - d * y0);
+    Some([a, b, cc, d, tx, ty].map(|v| v as f32))
+}
+
 /// Flame's primitives for `p` along `paths` (else the default path over `c`).
 fn flame_prims(p: &Value, paths: Option<Vec<Vec<(f32, f32)>>>, c: Rect) -> Result<Vec<Prim>> {
     let mut m = normalized(p, &["color"]);
@@ -261,6 +274,10 @@ pub(crate) fn apply_to_surface(id: &str, params: &Value, surf: &Surface, canvas:
         "filter.render.tree" => tree_prims(params, canvas).ok()?.0,
         "filter.render.pictureFrame" => frame_prims(params, canvas).ok()?.0,
         _ => return None,
+    };
+    let prims = match place(params, canvas) {
+        Some(m) => prims.into_iter().map(|p| p.placed(m)).collect(),
+        None => prims,
     };
     let mut out = surf.clone();
     render2::composite(&mut out, &prims, canvas, None);

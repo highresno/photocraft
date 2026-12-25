@@ -17,6 +17,14 @@ use serde_json::{Value, json};
 const PAIRS: [(&str, &str); 6] =
     [("centerX", "centerY"), ("lightX", "lightY"), ("targetX", "targetY"), ("startX", "startY"), ("endX", "endY"), ("opticalX", "opticalY")];
 
+use crate::render_cmds::LIVE_PLACE;
+
+/// The effects that draw something on the layer without a point to place it by. (Picture Frame
+/// frames the canvas, so it stays.)
+fn is_drawing(command: &str) -> bool {
+    matches!(command, "filter.render.flame" | "filter.render.tree")
+}
+
 /// A transform of document points, with its scale and turn (degrees, clockwise on screen).
 struct Delta {
     h: [f64; 9],
@@ -97,6 +105,26 @@ fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
         return false;
     }
     let Some(o) = p.as_object_mut() else { return false };
+    if is_drawing(command) {
+        // Flame and Tree have no points of their own: the whole drawing is carried.
+        let m: Vec<f64> = o.get(LIVE_PLACE).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
+        let [a, b, cc, dd, tx, ty] = m[..].try_into().unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+        let at = d.map([c[0] + tx * c[2], c[1] + ty * c[3]]);
+        let h = &d.h;
+        let new = [
+            h[0] * a + h[1] * cc,
+            h[0] * b + h[1] * dd,
+            h[3] * a + h[4] * cc,
+            h[3] * b + h[4] * dd,
+            (at[0] - c[0]) / c[2],
+            (at[1] - c[1]) / c[3],
+        ];
+        if new.iter().any(|v| !v.is_finite()) {
+            return false;
+        }
+        o.insert(LIVE_PLACE.into(), json!(new));
+        return true;
+    }
     let mut changed = false;
     let mut point = |obj: &mut serde_json::Map<String, Value>, kx: &str, ky: &str| {
         let (Some(x), Some(y)) = (obj.get(kx).and_then(Value::as_f64), obj.get(ky).and_then(Value::as_f64)) else { return };
@@ -217,7 +245,7 @@ pub(crate) fn follow(before: &Document, doc: &mut Document) {
         if !sm
             .smart_filters
             .iter()
-            .any(|f| PAIRS.iter().any(|(x, _)| f.params.get(x).is_some()) || f.params.get("flares").is_some() || f.params.get("pins").is_some())
+            .any(|f| is_drawing(&f.command) || PAIRS.iter().any(|(x, _)| f.params.get(x).is_some()) || f.params.get("flares").is_some() || f.params.get("pins").is_some())
         {
             continue;
         }
@@ -263,5 +291,28 @@ mod tests {
         assert!((f["size"].as_f64().unwrap() - 200.0).abs() < 1e-6);
         assert!((f["angle"].as_f64().unwrap() + 160.0).abs() < 1e-6, "turns past 180 and wraps");
         assert!((p["opticalX"].as_f64().unwrap() - 0.1).abs() < 1e-6);
+    }
+
+    /// A Flame or Tree stayed where it was drawn when its layer moved.
+    #[test]
+    fn a_flame_and_a_tree_move_with_their_layer() {
+        for cmd in ["filter.render.flame", "filter.render.tree"] {
+            let mut s = crate::Session::new();
+            s.execute("file.new", json!({"width": 200, "height": 200, "background": "transparent"})).unwrap();
+            s.execute("layer.new.layer", json!({})).unwrap();
+            s.execute(cmd, json!({"length": 40, "width": 12, "branchesHeight": 40, "leavesAmount": 20})).unwrap();
+            let id = s.active().unwrap().active_layer.unwrap();
+            let box_of = |s: &crate::Session| {
+                let l = s.active().unwrap().doc.layer(id).unwrap().clone();
+                l.surface().map(photocraft_raster::Surface::content_bounds).unwrap()
+            };
+            let was = box_of(&s);
+            assert!(!was.is_empty(), "{cmd} drew");
+            s.execute("layer.translate", json!({"dx": 25, "dy": -10})).unwrap();
+            let now = box_of(&s);
+            // Measured by the top: the tree is as wide as the canvas, which cuts its sides.
+            let off = now.y0 - was.y0;
+            assert!((-13..=-7).contains(&off), "{cmd}: moved {off} px, not -10 ({was:?} to {now:?})");
+        }
     }
 }
