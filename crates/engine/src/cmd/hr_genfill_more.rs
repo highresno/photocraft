@@ -9,7 +9,7 @@ use std::sync::{Mutex, PoisonError};
 use photocraft_doc::{DocId, LayerId};
 use serde_json::{Value, json};
 
-use super::{MORE, cache_append, cached_count, generate_work, meta_of, plan};
+use super::{MORE, cache_append, cached_count, encode_variant, generate_work, meta_of, plan};
 use crate::{EngineError, Result, Session};
 
 struct Queued {
@@ -103,6 +103,10 @@ pub(super) fn generative_more(s: &mut Session, p: &Value) -> Result<Value> {
                 };
                 let Some(img) = made.imgs.into_iter().next() else { break Err(EngineError::Other("the model made no image".into())) };
                 // The run was replaced (regenerated) meanwhile: stop quietly.
+                let img = match encode_variant(&img, made.mw, made.mh) {
+                    Ok(i) => i,
+                    Err(e) => break Err(e),
+                };
                 if cache_append(id, seed, img).is_none() {
                     break Ok(());
                 }
@@ -112,6 +116,9 @@ pub(super) fn generative_more(s: &mut Session, p: &Value) -> Result<Value> {
             forget(id, seed);
             result.map(|()| k)
         },
-        move |_s, made| Ok(json!({"layer": id.0, "variants": made})),
+        move |s, made| {
+            super::keep_variants(s);
+            Ok(json!({"layer": id.0, "variants": made}))
+        },
     )
 }

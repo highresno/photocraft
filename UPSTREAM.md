@@ -181,6 +181,8 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   layers that were selected when it was saved. Files: `crates/doc/src/lib.rs`, `crates/format`,
   `crates/engine/src/cmd/layer_multi_cmds/damage.rs`, `crates/ui-egui/src/prefs/prefs_ui/save.rs`,
   `crates/doc/src/hr_variants.rs`.
+- **Generative Fill's variants are saved in the file.** They were gone after a restart. Files:
+  `crates/engine/src/cmd/hr_genfill_more.rs`, `crates/ui-egui/src/hr_genfill_ui.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

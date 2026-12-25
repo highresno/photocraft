@@ -38,6 +38,7 @@ pub fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
         let r = app.run(MORE, json!({"layer": layer}));
         report(app, r);
     }
+    photocraft_engine::cmd::hr_genfill_cmds::keep_variants(&mut app.session);
     if let Some((id, _)) = active_generative(app)
         && photocraft_engine::cmd::hr_genfill_cmds::making(id).is_some()
     {

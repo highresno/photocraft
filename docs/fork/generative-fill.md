@@ -196,3 +196,5 @@ the AI call in front of `remove_with` and the wider window when the model is rea
 - 2026-12-25: generative Expand puts everything back when it fails, and is one undo step
   (UPSTREAM.md › Fixes from the full app test).
 - 2026-12-25: remove says why when Cloud AI fails (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: generative Fill's variants are saved in the file (UPSTREAM.md › Fixes from the full
+  app test).
