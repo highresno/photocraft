@@ -587,9 +587,13 @@ fn resize_pass(s: &Surface, pass: Pass, canvas: Option<Rect>, budget: usize, ctl
         };
         #[cfg(target_arch = "wasm32")]
         let parts: Vec<(Rect, Vec<f32>)> = chunk.iter().map(|&b| st.band(s, b)).collect();
-        for (r, d) in parts {
-            out.write_region(r, &d);
+        // fork(transform): the group's bands stack to one rect, written on all cores.
+        let Some((first, last)) = parts.first().zip(parts.last()).map(|(a, b)| (a.0, b.0)) else { continue };
+        let mut rows = photocraft_raster::scratch::take_cap(parts.iter().map(|(_, d)| d.len()).sum());
+        for (_, d) in &parts {
+            rows.extend_from_slice(d);
         }
+        out.write_region_par(Rect::new(first.x0, first.y0, first.x1, last.y1), &rows);
     }
     out
 }

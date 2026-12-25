@@ -482,3 +482,27 @@ fn remap_surface_of_distant_tiles_does_not_densify_the_gap() {
     assert_eq!(out.pixel(499_999, 3), from_rgba(&fmt, a));
     assert_eq!(out.pixel(-500_001, 9), from_rgba(&fmt, b));
 }
+
+/// fork(transform): every flip and right-angle turn puts every pixel where the map says, across
+/// tile edges and at any depth.
+#[test]
+fn remap_surface_puts_every_pixel_where_the_map_says() {
+    for sample in [SampleType::U8, SampleType::U16, SampleType::F32] {
+        let fmt = PixelFormat::new(ColorMode::Rgb, sample, true);
+        let mut s = Surface::new(fmt);
+        let r = Rect::from_xywh(-30, 200, 300, 90);
+        let data: Vec<f32> = (0..300 * 90).flat_map(|i| [(i % 300) as f32 / 300.0, (i / 300) as f32 / 90.0, 0.5, 1.0]).collect();
+        s.write_region(r, &data);
+        let maps: [fn(i32, i32) -> (i32, i32); 5] =
+            [|x, y| (400 - 1 - x, y), |x, y| (x, 500 - 1 - y), |x, y| (400 - 1 - x, 500 - 1 - y), |x, y| (500 - 1 - y, x), |x, y| (y, 400 - 1 - x)];
+        for map in maps {
+            let out = remap_surface(&s, map);
+            for (x, y) in [(-30, 200), (269, 289), (-1, 255), (0, 256), (255, 255), (256, 256), (17, 222)] {
+                let (nx, ny) = map(x, y);
+                assert_eq!(out.pixel(nx, ny), s.pixel(x, y));
+            }
+            let b = out.content_bounds();
+            assert_eq!(i64::from(b.width()) * i64::from(b.height()), 300 * 90);
+        }
+    }
+}

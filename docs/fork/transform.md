@@ -262,3 +262,5 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
   (UPSTREAM.md › Fixes from the full app test).
 - 2026-12-25: the Transform panel shows an artboard's position and size (UPSTREAM.md › Fixes from
   the full app test).
+- 2026-12-25: rotating, flipping and resizing the image is faster (UPSTREAM.md › Fixes from the
+  full app test).

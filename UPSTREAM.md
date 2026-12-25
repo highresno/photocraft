@@ -199,6 +199,9 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   cores and skipped where nothing changes. Files: `crates/algo/src/tone.rs`,
   `crates/algo/src/tone`, `crates/algo/src/noise.rs`, `crates/algo/src/pixelate.rs`,
   `crates/algo/src/oil.rs`.
+- **Rotating, flipping and resizing the image is faster.** Turned pixels are copied tile by tile,
+  and resized rows written, on all cores. Files: `crates/algo/src/resample.rs`,
+  `crates/engine/src/pixels.rs`, `crates/engine/src/pixels`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

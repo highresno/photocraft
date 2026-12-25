@@ -2,8 +2,8 @@
 
 use photocraft_compose::{Buffer, adjust};
 use photocraft_doc::{Adjustment, Document, Layer, LayerContent};
-use photocraft_geom::{Rect, TILE_SIZE};
-use photocraft_raster::{Surface, to_rgba};
+use photocraft_geom::{Rect, TILE_SIZE, TileCoord};
+use photocraft_raster::{Surface, Tile, to_rgba};
 
 /// Composite `layers` inside their visible composite bounds (effects included) and write the result directly into a
 /// tiled surface. Large merges used to hold both a full-canvas RGBA buffer and a second converted
@@ -323,24 +323,44 @@ pub(crate) fn mix_through_selection(
     selection: Option<&Surface>,
 ) -> Vec<f32> {
     let w = (r.width() as usize).max(1);
-    let mut out = photocraft_raster::scratch::take_cap(orig.len() * fmt.channels());
-    // The selection's coverage (channel 0) one row at a time, each of its tiles looked up once
-    // per row rather than once per pixel.
-    let mut coverage = vec![1.0f32; w];
-    for (j, (edited_row, orig_row)) in edited.chunks(w).zip(orig.chunks(w)).enumerate() {
-        if let Some(sel) = selection {
-            sel.sample_row_strided(r.y0.saturating_add(j as i32), r.x0, 1, 0, &mut coverage);
+    let n = fmt.channels();
+    let mut out = photocraft_raster::scratch::take(orig.len() * n, 0.0f32);
+    // fork(pixel-effects): 64 rows at a time on all cores. The selection's coverage (channel 0) one row
+    // at a time, each of its tiles looked up once per row rather than once per pixel.
+    let part = w * 64;
+    par_chunks(&mut out, part * n, |i, out| {
+        let mut coverage = vec![1.0f32; w];
+        let rows = edited.chunks(w).zip(orig.chunks(w)).enumerate().skip(i * 64);
+        for ((j, (edited_row, orig_row)), out) in rows.zip(out.chunks_mut(w * n)) {
+            if let Some(sel) = selection {
+                sel.sample_row_strided(r.y0.saturating_add(j as i32), r.x0, 1, 0, &mut coverage);
+            }
+            for (((a, o), k), out) in edited_row.iter().zip(orig_row).zip(&coverage).zip(out.chunks_exact_mut(n)) {
+                // `o·(1−k) + a·k` keeps the edit exact at full coverage, even over huge 32-bit
+                // values whose difference from it would round the edit away (#9483).
+                let mixed: [f32; 4] = std::array::from_fn(|c| o[c] * (1.0 - k) + a[c] * k);
+                let mut enc = [0.0f32; 8];
+                photocraft_raster::from_rgba_into(fmt, mixed, &mut enc);
+                for (d, s) in out.iter_mut().zip(enc) {
+                    *d = s;
+                }
+            }
         }
-        for ((a, o), k) in edited_row.iter().zip(orig_row).zip(&coverage) {
-            // `o·(1−k) + a·k` keeps the edit exact at full coverage, even over huge 32-bit
-            // values whose difference from it would round the edit away (#9483).
-            let mixed: [f32; 4] = std::array::from_fn(|c| o[c] * (1.0 - k) + a[c] * k);
-            let mut enc = [0.0f32; 8];
-            let m = photocraft_raster::from_rgba_into(fmt, mixed, &mut enc);
-            out.extend_from_slice(&enc[..m]);
-        }
-    }
+    });
     out
+}
+
+/// fork(pixel-effects): `f(index, chunk)` for each `len`-item chunk of `buf`, on all cores (one after
+/// another in the browser).
+pub(crate) fn par_chunks<T: Send>(buf: &mut [T], len: usize, f: impl Fn(usize, &mut [T]) + Sync + Send) {
+    let len = len.max(1);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use rayon::prelude::*;
+        buf.par_chunks_mut(len).enumerate().for_each(|(i, c)| f(i, c));
+    }
+    #[cfg(target_arch = "wasm32")]
+    buf.chunks_mut(len).enumerate().for_each(|(i, c)| f(i, c));
 }
 
 /// Fill (respecting selection coverage) with a straight RGBA colour.
@@ -532,22 +552,76 @@ fn edit_tiles(
     Ok(())
 }
 
-/// Remap a surface through a pixel-coordinate mapping (used for flips/rotations).
+/// Moves a surface's pixels by `map`, a flip or a right-angle turn (source pixel to its new place).
+/// fork(transform): copies the stored bytes tile by tile on all cores, instead of converting every pixel
+/// to floats and back.
 pub fn remap_surface(s: &Surface, map: impl Fn(i32, i32) -> (i32, i32)) -> Surface {
-    let r = s.content_bounds();
     let mut out = Surface::with_default(s.format(), &s.default_pixel());
-    let n = s.channels();
-    // Tile by tile: unstored pixels read as the default `out` already has, and the content
-    // bounds of a sparse surface can span a grid of mostly nothing.
-    for tr in s.tiles().map(|(c, _)| c.rect().intersect(&r)).filter(|t| !t.is_empty()) {
-        let raw = s.read_region(tr);
-        let w = tr.width() as usize;
-        for (i, px) in raw.chunks_exact(n).enumerate() {
-            let (x, y) = (tr.x0 + (i % w) as i32, tr.y0 + (i / w) as i32);
-            let (nx, ny) = map(x, y);
-            out.write_pixel(nx, ny, px);
+    let at = |x, y| {
+        let (x, y) = map(x, y);
+        (i64::from(x), i64::from(y))
+    };
+    // Where the origin goes, and one step across and down: a step is a whole pixel along one axis,
+    // so the same steps read backwards give the way back.
+    let (o, px, py) = (at(0, 0), at(1, 0), at(0, 1));
+    let (ux, uy) = ((px.0 - o.0, px.1 - o.1), (py.0 - o.0, py.1 - o.1));
+    let turned = |r: Rect| {
+        let (a, b) = (map(r.x0, r.y0), map(r.x1.saturating_sub(1), r.y1.saturating_sub(1)));
+        Rect::new(a.0.min(b.0), a.1.min(b.1), a.0.max(b.0).saturating_add(1), a.1.max(b.1).saturating_add(1))
+    };
+    // Tile by tile: the content bounds of a sparse surface can span a grid of mostly nothing.
+    let places: std::collections::BTreeSet<TileCoord> = s.tiles().flat_map(|(c, _)| turned(c.rect()).tiles().collect::<Vec<_>>()).collect();
+    let blank = out.default_bytes().to_vec();
+    let bpp = blank.len();
+    let (size, row_len) = (TILE_SIZE as usize, TILE_SIZE as usize * bpp);
+    let fill = |c: TileCoord| -> Option<(TileCoord, std::sync::Arc<Tile>)> {
+        let mut tile = out.try_default_tile().ok()?;
+        let mut bytes = tile.bytes_mut();
+        let r = c.rect();
+        // The source tiles behind this tile, each read once.
+        let mut read: Vec<(TileCoord, Option<photocraft_raster::TileBytes<'_>>)> = Vec::new();
+        for (y, row) in (i64::from(r.y0)..).zip(bytes.chunks_exact_mut(row_len)) {
+            let (dx, dy) = (i64::from(r.x0) - o.0, y - o.1);
+            let (sx, sy) = (ux.0 * dx + ux.1 * dy, uy.0 * dx + uy.1 * dy);
+            let mut x = 0;
+            while x < size {
+                // The run of pixels that stays inside one source tile.
+                let (px, py) = (sx + ux.0 * x as i64, sy + uy.0 * x as i64);
+                let (Ok(ix), Ok(iy)) = (i32::try_from(px), i32::try_from(py)) else { break };
+                let from = TileCoord::containing(ix, iy);
+                let (lx, ly) = (ix.rem_euclid(TILE_SIZE) as usize, iy.rem_euclid(TILE_SIZE) as usize);
+                let left = |step: i64, at: usize| if step > 0 { size - at } else { at + 1 };
+                let run = if ux.0 != 0 { left(ux.0, lx) } else { left(uy.0, ly) }.min(size - x);
+                let k = read.iter().position(|(c, _)| *c == from).unwrap_or_else(|| {
+                    read.push((from, s.tile(from).map(|t| t.bytes())));
+                    read.len() - 1
+                });
+                if let Some((_, Some(src))) = read.get(k) {
+                    let step = (ux.0 + uy.0 * size as i64) * bpp as i64;
+                    let mut from = ((ly * size + lx) * bpp) as i64;
+                    for px in row[x * bpp..(x + run) * bpp].chunks_exact_mut(bpp) {
+                        if let Some(q) = usize::try_from(from).ok().and_then(|f| src.get(f..f + bpp)) {
+                            px.copy_from_slice(q);
+                        }
+                        from += step;
+                    }
+                }
+                x += run;
+            }
         }
-    }
+        drop(read);
+        let empty = bytes.chunks_exact(bpp).all(|px| px == blank.as_slice());
+        drop(bytes);
+        (!empty).then(|| (c, std::sync::Arc::new(tile)))
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let tiles: Vec<_> = {
+        use rayon::prelude::*;
+        places.into_par_iter().filter_map(fill).collect()
+    };
+    #[cfg(target_arch = "wasm32")]
+    let tiles: Vec<_> = places.into_iter().filter_map(fill).collect();
+    out.put_tiles(tiles);
     out
 }
 
