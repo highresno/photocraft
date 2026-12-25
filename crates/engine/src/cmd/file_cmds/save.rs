@@ -279,26 +279,69 @@ pub(crate) fn encode(doc: &Document, path: &str, save: impl Into<SaveOpts>) -> R
     if let Some(f) = save.jpeg_format {
         opts.encode.jpeg_format = f;
     }
-    // fork(artboards): a flat file of a one-board document is the board (UPSTREAM.md › Illustrator-style artboards).
+    let (doc, mut notes) = for_file(doc, path);
+    photocraft_io::export(&doc, path, &opts)
+        .map(|r| {
+            notes.extend(r.warnings);
+            (r.bytes, notes)
+        })
+        .map_err(|e| EngineError::Other(format!("{path}: {e}")))
+}
+
+/// fork(smart-objects-io, live-effects, artboards): `doc` as every save and export writes it to
+/// `path`, and what the file can't hold. The one place all of them go through (commands, the
+/// app's Save and Export, its background saves), so a file never depends on how it was saved:
+/// - Effects still rendering in the background are finished first.
+/// - SVG and Illustrator files get type as outlines and vector Smart Objects unpacked;
+/// - a flat file is the active artboard (UPSTREAM.md › The active artboard is the canvas);
+/// - a PSD names the build that wrote it, gets Adjustment Layers as Photoshop's own or as the
+///   picture they make, and Effects the way Photoshop shows them (`fx_layer_cmds`).
+pub fn for_file<'a>(doc: &'a Document, path: &str) -> (std::borrow::Cow<'a, Document>, Vec<String>) {
+    use std::borrow::Cow;
+    let mut notes = Vec::new();
     let ext = path.rsplit('.').next().unwrap_or(path).to_ascii_lowercase();
-    let doc = if crate::file_cmds::layered_extension(&ext) { std::borrow::Cow::Borrowed(doc) } else { crate::artboard_cmds::hr_model::flat_view(doc) };
-    // fork(smart-objects-io): a PSD names the Imagine build that wrote it (UPSTREAM.md › Imagine files (.imagine)).
-    let stamped = matches!(ext.as_str(), "psd" | "psb").then(|| super::hr_build_stamp::stamped(&doc)).and_then(|d| match d {
-        std::borrow::Cow::Owned(d) => Some(d),
-        std::borrow::Cow::Borrowed(_) => None,
-    });
-    let doc = stamped.map_or(doc, std::borrow::Cow::Owned);
-    // fork(live-effects): Adjustment Layers of Photoshop adjustments go to a PSD as its adjustment layers (UPSTREAM.md › Adjustments are live effects).
-    let doc = match matches!(ext.as_str(), "psd" | "psb").then(|| crate::fx_layer_cmds::hr_adjust_layers::for_psd(&doc)).flatten() {
-        Some(d) => std::borrow::Cow::Owned(d),
-        None => doc,
-    };
-    // fork(live-effects): the others as the picture they make (UPSTREAM.md › Adjustment Layers replace what is below).
-    let doc = match matches!(ext.as_str(), "psd" | "psb").then(|| crate::fx_layer_cmds::hr_psd_bake::bake(&doc)).flatten() {
-        Some(d) => std::borrow::Cow::Owned(d),
-        None => doc,
-    };
-    photocraft_io::export(&doc, path, &opts).map(|r| (r.bytes, r.warnings)).map_err(|e| EngineError::Other(format!("{path}: {e}")))
+    let mut doc = Cow::Borrowed(doc);
+    if !crate::fx_layer_cmds::stale_live(&doc).is_empty() || !crate::fx_layer_cmds::stale_effect_layers(&doc).is_empty() {
+        crate::cmd::hr_live_async::inline(|| crate::fx_layer_cmds::refresh_all(doc.to_mut()));
+    }
+    if matches!(ext.as_str(), "svg" | "ai") {
+        doc = Cow::Owned(crate::hr_smart_unpack::for_vector_file(&doc));
+    } else if !crate::file_cmds::layered_extension(&ext) {
+        let flat = match crate::artboard_cmds::hr_model::flat_view(&doc) {
+            Cow::Owned(d) => Some(d),
+            Cow::Borrowed(_) => None,
+        };
+        if let Some(d) = flat {
+            doc = Cow::Owned(d);
+        }
+    }
+    if matches!(ext.as_str(), "psd" | "psb") {
+        let stamped = match super::hr_build_stamp::stamped(&doc) {
+            Cow::Owned(d) => Some(d),
+            Cow::Borrowed(_) => None,
+        };
+        if let Some(d) = stamped {
+            doc = Cow::Owned(d);
+        }
+    }
+    // fork(colour): Photoshop reads a 32-bit PSD as linear light, so it is written that way.
+    if matches!(ext.as_str(), "psd" | "psb") && doc.depth == photocraft_color::SampleType::F32 {
+        let mut d = doc.clone().into_owned();
+        if crate::image_cmds::to_linear_light(&mut d) {
+            doc = Cow::Owned(d);
+        }
+    }
+    if matches!(ext.as_str(), "psd" | "psb" | "tif" | "tiff") {
+        for step in [crate::fx_layer_cmds::hr_adjust_layers::for_psd, crate::fx_layer_cmds::hr_psd_bake::bake] {
+            if let Some(d) = step(&doc) {
+                doc = Cow::Owned(d);
+            }
+        }
+        if let Some(d) = crate::fx_layer_cmds::hr_psd_split::for_psd(&doc, &mut notes) {
+            doc = Cow::Owned(d);
+        }
+    }
+    (doc, notes)
 }
 
 pub(crate) fn save_doc(doc: &Document, path: &str, save: impl Into<SaveOpts>) -> Result<Vec<String>> {

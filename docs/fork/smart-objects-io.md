@@ -260,3 +260,5 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 - 2026-12-18: type and shapes inside scaled-up Smart Objects render sharp at the new size.
 - 2026-12-25: pSD files look right in Photoshop, also with Adjustment Layers and effects in any
   order (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: sVG and AI export keeps text, images, the background and effects (UPSTREAM.md ›
+  Fixes from the full app test).

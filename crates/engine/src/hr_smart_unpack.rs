@@ -15,7 +15,7 @@ const SVG_BUDGET: u64 = 24_000_000;
 
 /// `doc` with every vector Smart Object replaced by a group of its contents (keeping the Smart
 /// Object's id, so per-layer export choices still apply). Unchanged when there is none.
-pub fn unpack(doc: &Document) -> Document {
+pub(crate) fn unpack(doc: &Document) -> Document {
     let mut out = doc.clone();
     let snapshot = doc.clone();
     let mut changed = false;
@@ -26,8 +26,20 @@ pub fn unpack(doc: &Document) -> Document {
     out
 }
 
+/// `doc` the way a vector file (SVG, Illustrator) gets it, by Export Vector and by a plain save
+/// alike: the active artboard, vector Smart Objects unpacked and type as its outlines, so all of
+/// them stay sharp. What still isn't a vector goes in as pictures (`photocraft_io::hr_vector_export`).
+pub fn for_vector_file(doc: &Document) -> Document {
+    let mut out = crate::artboard_cmds::hr_model::flat_view(doc).into_owned();
+    if has_smart_objects(&out) {
+        out = unpack(&out);
+    }
+    crate::type_extra_cmds::outline_all_text(&mut out);
+    out
+}
+
 /// Is there anything [`unpack`] would change? Cheap: no source is read.
-pub fn has_smart_objects(doc: &Document) -> bool {
+fn has_smart_objects(doc: &Document) -> bool {
     doc.walk().into_iter().any(|(_, _, l)| matches!(l.content, LayerContent::Smart(_)))
 }
 
@@ -176,5 +188,28 @@ mod tests {
         }
         let (x0, y0, x1, y1) = bounds.expect("a shape");
         assert!(x0 >= 29.0 && y0 >= 39.0 && x1 <= 51.0 && y1 <= 61.0 && x1 - x0 > 15.0);
+    }
+
+    /// Saving as SVG kept the shapes and dropped text, pictures and the background without a word.
+    #[test]
+    fn a_saved_svg_holds_every_layer_of_the_artboard() {
+        use serde_json::json;
+        let mut s = crate::Session::new();
+        s.execute("file.new", json!({"width": 100, "height": 60, "background": "white"})).unwrap();
+        s.execute("shape.create", json!({"kind": "rect", "rect": [5, 5, 20, 20], "fill": "#ff0000"})).unwrap();
+        s.execute("type.create", json!({"text": "Hei", "x": 40, "y": 40, "size": 20})).unwrap();
+        let mut doc = (*s.active().unwrap().doc).clone();
+        let layers = std::mem::take(&mut doc.layers);
+        let mut board = Layer::group("Artboard 1", layers);
+        if let LayerContent::Group(g) = &mut board.content {
+            g.artboard = Some(photocraft_doc::Artboard::new(doc.bounds()));
+        }
+        doc.layers = vec![board];
+        let (out, _) = crate::file_cmds::for_file(&doc, "a.svg");
+        let r = photocraft_io::export(&out, "a.svg", &Default::default()).unwrap();
+        let svg = String::from_utf8(r.bytes).unwrap();
+        assert!(svg.matches("<path").count() >= 2, "the shape and the text are vectors: {}", &svg[..svg.len().min(600)]);
+        assert_eq!(svg.matches("<image").count(), 1, "the background is a picture");
+        assert_eq!(r.warnings, ["1 layer was written as an image"]);
     }
 }

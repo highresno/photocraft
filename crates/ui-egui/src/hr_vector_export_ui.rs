@@ -79,13 +79,10 @@ pub(crate) fn open(app: &mut PhotocraftApp) -> Result<Value, String> {
     Ok(json!({ "open": true }))
 }
 
-/// The document with its vector Smart Objects unpacked into vectors (engine
-/// `hr_smart_unpack`), remembered per document revision.
+/// The document as a vector file gets it (engine `hr_smart_unpack::for_vector_file`), remembered
+/// per document revision.
 fn unpacked(doc: &photocraft_doc::Document, revision: u64) -> std::sync::Arc<photocraft_doc::Document> {
     static CACHE: Mutex<Option<(String, std::sync::Arc<photocraft_doc::Document>)>> = Mutex::new(None);
-    if !photocraft_engine::hr_smart_unpack::has_smart_objects(doc) {
-        return std::sync::Arc::new(doc.clone());
-    }
     let key = format!("{:?}/{revision}", doc.id);
     let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some((k, d)) = cache.as_ref()
@@ -93,7 +90,7 @@ fn unpacked(doc: &photocraft_doc::Document, revision: u64) -> std::sync::Arc<pho
     {
         return d.clone();
     }
-    let d = std::sync::Arc::new(photocraft_engine::hr_smart_unpack::unpack(doc));
+    let d = std::sync::Arc::new(photocraft_engine::hr_smart_unpack::for_vector_file(doc));
     *cache = Some((key, d.clone()));
     d
 }

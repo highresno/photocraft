@@ -66,6 +66,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/fx_layer_cmds/hr_free_order.rs`,
   `crates/engine/src/cmd/fx_layer_cmds/hr_psd_bake.rs`, `crates/engine/src/cmd/fx_layer_cmds.rs`,
   `crates/io/src/psd_export.rs`, `crates/io/src/psd_export/document.rs`.
+- **SVG and AI export keeps text, images, the background and effects.** Only shapes were written,
+  without a word. What a format can't hold is named in the notice. Files:
+  `crates/io/src/hr_vector_export.rs`, `crates/engine/src/hr_smart_unpack.rs`,
+  `crates/ui-egui/src/hr_vector_export_ui.rs`, `crates/engine/src/cmd/file_cmds/save.rs`,
+  `crates/engine/src/cmd/file_cmds.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

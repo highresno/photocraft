@@ -63,7 +63,7 @@ fn paint_ok(f: &Fill, format: Format) -> bool {
     }
 }
 
-fn is_effect_layer(l: &Layer) -> bool {
+pub(crate) fn is_effect_layer(l: &Layer) -> bool {
     matches!(&l.content, LayerContent::Smart(sm) if matches!(&sm.source, SmartSource::Embedded { file_name, bytes } if file_name == "photocraft-effect-layer" && bytes.is_empty()))
 }
 
@@ -100,7 +100,9 @@ fn not_vector(layer: &Layer, format: Format) -> Option<&'static str> {
             // fork(smart-objects-io, artboards): artboards export as a clipped group with their background (Smart Object unpack)
             let mut any = g.artboard.is_some();
             for c in g.children.iter().filter(|c| c.visible) {
-                not_vector(c, format)?;
+                if let Some(reason) = not_vector(c, format) {
+                    return Some(reason);
+                }
                 any = true;
             }
             (!any).then_some("empty group")
@@ -149,9 +151,40 @@ fn depends_on_backdrop(layer: &Layer) -> bool {
         || layer.children().is_some_and(|c| layer.blend == BlendMode::PassThrough && c.iter().any(|l| l.visible && depends_on_backdrop(l)))
 }
 
+/// `doc` with a lone artboard that is the whole canvas opened up: its layers (over its background,
+/// as a shape) are the top-level ones, so each is written as what it is instead
+/// of the whole board as one picture.
+fn open_board(doc: &Document) -> std::borrow::Cow<'_, Document> {
+    use std::borrow::Cow;
+    let mut shown = doc.layers.iter().filter(|l| l.visible);
+    let (Some(l), None) = (shown.next(), shown.next()) else { return Cow::Borrowed(doc) };
+    let LayerContent::Group(g) = &l.content else { return Cow::Borrowed(doc) };
+    let Some(ab) = g.artboard.as_ref().filter(|a| a.rect == doc.bounds()) else { return Cow::Borrowed(doc) };
+    if not_vector(l, Format::Svg).is_none() || l.mask.is_some() || l.vector_mask.is_some() || l.effects.live.is_some() || l.opacity < 1.0 {
+        return Cow::Borrowed(doc);
+    }
+    let mut out = doc.clone();
+    out.layers = g.children.clone();
+    if let Some([r, gr, b, a]) = ab.background.rgba() {
+        let (w, h) = (f64::from(doc.size.width), f64::from(doc.size.height));
+        let corners = [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)];
+        let sh = ShapeLayer {
+            path: Path::new(vec![photocraft_doc::Subpath::polygon(&corners)]),
+            fill: Some(Fill::Solid(Color::rgba(r, gr, b, a))),
+            ..Default::default()
+        };
+        let mut back = Layer::new(l.name.clone(), LayerContent::Shape(sh));
+        // The board stands for its background, so the choice made for its row applies to it.
+        back.id = l.id;
+        out.layers.insert(0, back);
+    }
+    Cow::Owned(out)
+}
+
 /// The visible top-level layers, top first, with what each can be and becomes under `choices`
 /// (a missing entry: vector when it can be, else image).
 pub fn rows(doc: &Document, format: Format, choices: &HashMap<LayerId, Choice>) -> Vec<Row> {
+    let doc = &*open_board(doc);
     let mut out = Vec::new();
     let mut forced: Option<&'static str> = None;
     for l in doc.layers.iter().rev().filter(|l| l.visible) {
@@ -197,6 +230,7 @@ fn only(doc: &Document, eff: &HashMap<LayerId, Choice>, keep: &[Choice]) -> Docu
 
 /// The file as a picture: with `vector` and/or `image` off, that part is hidden.
 pub fn preview(doc: &Document, format: Format, choices: &HashMap<LayerId, Choice>, vector: bool, image: bool) -> Document {
+    let doc = &*open_board(doc);
     let eff = effective(&rows(doc, format, choices));
     let mut keep = Vec::new();
     if vector {
@@ -603,10 +637,10 @@ fn notes(rows: &[Row]) -> Vec<String> {
     let omitted = rows.iter().filter(|r| r.effective == Choice::Omit).count();
     let mut w = Vec::new();
     if images > 0 {
-        w.push(format!("{images} layers were written as images"));
+        w.push(if images == 1 { "1 layer was written as an image".into() } else { format!("{images} layers were written as images") });
     }
     if omitted > 0 {
-        w.push(format!("{omitted} layers were left out"));
+        w.push(if omitted == 1 { "1 layer was left out".into() } else { format!("{omitted} layers were left out") });
     }
     w
 }
@@ -614,7 +648,8 @@ fn notes(rows: &[Row]) -> Vec<String> {
 /// SVG of `doc` with `choices` (see [`rows`]), in document pixels.
 pub fn export_svg_with(doc: &Document, choices: &HashMap<LayerId, Choice>) -> Result<ExportResult, IoError> {
     let baked = crate::hr_width_export::baked(doc); // fork(vector-tools): variable-width strokes as outlines
-    let doc = baked.as_ref();
+    let opened = open_board(baked.as_ref());
+    let doc = opened.as_ref();
     mode_supported(doc)?;
     let rows = rows(doc, Format::Svg, choices);
     let eff = effective(&rows);
@@ -738,7 +773,8 @@ fn pdf_layers(layers: &[Layer], out: &mut String, faded: &mut bool) {
 /// under the vectors.
 pub fn export_ai_with(doc: &Document, choices: &HashMap<LayerId, Choice>, ctl: &photocraft_raster::Interrupt) -> Result<ExportResult, IoError> {
     let baked = crate::hr_width_export::baked(doc); // fork(vector-tools): variable-width strokes as outlines
-    let doc = baked.as_ref();
+    let opened = open_board(baked.as_ref());
+    let doc = opened.as_ref();
     mode_supported(doc)?;
     let rows = rows(doc, Format::Ai, choices);
     let eff = effective(&rows);
