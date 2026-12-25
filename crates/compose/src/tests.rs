@@ -4482,6 +4482,27 @@ fn a_gigapixel_new_document_reduces_without_compositing_its_canvas() {
     }
 }
 
+/// fork(artboards): every Imagine document has an artboard: it must not turn the shortcut off (a
+/// 60000² document took minutes to show), and the board's edges must stay exact.
+#[test]
+fn an_artboard_document_reduces_like_a_plain_one() {
+    let mut d = sparse_doc(1100, 900);
+    let mut children = std::mem::take(&mut d.layers);
+    // As a new document: its Background is a Solid Color layer.
+    children.insert(0, Layer::new("Background", LayerContent::Fill(photocraft_doc::Fill::Solid(photocraft_doc::Color::WHITE))));
+    let mut board = Layer::group("Artboard 1", children);
+    if let LayerContent::Group(g) = &mut board.content {
+        g.artboard = Some(photocraft_doc::Artboard::new(Rect::new(0, 0, 1100, 880)));
+    }
+    d.layers.push(board);
+    let reference = render_reduced_with(&d, d.bounds(), 110, 90, None, 0, false, &mut ReducedStats::default());
+    let mut stats = ReducedStats::default();
+    let r = render_reduced_with(&d, d.bounds(), 110, 90, None, 0, true, &mut stats);
+    assert!(stats.uniform);
+    assert!(r.px.iter().zip(&reference.px).all(|(a, b)| close4(*a, *b)));
+    assert!(stats.composited < 1100 * 900);
+}
+
 #[test]
 fn shape_layer_bounds_includes_vector_bounds_clipped_to_canvas_and_preserves_effects() {
     let canvas = Rect::new(0, 0, 100, 100);

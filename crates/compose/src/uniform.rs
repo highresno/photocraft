@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
 use photocraft_color::blend::BlendMode;
-use photocraft_doc::{Adjustment, Document, LayerContent};
+use photocraft_doc::{Adjustment, Document, Fill, LayerContent};
 use photocraft_geom::Rect;
 use photocraft_raster::Surface;
 
@@ -19,6 +19,9 @@ use photocraft_raster::Surface;
 /// their values at that pixel.
 pub(crate) struct UniformAreas<'a> {
     surfaces: Vec<&'a Surface>,
+    /// fork(artboards): the artboards' rects: an area is one colour only wholly inside or wholly
+    /// outside each (Imagine's documents always have one, so without this none was ever fast).
+    boards: Vec<Rect>,
     /// One value per tile (by address), or `None` when its pixels differ: each tile is scanned once.
     tile_values: Mutex<HashMap<usize, Option<Box<[u8]>>>>,
     /// The composite colour of each combination of surface values met so far.
@@ -32,6 +35,7 @@ impl<'a> UniformAreas<'a> {
             return None;
         }
         let mut surfaces = Vec::new();
+        let mut boards = Vec::new();
         // Hidden layers are not composited: one with an effect must not rule the shortcut out.
         for l in crate::visible_layers(&doc.layers) {
             // fork(live-effects): `live_active`: live filters show their own render (UPSTREAM.md › Live Effects).
@@ -47,12 +51,14 @@ impl<'a> UniformAreas<'a> {
             }
             match &l.content {
                 LayerContent::Raster(s) => surfaces.push(s),
-                LayerContent::Group(g) if g.artboard.is_none() => {}
+                // fork(artboards): one colour everywhere (a new document's Background is one).
+                LayerContent::Fill(Fill::Solid(_)) => {}
+                LayerContent::Group(g) => boards.extend(g.artboard.as_ref().map(|a| a.rect)),
                 LayerContent::Adjustment(a) if per_pixel(a) => {}
                 _ => return None,
             }
         }
-        Some(Self { surfaces, tile_values: Mutex::default(), colors: Mutex::default() })
+        Some(Self { surfaces, boards, tile_values: Mutex::default(), colors: Mutex::default() })
     }
 
     /// The colour every pixel of `r` composites to, when every surface holds one value over it;
@@ -62,6 +68,13 @@ impl<'a> UniformAreas<'a> {
             return None;
         }
         let mut key = Vec::new();
+        for b in &self.boards {
+            let on = b.intersect(&r);
+            if !on.is_empty() && on != r {
+                return None;
+            }
+            key.push(u8::from(on == r));
+        }
         for s in &self.surfaces {
             key.extend_from_slice(&self.value_over(s, r)?);
         }

@@ -80,6 +80,9 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
 - **Generative Expand puts everything back when it fails, and is one undo step.** The canvas
   stayed grown and empty. The canvas grows in the same step as the fill, when there is one. Files:
   `crates/engine/src/cmd/hr_genfill_cmds.rs`.
+- **Very large new documents open without freezing.** The first draw of an empty document grew
+  with its area. Even areas are reduced as one colour (compose uniform). Files:
+  `crates/compose/src/uniform.rs`, `crates/compose/src/tests.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

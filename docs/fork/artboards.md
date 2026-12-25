@@ -279,3 +279,5 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
   uses `fit_rect`, Artboard Size moved into FEATURES (code label back to upstream), search aliases,
   Delete greyed out for the last board in the panel menu, shared `GHOST_ALPHA`. Hidden-canvas
   rounds 1–4 (ratchet 528 → 458).
+- 2026-12-25: very large new documents open without freezing (UPSTREAM.md › Fixes from the full
+  app test).
