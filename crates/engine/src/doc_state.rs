@@ -33,6 +33,9 @@ pub struct DocState {
     pub(crate) damage_span: Option<(u64, u64)>,
     /// Coalescing key of the latest history step (see [`Session::execute`]'s `coalesce` param).
     pub coalesce: Option<String>,
+    /// fork(vector-panels): `(layer, revision)`: an empty layer a tool just made to paint on. The first
+    /// edit that paints it joins its history step, so one undo takes both back.
+    pub hr_fresh_layer: Option<(LayerId, u64)>,
     /// Channels panel: targeted channel and eye toggles (view state, not history).
     pub channel_view: channel_cmds::ChannelView,
     /// Select › Isolate Layers: the Layers panel lists only these layers (empty = off; view state).
@@ -123,6 +126,7 @@ impl DocState {
             last_damage: None,
             damage_span: None,
             coalesce: None,
+            hr_fresh_layer: None,
             channel_view,
             isolated_layers: Vec::new(),
             symmetry: None,
@@ -157,7 +161,26 @@ impl DocState {
     /// (marquee, lasso, Magic Wand, Quick / Object Selection, Select › …) is a history step but
     /// not an edit, so it neither marks the file modified nor makes closing ask to save.
     pub(crate) fn keeps_clean(&self, before: &Document) -> bool {
-        self.saved_revision == self.revision && layer_multi_cmds::selection_only_change(before, &self.doc)
+        self.saved_revision == self.revision && (layer_multi_cmds::selection_only_change(before, &self.doc) || self.only_got_a_timeline(before))
+    }
+    /// fork(animation): opening the Timeline gives a document an empty timeline; that is no edit
+    /// until something is animated (UPSTREAM.md › Fixes from the full app test).
+    fn only_got_a_timeline(&self, before: &Document) -> bool {
+        if before.timeline.is_some() || !self.doc.timeline.as_ref().is_some_and(|t| t.hr_tracks.is_empty()) {
+            return false;
+        }
+        let mut with = before.clone();
+        with.timeline = self.doc.timeline.clone();
+        layer_multi_cmds::selection_only_change(&with, &self.doc)
+    }
+    /// fork(layers-panel): the document as a save writes it, with the selected layers in it, so
+    /// they are selected again when the file opens. The selection is view state: changing it marks
+    /// nothing unsaved.
+    pub fn doc_to_save(&self) -> Arc<Document> {
+        let Some(active) = self.active_layer else { return self.doc.clone() };
+        let mut doc = (*self.doc).clone();
+        doc.hr_selected = std::iter::once(active).chain(self.selected_layers().into_iter().filter(|id| *id != active)).collect();
+        Arc::new(doc)
     }
     /// The revision [`DocState::last_damage`] is measured from: the revision before the command
     /// that made it, or the previous revision. A canvas that showed any revision from this one
@@ -167,6 +190,13 @@ impl DocState {
             Some((from, to)) if to == self.revision => from,
             _ => self.revision.saturating_sub(1),
         }
+    }
+    /// fork(vector-panels): whether the edit from `before` is the first paint on the layer a tool just
+    /// made for it ([`DocState::hr_fresh_layer`]), with nothing done in between.
+    pub(crate) fn first_paint_on_fresh_layer(&mut self, before: &Document) -> bool {
+        let Some((id, revision)) = self.hr_fresh_layer.take() else { return false };
+        let empty = |d: &Document| d.layer(id).and_then(|l| l.surface()).is_some_and(|s| s.content_bounds().is_empty());
+        revision == self.revision && empty(before) && !empty(&self.doc) && self.doc.layer(id).is_some()
     }
     /// Move to the next revision; `keep_clean` (from [`Self::keeps_clean`]) moves the saved
     /// revision with it.

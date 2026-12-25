@@ -172,6 +172,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/io/src/lib.rs`.
 - **Imagine opens JPEG XL files.** They could be saved but not opened. Files: `crates/codecs`,
   `apps/photocraft/src/services.rs`.
+- **Ctrl+C and Ctrl+V copy keyframes in the timeline.** Keys could not be copied. Opening the
+  timeline no longer marks the file as changed. Files: `crates/engine/src/cmd/hr_anim_cmds.rs`,
+  `crates/engine/src/cmd/timeline_cmds.rs`, `crates/ui-egui/src/panels/hr_anim.rs`,
+  `crates/engine/src/doc_state.rs`, `crates/engine/src/session`,
+  `crates/engine/src/hr_doc_state_tests.rs`, `crates/engine/src/lib.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

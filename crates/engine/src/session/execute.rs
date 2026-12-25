@@ -347,10 +347,15 @@ impl Session {
         let key = self.coalesce_request.clone();
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
         let layers = st.layer_target();
+        // fork(vector-panels): the first paint on a layer a tool just made is one step with the layer.
+        let joins = record && st.first_paint_on_fresh_layer(&before) && st.history.can_undo();
+        if joins {
+            st.history.set_current_label(label);
+        }
         if !record {
             // Nothing to coalesce with: the next recorded step starts a state of its own.
             st.coalesce = None;
-        } else if key.is_none() || st.coalesce != key || !st.history.can_undo() {
+        } else if !joins && (key.is_none() || st.coalesce != key || !st.history.can_undo()) {
             st.history.set_current_layers(prior);
             st.history.record(label, before.clone(), layers);
             st.history.add_current_visibility(&visibility_changes(&before, &st.doc));

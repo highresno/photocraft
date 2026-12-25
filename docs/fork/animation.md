@@ -277,3 +277,5 @@ the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr
   (UPSTREAM.md › Fixes from the full app test).
 - 2026-12-25: copied layers and new Smart Objects keep their animation (UPSTREAM.md › Fixes from
   the full app test).
+- 2026-12-25: ctrl+C and Ctrl+V copy keyframes in the timeline (UPSTREAM.md › Fixes from the full
+  app test).

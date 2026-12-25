@@ -46,8 +46,13 @@ fn with_timeline(s: &mut Session, f: impl FnOnce(&mut Option<Timeline>)) -> Resu
     // command's redraw area and showed stale pixels of animated, per-frame and video layers
     // while their thumbnails moved on (UPSTREAM.md › Animation mode).
     let damage = crate::layer_multi_cmds::step_damage(&st.doc, &doc);
-    st.doc = Arc::new(doc);
-    st.revision += 1;
+    // fork(animation): opening the Timeline and moving the playhead are no edits: a saved file stays saved.
+    let playhead = |t: &Option<Timeline>| t.clone().map(|t| Timeline { current: 0, ..t });
+    let moved = st.doc.timeline.is_some() && playhead(&st.doc.timeline) == playhead(&doc.timeline);
+    let clean = st.saved_revision == st.revision;
+    let before = std::mem::replace(&mut st.doc, Arc::new(doc));
+    let clean = clean && (moved || st.keeps_clean(&before));
+    st.bump_revision(clean);
     st.last_damage = damage;
     info(s)
 }

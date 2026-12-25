@@ -180,7 +180,12 @@ impl Session {
             doc.id = photocraft_doc::DocId::fresh();
         }
         self.open_document_order.push(doc.id);
+        let selected = std::mem::take(&mut doc.hr_selected); // fork(layers-panel): as the file was saved
         let mut st = DocState::new(doc, path);
+        if let Some(active) = selected.first().copied().filter(|id| st.doc.layer(*id).is_some()) {
+            st.active_layer = Some(active);
+            st.selected_layers = selected.into_iter().filter(|id| st.doc.layer(*id).is_some()).collect();
+        }
         st.history.max_states = self.prefs.get().performance.history_states.max(1) as usize;
         st.history.max_bytes = self.prefs.get().performance.history_cap_bytes();
         st.history.non_linear = self.prefs.get().history_options.allow_non_linear_history;

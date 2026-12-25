@@ -181,6 +181,10 @@ pub struct AnimUi {
     pub(crate) sel: Vec<KeyRef>,
     /// Selected drawings of Drawing layers (layer ids).
     pub(crate) sel_cells: Vec<u64>,
+    /// Ctrl+C in the timeline: the copied keyframes ([`copy_keys`]).
+    copied: Vec<Value>,
+    /// The active layer then: another one selected since is where the keys go.
+    copied_on: Option<u64>,
     /// The easing panel's curve, and the selection it was read from.
     pub(crate) curve: [f32; 4],
     pub(crate) curve_for: Vec<KeyRef>,
@@ -218,6 +222,8 @@ impl Default for AnimUi {
             closed: BTreeSet::new(),
             sel: Vec::new(),
             sel_cells: Vec::new(),
+            copied: Vec::new(),
+            copied_on: None,
             curve: [0.33, 0.0, 0.67, 1.0],
             curve_for: Vec::new(),
             naming: None,
@@ -417,6 +423,45 @@ fn easing(app: &mut PhotocraftApp, kind: &str, keys: &[KeyRef]) {
     run(app, "anim.setEasing", json!({"keys": keys, "type": kind}));
 }
 
+/// Ctrl+C on selected keyframes: they wait, with their values and easing, for [`paste_keys`].
+pub(crate) fn copy_keys(app: &mut PhotocraftApp) {
+    let Some(t) = timeline(app) else { return };
+    let mut out = Vec::new();
+    for r in &app.ui.hr_anim.sel {
+        let key = t.hr_tracks.iter().find(|tr| tr.layer.0 == r.layer && tr.prop == r.prop).and_then(|tr| tr.key_at(r.frame));
+        if let Some(mut v) = key.and_then(|k| serde_json::to_value(k).ok()) {
+            (v["layer"], v["prop"]) = (json!(r.layer), json!(r.prop.id()));
+            out.push(v);
+        }
+    }
+    if !out.is_empty() {
+        app.ui.hr_anim.copied = out;
+        app.ui.hr_anim.copied_on = app.session.active().and_then(|st| st.active_layer).map(|l| l.0);
+    }
+}
+
+/// Ctrl+V: the copied keyframes at the playhead, selected; keys of one layer go to another layer selected since.
+pub(crate) fn paste_keys(app: &mut PhotocraftApp) {
+    let keys = app.ui.hr_anim.copied.clone();
+    let mut p = json!({ "keys": keys });
+    if let Some(id) = app.session.active().and_then(|st| st.active_layer).filter(|l| Some(l.0) != app.ui.hr_anim.copied_on) {
+        p["layer"] = json!(id.0);
+    }
+    match app.run("anim.pasteKeys", p) {
+        Ok(v) => {
+            let key = |k: &Value| {
+                let prop = HrProp::from_id(k["prop"].as_str()?)?;
+                Some(KeyRef { layer: k["layer"].as_u64()?, prop, frame: u32::try_from(k["frame"].as_u64()?).ok()? })
+            };
+            app.ui.hr_anim.sel = v["keys"].as_array().map(|l| l.iter().filter_map(key).collect()).unwrap_or_default();
+        }
+        Err(e) => {
+            app.ui.status = e;
+            app.ui.status_error = true;
+        }
+    }
+}
+
 /// Keyboard: K / Alt+K over a value field, F9 easing and Ctrl+Alt+H on selected keys, and the
 /// timeline's own keys while the pointer is over it (Space plays, arrows step).
 pub(crate) fn claim_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
@@ -440,6 +485,14 @@ pub(crate) fn claim_keys(app: &mut PhotocraftApp, ctx: &egui::Context) {
     {
         app.ui.hr_anim.sel_cells.clear();
         run(app, "anim.deleteCells", json!({ "layers": cells }));
+    }
+    if app.ui.hr_anim.focused {
+        if !app.ui.hr_anim.sel.is_empty() && take(Modifiers::COMMAND, Key::C) {
+            copy_keys(app);
+        }
+        if !app.ui.hr_anim.copied.is_empty() && take(Modifiers::COMMAND, Key::V) {
+            paste_keys(app);
+        }
     }
     let sel = app.ui.hr_anim.sel.clone();
     if !sel.is_empty() {

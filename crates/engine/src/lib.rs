@@ -371,6 +371,8 @@ pub struct Session {
 }
 
 #[cfg(test)]
+mod hr_doc_state_tests; // fork(layers-panel): what the saved mark, a saved file and one undo hold
+#[cfg(test)]
 mod brush_pressure_size_default_tests;
 #[cfg(test)]
 mod embed_all_linked_tests;

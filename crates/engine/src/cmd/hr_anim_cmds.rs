@@ -31,7 +31,7 @@ pub fn set_flags(animation_mode: bool, auto_key: bool, key_on_change: bool, onio
 
 /// Most keys in one track, and most tracks in a document: far beyond use, bounding hostile input.
 const MAX_KEYS: usize = 100_000;
-const MAX_TRACKS: usize = 10_000;
+pub(crate) const MAX_TRACKS: usize = 10_000;
 
 /// Write the animated values of the current frame into the layers.
 pub(crate) fn apply(doc: &mut Document) {
@@ -188,6 +188,10 @@ pub(crate) fn ensure_pivot(l: &mut photocraft_doc::Layer) -> bool {
         return false;
     }
     hr_anim::set_pivot(l, [f64::from(b.x0 + b.x1) / 2.0, f64::from(b.y0 + b.y1) / 2.0]);
+    // A pose has no mirror: a flipped layer keeps its flip in the original.
+    if let Some(m) = l.hr_xform.as_deref().map(|x| x.map) {
+        crate::hr_xform::unmirror(l, &[m[0], m[3], m[1], m[4], m[2], m[5]]);
+    }
     true
 }
 
@@ -270,12 +274,18 @@ fn key_changes(before: &Document, doc: &mut Document, auto: bool, key_changes: b
         }
     }
     let Some(t) = doc.timeline.as_ref() else { return };
+    let boards = moved_boards(before, doc);
+    let mut slides: Vec<(LayerId, HrProp, f64)> = Vec::new();
     if key_changes {
         for tr in t.hr_tracks.iter().filter(|tr| !tr.keys.is_empty()) {
             let (Some(l), Some(ev)) = (doc.layer(tr.layer), tr.eval(now)) else { continue };
             let v = tr.prop.read(l);
-            if (v - ev).abs() > tr.prop.epsilon() {
-                sets.push((tr.layer, tr.prop, v));
+            // A turn reads between -180° and 180°; the key keeps its own count of whole turns.
+            let d = if tr.prop == HrProp::Rotation { crate::cmd::hr_anim_map::turn_between(v, ev) } else { v - ev };
+            if d.abs() > tr.prop.epsilon() && matches!(tr.prop, HrProp::X | HrProp::Y) && boards.contains(&tr.layer) {
+                slides.push((tr.layer, tr.prop, d));
+            } else if d.abs() > tr.prop.epsilon() {
+                sets.push((tr.layer, tr.prop, ev + d));
             }
         }
     }
@@ -310,14 +320,28 @@ fn key_changes(before: &Document, doc: &mut Document, auto: bool, key_changes: b
             }
         }
     }
-    if sets.is_empty() {
-        return;
-    }
     if let Some(t) = doc.timeline.as_mut() {
+        for (id, prop, d) in slides {
+            t.hr_tracks.iter_mut().filter(|tr| tr.layer == id && tr.prop == prop).flat_map(|tr| &mut tr.keys).for_each(|k| k.value += d);
+        }
         for (id, prop, v) in sets {
             set_key(t, id, prop, frame, v);
         }
     }
+}
+
+/// The layers on artboards that an edit moved whole: their paths move with the board, instead of
+/// getting a key at the playhead.
+fn moved_boards(before: &Document, doc: &Document) -> std::collections::HashSet<LayerId> {
+    let was: Vec<_> = before.artboards().into_iter().map(|b| (b.0, b.2.rect)).collect();
+    let mut out = std::collections::HashSet::new();
+    for (id, _, a) in doc.artboards() {
+        let Some((_, w)) = was.iter().find(|w| w.0 == id) else { continue };
+        if (w.x0, w.y0) != (a.rect.x0, a.rect.y0) && w.width() == a.rect.width() && w.height() == a.rect.height() {
+            out.extend(crate::cmd::hr_anim_map::inside(doc, id));
+        }
+    }
+    out
 }
 
 fn set_key(t: &mut Timeline, layer: LayerId, prop: HrProp, frame: u32, value: f64) {
@@ -503,6 +527,57 @@ fn move_keys_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
+/// Copied keyframes back in, moved so the earliest one lands on `frame` (default: the playhead), on
+/// the layers they came from; keys of one layer go to `layer` when given (Ctrl+V in the timeline).
+fn paste_keys_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "anim.pasteKeys";
+    let list = p.get("keys").and_then(Value::as_array).filter(|l| !l.is_empty()).ok_or_else(|| bad(CMD, "need `keys`, as anim.info lists them"))?;
+    if list.len() > MAX_KEYS {
+        return Err(bad(CMD, format!("at most {MAX_KEYS} keys")));
+    }
+    let to = p.get("layer").filter(|v| !v.is_null()).map(|_| layer_param(s, p)).transpose()?;
+    let mut keys: Vec<(LayerId, HrProp, HrKey)> = Vec::with_capacity(list.len());
+    for k in list {
+        let layer = k.get("layer").and_then(Value::as_u64).map(LayerId).ok_or_else(|| bad(CMD, format!("each key needs a numeric `layer`, got {k}")))?;
+        let key: HrKey = serde_json::from_value(k.clone()).map_err(|e| bad(CMD, format!("bad key {k}: {e}")))?;
+        let finite = key.value.is_finite() && key.out.iter().chain(&key.inn).all(|v| v.is_finite());
+        if !finite {
+            return Err(bad(CMD, format!("bad key {k}")));
+        }
+        keys.push((layer, prop_param(CMD, k)?, key));
+    }
+    let first = keys.iter().map(|k| k.2.frame).min().unwrap_or(0);
+    let one_layer = keys.iter().all(|k| Some(k.0) == keys.first().map(|f| f.0));
+    s.edit("Paste Keyframes", |doc, _| {
+        let at = frame_param(CMD, p, doc)?;
+        let mut pasted: Vec<Value> = Vec::new();
+        for (from, prop, key) in &keys {
+            let layer = to.filter(|_| one_layer).unwrap_or(*from);
+            // An effect's values belong to that effect; other layers don't have it.
+            if matches!(prop, HrProp::Fx { .. }) && layer != *from {
+                continue;
+            }
+            unlocked(CMD, doc, layer)?;
+            let Some(l) = doc.layer_mut(layer) else { continue };
+            if prop.is_pose() && !ensure_pose(l) {
+                continue;
+            }
+            let frame = at.saturating_add(key.frame - first);
+            let t = doc.timeline.as_mut().ok_or_else(|| bad(CMD, "no timeline"))?;
+            set_key(t, layer, *prop, frame, key.value);
+            if let Some(k) = track_mut(t, layer, *prop).and_then(|tr| tr.keys.iter_mut().find(|k| k.frame == frame)) {
+                *k = HrKey { frame, ..key.clone() };
+                pasted.push(json!({"layer": layer.0, "prop": prop.id(), "frame": frame}));
+            }
+        }
+        if pasted.is_empty() {
+            return Err(bad(CMD, "none of these keyframes fit a layer here"));
+        }
+        settle(doc);
+        Ok(json!({ "keys": pasted }))
+    })
+}
+
 fn easing_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "anim.setEasing";
     let kind = p.get("type").and_then(Value::as_str).unwrap_or("custom").to_string();
@@ -628,6 +703,12 @@ pub fn specs() -> Vec<CommandSpec> {
         spec("anim.deleteKeys", "Delete Keyframes", r#"{keys:[{layer,prop,frame}]} → {deleted}"#, delete_keys_cmd),
         spec("anim.moveKeys", "Move Keyframes", r#"{keys:[{layer,prop,frame}], delta:frames} → {moved}"#, move_keys_cmd),
         spec(
+            "anim.pasteKeys",
+            "Paste Keyframes",
+            r#"{keys:[{layer,prop,frame,value,out?,in?,hold?}] (as anim.info lists them), frame?:n (where the earliest lands; default: playhead), layer?:id (keys of one layer go here instead)} → {keys:[{layer,prop,frame}]}"#,
+            paste_keys_cmd,
+        ),
+        spec(
             "anim.setEasing",
             "Keyframe Easing",
             r#"{keys:[{layer,prop,frame}], type?:"easyEase"|"easeIn"|"easeOut"|"linear"|"toggleLinear"|"hold"|"custom", out?:[x,y], in?:[x,y]} (custom: the key's outgoing / incoming Bézier handle) → {keys,type}"#,
@@ -701,6 +782,33 @@ mod tests {
         };
         assert!((shown(0) - 6.0).abs() < 1.5, "{}", shown(0));
         assert!((shown(20) - 26.0).abs() < 1.5, "{}", shown(20));
+    }
+
+    #[test]
+    fn pasted_keys_land_at_the_playhead_with_their_easing() {
+        let (mut s, a) = session();
+        for (frame, v) in [(4, 0.2), (10, 0.8)] {
+            s.execute("anim.setKey", json!({"layer": a, "prop": "opacity", "frame": frame, "value": v})).unwrap();
+        }
+        s.execute("anim.setEasing", json!({"keys": [{"layer": a, "prop": "opacity", "frame": 4}], "type": "hold"})).unwrap();
+        let info = s.execute("anim.info", json!({})).unwrap();
+        let mut keys = info["tracks"][0]["keys"].as_array().unwrap().clone();
+        for k in &mut keys {
+            (k["layer"], k["prop"]) = (json!(a), json!("opacity"));
+        }
+        s.execute("timeline.setFrame", json!({"frame": 20})).unwrap();
+        s.execute("anim.pasteKeys", json!({ "keys": keys })).unwrap();
+        let frames = |s: &Session, l: u64| -> Vec<(u32, bool)> {
+            let t = s.active().unwrap().doc.timeline.clone().unwrap();
+            t.hr_tracks.iter().filter(|t| t.layer.0 == l).flat_map(|t| t.keys.iter().map(|k| (k.frame, k.hold))).collect()
+        };
+        assert_eq!(frames(&s, a), [(4, true), (10, false), (20, true), (26, false)]);
+        let b = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("anim.pasteKeys", json!({ "keys": keys, "layer": b, "frame": 0 })).unwrap();
+        assert_eq!(frames(&s, b), [(0, true), (6, false)]);
+        for bad in [json!({}), json!({"keys": []}), json!({"keys": [{"layer": a}]}), json!({"keys": [{"layer": 999_999, "prop": "opacity", "frame": 0, "value": 1}]})] {
+            assert!(s.execute("anim.pasteKeys", bad.clone()).is_err(), "{bad}");
+        }
     }
 
     /// Auto Key and the onion skin together left every earlier drawing at 25 % for good.
