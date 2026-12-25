@@ -390,3 +390,29 @@ fn a_clipped_layer_placed_above_an_artboard_stays_clipped() {
     assert_eq!(root.iter().position(|x| *x == l), root.iter().position(|x| *x == board).map(|i| i + 1));
     assert!(d.layer(l).unwrap().clipped);
 }
+
+/// A pixel layer made with a shape selected went inside the shape's Vector layer.
+#[test]
+fn a_pixel_layer_goes_above_the_vector_layer_of_the_selected_shape() {
+    let (mut s, _, _) = session();
+    let shape = id(s.execute("shape.create", json!({"kind": "rect", "rect": [2, 2, 6, 6]})).unwrap());
+    s.edit("wrap", |doc, _| {
+        crate::hr_vector_layer::adopt_loose(doc);
+        Ok(())
+    })
+    .unwrap();
+    let vector = crate::hr_vector_layer::owner(doc(&s), shape).unwrap();
+    for (expanded, anchor) in [(false, shape), (true, shape), (true, vector)] {
+        set_expanded(&mut s, vector, expanded);
+        select(&mut s, anchor);
+        let new = id(s.execute("layer.new.layer", json!({})).unwrap());
+        let order = top(&s);
+        let at = |l| order.iter().position(|x| *x == l);
+        assert_eq!(at(new), at(vector).map(|i| i + 1));
+        assert_eq!(children(&s, vector), [shape]);
+        s.undo();
+    }
+    // Another shape still joins it.
+    let slot = insertion_point(doc(&s), Some(shape), doc(&s).layer(shape).unwrap(), Place::Auto);
+    assert_eq!(slot, (doc(&s).path_of(vector).unwrap(), 1));
+}

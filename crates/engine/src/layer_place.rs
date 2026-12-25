@@ -36,13 +36,19 @@ pub fn insertion_point(doc: &Document, anchor: Option<LayerId>, layer: &Layer, p
     let Some(path) = anchor.and_then(|a| doc.insertion_path(a)) else { return root_top };
     // An artboard stays at the top level: beside the anchor's top-level layer.
     let path = if layer.artboard().is_some() { path.get(..1).map(<[usize]>::to_vec).unwrap_or_default() } else { path };
+    let editable_new = place == Place::AutoEditable;
+    // fork(vector-layers): a Vector layer holds shapes only. Anything else made with one of its shapes
+    // (or the open Vector layer) active goes above the whole Vector layer.
+    let (path, place) = match vector_layer_above(doc, &path, layer) {
+        Some(vector) => (vector, if place == Place::Below { place } else { Place::Above }),
+        None => (path, place),
+    };
     let (Some((&k, parent)), Some(target)) = (path.split_last(), doc.layer_at(&path)) else { return root_top };
     // Beside a layer on an artboard, content placed off that board (Paste, Place, a Type or Shape
     // click: centred off it) goes above the board at the top level, as it does with the board
     // itself as the anchor ([`takes_new_layers`]): inside, the board would clip it away (a layer
     // copied off every board, pasted with a layer on a board selected). The other new layers
     // ([`Place::Auto`]) are empty or cover the canvas (a neutral fill), and stay on the board.
-    let editable_new = place == Place::AutoEditable;
     if editable_new && let Some(board) = off_board(doc, &path, layer) {
         return (Vec::new(), board + 1);
     }
@@ -136,6 +142,19 @@ fn off_board(doc: &Document, path: &[usize], layer: &Layer) -> Option<usize> {
     let (&top, inside) = path.split_first()?;
     let board = doc.layers.get(top)?.artboard()?;
     (!inside.is_empty() && !on_board(layer, board.rect)).then_some(top)
+}
+
+/// fork(vector-layers): the path of the outermost Vector layer that `path` is, or is inside, when
+/// `layer` is not something a Vector layer holds (a shape, or a group of them).
+fn vector_layer_above(doc: &Document, path: &[usize], layer: &Layer) -> Option<LayerPath> {
+    fn vector(l: &Layer) -> bool {
+        matches!(l.content, LayerContent::Shape(_)) || l.children().is_some_and(|c| c.iter().all(vector))
+    }
+    let holds = matches!(layer.content, LayerContent::Shape(_)) || (layer.artboard().is_none() && vector(layer));
+    if holds {
+        return None;
+    }
+    (1..=path.len()).filter_map(|n| path.get(..n)).find(|p| doc.layer_at(p).is_some_and(crate::hr_vector_layer::is_vector_layer)).map(<[usize]>::to_vec)
 }
 
 /// Group nesting inside `layer` itself: 0 for a layer or an empty group, as

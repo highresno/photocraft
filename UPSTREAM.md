@@ -148,6 +148,9 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/render_cmds.rs`, `crates/engine/src/cmd/hr_flare_follow.rs`,
   `crates/engine/src/filters.rs`, `crates/engine/src/cmd/atn_cmds/steps_distort.rs`,
   `crates/engine/src/cmd/atn_cmds/tests.rs`, `crates/io/src/smart_map/export.rs`.
+- **New layers go above a Vector layer, not inside it.** With a shape selected a new pixel or text
+  layer landed among the shapes. Files: `crates/engine/src/layer_place.rs`,
+  `crates/engine/src/layer_place_tests.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

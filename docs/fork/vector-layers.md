@@ -210,3 +210,5 @@ Vector layers (only after removing the areas that use them):
 - 2026-12-12: the Vector layer marker test moved into the document model; PSD export uses it.
 - 2026-12-12: sharp zoom keeps working with effect layers, live effects (also on Vector layers)
   and smart filters made of colour changes and blurs (`hr_sharp_fx.rs`).
+- 2026-12-25: new layers go above a Vector layer, not inside it (UPSTREAM.md › Fixes from the full
+  app test).
