@@ -222,6 +222,9 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   read. Unsaved work is also backed up every 3 minutes instead of 10. Files:
   `crates/engine/src/prefs.rs`, `crates/engine/src/prefs`,
   `crates/ui-egui/src/prefs/prefs_ui/appearance.rs`, `crates/ui-egui/src/prefs/prefs_ui/tests.rs`.
+- **Layer › Vector Mask has one Current Path item.** Vector Mask from Current Path did the same
+  thing. Files: `crates/engine/src/cmd/vector_cmds.rs`,
+  `crates/engine/src/cmd/vector_cmds/shape.rs`, `crates/ui-egui/src/menus/invoke.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

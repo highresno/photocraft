@@ -202,3 +202,5 @@ vector side `hr_vector_fx_masks.rs`.
   the whole mask view instead of the painted spot.
 - 2026-12-25: select and Mask opens without a selection, and its two dead buttons are gone
   (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: layer › Vector Mask has one Current Path item (UPSTREAM.md › Fixes from the full app
+  test).

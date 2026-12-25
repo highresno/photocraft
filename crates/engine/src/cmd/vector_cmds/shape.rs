@@ -439,6 +439,16 @@ pub(super) fn shape_create(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "shape.create";
     let label = super::paths::pen_history_name(p, CMD, "New Shape Layer")?;
     let kind = p.get("kind").and_then(Value::as_str).unwrap_or("rect");
+    if kind == "empty" {
+        // fork(vector-layers): Layer › New › New Vector Layer, ready for the next shapes.
+        let id = s.edit(label, |doc, active| {
+            let name = p.get("name").and_then(Value::as_str).map_or_else(|| doc.next_layer_name("Vector"), str::to_string);
+            let id = crate::layer_place::insert_new(doc, *active, crate::hr_vector_layer::new_layer(name), crate::layer_place::Place::Auto);
+            *active = Some(id);
+            Ok(id)
+        })?;
+        return Ok(json!({"layer": id.0}));
+    }
     let (path, live) = if kind == "path" {
         let v = p.get("path").ok_or_else(|| bad(CMD, "kind \"path\" needs `path`"))?;
         (parse_path(v).map_err(|e| bad(CMD, e))?, None)
