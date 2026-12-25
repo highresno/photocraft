@@ -235,6 +235,10 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
 - **New Document's fields line up, and the window can't get too small for its panels.** Right
   edges differed by up to 36 points. Files: `crates/ui-egui/src/dialogs/new_doc_ui.rs`,
   `crates/ui-egui/src/panels/titlebar.rs`.
+- **Settings use proper names such as sRGB and Don't Enlarge, and every effect is called Effect.**
+  Names came straight from the code (hr_field_names.rs). Files:
+  `crates/ui-egui/src/hr_field_names.rs`, `crates/ui-egui/src/prefs/prefs_ui/fields.rs`,
+  `crates/ui-egui/src/dialogs/filter_dialog.rs`, `crates/ui-egui/src/panels/history.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

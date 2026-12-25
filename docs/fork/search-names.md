@@ -195,3 +195,5 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
 - 2026-12-12: Lock Others shows "Layers" as its place in Search.
 - 2026-12-25: search finds Remove Background, Opacity, brush size, New Snapshot and many more
   (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: settings use proper names such as sRGB and Don't Enlarge, and every effect is called
+  Effect (UPSTREAM.md › Fixes from the full app test).

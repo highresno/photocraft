@@ -71,7 +71,7 @@ pub(super) fn history(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 12.0,
                 if is_redo { t.text_faint } else { t.icon },
             );
-            ui.painter().text(pos2(rect.left() + 58.0, rect.center().y), Align2::LEFT_CENTER, &e, egui::FontId::proportional(12.0), color);
+            ui.painter().text(pos2(rect.left() + 58.0, rect.center().y), Align2::LEFT_CENTER, tl!(&e), egui::FontId::proportional(12.0), color);
             if history_source_column(ui, rect, egui::Id::unique(("history-source", i)), source == Some(HistorySource::State(i))) {
                 set_source = Some(i);
             }

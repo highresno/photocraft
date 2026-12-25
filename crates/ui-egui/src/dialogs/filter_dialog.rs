@@ -870,24 +870,7 @@ pub(crate) fn source_label(key: &str) -> String {
     if key == "bpc" {
         return "Black Point Compensation".into();
     }
-    // A name that already reads as text ("iPhone 14 Pro Max", "Web 1920") is not camelCase.
-    // fork(pixel-effects): nor is an abbreviation in capitals (VHS's "SP", "LP", "EP").
-    if key.contains(' ') || (key.len() > 1 && key.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())) {
-        return key.to_string();
-    }
-    // camelCase → "Camel Case"
-    let mut s = String::new();
-    for (i, ch) in key.chars().enumerate() {
-        if i == 0 {
-            s.extend(ch.to_uppercase());
-        } else if ch.is_uppercase() {
-            s.push(' ');
-            s.push(ch);
-        } else {
-            s.push(ch);
-        }
-    }
-    s
+    crate::hr_field_names::field(key) // fork(search-names): one naming for every field
 }
 
 fn choice_label(v: &str) -> String {

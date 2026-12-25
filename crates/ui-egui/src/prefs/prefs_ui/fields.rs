@@ -26,7 +26,7 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Valu
 }
 
 /// The label a preference key shows in the dialog: a few keys have their own wording, the rest
-/// split camelCase into words (`convertToSrgb` → "Convert to srgb").
+/// split camelCase into words (`convertToSrgb` → "Convert to sRGB").
 pub(super) fn humanize(key: &str) -> String {
     match key {
         "appearanceMode" => return "Appearance Mode".into(),
@@ -40,7 +40,7 @@ pub(super) fn humanize(key: &str) -> String {
         "smartObjectEffects" => return "Effects When Converting to Smart Object".into(),         // fork(smart-objects-io)
         "focusWindowOpacity" => return "Focus Mode Window Background Opacity (%)".into(),        // fork(panels)
         // Units & Rulers › Column Size (in points), as translated for New Guide Layout.
-        "columnWidth" => return "Column width".into(),
+        "columnWidth" => return "Column Width".into(),
         _ => {}
     }
     // These controls appear only for WebP, so reuse the existing translated labels.
@@ -68,7 +68,7 @@ pub(super) fn humanize(key: &str) -> String {
     // takes effect when the window next opens.
     // File Handling: Photoshop's wording (#8080).
     if key == "doNotAppendCopy" {
-        return "Do not append \"copy\" to filename when saving a copy".into();
+        return "Do Not Append \"copy\" to Filename When Saving a Copy".into();
     }
     if key == "pcraftFullComposite" {
         return "Save Full-Size Composite in Imagine Files".into(); // fork(smart-objects-io)
@@ -91,24 +91,7 @@ pub(super) fn humanize(key: &str) -> String {
     if key == "gpuMemoryMb" {
         return "GPU Memory (MB, 0 = Automatic)".into();
     }
-    let mut s = String::new();
-    for (i, ch) in key.chars().enumerate() {
-        if i == 0 {
-            s.extend(ch.to_uppercase());
-        } else if ch.is_uppercase() {
-            s.push(' ');
-            s.extend(ch.to_lowercase());
-        } else {
-            s.push(ch);
-        }
-    }
-    s.replace("Psd", "PSD")
-        .replace("Gpu", "GPU")
-        .replace("Ui ", "UI ")
-        .replace("Mb", "(MB)")
-        .replace("Exif", "EXIF")
-        .replace("Hud", "HUD")
-        .replace("Lut ", "LUT ")
+    crate::hr_field_names::field(key) // fork(search-names): one naming for every field
 }
 
 /// The visible label of a stored choice value (`windowsInk` -> "Windows Ink (default)").
@@ -263,12 +246,6 @@ fn prefs_body(ui: &mut egui::Ui, f: &mut Map<String, Value>, system: Option<egui
                     ui.label(RichText::new(tl!("These settings aren't available in PhotoCraft yet.")).color(t.text_faint));
                 } else if let Some(obj) = values.get_mut(&section).and_then(Value::as_object_mut) {
                     section_fields(ui, &section, obj, &order, lang, system, filter);
-                    if section == "fileHandling" {
-                        ui.label(
-                            RichText::new(tl!("0 turns this threshold off; SVG groups nested deeper than 100 levels are always rasterized."))
-                                .color(t.text_faint),
-                        );
-                    }
                     if section == "performance" {
                         gpu_status_rows(ui, f.get("__gpuInfo"), f.get("__gpuAdapters"), obj);
                     }
@@ -451,21 +428,10 @@ pub(super) fn section_fields(
         && (query.is_empty() || preference_matches(section, "tabletInput", query))
         && obj.contains_key("tabletInput")
     {
-        let t = Tokens::get(ui.ctx());
         pref_group(ui, "Pen Tablet", |ui| {
             egui::Grid::new("prefs-grid-pen-tablet").num_columns(2).spacing([14.0, 7.0]).show(ui, |ui| {
                 field_rows(ui, section, obj, vec!["tabletInput".to_string()], lang);
             });
-            ui.add(
-                egui::Label::new(
-                    RichText::new(tl!(
-                        "WinTab reads pressure, tilt, rotation and the eraser end from the tablet driver. Turn off Windows Ink in your tablet's software utility (for example Wacom Center) before using it."
-                    ))
-                    .small()
-                    .color(t.text_dim),
-                )
-                .wrap(),
-            );
         });
     }
     keys.retain(|k| field_visible(section, obj, k, query));
