@@ -242,7 +242,7 @@ mod tests {
         notes.extend(r.warnings.into_iter().filter(|w| w.contains("saved as pixels")));
         let mut bytes = r.bytes;
         let mut i = 0;
-        while let Some(at) = bytes[i..].windows(8).position(|w| w == b"PHOTOLY1") {
+        while let Some(at) = bytes[i..].windows(8).position(|w| w == b"PHOTOLY1" || w == b"PHOTOLYH") {
             bytes[i + at + 7] = b'0';
             i += at + 8;
         }
@@ -382,6 +382,12 @@ mod tests {
             let doc = s.active().unwrap().doc.clone();
             let (there, _) = elsewhere(&doc);
             assert!(difference(&doc, &there) < 0.01, "{cmd}");
+            // And in Imagine: layers hidden under a see-through picture show again.
+            let (out, _) = crate::file_cmds::for_file(&doc, "a.psd");
+            let bytes = photocraft_io::export(&out, "a.psd", &Default::default()).unwrap().bytes;
+            let back = photocraft_io::import("a.psd", &bytes).unwrap().document;
+            let seen = |d: &Document| d.layers.iter().map(|l| l.visible).collect::<Vec<_>>();
+            assert_eq!(seen(&back), seen(&doc), "{cmd}");
         }
     }
 

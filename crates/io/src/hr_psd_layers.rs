@@ -15,6 +15,8 @@ use photocraft_raster::Surface;
 /// The tagged block's key.
 pub(crate) const KEY: [u8; 4] = *b"phLy";
 const MAGIC: &[u8; 8] = b"PHOTOLY1";
+/// [`MAGIC`] of a layer the export itself hid ([`hide`]): it shows again here.
+const MAGIC_HIDDEN: &[u8; 8] = b"PHOTOLYH";
 /// Largest block read back: the `.pcraft` loader enforces its own limits inside it.
 const MAX_BLOCK: usize = 1 << 31;
 
@@ -72,6 +74,17 @@ pub(crate) fn embed(doc: &Document, original: &Layer, written: &Layer) -> Option
     Some((KEY, std::sync::Arc::new(out)))
 }
 
+/// Marks the block of a layer the export hides although `original` shows (an Adjustment Layer's
+/// picture above holds it), so it comes back shown. A block already there is kept.
+pub(crate) fn hide(doc: &Document, original: &Layer, written: &mut Layer) {
+    written.visible = false;
+    let block = written.psd_blocks.iter().position(|(k, _)| *k == KEY).map(|i| written.psd_blocks.remove(i));
+    let Some((_, data)) = block.or_else(|| embed(doc, original, written)) else { return };
+    let mut out = MAGIC_HIDDEN.to_vec();
+    out.extend_from_slice(data.get(MAGIC.len()..).unwrap_or_default());
+    written.psd_blocks.push((KEY, std::sync::Arc::new(out)));
+}
+
 /// The ZIP bundle without what a PSD writer padded the block with: an odd-length block came back
 /// a byte longer, and a ZIP reader wants its end record last.
 fn zip_only(b: &[u8]) -> &[u8] {
@@ -105,7 +118,8 @@ fn restore_in(layers: &mut [Layer], patterns: &mut Vec<photocraft_doc::Pattern>,
         let Some(i) = l.psd_blocks.iter().position(|(k, _)| *k == KEY) else { continue };
         let (_, data) = l.psd_blocks.remove(i);
         let data = data.as_slice();
-        if data.len() > MAX_BLOCK || data.len() < MAGIC.len() + 32 || data.get(..MAGIC.len()) != Some(MAGIC.as_slice()) {
+        let hidden = data.get(..MAGIC.len()) == Some(MAGIC_HIDDEN.as_slice());
+        if data.len() > MAX_BLOCK || data.len() < MAGIC.len() + 32 || !(hidden || data.get(..MAGIC.len()) == Some(MAGIC.as_slice())) {
             continue;
         }
         let Some(want) = data.get(MAGIC.len()..MAGIC.len() + 32) else { continue };
@@ -128,7 +142,7 @@ fn restore_in(layers: &mut [Layer], patterns: &mut Vec<photocraft_doc::Pattern>,
         // What the other app can change on the record itself stays as it is now.
         back.id = l.id;
         back.name = std::mem::take(&mut l.name);
-        back.visible = l.visible;
+        back.visible = l.visible || hidden;
         back.opacity = l.opacity;
         back.fill_opacity = l.fill_opacity;
         back.blend = l.blend;

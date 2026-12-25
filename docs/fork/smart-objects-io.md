@@ -269,3 +269,5 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 - 2026-12-25: pDF export keeps vectors sharp and text selectable (UPSTREAM.md › Fixes from the
   full app test).
 - 2026-12-25: imagine opens JPEG XL files (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: a PSD with Color to Alpha on an Adjustment Layer opens with its picture again
+  (UPSTREAM.md › Fixes from the full app test).

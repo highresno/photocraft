@@ -50,10 +50,8 @@ fn hide_below(doc: &Document, layers: &mut [Layer], depth: usize) {
     let top = layers.iter().rposition(|l| plain(l) && doc.layer(l.id).is_some_and(super::is_effect_layer));
     for (i, l) in layers.iter_mut().enumerate() {
         if top.is_some_and(|t| i < t) && l.visible {
-            let shown = doc.layer(l.id).cloned();
-            l.visible = false;
-            if let Some(shown) = shown {
-                photocraft_io::hr_keep_layer(doc, &shown, l);
+            if let Some(shown) = doc.layer(l.id) {
+                photocraft_io::hr_hide_layer(doc, shown, l);
             }
         } else if let Some(ch) = l.children_mut() {
             hide_below(doc, ch, depth + 1);

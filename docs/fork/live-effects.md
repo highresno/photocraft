@@ -314,3 +314,5 @@ open with their effects moved into the list.
   order (UPSTREAM.md › Fixes from the full app test).
 - 2026-12-25: equalize, Replace Color and Match Color work on every kind of layer (UPSTREAM.md ›
   Fixes from the full app test).
+- 2026-12-25: a PSD with Color to Alpha on an Adjustment Layer opens with its picture again
+  (UPSTREAM.md › Fixes from the full app test).

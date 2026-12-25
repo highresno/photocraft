@@ -84,6 +84,11 @@ pub fn hr_keep_layer(doc: &photocraft_doc::Document, original: &photocraft_doc::
         written.psd_blocks.push(block);
     }
 }
+/// fork(live-effects): hides `written`, which the picture of an Adjustment Layer above holds, in a PSD;
+/// Imagine shows it again.
+pub fn hr_hide_layer(doc: &photocraft_doc::Document, original: &photocraft_doc::Layer, written: &mut photocraft_doc::Layer) {
+    hr_psd_layers::hide(doc, original, written);
+}
 pub use psd_export::{hr_as_pixels_warning, hr_as_smart_object, hr_drop_content_blocks}; // fork(live-effects)
 /// fork(live-effects): the layer effects a PSD effects block (`lfx2`) holds, top first.
 pub fn hr_effects_of_block(raw: &[u8]) -> Option<Vec<photocraft_doc::Effect>> {

@@ -241,6 +241,13 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/ui-egui/src/dialogs/filter_dialog.rs`, `crates/ui-egui/src/panels/history.rs`.
 - **Help texts and developer numbers are gone from panels and dialogs.** Magnus's rule of
   2026-12-19: no help texts in the app. Files: `crates/ui-egui/src`.
+- **A PSD with Color to Alpha on an Adjustment Layer opens with its picture again.** Export hides
+  the layers that a baked Adjustment Layer replaces. They now carry their own mark (PHOTOLYH), so
+  Imagine shows them again when it opens the file; other apps still see the baked result. Before,
+  the document opened empty. Files: crates/io/src/hr_psd_layers.rs, crates/io/src/lib.rs,
+  fx_layer_cmds/hr_psd_bake.rs, test in hr_psd_split.rs. Files: `crates/io/src/hr_psd_layers.rs`,
+  `crates/io/src/lib.rs`, `crates/engine/src/cmd/fx_layer_cmds/hr_psd_bake.rs`,
+  `crates/engine/src/cmd/fx_layer_cmds/hr_psd_split.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)
