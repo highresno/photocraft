@@ -54,6 +54,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   hide_onion/show_onion pair around the edit closure and the without_onion lines. Files:
   `crates/engine/src/cmd/hr_anim_cmds.rs`, `crates/engine/src/cmd/hr_live_async.rs`,
   `crates/engine/src/session/execute.rs`, `crates/io/src/lib.rs`, `crates/compose/src/render.rs`.
+- **A newly added effect is the one selected in Layers.** The row picked before stayed selected,
+  so Delete took the wrong effect. Every way of adding one ends in hr_fx_props::reveal_added.
+  Files: `crates/ui-egui/src/panels/hr_fx_props.rs`,
+  `crates/ui-egui/src/panels/hr_fx_quick_add.rs`, `crates/ui-egui/src/panels/hr_fx_select.rs`,
+  `crates/ui-egui/src/dialogs/layer_style.rs`, `crates/ui-egui/src/panels/hr_vector_fx_ui.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

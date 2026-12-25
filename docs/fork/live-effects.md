@@ -308,3 +308,5 @@ open with their effects moved into the list.
 - 2026-12-19: Light review: effect pages fit Properties (dropdown width, label column); handles
   show when the effect is selected; no Layer Styles tab (a Pixel group); Layers footer Pixel and
   Vector buttons (`panels/hr_fx_footer.rs`, `hr_effects_tabs::effect_list_menu`: each its own list alone, no tabs).
+- 2026-12-25: a newly added effect is the one selected in Layers (UPSTREAM.md › Fixes from the
+  full app test).

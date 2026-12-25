@@ -272,6 +272,17 @@ pub(crate) fn reveal_filter(app: &mut PhotocraftApp, ctx: &egui::Context, layer:
     app.ui.dock.collapsed.retain(|g| *g != crate::dock::Group::Properties);
 }
 
+/// fork(live-effects): show effect `index` just added to `layer`: its row is the one selected in
+/// Layers (so Delete and the footer act on it, not on the row picked before) and its settings are
+/// in Properties. Every way of adding an effect ends here.
+pub(crate) fn reveal_added(app: &mut PhotocraftApp, ctx: &egui::Context, layer: LayerId, index: usize) {
+    if let Some(st) = app.session.active() {
+        let n = st.doc.layer(layer).and_then(Layer::filter_stack).map_or(0, |sm| sm.smart_filters.len());
+        super::hr_fx_select::click(ctx, st.doc.id, layer.0, Some(index), egui::Modifiers::NONE, n);
+    }
+    reveal_filter(app, ctx, layer, index);
+}
+
 /// fork(live-effects): the live filter (or vector effect) whose settings are shown: (layer, index).
 pub(crate) fn selected_filter(ctx: &egui::Context) -> Option<(u64, usize)> {
     ctx.data(|d| d.get_temp::<(u64, usize)>(filter_sel_id()))

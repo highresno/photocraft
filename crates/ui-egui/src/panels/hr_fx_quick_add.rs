@@ -101,9 +101,7 @@ pub(crate) fn poll(app: &mut PhotocraftApp, ctx: &egui::Context) {
     match fresh {
         Some(index) => {
             ctx.data_mut(|d| d.remove::<Pending>(pending_id()));
-            let doc = st.doc.id;
-            crate::panels::hr_fx_select::click(ctx, doc, p.layer, Some(index), egui::Modifiers::NONE, now.len());
-            super::hr_fx_props::reveal_filter(app, ctx, LayerId(p.layer), index);
+            super::hr_fx_props::reveal_added(app, ctx, LayerId(p.layer), index);
             // fork(live-effects): only when Preferences asks for it (Magnus 2026-12-19).
             if app.session.prefs().general.open_effect_settings_when_added {
                 super::hr_fx_props::open_overlay(app, ctx, LayerId(p.layer), index);

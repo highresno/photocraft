@@ -784,7 +784,7 @@ pub fn add_effect(app: &mut PhotocraftApp, ctx: &egui::Context, layer: Option<ph
     if stacked {
         let r = app.run("layer.liveEffects.stackStyle", json!({"layer": id.0, "index": index, "coalesce": key}))?;
         let at = r.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
-        crate::panels::hr_fx_props::reveal_filter(app, ctx, id, at);
+        crate::panels::hr_fx_props::reveal_added(app, ctx, id, at);
         return Ok(json!({"layer": id.0, "index": at, "stacked": true}));
     }
     crate::panels::hr_fx_props::reveal(app, ctx, id, index);

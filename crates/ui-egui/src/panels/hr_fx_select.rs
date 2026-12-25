@@ -297,6 +297,8 @@ pub(crate) fn paste(ctx: &egui::Context, doc: &Document, to: &Layer) -> Vec<Act>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::PhotocraftApp;
+    use serde_json::json;
 
     /// Applies the move steps to a list, the way `layer.smartFilter.move` does.
     fn apply(n: usize, steps: &[(usize, usize)]) -> Vec<usize> {
@@ -328,5 +330,35 @@ mod tests {
         let (order, at) = drop_order(&[0, 3], 5, 5);
         assert_eq!(order, vec![1, 2, 4, 0, 3]);
         assert_eq!(at, vec![3, 4]);
+    }
+
+    /// The effect just added is the selected row, so Delete takes it and not the one picked before.
+    #[test]
+    fn an_added_effect_becomes_the_selected_row() {
+        let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
+        app.run("file.new", json!({"width": 64, "height": 64})).unwrap();
+        app.run("layer.new.layer", json!({})).unwrap();
+        app.run("edit.fill", json!({"contents": "black"})).unwrap();
+        let ctx = egui::Context::default();
+        let picked = |app: &PhotocraftApp| {
+            let st = app.session.active().unwrap();
+            let id = st.active_layer.unwrap();
+            let n = st.doc.layer(id).unwrap().filter_stack().map_or(0, |s| s.smart_filters.len());
+            (n, super::indices(&ctx, st.doc.id, id.0, n))
+        };
+        for (added, id) in ["filter.blur.gaussianBlur", "filter.noise.addNoise"].into_iter().enumerate() {
+            let before = app.session.active().unwrap().doc.layer(app.session.active().unwrap().active_layer.unwrap()).unwrap().clone();
+            crate::menus::invoke(&mut app, &ctx, id, json!({})).unwrap();
+            let (n, rows) = picked(&app);
+            assert_eq!(n, added + 1);
+            let st = app.session.active().unwrap();
+            let now = st.doc.layer(st.active_layer.unwrap()).unwrap().filter_stack().unwrap();
+            let old = before.filter_stack().map_or(0, |s| s.smart_filters.len());
+            assert_eq!(rows.len(), 1, "one row: {rows:?}");
+            if old == 1 {
+                let was = &before.filter_stack().unwrap().smart_filters[0];
+                assert_ne!(&now.smart_filters[rows[0]].command, &was.command, "the new one, not the one picked before");
+            }
+        }
     }
 }

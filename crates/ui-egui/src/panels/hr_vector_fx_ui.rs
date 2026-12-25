@@ -50,7 +50,7 @@ pub(crate) fn add(app: &mut PhotocraftApp, ctx: &egui::Context, layer: Option<La
     match app.run(command, p) {
         Ok(r) => {
             if let (Some(l), Some(i)) = (r.get("layer").and_then(Value::as_u64), r.get("index").and_then(Value::as_u64)) {
-                crate::panels::hr_fx_props::reveal_filter(app, ctx, LayerId(l), i as usize);
+                crate::panels::hr_fx_props::reveal_added(app, ctx, LayerId(l), i as usize);
             }
         }
         Err(e) => {
@@ -94,7 +94,7 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
             HeaderAction::Duplicate => {
                 let r = app.run("layer.liveEffects.duplicate", json!({"layer": layer, "index": index}));
                 if r.is_ok() {
-                    crate::panels::hr_fx_props::reveal_filter(app, &ctx, LayerId(layer), index + 1);
+                    crate::panels::hr_fx_props::reveal_added(app, &ctx, LayerId(layer), index + 1);
                 }
                 r
             }
