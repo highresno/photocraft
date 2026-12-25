@@ -21,7 +21,7 @@ const TILE: usize = SIDE - 2 * MARGIN;
 /// Inputs larger than this many pixels are refused (the output is 16 times as many).
 const MAX_INPUT: usize = 4_200_000;
 
-static MODEL: Mutex<Option<Session>> = Mutex::new(None);
+pub(crate) static MODEL: Mutex<Option<Session>> = Mutex::new(None);
 
 /// fork(generative-fill): frees the model's graphics card memory (see `native::release_gpu`).
 pub(crate) fn release() {

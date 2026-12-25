@@ -152,3 +152,5 @@ Slug: `ai-selection` · Code tag: `fork(ai-selection)` · Last reviewed: 2026-12
   search aliases, model names listed once.
 - 2026-12-12 (fix jobs): every model download pinned to its published SHA-256; refine clicks
   (`engine/src/cmd/smartselect_cmds/hr_object_refine.rs`, `ai::object_with_prompt`).
+- 2026-12-25: aI models give their memory back after two minutes, so effects stay fast
+  (UPSTREAM.md › Fixes from the full app test).

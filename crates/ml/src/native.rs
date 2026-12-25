@@ -139,6 +139,7 @@ pub(crate) fn note(slot: usize, why: &str) {
 
 /// fork(ai-selection): `res`, noting a model that ran but failed (see [`note`]).
 pub(crate) fn noted<T>(slot: usize, res: Result<T, Error>) -> Result<T, Error> {
+    used(); // the idle time counts from the end of a run
     if let Err(Error::Failed(why)) = &res
         && why != "empty prompt"
         && why != "cancelled" // fork(image-trace): a cancel is not a failure to report
@@ -157,6 +158,9 @@ pub fn take_notice() -> Option<String> {
 /// try a failed download again in the background.
 pub(crate) fn wanted(slot: usize) -> Result<PathBuf, Error> {
     let res = ready(slot);
+    if res.is_ok() {
+        used();
+    }
     if res.is_err() && enabled() {
         let st = lock(&STATUS).get(slot).cloned();
         match st {
@@ -357,6 +361,45 @@ pub(crate) fn release_gpu() {
     *lock(&LAMA) = None;
     crate::depth::release();
     crate::upscale::release();
+}
+
+/// How long a model may sit unused before its memory is given back. It held gigabytes for the rest of
+/// the session, and every other effect became several times slower for lack of room (UPSTREAM.md ›
+/// Fixes from the full app test); opening it again takes a second or two.
+const IDLE: std::time::Duration = std::time::Duration::from_secs(120);
+static LAST_USE: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
+/// A model was used: keeps them all for another [`IDLE`], and starts the thread that then frees them.
+fn used() {
+    let first = lock(&LAST_USE).replace(std::time::Instant::now()).is_none();
+    if first {
+        // Without a thread the models stay, as before.
+        let _ = std::thread::Builder::new().name("ai-idle".into()).spawn(|| {
+            loop {
+                let left = lock(&LAST_USE).map_or(IDLE, |t| IDLE.saturating_sub(t.elapsed()));
+                if left.is_zero() {
+                    release_idle();
+                    *lock(&LAST_USE) = None;
+                    return;
+                }
+                std::thread::sleep(left);
+            }
+        });
+    }
+}
+
+/// Drops the models nobody is using right now.
+fn release_idle() {
+    fn free<T>(m: &Mutex<Option<T>>) {
+        if let Ok(mut g) = m.try_lock() {
+            *g = None;
+        }
+    }
+    free(&SAM);
+    free(&SUBJECT);
+    free(&LAMA);
+    free(&crate::depth::MODEL);
+    free(&crate::upscale::MODEL);
 }
 
 pub(crate) fn fail(e: impl std::fmt::Display) -> Error {

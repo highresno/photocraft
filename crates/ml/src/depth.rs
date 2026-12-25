@@ -21,7 +21,7 @@ const PATCH: usize = 14;
 /// The longer input side (the model was trained at 518).
 const LONG: usize = 518;
 
-static MODEL: Mutex<Option<Session>> = Mutex::new(None);
+pub(crate) static MODEL: Mutex<Option<Session>> = Mutex::new(None);
 /// The last image's hash and its answer: re-rendering a live effect asks again for the same image.
 static CACHE: Mutex<Option<(u64, Mask)>> = Mutex::new(None);
 
