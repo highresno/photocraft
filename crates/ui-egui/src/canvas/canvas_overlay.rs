@@ -41,11 +41,17 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
     let hovered = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| ctx.memory(|m| m.area_rect(area_id)).is_some_and(|r| r.expand(4.0).contains(p)));
     let watch = app.ui.status.clone();
     let watch_id = Id::unique("fork-canvas-info-watch");
-    let (last, mut until) = ctx.data_mut(|d| d.get_temp::<(String, f64)>(watch_id)).unwrap_or((watch.clone(), 0.0));
+    let doc = app.session.active().map(|st| st.doc.id);
+    let (last, mut until, from) = ctx.data_mut(|d| d.get_temp::<(String, f64, _)>(watch_id)).unwrap_or((watch.clone(), 0.0, doc));
     if last != watch {
         until = now + SHOW_AFTER_CHANGE;
+    } else if from != doc {
+        // Another document came up: what was last done in the one before says nothing about it.
+        app.ui.status.clear();
+        app.ui.status_error = false;
     }
-    ctx.data_mut(|d| d.insert_temp(watch_id, (watch, until)));
+    let watch = app.ui.status.clone();
+    ctx.data_mut(|d| d.insert_temp(watch_id, (watch, until, doc)));
     let focus_id = Id::unique("fork-canvas-info-focus");
     let editing = ctx.data(|d| d.get_temp::<bool>(focus_id)).unwrap_or(false);
     let collapsed = !(hovered || editing || now < until);
@@ -90,7 +96,7 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
                 if !app.ui.status.is_empty() {
                     widgets::vline(ui, 14.0);
                     let is_err = app.ui.status_error || app.ui.status.starts_with("Couldn");
-                    ui.label(RichText::new(crate::hr_app_name::display(&app.ui.status)).color(if is_err { t.warning } else { t.text_dim }).size(12.0)); // fork(shell, updater): UPSTREAM.md › No PhotoCraft branding
+                    ui.label(RichText::new(crate::hr_messages::plain(&app.ui.status)).color(if is_err { t.warning } else { t.text_dim }).size(12.0)); // fork(shell, updater): UPSTREAM.md › No PhotoCraft branding
                 }
                 if app.session.has_jobs() {
                     crate::jobs_ui::status_progress(app, ui);
@@ -100,6 +106,10 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
             });
         });
     });
+    // Open, it is wide enough to reach the contextual task bar: it shows over it, not cut off by it.
+    if !collapsed && !crate::panel_docking::modal_open(app, &ctx) {
+        ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, area_id));
+    }
     ctx.data_mut(|d| d.insert_temp(focus_id, field_focus));
 
     let Some(i) = active else { return };

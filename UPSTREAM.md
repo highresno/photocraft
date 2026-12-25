@@ -202,6 +202,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
 - **Rotating, flipping and resizing the image is faster.** Turned pixels are copied tile by tile,
   and resized rows written, on all cores. Files: `crates/algo/src/resample.rs`,
   `crates/engine/src/pixels.rs`, `crates/engine/src/pixels`.
+- **Messages are short and plain, and an error shows once.** Saving a PNG warned every time,
+  locked layers had four wordings and an error could open twice (hr_messages.rs). Files:
+  `crates/ui-egui/src/hr_messages.rs`, `crates/ui-egui/src/canvas/canvas_overlay.rs`,
+  `crates/ui-egui/src/notices.rs`, `crates/ui-egui/src/state.rs`, `crates/ui-egui/src/jobs_ui.rs`,
+  `COMPONENTS.md`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

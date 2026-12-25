@@ -514,6 +514,9 @@ pub struct UiState {
     /// fork(artboards): the tool in use before Edit Artboards switched to the Artboard tool (`tools::hr_edit_artboards`).
     #[serde(skip)]
     pub hr_board_prev_tool: Option<crate::state::Tool>,
+    /// fork(vector-panels): sample choices lent to a layer made for painting on a vector.
+    #[serde(default)]
+    pub hr_sample_loan: Option<crate::hr_vector_paint::SampleLoan>,
     /// Slice and Slice Select tools (see `slice_ui`).
     #[serde(default)]
     pub slices: crate::slice_ui::SliceUi,
@@ -701,6 +704,7 @@ impl Default for UiState {
             timeline: Default::default(),
             hr_anim: Default::default(),
             hr_board_prev_tool: None, // fork(artboards)
+            hr_sample_loan: None,     // fork(vector-panels)
             slices: Default::default(),
             frame_tool: Default::default(),
             task_bar_shown: None,
@@ -795,6 +799,12 @@ impl UiState {
     }
 
     pub fn open_dialog(&mut self, kind: DialogKind, fields: serde_json::Map<String, serde_json::Value>) -> u64 {
+        // fork(shell): the same error already on screen isn't put on top of itself.
+        if kind == DialogKind::Error
+            && let Some(d) = self.dialogs.iter().find(|d| d.kind == kind && d.fields == fields)
+        {
+            return d.id;
+        }
         let id = self.alloc_id();
         self.dialogs.push(Dialog { id, kind, fields });
         id

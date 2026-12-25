@@ -186,3 +186,5 @@ Slug: `shell` · Code tag: `fork(shell)` · Last reviewed: 2026-12-12
   UI Brightness box takes math, search aliases, engine test updated to the locked Background.
 - 2026-12-12: closing an unsaved document from the New Document tab's strip keeps the tab after
   the save prompt (`PhotocraftApp::hr_keep_new_tab`, `hr_new_tab::follow_close`).
+- 2026-12-25: messages are short and plain, and an error shows once (UPSTREAM.md › Fixes from the
+  full app test).

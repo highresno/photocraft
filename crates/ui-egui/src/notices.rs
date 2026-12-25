@@ -44,7 +44,7 @@ impl Notice {
     /// `s` (the title or a line) in the current language, with [`Notice::args`] filled in.
     pub fn text(&self, s: &str) -> String {
         let args: Vec<(&str, &str)> = self.args.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-        crate::i18n::fmt(crate::i18n::t(s), &args)
+        crate::hr_messages::plain(&crate::i18n::fmt(crate::i18n::t(s), &args)) // fork(shell): UPSTREAM.md › Fixes from the full app test
     }
 }
 
@@ -149,12 +149,14 @@ fn dismiss(app: &mut PhotocraftApp, id: u64) {
 /// Report import/export `warnings` for the file operation `what` (e.g. "Opened a.psd"): the status
 /// bar says how many there were, and a notice lists them. Nothing happens when there are none.
 pub fn io_warnings(app: &mut PhotocraftApp, what: &str, warnings: &[String]) {
+    // fork(shell): not that a flat format is flat (UPSTREAM.md › Fixes from the full app test).
+    let warnings: Vec<String> = warnings.iter().filter(|w| crate::hr_messages::worth_saying(w)).cloned().collect();
     let Some(first) = warnings.first() else { return };
     let n = warnings.len();
     let title = crate::i18n::fmt(&crate::i18n::trn(crate::i18n::current(), n as u64, "{what} with {n} warning", "{what} with {n} warnings"), &[("what", what)]);
     app.ui.status = if n == 1 { format!("{what}: {first}") } else { format!("{title}: {first} …") };
     app.ui.status_error = true;
-    post(app, title, warnings.to_vec(), false, None);
+    post(app, title, warnings, false, None);
 }
 
 /// Report the files a folder run (Batch, Image Processor, …) could not process, one line each:

@@ -8,6 +8,9 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 
 | Concept | Use | Notes |
 |---|---|---|
+| Tools and commands removed from the UI | `hr_removed.rs` `tool`, `command`, `kept_tools` | a list of tools a person sees uses `kept_tools`, not `Tool::ALL` |
+| Text of a message to a person (status, notice, error) | `hr_messages.rs` `plain`, `worth_saying` | one wording for a locked layer; drops file paths and engine words |
+| Name of a settings or dialog field from its key (`dontEnlarge` → Don't Enlarge, `srgb` → sRGB) | `hr_field_names.rs` `field` | Preferences, form dialogs, effect dialogs; never print a key yourself |
 | Colours, radii, fonts | `theme::Tokens::get(ctx)` (`t.text`, `t.text_dim`, `t.accent`…), `theme::medium(size)` | never `Color32::from_rgb` in a widget |
 | Fixed-meaning colours (animation states, layer kinds) | `hr_tokens.rs` (`anim::KEY`, `kind::VECTOR`…, `with_alpha`) | same in every theme; add new ones here, never literals |
 | Layer kind names and colour lookup (PIX/VEC/TXT/ADJ/SMO/FIL) | `panels/hr_layers_finder.rs` `kind_of`, `kind_color` | every place that colours a layer kind |

@@ -399,7 +399,7 @@ pub fn start_save(
     if app.jobs.saves.iter().any(|s| s.path == path) {
         return Err(crate::i18n::fmt(tl!("A save to {name} is still running; try again when it finishes"), &[("name", &name)]));
     }
-    let (snapshot, doc, revision) = (Arc::clone(&st.doc), st.doc.id, st.revision);
+    let (snapshot, doc, revision) = (st.doc_to_save(), st.doc.id, st.revision);
     let label = crate::i18n::fmt(tl!("Saving {name}"), &[("name", &name)]);
     let target = path.clone();
     let result_path = path.clone();
@@ -685,7 +685,7 @@ fn on_event(app: &mut PhotocraftApp, ctx: &egui::Context, e: JobEvent) {
         }
         JobOutcome::Done(_) => {
             app.sync_views();
-            app.ui.status = e.label;
+            app.ui.status = tl!(&e.label).to_owned();
             app.ui.status_error = false;
         }
         JobOutcome::Failed(err) => {
@@ -693,7 +693,9 @@ fn on_event(app: &mut PhotocraftApp, ctx: &egui::Context, e: JobEvent) {
                 app.jobs.close_after_saves = false;
             }
             app.sync_views();
-            notices::error(app, format!("{}: {err}", e.label));
+            // fork(shell): an error that already starts with what was done isn't given its name twice.
+            let named = err.to_lowercase().starts_with(&e.label.to_lowercase());
+            notices::error(app, if named { err } else { format!("{}: {err}", tl!(&e.label)) });
         }
         JobOutcome::Cancelled => {
             app.ui.status = crate::i18n::fmt(tl!("Canceled {label}"), &[("label", &e.label)]);
