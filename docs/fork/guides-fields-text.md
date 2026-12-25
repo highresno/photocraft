@@ -254,3 +254,5 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   ⌥-click turns); the Bleed dialog remembers its values across restarts.
 - 2026-12-18: Grid overlays (popout beside Grid, saved per file, shared with Crop).
 - 2026-12-23: text Weight for every font, text Stroke, the Faux Bold button gone.
+- 2026-12-25: convert to Vector keeps letters inside letters, such as Ø, © and ®, and underlines
+  (UPSTREAM.md › Fixes from the full app test).

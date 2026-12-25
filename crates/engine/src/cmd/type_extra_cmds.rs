@@ -268,17 +268,6 @@ fn to_point(s: &mut Session, p: &Value) -> Result<Value> {
 
 // ---------- outlines → paths ----------
 
-fn signed_area(knots: &[Knot]) -> f64 {
-    let n = knots.len();
-    (0..n)
-        .map(|i| {
-            let (a, b) = (knots[i].anchor, knots[(i + 1) % n].anchor);
-            a.x * b.y - b.x * a.y
-        })
-        .sum::<f64>()
-        / 2.0
-}
-
 /// One glyph's outline elements as closed subpaths.
 fn contours(els: &[PathEl]) -> Vec<Vec<Knot>> {
     let mut out: Vec<Vec<Knot>> = Vec::new();
@@ -326,27 +315,32 @@ fn contours(els: &[PathEl]) -> Vec<Vec<Knot>> {
     out
 }
 
-/// The type layer's glyph outlines as a document-space path. Within each glyph, contours wound
-/// like its largest contour combine and the others (counters such as the hole in "o") subtract,
-/// which reproduces the nonzero fill under Photoshop's per-subpath path operations.
+/// The type layer's glyph outlines (and its underlines and strikethroughs) as a document-space path.
+/// Each glyph is one shape component whose contours fill together with the nonzero rule, as the
+/// font draws them: fork(guides-fields-text): subtracting every contour wound the other way also
+/// took away what lies inside a hole (the bar of Inter's "ø", the letter in "©").
 pub fn text_path(doc: &Document, t: &TextLayer) -> Path {
     let l = layout(doc, t);
     let warp = photocraft_text::render::layout_deform(&l, t);
-    Path::new(photocraft_text::render::outlines(&l, &t.transform, warp.as_ref()).iter().flat_map(|g| glyph_subpaths(g)).collect())
+    Path::new(text_outlines(&l, t, warp.as_ref()).iter().flat_map(|g| glyph_subpaths(&g.elements)).collect())
+}
+
+/// fork(guides-fields-text): every outline a type layer draws: glyphs, underlines and strikethroughs.
+fn text_outlines(l: &photocraft_text::layout::TextLayout, t: &TextLayer, warp: Option<&photocraft_text::warp::Warp>) -> Vec<photocraft_text::render::GlyphOutline> {
+    let mut out = photocraft_text::render::glyph_outlines(l, &t.transform, warp);
+    out.extend(photocraft_text::render::decoration_outlines(l, &t.transform, warp));
+    out
 }
 
 /// One glyph's subpaths (see [`text_path`]).
 fn glyph_subpaths(glyph: &[PathEl]) -> Vec<Subpath> {
-    let cs = contours(glyph);
-    let Some(outer) = cs.iter().map(|k| signed_area(k)).max_by(|a, b| a.abs().total_cmp(&b.abs())) else { return Vec::new() };
-    let (fills, holes): (Vec<_>, Vec<_>) = cs.into_iter().partition(|k| signed_area(k).signum() == outer.signum());
-    let subs = |v: Vec<Vec<Knot>>, op| v.into_iter().map(move |knots| Subpath { closed: true, knots, op });
-    subs(fills, PathOp::Combine).chain(subs(holes, PathOp::Subtract)).collect()
+    let op = |i: usize| if i == 0 { PathOp::Combine } else { PathOp::Join };
+    contours(glyph).into_iter().enumerate().map(|(i, knots)| Subpath { closed: true, knots, op: op(i) }).collect()
 }
 
 /// fork(guides-fields-text): the type layer as shapes, one per look (letter colour and stroke) in
 /// the order of the text; at least one, as text without outlines still converts.
-fn text_shapes(doc: &Document, t: &TextLayer) -> Vec<ShapeLayer> {
+pub(crate) fn text_shapes(doc: &Document, t: &TextLayer) -> Vec<ShapeLayer> {
     let l = layout(doc, t);
     let warp = photocraft_text::render::layout_deform(&l, t);
     let m = t.transform.m;
@@ -357,7 +351,7 @@ fn text_shapes(doc: &Document, t: &TextLayer) -> Vec<ShapeLayer> {
         ..Default::default()
     };
     let mut shapes: Vec<(ShapeLayer, Vec<Subpath>)> = Vec::new();
-    for glyph in photocraft_text::render::glyph_outlines(&l, &t.transform, warp.as_ref()) {
+    for glyph in text_outlines(&l, t, warp.as_ref()) {
         let Some(sh) = l.styles.get(glyph.style as usize).map(look) else { continue };
         let subpaths = glyph_subpaths(&glyph.elements);
         match shapes.iter_mut().find(|(s, _)| s.fill == sh.fill && s.stroke == sh.stroke) {
@@ -388,29 +382,49 @@ fn create_work_path(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"subpaths": n}))
 }
 
+/// fork(guides-fields-text): `shapes` as the content of `l`: letters that look different (colour,
+/// stroke) become shapes of their own, in one Vector layer.
+fn put_shapes(doc: &Document, l: &mut Layer, mut shapes: Vec<ShapeLayer>) {
+    shapes.iter_mut().for_each(|sh| crate::vector_cmds::refresh_shape(doc, sh));
+    if shapes.len() > 1 {
+        let mut group = crate::hr_vector_layer::new_layer(l.name.clone());
+        if let Some(children) = group.children_mut() {
+            let name = &l.name;
+            children.extend(shapes.into_iter().enumerate().map(|(i, sh)| Layer::new(format!("{name} {}", i + 1), LayerContent::Shape(sh))));
+        }
+        l.content = group.content;
+        l.xmp = group.xmp;
+    } else {
+        l.content = LayerContent::Shape(shapes.pop().unwrap_or_default());
+    }
+    l.psd_blocks.retain(|(k, _)| k != b"TySh");
+}
+
+/// fork(smart-objects-io): every visible type layer of `doc` as its outlines, for a vector file
+/// (`hr_smart_unpack::for_vector_file`). True when there was one.
+pub(crate) fn outline_all_text(doc: &mut Document) -> bool {
+    let snapshot = doc.clone();
+    let ids: Vec<LayerId> = snapshot.walk().iter().filter(|(_, _, l)| l.visible && matches!(l.content, LayerContent::Text(_))).map(|(_, _, l)| l.id).collect();
+    for id in &ids {
+        if let Some(l) = doc.layer_mut(*id)
+            && let LayerContent::Text(t) = &l.content
+        {
+            let shapes = text_shapes(&snapshot, t);
+            put_shapes(&snapshot, l, shapes);
+        }
+    }
+    !ids.is_empty()
+}
+
 fn convert_to_shape(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
     let n = s.edit("Convert to Shape", |doc, _| {
         let snapshot = doc.clone();
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
         let LayerContent::Text(t) = &l.content else { return Err(EngineError::Other("not a type layer".into())) };
-        // fork(guides-fields-text): letters that look different (colour, stroke) become shapes of
-        // their own, in one Vector layer.
-        let mut shapes = text_shapes(&snapshot, t);
-        shapes.iter_mut().for_each(|sh| crate::vector_cmds::refresh_shape(&snapshot, sh));
+        let shapes = text_shapes(&snapshot, t);
         let n = shapes.iter().map(|sh| sh.path.subpaths.len()).sum::<usize>();
-        if shapes.len() > 1 {
-            let mut group = crate::hr_vector_layer::new_layer(l.name.clone());
-            if let Some(children) = group.children_mut() {
-                let name = &l.name;
-                children.extend(shapes.into_iter().enumerate().map(|(i, sh)| Layer::new(format!("{name} {}", i + 1), LayerContent::Shape(sh))));
-            }
-            l.content = group.content;
-            l.xmp = group.xmp;
-        } else {
-            l.content = LayerContent::Shape(shapes.pop().unwrap_or_default());
-        }
-        l.psd_blocks.retain(|(k, _)| k != b"TySh");
+        put_shapes(&snapshot, l, shapes);
         Ok(n)
     })?;
     Ok(json!({"layer": id.0, "subpaths": n}))

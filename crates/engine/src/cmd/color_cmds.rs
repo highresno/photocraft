@@ -784,7 +784,11 @@ fn convert_layer_colors(l: &mut Layer, cc: &mut dyn FnMut(&mut Color)) {
             cc(&mut tx.color);
             for r in &mut tx.runs {
                 cc(&mut r.style.color);
-                cc(&mut r.style.stroke_color); // fork(guides-fields-text)
+                // fork(guides-fields-text): a letter without a stroke keeps the default colour, or it
+                // would look changed from its Character Style.
+                if r.style.stroke_width_pt > 0.0 {
+                    cc(&mut r.style.stroke_color);
+                }
             }
         }
         LayerContent::Shape(sh) => {

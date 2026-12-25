@@ -882,6 +882,45 @@ pub fn glyph_outlines(layout: &TextLayout, transform: &Affine, warp: Option<&War
     glyphs
 }
 
+/// fork(guides-fields-text): the underlines and strikethroughs of `layout` as outlines, placed and bent
+/// like the glyphs, so Convert to Vector keeps them.
+pub fn decoration_outlines(layout: &TextLayout, transform: &Affine, warp: Option<&Warp>) -> Vec<GlyphOutline> {
+    /// Pieces each long side is cut in, so a warp can bend it.
+    const PIECES: u32 = 32;
+    let mut out = Vec::new();
+    for d in &layout.decorations {
+        let (mut x0, mut y0, mut x1, mut y1) = (f64::from(d.x0), f64::from(d.y0), f64::from(d.x1), f64::from(d.y1));
+        if let Some(w) = warp {
+            let cut = if layout.vertical { w.clip_decoration(y0, y1) } else { w.clip_decoration(x0, x1) };
+            let Some((a, b)) = cut else { continue };
+            if layout.vertical { (y0, y1) = (a, b) } else { (x0, x1) = (a, b) }
+        }
+        let mut rec = Recorder { glyph: Xform::IDENTITY, post: Xform(transform.m), warp, out: Vec::new() };
+        let n = if warp.is_some() { PIECES } else { 1 };
+        let steps = |a: f64, b: f64| (0..n).map(move |i| a + (b - a) * f64::from(i) / f64::from(n));
+        let side = |along: f64, near: bool| if layout.vertical { (if near { x1 } else { x0 }, along) } else { (along, if near { y0 } else { y1 }) };
+        let (from, to) = if layout.vertical { (y0, y1) } else { (x0, x1) };
+        let ring = steps(from, to).map(|v| side(v, true)).chain(steps(to, from).map(|v| side(v, false))).collect::<Vec<_>>();
+        // The corner between the two sides, and the end of the second one.
+        let corner = side(to, true);
+        for (i, (x, y)) in ring.iter().copied().enumerate() {
+            if i == n as usize {
+                skrifa::outline::OutlinePen::line_to(&mut rec, corner.0 as f32, corner.1 as f32);
+            }
+            if i == 0 {
+                skrifa::outline::OutlinePen::move_to(&mut rec, x as f32, y as f32);
+            } else {
+                skrifa::outline::OutlinePen::line_to(&mut rec, x as f32, y as f32);
+            }
+        }
+        let last = side(from, false);
+        skrifa::outline::OutlinePen::line_to(&mut rec, last.0 as f32, last.1 as f32);
+        skrifa::outline::OutlinePen::close(&mut rec);
+        out.push(GlyphOutline { glyph_index: usize::MAX, style: d.style, elements: rec.out });
+    }
+    out
+}
+
 /// Glyph outlines of `layout` in document space (through `transform`, bent by `warp`), one
 /// element list per glyph, for Type › Create Work Path and Convert to Shape. Faux bold is not
 /// applied (the regular outline is converted); faux italic and scaling are. Under a

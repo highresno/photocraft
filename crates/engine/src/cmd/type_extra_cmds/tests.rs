@@ -316,9 +316,9 @@ fn work_path_and_shape_follow_the_glyphs() {
         let before = ink(&s, id);
         s.execute("type.createWorkPath", json!({})).unwrap();
         let wp = s.active().unwrap().doc.work_path.clone().unwrap();
-        // 'o' has an outer contour and a counter (subtracted), plus 'i' (stem + dot) and 'l'.
+        // 'o' has an outer contour and a counter (a hole of the same shape), plus 'i' (stem + dot) and 'l'.
         assert!(wp.subpaths.len() >= 5, "{}", wp.subpaths.len());
-        assert!(wp.subpaths.iter().any(|sp| sp.op == PathOp::Subtract));
+        assert!(wp.subpaths.iter().any(|sp| sp.op == PathOp::Join));
         let (x0, y0, x1, y1) = wp.control_bounds().unwrap();
         assert!((x0 - before.x0 as f64).abs() < 3.0 && (x1 - before.x1 as f64).abs() < 3.0, "{x0},{x1} vs {before:?}");
         assert!((y0 - before.y0 as f64).abs() < 3.0 && (y1 - before.y1 as f64).abs() < 3.0);
@@ -1197,4 +1197,25 @@ fn path_placement_shortened_path_flip_only_and_endpoint_rejection() {
     let r = s.execute("type.setPathPlacement", json!({"start": 5.0, "end": 45.0, "flip": true})).unwrap();
     assert_eq!(r, json!({"start": 5.0, "end": 45.0, "flip": true}));
     assert!(matches!(text(&s, id).shape, TextShape::Path { start: 5.0, end: Some(45.0), flip: true, .. }));
+}
+
+/// fork(guides-fields-text): what lies inside a letter's hole (the letter in "©", the "®") and the
+/// underline and strikethrough went missing in Convert to Vector.
+#[test]
+fn converted_text_looks_like_the_text() {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 420, "height": 120, "background": "white"})).unwrap();
+    s.execute("type.create", json!({"text": "ø©®0B", "x": 20, "y": 90, "size": 70, "style": {"underline": true, "strikethrough": true}})).unwrap();
+    let id = s.active().unwrap().active_layer.unwrap();
+    s.execute("type.setStyle", json!({"layer": id.0, "underline": true, "strikethrough": true})).ok();
+    let doc = s.active().unwrap().doc.clone();
+    let fmt = doc.pixel_format();
+    let before = crate::file_cmds::flattened(&doc, fmt).read_region(doc.bounds());
+    s.execute("type.convertToShape", json!({"layer": id.0})).unwrap();
+    let doc = s.active().unwrap().doc.clone();
+    let after = crate::file_cmds::flattened(&doc, fmt).read_region(doc.bounds());
+    let ink = before.iter().filter(|v| **v < 0.5).count();
+    let off = before.iter().zip(&after).filter(|(a, b)| (*a - *b).abs() > 0.5).count();
+    assert!(ink > 1000, "the text shows: {ink}");
+    assert!(off * 100 < ink, "{off} of {ink} values differ");
 }

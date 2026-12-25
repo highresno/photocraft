@@ -86,6 +86,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
 - **Imagine always starts, also with damaged settings or after a failed swap.** The launcher
   starts the build that is there and falls back to the one before. Files:
   `apps/photocraft-hr/src/main.rs`, `crates/ui-egui/src/hr_update/mod.rs`.
+- **Convert to Vector keeps letters inside letters, such as Ø, © and ®, and underlines.** Contours
+  are nested by containment instead of winding alone, and underline and strikethrough become
+  shapes. Files: `crates/text/src/render.rs`, `crates/engine/src/cmd/type_extra_cmds.rs`,
+  `crates/engine/src/cmd/type_extra_cmds/tests.rs`, `crates/engine/src/cmd/hr_text_look.rs`,
+  `crates/engine/src/cmd/color_cmds.rs`, `crates/format/tests/it/common/mod.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)
