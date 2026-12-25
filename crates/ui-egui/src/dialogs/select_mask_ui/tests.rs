@@ -1,6 +1,6 @@
 use super::*;
 use egui::{Key, Modifiers};
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 
 /// A 160 × 100 document: warm on the left (x < 80), cool on the right, with the top-left
 /// 20 × 20 selected.
@@ -60,11 +60,16 @@ fn opens_like_photoshop() {
 }
 
 #[test]
-fn opening_needs_a_selection_or_a_layer_mask() {
+fn it_opens_with_nothing_selected() {
     let mut app = app_with_selection();
     app.session.execute("select.deselect", json!({})).unwrap();
-    assert!(open(&mut app).is_err());
-    assert!(app.distort.select_mask.is_none());
+    assert!(crate::menus::is_enabled(&app, "select.selectAndMask"));
+    open(&mut app).unwrap();
+    assert_eq!(selected(&mut app), 0);
+    assert!(commit(&mut app).is_err(), "nothing to refine yet");
+    ui(&mut app, json!({"tool": "lasso", "stroke": {"points": [[10.0, 10.0], [40.0, 10.0], [40.0, 40.0], [10.0, 40.0]]}}));
+    commit(&mut app).unwrap();
+    assert!(cov(&app, 25, 25) > 0.99 && cov(&app, 60, 60) < 0.01);
     // `ui` addresses an open workspace only.
     let e = crate::distort_ui::menu(&mut app, &egui::Context::default(), "select.selectAndMask", &json!({"ui": {}})).unwrap();
     assert!(e.is_err());
@@ -559,8 +564,6 @@ fn renders_photoshops_layout() {
         "View Mode",
         "Real-Time Refinement",
         "High Quality Preview",
-        "Refine Mode",
-        "Color Aware",
         "Edge Detection",
         "Smart Radius",
         "Global Refinements",
@@ -569,14 +572,13 @@ fn renders_photoshops_layout() {
         "Output Settings",
         "Decontaminate Colors",
         "Select Subject",
-        "Refine Hair",
         "Sample All Layers",
         "OK",
         "Cancel",
     ] {
         assert!(h.query_by_label_contains(label).is_some(), "{label} is shown");
     }
-    assert!(h.get_by_label("Refine Hair").accesskit_node().is_disabled(), "Refine Hair is greyed out");
+    assert!(h.query_by_label("Refine Hair").is_none() && h.query_by_label("Object Aware").is_none(), "fork(masks): no buttons that do nothing");
     h.get_by_label("Brush Tool (B)").click();
     h.run_steps(2);
     assert_eq!(h.state().distort.select_mask.as_ref().map(|w| w.tool), Some(SmTool::Brush));
@@ -647,35 +649,6 @@ fn panning_shows_the_hand() {
     h.event(egui::Event::PointerMoved(over));
     h.run_steps(2);
     assert_eq!(h.output().platform_output.cursor_icon, egui::CursorIcon::Grab);
-}
-
-/// The greyed Object Aware and Refine Hair say why they can't be used.
-#[test]
-fn greyed_controls_explain_themselves() {
-    let mut app = app_with_selection();
-    open(&mut app).unwrap();
-    let mut h = egui_kittest::Harness::builder().with_size(vec2(1400.0, 900.0)).build_ui_state(
-        |ui, app: &mut PhotocraftApp| {
-            let ctx = ui.ctx().clone();
-            if !ctx.fonts(|f| f.families().contains(&egui::FontFamily::Name("medium".into()))) {
-                return;
-            }
-            show(app, &ctx);
-        },
-        app,
-    );
-    PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::ALL[0]);
-    h.run_steps(4);
-    for (label, why) in [("Object Aware", "segmentation model"), ("Refine Hair", "hair detection")] {
-        assert!(h.get_by_label(label).accesskit_node().is_disabled(), "{label} is greyed");
-        assert!(h.query_by_label_contains(why).is_none(), "{label}: no tooltip before hovering");
-        let at = h.get_by_label(label).rect().center();
-        h.hover_at(at);
-        h.run_steps(8);
-        assert!(h.query_by_label_contains(why).is_some(), "{label}: hovering says why");
-        h.hover_at(egui::pos2(700.0, 450.0));
-        h.run_steps(4);
-    }
 }
 
 fn call(app: &mut PhotocraftApp, method: &str, params: Value) -> Value {

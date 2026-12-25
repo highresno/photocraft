@@ -183,6 +183,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/doc/src/hr_variants.rs`.
 - **Generative Fill's variants are saved in the file.** They were gone after a restart. Files:
   `crates/engine/src/cmd/hr_genfill_more.rs`, `crates/ui-egui/src/hr_genfill_ui.rs`.
+- **Select and Mask opens without a selection, and its two dead buttons are gone.** Refine Hair
+  and Object Aware were always grey. Files: `crates/engine/src/cmd/smartselect_cmds.rs`,
+  `crates/engine/src/cmd/smartselect_cmds/tests.rs`,
+  `crates/ui-egui/src/dialogs/select_mask_ui.rs`,
+  `crates/ui-egui/src/dialogs/select_mask_ui/tests.rs`, `crates/ui-egui/src/menus/state.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

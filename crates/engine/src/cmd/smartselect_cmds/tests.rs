@@ -408,7 +408,7 @@ fn refine_edge_outputs_and_undo() {
     s.execute("edit.undo", json!({})).unwrap();
     assert!(s.execute("select.refineEdge", json!({"output": "bogus"})).is_err());
     s.execute("select.deselect", json!({})).unwrap();
-    assert!(!s.is_enabled("select.refineEdge"));
+    assert!(s.execute("select.refineEdge", json!({})).is_err(), "nothing selected");
 }
 
 /// Output To New Document (with or without a layer mask) opens a document like the source,

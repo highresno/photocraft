@@ -20,8 +20,7 @@
 //! view ([`crate::select_mask_view::preview_proxy`]). With Real-Time Refinement the stroke being
 //! drawn joins the preview while the pointer moves; without, when it is released.
 //!
-//! Not here yet: Refine Hair (#2671) and Object Aware (a learned model, #2788) are shown but greyed
-//! out, and Photoshop's Presets.
+//! Not here: Refine Hair, Object Aware and Photoshop's Presets.
 
 use std::sync::Arc;
 
@@ -749,14 +748,12 @@ fn reset(w: &mut SelectMaskWorkspace) {
     w.stale();
 }
 
-/// Opens the workspace on the selection (or the active layer's mask).
+/// Opens the workspace on the selection (or the active layer's mask); with neither, on nothing selected
+/// (fork(masks)).
 pub fn open(app: &mut PhotocraftApp) -> Result<(), String> {
     // Opening again would drop the open workspace's work: edit it with `ui`, or cancel it.
     if app.distort.select_mask.is_some() {
         return Err("Select and Mask is already open".into());
-    }
-    if let Some(Err(why)) = photocraft_engine::commands::find(CMD).map(|c| (c.enabled)(&app.session)) {
-        return Err(format!("Select and Mask needs a selection or a layer mask ({why})"));
     }
     // A targeted layer mask is what is refined (Photoshop opens on it from the mask's thumbnail).
     let target_mask = app.layer_mask_targeted();
@@ -1251,6 +1248,10 @@ fn compute(job: Job, cancel: Option<&photocraft_engine::jobs::JobCtx>) -> Result
             o.remove("target");
         }
     }
+    // fork(masks): opened with nothing selected, it shows that until a tool selects something.
+    if cache.base.is_none() && doc.selection.is_none() {
+        doc.selection = Some(Surface::new(photocraft_color::PixelFormat::GRAY8));
+    }
     let shown = crate::select_mask_view::preview_proxy(doc, layer, &params, k, cancel);
     if cancel.is_some_and(photocraft_engine::jobs::JobCtx::cancelled) {
         return Err("cancelled".into());
@@ -1576,10 +1577,6 @@ fn options_bar(ui: &mut egui::Ui, w: &mut SelectMaskWorkspace) -> Option<Value> 
         if widgets::secondary_button(ui, tl!("Select Subject"), 0.0).clicked() {
             edit = Some(json!({"tool": "subject", "sampleAllLayers": w.sample_all}));
         }
-        // Refine Hair needs hair detection PhotoCraft doesn't have yet (#2671): greyed, saying so.
-        ui.add_enabled_ui(false, |ui| widgets::secondary_button(ui, tl!("Refine Hair"), 0.0))
-            .inner
-            .on_disabled_hover_text(tl!("Refine Hair needs hair detection, which isn't available yet"));
     }
     edit
 }
@@ -1634,15 +1631,6 @@ fn properties(ui: &mut egui::Ui, w: &mut SelectMaskWorkspace, t: &Tokens) -> Opt
                 );
             });
         }
-    });
-    section(ui, "sm-refine-mode", tl!("Refine Mode"), |ui| {
-        ui.horizontal(|ui| {
-            let _ = ui.selectable_label(true, tl!("Color Aware"));
-            // Object Aware needs a learned segmentation model (#2788).
-            ui.add_enabled_ui(false, |ui| ui.selectable_label(false, tl!("Object Aware")))
-                .inner
-                .on_disabled_hover_text(tl!("Object Aware needs a segmentation model, which isn't available yet"));
-        });
     });
     section(ui, "sm-edge", tl!("Edge Detection"), |ui| {
         widgets::slider_row(ui, tl!("Radius"), &mut w.opts.radius, 0.0..=250.0, " px", None);

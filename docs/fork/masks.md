@@ -200,3 +200,5 @@ vector side `hr_vector_fx_masks.rs`.
 - 2026-12-12: a mask shown on its own (⌥-click) or as the ⇧⌥ rubylith gets no tinted overlay
   copy under it (`hr_vector_mask_view::ghost`): it tinted twice and made each brush step redraw
   the whole mask view instead of the painted spot.
+- 2026-12-25: select and Mask opens without a selection, and its two dead buttons are gone
+  (UPSTREAM.md › Fixes from the full app test).

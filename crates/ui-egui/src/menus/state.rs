@@ -102,7 +102,7 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
         // Clipboard need no document (with none open, Paste makes one); Paste in Place does.
         "edit.paste" | "file.newFromClipboard" => app.session.is_enabled(id) || app.services.clipboard_get_image.is_some(),
         "edit.pasteSpecial.pasteInPlace" => app.session.is_enabled(id) || (app.services.clipboard_get_image.is_some() && app.session.active().is_some()),
-        "select.selectAndMask" => app.session.is_enabled("select.refineEdge"),
+        "select.selectAndMask" => app.session.active().is_some(), // fork(masks): opens with nothing selected too
         "type.editText" => app
             .session
             .active()

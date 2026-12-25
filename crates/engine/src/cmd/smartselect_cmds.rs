@@ -496,6 +496,12 @@ fn refine_edge(s: &mut Session, p: &Value) -> Result<Value> {
     // Before anything is painted: a thin stroke across a huge canvas paints few pixels but many tiles.
     select_mask_edits::check_size(&edits, d.doc.bounds())?;
     select_mask_edits::check_strokes(&strokes, d.doc.bounds())?;
+    // fork(masks): with nothing selected there is only something to refine once a tool selected it.
+    if edits.is_empty()
+        && let Err(why) = has_selection_or_mask(s)
+    {
+        return Err(bad("select.refineEdge", &why));
+    }
     let region = with_sampler(s, b(p, "sampleAllLayers", false), |smp, doc| {
         let layer_mask = active.and_then(|id| doc.layer(id)).and_then(|l| l.mask.as_ref()).map(|m| &m.surface);
         // fork(masks): the targeted effect mask stands in for the layer mask (UPSTREAM.md › Select and Mask
@@ -633,7 +639,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Refine Edge",
             [],
             r##"{"radius":px=0,"smartRadius":bool=false,"smooth":0..100=0,"feather":px=0,"contrast":0..100=0,"shiftEdge":-100..100=0,"decontaminate":bool=false,"amount":0..100=100,"output":"selection|layerMask|newLayer|newLayerWithMask|newDocument|newDocumentWithMask|effectMask"="selection" (fork: effectMask = the effect mask targeted in Layers),"sampleAllLayers":bool=false,"refineStrokes":[{"points":[[x,y],…],"size":px=30,"mode":"add|subtract"="add"},…]=[],"edits":[{"tool":"quick","points":[[x,y],…],"size":px=30,"mode":"add|subtract"="add","sampleAllLayers":bool=false} | {"tool":"brush","points":[[x,y],…],"size":px=30,"hardness":0..100=100,"mode":"add|subtract"="add"} | {"tool":"lasso","points":[[x,y],…≥3],"mode":"add|subtract"="add"} | {"tool":"object","rect":[x,y,w,h] | "point":[x,y],"mode":"add|subtract"="add","sampleAllLayers":bool=false} | {"tool":"subject","mode":"replace|add|subtract"="replace","sampleAllLayers":bool=true} | {"tool":"clear"} | {"tool":"invert"},…]=[]} (refineStrokes: the Refine Edge Brush, in painting order: add refines the painted area from the image, subtract keeps the original edge there; edits: the workspace's Quick Selection, Brush, Lasso, Object Selection, Select Subject, Clear Selection and Invert, applied in order to the selection before its edge is refined)"##,
-            has_selection_or_mask,
+            has_doc, // fork(masks): opens with nothing selected; its tools make the selection
             refine_edge
         ),
         spec!(
