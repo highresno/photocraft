@@ -225,3 +225,5 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
 - 2026-12-12: every "Don't show again" box reads "Don't ask again" (one `hr_labels` row).
 - 2026-12-12: a question too long for the card's header (Delete Anchor Point on a live shape)
   shows once, in full under it, instead of also cut short in the header (found by J9's tests).
+- 2026-12-25: menu items that can't run are greyed out (UPSTREAM.md › Fixes from the full app
+  test).

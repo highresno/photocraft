@@ -34,12 +34,49 @@ fn background_blocks(id: &str, has_selection: bool) -> bool {
     )
 }
 
+/// fork(menus-prompts): commands that give the layer a vector mask; a shape is one already.
+const ADDS_VECTOR_MASK: [&str; 5] =
+    ["layer.vectorMask.add", "layer.vectorMask.fromPath", "layer.vectorMask.currentPath", "layer.vectorMask.revealAll", "layer.vectorMask.hideAll"];
+
+/// fork(menus-prompts): items that were lit and then refused with an error, by where the layer is
+/// in the stack and what the document has.
+fn place_blocks(doc: &Document, l: &Layer, id: &str) -> bool {
+    match id {
+        "layer.arrange.bringForward" => photocraft_engine::cmd::arrange_at_end(doc, l.id, 1),
+        "layer.arrange.sendBackward" => photocraft_engine::cmd::arrange_at_end(doc, l.id, -1),
+        "layer.vectorMask.fromPath" | "layer.vectorMask.currentPath" => doc.work_path.is_none(),
+        "layer.mergeDown" => !merges_down(doc, l),
+        _ => false,
+    }
+}
+
+/// Whether Merge Down has an unlocked layer below `l` to merge into.
+fn merges_down(doc: &Document, l: &Layer) -> bool {
+    let Some(path) = doc.path_of(l.id) else { return false };
+    let Some((below, slot)) = path.split_last().and_then(|(k, parent)| Some((k.checked_sub(1)?, parent))) else { return false };
+    let mut at = slot.to_vec();
+    at.push(below);
+    doc.layer_at(&at).is_some_and(|b| {
+        let locks = doc.effective_locks(b.id);
+        !locks.all && !locks.pixels
+    })
+}
+
+/// Whether Rasterize › All Layers has something to do: a layer that is not pixels yet, or a vector
+/// mask, on an unlocked layer.
+fn rasterizes_any(doc: &Document) -> bool {
+    doc.walk().iter().any(|(_, _, l)| {
+        let locks = doc.effective_locks(l.id);
+        !kind_blocks("layer.rasterize.layer", l) && !locks.all && !locks.pixels
+    })
+}
+
 /// Commands that only apply to some layer kinds.
 fn kind_blocks(id: &str, l: &Layer) -> bool {
     let c = &l.content;
     match id {
-        "layer.rasterize.type" | "layer.rasterize.rasterizeType" => !matches!(c, LayerContent::Text(_)),
-        "layer.rasterize.shape" | "layer.rasterize.rasterizeShape" => !matches!(c, LayerContent::Shape(_)),
+        "layer.rasterize.type" | "layer.rasterize.rasterizeType" | "type.rasterize" => !matches!(c, LayerContent::Text(_)),
+        "layer.rasterize.shape" | "layer.rasterize.rasterizeShape" | "shape.rasterize" => !matches!(c, LayerContent::Shape(_)),
         "layer.rasterize.fillContent" => !matches!(c, LayerContent::Fill(_)),
         "layer.rasterize.smartObject" => !matches!(c, LayerContent::Smart(_)),
         "layer.rasterize.vectorMask" => l.vector_mask.is_none(),
@@ -53,6 +90,10 @@ fn kind_blocks(id: &str, l: &Layer) -> bool {
         // the engine's Copy and Clear see them (UPSTREAM.md › Vector-native effects).
         "layer.layerStyle.copyLayerStyle" => l.effects.items.is_empty() && l.effects.live.as_deref().is_none_or(|sm| sm.smart_filters.is_empty()),
         "layer.layerStyle.clear" => l.effects.items.is_empty() && l.filter_stack().is_none_or(|sm| sm.smart_filters.is_empty()),
+        // fork(menus-prompts): items that were lit and then refused (the full app test).
+        "layer.vectorMask.enabled" | "layer.vectorMask.linked" | "layer.vectorMask.delete" => l.vector_mask.is_none(),
+        "layer.mergeGroup" => !l.is_group(),
+        _ if ADDS_VECTOR_MASK.contains(&id) => matches!(c, LayerContent::Shape(_)),
         _ => id.starts_with("layer.combineShapes.") && !matches!(c, LayerContent::Shape(_)),
     }
 }
@@ -66,7 +107,14 @@ pub fn disabled_for(doc: &Document, active: Option<&Layer>, id: &str) -> bool {
     if id == "layer.delete.hiddenLayers" && doc.walk().iter().all(|(_, _, l)| l.visible) {
         return true;
     }
+    // fork(menus-prompts)
+    if (id == "image.crop" && doc.selection.is_none()) || (id == "layer.rasterize.allLayers" && !rasterizes_any(doc)) {
+        return true;
+    }
     let Some(l) = active else { return false };
+    if place_blocks(doc, l, id) {
+        return true;
+    }
     if crate::doc_props_ui::is_background(doc, l) && background_blocks(id, doc.selection.is_some()) {
         return true;
     }
@@ -187,6 +235,13 @@ pub fn disabled(app: &crate::PhotocraftApp, id: &str) -> bool {
             .is_ok_and(|t| t.is_none())
     {
         return true;
+    }
+    // fork(menus-prompts): nothing transformed yet; one layer merges down or, a group, as a group.
+    if matches!(id, "edit.transform.again" | "edit.transform.againCopy") && !app.session.journal.iter().any(|(c, _)| c == "edit.transform") {
+        return true;
+    }
+    if id == "layer.mergeLayers" && st.selected_layers().len() < 2 {
+        return active.is_none_or(|l| !l.is_group() && !merges_down(&st.doc, l));
     }
     // Only these commands depend on the selection; skip walking the layers for the rest.
     if selection_targets(id).is_some() {
@@ -426,6 +481,46 @@ mod tests {
         assert!(!disabled(&app, "edit.freeTransform") && !disabled(&app, "edit.transform.distort"), "the box itself is");
         app.session.execute("layer.select", json!({"layer": c.0})).unwrap();
         assert!(!disabled(&app, "edit.transform.warp"), "an unlinked layer warps");
+    }
+
+    /// fork(menus-prompts): the items the full app test found lit that then failed. Each is grey
+    /// when it would fail, and lit (and works) once it can run.
+    #[test]
+    fn items_that_would_fail_are_grey() {
+        let mut s = session();
+        let run = |s: &mut photocraft_engine::Session, id: &str, p: serde_json::Value| s.execute(id, p).unwrap_or_else(|e| panic!("{id}: {e}"));
+        run(&mut s, "layer.new.layer", json!({}));
+        run(&mut s, "layer.new.layer", json!({}));
+        let top = s.active().unwrap().active_layer.unwrap();
+        for id in [
+            "layer.arrange.bringForward",
+            "layer.vectorMask.currentPath",
+            "layer.vectorMask.enabled",
+            "layer.vectorMask.linked",
+            "layer.vectorMask.delete",
+            "layer.mergeGroup",
+            "layer.rasterize.allLayers",
+            "shape.rasterize",
+            "type.rasterize",
+            "image.crop",
+        ] {
+            assert!(off(&s, id), "{id} is lit");
+            assert!(s.execute(id, json!({})).is_err() || id == "layer.rasterize.allLayers", "{id} is grey but works");
+        }
+        assert!(!off(&s, "layer.arrange.sendBackward") && !off(&s, "layer.mergeDown"));
+        run(&mut s, "layer.arrange.sendBackward", json!({}));
+        assert!(off(&s, "layer.arrange.sendBackward") && !off(&s, "layer.arrange.bringForward"), "just above the Background");
+        // A shape takes no vector mask.
+        run(&mut s, "shape.create", json!({"kind": "rect", "rect": [4, 4, 6, 6]}));
+        for id in ADDS_VECTOR_MASK {
+            assert!(off(&s, id), "{id} on a shape");
+        }
+        assert!(!off(&s, "shape.rasterize") && !off(&s, "layer.rasterize.allLayers"));
+        run(&mut s, "select.rect", json!({"x": 2, "y": 2, "width": 8, "height": 8}));
+        assert!(!off(&s, "image.crop"));
+        run(&mut s, "layer.select", json!({"layer": top.0}));
+        let app = crate::PhotocraftApp::new(s, crate::Services::default());
+        assert!(disabled(&app, "edit.transform.again"), "nothing transformed yet");
     }
 
     #[test]

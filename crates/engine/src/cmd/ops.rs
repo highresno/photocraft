@@ -9,7 +9,7 @@ const ALREADY_THERE: &str = "the layer is already at the front or back";
 /// Is layer `id` already as far as Arrange can take it in direction `dir` (up when positive)? True
 /// at the top or bottom of its stack, or just above the Background, which stays at the bottom. The
 /// Background itself is not: arranging it is refused outright.
-pub(crate) fn arrange_at_end(doc: &Document, id: LayerId, dir: i32) -> bool {
+pub fn arrange_at_end(doc: &Document, id: LayerId, dir: i32) -> bool {
     let Some(path) = doc.path_of(id) else { return false };
     let Some((&idx, parent)) = path.split_last() else { return false };
     let len = if parent.is_empty() {

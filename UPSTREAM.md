@@ -151,6 +151,10 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
 - **New layers go above a Vector layer, not inside it.** With a shape selected a new pixel or text
   layer landed among the shapes. Files: `crates/engine/src/layer_place.rs`,
   `crates/engine/src/layer_place_tests.rs`.
+- **Menu items that can't run are greyed out.** About twenty could be clicked and gave a technical
+  error (Merge Down, Rasterize Shape, Crop without a selection, Convert to Layers on an Adjustment
+  Layer…). Files: `crates/ui-egui/src/menus/enable_rules.rs`, `crates/engine/src/cmd/ops.rs`,
+  `crates/engine/src/cmd/smart_cmds.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

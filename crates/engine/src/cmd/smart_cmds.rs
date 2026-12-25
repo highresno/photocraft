@@ -108,7 +108,8 @@ fn active_smart(s: &Session) -> std::result::Result<&SmartObject, String> {
     }
 }
 fn has_smart(s: &Session) -> std::result::Result<(), String> {
-    active_smart(s).map(|_| ())
+    // fork(live-effects): an Adjustment Layer is kept as one inside, but has no contents to open.
+    if photocraft_doc::hr_effect_layer::is_effect(active_smart(s)?) { Err("an Adjustment Layer is not a smart object".into()) } else { Ok(()) }
 }
 fn has_linked(s: &Session) -> std::result::Result<(), String> {
     match active_smart(s)?.source {
