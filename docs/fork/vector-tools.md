@@ -244,3 +244,4 @@ values) lives on the app: `PhotocraftApp::hr_vector_tools` and `hr_shape_builder
 - 2026-12-12: review; code tagged `fork(vector-tools)`; cut/erase red as `hr_tokens::CUT`;
   Search aliases for the vector tools; GLOSSARY rows.
 - 2026-12-12: invisible cleanup: vector tool and Shape Builder state moved from module statics onto the app.
+- 2026-12-25: the Smooth tool rounds corners (UPSTREAM.md › Fixes from the full app test).

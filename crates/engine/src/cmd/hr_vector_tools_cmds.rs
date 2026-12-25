@@ -396,6 +396,25 @@ fn open_at_start(sp: &SubPath) -> SubPath {
     SubPath::new(anchors, false)
 }
 
+/// `path` with the corners within `reach` of the drag `pts` rounded, as Illustrator's Smooth does:
+/// more for a stronger or larger tool. `None` when it passes no corner.
+fn rounded(id: LayerId, path: &Path, pts: &[[f64; 2]], reach: f64, strength: f64) -> Option<Plan> {
+    let mut corners: Vec<[usize; 2]> = Vec::new();
+    for (si, sp) in path.subpaths.iter().enumerate() {
+        for (k, knot) in sp.knots.iter().enumerate() {
+            if dist_to(pts, [knot.anchor.x, knot.anchor.y]) <= reach && photocraft_vector::hr_round::corner(path, [si, k], &[]).is_some() {
+                corners.push([si, k]);
+            }
+        }
+    }
+    let radius = 2.0 * reach * strength / 100.0;
+    if corners.is_empty() || radius <= 0.0 {
+        return None;
+    }
+    let (out, _) = photocraft_vector::hr_round::round(path, &corners, radius).ok()?;
+    (out != *path).then(|| Plan { id, pieces: vec![out] })
+}
+
 fn smooth_along(s: &mut Session, p: &Value) -> Result<Value> {
     let pts = points(SMOOTH, p)?;
     let size = number(SMOOTH, p, "size", 20.0, 1.0..=2000.0)?;
@@ -425,19 +444,27 @@ fn smooth_along(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         if segs.len() < 2 {
+            plans.extend(rounded(id, &sh.path, &pts, r, strength));
             continue;
         }
         let opts = po::smooth_options(&pd, strength);
         let part = po::simplify_part(&pd, &segs, &opts);
         let anchors_before: usize = pd.subpaths.iter().map(|sp| sp.anchors.len()).sum();
         let anchors_after: usize = part.path.subpaths.iter().map(|sp| sp.anchors.len()).sum();
-        if anchors_after >= anchors_before && part.path == pd {
-            continue;
+        if anchors_after >= anchors_before {
+            // Nothing to simplify, so the corners the drag passed over are what is not smooth.
+            if let Some(plan) = rounded(id, &sh.path, &pts, r, strength) {
+                plans.push(plan);
+                continue;
+            }
+            if part.path == pd {
+                continue;
+            }
         }
         plans.push(Plan { id, pieces: vec![to_photo_like(&part.path, &sh.path)] });
     }
     if plans.is_empty() {
-        return Err(bad(SMOOTH, "nothing to smooth there"));
+        return Ok(json!({"layers": []})); // smooth already, or the drag missed: no History step
     }
     let made = apply(s, "Smooth", plans)?;
     Ok(json!({"layers": made.iter().map(|id| id.0).collect::<Vec<_>>()}))

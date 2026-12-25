@@ -109,6 +109,20 @@ fn smoothing_a_jagged_line_removes_anchors() {
     assert!(n < 20, "fewer anchors, got {n}");
 }
 
+/// It did nothing on corners between straight edges, and said so with a raw parameter error.
+#[test]
+fn smoothing_over_a_corner_rounds_it() {
+    let (mut s, _) = doc_with_rect();
+    let steps = s.active().unwrap().history.entries().len();
+    s.execute("vector.smoothAlong", json!({"points": [[90, 40], [91, 41]], "size": 20, "strength": 50})).unwrap();
+    assert_eq!(s.active().unwrap().history.entries().len(), steps, "no corner under the drag: no step");
+    s.execute("vector.smoothAlong", json!({"points": [[34, 40], [46, 40]], "size": 20, "strength": 50})).unwrap();
+    let sh = &shapes(&s)[0];
+    let knots = &sh.path.subpaths[0].knots;
+    assert_eq!(knots.len(), 5, "one corner became an arc");
+    assert!(!knots.iter().any(|k| k.anchor.x < 40.5 && k.anchor.y < 40.5), "the sharp corner is gone");
+}
+
 #[test]
 fn rotate_reflect_scale_and_shear_move_the_shape_about_the_origin() {
     let (mut s, id) = doc_with_rect();
