@@ -14,6 +14,8 @@ use crate::PhotocraftApp;
 use crate::panels::hr_anim::{self, Mode};
 use crate::panels::hr_vector_fx_list;
 
+mod no_menu; // the original's commands without a menu place
+
 /// Fork commands Search leaves out, and why. Everything else in `hr_registry` is listed.
 pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("vector.effects", "the Effects list's own edits (reorder, settings)"),
@@ -63,6 +65,7 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     // fork(animation): kept for automation; Draw per Frame replaced the separate layer type (2026-12-07).
     ("anim.newFrameLayer", "automation only; Draw per Frame (anim.drawPerFrame) is the feature"),
     ("anim.setCells", "dragging drawings in the timeline"),
+    ("anim.pasteKeys", "Ctrl+C and Ctrl+V on keyframes in the timeline"),
     ("anim.copyCells", "the timeline's copy"),
     ("anim.deleteCells", "the timeline's delete"),
     ("anim.maskDrawing", "painting a mask drawn per frame"),
@@ -71,6 +74,9 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("view.overlays.get", "a query for agents"),
     ("view.overlays.preset", "New Document presets that come with overlays"),
 ];
+
+/// Opens the Color Picker for the foreground colour (a click on its swatch, by name).
+const COLOR_PICKER: &str = "tools.hrColorPicker";
 
 /// Where a fork command lives, shown as its search row's muted path, by id prefix (first match).
 /// Every listed fork command needs one (a test checks), so a new command gets a place.
@@ -92,7 +98,7 @@ const PLACES: &[(&str, &[&str])] = &[
 
 /// The place shown for fork command `id`.
 pub(crate) fn place(id: &str) -> Option<&'static [&'static str]> {
-    PLACES.iter().find(|(prefix, _)| id.starts_with(prefix)).map(|(_, path)| *path)
+    no_menu::place(id).or_else(|| PLACES.iter().find(|(prefix, _)| id.starts_with(prefix)).map(|(_, path)| *path))
 }
 
 fn internal(id: &str) -> bool {
@@ -107,11 +113,13 @@ pub(crate) struct Extra {
     pub path: &'static [&'static str],
 }
 
-/// Every fork command not in a menu (`in_menus`) and not [`INTERNAL`], in registration order.
+/// Every fork command not in a menu (`in_menus`) and not [`INTERNAL`], in registration order, then
+/// the original's own ([`no_menu::LISTED`]).
 pub(crate) fn extras(in_menus: &HashSet<String>) -> Vec<Extra> {
     photocraft_engine::cmd::hr_registry::ids()
         .into_iter()
         .filter(|id| !in_menus.contains(*id) && !internal(id))
+        .chain(no_menu::listed(in_menus))
         .filter_map(|id| {
             let c = photocraft_engine::commands::find(id)?;
             Some(Extra { id, label: c.label, path: place(id).unwrap_or(&[]) })
@@ -175,6 +183,9 @@ pub(crate) fn invoke(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, par
     if let Some((base, key)) = split_type(id) {
         return Some(invoke_type(app, ctx, base, key));
     }
+    if id == COLOR_PICKER {
+        return Some(Ok(json!({"dialog": crate::color_picker_ui::open(app, "foreground")})));
+    }
     if let Some(m) = Mode::from_command(id) {
         hr_anim::set_mode(app, m);
         return Some(Ok(json!({"mode": m.label()})));
@@ -198,9 +209,9 @@ pub(crate) fn invoke(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, par
     }
 }
 
-/// Whether the shell's mode command `id` can run (always), or `None` for other ids.
+/// Whether the shell's mode command or Color Picker `id` can run (always), or `None` for other ids.
 pub(crate) fn is_enabled(id: &str) -> Option<bool> {
-    Mode::from_command(id).map(|_| true)
+    (id == COLOR_PICKER || Mode::from_command(id).is_some()).then_some(true)
 }
 
 /// The tick of mode command `id`: on while that mode is current.

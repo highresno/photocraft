@@ -21,6 +21,8 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 
 | UI name | Code name | Where | Old UI names / notes |
 |---|---|---|---|
+| Duplicate Image… | `image.duplicate` | `hr_labels.rs` `FEATURES` | Duplicate… in the Image menu (until 2026-12-25); Photoshop: Duplicate |
+| Flip View Horizontal | `view.flipHorizontal` | `hr_labels.rs` `FEATURES` | Flip Horizontal in the View menu (until 2026-12-25); Photoshop: Flip Horizontal |
 | Don't ask again (box on prompts and alerts) | upstream's "Don't show again", `dont_show_again.rs`, `skip` fields | `hr_labels.rs` `exact` | Don't show again (until 2026-12-12) |
 | Imagine | `photocraft` (crates, folders, settings), `APP_NAME` | `crates/ui-egui/src/lib.rs`, `hr_app_name.rs` | Photo (2026-12-04..06), PhotoCraft (upstream) |
 | Pixel / Vector / Animation (switch) | `ToolOptions::hr_vector_toolbar`, `hr_anim_mode`; `hr_anim::Mode`; commands `view.hrPixelMode`, `view.hrVectorMode`, `view.hrAnimationMode` | `panels/hr_mode_switch.rs` (look, title bar), `panels/hr_vector_toolbar.rs` | toolbar mode |
@@ -85,6 +87,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 
 | UI name | Code name | Where | Old UI names / notes |
 |---|---|---|---|
+| Effect (everywhere) | `smartFilter`, `liveEffect`, `fx`; commands `layer.smartFilter.*` | `hr_labels.rs` `WORDS` | Smart Filter, Live Effect (in History and notices, until 2026-12-25) |
 | Effects (on a layer) | layer style, `lfx`, `layer.layerStyle.*`, `layer.liveEffects.*` | `dialogs/layer_style.rs`, `panels/hr_fx_props.rs` | Layer Style, Smart Filters (upstream) |
 | Effects menu | menu path `"Filter"` | `hr_labels::top_menu` | Filter |
 | Look (a named group of effects in a layer's Effects list; saved ones in the Looks library) | "look group": a stage with command `layer.liveEffects.look` (`photocraft_doc::LOOK_STAGE`) and its effects marked `__hrLook`; file `.look` in `Documents\Imagine\Looks`; not the pixel effects in `hr_looks_cmds` / `algo::hr_looks` (Progressive Blur etc.), an older use of the word | `engine/src/cmd/fx_layer_cmds/hr_look_group.rs`, `ui-egui/src/panels/hr_look_rows.rs`, `hr_look_props.rs`, `hr_looks_library.rs`, `hr_looks_store.rs` | new 2026-12-17; aliases Preset, Effect Preset, Effect Group, Recipe |
@@ -143,6 +146,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 
 | UI name | Code name | Where | Old UI names / notes |
 |---|---|---|---|
+| (removed) Slice, Slice Select, Count, Measurement Log and Scale | `Tool::Slice`, `Tool::SliceSelect`, `Tool::Count`; `slice.*`, `count.*`, `measurementLog.*` | `hr_removed.rs` (one list) | removed from the UI 2026-12-25; engine commands kept for old files and actions |
 | Brush popup (right-click with a brush: Size, Hardness, Flow, active brush, folding Brushes library; colour wheel with Switch/Default beside it) | Brush Preset picker, `brush_picker`, `hr_brush_popup` (`library_open`, `active_row`), `hr_brush_wheel` | `tools/brush_picker.rs`, `tools/hr_brush_popup.rs`, docs/fork/brushes.md | Photoshop: Brush Preset picker |
 | Hardness drag (Shift+right-drag) | `brush_resize::is_hardness_gesture`, `DragValue::Hardness` | `tools/brush_resize.rs` | size drag is Alt+right-drag (size only here); Ctrl+right-drag until 2026-12-19 |
 | Flow drag (Ctrl+right-drag) | `brush_resize::is_flow_gesture`, `DragValue::Flow`, `has_flow` | `tools/brush_resize.rs`, `input/hold_keys.rs` | Photoshop: none (Flow is in the options bar) |

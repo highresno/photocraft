@@ -155,6 +155,12 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   error (Merge Down, Rasterize Shape, Crop without a selection, Convert to Layers on an Adjustment
   Layer…). Files: `crates/ui-egui/src/menus/enable_rules.rs`, `crates/engine/src/cmd/ops.rs`,
   `crates/engine/src/cmd/smart_cmds.rs`.
+- **Search finds Remove Background, Opacity, brush size, New Snapshot and many more.** Commands
+  without a menu place were left out. hr_search/no_menu.rs lists them or says why not, and a test
+  stops new gaps. The usual feature comes first: Flip Horizontal, Duplicate, Mask, Resize. Files:
+  `crates/ui-egui/src/hr_search`, `crates/ui-egui/src/hr_search.rs`,
+  `crates/engine/src/shell_commands.rs`, `crates/ui-egui/src/hr_labels.rs`,
+  `crates/ui-egui/src/dialogs/hr_palette.rs`, `GLOSSARY.md`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

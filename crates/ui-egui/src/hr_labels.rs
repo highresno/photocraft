@@ -38,8 +38,8 @@ const fn aka(id: &'static str, aliases: &'static [&'static str]) -> Feature {
     Feature { id, name: None, aliases }
 }
 
-/// fork(pixel-effects): other names of each Blur type (by `hr_blur::TYPES` key), so Search's row
-/// "Blur  Effects › Blur › Zoom" is found by "Zoom Blur", "Radial Blur" and so on.
+/// fork(pixel-effects): other names of each Blur type (by `hr_blur::TYPES` key), the first its full name
+/// (Search's row "Zoom Blur  Effects › Blur").
 pub(crate) const BLUR_TYPES: &[(&str, &[&str])] = &[
     ("gaussian", &["Gaussian Blur", "Gaussian"]),
     ("box", &["Box Blur"]),
@@ -57,6 +57,11 @@ pub(crate) const BLUR_TYPES: &[(&str, &[&str])] = &[
     ("progressive", &["Progressive Blur", "Gradient Blur", "Variable Blur"]),
 ];
 
+/// The full name of Blur type `key` ("Zoom Blur"), its Search row's name.
+pub(crate) fn blur_type_name(key: &str) -> Option<&'static str> {
+    BLUR_TYPES.iter().find(|(k, _)| *k == key).and_then(|(_, a)| a.first()).copied()
+}
+
 /// The other names Search finds Blur type `key` by.
 pub(crate) fn blur_type_aliases(key: &str) -> Vec<&'static str> {
     BLUR_TYPES.iter().find(|(k, _)| *k == key).map(|(_, a)| a.to_vec()).unwrap_or_default()
@@ -65,6 +70,37 @@ pub(crate) fn blur_type_aliases(key: &str) -> Vec<&'static str> {
 /// Every feature with a name of Magnus's or search aliases. Rename: change `name` (the old name of
 /// ours goes; other apps' names stay in `aliases`). Search ranks an exact alias like an exact name.
 pub(crate) const FEATURES: &[Feature] = &[
+    // fork(search-names): the common features under the words he and other apps use; the first hit for a
+    // short word is the usual one (UPSTREAM.md › Fixes from the full app test)
+    named("view.flipHorizontal", "Flip View Horizontal", &["Mirror View", "Mirror Canvas View"]),
+    aka("edit.transform.flipHorizontal", &["Mirror", "Mirror Horizontal", "Flip Layer Horizontal"]),
+    aka("edit.transform.flipVertical", &["Mirror Vertical", "Flip Layer Vertical"]),
+    aka("edit.freeTransform", &["Transform", "Rotate", "Scale"]),
+    named("image.duplicate", "Duplicate Image…", &["Duplicate Document"]),
+    aka("layer.duplicate", &["Duplicate", "Copy Layer"]),
+    aka("layer.flattenImage", &["Flatten", "Flatten Layers"]),
+    aka("image.imageSize", &["Resize", "Resize Image", "Scale Image", "Resolution", "Resample"]),
+    aka("layer.layerMask.revealAll", &["Mask", "Layer Mask", "Add Mask", "Add Layer Mask", "New Mask", "Pixel Mask"]),
+    aka("layer.layerMask.hideAll", &["Black Mask", "Add Black Mask"]),
+    aka("view.actualPixels", &["Zoom 100", "Zoom 100%", "Zoom to 100%", "Actual Pixels", "Actual Size", "1:1"]),
+    aka("window.panel.layers", &["Opacity", "Layer Opacity", "Fill Opacity", "Blend Mode", "Blending Mode", "Transparency"]),
+    aka("window.panel.character", &["Kerning", "Tracking", "Leading", "Font Size", "Text Size", "Letter Spacing", "Line Height", "Baseline Shift", "All Caps"]),
+    aka("window.panel.properties", &["Text Outline", "Text Stroke", "Layer Properties"]),
+    aka("tools.hrColorPicker", &["Colour Picker", "Pick Color", "Choose Color", "Foreground Color"]),
+    aka("tools.swapColors", &["Swap Colors", "Swap Foreground and Background", "Exchange Colors"]),
+    aka("tools.defaultColors", &["Default Colors", "Reset Colors", "Black and White Colors"]),
+    aka("tools.increaseBrushSize", &["Brush Size", "Bigger Brush", "Larger Brush"]),
+    aka("tools.decreaseBrushSize", &["Smaller Brush"]),
+    aka("tools.increaseBrushHardness", &["Brush Hardness", "Hardness", "Harder Brush"]),
+    aka("tools.decreaseBrushHardness", &["Softer Brush"]),
+    aka("type.increaseSize", &["Bigger Text", "Increase Font Size", "Text Size Up"]),
+    aka("type.decreaseSize", &["Smaller Text", "Decrease Font Size", "Text Size Down"]),
+    aka("type.convertToShape", &["Create Outlines", "Outline Text", "Convert to Shape", "Convert to Outlines", "Convert to Curves", "Expand Text"]),
+    aka("history.newSnapshot", &["Snapshot", "History Snapshot"]),
+    aka("channel.new", &["New Alpha Channel", "Alpha Channel"]),
+    aka("layerComp.new", &["New Comp"]),
+    aka("layer.showOnly", &["Solo", "Isolate Layer", "Hide Others"]),
+    aka("layer.stampVisible", &["Merge Visible to New Layer", "Merged Copy"]),
     // Effects (UPSTREAM.md › Live Effects)
     named("layer.smartFilter.blendingOptions", "Effect Blending Options…", &["Smart Filter Blending Options"]),
     aka("layer.layerStyle.blendingOptions", &["Layer Style", "Layer Effects", "fx"]),
@@ -287,7 +323,10 @@ fn feature_label(s: &str) -> Option<&'static str> {
             let (Some(name), Some(spec)) = (f.name, photocraft_engine::commands::find(f.id)) else { continue };
             if uses.get(spec.label).copied().unwrap_or(0) == 1 {
                 m.insert(spec.label, name);
-                m.insert(spec.label.trim_end_matches('…'), name.trim_end_matches('…'));
+                // "Duplicate" alone is also the history step of a dragged copy, not the whole image.
+                if f.id != "image.duplicate" {
+                    m.insert(spec.label.trim_end_matches('…'), name.trim_end_matches('…'));
+                }
             }
         }
         m
@@ -301,9 +340,9 @@ pub(crate) fn english(s: &str) -> Option<&'static str> {
     exact(s).or_else(|| feature_label(s)).or_else(|| words(s))
 }
 
-/// Words renamed inside any English UI text, in this order. Layer Style and Smart Filter are
-/// Effects (UPSTREAM.md › Live Effects).
-const WORDS: &[(&str, &str)] = &[("Layer Styles", "Effects"), ("Layer Style", "Effects"), ("Smart Filters", "Effects"), ("Smart Filter", "Effect")];
+/// Words renamed inside any English UI text, in this order. Layer Style, Smart Filter and
+/// Live Effect are Effects (UPSTREAM.md › Live Effects).
+const WORDS: &[(&str, &str)] = &[("Layer Styles", "Effects"), ("Layer Style", "Effects"), ("Smart Filters", "Effects"), ("Smart Filter", "Effect"), ("Live Effect", "Effect")];
 
 /// `s` with [`WORDS`] replaced, made once and kept (the UI's own fixed texts, so bounded).
 fn words(s: &str) -> Option<&'static str> {

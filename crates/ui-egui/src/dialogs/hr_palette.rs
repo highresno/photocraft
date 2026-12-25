@@ -153,13 +153,14 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
     }
     // A label used by more than one command needs its submenu to tell them apart.
     let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let shown = |m: &crate::menus::MenuItem| clean(crate::i18n::tr_id(Lang::EN, &m.id, &m.label));
     for m in &items {
-        *counts.entry(clean(&m.label)).or_default() += 1;
+        *counts.entry(shown(m)).or_default() += 1;
     }
     let mut out: Vec<Entry> = items
         .into_iter()
         .map(|m| {
-            let ambiguous = counts.get(&clean(&m.label)).copied().unwrap_or(0) > 1;
+            let ambiguous = counts.get(&shown(&m)).copied().unwrap_or(0) > 1;
             // fork(search-names): Magnus's names in English too (UPSTREAM.md › Feature names and search aliases).
             let name_en = display_name_en(crate::i18n::tr_id(Lang::EN, &m.id, &m.label), &m.path, ambiguous);
             let local_label = clean(crate::i18n::tr_id(lang, &m.id, &m.label));
@@ -201,16 +202,22 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
             }
         })
         .collect();
-    // fork(pixel-effects): each Blur type is a row of its own, "Blur  Effects › Blur › Zoom", that adds
+    // Two commands can read the same just now (Merge Down is "Merge Group" on a group): one row.
+    let mut names = std::collections::HashSet::new();
+    out.retain(|e| names.insert((e.name.clone(), e.path.clone())));
+    // fork(pixel-effects): each Blur type is a row of its own, "Zoom Blur  Effects › Blur", that adds
     // a Blur of that type (UPSTREAM.md › One Blur effect).
     let typed: Vec<Entry> = out
         .iter()
         .flat_map(|e| {
             crate::hr_search::type_rows(&e.id).into_iter().map(move |t| {
-                let under = |path: &str, name: &str, label: &str| [path, name, label].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" › ");
+                let under = |path: &str, name: &str| [path, name].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" › ");
+                let full = crate::hr_labels::blur_type_name(t.key).unwrap_or(t.label);
                 Entry {
-                    path: under(&e.path, &e.name, crate::i18n::tr(lang, t.label)),
-                    path_en: under(&e.path_en, &e.name_en, t.label),
+                    name: crate::i18n::tr(lang, full).to_string(),
+                    name_en: full.to_string(),
+                    path: under(&e.path, &e.name),
+                    path_en: under(&e.path_en, &e.name_en),
                     aliases: crate::hr_labels::blur_type_aliases(t.key),
                     keys: Vec::new(),
                     id: t.id,
@@ -220,7 +227,7 @@ fn entries(app: &PhotocraftApp, lang: Lang) -> Vec<Entry> {
         })
         .collect();
     out.extend(typed);
-    for tool in crate::state::Tool::ALL {
+    for tool in crate::hr_removed::kept_tools() {
         let label = tl!(tool.label()).to_string();
         // The tool's key as Keyboard Shortcuts has it now, not only its default letter.
         let keys = crate::tool_shortcuts::shortcut(app, tool).as_deref().map(key_caps).unwrap_or_default();
@@ -526,7 +533,9 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             }
         } else {
             note_pick(app, &id);
-            if let Err(e) = crate::menus::invoke(app, ctx, &id, json!({})) {
+            // Searching for a panel (or something in it, like Opacity) shows it, never closes an open one.
+            let params = if id.starts_with("window.panel.") && crate::panel_docking::checked(app, &id) == Some(true) { json!({"show": true}) } else { json!({}) };
+            if let Err(e) = crate::menus::invoke(app, ctx, &id, params) {
                 app.ui.status = e;
             }
         }
@@ -682,17 +691,9 @@ fn empty_state(ui: &mut egui::Ui, t: &Tokens, no_query: bool) {
     let p = ui.painter();
     if no_query {
         icons::paint(ui, Rect::from_center_size(rect.center() - vec2(0.0, 26.0), Vec2::splat(20.0)), "star", 20.0, t.text_faint);
-        p.text(rect.center() + vec2(0.0, 4.0), Align2::CENTER_CENTER, tl!("Your favorites and recent commands show here"), theme::medium(14.0), t.text_dim);
-        p.text(
-            rect.center() + vec2(0.0, 26.0),
-            Align2::CENTER_CENTER,
-            tl!("Type to search. Star a row, or press Ctrl+D, to keep it at the top."),
-            FontId::proportional(12.0),
-            t.text_faint,
-        );
+        p.text(rect.center() + vec2(0.0, 6.0), Align2::CENTER_CENTER, tl!("No favorites or recent commands"), theme::medium(14.0), t.text_dim);
     } else {
-        p.text(rect.center() - vec2(0.0, 8.0), Align2::CENTER_CENTER, tl!("No matching commands"), theme::medium(14.0), t.text_dim);
-        p.text(rect.center() + vec2(0.0, 14.0), Align2::CENTER_CENTER, tl!("Try fewer letters or another word"), FontId::proportional(12.0), t.text_faint);
+        p.text(rect.center(), Align2::CENTER_CENTER, tl!("No matching commands"), theme::medium(14.0), t.text_dim);
     }
 }
 
@@ -718,6 +719,43 @@ fn footer(ui: &mut egui::Ui, t: &Tokens, reorder: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The word he types gives the feature he means first, not a rarer one with a similar name.
+    #[test]
+    fn common_words_find_the_usual_feature_first() {
+        let ctx = egui::Context::default();
+        let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
+        app.run("file.new", json!({"width": 64, "height": 64})).unwrap();
+        crate::theme::apply(&ctx, Default::default());
+        let first = |q: &str| {
+            let list = rows(entries(&app, Lang::EN), Lang::EN, q, &[], &[]);
+            list.first().map(|r| r.entry.id.clone()).unwrap_or_default()
+        };
+        for (q, id) in [
+            ("flip horizontal", "edit.transform.flipHorizontal"),
+            ("duplicate", "layer.duplicate"),
+            ("flatten", "layer.flattenImage"),
+            ("mask", "layer.layerMask.revealAll"),
+            ("add mask", "layer.layerMask.revealAll"),
+            ("layer mask", "layer.layerMask.revealAll"),
+            ("resize", "image.imageSize"),
+            ("opacity", "window.panel.layers"),
+            ("kerning", "window.panel.character"),
+            ("zoom 100", "view.actualPixels"),
+            ("color picker", "tools.hrColorPicker"),
+            ("brush size", "tools.increaseBrushSize"),
+            ("hardness", "tools.increaseBrushHardness"),
+            ("remove bg", "layer.removeBackground"),
+            ("create outlines", "type.convertToShape"),
+            ("convert to shape", "type.convertToShape"),
+            ("swap colors", "tools.swapColors"),
+            ("new snapshot", "history.newSnapshot"),
+            ("new channel", "channel.new"),
+            ("zoom blur", "filter.blur.gaussianBlur#zoom"),
+        ] {
+            assert_eq!(first(q), id, "{q}");
+        }
+    }
 
     #[test]
     fn an_exact_other_name_beats_scattered_letters() {

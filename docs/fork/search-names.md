@@ -193,3 +193,5 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
 - 2026-12-12: area review: tags, this doc; tool rows show the user's key and switch tools like the
   toolbar; tool aliases; scrim from the theme; `hr_palette.rs` split.
 - 2026-12-12: Lock Others shows "Layers" as its place in Search.
+- 2026-12-25: search finds Remove Background, Opacity, brush size, New Snapshot and many more
+  (UPSTREAM.md › Fixes from the full app test).

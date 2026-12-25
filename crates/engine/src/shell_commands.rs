@@ -87,6 +87,7 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     // Photoshop's Ctrl+Tab and Ctrl+Shift+Tab, on macOS too (⌘Tab belongs to the system, #2340).
     ("window.nextDocument", "Next Document", &[], Some("Ctrl+Tab")),
     ("tools.hrToolList", "Tool List", &[], Some("Q")), // fork(toolbar): UPSTREAM.md › Tool list
+    ("tools.hrColorPicker", "Color Picker", &[], None), // fork(search-names): the foreground colour's picker, for Search
     ("window.previousDocument", "Previous Document", &[], Some("Ctrl+Shift+Tab")),
     ("window.theme.toggle", "Next Appearance Mode", &["Window"], None),
     ("window.theme.pro", "Pro", &["Window", "Theme", "Dark Theme"], None),
