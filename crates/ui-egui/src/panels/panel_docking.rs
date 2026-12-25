@@ -549,12 +549,16 @@ fn closes(command: &DockCommand<String>) -> bool {
     )
 }
 
+/// fork(panels): panels only this layout can show. The rest have a command of their own that works
+/// before the first panel was moved.
+const DOCK_ONLY: &[&str] = &["brushes", "transform", "align", "mergeShapes", "stroke", "imageTrace", "artboards"];
+
 pub(crate) fn command(app: &mut PhotocraftApp, id: &str, params: &Value) -> Option<Result<Value, String>> {
     if id == "window.panel.group" {
         return Some(group_command(app, params));
     }
     if let Some(panel) = id.strip_prefix("window.panel.").or_else(|| id.strip_prefix("window.toggle.")).and_then(normalize) {
-        if app.ui.docking.is_none() && panel != "brushes" {
+        if app.ui.docking.is_none() && !DOCK_ONLY.contains(&panel) {
             return None;
         }
         let layout = app.ui.docking.as_ref().map(|workspace| &workspace.layout);
@@ -872,6 +876,7 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
     }
     let mut commands = Vec::new();
     let strip = style.tab_height;
+    let column = ui.available_height();
     let card: std::collections::HashSet<String> =
         layout.floating.iter().filter(|window| window.id == PROPERTIES_WINDOW).flat_map(|window| window.panels().cloned()).collect();
     record::clear_bodies(ui.ctx());
@@ -894,7 +899,7 @@ fn show_layout(app: &mut PhotocraftApp, ui: &mut egui::Ui, dock_only: bool) {
                 craft_ui::docking::PanelLimits { min: egui::vec2(220.0, height), ..Default::default() }
             }
         },
-        &mut PanelContent { app, collapsed: &collapsed, fillers: &fillers, card: &card, strip, commands: &mut commands },
+        &mut PanelContent { app, collapsed: &collapsed, fillers: &fillers, card: &card, strip, column, commands: &mut commands },
     );
     if let Some(error) = output.error.take() {
         app.ui.status = error.to_string();
@@ -1643,6 +1648,8 @@ struct PanelContent<'a> {
     card: &'a std::collections::HashSet<String>,
     /// The tab strip's height, which the native groups' heights include.
     strip: f32,
+    /// fork(panels): the dock's height; a tall window gives Properties and Character more.
+    column: f32,
     commands: &'a mut Vec<(&'static str, Value)>,
 }
 
@@ -1769,8 +1776,8 @@ impl craft_ui::docking::DockContent<String> for PanelContent<'_> {
     fn dock_heights(&self, id: &String) -> Option<DockHeights> {
         let group = PANELS.iter().find(|p| p.0 == id)?.2;
         let body = |height: f32| (height - self.strip).max(0.0);
-        let fill = if self.fillers.contains(id) { body(group.preferred_fill()).max(1.0) } else { 0.0 };
-        Some(DockHeights::new(body(group.default_height())).compact(body(group.compact_height())).fill(fill))
+        let fill = if self.fillers.contains(id) { body(group.fill_in(self.column)).max(1.0) } else { 0.0 };
+        Some(DockHeights::new(body(group.height_in(self.column))).compact(body(group.compact_height())).fill(fill))
     }
     fn panel_menu(&mut self, ui: &mut egui::Ui, id: &String) {
         panel_menu(self.app, ui, id);

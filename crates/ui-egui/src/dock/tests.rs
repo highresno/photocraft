@@ -486,10 +486,11 @@ fn default_layout_shows_ten_layer_rows_at_900pt() {
 fn defaults_give_way_to_layers_but_user_sizes_stay() {
     let (app, _, _) = app_with_layers();
     let h = harness(app, vec2(1440.0, 1400.0), ThemeKind::ProMedium);
-    for g in [Group::Color, Group::Properties] {
-        let height = rect_of(&h, g).height();
-        assert!((height - g.default_height()).abs() < 2.0, "{g:?}: {height}");
-    }
+    let color = rect_of(&h, Group::Color).height();
+    assert!((color - Group::Color.default_height()).abs() < 2.0, "{color}");
+    // fork(panels): Properties takes a third of a tall column.
+    let properties = rect_of(&h, Group::Properties).height();
+    assert!(properties > 1.5 * Group::Properties.default_height(), "{properties}");
     let (mut app, _, _) = app_with_layers();
     app.ui.dock.heights.insert(Group::Properties, 340.0);
     app.ui.dock.heights.insert(Group::Color, 200.0);

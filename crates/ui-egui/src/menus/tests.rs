@@ -233,7 +233,7 @@ fn hovering_a_title_at_the_screen_edge_switches_the_open_menu() {
     harness.hover_at(egui::pos2(image.center().x, 0.0));
     harness.run_steps(4);
     assert!(harness.query_by_label_contains("Open…").is_none(), "File menu should close");
-    assert!(harness.query_by_label_contains("Duplicate…").is_some(), "Image menu should open from the screen edge");
+    assert!(harness.query_by_label_contains("Duplicate Image…").is_some(), "Image menu should open from the screen edge");
 }
 
 #[test]
@@ -252,14 +252,14 @@ fn hovering_another_title_switches_the_open_menu() {
     // Nothing open: hovering a title does not open it.
     harness.get_by_label("Image").hover();
     harness.run_steps(3);
-    assert!(harness.query_by_label_contains("Open…").is_none() && harness.query_by_label_contains("Duplicate…").is_none());
+    assert!(harness.query_by_label_contains("Open…").is_none() && harness.query_by_label_contains("Duplicate Image…").is_none());
     harness.get_by_label("File").click();
     harness.run_steps(3);
     assert!(harness.query_by_label_contains("Open…").is_some());
     harness.get_by_label("Image").hover();
     harness.run_steps(4);
     assert!(harness.query_by_label_contains("Open…").is_none(), "File menu should close");
-    assert!(harness.query_by_label_contains("Duplicate…").is_some(), "Image menu should open on hover");
+    assert!(harness.query_by_label_contains("Duplicate Image…").is_some(), "Image menu should open on hover");
 }
 
 /// An open menu reuses its items between frames (building them costs far more than a frame on
@@ -550,6 +550,18 @@ fn window_panel_and_workspace_ids_drive_the_shell() {
     assert!(items.iter().any(|i| i.id == "window.panel.layers" && i.enabled));
     assert_eq!(items.iter().filter(|i| i.path == ["Window"] && i.label == "Layers").count(), 1);
     assert!(items.iter().any(|i| i.id == "edit.stroke"));
+}
+
+/// The fork's own panels did nothing from the Window menu until a panel had been moved once.
+#[test]
+fn the_window_menu_opens_every_panel_in_an_untouched_layout() {
+    for panel in ["align", "mergeShapes", "stroke", "imageTrace", "artboards", "transform", "brushes"] {
+        let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
+        assert!(app.ui.docking.is_none());
+        invoke(&mut app, &egui::Context::default(), &format!("window.panel.{panel}"), Value::Null).unwrap();
+        let layout = &app.ui.docking.as_ref().unwrap().layout;
+        assert!(layout.contains(&panel.to_string()), "{panel}");
+    }
 }
 
 #[test]

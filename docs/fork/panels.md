@@ -199,3 +199,5 @@ Slug: `panels` · Code tag: `fork(panels)` · Last reviewed: 2026-12-12
   carry them (`82bffc04f`); dead switcher code removed (`b1930e4ce`); Window › Workspace names
   in FEATURES (`30ea2ddc9`); hooks tagged `fork(panels)`.
 - 2026-12-12: Window › Workspace shows as Window › Layouts (`hr_labels::submenu`).
+- 2026-12-25: every panel in the Window menu opens right away (UPSTREAM.md › Fixes from the full
+  app test).

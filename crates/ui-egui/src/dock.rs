@@ -69,6 +69,15 @@ impl Group {
         }
     }
 
+    /// fork(panels): the default height in a column `column` points tall: Properties and Character
+    /// take a third of a tall one instead of staying at 250 while Layers gets the rest.
+    pub fn height_in(self, column: f32) -> f32 {
+        match self {
+            Group::Properties | Group::Character => self.default_height().max(column / 3.0),
+            g => g.default_height(),
+        }
+    }
+
     /// What a group left at its default height gives way down to so the filler (Layers) keeps
     /// [`Group::preferred_fill`] in a short column (#147). Content taller than this scrolls.
     pub fn compact_height(self) -> f32 {
@@ -91,6 +100,12 @@ impl Group {
             Group::Brushes => 100.0,
             g => g.min_height(),
         }
+    }
+
+    /// fork(panels): [`Self::preferred_fill`] in a column `column` points tall: at most 45 % of it,
+    /// so Properties keeps the third [`Self::height_in`] gives it.
+    pub fn fill_in(self, column: f32) -> f32 {
+        self.preferred_fill().min((column * 0.45).max(self.min_height()))
     }
 
     /// The smallest height an expanded group can be dragged or squeezed to.

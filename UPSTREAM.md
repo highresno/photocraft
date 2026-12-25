@@ -121,6 +121,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/artboard_cmds.rs`, `crates/engine/src/cmd/layer_multi_cmds/moves.rs`,
   `crates/engine/src/cmd/layer_multi_cmds/structure.rs`, `crates/engine/src/cmd/edit_cmds.rs`,
   `crates/engine/src/cmd/layer_copy_cmds.rs`, `crates/engine/src/cmd/smart_cmds/placing.rs`.
+- **Every panel in the Window menu opens right away.** Align, Artboards, Image Trace, Pathfinder,
+  Stroke and Transform did nothing until a panel had been moved. Properties also grows with a tall
+  window now. Files: `crates/ui-egui/src/panels/panel_docking.rs`,
+  `crates/ui-egui/src/menus/tests.rs`, `crates/ui-egui/src/dock.rs`,
+  `crates/ui-egui/src/dock/tests.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)
