@@ -188,3 +188,5 @@ Slug: `shell` · Code tag: `fork(shell)` · Last reviewed: 2026-12-12
   the save prompt (`PhotocraftApp::hr_keep_new_tab`, `hr_new_tab::follow_close`).
 - 2026-12-25: messages are short and plain, and an error shows once (UPSTREAM.md › Fixes from the
   full app test).
+- 2026-12-25: settings that did nothing are gone, and there is one Show Tooltips (UPSTREAM.md ›
+  Fixes from the full app test).

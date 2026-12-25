@@ -218,6 +218,10 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/ui-egui/src/preferences_submenu_tests.rs`,
   `crates/ui-egui/src/prefs/prefs_ui/shortcuts.rs`, `crates/ui-egui/src/lib.rs`,
   `crates/engine/src/prefs/cmds.rs`.
+- **Settings that did nothing are gone, and there is one Show Tooltips.** Eight settings nothing
+  read. Unsaved work is also backed up every 3 minutes instead of 10. Files:
+  `crates/engine/src/prefs.rs`, `crates/engine/src/prefs`,
+  `crates/ui-egui/src/prefs/prefs_ui/appearance.rs`, `crates/ui-egui/src/prefs/prefs_ui/tests.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

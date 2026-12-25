@@ -761,8 +761,8 @@ fn nudge_bundling_preferences() {
     assert!(p.tools.bundle_nudges);
     assert_eq!(p.tools.nudge_bundle_pause_ms, 1000);
     // Preferences saved before these existed load with the defaults.
-    let old: Preferences = serde_json::from_value(json!({"tools": {"showTooltips": false}})).unwrap();
-    assert!(old.tools.bundle_nudges && !old.tools.show_tooltips);
+    let old: Preferences = serde_json::from_value(json!({"tools": {"rightClickWithPaintingTools": "erase"}})).unwrap();
+    assert!(old.tools.bundle_nudges && old.tools.right_click_with_painting_tools == RightClickPaint::Erase);
     assert_eq!(old.tools.nudge_bundle_pause_ms, 1000);
 
     let mut s = session();
@@ -937,8 +937,8 @@ fn old_settings_files_take_the_shift_key_tool_switch_default() {
         assert!(s.prefs().tools.use_shift_key_for_tool_switch, "{old}");
     }
     let mut s = Session::new();
-    s.load_prefs_json(&json!({"version": 1, "tools": {"showTooltips": false}}).to_string()).unwrap();
-    assert!(!s.prefs().tools.show_tooltips, "other tool settings are kept");
+    s.load_prefs_json(&json!({"version": 1, "tools": {"rightClickWithPaintingTools": "erase"}}).to_string()).unwrap();
+    assert_eq!(s.prefs().tools.right_click_with_painting_tools, RightClickPaint::Erase, "other tool settings are kept");
     // Chosen off and saved now: kept on the next start.
     s.edit_prefs(|p| p.tools.use_shift_key_for_tool_switch = false);
     let saved = s.prefs_to_json();
@@ -1215,5 +1215,20 @@ fn an_effect_cache_above_the_cap_loads_clamped_and_does_not_block_apply() {
         values["fileHandling"]["recentFileCount"] = json!(7);
         s.execute("prefs.set", json!({"path": "", "value": values})).unwrap();
         assert_eq!(s.execute("prefs.get", json!({"path": "fileHandling.recentFileCount"})).unwrap(), json!(7), "{saved} MB");
+    }
+}
+
+/// fork(smart-objects-io): recovery files are saved every 3 minutes; the old default in a file written before
+/// that follows, a chosen value stays.
+#[test]
+fn an_older_files_autosave_interval_follows_the_new_default() {
+    for (saved, want) in [
+        (json!({"version": 2, "fileHandling": {"autosaveMinutes": 10}}), 3),
+        (json!({"version": 2, "fileHandling": {"autosaveMinutes": 5}}), 5),
+        (json!({"version": 3, "fileHandling": {"autosaveMinutes": 10}}), 10),
+    ] {
+        let mut s = Session::new();
+        s.load_prefs_json(&saved.to_string()).unwrap();
+        assert_eq!(s.prefs().file_handling.autosave_minutes, want, "{saved}");
     }
 }

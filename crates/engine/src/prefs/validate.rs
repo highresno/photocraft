@@ -1,8 +1,8 @@
 use super::shortcuts::normalize_shortcut;
 use super::{
-    AppearanceMode, Ask, CanvasBorder, CanvasColor, CheckerColors, CheckerSize, ColorPicker, DarkTheme, ExportLocation, ExportMetadata, FontPreview,
+    AppearanceMode, Ask, CanvasBorder, CanvasColor, CheckerColors, CheckerSize, DarkTheme, ExportLocation, ExportMetadata, FontPreview,
     GpuBackend, Interpolation, LightTheme, LineStyle, LinuxDisplayServer, LogDestination, LogDetail, OtherCursor, PaintingCursor, PlaybackPerformance,
-    PointSize, PressureCurve, QuickExportFormat, RawColorSpace, RawDemosaic, RawDepth, RawSharpen, RenderingMode, RightClickPaint, TabletInput, TextEngine,
+    PointSize, PressureCurve, QuickExportFormat, RawColorSpace, RawDemosaic, RawDepth, RawSharpen, RenderingMode, RightClickPaint, TabletInput,
     SmartObjectEffects, Theme, TypeUnit, UiFontSize, UiScale, Unit, Value,
 };
 
@@ -20,7 +20,7 @@ pub const SECTIONS: [(&str, &str); 18] = [
     ("cursors", "Cursors"),
     ("transparencyAndGamut", "Transparency & Gamut"),
     ("unitsAndRulers", "Units & Rulers"),
-    ("guidesGridAndSlices", "Guides, Grid & Slices"),
+    ("guidesGridAndSlices", "Guides & Grid"),
     ("plugIns", "Plugins"),
     ("type", "Type"),
     ("enhancedControls", "Enhanced Controls"),
@@ -36,22 +36,17 @@ pub const SECTIONS: [(&str, &str); 18] = [
 /// preference is read anywhere outside the prefs model (`prefs.rs` except its `impl Session`
 /// blocks), and while an unlisted one is read nowhere.
 pub const HIDDEN_UNTIL_IMPLEMENTED: &[&str] = &[
-    "general.colorPicker",
-    "workspace.autoShowHiddenPanels",
-    "workspace.enableFloatingDocumentWindowDocking",
-    "performance.legacyCompositing",
-    "plugIns.showExtensionPanels",
-    "plugIns.allowScriptsToConnect",
-    "type.textEngine",
-    "enhancedControls.scrubbySliderAcceleration",
     // fork(brushes): hardness is Shift + right-drag now and the plain drag changes only the size
     // (UPSTREAM.md › Brush shortcuts and popup), so this setting has nothing left to switch.
     "tools.varyRoundBrushHardnessOnHud",
 ];
 
+/// fork(toolbar): settings of the removed Slice tools (ui-egui `hr_removed.rs`), not in the dialog.
+pub const REMOVED: &[&str] = &["guidesGridAndSlices.sliceColor", "guidesGridAndSlices.showSliceNumbers"];
+
 /// Is the preference at `path` (`"section.key"`) hidden from the Preferences dialog?
 pub fn is_hidden(path: &str) -> bool {
-    HIDDEN_UNTIL_IMPLEMENTED.contains(&path) || (!cfg!(target_os = "linux") && LINUX_ONLY.contains(&path))
+    HIDDEN_UNTIL_IMPLEMENTED.contains(&path) || REMOVED.contains(&path) || (!cfg!(target_os = "linux") && LINUX_ONLY.contains(&path))
 }
 
 /// Preferences that only do something on Linux; the dialog doesn't show them elsewhere. They
@@ -70,7 +65,6 @@ pub fn gpu_adapter_matches(name: &str, wanted: &str) -> bool {
 /// Choices of an enumerated preference (dotted path, e.g. `"cursors.painting"`).
 pub fn choices(path: &str) -> Option<&'static [&'static str]> {
     Some(match path {
-        "general.colorPicker" => ColorPicker::NAMES,
         "general.imageInterpolation" => Interpolation::NAMES,
         "general.smartObjectEffects" => SmartObjectEffects::NAMES,       // fork(smart-objects-io)
         "interface.theme" => Theme::NAMES,
@@ -97,7 +91,6 @@ pub fn choices(path: &str) -> Option<&'static [&'static str]> {
         "unitsAndRulers.typeUnits" => TypeUnit::NAMES,
         "unitsAndRulers.pointSize" => PointSize::NAMES,
         "guidesGridAndSlices.guideStyle" | "guidesGridAndSlices.gridStyle" => LineStyle::NAMES,
-        "type.textEngine" => TextEngine::NAMES,
         "type.fontPreview" => FontPreview::NAMES,
         "rawDefaults.colorSpace" => RawColorSpace::NAMES,
         "rawDefaults.bitDepth" => RawDepth::NAMES,

@@ -114,7 +114,7 @@ fn the_nudge_pause_is_hidden_while_nudges_are_not_bundled() {
     assert!(tools_field_visible(&tools, "bundleNudges"));
     tools.insert("bundleNudges".into(), json!(false));
     assert!(!tools_field_visible(&tools, "nudgeBundlePauseMs"));
-    assert!(tools_field_visible(&tools, "bundleNudges") && tools_field_visible(&tools, "showTooltips"));
+    assert!(tools_field_visible(&tools, "bundleNudges"));
     // A section without the flag (an older preferences object) shows the field.
     assert!(tools_field_visible(&Map::new(), "nudgeBundlePauseMs"));
     assert_eq!(humanize("bundleNudges"), "Bundle Arrow-Key Nudges");
@@ -281,7 +281,7 @@ fn preferences_interface_search_hides_rows_and_skips_empty_groups() {
 
     let h = render("language");
     assert!(shown(&h, "Language") && shown(&h, "Presentation"));
-    for gone in ["UI Brightness", "Options", "UI scale"] {
+    for gone in ["UI Brightness", "Options", "UI Scale"] {
         assert!(!shown(&h, gone), "\"language\" must not show {gone}");
     }
 
@@ -293,7 +293,7 @@ fn preferences_interface_search_hides_rows_and_skips_empty_groups() {
     }
 
     let h = render("");
-    for group in ["UI Brightness", "Presentation", "Options", "UI scale"] {
+    for group in ["UI Brightness", "Presentation", "Options", "UI Scale"] {
         assert!(shown(&h, group), "an empty search shows {group}");
     }
 }
@@ -1276,7 +1276,8 @@ fn show_tooltips_preferences_turn_tooltips_off() {
     let ctx = egui::Context::default();
     tick(&mut app, &ctx);
     assert_eq!(ctx.global_style().interaction.tooltip_delay, crate::theme::TOOLTIP_DELAY);
-    for path in ["interface.showTooltips", "tools.showTooltips"] {
+    {
+        let path = "interface.showTooltips";
         app.run("prefs.set", json!({"values": {path: false}})).unwrap();
         tick(&mut app, &ctx);
         assert!(ctx.global_style().interaction.tooltip_delay.is_infinite(), "{path} off hides tooltips");
@@ -1333,7 +1334,6 @@ fn unimplemented_preferences_are_hidden_from_the_dialog() {
     assert!(!prefs::is_hidden("enhancedControls.rotateViewWithTrackpad"));
     assert!(!prefs::is_hidden("enhancedControls.zoomWithTrackpadPinch"));
     assert!(!prefs::is_hidden("enhancedControls.touchGestures"));
-    assert!(prefs::is_hidden("enhancedControls.scrubbySliderAcceleration"));
     // Camera Raw Defaults are all live: the dialog's Open applies them (camera_raw_ui).
     assert!(has_visible_fields(&values, "rawDefaults"));
     for k in ["openInCameraRaw", "demosaic", "applyAutoTone", "colorSpace", "bitDepth", "resolution", "sharpenFor", "openAsSmartObject", "writeXmpSidecars"] {
@@ -1497,11 +1497,11 @@ fn system_title_bar_explains_next_launch_and_saves_at_once() {
         app
     });
     h.run_steps(4);
-    h.get_by_label("System title bar").scroll_to_me();
+    h.get_by_label("System Title Bar").scroll_to_me();
     h.run_steps(4);
     h.get_by_label("Applies at next launch.");
     for desired in [true, false] {
-        h.get_by_label("System title bar").click();
+        h.get_by_label("System Title Bar").click();
         h.run_steps(4);
         assert_eq!(h.state().ui.dialogs.iter().find(|d| d.id == id).unwrap().fields["values"]["interface"]["systemTitleBar"], desired);
         assert_eq!(h.state().session.prefs().interface.system_title_bar, desired);
@@ -1548,7 +1548,7 @@ fn integrations_explain_next_launch() {
         obj,
     );
     h.run_steps(4);
-    h.get_by_label("Allow agent control");
+    h.get_by_label("Allow Agent Control");
     assert_eq!(h.query_all_by_label("Applies at next launch.").count(), 2, "one notice under each row");
 }
 
@@ -1560,7 +1560,7 @@ fn next_launch_notice_does_not_mark_unrelated_interface_preferences() {
         Harness::new_ui_state(|ui, obj: &mut Map<String, Value>| section_fields(ui, "interface", obj, &[], crate::i18n::Lang::from_pref("en"), None, ""), obj);
     h.run_steps(4);
     assert!(h.query_by_label("Applies at next launch.").is_none());
-    h.get_by_label("Show tooltips").click();
+    h.get_by_label("Show Tooltips").click();
     h.run_steps(4);
     assert_eq!(h.state()["showTooltips"], false);
     assert!(h.query_by_label("Applies at next launch.").is_none());

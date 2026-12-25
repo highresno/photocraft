@@ -55,7 +55,6 @@ choice!(
 choice!(TypeUnit { Points = "points", Pixels = "pixels", Millimeters = "mm" } default Points);
 choice!(PointSize { PostScript = "postScript", Traditional = "traditional" } default PostScript);
 choice!(Interpolation { BicubicAutomatic = "bicubicAutomatic", Nearest = "nearestNeighbor", Bilinear = "bilinear", Bicubic = "bicubic", BicubicSmoother = "bicubicSmoother", BicubicSharper = "bicubicSharper", PreserveDetails = "preserveDetails" } default BicubicAutomatic);
-choice!(ColorPicker { Adobe = "adobe", System = "system" } default Adobe);
 choice!(Theme { Pro = "pro", ProMedium = "proMedium", ProLightGray = "proLightGray", ProLight = "proLight", Studio = "studio", StudioLight = "studioLight", Classic = "classic", SolarizedDark = "solarizedDark", Adwaita = "adwaita", AdwaitaDark = "adwaitaDark", BreezeLight = "breezeLight", BreezeDark = "breezeDark", SoftDark = "softDark", SoftLight = "softLight" } default ProMedium);
 choice!(AppearanceMode { Auto = "auto", Dark = "dark", Light = "light" } default Dark);
 choice!(DarkTheme { Pro = "pro", ProMedium = "proMedium", Studio = "studio", SolarizedDark = "solarizedDark", AdwaitaDark = "adwaitaDark", BreezeDark = "breezeDark", SoftDark = "softDark" } default ProMedium);
@@ -115,7 +114,6 @@ choice!(OtherCursor { Standard = "standard", Precise = "precise" } default Stand
 choice!(CheckerSize { None = "none", Small = "small", Medium = "medium", Large = "large" } default Medium);
 choice!(CheckerColors { Light = "light", Medium = "medium", Dark = "dark", Red = "red", Orange = "orange", Green = "green", Blue = "blue", Purple = "purple", Custom = "custom" } default Light);
 choice!(LineStyle { Lines = "lines", Dashed = "dashedLines", Dots = "dots" } default Lines);
-choice!(TextEngine { Modern = "modern", EastAsian = "eastAsian", WorldReady = "worldReady" } default WorldReady);
 choice!(FontPreview { Off = "off", Small = "small", Medium = "medium", Large = "large", ExtraLarge = "extraLarge", Huge = "huge" } default Medium);
 choice!(RawColorSpace { Srgb = "srgb", AdobeRgb = "adobeRgb", ProPhoto = "proPhoto", DisplayP3 = "displayP3" } default AdobeRgb);
 choice!(RawDepth { Eight = "8", Sixteen = "16" } default Sixteen);
@@ -298,7 +296,6 @@ impl PointSize {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct General {
-    pub color_picker: ColorPicker,
     /// Default resampling for Image Size and transforms.
     pub image_interpolation: Interpolation,
     pub beep_when_done: bool,
@@ -332,7 +329,6 @@ pub struct General {
 impl Default for General {
     fn default() -> Self {
         Self {
-            color_picker: ColorPicker::Adobe,
             image_interpolation: Interpolation::BicubicAutomatic,
             beep_when_done: false,
             export_clipboard: true,
@@ -452,9 +448,7 @@ impl Default for Interface {
 #[serde(default, rename_all = "camelCase")]
 pub struct Workspace {
     pub auto_collapse_icon_panels: bool,
-    pub auto_show_hidden_panels: bool,
     pub open_documents_as_tabs: bool,
-    pub enable_floating_document_window_docking: bool,
     pub large_tabs: bool,
     pub enable_narrow_options_bar: bool,
     pub remember_workspace_changes: bool,
@@ -464,9 +458,7 @@ impl Default for Workspace {
     fn default() -> Self {
         Self {
             auto_collapse_icon_panels: false,
-            auto_show_hidden_panels: true,
             open_documents_as_tabs: true,
-            enable_floating_document_window_docking: true,
             large_tabs: false,
             enable_narrow_options_bar: false,
             remember_workspace_changes: true,
@@ -485,7 +477,6 @@ impl Workspace {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Tools {
-    pub show_tooltips: bool,
     /// Tool keys cycle a tool group only with ⇧ held (Photoshop's "Use Shift Key for Tool Switch", on by default there too).
     pub use_shift_key_for_tool_switch: bool,
     pub zoom_clicked_point_to_center: bool,
@@ -526,7 +517,6 @@ pub struct Tools {
 impl Default for Tools {
     fn default() -> Self {
         Self {
-            show_tooltips: true,
             use_shift_key_for_tool_switch: true,
             zoom_clicked_point_to_center: false,
             enable_flick_panning: true,
@@ -645,7 +635,7 @@ impl Default for FileHandling {
             do_not_append_copy: false,
             save_in_background: true,
             autosave: true,
-            autosave_minutes: 10,
+            autosave_minutes: 3, // fork(smart-objects-io): was 10
             recover_on_launch: true,
             ignore_exif_profile_tag: false,
             pdf_dpi: 300.0,
@@ -785,7 +775,6 @@ pub struct Performance {
     pub gpu_memory_mb: u32,
     /// Memory budget of the layer-effect cache, in MB.
     pub effect_cache_mb: u32,
-    pub legacy_compositing: bool,
     /// fork(pixel-effects): effects that have a graphics card version (Volumetric Light, Depth
     /// Fog, Rim Light) draw there; off, every effect draws on the processor. Applies at once
     /// (UPSTREAM.md › Light and retro effects › Light effects on the GPU).
@@ -854,7 +843,6 @@ impl Default for Performance {
             linux_display_server: LinuxDisplayServer::Auto,
             gpu_memory_mb: 0,
             effect_cache_mb: 768,
-            legacy_compositing: false,
             effects_on_gpu: true,
         }
     }
@@ -1067,8 +1055,6 @@ pub struct PlugIns {
     /// Load the WebAssembly plug-ins (`*.wasm`) in `additional_plugins_folder` (native only).
     pub use_additional_plugins_folder: bool,
     pub additional_plugins_folder: String,
-    pub show_extension_panels: bool,
-    pub allow_scripts_to_connect: bool,
     pub generator_enabled: bool,
 }
 
@@ -1077,8 +1063,6 @@ impl Default for PlugIns {
         Self {
             use_additional_plugins_folder: false,
             additional_plugins_folder: String::new(),
-            show_extension_panels: true,
-            allow_scripts_to_connect: false,
             generator_enabled: false,
         }
     }
@@ -1091,7 +1075,6 @@ pub struct TypePrefs {
     pub missing_glyph_protection: bool,
     pub show_font_names_in_english: bool,
     pub use_esc_to_commit: bool,
-    pub text_engine: TextEngine,
     pub font_preview: FontPreview,
     pub fill_new_type_layers_with_placeholder: bool,
     pub recent_fonts: u32,
@@ -1107,7 +1090,6 @@ impl Default for TypePrefs {
             missing_glyph_protection: true,
             show_font_names_in_english: true,
             use_esc_to_commit: true,
-            text_engine: TextEngine::WorldReady,
             font_preview: FontPreview::Medium,
             fill_new_type_layers_with_placeholder: true,
             recent_fonts: 10,
@@ -1128,7 +1110,6 @@ impl TypePrefs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct EnhancedControls {
-    pub scrubby_slider_acceleration: bool,
     pub touch_gestures: bool,
     pub zoom_with_trackpad_pinch: bool,
     pub rotate_view_with_trackpad: bool,
@@ -1136,7 +1117,7 @@ pub struct EnhancedControls {
 
 impl Default for EnhancedControls {
     fn default() -> Self {
-        Self { scrubby_slider_acceleration: true, touch_gestures: true, zoom_with_trackpad_pinch: true, rotate_view_with_trackpad: false }
+        Self { touch_gestures: true, zoom_with_trackpad_pinch: true, rotate_view_with_trackpad: false }
     }
 }
 
@@ -1675,6 +1656,14 @@ impl Session {
             && tools.get("useShiftKeyForToolSwitch") == Some(&json!(false))
         {
             tools.remove("useShiftKeyForToolSwitch");
+        }
+        // fork(smart-objects-io): version 3 saves recovery files every 3 minutes, not 10 (UPSTREAM.md › Fixes
+        // from the full app test); the same way, an older file's 10 is the old default.
+        if v.get("version").and_then(Value::as_u64).unwrap_or(0) < 3
+            && let Some(files) = v.get_mut("fileHandling").and_then(Value::as_object_mut)
+            && files.get("autosaveMinutes") == Some(&json!(10))
+        {
+            files.remove("autosaveMinutes");
         }
         // Saved preferences before appearance modes had one concrete theme. Preserve its
         // appearance instead of silently switching established users to Auto.
