@@ -1136,10 +1136,10 @@ fn trim_transparent_drops_alpha_that_rounds_to_zero_at_the_depth() {
     }
 }
 
+/// fork(colour): 32 Bits/Channel stored linear light under the document's ordinary profile, so the
+/// whole image went dark on screen and in every saved file.
 #[test]
-fn thirty_two_bit_holds_linear_light() {
-    // Photoshop 27.11: an 8-bit sRGB grey 128 becomes 0.2159 in 32 bits (and 32 → 0.0144),
-    // and comes back unchanged; alpha keeps its value.
+fn thirty_two_bit_looks_the_same() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 4, "height": 1, "background": "white"})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
@@ -1149,16 +1149,29 @@ fn thirty_two_bit_holds_linear_light() {
         Ok(())
     })
     .unwrap();
+    let was = photocraft_compose::flatten(doc(&s)).into_px();
     s.execute("image.mode.bits32", json!({})).unwrap();
-    let px = doc(&s).layers[1].source_surface().unwrap().pixel(0, 0);
+    let now = photocraft_compose::flatten(doc(&s)).into_px();
+    for (a, b) in was.iter().zip(&now) {
+        assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1.5 / 255.0), "{a:?} became {b:?}");
+    }
+    // Photoshop holds linear light in 32-bit files (27.11: grey 128 is 0.2159, 32 is 0.0144).
+    let (psd, _) = crate::file_cmds::for_file(doc(&s), "a.psd");
+    let px = psd.layers[1].source_surface().unwrap().pixel(0, 0);
     for (got, want) in px.iter().zip([0.2159, 0.0144, 1.0, 128.0 / 255.0]) {
         assert!((got - want).abs() < 2e-4, "{px:?}");
     }
+    let bytes = photocraft_io::export(&psd, "a.psd", &Default::default()).unwrap().bytes;
+    let back = photocraft_io::import("a.psd", &bytes).unwrap().document;
+    assert!(crate::color_cmds::document_profile(&back).is_linear_light(), "opened again it is tagged as what it holds");
+    // Such a file goes down to 8 bits with its tones.
+    s.add_document(back, None);
     s.execute("image.mode.bits8", json!({})).unwrap();
     let px = doc(&s).layers[1].source_surface().unwrap().pixel(0, 0);
     for (got, want) in px.iter().zip([128.0 / 255.0, 32.0 / 255.0, 1.0, 128.0 / 255.0]) {
         assert!((got - want).abs() < 0.6 / 255.0, "{px:?}");
     }
+    assert!(!crate::color_cmds::document_profile(doc(&s)).is_linear_light());
 }
 
 #[test]

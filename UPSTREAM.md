@@ -91,6 +91,14 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   shapes. Files: `crates/text/src/render.rs`, `crates/engine/src/cmd/type_extra_cmds.rs`,
   `crates/engine/src/cmd/type_extra_cmds/tests.rs`, `crates/engine/src/cmd/hr_text_look.rs`,
   `crates/engine/src/cmd/color_cmds.rs`, `crates/format/tests/it/common/mod.rs`.
+- **32 Bits/Channel no longer makes the image darker.** The values are converted to linear light
+  with the profile (cms hr_linear), as Photoshop does, and back. Files:
+  `crates/cms/src/hr_linear.rs`, `crates/cms/src/lib.rs`, `crates/engine/src/cmd/image_cmds.rs`,
+  `crates/engine/src/cmd/image_cmds/tests.rs`, `crates/engine/src/cmd/smart_cmds/source.rs`,
+  `crates/engine/src/cmd/smart_cmds/rendering.rs`,
+  `crates/engine/src/cmd/smart_cmds/hr_sharp_contents.rs`,
+  `crates/engine/src/cmd/smart_cmds/tests/source_flatten.rs`,
+  `crates/engine/src/cmd/smart_cmds/tests/svg_profile.rs`, `crates/engine/tests/it/smart_psd.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

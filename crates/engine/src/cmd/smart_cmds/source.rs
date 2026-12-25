@@ -196,14 +196,14 @@ pub(super) fn buffer_to_surface(buf: &photocraft_compose::Buffer, fmt: PixelForm
 
 /// A source's pixels in `fmt` from a flattened `buf` (the stack-mode combine, which has no
 /// document to composite).
-pub(super) fn source_surface_from_buffer(src: &Document, buf: &photocraft_compose::Buffer, fmt: PixelFormat) -> Result<Surface> {
+pub(super) fn source_surface_from_buffer(src: &Document, buf: &photocraft_compose::Buffer, fmt: PixelFormat, linear: bool) -> Result<Surface> {
     let raster = |f| buffer_to_surface(buf, f);
-    convert_source(src, fmt, raster)
+    convert_source(src, fmt, linear, raster)
 }
 
 /// `src` composited straight into `fmt` in blocks, without the full-size RGBA buffer
 /// [`photocraft_compose::flatten`] allocates (16 bytes a pixel on top of the surface).
-pub(super) fn flattened_source(src: &Document, fmt: PixelFormat) -> Result<Surface> {
+pub(super) fn flattened_source(src: &Document, fmt: PixelFormat, linear: bool) -> Result<Surface> {
     let b = src.bounds();
     if u64::from(b.width()) * u64::from(b.height()) > photocraft_compose::MAX_RENDER_PIXELS {
         return Err(other(format!("the smart object's {}×{} contents are too large to render", b.width(), b.height())));
@@ -212,9 +212,9 @@ pub(super) fn flattened_source(src: &Document, fmt: PixelFormat) -> Result<Surfa
     // the RGBA buffer, so those modes keep the buffer path.
     let native = |m| matches!(m, ColorMode::Cmyk | ColorMode::Lab);
     if native(src.mode) || native(fmt.mode) {
-        return source_surface_from_buffer(src, &photocraft_compose::flatten(src), fmt);
+        return source_surface_from_buffer(src, &photocraft_compose::flatten(src), fmt, linear);
     }
-    convert_source(src, fmt, |f| composite_in_blocks(src, f))
+    convert_source(src, fmt, linear, |f| composite_in_blocks(src, f))
 }
 
 /// Pixels per block of [`composite_in_blocks`]: the compositor's own bands are 8 Mpx, which for
@@ -261,9 +261,9 @@ fn block_size(width: u32) -> (i32, i32) {
 
 /// Runs the gray and 32-bit conversions a source needs to reach `fmt`; `raster` yields the
 /// source's composite at a pixel format.
-fn convert_source(src: &Document, fmt: PixelFormat, raster: impl FnOnce(PixelFormat) -> Surface) -> Result<Surface> {
+fn convert_source(src: &Document, fmt: PixelFormat, linear: bool, raster: impl FnOnce(PixelFormat) -> Surface) -> Result<Surface> {
     let gray = fmt.mode == ColorMode::Grayscale && src.pixel_format().mode != ColorMode::Grayscale;
-    let linear = fmt.sample == SampleType::F32 && src.depth != SampleType::F32;
+    let linear = linear && fmt.sample == SampleType::F32 && src.depth != SampleType::F32;
     if !gray && !linear {
         return Ok(raster(fmt));
     }
@@ -353,13 +353,26 @@ pub(crate) fn vector_scale(sm: &SmartObject) -> f64 {
 
 /// The composited source image of `bytes` in pixel format `fmt` (decoded once, then cached).
 pub fn source_image(file_name: &str, bytes: &[u8], fmt: PixelFormat) -> Result<SourceImage> {
-    let key = cache_key(bytes, fmt);
+    source_image_in(file_name, bytes, fmt, false)
+}
+
+/// Whether `doc` holds linear light (fork(colour): most 32-bit documents keep their tone curve).
+pub(super) fn linear_light(doc: &Document) -> bool {
+    doc.depth == SampleType::F32 && crate::color_cmds::document_profile(doc).is_linear_light()
+}
+
+/// [`source_image`] for a document in linear light (`linear`) or not.
+pub(super) fn source_image_in(file_name: &str, bytes: &[u8], fmt: PixelFormat, linear: bool) -> Result<SourceImage> {
+    let mut key = cache_key(bytes, fmt);
+    if linear {
+        key.0 = *blake3::hash(&[&key.0[..], b"linear"].concat()).as_bytes();
+    }
     if let Some(img) = cache_get(&key) {
         return Ok(img);
     }
     crate::memory_gate::ensure(&format!("render the smart object \u{201c}{file_name}\u{201d}"), crate::memory_gate::smart_render_need(bytes))?;
     let doc = decode_source(file_name, bytes)?;
-    let img = SourceImage { surface: Arc::new(flattened_source(&doc, fmt)?), bounds: doc.bounds() };
+    let img = SourceImage { surface: Arc::new(flattened_source(&doc, fmt, linear)?), bounds: doc.bounds() };
     cache_put(key, img.clone());
     Ok(img)
 }

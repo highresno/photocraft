@@ -426,6 +426,9 @@ fn resample_doc_with_styles(doc: &mut Document, cmd: &str, nw: u32, nh: u32, fil
     if let Some(sel) = &doc.selection {
         doc.selection = Some(resize_surface_in_canvas(sel, sx, sy, Resample::Bilinear, canvas));
     }
+    if scale_styles {
+        crate::cmd::hr_anim_map::scale_effect_keys(doc, k); // fork(animation): keyed effect sizes scale too
+    }
     // Vector geometry, guides and marks scale with the pixels; vectors re-render sharp.
     crate::canvas_geom::transform_geometry(doc, &photocraft_geom::Affine { m: [sx, 0.0, 0.0, sy, 0.0, 0.0] });
     doc.size = Size::new(nw, nh);
@@ -871,7 +874,10 @@ fn crop_with(s: &mut Session, p: &Value, keep_background: bool) -> Result<Value>
     }
     // fork(artboards): the Crop tool's frame resizes the active artboard when the canvas crop wouldn't
     // (several boards, or a board that no longer fills the canvas) (UPSTREAM.md › Illustrator-style artboards).
-    if explicit.is_some()
+    // Image › Crop to a selection does the same: the artboard is the canvas here, and a board left
+    // at its old size came back over the crop when the file was opened again.
+    let tool_frame = explicit.is_some() || crate::artboard_cmds::hr_model::enabled();
+    if tool_frame
         && target.size.is_none()
         && s.active().is_some_and(|d| d.doc.has_artboards() && canvas_artboard(&d.doc).is_none())
         && let Some(out) = crate::artboard_cmds::hr_model::crop(s, r, delete)
@@ -880,9 +886,8 @@ fn crop_with(s: &mut Session, p: &Value, keep_background: bool) -> Result<Value>
     }
     s.set_sampler_map(target.sampler_map(r));
     let extension = s.tools.background;
-    // Only the Crop tool's frame (an explicit rectangle) resizes a canvas-sized artboard; a
-    // selection crop leaves boards as they are.
-    let tool_frame = explicit.is_some();
+    // Upstream only lets the Crop tool's frame (an explicit rectangle) resize a canvas-sized
+    // artboard; a selection crop leaves boards as they are.
     let mut filled = false;
     s.edit("Crop", |doc, active| {
         let original = doc.size;
@@ -1202,12 +1207,51 @@ fn convert_depth(s: &mut Session, depth: SampleType) -> Result<Value> {
         return Ok(Value::Null);
     }
     s.edit("Bit Depth", |doc, _| {
-        change_depth(doc, depth);
+        // fork(colour): 32 bits keeps the document's tone curve, so nothing you see changes (text, shapes,
+        // paint and blending included); upstream stores linear light and shows it far too dark. Only a
+        // document in linear light (OpenEXR, HDR, a Photoshop 32-bit file) gets its curve back on the way
+        // down (UPSTREAM.md › Fixes from the full app test).
+        let profile = crate::color_cmds::document_profile(doc);
+        if doc.depth == SampleType::F32 && profile.is_linear_light() {
+            change_depth(doc, depth);
+            doc.icc_profile = Some(profile.everyday_light().to_bytes());
+        } else {
+            keep_tones(doc, depth);
+        }
         Ok(())
     })?;
     Ok(Value::Null)
 }
 
+/// Every pixel at `depth`, its values as they are (past white and below black are cut when leaving 32 bits).
+fn keep_tones(doc: &mut Document, depth: SampleType) {
+    if doc.depth == SampleType::F32 {
+        for_each_surface(&mut doc.layers, false, &mut |surf, _| surf.map_color(|v| v.clamp(0.0, 1.0)));
+    }
+    convert_layers_depth(&mut doc.layers, depth);
+    for ch in doc.channels.iter_mut().chain(doc.quick_mask.as_mut()) {
+        let f = ch.surface.format().with_sample(depth);
+        ch.surface = ch.surface.convert(f);
+    }
+    doc.depth = depth;
+}
+
+/// fork(colour, smart-objects-io): a 32-bit document as Photoshop's files hold it: linear light.
+pub(crate) fn to_linear_light(doc: &mut Document) -> bool {
+    if doc.depth != SampleType::F32 || !matches!(doc.mode, ColorMode::Rgb | ColorMode::Grayscale) {
+        return false;
+    }
+    let profile = crate::color_cmds::document_profile(doc);
+    if profile.is_linear_light() {
+        return false;
+    }
+    let transfer = photocraft_compose::adjust::Transfer::for_document(doc.mode, SampleType::U16);
+    for_each_surface(&mut doc.layers, false, &mut |surf, _| surf.map_color(|v| transfer.decode(v)));
+    doc.icc_profile = Some(profile.linear_light().to_bytes());
+    true
+}
+
+/// Between linear light at 32 bits and an ordinary tone curve below.
 pub(crate) fn change_depth(doc: &mut Document, depth: SampleType) {
     let current = doc.depth;
     // 32-bit documents hold linear light (as Photoshop's do: grey 128 becomes 0.2159, measured

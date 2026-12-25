@@ -31,7 +31,7 @@ const MAX_DEPTH: usize = 64;
 /// The contents of `bytes` resampled by about `k` (> 1) with sharp type and shapes, and the exact
 /// x and y factors used. `None` when the contents hold no vector layer, `k` doesn't scale up, or
 /// anything fails: the caller then places the 100 % picture as before.
-pub(super) fn scaled(name: &str, bytes: &[u8], fmt: PixelFormat, k: f64) -> Option<(SourceImage, f64, f64)> {
+pub(super) fn scaled(name: &str, bytes: &[u8], fmt: PixelFormat, k: f64, linear: bool) -> Option<(SourceImage, f64, f64)> {
     if !k.is_finite() || k <= 1.0 {
         return None;
     }
@@ -47,22 +47,22 @@ pub(super) fn scaled(name: &str, bytes: &[u8], fmt: PixelFormat, k: f64) -> Opti
     let (nw, nh) = ((w * k).round(), (h * k).round());
     let (kx, ky) = (nw / w, nh / h);
     let mut key = cache_key(bytes, fmt);
-    key.0 = *blake3::hash(&[&key.0[..], b"sharp:", &nw.to_le_bytes(), &nh.to_le_bytes()].concat()).as_bytes();
+    key.0 = *blake3::hash(&[&key.0[..], if linear { b"sharp-linear:" } else { b"sharp:" }, &nw.to_le_bytes(), &nh.to_le_bytes()].concat()).as_bytes();
     if let Some(img) = cache_get(&key) {
         return Some((img, kx, ky));
     }
-    let img = render_scaled(src, fmt, nw as u32, nh as u32).ok()?;
+    let img = render_scaled(src, fmt, nw as u32, nh as u32, linear).ok()?;
     cache_put(key, img.clone());
     Some((img, kx, ky))
 }
 
-fn render_scaled(mut d: Document, fmt: PixelFormat, nw: u32, nh: u32) -> Result<SourceImage> {
+fn render_scaled(mut d: Document, fmt: PixelFormat, nw: u32, nh: u32, linear: bool) -> Result<SourceImage> {
     d.channels.clear();
     d.quick_mask = None;
     d.selection = None;
     for_each_layer(&mut d.layers, &mut prepare);
     resample_doc(&mut d, "sharp smart object", nw, nh, Resample::Bicubic)?;
-    let surface = flattened_source(&d, fmt)?;
+    let surface = flattened_source(&d, fmt, linear)?;
     Ok(SourceImage { surface: Arc::new(surface), bounds: Rect::new(0, 0, nw as i32, nh as i32) })
 }
 

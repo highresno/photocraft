@@ -21,6 +21,7 @@ pub mod clut;
 pub mod curve;
 pub mod gamut;
 mod gpu_matrix_shaper;
+mod hr_linear; // fork(colour): linear and everyday twins of a profile
 pub mod lut3d;
 pub mod lutfile;
 pub mod math;

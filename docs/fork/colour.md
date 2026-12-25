@@ -274,3 +274,5 @@ Eyedropper click picks `cursors::eyedropper_pick`.
 - 2026-12-17: one colour picker everywhere (Color panel, brush box, shape box, Shift+Alt+right-
   click); one swatch tile look and edge token; Style Picker colours through
   `tools.setColors`; drag Swatches folders to reorder.
+- 2026-12-25: 32 Bits/Channel no longer makes the image darker (UPSTREAM.md › Fixes from the full
+  app test).

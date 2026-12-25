@@ -29,11 +29,11 @@ fn pixels(s: &Surface, bounds: Rect) -> Vec<u32> {
 
 /// The composite through the full-size RGBA buffer, the way sources were rendered before.
 fn through_buffer(doc: &Document, fmt: PixelFormat) -> Surface {
-    source_surface_from_buffer(doc, &photocraft_compose::flatten(doc), fmt).unwrap()
+    source_surface_from_buffer(doc, &photocraft_compose::flatten(doc), fmt, true).unwrap()
 }
 
 fn same(label: &str, doc: &Document, fmt: PixelFormat) {
-    let (old, new) = (through_buffer(doc, fmt), flattened_source(doc, fmt).unwrap());
+    let (old, new) = (through_buffer(doc, fmt), flattened_source(doc, fmt, true).unwrap());
     assert_eq!(new.format(), old.format(), "{label}: format");
     assert!(pixels(&old, doc.bounds()) == pixels(&new, doc.bounds()), "{label}: pixels differ");
 }
@@ -97,7 +97,7 @@ fn a_layered_source_with_a_mask_blend_mode_and_effect_matches() {
 #[test]
 fn a_source_past_the_render_limit_is_refused_not_emptied() {
     let doc = Document::new("huge", Size::new(60_000, 60_000), ColorMode::Rgb, SampleType::U8);
-    assert!(flattened_source(&doc, doc.pixel_format()).is_err());
+    assert!(flattened_source(&doc, doc.pixel_format(), true).is_err());
 }
 
 #[test]

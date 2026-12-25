@@ -141,7 +141,10 @@ fn smart_objects_and_filters_survive_psd() {
         // Saving the re-imported file again keeps the same embedded file (no growth).
         let again = photocraft_io::export(&back, "psd", &Default::default()).unwrap();
         assert_eq!(structure_errors(&again.bytes), Vec::<String>::new());
-        assert!(again.bytes.len() <= out.bytes.len() + 64, "{} vs {}", again.bytes.len(), out.bytes.len());
+        // fork(colour): an untagged 32-bit file is tagged with its linear profile as it opens.
+        let profile = back.icc_profile.as_ref().map_or(0, |b| b.len());
+        let tagged = if depth == 32 { profile + 64 } else { 0 };
+        assert!(again.bytes.len() <= out.bytes.len() + 64 + tagged, "{} vs {}", again.bytes.len(), out.bytes.len());
     }
 }
 

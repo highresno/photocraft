@@ -40,7 +40,7 @@ fn svg_smart_rerender_checks_embedded_raster_dimensions() {
 fn svg_smart_contents_and_stack_open_many_shapes_as_layers() {
     let svg = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"256\" height=\"256\">{}</svg>", "<rect width=\"256\" height=\"256\"/>".repeat(400));
     assert_eq!(decode_source("Clipboard.svg", svg.as_bytes()).unwrap().layers.len(), 400);
-    assert!(stack_image("Clipboard.svg", svg.as_bytes(), PixelFormat::RGBA32F, photocraft_doc::StackMode::Mean).is_ok());
+    assert!(stack_image("Clipboard.svg", svg.as_bytes(), PixelFormat::RGBA32F, photocraft_doc::StackMode::Mean, false).is_ok());
 }
 
 /// Stack Mode renders a float frame per layer: an SVG whose shapes would need more than 1 GiB of
@@ -49,7 +49,7 @@ fn svg_smart_contents_and_stack_open_many_shapes_as_layers() {
 fn svg_stack_mode_refuses_frames_past_its_budget() {
     let svg = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1920\" height=\"1080\">{}</svg>", "<rect width=\"10\" height=\"10\"/>".repeat(40));
     assert_eq!(decode_source("Many.svg", svg.as_bytes()).unwrap().layers.len(), 40);
-    let error = stack_image("Many.svg", svg.as_bytes(), PixelFormat::RGBA32F, photocraft_doc::StackMode::Mean).unwrap_err();
+    let error = stack_image("Many.svg", svg.as_bytes(), PixelFormat::RGBA32F, photocraft_doc::StackMode::Mean, false).unwrap_err();
     assert!(error.to_string().contains("Stack Mode"), "{error}");
 }
 
