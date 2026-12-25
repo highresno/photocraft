@@ -161,6 +161,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/ui-egui/src/hr_search`, `crates/ui-egui/src/hr_search.rs`,
   `crates/engine/src/shell_commands.rs`, `crates/ui-egui/src/hr_labels.rs`,
   `crates/ui-egui/src/dialogs/hr_palette.rs`, `GLOSSARY.md`.
+- **Equalize, Replace Color and Match Color work on every kind of layer.** They worked on pixel
+  layers only. Match Color and Shadows/Highlights are faster too. Files:
+  `crates/engine/src/cmd/adjust_cmds.rs`, `crates/engine/src/cmd/adjust_cmds/tests.rs`,
+  `crates/ui-egui/src/dialogs/equalize_ui.rs`,
+  `crates/engine/src/cmd/fx_layer_cmds/hr_everywhere_tests.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

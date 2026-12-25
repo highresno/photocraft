@@ -26,8 +26,11 @@ pub fn owns(fields: &Map<String, Value>) -> bool {
 }
 
 /// Whether Equalize asks first: the active document has a selection and Equalize can run.
+/// fork(live-effects): on a layer without pixels of its own it goes on live, the selection its mask.
 pub fn asks(app: &PhotocraftApp) -> bool {
-    app.session.active().is_some_and(|st| st.doc.selection.is_some()) && app.session.is_enabled(COMMAND)
+    app.session.active().is_some_and(|st| {
+        st.doc.selection.is_some() && st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| matches!(l.content, photocraft_doc::LayerContent::Raster(_)))
+    }) && app.session.is_enabled(COMMAND)
 }
 
 pub fn open(app: &mut PhotocraftApp) -> u64 {

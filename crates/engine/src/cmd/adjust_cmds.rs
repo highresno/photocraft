@@ -278,11 +278,19 @@ fn process_surface(surf: &mut Surface, selection: Option<&Surface>, f: &mut dyn 
     let n = fmt.channels();
     // The native read and the blended output (`n` f32 each), and the edited and original RGBA.
     crate::allocation::check_dense(r, (n as u64).saturating_mul(8).saturating_add(32), "this adjustment")?;
+    // fork(pixel-effects): converted on all cores, there and back.
     let raw = surf.read_region(r);
-    let mut px: Vec<[f32; 4]> = raw.chunks_exact(n).map(|q| to_rgba(&fmt, q)).collect();
+    let mut px = vec![[0.0f32; 4]; r.width() as usize * r.height() as usize];
+    let part = r.width() as usize * 64;
+    crate::pixels::par_chunks(&mut px, part, |i, px| {
+        for (q, raw) in px.iter_mut().zip(raw.chunks_exact(n).skip(i * part)) {
+            *q = to_rgba(&fmt, raw);
+        }
+    });
+    drop(raw);
     let orig = px.clone();
     f(&mut px, r);
-    surf.write_region(r, &crate::pixels::mix_through_selection(&fmt, r, &orig, &px, selection));
+    surf.write_region_par(r, &crate::pixels::mix_through_selection(&fmt, r, &orig, &px, selection));
     Ok(())
 }
 
@@ -306,19 +314,6 @@ fn rgba_edit(s: &mut Session, label: &str, p: &Value, mut f: impl FnMut(&mut Vec
         process_surface(surf, sel.as_ref(), &mut f)?;
         Ok(Value::Null)
     })
-}
-
-fn has_pixels(s: &Session) -> std::result::Result<(), String> {
-    if crate::channel_cmds::edits_channel(s) {
-        return Ok(());
-    }
-    let d = s.active().ok_or("no document open")?;
-    let l = d.active_layer.and_then(|id| d.doc.layer(id)).ok_or("no active layer")?;
-    if matches!(l.content, LayerContent::Raster(_)) {
-        Ok(())
-    } else {
-        Err(format!("active layer is {} {} layer, not a pixel layer", l.content.article(), l.content.kind_name()))
-    }
 }
 
 /// Image › Adjustments targets: a pixel layer, a smart object (the adjustment is recorded as a
@@ -631,7 +626,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Replace Color…",
             ["Image", "Adjustments"],
             r##"{"localized":bool=false,"color":color,"fuzziness":0..200=40,"range":0..100=100,"hue":-180..180=0,"saturation":-100..100=0,"lightness":-100..100=0,"points":[[x,y],…]?,"subtractPoints":[[x,y],…]?,"order":["+"|"-",…]?,"labMinimum":[L,a,b]?,"labMaximum":[L,a,b]?} (Lab bounds: a finite ordered D50 box, mutually exclusive with color/points/subtractPoints/order/localized/range; composite pixel-layer target only. Otherwise color ("#rrggbb") defaults to the foreground; localized points use range % of the longer side; several "points" (Add to Sample) or any "subtractPoints" (Subtract from Sample) match as select.colorRange does for the same samples, "order" the click order.)"##,
-            has_pixels,
+            has_adjustable, // fork(live-effects): every kind of layer (UPSTREAM.md › Fixes from the full app test)
             replace_color
         ),
         spec!(
@@ -639,7 +634,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Match Color…",
             ["Image", "Adjustments"],
             r##"{"source":doc,"sourceLayer":json,"luminance":1..200=100,"intensity":1..200=100,"fade":0..100=0,"neutralize":bool=false,"useSelectionInSource":bool=false,"useSelectionInTarget":bool=false} (source: document index; sourceLayer: layer id, default the merged image)"##,
-            has_pixels,
+            has_adjustable, // fork(live-effects): every kind of layer (UPSTREAM.md › Fixes from the full app test)
             match_color
         ),
         spec!(

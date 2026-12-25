@@ -577,8 +577,8 @@ fn locked_smart_objects_refuse_adjustment_smart_filters() {
     }
 }
 
-/// A wrong-typed value errors before anything is recorded (never a panic), and the adjustments
-/// that can't re-render from a source (Replace Color, Match Color) stay off a smart object.
+/// A wrong-typed value errors before anything is recorded (never a panic). fork(live-effects):
+/// Replace Color and Match Color are effects too, so a smart object takes them.
 #[test]
 fn a_bad_adjustment_param_on_a_smart_object_is_an_error() {
     let mut s = smart_session();
@@ -588,8 +588,8 @@ fn a_bad_adjustment_param_on_a_smart_object_is_an_error() {
     assert_eq!(smart_filters_of(&s).len(), filters, "nothing recorded");
     assert_eq!(s.active().unwrap().history.past_len(), steps, "no history step");
     assert_eq!(flatten(&s), flat, "pixels untouched");
-    assert!(!s.is_enabled("image.adjustments.replaceColor"), "only adjustments that re-render become smart filters");
-    assert!(!s.is_enabled("image.adjustments.matchColor"), "only adjustments that re-render become smart filters");
+    assert!(s.is_enabled("image.adjustments.replaceColor"));
+    assert!(s.is_enabled("image.adjustments.matchColor"));
 }
 
 /// #780: a targeted mask enables Invert (and filters) on layers without pixels, such as an

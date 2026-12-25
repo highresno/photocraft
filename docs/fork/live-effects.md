@@ -312,3 +312,5 @@ open with their effects moved into the list.
   full app test).
 - 2026-12-25: pSD files look right in Photoshop, also with Adjustment Layers and effects in any
   order (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: equalize, Replace Color and Match Color work on every kind of layer (UPSTREAM.md ›
+  Fixes from the full app test).

@@ -77,7 +77,10 @@ fn every_layer_effect_shows_on_every_kind_of_layer() {
     assert!(missing.is_empty(), "effects that showed nothing: {missing:?}");
 }
 
-const FILTERS: [(&str, &str); 17] = [
+const FILTERS: [(&str, &str); 20] = [
+    ("image.adjustments.equalize", "{}"),
+    ("image.adjustments.replaceColor", r##"{"color": "#1a4dcc", "hue": 120}"##),
+    ("image.adjustments.matchColor", r#"{"luminance": 160}"#),
     ("filter.blur.gaussianBlur", r#"{"radius": 4}"#),
     ("filter.blur.motionBlur", r#"{"distance": 12}"#),
     ("filter.distort.twirl", r#"{"angle": 200}"#),
@@ -102,6 +105,7 @@ const FILTERS: [(&str, &str); 17] = [
 
 #[test]
 fn every_pixel_effect_shows_on_every_kind_of_layer() {
+    crate::fx_layer_cmds::live_adjustments_for_test();
     let mut missing = Vec::new();
     for kind in [Kind::Pixel, Kind::Vector, Kind::Shape] {
         for (cmd, p) in FILTERS {
@@ -114,6 +118,29 @@ fn every_pixel_effect_shows_on_every_kind_of_layer() {
         }
     }
     assert!(missing.is_empty(), "effects that showed nothing: {missing:?}");
+}
+
+/// The adjustments that once edited pixels only go on live on every other kind of layer too.
+#[test]
+fn equalize_replace_and_match_color_go_live_on_groups_text_and_smart_objects() {
+    crate::fx_layer_cmds::live_adjustments_for_test();
+    for cmd in ["image.adjustments.equalize", "image.adjustments.replaceColor", "image.adjustments.matchColor"] {
+        for kind in ["group", "smart", "text", "adjustment"] {
+            let (mut s, _) = square(Kind::Pixel);
+            match kind {
+                "group" => s.execute("layer.groupLayers", json!({})),
+                "smart" => s.execute("layer.smartObjects.convertToSmartObject", json!({})),
+                "text" => s.execute("type.create", json!({"x": 20, "y": 80, "text": "Hi", "size": 40})),
+                _ => s.execute("layer.new.effectLayer", json!({})),
+            }
+            .unwrap_or_else(|e| panic!("{kind}: {e}"));
+            s.execute(cmd, json!({"color": "#1a4dcc"})).unwrap_or_else(|e| panic!("{cmd} on {kind}: {e}"));
+            let st = s.active().unwrap();
+            let l = st.doc.layer(st.active_layer.unwrap()).unwrap();
+            let on = l.filter_stack().is_some_and(|f| f.smart_filters.iter().any(|x| x.command == cmd));
+            assert!(on, "{cmd} on {kind}");
+        }
+    }
 }
 
 /// Picture Frame, Tree and Flame join the layer's Effects on every kind of layer, instead of
