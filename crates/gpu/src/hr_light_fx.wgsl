@@ -32,6 +32,8 @@ struct Params {
 
 const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
+// Red, green, blue as steps from green, for colour fringes.
+const RGB_STEP: vec3<f32> = vec3<f32>(-1.0, 0.0, 1.0);
 
 @vertex
 fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
@@ -716,12 +718,10 @@ fn shade(f: u32, q: vec2<f32>) -> vec3<f32> {
         if halo > 0.0 {
             let rr = 1.15 * u;
             let w = u * (0.025 + 0.12 * soft);
-            var ring = vec3<f32>(0.0);
-            for (var k = 0; k < 3; k++) {
-                let rk = rr * (1.0 + chroma * 0.09 * (f32(k) - 1.0));
-                let e = (d - rk) / w;
-                ring[k] = exp(-e * e) * 0.32 * halo;
-            }
+            // All three channels at once: DirectX refuses a vector written by index in a loop.
+            let rk = rr * (1.0 + chroma * 0.09 * RGB_STEP);
+            let e = (vec3<f32>(d) - rk) / w;
+            let ring = exp(-e * e) * 0.32 * halo;
             acc += ring * (0.55 + 0.45 * tint) * gain;
         }
     }
@@ -765,14 +765,13 @@ fn shade(f: u32, q: vec2<f32>) -> vec3<f32> {
         }
         let gseed = bitcast<u32>(g2.x);
         let tex = 0.7 + 0.6 * fbm(lx / gr * 1.7 + f32(gseed) * 3.1, ly / gr * 1.7, gseed, bitcast<u32>(g2.y));
-        for (var k = 0; k < 3; k++) {
-            let s = 1.0 + chroma * 0.08 * (f32(k) - 1.0);
-            let t = r / (gr * s * shape);
-            let body = (1.0 - smooth01((t - (1.0 - edge)) / max(edge, 1e-3))) * (0.55 + 0.45 * t * t);
-            let e = (t - 1.0) / (0.05 + edge * 0.5);
-            let rim = exp(-e * e) * 0.5;
-            acc[k] += grgb[k] * (0.8 * body * tex + rim) * gain;
-        }
+        let s = 1.0 + chroma * 0.08 * RGB_STEP;
+        let t = vec3<f32>(r) / (gr * s * shape);
+        let b = (t - (1.0 - edge)) / max(edge, 1e-3);
+        let body = (1.0 - vec3<f32>(smooth01(b.x), smooth01(b.y), smooth01(b.z))) * (0.55 + 0.45 * t * t);
+        let e = (t - 1.0) / (0.05 + edge * 0.5);
+        let rim = exp(-e * e) * 0.5;
+        acc += grgb * (0.8 * body * tex + rim) * gain;
     }
     return acc;
 }

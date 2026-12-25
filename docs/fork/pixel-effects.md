@@ -340,3 +340,5 @@ with `"destructive": true` edits pixels.
   Evolution Speed + Drift + Cycle).
 - 2026-12-19: Light review: Relight keeps flat tones (`shade / flat`); Lighting Effects shown as
   Studio Lights with its light's reach drawn on the image (`panels/hr_studio_lights_outline.rs`).
+- 2026-12-25: glow, Light Leak, Bokeh, Dust and Lens Flare run on the graphics card (UPSTREAM.md ›
+  Fixes from the full app test).

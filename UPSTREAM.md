@@ -128,6 +128,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/ui-egui/src/dock/tests.rs`.
 - **Image Trace › Flat Logo keeps rings between shapes of the same colour.** A white ring between
   two red circles vanished. Files: `crates/engine/src/cmd/hr_trace_cmds.rs`.
+- **Glow, Light Leak, Bokeh, Dust and Lens Flare run on the graphics card.** The shader compiler
+  on Windows refused loops that write to arrays, so all five fell back to the processor. The loops
+  are written out, and one failing effect no longer stops the rest. Files:
+  `crates/gpu/src/hr_light_fx.wgsl`, `crates/gpu/src/hr_light_fx.rs`,
+  `crates/gpu/tests/it/hr_light_fx.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

@@ -21,6 +21,17 @@ fn the_shader_validates_without_a_gpu() {
         .unwrap_or_else(|e| panic!("{}", e.emit_to_string(src)));
 }
 
+/// DirectX's shader compiler refuses a vector written by a loop's index (X3500: "array reference
+/// cannot be used as an l-value"), which put all five effects on the CPU on Windows.
+#[test]
+fn no_vector_is_written_by_index() {
+    for (n, line) in photocraft_gpu::HR_LIGHT_FX_SHADER.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or("").trim_start();
+        let target = code.split_once("= ").map_or("", |(t, _)| t);
+        assert!(!target.trim_end_matches([' ', '+', '-', '*', '/']).ends_with(']') || target.contains("let ") || target.contains("var"), "line {}: {line}", n + 1);
+    }
+}
+
 fn run(g: &mut Gpu, job: &GpuLook, s: &Surface, area: Rect) -> Surface {
     g.pass.apply(&g.device, &g.queue, None, job, s, area, &Interrupt::NONE).expect("the GPU pass ran").expect("drawn on the GPU")
 }

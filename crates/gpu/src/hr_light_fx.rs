@@ -40,18 +40,22 @@ fn bits(v: u32) -> f32 {
 }
 
 /// One output pipeline per pixel texture format (8-bit, float).
+/// A pipeline, or `None` where the driver could not build it: the effects that need it draw on the
+/// CPU, the others stay on the GPU.
+type Pipe = Option<wgpu::RenderPipeline>;
+
 struct Out {
-    screen: wgpu::RenderPipeline,
-    leak: wgpu::RenderPipeline,
-    glow: wgpu::RenderPipeline,
-    flare: wgpu::RenderPipeline,
+    screen: Pipe,
+    leak: Pipe,
+    glow: Pipe,
+    flare: Pipe,
 }
 
 pub(crate) struct LightFx {
     layout: wgpu::BindGroupLayout,
-    mark: wgpu::RenderPipeline,
-    emit: wgpu::RenderPipeline,
-    box_pass: wgpu::RenderPipeline,
+    mark: Pipe,
+    emit: Pipe,
+    box_pass: Pipe,
     out: [Out; 2],
 }
 
@@ -112,7 +116,7 @@ impl LightFx {
             immediate_size: 0,
         });
         let pipeline = |vs: &str, fs: &str, format: wgpu::TextureFormat, blend: Option<wgpu::BlendState>| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            let (built, error) = crate::first_error(device, || device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(fs),
                 layout: Some(&pipeline_layout),
                 vertex: wgpu::VertexState { module: &module, entry_point: Some(vs), buffers: &[], compilation_options: Default::default() },
@@ -127,7 +131,14 @@ impl LightFx {
                 }),
                 multiview_mask: None,
                 cache: None,
-            })
+            }));
+            match error {
+                None => Some(built),
+                Some(e) => {
+                    log::warn!("couldn't build the GPU pipeline {fs}: {e}; the effects that use it draw on the CPU");
+                    None
+                }
+            }
         };
         let add = wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add };
         let out = |format| Out {
@@ -168,19 +179,24 @@ impl LightFx {
         if area.is_empty() {
             return Ok(Some(out));
         }
-        let Some(up) = self.upload(device, queue, look)? else { return Ok(None) };
         let fmt = surface.format();
         let format = pixel_format(fmt.sample);
+        let fi = usize::from(format != wgpu::TextureFormat::Rgba8Unorm);
+        let outs = &self.out[fi];
+        let out_pipe = match look {
+            GpuLook::Marks(_) => &outs.screen,
+            GpuLook::LightLeak { .. } => &outs.leak,
+            GpuLook::Glow(_) => &outs.glow,
+            _ => &outs.flare,
+        };
+        let Some(out_pipe) = out_pipe.as_ref() else { return Ok(None) };
+        if (matches!(look, GpuLook::Marks(_)) && self.mark.is_none()) || (matches!(look, GpuLook::Glow(_)) && (self.emit.is_none() || self.box_pass.is_none())) {
+            return Ok(None);
+        }
+        let Some(up) = self.upload(device, queue, look)? else { return Ok(None) };
         let max = device.limits().max_texture_dimension_2d;
         let side = chunk_side(format, max).saturating_sub(2 * up.halo.max(0) as u32).max(64);
         let chunks = chunks_of(area, side);
-        let fi = usize::from(format != wgpu::TextureFormat::Rgba8Unorm);
-        let out_pipe = match look {
-            GpuLook::Marks(_) => &self.out[fi].screen,
-            GpuLook::LightLeak { .. } => &self.out[fi].leak,
-            GpuLook::Glow(_) => &self.out[fi].glow,
-            _ => &self.out[fi].flare,
-        };
         let uniform = |rows: &Rows| {
             let b = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("pc_hr_light_fx_params"),
@@ -240,25 +256,25 @@ impl LightFx {
             rows[2][1] = up.halo.max(0) as f32;
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("pc_hr_light_fx") });
             // The light, where the effect draws it in passes of its own.
-            let light_view = match look {
-                GpuLook::Marks(_) => {
+            let light_view = match (look, &self.mark, &self.emit, &self.box_pass) {
+                (GpuLook::Marks(_), Some(mark), _, _) => {
                     let acc = cache.get(device, 1, size, ACC, usage_work);
                     let view = acc.create_view(&Default::default());
                     let p = uniform(&rows);
                     let mut pass = begin(&mut encoder, &view);
-                    pass.set_pipeline(&self.mark);
+                    pass.set_pipeline(mark);
                     pass.set_bind_group(0, &group(&p, &dummy, &dummy), &[]);
                     pass.draw(0..6, 0..up.marks);
                     drop(pass);
                     view
                 }
-                GpuLook::Glow(g) => {
+                (GpuLook::Glow(g), _, Some(emit), Some(box_pass)) => {
                     let a = cache.get(device, 2, rsize, WORK, usage_work).create_view(&Default::default());
                     let b = cache.get(device, 3, rsize, WORK, usage_work).create_view(&Default::default());
                     let mut emit_rows = rows;
                     emit_rows[0] = [region.x0 as f32, region.y0 as f32, rsize[0] as f32, rsize[1] as f32];
                     let p = uniform(&emit_rows);
-                    draw(&mut encoder, &self.emit, &group(&p, &src_view, &dummy), &a);
+                    draw(&mut encoder, emit, &group(&p, &src_view, &dummy), &a);
                     // Three box passes across, then three down, as on the CPU.
                     let (mut from, mut to) = (a, b);
                     for dir in [0.0, 1.0] {
@@ -267,7 +283,7 @@ impl LightFx {
                             box_rows[4][0] = *r as f32;
                             box_rows[4][1] = dir;
                             let p = uniform(&box_rows);
-                            draw(&mut encoder, &self.box_pass, &group(&p, &dummy, &from), &to);
+                            draw(&mut encoder, box_pass, &group(&p, &dummy, &from), &to);
                             std::mem::swap(&mut from, &mut to);
                         }
                     }
