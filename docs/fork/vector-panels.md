@@ -205,3 +205,5 @@ through fork lines in `gradient_fill_cmds.rs` (helpers `layer_gradient`, `gradie
 - 2026-12-23: Profile row (UPSTREAM.md › Width tool).
 - 2026-12-25: retouching works on vectors, on a new layer above, in one undo step (UPSTREAM.md ›
   Fixes from the full app test).
+- 2026-12-25: drawing an open line keeps the fill for your next shapes (UPSTREAM.md › Fixes from
+  the full app test).

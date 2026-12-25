@@ -47,11 +47,8 @@ pub(crate) fn tick(app: &mut PhotocraftApp) {
         tools.background = bg;
     }
     // The selected shapes' fill and stroke show on the chips, as a selection change does.
-    if want
-        && app.ui.text_edit.is_none()
-        && let Some((_, fill, stroke)) = crate::hr_shape_paint::targets(app).into_iter().next()
-    {
-        crate::hr_shape_paint::adopt(app, fill, stroke);
+    if want && app.ui.text_edit.is_none() {
+        crate::hr_shape_paint::follow(app);
     }
 }
 

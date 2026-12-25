@@ -140,6 +140,9 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
 - **The Smooth tool rounds corners.** It left corner points alone. Files:
   `crates/engine/src/cmd/hr_vector_tools_cmds.rs`,
   `crates/engine/src/cmd/hr_vector_tools_tests.rs`.
+- **Drawing an open line keeps the fill for your next shapes.** An open Pen path turned Fill off
+  for everything after it. Files: `crates/ui-egui/src/tools/hr_shape_paint.rs`,
+  `crates/ui-egui/src/tools/hr_color_sides.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

@@ -105,8 +105,24 @@ pub(crate) fn sync(app: &mut PhotocraftApp, ctx: &egui::Context) {
     if last.is_none() || !vector_context(app) || app.ui.text_edit.is_some() {
         return;
     }
-    let Some((_, fill, stroke)) = targets(app).into_iter().next() else { return };
-    adopt(app, fill, stroke);
+    follow(app);
+}
+
+/// The top selected shape's fill and stroke become the chips' and the next shape's.
+pub(crate) fn follow(app: &mut PhotocraftApp) {
+    let Some((id, fill, stroke)) = targets(app).into_iter().next() else { return };
+    if !is_line(app, id, fill.as_ref()) {
+        adopt(app, fill, stroke);
+    }
+}
+
+/// An open line without a fill, such as a Pen stroke finished before it closed. Its missing fill and
+/// added stroke are its own: the next shape keeps the fill and stroke chosen before it.
+fn is_line(app: &PhotocraftApp, id: LayerId, fill: Option<&Fill>) -> bool {
+    fill.is_none()
+        && app.session.active().and_then(|st| st.doc.layer(id)).is_some_and(
+            |l| matches!(&l.content, LayerContent::Shape(sh) if !sh.path.subpaths.is_empty() && sh.path.subpaths.iter().all(|sp| !sp.closed)),
+        )
 }
 
 /// Make `fill` and `stroke` the chips' and the next shape's fill and stroke (also the Style
@@ -479,10 +495,21 @@ pub(crate) fn mixed(app: &PhotocraftApp, stroke: bool) -> bool {
 }
 
 /// The fill (`stroke` false) or stroke the chips show: the next shape's, which [`sync`] keeps
-/// equal to the selected shape's.
+/// equal to the selected shape's, or a selected line's own ([`is_line`]).
 pub(crate) fn shown(app: &PhotocraftApp, stroke: bool) -> Shown {
     if vector_context(app) && mixed(app, stroke) {
         return Shown::Mixed;
+    }
+    if vector_context(app)
+        && let Some((id, fill, line)) = targets(app).into_iter().next()
+        && is_line(app, id, fill.as_ref())
+    {
+        return match line.filter(|s| stroke && s.width > 0.0).map(|s| s.paint) {
+            Some(Fill::Solid(c)) => Shown::Color(crate::shape_paint_ui::rgba_of(&c)),
+            Some(g @ Fill::Gradient { .. }) => Shown::Gradient(g),
+            Some(_) => Shown::Color(app.session.tools.background),
+            None => Shown::None,
+        };
     }
     let o = &app.ui.tool_options;
     let (on, gradient, color) = if stroke {
@@ -602,6 +629,25 @@ mod tests {
         assert_eq!(sb.paint, blue);
         assert!(sb.width > 3.0, "b keeps its own width");
         assert_eq!(app.session.active().unwrap().history.entries().len(), steps + 1, "one History step");
+    }
+
+    /// An open Pen stroke has no fill; the next shape still gets the chosen one, as in Illustrator.
+    #[test]
+    fn an_open_line_leaves_the_next_shapes_fill() {
+        let (mut app, _) = app_with_shape();
+        let ctx = egui::Context::default();
+        sync(&mut app, &ctx);
+        let was = app.ui.tool_options.clone();
+        let line = json!({"subpaths": [{"closed": false, "knots": [[4, 4], [30, 20], [50, 6]]}]});
+        app.run("shape.create", json!({"kind": "path", "path": line, "fill": null, "stroke": {"width": 1, "color": "#ff0000"}})).unwrap();
+        sync(&mut app, &ctx);
+        assert_eq!(app.ui.tool_options, was);
+        assert!(matches!(shown(&app, false), Shown::None), "the chips show the line itself");
+        assert!(matches!(shown(&app, true), Shown::Color(_)));
+        // A closed shape without a fill is a choice, as before.
+        app.run("shape.create", json!({"rect": [8, 8, 20, 20], "fill": null, "stroke": {"width": 3, "color": "#00ff00"}})).unwrap();
+        sync(&mut app, &ctx);
+        assert!(!app.ui.tool_options.shape_fill);
     }
 
     /// Outside a vector context nothing changes on the shape.
