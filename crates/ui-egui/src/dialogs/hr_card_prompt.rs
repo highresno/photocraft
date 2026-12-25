@@ -129,6 +129,34 @@ fn card(fields: &Map<String, Value>) -> Option<Card> {
             skip: false,
         });
     }
+    // fork(smart-objects-io): a file that can't hold the whole document.
+    if super::hr_save_loss_prompt::owns(fields) {
+        let imagine = Row {
+            icon: "save",
+            label: tl!("Save as Imagine File"),
+            hint: Hint::Enter,
+            look: Look::Primary { danger: false },
+            key: None,
+            answer: Answer::Confirm(Some("imagine")),
+        };
+        let anyway = Row {
+            icon: "file",
+            label: tl!("Save Anyway"),
+            hint: Hint::Text("A"),
+            look: Look::Danger,
+            key: Some(egui::Key::A),
+            answer: Answer::Confirm(Some("anyway")),
+        };
+        let detail = fields.get("detail").and_then(Value::as_str).map(str::to_string);
+        return Some(Card {
+            title: None,
+            icon: "triangle-alert",
+            question: message(fields),
+            detail,
+            rows: vec![imagine, anyway, cancel(tl!("Cancel"))],
+            skip: false,
+        });
+    }
     if super::replace_prompt::owns(fields) {
         let detail = fields.get("detail").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
         return Some(Card { title: None, icon: "file", question: message(fields), detail, rows: vec![replace(), cancel(tl!("Cancel"))], skip: false });

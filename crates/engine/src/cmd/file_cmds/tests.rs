@@ -3341,6 +3341,39 @@ fn openraster_holds_a_document_only_when_it_drops_nothing() {
     assert!(losses_at(&adjusted, "a.psd").is_empty());
 }
 
+/// fork(animation): a PSD, TIFF or OpenRaster file dropped the keyframes without a word.
+#[test]
+fn an_animation_is_a_loss_everywhere_but_in_an_imagine_file() {
+    let mut s = session(16, 16, 8);
+    s.execute("layer.new.layer", json!({})).unwrap();
+    let id = s.active().unwrap().active_layer.unwrap();
+    s.execute("timeline.create", json!({"duration": 10, "fps": 24.0})).unwrap();
+    s.execute("anim.setKey", json!({"layer": id.0, "prop": "opacity", "frame": 0, "value": 0.5})).unwrap();
+    let d = doc(&s).clone();
+    for p in ["a.psd", "a.psb", "a.tif", "a.ora"] {
+        assert!(losses_at(&d, p).iter().any(|l| l.contains("animation")), "{p}");
+    }
+    assert!(losses_at(&d, "a.imagine").is_empty() && losses_at(&d, "a.png").is_empty());
+}
+
+/// fork(smart-objects-io): OpenRaster has no effects; a layer's are kept in its pixels.
+#[test]
+fn openraster_layers_keep_the_look_of_their_effects() {
+    let mut s = session(32, 32, 8);
+    s.execute("layer.new.layer", json!({})).unwrap();
+    s.execute("select.rect", json!({"x": 4, "y": 4, "width": 24, "height": 24})).unwrap();
+    s.execute("edit.fill", json!({"color": "#ffffff"})).unwrap();
+    let id = s.active().unwrap().active_layer.unwrap();
+    s.execute("filter.blur.gaussianBlur", json!({"layer": id.0, "radius": 3})).unwrap();
+    let d = doc(&s).clone();
+    assert!(d.layer(id).unwrap().live_active(), "a live effect");
+    assert!(losses_at(&d, "a.ora").iter().any(|l| l.contains("effects")));
+    let bytes = photocraft_io::export(&d, "a.ora", &Default::default()).unwrap().bytes;
+    let back = photocraft_io::import("a.ora", &bytes).unwrap().document;
+    let (a, b) = (photocraft_compose::flatten(&d), photocraft_compose::flatten(&back));
+    assert!(a.px.iter().zip(&b.px).all(|(p, q)| p.iter().zip(q).all(|(x, y)| (x - y).abs() < 0.02)));
+}
+
 #[test]
 fn templates_open_untitled_without_their_path() {
     assert!(is_template("dir/card.PSDT") && !is_template("card.psd") && !is_template("psdt"));

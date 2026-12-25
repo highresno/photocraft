@@ -848,6 +848,12 @@ fn any_drawing(layers: &[Layer], depth: usize, f: &dyn Fn(&Layer) -> bool) -> bo
     })
 }
 
+/// fork(animation): whether `doc` moves: a property has keyframes, or a Drawing layer has more
+/// than one drawing.
+pub fn is_animated(doc: &Document) -> bool {
+    doc.timeline.as_ref().is_some_and(|t| t.hr_tracks.iter().any(|t| !t.keys.is_empty())) || drawing_ids(doc).len() > 1
+}
+
 /// fork(animation): the drawings of every Drawing layer: the timeline owns their opacity and visibility.
 pub fn drawing_ids(doc: &Document) -> std::collections::HashSet<LayerId> {
     fn rec(layers: &[Layer], depth: usize, out: &mut std::collections::HashSet<LayerId>) {

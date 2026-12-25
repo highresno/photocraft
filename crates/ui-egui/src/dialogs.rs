@@ -337,6 +337,7 @@ fn command_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: 
         _ if crate::shape_dialog::owns(fields) => crate::shape_dialog::body(app, ui, fields),
         _ if delete_prompt(fields) => delete_prompt_body(ui, fields),
         _ if crate::disk_change_prompt::owns(fields) => crate::disk_change_prompt::body(ui, fields),
+        _ if hr_save_loss_prompt::owns(fields) => hr_save_loss_prompt::body(ui, fields), // fork(smart-objects-io)
         _ if crate::replace_prompt::owns(fields) => crate::replace_prompt::body(ui, fields),
         _ if crate::preset_group_prompt::owns(fields) => crate::preset_group_prompt::body(ui, fields),
         _ if crate::actions::owns_stop_message(fields) => crate::actions::stop_message_body(ui, fields),
@@ -452,7 +453,7 @@ fn dialog_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fields: &
         }
         DialogKind::LayerStyle => outcome = crate::layer_style::body_with_response(app, ui, fields, interactive),
         DialogKind::Error => {
-            ui.label(fields.get("message").and_then(Value::as_str).unwrap_or("Error"));
+            ui.label(crate::hr_messages::plain(fields.get("message").and_then(Value::as_str).unwrap_or("Error"))); // fork(shell)
             dont_show_again::body(ui, fields);
         }
     }
@@ -1011,6 +1012,7 @@ const ROUTES: &[fn(&Fields) -> bool] = &[
     crate::analysis_ui::owns_clear_notes,
     live_shape_prompt::owns,
     crate::disk_change_prompt::owns,
+    hr_save_loss_prompt::owns, // fork(smart-objects-io)
     crate::actions::owns_stop_message,
     crate::actions::owns_insert_stop,
     crate::actions::menu_item::owns,
@@ -1054,7 +1056,7 @@ pub fn is_route_marker(key: &str) -> bool {
 /// the engine (a disk-change save, Export As, Save for Web, Print), so automation is judged for
 /// that command rather than for the dialog's `__command`.
 fn file_command(fields: &Fields) -> Option<&'static str> {
-    if crate::disk_change_prompt::owns(fields) {
+    if crate::disk_change_prompt::owns(fields) || hr_save_loss_prompt::owns(fields) {
         Some("file.save")
     } else if fields.contains_key("__export") {
         Some("file.export.exportAs")
@@ -1235,6 +1237,7 @@ fn confirm_command(app: &mut PhotocraftApp, d: Dialog) -> Result<Value, String> 
         _ if crate::shape_dialog::owns(&d.fields) => crate::shape_dialog::confirm(app, &d.fields),
         _ if crate::delete_layer_prompt::owns(&d.fields) => crate::delete_layer_prompt::confirm(app, &d.fields),
         _ if crate::disk_change_prompt::owns(&d.fields) => crate::disk_change_prompt::confirm(app, &d.fields),
+        _ if hr_save_loss_prompt::owns(&d.fields) => hr_save_loss_prompt::confirm(app, &d.fields), // fork(smart-objects-io)
         _ if crate::replace_prompt::owns(&d.fields) => crate::replace_prompt::confirm(app),
         _ if crate::preset_group_prompt::owns(&d.fields) => crate::preset_group_prompt::confirm(app, &d.fields),
         _ if crate::actions::owns_stop_message(&d.fields) => crate::actions::stop_message_confirm(app, &d.fields),
@@ -1426,6 +1429,7 @@ pub mod dialog_alt_reset;
 pub mod dialog_blend_ui;
 pub mod discard_ui;
 pub mod disk_change_prompt;
+pub(crate) mod hr_save_loss_prompt; // fork(smart-objects-io): UPSTREAM.md › Fixes from the full app test
 pub mod distort_ui;
 pub mod dont_show_again;
 pub mod duplicate_layer_ui;

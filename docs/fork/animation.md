@@ -271,3 +271,5 @@ the toolbar's place). `hr_mode_switch.rs`: the switch's look. Fixed colours: `hr
   fields of filters and Layer Styles are tagged through `set_fx_param_tags` / `fx_key_tag`).
 - 2026-12-25: exported videos move layers that have effects, and onion skin no longer fades your
   drawings (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: imagine warns before a save that would lose animation or effects (UPSTREAM.md ›
+  Fixes from the full app test).

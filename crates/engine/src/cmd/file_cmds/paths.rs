@@ -145,12 +145,18 @@ pub fn holds_at(doc: &photocraft_doc::Document, path: &str) -> bool {
 }
 
 /// What a save of `doc` to `path` would leave out when its format can't hold it: OpenRaster's
-/// [`photocraft_io::ora_losses`]; empty for other formats.
+/// [`photocraft_io::ora_losses`], and fork(animation): the animation in every layered format that
+/// isn't Imagine's own. Empty for other formats.
 pub fn losses_at(doc: &photocraft_doc::Document, path: &str) -> Vec<String> {
-    match extension(path).as_deref() {
+    let ext = extension(path);
+    let mut out = match ext.as_deref() {
         Some("ora") => photocraft_io::ora_losses(doc),
         _ => Vec::new(),
+    };
+    if matches!(ext.as_deref(), Some("psd" | "psb" | "tif" | "tiff" | "ora")) && photocraft_doc::hr_anim::is_animated(doc) {
+        out.insert(0, "the animation is not saved, only the picture at the current frame".into());
     }
+    out
 }
 
 /// Whether `path` names a document template (.psdt). A template opens as a new untitled document

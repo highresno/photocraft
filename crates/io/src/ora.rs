@@ -569,6 +569,17 @@ fn crop(rect: Rect, mut px: Vec<[f32; 4]>) -> (Rect, Vec<[f32; 4]>) {
     (Rect::new(rect.x0 + x0 as i32, rect.y0 + y0 as i32, rect.x0 + x1 as i32, rect.y0 + y1 as i32), out)
 }
 
+/// fork(smart-objects-io): whether `layer` has effects that go into its saved pixels.
+fn baked_effects(layer: &Layer) -> bool {
+    let styles = layer.effects.enabled && layer.effects.items.iter().any(photocraft_doc::effects::Effect::enabled);
+    (styles || layer.live_active()) && !matches!(layer.content, LayerContent::Group(_)) && !is_adjustment(layer)
+}
+
+/// fork(smart-objects-io): an adjustment layer, Imagine's own kind (its Effects) included.
+fn is_adjustment(layer: &Layer) -> bool {
+    matches!(layer.content, LayerContent::Adjustment(_)) || photocraft_doc::hr_effect_layer::is_effect_layer(layer)
+}
+
 impl Writer<'_> {
     fn common(&mut self, layer: &Layer) -> String {
         let mut attrs = format!(
@@ -603,8 +614,11 @@ impl Writer<'_> {
         if layer.clipped {
             self.warnings.layer(&layer.name, "OpenRaster has no clipping masks; these layers were saved unclipped");
         }
-        if !layer.effects.items.is_empty() || layer.effects.psd_raw.is_some() {
-            self.warnings.layer(&layer.name, "layer styles are not saved to OpenRaster");
+        // fork(smart-objects-io): live effects count too, and a layer's are kept in its pixels.
+        if baked_effects(layer) {
+            self.warnings.layer(&layer.name, "effects were saved to OpenRaster as pixels");
+        } else if !layer.effects.items.is_empty() || layer.effects.psd_raw.is_some() || layer.live_active() {
+            self.warnings.layer(&layer.name, "effects on groups and adjustment layers are not saved to OpenRaster");
         }
         if layer.vector_mask.as_ref().is_some_and(|m| m.enabled) {
             self.warnings.layer(&layer.name, "vector masks are not saved to OpenRaster");
@@ -636,6 +650,17 @@ impl Writer<'_> {
     /// The layer's own pixels (straight RGBA floats) and their bounds; its pixel mask applied.
     fn pixels(&mut self, layer: &Layer) -> Result<(Rect, Vec<[f32; 4]>)> {
         let canvas = self.doc.bounds();
+        if baked_effects(layer) {
+            // As it shows, before its opacity and blend mode (the file has those).
+            let mut solo = layer.clone();
+            solo.visible = true;
+            solo.opacity = 1.0;
+            solo.blend = BlendMode::Normal;
+            solo.clipped = false;
+            let r = photocraft_compose::composite_bounds(&solo, canvas).unwrap_or(canvas).intersect(&canvas);
+            admit_layer(r)?;
+            return Ok(crop(r, photocraft_compose::render_layer(&solo, r).into_px()));
+        }
         let (rect, mut buf) = match &layer.content {
             LayerContent::Raster(s) => {
                 let r = s.content_bounds();
@@ -689,7 +714,7 @@ impl Writer<'_> {
                     self.layers(&g.children, depth + 1)?;
                     self.xml.push_str("</stack>");
                 }
-                LayerContent::Adjustment(_) => {
+                LayerContent::Adjustment(_) | LayerContent::Smart(_) if is_adjustment(layer) => {
                     self.warnings.layer(&layer.name, "adjustment layers cannot be saved to OpenRaster and were left out (the merged image keeps their look)");
                 }
                 _ => {

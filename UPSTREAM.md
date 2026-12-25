@@ -71,6 +71,12 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/io/src/hr_vector_export.rs`, `crates/engine/src/hr_smart_unpack.rs`,
   `crates/ui-egui/src/hr_vector_export_ui.rs`, `crates/engine/src/cmd/file_cmds/save.rs`,
   `crates/engine/src/cmd/file_cmds.rs`.
+- **Imagine warns before a save that would lose animation or effects.** PSD, TIFF and OpenRaster
+  dropped them silently. One card (hr_save_loss_prompt) asks first and offers Save as Imagine.
+  Files: `crates/io/src/ora.rs`, `crates/doc/src/hr_anim.rs`,
+  `crates/engine/src/cmd/file_cmds/paths.rs`, `crates/engine/src/cmd/file_cmds/tests.rs`,
+  `crates/ui-egui/src/dialogs/hr_save_loss_prompt.rs`, `crates/ui-egui/src/dialogs.rs`,
+  `crates/ui-egui/src/dialogs/hr_card_prompt.rs`, `crates/ui-egui/src/app/files.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)
