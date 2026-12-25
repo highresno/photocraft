@@ -190,3 +190,5 @@ Slug: `shell` · Code tag: `fork(shell)` · Last reviewed: 2026-12-12
   full app test).
 - 2026-12-25: settings that did nothing are gone, and there is one Show Tooltips (UPSTREAM.md ›
   Fixes from the full app test).
+- 2026-12-25: new Document's fields line up, and the window can't get too small for its panels
+  (UPSTREAM.md › Fixes from the full app test).

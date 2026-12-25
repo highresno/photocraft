@@ -358,6 +358,9 @@ fn page_icon(ui: &egui::Ui, r: Rect, w: u32, h: u32, t: &Tokens) {
 const CUSTOM: &str = "custom";
 /// Side of the Background Contents colour swatch.
 const SWATCH: f32 = 22.0;
+/// fork(shell): the width of every row in Preset Details, so their right edges line up (two fields:
+/// 110 pt, the 8 pt gap and the rest).
+const DETAILS_W: f32 = 240.0;
 
 /// The colour the new document's background starts with: white, black, the captured or current
 /// toolbox background colour, or a custom `"#rrggbb"`; `None` for Transparent.
@@ -790,11 +793,13 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
             let raw = get_s(f, "name", "Untitled-1");
             let mut name = if raw == "Untitled-1" { tl!("Untitled-1").to_string() } else { raw };
             // fork(shell): Add beside the name saves these settings as a preset with that name.
+            let row = egui::vec2(DETAILS_W, ui.spacing().interact_size.y.max(26.0));
             let (r, add) = ui
-                .horizontal(|ui| {
-                    let r =
-                        ui.add(egui::TextEdit::singleline(&mut name).desired_width(190.0).font(egui::FontId::proportional(15.0))).accessible_name(tl!("Name"));
-                    let add = widgets::secondary_button(ui, tl!("Add"), 52.0).on_hover_text(tl!("Save these settings as a preset with this name")).clicked();
+                .allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    let edit = egui::TextEdit::singleline(&mut name).font(egui::FontId::proportional(15.0));
+                    let add_w = widgets::button_width(ui, &[tl!("Add")]);
+                    let r = ui.add_sized(egui::vec2(DETAILS_W - add_w - ui.spacing().item_spacing.x, row.y), edit).accessible_name(tl!("Name"));
+                    let add = widgets::compact_button(ui, tl!("Add"), row.y).on_hover_text(tl!("Save these settings as a preset with this name")).clicked();
                     (r, add)
                 })
                 .inner;
@@ -831,11 +836,12 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                     set_size(f, "width", w, &unit, ppi);
                 }
                 let opts: Vec<(String, &str)> = UNITS.iter().map(|u| (u.0.to_string(), u.1)).collect();
-                if widgets::dropdown(ui, "nd-unit", tl!("Units"), &mut unit, &opts, 120.0) {
+                if widgets::dropdown(ui, "nd-unit", tl!("Units"), &mut unit, &opts, DETAILS_W - 118.0) {
                     f.insert("__unit".into(), json!(unit));
                     f.remove("__savedPreset");
                 }
             });
+            ui.add_space(4.0);
             small_label(ui, tl!("Height"));
             ui.horizontal(|ui| {
                 let mut h = shown_size(f, "height", 1080.0, &unit, ppi);
@@ -843,7 +849,8 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                 {
                     set_size(f, "height", h, &unit, ppi);
                 }
-                ui.add_space(6.0);
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.add_space(7.0);
                 // Page orientation (≠ Type › Orientation → Hướng chữ).
                 small_label(ui, crate::i18n::tr_ctx(crate::i18n::current(), "document", "Orientation"));
                 let (w, h) = (get_f(f, "width", 1920.0), get_f(f, "height", 1080.0));
@@ -874,7 +881,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                     tl!("Resolution"),
                     &mut ru,
                     &[("in".to_string(), tl!("Pixels/Inch")), ("cm".to_string(), tl!("Pixels/Centimeter"))],
-                    120.0,
+                    DETAILS_W - 118.0,
                 ) {
                     f.insert("__resUnit".into(), json!(ru));
                     f.remove("__savedPreset");
@@ -904,7 +911,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                 }
                 let mut depth = f.get("depth").and_then(Value::as_u64).unwrap_or(8);
                 let depth_options: Vec<(u64, &str, &str)> = DEPTH_OPTIONS.iter().map(|(bits, label, tooltip)| (*bits, *label, *tooltip)).collect();
-                if widgets::dropdown_with_tooltips(ui, "nd-depth", tl!("Depth"), &mut depth, &depth_options, 120.0) {
+                if widgets::dropdown_with_tooltips(ui, "nd-depth", tl!("Depth"), &mut depth, &depth_options, DETAILS_W - 118.0) {
                     f.insert("depth".into(), json!(depth));
                     f.remove("__savedPreset");
                 }
@@ -926,7 +933,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
                     f.remove("profile");
                 }
                 let shown: Vec<(String, &str)> = opts.iter().map(|(v, l)| (v.clone(), l.as_str())).collect();
-                if widgets::dropdown(ui, "nd-profile", tl!("Color Profile"), &mut profile, &shown, 240.0) {
+                if widgets::dropdown(ui, "nd-profile", tl!("Color Profile"), &mut profile, &shown, DETAILS_W) {
                     if profile == "working" {
                         f.remove("profile");
                     } else {
@@ -950,7 +957,7 @@ pub fn body(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<Strin
             let shown = background_rgb(app, f);
             let mut pick = false;
             ui.horizontal(|ui| {
-                if widgets::dropdown(ui, "nd-bg", tl!("Background"), &mut bg, &opts, 240.0 - SWATCH - 6.0) {
+                if widgets::dropdown(ui, "nd-bg", tl!("Background"), &mut bg, &opts, DETAILS_W - SWATCH - 8.0) {
                     if bg == CUSTOM {
                         // Custom… opens the Color Picker on the colour shown so far.
                         pick = true;
@@ -1066,7 +1073,8 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
             create |= body(app, ui, &mut f);
             ui.add_space(12.0);
             ui.horizontal(|ui| {
-                ui.add_space(BODY_W - 120.0);
+                // Right edge on the Preset Details fields' own.
+                ui.add_space(560.0 + 24.0 + DETAILS_W - 120.0);
                 create |= widgets::primary_button(ui, tl!("Create"), 120.0).clicked();
             });
         });

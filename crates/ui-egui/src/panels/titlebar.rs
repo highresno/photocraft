@@ -28,7 +28,7 @@ const EDGE: f32 = 8.0;
 const CORNER: f32 = 12.0;
 /// The main window's minimum inner size (`apps/photocraft`'s viewport). A pen resize
 /// ([`PenDrag`]) stops there, as the OS's own resize does.
-pub const MIN_WINDOW_SIZE: Vec2 = vec2(760.0, 480.0);
+pub const MIN_WINDOW_SIZE: Vec2 = vec2(960.0, 560.0); // fork(panels): upstream 760 × 480, where the panels and window buttons were cut
 const MODAL_DRAG_AREA: &str = "titlebar-modal-drag-area";
 /// Breeze's Close button on hover and press (KDE's Breeze decoration colours).
 const BREEZE_CLOSE_HOVER: Color32 = Color32::from_rgb(0xff, 0x98, 0xa2);

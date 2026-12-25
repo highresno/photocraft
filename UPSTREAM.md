@@ -232,6 +232,9 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   at the top. A new stroke takes the foreground colour, not white. Files:
   `crates/ui-egui/src/tools/type_tool`, `crates/ui-egui/src/tools/hr_context_bar.rs`,
   `crates/ui-egui/src/widgets/task_bar.rs`, `crates/ui-egui/src/tools/type_box_preview.rs`.
+- **New Document's fields line up, and the window can't get too small for its panels.** Right
+  edges differed by up to 36 points. Files: `crates/ui-egui/src/dialogs/new_doc_ui.rs`,
+  `crates/ui-egui/src/panels/titlebar.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)
