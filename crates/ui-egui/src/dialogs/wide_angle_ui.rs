@@ -475,13 +475,6 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             }
             widgets::hairline(ui);
             widgets::checkbox(ui, &mut d.preview, tl!("Preview"));
-            ui.label(
-                egui::RichText::new(tl!(
-                    "Drag on the image to add a constraint; Shift for horizontal/vertical; right-click a constraint to change or delete it."
-                ))
-                .color(t.text_faint)
-                .size(11.0),
-            );
         });
         let foot = ERect::from_min_max(pos2(full.left(), full.bottom() - footer_h), full.max);
         painter.rect_filled(foot, 0.0, t.dock);
@@ -495,7 +488,6 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
         ) {
             action = Some(if role == widgets::ButtonRole::Default { "ok" } else { "cancel" });
         }
-        fu.label(egui::RichText::new(format!("{:.0} ms · straightness {:.1} px", d.render_ms, d.residual)).color(t.text_faint));
         // Panel edits mark the warp dirty after the overlays were drawn: redraw so they catch up.
         if d.dirty {
             ctx.request_repaint();

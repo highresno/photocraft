@@ -187,7 +187,7 @@ fn filters_from_the_ui_run_in_the_background() {
     h.run_steps(2);
     let st = h.state().session.active().unwrap();
     assert_eq!(st.history.past_len(), steps + 1, "one step for the blur");
-    assert_eq!(h.state().ui.status, "Gaussian Blur");
+    assert_eq!(h.state().ui.status, "Blur", "the name he sees");
 }
 
 #[test]

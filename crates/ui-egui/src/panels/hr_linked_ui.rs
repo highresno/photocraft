@@ -99,6 +99,6 @@ pub(crate) fn rows(app: &PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, run: &
             run.push((hr_linked::FOLLOW_ID.into(), json!({"layer": layer.id.0, "follow": true})));
         }
     });
-    crate::panels::hr_vector_panels::hint(ui, &format!("{} ×{n}", tl!("Linked shape: editing its points changes every copy")));
+    crate::panels::hr_vector_panels::hint(ui, &format!("{} ×{n}", tl!("Linked Copies")));
     ui.add_space(ROW_GAP);
 }

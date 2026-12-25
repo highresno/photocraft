@@ -65,7 +65,7 @@ pub fn neutral_label(mode: BlendMode) -> String {
         Some((_, "white")) => crate::i18n::fmt(tl!("Fill with {mode}-neutral color (white)"), &[("mode", name)]),
         Some((_, "black")) => crate::i18n::fmt(tl!("Fill with {mode}-neutral color (black)"), &[("mode", name)]),
         Some(_) => crate::i18n::fmt(tl!("Fill with {mode}-neutral color (50% gray)"), &[("mode", name)]),
-        None => crate::i18n::fmt(tl!("(No neutral color exists for {mode} mode.)"), &[("mode", name)]),
+        None => String::new(),
     }
 }
 
@@ -117,12 +117,14 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             f.insert("opacity".into(), json!(o.clamp(0.0, 100.0)));
         }
     });
+    // Only for the modes that have a neutral colour (fork: no text that says this one hasn't).
+    if neutral_color(m).is_none() {
+        return;
+    }
     ui.horizontal(|ui| {
         ui.add_space(label_width + ui.spacing().item_spacing.x);
-        let available = neutral_color(m).is_some();
-        let mut fill = available && flag(f, "fillNeutral");
-        let changed = ui.add_enabled_ui(available, |ui| crate::widgets::checkbox(ui, &mut fill, &neutral_label(m)).changed()).inner;
-        if changed {
+        let mut fill = flag(f, "fillNeutral");
+        if crate::widgets::checkbox(ui, &mut fill, &neutral_label(m)).changed() {
             f.insert("fillNeutral".into(), json!(fill));
         }
     });
@@ -135,7 +137,7 @@ pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui_kittest::kittest::{NodeT, Queryable};
+    use egui_kittest::kittest::Queryable;
 
     fn app() -> PhotocraftApp {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
@@ -183,7 +185,6 @@ mod tests {
         assert_eq!(neutral_label(BlendMode::Multiply), "Fill with Multiply-neutral color (white)");
         assert_eq!(neutral_label(BlendMode::Screen), "Fill with Screen-neutral color (black)");
         assert_eq!(neutral_label(BlendMode::SoftLight), "Fill with Soft Light-neutral color (50% gray)");
-        assert_eq!(neutral_label(BlendMode::Normal), "(No neutral color exists for Normal mode.)");
     }
 
     /// The dialog shows Photoshop's controls; the neutral fill is greyed for a mode without one.
@@ -204,8 +205,6 @@ mod tests {
         h.run_steps(4);
         assert!(h.query_by_label("New Layer").is_some());
         assert!(h.query_by_label("Use Previous Layer to Create Clipping Mask").is_some());
-        let fill = h.get_by_label("(No neutral color exists for Normal mode.)");
-        assert!(fill.accesskit_node().is_disabled());
         assert!(h.query_by_label("OK").is_some() && h.query_by_label("Cancel").is_some());
         // It opens on the name, selected: typing replaces it.
         h.event(egui::Event::Text("Shade".into()));

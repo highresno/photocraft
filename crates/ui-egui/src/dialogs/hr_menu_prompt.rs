@@ -197,7 +197,6 @@ pub(crate) struct CardRow {
     pub icon: &'static str,
     pub label: String,
     /// A quieter second line under the label.
-    pub detail: Option<&'static str>,
     pub hint: Hint,
     pub look: Look,
     /// The keys that pick this row without the pointer (besides Enter for the first row).
@@ -207,14 +206,9 @@ pub(crate) struct CardRow {
 }
 
 impl CardRow {
-    /// A row with no detail line, no letter keys and no divider.
+    /// A row with no letter keys and no divider.
     pub(crate) fn new(icon: &'static str, label: impl Into<String>, hint: Hint, look: Look) -> Self {
-        Self { icon, label: label.into(), detail: None, hint, look, keys: Vec::new(), divider: false }
-    }
-
-    pub(crate) fn detail(mut self, detail: &'static str) -> Self {
-        self.detail = Some(detail);
-        self
+        Self { icon, label: label.into(), hint, look, keys: Vec::new(), divider: false }
     }
 
     /// Picked by this bare letter too.
@@ -314,7 +308,7 @@ pub(crate) fn card(
                     }
                 }
             }
-            let resp = self::row(ui, rid, w, r.icon, &r.label, r.detail, r.hint, r.look, quiet, &t);
+            let resp = self::row(ui, rid, w, r.icon, &r.label, None, r.hint, r.look, quiet, &t);
             if i == 0 && place.focus {
                 resp.request_focus();
             }

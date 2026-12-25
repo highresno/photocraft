@@ -200,7 +200,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                     let mut hits: Vec<(i32, String, String, Option<String>, bool)> = if empty { recent_hits(&recents, &menus, lang) } else { Vec::new() };
                     if !empty || hits.is_empty() {
                         hits.extend(menu_hits(menus, &q, lang));
-                        for tool in crate::state::Tool::ALL {
+                        for tool in crate::hr_removed::kept_tools() {
                             if let Some(s) = bilingual_score(lang, &q, tl!(tool.label()).as_ref(), tool.label(), tl!(tool.label()).as_ref(), tool.label()) {
                                 hits.push((
                                     s + 2,
@@ -257,12 +257,6 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                     if esc {
                         app.ui.palette_open = false;
                     }
-                    ui.add_space(4.0);
-                    ui.label(
-                        RichText::new(crate::i18n::fmt(tl!("↑↓ navigate   {key} run   esc close"), &[("key", &crate::shortcuts::pretty("Enter"))]))
-                            .small()
-                            .color(t.text_faint),
-                    );
                     ui.data_mut(|d| {
                         d.insert_temp(qid, q);
                         d.insert_temp(sel_id, sel);

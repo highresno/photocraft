@@ -239,6 +239,8 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   Names came straight from the code (hr_field_names.rs). Files:
   `crates/ui-egui/src/hr_field_names.rs`, `crates/ui-egui/src/prefs/prefs_ui/fields.rs`,
   `crates/ui-egui/src/dialogs/filter_dialog.rs`, `crates/ui-egui/src/panels/history.rs`.
+- **Help texts and developer numbers are gone from panels and dialogs.** Magnus's rule of
+  2026-12-19: no help texts in the app. Files: `crates/ui-egui/src`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

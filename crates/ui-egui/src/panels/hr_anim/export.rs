@@ -84,14 +84,14 @@ pub(super) fn poll_export(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
 }
 
-/// Formats offered by Export video: engine id, name, note, file extension.
-const EXPORTS: [(&str, &str, &str, &str); 6] = [
-    ("prores422hq", "QuickTime MOV, ProRes 422 HQ", "For editing in Premiere, Resolve, Final Cut. Large files.", "mov"),
-    ("prores4444", "QuickTime MOV, ProRes 4444", "Keeps transparency. For overlays and motion graphics.", "mov"),
-    ("h264", "MP4, H.264", "Small file for sharing and the web.", "mp4"),
-    ("webm", "WebM, VP9", "For the web, can keep transparency.", "webm"),
-    ("gif", "Animated GIF", "Short loops, 256 colours.", "gif"),
-    ("png", "PNG sequence", "One image per frame, with transparency.", "png"),
+/// Formats offered by Export video: engine id, name, file extension.
+const EXPORTS: [(&str, &str, &str); 6] = [
+    ("prores422hq", "QuickTime MOV, ProRes 422 HQ", "mov"),
+    ("prores4444", "QuickTime MOV, ProRes 4444", "mov"),
+    ("h264", "MP4, H.264", "mp4"),
+    ("webm", "WebM, VP9", "webm"),
+    ("gif", "Animated GIF", "gif"),
+    ("png", "PNG sequence", "png"),
 ];
 const SCALES: [(f64, &str); 3] = [(1.0, "100%"), (2.0, "200%"), (0.5, "50%")];
 
@@ -117,12 +117,11 @@ pub(super) fn export_button(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap) {
         ui.set_min_width(320.0);
         let (mut fi, mut all, mut si) = app.ui.hr_anim.export;
         ui.label(egui::RichText::new(tl!("Format")).color(t.text_dim));
-        for (i, (_, name, note, _)) in EXPORTS.iter().enumerate() {
-            let r = ui.radio(fi == i, egui::RichText::new(crate::i18n::t(name)).color(t.text)).on_hover_text(crate::i18n::t(note));
+        for (i, (_, name, _)) in EXPORTS.iter().enumerate() {
+            let r = ui.radio(fi == i, egui::RichText::new(crate::i18n::t(name)).color(t.text));
             if r.clicked() {
                 fi = i;
             }
-            ui.label(egui::RichText::new(crate::i18n::t(note)).size(11.0).color(t.text_faint));
         }
         ui.separator();
         ui.horizontal(|ui| {
@@ -158,7 +157,7 @@ pub(super) fn export_button(app: &mut PhotocraftApp, ui: &mut Ui, snap: &Snap) {
 /// Asks where to save and exports the video with format `fi`, all frames or Start to End, and
 /// size `si` (the Export video menu's choices).
 fn export_with(app: &mut PhotocraftApp, fi: usize, all: bool, si: usize) -> Result<Value, String> {
-    let &(format, _, _, ext) = EXPORTS.get(fi).ok_or("unknown video format")?;
+    let &(format, _, ext) = EXPORTS.get(fi).ok_or("unknown video format")?;
     let scale = SCALES.get(si).map_or(1.0, |s| s.0);
     let name = app.session.active().map_or_else(|| "Animation".to_string(), |st| st.doc.name.clone());
     let stem = std::path::Path::new(&name).file_stem().and_then(|s| s.to_str()).unwrap_or("Animation").to_string();

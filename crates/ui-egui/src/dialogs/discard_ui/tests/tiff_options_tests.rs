@@ -114,7 +114,6 @@ fn layered_transparent_documents_choose_transparency_and_layers() {
     capture(&mut h, "tiff-options-layered");
     let p = h.state().tiff_options.as_ref().expect("prompt");
     assert_eq!((p.has_transparency, p.transparency, p.layered), (true, true, true));
-    assert!(h.query_by_label("Including layers will increase file size.").is_some(), "the preference is on by default");
     h.get_by_label("Save Transparency").click();
     h.run_steps(2);
     h.key_press(Key::Enter);
@@ -131,7 +130,6 @@ fn layered_transparent_documents_choose_transparency_and_layers() {
     assert_eq!(h.state().tiff_options.as_ref().map(|p| p.transparency), Some(false));
     h.get_by_label("Discard Layers and Save a Copy").click();
     h.run_steps(2);
-    assert!(h.query_by_label("Including layers will increase file size.").is_none(), "no layers, no note");
     h.key_press(Key::Enter);
     h.run_steps(3);
     assert_eq!(writes.borrow().last().unwrap(), &("u.tif".to_string(), asked("none", Some(false), false, false)));
@@ -154,7 +152,6 @@ fn dont_show_again_clears_the_layered_tiff_preference() {
     h.state_mut().save_as(Some("t.tif".into())).unwrap();
     h.run_steps(4);
     assert!(h.state().tiff_options.is_some(), "TIFF Options still asks");
-    assert!(h.query_by_label("Including layers will increase file size.").is_none());
 }
 
 /// Save a Copy asks too, and its answer replays as a `file.saveACopy` step.

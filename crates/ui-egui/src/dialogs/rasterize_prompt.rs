@@ -193,7 +193,7 @@ pub fn intercept_filter(app: &mut PhotocraftApp, id: &str, params: &Value) -> Op
             Err(e) => return Some(Err(e)),
         };
         app.pending_after_prompt = Some((id.to_string(), params.clone()));
-        app.ui.status = tl!("Converted to a Smart Object so the filter stays editable. Double-click its thumbnail to edit the shapes.").to_string();
+        app.ui.status = tl!("Converted to a Smart Object").to_string();
         app.ui.status_error = false;
         return Some(Ok(json!({ "converted": converted, "filter": id })));
     }

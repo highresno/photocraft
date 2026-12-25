@@ -1,4 +1,5 @@
-//! #7520: the options bar's Select and Mask… button is greyed out while nothing is selected.
+//! fork(masks): the options bar's Select and Mask… button works with and without a selection (with none it
+//! starts from the layer; UPSTREAM.md › Fixes from the full app test). Upstream greyed it out (#7520).
 use crate::PhotocraftApp;
 use crate::state::Tool;
 use egui::vec2;
@@ -30,10 +31,10 @@ fn harness(tool: Tool, select: bool) -> Harness<'static, PhotocraftApp> {
 }
 
 #[test]
-fn select_and_mask_is_disabled_without_a_selection() {
+fn select_and_mask_is_enabled_without_a_selection() {
     for tool in [Tool::RectMarquee, Tool::Lasso, Tool::MagicWand] {
         let h = harness(tool, false);
-        assert!(h.get_by_label("Select and Mask…").accesskit_node().is_disabled(), "{tool:?}: button should be greyed out with no selection");
+        assert!(!h.get_by_label("Select and Mask…").accesskit_node().is_disabled(), "{tool:?}");
     }
 }
 

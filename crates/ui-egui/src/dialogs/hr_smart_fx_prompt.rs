@@ -89,10 +89,8 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     // Row 0 keeps the effects outside (Enter or K), row 1 moves them inside (M), row 2 cancels.
     let rows = [
         CardRow::new("sparkles", tl!("Keep on Smart Object"), Hint::Enter, Look::Primary { danger: false })
-            .detail(tl!("Effects stay on top, still editable"))
             .key(egui::Key::K),
         CardRow::new("square-dashed", tl!("Move Inside"), Hint::Text("M"), Look::Plain)
-            .detail(tl!("Effects go into its contents with the layer"))
             .key(egui::Key::M),
         CardRow::new("x", tl!("Cancel"), Hint::Text("Esc"), Look::Plain).divider(),
     ];

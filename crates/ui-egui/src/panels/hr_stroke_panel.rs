@@ -12,7 +12,6 @@ use photocraft_doc::{LayerContent, LayerId, LineCap, LineJoin, LiveShape, ShapeS
 use serde_json::{Value, json};
 
 use crate::PhotocraftApp;
-use crate::theme::Tokens;
 use crate::tools::hr_shape_paint::edit_each;
 
 /// Vector's pixel weight presets (`panels/stroke.rs` PX_PRESETS).
@@ -147,7 +146,6 @@ fn dashes_from_px(px: &[f64; 6], width: f32) -> Vec<f64> {
 
 /// Window › Stroke.
 pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
-    let t = Tokens::get(ui.ctx());
     let targets = targets(app);
     let enabled = !targets.is_empty();
     let shown = targets.first().and_then(|t| t.stroke.clone()).filter(|s| s.width > 0.0);
@@ -271,10 +269,6 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
 
     arrowheads(app, ui, &targets);
 
-    if !enabled {
-        ui.add_space(4.0);
-        ui.label(egui::RichText::new(tl!("Select a vector shape, or a Vector layer.")).size(11.5).color(t.text_dim));
-    }
 }
 
 /// Weight: the stroke width, and a live line's own weight (a line is drawn as a filled shape).

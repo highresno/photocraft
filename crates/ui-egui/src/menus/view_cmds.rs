@@ -199,9 +199,9 @@ mod label_tests {
     use super::label_of;
 
     #[test]
-    fn untranslated_form_labels_stay_sentence_case() {
+    fn untranslated_form_labels_are_title_case() {
         crate::i18n::with_language(crate::i18n::Lang::EN, || {
-            assert_eq!(label_of("useAntialias"), "Use antialias");
+            assert_eq!(label_of("useAntialias"), "Use Antialias");
             assert_eq!(label_of("radius"), "Radius");
             assert_eq!(label_of("iPhone 14 Pro Max"), "iPhone 14 Pro Max");
         });

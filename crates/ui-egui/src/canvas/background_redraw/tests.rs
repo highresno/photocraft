@@ -536,6 +536,13 @@ fn render_path_of(g: &Gpu) -> (Option<&'static str>, Option<&'static str>) {
     (app.render_path.current(doc).map(crate::render_path::CpuReason::kind), crate::chrome_ui::render_path_label(app).map(|l| l.0))
 }
 
+/// Puts the pointer on the canvas info pill, which shows more than the zoom only then.
+fn open_info_pill(g: &mut Gpu) {
+    let pill = g.harness.ctx.memory(|m| m.area_rect(egui::Id::unique("fork-canvas-info"))).expect("the info pill");
+    g.harness.hover_at(pill.center());
+    g.harness.run_steps(3);
+}
+
 /// On the GPU canvas: no reason, or only a software adapter's (CI's runners have one).
 fn on_gpu_canvas(g: &Gpu) -> bool {
     matches!(render_path_of(g).0, None | Some("softwareAdapter"))
@@ -551,6 +558,7 @@ fn advanced_blending_fallback_is_shown_in_the_status_bar() {
     settle(&mut g);
     g.harness.run_steps(2);
     assert_eq!(render_path_of(&g), (Some("unsupported"), Some("CPU Rendering")));
+    open_info_pill(&mut g);
     assert!(g.harness.query_by_label("CPU Rendering").is_some(), "the status bar says so");
     let tip = crate::chrome_ui::render_path_label(g.harness.state()).map(|l| l.1).unwrap_or_default();
     assert!(tip.contains("Advanced Blending"), "{tip}");
@@ -578,6 +586,7 @@ fn over_budget_fallback_shows_working_set_and_budget() {
     settle(&mut g);
     g.harness.run_steps(2);
     assert_eq!(render_path_of(&g), (Some("overBudget"), Some("GPU Memory Full")));
+    open_info_pill(&mut g);
     assert!(g.harness.query_by_label("GPU Memory Full").is_some());
     let text = g.harness.state().perf.gpu_fallback.clone().unwrap_or_default();
     assert!(text.contains("of GPU memory, budget") && text.contains('M'), "{text}");
@@ -595,6 +604,7 @@ fn a_compositor_build_failure_shows_its_reason() {
     settle(&mut g);
     g.harness.run_steps(2);
     assert_eq!(render_path_of(&g), (Some("compositorBuild"), Some("CPU Rendering")));
+    open_info_pill(&mut g);
     assert!(g.harness.query_by_label("CPU Rendering").is_some());
     assert!(g.harness.state().perf.gpu_fallback.as_deref().is_some_and(|f| f.contains("X3507")));
 }

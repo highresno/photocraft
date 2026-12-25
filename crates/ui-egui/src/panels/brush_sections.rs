@@ -664,10 +664,6 @@ fn smoothing(ui: &mut egui::Ui, b: &mut BrushSettings) {
 /// `brush.presets.setCurrent`.
 /// The active `tool` determines which Transfer controls apply.
 pub fn section_body(ui: &mut egui::Ui, b: &mut BrushSettings, i: usize, presets: &[BrushPreset], current: Option<&str>, tool: Tool) -> Option<String> {
-    let t = Tokens::get(ui.ctx());
-    let note = |ui: &mut egui::Ui, s: &str| {
-        ui.label(RichText::new(s).color(t.text_faint).font(theme::medium(11.5)));
-    };
     if i == 0 {
         return tip_shape(ui, b, presets, current);
     }
@@ -682,15 +678,12 @@ pub fn section_body(ui: &mut egui::Ui, b: &mut BrushSettings, i: usize, presets:
             mixer_options(ui, b);
         }
         7 => pose(ui, b),
-        8 => note(ui, "Adds extra randomness to the soft edges of the brush tip. No options: turn it on in the list."),
-        9 => note(ui, "Builds up paint along the edges of the stroke for a watercolour look. No options: turn it on in the list."),
         10 => {
-            note(ui, tl!("Airbrush: keeps depositing paint while the pointer rests."));
-            ui.add_space(6.0);
             num(ui, tl!("Rate"), &mut b.build_up_rate, 1.0..=200.0, "/s");
         }
         11 => smoothing(ui, b),
-        _ => note(ui, "Keeps the current pattern and scale when you switch to another textured brush preset."),
+        // Noise, Wet Edges and Protect Texture have no settings: they are on or off in the list.
+        _ => {}
     }
     None
 }

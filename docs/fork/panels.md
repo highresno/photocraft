@@ -201,3 +201,5 @@ Slug: `panels` · Code tag: `fork(panels)` · Last reviewed: 2026-12-12
 - 2026-12-12: Window › Workspace shows as Window › Layouts (`hr_labels::submenu`).
 - 2026-12-25: every panel in the Window menu opens right away (UPSTREAM.md › Fixes from the full
   app test).
+- 2026-12-25: help texts and developer numbers are gone from panels and dialogs (UPSTREAM.md ›
+  Fixes from the full app test).

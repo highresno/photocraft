@@ -1334,18 +1334,6 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 });
                 widgets::slider_row(ui, tl!("Opacity"), &mut d.opts.backdrop_opacity, 0.0..=100.0, "", None);
             }
-            widgets::hairline(ui);
-            ui.label(
-                egui::RichText::new(format!(
-                    "{} stroke(s) · field {} px/node · dab {:.2} ms · preview {:.2} ms",
-                    d.strokes.len(),
-                    d.cell,
-                    d.dab_ms,
-                    d.preview_ms
-                ))
-                .color(t.text_faint)
-                .size(11.0),
-            );
         });
         // Preview, centred above OK and Cancel as in Photoshop (#7905).
         let label_w = ui.fonts_mut(|f| f.layout_no_wrap(tl!("Preview").to_owned(), egui::TextStyle::Body.resolve(ui.style()), t.text).size().x);

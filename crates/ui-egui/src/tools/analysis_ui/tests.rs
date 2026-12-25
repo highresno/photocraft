@@ -42,15 +42,12 @@ fn menu_selects_tools_and_toggles_panels() {
     crate::menus::invoke(&mut app, &ctx, "window.panel.notes", json!({"show": true})).unwrap();
     assert!(app.ui.analysis.notes);
     let items = crate::menus::menu_items(&app);
-    for id in [
-        "window.panel.measurementLog",
-        "window.panel.notes",
-        "image.analysis.setMeasurementScale",
-        "image.analysis.placeScaleMarker",
-        "file.import.notes",
-        "view.proofSetup.workingCyanPlate",
-    ] {
+    for id in ["window.panel.notes", "file.import.notes", "view.proofSetup.workingCyanPlate"] {
         assert!(items.iter().any(|i| i.id == id && i.enabled), "{id} live");
+    }
+    // fork(toolbar): the Count and Measurement features have no menu place (`hr_removed`).
+    for id in ["window.panel.measurementLog", "image.analysis.setMeasurementScale", "image.analysis.placeScaleMarker"] {
+        assert!(!items.iter().any(|i| i.id == id), "{id} is gone");
     }
 }
 

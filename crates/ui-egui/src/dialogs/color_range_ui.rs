@@ -528,14 +528,16 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Valu
                 });
                 let (add, sub) = (points(f, "points").len(), points(f, "subtractPoints").len());
                 let what = match (add, sub) {
-                    (0, 0) => tl!("Sample: foreground color").to_string(),
+                    (0, 0) => String::new(), // the foreground colour (fork(search-names): no help texts)
                     (a, 0) => crate::i18n::trn(crate::i18n::current(), a as u64, "{n} sample", "{n} samples"),
                     (a, s) => crate::i18n::fmt(
                         tl!("{added}, {removed} subtracted"),
                         &[("added", &crate::i18n::trn(crate::i18n::current(), a as u64, "{n} sample", "{n} samples")), ("removed", &s.to_string())],
                     ),
                 };
-                ui.label(egui::RichText::new(what).size(11.0).color(t.text_faint));
+                if !what.is_empty() {
+                    ui.label(egui::RichText::new(what).size(11.0).color(t.text_faint));
+                }
                 if add + sub > 0 && widgets::secondary_button(ui, tl!("Clear Samples"), 0.0).clicked() {
                     set_points(f, "points", &[]);
                     set_points(f, "subtractPoints", &[]);

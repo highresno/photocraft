@@ -159,18 +159,6 @@ pub(crate) fn merge_shapes_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             run_op(app, ui, op);
         }
     });
-    if n < 2 {
-        ui.add_space(4.0);
-        // One shape: Divide and Outline already work on it (minimum_operands), so say so.
-        hint(
-            ui,
-            if n == 1 {
-                tl!("One shape: Divide and Outline. Select two or more for the rest.")
-            } else {
-                tl!("Select two or more vector shapes, or a Vector layer.")
-            },
-        );
-    }
 }
 
 /// The panel menu: Repeat, Pathfinder Options, Make and Expand Compound Shape.

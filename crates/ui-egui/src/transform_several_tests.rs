@@ -41,7 +41,9 @@ fn free_transform_frames_every_selected_layer_and_moves_them_all() {
     free_transform(&mut app);
     let t = app.ui.transform.as_ref().unwrap();
     let both = p0.union(&t0);
-    assert_eq!(t.rect, [both.x0, both.y0, both.x1, both.y1].map(f64::from), "the box frames both layers");
+    // fork(transform): the exact box, so up to a pixel or so inside the type's pixel bounds.
+    let near = t.rect.iter().zip([both.x0, both.y0, both.x1, both.y1]).all(|(a, b)| (a - f64::from(b)).abs() < 2.0);
+    assert!(near, "the box frames both layers: {:?} {both:?}", t.rect);
     assert_eq!((t.layer, t.layers.clone()), (paint.0, vec![paint.0, text.0]));
     // Both move with the box: neither stays behind on the canvas under it.
     let pv = app.transform_preview.as_ref().unwrap();

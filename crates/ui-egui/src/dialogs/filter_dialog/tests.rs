@@ -721,7 +721,7 @@ fn select_and_mask_output_lists_all_six_targets() {
     let p = parse_spec(spec).into_iter().find(|p| p.key == "output").unwrap();
     let Kind::Choice { options: choices, .. } = p.kind else { panic!("output is not a choice") };
     let labels: Vec<String> = choices.iter().map(|c| source_label(c)).collect();
-    assert_eq!(labels, ["Selection", "Layer Mask", "New Layer", "New Layer With Mask", "New Document", "New Document With Mask", "Effect Mask"]);
+    assert_eq!(labels, ["Selection", "Layer Mask", "New Layer", "New Layer with Mask", "New Document", "New Document with Mask", "Effect Mask"]);
 }
 
 #[test]
@@ -2244,7 +2244,7 @@ fn color_lookup_folder_menu_click_applies_pixels_and_undoes() {
         std::thread::sleep(std::time::Duration::from_millis(10));
         h.run_steps(1);
     }
-    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Lut").click();
+    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "LUT").click();
     h.run_steps(2);
     let _ = h.get_by_label("listed.3dl");
     let _ = h.get_by_label("listed.look");

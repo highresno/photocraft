@@ -180,24 +180,24 @@ fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
     });
 
     // Influence: how far each handle reaches.
-    let mut out_v = (c[0] * 100.0).round();
-    let r = crate::widgets::slider_row(ui, tl!("Out"), &mut out_v, 0.0..=100.0, "%", None);
-    if r.changed() {
-        c[0] = (out_v / 100.0).clamp(0.0, 1.0);
-    }
-    apply_now |= r.drag_stopped() || (r.changed() && !r.dragged());
-    let mut in_v = ((1.0 - c[2]) * 100.0).round();
-    let r = crate::widgets::slider_row(ui, tl!("In"), &mut in_v, 0.0..=100.0, "%", None);
-    if r.changed() {
-        c[2] = (1.0 - in_v / 100.0).clamp(0.0, 1.0);
-    }
-    apply_now |= r.drag_stopped() || (r.changed() && !r.dragged());
+    egui::Frame::NONE.inner_margin(egui::Margin::symmetric(10, 0)).show(ui, |ui| {
+        let mut out_v = (c[0] * 100.0).round();
+        let r = crate::widgets::slider_row(ui, tl!("Out"), &mut out_v, 0.0..=100.0, "%", None);
+        if r.changed() {
+            c[0] = (out_v / 100.0).clamp(0.0, 1.0);
+        }
+        apply_now |= r.drag_stopped() || (r.changed() && !r.dragged());
+        let mut in_v = ((1.0 - c[2]) * 100.0).round();
+        let r = crate::widgets::slider_row(ui, tl!("In"), &mut in_v, 0.0..=100.0, "%", None);
+        if r.changed() {
+            c[2] = (1.0 - in_v / 100.0).clamp(0.0, 1.0);
+        }
+        apply_now |= r.drag_stopped() || (r.changed() && !r.dragged());
+    });
     app.ui.hr_anim.curve = c;
     if apply_now {
         apply(app, c);
     }
-
-    presets(app, ui, c);
 
     // Apply / Save preset.
     ui.add_space(4.0);
@@ -217,14 +217,9 @@ fn body(app: &mut PhotocraftApp, ui: &mut Ui) {
             app.ui.hr_anim.naming = Some((None, name));
         }
     });
-    ui.add_space(8.0);
-    let hint = tl!(
-        "Select keys in the timeline (Shift-click or drag a box), then pick a preset or drag the handles. F9 Easy Ease, Shift+F9 ease in, Ctrl+Shift+F9 ease out, Ctrl-click a key for linear, Ctrl+Alt+H hold."
-    );
-    ui.horizontal(|ui| {
-        ui.add_space(10.0);
-        ui.add_sized(vec2(full - 20.0, 0.0), egui::Label::new(egui::RichText::new(hint).size(11.0).color(t.text_faint)).wrap());
-    });
+    if !app.ui.tool_options.hr_anim_presets.is_empty() {
+        presets(app, ui, c);
+    }
     ui.add_space(12.0);
 }
 
@@ -236,80 +231,67 @@ fn presets(app: &mut PhotocraftApp, ui: &mut Ui, c: [f32; 4]) {
     let mut pick = None;
     let mut delete = None;
     let mut update = None;
-    if list.is_empty() {
-        let (r, _) = ui.allocate_exact_size(vec2(full, 52.0), Sense::hover());
-        let b = r.shrink2(vec2(10.0, 4.0));
-        dashed(ui.painter(), b, Stroke::new(1.0, t.field_border));
-        ui.painter().text(
-            b.center(),
-            Align2::CENTER_CENTER,
-            tl!("No presets yet. Shape a curve, then press\nSave preset to keep it here."),
-            theme::medium(11.0),
-            t.text_faint,
-        );
-    } else {
-        let cols = 3usize;
-        let gap = 4.0;
-        let cw = (full - 20.0 - gap * (cols as f32 - 1.0)) / cols as f32;
-        let ch = 52.0;
-        for (row_i, chunk) in list.chunks(cols).enumerate() {
-            let (row, _) = ui.allocate_exact_size(vec2(full, ch + gap), Sense::hover());
-            for (j, (name, pc)) in chunk.iter().enumerate() {
-                let i = row_i * cols + j;
-                let r = Rect::from_min_size(pos2(row.left() + 10.0 + j as f32 * (cw + gap), row.top()), vec2(cw, ch));
-                let resp = ui.interact(r, egui::Id::unique(("hr-ease-preset", i)), Sense::click());
-                let tip = format!(
-                    "{name}: {}, {}, {}, {}. {}",
-                    fmt2(pc[0]),
-                    fmt2(pc[1]),
-                    fmt2(pc[2]),
-                    fmt2(pc[3]),
-                    crate::i18n::t("Right-click to rename or delete.")
-                );
-                let resp = resp.on_hover_text(tip);
-                let on = pc.iter().zip(c.iter()).all(|(a, b)| (a - b).abs() < 0.005);
-                let (fill, border, ink) = if on {
-                    (t.accent_soft, t.accent_border, t.accent_text)
-                } else if resp.hovered() {
-                    (t.hover, t.card_border, t.text)
-                } else {
-                    (t.card, t.card_border, t.text_dim)
-                };
-                ui.painter().rect(r, t.radius, fill, Stroke::new(1.0, border), StrokeKind::Inside);
-                let g = Rect::from_min_size(pos2(r.center().x - 20.0, r.top() + 6.0), vec2(40.0, 26.0));
-                ui.painter().hline(g.x_range(), g.bottom(), Stroke::new(1.0, t.hover));
-                ui.painter().add(Shape::line(curve_line(*pc, |x, y| pos2(g.left() + x * g.width(), g.bottom() - y * g.height())), Stroke::new(1.6, ink)));
-                let label = ui.painter().layout(name.clone(), theme::medium(10.5), ink, cw - 6.0);
-                ui.painter().with_clip_rect(r.shrink(2.0)).galley(pos2(r.center().x - label.size().x.min(cw - 6.0) / 2.0, r.bottom() - 15.0), label, ink);
-                // × on hover deletes.
-                if resp.hovered() || ui.rect_contains_pointer(r) {
-                    let x = Rect::from_center_size(pos2(r.right() - 11.0, r.top() + 11.0), vec2(18.0, 18.0));
-                    let xr = ui.interact(x, egui::Id::unique(("hr-ease-preset-x", i)), Sense::click()).on_hover_text(tl!("Delete"));
-                    ui.painter().circle_filled(x.center(), 9.0, if xr.hovered() { t.danger } else { t.field });
-                    ui.painter().text(x.center(), Align2::CENTER_CENTER, "×", theme::medium(13.0), if xr.hovered() { crate::hr_tokens::anim::DELETE_HOT } else { t.text_dim });
-                    if xr.clicked() {
-                        delete = Some(i);
-                    }
+    let cols = 3usize;
+    let gap = 4.0;
+    let cw = (full - 20.0 - gap * (cols as f32 - 1.0)) / cols as f32;
+    let ch = 52.0;
+    for (row_i, chunk) in list.chunks(cols).enumerate() {
+        let (row, _) = ui.allocate_exact_size(vec2(full, ch + gap), Sense::hover());
+        for (j, (name, pc)) in chunk.iter().enumerate() {
+            let i = row_i * cols + j;
+            let r = Rect::from_min_size(pos2(row.left() + 10.0 + j as f32 * (cw + gap), row.top()), vec2(cw, ch));
+            let resp = ui.interact(r, egui::Id::unique(("hr-ease-preset", i)), Sense::click());
+            let tip = format!(
+                "{name}: {}, {}, {}, {}. {}",
+                fmt2(pc[0]),
+                fmt2(pc[1]),
+                fmt2(pc[2]),
+                fmt2(pc[3]),
+                crate::i18n::t("Right-click to rename or delete.")
+            );
+            let resp = resp.on_hover_text(tip);
+            let on = pc.iter().zip(c.iter()).all(|(a, b)| (a - b).abs() < 0.005);
+            let (fill, border, ink) = if on {
+                (t.accent_soft, t.accent_border, t.accent_text)
+            } else if resp.hovered() {
+                (t.hover, t.card_border, t.text)
+            } else {
+                (t.card, t.card_border, t.text_dim)
+            };
+            ui.painter().rect(r, t.radius, fill, Stroke::new(1.0, border), StrokeKind::Inside);
+            let g = Rect::from_min_size(pos2(r.center().x - 20.0, r.top() + 6.0), vec2(40.0, 26.0));
+            ui.painter().hline(g.x_range(), g.bottom(), Stroke::new(1.0, t.hover));
+            ui.painter().add(Shape::line(curve_line(*pc, |x, y| pos2(g.left() + x * g.width(), g.bottom() - y * g.height())), Stroke::new(1.6, ink)));
+            let label = ui.painter().layout(name.clone(), theme::medium(10.5), ink, cw - 6.0);
+            ui.painter().with_clip_rect(r.shrink(2.0)).galley(pos2(r.center().x - label.size().x.min(cw - 6.0) / 2.0, r.bottom() - 15.0), label, ink);
+            // × on hover deletes.
+            if resp.hovered() || ui.rect_contains_pointer(r) {
+                let x = Rect::from_center_size(pos2(r.right() - 11.0, r.top() + 11.0), vec2(18.0, 18.0));
+                let xr = ui.interact(x, egui::Id::unique(("hr-ease-preset-x", i)), Sense::click()).on_hover_text(tl!("Delete"));
+                ui.painter().circle_filled(x.center(), 9.0, if xr.hovered() { t.danger } else { t.field });
+                ui.painter().text(x.center(), Align2::CENTER_CENTER, "×", theme::medium(13.0), if xr.hovered() { crate::hr_tokens::anim::DELETE_HOT } else { t.text_dim });
+                if xr.clicked() {
+                    delete = Some(i);
                 }
-                if resp.clicked() && delete.is_none() {
-                    pick = Some(*pc);
-                }
-                resp.context_menu(|ui| {
-                    if ui.button(tl!("Rename")).clicked() {
-                        app.ui.hr_anim.naming = Some((Some(i), name.clone()));
-                        ui.close();
-                    }
-                    if ui.button(tl!("Update to current curve")).clicked() {
-                        update = Some(i);
-                        ui.close();
-                    }
-                    ui.separator();
-                    if ui.button(tl!("Delete")).clicked() {
-                        delete = Some(i);
-                        ui.close();
-                    }
-                });
             }
+            if resp.clicked() && delete.is_none() {
+                pick = Some(*pc);
+            }
+            resp.context_menu(|ui| {
+                if ui.button(tl!("Rename")).clicked() {
+                    app.ui.hr_anim.naming = Some((Some(i), name.clone()));
+                    ui.close();
+                }
+                if ui.button(tl!("Update to current curve")).clicked() {
+                    update = Some(i);
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button(tl!("Delete")).clicked() {
+                    delete = Some(i);
+                    ui.close();
+                }
+            });
         }
     }
     // Naming a new preset, or renaming one.
@@ -369,13 +351,6 @@ fn presets(app: &mut PhotocraftApp, ui: &mut Ui, c: [f32; 4]) {
     if let Some(pc) = pick {
         app.ui.hr_anim.curve = pc;
         apply(app, pc);
-    }
-}
-
-fn dashed(p: &egui::Painter, r: Rect, stroke: Stroke) {
-    let pts = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
-    for w in pts.windows(2) {
-        p.add(Shape::dashed_line(&[w[0], w[1]], stroke, 4.0, 3.0));
     }
 }
 

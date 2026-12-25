@@ -181,7 +181,6 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             crate::widgets::checkbox(ui, &mut p.discard_layers, tl!("Discard Layers and Save a Copy"));
             if p.layer_note && !p.discard_layers {
                 ui.add_space(4.0);
-                ui.label(tl!("Including layers will increase file size."));
                 crate::widgets::checkbox(ui, &mut p.dont_ask_again, tl!("Don't show again"));
             }
         }

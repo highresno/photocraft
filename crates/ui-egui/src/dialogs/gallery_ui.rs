@@ -717,8 +717,6 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             // Like Photoshop's: a progress bar while the preview renders (the last one stays up).
             let (br, _) = zb.allocate_exact_size(vec2(90.0, 6.0), Sense::hover());
             crate::jobs_ui::bar(&zb, br, (p > 0.0).then_some(p), &t);
-        } else {
-            zb.label(egui::RichText::new(format!("{} {:.0} ms", tl!("Preview"), d.preview_ms)).color(t.text_faint).size(11.0));
         }
 
         // ---- Category folders with thumbnails ----

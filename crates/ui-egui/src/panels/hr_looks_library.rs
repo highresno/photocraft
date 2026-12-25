@@ -390,11 +390,11 @@ fn visible(s: &State) -> Vec<Saved> {
 fn grid(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: &Tokens, hovered: &mut Option<String>, acts: &mut Vec<Act>, folders: &[String]) {
     let (looks, total) = with(|s| (visible(s), s.lib.as_ref().map_or(0, |l| l.looks.len())));
     if total == 0 {
-        empty(ui, t, tl!("No Looks yet"), tl!("Select effects in Layers and press Ctrl+G to make a Look, then press Save selected Look."));
+        empty(ui, t, tl!("No Looks yet"));
         return;
     }
     if looks.is_empty() {
-        empty(ui, t, tl!("No Looks found"), tl!("Try another name, effect or folder."));
+        empty(ui, t, tl!("No Looks found"));
         return;
     }
     let can_insert = app.session.is_enabled(look::INSERT) || app.session.is_enabled(look::LOOK);
@@ -550,14 +550,12 @@ fn reveal_label() -> &'static str {
     if cfg!(target_os = "macos") { tl!("Show in Finder") } else { tl!("Show in Explorer") }
 }
 
-fn empty(ui: &mut egui::Ui, t: &Tokens, title: &str, text: &str) {
+fn empty(ui: &mut egui::Ui, t: &Tokens, title: &str) {
     ui.vertical_centered(|ui| {
         ui.add_space(22.0);
         ui.add(icons::image("swatch-book", 28.0, t.text_faint));
         ui.add_space(8.0);
         ui.label(RichText::new(title).color(t.text).font(crate::theme::semibold(13.0)));
-        ui.add_space(2.0);
-        ui.add(egui::Label::new(RichText::new(text).color(t.text_dim).size(12.0)).wrap());
         ui.add_space(22.0);
     });
 }
@@ -689,7 +687,7 @@ fn insert(app: &mut PhotocraftApp, ctx: &egui::Context, rel: &str) -> Result<(),
     let layer = app.session.active().and_then(|st| st.active_layer).ok_or("Select a layer first")?;
     let out = app.run(look::INSERT, json!({"layer": layer.0, "look": look}))?;
     if let Some(index) = out.get("index").and_then(Value::as_u64) {
-        super::hr_fx_props::reveal_filter(app, ctx, layer, index as usize);
+        super::hr_fx_props::reveal_added(app, ctx, layer, index as usize);
     }
     close();
     with(|s| s.toast = Some((name, Instant::now())));

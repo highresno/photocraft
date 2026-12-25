@@ -116,14 +116,6 @@ pub fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         }
         ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, t.separator));
 
-        if doc.layer_comps.is_empty() {
-            ui.add_space(6.0);
-            ui.label(
-                egui::RichText::new(tl!("Capture the visibility, position and style of every layer with + below, then switch between versions."))
-                    .color(t.text_faint)
-                    .size(11.5),
-            );
-        }
         for (index, c) in doc.layer_comps.iter().enumerate() {
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), row_h), Sense::click_and_drag());
             resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected == Some(c.id), &c.name));

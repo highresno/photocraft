@@ -229,7 +229,6 @@ pub fn controls(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         if ui.small_button(tl!("100%")).clicked() {
             nav.zoom = Some(1.0);
         }
-        ui.add(egui::Label::new(egui::RichText::new(tl!("Drag to pan · Scroll to zoom · Double-click to fit")).weak()).truncate());
     });
     nav.write(f);
 }

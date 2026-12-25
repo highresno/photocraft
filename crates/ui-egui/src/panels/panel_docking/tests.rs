@@ -224,7 +224,9 @@ fn a_tab_dropped_on_the_canvas_floats_there_and_redocks() {
     assert!(valid(layout));
     assert!(!canvas_side(layout).contains(&"layers".to_string()) && !in_dock_column(layout, "layers"), "{layout:?}");
     assert!(layout.floating.iter().any(|window| window.panels().eq(["layers".to_string()].iter())), "{layout:?}");
-    assert!(tab_rect(&h, "layers").expand(4.0).contains(target), "the tab stays under the pointer");
+    // craft-ui places the window by the tab strip and leaves out the 18 pt bar over it; a window
+    // that would reach below the app is pushed up instead.
+    assert!(tab_rect(&h, "layers").expand2(vec2(4.0, 18.0)).contains(target), "the tab stays under the pointer");
 
     let source = tab_rect(&h, "layers").center();
     let destination = tab_rect(&h, "properties").center();

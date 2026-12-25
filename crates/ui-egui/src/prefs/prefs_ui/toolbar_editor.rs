@@ -116,13 +116,6 @@ pub(super) fn toolbar_editor(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut
     ui.add_space(4.0);
     preview(ui, &t, &sections, hovered_before);
     ui.add_space(10.0);
-    let hint = if vector {
-        "Click a tool to show or hide it in Vector mode. More Tools adds Pixel tools to the Vector toolbar."
-    } else {
-        "Click a tool to show or hide it in Pixel mode. Changes apply right away."
-    };
-    ui.label(RichText::new(tl!(hint)).color(t.text_faint));
-    ui.add_space(6.0);
 
     let mut hovered = None;
     let mut clicked = None;
