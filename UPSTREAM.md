@@ -225,6 +225,8 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
 - **Layer › Vector Mask has one Current Path item.** Vector Mask from Current Path did the same
   thing. Files: `crates/engine/src/cmd/vector_cmds.rs`,
   `crates/engine/src/cmd/vector_cmds/shape.rs`, `crates/ui-egui/src/menus/invoke.rs`.
+- **Dialog fields come in a logical order.** New Artboard, Fit Image, Apply Image and more listed
+  them alphabetically. Files: `crates/ui-egui/src/menus/view_cmds/dialogs.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

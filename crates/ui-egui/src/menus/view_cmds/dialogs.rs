@@ -90,29 +90,7 @@ pub fn reset_form(f: &mut Map<String, Value>) {
 }
 
 pub(super) fn label_of(key: &str) -> String {
-    // A name that already reads as text ("iPhone 14 Pro Max", "Web 1920") is not camelCase.
-    if key.contains(' ') {
-        return tl!(key).to_owned();
-    }
-    let mut out = String::new();
-    for (i, c) in key.chars().enumerate() {
-        if i == 0 {
-            out.extend(c.to_uppercase());
-        } else if c.is_uppercase() {
-            out.push(' ');
-            out.extend(c.to_lowercase());
-        } else {
-            out.push(c);
-        }
-    }
-    let translated = tl!(&out);
-    if translated != out {
-        return translated.to_owned();
-    }
-    // Fall back to the Title Case filter label's translation, but keep the sentence-case
-    // English when that is untranslated too (English and partial catalogs read as before).
-    let title = crate::filter_dialog::label(key);
-    if title == crate::filter_dialog::source_label(key) { out } else { title }
+    crate::filter_dialog::label(key) // fork(search-names): one naming for every field
 }
 
 /// Display order of a `__form` dialog's field keys. `__order` lists them the way Photoshop
@@ -479,7 +457,7 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
         }
         "file.automate.fitImage" => {
             let (w, h, _) = doc?;
-            dialog(app, json!({"width": w, "height": h, "dontEnlarge": false, "__compact": true}), json!({}))
+            dialog(app, json!({"width": w, "height": h, "dontEnlarge": false, "__compact": true, "__order": ["width", "height", "dontEnlarge"]}), json!({}))
         }
         "file.automate.conditionalModeChange" => dialog(
             app,
@@ -531,7 +509,8 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
             let presets: Vec<&str> = std::iter::once("").chain(photocraft_engine::artboard_cmds::PRESETS.iter().map(|p| p.0)).collect();
             dialog(
                 app,
-                json!({"name": "", "preset": "", "width": w, "height": h, "background": "white"}),
+                json!({"name": "", "preset": "", "width": w, "height": h, "background": "white",
+                    "__order": ["name", "preset", "width", "height", "background"], "__labels": {"": tl!("Custom")}}),
                 json!({"preset": presets, "background": ["white", "black", "transparent"]}),
             )
         }
@@ -641,14 +620,14 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
             match id {
                 "select.saveSelection" => dialog(
                     app,
-                    json!({"channel": "new", "name": "", "operation": "new"}),
+                    json!({"channel": "new", "name": "", "operation": "new", "__order": ["channel", "name", "operation"]}),
                     json!({"channel": alphas, "operation": ["new", "replace", "add", "subtract", "intersect"]}),
                 ),
                 "select.loadSelection" => {
                     let first = d.channels.first().map_or_else(|| chans[0].clone(), |c| c.name.clone());
                     dialog(
                         app,
-                        json!({"channel": first, "invert": false, "operation": "new"}),
+                        json!({"channel": first, "invert": false, "operation": "new", "__order": ["channel", "invert", "operation"]}),
                         json!({"channel": load, "operation": ["new", "add", "subtract", "intersect"]}),
                     )
                 }
@@ -667,13 +646,15 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
                     // Scale and Offset only affect Add and Subtract.
                     dialog(
                         app,
-                        json!({"sourceLayer": "merged", "sourceChannel": chans[0], "sourceInvert": false, "blending": "multiply", "opacity": 100.0, "scale": 1.0, "offset": 0, "preserveTransparency": false, "maskChannel": "none", "__labels": names}),
+                        json!({"sourceLayer": "merged", "sourceChannel": chans[0], "sourceInvert": false, "blending": "multiply", "opacity": 100.0, "scale": 1.0, "offset": 0, "preserveTransparency": false, "maskChannel": "none", "__labels": names,
+                            "__order": ["sourceLayer", "sourceChannel", "sourceInvert", "blending", "opacity", "scale", "offset", "preserveTransparency", "maskChannel"]}),
                         json!({"sourceLayer": layers, "sourceChannel": load, "blending": blends, "maskChannel": masks}),
                     )
                 }
                 _ => dialog(
                     app,
-                    json!({"source1Channel": chans[0], "source1Invert": false, "source2Channel": chans[0], "source2Invert": false, "blending": "multiply", "opacity": 100.0, "result": "newChannel"}),
+                    json!({"source1Channel": chans[0], "source1Invert": false, "source2Channel": chans[0], "source2Invert": false, "blending": "multiply", "opacity": 100.0, "result": "newChannel",
+                        "__order": ["source1Channel", "source1Invert", "source2Channel", "source2Invert", "blending", "opacity", "result"]}),
                     json!({"source1Channel": load.clone(), "source2Channel": load, "blending": blends, "result": ["newChannel", "newDocument", "selection"]}),
                 ),
             }

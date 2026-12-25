@@ -227,3 +227,4 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
   shows once, in full under it, instead of also cut short in the header (found by J9's tests).
 - 2026-12-25: menu items that can't run are greyed out (UPSTREAM.md › Fixes from the full app
   test).
+- 2026-12-25: dialog fields come in a logical order (UPSTREAM.md › Fixes from the full app test).
