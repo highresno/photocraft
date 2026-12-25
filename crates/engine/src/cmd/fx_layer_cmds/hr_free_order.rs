@@ -34,14 +34,15 @@ pub(super) fn style_stage(fx: &photocraft_doc::Effect) -> photocraft_doc::SmartF
     }
 }
 
-/// Stack position for effects moved in together: interior effects first, then the stroke, then
-/// what is drawn outside (so a shadow includes the stroke), close to Photoshop's look.
+/// Stack position for effects moved in together, Photoshop's own painting order inside the layer
+/// (Pattern under Gradient under Color Overlay, then satin, glow, shadow, bevel), then the stroke,
+/// then what is drawn outside (so a shadow includes the stroke).
 pub(super) fn stage_rank(fx: &photocraft_doc::Effect) -> u8 {
     use photocraft_doc::Effect;
     match fx {
-        Effect::ColorOverlay { .. } => 0,
+        Effect::PatternOverlay { .. } => 0,
         Effect::GradientOverlay { .. } => 1,
-        Effect::PatternOverlay { .. } => 2,
+        Effect::ColorOverlay { .. } => 2,
         Effect::Satin(_) => 3,
         Effect::InnerGlow(_) => 4,
         Effect::InnerShadow(_) => 5,
@@ -52,9 +53,16 @@ pub(super) fn stage_rank(fx: &photocraft_doc::Effect) -> u8 {
     }
 }
 
+/// Photoshop's list `items` (top first) as a stack: bottom first, each kind in its place.
+pub(super) fn in_stack_order(mut items: Vec<photocraft_doc::Effect>) -> Vec<photocraft_doc::Effect> {
+    items.reverse();
+    items.sort_by_key(stage_rank);
+    items
+}
+
 /// Move layer `l`'s effects (`index`, or all) to the top of its live stack, creating the stack.
 pub(crate) fn stack_styles(l: &mut Layer, index: Option<usize>) {
-    let mut moved: Vec<photocraft_doc::Effect> = match index {
+    let moved: Vec<photocraft_doc::Effect> = match index {
         Some(i) if i < l.effects.items.len() => vec![l.effects.items.remove(i)],
         Some(_) => Vec::new(),
         None => std::mem::take(&mut l.effects.items),
@@ -62,7 +70,7 @@ pub(crate) fn stack_styles(l: &mut Layer, index: Option<usize>) {
     if moved.is_empty() {
         return;
     }
-    moved.sort_by_key(stage_rank);
+    let moved = in_stack_order(moved);
     // fork(live-effects): Photoshop's raw block stays: PSD export writes it back verbatim while the stack still
     // holds exactly its effects (`psd_export/document.rs` `bake_live_filters`).
     // A smart object's own filter stack holds them too: one Effects list for every layer.

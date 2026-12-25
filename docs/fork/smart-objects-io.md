@@ -258,3 +258,5 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
 - 2026-12-18: Convert to Layers always makes a group and keeps the Effects on a clipped
   Adjustment Layer.
 - 2026-12-18: type and shapes inside scaled-up Smart Objects render sharp at the new size.
+- 2026-12-25: pSD files look right in Photoshop, also with Adjustment Layers and effects in any
+  order (UPSTREAM.md › Fixes from the full app test).

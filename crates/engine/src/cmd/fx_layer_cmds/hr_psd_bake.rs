@@ -18,7 +18,47 @@ pub(crate) fn bake(doc: &Document) -> Option<Document> {
     let mut layers = std::mem::take(&mut d.layers);
     let changed = bake_in(doc, &mut layers, 0);
     d.layers = layers;
+    if changed && see_through(doc, &d) {
+        // An Adjustment Layer replaces what is below; one that makes parts transparent (Color to
+        // Alpha) lets the layers below show again once it is a picture on top of them.
+        hide_below(doc, &mut d.layers, 0);
+    }
     changed.then_some(d)
+}
+
+/// Whether `baked` is less transparent somewhere than `doc`.
+fn see_through(doc: &Document, baked: &Document) -> bool {
+    let fmt = photocraft_color::PixelFormat::new(doc.pixel_format().mode, photocraft_color::SampleType::U8, true);
+    let (a, b) = (crate::file_cmds::flattened(doc, fmt), crate::file_cmds::flattened(baked, fmt));
+    let n = fmt.channels().max(1);
+    let r = doc.bounds();
+    (r.y0..r.y1).step_by(4).any(|y| {
+        let row = photocraft_geom::Rect::new(r.x0, y, r.x1, y.saturating_add(1));
+        let (a, b) = (a.read_region(row), b.read_region(row));
+        a.chunks_exact(n).zip(b.chunks_exact(n)).any(|(p, q)| p.last().zip(q.last()).is_some_and(|(p, q)| q - p > 0.02))
+    })
+}
+
+/// Hides the layers under each plain Adjustment Layer: its picture holds all of them.
+fn hide_below(doc: &Document, layers: &mut [Layer], depth: usize) {
+    if depth > 256 {
+        return;
+    }
+    let plain = |l: &Layer| {
+        l.visible && l.opacity >= 1.0 && l.blend == photocraft_color::BlendMode::Normal && !l.clipped && l.mask.is_none() && l.vector_mask.is_none()
+    };
+    let top = layers.iter().rposition(|l| plain(l) && doc.layer(l.id).is_some_and(super::is_effect_layer));
+    for (i, l) in layers.iter_mut().enumerate() {
+        if top.is_some_and(|t| i < t) && l.visible {
+            let shown = doc.layer(l.id).cloned();
+            l.visible = false;
+            if let Some(shown) = shown {
+                photocraft_io::hr_keep_layer(doc, &shown, l);
+            }
+        } else if let Some(ch) = l.children_mut() {
+            hide_below(doc, ch, depth + 1);
+        }
+    }
 }
 
 fn bake_in(doc: &Document, layers: &mut [Layer], depth: usize) -> bool {

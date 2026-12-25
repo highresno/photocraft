@@ -59,6 +59,13 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   Files: `crates/ui-egui/src/panels/hr_fx_props.rs`,
   `crates/ui-egui/src/panels/hr_fx_quick_add.rs`, `crates/ui-egui/src/panels/hr_fx_select.rs`,
   `crates/ui-egui/src/dialogs/layer_style.rs`, `crates/ui-egui/src/panels/hr_vector_fx_ui.rs`.
+- **PSD files look right in Photoshop, also with Adjustment Layers and effects in any order.**
+  Seven effects on an Adjustment Layer vanished in a PSD and effects in another order than
+  Photoshop's fixed one looked wrong. They are written as Photoshop layers where it has them, else
+  baked to pixels with a notice. Files: `crates/engine/src/cmd/fx_layer_cmds/hr_psd_split.rs`,
+  `crates/engine/src/cmd/fx_layer_cmds/hr_free_order.rs`,
+  `crates/engine/src/cmd/fx_layer_cmds/hr_psd_bake.rs`, `crates/engine/src/cmd/fx_layer_cmds.rs`,
+  `crates/io/src/psd_export.rs`, `crates/io/src/psd_export/document.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

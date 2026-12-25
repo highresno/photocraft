@@ -476,6 +476,7 @@ pub(crate) mod hr_shown; // fork(live-effects): which render Effects show (UPSTR
 pub(crate) mod hr_fill_split; // fork(live-effects): Fill hides the layer, not its Effects
 pub(crate) mod hr_pointwise; // fork(live-effects): Adjustment Layers of colour adjustments draw per tile (UPSTREAM.md › Fast Adjustment Layers for colour adjustments)
 pub mod hr_adjust_layers; // fork(live-effects): Photoshop adjustment layers open as Adjustment Layers (UPSTREAM.md › Adjustments are live effects)
+pub(crate) mod hr_psd_split; // fork(live-effects): Effects in an order Photoshop doesn't have
 pub(crate) mod hr_psd_bake; // fork(live-effects): other Adjustment Layers go to a PSD as pixels
 #[cfg(test)]
 mod hr_audit_tests;

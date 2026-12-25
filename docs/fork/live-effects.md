@@ -310,3 +310,5 @@ open with their effects moved into the list.
   Vector buttons (`panels/hr_fx_footer.rs`, `hr_effects_tabs::effect_list_menu`: each its own list alone, no tabs).
 - 2026-12-25: a newly added effect is the one selected in Layers (UPSTREAM.md › Fixes from the
   full app test).
+- 2026-12-25: pSD files look right in Photoshop, also with Adjustment Layers and effects in any
+  order (UPSTREAM.md › Fixes from the full app test).
