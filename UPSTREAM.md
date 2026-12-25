@@ -188,6 +188,8 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/smartselect_cmds/tests.rs`,
   `crates/ui-egui/src/dialogs/select_mask_ui.rs`,
   `crates/ui-egui/src/dialogs/select_mask_ui/tests.rs`, `crates/ui-egui/src/menus/state.rs`.
+- **The Transform panel shows an artboard's position and size.** It was empty for an artboard.
+  Files: `crates/ui-egui/src/panels/hr_transform_panel.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

@@ -24,14 +24,23 @@ pub(crate) fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     };
     let doc = st.doc.clone();
     let Some(layer) = st.active_layer.and_then(|id| doc.layer(id)) else {
-        empty(ui, tl!("Select a layer to see its position, rotation and scale."));
+        empty(ui, tl!("No layer selected"));
         return;
     };
     ui.push_id(("hr-transform-panel", doc.id, layer.id.0), |ui| {
         crate::props_layout::header(ui, layer);
         ui.add_space(6.0);
+        if let Some(board) = layer.artboard() {
+            if let Some(p) = board_rows(app, ui, layer.id, board.rect)
+                && let Err(e) = app.run("layer.artboard.set", p)
+            {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
+            return;
+        }
         let Some(now) = hr_placement::read(&doc, layer) else {
-            let why = if hr_placement::movable(layer) { tl!("The layer is empty.") } else { tl!("This layer fills the canvas and has no position.") };
+            let why = if hr_placement::movable(layer) { tl!("Empty layer") } else { tl!("Fills the canvas") };
             crate::panels::hr_vector_panels::hint(ui, why);
             return;
         };
@@ -60,6 +69,32 @@ fn caption(ui: &mut egui::Ui, text: &str) {
 
 fn place(layer: LayerId, key: &str, v: f64) -> (String, Value) {
     (PLACE_ID.into(), json!({"layer": layer.0, key: v}))
+}
+
+/// An artboard's Position and Size, as Properties shows them (UPSTREAM.md › Fixes from the full app test).
+fn board_rows(app: &PhotocraftApp, ui: &mut egui::Ui, id: LayerId, r: photocraft_geom::Rect) -> Option<Value> {
+    let u = LenUnit::of(app);
+    let w = ((ui.available_width() - 2.0 * (LABEL_W + LABEL_GAP) - LINK_W - 2.0 * LABEL_GAP) / 2.0).max(36.0);
+    let (bw, bh) = (f64::from(r.width()), f64::from(r.height()));
+    let mut out = None;
+    let mut field = |ui: &mut egui::Ui, key: &str, label: &str, name: &str, now: f64, extent: f64| {
+        if let Some(v) = len_field(ui, (key, id.0), label, name, now, w, u, extent.max(1.0), None) {
+            out = Some(json!({"layer": id.0, key: v.round()}));
+        }
+    };
+    caption(ui, tl!("Position"));
+    pair(ui, |ui| {
+        field(ui, "x", "X", tl!("Position X"), f64::from(r.x0), bw);
+        ui.add_space(LINK_W + LABEL_GAP);
+        field(ui, "y", "Y", tl!("Position Y"), f64::from(r.y0), bh);
+    });
+    caption(ui, tl!("Size"));
+    pair(ui, |ui| {
+        field(ui, "width", "W", tl!("Width"), bw, bw);
+        ui.add_space(LINK_W + LABEL_GAP);
+        field(ui, "height", "H", tl!("Height"), bh, bh);
+    });
+    out
 }
 
 fn rows(app: &PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, now: &Placement, run: &mut Vec<(String, Value)>) {
@@ -227,4 +262,37 @@ fn commit(ui: &mut egui::Ui, key: egui::Id, resp: egui::Response, v: f32) -> Opt
     }
     ui.data_mut(|d| d.remove::<f32>(key));
     (resp.drag_stopped() || resp.lost_focus() || resp.changed()).then_some(f64::from(v))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::PhotocraftApp;
+    use egui_kittest::kittest::{NodeT, Queryable};
+    use serde_json::json;
+
+    /// An artboard shows its position and size, and typing a width resizes it.
+    #[test]
+    fn an_artboard_has_its_position_and_size_here() {
+        let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
+        let id = app.run("layer.new.artboard", json!({"rect": [340, 10, 120, 80]})).unwrap()["layer"].clone();
+        app.run("layer.select", json!({ "layer": id })).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(320.0, 300.0)).build_ui_state(
+            |ui, app| {
+                // The first pass has no fonts yet.
+                if ui.ctx().fonts(|f| f.families().contains(&egui::FontFamily::Name("medium".into()))) {
+                    super::panel(app, ui);
+                }
+            },
+            app,
+        );
+        PhotocraftApp::setup_context(&h.ctx, Default::default());
+        h.run_steps(3);
+        let shown = |h: &egui_kittest::Harness<'_, PhotocraftApp>, name: &str| h.get_by_label(name).accesskit_node().value().unwrap_or_default();
+        assert!(shown(&h, "Width").starts_with("120"), "{}", shown(&h, "Width"));
+        assert!(shown(&h, "Height").starts_with("80"));
+        h.state_mut().run("layer.artboard.set", json!({"layer": id, "width": 150})).unwrap();
+        h.run_steps(3);
+        assert!(shown(&h, "Width").starts_with("150"));
+    }
 }
