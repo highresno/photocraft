@@ -346,3 +346,5 @@ with `"destructive": true` edits pixels.
   (UPSTREAM.md › Fixes from the full app test).
 - 2026-12-25: content-Aware Scale enlarges large images in seconds (UPSTREAM.md › Fixes from the
   full app test).
+- 2026-12-25: shadows/Highlights, Oil Paint, Median and Color Halftone are faster (UPSTREAM.md ›
+  Fixes from the full app test).

@@ -57,13 +57,19 @@ fn neighbourhood(lum: &[f32], w: usize, h: usize, radius: f32) -> Vec<f32> {
     let mut buf = vec![0.0f32; 2 * cells];
     for (k, out) in avg.chunks_exact_mut(cells).enumerate() {
         let g = k as f32 * step;
+        // fork(pixel-effects): each row of cells sums its own `d` image rows, so rows run on all cores.
         buf.fill(0.0);
-        for (i, &l) in lum.iter().enumerate() {
-            let wgt = (1.0 - (l - g).abs() / RANGE).max(0.0);
-            let c = 2 * ((i / w) / d * rw + (i % w) / d);
-            buf[c] += wgt * l;
-            buf[c + 1] += wgt;
-        }
+        par_rows(&mut buf, rw, 2, |cy, row| {
+            for src in lum.chunks(w).skip(cy * d).take(d) {
+                for (part, sum) in src.chunks(d).zip(row.as_chunks_mut::<2>().0) {
+                    for &l in part {
+                        let wgt = (1.0 - (l - g).abs() / RANGE).max(0.0);
+                        sum[0] += wgt * l;
+                        sum[1] += wgt;
+                    }
+                }
+            }
+        });
         gauss_blur_n(&mut buf, rw, rh, 2, sigma / d as f32);
         for (o, b) in out.iter_mut().zip(buf.as_chunks::<2>().0) {
             *o = if b[1] > 1e-6 { b[0] / b[1] } else { g };
@@ -227,7 +233,12 @@ pub fn shadows_highlights(px: &mut [[f32; 4]], w: usize, h: usize, p: &ShadowsHi
         return;
     }
     let (sa, ha) = (p.shadow_amount, p.highlight_amount);
-    let lum: Vec<f32> = px.iter().map(|q| (q[0].max(q[1]).max(q[2]) + luma([q[0], q[1], q[2]])) / 2.0).collect();
+    let mut lum = vec![0.0f32; px.len()];
+    par_rows(&mut lum, w, 1, |y, row| {
+        for (l, q) in row.iter_mut().zip(px.iter().skip(y * w)) {
+            *l = (q[0].max(q[1]).max(q[2]) + luma([q[0], q[1], q[2]])) / 2.0;
+        }
+    });
     let ls = (sa > 0.0).then(|| neighbourhood(&lum, w, h, p.shadow_radius));
     let lh = (ha > 0.0).then(|| match &ls {
         Some(l) if (p.highlight_radius - p.shadow_radius).abs() < 1e-3 => l.clone(),

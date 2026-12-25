@@ -97,19 +97,21 @@ pub fn replace_color_shift(from: [f32; 3], to: [f32; 3]) -> (f32, f32, f32) {
 /// Replace Color's hue, saturation and lightness shift, applied to each pixel as far as `mask`
 /// (`0..=1`, one per pixel: the colour match, localized or not) covers it.
 pub fn replace_color_masked(px: &mut [[f32; 4]], mask: &[f32], hue: f32, saturation: f32, lightness: f32) {
-    for (q, &k) in px.iter_mut().zip(mask) {
-        if k <= 0.0 {
-            continue;
+    crate::par::chunks_mut(px, PART, true, |part, px| {
+        for (q, &k) in px.iter_mut().zip(mask.iter().skip(part * PART)) {
+            if k <= 0.0 {
+                continue;
+            }
+            let c = [q[0], q[1], q[2]];
+            let [hh, ss, ll] = rgb_to_hsl(c);
+            let s = if saturation >= 0.0 { ss + (1.0 - ss) * saturation / 100.0 } else { ss * (1.0 + saturation / 100.0) };
+            let l = if lightness >= 0.0 { ll + (1.0 - ll) * lightness / 100.0 } else { ll * (1.0 + lightness / 100.0) };
+            let o = hsl_to_rgb([(hh + hue / 360.0).rem_euclid(1.0), s.clamp(0.0, 1.0), l.clamp(0.0, 1.0)]);
+            for i in 0..3 {
+                q[i] = (c[i] + (o[i] - c[i]) * k).clamp(0.0, 1.0);
+            }
         }
-        let c = [q[0], q[1], q[2]];
-        let [hh, ss, ll] = rgb_to_hsl(c);
-        let s = if saturation >= 0.0 { ss + (1.0 - ss) * saturation / 100.0 } else { ss * (1.0 + saturation / 100.0) };
-        let l = if lightness >= 0.0 { ll + (1.0 - ll) * lightness / 100.0 } else { ll * (1.0 + lightness / 100.0) };
-        let o = hsl_to_rgb([(hh + hue / 360.0).rem_euclid(1.0), s.clamp(0.0, 1.0), l.clamp(0.0, 1.0)]);
-        for i in 0..3 {
-            q[i] = (c[i] + (o[i] - c[i]) * k).clamp(0.0, 1.0);
-        }
-    }
+    });
 }
 
 /// Lab mean and standard deviation of the opaque pixels, `[L, a, b]` each.
@@ -119,20 +121,34 @@ pub struct LabStats {
     pub std: [f32; 3],
 }
 
+/// Pixels one core works on at a time.
+const PART: usize = 1 << 16;
+
 /// Statistics for Match Color (pixels weighted by alpha × optional mask).
 pub fn lab_stats(px: &[[f32; 4]], mask: Option<&[f32]>) -> Option<LabStats> {
-    let mut sum = [0.0f64; 3];
-    let mut sq = [0.0f64; 3];
-    let mut wsum = 0.0f64;
-    for (i, q) in px.iter().enumerate() {
-        let w = f64::from(q[3] * mask.map_or(1.0, |m| m.get(i).copied().unwrap_or(0.0)));
-        if w <= 0.0 {
-            continue;
+    // fork(pixel-effects): on all cores, in parts of a fixed size added in order, so the result never
+    // depends on how many cores there are.
+    let parts = crate::par::map(px.len().div_ceil(PART), true, |part| {
+        let (mut sum, mut sq, mut wsum) = ([0.0f64; 3], [0.0f64; 3], 0.0f64);
+        for (i, q) in px.iter().enumerate().skip(part * PART).take(PART) {
+            let w = f64::from(q[3] * mask.map_or(1.0, |m| m.get(i).copied().unwrap_or(0.0)));
+            if w <= 0.0 {
+                continue;
+            }
+            let lab = srgb_to_lab([q[0], q[1], q[2]]);
+            for k in 0..3 {
+                sum[k] += w * f64::from(lab[k]);
+                sq[k] += w * f64::from(lab[k]) * f64::from(lab[k]);
+            }
+            wsum += w;
         }
-        let lab = srgb_to_lab([q[0], q[1], q[2]]);
+        (sum, sq, wsum)
+    });
+    let (mut sum, mut sq, mut wsum) = ([0.0f64; 3], [0.0f64; 3], 0.0f64);
+    for (s, q, w) in parts {
         for k in 0..3 {
-            sum[k] += w * f64::from(lab[k]);
-            sq[k] += w * f64::from(lab[k]) * f64::from(lab[k]);
+            sum[k] += s[k];
+            sq[k] += q[k];
         }
         wsum += w;
     }
@@ -179,17 +195,20 @@ pub fn match_color(px: &mut [[f32; 4]], target: &LabStats, source: Option<&LabSt
         dst_mean[1] = 0.0;
         dst_mean[2] = 0.0;
     }
-    for q in px.iter_mut().filter(|q| q[3] > 0.0) {
-        let c = [q[0], q[1], q[2]];
-        let lab = srgb_to_lab(c);
-        let l = ((lab[0] - target.mean[0]) * scale(0) + dst_mean[0]) * lum;
-        let a = ((lab[1] - target.mean[1]) * scale(1) + dst_mean[1]) * inten;
-        let b = ((lab[2] - target.mean[2]) * scale(2) + dst_mean[2]) * inten;
-        let o = lab_to_srgb([l.clamp(0.0, 100.0), a, b]);
-        for i in 0..3 {
-            q[i] = (o[i] + (c[i] - o[i]) * fade).clamp(0.0, 1.0);
+    let [s0, s1, s2] = [scale(0), scale(1), scale(2)];
+    crate::par::chunks_mut(px, PART, true, |_, px| {
+        for q in px.iter_mut().filter(|q| q[3] > 0.0) {
+            let c = [q[0], q[1], q[2]];
+            let lab = srgb_to_lab(c);
+            let l = ((lab[0] - target.mean[0]) * s0 + dst_mean[0]) * lum;
+            let a = ((lab[1] - target.mean[1]) * s1 + dst_mean[1]) * inten;
+            let b = ((lab[2] - target.mean[2]) * s2 + dst_mean[2]) * inten;
+            let o = lab_to_srgb([l.clamp(0.0, 100.0), a, b]);
+            for i in 0..3 {
+                q[i] = (o[i] + (c[i] - o[i]) * fade).clamp(0.0, 1.0);
+            }
         }
-    }
+    });
 }
 
 /// Image › Adjustments › HDR Toning ("Local Adaptation" method) parameters.

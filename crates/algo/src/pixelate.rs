@@ -76,8 +76,16 @@ pub(crate) fn color_halftone(src: &Image, out: Rect, ctx: &Ctx, max_radius: f32,
             let (cu, cv) = ((u / cell).floor(), (w2 / cell).floor());
             let mut cov: f32 = 0.0;
             for dj in -1..=1 {
+                let mv = (cv + dj as f32 + 0.5) * cell;
+                // fork(pixel-effects): most neighbours are too far away already along one axis.
+                if (w2 - mv).abs() >= rmax + 0.5 {
+                    continue;
+                }
                 for di in -1..=1 {
-                    let (mu, mv) = ((cu + di as f32 + 0.5) * cell, (cv + dj as f32 + 0.5) * cell);
+                    let mu = (cu + di as f32 + 0.5) * cell;
+                    if (u - mu).abs() >= rmax + 0.5 {
+                        continue;
+                    }
                     let d = ((u - mu).powi(2) + (w2 - mv).powi(2)).sqrt();
                     if d >= rmax + 0.5 {
                         continue;

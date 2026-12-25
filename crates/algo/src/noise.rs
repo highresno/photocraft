@@ -112,6 +112,13 @@ fn median_ranked(src: &Image, out: Rect, r: i32, t: Option<f32>) -> Vec<f32> {
         // Window samples of this channel; outside the source reads as 0, as `Image::get` does.
         values.clear();
         values.extend((win.y0..win.y1).flat_map(|y| (win.x0..win.x1).map(move |x| (x, y))).map(|(x, y)| src.get(x, y, c)));
+        // fork(pixel-effects): one value all over (an opaque layer's alpha) is its own median.
+        if let Some(&v) = values.first()
+            && values.iter().all(|x| x.to_bits() == v.to_bits())
+        {
+            res.iter_mut().skip(c).step_by(n).for_each(|x| *x = v);
+            continue;
+        }
         let eight_bit = values.iter().all(|&v| {
             let k = (v * 255.0).round();
             (0.0..=255.0).contains(&k) && (k / 255.0).to_bits() == v.to_bits()

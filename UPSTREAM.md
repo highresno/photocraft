@@ -195,6 +195,10 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
 - **Content-Aware Scale enlarges large images in seconds.** Enlarging found every seam at full
   height; it uses the averaged rows shrinking already used. Files: `crates/algo/src/seam.rs`,
   `crates/algo/src/seam/tests.rs`, `crates/algo/examples/bench_seam_cas.rs`.
+- **Shadows/Highlights, Oil Paint, Median and Color Halftone are faster.** Work is spread over all
+  cores and skipped where nothing changes. Files: `crates/algo/src/tone.rs`,
+  `crates/algo/src/tone`, `crates/algo/src/noise.rs`, `crates/algo/src/pixelate.rs`,
+  `crates/algo/src/oil.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

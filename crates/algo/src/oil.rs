@@ -106,6 +106,13 @@ pub(crate) fn oil_paint(src: &Image, out: Rect, ctx: &Ctx, spec: &OilSpec) -> Ve
     let len = stroke_len(spec.stylization);
     let h = (len / 10.0).max(1.0);
     let steps = (len / h).ceil() as i32;
+    // fork(pixel-effects): the bristle noise of the window, looked up at every step along a stroke.
+    let noise: Vec<f32> = (win.y0..win.y1).flat_map(|y| (win.x0..win.x1).map(move |x| hash01(x, y, 71, 0))).collect();
+    let noise_at = |x: i32, y: i32| -> f32 {
+        let inside = x >= 0 && y >= 0 && (x as usize) < ww;
+        let known = if inside { noise.get(y as usize * ww + x as usize).copied() } else { None };
+        known.unwrap_or_else(|| hash01(win.x0 + x, win.y0 + y, 71, 0))
+    };
     let mut col = vec![0.0f32; rw * rh * n];
     let mut bristle = vec![0.0f32; rw * rh];
     let sample = |x: f32, y: f32, acc: &mut [f32], k: f32| {
@@ -119,6 +126,15 @@ pub(crate) fn oil_paint(src: &Image, out: Rect, ctx: &Ctx, spec: &OilSpec) -> Ve
         let w01 = (1.0 - ax) * ay * k;
         let w11 = ax * ay * k;
         let (i00, i10, i01, i11) = ((y0 * ww + x0) * n, (y0 * ww + x1) * n, (y1 * ww + x0) * n, (y1 * ww + x1) * n);
+        // fork(pixel-effects): RGBA four samples at a time, in the same order of operations.
+        if let (4, Some(a), Some(p00), Some(p10), Some(p01), Some(p11)) =
+            (n, acc.first_chunk_mut::<4>(), p[i00..].first_chunk::<4>(), p[i10..].first_chunk::<4>(), p[i01..].first_chunk::<4>(), p[i11..].first_chunk::<4>())
+        {
+            for c in 0..4 {
+                a[c] += p00[c] * w00 + p10[c] * w10 + p01[c] * w01 + p11[c] * w11;
+            }
+            return;
+        }
         for c in 0..acc.len() {
             acc[c] += p[i00 + c] * w00 + p[i10 + c] * w10 + p[i01 + c] * w01 + p[i11 + c] * w11;
         }
@@ -132,7 +148,7 @@ pub(crate) fn oil_paint(src: &Image, out: Rect, ctx: &Ctx, spec: &OilSpec) -> Ve
             let mut nsum = 0.0;
             sample(dx, dy, &mut acc[..n], 1.0);
             wsum += 1.0;
-            nsum += hash01(win.x0 + dx as i32, win.y0 + dy as i32, 71, 0);
+            nsum += noise_at(dx as i32, dy as i32);
             for dir in [1.0f32, -1.0] {
                 let (mut qx, mut qy) = (dx, dy);
                 let (mut px, mut py) = (0.0f32, 0.0f32);
@@ -153,7 +169,7 @@ pub(crate) fn oil_paint(src: &Image, out: Rect, ctx: &Ctx, spec: &OilSpec) -> Ve
                     let wk = 1.0 - k as f32 / (steps + 1) as f32;
                     sample(qx, qy, &mut acc[..n], wk);
                     wsum += wk;
-                    nsum += wk * hash01(win.x0 + round_i32(qx), win.y0 + round_i32(qy), 71, 0);
+                    nsum += wk * noise_at(round_i32(qx), round_i32(qy));
                 }
             }
             let o = (ry * rw + rx) * n;
