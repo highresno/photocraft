@@ -324,6 +324,7 @@ pub(crate) fn transform_geometry(doc: &mut Document, a: &Affine) {
         transform_layer_geometry(l, a, true, dpi);
     }
     transform_doc_marks(doc, a);
+    crate::cmd::hr_anim_map::follow(doc, a, None); // fork(animation): the keys follow
 }
 
 /// What to re-render after the geometry moved.

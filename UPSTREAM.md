@@ -112,6 +112,10 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/transform_cmds/multi_tests.rs`.
 - **Remove says why when Cloud AI fails.** It switched to Native without a word. Files:
   `crates/algo/src/remove_ai.rs`, `crates/engine/src/cmd/retouch_cmds/remove.rs`.
+- **Image Size, Rotate Canvas and Flip Canvas keep animated layers on their path.** Keys are
+  mapped with the picture (hr_anim_map). Files: `crates/engine/src/cmd/hr_anim_map.rs`,
+  `crates/engine/src/cmd/hr_anim_map`, `crates/engine/src/hr_xform.rs`,
+  `crates/engine/src/canvas_geom.rs`, `crates/engine/src/cmd/mode_cmds.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

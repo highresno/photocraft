@@ -258,3 +258,5 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
   too large to write back).
 - 2026-12-25: rotate and Flip turn all selected layers as one, and shapes and text no longer creep
   (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: image Size, Rotate Canvas and Flip Canvas keep animated layers on their path
+  (UPSTREAM.md › Fixes from the full app test).

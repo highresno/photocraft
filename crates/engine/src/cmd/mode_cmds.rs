@@ -137,6 +137,7 @@ pub(crate) fn rotate_arbitrary(s: &mut Session, p: &Value) -> Result<Value> {
             crate::canvas_geom::transform_layer_geometry(l, &a, false, dpi);
         }
         crate::canvas_geom::transform_doc_marks(doc, &a);
+        crate::cmd::hr_anim_map::follow(doc, &a, None); // fork(animation): the keys follow
         for ch in doc.channels.iter_mut().chain(doc.quick_mask.as_mut()) {
             ch.surface = crate::transform_cmds::warp_gray(&ch.surface, &h, interp)?;
         }

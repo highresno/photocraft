@@ -109,7 +109,31 @@ pub(crate) fn transform(l: &mut Layer, h: &Homography, interp: Interp, ctl: &Int
         *s = shown.clone();
     }
     l.hr_xform = Some(Box::new(PixelXform { rendered: shown, ..next }));
+    let m = h.0;
+    unmirror(l, &[m[0], m[3], m[1], m[4], m[2], m[5]]);
     Ok(true)
+}
+
+/// fork(transform, animation): an animated pixel layer (one with a pivot) has a position, scale
+/// and rotation, which cannot say "mirrored", so a flip goes into its original: `by`, the map that
+/// just mirrored it, decides which way. What shows does not change.
+pub(crate) fn unmirror(l: &mut Layer, by: &[f64; 6]) {
+    use photocraft_doc::hr_anim;
+    let Some(p) = hr_anim::pivot(l) else { return };
+    let Some(x) = l.hr_xform.as_deref_mut() else { return };
+    let m = x.map;
+    let Some((across, _)) = crate::cmd::hr_anim_map::mirror(by).or_else(|| crate::cmd::hr_anim_map::mirror(&[m[0], m[3], m[1], m[4], m[2], m[5]])) else { return };
+    if m[0] * m[4] - m[1] * m[3] >= 0.0 {
+        return;
+    }
+    // Mirrored about a whole or half pixel, so every pixel lands on a pixel.
+    let k = (2.0 * p[usize::from(!across)]).round().clamp(-1e9, 1e9);
+    let ki = k as i32;
+    x.source = crate::pixels::remap_surface(&x.source, |sx, sy| if across { (ki.saturating_sub(1).saturating_sub(sx), sy) } else { (sx, ki.saturating_sub(1).saturating_sub(sy)) });
+    let f = if across { [-1.0, 0.0, k, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0, 0.0, -1.0, k, 0.0, 0.0, 1.0] };
+    x.map = Homography(m).mul(&Homography(f)).0;
+    let at = if across { [k - p[0], p[1]] } else { [p[0], k - p[1]] };
+    hr_anim::set_pivot(l, at);
 }
 
 /// Image Size, Canvas Size, Crop and canvas turns mapped every layer by `a` (document →
@@ -125,7 +149,9 @@ pub(crate) fn geometry(l: &mut Layer, a: &Affine) {
     x.rendered = content.clone();
     if !x.valid() {
         l.hr_xform = None;
+        return;
     }
+    unmirror(l, &a.m);
 }
 
 /// Whether the layer's content changed since its original last matched it.
