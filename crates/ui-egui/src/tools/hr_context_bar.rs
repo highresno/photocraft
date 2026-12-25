@@ -249,6 +249,17 @@ fn wanted(app: &PhotocraftApp) -> bool {
         && app.session.active().is_some()
 }
 
+/// Whether the bar shows the active text layer's font, size, alignment and colour, so the options
+/// bar leaves them out. It stays true while the bar steps aside for a press or a dialog.
+pub fn shows_type(app: &PhotocraftApp, ctx: &egui::Context) -> bool {
+    app.ui.panels.context_task_bar && situation(app) == Some(Situation::Type) && ctx.data(|d| d.get_temp::<egui::Rect>(rect_id()).is_some())
+}
+
+#[cfg(test)]
+pub fn drawn_for_test(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(rect_id(), egui::Rect::ZERO));
+}
+
 /// Whether `a` shows: its default, or what Bar actions set for it in this situation.
 fn shown(app: &PhotocraftApp, s: Situation, a: &Action) -> bool {
     app.ui.panels.hr_task_bar_actions.get(s.key()).and_then(|m| m.get(a.key)).copied().unwrap_or(a.on)

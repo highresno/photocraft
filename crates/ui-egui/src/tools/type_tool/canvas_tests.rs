@@ -2659,26 +2659,20 @@ mod multi_layer_formatting {
         }
     }
 
-    /// #5911: the options bar's Create warped text button opens Warp Text for the selected type
-    /// layers, as Type › Warp Text… does; with no type layer to warp it is greyed.
+    /// fork(guides-fields-text): in Properties every field ends inside the panel (Kerning was 8 points too
+    /// wide and pushed every row below it out too).
     #[test]
-    fn options_bar_warp_button_warps_the_selected_type_layers() {
-        let (app, ids) = fixture();
-        let mut h = controls(app, false);
-        h.get_by_role_and_label(Role::Button, "Create warped text").click();
-        h.run();
-        let dialog = h.state().ui.dialogs.last().unwrap();
-        assert_eq!(dialog.fields.get("__command").and_then(|c| c.as_str()), Some("type.warpText"));
-        let dialog = dialog.id;
-        h.state_mut().ui.dialog_mut(dialog).unwrap().fields.insert("style".into(), json!("arc"));
-        crate::dialogs::confirm(h.state_mut(), dialog).unwrap();
-        for id in &ids[..2] {
-            assert!(text(h.state(), *id).warp.is_some(), "a selected layer is warped");
-        }
-        assert!(text(h.state(), ids[2]).warp.is_none(), "an unselected layer is left alone");
-        h.state_mut().run("layer.new.layer", json!({})).unwrap();
-        h.run();
-        assert!(h.get_by_role_and_label(Role::Button, "Create warped text").accesskit_node().is_disabled());
+    fn type_fields_stay_inside_the_properties_panel() {
+        let (app, _) = fixture();
+        let h = controls(app, true);
+        let edge = h.query_all_by_role(Role::ComboBox).map(|n| n.rect()).map(|r| r.left()).fold(f32::INFINITY, f32::min) + 340.0;
+        let out: Vec<String> = [Role::SpinButton, Role::ComboBox, Role::Button, Role::TextInput, Role::ColorWell, Role::Slider]
+            .into_iter()
+            .flat_map(|role| h.query_all_by_role(role).collect::<Vec<_>>())
+            .filter(|n| n.rect().right() > edge + 0.5)
+            .map(|n| format!("{:?} {:?} {}", n.accesskit_node().role(), n.accesskit_node().label(), n.rect().right() - edge))
+            .collect();
+        assert!(out.is_empty(), "past the edge: {out:#?}");
     }
 }
 

@@ -88,8 +88,9 @@ fn last_size(ctx: &egui::Context) -> Vec2 {
 /// so the bar starts near the middle and its left edge never moves when its width changes.
 pub const HR_HOME_LEFT: f32 = 220.0;
 
-/// fork(menus-prompts): the bar's bottom edge before it is dragged, this far above the canvas area's bottom.
-pub const HR_HOME_BOTTOM: f32 = 18.0;
+/// fork(menus-prompts): the bar's bottom edge before it is dragged, this far above the canvas area's bottom:
+/// clear of the canvas info pill, which grows under it while it shows a message.
+pub const HR_HOME_BOTTOM: f32 = 46.0;
 
 /// Where the bar's top-left goes: dragged at `place.at`, else its home near the bottom centre of
 /// the canvas area; clamped so a bar of `size` stays inside `area`. A non-finite saved place (a

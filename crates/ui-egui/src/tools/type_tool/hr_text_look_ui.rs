@@ -48,9 +48,10 @@ pub(super) fn stroke_rows(app: &mut PhotocraftApp, ui: &mut egui::Ui, c: &CharSt
     let end = (c.size_pt * k * STROKE_SLIDER).max(v).clamp(0.1, most);
     if slider_row(ui, "stroke", tl!("Stroke"), &mut v, (0.0, end, most), unit) {
         let mut p = json!({"strokeWidth": f64::from(v / u).clamp(0.0, f64::from(STROKE_MOST)), "metricsAsShown": true});
-        // A new stroke takes the Stroke chip's colour, as a shape's does (`hr_stroke_panel`).
+        // A new stroke takes the foreground colour: the background one is most often white, so the
+        // stroke looked missing on white (UPSTREAM.md › Fixes from the full app test).
         if c.stroke_width_pt <= 0.0 && c.stroke_color == photocraft_doc::Color::BLACK {
-            p["strokeColor"] = json!(hex(app.session.tools.background));
+            p["strokeColor"] = json!(hex(app.session.tools.foreground));
         }
         apply(app, ui.ctx(), p);
     }

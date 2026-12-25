@@ -865,7 +865,8 @@ mod tests {
         let after = frame(&app);
         assert_ne!(after, before, "the resized text has another frame");
         let t = app.ui.transform.as_ref().expect("a Free Transform session");
-        assert_eq!(t.rect, after, "its frame is the resized layer's");
+        // fork(transform): the text's exact box, so up to a pixel or so inside its pixel bounds.
+        assert!(t.rect.iter().zip(&after).all(|(a, b)| (a - b).abs() < 2.0), "its frame is the resized layer's: {:?} {after:?}", t.rect);
     }
 
     /// If the document changed during the drag, the press-time box is never applied over it.

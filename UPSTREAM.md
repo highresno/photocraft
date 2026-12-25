@@ -227,6 +227,11 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/vector_cmds/shape.rs`, `crates/ui-egui/src/menus/invoke.rs`.
 - **Dialog fields come in a logical order.** New Artboard, Fit Image, Apply Image and more listed
   them alphabetically. Files: `crates/ui-egui/src/menus/view_cmds/dialogs.rs`.
+- **The text bar and the Character fields fit, and a new text stroke is visible.** What the
+  floating bar shows (font, size, alignment, colour, warp, Character) is not repeated in the bar
+  at the top. A new stroke takes the foreground colour, not white. Files:
+  `crates/ui-egui/src/tools/type_tool`, `crates/ui-egui/src/tools/hr_context_bar.rs`,
+  `crates/ui-egui/src/widgets/task_bar.rs`, `crates/ui-egui/src/tools/type_box_preview.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

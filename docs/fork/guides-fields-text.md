@@ -256,3 +256,5 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
 - 2026-12-23: text Weight for every font, text Stroke, the Faux Bold button gone.
 - 2026-12-25: convert to Vector keeps letters inside letters, such as Ø, © and ®, and underlines
   (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: the text bar and the Character fields fit, and a new text stroke is visible
+  (UPSTREAM.md › Fixes from the full app test).

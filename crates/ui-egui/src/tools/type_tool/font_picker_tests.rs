@@ -521,13 +521,15 @@ fn first_options_bar_open_searches_without_changing_the_tool_or_edited_text() {
     use photocraft_doc::LayerContent;
     use serde_json::json;
 
-    for editing in [false, true] {
+    // The font menu sits in the bar at the top, or in the floating bar while that shows.
+    for (editing, floating) in [(false, false), (true, false), (false, true), (true, true)] {
         let mut h = Harness::builder().with_size(vec2(1600.0, 1000.0)).with_max_steps(64).build_eframe(move |cc| {
             PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());
             let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Services::default());
             app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
             app.run("type.create", json!({"text": "Sample", "font": "Inter", "size": 18})).unwrap();
             app.ui.tool = crate::state::Tool::Type;
+            app.ui.panels.context_task_bar = floating;
             if editing {
                 super::edit_active(&mut app).unwrap();
             }
@@ -535,14 +537,15 @@ fn first_options_bar_open_searches_without_changing_the_tool_or_edited_text() {
             app
         });
         h.run_steps(8);
-        let button = h.query_all_by_role(Role::TextInput).find(|n| n.value().as_deref() == Some("Inter")).unwrap().rect().center();
-        hold_open(&mut h, button);
+        let button = h.query_all_by_role(Role::TextInput).find(|n| n.value().as_deref() == Some("Inter") && n.rect().right() < 1200.0).unwrap().rect();
+        assert_eq!(button.top() > 500.0, floating, "{button:?}");
+        hold_open(&mut h, button.center());
         // Native typing carries key events as well as text; an unfocused search would let
         // the first key switch tools, or replace the selected inline text instead.
         h.event(egui::Event::Key { key: Key::J, physical_key: Some(Key::J), pressed: true, repeat: false, modifiers: Modifiers::NONE });
         h.event(egui::Event::Text("JetBrains".into()));
         h.run();
-        let search = h.query_all_by_role(Role::TextInput).find(|n| n.is_focused()).expect("font search focused on first open");
+        let search = h.query_all_by_role(Role::TextInput).find(|n| n.is_focused()).unwrap_or_else(|| panic!("font search focused on first open: editing {editing}, floating {floating}, {button:?}"));
         assert_eq!(search.value().as_deref(), Some("JetBrains"));
         assert_eq!(h.state().ui.tool, crate::state::Tool::Type);
         let st = h.state().session.active().unwrap();

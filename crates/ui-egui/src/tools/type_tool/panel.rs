@@ -336,22 +336,13 @@ fn type_sections(app: &mut PhotocraftApp, ui: &mut egui::Ui, character: bool, pa
             if let Some(v) = num_field(ui, "Aª", "Baseline shift", c.baseline_shift_pt * u, -1296.0 * u..=1296.0 * u, unit, w) {
                 apply(app, ui.ctx(), json!({"baselineShift": v / u}));
             }
-            // Colour: label + a swatch filling the rest of the second column.
+            // fork(guides-fields-text): the shared colour well beside its label, not a strip.
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = LABEL_GAP;
-                let g = ui.painter().layout_no_wrap(tl!("Color").into(), egui::FontId::proportional(12.0), t.text_dim);
-                let lw = g.size().x.max(LABEL_W);
-                let (lr, _) = ui.allocate_exact_size(egui::vec2(lw, 22.0), egui::Sense::hover());
-                ui.painter().galley(egui::pos2(lr.left(), lr.center().y - g.size().y / 2.0), g, t.text_dim);
+                ui.label(egui::RichText::new(tl!("Color")).color(t.text_dim));
                 let rgb = c.color.to_rgb();
                 let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-                let sw = (LABEL_W + LABEL_GAP + w - lw - LABEL_GAP).max(24.0);
-                let (rect, resp) = ui.allocate_exact_size(egui::vec2(sw, 22.0), egui::Sense::click());
-                ui.painter().rect_filled(rect, t.radius_sm, Color32::from_rgb(q(rgb[0]), q(rgb[1]), q(rgb[2])));
-                ui.painter().rect_stroke(rect, t.radius_sm, Stroke::new(1.0, t.field_border), egui::StrokeKind::Inside);
-                let resp = resp.on_hover_text(tl!("Text color"));
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Text color")));
-                if resp.clicked() {
+                if crate::widgets::color_swatch_button(ui, Color32::from_rgb(q(rgb[0]), q(rgb[1]), q(rgb[2])), tl!("Text color")).clicked() {
                     open_color_picker(app, rgb);
                 }
             });
