@@ -77,6 +77,9 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/file_cmds/paths.rs`, `crates/engine/src/cmd/file_cmds/tests.rs`,
   `crates/ui-egui/src/dialogs/hr_save_loss_prompt.rs`, `crates/ui-egui/src/dialogs.rs`,
   `crates/ui-egui/src/dialogs/hr_card_prompt.rs`, `crates/ui-egui/src/app/files.rs`.
+- **Generative Expand puts everything back when it fails, and is one undo step.** The canvas
+  stayed grown and empty. The canvas grows in the same step as the fill, when there is one. Files:
+  `crates/engine/src/cmd/hr_genfill_cmds.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

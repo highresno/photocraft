@@ -193,3 +193,5 @@ the AI call in front of `remove_with` and the wider window when the model is rea
   Generative Expand checks the model or API key before the canvas grows (`model_unavailable`).
 - 2026-12-15: slow / stuck local run: free the app's AI models from the graphics card first, tiled
   decode, live log with graphics card snapshot.
+- 2026-12-25: generative Expand puts everything back when it fails, and is one undo step
+  (UPSTREAM.md › Fixes from the full app test).

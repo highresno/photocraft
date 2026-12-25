@@ -6,7 +6,7 @@
 //!   to about one megapixel (Fast) or 1.6 MP (Best), the model makes 1–8 variants, and the first
 //!   goes into a new **Generative layer** above the active layer, visible only where the selection
 //!   was. With `"layer"` it regenerates an existing Generative layer (new prompt or seed) in place.
-//! - `image.generativeVariant` shows another of the layer's variants (kept for the session).
+//! - `image.generativeVariant` shows another of the layer's variants (saved with it, [`photocraft_doc::hr_variants`]).
 //! - `image.generativeSetup` reports or starts the one-time model download (about 9 GB).
 //!
 //! The layer remembers its prompt, seed, quality and crop in its XMP packet (saved with the
@@ -15,6 +15,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use photocraft_color::{ColorMode, PixelFormat};
+use photocraft_doc::hr_variants::HrVariants;
 use photocraft_doc::{Document, Layer, LayerId};
 use photocraft_geom::Rect;
 use photocraft_raster::from_rgba_into;
@@ -32,6 +33,7 @@ const CLOUD_KEY: &str = "image.generativeCloudKey";
 /// The model ids: this PC, or a cloud model (`photocraft_ml::CLOUD_PROVIDERS`).
 const LOCAL: &str = "local";
 const HISTORY: &str = "Generative Fill";
+const EXPAND_HISTORY: &str = "Generative Expand";
 
 /// Pixels the model works at: Fast and Best.
 const FAST_PX: f64 = 1_000_000.0;
@@ -43,7 +45,7 @@ const BEST_STEPS: u32 = 28;
 const MAX_CROP_SIDE: u32 = 12_000;
 /// Width of the ring outside the selection where the colour drift is measured, model pixels.
 const RING: usize = 4;
-/// Generative layers whose variants stay in memory.
+/// Generative layers whose newest variants wait for [`keep_variants`].
 const CACHE: usize = 8;
 const XMP_NS: &str = "https://highres.no/ns/photo-genfill/1.0/";
 
@@ -123,47 +125,89 @@ pub fn is_generative(l: &Layer) -> bool {
 pub fn generative_info(l: &Layer) -> Option<Value> {
     let m = meta_of(l)?;
     let mut v = m.to_json();
-    v["cached"] = json!(cached_count(l.id));
+    v["cached"] = json!(variants_of(l).map_or(0, |v| v.images.len()));
     Some(v)
 }
 
 // ---------------------------------------------------------------------------------------------
-// Variants kept for the session
+// Variants
 
-#[derive(Clone)]
-struct Variants {
-    layer: LayerId,
-    mw: usize,
-    mh: usize,
-    imgs: Vec<Vec<[f32; 3]>>,
-    /// The run's seed: variants made later ([`more`]) join only the run they belong to.
-    seed: u64,
-}
+/// The variants made last, by layer: the job that makes the later ones ([`more`]) has no document to
+/// put them in, so [`keep_variants`] moves them into the layer.
+static VARIANTS: Mutex<Vec<(LayerId, HrVariants)>> = Mutex::new(Vec::new());
 
-static VARIANTS: Mutex<Vec<Variants>> = Mutex::new(Vec::new());
-
-fn cache_put(v: Variants) {
+fn cache_put(id: LayerId, v: HrVariants) {
     let mut g = VARIANTS.lock().unwrap_or_else(PoisonError::into_inner);
-    g.retain(|x| x.layer != v.layer);
-    g.push(v);
+    g.retain(|x| x.0 != id);
+    g.push((id, v));
     let excess = g.len().saturating_sub(CACHE);
     g.drain(..excess);
 }
 
-/// Adds a later variant to `id`'s variants, if they are still from the run with `seed`; its index.
-fn cache_append(id: LayerId, seed: u64, img: Vec<[f32; 3]>) -> Option<usize> {
+/// Adds a later variant to `id`'s variants, if they are still from the run with `seed`.
+fn cache_append(id: LayerId, seed: u64, img: Arc<Vec<u8>>) -> Option<()> {
     let mut g = VARIANTS.lock().unwrap_or_else(PoisonError::into_inner);
-    let v = g.iter_mut().find(|x| x.layer == id && x.seed == seed)?;
-    v.imgs.push(img);
-    Some(v.imgs.len())
-}
-
-fn cache_get(id: LayerId) -> Option<Variants> {
-    VARIANTS.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|x| x.layer == id).cloned()
+    let (_, v) = g.iter_mut().find(|x| x.0 == id && x.1.seed == seed)?;
+    v.images.push(img);
+    Some(())
 }
 
 fn cached_count(id: LayerId) -> usize {
-    VARIANTS.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|x| x.layer == id).map_or(0, |x| x.imgs.len())
+    VARIANTS.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|x| x.0 == id).map_or(0, |x| x.1.images.len())
+}
+
+/// The variants of the run `l` shows: those saved with it, or the newer list its job is adding to.
+fn variants_of(l: &Layer) -> Option<HrVariants> {
+    let seed = meta_of(l)?.seed;
+    let made = VARIANTS.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|x| x.0 == l.id && x.1.seed == seed).map(|x| x.1.clone());
+    let saved = l.hr_variants.as_deref().filter(|v| v.seed == seed);
+    match (made, saved) {
+        (Some(m), Some(s)) if s.images.len() >= m.images.len() => Some(s.clone()),
+        (None, s) => s.cloned(),
+        (m, _) => m,
+    }
+}
+
+/// Puts variants made since into their layers, so they are saved with the file. No History step of
+/// their own: they belong to the fill that asked for them.
+pub fn keep_variants(s: &mut Session) {
+    fn newer(l: &Layer, out: &mut Vec<(LayerId, HrVariants)>) {
+        if let Some(v) = variants_of(l).filter(|v| l.hr_variants.as_deref() != Some(v)) {
+            out.push((l.id, v));
+        }
+        l.children().into_iter().flatten().for_each(|c| newer(c, out));
+    }
+    if VARIANTS.lock().unwrap_or_else(PoisonError::into_inner).is_empty() {
+        return;
+    }
+    let Some(d) = s.active_mut() else { return };
+    let mut found = Vec::new();
+    d.doc.layers.iter().for_each(|l| newer(l, &mut found));
+    if found.is_empty() {
+        return;
+    }
+    let doc = Arc::make_mut(&mut d.doc);
+    for (id, v) in found {
+        if let Some(l) = doc.layer_mut(id) {
+            l.hr_variants = Some(Arc::new(v));
+        }
+    }
+}
+
+/// A variant as the layer keeps it.
+fn encode_variant(img: &[[f32; 3]], w: usize, h: usize) -> Result<Arc<Vec<u8>>> {
+    use photocraft_codecs::{ChannelLayout, EncodeOptions, Format, Image};
+    let fail = |e: photocraft_codecs::CodecError| EngineError::Other(format!("couldn't keep the variant: {e}"));
+    let bytes = img.iter().flatten().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8).collect();
+    let img = Image::from_u8(u32::try_from(w).unwrap_or(0), u32::try_from(h).unwrap_or(0), ChannelLayout::Rgb, bytes).map_err(fail)?;
+    photocraft_codecs::encode(&img, Format::Png, &EncodeOptions::default()).map(Arc::new).map_err(fail)
+}
+
+fn decode_variant(png: &[u8]) -> Option<(Vec<[f32; 3]>, usize, usize)> {
+    use photocraft_codecs::{ChannelLayout, SampleType};
+    let img = photocraft_codecs::decode(png).ok().filter(|i| i.layout() == ChannelLayout::Rgb && i.sample_type() == SampleType::U8)?;
+    let px = img.data().chunks_exact(3).map(|p| [0, 1, 2].map(|i| f32::from(p.get(i).copied().unwrap_or(0)) / 255.0)).collect();
+    Some((px, img.width() as usize, img.height() as usize))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -506,12 +550,11 @@ fn generate_work(plan: &Plan, ctx: &crate::jobs::JobCtx, count: u32, seed_offset
     Ok(Made { mw, mh, imgs })
 }
 
-/// Variant `k` as the layer's pixels over the crop: RGBA, opaque (fork: the layer's mask, made
+/// A variant as the layer's pixels over the crop: RGBA, opaque (fork: the layer's mask, made
 /// made from the selection, decides what shows).
-fn layer_pixels(v: &Variants, crop: Rect, k: usize, fmt: &PixelFormat) -> Option<Vec<f32>> {
-    let img = v.imgs.get(k)?;
+fn layer_pixels(img: &[[f32; 3]], (mw, mh): (usize, usize), crop: Rect, fmt: &PixelFormat) -> Vec<f32> {
     let (cw, ch) = (crop.width() as usize, crop.height() as usize);
-    let up = resize(img, v.mw, v.mh, cw, ch);
+    let up = resize(img, mw, mh, cw, ch);
     let n = fmt.channels();
     let mut out = vec![0.0f32; cw * ch * n];
     for (dst, src) in out.chunks_exact_mut(n).zip(&up) {
@@ -522,7 +565,7 @@ fn layer_pixels(v: &Variants, crop: Rect, k: usize, fmt: &PixelFormat) -> Option
             *last = 1.0;
         }
     }
-    Some(out)
+    out
 }
 
 /// fork(generative-fill): the Generative layer's Layer Mask (Magnus 2026-12-09): the selection, so the layer keeps
@@ -538,7 +581,13 @@ fn soft_mask(plan: &Plan, depth: photocraft_color::SampleType) -> Result<photocr
 
 fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
     let plan = plan(s, p)?;
-    let label = HISTORY;
+    fill(s, plan, None)
+}
+
+/// Starts the job that makes `plan`'s first variant. With `grown` (Generative Expand) the document
+/// becomes that one in the same History step, once there is something to put in the new area.
+fn fill(s: &mut Session, plan: Plan, grown: Option<Document>) -> Result<Value> {
+    let label = if grown.is_some() { EXPAND_HISTORY } else { HISTORY };
     crate::jobs::run(
         s,
         label,
@@ -547,26 +596,33 @@ fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
             // fork(generative-fill): the first variant alone, so it shows as soon as it is ready; the rest follow
             // in their own job (`more`), which Esc can stop without losing what is done.
             let made = generate_work(&plan, ctx, 1, 0)?;
-            Ok((plan, made))
+            let first = made.imgs.first().ok_or_else(|| EngineError::Other("the model made no image".into()))?;
+            let images = vec![encode_variant(first, made.mw, made.mh)?];
+            Ok((plan, made, images))
         },
-        move |s, (plan, made)| {
+        move |s, (plan, made, images)| {
             let base = s.active().ok_or(EngineError::NoDocument)?.doc.pixel_format();
             let fmt = PixelFormat::new(base.mode, base.sample, true);
-            let count = made.imgs.len();
-            let mut v = Variants { layer: LayerId(0), mw: made.mw, mh: made.mh, imgs: made.imgs, seed: plan.meta.seed };
+            let count = images.len();
+            let variants = HrVariants { seed: plan.meta.seed, images };
+            let kept = Some(Arc::new(variants.clone()));
             let mask = soft_mask(&plan, base.sample)?;
-            let pixels = layer_pixels(&v, plan.crop, 0, &fmt).ok_or_else(|| EngineError::Other("the model made no image".into()))?;
+            let first = made.imgs.first().ok_or_else(|| EngineError::Other("the model made no image".into()))?;
+            let pixels = layer_pixels(first, (made.mw, made.mh), plan.crop, &fmt);
             // `count` stays the number asked for; the variants made so far are in the cache.
             let meta = plan.meta.clone();
             let name = if meta.prompt.trim().is_empty() {
-                "Generative: remove".to_string()
+                (if grown.is_some() { "Generative: expand" } else { "Generative: remove" }).to_string()
             } else {
                 format!("Generative: {}", meta.prompt.chars().take(40).collect::<String>())
             };
             let crop = plan.crop;
             let replace = plan.replace;
             let anchor = plan.anchor;
-            let id = s.edit(HISTORY, |doc, active| {
+            let id = s.edit(label, |doc, active| {
+                if let Some(grown) = grown {
+                    *doc = grown;
+                }
                 let id = if let Some(id) = replace {
                     let l = doc.layer_mut(id).ok_or_else(|| EngineError::Other("the Generative layer is gone".into()))?;
                     let surf = crate::pixels_mut(l)?;
@@ -574,6 +630,7 @@ fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
                     surf.write_region(crop, &pixels);
                     l.name = name.clone();
                     l.xmp = Some(Arc::from(meta_xmp(&meta)));
+                    l.hr_variants = kept;
                     // A layer from before the soft edge gets its mask now; a mask the user
                     // already has (maybe painted, Feather changed) is kept.
                     if l.mask.is_none() {
@@ -584,6 +641,7 @@ fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
                     let mut l = Layer::raster(name.clone(), fmt);
                     crate::pixels_mut(&mut l)?.write_region(crop, &pixels);
                     l.xmp = Some(Arc::from(meta_xmp(&meta)));
+                    l.hr_variants = kept;
                     l.mask = Some(mask.clone());
                     crate::layer_place::insert_new(doc, anchor, l, crate::layer_place::Place::Above)
                 };
@@ -591,8 +649,7 @@ fn generative_fill(s: &mut Session, p: &Value) -> Result<Value> {
                 Ok(id)
             })?;
             s.hint_damage(crop);
-            v.layer = id;
-            cache_put(v);
+            cache_put(id, variants);
             let doc_id = s.active().map(|d| d.doc.id);
             if let Some(doc_id) = doc_id
                 && meta.count as usize > count
@@ -614,14 +671,14 @@ fn generative_variant(s: &mut Session, p: &Value) -> Result<Value> {
     let l = d.doc.layer(id).ok_or_else(|| bad(VARIANT, format!("no layer {}", id.0)))?;
     let mut meta = meta_of(l).ok_or_else(|| bad(VARIANT, "that layer is not a Generative layer"))?;
     let v =
-        cache_get(id).ok_or_else(|| bad(VARIANT, "the variants are no longer in memory (they are kept until the app closes): regenerate to make new ones"))?;
-    if k >= v.imgs.len() {
-        return Err(bad(VARIANT, format!("there are {} variants (index 0 to {})", v.imgs.len(), v.imgs.len().saturating_sub(1))));
-    }
+        variants_of(l).ok_or_else(|| bad(VARIANT, "this layer was saved without its variants: regenerate to make new ones"))?;
+    let count = v.images.len();
+    let png = v.images.get(k).ok_or_else(|| bad(VARIANT, format!("there are {count} variants (index 0 to {})", count.saturating_sub(1))))?;
     let base = d.doc.pixel_format();
     let fmt = PixelFormat::new(base.mode, base.sample, true);
     let crop = meta.crop;
-    let pixels = layer_pixels(&v, crop, k, &fmt).ok_or_else(|| bad(VARIANT, "no such variant"))?;
+    let (img, mw, mh) = decode_variant(png).ok_or_else(|| bad(VARIANT, "that variant can't be read"))?;
+    let pixels = layer_pixels(&img, (mw, mh), crop, &fmt);
     meta.pick = k;
     s.edit("Generative Fill Variant", |doc, _| {
         let l = doc.layer_mut(id).ok_or_else(|| EngineError::Other("the Generative layer is gone".into()))?;
@@ -629,10 +686,11 @@ fn generative_variant(s: &mut Session, p: &Value) -> Result<Value> {
         *surf = photocraft_raster::Surface::new(fmt);
         surf.write_region(crop, &pixels);
         l.xmp = Some(Arc::from(meta_xmp(&meta)));
+        l.hr_variants = Some(Arc::new(v));
         Ok(())
     })?;
     s.hint_damage(crop);
-    Ok(json!({"layer": id.0, "index": k, "variants": v.imgs.len()}))
+    Ok(json!({"layer": id.0, "index": k, "variants": count}))
 }
 
 fn generative_setup(_s: &mut Session, p: &Value) -> Result<Value> {
@@ -671,7 +729,8 @@ fn generative_cloud_key(_s: &mut Session, p: &Value) -> Result<Value> {
 
 /// fork(generative-fill): Generative Expand: the canvas grows by `left`/`top`/`right`/`bottom` pixels and
 /// Generative Fill paints the new area (and a soft band just inside the old edge, so no seam
-/// shows) into a Generative layer. The canvas change is its own History step.
+/// shows) into a Generative layer. Both are one History step, made when the fill is ready: until
+/// then, and when it fails or is cancelled, the document stays as it was.
 fn generative_expand(s: &mut Session, p: &Value) -> Result<Value> {
     let side = |k: &str| -> Result<u32> {
         match p.get(k) {
@@ -694,14 +753,23 @@ fn generative_expand(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(why) = model_unavailable(&model) {
         return Err(EngineError::Other(why));
     }
-    let canvas = expand_canvas(s, (l, t, r, b), overlap)?;
-    let mut fill = p.clone();
-    if let Some(o) = fill.as_object_mut() {
-        for k in ["left", "top", "right", "bottom", "overlap"] {
-            o.remove(k);
-        }
+    let mut params = p.clone();
+    if let Some(o) = params.as_object_mut() {
+        o.remove("layer");
     }
-    let mut out = generative_fill(s, &fill)?;
+    // The canvas grows in a scratch session.
+    let (doc, active) = s.active().map(|d| ((*d.doc).clone(), d.active_layer)).ok_or(EngineError::NoDocument)?;
+    let id = doc.id;
+    let mut scratch = Session::new();
+    scratch.add_document(doc, None);
+    if let Some(d) = scratch.active_mut() {
+        d.active_layer = active;
+    }
+    let canvas = expand_canvas(&mut scratch, (l, t, r, b), overlap)?;
+    let plan = plan(&scratch, &params)?;
+    let mut grown = (*plan.doc).clone();
+    grown.id = id;
+    let mut out = fill(s, plan, Some(grown))?;
     out["canvas"] = json!([canvas.width(), canvas.height()]);
     Ok(out)
 }
@@ -849,6 +917,41 @@ mod tests {
         assert!(!is_generative(&l));
     }
 
+    /// The variants were gone once the app closed.
+    #[test]
+    fn variants_are_kept_in_the_layer() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 40, "height": 40, "background": "transparent"})).unwrap();
+        let crop = Rect::new(4, 4, 36, 36);
+        let m = Meta { prompt: "x".into(), seed: 7, count: 2, best: false, crop, pick: 0, model: LOCAL.into() };
+        let png = |c: [f32; 3]| encode_variant(&[c; 16 * 16], 16, 16).unwrap();
+        let id = s
+            .edit("fill", |doc, active| {
+                let mut l = Layer::raster("Generative: x", PixelFormat::RGBA8);
+                l.xmp = Some(Arc::from(meta_xmp(&m)));
+                l.hr_variants = Some(Arc::new(HrVariants { seed: 7, images: vec![png([1.0, 0.0, 0.0])] }));
+                *active = Some(l.id);
+                let id = l.id;
+                doc.layers.push(l);
+                Ok(id)
+            })
+            .unwrap();
+        // The second one arrives from its job.
+        cache_put(id, HrVariants { seed: 7, images: vec![png([1.0, 0.0, 0.0])] });
+        cache_append(id, 7, png([0.0, 1.0, 0.0])).unwrap();
+        assert!(cache_append(id, 8, png([0.0; 3])).is_none(), "another run");
+        keep_variants(&mut s);
+        assert_eq!(s.active().unwrap().doc.layer(id).unwrap().hr_variants.as_ref().unwrap().images.len(), 2);
+        // A copy of the document in a new session: nothing in memory, both still there.
+        VARIANTS.lock().unwrap().retain(|x| x.0 != id);
+        assert_eq!(generative_info(s.active().unwrap().doc.layer(id).unwrap()).unwrap()["cached"], 2);
+        s.execute(VARIANT, json!({"index": 1})).unwrap();
+        let l = s.active().unwrap().doc.layer(id).unwrap().clone();
+        assert_eq!(l.source_surface().unwrap().pixel(20, 20), [0.0, 1.0, 0.0, 1.0]);
+        assert_eq!(l.duplicate().hr_variants, l.hr_variants);
+        assert!(s.execute(VARIANT, json!({"index": 2})).is_err());
+    }
+
     #[test]
     fn model_size_is_about_a_megapixel_in_steps_of_16() {
         let (w, h) = model_size(4000, 3000, FAST_PX);
@@ -915,6 +1018,16 @@ mod tests {
         assert_eq!((b.width(), b.height()), (100, 80), "no grown, empty canvas to undo");
         assert!(s.execute(EXPAND, json!({"left": 20, "model": "flux-fill"})).is_err(), "no API key");
         assert_eq!(s.active().unwrap().doc.bounds().width(), 100);
+        // A run that fails (here: no model) leaves the document and its History alone.
+        let states = s.active().unwrap().history.entries().len();
+        let mut scratch = Session::new();
+        scratch.add_document((*s.active().unwrap().doc).clone(), None);
+        expand_canvas(&mut scratch, (20, 0, 0, 30), 16).unwrap();
+        let p = plan(&scratch, &json!({})).unwrap();
+        let grown = (*p.doc).clone();
+        assert!(fill(&mut s, p, Some(grown)).is_err());
+        assert_eq!(s.active().unwrap().doc.bounds().width(), 100);
+        assert_eq!(s.active().unwrap().history.entries().len(), states);
         // The canvas part on its own.
         expand_canvas(&mut s, (20, 0, 0, 30), 16).unwrap();
         let d = s.active().unwrap();
