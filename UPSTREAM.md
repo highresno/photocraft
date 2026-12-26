@@ -55,6 +55,8 @@ asks for a round.
   the colours are solid, nothing is see-through, there is no Fade and the layer has at most 40
   shapes; otherwise, and on one shape inside a Vector layer, they are pixels. Text and shapes on
   other layers are computed from the alpha again in the sharp zoomed-in view. PSD gets pixels.
+- The original's Extrude filter (blocks and pyramids, `filter.stylize.extrude`) is gone from the
+  menu and Search; its command stays, so old files and actions render the same.
 - Why: Magnus asked for a way to fake 3D on text, shapes and cut-outs (grill 2026-12-26: flat
   front, no turning in 3D, no rounded edges; the old filter out of the menu and Search).
 - Files: `crates/algo/src/hr_looks/extrude.rs` (new; `Look::Extrude` in `hr_looks/mod.rs`),

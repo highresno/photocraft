@@ -110,6 +110,9 @@ const REMOVED: &[&str] = &[
     "filter.gallery.filmGrain",
     // fork(pixel-effects): Wave does all Ripple did; Search finds Wave by "Ripple" (UPSTREAM.md › Distort effects)
     "filter.distort.ripple",
+    // fork(pixel-effects): the blocks and pyramids filter; Extrude is now the effect in Layer Styles (Magnus
+    // 2026-12-26, UPSTREAM.md › Extrude)
+    "filter.stylize.extrude",
 ];
 
 /// fork(pixel-effects): Edit rows that became live effects in Effects › Pixel › Distort and leave the menus
